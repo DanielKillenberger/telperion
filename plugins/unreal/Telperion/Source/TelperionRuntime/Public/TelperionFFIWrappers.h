@@ -7,7 +7,7 @@ extern "C" {
 }
 
 /**
- * Move-only RAII wrappers over Telperion's opaque C99 FFI handles.
+ * RAII wrappers over Telperion's opaque C99 FFI handles, move-only but for the mesh.
  */
 class TELPERIONRUNTIME_API FTelperionSession
 {
@@ -56,45 +56,32 @@ private:
     TelperionSession* Handle = nullptr;
 };
 
+/** A built mesh is never written again, so its owners share it, across threads too. */
 class TELPERIONRUNTIME_API FTelperionMesh
 {
 public:
     FTelperionMesh() = default;
-    explicit FTelperionMesh(TelperionMesh* InHandle) : Handle(InHandle) {}
-    ~FTelperionMesh() { Reset(); }
-
-    FTelperionMesh(const FTelperionMesh&) = delete;
-    FTelperionMesh& operator=(const FTelperionMesh&) = delete;
-
-    FTelperionMesh(FTelperionMesh&& Other) noexcept : Handle(Other.Handle)
-    {
-        Other.Handle = nullptr;
-    }
-    FTelperionMesh& operator=(FTelperionMesh&& Other) noexcept
-    {
-        if (this != &Other)
-        {
-            Reset();
-            Handle = Other.Handle;
-            Other.Handle = nullptr;
-        }
-        return *this;
-    }
+    explicit FTelperionMesh(TelperionMesh* InHandle) { Reset(InHandle); }
 
     void Reset(TelperionMesh* NewHandle = nullptr)
     {
-        if (Handle != nullptr)
-        {
-            telperion_mesh_free(Handle);
-        }
-        Handle = NewHandle;
+        Shared = NewHandle ? MakeShared<FOwner, ESPMode::ThreadSafe>(NewHandle) : TSharedPtr<FOwner, ESPMode::ThreadSafe>();
     }
 
-    bool IsValid() const { return Handle != nullptr; }
-    TelperionMesh* Get() const { return Handle; }
+    bool IsValid() const { return Shared.IsValid(); }
+    TelperionMesh* Get() const { return Shared.IsValid() ? Shared->Handle : nullptr; }
 
 private:
-    TelperionMesh* Handle = nullptr;
+    struct FOwner
+    {
+        explicit FOwner(TelperionMesh* InHandle) : Handle(InHandle) {}
+        ~FOwner() { telperion_mesh_free(Handle); }
+        UE_NONCOPYABLE(FOwner)
+
+        TelperionMesh* const Handle;
+    };
+
+    TSharedPtr<FOwner, ESPMode::ThreadSafe> Shared;
 };
 
 class TELPERIONRUNTIME_API FTelperionWindSolver

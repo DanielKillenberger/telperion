@@ -26,6 +26,7 @@
 #include "Materials/MaterialExpressionLocalPosition.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionPerInstanceRandom.h"
+#include "Materials/MaterialExpressionPreviousFrameSwitch.h"
 #include "Materials/MaterialExpressionRayTracingQualitySwitch.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
@@ -56,9 +57,55 @@ namespace
 
     const TCHAR* GrowthUsh = TEXT("/Plugin/Telperion/Private/TelperionGrowth.ush");
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
+    const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.5f;
-    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.5f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.6f;
+    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.6f;
+
+#if WITH_EDITOR
+    // The core drops a leaf when its senescence reaches 1 (foliage_pack.rs), and
+    // leaf_tint is that senescence, so the pose and every mask ask it alike.
+    const TCHAR* LeafShedHlsl = TEXT(
+        "float tint = AxisSeed < 0.0 ? 0.0 : leaf_tint(Phase, Sky, 2.0 * AxisSeed - 1.0);\n"
+        "bool shed = tint >= 1.0;\n");
+
+    // A floret's opening: 0 outside its own span of the bloom. A rachis (-1)
+    // stands through the whole bloom; -2 is a flower with no draw of its own.
+    const TCHAR* FlowerOpenHlsl = TEXT(
+        "float fScale = 1.0;\n"
+        "if (SeasonFlowerParams.z > 1e-5 && AxisSeed >= -1.5) {\n"
+        "    if (AxisSeed < -0.5) {\n"
+        "        float wx = frac(SeasonFlowerParams.x - SeasonFlowerParams.y + 2.0) / SeasonFlowerParams.z;\n"
+        "        fScale = (wx >= 1.0) ? 0.0 : 1.0;\n"
+        "    } else {\n"
+        "        float life = max(SeasonFlowerParams.z * (1.0 - 0.5 * SeasonFlowerParams.w), 1e-5);\n"
+        "        float offset = saturate(AxisSeed) * (SeasonFlowerParams.z - life);\n"
+        "        float x = frac(SeasonFlowerParams.x - SeasonFlowerParams.y - offset + 2.0) / life;\n"
+        "        fScale = (x >= 1.0) ? 0.0 : min(smoothstep(0.0, 0.25, x), smoothstep(0.0, 0.25, 1.0 - x));\n"
+        "    }\n"
+        "}\n");
+
+    // An inflorescence moves with the wood at its seat (LeafPivot). A floret
+    // opens about its own base; a stalk vertex, folded on that base in the mesh,
+    // grows out by the maths TelperionStalk.ush shares with stalk.wgsl. `anchor`
+    // is how far from the seat a point stands that no blade reach accounts for.
+    const TCHAR* FlowerPoseHlsl = TEXT(
+        "float3x3 worldToLocal = DFToFloat3x3(GetWorldToLocalDF(Parameters));\n"
+        "float3x3 instToLocal = mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), worldToLocal);\n"
+        "float3 fromBase = mul(MeshLocalPos, instToLocal);\n"
+        "if (LeafUV0.x > -0.5) {\n"
+        "    anchor = bladeOff - fromBase;\n"
+        "    bladeOff = anchor + fromBase * fScale;\n"
+        "} else if (fScale > 0.001) {\n"
+        "    FTelperionStalk stalk = TelperionStalkVertex(LeafUV0, TelperionStalkFromUE(LocalPos - fromBase) * 0.01,\n"
+        "        normalize(TelperionStalkFromUE(-instToLocal[1])), normalize(TelperionStalkFromUE(instToLocal[2])),\n"
+        "        normalize(TelperionStalkFromUE(instToLocal[0])), StalkSeat.x, StalkShare, FlowerStalkParams,\n"
+        "        TelperionStalkFromUE(LocalPos - mul(CamRelPosNoOff, worldToLocal)) * 0.01);\n"
+        "    anchor = TelperionStalkToUE(stalk.At) * 100.0 - LeafPivot;\n"
+        "    bladeOff = anchor;\n"
+        "    OutPosedNormalWS = normalize(mul(TelperionStalkToUE(stalk.Normal), GetLocalToWorld3x3(Parameters)));\n"
+        "}\n");
+#endif
 
     void FillIdentityPosePixels(float* OutPixels)
     {
@@ -97,6 +144,7 @@ namespace
         FLinearColor DummyCol;
         float DummyScalar = 0.0f;
         return Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("BarkAtlasA")), DummyTex)
+            && Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("LimbPoseTexPrev")), DummyTex)
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("BarkMaturityParams")), DummyCol)
             && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("TwigSlotCount")), DummyScalar)
             && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("LiveCount")), DummyScalar);
@@ -116,6 +164,8 @@ namespace
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeafPoseParams")), DummyCol)
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("SeasonLeafParams")), DummyCol)
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("SeasonFlowerParams")), DummyCol)
+            && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("FlowerStalkParams")), DummyCol)
+            && Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("LimbPoseTexPrev")), DummyTex)
             && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("TwigSlotCount")), DummyScalar)
             && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("LiveCount")), DummyScalar);
     }
@@ -137,6 +187,9 @@ namespace
         TWeakObjectPtr<UTexture2D> AtlasB;
         float AlphaCoverage = 1.0f;
     };
+
+    /** Guards the atlas caches: a year build on a worker asks them what is already baked. */
+    FCriticalSection GAtlasLock;
 
     void PruneExpiredAtlasCache(TMap<uint64, FCachedAtlasEntry>& Cache)
     {
@@ -267,6 +320,15 @@ namespace
         Node->Inputs.Add(In);
     }
 
+    /** `Current` this frame, `Previous` where the velocity pass asks for last frame's position. */
+    UMaterialExpression* AddFrameSwitch(UMaterial* Mat, UMaterialExpression* Current, UMaterialExpression* Previous)
+    {
+        auto* Sw = AddExpr<UMaterialExpressionPreviousFrameSwitch>(Mat);
+        Sw->CurrentFrame.Connect(0, Current);
+        Sw->PreviousFrame.Connect(0, Previous);
+        return Sw;
+    }
+
     /**
      * Builds the exact O(N_limbs) GPU WorldPositionOffset subgraph reproducing
      * telperion_core::wind::LimbPose::deform + TwigPose/TwigImpulseSlot flex_twig
@@ -300,10 +362,14 @@ namespace
         UMaterialExpression* GrowthDelta = nullptr
     )
     {
-        auto* TexParam = AddLinearTexParam(Mat, TEXT("LimbPoseTex"), IdentityTex);
+        UMaterialExpression* TexParam = AddFrameSwitch(Mat,
+            AddLinearTexParam(Mat, TEXT("LimbPoseTex"), IdentityTex),
+            AddLinearTexParam(Mat, TEXT("LimbPoseTexPrev"), IdentityTex));
         auto* WidthParam = AddScalarParam(Mat, TEXT("LimbPoseTexWidth"), 1.0f);
-        auto* LiveCountParam = AddScalarParam(Mat, TEXT("LiveCount"), 0.0f);
-        auto* TwigSlotCountParam = AddScalarParam(Mat, TEXT("TwigSlotCount"), 0.0f);
+        UMaterialExpression* LiveCountParam = AddFrameSwitch(Mat,
+            AddScalarParam(Mat, TEXT("LiveCount"), 0.0f), AddScalarParam(Mat, TEXT("LiveCountPrev"), 0.0f));
+        UMaterialExpression* TwigSlotCountParam = AddFrameSwitch(Mat,
+            AddScalarParam(Mat, TEXT("TwigSlotCount"), 0.0f), AddScalarParam(Mat, TEXT("TwigSlotCountPrev"), 0.0f));
 
         auto* UExpr = AddExpr<UMaterialExpressionCustom>(Mat);
         UExpr->Description = TEXT("TelperionLimbPoseU");
@@ -459,6 +525,7 @@ namespace
             MeshLocalPos->IncludedOffsets = EPositionIncludedOffsets::ExcludeOffsets;
             auto* LeafVertNrmWS = AddExpr<UMaterialExpressionVertexNormalWS>(Mat);
             WpoExpr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
+            WpoExpr->IncludeFilePaths.Add(StalkUsh);
             WpoExpr->Code =
                 FString(TEXT(
                     "OutExpandedMeshLocalPos = MeshLocalPos;\n"
@@ -466,6 +533,7 @@ namespace
                     "float TwigDetailGate = (TreeDistCm < 1250.0) ? 1.0 : 0.0;\n"
                     "float fold = SeasonLeafParams.z;\n"
                     "float3 bladeOff = LocalPos - LeafPivot;\n"
+                    "float3 anchor = float3(0.0, 0.0, 0.0);\n"
                     "if (fold > 0.0001 && IsFlowerOrgan < 0.5 && GrowthCohort >= -0.001) {\n"
                     "    LeafPivot += GrowthDelta * (GrowthCohort > 0.001 ? TelperionShootFold(fold) : smoothstep(0.0, 1.0, fold));\n"
                     "}\n"
@@ -476,10 +544,12 @@ namespace
                 + FString(TEXT(
                     "float3 defPivot = defPt;\n"
                     "// Zero-rebuild GPU seasonal phenology + single-pass blade pose (shared with BasePass interpolators)\n"
-                    "if (IsFlowerOrgan < 0.5) {\n"
+                    "if (IsFlowerOrgan < 0.5) {\n"))
+                + LeafShedHlsl
+                + FString(TEXT(
                     "    float keepRamp = (SeasonLeafParams.y >= 0.999) ? 1.0 : smoothstep(0.0, 0.05, SeasonLeafParams.y - saturate(LeafInstRand));\n"
                     "    float seasonScale = SeasonLeafParams.x * keepRamp * TelperionGrowthScale(GrowthCohort, fold);\n"
-                    "    if (seasonScale <= 0.001) {\n"
+                    "    if (shed || seasonScale <= 0.001) {\n"
                     "        return mul(defPivot - LocalPos, GetLocalToWorld3x3(Parameters));\n"
                     "    }\n"
                     "    if (TreeDistCm < 1250.0) {\n"
@@ -495,7 +565,6 @@ namespace
                     "        float3 nT = normalize(float3(-nInst.y, nInst.z, nInst.x));\n"
                     "        if (LeafUV0.x > 0.0) {\n"
                     "            float2 seedShape = blade_seed(frame, pivot, vary_ch(instId, 0u), 0u);\n"
-                    "            float tint = AxisSeed < 0 ? 0 : leaf_tint(Phase, Sky, 2*AxisSeed-1);\n"
                     "            float fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);\n"
                     "            expT += leaf_offset(frame, nT, LeafUV0.x, seedShape, LeafExtra.z);\n"
                     "            float3 curl = leaf_surface_curl(LeafUV0, seedShape, LeafOpticsParams.x, LeafExtra.z, length(frame.xyz), fold);\n"
@@ -513,35 +582,31 @@ namespace
                     "        nT.x *= chir;\n"
                     "        OutExpandedMeshLocalPos = float3(expT.z, -expT.x, expT.y) * 100.0;\n"
                     "        OutPosedNormalWS = normalize(mul(float3(nT.z, -nT.x, nT.y), instToWorld));\n"
-                    "        if (seasonScale < 0.999) {\n"
+                    "        if (abs(seasonScale - 1.0) > 0.001) {\n"
                     "            posT *= seasonScale;\n"
                     "        }\n"
                     "        float3 dT = posT - pT;\n"
                     "        float3 worldDelta = mul(float3(dT.z, -dT.x, dT.y) * 100.0, instToWorld);\n"
                     "        bladeOff += mul(worldDelta, DFToFloat3x3(GetWorldToLocalDF(Parameters)));\n"
-                    "    } else if (seasonScale < 0.999) {\n"
+                    "    } else if (abs(seasonScale - 1.0) > 0.001) {\n"
                     "        bladeOff *= seasonScale;\n"
                     "    }\n"
-                    "} else if (SeasonFlowerParams.z > 1e-5) {\n"
-                    "    float fScale = 1.0;\n"
-                    "    if (AxisSeed < -1.5) {\n"
-                    "        fScale = 1.0;\n"
-                    "    } else if (AxisSeed < -0.5) {\n"
-                    "        float wx = frac(SeasonFlowerParams.x - SeasonFlowerParams.y + 2.0) / SeasonFlowerParams.z;\n"
-                    "        fScale = (wx >= 1.0) ? 0.0 : 1.0;\n"
-                    "    } else {\n"
-                    "        float life = max(SeasonFlowerParams.z * (1.0 - 0.5 * SeasonFlowerParams.w), 1e-5);\n"
-                    "        float offset = saturate(AxisSeed) * (SeasonFlowerParams.z - life);\n"
-                    "        float x = frac(SeasonFlowerParams.x - SeasonFlowerParams.y - offset + 2.0) / life;\n"
-                    "        fScale = (x >= 1.0) ? 0.0 : min(smoothstep(0.0, 0.25, x), smoothstep(0.0, 0.25, 1.0 - x));\n"
-                    "    }\n"
-                    "    bladeOff *= fScale;\n"
+                    "} else {\n"))
+                + FlowerOpenHlsl
+                + FlowerPoseHlsl
+                + FString(TEXT(
                     "}\n"
+                    "bladeOff -= anchor;\n"
                     "float3 tL = 2.0 * cross(totalRot.xyz, bladeOff);\n"
                     "float3 rL = bladeOff + totalRot.w * tL + cross(totalRot.xyz, tL);\n"
                     "float3 clearPt = defPivot;\n"))
                 + SharedClearanceBlock
                 + FString(TEXT(
+                    "if (dot(anchor, anchor) > 0.0) {\n"
+                    "    clearPt += anchor + 2.0 * cross(totalRot.xyz, cross(totalRot.xyz, anchor) + totalRot.w * anchor);\n"))
+                + SharedClearanceBlock
+                + FString(TEXT(
+                    "}\n"
                     "return mul(clearPt + rL - LocalPos, GetLocalToWorld3x3(Parameters));"));
             WpoExpr->AdditionalOutputs.Reset();
             {
@@ -586,6 +651,13 @@ namespace
             AddCustomIn(WpoExpr, TEXT("SeasonLeafParams"), SeasonLeafParamsExpr, 5);
             AddCustomIn(WpoExpr, TEXT("SeasonFlowerParams"), SeasonFlowerParamsExpr, 5);
             AddCustomIn(WpoExpr, TEXT("TreeDistCm"), TreeDistCmExpr, 0);
+            AddCustomIn(WpoExpr, TEXT("StalkShare"), GrowthCohort, 0);
+            AddCustomIn(WpoExpr, TEXT("StalkSeat"), GrowthDelta, 0);
+            AddCustomIn(WpoExpr, TEXT("FlowerStalkParams"),
+                AddVecParam(Mat, TEXT("FlowerStalkParams"), FLinearColor(0.0f, 0.0f, 0.0f, 0.0f)), 5);
+            auto* CamRelNoOff = AddExpr<UMaterialExpressionWorldPosition>(Mat);
+            CamRelNoOff->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
+            AddCustomIn(WpoExpr, TEXT("CamRelPosNoOff"), CamRelNoOff, 0);
         }
         else if (WoodUV2Expr)
         {
@@ -1158,12 +1230,13 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     auto* InstRand = AddExpr<UMaterialExpressionPerInstanceRandom>(Mat);
     auto* TwoSidedSign = AddExpr<UMaterialExpressionTwoSidedSign>(Mat);
 
-    // PerInstanceCustomData layout (10 floats on leaves, first 6 on flowers):
+    // PerInstanceCustomData layout (10 floats on leaves, 8 on flowers and rachises):
     //   [0]    = LimbId
-    //   [1..3] = RestPivotUE.XYZ (cm)
+    //   [1..3] = RestPivotUE.XYZ (cm): the leaf's base, or the inflorescence's seat on the wood
     //   [4]    = Volumetric 3D sky_visibility in [0, 1]
-    //   [5]    = Axis seed [0,1] or -1 for withered
-    //   [6] = signed cohort, [7..9] = pivot shift in cm
+    //   [5]    = Axis seed [0,1] or -1 for withered; on a flower its opening draw, -1 for a rachis
+    //   [6]    = signed cohort; on a flower the share its stalks have grown out
+    //   [7..9] = pivot shift in cm; on a rachis [7] is its radius at the seat in metres
     auto* GrowthCohort = AddExpr<UMaterialExpressionPerInstanceCustomData>(Mat);
     GrowthCohort->DataIndex = 6u;
     GrowthCohort->ConstDefaultValue = 0.0f;
@@ -1231,25 +1304,16 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     LeafMaskExpr->OutputType = CMOT_Float1;
     LeafMaskExpr->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
     LeafMaskExpr->IncludeFilePaths.Add(GrowthUsh);
-    LeafMaskExpr->Code = TEXT(
-        "if (IsFlowerOrgan > 0.5) {\n"
-        "    if (SeasonFlowerParams.z > 1e-5 && AxisSeed >= -1.5) {\n"
-        "        float fScale = 1.0;\n"
-        "        if (AxisSeed < -0.5) {\n"
-        "            float wx = frac(SeasonFlowerParams.x - SeasonFlowerParams.y + 2.0) / SeasonFlowerParams.z;\n"
-        "            fScale = (wx >= 1.0) ? 0.0 : 1.0;\n"
-        "        } else {\n"
-        "            float life = max(SeasonFlowerParams.z * (1.0 - 0.5 * SeasonFlowerParams.w), 1e-5);\n"
-        "            float offset = saturate(AxisSeed) * (SeasonFlowerParams.z - life);\n"
-        "            float x = frac(SeasonFlowerParams.x - SeasonFlowerParams.y - offset + 2.0) / life;\n"
-        "            fScale = (x >= 1.0) ? 0.0 : min(smoothstep(0.0, 0.25, x), smoothstep(0.0, 0.25, 1.0 - x));\n"
-        "        }\n"
-        "        if (fScale <= 0.001) { return 0.0; }\n"
-        "    }\n"
-        "    return 1.0;\n"
-        "}\n"
+    LeafMaskExpr->Code = FString(TEXT(
+        "if (IsFlowerOrgan > 0.5) {\n"))
+        + FlowerOpenHlsl
+        + FString(TEXT(
+        "    return fScale > 0.001 ? 1.0 : 0.0;\n"
+        "}\n"))
+        + LeafShedHlsl
+        + FString(TEXT(
         "float keepMask = (SeasonLeafParams.y >= 0.999) ? 1.0 : smoothstep(0.0, 0.05, SeasonLeafParams.y - saturate(InstRand));\n"
-        "if (SeasonLeafParams.x * keepMask * TelperionGrowthScale(GrowthCohort, SeasonLeafParams.z) <= 0.001) { return 0.0; }\n"
+        "if (shed || SeasonLeafParams.x * keepMask * TelperionGrowthScale(GrowthCohort, SeasonLeafParams.z) <= 0.001) { return 0.0; }\n"
         "if (TreeDistCm >= 1250.0) {\n"
         "    if (UV0.x <= 0.0) { return 1.0; }\n"
         "    float2 uv = float2(UV0.x, 0.5 + 0.5 * UV0.y);\n"
@@ -1265,7 +1329,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float rawField = Texture2DSample(LeafAtlasB, LeafAtlasBSampler, uv).z;\n"
         "float field = leaf_edge_cut(wcoord, rawField, seedEdge, edgeActive, Phase.x);\n"
         "return leaf_alpha_eval(field, fwidth(field), wcoord, fwidth(wcoord), false);"
-    );
+    ));
     LeafMaskExpr->Inputs.Reset();
     AddCustomIn(LeafMaskExpr, TEXT("UV0"), UV0, 0);
     AddCustomIn(LeafMaskExpr, TEXT("FrameXY"), FrameXY, 0);
@@ -1282,6 +1346,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(LeafMaskExpr, TEXT("SeasonLeafParams"), SeasonLeafParams, 5);
     AddCustomIn(LeafMaskExpr, TEXT("SeasonFlowerParams"), SeasonFlowerParams, 5);
     AddCustomIn(LeafMaskExpr, TEXT("AxisSeed"), CustomWithered, 0);
+    AddCustomIn(LeafMaskExpr, TEXT("Sky"), CustomSkyVis, 0);
 
     // Single-pass vertex-stage blade pose + limb WPO: WpoExpr computes WPO (output 0),
     // OutExpandedMeshLocalPos (output 1), and OutPosedNormalWS (output 2) once per BasePass vertex.
@@ -1331,6 +1396,17 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float sen = max(tint, 0.0);\n"
         "float dry = smoothstep(0.42, 0.92, sen);\n"
         "float skyVis = saturate(SkyVisibility);\n"
+        "if (flower && UV0.x < -0.5) {\n"
+        "    // A stalk is the shoot's young wood: matte, and no light through it.\n"
+        "    OutNormal = normalize(dot(PosedNormalWS, LeafView) < 0.0 ? -PosedNormalWS : PosedNormalWS);\n"
+        "    OutSSS = float3(0.0, 0.0, 0.0);\n"
+        "    OutRoughness = 0.9;\n"
+        "    OutSpecular = 0.0;\n"
+        "    OutAO = clamp(volumetric_sky_occlusion(skyVis, LeafBackColor.w, 1.75, 0.12), 0.12, 1.0);\n"
+        "    return StalkShootColor.rgb;\n"
+        "}\n"
+        "float4 through = LeafTransColor;\n"
+        "if (!flower) through.rgb = leaf_season(through.rgb, LeafDeadColor.rgb, SkyVisibility, Phase.z, sen, max(-tint, 0.0));\n"
         "if (!nearTree) {\n"
         "    OutNormal = geomN;\n"
         "    float3 face = leaf_face(LeafFrontColor.rgb, LeafBackColor.rgb, LeafDeadColor, front, WitheredFlag);\n"
@@ -1348,7 +1424,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "    OutRoughness = clamp(lerp(LeafOpticsParams.y, 0.93, dry), 0.52, 0.94);\n"
         "    OutSpecular = min(saturate((LeafOpticsParams.z / 0.08) * 0.65), 0.40);\n"
         "    float encDepth = LeafOpticsParams.x / (1.0 + LeafOpticsParams.x);\n"
-        "    float3 transmittedRGB = leaf_optical_transmittance(LeafTransColor, encDepth, UV0.x, flower, WitheredFlag) * (1.0 - 0.72 * dry);\n"
+        "    float3 transmittedRGB = leaf_optical_transmittance(through, encDepth, UV0.x, flower, WitheredFlag) * (1.0 - 0.72 * dry);\n"
         "    float redExcess = transmittedRGB.r - max(transmittedRGB.g, transmittedRGB.b);\n"
         "    OutSSS = transmittedRGB * (1.0 - 0.22 * smoothstep(0.05, 0.32, redExcess));\n"
         "    return saturate(col + 0.0 * GraphVersion);\n"
@@ -1427,7 +1503,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float leafSheen = coat.z * (1.0 - subpixel);\n"
         "OutRoughness = clamp(coat.y - 0.14 * leafSheen, 0.48, lerp(0.94, 0.99, density));\n"
         "OutSpecular = min(saturate(((coat.x + 0.012 * leafSheen) / 0.08) * (1.0 - 0.35 * subpixel)), 0.50);\n"
-        "float3 transmittedRGB = leaf_optical_transmittance(LeafTransColor, shape.w, UV0.x, flower, WitheredFlag) * (1.0 - 0.72 * dry) * surfVar.y;\n"
+        "float3 transmittedRGB = leaf_optical_transmittance(through, shape.w, UV0.x, flower, WitheredFlag) * (1.0 - 0.72 * dry) * surfVar.y;\n"
         "float redExcess = transmittedRGB.r - max(transmittedRGB.g, transmittedRGB.b);\n"
         "OutSSS = transmittedRGB * (1.0 - 0.22 * smoothstep(0.05, 0.32, redExcess));\n"
         "return saturate(col + 0.0 * GraphVersion);"
@@ -1455,6 +1531,8 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("LeafBackColor"), LeafBackColor, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafDeadColor"), LeafDeadColor, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafTransColor"), LeafTransColor, 5);
+    AddCustomIn(FoliagePbr, TEXT("StalkShootColor"),
+        AddVecParam(Mat, TEXT("StalkShootColor"), FLinearColor(0.1f, 0.08f, 0.04f, 0.0f)), 5);
     AddCustomIn(FoliagePbr, TEXT("LeafMarginColor"), LeafMarginColor, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafOpticsParams"), LeafOpticsParams, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafOpticalExtra"), LeafOpticalExtra, 5);
@@ -1510,12 +1588,15 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     FoliageRtPbr->Code = TEXT(
         "bool front = (TwoSidedSign >= 0.0);\n"
         "float3 baseCol = front ? LeafFrontColor.rgb : LeafBackColor.rgb;\n"
+        "float3 through = LeafTransColor.rgb;\n"
         "if (IsFlowerOrgan < 0.5) {\n"
+        "    float tint = AxisSeed < 0.0 ? 0.0 : leaf_tint(Phase, SkyVisibility, 2.0 * AxisSeed - 1.0);\n"
+        "    through = leaf_season(through, LeafDeadColor.rgb, SkyVisibility, Phase.z, max(tint, 0.0), max(-tint, 0.0));\n"
         "    float sen = saturate(Phase.x);\n"
         "    baseCol = lerp(baseCol, LeafDeadColor.rgb, sen * 0.65);\n"
         "}\n"
         "float shade = lerp(0.55, 1.0, saturate(SkyVisibility));\n"
-        "OutSubsurface = LeafTransColor.rgb * (LeafTransColor.a * shade);\n"
+        "OutSubsurface = through * (LeafTransColor.a * shade);\n"
         "return baseCol * shade;");
     FoliageRtPbr->Inputs.Reset();
     AddCustomIn(FoliageRtPbr, TEXT("TwoSidedSign"), TwoSidedSign, 0);
@@ -1524,6 +1605,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliageRtPbr, TEXT("LeafDeadColor"), LeafDeadColor, 5);
     AddCustomIn(FoliageRtPbr, TEXT("LeafTransColor"), LeafTransColor, 5);
     AddCustomIn(FoliageRtPbr, TEXT("Phase"), Phase, 5);
+    AddCustomIn(FoliageRtPbr, TEXT("AxisSeed"), CustomWithered, 0);
     AddCustomIn(FoliageRtPbr, TEXT("SkyVisibility"), CustomSkyVis, 0);
     AddCustomIn(FoliageRtPbr, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
     FoliageRtPbr->AdditionalOutputs.Reset();
@@ -1540,15 +1622,18 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     LeafRtMask->Description = TEXT("TelperionFoliageRayTracingMask");
     LeafRtMask->OutputType = CMOT_Float1;
     LeafRtMask->IncludeFilePaths.Add(GrowthUsh);
-    LeafRtMask->Code = TEXT(
-        "if (IsFlowerOrgan > 0.5) { return 1.0; }\n"
-        "if (TelperionGrowthScale(GrowthCohort, SeasonLeafParams.z) <= 0.001) return 0.0;\n"
+    LeafRtMask->IncludeFilePaths.Add(CanonicalMaterialMathUsh);
+    LeafRtMask->Code = FString(TEXT("if (IsFlowerOrgan > 0.5) { return 1.0; }\n")) + LeafShedHlsl + FString(TEXT(
+        "if (shed || TelperionGrowthScale(GrowthCohort, SeasonLeafParams.z) <= 0.001) return 0.0;\n"
         "float2 uv = float2(UV0.x, 0.5 + 0.5 * UV0.y);\n"
         "float rawField = LeafAtlasB.SampleLevel(LeafAtlasBSampler, uv, 2.0).z;\n"
-        "return step(0.45, rawField);");
+        "return step(0.45, rawField);"));
     LeafRtMask->Inputs.Reset();
     AddCustomIn(LeafRtMask, TEXT("GrowthCohort"), GrowthCohort, 0);
     AddCustomIn(LeafRtMask, TEXT("SeasonLeafParams"), SeasonLeafParams, 5);
+    AddCustomIn(LeafRtMask, TEXT("Phase"), Phase, 5);
+    AddCustomIn(LeafRtMask, TEXT("Sky"), CustomSkyVis, 0);
+    AddCustomIn(LeafRtMask, TEXT("AxisSeed"), CustomWithered, 0);
     AddCustomIn(LeafRtMask, TEXT("UV0"), UV0, 0);
     AddCustomIn(LeafRtMask, TEXT("LeafAtlasB"), LeafAtlasBParam, 0);
     AddCustomIn(LeafRtMask, TEXT("IsFlowerOrgan"), IsFlowerOrgan, 0);
@@ -2005,104 +2090,15 @@ UTexture2D* FTelperionDefaultMaterials::GetIdentityPoseTexture()
     return GIdentityPoseTexture.Get();
 }
 
-FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeBarkAtlases(
-    const TelperionMesh* Mesh,
-    uint64 BarkParamHash
-)
+namespace
 {
-    FTelperionAtlasTexturePair Out;
-    if (BarkParamHash != 0ull)
+    /** The share of a leaf atlas inside the blade's outline. */
+    float LeafMapCoverage(const TelperionBakedMapsView& View)
     {
-        if (const FCachedAtlasEntry* Found = GBarkAtlasCache.Find(BarkParamHash))
+        if (!View.atlas_b || View.edge == 0u || View.total_bytes < View.edge * View.edge * 4u)
         {
-            if (Found->AtlasA.IsValid() && Found->AtlasB.IsValid())
-            {
-                Out.AtlasA = Found->AtlasA.Get();
-                Out.AtlasB = Found->AtlasB.Get();
-                Out.AlphaCoverage = Found->AlphaCoverage;
-                return Out;
-            }
+            return 1.0f;
         }
-    }
-
-    if (!Mesh)
-    {
-        return Out;
-    }
-
-    TelperionBakedMaps* RawMaps = nullptr;
-    if (telperion_bake_bark_maps(Mesh, 0u, 1u, &RawMaps) != TELPERION_OK || !RawMaps)
-    {
-        UE_LOG(LogTelperion, Warning, TEXT("telperion_bake_bark_maps failed: %s"), *FTelperionSession::LastError());
-        return Out;
-    }
-    FTelperionBakedMaps Maps(RawMaps);
-    TelperionBakedMapsView View{};
-    if (telperion_baked_maps_view(Maps.Get(), &View) != TELPERION_OK)
-    {
-        return Out;
-    }
-
-    UTexture2D* TexA = CreateRuntimeLinearMipAtlas(
-        View.edge, View.mip_count, View.atlas_a, View.total_bytes, TA_Wrap, TEXT("TelperionBarkAtlasA"));
-    UTexture2D* TexB = CreateRuntimeLinearMipAtlas(
-        View.edge, View.mip_count, View.atlas_b, View.total_bytes, TA_Wrap, TEXT("TelperionBarkAtlasB"));
-    if (TexA && TexB)
-    {
-        PruneExpiredAtlasCache(GBarkAtlasCache);
-        const uint64 Key = View.param_hash != 0ull ? View.param_hash : BarkParamHash;
-        FCachedAtlasEntry& Entry = GBarkAtlasCache.FindOrAdd(Key);
-        Entry.AtlasA = TexA;
-        Entry.AtlasB = TexB;
-        Out.AtlasA = TexA;
-        Out.AtlasB = TexB;
-        UE_LOG(LogTelperion, Log, TEXT("Synthesized runtime Path B bark atlas (%ux%u, %u mips, hash=0x%016llx)."),
-            View.edge, View.edge, View.mip_count, static_cast<unsigned long long>(Key));
-    }
-    return Out;
-}
-
-FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeLeafAtlases(
-    const TelperionMesh* Mesh,
-    uint64 LeafParamHash
-)
-{
-    FTelperionAtlasTexturePair Out;
-    if (LeafParamHash != 0ull)
-    {
-        if (const FCachedAtlasEntry* Found = GLeafAtlasCache.Find(LeafParamHash))
-        {
-            if (Found->AtlasA.IsValid() && Found->AtlasB.IsValid())
-            {
-                Out.AtlasA = Found->AtlasA.Get();
-                Out.AtlasB = Found->AtlasB.Get();
-                Out.AlphaCoverage = Found->AlphaCoverage;
-                return Out;
-            }
-        }
-    }
-
-    if (!Mesh)
-    {
-        return Out;
-    }
-
-    TelperionBakedMaps* RawMaps = nullptr;
-    if (telperion_bake_leaf_maps(Mesh, 0u, 1u, &RawMaps) != TELPERION_OK || !RawMaps)
-    {
-        UE_LOG(LogTelperion, Warning, TEXT("telperion_bake_leaf_maps failed: %s"), *FTelperionSession::LastError());
-        return Out;
-    }
-    FTelperionBakedMaps Maps(RawMaps);
-    TelperionBakedMapsView View{};
-    if (telperion_baked_maps_view(Maps.Get(), &View) != TELPERION_OK)
-    {
-        return Out;
-    }
-
-    float ComputedCoverage = 1.0f;
-    if (View.atlas_b && View.edge > 0u && View.total_bytes >= View.edge * View.edge * 4u)
-    {
         const uint32 Stride = FMath::Max(1u, View.edge / 256u);
         uint64 Inside = 0u;
         uint64 Total = 0u;
@@ -2111,38 +2107,113 @@ FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeLeafAtlases(
             const uint8* Row = View.atlas_b + static_cast<size_t>(y) * View.edge * 4u;
             for (uint32 x = 0u; x < View.edge; x += Stride)
             {
-                if (Row[static_cast<size_t>(x) * 4u + 2u] >= 128u)
-                {
-                    ++Inside;
-                }
+                Inside += Row[static_cast<size_t>(x) * 4u + 2u] >= 128u ? 1u : 0u;
                 ++Total;
             }
         }
-        if (Total > 0u)
-        {
-            ComputedCoverage = FMath::Clamp(static_cast<float>(Inside) / static_cast<float>(Total), 0.15f, 1.0f);
-        }
+        return FMath::Clamp(static_cast<float>(Inside) / static_cast<float>(Total), 0.15f, 1.0f);
     }
 
-    UTexture2D* TexA = CreateRuntimeLinearMipAtlas(
-        View.edge, View.mip_count, View.atlas_a, View.total_bytes, TA_Clamp, TEXT("TelperionLeafAtlasA"));
-    UTexture2D* TexB = CreateRuntimeLinearMipAtlas(
-        View.edge, View.mip_count, View.atlas_b, View.total_bytes, TA_Clamp, TEXT("TelperionLeafAtlasB"));
-    if (TexA && TexB)
+    /** What one kind of atlas is baked, cached and sampled with. */
+    struct FAtlasKind
     {
-        PruneExpiredAtlasCache(GLeafAtlasCache);
-        const uint64 Key = View.param_hash != 0ull ? View.param_hash : LeafParamHash;
-        FCachedAtlasEntry& Entry = GLeafAtlasCache.FindOrAdd(Key);
-        Entry.AtlasA = TexA;
-        Entry.AtlasB = TexB;
-        Entry.AlphaCoverage = ComputedCoverage;
-        Out.AtlasA = TexA;
-        Out.AtlasB = TexB;
-        Out.AlphaCoverage = ComputedCoverage;
-        UE_LOG(LogTelperion, Log, TEXT("Synthesized runtime Path B leaf atlas (%ux%u, %u mips, cov=%.3f, hash=0x%016llx)."),
-            View.edge, View.edge, View.mip_count, ComputedCoverage, static_cast<unsigned long long>(Key));
-    }
-    return Out;
+        TMap<uint64, FCachedAtlasEntry>& Cache;
+        TelperionStatus (*Bake)(const TelperionMesh*, uint32, uint32, TelperionBakedMaps**);
+        TextureAddress Address;
+        const TCHAR* Name;
+        bool bLeaf;
+
+        FTelperionBakedMaps BakeMaps(const TelperionMesh* Mesh) const
+        {
+            TelperionBakedMaps* Raw = nullptr;
+            if (Mesh && Bake(Mesh, 0u, 1u, &Raw) != TELPERION_OK)
+            {
+                UE_LOG(LogTelperion, Warning, TEXT("Baking the %s atlas failed: %s"), Name, *FTelperionSession::LastError());
+            }
+            return FTelperionBakedMaps(Raw);
+        }
+
+        FTelperionBakedMaps BakeOnce(const TelperionMesh* Mesh, uint64 Hash, float& OutCoverage) const
+        {
+            {
+                FScopeLock Lock(&GAtlasLock);
+                if (const FCachedAtlasEntry* Found = Hash != 0ull ? Cache.Find(Hash) : nullptr)
+                {
+                    OutCoverage = Found->AlphaCoverage;
+                    return FTelperionBakedMaps();
+                }
+            }
+            FTelperionBakedMaps Maps = BakeMaps(Mesh);
+            TelperionBakedMapsView View{};
+            OutCoverage = bLeaf && telperion_baked_maps_view(Maps.Get(), &View) == TELPERION_OK ? LeafMapCoverage(View) : 1.0f;
+            return Maps;
+        }
+
+        FTelperionAtlasTexturePair Textures(const TelperionMesh* Mesh, uint64 Hash, FTelperionBakedMaps Maps) const
+        {
+            FTelperionAtlasTexturePair Out;
+            const FCachedAtlasEntry* Found = Hash != 0ull ? Cache.Find(Hash) : nullptr;
+            if (Found && Found->AtlasA.IsValid() && Found->AtlasB.IsValid())
+            {
+                Out.AtlasA = Found->AtlasA.Get();
+                Out.AtlasB = Found->AtlasB.Get();
+                Out.AlphaCoverage = Found->AlphaCoverage;
+                return Out;
+            }
+            if (!Maps.IsValid())
+            {
+                Maps = BakeMaps(Mesh);
+            }
+            TelperionBakedMapsView View{};
+            if (telperion_baked_maps_view(Maps.Get(), &View) != TELPERION_OK)
+            {
+                return Out;
+            }
+            UTexture2D* TexA = CreateRuntimeLinearMipAtlas(View.edge, View.mip_count, View.atlas_a, View.total_bytes,
+                Address, *FString::Printf(TEXT("Telperion%sAtlasA"), Name));
+            UTexture2D* TexB = CreateRuntimeLinearMipAtlas(View.edge, View.mip_count, View.atlas_b, View.total_bytes,
+                Address, *FString::Printf(TEXT("Telperion%sAtlasB"), Name));
+            if (!TexA || !TexB)
+            {
+                return Out;
+            }
+            Out = { TexA, TexB, bLeaf ? LeafMapCoverage(View) : 1.0f };
+            const uint64 Key = View.param_hash != 0ull ? View.param_hash : Hash;
+            FScopeLock Lock(&GAtlasLock);
+            PruneExpiredAtlasCache(Cache);
+            Cache.Add(Key, FCachedAtlasEntry{ TexA, TexB, Out.AlphaCoverage });
+            UE_LOG(LogTelperion, Log, TEXT("Synthesized runtime Path B %s atlas (%ux%u, %u mips, cov=%.3f, hash=0x%016llx)."),
+                Name, View.edge, View.edge, View.mip_count, Out.AlphaCoverage, static_cast<unsigned long long>(Key));
+            return Out;
+        }
+    };
+
+    const FAtlasKind GBarkAtlases{ GBarkAtlasCache, &telperion_bake_bark_maps, TA_Wrap, TEXT("Bark"), false };
+    const FAtlasKind GLeafAtlases{ GLeafAtlasCache, &telperion_bake_leaf_maps, TA_Clamp, TEXT("Leaf"), true };
+}
+
+FTelperionBakedMaps FTelperionDefaultMaterials::BakeBarkMapsOnce(const TelperionMesh* Mesh, uint64 BarkParamHash)
+{
+    float Coverage = 1.0f;
+    return GBarkAtlases.BakeOnce(Mesh, BarkParamHash, Coverage);
+}
+
+FTelperionBakedMaps FTelperionDefaultMaterials::BakeLeafMapsOnce(
+    const TelperionMesh* Mesh, uint64 LeafParamHash, float& OutAlphaCoverage)
+{
+    return GLeafAtlases.BakeOnce(Mesh, LeafParamHash, OutAlphaCoverage);
+}
+
+FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeBarkAtlases(
+    const TelperionMesh* Mesh, uint64 BarkParamHash, FTelperionBakedMaps Baked)
+{
+    return GBarkAtlases.Textures(Mesh, BarkParamHash, MoveTemp(Baked));
+}
+
+FTelperionAtlasTexturePair FTelperionDefaultMaterials::GetOrBakeLeafAtlases(
+    const TelperionMesh* Mesh, uint64 LeafParamHash, FTelperionBakedMaps Baked)
+{
+    return GLeafAtlases.Textures(Mesh, LeafParamHash, MoveTemp(Baked));
 }
 
 UMaterialInterface* FTelperionDefaultMaterials::GetDefaultBarkMaterial()
