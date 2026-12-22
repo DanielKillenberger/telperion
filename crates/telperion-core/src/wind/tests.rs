@@ -221,13 +221,14 @@ fn laurelin_wind_step_and_lazy_map_budget() {
     let [mut map, mut reads, mut steps, mut sines] = [f64::INFINITY; 4];
     let mut clock = 0.0;
     for _ in 0..5 {
-        solver.pending_foliage = Some(leaves.clone());
-        solver.pending_organ = Some(organs.clone());
         map = map.min(seconds(|| {
             let (of_leaves, of_organs) = solver.take_lazy_maps();
             assert_eq!(of_leaves.unwrap().len(), leaves.len());
             assert_eq!(of_organs.unwrap().len(), organs.len());
         }));
+        // The first round maps what `set_tree` kept; the next ones map it again.
+        solver.pending_foliage = Some(leaves.clone());
+        solver.pending_organ = Some(organs.clone());
         // The search the map saves, for 192 of the 134,000 seats: every sample read.
         reads = reads.min(seconds(|| {
             (0..192)
