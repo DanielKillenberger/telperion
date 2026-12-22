@@ -279,9 +279,10 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
     ]
     .iter()
     .all(|v| v.is_finite())
+        || m.branch_freq <= 0.0
     {
         return Err(RenderError::InvalidInput(
-            "non-finite motion rig in studio packet".into(),
+            "invalid motion rig in studio packet".into(),
         ));
     }
     let c = &mesh.curve;
@@ -656,6 +657,11 @@ mod tests {
         // Invalid cluster run index inside nested TMW1 must be rejected before GPU packing.
         let mut bad_cluster_mesh = built.clone();
         bad_cluster_mesh.curve.clusters[0].run = u32::MAX;
+        let mut limp = built.clone();
+        limp.motion.branch_freq = 0.0;
+        let limp = encode_studio_packet(&limp, 1.0, false).expect("encode");
+        assert!(decode_studio_packet(&limp).is_err());
+
         let bad_cluster_pkt = encode_studio_packet(&bad_cluster_mesh, 1.0, false).expect("encode");
         assert!(decode_studio_packet(&bad_cluster_pkt).is_err());
 

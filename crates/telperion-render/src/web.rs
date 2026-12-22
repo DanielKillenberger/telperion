@@ -432,7 +432,7 @@ impl WebRenderer {
     }
 
     /// Replaces the spheres pressing on the tree, packed seven floats each
-    /// (`cx, cy, cz, radius, px, py, pz`, push in the wind drag's units).
+    /// (`cx, cy, cz, radius, px, py, pz`, push in units of 400 newtons).
     /// An invalid array is refused whole and the contacts held stay.
     #[wasm_bindgen(js_name = setContacts)]
     pub fn set_contacts(&self, packed: &[f32]) -> std::result::Result<(), JsError> {
