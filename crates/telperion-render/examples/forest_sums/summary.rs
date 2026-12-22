@@ -113,7 +113,12 @@ pub fn outline_share(e: &Element) -> f64 {
 
 /// A leaf element as patches, in its own frame at a scale of one.
 pub fn element_sheet(e: &Element) -> Vec<Patch> {
-    let share = outline_share(e) / (1.0 + e.section_roundness);
+    sheet_of(e, outline_share(e))
+}
+
+/// The same where `kept` of the mesh is inside the leaf's outline.
+fn sheet_of(e: &Element, kept: f64) -> Vec<Patch> {
+    let share = kept / (1.0 + e.section_roundness);
     let mut bins: HashMap<[i32; 3], Patch> = HashMap::new();
     for t in e.indices.chunks_exact(3) {
         let [p, q, r] = [t[0], t[1], t[2]].map(|i| e.positions[i as usize]);
@@ -235,14 +240,13 @@ impl Splat {
         (0..6).for_each(|i| facing[i] += p.facing[i] as f32);
     }
 
-    fn sheets(&mut self, kind: Kind, e: &Element, leaves: &Instances, unit: f64) {
-        let patches = element_sheet(e);
+    fn sheets(&mut self, kind: Kind, patches: &[Patch], leaves: &Instances, unit: f64) {
         for m in leaves.matrices() {
             let column = |c: usize| Vec3::new(m[c].into(), m[c + 1].into(), m[c + 2].into());
             let scale = column(0).length();
             let turn = [column(0), column(4), column(8)].map(|c| self.turn(c / scale));
             let grown = scale * scale;
-            for p in &patches {
+            for p in patches {
                 let world = Patch {
                     at: self.turn(transform_point(&m, p.at)),
                     area: p.area * grown,
@@ -333,6 +337,28 @@ pub type Summary = Vec<([i32; 3], Cell)>;
 
 /// `tree` as it stands at `pos`, turned by `yaw`, summed into base cells.
 pub fn summarise(tree: &TreeMesh, species: usize, pos: Vec3, yaw: f64) -> Summary {
+    let kept = outline_share(&tree.foliage.element);
+    summarise_kept(tree, species, pos, yaw, kept, Of::All)
+}
+
+/// Which sheets of a tree are added up: leaves hide each other in their
+/// shoots as stems do not, so each needs its own unevenness.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Of {
+    All,
+    Leaves,
+    Wood,
+}
+
+/// The same with the share of the leaf's mesh a renderer really draws.
+pub fn summarise_kept(
+    tree: &TreeMesh,
+    species: usize,
+    pos: Vec3,
+    yaw: f64,
+    kept: f64,
+    of: Of,
+) -> Summary {
     let (sin, cos) = yaw.sin_cos();
     let cells = HashMap::new();
     let mut splat = Splat {
@@ -341,18 +367,27 @@ pub fn summarise(tree: &TreeMesh, species: usize, pos: Vec3, yaw: f64) -> Summar
         cos,
         cells,
     };
-    let leaves = &tree.foliage;
-    let unit = blade_area(&leaves.element);
-    splat.sheets(
-        Kind::Leaf(species),
-        &leaves.element,
-        &leaves.instances,
-        unit,
-    );
-    if let Some(organ) = &tree.organ {
-        let unit = blade_area(&organ.element);
-        splat.sheets(Kind::Flower, &organ.element, &organ.instances, unit);
+    if of != Of::Wood {
+        let leaves = &tree.foliage;
+        let unit = blade_area(&leaves.element) * kept / outline_share(&leaves.element);
+        splat.sheets(
+            Kind::Leaf(species),
+            &sheet_of(&leaves.element, kept),
+            &leaves.instances,
+            unit,
+        );
+        if let Some(organ) = &tree.organ {
+            let unit = blade_area(&organ.element);
+            splat.sheets(
+                Kind::Flower,
+                &element_sheet(&organ.element),
+                &organ.instances,
+                unit,
+            );
+        }
     }
-    splat.wood(species, tree);
+    if of != Of::Leaves {
+        splat.wood(species, tree);
+    }
     splat.finish()
 }

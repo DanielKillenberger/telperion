@@ -13,9 +13,11 @@
 //!                              trees of the hectare for another renderer (R3)
 mod bvh;
 mod export;
+mod flat;
 mod grid;
 mod look;
 mod march;
+mod parts;
 mod picture;
 mod predict;
 mod scene;
@@ -25,6 +27,7 @@ mod summary;
 mod trace;
 mod truth;
 mod views;
+mod wood;
 
 use std::path::Path;
 

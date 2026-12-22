@@ -4,10 +4,13 @@
 //!
 //! Little-endian arrays, one file each, with a manifest that names them.
 use super::{
+    flat,
     grid::Grid,
+    parts::{self, Tree},
     scene::{self, Spec, NAMES, SPECIES},
     stand,
-    summary::{outline_share, summarise, Cell, Summary},
+    summary::{outline_share, summarise_kept, Of, Summary},
+    wood,
 };
 use serde_json::{json, Value};
 use std::{fs, path::Path, time::Instant};
@@ -31,20 +34,20 @@ const METRE: usize = 1;
 /// in their array, and the size of the largest.
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]
-struct Group {
-    centre: [f32; 3],
-    reach: f32,
-    first: u32,
-    count: u32,
-    tree: u32,
-    largest: f32,
+pub struct Group {
+    pub centre: [f32; 3],
+    pub reach: f32,
+    pub first: u32,
+    pub count: u32,
+    pub tree: u32,
+    pub largest: f32,
 }
 
 fn write<T: bytemuck::Pod>(dir: &Path, name: &str, data: &[T]) -> Result<(), String> {
     fs::write(dir.join(name), bytemuck::cast_slice(data)).map_err(|e| format!("{name}: {e}"))
 }
 
-fn three(v: Vec3) -> [f32; 3] {
+pub fn three(v: Vec3) -> [f32; 3] {
     [v.x as f32, v.y as f32, v.z as f32]
 }
 
@@ -93,18 +96,31 @@ fn area(e: &Element, indices: &[u32]) -> f64 {
         .sum()
 }
 
+/// Every corner's mean normal. Coarse levels have corners of their own that
+/// the finest does not use: those take theirs from the level they are in.
+fn normals(e: &Element) -> Vec<Vec3> {
+    let mean = |indices: &[u32]| {
+        let mut out = vec![Vec3::ZERO; e.positions.len()];
+        for t in indices.chunks_exact(3) {
+            let [p, q, r] = [t[0], t[1], t[2]].map(|i| e.positions[i as usize]);
+            let n = (q - p).cross(r - p);
+            t.iter()
+                .for_each(|&i| out[i as usize] = out[i as usize] + n);
+        }
+        out
+    };
+    let coarse = mean(&e.level_indices);
+    (mean(&e.indices).into_iter().zip(coarse))
+        .map(|(own, other)| if own.length() > 0.0 { own } else { other })
+        .collect()
+}
+
 /// A species' leaf as drawn: corners with their normals, the levels of
 /// triangles, the outline, and the colours the sums are painted with.
 fn species(dir: &Path, index: usize, e: &Element) -> Result<Value, String> {
     let name = NAMES[index];
-    let mut normals = vec![Vec3::ZERO; e.positions.len()];
-    for t in e.indices.chunks_exact(3) {
-        let [p, q, r] = [t[0], t[1], t[2]].map(|i| e.positions[i as usize]);
-        let n = (q - p).cross(r - p);
-        t.iter()
-            .for_each(|&i| normals[i as usize] = normals[i as usize] + n);
-    }
-    let corners: Vec<[f32; 8]> = (0..e.positions.len())
+    let normals = normals(e);
+    let mut corners: Vec<[f32; 8]> = (0..e.positions.len())
         .map(|i| {
             let (p, n) = (three(e.positions[i]), three(normals[i].normalized()));
             [
@@ -124,8 +140,6 @@ fn species(dir: &Path, index: usize, e: &Element) -> Result<Value, String> {
     let inputs = LeafBakeInputs::from_material_and_element(&m, e)?;
     let maps = bake_leaf_maps(&inputs, OUTLINE, false);
     let outline: Vec<u8> = maps.atlas_b.chunks_exact(4).map(|p| p[2]).collect();
-    write(dir, &format!("{name}.corners"), &corners)?;
-    write(dir, &format!("{name}.triangles"), &e.level_indices)?;
     write(dir, &format!("{name}.outline"), &outline)?;
     // The bark's relief: normal, height and how open its cracks lie. The mean of
     // what darkens it goes along, so that relief never changes a stem's colour.
@@ -134,7 +148,7 @@ fn species(dir: &Path, index: usize, e: &Element) -> Result<Value, String> {
     let dark = |p: &[u8]| f64::from(p[3]) / 255.0 * (0.5 + f64::from(p[2]) / 255.0);
     let relief = bark.chunks_exact(4).map(dark).sum::<f64>() / f64::from(BARK * BARK);
     let closed = e.section_roundness > 0.5;
-    let levels: Vec<Value> = (e.levels.iter())
+    let mut levels: Vec<Value> = (e.levels.iter())
         .map(|l| {
             let own = &e.level_indices[l.indices.start as usize..l.indices.end as usize];
             json!({
@@ -143,6 +157,36 @@ fn species(dir: &Path, index: usize, e: &Element) -> Result<Value, String> {
             })
         })
         .collect();
+    let mut triangles = e.level_indices.clone();
+    let coarsest = e.levels.first().map_or(0.0, |l| l.deviation);
+    if let Some(flat) = flat::of(e, &e.indices) {
+        levels.insert(
+            0,
+            json!({
+                "first": triangles.len(), "count": flat.indices.len(),
+                "deviation": flat.deviation.max(2.0 * coarsest), "area": flat.area, "kept": 1.0,
+            }),
+        );
+        let first = corners.len() as u32;
+        triangles.extend(flat.indices.iter().map(|i| first + i));
+        corners.extend(flat.corners.iter().map(|&(p, n)| {
+            let (p, n) = (three(p), three(n));
+            [p[0], p[1], p[2], 0.0, n[0], n[1], n[2], 0.0]
+        }));
+    }
+    write(dir, &format!("{name}.corners"), &corners)?;
+    write(dir, &format!("{name}.triangles"), &triangles)?;
+    // What is drawn at the finest level, as a share of the mesh the sums add up.
+    let finest = e.levels.last().map_or(0..e.level_indices.len(), |l| {
+        l.indices.start as usize..l.indices.end as usize
+    });
+    let finest = &e.level_indices[finest];
+    let kept = if closed {
+        1.0
+    } else {
+        drawn_share(e, finest, &outline)
+    };
+    let kept = kept * area(e, finest) / area(e, &e.indices);
     let paint = stand::paint();
     let peak = m
         .transmission_red
@@ -160,16 +204,15 @@ fn species(dir: &Path, index: usize, e: &Element) -> Result<Value, String> {
     ]
     .map(|c| c * strength);
     Ok(json!({
-        "name": name, "closed": closed, "levels": levels, "summedShare": outline_share(e),
+        "name": name, "closed": closed, "levels": levels, "summedKept": kept, "estimate": outline_share(e),
         "front": paint.front[index], "back": paint.back[index], "bark": paint.bark[index],
         "through": through, "relief": relief, "ridge": m.ridge_scale,
-
         "reach": e.positions.iter().map(|p| p.length()).fold(0.0, f64::max),
     }))
 }
 
 /// Ten bits an axis woven together: neighbours in space are near in number.
-fn woven(p: [f32; 3]) -> u32 {
+pub fn woven(p: [f32; 3]) -> u32 {
     let spread =
         |v: f32| (0..10).fold(0u32, |a, b| a | (((v * 1023.0) as u32 >> b) & 1) << (3 * b));
     spread(p[0]) | spread(p[1]) << 1 | spread(p[2]) << 2
@@ -217,87 +260,6 @@ fn leaves(mesh: &TreeMesh, tree: u32, reach: f64) -> (Vec<[u32; 3]>, Vec<Group>)
     (out, groups)
 }
 
-/// The wood's points in twelve bytes each: place over the tree's own box,
-/// radius as a half float whose sign ends a run, the way its bark's seam
-/// faces, and metres along the wood.
-struct Wood {
-    points: Vec<[u32; 3]>,
-    groups: Vec<Group>,
-    low: Vec3,
-    size: Vec3,
-    along: f64,
-}
-
-fn half(v: f32) -> u32 {
-    let bits = v.to_bits();
-    let power = ((bits >> 23) & 255) as i32 - 112;
-    let part = (bits >> 13) & 1023;
-    let round = (bits >> 12) & 1;
-    if power <= 0 {
-        return ((v * 16_777_216.0) + 0.5) as u32;
-    }
-    ((power as u32) << 10 | part) + round
-}
-
-fn wood(mesh: &TreeMesh, tree: u32) -> Wood {
-    let c = &mesh.curve;
-    let far = Vec3::new(f64::MAX, f64::MAX, f64::MAX);
-    let (mut low, mut high) = (far, far * -1.0);
-    for p in &c.points {
-        low = Vec3::new(
-            low.x.min(p.centre.x),
-            low.y.min(p.centre.y),
-            low.z.min(p.centre.z),
-        );
-        high = Vec3::new(
-            high.x.max(p.centre.x),
-            high.y.max(p.centre.y),
-            high.z.max(p.centre.z),
-        );
-    }
-    let size = high - low;
-    let along = c.points.iter().map(|p| p.along).fold(1e-6, f64::max);
-    let share = |v: f64, of: f64| (v / of.max(1e-9) * 65535.0).round().clamp(0.0, 65535.0) as u32;
-    let mut points = Vec::with_capacity(c.points.len());
-    for run in &c.runs {
-        for i in run.first..run.first + run.count {
-            let p = &c.points[i as usize];
-            let at = p.centre - low;
-            let last = u32::from(i + 1 == run.first + run.count) << 15;
-            let n = p.normal;
-            let whole = n.x.abs() + n.y.abs() + n.z.abs();
-            let (mut a, mut b) = (n.x / whole, n.y / whole);
-            if n.z < 0.0 {
-                let sign = |v: f64| if v >= 0.0 { 1.0 } else { -1.0 };
-                (a, b) = ((1.0 - b.abs()) * sign(a), (1.0 - a.abs()) * sign(b));
-            }
-            let byte = |v: f64| ((v * 0.5 + 0.5) * 255.0).round() as u32;
-            points.push([
-                share(at.x, size.x) | share(at.y, size.y) << 16,
-                share(at.z, size.z) | (half(p.radius as f32) | last) << 16,
-                byte(a) | byte(b) << 8 | share(p.along, along) << 16,
-            ]);
-        }
-    }
-    let groups = (c.clusters.iter())
-        .map(|k| Group {
-            centre: three(k.centre),
-            reach: k.reach as f32,
-            first: k.first,
-            count: k.count - 1,
-            tree,
-            largest: k.largest_radius as f32,
-        })
-        .collect();
-    Wood {
-        points,
-        groups,
-        low,
-        size,
-        along,
-    }
-}
-
 /// Where the ground is under each tree: metres over the stand's middle.
 fn roots(path: &str, count: usize) -> Result<Vec<f64>, String> {
     if path == "-" {
@@ -318,17 +280,23 @@ fn box_of(b: &Bounds) -> Value {
     json!([three(b.min), three(b.max)])
 }
 
-/// The sums over 1 m cells: every filled cell's place and its numbers.
-fn sums(dir: &Path, name: &str, trees: &[Summary]) -> Result<Value, String> {
-    let grid = &Grid::levels(trees)[METRE];
-    let places: Vec<[u32; 4]> = (grid.at.iter())
-        .map(|a| [a[0] as u32, a[1] as u32, a[2] as u32, 0])
-        .collect();
-    write(dir, &format!("{name}.cells"), &grid.cells)?;
-    write(dir, &format!("{name}.places"), &places)?;
+/// The sums over 1 m cells, kept apart by tree so that any tree can leave
+/// them: every filled cell's place and where its parts lie.
+fn sums(dir: &Path, trees: &[Tree]) -> Result<Value, String> {
+    let whole: Vec<Summary> = trees.iter().map(|t| t.all.clone()).collect();
+    let grid = &Grid::levels(&whole)[METRE];
+    let made = parts::of(grid, trees);
+    println!(
+        "sums: {} cells, {} parts, {:.1e} from the hectare's own at the worst",
+        made.cells.len(),
+        made.parts.len(),
+        parts::apart(grid, &made),
+    );
+    write(dir, "sums.cells", &made.cells)?;
+    write(dir, "sums.parts", &made.parts)?;
     Ok(json!({
-        "name": name, "side": grid.side, "origin": three(grid.origin()), "dims": grid.dims,
-        "count": grid.cells.len(), "cellBytes": size_of::<Cell>(),
+        "side": grid.side, "origin": three(grid.origin()), "dims": grid.dims,
+        "cells": made.cells.len(), "parts": made.parts.len(),
     }))
 }
 
@@ -361,7 +329,7 @@ pub fn run(dir: &Path, ground: &str, from: usize, to: usize) -> Result<(), Strin
         let (_, mesh) = scene::grow(spec)?;
         let reach = kinds[spec.species]["reach"].as_f64().unwrap_or(0.2);
         let (leaf, leaf_groups) = leaves(&mesh, own as u32, reach);
-        let w = wood(&mesh, own as u32);
+        let w = wood::of(&mesh, own as u32);
         let name = format!("tree-{}", from + own);
         write(dir, &format!("{name}.leaves"), &leaf)?;
         write(dir, &format!("{name}.leafgroups"), &leaf_groups)?;
@@ -385,9 +353,15 @@ pub fn run(dir: &Path, ground: &str, from: usize, to: usize) -> Result<(), Strin
             w.groups.len(),
         ];
         totals.iter_mut().zip(counts).for_each(|(t, c)| *t += c);
-        summaries.push(summarise(&mesh, spec.species, spec.pos, spec.yaw));
+        let kept = kinds[spec.species]["summedKept"].as_f64().unwrap_or(1.0);
+        let sum = |of| summarise_kept(&mesh, spec.species, spec.pos, spec.yaw, kept, of);
+        summaries.push(Tree {
+            all: sum(Of::All),
+            leaves: sum(Of::Leaves),
+            wood: sum(Of::Wood),
+        });
     }
-    let whole = sums(dir, "sums", &summaries)?;
+    let whole = sums(dir, &summaries)?;
     let manifest = json!({ "species": kinds, "trees": trees, "sums": whole });
     fs::write(dir.join("stand.json"), manifest.to_string()).map_err(|e| e.to_string())?;
     println!(
@@ -401,8 +375,8 @@ pub fn run(dir: &Path, ground: &str, from: usize, to: usize) -> Result<(), Strin
     );
     for k in &kinds {
         println!(
-            "{} closed {} summed share {} levels {}",
-            k["name"], k["closed"], k["summedShare"], k["levels"]
+            "{} closed {} kept {} estimated {} levels {}",
+            k["name"], k["closed"], k["summedKept"], k["estimate"], k["levels"]
         );
     }
     Ok(())
