@@ -1,3 +1,8 @@
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { CHECKS, buildArgs, checkArgs, cleanEnv, formatSummary, runChecks } from './check-pins.mjs';
 
@@ -56,5 +61,34 @@ describe('check-pins', () => {
     expect(outcome.ok).toBe(false);
     expect(calls).toHaveLength(1);
     expect(formatSummary(outcome)).toContain('build failed; no checks ran');
+  });
+
+  it('drains large piped failure reports without losing the summary', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'telperion-pins-'));
+    try {
+      const fakeCargo = join(dir, 'cargo');
+      writeFileSync(
+        fakeCargo,
+        '#!/bin/sh\n' +
+          'for a in "$@"; do [ "$a" = "--no-run" ] && exit 0; done\n' +
+          'node -e "process.stdout.write(\'x\'.repeat(120000) + \'\\n\')"\n' +
+          'exit 101\n',
+      );
+      chmodSync(fakeCargo, 0o755);
+      const script = fileURLToPath(new URL('./check-pins.mjs', import.meta.url));
+      const run = spawnSync(process.execPath, [script], {
+        encoding: 'utf8',
+        maxBuffer: 16 * 1024 * 1024,
+        env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+      });
+      expect(run.status).toBe(1);
+      expect(run.stderr).toContain('pins: 4 of 4 stale:');
+      for (const check of CHECKS) {
+        expect(run.stderr).toContain(`STALE  ${check.target}`);
+        expect(run.stderr).toContain(`- ${check.target}`);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

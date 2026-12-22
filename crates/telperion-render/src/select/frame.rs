@@ -648,89 +648,164 @@ mod tests {
 
     #[test]
     fn flower_lod_levels_state_their_triangles_and_draw_distances() {
+        use telperion_core::foliage::WITHERED;
         use telperion_core::pipeline::{self, Request};
         use telperion_core::presets::Preset;
 
-        // Keep the CPU distance rule locked to `select.wgsl`'s `THRESHOLD`.
+        // Keep the CPU distance rule locked to `select.wgsl`'s `THRESHOLD` and
+        // `drawn = scale / sqrt(kept)` (`select.wgsl:93-95, 130-168`).
         const DEVIATION_THRESHOLD: f64 = 0.5;
         assert!(
             include_str!("../shaders/select.wgsl").contains("const THRESHOLD: f32 = 0.5;"),
             "select.wgsl THRESHOLD changed; update DEVIATION_THRESHOLD"
         );
-        let level_from_distance = |deviation: f64, height: f64, fov: f64| {
-            deviation * pixels_per_metre(height, fov) / DEVIATION_THRESHOLD
-        };
-
         let height = 1080.0;
         let fov = crate::FIELD_OF_VIEW;
+        let ppm = pixels_per_metre(height, fov);
+
+        // Exact mirror of `select.wgsl`'s drawn scale at depth `d`:
+        // - unit (`rachis > 0`): `reach = rachis + pedicel + sphere.w`,
+        //   `kept = leaf_kept(2 * reach * ppm / d)`, `drawn = scale / sqrt(kept)`
+        // - !unit (`rachis == 0`): `thin_r = thin_radius(elem) * scale`,
+        //   `kept = leaf_kept(2 * thin_r * ppm / d)`, `drawn = scale / sqrt(kept)`
+        let drawn_at = |elem: &Element, rachis: f64, pedicel: f64, scale: f64, depth: f64| -> f64 {
+            let px = ppm / depth;
+            let across = if rachis > 0.0 {
+                let reach = rachis + pedicel + f64::from(sphere(elem)[3]);
+                2.0 * reach * px
+            } else {
+                let thin_r = f64::from(thin_radius(elem)) * scale;
+                2.0 * thin_r * px
+            };
+            let kept = f64::from(cpu_leaf_kept(across as f32));
+            if kept <= 0.0 {
+                f64::INFINITY
+            } else {
+                scale / kept.sqrt()
+            }
+        };
+
+        // Minimum depth where `deviation * drawn(depth) * (ppm / depth) < THRESHOLD`.
+        // When `kept == 1.0`, `drawn == scale` so the crossing is `deviation * scale * ppm / THRESHOLD`.
+        // Once `kept < 1.0`, thinning enlargement cancels `1 / depth`, leaving a constant
+        // screen error: if that floor reaches `THRESHOLD`, this level is never chosen.
+        let level_from_distance =
+            |elem: &Element, rachis: f64, pedicel: f64, deviation: f64, scale: f64| -> f64 {
+                if deviation == 0.0 {
+                    return 0.0;
+                }
+                let thinning_floor = if rachis > 0.0 {
+                    let reach = rachis + pedicel + f64::from(sphere(elem)[3]);
+                    deviation * scale / reach
+                } else {
+                    deviation / f64::from(thin_radius(elem))
+                };
+                if thinning_floor >= DEVIATION_THRESHOLD {
+                    return f64::INFINITY;
+                }
+                deviation * scale * ppm / DEVIATION_THRESHOLD
+            };
 
         // Each flowering shipped preset's floret levels (coarsest first, skipping
         // the rachis levels at deviation >= 1e20): (exact triangles, max metres
-        // from which that level is drawn at 1080p, 38 deg FOV). Raising any
-        // level's deviation pushes the next heavier level farther out and fails.
-        let expected: &[(Preset, &str, &[(usize, f64)])] = &[
+        // from which that level is drawn at 1080p, 38 deg FOV, at unit scale and
+        // at the preset's largest placed floret scale). Raising any level's
+        // deviation or enlarging placed florets pushes heavier levels farther out.
+        let expected: &[(Preset, &str, f64, &[(usize, f64)])] = &[
             (
                 Preset::YoshinoCherry,
                 "yoshino-cherry",
+                1.08,
                 &[(26, 7.1), (36, 4.8), (58, 2.4), (188, 0.95), (698, 0.0)],
             ),
             (
                 Preset::Telperion,
                 "telperion",
+                1.21,
                 &[(26, 87.0), (36, 42.0), (58, 21.2), (186, 10.8), (696, 0.0)],
             ),
             (
                 Preset::Laurelin,
                 "laurelin",
+                1.43,
                 &[(30, 187.0), (42, 95.0), (66, 49.0), (180, 28.0), (802, 0.0)],
             ),
         ];
 
         let mut reports = Vec::new();
-        for &(preset, id, spec) in expected {
+        for &(preset, id, max_scale_bound, spec) in expected {
             let mut f = preset.parameters();
             f.age = 2.0;
             f.skeleton.seed = 1;
             f.bloom.flowering = 1.0;
+            let bloom = f.applied().bloom;
             let organ = pipeline::build(&f, Request::mesh())
                 .expect(id)
                 .outputs
                 .organ
                 .expect(id);
-            let levels: Vec<(usize, f64)> = organ
+            let max_scale = organ
+                .instances
+                .leaves
+                .iter()
+                .filter(|leaf| leaf[2] & WITHERED == 0)
+                .map(|leaf| organ.instances.reference.scale(*leaf))
+                .fold(0.0_f64, f64::max);
+            assert!(max_scale > 0.0, "{id}: no placed florets");
+            let floret_levels: Vec<(usize, f64)> = organ
                 .element
                 .levels
                 .iter()
                 .filter(|l| l.deviation < 1e20)
-                .map(|l| {
-                    let tris = (l.indices.end - l.indices.start) as usize / 3;
-                    let from_m = level_from_distance(l.deviation, height, fov);
-                    (tris, from_m)
+                .map(|l| ((l.indices.end - l.indices.start) as usize / 3, l.deviation))
+                .collect();
+
+            let mut faults = Vec::new();
+            if max_scale > max_scale_bound {
+                faults.push(format!(
+                    "{id}: max placed floret scale {max_scale:.3}x past {max_scale_bound:.2}x"
+                ));
+            }
+            if floret_levels.len() != spec.len() {
+                faults.push(format!(
+                    "{id}: expected {} floret levels, got {}",
+                    spec.len(),
+                    floret_levels.len()
+                ));
+            }
+
+            let levels: Vec<(usize, f64, f64)> = floret_levels
+                .iter()
+                .map(|&(tris, dev)| {
+                    let unit_m =
+                        level_from_distance(&organ.element, bloom.rachis, bloom.pedicel, dev, 1.0);
+                    let placed_m = level_from_distance(
+                        &organ.element,
+                        bloom.rachis,
+                        bloom.pedicel,
+                        dev,
+                        max_scale,
+                    );
+                    (tris, unit_m, placed_m)
                 })
                 .collect();
 
             let table: Vec<String> = levels
                 .iter()
                 .enumerate()
-                .map(|(i, &(tris, from_m))| {
+                .map(|(i, &(tris, unit_m, placed_m))| {
                     let until = if i == 0 {
                         "inf".to_owned()
                     } else {
                         format!("{:.2} m", levels[i - 1].1)
                     };
-                    format!("  L{i}: {tris} tris, drawn from {from_m:.2} m to {until}")
+                    format!(
+                        "  L{i}: {tris} tris, unit {unit_m:.2} m..{until}, max-placed ({max_scale:.2}x) from {placed_m:.2} m"
+                    )
                 })
                 .collect();
 
-            let mut faults = Vec::new();
-            if levels.len() != spec.len() {
-                faults.push(format!(
-                    "{id}: expected {} floret levels, got {}",
-                    spec.len(),
-                    levels.len()
-                ));
-            }
-            for (i, (&(got_tris, got_from), &(exp_tris, max_from))) in
+            for (i, (&(got_tris, unit_m, placed_m), &(exp_tris, max_unit_m))) in
                 levels.iter().zip(spec.iter()).enumerate()
             {
                 if got_tris != exp_tris {
@@ -738,14 +813,46 @@ mod tests {
                         "{id} L{i}: triangle count {got_tris} != expected {exp_tris}"
                     ));
                 }
-                if got_from > max_from {
+                if unit_m > max_unit_m {
                     let heavier = levels
                         .get(i + 1)
-                        .map(|(t, _)| format!(" (draws {t}-tri L{} out to {got_from:.2} m)", i + 1))
+                        .map(|(t, _, _)| {
+                            format!(" (draws {t}-tri L{} out to {unit_m:.2} m)", i + 1)
+                        })
                         .unwrap_or_default();
                     faults.push(format!(
-                        "{id} L{i} ({got_tris} tris): drawn from {got_from:.2} m, past {max_from:.2} m{heavier}"
+                        "{id} L{i} ({got_tris} tris): drawn from {unit_m:.2} m, past {max_unit_m:.2} m{heavier}"
                     ));
+                }
+                let max_placed_m = max_unit_m * max_scale_bound;
+                if placed_m > max_placed_m {
+                    faults.push(format!(
+                        "{id} L{i} ({got_tris} tris, {max_scale:.2}x placed): drawn from {placed_m:.2} m, past {max_placed_m:.2} m"
+                    ));
+                }
+                // Cross-check the shader mirror on both sides of the non-unit switch distance.
+                if placed_m > 0.0 && placed_m.is_finite() {
+                    let dev = floret_levels[i].1;
+                    let near_err =
+                        dev * drawn_at(
+                            &organ.element,
+                            bloom.rachis,
+                            bloom.pedicel,
+                            max_scale,
+                            placed_m * 0.99,
+                        ) * (ppm / (placed_m * 0.99));
+                    let far_err =
+                        dev * drawn_at(
+                            &organ.element,
+                            bloom.rachis,
+                            bloom.pedicel,
+                            max_scale,
+                            placed_m * 1.01,
+                        ) * (ppm / (placed_m * 1.01));
+                    assert!(
+                        near_err >= DEVIATION_THRESHOLD && far_err < DEVIATION_THRESHOLD,
+                        "{id} L{i} ({max_scale:.2}x): shader mirror did not switch at {placed_m:.2} m (near={near_err:.4}, far={far_err:.4})"
+                    );
                 }
             }
             if !faults.is_empty() {

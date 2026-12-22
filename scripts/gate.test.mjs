@@ -387,37 +387,18 @@ describe('the gate reruns only what a change can affect', () => {
     expect(next.log.trim().split('\n')[0]).toMatch(/run -R abc123 /);
   });
 
-  it('says plainly when the per-test memory limit is not enforced off x86-64 Linux', () => {
-    const runAs = (system, machine) => spawnSync(
-      'python3',
-      [
-        '-c',
-        `import sys, unittest.mock as m; sys.path.insert(0, 'scripts'); import gate; ` +
-        `sys.argv = ['scripts/gate.py', '--base', 'HEAD']; ` +
-        `p1 = m.patch('platform.system', return_value=${JSON.stringify(system)}); ` +
-        `p2 = m.patch('platform.machine', return_value=${JSON.stringify(machine)}); ` +
-        `p1.start(); p2.start(); sys.exit(gate.main())`,
-      ],
-      {
-        cwd: repo,
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          PATH: `${join(repo, 'fake')}:${process.env.PATH}`,
-          CARGO_NEXTEST: join(repo, 'fake', 'cargo-nextest'),
-          FAIL_ON: '',
-          KILL_ON: '',
-          STOP_ON: '',
-          CANCEL_IN: '',
-        },
-      },
-    );
-    const mac = runAs('Darwin', 'arm64');
+  it('says plainly when the per-test memory limit is not enforced off x86-64 Linux GNU', () => {
+    const mac = gate({ CARGO_BUILD_TARGET: 'aarch64-apple-darwin' });
     expect(mac.status, mac.stderr).toBe(0);
-    expect(mac.stdout).toMatch(/per-test memory limit.*not enforced.*Darwin arm64/);
+    expect(mac.stdout).toMatch(/per-test memory limit.*not enforced.*aarch64-apple-darwin/);
 
     commitChange('crates/telperion-core/file');
-    const linux = runAs('Linux', 'x86_64');
+    const musl = gate({ CARGO_BUILD_TARGET: 'x86_64-unknown-linux-musl' });
+    expect(musl.status, musl.stderr).toBe(0);
+    expect(musl.stdout).toMatch(/per-test memory limit.*not enforced.*x86_64-unknown-linux-musl/);
+
+    commitChange('crates/telperion-core/other');
+    const linux = gate({ CARGO_BUILD_TARGET: 'x86_64-unknown-linux-gnu' });
     expect(linux.status, linux.stderr).toBe(0);
     expect(linux.stdout).not.toMatch(/per-test memory limit.*not enforced/);
   });
@@ -428,9 +409,12 @@ describe('the gate reruns only what a change can affect', () => {
     expect(run.stdout).toMatch(/gate: CI jobs not run here \(\.github\/workflows\/tests\.yml\):/);
     expect(run.stdout).toContain('fmt: cargo fmt --all --check');
     expect(run.stdout).toContain('native FFI & C++ harness:');
+    expect(run.stdout).toContain('cargo test --profile ci -p telperion-ffi');
     expect(run.stdout).toContain('ffi_smoke.cpp');
     expect(run.stdout).toContain('npm run studio:export:verify');
-    expect(run.stdout).toContain('package tarball check: npm run test:dist');
+    expect(run.stdout).toContain('package tarball check:');
+    expect(run.stdout).toContain('npm pack --json');
+    expect(run.stdout).toContain('npm run test:dist');
     expect(run.log).not.toContain('studio:export:verify');
     expect(run.log).not.toContain('test:dist');
   });

@@ -225,6 +225,14 @@ fn older_material_documents_gain_only_inert_detail_defaults() {
     assert_json_eq(&stripped, &old);
 }
 
+fn brief(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::Object(m) => format!("<object ({} keys)>", m.len()),
+        serde_json::Value::Array(a) => format!("<array ({} items)>", a.len()),
+        _ => v.to_string(),
+    }
+}
+
 fn diff_json(
     left: &serde_json::Value,
     right: &serde_json::Value,
@@ -240,7 +248,7 @@ fn diff_json(
                 let next = format!("{path}/{k}");
                 match b.get(k) {
                     Some(bv) => diff_json(av, bv, &next, out),
-                    None => out.push(format!("{next}: left={av}, right=<missing>")),
+                    None => out.push(format!("{next}: left={}, right=<missing>", brief(av))),
                 }
                 if out.len() >= 10 {
                     return;
@@ -248,7 +256,7 @@ fn diff_json(
             }
             for (k, bv) in b {
                 if !a.contains_key(k) {
-                    out.push(format!("{path}/{k}: left=<missing>, right={bv}"));
+                    out.push(format!("{path}/{k}: left=<missing>, right={}", brief(bv)));
                     if out.len() >= 10 {
                         return;
                     }
@@ -260,8 +268,12 @@ fn diff_json(
                 let next = format!("{path}/{i}");
                 match (a.get(i), b.get(i)) {
                     (Some(av), Some(bv)) => diff_json(av, bv, &next, out),
-                    (Some(av), None) => out.push(format!("{next}: left={av}, right=<missing>")),
-                    (None, Some(bv)) => out.push(format!("{next}: left=<missing>, right={bv}")),
+                    (Some(av), None) => {
+                        out.push(format!("{next}: left={}, right=<missing>", brief(av)))
+                    }
+                    (None, Some(bv)) => {
+                        out.push(format!("{next}: left=<missing>, right={}", brief(bv)))
+                    }
                     (None, None) => {}
                 }
                 if out.len() >= 10 {
@@ -271,7 +283,11 @@ fn diff_json(
         }
         _ => {
             let at = if path.is_empty() { "/" } else { path };
-            out.push(format!("{at}: left={left}, right={right}"));
+            out.push(format!(
+                "{at}: left={}, right={}",
+                brief(left),
+                brief(right)
+            ));
         }
     }
 }

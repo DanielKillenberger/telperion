@@ -23,6 +23,14 @@ fn at(id: &str, age: f64, seed: u32) -> Family {
     f
 }
 
+fn brief(v: &Value) -> String {
+    match v {
+        Value::Object(m) => format!("<object ({} keys)>", m.len()),
+        Value::Array(a) => format!("<array ({} items)>", a.len()),
+        _ => v.to_string(),
+    }
+}
+
 fn diff_json(left: &Value, right: &Value, path: &str, out: &mut Vec<String>) {
     if out.len() >= 10 || left == right {
         return;
@@ -33,7 +41,7 @@ fn diff_json(left: &Value, right: &Value, path: &str, out: &mut Vec<String>) {
                 let next = format!("{path}/{k}");
                 match b.get(k) {
                     Some(bv) => diff_json(av, bv, &next, out),
-                    None => out.push(format!("{next}: got={av}, expected=<missing>")),
+                    None => out.push(format!("{next}: got={}, expected=<missing>", brief(av))),
                 }
                 if out.len() >= 10 {
                     return;
@@ -41,7 +49,7 @@ fn diff_json(left: &Value, right: &Value, path: &str, out: &mut Vec<String>) {
             }
             for (k, bv) in b {
                 if !a.contains_key(k) {
-                    out.push(format!("{path}/{k}: got=<missing>, expected={bv}"));
+                    out.push(format!("{path}/{k}: got=<missing>, expected={}", brief(bv)));
                     if out.len() >= 10 {
                         return;
                     }
@@ -50,7 +58,11 @@ fn diff_json(left: &Value, right: &Value, path: &str, out: &mut Vec<String>) {
         }
         _ => {
             let at = if path.is_empty() { "/" } else { path };
-            out.push(format!("{at}: got={left}, expected={right}"));
+            out.push(format!(
+                "{at}: got={}, expected={}",
+                brief(left),
+                brief(right)
+            ));
         }
     }
 }

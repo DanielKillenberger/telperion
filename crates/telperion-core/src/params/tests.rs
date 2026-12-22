@@ -4,6 +4,14 @@ use crate::presets::Preset;
 
 const MAX_DIFFS: usize = 10;
 
+fn brief(v: &Value) -> String {
+    match v {
+        Value::Object(m) => format!("<object ({} keys)>", m.len()),
+        Value::Array(a) => format!("<array ({} items)>", a.len()),
+        _ => v.to_string(),
+    }
+}
+
 fn diff_json(left: &Value, right: &Value, path: &str, out: &mut Vec<String>) {
     if out.len() >= MAX_DIFFS || left == right {
         return;
@@ -14,7 +22,7 @@ fn diff_json(left: &Value, right: &Value, path: &str, out: &mut Vec<String>) {
                 let next = format!("{path}/{k}");
                 match b.get(k) {
                     Some(bv) => diff_json(av, bv, &next, out),
-                    None => out.push(format!("{next}: left={av}, right=<missing>")),
+                    None => out.push(format!("{next}: left={}, right=<missing>", brief(av))),
                 }
                 if out.len() >= MAX_DIFFS {
                     return;
@@ -22,7 +30,7 @@ fn diff_json(left: &Value, right: &Value, path: &str, out: &mut Vec<String>) {
             }
             for (k, bv) in b {
                 if !a.contains_key(k) {
-                    out.push(format!("{path}/{k}: left=<missing>, right={bv}"));
+                    out.push(format!("{path}/{k}: left=<missing>, right={}", brief(bv)));
                     if out.len() >= MAX_DIFFS {
                         return;
                     }
@@ -34,8 +42,12 @@ fn diff_json(left: &Value, right: &Value, path: &str, out: &mut Vec<String>) {
                 let next = format!("{path}/{i}");
                 match (a.get(i), b.get(i)) {
                     (Some(av), Some(bv)) => diff_json(av, bv, &next, out),
-                    (Some(av), None) => out.push(format!("{next}: left={av}, right=<missing>")),
-                    (None, Some(bv)) => out.push(format!("{next}: left=<missing>, right={bv}")),
+                    (Some(av), None) => {
+                        out.push(format!("{next}: left={}, right=<missing>", brief(av)))
+                    }
+                    (None, Some(bv)) => {
+                        out.push(format!("{next}: left=<missing>, right={}", brief(bv)))
+                    }
                     (None, None) => {}
                 }
                 if out.len() >= MAX_DIFFS {
@@ -45,7 +57,11 @@ fn diff_json(left: &Value, right: &Value, path: &str, out: &mut Vec<String>) {
         }
         _ => {
             let at = if path.is_empty() { "/" } else { path };
-            out.push(format!("{at}: left={left}, right={right}"));
+            out.push(format!(
+                "{at}: left={}, right={}",
+                brief(left),
+                brief(right)
+            ));
         }
     }
 }
@@ -427,4 +443,15 @@ fn family_json_diff_names_only_differing_paths() {
         diffs[1]
     );
     assert!(diffs[1].ends_with("right=0.25"), "{}", diffs[1]);
+
+    // A missing or type-mismatched container must not dump the full family on one line.
+    let mut mismatch = Vec::new();
+    diff_json(&Value::Null, &a, "", &mut mismatch);
+    assert_eq!(mismatch.len(), 1);
+    assert!(
+        mismatch[0].starts_with("/: left=null, right=<object ("),
+        "{}",
+        mismatch[0]
+    );
+    assert!(mismatch[0].len() < 120, "{}", mismatch[0]);
 }

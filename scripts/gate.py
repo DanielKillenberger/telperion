@@ -201,6 +201,7 @@ CI_NOT_RUN = (
         "native FFI & C++ harness",
         "cargo test --profile ci -p telperion-materials --all-features && "
         "cargo build --profile ci -p telperion-ffi && "
+        "cargo test --profile ci -p telperion-ffi && "
         "g++ -std=c++17 -Wall -Wextra -Werror -Icrates/telperion-ffi/include "
         "crates/telperion-ffi/tests/ffi_smoke.cpp -Ltarget/ci -ltelperion_ffi "
         "-Wl,-rpath,'$ORIGIN' -o target/ci/ffi_smoke && ./target/ci/ffi_smoke && "
@@ -211,7 +212,11 @@ CI_NOT_RUN = (
         "bindings (binding, Three.js, Studio export)",
         "npm run test:bindings && npm run test:three && npm run site:build && npm run studio:export:verify",
     ),
-    ("package tarball check", "npm run test:dist"),
+    (
+        "package tarball check",
+        'tarball=$(npm pack --json | jq -r \'.[0].filename\') && '
+        'rm -rf dist && tar -xzf "$tarball" --strip-components=1 package/dist && npm run test:dist',
+    ),
 )
 
 
@@ -289,9 +294,28 @@ def write_receipt(suite: str, key: str) -> None:
     os.replace(f"{path}.tmp", path)
 
 
-def memory_limit_enforced() -> bool:
-    """Whether Cargo invokes `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER` on this host."""
-    return platform.system() == "Linux" and platform.machine() == "x86_64"
+ENFORCED_TARGET = "x86_64-unknown-linux-gnu"
+
+
+def effective_target() -> str:
+    """The Rust target triple Cargo will execute tests for."""
+    target = os.environ.get("CARGO_BUILD_TARGET", "").strip()
+    if target:
+        return target
+    try:
+        out = subprocess.run(["rustc", "-vV"], capture_output=True, text=True)
+        if out.returncode == 0:
+            for line in out.stdout.splitlines():
+                if line.startswith("host:"):
+                    return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return f"{platform.system()} {platform.machine()}"
+
+
+def memory_limit_enforced(target: str | None = None) -> bool:
+    """Whether Cargo invokes `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER` for `target`."""
+    return (target if target is not None else effective_target()) == ENFORCED_TARGET
 
 
 def recorded_env() -> dict[str, str]:
@@ -404,10 +428,11 @@ def main() -> int:
         if missing:
             print(missing, file=sys.stderr)
             return 1
-        if not memory_limit_enforced():
+        target = effective_target()
+        if not memory_limit_enforced(target):
             print(
-                f"gate: per-test memory limit (scripts/gate_test.py) is not enforced on "
-                f"{platform.system()} {platform.machine()} (only x86_64 Linux)"
+                f"gate: per-test memory limit (scripts/gate_test.py) is not enforced for "
+                f"{target} (only {ENFORCED_TARGET})"
             )
         before = time.monotonic()
         problems, expected = stale(listed)

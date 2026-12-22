@@ -131,13 +131,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   });
   if (outcome.buildError !== null) {
     console.error(formatSummary(outcome));
-    process.exit(1);
+    process.exitCode = 1;
+  } else {
+    const summary = formatSummary(outcome);
+    if (outcome.ok) {
+      console.log(summary);
+    } else {
+      console.error('\n' + summary);
+      process.exitCode = 1;
+    }
   }
-  const summary = formatSummary(outcome);
-  if (outcome.ok) {
-    console.log(summary);
-    process.exit(0);
-  }
-  console.error('\n' + summary);
-  process.exit(1);
 }
