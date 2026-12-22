@@ -74,6 +74,8 @@ Frame time on an RTX 3080 at 1080p, the median of three rounds run in turn with 
 
 The whole tree draws 6.4 times the flowers in less time, because a flower now drops to 26 triangles at 7 m instead of 26 m. Close views cost up to 1.1 ms more.
 
+**What the close view's extra 1.1 ms is spent on.** All of it is in the main pass; shadow and post-processing did not move. Leaving one part out at a time, median of three rounds: the stalks with their cups cost 0.42 ms, the petals' curved shape over flat ones 0.41 ms, the stamens 0.10 ms, and each flower's own stalk length 0.10 ms. The rounds of one build differ by at most 0.09 ms, so the difference is far above the noise. No single cheap change removes most of it, so the look stays.
+
 Unreal keeps three of the five levels, at 698, 188 and 26 triangles. Its frame rate was not measured.
 
 ## Other flowering trees
