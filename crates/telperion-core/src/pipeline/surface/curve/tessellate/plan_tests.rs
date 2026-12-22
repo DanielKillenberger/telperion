@@ -544,21 +544,31 @@ fn wood_behind_the_eye_is_built_for_its_distance() {
     );
 }
 
-/// A stretch that passes the eye is cut for where it passes, not for its
-/// ends, which stand farther off.
+/// A stretch is cut for wherever along it the most pixels fall: where it
+/// passes the eye, or between there and an end that stands farther ahead.
 #[test]
-fn a_stretch_that_passes_the_eye_is_cut_for_where_it_passes() {
+fn a_stretch_is_cut_for_its_nearest_point() {
     let view = Viewer {
         eye: Vec3::ZERO,
-        forward: Vec3::new(0.0, 0.0, -1.0),
+        forward: Vec3::new(0.0, 0.0, 1.0),
         pixels_per_metre: 1000.0,
         near: 0.02,
         orthographic: false,
         planes: None,
     };
-    let (a, b) = (Vec3::new(0.1, 0.0, 1.0), Vec3::new(0.1, 0.0, -1.0));
-    assert!(view.pixels_along(a, b) >= 1000.0 / 0.1);
+    for (a, b) in [
+        (Vec3::new(0.1, 0.0, -1.0), Vec3::new(0.1, 0.0, 1.0)),
+        (Vec3::new(0.2, 0.0, 0.0), Vec3::new(0.0, 0.0, 0.2)),
+        (Vec3::new(0.0, 0.0, 1.0), Vec3::new(2.0, 0.0, 0.0)),
+        (Vec3::new(3.0, 1.0, -2.0), Vec3::new(-1.0, 0.5, 4.0)),
+    ] {
+        let most = (0..=1000)
+            .map(|k| view.pixels_at(a.lerp(b, f64::from(k) / 1000.0)))
+            .fold(0.0, f64::max);
+        let asked = view.pixels_along(a, b);
+        assert!(asked >= most, "{asked} pixels a metre, {most} at most");
+    }
     // One wholly ahead is cut for its nearer end, as its depth says.
-    let ahead = Vec3::new(0.1, 0.0, -3.0);
-    assert_eq!(view.pixels_along(b, ahead), 1000.0);
+    let (a, b) = (Vec3::new(0.1, 0.0, 1.0), Vec3::new(0.1, 0.0, 3.0));
+    assert_eq!(view.pixels_along(a, b), 1000.0);
 }

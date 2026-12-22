@@ -655,6 +655,12 @@ fn convert_parts(
         };
         let raw_p0 = to_yup(pose.bases[i]);
         let raw_p1 = to_yup(pose.tips[i]);
+        let basal_anchor = has_reiter && is_basal_birth[i];
+        let seat = if basal_anchor || s.parent == u32::MAX {
+            None
+        } else {
+            side_seat(pose, i, s.parent as usize)
+        };
         let (mut p0, shifted) = if s.flags & FLAG_STOOL == 0
             && s.parent != u32::MAX
             && seg_elong[s.parent as usize] < 1.0
@@ -679,13 +685,7 @@ fn convert_parts(
             } else {
                 1.0
             };
-            let t_on_par = if t_raw < 0.0 {
-                0.0
-            } else if t_raw > 1.0 {
-                1.0
-            } else {
-                t_raw
-            };
+            let t_on_par = seat.unwrap_or(t_raw.clamp(0.0, 1.0));
             if t_on_par >= seg_elong[pu] {
                 continue;
             }
@@ -722,23 +722,24 @@ fn convert_parts(
         // lateral buds to the closest emitted node along the parent by 3D
         // distance so the rendered run exits directly from its collar station
         // regardless of parent lean or sprout length.
-        let basal_anchor = has_reiter && is_basal_birth[i];
         // A continuation already owns the tip, even after a basal collar moved.
-        let lateral_anchor = !basal_anchor
-            && s.parent != u32::MAX
-            && station_count[s.parent as usize] > 0
-            && side_seat(pose, i, s.parent as usize).is_some();
+        let lateral_anchor = seat.is_some();
         if (is_lateral && shifted || basal_anchor || lateral_anchor) && s.parent != u32::MAX {
             let pu = s.parent as usize;
             let first = seg_first_node[pu];
             let last = seg_tip_node[pu];
             if first != u32::MAX && last != u32::MAX && first <= last {
-                // Follow any translation of the parent before looking up
-                // the bud. Spring positions already use the emitted base.
-                let target = if lateral_anchor && !shifted {
-                    p0 + (seg_p0[pu] - to_yup(pose.bases[pu]))
-                } else {
-                    p0
+                // A side bud's joint is at its share of the drawn parent, which
+                // moved as a whole unless it is basal and kept its tip. Spring
+                // positions already use the emitted base.
+                let target = match seat {
+                    Some(t) if !shifted => {
+                        let foot = seg_p0[pu];
+                        let basal = has_reiter && is_basal_birth[pu];
+                        let from = if basal { foot } else { to_yup(pose.bases[pu]) };
+                        foot + (to_yup(pose.tips[pu]) - from) * t
+                    }
+                    _ => p0,
                 };
                 let mut best = last;
                 let mut best_d2 = (nodes[last as usize].position - target)

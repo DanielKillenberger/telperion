@@ -184,6 +184,8 @@ A ring drawn from a packed point stands within 1e-6 of its run's radius and two 
 
 It is camera-dependent by definition, and reads only the curve.
 
+A cluster the view touches is surfaced whole, so some of its wood stands beside or behind the eye. A depth therefore counts as at least half the distance to the eye. Wood within 60° of the view's axis keeps its own depth, which takes in the whole frame up to an 80° vertical field at 16:9. A wider view draws its corners up to that much coarser: at 90° vertical, 1.14 times the error.
+
 The sweep's rings drawn from the curve alone are the sweep's own, to the bit, for every values preset, the palm's shaped cells included: that is what shows the curve carries the whole wood.
 
 ### The renderer's one wood path

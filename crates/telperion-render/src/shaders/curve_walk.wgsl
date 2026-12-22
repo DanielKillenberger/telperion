@@ -100,9 +100,12 @@ fn pixels_at(c: vec3<f32>) -> f32 {
 
 // As `Viewer::pixels_along`.
 fn pixels_along(a: vec3<f32>, b: vec3<f32>) -> f32 {
+    if (cfg.orthographic != 0u) { return cfg.forward.w; }
+    let eye = cfg.eye.xyz;
     let chord = b - a;
-    let t = dot(cfg.eye.xyz - a, chord) / max(dot(chord, chord), 1e-12);
-    return max(max(pixels_at(a), pixels_at(b)), pixels_at(a + chord * clamp(t, 0.0, 1.0)));
+    let ahead = min(dot(a - eye, cfg.forward.xyz), dot(b - eye, cfg.forward.xyz));
+    let t = clamp(dot(eye - a, chord) / max(dot(chord, chord), 1e-12), 0.0, 1.0);
+    return cfg.forward.w / max(max(ahead, 0.5 * distance(a + chord * t, eye)), cfg.eye.w);
 }
 
 fn nearest(c: Cluster) -> f32 {

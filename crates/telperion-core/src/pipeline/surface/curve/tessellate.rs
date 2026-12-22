@@ -42,14 +42,18 @@ impl Viewer {
         self.pixels_per_metre / depth.max(self.near)
     }
 
-    /// The most pixels a metre spans between `a` and `b`: at an end, or
-    /// where the stretch passes the eye.
+    /// At least the pixels a metre spans anywhere between `a` and `b`: no
+    /// depth there is less than the nearer end's, nor than half the distance
+    /// at which the stretch passes the eye.
     fn pixels_along(&self, a: Vec3, b: Vec3) -> f64 {
-        let chord = b - a;
-        let t = (self.eye - a).dot(chord) / chord.length_squared().max(1e-12);
-        self.pixels_at(a)
-            .max(self.pixels_at(b))
-            .max(self.pixels_at(a + chord * t.clamp(0.0, 1.0)))
+        if self.orthographic {
+            return self.pixels_per_metre;
+        }
+        let (from, chord) = (a - self.eye, b - a);
+        let ahead = from.dot(self.forward).min((b - self.eye).dot(self.forward));
+        let t = -from.dot(chord) / chord.length_squared().max(1e-12);
+        let passes = (from + chord * t.clamp(0.0, 1.0)).length();
+        self.pixels_per_metre / ahead.max(0.5 * passes).max(self.near)
     }
 
     /// The direction from the eye towards `point`.

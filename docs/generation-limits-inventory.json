@@ -1717,6 +1717,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Unit-interval [0, 1] share of its bearer at which a basal or tip shoot stands while the bearer elongates in spring."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( side_seat ( pose , b , i ) . unwrap_or ( 1 . 0 ) )",
     "classification": "algorithm",
     "reason": "The furthest living bud on a shoot whose tip died: the wood ends where it stands. A maximum over buds, no cap."
@@ -6613,8 +6619,8 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
-    "site": ". max ( self . pixels_at ( a + chord * t . clamp ( 0 . 0 , 1 . 0 ) ) )",
+    "site": ". max ( 0 . 5 * passes )",
     "classification": "algorithm",
-    "reason": "The most pixels a metre spans among a stretch's ends and its nearest point to the eye. A maximum, no cap."
+    "reason": "The same floor for a whole stretch: half the distance at which it passes the eye. It limits drawing detail, never the tree."
   }
 ]
