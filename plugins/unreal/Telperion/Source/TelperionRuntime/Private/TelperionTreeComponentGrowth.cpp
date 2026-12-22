@@ -1,0 +1,368 @@
+// Growing a tree and building it, at once or on a worker (TelperionYearBuild.h).
+#include "TelperionTreeComponent.h"
+
+#include "TelperionCoords.h"
+#include "TelperionRuntimeModule.h"
+#include "TelperionYearBuild.h"
+
+namespace
+{
+    FTelperionSession MakeSession(const TArray<float>& Params, int32 Seed, int32 MaxAge)
+    {
+        TelperionSession* Raw = nullptr;
+        if (telperion_session_create(Params.GetData(), static_cast<uint32>(Params.Num()), static_cast<uint32>(Seed),
+                static_cast<uint32>(FMath::Max(MaxAge, 1)), &Raw) != TELPERION_OK)
+        {
+            UE_LOG(LogTelperion, Error, TEXT("telperion_session_create failed: %s"), *FTelperionSession::LastError());
+        }
+        return FTelperionSession(Raw);
+    }
+
+    bool ReadCrown(const FTelperionSession& Session, TelperionCrownSummary& Out)
+    {
+        return Session.IsValid() && telperion_session_crown_summary(Session.Get(), &Out) == TELPERION_OK;
+    }
+
+    bool PlaceObstacles(const FTelperionSession& Session, const TArray<TelperionObstacle>& Obstacles)
+    {
+        return Session.IsValid() && telperion_session_set_obstacles(Session.Get(),
+            Obstacles.Num() > 0 ? Obstacles.GetData() : nullptr, static_cast<uint32>(Obstacles.Num())) == TELPERION_OK;
+    }
+}
+
+bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge)
+{
+    // The new tree replaces the current one, and a year still being built for it, only once it stands.
+    FTelperionSession NewSession = MakeSession(Params, Seed, FMath::Max(MaxAgeYears, TargetAge));
+    FTelperionYearRequest Request = YearRequest(FMath::Max(TargetAge, 1), false);
+    Request.Shown.Reset();
+    Request.Draft.Filter = FTelperionCutFilter();
+    FTelperionYear Year;
+    if (!NewSession.IsValid() || !Year.Build(NewSession.Get(), Request))
+    {
+        return false;
+    }
+    AbandonGrowthBuild();
+    Session = MoveTemp(NewSession);
+    SeedlingSession.Reset();
+    CurrentParams = Params;
+    IncludedLimbs.Empty();
+    bIsDetachedPiece = false;
+    bHasCutPartition = false;
+    CommitYear(MoveTemp(Year), false, false);
+    return true;
+}
+
+bool UTelperionTreeComponent::InitializeEmptySessionFromParams(const TArray<float>& Params, int32 InSeed, int32 InMaxAgeYears)
+{
+    if (telperion_params_validate(Params.GetData(), static_cast<uint32>(Params.Num())) != TELPERION_OK)
+    {
+        UE_LOG(LogTelperion, Error, TEXT("Parameters refused: %s"), *FTelperionSession::LastError());
+        return false;
+    }
+    FTelperionSession NewSession = MakeSession(Params, InSeed, InMaxAgeYears);
+    if (!NewSession.IsValid())
+    {
+        return false;
+    }
+    AbandonGrowthBuild();
+    Session = MoveTemp(NewSession);
+    SeedlingSession.Reset();
+    MeshAge = 0;
+    CurrentParams = Params;
+    Seed = InSeed;
+    MaxAgeYears = FMath::Max(InMaxAgeYears, 1);
+    Mesh.Reset();
+    Solver.Reset();
+    IncludedLimbs.Empty();
+    bIsDetachedPiece = false;
+    bHasCutPartition = false;
+    return true;
+}
+
+FTelperionYearRequest UTelperionTreeComponent::YearRequest(int32 Years, bool bFastGrowthStep) const
+{
+    FTelperionYearRequest Out;
+    Out.Years = static_cast<uint32>(FMath::Max(Years, 0));
+    Out.SeasonFraction = FMath::Clamp(SeasonFraction, 0.001f, 1.0f);
+    Out.MinWoodRadiusM = FMath::Max(MinWoodRadiusMeters, 0.0f);
+    Out.WoodRadialCap = static_cast<uint32>(FMath::Max(WoodRadialSegmentsCap, 0));
+    Out.bFastGrowthStep = bFastGrowthStep;
+    Out.Draft = DraftSettings(bFastGrowthStep);
+    const bool bWhole = !bIsDetachedPiece && !bHasCutPartition && IncludedLimbs.IsEmpty();
+    if (bEnableIntraYearGrowthTransition && bWhole && Out.Draft.bStaticWood)
+    {
+        Out.Shown = Mesh;
+        Out.ShownAge = MeshAge;
+    }
+    return Out;
+}
+
+bool UTelperionTreeComponent::RebuildMeshAndSolver(int32 Years, bool bFastGrowthStep)
+{
+    CommitGrowthBuild(true);
+    FTelperionYear Year;
+    if (!Session.IsValid() || !Year.Build(Session.Get(), YearRequest(Years, bFastGrowthStep)))
+    {
+        return false;
+    }
+    CommitYear(MoveTemp(Year), true, bFastGrowthStep);
+    return true;
+}
+
+void UTelperionTreeComponent::CommitYear(FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep)
+{
+    const TArray<FSavedLimbDamage> Damage = bPreserveDamage ? SnapshotIntactDamage() : TArray<FSavedLimbDamage>();
+    Mesh = MoveTemp(Year.Mesh);
+    Solver = MoveTemp(Year.Solver);
+    MeshAge = Year.Age;
+    RestoreSavedDamage(Damage);
+    bHasCachedSeasonState = ReadSeasonState();
+    CommitDraft(MoveTemp(Year.Draft), bFastGrowthStep, Year.bAnimated);
+}
+
+bool UTelperionTreeComponent::StepYears(int32 Years)
+{
+    return Years >= 0 && RebuildMeshAndSolver(Years);
+}
+
+bool UTelperionTreeComponent::FinalizeGrowthMesh(bool bFastGrowthStep)
+{
+    return RebuildMeshAndSolver(0, bFastGrowthStep);
+}
+
+bool UTelperionTreeComponent::StepGrowthYearOnly(int32 Years, int32* OutCommittedAge)
+{
+    CommitGrowthBuild(true);
+    if (!Session.IsValid() || Years < 0)
+    {
+        return false;
+    }
+    uint32 Age = 0u;
+    if (telperion_session_step_year(Session.Get(), static_cast<uint32>(Years), &Age) != TELPERION_OK)
+    {
+        UE_LOG(LogTelperion, Warning, TEXT("StepGrowthYearOnly(%d) failed: %s"), Years, *FTelperionSession::LastError());
+        return false;
+    }
+    if (OutCommittedAge)
+    {
+        *OutCommittedAge = static_cast<int32>(Age);
+    }
+    return true;
+}
+
+bool UTelperionTreeComponent::StepGrowthYearAsync(int32 Years, bool bFastGrowthStep)
+{
+    if (YearBuild.IsValid() || !Session.IsValid() || Years < 0)
+    {
+        return false;
+    }
+    TelperionCrownSummary Crown{};
+    CrownAtLaunch.Reset();
+    if (ReadCrown(Session, Crown))
+    {
+        CrownAtLaunch = Crown;
+    }
+    YearBuild = FTelperionYearBuild::Launch(MoveTemp(Session), YearRequest(Years, bFastGrowthStep));
+    return true;
+}
+
+bool UTelperionTreeComponent::CommitGrowthBuild(bool bWait)
+{
+    if (!YearBuild.IsValid() || (!bWait && !YearBuild->IsDone()))
+    {
+        return false;
+    }
+    const TSharedPtr<FTelperionYearBuild> Build = MoveTemp(YearBuild);
+    Build->Take();
+    Session = MoveTemp(Build->Session);
+    if (HeldObstacles.IsSet())
+    {
+        PlaceObstacles(Session, HeldObstacles.GetValue());
+        HeldObstacles.Reset();
+    }
+    const bool bFast = Build->Request.bFastGrowthStep;
+    const FTelperionYearRequest Now = YearRequest(0, bFast);
+    if (Build->bBuilt && !Now.Fits(Build->Request))
+    {
+        // The component was set to draw another way meanwhile: the year is built again, as it is wanted now.
+        Build->Year = FTelperionYear();
+        Build->bBuilt = Build->Year.Build(Session.Get(), Now);
+    }
+    if (Build->bBuilt)
+    {
+        CommitYear(MoveTemp(Build->Year), true, bFast);
+    }
+    return Build->bBuilt;
+}
+
+void UTelperionTreeComponent::AbandonGrowthBuild()
+{
+    if (YearBuild.IsValid())
+    {
+        YearBuild->Abandon();
+        YearBuild.Reset();
+    }
+    HeldObstacles.Reset();
+}
+
+bool UTelperionTreeComponent::SetGrowthObstacles(const TArray<TelperionObstacle>& Obstacles)
+{
+    if (!YearBuild.IsValid())
+    {
+        return PlaceObstacles(Session, Obstacles);
+    }
+    // The build holds the session. What the seedling refuses, the tree would have refused.
+    if (!PlaceObstacles(Seedling(), Obstacles))
+    {
+        return false;
+    }
+    HeldObstacles = Obstacles;
+    return true;
+}
+
+const FTelperionSession& UTelperionTreeComponent::Seedling()
+{
+    if (!SeedlingSession.IsValid())
+    {
+        SeedlingSession = MakeSession(CurrentParams, Seed, 1);
+        uint32 Age = 0u;
+        telperion_session_step_year(SeedlingSession.Get(), 1u, &Age);
+    }
+    return SeedlingSession;
+}
+
+bool UTelperionTreeComponent::GetCrownSummary(TelperionCrownSummary& OutSummary) const
+{
+    if (YearBuild.IsValid())
+    {
+        OutSummary = CrownAtLaunch.Get(TelperionCrownSummary{});
+        return CrownAtLaunch.IsSet();
+    }
+    return ReadCrown(Session, OutSummary);
+}
+
+bool UTelperionTreeComponent::ReadSeasonState()
+{
+    const FTelperionSession* From = &Session;
+    if (YearBuild.IsValid())
+    {
+        // The season depends on the parameters and the fraction of the year alone (season_tests.rs).
+        From = &Seedling();
+    }
+    const uint32 Age = From->IsValid() ? telperion_session_age(From->Get()) : 0u;
+    if (Age == 0u)
+    {
+        return false;
+    }
+    TelperionSeasonState State{};
+    if (telperion_session_season_state(From->Get(),
+            static_cast<double>(Age - 1u) + static_cast<double>(FMath::Clamp(SeasonFraction, 0.001f, 1.0f)), &State) != TELPERION_OK)
+    {
+        UE_LOG(LogTelperion, Warning, TEXT("telperion_session_season_state failed: %s"), *FTelperionSession::LastError());
+        return false;
+    }
+    CachedSeasonState = State;
+    return true;
+}
+
+bool UTelperionTreeComponent::SetSeason(float NewSeasonFraction)
+{
+    if (!FMath::IsFinite(NewSeasonFraction))
+    {
+        return false;
+    }
+    SeasonFraction = FMath::Clamp(NewSeasonFraction, 0.001f, 1.0f);
+    if (!Mesh.IsValid())
+    {
+        // A first tree still being built takes the season when it is committed.
+        return YearBuild.IsValid() || RebuildMeshAndSolver();
+    }
+    if (!ReadSeasonState())
+    {
+        return false;
+    }
+    bHasCachedSeasonState = true;
+    FMemory::Memcpy(LeafPhase, CachedSeasonState.leaf_phase, sizeof(LeafPhase));
+    ApplySeasonalMaterialState();
+    const TelperionLimbPose* Poses = nullptr;
+    uint32 PoseCount = 0u;
+    if (bUseCpuPoseFallback && Solver.IsValid() &&
+        telperion_wind_limb_poses(Solver.Get(), &Poses, &PoseCount) == TELPERION_OK && PoseCount > 0u)
+    {
+        ApplyLimbPosesCpuFallback(Poses, PoseCount);
+    }
+    return true;
+}
+
+TArray<UTelperionTreeComponent::FSavedLimbDamage> UTelperionTreeComponent::SnapshotIntactDamage() const
+{
+    TArray<FSavedLimbDamage> Out;
+    if (!Solver.IsValid())
+    {
+        return Out;
+    }
+    const uint32 Count = telperion_wind_limb_count(Solver.Get());
+    for (uint32 i = 0; i < Count; ++i)
+    {
+        TelperionLimbDamage Dmg{};
+        TelperionLimbInfo Info{};
+        if (telperion_wind_limb_damage(Solver.Get(), i, &Dmg) == TELPERION_OK &&
+            Dmg.cut_depth > 0.0f && Dmg.severed == 0u &&
+            telperion_wind_limb_info(Solver.Get(), i, &Info) == TELPERION_OK)
+        {
+            FSavedLimbDamage Entry;
+            Entry.PivotT = FVector(Info.pivot[0], Info.pivot[1], Info.pivot[2]);
+            Entry.ChordS = Dmg.cut_chord_s;
+            Entry.CutDepthRatio = Dmg.cut_depth;
+            const FVector StoredDir(Dmg.notch_dir[0], Dmg.notch_dir[1], Dmg.notch_dir[2]);
+            Entry.NotchDirT = StoredDir.IsNearlyZero() ? FVector(0.0, -1.0, 0.0) : StoredDir.GetSafeNormal();
+            Out.Add(Entry);
+        }
+    }
+    return Out;
+}
+
+void UTelperionTreeComponent::RestoreSavedDamage(const TArray<FSavedLimbDamage>& Saved)
+{
+    if (!Solver.IsValid() || Saved.Num() == 0)
+    {
+        return;
+    }
+    const uint32 Count = telperion_wind_limb_count(Solver.Get());
+    for (const FSavedLimbDamage& Entry : Saved)
+    {
+        uint32 BestLimb = TELPERION_LIMB_NONE;
+        float BestDistSq = 0.15f * 0.15f; // match surviving limb within 15 cm of original pivot
+        for (uint32 i = 0; i < Count; ++i)
+        {
+            TelperionLimbInfo Info{};
+            if (telperion_wind_limb_info(Solver.Get(), i, &Info) != TELPERION_OK)
+            {
+                continue;
+            }
+            const float DistSq = FVector::DistSquared(Entry.PivotT, FVector(Info.pivot[0], Info.pivot[1], Info.pivot[2]));
+            if (DistSq < BestDistSq)
+            {
+                BestDistSq = DistSq;
+                BestLimb = i;
+            }
+        }
+        if (BestLimb != TELPERION_LIMB_NONE)
+        {
+            float RealRadius = 0.0f;
+            if (telperion_wind_limb_sample(Solver.Get(), BestLimb, Entry.ChordS, nullptr, nullptr, &RealRadius) == TELPERION_OK &&
+                RealRadius > 0.0f)
+            {
+                const float DirT[3] = {
+                    static_cast<float>(Entry.NotchDirT.X),
+                    static_cast<float>(Entry.NotchDirT.Y),
+                    static_cast<float>(Entry.NotchDirT.Z)
+                };
+                // Re-apply structural notch depth without injecting a spurious impulse.
+                const float RestoredCutMeters = FMath::Min(Entry.CutDepthRatio, 0.99f) * 2.0f * RealRadius;
+                telperion_wind_apply_strike(Solver.Get(), BestLimb, Entry.ChordS, DirT, 0.0f, RestoredCutMeters, nullptr);
+            }
+        }
+    }
+}

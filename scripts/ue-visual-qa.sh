@@ -4,6 +4,7 @@
 # Usage:
 #   scripts/ue-visual-qa.sh                     # Build FFI (if needed), build QA project, capture 5 PNGs + metrics.json, run pixel verifier
 #   scripts/ue-visual-qa.sh --recook-defaults   # Re-cook plugins/unreal/Telperion/Content/Materials/*.uasset in UE 5.9
+#   scripts/ue-visual-qa.sh --tree-checks       # Count what a picture cannot settle: loose blossoms, standing leaves, async years
 #
 # GPU & Desktop Safety:
 #   - NEVER opens a visible desktop window (-AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound).
@@ -26,11 +27,15 @@ AGE_YEARS="${AGE_YEARS:-40}"
 SEED="${SEED:-42}"
 
 RECOOK_DEFAULTS=0
+TREE_CHECKS=()
 SKIP_CARGO=0
 OPTICS=()
 for arg in "$@"; do
   case "$arg" in
     --recook-defaults) RECOOK_DEFAULTS=1 ;;
+    --tree-checks) TREE_CHECKS+=(-TreeChecks) ;;
+    --family=*) TREE_CHECKS+=("-Family=$(realpath -e -- "${arg#*=}")") ;;
+    --only=*) TREE_CHECKS+=("-Only=${arg#*=}") ;;
     --leaf-optics) OPTICS=(-LeafOptics) ;;
     --leaf-tip) OPTICS=(-LeafOptics -LeafDetail -LeafTip) ;;
     --leaf-gallery) OPTICS=(-LeafOptics -LeafDetail -LeafGallery) ;;
@@ -41,7 +46,7 @@ for arg in "$@"; do
     --age=*) AGE_YEARS="${arg#*=}" ;;
     --seed=*) SEED="${arg#*=}" ;;
     -h|--help)
-      echo "Usage: $0 [--recook-defaults] [--skip-cargo] [--leaf-optics|--leaf-detail|--leaf-gallery|--leaf-tip] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
+      echo "Usage: $0 [--recook-defaults] [--tree-checks [--family=FILE] [--only=NAME]] [--skip-cargo] [--leaf-optics|--leaf-detail|--leaf-gallery|--leaf-tip] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
       exit 0
       ;;
     *)
@@ -91,7 +96,7 @@ rm -rf "$QA_PROJECT_DIR/Plugins/Telperion/Source" \
 cp -a "$REPO_ROOT/plugins/unreal/Telperion/Telperion.uplugin" "$QA_PROJECT_DIR/Plugins/Telperion/"
 cp -a "$REPO_ROOT/plugins/unreal/Telperion/Config" "$QA_PROJECT_DIR/Plugins/Telperion/"
 cp -a "$REPO_ROOT/plugins/unreal/Telperion/Shaders" "$QA_PROJECT_DIR/Plugins/Telperion/"
-cp "$SCRIPT_DIR/ue_visual_qa/TelperionClearanceTest.usf" "$QA_PROJECT_DIR/Plugins/Telperion/Shaders/Private/"
+cp "$SCRIPT_DIR"/ue_visual_qa/*.usf "$QA_PROJECT_DIR/Plugins/Telperion/Shaders/Private/"
 if [[ "$RECOOK_DEFAULTS" -eq 1 ]]; then
   mkdir -p "$QA_PROJECT_DIR/Plugins/Telperion/Content/Materials"
 else
@@ -182,10 +187,9 @@ cat > "$QA_PROJECT_DIR/Source/TelperionVisualQA/Private/TelperionVisualQAModule.
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, TelperionVisualQA, "TelperionVisualQA");
 EOF
 
-cp -f "$SCRIPT_DIR/ue_visual_qa/TelperionVisualQACommandlet.h" \
-      "$QA_PROJECT_DIR/Source/TelperionVisualQA/Public/TelperionVisualQACommandlet.h"
-cp -f "$SCRIPT_DIR/ue_visual_qa/TelperionVisualQACommandlet.cpp" \
-      "$QA_PROJECT_DIR/Source/TelperionVisualQA/Private/TelperionVisualQACommandlet.cpp"
+cp -f "$SCRIPT_DIR"/ue_visual_qa/*.h "$REPO_ROOT/crates/telperion-ffi/tests/hlsl_vectors.h" \
+      "$QA_PROJECT_DIR/Source/TelperionVisualQA/Public/"
+cp -f "$SCRIPT_DIR"/ue_visual_qa/*.cpp "$QA_PROJECT_DIR/Source/TelperionVisualQA/Private/"
 
 echo "[3/4] Compiling TelperionVisualQAEditor against UE 5.9..."
 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH \
@@ -205,6 +209,19 @@ if [[ "$RECOOK_DEFAULTS" -eq 1 ]]; then
     -unattended -nop4 -nosplash -nosound -NoShaderDistrib
   echo "Re-cooked assets in $REPO_ROOT/plugins/unreal/Telperion/Content/Materials:"
   ls -lh "$REPO_ROOT/plugins/unreal/Telperion/Content/Materials"
+  exit 0
+fi
+
+if (( ${#TREE_CHECKS[@]} )); then
+  # Ray tracing on, so the crown's shadow pieces are built and counted too.
+  echo "[4/4] Counting what the plugin draws..."
+  flock "$GPU_LOCK" env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
+    "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" \
+    "$QA_PROJECT_DIR/TelperionVisualQA.uproject" \
+    -run=TelperionTreeChecks "${TREE_CHECKS[@]}" \
+    -ini:Engine:[/Script/Engine.RendererSettings]:r.RayTracing=1,[/Script/Engine.RendererSettings]:r.SkinCache.CompileShaders=True \
+    -AllowCommandletRendering -RenderOffScreen -vulkan \
+    -unattended -nop4 -nosplash -nosound -NoShaderDistrib
   exit 0
 fi
 

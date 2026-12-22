@@ -1,0 +1,78 @@
+#pragma once
+
+#include "HAL/Runnable.h"
+#include "TelperionTreeDraft.h"
+
+#include <atomic>
+
+/** What one tree is built from: a session's year, and how the component wants it. */
+struct FTelperionYearRequest
+{
+    /** Years to grow first; 0 builds the year the session stands in. */
+    uint32 Years = 0u;
+    float SeasonFraction = 1.0f;
+    float MinWoodRadiusM = 0.0f;
+    uint32 WoodRadialCap = 0u;
+    bool bFastGrowthStep = false;
+    /** The tree on screen, which the year after it grows out of. Unset, the new tree stands at once. */
+    FTelperionMesh Shown;
+    uint32 ShownAge = 0u;
+    FTelperionDraftSettings Draft;
+
+    /** Whether a year built for `Other` is the year this asks for. Its season is only set on the materials. */
+    bool Fits(const FTelperionYearRequest& Other) const
+    {
+        return MinWoodRadiusM == Other.MinWoodRadiusM && WoodRadialCap == Other.WoodRadialCap &&
+            Shown.Get() == Other.Shown.Get() && ShownAge == Other.ShownAge && Draft.Fits(Other.Draft);
+    }
+};
+
+/** A tree built and marshalled, with nothing left to do but the commit. */
+struct FTelperionYear
+{
+    FTelperionMesh Mesh;
+    FTelperionWindSolver Solver;
+    FTelperionTreeDraft Draft;
+    uint32 Age = 0u;
+    bool bAnimated = false;
+
+    /** Grows and builds on the calling thread. False, with the reason logged, leaves this unfinished. */
+    bool Build(TelperionSession* Session, const FTelperionYearRequest& Request);
+};
+
+/**
+ * One FTelperionYear::Build on its own thread. The build owns the session until the
+ * component takes it back, so no session is ever used from two threads.
+ * Everything but the build itself is called on the game thread.
+ */
+class FTelperionYearBuild final : private FRunnable
+{
+public:
+    static TSharedRef<FTelperionYearBuild> Launch(FTelperionSession&& Session, FTelperionYearRequest&& Request);
+    virtual ~FTelperionYearBuild() override;
+
+    bool IsDone() const { return State.load() == EState::Done; }
+    void Wait();
+    /** Waits, and forgets the build: it is freed when the caller lets go of it. */
+    void Take();
+    /** Nobody will take the year: whichever finishes last, this call or the build, frees it. */
+    void Abandon();
+
+    /** Waits for every build still running, before the module's code goes away. */
+    static void WaitForAll();
+
+    /** The build's own until IsDone. */
+    FTelperionSession Session;
+    FTelperionYearRequest Request;
+    FTelperionYear Year;
+    bool bBuilt = false;
+
+private:
+    enum class EState : uint8 { Running, Done, Abandoned, Freed };
+
+    virtual uint32 Run() override;
+    void Free();
+
+    std::atomic<EState> State{ EState::Running };
+    TUniquePtr<FRunnableThread> Thread;
+};

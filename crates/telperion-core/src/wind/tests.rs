@@ -192,40 +192,83 @@ fn wind_shows_measurable_heavy_sway_across_species_and_gust_envelope() {
     }
 }
 
+/// How long `work` takes, in seconds.
+fn seconds<T>(work: impl FnOnce() -> T) -> f64 {
+    let start = std::time::Instant::now();
+    std::hint::black_box(work());
+    start.elapsed().as_secs_f64()
+}
+
+/// The largest crown's lazy map and wind step stay cheap. Each is judged
+/// against work of a known size on the same tree that takes about as long on
+/// the present code, so a slow machine slows both sides alike. The quickest
+/// of five rounds counts, so a neighbour's burst does not.
 #[test]
 fn laurelin_wind_step_and_lazy_map_budget() {
     let family = Preset::Laurelin.parameters();
     let built = mesh::drawn(&family).expect("laurelin drawn");
+    let leaves = &built.foliage.instances;
+    let organs = &built.organ.as_ref().expect("laurelin's flowers").instances;
     let mut solver = WindSolver::default();
-    let t0 = std::time::Instant::now();
     solver.set_tree(
         &built.curve,
         built.motion,
         built.bounds,
-        Some(&built.foliage.instances),
-        built.organ.as_ref().map(|o| &o.instances),
+        Some(leaves),
+        Some(organs),
     );
-    let _set_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    let t1 = std::time::Instant::now();
-    let (fm, om) = solver.take_lazy_maps();
-    let map_ms = t1.elapsed().as_secs_f64() * 1000.0;
-    assert_eq!(fm.unwrap().len(), built.foliage.instances.len());
-    assert_eq!(
-        om.unwrap().len(),
-        built.organ.as_ref().unwrap().instances.len()
-    );
-    let t2 = std::time::Instant::now();
-    for k in 1..=60 {
-        solver.advance(k as f32 / 60.0, 0.7, 0.5, 0.4);
+    let samples = solver.samples.clone();
+    let [mut map, mut reads, mut steps, mut sines] = [f64::INFINITY; 4];
+    let mut clock = 0.0;
+    for _ in 0..5 {
+        map = map.min(seconds(|| {
+            let (of_leaves, of_organs) = solver.take_lazy_maps();
+            assert_eq!(of_leaves.unwrap().len(), leaves.len());
+            assert_eq!(of_organs.unwrap().len(), organs.len());
+        }));
+        // The first round maps what `set_tree` kept; the next ones map it again.
+        solver.pending_foliage = Some(leaves.clone());
+        solver.pending_organ = Some(organs.clone());
+        // The search the map saves, for 192 of the 134,000 seats: every sample read.
+        reads = reads.min(seconds(|| {
+            (0..192)
+                .map(|k| {
+                    let p = leaves.position(k * leaves.len() / 192);
+                    let p = [p.x as f32, p.y as f32, p.z as f32];
+                    samples.iter().fold((f32::INFINITY, 0), |best, s| {
+                        let d2 = (s.pos[0] - p[0]).powi(2)
+                            + (s.pos[1] - p[1]).powi(2)
+                            + (s.pos[2] - p[2]).powi(2);
+                        if d2 < best.0 {
+                            (d2, s.limb)
+                        } else {
+                            best
+                        }
+                    })
+                })
+                .fold(0, |sum, best| sum + best.1)
+        }));
+        steps = steps.min(seconds(|| {
+            for _ in 0..60 {
+                clock += 1.0 / 60.0;
+                solver.advance(clock, 0.7, 0.5, 0.4);
+            }
+        }));
+        // 40 sines and cosines for each limb and step.
+        sines = sines.min(seconds(|| {
+            (0..60 * 40 * solver.poses().len())
+                .map(|k| (k as f32 * 1e-5).sin_cos())
+                .fold(0.0, |sum, (sin, cos)| sum + sin * cos)
+        }));
     }
-    let step_ms = t2.elapsed().as_secs_f64() * 1000.0 / 60.0;
     assert!(
         solver.poses().len() <= MAX_LIMBS,
         "simulated limbs must stay bounded by MAX_LIMBS"
     );
+    let (map, step) = (map / reads, steps / sines);
     assert!(
-        step_ms < 1.0 && map_ms < 80.0,
-        "Laurelin wind budget regressed: step={step_ms:.3}ms map={map_ms:.2}ms"
+        map < 2.0 && step < 2.0,
+        "Laurelin wind budget regressed: the map costs {map:.2} of its yardstick and the step {step:.2}, each about 1 before"
     );
 }
 

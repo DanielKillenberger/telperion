@@ -7,6 +7,8 @@ mod mesh;
 mod params;
 mod relief;
 mod session;
+mod shedding;
+mod stalk;
 mod wind;
 
 use std::cell::RefCell;
@@ -48,6 +50,11 @@ pub use session::{
     telperion_session_season_state, telperion_session_set_obstacles, telperion_session_step_year,
     TelperionCrownSummary, TelperionCutOutcome, TelperionCutRegion, TelperionObstacle,
     TelperionSeasonState, TelperionSession,
+};
+pub use shedding::telperion_mesh_leaf_fall_clocks;
+pub use stalk::{
+    telperion_mesh_organ_seats, telperion_mesh_stalk_params, TelperionOrganSeatView,
+    TelperionStalkParams,
 };
 pub use wind::{
     telperion_wind_apply_ground_planes, telperion_wind_apply_strike, telperion_wind_create,
@@ -161,5 +168,7 @@ pub extern "C" fn telperion_last_error() -> *const c_char {
     LAST_ERROR.with(|slot| slot.borrow().as_ptr())
 }
 
+#[cfg(test)]
+mod season_tests;
 #[cfg(test)]
 mod tests;

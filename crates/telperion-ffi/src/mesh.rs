@@ -2,12 +2,12 @@
 //! per-vertex `limb_id` / bark maturation attributes, and collider capsules.
 
 use crate::{
-    ffi_guard, map_core_error, materials::TelperionUnifiedMaterialParams, FfiResult,
+    ffi_guard, map_core_error, materials::TelperionUnifiedMaterialParams, stalk::Stalks, FfiResult,
     TelperionStatus, TELPERION_ORGAN_FLOWER, TELPERION_ORGAN_LEAF, TELPERION_ORGAN_WITHERED_BIT,
 };
 use telperion_core::{
     colliders,
-    foliage::{withered, Element, Instances},
+    foliage::{withered, BloomParams, Element, Instances},
     material::MaterialParams,
     mesh::TreeMesh,
     motion::{MotionHierarchy, MotionRig},
@@ -158,7 +158,7 @@ pub(crate) struct OwnedElement {
     level_indices: Vec<u32>,
 }
 
-fn ptr_or_null<T>(v: &[T]) -> *const T {
+pub(crate) fn ptr_or_null<T>(v: &[T]) -> *const T {
     if v.is_empty() {
         std::ptr::null()
     } else {
@@ -326,6 +326,8 @@ pub struct TelperionMesh {
     foliage_sky_visibility: Vec<f32>,
     has_foliage_volumetric_sky: bool,
     organ_opening_draws: Vec<f32>,
+    pub(crate) stalks: Stalks,
+    pub(crate) leaf_fall_clocks: Vec<f32>,
     leaf_count: u32,
     organ_count: u32,
     // Colliders.
@@ -349,6 +351,7 @@ impl TelperionMesh {
         built: TreeMesh,
         hierarchy: MotionHierarchy,
         mat: &MaterialParams,
+        bloom: &BloomParams,
         bark_seed: u32,
         leaf_phase: [f32; 4],
         leaf_pose_params: [f32; 4],
@@ -491,6 +494,16 @@ impl TelperionMesh {
                 &mut foliage_sky_visibility,
             );
         }
+
+        let stalks = Stalks::of(
+            built.organ.as_ref().map(|o| &o.instances),
+            bloom,
+            mat,
+            (&built.curve, built.bounds, &run_to_limb),
+        );
+
+        let leaf_fall_clocks =
+            crate::shedding::fall_clocks(&built.foliage.instances, leaf_phase[3]);
 
         let leaf_anatomy = LeafAnatomy::from_element(&built.foliage.element).unwrap_or_default();
         let leaf_bake_inputs = LeafBakeInputs::from_material_and_anatomy(mat, leaf_anatomy);
@@ -640,6 +653,8 @@ impl TelperionMesh {
             foliage_sky_visibility,
             has_foliage_volumetric_sky,
             organ_opening_draws: organ_opening_draws.to_vec(),
+            stalks,
+            leaf_fall_clocks,
             leaf_count,
             organ_count,
             capsules,

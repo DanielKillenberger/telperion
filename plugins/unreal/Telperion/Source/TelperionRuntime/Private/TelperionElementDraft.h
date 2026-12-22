@@ -1,0 +1,46 @@
+#pragma once
+
+#include "TelperionFFIWrappers.h"
+#include "TelperionMeshDraft.h"
+
+/** What one leaf, flower or rachis mesh is built from. */
+struct FTelperionElementSource
+{
+    TelperionElementView View{};
+    TelperionElementLodView Levels{};
+    /** Leaves only: the blade's frame and seat per vertex. */
+    const float* Frames = nullptr;
+    const float* Pivots = nullptr;
+    uint64 MaterialHash = 0u;
+    float LodPixelError = 1.0f;
+    /** The share of a blade's card its outline covers. */
+    float AlphaCoverage = 1.0f;
+    bool bSheathed = false;
+    /** How far the material carries a pedicel past the flower, in the element's cm. */
+    float StalkReachCm = 0.0f;
+
+    /** Covers all the mesh is built from: equal keys mean equal meshes, whatever tree asks. */
+    uint64 Key() const;
+    float RadiusM() const;
+};
+
+/** The core's own levels, and for a masked broadleaf the blade quads past them. */
+TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source);
+FTelperionMeshDraft DraftElement(const FTelperionElementSource& Source, const TArray<FTelperionMeshLod>& Lods);
+
+/**
+ * A rachis, folded on its seat like the core's element: the tube while the thickest
+ * seat is three pixels wide, then ribbons of 8, 4 and 2 pieces as their chords allow.
+ */
+FTelperionMeshDraft DraftRachis(
+    const FTelperionElementSource& Organ, const TelperionStalkParams& Stalks, float ThickestSeatM);
+uint64 RachisKey(const FTelperionElementSource& Organ, const TelperionStalkParams& Stalks, float ThickestSeatM);
+
+/** Two triangles per blade past the coarsest level, then half as many, twice the size. */
+void AppendBladeQuads(const FTelperionElementSource& Source, float CoarsestDeviationM, TArray<FTelperionMeshLod>& Lods);
+
+/** The screen size at which `DeviationM` stands `Pixels` high at 1080p on an element `RadiusM` in radius. */
+inline float ScreenSizeAt(float RadiusM, float DeviationM, float Pixels)
+{
+    return (2.0f * Pixels / 540.0f) * (RadiusM / DeviationM);
+}
