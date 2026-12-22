@@ -37,6 +37,8 @@ mod twig;
 #[cfg(test)]
 mod twig_flex_tests;
 mod wake;
+#[cfg(test)]
+mod wood_tests;
 
 pub use body::BodyMotion;
 pub use contact::Contact;
@@ -155,6 +157,12 @@ struct Limb {
 }
 
 impl Limb {
+    /// `branch::slack` of the wood it has.
+    fn slack(&self) -> f32 {
+        let wood = self.profile.iter().map(|s| (s.pos, s.radius));
+        branch::slack(wood, self.pivot, self.dir, 1.0 / self.inv_len)
+    }
+
     /// Writes where this limb stands into its `pose`, in a gust of strength
     /// `gust`.
     fn draw(&self, pose: &mut LimbPose, gust: f32) {
@@ -508,6 +516,7 @@ impl WindSolver {
                 };
 
                 let limb = &mut self.limbs[ridx];
+                let slack = limb.slack();
                 limb.pivot = new_pivot;
                 limb.base_world = new_pivot;
                 limb.dir = new_dir;
@@ -538,6 +547,9 @@ impl WindSolver {
                     });
                 }
                 limb.profile = truncated;
+                if slack > 0.0 {
+                    limb.give *= limb.slack() / slack;
+                }
                 if let Some(pose) = self.poses.get_mut(ridx) {
                     pose.base_rest = [new_pivot.0, new_pivot.1, new_pivot.2, limb.inv_len];
                     pose.base_world = [new_pivot.0, new_pivot.1, new_pivot.2, 0.0];

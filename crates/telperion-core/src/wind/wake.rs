@@ -48,9 +48,9 @@ impl Crown {
     /// `limb_of` names each branch's limb at rest.
     pub(super) fn new(curve: &Curve, all: Branches, limb_of: Vec<u32>, wood: Wood) -> Self {
         let mut asleep = vec![Asleep::default(); all.list.len()];
-        for i in (0..asleep.len()).filter(|&i| all.list[i].bears) {
+        for i in (0..asleep.len()).filter(|&i| all.list[i].bends) {
             asleep[i] = Asleep {
-                give: NEWTONS * all.give(curve, i, wood.youngs),
+                give: NEWTONS / wood.youngs * all.slack(curve, i),
                 core: all.core(curve, i),
             };
         }
@@ -67,8 +67,8 @@ impl Crown {
 
     /// Marks in `seen` every sleeping branch some contact reaches where the
     /// tree stands now and every branch that bears it, each after its bearer.
-    /// Only a branch that bears others counts: its bearer's twig flex bends
-    /// one that bears nothing. Whether there is any.
+    /// A twig does not count: its bearer's twig flex bends it. Whether there is
+    /// any.
     fn look(&mut self, limbs: &[Limb], contacts: &[Contact]) -> bool {
         let see = |branch, bearer| Seen {
             branch,
@@ -95,8 +95,11 @@ impl Crown {
                     let chord = limb.carry(b.tip()).0.sub(base);
                     contact::near(contacts, base, chord, 0.0)
                 };
-                let bears = |&k: &u32| self.branches[k as usize].bears;
-                let kids = (b.kids..b.kids + b.borne).filter(bears);
+                let stirs = |&k: &u32| {
+                    let k = &self.branches[k as usize];
+                    k.bears || k.bends
+                };
+                let kids = (b.kids..b.kids + b.borne).filter(stirs);
                 self.seen.extend(kids.map(|k| see(k, at as u32)));
             }
             at += 1;
@@ -118,6 +121,15 @@ impl Crown {
         limbs[self.rides[branch as usize][0] as usize].branch == branch
     }
 
+    /// The limb that draws what bears `branch`: on the ground the first, which
+    /// draws every stem that is no limb of its own.
+    fn bearer(&self, branch: usize) -> u32 {
+        match self.branches[branch].parent {
+            NONE => 0,
+            p => self.rides[p as usize][0],
+        }
+    }
+
     /// Points every branch at its own limb, or at its bearer's.
     fn ride(&mut self, limbs: &[Limb]) {
         self.moved = true;
@@ -125,12 +137,9 @@ impl Crown {
         for (i, limb) in limbs.iter().enumerate() {
             self.rides[limb.branch as usize][0] = i as u32;
         }
-        for (i, b) in self.branches.iter().enumerate() {
+        for i in 0..self.branches.len() {
             if self.rides[i][0] == NONE {
-                self.rides[i][0] = match b.parent {
-                    NONE => 0,
-                    p => self.rides[p as usize][0],
-                };
+                self.rides[i][0] = self.bearer(i);
             }
         }
     }
@@ -229,13 +238,13 @@ impl WindSolver {
                 if !reached || crown.awake(&self.limbs, branch) {
                     continue;
                 }
-                let b = &crown.branches[branch as usize];
-                if b.bends {
-                    crown.rides[branch as usize][0] = self.limbs.len() as u32;
-                    self.rouse(&crown, branch as usize);
+                let id = branch as usize;
+                crown.rides[id][0] = if crown.branches[id].bends {
+                    self.rouse(&crown, id);
+                    self.limbs.len() as u32 - 1
                 } else {
-                    crown.rides[branch as usize][0] = crown.rides[b.parent as usize][0];
-                }
+                    crown.bearer(id)
+                };
             }
             crown.ride(&self.limbs);
         }
@@ -246,7 +255,7 @@ impl WindSolver {
     /// where its bearer draws it, moving with that.
     fn rouse(&mut self, crown: &Crown, branch: usize) {
         let b = &crown.branches[branch];
-        let bearer = crown.rides[b.parent as usize][0];
+        let bearer = crown.bearer(branch);
         let (mut limb, mut pose) = Limb::hinge(branch, b, bearer, crown.wood);
         let on = bearer as usize;
         (limb.base_world, limb.base_quat, _) = self.limbs[on].carry(b.pivot);

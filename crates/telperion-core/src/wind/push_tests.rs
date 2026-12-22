@@ -96,6 +96,34 @@ impl Tree {
         all.into_iter().step_by(step).collect()
     }
 
+    /// Up to `EACH` branches past the tree's own limbs that bear no shoot, of
+    /// more than `radius` millimetres and a foot or more in length, the
+    /// thickest first.
+    fn bare(&self, radius: f64) -> Vec<Branch> {
+        let runs = &self.built.curve.runs;
+        let s = self.solver();
+        let mut bears = vec![false; runs.len()];
+        for run in runs.iter().filter(|r| !r.root && r.parent != u32::MAX) {
+            bears[run.parent as usize] = true;
+        }
+        let own = |i: usize| s.limbs[s.limb_of(i) as usize].branch == s.run_to_branch()[i];
+        let long = |i: usize| (self.ends(i).1 - self.ends(i).0).length() > 0.3;
+        let mut all: Vec<usize> = (0..runs.len())
+            .filter(|&i| self.plain(i) && !bears[i] && !own(i) && long(i))
+            .filter(|&i| 1e3 * runs[i].largest_radius > radius)
+            .collect();
+        all.sort_by(|&a, &b| runs[b].largest_radius.total_cmp(&runs[a].largest_radius));
+        all.truncate(EACH);
+        let alone = |i: usize| Branch {
+            first: i,
+            last: i,
+            bearer: runs[i].parent as usize,
+            base: self.ends(i).0,
+            tip: self.ends(i).1,
+        };
+        all.into_iter().map(alone).collect()
+    }
+
     /// The Studio's brush through the middle of `branch`, level and square to
     /// it: a row of overlapping spheres along the line of sight.
     fn brush(&self, branch: &Branch) -> Vec<Contact> {
@@ -158,23 +186,26 @@ fn joints(tree: &Tree, s: &WindSolver) -> (f64, usize) {
     })
 }
 
+/// The tree after a stroke across `branch`, still pressed, with every joint
+/// shut, and how far `branch` has turned.
+fn stroke(tree: &Tree, branch: &Branch) -> (WindSolver, f64) {
+    let mut s = tree.solver();
+    s.set_contacts(&tree.brush(branch));
+    (1..=STROKE).for_each(|k| s.advance(k as f32 / 60.0, 0.0, 0.0, 0.0));
+    let (open, _) = joints(tree, &s);
+    assert!(open < 1.0, "a joint stands {open:.2} mm open");
+    let turn = bent(&s, branch);
+    (s, turn)
+}
+
 /// The median turn of the branches of each girth after a stroke, and after
-/// the brush has then been held for three seconds. No joint opens meanwhile.
+/// the brush has then been held for three seconds.
 fn strokes(tree: &Tree, girths: &[(f64, f64)]) -> Vec<[f64; 2]> {
     let one = |branch: &Branch| {
-        let mut s = tree.solver();
-        s.set_contacts(&tree.brush(branch));
-        let mut at = [0.0; 2];
-        for k in 1..=STROKE + 180 {
-            s.advance(k as f32 / 60.0, 0.0, 0.0, 0.0);
-            if k == STROKE {
-                at[0] = bent(&s, branch);
-                let (open, _) = joints(tree, &s);
-                assert!(open < 1.0, "a joint stands {open:.2} mm open");
-            }
-        }
-        at[1] = bent(&s, branch);
-        at
+        let (mut s, struck) = stroke(tree, branch);
+        let held = STROKE + 1..=STROKE + 180;
+        held.for_each(|k| s.advance(k as f32 / 60.0, 0.0, 0.0, 0.0));
+        [struck, bent(&s, branch)]
     };
     let of = |&(low, high): &(f64, f64)| {
         let all: Vec<[f64; 2]> = tree.branches(low, high).iter().map(one).collect();
@@ -200,6 +231,26 @@ fn a_stroke_bends_the_branches_it_crosses(preset: Preset) {
             pair[0][1] < pair[1][1],
             "{preset:?}: thicker wood gives less, held {turns:.1?}"
         );
+    }
+}
+
+/// A branch that bears no shoot, a dead stub on the trunk for one, bends from
+/// its own base too: each of the thickest, not their median.
+#[test]
+fn a_stroke_bends_a_bare_branch() {
+    for preset in [
+        Preset::NorwaySpruce,
+        Preset::ScotsPine,
+        Preset::OregonWhiteOak,
+        Preset::EuropeanBeech,
+        Preset::SilverBirch,
+    ] {
+        let tree = Tree::new(preset);
+        let bare = tree.bare(2.5);
+        let turns: Vec<f64> = bare.iter().map(|b| stroke(&tree, b).1).collect();
+        println!("{preset:?}: {turns:.1?}");
+        let least = turns.iter().fold(f64::MAX, |a, &b| a.min(b));
+        assert!(!turns.is_empty() && least > 3.0, "{preset:?}: {turns:.1?}");
     }
 }
 

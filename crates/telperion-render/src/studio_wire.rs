@@ -19,7 +19,7 @@ use crate::{
 };
 
 const STUDIO_MAGIC: &[u8; 4] = b"STP1";
-const STUDIO_VERSION: u32 = 1;
+const STUDIO_VERSION: u32 = 2;
 const PICK_MAGIC: &[u8; 4] = b"WPK1";
 const PICK_VERSION: u32 = 1;
 const PICK_PIECE_BYTES: usize = 156;

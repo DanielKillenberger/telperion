@@ -160,14 +160,15 @@ fn chosen(curve: &Curve, all: &Branches) -> Vec<bool> {
             .map(|i| (i, list[i].reach * list[i].radius.sqrt()))
             .collect();
         if next.len() > room {
-            next.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let run = |i: usize| list[i].run;
+            next.sort_by(|a, b| b.1.total_cmp(&a.1).then(run(a.0).cmp(&run(b.0))));
             next.truncate(room);
         }
         room -= next.len();
         next.iter().for_each(|&(i, _)| chosen[i] = true);
     }
     if room == MAX_LIMBS {
-        chosen[0] = true;
+        chosen[all.of_run[0] as usize] = true;
     }
     for (i, b) in list.iter().enumerate() {
         let foot = curve.run_points(&curve.runs[b.run as usize]).last();
@@ -224,7 +225,7 @@ impl WindSolver {
             limb_of[i] = self.limbs.len() as u32;
             let (mut limb, mut pose) = Limb::hinge(i, b, bearer, wood);
             limb.profile = all.profile(curve, i);
-            limb.give = NEWTONS * all.give(curve, i, wood.youngs);
+            limb.give = NEWTONS / wood.youngs * all.slack(curve, i);
             let bole = curve.runs[b.run as usize].trunk && bearer == NONE;
             limb.ground_anchor = grounded && bole && b.pivot.1 <= 0.001;
             if limb.ground_anchor {

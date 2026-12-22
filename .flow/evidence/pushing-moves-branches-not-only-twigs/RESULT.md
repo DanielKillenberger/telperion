@@ -33,11 +33,13 @@ A held bough now gives less than before (8 degrees, not 12), by its stiffness, b
 |---|---|---|---|
 | Norway spruce | 6.5, 7.4 | 7.7, 9.1 | 12.0, 14.2 |
 | Scots pine | 5.0, 5.7 | 9.4, 10.9 | 13.0, 15.1 |
-| Oregon white oak | 4.4, 5.5 | 10.8, 12.8 | 11.3, 13.4 |
-| European beech | 5.4, 6.2 | 10.8, 12.8 | 12.5, 15.0 |
-| Silver birch | 5.6, 6.5 | 11.6, 13.9 | 12.5, 14.8 |
+| Oregon white oak | 4.4, 5.5 | 10.9, 12.8 | 11.7, 13.9 |
+| European beech | 5.4, 6.2 | 10.9, 12.8 | 12.5, 15.0 |
+| Silver birch | 5.6, 6.5 | 11.6, 13.9 | 12.8, 15.1 |
 
-Joints: each of those strokes checks every joint two limbs share while it is pushed, and fails past 1 mm. In wind 0.8 with a hand on the birch, 2,010 joints, the widest 0.000 mm open.
+A branch that bears no shoot, such as a dead stub on the trunk, stayed still in the first version of this change: three on the spruce, 10 mm and thicker, turned 0.5 degrees. The review found it. Of the 24 thickest on each species, every one past the tree's own limbs now turns 4.3 degrees or more in a stroke, and the median is 11 to 13. Fine shoots with none on them, up to 4 mm through, still bend as twigs of their branch.
+
+Joints: each of those strokes checks every joint two limbs share while it is pushed, and fails past 1 mm. In wind 0.8 with a hand on the birch, 2,573 joints, the widest 0.000 mm open.
 
 At rest again: a birch pushed in wind and let go is back at exactly its rest poses with every branch asleep.
 
@@ -53,11 +55,11 @@ Solver step on this desk, native `ci` build, a brush held on the crown:
 
 | Species | Before | After, mean and worst | Rows after (384 before) |
 |---|---|---|---|
-| Norway spruce | 0.10 ms | 3.15, 4.80 ms | 4,500 |
-| Scots pine | 0.10 ms | 0.46, 0.61 ms | 485 |
-| Oregon white oak | 0.10 ms | 0.22, 0.44 ms | 440 |
-| European beech | 0.10 ms | 0.98, 1.44 ms | 1,443 |
-| Silver birch | 0.10 ms | 0.90, 1.63 ms | 1,411 |
+| Norway spruce | 0.10 ms | 3.17, 6.10 ms | 4,520 |
+| Scots pine | 0.10 ms | 0.34, 0.48 ms | 416 |
+| Oregon white oak | 0.10 ms | 0.18, 0.28 ms | 512 |
+| European beech | 0.10 ms | 1.27, 2.11 ms | 1,859 |
+| Silver birch | 0.10 ms | 0.96, 1.58 ms | 1,528 |
 
 A tree at rest or in wind steps as before (0.08 ms). The forest, the package's `TreeMotion`, Three.js and Unreal keep 384 limbs and their step.
 
@@ -103,3 +105,4 @@ They share the solver and keep its 384 limbs, so branches past those still ride 
 
 - Joining the pieces of a branch under one hinge. It repaired what #299 had cut, but stiffened the twigs inside a bent branch and changed the wind. The pine branch now draws a limb whole, so it was deleted.
 - A least size of branch a brush may wake. It is a cap, and thin birch branches then stayed still.
+- A hinge for every shoot, the finest too. Shoots of 2 to 5 mm through already turn 4 to 7 degrees at the median as twigs, and it took the spruce to 13,900 rows and 8.2 ms a step.

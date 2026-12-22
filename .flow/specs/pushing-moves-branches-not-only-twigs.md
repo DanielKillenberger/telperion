@@ -55,7 +55,7 @@ Numbers and commands: `.flow/evidence/pushing-moves-branches-not-only-twigs/RESU
 - Builder: a held limb follows the hand at 10 rad/s without overshoot, and swings at its own pace once let go.
 - Builder: a push bends wood by the bending stiffness of its real taper and its species' own modulus. `NEWTONS` (400 a unit of push) sets the scale: a held push leans a thick bough about half a metre at its tip.
 - Builder: branches wake in the Studio only. The forest, the package, Three.js and Unreal read the solver's 384 limbs as a fixed list, so they keep it; their boughs get the pace and the stiffness.
-- Builder: a piece of wood shorter than five times its thickness does not bend as a beam, so a socket's stub gets no hinge of its own when a hand reaches it.
+- Builder: a piece of wood shorter than five times its thickness does not bend as a beam, so a socket's stub gets no hinge of its own when a hand reaches it. Nor does a shoot up to 4 mm through that bears none: it bends as a twig of its branch.
 
 ## Friction
 

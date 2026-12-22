@@ -5323,12 +5323,6 @@
   },
   {
     "path": "crates/telperion-core/src/wind/branch.rs",
-    "site": ". max ( 0 . 0005 )",
-    "classification": "numeric",
-    "reason": "Sub-millimetre radius floor when reading real curve radii for a limb's stiffness and its profile; prevents degenerate zero radii and limits no growth."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/branch.rs",
     "site": ". max ( 0 . 001 )",
     "classification": "numeric",
     "reason": "Radius floor of a millimetre for a limb's stiffness arithmetic; the wood's own radius is unchanged."

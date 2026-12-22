@@ -15,9 +15,9 @@ mod tests;
 const PACKED: usize = 7;
 
 /// One sphere pressing on a tree, in the space of the solver that holds it.
-/// `push` is a force in the units of the wind's drag on a limb. Centre and
-/// push are held in `f64`, so a forest turning a valid contact into a
-/// tree's frame never leaves the range it was given in.
+/// `push` is a force of 400 newtons a unit. Centre and push are held in `f64`,
+/// so a forest turning a valid contact into a tree's frame never leaves the
+/// range it was given in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Contact {
     pub(super) centre: [f64; 3],

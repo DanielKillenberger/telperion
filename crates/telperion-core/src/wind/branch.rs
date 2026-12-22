@@ -28,13 +28,17 @@ pub(super) struct Branch {
     pub(super) kids: u32,
     pub(super) borne: u32,
     pub(super) bears: bool,
-    /// Whether it is long enough for its girth to bend as a beam does. A
-    /// socket's short piece is not, and stands on its bearer as a block.
+    /// Whether it bends as a beam of its own where a contact presses it. A
+    /// socket's short piece stands on its bearer as a block, a root is in the
+    /// ground, and a fine shoot with none on it is one of its bearer's twigs.
     pub(super) bends: bool,
 }
 
 /// The least length of a beam, in radii of its wood: five times its depth.
 const SLENDER: f32 = 10.0;
+/// The largest radius of a shoot that bears none and is still a twig, in
+/// metres: the twig flex turns wood by where it hangs, not by its girth.
+const TWIG: f32 = 0.002;
 
 impl Branch {
     pub(super) fn tip(&self) -> V3 {
@@ -73,7 +77,7 @@ impl Branch {
             kids: 0,
             borne: 0,
             bears: false,
-            bends: long > SLENDER * radius,
+            bends: !run.root && long > SLENDER * radius,
         }
     }
 }
@@ -123,6 +127,29 @@ fn narrow(p: &CurvePoint) -> V3 {
     V3(p.centre.x as f32, p.centre.y as f32, p.centre.z as f32)
 }
 
+fn girth(p: &CurvePoint) -> f32 {
+    (p.radius as f32).max(0.0005)
+}
+
+/// Radians a newton square to the middle of a beam turns it by from there on,
+/// on wood of one pascal: the bending moment over the stiffness `πr⁴/4` of each
+/// length between its base and the push. `wood` is its points and their radii,
+/// base to tip.
+pub(super) fn slack(wood: impl Iterator<Item = (V3, f32)>, base: V3, dir: V3, len: f32) -> f32 {
+    let arm = 0.5 * len;
+    let mut give = 0.0;
+    let mut before: Option<(f32, f32)> = None;
+    for (at, radius) in wood {
+        let along = at.sub(base).dot(dir).clamp(0.0, arm);
+        if let Some((from, thick)) = before {
+            let (step, r) = ((along - from).max(0.0), 0.5 * (thick + radius));
+            give += step * (arm - 0.5 * (along + from)) / r.powi(4);
+        }
+        before = Some((along, radius));
+    }
+    give * 4.0 / std::f32::consts::PI
+}
+
 impl Branches {
     pub(super) fn read(curve: &Curve) -> Self {
         let runs = &curve.runs;
@@ -161,6 +188,7 @@ impl Branches {
         }
         // Reach, from the tips in: the lever arm of a branch and all it bears.
         for i in (0..list.len()).rev() {
+            list[i].bends &= list[i].bears || list[i].radius > TWIG;
             let b = list[i];
             if b.parent != NONE && !b.aerial {
                 let bearer = &mut list[b.parent as usize];
@@ -189,24 +217,16 @@ impl Branches {
         })
     }
 
-    /// Radians a newton square to the middle of branch `id` turns its wood by
-    /// from there on: the bending moment over the stiffness `E·πr⁴/4` of each
-    /// length between its base and the push, for wood of `youngs` pascals.
-    pub(super) fn give(&self, curve: &Curve, id: usize, youngs: f32) -> f32 {
+    /// `slack` of the wood of branch `id`.
+    pub(super) fn slack(&self, curve: &Curve, id: usize) -> f32 {
         let b = &self.list[id];
-        let arm = 0.5 * b.len;
-        let mut give = 0.0;
-        let mut before: Option<(f32, f32)> = None;
-        for pt in self.wood(curve, id).1 {
-            let along = narrow(pt).sub(b.pivot).dot(b.dir).clamp(0.0, arm);
-            let radius = (pt.radius as f32).max(0.0005);
-            if let Some((from, thick)) = before {
-                let (step, r) = ((along - from).max(0.0), 0.5 * (thick + radius));
-                give += step * (arm - 0.5 * (along + from)) / r.powi(4);
-            }
-            before = Some((along, radius));
-        }
-        give * 4.0 / (std::f32::consts::PI * youngs)
+        let wood = self.wood(curve, id).1.iter();
+        slack(
+            wood.map(|pt| (narrow(pt), girth(pt))),
+            b.pivot,
+            b.dir,
+            b.len,
+        )
     }
 
     /// The wood of branch `id` at each share of its length, for a strike.
@@ -220,7 +240,7 @@ impl Branches {
             before = Some(pos);
             profile.push(LimbSample {
                 pos,
-                radius: (pt.radius as f32).max(0.0005),
+                radius: girth(pt),
                 frac: arc,
             });
         }
