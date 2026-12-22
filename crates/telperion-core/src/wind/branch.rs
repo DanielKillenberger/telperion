@@ -2,7 +2,8 @@
 //! one branch is often several: a short piece out of its socket, then the
 //! shoot, and a piece more at every bend one tangent cannot follow. A hinge
 //! at each of those bends nothing a person sees, so the runs that go on from
-//! one another's ends are one branch here, with one base and one tip.
+//! one another's ends are one branch here, with one base and one tip, as far
+//! as one straight lever can stand for them.
 use super::{damage::LimbSample, math::V3};
 use crate::surface::{Curve, CurvePoint, CurveRun, TrunkCollar};
 
@@ -105,9 +106,27 @@ fn next(curve: &Curve, run: &CurveRun, kids: &[u32]) -> u32 {
     on.copied().unwrap_or(NONE)
 }
 
+/// Whether `wood` and `more` after it stay near the chord from the first of
+/// their points to the last: within `bow` of its length or their own radius.
+fn straight(wood: &[V3], more: &[CurvePoint], bow: f32, thick: f32) -> bool {
+    let (Some(base), Some(tip)) = (wood.first(), more.last().map(narrow)) else {
+        return true;
+    };
+    let chord = tip.sub(*base);
+    let bow = (bow * chord.len()).max(thick);
+    let near = |p: V3| {
+        let rel = p.sub(*base);
+        let along = (rel.dot(chord) / chord.len_sq().max(1e-12)).clamp(0.0, 1.0);
+        rel.sub(chord.scale(along)).len_sq() <= bow * bow
+    };
+    wood.iter().copied().all(near) && more.iter().map(narrow).all(near)
+}
+
 impl Branches {
-    /// The branches of `curve`, breadth first from the ground.
-    pub(super) fn read(curve: &Curve) -> Self {
+    /// The branches of `curve`, breadth first from the ground. A `bow` parts
+    /// one where its wood would stand farther than that share of its chord's
+    /// length from the chord.
+    pub(super) fn read(curve: &Curve, bow: Option<f32>) -> Self {
         let runs = &curve.runs;
         let kids = Kids::read(runs);
         let on = |i: usize| next(curve, &runs[i], kids.of(i));
@@ -116,6 +135,9 @@ impl Branches {
             of_run: vec![NONE; runs.len()],
             next: (0..runs.len()).map(on).collect(),
         };
+        if let Some(bow) = bow {
+            all.part(curve, bow);
+        }
         // Surface roots hold the trunk's hinge at the ground.
         let grounded = runs.iter().any(|r| r.root && !r.aerial);
         for run in (0..runs.len()).filter(|&i| parent(runs, i).is_none()) {
@@ -156,6 +178,33 @@ impl Branches {
         }
         all.measure();
         all
+    }
+
+    /// Parts the runs that go on from one another wherever the wood so far
+    /// and the next run would bow too far from one chord.
+    fn part(&mut self, curve: &Curve, bow: f32) {
+        let mut heads = vec![true; self.next.len()];
+        let on = self.next.iter().filter(|&&n| n != NONE);
+        on.for_each(|&n| heads[n as usize] = false);
+        let mut wood: Vec<V3> = Vec::new();
+        for head in (0..heads.len()).filter(|&i| heads[i]) {
+            wood.clear();
+            let mut run = head;
+            loop {
+                wood.extend(curve.run_points(&curve.runs[run]).iter().map(narrow));
+                let next = self.next[run];
+                if next == NONE {
+                    break;
+                }
+                let more = curve.run_points(&curve.runs[next as usize]);
+                let thick = curve.runs[run].largest_radius as f32;
+                if !straight(&wood, more, bow, thick) {
+                    self.next[run] = NONE;
+                    wood.clear();
+                }
+                run = next as usize;
+            }
+        }
     }
 
     fn push(&mut self, curve: &Curve, run: usize, parent: u32, grounded: bool) {

@@ -23,6 +23,13 @@ fn deterministic_jitter(p: V3) -> (f32, f32) {
     (0.88 + 0.24 * f1, 0.85 + 0.30 * f2)
 }
 
+/// How far from its chord a branch may bow, as a share of the chord's length,
+/// before the wood past the bend is a branch of its own, where a tree's own
+/// limbs are all that bends. Nothing flexes nearer the chord than a limb's own
+/// wood (`twig`), so a deep bow would stiffen the twigs inside it. A `waking`
+/// solver bends those twigs' branches themselves and keeps each branch whole.
+const BOW: f32 = 0.05;
+
 /// What a tree's wood shares: its height in metres and how stiff it is.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Wood {
@@ -204,7 +211,7 @@ impl WindSolver {
         self.poses.clear();
         self.twig_poses.clear();
 
-        let all = Branches::read(curve);
+        let all = Branches::read(curve, (!self.waking).then_some(BOW));
         let chosen = chosen(curve, &all);
         let wood = Wood::of(motion);
         self.ring.retune(wood.scale);
