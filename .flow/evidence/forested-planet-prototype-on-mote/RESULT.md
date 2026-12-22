@@ -85,3 +85,71 @@ Next attempt for the outliers: grow the real tree well before the form changes a
 ## Repeat
 
 `forest_sums stand 20 20 <dir> 0.3`, `trace 20 20 <dir>`, `look <dir>`; `seeds <species> 1 201 <dir>`, `predict <dir>`. `FS_VIEWS` picks views. Raw output is in the ignored `raw/`.
+
+# One tree and one hectare on mote's ground (R3)
+
+22 Dec 2026. Telperion side: branch `prototype/mote-trees`, `crates/telperion-render/examples/forest_sums/` (`export`, `parts`, `wood`, `flat`). mote side: a local clone, branch `telperion-trees`, not published; its `TREES.md` says how to repeat every number here. Headless Chrome 159, 1920x1080, RTX 3080. The MergeFoundry browser gave no WebGPU adapter in four of four tries.
+
+**R3 is met, with three weak points: the real trees sparkle when the eye moves, the sums are soft nearer than about 300 m, and with a low sun behind the forest the sums are up to 12 % darker.** All 400 trees are grown from their own seeds; no tree is repeated and nothing stands in for one.
+
+## What passes
+
+- **One real tree, 2 m to 200 m** (`r3-one-tree.jpg`): right in front of and behind the ground, with mote's sun, shadow, sky and air. 0.13 to 0.54 ms.
+- **The summed hectare, 200 m to 2 km** (`r3-sums-200m-2km.jpg`): shapes, species, shadow and haze hold at every distance.
+- **One light.** Sums, real trees and the ground under them take the sun, the sky and the ground's glow from the same code. Against a picture with every leaf and twig drawn (60 to 400 m, sun as in the walk), the sums are within 5 % in each colour and 0.01 in cover. The renderer's gap was 29 to 38 %.
+- **The change** (`r3-change.jpg`, `r3-walk-in.jpg`): each tree goes from summed to real between 350 and 200 m from the eye. Its sheets appear a few at a time while exactly that share leaves the sums. Light of the forest and 2 m around it, against all trees real:
+
+| to the first tree | all summed (red/green/blue) | as drawn |
+|---|---|---|
+| 434 m | +3.4 / 0.0 / +4.3 % | +3.4 / 0.0 / +4.3 % |
+| 298 m | +2.3 / +0.1 / +3.1 % | +2.4 / +0.6 / +3.1 % |
+| 238 m | +1.6 / -0.1 / +2.5 % | +1.1 / +1.2 / +0.9 % |
+| 178 m | +0.6 / -0.5 / +1.1 % | -0.7 / -0.3 / -0.9 % |
+| 118 m | +0.4 / -0.6 / -0.1 % | 0 |
+
+There is no step anywhere in it: the difference of at most 4 % is spread over 150 m of walking.
+
+- **Cost** on the card, trees and sums together: 0.3 ms at 434 m, 0.4 to 1.4 ms during the change, 3 ms at 88 m, 7.5 to 9 ms at 8 m. The sums alone take 0.23 ms from afar. Shading the ground costs the same with and without the forest, within 0.2 ms. Over the whole walk a frame took 10.7 ms in the median and 15.1 ms at most, mote's own work included.
+- **Memory:** the sums 50 MB for the hectare (24 the sums kept apart by tree, 26 their look and light). The real trees 1,170 MB: 682 leaves, wood and bark, 328 lists of what is drawn, 128 the sun's picture, 32 the pictures they are drawn into. The lists have room for 4 million and could be smaller.
+
+## Shimmer in motion
+
+Walking sideways at 1.4 m/s. How much a pixel changes from one frame to the next beyond what the step itself explains, root mean square, in steps of 255:
+
+| distance | real trees | sums scattered | sums blended | mote's ground beside them |
+|---|---|---|---|---|
+| 100 m | 14.3 | 5.6 | 0.5 | 2.5 |
+| 200 m | 12.6 | 4.2 | 0.4 | 1.6 |
+| 275 m | 11.9 (8.5 during the change) | 3.4 | 0.4 | 1.3 |
+| 400 m | 11.3 | 4.1 | 0.4 | 1.0 |
+| 800 m | 10.1 | 3.4 | 0.4 | 0.8 |
+| 1,600 m | 8.8 | 3.2 | 0.6 | 0.6 |
+| 200 m at 14 m/s | 20.1 | 10.6 | 1.4 | 4.7 |
+| 800 m at 14 m/s | 16.1 | 4.5 | 2.5 | 1.7 |
+
+- **Scattered cover shimmers**, as feared: two to five times the ground's own at walking pace, and a weave shows when enlarged. **Blended sums do not.** The sums cost 0.23 ms blended against 0.17 ms scattered at 434 m, and 1.8 against 1.4 ms at 8 m. Blended is now what is drawn. The brief asked for scattered cover; both are in the code.
+- **The real trees are the worse case.** A leaf at 200 m is about half a pixel; mote gathers eight different samples a pixel, and a step of 2 cm changes which leaf each one meets.
+
+## What fails or is weak
+
+- Real trees sparkle, see above. Changing to sums farther out does not help near; finer sums (0.5 m, later 0.25 m) under the leaves, or more samples a pixel, would. Not tried.
+- A 1 m cell is wider than three pixels nearer than about 300 m, so the sums look soft in the first part of the change.
+- At other hours and from the other side (`r3-suns.jpg`; 7:30, 10:00, 13:00, 17:00, at 220 m, two sides) the sums are 2 % brighter to 12 % darker. The worst is a low sun behind the forest.
+- Deep shade is nearly black, mostly under spruce (`r3-at-the-edge.jpg`): light that has bounced between leaves is a fixed share of the sun, and is shaded with it.
+- Some thinner branches show no bark relief at 2 m.
+
+## What made it work
+
+- **Leaves and wood are clumped each by its own measure.** That closed most of what was left of the gap in brightness.
+- **A leaf drawn larger than it is takes the sun where it grows.** Below two pixels fewer leaves are drawn, each larger. Their rims stood out of the crown in the sun, which made the thinned trees 5 to 10 % brighter than the sums. Now they are within 6 % of the picture with every leaf.
+- **The sums tell what is hidden.** Groups of leaves behind enough forest are not drawn. That halved the drawing at 100 m (13.4 to 6.7 ms at 960x540), with the same light and cover.
+
+## Not measured
+
+- A walk by hand in real time: the video is stepped frame by frame at 60 steps a second. The times above are the card's own.
+- Walking inside the forest, wind, more than one hectare, cells coarser than 1 m, mote's pop meter, and its standard ground store (the runs used 0.6 of it, because other programs held 2.3 GB of the card).
+- Trees that grew up as neighbours: these are open-grown trees set 5 m apart, as in R1.
+- Whether mote's own picture is unchanged to the bit when no tree is planted.
+- Making the hectare took 154 s and 966 MB on disk. Neither was optimised.
+
+Videos, not in Git: `raw/walk-in.mp4` (22 s) and `raw/shimmer.mp4` (3 s; real, scattered, blended), also under `scratch/out/` in the clone.

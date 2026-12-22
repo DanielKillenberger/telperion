@@ -4,3 +4,13 @@
 - 2026-12-22 17:12 to 18:31: the renderer could not serve as truth for brightness (least twig width, one shadow map for the stand). About 80 minutes went into finding that out. A 5-second CPU ray tracer settled it. A reference tracer in the repository would remove this for the next look question.
 - 2026-12-22 18:09 to 18:59: a parent instruction (GPU lock at most 2 minutes) was read 50 minutes late because the inbox was not checked between runs. Three runs held the lock for about 5 to 7 minutes each. Fix: check the inbox before every GPU run.
 - 2026-12-22 18:22 to 18:47: one hectare view takes the renderer about 5 minutes at 3 mm samples, against 3 to 48 seconds in the tracer.
+
+R3, 22 Dec 2026 (times from the runs' own logs):
+
+- 20:25 to 21:15: `telperion-heavy` had no room for 8 GB in 14 of 26 starts, because other sessions held the memory. Waits of 30 to 241 s, about 20 minutes in all, for runs of 5 to 140 s; nearly 2 of the 20 were for the GPU lock. A smaller declared size may help: what a headless run really needs was not measured.
+- The MergeFoundry browser has no WebGPU adapter (four of four tries). Headless Chrome was used, so the owner could not watch live.
+- Other programs held 2.3 GB of the card and mote ran out of memory once (34 s lost). Fixed by a smaller ground store, `?room=0.6`.
+- 20:29 to 20:35: mote lets a visitor down to the ground by walking, and my scenes did not switch that off. The eye sank from 45 m to the ground while it was measured. Two shimmer runs (64 s and 95 s) were wrong and earlier pictures were taken lower than their names say. Found because a "settled" picture did not repeat; all numbers in RESULT.md were taken after the fix.
+- WGSL mistakes only show in a run on the card (four runs of 5 to 8 s, each behind the queue). A check of the shaders without a card would remove them.
+- The hectare was exported four times at 114 to 154 s, because the format changed. A stand of four trees was enough for all but the last; it should have been used from the start.
+- One shimmer run held the card 140 s, over the two minutes agreed. It was split afterwards.
