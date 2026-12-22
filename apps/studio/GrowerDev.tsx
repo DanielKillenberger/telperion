@@ -1134,7 +1134,7 @@ export function GrowerDev() {
       {two.status ? <>Growing<span className="extra"> the Two Trees</span>…</> : "Two Trees"}</button>
     <button ref={exportBtnRef} className="export-open" title="Export the current tree as a glTF 2.0 binary (.glb)"
       disabled={!ready || two.asked !== null || measuring}
-      onClick={() => { phone.open(null); setExportOpen(true); }}>
+      onClick={() => setExportOpen(true)}>
       <Icon name="download"/><span>Export .glb</span>
     </button>
   </>;

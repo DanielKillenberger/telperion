@@ -197,6 +197,7 @@ try {
       await page.locator('.export-open').tap();
       await look('export');
       await page.locator('dialog[open]').getByRole('button', { name: 'Cancel' }).tap();
+      await page.waitForFunction(() => document.activeElement?.matches('.sheet .export-open'));
       await tap('Edit');
     }
     await page.locator('.tabs').getByRole('button', { name: 'Blend', exact: true }).tap();
