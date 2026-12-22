@@ -131,29 +131,32 @@ fn a_shoot_whose_clusters_are_small_gains_no_level() {
     assert_eq!(met, [true; 2], "the walk met one side only");
 }
 
-/// Combed and scale-leaved shoots gain the level only where spikes keep their
+/// A shoot of `preset`'s needles, its leaves pressed to the twig and its
+/// spray flattened by the two shares.
+fn shaped(preset: Preset, appress: f64, flatten: f64) -> Element {
+    let mut f = preset.parameters();
+    (f.element.scale_appress, f.canopy.spray_flatten) = (appress, flatten);
+    grown(f)
+}
+
+/// Pressed and flattened shoots gain the level only where spikes keep their
 /// surface; where they cannot, the ladder is the four levels it was.
 #[test]
 fn a_shoot_spikes_cannot_stand_for_gains_no_level() {
     let mut met = [false; 2];
     for preset in [Preset::NorwaySpruce, Preset::ScotsPine] {
         for step in 0..25 {
-            let mut f = preset.parameters();
-            f.element.scale_appress = f64::from(step / 5) / 4.0;
-            f.canopy.spray_flatten = f64::from(step % 5) / 4.0;
-            let e = grown(f);
-            met[usize::from(sparse(&e).is_some())] = true;
-            let Some(level) = sparse(&e) else {
-                assert_eq!(e.levels.len(), 4, "{preset:?} step {step}");
-                continue;
-            };
-            assert_eq!(e.levels.len(), 5, "{preset:?} step {step}");
-            let fine = e.levels.len() - 1;
-            let area = level_optical_area(&e, level) / level_optical_area(&e, fine);
-            assert!(
-                (0.75..=1.34).contains(&area),
-                "{preset:?} step {step}: area {area:.3}"
-            );
+            let (appress, flatten) = (f64::from(step / 5) / 4.0, f64::from(step % 5) / 4.0);
+            let e = shaped(preset, appress, flatten);
+            let case = format!("{preset:?} pressed {appress} flattened {flatten}");
+            let level = sparse(&e);
+            met[usize::from(level.is_some())] = true;
+            assert_eq!(e.levels.len(), 4 + usize::from(level.is_some()), "{case}");
+            if let Some(level) = level {
+                let fine = e.levels.len() - 1;
+                let area = level_optical_area(&e, level) / level_optical_area(&e, fine);
+                assert!((0.75..=1.34).contains(&area), "{case}: area {area:.3}");
+            }
         }
     }
     assert_eq!(met, [true; 2], "the walk met one side only");
@@ -167,9 +170,9 @@ fn fnv(bytes: impl IntoIterator<Item = u8>) -> u64 {
 }
 
 /// What each level but the sparse one draws: its deviation, then every
-/// corner's position and blade coordinates. An element without a sparse
-/// level is hashed store by store as well, so not even an index may move.
-fn drawn(e: &Element) -> u64 {
+/// corner's position and blade coordinates. With `whole`, every store as it
+/// stands too, so not even an index may move.
+fn drawn(e: &Element, whole: bool) -> u64 {
     let point = |i: usize| {
         let p = e.positions[i];
         let place = [p.x, p.y, p.z].into_iter().flat_map(f64::to_le_bytes);
@@ -181,11 +184,9 @@ fn drawn(e: &Element) -> u64 {
         let deviation = e.levels[l].deviation.to_le_bytes();
         deviation.into_iter().chain(corners(e, l).flat_map(point))
     });
-    let stores = (!shoot(e)).then(|| {
-        let ranges = e
-            .levels
-            .iter()
-            .flat_map(|l| [l.indices.start, l.indices.end]);
+    let stores = whole.then(|| {
+        let ranges = e.levels.iter().map(|l| &l.indices);
+        let ranges = ranges.flat_map(|r| [r.start, r.end]);
         let indices = e.indices.iter().chain(&e.level_indices).copied();
         let words = indices.chain(ranges).flat_map(u32::to_le_bytes);
         (0..e.positions.len()).flat_map(point).chain(words)
@@ -193,10 +194,11 @@ fn drawn(e: &Element) -> u64 {
     fnv(levels.chain(stores.into_iter().flatten()))
 }
 
-/// Recorded on `0d84a6a88`, before the sparse level: a shoot's other levels
-/// and every broadleaf element are the bytes they were. A change meant to
-/// move a leaf records its row again.
-const BEFORE: [(&str, u64); 12] = [
+/// Recorded before the sparse level, on `a61969447`: the other levels of the
+/// two shoots that gain it, and the whole element of every broadleaf and of
+/// two shoots refused it, are the bytes they were. A change meant to move a
+/// leaf records its row again.
+const BEFORE: [(&str, u64); 14] = [
     ("ordinary", 0x24fa_4d52_e68a_a84f),
     ("oregon-white-oak", 0xbbed_a792_6b32_cdc4),
     ("norway-spruce", 0x4e8f_7b75_24ef_41fd),
@@ -209,10 +211,26 @@ const BEFORE: [(&str, u64); 12] = [
     ("yoshino-cherry", 0x4121_b84c_99d2_d0fc),
     ("telperion", 0x2b36_7231_63be_7a76),
     ("laurelin", 0xc270_0853_f001_7d9c),
+    ("spruce of pressed scales", 0x5f06_3059_0a9c_3ea9),
+    ("pine flattened to a comb", 0xa4fa_1797_ba4d_892e),
 ];
 
 #[test]
 fn the_sparse_level_moves_nothing_else_a_tree_draws() {
-    let now: Vec<_> = shipped().map(|(id, e)| (id, drawn(&e))).collect();
+    let refused = [
+        (
+            "spruce of pressed scales",
+            shaped(Preset::NorwaySpruce, 1.0, 0.0),
+        ),
+        (
+            "pine flattened to a comb",
+            shaped(Preset::ScotsPine, 0.0, 1.0),
+        ),
+    ];
+    let gains = |id| ["norway-spruce", "scots-pine"].contains(&id);
+    let now: Vec<_> = shipped()
+        .chain(refused)
+        .map(|(id, e)| (id, drawn(&e, !gains(id))))
+        .collect();
     assert_eq!(now, BEFORE);
 }
