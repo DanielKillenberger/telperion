@@ -106,7 +106,8 @@ fn every_preset_is_the_family_it_was() {
         // and calibrated `scots-pine` and `oregon-white-oak` lower-bole bark parameters.
         // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
         // at wires 452-455 and moves the Yoshino's flowers and the Two Trees' stalk width.
-        4_368_883_976_492_275_521,
+        // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
+        544_851_040_724_078_705,
         "{}",
         digest(&text)
     );
@@ -207,7 +208,8 @@ fn every_walk_is_the_walk_it_was() {
         // Annual clock and anthocyanin on wires 443–447.
         // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
         // at wires 452-455 and moves the Yoshino's and the Two Trees' ends.
-        14_823_945_584_560_795_373,
+        // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
+        11_345_052_179_393_828_357,
         "{}",
         digest(&text)
     );
@@ -272,7 +274,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // Annual clock and anthocyanin on wires 443–447.
         // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
         // at wires 452-455.
-        2_868_875_007_449_443_243,
+        // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
+        13_710_726_501_673_252_263,
         "{}",
         digest(&text)
     );
