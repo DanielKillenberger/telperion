@@ -7,6 +7,7 @@ use super::{
     share::{on_level, usual},
     site::{direction, find},
     species::{Site, Species},
+    water::Soil,
 };
 use std::{fs, io, path::Path};
 
@@ -43,7 +44,7 @@ fn row(ground: &mut Ground, species: &[Species], up: Up, detail: &Detail) -> Vec
         let shares = usual(species, &site);
         (site, shares)
     } else {
-        on_level(species, &climate)
+        on_level(species, &climate, Soil::LEVEL.nutrients)
     };
     let place = here.place;
     let mut out = vec![

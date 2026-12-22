@@ -124,7 +124,8 @@ fn grown(
     for (k, c) in chance.iter_mut().enumerate().filter(|(_, c)| **c > 0.0) {
         *c /= sizes.at(k, old(k)).1.powi(2);
     }
-    let mut left = draw(11) * chance.iter().sum::<f32>();
+    let seeds = chance.iter().sum::<f32>();
+    let mut left = draw(11) * seeds;
     let kind = chance.iter().position(|c| {
         left -= c;
         left < 0.0
@@ -142,7 +143,8 @@ fn grown(
         tall,
         crown,
         thrives: species[kind].suits(&here.site),
-        room: crown * (PACKED / here.forest.cover.max(THINNEST)).sqrt(),
+        // The usual crown of the spot, not its own: else wide crowns seldom find room.
+        room: (PACKED / here.forest.cover.max(THINNEST) / seeds).sqrt(),
         stands: draw(13) * THINNEST < here.forest.cover,
     })
 }

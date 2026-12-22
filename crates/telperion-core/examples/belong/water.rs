@@ -14,6 +14,9 @@ pub struct Soil {
     pub facing: f32,
     /// Water that gathers here from around, as a share of what drains away.
     pub gathers: f32,
+    /// What plants find to feed on, on the scale of EIVE 1.0, 0 to 10; endless
+    /// where nobody has looked.
+    pub nutrients: f32,
 }
 
 impl Soil {
@@ -21,6 +24,7 @@ impl Soil {
         depth: 1.0,
         facing: 1.0,
         gathers: 0.0,
+        nutrients: f32::INFINITY,
     };
     pub const METRES: f32 = 1.5;
 }

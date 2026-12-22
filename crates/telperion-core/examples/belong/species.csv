@@ -18,6 +18,8 @@ European beech,wet_soil,1.02,NV06,
 European beech,life,500,LPJG,
 European beech,height,35,WIKI,typical 25 to 35 m
 European beech,root,,not found,USDA PLANTS lists none
+European beech,nutrients_core,4.86,EIVE,poor soil: the middle of where it grows by 16 regional lists; nutrient scale 0 to 10
+European beech,nutrients_edge,1.42,EIVE,half its niche width below that
 Norway spruce,scientific,Picea abies,preset,
 Norway spruce,preset,norway-spruce,preset,
 Norway spruce,sown,yes,rule,wild tree
@@ -37,6 +39,8 @@ Norway spruce,wet_soil,1.22,NV06,
 Norway spruce,life,500,LPJG,
 Norway spruce,height,55,WIKI,35 to 55 m
 Norway spruce,root,0.71,USDA,28 inches
+Norway spruce,nutrients_core,4.31,EIVE,poor soil: the middle of where it grows by 13 regional lists; nutrient scale 0 to 10
+Norway spruce,nutrients_edge,0.90,EIVE,half its niche width below that
 Scots pine,scientific,Pinus sylvestris,preset,
 Scots pine,preset,scots-pine,preset,
 Scots pine,sown,yes,rule,wild tree
@@ -56,6 +60,8 @@ Scots pine,wet_soil,2.63,NV06,
 Scots pine,life,350,LPJG,
 Scots pine,height,35,WIKI,
 Scots pine,root,0.51,USDA,20 inches
+Scots pine,nutrients_core,2.69,EIVE,poor soil: the middle of where it grows by 15 regional lists; nutrient scale 0 to 10
+Scots pine,nutrients_edge,-1.33,EIVE,half its niche width below that
 Silver birch,scientific,Betula pendula,preset,
 Silver birch,preset,silver-birch,preset,
 Silver birch,sown,yes,rule,wild tree
@@ -75,6 +81,8 @@ Silver birch,wet_soil,1.67,NV06,
 Silver birch,life,200,LPJG,
 Silver birch,height,25,WIKI,15 to 25 m
 Silver birch,root,0.61,USDA,24 inches
+Silver birch,nutrients_core,3.64,EIVE,poor soil: the middle of where it grows by 14 regional lists; nutrient scale 0 to 10
+Silver birch,nutrients_edge,0.08,EIVE,half its niche width below that
 Oregon white oak,scientific,Quercus garryana,preset,
 Oregon white oak,preset,oregon-white-oak,preset,
 Oregon white oak,sown,yes,rule,wild tree
@@ -94,6 +102,7 @@ Oregon white oak,wet_soil,2.00,NV06,
 Oregon white oak,life,500,WIKI,
 Oregon white oak,height,24,WIKI,
 Oregon white oak,root,1.07,USDA,42 inches
+Oregon white oak,nutrients_core,,not found,not in EIVE; USDA PLANTS calls its need low but gives no number; the middle of the others stands in
 Japanese maple,scientific,Acer palmatum,preset,
 Japanese maple,preset,japanese-maple,preset,
 Japanese maple,sown,yes,rule,wild tree
@@ -107,6 +116,7 @@ Japanese maple,wet_soil,1.52,NV06,
 Japanese maple,life,,not found,the median of the others stands in
 Japanese maple,height,15,WIKIJA,4 to 15 m
 Japanese maple,root,,not found,USDA PLANTS lists none
+Japanese maple,nutrients_core,,not found,one list only and from gardens; the middle of the others stands in
 Date palm,scientific,Phoenix dactylifera,preset,
 Date palm,preset,date-palm,preset,
 Date palm,sown,yes,rule,wild populations are known from Oman
@@ -123,6 +133,7 @@ Date palm,wet_soil,,not found,
 Date palm,life,100,WIKI,more than 100 years
 Date palm,height,30,WIKI,up to 30 m
 Date palm,root,1.5,FAO56,1.5 to 2.5 m
+Date palm,nutrients_core,,not found,not in EIVE; the middle of the others stands in
 Yoshino cherry,scientific,Prunus x yedoensis,preset,
 Yoshino cherry,preset,yoshino-cherry,preset,
 Yoshino cherry,sown,no,rule,a garden hybrid: planted only

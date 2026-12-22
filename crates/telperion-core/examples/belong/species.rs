@@ -45,6 +45,8 @@ pub struct Species {
     pub shade: f32,
     /// 1 stands wet ground for days, 5 for more than a year.
     pub wet_soil: Option<f32>,
+    /// Poor ground, on the scale of EIVE 1.0. Rich ground holds nothing back.
+    pub nutrients: Edge,
     /// Metres of ground its roots need.
     pub root: f32,
     pub life: f32,
@@ -117,6 +119,7 @@ impl Species {
             at(self.most_rain, site.rain),
             self.stands_wet(site.water.soaked),
             smoothstep(0.0, self.root, site.soil.depth * Soil::METRES),
+            self.nutrients.at(site.soil.nutrients),
         ]
         .into_iter()
         .fold(1.0, f32::min)
@@ -172,6 +175,10 @@ pub fn all() -> Vec<Species> {
         most_rain: edge(name, "most_rain", -MOST_RAIN_WIDTH),
         shade: number(name, "shade").unwrap_or(1.0),
         wet_soil: number(name, "wet_soil"),
+        nutrients: edge(name, "nutrients", 0.0).unwrap_or(Edge {
+            absent: middle("nutrients_edge"),
+            home: middle("nutrients_core"),
+        }),
         root: number(name, "root").unwrap_or_else(|| middle("root")),
         life: number(name, "life").unwrap_or_else(|| middle("life")),
         height: number(name, "height").unwrap_or_else(|| middle("height")),

@@ -3,6 +3,7 @@
 //! come at a steady rate, so young ground belongs to those that love light and
 //! old ground to those that bear shade.
 use super::{
+    climate::Climate,
     species::{Site, Species},
     water::Soil,
 };
@@ -131,9 +132,12 @@ pub fn usual(species: &[Species], site: &Site) -> Shares {
 }
 
 /// A place asked about without its slope or rock.
-pub fn on_level(species: &[Species], climate: &super::climate::Climate) -> (Site, Shares) {
-    let water = climate.year().water(Soil::LEVEL);
-    let site = Site::new(climate, water, Soil::LEVEL);
+pub fn on_level(species: &[Species], climate: &Climate, nutrients: f32) -> (Site, Shares) {
+    let soil = Soil {
+        nutrients,
+        ..Soil::LEVEL
+    };
+    let site = Site::new(climate, climate.year().water(soil), soil);
     let shares = usual(species, &site);
     (site, shares)
 }

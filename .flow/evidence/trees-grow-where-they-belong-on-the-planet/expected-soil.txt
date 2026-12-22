@@ -1,0 +1,51 @@
+Does soil help? Written down and committed before the rule was asked about any of
+these fourteen places, with soil or without.
+
+How soil goes in, fixed now
+- What each species stands: niche position and width for nutrients, EIVE 1.0
+  (Dengler and others 2023). At home from the position up, gone half a width
+  below it. Rich soil holds nothing back. Oak, maple and palm have no value;
+  the middle of the other four stands in.
+- What the soil gives at a real place: SoilGrids 2.0, 5 km, read by `soil.py`.
+  Fine grains, sourness and nitrogen over carbon count alike, as in the Polish
+  forest service's soil index, ranked among the soils of Germany's forests.
+  Rank becomes nutrient value by Ewald and Ziche 2017.
+- I first meant to use nitrogen over carbon alone. In SoilGrids it says nothing
+  of sand, and the host asked for sandy ground, so sand came in. When I changed
+  it I had seen the map's values by country, not at any of these places.
+- Nothing above changes after this file, whatever comes out.
+
+What really grows there. Figures in `truth-soil.csv`: share of inventory plots
+within 25 km that hold the species (EU-Forest).
+
+Poor, sandy ground
+- Marcinkonys, Lithuania: pine, on inland dunes. 96 % of plots.
+- Tuchola Forest, Poland: pine on outwash sand. Over 95 % of the forest, much of it planted.
+- Rokua, Finland: pine on dunes and an esker, with lichen. 97 % of plots.
+- Hämeenkangas, Finland: pine on an esker, spruce on the ground beside it.
+- Yaksha on the Pechora, Russia: pine and bog, few spruce. No figures.
+- Nuremberg Imperial Forest, Germany: pine today, but by nature mostly oak,
+  hornbeam and beech. Shown, not judged.
+
+Other ground
+- Hainich, Germany: beech.
+- Söderåsen, Sweden: beech by nature; spruce planted around it.
+- Uholka, Ukraine: beech, 97 % of an untouched forest.
+- Bavarian Forest: spruce and beech.
+- Upper Harz, Germany: beech below, spruce above.
+- Paljakka, Finland: spruce and pine, about alike.
+- Järvselja, Estonia: spruce and pine, about alike.
+- Roseburg, Oregon: Oregon white oak.
+Kampinos in Poland was also considered and dropped: only two inventory plots.
+
+Soil stays in the rule only if all three hold
+1. Of the five poor places judged, at least two more have the right leading tree
+   with soil than without, or all five are right.
+2. No place loses a right leading tree.
+3. The mean overlap between the rule's shares and the real ones rises, over the
+   twelve places with figures. Overlap: both sets of shares made to sum to one,
+   then the smaller of the two for each species, summed.
+
+Asked besides, not judged: the five poor places as if their soil were poorer than
+nine tenths, and than all, of Germany's forests. That tells a map that does not
+see the sand from a rule that would not act on it.
