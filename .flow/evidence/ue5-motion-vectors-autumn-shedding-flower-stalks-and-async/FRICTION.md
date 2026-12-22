@@ -73,6 +73,6 @@
 ## 22 Dec 2026, 18:20: a wall-clock limit on a shared runner
 
 - **Doing:** waiting for the hosted checks on the first head.
-- **Slowed by:** `core 3/4` was red on a wind test that allowed 80 ms. It was red on master too, since #314 merged, and nobody had been told.
+- **Slowed by:** `core 3/4` was red on a wind test that allowed 80 ms. It was red on master too, since #314 merged, which I saw only when this pull request went red.
 - **Cost:** about 20 minutes to compare ten hosted runs, rewrite the test and prove it, and one more review round.
 - **Would have removed it:** a limit that does not read the machine's speed, which the test has now, and a notice when master turns red.
