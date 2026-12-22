@@ -8,7 +8,11 @@
 //!   forest_sums look <dir>                            the sums against it
 //!   forest_sums seeds <species 0-3> <from> <to> <dir>
 //!   forest_sums predict <dir>
+//!   forest_sums places <file.json>            where the hectare's trees stand
+//!   forest_sums export <dir> <ground.json or -> <from> <to>
+//!                              trees of the hectare for another renderer (R3)
 mod bvh;
+mod export;
 mod grid;
 mod look;
 mod march;
@@ -47,8 +51,15 @@ fn main() -> Result<(), String> {
             number(to)?,
             Path::new(dir),
         ),
+        ["places", file] => export::places(Path::new(file)),
+        ["export", dir, ground, from, to] => export::run(
+            Path::new(dir),
+            ground,
+            number(from)? as usize,
+            number(to)? as usize,
+        ),
         ["predict", dir] => predict::run(Path::new(dir)),
-        _ => Err("probe | stand | trace | look | seeds | predict".into()),
+        _ => Err("probe | stand | trace | look | seeds | predict | export".into()),
     }
 }
 
