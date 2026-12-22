@@ -4,7 +4,6 @@ use super::{
     climate::Place,
     ground::{length, Ground, Surface},
     mote::{self, smoothstep, Spot},
-    nutrients,
     water::Soil,
 };
 
@@ -92,15 +91,10 @@ impl Found {
         // Only the light straight from the sun knows which way a slope faces.
         let beam = 0.5 * sun / (0.25 + 0.5 * sun);
         let ratio = direct(up, self.surface.normal) as f32;
-        let soil = Soil {
+        Soil {
             depth: holds * (1.0 - 0.8 * rock),
             facing: 1.0 + beam * (ratio - 1.0),
             gathers: ((around - self.surface.height) / HOLLOW).clamp(0.0, 1.0) as f32,
-            ..Soil::LEVEL
-        };
-        Soil {
-            nutrients: nutrients::of_rank(nutrients::rank(self.spot, &soil)),
-            ..soil
         }
     }
 }

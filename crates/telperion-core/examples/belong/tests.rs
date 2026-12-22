@@ -3,7 +3,7 @@ use super::{
     climate::{snow_line, Place},
     ground::{Ground, FINEST},
     mote::{self, Spot},
-    nutrients, share,
+    share,
     site::{direction, dot, level_axes},
     sizes::Sizes,
     species, stand,
@@ -12,8 +12,6 @@ use super::{
 
 /// What mote's own shaders gave, run by `shader-truth.mjs` in the evidence folder.
 const TRUTH: &str = include_str!("mote-truth.txt");
-/// Soil that holds nothing back.
-const RICH: f32 = Soil::LEVEL.nutrients;
 
 fn numbers(line: &str) -> Vec<f64> {
     let cells = line.split_whitespace().skip(1);
@@ -117,7 +115,7 @@ fn summers_melt_the_snow_at_motes_snow_line() {
 #[test]
 fn no_tree_stands_above_the_tree_line_or_on_bare_rock() {
     let species = species::all();
-    let (_, high) = share::on_level(&species, &place(36.0, 2000.0).climate(), RICH);
+    let (_, high) = share::on_level(&species, &place(36.0, 2000.0).climate());
     assert_eq!(high.cover, 0.0);
     let climate = place(36.0, 200.0).climate();
     let rock = Soil {
@@ -126,7 +124,7 @@ fn no_tree_stands_above_the_tree_line_or_on_bare_rock() {
     };
     let site = species::Site::new(&climate, climate.year().water(rock), rock);
     assert_eq!(share::usual(&species, &site).cover, 0.0);
-    let (_, low) = share::on_level(&species, &climate, RICH);
+    let (_, low) = share::on_level(&species, &climate);
     assert!(low.cover > 0.5, "{low:?}");
 }
 
@@ -136,7 +134,7 @@ fn planted_forms_are_never_sown() {
     let planted: Vec<_> = species.iter().filter(|s| !s.sown).collect();
     assert_eq!(planted.len(), 2);
     for latitude in 0..60 {
-        let (_, shares) = share::on_level(&species, &place(latitude as f32, 100.0).climate(), RICH);
+        let (_, shares) = share::on_level(&species, &place(latitude as f32, 100.0).climate());
         for (s, part) in species.iter().zip(&shares.part) {
             assert!(s.sown || *part == 0.0, "{} at {latitude}", s.name);
         }
@@ -243,50 +241,4 @@ fn trees_cover_the_ground_the_rule_gives_them() {
             s.name
         );
     }
-}
-
-/// Level ground over the planet feeds as many places poorly as Germany's
-/// forests do, and bare rock is poorer than the ground beside it.
-#[test]
-fn the_ground_is_as_poor_as_real_forest_ground() {
-    let mut rocks: Vec<f32> = (0..20_000)
-        .map(|k| {
-            let turn = f64::from(k) * 137.507_764;
-            let latitude = (1.0 - (f64::from(k) + 0.5) / 10_000.0).asin().to_degrees();
-            Spot::new(direction(latitude, turn).map(|v| v * mote::RADIUS))
-        })
-        .map(nutrients::rock)
-        .collect();
-    let mean = rocks.iter().sum::<f32>() / 20_000.0;
-    let spread = (rocks.iter().map(|r| (r - mean).powi(2)).sum::<f32>() / 20_000.0).sqrt();
-    assert!(
-        mean.abs() < 0.03 && (spread - 1.0).abs() < 0.03,
-        "{mean} {spread}"
-    );
-    rocks.sort_by(f32::total_cmp);
-    for (share, normal) in [(0.1, -1.282), (0.3, -0.524), (0.7, 0.524), (0.9, 1.282)] {
-        let found = rocks[(share * 20_000.0) as usize];
-        assert!((found - normal).abs() < 0.1, "{share}: {found}");
-    }
-    let spot = Spot::new(direction(35.8, 82.2).map(|v| v * mote::RADIUS));
-    let bare = Soil {
-        depth: 0.2,
-        ..Soil::LEVEL
-    };
-    assert!(nutrients::rank(spot, &bare) < nutrients::rank(spot, &Soil::LEVEL));
-}
-
-#[test]
-fn poor_soil_changes_nothing_where_nobody_has_looked() {
-    let species = species::all();
-    let climate = place(36.0, 1000.0).climate();
-    let at = |feeds: f32| share::on_level(&species, &climate, feeds).1.part;
-    assert_eq!(at(RICH), at(nutrients::of_rank(1.0)));
-    assert_ne!(at(RICH), at(nutrients::of_rank(0.0)));
-    let ranks = [0.0, 0.1, 0.3, 0.7, 0.9, 1.0].map(nutrients::of_rank);
-    assert!(ranks.is_sorted(), "{ranks:?}");
-    assert!(
-        (ranks[2] - (0.755 + 0.875 * 4.80)).abs() < 1e-5,
-        "{ranks:?}"
-    );
 }

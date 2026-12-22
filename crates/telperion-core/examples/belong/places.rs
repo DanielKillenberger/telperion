@@ -1,11 +1,9 @@
 //! The same rule asked about real places, from their measured climates.
-use super::{climate::Climate, nutrients, share::on_level, species::Species};
+use super::{climate::Climate, share::on_level, species::Species};
 
-/// Cells of a line: name, latitude, sun, twelve warmths, twelve rains, the
-/// species that ever came there (without it, all of them), and the share of
-/// Germany's forests on poorer soil (without it, soil holds nothing back).
+/// Cells of a line: name, latitude, sun, twelve warmths, twelve rains, and the
+/// species that ever came there; without the last, all of them.
 const CAME: usize = 27;
-const RANK: usize = 28;
 
 fn climate(cells: &[&str]) -> Climate {
     let number = |k: usize| cells[k].trim().parse::<f32>().ok();
@@ -35,9 +33,7 @@ pub fn answer(species: &[Species], asked: &str) -> String {
             here.iter_mut()
                 .for_each(|s| s.sown &= came.contains(&s.name));
         }
-        let rank = cells.get(RANK).and_then(|c| c.trim().parse().ok());
-        let feeds = rank.map_or(f32::INFINITY, nutrients::of_rank);
-        let (site, shares) = on_level(&here, &climate, feeds);
+        let (site, shares) = on_level(&here, &climate);
         let year = [
             site.coldest,
             site.warmest,

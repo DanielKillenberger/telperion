@@ -4,7 +4,6 @@ mod climate;
 mod ground;
 mod maps;
 mod mote;
-mod nutrients;
 mod openings;
 mod places;
 mod share;
@@ -28,7 +27,7 @@ Grows each species at six ages and measures it.
 belong ask PLACES OUT
 PLACES has a line for each real place: name, latitude, share of sun or nothing,
 twelve monthly means in C, twelve sums of rain in mm and, if wanted, the only
-species to be sown there and the share of Germany's forests on poorer soil.
+species to be sown there.
 SOIL is yes or no: whether slope, rock and hollows count.";
 
 fn run(args: &[String]) -> Option<()> {
