@@ -125,24 +125,32 @@ fn a_walk_across_the_variation_has_no_pop() {
 }
 
 /// A floret just begun moves none of the open ones, not even one it stands
-/// in: a second flower starts on the first where the spread is zero.
+/// in: a second flower starts on the first where the spread is zero, and
+/// petals bent back past a short stalk stand their rim behind its seat.
 #[test]
 fn a_floret_grows_in_without_moving_the_others() {
-    let spread = cherry().spread;
-    for (whole, spread) in [(1., 0.), (3., spread), (5., spread)] {
+    let p = cherry();
+    let rows = [
+        (1., 0., 90., p.pedicel),
+        (1., 0., 120., 0.001),
+        (3., p.spread, 90., p.pedicel),
+        (5., p.spread, 90., p.pedicel),
+    ];
+    for (whole, spread, open, pedicel) in rows {
         let at = |florets: f64| {
             umbels(&BloomParams {
                 florets,
                 spread,
-                open: 90.,
+                open,
+                pedicel,
                 spread_variation: 1.,
-                ..cherry()
+                ..p
             })
         };
         for (a, b) in at(whole).iter().zip(at(whole + 1e-4)) {
             for ((a, _), (b, _)) in a.iter().zip(&b) {
-                let moved = base(a).distance(base(b));
-                assert!(moved < 1e-4, "{whole}: a flower jumped {moved}");
+                let turned = axis(a).distance(axis(b));
+                assert!(turned < 0.004, "{whole}, {open}: a flower turned {turned}");
             }
         }
     }

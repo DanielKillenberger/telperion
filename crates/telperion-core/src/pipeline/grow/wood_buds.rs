@@ -110,7 +110,7 @@ fn recruit(tree: &mut Tree, bud: WoodBloom, key: u64, share: f64) -> Result<()> 
 pub(super) fn place(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
     on_limbs(tree, stock, buds)?;
     if buds.lateral > 0. && stock.spacing.is_finite() {
-        on_twigs(tree, stock, buds)?;
+        on_twigs(tree, stock, buds.lateral)?;
     }
     Ok(())
 }
@@ -156,7 +156,8 @@ fn on_limbs(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
 
 /// The buds of last summer's shoots, one at every node in the shoot's own
 /// spiral. The bearer's wood covers those at its foot.
-fn on_twigs(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
+fn on_twigs(tree: &mut Tree, stock: &Stock, lateral: f64) -> Result<()> {
+    let buds = Buds { lateral, old: 0. };
     let (mut family, mut roll, mut along, mut next) = (0, 0., 0., 0u64);
     for node in tree.crossover..tree.nodes.len() {
         let n = &tree.nodes[node];

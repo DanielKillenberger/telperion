@@ -78,7 +78,12 @@ pub(super) fn settle(flowers: &mut [Flower], shoot: &[Vec3]) {
 }
 
 impl Flower {
+    /// Lean the stalk so that its flower's rim moves `by` toward `way`. Petals
+    /// bent far back stand their rim at the seat or behind it, where a lean
+    /// moves it little, or the other way.
     fn push(&mut self, way: Vec3, by: f64) {
-        self.toward = or(self.toward * self.rim + way * by, self.toward);
+        let lever = self.rim.abs().max(self.radius);
+        let lean = way * (by * (self.rim / lever));
+        self.toward = or(self.toward * lever + lean, self.toward);
     }
 }
