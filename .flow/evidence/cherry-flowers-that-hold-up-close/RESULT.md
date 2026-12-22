@@ -16,7 +16,11 @@ Before left, after right, same cameras. I looked at every one.
 
 ![One flower of each cherry, seen down its own axis](petals.jpg)
 
-The browser is a headless Chromium on an RTX 3080 with this repository's web renderer. The chat's own browser has no WebGPU adapter.
+The browser is a headless Chromium on an RTX 3080 with this repository's web renderer. The chat's own browser has no WebGPU adapter. The Unreal pictures and the counts are of the final code. The browser ones predate the review's fixes, which gave the shorter stalks their full thickness and turned some crowded flowers by a few degrees; native stills of both states from the same cameras look the same.
+
+**Stalks at 14 m cannot be made out in Unreal.** A 1 mm stalk covers about a sixteenth of a pixel there. No single one can be found, not even with the picture's own pixels enlarged five times. The same view without stalks differs by more than 5% in 4.0% of the crown's pixels, against 0.005% between two runs of one build. That shows as a slightly darker crown, never as lines. Unreal draws thin twigs and stalks at their true width; the browser widens both.
+
+In the browser the twigs' rule widens such a stalk to about a third of a pixel at 900 lines and over half of one at 1080. Even so, no single stalk stands out at 14 m: without stalks 1.0% of the crown's pixels differ by more than 2%. The flowers sit on the twigs, and from 14 m a stalk is less than two pixels long. From 1.5 m stalks are plain in both.
 
 ## Counts
 
@@ -26,7 +30,7 @@ The browser is a headless Chromium on an RTX 3080 with this repository's web ren
 | Flowers | 15,850 | 70,076 | 20,612 | 131,975 |
 | Flower width, median and widest, mm | 54.2, 86.4 | 34.8, 39.5 | 41.3, 101.2 | 31.6, 34.1 |
 | Petals that cut a neighbour in their own cluster | 96.6% | 0.0% (0 of 8,160) | 14.0% | 0.1% (10 of 10,175) |
-| Petals that cut any flower | 96.6% | 9.5% | 16.2% | 11.2% |
+| Petals that cut any flower | 96.6% | 9.6% | 16.2% | 11.3% |
 
 `views.rs` in this folder takes the stills and the counts. The widths are measured on the drawn, opened flower. The smallest ones, 5% under 18 mm, are flowers not yet fully open.
 
@@ -88,9 +92,10 @@ Unreal keeps three of the five levels, at 698, 188 and 26 triangles. Its frame r
 
 ## Checks
 
-- Core library 778 passed, with the parameter reference, generation limits, ground reach and the re-pinned hashes. `tune` and materials passed.
-- C interface 19 passed, and its C++ smoke test ran through.
-- The web tests passed (767), `tsc` is clean, and `dist/telperion.wasm` is 1,337,240 bytes under a ceiling of 1,338,000.
+- **Gate:** 1,515 of 1,520 tests passed in 989 s, under the 1,560 s budget. The five that failed, `bark_resolution`, `lobe_shade`, `petal_white`, `prefix_lod` and `thinning`, fail on master too on this desk's card (#311), and CI skips them. The package check passed; `dist/telperion.wasm` is 1,337,409 bytes under a ceiling of 1,338,000. `gate.py` was killed from outside just after its test run, so its last two checks were run by their own commands: the core without geometry (199 passed), and the web tests (767 passed) with a clean type check.
+- **Live page, headless Chromium with WebGPU:** `test:render` passed over 11 presets. `test:landscape` grew all 256 trees and stopped cleanly, and fails on one line, a 404 from `/api/landscape/gifts`, which this local server does not have; master fails on the same line. A first run beside the gate also stalled at 66.7 ms a frame while growing; alone it is 50 ms, as master's.
+- **Unreal:** the default materials recook without an error or a warning. The new files differ from master's in their identifiers only.
+- **Review:** three rounds, the last without findings.
 
 ## Left for later
 
