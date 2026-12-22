@@ -1,7 +1,7 @@
 ---
 id: flower-stalks-and-cups-in-their-own-colour
 title: Flower stalks and cups in their own colour
-after: [pine-limbs-drawn-as-one-piece, pushing-moves-branches-not-only-twigs, bark-relief-that-is-clean-close-and-lasts-with-distance]
+after: [pine-limbs-drawn-as-one-piece]
 ---
 
 ## Goal
