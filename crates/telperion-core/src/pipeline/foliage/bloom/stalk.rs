@@ -99,8 +99,10 @@ pub(super) fn append(e: &mut Element, curved: bool) -> Stalks {
     };
     // The calyx's rings stand in for the stalk's last.
     let below = &bare[..bare.len() - 1];
-    let cup = [below, &[CALYX.start, CALYX.start + 2, CALYX.start + 3]].concat();
-    let whole = [below, &CALYX.collect::<Vec<_>>()].concat();
+    let mut cup = below.to_vec();
+    cup.extend([CALYX.start, CALYX.start + 2, CALYX.start + 3]);
+    let mut whole = below.to_vec();
+    whole.extend(CALYX);
     let pedicels = [
         tube(e, (PEDICEL, SIDES / 2), bare),
         tube(e, (PEDICEL, SIDES / 2), &cup),

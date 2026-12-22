@@ -43,7 +43,9 @@ fn unit(key: u64, part: u64) -> f64 {
     draw(child(key, part)) as f64 / (1u64 << 53) as f64
 }
 
-/// `v` as a unit vector, or `fallback` where it has no length.
+/// `v` as a unit vector, or `fallback` where it has no length. One copy on
+/// wasm, for the package's size.
+#[cfg_attr(target_arch = "wasm32", inline(never))]
 fn or(v: Vec3, fallback: Vec3) -> Vec3 {
     if v.length_squared() > 1e-24 {
         v.normalized()
