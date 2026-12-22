@@ -1,6 +1,6 @@
 # Pushing moves branches, not only twigs: result
 
-22 and 23 Dec 2026, on `pine-limbs-drawn-as-one-piece` (d233ef532). "Before" is that branch, "after" is this one on it. The Norway spruce is the Studio's: seed 42, age 40.
+22 and 23 Dec 2026, on `pine-limbs-drawn-as-one-piece` (d233ef532). "Before" is that branch, "after" is this one on it. It has since been rebased onto 5263a8dbf, where its tests pass again and the numbers were not taken again. The Norway spruce is the Studio's: seed 42, age 40.
 
 ## Cause
 
@@ -27,7 +27,7 @@ A held bough now gives less than before (8 degrees, not 12), by its stiffness, b
 
 ## The other species
 
-`wind::push_tests`, a stroke through the middle of up to 24 branches of each girth. Turn in degrees after 1/3 s and held 3 s. All five tests failed on master (d0ce73dae), where the work began.
+`wind::push_tests`, a stroke through the middle of up to 24 branches of each girth. Turn in degrees after 1/3 s and held 3 s. All five tests fail on the base (the first commit of this branch, 0 of 5 pass).
 
 | Species | 40 to 120 mm | 15 to 40 mm | 5 to 15 mm |
 |---|---|---|---|
