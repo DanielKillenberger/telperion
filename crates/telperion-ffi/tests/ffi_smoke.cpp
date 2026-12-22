@@ -502,6 +502,23 @@ int main() {
         CHECK(std::strstr(telperion_last_error(), "/canopy/scater") != nullptr, "refusal names the parameter");
         CHECK(std::memcmp(custom_params.data(), loaded.data(), param_count * sizeof(float)) == 0,
               "refusal leaves the parameters alone");
+        TelperionStalkParams stalk{};
+        TelperionOrganSeatView seats{};
+        const float* falls = nullptr;
+        uint32_t fall_count = 0u;
+        CHECK(telperion_mesh_stalk_params(custom_mesh, &stalk) == TELPERION_OK && stalk.radius_m > 0.0f &&
+                  stalk.pedicel_m > 0.0f,
+              "the flowers have stalks");
+        CHECK(telperion_mesh_organ_seats(custom_mesh, &seats) == TELPERION_OK &&
+                  seats.organ_count == custom_foliage.organ_count,
+              "one seat per flower organ");
+        for (uint32_t i = 0; i < seats.organ_count; ++i)
+            CHECK(std::isfinite(seats.seats[4 * i]) && seats.seats[4 * i + 3] >= 0.f && seats.seats[4 * i + 3] <= 1.f,
+                  "finite seat, emerged share in [0, 1]");
+        CHECK(telperion_mesh_leaf_fall_clocks(custom_mesh, &falls, &fall_count) == TELPERION_OK &&
+                  fall_count == custom_foliage.leaf_count,
+              "one fall clock per leaf");
+        for (uint32_t i = 0; i < fall_count; ++i) CHECK(falls[i] > 0.f, "no leaf falls before the autumn");
         std::printf("[1b] Family JSON OK: seed=%u, age=%u, wood_verts=%u, leaves=%u, flowers=%u\n",
                     json_seed, json_age, custom_wood.vertex_count, custom_foliage.leaf_count,
                     custom_foliage.organ_count);

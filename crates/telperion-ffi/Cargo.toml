@@ -12,3 +12,6 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 telperion-core = { path = "../telperion-core", features = ["json"] }
 telperion-materials = { path = "../telperion-materials", features = ["cpu"] }
 serde_json = "1"
+
+[dev-dependencies]
+naga = { version = "30", features = ["wgsl-in", "hlsl-out"] }

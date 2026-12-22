@@ -41,7 +41,7 @@ Phase 0's report has the measurements and repros: `/home/daniel/Videos/telperion
 
 ## Boundaries
 
-- Owned files: `crates/telperion-ffi/`, `plugins/unreal/Telperion/Source/`, `plugins/unreal/Telperion/Content/`, `docs/unreal-plugin.md`, `docs/unreal-qa.md`, `scripts/ue_visual_qa/` where a check is added, this spec and its evidence.
+- Owned files: `crates/telperion-ffi/`, `plugins/unreal/Telperion/Source/`, `plugins/unreal/Telperion/Content/`, `plugins/unreal/Telperion/Shaders/Private/TelperionStalk.ush` (added by the host, 22 Dec 2026), `docs/unreal-plugin.md`, `docs/unreal-qa.md`, `scripts/ue_visual_qa/` where a check is added, this spec and its evidence.
 - Never touched here: `crates/telperion-core/`, `crates/telperion-materials/`, `crates/telperion-render/`, and `TelperionMaterialMath.ush`. PR A owns them. Something needed there is a question to the host.
 - **Must stay as it is:** every existing C function and struct; the zero-rebuild season change of #309; the collider clearance of #310; the bark of #311; the growth transition of #312; the family loader of #313.
 - README, CHANGELOG and the landing page are left to one follow-up after both PRs merge.
@@ -53,6 +53,8 @@ Phase 0's report has the measurements and repros: `/home/daniel/Videos/telperion
 - Host: the session belongs to one build job at a time. Game-thread calls that need it either wait for the job or are applied after its commit; the worker chooses per call and documents it. A result whose session was replaced meanwhile is thrown away. No general job system.
 - Host: shedding uses the core's rule as it stands, one leaf at a time. The spread across the crown comes from each leaf's own delay, so no extra fade is invented.
 - Host: if the shadow proxy lacks the per-leaf values to follow the shedding, bring the options and their cost to the host instead of adding a rebuild.
+- Host, 22 Dec 2026: the split came back with 4.1 to 4.4 ms on the game thread, so the async path goes ahead. The shadow proxy is one merged mesh with no per-leaf values. It becomes up to 8 pieces with equal leaf counts over the sorted fall times, each hidden at its midpoint, and the leaves that stay on share the piece that never hides. A piece shows as a pure function of the season's clock. The fall time comes from the law the core and the material share, with a test that they agree. A tree that sheds nothing keeps one piece. The split runs on the worker. If 8 pieces cost more than the run-to-run spread in summer or autumn, use 4; if 4 still do, bring the numbers to the host.
+- Host, 22 Dec 2026: `TelperionStalk.ush` may be added. It repeats `stalk.wgsl` by hand, so a check compares the two on sample vertices.
 - The staging patch is proven but was written for a film. It is rewritten to the repository's code rules, without its command-line switch.
 
 ## Open Questions

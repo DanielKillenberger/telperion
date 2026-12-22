@@ -1,0 +1,75 @@
+#ifndef TELPERION_STALK_USH
+#define TELPERION_STALK_USH
+
+// A flower's stalks, as stalk.wgsl and unit.wgsl lay them, in tree space:
+// metres, Y up, the wood's origin on the ground. `stalk` holds the rachis's
+// length, its droop, the stalks' radius and the pedicel's length. Also compiled
+// on the CPU, by the plugin and by stalk_parity.rs, which holds it to the WGSL.
+struct FTelperionStalk
+{
+    float3 At;
+    float3 Normal;
+};
+
+float3 TelperionStalkPerpendicular(float3 v)
+{
+    float3 a = abs(v);
+    float3 axis = float3(0, 0, 1);
+    if (a.x <= a.y && a.x <= a.z) axis = float3(1, 0, 0);
+    else if (a.y <= a.z) axis = float3(0, 1, 0);
+    return normalize(cross(axis, v));
+}
+
+float3 TelperionStalkOr(float3 v, float3 fallback)
+{
+    if (dot(v, v) > 1e-24f) return normalize(v);
+    return fallback;
+}
+
+// The shoot's heading turns toward hanging or standing, most of it near the base.
+float3 TelperionRachisTangent(float3 heading, float droop, int segment)
+{
+    float3 toward = float3(0, droop >= 0.0f ? -1.0f : 1.0f, 0);
+    float rest = 1.0f - (float(segment) + 0.5f) / 8.0f;
+    float turned = abs(droop) * (1.0f - rest * rest * rest);
+    return TelperionStalkOr(heading + (toward - heading) * turned, toward);
+}
+
+FTelperionStalk TelperionRachisVertex(float3 seat, float3 heading, float radius,
+    int ring, int side, bool ribbon, float4 stalk, float3 eye)
+{
+    float3 at = seat;
+    for (int k = 0; k < ring; ++k) at += TelperionRachisTangent(heading, stalk.y, k) * (stalk.x / 8.0f);
+    float3 before = TelperionRachisTangent(heading, stalk.y, max(ring, 1) - 1);
+    float3 after = TelperionRachisTangent(heading, stalk.y, min(ring, 7));
+    float3 tangent = TelperionStalkOr(before + after, after);
+    // One binormal for the whole axis, so no ring twists against the next.
+    float3 toward = float3(0, stalk.y >= 0.0f ? -1.0f : 1.0f, 0);
+    float3 binormal = TelperionStalkOr(cross(heading, toward), TelperionStalkPerpendicular(tangent));
+    float turn = 6.2831853f * float(side) / 3.0f;
+    float3 outward = binormal * cos(turn) + normalize(cross(tangent, binormal)) * sin(turn);
+    FTelperionStalk s;
+    s.Normal = outward;
+    if (ribbon)
+    {
+        float3 view = eye - at;
+        outward = TelperionStalkOr(cross(tangent, view), binormal) * (side == 0 ? 1.0f : -1.0f);
+        s.Normal = TelperionStalkOr(view, outward);
+    }
+    s.At = at + outward * (radius + (stalk.z - radius) * (float(ring) / 8.0f));
+    s.At.y = max(s.At.y, 0.0f);
+    return s;
+}
+
+// From its root, a pedicel's length back along the floret's axis, to its base.
+FTelperionStalk TelperionPedicelVertex(float3 base, float3 frameX, float3 axis, float3 frameZ,
+    int ring, int side, float4 stalk)
+{
+    float turn = 6.2831853f * float(side) / 3.0f;
+    FTelperionStalk s;
+    s.Normal = frameX * cos(turn) + frameZ * sin(turn);
+    s.At = base - axis * (stalk.w * (1.0f - float(ring) / 8.0f)) + s.Normal * stalk.z;
+    return s;
+}
+
+#endif

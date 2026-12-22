@@ -539,6 +539,31 @@ TelperionStatus telperion_mesh_organ_opening_draws(
     const float** out_draws,
     uint32_t* out_count
 );
+/* What a renderer lays the flowers' stalks from (docs/unreal-plugin.md): lengths in
+ * metres, a droop in [-1, 1] (above 0 hangs, below 0 stands) and young wood's linear colour. */
+typedef struct TelperionStalkParams {
+    float rachis_m;
+    float droop;
+    float radius_m;
+    float pedicel_m;
+    float shoot_rgb[3];
+} TelperionStalkParams;
+/* Per organ, in foliage view order: where its inflorescence is seated on the wood (xyz in
+ * metres), the emerged share of its stalks, and the limb that carries the seat. */
+typedef struct TelperionOrganSeatView {
+    uint32_t organ_count;
+    const float* seats; /* four floats per organ */
+    const uint32_t* limb_ids;
+} TelperionOrganSeatView;
+TelperionStatus telperion_mesh_stalk_params(const TelperionMesh* mesh, TelperionStalkParams* out_params);
+TelperionStatus telperion_mesh_organ_seats(const TelperionMesh* mesh, TelperionOrganSeatView* out_seats);
+/* Borrowed per leaf, in foliage view order: the colouring clock (leaf_phase[0]) at which it falls,
+ * infinity for a leaf that stays on through the winter. */
+TelperionStatus telperion_mesh_leaf_fall_clocks(
+    const TelperionMesh* mesh,
+    const float** out_clocks,
+    uint32_t* out_count
+);
 TelperionStatus telperion_mesh_foliage(const TelperionMesh* mesh, TelperionFoliageView* out_foliage);
 TelperionStatus telperion_mesh_colliders(const TelperionMesh* mesh, TelperionColliderView* out_colliders);
 TelperionStatus telperion_mesh_material(const TelperionMesh* mesh, TelperionMaterialInfo* out_material);
