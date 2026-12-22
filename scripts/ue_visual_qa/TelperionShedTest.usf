@@ -1,0 +1,16 @@
+#include "/Engine/Public/Platform.ush"
+#include "/Plugin/Telperion/Private/TelperionMaterialMath.ush"
+
+// How many leaves the default foliage material leaves standing (LeafShedHlsl).
+float4 Phase;
+uint Count;
+StructuredBuffer<float2> Leaves; // sky visibility, axis seed
+RWStructuredBuffer<uint> Standing;
+
+[numthreads(64, 1, 1)]
+void Main(uint3 Id : SV_DispatchThreadID)
+{
+    if (Id.x >= Count) return;
+    const float Tint = leaf_tint(Phase, Leaves[Id.x].x, 2.0 * Leaves[Id.x].y - 1.0);
+    if (Tint < 1.0) InterlockedAdd(Standing[0], 1u);
+}
