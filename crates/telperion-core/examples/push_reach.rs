@@ -142,7 +142,7 @@ fn main() {
     }
     let built = mesh::drawn(&family).expect("a drawn tree");
     let curve = &built.curve;
-    let mut rest = WindSolver::default();
+    let mut rest = WindSolver::waking();
     rest.set_tree(curve, built.motion, built.bounds, None, None);
     let view = View::hero(&built);
     let size = built.bounds.max - built.bounds.min;
@@ -251,7 +251,7 @@ fn stroke(built: &TreeMesh, view: &View, branch: &Branch) -> [Moved; AT.len()] {
     let (pa, pb) = (view.pixel(a), view.pixel(b));
     let on = (pb.0 - pa.0).hypot(pb.1 - pa.1).max(1e-6);
     let drag = (-(pb.1 - pa.1) / on, (pb.0 - pa.0) / on);
-    let mut s = WindSolver::default();
+    let mut s = WindSolver::waking();
     s.set_tree(curve, built.motion, built.bounds, None, None);
     let mut out = [Moved {
         turned: 0.0,
@@ -269,7 +269,7 @@ fn stroke(built: &TreeMesh, view: &View, branch: &Branch) -> [Moved; AT.len()] {
         let Some(n) = AT.iter().position(|&f| f == k) else {
             continue;
         };
-        let at = |run: usize, p: Vec3| deform(&s, s.run_to_limb()[run], f3(p));
+        let at = |run: usize, p: Vec3| deform(&s, s.limb_of(run), f3(p));
         let (_, q) = at(branch.bearer, a);
         let (base, tip) = (v3(at(branch.first, a).0), v3(at(branch.last, b).0));
         let (was, now) = (turned(q, b - a), tip - base);

@@ -2,7 +2,10 @@
 //! wind solver and turned into a moment on every limb whose deformed chord
 //! passes inside them (`interactive-limb-contact-response`).
 
-use super::math::{Quat, V3};
+use super::{
+    math::{Quat, V3},
+    Limb,
+};
 use crate::{math::Vec3, Error, Result};
 
 #[cfg(test)]
@@ -75,7 +78,7 @@ impl Contact {
 
 /// Contact arithmetic runs in `f64`: any finite `f32` centre or push, and
 /// any number of them, then squares and sums without overflow.
-type D3 = [f64; 3];
+pub(super) type D3 = [f64; 3];
 
 fn d3(v: V3) -> D3 {
     [v.0 as f64, v.1 as f64, v.2 as f64]
@@ -105,38 +108,82 @@ fn rotate(q: Quat, v: D3) -> D3 {
     add(add(v, scale(t, q.3 as f64)), cross(qv, t))
 }
 
-/// The moment the contacts put on one limb, in its rest space, or `None`
-/// when none reaches its deformed chord. A contact weighs `(1 - d/r)^2` at
-/// distance `d` from the chord; the wind's drag acts at the limb's midpoint,
-/// so a push at chord fraction `s` carries `2s` times its moment.
-pub(super) fn moment(
-    contacts: &[Contact],
-    base: V3,
-    quat: Quat,
-    dir: V3,
-    bend: V3,
-    len: f32,
-    compliance: f32,
-) -> Option<D3> {
-    let mut sum = None;
-    for c in contacts {
-        let chord = d3(quat.rotate(Quat::from_rotvec(bend.scale(0.5)).rotate(dir.scale(len))));
-        let rel = add(c.centre, scale(d3(base), -1.0));
-        let s = (dot(rel, chord) / dot(chord, chord).max(1e-12)).clamp(0.0, 1.0);
-        let off = add(rel, scale(chord, -s));
-        let d = dot(off, off).sqrt();
-        let r = c.radius as f64;
-        if d >= r {
-            continue;
-        }
-        let push = scale(c.push, (1.0 - d / r).powi(2));
-        let m = scale(
-            cross(d3(dir), rotate(quat.conj(), push)),
-            2.0 * s * compliance as f64,
-        );
-        sum = Some(sum.map_or(m, |a| add(a, m)));
+/// Newtons a unit of push presses a limb with: a person's shove, 8 units,
+/// leans a bough as thick as a wrist about a hand's width at its tip.
+pub(super) const NEWTONS: f32 = 120.0;
+/// How fast a held limb follows the hand that holds it, in rad/s, without
+/// overshoot. Its own slower swing takes over as the hand lets go.
+const HAND: f32 = 10.0;
+
+/// How far from the segment from `base` along `chord` contact `c` stands,
+/// squared, and how far along the segment the nearest point is.
+fn apart_sq(c: &Contact, base: D3, chord: D3) -> (f64, f64) {
+    let rel = add(c.centre, scale(base, -1.0));
+    let s = (dot(rel, chord) / dot(chord, chord).max(1e-12)).clamp(0.0, 1.0);
+    let off = add(rel, scale(chord, -s));
+    (dot(off, off), s)
+}
+
+/// Whether a contact reaches within `reach` of the segment from `base`
+/// along `chord`.
+pub(super) fn near(contacts: &[Contact], base: V3, chord: V3, reach: f32) -> bool {
+    let (base, chord) = (d3(base), d3(chord));
+    let within = |c: &Contact| f64::from(c.radius) + f64::from(reach);
+    contacts
+        .iter()
+        .any(|c| apart_sq(c, base, chord).0 < within(c).powi(2))
+}
+
+impl Limb {
+    /// From this limb's base to its tip, as it stands bent now.
+    pub(super) fn chord(&self) -> V3 {
+        let half = Quat::from_rotvec(self.bend.scale(0.5));
+        let chord = half.rotate(self.dir.scale(1.0 / self.inv_len));
+        self.base_quat.rotate(chord)
     }
-    sum
+
+    /// The moment the contacts put on this limb, in its rest space, or `None`
+    /// when none reaches its deformed chord. A contact weighs `(1 - d/r)^2` at
+    /// distance `d` from the chord, and turns the limb by `give` radians a
+    /// unit of push at its midpoint, as the wind's drag acts there, so a push
+    /// at chord fraction `s` carries `2s` times that. It holds the limb by
+    /// `1 - d²/r²`.
+    pub(super) fn pressed(&mut self, contacts: &[Contact], give: f32) -> Option<D3> {
+        self.held = 0.0;
+        if contacts.is_empty() {
+            return None;
+        }
+        let (base, chord) = (d3(self.base_world), d3(self.chord()));
+        let mut sum = None;
+        for c in contacts {
+            let (gap, s) = apart_sq(c, base, chord);
+            let r = c.radius as f64;
+            if gap >= r * r {
+                continue;
+            }
+            let push = scale(c.push, 2.0 * s * (1.0 - gap.sqrt() / r).powi(2));
+            sum = Some(sum.map_or(push, |a| add(a, push)));
+            self.held = self.held.max((1.0 - gap / (r * r)) as f32);
+        }
+        let push = scale(rotate(self.base_quat.conj(), sum?), give as f64);
+        Some(cross(d3(self.dir), push))
+    }
+
+    /// One step of `dt` seconds toward `target`, by semi-implicit Euler on
+    /// the underdamped spring-damper θ'' = ω0² (target - θ) - 2 ζ ω0 θ'. A
+    /// limb a contact holds follows it at the hand's rate, by how firmly it
+    /// is held: a push moves wood as fast as the hand does, whatever rate the
+    /// limb sways at once it is let go.
+    pub(super) fn swing(&mut self, target: V3, omega0: f32, dt: f32) {
+        let w0 = omega0 + self.held * (HAND - omega0).max(0.0);
+        let zeta = self.zeta + self.held * (1.0 - self.zeta);
+        let acc = target
+            .sub(self.bend)
+            .scale(w0 * w0)
+            .sub(self.vel.scale(2.0 * zeta * w0));
+        self.vel = self.vel.add(acc.scale(dt));
+        self.bend = self.bend.add(self.vel.scale(dt));
+    }
 }
 
 /// The wind's `torque` and the contacts' `moment`, saturated toward `cap`

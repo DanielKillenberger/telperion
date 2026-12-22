@@ -40,7 +40,7 @@ impl Tree {
     }
 
     fn solver(&self) -> WindSolver {
-        let mut s = WindSolver::default();
+        let mut s = WindSolver::waking();
         let b = &self.built;
         s.set_tree(&b.curve, b.motion, b.bounds, None, None);
         s
@@ -129,7 +129,7 @@ fn median(mut v: Vec<f64>) -> f64 {
 
 /// Where the tree draws the rest point `p` of `run`, and the turn there.
 fn drawn(s: &WindSolver, run: usize, p: Vec3) -> (Vec3, [f32; 4]) {
-    let (at, turn) = s.deform(s.run_to_limb()[run], f3(p)).unwrap();
+    let (at, turn) = s.deform(s.limb_of(run), f3(p)).unwrap();
     (v3(at), turn)
 }
 

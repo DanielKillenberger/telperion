@@ -19,6 +19,7 @@ use gust::turbulent_wind;
 use math::{clamp_vec, saturate_vec, Quat, V3};
 
 mod body;
+mod branch;
 mod contact;
 mod damage;
 mod grid;
@@ -35,6 +36,7 @@ mod tests;
 mod twig;
 #[cfg(test)]
 mod twig_flex_tests;
+mod wake;
 
 pub use body::BodyMotion;
 pub use contact::Contact;
@@ -116,6 +118,8 @@ impl LimbPose {
 
 #[derive(Clone, Debug)]
 struct Limb {
+    /// The branch it is the hinge of (`Branches::list`).
+    branch: u32,
     parent: u32,
     /// Branching order: `0` the trunk, `1` a bough on it, and so on outward.
     order: u32,
@@ -131,15 +135,34 @@ struct Limb {
     omega0: f32,
     zeta: f32,
     compliance: f32,
+    /// Radians a unit of a contact's push at its midpoint turns it by: what
+    /// its own wood gives, where `compliance` is its lean to the wind.
+    give: f32,
     max_rad: f32,
     // Integrated 3D cantilever bend state (rad and rad/s) in rest-limb space.
     bend: V3,
     vel: V3,
+    /// On a woken limb, the bend that leaves it where its bearer would draw
+    /// it asleep; `bend` springs back to it. Zero on the tree's own limbs.
+    ride: V3,
+    /// How firmly a contact holds it, up to one.
+    held: f32,
     // Composed world state at this limb's collar for child inheritance.
     base_world: V3,
     base_quat: Quat,
     /// True only on ground-rooted trunks of trees with surface roots so `y <= 0` stays fixed.
     ground_anchor: bool,
+}
+
+impl Limb {
+    /// Writes where this limb stands into its `pose`, in a gust of strength
+    /// `gust`.
+    fn draw(&self, pose: &mut LimbPose, gust: f32) {
+        let (at, bend) = (self.base_world, self.bend);
+        pose.base_world = [at.0, at.1, at.2, gust];
+        pose.base_quat = self.base_quat.arr();
+        pose.bend = [bend.0, bend.1, bend.2, pose.bend[3]];
+    }
 }
 
 /// Compact curve point sample kept for lazy foliage/organ limb assignment.
@@ -149,16 +172,23 @@ struct SamplePoint {
     limb: u32,
 }
 
-/// Cap on independently simulated structural limbs per tree (trunk + primary
-/// boughs + major secondary branches). Deeper twigs inherit their nearest
+/// Cap on the limbs of its own a tree sways on in wind (trunk + primary
+/// boughs + major secondary branches). Deeper branches inherit their nearest
 /// simulated ancestor's rigid cantilever frame, keeping CPU stepping < 0.2 ms
-/// and GPU uploads < 32 KB even on 44,000-run crowns like mature Laurelin.
+/// and GPU uploads < 32 KB even on 44,000-run crowns like mature Laurelin. A
+/// contact wakes the ones it reaches past the cap (`wake`).
 const MAX_LIMBS: usize = 384;
 
 /// Stateful per-tree physical wind solver, owned by whoever draws the tree.
 pub struct WindSolver {
+    /// The tree's `own` limbs, then the ones a contact woke (`wake`), each
+    /// after its parent; `poses`, `twigs` and `twig_poses` run beside them.
     limbs: Vec<Limb>,
-    /// Topological root-to-tip traversal order over `limbs`.
+    own: usize,
+    /// Whether branches past the tree's own limbs wake, and what they need to.
+    waking: bool,
+    crown: Option<Box<wake::Crown>>,
+    /// Topological root-to-tip traversal order over the tree's own limbs.
     order: Vec<u32>,
     /// Maps every `CurveRun` index (`0..curve.runs.len()`) to its simulated limb
     /// index (`0..limbs.len()`).
@@ -197,6 +227,9 @@ impl Default for WindSolver {
     fn default() -> Self {
         Self {
             limbs: Vec::new(),
+            own: 0,
+            waking: false,
+            crown: None,
             order: Vec::new(),
             run_to_limb: Vec::new(),
             poses: vec![LimbPose::IDENTITY],
@@ -224,7 +257,8 @@ impl Default for WindSolver {
 }
 
 impl WindSolver {
-    /// Maps each `CurveRun` index to its compact simulated limb index (`0..poses.len()`).
+    /// Maps each `CurveRun` index to its compact simulated limb index
+    /// (`0..poses.len()`), as the tree stands at rest.
     pub fn run_to_limb(&self) -> &[u32] {
         &self.run_to_limb
     }
@@ -271,7 +305,8 @@ impl WindSolver {
     }
 
     /// Lazily resolves per-placement limb indices on the first windy frame.
-    /// Returns `(foliage_limbs, organ_limbs)` only once per submitted tree.
+    /// Returns `(foliage_limbs, organ_limbs)` only once per submitted tree; on a
+    /// `waking` solver they name branches (`take_rides`).
     pub fn take_lazy_maps(&mut self) -> (Option<Vec<u32>>, Option<Vec<u32>>) {
         if self.pending_foliage.is_none() && self.pending_organ.is_none() {
             return (None, None);
@@ -625,6 +660,7 @@ impl WindSolver {
             return false;
         }
         self.active = false;
+        self.sleep_past(self.own);
         for (limb, pose) in self.limbs.iter_mut().zip(self.poses.iter_mut()) {
             limb.bend = V3::ZERO;
             limb.vel = V3::ZERO;
@@ -663,6 +699,7 @@ impl WindSolver {
         direction_rad: f32,
         gust: f32,
     ) {
+        self.wake();
         let calm = strength <= 0.0;
         let physical_active = self.body_motion_active || self.damage.is_damaged();
         if self.limbs.is_empty()
@@ -716,6 +753,7 @@ impl WindSolver {
             }
         }
         self.last_time = t_local;
+        self.lull();
         if reached || physical_active || self.ring.count() > 0 {
             self.contact_motion = true;
         } else if !calm {
@@ -748,19 +786,10 @@ impl WindSolver {
     /// Whether any contact reaches a limb where it stands now.
     fn contact_reaches(&self) -> bool {
         !self.contacts.is_empty()
-            && self.limbs.iter().any(|l| {
-                let len = 1.0 / l.inv_len;
-                contact::moment(
-                    &self.contacts,
-                    l.base_world,
-                    l.base_quat,
-                    l.dir,
-                    l.bend,
-                    len,
-                    1.0,
-                )
-                .is_some()
-            })
+            && self
+                .limbs
+                .iter()
+                .any(|l| contact::near(&self.contacts, l.base_world, l.chord(), 0.0))
     }
 
     /// Whether every limb, and its twigs' lag behind it, is within a tenth
@@ -798,23 +827,7 @@ impl WindSolver {
                 (self.limbs[i].pivot, Quat::IDENTITY, V3::ZERO)
             } else {
                 let p = &self.limbs[parent as usize];
-                let rel = self.limbs[i].pivot.sub(p.pivot);
-                let proj = rel.dot(p.dir);
-                let along = if p.ground_anchor {
-                    self.limbs[i].pivot.1
-                } else {
-                    proj
-                };
-                let s = (along * p.inv_len).clamp(0.0, 1.0);
-                let axial = p.dir.scale(proj);
-                let off = rel.sub(axial);
-                let q_chord = Quat::from_rotvec(p.bend.scale(0.5 * s));
-                let q_tan = Quat::from_rotvec(p.bend.scale(s));
-                let world = p.base_world.add(
-                    p.base_quat
-                        .rotate(q_chord.rotate(axial).add(q_tan.rotate(off))),
-                );
-                let quat = p.base_quat.mul(q_tan).normalize();
+                let (world, quat, s) = p.carry(self.limbs[i].pivot);
                 let turning = &self.twigs[parent as usize];
                 let spin = turning
                     .base_spin
@@ -843,15 +856,7 @@ impl WindSolver {
                 let force_local = base_quat.conj().rotate(force_world);
                 // Torque axis `dir × F` bends the limb strictly downwind without stretch.
                 let torque = limb.dir.cross(force_local).scale(limb.compliance);
-                let pushed = contact::moment(
-                    &self.contacts,
-                    base_world,
-                    base_quat,
-                    limb.dir,
-                    limb.bend,
-                    len,
-                    limb.compliance,
-                );
+                let pushed = limb.pressed(&self.contacts, limb.give);
                 let target = match pushed {
                     Some(m) => {
                         reached = true;
@@ -894,15 +899,7 @@ impl WindSolver {
                     }
                 }
 
-                let pushed = contact::moment(
-                    &self.contacts,
-                    base_world,
-                    base_quat,
-                    limb.dir,
-                    limb.bend,
-                    len,
-                    eff_compliance,
-                );
+                let pushed = limb.pressed(&self.contacts, limb.give / comp_scale);
                 let ground_m = ground::moment(
                     &self.ground_planes,
                     base_world,
@@ -938,17 +935,11 @@ impl WindSolver {
                 (target, eff_w0, cap * 1.25)
             };
 
-            // Semi-implicit Euler on underdamped second-order spring-damper ODE:
-            //   θ'' = ω0^2 * (target - θ) - 2 ζ ω0 θ'
-            // Use a pure hard safety clamp (never iterative rational shrinkage,
+            // A pure hard safety clamp (never iterative rational shrinkage,
             // which adds huge dt-dependent artificial drag and causes stutter).
-            let acc = target
-                .sub(limb.bend)
-                .scale(w0 * w0)
-                .sub(limb.vel.scale(2.0 * limb.zeta * w0));
             let bend_before = limb.bend;
-            limb.vel = limb.vel.add(acc.scale(dt));
-            limb.bend = clamp_vec(limb.bend.add(limb.vel.scale(dt)), bend_cap);
+            limb.swing(target, w0, dt);
+            limb.bend = clamp_vec(limb.bend, bend_cap);
 
             if !self.ground_planes.is_empty() {
                 let proj_cap = if limb.max_rad > ground::GROUND_MAX_RAD {
@@ -971,10 +962,7 @@ impl WindSolver {
                 }
             }
 
-            let pose = &mut self.poses[i];
-            pose.base_world = [base_world.0, base_world.1, base_world.2, local_gust];
-            pose.base_quat = base_quat.arr();
-            pose.bend = [limb.bend.0, limb.bend.1, limb.bend.2, pose.bend[3]];
+            limb.draw(&mut self.poses[i], local_gust);
 
             // The twigs lag the frame their limb's tip turns with.
             let twig = &mut self.twigs[i];
@@ -982,6 +970,9 @@ impl WindSolver {
             twig.bend_rate = twig::rate(limb.bend.sub(bend_before), dt);
             let whip = twig.step(base_quat.conj().rotate(base_spin).add(twig.bend_rate), dt);
             self.twig_poses[i].whip = [whip.0, whip.1, whip.2];
+        }
+        for i in self.own..self.limbs.len() {
+            reached |= self.step_woken(i, dt);
         }
         reached
     }

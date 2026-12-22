@@ -465,7 +465,9 @@ fn r3_real_curve_radius_attachment_filtering_and_no_duplicate_sever_emission() {
     }
 
     // Real outward structural primary boughs cleanly sever local wood
-    // without clipping the trunk or destroying the rest of the crown.
+    // without clipping the trunk or destroying the rest of the crown. The
+    // bough must still be wood where it is struck: past its last segment it
+    // goes on as leafy spray, which the session does not hold to cut.
     let structural_boughs: Vec<u32> = {
         let mut s_probe = Preset::OregonWhiteOak.parameters();
         s_probe.skeleton.seed = 42;
@@ -483,6 +485,7 @@ fn r3_real_curve_radius_attachment_filtering_and_no_duplicate_sever_emission() {
                     info.order == 1
                         && info.pivot[1] > 0.2
                         && info.length >= 0.7
+                        && w.limb_section(id, 0.4).is_some_and(|s| s.radius >= 0.008)
                         && info.dir[0].hypot(info.dir[2]) * info.length >= 0.35
                         && (1..n).any(|cid| w.limb_info(cid).is_some_and(|c| c.parent == id))
                 })

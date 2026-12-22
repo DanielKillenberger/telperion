@@ -16,6 +16,10 @@
 
 use crate::surface::Bounds;
 
+/// A branch's sway in rad/s on wood of one gigapascal: `branch_freq` is this
+/// times the square root of the wood's stiffness in gigapascals.
+const BRANCH_FREQ: f64 = 1.10;
+
 /// Compact physical motion parameters for one tree (32 bytes, zero heap cost).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MotionRig {
@@ -96,7 +100,7 @@ impl MotionRig {
             2.8,
         );
         let branch_compliance = bound((0.32 / e.sqrt()) * (height / 12.0).sqrt(), 0.04, 0.32);
-        let branch_freq = bound(1.10 * e.sqrt(), 1.8, 4.4);
+        let branch_freq = bound(BRANCH_FREQ * e.sqrt(), 1.8, 4.4);
         let flutter_amp = 0.036 * (1.0 - 0.55 * round);
         let flex_radius = bound(0.28 * r0, 0.015, 0.14);
         let gust_wavelength = bound(0.55 * crown_span, 2.5, 14.0);
@@ -111,6 +115,11 @@ impl MotionRig {
             flex_radius: flex_radius as f32,
             gust_wavelength: gust_wavelength as f32,
         }
+    }
+
+    /// Young's modulus of the wood in pascals, as `branch_freq` states it.
+    pub fn youngs(&self) -> f32 {
+        1e9 * (self.branch_freq / BRANCH_FREQ as f32).powi(2)
     }
 }
 

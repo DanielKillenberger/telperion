@@ -75,6 +75,13 @@ impl Quat {
         }
     }
 
+    /// Twice this rotation about its own axis.
+    #[inline]
+    pub(super) fn square(self) -> Self {
+        let k = 2.0 * self.3;
+        Self(self.0 * k, self.1 * k, self.2 * k, k * self.3 - 1.0)
+    }
+
     #[inline]
     pub(super) fn conj(self) -> Self {
         Self(-self.0, -self.1, -self.2, self.3)
