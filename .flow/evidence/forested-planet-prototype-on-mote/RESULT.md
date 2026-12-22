@@ -158,7 +158,7 @@ Videos, not in Git: `raw/walk-in.mp4` (22 s) and `raw/shimmer.mp4` (3 s; real, s
 
 Same place, walk, card and window as above. mote side: the local clone, branch `telperion-trees`, at `5ebc4c8`, now also on the owner's Mac, where round 2 goes on (`MOVE.md` there).
 
-**The sums are no longer out of focus, and the change from sums to real trees cannot be seen in still pictures. Two things are not good enough: real trees still sparkle nearer than about 120 m, and cells of one pixel cost too much memory for a square kilometre.** The walk-in clip has to be recorded again: the one on disk is from before the last fix.
+**The sums are no longer out of focus, and the change from sums to real trees cannot be seen in still pictures. Two things are not good enough: real trees still sparkle nearer than about 120 m, and cells of one pixel cost too much memory for a square kilometre.** The walk-in clip was recorded again on the Mac; see "Round 2 finished on the Mac" below, which also answers the open points here.
 
 ## Sharpness
 
@@ -249,3 +249,72 @@ Where a real leaf filled a part of a pixel, the ground or sky behind was mixed i
 ## Not measured yet
 
 The clip with the final code; the whole frame's time with it; other hours of the day (before: up to 12 % darker with a low sun behind the forest); 200 m to 2 km with the new cells; sharpness in the middle of the change; more than one hectare.
+
+# Round 2 finished on the Mac (22 Dec 2026)
+
+MacBook, M3 Max, headless Chrome, 1920x1080, `?room=0.6`. mote side: the local clone on the Mac, branch `telperion-trees`. **Frame times here are Mac times, taken while a test suite ran beside them; never put them next to the RTX 3080's.**
+
+**The walk-in works: no jump, no pop and no edge was found where sums become real trees, neither in the hurried clip nor at walking pace. Cells of two pixels hold up and should be used. The change from 80 to 40 m does not hold up: birches look like clouds until they are about 45 m away. Keep 180 to 120 m.**
+
+Every tree is grown from its own seed and its sums come from the same 400 trees. Pictures: `round2-mac-walk.jpg`, `round2-mac-variants.jpg`, `round2-mac-suns.jpg`.
+
+## A condition for R4: the ground differs from card to card
+
+The first picture on the Mac was wrong: the forest hung in the air. mote's ground on the Mac is 9.6 m lower at the hectare's middle than on the RTX 3080, and its shape around it differs by up to 6 m. **A list of trees with fixed heights is therefore not portable. Each foot must be settled on the ground that the running card draws.** Likely cause, read and not proven: mote rounds each level of its ground to 16-bit halves, and its log says "the world is partly made by the rounding of halves", so a last-digit difference between cards grows to metres.
+
+Here the ground was measured on the Mac and the 400 trees were grown again on it (100 s, one thread). They are the same trees, leaf for leaf (16,964,170); only their feet moved. Sums lie on a fixed grid, so a tree cannot be moved up or down without adding its sums up again. Clips from the Mac are not frame-for-frame comparable with the desk's.
+
+## The walk-in, judged by eye
+
+I looked at the frames through the change at full size and enlarged, at about 20 m/s (the 22 s clip) and at 1.4 m/s. Faults first:
+
+- **Pale dots at birch tops** from about 120 m on, a pixel or two wide. They stay with the tree and are there with all trees real, fainter in the reference of 192 samples. Likely thinned twigs drawn too wide.
+- **The picture is softer in motion** than at rest, ground and trees alike. That is mote's smoothing over time.
+- **While changing, the forest is a little darker than either form:** 8 to 10 % under the reference at 138 m, where sums are 7 to 8 % and real trees 2 to 5 % under it. Spread over 60 m of walking it is not seen.
+- Real trees still sparkle nearer than 120 m.
+- Not found any more: the grey specks of snow shining through.
+
+| to compare | seen |
+|---|---|
+| **2 pixels a cell** against 1 | In motion hardly to be told apart. At rest birch twigs run together a little, seen when enlarged. The change stays invisible. |
+| **change at 80 to 40 m** against 180 to 120 m | Between about 100 and 45 m crowns are cloudy and birch leaves come out of a haze. Pale trunks show the grid of the cells. Seen without enlarging. |
+
+## Numbers behind it
+
+Sharpness against 192 samples, strength at 1, 2 and 4 pixels (1 is equal), error in steps of 255:
+
+| | 138 m | error | 108 m | error | 58 m | error |
+|---|---|---|---|---|---|---|
+| all real | 1.01 1.01 1.00 | 11.9 | .97 .99 .98 | 11.1 | .96 1.00 1.00 | 9.9 |
+| as drawn, 1 pixel | .91 .97 1.00 | 12.5 | .90 .96 .98 | 12.1 | .93 .97 .99 | 10.7 |
+| as drawn, 2 pixels | .71 .84 .96 | 13.7 | .80 .88 .95 | 12.9 | .92 .97 .98 | 10.7 |
+| change 80 to 40 m | .86 .95 1.01 | 12.7 | .78 .91 1.00 | 13.4 | .62 .76 .91 | 13.9 |
+
+Sparkle, sideways at 1.4 m/s, 100 m from the middle, against 128 samples: as drawn 9.2 (2 pixels: 9.1), change 80 to 40 m **6.3**, sums alone 3.1 (2 pixels: 3.1), ground 1.4 to 1.7. The nearer change takes away a third of the sparkle and pays for it with cloudy birches.
+
+**Memory with two pixels:** the 0.125 m cells are not needed. Left off the card, the picture at 138 m differs by 0.7 of 255 and is no less sharp. That is 504 of 675 MB of sums a hectare. The 10 GB for a square kilometre stays arithmetic.
+
+**Mac times, whole frame:** the first 340 pictures of the walk 20.7 ms in the median and 39.5 at most, the last 320 (78 m to 8 m) 35.3 and 61.3.
+
+## Other suns: still darker
+
+At 220 m, sums against real trees, red/green/blue in %:
+
+| | 7:30 | 10:00 | 13:00 | 17:00 |
+|---|---|---|---|---|
+| from one side (45) | **-7 / -11 / -4** | -7 / -9 / -6 | -6 / -7 / -7 | -4 / -4 / -3 |
+| from the other (225) | -2 / -3 / -2 | -4 / -6 / -4 | -5 / -8 / -5 | **-7 / -11 / -4** |
+
+Hardly better than before (+2 to -12 %). It is worst where the shaded side is seen, mostly in green. By eye the sums look flatter there and lack bright leaves. Only the two whole forms were compared; no walk was recorded under these suns.
+
+## 200 m to 2 km
+
+Seven distances, cells of one and of two pixels: no line or step where one size of cell gives way to the next, and shape, species and shadow hold to 2 km. Two pixels are slightly softer when enlarged. Stills only: no flight was recorded beyond 434 m.
+
+## Not done
+
+- The RTX 3080 has to time the whole frame along the walk and the pass `sum blend` with the final code, with cells of two pixels.
+- The green that is missing on the shaded side, and the pale dots, are found and not mended.
+- Two pixels and the nearer change together were measured in stills only (58 m: .60 .74 .90, no better than the nearer change alone).
+
+Clips, not in Git, in `raw/` on the Mac: `walk-in-after.mp4` (22 s, reference), `walk-in-2px.mp4`, `walk-in-near.mp4`, each with a `-small.mp4` under 2 MB; `walking-pace-1px-left-2px-right.mp4` and `walking-pace-far-left-near-right.mp4` (5 s at 1.4 m/s).

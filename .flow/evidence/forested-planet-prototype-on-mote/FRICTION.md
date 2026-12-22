@@ -26,3 +26,8 @@ Round 2 of R3, 22 Dec 2026:
 - The fault that let snow shine through changing trees was in every "as drawn" number until the end. Averages did not show it, one enlarged picture did. The clip was recorded before I enlarged a still.
 - 22:36: `/tmp` (memory) was at its limit for this user: 15 GB there belong to another job's `pytest-of-daniel`. Two commands failed. My browser profiles, up to 0.7 GB each, now go to the clone's ignored `scratch/tmp`.
 - WGSL is now compiled without the card in under a second (`scripts/shaders.ts` in the clone), which removes the entry above about it.
+
+Round 2 on the Mac, 22 Dec 2026:
+
+- 23:14 to 23:17: the exported hectare did not fit the Mac's ground, so the forest hung in the air. Measuring, building the exporter and growing again took about 4 minutes. Settling each foot on the running card's ground would remove it.
+- `scripts/sharp.py` in the clone reads whole metres only; a distance of 99.7 stopped it after a 49 s run. The pictures were renamed.
