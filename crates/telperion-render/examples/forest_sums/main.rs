@@ -4,9 +4,11 @@
 //!
 //!   forest_sums probe
 //!   forest_sums stand <cols> <rows> <dir> <sample_cm>  grow, sum, draw the truth
+//!   forest_sums trace <cols> <rows> <dir>              the same stand, ray traced
 //!   forest_sums look <dir>                            the sums against it
 //!   forest_sums seeds <species 0-3> <from> <to> <dir>
 //!   forest_sums predict <dir>
+mod bvh;
 mod grid;
 mod look;
 mod march;
@@ -16,6 +18,7 @@ mod scene;
 mod seeds;
 mod stand;
 mod summary;
+mod trace;
 mod truth;
 mod views;
 
@@ -32,6 +35,11 @@ fn main() -> Result<(), String> {
             let size = (number(cols)? as usize, number(rows)? as usize);
             stand::run(size.0, size.1, Path::new(dir), real(sample_cm)? / 100.0)
         }
+        ["trace", cols, rows, dir] => trace::run(
+            number(cols)? as usize,
+            number(rows)? as usize,
+            Path::new(dir),
+        ),
         ["look", dir] => look::run(Path::new(dir)),
         ["seeds", species, from, to, dir] => seeds::grow(
             number(species)? as usize,
@@ -40,7 +48,7 @@ fn main() -> Result<(), String> {
             Path::new(dir),
         ),
         ["predict", dir] => predict::run(Path::new(dir)),
-        _ => Err("probe | stand | look | seeds | predict".into()),
+        _ => Err("probe | stand | trace | look | seeds | predict".into()),
     }
 }
 

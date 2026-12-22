@@ -103,7 +103,7 @@ pub struct Patch {
 
 /// The share of an element's mesh its outline keeps, the core's own estimate
 /// (`grow/spray.rs`, `element_optical_area`, which is private).
-fn outline_share(e: &Element) -> f64 {
+pub fn outline_share(e: &Element) -> f64 {
     let Some(a) = &e.anatomy else { return 1.0 };
     let [_, _, _, count, depth, fan, teeth, frequency] = a.outline.map(f64::from);
     let axial = 0.22 * depth * count.min(1.0);

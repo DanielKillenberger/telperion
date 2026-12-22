@@ -117,37 +117,47 @@ pub fn run(dir: &Path) -> Result<(), String> {
     let shades: Vec<Vec<Shade>> = (levels.iter())
         .map(|g| kinds.map(|k| Shade::of(g, sun.to, k)).to_vec())
         .collect();
-    let mut table = String::from("view,pixel_m,cell_m,clumping,truth_cover,cover_error,pixel_rms,light_error,red,green,blue\n");
+    let mut table = String::from("view,against,pixel_m,cell_m,clumping,truth_cover,cover_error,pixel_rms,light_error,red,green,blue\n");
     for shot in stand::shots(dir)? {
         if !super::wanted(&shot.name()) {
             continue;
         }
-        let truth = stand::load_picture(&dir.join(format!("{}.truth", shot.name())))?;
+        let truths: Vec<(&str, Picture)> = (["truth", "traced"].into_iter())
+            .filter_map(|by| {
+                let path = dir.join(format!("{}.{by}", shot.name()));
+                stand::load_picture(&path).ok().map(|p| (by, p))
+            })
+            .collect();
+        if truths.is_empty() {
+            continue;
+        }
         let nearest = (levels.iter().enumerate())
             .min_by(|a, b| {
                 let off = |g: &Grid| (g.side / shot.pixel_m()).ln().abs();
                 off(a.1).total_cmp(&off(b.1))
             })
             .map_or(0, |(i, _)| i);
-        let mut shown = vec![truth.clone()];
+        let mut shown: Vec<Picture> = truths.iter().map(|t| t.1.clone()).collect();
         for (i, level) in levels.iter().enumerate() {
             for (j, kind) in kinds.iter().enumerate() {
                 let view = View::new(level, shot.eye, sun, &paint, &shades[i][j], *kind);
                 let sums = draw(&view, &shot);
-                let s = score(&shot, &stand, &truth, &sums);
-                table += &format!(
-                    "{},{:.2},{},{kind:?},{:.3},{:+.3},{:.3},{:+.3},{:+.3},{:+.3},{:+.3}\n",
-                    shot.name(),
-                    shot.pixel_m(),
-                    level.side,
-                    s.truth,
-                    s.cover,
-                    s.spread,
-                    s.light,
-                    s.channels[0],
-                    s.channels[1],
-                    s.channels[2],
-                );
+                for (by, truth) in &truths {
+                    let s = score(&shot, &stand, truth, &sums);
+                    table += &format!(
+                        "{},{by},{:.2},{},{kind:?},{:.3},{:+.3},{:.3},{:+.3},{:+.3},{:+.3},{:+.3}\n",
+                        shot.name(),
+                        shot.pixel_m(),
+                        level.side,
+                        s.truth,
+                        s.cover,
+                        s.spread,
+                        s.light,
+                        s.channels[0],
+                        s.channels[1],
+                        s.channels[2],
+                    );
+                }
                 if i == nearest && *kind == Clumping::Uneven {
                     shown.push(sums);
                 }

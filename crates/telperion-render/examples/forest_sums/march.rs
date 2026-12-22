@@ -216,7 +216,7 @@ impl Shade {
 
 /// The unshadowed light neighbouring leaves return, as the renderer's
 /// `leaf_fill` states it with the sky and the ground dark.
-const NEIGHBOURS: f64 = 0.45 * 0.5;
+pub const NEIGHBOURS: f64 = 0.45 * 0.5;
 
 impl<'a> View<'a> {
     pub fn new(

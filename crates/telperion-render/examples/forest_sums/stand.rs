@@ -41,7 +41,7 @@ fn load_summary(path: &Path) -> Result<Summary, String> {
     Ok(keys.into_iter().zip(cells).collect())
 }
 
-fn save_picture(path: &Path, p: &Picture) -> Result<(), String> {
+pub fn save_picture(path: &Path, p: &Picture) -> Result<(), String> {
     let mut bytes = [p.size.0, p.size.1].map(u32::to_le_bytes).concat();
     bytes.extend_from_slice(bytemuck::cast_slice(&p.cover));
     bytes.extend_from_slice(bytemuck::cast_slice(&p.light));
