@@ -1,9 +1,10 @@
 //! What a view's wood asked at its finest scale, read back a frame late,
 //! and the capacity its budget grows to from it (fn-258, host decision
 //! 2026-10-10): sized from the demand of the view, a quarter above it, and
-//! grown, never shrunk, when a later view asks more, the way a growable
-//! vector is. A frame past the capacity draws at the finest scale that
-//! fits (`choose`), and the next frame has the room.
+//! grown, never shrunk, when a later view comes within a tenth of it, the way
+//! a growable vector is: a view that walks up to the bark never reaches it.
+//! One that jumps past it draws a frame at the finest scale that fits
+//! (`choose`), and the next has the room.
 use crate::buffer::Owned;
 use crate::device::Gpu;
 use std::sync::{Arc, Mutex};
@@ -115,7 +116,7 @@ impl Feedback {
 
 /// `capacity` grown to hold `demand` with headroom, kind by kind: a kind
 /// is set by the first reading that asks for any of it and grows wherever
-/// a later one asks past it. A kind no view has asked for says nothing of
+/// a later one leaves less than a tenth of its own demand spare. A kind no view has asked for says nothing of
 /// what the next view will ask, so it stays unset and its whole budget
 /// stands: a far view of ribbons alone leaves the tubes their room, and a
 /// tree opened off screen its wood (Codex and Astra, fn-258).
@@ -123,7 +124,7 @@ fn grow(capacity: [Option<u64>; 4], demand: [u64; 4]) -> [Option<u64>; 4] {
     let roomy = |d: u64| (d as f64 * HEADROOM).ceil() as u64;
     std::array::from_fn(|k| match capacity[k] {
         _ if demand[k] == 0 => capacity[k],
-        Some(c) if demand[k] <= c => Some(c),
+        Some(c) if demand[k] + demand[k] / 10 <= c => Some(c),
         _ => Some(roomy(demand[k])),
     })
 }
@@ -138,7 +139,9 @@ mod tests {
         assert_eq!(opened, [Some(125), Some(500), Some(10), Some(100)]);
         assert_eq!(grow(opened, [10, 40, 1, 8]), opened, "it shrank");
         let grown = [Some(125), Some(750), Some(10), Some(100)];
-        assert_eq!(grow(opened, [120, 600, 4, 80]), grown);
+        assert_eq!(grow(opened, [110, 600, 4, 80]), grown);
+        // It grows before a view reaches it.
+        assert_eq!(grow(opened, [120, 400, 8, 80])[0], Some(150));
     }
 
     /// Astra and Codex (fn-258): a kind no view had asked for learned a

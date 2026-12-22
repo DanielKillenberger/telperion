@@ -283,7 +283,7 @@ The shading normal differentiates this filtered height at the fragment,
 holding the footprint fixed, so changing the filter does not create relief.
 Four subpixel shading evaluations integrate the normal's nonlinear lighting;
 the geometry coverage and existing shadow lookup are unchanged.
-These fields affect shading only.
+These fields change how the wood is drawn, never the tree that grew.
 
 Colour and cavity are numeric rows too. `fissureRed/Green/Blue` and
 `crestRed/Green/Blue` (linear offsets, −1–1) tint the relief's lows and highs,
@@ -365,8 +365,11 @@ would look like, not damp growth itself. `directionalOcclusion` (0-1) walks
 the height field towards the sun and darkens a furrow floor its own crest
 stands over, which leaves the sun side of the same furrow lit; it adds no
 light and changes no shadow map. `depthStrength` (0-1) gives the relief depth
-beyond the shaded normal. All fifteen default to zero, and with them at zero a
-document renders exactly as it did before they existed.
+beyond the shaded normal: furrowed bark on a trunk or limb moves the drawn mesh
+by it, papery bark and twigs a traced ray. Close up and from across a meadow it
+is the same relief, which fades only as the picture stops resolving it. All
+fifteen default to zero, and with them at zero a document renders exactly as it
+did before they existed.
 
 Smooth bark is colour rather than relief. `lichenScale` (0-1 metres) is the
 size of the cells lichen patches scatter over, and `lichenCoverage` (0-1) the

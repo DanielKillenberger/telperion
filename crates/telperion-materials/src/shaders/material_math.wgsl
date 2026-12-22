@@ -531,40 +531,75 @@ fn bark_roughness_eval(
     return saturate(mix(young, detail_x, age) + 0.55 * variation * cover - 0.28 * damp);
 }
 
-// Girth-gated bidirectional 3D trunk silhouette ridge displacement in metres along outward normal.
-// Strictly 0.0 on all attachment-bearing twigs (`radius <= max(ridge, 0.025)`),
-// smooth/papery bark (`|h| <= 0.045`), and past `near_hi = clamp(radius * 10.0, 2.35, 9.0)`.
-fn bark_displacement_offset(h: f32, radius: f32, ridge: f32, furrow: f32, dist: f32) -> f32 {
-    if (radius <= max(ridge, 0.025) || ridge <= 0.004 || furrow <= 0.14) {
-        return 0.0;
-    }
-    let near_hi = clamp(radius * 10.0, 2.35, 9.0);
-    let near_lo = near_hi * 0.70;
-    let near = (1.0 - smoothstep(near_lo, near_hi, dist)) * smoothstep(0.08, 0.24, dist);
-    if (near <= 0.0) {
-        return 0.0;
-    }
-    let twig_clear = smoothstep(0.025, 0.065, radius);
-    let furrow_gate = smoothstep(0.14, 0.42, furrow);
-    let relief = bark_relief(radius, ridge) * twig_clear * furrow_gate;
-    if (relief <= 0.0) {
-        return 0.0;
-    }
-    let plate_signal = smoothstep(0.045, 0.12, abs(h));
-    if (plate_signal <= 0.0) {
-        return 0.0;
-    }
-    let girth = clamp(radius / 0.14, 0.35, 2.2);
-    let amp = relief * near * girth * (0.018 + 0.030 * furrow);
-    let max_disp = 0.15 * radius;
-    return clamp(h * plate_signal * amp, -max_disp, max_disp);
+// One relief, shared between the mesh and the traced ray: a point stands
+// `bark_relief_metres * height` off the smooth wood, `height` the atlas's own
+// signed one. The mesh carries the share `bark_mesh_share`, the ray the rest.
+fn bark_relief_metres(radius: f32, ridge: f32, furrow: f32, strength: f32) -> f32 {
+    return 1.8 * strength * bark_depth(radius, ridge, furrow);
+}
+
+// Whether the bark furrows at all, from its furrow with papery bark's gated
+// to nothing.
+fn bark_furrowed(furrow: f32) -> f32 {
+    return smoothstep(0.14, 0.24, furrow);
+}
+
+// The mesh takes the relief of furrowed bark on wood too stout to bear
+// leaves. Papery bark (its furrow gated to nothing), twigs, and ridges finer
+// than the closest vertices follow (`bark_mesh_spacing`) keep the ray.
+fn bark_mesh_share(radius: f32, ridge: f32, furrow: f32) -> f32 {
+    return bark_furrowed(furrow) * smoothstep(0.025, 0.065, radius)
+        * smoothstep(0.005, 0.01, ridge);
+}
+
+// How far apart the mesh's vertices stand where a pixel spans `pixel`
+// metres: four pixels, and never closer than resolves a plate's edge.
+fn bark_mesh_spacing(pixel: f32) -> f32 {
+    return max(4.0 * pixel, 0.005);
+}
+
+// A limb's or root's skirt lies on its bearer and reads the bearer's bark, by
+// `share`. Level with it the two skins would tear through each other, so the
+// skirt stands proud by this much of the relief: a little at its edge, where
+// it dives, and more within, where its own bark sets in and may lie lower.
+fn bark_skirt_proud(share: f32) -> f32 {
+    return select(0.0, 0.4 - 0.25 * smoothstep(0.85, 1.0, share), share > 0.0);
+}
+
+// The skirt's lift from its own bark's and the bearer's, `share` the bearer's
+// part. Until it has left the bearer behind it stands no lower than the
+// bearer does, or the ridges below would break through it.
+fn bark_skirt_lift(own: f32, bearer: f32, share: f32) -> f32 {
+    let level = mix(own, bearer, share);
+    return mix(level, max(level, bearer), smoothstep(0.0, 0.5, share));
+}
+
+// Metres the mesh moves for one unit of height. A mesh whose vertices stand
+// further apart than half a ridge leaves it to the shading, by degree.
+fn bark_mesh_metres(radius: f32, ridge: f32, furrow: f32, strength: f32, spacing: f32) -> f32 {
+    return bark_mesh_share(radius, ridge, furrow)
+        * (1.0 - smoothstep(0.5, 1.0, spacing / max(ridge, 0.0001)))
+        * bark_relief_metres(radius, ridge, furrow, strength);
+}
+
+// The atlas level whose texels are as wide as the mesh can follow.
+fn bark_mesh_lod(spacing: f32, ridge: f32, edge: f32) -> f32 {
+    return log2(max(0.75 * spacing * edge / bark_tile_size(ridge).x, 1.0));
+}
+
+// How much steeper the relief stands than the atlas's normals were baked for.
+fn bark_relief_tilt(metres: f32, ridge: f32) -> f32 {
+    return metres / max(0.0066, 0.45 * ridge);
 }
 
 // Canonical POM tangent-space UV ray span and linear intersection refinement.
-fn bark_pom_fade(dist: f32, pixel: f32, radius: f32, ridge: f32, facing: f32) -> f32 {
+// Where the bark is `furrowed` the ray stops as the depth it would show spans
+// less than a pixel. Smooth bark keeps the reach in metres it was judged with.
+fn bark_pom_fade(dist: f32, depth_m: f32, pixel: f32, radius: f32, ridge: f32, facing: f32, furrowed: f32) -> f32 {
     let extent = min(ridge, 0.085) * smoothstep(0.015, 0.11, radius);
-    let proximity = 1.0 - smoothstep(3.5, 8.0, dist);
-    return proximity
+    let resolved = smoothstep(0.6, 2.0, depth_m / max(pixel, 1e-6));
+    let reach = mix(1.0 - smoothstep(3.5, 8.0, dist), resolved, furrowed);
+    return reach
         * bark_pass(pixel / max(0.0001, 0.84 * extent))
         * smoothstep(0.32, 0.88, facing);
 }

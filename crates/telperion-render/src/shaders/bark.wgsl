@@ -40,7 +40,7 @@ struct BarkSample { normal: vec3f, height: f32, cavity: f32, detail: vec4f }
 // Canonical `bark_blend`, `bark_relief`, `bark_depth`, `bark_coords`,
 // `bark_coords_collar`, `bark_micro_fibre`, `cork_filtered`, `cork`,
 // `cork_diffuse`, `bark_rosette_chart`, `bark_rosette_patina`,
-// `charlie_sheen_ndf`, `bark_roughness_eval`, `bark_displacement_offset`,
+// `charlie_sheen_ndf`, `bark_roughness_eval`, `bark_mesh_metres`,
 // `bark_pom_fade`, and `bark_pom_refine` live in `telperion-materials`
 // (`material_math.wgsl`).
 
@@ -97,8 +97,18 @@ fn bark_frame(world: vec3f, surface: vec3f, radius: f32, ridge: f32) -> BarkFram
     return bark_frame_collar(world, surface, radius, ridge, 0.0);
 }
 
+// The atlas's slopes at the scale the mesh stands at, or the pixel's where
+// that is wider.
+fn bark_broad(uv: vec2f, x: vec2f, y: vec2f, layer: i32, ridge: f32) -> vec2f {
+    let edge = f32(textureDimensions(bark_atlas_a, 0).x);
+    let pixel = log2(edge) + 0.25 * log2(max(dot(x, x) * dot(y, y), 1e-24));
+    let lod = max(bark_mesh_lod(bark_mesh_spacing(0.0), ridge, edge), pixel);
+    return (textureSampleLevel(bark_atlas_a, bark_repeat, uv, layer, lod).xy - 128.0 / 255.0) * (255.0 / 127.0);
+}
+
 fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: vec3f,
-    ridge: f32, strength: f32, layer: i32, grain: vec2f, world: vec3f, papery: f32) -> BarkSample {
+    ridge: f32, strength: f32, layer: i32, grain: vec2f, world: vec3f, papery: f32,
+    furrowed: f32, metres: f32) -> BarkSample {
     let circle = normalize(surface.yz);
     let uv = hit.uv;
     let w = bark_blend(circle);
@@ -166,7 +176,19 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     let grazing_n = mix(0.18, 1.0, smoothstep(0.10, 0.58, view_facing));
     let grazing_h = mix(0.32, 1.0, smoothstep(0.10, 0.54, view_facing));
     let slope = max(relief, shallow) * mix(0.32, strength, ridged);
-    var normal = normalize(n * z + (t * xy.x + up * xy.y) * (slope * grazing_n));
+    var lean = xy * (slope * grazing_n);
+    if (furrowed > 0.0) {
+        // Furrows a mesh can carry stand at their true slope in the light;
+        // the grain finer than that keeps its own.
+        let steeper = furrowed * kept * max(bark_relief_tilt(metres, ridge) - slope, 0.0);
+        var broad = vec2f(0.0);
+        if (w < 1.0) { broad = bark_broad(uv.xy, x.xy, y.xy, layer, ridge) * vec2f(-circle.y, 1.0); }
+        if (w > 0.0) {
+            broad = mix(broad, bark_broad(uv.zw, x.zw, y.zw, layer, ridge) * vec2f(circle.x, 1.0), w);
+        }
+        lean += broad * steeper;
+    }
+    var normal = normalize(n * z + t * lean.x + up * lean.y);
     let tile = bark_tile_size(ridge);
     let width = abs(x) + abs(y);
     let cell = max(1.15 * grain.x, 1e-5);
@@ -227,91 +249,38 @@ fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
 }
 // End bark sample
 
-fn bark_vertex_displacement(
-    pos: vec3<f32>,
-    nrm: vec3<f32>,
-    along: f32,
-    angle: f32,
-    radius: f32,
-    ridge: f32,
-    furrow: f32,
-    layer: i32,
-    flow: f32,
-) -> vec3<f32> {
-    if (is_clay() || radius <= max(ridge, 0.025) || ridge <= 0.004 || furrow <= 0.14) {
-        return pos;
-    }
-    let dist = length(u.eye.xyz - pos);
-    let near_hi = clamp(radius * 10.0, 2.35, 9.0);
-    if (dist >= near_hi || dist <= 0.08) {
-        return pos;
-    }
-    let circle = vec2f(cos(angle), sin(angle));
-    let uv = bark_coords_collar(circle, along, radius, ridge, flow);
-    let blend = bark_blend(circle);
-    let lod = mix(1.4, 2.4, smoothstep(0.5, near_hi, dist));
-    let h = bark_ray_height(uv, blend, layer, lod);
-    let disp = bark_displacement_offset(h, radius, ridge, furrow, dist);
-    if (abs(disp) <= 1e-6) {
-        return pos;
-    }
-    var moved = pos + nrm * disp;
-    if (pos.y >= 0.0 && moved.y < 0.0) {
-        moved.y = 0.0;
-    }
-    return moved;
+// How far the mesh stands off the smooth wood here, in metres along its
+// normal. The view, the prepass and the sun's map all ask this one function,
+// each at its own vertex spacing. `skirt` is the bearer's share where wood
+// lying on its bearer reads the bearer's bark. It crosses those furrows at a
+// slant, its vertices drawn apart along the bearer, so it reads them coarser.
+fn bark_mesh_lift(chart: vec3f, ridge: f32, furrow: f32, strength: f32, flow: f32,
+    layer: i32, spacing: f32, skirt: f32) -> f32 {
+    let metres = bark_mesh_metres(chart.z, ridge, furrow, strength, spacing);
+    if (metres <= 0.0) { return 0.0; }
+    let circle = vec2f(cos(chart.y), sin(chart.y));
+    let uv = bark_coords_collar(circle, chart.x, chart.z, ridge, flow);
+    let edge = f32(textureDimensions(bark_atlas_a, 0).x);
+    let lod = bark_mesh_lod(spacing * select(1.0, 2.5, skirt > 0.0), ridge, edge);
+    return metres * (bark_ray_height(uv, bark_blend(circle), layer, lod) + bark_skirt_proud(skirt));
 }
 
-// Displaces a rest-pose wood vertex along its outward normal and computes the
-// matching central finite-difference geometric normal so 3D silhouette ridges
-// catch grazing light cleanly with zero detached normal artifacts.
-fn bark_vertex_displacement_with_normal(
-    pos: vec3<f32>,
-    nrm: vec3<f32>,
-    along: f32,
-    angle: f32,
-    radius: f32,
-    ridge: f32,
-    furrow: f32,
-    layer: i32,
-    flow: f32,
-) -> array<vec3<f32>, 2> {
-    if (is_clay() || radius <= max(ridge, 0.025) || ridge <= 0.004 || furrow <= 0.14) {
-        return array(pos, nrm);
-    }
-    let dist = length(u.eye.xyz - pos);
-    let near_hi = clamp(radius * 10.0, 2.35, 9.0);
-    if (dist >= near_hi || dist <= 0.08) {
-        return array(pos, nrm);
-    }
-    let circle = vec2f(cos(angle), sin(angle));
-    let uv = bark_coords_collar(circle, along, radius, ridge, flow);
-    let blend = bark_blend(circle);
-    let lod = mix(1.4, 2.4, smoothstep(0.5, near_hi, dist));
-    let h = bark_ray_height(uv, blend, layer, lod);
-    let disp = bark_displacement_offset(h, radius, ridge, furrow, dist);
-    if (abs(disp) <= 1e-6) {
-        return array(pos, nrm);
-    }
-    var moved = pos + nrm * disp;
-    if (pos.y >= 0.0 && moved.y < 0.0) {
-        moved.y = 0.0;
-    }
-    // Finite-difference slope along circumference and trunk axis for geometric normal.
-    let step_m = clamp(ridge * 0.45, 0.012, 0.040);
-    let d_ang = step_m / max(radius, 0.025);
-    let c_p = vec2f(cos(angle + d_ang), sin(angle + d_ang));
-    let h_u = bark_ray_height(bark_coords_collar(c_p, along, radius, ridge, flow), bark_blend(c_p), layer, lod);
-    let d_u = bark_displacement_offset(h_u, radius, ridge, furrow, dist);
-    let h_v = bark_ray_height(bark_coords_collar(circle, along + step_m, radius, ridge, flow), blend, layer, lod);
-    let d_v = bark_displacement_offset(h_v, radius, ridge, furrow, dist);
-    let slope_u = clamp((d_u - disp) / step_m, -1.2, 1.2);
-    let slope_v = clamp((d_v - disp) / step_m, -1.2, 1.2);
-    let ref_up = select(vec3f(0.0, 1.0, 0.0), vec3f(1.0, 0.0, 0.0), abs(nrm.y) > 0.92);
-    let tang_u = normalize(cross(ref_up, nrm));
-    let tang_v = cross(nrm, tang_u);
-    let out_nrm = normalize(nrm - 0.65 * (tang_u * slope_u + tang_v * slope_v));
-    return array(moved, out_nrm);
+// The screen's probe of a furrow the mesh carries, where the bark's own shade
+// is `own`. Both see the same furrow, so the deeper of the two holds; their
+// product would count it twice and blacken it.
+fn bark_probe(seen: f32, own: f32, carried: f32) -> f32 {
+    return mix(seen, min(seen / max(own, 0.001), 1.0), carried);
+}
+
+// Sunlight a furrow's wall gets back from the walls across it: of the sun
+// falling on the open bark (`lit`), the part of the wall's view they fill.
+fn bark_bounce(pigment: vec3f, n: vec3f, open: vec3f, own: f32, lit: f32, carried: f32) -> vec3f {
+    return u.sun.rgb * pigment * (carried * lit * saturate(1.0 - own * dot(n, open)));
+}
+
+// Metres a pixel spans at `world`.
+fn bark_pixel(world: vec3f) -> f32 {
+    return max(dot(world - u.eye.xyz, u.ray_forward.xyz), u.ray_right.w) / u.eye.w;
 }
 
 // The inner crotch projects farther along the bearer than the outer
@@ -406,9 +375,11 @@ fn bark_horizon(hit: vec4f, light: vec4f, blend: f32, layer: i32, lod: f32,
 struct BarkHit { coord: vec3f, uv: vec4f, shade: f32 }
 
 // Project the view and light rays through the same local surface Jacobian.
-// March in both charts at fixed LOD, stopping at the first crossing.
+// March in both charts at fixed LOD, stopping at the first crossing. The ray
+// cuts what the mesh leaves: all of it on twigs and smooth bark, and the part
+// `held` back elsewhere. `furrow` is the bark's, papery bark's gated.
 fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: vec2f,
-    depth: f32, ridge: f32, layer: i32, occlusion: f32, frame: BarkFrame) -> BarkHit {
+    depth: f32, furrow: f32, held: f32, ridge: f32, layer: i32, occlusion: f32, frame: BarkFrame) -> BarkHit {
     let dx = frame.dx;
     let dy = frame.dy;
     let circle = normalize(surface.yz);
@@ -420,11 +391,15 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
     let facing = dot(view, n);
     let pixel = max(footprint.x, footprint.y);
     let distance_to_eye = length(eye);
-    let proximity = 1.0 - smoothstep(3.0, 8.0, distance_to_eye);
     // Suppress long streaks at the silhouette by shortening the ray,
     // while retaining the full near-field sampling density.
-    let fade = bark_pom_fade(distance_to_eye, pixel, radius, ridge, facing);
-    if (depth * fade <= 0.0) { return BarkHit(surface, uv, 1.0); }
+    let share = bark_mesh_share(radius, ridge, furrow);
+    let fade = (1.0 - share * (1.0 - held))
+        * bark_pom_fade(distance_to_eye, depth, pixel, radius, ridge, facing, bark_furrowed(furrow));
+    // The shade of furrows a mesh can carry needs only that the picture
+    // resolves them.
+    let shaded = mix(fade, bark_pass(pixel / max(0.84 * ridge, 0.0001)), share);
+    if (depth * max(fade, shaded) <= 0.0) { return BarkHit(surface, uv, 1.0); }
     let rx = cross(dy, n);
     let ry = cross(n, dx);
     let det = dot(dx, rx);
@@ -432,9 +407,8 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
     let step = vec2f(dot(view, rx), dot(view, ry)) * (inverse * depth / max(facing, 0.38));
     let ray = (ux * step.x + uy * step.y) * fade;
     let blend = bark_blend(circle);
-    // Resolve a physical profile along the ray. Within close-up hero range
-    // (< 4.5 m), run adaptive 8-12 step POM at sharper mip LOD, smoothly stepping
-    // down to 4 steps and 0 beyond 5-8 m so mid/far forest cost stays unchanged.
+    // Resolve a physical profile along the ray: 8 to 12 steps at a sharper
+    // level near the eye, 4 further out, and none where `fade` has ended it.
     let close_pom = 1.0 - smoothstep(2.8, 4.5, distance_to_eye);
     let tile = bark_tile_size(ridge);
     let width_px = max(footprint.x / tile.x, footprint.y / tile.y)
@@ -448,8 +422,13 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
     // Centre the relief about the mesh, so a flat patch stays fixed
     // as the viewing angle changes instead of sliding by half a ray.
     let crest = 127.0 / 255.0;
-    let travel = bark_intersect(uv + crest * ray, ray, blend, layer, lod, stride);
-    let offset = travel - crest;
+    var travel = 0.0;
+    if (fade > 0.0) {
+        travel = bark_intersect(uv + crest * ray, ray, blend, layer, lod, stride);
+    } else {
+        travel = crest - bark_ray_height(uv, blend, layer, lod);
+    }
+    let offset = select(0.0, travel - crest, fade > 0.0);
     let hit = uv - offset * ray;
     let sun = u.sun_direction.xyz;
     let cosine = dot(n, sun);
@@ -460,7 +439,7 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
         horizon = bark_horizon(hit, light, blend, layer, lod, travel, cosine);
     }
     let coord = surface - (frame.sx * step.x + frame.sy * step.y) * (offset * fade);
-    return BarkHit(coord, hit, bark_horizon_shade(occlusion, fade, cosine, horizon));
+    return BarkHit(coord, hit, bark_horizon_shade(occlusion, shaded, cosine, horizon));
 }
 
 struct BarkLight { pigment: vec3f, direct: vec3f, rough: f32, specular: f32, velvet: vec3f, normal: vec3f }

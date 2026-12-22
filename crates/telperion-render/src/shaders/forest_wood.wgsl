@@ -76,7 +76,10 @@ struct Varying {
     // The rest position in the tree's frame and its carving's slot, if any.
     @location(8) rest: vec4f,
     @location(9) @interpolate(flat) carve: u32,
-    @location(10) valley: f32,
+    // The root valley's depth, how far the bark's relief has moved the mesh
+    // in metres, how much of it the mesh leaves to the ray, and papery
+    // bark's gate on it.
+    @location(10) relief: vec4f,
 };
 
 fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
@@ -96,33 +99,27 @@ fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
     return aerial_haze(world, radiance);
 }
 
-fn displace(world_pos: vec3f, world_nrm: vec3f, position: vec3f, v: vec3f, mat: ForestMaterialGpu, papery_gate: f32) -> array<vec3f, 2> {
-    let coord = v.xy;
-    let radius = v.z;
-    let above_v = max(position.y, 0.0);
-    let age_v = bark_age_eval(
-        radius,
-        above_v,
-        mat.bark_mature.w,
-        mat.bark_detail.x,
-        mat.bark_height.x,
-        mat.bark_height.y,
-    );
-    let furrow_v = mix(mat.bark_detail.w, mat.bark_profile.z, age_v) * papery_gate;
-    let ridge_flow_v = bark_relief(radius, mat.bark_profile.x)
-        * smoothstep(0.012, 0.032, mat.bark_profile.x)
-        * papery_gate;
-    return bark_vertex_displacement_with_normal(
-        world_pos,
-        normalize(world_nrm),
-        coord.x,
-        coord.y,
-        radius,
-        mat.bark_profile.x,
-        furrow_v,
-        i32(mat.atlas_layers.x),
-        ridge_flow_v,
-    );
+// How far the mesh stands off the smooth wood at `world`, in metres.
+fn mesh_lift(world: vec3f, position: vec3f, hold: f32, charts: BarkCharts, tree: ForestTreeGpu) -> f32 {
+    if (is_clay() || hold >= 1.0 || max(tree.bark_relief_a.x, tree.bark_relief_a.y) <= 0.14 || charts.child.z <= 0.0) { return 0.0; }
+    let mat = materials[min(u32(tree.sin_cos_mat_h.z + 0.5), arrayLength(&materials) - 1u)];
+    let spacing = bark_mesh_spacing(bark_pixel(world));
+    var lift = chart_lift(charts.child, position.y, spacing, 0.0, mat, tree);
+    if (charts.share > 0.0) {
+        let bearer = chart_lift(charts.parent, position.y, spacing, charts.share, mat, tree);
+        lift = bark_skirt_lift(lift, bearer, charts.share);
+    }
+    return lift * (1.0 - hold);
+}
+
+fn chart_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32, mat: ForestMaterialGpu, tree: ForestTreeGpu) -> f32 {
+    let ridge = mat.bark_profile.x;
+    let papery = tree.bark_relief_b.z;
+    let age = bark_age_eval(chart.z, max(height, 0.0), mat.bark_mature.w, mat.bark_detail.x,
+        mat.bark_height.x, mat.bark_height.y);
+    let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age) * papery;
+    let flow = bark_relief(chart.z, ridge) * smoothstep(0.012, 0.032, ridge) * papery;
+    return bark_mesh_lift(chart, ridge, furrow, mat.bark_extra.w, flow, i32(mat.atlas_layers.x), spacing, skirt);
 }
 
 @vertex
@@ -160,38 +157,17 @@ fn vertex(
     let cos_y = tree.sin_cos_mat_h.y;
     var world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;
     var world_nrm = forest_rotate_y(local_nrm, sin_y, cos_y);
-    let base_world_nrm = world_nrm;
+    world_nrm = normalize(world_nrm);
     let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
-    let eye_delta = u.eye.xyz - world_pos;
-    let max_rad = max(radius, charts.parent.z);
-    let near_hi = clamp(max_rad * 10.0, 2.35, 9.0);
-    if (!is_clay() && radius>0.0 && max_rad>0.025 && dot(eye_delta, eye_delta) < near_hi * near_hi) {
-        let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
-        // Keep a felled tree's positive-radius bark rim strictly coincident with
-        // its negative-radius cut-face ring by fading displacement to 0 at the cut plane.
-        let cut_fade = select(
-            1.0,
-            smoothstep(0.005, 0.08, abs(position.y - tree.fell.w)),
-            tree.fell.w > 0.0,
-        );
-        if (cut_fade > 0.0) {
-            var displaced = displace(world_pos, world_nrm, position, charts.child, mat, tree.bark_relief_b.z);
-            if (charts.share > 0.0) {
-                let parent_d = displace(world_pos, world_nrm, position, charts.parent, mat, tree.bark_relief_b.z);
-                displaced[0] = mix(displaced[0], parent_d[0], charts.share);
-                displaced[1] = normalize(mix(displaced[1], parent_d[1], charts.share));
-            }
-            world_pos = mix(world_pos, displaced[0], cut_fade);
-            world_nrm = normalize(mix(world_nrm, displaced[1], cut_fade));
-        }
-    }
+    let lift = mesh_lift(world_pos, position, unpack_low(normal.y), charts, tree);
+    world_pos += world_nrm * lift;
 
     var out: Varying;
     let slot = carving_slot(tree_id);
     var offset = 0.0;
     if (slot != CARVING_NONE && !is_clay()) {
         offset = carved_offset(slot, position, radius);
-        world_pos += base_world_nrm * offset;
+        world_pos += world_nrm * offset;
     }
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
     out.normal = world_nrm;
@@ -210,7 +186,7 @@ fn vertex(
     out.fade = tree.pos_yaw.w;
     out.rest = vec4f(position, offset);
     out.carve = slot;
-    out.valley = unpack_valley(normal.z);
+    out.relief = vec4f(unpack_low(normal.z), lift, unpack_low(normal.y), tree.bark_relief_b.z);
     // INSPECT out.inspection = inspect_wood(u32(tree.crown_min_valid.w) >> 2u, vertex_id, coord.x, select(distance(local_pos, position), 0.0, felled));
     return out;
 }
@@ -250,27 +226,8 @@ fn depth_vertex(
     let sin_y = tree.sin_cos_mat_h.x;
     let cos_y = tree.sin_cos_mat_h.y;
     var world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;
-    let world_nrm = forest_rotate_y(local_nrm, sin_y, cos_y);
-    let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
-    let eye_delta = u.eye.xyz - world_pos;
-    let max_rad = max(radius, charts.parent.z);
-    let near_hi = clamp(max_rad * 10.0, 2.35, 9.0);
-    if (!is_clay() && radius>0.0 && max_rad>0.025 && dot(eye_delta, eye_delta) < near_hi * near_hi) {
-        let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
-        let cut_fade = select(
-            1.0,
-            smoothstep(0.005, 0.08, abs(position.y - tree.fell.w)),
-            tree.fell.w > 0.0,
-        );
-        if (cut_fade > 0.0) {
-            var displaced = displace(world_pos, world_nrm, position, charts.child, mat, tree.bark_relief_b.z);
-            if (charts.share > 0.0) {
-                let parent_d = displace(world_pos, world_nrm, position, charts.parent, mat, tree.bark_relief_b.z);
-                displaced[0] = mix(displaced[0], parent_d[0], charts.share);
-            }
-            world_pos = mix(world_pos, displaced[0], cut_fade);
-        }
-    }
+    let world_nrm = normalize(forest_rotate_y(local_nrm, sin_y, cos_y));
+    world_pos += world_nrm * mesh_lift(world_pos, position, unpack_low(normal.y), charts, tree);
     let slot = carving_slot(tree_id);
     if (slot != CARVING_NONE && !is_clay()) {
         world_pos += world_nrm * carved_offset(slot, position, radius);
@@ -370,12 +327,14 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     // The same radius/height transition drives colour and the depth of old furrows.
-    var hit = bark_trace(in.surface, radius, in.world, n, footprint,
-        grown * bark_depth(radius, mat.bark_profile.x, furrow) * mat.bark_extra.w * 1.8,
-        mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
+    let metres = grown * bark_relief_metres(radius, mat.bark_profile.x, furrow, mat.bark_extra.w);
+    let furrowed = bark_mesh_share(radius, mat.bark_profile.x, furrow * in.relief.w);
+    var hit = bark_trace(in.surface, radius, in.world, n, footprint, metres,
+        furrow * in.relief.w, in.relief.z, mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
     let papery_f = 1.0 - smoothstep(0.12, 0.28, furrow);
     var sample = bark_surface(in.surface, hit, radius, frame, n, mat.bark_profile.x * grown,
-        bark_macro_slope_strength(mat.bark_profile.x * grown, furrow * grown), i32(mat.atlas_layers.x), mat.bark_grain.xy, in.world, mix(1.0,papery_f,grown));
+        bark_macro_slope_strength(mat.bark_profile.x * grown, furrow * grown), i32(mat.atlas_layers.x), mat.bark_grain.xy, in.world, mix(1.0,papery_f,grown),
+        furrowed, metres);
     var shoot:WoodSkin;
     if (grown<1.0) {
         let dim=unpack2x16unorm(mat.atlas_layers.z)*vec2f(400.0,0.5);
@@ -415,7 +374,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let patch_cover = cover * mat.lichen.w;
     let weather = bark_weathering(
         above, radius, n, mottle, recess, cavity,
-        fork_socket, mat.bark.w, patch_cover, in.valley, arc, in.surface.x, footprint,
+        fork_socket, mat.bark.w, patch_cover, in.relief.x, arc, in.surface.x, footprint,
     );
     let damp = weather.damp;
     let bare_colour = clamp(mix(wood, mat.lichen.rgb, patch_cover) * weather.stain,
@@ -488,7 +447,8 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let parent = parent_frame(in.world, in.parent, w, mat.bark_profile.x, flow);
     let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, mat.bark_profile.x, n, in.world, max(length(nx),length(ny)), frame);
     let ss = screen_occlusion(in.clip.xy, in.world);
-    let map_shadow = forest_sunlight(in.world, n, in.clip.xy);
+    // The sun's map holds the smooth wood; the bark shades itself.
+    let map_shadow = forest_sunlight(in.world - n * in.relief.y, n, in.clip.xy);
     let shadow = min(map_shadow, ss.y);
     // A cut face leaves here, after every screen derivative above is taken:
     // none may follow a branch that differs between neighbouring pixels.
@@ -523,19 +483,24 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let recess = max(-sample.height, 0.0);
     let cavity = sample.cavity;
     let to_eye = normalize(u.eye.xyz - in.world);
+    let carried = bark_mesh_share(radius, mat.bark_profile.x, furrow * in.relief.w) * (1.0 - in.relief.z);
+    let ambient_seen = bark_probe(ss.x, bark.visibility, carried);
+    let sun_seen = min(map_shadow, bark_probe(ss.y, bark.shade, carried));
     let finish = bark_light(sample.normal, in.world, bark.colour, sample,
-        bark.rough, mat.bark_extra.x, shadow, bark.cover,
+        bark.rough, mat.bark_extra.x, sun_seen, bark.cover,
         bark.ridge, bark.uv, bark.blend, bark.footprint,
         mat.inner_bark, mat.crown_shade.w, bark.moss, mat.bark_profile.x, arc, in.surface.x);
     let n_lit = finish.normal;
     let cosine = max(dot(n_lit, u.sun_direction.xyz), 0.0);
-    let amb = wood_ambient_ibl(n_lit, crown_occ, mat.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n_lit));
+    let lit = max(dot(n, u.sun_direction.xyz), 0.0) * map_shadow;
+    let amb = wood_ambient_ibl(n_lit, crown_occ, mat.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n_lit))
+        + bark_bounce(finish.pigment, n_lit, n, bark.visibility, lit, carried);
     let occlusion = min(1.0, recess * (2.1 - 1.45 * cosine));
-    let sun = u.sun.rgb * cosine * shadow * (1.0 - mat.bark_tint.w * occlusion);
+    let sun = u.sun.rgb * cosine * sun_seen * (1.0 - mat.bark_tint.w * occlusion);
     let reflected = ibl_specular(reflect(-to_eye, n_lit), finish.rough);
     let ibl_w = bark_ibl_ggx_weights(dot(n_lit, to_eye), finish.rough, finish.specular);
     let spec_vis = cavity * (1.0 - crown_occ);
-    let indirect = (finish.pigment * amb * ibl_w.x + reflected * (ibl_w.y * spec_vis) + finish.velvet * amb) * ss.x;
+    let indirect = (finish.pigment * amb * ibl_w.x + reflected * (ibl_w.y * spec_vis) + finish.velvet * amb) * ambient_seen;
     let direct = sun * bark.shade * finish.direct;
     let radiance = max((indirect + direct) * bark.visibility, vec3<f32>(0.0));
     return vec4<f32>(tone(forest_haze(in.world, mix(mean, radiance, resolved))), 1.0);

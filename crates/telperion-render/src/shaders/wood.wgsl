@@ -17,35 +17,34 @@ struct Varying {
     @location(3) radius_height_sky: vec4<f32>,
     // The rest position in the tree's frame, where a trunk carving is read.
     @location(8) rest: vec4f,
-    @location(10) valley: f32,
+    // The root valley's depth, how far the bark's relief has moved the mesh
+    // in metres, and how much of it the mesh leaves to the ray.
+    @location(10) relief: vec3f,
 };
 
 @group(1) @binding(0) var<storage, read> limbs: array<LimbPose>;
 
-// The wood the curve's passes surfaced (fn-208): every attribute a vertex.
-fn displace(pos: vec3f, nrm: vec3f, position: vec3f, v: vec3f) -> array<vec3f, 2> {
-    let coord = v.xy;
-    let radius = v.z;
-    let age = bark_age(radius, max(position.y, 0.0));
+// The bark's furrows over the wood, papery bark's gated to nothing.
+fn mesh_furrow(radius: f32, height: f32) -> f32 {
+    return bark_furrow(bark_age(radius, max(height, 0.0))) * papery_gate();
+}
+
+fn papery_gate() -> f32 {
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
         * smoothstep(0.0, 1.0, u.lenticel.x);
-    let skin = saturate(lenticels + u.peel.w);
-    let papery_gate = 1.0 - smoothstep(0.08, 0.35, skin);
-    let furrow = bark_furrow(age) * papery_gate;
-    let ridge_flow = bark_relief(radius, u.bark_detail.x)
-        * smoothstep(0.012, 0.032, u.bark_detail.x)
-        * papery_gate;
-    return bark_vertex_displacement_with_normal(
-        pos,
-        normalize(nrm),
-        coord.x,
-        coord.y,
-        radius,
-        u.bark_detail.x,
-        furrow,
-        i32(u.atlas_layers.x),
-        ridge_flow,
-    );
+    return 1.0 - smoothstep(0.08, 0.35, saturate(lenticels + u.peel.w));
+}
+
+fn relief_strength() -> f32 {
+    return u.bark_structure.z * (1.0 + 0.2 * smoothstep(0.0, 0.01, u.plate.x) * (u.plate.z + u.plate.w));
+}
+
+// The mesh's relief at a chart (along, angle, radius) of the wood.
+fn mesh_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32) -> f32 {
+    let ridge = u.bark_detail.x;
+    let flow = bark_relief(chart.z, ridge) * smoothstep(0.012, 0.032, ridge) * papery_gate();
+    return bark_mesh_lift(chart, ridge, mesh_furrow(chart.z, height), relief_strength(), flow,
+        i32(u.atlas_layers.x), spacing, skirt);
 }
 
 @vertex
@@ -71,23 +70,24 @@ fn vertex(
         pos = xform.pos;
         nrm = qrot(xform.rot, normal);
     }
-    let base_nrm = nrm;
+    nrm = normalize(nrm);
+    var lift = 0.0;
     // INSPECT out.inspection = inspect_wood(0u, vertex_id, coord.x, distance(pos, position));
-    if (!is_clay() && max(radius, charts.parent.z)>0.025) {
-        var displaced = displace(pos, nrm, position, charts.child);
+    if (!is_clay()) {
+        let spacing = bark_mesh_spacing(bark_pixel(pos));
+        lift = mesh_lift(charts.child, position.y, spacing, 0.0);
         if (charts.share > 0.0) {
-            let parent_d = displace(pos, nrm, position, charts.parent);
-            displaced[0] = mix(displaced[0], parent_d[0], charts.share);
-            displaced[1] = normalize(mix(displaced[1], parent_d[1], charts.share));
+            let bearer = mesh_lift(charts.parent, position.y, spacing, charts.share);
+            lift = bark_skirt_lift(lift, bearer, charts.share);
         }
-        pos = displaced[0];
-        nrm = displaced[1];
+        lift *= 1.0 - unpack_low(normal.y);
+        pos += nrm * lift;
     }
     let slot = select(CARVING_NONE, 0u, carvings.count.x > 0u);
     var offset = 0.0;
     if (slot != CARVING_NONE && !is_clay()) {
         offset = carved_offset(slot, position, radius);
-        pos += base_nrm * offset;
+        pos += nrm * offset;
     }
     out.clip = u.view_projection * vec4<f32>(pos, 1.0);
     out.normal = nrm;
@@ -97,7 +97,7 @@ fn vertex(
     out.parent = parent_varying(charts);
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
     out.rest = vec4f(position, offset);
-    out.valley = unpack_valley(normal.z);
+    out.relief = vec3f(unpack_low(normal.z), lift, unpack_low(normal.y));
     return out;
 }
 
@@ -229,7 +229,8 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
 
     let strength = bark_macro_slope_strength(u.bark_detail.x, furrow);
     let scale = smoothstep(1.0, 2.5, radius / max(u.bark_detail.x, 0.0001));
-    let depth = grown * parallax_scale(radius, furrow);
+    let metres = grown * bark_relief_metres(radius, u.bark_detail.x, furrow, relief_strength());
+    let furrowed = bark_mesh_share(radius, u.bark_detail.x, furrow * papery_gate());
     let above = max(in.world.y, 0.0);
     // Concave branch-socket proximity (for dark runoff & crevice AO) and smooth
     // C2 bark-flow swirl around healed knots/collars on mature ridged stems.
@@ -240,7 +241,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         * smoothstep(0.0, 1.0, u.lenticel.x);
     let skin = saturate(lenticels + u.peel.w);
     var hit = bark_trace(in.surface, radius, in.world, base_normal, footprint,
-        depth * u.bark_structure.z * 1.8, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
+        metres, furrow * papery_gate(), in.relief.z, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
     // Ink-thin marks are attached to the outer skin. Moving them down
     // to the floor of a deep fissure makes them crawl between mips.
     var surface = mix(hit.coord, in.surface, skin * 0.90);
@@ -267,7 +268,8 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         }
     }
     var sample = bark_surface(in.surface, hit, radius, frame, base_normal,
-        grown*u.bark_detail.x, mix(0.32,strength,grown), i32(u.atlas_layers.x), u.grain.xy, in.world, mix(1.0,skin,grown));
+        grown*u.bark_detail.x, mix(0.32,strength,grown), i32(u.atlas_layers.x), u.grain.xy, in.world, mix(1.0,skin,grown),
+        furrowed, metres);
     var shoot:WoodSkin;
     if (grown<1.0) {
         shoot=shoot_skin(in.surface,radius,sample,frame,footprint,
@@ -340,7 +342,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
     let weather = bark_weathering(
         above, radius, base_normal, mottle, recess, sample.cavity,
-        fork_socket, u.bark.w, cover, in.valley, arc, in.surface.x, footprint,
+        fork_socket, u.bark.w, cover, in.relief.x, arc, in.surface.x, footprint,
     );
     let damp = weather.damp;
     let grain = 1.0 + sample.detail.z
@@ -423,8 +425,11 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     if (SMOOTH_BARK && (u.lenticel.z > 0.0 || u.peel.w > 0.0)) {
         n = relief_normal(n, in.world, dx, dy, slope.x, slope.y);
     }
-    let ss = screen_occlusion(in.clip.xy, in.world);
-    let map_shadow = sunlight_at(in.world, base_normal, in.clip.xy);
+    var ss = screen_occlusion(in.clip.xy, in.world);
+    let carried = bark_mesh_share(radius, u.bark_detail.x, mesh_furrow(radius, in.radius_height_sky.y)) * (1.0 - in.relief.z);
+    ss = vec2f(bark_probe(ss.x, mat.visibility, carried), bark_probe(ss.y, mat.shade, carried));
+    // The sun's map holds the smooth wood; the bark shades itself.
+    let map_shadow = sunlight_at(in.world - base_normal * in.relief.y, base_normal, in.clip.xy);
     let shadow = min(map_shadow, ss.y);
     let finish = bark_light(n, in.world, mat.colour, sample,
         mat.rough, u.reflectance.x, shadow, mat.cover,
@@ -442,7 +447,9 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         crown_occ = u.bark_colour_detail.w * depth_in_crown(in.world);
     }
     let direct = sun * mat.shade * finish.direct;
-    let amb = wood_ambient_ibl(n, crown_occ, u.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n));
+    let lit = max(dot(base_normal, u.sun_direction.xyz), 0.0) * map_shadow;
+    let amb = wood_ambient_ibl(n, crown_occ, u.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n))
+        + bark_bounce(finish.pigment, n, base_normal, mat.visibility, lit, carried);
     let reflected = ibl_specular(reflect(-to_eye, n), finish.rough);
     let ibl_w = bark_ibl_ggx_weights(dot(n, to_eye), finish.rough, finish.specular);
     let spec_vis = sample.cavity * (1.0 - crown_occ);

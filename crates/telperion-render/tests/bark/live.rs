@@ -431,81 +431,68 @@ fn the_first_hit_moves_with_the_eye_and_its_horizon_with_the_sun() {
 }
 
 #[test]
-fn bark_vertex_displacement_is_exact_zero_on_twigs_clay_and_far_and_outward_close_up() {
+fn the_mesh_carries_furrows_both_ways_and_none_on_twigs_or_between_far_vertices() {
     let oak = Preset::OregonWhiteOak.parameters().material;
     let Some(rows) = heights(
         oak,
         512,
         r#"
     let angle = f32(id.x) * 6.2831853 / 512.0;
-    let nrm = vec3f(cos(angle), 0.0, sin(angle));
-    let pos = vec3f(0.28 * cos(angle), 1.0, 0.28 * sin(angle));
-    u.eye = vec4f(0.0, 1.0, -1.1, 0.0);
-    u.clay = vec4f(0.0);
-    let trunk_d = dot(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0, 1.0) - pos, nrm);
-    // Test twigs at a small 5 mm ridge scale (where radius > ridge) to prove the independent girth gate holds.
-    let twig_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.008, 0.005, 1.0, 0, 0.0) - pos)
-        + length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.024, 0.005, 1.0, 0, 0.0) - pos);
-    u.eye = vec4f(0.0, 1.0, -3.5, 0.0);
-    let far_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0, 1.0) - pos);
-    u.eye = vec4f(0.0, 1.0, -1.1, 0.0);
-    u.clay = vec4f(0.0, 0.0, 0.0, 1.0);
-    let clay_d = length(bark_vertex_displacement(pos, nrm, 1.0, angle, 0.28, u.bark_detail.x, u.bark_detail.w, 0, 1.0) - pos);
-    result[id.x] = vec4f(trunk_d, twig_d, far_d, clay_d);
+    let ridge = u.bark_detail.x;
+    let furrow = u.bark_detail.w;
+    let trunk = bark_mesh_lift(vec3f(1.0, angle, 0.28), ridge, furrow, 1.0, 1.0, 0, 0.004, 0.0);
+    // A 5 mm ridge is finer than these twigs, so girth alone holds them still.
+    let twig = abs(bark_mesh_lift(vec3f(1.0, angle, 0.008), 0.005, 1.0, 1.0, 0.0, 0, 0.001, 0.0))
+        + abs(bark_mesh_lift(vec3f(1.0, angle, 0.024), 0.005, 1.0, 1.0, 0.0, 0, 0.001, 0.0));
+    let far = bark_mesh_lift(vec3f(1.0, angle, 0.28), ridge, furrow, 1.0, 1.0, 0, ridge, 0.0);
+    let whole = bark_relief_metres(0.28, ridge, furrow, 1.0)
+        * bark_ray_height(bark_coords_collar(vec2f(cos(angle), sin(angle)), 1.0, 0.28, ridge, 1.0),
+            bark_blend(vec2f(cos(angle), sin(angle))), 0,
+            bark_mesh_lod(0.004, ridge, f32(textureDimensions(bark_atlas_a, 0).x)));
+    result[id.x] = vec4f(trunk, twig, far, whole);
 "#,
     ) else {
         return;
     };
-    let max_trunk = rows.iter().map(|r| r[0]).fold(0.0f32, f32::max);
-    let min_trunk = rows.iter().map(|r| r[0]).fold(f32::INFINITY, f32::min);
-    assert!(
-        min_trunk < -0.002 && max_trunk > 0.002,
-        "displacement must be bidirectional (ridge protrusion + V-fissure carving), got min={min_trunk}, max={max_trunk}"
-    );
-    assert!(
-        min_trunk.abs() <= 0.15 * 0.28 + 1e-5 && max_trunk <= 0.15 * 0.28 + 1e-5,
-        "displacement must stay clamped to <= 0.15 * radius, got min={min_trunk}, max={max_trunk}"
-    );
-    assert!(
-        rows.iter().all(|r| r[1] == 0.0),
-        "twig displacement must be exact 0.0000 mm even at small ridge_scale = 0.005"
-    );
-    assert!(
-        rows.iter().all(|r| r[2] == 0.0),
-        "far displacement (>= near_hi = 2.8 m) must be exact 0.0000 mm"
-    );
-    assert!(
-        rows.iter().all(|r| r[3] == 0.0),
-        "clay mode displacement must be exact 0.0000 mm"
-    );
+    let max = rows.iter().map(|r| r[0]).fold(0.0f32, f32::max);
+    let min = rows.iter().map(|r| r[0]).fold(f32::INFINITY, f32::min);
+    assert!(min < -0.005 && max > 0.003, "{min}..{max} m");
+    // Vertices this close carry all of the relief and leave the ray none.
+    assert!(rows.iter().all(|r| (r[0] - r[3]).abs() < 1e-6));
+    assert!(rows.iter().all(|r| r[1] == 0.0), "a twig's mesh moved");
+    assert!(rows.iter().all(|r| r[2] == 0.0), "a coarse mesh moved");
 }
 
 #[test]
 fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_keeps_close_micro_grain(
 ) {
-    // Birch and Cherry bake with loose = 1.0 -> zero oak fracture displacement even at high furrow.
+    // Birch and cherry peel: whatever their furrow, their mesh stays smooth.
     for preset in [Preset::SilverBirch, Preset::YoshinoCherry] {
         let m = preset.parameters().material;
         let Some(rows) = heights(
             m,
             512,
-            r#"
+            &format!(
+                r#"
     let angle = f32(id.x) * 6.2831853 / 512.0;
-    let nrm = vec3f(cos(angle), 0.0, sin(angle));
-    let pos = vec3f(0.22 * cos(angle), 1.5, 0.22 * sin(angle));
-    u.eye = vec4f(0.0, 1.5, -0.9, 0.0);
-    u.clay = vec4f(0.0);
-    let d_low = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.12, 0, 0.0) - pos);
-    let d_high = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.90, 0, 0.0) - pos);
+    u.bark_structure.z = 1.0;
+    u.lenticel = vec4f({:?}, {:?}, {:?}, 0.0);
+    u.peel.w = {:?};
+    u.bark_detail.w = 0.12;
+    let low = mesh_lift(vec3f(1.5, angle, 0.22), 1.5, 0.004, 0.0);
+    u.bark_detail.w = 0.90;
+    let high = mesh_lift(vec3f(1.5, angle, 0.22), 1.5, 0.004, 0.0);
     let h = abs(bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, u.bark_detail.x), 0.5, 0, 0.0));
-    result[id.x] = vec4f(d_low, d_high, h, 0.0);
+    result[id.x] = vec4f(low, high, h, 0.0);
 "#,
+                m.lenticel_density, m.lenticel_length, m.lenticel_strength, m.peel_curl
+            ),
         ) else {
             return;
         };
         assert!(
             rows.iter().all(|r| r[0] == 0.0 && r[1] == 0.0),
-            "{preset:?} must have exact 0.0 displacement (no oak furrows)"
+            "{preset:?}'s mesh moved"
         );
         let max_h = rows.iter().map(|r| r[2]).fold(0.0f32, f32::max);
         assert!(
@@ -531,13 +518,9 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         512,
         r#"
     let angle = f32(id.x) * 6.2831853 / 512.0;
-    let nrm = vec3f(cos(angle), 0.0, sin(angle));
-    let pos = vec3f(0.22 * cos(angle), 1.5, 0.22 * sin(angle));
-    u.eye = vec4f(0.0, 1.5, -0.9, 0.0);
-    u.clay = vec4f(0.0);
     let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, u.bark_detail.x), 0.5, 0, 0.0);
-    let d_upper = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 0.16, 0, 0.0) - pos);
-    let d_butt = length(bark_vertex_displacement(pos, nrm, 1.5, angle, 0.22, u.bark_detail.x, 1.0, 0, 1.0) - pos);
+    let d_upper = abs(bark_mesh_lift(vec3f(1.5, angle, 0.22), u.bark_detail.x, 0.16, 1.0, 0.0, 0, 0.004, 0.0));
+    let d_butt = abs(bark_mesh_lift(vec3f(1.5, angle, 0.22), u.bark_detail.x, 1.0, 1.0, 0.0, 0, 0.004, 0.0));
     result[id.x] = vec4f(h, d_upper, d_butt, 0.0);
 "#,
     );
@@ -588,9 +571,9 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
     let frame = BarkFrame(dx, dy, vec3f(0.0, 0.0, 0.0), vec3f(0.0003, 0.0, 0.0), vec2f(-circle.y, circle.x) * 0.0016, vec2f(0.0), uv, ux, uy);
     let hit = BarkHit(surface, uv, 1.0);
     u.eye = vec4f(world.x, world.y, world.z - 0.45, 0.0);
-    let near_s = bark_surface(surface, hit, 0.18, frame, n, u.bark_detail.x, 0.32, 0, vec2f(0.0), world, 0.0);
+    let near_s = bark_surface(surface, hit, 0.18, frame, n, u.bark_detail.x, 0.32, 0, vec2f(0.0), world, 0.0, 0.0, 0.0);
     u.eye = vec4f(world.x, world.y, world.z - 4.0, 0.0);
-    let far_s = bark_surface(surface, hit, 0.18, frame, n, u.bark_detail.x, 0.32, 0, vec2f(0.0), world, 0.0);
+    let far_s = bark_surface(surface, hit, 0.18, frame, n, u.bark_detail.x, 0.32, 0, vec2f(0.0), world, 0.0, 0.0, 0.0);
     result[id.x] = vec4f(near_s.detail.z - far_s.detail.z, length(near_s.normal - far_s.normal), 0.0, 0.0);
 "#,
     ) else {
