@@ -1,7 +1,7 @@
 //! A corolla grows up a common wall, then opens into the same blades
 //! as a free flower. The wall and lips share their rim indices: both
 //! area-weighted normals and petal coordinates cross the joint.
-use super::*;
+use super::{stalk::Round, *};
 
 /// Local +X is ventral. The cosine separates two dorsal from three ventral
 /// petals at five, and the central lower lip gets the most extra growth.
@@ -147,36 +147,7 @@ fn append(e: &mut Element, tri: [u32; 3]) {
 
 const LENGTHS: usize = 8;
 
-// Sample the original four intervals and two half-widths while the
-// flower leaves the dormant corner. The last strip follows the point
-// or the sixteen intervals of outline::notch, including both shoulders.
-fn blade_sample(petal: &Element, row: usize, k: usize, u: f64) -> Vec3 {
-    let v = &petal.positions;
-    let sample = |i: usize| match i {
-        0 => v[0],
-        4 if v.len() == 21 => v[10],
-        4 => {
-            v[match k {
-                0 => 7,
-                16 => 9,
-                1..=8 => 29 - k,
-                _ => 20 + k,
-            }]
-        }
-        _ => {
-            let m = 3 * i - 1;
-            v[m].lerp(v[if u < 0. { m - 1 } else { m + 1 }], u.abs())
-        }
-    };
-    let i = row / 2;
-    if row % 2 == 0 {
-        sample(i)
-    } else {
-        sample(i).lerp(sample(i + 1), 0.5)
-    }
-}
-
-fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize, petal: &Element) {
+fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize, blade: &ElementParams) {
     let f = p.corolla_fusion;
     let share = (p.petals - j as f64).min(1.);
     let free = (1. - f) * share;
@@ -240,7 +211,8 @@ fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize, petal: &Element
             let offset = u + (across * width - u) * reach;
             let pos = polar(centre + arc * offset, r, y);
             let pos = if weight < 1. {
-                let v = blade_sample(petal, row, k, u) * share;
+                // The free petal's own sheet, while the flower leaves it.
+                let v = petal::point(blade, p.petal_notch, t, u).0 * share;
                 let axis = polar(centre, sin_open, cos_open);
                 let face = polar(centre, -cos_open, sin_open);
                 let original = axis.cross(face) * v.x + axis * v.y + face * v.z;
@@ -258,7 +230,7 @@ fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize, petal: &Element
     }
 }
 
-pub(super) fn fused(p: &BloomParams, petal: &Element) -> Result<Element> {
+pub(super) fn fused(p: &BloomParams, blade: &ElementParams) -> Result<Element> {
     let count = (p.petals - 32.0 * f32::EPSILON as f64).ceil() as usize;
     let mut e = Element {
         stalk: stalk_reach(p),
@@ -271,36 +243,30 @@ pub(super) fn fused(p: &BloomParams, petal: &Element) -> Result<Element> {
         0
     };
     for j in 0..count {
-        lip(p, &mut e, j, count, petal);
+        lip(p, &mut e, j, count, blade);
     }
     // Coarsen only the shared wall. A chord from base to rim misses
     // a quadratic by at most one quarter of its quadratic coefficient.
     // The lip boundary and every free lobe keep the very same vertices.
-    let mut petals = Element::default();
+    let mut wall = Vec::new();
     for i in 0..n {
         let a = i as u32;
         let b = ((i + 1) % n) as u32;
         let k = (ROWS * n) as u32;
-        petals.level_indices.extend([a, b, b + k, a, b + k, a + k]);
+        wall.extend([a, b, b + k, a, b + k, a + k]);
     }
-    petals
-        .level_indices
-        .extend_from_slice(&e.indices[6 * ROWS * n..]);
-    let split = petals.level_indices.len() as u32;
+    wall.extend_from_slice(&e.indices[6 * ROWS * n..]);
+    let cut = |petals, deviation, stalk, halved| Cut {
+        petals,
+        deviation,
+        stalk,
+        halved,
+    };
     let deviation =
         radius(p) * 0.25 * (0.47 + 0.12 * p.petal_curl.abs() + 0.16 * p.bilateral_symmetry);
-    if deviation > 0.0 {
-        petals.levels.push(super::super::Level {
-            indices: 0..split,
-            deviation,
-        });
-    }
-    petals.level_indices.extend_from_slice(&e.indices);
-    petals.levels.push(super::super::Level {
-        indices: split..petals.level_indices.len() as u32,
-        deviation: 0.0,
-    });
-    finish(p, e, &petals, 1, None)
+    let whole = cut(std::mem::take(&mut e.indices), 0., Round::Whole, 0);
+    let coarse = (deviation > 0.).then(|| cut(wall, deviation, Round::Cup, 1));
+    finish(p, e, coarse.into_iter().chain([whole]).collect())
 }
 
 #[cfg(test)]

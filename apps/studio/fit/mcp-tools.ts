@@ -88,10 +88,11 @@ function floweringStatus(params: GrowerParams, floret_instances: number) {
     activePaths.push("/bloom/flowering");
     maxShare = params.family.bloom.flowering;
   }
-  const oldWood = params.family.bloom.oldWoodFlowering;
-  if (oldWood > 0) {
-    activePaths.push("/bloom/oldWoodFlowering");
-    maxShare = Math.max(maxShare, oldWood);
+  for (const row of ["lateralFlowering", "oldWoodFlowering"] as const) {
+    const share = params.family.bloom[row];
+    if (share <= 0) continue;
+    activePaths.push(`/bloom/${row}`);
+    maxShare = Math.max(maxShare, share);
   }
   const enabled = maxShare > 0;
   const hint = floret_instances > 0
@@ -100,7 +101,7 @@ function floweringStatus(params: GrowerParams, floret_instances: number) {
       ? "Check the season, age and surviving buds. Axillary clusters need leafy shoots."
       : overridden
         ? "Raise a /supernatural/flowering age share or clear the overrides to use /bloom/flowering."
-        : "Raise /bloom/flowering above zero to flower naturally, or try /bloom/oldWoodFlowering on older wood.";
+        : "Raise /bloom/flowering above zero to flower naturally, /bloom/lateralFlowering to flower along young shoots, or /bloom/oldWoodFlowering on older wood.";
   return {
     enabled,
     floret_instances,

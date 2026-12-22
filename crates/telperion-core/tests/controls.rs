@@ -57,7 +57,12 @@ fn build(family: &Family) -> Result<Digests, String> {
         .map(|l| (&l.instances, l.placed, l.retained));
     let structure = out.structure.as_ref().map(|s| (&s.nodes, &s.topology));
     let bloom = family.applied().bloom;
-    let stalk = (bloom.rachis, bloom.droop, bloom.stamen_width, bloom.pedicel);
+    let stalk = (
+        bloom.rachis,
+        bloom.droop,
+        bloom.pedicel_width,
+        bloom.pedicel,
+    );
     Ok(vec![
         ("skeleton", digest(&built.skeleton.tree)),
         ("wood", digest(&out.wood)),

@@ -112,8 +112,8 @@ fn foliage_low(f: &Foliage, stalk: bool) -> (f64, f64, usize, usize) {
 
 /// The lowest vertex of an organ's pedicels, each rebuilt from its
 /// floret's transform as the renderer rebuilds it (`pedicel_vertex`): from
-/// its seat a pedicel back along the floret's axis to its base, a tube the
-/// stamen's half width round.
+/// its seat its own stalk's length back along the floret's axis to its base,
+/// a tube of the pedicel's width that ends in a cup three times as wide.
 fn pedicel_low(f: &Foliage, p: &BloomParams) -> f64 {
     let mut low = f64::INFINITY;
     for (i, m) in f.instances.matrices().enumerate() {
@@ -124,12 +124,17 @@ fn pedicel_low(f: &Foliage, p: &BloomParams) -> f64 {
             Vec3::new(m[c * 4].into(), m[c * 4 + 1].into(), m[c * 4 + 2].into()).normalized()
         };
         let base = Vec3::new(m[12].into(), m[13].into(), m[14].into());
-        for along in [0.0, 1.0] {
-            for side in 0..3 {
-                let turn = std::f64::consts::TAU * f64::from(side) / 3.0;
+        // The share of the row this floret's stalk has grown.
+        let grown = match f.instances.development.get(i) {
+            Some(state) => f64::from(state[3]) / 255.0,
+            None => 1.0,
+        };
+        for (along, wide) in [(0.0, 1.0), (1.0, 3.0)] {
+            for side in 0..6 {
+                let turn = std::f64::consts::TAU * f64::from(side) / 6.0;
                 let round = column(0) * turn.cos() + column(2) * turn.sin();
-                let at = base - column(1) * (p.pedicel * (1.0 - along));
-                low = low.min((at + round * (0.5 * p.stamen_width)).y);
+                let at = base - column(1) * (p.pedicel * grown * (1.0 - along));
+                low = low.min((at + round * (0.5 * wide * p.pedicel_width)).y);
             }
         }
     }

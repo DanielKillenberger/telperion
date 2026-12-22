@@ -4,7 +4,8 @@
 //! Run as a temporary telperion-render example (copy to
 //! `crates/telperion-render/examples/`):
 //!   cherry_views <family.json | preset:id> <seed> <out dir> <label> [shots]
-//! `shots` is a comma list of whole,mid,close (default all; `none` measures only).
+//! `shots` is a comma list of whole,mid,close (the default) and face, three
+//! flowers seen from 10 cm down their own axes; `none` measures only.
 //! CLUSTER=<n> takes the nth cluster in place of the first.
 use std::{collections::HashMap, path::Path};
 use telperion_core::{
@@ -235,6 +236,13 @@ fn main() {
         let still = render(&mut r, &c, SIZE.0, SIZE.1).unwrap();
         write_png(&root.join(format!("{label}-{shot}.png")), &still).unwrap();
         println!("{label}-{shot} {:?}", still.stats);
+        let xyz = |v: Vec3| [v.x, v.y, v.z];
+        println!(
+            "camera {shot} {:?} {:?} {}",
+            xyz(c.position),
+            xyz(c.target),
+            c.field_of_view
+        );
     };
     let cam = |target: Vec3, position: Vec3, field_of_view: f64| Camera {
         target,
@@ -243,6 +251,25 @@ fn main() {
         near: 0.005,
         far: 900.,
     };
+    if shots.contains("face") {
+        let sun = Vec3::new(1., 0.8, 1.).normalized();
+        let axis = |i: usize| {
+            let m = s.matrix(i).map(f64::from);
+            Vec3::new(m[4], m[5], m[6]).normalized()
+        };
+        let mut lit: Vec<usize> = (0..s.len())
+            .filter(|&i| !withered(s.leaves[i]) && scale(i) > 0.9)
+            .collect();
+        lit.sort_by(|a, b| {
+            let rank = |i: usize| axis(i).dot(sun) + 0.1 * s.position(i).dot(sun);
+            rank(*b).total_cmp(&rank(*a))
+        });
+        for k in 0..3 {
+            let i = lit[k * 5];
+            let c = s.position(i);
+            save(&format!("face-{k}"), cam(c, c + axis(i) * 0.1, 30.));
+        }
+    }
     if shots.contains("whole") {
         let dir = Vec3::new(1., 0., 1.).normalized();
         save("14m", cam(Vec3::Y * 3.9, dir * 14. + Vec3::Y * 1.7, 56.));

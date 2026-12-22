@@ -5,11 +5,11 @@ use crate::tree::{Node, NodeIdentity};
 
 /// A floret's transform before packing.
 type Matrix = [f32; 16];
-/// The vertices of the element's stalks (`stalk.rs`): the pedicel, the one
-/// seen from close by with its calyx's six rings, the rachis's three
-/// ribbons (three rings, five and nine) and its tube.
+/// The vertices of the element's stalks (`stalk.rs`): the bare pedicel, the
+/// one that ends in the calyx's three rings and the whole one with all six,
+/// the rachis's three ribbons (three rings, five and nine) and its tube.
 const STALKS: usize = PEDICELS + (2 * (3 + 5 + RINGS) + SIDES / 2 * RINGS) as usize;
-const PEDICELS: usize = (SIDES / 2 * 2 + SIDES * 7) as usize;
+const PEDICELS: usize = (SIDES / 2 * (2 + 4) + SIDES * 7) as usize;
 
 /// A stem of `count` nodes a metre apart, each a tip bloom of `share`.
 fn stem(count: u32, share: f64) -> Tree {
@@ -253,7 +253,7 @@ fn raceme_open(open: f64) -> BloomParams {
 /// Stamens (fn-217 F2): a ring of filaments, each one quad from the
 /// floret's centre, coloured as the eye by their coordinates; none at zero,
 /// the last grown in by the count's fraction, and dropped at a level whose
-/// deviation reaches their length.
+/// deviation reaches their length or leaves them too thin to be seen.
 #[test]
 fn stamens_stand_in_a_ring_by_degree_and_leave_the_coarse_levels() {
     let at = |stamens| {
@@ -288,8 +288,8 @@ fn stamens_stand_in_a_ring_by_degree_and_leave_the_coarse_levels() {
         sixth.iter().all(|v| v.length() < 1e-4),
         "the sixth stamen popped"
     );
-    // The finest level keeps them; a level as coarse as a stamen is long
-    // drops them, and the ladder still narrows to the finest.
+    // The finest level keeps them; a level as coarse as four of their
+    // widths drops them, and the ladder still narrows to the finest.
     let finest = five.levels.last().unwrap();
     assert_eq!(
         &five.level_indices[finest.indices.start as usize..],
@@ -297,7 +297,7 @@ fn stamens_stand_in_a_ring_by_degree_and_leave_the_coarse_levels() {
     );
     for (l, base) in five.levels.iter().zip(&none.levels) {
         let grown = (l.indices.end - l.indices.start) - (base.indices.end - base.indices.start);
-        let kept = if base.deviation < 0.006f64.hypot(0.0002) {
+        let kept = if base.deviation < THIN * 0.0004 {
             5 * 6
         } else {
             0
@@ -440,10 +440,10 @@ fn the_stalks_stand_at_the_origin_in_their_levels() {
             .filter(|&&i| (first..rachis).contains(&(i as usize)))
             .count()
     };
-    for (k, l) in florets.iter().enumerate() {
-        // Six rings' worth of quads round in the one seen from close by.
-        let near = k + 1 == florets.len();
-        let each = if near { 6 * 6 } else { 3 } * SIDES as usize;
+    // Bare, ending in the calyx, then round with all of the calyx's rings.
+    let round = [3, 3 * 3, 6 * 6, 6 * 6].map(|quads| quads * SIDES as usize);
+    assert_eq!(florets.len(), round.len());
+    for (l, each) in florets.iter().zip(round) {
         assert_eq!(pedicels(&level(l)), each);
         assert!(level(l).iter().all(|&i| (i as usize) < rachis));
     }

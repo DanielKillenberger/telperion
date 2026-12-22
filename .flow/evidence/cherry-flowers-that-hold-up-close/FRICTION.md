@@ -1,0 +1,6 @@
+# Friction: cherry-flowers-that-hold-up-close
+
+- 2026-12-22 19:10. Counting which flowers cut through each other took more than 90 s a tree, because every petal triangle met every other flower's. Cost: about 6 minutes over three runs. A bounding-sphere reject brought it to about 10 s. Would have removed it: a crossing count kept in the repository. `views.rs` in this folder is one now.
+- 2026-12-22 19:40. New parameter rows are pinned in four places that no narrow test names together: `docs/generation-limits-inventory.json`, `docs/parameters.md` with `src/browser/parameters.generated.ts`, the digests in `catalogue_identity`, and the hashes in `retire_bit_identity`. Each was found by a separate red run. Cost: about 15 minutes. Would have removed it: one command that names every pin a new row moves.
+- 2026-12-22 19:55. `retire_bit_identity` stops at the first hash that differs, so re-pinning five hashes took five runs. Cost: about 4 minutes, mostly in the queue. Would have removed it: the test printing every differing hash at once.
+- 2026-12-22 20:00. A failing preset or JSON assertion prints whole families on one line, tens of thousands of characters. Cost: context, not minutes. Every log is now cut at 200 characters.

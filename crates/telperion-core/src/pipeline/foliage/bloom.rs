@@ -79,20 +79,16 @@ pub(crate) fn now(p: &BloomParams, season: Option<f64>) -> f64 {
     season.unwrap_or(p.phase(0.)).rem_euclid(1.0)
 }
 
-/// The organ element: one petal built from the bloom's rows and turned
-/// `petals` times about the floret's axis (+Y), each opened `open` degrees
-/// from it, facing out of the flower; the last petal is the count's
-/// fraction of the others' size. Its levels are the petal's, replicated,
-/// with the stamens on every level finer than their reach.
-pub(crate) fn element(p: &BloomParams) -> Result<Element> {
-    crate::catalogue::check(BloomParams::CHECKS, p, crate::catalogue::Site::Bloom)?;
-    let blade = ElementParams {
+/// The leaf blade a petal is, by the bloom's rows.
+fn blade(p: &BloomParams) -> ElementParams {
+    ElementParams {
         connector_length: p.petal_length * 0.05,
         length: p.petal_length,
         width: p.petal_width,
         widest_at: p.petal_widest,
         base_fullness: 0.85,
-        tip_sharpness: 1.0,
+        // A notched petal is blunt: its end is round, but for the notch.
+        tip_sharpness: 1. - 0.4 * (20. * p.petal_notch).min(1.),
         cup: p.petal_cup,
         // The blade's curl bends toward its face, which looks in at the
         // floret's axis, so the row turns it over: positive flares out.
@@ -100,15 +96,21 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
         lobe_count: 0,
         lobe_depth: 0.0,
         section_roundness: 0.0,
-        axial_segments: 4,
-        cross_segments: 2,
-        card: false,
         ..ElementParams::default()
-    };
-    let petal = super::element::blade(blade, p.petal_notch)?;
-    if p.corolla_fusion > 0.0 || p.bilateral_symmetry > 0.0 {
-        return corolla::fused(p, &petal);
     }
+}
+
+/// The organ element: one petal built from the bloom's rows and turned
+/// `petals` times about the floret's axis (+Y), each opened `open` degrees
+/// from it, facing out of the flower; the last petal is the count's
+/// fraction of the others' size. Its levels are the petal's, replicated.
+pub(crate) fn element(p: &BloomParams) -> Result<Element> {
+    crate::catalogue::check(BloomParams::CHECKS, p, crate::catalogue::Site::Bloom)?;
+    let blade = blade(p);
+    if p.corolla_fusion > 0.0 || p.bilateral_symmetry > 0.0 {
+        return corolla::fused(p, &blade);
+    }
+    let petal = petal::sheet(&blade, p.petal_notch);
     let count = p.petals.ceil() as usize;
     let last = p.petals - (count - 1) as f64;
     let (s, c) = p.open.to_radians().sin_cos_fixed();
@@ -117,109 +119,94 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
         stalk: stalk_reach(p),
         ..Element::default()
     };
-    let mut whorl = |positions: &[Vec3], coords: &[f32], indices: &[u32]| {
-        let mut out = Vec::with_capacity(count * indices.len());
-        for j in 0..count {
-            let turn = TAU * j as f64 / p.petals;
-            let (sin, cos) = turn.sin_cos_fixed();
-            let radial = Vec3::new(cos, 0.0, sin);
-            let along = Vec3::Y * c + radial * s;
-            let face = Vec3::Y * s - radial * c;
-            let side = along.cross(face);
-            let size = if j + 1 == count { last } else { 1.0 };
-            let offset = e.positions.len() as u32;
-            e.positions.extend(positions.iter().map(|v| {
-                let at = (side * v.x + along * v.y + face * v.z) * size;
-                Vec3::new(at.x as f32 as f64, at.y as f32 as f64, at.z as f32 as f64)
-            }));
-            // Petals use radial distance on both sides of their axis.
-            e.coords.extend(coords.iter().map(|x| x.abs()));
-            out.extend(indices.iter().map(|i| i + offset));
-        }
-        out
-    };
-    let far = whorl(&petal.positions, &petal.coords, &petal.indices);
-    let close = petal::close(&blade, p.petal_notch);
-    let near = Near {
-        petals: whorl(&close.positions, &close.coords, &close.indices),
-        off: close.off(&petal),
-    };
-    // The petals, until the stalks and stamens join them in `finish`.
-    e.indices = far;
-    finish(p, e, &petal, count, Some(near))
-}
-
-/// The petals of the level drawn from close by, and how far their curves
-/// stand off the finest of the levels before it.
-struct Near {
-    petals: Vec<u32>,
-    off: f64,
-}
-
-fn finish(
-    p: &BloomParams,
-    mut e: Element,
-    petal: &Element,
-    count: usize,
-    near: Option<Near>,
-) -> Result<Element> {
+    for j in 0..count {
+        let turn = TAU * j as f64 / p.petals;
+        let (sin, cos) = turn.sin_cos_fixed();
+        let radial = Vec3::new(cos, 0.0, sin);
+        let along = Vec3::Y * c + radial * s;
+        let face = Vec3::Y * s - radial * c;
+        let side = along.cross(face);
+        let size = if j + 1 == count { last } else { 1.0 };
+        e.positions.extend(petal.positions.iter().map(|v| {
+            let at = (side * v.x + along * v.y + face * v.z) * size;
+            Vec3::new(at.x as f32 as f64, at.y as f32 as f64, at.z as f32 as f64)
+        }));
+        // Petals use radial distance on both sides of their axis.
+        e.coords.extend(petal.coords.iter().map(|x| x.abs()));
+    }
     let n = petal.positions.len() as u32;
+    let whorl = |one: Cut| Cut {
+        petals: (0..count as u32)
+            .flat_map(|j| one.petals.iter().map(move |i| i + j * n))
+            .collect(),
+        ..one
+    };
+    finish(p, e, petal.levels.into_iter().map(whorl).collect())
+}
+
+/// One level of a flower before its stamens, stalk and fruit join it: the
+/// petals' triangles, how far they stand off the finest level's, how round
+/// the stalk is drawn and how many times the fruit's skin is halved.
+struct Cut {
+    petals: Vec<u32>,
+    deviation: f64,
+    stalk: stalk::Round,
+    halved: usize,
+}
+
+/// How many stamens' widths a level may stand off before it leaves them
+/// out: where it is first drawn, half a pixel spans that error, so a stamen
+/// covers under an eighth of one.
+const THIN: f64 = 4.0;
+
+/// The flower's levels from its petals', `cuts`, coarsest first and the last
+/// at deviation zero, behind the rachis's own.
+fn finish(p: &BloomParams, mut e: Element, cuts: Vec<Cut>) -> Result<Element> {
     let filaments = stamens(p, &mut e);
     let stalks = stalk::append(&mut e, fruit::active(p) && p.pedicel > 0.);
     let mut deviation = stalk::RACHIS_LEVEL;
-    for level in &stalks.rachis {
+    let level = |e: &mut Element, parts: &[&[u32]], deviation: f64| {
         let start = e.level_indices.len() as u32;
-        e.level_indices.extend_from_slice(level);
+        parts
+            .iter()
+            .for_each(|part| e.level_indices.extend_from_slice(part));
         let indices = start..e.level_indices.len() as u32;
         e.levels.push(super::Level { indices, deviation });
+    };
+    for rachis in &stalks.rachis {
+        level(&mut e, &[rachis], deviation);
         deviation *= 0.1;
     }
     let skin = fruit::active(p).then(|| fruit::Skin::append(&mut e, p));
-    for (index, level) in petal.levels.iter().enumerate() {
-        let start = e.level_indices.len() as u32;
-        let range = level.indices.start as usize..level.indices.end as usize;
-        for j in 0..count as u32 {
-            let indices = &petal.level_indices[range.clone()];
-            e.level_indices.extend(indices.iter().map(|i| i + j * n));
-        }
-        // A level keeps the stamens while its error is under their reach,
-        // the farthest a stamen's corner stands from the centre; one that
-        // coarse already stands for their absence.
-        if level.deviation < p.stamen_length.hypot(0.5 * p.stamen_width) {
-            e.level_indices.extend_from_slice(&filaments);
-        }
+    // A level keeps the stamens while its error is under their reach, the
+    // farthest a stamen's corner stands from the centre, and they are wide
+    // enough to be seen where it is drawn.
+    let reach = p.stamen_length.hypot(0.5 * p.stamen_width);
+    let shown = reach.min(THIN * p.stamen_width);
+    let mut nearest = f64::INFINITY;
+    for cut in cuts {
+        let ring: &[u32] = if cut.deviation < shown {
+            &filaments
+        } else {
+            &[]
+        };
+        let mut fruit = Vec::new();
+        let ripe = skin
+            .as_ref()
+            .map_or(0., |s| s.level(&mut fruit, cut.halved));
         // Every level draws the pedicel: a floret drawn at all hangs from
         // its rachis (fn-253).
-        e.level_indices.extend_from_slice(&stalks.pedicel);
-        let deviation = level.deviation.max(skin.as_ref().map_or(0., |s| {
-            s.level(&mut e.level_indices, petal.levels.len() - 1 - index)
-        }));
-        e.levels.push(super::Level {
-            indices: start..e.level_indices.len() as u32,
-            deviation,
-        });
-    }
-    if let Some(near) = near {
-        // The coarser levels leave out the petals' curves and the calyx, so
-        // none stands in for this one nearer than those show.
-        let mut least = near.off.max(0.5 * stalk::CUP * p.pedicel_width);
-        for level in e.levels[stalk::RACHIS_LEVELS..].iter_mut().rev() {
-            level.deviation = level.deviation.max(least);
-            least = level.deviation * 1.001;
+        let (pedicel, short) = stalks.pedicel(cut.stalk, p);
+        let deviation = cut.deviation.max(ripe).max(short);
+        // One that stands no nearer than the cheaper one before it is never
+        // chosen.
+        if deviation < nearest {
+            level(&mut e, &[&cut.petals, ring, pedicel, &fruit], deviation);
+            nearest = deviation;
         }
-        let start = e.level_indices.len();
-        e.level_indices.extend(near.petals);
-        e.level_indices.extend(filaments);
-        e.level_indices.extend(stalks.near);
-        if let Some(skin) = &skin {
-            skin.level(&mut e.level_indices, 0);
-        }
-        e.indices = e.level_indices[start..].to_vec();
-        e.levels.push(super::Level {
-            indices: start as u32..e.level_indices.len() as u32,
-            deviation: 0.,
-        });
     }
+    let finest = e.levels.last().map_or(0..0, |l| l.indices.clone());
+    e.indices = e.level_indices[finest.start as usize..finest.end as usize].to_vec();
     e.validate()?;
     Ok(e)
 }
@@ -258,7 +245,6 @@ fn stamens(p: &BloomParams, e: &mut Element) -> Vec<u32> {
         }
         indices.extend([0, 1, 2, 0, 2, 3].map(|i| first + i));
     }
-    e.indices.extend_from_slice(&indices);
     indices
 }
 

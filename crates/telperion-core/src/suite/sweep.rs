@@ -87,6 +87,9 @@ const HELD: &[&str] = &[
     // shipped presets. Active curves are exercised by the bloom tests.
     "/bloom/flowering",
     "/bloom/oldWoodFlowering",
+    // The cherry flowers from its side buds, on stalks that leave one point.
+    "/bloom/axillaryShare",
+    "/bloom/rachis",
     "/bloom/fruitSet",
     "/bloom/ovaryExpansion",
     "/bloom/axialExpansion",

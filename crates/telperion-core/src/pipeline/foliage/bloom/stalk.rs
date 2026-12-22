@@ -20,11 +20,11 @@
 //! its error, and the tube above. No floret runs the rachis's vertices,
 //! nor a rachis the petals'.
 //!
-//! The level seen from close by draws its pedicel round, and ends it in the
-//! flower's base: the calyx's tube, `CUP` stalks wide, closed under the
-//! petals. Its rings stand past the stalk's own (`CALYX`), and the vertex
-//! stage holds how far back and how wide each is.
-use super::super::Element;
+//! The levels seen from close by end the pedicel in the flower's base: the
+//! calyx's tube, `CUP` stalks wide, closed under the petals in the finest.
+//! Its rings stand past the stalk's own (`CALYX`), and the vertex stage holds
+//! how far back and how wide each is.
+use super::super::{BloomParams, Element};
 use crate::math::{Transcendental, Vec3};
 use std::f64::consts::TAU;
 
@@ -53,27 +53,57 @@ pub const RACHIS_LEVEL: f64 = 1e30;
 /// The rachis's levels.
 pub const RACHIS_LEVELS: usize = 4;
 
-/// The stalks' triangles: the pedicel's in every floret level but the one
-/// seen from close by, `near` in that one, and the rachis's levels, coarsest
-/// first.
+/// How round a level draws the pedicel: three bare sides, three that end in
+/// the calyx, or all six with the calyx closed under the petals.
+#[derive(Clone, Copy)]
+pub(super) enum Round {
+    Bare,
+    Cup,
+    Whole,
+}
+
+/// The stalks' triangles: the pedicel's by how round it is drawn, and the
+/// rachis's levels, coarsest first.
 pub(super) struct Stalks {
-    pub pedicel: Vec<u32>,
-    pub near: Vec<u32>,
+    pedicels: [Vec<u32>; 3],
     pub rachis: [Vec<u32>; RACHIS_LEVELS],
 }
 
-/// The stalks appended to `e`: one pedicel's tube, among its triangles,
-/// and one rachis's levels, at the origin.
+impl Stalks {
+    /// The pedicel drawn `round`, and how far it stands off the whole one:
+    /// the calyx it leaves out, or the flats of its three sides.
+    pub fn pedicel(&self, round: Round, p: &BloomParams) -> (&[u32], f64) {
+        let calyx = if p.pedicel > 0. {
+            0.5 * CUP * p.pedicel_width
+        } else {
+            0.
+        };
+        let short = match round {
+            Round::Bare => calyx,
+            Round::Cup => 0.5 * calyx,
+            Round::Whole => 0.,
+        };
+        (&self.pedicels[round as usize], short)
+    }
+}
+
+/// The stalks appended to `e`: one pedicel's tubes and one rachis's levels,
+/// at the origin.
 pub(super) fn append(e: &mut Element, curved: bool) -> Stalks {
-    let rings: &[u32] = if curved {
+    let bare: &[u32] = if curved {
         &[0, 2, 4, 6, 8]
     } else {
         &[0, RINGS - 1]
     };
-    let pedicel = tube(e, (PEDICEL, SIDES / 2), rings);
-    let near: Vec<u32> = rings.iter().copied().filter(|r| r + 1 < RINGS).collect();
-    let near = tube(e, (PEDICEL, SIDES), &[near, CALYX.collect()].concat());
-    e.indices.extend_from_slice(&pedicel);
+    // The calyx's rings stand in for the stalk's last.
+    let below = &bare[..bare.len() - 1];
+    let cup = [below, &[CALYX.start, CALYX.start + 2, CALYX.start + 3]].concat();
+    let whole = [below, &CALYX.collect::<Vec<_>>()].concat();
+    let pedicels = [
+        tube(e, (PEDICEL, SIDES / 2), bare),
+        tube(e, (PEDICEL, SIDES / 2), &cup),
+        tube(e, (PEDICEL, SIDES), &whole),
+    ];
     let rings: Vec<u32> = (0..RINGS).collect();
     let rachis = [
         tube(e, (RIBBON, 2), &[0, 4, 8]),
@@ -81,11 +111,7 @@ pub(super) fn append(e: &mut Element, curved: bool) -> Stalks {
         tube(e, (RIBBON, 2), &rings),
         tube(e, (RACHIS, SIDES / 2), &rings),
     ];
-    Stalks {
-        pedicel,
-        near,
-        rachis,
-    }
+    Stalks { pedicels, rachis }
 }
 
 /// A tube of `sides` sides through `rings`, its vertices named `kind`; a

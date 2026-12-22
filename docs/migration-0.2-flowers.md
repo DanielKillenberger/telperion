@@ -44,7 +44,7 @@ Studio and promoted Forest trees use the same petal shader. It varies the author
 
 ## Flowering and seating
 
-Typed families also carry `bloom.flowering` and `bloom.axillaryShare`. Studio fills both with zero on older trees. Each accepts 0 to 1. Set the first to recruit natural flowering shoots and the second to favour distal leaf axils over their tips. Explicit age shares on an enabled supernatural tree override initiation. Old wood buds remain independent.
+Typed families also carry `bloom.flowering` and `bloom.axillaryShare`. Studio fills both with zero on older trees. Each accepts 0 to 1. Set the first to recruit natural flowering shoots and the second to favour distal leaf axils over their tips. Explicit age shares on an enabled supernatural tree override initiation. Old wood buds remain independent, and so do the side buds along young shoots (`bloom.lateralFlowering`).
 
 ## Corolla shape
 

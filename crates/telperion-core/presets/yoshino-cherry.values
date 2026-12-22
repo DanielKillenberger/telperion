@@ -205,7 +205,6 @@
 # that flower is fitted by eye to a full bloom at 14 m.
 /bloom/lateralFlowering = 0.15
 /bloom/florets = 5.0
-/bloom/rachis = 0.0
 /bloom/droop = 0.5
 /bloom/pedicel = 0.025
 /bloom/pedicelVariation = 0.2
