@@ -35,7 +35,7 @@ Branch `prototype/mote-trees`, `.flow/evidence/forested-planet-prototype-on-mote
 - **Shimmer:** scattered cover does shimmer, 3 to 6 steps of 255 a frame at walking pace against 0.6 to 2.5 for mote's ground. The same sums added up along the ray do not (0.4 to 0.6), for 0.23 ms against 0.17 ms. Blended sums are recommended.
 - **The real trees are now the weak point in motion:** 9 to 14 steps a frame from 100 m to 1.6 km, because a leaf is under a pixel.
 - **Cost of the hectare:** 0.3 ms at 434 m, 1.4 ms at most during the change, 9 ms at 8 m from the first tree. A whole frame of the walk took 15.1 ms at most.
-- **Memory of the hectare:** 50 MB as sums at 1 m, 1.2 GB as real trees with room to spare in the draw lists. R4's 1,000 trees need the real form far smaller, or held only near the eye.
+- **Memory of the hectare:** 50 MB as sums at 1 m, 1.2 GB as real trees with room to spare in the draw lists. 1,000 real trees at this size would take about 1.7 GB for leaves, wood and bark alone (arithmetic).
 - **Softness:** a 1 m cell is wider than three pixels nearer than about 300 m. Finer cells nearer to the eye are the next thing to try, for this and for the sparkle.
 - **Not measured:** walking by hand, inside the forest, wind, more than one hectare, cells above 1 m, mote's pop meter.
 
