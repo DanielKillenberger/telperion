@@ -1316,7 +1316,7 @@ export function GrowerDev() {
         light={rigs} push={<PokeModes tool={poke}/>} pushing={poke.enabled}
         colliders={<CollidersControl tool={colliders}/>} inspecting={colliders.enabled} edit={() => setOpen(true)}
         menu={<>
-          {exploring && <Breadcrumbs items={breadcrumbs} onAction={handleBreadcrumb}/>}
+          {exploring && <Breadcrumbs items={breadcrumbs} onAction={action => { phone.open(null); handleBreadcrumb(action); }}/>}
           <nav aria-label="More of Telperion">{links}</nav>
           {credit}
         </>}/>

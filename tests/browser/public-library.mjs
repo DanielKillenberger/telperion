@@ -21,7 +21,7 @@ try {
   await page.getByLabel("Common name").fill(name);
   await page.getByLabel("Author handle").fill("@studio");
   await page.getByLabel("Licence").fill("CC0");
-  await page.getByLabel("Research notes").fill("Measured in June");
+  await dialog.getByLabel("Research notes").fill("Measured in June");
   await page.setViewportSize({ width: 390, height: 844 });
   await dialog.getByRole("button", { name: "Publish to Library" }).click();
   const link = await page.getByLabel("Public link").inputValue();

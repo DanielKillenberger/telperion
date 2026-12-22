@@ -1,0 +1,5 @@
+# Friction: Studio on a phone shows the tree first
+
+- 2026-12-22, pictures with the tree drawn: `telperion-heavy 8` waited about two minutes for free memory before several of the one-minute browser runs, because the shared machine was full. Cost: roughly 2 minutes a run, about ten runs. A browser run measures near 2 GB; a smaller declared size for it (`telperion-heavy 3`) would have started at once.
+- 2026-12-22, desktop comparison and the look at Landscape and Grove: the same wait passed ten minutes twice (21:06 to 21:17, 21:20 onwards) for runs of about 75 s. Cost: over 20 minutes. Same remedy.
+- 2026-12-22, `tests/browser/public-library.mjs`: no CI job runs it and it no longer reaches its end on master. "Research notes" matched two fields (fixed here), and publishing now needs a live picture from the renderer, which the test holds pending on purpose. Its two phone selectors were updated here but its second half could not be run. Cost: 10 minutes. It needs a decision: draw the tree in it, or seed the entry instead of publishing one.

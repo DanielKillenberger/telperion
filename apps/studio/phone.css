@@ -183,7 +183,7 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
   animation:sheet-in .22s ease-out;
 }
 .phone .tabs { padding:0 8px 6px;gap:2px;overflow-x:auto;scrollbar-width:none }
-.phone .tabs button { padding:0 7px;font-size:13.5px;flex:1 0 auto }
+.phone .tabs button { padding:0 6px;font-size:13.5px;flex:1 0 auto }
 .phone .tab-cue { display:none }
 .phone .scroll { padding:12px 14px 16px;overscroll-behavior:contain }
 .phone .cards:not(.moods) { grid-template-columns:repeat(auto-fill,minmax(150px,1fr)) }
@@ -239,7 +239,7 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
   .sheet-body { gap:6px;padding:0 10px 8px }
   .phone .growth button { font-size:13px }
   .phone .phone-hide { padding:0 13px 0 10px }
-  .phone .phone-name { padding-inline:14px }
+  .phone .phone-top > .phone-name { max-width:calc(100% - 144px);padding-inline:14px }
   .phone .tabs { flex-wrap:nowrap }
   .gd.phone .scene-switch button { font-size:13px;padding-inline:4px }
   .phone .scene-switch button:last-child { flex-grow:2 }
