@@ -8,14 +8,14 @@
 //!   stays near 1.0x across side, 45° oblique, and top views.
 //! - Level 1 (sparse shoot, at most 64 triangles, `spray_sparse.rs`): sixteen
 //!   of the mid level's needles as closed spikes. Left out where the mid level
-//!   is no larger, for a compound leaf, and where spikes cannot keep the
-//!   shoot's surface.
+//!   is no larger, for flat blades, and where spikes cannot keep the shoot's
+//!   surface.
 //! - Level 2 (mid shoot): every 3rd needle at coarse topology, widened by the
 //!   exact needle-count and topology area ratio (`count_ratio * fine/coarse`)
 //!   and clamped inside the fine shoot AABB so optical area is conserved.
 
 use super::spray::{append_transformed_aniso, room, stands_on_peg};
-use super::spray_sparse::{leaves_its_peg, sparse_shoot, SPARSE};
+use super::spray_sparse::{sparse_shoot, SPARSE};
 use crate::math::Vec3;
 use crate::pipeline::foliage::{Element, Level};
 use crate::Result;
@@ -280,7 +280,9 @@ pub(super) fn build_conifer_levels(
     }
 
     let card = far_end > far_start;
-    if card && mid_dev > coarse_dev && mid > SPARSE.1 && leaves_its_peg(base) {
+    // A spike is a needle's shape, and from half round a section is a needle's.
+    let needle = base.section_roundness >= 0.5;
+    if card && needle && mid_dev > coarse_dev && mid > SPARSE.1 {
         let length = base.positions.iter().fold(0.0_f64, |l, p| l.max(p.y));
         let fine = (slice_area(positions, indices), sil_xy + sil_zy);
         let spikes = sparse_shoot(mid_needles, length, fine, (aabb_min, aabb_max));

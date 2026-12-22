@@ -162,6 +162,41 @@ fn a_shoot_spikes_cannot_stand_for_gains_no_level() {
     assert_eq!(met, [true; 2], "the walk met one side only");
 }
 
+/// The spruce's shoot with a flat blade of 20 by 4 mm in place of its needle:
+/// a card, or a leaf of `leaflets` such blades on a rachis of 35 mm.
+fn broad(card: bool, leaflets: f64) -> Element {
+    let mut f = Preset::NorwaySpruce.parameters();
+    (f.element.section_roundness, f.element.card) = (0.0, card);
+    (f.element.length, f.element.width) = (0.020, 0.004);
+    f.element.connector_length = 0.010;
+    (f.canopy.leaflet_count, f.canopy.rachis_length) = (leaflets, 0.035);
+    grown(f)
+}
+
+/// The level stands for needles. A flat blade keeps its levels however its
+/// leaf is put together, and a needle gains one however short its peg.
+#[test]
+fn needles_gain_the_level_and_flat_blades_do_not() {
+    let mut short = Preset::ScotsPine.parameters();
+    short.element.connector_length = 0.0008;
+    let cases = [
+        ("pine on a short peg", grown(short), true),
+        ("card", broad(true, 1.0), false),
+        ("compound card", broad(true, 7.0), false),
+        ("blade", broad(false, 1.0), false),
+        ("compound leaf", broad(false, 7.0), false),
+    ];
+    let wrong: Vec<_> = cases
+        .iter()
+        .filter(|(_, e, gains)| sparse(e).is_some() != *gains || triangles(e, 0) != CARD)
+        .map(|(case, e, _)| {
+            let sizes: Vec<_> = (0..e.levels.len()).map(|l| triangles(e, l)).collect();
+            format!("{case}: {sizes:?}")
+        })
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
 /// FNV-1a, the pattern the identity pins already hash with.
 fn fnv(bytes: impl IntoIterator<Item = u8>) -> u64 {
     bytes.into_iter().fold(14695981039346656037, |hash, byte| {
@@ -195,10 +230,10 @@ fn drawn(e: &Element, whole: bool) -> u64 {
 }
 
 /// Recorded before the sparse level, on `a61969447`: the other levels of the
-/// two shoots that gain it, and the whole element of every broadleaf and of
-/// two shoots refused it, are the bytes they were. A change meant to move a
-/// leaf records its row again.
-const BEFORE: [(&str, u64); 14] = [
+/// two shoots that gain it, and the whole element of every broadleaf, of two
+/// shoots refused it and of four flat blades drawn as shoots, are the bytes
+/// they were. A change meant to move a leaf records its row again.
+const BEFORE: [(&str, u64); 18] = [
     ("ordinary", 0x24fa_4d52_e68a_a84f),
     ("oregon-white-oak", 0xbbed_a792_6b32_cdc4),
     ("norway-spruce", 0x4e8f_7b75_24ef_41fd),
@@ -213,6 +248,10 @@ const BEFORE: [(&str, u64); 14] = [
     ("laurelin", 0xc270_0853_f001_7d9c),
     ("spruce of pressed scales", 0x5f06_3059_0a9c_3ea9),
     ("pine flattened to a comb", 0xa4fa_1797_ba4d_892e),
+    ("card", 0x7910_f037_0ebd_ab0c),
+    ("compound card", 0x81bf_14ae_548d_b641),
+    ("blade", 0x7a3e_21e4_c72e_cdea),
+    ("compound leaf", 0xb647_a682_451a_3411),
 ];
 
 #[test]
@@ -226,6 +265,10 @@ fn the_sparse_level_moves_nothing_else_a_tree_draws() {
             "pine flattened to a comb",
             shaped(Preset::ScotsPine, 0.0, 1.0),
         ),
+        ("card", broad(true, 1.0)),
+        ("compound card", broad(true, 7.0)),
+        ("blade", broad(false, 1.0)),
+        ("compound leaf", broad(false, 7.0)),
     ];
     let gains = |id| ["norway-spruce", "scots-pine"].contains(&id);
     let now: Vec<_> = shipped()

@@ -69,5 +69,5 @@ One level forced on the whole tree, at twice the pixel size. Spruce at 14 m, the
 
 ## Limits
 
-- **Not every conifer gains the level.** A shoot of pressed scales, like a cypress, or one flattened to a comb keeps its old levels, because spikes would misstate its surface or outline. Those trees still step from the mid level to the 6-triangle card and cost what they did. No shipped preset has such a shoot.
+- **Not every conifer gains the level.** A shoot of pressed scales, like a cypress, or one flattened to a comb keeps its old levels, because spikes would misstate its surface or outline. So does a leaf with `sectionRoundness` under 0.5, which the parameter's own documentation calls no needle: every broad blade, and a flat fir or yew needle drawn that way. Those trees still step from the mid level to the 6-triangle card and cost what they did. No shipped preset has such a shoot.
 - The light a leaf's surface bounces to its neighbours (`leaf_bounce` on `leaf_front`) still uses the summer pigment in autumn. It is reflected light, so it lies outside R1, and it is unchanged here.

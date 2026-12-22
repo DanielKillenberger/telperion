@@ -4,22 +4,11 @@
 
 use super::spray_lod::{clamp_into, projected_axis_silhouette, slice_area, ShootNeedle};
 use crate::math::Vec3;
-use crate::pipeline::foliage::Element;
 
 /// The level's most needles, then its most vertices and indices: each needle
 /// is its tip over a three-cornered foot, closed by the foot's own face.
 const SPIKES: usize = 16;
 pub(super) const SPARSE: (usize, usize) = (4 * SPIKES, 12 * SPIKES);
-
-/// Whether a leaf's blades leave its peg, as a needle's and a fascicle's do,
-/// so that one spike can stand for it. A compound leaf's first leaflet stands
-/// out on its rachis, past the peg's end (`element::connector`'s last vertex).
-pub(super) fn leaves_its_peg(leaf: &Element) -> bool {
-    leaf.anatomy.as_ref().is_none_or(|a| {
-        let end = leaf.positions[a.vertices.end + 9];
-        leaf.positions[a.vertices.start].distance(end) <= end.length()
-    })
-}
 
 /// Up to sixteen of `needles`, spread evenly along the shoot, each from a
 /// foot `radius` wide about its axis to its own tip.
