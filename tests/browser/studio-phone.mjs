@@ -194,7 +194,8 @@ try {
     if (gpu) {
       await tap('Close Edit');
       await tap('Menu');
-      await page.locator('.export-open').tap();
+      // Safari taps a button without focusing it; the dialog must still lead back there.
+      await page.locator('.export-open').evaluate(at => { document.activeElement.blur(); at.click(); });
       await look('export');
       await page.locator('dialog[open]').getByRole('button', { name: 'Cancel' }).tap();
       await page.waitForFunction(() => document.activeElement?.matches('.sheet .export-open'));

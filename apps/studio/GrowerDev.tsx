@@ -191,7 +191,6 @@ export function GrowerDev() {
   const [refused, setRefused] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [exportOpen, setExportOpen] = useState(false);
-  const exportBtnRef = useRef<HTMLButtonElement | null>(null);
   const exportClientRef = useRef<ExportWorkerClient | null>(null);
   if (exportClientRef.current === null) {
     exportClientRef.current = new ExportWorkerClient();
@@ -1132,9 +1131,9 @@ export function GrowerDev() {
     <button className="pair-open" title="Telperion and Laurelin together, their light cycle playing"
       disabled={!ready || two.asked !== null || measuring || refused} onClick={() => { phone.open(null); enterTwoTrees(); }}>
       {two.status ? <>Growing<span className="extra"> the Two Trees</span>…</> : "Two Trees"}</button>
-    <button ref={exportBtnRef} className="export-open" title="Export the current tree as a glTF 2.0 binary (.glb)"
+    <button className="export-open" title="Export the current tree as a glTF 2.0 binary (.glb)"
       disabled={!ready || two.asked !== null || measuring}
-      onClick={() => setExportOpen(true)}>
+      onClick={event => { event.currentTarget.focus(); setExportOpen(true); }}>
       <Icon name="download"/><span>Export .glb</span>
     </button>
   </>;
@@ -1209,10 +1208,7 @@ export function GrowerDev() {
     </header>)}
     <ExportDialog
       open={exportOpen && !paired}
-      onClose={() => {
-        setExportOpen(false);
-        (exportBtnRef.current ?? phone.root.current?.querySelector<HTMLElement>("[data-opens=menu]"))?.focus();
-      }}
+      onClose={() => setExportOpen(false)}
       clientRef={exportClientRef as RefObject<ExportWorkerClient>}
       snapshot={snapshot}
       busyReason={exportBusyReason}
