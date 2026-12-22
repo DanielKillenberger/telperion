@@ -1,0 +1,187 @@
+#pragma once
+
+#include "ProceduralMeshComponent.h"
+#include "TelperionElementDraft.h"
+#include "TelperionGrowthTransition.h"
+
+/** The coarsest leaf level, as the merged shadow pieces repeat it. */
+struct FTelperionLeafCard
+{
+    TArray<FVector3f> Position;
+    TArray<FVector3f> Normal;
+    TArray<FVector2f> UV;
+    TArray<uint32> Indices;
+
+    static TSharedPtr<const FTelperionLeafCard, ESPMode::ThreadSafe> FromLod(const FTelperionMeshLod& Lod);
+    static TSharedPtr<const FTelperionLeafCard, ESPMode::ThreadSafe> FromMesh(const UStaticMesh* Mesh);
+};
+
+/** The limbs and the side of the cut a detached piece keeps; everything when unset. */
+struct FTelperionCutFilter
+{
+    TSet<uint32> Limbs;
+    bool bCut = false;
+    uint32 CutLimb = 0u;
+    FVector PointT = FVector::ZeroVector;
+    FVector NormalT = FVector::UpVector;
+
+    bool Passes(uint32 Limb, const float PosT[3]) const
+    {
+        return (Limbs.IsEmpty() || Limbs.Contains(Limb)) && (!bCut || Limb != CutLimb ||
+            FVector::DotProduct(FVector(PosT[0], PosT[1], PosT[2]) - PointT, NormalT) >= -0.02);
+    }
+};
+
+/** Everything a draft reads of the component, copied so a worker never reads the component. */
+struct FTelperionDraftSettings
+{
+    FTelperionCutFilter Filter;
+    int32 Seed = 0;
+    float LodPixelError = 1.0f;
+    bool bStaticWood = true;
+    bool bCoarseWood = true;
+    bool bShadowPieces = false;
+    bool bCpuPose = false;
+    /** An override mesh stands in for the element, and its card is LeafCard. */
+    bool bOwnLeafMesh = false;
+    bool bOwnFlowerMesh = false;
+    /** The meshes the component already holds: an element of the same key is not built again. */
+    uint64 LeafKey = 0u;
+    uint64 FlowerKey = 0u;
+    uint64 RachisKey = 0u;
+    TSharedPtr<const FTelperionLeafCard, ESPMode::ThreadSafe> LeafCard;
+
+    /** Whether a draft made for `Other` still fits a component that now asks for these. */
+    bool Fits(const FTelperionDraftSettings& Other) const
+    {
+        return bStaticWood == Other.bStaticWood && bCpuPose == Other.bCpuPose &&
+            bOwnLeafMesh == Other.bOwnLeafMesh && bOwnFlowerMesh == Other.bOwnFlowerMesh;
+    }
+};
+
+struct FTelperionWoodVertex
+{
+    float Pos[3];
+    float Normal[3];
+    uint32 LimbId;
+};
+
+/** A leaf or flower as the CPU fallback poses it. */
+struct FTelperionFoliageItem
+{
+    float Pivot[3];
+    FTransform RestUETransform;
+    uint32 LimbId;
+    /** A leaf's draw against leaf_keep, or a flower's opening draw. */
+    float SeasonDraw = 0.0f;
+    /** The colouring clock at which a leaf falls; infinity for one that stays. */
+    float FallsAt = TNumericLimits<float>::Max();
+    bool bIsFlower = false;
+};
+
+/** The wood as the procedural mesh component takes it. */
+struct FTelperionProceduralWood
+{
+    TArray<FVector> Positions;
+    TArray<FVector> Normals;
+    TArray<FVector2D> UV0;
+    TArray<FVector2D> UV1;
+    TArray<FVector2D> UV2;
+    TArray<FLinearColor> Colors;
+    TArray<FProcMeshTangent> Tangents;
+    TArray<int32> Indices;
+};
+
+/** The core's foliage with every sidecar a draft packs: the leaves first, then the organs. */
+struct FTelperionFoliageSource
+{
+    TelperionFoliageView View{};
+    TelperionFoliageAttributesView Attrs{};
+    TelperionOrganSeatView Seats{};
+    TelperionStalkParams Stalks{};
+    const float* OpeningDraws = nullptr;
+    const float* FallClocks = nullptr;
+
+    bool Read(const TelperionMesh* Mesh);
+    float Sky(uint32 i) const { return Attrs.sky_visibility ? Attrs.sky_visibility[i] : 1.0f; }
+};
+
+struct FTelperionInstances
+{
+    TArray<FTransform> Transforms;
+    TArray<float> CustomData;
+};
+
+struct FTelperionElementDraft
+{
+    FTelperionMeshDraft Mesh;
+    uint64 Key = 0u;
+};
+
+/** A share of the crown's shadow, hidden once the colouring clock reaches HidesAt. */
+struct FTelperionShadowPiece
+{
+    FTelperionMeshDraft Mesh;
+    float HidesAt = TNumericLimits<float>::Max();
+};
+
+/**
+ * A tree's mesh marshalled for Unreal without touching a UObject: all that is left is
+ * the commit. The component keeps the committed draft for the rest geometry in it.
+ */
+struct FTelperionTreeDraft
+{
+    /** What the atlases are made from, empty where another tree already made them. */
+    FTelperionBakedMaps BarkMaps;
+    FTelperionBakedMaps LeafMaps;
+    float LeafAlphaCoverage = 1.0f;
+
+    FTelperionMeshDraft Wood;
+    FTelperionProceduralWood ProceduralWood;
+    TArray<FTelperionWoodVertex> RestWood;
+    FBox WoodBounds = FBox(ForceInit);
+
+    FTelperionElementDraft LeafElement;
+    FTelperionElementDraft FlowerElement;
+    FTelperionElementDraft RachisElement;
+    TSharedPtr<const FTelperionLeafCard, ESPMode::ThreadSafe> LeafCard;
+
+    FTelperionInstances Leaves;
+    FTelperionInstances Flowers;
+    FTelperionInstances Rachises;
+    TArray<FTelperionShadowPiece> ShadowPieces;
+    TArray<FTelperionFoliageItem> RestLeaves;
+    TArray<FTelperionFoliageItem> RestFlowers;
+    /** The farthest any blade or petal stands from its own base: what a collider keeps clear of the wood. */
+    float BladeReachCm = 0.0f;
+
+    /** Fills the draft on the calling thread. False when the mesh lacks a view it needs. */
+    bool Fill(const TelperionMesh* Mesh, const FTelperionDraftSettings& Settings,
+        FTelperionGrowthTransition* Transition, uint32 LimbCount);
+
+private:
+    void FillWood(const TelperionMesh* Mesh, const FTelperionDraftSettings& Settings, bool bGrowth);
+    bool FillFoliage(const TelperionMesh* Mesh, const FTelperionDraftSettings& Settings,
+        FTelperionGrowthTransition* Transition, uint32 LimbCount);
+    /** Returns the clock at which each leaf it kept falls. */
+    TArray<float> FillLeaves(const FTelperionFoliageSource& Source, const FTelperionDraftSettings& Settings,
+        double ReachCm, FTelperionGrowthTransition* Transition);
+    void FillOrgans(const FTelperionFoliageSource& Source, const FTelperionDraftSettings& Settings,
+        double ReachCm, float& OutThickestSeatM, float& OutSmallestFlower);
+    void FillLeafElement(const FTelperionElementSource& Leaf, const FTelperionDraftSettings& Settings);
+    void FillOrganElements(FTelperionElementSource Organ, const TelperionStalkParams& Stalks,
+        const FTelperionDraftSettings& Settings, float ThickestSeatM, float SmallestFlower);
+};
+
+/** A flower's custom data floats; a leaf's are FTelperionGrowthTransition::Pack's. */
+constexpr int32 TelperionLeafFloats = 10;
+constexpr int32 TelperionFlowerFloats = 8;
+
+/**
+ * The crown's shadow merged for ray tracing, in pieces of equal leaf count over the
+ * leaves' fall clocks. Each hides at its middle leaf's clock, so the shadow thins with
+ * the crown; the leaves that stay on share one piece that never hides, the first.
+ */
+TArray<FTelperionShadowPiece> BuildShadowPieces(
+    const FTelperionLeafCard& Card, const TArray<FTransform>& Leaves, const TArray<float>& FallClocks,
+    float AlphaCoverage);

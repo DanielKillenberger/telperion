@@ -1,0 +1,346 @@
+#include "TelperionElementDraft.h"
+
+#include "TelperionCoords.h"
+
+namespace
+{
+    // The core marks a rachis's levels with deviations no flower level reaches (bloom/stalk.rs).
+    constexpr float RachisDeviation = 1e26f;
+
+    uint64 HashCombine64(uint64 Seed, uint64 Value)
+    {
+        Seed ^= Value + 0x9e3779b97f4a7c15ULL + (Seed << 6) + (Seed >> 2);
+        return Seed;
+    }
+
+    uint64 HashFloat(uint64 Seed, float Value)
+    {
+        uint32 Bits = 0u;
+        FMemory::Memcpy(&Bits, &Value, sizeof(Bits));
+        return HashCombine64(Seed, Bits);
+    }
+
+    float PixelBudget(const FTelperionElementSource& Source)
+    {
+        const float Error = FMath::Clamp(Source.LodPixelError, 0.25f, 8.0f);
+        return Source.Frames ? Error : FMath::Min(Error, 1.25f);
+    }
+
+    /** The element's vertices in Unreal's axes, shared by all its levels. */
+    struct FElementVertices
+    {
+        TArray<FVector3f> Position;
+        TArray<FVector3f> Normal;
+        TArray<FVector2f> UV;
+
+        explicit FElementVertices(const FTelperionElementSource& Source)
+        {
+            const TelperionElementView& View = Source.View;
+            const int32 Count = static_cast<int32>(View.vertex_count);
+            Position.SetNumUninitialized(Count);
+            Normal.SetNumUninitialized(Count);
+            UV.SetNumUninitialized(Count);
+            for (int32 i = 0; i < Count; ++i)
+            {
+                Position[i] = FVector3f(TelperionCoords::PositionToUE(View.positions + 3 * i));
+                const FVector N = TelperionCoords::VectorToUE(View.normals + 3 * i).GetSafeNormal();
+                Normal[i] = N.IsNearlyZero() ? FVector3f(0.0f, 0.0f, 1.0f) : FVector3f(N);
+                UV[i] = FVector2f(View.uvs[2 * i], View.uvs[2 * i + 1]);
+                // A rigid shoot sheath has axial UVs but no sheet frame.
+                const float* F = Source.Frames ? Source.Frames + 4 * i : nullptr;
+                if (F && Source.bSheathed && UV[i].X > 0 && F[0] == 0 && F[1] == 0 && F[2] == 0 && F[3] == 1)
+                {
+                    UV[i] = FVector2f::ZeroVector;
+                }
+            }
+        }
+    };
+
+    /** The level's own vertices, in the order its triangles meet them. */
+    TArray<int32> CompactIndices(const uint32* Indices, uint32 Count, uint32 VertexCount, TArray<uint32>& Out)
+    {
+        TArray<int32> Remap;
+        Remap.Init(INDEX_NONE, static_cast<int32>(VertexCount));
+        TArray<int32> Kept;
+        Out.Reset(static_cast<int32>(Count));
+        for (uint32 t = 0u; t + 2u < Count; t += 3u)
+        {
+            const uint32* Tri = Indices + t;
+            if (Tri[0] >= VertexCount || Tri[1] >= VertexCount || Tri[2] >= VertexCount)
+            {
+                continue;
+            }
+            for (int32 c = 0; c < 3; ++c)
+            {
+                int32& New = Remap[static_cast<int32>(Tri[c])];
+                if (New == INDEX_NONE)
+                {
+                    New = Kept.Add(static_cast<int32>(Tri[c]));
+                }
+                Out.Add(static_cast<uint32>(New));
+            }
+        }
+        return Kept;
+    }
+
+    /** Texture-space tangents summed over the triangles at each vertex. */
+    void SumTangents(const FElementVertices& Verts, const TArray<int32>& Kept, const TArray<uint32>& Indices,
+        TArray<FVector3f>& Along, TArray<FVector3f>& Across)
+    {
+        Along.Init(FVector3f::ZeroVector, Kept.Num());
+        Across.Init(FVector3f::ZeroVector, Kept.Num());
+        for (int32 t = 0; t + 2 < Indices.Num(); t += 3)
+        {
+            const int32 O0 = Kept[Indices[t]];
+            const int32 O1 = Kept[Indices[t + 1]];
+            const int32 O2 = Kept[Indices[t + 2]];
+            const FVector3f E1 = Verts.Position[O1] - Verts.Position[O0];
+            const FVector3f E2 = Verts.Position[O2] - Verts.Position[O0];
+            const FVector2f D1 = Verts.UV[O1] - Verts.UV[O0];
+            const FVector2f D2 = Verts.UV[O2] - Verts.UV[O0];
+            const float Denom = D1.X * D2.Y - D2.X * D1.Y;
+            if (FMath::Abs(Denom) < 1e-8f)
+            {
+                continue;
+            }
+            const FVector3f SDir = (E1 * D2.Y - E2 * D1.Y) / Denom;
+            const FVector3f TDir = (E2 * D1.X - E1 * D2.X) / Denom;
+            for (int32 c = 0; c < 3; ++c)
+            {
+                Along[Indices[t + c]] += SDir;
+                Across[Indices[t + c]] += TDir;
+            }
+        }
+    }
+
+    bool BuildLevel(const FTelperionElementSource& Source, const FElementVertices& Verts,
+        const uint32* Indices, uint32 IndexCount, float ScreenSize, FTelperionMeshLod& Out)
+    {
+        const TArray<int32> Kept = CompactIndices(Indices, IndexCount, Source.View.vertex_count, Out.Indices);
+        if (Out.Indices.Num() < 3)
+        {
+            return false;
+        }
+        TArray<FVector3f> Along, Across;
+        SumTangents(Verts, Kept, Out.Indices, Along, Across);
+        Out.ScreenSize = ScreenSize;
+        Out.Vertices.SetNumZeroed(Kept.Num());
+        for (int32 i = 0; i < Kept.Num(); ++i)
+        {
+            const int32 Orig = Kept[i];
+            const FVector3f N = Verts.Normal[Orig];
+            FVector3f T = Along[i] - N * FVector3f::DotProduct(N, Along[i]);
+            if (!T.Normalize(1e-6f))
+            {
+                const FVector3f Axis = FMath::Abs(N.Z) < 0.9f ? FVector3f(0, 0, 1) : FVector3f(1, 0, 0);
+                T = FVector3f::CrossProduct(Axis, N).GetSafeNormal();
+            }
+            const FVector3f B = FVector3f::CrossProduct(N, T);
+            FStaticMeshBuildVertex& V = Out.Vertices[i];
+            V.Position = Verts.Position[Orig];
+            V.TangentX = T;
+            V.TangentY = B.GetSafeNormal() * (FVector3f::DotProduct(B, Across[i]) < 0.0f ? -1.0f : 1.0f);
+            V.TangentZ = N;
+            V.Color = FColor::White;
+            V.UVs[0] = Verts.UV[Orig];
+            const float* Rows[2] = { Source.Frames, Source.Pivots };
+            for (int32 r = 0; r < 2 && Rows[r]; ++r)
+            {
+                const float* Row = Rows[r] + 4 * Orig;
+                V.UVs[1 + 2 * r] = FVector2f(Row[0], Row[1]);
+                V.UVs[2 + 2 * r] = FVector2f(Row[2], Row[3]);
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Three levels, the finest, the coarsest and the one nearest midway, keep an element
+     * to three draws. A ladder they would leave with a step over 8x keeps every level: a
+     * conifer's runs from 2,336 triangles to 6.
+     */
+    void KeepThree(TArray<FTelperionMeshLod>& Lods)
+    {
+        if (Lods.Num() <= 3)
+        {
+            return;
+        }
+        auto Log = [&Lods](int32 i) { return FMath::Loge(double(FMath::Max(1, Lods[i].Triangles()))); };
+        const int32 Last = Lods.Num() - 1;
+        const double Midway = 0.5 * (Log(0) + Log(Last));
+        int32 Mid = 1;
+        for (int32 i = 2; i < Last; ++i)
+        {
+            Mid = FMath::Abs(Log(i) - Midway) < FMath::Abs(Log(Mid) - Midway) ? i : Mid;
+        }
+        if (FMath::Max(Log(0) - Log(Mid), Log(Mid) - Log(Last)) > FMath::Loge(8.0))
+        {
+            return;
+        }
+        Lods.RemoveAt(Mid + 1, Last - Mid - 1);
+        Lods.RemoveAt(1, Mid - 1);
+    }
+
+    /**
+     * The coarsest level stands back until the element is small, and the one before
+     * it until middle distance, so near leaves and needles keep their shape.
+     */
+    void HoldCoarseLevelsBack(TArray<FTelperionMeshLod>& Lods)
+    {
+        const int32 Last = Lods.Num() - 1;
+        if (Last == 1)
+        {
+            Lods[1].ScreenSize = FMath::Clamp(Lods[1].ScreenSize, 0.005f, 0.16f);
+        }
+        else if (Last > 1)
+        {
+            FTelperionMeshLod& Before = Lods[Last - 1];
+            Before.ScreenSize = FMath::Clamp(Before.ScreenSize, 0.02f, 0.38f);
+            Lods[Last].ScreenSize = FMath::Clamp(
+                Lods[Last].ScreenSize, 0.005f, FMath::Min(Before.ScreenSize * 0.65f, 0.16f));
+        }
+    }
+}
+
+uint64 FTelperionElementSource::Key() const
+{
+    uint64 Out = HashCombine64(0x54656c706572696fULL, MaterialHash);
+    Out = HashCombine64(Out, View.vertex_count);
+    Out = HashCombine64(Out, View.index_count);
+    Out = HashCombine64(Out, Levels.level_count);
+    Out = HashCombine64(Out, Levels.total_index_count);
+    Out = HashCombine64(Out, (Frames ? 1u : 0u) | (Pivots ? 2u : 0u));
+    Out = HashFloat(Out, LodPixelError);
+    Out = HashFloat(Out, StalkReachCm);
+    for (uint32 c = 0u; c < 3u && View.vertex_count > 0u; ++c)
+    {
+        Out = HashFloat(Out, View.positions[c]);
+        Out = HashFloat(Out, View.positions[3u * (View.vertex_count - 1u) + c]);
+    }
+    return Out == 0u ? 1u : Out;
+}
+
+float FTelperionElementSource::RadiusM() const
+{
+    FBox Box(ForceInit);
+    for (uint32 i = 0u; i < View.vertex_count; ++i)
+    {
+        Box += TelperionCoords::PositionToUE(View.positions + 3u * i);
+    }
+    return FMath::Max(static_cast<float>(Box.GetExtent().Size()) * TelperionCoords::CmToMeters, 0.02f);
+}
+
+TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source)
+{
+    TArray<FTelperionMeshLod> Lods;
+    if (Source.View.vertex_count == 0u || Source.View.index_count < 3u)
+    {
+        return Lods;
+    }
+    const FElementVertices Verts(Source);
+    const TelperionElementLodView& Levels = Source.Levels;
+    const float RadiusM = Source.RadiusM();
+    float CoarsestDeviationM = 0.008f;
+    float PrevScreenSize = 100.0f;
+    // A level is due where its deviation spans the pixel budget: a mesh's screen size
+    // is measured by its bounding sphere, per instance (InstancedStaticMesh.cpp).
+    for (uint32 l = 0u; l < Levels.level_count && Lods.Num() < MAX_STATIC_MESH_LODS; ++l)
+    {
+        const TelperionElementLod& Level = Levels.levels[l];
+        const bool bCoarser = Lods.Num() > 0;
+        if (Level.index_count < 3u || Level.index_offset + Level.index_count > Levels.total_index_count ||
+            (bCoarser && !(Level.deviation_m <= RadiusM * 2.5f)))
+        {
+            continue;
+        }
+        float ScreenSize = 100.0f;
+        if (bCoarser)
+        {
+            CoarsestDeviationM = FMath::Max(Level.deviation_m, 1e-4f);
+            ScreenSize = FMath::Clamp(ScreenSizeAt(RadiusM, CoarsestDeviationM, PixelBudget(Source)),
+                0.005f, FMath::Min(PrevScreenSize * 0.85f, 2.0f));
+        }
+        FTelperionMeshLod Lod;
+        if (BuildLevel(Source, Verts, Levels.indices + Level.index_offset, Level.index_count, ScreenSize, Lod))
+        {
+            PrevScreenSize = bCoarser ? ScreenSize : PrevScreenSize;
+            Lods.Add(MoveTemp(Lod));
+        }
+    }
+    if (Lods.Num() == 0)
+    {
+        FTelperionMeshLod Lod;
+        if (!BuildLevel(Source, Verts, Source.View.indices, Source.View.index_count, 100.0f, Lod))
+        {
+            return Lods;
+        }
+        Lods.Add(MoveTemp(Lod));
+    }
+    AppendBladeQuads(Source, CoarsestDeviationM, Lods);
+    KeepThree(Lods);
+    HoldCoarseLevelsBack(Lods);
+    return Lods;
+}
+
+FTelperionMeshDraft DraftElement(const FTelperionElementSource& Source, const TArray<FTelperionMeshLod>& Lods)
+{
+    FTelperionMeshOptions Options;
+    Options.SlotName = FName(TEXT("TelperionOrganSlot0"));
+    Options.NumUVChannels = Source.Frames ? (Source.Pivots ? 5 : 3) : 1;
+    Options.RayTracingMaxTriangles = 12;
+    if (Source.Frames && Lods.Num() > 0)
+    {
+        FBox Box(ForceInit);
+        for (const FStaticMeshBuildVertex& V : Lods[0].Vertices)
+        {
+            Box += FVector(V.Position);
+        }
+        Options.BoundsPadCm = FMath::Max(static_cast<float>(Box.GetExtent().Size()) * 0.35f, 1.0f);
+    }
+    Options.BoundsPadCm = FMath::Max(Options.BoundsPadCm, Source.StalkReachCm);
+    return FTelperionMeshDraft(Lods, Options);
+}
+
+uint64 RachisKey(const FTelperionElementSource& Organ, const TelperionStalkParams& Stalks, float ThickestSeatM)
+{
+    uint64 Out = HashCombine64(Organ.View.vertex_count, Organ.Levels.total_index_count);
+    Out = HashFloat(Out, Stalks.rachis_m);
+    Out = HashFloat(Out, Stalks.droop);
+    Out = HashFloat(Out, ThickestSeatM);
+    return Out == 0u ? 1u : Out;
+}
+
+FTelperionMeshDraft DraftRachis(
+    const FTelperionElementSource& Organ, const TelperionStalkParams& Stalks, float ThickestSeatM)
+{
+    const FElementVertices Verts(Organ);
+    // The farthest a chord of the ribbon's 2nd to 4th level stands off the axis, as shares of its length.
+    const float Chord = FMath::Max(Stalks.rachis_m * FMath::Abs(Stalks.droop), 1e-6f);
+    const float LengthM = Stalks.rachis_m;
+    const float Due[] = {
+        100.0f,
+        ScreenSizeAt(LengthM, FMath::Max(2.0f * ThickestSeatM, 1e-6f), 3.0f),
+        ScreenSizeAt(LengthM, 0.057f * Chord, 0.5f),
+        ScreenSizeAt(LengthM, 0.17f * Chord, 0.5f),
+    };
+    TArray<FTelperionMeshLod> Lods;
+    float ScreenSize = 100.0f;
+    for (uint32 l = 0u; l < Organ.Levels.level_count && Lods.Num() < UE_ARRAY_COUNT(Due); ++l)
+    {
+        const TelperionElementLod& Level = Organ.Levels.levels[l];
+        if (Level.deviation_m < RachisDeviation)
+        {
+            continue;
+        }
+        ScreenSize = FMath::Min(Due[Lods.Num()], ScreenSize * 0.95f);
+        FTelperionMeshLod Lod;
+        if (BuildLevel(Organ, Verts, Organ.Levels.indices + Level.index_offset, Level.index_count, ScreenSize, Lod))
+        {
+            Lods.Add(MoveTemp(Lod));
+        }
+    }
+    FTelperionMeshOptions Options;
+    Options.SlotName = FName(TEXT("TelperionOrganSlot0"));
+    Options.UnfoldedRadiusCm = LengthM * TelperionCoords::MetersToCm;
+    return FTelperionMeshDraft(Lods, Options);
+}

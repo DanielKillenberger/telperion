@@ -16,6 +16,11 @@ class UMaterialInstanceDynamic;
 class UStaticMesh;
 class UTexture2D;
 class ATelperionTreeActor;
+class FTelperionYearBuild;
+struct FTelperionDraftSettings;
+struct FTelperionTreeDraft;
+struct FTelperionYear;
+struct FTelperionYearRequest;
 
 USTRUCT(BlueprintType)
 struct TELPERIONRUNTIME_API FTelperionStrikeOutcome
@@ -62,6 +67,8 @@ public:
     virtual void BeginPlay() override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
     virtual void PostLoad() override;
+    virtual void OnRegister() override;
+    virtual void OnUnregister() override;
 #if WITH_EDITOR
     virtual void PreSave(FObjectPreSaveContext SaveContext) override;
 #endif
@@ -272,13 +279,32 @@ public:
     /** InitializeEmptySession from a Family JSON document, at its own seed when InSeedOverride is negative. */
     bool InitializeEmptySessionFromJson(const FString& FamilyJson, int32 InSeedOverride, int32 InMaxAgeYears);
 
-    /** Sets competing neighbor crowns / obstacles on the live growth session. */
+    /** Sets competing neighbor crowns / obstacles on the live growth session.
+     *  While StepGrowthYearAsync builds, they are kept for the years after that one. */
     bool SetGrowthObstacles(const TArray<TelperionObstacle>& Obstacles);
 
     /** Advances the growth session by Years without rebuilding render geometry yet. */
     bool StepGrowthYearOnly(int32 Years, int32* OutCommittedAge = nullptr);
 
-    /** Queries the current tree crown summary in local Telperion coordinates (meters). */
+    /**
+     * Grows Years and builds the tree on a worker thread, while the current tree stays drawn, moving and
+     * cuttable. Years 0 builds the session's own year, as FinalizeGrowthMesh does. TickComponent commits the
+     * tree when it is ready; a component that does not tick calls CommitGrowthBuild itself. One build runs at
+     * a time: false while one does, or without a session. docs/unreal-plugin.md lists what each call does meanwhile.
+     */
+    UFUNCTION(BlueprintCallable, Category = "Telperion|Growth")
+    bool StepGrowthYearAsync(int32 Years = 1, bool bFastGrowthStep = false);
+
+    /** Whether a StepGrowthYearAsync tree is still to be committed. */
+    UFUNCTION(BlueprintPure, Category = "Telperion|Growth")
+    bool IsGrowthBuildRunning() const { return YearBuild.IsValid(); }
+
+    /** Shows the tree StepGrowthYearAsync built, if it is ready, or once it is when bWait is set. True when one was shown. */
+    UFUNCTION(BlueprintCallable, Category = "Telperion|Growth")
+    bool CommitGrowthBuild(bool bWait = false);
+
+    /** Queries the current tree crown summary in local Telperion coordinates (meters).
+     *  While StepGrowthYearAsync builds, the summary of the tree it started from. */
     bool GetCrownSummary(TelperionCrownSummary& OutSummary) const;
 
     /** Rebuilds render geometry and wind solver from the current growth session.
@@ -312,8 +338,12 @@ public:
     UPrimitiveComponent* GetActiveWoodComponent() const;
     UInstancedStaticMeshComponent* GetLeafInstancesComponent() const { return LeafInstances; }
     UInstancedStaticMeshComponent* GetFlowerInstancesComponent() const { return FlowerInstances; }
-    UStaticMeshComponent* GetLeafRtProxyComponent() const { return FoliageRtProxyComponent; }
-    UStaticMesh* GetLeafRtProxyMesh() const { return GeneratedLeafRtProxyMesh; }
+    /** The stalks several flowers share; null until a tree has some. */
+    UInstancedStaticMeshComponent* GetRachisInstancesComponent() const { return RachisInstances; }
+    /** The crown's ray-traced shadow, the leaves that stay on longest first. */
+    TArray<UStaticMeshComponent*> GetLeafShadowPieces() const;
+    UStaticMeshComponent* GetLeafRtProxyComponent() const;
+    UStaticMesh* GetLeafRtProxyMesh() const;
     const TArray<TObjectPtr<UCapsuleComponent>>& GetLimbCapsules() const { return LimbCapsules; }
 
     /** Returns LOD0 Section 0 MaterialIndex for the active leaf/flower static mesh (-1 if unbound). */
@@ -336,23 +366,41 @@ public:
 
 private:
     void EnsureRenderSubcomponents();
+    UInstancedStaticMeshComponent* MakeFoliageInstances(const TCHAR* Name);
+    UStaticMeshComponent* MakeShadowPiece();
+
+    // Growing and building a tree (TelperionTreeComponentGrowth.cpp).
     bool RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge);
-    bool RebuildMeshAndSolver(bool bPreserveDamage = true, bool bFastGrowthStep = false);
-    void PopulateVisualComponentsFromMesh(bool bFastGrowthStep = false,
-        struct FTelperionGrowthTransition* Transition = nullptr);
+    FTelperionYearRequest YearRequest(int32 Years, bool bFastGrowthStep) const;
+    bool RebuildMeshAndSolver(int32 Years = 0, bool bFastGrowthStep = false);
+    void CommitYear(FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep);
+    void AbandonGrowthBuild();
+    bool ReadSeasonState();
+    TSharedPtr<FTelperionYearBuild> YearBuild;
+    /** Answers SetSeason while the build holds the session: a season is the parameters' alone. */
+    FTelperionSession SeasonSession;
+    TOptional<TArray<TelperionObstacle>> HeldObstacles;
+    TOptional<TelperionCrownSummary> CrownAtLaunch;
+
+    // Putting a drafted tree on screen (TelperionTreeComponentCommit.cpp).
+    FTelperionDraftSettings DraftSettings(bool bFastGrowthStep) const;
+    void RedrawMesh();
+    void CommitDraft(FTelperionTreeDraft&& Draft, bool bFastGrowthStep, bool bAnimated);
+    bool ReadMeshMaterials(FTelperionTreeDraft& Draft);
+    void CommitWood(FTelperionTreeDraft& Draft);
+    void CommitElements(FTelperionTreeDraft& Draft);
+    void CommitFoliage(FTelperionTreeDraft& Draft);
+    void CommitShadowPieces(FTelperionTreeDraft& Draft);
+    void ApplyShadowPieceVisibility();
+    /** The tree on screen: its rest geometry, and the keys of the element meshes it is drawn with. */
+    TSharedPtr<FTelperionTreeDraft> Drawn;
+
     uint32 MeshAge = 0;
     bool bGrowthTransitionActive = false;
     float GrowthFold = 0.f;
     int32 GrowthLeafIndex = INDEX_NONE;
     int32 GrowthBarkIndex = INDEX_NONE;
-    void BuildElementStaticMeshes(const TelperionElementView& LeafView, const TelperionElementView& OrganView);
-    UStaticMesh* CreateRuntimeStaticMesh(
-        const TelperionElementView& View,
-        const FName& MeshName,
-        const float* Frames = nullptr,
-        const float* Pivots = nullptr,
-        const TelperionElementLodView* LodView = nullptr);
-    void RebuildLimbCapsules(const TelperionColliderView& Colliders);
+    void RebuildLimbCapsules();
     void ApplySeasonalMaterialState();
     void ApplyWpoDistanceSettings();
 
@@ -387,6 +435,9 @@ private:
     TObjectPtr<UInstancedStaticMeshComponent> FlowerInstances = nullptr;
 
     UPROPERTY(Transient)
+    TObjectPtr<UInstancedStaticMeshComponent> RachisInstances = nullptr;
+
+    UPROPERTY(Transient)
     TArray<TObjectPtr<UCapsuleComponent>> LimbCapsules;
 
     UPROPERTY(Transient)
@@ -396,17 +447,16 @@ private:
     TObjectPtr<UStaticMesh> GeneratedFlowerMesh = nullptr;
 
     UPROPERTY(Transient)
-    TObjectPtr<UStaticMeshComponent> FoliageRtProxyComponent = nullptr;
+    TObjectPtr<UStaticMesh> GeneratedRachisMesh = nullptr;
 
     UPROPERTY(Transient)
-    TObjectPtr<UStaticMesh> GeneratedLeafRtProxyMesh = nullptr;
+    TArray<TObjectPtr<UStaticMeshComponent>> ShadowPieces;
 
-    uint64 CachedLeafElementKey = 0u;
-    uint64 CachedFlowerElementKey = 0u;
+    /** The colouring clock at which each shadow piece in use hides; one entry per piece. */
+    TArray<float> ShadowPieceHidesAt;
+
     bool bStaticWoodActive = false;
     bool bHasPendingCustomContacts = false;
-    int32 LastUploadedTwigSlotCount = -1;
-    bool bStaticTwigRowsUploaded = false;
     TelperionSeasonState CachedSeasonState{};
     bool bHasCachedSeasonState = false;
     bool bMaterialParamsDirty = true;
@@ -433,6 +483,10 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UTexture2D> LimbPoseTexture = nullptr;
 
+    /** The pose the last frame was drawn with: where a motion vector starts. */
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> LimbPoseTexturePrev = nullptr;
+
     int32 LimbPoseTextureWidth = 0;
 
     UPROPERTY(Transient)
@@ -451,7 +505,6 @@ private:
     TWeakObjectPtr<UMaterialInterface> LeafMIDSource;
     TWeakObjectPtr<UMaterialInterface> FlowerMIDSource;
     TWeakObjectPtr<UMaterialInterface> LeafRtMIDSource;
-    FLinearColor CachedLeafColor = FLinearColor(0.14f, 0.28f, 0.07f, 1.0f);
     FLinearColor CachedFlowerColor = FLinearColor(0.95f, 0.80f, 0.85f, 1.0f);
     TelperionProceduralPbrInfo CachedPbrInfo{};
     bool bHasCachedPbrInfo = false;
@@ -462,6 +515,7 @@ private:
     float LeafPoseParams[4]{};
     float Shedding[4][4]{};
     float InnerBark[4]{};
+    TelperionStalkParams StalkParams{};
     bool bHasCachedUnifiedMaterial = false;
 
     UPROPERTY(Transient)
@@ -475,8 +529,6 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UTexture2D> CachedLeafAtlasB = nullptr;
-
-    float CachedLeafAlphaCoverage = 1.0f;
 
     // Native RAII FFI handles.
     FTelperionSession Session;
@@ -494,7 +546,7 @@ private:
 
     TArray<FSavedLimbDamage> SnapshotIntactDamage() const;
     void RestoreSavedDamage(const TArray<FSavedLimbDamage>& Saved);
-    bool PassesCutPartition(uint32 LimbId, const float PosT[3]) const;
+    void BreakAgain(const TArray<TelperionFractureEvent>& Events);
 
     // Optional subset of active limbs & cut plane (for detached pieces).
     TSet<uint32> IncludedLimbs;
@@ -504,21 +556,6 @@ private:
     FVector CutPartitionPointT = FVector::ZeroVector;
     FVector CutPartitionNormalT = FVector::UpVector;
 
-    // Cached rest geometry for fast per-frame CPU pose deformation.
-    struct FRestWoodVertex
-    {
-        float Pos[3];
-        float Normal[3];
-        uint32 LimbId;
-    };
-    struct FRestFoliageItem
-    {
-        float Pivot[3];
-        FTransform RestUETransform;
-        uint32 LimbId;
-        float SeasonRandomOrOpening = 0.0f;
-        bool bIsFlower;
-    };
     struct FCapsuleRef
     {
         float A[3];
@@ -529,19 +566,6 @@ private:
         FQuat LastRotUE = FQuat::Identity;
     };
 
-    TArray<FRestWoodVertex> RestWoodVertices;
-    FBox RestWoodBounds = FBox(ForceInit);
-    TArray<FVector> DeformedWoodPositions;
-    TArray<FVector> DeformedWoodNormals;
-    TArray<FVector2D> WoodUV0;
-    TArray<FVector2D> WoodUV1;
-    TArray<FVector2D> WoodUV2;
-    TArray<FLinearColor> WoodColors;
-    TArray<FProcMeshTangent> WoodTangents;
-    TArray<int32> WoodIndices;
-
-    TArray<FRestFoliageItem> RestLeaves;
-    TArray<FRestFoliageItem> RestFlowers;
     TArray<FTransform> ScratchLeafTransforms;
     TArray<FTransform> ScratchFlowerTransforms;
     TArray<FCapsuleRef> CapsuleRefs;
@@ -561,14 +585,28 @@ private:
     TArray<FLiveCollider, TInlineAllocator<8>> PreviousColliders;
     TArray<TelperionContact> ActorContacts;
     TArray<FOverlapResult> ActorOverlaps;
-    float BladeReachCm = 0;
-    int32 LastLiveCount = -1;
     void BeginLiveContacts();
     void AddLiveCollider(const TelperionContact& Contact, float RadiusMeters, int64 Source);
     FVector ClearPivot(const FVector& Point) const;
 
+    // The limb pose texture and last frame's (TelperionTreeComponentPose.cpp).
     struct FPoseUpload;
-    TArray<TSharedPtr<FPoseUpload, ESPMode::ThreadSafe>> PoseUploads;
+    using FPosePtr = TSharedPtr<FPoseUpload, ESPMode::ThreadSafe>;
+    FPosePtr FreePoseUpload();
+    void SendPose(UTexture2D* Texture, const FPosePtr& Pose, const FPosePtr& Held);
+    void KeepLastFramesPose();
+    void ForgetPoses();
+    void BindPoseCounts();
+    TArray<FPosePtr> PoseUploads;
+    /** What LimbPoseTexture and LimbPoseTexturePrev hold. */
+    FPosePtr DrawnPose;
+    FPosePtr LastFramesPose;
+    /** The frame LastFramesPose was last brought up to, and the last whose poses have no past. */
+    uint64 PoseFrame = 0u;
+    uint64 SeedFrame = 0u;
+    FDelegateHandle BeginFrameHandle;
+    /** The twig slots and colliders bound for this frame's pose and last frame's. */
+    FIntVector4 BoundPoseCounts = FIntVector4(-1, -1, -1, -1);
     float ActiveContactTimer = 0.0f;
     uint32 ContactTickCounter = 0u;
     bool bActorContactsCleared = false;

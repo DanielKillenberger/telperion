@@ -10,6 +10,7 @@
 #include "ShaderCore.h"
 #include "TelperionDefaultMaterials.h"
 #include "TelperionTreeComponent.h"
+#include "TelperionYearBuild.h"
 #include "UObject/Package.h"
 #if WITH_EDITOR
 #include "AssetRegistry/IAssetRegistry.h"
@@ -137,6 +138,7 @@ void FTelperionRuntimeModule::ShutdownModule()
         ModifyCookHandle.Reset();
     }
 #endif
+    FTelperionYearBuild::WaitForAll();
     FTelperionDefaultMaterials::Shutdown();
     if (LibraryHandle != nullptr)
     {
