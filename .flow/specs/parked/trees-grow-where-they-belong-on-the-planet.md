@@ -15,7 +15,8 @@ The file is parked because this is a prototype on a branch, so no unattended run
 
 - A place has height, `relief_at` (mountains or plains, waves of 33 km and more), `arid_at` (dryness, with a belt at a middle latitude), `rockiness` (waves of 8 and 16 m) and `snow_on` (height / 3200 m plus a term towards the poles; more than 1 is all white).
 - There is no temperature, rainfall, soil or water. Slope and the direction it faces follow from the ground's shape.
-- Our presets of real species: European beech, Oregon white oak, Norway spruce, Scots pine, silver birch, Japanese maple, weeping willow, Yoshino cherry, date palm. The online library holds 201 species. No species carries climate data today.
+- Our presets of real species: European beech, Oregon white oak, Norway spruce, Scots pine, silver birch, Japanese maple, weeping willow, Yoshino cherry, date palm. No species carries climate data today.
+- The public library holds 11 trees, the official presets (checked 22 Dec 2026; an earlier version of this file wrongly said 201). A further 200 species exist only as unpublished local files made for the film. Many are shrubs or herbs, and their botanical quality is unchecked.
 
 ## Design (host)
 
@@ -34,7 +35,7 @@ The file is parked because this is a prototype on a branch, so no unattended run
 - **R3** Maps of the planet, of one mountain range and of one square kilometre that show what grows where, with density. An altitude profile up one mountain shows the order of belts, the tree line and bare ground.
 - **R4** A check against the real world that was not used for tuning: the same rule fed with real climate values of at least ten known places gives the forest that really grows there, within our species. Misses are listed.
 - **R5** One square kilometre as a list of trees (place, species, seed, age), with the time it takes, ready for the renderer, and the same list on every run.
-- **R6** The gaps: which climates of the planet have no fitting species among our presets, and which species of the library would fill them.
+- **R6** The gaps: which climates of the planet have no fitting species among our presets, and which wild trees among the 200 local species would fill them, marked as unchecked.
 
 ## Boundaries
 
@@ -47,6 +48,7 @@ The file is parked because this is a prototype on a branch, so no unattended run
 
 - Owner, 22 Dec 2026: start.
 - Host: mote's ground is not changed.
+- Host, 22 Dec 2026: the 200 local species files stay out of the repository.
 
 ## Open Questions
 
