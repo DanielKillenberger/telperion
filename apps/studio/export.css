@@ -291,6 +291,7 @@ dialog.export-dialog::backdrop {
 }
 
 .export-status-box {
+  flex-shrink: 0;
   padding: 11px 13px;
   border-radius: 12px;
   background: #080f1066;
