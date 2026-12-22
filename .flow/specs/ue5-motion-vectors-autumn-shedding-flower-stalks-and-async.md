@@ -59,6 +59,7 @@ Phase 0's report has the measurements and repros: `/home/daniel/Videos/telperion
 - Host, 22 Dec 2026, later: R8's 30 fps does not block the pull request. Master's own hinge moved between 22.8 and 32.5 fps in one day, so a miss of one or two frames cannot be judged on this desk. Every beat is reported as measured with its spread, and any beat under 30 or behind master is listed in the pull request's Open section. One last benchmark pass, no repeat.
 - Host, 22 Dec 2026: the 0.12 mm flower stalks stay as the core sets them. The host takes their width to the owner.
 - Builder, 22 Dec 2026: a shadow piece leaves the scene by its `bCastHiddenShadow` and `bAffectIndirectLightingWhileHidden` flags. Its visible flag does nothing, because a piece is never drawn and Unreal keeps a hidden primitive in the scene while either of those is on.
+- Host, 22 Dec 2026: `wind::tests::laurelin_wind_step_and_lazy_map_budget` in the core crate is fixed in this pull request, although the crate is outside its boundaries, because it turned hosted `core 3/4` red here and on master and a red master blocks the 0.6.0 publish. It held 80 ms and 1 ms of wall-clock time on a shared runner. It now judges the map and the step against work of a known size timed beside them. The limit is not raised, the test is not ignored, and only the test changes.
 - The staging patch is proven but was written for a film. It is rewritten to the repository's code rules, without its command-line switch.
 
 ## Open Questions
