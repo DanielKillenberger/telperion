@@ -670,8 +670,8 @@ int main() {
     CHECK(telperion_wind_set_body_motion(ground_only, &static_tilted) == TELPERION_OK, "ground_only tilt");
 
     // Select the lowest underside primary bough (most-negative local X tip -> pointing into
-    // the ground in the felled frame) and the most compliant upper-crown secondary branch (strongest
-    // rotational + linear whip leverage on ground slam).
+    // the ground in the felled frame) and the upper-crown secondary branch the ground slam should
+    // bend furthest past what its own weight already does, which is what the whip check measures.
     uint32_t underside_bough = TELPERION_LIMB_NONE;
     TelperionLimbInfo underside_info{};
     float lowest_tip_x = 1e9f;
@@ -692,26 +692,33 @@ int main() {
     impact_motion.angular_accel_local[2] = -24.0f;
     uint32_t whip_bough = TELPERION_LIMB_NONE;
     TelperionLimbInfo whip_info{};
-    float best_whip_leverage = -1e9f;
+    float best_whip = -1e9f;
     for (uint32_t i = 1; i < felled_limb_count; ++i) {
         if (i == underside_bough) continue;
         TelperionLimbInfo info{};
         CHECK(telperion_wind_limb_info(ground_only, i, &info) == TELPERION_OK, "limb info for upper whip");
         if (info.order != 2u || info.length < 0.8f) continue;
         // The solver applies acceleration at the midpoint and scales
-        // secondary-limb compliance by L/r. Rank by transverse load,
-        // including angular acceleration and centripetal acceleration.
+        // secondary-limb compliance by L/r. The slam's load includes
+        // angular and centripetal acceleration; the standing load is
+        // gravity's shift from upright (world down is local -X).
         const float x = info.pivot[0] + info.dir[0] * info.length * 0.5f;
         const float y = info.pivot[1] + info.dir[1] * info.length * 0.5f;
         const float alpha = impact_motion.angular_accel_local[2];
         const float omega = impact_motion.angular_vel_local[2];
         const float ax = impact_motion.linear_accel_local[0] - alpha * y - omega * omega * x;
         const float ay = alpha * x - omega * omega * y;
-        const float dot = ax * info.dir[0] + ay * info.dir[1];
-        const float perp = std::sqrt(std::fmax(0.0f, ax * ax + ay * ay - dot * dot));
-        const float leverage = info.length / info.radius * perp;
-        if (leverage > best_whip_leverage) {
-            best_whip_leverage = leverage;
+        // A bend eases into its limit, half of it at L/r * load = 1100, so a
+        // bough that already sags has less left to whip.
+        const auto bend_share = [&info](float fx, float fy) {
+            const float dot = fx * info.dir[0] + fy * info.dir[1];
+            const float perp = std::sqrt(std::fmax(0.0f, fx * fx + fy * fy - dot * dot));
+            const float load = info.length / info.radius * perp;
+            return load / (load + 1100.0f);
+        };
+        const float whip = bend_share(-9.81f - ax, 9.81f - ay) - bend_share(-9.81f, 9.81f);
+        if (whip > best_whip) {
+            best_whip = whip;
             whip_bough = i;
             whip_info = info;
         }

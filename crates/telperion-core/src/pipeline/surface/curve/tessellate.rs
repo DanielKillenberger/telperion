@@ -29,12 +29,47 @@ pub struct Viewer {
 }
 
 impl Viewer {
-    /// Pixels a metre spans at `point`'s depth.
+    /// The least share of its distance to the eye a depth counts as: a
+    /// cluster the view touches is built whole, and its wood beside or behind
+    /// the eye has no depth to be built for. Nothing in view is that shallow:
+    /// the share is the frustum's corner's, or half where the view is
+    /// narrower, since stout wood shows from outside it.
+    pub fn depth_share(&self) -> f64 {
+        let Some(planes) = self.planes else {
+            return 0.5;
+        };
+        // A side plane's normal leans to the axis by the angle it opens.
+        let opens = |[x, y, z, _]: [f64; 4]| {
+            let sine = Vec3::new(x, y, z).dot(self.forward);
+            sine * sine / (1.0 - sine * sine)
+        };
+        let corner = 1.0 + opens(planes[0]) + opens(planes[2]);
+        corner.sqrt().recip().min(0.5)
+    }
+
+    /// Pixels a metre spans at `point`'s depth, `depth_share` at least.
     pub fn pixels_at(&self, point: Vec3) -> f64 {
         if self.orthographic {
             return self.pixels_per_metre;
         }
-        self.pixels_per_metre / (point - self.eye).dot(self.forward).max(self.near)
+        let v = point - self.eye;
+        let depth = v.dot(self.forward).max(self.depth_share() * v.length());
+        self.pixels_per_metre / depth.max(self.near)
+    }
+
+    /// At least the pixels a metre spans anywhere between `a` and `b`: no
+    /// depth there is less than the nearer end's, nor than `depth_share` of
+    /// the distance at which the stretch passes the eye.
+    fn pixels_along(&self, a: Vec3, b: Vec3) -> f64 {
+        if self.orthographic {
+            return self.pixels_per_metre;
+        }
+        let (from, chord) = (a - self.eye, b - a);
+        let ahead = from.dot(self.forward).min((b - self.eye).dot(self.forward));
+        let t = -from.dot(chord) / chord.length_squared().max(1e-12);
+        let passes = (from + chord * t.clamp(0.0, 1.0)).length();
+        let depth = ahead.max(self.depth_share() * passes);
+        self.pixels_per_metre / depth.max(self.near)
     }
 
     /// The direction from the eye towards `point`.
