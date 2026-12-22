@@ -18,6 +18,8 @@ import {
 import type { Family } from "telperion/presets";
 import { ndcOf, type EnvironmentPick, type Preview, type Ray } from "./environment";
 
+import { frameFree, mix, reach, widest, type Insets } from "./free-frame";
+export type { Insets } from "./free-frame";
 import { eyeOf, orbitOf, pan, push, scale, turn, type Orbit } from "./orbit";
 
 /* ------------------------------------------------------------------ *
@@ -110,6 +112,11 @@ export interface Stage extends Pick<Renderer,
   playback(): CyclePlayback | null;
   /** Hands the light's time back to the page's own clock. */
   useAutomaticTime(): void;
+  /** Says how far controls lie over the canvas from each edge, so the
+   *  subject is framed in the part they leave; null for none at all. The
+   *  picture glides there unless it is the first said, or `glide` is false.
+   *  `orbit` and `look` stay the hand's own. Returns what was said before. */
+  setFree(insets: Insets | null, glide?: boolean): Insets | null;
   /** Moves the eye in (negative) or out by wheel notches, for a screen
    *  with no wheel. */
   zoom(notches: number): void;
@@ -177,6 +184,12 @@ export interface StageOptions {
  *  lines or pages depending on the device; a notch is about a line. */
 const WHEEL_NOTCH = 53;
 
+/** How long the picture takes to a new free part, in milliseconds. */
+const GLIDE_MS = 320;
+const OPEN: Insets = { top: 0, right: 0, bottom: 0, left: 0 };
+const same = (a: Insets, b: Insets) =>
+  a.top === b.top && a.right === b.right && a.bottom === b.bottom && a.left === b.left;
+
 export async function createStage(
   canvas: HTMLCanvasElement,
   options: StageOptions,
@@ -207,6 +220,11 @@ export async function createStage(
   let side: Pick<Orbit, "yaw" | "elevation"> | null = null;
   /* The tool that takes a plain press from the camera, where one is set. */
   let tool: Tool | null = null;
+  /* The part of the canvas the controls leave free (`free-frame.ts`): what
+     was asked for, and where the picture is on its way there. */
+  let free: Insets | null = null;
+  let glide: { from: Insets; since: number | null } | null = null;
+  let shown: Insets = OPEN;
   /* The held clock, or null on the page's own. `anchor` is the wall time
      the seconds were last advanced at, and null whenever elapsed time must
      not count: after a pause, a seek, a resume, or a hidden page. */
@@ -231,6 +249,7 @@ export async function createStage(
     let keepGoing = false;
     try {
       advance(now);
+      if (glide !== null) slide(now);
       if (clock !== null && clock.sent !== clock.seconds) {
         renderer.setTime(clock.seconds);
         clock.sent = clock.seconds;
@@ -238,7 +257,8 @@ export async function createStage(
       }
       flush();
       // A running clock asks for the next frame even when this one was calm.
-      keepGoing = renderer.frame() || clock?.playing === true;
+      // So does a picture still gliding to its new frame.
+      keepGoing = renderer.frame() || clock?.playing === true || glide !== null;
     } catch (error) {
       failCaptures(error);
       options.onError(String(error));
@@ -264,12 +284,30 @@ export async function createStage(
     handle = requestAnimationFrame(tick);
   };
 
-  const look = (next: Orbit): void => {
-    orbit = next;
-    renderer.setCamera({ position: eyeOf(next), target: next.target });
-    if (!drag) release();
+  /** The hand's orbit as the renderer is given it. */
+  const standing = (): Orbit | null => orbit && free
+    ? frameFree(orbit, shown, canvas.clientWidth, canvas.clientHeight)
+    : orbit;
+  const stand = (): void => {
+    const at = standing();
+    if (at === null) return;
+    renderer.setCamera({ position: eyeOf(at), target: at.target });
     guide();
     schedule();
+  };
+  const slide = (now: number): void => {
+    if (glide === null || free === null) return;
+    glide.since ??= now;
+    const t = Math.min(1, Math.max(0, now - glide.since) / GLIDE_MS);
+    shown = mix(glide.from, free, 1 - (1 - t) ** 3);
+    if (t === 1) glide = null;
+    stand();
+  };
+
+  const look = (next: Orbit): void => {
+    orbit = next;
+    if (!drag) release();
+    stand();
   };
   /** A hand moved the camera: the opening pose is no longer the pose. */
   const move = (next: Orbit): void => {
@@ -282,7 +320,13 @@ export async function createStage(
   const pose = (): boolean => {
     const hero = renderer.hero();
     if (hero === null) return false;
-    look({ ...orbitOf(hero.position, hero.target), ...(paired ? null : side) });
+    const next = { ...orbitOf(hero.position, hero.target), ...(paired ? null : side) };
+    // Nothing but the pose itself says how wide a pair is, or a leaf at all.
+    const [width, height] = [canvas.clientWidth, canvas.clientHeight];
+    const most = widest(next, width, height);
+    const size = paired ? { ...most, up: Math.max(...pair.map(tree => reach(tree, next).up)) }
+      : bounds && !leaf ? reach(bounds, next) : most;
+    look({ ...next, fitted: { ...size, width, height } });
     opening = paired;
     return true;
   };
@@ -292,6 +336,7 @@ export async function createStage(
 
   renderer = await createRenderer(canvas, () => {
     if (opening) pose();
+    else if (free) stand();
     guide();
     schedule();
   });
@@ -311,6 +356,7 @@ export async function createStage(
   };
 
   let bounds: Submitted["bounds"] | undefined;
+  let pair: Submitted["bounds"][] = [];
   let enabled = false;
   let stroke: Stroke | undefined;
   let pending = false;
@@ -335,7 +381,10 @@ export async function createStage(
     const nearer = was.apart > 1 && now.apart > 1 ? scale(orbit, was.apart / now.apart) : orbit;
     move(pan(nearer, now.x - was.x, now.y - was.y));
   };
-  const camera = () => orbit && lens(orbit, canvas.getBoundingClientRect(), canvas.width / canvas.height);
+  const camera = () => {
+    const at = standing();
+    return at && lens(at, canvas.getBoundingClientRect(), canvas.width / canvas.height);
+  };
   const guide = () => {
     if (!stroke || !bounds) return;
     const state = drag?.kind === "push" ? "pressing" : "preview";
@@ -534,13 +583,14 @@ export async function createStage(
       // The brush presses one tree; it lets go before a second stands beside it.
       release();
       renderer.setColliders?.(null);
-      const pair = renderer.setPair(first, second);
+      const up = renderer.setPair(first, second);
+      pair = [up.first.bounds, up.second.bounds];
       // A capture asked of the single tree must not resolve with the pair in it.
       failCaptures(Error("capture-unavailable"));
       if (!paired) before = orbit;
       paired = true;
       pose();
-      return pair;
+      return up;
     },
     setTime: (seconds) => {
       if (!Number.isFinite(seconds)) throw new Error(`presentation time wants finite seconds, not ${seconds}`);
@@ -561,6 +611,17 @@ export async function createStage(
       clock = null;
       renderer.useAutomaticTime();
       schedule();
+    },
+    setFree: (insets, glides = true) => {
+      const was = free;
+      const from = shown;
+      free = insets;
+      glide = null;
+      if (insets === null) shown = OPEN;
+      else if (was === null || !glides || orbit === null) shown = insets;
+      else if (!same(was, insets) || !same(from, insets)) glide = { from, since: null };
+      stand();
+      return was;
     },
     zoom: (notches) => {
       if (orbit !== null) move(push(orbit, notches));

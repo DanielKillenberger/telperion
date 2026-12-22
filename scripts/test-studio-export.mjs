@@ -595,6 +595,7 @@ export async function createStage(canvas, options) {
     frameIfWaiting() {},
     waiting() { return false; },
     frameNext() {},
+    setFree() {},
     capture() { return Promise.reject(new Error('capture-unavailable')); },
     stats() { return { drawCalls: 4, triangles: 12000, woodCounted: false, instances: 28400 }; },
     timing() { return Promise.resolve({}); },
@@ -626,8 +627,15 @@ export async function createStage(canvas, options) {
     if (uiErrors.length > 0) {
       throw Error(`${vp.name}: Studio startup failed: ${uiErrors.join('; ')}`);
     }
-    await uiPage.waitForSelector('button.export-open:not([disabled])');
-    await uiPage.waitForSelector('button.colliders-pill:not([disabled])');
+    // On a phone a control stands in a sheet; this opens the sheet that holds it.
+    const reach = async (sheet, selector) => {
+      if (vp.name === 'mobile' && !(await uiPage.isVisible(selector))) {
+        await uiPage.click(sheet === 'Menu' ? 'button[aria-label="Menu"]' : `.phone-buttons button:has-text("${sheet}")`);
+      }
+      await uiPage.waitForSelector(`${selector}:not([disabled])`);
+      await uiPage.evaluate(() => Promise.all((document.querySelector('.sheet')?.getAnimations() ?? []).map((a) => a.finished)));
+    };
+    await uiPage.waitForSelector(vp.name === 'mobile' ? '.phone-bar' : '.dock');
 
     // Verify dormant before clicking either control
     const beforeDiag = await uiPage.evaluate(() => window.telperionExportDiagnostics);
@@ -636,7 +644,7 @@ export async function createStage(canvas, options) {
     }
 
     // Check stage layout: no horizontal overflow, header buttons & canvas pills do not overlap
-    const stageLayout = await uiPage.evaluate(() => {
+    const measure = () => uiPage.evaluate(() => {
       const overflowX = document.documentElement.scrollWidth > window.innerWidth;
       const rect = (sel) => {
         const el = document.querySelector(sel);
@@ -646,7 +654,7 @@ export async function createStage(canvas, options) {
       };
       const overlaps = (a, b) =>
         Boolean(a && b && a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y);
-      const header = rect('.gd header');
+      const header = rect('.gd header, .phone-top');
       const exportBtn = rect('button.export-open');
       const twoTreesBtn = rect('button.pair-open');
       const navOverflow = Boolean(
@@ -657,7 +665,7 @@ export async function createStage(canvas, options) {
       );
       const pokeModes = rect('.poke-modes');
       const collidersBtn = rect('button.colliders-pill');
-      const dock = rect('.dock');
+      const dock = rect('.dock, .phone-bar');
       return {
         overflowX,
         navOverflow,
@@ -674,6 +682,18 @@ export async function createStage(canvas, options) {
         collidersInsideViewport: Boolean(collidersBtn && collidersBtn.right <= window.innerWidth && collidersBtn.x >= 0),
       };
     });
+    await reach('Menu', 'button.export-open');
+    const menuLayout = await measure();
+    await reach('View', 'button.colliders-pill');
+    const viewLayout = await measure();
+    const stageLayout = {
+      ...viewLayout,
+      overflowX: menuLayout.overflowX || viewLayout.overflowX,
+      exportBtn: menuLayout.exportBtn,
+      twoTreesBtn: menuLayout.twoTreesBtn,
+      exportOverlapsTwoTrees: menuLayout.exportOverlapsTwoTrees,
+      exportInsideViewport: menuLayout.exportInsideViewport,
+    };
     if (stageLayout.overflowX) throw Error(`${vp.name}: horizontal overflow on stage`);
     if (stageLayout.navOverflow) {
       throw Error(`${vp.name}: header nav item overflows header card (${JSON.stringify(stageLayout.header)} vs ${JSON.stringify({ twoTreesBtn: stageLayout.twoTreesBtn, exportBtn: stageLayout.exportBtn })})`);
@@ -688,11 +708,12 @@ export async function createStage(canvas, options) {
 
     // On mobile, verify Push branches hint (initial + reframe) stays strictly below the header
     if (vp.name === 'mobile') {
+      await reach('Motion', '.poke-modes button:nth-of-type(2)');
       await uiPage.click('.poke-modes button:nth-of-type(2)');
       await uiPage.waitForSelector('.poke-hint');
       const checkPokeHint = async (expectedLabel) => {
         const check = await uiPage.evaluate(() => {
-          const header = document.querySelector('.gd header')?.getBoundingClientRect();
+          const header = document.querySelector('.phone-top')?.getBoundingClientRect();
           const hint = document.querySelector('.poke-hint')?.getBoundingClientRect();
           const text = document.querySelector('.poke-hint')?.textContent ?? '';
           return {
@@ -722,16 +743,19 @@ export async function createStage(canvas, options) {
         );
         await checkPokeHint('Reframe the tree');
       }
+      await reach('Motion', '.poke-modes button:nth-of-type(1)');
       await uiPage.click('.poke-modes button:nth-of-type(1)');
     }
 
     // Toggle Colliders ON -> wait for real Wasm fit readout
+    await reach('View', 'button.colliders-pill');
     await uiPage.click('button.colliders-pill');
     await uiPage.waitForSelector('.colliders-readout .colliders-label');
     const readoutText = await uiPage.locator('.colliders-readout').innerText();
     await uiPage.screenshot({ path: join(outDir, `${vp.name}-colliders.png`) });
 
     // Open Export .glb dialog -> wait for real Wasm preparation summary
+    await reach('Menu', 'button.export-open');
     await uiPage.click('button.export-open');
     await uiPage.waitForSelector('dialog.export-dialog[open]');
     await uiPage.waitForSelector('.export-summary');
@@ -797,6 +821,7 @@ export async function createStage(canvas, options) {
     }
 
     // Turn Colliders OFF -> releases overlay resources
+    await reach('View', 'button.colliders-pill');
     await uiPage.click('button.colliders-pill');
     const afterOff = await uiPage.evaluate(() => ({
       pressed: document.querySelector('button.colliders-pill')?.getAttribute('aria-pressed'),

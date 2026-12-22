@@ -5,6 +5,7 @@
 
 import type { ColliderOverlayData, DiagnosticMode, Point, View } from "@telperion/render";
 import { toFamily } from "@telperion/render/family";
+import type { Insets } from "@telperion/render/rust-stage";
 import { difference } from "@telperion/render/look";
 import type { Orbit } from "@telperion/render/orbit";
 import type { GrowerParams } from "@telperion/render/params";
@@ -39,6 +40,7 @@ export interface ThumbnailStage {
   orbit(): Orbit | null;
   look(orbit: Orbit): void;
   frame(): void;
+  setFree?(insets: Insets | null, glide?: boolean): Insets | null;
   setView(view: View): void;
   figure?(): boolean;
   setFigure?(visible: boolean): void;
@@ -297,6 +299,7 @@ export async function captureStageThumbnail(
 
   const savedOrbit = stage.orbit();
   const savedFigure = stage.figure ? stage.figure() : true;
+  let free: Insets | null = null;
   let viewArmed = false;
   let cameraArmed = false;
   let diagArmed = false;
@@ -318,6 +321,8 @@ export async function captureStageThumbnail(
       figureArmed = true;
       stage.setFigure(false);
     }
+    // The crop is the canvas's centre, so the tree stands there for the shot.
+    free = stage.setFree?.(null) ?? null;
     // Arm camera restoration BEFORE any view or framing call because leaving
     // leaf view implicitly frames and `stage.frame()` mutates orbit before GPU upload.
     cameraArmed = true;
@@ -351,6 +356,7 @@ export async function captureStageThumbnail(
   } finally {
     if (viewArmed) safely(() => stage.setView(currentView));
     if (cameraArmed && savedOrbit) safely(() => stage.look(savedOrbit));
+    if (free) safely(() => stage.setFree?.(free, false));
     if (figureArmed && stage.setFigure) safely(() => stage.setFigure!(savedFigure));
     if (collidersArmed && stage.setColliders) safely(() => stage.setColliders!(colliders));
     if (diagArmed && stage.setDiagnosticMode) safely(() => stage.setDiagnosticMode!(diagnosticMode));
