@@ -21,6 +21,7 @@ struct float3x3 {
     float3 operator[](int i) const { return column[i]; }
 };
 static float lerp(float a, float b, float t) { return a + (b - a) * t; }
+static float3 lerp(float3 a, float3 b, float t) { return a + (b - a) * t; }
 static float max(float a, double b) { return std::max(a, float(b)); }
 
 namespace wgsl {

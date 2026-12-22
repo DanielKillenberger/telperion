@@ -497,7 +497,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x3e86596a2fa84333,
         0xa0e6d1761f1af1ff,
         0x24c1bb707f06a099,
-        0xbcb63b30919b2e6e,
+        0xfdc7dc38829e9e97,
         0x77731be704bbebaa,
     ),
     (
@@ -505,7 +505,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0xbb2e2e78e79f9e7a,
         0x30b41667d16998a3,
         0xe8bdc2b96d183d09,
-        0x3c534ab8c2bb8ce1,
+        0x29c74c55fca770ca,
         0xcc53fd827df11594,
     ),
     (
@@ -513,7 +513,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x358c443c9430cbbb,
         0x4cd24501b59b9bd2,
         0xf33dbe3207a7d744,
-        0xb9c958208ff3e1e7,
+        0xba530450cef46e12,
         0x514755f2ebebb844,
     ),
 ];

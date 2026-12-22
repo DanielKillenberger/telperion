@@ -2,12 +2,6 @@
 // coordinate is its kind, then its ring times `STALK_SIDES` plus its side.
 const STALK_SIDES: u32 = 6u;
 const STALK_SEGMENTS: f32 = 8.0;
-// The calyx a pedicel ends in, its rings past the stalk's own: how far each
-// stands back from the flower's base and how wide, both in the stalk's
-// radii, and how far its face turns toward the flower.
-const CALYX_RING: u32 = 9u;
-const CALYX = array<vec3<f32>, 6>(vec3f(15.0, 1.0, 0.0), vec3f(11.0, 2.3, 0.0),
-    vec3f(5.0, 3.0, 0.0), vec3f(0.0, 2.8, 0.0), vec3f(0.0, 2.8, 1.0), vec3f(0.0, 0.0, 1.0));
 const STALK_TAU: f32 = 6.283185307179586;
 
 // Where a stalk vertex stands and which way its surface faces.
@@ -47,14 +41,24 @@ fn rachis_vertex(seat: vec3<f32>, heading: vec3<f32>, radius: f32, ring: u32, si
 }
 
 // How far along the pedicel `ring` stands, how wide it is in the stalk's
-// radii and how far its face turns toward the flower.
+// radii and how far its face turns toward the flower. The rings past the
+// stalk's own are its calyx's: each stands so many radii back from the
+// flower's base, and the last two close it.
 fn pedicel_ring(ring: u32) -> vec3<f32> {
-    if ring < CALYX_RING {
+    if ring <= u32(STALK_SEGMENTS) {
         return vec3f(f32(ring) / STALK_SEGMENTS, 1.0, 0.0);
     }
-    let calyx = CALYX[min(ring - CALYX_RING, 5u)];
-    let back = min(calyx.x * u.stalk.z, u.stalk.w);
-    return vec3f(1.0 - back / max(u.stalk.w, 1e-9), calyx.yz);
+    var back = 0.0;
+    var wide = 2.8;
+    switch ring {
+        case 9u: { back = 15.0; wide = 1.0; }
+        case 10u: { back = 11.0; wide = 2.3; }
+        case 11u: { back = 5.0; wide = 3.0; }
+        case 14u: { wide = 0.0; }
+        default: {}
+    }
+    let along = 1.0 - min(back * u.stalk.z, u.stalk.w) / max(u.stalk.w, 1e-9);
+    return vec3f(along, wide, select(0.0, 1.0, ring > 12u));
 }
 
 // A pedicel vertex at `ring`, `side` under the floret whose base and frame

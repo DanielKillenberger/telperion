@@ -228,8 +228,8 @@ it("develops ripe skin in the same Three.js instanced flower and shadow draw", a
   expect(flowers!.customDepthMaterial).toBeDefined();
   expect(flowers!.customDistanceMaterial).toBeDefined();
   tree.dispose();
-  // Every organ whole, on terminal clusters: nothing develops, so the petals keep their instance colour.
-  Object.assign(family.bloom, { axillaryShare: 0, lateralFlowering: 0, pedicelVariation: 0, seasonAdvance: 0, fruitSet: 0 });
+  // On the shoots' tips and all alike, nothing develops: the petals keep their instance colour.
+  Object.assign(family.bloom, { flowering: 1, axillaryShare: 0, lateralFlowering: 0, pedicelVariation: 0, seasonAdvance: 0, fruitSet: 0 });
   const base = buildThreeTree(engine.build(family, { foliage: true }), family);
   family.bloom.fruitSet = 0.0001;
   const trace = buildThreeTree(engine.build(family, { foliage: true }), family);

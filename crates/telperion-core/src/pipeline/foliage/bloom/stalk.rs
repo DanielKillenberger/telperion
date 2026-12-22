@@ -4,11 +4,12 @@
 //! stalk runs between ends the floret's transforms never move (its seat on
 //! the rachis or the wood, and the floret's base), at a width in metres
 //! the floret's size never touches. So every stalk vertex stands within
-//! `TINY` of the element's origin, on its own section's shape so that its
-//! triangles keep an area, where no bound, sphere or deviation of the
-//! floret reads it; its surface coordinate names it instead: `x` its kind,
-//! `y` its ring along the stalk times `SIDES` plus its side. The organ's
-//! vertex stage lays it from the instance (`foliage.wgsl`).
+//! ten `TINY` of the element's origin, on its own section's shape, its rings
+//! one apart so that its triangles keep an area and a normal, where no bound,
+//! sphere or deviation of the floret reads it; its surface coordinate names
+//! it instead: `x` its kind, `y` its ring along the stalk times `SIDES` plus
+//! its side. The organ's vertex stage lays it from the instance
+//! (`foliage.wgsl`).
 //!
 //! A floret's pedicel is in each of its levels. The rachis is drawn by its
 //! own instance alone, so its levels stand in front of the floret's, at
@@ -36,15 +37,16 @@ pub const SIDES: u32 = 6;
 pub const RINGS: u32 = 9;
 /// The calyx's rings, named after the stalk's own.
 const CALYX: std::ops::Range<u32> = RINGS..RINGS + 6;
-/// The calyx's width in stalks' (`stalk.wgsl`'s `CALYX`). A cherry's is 3 mm
-/// round on a stalk of 1 mm.
+/// The calyx's width in stalks' (`stalk.wgsl`'s `pedicel_ring`). A cherry's
+/// is 3 mm round on a stalk of 1 mm.
 pub const CUP: f64 = 3.0;
 /// The surface coordinate's `x` on a pedicel's vertex, a rachis tube's and
 /// a rachis ribbon's (two sides, its edges).
 pub const PEDICEL: f32 = -1.0;
 pub const RACHIS: f32 = -2.0;
 pub const RIBBON: f32 = -3.0;
-/// The size a stalk's vertices stand at in the element, in metres.
+/// The radius and the step between rings a stalk's vertices stand at in the
+/// element, in metres.
 const TINY: f64 = 1e-6;
 /// The coarsest rachis level's deviation, and each finer one's a tenth of
 /// the one before: past any a floret's size on screen meets, so selection
@@ -119,11 +121,10 @@ pub(super) fn append(e: &mut Element, curved: bool) -> Stalks {
 fn tube(e: &mut Element, (kind, sides): (f32, u32), rings: &[u32]) -> Vec<u32> {
     let first = e.positions.len() as u32;
     let every = if sides == 2 { 1 } else { SIDES / sides };
-    for ring in rings {
+    for (along, ring) in rings.iter().enumerate() {
         for side in (0..sides).map(|s| s * every) {
             let (sin, cos) = (TAU * f64::from(side) / f64::from(SIDES)).sin_cos_fixed();
-            let along = f64::from(*ring) / f64::from(RINGS - 1);
-            e.positions.push(Vec3::new(cos, along, sin) * TINY);
+            e.positions.push(Vec3::new(cos, along as f64, sin) * TINY);
             e.coords.extend([kind, (ring * SIDES + side) as f32]);
         }
     }

@@ -389,7 +389,7 @@ fn a_rachis_stands_at_each_flowering_tip() {
     assert!(none(&p, Some(p.opens + 0.5)), "no floret, no rachis");
 }
 
-/// fn-253: the element's stalks stand within two micrometres of its origin,
+/// fn-253: the element's stalks stand within ten micrometres of its origin,
 /// named by their coordinate, so no bound of the floret reads them; every
 /// floret level draws the pedicel, and the rachis's ribbons and tube are
 /// levels of their own in front of them, coarsest first.
@@ -397,7 +397,7 @@ fn a_rachis_stands_at_each_flowering_tip() {
 fn the_stalks_stand_at_the_origin_in_their_levels() {
     let e = element(&raceme()).unwrap();
     let first = e.positions.len() - STALKS;
-    assert!(e.positions[first..].iter().all(|v| v.length() < 2.1e-6));
+    assert!(e.positions[first..].iter().all(|v| v.length() < 1e-5));
     let kinds: Vec<f32> = e.coords[2 * first..].iter().step_by(2).copied().collect();
     let pedicel = PEDICELS;
     assert!(kinds[..pedicel].iter().all(|k| *k == PEDICEL));

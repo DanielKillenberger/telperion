@@ -90,6 +90,7 @@
     "stamens": 2,
     "stamenLength": 0.006,
     "stamenWidth": 0.00024,
+    "pedicelWidth": 0.00024,
     "corollaFusion": 0.49,
     "bilateralSymmetry": 1,
     "lowerLipScale": 0.72

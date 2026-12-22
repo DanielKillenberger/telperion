@@ -180,7 +180,8 @@ export function hydrate<T extends GrowerParams["family"]>(family: T): T {
   if (bloom.lowerLipScale === undefined) bloom.lowerLipScale = 0;
   if (bloom.oldWoodFlowering === undefined) bloom.oldWoodFlowering = 0;
   bloom.lateralFlowering ??= 0;
-  bloom.pedicelWidth ??= 0.0004;
+  // A stalk was as thick as a stamen before it had a width of its own.
+  bloom.pedicelWidth ??= bloom.stamenWidth ?? 0.0004;
   bloom.pedicelVariation ??= 0;
   bloom.spreadVariation ??= 0;
   if (bloom.fruitSet === undefined) bloom.fruitSet = 0;
