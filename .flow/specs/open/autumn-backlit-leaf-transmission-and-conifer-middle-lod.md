@@ -43,7 +43,7 @@ This is PR A of Wave 1. PR B, the Unreal plugin work, runs at the same time in `
 
 ## Decision Context
 
-- Owner, 22 Dec 2026: fix the Phase 0 engine and plugin bugs first, then shoot the film; two parallel PRs with no shared file; this one built on GF-Codex `gpt-6.3-astra` and reviewed on Main Claude `claude-opus-5-6`.
+- Owner, 22 Dec 2026: fix the Phase 0 engine and plugin bugs first, then shoot the film; two parallel PRs with no shared file; this one built on Main Claude `claude-opus-5-6` and reviewed on GF-Codex `gpt-6.3-astra` (the operator reversed the two roles the same day; the spec first had Astra building and Opus reviewing).
 - Host: the existing `leaf_season` is called at the two shaders' use sites. If that is enough, `material_math.wgsl` and the `.ush` do not change at all, which is the preferred outcome. PR B writes the same formula in the Unreal graph.
 - Host: the canopy bounce takes the seasonal colour too, because it is light that came through leaves of the same crown.
 - Host: spring's young tint applies to transmission as it does to reflection. It is the same call.
