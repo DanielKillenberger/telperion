@@ -2,7 +2,7 @@ use super::*;
 
 /// The triangles a flower of five petals takes at each level, its stalk
 /// with it, coarsest first.
-const FIVE: [usize; 4] = [5 * 4 + 6, 5 * 12 + 18, 5 * 56 + 72, 5 * 120 + 72];
+const FIVE: [usize; 4] = [5 * 4 + 6, 5 * 12 + 18, 5 * 30 + 72, 5 * 120 + 72];
 
 fn yoshino(petal_notch: f64) -> BloomParams {
     BloomParams {

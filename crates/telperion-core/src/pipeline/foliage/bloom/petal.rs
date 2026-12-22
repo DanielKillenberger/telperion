@@ -1,8 +1,8 @@
 //! A petal: the leaf blade its rows describe, laid as one curved sheet. The
 //! cup is a smooth section, the margin turns in short chords and the notch is
-//! cut into the middle of a rounded end. Every level is the same sheet with columns and rows
-//! left out, so they share its corners, and a level's deviation is the
-//! farthest a corner it leaves out stands off its triangles.
+//! cut into the middle of a rounded end. Every level is the same sheet with
+//! columns and rows left out, so they share its corners, and a level's
+//! deviation is the farthest a corner it leaves out stands off its triangles.
 use super::super::{
     element::ElementParams,
     levels::distance_to_triangle,
@@ -19,14 +19,19 @@ const SIDE: f64 = 5. / 6.;
 /// The half width of the notch, as a share of the petal's own at the end of
 /// its sides: a column of the sheet, so its corner is kept.
 const CLEFT: f64 = 2. / ACROSS as f64;
-/// What each level keeps of the sheet, coarsest first: one column in how
-/// many, one row in how many, how round its stalk is and how many times the
-/// fruit's skin is halved.
-const LEVELS: [(usize, usize, Round, usize); 4] = [
-    (2, 8, Round::Bare, 2),
-    (2, 4, Round::Cup, 1),
-    (1, 2, Round::Whole, 0),
-    (1, 1, Round::Whole, 0),
+/// What each level keeps of the sheet, coarsest first: its columns, its rows,
+/// how round its stalk is and how many times the fruit's skin is halved. The
+/// notch's two columns come first, then the shoulders'.
+const LEVELS: [(&[usize], &[usize], Round, usize); 4] = [
+    (&[0, 3, 4, 5, 8], &[8], Round::Bare, 2),
+    (&[0, 3, 4, 5, 8], &[5, 8], Round::Cup, 1),
+    (&[0, 1, 3, 4, 5, 7, 8], &[3, 6, 8], Round::Whole, 0),
+    (
+        &[0, 1, 2, 3, 4, 5, 6, 7, ACROSS],
+        &[1, 2, 3, 4, 5, 6, 7, ALONG],
+        Round::Whole,
+        0,
+    ),
 ];
 
 pub(super) struct Petal {
@@ -95,17 +100,17 @@ pub(super) fn sheet(p: &ElementParams, notch: f64) -> Petal {
     }
 }
 
-/// The triangles of the sheet that keeps one column in `columns` and one row
-/// in `rows`, fanned from its base to the first row.
-fn triangles(columns: usize, rows: usize) -> Vec<u32> {
+/// The triangles of the sheet that keeps `columns` and `rows`, fanned from
+/// its base to the first row.
+fn triangles(columns: &[usize], rows: &[usize]) -> Vec<u32> {
     let at = |row: usize, column: usize| (1 + (row - 1) * (ACROSS + 1) + column) as u32;
     let mut out = Vec::new();
-    for left in (0..ACROSS).step_by(columns) {
-        let right = left + columns;
-        out.extend([0, at(rows, right), at(rows, left)]);
-        for row in (rows..ALONG).step_by(rows) {
-            let (a, b) = (at(row, left), at(row, right));
-            let (d, e) = (at(row + rows, left), at(row + rows, right));
+    for side in columns.windows(2) {
+        let (left, right) = (side[0], side[1]);
+        out.extend([0, at(rows[0], right), at(rows[0], left)]);
+        for step in rows.windows(2) {
+            let (a, b) = (at(step[0], left), at(step[0], right));
+            let (d, e) = (at(step[1], left), at(step[1], right));
             out.extend([a, b, e, a, e, d]);
         }
     }
