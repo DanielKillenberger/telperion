@@ -3102,6 +3102,24 @@
     "reason": "Oblique proxy planes cover the top silhouette and half the side projection. Only the representation changes."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/spray_sparse.rs",
+    "site": ". min ( SPIKES )",
+    "classification": "algorithm",
+    "reason": "How many of the shoot's needles its sparse level draws as spikes. A level for distance; every needle stays in the finer levels."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray_sparse.rs",
+    "site": ". min ( SPIKES )",
+    "classification": "algorithm",
+    "reason": "The spikes' triangles, for the same needles the sparse level draws. A level for distance; every needle stays in the finer levels."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray_sparse.rs",
+    "site": "for _ in 0 . . 20 {",
+    "classification": "algorithm",
+    "reason": "20-step bisection of the spikes' width between nothing and the shoot's own diagonal."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". max ( 0 . 75 * sh . bearer_radius )",
     "classification": "numeric",
