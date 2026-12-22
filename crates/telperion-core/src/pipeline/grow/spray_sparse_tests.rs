@@ -1,0 +1,189 @@
+//! The sparse level of a conifer shoot, between its needle clusters and its
+//! far card: every shipped shoot that gets one keeps the bands the levels
+//! beside it are held to, and nothing else a tree draws has moved.
+
+use super::spray::{build_composite_spray, element_optical_area, SHOOTLET_TARGET_AREA};
+use super::spray_lod_tests::{
+    conifer_element, fine_aabb, level_optical_area, projected_silhouette_and_twig_cover, VIEWS,
+};
+use crate::pipeline::foliage::{build_element, Element};
+use crate::presets::{Preset, CATALOGUE};
+
+const CARD: usize = 6;
+const MOST: usize = 64;
+
+fn triangles(e: &Element, level: usize) -> usize {
+    e.levels[level].indices.len() / 3
+}
+
+fn corners(e: &Element, level: usize) -> impl Iterator<Item = usize> + '_ {
+    let drawn = &e.levels[level].indices;
+    e.level_indices[drawn.start as usize..drawn.end as usize]
+        .iter()
+        .map(|&i| i as usize)
+}
+
+/// Whether `e` is a composite shoot: its coarsest level is the far card.
+fn shoot(e: &Element) -> bool {
+    e.levels.len() >= 4 && triangles(e, 0) == CARD
+}
+
+/// The level after a shoot's card, where it is small enough to be the sparse
+/// one.
+fn sparse(e: &Element) -> Option<usize> {
+    (shoot(e) && triangles(e, 1) <= MOST).then_some(1)
+}
+
+fn shipped() -> impl Iterator<Item = (&'static str, Element)> {
+    CATALOGUE
+        .iter()
+        .map(|&(_, id, ..)| (id, conifer_element(Preset::from_id(id).unwrap())))
+}
+
+#[test]
+fn every_shipped_conifer_gains_a_level_that_keeps_its_area_and_outline() {
+    let mut gained = Vec::new();
+    for (id, e) in shipped().filter(|(_, e)| shoot(e)) {
+        let level = sparse(&e).unwrap_or_else(|| {
+            let sizes: Vec<_> = (0..e.levels.len()).map(|l| triangles(&e, l)).collect();
+            panic!("{id}: no level between the card and the clusters, {sizes:?} triangles")
+        });
+        gained.push(id);
+        let count = triangles(&e, level);
+        assert!((36..=MOST).contains(&count), "{id}: {count} triangles");
+        let steps: Vec<_> = e.levels.iter().map(|l| l.deviation).collect();
+        assert!(
+            steps.windows(2).all(|w| w[0] > w[1]),
+            "{id}: deviations {steps:?} do not fall"
+        );
+        let (lo, hi) = fine_aabb(&e);
+        for p in corners(&e, level).map(|i| e.positions[i]) {
+            let inside = p.x >= lo.x && p.y >= lo.y && p.z >= lo.z;
+            let inside = inside && p.x <= hi.x && p.y <= hi.y && p.z <= hi.z;
+            assert!(inside, "{id}: {p:?} is outside the shoot's own box");
+        }
+        let fine = e.levels.len() - 1;
+        let area = level_optical_area(&e, level) / level_optical_area(&e, fine);
+        println!("{id}: {count} triangles, area {area:.3}");
+        assert!((0.85..=1.25).contains(&area), "{id}: area {area:.3}");
+        for (view, axis) in VIEWS {
+            let [card, own, whole] =
+                [0, level, fine].map(|l| projected_silhouette_and_twig_cover(&e, l, axis, 0.0015));
+            let (outline, step) = (own.0 / whole.0, card.0 / own.0);
+            println!(
+                "  {view}: outline {outline:.3}, card over it {step:.3}, twig {:.3} of {:.3}",
+                own.1, whole.1
+            );
+            assert!(
+                (0.80..=1.25).contains(&outline),
+                "{id} {view}: outline {outline:.3}"
+            );
+            assert!(
+                (0.80..=1.35).contains(&step),
+                "{id} {view}: the card is {step:.3} of it"
+            );
+            assert!(
+                own.1 >= 0.9 * whole.1,
+                "{id} {view}: bare twig {:.3}",
+                own.1
+            );
+        }
+    }
+    assert_eq!(gained, ["norway-spruce", "scots-pine"]);
+}
+
+/// The clusters of a shoot too short for many needles are small already, and
+/// their shoot keeps its four levels.
+#[test]
+fn a_shoot_whose_clusters_are_small_gains_no_level() {
+    let f = Preset::NorwaySpruce.parameters();
+    let base = build_element(f.element).unwrap();
+    let area = element_optical_area(&base);
+    let mut met = [false; 2];
+    for reach in [1.0, 0.3, 0.2, 0.15, 0.1, 0.05] {
+        let mut traits = f.traits.to_traits();
+        traits.twig_reach_m *= reach;
+        let target = SHOOTLET_TARGET_AREA;
+        let built = build_composite_spray(
+            base.clone(),
+            target,
+            &traits,
+            &f.element,
+            0.,
+            Some(area),
+            0.,
+            0.,
+        );
+        let e = built.unwrap().0;
+        let clusters = triangles(&e, e.levels.len() - 3);
+        println!(
+            "reach {reach}: {} levels, clusters {clusters}",
+            e.levels.len()
+        );
+        assert_eq!(
+            e.levels.len(),
+            if clusters > MOST { 5 } else { 4 },
+            "reach {reach}: clusters of {clusters} triangles"
+        );
+        met[usize::from(clusters > MOST)] = true;
+    }
+    assert_eq!(met, [true; 2], "the walk met one side only");
+}
+
+/// FNV-1a, the pattern the identity pins already hash with.
+fn fnv(bytes: impl IntoIterator<Item = u8>) -> u64 {
+    bytes.into_iter().fold(14695981039346656037, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(1099511628211)
+    })
+}
+
+/// What each level but the sparse one draws: its deviation, then every
+/// corner's position and blade coordinates. An element without a sparse
+/// level is hashed store by store as well, so not even an index may move.
+fn drawn(e: &Element) -> u64 {
+    let point = |i: usize| {
+        let p = e.positions[i];
+        let place = [p.x, p.y, p.z].into_iter().flat_map(f64::to_le_bytes);
+        let coords = e.coords.get(2 * i..2 * i + 2).unwrap_or_default();
+        place.chain(coords.iter().flat_map(|c| c.to_le_bytes()))
+    };
+    let kept = (0..e.levels.len()).filter(|l| Some(*l) != sparse(e));
+    let levels = kept.flat_map(|l| {
+        let deviation = e.levels[l].deviation.to_le_bytes();
+        deviation.into_iter().chain(corners(e, l).flat_map(point))
+    });
+    let stores = (!shoot(e)).then(|| {
+        let ranges = e
+            .levels
+            .iter()
+            .flat_map(|l| [l.indices.start, l.indices.end]);
+        let indices = e.indices.iter().chain(&e.level_indices).copied();
+        let words = indices.chain(ranges).flat_map(u32::to_le_bytes);
+        (0..e.positions.len()).flat_map(point).chain(words)
+    });
+    fnv(levels.chain(stores.into_iter().flatten()))
+}
+
+/// Recorded on `0d84a6a88`, before the sparse level: a shoot's other levels
+/// and every broadleaf element are the bytes they were. A change meant to
+/// move a leaf records its row again.
+const BEFORE: [(&str, u64); 12] = [
+    ("ordinary", 0x24fa_4d52_e68a_a84f),
+    ("oregon-white-oak", 0xbbed_a792_6b32_cdc4),
+    ("norway-spruce", 0x4e8f_7b75_24ef_41fd),
+    ("scots-pine", 0xd901_0a38_225e_f975),
+    ("japanese-maple", 0xaa7c_6213_b21c_cd8c),
+    ("european-beech", 0x1b07_e4cf_b113_9c03),
+    ("silver-birch", 0x9128_0a3b_d0b5_9df2),
+    ("weeping-willow", 0x0547_9c22_7baf_1ef3),
+    ("date-palm", 0x95fd_eb82_4348_fec0),
+    ("yoshino-cherry", 0x4121_b84c_99d2_d0fc),
+    ("telperion", 0x2b36_7231_63be_7a76),
+    ("laurelin", 0xc270_0853_f001_7d9c),
+];
+
+#[test]
+fn the_sparse_level_moves_nothing_else_a_tree_draws() {
+    let now: Vec<_> = shipped().map(|(id, e)| (id, drawn(&e))).collect();
+    assert_eq!(now, BEFORE);
+}
