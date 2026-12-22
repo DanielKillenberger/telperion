@@ -15,7 +15,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 const screens = {
   390: { width: 390, height: 844 }, 375: { width: 375, height: 812 },
   320: { width: 320, height: 568 }, side: { width: 844, height: 390 },
-  low: { width: 667, height: 375 },
+  low: { width: 667, height: 375 }, short: { width: 320, height: 480 },
 };
 
 /** What a hand and an eye would find wrong with what is on screen now. */
@@ -131,7 +131,7 @@ try {
 
     // The notch and the home bar, upright and on its side.
     const cdp = await context.newCDPSession(page);
-    const insets = viewport.height > 500 ? { top: 47, bottom: 34 } : { left: 47, right: 47, bottom: 21 };
+    const insets = viewport.height > viewport.width ? { top: 47, bottom: 34 } : { left: 47, right: 47, bottom: 21 };
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
     await look('notch');
     const { top = 0, left = 0, right = 0, bottom = 0 } = insets;
@@ -148,7 +148,7 @@ try {
       assert.equal(await sheet.evaluate(el => el === document.activeElement), true, `${name} takes the focus`);
       await look(name.toLowerCase());
       const { height } = await sheet.boundingBox();
-      if (viewport.height > 500) assert(height <= 0.45 * viewport.height, `${name} is ${height} px tall`);
+      if (viewport.height > viewport.width) assert(height <= 0.45 * viewport.height, `${name} is ${height} px tall`);
       if (name === 'Light') await tap(name);
       else if (name === 'View') {
         const head = await sheet.getByRole('heading').boundingBox();
@@ -208,7 +208,7 @@ try {
     await page.goto(url + '/');
     await page.locator('.phone-bar').waitFor();
     if (gpu) await rested();
-    const keyboard = Math.round(viewport.height * (viewport.height > 500 ? 0.4 : 0.52));
+    const keyboard = Math.round(viewport.height * (viewport.height > viewport.width ? 0.4 : 0.52));
     const type = up => page.evaluate(by => {
       Object.defineProperty(visualViewport, 'height', { configurable: true, value: innerHeight - by });
       visualViewport.dispatchEvent(new Event('resize'));
@@ -223,7 +223,7 @@ try {
       const top = await page.locator('.phone-foot').boundingBox();
       const head = await page.locator('.phone-top').boundingBox();
       assert(await page.locator(field).isVisible(), `${size}: ${field} is gone once the keyboard is up`);
-      if (viewport.height > 500) assert(top.y >= head.y + head.height - 1, `${size}: ${field} pushes the bar into the top row`);
+      if (viewport.height > viewport.width) assert(top.y >= head.y + head.height - 1, `${size}: ${field} pushes the bar into the top row`);
       await page.locator(field).blur();
       await type(0);
     }
