@@ -105,16 +105,40 @@ def shrinks_only(base: str) -> list[str]:
     return errors
 
 
-def stale(listed: dict[str, dict]) -> tuple[list[str], dict[str, set[str]]]:
+def listed_targets(listing: dict) -> list[str]:
+    """The target triples resolved by nextest/Cargo for this run."""
+    meta = listing.get("rust-build-meta") or {}
+    platforms = meta.get("platforms") or {}
+    targets = [
+        t["platform"]["triple"]
+        for t in (platforms.get("targets") or [])
+        if isinstance(t, dict) and (t.get("platform") or {}).get("triple")
+    ]
+    if targets:
+        return targets
+    tp = [
+        t["triple"]
+        for t in (meta.get("target-platforms") or [])
+        if isinstance(t, dict) and t.get("triple")
+    ]
+    if tp:
+        return tp
+    host = ((platforms.get("host") or {}).get("platform") or {}).get("triple")
+    return [host] if host else []
+
+
+def stale(listed: dict[str, dict]) -> tuple[list[str], dict[str, set[str]], list[str]]:
     """Allowlisted tests the gate no longer runs and any workspace package no
-    suite would run, with each package's tests as its JUnit report names them."""
+    suite would run, with each package's tests as its JUnit report names them
+    and the target triples resolved by nextest/Cargo."""
     out = subprocess.run(nextest("list", "--message-format", "json"), cwd=ROOT,
                          capture_output=True, text=True, check=True).stdout
+    listing = json.loads(out)
     runs = set()
     errors = []
     expected: dict[str, set[str]] = {}
     covered = {package for packages in RUST.values() for package in packages}
-    for suite in json.loads(out)["rust-suites"].values():
+    for suite in listing["rust-suites"].values():
         binary = suite["binary-name"]
         package = suite["package-name"]
         if package not in covered:
@@ -124,7 +148,11 @@ def stale(listed: dict[str, dict]) -> tuple[list[str], dict[str, set[str]]]:
                 runs.add(f"{binary} {name}")
                 expected.setdefault(package, set()).add(f"{suite['binary-id']} {name}")
     errors = sorted(set(errors))
-    return errors + [f"{name}: stale, the gate runs no such test" for name in listed if name not in runs], expected
+    return (
+        errors + [f"{name}: stale, the gate runs no such test" for name in listed if name not in runs],
+        expected,
+        listed_targets(listing),
+    )
 
 
 RUSTDOC_RUNS = {"", "rust", "should_panic", "no_run", "compile_fail"}
@@ -297,27 +325,6 @@ def write_receipt(suite: str, key: str) -> None:
 ENFORCED_TARGET = "x86_64-unknown-linux-gnu"
 
 
-def effective_target() -> str:
-    """The Rust target triple Cargo will execute tests for."""
-    target = os.environ.get("CARGO_BUILD_TARGET", "").strip()
-    if target:
-        return target
-    try:
-        out = subprocess.run(["rustc", "-vV"], capture_output=True, text=True)
-        if out.returncode == 0:
-            for line in out.stdout.splitlines():
-                if line.startswith("host:"):
-                    return line.split(":", 1)[1].strip()
-    except OSError:
-        pass
-    return f"{platform.system()} {platform.machine()}"
-
-
-def memory_limit_enforced(target: str | None = None) -> bool:
-    """Whether Cargo invokes `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER` for `target`."""
-    return (target if target is not None else effective_target()) == ENFORCED_TARGET
-
-
 def recorded_env() -> dict[str, str]:
     env = dict(os.environ)
     env["CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER"] = os.path.join(ROOT, "scripts", "gate_test.py")
@@ -428,16 +435,17 @@ def main() -> int:
         if missing:
             print(missing, file=sys.stderr)
             return 1
-        target = effective_target()
-        if not memory_limit_enforced(target):
-            print(
-                f"gate: per-test memory limit (scripts/gate_test.py) is not enforced for "
-                f"{target} (only {ENFORCED_TARGET})"
-            )
         before = time.monotonic()
-        problems, expected = stale(listed)
+        problems, expected, targets = stale(listed)
         errors += problems
         print(f"gate: build and listing {time.monotonic() - before:.0f} s")
+        unenforced = [t for t in targets if t != ENFORCED_TARGET]
+        if unenforced or not targets:
+            shown = ", ".join(unenforced) if unenforced else f"{platform.system()} {platform.machine()}"
+            print(
+                f"gate: per-test memory limit (scripts/gate_test.py) is not enforced for "
+                f"{shown} (only {ENFORCED_TARGET})"
+            )
     if "package" in running and not errors:
         package = ci_check(*PACKAGE)
         errors += package

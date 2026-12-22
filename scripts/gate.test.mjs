@@ -15,7 +15,16 @@ const FAKE = `#!/bin/sh
 root="$(git rev-parse --show-toplevel)"
 if [ "$1" = nextest ] && [ "$2" = --version ]; then echo "cargo-nextest 0.9.145"; exit 0; fi
 if [ "$1" = nextest ] && [ "$2" = list ]; then
-  printf '{"rust-suites":{'
+  resolved_target="$CARGO_BUILD_TARGET"
+  if [ -z "$resolved_target" ] && [ -f "$root/.cargo/config.toml" ]; then
+    resolved_target="$(sed -n 's/^[[:space:]]*target[[:space:]]*=[[:space:]]*"\\([^"]*\\)".*/\\1/p' "$root/.cargo/config.toml" | head -n 1)"
+  fi
+  if [ -n "$resolved_target" ]; then
+    targets_json="[{\\"platform\\":{\\"triple\\":\\"$resolved_target\\"}}]"
+  else
+    targets_json='[]'
+  fi
+  printf '{"rust-build-meta":{"platforms":{"host":{"platform":{"triple":"x86_64-unknown-linux-gnu"}},"targets":%s}},"rust-suites":{' "$targets_json"
   sep=''
   for p in telperion-core telperion-materials telperion-render telperion-wasm telperion-export telperion-studio-export telperion-ffi telperion-tune $EXTRA_PACKAGE; do
     printf '%s"%s":{"binary-name":"%s","binary-id":"%s","package-name":"%s","testcases":{"one":{"ignored":false},"two":{"ignored":false}}}' "$sep" "$p" "$p" "$p" "$p"
@@ -397,6 +406,17 @@ describe('the gate reruns only what a change can affect', () => {
     expect(musl.status, musl.stderr).toBe(0);
     expect(musl.stdout).toMatch(/per-test memory limit.*not enforced.*x86_64-unknown-linux-musl/);
 
+    write('.cargo/config.toml', '[build]\ntarget = "x86_64-unknown-linux-musl"\n');
+    git('add', '-A');
+    git('commit', '-qm', 'cargo config target');
+    commitChange('crates/telperion-core/config-target');
+    const cfgMusl = gate({ CARGO_BUILD_TARGET: '' });
+    expect(cfgMusl.status, cfgMusl.stderr).toBe(0);
+    expect(cfgMusl.stdout).toMatch(/per-test memory limit.*not enforced.*x86_64-unknown-linux-musl/);
+
+    rmSync(join(repo, '.cargo', 'config.toml'));
+    git('add', '-A');
+    git('commit', '-qm', 'remove cargo config target');
     commitChange('crates/telperion-core/other');
     const linux = gate({ CARGO_BUILD_TARGET: 'x86_64-unknown-linux-gnu' });
     expect(linux.status, linux.stderr).toBe(0);
