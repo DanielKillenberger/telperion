@@ -1,16 +1,21 @@
 //! Far and mid LOD ladder builder for composite conifer shoots (`fn-391`).
 //!
-//! Prepends two geometric simplification levels ahead of the existing coarse
-//! and fine needle levels, strictly enclosed within the fine shoot's AABB:
+//! Prepends up to three geometric simplification levels ahead of the existing
+//! coarse and fine needle levels, strictly enclosed within the fine shoot's AABB:
 //! - Level 0 (far shoot envelope, 6 triangles): three tapered quads at 0°, 60°,
 //!   and 120° centered over the woody axis and sized directly from the fine
 //!   shoot's orthographic X-Y and Z-Y silhouette areas so projected coverage
 //!   stays near 1.0x across side, 45° oblique, and top views.
-//! - Level 1 (mid shoot): every 3rd needle at coarse topology, widened by the
+//! - Level 1 (sparse shoot, at most 64 triangles, `spray_sparse.rs`): sixteen
+//!   of the mid level's needles as closed spikes. Left out where the mid level
+//!   is no larger, for flat blades, and where spikes cannot keep the shoot's
+//!   surface.
+//! - Level 2 (mid shoot): every 3rd needle at coarse topology, widened by the
 //!   exact needle-count and topology area ratio (`count_ratio * fine/coarse`)
 //!   and clamped inside the fine shoot AABB so optical area is conserved.
 
 use super::spray::{append_transformed_aniso, room, stands_on_peg};
+use super::spray_sparse::{sparse_shoot, SPARSE};
 use crate::math::Vec3;
 use crate::pipeline::foliage::{Element, Level};
 use crate::Result;
@@ -58,7 +63,23 @@ fn fine_aabb(positions: &[Vec3]) -> (Vec3, Vec3) {
     (min, max)
 }
 
-fn slice_area(positions: &[Vec3], indices: &[u32]) -> f64 {
+pub(super) fn clamp_into(p: &mut Vec3, (lo, hi): (Vec3, Vec3)) {
+    p.x = p.x.clamp(lo.x, hi.x);
+    p.y = p.y.clamp(lo.y, hi.y);
+    p.z = p.z.clamp(lo.z, hi.z);
+}
+
+/// Appends the triangles of `raw` that clamping left with an area.
+fn keep_solid(positions: &[Vec3], raw: &[u32], out: &mut Vec<u32>) {
+    for tri in raw.chunks_exact(3) {
+        let [p, q, r] = [tri[0], tri[1], tri[2]].map(|i| positions[i as usize]);
+        if (q - p).cross(r - p).length_squared() > 0.0 {
+            out.extend_from_slice(tri);
+        }
+    }
+}
+
+pub(super) fn slice_area(positions: &[Vec3], indices: &[u32]) -> f64 {
     let mut area = 0.0_f64;
     for tri in indices.chunks_exact(3) {
         let p0 = positions[tri[0] as usize];
@@ -71,7 +92,7 @@ fn slice_area(positions: &[Vec3], indices: &[u32]) -> f64 {
 
 /// Compact deterministic orthographic silhouette area (m²) projected onto the
 /// `(axis_x, axis_z) × Y` plane over `[aabb_min, aabb_max]`.
-fn projected_axis_silhouette(
+pub(super) fn projected_axis_silhouette(
     positions: &[Vec3],
     indices: &[u32],
     aabb_min: Vec3,
@@ -180,13 +201,16 @@ pub(super) fn build_conifer_levels(
         0.5 * (far_dev + coarse_dev)
     };
     let mid = coarse_indices.len() * mid_needles.len();
-    let mut level_indices = room(FAR.1 + mid + coarse.len() + indices.len())?;
-    let mut levels = Vec::with_capacity(4);
+    let mut level_indices = room(FAR.1 + SPARSE.1 + mid + coarse.len() + indices.len())?;
+    let mut levels = Vec::with_capacity(5);
 
     let far_start = level_indices.len() as u32;
+    let [sil_xy, sil_zy] = if far_dev > mid_dev && span_y > 1e-9 {
+        [false, true].map(|z| projected_axis_silhouette(positions, indices, aabb_min, aabb_max, z))
+    } else {
+        [0.0; 2]
+    };
     if far_dev > mid_dev && span_y > 1e-9 {
-        let sil_xy = projected_axis_silhouette(positions, indices, aabb_min, aabb_max, false);
-        let sil_zy = projected_axis_silhouette(positions, indices, aabb_min, aabb_max, true);
         let taper = 0.84;
         let quad_coeff = (1.0 + taper) * span_y;
         let sin60 = 0.5 * 3.0_f64.sqrt();
@@ -255,6 +279,34 @@ pub(super) fn build_conifer_levels(
         });
     }
 
+    let card = far_end > far_start;
+    // A spike is a needle's shape, and from half round a section is a needle's.
+    let needle = base.section_roundness >= 0.5;
+    if card && needle && mid_dev > coarse_dev && mid > SPARSE.1 {
+        let length = base.positions.iter().fold(0.0_f64, |l, p| l.max(p.y));
+        let fine = (slice_area(positions, indices), sil_xy + sil_zy);
+        let spikes = sparse_shoot(mid_needles, length, fine, (aabb_min, aabb_max));
+        if let Some((points, triangles)) = spikes {
+            let start = level_indices.len() as u32;
+            let first = positions.len() as u32;
+            if has_coords {
+                for _ in points.chunks_exact(4) {
+                    coords.extend([0.0, -1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0]);
+                }
+            }
+            positions.extend(points);
+            let triangles: Vec<u32> = triangles.iter().map(|i| first + i).collect();
+            keep_solid(positions, &triangles, &mut level_indices);
+            levels.push(Level {
+                indices: start..level_indices.len() as u32,
+                // Chosen, not a measured error: it sets where the level takes
+                // over, as many times nearer than the card as it is farther
+                // than the clusters. Stills at those distances show no change.
+                deviation: (mid_dev * far_dev).sqrt(),
+            });
+        }
+    }
+
     let mid_start = level_indices.len() as u32;
     if mid_dev > coarse_dev && mid_dev < far_dev {
         // Conserve optical area across needle stride and coarse 1-ring vs fine 2-ring topology.
@@ -291,17 +343,10 @@ pub(super) fn build_conifer_levels(
                 positions[v_start] = needle.origin;
             }
             for p in &mut positions[v_start..] {
-                p.x = p.x.clamp(aabb_min.x, aabb_max.x);
-                p.y = p.y.clamp(aabb_min.y, aabb_max.y);
-                p.z = p.z.clamp(aabb_min.z, aabb_max.z);
+                clamp_into(p, (aabb_min, aabb_max));
             }
         }
-        for tri in raw_mid.chunks_exact(3) {
-            let [p, q, r] = [tri[0], tri[1], tri[2]].map(|i| positions[i as usize]);
-            if (q - p).cross(r - p).length_squared() > 0.0 {
-                level_indices.extend_from_slice(tri);
-            }
-        }
+        keep_solid(positions, &raw_mid, &mut level_indices);
     }
     let mid_end = level_indices.len() as u32;
     if mid_end > mid_start {

@@ -6,10 +6,23 @@ use super::spray_lod::FAR;
 use crate::math::Vec3;
 use crate::pipeline::foliage::{build_element, Element};
 use crate::pipeline::{self, Request};
-use crate::presets::Preset;
+use crate::presets::{Family, Preset};
 
-fn conifer_element(preset: Preset) -> Element {
-    let mut f = preset.parameters();
+/// The views a shoot's outline is measured in, by the axis across each.
+pub(super) const VIEWS: [(&str, Vec3); 3] = {
+    use std::f64::consts::FRAC_1_SQRT_2 as HALF;
+    [
+        ("side(+Z)", Vec3::new(1.0, 0.0, 0.0)),
+        ("oblique(45)", Vec3::new(HALF, 0.0, HALF)),
+        ("top(+X)", Vec3::new(0.0, 0.0, 1.0)),
+    ]
+};
+
+pub(super) fn conifer_element(preset: Preset) -> Element {
+    grown(preset.parameters())
+}
+
+pub(super) fn grown(mut f: Family) -> Element {
     f.age = 20.0;
     f.skeleton.seed = 1;
     pipeline::build(
@@ -26,7 +39,7 @@ fn conifer_element(preset: Preset) -> Element {
 }
 
 /// One-sided triangle optical area of one LOD index slice.
-fn level_optical_area(elem: &Element, level_idx: usize) -> f64 {
+pub(super) fn level_optical_area(elem: &Element, level_idx: usize) -> f64 {
     let lvl = &elem.levels[level_idx];
     let slice = &elem.level_indices[lvl.indices.start as usize..lvl.indices.end as usize];
     let mut tri_area = 0.0_f64;
@@ -55,7 +68,7 @@ fn level_surface_area(elem: &Element, level_idx: usize) -> f64 {
 }
 
 /// Fine-level AABB `(min, max)`.
-fn fine_aabb(elem: &Element) -> (Vec3, Vec3) {
+pub(super) fn fine_aabb(elem: &Element) -> (Vec3, Vec3) {
     let first = elem.positions[elem.indices[0] as usize];
     let (mut lo, mut hi) = (first, first);
     for &i in &elem.indices {
@@ -71,7 +84,7 @@ fn fine_aabb(elem: &Element) -> (Vec3, Vec3) {
 /// covering the shoot's fine AABB.
 /// Also returns the fraction of the central woody twig axis (`|u| <= twig_r`)
 /// occluded by foliage along the shoot length.
-fn projected_silhouette_and_twig_cover(
+pub(super) fn projected_silhouette_and_twig_cover(
     elem: &Element,
     level_idx: usize,
     u_axis: Vec3,
@@ -311,24 +324,11 @@ fn conifer_lod_conserves_optical_area_and_projected_silhouette() {
     let elem = conifer_element(Preset::NorwaySpruce);
     assert!(elem.levels.len() >= 4);
 
-    let views = [
-        ("side(+Z)", Vec3::new(1.0, 0.0, 0.0)),
-        (
-            "oblique(45)",
-            Vec3::new(
-                std::f64::consts::FRAC_1_SQRT_2,
-                0.0,
-                std::f64::consts::FRAC_1_SQRT_2,
-            ),
-        ),
-        ("top(+X)", Vec3::new(0.0, 0.0, 1.0)),
-    ];
-
     let fine_idx = elem.levels.len() - 1;
     let fine_opt = level_optical_area(&elem, fine_idx);
     let mut fine_sil = [0.0_f64; 3];
     let mut fine_twig = [0.0_f64; 3];
-    for (vi, &(name, axis)) in views.iter().enumerate() {
+    for (vi, &(name, axis)) in VIEWS.iter().enumerate() {
         let (sil, twig_cov) = projected_silhouette_and_twig_cover(&elem, fine_idx, axis, 0.0015);
         fine_sil[vi] = sil;
         fine_twig[vi] = twig_cov;
@@ -346,7 +346,7 @@ fn conifer_lod_conserves_optical_area_and_projected_silhouette() {
         let surf = level_surface_area(&elem, lvl);
         let mut ratios = [0.0_f64; 3];
         let mut covers = [0.0_f64; 3];
-        for (vi, &(_, axis)) in views.iter().enumerate() {
+        for (vi, &(_, axis)) in VIEWS.iter().enumerate() {
             let (sil, cov) = projected_silhouette_and_twig_cover(&elem, lvl, axis, 0.0015);
             ratios[vi] = sil / fine_sil[vi];
             covers[vi] = cov;
@@ -365,40 +365,41 @@ fn conifer_lod_conserves_optical_area_and_projected_silhouette() {
         );
     }
 
-    // R1: Level 1 (mid_needles) must conserve optical area & projected silhouette
-    // against Level 3 (no 59-71% mid-LOD hole!).
-    let l1_opt_ratio = level_optical_area(&elem, 1) / fine_opt;
+    // R1: the mid level (mid_needles) must conserve optical area & projected
+    // silhouette against the finest (no 59-71% mid-LOD hole!).
+    let mid = fine_idx - 2;
+    let mid_opt_ratio = level_optical_area(&elem, mid) / fine_opt;
     assert!(
-        (0.85..=1.25).contains(&l1_opt_ratio),
-        "Level 1 optical area ratio {l1_opt_ratio:.3} must stay within [0.85, 1.25] of Level 3"
+        (0.85..=1.25).contains(&mid_opt_ratio),
+        "mid optical area ratio {mid_opt_ratio:.3} must stay within [0.85, 1.25] of the finest"
     );
-    for (vi, &(name, axis)) in views.iter().enumerate() {
-        let (l1_sil, l1_twig) = projected_silhouette_and_twig_cover(&elem, 1, axis, 0.0015);
-        let r1 = l1_sil / fine_sil[vi];
+    for (vi, &(name, axis)) in VIEWS.iter().enumerate() {
+        let (mid_sil, mid_twig) = projected_silhouette_and_twig_cover(&elem, mid, axis, 0.0015);
+        let r1 = mid_sil / fine_sil[vi];
         assert!(
             (0.80..=1.25).contains(&r1),
-            "Level 1 {name} projected silhouette ratio {r1:.3} out of [0.80, 1.25]"
+            "mid {name} projected silhouette ratio {r1:.3} out of [0.80, 1.25]"
         );
         assert!(
-            l1_twig >= fine_twig[vi] * 0.90,
-            "Level 1 {name} woody twig axis coverage {:.1}% < 90% of fine ({:.1}%)",
-            l1_twig * 100.0,
+            mid_twig >= fine_twig[vi] * 0.90,
+            "mid {name} woody twig axis coverage {:.1}% < 90% of fine ({:.1}%)",
+            mid_twig * 100.0,
             fine_twig[vi] * 100.0
         );
 
         // R1 & R3: Level 0 (far envelope) must match fine projected silhouette
-        // tightly across side, 45 deg, and top views with smooth L1 -> L0 parity
+        // tightly across side, 45 deg, and top views with smooth mid -> L0 parity
         // and full woody twig axis coverage.
         let (l0_sil, l0_twig) = projected_silhouette_and_twig_cover(&elem, 0, axis, 0.0015);
         let r0 = l0_sil / fine_sil[vi];
-        let step_ratio = l0_sil / l1_sil;
+        let step_ratio = l0_sil / mid_sil;
         assert!(
             (0.80..=1.25).contains(&r0),
             "Level 0 {name} projected silhouette ratio {r0:.3} out of [0.80, 1.25]"
         );
         assert!(
             (0.80..=1.35).contains(&step_ratio),
-            "L1 -> L0 {name} transition ratio {step_ratio:.3} out of [0.80, 1.35] (L1={r1:.3}, L0={r0:.3})"
+            "mid -> L0 {name} transition ratio {step_ratio:.3} out of [0.80, 1.35] (mid={r1:.3}, L0={r0:.3})"
         );
         assert!(
             l0_twig >= 0.90,

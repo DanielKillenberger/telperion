@@ -471,6 +471,8 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     var pigment = select(leaf_pigment(front, face, shape.z, age, modulation - 1.0), face, flower);
     pigment = leaf_flush(pigment, in.coord, seed_flush, 1.0 - in.leaf.z, chroma_active * (1.0 - in.withered));
     pigment = leaf_season(pigment, u.leaf_dead.rgb, 1.0 - in.leaf.z, u.phenology.z, progress, young);
+    // Light through the tissue meets the same pigments; a flower has no season.
+    let transmission = vec4f(leaf_season(u.transmission.rgb, u.leaf_dead.rgb, 1.0 - in.leaf.z, u.phenology.z, progress, young), u.transmission.w);
     let var_active = smoothstep(0.0, 0.02, abs(u.leaf_variation.y - u.leaf_variation.x) + abs(u.leaf_variation.w - u.leaf_variation.z));
     let living_crown = select(1.0, 0.0, flower) * (1.0 - in.withered) * var_active;
     if (living_crown > 0.01) {
@@ -537,7 +539,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let sky_ibl = ibl_diffuse(lit);
     let deep_core = (1.0 - sky_vis) * (1.0 - sky_vis);
     let leaf_indirect = sky_mean * vol_ambient * (
-        canopy_interior_bounce(sky_vis, exposed, bounce_tint, u.transmission.rgb)
+        canopy_interior_bounce(sky_vis, exposed, bounce_tint, transmission.rgb)
         + (1.0 - exposed) * deep_core * (0.066 + 0.68 * bounce_tint)
     );
     let shade_floor = light.below * (1.0 - exposed) * (0.5 - 0.5 * lit.y) * (0.76 + 0.24 * sky_vis);
@@ -546,7 +548,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         + leaf_indirect * mix(0.55, 1.0, ss.x)
         + bloom_light(in.world,lit);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
-    let transmittance = leaf_optical_transmittance(u.transmission, shape.w, in.coord.x, flower, in.withered) * (1.0 - 0.72 * dry) * surf_var.y;
+    let transmittance = leaf_optical_transmittance(transmission, shape.w, in.coord.x, flower, in.withered) * (1.0 - 0.72 * dry) * surf_var.y;
     let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,u.canopy.z);
 
     let rough = coat.y;
