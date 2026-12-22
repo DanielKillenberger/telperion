@@ -1,7 +1,7 @@
 //! The wood surfaced on the device against the CPU reference at the same
 //! view and error (fn-208, host decision 5): the same clusters drawn, the
 //! same counts, and every vertex where the reference puts it.
-use telperion_core::{pipeline::executor, presets::Preset, surface::Curve};
+use telperion_core::{math::Vec3, pipeline::executor, presets::Preset, surface::Curve};
 use telperion_render::{
     curve_viewer, hero_pose, render, Camera, Renderer, GROUND_REACH, STILL_FORMAT,
 };
@@ -168,7 +168,15 @@ fn the_device_surfaces_the_wood_the_cpu_reference_does() {
             "{id} hero: scale {}, demand {:?}: {found}",
             report.scale, report.demand
         );
-        for (view, camera) in [("close", nearer(0.15)), ("inside", nearer(0.05))] {
+        let wide = Camera {
+            field_of_view: 90.0,
+            ..nearer(0.05)
+        };
+        for (view, camera) in [
+            ("close", nearer(0.15)),
+            ("inside", nearer(0.05)),
+            ("inside, wide", wide),
+        ] {
             render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
             let first = renderer.curve_report().unwrap();
             assert!(
@@ -188,6 +196,34 @@ fn the_device_surfaces_the_wood_the_cpu_reference_does() {
                 report.scale, report.demand
             );
         }
+    }
+}
+
+/// Wood in view is drawn for its own depth to the frame's very corner, at
+/// the narrowest and the widest field a shot takes.
+#[test]
+fn wood_in_the_frames_corner_keeps_its_own_depth() {
+    for (field_of_view, size) in [
+        (10.0, (1920, 1080)),
+        (38.0, (1920, 1080)),
+        (90.0, (2400, 1000)),
+    ] {
+        let camera = Camera {
+            position: Vec3::ZERO,
+            target: Vec3::new(0.0, 0.0, -1.0),
+            field_of_view,
+            near: 0.02,
+            far: 500.0,
+        };
+        let viewer = curve_viewer(&camera, size);
+        let up = (field_of_view.to_radians() / 2.0).tan() * 0.999;
+        let side = up * f64::from(size.0) / f64::from(size.1);
+        let corner = Vec3::new(side, up, -1.0) * 3.0;
+        let (asked, own) = (viewer.pixels_at(corner), viewer.pixels_per_metre / 3.0);
+        assert!(
+            (asked / own - 1.0).abs() < 1e-9,
+            "{field_of_view}°: {asked}, not {own}"
+        );
     }
 }
 

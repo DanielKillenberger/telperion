@@ -6607,20 +6607,14 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
-    "site": ". max ( 0 . 5 * v . length ( ) )",
+    "site": ". min ( 0 . 5 )",
     "classification": "algorithm",
-    "reason": "Depth counts as half the distance to the eye at least, so wood beside or behind the eye is built for how far away it is. It limits drawing detail, never the tree."
+    "reason": "That share is the frustum's corner's, or half where the view is narrower. It limits drawing detail, never the tree."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
     "site": ". max ( 1e - 12 )",
     "classification": "numeric",
     "reason": "Positive squared-length denominator guard for a stretch of no length."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate.rs",
-    "site": ". max ( 0 . 5 * passes )",
-    "classification": "algorithm",
-    "reason": "The same floor for a whole stretch: half the distance at which it passes the eye. It limits drawing detail, never the tree."
   }
 ]

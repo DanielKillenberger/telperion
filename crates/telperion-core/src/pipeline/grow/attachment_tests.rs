@@ -745,24 +745,26 @@ fn close_buds_on_a_bent_shoot_keep_their_own_joints() {
     let traits = f.traits.to_traits();
     let input = pipeline::GrowInput::of(&f).unwrap();
     let light = LightField::build(&[], traits.extinction_k);
-    // The bearer lies along x; its buds' seats turned 0.13 rad off it.
+    // A trunk, and its bearer after it along x; the bearer's buds' seats
+    // turned 0.13 rad off it.
     let seat = |d: f64| [d * 0.13_f64.cos(), 0., -d * 0.13_f64.sin()];
     let ends = [
-        ([0., 0., 0.], [1., 0., 0.]),
-        (seat(0.80), [0.9, 0.2, 0.2]),
-        (seat(0.81), [1.1, -0.2, 0.1]),
+        (u32::MAX, [-1., 0., 0.], [0., 0., 0.]),
+        (0, [0., 0., 0.], [1., 0., 0.]),
+        (1, seat(0.80), [0.9, 0.2, 0.2]),
+        (1, seat(0.81), [1.1, -0.2, 0.1]),
     ];
     // Grown long ago, and in this spring with the bearer.
     for (birth, elong) in [(1, 1.), (5, 0.9)] {
         let mut arena = Arena::default();
         let mut pose = SaggedPose::default();
-        for (i, &(base, tip)) in ends.iter().enumerate() {
+        for (i, &(parent, base, tip)) in ends.iter().enumerate() {
             let chord = [0, 1, 2].map(|k: usize| tip[k] - base[k]);
             let length = chord.iter().map(|c| c * c).sum::<f64>().sqrt();
             let heading = chord.map(|c| c / length);
             let single = |v: [f64; 3]| v.map(|c| c as f32);
             arena.segs.push(Shoot {
-                parent: if i == 0 { u32::MAX } else { 0 },
+                parent,
                 key: i as u64 + 1,
                 drive: 0.,
                 recruitment: 1.,
@@ -779,9 +781,9 @@ fn close_buds_on_a_bent_shoot_keep_their_own_joints() {
                 dormant_buds: 0.,
                 cohort_start: 0,
                 cohort_len: 0,
-                birth_year: birth,
+                birth_year: if i == 0 { 0 } else { birth },
                 bare_years: 0,
-                order: u8::from(i > 0),
+                order: u8::from(i > 1),
                 flags: FLAG_ALIVE,
                 wound: 0,
             });
