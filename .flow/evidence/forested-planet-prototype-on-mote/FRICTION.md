@@ -31,3 +31,10 @@ Round 2 on the Mac, 22 Dec 2026:
 
 - 23:14 to 23:17: the exported hectare did not fit the Mac's ground, so the forest hung in the air. Measuring, building the exporter and growing again took about 4 minutes. Settling each foot on the running card's ground would remove it.
 - `scripts/sharp.py` in the clone reads whole metres only; a distance of 99.7 stopped it after a 49 s run. The pictures were renamed.
+
+R4 on the Mac, 22 and 23 Dec 2026:
+
+- 00:05: the exporter gave each species one bark colour, copied from the tracer's plain material of R1. Three rounds of pictures carried white birch twigs before a species with two barks (pine) made it plain. All sums had to be written again (3 minutes). A comparison of each species with Telperion's own still, the day it is first exported, would have shown it.
+- 00:12: the first picture of a run may be taken from a wrong place: the page lifts the eye while the ground under it is still coarse. One picture was judged from 35 m too high. `walk-shots.js` now says how far the eye was moved and puts it back.
+- 00:14 to 00:17: a run ends after 170 s and saves nothing. Measuring 520 m of ground takes 8 minutes, so the first 3 were lost. It now goes in four parts.
+- 00:18: stopping a run with `pkill` leaves its headless Chrome alive. Two were still running; they had to be ended by their profile folder.

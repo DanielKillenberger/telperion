@@ -11,6 +11,11 @@
 //!   forest_sums places <file.json>            where the hectare's trees stand
 //!   forest_sums export <dir> <ground.json or -> <from> <to>
 //!                              trees of the hectare for another renderer (R3)
+//!   forest_sums sizes <list.json> <every> <threads> <out.csv>
+//!   forest_sums listed <list.json> <dir> <threads>
+//!                              trees of the climate's list, first measured,
+//!                              then written: those marked `real` with leaves
+//!                              and wood, the others only as sums
 //!   forest_sums shade <ground.json> <dir> <out.csv>
 //!            the light in deep shade by exact rays, and with every bounce
 mod bvh;
@@ -18,6 +23,7 @@ mod export;
 mod flat;
 mod grid;
 mod levels;
+mod listed;
 mod look;
 mod march;
 mod pack;
@@ -65,6 +71,15 @@ fn main() -> Result<(), String> {
             number(from)? as usize,
             number(to)? as usize,
         ),
+        ["sizes", list, every, threads, out] => listed::sizes(
+            list,
+            number(every)? as usize,
+            number(threads)? as usize,
+            Path::new(out),
+        ),
+        ["listed", list, dir, threads] => {
+            listed::run(list, Path::new(dir), number(threads)? as usize)
+        }
         ["shade", ground, within, out] => shade::run(ground, Path::new(within), Path::new(out)),
         ["predict", dir] => predict::run(Path::new(dir)),
         _ => Err("probe | stand | trace | look | seeds | predict | export".into()),

@@ -6,7 +6,7 @@
 use super::{
     flat, levels,
     pack::Packed,
-    scene::{self, Spec, NAMES, SPECIES},
+    scene::{self, Spec, BARKS, NAMES, SPECIES},
     stand,
     summary::outline_share,
     wood,
@@ -191,6 +191,8 @@ fn species(dir: &Path, index: usize, e: &Element) -> Result<Value, String> {
     Ok(json!({
         "name": name, "closed": closed, "levels": levels, "summedKept": kept, "estimate": outline_share(e),
         "front": paint.front[index], "back": paint.back[index], "bark": paint.bark[index],
+        "shoot": BARKS[index].shoot, "shootRadius": BARKS[index].shoot_radius,
+        "old": BARKS[index].old, "ages": BARKS[index].ages,
         "through": through, "relief": relief, "ridge": m.ridge_scale,
         "reach": e.positions.iter().map(|p| p.length()).fold(0.0, f64::max),
     }))
@@ -284,6 +286,76 @@ fn box_of(b: &Bounds) -> Value {
     json!([three(b.min), three(b.max)])
 }
 
+/// The four species as drawn, each read off a young tree of it.
+pub fn kinds(dir: &Path) -> Result<Vec<Value>, String> {
+    (0..SPECIES.len())
+        .map(|i| {
+            let young = Spec {
+                species: i,
+                seed: 1,
+                age: 6.0,
+                pos: Vec3::ZERO,
+                yaw: 0.0,
+            };
+            species(dir, i, &scene::grow(&young)?.1.foliage.element)
+        })
+        .collect()
+}
+
+/// One tree written out: what the manifest says of it, and its sums.
+pub struct One {
+    pub entry: Value,
+    pub sums: levels::Sums,
+    /// Leaves, wood points, and groups of both.
+    pub counts: [usize; 4],
+}
+
+/// Grows a tree and writes it as `name`. `real`: with its leaves and wood;
+/// without, only its sums are wanted.
+pub fn tree(
+    dir: &Path,
+    name: &str,
+    own: u32,
+    spec: &Spec,
+    kind: &Value,
+    real: bool,
+) -> Result<One, String> {
+    let (_, mesh) = scene::grow(spec)?;
+    let reach = kind["reach"].as_f64().unwrap_or(0.2);
+    let (leaf, leaf_groups) = leaves(&mesh, own, reach);
+    let w = wood::of(&mesh, own);
+    if real {
+        write(dir, &format!("{name}.leaves"), &leaf)?;
+        write(dir, &format!("{name}.leafgroups"), &leaf_groups)?;
+        write(dir, &format!("{name}.wood"), &w.points)?;
+        write(dir, &format!("{name}.woodgroups"), &w.groups)?;
+    }
+    let r = &mesh.foliage.instances.reference;
+    let (sin, cos) = spec.yaw.sin_cos();
+    let counts = [
+        leaf.len(),
+        w.points.len(),
+        leaf_groups.len(),
+        w.groups.len(),
+    ];
+    let entry = json!({
+        "name": name, "species": spec.species, "seed": spec.seed, "age": spec.age,
+        "pos": three(spec.pos), "turn": [sin, cos],
+        "leafLow": three(r.min), "leafSize": three(r.extent),
+        "woodLow": three(w.low), "woodSize": three(w.size), "along": w.along,
+        "leaves": counts[0], "points": counts[1],
+        "leafGroups": counts[2], "woodGroups": counts[3],
+        "bounds": box_of(&mesh.bounds),
+    });
+    let kept = kind["summedKept"].as_f64().unwrap_or(1.0);
+    let sums = levels::of(&mesh, spec.species, spec.pos, spec.yaw, kept)?;
+    Ok(One {
+        entry,
+        sums,
+        counts,
+    })
+}
+
 /// Writes trees `from..to` of the hectare, the species' leaves and the sums
 /// of exactly those trees.
 pub fn run(dir: &Path, ground: &str, from: usize, to: usize) -> Result<(), String> {
@@ -295,51 +367,16 @@ pub fn run(dir: &Path, ground: &str, from: usize, to: usize) -> Result<(), Strin
         .zip(&heights)
         .for_each(|(s, &h)| s.pos.y = h);
     let start = Instant::now();
-    let mut kinds: Vec<Value> = vec![Value::Null; SPECIES.len()];
-    for (i, kind) in kinds.iter_mut().enumerate() {
-        let young = Spec {
-            species: i,
-            seed: 1,
-            age: 6.0,
-            pos: Vec3::ZERO,
-            yaw: 0.0,
-        };
-        *kind = species(dir, i, &scene::grow(&young)?.1.foliage.element)?;
-    }
+    let kinds = kinds(dir)?;
     let mut trees = Vec::new();
     let mut sums = Packed::default();
     let mut totals = [0usize; 4];
     for (own, spec) in specs[from..to].iter().enumerate() {
-        let (_, mesh) = scene::grow(spec)?;
-        let reach = kinds[spec.species]["reach"].as_f64().unwrap_or(0.2);
-        let (leaf, leaf_groups) = leaves(&mesh, own as u32, reach);
-        let w = wood::of(&mesh, own as u32);
         let name = format!("tree-{}", from + own);
-        write(dir, &format!("{name}.leaves"), &leaf)?;
-        write(dir, &format!("{name}.leafgroups"), &leaf_groups)?;
-        write(dir, &format!("{name}.wood"), &w.points)?;
-        write(dir, &format!("{name}.woodgroups"), &w.groups)?;
-        let r = &mesh.foliage.instances.reference;
-        let (sin, cos) = spec.yaw.sin_cos();
-        trees.push(json!({
-            "name": name, "species": spec.species, "seed": spec.seed, "age": spec.age,
-            "pos": three(spec.pos), "turn": [sin, cos],
-            "leafLow": three(r.min), "leafSize": three(r.extent),
-            "woodLow": three(w.low), "woodSize": three(w.size), "along": w.along,
-            "leaves": leaf.len(), "points": w.points.len(),
-            "leafGroups": leaf_groups.len(), "woodGroups": w.groups.len(),
-            "bounds": box_of(&mesh.bounds),
-        }));
-        let counts = [
-            leaf.len(),
-            w.points.len(),
-            leaf_groups.len(),
-            w.groups.len(),
-        ];
-        totals.iter_mut().zip(counts).for_each(|(t, c)| *t += c);
-        let kept = kinds[spec.species]["summedKept"].as_f64().unwrap_or(1.0);
-        let own_sums = levels::of(&mesh, spec.species, spec.pos, spec.yaw, kept)?;
-        sums.add(own as u16, own_sums);
+        let one = tree(dir, &name, own as u32, spec, &kinds[spec.species], true)?;
+        totals.iter_mut().zip(one.counts).for_each(|(t, c)| *t += c);
+        trees.push(one.entry);
+        sums.add(own as u16, one.sums);
     }
     let whole = sums.write(dir)?;
     let manifest = json!({ "species": kinds, "trees": trees, "sums": whole });

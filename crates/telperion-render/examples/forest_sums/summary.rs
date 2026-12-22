@@ -4,6 +4,7 @@
 //! Every surface is a set of opaque one-sided sheets. A blade is its own
 //! mesh; a closed needle or a branch counts half its surface, because half of
 //! it faces any eye. A direction `d` then sees `sum a |n.d|` of them.
+use super::scene::BARKS;
 use std::{
     collections::HashMap,
     f64::consts::{PI, TAU},
@@ -195,7 +196,8 @@ fn turned(m: &Sym, c: &[Vec3; 3]) -> Sym {
 #[derive(Clone, Copy)]
 pub enum Kind {
     Leaf(usize),
-    Wood(usize),
+    /// Of a species, and how much of it is young and how much old.
+    Wood(usize, [f64; 2]),
     Flower,
 }
 
@@ -241,7 +243,7 @@ impl Sink for Splat {
                 cell.flower += p.area as f32;
                 &mut cell.leaf_facing
             }
-            Kind::Wood(s) => {
+            Kind::Wood(s, _) => {
                 cell.wood[s] += p.area as f32;
                 &mut cell.wood_facing
             }
@@ -307,6 +309,7 @@ impl Place {
                     let radius = pair[0].radius + (pair[1].radius - pair[0].radius) * t;
                     let area = PI * radius * length / (steps * round) as f64;
                     let middle = pair[0].centre + along * t;
+                    let ages = BARKS[species].shares(radius, middle.y);
                     let mut put = |at: Vec3, facing: Sym, side: Vec3| {
                         let at = self.turn(at);
                         if at.y >= 0.0 {
@@ -317,7 +320,7 @@ impl Place {
                                 facing,
                                 side,
                             };
-                            sink.put(Kind::Wood(species), &patch, area * round as f64);
+                            sink.put(Kind::Wood(species, ages), &patch, area * round as f64);
                         }
                     };
                     if round == 1 {

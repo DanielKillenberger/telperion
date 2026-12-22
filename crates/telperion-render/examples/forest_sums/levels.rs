@@ -1,6 +1,7 @@
 //! The trees as sums at every size of cell from 6 cm to 4 m, each level made
 //! only by adding eight cells of the one below. Fine levels stay apart by
 //! tree, so that a tree can leave them; coarse ones hold all trees at once.
+use super::scene::BARKS;
 use super::summary::{pour, Kind, Patch, Sink, SCALES_M, SHOT_SHARE};
 use std::collections::HashMap;
 use telperion_core::{math::Vec3, mesh::TreeMesh};
@@ -31,6 +32,10 @@ pub struct Sum {
     /// Area times the area of the single sheets it is of.
     pub leaf_shot: f32,
     pub wood_shot: f32,
+    /// Area of the wood that is young, and of that which is old: as one
+    /// species' cell keeps its colour. And area times colour, as all do.
+    pub ages: [f32; 2],
+    pub bark: [f32; 3],
     /// Per scale: of all sheets, of the leaves alone and of the wood alone.
     pub uneven: [[f32; 3]; SCALES_M.len()],
 }
@@ -60,6 +65,8 @@ impl Sum {
         each(&mut self.wood_facing, &o.wood_facing);
         each(&mut self.leaf_side, &o.leaf_side);
         each(&mut self.wood_side, &o.wood_side);
+        each(&mut self.ages, &o.ages);
+        each(&mut self.bark, &o.bark);
         (self.uneven.iter_mut().zip(&o.uneven)).for_each(|(a, b)| each(a, b));
         self.leaf_shot += o.leaf_shot;
         self.wood_shot += o.wood_shot;
@@ -81,12 +88,17 @@ impl Sink for Finest {
                 &mut cell.leaf_side,
                 &mut cell.leaf_shot,
             ),
-            Kind::Wood(s) => (
-                &mut cell.wood[s],
-                &mut cell.wood_facing,
-                &mut cell.wood_side,
-                &mut cell.wood_shot,
-            ),
+            Kind::Wood(s, ages) => {
+                let colour = BARKS[s].colour(ages);
+                (0..2).for_each(|i| cell.ages[i] += (ages[i] * p.area) as f32);
+                (0..3).for_each(|i| cell.bark[i] += (colour[i] * p.area) as f32);
+                (
+                    &mut cell.wood[s],
+                    &mut cell.wood_facing,
+                    &mut cell.wood_side,
+                    &mut cell.wood_shot,
+                )
+            }
             // The drawn trees leave them out too, and `of` refuses them.
             Kind::Flower => return,
         };

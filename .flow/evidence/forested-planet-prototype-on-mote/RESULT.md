@@ -318,3 +318,89 @@ Seven distances, cells of one and of two pixels: no line or step where one size 
 - Two pixels and the nearer change together were measured in stills only (58 m: .60 .74 .90, no better than the nearer change alone).
 
 Clips, not in Git, in `raw/` on the Mac: `walk-in-after.mp4` (22 s, reference), `walk-in-2px.mp4`, `walk-in-near.mp4`, each with a `-small.mp4` under 2 MB; `walking-pace-1px-left-2px-right.mp4` and `walking-pace-far-left-near-right.mp4` (5 s at 1.4 m/s).
+
+# R4 on the Mac: trees where the climate rule puts them (22 and 23 Dec 2026)
+
+**Stopped in good order before the goal, because release 0.6.0 comes first. 1,049 trees from the climate list stand on mote's ground, each at its own place with its own seed and age, and the sums cost 2.7 times less. The 500 m forest, the walk-in clip and the picture from above were not made.** How to go on: `MOVE.md` in the local mote clone.
+
+MacBook, M3 Max, headless Chrome, 1920x1080. Times are Mac times, taken beside a running test suite; never put them next to the RTX 3080's. Pictures: `r4-mac-stand.jpg` (434, 180 and 58 m from the first tree, and inside), `r4-mac-birches.jpg`.
+
+## Faults, first
+
+- **The stand is a square patch on bare ground.** It needs its neighbours: "What widening takes" below.
+- **Old birches do not look like birches:** tiers with gaps, like a thin spruce. This is the grower's tree, not the export: see "Two birches".
+- **Birch roots are white under a dark stem.** Bark turns dark by thickness, and the roots are thinner than the limit (0.237 m radius). Telperion's own still shows pale roots too, less harshly, because its old stem is lighter there. To fix.
+- **Old birch stems are darker and plainer than in Telperion**, which lays its marks over a grey.
+- **Pine bark is a loud orange** above 5 m. The colour is the preset's; mote's harder contrast makes it louder. Pine needles look nearly black.
+- The way in ends in front of a birch stem. `way.py` in the clone finds a gap; not used yet.
+- One picture showed a light patch of ground without texture. It is mote's, and was gone in the next run.
+- The picture at 138 m was taken only with the old bark.
+
+## The sums, 2.7 times faster
+
+Each cell's look was worked out again for every ray that met it. Now it is worked out once and kept, 16 bytes a cell, and renewed in layers: the eye never moves more than 0.6 m, and no cell waits longer than 16 frames.
+
+| pass `sum blend`, old and new shader in turn | before | after | gain |
+|---|---|---|---|
+| forest filling 704x540, straight down | 10.95 ms | 4.03 ms | **2.7** |
+| a full 1920x1080 of it (worked out) | 61 ms | 22 ms | |
+| six other views | | | 2.4 to 2.7 |
+
+- The picture stays: mean difference 0.04 to 0.14 of 255, at most 5, light within 0.13 %.
+- Keeping the looks costs nothing at rest, 0.33 to 0.44 ms at 1.4 m/s and 2.5 ms at 40 to 100 m/s, for one hectare.
+- It takes memory: 133 to 184 MB a hectare for the 0.25 m cells.
+- The RTX 3080 has not timed it.
+
+## The place
+
+A square of 190 m, middle 260 m west and 100 m south of the list's: 351 beeches, 246 pines, 227 oaks, 225 birches, 1 to 400 years old. This card's ground is 0.12 m below the list's in the median, 2.0 m off at most. No foot stands on more than 32 degrees. So the place makes sense on this card. Every foot was settled on the ground as measured here.
+
+## Bark
+
+The export gave each species one bark colour. Birch twigs were white, and pines orange from the foot. Now bark follows Telperion's rule by thickness and height, in the real trees and in the sums. White twigs probably were the pale dots on birch tops in round 2; the hectare was written again but not looked at, so that is not proven.
+
+## Two birches
+
+The same tree in Telperion's own still and on mote has the same numbers of leaves and wood points, and the same shape:
+
+| seed | age | leaves | wood points | looks like |
+|---|---|---|---|---|
+| 2505005926 | 111 | 76,143 | 136,464 | tiers with gaps, 28 m |
+| 187662319 | 38 | 35,824 | 67,363 | a birch, 13.5 m |
+
+The list lets birches live to 180 years. The species was not touched.
+
+## What the near tree lacks against Telperion's own drawing
+
+From the two stills and from what the export leaves out:
+
+- **Bark:** the dark marks and pores of birch, peeling, blotches, deeper furrows with age, lichen and moss, the dark foot. There is one relief picture a species, shaded but not raised.
+- **Leaves:** veins and small bumps, gloss, differences in colour from leaf to leaf, the soft light round a crown. Each face has one colour. They look greener and harder.
+- **Shape:** where branches meet, tubes run into each other without a collar.
+- Flowers, fruit, dead leaves, autumn and wind.
+
+## What widening takes
+
+Growing is cheap: all 1,049 trees took 36 s with three workers and 2.6 GB of memory. Disk and card decide.
+
+| | 190 m, measured | 500 m, worked out | 1 km, worked out |
+|---|---|---|---|
+| trees | 1,049 | 5,329 | 27,282 |
+| leaves, wood points, millions | 12, 24 | 85, 157 | 307, 614 |
+| disk: sums | 153 MB | 1.1 GB | 3.7 GB |
+| disk: real trees | 444 MB, all | 2.1 GB, near the way in | 2.1 GB, near the way in |
+| card: real trees | 0.43 GB | 2.1 GB | 2.1 GB |
+| card: sums | 0.20 GB | 1.4 GB | about 5 GB, and 1.2 GB of index |
+| card: light among the trees | 0.09 GB | 0.7 GB | about 5 GB |
+| card, together with the lists | 1.1 GB | about 4.7 GB | about 13 GB |
+
+**500 m fits this Mac.** It is prepared and not begun.
+
+**The square kilometre does not fit, because of empty air.** The grids are boxes, and this square climbs 264 m. The cure, not built:
+
+1. Cells of 0.25 m only within about 240 m of where a visitor goes, and 0.5 m and coarser beyond. Nothing is lost: from there on cells of 0.5 m are two pixels wide. That leaves about a quarter of the sums.
+2. The light grid and the cells' index follow the slope instead of filling a box.
+
+## Repeat
+
+`forest_sums sizes <list.json> <every> <threads> <out.csv>` measures trees of a list, `forest_sums listed <list.json> <dir> <threads>` writes them. The steps before and after are in `MOVE.md` in the mote clone.

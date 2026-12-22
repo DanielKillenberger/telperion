@@ -1,18 +1,37 @@
 //! The stand both sides draw: unique grown trees jittered on a 5 m grid, four
 //! species mixed, each with its own seed and age, in one plain material so the
 //! renderer and the sums share a light they can both evaluate.
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    LazyLock,
+};
 use telperion_core::{
     foliage::FoliageUnit, material::MaterialParams, math::Vec3, mesh, mesh::TreeMesh,
     presets::Preset, Family,
 };
 
-pub const SPECIES: [Preset; 4] = [
-    Preset::OregonWhiteOak,
-    Preset::SilverBirch,
-    Preset::EuropeanBeech,
-    Preset::NorwaySpruce,
-];
-pub const NAMES: [&str; 4] = ["oak", "birch", "beech", "spruce"];
+/// Set before the species are first asked for: pine in the spruce's place, as
+/// the climate's list of trees has it (`listed.rs`). A sum holds four species.
+pub static PINE: AtomicBool = AtomicBool::new(false);
+
+pub static SPECIES: LazyLock<[Preset; 4]> = LazyLock::new(|| {
+    [
+        Preset::OregonWhiteOak,
+        Preset::SilverBirch,
+        Preset::EuropeanBeech,
+        match PINE.load(Ordering::Relaxed) {
+            true => Preset::ScotsPine,
+            false => Preset::NorwaySpruce,
+        },
+    ]
+});
+pub static NAMES: LazyLock<[&str; 4]> = LazyLock::new(|| {
+    let last = match PINE.load(Ordering::Relaxed) {
+        true => "pine",
+        false => "spruce",
+    };
+    ["oak", "birch", "beech", last]
+});
 pub const SPACING_M: f64 = 5.0;
 const JITTER_M: f64 = 1.6;
 
@@ -32,7 +51,7 @@ pub fn splitmix64(mut x: u64) -> u64 {
     x ^ (x >> 31)
 }
 
-fn rand01(seed: u32, salt: u64) -> f64 {
+pub fn rand01(seed: u32, salt: u64) -> f64 {
     let bits = splitmix64((u64::from(seed) << 16) ^ salt) >> 11;
     bits as f64 / ((1u64 << 53) as f64)
 }
@@ -152,4 +171,94 @@ pub fn probe() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// A species' bark: its own colour, that of thin young wood, and that of old
+/// wood, which is thick and, for some, low on the tree. The renderer's rule
+/// (`wood.wgsl`, `forest_wood.wgsl`).
+#[derive(Clone, Copy, Debug)]
+pub struct Bark {
+    pub own: [f64; 3],
+    pub shoot: [f64; 3],
+    pub shoot_radius: f64,
+    pub old: [f64; 3],
+    /// Metres of radius from which it is old, and over how many it turns; and
+    /// the same of the height at which it stops. Zero: does not count.
+    pub ages: [f64; 4],
+}
+
+fn step(from: f64, over: f64, v: f64) -> f64 {
+    let t = ((v - from) / over.max(1e-9)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+impl Bark {
+    pub fn of(m: &MaterialParams) -> Self {
+        Self {
+            own: [m.bark_red, m.bark_green, m.bark_blue],
+            shoot: [m.shoot_red, m.shoot_green, m.shoot_blue],
+            shoot_radius: m.shoot_radius,
+            old: [m.mature_red, m.mature_green, m.mature_blue],
+            ages: [
+                m.mature_radius,
+                m.mature_span,
+                m.upper_bark_height,
+                m.upper_bark_span,
+            ],
+        }
+    }
+
+    /// How much of the wood this thick and this high is young, and how much old.
+    pub fn shares(&self, radius: f64, height: f64) -> [f64; 2] {
+        let [from, over, top, fades] = self.ages;
+        let thick = match from > 0.0 {
+            true => step(from, over, radius),
+            false => 1.0,
+        };
+        let low = match top > 0.0 {
+            true => 1.0 - step(top, fades, height),
+            false => 1.0,
+        };
+        let old = match from > 0.0 || top > 0.0 {
+            true => thick * low,
+            false => 0.0,
+        };
+        let young = match self.shoot_radius > 0.0 {
+            true => 1.0 - step(self.shoot_radius, self.shoot_radius, radius),
+            false => 0.0,
+        };
+        [young, old * (1.0 - young)]
+    }
+
+    pub fn colour(&self, [young, old]: [f64; 2]) -> [f64; 3] {
+        let own = 1.0 - young - old;
+        std::array::from_fn(|c| self.own[c] * own + self.shoot[c] * young + self.old[c] * old)
+    }
+}
+
+/// Of the four species.
+pub static BARKS: LazyLock<[Bark; 4]> =
+    LazyLock::new(|| std::array::from_fn(|s| Bark::of(&SPECIES[s].parameters().drawn_material())));
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pine_is_dark_at_the_foot_and_birch_twigs_are_not_white() {
+        let of = |p: Preset| Bark::of(&p.parameters().drawn_material());
+        let [birch, beech, pine] = [
+            Preset::SilverBirch,
+            Preset::EuropeanBeech,
+            Preset::ScotsPine,
+        ]
+        .map(of);
+        let red = |b: &Bark, radius, height| b.colour(b.shares(radius, height))[0];
+        assert_eq!(red(&pine, 0.2, 1.0), pine.old[0]);
+        assert_eq!(red(&pine, 0.2, 9.0), pine.own[0]);
+        assert_eq!(red(&birch, 0.01, 9.0), birch.shoot[0]);
+        assert_eq!(red(&birch, 0.1, 9.0), birch.own[0]);
+        assert_eq!(red(&birch, 0.4, 0.5), birch.old[0]);
+        assert_eq!(red(&beech, 0.4, 0.5), beech.own[0]);
+    }
 }

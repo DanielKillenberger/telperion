@@ -11,9 +11,10 @@ use std::{fs, path::Path};
 const BLOCK: i32 = 4;
 const NONE: u32 = u32::MAX;
 const MOST_WORDS: usize = 8 + SCALES_M.len();
-/// The finest level written. Finer cells hold less than a leaf each and take
-/// more room than the leaves: they are counted, not kept.
-const WRITTEN: usize = 1;
+/// The finest level written: 25 cm. No picture asks for finer cells since they
+/// are two pixels wide, and those of 6 and 12 cm take more room than the
+/// leaves: they are counted, not kept.
+const WRITTEN: usize = 2;
 
 /// One record: a cell, or one tree's part of it.
 struct Row {
@@ -100,15 +101,28 @@ fn packed(c: &Sum, level: usize, tree: u16) -> [u32; MOST_WORDS] {
         out[7] = four(c.wood.map(|v| unorm(v / wood.max(1e-12))));
         next = 8;
     }
-    for (scale, uneven) in SCALES_M.iter().zip(&c.uneven).take(level) {
+    // The bark's colour fills the bytes that the unevenness leaves: how much
+    // is young and how much old where one tree is alone, else its mean colour,
+    // as a root, which is how an eye tells dark ones apart.
+    let of_wood = |v: f32| v / wood.max(1e-12);
+    let bark = match level >= BY_TREE {
+        true => c.bark.map(|v| unorm(of_wood(v).sqrt())),
+        false => [unorm(of_wood(c.ages[0])), unorm(of_wood(c.ages[1])), 0],
+    };
+    for (i, (scale, uneven)) in SCALES_M.iter().zip(&c.uneven).take(level).enumerate() {
         let count = (levels::side(level) / scale).powi(3);
-        let over = |i: usize, area: f32| {
+        let over = |k: usize, area: f32| {
             octaves(
-                f64::from(uneven[i]) * count / f64::from(area.max(1e-12)).powi(2),
+                f64::from(uneven[k]) * count / f64::from(area.max(1e-12)).powi(2),
                 -8.0,
             )
         };
-        out[next] = four([over(0, leaf + wood), over(1, leaf), over(2, wood), 0]);
+        out[next] = four([
+            over(0, leaf + wood),
+            over(1, leaf),
+            over(2, wood),
+            bark.get(i).copied().unwrap_or(0),
+        ]);
         next += 1;
     }
     out
