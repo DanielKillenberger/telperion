@@ -412,6 +412,8 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 /// `photorealistic-deep-furrow-bark-lod0-silhouette-relief-and-root-flare-flow` (Phase 4
 /// buttress UV flow, elliptical root arc-length UVs, and primary-root fillets);
 /// all 11 other `curve`, `foliage`, `organ`, `bounds+motion` hashes and `date-palm` remain bit-identical.
+/// `norway-spruce` and `scots-pine` `foliage` updated by
+/// `autumn-backlit-leaf-transmission-and-conifer-middle-lod` (the shoot's sparse level).
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
@@ -433,7 +435,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "norway-spruce",
         0x8ce9ecb6509d21f0,
         0x8e04ab605426a7f2,
-        0x6e1c4b90d03401fd,
+        0x923d28489da15025,
         0x0000000000000000,
         0xd39b7027a8226730,
     ),
@@ -441,7 +443,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "scots-pine",
         0x715b349c9c5a74ba,
         0x49da1545fa4fe416,
-        0xce324cd6c49d9216,
+        0x3e64f60dc321f0b0,
         0x0000000000000000,
         0x2ed22bfbf58b5db8,
     ),

@@ -61,6 +61,11 @@ One level forced on the whole tree, at twice the pixel size. Spruce at 14 m, the
 
 ## Checks
 
+- `scripts/gate.py --full` on `ad61da6f6`: exit 1, 1,502 of 1,508 tests passed.
+  - One failure came from this change. `retire_bit_identity` hashes every preset's whole foliage, so the two conifers' rows had to move with the new level. They are recorded again and the test passes. The other ten presets' rows, and the conifers' curve, wood and bounds, did not move.
+  - Five fail on the base `1d088f3c6` too, with the same numbers to the last digit: `bark_resolution`, `lobe_shade`, `petal_white`, `prefix_lod` and `thinning`.
+  - The test run took 1,967 s against its 1,560 s budget. The same overrun is recorded for #313.
+  - Package, Node, typecheck and the core without geometry pass. I did not run the whole gate again after the two rows changed.
 - Artifact budgets pass and no ceiling moved. `telperion.wasm` is 1,333,274 bytes against its 1,338,000 ceiling, 3,250 more than the base.
 - Live harness proof. MergeFoundry's browser has no WebGPU adapter, so the headless scripts ran on the RTX 3080.
   - Studio page, `npm run test:render`: passes. One Oregon oak timing was marked contended, and the soak was not run.
