@@ -7,7 +7,7 @@
   "Category": "Procedural",
   "CreatedBy": "Telperion",
   "CreatedByURL": "https://github.com/DanielKillenberger/telperion",
-  "DocsURL": "docs/unreal-plugin.md",
+  "DocsURL": "https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md",
   "CanContainContent": true,
   "IsBetaVersion": true,
   "Installed": false,

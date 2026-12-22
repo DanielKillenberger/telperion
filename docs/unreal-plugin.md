@@ -1,6 +1,21 @@
-# Telperion for Unreal Engine 5.4 – 5.9 (Arch / Omarchy Linux)
+# Telperion for Unreal Engine 5.9 (Linux, beta)
 
-Telperion ships a native zero-panic C99 library (`libtelperion_ffi.so`, `telperion_ffi.dll`, `libtelperion_ffi.dylib`) and an idiomatic UE5 C++ plugin (`plugins/unreal/Telperion/`) that brings incremental botanical growth, continuous 460-parameter species blending, and **always-physical cantilever limb dynamics** (wind, actor pushes, multi-hit axe chopping, branch severing, trunk felling above the buttress stump, and sloped-terrain branch bending) into Unreal Engine 5.
+The plugin grows Telperion trees inside Unreal Engine: year by year, with wind, pushes, axe cuts, pruning, felling and seasons. It draws them with the same procedural bark and leaf formulas as Tree Studio. Most people need only the zip below. Sections 1 to 3 are for building the plugin from this repository.
+
+## Install the zip
+
+You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and no copy of this repository. There is no Windows or macOS download yet.
+
+1. Download `Telperion-0.6.0-UE5.9-Linux.zip` and its `.sha256` from [Releases](https://github.com/DanielKillenberger/telperion/releases). To check the download, run `sha256sum -c Telperion-0.6.0-UE5.9-Linux.zip.sha256` beside it.
+2. Unzip it into your project, so that `Plugins/Telperion/Telperion.uplugin` sits beside your `.uproject`:
+   ```bash
+   mkdir -p <YourProject>/Plugins
+   unzip Telperion-0.6.0-UE5.9-Linux.zip -d <YourProject>/Plugins
+   ```
+3. Open the project. **Edit > Plugins > Procedural > Telperion Botanical Trees** should be on. A Blueprint project works. You do not have to compile anything to use the editor.
+4. Drag **Telperion Tree Actor** into a level and press Play. The tree grows when play begins. Choose its species, age and seed under **Telperion > Species**.
+
+@@PACKAGING@@
 
 ## 1. Install Unreal Engine 5.9 on Arch / Omarchy Linux
 

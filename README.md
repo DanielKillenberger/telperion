@@ -2,6 +2,17 @@
 
 A procedural tree generator with seeded specimens and named species presets. One Rust core grows every tree botanically, year by year, on the CPU; consumers choose surface meshes, instanced foliage, structural data or spatial fields. See the [changelog](CHANGELOG.md) for release notes.
 
+## Get it
+
+| | Install | What it draws |
+|---|---|---|
+| **JavaScript** | `npm install telperion` | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or later) with simpler materials than Tree Studio and Unreal: no bark relief, leaf veins or light through leaves, and lobed leaves such as the oak's appear as smooth ovals. |
+| **Unreal Engine 5.9**, beta, Linux only | Download `Telperion-0.6.0-UE5.9-Linux.zip` from [Releases](https://github.com/DanielKillenberger/telperion/releases) and unzip it into your project's `Plugins` folder. [Full steps](docs/unreal-plugin.md#install-the-zip). | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
+
+Coming from 0.5.0? Saved families need a small change, and seeds grow different trees: [move to 0.6.0](docs/migration-0.6.md).
+
+## What the trees can do
+
 In Tree Studio, choose **Backlight** or **Low sun** and look toward the sun through the crown. Under **Scene → Volumetric sunlight**, adjust fog density, height and forward scattering. Daylight and Overcast skip the volume pass. In Landscape, compare Golden Hour and Morning Mist with Clear Noon. Both views spread bright highlights through four levels of bloom before tone mapping.
 
 At major forks, the branch flares along the trunk and picks up its surface normal. The skirt below the limb starts with the parent's bark and blends into the limb's own bark, and the trunk's cambial ridges carry on into the bough. In Tree Studio, switch to clay to see the collar without bark shading.

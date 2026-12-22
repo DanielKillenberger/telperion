@@ -468,6 +468,20 @@ export function ExportDialog({
               </div>
             )}
           </div>
+
+          <section className="export-group" aria-label="Grow trees in your own project">
+            <h3>Grow trees in your project</h3>
+            <p className="export-links">
+              <a href="https://www.npmjs.com/package/telperion">npm package</a> for JavaScript, with a
+              Three.js adapter in simpler materials than Studio's.
+            </p>
+            <p className="export-links">
+              <a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md">
+                Unreal Engine 5.9 plugin
+              </a>{" "}
+              for Linux (beta). Unzip it into your project's Plugins folder.
+            </p>
+          </section>
         </div>
 
         <footer className="export-foot">
