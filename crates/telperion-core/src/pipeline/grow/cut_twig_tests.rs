@@ -1,0 +1,101 @@
+//! What a cut leaves of the fine twigs, on the tree as it is drawn.
+use super::Solid;
+use crate::mesh::{GrowthSession, TreeMesh};
+use crate::presets::{Family, Preset};
+
+/// The cherry, an oak and a conifer, each at an age it carries a full crown.
+const TREES: [(Preset, f64); 3] = [
+    (Preset::YoshinoCherry, 26.),
+    (Preset::OregonWhiteOak, 40.),
+    (Preset::NorwaySpruce, 30.),
+];
+
+fn family((preset, age): (Preset, f64), horizon: f64) -> Family {
+    let mut family = preset.parameters();
+    family.age = age + horizon;
+    family
+}
+
+fn grown(tree: (Preset, f64), horizon: f64) -> GrowthSession {
+    let mut session = GrowthSession::begin(family(tree, horizon)).unwrap();
+    session.grow_to(tree.1).unwrap();
+    session
+}
+
+fn above(height: f64) -> Solid {
+    Solid::from_world([0.; 3], 0., &[([0., height, 0.], [0., -1., 0.])])
+}
+
+/// A ball of 42 flat faces round `centre`.
+fn ball(centre: [f64; 3], radius: f64) -> Solid {
+    let mut faces = Vec::new();
+    for k in 0..42 {
+        let y = 1. - 2. * (f64::from(k) + 0.5) / 42.;
+        let (ring, turn) = ((1. - y * y).sqrt(), 2.399_963 * f64::from(k));
+        let out = [ring * turn.cos(), y, ring * turn.sin()];
+        faces.push((std::array::from_fn(|a| centre[a] + radius * out[a]), out));
+    }
+    Solid::from_world([0.; 3], 0., &faces)
+}
+
+/// How far `p` lies inside `region`, in metres; negative outside.
+fn depth(region: &Solid, p: crate::math::Vec3) -> f64 {
+    let faces = region.local_world_planes();
+    let inside = faces.iter().map(|(at, out)| {
+        let size = out.iter().map(|c| c * c).sum::<f64>().sqrt();
+        let q = [p.x, p.y, p.z];
+        (0..3).map(|a| (at[a] - q[a]) * out[a]).sum::<f64>() / size
+    });
+    inside.fold(f64::INFINITY, f64::min)
+}
+
+/// The six cuts every tree is tried with, by the bounds it is drawn in.
+fn regions(tree: &TreeMesh) -> Vec<(&'static str, Solid)> {
+    let (low, high) = (tree.bounds.min, tree.bounds.max);
+    let reach = high.x.min(-low.x);
+    let at = |share: f64| above(share * high.y);
+    let centre = [0.5 * reach, 0.7 * high.y, 0.];
+    vec![
+        ("plane 0.3", at(0.3)),
+        ("plane 0.45", at(0.45)),
+        ("plane 0.6", at(0.6)),
+        ("plane 0.8", at(0.8)),
+        ("ball", ball(centre, 0.4 * reach)),
+        ("box", Solid::cuboid([0.; 3], 0., centre, [0.3 * reach; 3], 0.6)),
+    ]
+}
+
+/// The deepest drawn wood past its own radius, and the deepest foot of a
+/// leaf or a flower, inside `region`.
+fn overshoot(tree: &TreeMesh, region: &Solid) -> (f64, f64) {
+    let wood = tree.curve.points.iter();
+    let wood = wood.map(|p| depth(region, p.centre) - p.radius);
+    let feet = std::iter::once(&tree.foliage).chain(&tree.organ);
+    let feet = feet.flat_map(|f| {
+        let place = |&leaf| f.instances.reference.position(leaf);
+        f.instances.leaves.iter().map(place)
+    });
+    let foot = feet.map(|p| depth(region, p));
+    (wood.fold(f64::MIN, f64::max), foot.fold(f64::MIN, f64::max))
+}
+
+#[test]
+fn a_cut_leaves_nothing_drawn_inside_it() {
+    let mut faults = Vec::new();
+    for tree in TREES {
+        let whole = grown(tree, 0.).drawn_growth(tree.1).unwrap();
+        for (name, region) in regions(&whole) {
+            let mut session = grown(tree, 0.);
+            session.cut(&region).unwrap();
+            let left = session.drawn_growth(tree.1).unwrap();
+            let (wood, foot) = overshoot(&left, &region);
+            let line = format!("{:?} {name}: wood {wood:.4} m, feet {foot:.4} m", tree.0);
+            println!("{line}");
+            // A leaf's place is stored to a step of the crown's box.
+            if wood > 1e-3 || foot > 1e-3 {
+                faults.push(line);
+            }
+        }
+    }
+    assert!(faults.is_empty(), "inside the cut:\n{}", faults.join("\n"));
+}
