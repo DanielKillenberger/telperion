@@ -48,13 +48,11 @@ impl Crown {
     /// `limb_of` names each branch's limb at rest.
     pub(super) fn new(curve: &Curve, all: Branches, limb_of: Vec<u32>, wood: Wood) -> Self {
         let mut asleep = vec![Asleep::default(); all.list.len()];
-        for b in &all.list {
-            for i in b.kids as usize..(b.kids + b.bearing) as usize {
-                asleep[i] = Asleep {
-                    give: NEWTONS * all.give(curve, i, wood.youngs),
-                    core: all.core(curve, i),
-                };
-            }
+        for i in (0..asleep.len()).filter(|&i| all.list[i].bears) {
+            asleep[i] = Asleep {
+                give: NEWTONS * all.give(curve, i, wood.youngs),
+                core: all.core(curve, i),
+            };
         }
         Self {
             branches: all.list,
@@ -93,12 +91,13 @@ impl Crown {
                 limb.carry(b.pivot).0
             };
             if contact::near(contacts, base, V3::ZERO, b.reach) {
-                self.seen[at].reached = !awake && {
+                self.seen[at].reached = b.bends && !awake && {
                     let chord = limb.carry(b.tip()).0.sub(base);
                     contact::near(contacts, base, chord, 0.0)
                 };
-                self.seen
-                    .extend((b.kids..b.kids + b.bearing).map(|k| see(k, at as u32)));
+                let bears = |&k: &u32| self.branches[k as usize].bears;
+                let kids = (b.kids..b.kids + b.borne).filter(bears);
+                self.seen.extend(kids.map(|k| see(k, at as u32)));
             }
             at += 1;
         }
@@ -148,7 +147,7 @@ impl Limb {
         let axial = self.dir.scale(proj);
         let off = rel.sub(axial);
         let q_chord = Quat::from_rotvec(self.bend.scale(0.5 * s));
-        let q_tan = q_chord.square();
+        let q_tan = Quat::from_rotvec(self.bend.scale(s));
         let local = q_chord.rotate(axial).add(q_tan.rotate(off));
         let world = self.base_world.add(self.base_quat.rotate(local));
         (world, self.base_quat.mul(q_tan).normalize(), s)
@@ -227,9 +226,15 @@ impl WindSolver {
                 let Seen {
                     branch, reached, ..
                 } = crown.seen[i];
-                if reached && !crown.awake(&self.limbs, branch) {
+                if !reached || crown.awake(&self.limbs, branch) {
+                    continue;
+                }
+                let b = &crown.branches[branch as usize];
+                if b.bends {
                     crown.rides[branch as usize][0] = self.limbs.len() as u32;
                     self.rouse(&crown, branch as usize);
+                } else {
+                    crown.rides[branch as usize][0] = crown.rides[b.parent as usize][0];
                 }
             }
             crown.ride(&self.limbs);

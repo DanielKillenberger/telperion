@@ -23,13 +23,6 @@ fn deterministic_jitter(p: V3) -> (f32, f32) {
     (0.88 + 0.24 * f1, 0.85 + 0.30 * f2)
 }
 
-/// How far from its chord a branch may bow, as a share of the chord's length,
-/// before the wood past the bend is a branch of its own, where a tree's own
-/// limbs are all that bends. Nothing flexes nearer the chord than a limb's own
-/// wood (`twig`), so a deep bow would stiffen the twigs inside it. A `waking`
-/// solver bends those twigs' branches themselves and keeps each branch whole.
-const BOW: f32 = 0.05;
-
 /// What a tree's wood shares: its height in metres and how stiff it is.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Wood {
@@ -177,10 +170,9 @@ fn chosen(curve: &Curve, all: &Branches) -> Vec<bool> {
         chosen[0] = true;
     }
     for (i, b) in list.iter().enumerate() {
-        let foot = || all.pieces(i).last().map(|run| &curve.runs[run]);
-        let end = |run| curve.run_points(run).last();
+        let foot = curve.run_points(&curve.runs[b.run as usize]).last();
         if b.aerial && b.parent != NONE {
-            chosen[i] |= foot().and_then(end).is_some_and(|p| p.centre.y <= 0.);
+            chosen[i] |= foot.is_some_and(|p| p.centre.y <= 0.);
         }
     }
     chosen
@@ -211,7 +203,7 @@ impl WindSolver {
         self.poses.clear();
         self.twig_poses.clear();
 
-        let all = Branches::read(curve, (!self.waking).then_some(BOW));
+        let all = Branches::read(curve);
         let chosen = chosen(curve, &all);
         let wood = Wood::of(motion);
         self.ring.retune(wood.scale);
@@ -233,9 +225,8 @@ impl WindSolver {
             let (mut limb, mut pose) = Limb::hinge(i, b, bearer, wood);
             limb.profile = all.profile(curve, i);
             limb.give = NEWTONS * all.give(curve, i, wood.youngs);
-            limb.ground_anchor =
-                grounded && curve.runs[all.pieces(i).next().unwrap()].trunk && bearer == NONE;
-            limb.ground_anchor &= b.pivot.1 <= 0.001;
+            let bole = curve.runs[b.run as usize].trunk && bearer == NONE;
+            limb.ground_anchor = grounded && bole && b.pivot.1 <= 0.001;
             if limb.ground_anchor {
                 pose.dir[3] = -pose.dir[3];
             }

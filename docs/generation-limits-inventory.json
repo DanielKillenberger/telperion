@@ -5299,12 +5299,6 @@
   },
   {
     "path": "crates/telperion-core/src/wind/branch.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "algorithm",
-    "reason": "The point of a chord nearest one of the wood's own points stays between its two ends, when a branch is parted where it bows."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/branch.rs",
     "site": ". clamp ( 0 . 0 , arm )",
     "classification": "algorithm",
     "reason": "A point's lever along its branch's chord stays between the base and where the wind's drag acts, when its wood's stiffness is summed."
@@ -5350,18 +5344,6 @@
     "site": ". max ( 1 )",
     "classification": "numeric",
     "reason": "Division guard for a limb profile of one ring."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/branch.rs",
-    "site": ". max ( 1e - 12 )",
-    "classification": "numeric",
-    "reason": "Division guard for a chord of no length; it does not limit generated populations."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/branch.rs",
-    "site": "const NONE : u32 = u32 : : MAX ;",
-    "classification": "algorithm",
-    "reason": "The name of no branch, where a run has no parent or nothing goes on from it. It counts nothing."
   },
   {
     "path": "crates/telperion-core/src/wind/contact.rs",
