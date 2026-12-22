@@ -34,6 +34,9 @@ pub struct Species {
     pub warmth: Option<Edge>,
     pub warmth_base: f32,
     pub dry: Option<Edge>,
+    /// Rain of a year, mm, where only that is known: too little and too much.
+    pub least_rain: Option<Edge>,
+    pub most_rain: Option<Edge>,
     /// 1 grows only in the open, 5 under a closed roof.
     pub shade: f32,
     /// 1 stands wet ground for days, 5 for more than a year.
@@ -46,23 +49,29 @@ pub struct Species {
 
 /// The parts of a place's year every species is asked about.
 pub struct Site {
-    coldest: f32,
-    warmest: f32,
+    pub coldest: f32,
+    pub warmest: f32,
+    rain: f32,
     season: f32,
     climate: Climate,
     pub water: Water,
     pub soil: Soil,
 }
 
-// How far a species thins out towards an edge: the outermost twentieth of its
-// range on that side, the median of 460 trees and shrubs of North America
-// (USGS PP 1650-G). Inside that it is at home, as BIOCLIM reckons it.
-const COLD_WIDTH: f32 = 2.8;
-const MILD_WIDTH: f32 = 2.85;
-const HOT_WIDTH: f32 = 1.6;
-const WARMTH_WIDTH: f32 = 500.0;
-const DRY_WIDTH: f32 = 0.10;
-/// The warmth of the season at the tree line, C, and its spread (Körner 2012).
+// How far a species thins out towards an edge where only the edge is known:
+// from the outermost hundredth of its range to the outermost twentieth, the
+// median of 460 trees and shrubs of North America (USGS PP 1650-G). Inside the
+// middle nine tenths it is at home, as BIOCLIM reckons it.
+const COLD_WIDTH: f32 = 1.4;
+const MILD_WIDTH: f32 = 1.5;
+const HOT_WIDTH: f32 = 0.8;
+const WARMTH_WIDTH: f32 = 220.0;
+const DRY_WIDTH: f32 = 0.05;
+const LEAST_RAIN_WIDTH: f32 = 52.0;
+const MOST_RAIN_WIDTH: f32 = 96.0;
+/// The warmth of the growing season where the last trees stand, C, and its
+/// spread over the Earth's mountains (Körner 2012): one spread warmer, no tree
+/// is short of warmth any more.
 const TREE_LINE: [f32; 2] = [6.4, 0.7];
 
 impl Site {
@@ -71,6 +80,7 @@ impl Site {
         Self {
             coldest: climate.coldest(),
             warmest: climate.warmest(),
+            rain: climate.rainfall(),
             season: if days < 94.0 { 0.0 } else { season },
             climate: climate.clone(),
             water,
@@ -80,8 +90,8 @@ impl Site {
 
     /// 0 above every tree line, 1 well below it.
     fn below_tree_line(&self) -> f32 {
-        let [middle, spread] = TREE_LINE;
-        smoothstep(middle - spread, middle + spread, self.season)
+        let [last, spread] = TREE_LINE;
+        smoothstep(last, last + spread, self.season)
     }
 }
 
@@ -99,6 +109,8 @@ impl Species {
             at(self.hot, site.warmest),
             at(self.warmth, warmth),
             at(self.dry, site.water.upper),
+            at(self.least_rain, site.rain),
+            at(self.most_rain, site.rain),
             self.stands_wet(site.water.soaked),
             smoothstep(0.0, self.root, site.soil.depth * Soil::METRES),
         ]
@@ -152,6 +164,8 @@ pub fn all() -> Vec<Species> {
         warmth: edge(name, "warmth", WARMTH_WIDTH),
         warmth_base: number(name, "warmth_base").unwrap_or(5.0),
         dry: edge(name, "dry", DRY_WIDTH),
+        least_rain: edge(name, "least_rain", LEAST_RAIN_WIDTH),
+        most_rain: edge(name, "most_rain", -MOST_RAIN_WIDTH),
         shade: number(name, "shade").unwrap_or(1.0),
         wet_soil: number(name, "wet_soil"),
         root: number(name, "root").unwrap_or_else(|| middle("root")),

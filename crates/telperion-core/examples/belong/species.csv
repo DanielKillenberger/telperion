@@ -2,12 +2,18 @@ species,trait,value,source,note
 European beech,scientific,Fagus sylvatica,preset,
 European beech,preset,european-beech,preset,
 European beech,sown,yes,rule,wild tree
-European beech,cold_edge,-3.5,LPJG,mean of the coldest month below which it does not establish
-European beech,mild_edge,6,LPJG,mean of the coldest month above which it does not establish
-European beech,warmth_edge,1500,LPJG,day-degrees above 5 C
-European beech,dry_edge,0.30,LPJG,share of the soil's water left in the growing season
+European beech,cold_edge,-5.72,EUATLAS+WC,coldest month: 1 of 100 places in its range is colder
+European beech,cold_core,-4.46,EUATLAS+WC,5 of 100 are
+European beech,mild_core,5.37,EUATLAS+WC,coldest month: 5 of 100 are milder
+European beech,mild_edge,6.84,EUATLAS+WC,1 of 100 is
+European beech,hot_core,21.73,EUATLAS+WC,warmest month: 5 of 100 are warmer
+European beech,hot_edge,22.87,EUATLAS+WC,1 of 100 is
+European beech,warmth_edge,905,EUATLAS+WC,day-degrees above 5 C: 1 of 100 has fewer
+European beech,warmth_core,1172,EUATLAS+WC,5 of 100 have
+European beech,dry_edge,0.323,EUATLAS+WC,share of the soil water left in the growing season: 1 of 100 has less
+European beech,dry_core,0.363,EUATLAS+WC,5 of 100 have
 European beech,shade,4.56,NV06,
-European beech,drought_score,2.40,NV06,shown only: dry_edge is what the rule reads
+European beech,drought_score,2.40,NV06,shown only: the rule reads dry_edge
 European beech,wet_soil,1.02,NV06,
 European beech,life,500,LPJG,
 European beech,height,35,WIKI,typical 25 to 35 m
@@ -15,10 +21,16 @@ European beech,root,,not found,USDA PLANTS lists none
 Norway spruce,scientific,Picea abies,preset,
 Norway spruce,preset,norway-spruce,preset,
 Norway spruce,sown,yes,rule,wild tree
-Norway spruce,cold_edge,-30,LPJG,
-Norway spruce,mild_edge,-1.5,LPJG,
-Norway spruce,warmth_edge,600,LPJG,
-Norway spruce,dry_edge,0.43,LPJG,
+Norway spruce,cold_edge,-20.41,EUATLAS+WC,coldest month: 1 of 100 places in its range is colder
+Norway spruce,cold_core,-18.66,EUATLAS+WC,5 of 100 are
+Norway spruce,mild_core,-2.49,EUATLAS+WC,coldest month: 5 of 100 are milder
+Norway spruce,mild_edge,-0.81,EUATLAS+WC,1 of 100 is
+Norway spruce,hot_core,18.65,EUATLAS+WC,warmest month: 5 of 100 are warmer
+Norway spruce,hot_edge,19.17,EUATLAS+WC,1 of 100 is
+Norway spruce,warmth_edge,350,EUATLAS+WC,day-degrees above 5 C: 1 of 100 has fewer
+Norway spruce,warmth_core,534,EUATLAS+WC,5 of 100 have
+Norway spruce,dry_edge,0.402,EUATLAS+WC,share of the soil water left in the growing season: 1 of 100 has less
+Norway spruce,dry_core,0.433,EUATLAS+WC,5 of 100 have
 Norway spruce,shade,4.45,NV06,
 Norway spruce,drought_score,1.75,NV06,
 Norway spruce,wet_soil,1.22,NV06,
@@ -28,10 +40,16 @@ Norway spruce,root,0.71,USDA,28 inches
 Scots pine,scientific,Pinus sylvestris,preset,
 Scots pine,preset,scots-pine,preset,
 Scots pine,sown,yes,rule,wild tree
-Scots pine,cold_edge,-30,LPJG,
-Scots pine,mild_edge,-1.0,LPJG,
-Scots pine,warmth_edge,500,LPJG,
-Scots pine,dry_edge,0.25,LPJG,
+Scots pine,cold_edge,-40.9,EUATLAS+WC,coldest month: 1 of 100 places in its range is colder
+Scots pine,cold_core,-35.14,EUATLAS+WC,5 of 100 are
+Scots pine,mild_core,-1.22,EUATLAS+WC,coldest month: 5 of 100 are milder
+Scots pine,mild_edge,0.86,EUATLAS+WC,1 of 100 is
+Scots pine,hot_core,19.97,EUATLAS+WC,warmest month: 5 of 100 are warmer
+Scots pine,hot_edge,21.36,EUATLAS+WC,1 of 100 is
+Scots pine,warmth_edge,375,EUATLAS+WC,day-degrees above 5 C: 1 of 100 has fewer
+Scots pine,warmth_core,543,EUATLAS+WC,5 of 100 have
+Scots pine,dry_edge,0.323,EUATLAS+WC,share of the soil water left in the growing season: 1 of 100 has less
+Scots pine,dry_core,0.374,EUATLAS+WC,5 of 100 have
 Scots pine,shade,1.67,NV06,
 Scots pine,drought_score,4.34,NV06,
 Scots pine,wet_soil,2.63,NV06,
@@ -41,10 +59,16 @@ Scots pine,root,0.51,USDA,20 inches
 Silver birch,scientific,Betula pendula,preset,
 Silver birch,preset,silver-birch,preset,
 Silver birch,sown,yes,rule,wild tree
-Silver birch,cold_edge,-30,LPJG,
-Silver birch,mild_edge,7,LPJG,
-Silver birch,warmth_edge,700,LPJG,
-Silver birch,dry_edge,0.42,LPJG,
+Silver birch,cold_edge,-41.71,EUATLAS+WC,coldest month: 1 of 100 places in its range is colder
+Silver birch,cold_core,-36.38,EUATLAS+WC,5 of 100 are
+Silver birch,mild_core,0.87,EUATLAS+WC,coldest month: 5 of 100 are milder
+Silver birch,mild_edge,5.3,EUATLAS+WC,1 of 100 is
+Silver birch,hot_core,22.96,EUATLAS+WC,warmest month: 5 of 100 are warmer
+Silver birch,hot_edge,25.14,EUATLAS+WC,1 of 100 is
+Silver birch,warmth_edge,121,EUATLAS+WC,day-degrees above 5 C: 1 of 100 has fewer
+Silver birch,warmth_core,423,EUATLAS+WC,5 of 100 have
+Silver birch,dry_edge,0.221,EUATLAS+WC,share of the soil water left in the growing season: 1 of 100 has less
+Silver birch,dry_core,0.333,EUATLAS+WC,5 of 100 have
 Silver birch,shade,2.03,NV06,
 Silver birch,drought_score,1.85,NV06,
 Silver birch,wet_soil,1.67,NV06,
@@ -54,15 +78,16 @@ Silver birch,root,0.61,USDA,24 inches
 Oregon white oak,scientific,Quercus garryana,preset,
 Oregon white oak,preset,oregon-white-oak,preset,
 Oregon white oak,sown,yes,rule,wild tree
-Oregon white oak,cold_edge,-2.7,USGS,coldest place in its range
-Oregon white oak,cold_core,-0.8,USGS,5 of 100 places in its range are colder
-Oregon white oak,mild_edge,9.4,USGS,mildest place in its range
-Oregon white oak,mild_core,6.2,USGS,5 of 100 are milder
-Oregon white oak,hot_edge,26.1,USGS,warmest month
-Oregon white oak,hot_core,23.4,USGS,
-Oregon white oak,warmth_edge,930,USGS,
-Oregon white oak,warmth_core,1275,USGS,
-Oregon white oak,dry_edge,0.096,NV06+LPJG,read off the line between the drought score and LPJ-GUESS's limit in 17 European trees (r -0.93)
+Oregon white oak,cold_edge,-3.28,USTREE+WC,coldest month: 1 of 100 places in its range is colder
+Oregon white oak,cold_core,-0.13,USTREE+WC,5 of 100 are
+Oregon white oak,mild_core,6.21,USTREE+WC,coldest month: 5 of 100 are milder
+Oregon white oak,mild_edge,7.29,USTREE+WC,1 of 100 is
+Oregon white oak,hot_core,23.33,USTREE+WC,warmest month: 5 of 100 are warmer
+Oregon white oak,hot_edge,25.4,USTREE+WC,1 of 100 is
+Oregon white oak,warmth_edge,960,USTREE+WC,day-degrees above 5 C: 1 of 100 has fewer
+Oregon white oak,warmth_core,1267,USTREE+WC,5 of 100 have
+Oregon white oak,dry_edge,0.198,USTREE+WC,share of the soil water left in the growing season: 1 of 100 has less
+Oregon white oak,dry_core,0.262,USTREE+WC,5 of 100 have
 Oregon white oak,shade,2.40,NV06,
 Oregon white oak,drought_score,5.00,NV06,
 Oregon white oak,wet_soil,2.00,NV06,
@@ -89,8 +114,10 @@ Date palm,cold_edge,7.4,FAO-DP+USGS,leaves dry at -15 C; lowest night turned int
 Date palm,cold_core,13.6,FAO-DP+USGS,first leaf damage at -6 C turned the same way
 Date palm,warmth_base,18,FAO-DP,flowers only above 18 C
 Date palm,warmth_edge,1000,FAO-DP,day-degrees above 18 C for ripe fruit
-Date palm,dry_edge,0.0,FAO56,wilting
-Date palm,dry_core,0.5,FAO56,stress begins with half the soil's water gone
+Date palm,least_rain_edge,100,ECOCROP,mm a year: the least it stands
+Date palm,least_rain_core,200,ECOCROP,where its best begins
+Date palm,most_rain_core,300,ECOCROP,where its best ends
+Date palm,most_rain_edge,400,ECOCROP,the most it stands
 Date palm,shade,,not found,taken as fully light-seeking
 Date palm,wet_soil,,not found,
 Date palm,life,100,WIKI,more than 100 years

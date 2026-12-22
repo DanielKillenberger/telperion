@@ -4,6 +4,7 @@ mod climate;
 mod ground;
 mod maps;
 mod mote;
+mod places;
 mod share;
 mod site;
 mod species;
@@ -16,6 +17,10 @@ use std::{path::Path, process::ExitCode};
 
 const HELP: &str = "belong map OUT WIDE HIGH LEVEL SOIL SOUTH NORTH WEST EAST
 belong line OUT COUNT LEVEL SOIL LAT LON LAT LON
+belong ask PLACES OUT
+PLACES has a line for each real place: name, latitude, share of sun or nothing,
+twelve monthly means in C, twelve sums of rain in mm and, if wanted, the only
+species to be sown there.
 SOIL is yes or no: whether slope, rock and hollows count.";
 
 fn run(args: &[String]) -> Option<()> {
@@ -23,6 +28,11 @@ fn run(args: &[String]) -> Option<()> {
     let count = |k: usize| args.get(k)?.parse::<usize>().ok();
     let species = species::all();
     let out = Path::new(args.get(1)?);
+    if args[0] == "ask" {
+        let asked = std::fs::read_to_string(out).expect("the places");
+        std::fs::write(args.get(2)?, places::answer(&species, &asked)).expect("the output file");
+        return Some(());
+    }
     let detail = |high: usize, k: usize| {
         Some(Detail {
             wide: count(2)?,

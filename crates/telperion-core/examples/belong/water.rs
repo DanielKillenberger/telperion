@@ -47,6 +47,9 @@ const ROOTS: [f32; 2] = [0.6, 0.4];
 const LIFTS: f32 = 5.0;
 /// Priestley and Taylor's: wet ground gives off this much more than the balance.
 const PRIESTLEY_TAYLOR: f32 = 1.32;
+/// A closed wood gives off this share of that: Monteith's law as LPJ has it,
+/// for leaves that let 20 mm/s through (Kelliher 1995).
+const LEAVES: f32 = 1.391 * 20.0 / (20.0 + 3.26) / PRIESTLEY_TAYLOR;
 
 /// What the air could take up on one day, mm (Prentice et al. 1993).
 fn thirst(day: usize, warmth: f32, sun: f32, sine: f32) -> f32 {
@@ -110,7 +113,7 @@ impl Year {
                 }
                 let drained = DRAINS * full[1] * full[1];
                 comes += soil.gathers * drained;
-                let thirst = self.thirst[d] * soil.facing;
+                let thirst = self.thirst[d] * soil.facing * LEAVES;
                 let lifts = [0, 1].map(|k| (LIFTS * ROOTS[k] * full[k]).min(full[k] * holds[k]));
                 let most = lifts[0] + lifts[1];
                 let share = if most > thirst { thirst / most } else { 1.0 };
