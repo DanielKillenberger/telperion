@@ -43,6 +43,8 @@ All 190 species with a family file and 11 built-in trees were turned once on a b
 
 **One loss seen.** The tamarind lost the device once in a sweep of an earlier build (f6ab40532), on a loaded machine. It did not in the full sweep after, nor alone.
 
+**On the last code** (d0e3a14a6, with #336, #340 and #341, load 2.4 to 4.7), once each: 135 103, 132 66, 20 83, 70 84, 150 83, 151 83, 152 66, 83 50, Scots pine 34, Norway spruce 48, Yoshino cherry 33, date palm 17. No run lost the device.
+
 ## Where the threshold comes from
 
 A step is used while no blade is more than half a pixel off, a long needle a quarter. Half a pixel was the rule `select.wgsl` had. The price of a finer one, in ms, on an earlier build:
@@ -78,7 +80,7 @@ The long needle's quarter pixel took the cedar from 68 to 99 afterwards.
 - **Where it goes.** The steps are laid once for each kind of shoot, not for each shoot: 397 ms natively on the cedar's 18,004 scales, 141 on the krummholz pine, 21 on the Scots pine, 11 on the spruce. On the cedar three quarters of it is the search for each step's width, ten tries each. The krummholz pine and the gorse laid them twice, once for a shoot that is only measured; that is gone.
 - **To make it cheaper still.** A search that starts from the step before would need about half the tries, some 150 ms on the cedar. Laying the steps after the first picture would need the leaf buffers to be replaced on a tree already shown; until then such a tree would turn as slowly as before. Neither is built.
 - GPU buffers: Cedar of Lebanon from 850 to 1670 MB at its peak; the others about the same.
-- `telperion.wasm`: 1,397,085 bytes with master up to #337, ceiling 1,400,000 (2,915 left).
+- `telperion.wasm`: 1,436,948 bytes with master up to #341, ceiling 2,000,000.
 
 ## The forest
 
@@ -86,5 +88,6 @@ The valley page (256 trees) was run live, in MergeFoundry's browser and scripted
 
 ## Unreal
 
+- #336 grows a coarser flower until it covers what the finest does. The cherry's coarser levels now cover 99.7 to 100.8 % of the finest by themselves (77 % before), so the growing, which follows the measured ratio, comes to about 1 and draws no flower too large. `ffi_smoke.cpp` holds both.
 - To recook before a release: `M_TelperionDefaultFoliage.uasset` and `M_TelperionDefaultFoliageRt.uasset`, now graph 5.9. A packaged game rejects the shipped older assets until then.
 - The Unreal C++ was not compiled here and its picture was not seen.
