@@ -40,6 +40,20 @@
       "baselineOn": "fn-366 ef7acb165, npm run build"
     },
     {
+      "path": "dist/sight.js",
+      "ceilingBytes": 20000,
+      "reason": "a-game-can-ask-how-much-of-a-target-a-tree-hides, 23 Dec 2026: line of sight with no Wasm; the builder set it over the measured 17,007 bytes. The owner confirms or sets it",
+      "baselineBytes": 17007,
+      "baselineOn": "a-game-can-ask-how-much-of-a-target-a-tree-hides, npm run build"
+    },
+    {
+      "path": "dist/leaf.js",
+      "ceilingBytes": 4000,
+      "reason": "a-game-can-ask-how-much-of-a-target-a-tree-hides, 23 Dec 2026: the packed-leaf reader moved out of telperion.js, so that sight.js reads it without the engine; the builder set it over the measured 1,494 bytes. The owner confirms or sets it",
+      "baselineBytes": 1494,
+      "baselineOn": "a-game-can-ask-how-much-of-a-target-a-tree-hides, npm run build"
+    },
+    {
       "path": "dist/three.js",
       "ceilingBytes": 16000,
       "reason": "public-wind-and-contact-solver, 13 Dec 2026: the owner ships the Three.js adapter as telperion/three with three and telperion left as imports, so the entry stays tiny; the builder held it at the other entry scripts' 16,000, over the measured 12,538 bytes. The owner confirms or sets it",

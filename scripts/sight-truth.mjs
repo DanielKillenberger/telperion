@@ -1,16 +1,17 @@
 import { loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-/* How right and how fast `telperion/field/sight` is, against true rays through
- * every drawn wood triangle and every drawn leaf's outline.
+/* How right and how fast `telperion/sight` is, against true rays through
+ * every drawn wood triangle and the outline of every drawn leaf, flower and fruit.
  *
- *   npm run build && node scripts/sight-truth.mjs [--phase 0.9] [--rays 192] [id ...]
+ *   npm run build && node scripts/sight-truth.mjs [--phase 0.9] [--rays 192] [id ... | --stand]
  *
  * One row a species: how often the answer and the truth agree on "at least
  * half visible", the mean error of the visible share, and the time of a query
- * over the same lines. `src/field/sight.test.ts` holds a smaller run of it.
+ * over the same lines. `--stand` measures overlapping trees and whole forests. `src/sight/sight.test.ts` holds a smaller run of it.
  *
  * @typedef {import('../src/browser/core').TreeOutput} TreeOutput
+ * @typedef {{ tree: TreeOutput, x?: number, z?: number }} Placed
  * @typedef {{ x: number, y: number, z: number }} Point
  * @typedef {{ eye: Point, target: Point, seen: number }} Line
  */
@@ -19,26 +20,42 @@ export const RADIUS = 0.4;
 /** The prototype's generator, so a run repeats. @param {number} state */
 const random = state => () => (state = (state * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 
-/** The drawn wood and leaves as flat arrays of triangles and spheres.
- * @param {TreeOutput} tree
+/** The drawn wood as flat triangles, and each drawn mesh with its placements.
+ * A developing flower's petals and its fruit's skin are two meshes, each at
+ * the scale its placement's word gives (docs/migration-0.2-flowers.md).
+ * @param {Placed[]} trees
  * @param {typeof import('../src/browser/leaf')} leaf */
-function drawn(tree, { leafWords, leafTransform }) {
-  const chunks = tree.surface.chunks, F = tree.foliage;
+function drawn(trees, leaf) {
+  const chunks = trees.flatMap(({ tree, x = 0, z = 0 }) => tree.surface.chunks.map(c => ({ ...c, x, z })));
   const wood = new Float32Array(chunks.reduce((n, c) => n + c.indices.length, 0) * 3);
   let at = 0;
-  for (const { positions, indices } of chunks) for (const i of indices) {
-    wood[at++] = positions[3 * i]; wood[at++] = positions[3 * i + 1]; wood[at++] = positions[3 * i + 2];
+  for (const { positions, indices, x, z } of chunks) for (const i of indices) {
+    wood[at++] = positions[3 * i] + x; wood[at++] = positions[3 * i + 1]; wood[at++] = positions[3 * i + 2] + z;
   }
-  const mesh = new Float64Array(F.indices.length * 3), uv = F.mask && new Float64Array(F.indices.length * 2);
-  F.indices.forEach((i, k) => {
-    for (let a = 0; a < 3; a++) mesh[3 * k + a] = F.positions[3 * i + a];
-    if (uv) for (let a = 0; a < 2; a++) uv[2 * k + a] = F.mask.uv[2 * i + a];
+  const meshes = trees.flatMap(({ tree: { foliage, organ }, x = 0, z = 0 }) => [foliage, organ].filter(d => d?.leaves.length).flatMap(d => {
+    if (!d.development) return [mesh(d, d.indices, () => 1, x, z, leaf)];
+    return [0, 1].map(part => mesh(d, d.indices.filter((_, k) => Number(d.coords[2 * d.indices[k - k % 3]] === 2) === part), i => (d.development[i] >>> 8 * part & 255) / 255, x, z, leaf));
+  }));
+  return { wood, balls: balls(wood), meshes: meshes.filter(m => m.mesh.length) };
+}
+
+/** One drawn mesh: its triangles, its texture coordinates and the matrix of
+ * each placement of it. */
+function mesh(d, indices, grown, x, z, { leafWords, leafTransform }) {
+  const out = new Float64Array(indices.length * 3), uv = d.mask && new Float64Array(indices.length * 2), at = new Float64Array(d.leaves.length / 3 * 16);
+  indices.forEach((i, k) => {
+    for (let a = 0; a < 3; a++) out[3 * k + a] = d.positions[3 * i + a];
+    if (uv) for (let a = 0; a < 2; a++) uv[2 * k + a] = d.mask.uv[2 * i + a];
   });
   let reach = 0;
-  for (let k = 0; k < mesh.length; k += 3) reach = Math.max(reach, Math.hypot(mesh[k], mesh[k + 1], mesh[k + 2]));
-  const leaves = new Float64Array(F.leaves.length / 3 * 16);
-  for (let i = 0; i < leaves.length / 16; i++) leaves.set(leafTransform(leafWords(F.leaves, i), F.reference), 16 * i);
-  return { wood, woodBalls: balls(wood), mesh, meshBalls: balls(mesh), uv, mask: F.mask, leaves, reach };
+  for (let k = 0; k < out.length; k += 3) reach = Math.max(reach, Math.hypot(out[k], out[k + 1], out[k + 2]));
+  for (let i = 0; i < at.length / 16; i++) {
+    const m = leafTransform(leafWords(d.leaves, i), d.reference), size = grown(i);
+    for (let c = 0; c < 12; c++) m[c] *= size;
+    m[12] += x; m[14] += z;
+    at.set(m, 16 * i);
+  }
+  return { mesh: out, balls: balls(out), uv, mask: d.mask, at, reach };
 }
 
 /** A sphere about each triangle: centre and radius. @param {ArrayLike<number>} t */
@@ -85,15 +102,17 @@ function solid({ uv, mask }, k) {
   return texels[4 * (texel(1) * edge + texel(0)) + 3] >= 128;
 }
 
-/** Sight lines about the tree, each with the share of a target of `RADIUS`
- * that is truly seen: half the targets stand at chest height, half anywhere
- * in the crown.
- * @param {TreeOutput} tree
+/** Sight lines about one tree, or about trees placed round the origin, each
+ * with the share of a target of `RADIUS` that is truly seen: half the targets
+ * stand at chest height, half anywhere in the crown.
+ * @param {TreeOutput | Placed[]} stand
  * @param {typeof import('../src/browser/leaf')} leaf
  * @returns {Line[]} */
-export function truth(tree, leaf, { lines = 600, rays = 192, seed = 12345 } = {}) {
-  const T = drawn(tree, leaf), rnd = random(seed), out = [];
-  const { min, max } = tree.foliage.bounds ?? tree.surface.bounds, H = max[1], R = Math.max(max[0] - min[0], max[2] - min[2]) / 2;
+export function truth(stand, leaf, { lines = 600, rays = 192, seed = 12345 } = {}) {
+  const trees = Array.isArray(stand) ? stand : [{ tree: stand }], T = drawn(trees, leaf), rnd = random(seed), out = [];
+  const box = trees.map(({ tree, x = 0, z = 0 }) => { const { min, max } = tree.foliage.bounds ?? tree.surface.bounds; return [min[0] + x, min[2] + z, max[0] + x, max[2] + z, max[1]]; });
+  const least = a => Math.min(...box.map(b => b[a])), most = a => Math.max(...box.map(b => b[a]));
+  const H = most(4), R = Math.max(most(2) - least(0), most(3) - least(1)) / 2;
   for (let k = 0; k < lines; k++) {
     const a = rnd() * 2 * Math.PI, d = R * (1.3 + rnd()), b = a + Math.PI + (rnd() - 0.5) * 1.2, e = R * (0.2 + 1.2 * rnd());
     const eye = { x: Math.cos(a) * d, y: 1.7, z: Math.sin(a) * d };
@@ -103,26 +122,30 @@ export function truth(tree, leaf, { lines = 600, rays = 192, seed = 12345 } = {}
   return out;
 }
 
-function seen(T, eye, target, rays, rnd) {
-  const { wood, woodBalls: B, mesh, meshBalls: M, leaves: L, reach } = T, { x: ox, y: oy, z: oz } = eye;
-  const lx = target.x - ox, ly = target.y - oy, lz = target.z - oz, woods = [], leaves = [];
+function seen({ wood, balls: B, meshes }, eye, target, rays, rnd) {
+  const { x: ox, y: oy, z: oz } = eye, lx = target.x - ox, ly = target.y - oy, lz = target.z - oz, woods = [];
   for (let k = 0; k < B.length; k += 4) if (near(ox, oy, oz, lx, ly, lz, B[k], B[k + 1], B[k + 2], RADIUS + B[k + 3])) woods.push(k);
-  for (let k = 0; k < L.length; k += 16) {
-    const s = Math.hypot(L[k], L[k + 1], L[k + 2]);
-    if (s && near(ox, oy, oz, lx, ly, lz, L[k + 12], L[k + 13], L[k + 14], RADIUS + reach * s)) leaves.push(k);
-  }
+  const beside = meshes.map(({ at: L, reach }) => {
+    const out = [];
+    for (let k = 0; k < L.length; k += 16) {
+      const s = Math.hypot(L[k], L[k + 1], L[k + 2]);
+      if (s && near(ox, oy, oz, lx, ly, lz, L[k + 12], L[k + 13], L[k + 14], RADIUS + reach * s)) out.push(k);
+    }
+    return out;
+  });
   const blocked = (dx, dy, dz) => {
     for (const k of woods) if (near(ox, oy, oz, dx, dy, dz, B[k], B[k + 1], B[k + 2], B[k + 3]) && crosses(wood, k / 4 * 9, ox, oy, oz, dx, dy, dz)) return true;
-    for (const k of leaves) {
+    return meshes.some((d, i) => beside[i].some(k => {
+      const { mesh, balls: M, at: L, reach } = d;
       const s2 = L[k] ** 2 + L[k + 1] ** 2 + L[k + 2] ** 2, px = ox - L[k + 12], py = oy - L[k + 13], pz = oz - L[k + 14];
-      if (!near(ox, oy, oz, dx, dy, dz, L[k + 12], L[k + 13], L[k + 14], reach * Math.sqrt(s2))) continue;
+      if (!near(ox, oy, oz, dx, dy, dz, L[k + 12], L[k + 13], L[k + 14], reach * Math.sqrt(s2))) return false;
       const own = (c, x, y, z) => (x * L[k + c] + y * L[k + c + 1] + z * L[k + c + 2]) / s2;
       const ax = own(0, px, py, pz), ay = own(4, px, py, pz), az = own(8, px, py, pz), bx = own(0, dx, dy, dz), by = own(4, dx, dy, dz), bz = own(8, dx, dy, dz);
       for (let j = 0, t = 0; j < M.length; j += 4, t += 9) {
-        if (near(ax, ay, az, bx, by, bz, M[j], M[j + 1], M[j + 2], M[j + 3]) && crosses(mesh, t, ax, ay, az, bx, by, bz) && solid(T, t)) return true;
+        if (near(ax, ay, az, bx, by, bz, M[j], M[j + 1], M[j + 2], M[j + 3]) && crosses(mesh, t, ax, ay, az, bx, by, bz) && solid(d, t)) return true;
       }
-    }
-    return false;
+      return false;
+    }));
   };
   let open = 0;
   for (let j = 0; j < rays; j++) {
@@ -162,23 +185,64 @@ export function time(lines, visible, rounds = 41) {
   return { median: took[took.length >> 1], least: took[0] };
 }
 
+/** A stand of `count` trees of mixed sizes, one to 64 square metres, and lines
+ * of `long` metres across it at the height of a head.
+ * @param {typeof import('../src/sight/index')} entry
+ * @param {import('../src/sight/index').Sight[]} models */
+export function stand({ PlacedSight, SightForest }, models, count, seed = 7) {
+  const rnd = random(seed), side = Math.sqrt(count) * 8, trees = [];
+  for (let i = 0; i < count; i++) {
+    const turn = rnd() * Math.PI;
+    trees.push(new PlacedSight(models[i % models.length], { x: rnd() * side, y: 0, z: rnd() * side }, { x: 0, y: Math.sin(turn), z: 0, w: Math.cos(turn) }, 0.6 + 0.8 * rnd()));
+  }
+  const lines = long => Array.from({ length: 500 }, () => {
+    const a = rnd() * 2 * Math.PI, x = rnd() * side, z = rnd() * side;
+    return { eye: { x, y: 1.7, z }, target: { x: x + Math.cos(a) * long, y: 1.2, z: z + Math.sin(a) * long } };
+  });
+  const from = performance.now(), forest = new SightForest(trees);
+  return { trees, forest, lines, made: performance.now() - from };
+}
+
+const share = x => `${(100 * x).toFixed(1)} %`;
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dist = new URL('../dist/', import.meta.url), args = process.argv.slice(2);
   const take = name => { const at = args.indexOf(name); return at < 0 ? undefined : Number(args.splice(at, 2)[1]); };
   const phase = take('--phase'), rays = take('--rays'), lines = take('--lines');
-  const [main, { createSight }] = await Promise.all([import(new URL('telperion.js', dist)), import(new URL('sight.js', dist))]);
-  const ids = args.length ? args : ['silver-birch', 'oregon-white-oak', 'norway-spruce', 'scots-pine', 'european-beech', 'weeping-willow'];
-  console.log('| Species | Agrees | Error | Bias | Median / least time | A miss | Made in | Load |\n|---|---|---|---|---|---|---|---|');
-  for (const id of ids) {
-    const family = structuredClone(main.presetById(id));
+  const [main, entry] = await Promise.all([import(new URL('telperion.js', dist)), import(new URL('sight.js', dist))]);
+  const grow = async id => {
+    const family = structuredClone(main.presetById(id)), engine = await main.TreeEngine.create();
     if (phase !== undefined) family.bloom.displayPhase = phase;
-    const engine = await main.TreeEngine.create();
     const tree = engine.build(family, { surface: true, foliage: true, structure: true });
     engine.dispose();
-    const from = performance.now(), sight = createSight(tree), made = performance.now() - from;
-    const visible = (eye, target, radius) => sight.visible(eye, target, radius);
-    const all = truth(tree, main, { rays, lines }), s = score(all, visible), t = time(all, visible);
-    const away = all.map(({ eye, target }) => ({ eye: { ...eye, x: eye.x + 60 }, target: { ...target, x: target.x + 60 } })), miss = time(away, visible);
-    console.log(`| ${id} | ${(100 * s.agree).toFixed(1)} % | ${s.error.toFixed(3)} | ${s.bias.toFixed(3)} | ${t.median.toFixed(2)} / ${t.least.toFixed(2)} us | ${miss.median.toFixed(3)} us | ${made.toFixed(0)} ms | ${loadavg()[0].toFixed(0)} |`);
+    return tree;
+  };
+  if (args[0] === '--stand') {
+    const trees = await Promise.all(['silver-birch', 'oregon-white-oak', 'norway-spruce', 'scots-pine'].map(grow)), sights = trees.map(t => entry.createSight(t));
+    console.log('| Two trees, trunks 5 m apart | Agrees | Error | Bias | Seen |\n|---|---|---|---|---|');
+    for (const [name, a, b] of [['birch and oak', 0, 1], ['pine and pine', 3, 3], ['spruce and birch', 2, 0]]) {
+      const all = truth([{ tree: trees[a], x: -2.5 }, { tree: trees[b], x: 2.5 }], main, { rays, lines });
+      const forest = new entry.SightForest([a, b].map((k, i) => new entry.PlacedSight(sights[k], { x: 5 * i - 2.5, y: 0, z: 0 }))), s = score(all, (eye, target, radius) => forest.visible(eye, target, radius));
+      console.log(`| ${name} | ${share(s.agree)} | ${s.error.toFixed(3)} | ${s.bias.toFixed(3)} | ${(all.reduce((n, l) => n + l.seen, 0) / all.length).toFixed(2)} |`);
+    }
+    console.log('\n| Trees | Line | Trees met | Finding them | The whole answer | Forest made in | Load |\n|---|---|---|---|---|---|---|');
+    for (const count of [1000, 10000]) for (const long of [30, 100]) {
+      const { forest, lines, made } = stand(entry, sights, count), all = lines(long);
+      let met = 0;
+      const visit = () => { met++; }, find = time(all, (eye, target, radius) => forest.each(eye, target, radius, visit)), found = met / (46 * 10 * all.length);
+      const whole = time(all, (eye, target, radius) => forest.visible(eye, target, radius));
+      console.log(`| ${count} | ${long} m | ${found.toFixed(1)} | ${find.median.toFixed(2)} us | ${whole.median.toFixed(2)} us | ${made.toFixed(0)} ms | ${loadavg()[0].toFixed(0)} |`);
+    }
+  } else {
+    const ids = args.length ? args : ['silver-birch', 'oregon-white-oak', 'norway-spruce', 'scots-pine', 'yoshino-cherry', 'european-beech', 'weeping-willow'];
+    console.log('| Species | Agrees | Error | Bias | Median / least time | A miss | Made in | Holds | Load |\n|---|---|---|---|---|---|---|---|---|');
+    for (const id of ids) {
+      const tree = await grow(id), from = performance.now(), sight = entry.createSight(tree), made = performance.now() - from;
+      const held = [sight.crown, sight.limbs].flatMap(Object.values).reduce((n, a) => n + (a.byteLength ?? 0), 0);
+      const visible = (eye, target, radius) => sight.visible(eye, target, radius);
+      const all = truth(tree, main, { rays, lines }), s = score(all, visible), t = time(all, visible);
+      const away = all.map(({ eye, target }) => ({ eye: { ...eye, x: eye.x + 60 }, target: { ...target, x: target.x + 60 } })), miss = time(away, visible);
+      console.log(`| ${id} | ${share(s.agree)} | ${s.error.toFixed(3)} | ${s.bias.toFixed(3)} | ${t.median.toFixed(2)} / ${t.least.toFixed(2)} us | ${miss.median.toFixed(3)} us | ${made.toFixed(0)} ms | ${(held / 1024).toFixed(0)} KB | ${loadavg()[0].toFixed(0)} |`);
+    }
   }
 }

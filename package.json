@@ -45,6 +45,10 @@
       "types": "./dist/field/voxelize.d.ts",
       "import": "./dist/voxelize.js"
     },
+    "./sight": {
+      "types": "./dist/sight/index.d.ts",
+      "import": "./dist/sight.js"
+    },
     "./three": {
       "types": "./dist/three/three.d.ts",
       "import": "./dist/three.js"

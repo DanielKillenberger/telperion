@@ -23,12 +23,12 @@ function wasmBesideEntry(): Plugin {
 }
 
 /* `vite build` emits the LIBRARY (`telperion.js`, `core.js`, `presets.js`,
- * `field.js`, `voxelize.js`, `three.js` + `telperion.wasm`): src/index.ts (the
- * engine-agnostic generator core, presets, wood normal decoder and packed
+ * `field.js`, `voxelize.js`, `sight.js`, `three.js` + `telperion.wasm`):
+ * src/index.ts (the engine-agnostic generator core, presets, wood normal decoder and packed
  * leaf helpers), src/field/index.ts (the slim growth-and-field entry a
  * consumer imports without the rest, with the example voxelizer beside it as
- * its own entry), and src/browser/presets.ts (the presets as plain data with
- * no Wasm, fn-317). `telperion.wasm` is placed beside the entries by
+ * its own entry), src/sight/index.ts (line of sight, with no Wasm), and
+ * src/browser/presets.ts (the presets as plain data with no Wasm, fn-317). `telperion.wasm` is placed beside the entries by
  * `scripts/build-wasm.mjs` and fetched at run time, never inlined. The
  * library has no runtime dependencies. Its one optional peer is Three.js,
  * for `telperion/three`: that entry is the workspace's adapter
@@ -52,6 +52,7 @@ export default defineConfig({
         presets: fileURLToPath(new URL("./src/browser/presets.ts", import.meta.url)),
         field: fileURLToPath(new URL("./src/field/index.ts", import.meta.url)),
         voxelize: fileURLToPath(new URL("./src/field/voxelize.ts", import.meta.url)),
+        sight: fileURLToPath(new URL("./src/sight/index.ts", import.meta.url)),
         three: fileURLToPath(new URL("./packages/three/three.ts", import.meta.url)),
       },
       formats: ["es"],

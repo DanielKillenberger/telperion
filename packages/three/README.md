@@ -71,6 +71,20 @@ What it does not do, by measurement or by design:
 - A leaf moves with its limb and does not flutter on its own hinge, as the reference renderer's leaves do.
 - A moving mesh is never frustum-culled, because a bend carries it out of its rest bounds.
 
+## Line of sight
+
+`telperion/sight` tells a game how much of a target a tree hides, and takes Three.js vectors and quaternions as they are:
+
+```ts
+import { createSight, PlacedSight } from "telperion/sight";
+
+const sight = createSight(output); // output built with { foliage: true, structure: true }, once a model
+const placed = new PlacedSight(sight, tree.position, tree.quaternion, tree.scale); // once an instance, for a tree added to the scene itself
+const seen = placed.visible(guard.position, player.position, 0.4); // 0 hidden, 1 in the open
+```
+
+It answers for the tree at rest: wind is not included, and a tree that is cut or built again needs a new sight object. For a whole stand use `SightForest` ([docs/sight.md](../../docs/sight.md)).
+
 ## Packaging
 
 This directory is the adapter's one source. The `telperion` package builds `three.ts` into `dist/three.js` and exports it as `telperion/three`, with its declarations in `dist/three/`; `three` and `telperion` stay imports there, so the entry carries no Three.js and none of the core (under its own ceiling in `scripts/artifact-budgets.json`). `three` 0.187 or later is an optional peer dependency of `telperion`: only a consumer who imports `telperion/three` installs it. Inside this repository the same files are the private workspace package `@telperion/three`, which nothing publishes: the `@telperion` npm scope belongs to someone else, and the owner chose the subpath over a package of its own (13 Dec 2026).
