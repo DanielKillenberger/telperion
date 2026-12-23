@@ -2,7 +2,7 @@
 use serde_json::json;
 use telperion_core::{blend, params, presets::Preset, Error};
 
-const FIELDS: [(&str, &str, f64, f64); 83] = [
+const FIELDS: [(&str, &str, f64, f64); 84] = [
     ("furrowStrength", "bark furrow strength", 0.0, 1.0),
     ("ridgeScale", "bark ridge scale", 0.0, 1.0),
     ("plateScale", "bark plate scale", 0.0, 1.0),
@@ -82,6 +82,7 @@ const FIELDS: [(&str, &str, f64, f64); 83] = [
     ("lichenGreen", "bark lichen green", 0.0, 1.0),
     ("lichenBlue", "bark lichen blue", 0.0, 1.0),
     ("lichenStrength", "bark lichen strength", 0.0, 1.0),
+    ("barkMoss", "bark moss", 0.0, 1.0),
     ("lenticelDensity", "bark lenticel density", 0.0, 400.0),
     ("lenticelLength", "bark lenticel length", 0.0, 0.5),
     ("lenticelStrength", "bark lenticel strength", 0.0, 1.0),

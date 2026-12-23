@@ -109,7 +109,8 @@ fn every_preset_is_the_family_it_was() {
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
-        18_332_094_710_985_923_513,
+        // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
+        17_763_705_820_596_318_755,
         "{}",
         digest(&text)
     );
@@ -213,7 +214,8 @@ fn every_walk_is_the_walk_it_was() {
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
-        14_992_814_714_353_246_451,
+        // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
+        9_705_475_155_628_151_191,
         "{}",
         digest(&text)
     );
@@ -281,7 +283,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
-        2_078_374_727_887_124_781,
+        // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
+        15_621_495_171_286_280_615,
         "{}",
         digest(&text)
     );
@@ -381,7 +384,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // at wires 452-455.
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
-        8_401_494_967_936_930_647,
+        // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
+        7_509_158_138_575_441_602,
         "{}",
         digest(&text)
     );
