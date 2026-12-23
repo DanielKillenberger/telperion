@@ -270,5 +270,242 @@
   "bark": {
    "real": "1200x1200+1090+0"
   }
+ },
+ "19": {
+  "name": "Border forsythia",
+  "latin": "Forsythia \u00d7 intermedia",
+  "facts": "Real: 2.4 to 4 m full-grown, about as wide, yellow flowers in early spring before the leaves. Ours: 2.2 m, in flower.",
+  "whole": {
+   "real": "1700x1700+400+50",
+   "note": "in flower"
+  },
+  "leaves": {
+   "title": "Flowers"
+  },
+  "bark": {
+   "title": "Stems",
+   "real": "1000x1000+490+350",
+   "note": "another shrub"
+  }
+ },
+ "20": {
+  "name": "Flowering dogwood",
+  "latin": "Cornus florida",
+  "facts": "Real: 5 to 10 m, about 6 m wide or more, white flowers in April and May before the leaves. Ours: 6.1 m, 8 m wide, in flower.",
+  "whole": {
+   "note": "17 April"
+  },
+  "leaves": {
+   "title": "Flowers and young leaves"
+  },
+  "bark": {
+   "real": "1280x1280+0+200"
+  }
+ },
+ "21": {
+  "name": "Quiver tree",
+  "latin": "Aloidendron dichotomum",
+  "facts": "Real: 5 to 7 m, leaves up to 35 cm, yellow flowers in June and July. Ours: 5.5 m, leaves 27 cm, in flower.",
+  "whole": {
+   "aspect": 0.8,
+   "real": "1500x1875+50+330",
+   "note": "in flower"
+  },
+  "leaves": {
+   "title": "Leaves and flowers",
+   "real": "1277x1277+500+0",
+   "note": "no open flowers"
+  },
+  "bark": {
+   "real": "1596x1596+0+400"
+  }
+ },
+ "22": {
+  "name": "Giant sequoia",
+  "latin": "Sequoiadendron giganteum",
+  "facts": "Real: 30 to 50 m in cultivation, 50 to 90 m in the wild at great age, needles 3 to 6 mm. Ours: 56 m, needles 7 mm.",
+  "whole": {
+   "aspect": 0.75,
+   "note": "a planted tree in Slovenia, 46 m"
+  },
+  "leaves": {},
+  "bark": {
+   "real": "1200x1200+600+500"
+  }
+ },
+ "23": {
+  "name": "Cork oak",
+  "latin": "Quercus suber",
+  "facts": "Real: 10 to 25 m tall and as wide, leaves 2.5 to 10 cm. Ours: 13 m tall and 16 m wide, leaves 5 cm.",
+  "whole": {
+   "aspect": 1.3333,
+   "note": "Tenterfield, Australia"
+  },
+  "leaves": {},
+  "bark": {
+   "real": "1600x1600+0+350"
+  }
+ },
+ "24": {
+  "name": "Blue jacaranda",
+  "latin": "Jacaranda mimosifolia",
+  "facts": "Real: 8 to 15 m, crown 12 to 18 m wide, blue-purple flowers in spring, often before the leaves. Ours: 14 m, crown 14 m wide, in flower.",
+  "whole": {
+   "note": "Queensland"
+  },
+  "leaves": {
+   "title": "Flowers and leaves",
+   "real": "960x960+120+0"
+  },
+  "bark": {}
+ },
+ "25": {
+  "name": "Mango",
+  "latin": "Mangifera indica",
+  "facts": "Real: 10 to 40 m full-grown, leaves 10 to 35 cm. Ours: 11 m, leaves 24 cm, in fruit.",
+  "whole": {
+   "real": "1838x1838+0+330",
+   "note": "India"
+  },
+  "leaves": {
+   "title": "Leaves and fruit",
+   "real": "1800x1800+0+0"
+  },
+  "bark": {}
+ },
+ "26": {
+  "name": "Rainbow eucalyptus",
+  "latin": "Eucalyptus deglupta",
+  "facts": "Real: 45 to 75 m full-grown, leaves 5 to 20 cm. Ours: 45 m, leaves 22 cm.",
+  "whole": {
+   "aspect": 0.75,
+   "note": "the foot is hidden"
+  },
+  "leaves": {},
+  "bark": {
+   "real": "1600x1600+0+600"
+  }
+ },
+ "27": {
+  "name": "Silver wattle",
+  "latin": "Acacia dealbata",
+  "facts": "Real: 5 to 30 m, yellow flowers from late winter to spring. Ours: 12 m, in flower.",
+  "whole": {
+   "real": "960x960+0+20",
+   "note": "in flower, Spain"
+  },
+  "leaves": {
+   "title": "Leaves and flowers"
+  },
+  "bark": {}
+ },
+ "28": {
+  "name": "Joshua tree",
+  "latin": "Yucca brevifolia",
+  "facts": "Real: 6 to 15 m, leaves 15 to 35 cm. Ours: %s m.",
+  "whole": {
+   "real": "1440x1440+200+0",
+   "note": "Joshua Tree National Park"
+  },
+  "leaves": {
+   "real": "1800x1800+600+0"
+  },
+  "bark": {
+   "real": "1800x1800+0+600"
+  }
+ },
+ "29": {
+  "name": "English oak",
+  "latin": "Quercus robur",
+  "facts": "Real: 20 to 40 m full-grown, leaves 8 to 13 cm. Ours: 22 m, leaves 11 cm.",
+  "whole": {
+   "real": "1600x1600+350+0",
+   "note": "Germany"
+  },
+  "leaves": {},
+  "bark": {}
+ },
+ "30": {
+  "name": "London plane",
+  "latin": "Platanus \u00d7 acerifolia",
+  "facts": "Real: 20 to 40 m full-grown, leaves 10 to 20 cm. Ours: 28 m, leaves 18 cm.",
+  "whole": {
+   "aspect": 0.75,
+   "real": "1353x1804+0+0"
+  },
+  "leaves": {
+   "note": "a young plant"
+  },
+  "bark": {
+   "real": "1800x1800+0+300"
+  }
+ },
+ "31": {
+  "name": "Telperion, the Silver Tree of Valinor",
+  "latin": "An imagined tree",
+  "facts": "Asked for: about 40 m. Ours: 33 m, leaves 36 cm, in flower.",
+  "whole": {},
+  "leaves": {
+   "title": "Leaves and flowers"
+  },
+  "bark": {}
+ },
+ "32": {
+  "name": "Laurelin, the Golden Tree of Valinor",
+  "latin": "An imagined tree",
+  "facts": "Asked for: 30 to 40 m. Ours: 30 m, leaves 24 cm, in flower.",
+  "whole": {},
+  "leaves": {
+   "title": "Leaves and flowers"
+  },
+  "bark": {}
+ },
+ "33": {
+  "name": "Ember Willow",
+  "latin": "An imagined tree",
+  "facts": "Asked for: no height given. Ours: 11 m, leaves 11 cm.",
+  "whole": {},
+  "leaves": {},
+  "bark": {}
+ },
+ "34": {
+  "name": "Scarlet Umbrella",
+  "latin": "An imagined tree",
+  "facts": "Asked for: no height given. Ours: 20 m, leaflets 2 cm.",
+  "whole": {},
+  "leaves": {},
+  "bark": {}
+ },
+ "35": {
+  "real": true,
+  "name": "Yoshino cherry",
+  "latin": "Prunus \u00d7 yedoensis",
+  "facts": "Real: 5 to 12 m, flowers in March and April before the leaves. Ours: 6.9 m, 8 m wide, in flower.",
+  "whole": {
+   "aspect": 1.5,
+   "note": "7 April, Japan"
+  },
+  "leaves": {
+   "title": "Flowers"
+  },
+  "bark": {
+   "real": "1600x1600+800+0"
+  }
+ },
+ "36": {
+  "real": true,
+  "name": "Copper beech",
+  "latin": "Fagus sylvatica 'Purpurea'",
+  "facts": "Real: 20 to 40 m full-grown, leaves 5 to 10 cm. Ours: 11 m, leaves 8 cm, in June.",
+  "whole": {
+   "real": "1440x1440+150+0",
+   "note": "an older tree, Denmark"
+  },
+  "leaves": {
+   "note": "in May"
+  },
+  "bark": {
+   "note": "22 December"
+  }
  }
 }
