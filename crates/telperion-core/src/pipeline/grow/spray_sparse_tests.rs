@@ -3,6 +3,7 @@
 //! beside it are held to, and nothing else a tree draws has moved.
 
 use super::spray::{build_composite_spray, element_optical_area, SHOOTLET_TARGET_AREA};
+use super::spray_lod::closed_over_open;
 use super::spray_lod_tests::{
     conifer_element, fine_aabb, grown, level_optical_area, projected_silhouette_and_twig_cover,
     VIEWS,
@@ -35,6 +36,13 @@ fn sparse(e: &Element) -> Option<usize> {
     (shoot(e) && triangles(e, 1) <= MOST).then_some(1)
 }
 
+/// The share of the fine needles' area `level` keeps. Its spikes are closed,
+/// so an open needle is measured as if it were.
+fn kept_area(e: &Element, level: usize) -> f64 {
+    let fine = level_optical_area(e, e.levels.len() - 1) * closed_over_open(e);
+    level_optical_area(e, level) / fine
+}
+
 fn shipped() -> impl Iterator<Item = (&'static str, Element)> {
     CATALOGUE
         .iter()
@@ -64,7 +72,7 @@ fn every_shipped_conifer_gains_a_level_that_keeps_its_area_and_outline() {
             assert!(inside, "{id}: {p:?} is outside the shoot's own box");
         }
         let fine = e.levels.len() - 1;
-        let area = level_optical_area(&e, level) / level_optical_area(&e, fine);
+        let area = kept_area(&e, level);
         println!("{id}: {count} triangles, area {area:.3}");
         assert!((0.85..=1.25).contains(&area), "{id}: area {area:.3}");
         for (view, axis) in VIEWS {
@@ -153,8 +161,7 @@ fn a_shoot_spikes_cannot_stand_for_gains_no_level() {
             met[usize::from(level.is_some())] = true;
             assert_eq!(e.levels.len(), 4 + usize::from(level.is_some()), "{case}");
             if let Some(level) = level {
-                let fine = e.levels.len() - 1;
-                let area = level_optical_area(&e, level) / level_optical_area(&e, fine);
+                let area = kept_area(&e, level);
                 assert!((0.75..=1.34).contains(&area), "{case}: area {area:.3}");
             }
         }
@@ -232,12 +239,13 @@ fn drawn(e: &Element, whole: bool) -> u64 {
 /// Recorded before the sparse level, on `a61969447`: the other levels of the
 /// two shoots that gain it, and the whole element of every broadleaf, of two
 /// shoots refused it and of four flat blades drawn as shoots, are the bytes
-/// they were. A change meant to move a leaf records its row again.
+/// they were. A change meant to move a leaf records its row again: the two
+/// pines' are of the needle that stays open at two columns.
 const BEFORE: [(&str, u64); 18] = [
     ("ordinary", 0x24fa_4d52_e68a_a84f),
     ("oregon-white-oak", 0xbbed_a792_6b32_cdc4),
     ("norway-spruce", 0x4e8f_7b75_24ef_41fd),
-    ("scots-pine", 0xd901_0a38_225e_f975),
+    ("scots-pine", 0xe248_55cf_0a85_7530),
     ("japanese-maple", 0xaa7c_6213_b21c_cd8c),
     ("european-beech", 0x1b07_e4cf_b113_9c03),
     ("silver-birch", 0x9128_0a3b_d0b5_9df2),
@@ -247,7 +255,7 @@ const BEFORE: [(&str, u64); 18] = [
     ("telperion", 0x2b36_7231_63be_7a76),
     ("laurelin", 0xc270_0853_f001_7d9c),
     ("spruce of pressed scales", 0x5f06_3059_0a9c_3ea9),
-    ("pine flattened to a comb", 0xa4fa_1797_ba4d_892e),
+    ("pine flattened to a comb", 0x336b_c4ea_4b6c_0c4b),
     ("card", 0x7910_f037_0ebd_ab0c),
     ("compound card", 0x81bf_14ae_548d_b641),
     ("blade", 0x7a3e_21e4_c72e_cdea),

@@ -209,7 +209,7 @@ export interface Family {
     scaleAppress: number;
     /** Sections along the blade. More sections smooth the carrier's curvature and increase the number of triangles per leaf. */
     axialSegments: number;
-    /** How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf. */
+    /** How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf. On a round needle two columns draw an open half shaft, its two sides and the keel below them; four or more close it all the way round. */
     crossSegments: number;
     /** A flat two-triangle card in place of the modelled blade: no outline, no cup or curl, no sections and no connector. */
     card: boolean;
@@ -1092,7 +1092,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/element/sectionRoundness", label: "section roundness", kind: "real", optional: false, meaning: "Flat blade at 0, four-sided shaft at 1.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
   { path: "/element/scaleAppress", label: "scale appress", kind: "real", optional: false, meaning: "Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap).", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
   { path: "/element/axialSegments", label: "axial segments", kind: "count", optional: false, meaning: "Sections along the blade. More sections smooth the carrier's curvature and increase the number of triangles per leaf.", unit: "sections", low: 2, high: 64, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "advanced", dial: { window: [2, 64], step: 8 } },
-  { path: "/element/crossSegments", label: "cross segments", kind: "count", optional: false, meaning: "How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf.", unit: "columns", low: 2, high: 64, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "advanced", dial: { window: [2, 64], step: 1 } },
+  { path: "/element/crossSegments", label: "cross segments", kind: "count", optional: false, meaning: "How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf. On a round needle two columns draw an open half shaft, its two sides and the keel below them; four or more close it all the way round.", unit: "columns", low: 2, high: 64, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "advanced", dial: { window: [2, 64], step: 1 } },
   { path: "/element/card", label: "card", kind: "switch", optional: false, meaning: "A flat two-triangle card in place of the modelled blade: no outline, no cup or curl, no sections and no connector.", unit: "switch", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves" },
   { path: "/material/fruitRed", label: "fruit red", kind: "real", optional: false, meaning: "Linear red reflectance of ripe skin.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/material/fruitGreen", label: "fruit green", kind: "real", optional: false, meaning: "Linear green reflectance of ripe skin.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
@@ -1452,5 +1452,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "a2bed4a8ab472a65";
+export const PARAMETERS_REVISION = "5ada0766a02bc551";
 export const CORE_VERSION = "0.1.0";

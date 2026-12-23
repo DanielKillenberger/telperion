@@ -1000,7 +1000,7 @@ Sections along the blade. More sections smooth the carrier's curvature and incre
 
 ### `/element/crossSegments`
 
-How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf.
+How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf. On a round needle two columns draw an open half shaft, its two sides and the keel below them; four or more close it all the way round.
 
 - count (u32), columns, [2, 64], default 2
 - read by plan; removed growth path: as the direct build

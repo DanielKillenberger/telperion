@@ -184,7 +184,9 @@ crate::catalogue::rows! {
         },
         /// How many columns the blade is built from across its width. Raising
         /// it draws the section and the margins more smoothly, at more
-        /// triangles per leaf.
+        /// triangles per leaf. On a round needle two columns draw an open
+        /// half shaft, its two sides and the keel below them; four or more
+        /// close it all the way round.
         pub cross_segments: u32 = "crossSegments" "columns" Bounds::closed(2.0, 64.0) => [Plan] {
             wire: 70,
             check: input(Site::LeafCounts, 2, "leaf segments"),
@@ -267,7 +269,8 @@ pub struct Element {
     pub section_roundness: f64,
     /// Metres, attachment at origin, axis +Y, blade face +Z. One unit per instance.
     pub positions: Vec<Vec3>,
-    /// Blade triangles face +Z; a rounded section and the connector face outward.
+    /// Blade triangles face +Z, a needle's of two columns too; a closed
+    /// section and the connector face outward.
     pub indices: Vec<u32>,
     /// Two floats per position: the fraction along the blade, base to tip, and
     /// the signed fraction across it, left margin to right. Empty on an element built by

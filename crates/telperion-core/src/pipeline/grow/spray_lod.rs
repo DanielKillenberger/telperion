@@ -90,6 +90,27 @@ pub(super) fn slice_area(positions: &[Vec3], indices: &[u32]) -> f64 {
     area
 }
 
+/// A needle's surface with its section closed over that surface as built. A
+/// spike is closed, and an open half shaft hides as much sky with less
+/// surface, by the face between its two edges. 1 where the edges meet.
+pub(super) fn closed_over_open(base: &Element) -> f64 {
+    let Some(a) = &base.anatomy else { return 1. };
+    let blade = slice_area(&base.positions, &base.indices[a.indices.clone()]);
+    let edges = |s: &std::ops::Range<usize>| {
+        let (left, right) = (base.positions[s.start], base.positions[s.end - 1]);
+        ((left + right) * 0.5, (right - left).length())
+    };
+    let lid: f64 = a
+        .sections
+        .windows(2)
+        .map(|w| {
+            let ((p, from), (q, to)) = (edges(&w[0]), edges(&w[1]));
+            0.5 * (from + to) * (q - p).length()
+        })
+        .sum();
+    1. + lid / blade
+}
+
 /// Compact deterministic orthographic silhouette area (m²) projected onto the
 /// `(axis_x, axis_z) × Y` plane over `[aabb_min, aabb_max]`.
 pub(super) fn projected_axis_silhouette(
@@ -284,7 +305,8 @@ pub(super) fn build_conifer_levels(
     let needle = base.section_roundness >= 0.5;
     if card && needle && mid_dev > coarse_dev && mid > SPARSE.1 {
         let length = base.positions.iter().fold(0.0_f64, |l, p| l.max(p.y));
-        let fine = (slice_area(positions, indices), sil_xy + sil_zy);
+        let surface = slice_area(positions, indices) * closed_over_open(base);
+        let fine = (surface, sil_xy + sil_zy);
         let spikes = sparse_shoot(mid_needles, length, fine, (aabb_min, aabb_max));
         if let Some((points, triangles)) = spikes {
             let start = level_indices.len() as u32;
