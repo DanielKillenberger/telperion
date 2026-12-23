@@ -37,6 +37,7 @@ Checked on master: `workers/mcp/src/tools.ts` has `draft_engine_gap_issue`, whic
 - Issues are filed by the project's own credential instead of the visitor's GitHub login, because most people who make a tree have no GitHub account at hand. Host's choice, the owner can change it.
 
 - 23 Dec 2026: the repository half (R2 to R4, and R1 as far as the repository goes) is `the-tree-check-knows-an-engine-gap-and-writes-its-spec`. What is left here is the MCP half.
+- 23 Dec 2026: the MCP half is `the-check-is-a-tool-of-the-mcp-server`, and with it this is finished. The parent changed R9: the issue was filed on a stand-in for GitHub, not in a test repository. An issue holds a link that opens the tree instead of pictures (R6), because GitHub's API takes none.
 
 ## Open Questions
 
