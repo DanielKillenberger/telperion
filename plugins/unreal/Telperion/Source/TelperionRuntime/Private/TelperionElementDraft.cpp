@@ -170,6 +170,35 @@ namespace
     }
 
     /**
+     * The element's own levels, finest first. A ladder longer than a mesh has room for
+     * keeps its finest and its coarsest and as many between them, evenly spread.
+     */
+    TArray<uint32> LevelsWithRoom(const TelperionElementLodView& Levels, float RadiusM)
+    {
+        TArray<uint32> Own;
+        for (uint32 l = 0u; l < Levels.level_count; ++l)
+        {
+            const TelperionElementLod& Level = Levels.levels[l];
+            if (Level.index_count >= 3u && Level.index_offset + Level.index_count <= Levels.total_index_count &&
+                (Own.Num() == 0 || Level.deviation_m <= RadiusM * 2.5f))
+            {
+                Own.Add(l);
+            }
+        }
+        const int32 Last = Own.Num() - 1;
+        if (Last < MAX_STATIC_MESH_LODS)
+        {
+            return Own;
+        }
+        TArray<uint32> Kept;
+        for (int32 k = 0; k < MAX_STATIC_MESH_LODS; ++k)
+        {
+            Kept.Add(Own[k * Last / (MAX_STATIC_MESH_LODS - 1)]);
+        }
+        return Kept;
+    }
+
+    /**
      * Three levels, the finest, the coarsest and the one nearest midway, keep an element
      * to three draws. A ladder they would leave with a step over 8x keeps every level: a
      * conifer's runs from 2,336 triangles to 6.
@@ -260,15 +289,10 @@ TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source
     float PrevScreenSize = 100.0f;
     // A level is due where its deviation spans the pixel budget: a mesh's screen size
     // is measured by its bounding sphere, per instance (InstancedStaticMesh.cpp).
-    for (uint32 l = 0u; l < Levels.level_count && Lods.Num() < MAX_STATIC_MESH_LODS; ++l)
+    for (const uint32 l : LevelsWithRoom(Levels, RadiusM))
     {
         const TelperionElementLod& Level = Levels.levels[l];
         const bool bCoarser = Lods.Num() > 0;
-        if (Level.index_count < 3u || Level.index_offset + Level.index_count > Levels.total_index_count ||
-            (bCoarser && !(Level.deviation_m <= RadiusM * 2.5f)))
-        {
-            continue;
-        }
         float ScreenSize = 100.0f;
         if (bCoarser)
         {
