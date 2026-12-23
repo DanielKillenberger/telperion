@@ -74,6 +74,15 @@ pub struct RootRun {
 }
 
 impl RootRun {
+    /// Half the run's width at a station `height` above its ground: round on
+    /// a bearer, and the oval the lateral ring emitters draw elsewhere.
+    pub(crate) fn half_width(&self, at: &RootSample, height: f64) -> f64 {
+        if self.bearer.is_some() {
+            return at.radius;
+        }
+        ((at.radius - height) / 0.6).clamp(at.radius / 32.0, at.radius)
+    }
+
     pub fn is_valid(&self, index: usize) -> bool {
         self.samples.len() >= 2
             && self.parent.is_none_or(|p| (p as usize) < index)

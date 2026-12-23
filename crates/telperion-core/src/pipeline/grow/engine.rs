@@ -7,6 +7,7 @@ use super::arena::{
 use super::convert::summer_limbs;
 use super::damage::{sever, CutOutcome, Ended};
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
+use super::lean_year::shed_costliest;
 use super::light::{sky_directions_tilted, LightField, LightScratch};
 use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapshot};
 use super::pass2::{collect_light_deposits, run_pass2a_summer_with_reach, run_pass2b_turnover};
@@ -557,7 +558,7 @@ impl GrowthSession {
         let v_f = traits.fine_shoot_wood_vol(r_ls);
         let c_shoot = traits.fine_shoot_build_cost(r_ls);
 
-        let summer = run_pass2a_summer_with_reach(
+        let mut summer = run_pass2a_summer_with_reach(
             &mut self.arena,
             &light,
             h_tree,
@@ -569,9 +570,8 @@ impl GrowthSession {
             traits,
             mc,
         );
-        let c_in = summer.c_gross + self.c_res;
-
-        if c_in < summer.r_maint_due {
+        let short = summer.c_gross + self.c_res < summer.r_maint_due;
+        if short && !shed_costliest(&self.arena, &mut summer, self.c_res, traits) {
             let n = self.arena.segs.len();
             let mut l_litter = 0.0f64;
             let mut empty_cohorts = vec![Vec::new(); n];
@@ -605,6 +605,7 @@ impl GrowthSession {
             return Ok(());
         }
 
+        let c_in = summer.c_gross + self.c_res;
         let r_maint_paid = summer.r_maint_due;
         let c_pool = c_in - r_maint_paid;
         let p2b = run_pass2b_turnover(

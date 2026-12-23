@@ -97,3 +97,69 @@ pub fn surface(tree: &telperion_core::mesh::TreeMesh) -> &telperion_core::surfac
         .as_ref()
         .expect("mesh::build makes the wood surface")
 }
+
+/// Runs `main` of `source` once per input: inputs at binding 0, one result
+/// each at binding 1.
+#[allow(dead_code)]
+pub fn compute(gpu: &Gpu, source: &str, inputs: &[[f32; 4]]) -> Vec<[f32; 4]> {
+    let size = std::mem::size_of_val(inputs) as u64;
+    let buffer = |usage| {
+        gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size,
+            usage,
+            mapped_at_creation: false,
+        })
+    };
+    let read = buffer(wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST);
+    let written = buffer(wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC);
+    let back = buffer(wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST);
+    gpu.queue
+        .write_buffer(&read, 0, bytemuck::cast_slice(inputs));
+    let module = gpu
+        .device
+        .create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: None,
+            source: wgpu::ShaderSource::Wgsl(source.into()),
+        });
+    let pipeline = gpu
+        .device
+        .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: None,
+            layout: None,
+            module: &module,
+            entry_point: Some("main"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+    let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: None,
+        layout: &pipeline.get_bind_group_layout(0),
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: read.as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: written.as_entire_binding(),
+            },
+        ],
+    });
+    let mut encoder = gpu.encoder(&Default::default());
+    {
+        let mut pass = encoder.begin_compute_pass(&Default::default());
+        pass.set_pipeline(&pipeline);
+        pass.set_bind_group(0, &group, &[]);
+        pass.dispatch_workgroups(inputs.len() as u32, 1, 1);
+    }
+    encoder.copy_buffer_to_buffer(&written, 0, &back, 0, size);
+    gpu.submit([encoder.finish()]);
+    back.slice(..)
+        .map_async(wgpu::MapMode::Read, Result::unwrap);
+    gpu.device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .unwrap();
+    let mapped = back.slice(..).get_mapped_range().unwrap();
+    bytemuck::cast_slice(&mapped).to_vec()
+}

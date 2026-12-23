@@ -59,6 +59,8 @@ struct Varying {
     // Undisplaced unscaled element-mesh position (metres) for exact physical
     // curl Jacobian slopes across every element size and instance scale.
     @location(7) mesh_pos: vec3<f32>,
+    /// Offset from the midrib, `leaf_lateral`.
+    @location(13) lateral: f32,
 };
 
 /// The half width a flower's stalk of half width `thick` is drawn at from
@@ -135,6 +137,7 @@ fn vertex(
     @location(2) template_uv: vec2<f32>,
     @location(3) sheet: vec4f,
     @location(4) pivot: vec4f,
+    @location(5) face: vec3f,
 ) -> Varying {
     let id = list[draw_slot.start + instance];
     let base = id * LEAF_WORDS;
@@ -206,8 +209,9 @@ fn vertex(
         let delta = leaf_offset(sheet, leaf_nrm, coord.x, seed_shape, u.lichen_detail.z);
         expanded += delta;
         leaf_pos = expanded;
-        let curl = leaf_surface_curl(coord, seed_shape, u.leaf_detail.w, u.lichen_detail.z, length(sheet.xyz), fold);
-        leaf_pos += normalize(leaf_nrm) * curl.x;
+        let curl = leaf_surface_curl(coord, seed_shape, u.leaf_detail.w, u.lichen_detail.z, length(sheet.xyz), fold,
+            vec2f(leaf_half_width(sheet, coord.y), 0.0));
+        leaf_pos += sheet_face(face, leaf_nrm) * curl.x;
         if (u.crown_centre.w > 0.5 && sheet.w < 1024.0) {
             let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
             let q = leaf_blade_pose(
@@ -296,6 +300,7 @@ fn vertex(
     out.caster = world.xyz;
     out.stalk = select(0.0, select(1.0, 2.0, ring > 8u), stalk);
     out.mesh_pos = expanded;
+    out.lateral = leaf_lateral(sheet, coord.y);
     // The signed side travels with the leaf in a rotated spray.
     // Shared coarse triangles can cross the midrib without erasing it.
     out.coord = coord;
@@ -453,6 +458,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let dpdy_m = dpdy(in.mesh_pos);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
+    let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
     let progress = max(in.flush_seed.w, 0.0);
     let young = max(-in.flush_seed.w, 0.0);
     let dry = smoothstep(0.42, 0.92, progress);
@@ -468,6 +474,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
             dpdy_m,
             dpdx_c,
             dpdy_c,
+            d_lateral,
         ) * (1.0 - 0.5 * subpixel);
     }
     let n = leaf_surface_normal(

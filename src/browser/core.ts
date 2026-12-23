@@ -103,8 +103,10 @@ export interface TreeOutput {
    * built with `motion`. */
   organ?: { coords: Float32Array; development?: Uint32Array; positions: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array; skyVisibility: Uint8Array };
   /** Six f64 values per node: xyz, distal radius, proximal radius, base radius.
-   * Three u32 values per node: parent (UINT32_MAX for root), branch, kind (0/1/2). */
-  structure?: { values: Float64Array; topology: Uint32Array };
+   * Three u32 values per node: parent (UINT32_MAX for root), branch, kind (0/1/2).
+   * The roots lie outside the nodes, run after run: five f64 values a station
+   * (xyz, half-height, half-width), and in `ends` one past each run's last. */
+  structure?: { values: Float64Array; topology: Uint32Array; roots: { stations: Float64Array; ends: Uint32Array } };
   /** The field read out to the requested grid, as `telperion/field`'s
    * `growField` returns it: owned copies that outlive the build. */
   field?: FieldGrid;
@@ -212,10 +214,11 @@ export class TreeEngine {
     const f32 = (slot: number) => new Float32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const u8 = (slot: number) => new Uint8Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const u32 = (slot: number) => new Uint32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
+    const f64 = (slot: number) => new Float64Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const result: TreeOutput = { diagnostics };
     if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics.surfaceChunks, outputs.motion), bounds: diagnostics.surfaceBounds };
-    if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, mask: this.mask(f32(15)), anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds, skyVisibility: u8(38) };
-    if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), leaves: u32(29), reference: diagnostics.organReference, coords: f32(35), skyVisibility: u8(39) };
+    if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, mask: this.mask(f32(15)), anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds, skyVisibility: u8(40) };
+    if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), leaves: u32(29), reference: diagnostics.organReference, coords: f32(35), skyVisibility: u8(41) };
     // Bytes are petal scale, skin scale, ripeness, stalk growth.
     if (result.organ && e.buffer_len(36)) result.organ.development = u32(36);
     if (outputs.motion) {
@@ -223,7 +226,7 @@ export class TreeEngine {
       if (result.organ) result.organ.limbIds = u32(32);
       result.motion = new TreeMotion(this.moving(diagnostics.revision), f32(33), u32(34));
     }
-    if (outputs.structure) result.structure = { values: new Float64Array(e.memory.buffer, e.buffer_ptr(6) >>> 0, e.buffer_len(6)).slice(), topology: u32(7) };
+    if (outputs.structure) result.structure = { values: f64(6), topology: u32(7), roots: { stations: f64(38), ends: u32(39) } };
     if (diagnostics.field) result.field = {
       ...structuredClone(diagnostics.field),
       answer: { flags: u8(8), woodRadius: f32(25), leaves: f32(19), limbs: u32(20), flowers: f32(30) },

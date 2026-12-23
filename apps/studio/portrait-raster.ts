@@ -167,7 +167,8 @@ function broadside(leaves: NonNullable<TreeOutput["foliage"]>, length: number): 
 // without sorting hundreds of thousands of tiny marks or creating GPU state.
 export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8ClampedArray<ArrayBuffer> {
   if (!tree.structure || !tree.foliage) throw Error("A portrait needs structure and foliage");
-  const { values: v, topology } = tree.structure;
+  const { values: v, topology, roots } = tree.structure;
+  const { stations: s, ends } = roots;
   const { bounds } = tree.foliage;
   const leaf = blade(tree.foliage, () => false);
   const [cos, sin] = broadside(tree.foliage, leaf.length);
@@ -175,17 +176,25 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
   const corners = bounds ? [bounds.min, bounds.max].flatMap(a =>
     [bounds.min, bounds.max].map(b => turn([a[0], 0, b[2]])[0])) : [0];
   let left = Math.min(...corners), right = Math.max(...corners);
-  let bottom = bounds?.min[1] ?? 0, top = bounds?.max[1] ?? 0;
+  // The tree stands on its ground, and nothing below it shows.
+  const bottom = v[1];
+  let top = bounds?.max[1] ?? 0;
   for (let i = 0; i < v.length; i += 6) {
     const [x] = turn([v[i], 0, v[i + 2]]);
     left = Math.min(left, x - v[i + 3]);
     right = Math.max(right, x + v[i + 3]);
-    bottom = Math.min(bottom, v[i + 1]);
     top = Math.max(top, v[i + 1]);
+  }
+  for (let i = 0; i < s.length; i += 5) {
+    if (s[i + 1] + s[i + 3] <= bottom) continue;
+    const [x] = turn([s[i], 0, s[i + 2]]);
+    left = Math.min(left, x - s[i + 4]);
+    right = Math.max(right, x + s[i + 4]);
   }
   const scale = (size - 10) / Math.max(right - left, top - bottom, 0.001);
   const cx = (size - (left + right) * scale) / 2;
   const cy = (size + (top + bottom) * scale) / 2;
+  const ground = Math.min(size - 1, cy - bottom * scale);
   const pixels = new Uint8ClampedArray(size * size * 4);
   const depth = new Float32Array(size * size).fill(-Infinity);
   const palette = colors(family);
@@ -195,7 +204,7 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
 
   // A lit disc, with sub-pixel twigs and leaves widened to survive downsampling.
   function dab(x: number, y: number, z: number, r: number, rgb: number[], light: number) {
-    for (let j = Math.max(0, Math.ceil(y-r)); j <= y+r && j < size; j++) {
+    for (let j = Math.max(0, Math.ceil(y-r)); j <= y+r && j <= ground; j++) {
       for (let i = Math.max(0, Math.ceil(x-r)); i <= x+r && i < size; i++) {
         const index = j * size + i;
         const dx = i-x, dy = j-y;
@@ -223,6 +232,25 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
       const y = from[1] + t * dy;
       dab(cx + (from[0] + t * dx) * scale, cy - y * scale, from[2] + t * dz,
         Math.max(0.57, radius * scale), palette.wood(radius, y - v[1]), 1.18);
+    }
+  }
+
+  // Roots, each station an oval on edge: a stack of discs as wide as the root.
+  for (let run = 0, at = 0; run < ends.length; at = ends[run++]) {
+    for (let i = 5 * at; i < 5 * ends[run] - 5; i += 5) {
+      const from = turn([s[i], s[i + 1], s[i + 2]]), to = turn([s[i + 5], s[i + 6], s[i + 7]]);
+      const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) * scale) || 1;
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps, mix = (a: number, b: number) => a * (1 - t) + b * t;
+        const [x, y, z] = [0, 1, 2].map(n => mix(from[n], to[n]));
+        const half = mix(s[i + 3], s[i + 8]), width = mix(s[i + 4], s[i + 9]), stack = half - width;
+        const discs = Math.ceil(stack * scale);
+        for (let d = -discs; d <= discs; d++) {
+          const height = y + (discs && stack * d / discs);
+          dab(cx + x * scale, cy - height * scale, z, Math.max(0.57, width * scale),
+            palette.wood(half, height - v[1]), 1.18);
+        }
+      }
     }
   }
 

@@ -130,3 +130,34 @@ it("keeps the leaves that live into a second year as green as in summer", async 
   expect(hash(portrait(tree, output))).toBe(hash(portrait(summer, output)));
   engine.dispose();
 });
+
+it("shows the roots a limb lets down", async () => {
+  const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
+  const tree = structuredClone(PRESETS.find(p => p.name === "European beech")!);
+  tree.age = 30;
+  Object.assign(tree.traits.roots, { adventitiousRooting: 1, aerialPersistence: 1, rootGravitropism: 1 });
+  const output = engine.build(tree, { structure: true, foliage: true });
+  const { stations, ends } = output.structure!.roots;
+  expect(stations.length / 5).toBe(ends.at(-1));
+  const none = { stations: new Float64Array(), ends: new Uint32Array() };
+  // The lowest eighth of the card, under the crown.
+  const under = (image: Image) => covered(image.subarray(4 * SIZE * Math.floor(SIZE * 7 / 8)));
+  const rootless = portrait(tree, { ...output, structure: { ...output.structure!, roots: none } });
+  expect(under(portrait(tree, output))).toBeGreaterThan(1.3 * under(rootless));
+  engine.dispose();
+});
+
+it("cuts the trunk flat at the ground", async () => {
+  const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
+  const palm = structuredClone(PRESETS.find(p => p.name === "Date palm")!);
+  const { structure, ...output } = engine.build(palm, { structure: true, foliage: true });
+  // Some nine pixels thick, the trunk's foot is wide enough to read its corners.
+  const radius = 4.5 * output.foliage!.bounds!.max[1] / (SIZE - 10);
+  const values = structure!.values.map((at, i) => i % 6 > 2 ? radius : at);
+  const none = { stations: new Float64Array(), ends: new Uint32Array() };
+  const image = portrait(palm, { ...output, structure: { ...structure!, values, roots: none } });
+  const widths = Array.from({ length: SIZE }, (_, y) =>
+    covered(image.subarray(4 * SIZE * y, 4 * SIZE * (y + 1)))).filter(Boolean);
+  expect(widths.at(-1)).toBeGreaterThan(0.9 * widths.at(-8)!);
+  engine.dispose();
+});
