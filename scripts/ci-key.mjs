@@ -31,8 +31,9 @@ const STALK_PARITY = [
   'plugins/unreal/Telperion/Shaders/Private/TelperionStalk.ush',
   `${RENDER}/src/shaders/stalk.wgsl`, `${RENDER}/src/shaders/unit.wgsl`,
 ];
-// ffi_smoke.cpp holds the reach of a flower's stalk, which sizes the flower's bounds.
-const STALK_REACH = 'plugins/unreal/Telperion/Source/TelperionRuntime/Private/TelperionStalkReach.h';
+// ffi_smoke.cpp holds the reach of a flower's stalk and the area its coarser levels keep.
+const FLOWER_BOUNDS = ['TelperionStalkReach.h', 'TelperionSilhouette.h']
+  .map(name => `plugins/unreal/Telperion/Source/TelperionRuntime/Private/${name}`);
 // What the core crate's tests read beyond the crate: the migration fixtures
 // and the species profiles and benchmark protocol under the evidence tree.
 const CORE_TESTS = [
@@ -47,7 +48,7 @@ export const SUITES = {
   'rust-core': { profile: 'ci', inputs: [CORE, ...CORE_TESTS] },
   'rust-render': { profile: 'ci', inputs: [CORE, MATERIALS, RENDER] },
   // The small crates beside the binding: materials, glTF exporter, Studio wrapper, and native FFI test with it.
-  'rust-wasm': { profile: 'ci', inputs: [CORE, MATERIALS, WASM, EXPORT, STUDIO_EXPORT, FFI, UE_MATERIAL_USH, STALK_REACH, ...STALK_PARITY] },
+  'rust-wasm': { profile: 'ci', inputs: [CORE, MATERIALS, WASM, EXPORT, STUDIO_EXPORT, FFI, UE_MATERIAL_USH, ...FLOWER_BOUNDS, ...STALK_PARITY] },
   // The harness draws through the render crate, and its tests read the wasm
   // crate's manifest to hold that nothing under it depends on it.
   'rust-tune': {

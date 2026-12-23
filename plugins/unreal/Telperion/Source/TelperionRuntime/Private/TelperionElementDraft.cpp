@@ -2,6 +2,7 @@
 
 #include "Hash/CityHash.h"
 #include "TelperionCoords.h"
+#include "TelperionSilhouette.h"
 
 namespace
 {
@@ -70,6 +71,22 @@ namespace
             }
         }
     };
+
+    float Silhouette(const FTelperionElementSource& Source, const TelperionElementLod& Level)
+    {
+        return TelperionMeanSilhouette(
+            Source.View.positions, Source.View.uvs, Source.Levels.indices + Level.index_offset, Level.index_count);
+    }
+
+    /** Grows a flower from its base until it covers `Area`, so a crown keeps its colour at a coarser level. */
+    void KeepArea(FTelperionMeshLod& Lod, float Covered, float Area)
+    {
+        const float Scale = Covered > 0.0f && Area > 0.0f ? FMath::Sqrt(Area / Covered) : 1.0f;
+        for (FStaticMeshBuildVertex& V : Lod.Vertices)
+        {
+            V.Position *= V.UVs[0].X < 0.0f ? 1.0f : Scale;
+        }
+    }
 
     /** The level's own vertices, in the order its triangles meet them. */
     TArray<int32> CompactIndices(const uint32* Indices, uint32 Count, uint32 VertexCount, TArray<uint32>& Out)
@@ -257,7 +274,7 @@ TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source
     const TelperionElementLodView& Levels = Source.Levels;
     const float RadiusM = Source.RadiusM();
     float CoarsestDeviationM = 0.008f;
-    float PrevScreenSize = 100.0f;
+    float PrevScreenSize = 100.0f, Area = 0.0f;
     // A level is due where its deviation spans the pixel budget: a mesh's screen size
     // is measured by its bounding sphere, per instance (InstancedStaticMesh.cpp).
     for (uint32 l = 0u; l < Levels.level_count && Lods.Num() < MAX_STATIC_MESH_LODS; ++l)
@@ -280,6 +297,12 @@ TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source
         if (BuildLevel(Source, Verts, Levels.indices + Level.index_offset, Level.index_count, ScreenSize, Lod))
         {
             PrevScreenSize = bCoarser ? ScreenSize : PrevScreenSize;
+            if (!Source.Frames)
+            {
+                const float Covered = Silhouette(Source, Level);
+                Area = bCoarser ? Area : Covered;
+                KeepArea(Lod, Covered, Area);
+            }
             Lods.Add(MoveTemp(Lod));
         }
     }
