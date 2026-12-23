@@ -6,7 +6,7 @@ after: [checks-that-name-every-fault-at-once-and-say-what-they-need]
 
 ## Goal
 
-A pull request that passed `scripts/gate.py` does not fail on GitHub for a check the gate never ran. On 22 and 23 Dec 2026 this happened twice: #317 failed in the `bindings` job's Studio export check, #318 in the C++ harness of the `ffi` job. The first cost 25 minutes (phone friction report, entry 7).
+A pull request that passed `scripts/gate.py` does not fail on GitHub for a check the gate never ran. On 22 and 23 Dec 2026 this happened twice: #317 failed in the `bindings` job's Studio export check, #318 in the C++ harness of the `ffi` job. The first cost 25 minutes (phone friction report, entry 7). When the gate itself fails, its last lines name the true cause.
 
 No product behaviour, budget or accepted value changes.
 
@@ -17,6 +17,10 @@ No product behaviour, budget or accepted value changes.
 - **R3:** Both run outside the test run's 1,560 s budget. Their cost, cold and warm, is measured and stated in `AGENTS.md` beside the package check and the core without geometry. A missing tool fails the gate by name.
 - **R4:** Each is proven able to fail the gate, by a fault made on purpose and then restored.
 - **R5:** `docs/gpu-tests.md` states the measured memory of a Studio browser run (near 2 GB) and to declare `telperion-heavy 3` for it. On 22 Dec runs declared at 8 GB waited more than 40 minutes in all.
+- **R6:** When cargo fails while the gate builds or lists the tests, a compile error included, cargo's own message is shown and the gate ends without a Python traceback.
+- **R7:** With `node` missing the gate says so in one plain line, as it does for nextest and npm.
+- **R8:** A rerun that stops at the failed tests names as failed only what it ran; suites it did not run are listed as not run.
+- **R9:** The build and listing step prints a line when it starts.
 
 ## Boundaries
 
@@ -29,6 +33,7 @@ No product behaviour, budget or accepted value changes.
 - Set by the host under AGENTS.md, "Friction reports": the cause is named, the remedy changes no product behaviour.
 - Checked on master 3786ef377: `gate.py` names neither check; `tests.yml` lines 198 to 217 hold the harness and line 338 the export check. Not checked: the cost of either on the owner's machine.
 - The gate's test run took 1,521 s of its 1,560 s on a busy machine for #317. That budget is not changed here.
+- R6 to R9 (host, 23 Dec 2026): provoked on the MacBook on a9b5a23e0, #319's head. An invalid build target ended in "Command '['cargo-nextest', ...]' returned non-zero exit status 96" with cargo's message captured and never shown; that a compile error is hidden the same way is unchecked. A missing `node` ended in a FileNotFoundError traceback. A rerun of 13 failed tests reported five suites as failed, three of which it had not run. Building and listing was silent for about 50 s.
 
 ## Open Questions
 
