@@ -53,6 +53,7 @@ pub(crate) struct RingChunk {
     pub(super) positions: Vec<f32>,
     pub(super) coords: Vec<u16>,
     pub(super) sky_visibility: Vec<u8>,
+    pub(super) ages: Vec<u8>,
     pub(super) distances: Vec<f32>,
 }
 
@@ -80,6 +81,7 @@ impl Rings {
                     normals: faces.normals,
                     coords: rings.coords,
                     sky_visibility: rings.sky_visibility,
+                    ages: rings.ages,
                     indices: faces.indices,
                 })
                 .collect(),
@@ -292,6 +294,7 @@ pub(super) fn written(
     scratch: &mut Scratch,
 ) -> Result<Vec<RingChunk>> {
     let drawn = !matches!(coords, Coords::None);
+    let ages = at.extra.ages;
     let Some(first) = pieces.first().map(|p| p.chunk) else {
         return Ok(Vec::new());
     };
@@ -317,6 +320,7 @@ pub(super) fn written(
                     positions: reserved(vertices * 3)?,
                     coords: reserved(per(vertices))?,
                     sky_visibility: reserved(sky_cap)?,
+                    ages: reserved(ages.map_or(0, |_| sky_cap * 2))?,
                     distances: reserved(rings.get(piece.chunk).copied().unwrap_or(0))?,
                 });
             }
@@ -359,6 +363,9 @@ pub(super) fn written(
                         to.coords.extend_from_slice(&from.coords[at(2)]);
                         to.sky_visibility
                             .extend_from_slice(&from.sky_visibility[at(1)]);
+                        if ages.is_some() {
+                            to.ages.extend_from_slice(&from.ages[at(2)]);
+                        }
                     }
                     let holds = run.len() == 1
                         || if v < ring {
@@ -379,6 +386,13 @@ pub(super) fn written(
                                         f64::from(sky_vis),
                                     ),
                                 );
+                                if let Some(ages) = ages {
+                                    // The caps, the last two vertices, take
+                                    // the run's first ring and its last.
+                                    let own = if v == ring { 0 } else { v / sides };
+                                    let radius = samples[own.min(samples.len() - 1)].r;
+                                    chunk.ages.extend(ages.codes(radius, f64::from(xyz[1])));
+                                }
                             }
                             Coords::Distances if v < ring && v % sides == 0 => {
                                 chunk.distances.push(coord[0]);
@@ -635,7 +649,9 @@ pub(super) fn distances(tree: &Tree) -> Result<Vec<f64>> {
 pub(super) fn rank(at: Swept, scratch: &mut Scratch) -> Result<Vec<(usize, f64)>> {
     let mut ordered = widths(at, scratch)?;
     let n_paths = at.paths.runs.len();
-    ordered[..n_paths].sort_by(|a, b| b.1.total_cmp(&a.1));
+    // One order for both: each kind of sort is six kilobytes in the browser's module.
+    let wider = |a: &(usize, f64), b: &(usize, f64)| b.1.total_cmp(&a.1);
+    ordered[..n_paths].sort_by(wider);
     // The shared collar table precedes the first run even when another
     // independent stem has grown wider than the original leader.
     if !at.tree.basal_feet.is_empty() {
@@ -646,7 +662,7 @@ pub(super) fn rank(at: Swept, scratch: &mut Scratch) -> Result<Vec<(usize, f64)>
             ordered[..=i].rotate_right(1);
         }
     }
-    ordered[n_paths..].sort_by(|a, b| b.1.total_cmp(&a.1));
+    ordered[n_paths..].sort_by(wider);
     Ok(ordered)
 }
 

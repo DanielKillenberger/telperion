@@ -1,0 +1,12 @@
+// Synthetic: N render passes of heavy fragment work in one submission, or in N submissions. No Telperion code.
+import {createRequire} from 'node:module'; const {chromium}=createRequire(process.argv[2]+'/x.js')('playwright');
+for(const [mode,n,iters] of JSON.parse(process.argv[3])){const b=await chromium.launch({channel:'chrome',headless:true,args:['--headless=new','--enable-unsafe-webgpu','--ignore-gpu-blocklist',...(process.env.ARGS||'').split(' ').filter(Boolean)]});const pg=await b.newPage();await pg.goto('http://127.0.0.1:4391/favicon.svg');
+const r=await pg.evaluate(async([mode,n,iters])=>{const a=await navigator.gpu.requestAdapter();const d=await a.requestDevice();let lost=null;d.lost.then(i=>lost=[i.reason,i.message,Math.round(performance.now()-t0)]);
+const m=d.createShaderModule({code:`@vertex fn v(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{return vec4f(f32((i<<1u)&2u)*2-1,f32(i&2u)*2-1,0,1);} @group(0)@binding(0) var<uniform> k:vec4u; @fragment fn f(@builtin(position) p:vec4f)->@location(0) vec4f{var x=p.x;for(var i=0u;i<k.x;i++){x=sin(x*1.1+p.y);}return vec4f(x);}`});
+const p=d.createRenderPipeline({layout:'auto',vertex:{module:m},fragment:{module:m,targets:[{format:'rgba8unorm'}]}});const u=d.createBuffer({size:16,usage:72});d.queue.writeBuffer(u,0,new Uint32Array([iters,0,0,0]));const g=d.createBindGroup({layout:p.getBindGroupLayout(0),entries:[{binding:0,resource:{buffer:u}}]});
+const t=d.createTexture({size:[1024,1024],format:'rgba8unorm',usage:16}).createView();const rec=e=>{const q=e.beginRenderPass({colorAttachments:[{view:t,loadOp:'clear',storeOp:'store'}]});q.setPipeline(p);q.setBindGroup(0,g);q.draw(3);q.end()};
+const t0=performance.now();let last=t0,longest=0;
+if(mode==='one'){const e=d.createCommandEncoder();for(let i=0;i<n;i++)rec(e);d.queue.submit([e.finish()]);await d.queue.onSubmittedWorkDone().catch(()=>{});longest=performance.now()-t0}
+else for(let i=0;i<n&&!lost;i++){const s=performance.now();const e=d.createCommandEncoder();rec(e);d.queue.submit([e.finish()]);if(mode==='wait')await d.queue.onSubmittedWorkDone().catch(()=>{});longest=Math.max(longest,performance.now()-s)}
+if(mode==='split')await d.queue.onSubmittedWorkDone().catch(()=>{});
+await new Promise(r=>setTimeout(r,800));return {total:Math.round(performance.now()-t0-800),longest:Math.round(longest),lost}},[mode,n,iters]).catch(e=>e.message.slice(0,200));console.log(mode,n,iters,JSON.stringify(r));await b.close()}

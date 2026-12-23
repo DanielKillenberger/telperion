@@ -61,6 +61,9 @@ pub(crate) struct SurfaceExtra {
     pub(crate) min_sides: u32,
     /// Optional upper bound on CPU wood ring sides (from `Request::wood_radial_cap`).
     pub(crate) max_sides: Option<u32>,
+    /// The rows each vertex's bark ages are read from, where a caller wants
+    /// them (`Request::bark_ages`).
+    pub(crate) ages: Option<super::BarkAges>,
 }
 
 /// Developmental radial attenuation weight `w ∈ [0, 1]` and its radial

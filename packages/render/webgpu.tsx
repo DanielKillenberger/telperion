@@ -27,6 +27,16 @@ export function webGpuIssue(raw: string | null, browser: object = navigator): Is
   return null;
 }
 
+/** Whether the browser took the graphics processor away: nothing draws again
+ * until the page asks for a new device. */
+export const deviceLost = (raw: string): boolean => /^(Error:\s*)*the GPU device was lost\b/i.test(raw);
+
+/** An error in the words of someone who only wanted to see a tree. */
+export const plainError = (raw: string): string => deviceLost(raw)
+  ? "This computer’s graphics processor stopped while drawing, so the picture has frozen. " +
+    "The tree is probably more than it can draw at this window size. Try a smaller window, a younger tree or another one."
+  : raw;
+
 const headlines = {
   missing: "WebGPU is needed to show live trees",
   adapter: "WebGPU couldn’t access your graphics processor",

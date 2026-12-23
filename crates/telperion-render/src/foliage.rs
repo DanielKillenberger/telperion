@@ -19,6 +19,11 @@ use crate::{
 /// so a depth prepass wins; dense high-triangle elements are vertex-bound and
 /// draw faster in a single `Depth::Surface` pass.
 pub(crate) const PREPASS_MAX_COARSEST_TRIS: u32 = 64;
+/// An element of more triangles than this at its finest is a shoot, a compound
+/// leaf or a flower of many parts. Only what is drawn twice is shaded by what
+/// stands beside it on the screen, which takes near half its skylight: drawing
+/// its cheap levels so and its finest not, it would darken with distance.
+const PREPASS_MAX_FINEST_TRIS: u32 = 512;
 
 /// Positions, normals and surface coordinates step per vertex. Nothing steps per
 /// instance any more: the placement is looked up, not fed in.
@@ -90,11 +95,18 @@ pub(crate) fn normals(element: &Element) -> Vec<f32> {
             summed[*index as usize] += face;
         }
     }
+    let turns = telperion_materials::frame::turns(
+        &element.positions,
+        &element.coords,
+        &element.indices,
+        &element.level_indices,
+    );
     summed
         .iter()
-        .flat_map(|n| {
+        .zip(turns)
+        .flat_map(|(n, turn)| {
             let n = if n.length_squared() > 0.0 {
-                n.normalized()
+                (n.normalized() + turn).normalized()
             } else {
                 Vec3::Y
             };
@@ -622,9 +634,12 @@ impl Foliage {
             gpu,
             &mut self.coords,
             "foliage coordinates",
-            wgpu::BufferUsages::VERTEX,
+            wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE,
             bytemuck::cast_slice(&coordinates(element)),
         );
+        if let Some(coords) = &self.coords {
+            self.select.set_sheets(gpu, coords.buffer());
+        }
         buffer::write(
             gpu,
             &mut self.indices,
@@ -723,7 +738,14 @@ impl Foliage {
 
     // Include dense solid organs in the depth field that shades the receiving surface.
     fn prepass(&self, indices: usize) -> bool {
-        self.casts_fruit() || indices as u32 / 3 <= PREPASS_MAX_COARSEST_TRIS
+        self.casts_fruit() || self.light(indices)
+    }
+
+    /// Whether a level of so many indices is cheap enough to draw twice.
+    fn light(&self, indices: usize) -> bool {
+        let finest = self.select.levels().last().map_or(0, |l| l.len());
+        indices as u32 / 3 <= PREPASS_MAX_COARSEST_TRIS
+            && finest as u32 / 3 <= PREPASS_MAX_FINEST_TRIS
     }
 
     /// Depth prepass only for prepass-eligible foliage levels (used before SSAO).
@@ -914,16 +936,12 @@ impl Foliage {
         }
         let mut draws = 0;
         let levels = self.select.levels();
-        let has_plain = levels
-            .iter()
-            .any(|l| (l.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS);
-        let has_prepass = levels
-            .iter()
-            .any(|l| (l.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS);
+        let has_plain = levels.iter().any(|l| !self.light(l.len()));
+        let has_prepass = levels.iter().any(|l| self.light(l.len()));
         if has_plain {
             pass.set_pipeline(plain_pipe);
             for (level, range) in levels.iter().enumerate() {
-                if (range.len() as u32 / 3) <= PREPASS_MAX_COARSEST_TRIS {
+                if self.light(range.len()) {
                     continue;
                 }
                 let Some((arguments, offset)) = self.select.arguments(level) else {
@@ -940,7 +958,7 @@ impl Foliage {
             for pipeline in prepass_pipes {
                 pass.set_pipeline(pipeline);
                 for (level, range) in levels.iter().enumerate() {
-                    if (range.len() as u32 / 3) > PREPASS_MAX_COARSEST_TRIS {
+                    if !self.light(range.len()) {
                         continue;
                     }
                     let Some((arguments, offset)) = self.select.arguments(level) else {

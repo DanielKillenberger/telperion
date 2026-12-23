@@ -93,6 +93,12 @@ fn bark_age_eval(
     return select(0.0, r_age, mature_radius > 0.0);
 }
 
+// The share of young shoot: one up to the family's shoot radius, zero from
+// twice it, and none where the family tells no shoot from its bark.
+fn bark_youth(radius: f32, shoot_radius: f32) -> f32 {
+    return select(0.0, 1.0 - smoothstep(shoot_radius, max(2.0 * shoot_radius, 1e-6), radius), shoot_radius > 0.0);
+}
+
 // Physical bark atlas tile dimensions (metres): anchored at 0.36 x 0.48 m for
 // fine/medium bark (ridge <= 0.03 m) and scaling linearly up to 1.44 x 1.92 m
 // for coarse old-growth bark (ridge = 0.12 m) so primary ridges reach 5-15 cm
@@ -1031,6 +1037,12 @@ fn leaf_edge_cut(coord: vec2f, field: f32, seed_edge: vec2f, strength: f32, seas
     return max(0.0, field - 0.34 * bite * bite * strength);
 }
 
+// W of a sheet that a coarser level draws as a flat blade for several parts
+// (`frame.rs`): one that shows its upper face alone, and below nought one that
+// shows both, or its underside alone.
+const LEAF_BLADE: f32 = 1040.0;
+const LEAF_BLADE_UNDER: f32 = -1048.0;
+
 // Reconstruct a vector in the local frame of this sheet, independent of
 // its translation and rotation on a composite spray.
 fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) -> vec3f {
@@ -1042,7 +1054,8 @@ fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) ->
         let reference_axis = select(vec3f(1,0,0), vec3f(0,0,1), abs(n.z) < 0.9);
         let x = normalize(cross(n, reference_axis));
         let y = cross(n, x);
-        let pair = frame.w - 1024.0;
+        // A flat blade has no radial pair.
+        let pair = select(frame.w - 1024.0, 528.0, frame.w == LEAF_BLADE);
         let hi = floor(pair / 32.0);
         let radial = ((pair - 32.0 * hi - 16.0) * x + (hi - 16.0) * y) * (span / 128.0);
         let local = shaft_seed(frame, seed);
@@ -1053,13 +1066,15 @@ fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) ->
     let side = cross(axis, normal);
     let side_len = length(side);
     if (span < 1e-7 || side_len < 1e-7) { return vec3f(0.0); }
-    let d = leaf_expansion(vec2f(frame.w, span * s), s, seed, amount);
+    let d = leaf_expansion(vec2f(select(frame.w, 0.0, frame.w <= -1024.0), span * s), s, seed, amount);
     return side * (d.x / side_len) + axis * (d.y / span);
 }
 
 // How far across its blade a vertex at `v` stands off the midrib in metres: the
 // offset its frame holds, or on a shaft the packed radius's share.
+// A blade a coarser level draws holds none and is not cupped, twisted or waved.
 fn leaf_lateral(frame: vec4f, v: f32) -> f32 {
+    if (leaf_is_flat(frame.w)) { return 0.0; }
     if (frame.w < 1024.0) { return frame.w; }
     let pair = frame.w - 1024.0;
     let hi = floor(pair / 32.0);
@@ -1283,6 +1298,45 @@ fn leaf_surface_normal(
     let t = along * inverseSqrt(max(dot(along, along), 1e-24));
     let b = across * inverseSqrt(max(dot(across, across), 1e-24));
     return normalize(n + total_tilt.x * t + total_tilt.y * b);
+}
+
+// How far out a blade that stands for round needles turns at its edges, of a
+// true circle: the needles are prisms, and turn a little less far. By measure,
+// against the finest level under a low, a high and a facing sun.
+const LEAF_ROUND: f32 = 0.8;
+
+// The normal of a flat blade a coarser level draws for several parts turned
+// every way: toward the eye down its middle and out at its edges, however the
+// blade itself is rolled. `v` runs across it from -1 to 1.
+fn leaf_round_normal(
+    n: vec3f,
+    eye: vec3f,
+    v: f32,
+    dpdx_w: vec3f,
+    dpdy_w: vec3f,
+    dpdx_c: vec2f,
+    dpdy_c: vec2f,
+) -> vec3f {
+    let det = dpdx_c.x * dpdy_c.y - dpdy_c.x * dpdx_c.y;
+    let along = (dpdx_w * dpdy_c.y - dpdy_w * dpdx_c.y) * sign(det);
+    let across = (dpdy_w * dpdx_c.x - dpdx_w * dpdy_c.x) * sign(det);
+    let side = cross(along, eye);
+    let ahead = cross(side, along);
+    if (dot(side, side) <= 1e-24 || dot(ahead, ahead) <= 1e-30) {
+        return n;
+    }
+    let out = clamp(LEAF_ROUND * v, -1.0, 1.0) * select(-1.0, 1.0, dot(side, across) >= 0.0);
+    return normalize(side) * out + normalize(ahead) * sqrt(1.0 - out * out);
+}
+
+fn leaf_is_flat(mark: f32) -> bool {
+    return mark <= -1024.0 || abs(mark - LEAF_BLADE) < 0.5;
+}
+
+// Whether the eye sees the upper surface of a sheet, by its W, whose face is `toward` it.
+// A closed shaft has no underside, and a blade may stand for one side alone.
+fn leaf_front(mark: f32, toward: bool) -> bool {
+    return mark >= 1024.0 || (toward && mark > LEAF_BLADE_UNDER + 4.0);
 }
 
 // Volumetric canopy interior chlorophyll/pigment-filtered bounce light (PR #235 Option 2).

@@ -558,6 +558,36 @@
     "reason": "Omit an unresolved margin within packed position precision."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". max ( gap [ 0 ] . min ( gap [ 1 ] ) )",
+    "classification": "algorithm",
+    "reason": "The coarser grids of one petal and their measured distance to the finest one; it sets how far off a level may be drawn, never how many flowers a tree bears."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". max ( thinned ( & e , grid , 1 , across , & mut petals ) )",
+    "classification": "algorithm",
+    "reason": "The coarser grids of one petal and their measured distance to the finest one; it sets how far off a level may be drawn, never how many flowers a tree bears."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( gap [ 1 ] )",
+    "classification": "algorithm",
+    "reason": "The coarser grids of one petal and their measured distance to the finest one; it sets how far off a level may be drawn, never how many flowers a tree bears."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "for k in ( 0 . . SIDES ) . step_by ( across ) {",
+    "classification": "algorithm",
+    "reason": "The coarser grids of one petal and their measured distance to the finest one; it sets how far off a level may be drawn, never how many flowers a tree bears."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "for row in ( 0 . . grid . len ( ) - 1 ) . step_by ( along ) {",
+    "classification": "algorithm",
+    "reason": "The coarser grids of one petal and their measured distance to the finest one; it sets how far off a level may be drawn, never how many flowers a tree bears."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
     "site": "const RINGS : u32 = 12 ;",
     "classification": "algorithm",
@@ -4260,6 +4290,24 @@
     "reason": "Addresses the first ring a split run's last piece repeats; it selects a vertex's place in its chunk and limits nothing generated."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/ages.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Reads the bark's height from the ground, so a root below it counts as standing on it, as the shader's `bark_age_eval` does; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/ages.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive smoothstep span guard for the bark's age by radius and by height; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/rings.rs",
+    "site": ". min ( samples . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "The two cap vertices follow the run's last ring, and take that ring's radius for the age of their bark; it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -6643,24 +6691,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Non-negative ground elevation floor when evaluating height-graded bark relief gate."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
-    "site": ". max ( 1e - 6 )",
-    "classification": "numeric",
-    "reason": "Positive smoothstep transition span guard for bark maturation radius in relief_gate_at."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
-    "site": ". max ( 1e - 6 )",
-    "classification": "numeric",
-    "reason": "Positive smoothstep transition span guard for upper bark height in relief_gate_at."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
     "site": "if radius < = 0 . 025 | | ( yf < = 0 . 14 & & mf < = 0 . 14 ) {",
     "classification": "algorithm",
     "reason": "The mesh carries no bark relief on a twig that may bear leaves, nor where neither young nor mature bark furrows: they keep the shaded relief. Drawing resolution only."
@@ -6708,12 +6738,6 @@
     "reason": "Positive squared-length denominator guard for a stretch of no length."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
-    "site": ". min ( THIN * p . stamen_width )",
-    "classification": "algorithm",
-    "reason": "A level leaves the stamens out once its error passes four of their widths; it chooses what a level draws, not what grows."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
     "site": "const ACROSS : usize = 8 ;",
     "classification": "algorithm",
@@ -6748,6 +6772,174 @@
     "site": "if p . pedicel < = 0 . {",
     "classification": "algorithm",
     "reason": "A flower with no stalk has no calyx to end it, so its levels draw the bare stalk; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/stalk.rs",
+    "site": ". max ( ARCH * p . pedicel )",
+    "classification": "algorithm",
+    "reason": "The error of a stalk's coarser tube; it sets how far off a level may be drawn, never how many flowers a tree bears."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/cover.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Bisects the size at which a coarser flower hides the sky its finest level hides; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/cover.rs",
+    "site": "for _ in 0 . . 9 {",
+    "classification": "algorithm",
+    "reason": "Bisects the size at which a coarser flower hides the sky its finest level hides; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". truncate ( 2 * n )",
+    "classification": "algorithm",
+    "reason": "Closes the gap where vertices no level draws were taken out of a shoot's buffers; every part is still grown and drawn, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". max ( gain . min ( 1 . ) * part . sheet )",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": "for _ in 0 . . 9 {",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": "if parts . len ( ) < FEWEST | | largest > 0 . 4 * sheet {",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": "while k < n & & ( k as f64 + 0 . 5 ) * share < = passed {",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": "while ladder . len ( ) > 2 {",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "How much the width a blade gained counts by how long it is; it sets how far off a level may be drawn, never what grows."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": ". max ( ( points [ points . len ( ) - 1 ] - self . tip ) . length ( ) )",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": ". max ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": "for l in ( 1 . . tip - 2 ) . step_by ( 2 ) {",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": "if length < 1e - 9 {",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": "if self . round | | self . across [ 0 ] * self . across [ 1 ] > = 0 . {",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": ". clamp ( 0 . , GRID as f64 )",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": ". max ( q . 1 )",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": ". min ( q . 1 )",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": "const GRID : usize = 128 ;",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": "const VIEWS : [ [ f64 ;",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": "for cell in & mut front [ row * GRID + from . . row * GRID + to ] {",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": "for k in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/compound.rs",

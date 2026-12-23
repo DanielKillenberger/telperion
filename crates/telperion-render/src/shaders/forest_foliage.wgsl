@@ -383,7 +383,8 @@ fn vertex(
     let var_span = abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z);
     let cohort = leaf_cohort_shift(item.limb_morph & 0xFFFFu, tree.wind_meta.y > 0.0, local_seat, var_span, mat.bark_height.w);
     out.color_meta = vec4<f32>(cohort, pivot.w, chir);
-    out.edge_meta = vec4<f32>(seed_edge, select(0.0, mat.bark_height.z, !is_clay() && sheet.w < 1024.0), mat.phenology.x);
+    // Of a shaft, and of a blade a coarser level draws, its marker.
+    out.edge_meta = vec4<f32>(seed_edge, select(0.0, sheet.w, abs(sheet.w) >= 1024.0), mat.phenology.x);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
     out.lateral = leaf_lateral(sheet, coord.y);
     // INSPECT var cluster = 0u;
@@ -403,25 +404,33 @@ fn depth_fade(in: Varying) {
 }
 
 fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
-    let front = front_raw != (in.color_meta.w < 0.0);
-    let geometric = normalize(select(-in.normal, in.normal, front));
+    let toward = front_raw != (in.color_meta.w < 0.0);
+    var geometric = normalize(select(-in.normal, in.normal, toward));
+    let mark = in.edge_meta.z;
+    let front = leaf_front(mark, toward);
     let pixel = fwidth(in.coord);
+    let eye = normalize(u.eye.xyz - in.world);
     let dpdx_w = dpdx(in.world);
     let dpdy_w = dpdy(in.world);
     let dpdx_m = dpdx(in.mesh_pos.xyz);
     let dpdy_m = dpdy(in.mesh_pos.xyz);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
+    if (leaf_is_flat(mark)) {
+        geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
+    }
     let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
     let mat_id = in.mat_id & 0x7FFFFFFFu;
     let has_volumetric = (in.mat_id & 0x80000000u) != 0u;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
-    let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, in.edge_meta.z);
+    // How much the margin varies: not a shaft's, and not in clay.
+    let ragged = select(mat.bark_height.z, 0.0, mark >= 1024.0 || is_clay());
+    let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, ragged);
     let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
     let layer = i32(mat.atlas_layers.y);
     let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
     let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
-    let cut_field = leaf_edge_cut(wcoord, surface.z, in.edge_meta.xy, in.edge_meta.z, in.edge_meta.w);
+    let cut_field = leaf_edge_cut(wcoord, surface.z, in.edge_meta.xy, ragged, in.edge_meta.w);
     let alpha = leaf_alpha(cut_field, wcoord, false);
     let width = max(pixel.x, pixel.y);
     let margin = mix(leaf_margin(cut_field, mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5, 2.0, width));
@@ -445,7 +454,6 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     // The anchor inherits the parent's colour continuously during a split.
     let face = leaf_face(mat.leaf_front.rgb, mat.leaf_back.rgb, mat.leaf_dead, front, in.outward_withered.w);
     let subpixel = leaf_filter(width, surface.w);
-    let eye = normalize(u.eye.xyz - in.world);
     let nv_geom = saturate(abs(dot(geometric, eye)));
     let atlas_blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv_geom);
     let progress = max(in.flush_seed.w, 0.0);
@@ -474,7 +482,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         dpdy_c,
         shape.xy,
         curl_slope,
-        select(-1.0, 1.0, front),
+        select(-1.0, 1.0, toward),
         atlas_blur,
     );
     let fields = leaf_detail_fields(surface);
@@ -520,28 +528,17 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     );
     let colour = clamp(varied * modulation * vitality + margin * mat.margin.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
 
-    let interior = 1.0 - mat.leaf_front.w * in.leaf.z;
     let lit = canopy_normal(n, in.outward_withered.xyz, canopy_normal_weight(mat.canopy.x, subpixel));
-    let exposed = (1.0 - mat.bark_extra.y*in.leaf.z)*interior*in.leaf.w;
-    let sky_vis = 1.0 - in.leaf.z;
-    let vol_strength = select(0.0, clamp(mat.crown_shade.x * 2.4, 0.0, 1.0), has_volumetric);
-    let vol_t = smoothstep(0.04, 0.86, sky_vis);
-    let vol_ambient = mix(1.0, mix(0.48, 1.0, vol_t), vol_strength);
+    let shade = leaf_shade(1.0 - in.leaf.z, in.leaf.w, vec2f(mat.bark_extra.y, mat.leaf_front.w),
+        select(0.0, mat.crown_shade.x, has_volumetric));
+    let exposed = shade.exposed;
     let direct = incident * wrapped(dot(lit,sun), mat.canopy.y);
-    let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);
+    let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb) * shade.ambient;
+    let sun_ground = u.sun.rgb * max(sun.y, 0.0);
     let bounce_tint = leaf_bounce(mat.leaf_front.rgb, mat.canopy.y, LEAF_TISSUE);
-    let light = leaf_light(sky_mean * vol_ambient, u.ground_colour.rgb,
-        bounce_tint, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
-    let sky_ibl = ibl_diffuse(lit);
-    let deep_core = (1.0 - sky_vis) * (1.0 - sky_vis);
-    let leaf_indirect = sky_mean * vol_ambient * (
-        canopy_interior_bounce(sky_vis, exposed, bounce_tint, transmission.rgb)
-        + (1.0 - exposed) * deep_core * (0.066 + 0.68 * bounce_tint)
-    );
-    let shade_floor = light.below * (1.0 - exposed) * (0.5 - 0.5 * lit.y) * (0.76 + 0.24 * sky_vis);
-    let wrap_fill = u.sky_horizon.rgb * (mat.canopy.y * (0.28 + 1.10 * shape.w) * (1.0 - 0.5 * lit.y) * exposed);
-    let shaded = ((sky_ibl * exposed + wrap_fill) * vol_ambient + shade_floor) * ss.x
-        + leaf_indirect * mix(0.55, 1.0, ss.x);
+    let light = leaf_light(sky_mean, u.ground_colour.rgb, bounce_tint, shade.interior, exposed, sun_ground);
+    let shaded = leaf_open_light(shade, light, ibl_diffuse(lit), u.sky_horizon.rgb, lit.y, mat.canopy.y, shape.w) * ss.x
+        + leaf_neighbours(shade, sky_mean, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let transmittance = leaf_optical_transmittance(transmission, shape.w, in.coord.x, false, in.outward_withered.w) * (1.0 - 0.72 * dry) * surf_var.y;
     let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,mat.canopy.z);
@@ -555,15 +552,14 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     // attenuated cleanly at grazing angles on rough surfaces to prevent blue sky striping.
     let env_g = 1.0 - saturate(abs(dot(n, eye)));
     let env_atten = 1.0 - 0.80 * rough * env_g * env_g;
-    let environment = ibl_specular(mirror, rough) * (mix(0.28 * interior, 1.0, light.exposed) * ss.x * env_atten);
+    let environment = ibl_specular(mirror, rough) * (leaf_reflected_share(shade) * ss.x * env_atten);
     var underside = vec3f(0.0);
     if (!front && mirrors.back.w > 0.0) {
         underside = valley_env_radiance(mirror,mirrors.polish)*light.exposed;
     }
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
-    let diffuse = leaf_fill(sky_mean * vol_ambient, 1.0, u.sun.rgb * max(sun.y, 0.0),
-        u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
+    let diffuse = leaf_fill(sky_mean, 1.0, sun_ground, u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
     return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), alpha);

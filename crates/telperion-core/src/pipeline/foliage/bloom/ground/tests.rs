@@ -174,7 +174,7 @@ fn fruit_keeps_its_pedicels_on_a_low_hanging_rachis() {
         let foot = inst.position(i) - dir * (p.pedicel * share);
         let (at, _) = axis.at((i as f64 + 0.5) / p.florets);
         assert!(foot.distance(seat.lerp(at, share)) < 0.002);
-        for v in 0..element.positions.len() {
+        for v in element.indices.iter().map(|v| *v as usize) {
             assert!(inst.organ_vertex(&element, i, v).y >= -BELOW);
         }
     }
@@ -217,7 +217,7 @@ fn fruit_that_never_sets_does_not_lift_a_low_flower() {
             let draws = place_in(&tree, &p, Some(p.opens + phase), within(), &[]).unwrap();
             let tips = draws.len().saturating_sub(1);
             for i in 0..tips {
-                for v in 0..e.positions.len() {
+                for v in e.indices.iter().map(|v| *v as usize) {
                     assert!(draws.organ_vertex(&e, i, v).y >= -BELOW);
                 }
             }

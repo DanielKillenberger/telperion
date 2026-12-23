@@ -11,18 +11,24 @@ default = []
 # Kept off for Wasm / WebGPU-only consumers (`telperion-render`) so Wasm bundle size stays zero-bloat.
 cpu = ["dep:rayon"]
 # Build/tool-time WGSL -> HLSL transpilation via naga for Unreal Engine 5 `.ush` generation.
-hlsl = ["dep:naga"]
+hlsl = ["dep:naga", "naga/hlsl-out"]
+# Build/tool-time WGSL -> GLSL and WGSL for the three.js materials (`packages/three/light.generated.ts`).
+three = ["dep:naga", "naga/glsl-out", "naga/wgsl-out"]
 
 [dependencies]
 telperion-core = { path = "../telperion-core", default-features = false }
 rayon = { version = "1", optional = true }
-naga = { version = "30", features = ["wgsl-in", "hlsl-out"], optional = true }
+naga = { version = "30", features = ["wgsl-in"], optional = true }
 
 [dev-dependencies]
 telperion-core = { path = "../telperion-core", features = ["geometry"] }
 rayon = "1"
-naga = { version = "30", features = ["wgsl-in", "hlsl-out"] }
+naga = { version = "30", features = ["wgsl-in", "hlsl-out", "glsl-out", "wgsl-out"] }
 
 [[example]]
 name = "emit_ue_ush"
 required-features = ["hlsl"]
+
+[[example]]
+name = "emit_three"
+required-features = ["three"]

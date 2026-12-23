@@ -60,7 +60,7 @@ namespace
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
     constexpr float CurrentPathBBarkMaterialGraphVersion = 5.8f;
-    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.8f;
+    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.9f;
 
 #if WITH_EDITOR
     // The core drops a leaf when its senescence reaches 1 (foliage_pack.rs), and
@@ -1384,6 +1384,9 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
 
     auto* LeafWorldPosExpr = AddExpr<UMaterialExpressionWorldPosition>(Mat);
     LeafWorldPosExpr->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
+    // Where the posed blade stands, for a normal made from its own axis.
+    auto* PosedWorldPosExpr = AddExpr<UMaterialExpressionWorldPosition>(Mat);
+    PosedWorldPosExpr->WorldPositionShaderOffset = WPT_CameraRelative;
 
     auto* FoliagePbr = AddExpr<UMaterialExpressionCustom>(Mat);
     FoliagePbr->Description = TEXT("TelperionUnifiedPathBFoliagePBR");
@@ -1397,8 +1400,14 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "bool isLeaf = !flower;\n"
         "bool nearTree = (TreeDistCm < 1250.0);\n"
         "bool mirrored = isLeaf && nearTree && (leaf_chirality(vary_ch(instId, 5u).x, LeafOpticalExtra.z) < 0.0);\n"
-        "bool front = (TwoSidedSign >= 0.0) != mirrored;\n"
-        "float3 geomN = normalize(front ? PosedNormalWS : -PosedNormalWS);\n"
+        "bool toward = (TwoSidedSign >= 0.0) != mirrored;\n"
+        "float3 geomN = normalize(toward ? PosedNormalWS : -PosedNormalWS);\n"
+        "// A closed shaft has no underside, and a coarser level's blade may stand for one side alone.\n"
+        "bool front = isLeaf ? leaf_front(frame.w, toward) : toward;\n"
+        "// Such a blade is shaded as the round parts it stands for.\n"
+        "if (isLeaf && leaf_is_flat(frame.w)) {\n"
+        "    geomN = leaf_round_normal(geomN, LeafView, UV0.y, ddx(PosedWorldPos), ddy(PosedWorldPos), ddx(UV0), ddy(UV0));\n"
+        "}\n"
         "float WitheredFlag = AxisSeed < 0 ? 1.0 : 0.0;\n"
         "float tint = flower || AxisSeed < 0 ? 0 : leaf_tint(Phase, SkyVisibility, 2*AxisSeed-1);\n"
         "float sen = max(tint, 0.0);\n"
@@ -1473,7 +1482,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, sen);\n"
         "float lateral = leaf_lateral(frame, UV0.y);\n"
         "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_surface_curl_slopes(UV0, seedShape, LeafOpticsParams.x, LeafOpticalExtra.z, length(frame.xyz), fold, dpdxM, dpdyM, dpdxUV, dpdyUV, float2(ddx(lateral), ddy(lateral))) * (1.0 - 0.5 * subpixel);\n"
-        "OutNormal = leaf_surface_normal(geomN, ddx(worldPosM), ddy(worldPosM), dpdxUV, dpdyUV, shape.xy, curlSlope, front ? 1.0 : -1.0, subpixel);\n"
+        "OutNormal = leaf_surface_normal(geomN, ddx(worldPosM), ddy(worldPosM), dpdxUV, dpdyUV, shape.xy, curlSlope, toward ? 1.0 : -1.0, subpixel);\n"
         "\n"
         "// Canonical front/back albedo, withered blend, margin, pigment, cohort & per-blade color.\n"
         "float3 face = leaf_face(LeafFrontColor.rgb, LeafBackColor.rgb, LeafDeadColor, front, WitheredFlag);\n"
@@ -1528,6 +1537,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("MeshLocalPos"), FoliageMeshLocalPosInterp, 0);
     AddCustomIn(FoliagePbr, TEXT("PosedNormalWS"), PosedNormalInterp, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafWorldPos"), LeafWorldPosExpr, 0);
+    AddCustomIn(FoliagePbr, TEXT("PosedWorldPos"), PosedWorldPosExpr, 0);
     AddCustomIn(FoliagePbr, TEXT("LimbId"), CustomLimbId, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafPivot"), CustomLeafPivot, 0);
     AddCustomIn(FoliagePbr, TEXT("InstRand"), InstRand, 0);

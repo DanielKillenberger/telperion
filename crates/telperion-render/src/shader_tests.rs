@@ -356,5 +356,7 @@ fn compute_probe(gpu: &crate::Gpu, source: String, groups: u32, rows: u64) -> Ve
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+mod ages;
+#[cfg(not(target_arch = "wasm32"))]
 mod exfoliation;
 mod fruit;

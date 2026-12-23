@@ -230,8 +230,8 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let age = bark_age(radius, max(in.radius_height_sky.y, 0.0));
     let furrow = bark_furrow(age);
     let old = mix(u.bark.rgb, u.mature.rgb, age);
-    let youth = 1.0 - smoothstep(u.shoot.w, max(2.0 * u.shoot.w, 1e-6), radius);
-    let base = select(old, mix(old, u.shoot.rgb, youth), u.shoot.w > 0.0);
+    let youth = bark_youth(radius, u.shoot.w);
+    let base = mix(old, u.shoot.rgb, youth);
     let grown =
         max(peel_maturity(radius, u.mature_radius.x, u.shedding), // PEEL
             wood_maturity(radius)
@@ -453,7 +453,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let to_eye = normalize(u.eye.xyz - in.world);
     var crown_occ = 0.0;
     if (u.crown_shade.w > 0.5) {
-        crown_occ = 1.0 - volumetric_sky_occlusion(in.radius_height_sky.z, u.bark_colour_detail.w, 1.72, 0.10);
+        crown_occ = wood_occlusion(in.radius_height_sky.z, u.bark_colour_detail.w);
     } else {
         crown_occ = u.bark_colour_detail.w * depth_in_crown(in.world);
     }
