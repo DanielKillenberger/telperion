@@ -17,3 +17,7 @@ Doing: making the steps pass the 6 % colour test after review round 2. Slowed by
 ## 23 Dec 2026, a reversed blade passed five review rounds
 
 Doing: the before and after stills. Every blade of the steps was wound backwards. The colour test passed because its plants are nearly alike on both sides, and master lost its device in Chrome on the trees that showed it, so there was no before picture. Cost: about two and a half hours, part of it tuning the light of blades that faced the wrong way. Would have removed it: a test plant with a dark upper side and a pale underside from the start, and drawing master's stills natively, where it survives.
+
+## 23 Dec 2026, a shader Chrome refuses and the native tests accept
+
+Doing: taking in #332. A `dpdx` landed inside a branch. The native tests, which compile WGSL with naga, passed; Chrome's compiler refused the whole module and drew no leaf. The live run found it within minutes, and the review had not. Cost: about 10 minutes. Would have removed it: a test that compiles every shipped shader with Chrome's rule for derivatives.

@@ -540,6 +540,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let atlas_blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv_geom);
     let dpdx_m = dpdx(in.mesh_pos);
     let dpdy_m = dpdy(in.mesh_pos);
+    let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
     let progress = max(unit.tint, 0.0);
     let young = max(-unit.tint, 0.0);
     let dry = smoothstep(0.42, 0.92, progress);
@@ -555,7 +556,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
             dpdy_m,
             dpdx_c,
             dpdy_c,
-            vec2f(dpdx(in.lateral), dpdy(in.lateral)),
+            d_lateral,
         ) * (1.0 - 0.5 * subpixel);
     }
     let n = leaf_surface_normal(

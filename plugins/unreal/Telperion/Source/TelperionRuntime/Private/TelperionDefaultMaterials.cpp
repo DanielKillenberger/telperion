@@ -60,7 +60,7 @@ namespace
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
     constexpr float CurrentPathBBarkMaterialGraphVersion = 5.7f;
-    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.8f;
+    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.9f;
 
 #if WITH_EDITOR
     // The core drops a leaf when its senescence reaches 1 (foliage_pack.rs), and

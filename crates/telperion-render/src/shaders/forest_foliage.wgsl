@@ -383,9 +383,8 @@ fn vertex(
     let var_span = abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z);
     let cohort = leaf_cohort_shift(item.limb_morph & 0xFFFFu, tree.wind_meta.y > 0.0, local_seat, var_span, mat.bark_height.w);
     out.color_meta = vec4<f32>(cohort, pivot.w, chir);
-    let ragged = select(0.0, mat.bark_height.z, !is_clay());
     // Of a shaft, and of a blade a coarser level draws, its marker.
-    out.edge_meta = vec4<f32>(seed_edge, select(ragged, sheet.w, abs(sheet.w) >= 1024.0), mat.phenology.x);
+    out.edge_meta = vec4<f32>(seed_edge, select(0.0, sheet.w, abs(sheet.w) >= 1024.0), mat.phenology.x);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
     out.lateral = leaf_lateral(sheet, coord.y);
     // INSPECT var cluster = 0u;
@@ -407,9 +406,8 @@ fn depth_fade(in: Varying) {
 fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let toward = front_raw != (in.color_meta.w < 0.0);
     var geometric = normalize(select(-in.normal, in.normal, toward));
-    let form = in.edge_meta.z;
-    let front = leaf_front(form, toward);
-    let ragged = select(form, 0.0, abs(form) >= 1000.0);
+    let mark = in.edge_meta.z;
+    let front = leaf_front(mark, toward);
     let pixel = fwidth(in.coord);
     let eye = normalize(u.eye.xyz - in.world);
     let dpdx_w = dpdx(in.world);
@@ -418,13 +416,15 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let dpdy_m = dpdy(in.mesh_pos.xyz);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
-    if (leaf_is_blade(form)) {
+    if (leaf_is_blade(mark)) {
         geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
     }
     let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
     let mat_id = in.mat_id & 0x7FFFFFFFu;
     let has_volumetric = (in.mat_id & 0x80000000u) != 0u;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
+    // How much the margin varies: not a shaft's, and not in clay.
+    let ragged = select(mat.bark_height.z, 0.0, mark >= 1024.0 || is_clay());
     let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, ragged);
     let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
     let layer = i32(mat.atlas_layers.y);
