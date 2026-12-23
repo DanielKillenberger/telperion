@@ -50,7 +50,7 @@ against `/traits/wood/workingStressMpa`), so there is no growth row for it.
 - Stage: the whole tree in the photograph has no known age and is larger and older than ours by eye. The foot
   photograph is the Kannimara teak, a giant: compare its form only.
 - Not reached: the photographed crown is one closed dome, ours has gaps between its limbs. Height and a full crown draw
-  on the same carbon: each finer twig setting that filled the crown cost 2 to 5 m. The wood rows are those of a
+  on the same carbon: finer twigs that filled the crown cost 2 to 3 m. The wood rows are those of a
   temperate maple (`pMax`, `workingStressMpa` and others are the same as for lime and rubber); a trial with
   `workingStressMpa` 18 instead of 12.7 gave 0.8 m and a quarter more leaves. No source was read for teak's own value,
   so nothing was moved. Bark cracks are still a little coarser than in the photograph. No flowers or fruit are shown.
