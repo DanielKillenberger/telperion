@@ -42,15 +42,15 @@ The Khronos glTF validator finds no error and no warning in five exports (oak, m
 
 | | Before | After |
 |---|---:|---:|
-| `telperion.wasm` (ceiling 1,400,000) | 1,338,203 | 1,343,572 |
+| `telperion.wasm` (ceiling 1,400,000) | 1,338,203 | 1,343,270 |
 | `dist/three.js` (ceiling 16,000) | 15,970 | 15,975 |
-| npm package, packed | 601.5 kB | 605.2 kB |
+| npm package, packed | 601.5 kB | 604.7 kB |
 | Oak GLB | 23,250,468 | 23,262,764 |
 | Maple GLB | 35,073,860 | 35,086,448 |
 | Oak in three.js, whole tree, 1920 x 1080, RTX 3080 | 0.7 to 0.8 ms | 0.7 to 0.8 ms |
 | The same with a shadow | 1.1 to 1.3 ms | 1.1 to 1.2 ms |
 
-The oak draws 2,468,408 triangles before and after. A mask takes about 40 to 55 ms natively and 80 to 115 ms in Wasm. It is drawn when `foliage.mask` is first read, so a build whose leaves nobody draws pays nothing, and the Studio's portraits do not. The Wasm module keeps the last leaf's mask for the next tree of the same leaf. The mask holds 1 MB in JavaScript and about 1.4 MB on the graphics card.
+The oak draws 2,468,408 triangles before and after. A mask takes about 40 to 55 ms natively and 80 to 115 ms in Wasm. The Wasm module makes it with the first build of a leaf and keeps the last leaf's for the next tree. `mask: false` leaves it out. The Studio's portraits, which draw no leaf from it, ask for that. The mask holds 1 MB in JavaScript and about 1.4 MB on the graphics card.
 
 ## Unchanged
 

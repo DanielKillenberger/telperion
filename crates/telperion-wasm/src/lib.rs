@@ -40,7 +40,6 @@ struct Engine {
     revision: u32,
 }
 thread_local! { static ENGINE: RefCell<Engine> = RefCell::new(Engine::default()); }
-thread_local! { static MASK: RefCell<([f32; 9], Vec<u8>)> = const { RefCell::new(([0.0; 9], Vec::new())) }; }
 fn status(e: &mut Engine, result: Result<Value>) -> u32 {
     match result {
         Ok(v) => {
@@ -84,38 +83,6 @@ pub extern "C" fn request_alloc(len: u32) -> u32 {
 #[no_mangle]
 pub extern "C" fn request_ptr() -> *const u8 {
     ENGINE.with(|e| e.borrow().input.as_ptr())
-}
-/// The outline of the leaf slot 37 describes, one byte of alpha a texel of a
-/// square, and its length: zero where nothing cuts the leaf. Drawn when it is
-/// asked for, so a build nobody draws leaves from pays nothing. It reads no
-/// engine state, and the last leaf's is held for the next tree of its kind.
-#[no_mangle]
-#[allow(clippy::too_many_arguments)]
-pub extern "C" fn leaf_mask(
-    a: f32,
-    b: f32,
-    c: f32,
-    d: f32,
-    e: f32,
-    f: f32,
-    g: f32,
-    h: f32,
-    roundness: f32,
-) -> usize {
-    let leaf = [a, b, c, d, e, f, g, h, roundness];
-    MASK.with(|held| {
-        let mut held = held.borrow_mut();
-        if held.0 != leaf {
-            let outline = [a, b, c, d, e, f, g, h];
-            let mask = telperion_materials::outline::leaf_mask(&outline, roundness);
-            *held = (leaf, mask.unwrap_or_default());
-        }
-        held.1.len()
-    })
-}
-#[no_mangle]
-pub extern "C" fn leaf_mask_ptr() -> *const u8 {
-    MASK.with(|held| held.borrow().1.as_ptr())
 }
 #[no_mangle]
 pub extern "C" fn metadata_ptr() -> *const u8 {
@@ -271,8 +238,9 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
         // Per-vertex organ kinds and one RGBA8 development word per placement.
         35 => of(&o.organ_coords),
         36 => o.organ.as_ref().map_or(EMPTY, |i| of(&i.development)),
-        // Beside slot 15: the nine values `leaf_mask` takes.
-        37 => of(&o.outline),
+        // Beside slot 15: the leaf's outline, one byte of alpha a texel of a
+        // square; empty where nothing cuts the leaf or `mask` was declined.
+        37 => of(&o.mask),
         _ => EMPTY,
     }
 }

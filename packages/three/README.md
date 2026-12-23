@@ -25,7 +25,7 @@ scene.add(tree); // any THREE.Scene, drawn by WebGLRenderer or WebGPURenderer
 
 ## The leaf's outline
 
-The leaf mesh is a plain carrier. Where the family lobes or serrates the margin, `output.foliage.mask` holds the outline as `{ edge, texels, uv }`: a square texture of white RGBA bytes, `edge` texels a side, whose alpha is the outline, and each leaf vertex's texture coordinates. It is made from the same description the Studio draws. It is `null` where the mesh already is the outline, as for a plain blade or a needle, and petals never need one. The core draws it the first time you read it, in about 0.1 s, and keeps the last leaf's for the next tree. `buildThreeTree` applies it as a `map` with `alphaTest: 0.5`, so it adds no triangles and Three.js cuts the shadow with it too.
+The leaf mesh is a plain carrier. Where the family lobes or serrates the margin, `output.foliage.mask` holds the outline as `{ edge, texels, uv }`: a square texture of white RGBA bytes, `edge` texels a side, whose alpha is the outline, and each leaf vertex's texture coordinates. It is made from the same description the Studio draws. It is `null` where the mesh already is the outline, as for a plain blade or a needle, and petals never need one. The first build of a leaf takes about 0.1 s longer for it. Build with `mask: false` if you do not need it. `buildThreeTree` applies it as a `map` with `alphaTest: 0.5`, so it adds no triangles and Three.js cuts the shadow with it too.
 
 If you draw the raw arrays yourself, use the mask in this way:
 

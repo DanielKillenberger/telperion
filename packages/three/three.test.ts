@@ -237,6 +237,14 @@ describe("buildThreeTree refuses what it cannot draw", () => {
   });
 });
 
+it("leaves the mask out of a build that declines it", () => {
+  const family = structuredClone(PRESETS.find(p => p.id === "oregon-white-oak")!);
+  family.age = 4;
+  expect(engine.build(family, { foliage: true, mask: false }).foliage!.mask).toBeNull();
+  expect(engine.build(family, { foliage: true }).foliage!.mask!.edge).toBe(512);
+  engine.release();
+});
+
 it("gives a moving tree's cut leaves shadow materials of their own", () => {
   const family = structuredClone(PRESETS.find(p => p.id === "oregon-white-oak")!);
   family.age = 8;

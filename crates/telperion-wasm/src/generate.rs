@@ -4,7 +4,9 @@
 //! places no leaf, and a family the plan cannot describe is refused by name.
 use crate::{clock, motion::Motion};
 use serde_json::{json, Value};
+use std::cell::RefCell;
 use telperion_core::{field::Grid, foliage, math::Vec3, params, pipeline, surface, Error, Result};
+use telperion_materials::outline::leaf_mask;
 
 #[derive(Default)]
 pub(crate) struct Output {
@@ -12,9 +14,8 @@ pub(crate) struct Output {
     pub(crate) element_positions: Vec<f32>,
     pub(crate) element_indices: Vec<u32>,
     pub(crate) element_coords: Vec<f32>,
-    /// What `leaf_mask` draws the leaf's outline from: the eight outline
-    /// values and the section's roundness.
-    pub(crate) outline: Vec<f32>,
+    /// The leaf's outline (`leaf_mask`); empty where nothing cuts it.
+    pub(crate) mask: Vec<u8>,
     pub(crate) instances: foliage::Instances,
     /// The flowers, a second foliage: their element's positions and
     /// indices and their florets, packed against their own reference; none
@@ -65,6 +66,22 @@ impl FieldCells {
         }
         Ok(out)
     }
+}
+thread_local! {
+    /// The last leaf's outline and roundness, and its mask: a tree built
+    /// again, a year older or with another seed, draws the same leaf.
+    static MASK: RefCell<([f32; 9], Vec<u8>)> = const { RefCell::new(([0.0; 9], Vec::new())) };
+}
+fn mask(outline: &[f32; 8], roundness: f32) -> Vec<u8> {
+    let mut leaf = [roundness; 9];
+    leaf[..8].copy_from_slice(outline);
+    MASK.with(|held| {
+        let mut held = held.borrow_mut();
+        if held.0 != leaf {
+            *held = (leaf, leaf_mask(outline, roundness).unwrap_or_default());
+        }
+        held.1.clone()
+    })
 }
 fn bounds(min: Vec3, max: Vec3) -> Value {
     json!({"min":[min.x,min.y,min.z],"max":[max.x,max.y,max.z]})
@@ -147,7 +164,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         .ok_or(Error::InvalidInput("outputs object"))?;
     for (k, v) in flags {
         match k.as_str() {
-            "surface" | "foliage" | "structure" | "motion" if v.is_boolean() => {}
+            "surface" | "foliage" | "mask" | "structure" | "motion" if v.is_boolean() => {}
             "field" => {}
             "motion" => {
                 return Err(Error::InvalidInput(
@@ -220,9 +237,9 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .collect();
         out.element_indices = blade.indices.clone();
         out.element_coords = blade.coords.clone();
-        if let Some(a) = &blade.anatomy {
-            out.outline = a.outline.to_vec();
-            out.outline.push(blade.section_roundness as f32);
+        let masked = flags.get("mask").and_then(Value::as_bool).unwrap_or(true);
+        if let Some(a) = blade.anatomy.as_ref().filter(|_| masked) {
+            out.mask = mask(&a.outline, blade.section_roundness as f32);
         }
     }
     // A window of no length flowers never: its organ has no floret and

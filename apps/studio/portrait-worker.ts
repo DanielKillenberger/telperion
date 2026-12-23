@@ -11,7 +11,7 @@ self.onmessage = async ({ data }: MessageEvent<Family | string>) => {
   try {
     const family = typeof data === "string" ? toFamily(fromRecipe(data)) : data;
     const engine = await initializeTreeCore();
-    const tree = engine.build(family, { structure: true, foliage: true });
+    const tree = engine.build(family, { structure: true, foliage: true, mask: false });
     const canvas = new OffscreenCanvas(SIZE, SIZE);
     const context = canvas.getContext("2d");
     if (!context) throw Error("Cannot create preview canvas");

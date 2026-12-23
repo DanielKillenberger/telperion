@@ -169,7 +169,7 @@ export async function painter() {
   const page = await browser.newPage();
   return {
     async draw(family) {
-      const tree = engine.build(family, { structure: true, foliage: true });
+      const tree = engine.build(family, { structure: true, foliage: true, mask: false });
       const pixels = portrait(family, tree, 512);
       const encoded = await page.evaluate(async rgba => {
         const canvas = new OffscreenCanvas(512, 512);
