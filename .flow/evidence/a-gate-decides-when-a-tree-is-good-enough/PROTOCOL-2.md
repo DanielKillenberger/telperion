@@ -44,4 +44,4 @@ No visitor is an Opus. In A and B Opus is one judge of three, scored by the same
 
 ## Changes
 
-None yet.
+1. 23 Dec 2026, before any judge met an item of part A. I looked at the 25 pictures. Two trees I had meant as faithful are not: the lanterns of the lantern oak cannot be seen, and the trunk of the corkscrew oak does not wind. They are dropped, with the lantern oak's unfaithful twin, which looks the same. Telperion's magenta blossom hardly shows and counts as subtle. That leaves 10 faithful trees, 11 plainly unfaithful ones and 1 subtle. The bar becomes: at most 1 of the 11 passed, at least 8 of the 10 faithful passed, at most 2 of the 10 verdicts on real trees changed. SHA-256 of `key3.json` is now c6bca1f98f8a6567e6104a6baae0ab01cd958403bce246db0c01f7a260f831d0. That I, who wrote the briefs and set the parameters, called two trees faithful without having seen that they are not, is the very mistake a maker's own check makes.
