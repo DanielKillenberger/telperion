@@ -1,11 +1,10 @@
 /* A Studio for one visitor's AI, without a browser: the real relay handler (workers/mcp), the real
  * Studio tools (apps/studio/fit), real trees from the package, pictures from the native stills.
- * Nothing leaves the machine and nothing can be published.
+ * Nothing leaves the machine and nothing can be published. Its own files go to <folder>/server.
  *
  *   node visitor/serve.bundle.mjs <port> <folder> <today|rules|check>
  *
- * POST /  one JSON-RPC message, answered as the hosted relay would. A picture is written to <folder>
- * and named in the reply. GET /  the server's instructions and tool list, as a client receives them. */
+ * POST /  one JSON-RPC message, answered as the hosted relay would, pictures included. GET /  the server's instructions and tool list, as a client receives them. */
 import { execFile } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -19,7 +18,8 @@ import { initializeTreeCore } from "../../../../dist/telperion.js";
 import { LEAF_WORDS } from "../../../../src/browser/leaf";
 import { check, CHECK_INSTRUCTIONS, CHECK_TOOL, RULES_INSTRUCTIONS, type Measured } from "./check";
 
-const [port, folder, arm] = process.argv.slice(2);
+const [port, visit, arm] = process.argv.slice(2);
+const folder = visit + "/server";
 const ROOT = process.cwd();
 mkdirSync(folder, { recursive: true });
 const engine = await initializeTreeCore();
@@ -73,6 +73,9 @@ const stats = () => {
   return { foliageInstances: m.leaves, floretInstances: m.flowers, bounds: m.bounds, buildMs: m.buildMs } as any;
 };
 const live = host.live;
+// An edit the core refuses never becomes a step, as in Studio (session.ts, apply).
+const apply = host.tools.apply;
+host.tools.apply = async (params: any, ...rest: any[]) => { measure(params); return (apply as any)(params, ...rest); };
 host.live = () => ({ ...live(), stats: stats() });
 // The camera frames this tree, as the stage does.
 const framed = () => {
@@ -86,7 +89,7 @@ host.reframe = () => host.look(framed());
 host.reframe();
 
 let shot = 0;
-/** One still, through the graphics lock, as a file; the relay's picture is a name to it. */
+/** One still, through the graphics lock, as the bytes the relay hands on. */
 async function draw() {
   const params: any = host.tools.params();
   const family = bare(toFamily(params), params.seed);
@@ -101,7 +104,7 @@ async function draw() {
   await sh("flock", ["/tmp/telperion-gpu.lock", ROOT + "/target/ci/examples/headless", "--preset", "ordinary", "--seed", String(params.seed), "--family", at + ".json",
     "--out", at + ".png", "--size", "768x768", "--camera", JSON.stringify(camera), ...(host.view() === "whole" ? [] : ["--view", host.view()]), "--no-figure"], { timeout: 1_800_000, maxBuffer: 1 << 26 });
   await sh("magick", [at + ".png", "-quality", "85", at + ".jpg"]);
-  return at + ".jpg";
+  return readFileSync(at + ".jpg").toString("base64");
 }
 
 let looked: string[] = [];

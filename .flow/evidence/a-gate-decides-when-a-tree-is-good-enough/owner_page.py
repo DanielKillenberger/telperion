@@ -2,7 +2,7 @@
 
   python3 -I owner_page.py <list.json> <out dir>
 list.json: [{"item", "drawn", "species", "age"}], in the order shown; an imagined tree has
-"name" and "brief" instead of "species". The page says nothing about
+"name", "brief" and perhaps "kind" instead of "species". The page says nothing about
 any judge's opinion. Answers stay in the browser until "Copy my answers".
 """
 import html, json, os, subprocess as sp, sys
@@ -44,7 +44,7 @@ document.addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA')return;
 
 
 def shrink(source, target, side):
-    sp.run(["magick", source, "-resize", f"{side}x{side}>", "-quality", "74", target], check=True)
+    sp.run(["magick", source, "-resize", f"{side}x{side}>", "-quality", "58", "-define", "webp:method=6", target], check=True)
 
 
 def main():
@@ -54,16 +54,16 @@ def main():
     for n, e in enumerate(items, 1):
         real = "brief" not in e
         folder = f"{HERE}/raw/packs/{e['species']:03d}" if real else ""
-        pack, held = json.load(open(folder + "/checked.json")) if real else {"common": e["name"], "scientific": "An imagined tree"}, {}
+        pack, held = json.load(open(folder + "/checked.json")) if real else {"common": e["name"], "scientific": e.get("kind", "An imagined tree")}, {}
         if real and os.path.exists(folder + "/photos.json"):
             held = json.load(open(folder + "/photos.json"))
-        shrink(f"{e['drawn']}/{e['item']}/whole.jpg", f"{out}/img/{n:02d}-tree.webp", 1200)
-        shrink(f"{e['drawn']}/{e['item']}/close.jpg", f"{out}/img/{n:02d}-close.webp", 1200)
+        shrink(f"{e['drawn']}/{e['item']}/whole.jpg", f"{out}/img/{n:02d}-tree.webp", 1100)
+        shrink(f"{e['drawn']}/{e['item']}/close.jpg", f"{out}/img/{n:02d}-close.webp", 1100)
         shrink(f"{e['drawn']}/{e['item']}/card.jpg", f"{out}/img/{n:02d}-card.webp", 512)
         x = html.escape
         if real:
             bundle.photos(folder, f"{out}/img/p.jpg")
-            shrink(f"{out}/img/p.jpg", f"{out}/img/{n:02d}-photos.webp", 1200)
+            shrink(f"{out}/img/p.jpg", f"{out}/img/{n:02d}-photos.webp", 1100)
             os.remove(f"{out}/img/p.jpg")
             beside = f'<figure><img src="img/{n:02d}-photos.webp" alt="Photographs of the real plant"><figcaption>Photographs of the real plant</figcaption></figure>'
         else:
@@ -79,7 +79,7 @@ def main():
 <div class="row why">{''.join(f'<button>{w}</button>' for w in WRONG)}</div>
 <textarea placeholder="Anything to add (not needed)" aria-label="Anything to add"></textarea><p class="cred">{"Photographs: " + credit if credit else ""}</p></section>""")
     page = f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Which trees are good enough?</title><style>{CSS}</style>
-<main><h1>Which trees are good enough?</h1><p>{len(items)} trees, about ten minutes. Say of each whether you would publish it in the library under its name. Nobody has marked these trees right or wrong; some may be fine and some not. Your answers are kept on this device, so you can stop and go on later.</p>
+<main><h1>Which trees are good enough?</h1><p>{len(items)} trees, about fifteen minutes. Say of each whether you would publish it in the library under its name. What an AI said of them is not shown, so that your answer is your own; some may be fine and some not. Your answers are kept on this device, so you can stop and go on later.</p>
 {''.join(parts)}<section id="end" hidden><h2>Done</h2><p>Copy your answers and paste them into the chat.</p><textarea id="out" rows="12" readonly aria-label="Your answers"></textarea><div class="row"><button id="copy">Copy my answers</button></div></section></main>
 <nav><button id="back">Back</button><span id="count"></span><button id="next">Next</button></nav><script>const end=document.getElementById('end'),out=document.getElementById('out'),copy=document.getElementById('copy'),back=document.getElementById('back'),next=document.getElementById('next'),count=document.getElementById('count');{JS}</script></html>"""
     open(out + "/index.html", "w").write(page)

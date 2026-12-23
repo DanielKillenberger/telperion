@@ -6,3 +6,11 @@
 - 23 Dec 2026, 09:28. Five instructions from the parent chat had waited about 20 minutes unread, because a child session is not told that its inbox has something new. Remedy: read the inbox at every step; better, MergeFoundry shows a waiting instruction in the child's next tool result.
 - 23 Dec 2026, 10:27. Waiting for the graphics card. The lock file is one lock for everything, and other sessions hold it for whole test runs: 09:49 to 09:59, 10:01 to 10:09 and since 10:19 I waited while a render test suite kept it, most of that time without using the card (13 % load). Cost so far: about 25 minutes for 20 items that take 6 minutes to draw. Remedy: the lock belongs around each test that opens the card, not around the suite; and a screening run should draw all its items first, overnight, in few long holds.
 - 23 Dec 2026, 10:43. The first entry's remedy was the wrong way round. With the graphics lock outside and `telperion-heavy` inside, my job held the card while it waited for memory, and everybody waited for me. The right order is memory outside, card inside, a few minutes at a time; `draw.py` does that since 10:43. Cost: the card stood idle from 10:19 to 10:43. Remedy: write this one order into `docs/gpu-tests.md`, or give `telperion-heavy` a `--gpu` flag that takes both.
+
+## 23 Dec 2026, the visitor bench gave its visitors unreadable pictures
+
+Doing: running the 18 visitor sessions of part 2 C. What hindered: the bench handed out the name of a picture where the relay hands out its bytes, so the client wrote 57-byte stubs. I had tried the bench by looking at the server's own file, not at the one a visitor opens. Cost: 12 visitor sessions, about 1 M subagent tokens and 15 minutes. What would have removed it: one trial visit to its end, reading the visitor's last message, before starting the rest.
+
+## 23 Dec 2026, waiting for the graphics card
+
+Doing: drawing the last 28 confirmation trees, 13 minutes of work. What hindered: the card's lock was held first by a film recording, then by the release, for about 35 minutes, part of it with the card at 4 % load. What would have removed it: holders that take the lock per job. The other sessions were told by the parent.

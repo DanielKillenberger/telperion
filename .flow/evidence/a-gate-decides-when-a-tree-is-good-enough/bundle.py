@@ -99,7 +99,7 @@ def main():
     items = [i for i in items if not only or i["item"] in only.split(",")]
     rng = random.Random(f"{arm.replace('nophotos', 'informed').replace('nopack', 'informed').replace('noclose', 'informed').replace('nonumbers', 'informed').replace('oneword', 'informed')}-{opt('--seed', '1')}")
     brief = open(f"{HERE}/briefs/{arm.split('-')[0] if arm.split('-')[0] in ('oneword', 'blind', 'unified') else 'informed'}.md").read()
-    if arm in ("nophotos", "nopack"):
+    if arm.split("-")[0] in ("nophotos", "nopack"):
         brief = "\n".join(l for l in brief.split("\n") if not l.startswith("- `photos.jpg`")).replace("four pictures", "three pictures").replace("whole, close, card, photos", "whole, close, card").replace("K4 T9 B2 R7", "K4 T9 B2")
     if arm == "nopack":
         brief = brief.replace(", what published sources say about the species, and what was measured", ", and what was measured").replace("The photographs and facts were collected by an assistant. Allow for a clipped, crowded or young plant in a photograph. If a photograph or a fact contradicts what you know of the species and the verdict hangs on it, say `unsure` and name the conflict.", "Judge by what you know of the species.")
