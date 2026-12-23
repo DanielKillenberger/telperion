@@ -1,7 +1,7 @@
 ---
 id: telperion-1-0
 title: Telperion 1.0
-after: [a-three-js-forest-of-whole-trees-runs-at-game-speed, a-three-js-game-dresses-our-trees-in-its-own-leaves, three-js-trees-look-as-good-as-the-studio-s, a-game-can-ask-how-much-of-a-target-a-tree-hides, every-library-tree-opens-and-turns-smoothly-in-the-browser, release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip, the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p, unreal-keeps-the-twig-under-every-leaf-it-draws, the-library-opens-with-over-two-hundred-species]
+after: [a-three-js-forest-of-whole-trees-runs-at-game-speed, three-js-trees-look-as-good-as-the-studio-s, a-game-can-ask-how-much-of-a-target-a-tree-hides, every-library-tree-opens-and-turns-smoothly-in-the-browser, release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip, the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p, unreal-keeps-the-twig-under-every-leaf-it-draws, the-library-opens-with-over-two-hundred-species]
 ---
 
 ## Goal
