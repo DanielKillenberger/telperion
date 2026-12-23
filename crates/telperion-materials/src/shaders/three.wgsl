@@ -1,4 +1,4 @@
-// The five questions a three.js material asks of the crown maths, each one
+// The six questions a three.js material asks of the crown maths, each one
 // call (`packages/three/light.ts`). `kind` is what the point is: wood 0, a
 // flower a half, a leaf 1. `hidden` is the share of the sky the crown takes
 // from it. `rows` holds the family's sky occlusion, interior darkening, crown
@@ -8,16 +8,57 @@
 // The colour of a leaf or a petal: the face the eye sees, turned toward the
 // eye's colour near a petal's base (`eye.w` its reach, `along` the distance
 // from the base, `pixel` its footprint), then varied by the two numbers the
-// placement drew between the family's `low_high` of hue and of brightness.
+// placement drew between the family's `low_high` of hue and of brightness;
+// `chroma` is how far leaves of one tree differ beyond that.
 fn tree_pigment(kind: f32, front: bool, leaf: vec3f, leaf_back: vec3f, petal: vec3f, petal_back: vec3f,
-    eye: vec4f, along: f32, pixel: f32, draws: vec2f, low_high: vec4f) -> vec3f {
+    eye: vec4f, along: f32, pixel: f32, draws: vec2f, low_high: vec4f, chroma: f32) -> vec3f {
     var face = select(leaf_back, leaf, front);
     if (kind < 0.75) {
         face = mix(select(petal_back, petal, front), eye.rgb,
             eye_share(along, eye.w, select(0.0, 1.0, along > 0.0), pixel));
     }
-    let varied = leaf_blade_color(face, draws, low_high.xy, low_high.zw, 0.5, vec2f(0.0), 0.0, 0.0);
+    let varied = leaf_blade_color(face, draws, low_high.xy, low_high.zw, 0.5, vec2f(0.0),
+        select(chroma, 0.0, kind < 0.75), 0.0);
     return min(varied, vec3f(1.0));
+}
+
+// The leaf up close, from its two baked maps: `shape` and `surface` where the
+// point stands, `coord` its place along the blade and across it, which a leaf
+// drawn without one leaves at nought and is given the maps' means. `place` is
+// the point and `eye` the way to it, in the space of the normal `n` that
+// faces it. `blade` holds the mottle's strength, the gloss, the felt under the
+// leaf and the margin's width; `edge` what the margin adds to the colour, and
+// the leaves' chroma. `mirrors` is what the cuticle mirrors of light met head
+// on and its sheen. Answers the colour and the roughness, the normal and the
+// face's own mirror, and the face's own sheen.
+fn tree_leaf(front: bool, coord: vec2f, shape: vec4f, surface: vec4f, n: vec3f, place: vec3f, eye: vec3f,
+    leaf: vec3f, leaf_back: vec3f, draws: vec2f, low_high: vec4f, blade: vec4f, edge: vec4f, mirrors: vec2f) -> mat4x4f {
+    let px = dpdx(place);
+    let py = dpdy(place);
+    let cx = dpdx(coord);
+    let cy = dpdy(coord);
+    let step = abs(cx) + abs(cy);
+    let width = select(max(step.x, step.y), 1.0, step.x + step.y == 0.0);
+    let subpixel = leaf_filter(width, surface.w);
+    let nv = saturate(abs(dot(n, eye)));
+    let fields = leaf_detail_fields(surface);
+    let detail = 0.36 * shape.z + 0.60 * fields.x + blade.x * fields.y * 1.48;
+    let age = (draws.x - 0.5) * (low_high.w - low_high.z);
+    var pigment = leaf_pigment(front, select(leaf_back, leaf, front), shape.z, age, detail);
+    let rough = leaf_roughness(blade.y, shape.z, fields.x, surface.w, subpixel);
+    var coat = leaf_cuticle(front, mirrors.x, rough, mirrors.y, 0.0, 0.0);
+    if (blade.z > 0.0 && !front) {
+        pigment = leaf_felt(pigment, blade.z, nv, fields.y, subpixel);
+        coat = leaf_cuticle(false, mirrors.x, rough, mirrors.y, blade.z, fields.y * (1.0 - subpixel));
+    }
+    let varied = leaf_blade_color(pigment, draws, low_high.xy, low_high.zw, 0.5, vec2f(0.0), edge.w, 0.0);
+    // A band too narrow to see is its share of the blade.
+    let inner = 1.0 - blade.w;
+    let margin = mix(leaf_margin_eval(surface.z, fwidth(surface.z), blade.w), 1.0 - inner * inner, smoothstep(0.5, 2.0, width));
+    let colour = clamp(varied * (1.0 + detail) + margin * edge.rgb, vec3f(0.0), vec3f(1.0));
+    let blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv);
+    let normal = leaf_surface_normal(n, px, py, cx, cy, shape.xy, vec2f(0.0), select(-1.0, 1.0, front), blur);
+    return mat4x4f(vec4f(colour, coat.y), vec4f(normal, coat.x), vec4f(coat.z), vec4f(0.0));
 }
 
 // What the tissue passes: `leaf` and `flower` hold a pigment and a strength.

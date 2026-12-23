@@ -2,7 +2,7 @@
 //! and the bark (`shaders/three_bark.wgsl`) with what each reads of the shared
 //! shaders, written by naga as GLSL for `WebGLRenderer` and as WGSL for
 //! `WebGPURenderer`, into checked-in TypeScript files.
-use crate::wgsl::{BARK, CROWN_LIGHT, LENTICEL, MATERIAL_MATH, PLATES, SKIN, SMOOTH, SURFACE_MATH};
+use crate::wgsl::{BARK, CROWN_LIGHT, LENTICEL, MATERIAL_MATH, PLATES, SKIN, SMOOTH};
 use naga::{
     back::{glsl, wgsl},
     compact::{compact, KeepUnused},
@@ -22,7 +22,8 @@ const BARK_ENTRY: &str = include_str!("shaders/three_bark.wgsl");
 const STAGE: &str = "
 @fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
     let tissue = tree_tissue(a.x, a, b, a.y);
-    return vec4f(tree_pigment(a.x, a.y > b.y, a.xyz, b.xyz, tissue, a.yzw, b, a.x, a.y, a.xy, b) + tissue + tree_through(a.x, a.xyz, tissue, a.xyz, b.xyz, b.xyz, a.x, a.y)
+    let leaf = tree_leaf(a.x > b.x, a.xy, a, b, a.xyz, b.xyz, a.yzw, a.xyz, b.xyz, a.xy, b, a, b, a.zw);
+    return leaf[0] + leaf[1] + leaf[2] + vec4f(tree_pigment(a.x, a.y > b.y, a.xyz, b.xyz, tissue, a.yzw, b, a.x, a.y, a.xy, b, a.z) + tissue + tree_through(a.x, a.xyz, tissue, a.xyz, b.xyz, b.xyz, a.x, a.y)
         + tree_ambient(a.x, a.y, a.z, a.xyz, tissue, b.xyz, a, a.x, a.y, a.xyz, b.xyz, a.xyz, b.xyz, a.y),
         tree_reflected(a.x, a.y, b, a.z));
 }";
@@ -35,8 +36,8 @@ const BARK_STAGE: &str = "
 
 /// The text of the light's file.
 pub fn light_module() -> Result<String, String> {
-    let source = format!("{SURFACE_MATH}\n{CROWN_LIGHT}\n{ENTRIES}\n{STAGE}");
-    let [glsl, wgsl] = written(&source)?;
+    let source = format!("{MATERIAL_MATH}\n{CROWN_LIGHT}\n{ENTRIES}\n{STAGE}");
+    let [glsl, wgsl] = written(&source, 't')?;
     let text =
         format!("export const LIGHT_GLSL = `{glsl}`;\nexport const LIGHT_WGSL = `{wgsl}`;\n");
     Ok(headed("three.wgsl", &text))
@@ -66,7 +67,7 @@ pub fn bark_modules() -> Result<[String; 2], String> {
             .any(|mark| line.trim_end().ends_with(mark))
     };
     let kept = source.split_inclusive('\n').filter(|line| !dropped(line));
-    let texts = written(&kept.collect::<String>())?;
+    let texts = written(&kept.collect::<String>(), 'b')?;
     Ok(texts.map(|text| {
         headed(
             "three_bark.wgsl",
@@ -89,8 +90,9 @@ fn headed(from: &str, text: &str) -> String {
     )
 }
 
-/// A WGSL source's functions as GLSL and as WGSL.
-fn written(source: &str) -> Result<[String; 2], String> {
+/// A WGSL source's functions as GLSL and as WGSL. One shader holds the light
+/// and the bark, so each names what is its own by a `letter` of its own.
+fn written(source: &str, letter: char) -> Result<[String; 2], String> {
     let mut module = naga::front::wgsl::parse_str(source).map_err(|e| e.emit_to_string(source))?;
     let valid = |module: &naga::Module| {
         Validator::new(ValidationFlags::all(), Capabilities::empty())
@@ -100,7 +102,7 @@ fn written(source: &str) -> Result<[String; 2], String> {
     valid(&module)?;
     compact(&mut module, KeepUnused::No);
     flatten(&mut module);
-    shorten(&mut module);
+    shorten(&mut module, letter);
     let info = valid(&module)?;
     let mut glsl = String::new();
     let options = glsl::Options {
@@ -168,7 +170,7 @@ fn flatten(module: &mut naga::Module) {
 
 /// Gives everything but the questions themselves a name of two or three letters, since the
 /// file ships and no one reads it: `three.wgsl` is where the maths is read.
-fn shorten(module: &mut naga::Module) {
+fn shorten(module: &mut naga::Module, own: char) {
     let letter = |k: usize| char::from(b'a' + (k % 26) as u8);
     let two = (0..26 * 26).map(|k| format!("{}{}", letter(k / 26), letter(k)));
     let three =
@@ -182,10 +184,13 @@ fn shorten(module: &mut naga::Module) {
         .collect();
     for (handle, mut ty) in types {
         if let naga::TypeInner::Struct { members, .. } = &mut ty.inner {
-            ty.name = next().map(|name| format!("T{name}"));
+            ty.name = next().map(|name| format!("{}{name}", own.to_ascii_uppercase()));
             members.iter_mut().for_each(|member| member.name = next());
             module.types.replace(handle, ty);
         }
+    }
+    for (_, constant) in module.constants.iter_mut() {
+        constant.name = next().map(|name| format!("{own}_{name}"));
     }
     for (_, function) in module.functions.iter_mut() {
         if !function
@@ -193,7 +198,7 @@ fn shorten(module: &mut naga::Module) {
             .as_ref()
             .is_some_and(|name| name.starts_with("tree_"))
         {
-            function.name = next().map(|name| format!("t_{name}"));
+            function.name = next().map(|name| format!("{own}_{name}"));
         }
         function
             .arguments

@@ -171,23 +171,24 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     bakings.push({ surface: made, inputs, repeats });
     return made;
   };
-  const material = (parameters: MeshStandardMaterialParameters, bark?: Baking["surface"]) => {
+  const material = (parameters: MeshStandardMaterialParameters, maps?: Parameters<typeof lightTree>[3]) => {
     const made = own(new MeshStandardMaterial(parameters));
-    if (crownLight) lightTree(made, family, tsl, bark);
+    if (crownLight) lightTree(made, family, tsl, maps);
     return made;
   };
   if (output.surface) {
-    const bark = material({ vertexColors: true, roughness: m.barkRoughness }, surface(output.maps.bark, true));
+    const bark = material({ vertexColors: true, roughness: m.barkRoughness }, { bark: surface(output.maps.bark, true) });
     output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, bark, m)));
   }
   const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss };
   if (output.foliage) {
-    const { positions, indices, leaves, reference, mask } = output.foliage;
+    const { positions, coords, indices, leaves, reference, mask } = output.foliage;
     const cut = mask && { map: outline(mask, positions.length / 3), alphaTest: 0.5 };
     if (cut) materials.push(cut.map);
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "leafFront"), variation);
-    parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }), colours));
+    parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }, { leaf: surface(output.maps.leaf, false) }), colours));
     shaded(parts.at(-1)!, KIND.leaf, leaves, output.foliage.skyVisibility);
+    parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(coords, 2));
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
@@ -197,7 +198,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "bloomFront"), variation);
     parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf }), colours));
     shaded(parts.at(-1)!, KIND.flower, leaves, output.organ.skyVisibility);
-    parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(coords.filter((_, i) => i % 2 === 0), 1));
+    parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(coords, 2));
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (moving) {
@@ -255,6 +256,7 @@ function shaded(mesh: Mesh, kind: number, leaves: Uint32Array, sky: Uint8Array):
 function rows(m: Rows): Variation {
   const read: (keyof Rows)[] = [
     ...PARTS.flatMap(channels), "barkRoughness", "cuticleGloss", "bloomEyeShare", "transmissionStrength", "thickness", "diffuseTransmission", "leafReflectance", "leafSheen",
+    "bladeMottleStrength", "leafBackPubescence", "leafChromaVariation", "marginWidth", "marginRed", "marginGreen", "marginBlue",
     "skyOcclusionStrength", "interiorDarkening", "crownShade", "lightWrap",
     "hueRangeLow", "hueRangeHigh", "brightnessRangeLow", "brightnessRangeHigh",
   ];

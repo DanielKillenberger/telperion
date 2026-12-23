@@ -8,15 +8,16 @@
  * flowers or all of them merged. What a point is, it reads from `aShade`, four
  * unorm8 a vertex or a placement: the share of the sky the crown hides from
  * it, its kind (`KIND`), and the two numbers that vary a placement's hue and
- * brightness (`vary`). A flower's vertices add `aAlong`, how far along the
- * petal they stand. A mesh without either is wood under an open sky. Leaves
+ * brightness (`vary`). A flower's and a leaf's vertices add `aAlong`: how far
+ * along the petal or the blade they stand, and how far across it from -1 to 1. A mesh without either is wood under an open sky. Leaves
  * and flowers take their colours from the family's rows, wood from `color`. */
 import { BufferAttribute, InstancedBufferAttribute, ShaderChunk, Vector3, Vector4, type MeshStandardMaterial } from "three";
 import type { Family } from "telperion";
 import { vary } from "./colour";
 import { LIGHT_GLSL } from "./light.generated";
 import { lightNodes } from "./light.webgpu";
-import { BARK_DECLARED, BARK_FRAGMENT, BARK_VERTEX, BARK_VERTEX_DECLARED, barkUniforms } from "./bark";
+import { BARK_DECLARED, BARK_FRAGMENT, BARK_VERTEX, BARK_VERTEX_DECLARED, barkRows, barkUniforms } from "./bark";
+import { LEAF_DECLARED, LEAF_FRAGMENT, leafUniforms } from "./leaf";
 import type { Surface } from "./surface";
 
 /** What a point of a tree is, as the second byte of `aShade` holds it. */
@@ -58,6 +59,8 @@ function uniforms(family: Family) {
     treePetalBack: { value: of("bloomBack") },
     treePetalEye: { value: new Vector4(...rgb(m, "bloomEye"), m.bloomEyeShare) },
     treeVariation: { value: new Vector4(m.hueRangeLow, m.hueRangeHigh, m.brightnessRangeLow, m.brightnessRangeHigh) },
+    treeBlade: { value: new Vector4(m.bladeMottleStrength, m.cuticleGloss, m.leafBackPubescence, m.marginWidth) },
+    treeEdge: { value: new Vector4(m.marginRed, m.marginGreen, m.marginBlue, m.leafChromaVariation) },
     treeLeafThrough: { value: new Vector4(...rgb(m, "transmission"), m.transmissionStrength) },
     treePetalThrough: { value: new Vector4(...rgb(m, "bloomFront"), m.transmissionStrength) },
   };
@@ -65,12 +68,12 @@ function uniforms(family: Family) {
 
 const DECLARED = /* glsl */ `
 varying vec4 vShade;
-varying float vAlong;
-uniform vec4 treeRows, treeTissue, treePetalEye, treeVariation, treeLeafThrough, treePetalThrough;
+varying vec2 vAlong;
+uniform vec4 treeRows, treeTissue, treeBlade, treeEdge, treePetalEye, treeVariation, treeLeafThrough, treePetalThrough;
 uniform vec3 treeLeaf, treeLeafBack, treePetalBack;
 ${LIGHT_GLSL}
 vec3 treePassed, treeSunlit, treeSunward = vec3(0);
-float treeOpen = 1.0, treeSelf = 1.0, treeMirror = 0.04;
+float treeOpen = 1.0, treeSelf = 1.0, treeMirror = 0.04, treeThick, treeSheen;
 void RE_Direct_Tree(IncidentLight light, vec3 position, vec3 normal, vec3 eye, vec3 coat, PhysicalMaterial material, inout ReflectedLight lit) {
 light.color *= treeOpen * (dot(light.direction, treeSunward) > 0.999 ? treeSelf : 1.0);
 RE_Direct_Physical(light, position, normal, eye, coat, material, lit);
@@ -83,14 +86,16 @@ treeSunlit += saturate(dot(normal, light.direction)) * light.color;
 /** A fruit's skin, which stands past every petal, lets no light through: it is lit as wood. */
 const PLACED = /* glsl */ `vShade = aShade;
 vAlong = aAlong;
-if (aAlong > 1.0) vShade.y = 0.0;`;
+if (aAlong.x > 1.0) vShade.y = 0.0;`;
 /** What the material itself is coloured, under the colour of the leaf. */
 const PIGMENT = /* glsl */ `vec3 treeDye = diffuseColor.rgb;
-float treePixel = fwidth(vAlong);
+float treePixel = fwidth(vAlong.x);
+treeThick = treeTissue.x;
+treeSheen = treeTissue.w;
 #include <color_fragment>
-if (vShade.y > 0.25) diffuseColor.rgb = treeDye * tree_pigment(vShade.y, gl_FrontFacing, treeLeaf, treeLeafBack, treePetalThrough.rgb, treePetalBack, treePetalEye, vAlong, treePixel, vShade.zw, treeVariation);`;
+if (vShade.y > 0.25) diffuseColor.rgb = treeDye * tree_pigment(vShade.y, gl_FrontFacing, treeLeaf, treeLeafBack, treePetalThrough.rgb, treePetalBack, treePetalEye, vAlong.x, treePixel, vShade.zw, treeVariation, treeEdge.w);`;
 const TISSUE = /* glsl */ `
-treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeTissue.x);
+treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeThick);
 treeSunlit = vec3(0);
 if (treeMirror != 0.04) material.specularColor = material.specularColorBlended = vec3(treeMirror);
 `;
@@ -123,7 +128,7 @@ vec3 treeTaken = tree_ambient(vShade.y, vShade.x, dot(normal, treeUp), material.
 vShade.y > 0.25 && vShade.y < 0.75 ? treePetalThrough.rgb : treeLeaf, treeRows, treeTissue.y, treeTissue.z,
 irradiance + iblIrradiance, treeAbove, treeBelow, treeSun, saturate(treeSunlit.g / max(treeSun.g, 1e-6)));
 irradiance = iblIrradiance = vec3(0);
-radiance *= treeOpen * tree_reflected(vShade.y, vShade.x, treeRows, treeTissue.w);
+radiance *= treeOpen * tree_reflected(vShade.y, vShade.x, treeRows, treeSheen * 0.04 / treeMirror);
 #include <lights_fragment_end>
 reflectedLight.indirectDiffuse += RECIPROCAL_PI * treeOpen * treeTaken;
 `;
@@ -153,22 +158,22 @@ const chunk = (name: string) => `#include <${name}>`;
 
 /** Lights every mesh `material` draws as `family`'s tree: under
  * `WebGLRenderer`, and under `WebGPURenderer` too where `tsl`, the three/tsl
- * module, is passed. With `bark` it draws the wood's bark up close. What the
- * material already does to its shader stays. */
-export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: typeof import("three/tsl"), bark?: Surface): void {
-  const rows = uniforms(family), skin = bark && barkUniforms(bark, applied(family));
-  if (tsl) lightNodes(material, rows, tsl);
-  const prior = material.onBeforeCompile.bind(material), key = `${material.customProgramCacheKey()}:crown${bark ? ":bark" : ""}`;
+ * module, is passed. With `maps` it draws the wood's bark and the leaves'
+ * blades up close. What the material already does to its shader stays. */
+export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: typeof import("three/tsl"), { bark, leaf }: { bark?: Surface; leaf?: Surface } = {}): void {
+  const rows = uniforms(family), skin = { ...bark && barkUniforms(bark, applied(family)), ...leaf && leafUniforms(leaf) };
+  if (tsl) lightNodes(material, rows, tsl, { bark: bark && { ...bark, rows: barkRows(applied(family)) }, leaf });
+  const prior = material.onBeforeCompile.bind(material), key = `${material.customProgramCacheKey()}:crown${bark ? ":bark" : ""}${leaf ? ":leaf" : ""}`;
   material.customProgramCacheKey = () => key;
   material.onBeforeCompile = (shader, renderer) => {
     prior(shader, renderer);
     Object.assign(shader.uniforms, rows, skin);
     let vertex = at(shader.vertexShader, chunk("begin_vertex"), PLACED);
     if (bark) vertex = BARK_VERTEX_DECLARED + at(vertex, chunk("project_vertex"), BARK_VERTEX);
-    shader.vertexShader = `attribute vec4 aShade;\nattribute float aAlong;\nvarying vec4 vShade;\nvarying float vAlong;\n${TOWARD}` +
+    shader.vertexShader = `attribute vec4 aShade;\nattribute vec2 aAlong;\nvarying vec4 vShade;\nvarying vec2 vAlong;\n${TOWARD}` +
       at(vertex, chunk("shadowmap_vertex"), at(ShaderChunk.shadowmap_vertex, SUN_STEP, SUN_STEP.replace("shadowWorldNormal", "treeToward( shadowWorldNormal, directionalShadowMatrix[ i ] )"), false), false);
-    let f = at(shader.fragmentShader, chunk("lights_physical_pars_fragment"), DECLARED + (bark ? BARK_DECLARED : ""));
-    if (bark) f = at(f, chunk("normal_fragment_maps"), BARK_FRAGMENT);
+    let f = at(shader.fragmentShader, chunk("lights_physical_pars_fragment"), DECLARED + (bark ? BARK_DECLARED : "") + (leaf ? LEAF_DECLARED : ""));
+    if (bark || leaf) f = at(f, chunk("normal_fragment_maps"), (bark ? BARK_FRAGMENT : "") + (leaf ? LEAF_FRAGMENT : ""));
     f = at(f, chunk("color_fragment"), PIGMENT, false);
     f = at(f, chunk("lights_physical_fragment"), TISSUE);
     shader.fragmentShader = at(f, chunk("lights_fragment_end"), AMBIENT, false);

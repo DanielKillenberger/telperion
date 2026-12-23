@@ -5,10 +5,12 @@
  * `WebGPURenderer` copies a standard material's own properties onto the node
  * material it draws with, `setupLightingModel` among them, so nothing here
  * imports `three/webgpu`; the caller hands over the `three/tsl` it uses. */
-import { Color, Vector3, type AmbientLight, type BufferGeometry, type DirectionalLight, type HemisphereLight, type Light, type LightProbe, type MeshStandardMaterial, type Texture } from "three";
+import { Color, Vector3, type Matrix4, type AmbientLight, type BufferGeometry, type DirectionalLight, type HemisphereLight, type Light, type LightProbe, type MeshStandardMaterial, type Texture } from "three";
 import type * as TSL from "three/tsl";
 import { LIGHT_GLSL, LIGHT_WGSL } from "./light.generated";
 import type { LightRows } from "./light";
+import type { Surface } from "./surface";
+import { closeNodes } from "./surface.webgpu";
 
 type Tsl = typeof TSL;
 /** A node of the graph. Three.js's own types name each kind of expression;
@@ -21,7 +23,7 @@ interface LightingModel { start(b: Builder): void; direct(input: Record<string, 
 /** The generated functions as callable nodes, the shared ones included. */
 function functions(tsl: Tsl, wgpu: boolean): Record<string, Node> {
   const parts = wgpu ? LIGHT_WGSL.split(/^(?=fn )/m) : LIGHT_GLSL.split(/^(?=(?!return)\w+ \w+\()/m);
-  const asked = /^(?:fn|\w+) (tree_(?:pigment|tissue|through|ambient|reflected))\(/;
+  const asked = /^(?:fn|\w+) (tree_(?:pigment|leaf|tissue|through|ambient|reflected))\(/;
   const shared = parts.filter(part => !asked.test(part)).join("");
   const include = [(wgpu ? tsl.wgsl : tsl.glsl)(shared)];
   return Object.fromEntries(parts.flatMap(part => {
@@ -59,14 +61,24 @@ function level(tsl: Tsl, lights: Light[]) {
 }
 
 /** Lights `material` as `./light`'s `lightTree` does, in node form. */
-export function lightNodes(material: MeshStandardMaterial, rows: LightRows, tsl: Tsl): void {
+export function lightNodes(
+  material: MeshStandardMaterial, rows: LightRows, tsl: Tsl, maps: { bark?: Surface & { rows: Matrix4[] }; leaf?: Surface } = {},
+): void {
   const t = tsl as unknown as Record<string, Node>;
   const row = Object.fromEntries(Object.entries(rows).map(([name, { value }]) => [name, t.uniform(value)]));
-  const shade = t.attribute("aShade", "vec4"), hidden = shade.x, { normalWorld } = t;
-  const along = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aAlong") ? t.attribute("aAlong", "float") : t.float(0))();
+  const shade = t.attribute("aShade", "vec4"), hidden = shade.x, { normalWorld, normalWorldGeometry } = t;
+  const along = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aAlong") ? t.attribute("aAlong", "vec2").x : t.float(0))();
   // A fruit's skin stands past every petal and is lit as wood, as in `./light`.
   const kind = t.select(along.greaterThan(1), 0, shade.y);
+  const made = new Map<boolean, Record<string, Node>>();
+  const asked = (wgpu: boolean) => {
+    const own = made.get(wgpu) ?? functions(tsl, wgpu);
+    made.set(wgpu, own);
+    return own;
+  };
+  const { normalNode, close } = maps.bark || maps.leaf ? closeNodes(tsl, maps, row, kind, shade.zw, asked) : { normalNode: undefined, close: undefined };
   Object.assign(material, {
+    ...normalNode && { normalNode },
     // A leaf reads its shadow a step toward the light, as `SHADOW` of `./light`:
     // Three.js then steps along the normal, whichever way the leaf faces. It
     // takes one such place for every light, so beside a second light with a
@@ -74,26 +86,36 @@ export function lightNodes(material: MeshStandardMaterial, rows: LightRows, tsl:
     receivedShadowPositionNode: t.Fn((builder: Builder) => {
       const [light, other] = builder.lightsNode.getLights().filter(l => l.castShadow) as DirectionalLight[];
       if (other || !light?.isDirectionalLight) return t.positionWorld;
-      const away = kind.greaterThan(0.25).and(t.normalView.dot(t.lightTargetDirection(light)).lessThan(0));
-      return t.positionWorld.sub(normalWorld.mul(t.select(away, t.reference("normalBias", "float", light.shadow).mul(2), 0)));
+      const away = kind.greaterThan(0.25).and(t.normalViewGeometry.mul(t.faceDirection).dot(t.lightTargetDirection(light)).lessThan(0));
+      return t.positionWorld.sub(normalWorldGeometry.mul(t.faceDirection).mul(t.select(away, t.reference("normalBias", "float", light.shadow).mul(2), 0)));
     })(),
     setupLightingModel(this: object, builder: Builder): LightingModel {
       const model: LightingModel = Object.getPrototypeOf(this).setupLightingModel.call(this, builder);
-      const ask = functions(tsl, builder.renderer.backend.isWebGPUBackend === true);
+      const ask = asked(builder.renderer.backend.isWebGPUBackend === true);
       const { normalView, positionViewDirection: eye, diffuseContribution: colour } = t;
       const { start, direct, indirect } = Object.getPrototypeOf(model) as LightingModel;
       let passed: Node, sunlit: Node;
       model.start = b => {
+        // The maps are read where the normal is: before anything else asks of them.
+        if (close) t.normalView.toStack();
         const pigment = ask.tree_pigment(kind, t.frontFacing, row.treeLeaf, row.treeLeafBack, row.treePetalThrough.xyz, row.treePetalBack,
-          row.treePetalEye, along, t.fwidth(along), shade.zw, row.treeVariation);
+          row.treePetalEye, along, t.fwidth(along), shade.zw, row.treeVariation, row.treeEdge.w);
         colour.assign(t.select(kind.greaterThan(0.25), pigment.mul(t.materialColor.xyz), colour));
-        passed = ask.tree_tissue(kind, row.treeLeafThrough, row.treePetalThrough, row.treeTissue.x).toVar();
+        if (close) {
+          colour.assign(t.mix(colour, close.colour, close.shown));
+          t.roughness.assign(t.roughness.add(close.rough.sub(t.materialRoughness).mul(close.shown)).clamp(0.0525, 1));
+          for (const mirrored of [t.specularColor, t.specularColorBlended]) mirrored.assign(t.vec3(close.mirror));
+        }
+        passed = ask.tree_tissue(kind, row.treeLeafThrough, row.treePetalThrough, close?.thick ?? row.treeTissue.x).toVar();
         sunlit = t.vec3(0).toVar();
         start.call(model, b);
       };
+      const first = builder.lightsNode.getLights().find(l => (l as DirectionalLight).isDirectionalLight);
       model.direct = (input, b) => {
-        direct.call(model, input, b);
-        const { lightDirection, lightColor, reflectedLight } = input;
+        const { lightDirection, reflectedLight } = input;
+        const share = close && (input.lightNode?.light === first ? close.open.mul(close.self) : close.open);
+        const lightColor = share ? input.lightColor.mul(share).toVar() : input.lightColor;
+        direct.call(model, { ...input, lightColor }, b);
         const through = ask.tree_through(kind, colour, passed, normalView, eye, lightDirection, row.treeRows.w, row.treeTissue.y);
         reflectedLight.directDiffuse.addAssign(through.mul(lightColor).mul(1 / Math.PI));
         sunlit.addAssign(normalView.dot(lightDirection).clamp().mul(lightColor));
@@ -107,8 +129,9 @@ export function lightNodes(material: MeshStandardMaterial, rows: LightRows, tsl:
           irradiance.add(iblIrradiance), environment(1).add(above), environment(-1).add(below), sun, sunlit.y.div(sun.y.max(1e-6)).clamp()).toVar();
         irradiance.assign(t.vec3(0));
         iblIrradiance.assign(t.vec3(0));
-        radiance.mulAssign(ask.tree_reflected(kind, hidden, row.treeRows, row.treeTissue.w));
-        reflectedLight.indirectDiffuse.addAssign(taken.mul(1 / Math.PI));
+        const reflected = ask.tree_reflected(kind, hidden, row.treeRows, close ? close.sheen.mul(0.04).div(close.mirror) : row.treeTissue.w);
+        radiance.mulAssign(close ? reflected.mul(close.open) : reflected);
+        reflectedLight.indirectDiffuse.addAssign((close ? taken.mul(close.open) : taken).mul(1 / Math.PI));
         indirect.call(model, b);
       };
       return model;
