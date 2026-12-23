@@ -4,6 +4,20 @@
 
 Tested with phone, pine, bark, push, leaf outlines, needles, library and stalk colours (master 8e1de3738), before a cut took the fine twigs (#326).
 
+## Checks for the pull request
+
+At 71ea4f1df. No file in the core, render, Wasm, materials, export, FFI or tuning crates differs from master.
+
+| What | Result |
+|---|---|
+| `scripts/gate.py`, with the graphics card hidden, as on CI | green: every Rust suite, the package check, the core without geometry, the TypeScript tests |
+| The render and tuning crates on the RTX 3080, driver 620.85.02 | all pass but five. `lobe_shade`, `petal_white`, `prefix_lod` and `thinning` were known. `concurrent_request` is new: it asks for 64 devices and does not end within 120 s, nor within 400 s alone |
+| `tests.yml`'s native FFI and C++ harness, `site:build`, `studio:export:verify` | pass |
+| The migration guide's code block, run from the guide against this build | all eight 0.5.0 presets grow and draw through `telperion/three`; Telperion and Laurelin keep flowers |
+| Studio's export dialog at 1280×900 and 390×844 | looked at; the new section reads well on both. The tree behind it was a stand-in |
+
+`concurrent_request` ran the same code this morning on the old driver without failing (#326's result lists four failures), so the driver is the likely cause. Not proven.
+
 ## The code as tried
 
 | What | Result |
