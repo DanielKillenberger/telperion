@@ -1275,6 +1275,13 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     LeafComp->MarkRenderStateDirty();
 
     bAllSaved &= CaptureShot(Shot3Loc, Shot3Target, 36.0f, TEXT("03_bark_macro_closeup.png"), false);
+    // The same bark, lens and side from 3 m and 10 m off it: its relief must fade with its size on
+    // the picture, never at a distance of its own.
+    for (const double Metres : { 3.0, 10.0 })
+    {
+        bAllSaved &= CaptureShot(Shot3Target + Shot3Dir * (TrunkRadiusCm + Metres * 100.0), Shot3Target, 36.0f,
+            Metres < 5.0 ? TEXT("03d_bark_3m.png") : TEXT("03e_bark_10m.png"), false);
+    }
     // Shot 3b: Same bark close-up camera with sun rotated by +95 deg yaw (preserving exact -30 deg pitch)
     // to prove directional POM horizon self-shadowing responds cleanly to sunlight azimuth.
     if (SunActor)

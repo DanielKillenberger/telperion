@@ -67,7 +67,10 @@ struct SegmentWork {
     counts_job: vec2<u32>,
     offsets: vec2<u32>,
 };
+// Past the segments' own, the slices of dense segments.
 @group(0) @binding(5) var<storage, read_write> work: array<SegmentWork>;
+// The slices counted, as an indirect dispatch.
+@group(0) @binding(6) var<storage, read_write> dense: array<atomic<u32>, 3>;
 @group(0) @binding(7) var<storage, read_write> scan_blocks: array<vec2<u32>>;
 @group(0) @binding(8) var<storage, read_write> draw_args: array<atomic<u32>>;
 @group(0) @binding(9) var<storage, read_write> out_vertices: array<f32>;
@@ -108,8 +111,17 @@ fn tube_sides(r_px: f32) -> u32 {
 // Subdivide on both axes where the portrait resolves. Endpoint density
 // depends on that endpoint alone, so the next segment meets it exactly.
 const PORTRAIT_SIDES = 192u;
-const RELIEF_SIDES = 128u;
-const JOB_RELIEF_BIT: u32 = 0x00800000u;
+const RELIEF_SIDES = 1024u;
+const RELIEF_PIXELS = 800.0;
+// The interior rings are a portrait's, not the denser end's.
+const JOB_PORTRAIT_BIT: u32 = 0x00800000u;
+// Triangles one segment may write: its count is packed in sixteen bits.
+const SEGMENT_TRIANGLES: u32 = 65535u;
+// A segment of many rings is emitted by slices of `SLICE_RINGS` rings, one a
+// workgroup: two lanes walking all of it would hold the whole frame.
+const JOB_SLICED_BIT: u32 = 0x00400000u;
+const DENSE_VERTICES: u32 = 512u;
+const SLICE_RINGS: u32 = 4u;
 const FLAG_RELIEF_RUN: u32 = 0x80000000u;
 fn portrait_sides(p: Point, pixels: f32, band: vec4f) -> u32 {
     if (p.centre.y < band.y-p.radius || p.centre.y > band.z+p.radius) { return tube_sides(pixels); }
@@ -119,7 +131,7 @@ fn portrait_sides(p: Point, pixels: f32, band: vec4f) -> u32 {
 fn forest_relief_gate(radius: f32, y: f32, tree: ForestTreeGpu) -> f32 {
     let yf = tree.bark_relief_a.x;
     let mf = tree.bark_relief_a.y;
-    if (yf <= 0.14 && mf <= 0.14) { return 0.0; }
+    if (radius <= 0.025 || (yf <= 0.14 && mf <= 0.14)) { return 0.0; }
     let mr = tree.bark_relief_a.z;
     let ms = tree.bark_relief_a.w;
     let uh = tree.bark_relief_b.x;
@@ -130,18 +142,41 @@ fn forest_relief_gate(radius: f32, y: f32, tree: ForestTreeGpu) -> f32 {
     let furrow = select(yf, mix(yf, mf, age), mr > 0.0 || uh > 0.0);
     return smoothstep(0.14, 0.24, furrow);
 }
-// Girth- & furrow-gated close-up circumferential density for forest hero bark relief.
-fn bark_relief_sides(wp: vec3<f32>, local_y: f32, is_trunk: bool, r: f32, base_sides: u32, tree: ForestTreeGpu) -> u32 {
-    if ((is_trunk && local_y >= 6.0) || r <= 0.10) { return base_sides; }
-    let fg = forest_relief_gate(r, local_y, tree);
-    if (fg <= 0.0) { return base_sides; }
-    let near_hi = clamp(r * 10.0, 2.35, 9.0);
-    let d = length(wp - cfg.eye.xyz);
-    if (d >= near_hi) { return base_sides; }
-    let fade = 1.0 - smoothstep(0.65 * near_hi, near_hi, d);
-    let girth = smoothstep(0.10, 0.28, r);
-    let goal = mix(f32(base_sides), mix(96.0, f32(RELIEF_SIDES), girth), fade * fg);
-    return max(base_sides, u32(clamp(round(goal), f32(base_sides), f32(RELIEF_SIDES))));
+// Whether anything within `reach` of `centre` stands inside the frustum,
+// half a metre let to the wind.
+fn in_view(centre: vec3<f32>, reach: f32) -> bool {
+    if (cfg.culling == 0u) { return true; }
+    for (var k = 0u; k < 6u; k++) {
+        if (dot(cfg.planes[k].xyz, centre) + cfg.planes[k].w < -reach - 0.5) { return false; }
+    }
+    return true;
+}
+// How far apart vertices stand to carry the bark's relief here, or zero
+// where the mesh has none to carry: `Curve::relief_spacing`.
+fn relief_spacing(wp: vec3<f32>, local_y: f32, r: f32, reach: f32, tree: ForestTreeGpu) -> f32 {
+    if (!in_view(wp, reach)) { return 0.0; }
+    let spacing = 4.0 / min(ribbon_pixels(wp), RELIEF_PIXELS);
+    if (spacing >= tree.bark_relief_b.w || forest_relief_gate(r, local_y, tree) <= 0.0) { return 0.0; }
+    return spacing;
+}
+// Doubling from `least`, so a nearer view adds vertices and moves none.
+fn relief_steps(length: f32, spacing: f32, least: f32, most: u32) -> u32 {
+    return min(u32(least * exp2(ceil(log2(max(length / (spacing * least), 1.0))))), most);
+}
+// An end's sides where the bark's relief stands on the mesh. They depend on
+// that end alone, so the next segment meets it exactly.
+fn relief_sides(wp: vec3<f32>, local_y: f32, r: f32, base_sides: u32, tree: ForestTreeGpu) -> u32 {
+    let spacing = relief_spacing(wp, local_y, r, 1.5 * r, tree);
+    if (spacing <= 0.0) { return base_sides; }
+    return max(base_sides, relief_steps(TAU * r, spacing, 8.0, RELIEF_SIDES));
+}
+// Sides in the job word's high byte: as they are, or a relief's doublings.
+fn pack_sides(sides: u32) -> u32 {
+    return select(sides, 200u + firstTrailingBit(sides), sides >= 200u) << 24u;
+}
+fn unpack_sides(job: u32) -> u32 {
+    let code = job >> 24u;
+    return select(code, 1u << (code - min(code, 200u)), code >= 200u);
 }
 
 // Area/silhouette-matched circumradius factor so an N-sided tube matches the
@@ -197,7 +232,6 @@ fn eval_forest_profile(
     angle: f32,
     is_root: bool,
     relief_gate: f32,
-    cam_dist: f32,
 ) -> vec3<f32> {
     if (px_scale <= 0.0) { return vec3<f32>(1.0, 0.0, 0.0); }
     var profile = 1.0;
@@ -206,12 +240,11 @@ fn eval_forest_profile(
     if (furrow_depth > 0.0 && cambial_fluting < 1.0) {
         var f_scale = max(1.0 - cambial_fluting, 0.0);
         if (relief_gate > 0.0 && furrow_depth > 0.008 && radius > 0.10) {
-            let near_hi = clamp(radius * 10.0, 2.35, 9.0);
-            let close_sub = (1.0 - smoothstep(0.65 * near_hi, near_hi, cam_dist))
-                * smoothstep(0.10, 0.20, radius)
+            // Where the bark's own relief stands on the mesh, the sine
+            // furrow gives way to it.
+            f_scale *= 1.0 - smoothstep(0.10, 0.20, radius)
                 * smoothstep(0.008, 0.024, furrow_depth)
                 * relief_gate;
-            f_scale *= (1.0 - close_sub);
         }
         let fwd = select(
             vec2<f32>(smoothstep(FURROW_R_LO, FURROW_R_HI, radius), 0.0),
@@ -394,6 +427,24 @@ fn segment_world(fs: FellSegment, tree: ForestTreeGpu) -> array<vec3<f32>, 2> {
     );
 }
 
+// Lists a segment's slices for `emit_slices`, unless the list is full. A
+// dispatch counts at most 65,535 workgroups.
+fn slice_segment(tid: u32, rings: u32) -> bool {
+    let slices = (rings + SLICE_RINGS - 1u) / SLICE_RINGS;
+    let room = min(arrayLength(&work) - cfg.segment_count, 65535u);
+    var first = atomicLoad(&dense[0]);
+    loop {
+        if (first + slices > room) { return false; }
+        let taken = atomicCompareExchangeWeak(&dense[0], first, first + slices);
+        if (taken.exchanged) { break; }
+        first = taken.old_value;
+    }
+    for (var i = 0u; i < slices; i++) {
+        work[cfg.segment_count + first + i].counts_job = vec2u(tid, i);
+    }
+    return true;
+}
+
 @compute @workgroup_size(256)
 fn count_segments(
     @builtin(workgroup_id) group: vec3<u32>,
@@ -486,8 +537,7 @@ fn count_segments(
         var s0 = tube_sides(px0);
         var s1 = tube_sides(px1);
         var extra_rings = 0u;
-        var mid_sides = PORTRAIT_SIDES;
-        var in_portrait = false;
+        var mid_sides = 0u;
         if ((seg.flags & FLAG_TRUNK) != 0u && tree.fell.w <= 0.0 && (seg.flags & 136u) != 128u) {
             for (var i = 0u; i < 16u; i++) {
                 let band = cfg.bands[i];
@@ -501,45 +551,35 @@ fn count_segments(
                     let density = min(112.0/max(band.z-band.y,0.01),cfg.forward.w/max(dist,0.01));
                     extra_rings = u32(min(55.0, floor(length(span)*density)));
                 }
-                job_word |= s0 << 24u;
-                in_portrait = true;
+                mid_sides = PORTRAIT_SIDES;
+                job_word |= JOB_PORTRAIT_BIT;
                 break;
             }
         }
-        let is_trunk_seg = (seg.flags & FLAG_TRUNK) != 0u;
-        if (!in_portrait
-            && (seg.flags & FLAG_RELIEF_RUN) != 0u
-            && tree.fell.w <= 0.0
-            && (seg.flags & 136u) != 128u) {
-            let rs0 = bark_relief_sides(wp0, p0.centre.y, is_trunk_seg, p0.radius * detail_scale + br0, s0, tree);
-            let rs1 = bark_relief_sides(wp1, p1.centre.y, is_trunk_seg, p1.radius * detail_scale + br1, s1, tree);
-            if (rs0 > s0 || rs1 > s1) {
-                s0 = rs0;
-                s1 = rs1;
-                mid_sides = RELIEF_SIDES;
-                let near_hi = clamp(max_r * 10.0, 2.35, 9.0);
-                let seg_fg = max(
-                    forest_relief_gate(p0.radius * detail_scale + br0, p0.centre.y, tree),
-                    forest_relief_gate(p1.radius * detail_scale + br1, p1.centre.y, tree),
-                );
-                if (seg_fg > 0.0 && dist < near_hi && max_r > 0.10 && (!is_trunk_seg || min(p0.centre.y, p1.centre.y) < 6.0)) {
-                    let fade = 1.0 - smoothstep(0.65 * near_hi, near_hi, dist);
-                    let girth = smoothstep(0.10, 0.28, max_r);
-                    let spacing = mix(0.24, 0.08, fade * girth * seg_fg);
-                    extra_rings = u32(clamp(floor(length(span) / spacing), 0.0, 16.0));
-                }
-                job_word |= (s0 << 24u) | JOB_RELIEF_BIT;
+        let faced = (fs.kind & (FELL_CAP_P0 | FELL_CAP_P1)) != 0u;
+        if ((seg.flags & FLAG_RELIEF_RUN) != 0u && (seg.flags & 136u) != 128u) {
+            // A cut's own ring stays round: the relief fades out before it.
+            let cut_p0 = (fs.kind & FELL_CAP_P0) != 0u;
+            if (!cut_p0) { s0 = relief_sides(wp0, p0.centre.y, p0.radius * detail_scale + br0, s0, tree); }
+            if (!faced || cut_p0) { s1 = relief_sides(wp1, p1.centre.y, p1.radius * detail_scale + br1, s1, tree); }
+            let spacing = relief_spacing(closest, mix(p0.centre.y, p1.centre.y, t), max_r, length(span) + 1.5 * max_r, tree);
+            if (!faced && spacing > 0.0) {
+                extra_rings = max(extra_rings, relief_steps(length(span), 1.5 * spacing, 1.0, 256u) - 1u);
             }
         }
+        mid_sides = max(mid_sides, max(s0, s1));
+        extra_rings = min(extra_rings, (SEGMENT_TRIANGLES - s0 - s1) / (2u * mid_sides));
+        job_word |= pack_sides(s0);
         verts = s0 + s1 + extra_rings*mid_sides;
+        if (!faced && verts >= DENSE_VERTICES && slice_segment(tid, extra_rings + 2u)) {
+            job_word |= JOB_SLICED_BIT;
+        }
         indices = 3u * (s0 + s1) + 6u*extra_rings*mid_sides;
-        // A cut's face is its end ring again, closed by a fan. The emitter
-        // reads this end's sides from the job word's high byte.
-        if ((fs.kind & (FELL_CAP_P0 | FELL_CAP_P1)) != 0u) {
+        // A cut's face is its end ring again, closed by a fan.
+        if (faced) {
             let face = select(s1, s0, (fs.kind & FELL_CAP_P0) != 0u);
             verts += face;
             indices += 3u * (face - 2u);
-            job_word |= s0 << 24u;
         } else if ((seg.flags & 136u) == 128u) {
             let plan=shoot_plan(job,tid-job.out_offset,seg,p0,p1,
                 endpoint_r_px(wp0,p0.radius*detail_scale),endpoint_r_px(wp1,p1.radius*detail_scale),detail_scale);
@@ -548,7 +588,8 @@ fn count_segments(
             indices+=6u*extra+3u*s1*plan.cap;
         }
     }
-    let packed = (verts & 0xFFFFu) | ((indices & 0xFFFFu) << 16u);
+    // Vertices and triangles, sixteen bits each.
+    let packed = (verts & 0xFFFFu) | (((indices / 3u) & 0xFFFFu) << 16u);
     work[tid].counts_job = vec2<u32>(packed, job_word);
 }
 
@@ -576,7 +617,7 @@ fn scan_local(
     var v = vec2<u32>(0u);
     if (tid < cfg.segment_count) {
         let packed = work[tid].counts_job.x;
-        v = vec2<u32>(packed & 0xFFFFu, packed >> 16u);
+        v = vec2<u32>(packed & 0xFFFFu, 3u * (packed >> 16u));
     }
     scan[local] = v;
     scan_shared(local);
@@ -603,8 +644,8 @@ fn scan_blocks_pass(@builtin(local_invocation_index) local: u32) {
         if (i < cfg.block_count) {
             scan_blocks[i] = scan[local] - v + carry;
         }
-        // At most (256+11+31)*144+72 indices per segment. One
-        // 256x256 tile fits u32. Saturate beyond the maximum bindable
+        // The few dense segments of a view hold at most 196,605 indices
+        // each, so a 256x256 tile fits u32. Saturate beyond the maximum bindable
         // buffer so a refused frame cannot wrap back into a live range.
         carry = min(carry + scan[255],vec2u(0x3fffffffu));
         workgroupBarrier();
@@ -656,6 +697,7 @@ var<private> fell_face: f32 = 0.0;
 // saw's level cut ends a leaning trunk too. Zero off a cut.
 var<private> fell_slide: vec3<f32> = vec3<f32>(0.0);
 var<private> fell_plane: f32 = 0.0;
+var<private> cut_height: f32 = 0.0;
 
 // What carries a point of a trunk running along the span `across` one metre
 // up: along the trunk, or straight up where it runs too level to follow
@@ -681,13 +723,16 @@ fn write_vertex(
     let on = pos + fell_slide * (fell_plane - pos.y);
     let y = clamp(select(on.y, 0.0, clear && on.y < 0.0), fell_floor, fell_ceiling);
     let face = fell_face != 0.0;
+    // A felled tree's bark meets its cut's face flush: there the mesh leaves
+    // its relief to the ray.
+    let held = select(0.0, 1.0 - smoothstep(0.005, 0.08, abs(y - cut_height)), cut_height > 0.0);
     let n = select(nrm, vec3<f32>(0.0, fell_face, 0.0), face);
     out_vertices[b + 0u] = on.x;
     out_vertices[b + 1u] = y;
     out_vertices[b + 2u] = on.z;
     out_vertices[b + 3u] = n.x;
-    out_vertices[b + 4u] = n.y;
-    out_vertices[b + 5u] = pack_valley(n.z, ring_valley);
+    out_vertices[b + 4u] = pack_low(n.y, held);
+    out_vertices[b + 5u] = pack_low(n.z, ring_valley);
     out_vertices[b + 6u] = along;
     out_vertices[b + 7u] = angle;
     // A cut's face carries its radius negated (`forest_wood.wgsl`).
@@ -751,7 +796,7 @@ fn emit_ribbon_end(
 fn emit_zipper(at: u32, a: u32, na: u32, b: u32, nb: u32) {
     // Equal polygons pair their edges directly, in the same tie order.
     if (na==nb) {
-        for(var k=emit_lane;k<na;k+=EMIT_LANES){
+        for(var k=emit_lane;k<na;k+=emit_lanes){
             let dst=at+6u*k;
             let next=select(k+1u,0u,k+1u==na);
             out_indices[dst]=a+k;
@@ -763,14 +808,14 @@ fn emit_zipper(at: u32, a: u32, na: u32, b: u32, nb: u32) {
         }
         return;
     }
-    for (var i=emit_lane;i<na;i+=EMIT_LANES) {
+    for (var i=emit_lane;i<na;i+=emit_lanes) {
         let j=((i+1u)*nb-1u)/na;
         let dst=at+3u*(i+j);
         out_indices[dst]=a+i;
         out_indices[dst+1u]=a+(i+1u)%na;
         out_indices[dst+2u]=b+j;
     }
-    for (var j=emit_lane;j<nb;j+=EMIT_LANES) {
+    for (var j=emit_lane;j<nb;j+=emit_lanes) {
         let i=(j+1u)*na/nb;
         let dst=at+3u*(i+j);
         out_indices[dst]=a+i%na;
@@ -833,7 +878,6 @@ fn emit_ring_vertices(
     tree_id: u32,
     local_limb: u32,
     relief_gate: f32,
-    cam_dist: f32,
 ) {
     // Crop the summation range once per ring. Keep the original
     // order and include vascular strands regardless of axial support.
@@ -865,7 +909,7 @@ fn emit_ring_vertices(
         TAU * MAX_SPIRAL_TURNS * spiral_grain * (p.along * inv_h),
         !is_surface_root && spiral_grain != 0.0 && inv_h > 0.0,
     );
-    for (var k = emit_lane; k < sides; k+=EMIT_LANES) {
+    for (var k = emit_lane; k < sides; k+=emit_lanes) {
         let angle = TAU * f32(k) / f32(sides);
         let ca = cos(angle);
         let sa = sin(angle);
@@ -902,8 +946,7 @@ fn emit_ring_vertices(
             slope,
             angle,
             is_surface_root,
-            select(0.0, relief_gate, is_surface_root || p.centre.y < 6.0),
-            cam_dist,
+            relief_gate,
         ) + strand_profile(q, wd, slope, cambial_fluting * px_scale, contact);
         var prof = fp.x;
         let flute_turn = fp.y;
@@ -969,21 +1012,50 @@ fn ortho_frame(p: Point, fallback_tg: vec3<f32>) -> mat3x3<f32> {
     return mat3x3<f32>(n, b, tg);
 }
 
-const EMIT_LANES=2u;
 var<private> emit_lane:u32;
+var<private> emit_lanes:u32;
+// The rings being emitted: a slice's, or all.
+var<private> emit_first: u32;
+var<private> emit_last: u32;
 
+fn emits(ring: u32) -> bool {
+    return ring >= emit_first && ring <= emit_last;
+}
+
+// Two lanes a segment.
 @compute @workgroup_size(64)
 fn emit_segments(
     @builtin(workgroup_id) group: vec3<u32>,
     @builtin(local_invocation_index) local: u32,
 ) {
-    let tid = (group.x+group.y*cfg.row_groups)*(64u/EMIT_LANES)+local/EMIT_LANES;
-    emit_lane=local%EMIT_LANES;
-    if (tid >= cfg.segment_count) { return; }
+    let tid = (group.x+group.y*cfg.row_groups)*32u+local/2u;
+    if (tid >= cfg.segment_count || (work[tid].counts_job.y & JOB_SLICED_BIT) != 0u) { return; }
+    emit_lane = local % 2u;
+    emit_lanes = 2u;
+    emit_first = 0u;
+    emit_last = 0xFFFFFFFFu;
+    emit_segment(tid);
+}
+
+// A workgroup a slice of a dense segment.
+@compute @workgroup_size(64)
+fn emit_slices(
+    @builtin(workgroup_id) group: vec3<u32>,
+    @builtin(local_invocation_index) local: u32,
+) {
+    let slice = work[cfg.segment_count + group.x].counts_job;
+    emit_lane = local;
+    emit_lanes = 64u;
+    emit_first = slice.y * SLICE_RINGS;
+    emit_last = emit_first + SLICE_RINGS - 1u;
+    emit_segment(slice.x);
+}
+
+fn emit_segment(tid: u32) {
     let count_rec = work[tid].counts_job;
     let packed = count_rec.x;
     let v_cnt = packed & 0xFFFFu;
-    let i_cnt = packed >> 16u;
+    let i_cnt = 3u * (packed >> 16u);
     if (v_cnt == 0u || i_cnt == 0u) {
         return;
     }
@@ -1003,7 +1075,7 @@ fn emit_segments(
     let v_dst = v_base + v_off;
     let i_dst = i_base + i_off;
 
-    let job = jobs[count_rec.y & 0x007FFFFFu];
+    let job = jobs[count_rec.y & 0x003FFFFFu];
     let seg = segments[job.first_seg + (tid - job.out_offset)];
     let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
     let fs = fell_segment(seg, tree.fell);
@@ -1016,6 +1088,7 @@ fn emit_segments(
     fell_ceiling = select(1e30, tree.fell.w - FELL_STUMP_GAP, (fs.kind & FELL_STUMP) != 0u);
     fell_floor = select(-1e30, tree.fell.w, upper && faced);
     fell_plane = select(fell_ceiling, fell_floor, upper);
+    cut_height = tree.fell.w;
     let is_root = (seg.flags & FLAG_ROOT) != 0u;
     let is_trunk = (seg.flags & FLAG_TRUNK) != 0u;
     let is_fine = (seg.flags & FLAG_FINE_TWIG) != 0u;
@@ -1125,20 +1198,15 @@ fn emit_segments(
     }
     let r_px0 = endpoint_r_px(wp0, r0 + br0);
     let r_px1 = endpoint_r_px(wp1, r1 + br1);
-    var s0 = min(tube_sides(r_px0), v_cnt - 1u);
-    var s1 = max(v_cnt - s0, 1u);
-    if (faced) {
-        // The count pass sized both rings and the face's copy of one.
-        s0 = count_rec.y >> 24u;
-        s1 = select((v_cnt - s0) / 2u, v_cnt - 2u * s0, face_p0);
-    }
-    var extra_rings = 0u;
-    let mid_sides = select(PORTRAIT_SIDES, RELIEF_SIDES, (count_rec.y & JOB_RELIEF_BIT) != 0u);
-    if (!faced && (count_rec.y >> 24u) != 0u) {
-        s0 = count_rec.y >> 24u;
-        extra_rings = (i_cnt/3u-v_cnt)/mid_sides;
-        s1 = v_cnt-s0-extra_rings*mid_sides;
-    }
+    // The count pass sized the rings: s0 + s1 + n m vertices and
+    // s0 + s1 + 2 n m triangles, or a cut's two rings and its face.
+    let shoot = !faced && (seg.flags & 136u) == 128u;
+    let s0 = unpack_sides(count_rec.y);
+    var s1 = 2u * v_cnt - i_cnt / 3u - s0;
+    if (faced) { s1 = select((v_cnt - s0) / 2u, v_cnt - 2u * s0, face_p0); }
+    if (shoot) { s1 = tube_sides(r_px1); }
+    let mid_sides = max(max(s0, s1), select(0u, PORTRAIT_SIDES, (count_rec.y & JOB_PORTRAIT_BIT) != 0u));
+    let extra_rings = select((v_cnt - s0 - s1) / mid_sides, 0u, faced || shoot);
     let f0 = ortho_frame(p0, tg);
     let f1 = ortho_frame(p1, tg);
     let slope = clamp((r1 - r0) / max(p1.along - p0.along, 1e-4), -2.0, 2.0);
@@ -1177,7 +1245,6 @@ fn emit_segments(
             }
         }
     }
-    let shoot = !faced && (seg.flags & 136u) == 128u;
     let ring1 = v_dst + s0 + extra_rings*mid_sides;
 
     let cambial_fluting = tree.curve_shape.x;
@@ -1187,8 +1254,6 @@ fn emit_segments(
     let flute_active = (cambial_fluting > 0.0 || furrow_depth > 0.0) && inv_h > 0.0;
     let px_scale0 = endpoint_flute_scale(r_px0, flute_active);
     let px_scale1 = endpoint_flute_scale(r_px1, flute_active);
-    let cam_dist0 = length(wp0 - cfg.eye.xyz);
-    let cam_dist1 = length(wp1 - cfg.eye.xyz);
 
     // The end on a cut is a ring in the cut's plane, the other the trunk's
     // own. Stump and butt slide along the one span that crossed the cut,
@@ -1199,8 +1264,8 @@ fn emit_segments(
     let rg1 = select(0.0, forest_relief_gate(r1, p1.centre.y, tree), relief_run);
     // Keep the profiled side of a wide-to-fine transition identical
     // to the preceding segment, even if the leader ends in a single span.
-    if (!shoot || p0.radius>0.025) {
-        emit_ring_vertices(p0, r0, f0, slope0, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, v_dst, clear, is_surface_root, is_aerial, collar_base_pt, collar_count, br0, sites, fillet, job.tree_id, local_limb, rg0, cam_dist0);
+    if (emits(0u) && (!shoot || p0.radius>0.025)) {
+        emit_ring_vertices(p0, r0, f0, slope0, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, v_dst, clear, is_surface_root, is_aerial, collar_base_pt, collar_count, br0, sites, fillet, job.tree_id, local_limb, rg0);
     }
     if (shoot) {
         let plan=shoot_plan(job,local_seg,seg,p0,p1,r_px0,r_px1,detail_scale);
@@ -1209,25 +1274,32 @@ fn emit_segments(
         return;
     }
     fell_slide = select(vec3<f32>(0.0), slide, faced && !face_p0);
-    emit_ring_vertices(p1, r1, f1, slope1, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, ring1, clear, is_surface_root, is_aerial, collar_base_pt, collar_count, br1, sites, fillet, job.tree_id, local_limb, rg1, cam_dist1);
+    let ends_here = emits(extra_rings + 1u);
+    if (ends_here) { emit_ring_vertices(p1, r1, f1, slope1, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, ring1, clear, is_surface_root, is_aerial, collar_base_pt, collar_count, br1, sites, fillet, job.tree_id, local_limb, rg1); }
     var prev = v_dst;
     var sides_before = s0;
     var strip = i_dst;
     for (var k = 1u; k <= extra_rings; k++) {
+        let dst = prev + sides_before;
+        if (!emits(k)) {
+            strip += 3u*(sides_before+mid_sides);
+            prev = dst;
+            sides_before = mid_sides;
+            continue;
+        }
         let t = f32(k)/f32(extra_rings+1u);
         let p = Point(mix(p0.centre,p1.centre,t),mix(r0,r1,t),mix(p0.along,p1.along,t),
             mix(p0.normal,p1.normal,t),mix(p0.binormal,p1.binormal,t),mix(p0.sky_vis,p1.sky_vis,t));
-        let dst = prev + sides_before;
         let rgm = select(0.0, forest_relief_gate(p.radius, p.centre.y, tree), relief_run);
         emit_ring_vertices(p,p.radius,ortho_frame(p,tg),mix(slope0,slope1,t),mid_sides,
             mix(px_scale0,px_scale1,t),cambial_fluting,spiral_grain,furrow_depth,inv_h,dst,
-            clear,is_surface_root,is_aerial,collar_base_pt,collar_count,mix(br0,br1,t),sites,fillet,job.tree_id,local_limb,rgm,mix(cam_dist0,cam_dist1,t));
+            clear,is_surface_root,is_aerial,collar_base_pt,collar_count,mix(br0,br1,t),sites,fillet,job.tree_id,local_limb,rgm);
         emit_zipper(strip,prev,sides_before,dst,mid_sides);
         strip += 3u*(sides_before+mid_sides);
         prev = dst;
         sides_before = mid_sides;
     }
-    emit_zipper(strip,prev,sides_before,ring1,s1);
+    if (ends_here) { emit_zipper(strip,prev,sides_before,ring1,s1); }
     if (!faced) {
         return;
     }
@@ -1239,12 +1311,12 @@ fn emit_segments(
     var sides = s1;
     if (face_p0) {
         sides = s0;
-        emit_ring_vertices(p0, r0, f0, slope, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, is_aerial, collar_base_pt, collar_count, br0, sites, fillet, job.tree_id, local_limb, rg0, cam_dist0);
+        emit_ring_vertices(p0, r0, f0, slope, s0, px_scale0, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, is_aerial, collar_base_pt, collar_count, br0, sites, fillet, job.tree_id, local_limb, rg0);
     } else {
-        emit_ring_vertices(p1, r1, f1, slope, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, is_aerial, collar_base_pt, collar_count, br1, sites, fillet, job.tree_id, local_limb, rg1, cam_dist1);
+        emit_ring_vertices(p1, r1, f1, slope, s1, px_scale1, cambial_fluting, spiral_grain, furrow_depth, inv_h, face, clear, is_surface_root, is_aerial, collar_base_pt, collar_count, br1, sites, fillet, job.tree_id, local_limb, rg1);
     }
     let fan = i_dst + 3u * (s0 + s1);
-    for (var k = 1u+emit_lane; k + 1u < sides; k+=EMIT_LANES) {
+    for (var k = 1u+emit_lane; k + 1u < sides; k+=emit_lanes) {
         out_indices[fan + 3u * (k - 1u)] = face;
         out_indices[fan + 3u * (k - 1u) + 1u] = face + k;
         out_indices[fan + 3u * (k - 1u) + 2u] = face + k + 1u;

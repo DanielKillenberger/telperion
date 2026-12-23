@@ -588,7 +588,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "crestStrength": 0.45,
         "crownShade": 0.72,
         "cuticleGloss": 0.22,
-        "depthStrength": 0.5375,
+        "depthStrength": 1,
         "diffuseTransmission": 0.5,
         "directionalOcclusion": 1,
         "exfoliation": 0,

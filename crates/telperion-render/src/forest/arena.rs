@@ -104,6 +104,16 @@ pub(crate) fn pack_far_wood(
     Ok((wood_vertices(&coarse, run_to_limb), coarse.mesh.indices))
 }
 
+/// `collar.wgsl`'s: a share of 127 in the low bits of a normal's component.
+fn pack_low(x: f32, share: u32) -> u32 {
+    let safe = if x < 0.0 {
+        x.min(-0.000_976_562_5)
+    } else {
+        x.max(0.000_976_562_5)
+    };
+    safe.to_bits() & !127 | share
+}
+
 fn wood_vertices(coarse: &CoarseWood, run_to_limb: &[u32]) -> Vec<WoodVertex> {
     let mesh = &coarse.mesh;
     (0..mesh.radii.len())
@@ -112,19 +122,14 @@ fn wood_vertices(coarse: &CoarseWood, run_to_limb: &[u32]) -> Vec<WoodVertex> {
             let n = &mesh.normals[i * 3..i * 3 + 3];
             let c = &mesh.coords[i * 2..i * 2 + 2];
             let sky_u8 = u32::from(mesh.sky_visibility.get(i).copied().unwrap_or(255));
-            let nz_safe = if n[2] < 0.0 {
-                n[2].min(-0.000_976_562_5)
-            } else {
-                n[2].max(0.000_976_562_5)
-            };
-            let nz_packed = nz_safe.to_bits() & !127u32;
             [
                 p[0].to_bits(),
                 p[1].to_bits(),
                 p[2].to_bits(),
                 n[0].to_bits(),
-                n[1].to_bits(),
-                nz_packed,
+                // Rings too few to carry the bark's relief: held still.
+                pack_low(n[1], 127),
+                pack_low(n[2], 0),
                 c[0].to_bits(),
                 c[1].to_bits(),
                 mesh.radii[i].to_bits(),

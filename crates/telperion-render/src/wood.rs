@@ -256,12 +256,11 @@ impl Wood {
         pass: &mut wgpu::RenderPass<'_>,
         wind: &wgpu::BindGroup,
         caster: &wgpu::BindGroup,
-        cutout: &wgpu::BindGroup,
         from_camera: bool,
     ) {
         if let Some(curve) = &self.curve {
             self.draw
-                .draw_shadow(pass, curve, wind, caster, cutout, from_camera);
+                .draw_shadow(pass, curve, wind, caster, from_camera);
         }
     }
 }

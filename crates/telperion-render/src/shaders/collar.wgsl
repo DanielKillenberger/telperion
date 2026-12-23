@@ -109,8 +109,10 @@ fn ellipse_arc_uv(angle: f32, load: f32, normal_y: f32, binormal_y: f32) -> vec2
     return vec2<f32>(phi_up + arc_phi, perim_scale);
 }
 
-// Pack 7-bit root-buttress valley concavity in normal.z LSBs (survives FTZ & vertex fetch).
-fn pack_valley(z: f32, v: f32) -> f32 {
+// Pack a share in seven low bits of a normal's component (survives FTZ and
+// vertex fetch): in normal.y how much of the bark's relief the mesh leaves to
+// the ray, in normal.z the root valley's depth.
+fn pack_low(z: f32, v: f32) -> f32 {
     let safe = select(max(z, 0.0009765625), min(z, -0.0009765625), z < 0.0);
     return bitcast<f32>((bitcast<u32>(safe) & ~127u) | u32(round(127.0 * clamp(v, 0.0, 1.0))));
 }

@@ -445,11 +445,6 @@ impl ForestRenderer {
                     buffer,
                     wide,
                     is_near,
-                    [
-                        camera.position.x as f32,
-                        camera.position.y as f32,
-                        camera.position.z as f32,
-                    ],
                 ) {
                     *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
                         Some(err.to_string());

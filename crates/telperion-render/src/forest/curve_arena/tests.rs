@@ -56,6 +56,12 @@ fn synthetic_curve(run_points: usize, radius: f64, trunk: bool) -> Curve {
 }
 
 fn push_dummy_tree_row(table: &mut ForestGpuTable, tree_id: u32, bounds: Bounds) {
+    let row = dummy_tree_row(table, bounds);
+    let pushed = table.push_tree(row).expect("tree row pushed");
+    assert_eq!(pushed, tree_id);
+}
+
+fn dummy_tree_row(table: &mut ForestGpuTable, bounds: Bounds) -> ForestTreeGpu {
     let mat_id = table
         .intern_material(ForestMaterialGpu::zeroed())
         .expect("material interned");
@@ -75,8 +81,7 @@ fn push_dummy_tree_row(table: &mut ForestGpuTable, tree_id: u32, bounds: Bounds)
         [0.0; 4],
     );
     dummy_row.wind_sway = [0.0; 4];
-    let pushed = table.push_tree(dummy_row).expect("tree row pushed");
-    assert_eq!(pushed, tree_id);
+    dummy_row
 }
 
 #[test]
@@ -743,7 +748,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         cambial_fluting: 0.75,
         spiral_grain: 0.35,
         furrow_depth: 0.0,
-        bark_relief: [0.0; 6],
+        bark_relief: [0.0; 7],
         flute_seed: 42,
         height: 4.0,
     };
@@ -1607,6 +1612,68 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
         run_off_cam(false) >= 16,
         "tight-shadow detail_culling=false must retain off-camera 30 mm branch for shadow casting"
     );
+}
+
+/// At arm's length a segment of trunk holds more rings than one workgroup
+/// walks. Every vertex its triangles name is written by one of its slices.
+#[test]
+fn a_dense_segment_is_emitted_whole() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.skeleton.seed = 7;
+    let coarse = Detail {
+        min_wood_radius: 0.014,
+        foliage_prefix: 0.3,
+    };
+    let built = mesh::drawn_with_detail(&oak, coarse).expect("oak built");
+    let mut arena = ForestCurveArena::new(&gpu);
+    let mut table = ForestGpuTable::new(&gpu.device.limits());
+    let mut row = dummy_tree_row(&mut table, built.bounds);
+    row.set_bark_relief(&oak.material);
+    table.push_tree(row).unwrap();
+    let span = arena.push_curve(0, &built.curve, false).unwrap().unwrap();
+    table.sync(&gpu);
+    arena.sync(&gpu);
+    let camera = Camera {
+        position: Vec3::new(0.0, 1.4, 1.2),
+        target: Vec3::new(0.0, 1.4, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.05,
+        far: 100.0,
+    };
+    let mut triangles = 0;
+    for _ in 0..3 {
+        let active = [(span, false, 100.0)];
+        arena
+            .prepare_selected(&gpu, &table, &active, 1, &camera, (1920, 1080), true)
+            .unwrap();
+        let mut encoder = gpu.encoder(&Default::default());
+        arena.clear_cursor(&mut encoder);
+        arena.dispatch(&mut encoder.begin_compute_pass(&Default::default()));
+        arena.finish(&mut encoder);
+        gpu.submit([encoder.finish()]);
+        arena.submitted();
+        let (drawn, again) = arena.read_drawn_triangles_blocking(&gpu).unwrap();
+        triangles = drawn;
+        if !again {
+            break;
+        }
+    }
+    assert!(triangles > 100_000, "the relief stands: {triangles}");
+    let (vertices, indices, _, _) = arena.draw_targets(false).next().unwrap();
+    let indices = read_buffer_head(&gpu, indices, u64::from(triangles) * 12);
+    let indices: &[u32] = bytemuck::cast_slice(&indices);
+    let stride = FOREST_WOOD_VERTEX_FLOATS as usize;
+    let held = (u64::from(*indices.iter().max().unwrap()) + 1) * stride as u64 * 4;
+    let vertices = read_buffer_head(&gpu, vertices, held);
+    let vertices: &[f32] = bytemuck::cast_slice(&vertices);
+    let unwritten = indices.iter().filter(|&&i| {
+        let normal = &vertices[i as usize * stride + 3..][..3];
+        (normal.iter().map(|v| v * v).sum::<f32>() - 1.0).abs() > 1e-2
+    });
+    assert_eq!(unwritten.count(), 0, "of {} corners", indices.len());
 }
 
 fn read_buffer_head(gpu: &Gpu, src: &wgpu::Buffer, max_bytes: u64) -> Vec<u8> {
