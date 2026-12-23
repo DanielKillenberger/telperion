@@ -2,15 +2,15 @@
 //! wood left behind remembers the wound (fn-16).
 use super::arena::{Arena, Segment, FLAG_ALIVE, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
 use super::rng::{dot, sub};
-use super::sag::SaggedPose;
 use super::solid::Solid;
 use super::traits::{round_half_up_u32, Traits};
+use super::twigs::SegSpan;
 use crate::math::Transcendental;
 use std::collections::BTreeSet;
 
 /// A segment keeps an end shorter than this, and loses a stub shorter than
 /// this, so the passes of one cut end. An f32 tip 100 m out resolves 8 µm.
-const SLIVER_M: f64 = 1e-4;
+pub(super) const SLIVER_M: f64 = 1e-4;
 /// Path length toward the root over which a wound's release halves.
 const WOUND_REACH_M: f64 = 1.0;
 
@@ -19,11 +19,12 @@ const WOUND_REACH_M: f64 = 1.0;
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
 pub struct CutOutcome {
     /// Axes the cut went through, part-way along a segment or at a joint.
-    /// One it meets again as the wood springs back is counted once.
+    /// One it meets again as the wood springs back is counted once. Zero
+    /// where the cut took twigs alone.
     pub severed: u32,
     /// Segments removed whole.
     pub removed_segments: u32,
-    /// Carbon taken from the tree's stocks, kg: wood, fine wood and leaves,
+    /// Carbon taken from the tree's stocks, kg: wood, twigs and leaves,
     /// each with the root share the model ties to it.
     pub removed_carbon: f64,
     /// Reserve carbon lost with the removed sapwood, kg.
@@ -32,7 +33,7 @@ pub struct CutOutcome {
 
 /// Structural carbon one segment holds, with its root shares, as
 /// `compute_arena_stocks` counts it.
-fn carbon(arena: &Arena, i: usize, traits: &Traits) -> f64 {
+pub(super) fn carbon(arena: &Arena, i: usize, traits: &Traits) -> f64 {
     let s = &arena.segs[i];
     let st = arena.seg_storage(i);
     ((s.section - st) * s.length + arena.seg_fine_vol(i))
@@ -43,7 +44,7 @@ fn carbon(arena: &Arena, i: usize, traits: &Traits) -> f64 {
 }
 
 /// Carbon in the living sapwood, which caps the reserve.
-fn sapwood(arena: &Arena) -> f64 {
+pub(super) fn sapwood(arena: &Arena) -> f64 {
     let live = arena.segs.iter().enumerate().filter(|(_, s)| s.alive());
     live.map(|(i, s)| s.sapwood * s.length + arena.seg_fine_vol(i))
         .sum()
@@ -56,6 +57,15 @@ fn attach(parent: &Segment, child: &Segment) -> f64 {
     (along / dot(axis, axis).max(f64::MIN_POSITIVE)).clamp(0.0, 1.0)
 }
 
+/// Takes from `reserve` the share that left with the sapwood, `before` the
+/// cut. What it took.
+pub(super) fn drain(arena: &Arena, before: f64, reserve: &mut f64) -> f64 {
+    let lost = *reserve * (1.0 - sapwood(arena) / before.max(f64::MIN_POSITIVE));
+    let lost = lost.clamp(0.0, *reserve);
+    *reserve -= lost;
+    lost
+}
+
 /// True where segment `i` goes with the wood it stands on, which keeps the
 /// share `keep` of its length.
 fn carried(segs: &[Segment], keep: &[f64], i: usize) -> bool {
@@ -65,8 +75,9 @@ fn carried(segs: &[Segment], keep: &[f64], i: usize) -> bool {
 }
 
 /// The share of each segment that stays: 1 whole, 0 removed, between the two
-/// severed there. A branch goes with the wood it stands on.
-fn kept(arena: &Arena, pose: &SaggedPose, region: &Solid) -> Vec<f64> {
+/// severed there. A branch goes with the wood it stands on. The wood is
+/// tested where it is drawn, seated on its bearer.
+fn kept(arena: &Arena, drawn: &[Option<SegSpan>], region: &Solid) -> Vec<f64> {
     let segs = &arena.segs;
     let mut keep = vec![1.0f64; segs.len()];
     for (i, s) in segs.iter().enumerate() {
@@ -74,10 +85,14 @@ fn kept(arena: &Arena, pose: &SaggedPose, region: &Solid) -> Vec<f64> {
             keep[i] = 0.0;
             continue;
         }
-        if let Some(t) = region.first_inside(pose.bases[i], pose.tips[i]) {
+        let Some(span) = &drawn[i] else {
+            continue;
+        };
+        if let Some(t) = region.first_inside(span.p0, span.p1) {
+            let t = t * span.end;
             if t * s.length < SLIVER_M {
                 keep[i] = 0.0;
-            } else if (1.0 - t) * s.length >= SLIVER_M {
+            } else if (span.end - t) * s.length >= SLIVER_M {
                 keep[i] = t;
             }
         }
@@ -97,6 +112,12 @@ fn truncate(arena: &mut Arena, i: usize, t: f64) {
     s.length = length;
     s.dormant_buds *= t;
     s.flags &= !FLAG_TERMINAL_ALIVE;
+    thin(arena, i, t);
+}
+
+/// Leaves the share `t` of each cohort's shoots on segment `i`.
+pub(super) fn thin(arena: &mut Arena, i: usize, t: f64) {
+    let s = arena.segs[i];
     let start = s.cohort_start as usize;
     let mut len = 0;
     for k in start..start + usize::from(s.cohort_len) {
@@ -121,16 +142,18 @@ fn truncate(arena: &mut Arena, i: usize, t: f64) {
 }
 
 /// Marks the wood nearest each cut: 255 at the cut, halving with every
-/// `WOUND_REACH_M` of path toward the root.
-fn wound(segs: &mut [Segment], ends: &[usize]) {
-    for &end in ends {
-        segs[end].wound = u8::MAX;
+/// `WOUND_REACH_M` of path toward the root. A limb that kept its wood is
+/// wounded by the share of its foliage it lost.
+pub(super) fn wound(segs: &mut [Segment], ends: impl IntoIterator<Item = (usize, f64)>) {
+    for (end, lost) in ends {
+        let full = f64::from(u8::MAX) * lost;
+        segs[end].wound = segs[end].wound.max(full.round() as u8);
         let (mut at, mut path) = (end, 0.0f64);
         while segs[at].parent != u32::MAX {
             path += segs[at].length;
             at = segs[at].parent as usize;
             let reach = (-std::f64::consts::LN_2 * path / WOUND_REACH_M).exp_fixed();
-            let mark = (255.0 * reach).round() as u8;
+            let mark = (full * reach).round() as u8;
             if mark == 0 {
                 break;
             }
@@ -161,13 +184,21 @@ fn fresh(segs: &[Segment], keep: &[f64], ended: &BTreeSet<u64>) -> u32 {
     cuts
 }
 
+/// The axes a cut has ended so far, by the keys of the wood they end on, and
+/// the apices they were handed to.
+#[derive(Default)]
+pub(super) struct Ended {
+    ends: BTreeSet<u64>,
+    heirs: BTreeSet<u64>,
+}
+
 /// Hands each cut axis on. A sprout on the wood within one wound reach of
 /// the end repeats the axis (`FLAG_SEVERED`). The nearest wood below the end
 /// whose laterals still bear a living apex hands the axis's order to the
 /// lowest-order of them, then the highest: a whorl branch's own tip, never a
 /// side twig on it a few millimetres higher. The laterals of one segment
-/// stand as one whorl.
-fn hand_on(segs: &mut [Segment], ends: &[usize]) {
+/// stand as one whorl. An end met again keeps its living heir of `heirs`.
+fn hand_on(segs: &mut [Segment], ends: &[usize], heirs: &mut BTreeSet<u64>) {
     let n = segs.len();
     let higher = |segs: &[Segment], a: u32, b: u32| {
         b == u32::MAX || {
@@ -193,7 +224,8 @@ fn hand_on(segs: &mut [Segment], ends: &[usize]) {
         if higher(segs, apex[i], apex[p]) {
             apex[p] = apex[i];
         }
-        if segs[i].order > segs[p].order && higher(segs, apex[i], heir[p]) {
+        let lateral = segs[i].order > segs[p].order || heirs.contains(&segs[i].key);
+        if lateral && higher(segs, apex[i], heir[p]) {
             heir[p] = apex[i];
         }
     }
@@ -218,25 +250,25 @@ fn hand_on(segs: &mut [Segment], ends: &[usize]) {
         if top != u32::MAX {
             let top = &mut segs[top as usize];
             top.order = top.order.min(order);
+            heirs.insert(top.key);
         }
     }
 }
 
-/// One pass of a cut against the tree as `pose` draws it. `None` where the
+/// One pass of a cut against the limbs as they are `drawn`. `None` where the
 /// region meets no living wood, which leaves the arena untouched. Else the
 /// wood inside is dead and left for the caller to compact, `reserve` scaled
-/// by the sapwood that survives, and `ended` holds the keys of the ends the
-/// cut has left.
+/// by the sapwood that survives, and `ended` holds the ends the cut has left.
 pub(super) fn sever(
     arena: &mut Arena,
-    pose: &SaggedPose,
+    drawn: &[Option<SegSpan>],
     region: &Solid,
     reserve: &mut f64,
     traits: &Traits,
-    ended: &mut BTreeSet<u64>,
+    ended: &mut Ended,
 ) -> crate::Result<Option<CutOutcome>> {
     let n = arena.segs.len();
-    let keep = kept(arena, pose, region);
+    let keep = kept(arena, drawn, region);
     if keep.first().is_some_and(|&k| k == 0.0) {
         return Err(crate::Error::InvalidInput("the cut leaves no tree"));
     }
@@ -245,7 +277,7 @@ pub(super) fn sever(
     }
     let sapwood_before = sapwood(arena);
     let mut out = CutOutcome {
-        severed: fresh(&arena.segs, &keep, ended),
+        severed: fresh(&arena.segs, &keep, &ended.ends),
         ..CutOutcome::default()
     };
     // The wood each cut face is on, and of those the ends of an axis.
@@ -278,12 +310,10 @@ pub(super) fn sever(
             }
         }
     }
-    ended.extend(ends.iter().map(|&i| arena.segs[i].key));
-    wound(&mut arena.segs, &faces);
-    hand_on(&mut arena.segs, &ends);
-    let lost = *reserve * (1.0 - sapwood(arena) / sapwood_before.max(f64::MIN_POSITIVE));
-    out.removed_reserve = lost.clamp(0.0, *reserve);
-    *reserve -= out.removed_reserve;
+    ended.ends.extend(ends.iter().map(|&i| arena.segs[i].key));
+    wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));
+    hand_on(&mut arena.segs, &ends, &mut ended.heirs);
+    out.removed_reserve = drain(arena, sapwood_before, reserve);
     Ok(Some(out))
 }
 

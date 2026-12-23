@@ -2,7 +2,7 @@
 //! the sky (`Occluder`), and the region a cut removes (fn-16).
 use super::{
     light::CELL,
-    rng::{dot, V3},
+    rng::{dot, norm, V3},
 };
 use crate::math::Transcendental;
 
@@ -148,6 +148,29 @@ impl Solid {
     pub(super) fn first_inside(&self, a: V3, b: V3) -> Option<f64> {
         let u = std::array::from_fn(|k| b[k] - a[k]);
         self.span(a, u, 1.).map(|(t0, _)| t0)
+    }
+
+    /// Whether all of `points`, and all within `reach` of them, stand on the
+    /// outer side of one face.
+    pub(super) fn clears(&self, points: &[V3], reach: f64) -> bool {
+        self.faces.iter().any(|f| {
+            let least = f.offset + reach * norm(f.normal);
+            points.iter().all(|&p| dot(f.normal, p) > least)
+        })
+    }
+
+    /// `first_inside`, for a segment that goes in: one that only touches the
+    /// solid at its start, or with less than `spare` metres at its end, stays
+    /// out.
+    pub(super) fn first_entered(&self, a: V3, b: V3, spare: f64) -> Option<f64> {
+        let u: V3 = std::array::from_fn(|k| b[k] - a[k]);
+        let (t0, t1) = self.span(a, u, 1.)?;
+        let (past, least) = if t0 > 0. {
+            (1. - t0, spare)
+        } else {
+            (t1, super::damage::SLIVER_M)
+        };
+        (past * norm(u) >= least).then_some(t0)
     }
 }
 

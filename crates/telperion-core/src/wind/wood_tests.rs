@@ -25,6 +25,7 @@ fn sticks(runs: &[(u32, Vec3, Vec3, f64)]) -> Curve {
             count: 5,
             trunk: false,
             aerial: false,
+            cut: false,
             root: false,
             parent,
             section: None,
