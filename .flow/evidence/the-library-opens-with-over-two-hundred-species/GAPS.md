@@ -15,4 +15,4 @@ Collected while repairing the library. Each line is a thing the species shows in
 | Flowers on a crown of fronds | 178 Traveller's palm | It cannot flower |
 | Flowers and pods only on thick wood | 195 Cacao | They also stand on thin shoots |
 | Density of scale leaves on broad shoots | 5 Scottish heather | Bare stretches between the scales |
-| Spines on the trunk | 183 Silk floss tree | A smooth trunk. A replacement is needed if this does not come |
+| Spines on the trunk | 183 Silk floss tree | A smooth trunk. Out of the set until this exists; the common pear stands in |

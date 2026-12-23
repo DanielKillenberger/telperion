@@ -121,3 +121,26 @@ One cause: these species started from the Yoshino cherry's rows and kept its hor
 | 90 | Red frangipani | Smooth grey, no dashes |
 
 74, 76, 80 and 86 came from the quality check; the other four show the same cause.
+
+## Batch 8: leaves at their own length
+
+Fitted on the leaf-length branch (`ce98bb2aa`), with the lean year and the shade rule merged in. Until that branch is on master these plants look too bare.
+
+The branch draws each leaf at the length its row gives. Eight rows had been set too long, to make up for the shrinking, and now hold the plant's real leaf.
+
+| # | Species | Leaf now, cm (median on the plant) | Before the branch | Leaf area per ground |
+|---|---|--:|--:|--:|
+| 4 | Common thyme | 0.9 | 0.7 | 1.0 |
+| 6 | Common boxwood | 2.3 | 1.4 | 5.3 |
+| 7 | Common juniper | 1.5 | 2.3 | 0.1 |
+| 14 | Satsuki azalea | 2.9 | 0.6 | 2.9 |
+| 44 | Highbush blueberry | 4.8 | 2.7 | 2.3 |
+| 46 | Tea shrub | 8.3 | 7.1 | 4.6 |
+| 51 | Big sagebrush | 2.5 | 0.2 | 1.8 |
+| 52 | Common manzanita | 3.7 | 1.1 | 2.9 |
+
+Juniper also has more, smaller sprays. Its area counts one needle of each spray, so the figure is far too low; the picture is dense.
+
+Good as they stand, looked at: 31 myrtle, 32 rockrose, 50 creosote bush, 132 mugo pine, 200 pomegranate, 3 sage, 11, 15, 16, 17, 27, 35, 38, 41, and 169 date palm, which does not change. The eight and 2, 3 and 132 were also looked at on seeds +100 and +200. All species were measured before and after: the only leaves whose length changes by more than a tenth are the ones named here.
+
+Still open on that branch: 148 dawn redwood keeps 2,464,569 placements and needles of 1.1 cm where its row says 2.9.
