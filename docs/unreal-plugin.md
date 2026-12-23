@@ -17,7 +17,7 @@ You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and 
 
 **To package a game,** package for Linux as usual. A Blueprint project needs no C++ class. The plugin's library and materials go into the game by themselves. If a command-line build stops with "no targets have been found", the plugin is not switched on in that project.
 
-**Known limit:** once a whole tree is in view, a few leaves can hang in the air beside the trunk, because the plugin leaves out thin twigs but not their leaves. To draw every twig, turn off **Enable Multi Lod Wood** under **Telperion > Rendering**. That costs many more triangles (about 454,000 instead of 11,000 for the wood of a 30-year-old oak).
+**Known limit:** once a whole tree is in view, a few leaves can hang in the air beside the trunk, because the plugin leaves out thin twigs but not their leaves. To draw every twig, turn off **Enable Multi Lod Wood** under **Telperion > Rendering**. That costs many more triangles (about 452,000 instead of 11,000 for the wood of a 30-year-old oak).
 
 ## 1. Install Unreal Engine 5.9 on Arch / Omarchy Linux
 
