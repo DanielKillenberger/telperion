@@ -94,6 +94,7 @@ pub(super) fn leaf_element(
                 target_area / area,
                 input.canopy.opposite_leaves,
                 &input.element,
+                &input.traits,
             );
             Ok((drawn, axis))
         };

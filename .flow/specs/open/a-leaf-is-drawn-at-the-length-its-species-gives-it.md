@@ -19,9 +19,9 @@ title: A leaf is drawn at the length its species gives it
 ## Acceptance Criteria
 
 - **R1** A run proves the cause on three species before anything is changed.
-- **R2** The median drawn length of mature leaves is within 10 % of the set length for every shipped preset and every library species, apart from what the model gives on purpose: sun and shade leaves, young leaves in spring, juvenile foliage. The existing metric `foliage_length_m` measures it.
-- **R3** A short piece of twig carries fewer leaves or a shorter axis, never smaller leaves. The change is continuous: no jump when a twig passes a threshold length.
-- **R4** Total leaf area stays what the model computes. Stated and measured before and after per preset: leaf area, leaves, placements, triangles, build time, memory.
+- **R2** The median drawn length of mature leaves is within 10 % of the set length for every shipped preset and every library species, apart from what the model gives on purpose: sun and shade leaves, young leaves in spring, juvenile foliage, the smaller leaves `apicalTuft` puts at free tips. The existing metric `foliage_length_m` measures it.
+- **R3** On a species' typical piece of twig the shoot carries fewer leaves or a shorter axis, never smaller leaves. How many comes from the species' parameters alone, so the shoot is the same at every seed and age, and it moves by degree: the last leaf grows in by size. A piece shorter than the typical one still shrinks its shoot, as today: up to 26 % of the shoots of the weeping willow preset and 23 % of ordinary's.
+- **R4** Leaf area is what the twigs carry at full leaf size. Stated and measured before and after per preset: leaf area, leaves, placements, triangles, build time, memory. The light and the sugar budget of growth keep today's numbers, so no tree grows another skeleton. Species whose drawn and modelled leaf area, or whose area before and after, differ by more than 1.5 times are listed. Trees whose leaf length was right keep their leaf area within 10 %.
 - **R5** Shoots stay on their twig: none hangs past the end of its span further than a real shoot would, none floats.
 - **R6** Before and after stills of all shipped presets and twelve library species (conifers with long and short needles, broad leaves, shrubs with tiny leaves, a compound leaf), whole tree and close up. The owner sees them before the merge.
 - **R7** A test measures drawn against set length and fails on today's code.
@@ -30,6 +30,7 @@ title: A leaf is drawn at the length its species gives it
 ## Boundaries
 
 - No species branch, no correction factor hidden in the presets.
+- `apicalTuft` stays an intended exception: it promises smaller leaves at free tips.
 - Preset values fitted by eye to the shrunken leaves may need a new value; each such change is listed with its reason.
 - Out of scope: new leaf forms.
 
@@ -38,9 +39,12 @@ title: A leaf is drawn at the length its species gives it
 - 23 Dec 2026, host: belongs before 1.0, because it changes nearly every tree and a later change would alter everyone's trees. AGENTS.md, "Generator evolution", allows such a change with evidence. The owner decides on the pictures.
 - The builder first proves the cause and sends the host a design page with trial numbers; no full build before the answer.
 - 23 Dec 2026, builder: the cause is proven on sagebrush and refuted on black pine (the measure) and flowering dogwood (drawn in spring, young leaves at 0.34 of full size; 0.92 without that).
-- 23 Dec 2026, builder: R4 cannot hold as written. The model gives sage 53 and sagebrush 18 m2 of leaf per m2 of ground under the crown, against a median of 4.4 over all trees; full-size leaves at that area make solid balls. Put to the host, not decided.
+- 23 Dec 2026, builder: R4 could not hold as first written ("total leaf area stays what the model computes"). The model gives sage 53 and sagebrush 18 m2 of leaf per m2 of ground under the crown, against a median of 4.4 over all trees; full-size leaves at that area make solid balls.
+- 23 Dec 2026, host: R4 and R3 reworded as above. The smaller fix is built: one shoot per species, with as many leaves as its typical piece of twig holds. Placing single leaves beside whole shoots in one tree would need a second leaf mesh in every renderer, the C interface, Unreal, Wasm and the exports.
+- 23 Dec 2026, host: needles get the shorter shoot only, no rule that drops shoots; some needle trees stay a little short.
+- 23 Dec 2026, host: the 0.88 of a shoot of two leaves and the needles' 1.10 to 1.20 are centred on 1 in a commit of their own, with stills of the seven presets it changes.
 
 ## Open Questions
 
-- How a shared shoot mesh carries fewer leaves on a short span: a cut axis per placement, a few meshes of different length, or shoots placed so that they need no scaling.
+- Single leaves beside whole shoots in one tree, so that no piece of twig shrinks a leaf: worth a second leaf mesh only if small leaves still show.
 - How many library species need their other rows refitted afterwards.

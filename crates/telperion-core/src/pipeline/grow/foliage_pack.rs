@@ -20,10 +20,24 @@ const TAG_LEAF: u64 = 0x4C45_4146;
 
 /// Placement follows the grouping ratio of the undivided blade, even when
 /// a fascicle or divided leaf changes the area of the drawn element.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 pub(crate) struct SprayAxis {
     pub length: f64,
     pub tile_share: f64,
+    /// The share of a whole shoot the species' twigs have room for, and so
+    /// of the modelled leaf area they carry: short twigs have fewer leaves,
+    /// never smaller ones.
+    pub share: f64,
+}
+
+impl Default for SprayAxis {
+    fn default() -> Self {
+        Self {
+            length: 0.,
+            tile_share: 0.,
+            share: 1.,
+        }
+    }
 }
 
 impl SprayAxis {
@@ -32,13 +46,18 @@ impl SprayAxis {
         ratio: f64,
         opposite: f64,
         element: &crate::pipeline::foliage::ElementParams,
+        traits: &Traits,
     ) -> Self {
         let tile_share = if length > 0. && element.uses_frond(ratio) {
             opposite.clamp(0., 1.) * ((ratio - 7.5) / 4.5).clamp(0., 1.)
         } else {
             0.
         };
-        Self { length, tile_share }
+        Self {
+            length,
+            tile_share,
+            share: super::spray::shoot_share(traits, element, ratio),
+        }
     }
 }
 
@@ -456,6 +475,7 @@ pub fn place_carried_sprays(
     SprayAxis {
         length: axis_length,
         tile_share,
+        share,
     }: SprayAxis,
     scale_appress: f64,
     spray_flatten: f64,
@@ -483,7 +503,7 @@ pub fn place_carried_sprays(
     } else {
         1.0
     };
-    let raw_elem_area = element_optical_area(element) * overlap_exposure;
+    let raw_elem_area = element_optical_area(element) * overlap_exposure / share;
     let elem_area = if raw_elem_area > 1e-6 {
         raw_elem_area
     } else {
