@@ -1,6 +1,6 @@
 """The owner's page of matched pairs: one lean HTML file a part, for a MergeFoundry visual.
 
-  python3 -I owner_pairs_page.py <pairs.json> <owner_list.json> <credits.json> <out.html> <first> <last>
+  python3 -I owner_pairs_page.py <pairs.json> <owner_list.json> <credits.json> <out.html> <first> <last> [<img path prefix>]
 The pictures lie beside the page (13a.webp ...). One tree at a time; answers live in window.mergefoundry.state.
 Nothing of what any judge said is read here.
 """
@@ -21,7 +21,13 @@ textarea{width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid
 [hidden]{display:none!important}.move{justify-content:space-between;align-items:center}.cred{font-size:12px;color:var(--muted-foreground)}.cred a{color:inherit}
 #big{position:absolute;left:0;right:0;z-index:2;background:var(--background);border:1px solid var(--border);border-radius:8px;padding:8px}#big[hidden]{display:none}#big img{cursor:zoom-out}#big .row{margin:0 0 8px}
 """
+ASK = f"""<p><b>Is this tree good enough to publish under this name?</b></p>
+<div class="row say"><button data-v="good">Good enough</button><button data-v="bad">Not good enough</button><button data-v="unsure">I cannot tell</button></div>
+<div class="row why">{''.join(f'<button>{w}</button>' for w in WRONG)}</div>
+<textarea placeholder="Anything to add (not needed)" aria-label="Anything to add"></textarea>"""
 JS = """
+document.querySelectorAll('.ask').forEach(e=>e.append(document.getElementById('ask').content.cloneNode(true)));
+document.querySelectorAll('figure').forEach(f=>{const c=document.createElement('figcaption');c.textContent=f.firstChild.alt;f.append(c)});
 const mf=window.mergefoundry||{},S=Object.assign({at:0,a:{}},mf.state||{}),items=[...document.querySelectorAll('.item')],$=i=>document.getElementById(i);
 const keep=()=>{try{mf.saveState&&mf.saveState(S)}catch{}},ans=i=>S.a[i]=S.a[i]||{};let pics=[],now=0;
 const draw=()=>{items.forEach((e,n)=>{e.classList.toggle('on',n===S.at);const v=S.a[e.id]||{};
@@ -44,9 +50,9 @@ document.addEventListener('input',e=>{const i=e.target.closest('.item');if(i){an
 ROWS = (("whole", "ab", "Whole plant"), ("leaves", "cd", "Leaves"), ("bark", "ef", "Trunk"))
 
 
-def part(key, spec, e, credits):
+def part(key, spec, e, credits, folder):
     x, real = html.escape, "brief" not in e or "real" in spec
-    figure = lambda name, alt, note="": f'<figure><img src="{name}.webp" alt="{x(alt)}"><figcaption>{x(note or alt)}</figcaption></figure>'
+    figure = lambda name, alt, note="": f'<figure><img src="{folder}{name}.webp" alt="{x(note or alt)}"></figure>'
     rows = []
     for row, (a, b), title in ROWS:
         ours, beside = figure(key + a, "Ours"), ""
@@ -61,23 +67,21 @@ def part(key, spec, e, credits):
     return f"""<section class="item" id="t{key}"><h2>{x(spec['name'])}, {e['age']} years</h2><div class="sci">{x(spec['latin'])}</div><p class="facts">{x(spec['facts'])}</p>
 {''.join(rows)}
 <div class="last">{figure(key + 's', 'Three specimens of ours; the figure is 1.75 m tall')}{figure(key + 'k', 'Its library card')}</div>
-<p><b>Is this tree good enough to publish under this name?</b></p>
-<div class="row say"><button data-v="good">Good enough</button><button data-v="bad">Not good enough</button><button data-v="unsure">I cannot tell</button></div>
-<div class="row why">{''.join(f'<button>{w}</button>' for w in WRONG)}</div>
-<textarea placeholder="Anything to add (not needed)" aria-label="Anything to add"></textarea><p class="cred">{'Photographs: ' + said if said else ''}</p></section>"""
+<div class="ask"></div><p class="cred">{'Photographs: ' + said if said else ''}</p></section>"""
 
 
 def main():
     pairs, trees, credits = json.load(open(sys.argv[1])), json.load(open(sys.argv[2])), json.load(open(sys.argv[3]))
     out, first, last = sys.argv[4], int(sys.argv[5]), int(sys.argv[6])
+    src = sys.argv[7] if len(sys.argv) > 7 else ""
     folder = os.path.dirname(out)
     keys = [f"{n:02d}" for n in range(first, last + 1)]
-    body = "".join(part(k, pairs[k], trees[int(k) - 1], credits) for k in keys)
+    body = "".join(part(k, pairs[k], trees[int(k) - 1], credits, src) for k in keys)
     open(out, "w").write(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trees {first} to {last} of {len(trees)}</title><style>{CSS}</style>
 <main id="main"><h1 id="top">Trees {first} to {last} of {len(trees)}. Click a picture to see it large. What an AI said of them is not shown.</h1>{body}
 <div class="row move"><button id="back">Back</button><span id="count"></span><button id="next">Next</button><button id="send">Send my answers</button></div><textarea id="out" rows="10" readonly hidden aria-label="Your answers"></textarea>
 <div id="big" hidden><div class="row move"><span id="bigcap"></span><span><button id="other">Next picture</button> <button id="close">Close</button></span></div><img id="bigpic" alt=""></div></main>
-<script>{JS}</script></html>""")
+<template id="ask">{ASK}</template><script>{JS}</script></html>""")
     size = sum(os.path.getsize(f"{folder}/{f}") for f in os.listdir(folder) if f[:2] in keys and f.endswith(".webp"))
     print(out, f"{size / 1e6:.2f} MB of pictures, {size * 4 / 3 / 1048576:.2f} MiB as base64")
 
