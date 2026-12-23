@@ -21,7 +21,7 @@ FREE = re.compile(r"^(cc0|cc by(-sa)?[ -]|public domain|pd|attribution|no restri
 
 
 def pace(host):
-    """One request at a time to a Wikimedia host, whoever on this machine asks: 1 s between
+    """One request at a time to a Wikimedia host, whoever on this machine asks: 5 s between
     API calls, 0.25 s between pictures. Several species at once otherwise get HTTP 429."""
     import fcntl
     with open(f"/tmp/refs-pace-{os.getuid()}-{host}", "a+") as f:
@@ -29,7 +29,7 @@ def pace(host):
         f.seek(0)
         time.sleep(max(0, min(90, float(f.read() or 0) - time.time())))
         f.truncate(0)
-        f.write(str(time.time() + (1 if "commons" in host else .25)))
+        f.write(str(time.time() + (5 if "commons" in host else .25)))
 
 
 def hold(host, seconds):
@@ -54,7 +54,12 @@ def get(url, tries=6):
 
 def api(**q):
     q |= {"action": "query", "format": "json", "formatversion": "2"}
-    return json.loads(get(API + "?" + urllib.parse.urlencode(q))[0])
+    for n in range(8):
+        got = json.loads(get(API + "?" + urllib.parse.urlencode(q))[0])
+        if "error" not in got:
+            return got
+        time.sleep(15 * (n + 1))  # "search is too busy" comes as a normal answer
+    raise SystemExit(got["error"]["info"])
 
 
 def info(**q):
