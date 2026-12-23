@@ -47,7 +47,9 @@ impl Curve {
         self.polygon(&foot, trunk, root, aerial, plan.first, false, out);
         // Bark is matured by the wood's own radius, not the spike's.
         let share = (radius / foot.point.radius) as f32;
-        out.radii[start as usize..].iter_mut().for_each(|r| *r *= share);
+        out.radii[start as usize..]
+            .iter_mut()
+            .for_each(|r| *r *= share);
         cap(out, tip, start, foot.sides, 1.0);
     }
 }
