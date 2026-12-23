@@ -1,0 +1,3 @@
+# Friction: checks-that-name-every-fault-at-once-and-say-what-they-need
+
+- 2026-12-23 01:45. Waiting for an 8 GB slot in `telperion-heavy` for the post-merge `scripts/gate.py` run took 28 minutes before escalation (`01:17:27`–`01:45:31`, room oscillating 0–7 GB) and 43 minutes total before starting (`02:01:17`). Cause: about 12 GB of memory was held by another project's test files in `/tmp`, which is a memory disk (tmpfs at 20 GB / 62%), shrinking the room available on the shared desk while other builders ran. Cost: 28 minutes of blocked wait before escalating to the coordinating chat (which offloaded the verification run to the MacBook). Would have removed it: keeping `/tmp` clear of stale files from other projects (machine hygiene, not a repository change).
