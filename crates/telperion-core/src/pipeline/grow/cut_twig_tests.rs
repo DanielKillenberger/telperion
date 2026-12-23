@@ -39,7 +39,7 @@ fn ball(centre: [f64; 3], radius: f64) -> Solid {
 }
 
 /// How far `p` lies inside `region`, in metres; negative outside.
-fn depth(region: &Solid, p: crate::math::Vec3) -> f64 {
+pub(super) fn depth(region: &Solid, p: crate::math::Vec3) -> f64 {
     let faces = region.local_world_planes();
     let inside = faces.iter().map(|(at, out)| {
         let size = out.iter().map(|c| c * c).sum::<f64>().sqrt();
@@ -106,4 +106,20 @@ fn a_cut_leaves_nothing_drawn_inside_it() {
         }
     }
     assert!(faults.is_empty(), "inside the cut:\n{}", faults.join("\n"));
+}
+
+#[test]
+fn a_cut_end_shows_a_face_and_no_bud() {
+    let tree = TREES[0];
+    let whole = grown(tree, 0.).drawn_growth(tree.1).unwrap();
+    assert!(whole.curve.runs.iter().all(|r| !r.cut));
+    let mut session = grown(tree, 0.);
+    session.cut(&above(0.6 * whole.bounds.max.y)).unwrap();
+    let curve = session.drawn_growth(tree.1).unwrap().curve;
+    let buds = curve.shoot_links();
+    let bud = |link: u32| link >> 31 != 0;
+    let cut = curve.runs.iter().zip(&buds).filter(|(r, _)| r.cut);
+    let (faces, budded) = cut.fold((0, 0), |(n, b), (_, &l)| (n + 1, b + usize::from(bud(l))));
+    println!("{faces} faces");
+    assert!(faces > 0 && budded == 0 && buds.iter().any(|&l| bud(l)));
 }

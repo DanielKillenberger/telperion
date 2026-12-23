@@ -2,7 +2,7 @@
 //! once and over the years after it.
 use super::arena::{compute_arena_stocks, Arena, Cohort};
 use super::convert::{tree_from_parts, tree_with_owners, SeasonPose};
-use super::cut_twig_tests::TREES;
+use super::cut_twig_tests::{depth, TREES};
 use super::environment_tests::{above, height};
 use super::rng::key_mix;
 use super::trim::Trim;
@@ -37,9 +37,15 @@ impl Grown {
 
     /// The summer tree `arena` is drawn as, in this session's pose and light.
     fn drawn(&self, arena: &Arena) -> Tree {
+        self.drawn_down_to(arena, 0.)
+    }
+
+    /// `drawn`, with twigs thinner than `least` as straight chords.
+    fn drawn_down_to(&self, arena: &Arena, least: f64) -> Tree {
         let s = &self.session;
         let pose = s.try_sag().unwrap();
-        let input = GrowInput::of(&self.family).unwrap();
+        let mut input = GrowInput::of(&self.family).unwrap();
+        input.min_wood_radius = least;
         let season = SeasonPose::summer();
         let age = s.committed();
         tree_from_parts(
@@ -124,7 +130,7 @@ fn a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole() {
             let on = n.position - from;
             let aside = (on - way * (on.dot(way) / way.dot(way))).length();
             assert!(
-                !bearing.contains(&(i as u32)) && aside < 1e-6,
+                n.cut && !bearing.contains(&(i as u32)) && aside < 1e-6,
                 "{off} {aside}"
             );
             faces += 1;
@@ -334,4 +340,51 @@ fn a_cut_through_twigs_alone_is_told_by_its_carbon() {
     assert!(out.removed_carbon > 0. && (out.removed_carbon - gone).abs() < 1e-9 * before);
     assert!(out.removed_reserve > 0.);
     assert_eq!(cut.cut(&region), super::CutOutcome::default());
+}
+
+#[test]
+fn a_twig_drawn_as_a_straight_chord_ends_at_the_cut_too() {
+    for tree in TREES {
+        let whole = grown(tree);
+        let high = height(&whole.session);
+        let block = Solid::cuboid([0.; 3], 0., [0.4, 0.7 * high, 0.], [0.4; 3], 0.6);
+        let mut regions = [0.3, 0.45, 0.6, 0.8]
+            .map(|share| above(share * high))
+            .to_vec();
+        regions.push(block);
+        for (k, region) in regions.iter().enumerate() {
+            let mut cut = grown(tree);
+            cut.cut(region);
+            let left = cut.drawn_down_to(cut.session.arena(), 0.014);
+            let deep = left
+                .nodes
+                .iter()
+                .map(|n| depth(region, n.position) - n.radius);
+            let deep = deep.fold(f64::MIN, f64::max);
+            println!("{:?} cut {k}: {deep:.4} m", tree.0);
+            assert!(deep < 1e-3, "{:?} cut {k}: {deep} m inside", tree.0);
+        }
+    }
+}
+
+#[test]
+fn a_thin_slab_cuts_the_twigs_it_crosses_and_their_carbon_tells_it() {
+    let mut cut = grown(TREES[0]);
+    let tree = cut.drawn(cut.session.arena());
+    let bearing: HashSet<u32> = tree.nodes.iter().filter_map(|n| n.parent).collect();
+    // The highest twig, met half-way along its last internode.
+    let tips = (0..tree.nodes.len())
+        .filter(|&i| tree.nodes[i].kind == NodeKind::Twig && !bearing.contains(&(i as u32)));
+    let high = |i: usize| tree.nodes[i].position.y;
+    let tip = tips.max_by(|&a, &b| high(a).total_cmp(&high(b))).unwrap();
+    let from = tree.nodes[tip].parent.unwrap() as usize;
+    let mid = (tree.nodes[tip].position + tree.nodes[from].position) * 0.5;
+    let slab = Solid::cuboid([0.; 3], 0., [mid.x, mid.y, mid.z], [0.02, 2.5e-5, 0.02], 0.);
+    let out = cut.cut(&slab);
+    assert_eq!((out.severed, out.removed_segments), (0, 0));
+    assert!(out.removed_carbon > 0.);
+    let left = cut.drawn(cut.session.arena());
+    let name = tree.nodes[tip].identity;
+    let end = left.nodes.iter().find(|n| n.identity == name).unwrap();
+    assert!((end.position - mid).length() < 1e-3 && end.cut);
 }

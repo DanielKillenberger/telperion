@@ -6,3 +6,4 @@
 - **23 Dec 2026, command guard.** It refused redirects over existing files in the home folder, redirects to a variable path, and a here-document holding `<'_>`. Not timed. Fix: write new files with the editor tool and use literal paths. This is a local setup matter.
 - **23 Dec 2026, no WebGPU in the session browser.** The Studio proof needed a headless Chromium script instead. Not timed. Fix: a session browser with an adapter. This is a local setup matter; earlier specs report it too.
 - **23 Dec 2026, stale build outputs.** Typecheck and the TypeScript suite report errors until the Wasm package is built, and do not say so. It cost one extra run of each. Fix: have `npm run typecheck` name the missing build.
+- **23 Dec 2026, graphics card queue.** One close-up still of a few seconds waited over 6 minutes behind other builders' captures on `/tmp/telperion-gpu.lock`. Fix: run long captures in several short holds of the lock, so a single still can pass between them.

@@ -7,7 +7,7 @@ use super::convert::LimbWood;
 use super::damage::{carbon, drain, sapwood, thin, wound, CutOutcome, SLIVER_M};
 use super::foliage_pack::CarriedBearer;
 use super::light::LightField;
-use super::rng::V3;
+use super::rng::{key_mix, norm, sub, V3};
 use super::sag::SaggedPose;
 use super::solid::Solid;
 use super::traits::{round_half_up_u32, ModelConstants, Traits};
@@ -57,6 +57,16 @@ impl Arena {
         &ends[..ends.partition_point(|e| e.seg == i as u32)]
     }
 
+    /// Adds `ends`, the shorter where a twig has two.
+    fn end_twigs(&mut self, ends: Vec<TwigEnd>) {
+        self.twig_ends.extend(ends);
+        self.twig_ends.sort_by(|a, b| {
+            let run = (a.seg, a.run).cmp(&(b.seg, b.run));
+            run.then(a.length.total_cmp(&b.length))
+        });
+        self.twig_ends.dedup_by_key(|e| (e.seg, e.run));
+    }
+
     fn trim_to(&mut self, i: usize, kept: f64) {
         let (seg, share) = (i as u32, kept as f32);
         match self.trims.binary_search_by_key(&seg, |t| t.seg) {
@@ -73,6 +83,15 @@ pub(super) struct Shears<'a> {
     /// By segment, the limbs whose twigs are laid at all.
     pub limbs: &'a [bool],
     pub found: &'a mut Vec<TwigEnd>,
+    /// The chords it ends, by the key `chord_of` their twig's.
+    pub chords: &'a mut Vec<TwigEnd>,
+}
+
+/// The key of the straight chord that stands for the twig `run` below the
+/// detail floor. The chord leaves the twig's path, so it meets a region at
+/// a place of its own.
+pub(super) fn chord_of(run: u64) -> u64 {
+    key_mix(run, 0x6368_6F72, 0, 0)
 }
 
 /// Where the twigs of one limb end.
@@ -84,17 +103,47 @@ pub(super) struct Stops<'a, 's> {
 }
 
 impl Stops<'_, '_> {
-    /// The metres of the twig `run` an earlier cut left.
-    pub fn length(&self, run: u64) -> f64 {
-        let at = self.held.binary_search_by_key(&run, |e| e.run);
-        at.map_or(f64::INFINITY, |at| f64::from(self.held[at].length))
+    /// The metres of the twig `run` an earlier cut left, or of its chord.
+    pub fn length(&self, run: u64, chord: bool) -> f64 {
+        let held = |run| {
+            let at = self.held.binary_search_by_key(&run, |e| e.run);
+            at.map_or(f64::INFINITY, |at| f64::from(self.held[at].length))
+        };
+        if chord {
+            held(run).min(held(chord_of(run)))
+        } else {
+            held(run)
+        }
+    }
+
+    /// Notes where the cut in progress meets the chord from `a` to `b` that
+    /// stands for the twig `run`.
+    pub fn meet_chord(&mut self, run: u64, a: V3, b: V3) {
+        let mut length = norm(sub(b, a));
+        let (stop, mut b) = (self.length(run, true), b);
+        if stop < length {
+            b = std::array::from_fn(|k| a[k] + (b[k] - a[k]) * stop / length);
+            length = stop;
+        }
+        let seg = self.seg;
+        let Some(shears) = self.shears.as_mut() else {
+            return;
+        };
+        let met = shears.region.and_then(|r| r.first_entered(a, b, SLIVER_M));
+        if let Some(share) = met {
+            shears.chords.push(TwigEnd {
+                seg,
+                length: (share * length) as f32,
+                run: chord_of(run),
+            });
+        }
     }
 
     /// The share of its way from `a` to `b`, `step` metres on from `walked`,
     /// at which the twig `run` meets the cut in progress, which is noted.
     pub fn meet(&mut self, run: u64, a: V3, b: V3, walked: f64, step: f64) -> Option<f64> {
         let shears = self.shears.as_mut()?;
-        let share = shears.region?.first_deeper(a, b, SLIVER_M)?;
+        let share = shears.region?.first_entered(a, b, SLIVER_M)?;
         let length = walked + share * step;
         shears.found.push(TwigEnd {
             seg: self.seg,
@@ -130,8 +179,8 @@ fn foliage(tree: &Tree, limb: &CarriedBearer, traits: &Traits) -> f64 {
 }
 
 /// Leaves limb `i` the share `ratio` of its twigs' shoots, and at least one
-/// where a leafy twig stands, with the same share of its leaf. The share it
-/// kept.
+/// where a leafy twig stands, with the same share of its leaf, and the share
+/// `ratio` of its fine wood. The share of its shoots it kept.
 fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
     let before: Vec<Cohort> = arena.seg_cohorts(i).to_vec();
     let whole = arena.seg_shoots(i);
@@ -148,18 +197,25 @@ fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
         };
         arena.segs[i].cohort_len = 1;
     }
-    // Whole shoots of unlike cohorts share the leaf out unevenly.
+    // Whole shoots of unlike cohorts share the leaf out unevenly, and the wood
+    // goes by the metre: a twig may lose its tip and no shoot.
     let kept = f64::from(arena.seg_shoots(i)) / f64::from(whole);
-    let leaf = |cohorts: &[Cohort]| cohorts.iter().map(|c| c.leaf_area).sum::<f64>();
-    let has = leaf(arena.seg_cohorts(i));
-    if has > 0.0 {
-        let even = kept * leaf(&before) / has;
-        let s = arena.segs[i];
-        let from = s.cohort_start as usize;
-        for c in &mut arena.cohorts[from..from + usize::from(s.cohort_len)] {
-            c.leaf_area *= even;
-            c.orig_leaf_area *= even;
+    let to = |share: f64, of: fn(&Cohort) -> f64| {
+        let sum = |cohorts: &[Cohort]| cohorts.iter().map(of).sum::<f64>();
+        let has = sum(arena.seg_cohorts(i));
+        if has > 0.0 {
+            share * sum(&before) / has
+        } else {
+            1.0
         }
+    };
+    let (even, wood) = (to(kept, |c| c.leaf_area), to(ratio, |c| c.wood_vol));
+    let s = arena.segs[i];
+    let from = s.cohort_start as usize;
+    for c in &mut arena.cohorts[from..from + usize::from(s.cohort_len)] {
+        c.leaf_area *= even;
+        c.orig_leaf_area *= even;
+        c.wood_vol *= wood;
     }
     kept
 }
@@ -180,9 +236,10 @@ fn within_reach(arena: &Arena, limbs: &LimbWood, region: &Solid, traits: &Traits
 }
 
 /// One pass of a cut against the twigs of `limbs`, which stand clear of the
-/// region. `None` where it meets no twig. Else each twig it meets ends there,
-/// its limb gives up the foliage that stood beyond, and the limb is wounded
-/// by the share it lost.
+/// region. Each twig it meets ends there, its limb gives up the foliage that
+/// stood beyond, and the limb is wounded by the share it lost. `None` where
+/// it meets no twig: then the chords that stand for twigs below the detail
+/// floor end at the region too.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn trim(
     arena: &mut Arena,
@@ -224,13 +281,15 @@ pub(super) fn trim(
             .map(|b| (b.seg_key, foliage(&tree, b, traits)))
             .collect())
     };
-    let mut found = Vec::new();
+    let (mut found, mut chords) = (Vec::new(), Vec::new());
     let left = lay(Shears {
         region: Some(region),
         limbs: &near,
         found: &mut found,
+        chords: &mut chords,
     })?;
     if found.is_empty() {
+        arena.end_twigs(chords);
         return Ok(None);
     }
     let mut met = vec![false; arena.segs.len()];
@@ -241,6 +300,7 @@ pub(super) fn trim(
         region: None,
         limbs: &met,
         found: &mut Vec::new(),
+        chords: &mut Vec::new(),
     })?;
 
     let sapwood_before = sapwood(arena);
@@ -274,12 +334,7 @@ pub(super) fn trim(
         wounds.push((i, 1.0 - has / had));
         out.removed_carbon += before - carbon(arena, i, traits);
     }
-    arena.twig_ends.append(&mut found);
-    arena.twig_ends.sort_by(|a, b| {
-        let run = (a.seg, a.run).cmp(&(b.seg, b.run));
-        run.then(a.length.total_cmp(&b.length))
-    });
-    arena.twig_ends.dedup_by_key(|e| (e.seg, e.run));
+    arena.end_twigs(found);
     wound(&mut arena.segs, wounds);
     out.removed_reserve = drain(arena, sapwood_before, reserve);
     Ok(Some(out))

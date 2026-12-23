@@ -435,7 +435,8 @@ pub(super) fn bend_nodes(at: &[V3], j: usize, bud: V3, (most, crook): (f64, f64)
 /// whose bud turns, and the internode into the first of them bears.
 /// `seats` takes the first node of every joint and the last of the tip,
 /// with its place and radius: where a fork leaves. A run a cut met ends
-/// where `stops` has it, with no fork or flower at the cut.
+/// where `stops` has it, with no fork or flower at the cut. `chord` where the
+/// run stands for a twig below the detail floor.
 #[allow(clippy::too_many_arguments)]
 fn push_twig_chain(
     tree: &mut Tree,
@@ -446,11 +447,12 @@ fn push_twig_chain(
     flowering_share: f64,
     spans: &mut Vec<CarriedSpan>,
     (most, crook): (f64, f64),
+    chord: bool,
     seats: &mut Vec<Seat>,
     stops: &mut Stops,
 ) -> Result<()> {
     seats.clear();
-    let stop = stops.length(base_key);
+    let stop = stops.length(base_key, chord);
     if stop == 0.0 {
         return Ok(());
     }
@@ -541,6 +543,7 @@ fn push_twig_chain(
             node.branch = run_branch;
             node.kind = NodeKind::Twig;
             node.stem = false;
+            node.cut = is_cut;
             tree.nodes.push(node);
             tree.frames.push([
                 h_y.x as f32,
@@ -1011,6 +1014,7 @@ fn grow_shoot(
         sh.bloom,
         spans,
         (bend_most(b.traits), crookedness(b.traits)),
+        false,
         &mut mine.seats,
         stops,
     )?;
@@ -1333,16 +1337,14 @@ pub(super) fn append_carried_twigs(
                 * (0.55 + 0.45 * wood_factor);
             let start = leaf_spans.len();
             let mut primary = |shoot_key: u64, dir_s: V3, len: f64, amp: f64| -> Result<()> {
+                let clearance = super::twig_steer::CLEARANCE * traits.clearance_scale();
+                let straight = || level_off(p, dir_s, dir_s, len, 0., clearance);
+                if stops.shears.is_some() {
+                    stops.meet_chord(shoot_key, p, add(p, scale(straight(), len)));
+                }
                 if floor > r0 {
                     // One indexed chord per primary. No walk, fork or tip bloom.
-                    let dir = level_off(
-                        p,
-                        dir_s,
-                        dir_s,
-                        len,
-                        0.,
-                        super::twig_steer::CLEARANCE * traits.clearance_scale(),
-                    );
+                    let dir = straight();
                     let base = Joint {
                         at: p,
                         dir,
@@ -1374,6 +1376,7 @@ pub(super) fn append_carried_twigs(
                         0.,
                         &mut leaf_spans,
                         (0., 0.),
+                        true,
                         &mut laid[0].seats,
                         &mut stops,
                     );

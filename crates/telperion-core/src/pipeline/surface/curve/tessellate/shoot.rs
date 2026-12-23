@@ -57,6 +57,7 @@ impl Curve {
             // A thick leader can end in a fine bud. Standalone
             // reference curves have no biological termination to infer.
             if !connected
+                && !run.cut
                 && !run.root
                 && run.section.is_none()
                 && run.count >= 2

@@ -53,6 +53,8 @@ pub struct CurveRun {
     pub aerial: bool,
     /// Set for both collar roots and aerial roots.
     pub root: bool,
+    /// A cut ended it: its end is a face, and no bud.
+    pub cut: bool,
     /// Topological parent run index in `Curve::runs`, or `u32::MAX` for a root run.
     pub parent: u32,
     /// The cell this run is drawn as, an index into `Curve::sections`.
@@ -335,6 +337,8 @@ pub(crate) fn traced_with_extra(
             trunk: at.is_trunk(path_id),
             aerial: bearer.is_some(),
             root: is_root,
+            cut: path_id < paths.runs.len()
+                && tree.nodes[paths.nodes[paths.runs[path_id].end - 1]].cut,
             parent,
             section,
             largest_radius,

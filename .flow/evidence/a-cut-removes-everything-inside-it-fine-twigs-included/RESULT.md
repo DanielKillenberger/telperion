@@ -8,10 +8,11 @@ The film's cut shot, Sargent cherry at age 26 with everything above 3.0 m remove
 |---|---|
 | R1 | `cut_twig_tests` failed 17 of its 18 cuts on the base, with wood up to 1.02 m inside. |
 | R2 | All 18 cuts pass (four planes, a sphere and a box, on cherry, oak and spruce). No wood reaches past its own radius; tolerance 1 mm. |
-| R7 | Untouched limbs' twigs agree to the byte; those left on a thinned limb within 1e-6 m and 4.2e-9 in relative thickness. |
+| R2, distant views | Twigs drawn as straight chords end at the cut as well: 15 cuts, none past its own radius. The first version left one 7 cm inside. |
+| R7 | A cut twig ends in a face and carries no bud. Untouched limbs' twigs agree to the byte; those left on a thinned limb within 1e-6 m and 4.2e-9 in relative thickness. |
 | R4 | Over ten years no stub grows past its recorded length. New shoots are ordinary growth. |
 | R5 | Studio: Yoshino at 40 years, plane 6.5 m, flat crown and no page error. C interface: wood 0.05 m over the plane, the slant of the trunk's cut face, against 1.20 m on the base. |
-| R6 | `artifact_digest` is equal for all 11 presets. Processor time ratio, median of 12 interleaved runs: oak 0.975, spruce 1.005, cherry 1.002, telperion 0.985. |
+| R6 | `artifact_digest` is equal for all 12 presets, once the new `cut: false` fields are taken out of its debug text. Processor time ratio, median of 12 interleaved runs: oak 0.975, spruce 1.005, cherry 1.002, telperion 0.985. |
 
 ## Passes and time
 
@@ -19,11 +20,11 @@ A cut takes 3 to 13 passes. The largest tree tested is the spruce at 60 years, 4
 
 | Tree | Passes | Whole cut |
 |---|---|---|
-| Spruce 60 y, planes at .3 / .6 / .8 | 12 / 11 / 11 | 241 / 194 / 158 ms |
-| Oak 80 y | 10 to 11 | up to 230 ms |
-| Cherry 26 y | not listed | up to 42 ms |
+| Spruce 60 y, planes at .3 / .6 / .8 | 13 / 13 / 11 | 255 / 241 / 160 ms |
+| Oak 80 y, same planes | 3 / 11 / 11 | 4 / 136 / 257 ms |
+| Cherry 26 y, same planes | 4 / 10 / 7 | 1 / 32 / 58 ms |
 
-A cut of limbs alone took 37 to 61 ms on that spruce. Drawing it once takes about 650 ms, so the drawing still dominates. In the Studio the preview took 822 ms from click to result at 40 years.
+Drawing that spruce once takes about 640 ms, the oak about 240 ms. A cut of limbs alone took 37 to 61 ms on the spruce. In the Studio the preview took 822 ms from click to result at 40 years.
 
 ## The twig's key over ten years
 
@@ -35,7 +36,7 @@ The share of leaf carbon that is drawn, relative to the uncut tree:
 
 | Cut | Year 0 | Year 10 |
 |---|---|---|
-| Cherry, plane at .6 | 0.941 | 0.998 |
+| Cherry, plane at .6 | 0.940 | 0.999 |
 | Cherry, plane at .8 | 0.992 | 1.000 |
 | Oak | 1.000 | 1.000 |
 

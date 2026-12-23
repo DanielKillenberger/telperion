@@ -33,6 +33,7 @@ fn trunk(centres: &[Vec3]) -> Curve {
             largest_radius: 0.2,
             trunk: true,
             aerial: false,
+            cut: false,
             root: false,
             parent: u32::MAX,
             section: None,

@@ -34,6 +34,7 @@ fn twig() -> (Curve, impl Fn(Vec3) -> Option<f64>) {
         count: count as u32,
         trunk: false,
         aerial: false,
+        cut: false,
         root: false,
         parent: u32::MAX,
         section: None,
@@ -658,6 +659,7 @@ fn a_ribbons_edges_stand_at_the_stroke() {
         count: 2,
         trunk: false,
         aerial: false,
+        cut: false,
         root: false,
         parent: u32::MAX,
         section: None,
@@ -711,6 +713,7 @@ fn structural_exit_meets_parent_with_its_normal() {
         parent: if trunk { u32::MAX } else { 0 },
         section: None,
         aerial: false,
+        cut: false,
         root: false,
     };
     let mut points = vec![
@@ -767,6 +770,7 @@ fn resolved_shoot_returns_to_its_bearer_and_closes_on_axis() {
         section: None,
         root: false,
         aerial: false,
+        cut: false,
     };
     let curve = Curve::of_runs(
         vec![
@@ -858,6 +862,7 @@ fn resolved_shoot_is_monotone_at_nodes_and_a_continuation_has_no_bud() {
             largest_radius: p.radius,
             root: false,
             aerial: false,
+            cut: false,
             trunk: false,
             section: None,
         });
@@ -992,6 +997,7 @@ fn resolved_shoot_at_the_end_of_a_thick_leader_needs_no_bearer_link() {
             trunk: true,
             root: false,
             aerial: false,
+            cut: false,
             section: None,
             largest_radius: 0.043,
             parent: u32::MAX,

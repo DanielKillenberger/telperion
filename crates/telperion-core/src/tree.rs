@@ -68,6 +68,9 @@ pub struct Node {
     /// as `stem` is, so the radius solve and the surface read one recorded
     /// fact.
     pub codominant: Option<f64>,
+    /// A cut ended the wood here: it shows a face, and no bud.
+    #[cfg_attr(feature = "json", serde(default))]
+    pub cut: bool,
 }
 impl Node {
     pub fn root() -> Self {
@@ -83,6 +86,7 @@ impl Node {
             kind: NodeKind::Structural,
             stem: false,
             codominant: None,
+            cut: false,
         }
     }
 }

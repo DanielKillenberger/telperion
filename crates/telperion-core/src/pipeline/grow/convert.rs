@@ -971,6 +971,7 @@ pub(super) fn limb_wood(
             node.branch = run_branch;
             let is_clump_stem = has_reiter && (s.order == 0 || arena.seg_reiter(i) > 0.0);
             node.stem = is_main[i] || is_clump_stem;
+            node.cut = st == n_emit && s.flags & FLAG_SEVERED != 0 && !s.terminal_alive();
             node.kind = if is_main[i] || is_clump_stem || r_st >= 0.05 * root_r {
                 NodeKind::Structural
             } else {

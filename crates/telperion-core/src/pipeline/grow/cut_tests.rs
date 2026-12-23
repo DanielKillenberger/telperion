@@ -83,6 +83,12 @@ fn cut_keeps_every_whole_survivor_and_every_gram() {
             if after.trim_share(i) < 1. {
                 trimmed += 1;
                 assert!(after.seg_shoots(i) < before.seg_shoots(old) && s.wound > 0);
+            } else if after.seg_fine_vol(i) != before.seg_fine_vol(old) {
+                // Its twigs lost wood, and no whole shoot.
+                assert!(after.seg_fine_vol(i) < before.seg_fine_vol(old));
+                assert!(!after.seg_twig_ends(i).is_empty());
+                assert_eq!(after.seg_shoots(i), before.seg_shoots(old));
+                assert_eq!(after.seg_leaf_area(i), before.seg_leaf_area(old));
             } else {
                 let cohorts = |arena: &Arena, i| format!("{:?}", arena.seg_cohorts(i));
                 assert_eq!(cohorts(after, i), cohorts(&before, old));

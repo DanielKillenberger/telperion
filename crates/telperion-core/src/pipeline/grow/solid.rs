@@ -159,12 +159,13 @@ impl Solid {
         })
     }
 
-    /// `first_inside`, for a segment with `least` metres or more inside: one
-    /// that only touches a face stays out.
-    pub(super) fn first_deeper(&self, a: V3, b: V3, least: f64) -> Option<f64> {
+    /// `first_inside`, for a segment that goes in: one whose start or whose
+    /// last `least` metres only touch the solid stays out.
+    pub(super) fn first_entered(&self, a: V3, b: V3, least: f64) -> Option<f64> {
         let u: V3 = std::array::from_fn(|k| b[k] - a[k]);
         let (t0, t1) = self.span(a, u, 1.)?;
-        ((t1 - t0) * dot(u, u).sqrt() >= least).then_some(t0)
+        let past = if t0 > 0. { 1. - t0 } else { t1 };
+        (past * norm(u) >= least).then_some(t0)
     }
 }
 
