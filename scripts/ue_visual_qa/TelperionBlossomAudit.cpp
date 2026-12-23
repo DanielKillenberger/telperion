@@ -12,7 +12,7 @@
 
 namespace
 {
-    constexpr float CellCm = 2.0f;
+    constexpr float CellCm = 1.0f;
 
     FIntVector CellOf(const FVector3f& P)
     {
@@ -55,7 +55,10 @@ namespace
         bool IsStalk(uint32 Vertex) const { return UVs[Vertex].X < -0.5f; }
     };
 
-    /** Everything drawn, in pieces: the wood is piece 0, then each inflorescence's rachis, then each flower. */
+    /**
+     * What can hold a flower, in pieces: the wood is piece 0, then each inflorescence's rachis. The flowers
+     * come after them and are not in the cells: 66,000 of them would meet each other in every one.
+     */
     struct FPieces
     {
         TArray<FVector3f> Points;
@@ -64,20 +67,34 @@ namespace
         TArray<TArray<int32>> PiecePoints;
         TMap<FIntVector, TArray<int32>> PointCells;
         TMap<FIntVector, TArray<int32>> TriangleCells;
+        /** Whether the wood carries the piece, by itself or through others. */
+        TArray<bool> Held;
+        bool bInCells = true;
 
-        int32 NewPiece() { return PiecePoints.AddDefaulted(); }
+        int32 NewPiece()
+        {
+            Held.Add(false);
+            return PiecePoints.AddDefaulted();
+        }
 
         int32 AddPoint(const FVector3f& P, int32 Piece)
         {
             const int32 Index = Points.Add(P);
             PointPiece.Add(Piece);
             PiecePoints[Piece].Add(Index);
-            PointCells.FindOrAdd(CellOf(P)).Add(Index);
+            if (bInCells)
+            {
+                PointCells.FindOrAdd(CellOf(P)).Add(Index);
+            }
             return Index;
         }
 
         void AddTriangle(uint32 A, uint32 B, uint32 C)
         {
+            if (!bInCells)
+            {
+                return;
+            }
             const int32 First = Triangles.Num();
             Triangles.Append({ A, B, C });
             FBox3f Box(ForceInit);
@@ -98,39 +115,49 @@ namespace
                 FVector(Points[Triangles[Triangle + 1]]), FVector(Points[Triangles[Triangle + 2]]))));
         }
 
-        /** Joins `Piece` to every piece one of its points comes within `TouchCm` of. */
-        void JoinNeighbours(int32 Piece, float TouchCm, TArray<TArray<int32>>& Joined) const
+        /** Whether one of the piece's points comes within `TouchCm` of a piece the wood carries. */
+        bool Touches(int32 Piece, float TouchCm) const
         {
-            auto Join = [&](int32 Other, auto&& Near)
-            {
-                if (Other != Piece && !Joined[Piece].Contains(Other) && Near())
-                {
-                    Joined[Piece].Add(Other);
-                    Joined[Other].Add(Piece);
-                }
-            };
             for (int32 Point : PiecePoints[Piece])
             {
                 const FVector3f& P = Points[Point];
                 for (int32 c = 0; c < 27; ++c)
                 {
                     const FIntVector Cell = CellOf(P) + FIntVector(c % 3 - 1, c / 3 % 3 - 1, c / 9 - 1);
-                    if (const TArray<int32>* Near = PointCells.Find(Cell))
+                    const TArray<int32>* Near = PointCells.Find(Cell);
+                    if (Near && Near->ContainsByPredicate([&](int32 Q)
+                        { return Held[PointPiece[Q]] && FVector3f::Dist(P, Points[Q]) < TouchCm; }))
                     {
-                        for (int32 Q : *Near)
-                        {
-                            Join(PointPiece[Q], [&] { return FVector3f::Dist(P, Points[Q]) < TouchCm; });
-                        }
+                        return true;
                     }
-                    if (const TArray<int32>* Near = TriangleCells.Find(Cell))
+                    Near = TriangleCells.Find(Cell);
+                    if (Near && Near->ContainsByPredicate([&](int32 T)
+                        { return Held[PointPiece[Triangles[T]]] && Distance(P, T) < TouchCm; }))
                     {
-                        for (int32 T : *Near)
-                        {
-                            Join(PointPiece[Triangles[T]], [&] { return Distance(P, T) < TouchCm; });
-                        }
+                        return true;
                     }
                 }
             }
+            return false;
+        }
+
+        /** Marks what the wood carries from `First` on, also what hangs on another of them. Returns how many are left. */
+        int32 Hold(int32 First, float TouchCm)
+        {
+            int32 Loose = Held.Num() - First, Before = 0;
+            do
+            {
+                Before = Loose;
+                for (int32 Piece = First; Piece < Held.Num(); ++Piece)
+                {
+                    if (!Held[Piece] && Touches(Piece, TouchCm))
+                    {
+                        Held[Piece] = true;
+                        --Loose;
+                    }
+                }
+            } while (bInCells && Loose < Before);
+            return Loose;
         }
     };
 
@@ -145,7 +172,11 @@ namespace
         for (int32 v = 0; v < Mesh.Positions.Num(); ++v)
         {
             // Without its stalks a flower is its element as it lies in the mesh, the stalks folded on its base.
-            if (!bStalks || !Mesh.IsStalk(v))
+            if (bStalks && !Mesh.IsStalk(v))
+            {
+                continue; // a flower hangs on its stalk: that its petals brush the wood does not hold it
+            }
+            if (!bStalks)
             {
                 Points[v] = Out.AddPoint(FVector3f(At.TransformPosition(FVector(Mesh.Positions[v]))), Piece);
             }
@@ -197,7 +228,7 @@ FTelperionBlossomCount AuditBlossoms(const UTelperionTreeComponent& Tree, int32 
     }
     FPieces Pieces;
     const FMesh Trunk(Wood->GetStaticMesh(), 0);
-    Pieces.NewPiece();
+    Pieces.Held[Pieces.NewPiece()] = true;
     for (const FVector3f& P : Trunk.Positions)
     {
         Pieces.AddPoint(P, 0);
@@ -210,34 +241,12 @@ FTelperionBlossomCount AuditBlossoms(const UTelperionTreeComponent& Tree, int32 
     {
         AddInstances(Pieces, Tree.GetRachisInstancesComponent(), 0, Stalk, true);
     }
-    const int32 FirstFlower = Pieces.PiecePoints.Num();
+    const int32 FirstFlower = Pieces.Held.Num();
+    Pieces.Hold(1, TouchCm);
+    Pieces.bInCells = false;
     AddInstances(Pieces, Flowers, FlowerLod, Stalk, bStalks);
 
-    TArray<TArray<int32>> Joined;
-    Joined.SetNum(Pieces.PiecePoints.Num());
-    for (int32 Piece = 1; Piece < Joined.Num(); ++Piece)
-    {
-        Pieces.JoinNeighbours(Piece, TouchCm, Joined);
-    }
-    TArray<bool> Held;
-    Held.Init(false, Joined.Num());
-    Held[0] = true;
-    TArray<int32> Queue{ 0 };
-    while (Queue.Num() > 0)
-    {
-        for (int32 Other : Joined[Queue.Pop()])
-        {
-            if (!Held[Other])
-            {
-                Held[Other] = true;
-                Queue.Add(Other);
-            }
-        }
-    }
-    Out.Flowers = Held.Num() - FirstFlower;
-    for (int32 Piece = FirstFlower; Piece < Held.Num(); ++Piece)
-    {
-        Out.Loose += Held[Piece] ? 0 : 1;
-    }
+    Out.Flowers = Pieces.Held.Num() - FirstFlower;
+    Out.Loose = Pieces.Hold(FirstFlower, TouchCm);
     return Out;
 }

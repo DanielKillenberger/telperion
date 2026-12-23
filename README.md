@@ -31,6 +31,8 @@ On a branching tree with `/canopy/rosetteFronds`, raise `/canopy/branchRosette` 
 
 To grow a twice-divided leaf, set `/canopy/leafletCount` to at least 2 and `/canopy/rachisLength` above zero. Raise `/canopy/pinnaContinuation` from 0 to 1. Each leaflet narrows along its midrib and carries two ranks of smaller blades called pinnules. Try the [compound leaf settings](docs/pipeline.md#compound-leaves) in Tree Studio.
 
+To grow a fan palm's leaf, one pleated blade split into fingers toward its edge, gather the leaflets with `/canopy/leafletFanSpread` and raise `/canopy/leafletJoin` from 0: at 0.5 the segments stay joined for half their length ([joined segments](docs/pipeline.md#joined-segments)).
+
 Increase `/traits/roots/adventitiousRooting` from zero to let roots start on trunks and branches. Higher `aerialPersistence` lets them emerge farther above the soil and on spreading limbs. Raise `rootGravitropism` for hanging curtains or lower it for outward arches. Young roots stay thin until they reach the ground, then thicken into props. The three settings work even when the surface root plate is zero.
 
 In Tree Studio, start with Yoshino Cherry, raise **Fruit set** and move **Season advance** from 0 to 0.55 to watch the petals fade and the ovaries swell and ripen. Increase **Old wood flowering** to let surviving buds on older stems and branches flower. Fruit load bends stalks. The shared renderer shades the ripening skin with sun-facing blush, mottling, fine pores and darker poles. Colour and cuticle roughness set the ripe finish. These controls also work on promoted detail trees in Forest. The legacy FFI and GLB export formats omit the new development attributes.
@@ -402,6 +404,12 @@ reflectance, 0-1), the inner bark. The share rides on the relief's own
 maturity, so the old wood at the base peels and the young stem does not. All
 fourteen default to zero and are footprint-faded to their means, and at zero
 a document renders exactly as it did before they existed.
+
+`barkMoss` (0-1) is how readily moss grows on this bark where the plant lives: 0
+is none (a dry, sunny site, or bark that sheds), 0.5 a light green foot, 1 a
+thick cover (a damp, shaded site). A family that does not state it has 0.5. Moss
+keeps to the lower trunk and thickens on its shaded side, on upward faces and in
+the valleys between roots.
 
 Foliage selection compacts each level in placement-index order. Equal-depth
 leaf samples therefore resolve consistently when the same frame is redrawn.

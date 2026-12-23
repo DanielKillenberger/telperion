@@ -448,6 +448,11 @@ BarkWeatherOut bark_weathering_eval(float above, float radius_5, float up_compon
     return barkweatherout_1;
 }
 
+float bark_moss_cover(float mask, float moss)
+{
+    return (1.0 - pow((1.0 - mask), ((4.0 * moss) * moss)));
+}
+
 float4 bark_close_surface_mod(float3 col, float sample_height, float sample_cavity, float detail_w, float ridge_mature, float close, float rough_3, float4 inner_bark, float weathering_strength)
 {
     float3 pigment = (float3)0;
