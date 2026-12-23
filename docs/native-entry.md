@@ -30,7 +30,7 @@ The seed and the age are arguments of `growth`: `begin`'s `seed` grows the tree,
 - `wood`: the chunked wood mesh.
 - `curve`: the wood as curves.
 - `leaves`: the leaf element, its instances, the counts placed and kept, and their bounds.
-- `structure`: six floats and three words a node.
+- `structure`: six floats and three words a node, and five floats a root station.
 - `field`: the occupancy grid of `n` cells a side.
 
 Two consumers read those outputs and change none of them: `colliders::fit(&curve, Fit)` returns capsules along the trunk and the scaffold runs a `Fit` selects, and `mesh::rigged(&family)` returns `build`'s mesh with its `MotionHierarchy` from the same build. `crates/telperion-export` writes both, with the mesh, as glTF 2.0 binary.
