@@ -75,7 +75,7 @@ The long needle's quarter pixel took the cedar from 68 to 99 afterwards.
 
 - Growing, master to new, ms: Scots pine 575 to 649, spruce 589 to 609, cherry 379 to 383, Telperion 1447 to 1453, gorse 356 to 437, krummholz 1166 to 1554, cedar 2311 to 2790.
 - GPU buffers: Cedar of Lebanon from 850 to 1684 MB at its peak; the others about the same.
-- `telperion.wasm`: 1,368,717 bytes before the merge with master, ceiling 1,400,000.
+- `telperion.wasm`: 1,395,589 bytes with master up to #335, ceiling 1,400,000 (4,411 left).
 
 ## The forest
 
