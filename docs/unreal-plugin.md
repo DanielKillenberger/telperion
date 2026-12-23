@@ -1,6 +1,6 @@
 # Telperion for Unreal Engine 5.9 (Linux, beta)
 
-The plugin grows Telperion trees inside Unreal Engine: year by year, with wind, pushes, axe cuts, pruning, felling and seasons. It draws them with the same procedural bark and leaf formulas as Tree Studio. There is no download yet: a Linux zip comes with Telperion 1.0. Until then, build the plugin from this repository with sections 1 to 3.
+The plugin grows Telperion trees inside Unreal Engine: year by year, with wind, pushes, axe cuts, pruning, felling and seasons. It draws them with the same procedural bark and leaf formulas as Tree Studio. There is no download yet: npm has Telperion 0.5.0, without the plugin, and a Linux zip comes with 1.0. Until then, build the plugin from this repository with sections 1 to 3.
 
 ## Install the zip (from 1.0 on)
 
@@ -76,19 +76,20 @@ g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
       <YourUE5Project>/Plugins/Telperion/Binaries/Linux/
    ```
    (`TelperionRuntime.Build.cs` prefers an authoritative `ThirdParty/Telperion/lib/{Linux,Win64,Mac}` source or in-repo `target/release/` build when present so rebuilds always refresh deployed binaries, and resolves self-contained staged packages directly from `Binaries/{Linux,Win64,Mac}` matching UE's built-in `${ORIGIN}` RPATH on Linux.)
-3. Verify the staged plugin compiles and packages cleanly against Unreal Engine 5.9 with `RunUAT.sh BuildPlugin` (no `TELPERION_REPO_ROOT` or `LD_LIBRARY_PATH` required):
-   ```bash
-   ~/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh BuildPlugin \
-     -Plugin="<YourUE5Project>/Plugins/Telperion/Telperion.uplugin" \
-     -Package="/tmp/telperion-ue59-pkg" \
-     -TargetPlatforms=Linux -Rocket
-   ```
-   Or regenerate project files and build your UE5 editor target:
+3. Compile the plugin before you open the project (no `TELPERION_REPO_ROOT` or `LD_LIBRARY_PATH` required). **In a C++ project**, build its editor target:
    ```bash
    ~/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/Linux/Build.sh \
      YourProjectEditor Linux Development \
      -Project="$(pwd)/YourProject.uproject" -WaitMutex
    ```
+   **In a Blueprint project**, which has no target to build, compile the plugin by itself:
+   ```bash
+   ~/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh BuildPlugin \
+     -Plugin="<YourUE5Project>/Plugins/Telperion/Telperion.uplugin" \
+     -Package="$HOME/telperion-plugin/Telperion" \
+     -TargetPlatforms=Linux -Rocket
+   ```
+   Then replace `<YourUE5Project>/Plugins/Telperion` with `$HOME/telperion-plugin/Telperion`. Add the line `"EnabledByDefault": false,` above `"Installed": true,` in its `Telperion.uplugin`: `BuildPlugin` drops it, and without it a Blueprint project cannot be packaged as a game.
 4. Open the project and switch the plugin on under **Edit > Plugins > Procedural > Telperion Botanical Trees**. It is off by default.
 5. Drag **`ATelperionTreeActor`** into a level (or attach **`UTelperionTreeComponent`** to any Actor). Call `ApplyAxeStrike`, `PruneAtPoint`, `StepYears`, `SetPreset`, `BlendPresets`, or `SetSeason` from Blueprint or C++. To plant your own species instead of a preset, see [Plant a custom species from JSON](#plant-a-custom-species-from-json).
 6. **Automated Offscreen Vulkan Visual QA:** Before shipping any plugin or shader change, run the permanent headless UE 5.9 Visual QA harness (`scripts/ue-visual-qa.sh`) documented in **[docs/unreal-qa.md](unreal-qa.md)** to verify leaf/blossom shadow casting, procedural bark relief, outward shading, material slots, and Age-40 Vulkan FPS.

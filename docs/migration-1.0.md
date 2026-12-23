@@ -45,7 +45,7 @@ function fill(family: any, defaults: any) {
 
 Every 0.5.0 preset converted this way grows in 1.0 and draws through `telperion/three`.
 
-Convert the flowering date too, as above. In 0.5.0 a tree always stood in full leaf with its flowers open. In 1.0 leaves and flowers share one calendar, and `/bloom/displayPhase` is the day you see, so an unconverted Telperion shows no flowers.
+Convert the flowering date too, as above. In 0.5.0 a tree always stood in full leaf with its flowers open. In 1.0 leaves and flowers share one calendar, and `/bloom/displayPhase` is the day you see, so an unconverted Telperion shows no flowers, and other families may lose theirs too.
 
 | Gone in 1.0 | Now |
 |---|---|
