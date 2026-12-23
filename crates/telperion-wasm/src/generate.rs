@@ -16,6 +16,9 @@ pub(crate) struct Output {
     pub(crate) element_positions: Vec<f32>,
     pub(crate) element_indices: Vec<u32>,
     pub(crate) element_coords: Vec<f32>,
+    /// The indices of the element's own levels, coarsest first; the metadata
+    /// says where each starts and ends and how far it strays.
+    pub(crate) element_levels: Vec<u32>,
     /// The leaf's outline (`leaf_mask`); empty where nothing cuts it.
     pub(crate) mask: Vec<u8>,
     pub(crate) instances: foliage::Instances,
@@ -25,6 +28,7 @@ pub(crate) struct Output {
     pub(crate) organ_positions: Vec<f32>,
     pub(crate) organ_indices: Vec<u32>,
     pub(crate) organ_coords: Vec<f32>,
+    pub(crate) organ_levels: Vec<u32>,
     pub(crate) organ: Option<foliage::Instances>,
     pub(crate) structure: Vec<f64>,
     pub(crate) topology: Vec<u32>,
@@ -78,6 +82,12 @@ thread_local! {
     /// again, a year older or with another seed, draws the same leaf.
     static MASK: RefCell<([f32; 9], Vec<u8>)> = const { RefCell::new(([0.0; 9], Vec::new())) };
 }
+/// An element's levels as the metadata names them.
+fn ladder(element: &foliage::Element) -> Value {
+    let level = |l: &foliage::Level| json!([l.indices.start, l.indices.end, l.deviation]);
+    element.levels.iter().map(level).collect()
+}
+
 fn mask(outline: &[f32; 8], roundness: f32) -> Vec<u8> {
     let mut leaf = [roundness; 9];
     leaf[..8].copy_from_slice(outline);
@@ -241,6 +251,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     });
     let mut anatomy = Value::Null;
     let mut leaf_bounds = Value::Null;
+    let (mut levels, mut organ_levels) = (json!([]), json!([]));
     let (mut placed_count, mut retained_count) = (0, 0);
     let places = o.leaves.is_some();
     if let Some(leaves) = o.leaves {
@@ -272,6 +283,8 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .collect();
         out.element_indices = blade.indices.clone();
         out.element_coords = blade.coords.clone();
+        out.element_levels = blade.level_indices.clone();
+        levels = ladder(blade);
     }
     // A window of no length flowers never: its organ has no floret and
     // crosses as none, not as an empty one.
@@ -282,6 +295,8 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .iter()
             .flat_map(|p| [p.x as f32, p.y as f32, p.z as f32])
             .collect();
+        organ_levels = ladder(&organ.element);
+        out.organ_levels = organ.element.level_indices;
         out.organ_indices = organ.element.indices;
         out.organ_coords = organ.element.coords;
         out.organ = Some(organ.instances);
@@ -333,6 +348,10 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             "extent":[reference.extent.x, reference.extent.y, reference.extent.z]
         },
         "foliageAnatomy":anatomy,
+        // Of each level of the leaf's mesh and of the flower's: its first
+        // index, the one past its last and its error in metres.
+        "foliageLevels":levels,
+        "organLevels":organ_levels,
         // The share of the full-detail crown the placement buffer holds, each
         // leaf at its natural size; 1 at full detail.
         "foliageSourcePrefix":out.instances.source_prefix,

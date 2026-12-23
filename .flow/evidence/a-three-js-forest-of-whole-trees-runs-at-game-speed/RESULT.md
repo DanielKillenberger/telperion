@@ -32,3 +32,34 @@ Light and cover are held to the tree drawn sharply, 32 to 64 times as fine each 
 ## Bare trees
 
 A bare twig drawn from afar has the same fault as a needle: against the sun a bare young oak in full detail reads 210 to 215 % of the sharp one, and its steps 224 to 252 %. So the test holds a bare tree's height, outline and cover, and not its light.
+
+## Near trees: the leaf's own levels, 1 pixel off
+
+With #339 a leaf or shoot has levels of its own. `buildThreeTree(output, family, { error })` draws the coarsest that strays at most `error` metres. Each is seen here where it strays exactly 1 pixel, from one side, held to the sharp tree. `near-<tree>.jpg` has one row a level: full tree, sharp, level, then the same against the sun.
+
+| Tree, age | Level, triangles, from | Cover | Light, with / against the sun |
+|---|---|---|---|
+| Norway spruce, 15 | 9.2 mm, 6, 14 m | 98 % | **120** / 94 % |
+| | 5.4 mm, 64, 8 m | 102 % | 107 / **112 %** |
+| | 1.9 mm, 480, 3 m | 100 % | **111** / 101 % |
+| Scots pine, 15 | 22 mm, 6, 33 m | **91 %** | **116** / 96 % |
+| | 13 mm, 64, 20 m | **94 %** | 97 / **126 %** |
+| | 4.9 mm, 256, 7 m | 101 % | 106 / 100 % |
+| Silver birch, 15 | 7.3 mm, 40, 11 m | **90 %** | 98 / 100 % |
+| | 3.6 mm, 60, 5 m | 97 % | 100 / 101 % |
+| Oregon white oak, 25 | 14 mm, 8, 21 m | **94 %** | 100 / 102 % |
+| | 7.1 mm, 16, 11 m | 99 % | 100 / 100 % |
+| Yoshino cherry, 15 | 8.4 mm, 16, 13 m | 100 % | 97 / 99 % |
+
+Half a pixel, measured on the oak, pine and spruce, gives nearly the same numbers from twice as far: the level is off, not the limit. The pine's levels of 64 and 256 triangles also look coarser than the pine. A likely cause of the needles' light, not tested: the Studio shades #339's blades as round needles, and Three.js shades them flat.
+
+## The walk-in
+
+A walk from 160 m to 6 m, each change made at exactly the limits. `walk-changes.jpg` shows the pictures before and after the last group step gives way to the tree's own leaves, in this order:
+
+1. Oak, groups up to 12 pixels, at 16 m: **the change shows.** The leaves of the group step are plainly larger than the oak's own.
+2. Oak, groups up to 6 pixels, at 33 m: small, hard to see.
+3. Birch, 12 pixels, at 16 m: slight.
+4. Spruce, 6 pixels, at 33 m: not seen. At 12 pixels it is slight.
+
+The clips are in `raw/s/`, not committed: `walk-*.mp4` at 12 pixels and 1, `walk6-*.mp4` at 6 and a half.

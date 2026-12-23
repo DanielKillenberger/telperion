@@ -50,7 +50,7 @@ function sharp(scene, camera, size, fine) {
 }
 
 /** Covered pixels, the highest row, each row's ends and the mean light. */
-function read(raw, size) {
+export function read(raw, size) {
   let area = 0, light = 0, top = 0, bottom = size; const rows = [];
   for (let y = 0; y < size; y++) {
     let left = -1, right = -1;
@@ -95,14 +95,15 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true 
   for (const part of [whole, ...steps.flatMap(s => s.parts)]) part.traverse(o => { o.castShadow = o.receiveShadow = true; });
   /** Looks from turn `k` of `sides`, the sun behind the camera or, at -1,
    * before it, `metre` pixels a metre, from as far as a usual game camera sees
-   * that many. Returns the picture's side in pixels. */
-  const look = (k, sides, side, metre) => {
+   * that many. Returns the picture's side in pixels. A picture of a part of
+   * the tree is `half` metres to its edge. */
+  const look = (k, sides, side, metre, half = extent) => {
     const turn = (k + 0.3) / sides * 2 * Math.PI, toward = new Vector3(Math.cos(turn), 0, Math.sin(turn)), away = 1500 / metre;
-    Object.assign(camera, { fov: 2 * Math.atan(extent / away) * 180 / Math.PI, near: away / 20, far: away * 3 }).updateProjectionMatrix();
+    Object.assign(camera, { fov: 2 * Math.atan(half / away) * 180 / Math.PI, near: Math.max(away - 3 * extent, away / 20), far: away + 3 * extent }).updateProjectionMatrix();
     camera.position.copy(middle).addScaledVector(toward, away);
     camera.lookAt(middle);
     sun.position.copy(middle).addScaledVector(toward, side * 3 * extent).add(new Vector3(0, 2.4 * extent, 0));
-    return Math.ceil(2 * extent * metre);
+    return Math.ceil(2 * half * metre);
   };
   const draw = (drawn, size, fine = 1) => {
     scene.add(...drawn);
@@ -110,9 +111,15 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true 
     scene.remove(...drawn);
     return raw;
   };
+  /** The tree itself, each leaf straying at most `error` metres. */
+  const near = error => {
+    const tree = buildThreeTree(output, family, { error });
+    tree.traverse(o => { o.castShadow = o.receiveShadow = true; });
+    return tree;
+  };
   const dispose = () => { whole.dispose(); made.dispose(); sun.shadow.map?.dispose(); };
   const gl = renderer.getContext();
-  return { family, height, steps, whole: [whole], look, draw, dispose, timings: output.diagnostics.timings, adapter: gl.getParameter(gl.RENDERER) };
+  return { family, height, extent, output, scene, camera, renderer, sun, near, steps, whole: [whole], look, draw, dispose, timings: output.diagnostics.timings, adapter: gl.getParameter(gl.RENDERER) };
 }
 
 /** How far each step strays from the whole tree when a group is `pixels`

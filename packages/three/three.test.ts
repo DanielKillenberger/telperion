@@ -163,10 +163,21 @@ describe("buildThreeTree refuses what it cannot draw", () => {
   const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, diagnostics: {} as TreeOutput["diagnostics"] });
   const leaves = (reference: { min: [number, number, number]; extent: [number, number, number] } | null): TreeOutput => ({
     foliage: {
-      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2]),
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2]), levels: [],
       leaves: new Uint32Array(LEAF_WORDS * 2), reference, mask: null, anatomy: null, bounds: null, skyVisibility: new Uint8Array(2),
     },
     diagnostics: {} as TreeOutput["diagnostics"],
+  });
+
+  it("draws the coarsest level of a leaf that strays no farther than asked", () => {
+    const output = leaves({ min: [0, 0, 0], extent: [1, 1, 1] });
+    output.foliage!.levels = [0.1, 0.01, 0].map((error, k) => ({ error, indices: new Uint32Array([k, 1, 2]) }));
+    const first = (error?: number) => {
+      const tree = buildThreeTree(output, family, { error }), index = (tree.children[0] as InstancedMesh).geometry.index!.array[0];
+      tree.dispose();
+      return index;
+    };
+    expect([undefined, 0.02, 0.1, 5].map(first)).toEqual([2, 1, 0, 0]);
   });
 
   it("builds the smallest valid inputs", () => {

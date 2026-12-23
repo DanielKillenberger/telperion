@@ -250,6 +250,11 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
         // placement; empty where the tree's light was not kept.
         40 => of(&o.instances.sky_visibility),
         41 => o.organ.as_ref().map_or(EMPTY, |i| of(&i.sky_visibility)),
+        // The levels of the leaf's mesh and of the flower's, over the vertices
+        // of slots 3 and 27; the metadata's `foliageLevels` and `organLevels`
+        // hold each one's first index, the one past its last and its error.
+        42 => of(&o.element_levels),
+        43 => of(&o.organ_levels),
         _ => EMPTY,
     }
 }

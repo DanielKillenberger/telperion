@@ -17,7 +17,7 @@ import {
 } from "three";
 import {
   decodeNormals, deformPoint, LEAF_WORDS, leafTransform, leafWords,
-  type Contact, type Family, type LeafMask, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
+  type Contact, type ElementLevel, type Family, type LeafMask, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
 } from "telperion";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
@@ -131,17 +131,21 @@ export interface ThreeTreeOptions {
   /** `false` leaves the materials as Three.js lights them, for a game that
    * writes its own shader over them; the colours and `aShade` stay. */
   crownLight?: boolean;
+  /** How far a leaf or a flower may stray from its finest mesh, in metres:
+   * the coarsest of its levels within that is drawn. The finest by default. */
+  error?: number;
 }
 
 /** The tree `output` holds, coloured and lit by the `family` it was built
  * from. An output carrying neither wood nor leaves, a malformed buffer or a
  * material row that is not a number is refused by name. */
-export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownLight = true }: ThreeTreeOptions = {}): TelperionThreeTree {
+export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownLight = true, error = 0 }: ThreeTreeOptions = {}): TelperionThreeTree {
   if (!output.surface && !output.foliage) {
     throw Error("Tree output has neither a surface nor foliage: build it with { surface: true } or { foliage: true }");
   }
   const m = applied(family);
   const variation = rows(m);
+  const drawn = ({ indices, levels }: { indices: Uint32Array; levels: ElementLevel[] }) => levels.find(l => l.error <= error)?.indices ?? indices;
   const parts: Mesh[] = [], materials: { dispose(): void }[] = [];
   const moving: Moving | undefined = output.motion && {
     solver: output.motion,
@@ -164,7 +168,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
   }
   const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss };
   if (output.foliage) {
-    const { positions, indices, leaves, reference, mask } = output.foliage;
+    const { positions, leaves, reference, mask } = output.foliage, indices = drawn(output.foliage);
     const cut = mask && { map: outline(mask, positions.length / 3), alphaTest: 0.5 };
     if (cut) materials.push(cut.map);
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "leafFront"), variation);
@@ -174,7 +178,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (output.organ) {
-    const { positions, indices, leaves, reference, coords } = output.organ;
+    const { positions, leaves, reference, coords } = output.organ, indices = drawn(output.organ);
     if (coords.length * 3 !== positions.length * 2) throw Error(`The flowers' mesh is malformed: ${coords.length} coordinates for ${positions.length} position floats`);
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "bloomFront"), variation);
     parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf }), colours));

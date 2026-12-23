@@ -118,7 +118,7 @@ impl Fit {
 
 impl<'a> Crown<'a> {
     pub(super) fn new(element: &'a Element, instances: &'a Instances) -> Option<Self> {
-        let (low, high) = extent(element.positions.iter().copied());
+        let (low, high) = extent(element.corners().into_iter());
         let reach = (high - low).length() / 2.0;
         // A level that strays past the element itself has no shape left.
         let coarsest = element.levels.iter().find(|l| l.deviation < reach)?;
