@@ -9,7 +9,8 @@ Large pictures: `<index>-pairs.tsv` lists, one line for each photograph, the pho
 captions. The files lie on the MacBook under `/tmp/sp3/large/`, 1200 pixels or more on the long side unless the note says so.
 
 `/material/barkMoss`, one reason each: acacia 0, dry savanna; ghost gum 0, dry inland and the bark sheds; crape myrtle 0.1, sunny
-gardens and the bark sheds; teak 0.1, months of dry season; hawthorn 0.5, damp hedges; lime 0.5, damp woods and parks. The sheets
+gardens and the bark sheds; teak 0.1, months of dry season; hawthorn 0.5, damp hedges; lime 0.5, damp woods and parks; frangipani 0.1, sunny places with a dry season;
+rubber 0.4, damp tropical lowland, and the photographed trunk has moss at its foot. The sheets
 of acacia and teak were drawn before this and still show the older amount.
 
 One `/traits/wood` row was moved: teak's `moeGpa`, with its source below.
@@ -167,6 +168,15 @@ https://en.wikipedia.org/wiki/Tilia_cordata.
   at 72. The trunk follows the leaf area: `apicalControl` 0.68 to 0.75 brings it to 56 to 76 cm at the same height, but the
   crown then has a third to a half of the leaves and looks like a fir. The wood rows are those of the Oregon white oak apart from
   density; no source for lime was found, so none moved.
+- **Wood value or form row? A form row:** `apicalControl` sets how much leaf area the crown carries, and the trunk follows it; no wood value
+  of lime is sourced. Seed 1 at 70 years:
+
+  | Changed | Height | Trunk | Leaf area |
+  |---|---|---|---|
+  | nothing | 21.2 m | 110 cm | 633 m2 |
+  | `apicalControl` 0.72 | 19.2 m | 56 cm | 205 m2 |
+  | trial only: `pMax` 0.36 in place of 0.515 | 17.4 m | 59 cm | 151 m2 |
+  | trial only: `workingStressMpa` 17.8 in place of 12.7 | 21.4 m | 113 cm | 683 m2 |
 - Not reached: the notch of the heart-shaped leaf base, the pale bract beside the flowers, the fine teeth of the margin (the
   blade has 26 segments, more teeth than that turn into large ones). Bark plates still stretch at the root flare.
 - Photographs, Wikimedia Commons: "Alte Linde am Aidlinger Weg, Gärtringen, von Süden.jpg" (Gunnar Arndt, CC BY-SA 4.0);
@@ -224,3 +234,70 @@ for an age.
 - Photographs, Wikimedia Commons: "2016-08-07 10 11 08 Crape Myrtle in full bloom along Tranquility Court….jpg" and "… 10 11 22 …
   blossoms….jpg" (Famartin, CC BY-SA 4.0); "Starr-110307-2285-Lagerstroemia indica-habit with Kim-Kula Botanical Garden-Maui
   (25077934565).jpg" (Forest and Kim Starr, CC BY 3.0 us); bark, size unknown: "Lagerstroemia sestri.jpg" (Fontema, CC BY-SA 3.0).
+
+## 90 Red frangipani
+
+| Photograph | Its size | How known | Ours |
+|---|---|---|---|
+| Haiku, Maui, 9 June 2009 | about 4.4 m, age unknown | bin of 1.07 m beside it, and the lens | 38 years: 4.2 to 4.5 m, 9 to 13 stems, thickest 14 to 17 cm; today 7.0 m, 32 cm |
+
+As sold, age 25: 2.9 to 3.4 m, 13 to 21 stems, thickest 6 to 8 cm; today 5.4 m, 19 cm. By age: 10 years about 1.5 m, 60 years 5.9 to 6.1 m,
+100 years 8.2 to 8.6 m. Cited: up to 8 m high, 8 to 10 m wide (NParks, https://www.nparks.gov.sg/florafaunaweb/flora/3/0/3074). No source
+gives a height for an age.
+
+- **Changed.** Thick grey forking stems, bare up to a tuft of long leaves at each end, flowers at the ends: the shape of the plant in the
+  photograph. Today's is a leafy tree with leaves all along the twigs.
+- **Not reached.** Petals are too narrow and tinted orange, the real ones are broad, overlapping and deep red. Some flowers sit under the
+  leaves or low on the stems. Ours has a short trunk before the first fork, the photographed plant splits at the ground.
+- As sold it is now smaller than today's by about 2 m. If a larger plant is wanted, raise the age, not the growth.
+- Photographs, Wikimedia Commons: "Starr-090609-0346-Plumeria rubra-flowering habit-Haiku-Maui (24869864431).jpg" (Forest and Kim Starr,
+  CC BY 3.0 us); flowers, size unknown, for form only: "Red frangipani or plumeria rubra.jpg" (Marisankar Mk, CC BY-SA 4.0), the original is
+  1280 by 589 pixels.
+
+## 196 Para rubber tree
+
+| Tree | Its size | How known | Ours |
+|---|---|---|---|
+| Japanese Cemetery Park, Singapore, 2013 (photograph) | trunk about 85 cm, over 17 m, the top is outside the picture; age unknown | benches and lens | 66 years: 20.5 to 23.0 m, 85 to 93 cm; today 17.5 m, 80 cm |
+| Singapore heritage tree HT 2018-294 (figures only) | 19.6 m, girth 2.46 m = 78 cm, more than 50 years in 2018 | measured, https://heritagetrees.nparks.gov.sg/heritagetrees/ht-2018-294/ | 58 years: 19.1 to 21.6 m, 71 to 77 cm |
+
+The photograph looks up by 23 degrees, ours can look up by 20 at most, so the camera is nearly but not quite the same.
+
+| Age | Ours, height | Ours, trunk | Cited |
+|---|---|---|---|
+| 6 | 3.2 to 4.0 m | 4 to 5 cm | trunk 11 cm (girth 35.3 cm, plantation clones) |
+| 10 | 5.6 to 6.1 m | 8 cm | |
+| 25 | 11.6 to 13.1 m | 22 to 23 cm | |
+| 45, as sold | 16.5 to 19.0 m | 49 to 54 cm; today 14.7 m, 52 cm | |
+| 100 | 25.6 to 28.8 m | 1.42 to 1.61 m | 20 to 25 m planted, up to 43 m wild |
+
+Cited: girth, Goncalves and others 1998, https://www.scielo.br/j/gmb/a/CsJvfJFdcGnfsJWshTHgJSb/?lang=en; height planted, NParks,
+https://nparks.gov.sg/florafaunaweb/flora/2/9/2953; height wild, Wikipedia, "Hevea brasiliensis".
+
+- **Changed.** The fringe of thin black twigs is gone, large three-part leaves, limbs from about 2 m up, a full crown, a foot with roots, finer bark.
+- **Not reached: the leaves hang** in the photograph in layers, ours stand up. Engine, see the table below; the owner should see it after that.
+- **Not reached: the young tree is too thin**, 4 to 5 cm at 6 years against 11 cm. The same gap as the teak's early height.
+- Not reached: the real trunk is straighter than seeds 2 and 3, and its reddish flaky bark is only hinted at.
+- Photograph, Wikimedia Commons: "Rubber tree Singapore.jpg" (ProjectManhattan, CC BY-SA 3.0).
+
+## Leaf pose to set once the engine reads the `/canopy` rows
+
+The pose is from the photographs, the values are what the rows should need by their description; nobody could try them yet. Start
+there, draw one round, correct. Ghost gum and lime are not finished before this pass, rubber neither.
+
+| Species | Pose in the photographs | `upward` | `outward` | `forwardLean` | `divergence` | `leafSplay` |
+|---|---|---|---|---|---|---|
+| 71 Ghost gum | old leaves hang straight down, both faces to the side | -1 | 0 | 0 | 137.5 | 0 |
+| 196 Rubber | three leaflets hang from a long stalk, blades point down and out | -0.7 | 0.3 | 0 | 137.5 | leave |
+| 111 Lime | nearly level to slightly hanging, in two rows along the twig | -0.3 | 0.3 | 0.2 | 180 | leave |
+| 185 Teak | large leaves in pairs, spreading, the tips sink | -0.3 | 0.5 | 0.1 | leave | leave |
+| 22 Hawthorn, 66 acacia, 86 crape myrtle | no hanging; look again only because the rows start to act | leave | leave | leave | leave | leave |
+| 90 Frangipani | young leaves up, old ones level: already right, set by `rosettePitch` 40 and the spread 85 | leave | leave | leave | leave | leave |
+
+"leave" keeps today's value. Those rows do nothing today and will begin to act with the fix, so **every** species changes its look with
+it, not only these: draw all ten again. For the acacia `cauline` between 0 and 1 will also start to thin the leaves.
+
+### A second measuring fault
+
+`species_measure` stops with "degenerate: foliage transform" (`examples/species_metrics/mod.rs:281`) when a leaf of a tuft has shrunk to
+size zero. The renderer draws the same tree without trouble. Seen on some seeds of the frangipani at 29, 42 and 60 years, never at 25.

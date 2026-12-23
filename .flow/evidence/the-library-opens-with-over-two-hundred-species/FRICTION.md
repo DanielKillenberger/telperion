@@ -35,3 +35,7 @@
   somewhere, or the parameter page saying which path reads a row.
 - `species_measure` read 9 cm for a stem of 21 cm on a plant with many stems: about 5 minutes and one private build. Would have
   removed it: counting every stem that crosses 1.3 m.
+- `/bloom/flowering` changed nothing on the frangipani, because `/supernatural/flowering/age14` in the species file wins over it: two rounds,
+  about 3 minutes. Would have removed it: the check of a change saying that another row overrides it.
+- `species_measure` refuses a tree the renderer draws, when one leaf has size zero: about 3 minutes to find ages that measure. Would have
+  removed it: leaving out leaves of size zero, as the renderer does.

@@ -81,6 +81,12 @@ Later steps do not undo earlier ones, except that anything which costs carbon mo
 | Rings around a smooth stem | `peelCurl` 0, `barkGrainStrength` 0 |
 | Oval leaves look like maple | `serrationCount` above what `axialSegments` can hold: 12 teeth at depth 0.03 for 26 segments |
 | Dark brooms in winter | `twigForkProb` 0.25, `shootRed`, `shootGreen`, `shootBlue` lighter |
+| Leaves along the whole twig where they belong at the ends only | `cauline` 0, `branchRosette` 1, `rosetteFronds` 22, `rosetteDepth` 0.08, `shootMaxM` 0.2 |
+| Such a plant loses its tufts when old | `paAgingRate` 0, `sympodialAbort` 0, few buds (`branchReadiness` 1.4) |
+| Too short at the right trunk | `apicalControl` 0.8 with `apicalRelaxHeightM` 26 |
+| Flower amount does not react to `/bloom/flowering` | the species file has `/supernatural/flowering/age14`, which wins; set that one |
+| Post without a foot | `buttress` 0.4, `plate` 0.3, `exposure` 0.3 |
+| Crown narrow and thin after winning height | `lateralAngleTarget` down to 0.6, `fineShootLeafM2` 0.045, `twigReachM` 0.9, `crownClearFrac` 0.15 |
 
 Trunk thickness follows the leaf area; no growth row moves one without the other.
 
@@ -91,17 +97,17 @@ Rows that surprise: a larger `shootMaxM` helps height to about 2 m a year and th
 
 Tested on one species each, so a starting point only.
 
-| Row | Savanna tree (acacia) | Small tree with short trunk (hawthorn) | Tall open-grown broadleaf (teak) | Dense park tree (lime) | Open white gum | Flowering vase (crape myrtle) |
-|---|---|---|---|---|---|---|
-| `basalDecumbency` | 0.42 | 0.3 | 0.07 | 0.05 | 0.1 | today |
-| `wanderRadPerM` | 2 | 3 | 0.6 | 0.5 | 0.9 | 1.7 |
-| `tropism` | 0.2 | 0.25 | 0.45 | 0.4 | 0.35 | today |
-| `sympodialAbort` | 0.4 | 0.3 | 0.02 | today | today | today |
-| `apicalRelaxHeightM` | 8 | 2 | 18 | today | 22 | today |
-| `crownArrest` | 0.5 | not moved | 0.5 | 0.8 | 0 | today |
-| `branchReadiness` | 2.6 | 2.55 | 1.4 | 5 | 1.1 | today |
-| `crownClearFrac`, `crownClearStrength` | 0.6, 9 | 0.5, 9 | 0.38, 5.5 | 0.1, 4 | 0.45, 9 | 0.25, 7 |
-| `flareRadius`, `flareFalloff` | 1.65, 0.25 | 1.5, 0.08 | 2.1, 0.15 | 1.8, 0.1 | 1.45, 0.12 | 1.3, today |
+| Row | Savanna tree (acacia) | Small tree with short trunk (hawthorn) | Tall open-grown broadleaf (teak) | Dense park tree (lime) | Open white gum | Flowering vase (crape myrtle) | Bare forking stems with tufts (frangipani) | Tall tropical tree (rubber) |
+|---|---|---|---|---|---|---|---|---|
+| `basalDecumbency` | 0.42 | 0.3 | 0.07 | 0.05 | 0.1 | today | today | 0.04 |
+| `wanderRadPerM` | 2 | 3 | 0.6 | 0.5 | 0.9 | 1.7 | 0.8 | 0.5 |
+| `tropism` | 0.2 | 0.25 | 0.45 | 0.4 | 0.35 | today | today | 0.45 |
+| `sympodialAbort` | 0.4 | 0.3 | 0.02 | today | today | today | 0 | today |
+| `apicalRelaxHeightM` | 8 | 2 | 18 | today | 22 | today | today | 26 |
+| `crownArrest` | 0.5 | not moved | 0.5 | 0.8 | 0 | today | 0 | today |
+| `branchReadiness` | 2.6 | 2.55 | 1.4 | 5 | 1.1 | today | 1.4 | 4.5 |
+| `crownClearFrac`, `crownClearStrength` | 0.6, 9 | 0.5, 9 | 0.38, 5.5 | 0.1, 4 | 0.45, 9 | 0.25, 7 | 0.3, 8 | 0.15, 2 |
+| `flareRadius`, `flareFalloff` | 1.65, 0.25 | 1.5, 0.08 | 2.1, 0.15 | 1.8, 0.1 | 1.45, 0.12 | 1.3, today | today, today | 1.4, 0.15 |
 
 "today" means the row was not moved. Conifer with a leader and palm: not tried yet.
 
@@ -117,8 +123,11 @@ Rounds are drawn scans, sheets included. Times are read from the files of the dr
 | Small-leaved lime | 12 | | trunk too thick for its age, heart-shaped leaf base, fine teeth |
 | Ghost gum | 13 | | hanging leaves, round old crown, peeling |
 | Crape myrtle | 9 | | bare lower stems, crinkled petals |
+| Red frangipani | 11 | | broad deep red petals, fork at the ground |
+| Para rubber tree | 7 | | hanging leaves, trunk when young, flaky bark |
 
 Lime, ghost gum and crape myrtle were worked on side by side: 45 minutes together, photographs, sources and large stills included.
+Frangipani and rubber side by side: about 25 minutes together.
 
 The second round of the first three (sources, photographs of known size, new sheets, refit) took 40 minutes together, most of it
 the search for sources and photographs. The first round compared trees of different size and had to be done again.
