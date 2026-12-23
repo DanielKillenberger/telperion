@@ -5,7 +5,7 @@
  * `WebGPURenderer` copies a standard material's own properties onto the node
  * material it draws with, `setupLightingModel` among them, so nothing here
  * imports `three/webgpu`; the caller hands over the `three/tsl` it uses. */
-import { Color, Vector3, type AmbientLight, type DirectionalLight, type HemisphereLight, type Light, type MeshStandardMaterial, type Texture } from "three";
+import { Color, Vector3, type AmbientLight, type BufferGeometry, type DirectionalLight, type HemisphereLight, type Light, type LightProbe, type MeshStandardMaterial, type Texture } from "three";
 import type * as TSL from "three/tsl";
 import { LIGHT_GLSL, LIGHT_WGSL } from "./light.generated";
 import type { LightRows } from "./light";
@@ -15,7 +15,7 @@ type Tsl = typeof TSL;
  * here only the calls between them matter. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Node = any;
-interface Builder { renderer: { backend: { isWebGPUBackend?: boolean } }; lightsNode: { getLights(): Light[] }; environmentNode?: Node; material: { envNode?: Node }; context: Record<string, Node> }
+interface Builder { geometry: BufferGeometry; renderer: { backend: { isWebGPUBackend?: boolean } }; lightsNode: { getLights(): Light[] }; environmentNode?: Node; material: { envNode?: Node }; context: Record<string, Node> }
 interface LightingModel { start(b: Builder): void; direct(input: Record<string, Node>, b: Builder): void; indirect(b: Builder): void }
 
 /** The generated functions as callable nodes, the shared ones included. */
@@ -37,15 +37,19 @@ function level(tsl: Tsl, lights: Light[]) {
   const read = () => {
     for (const sum of [above, below, sun]) sum.setRGB(0, 0, 0);
     for (const light of lights) {
-      const { isAmbientLight, isHemisphereLight, isDirectionalLight, groundColor, target } = light as AmbientLight & HemisphereLight & DirectionalLight;
+      const { isAmbientLight, isHemisphereLight, isDirectionalLight, isLightProbe, groundColor, target, sh } = light as AmbientLight & HemisphereLight & DirectionalLight & LightProbe;
       own.copy(light.color).multiplyScalar(light.intensity);
       from.setFromMatrixPosition(light.matrixWorld);
       if (isAmbientLight) { above.add(own); below.add(own); }
       if (isHemisphereLight) {
-        const up = 0.5 + 0.5 * from.normalize().y;
+        const share = 0.5 + 0.5 * from.normalize().y;
         ground.copy(groundColor).multiplyScalar(light.intensity);
-        above.add(ground.clone().lerp(own, up));
-        below.add(own.lerp(ground, up));
+        above.add(ground.clone().lerp(own, share));
+        below.add(own.lerp(ground, share));
+      }
+      if (isLightProbe) for (const [sum, y] of [[above, 1], [below, -1]] as const) {
+        sh.getIrradianceAt(from.set(0, y, 0), to).multiplyScalar(light.intensity);
+        sum.add(own.setRGB(...to.toArray()));
       }
       if (isDirectionalLight) sun.add(own.multiplyScalar(Math.max(from.sub(to.setFromMatrixPosition(target.matrixWorld)).normalize().y, 0)));
     }
@@ -58,10 +62,13 @@ function level(tsl: Tsl, lights: Light[]) {
 export function lightNodes(material: MeshStandardMaterial, rows: LightRows, tsl: Tsl): void {
   const t = tsl as unknown as Record<string, Node>;
   const row = Object.fromEntries(Object.entries(rows).map(([name, { value }]) => [name, t.uniform(value)]));
-  const shade = t.attribute("aShade", "vec2"), hidden = shade.x, kind = shade.y, { normalWorld } = t;
+  const shade = t.attribute("aShade", "vec2"), hidden = shade.x, { normalWorld } = t;
+  // A fruit's skin (`./fruit`) lets no light through: it is lit as wood is.
+  const kind = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aFruitSkin") ? shade.y.mul(t.attribute("aFruitSkin", "float").oneMinus()) : shade.y)();
   Object.assign(material, {
     // A leaf reads its shadow a step toward the light, as `SHADOW` of `./light`:
-    // Three.js then steps along the normal, whichever way the leaf faces.
+    // Three.js then steps along the normal, whichever way the leaf faces. It
+    // takes one such place for every light, so only the first sun's is right.
     receivedShadowPositionNode: t.Fn((builder: Builder) => {
       const light = builder.lightsNode.getLights().find(l => l.castShadow && "isDirectionalLight" in l) as DirectionalLight | undefined;
       if (!light) return t.positionWorld;
@@ -76,7 +83,8 @@ export function lightNodes(material: MeshStandardMaterial, rows: LightRows, tsl:
       let passed: Node, sunlit: Node;
       model.start = b => {
         const under = t.select(kind.greaterThan(0.75), row.treeLeafBack, row.treePetalBack);
-        colour.mulAssign(t.select(kind.greaterThan(0.25).and(t.frontFacing.not()), under, t.vec3(1)));
+        colour.addAssign(t.select(kind.greaterThan(0.25).and(t.frontFacing.not()), under.mul(t.luminance(colour)), t.vec3(0)));
+        colour.assign(colour.max(0));
         passed = ask.tree_tissue(kind, row.treeLeafThrough, row.treePetalThrough, row.treeTissue.x).toVar();
         sunlit = t.vec3(0).toVar();
         start.call(model, b);

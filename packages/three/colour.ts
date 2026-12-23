@@ -42,13 +42,23 @@ export function woodColours(ages: Uint8Array, bark: Rgb, mature: Rgb, shoot: Rgb
   return out;
 }
 
-/** Three linear floats a flower vertex, over the petal's own colour: its eye,
- * from the petal's base up `share` of its length. */
+/** A colour no channel of which is quite zero, so that it can be tinted. */
+export const lifted = (rgb: Rgb) => rgb.map(c => Math.max(c, 0.01)) as unknown as Rgb;
+
+/** The share of `footprint` about `at` between `low` and `high`, as
+ * `foliage.wgsl`'s `band`. */
+export function band(at: number, low: number, high: number, footprint: number): number {
+  const half = 0.5 * Math.max(footprint, 1e-6), start = Math.max(at - half, 0), end = Math.min(at + half, 1);
+  return Math.max(Math.min(end, high) - Math.max(start, low), 0) / Math.max(end - start, 1e-12);
+}
+
+/** Three linear floats a flower vertex, over the petal's own `lifted` colour:
+ * the eye the reference renderer puts at a petal's base, as far as `share`. */
 export function eyeColours(coords: Float32Array, petal: Rgb, eye: Rgb, share: number): Float32Array {
   const out = new Float32Array(coords.length / 2 * 3).fill(1);
-  for (let i = 0; i < out.length; i++) {
+  if (share > 0) for (let i = 0; i < out.length; i++) {
     const c = i % 3, along = coords[(i - c) / 3 * 2];
-    if (share > 0 && along >= 0 && along < share) out[i] = mix(eye[c] / Math.max(petal[c], 1e-3), 1, along / share);
+    out[i] = mix(1, eye[c] / lifted(petal)[c], band(along, 0, share, along > 0 ? Math.min(0.21, share) : 0));
   }
   return out;
 }

@@ -1,5 +1,5 @@
 import {
-  AmbientLight, BufferAttribute, BufferGeometry, Color, DataUtils, DirectionalLight, Fog, HalfFloatType, HemisphereLight, InstancedMesh, LightProbe,
+  AmbientLight, BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, DirectionalLight, Fog, HalfFloatType, HemisphereLight, InstancedMesh, LightProbe,
   Matrix3, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, SpotLight, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { OREGON_WHITE_OAK, TreeEngine } from 'telperion';
@@ -8,7 +8,8 @@ import { lightTree } from '../../packages/three/light.ts';
 
 /* The page half of three-light.mjs: one young oak under a scene's own sun,
  * sky, fog and shadows, drawn as it is built, with the crown's light off,
- * and merged into one mesh on one material. Then its mean colour near and
+ * and merged into one mesh on one material. Again without shadows, under a
+ * lamp with a picture. Then its mean colour near and
  * far, whole and with a quarter of its leaves at twice their size. */
 const SIDE = 384, ROUGHNESS = 0.8;
 const family = { ...structuredClone(OREGON_WHITE_OAK), age: 12 };
@@ -135,6 +136,13 @@ export async function run() {
     away.position.sub(new Vector3(0, 2.8, 0)).multiplyScalar(times).add(new Vector3(0, 2.8, 0));
     return mean(renderer, scene, away);
   };
+  // A lamp that throws a picture, beside a sun that would cast but may not.
+  renderer.shadowMap.enabled = false;
+  const slides = stage(built()), lamp = slides.children.find(part => part.isSpotLight);
+  lamp.map = new DataTexture(new Uint8Array(4).fill(255), 1, 1);
+  lamp.map.needsUpdate = true;
+  renderer.render(slides, camera);
+  renderer.shadowMap.enabled = true;
   const colours = { near: from(tree, 1), far: from(tree, 8), step: from(thinned(built()), 8) };
   return { errors, colours, crown: apart(frames.lit, frames.plain), merged: apart(frames.lit, frames.merged) };
 }

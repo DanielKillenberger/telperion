@@ -29,6 +29,21 @@ it("lights Three.js's own standard shader, after what the material already does 
   expect(material.customProgramCacheKey()).toMatch(/:crown$/);
 });
 
+it("steps a leaf's shadow toward each sun, inside Three.js's own shadow guard", () => {
+  const material = new MeshStandardMaterial();
+  lightTree(material, oak);
+  const { vertexShader } = compiled(material), loop = vertexShader.indexOf("treeToward( shadowWorldNormal, directionalShadowMatrix[ i ] )");
+  expect(loop).toBeGreaterThan(vertexShader.indexOf("#if NUM_DIR_LIGHT_SHADOWS > 0"));
+});
+
+it("gives a leaf's back its own colour, also in a channel the front lacks", () => {
+  const family = structuredClone(oak), material = new MeshStandardMaterial();
+  Object.assign(family.material, { leafFrontRed: 0, leafFrontGreen: 0.1, leafFrontBlue: 0.1, leafBackRed: 0.2, leafBackGreen: 0.1, leafBackBlue: 0.05 });
+  lightTree(material, family);
+  const under = compiled(material).uniforms.treeLeafBack.value.multiplyScalar(0.7152 * 0.1 + 0.0722 * 0.1).toArray();
+  expect([0, 0.1, 0.1].map((front, c) => front + under[c])).toEqual([0.2, 0.1, 0.05].map(c => expect.closeTo(c, 6)));
+});
+
 it("refuses a shader it cannot light by the name of what it lacks", () => {
   const material = new MeshStandardMaterial();
   lightTree(material, oak);

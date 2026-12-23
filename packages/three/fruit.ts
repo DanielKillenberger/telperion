@@ -57,7 +57,9 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
       prior(shader, renderer);
       shader.vertexShader = "attribute float aFruitSkin; attribute vec3 aStage;\n" +
         shader.vertexShader.replace("#include <begin_vertex>",
-          "#include <begin_vertex>\ntransformed *= mix(aStage.x, aStage.y, aFruitSkin);");
+          "#include <begin_vertex>\ntransformed *= mix(aStage.x, aStage.y, aFruitSkin);")
+          // The skin lets no light through: `./light` lights it as wood.
+          .replace("vShade = aShade;", "vShade = aShade * vec2(1.0, 1.0 - aFruitSkin);");
       if (material !== surface) return;
       shader.uniforms.fruitRgb = { value: new Vector3(...ripe) };
       shader.uniforms.fruitRoughness = { value: m.fruitRoughness };

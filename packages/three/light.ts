@@ -28,20 +28,32 @@ export function shadeOf(count: number, kind: number, sky: Uint8Array | undefined
   return new Attribute(shade, 2, true);
 }
 
+/** The material the core draws `family` with: a legendary family's own
+ * colours stand in for its natural ones (`Family::applied`). */
+export function applied({ material, supernatural }: Family): Family["material"] {
+  return supernatural?.enabled ? { ...material, ...supernatural.material } : material;
+}
+
+/** The coloured parts of a family's material. */
+export const PARTS = ["bark", "mature", "shoot", "leafFront", "leafBack", "bloomFront", "bloomBack", "bloomEye", "transmission"] as const;
+/** The rows of one part's colour. */
+export const channels = (part: (typeof PARTS)[number]) => ([`${part}Red`, `${part}Green`, `${part}Blue`] as const);
+export const rgb = (m: Family["material"], part: (typeof PARTS)[number]) => channels(part).map(row => m[row]) as [number, number, number];
+
 export type LightRows = ReturnType<typeof uniforms>;
 /** The family's rows the light reads, as the material's uniforms. */
-function uniforms(m: Family["material"]) {
-  const front = new Vector3(m.leafFrontRed, m.leafFrontGreen, m.leafFrontBlue);
-  const bloom = new Vector3(m.bloomFrontRed, m.bloomFrontGreen, m.bloomFrontBlue);
-  // The back as a multiple of the front, which each leaf varies on its own.
-  const under = (back: Vector3, face: Vector3) => back.divide(face.clone().max(new Vector3(1e-3, 1e-3, 1e-3)));
+function uniforms(family: Family) {
+  const m = applied(family), of = (part: (typeof PARTS)[number]) => new Vector3(...rgb(m, part));
+  const front = of("leafFront"), bloom = of("bloomFront");
+  // What the back adds to the front, over the front's luminance: each leaf varies its own front.
+  const under = (back: Vector3, face: Vector3) => back.sub(face).divideScalar(Math.max(face.dot(new Vector3(0.2126, 0.7152, 0.0722)), 1e-4));
   return {
     treeRows: { value: new Vector4(m.skyOcclusionStrength, m.interiorDarkening, m.crownShade, m.lightWrap) },
     treeTissue: { value: new Vector4(m.thickness, m.diffuseTransmission, m.leafReflectance, m.leafSheen) },
     treeLeaf: { value: front },
-    treeLeafBack: { value: under(new Vector3(m.leafBackRed, m.leafBackGreen, m.leafBackBlue), front) },
-    treePetalBack: { value: under(new Vector3(m.bloomBackRed, m.bloomBackGreen, m.bloomBackBlue), bloom) },
-    treeLeafThrough: { value: new Vector4(m.transmissionRed, m.transmissionGreen, m.transmissionBlue, m.transmissionStrength) },
+    treeLeafBack: { value: under(of("leafBack"), front) },
+    treePetalBack: { value: under(of("bloomBack"), bloom) },
+    treeLeafThrough: { value: new Vector4(...rgb(m, "transmission"), m.transmissionStrength) },
     treePetalThrough: { value: new Vector4(...bloom.toArray(), m.transmissionStrength) },
   };
 }
@@ -52,49 +64,49 @@ uniform vec4 treeRows, treeTissue, treeLeafThrough, treePetalThrough;
 uniform vec3 treeLeaf, treeLeafBack, treePetalBack;
 ${LIGHT_GLSL}
 vec3 treePassed, treeSunlit;
-void RE_Direct_Tree( in IncidentLight light, in vec3 position, in vec3 normal, in vec3 eye, in vec3 coat, in PhysicalMaterial material, inout ReflectedLight reflected ) {
-	RE_Direct_Physical( light, position, normal, eye, coat, material, reflected );
-	reflected.directDiffuse += RECIPROCAL_PI * light.color * tree_through( vShade.y, material.diffuseContribution, treePassed, normal, eye, light.direction, treeRows.w, treeTissue.y );
-	treeSunlit += saturate( dot( normal, light.direction ) ) * light.color;
+void RE_Direct_Tree(in IncidentLight light, in vec3 position, in vec3 normal, in vec3 eye, in vec3 coat, in PhysicalMaterial material, inout ReflectedLight reflected) {
+RE_Direct_Physical(light, position, normal, eye, coat, material, reflected);
+reflected.directDiffuse += RECIPROCAL_PI * light.color * tree_through(vShade.y, material.diffuseContribution, treePassed, normal, eye, light.direction, treeRows.w, treeTissue.y);
+treeSunlit += saturate(dot(normal, light.direction)) * light.color;
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Tree
 `;
-const BACK = /* glsl */ `if ( vShade.y > 0.25 && ! gl_FrontFacing ) diffuseColor.rgb *= vShade.y > 0.75 ? treeLeafBack : treePetalBack;`;
+const BACK = /* glsl */ `if (vShade.y > 0.25 && !gl_FrontFacing) diffuseColor.rgb = max(diffuseColor.rgb + luminance(diffuseColor.rgb) * (vShade.y > 0.75 ? treeLeafBack : treePetalBack), 0.0);`;
 const TISSUE = /* glsl */ `
-treePassed = tree_tissue( vShade.y, treeLeafThrough, treePetalThrough, treeTissue.x );
-treeSunlit = vec3( 0.0 );
+treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeTissue.x);
+treeSunlit = vec3(0.0);
 `;
 /** The light on a level face turned to the sky and one turned to the ground,
  * the sun on level ground, and what the point returns of them. */
 const AMBIENT = /* glsl */ `
-vec3 treeUp = normalize( viewMatrix[ 1 ].xyz );
-vec3 treeAbove = getAmbientLightIrradiance( ambientLightColor ), treeBelow = treeAbove, treeSun = vec3( 0.0 );
-#if defined( USE_LIGHT_PROBES )
-	treeAbove += getLightProbeIrradiance( lightProbe, treeUp );
-	treeBelow += getLightProbeIrradiance( lightProbe, - treeUp );
+vec3 treeUp = normalize(viewMatrix[1].xyz);
+vec3 treeAbove = getAmbientLightIrradiance(ambientLightColor), treeBelow = treeAbove, treeSun = vec3(0.0);
+#if defined(USE_LIGHT_PROBES)
+treeAbove += getLightProbeIrradiance(lightProbe, treeUp);
+treeBelow += getLightProbeIrradiance(lightProbe, -treeUp);
 #endif
 #if NUM_HEMI_LIGHTS > 0
-	for ( int i = 0; i < NUM_HEMI_LIGHTS; i ++ ) {
-		treeAbove += getHemisphereLightIrradiance( hemisphereLights[ i ], treeUp );
-		treeBelow += getHemisphereLightIrradiance( hemisphereLights[ i ], - treeUp );
-	}
+for (int i = 0; i < NUM_HEMI_LIGHTS; i++) {
+treeAbove += getHemisphereLightIrradiance(hemisphereLights[i], treeUp);
+treeBelow += getHemisphereLightIrradiance(hemisphereLights[i], -treeUp);
+}
 #endif
-#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
-	treeAbove += getIBLIrradiance( treeUp );
-	treeBelow += getIBLIrradiance( - treeUp );
+#if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_PMREM)
+treeAbove += getIBLIrradiance(treeUp);
+treeBelow += getIBLIrradiance(- treeUp);
 #endif
 #if NUM_DIR_LIGHTS > 0
-	for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) treeSun += directionalLights[ i ].color * max( dot( directionalLights[ i ].direction, treeUp ), 0.0 );
+for (int i = 0; i < NUM_DIR_LIGHTS; i++) treeSun += directionalLights[i].color * max(dot(directionalLights[i].direction, treeUp), 0.0);
 #endif
 #if NUM_SUN_LIGHTS > 0
-	for ( int i = 0; i < NUM_SUN_LIGHTS; i ++ ) treeSun += sunLights[ i ].color * max( dot( sunLights[ i ].direction, treeUp ), 0.0 );
+for (int i = 0; i < NUM_SUN_LIGHTS; i++) treeSun += sunLights[i].color * max(dot(sunLights[i].direction, treeUp), 0.0);
 #endif
-vec3 treeTaken = tree_ambient( vShade.y, vShade.x, dot( normal, treeUp ), material.diffuseContribution, treePassed,
-	vShade.y > 0.25 && vShade.y < 0.75 ? treePetalThrough.rgb : treeLeaf, treeRows, treeTissue.y, treeTissue.z,
-	irradiance + iblIrradiance, treeAbove, treeBelow, treeSun, saturate( treeSunlit.g / max( treeSun.g, 1e-6 ) ) );
-irradiance = iblIrradiance = vec3( 0.0 );
-radiance *= tree_reflected( vShade.y, vShade.x, treeRows, treeTissue.w );
+vec3 treeTaken = tree_ambient(vShade.y, vShade.x, dot(normal, treeUp), material.diffuseContribution, treePassed,
+vShade.y > 0.25 && vShade.y < 0.75 ? treePetalThrough.rgb : treeLeaf, treeRows, treeTissue.y, treeTissue.z,
+irradiance + iblIrradiance, treeAbove, treeBelow, treeSun, saturate(treeSunlit.g / max(treeSun.g, 1e-6)));
+irradiance = iblIrradiance = vec3(0.0);
+radiance *= tree_reflected(vShade.y, vShade.x, treeRows, treeTissue.w);
 #include <lights_fragment_end>
 reflectedLight.indirectDiffuse += RECIPROCAL_PI * treeTaken;
 `;
@@ -102,15 +114,16 @@ reflectedLight.indirectDiffuse += RECIPROCAL_PI * treeTaken;
 /** Three.js reads a shadow a little off the surface, along its normal. The
  * two faces of a leaf share one normal, so on the face turned from the sun
  * that step would go behind the leaf and shade it by itself: a leaf steps
- * toward its light whichever way it faces. */
-const SHADOW = /* glsl */ `
-#if NUM_DIR_LIGHT_SHADOWS > 0
-	float treeAway = dot( shadowWorldNormal, vec3( directionalShadowMatrix[ 0 ][ 0 ].z, directionalShadowMatrix[ 0 ][ 1 ].z, directionalShadowMatrix[ 0 ][ 2 ].z ) );
-	#ifdef USE_REVERSED_DEPTH_BUFFER
-		treeAway = - treeAway;
-	#endif
-	if ( vShade.y > 0.25 && treeAway > 0.0 ) shadowWorldNormal = - shadowWorldNormal;
+ * toward each sun whichever way it faces. */
+const SUN_STEP = "shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias";
+const TOWARD = /* glsl */ `
+vec3 treeToward(vec3 n, mat4 sun) {
+float away = dot(n, vec3(sun[0].z, sun[1].z, sun[2].z));
+#ifdef USE_REVERSED_DEPTH_BUFFER
+away = -away;
 #endif
+return vShade.y > 0.25 && away > 0.0 ? -n : n;
+}
 `;
 
 /** Writes `code` into a stock shader after `anchor`, or in its place. A
@@ -125,7 +138,7 @@ const chunk = (name: string) => `#include <${name}>`;
  * `WebGLRenderer`, and under `WebGPURenderer` too where `tsl`, the three/tsl
  * module, is passed. What the material already does to its shader stays. */
 export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: typeof import("three/tsl")): void {
-  const rows = uniforms(family.material);
+  const rows = uniforms(family);
   if (tsl) lightNodes(material, rows, tsl);
   const prior = material.onBeforeCompile.bind(material), key = `${material.customProgramCacheKey()}:crown`;
   material.customProgramCacheKey = () => key;
@@ -133,8 +146,8 @@ export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: 
     prior(shader, renderer);
     Object.assign(shader.uniforms, rows);
     const vertex = at(shader.vertexShader, chunk("begin_vertex"), "vShade = aShade;");
-    shader.vertexShader = "attribute vec2 aShade;\nvarying vec2 vShade;\n" +
-      at(vertex, chunk("shadowmap_vertex"), at(ShaderChunk.shadowmap_vertex, "vec4 shadowWorldPosition;", SHADOW), false);
+    shader.vertexShader = `attribute vec2 aShade;\nvarying vec2 vShade;\n${TOWARD}` +
+      at(vertex, chunk("shadowmap_vertex"), at(ShaderChunk.shadowmap_vertex, SUN_STEP, SUN_STEP.replace("shadowWorldNormal", "treeToward( shadowWorldNormal, directionalShadowMatrix[ i ] )"), false), false);
     let f = at(shader.fragmentShader, chunk("lights_physical_pars_fragment"), DECLARED);
     f = at(f, chunk("color_fragment"), BACK);
     f = at(f, chunk("lights_physical_fragment"), TISSUE);

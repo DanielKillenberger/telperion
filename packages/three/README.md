@@ -32,7 +32,7 @@ A plain material lights every leaf as if it stood alone. These materials add wha
 - the light that shines through a leaf or a petal, the paler back of a leaf, and the light its neighbours and the ground send into the shade;
 - the coloured eye at the base of a petal.
 
-They read your lights: ambient and hemisphere lights, light probes and an environment map are the sky, and directional lights are the sun. Point and spot lights shine through a leaf too. The shader code for both renderers is written from one source, the reference renderer's WGSL, into `light.generated.ts`.
+They read your lights: ambient and hemisphere lights, light probes and an environment map are the sky, and directional lights are the sun. Point and spot lights shine through a leaf too. A scene with two suns that cast shadows has one limit under `WebGPURenderer`: a leaf turned from the second sun may shade itself a little. The shader code for both renderers is written from one source, the reference renderer's WGSL, into `light.generated.ts`.
 
 `crownLight: false` leaves the materials as Three.js lights them, for a shader of your own. The data stays on the geometry for it:
 

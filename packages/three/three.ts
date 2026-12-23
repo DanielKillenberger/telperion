@@ -21,8 +21,8 @@ import {
 } from "telperion";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
-import { eyeColours, instanceColours, woodColours, type Rgb, type Variation } from "./colour";
-import { KIND, lightTree, shadeOf } from "./light";
+import { eyeColours, instanceColours, lifted, woodColours, type Rgb, type Variation } from "./colour";
+import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
 
 type Rows = Family["material"];
 /** A moving tree's solver and what its materials read of it. */
@@ -138,7 +138,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
   if (!output.surface && !output.foliage) {
     throw Error("Tree output has neither a surface nor foliage: build it with { surface: true } or { foliage: true }");
   }
-  const m = family.material;
+  const m = applied(family);
   const variation = rows(m);
   const parts: Mesh[] = [], materials: { dispose(): void }[] = [];
   const moving: Moving | undefined = output.motion && {
@@ -165,7 +165,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     const { positions, indices, leaves, reference, mask } = output.foliage;
     const cut = mask && { map: outline(mask, positions.length / 3), alphaTest: 0.5 };
     if (cut) materials.push(cut.map);
-    const base: Rgb = [m.leafFrontRed, m.leafFrontGreen, m.leafFrontBlue];
+    const base = rgb(m, "leafFront");
     parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }), base, variation));
     shaded(parts.at(-1)!, KIND.leaf, leaves, output.foliage.skyVisibility);
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
@@ -173,10 +173,11 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
   }
   if (output.organ) {
     const { positions, indices, leaves, reference, coords } = output.organ;
-    const base: Rgb = [m.bloomFrontRed, m.bloomFrontGreen, m.bloomFrontBlue];
+    if (coords.length * 3 !== positions.length * 2) throw Error(`The flowers' mesh is malformed: ${coords.length} coordinates for ${positions.length} position floats`);
+    const base = lifted(rgb(m, "bloomFront"));
     parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf, vertexColors: true }), base, variation));
     shaded(parts.at(-1)!, KIND.flower, leaves, output.organ.skyVisibility);
-    parts.at(-1)!.geometry.setAttribute("color", new BufferAttribute(eyeColours(coords, base, [m.bloomEyeRed, m.bloomEyeGreen, m.bloomEyeBlue], m.bloomEyeShare), 3));
+    parts.at(-1)!.geometry.setAttribute("color", new BufferAttribute(eyeColours(coords, base, rgb(m, "bloomEye"), m.bloomEyeShare), 3));
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (moving) {
@@ -231,13 +232,8 @@ function shaded(mesh: Mesh, kind: number, leaves: Uint32Array, sky: Uint8Array):
 /** Every row the adapter reads, each a finite number, and the variation among them. */
 function rows(m: Rows): Variation {
   const read: (keyof Rows)[] = [
-    "barkRed", "barkGreen", "barkBlue", "barkRoughness", "cuticleGloss",
-    "matureRed", "matureGreen", "matureBlue", "shootRed", "shootGreen", "shootBlue",
-    "leafBackRed", "leafBackGreen", "leafBackBlue", "bloomBackRed", "bloomBackGreen", "bloomBackBlue",
-    "bloomEyeRed", "bloomEyeGreen", "bloomEyeBlue", "bloomEyeShare",
-    "transmissionRed", "transmissionGreen", "transmissionBlue", "transmissionStrength", "thickness", "diffuseTransmission", "leafReflectance", "leafSheen",
+    ...PARTS.flatMap(channels), "barkRoughness", "cuticleGloss", "bloomEyeShare", "transmissionStrength", "thickness", "diffuseTransmission", "leafReflectance", "leafSheen",
     "skyOcclusionStrength", "interiorDarkening", "crownShade", "lightWrap",
-    "leafFrontRed", "leafFrontGreen", "leafFrontBlue", "bloomFrontRed", "bloomFrontGreen", "bloomFrontBlue",
     "hueRangeLow", "hueRangeHigh", "brightnessRangeLow", "brightnessRangeHigh",
   ];
   for (const row of read) {
@@ -258,7 +254,7 @@ function wood(chunk: SurfaceChunk, k: number, material: Material, m: Rows): Mesh
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(chunk.positions, 3));
   geometry.setAttribute("normal", new BufferAttribute(decodeNormals(chunk.normals), 3));
-  const colours = woodColours(chunk.barkAges, [m.barkRed, m.barkGreen, m.barkBlue], [m.matureRed, m.matureGreen, m.matureBlue], [m.shootRed, m.shootGreen, m.shootBlue]);
+  const colours = woodColours(chunk.barkAges, rgb(m, "bark"), rgb(m, "mature"), rgb(m, "shoot"));
   geometry.setAttribute("color", new BufferAttribute(colours, 3, true));
   geometry.setAttribute("aShade", shadeOf(vertices, KIND.wood, chunk.skyVisibility, BufferAttribute));
   // WebGL2 always reads 0xffff in a 16-bit index buffer as a primitive

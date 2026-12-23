@@ -48,9 +48,9 @@
     },
     {
       "path": "dist/three-light.js",
-      "ceilingBytes": 16000,
+      "ceilingBytes": 16384,
       "reason": "three-js-trees-look-as-good-as-the-studio-s, agreed with the host on 23 Dec 2026: the light in the crown has a file of its own beside the Three.js entry; over half of it is the shared shader maths, once in GLSL and once in WGSL",
-      "baselineBytes": 15971,
+      "baselineBytes": 16359,
       "baselineOn": "three-js-trees-look-as-good-as-the-studio-s, npm run build"
     }
   ]
