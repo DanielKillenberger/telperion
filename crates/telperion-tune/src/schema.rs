@@ -93,7 +93,7 @@ fn metrics() -> Value {
             "mean": {"type": "object", "additionalProperties": {"type": ["number", "null"]},
                 "description": "Each metric's mean over the seeds; crown_profile.0 to .9 are the crown's width in ten height bands as shares of the tree's height."},
             "spread": {"type": "object", "description": "Each metric's lowest and highest seed."},
-            "seeds": {"type": "object", "description": "Seed to the species metrics of that specimen."},
+            "seeds": {"type": "object", "description": "Seed to the species metrics of that specimen, and `geometry`, a digest of its shape."},
             "targets": {"type": "object", "additionalProperties": target},
             "distance": {"type": "number", "description": "The largest target distance."},
             "met": {"type": "boolean", "description": "Whether every target is inside its range."},

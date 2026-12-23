@@ -3,7 +3,7 @@ name: Tests
 # A push or pull request that touches only flow bookkeeping, documentation or
 # markdown starts no run. The paths listed after the exclusions are test inputs
 # that live under those trees: the species profiles and the benchmark protocol
-# and the parameter reference the core tests read.
+# and the parameter reference the core tests read, and the tree check's rubric.
 #
 # Every run also builds the package once, tests that tarball and uploads it.
 # A green run on master is what release.yml publishes from; this workflow
@@ -20,6 +20,7 @@ on:
       - '.flow/evidence/fn34/profiles.json'
       - '.flow/evidence/fn19/protocol.json'
       - 'docs/parameters.md'
+      - 'scripts/tree-check/rubric.md'
   pull_request:
     paths:
       - '**'
@@ -30,6 +31,7 @@ on:
       - '.flow/evidence/fn34/profiles.json'
       - '.flow/evidence/fn19/protocol.json'
       - 'docs/parameters.md'
+      - 'scripts/tree-check/rubric.md'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -219,6 +221,8 @@ jobs:
         run: |
           python3 -m py_compile scripts/fetch-swissalti3d.py
           python3 -m unittest -v scripts/test_fetch_swissalti3d.py
+      - name: Test the tree check
+        run: python3 scripts/tree-check/test_tree_check.py
 
   # Reached whatever the crate jobs did; a crate's receipt is written only
   # when its jobs succeeded and it had none, so a red crate saves nothing.
