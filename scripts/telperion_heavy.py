@@ -70,15 +70,14 @@ class Desk:
         """The running jobs' scopes, the older script's included; None when systemd fails."""
         found = {}
         text = output("systemctl", "--user", "show", "telperion-heavy-*", "-p",
-                      "Id,MemoryMax,MemoryCurrent,ControlGroup,ActiveEnterTimestampMonotonic")
+                      "Id,MemoryMax,MemoryCurrent,ControlGroup")
         if text is None:
             return None
         for block in text.split("\n\n"):
             row = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
             if row.get("MemoryMax", "").isdigit() and row.get("MemoryCurrent", "").isdigit():
                 found[row["Id"]] = {"max": int(row["MemoryMax"]), "now": int(row["MemoryCurrent"]),
-                                    "group": Path("/sys/fs/cgroup" + row.get("ControlGroup", "")),
-                                    "begun": int(row.get("ActiveEnterTimestampMonotonic", 0)) / 1e6}
+                                    "group": Path("/sys/fs/cgroup" + row.get("ControlGroup", ""))}
         return found
 
     def card(self):
@@ -278,8 +277,8 @@ def ignore_signals():
 def keeper(unit):
     """Ends a card job's scope when this process does, killed or not, and holds the lock till then.
 
-    A process of its own, forked while the lock is held. Returns its pid and the
-    pipe whose closing tells it to go on.
+    A process of its own, forked while the lock is held. Returns its pid and a pipe:
+    a byte says that the scope is there, and closing it that the job is over.
     """
     told, end = os.pipe()
     pid = os.fork()
@@ -290,15 +289,23 @@ def keeper(unit):
         os.setsid()  # a kill of the job's process group leaves it
         ignore_signals()
         os.close(end)
-        os.read(told, 1)
-        end_scope(unit)
+        if os.read(told, 1):
+            os.read(told, 1)
+            end_scope(unit)
+        else:  # killed while the job started: its scope may still come
+            for _ in range(100):
+                if end_scope(unit):
+                    break
+                time.sleep(0.1)
     finally:
         os._exit(0)
 
 
 def end_scope(unit):
-    """TERM to every process left in the scope, KILL after KILL_AFTER seconds."""
-    subprocess.run(["systemctl", "--user", "stop", unit], stderr=subprocess.DEVNULL)
+    """TERM to every process left in the scope, KILL after KILL_AFTER seconds. False without one."""
+    stopped = output("systemctl", "--user", "stop", unit) is not None
+    output("systemctl", "--user", "reset-failed", unit)  # one ended by its limit stays listed
+    return stopped
 
 
 class Run:
@@ -307,8 +314,7 @@ class Run:
     def __init__(self, desk, files, options, command):
         self.desk, self.files, self.command = desk, files, command
         self.threads = options.threads
-        self.limit = options.minutes * MINUTE if options.card else None
-        self.held = self.keeper = self.child = self.begun = self.scope = self.peak = None
+        self.held = self.keeper = self.child = self.scope = self.peak = None
         self.starting, self.stopped = False, None
         self.uses = []
         self.job = {
@@ -373,6 +379,10 @@ class Run:
         card, taken = None, False
         if any(job["card"] for job in waiting):
             card, self.held = self.desk.card(), lock(self.files.card)
+            if card and self.job["card"] and card["total"] < (self.job["vram"] + 1) * 1024:
+                # It would wait for ever, and hold the others up once it is the oldest.
+                say(f"error: {self.job['vram']} GB of video memory asked, more than the card can free")
+                raise SystemExit(2)
             taken = not self.held or any(job["card"] for job in jobs if job["state"] == "running")
         free = room(self.desk, scopes)
         why = refusal(waiting, self.job["pid"], free, card, taken, self.desk.now())
@@ -397,30 +407,32 @@ class Run:
         for name in ("RAYON_NUM_THREADS", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS"):
             env[name] = str(self.threads)
         if job["card"]:
-            rules.append(f"RuntimeMaxSec={self.limit}")
+            rules.append(f"RuntimeMaxSec={job['minutes'] * MINUTE}")
             env["TELPERION_CARD"] = "1"  # tells ue-visual-qa.sh not to take the lock again
             self.keeper = keeper(job["unit"])
         self.starting = True  # a signal now waits until the scope can be ended
         # The command goes through as written: systemd-run would fill in ${X} and $$ itself.
         # No standard input, as before: codex and others wait on an open one.
         self.child = subprocess.Popen(
-            ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--expand-environment=no",
-             f"--unit={job['unit']}", *(part for rule in rules for part in ("-p", rule)),
+            ["systemd-run", "--user", "--scope", "--quiet", "--expand-environment=no",
+             # Uncollected, a scope ended by its time limit stays to say so.
+             *([] if job["card"] else ["--collect"]), f"--unit={job['unit']}",
+             *(part for rule in rules for part in ("-p", rule)),
              "nice", "-n", "10", *self.command],
             env=env, stdin=subprocess.DEVNULL)
         # The next job may look once this one's memory counts.
         while not self.scope and self.child.poll() is None:
             time.sleep(0.05)
             self.scope = (self.desk.scopes() or {}).get(job["unit"])
-        # systemd's own start of the scope, which its time limit counts from.
-        self.begun = self.scope and self.scope["begun"] or time.monotonic()
+        if self.keeper:
+            os.write(self.keeper[1], b"1")
         self.starting = False
         if self.stopped:
             self.stop(self.stopped, None)
 
     def follow(self):
         """Waits for the command; its exit code, or LIMIT_EXIT at the time limit."""
-        sample = 1
+        begun, sample = time.monotonic(), 1
         while True:
             self.read_peak()
             try:
@@ -428,12 +440,13 @@ class Run:
                 break
             except subprocess.TimeoutExpired:
                 pass
-            if self.job["card"] and time.monotonic() - self.begun >= sample:
+            if self.job["card"] and time.monotonic() - begun >= sample:
                 sample += SAMPLE
                 card = self.desk.card()
                 if card and card["use"] is not None:
                     self.uses.append(card["use"])
-        self.job["limit"] = bool(self.limit) and time.monotonic() - self.begun >= self.limit
+        result = output("systemctl", "--user", "show", self.job["unit"], "-p", "Result")
+        self.job["limit"] = result == "Result=timeout\n"
         code = code if code >= 0 else 128 - code
         if self.job["limit"]:
             minutes = self.job["minutes"]
@@ -624,13 +637,10 @@ def main(argv, desk=None, files=None):
     if argv == ["watch"]:
         return watch(desk, files)
     parser, options, command = parse(argv, files)
-    # Each of these would wait for ever, and hold the others up once it is the oldest.
+    # It would wait for ever, and hold the others up once it is the oldest.
     most = desk.memory()[0] / GB - RESERVE
     if options.mem > most:
         parser.error(f"{options.mem} GB asked; the desk has {most:.0f} for jobs")
-    card = options.gpu and desk.card()
-    if card and card["total"] < (options.gpu + 1) * 1024:
-        parser.error(f"{options.gpu} GB of video memory asked; the card has {card['total'] / 1024:.0f}")
     if options.card and os.environ.get("TELPERION_CARD"):
         parser.error("this command already runs inside a --card job; run it directly")
     return Run(desk, files, options, command)()

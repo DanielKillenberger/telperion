@@ -165,6 +165,8 @@ class CommandLine(OwnState):
             self.assertEqual((options.card, command), (False, other))
 
     def test_what_is_refused(self):
+        for each in heavy.SIGNALS:
+            self.addCleanup(signal.signal, each, signal.getsignal(each))
         for argv in (["8", "--card", "--minutes", "31", "--", "x"], ["8", "--minutes", "5", "--", "x"],
                      ["8", "--card"], ["0", "--", "x"], ["61", "--", "x"],
                      ["8", "--gpu", "10", "--", "x"]):
@@ -310,6 +312,19 @@ class RealScope(OwnState):
         self.assertIsNone(heavy.lock(self.files.card), "a direct user of the lock still waits")
         self.assertTrue(eventually(lambda: heavy.lock(self.files.card)))
         self.assertIsNone(heavy.born(pid))
+
+    def test_a_queue_process_killed_while_it_starts_its_job_leaves_nothing(self):
+        child = self.started(f"echo $$ > {self.at}/pids; exec sleep 60", delay=1)
+        self.assertTrue(eventually(lambda: any(
+            '"running"' in ticket.read_text() for ticket in self.files.jobs.glob("*.json"))))
+        time.sleep(0.3)
+        child.kill()
+        child.wait()
+        time.sleep(0.3)
+        self.assertIsNone(heavy.lock(self.files.card), "kept until the late scope has ended")
+        self.assertTrue(eventually(lambda: heavy.lock(self.files.card), 15))
+        for pid in (self.at / "pids").read_text().split() if (self.at / "pids").exists() else []:
+            self.assertIsNone(heavy.born(int(pid)))
 
     def test_a_queue_process_told_to_end_while_it_starts_its_job_leaves_nothing(self):
         child = self.started(f"echo $$ > {self.at}/pids; exec sleep 60", delay=1)
