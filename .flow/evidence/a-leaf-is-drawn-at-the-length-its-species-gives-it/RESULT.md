@@ -1,6 +1,6 @@
 # Result: leaves are drawn at the length their species sets
 
-23 Dec 2026. Before is master at 705bbb494, after is this branch at the commit that answers review round 2, where its own code last changed. 188 trees were grown on both: the 12 presets and 176 library species from `species/two-hundred`, one seed each.
+23 Dec 2026. Before is master at 705bbb494, after is this branch at the commit that answers review round 3, where its own code last changed. 188 trees were grown on both: the 12 presets and 176 library species from `species/two-hundred`, one seed each.
 
 "Length" is the median drawn leaf over `element.length`, by the repaired `foliage_length_m`, with the spring scale taken out. 1.00 is right.
 
@@ -171,7 +171,7 @@ With the smooth-turning branch (#339) at 4bec51cd9 merged in, cover from 45 degr
 
 - `a_shoot_of_needles_carries_the_share_it_is_placed_by`: a cut needle shoot has the needles its placement counts on. Written after the first fix for the review had cost yew 14 % of its leaf area.
 - `a_short_twig_carries_leaves_of_the_set_length` (R7): fails on dc0fdc6eb with 0.097 of the set length, passes here.
-- `share_tests.rs`: every preset keeps its whole shoot, and leaves and length change by degree as a parameter moves. It follows broad leaves, needles and scales from no twig to the first that bears a whole shoot.
+- `share_tests.rs`: every preset keeps its whole shoot, and leaves and length change by degree as a parameter moves. It follows broad leaves, needles and scales from no twig to the first that bears a whole shoot. The first leaf, or pair of them, keeps its length on the shortest shoot.
 - Stills of all 12 presets and 13 library species, whole and close up. I looked at each pair and saw no floating shoot and no broken leaf. The sheets show ce98bb2aa. Scots pine was drawn again at 3902ef4ba and juniper at the last code change, and both look the same; single needles sit a little differently.
 
 | Sheet | Shows |
