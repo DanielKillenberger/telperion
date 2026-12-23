@@ -214,6 +214,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             steps,
             clock,
             detail,
+            bark_ages: true,
             ..Default::default()
         },
     )?;
@@ -282,9 +283,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .flat_map(|p| [p.x as f32, p.y as f32, p.z as f32])
             .collect();
         out.organ_indices = organ.element.indices;
-        if !organ.instances.development.is_empty() {
-            out.organ_coords = organ.element.coords;
-        }
+        out.organ_coords = organ.element.coords;
         out.organ = Some(organ.instances);
     }
     if moves {

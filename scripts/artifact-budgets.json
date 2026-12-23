@@ -7,7 +7,7 @@
     {
       "path": "dist/telperion.wasm",
       "ceilingBytes": 2000000,
-      "reason": "owner, 2026-12-23: a wide alarm; the 5 percent growth check per pull request is what holds size, so that ordinary features no longer need an owner decision",
+      "reason": "owner, 2026-12-23: a wide ceiling, the 5 percent growth check doing the watching; before it, owner, 2026-12-22: raised from 1,338,000 for the pine, push, bark and flower-colour fixes, with 591 bytes left after #316; the module is about 410 KB as a compressed download",
       "baselineBytes": 1273894,
       "baselineOn": "fn-366 ef7acb165, npm run build"
     },
@@ -41,10 +41,17 @@
     },
     {
       "path": "dist/three.js",
-      "ceilingBytes": 16000,
-      "reason": "public-wind-and-contact-solver, 13 Dec 2026: the owner ships the Three.js adapter as telperion/three with three and telperion left as imports, so the entry stays tiny; the builder held it at the other entry scripts' 16,000, over the measured 12,538 bytes. The owner confirms or sets it",
+      "ceilingBytes": 40000,
+      "reason": "owner, 2026-12-23: a wide ceiling, the 5 percent growth check doing the watching; public-wind-and-contact-solver, 13 Dec 2026: the owner ships the Three.js adapter as telperion/three with three and telperion left as imports, so the entry stays tiny; the builder held it at the other entry scripts' 16,000, over the measured 12,538 bytes, until the owner set this one",
       "baselineBytes": 12538,
       "baselineOn": "public-wind-and-contact-solver, npm run build"
+    },
+    {
+      "path": "dist/three-light.js",
+      "ceilingBytes": 40000,
+      "reason": "owner, 23 Dec 2026: a ceiling is a wide alarm; the 5 percent growth share per PR is what holds the size. The light in the crown has a file of its own beside the Three.js entry; over half of it is the shared shader maths, once in GLSL and once in WGSL",
+      "baselineBytes": 20077,
+      "baselineOn": "three-js-trees-look-as-good-as-the-studio-s, npm run build"
     }
   ]
 }

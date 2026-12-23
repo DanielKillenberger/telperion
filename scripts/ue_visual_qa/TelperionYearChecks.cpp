@@ -7,6 +7,7 @@
 #include "Engine/StaticMesh.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/CoreMisc.h"
 #include "StaticMeshResources.h"
 #include "UObject/StrongObjectPtr.h"
 #include "TelperionCoords.h"
@@ -99,22 +100,6 @@ namespace
             Notched += Damage.cut_depth > 0.0f && !Damage.severed ? 1 : 0;
         }
         return Notched;
-    }
-
-    /** `Params` with one row of its family moved, found by the two documents that differ in it alone. */
-    TArray<float> With(TArray<float> Params, const char* Group, const char* Name, float Value)
-    {
-        TArray<float> Was = Params, Now = Params;
-        auto Read = [&](TArray<float>& Out, float At)
-        {
-            const FString Json = FString::Printf(TEXT("{\"%hs\":{\"%hs\":%g}}"), Group, Name, At);
-            return telperion_params_from_json(TCHAR_TO_UTF8(*Json), Out.GetData(), Out.Num(), nullptr, nullptr) == TELPERION_OK;
-        };
-        for (int32 i = 0; Read(Was, 0.5f * Value) && Read(Now, Value) && i < Params.Num(); ++i)
-        {
-            Params[i] = Was[i] != Now[i] && !FMath::IsNaN(Now[i]) ? Now[i] : Params[i];
-        }
-        return Params;
     }
 
     struct FYearChecks
@@ -244,6 +229,111 @@ namespace
             Stage.Clear();
         }
 
+        /** Years built before they are shown are the ones StepYears builds, each shown in its turn. */
+        void Ahead() const
+        {
+            constexpr int32 Years = 12, Held = 3;
+            // From before the first bloom, so the flowers' own mesh changes on the way.
+            FYearChecks Young = *this;
+            Young.Specimen.Age = 4;
+            UTelperionTreeComponent& Tree = Young.Plant();
+            UTelperionTreeComponent& Twin = Young.Plant();
+            Tree.GrowthYearsAhead = Held;
+            int32 Right = 0, Flowers = 0;
+            const UStaticMesh* Worn = nullptr;
+            for (int32 Year = 1; Year <= Years; ++Year)
+            {
+                Twin.StepYears(1);
+                BuildAhead(Tree, FMath::Min(Held, Years - Year + 1) - (Year > 1 ? FMath::Min(Held, Years - Year + 2) - 1 : 0));
+                const bool bShown = Tree.CommitGrowthBuild(true) && Tree.IsGrowthBuildRunning() == (Year < Years);
+                Right += bShown && DrawnCrc(Tree) == DrawnCrc(Twin) && SameCrown(Tree, Twin) ? 1 : 0;
+                const UStaticMesh* Now = Tree.GetFlowerInstancesComponent()->GetStaticMesh();
+                Flowers += Now != Worn ? 1 : 0;
+                Worn = Now;
+            }
+            Stage.Check(Right == Years && Flowers > 0, FString::Printf(
+                TEXT("%d of %d years built ahead are the ones StepYears builds, over %d flower meshes"), Right, Years, Flowers));
+
+            UTelperionTreeComponent& Skipping = Plant();
+            Skipping.GrowthYearsAhead = 2;
+            BuildAhead(Skipping, 2);
+            Stage.Check(!Skipping.StepGrowthYearAsync(1), TEXT("  no more years are built than asked for"));
+            UTelperionTreeComponent& Jumping = Plant();
+            Skipping.MinWoodRadiusMeters = Jumping.MinWoodRadiusMeters = 0.02f;
+            Skipping.CommitGrowthBuild(true);
+            Jumping.StepYears(2);
+            Same(Skipping, Jumping, TEXT("  drawn another way meanwhile, the newest is built again"));
+            Stage.Clear();
+            AheadOfNothing();
+            AheadOfTheLast();
+        }
+
+        /** The first years of a session with nothing on screen yet are shown one by one as well. */
+        void AheadOfNothing() const
+        {
+            constexpr int32 Years = 3;
+            auto Empty = [this](UTelperionTreeComponent& Tree)
+            {
+                Tree.bAutoGenerateOnBeginPlay = false;
+                Tree.bEnableIntraYearGrowthTransition = bAnimated;
+                Tree.GrowthYearsAhead = Years;
+            };
+            UTelperionTreeComponent& Tree = *Stage.Plant(Specimen, Empty);
+            UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, Empty);
+            Tree.InitializeEmptySession(Specimen.Species, Specimen.Seed, 30);
+            Twin.InitializeEmptySession(Specimen.Species, Specimen.Seed, 30);
+            BuildAhead(Tree, Years);
+            int32 Right = 0;
+            for (int32 Year = 1; Year <= Years; ++Year)
+            {
+                Twin.StepYears(1);
+                Right += Tree.CommitGrowthBuild(true) && DrawnCrc(Tree) == DrawnCrc(Twin) ? 1 : 0;
+            }
+            Stage.Check(Right == Years, FString::Printf(TEXT("  %d of %d years built before the first is shown"), Right, Years));
+            Stage.Clear();
+        }
+
+        /** A year past the session's last fails, and the one before it is not lost with it. */
+        void AheadOfTheLast() const
+        {
+            auto Last = [this](UTelperionTreeComponent& Tree)
+            {
+                Tree.bEnableIntraYearGrowthTransition = bAnimated;
+                Tree.MaxAgeYears = Specimen.Age + 1;
+                Tree.GrowthYearsAhead = 2;
+            };
+            UTelperionTreeComponent& Tree = *Stage.Plant(Specimen, Last);
+            UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, Last);
+            // The year that fails is asked for as a quick one, the last that stands is not.
+            BuildAhead(Tree, 1);
+            // The engine ends a run that logged an error as a failed one; this error is expected.
+            FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogTelperion off"), *GLog);
+            BuildAhead(Tree, 1, true);
+            Tree.MinWoodRadiusMeters = Twin.MinWoodRadiusMeters = 0.02f;
+            const bool bShown = Tree.CommitGrowthBuild(true);
+            FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogTelperion log"), *GLog);
+            Twin.StepYears(1);
+            Same(Tree, Twin, bShown ? TEXT("  past the last year, the last is shown") : TEXT("  past the last year, no year is shown"));
+            Stage.Clear();
+        }
+
+        /** Starts `Years` more, each as soon as the one before it is built. */
+        static void BuildAhead(UTelperionTreeComponent& Tree, int32 Years, bool bFast = false)
+        {
+            const double Until = FPlatformTime::Seconds() + 60.0;
+            while (Years > 0 && FPlatformTime::Seconds() < Until)
+            {
+                Years -= Tree.StepGrowthYearAsync(1, bFast) ? 1 : 0;
+                FPlatformProcess::Sleep(0.001f);
+            }
+        }
+
+        static bool SameCrown(const UTelperionTreeComponent& Tree, const UTelperionTreeComponent& Twin)
+        {
+            TelperionCrownSummary A{}, B{};
+            return Tree.GetCrownSummary(A) && Twin.GetCrownSummary(B) && FMemory::Memcmp(&A, &B, sizeof(A)) == 0;
+        }
+
         void Neighbours() const
         {
             TArray<TelperionObstacle> Beside;
@@ -285,7 +375,7 @@ namespace
         void Retune() const
         {
             UTelperionTreeComponent& Tree = Building(TEXT("the petals are cupped"));
-            const TArray<float> Cupped = With(Tree.GetCurrentParameters(), "bloom", "petalCup", 0.3f);
+            const TArray<float> Cupped = TelperionParamsWith(Tree.GetCurrentParameters(), "bloom", "petalCup", 0.3f);
             Stage.Check(Cupped != Tree.GetCurrentParameters() && Tree.SetParameters(Cupped), TEXT("  the tree is replaced"));
             UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, [](UTelperionTreeComponent& Fresh) { Fresh.bAutoGenerateOnBeginPlay = false; });
             Twin.SetParameters(Cupped);
@@ -385,6 +475,7 @@ void CheckYearBuilds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Spec
         Checks.Rebuild();
         Checks.Season();
         Checks.SecondStep();
+        Checks.Ahead();
         Checks.Neighbours();
         Checks.Replace();
         Checks.Retune();

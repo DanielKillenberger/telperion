@@ -6,7 +6,7 @@ A procedural tree generator with seeded specimens and named species presets. One
 
 | | Install | What it draws |
 |---|---|---|
-| **JavaScript** | `npm install telperion` gives you 0.5.0. This page describes `master`, which becomes 1.0. | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or later) with simpler materials than Tree Studio and Unreal: no bark relief, leaf veins or light through leaves. Leaves keep their lobes and teeth. |
+| **JavaScript** | `npm install telperion` gives you 0.5.0. This page describes `master`, which becomes 1.0. | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or later) with simpler materials than Tree Studio and Unreal: no bark relief or leaf veins. Leaves keep their lobes and teeth. |
 | **Unreal Engine 5.9**, beta, Linux only | Not in 0.5.0. [Build it from this repository](docs/unreal-plugin.md) for now; 1.0 brings a ready-made zip. | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
 
 Coming from 0.5.0? Saved families will need a small change, and seeds grow different trees: [move to 1.0](docs/migration-1.0.md).
@@ -30,6 +30,8 @@ For low shrubs, `/traits/form/heightScale` accepts values down to 0.25 m. This c
 On a branching tree with `/canopy/rosetteFronds`, raise `/canopy/branchRosette` from zero toward one to let vigorous branch tips bear crowns and dead-leaf skirts. Retained leaf bases follow the same tips even when living fronds are absent. The branches grow as before.
 
 To grow a twice-divided leaf, set `/canopy/leafletCount` to at least 2 and `/canopy/rachisLength` above zero. Raise `/canopy/pinnaContinuation` from 0 to 1. Each leaflet narrows along its midrib and carries two ranks of smaller blades called pinnules. Try the [compound leaf settings](docs/pipeline.md#compound-leaves) in Tree Studio.
+
+To grow a fan palm's leaf, one pleated blade split into fingers toward its edge, gather the leaflets with `/canopy/leafletFanSpread` and raise `/canopy/leafletJoin` from 0: at 0.5 the segments stay joined for half their length ([joined segments](docs/pipeline.md#joined-segments)).
 
 Increase `/traits/roots/adventitiousRooting` from zero to let roots start on trunks and branches. Higher `aerialPersistence` lets them emerge farther above the soil and on spreading limbs. Raise `rootGravitropism` for hanging curtains or lower it for outward arches. Young roots stay thin until they reach the ground, then thicken into props. The three settings work even when the surface root plate is zero.
 
@@ -403,6 +405,12 @@ maturity, so the old wood at the base peels and the young stem does not. All
 fourteen default to zero and are footprint-faded to their means, and at zero
 a document renders exactly as it did before they existed.
 
+`barkMoss` (0-1) is how readily moss grows on this bark where the plant lives: 0
+is none (a dry, sunny site, or bark that sheds), 0.5 a light green foot, 1 a
+thick cover (a damp, shaded site). A family that does not state it has 0.5. Moss
+keeps to the lower trunk and thickens on its shaded side, on upward faces and in
+the valleys between roots.
+
 Foliage selection compacts each level in placement-index order. Equal-depth
 leaf samples therefore resolve consistently when the same frame is redrawn.
 
@@ -424,7 +432,7 @@ node scripts/scenic-cut.mjs --out .flow/evidence/fn25/scenic.mp4
 
 `scripts/scenic-cut.mjs` cuts a whole-tree sequence and a leaf sequence, both already on disk, into the one clip: a half-second crossfade from the first into the second, a light grade of contrast, warmth and a soft vignette, and one ffmpeg encode to 1920 by 1080 H.264 at 24 frames a second. It writes `scenic.json` beside the clip naming every input, the grade and the exact invocation, and it re-reads the finished file rather than assuming it. It renders nothing itself, refuses a sequence it cannot find by naming the path, and on a machine with no `ffmpeg` says so in one line and leaves the sequences standing.
 
-`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run test:three` draws a moving tree through `@telperion/three` in the same Chromium, on its software WebGL 2, and holds the GPU's bend to `deformPoint` (`tests/browser/three-motion.mjs`); the same job runs it. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter.
+`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run test:three` draws a moving tree through `@telperion/three` in the same Chromium, on its software WebGL 2, and holds the GPU's bend to `deformPoint` (`tests/browser/three-motion.mjs`), then checks that a tree merged into one mesh is lit like the tree it came from (`tests/browser/three-light.mjs`); the same job runs it. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter.
 
 ## Measurements and limits
 

@@ -16,7 +16,9 @@ struct FTelperionElementSource
     /** The share of a blade's card its outline covers. */
     float AlphaCoverage = 1.0f;
     bool bSheathed = false;
-    /** How far the material carries a pedicel past the flower, in the element's cm. */
+    /** An open flower's stalk, in cm. */
+    float PedicelCm = 0.0f;
+    /** The farthest any flower's stalk stands from its base, in that flower's own scale: a bud on a full stalk reaches far. */
     float StalkReachCm = 0.0f;
 
     /** Covers all the mesh is built from: equal keys mean equal meshes, whatever tree asks. */
@@ -24,6 +26,8 @@ struct FTelperionElementSource
     float RadiusM() const;
 };
 
+/** The farthest any vertex of an element stands from its base. */
+double ElementReachCm(const TelperionElementView& View);
 /** The core's own levels, and for a masked broadleaf the blade quads past them. */
 TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source);
 FTelperionMeshDraft DraftElement(const FTelperionElementSource& Source, const TArray<FTelperionMeshLod>& Lods);

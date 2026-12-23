@@ -9,7 +9,7 @@
 use crate::{
     math::{Transcendental, Vec3},
     mesh,
-    surface::Curve,
+    surface::{BarkAges, Curve},
     Error, Result,
 };
 
@@ -71,8 +71,9 @@ pub struct StepWood {
     /// Four snorm8 a vertex, the last unused.
     pub normals: Vec<i8>,
     pub indices: Vec<u32>,
-    /// The radius the wood itself has at each vertex, in metres.
-    pub radii: Vec<f32>,
+    /// Two unorm8 a vertex, its shares of mature bark and of young shoot,
+    /// read at the radius the tree's own wood has there (`BarkAges::codes`).
+    pub bark_ages: Vec<u8>,
     pub sky_visibility: Vec<u8>,
 }
 
@@ -101,6 +102,7 @@ pub(super) fn build(
     curve: &Curve,
     leaves: Option<(&crate::foliage::Element, &crate::foliage::Instances)>,
     organ: Option<&mesh::Foliage>,
+    ages: BarkAges,
     request: StepsRequest,
 ) -> Result<Vec<Step>> {
     if !request.finest.is_finite() || request.finest < 0.0 {
@@ -108,7 +110,7 @@ pub(super) fn build(
     }
     let flowers = organ.map(|o| (&o.element, &o.instances));
     let crowns = [leaves, flowers].map(|c| c.and_then(|(e, i)| Crown::new(e, i)));
-    let tree = Tree::new(curve, crowns)?;
+    let tree = Tree::new(curve, crowns, ages)?;
     let mut size = SIZE;
     while size * 2.0 <= tree.across * COARSEST {
         size *= 2.0;
@@ -128,6 +130,7 @@ pub(super) fn build(
 struct Tree<'a> {
     curve: &'a Curve,
     crowns: [Option<Crown<'a>>; 2],
+    ages: BarkAges,
     /// Its longest side in metres.
     across: f64,
     empty: Cover,
@@ -137,7 +140,7 @@ struct Tree<'a> {
 }
 
 impl<'a> Tree<'a> {
-    fn new(curve: &'a Curve, crowns: [Option<Crown<'a>>; 2]) -> Result<Self> {
+    fn new(curve: &'a Curve, crowns: [Option<Crown<'a>>; 2], ages: BarkAges) -> Result<Self> {
         let wood = curve.bounds().map(|b| [b.min, b.max]);
         let leaves = crowns.iter().flatten().flat_map(Crown::middles);
         let (low, high) = boxes::extent(wood.into_iter().flatten().chain(leaves));
@@ -156,6 +159,7 @@ impl<'a> Tree<'a> {
         Ok(Self {
             curve,
             crowns,
+            ages,
             across: sides.x.max(sides.y).max(sides.z),
             empty,
             bare,
@@ -194,7 +198,7 @@ impl<'a> Tree<'a> {
         let step = Step {
             error: size,
             foliage,
-            wood: wood.mesh(twigs),
+            wood: wood.mesh(twigs, self.ages),
         };
         (step, fine)
     }

@@ -78,8 +78,9 @@ fn sample_profile(size: f32, long: f32, furrow: f32, smooth: bool, shape: f32) -
         .replace("LONG", &format!("{long:?}"))
         .replace("FURROW", &format!("{furrow:?}"));
     let source = format!(
-        "{}\n{}",
+        "{}\n{}\n{}",
         telperion_materials::wgsl::MATERIAL_MATH,
+        telperion_materials::wgsl::CROWN_LIGHT,
         include_str!("../src/shaders/common.wgsl").replace(
             "@group(0) @binding(0) var<uniform> u: Uniforms;",
             "var<private> u: Uniforms;",

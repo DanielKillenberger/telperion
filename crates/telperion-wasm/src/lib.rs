@@ -235,7 +235,8 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
             (poses.as_ptr().cast(), poses.len() * motion::POSE_FLOATS)
         }),
         34 => o.motion.as_ref().map_or(EMPTY, |m| of(&m.links)),
-        // Per-vertex organ kinds and one RGBA8 development word per placement.
+        // Two f32 a vertex of the flowers' element, its coords; and one RGBA8
+        // development word per placement.
         35 => of(&o.organ_coords),
         36 => o.organ.as_ref().map_or(EMPTY, |i| of(&i.development)),
         // Beside slot 15: the leaf's outline, one byte of alpha a texel of a
@@ -245,6 +246,10 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
         // and half-width, and one u32 a run, one past its last station.
         38 => of(&o.roots),
         39 => of(&o.root_ends),
+        // The share of the sky each leaf and each floret sees, one byte a
+        // placement; empty where the tree's light was not kept.
+        40 => of(&o.instances.sky_visibility),
+        41 => o.organ.as_ref().map_or(EMPTY, |i| of(&i.sky_visibility)),
         _ => EMPTY,
     }
 }
@@ -260,7 +265,8 @@ pub extern "C" fn buffer_len(n: u32) -> usize {
 /// One field of wood chunk `chunk`, as bytes: 0 its positions, three f32 a
 /// vertex; 1 its normals, two i16 a vertex, octahedral; 2 its indices, u16
 /// local to the chunk; 3 the limb of each vertex, one u32, where the tree was
-/// built with motion. The metadata's `surfaceChunks` counts the chunks; any
+/// built with motion; 4 the share of the sky each vertex sees, one u8; 5 its
+/// shares of mature bark and of young shoot, two u8. The metadata's `surfaceChunks` counts the chunks; any
 /// other chunk or field is empty.
 fn chunk_field(o: &Output, chunk: u32, field: u32) -> (*const u8, usize) {
     if field == 3 {
@@ -275,6 +281,8 @@ fn chunk_field(o: &Output, chunk: u32, field: u32) -> (*const u8, usize) {
         (Some(c), 0) => (c.positions.as_ptr().cast(), c.positions.len()),
         (Some(c), 1) => (c.normals.as_ptr().cast(), c.normals.len()),
         (Some(c), 2) => (c.indices.as_ptr().cast(), c.indices.len()),
+        (Some(c), 4) => (c.sky_visibility.as_ptr(), c.sky_visibility.len()),
+        (Some(c), 5) => (c.ages.as_ptr(), c.ages.len()),
         _ => (std::ptr::null(), 0),
     }
 }
@@ -290,8 +298,8 @@ pub extern "C" fn chunk_len(chunk: u32, field: u32) -> usize {
 /// One field of step `step`: of its foliage 0 the positions, three f32 a
 /// vertex, 1 the normals, four i8, 2 the indices, u32, 3 the coords, two f32,
 /// 4 the placement each vertex stands for, u32, and 5 the share of the sky it
-/// sees, u8; of its wood 6 to 8 as 0 to 2, 9 the radius of the wood itself,
-/// f32, and 10 as 5. The metadata's `steps` counts the steps; any other step
+/// sees, u8; of its wood 6 to 8 as 0 to 2, 9 the bark's ages, two u8 a
+/// vertex, and 10 as 5. The metadata's `steps` counts the steps; any other step
 /// or field is empty.
 fn step_field(o: &Output, step: u32, field: u32) -> (*const u8, usize) {
     fn of<T>(v: &[T]) -> (*const u8, usize) {
@@ -311,7 +319,7 @@ fn step_field(o: &Output, step: u32, field: u32) -> (*const u8, usize) {
         6 => of(&w.positions),
         7 => of(&w.normals),
         8 => of(&w.indices),
-        9 => of(&w.radii),
+        9 => of(&w.bark_ages),
         10 => of(&w.sky_visibility),
         _ => EMPTY,
     }

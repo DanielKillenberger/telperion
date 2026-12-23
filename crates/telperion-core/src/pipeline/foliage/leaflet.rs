@@ -339,6 +339,11 @@ fn spine(index: usize, p: &CanopyParams) -> Option<(f64, f64)> {
     borne.then(|| (p.acanthophyll_length, p.acanthophyll_pitch.to_radians()))
 }
 
+/// Whether the rows bear leaflet `index` as a spine.
+pub(super) fn borne_as_spine(index: usize, p: &CanopyParams) -> bool {
+    spine(index, p).is_some()
+}
+
 /// A leaf's frame after its draws, side, axis and face, and its scale, its
 /// face turned toward `sky` before them (`leaf_frame`): the
 /// scatter turns the whole frame by up to `scatter` degrees about a random

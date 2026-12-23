@@ -47,7 +47,7 @@ fn strays(g: &Grown) -> Vec<Strays> {
     let flowers = g.organ.as_ref().map(|o| (&o.element, &o.instances));
     let leaves = g.leaves.as_ref().map(|(e, i)| (e, i));
     let crowns = || [leaves, flowers].map(|c| c.and_then(|(e, i)| Crown::new(e, i)));
-    let tree = Tree::new(&g.curve, crowns()).unwrap();
+    let tree = Tree::new(&g.curve, crowns(), BarkAges::default()).unwrap();
     let sides = [0.0, 0.5].map(|turn| {
         let mut full = tree.empty.turned(turn);
         let empty = full.clone();
@@ -151,7 +151,14 @@ fn every_step_keeps_the_height_the_outline_and_the_cover() {
         holds(name, &g);
         // The same crown without its leaves and flowers: its twigs alone.
         (g.leaves, g.organ) = (None, None);
-        g.steps = build(&g.curve, None, None, StepsRequest::default()).unwrap();
+        g.steps = build(
+            &g.curve,
+            None,
+            None,
+            BarkAges::default(),
+            StepsRequest::default(),
+        )
+        .unwrap();
         holds(&format!("{name}, bare"), &g);
     }
 }
@@ -167,11 +174,11 @@ fn a_step_is_whole_and_says_what_each_vertex_is() {
     }
     for step in &g.steps {
         let (f, w) = (&step.foliage, &step.wood);
-        let (n, m) = (f.placements.len(), w.radii.len());
+        let (n, m) = (f.placements.len(), w.sky_visibility.len());
         assert_eq!([f.positions.len(), f.normals.len()], [3 * n, 4 * n]);
         assert_eq!([f.coords.len(), f.sky_visibility.len()], [2 * n, n]);
         assert_eq!([w.positions.len(), w.normals.len()], [3 * m, 4 * m]);
-        assert_eq!(w.sky_visibility.len(), m);
+        assert_eq!(w.bark_ages.len(), 2 * m);
         assert!(f.indices.iter().all(|&i| (i as usize) < n));
         assert!(w.indices.iter().all(|&i| (i as usize) < m));
         for v in 0..n {

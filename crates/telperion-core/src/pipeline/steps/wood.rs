@@ -5,7 +5,7 @@
 use super::{boxes::boxes, cover::Cover, StepWood};
 use crate::{
     math::{Transcendental, Vec3},
-    surface::{Curve, CurvePoint},
+    surface::{BarkAges, Curve, CurvePoint},
 };
 use std::f64::consts::PI;
 
@@ -104,7 +104,7 @@ impl<'a> Wood<'a> {
         }
     }
 
-    pub(super) fn mesh(&self, wide: f64) -> StepWood {
+    pub(super) fn mesh(&self, wide: f64, ages: BarkAges) -> StepWood {
         let mut out = StepWood::default();
         for (run, r) in self.curve.runs.iter().enumerate() {
             let points = &self.curve.run_points(r)[..thick(self.curve, run, self.thin)];
@@ -112,22 +112,22 @@ impl<'a> Wood<'a> {
                 continue;
             }
             let sides = sides(r.largest_radius, self.stray);
-            let first = out.radii.len();
+            let first = out.sky_visibility.len();
             for k in simpler(points, self.stray) {
                 let p = &points[k];
                 let sky = f64::from(p.sky_visibility);
                 ring(&mut out, p.centre, [p.normal, p.binormal], p.radius, sides);
-                shade(&mut out, p.radius, sky, sides);
+                shade(&mut out, ages.codes(p.radius, p.centre.y), sky, sides);
             }
             strip(&mut out, first, sides);
         }
         for s in &self.sticks {
             let side = (s.ends[1] - s.ends[0]).normalized().perpendicular();
             let other = (s.ends[1] - s.ends[0]).normalized().cross(side);
-            let first = out.radii.len();
+            let first = out.sky_visibility.len();
             for end in s.ends {
                 ring(&mut out, end, [side, other], s.half * wide, 3);
-                shade(&mut out, s.radius, s.sky, 3);
+                shade(&mut out, ages.codes(s.radius, end.y), s.sky, 3);
             }
             strip(&mut out, first, 3);
         }
@@ -249,16 +249,16 @@ fn ring(out: &mut StepWood, centre: Vec3, across: [Vec3; 2], radius: f64, sides:
     }
 }
 
-fn shade(out: &mut StepWood, radius: f64, sky: f64, count: usize) {
-    let filled = out.radii.len() + count;
-    out.radii.resize(filled, radius as f32);
+fn shade(out: &mut StepWood, ages: [u8; 2], sky: f64, count: usize) {
+    let filled = out.sky_visibility.len() + count;
+    out.bark_ages.extend(ages.iter().cycle().take(2 * count));
     out.sky_visibility
         .resize(filled, (sky * 255.0).round() as u8);
 }
 
 /// Joins the rings from vertex `first` on, each to the next.
 fn strip(out: &mut StepWood, first: usize, sides: usize) {
-    for at in first..out.radii.len() - sides {
+    for at in first..out.sky_visibility.len() - sides {
         let k = (at - first) % sides;
         let next = if k + 1 == sides {
             at + 1 - sides

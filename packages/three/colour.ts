@@ -39,6 +39,17 @@ export function placementColour(index: number, base: Rgb, v: Variation): [number
   return [unit(r * brightness), unit(g * brightness), unit(b * brightness)];
 }
 
+/** Three unorm16 a wood vertex: the family's bark turned toward its mature
+ * bark and its young shoot by the vertex's own two shares (`barkAges`). */
+export function woodColours(ages: Uint8Array, bark: Rgb, mature: Rgb, shoot: Rgb): Uint16Array {
+  const out = new Uint16Array(ages.length / 2 * 3);
+  for (let i = 0; i < out.length; i++) {
+    const c = i % 3, k = (i - c) / 3 * 2;
+    out[i] = 65535 * unit(mix(mix(bark[c], mature[c], ages[k] / 255), shoot[c], ages[k + 1] / 255));
+  }
+  return out;
+}
+
 /** Three linear floats a placement, `placementColour`'s. */
 export function instanceColours(count: number, base: Rgb, v: Variation): Float32Array {
   const out = new Float32Array(count * 3);

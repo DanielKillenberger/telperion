@@ -72,6 +72,9 @@ pub struct Request {
     /// Optional upper bound on CPU wood radial tessellation (`radial_segments`)
     /// applied after curve tracing so the scaffold and colliders stay exact.
     pub wood_radial_cap: Option<u32>,
+    /// Each wood vertex's shares of mature bark and young shoot
+    /// (`SurfaceChunk::ages`), for a consumer that colours the wood itself.
+    pub bark_ages: bool,
     /// Emit every floret at full unscaled vigour alongside its canonical opening
     /// draw (`Instances::opening_draws`) so a GPU shader can evaluate the seasonal
     /// bloom window once without dropping staggered florets or double-scaling.
@@ -93,6 +96,7 @@ impl Default for Request {
             clock,
             detail: Detail::FULL,
             wood_radial_cap: None,
+            bark_ages: false,
             full_bloom_phenology: false,
         }
     }
