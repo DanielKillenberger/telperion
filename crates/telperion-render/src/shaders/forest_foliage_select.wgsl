@@ -24,7 +24,7 @@ struct FoliageSelectConfig {
 struct ForestTreeGpu {
     pos_yaw: vec4<f32>,
     sin_cos_mat_h: vec4<f32>,
-    box_min_radius: vec4<f32>,
+    box_min_overlap: vec4<f32>,
     box_ext_prefix: vec4<f32>,
     crown_min_valid: vec4<f32>,
     crown_max_phase: vec4<f32>,
@@ -138,7 +138,7 @@ fn cluster_words(c: ClusterNodeGpu) -> vec3<u32> {
 }
 
 fn cluster_pos(c: ClusterNodeGpu, tree: ForestTreeGpu) -> vec3<f32> {
-    return leaf_position(cluster_words(c), tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
+    return leaf_position(cluster_words(c), tree.box_min_overlap.xyz, tree.box_ext_prefix.xyz);
 }
 
 fn cluster_scale(c: ClusterNodeGpu) -> f32 {
@@ -219,7 +219,7 @@ fn classify(
         let detail = (job.tree_id & 0x80000000u) != 0u;
         var tree = trees[min(job.tree_id & 0x7fffffffu, cfg.counts_b.y - 1u)];
         if (!detail) {
-            tree.box_min_radius = vec4f(tree.base_min_scale.xyz, tree.box_min_radius.w);
+            tree.box_min_overlap = vec4f(tree.base_min_scale.xyz, tree.box_min_overlap.w);
             tree.box_ext_prefix = vec4f(tree.base_ext_scale.xyz, tree.box_ext_prefix.w);
         }
         let node_level = job.level_flags & 3u;
@@ -306,7 +306,7 @@ fn classify(
                 let base = (job.node_base + local_idx) * LEAF_WORDS;
                 let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
                 let own_scale = leaf_scale(words);
-                let own_pos = leaf_position(words, tree.box_min_radius.xyz, tree.box_ext_prefix.xyz);
+                let own_pos = leaf_position(words, tree.box_min_overlap.xyz, tree.box_ext_prefix.xyz);
                 geom_scale = own_scale;
                 if (has_l1 && split_t < 1.0) {
                     local_seat = mix(p_pos, own_pos, split_t);

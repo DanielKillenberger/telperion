@@ -207,6 +207,7 @@ fn write_instances(w: &mut Writer, f: &Foliage) -> Result<()> {
     w.vec3(inst.reference.extent);
     w.len(inst.thinned)?;
     w.f32(inst.source_prefix);
+    w.f32(inst.overlap);
     w.len(inst.leaves.len())?;
     for leaf in &inst.leaves {
         w.u32(leaf[0]);
@@ -226,6 +227,7 @@ fn read_foliage(r: &mut Reader<'_>) -> Result<Foliage> {
     };
     let thinned = r.u32()? as usize;
     let source_prefix = r.f32()?;
+    let overlap = r.f32()?;
     let n_leaves = r.count(12)?;
     let mut leaves = Vec::with_capacity(n_leaves);
     for _ in 0..n_leaves {
@@ -243,6 +245,7 @@ fn read_foliage(r: &mut Reader<'_>) -> Result<Foliage> {
     instances.sky_visibility = sky_visibility;
     instances.thinned = thinned;
     instances.source_prefix = source_prefix;
+    instances.overlap = overlap;
 
     Ok(Foliage { element, instances })
 }

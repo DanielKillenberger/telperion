@@ -6,7 +6,7 @@
 struct ForestTreeGpu {
     pos_yaw: vec4<f32>,
     sin_cos_mat_h: vec4<f32>,
-    box_min_radius: vec4<f32>,
+    box_min_overlap: vec4<f32>,
     box_ext_prefix: vec4<f32>,
     crown_min_valid: vec4<f32>,
     crown_max_phase: vec4<f32>,
@@ -199,7 +199,7 @@ fn vertex(
         chir_bit = select(0u, 1u, vary_ch(leaf_key, 5u).x < 0.5);
     }
 
-    let box_min = select(tree.base_min_scale.xyz, tree.box_min_radius.xyz, detail);
+    let box_min = select(tree.base_min_scale.xyz, tree.box_min_overlap.xyz, detail);
     let box_ext = select(tree.base_ext_scale.xyz, tree.box_ext_prefix.xyz, detail);
     let own_seat = leaf_position(words, box_min, box_ext);
     let own_quat = leaf_quat(words.x);

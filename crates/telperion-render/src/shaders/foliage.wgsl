@@ -161,7 +161,7 @@ fn placement_scale(words: vec3<u32>, at: vec3f) -> f32 {
     if (u.stalk.x > 0.0) { return 1.0; }
     let kept = placement_kept(at, u.leaf_box_min.w * leaf_scale(words));
     return leaf_emerge_ratio_scale(clamp(u.leaf_box_extent.w, 1e-4, 1.0), kept,
-        leaf_draw_rank(words), u.plate_profile.y);
+        leaf_draw_rank(words), u.plate_profile.y, u.shadow_filter.w);
 }
 
 fn placement_tint(id: u32, words: vec3<u32>) -> f32 {

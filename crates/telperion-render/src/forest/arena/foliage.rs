@@ -57,7 +57,6 @@ pub(crate) struct ElementBucket {
     pub(crate) elem_normal: [f32; 3],
     pub(crate) caster_shape: [f32; 4],
     pub(crate) band_shares: BandShares,
-    pub(crate) leaf_radius: f32,
     staging: Option<BucketStaging>,
     gpu: Option<BucketGpu>,
 }
@@ -155,15 +154,6 @@ impl ElementBucket {
             .map_or(0..element.indices.len() as u32, |l| l.indices.clone());
         let sphere = crate::select::frame::cull_sphere(element);
         let elem_normal = element_mean_normal(element);
-        // Origin-centered bounding radius (`max_v ||v||`) bounds off-center
-        // blades/sprays (e.g. extending `y = 0..1` -> `1.0 m` vs sphere radius `0.5 m`).
-        let leaf_radius = element
-            .positions
-            .iter()
-            .map(|p| (p.x * p.x + p.y * p.y + p.z * p.z).sqrt() as f32)
-            .filter(|r| r.is_finite())
-            .fold(0.0_f32, f32::max)
-            .max(1e-4);
         Ok(Self {
             coarsest_tris: coarsest_range.len() as u32 / 3,
             coarsest_range,
@@ -174,7 +164,6 @@ impl ElementBucket {
             elem_normal,
             caster_shape: foliage::caster_shape(element),
             band_shares: BandShares::of(element),
-            leaf_radius,
             staging,
             gpu: None,
         })
@@ -294,6 +283,8 @@ pub(crate) struct PackedFoliage {
     pub(crate) total_count: u32,
     pub(crate) resident_share: f32,
     pub(crate) max_leaf_scale: f32,
+    /// `Instances::overlap` of the full crown.
+    pub(crate) overlap: f32,
 }
 
 impl PackedFoliage {
@@ -350,6 +341,7 @@ impl PackedFoliage {
                 (resident as f64 / full as f64).clamp(1e-4, 1.0) as f32
             },
             max_leaf_scale,
+            overlap: instances.overlap,
         }
     }
 }
@@ -1374,7 +1366,7 @@ mod tests {
     }
 
     #[test]
-    fn bucket_caches_element_band_shares_and_leaf_radius() {
+    fn bucket_caches_element_band_shares_and_bounds_off_center_leaves() {
         let element = executor::element(ElementParams::default()).expect("element");
         let limits = wgpu::Limits::default();
         let mut arena = FoliageArena::new(&limits);
@@ -1383,21 +1375,11 @@ mod tests {
         assert_eq!(b0, b1);
         let bucket = arena.bucket(b0).expect("interned bucket");
         assert_eq!(bucket.band_shares, BandShares::of(&element));
-        let expected_origin_r = element
-            .positions
-            .iter()
-            .map(|p| (p.x * p.x + p.y * p.y + p.z * p.z).sqrt() as f32)
-            .fold(0.0_f32, f32::max);
-        assert!(
-            (bucket.leaf_radius - expected_origin_r).abs() < 1e-6,
-            "leaf_radius {} != origin-centered bound {expected_origin_r}",
-            bucket.leaf_radius
-        );
         assert_eq!(bucket.levels.len(), element.levels.len().max(1));
 
         // Off-center blade extending y = 0..1: bounding sphere radius is 0.5,
-        // but tips reach 1.0 m from the placement origin so both bucket.leaf_radius
-        // and coincident unit-scale clusters must report >= 1.0 m.
+        // but tips reach 1.0 m from the placement origin so
+        // coincident unit-scale clusters must report >= 1.0 m.
         let blade = Element {
             positions: vec![
                 Vec3::new(-0.05, 0.0, 0.0),
@@ -1407,13 +1389,6 @@ mod tests {
             indices: vec![0, 1, 2],
             ..Element::default()
         };
-        let b_blade = arena.intern_element(&blade).unwrap();
-        let blade_bucket = arena.bucket(b_blade).unwrap();
-        assert!(
-            (blade_bucket.leaf_radius - 1.0).abs() < 1e-5,
-            "off-center y=0..1 blade leaf_radius must be 1.0, got {}",
-            blade_bucket.leaf_radius
-        );
         let span = arena.push_foliage(&make_foliage(blade, 4)).unwrap();
         let page = arena.page(span.page).unwrap();
         let l1 = page.clusters.cpu[span.clusters.l1_base as usize];

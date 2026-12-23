@@ -451,7 +451,7 @@ impl Renderer {
         self.scene.set_volumetric_sky(volumetric_sky);
         self.scene
             .set_leaf_reference(mesh.foliage.instances.reference);
-        self.scene.set_leaf(&mesh.foliage.element);
+        self.scene.set_leaf(&mesh.foliage);
         self.blade = blade;
         self.atlas.hero(&self.gpu, &self.scene.material, self.blade);
         self.scene.set_foliage_prefix(1.0);

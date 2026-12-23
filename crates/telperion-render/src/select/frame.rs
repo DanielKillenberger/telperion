@@ -34,6 +34,7 @@ pub struct Uniforms {
     /// by `leaf_kept` while `sphere.w` stays the true bounding sphere radius;
     /// `.y` carries the conservative frustum-only cull radius when form
     /// variation is active (`0.0` when dormant); `.zw` reserved.
+    /// `.z` is `Instances::overlap`.
     pub thin: [f32; 4],
 }
 
