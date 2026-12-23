@@ -69,8 +69,8 @@ FTelperionMeshDraft::FTelperionMeshDraft(const TArray<FTelperionMeshLod>& Lods, 
     for (int32 LodIdx = 0; LodIdx < NumLods; ++LodIdx)
     {
         FillLevel(RenderData->LODResources[LodIdx], Lods[LodIdx], Options);
-        RenderData->ScreenSize[LodIdx].Default = Lods[LodIdx].ScreenSize;
-        ScreenSizes.Add(Lods[LodIdx].ScreenSize);
+        ScreenSizes.Add(Lods[LodIdx].ScreenSize * Options.PadScale);
+        RenderData->ScreenSize[LodIdx].Default = ScreenSizes.Last();
     }
 
     if (Options.UnfoldedRadiusCm > 0.0f)

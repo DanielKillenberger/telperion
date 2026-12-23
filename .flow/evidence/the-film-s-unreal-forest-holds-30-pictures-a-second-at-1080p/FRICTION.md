@@ -1,0 +1,87 @@
+# Friction
+
+## 2026-12-23 10:02, waiting for the graphics card (R1 probe)
+
+Two orders of taking the shared machine lock each other out. One job ran
+`flock <card> telperion-heavy 8 ...`: it held the card and waited for memory. My probe and another
+session's Unreal ran `telperion-heavy 12 ... flock <card> ...`: each held 12 GB of reservation and
+waited for the card. Nobody could move. Cost: 4.5 minutes, and it would not have ended by itself.
+
+I withdrew my own run, which freed the other job. My runs now give the memory back when the card is
+not free within 20 seconds.
+
+What would remove it: one declared order for both locks, inside `telperion-heavy` itself (a `--gpu`
+job takes the card's lock only when the memory is there too).
+
+## 2026-12-23 11:08 and 11:19, probe runs killed at the memory cap (R1)
+
+Three Unreal runs ended at their 12 GB cap. Two drew many variants in one launch, and the memory
+grew with every variant that recreates the draw state. The third changed a read-only render setting,
+and 29 shader compilers started at once. Cost: about 25 minutes of card time.
+
+What would remove it: one frame per launch, which peaked at 9.2 GB, and four shader compilers. Both
+are in the local scripts now.
+
+## 2026-12-23 11:31, four card runs against a standing instruction
+
+The host had asked at 11:14 for no new card runs before the release. I read the inbox at 11:42, after
+four short runs. Cost: about 5 minutes of the release's card time. I now read the inbox before each run.
+
+## 2026-12-23 12:35, 28 minutes waiting for memory (R3)
+
+A one-minute bench asked for 12 GB and never got them: the load went from 15 to 116, and smaller jobs
+that ask later are let in first. My own wait loop hid the queue's messages, so I noticed late. It asks for
+10 GB now (it peaked at 8.7).
+
+What would remove it: `telperion-heavy` letting jobs in by age, so that small ones cannot pass a large
+one for ever.
+
+## 2026-12-23 13:55, two plugin check runs cut off unseen (R3)
+
+I had lowered every Unreal run to 10 GB so it would start sooner. The Years check needs more, was
+killed at the cap twice near its end, and my script printed only the passes up to there. Cost: two
+runs of 6 minutes, and one wrong count in a commit message that was not pushed yet. The script asks for
+13 GB now and says so when a run did not end.
+
+What would remove it: nothing in the repository. My own script threw the exit code away.
+
+## 2026-12-23 14:21, the Blossoms check held the card for 21 minutes
+
+It compared the vertices of 66,650 flowers with every other one in reach: 11 minutes for its first of
+five questions, on one thread, while four builders waited for the card. The host stopped it. The
+script also passed the lock on to services that outlive the editor.
+
+What would remove it: done in this change. The audit asks whether each stalk reaches the wood, the
+script ends a run after 10 minutes, and the lock stays with it.
+
+## 2026-12-23 14:38, a test that hangs on the new driver held the card for 11 minutes
+
+I reran five failed picture tests on the card without a time limit, and `concurrent_request` never ends
+on driver 620.85.02. Every card job of mine has a limit of 10 minutes now.
+
+## 2026-12-23 15:20, my checks held 8 to 12 GB while they waited for the card
+
+`ue-visual-qa.sh` compiles first and asks for the card afterwards, inside the memory it was given. Twice it
+stood there for 6 minutes while five other jobs waited for that memory. My runs now ask for both together
+(`telperion-heavy N --card`), which puts about two minutes of compiling into the turn on the card.
+
+What would remove it: compile in one job and check in the next, so neither waits with the other's share.
+
+## 2026-12-23 15:25, master's leaf material did not compile in Unreal
+
+#332 gave a shader function one more argument and left the cooked material as it was. Nothing without
+Unreal could notice, so the first run after taking master in showed plain leaves. It cost me one stopped
+run and a recook, about 20 minutes.
+
+What would remove it: done in this change. `cooked_materials.rs` holds the cooked materials' calls to the
+shaders' signatures, in CI and in a second.
+
+## 2026-12-23 16:15, a crash that was another checkout's object file
+
+Every checkout builds its Unreal checks in one folder under /tmp, one after the other. The sources were
+copied with their old times, so `TelperionMeshDraft.cpp`, compiled there for another checkout minutes
+before, counted as up to date in mine. Three checks crashed inside a structure of two different sizes. It
+cost about 40 minutes to find.
+
+What would remove it: done in this change. The copies carry the time of the copy, so all of them compile;
+27 of 28 already did.

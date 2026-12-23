@@ -486,13 +486,13 @@ Metres below the apex the frond insertions are spread down the axis. At zero eve
 
 ### `/canopy/leafletCount`
 
-Leaflets one placement carries along its rachis. One is the single blade every family drew. A fraction is split by a keyed draw at each placement (fn-277); a grown shoot's leaf, one element shared by every spray, takes the whole part.
+Leaflets one placement carries along its rachis. One is the single blade every family drew. A fraction is split by a keyed draw at each placement (fn-277); a grown shoot's leaf, one element shared by every spray, takes the whole part, and a frond whose leaflets stay joined (`leaflet_join`), one element too, one of the two whole numbers at the fraction's own area.
 
 - real, leaflets, [1, 256], default 1
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 20, as invalid input `leaflet count`
 - dormant: `rachisLength` zero
-- note: Leaflets group only above one and with `rachisLength` above zero. A grown shoot's leaf takes the count's whole part.
+- note: Leaflets group only above one and with `rachisLength` above zero. A grown shoot's leaf takes the count's whole part, and a frond whose segments stay joined (`leafletJoin`) one of the two whole numbers, sized to the count's area.
 - blend: linear on the logarithm; tuning: `leaflet_count` (leaflets along one frond's rachis), window its bounds (validated bound), steps 2 and 8
 
 ### `/canopy/rachisLength`
@@ -574,6 +574,16 @@ How strongly a compound leaflet continues to bear smaller blades along its midri
 - checked: Rosette site, rank 31, as invalid input `pinna continuation`
 - dormant: cards, fewer than two whole leaflets, no rachis, spines, mixed crowns or juvenile strips
 - blend: linear; tuning: `pinna_continuation` (how strongly each leaflet continues as a secondary rachis bearing pinnules), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/leafletJoin`
+
+How far neighbouring segments of a divided leaf stay joined, as a share of their length from the base. A palm's blade grows as one folded sheet and comes apart along its folds from the margin inward; this is the share that never does, so the published depth of the split is one less it: a blade "split about half its length" is 0.5, one divided three quarters of the way 0.25. Fan palms run from nearly free segments (Trachycarpus fortunei, 0.25) through 0.5 (Washingtonia) to about 0.67 (the centre of an adult W. robusta blade; Prigge and Gibson, UCLA). At zero every segment is its own blade. Above it a rosette's leaf is one placement of one closed surface, folded at every rib and seam as deep as the segment's own section; its light is still read segment by segment, and its whole blade keeps its shape in every view. Between 0 and 0.1 the margin's teeth and lobes fade out, and a frond made while the crown establishes is the mature blade drawn smaller, a simplification.
+
+- real, share, [0, 0.95], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 32, as invalid input `leaflet join`
+- dormant: cards, no leaflet grouping (`leafletCount` below two or `rachisLength` zero), mixed crowns (a rosette beside `cauline` leaves), or `pinnaContinuation` dividing the leaflets
+- blend: linear; tuning: `leaflet_join` (how far neighbouring segments of a divided leaf stay joined from the base; at zero each is its own blade), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/rachisWidth`
 

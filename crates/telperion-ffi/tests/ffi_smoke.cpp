@@ -11,7 +11,9 @@
 //   4. Clean destroy with zero crashes / UB
 
 #include "telperion.h"
+#include "../../../plugins/unreal/Telperion/Source/TelperionRuntime/Private/TelperionSilhouette.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -374,6 +376,32 @@ static void verify_ue5_wood_bitangent(const TelperionWoodView& wood) {
                   "UE5 wood bitangent handedness matches reflected Telperion bitangent");
         }
     }
+}
+
+// The plugin grows each coarser flower until it covers what the finest does, by these areas.
+static void verify_flower_area(const TelperionMesh* mesh, const TelperionElementView& flower) {
+    const float square[] = {-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0}, uv[] = {0, 0, 1, 0, 1, 1, 0, 1};
+    const uint32_t twice[] = {0, 1, 2, 0, 2, 3, 0, 1, 2, 0, 2, 3};
+    // A flat sheet covers half its area on average, however often it is laid.
+    CHECK(std::fabs(TelperionMeanSilhouette(square, uv, twice, 12u) - 2.0f) < 0.05f, "a sheet's mean silhouette");
+    TelperionElementLodView lods{};
+    CHECK(telperion_mesh_organ_element_lods(mesh, &lods) == TELPERION_OK, "the flower's levels");
+    std::vector<float> grown(flower.positions, flower.positions + 3 * flower.vertex_count);
+    float finest = 0.0f, least = 1.0f;
+    for (uint32_t l = 0u; l < lods.level_count && lods.levels[l].deviation_m < 1.0f; ++l) {
+        const uint32_t* indices = lods.indices + lods.levels[l].index_offset;
+        const uint32_t count = lods.levels[l].index_count;
+        const float covered = TelperionMeanSilhouette(flower.positions, flower.uvs, indices, count);
+        finest = l == 0u ? covered : finest;
+        least = std::min(least, covered / finest);
+        const float scale = std::sqrt(finest / covered);
+        for (size_t i = 0; i < grown.size(); ++i) grown[i] = flower.positions[i] * scale;
+        const float kept = TelperionMeanSilhouette(grown.data(), flower.uvs, indices, count) / finest;
+        CHECK(std::fabs(kept - 1.0f) < 0.02f, "a grown level covers what the finest does");
+    }
+    std::printf("      Flower: %.0f mm2 seen on average, %.0f %% of it at the coarsest level before it is grown\n",
+                finest * 1e6f, least * 100.0f);
+    CHECK(least < 0.9f, "the coarsest flower loses area, or this test proves nothing");
 }
 
 int main() {
@@ -884,6 +912,7 @@ int main() {
     verify_ue5_winding("cherry-organ", cherry_organ.vertex_count, cherry_organ.index_count, cherry_organ.positions,
                        cherry_organ.normals, cherry_organ.indices, true);
     verify_ue5_wood_bitangent(cherry_wood);
+    verify_flower_area(cherry_mesh, cherry_organ);
     std::printf("[4/7] UE5 Winding & Bitangent Handedness OK: oak wood/leaf + cherry wood/leaf/organ 100%% outward\n");
 
     // 5. Mature Age-40 Oak O(N_limbs) 5-Row GPU Pose-Table Pack Timing (< 0.5 ms/frame)
