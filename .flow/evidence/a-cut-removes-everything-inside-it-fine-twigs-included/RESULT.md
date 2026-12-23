@@ -24,7 +24,7 @@ A cut takes 3 to 13 passes. The largest tree tested is the spruce at 60 years, 4
 | Oak 80 y, same planes | 3 / 11 / 11 | 4 / 136 / 257 ms |
 | Cherry 26 y, same planes | 4 / 10 / 7 | 1 / 32 / 58 ms |
 
-Drawing that spruce once takes about 640 ms, the oak about 240 ms. A cut of limbs alone took 37 to 61 ms on the spruce. In the Studio the preview took 822 ms from click to result at 40 years.
+Drawing that spruce once takes about 640 ms, the oak about 240 ms. A cut of limbs alone took 37 to 61 ms on the spruce. In the Studio the preview took 818 ms from click to result at 40 years.
 
 ## The twig's key over ten years
 
@@ -46,7 +46,15 @@ The spruce's needles are not drawn by leaf area even when uncut, so the ratio sa
 
 Every limb found with no foliage left was itself a severed stub. After ten years at the .8 plane, 1 of 15 lives on the cherry and 2 of 11 on the oak, each through a sprout. Limbs that only lost some twigs: about 25% wake a sprout in the first year, and 84 to 100% are alive after ten.
 
+## Checks on the final code
+
+- `scripts/gate.py --full` at `c74d87b99`: 1,532 of 1,537 Rust tests pass. The package check, the core without geometry and the 783 TypeScript tests pass.
+- The five failures are render pixel tests: `bark_resolution`, `lobe_shade`, `petal_white`, `prefix_lod` and `thinning`. They fail on the base `7050f9883` on the same card with the same figures, they draw uncut trees, and CI skips them. They are left alone.
+- The C++ harness, `site:build` and `studio:export:verify` pass.
+- The Studio check was repeated after the review: preview 818 ms, flat crown, no page error.
+
 ## Limits
 
+- The processor time ratios of R6 and the two cherry pictures were taken before the review fixes.
 - The Studio check ran in headless Chromium, because the session browser has no WebGPU adapter.
 - The Unreal plugin was not run. The C interface it draws from was tested.
