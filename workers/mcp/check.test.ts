@@ -139,7 +139,7 @@ describe("file_engine_gap", () => {
     const { body } = github.issues[1];
     expect(body).toContain("<!-- engine-gap /canopy/petioleTwist -->");
     expect(body).toContain("https://telperion.killenberger.com/tree/european-beech?age=40");
-    expect(body).toContain("this tree is not published");
+    expect(body).toContain("no address is known for this tree");
     expect(body).toContain("`https://example.org/poplar`");
     expect(body).not.toContain("@owner");
     for (const secret of [created.sessionCode, created.hostToken]) expect(body).not.toContain(secret);
@@ -218,6 +218,15 @@ describe("file_engine_gap", () => {
     await use("revert_to_step", { step: 1 });
     await use("file_engine_gap", GAP);
     expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { published: "https://telperion.test/?tree=tree-1" } } });
+  });
+
+  it("gives no address for a library tree the page was not opened with", async () => {
+    const { use, log, host } = await bench();
+    const library = { name: "Copper oak", author: "ada", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} } };
+    await host.tools.apply({ ...host.tools.params(), library }, {});
+    host.link = () => "";
+    await use("file_engine_gap", GAP);
+    expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { base: "Copper oak", from: null, page: null } } });
   });
 
   it("takes mentions, links, references and markup apart", () => {

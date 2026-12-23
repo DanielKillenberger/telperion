@@ -352,9 +352,10 @@ export function GrowerDev() {
   }), [lookName, lookSpecies, lookExplicitSeed, onLookLoaded, onLookFailed]);
   const look = useLook(applyLook, lookConfig);
   // Scene examples and AI Fit history can replace the species without
-  // going through the picker. A URL restore may reuse an equivalent preset.
+  // going through the picker, and the address then belongs to another tree.
+  // A URL restore may reuse an equivalent preset.
   useLayoutEffect(() => {
-    if (!remote?.gift || remote.params.preset === edited.preset) return;
+    if (!remote || remote.params.preset === edited.preset) return;
     if (difference(remote.params.preset, edited.preset) === null) return;
     clearRemote();
   }, [remote, edited.preset, clearRemote]);

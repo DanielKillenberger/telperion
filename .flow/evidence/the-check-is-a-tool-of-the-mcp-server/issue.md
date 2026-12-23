@@ -6,7 +6,7 @@
 A flower cluster's axis bears flowers only. In many trees its side stalks are axes themselves: they fork once or more before they bear a flower, as in rowan, elder and mango.
 
 - **Tree:** Yoshino cherry (Prunus × yedoensis), 12 years, seed 42, 3.9 m high
-- **In the library:** no, this tree is not published
+- **In the library:** no address is known for this tree
 - **Fault (major):** each cluster is a brush of bare stalks from one point; a rowan's is a head of small groups on forking stalks. Named by the session that built the check, not by a judge.
 - **Judge:** not asked about this tree; the fault is named by the maker's AI client
 - **Open it:** https://telperion.killenberger.com/tree/yoshino-cherry/fit?age=12&seed=42

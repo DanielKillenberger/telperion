@@ -88,7 +88,7 @@ function evidence(gap: Gap, { subject, tries, judged }: Proof): string {
   const lines = [
     `- **Tree:** ${named}, ${subject.age} years, seed ${subject.seed}${subject.height_m ? `, ${subject.height_m} m high` : ""}`,
     `- **In the library:** ${subject.published ? address(subject.published) : subject.from ? `it comes from ${address(subject.from)}; its age, seed or values may differ`
-      : "no, this tree is not published"}`,
+      : "no address is known for this tree"}`,
     `- **Fault (${gap.severity}):** ${plain(gap.fault)}`,
     `- **Judge:** ${judged ? judged.map(plain).join("; ") : "not asked about this tree; the fault is named by the maker's AI client"}`,
   ];
