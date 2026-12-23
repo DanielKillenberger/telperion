@@ -56,10 +56,12 @@ Numbers and commands: `.flow/evidence/pushing-moves-branches-not-only-twigs/RESU
 - Builder: a push bends wood by the bending stiffness of its real taper and its species' own modulus. `NEWTONS` (400 a unit of push) sets the scale: a held push leans a thick bough about half a metre at its tip.
 - Builder: branches wake in the Studio only. The forest, the package, Three.js and Unreal read the solver's 384 limbs as a fixed list, so they keep it; their boughs get the pace and the stiffness.
 - Builder: a piece of wood shorter than five times its thickness does not bend as a beam, so a socket's stub gets no hinge of its own when a hand reaches it. Nor does a shoot up to 4 mm through that bears none: it bends as a twig of its branch.
+- Parent chat, 23 Dec 2026, approved stepping a moving tree after its picture instead of before: the first version halved the pine to 28 pictures a second under the hand. The bar it set, within 5 % of master in three alternating pairs, is met.
+- Builder: the brush pushes with a fixed force and does not grip, so a bough stops where its stiffness balances it, at 82 % of a 160 px drag on the spruce.
 
 ## Friction
 
-Six entries in `.flow/evidence/pushing-moves-branches-not-only-twigs/FRICTION.md`. Swept pieces read as branches: settled by the pine branch. The machine's queue: eased by smaller reservations. The command guard: a local setup matter. Joining that stiffened twigs: the joining is deleted. The inbox read late: a habit, no spec. The landscape benchmark's memory: a line for `docs/gpu-tests.md`, for the host.
+Seven entries in `.flow/evidence/pushing-moves-branches-not-only-twigs/FRICTION.md`. Swept pieces read as branches: settled by the pine branch. The machine's queue: eased by smaller reservations. The command guard: a local setup matter. Joining that stiffened twigs: the joining is deleted. The inbox read late: a habit, no spec. The landscape benchmark's memory: a line for `docs/gpu-tests.md`, for the host. The live proof counted frame callbacks and not pictures: a count of drawn pictures, for the host.
 
 ## Open Questions
 

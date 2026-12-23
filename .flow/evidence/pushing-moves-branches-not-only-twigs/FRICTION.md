@@ -23,3 +23,7 @@ Three messages waited in the inbox while a joining rule was tuned that the first
 ## 23 Dec 2026, 00:00-00:11: the landscape benchmark needs 5 GB
 
 `telperion-heavy 3` killed it twice on its own cap, then it waited for 5 GB. Cost: about 8 minutes. Would have removed it: its measured size in `docs/gpu-tests.md`.
+
+## 23 Dec 2026, 01:00-02:30: the live proof counted callbacks, not pictures
+
+Every live run reported a frame each 16.7 ms while the pine really drew 28 pictures a second, because the renderer skips a callback when the card is busy. The fall was found only because one median looked wrong, after the review had said SHIP. Cost: about 90 minutes, a second fix and a fourth review round. Would have removed it: a count of drawn pictures from the renderer, or a line in `docs/gpu-tests.md` that a frame callback is not a picture.

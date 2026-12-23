@@ -51,32 +51,50 @@ A branch woken in strong wind starts 17 mm at the mean from where it was drawn (
 
 ## Cost
 
-Solver step on this desk, native `ci` build, a brush held on the crown:
+In the Studio a brushed tree costs the page 1.3 to 4 ms a frame where master takes 0.6. Measured in the browser with the brush dragged to and fro for 4 s, then held, at 1280 x 900:
 
-| Species | Before | After, mean and worst | Rows after (384 before) |
-|---|---|---|---|
-| Norway spruce | 0.10 ms | 3.17, 6.10 ms | 4,520 |
-| Scots pine | 0.10 ms | 0.34, 0.48 ms | 416 |
-| Oregon white oak | 0.10 ms | 0.18, 0.28 ms | 512 |
-| European beech | 0.10 ms | 1.27, 2.11 ms | 1,859 |
-| Silver birch | 0.10 ms | 0.96, 1.58 ms | 1,528 |
+| Species | Limbs and woken branches, at most (384 before) | Script work a frame, dragging and held, median |
+|---|---|---|
+| Norway spruce | 3,382 | 3.4, 4.0 ms |
+| Scots pine | 2,556 | 2.5, 3.0 ms |
+| Oregon white oak | 1,169 | 1.3, 1.4 ms |
+| European beech | 1,421 | 1.2, 1.3 ms |
+| Silver birch | 1,177 | 1.3, 1.5 ms |
+
+A frame takes one step of the solver, or two when it lasts a little over a sixtieth of a second. Master does the same. How often is not measured.
+
+One step alone, native `ci` build, takes 0.10 ms before on each species. After, with the bench's own brush, the mean and worst are 3.17 and 6.10 ms on the spruce (4,520 rows), 0.34 and 0.48 on the pine (416), 0.18 and 0.28 on the oak (512), 1.27 and 2.11 on the beech (1,859), 0.96 and 1.58 on the birch (1,528). That brush stands elsewhere in the crown, so its rows differ from the browser's: on the pine it touched almost nothing, and its 0.34 ms says little about the Studio.
 
 A tree at rest or in wind steps as before (0.08 ms). The forest, the package's `TreeMotion`, Three.js and Unreal keep 384 limbs and their step.
 
-Live Studio on the final code (5bb000ce8, on master 7050f9883), headless Chromium on the RTX 3080, 1280 x 900, `Push branches` dragged and held. Main-thread work in a frame callback, the solver and the draw calls together:
+### Pictures a second
 
-| Species | 95th percentile, worst while dragging | Held, median |
-|---|---|---|
-| Norway spruce, before (d233ef532) | 1.3, 1.9 ms | 0.6 ms |
-| Norway spruce, after | 8.1, 8.3 ms | 3.2 ms |
-| Scots pine, after | 7.0, 8.0 ms | 2.4 ms |
-| Oregon white oak, after | 2.7, 4.1 ms | 1.2 ms |
-| European beech, after | 3.6, 3.8 ms | 1.2 ms |
-| Silver birch, after | 3.1, 4.0 ms | 1.3 ms |
+The renderer skips a frame while the last one is still on the card, so the page's frame callback, every 16.7 ms in every run, is not the rate of pictures. Pictures counted while the brush is dragged, and while it is held, master 7050f9883 and this branch in alternating pairs with the graphics lock held for the pair (RTX 3080, headless Chromium):
 
-The page's frame callback came every 16.7 ms, 16.8 at worst, in every run. That is not the rate of pictures: the renderer skips a callback while the last frame is still on the card. Pictures counted on the spruce, a brush dragged to and fro for 4 s and then held, master 7050f9883 and this branch one after the other:
+| | Master, dragging | Branch, dragging | Master, held | Branch, held |
+|---|---|---|---|---|
+| Norway spruce | 57.0, 57.8, 57.0 | 57.1, 57.0, 59.3 | 60.2, 60.2, 60.2 | 60.3, 59.6, 57.6 |
+| Scots pine | 48.3, 30.7, 39.8 | 50.5, 49.1, 45.9 | 58.9, 38.3, 45.7 | 58.7, 59.2, 46.2 |
 
-Being measured: matched pairs of both builds with nothing else on the card. First runs: on the spruce 57.8 and 56.9 a second before, 55.6 and 57.1 after, but 29 and 32 after when the card was slower. On the pine 46 before and 30 after. The card needs about 15 ms for a pine; the solver's extra 3 ms then takes the frame past 16.7 ms.
+The first version of this change failed here: on the pine 28.3, 28.3 and 28.2 against master's 55.8, 50.3 and 54.3. A pine keeps the card busy for about 15 ms on both builds, and the solver ran before the card got its picture, so its 3 ms made every second frame late. Now a tree in motion is drawn first and stepped while the card works. The poses are one picture older, 17 ms, against the 100 ms in which a bough follows the hand.
+
+A pine leaves this card about 2 ms of slack. A weaker card will still drop pictures on it, on master too, as master's own runs show when the desk was busy.
+
+Unchanged, checked by logging every pose sent to the card and every picture: the first touch steps before its picture; let go, and with the wind stopped, the last picture shows the exact rest pose; a gap of 3 s, as in a hidden tab, goes on without a jump; a tree changed under the hand starts from its own rest pose.
+
+### Tip against hand
+
+One spruce bough close up, the hand moving 160 px down in 1.5 s, then held (`raw/push.mp4`, tip followed in the recording):
+
+| Pixels moved | 0.5 s | 1.0 s | 1.5 s, hand stops | 3.0 s, held |
+|---|---|---|---|---|
+| Hand | 43 | 119 | 160 | 160 |
+| Tip, before | 16 | 65 | 118 | 186 |
+| Tip, after | 74 | 107 | 131 | 130 |
+
+The bough no longer trails the hand. It stops at 82 % of this drag because the brush pushes with a fixed force that fades with distance, and does not grip.
+
+### Layouts
 
 The phone layout (390 x 844, touch): `Push branches` chosen in the Motion sheet, then a finger dragged across a bough of the European beech it opens with. The bough bends and comes back. The other species were not pushed in that layout.
 
