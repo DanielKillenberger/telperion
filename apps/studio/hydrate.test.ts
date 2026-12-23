@@ -77,6 +77,12 @@ describe("hydrate", () => {
     }
   });
 
+  it("gives an older family's stalks the shoot's colour", () => {
+    const older = structuredClone(family);
+    for (const row of ["stalkRed", "stalkShare", "cupRed"]) Reflect.deleteProperty(older.material, row);
+    expect(hydrate(older).material).toMatchObject({ stalkRed: 0.24, stalkShare: 0, cupRed: 0.26 });
+  });
+
   it("refuses unknown children inside retired groups and non-object retired groups", () => {
     for (const [group, value] of [
       ["habit", { apicalDominance: 0.5, unrecognizedField: 1 }],

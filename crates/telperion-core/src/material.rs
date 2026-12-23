@@ -32,6 +32,18 @@ impl MaterialParams {
         }
         Ok(())
     }
+
+    /// The colours a flower's stalk and its cup are drawn in: young wood's,
+    /// turned toward their own by `stalk_share`.
+    #[must_use]
+    pub fn stalk_colours(&self) -> [[f64; 3]; 2] {
+        let shoot = [self.shoot_red, self.shoot_green, self.shoot_blue];
+        [
+            [self.stalk_red, self.stalk_green, self.stalk_blue],
+            [self.cup_red, self.cup_green, self.cup_blue],
+        ]
+        .map(|own| std::array::from_fn(|c| shoot[c] + (own[c] - shoot[c]) * self.stalk_share))
+    }
 }
 
 #[cfg(test)]

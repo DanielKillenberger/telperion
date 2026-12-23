@@ -1522,8 +1522,10 @@ void UTelperionTreeComponent::ApplyProceduralMaterialParameters()
                 const TelperionStalkParams& S = StalkParams;
                 MID->SetVectorParameterValue(TEXT("FlowerStalkParams"),
                     FLinearColor(S.rachis_m, S.droop, S.radius_m, S.pedicel_m));
-                MID->SetVectorParameterValue(TEXT("StalkShootColor"),
-                    FLinearColor(S.shoot_rgb[0], S.shoot_rgb[1], S.shoot_rgb[2], 1.0f));
+                MID->SetVectorParameterValue(TEXT("StalkColor"),
+                    FLinearColor(S.stalk_rgb[0], S.stalk_rgb[1], S.stalk_rgb[2], 1.0f));
+                MID->SetVectorParameterValue(TEXT("StalkCupColor"),
+                    FLinearColor(S.cup_rgb[0], S.cup_rgb[1], S.cup_rgb[2], 1.0f));
             }
         };
 

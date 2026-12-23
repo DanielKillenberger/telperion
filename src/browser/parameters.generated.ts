@@ -293,6 +293,20 @@ export interface Family {
     bloomEyeBlue: number;
     /** How far up each petal from its base the eye reaches, as a share of the petal's length. Zero is no eye: the petal and its stamens are the petal's colour. */
     bloomEyeShare: number;
+    /** The colour of a flower's stalk, and of the stalk several flowers share, a linear reflectance per channel on the petals' scale. A fruit hangs from the same stalk, so it keeps the colour. */
+    stalkRed: number;
+    /** The green channel of `stalk_red`. */
+    stalkGreen: number;
+    /** The blue channel of `stalk_red`. */
+    stalkBlue: number;
+    /** The colour of the cup a stalk widens to under its flower, the calyx, a linear reflectance per channel as `stalk_red` is. */
+    cupRed: number;
+    /** The green channel of `cup_red`. */
+    cupGreen: number;
+    /** The blue channel of `cup_red`. */
+    cupBlue: number;
+    /** How far a flower's stalk and its cup have turned from young wood's colour (`shoot_red`) to their own. At zero both are the shoot's. */
+    stalkShare: number;
     /** Individual differences in blade expansion and folding during growth. */
     leafFormVariation: number;
     /** Pigment variation with leaf maturation and exposure to open sky. */
@@ -1133,6 +1147,13 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/material/bloomEyeGreen", label: "bloom eye green", kind: "real", optional: false, meaning: "The green channel of `bloom_eye_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `bloomEyeShare` zero", reach: "mature", group: "flowers" },
   { path: "/material/bloomEyeBlue", label: "bloom eye blue", kind: "real", optional: false, meaning: "The blue channel of `bloom_eye_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `bloomEyeShare` zero", reach: "mature", group: "flowers" },
   { path: "/material/bloomEyeShare", label: "bloom eye share", kind: "real", optional: false, meaning: "How far up each petal from its base the eye reaches, as a share of the petal's length. Zero is no eye: the petal and its stamens are the petal's colour.", unit: "share of the petal", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
+  { path: "/material/stalkRed", label: "stalk red", kind: "real", optional: false, meaning: "The colour of a flower's stalk, and of the stalk several flowers share, a linear reflectance per channel on the petals' scale. A fruit hangs from the same stalk, so it keeps the colour.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stalkShare` zero", reach: "mature", group: "bark" },
+  { path: "/material/stalkGreen", label: "stalk green", kind: "real", optional: false, meaning: "The green channel of `stalk_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stalkShare` zero", reach: "mature", group: "bark" },
+  { path: "/material/stalkBlue", label: "stalk blue", kind: "real", optional: false, meaning: "The blue channel of `stalk_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stalkShare` zero", reach: "mature", group: "bark" },
+  { path: "/material/cupRed", label: "cup red", kind: "real", optional: false, meaning: "The colour of the cup a stalk widens to under its flower, the calyx, a linear reflectance per channel as `stalk_red` is.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stalkShare` zero", reach: "mature", group: "bark" },
+  { path: "/material/cupGreen", label: "cup green", kind: "real", optional: false, meaning: "The green channel of `cup_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stalkShare` zero", reach: "mature", group: "bark" },
+  { path: "/material/cupBlue", label: "cup blue", kind: "real", optional: false, meaning: "The blue channel of `cup_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stalkShare` zero", reach: "mature", group: "bark" },
+  { path: "/material/stalkShare", label: "stalk share", kind: "real", optional: false, meaning: "How far a flower's stalk and its cup have turned from young wood's colour (`shoot_red`) to their own. At zero both are the shoot's.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "bark" },
   { path: "/material/leafFormVariation", label: "leaf form variation", kind: "real", optional: false, meaning: "Individual differences in blade expansion and folding during growth.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
   { path: "/material/leafChromaVariation", label: "leaf chroma variation", kind: "real", optional: false, meaning: "Pigment variation with leaf maturation and exposure to open sky.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
   { path: "/material/hueRangeLow", label: "hue range low", kind: "real", optional: false, meaning: "The hue offsets one leaf may take, as a fraction of the colour circle.", unit: "-", low: -0.5, high: 0.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [-0.5, 0], step: 0.0025 } },
@@ -1452,5 +1473,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "a2bed4a8ab472a65";
+export const PARAMETERS_REVISION = "eb76cfa4399a6be2";
 export const CORE_VERSION = "0.1.0";

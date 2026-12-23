@@ -60,7 +60,7 @@ namespace
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
     constexpr float CurrentPathBBarkMaterialGraphVersion = 5.6f;
-    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.6f;
+    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.7f;
 
 #if WITH_EDITOR
     // The core drops a leaf when its senescence reaches 1 (foliage_pack.rs), and
@@ -165,6 +165,7 @@ namespace
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("SeasonLeafParams")), DummyCol)
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("SeasonFlowerParams")), DummyCol)
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("FlowerStalkParams")), DummyCol)
+            && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("StalkCupColor")), DummyCol)
             && Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("LimbPoseTexPrev")), DummyTex)
             && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("TwigSlotCount")), DummyScalar)
             && Mat->GetScalarParameterValue(FMaterialParameterInfo(TEXT("LiveCount")), DummyScalar);
@@ -1397,13 +1398,14 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float dry = smoothstep(0.42, 0.92, sen);\n"
         "float skyVis = saturate(SkyVisibility);\n"
         "if (flower && UV0.x < -0.5) {\n"
-        "    // A stalk is the shoot's young wood: matte, and no light through it.\n"
+        "    // A stalk and its cup are matte, and pass no light. The cup's rings come after\n"
+        "    // the stalk's nine, each named by six sides.\n"
         "    OutNormal = normalize(dot(PosedNormalWS, LeafView) < 0.0 ? -PosedNormalWS : PosedNormalWS);\n"
         "    OutSSS = float3(0.0, 0.0, 0.0);\n"
         "    OutRoughness = 0.9;\n"
         "    OutSpecular = 0.0;\n"
         "    OutAO = clamp(volumetric_sky_occlusion(skyVis, LeafBackColor.w, 1.75, 0.12), 0.12, 1.0);\n"
-        "    return StalkShootColor.rgb;\n"
+        "    return UV0.y > 53.5 ? StalkCupColor.rgb : StalkColor.rgb;\n"
         "}\n"
         "float4 through = LeafTransColor;\n"
         "if (!flower) through.rgb = leaf_season(through.rgb, LeafDeadColor.rgb, SkyVisibility, Phase.z, sen, max(-tint, 0.0));\n"
@@ -1531,8 +1533,10 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("LeafBackColor"), LeafBackColor, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafDeadColor"), LeafDeadColor, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafTransColor"), LeafTransColor, 5);
-    AddCustomIn(FoliagePbr, TEXT("StalkShootColor"),
-        AddVecParam(Mat, TEXT("StalkShootColor"), FLinearColor(0.1f, 0.08f, 0.04f, 0.0f)), 5);
+    AddCustomIn(FoliagePbr, TEXT("StalkColor"),
+        AddVecParam(Mat, TEXT("StalkColor"), FLinearColor(0.1f, 0.08f, 0.04f, 0.0f)), 5);
+    AddCustomIn(FoliagePbr, TEXT("StalkCupColor"),
+        AddVecParam(Mat, TEXT("StalkCupColor"), FLinearColor(0.1f, 0.08f, 0.04f, 0.0f)), 5);
     AddCustomIn(FoliagePbr, TEXT("LeafMarginColor"), LeafMarginColor, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafOpticsParams"), LeafOpticsParams, 5);
     AddCustomIn(FoliagePbr, TEXT("LeafOpticalExtra"), LeafOpticalExtra, 5);

@@ -53,7 +53,8 @@ struct Varying {
     @location(4) @interpolate(flat) mass: f32,
     // One where the placement is a withered leaf, drawn in the dead colour.
     @location(5) @interpolate(flat) withered: f32,
-    // One on a flower's stalk, drawn in the shoot's colour (fn-253).
+    // One on a flower's stalk and two on its cup, each in its own colour.
+    // A triangle takes its first corner's, which stands on its lower ring.
     @location(6) @interpolate(flat) stalk: f32,
     // Undisplaced unscaled element-mesh position (metres) for exact physical
     // curl Jacobian slopes across every element size and instance scale.
@@ -293,7 +294,7 @@ fn vertex(
     out.normal = facing;
     out.world = world.xyz;
     out.caster = world.xyz;
-    out.stalk = select(0.0, 1.0, stalk);
+    out.stalk = select(0.0, select(1.0, 2.0, ring > 8u), stalk);
     out.mesh_pos = expanded;
     // The signed side travels with the leaf in a rotated spray.
     // Shared coarse triangles can cross the midrib without erasing it.
@@ -588,14 +589,16 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
-    // A flower's stalk is the shoot's young wood (fn-253): its colour under
-    // the light the face reads, with nothing passed through or mirrored.
+    // A flower's stalk and its cup: their colour under the light the face
+    // reads, with nothing passed through or mirrored. The organ's block
+    // carries both in the wood's rows (`frame.rs`).
     if (in.stalk > 0.5) {
-        radiance = u.shoot.rgb * (shaded + direct);
+        let own = select(u.shoot.rgb, u.bark.rgb, in.stalk > 1.5);
+        radiance = own * (shaded + direct);
         // Young wood still catches diffuse sky between the fruit and its seat. // FRUIT
         let grain = fruit_noise(in.mesh_pos * 510.0, max(length(dpdx_m),length(dpdy_m)) * 510.0); // FRUIT
-        let value = max(u.shoot.r, max(u.shoot.g, u.shoot.b)); // FRUIT
-        let tint = mix(vec3f(0.14,0.082,0.04), u.shoot.rgb, smoothstep(0.06,0.14,value)); // FRUIT
+        let value = max(own.r, max(own.g, own.b)); // FRUIT
+        let tint = mix(vec3f(0.14,0.082,0.04), own, max(smoothstep(0.06,0.14,value), u.shoot.w)); // FRUIT
         let wood = tint * (1.0 + 0.65 * grain); // FRUIT
         let bounce = sky_mean * 0.56 + u.sun.rgb * max(sun.y, 0.0) * 0.055; // FRUIT
         radiance = wood * (max(shaded, bounce * vol_ambient) + direct); // FRUIT
