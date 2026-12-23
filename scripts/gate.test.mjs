@@ -38,7 +38,7 @@ echo "$(basename "$0") $*" >> "$root/calls.log"
 if [ "$1" = nextest ] && [ "$2" = run ]; then
   mkdir -p "$root/target/nextest/gate"
   {
-    echo '<testsuites>'
+    echo "<testsuites time=\\"$SECONDS_EACH\\">"
     prev=''
     for arg in "$@"; do
       if [ "$prev" = -p ]; then
@@ -57,6 +57,9 @@ if [ "$1" = nextest ] && [ "$2" = run ]; then
     echo '</testsuites>'
   } > "$root/target/nextest/gate/junit.xml"
 fi
+case "$LOSE_CARD $*" in
+  yes*a_graphics_card_answers*) grep -q slice: "$root/calls.log" && exit 100 ;;
+esac
 case "$*" in
   *"$STOP_ON"*) [ -n "$STOP_ON" ] && exit 3 ;;
 esac
@@ -107,6 +110,8 @@ function half(env = {}, ...args) {
       KILL_ON: '',
       STOP_ON: '',
       CANCEL_IN: '',
+      LOSE_CARD: '',
+      SECONDS_EACH: '1',
       ...env,
     },
   });
@@ -306,9 +311,9 @@ describe('the gate reruns only what a change can affect', () => {
   it('runs the device tests in parts, each a card job of its own', () => {
     const lines = half({}, '--device').log.trim().split('\n');
     const queue = lines.filter(l => l.startsWith('queued'));
-    // The build and listing, the question whether a card answers, 12 render parts and the pictures.
+    // The build and listing, whether a card answers, 12 render parts and the pictures, and the card again.
     expect(queue).toEqual(['queued 6 --threads 4', 'queued 2 --card --threads 4',
-      ...Array(13).fill('queued 7 --card --threads 4')]);
+      ...Array(13).fill('queued 7 --card --threads 4'), 'queued 2 --card --threads 4']);
     expect(gate().ran).toEqual(REST);
   });
 
@@ -350,10 +355,31 @@ describe('the gate reruns only what a change can affect', () => {
 
   it('runs no part and names them all when no card answers', () => {
     const run = gate({ FAIL_ON: 'a_graphics_card_answers' });
-    expect(run.status).toBe(2);
+    expect(run.status).toBe(1);
     expect(run.ran).toEqual(REST);
-    expect(run.stderr).toMatch(/no graphics card answered/);
+    expect(run.stderr).toMatch(/failed: the graphics card, which did not answer/);
     expect(run.stderr).toMatch(/did not run: rust-render-1-of-12, .*rust-tune-pictures/);
+  });
+
+  it('keeps no part of a run after which the card is gone, or that took too long', () => {
+    half();
+    const lost = half({ LOSE_CARD: 'yes' }, '--device');
+    expect(lost.status).toBe(1);
+    expect(lost.stderr).toMatch(/failed: the graphics card, which stopped answering/);
+    const slow = half({ SECONDS_EACH: '600' }, '--device');
+    expect(slow.status).toBe(1);
+    expect(slow.stderr).toMatch(/failed: the device parts' budget/);
+    expect(half({}, '--device').ran).toEqual(DEVICE);
+  });
+
+  it('draws nothing where there is no queue to ask for the card', () => {
+    rmSync(join(repo, 'fake', 'telperion-heavy'));
+    git('commit', '-qam', 'no queue');
+    const path = process.env.PATH.split(':').filter(dir => !existsSync(join(dir, 'telperion-heavy'))).join(':');
+    const run = half({ PATH: `${join(repo, 'fake')}:${path}` }, '--device');
+    expect(run.status).toBe(1);
+    expect(run.stderr).toMatch(/no telperion-heavy to queue/);
+    expect(run.ran).toEqual([]);
   });
 
   it('keeps the other half its receipts when one half runs --full', () => {

@@ -18,8 +18,9 @@ few minutes, each with a receipt of its own. `--device` runs them, and only
 them, and queues each part for memory and the card itself: it is started
 outside the queue, and other jobs get the card between two parts. The gate is
 green only when every suite and every part has its receipt: whatever has none
-is named, and the exit code is then 2 when nothing failed. Without a card that
-answers no part runs, and all are named: their tests would skip.
+is named, and the exit code is then 2 when nothing failed. A device test skips
+where no card answers, and passes: so the card is asked before the parts and
+again after them, and without an answer the gate fails and keeps no receipt.
 
 Budgets (host, fn-304 R4, ruled 2026-10-22): a test's own wall time is cut
 off at 120 s (the profile's slow-timeout) and its peak memory at 4 GiB
@@ -62,6 +63,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUDGETS = ".config/gate-budgets.toml"
 # 1.25 x the declared median (AGENTS.md), rounded up to the minute.
 TOTAL = 240
+# The same for the device parts together, each part's test run without its wait.
+DEVICE_TOTAL = 1980
 
 
 NEXTEST = "0.9.145"
@@ -421,27 +424,39 @@ def run_rust(suites: list[str], budgets: str, expected: dict[str, set[str]]) -> 
 
 
 def queued(argv: list[str], *asks: str) -> list[str]:
-    """`argv` as a job of the desk's queue, or as it is where there is none."""
-    return [QUEUE, *asks, "--threads", "4", "--", *argv] if shutil.which(QUEUE) else argv
+    """`argv` as a job of the desk's queue."""
+    return [QUEUE, *asks, "--threads", "4", "--", *argv]
 
 
 def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str]:
-    """Runs each part as a card job of its own; the parts that failed. Without
-    a card none runs: a device test skips there, and would pass undrawn. All
-    name the whole workspace, as the listing did, so none builds on the card."""
-    ask = nextest("run", "--run-ignored", "only", "-E", "test(=a_graphics_card_answers)")
-    if subprocess.run(queued(ask, "2", "--card"), cwd=ROOT, env=recorded_env()).returncode != 0:
-        print("gate: no graphics card answered, so no device part runs", file=sys.stderr)
-        return []
-    failed = []
+    """Runs each part as a card job of its own; what failed. All name the whole
+    workspace, as the listing did, so none builds while it holds the card."""
+    def card_answers() -> bool:
+        ask = nextest("run", "--run-ignored", "only", "-E", "test(=a_graphics_card_answers)")
+        return subprocess.run(queued(ask, "2", "--card"), cwd=ROOT, env=recorded_env()).returncode == 0
+
+    if not card_answers():
+        return ["the graphics card, which did not answer"]
+    failed, seconds = [], 0.0
     for part in parts:
+        if os.path.exists(JUNIT):
+            os.remove(JUNIT)
         run = nextest("run", *DEVICE[part][1], "--no-fail-fast", "--user-config-file", USER_CONFIG,
                       "--tool-config-file", f"gate:{budgets}")
         if subprocess.run(queued(run, "7", "--card"), cwd=ROOT, env=recorded_env()).returncode == 0:
             write_receipt(part, keys[part])
         else:
             failed.append(part)
-    return failed
+        if os.path.exists(JUNIT):
+            seconds += float(ET.parse(JUNIT).getroot().get("time", "0"))
+    print(f"gate: the device parts {seconds:.0f} s against {DEVICE_TOTAL} s")
+    void = [] if card_answers() else ["the graphics card, which stopped answering"]
+    if seconds > DEVICE_TOTAL:
+        void.append("the device parts' budget")
+    if void:
+        for part in parts:
+            remove_receipt(part, keys[part])
+    return failed + void
 
 
 def local_key(key: str) -> str:
@@ -460,6 +475,9 @@ def main() -> int:
     parser.add_argument("--full", action="store_true", help="ignore the receipts and run every suite")
     parser.add_argument("--device", action="store_true", help="run the device parts, and only them")
     args = parser.parse_args()
+    if args.device and not shutil.which(QUEUE):
+        print(f"gate: no {QUEUE} to queue the device parts with; docs/heavy-queue.md installs it", file=sys.stderr)
+        return 1
     found = dirty()
     if found:
         print("gate: the keys read the commit; commit or remove first:\n  " + "\n  ".join(found), file=sys.stderr)

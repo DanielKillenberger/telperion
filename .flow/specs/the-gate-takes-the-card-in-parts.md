@@ -13,7 +13,7 @@ The local gate runs on a desk whose card several workers share. Today it either 
 - **R1:** `gate.py` runs everything but the tests that draw, and takes no card.
 - **R2:** `gate.py --device` runs the tests that draw, in parts of a few minutes. Each part is a job of its own in the desk's queue and holds memory and card only while it runs.
 - **R3:** The gate is green only when both halves passed on the same commit. A part that did not run is named in the summary, and the gate is then not green.
-- **R4:** `[inferred]` On a machine where no card answers, the drawing tests would skip and pass. No part runs there, and all are named.
+- **R4:** `[inferred]` On a machine where no card answers, the drawing tests would skip and pass. No part runs there, all are named and the gate fails; a card that is gone after the parts voids them.
 - **R5:** `[inferred]` A part that failed runs again alone. The parts that passed keep their receipts.
 - **R6:** `AGENTS.md` declares both commands with their measured times.
 
