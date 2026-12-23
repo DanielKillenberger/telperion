@@ -20,3 +20,11 @@ Between 14:09 and 14:40 most of my time went to `telperion-heavy` saying `waitin
 ## 2026-12-23, the whole spruce under WebGPURenderer
 
 45 ms a frame at 1200 px against 25 ms under WebGLRenderer, before my change as after it. The tree is 170 million triangles, nearly all smaller than a pixel. The likely cause, not measured: ANGLE and WebGPURenderer give the vertex stage different work, since WebGPURenderer rebuilds each instance's matrix and normal from its node graph. Not chased, as agreed.
+
+## 2026-12-23, three review rounds on one representation
+
+Rounds 3 to 5 each found a new colour case at a petal's eye or a leaf's back. All had one cause: the mesh carried an already varied colour and the shader worked backwards from it. Each local fix opened the next case. Asking after round 3 what the mesh should carry would have saved two rounds.
+
+## 2026-12-23, editing while the gate ran
+
+The full gate reads the working tree for its node suite. I lowered a size ceiling while it ran, and three budget tests failed for that alone. A gate run needs a tree nobody edits, or its own checkout.
