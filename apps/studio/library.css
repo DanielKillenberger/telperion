@@ -63,6 +63,7 @@
 .gd .shelf .next { justify-content:center;min-height:170px;border:2px dashed #c2ee9788;background:#bcf08812 }
 .gd .shelf .next:hover { background:#bcf08822 }
 .shelf .next strong { color:var(--accent) }
+.gd:not(.phone) .shelf .next strong { font-size:22px;line-height:1.2 }
 .gd .shelf .next svg { width:34px;height:34px;color:var(--accent) }
 .shelf button { animation:arrive .18s ease-out both }
 @keyframes arrive { from { opacity:.88;transform:translateY(-4px);border-color:#c2ee97aa;background:#bcf0881f } }

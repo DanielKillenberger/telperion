@@ -33,7 +33,7 @@ Somebody who has made a tree they like, by hand in the Studio or by talking to t
 - Checked on 23 Dec 2026: the live site is built with a human-check key and shows a publish form; the API answers with 11 entries. The form asks for common name, scientific name, tags, author, licence, research notes and reference addresses.
 - Not checked: which of these the server requires, whether the live secrets are set, and how the MCP path reads to a newcomer.
 - R10 added (host, 23 Dec 2026). Reproduced on 3786ef377: families stored under revision 50684d316464c391 were refused with "Missing /material/innerBarkRed", and those that flowered had none left (rosemary 8,584 florets before #307, 0 after).
-- R6's full width and 200 trees added (host, 23 Dec 2026).
+- R6's full width and 200 trees added (host, 23 Dec 2026). The library grows to 3,840 px and its cards keep their size; at 3840 x 2160 about 140 of the 200 trees stand in one view (host, 23 Dec 2026).
 - An older tree keeps its look by moving its flower opening, not its display phase (builder, 23 Dec 2026). Before #307 a tree stood in full leaf whatever date its flowers opened. One display phase cannot show both for a deciduous tree that flowers in spring, so the tree is displayed in summer (0.5) and `opens` moves to put its flowers at the same point. #307 moved the presets' own default the same way, from 0.3 to 0.45.
 - The way in is called "Add to library" everywhere, and the form says "Everyone can see it at once, and you cannot take it back yourself." (host, 23 Dec 2026).
 - A maker cannot take a tree back; only the owner deletes (owner, 23 Dec 2026: "No, keep it as it is: only I can delete"). The form says so above its button.

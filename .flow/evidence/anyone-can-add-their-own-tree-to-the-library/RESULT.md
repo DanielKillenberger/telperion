@@ -4,7 +4,7 @@
 
 ## The way now
 
-[Computer](after-computer.jpg), [phone](after-phone.jpg), [the library at 1920](library-1920.jpg) [its end](library-1920-end.jpg) and [the library at 3840](library-3840.jpg), where 140 trees stand in one view.
+[Computer](after-computer.jpg), [phone](after-phone.jpg), [the library at 1920](library-1920.jpg), [its end](library-1920-end.jpg) and [the library at 3840](library-3840.jpg), where 140 trees stand in one view.
 
 | | Before | Now |
 |---|---|---|
