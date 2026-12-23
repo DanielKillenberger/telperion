@@ -26,6 +26,8 @@ pub(crate) struct Output {
     pub(crate) organ: Option<foliage::Instances>,
     pub(crate) structure: Vec<f64>,
     pub(crate) topology: Vec<u32>,
+    pub(crate) roots: Vec<f64>,
+    pub(crate) root_ends: Vec<u32>,
     pub(crate) field: FieldCells,
     /// The tree's wind solver and limb ids, where motion was asked for.
     pub(crate) motion: Option<Motion>,
@@ -272,6 +274,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     });
     if let Some(s) = o.structure {
         (out.structure, out.topology) = (s.nodes, s.topology);
+        (out.roots, out.root_ends) = (s.roots, s.root_ends);
     }
     let t = o.stages;
     // The rings are the wood's where it is drawn, else the seated leaves'.

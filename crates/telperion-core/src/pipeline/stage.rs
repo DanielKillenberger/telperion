@@ -309,5 +309,17 @@ pub(super) fn structure(tree: &Tree) -> Result<Structure> {
             },
         ]);
     }
+    let stations = tree.roots.iter().map(|r| r.samples.len()).sum::<usize>();
+    let short = |_| Error::ResourceLimit("root transfer");
+    out.roots.try_reserve(stations * 5).map_err(short)?;
+    out.root_ends.try_reserve(tree.roots.len()).map_err(short)?;
+    for run in &tree.roots {
+        for s in &run.samples {
+            let p = s.position;
+            out.roots
+                .extend([p.x, p.y, p.z, s.radius, run.half_width(s, p.y)]);
+        }
+        out.root_ends.push((out.roots.len() / 5) as u32);
+    }
     Ok(out)
 }
