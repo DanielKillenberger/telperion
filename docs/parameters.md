@@ -2114,6 +2114,16 @@ How far a patch covers the bark with that colour.
 - note: Above zero, with `lichenScale`, it compiles the smooth-bark wood pipeline (`telperion-render` `wood.rs`).
 - blend: linear; tuning: `material_lichen_strength` (how far a patch covers the bark with its colour), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/material/barkMoss`
+
+How readily moss grows on this bark where the plant lives: 0 is none (a dry, sunny site, or bark that sheds), 0.5 a light green foot, 1 a thick cover (a damp, shaded site). A family that does not state it has 0.5. Moss keeps to the lower trunk and thickens on its shaded side, on upward faces and in the valleys between roots.
+
+- real, -, [0, 1], default 0.5
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 138, as invalid input `bark moss`
+- dormant: `barkRoughness` zero
+- blend: linear; tuning: `material_bark_moss` (how readily moss grows on this bark where the plant lives), window its bounds (validated bound), steps 0.15 and 0.3
+
 ### `/material/lenticelDensity`
 
 Rows of lenticel dashes per metre along the wood.

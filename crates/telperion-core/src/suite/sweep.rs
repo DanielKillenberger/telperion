@@ -241,6 +241,8 @@ const HELD: &[&str] = &[
     "/canopy/branchRosette",
     "/canopy/apicalTuft",
     "/canopy/basalShedding",
+    // Only the date palm moves the moss, and it is not in this walk.
+    "/material/barkMoss",
 ];
 
 fn family(id: &str) -> Family {

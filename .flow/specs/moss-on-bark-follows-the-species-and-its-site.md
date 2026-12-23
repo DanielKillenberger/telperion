@@ -26,6 +26,13 @@ No change to lichen, soil splash or runoff beyond what R1 needs. No change of sp
 
 The owner judged six species on 23 Dec 2026 and refused five, bark, trunk and roots among the reasons. Species cannot be repaired one by one while the shader paints the same green foot on all of them. The generator reaches a goal through parameters, never through a species branch.
 
+Settled with the host on 23 Dec 2026, before the build:
+
+- The scale is 0 to 1 with today's look at 0.5, not at 1, so a damp woodland tree can be mossier than any is today. One law without a branch.
+- A family that does not state the row has 0.5, saved library trees included. The species builder sets the row where a species needs another value.
+- `bark_weathering_eval` keeps its arguments, so Unreal's cooked bark still compiles. `M_TelperionDefaultBark.uasset` needs one recook before a release; the desktop does it.
+- The FFI's `bark_moss_strength` carries this value instead of the larger of the orientation and lichen strengths, which no material read.
+
 ## Open Questions
 
 None.

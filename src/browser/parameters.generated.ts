@@ -441,6 +441,8 @@ export interface Family {
     lichenBlue: number;
     /** How far a patch covers the bark with that colour. */
     lichenStrength: number;
+    /** How readily moss grows on this bark where the plant lives: 0 is none (a dry, sunny site, or bark that sheds), 0.5 a light green foot, 1 a thick cover (a damp, shaded site). A family that does not state it has 0.5. Moss keeps to the lower trunk and thickens on its shaded side, on upward faces and in the valleys between roots. */
+    barkMoss: number;
     /** Rows of lenticel dashes per metre along the wood. */
     lenticelDensity: number;
     /** The longest dash across the wood, in metres; the shortest is under half. */
@@ -1223,6 +1225,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/material/lichenGreen", label: "lichen green", kind: "real", optional: false, meaning: "The green channel of `lichen_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`lichenStrength` or `lichenScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/lichenBlue", label: "lichen blue", kind: "real", optional: false, meaning: "The blue channel of `lichen_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "`lichenStrength` or `lichenScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/lichenStrength", label: "lichen strength", kind: "real", optional: false, meaning: "How far a patch covers the bark with that colour.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`lichenScale` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/material/barkMoss", label: "bark moss", kind: "real", optional: false, meaning: "How readily moss grows on this bark where the plant lives: 0 is none (a dry, sunny site, or bark that sheds), 0.5 a light green foot, 1 a thick cover (a damp, shaded site). A family that does not state it has 0.5. Moss keeps to the lower trunk and thickens on its shaded side, on upward faces and in the valleys between roots.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`barkRoughness` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/lenticelDensity", label: "lenticel density", kind: "real", optional: false, meaning: "Rows of lenticel dashes per metre along the wood.", unit: "-", low: 0, high: 400, lowOpen: false, zero: false, applies: "`lenticelStrength` or `lenticelLength` zero", reach: "mature", group: "bark", dial: { window: [0, 400], step: 5 } },
   { path: "/material/lenticelLength", label: "lenticel length", kind: "real", optional: false, meaning: "The longest dash across the wood, in metres; the shortest is under half.", unit: "m", low: 0, high: 0.5, lowOpen: false, zero: false, applies: "`lenticelStrength` zero", reach: "mature", group: "bark", dial: { window: [0, 0.5], step: 0.1 } },
   { path: "/material/lenticelStrength", label: "lenticel strength", kind: "real", optional: false, meaning: "How far a dash shows: its tint, and the shallow groove it cuts.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`lenticelLength` zero", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.15 } },
@@ -1476,5 +1479,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "ca2a5f3df3653048";
+export const PARAMETERS_REVISION = "19d748232fbd226d";
 export const CORE_VERSION = "0.1.0";
