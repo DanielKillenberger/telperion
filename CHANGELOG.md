@@ -15,6 +15,12 @@ December 2026 · Against 0.5.0.
 - **`PRESETS` no longer lists Ordinary (#271).** Use `ORDINARY` or `presetById("ordinary")`, which still work. `PRESETS[0]` is now a different tree.
 - **Lobed leaves lose their lobes in the npm package and in GLB exports (#232).** Lobes and teeth used to be cut into the leaf mesh. The reference renderer and the Unreal plugin now cut them from the leaf parameters while drawing. The leaf mesh itself, and so `telperion/three`, shows the uncut blade: the oak's leaf is a smooth oval, and the new Japanese maple's is a five-sided board. GLB exports show the same. To cut it yourself, use `foliage.coords` and `foliage.anatomy.outline`.
 
+<!-- 0.6.0: THE LOBED LEAVES LINE ABOVE HAS TWO VERSIONS. The line above holds if 0.6.0 ships without
+     "Leaves keep their outline in three.js and in exported models". If that change is in, put this line in its
+     place, with its pull request number, check it against what was built, delete this comment, and correct the
+     README's "Get it" table and "Leaf outlines" in docs/migration-0.6.md:
+- **The leaf mesh is the uncut blade (#232, #NNN).** Lobes and teeth used to be cut into the leaf mesh. A cutout mask now draws them, in `telperion/three`, its shadows and GLB exports, and an oak leaf takes 60 triangles where it took 172. If you draw `foliage.positions` with your own material, apply the mask, or cut the outline from `foliage.coords` and `foliage.anatomy.outline`. -->
+
 <!-- 0.6.0: PLACE FOR THE CHANGES STILL TO COME. Remove this comment when all are in.
      pushing-moves-branches-not-only-twigs ·
      bark-relief-that-is-clean-close-and-lasts-with-distance · flower-stalks-and-cups-in-their-own-colour -->
@@ -29,6 +35,7 @@ The first plugin release. `Telperion-0.6.0-UE5.9-Linux.zip` on the GitHub releas
 - **Many trees in real time (#309, #310).** 48 trees with wind, ray-traced shadows and Lumen drew at about 39 FPS at 1080p on an RTX 3080. `SetSeason` changes the season without rebuilding the tree, and moving colliders push wood and leaves aside.
 - **Growth on screen (#312, #315).** `StepGrowthYearAsync` builds the next year on a worker thread. `SetGrowthProgress` moves leaves and shoots through the year. The largest frame at a year change fell from 213–219 ms to 37–53 ms.
 - **Autumn and motion (#315).** Leaves write motion vectors, fall one by one with their shadow, and take their autumn colour against the light. Blossoms hang on stalks.
+- **Known limit: some leaves hang in the air.** Once a whole tree is in view, the plugin leaves out thin twigs but still draws their leaves. You see it where a few leaves stand apart from the crown, such as low on a trunk. To draw every twig, turn off **Enable Multi Lod Wood** on the tree component. A 30-year-old oak then draws about 454,000 wood triangles where it drew 11,000.
 
 ### npm package
 
