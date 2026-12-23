@@ -59,6 +59,7 @@ if [ "$1" = nextest ] && [ "$2" = run ]; then
 fi
 case "$LOSE_CARD $*" in
   yes*a_graphics_card_answers*) grep -q slice: "$root/calls.log" && exit 100 ;;
+  kill*a_graphics_card_answers*) grep -q slice: "$root/calls.log" && kill -TERM "$PPID" && sleep 5 ;;
 esac
 case "$*" in
   *"$STOP_ON"*) [ -n "$STOP_ON" ] && exit 3 ;;
@@ -366,7 +367,9 @@ describe('the gate reruns only what a change can affect', () => {
     const lost = half({ LOSE_CARD: 'yes' }, '--device');
     expect(lost.status).toBe(1);
     expect(lost.stderr).toMatch(/failed: the graphics card, which stopped answering/);
+    expect(half({ LOSE_CARD: 'kill' }, '--device').status).not.toBe(0);
     const slow = half({ SECONDS_EACH: '600' }, '--device');
+    expect(slow.ran).toEqual(DEVICE);
     expect(slow.status).toBe(1);
     expect(slow.stderr).toMatch(/failed: the device parts' budget/);
     expect(half({}, '--device').ran).toEqual(DEVICE);

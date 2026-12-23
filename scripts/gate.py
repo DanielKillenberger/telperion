@@ -438,25 +438,22 @@ def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str
 
     if not card_answers():
         return ["the graphics card, which did not answer"]
-    failed, seconds = [], 0.0
+    passed, failed, seconds = [], [], 0.0
     for part in parts:
         if os.path.exists(JUNIT):
             os.remove(JUNIT)
         run = nextest("run", *DEVICE[part][1], "--no-fail-fast", "--user-config-file", USER_CONFIG,
                       "--tool-config-file", f"gate:{budgets}")
-        if subprocess.run(queued(run, "7", "--card"), cwd=ROOT, env=recorded_env()).returncode == 0:
-            write_receipt(part, keys[part])
-        else:
-            failed.append(part)
+        code = subprocess.run(queued(run, "7", "--card"), cwd=ROOT, env=recorded_env()).returncode
+        (failed if code else passed).append(part)
         if os.path.exists(JUNIT):
             seconds += float(ET.parse(JUNIT).getroot().get("time", "0"))
     print(f"gate: the device parts {seconds:.0f} s against {DEVICE_TOTAL} s")
     void = [] if card_answers() else ["the graphics card, which stopped answering"]
     if seconds > DEVICE_TOTAL:
         void.append("the device parts' budget")
-    if void:
-        for part in parts:
-            remove_receipt(part, keys[part])
+    for part in passed if not void else []:
+        write_receipt(part, keys[part])
     return failed + void
 
 
