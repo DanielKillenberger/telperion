@@ -45,7 +45,7 @@ function stand(t: Record<string, Node>, { object }: Builder): Node {
 /** Sets `material`'s normal from its maps and returns what else they hold. */
 export function closeNodes(
   tsl: typeof TSL, { bark, leaf }: { bark?: Surface & { rows: Matrix4[] }; leaf?: Surface },
-  row: Record<string, Node>, kind: Node, draws: Node, ask: (wgpu: boolean) => Record<string, Node>,
+  row: Record<string, Node>, kind: Node, draws: Node, hidden: Node, ask: (wgpu: boolean) => Record<string, Node>,
 ): { normalNode: Node; close: Close } {
   const t = tsl as unknown as Record<string, Node>;
   const held = (type: string, name: string): Node => t.property(type, name);
@@ -84,7 +84,7 @@ export function closeNodes(
         close.shown.assign(barkShown);
         close.colour.assign(drawn.element(0).xyz.mul(t.materialColor.xyz));
         close.rough.assign(drawn.element(0).w);
-        normal.assign(own.mix(view.mul(t.vec4(drawn.element(1).xyz, 0)).xyz, barkShown).normalize());
+        normal.assign(t.mix(own, view.mul(t.vec4(drawn.element(1).xyz, 0)).xyz, barkShown).normalize());
         close.open.assign(t.mix(1, drawn.element(1).w, barkShown));
         close.self.assign(t.mix(1, drawn.element(2).x, barkShown));
         close.mirror.assign(t.mix(0.04, drawn.element(2).y, barkShown));
@@ -96,11 +96,11 @@ export function closeNodes(
       t.If(leafShown.greaterThan(0).and(kind.greaterThan(0.75)), () => {
         const shape = read(0).toVar();
         const drawn = ask(wgpu).tree_leaf(t.frontFacing, at, shape, read(1), own, t.positionView, t.positionViewDirection,
-          row.treeLeaf, row.treeLeafBack, draws, row.treeVariation, row.treeBlade, row.treeEdge, row.treeTissue.zw).toVar();
+          row.treeLeaf, row.treeLeafBack, draws, row.treeVariation, row.treeBlade, row.treeEdge, row.treeTissue.zw, hidden).toVar();
         close.shown.assign(leafShown);
         close.colour.assign(drawn.element(0).xyz.mul(t.materialColor.xyz));
         close.rough.assign(drawn.element(0).w);
-        normal.assign(own.mix(drawn.element(1).xyz, leafShown).normalize());
+        normal.assign(t.mix(own, drawn.element(1).xyz, leafShown).normalize());
         close.mirror.assign(t.mix(0.04, drawn.element(1).w.max(1e-4), leafShown));
         close.sheen.assign(t.mix(row.treeTissue.w, drawn.element(2).x, leafShown));
         close.thick.assign(t.mix(row.treeTissue.x, shape.w.div(shape.w.oneMinus().max(0.004)), leafShown));

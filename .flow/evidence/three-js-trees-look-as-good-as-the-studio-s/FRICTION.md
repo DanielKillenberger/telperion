@@ -28,3 +28,13 @@ Rounds 3 to 5 each found a new colour case at a petal's eye or a leaf's back. Al
 ## 2026-12-23, editing while the gate ran
 
 The full gate reads the working tree for its node suite. I lowered a size ceiling while it ran, and three budget tests failed for that alone. A gate run needs a tree nobody edits, or its own checkout.
+
+## 2026-12-23, part B: the card's queue and the shell guard
+
+Each look at a picture cost 5 to 15 minutes of waiting for the card behind four other sessions, for 20 seconds of drawing. Two mistakes in B were visible in the first picture, so waiting was most of the cost of finding them. A software renderer cannot stand in for WebGPU; for WebGL it did (`npm run test:three`).
+
+The shell guard refuses a heredoc whose text holds `->` or `>`, which is every line of Rust, WGSL and TypeScript arrows. Each refusal cost one more turn; scripts written with the editor tool pass.
+
+## 2026-12-23, part B: `a.mix(b, t)` in three/tsl
+
+A node's own `.mix` takes itself as the share, not as the first colour. The wrong normal still looked like bark; only the pair beside WebGL showed that the furrows no longer shaded themselves. `mix(a, b, t)` as a function is unambiguous.

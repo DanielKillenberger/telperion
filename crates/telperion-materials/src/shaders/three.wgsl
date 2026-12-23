@@ -9,10 +9,11 @@
 // eye's colour near a petal's base (`eye.w` its reach, `along` the distance
 // from the base, `pixel` its footprint), then varied by the two numbers the
 // placement drew between the family's `low_high` of hue and of brightness;
-// `chroma` is how far leaves of one tree differ beyond that.
+// `chroma` is how far leaves of one tree differ beyond that, more so where
+// little is `hidden`.
 fn tree_pigment(kind: f32, front: bool, leaf: vec3f, leaf_back: vec3f, petal: vec3f, petal_back: vec3f,
-    eye: vec4f, along: f32, pixel: f32, draws: vec2f, low_high: vec4f, chroma: f32) -> vec3f {
-    var face = select(leaf_back, leaf, front);
+    eye: vec4f, along: f32, pixel: f32, draws: vec2f, low_high: vec4f, chroma: f32, hidden: f32) -> vec3f {
+    var face = tree_flushed(select(leaf_back, leaf, front), vec2f(0.5, 0.0), draws, chroma, hidden);
     if (kind < 0.75) {
         face = mix(select(petal_back, petal, front), eye.rgb,
             eye_share(along, eye.w, select(0.0, 1.0, along > 0.0), pixel));
@@ -20,6 +21,11 @@ fn tree_pigment(kind: f32, front: bool, leaf: vec3f, leaf_back: vec3f, petal: ve
     let varied = leaf_blade_color(face, draws, low_high.xy, low_high.zw, 0.5, vec2f(0.0),
         select(chroma, 0.0, kind < 0.75), 0.0);
     return min(varied, vec3f(1.0));
+}
+
+// A leaf's own youth and warmth, drawn with its hue and brightness.
+fn tree_flushed(face: vec3f, coord: vec2f, draws: vec2f, chroma: f32, hidden: f32) -> vec3f {
+    return leaf_flush(face, coord, leaf_flush_seed(draws, draws), 1.0 - hidden, chroma);
 }
 
 // The leaf up close, from its two baked maps: `shape` and `surface` where the
@@ -32,7 +38,7 @@ fn tree_pigment(kind: f32, front: bool, leaf: vec3f, leaf_back: vec3f, petal: ve
 // on and its sheen. Answers the colour and the roughness, the normal and the
 // face's own mirror, and the face's own sheen.
 fn tree_leaf(front: bool, coord: vec2f, shape: vec4f, surface: vec4f, n: vec3f, place: vec3f, eye: vec3f,
-    leaf: vec3f, leaf_back: vec3f, draws: vec2f, low_high: vec4f, blade: vec4f, edge: vec4f, mirrors: vec2f) -> mat4x4f {
+    leaf: vec3f, leaf_back: vec3f, draws: vec2f, low_high: vec4f, blade: vec4f, edge: vec4f, mirrors: vec2f, hidden: f32) -> mat4x4f {
     let px = dpdx(place);
     let py = dpdy(place);
     let cx = dpdx(coord);
@@ -45,7 +51,9 @@ fn tree_leaf(front: bool, coord: vec2f, shape: vec4f, surface: vec4f, n: vec3f, 
     let detail = 0.36 * shape.z + 0.60 * fields.x + blade.x * fields.y * 1.48;
     let age = (draws.x - 0.5) * (low_high.w - low_high.z);
     var pigment = leaf_pigment(front, select(leaf_back, leaf, front), shape.z, age, detail);
-    let rough = leaf_roughness(blade.y, shape.z, fields.x, surface.w, subpixel);
+    pigment = tree_flushed(pigment, coord, draws, edge.w, hidden);
+    let rough = leaf_surface_variation(leaf_roughness(blade.y, shape.z, fields.x, surface.w, subpixel),
+        1.0 - hidden, leaf_flush_seed(draws, draws), edge.w).x;
     var coat = leaf_cuticle(front, mirrors.x, rough, mirrors.y, 0.0, 0.0);
     if (blade.z > 0.0 && !front) {
         pigment = leaf_felt(pigment, blade.z, nv, fields.y, subpixel);

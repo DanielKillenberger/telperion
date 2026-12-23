@@ -93,7 +93,7 @@ float treePixel = fwidth(vAlong.x);
 treeThick = treeTissue.x;
 treeSheen = treeTissue.w;
 #include <color_fragment>
-if (vShade.y > 0.25) diffuseColor.rgb = treeDye * tree_pigment(vShade.y, gl_FrontFacing, treeLeaf, treeLeafBack, treePetalThrough.rgb, treePetalBack, treePetalEye, vAlong.x, treePixel, vShade.zw, treeVariation, treeEdge.w);`;
+if (vShade.y > 0.25) diffuseColor.rgb = treeDye * tree_pigment(vShade.y, gl_FrontFacing, treeLeaf, treeLeafBack, treePetalThrough.rgb, treePetalBack, treePetalEye, vAlong.x, treePixel, vShade.zw, treeVariation, treeEdge.w, vShade.x);`;
 const TISSUE = /* glsl */ `
 treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeThick);
 treeSunlit = vec3(0);

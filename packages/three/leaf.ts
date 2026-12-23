@@ -19,7 +19,7 @@ vec2 leafAt = vec2(vAlong.x, 0.5 + 0.5 * vAlong.y), leafStep = fwidth(vAlong);
 float leafFar = leafStep.x + leafStep.y == 0.0 ? 16.0 : 0.0;
 vec4 leafShape = texture2D(leaf_atlas_a, leafAt, leafFar);
 mat4 leaf = tree_leaf(gl_FrontFacing, vAlong, leafShape, texture2D(leaf_atlas_b, leafAt, leafFar), normal, -vViewPosition, normalize(vViewPosition),
-treeLeaf, treeLeafBack, vShade.zw, treeVariation, treeBlade, treeEdge, treeTissue.zw);
+treeLeaf, treeLeafBack, vShade.zw, treeVariation, treeBlade, treeEdge, treeTissue.zw, vShade.x);
 diffuseColor.rgb = mix(diffuseColor.rgb, treeDye * leaf[0].rgb, leafShown);
 roughnessFactor = mix(roughnessFactor, leaf[0].a, leafShown);
 normal = normalize(mix(normal, leaf[1].xyz, leafShown));

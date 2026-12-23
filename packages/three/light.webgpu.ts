@@ -76,7 +76,7 @@ export function lightNodes(
     made.set(wgpu, own);
     return own;
   };
-  const { normalNode, close } = maps.bark || maps.leaf ? closeNodes(tsl, maps, row, kind, shade.zw, asked) : { normalNode: undefined, close: undefined };
+  const { normalNode, close } = maps.bark || maps.leaf ? closeNodes(tsl, maps, row, kind, shade.zw, hidden, asked) : { normalNode: undefined, close: undefined };
   Object.assign(material, {
     ...normalNode && { normalNode },
     // A leaf reads its shadow a step toward the light, as `SHADOW` of `./light`:
@@ -99,7 +99,7 @@ export function lightNodes(
         // The maps are read where the normal is: before anything else asks of them.
         if (close) t.normalView.toStack();
         const pigment = ask.tree_pigment(kind, t.frontFacing, row.treeLeaf, row.treeLeafBack, row.treePetalThrough.xyz, row.treePetalBack,
-          row.treePetalEye, along, t.fwidth(along), shade.zw, row.treeVariation, row.treeEdge.w);
+          row.treePetalEye, along, t.fwidth(along), shade.zw, row.treeVariation, row.treeEdge.w, hidden);
         colour.assign(t.select(kind.greaterThan(0.25), pigment.mul(t.materialColor.xyz), colour));
         if (close) {
           colour.assign(t.mix(colour, close.colour, close.shown));

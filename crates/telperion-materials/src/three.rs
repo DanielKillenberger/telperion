@@ -22,8 +22,8 @@ const BARK_ENTRY: &str = include_str!("shaders/three_bark.wgsl");
 const STAGE: &str = "
 @fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
     let tissue = tree_tissue(a.x, a, b, a.y);
-    let leaf = tree_leaf(a.x > b.x, a.xy, a, b, a.xyz, b.xyz, a.yzw, a.xyz, b.xyz, a.xy, b, a, b, a.zw);
-    return leaf[0] + leaf[1] + leaf[2] + vec4f(tree_pigment(a.x, a.y > b.y, a.xyz, b.xyz, tissue, a.yzw, b, a.x, a.y, a.xy, b, a.z) + tissue + tree_through(a.x, a.xyz, tissue, a.xyz, b.xyz, b.xyz, a.x, a.y)
+    let leaf = tree_leaf(a.x > b.x, a.xy, a, b, a.xyz, b.xyz, a.yzw, a.xyz, b.xyz, a.xy, b, a, b, a.zw, a.x);
+    return leaf[0] + leaf[1] + leaf[2] + vec4f(tree_pigment(a.x, a.y > b.y, a.xyz, b.xyz, tissue, a.yzw, b, a.x, a.y, a.xy, b, a.z, a.w) + tissue + tree_through(a.x, a.xyz, tissue, a.xyz, b.xyz, b.xyz, a.x, a.y)
         + tree_ambient(a.x, a.y, a.z, a.xyz, tissue, b.xyz, a, a.x, a.y, a.xyz, b.xyz, a.xyz, b.xyz, a.y),
         tree_reflected(a.x, a.y, b, a.z));
 }";
@@ -196,7 +196,7 @@ fn shorten(module: &mut naga::Module, own: char) {
         if !function
             .name
             .as_ref()
-            .is_some_and(|name| name.starts_with("tree_"))
+            .is_some_and(|name| name.starts_with("tree_") && name != "tree_flushed")
         {
             function.name = next().map(|name| format!("{own}_{name}"));
         }

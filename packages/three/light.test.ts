@@ -28,7 +28,7 @@ it("lights Three.js's own standard shader, after what the material already does 
   expect(vertexShader).toContain("// bent");
   expect(vertexShader).toContain("vShade = aShade;");
   expect(fragmentShader).toContain("#define RE_Direct RE_Direct_Tree");
-  expect(fragmentShader).toContain("RECIPROCAL_PI * treeTaken");
+  expect(fragmentShader).toContain("treeOpen * treeTaken");
   expect(uniforms.treeRows.value.toArray()).toEqual([oak.material.skyOcclusionStrength, oak.material.interiorDarkening, oak.material.crownShade, oak.material.lightWrap]);
   expect(material.customProgramCacheKey()).toMatch(/:crown$/);
 });
@@ -53,7 +53,7 @@ it("draws the bark and the leaves from their maps on one material, under a progr
 });
 
 it("gives the light and the bark no name in common, since one shader holds both", () => {
-  const named = (text: string) => new Set([...text.matchAll(/^(?:struct|const [\w<>]+|\w+) (\w+)[({=]/gm)].map(([, name]) => name));
+  const named = (text: string) => new Set([...text.matchAll(/^(?:struct|const [\w<>]+|\w+) ([a-zA-Z]\w*)[({=]/gm)].map(([, name]) => name));
   const light = named(LIGHT_GLSL), own = named(BARK);
   expect(own.size).toBeGreaterThan(50);
   expect([...own].filter(name => light.has(name))).toEqual([]);

@@ -118,7 +118,7 @@ function pigments(renderer) {
     const face = eye && along === 0 ? eye : seen ? front : back, sides = `${vec(...front)}, ${vec(...back)}`;
     quad.material = new ShaderMaterial({
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `${LIGHT_GLSL}\nvoid main() { gl_FragColor = vec4(tree_pigment(${eye ? 0.5 : '1.0'}, ${seen}, ${sides}, ${sides}, ${vec(...eye ?? [0, 0, 0], 0.3)}, ${along.toFixed(1)}, 0.0, vec2(0.5), ${vec(hue, hue, bright, bright)}, 0.0), 1.0); }`,
+      fragmentShader: `${LIGHT_GLSL}\nvoid main() { gl_FragColor = vec4(tree_pigment(${eye ? 0.5 : '1.0'}, ${seen}, ${sides}, ${sides}, ${vec(...eye ?? [0, 0, 0], 0.3)}, ${along.toFixed(1)}, 0.0, vec2(0.5), ${vec(hue, hue, bright, bright)}, 0.0, 0.0), 1.0); }`,
     });
     renderer.setRenderTarget(target);
     renderer.render(scene, new PerspectiveCamera());
