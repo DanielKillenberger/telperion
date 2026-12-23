@@ -380,6 +380,32 @@ crate::catalogue::rows! {
             applies: "cards, fewer than two whole leaflets, no rachis, spines, mixed crowns or juvenile strips",
             dial: bounded("pinna_continuation", "how strongly each leaflet continues as a secondary rachis bearing pinnules", [0.05, 0.2]),
         },
+        /// How far neighbouring segments of a divided leaf stay joined, as a
+        /// share of their length from the base. A palm's blade grows as one
+        /// folded sheet and comes apart along its folds from the margin
+        /// inward; this is the share that never does, so the published depth
+        /// of the split is one less it: a blade "split about half its length"
+        /// is 0.5, one divided three quarters of the way 0.25. Fan palms run
+        /// from nearly free segments (Trachycarpus fortunei, 0.25) through
+        /// 0.5 (Washingtonia) to about 0.67 (the centre of an adult
+        /// W. robusta blade; Prigge and Gibson, UCLA). At zero every segment
+        /// is its own blade. Above it a rosette's leaf is one placement of
+        /// one closed surface, folded at every rib and seam by the
+        /// segments' `cup`; its light is still read segment by segment.
+        /// Between 0 and 0.1 the margin's teeth and lobes fade out, and a
+        /// frond made while the crown establishes is the mature blade drawn
+        /// smaller, a simplification.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub leaflet_join: f64 = "leafletJoin" "share"
+            Bounds::closed(0.0, 0.95) => [Plan, Expand] {
+            wire: 463,
+            check: input(Site::Rosette, 32, "leaflet join"),
+            applies: "cards, no leaflet grouping (`leafletCount` below two or `rachisLength` \
+                zero), mixed crowns (a rosette beside `cauline` leaves), or \
+                `pinnaContinuation` dividing the leaflets",
+            dial: bounded("leaflet_join", "how far neighbouring segments of a divided leaf \
+                stay joined from the base; at zero each is its own blade", [0.05, 0.2]),
+        },
         /// Metres across a frond's rachis where it leaves the stem (fn-283):
         /// each frond whose leaflets string along a rachis hangs it as wood
         /// through its leaflet stations, at this width scaled by the frond's
@@ -728,6 +754,7 @@ impl Default for CanopyParams {
             leaflet_fan_spread: 0.,
             leaflet_fan_arc: crate::ranges::default_leaflet_fan_arc(),
             leaflet_taper: 0.,
+            leaflet_join: 0.,
             pinna_continuation: 0.,
             // Neutral: the trunk carries no retained base and no frond bears a
             // spine until a table states a count and the reach to draw it at.

@@ -8,7 +8,8 @@
 //! leaflets strung along the rachis; at a whole one the palmate hand, every
 //! leaflet leaving the rachis's end and what was rachis all petiole.
 use super::{
-    leaflet::{leaf_frame, leaflets, station},
+    joined::{self, Segment},
+    leaflet::{borne_as_spine, leaf_frame, leaflets, station},
     organs, outline, CanopyParams, Element, ElementParams, Level,
 };
 use crate::{math::Vec3, memory::reserve, Result};
@@ -52,6 +53,9 @@ pub(crate) fn hand(p: &CanopyParams, rosette_leaf_cap: f64) -> Option<usize> {
 /// of every petiole (`grow::spray::retain_petiole`), and the same side of
 /// the rachis and of each stalk, so no level's hand floats off its twig in
 /// either spray.
+///
+/// Where the leaflets stay joined (`leafletJoin`) the blades are one sheet
+/// (`joined`), on the same petiole, rachis and stalks.
 pub(crate) fn compound(
     base: Element,
     leaf: &ElementParams,
@@ -83,6 +87,10 @@ pub(crate) fn compound(
         true => hastula + Vec3::Y * (p.rachis_length * t),
         false => hastula,
     };
+    if p.leaflet_join > 0. {
+        let segments: Vec<_> = stood(p, count, hastula, rachis).collect();
+        return webbed(&base, leaf, p, &segments, hastula);
+    }
     let leaflets_end = whole.saturating_add((count - 1).saturating_mul(blade));
     // Each leaflet's own stalk, the connector's vertices once more.
     let stem = (whole > blade)
@@ -100,25 +108,15 @@ pub(crate) fn compound(
     if coords {
         reserve(&mut texture, drawn_vertices.saturating_mul(2), STORE)?;
     }
-    for (i, leaflet) in leaflets(hastula, Vec3::Y, (*p, None), count, None).enumerate() {
-        // The leaf's own face in place of the sky, turned toward the fan's
-        // surface as a frond's leaflet's is.
-        let spread = p.leaflet_fan_spread;
-        let toward = Vec3::Z * (1. - spread) + leaflet.surface * spread;
-        let (face, side) = leaf_frame(leaflet.axis, toward, leaflet.run, Vec3::X);
-        let share = leaflet.share.unwrap_or(1.0);
-        let at = rachis(station(i, count, p, None).0);
-        let from =
-            |v: Vec3, y: f64| at + (side * v.x + leaflet.axis * (v.y - y) + face * v.z) * share;
-        let (stood, stalk_stood) = (|v: Vec3| from(v, seat), |v: Vec3| from(v, hastula.y));
+    for (i, segment) in stood(p, count, hastula, rachis).enumerate() {
+        let stood = |v: Vec3| segment.point(Vec3::new(v.x, v.y - seat, v.z));
         if let Some(stem) = stem {
-            // The connector's near ring on the station, its far in the blade.
-            let along = |v: &Vec3| match v.y > 0.5 * hastula.y {
-                true => hastula.y + stem,
-                false => hastula.y,
-            };
-            let stems = base.positions[blade..].iter();
-            stemmed.extend(stems.map(|v| stalk_stood(Vec3::new(v.x, along(v), v.z))));
+            stemmed.extend(petiolule(
+                &base.positions[blade..],
+                &segment,
+                hastula.y,
+                stem,
+            ));
         }
         if i == 0 {
             for v in &mut positions[..blade] {
@@ -216,6 +214,101 @@ pub(crate) fn compound(
         levels,
         ..base
     })
+}
+
+/// Where each leaflet of the leaf stands, on the station `rachis` gives its
+/// share: the leaf's own face in place of the sky, turned toward the fan's
+/// surface as a frond's leaflet's is.
+fn stood(
+    p: &CanopyParams,
+    count: usize,
+    hastula: Vec3,
+    rachis: impl Fn(f64) -> Vec3,
+) -> impl Iterator<Item = Segment> {
+    let (p, spread) = (*p, p.leaflet_fan_spread);
+    let all = leaflets(hastula, Vec3::Y, (p, None), count, None).enumerate();
+    all.map(move |(i, leaflet)| {
+        let toward = Vec3::Z * (1. - spread) + leaflet.surface * spread;
+        let (face, side) = leaf_frame(leaflet.axis, toward, leaflet.run, Vec3::X);
+        Segment {
+            at: rachis(station(i, count, &p, None).0),
+            axis: leaflet.axis,
+            side,
+            face,
+            share: leaflet.share.unwrap_or(1.0),
+            spine: borne_as_spine(i, &p),
+        }
+    })
+}
+
+/// A leaflet's own stalk, the `connector`'s vertices drawn from its station
+/// `length` into its blade: the near ring on the station, the far in the blade.
+fn petiolule<'a>(
+    connector: &'a [Vec3],
+    segment: &'a Segment,
+    end: f64,
+    length: f64,
+) -> impl Iterator<Item = Vec3> + 'a {
+    connector.iter().map(move |v| {
+        let up = if v.y > 0.5 * end { end + length } else { end };
+        segment.point(Vec3::new(v.x, up - end, v.z))
+    })
+}
+
+/// The compound leaf whose blades are one sheet: the sheet, then the petiole,
+/// the rachis and the leaflets' stalks, each the connector's vertices once.
+/// The stalks are drawn where the sheet comes apart before their ends; past
+/// that it covers them. The finest level draws each whole and every other
+/// its one side, as `compound` keeps them.
+fn webbed(
+    base: &Element,
+    leaf: &ElementParams,
+    p: &CanopyParams,
+    segments: &[Segment],
+    hastula: Vec3,
+) -> Result<Element> {
+    let anatomy = base.anatomy.as_ref().expect("a joined leaf is no card");
+    let (blade, face) = (anatomy.vertices.end, anatomy.indices.end);
+    let connector = &base.positions[blade..];
+    let mut e = joined::sheet(base, leaf, p, segments)?;
+    let far = |v: &Vec3| v.y > 0.5 * hastula.y;
+    let mut rods = vec![connector.to_vec()];
+    rods.push(
+        connector
+            .iter()
+            .map(|v| match far(v) {
+                true => *v + Vec3::Y * p.rachis_length,
+                false => Vec3::new(v.x, hastula.y, v.z),
+            })
+            .collect(),
+    );
+    let bare = |reach: &f64| p.leaflet_join * leaf.length < *reach;
+    if let Some(reach) = reach(leaf, connector[0].x).filter(bare) {
+        let each = segments.iter();
+        rods.extend(each.map(|s| petiolule(connector, s, hastula.y, reach).collect()));
+    }
+    let whole = &base.indices[face..];
+    let start = |k: usize| (e.positions.len() + k * connector.len() - blade) as u32;
+    let drawn = |one: &[u32]| -> Vec<u32> {
+        let each = (0..rods.len()).map(start);
+        each.flat_map(|s| one.iter().map(move |v| v + s)).collect()
+    };
+    let (all, side) = (drawn(whole), drawn(&whole[..12]));
+    for rod in rods {
+        e.positions.extend(rod);
+        e.coords.extend_from_slice(&base.coords[2 * blade..]);
+    }
+    e.indices.extend(&all);
+    let sheets = std::mem::take(&mut e.level_indices);
+    let last = e.levels.len() - 1;
+    for (k, level) in e.levels.iter_mut().enumerate() {
+        let own = level.indices.start as usize..level.indices.end as usize;
+        level.indices.start = e.level_indices.len() as u32;
+        e.level_indices.extend_from_slice(&sheets[own]);
+        e.level_indices.extend(if k == last { &all } else { &side });
+        level.indices.end = e.level_indices.len() as u32;
+    }
+    Ok(e)
 }
 
 /// How far into its blade a leaflet's stalk runs, in metres of `leaf`: to

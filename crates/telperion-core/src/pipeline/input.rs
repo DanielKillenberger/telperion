@@ -256,13 +256,18 @@ impl Inputs {
         let family = &*applied;
         let skeleton = &family.skeleton;
         let twigs = skeleton.twigs.resolved();
+        // The join drawn, so no later stage asks again whether it is dormant.
+        let canopy = crate::pipeline::foliage::CanopyParams {
+            leaflet_join: crate::pipeline::foliage::joined::share(&family.canopy, &family.element),
+            ..family.canopy
+        };
         #[cfg(not(feature = "geometry"))]
         let _ = (min_sides, bark_relief);
         Self {
             plan: PlanInput {
                 element: family.element,
                 envelope,
-                canopy: family.canopy,
+                canopy,
                 surface,
                 furrow_depth,
                 seed: skeleton.seed,
@@ -272,7 +277,7 @@ impl Inputs {
                 twig: twigs.map(|twigs| placement(&twigs)),
                 #[cfg(feature = "geometry")]
                 reach: twigs.map(|twigs| {
-                    let (radii, canopy) = (family.radii, family.canopy);
+                    let radii = family.radii;
                     Reach::from_params_with_furrow(
                         envelope,
                         &twigs,
@@ -300,7 +305,7 @@ impl Inputs {
             #[cfg(feature = "geometry")]
             leaves: LeafInput {
                 envelope,
-                canopy: family.canopy,
+                canopy,
                 seed: skeleton.seed,
             },
             #[cfg(feature = "geometry")]

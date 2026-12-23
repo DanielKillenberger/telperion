@@ -182,7 +182,13 @@ pub(super) fn count(tree: &Tree, p: &CanopyParams) -> Result<usize> {
         }
         let crown = Crown::of(tree, &p);
         for serial in crown.serials() {
-            let leaves = frond_leaflets(&p, crown.leaflets(serial as f64), frond_key(stem, serial));
+            let leaves = match p.leaflet_join > 0. {
+                true => 1,
+                false => {
+                    let key = frond_key(stem, serial);
+                    frond_leaflets(&p, crown.leaflets(serial as f64), key)
+                }
+            };
             total = total
                 .checked_add(leaves)
                 .filter(|t| *t <= p.max_instances)
@@ -388,21 +394,23 @@ pub(super) fn clothe(
         let from = out.leaves.len();
         let mut rng = stream(seed, stem, &frond);
         let (at, heading, radial) = (frond.at, frond.heading, frond.radial);
-        reserve(out, count, apex)?;
-        fan(
-            at,
-            heading,
-            radial,
-            rosette.axis,
-            (
-                table,
-                count,
-                frond.split,
-                Some(super::rachis::girth(&table, &apex)),
-            ),
-            (&mut rng, None),
-            (wedge, out),
-        )?;
+        let girth = super::rachis::girth(&table, &apex);
+        if p.leaflet_join > 0. {
+            reserve(out, 1, apex)?;
+            let leaf = (table, count, frond.split, girth);
+            joined(at, heading, leaf, &mut rng, (wedge, out))?;
+        } else {
+            reserve(out, count, apex)?;
+            fan(
+                at,
+                heading,
+                radial,
+                rosette.axis,
+                (table, count, frond.split, Some(girth)),
+                (&mut rng, None),
+                (wedge, out),
+            )?;
+        }
         if frond.dead {
             out.wither(from);
         }
@@ -474,6 +482,49 @@ pub(super) fn fan(
         }
         out.push(&rest(placed));
     }
+    Ok(())
+}
+
+#[cfg(feature = "geometry")]
+/// One frond whose segments stay joined (`joined::frond`), hung at the end
+/// of its petiole: where and on what heading its last segment stands. Its
+/// size varies as a leaf's does, and its scatter rolls it about the petiole
+/// and bends it there, never turning it aside, and a leaf with a costa no
+/// further than keeps its bases within the costa's bark. A frond made
+/// young is the same blade at its strip's length (`Split::segment`).
+fn joined(
+    point: Vec3,
+    heading: Vec3,
+    (p, count, split, girth): (CanopyParams, usize, Option<Split>, f64),
+    rng: &mut Rng,
+    (wedge, out): (&super::rest::Wedge, &mut Instances),
+) -> Result<()> {
+    use super::leaflet::{leaflets, station};
+    let rows = leaflets(point, heading, (p, Some(girth)), count, split);
+    let end = rows.last().expect("a frond has a segment");
+    let (last, length) = station(count - 1, count, &p, split);
+    let first = station(0, count, &p, split).0;
+    let costa = p.rachis_length * (last - first);
+    // The turn that carries a point `off` the hinge out of the costa's bark.
+    let bark = super::leaflet::radius(girth, first);
+    let most = |off: f64| match off > 0. {
+        true => bark / off,
+        false => f64::INFINITY,
+    };
+    let rise = costa * p.rachis_arch.abs() * (last - first);
+    let mut turn = |most: f64| (p.scatter.to_radians() * rng.range(-1., 1.)).clamp(-most, most);
+    let (roll, bend) = (turn(most(rise)), turn(most(costa)));
+    let surface = end.surface.rotate(end.run, roll);
+    let side = end.run.cross(surface);
+    let hung = CanopyParams {
+        size: p.size * length,
+        scatter: 0.,
+        ..p
+    };
+    let axis = end.run.rotate(side, bend);
+    let placed = matrix(end.at, axis, [surface, end.run, side], hung, rng)?;
+    let step = out.reference.step().y;
+    out.push(&super::rest::leaf(placed, wedge, step));
     Ok(())
 }
 
