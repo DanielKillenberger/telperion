@@ -39,9 +39,13 @@ A seed grows a different tree than in 0.5.0, also for a converted family, becaus
 
 ## Leaf outlines
 
-In 0.5.0 the lobes of an oak leaf were cut into the leaf mesh. In 0.6.0 the mesh is the uncut blade, with fewer triangles, and a material cuts the outline. `telperion/three` has no such material yet, so an oak drawn with it has smooth oval leaves.
+In 0.5.0 the lobes of an oak leaf were cut into the leaf mesh. In 0.6.0 the mesh is the uncut blade, with fewer triangles, and a mask cuts the outline.
 
-To cut the outline in your own shader, use:
+- **You use `telperion/three` or a GLB export:** change nothing. Both carry the mask, and `telperion/three` cuts the shadow with it too. Beech and birch leaves now show teeth.
+- **You draw `tree.foliage.positions` with your own material:** apply `tree.foliage.mask`, or an oak leaf is a smooth oval. The mask is `{ edge, texels, uv }`: a square RGBA texture whose alpha is the outline, and the texture coordinates of each leaf vertex. Drop every fragment whose alpha is below 0.5, in the shadow too. [`packages/three/README.md`](../packages/three/README.md#the-leafs-outline) has the code. The mask is `null` where the mesh already is the outline, as for needles and plain blades.
+- **You draw no leaves:** build with `mask: false`. The mask takes about 0.1 s the first time a leaf is built.
+
+To compute the outline in your own shader instead, use:
 
 - `tree.foliage.coords`: two numbers for each leaf vertex, the position along the blade and the signed position across it.
 - `tree.foliage.anatomy.outline`: `[widestAt, baseFullness, tipSharpness, lobeCount, lobeDepth, palmate, serrationDepth, serrationCount]`.

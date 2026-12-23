@@ -13,17 +13,22 @@ December 2026 · Against 0.5.0.
 - **Seeds grow different trees.** Every shipped preset grows a different specimen at the same seed and age. The growth laws changed for all of them and most presets were retuned (#240, #241, #249, #299, #307, #316, #318). Stay on 0.5.0 if you need a particular tree again.
 - **Saved families need old parameters removed (#259, #261, #264).** 78 parameters are gone: everything under `/skeleton` except `seed` and `bias/supernatural`, all of `/radii`, `/shellDepth`, and `/surface/lobes`, `lobeDepth` and `twistRate`. The engine refuses a family that still carries one and names it. Delete them, as the migration guide shows. The new parameters may be left out. `/surface/cambialFluting` and `/surface/spiralGrain` take the place of the three surface parameters.
 - **`PRESETS` no longer lists Ordinary (#271).** Use `ORDINARY` or `presetById("ordinary")`, which still work. `PRESETS[0]` is now a different tree.
-- **Lobed leaves lose their lobes in the npm package and in GLB exports (#232).** Lobes and teeth used to be cut into the leaf mesh. The reference renderer and the Unreal plugin now cut them from the leaf parameters while drawing. The leaf mesh itself, and so `telperion/three`, shows the uncut blade: the oak's leaf is a smooth oval, and the new Japanese maple's is a five-sided board. GLB exports show the same. To cut it yourself, use `foliage.coords` and `foliage.anatomy.outline`.
+- **The leaf mesh is the uncut blade, and a mask cuts it (#232, #324).** The lobes of a leaf used to be cut into the mesh. Now the texture `foliage.mask` holds the outline. `telperion/three` applies it to the picture and the shadow, and GLB exports carry it as a texture on the leaf material. An oak leaf keeps its lobes and takes 60 triangles where it took 172. European beech and silver birch leaves now show their teeth. If you draw `foliage.positions` with your own material, [apply the mask](packages/three/README.md#the-leafs-outline), or the leaves are smooth ovals. The mask is `null` where the mesh already is the outline, as for needles. It adds about 0.1 s to the first build of a leaf; `mask: false` leaves it out.
 
-<!-- 0.6.0: THE LOBED LEAVES LINE ABOVE HAS TWO VERSIONS. The line above holds if 0.6.0 ships without
-     "Leaves keep their outline in three.js and in exported models". If that change is in, put this line in its
-     place, with its pull request number, check it against what was built, delete this comment, and correct the
-     README's "Get it" table and "Leaf outlines" in docs/migration-0.6.md:
-- **The leaf mesh is the uncut blade (#232, #NNN).** Lobes and teeth used to be cut into the leaf mesh. A cutout mask now draws them, in `telperion/three`, its shadows and GLB exports, and an oak leaf takes 60 triangles where it took 172. If you draw `foliage.positions` with your own material, apply the mask, or cut the outline from `foliage.coords` and `foliage.anatomy.outline`. -->
+<!-- 0.6.0: PLACE FOR THE CHANGES STILL TO COME. Remove this comment when all are in, and check each line
+     against what was merged.
+     Still to be written: pushing moves branches (#321) · flower stalks and cups in their own colour (#322) ·
+     bark relief (#323) · own trees in the library (#325) · gate checks (#319, probably no line).
 
-<!-- 0.6.0: PLACE FOR THE CHANGES STILL TO COME. Remove this comment when all are in.
-     pushing-moves-branches-not-only-twigs ·
-     bark-relief-that-is-clean-close-and-lasts-with-distance · flower-stalks-and-cups-in-their-own-colour -->
+     The leaf mask line above describes #324 as of fc70ac156, which was not merged when it was written.
+
+     If #327 (issue #320) is in, add under "Growth and geometry". Scots pine is new in 0.6.0, so only families
+     made by hand saw the fault in 0.5.0. #327 also adds its own line under "Unreleased": remove that one.
+- **Round needles keep their thickness (#320, #327).** A round needle built from two columns (`sectionRoundness` of 0.5 or more, `crossSegments` of 2) used to fold flat onto itself, with a hard jump of shade along it. It is now an open half shaft with two sides and a keel. The Scots pine uses it.
+
+     If #326 is in, put this in place of the "Obstacles and pruning (#223)" line under "Studio, library and gift
+     apps". Cuts are new in 0.6.0, so nobody saw the fault in a release:
+- **Obstacles and pruning (#223, #326).** Place obstacles, schedule cuts and replay how the tree grows around them. A cut removes everything inside its region, fine twigs included, and the tree grows on from the stubs. -->
 
 ### Unreal Engine 5.9 plugin (beta, Linux)
 
