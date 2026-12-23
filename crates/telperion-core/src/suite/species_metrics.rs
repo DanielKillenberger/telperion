@@ -228,24 +228,53 @@ fn measured_species_subsets_exclude_connectors_and_use_transformed_geometry() {
     }
 }
 /// The first blade of a leafy shoot or of a compound leaf leans away from the
-/// axis it stands on; it is as long as it is, however far it leans.
+/// axis it stands on; it is as long as it is, however far it leans, and with a
+/// side blade following it as a divided pinna's does.
 #[test]
 fn a_leaning_blade_is_measured_along_itself() {
     use telperion_core::foliage::{build_element, ElementParams};
     let (t, _, instances) = fixture();
-    let length = |lean: f64| {
+    let leaning = |lean: f64, side_blade: bool| {
         let mut e = build_element(ElementParams::default()).unwrap();
+        if side_blade {
+            let a = e.anatomy.as_mut().unwrap();
+            let (end, middle) = (a.vertices.end, a.sections[a.sections.len() / 2].start);
+            a.vertices.end += 1;
+            let side = e.positions[middle] + Vec3::X * 0.01;
+            e.positions.insert(end, side);
+            for i in e.indices.iter_mut().chain(&mut e.level_indices) {
+                *i += u32::from(*i as usize >= end);
+            }
+            if !e.coords.is_empty() {
+                e.coords.splice(2 * end..2 * end, [0., 0.]);
+            }
+        }
         let (sin, cos) = lean.to_radians().sin_cos();
         for v in &mut e.positions {
             *v = Vec3::new(cos * v.x + sin * v.y, cos * v.y - sin * v.x, v.z);
         }
-        let m = measure(&t, &[0., 4., 0.], &e, 1, &instances).unwrap();
+        e
+    };
+    let length = |e: &Element| {
+        let m = measure(&t, &[0., 4., 0.], e, 1, &instances).unwrap();
         m["foliage_length_m"]["max"].as_f64().unwrap()
     };
-    let upright = length(0.);
+    let upright = length(&leaning(0., false));
     for lean in [60., 125.] {
-        assert!((length(lean) - upright).abs() < 1e-6 * upright);
+        for side_blade in [false, true] {
+            let measured = length(&leaning(lean, side_blade));
+            assert!((measured - upright).abs() < 1e-6 * upright);
+        }
     }
+    // A blade folded back onto its own base has no axis to be measured along.
+    let mut folded = leaning(0., false);
+    let sections = &folded.anatomy.as_ref().unwrap().sections;
+    let (base, tip) = (sections[0].start, sections[sections.len() - 1].start);
+    folded.positions[tip] = folded.positions[base];
+    assert_eq!(
+        measure(&t, &[0., 4., 0.], &folded, 1, &instances).unwrap_err(),
+        "degenerate: foliage base and tip coincide"
+    );
 }
 /// A trunk that parts into two runs at `fork` metres, the second of them
 /// ending at `end` metres up: a codominant sibling if `second` and a limb if
