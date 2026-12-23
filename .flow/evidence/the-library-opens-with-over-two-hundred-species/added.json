@@ -57,5 +57,32 @@
     "/traits/wood/leafYears": "https://en.wikipedia.org/wiki/Prunus_avium (deciduous: one season)"
    }
   }
+ },
+ "203": {
+  "from": 109,
+  "age": 80,
+  "seed": 103,
+  "common_name": "Japanese zelkova",
+  "scientific_name": "Zelkova serrata",
+  "tags": [
+   "tree",
+   "deciduous",
+   "asia",
+   "vase-shaped"
+  ],
+  "licence": "CC BY 4.0",
+  "summary": "A vase of slender, steeply rising limbs on a short smooth grey trunk that flakes to orange, under a broad round head of small saw-toothed leaves.",
+  "provenance": {
+   "sources": [
+    "https://en.wikipedia.org/wiki/Zelkova_serrata",
+    "https://www.wood-database.com/keyaki/",
+    "https://plants.ces.ncsu.edu/plants/zelkova-serrata/"
+   ],
+   "notes": "Basic density 550 kg/m³ (basic specific gravity 0.55), The Wood Database, *Zelkova serrata* (keyaki). Up to 20 to 30 m tall, trunk 0.6 to 1 m. Leaves serrate, about 5 cm long. Bark greyish white to greyish brown, smooth with lenticels or flaking in patches to orange inner bark. The other wood rows are those of the library's American elm and are not measurements of this species.",
+   "citations": {
+    "/traits/wood/rhoDry": "https://www.wood-database.com/keyaki/",
+    "/traits/wood/leafYears": "https://en.wikipedia.org/wiki/Zelkova_serrata (deciduous: yellow, orange and red leaves in autumn)"
+   }
+  }
  }
 }
