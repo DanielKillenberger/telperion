@@ -165,6 +165,17 @@ void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, cons
     }
 }
 
+void FTelperionDraftSettings::HoldMeshesOf(const FTelperionTreeDraft& Before)
+{
+    LeafKey = Before.LeafElement.Key;
+    FlowerKey = Before.FlowerElement.Key;
+    RachisKey = Before.RachisElement.Key;
+    if (!OwnLeafMesh)
+    {
+        LeafCard = Before.LeafCard;
+    }
+}
+
 void FTelperionTreeDraft::FillLeafElement(const FTelperionElementSource& Leaf, const FTelperionDraftSettings& Settings)
 {
     LeafCard = Settings.LeafCard;

@@ -167,10 +167,15 @@ bool UTelperionTreeComponent::StepGrowthYearAsync(int32 Years, bool bFastGrowthS
     }
     PlaceHeldObstacles(From);
     FTelperionYearRequest Request = YearRequest(Years, bFastGrowthStep);
-    if (Newest && Request.Shown.IsValid())
+    if (Newest)
     {
-        Request.Shown = Newest->Year.Mesh;
-        Request.ShownAge = Newest->Year.Age;
+        // This year follows the one before it, not the tree on screen.
+        Request.Draft.HoldMeshesOf(Newest->Year.Draft);
+        if (Request.Shown.IsValid())
+        {
+            Request.Shown = Newest->Year.Mesh;
+            Request.ShownAge = Newest->Year.Age;
+        }
     }
     TOptional<TelperionCrownSummary> Before;
     TelperionCrownSummary Crown{};

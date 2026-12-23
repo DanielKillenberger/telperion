@@ -244,45 +244,52 @@ namespace
             Stage.Clear();
         }
 
-        /** Three years built before the first is shown are the ones StepYears builds, each shown in its turn. */
+        /** Years built before they are shown are the ones StepYears builds, each shown in its turn. */
         void Ahead() const
         {
-            UTelperionTreeComponent& Tree = Plant();
-            UTelperionTreeComponent& Twin = Plant();
-            BuildAhead(Tree, 3);
-            for (int32 Year = 1; Year <= 3; ++Year)
+            constexpr int32 Years = 12, Held = 3;
+            // From before the first bloom, so the flowers' own mesh changes on the way.
+            FYearChecks Young = *this;
+            Young.Specimen.Age = 4;
+            UTelperionTreeComponent& Tree = Young.Plant();
+            UTelperionTreeComponent& Twin = Young.Plant();
+            Tree.GrowthYearsAhead = Held;
+            int32 Right = 0, Flowers = 0;
+            const UStaticMesh* Worn = nullptr;
+            for (int32 Year = 1; Year <= Years; ++Year)
             {
                 Twin.StepYears(1);
-                Stage.Check(Tree.CommitGrowthBuild(true) && Tree.IsGrowthBuildRunning() == (Year < 3) &&
-                    DrawnCrc(Tree) == DrawnCrc(Twin) && SameCrown(Tree, Twin),
-                    FString::Printf(TEXT("  year %d of them is the one StepYears builds"), Year));
+                BuildAhead(Tree, FMath::Min(Held, Years - Year + 1) - (Year > 1 ? FMath::Min(Held, Years - Year + 2) - 1 : 0));
+                const bool bShown = Tree.CommitGrowthBuild(true) && Tree.IsGrowthBuildRunning() == (Year < Years);
+                Right += bShown && DrawnCrc(Tree) == DrawnCrc(Twin) && SameCrown(Tree, Twin) ? 1 : 0;
+                const UStaticMesh* Now = Tree.GetFlowerInstancesComponent()->GetStaticMesh();
+                Flowers += Now != Worn ? 1 : 0;
+                Worn = Now;
             }
+            Stage.Check(Right == Years && Flowers > 0, FString::Printf(
+                TEXT("%d of %d years built ahead are the ones StepYears builds, over %d flower meshes"), Right, Years, Flowers));
+
             UTelperionTreeComponent& Skipping = Plant();
+            Skipping.GrowthYearsAhead = 2;
             BuildAhead(Skipping, 2);
-            Skipping.MinWoodRadiusMeters = Twin.MinWoodRadiusMeters = 0.02f;
+            Stage.Check(!Skipping.StepGrowthYearAsync(1), TEXT("  no more years are built than asked for"));
+            UTelperionTreeComponent& Jumping = Plant();
+            Skipping.MinWoodRadiusMeters = Jumping.MinWoodRadiusMeters = 0.02f;
             Skipping.CommitGrowthBuild(true);
-            Skipping.StepYears(1);
-            Twin.FinalizeGrowthMesh();
-            Same(Skipping, Twin, TEXT("  drawn another way meanwhile, the newest is built again"));
+            Jumping.StepYears(2);
+            Same(Skipping, Jumping, TEXT("  drawn another way meanwhile, the newest is built again"));
             Stage.Clear();
         }
 
-        void BuildAhead(UTelperionTreeComponent& Tree, int32 Years) const
+        /** Starts `Years` more, each as soon as the one before it is built. */
+        static void BuildAhead(UTelperionTreeComponent& Tree, int32 Years)
         {
-            Tree.GrowthYearsAhead = Years;
-            bool bStarted = true;
-            for (int32 i = 0; i < Years; ++i)
+            const double Until = FPlatformTime::Seconds() + 60.0;
+            while (Years > 0 && FPlatformTime::Seconds() < Until)
             {
-                const double Until = FPlatformTime::Seconds() + 30.0;
-                bool bThis = false;
-                while (!(bThis = Tree.StepGrowthYearAsync(1)) && FPlatformTime::Seconds() < Until)
-                {
-                    FPlatformProcess::Sleep(0.001f);
-                }
-                bStarted &= bThis;
+                Years -= Tree.StepGrowthYearAsync(1) ? 1 : 0;
+                FPlatformProcess::Sleep(0.001f);
             }
-            Stage.Check(bStarted && !Tree.StepGrowthYearAsync(1),
-                FString::Printf(TEXT("%d years are built ahead, and no more"), Years));
         }
 
         static bool SameCrown(const UTelperionTreeComponent& Tree, const UTelperionTreeComponent& Twin)

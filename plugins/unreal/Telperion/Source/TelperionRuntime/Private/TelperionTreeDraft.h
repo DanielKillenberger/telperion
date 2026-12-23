@@ -51,6 +51,9 @@ struct FTelperionDraftSettings
     uint64 RachisKey = 0u;
     TSharedPtr<const FTelperionLeafCard, ESPMode::ThreadSafe> LeafCard;
 
+    /** The component will hold the meshes of `Before` once that draft is committed. */
+    void HoldMeshesOf(const struct FTelperionTreeDraft& Before);
+
     /** Whether a draft made for `Other` still fits a component that now asks for these. */
     bool Fits(const FTelperionDraftSettings& Other) const
     {
