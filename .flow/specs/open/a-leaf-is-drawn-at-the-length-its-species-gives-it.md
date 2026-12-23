@@ -19,7 +19,7 @@ title: A leaf is drawn at the length its species gives it
 ## Acceptance Criteria
 
 - **R1** A run proves the cause on three species before anything is changed.
-- **R2** The median drawn length of mature leaves is within 10 % of the set length for every shipped preset and every library species, apart from what the model gives on purpose: sun and shade leaves, young leaves in spring, juvenile foliage, the smaller leaves `apicalTuft` puts at free tips. The existing metric `foliage_length_m` measures it.
+- **R2** The typical mature leaf of every shipped preset is within 10 % of the set length, apart from what the model does on purpose. In the library, trees more than a quarter short fall from 39 to at most 18, none is under a quarter of its length, and each one still short is named in the result with its cause where known. Bringing those right is not part of this change.
 - **R3** On a species' typical piece of twig the shoot carries fewer leaves or a shorter axis, never smaller leaves. How many comes from the species' parameters alone, so the shoot is the same at every seed and age, and it moves by degree: the last leaf grows in by size. A piece shorter than the typical one still shrinks its shoot, as today: up to 26 % of the shoots of the weeping willow preset and 23 % of ordinary's.
 - **R4** Leaf area is what the twigs carry at full leaf size. Stated and measured before and after per preset: leaf area, leaves, placements, triangles, build time, memory. The light and the sugar budget of growth keep today's numbers, so no tree grows another skeleton. Species whose drawn and modelled leaf area, or whose area before and after, differ by more than 1.5 times are listed. Trees whose leaf length was right keep their leaf area within 10 %.
 - **R5** Shoots stay on their twig: none hangs past the end of its span further than a real shoot would, none floats.
@@ -43,6 +43,8 @@ title: A leaf is drawn at the length its species gives it
 - 23 Dec 2026, host: R4 and R3 reworded as above. The smaller fix is built: one shoot per species, with as many leaves as its typical piece of twig holds. Placing single leaves beside whole shoots in one tree would need a second leaf mesh in every renderer, the C interface, Unreal, Wasm and the exports.
 - 23 Dec 2026, host: needles get the shorter shoot only, no rule that drops shoots; some needle trees stay a little short.
 - 23 Dec 2026, host: the 0.88 of a shoot of two leaves and the needles' 1.10 to 1.20 are centred on 1 in a commit of their own, with stills of the seven presets it changes.
+- 23 Dec 2026, host: R2 changed to the wording above. It asked for 10 % on every library species; the rule that would mend the rest thins trees that are right today (yew to 0.46 of its leaf, Douglas fir to 0.62).
+- 23 Dec 2026, host: needle trees that lose 13 to 17 % of their leaf area to the centring are right that way; their needles were too long.
 
 ## Open Questions
 
