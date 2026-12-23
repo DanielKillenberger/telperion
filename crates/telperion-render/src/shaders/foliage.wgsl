@@ -560,9 +560,11 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let vol_ambient = mix(1.0, mix(0.48, 1.0, vol_t), vol_strength);
     let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);
-    // A petal returns its own colour, not a leaf's green.
+    // A petal returns its own colour, not a leaf's green. A flower's stalk,
+    // and its fruit, which starts at 2 on the coordinate, are not petals.
+    let petal_tissue = flower && in.stalk < 0.5 && in.coord.x < 1.5;
     let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y,
-        select(LEAF_TISSUE, u.leaf_front.rgb, flower));
+        select(LEAF_TISSUE, u.leaf_front.rgb, petal_tissue));
     let light = leaf_light(sky_mean * vol_ambient, u.ground_colour.rgb,
         bounce_tint, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
     let sky_ibl = ibl_diffuse(lit);
