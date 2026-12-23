@@ -747,7 +747,7 @@ export function GrowerDev() {
   const tree = useMemo(() => exploring ? "Tree-Space Blend" : giftId ? gift?.name ?? "Gift tree"
     : params.library?.name ?? sourceTree(params)?.name, [params, exploring, giftId, gift]) ?? look.opened?.name ?? "Custom tree";
   // A tree whose shape was changed is the person's own, and so is a blend of more than one.
-  const mixed = exploring ? new Set(explorer.names.filter((_, i) => explorer.weights[i] > 0)) : null;
+  const mixed = exploring ? new Set(explorer.ids.filter((_, i) => explorer.weights[i] > 0)) : null;
   const own = mixed ? !!explorer.params && mixed.size > 1 : count > 0;
   const cycle = useMemo(() => two.shown && cycleOf(presetOf(two.shown[0]), presetOf(two.shown[1])), [two.shown]);
   const draftName = exploring || giftId ? "" : draft.draft.common_name.trim();
@@ -1063,7 +1063,7 @@ export function GrowerDev() {
      sky, so any other tree on the canvas is not offered as if it were that one. */
   const plain = exploring ? null : unchanged(params);
   const hold: Hold | null = exploring && !explorer.params ? { say: "Your blend is not ready yet. Close this, wait until it stands, then add it." }
-    : mixed?.size === 1 ? { say: `This blend is all ${[...mixed][0]} so far. Close this and mix in another tree, and it becomes yours.` }
+    : mixed?.size === 1 ? { say: `This blend is all ${explorer.names[explorer.weights.findIndex(w => w > 0)]} so far. Close this and mix in another tree, and it becomes yours.` }
     : plain ? { say: plain, act: "Change its shape", run: sculpt }
     : isolated || env.grown === "" ? null
     : { say: `What stands here is pruned, grew around obstacles or is from an earlier year. The library keeps the tree itself, as it grows under the open sky at ${age} years.`,
