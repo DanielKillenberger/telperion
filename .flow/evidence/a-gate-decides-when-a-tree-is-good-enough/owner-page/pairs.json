@@ -1,26 +1,146 @@
 {
- "05": {
+ "01": {
+  "name": "American witch hazel",
+  "latin": "Hamamelis virginiana",
+  "facts": "Real: 4 to 8 m full-grown, leaves 7.5 to 15 cm, yellow flowers from October to December. Ours: 3.4 m, leaves 10 cm, in autumn.",
   "whole": {
-   "aspect": 1.154
+   "real": "1262x1262+600+0",
+   "note": "an older plant in December, most leaves fallen"
+  },
+  "leaves": {
+   "title": "Leaves and flowers",
+   "note": "29 November"
+  },
+  "bark": {
+   "title": "Stems",
+   "real": "1600x1600+0+650",
+   "note": "in autumn"
+  }
+ },
+ "02": {
+  "name": "Umbrella thorn acacia",
+  "latin": "Vachellia tortilis",
+  "facts": "Real: 8 to 10 m, at most 21 m; small white flowers. Ours: 8.8 m, crown 12 m wide.",
+  "whole": {
+   "real": "1600x1600+560+0",
+   "note": "Serengeti"
+  },
+  "leaves": {},
+  "bark": {
+   "note": "the same tree as above"
+  }
+ },
+ "03": {
+  "name": "Bismarck palm",
+  "latin": "Bismarckia nobilis",
+  "facts": "Real: 9 to 18 m, crown 4 to 7.5 m wide. Ours: 13 m, crown 8 m wide.",
+  "whole": {
+   "aspect": 0.75,
+   "real": "1371x1828+0+60",
+   "note": "Madagascar"
+  },
+  "leaves": {},
+  "bark": {
+   "note": "a planted palm"
+  }
+ },
+ "04": {
+  "name": "Sugar maple",
+  "latin": "Acer saccharum",
+  "facts": "Real: 25 to 35 m full-grown, leaves up to 20 cm. Ours: 21 m, leaves 13 cm, in autumn colour.",
+  "whole": {
+   "real": "1800x1800+300+0",
+   "note": "in October"
+  },
+  "leaves": {
+   "note": "21 September"
+  },
+  "bark": {}
+ },
+ "05": {
+  "name": "Common hawthorn",
+  "latin": "Crataegus monogyna",
+  "facts": "Real: 6 to 10 m full-grown, leaves 2 to 4 cm, flowers in May and early June. Ours: 4.2 m, leaves 2.4 cm, in flower.",
+  "whole": {
+   "real": "1109x1109+171+0",
+   "note": "flowering in May"
   },
   "leaves": {
    "ours": "1200x1200+1290+130",
-   "real": "1536x1536+0+450"
+   "real": "1536x1536+0+450",
+   "note": "in flower",
+   "title": "Leaves and flowers"
   },
   "bark": {
-   "real": "1800x1800+0+560"
+   "real": "1800x1800+0+560",
+   "note": "an older tree, photographed in winter"
   }
  },
+ "06": {
+  "name": "Breadfruit",
+  "latin": "Artocarpus altilis",
+  "facts": "Real: 12 to 20 m, leaves 15 to 60 cm. Ours: 15 m, leaves 53 cm.",
+  "whole": {
+   "aspect": 0.75,
+   "real": "1351x1801+0+560"
+  },
+  "leaves": {
+   "note": "in fruit"
+  },
+  "bark": {}
+ },
+ "07": {
+  "name": "Bald cypress",
+  "latin": "Taxodium distichum",
+  "facts": "Real: 15 to 40 m, needles 1.3 to 1.9 cm, bare in winter. Ours: 28 m, needles 2 cm, in autumn colour.",
+  "whole": {
+   "note": "in autumn"
+  },
+  "leaves": {
+   "note": "in autumn, with cones"
+  },
+  "bark": {
+   "note": "growing in a swamp"
+  }
+ },
+ "08": {
+  "name": "Monkey puzzle tree",
+  "latin": "Araucaria araucana",
+  "facts": "Real: 15 to 40 m, leaves 3 to 4 cm. Ours: 16 m, leaves 4 cm.",
+  "whole": {
+   "note": "Chile"
+  },
+  "leaves": {},
+  "bark": {
+   "note": "an older tree"
+  }
+ },
+ "09": {
+  "name": "Southern live oak",
+  "latin": "Quercus virginiana",
+  "facts": "Real: 12 to 24 m tall and 12 to 30 m wide, leaves 2 to 15 cm. Ours: 11 m tall and 23 m wide, leaves 13 cm.",
+  "whole": {
+   "aspect": 1.5,
+   "ours": "1650x1100+175+60"
+  },
+  "leaves": {},
+  "bark": {}
+ },
  "13": {
+  "name": "Sweet chestnut",
+  "latin": "Castanea sativa",
+  "facts": "Real: 20 to 35 m full-grown, leaves 12 to 32 cm, catkins in June and July. Ours: 24 m, leaves 19 cm.",
   "whole": {
    "real": "1450x1450+410+40"
   },
   "leaves": {
    "ours": "2000x2000+0+100",
-   "real": "1125x1125+1275+80"
+   "real": "1125x1125+1275+80",
+   "note": "17 June, in flower"
   },
   "bark": {
-   "real": "1600x1600+0+660"
+   "real": "1600x1600+0+660",
+   "note": "an older tree"
   }
  }
 }

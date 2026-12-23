@@ -11,7 +11,7 @@ import json, os, subprocess as sp, sys
 pairs, trees = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
 ours, real, out = sys.argv[3:6]
 os.makedirs(out, exist_ok=True)
-SIDE, ROOM = 1000, 640  # px of a side, KB of one tree: nine trees and their page stay under 5.8 MB
+SIDE, ROOM = 1000, 625  # px of a side, KB of one tree on average: nine trees stay under 5.8 MB
 
 
 def size(path, *more):
@@ -42,10 +42,9 @@ def draw(key, rows, e, quality):
     return sum(os.path.getsize(f"{out}/{f}") for f in os.listdir(out) if f.startswith(key)) // 1024
 
 
-for key, rows in pairs.items():
-    if sys.argv[6:] and key not in sys.argv[6:]:
-        continue
-    for quality in range(72, 30, -6):
-        if draw(key, rows, trees[int(key) - 1], quality) <= ROOM:
-            break
-    print(key, "quality", quality)
+keys = sys.argv[6:] or list(pairs)
+for quality in range(74, 30, -4):  # one quality for the part, the best that fits
+    sizes = [draw(k, pairs[k], trees[int(k) - 1], quality) for k in keys]
+    if sum(sizes) <= ROOM * len(keys):
+        break
+print("quality", quality, dict(zip(keys, sizes)), "KB")
