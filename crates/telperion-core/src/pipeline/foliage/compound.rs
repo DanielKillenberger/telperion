@@ -270,7 +270,7 @@ fn webbed(
     let anatomy = base.anatomy.as_ref().expect("a joined leaf is no card");
     let (blade, face) = (anatomy.vertices.end, anatomy.indices.end);
     let connector = &base.positions[blade..];
-    let mut e = joined::sheet(base, leaf, p, segments)?;
+    let mut e = joined::sheet(base, p, segments)?;
     let far = |v: &Vec3| v.y > 0.5 * hastula.y;
     let mut rods = vec![connector.to_vec()];
     rods.push(

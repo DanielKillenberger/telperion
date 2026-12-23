@@ -390,8 +390,9 @@ crate::catalogue::rows! {
         /// 0.5 (Washingtonia) to about 0.67 (the centre of an adult
         /// W. robusta blade; Prigge and Gibson, UCLA). At zero every segment
         /// is its own blade. Above it a rosette's leaf is one placement of
-        /// one closed surface, folded at every rib and seam by the
-        /// segments' `cup`; its light is still read segment by segment.
+        /// one closed surface, folded at every rib and seam as deep as
+        /// the segment's own section; its light is still read segment by
+        /// segment, and its whole blade keeps its shape in every view.
         /// Between 0 and 0.1 the margin's teeth and lobes fade out, and a
         /// frond made while the crown establishes is the mature blade drawn
         /// smaller, a simplification.

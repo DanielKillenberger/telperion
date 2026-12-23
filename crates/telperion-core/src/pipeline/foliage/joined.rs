@@ -6,7 +6,7 @@
 //! one line midway between their ribs (`Fan::seam`), so the sheet closes
 //! whatever the fan's arc, the leaf's taper or the length of its costa; past
 //! it each segment eases back to its own outline. The joined part folds
-//! because a segment's `cup` lifts its margins: rib low, seam high.
+//! because a segment's own section does: rib low, seam high.
 //!
 //! A rosette's leaf is one placement of the sheet (`frond`), and a grown
 //! shoot's compound leaf carries the same sheet on its petiole
@@ -70,7 +70,7 @@ impl Segment {
 /// A rosette's leaf as one element: `raw`'s blade drawn for every segment
 /// `p` groups, joined, its origin the end of the petiole, its axis the
 /// petiole's own direction there and its face the leaf's surface.
-pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Result<Element> {
+pub(crate) fn frond(raw: Element, p: &CanopyParams) -> Result<Element> {
     let count = organs::leaflets(p);
     let (lift, _) = frame(Vec3::X);
     let rows: Vec<_> = leaflets(Vec3::ZERO, Vec3::X, (*p, None), count, None).collect();
@@ -96,19 +96,14 @@ pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Res
             }
         })
         .collect();
-    sheet(&raw, leaf, p, &segments)
+    sheet(&raw, p, &segments)
 }
 
 /// The joined sheet of `segments` with every detail level, its connector
 /// left out: a segment's blade is `base`'s, stood on its station with no
 /// stalk between.
-pub(super) fn sheet(
-    base: &Element,
-    leaf: &ElementParams,
-    p: &CanopyParams,
-    segments: &[Segment],
-) -> Result<Element> {
-    let fan = Fan::new(base, leaf, p, segments);
+pub(super) fn sheet(base: &Element, p: &CanopyParams, segments: &[Segment]) -> Result<Element> {
+    let fan = Fan::new(base, p, segments);
     let mut anatomy = base.anatomy.clone().expect("a joined leaf is no card");
     let mut e = Element {
         section_roundness: base.section_roundness,
@@ -142,7 +137,6 @@ struct Fan {
     /// The row the segments come apart at.
     fork: usize,
     join: f64,
-    cup: f64,
     scatter: f64,
     variation: f64,
 }
@@ -152,7 +146,7 @@ struct Fan {
 type Grid = Vec<Vec<Vec<u32>>>;
 
 impl Fan {
-    fn new(base: &Element, leaf: &ElementParams, p: &CanopyParams, segments: &[Segment]) -> Self {
+    fn new(base: &Element, p: &CanopyParams, segments: &[Segment]) -> Self {
         let sections = &base.anatomy.as_ref().expect("a blade").sections;
         let seat = base.positions[sections[0].start].y;
         let columns = sections.iter().map(|s| s.len()).max().unwrap_or(1);
@@ -194,7 +188,6 @@ impl Fan {
             rows,
             fork,
             join,
-            cup: leaf.cup,
             scatter: p.scatter.to_radians(),
             variation: p.size_variation,
         }
@@ -206,15 +199,17 @@ impl Fan {
     }
 
     /// The line segment `i` shares with its right neighbour at row `r`,
-    /// lifted over the ribs as a blade's cup lifts its margins.
+    /// lifted over the ribs as far as a segment's section lifts its margins.
     fn seam(&self, i: usize, r: usize) -> Vec3 {
-        let (a, b) = (self.rib(i, r), self.rib(i + 1, r));
-        let up = self.segments[i].face + self.segments[i + 1].face;
+        let across = &self.rows[r].across;
+        let lift = across[0].0.z - across[across.len() / 2].0.z;
+        let (a, b) = (&self.segments[i], &self.segments[i + 1]);
+        let up = a.face + b.face;
         let up = match up.length_squared() > 1e-12 {
             true => up.normalized(),
             false => Vec3::ZERO,
         };
-        (a + b) * 0.5 + up * (self.cup * 0.5 * a.distance(b))
+        (self.rib(i, r) + self.rib(i + 1, r) + up * (lift * (a.share + b.share))) * 0.5
     }
 
     /// Segment `i`'s joined margin at row `r`, on its left or its right. An

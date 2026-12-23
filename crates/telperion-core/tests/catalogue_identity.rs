@@ -108,7 +108,8 @@ fn every_preset_is_the_family_it_was() {
         // at wires 452-455 and moves the Yoshino's flowers and the Two Trees' stalk width.
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
-        13_779_008_017_616_422_743,
+        // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
+        18_332_094_710_985_923_513,
         "{}",
         digest(&text)
     );
@@ -211,7 +212,8 @@ fn every_walk_is_the_walk_it_was() {
         // at wires 452-455 and moves the Yoshino's and the Two Trees' ends.
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
-        14_105_400_753_667_452_423,
+        // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
+        14_992_814_714_353_246_451,
         "{}",
         digest(&text)
     );
@@ -278,7 +280,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // at wires 452-455.
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
-        6_776_066_411_763_104_237,
+        // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
+        2_078_374_727_887_124_781,
         "{}",
         digest(&text)
     );
@@ -377,7 +380,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
         // at wires 452-455.
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
-        4_995_347_428_558_625_112,
+        // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
+        8_401_494_967_936_930_647,
         "{}",
         digest(&text)
     );

@@ -6742,5 +6742,83 @@
     "site": "if p . pedicel < = 0 . {",
     "classification": "algorithm",
     "reason": "A flower with no stalk has no calyx to end it, so its levels draw the bare stalk; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/compound.rs",
+    "site": "if p . leaflet_join > 0 . {",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the default of zero draws each leaflet's own blade as before; the row's dormant state, not a limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the margin's teeth fade to nothing over the first tenth of the join and stay there; it shapes a margin, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a row below the fork has eased none of the way to its free outline; it shapes a blade, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a row past the easing's reach is wholly its segment's own outline; it shapes a blade, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". min ( 1 . - self . join )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a segment eases to its own outline over the join's length or what is left past it, the shorter; a length, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". min ( s . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the base and tip sections hold one vertex, which stands at every column of the grid; an index, not a limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": "for cut in & mut anatomy . outline [ 4 . . 7 ] {",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the three rows of the outline that cut its margin, a fixed record; no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": "if out < = 0 . {",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the joined part hangs as one, so a finger's own bend starts at the fork; no limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a sector whose joined part already covers its segments' area adds none past the fork; an area, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a level's deviation stays positive so the ladder orders strictly; a nanometre."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
+    "site": ". max ( finer * 1 . 001 )",
+    "classification": "numeric",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a coarser level's deviation stays above the finer one's so the ladder orders strictly; a thousandth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
+    "site": "const SECTORS : [ usize ;",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: how many flat sectors the two farthest detail levels draw a leaf as; the leaf's own segments are uncounted by it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/stage.rs",
+    "site": "if input . canopy . rosette_fronds > 0 . & & input . canopy . leaflet_join > 0 . {",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the default of zero draws the segments' own blade as before; the row's dormant state, not a limit."
   }
 ]

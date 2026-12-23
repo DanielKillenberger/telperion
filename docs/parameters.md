@@ -575,6 +575,16 @@ How strongly a compound leaflet continues to bear smaller blades along its midri
 - dormant: cards, fewer than two whole leaflets, no rachis, spines, mixed crowns or juvenile strips
 - blend: linear; tuning: `pinna_continuation` (how strongly each leaflet continues as a secondary rachis bearing pinnules), window its bounds (validated bound), steps 0.05 and 0.2
 
+### `/canopy/leafletJoin`
+
+How far neighbouring segments of a divided leaf stay joined, as a share of their length from the base. A palm's blade grows as one folded sheet and comes apart along its folds from the margin inward; this is the share that never does, so the published depth of the split is one less it: a blade "split about half its length" is 0.5, one divided three quarters of the way 0.25. Fan palms run from nearly free segments (Trachycarpus fortunei, 0.25) through 0.5 (Washingtonia) to about 0.67 (the centre of an adult W. robusta blade; Prigge and Gibson, UCLA). At zero every segment is its own blade. Above it a rosette's leaf is one placement of one closed surface, folded at every rib and seam as deep as the segment's own section; its light is still read segment by segment, and its whole blade keeps its shape in every view. Between 0 and 0.1 the margin's teeth and lobes fade out, and a frond made while the crown establishes is the mature blade drawn smaller, a simplification.
+
+- real, share, [0, 0.95], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 32, as invalid input `leaflet join`
+- dormant: cards, no leaflet grouping (`leafletCount` below two or `rachisLength` zero), mixed crowns (a rosette beside `cauline` leaves), or `pinnaContinuation` dividing the leaflets
+- blend: linear; tuning: `leaflet_join` (how far neighbouring segments of a divided leaf stay joined from the base; at zero each is its own blade), window its bounds (validated bound), steps 0.05 and 0.2
+
 ### `/canopy/rachisWidth`
 
 Metres across a frond's rachis where it leaves the stem (fn-283): each frond whose leaflets string along a rachis hangs it as wood through its leaflet stations, at this width scaled by the frond's size and tapering to its tip. At zero no rachis is drawn.

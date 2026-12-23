@@ -36,7 +36,7 @@ fn fan(join: f64, spread: f64, arc: f64) -> CanopyParams {
 }
 
 fn leaf(p: &CanopyParams) -> Element {
-    frond(build_element(blade()).unwrap(), &blade(), p).unwrap()
+    frond(build_element(blade()).unwrap(), p).unwrap()
 }
 
 fn area(e: &Element, indices: &[u32]) -> f64 {
@@ -98,24 +98,40 @@ fn the_joined_part_is_one_closed_sheet_at_every_level() {
     }
 }
 
-/// R2: the joined part folds: its seams stand above its ribs by the
-/// blade's cup.
+/// R2: the joined part folds: its seams stand above its ribs as far as the
+/// segment's own margins do, however little room the fan leaves it.
 #[test]
 fn it_folds_at_every_rib_and_seam() {
-    let e = leaf(&fan(0.5, 1., 219.));
-    let sections = &e.anatomy.as_ref().unwrap().sections;
-    for s in &sections[1..6] {
-        assert_eq!(s.len(), 3);
-        let [l, m, r] = [s.start, s.start + 1, s.end - 1].map(|i| e.positions[i]);
-        let depth = ((l + r) * 0.5 - m).length() / (0.5 * l.distance(r));
-        assert!((depth - 0.36).abs() < 0.03, "{depth}");
+    let raw = build_element(blade()).unwrap();
+    let across = |e: &Element, r: usize| {
+        let s = &e.anatomy.as_ref().unwrap().sections[r];
+        [s.start, (s.start + s.end) / 2, s.end - 1].map(|i| e.positions[i])
+    };
+    let up = |e: &Element, r: usize| across(e, r)[1].distance(across(e, 0)[1]);
+    let lift = |[l, m, r]: [Vec3; 3]| ((l + r) * 0.5 - m).length();
+    for arc in [90., 219., 330.] {
+        let e = leaf(&fan(0.5, 1., arc));
+        for r in 1..6 {
+            // A blade's length scales its fold, and the ribs lie on it.
+            let share = up(&e, r) / up(&raw, r);
+            let ratio = lift(across(&e, r)) / (lift(across(&raw, r)) * share);
+            assert!((ratio - 1.).abs() < 0.05, "arc {arc}, row {r}: {ratio}");
+        }
     }
 }
 
-/// R3: every level covers the leaf's own area, the ladder steps down by at
+/// R3: every level covers the leaf's own area as its face is seen, the ladder steps down by at
 /// most four, and its foot is a handful of triangles.
 #[test]
 fn every_level_keeps_the_leafs_area() {
+    let area = |e: &Element, indices: &[u32]| {
+        let triangles = indices.as_chunks::<3>().0.iter();
+        let area = |t: &[u32; 3]| {
+            let [a, b, c] = t.map(|i| e.positions[i as usize]);
+            0.5 * (b - a).cross(c - a).z.abs()
+        };
+        triangles.map(area).sum::<f64>()
+    };
     for (join, spread, arc) in [(0.25, 1., 207.), (0.5, 1., 219.), (0.67, 0.8, 300.)] {
         let e = leaf(&fan(join, spread, arc));
         let whole = area(&e, &e.indices);
