@@ -1,0 +1,191 @@
+1 changed Flowers were too dark and few to see; now pale blue in the leaf axils, small from a distance as in life.
+2 good Grey cushion with violet spikes; moved to July.
+3 good Grey-green leaves and violet spikes; moved to June.
+4 changed Flower heads were too large for the leaves; now small and pale.
+5 good Low mound with pink spikes; moved to August.
+6 changed Twigs were white; now green. The stem base stays pale.
+7 good Blue-green spreading juniper.
+8 good Low, dense, upturned pine.
+9 good Gold autumn leaves; the yellow ribbon flowers show only close up.
+10 good Bare canes full of yellow.
+11 changed Panicles were small and pale; now full and lilac.
+12 good Blue mopheads over broad leaves.
+13 good Violet trusses on a dark evergreen.
+14 good Low and covered in crimson. The stored name was wrong, see the texts.
+15 changed More red flowers; moved to February.
+16 changed Flower clusters were small; now readable. Moved to June.
+17 good Magenta bracts along arching canes.
+18 good Red brushes; moved to June.
+19 good Green wands with yellow flowers.
+20 changed Leaves were blue and flowers orange; now green and yellow, in full bloom.
+21 good White on dark bare wood.
+22 changed Had few flowers; now white all over in May, leaves more deeply lobed.
+23 out Elder flowers stand in flat plates. The generator can only make balls, and its berries stay green in the right month.
+24 changed Flowers were small and pale; now single pink roses along the canes.
+25 good Dark red leaves with white berries.
+26 changed Stiff bottlebrushes became loose pink plumes. Still thinner than a real smoke cloud.
+27 good Dense mound; the red berries show only close up.
+28 changed Was flat coral; now crimson with some variation.
+29 changed Cones were small and few; now upright red cones. They are drawn as flowers standing for the fruit.
+30 doubtful Now a leafy cone with several stems, as the sources describe. The crown is narrower at the foot than theirs.
+31 good White flowers over small dark leaves; moved to June.
+32 good White flowers with dark blotches.
+33 changed Leaves were brown-olive; now green, with red fruit.
+34 changed No berries could be seen and it looked grey; now red berries on dark green.
+35 good Upright, with small white panicles.
+36 changed Spikes were small; now long and purple. Moved to August.
+37 good Vase shape with mauve flowers.
+38 good White flowers on dark leaves; moved to June.
+39 good White flowers on an arching shrub.
+40 changed Had too few flowers; now white all over.
+41 good Rose-pink along arching canes.
+42 good Red berries on lobed leaves.
+43 good Silver leaves with orange berries.
+44 changed Showed October; now late August with blue berries. They show only close up.
+45 changed Leaves were simple; now compound with toothed leaflets.
+46 good White flowers; moved to October.
+47 good Single leader with layered branches.
+48 good Large pink heads on a low shrub.
+49 changed Flowers looked like flat cards; now upright yellow spikes. Moved to March, the southern autumn.
+50 good Thin desert vase with yellow dots.
+51 good Silver mound; moved to September.
+52 good Red bare limbs; moved to early March.
+53 good Pink trumpets on narrow leaves.
+54 good Dark dome on a short trunk; moved to late September.
+55 good Broad crown on a pale corky trunk.
+56 good Dense dark dome.
+57 good Clear umbrella on a long orange trunk.
+58 changed Was brown-black at every distance; now dark green.
+59 good Curved trunk and light green open crown.
+60 good Blue-grey level tiers.
+61 changed Crown was ragged; now one flat umbrella.
+62 changed Had two thin arms; now a full crown on a swollen trunk. No reliable source for its flowering month was found.
+63 good Golden trunk with yellow spikes; moved to July, the southern winter.
+64 good Rising arms with spiny tufts.
+65 good Swollen trunk with a small crown.
+66 good Flat umbrella.
+67 good Yellow-green bark and a thin crown.
+68 good Upright forks with fresh green leaves.
+69 good Low, wide and dense.
+70 changed Flowers could not be seen; now pink all over. Heavy: 1.4 million florets.
+71 good White limbs, green crown.
+72 good Full pink vase with coppery young leaves.
+73 changed Its leaves were pink petals; now real green leaves. The spring view keeps its look.
+74 good Blossom among young leaves.
+75 changed Was bare and brown; now covered in pink.
+76 changed Its leaves were white petals; now real green leaves.
+77 changed Its leaves were pink petals; now real green leaves.
+78 changed Its leaves were pink petals; now real green leaves.
+79 good Broad dark pyramid with large white flowers; moved to June.
+80 changed Its leaves were magenta petals; now real heart-width green leaves.
+81 good Tiers of white bracts.
+82 good Violet-blue crown.
+83 good Wide red parasol.
+84 good Hanging gold chains.
+85 good Hanging yellow chains.
+86 good Pink panicles, bare coloured stems.
+87 good Flat crown with pink tufts.
+88 changed Its leaves were dull purple; now large and green. In bloom before the leaves.
+89 good White candles on a big dome.
+90 good Forked limbs with red flowers at the tips.
+91 good Red racemes on a twisted crown.
+92 changed Flowers covered the trunk and its leaves were purple; now on the branches, with green leaves.
+93 changed Yellow could hardly be seen; now a yellow crown. Moved to September, late southern winter. Heavy: 1.2 million florets.
+94 changed Flowers were small; now a red crown. Moved to December. Heavy: 1.5 million florets.
+95 good Lavender curtains on a tree form.
+96 good Broad dome on a thick trunk.
+98 good Red autumn oak.
+100 good Dark purple crown on grey bark.
+102 good White trunk, light oval crown.
+103 good Broad low-forking willow.
+104 good Low rounded sallow.
+105 good Orange autumn oval.
+106 good Scarlet autumn crown.
+107 good Massive green dome.
+108 good Tall crown over mottled bark.
+109 good High vase, clear American elm shape.
+110 good Broad and billowing.
+111 good Tall dense crown.
+112 good Light high crown.
+113 good Dense upright crown on fluted grey bark.
+114 doubtful Good tree in leaf, but the cream catkins that its text promises cannot be seen even close up.
+115 good Dark trunk, open crown.
+116 good Tall oblong crown.
+117 good Tall and straight; the flowers show only close up.
+118 good Red autumn pyramid.
+119 good White stem with a gold top.
+120 good Conical dark crown.
+121 changed Berries could hardly be seen; now orange-red clusters.
+122 doubtful Was thin and conical; now a rounded crown with white racemes. Still twiggy and dull for a locust.
+123 good Gold autumn ginkgo.
+124 good Blue-green rounded sprays.
+125 good Several salmon stems.
+126 good Old thick trunk with a silver crown.
+127 good Huge column with a small flat top.
+131 changed Was a narrow column; now a broad pointed cone.
+132 good Low dense mat, clearly unlike number 8.
+133 good Huge crown on buttresses.
+135 good Level shelves and a flat top.
+136 changed Trunk was bright orange; now weathered brown.
+137 changed Was sparse and bent; now a full narrow spire.
+138 changed Was tall; now low and very wide.
+139 good Rounded hazel with many rods.
+141 good Silver-blue skirt to the ground.
+142 good Tall narrow spruce.
+143 good Tall, soft green tiers.
+144 good Dark tiers on a pale trunk.
+145 good Dense to the ground.
+146 good Very narrow blue spire.
+147 good Tall with a long red trunk.
+148 changed Brown twigs showed through; now soft green. Heavy: 2.5 million leaves.
+149 good Rusty autumn cone.
+150 good Spreading uneven shelves.
+151 good Dark dense cone.
+152 good Dense green cone.
+153 good Straight, narrow and dense.
+154 good Gold autumn larch.
+155 good Orange autumn larch.
+156 good Long-needled crown on an ochre trunk.
+157 good Soft blue-green tiers.
+158 good Crooked limbs, dark broad crown.
+159 good Curved orange trunk.
+160 good Dense dark column.
+161 good Drooping grey-green tiers.
+162 good Open whorls on a straight trunk.
+163 good Very regular tiers.
+164 good Dark spreading crown on red bark.
+165 good Narrow, with drooping tips.
+166 good Narrow open crown.
+167 good Pale clean trunk, crown just widening.
+169 good Dense round crown on a patterned trunk.
+170 good Curved stem and hanging fronds.
+171 good White column with a green crownshaft.
+172 good Fans over a deep brown skirt.
+173 good Very tall and thin, small crown.
+174 good Compact fans on a fibrous stem.
+175 changed Was very blue; now silver-green blue.
+176 good Loose plumed crown.
+177 good Low clump of stiff grey fans.
+178 good Clear flat fan on a trunk. The old stored portrait was wrong, not the tree.
+179 good Prop roots and strap leaves.
+180 changed Crown was grey-brown twigs; now leafy green over its pillar roots.
+181 good Broad crown on a fluted trunk.
+182 changed Crown was grey-brown twigs; now green. Leaves are still small among green twigs close up.
+183 changed Had turned yellow in my first season setting; now green with pink flowers in the southern autumn.
+184 changed Grey twigs made green. The pink flowers show only close up.
+185 changed Was narrow with small leaves; now a rounded crown.
+186 good Tall clear trunk, high crown.
+187 doubtful Crown was grey-brown; now green. The mangoes that its text names cannot be seen, and close up it looks like bamboo.
+188 good Large cut leaves; the fruit is hidden.
+189 doubtful Was conical; now low and wide with hanging sprays. The outline is still stepped, not one dome.
+190 good Broad fresh green crown.
+191 good Tall gum; the coloured bark shows close up.
+192 good White forked limbs, grey-green crown.
+193 good Tall pale trunk, narrow crown.
+194 good Arching prop roots.
+195 good Yellow pods on the older wood.
+196 changed Was spindly like a conifer; now a rounded broadleaf crown.
+197 good Wide spreading dome.
+198 good Orange leaves and fruit.
+199 good Low wide fig.
+200 good Low shrub with red flowers.

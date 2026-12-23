@@ -21,7 +21,8 @@ KEYS = ("height_m", "crown_width_m", "dbh_m", "leaf_area_m2", "crown_base_m")
 def still(e, family, row):
     start, tall = time.time(), row.get("height_m") or 9
     # The 1.75 m figure stays in frame beside a shrub or a wide crown.
-    fill = max(.42, tall / max(tall * 1.15, (row.get("crown_width_m") or tall) + 2.2, 2.6))
+    # The meter refuses six species the still draws; two of those are wider than tall.
+    fill = {177: .5, 180: .62}.get(e["index"]) or max(.42, tall / max(tall * 1.15, (row.get("crown_width_m") or tall) + 2.2, 2.6))
     r = sp.run([repo + "/target/ci/examples/headless", "--preset", "ordinary", "--seed", str(e["seed"]),
                 "--family", family, "--out", f"{out}/s_{e['index']:03d}.png", "--size", "760x760", "--camera", json.dumps({"fill": fill})],
                capture_output=True, text=True, env=env, timeout=900)

@@ -1,0 +1,146 @@
+{
+ "2": {
+  "wood_note": "Wood density (500 kg/m³) and leaf life (2 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Lavandula angustifolia."
+ },
+ "3": {
+  "wood_note": "Wood density (520 kg/m³) and leaf life (2 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Salvia officinalis."
+ },
+ "4": {
+  "wood_note": "Wood density (500 kg/m³) and leaf life (2 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Thymus vulgaris."
+ },
+ "5": {
+  "wood_note": "Wood density (575 kg/m³) and leaf life (3 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Calluna vulgaris."
+ },
+ "6": {
+  "wood_note": "Wood density (780 kg/m³) and leaf life (4 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Buxus sempervirens."
+ },
+ "7": {
+  "wood_note": "Wood density (517 kg/m³) and leaf life (4 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Juniperus communis."
+ },
+ "8": {
+  "wood_note": "Wood density (410 kg/m³) and leaf life (6 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Pinus mugo."
+ },
+ "9": {
+  "wood_note": "Wood density (560 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Hamamelis virginiana."
+ },
+ "10": {
+  "wood_note": "Wood density (565 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Forsythia × intermedia."
+ },
+ "11": {
+  "wood_note": "Wood density (760 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Syringa vulgaris."
+ },
+ "12": {
+  "wood_note": "Wood density (410 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Hydrangea macrophylla."
+ },
+ "13": {
+  "wood_note": "Wood density (500 kg/m³) and leaf life (3 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Rhododendron ponticum."
+ },
+ "14": {
+  "wood_note": "Wood density (500 kg/m³) and leaf life (2 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Rhododendron indicum.",
+  "common_name": "Satsuki azalea",
+  "why": "Kurume azaleas are a different group of hybrids; Rhododendron indicum is the Satsuki azalea."
+ },
+ "15": {
+  "wood_note": "Wood density (640 kg/m³) and leaf life (3 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Camellia japonica."
+ },
+ "16": {
+  "wood_note": "Wood density (600 kg/m³) and leaf life (3 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Nerium oleander."
+ },
+ "17": {
+  "wood_note": "Wood density (525 kg/m³) and leaf life (2 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Bougainvillea glabra."
+ },
+ "18": {
+  "wood_note": "Wood density (700 kg/m³) and leaf life (3 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Callistemon citrinus.",
+  "also_called": "Melaleuca citrina"
+ },
+ "19": {
+  "wood_note": "Wood density (675 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Cytisus scoparius."
+ },
+ "20": {
+  "wood_note": "Wood density (680 kg/m³) and leaf life (3 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Ulex europaeus."
+ },
+ "21": {
+  "wood_note": "Wood density (590 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Prunus spinosa."
+ },
+ "22": {
+  "wood_note": "Wood density (700 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Crataegus monogyna."
+ },
+ "23": {
+  "wood_note": "Wood density (520 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Sambucus nigra."
+ },
+ "24": {
+  "wood_note": "Wood density (550 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Rosa canina."
+ },
+ "25": {
+  "wood_note": "Wood density (520 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Cornus sericea."
+ },
+ "26": {
+  "wood_note": "Wood density (480 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Cotinus coggygria."
+ },
+ "27": {
+  "wood_note": "Wood density (690 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Berberis thunbergii."
+ },
+ "28": {
+  "wood_note": "Wood density (610 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Euonymus alatus."
+ },
+ "29": {
+  "wood_note": "Wood density (450 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Rhus typhina."
+ },
+ "30": {
+  "wood_note": "Wood density (540 kg/m³) and leaf life (3 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Laurus nobilis."
+ },
+ "31": {
+  "wood_note": "Wood density (767 kg/m³) and leaf life (3 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Myrtus communis."
+ },
+ "32": {
+  "wood_note": "Wood density (476 kg/m³) and leaf life (2 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Cistus ladanifer."
+ },
+ "33": {
+  "wood_note": "Wood density (650 kg/m³) and leaf life (3 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Arbutus unedo."
+ },
+ "34": {
+  "wood_note": "Wood density (650 kg/m³) and leaf life (4 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Ilex aquifolium."
+ },
+ "35": {
+  "wood_note": "Wood density (805 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Ligustrum vulgare."
+ },
+ "36": {
+  "wood_note": "Wood density (440 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Buddleja davidii."
+ },
+ "37": {
+  "wood_note": "Wood density (440 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Hibiscus syriacus."
+ },
+ "38": {
+  "wood_note": "Wood density (671 kg/m³) and leaf life (3 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Gardenia jasminoides."
+ },
+ "39": {
+  "wood_note": "Wood density (588 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Philadelphus coronarius."
+ },
+ "40": {
+  "wood_note": "Wood density (619 kg/m³) and leaf life (1 years) are estimates. The notes behind them mix in values from related species and do not say which, so neither is a measurement of Spiraea × vanhouttei."
+ },
+ "71": {
+  "scientific_name": "Corymbia aparrerinja",
+  "why": "The stored name has one letter too many."
+ },
+ "114": {
+  "summary": "Heavy spreading boughs rise from a spirally furrowed trunk. The long glossy blades have pronounced bristle-tipped teeth.",
+  "why": "The stored text promises cream catkins that cannot be seen."
+ },
+ "187": {
+  "summary": "A short, flared trunk supports a dense evergreen dome of glossy, hanging lanceolate leaves.",
+  "why": "The stored text promises flowers and mangoes that cannot be seen."
+ },
+ "69": {
+  "also_called": "Sideroxylon spinosum"
+ },
+ "197": {
+  "also_called": "Camphora officinarum"
+ },
+ "73": {
+  "also_called": "Prunus itosakura"
+ },
+ "173": {
+  "also_called": "Washingtonia filifera var. robusta"
+ }
+}
