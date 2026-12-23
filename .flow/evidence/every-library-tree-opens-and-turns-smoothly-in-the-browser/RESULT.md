@@ -73,9 +73,11 @@ The long needle's quarter pixel took the cedar from 68 to 99 afterwards.
 
 ## Cost elsewhere
 
-- Growing, master to new, ms: Scots pine 575 to 649, spruce 589 to 609, cherry 379 to 383, Telperion 1447 to 1453, gorse 356 to 437, krummholz 1166 to 1554, cedar 2311 to 2790.
-- GPU buffers: Cedar of Lebanon from 850 to 1684 MB at its peak; the others about the same.
-- `telperion.wasm`: 1,395,589 bytes with master up to #335, ceiling 1,400,000 (4,411 left).
+- **Growing.** In the browser, ms before to now: krummholz 1166 to 1463, gorse 356 to 370, Cedar of Lebanon 2311 to 2820, Scots pine 575 to 631, spruce 589 to 638, cherry 379 to 394. The before is an older master (load 2 to 8), so #333 and #335 are in the difference too. Natively, where wood and leaves are built side by side, against today's master: krummholz 603 to 657, gorse 109 to 120, cedar 1937 to 2017, red cedar 2112 to 2180, Scots pine 407 to 407, spruce 361 to 367.
+- **Where it goes.** The steps are laid once for each kind of shoot, not for each shoot: 397 ms natively on the cedar's 18,004 scales, 141 on the krummholz pine, 21 on the Scots pine, 11 on the spruce. On the cedar three quarters of it is the search for each step's width, ten tries each. The krummholz pine and the gorse laid them twice, once for a shoot that is only measured; that is gone.
+- **To make it cheaper still.** A search that starts from the step before would need about half the tries, some 150 ms on the cedar. Laying the steps after the first picture would need the leaf buffers to be replaced on a tree already shown; until then such a tree would turn as slowly as before. Neither is built.
+- GPU buffers: Cedar of Lebanon from 850 to 1670 MB at its peak; the others about the same.
+- `telperion.wasm`: 1,397,085 bytes with master up to #337, ceiling 1,400,000 (2,915 left).
 
 ## The forest
 
