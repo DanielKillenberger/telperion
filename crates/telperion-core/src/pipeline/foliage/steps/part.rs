@@ -52,8 +52,8 @@ const FILL: f64 = 1.5;
 const STOUT: f64 = 0.6;
 /// How many times its width a blade is long that shows its width as a line
 /// does. A scale widened by half a pixel on either side looks as it did; a
-/// pine needle is visibly broad (krummholz pine, by eye).
-const LONG: f64 = 12.;
+/// pine needle is visibly broad (krummholz and Scots pine, by eye).
+const LONG: f64 = 7.;
 /// The rows of a blade that follows its part's own outline.
 const TRACED: u32 = 5;
 
@@ -71,7 +71,7 @@ impl Part {
             let middle = base.lerp(tip, ROWS[k]) + self.bend[k];
             (ROWS[k], [middle - across, middle + across])
         };
-        self.blade(base, tip, [row(0), row(1)])
+        self.blade(base, tip, &[row(0), row(1)])
     }
 
     /// The part between its own edges, drawn in from or out past them to
@@ -80,54 +80,58 @@ impl Part {
         if self.round || self.across[0] * self.across[1] >= 0. {
             return None;
         }
-        let coord = |i: u32| [0, 1].map(|k| e.coords[2 * i as usize + k]);
         let rim = self.rim();
-        let [left, right] = self.across.map(|edge| {
-            let mut on = rim.clone();
-            on.retain(|&i| coord(i)[1] * edge > 0.);
-            on.sort_by(|a, b| coord(*a)[0].total_cmp(&coord(*b)[0]).then(a.cmp(b)));
-            on
-        });
-        let on = |edge: &[u32], t: f64| {
-            let place = |i: u32| f64::from(coord(i)[0]);
-            let at = |i: u32| e.positions[i as usize];
-            let wanted = f64::from(self.up(t));
-            let above = edge.partition_point(|&i| place(i) < wanted);
-            let (a, b) = match above {
-                0 => (self.base, at(edge[0])),
-                n if n == edge.len() => (at(edge[n - 1]), self.tip),
-                n => (at(edge[n - 1]), at(edge[n])),
-            };
-            let from = above
-                .checked_sub(1)
-                .map_or(self.along[0].into(), |k| place(edge[k]));
-            let to = edge.get(above).map_or(self.along[1].into(), |&i| place(i));
-            a.lerp(b, ((wanted - from) / (to - from).max(1e-9)).clamp(0., 1.))
+        // Where an edge stands at `up`: between the corners next to it.
+        let on = |edge: f32, up: f32| {
+            let (mut low, mut high) = ((self.along[0], self.base), (self.along[1], self.tip));
+            let mut found = [false; 2];
+            for &i in &rim {
+                let (along, across) = (e.coords[2 * i as usize], e.coords[2 * i as usize + 1]);
+                let here = (along, e.positions[i as usize]);
+                if across * edge <= 0. {
+                    continue;
+                }
+                if along < up && (!found[0] || along >= low.0) {
+                    (low, found[0]) = (here, true);
+                } else if along >= up && (!found[1] || along < high.0) {
+                    (high, found[1]) = (here, true);
+                }
+            }
+            let share = f64::from(up - low.0) / f64::from(high.0 - low.0).max(1e-9);
+            low.1.lerp(high.1, share.clamp(0., 1.))
         };
-        let rows: [_; TRACED as usize] = std::array::from_fn(|k| {
+        let mut rows = [(0., [Vec3::ZERO; 2]); TRACED as usize];
+        for (k, row) in rows.iter_mut().enumerate() {
             let t = (k as f64 + 0.5) / f64::from(TRACED);
-            let [l, r] = [on(&left, t), on(&right, t)];
+            let [l, r] = self.across.map(|edge| on(edge, self.up(t)));
             let (middle, half) = ((l + r) * 0.5, (r - l) * (0.5 * gain));
-            (t, [middle - half, middle + half])
-        });
-        Some(self.blade(self.base, self.tip, rows))
+            *row = (t, [middle - half, middle + half]);
+        }
+        Some(self.blade(self.base, self.tip, &rows))
     }
 
-    /// The corners of the edges only one triangle has.
+    /// The corners of the edges only one triangle has, in order. Round a
+    /// corner inside the part every edge that leaves is one that arrives, so
+    /// the far ends of both add up to the same.
     fn rim(&self) -> Vec<u32> {
-        let sides = |t: &[u32; 3]| [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]];
-        let edges: std::collections::BTreeSet<_> = self.triangles.iter().flat_map(sides).collect();
-        let alone = |[a, b]: &&[u32; 2]| !edges.contains(&[*b, *a]);
-        let mut rim: Vec<u32> = edges.iter().filter(alone).map(|edge| edge[0]).collect();
-        rim.sort_unstable();
-        rim.dedup();
+        let corners = || self.triangles.as_flattened().iter().copied();
+        let first = corners().min().unwrap_or(0);
+        let last = corners().max().unwrap_or(0);
+        let mut open = vec![0_i64; (last - first + 1) as usize];
+        for &[a, b, c] in &self.triangles {
+            for (corner, to, from) in [(a, b, c), (b, c, a), (c, a, b)] {
+                open[(corner - first) as usize] += i64::from(to) - i64::from(from);
+            }
+        }
+        let mut rim: Vec<u32> = (first..=last).collect();
+        rim.retain(|i| open[(i - first) as usize] != 0);
         rim
     }
 
-    fn blade<const N: usize>(&self, base: Vec3, tip: Vec3, rows: [(f64, [Vec3; 2]); N]) -> Blade {
+    fn blade(&self, base: Vec3, tip: Vec3, rows: &[(f64, [Vec3; 2])]) -> Blade {
         let mut points = vec![base];
         let mut coords = vec![[self.along[0], 0.]];
-        for (t, pair) in rows {
+        for &(t, pair) in rows {
             points.extend(pair);
             coords.extend(self.across.map(|edge| [self.up(t), edge]));
         }
@@ -228,7 +232,7 @@ pub(super) fn parts(e: &Element) -> (Vec<Part>, Vec<usize>) {
 
 fn part(e: &Element, k: usize, triangles: Vec<[u32; 3]>) -> Option<Part> {
     let at = |i: u32| e.positions[i as usize];
-    let corners = || triangles.iter().flatten().copied();
+    let corners = || triangles.as_flattened().iter().copied();
     let farthest = |from: Vec3| {
         corners().max_by(|a, b| {
             let reach = |i: u32| at(i).distance_squared(from);

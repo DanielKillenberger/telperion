@@ -18,8 +18,8 @@ fn face(e: &Element, t: &[u32; 3]) -> Vec3 {
 }
 
 /// Gives `coarse` corners of its own, as much farther from `centre` than the
-/// ones it was given as hides the sky `whole` does, and as far up the surface on the mean, which sets its colour.
-/// Returns the farthest any moved.
+/// ones it was given as hides the sky `whole` does, and as far up the surface
+/// on the mean, which sets its colour. Returns the farthest any moved.
 pub(super) fn over(e: &mut Element, coarse: &mut [u32], whole: &[u32], centre: Vec3) -> f64 {
     let sky = Sky::over(&e.positions, whole);
     let grown = |p: Vec3, size: f64| {
@@ -45,19 +45,18 @@ pub(super) fn over(e: &mut Element, coarse: &mut [u32], whole: &[u32], centre: V
         true => 1.,
         false => (along(e, whole) / along(e, coarse)).min(1.) as f32,
     };
-    let mut kept = coarse.to_vec();
-    kept.sort_unstable();
-    kept.dedup();
-    let first = e.positions.len();
+    let mut own = vec![u32::MAX; e.positions.len()];
     let mut farthest = 0.0_f64;
-    for i in kept.iter().map(|i| *i as usize) {
-        let to = grown(e.positions[i], size);
-        farthest = farthest.max((to - e.positions[i]).length());
-        e.positions.push(to);
-        e.coords.extend([e.coords[2 * i] * up, e.coords[2 * i + 1]]);
-    }
-    for i in coarse.iter_mut() {
-        *i = (first + kept.partition_point(|k| *k < *i)) as u32;
+    for corner in coarse {
+        let i = *corner as usize;
+        if own[i] == u32::MAX {
+            own[i] = e.positions.len() as u32;
+            let to = grown(e.positions[i], size);
+            farthest = farthest.max((to - e.positions[i]).length());
+            e.positions.push(to);
+            e.coords.extend([e.coords[2 * i] * up, e.coords[2 * i + 1]]);
+        }
+        *corner = own[i];
     }
     farthest
 }

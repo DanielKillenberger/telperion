@@ -18,7 +18,7 @@
 //! level, seen from six sides.
 use super::levels::distance_to_triangle;
 use super::{Element, Level};
-use crate::math::{Transcendental, Vec3};
+use crate::math::{ranked, Transcendental, Vec3};
 use part::{parts, strip, Blade, Part};
 use sky::Sky;
 
@@ -144,7 +144,7 @@ impl<'a> Shoot<'a> {
             };
             picked.iter().map(one).collect()
         };
-        let blades = self.covering(lay);
+        let blades = self.covering(&lay);
         let each = picked.iter().zip(&blades);
         let errors = each.map(|((p, share), b)| (p.off(self.e, b), share.max(p.sheet)));
         let error = usual(errors.collect(), STRAY);
@@ -166,7 +166,7 @@ impl<'a> Shoot<'a> {
         if !cheaper || sheet(false) > STRAY * sheet(true) {
             return None;
         }
-        let blades = self.covering(|gain| {
+        let blades = self.covering(&|gain| {
             let each = self.parts.iter().zip(traced(gain));
             each.map(|(p, b)| b.unwrap_or_else(|| p.plain(p.sheet)))
                 .collect()
@@ -179,7 +179,7 @@ impl<'a> Shoot<'a> {
 
     /// The blades `lay` gives at the gain in width where they hide as much
     /// sky as the finest level.
-    fn covering(&self, lay: impl Fn(f64) -> Vec<Blade>) -> Vec<Blade> {
+    fn covering(&self, lay: &dyn Fn(f64) -> Vec<Blade>) -> Vec<Blade> {
         let lay = |gain: f64| {
             let mut blades = lay(gain);
             for p in blades.iter_mut().flat_map(|b| &mut b.points) {
@@ -205,15 +205,15 @@ impl<'a> Shoot<'a> {
 
 /// The error all but `stray` of the surface keeps, of parts' errors and
 /// their shares of it.
-pub(super) fn usual(mut errors: Vec<(f64, f64)>, stray: f64) -> f64 {
-    errors.sort_by(|a, b| b.0.total_cmp(&a.0));
+pub(super) fn usual(errors: Vec<(f64, f64)>, stray: f64) -> f64 {
     let most = stray * errors.iter().map(|e| e.1).sum::<f64>();
     let mut beyond = 0.;
-    let within = errors.iter().find(|(_, share)| {
-        beyond += share;
+    let mut worst = ranked(errors.iter().map(|e| -e.0).zip(0..)).into_iter();
+    let within = worst.find(|&i| {
+        beyond += errors[i].1;
         beyond > most
     });
-    within.map_or(0., |e| e.0)
+    within.map_or(0., |i| errors[i].0)
 }
 
 /// The blades' triangles that have a surface, over their points laid end to
@@ -251,8 +251,12 @@ fn merge(e: &mut Element, steps: Vec<Step>) {
             deviation: s.error,
         });
     }
-    ladder.sort_by_key(|l| (l.deviation == 0., l.indices.len()));
+    let order = ranked(ladder.iter().zip(0..).map(|(l, i)| match l.deviation {
+        0. => (f64::INFINITY, i),
+        _ => (l.indices.len() as f64, i),
+    }));
     let mut nearest = f64::INFINITY;
+    let mut ladder: Vec<Level> = order.into_iter().map(|i| ladder[i].clone()).collect();
     ladder.retain(|l| {
         let nearer = l.deviation < NEARER * nearest;
         if nearer {
