@@ -8,3 +8,15 @@
   `tests/browser/three-looks.page.mjs` draws again after a lost context and fails when nothing was drawn.
 - 2026-12-23. The Studio's still did not say which camera it drew from, so nothing else could stand in the same place.
   Removed: `headless` prints its camera.
+
+## 2026-12-23, the shared machine's queue
+
+Between 14:09 and 14:40 most of my time went to `telperion-heavy` saying `waiting (room 0 to 3 GB for 6)`, with a gate, a UE run, a Rust suite and three graphics holds of other sessions ahead of me. One narrow Rust test run waited 12 minutes to start and a two-tree WebGPU draw 26 minutes for the card. Smaller memory claims (3 GB) start sooner. A draw that waits for the card already holds its 6 GB while it waits, because the card's lock is taken inside the memory queue; taking both at once would free that room for others.
+
+## 2026-12-23, a new WGSL function collided only in the full shader set
+
+`wood_ambient` already existed in `bark.wgsl` with other arguments. `cargo check`, the generator and the browser all passed, and only the render crate's `every_shader_parses_and_validates` said so, after a 10-minute wait and build. That one test should run before anything else after a shader edit.
+
+## 2026-12-23, the whole spruce under WebGPURenderer
+
+45 ms a frame at 1200 px against 25 ms under WebGLRenderer, before my change as after it. The tree is 170 million triangles, nearly all smaller than a pixel. The likely cause, not measured: ANGLE and WebGPURenderer give the vertex stage different work, since WebGPURenderer rebuilds each instance's matrix and normal from its node graph. Not chased, as agreed.

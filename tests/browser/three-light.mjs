@@ -1,0 +1,39 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+
+/* THE LIGHT IN THE CROWN, IN A BROWSER
+ *
+ * What no Node test can say of packages/three/light.ts: that the shared
+ * maths compiles inside Three.js's stock shader beside every kind of light,
+ * fog and shadow, and that a tree merged into one mesh is lit as the tree
+ * it was merged from. WebGL 2 on any adapter is enough, as for
+ * three-motion.mjs. The page half is three-light.page.mjs. */
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
+const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
+const out = process.env.BROWSER_EVIDENCE ?? '.flow/tmp/three-light';
+await mkdir(out, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_EXECUTABLE, headless: true,
+  args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 1560, height: 400 }, deviceScaleFactor: 1 });
+  page.setDefaultTimeout(300000);
+  const said = [];
+  page.on('console', message => { if (/THREE\.|shader|GLSL/i.test(message.text())) said.push(message.text()); });
+  page.on('pageerror', error => said.push(String(error)));
+  await page.route(url + '/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body style="margin:0;display:flex"></body></html>' }));
+  await page.goto(url + '/');
+  const result = await page.evaluate(async () => (await import('/tests/browser/three-light.page.mjs')).run());
+  if (!result) throw Error('inconclusive: this browser gave no WebGL 2 context, so nothing was drawn or measured');
+  await page.screenshot({ path: out + '/frame.png' });
+  await writeFile(out + '/three-light.json', JSON.stringify({ ...result, console: said }, null, 2));
+  console.log(JSON.stringify(result));
+  const faults = [
+    [result.errors.length || said.length, `the shaders did not compile cleanly: ${[...result.errors, ...said].join(' | ')}`],
+    [!(result.crown.covered > 1000), 'the tree drew nothing'],
+    [!(result.crown.mean > 5), `the crown's light changes the tree by ${result.crown.mean} of 255`],
+    [!(result.merged.mean < 1), `the merged tree is ${result.merged.mean} of 255 off the tree it was merged from`],
+  ].filter(([failed]) => failed).map(([, message]) => message);
+  if (faults.length) throw Error(faults.join('\n'));
+} finally { await browser.close(); }

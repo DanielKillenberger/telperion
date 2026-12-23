@@ -11,12 +11,12 @@ fn the_core_reads_a_barks_age_as_the_shader_does() {
 @group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
 @compute @workgroup_size(64)
 fn probe(@builtin(global_invocation_id) id: vec3u) {
-    let active = vec3f((vec3u(id.x) >> vec3u(0u,1u,2u)) & vec3u(1u));
+    let on = vec3f((vec3u(id.x) >> vec3u(0u,1u,2u)) & vec3u(1u));
     let radius = f32((id.x >> 3u) & 31u) * 0.01;
     let height = f32(id.x >> 8u) * 1.5 - 1.0;
     result[id.x] = vec4f(
-        bark_age_eval(radius, height, 0.06 * active.x, 0.1, 2.0 * active.y, 3.0),
-        bark_youth(radius, 0.05 * active.z), 0.0, 0.0);
+        bark_age_eval(radius, height, 0.06 * on.x, 0.1, 2.0 * on.y, 3.0),
+        bark_youth(radius, 0.05 * on.z), 0.0, 0.0);
 }
 "#;
     let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");

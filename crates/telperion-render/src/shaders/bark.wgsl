@@ -62,7 +62,7 @@ fn wood_ambient(n: vec3f, occlusion: f32, leaf: vec3f, direct: f32) -> vec3f {
 // from its lower hemisphere, and shaded limbs receive soft canopy scatter.
 fn wood_ambient_ibl(n: vec3f, occlusion: f32, leaf: vec3f, direct: f32, ibl: vec3f) -> vec3f {
     let floor_sun = u.sun.rgb * max(u.sun_direction.y, 0.0);
-    return wood_ambient(n.y, occlusion, ibl, floor_sun*u.ground_colour.rgb, floor_sun*leaf, direct);
+    return wood_sky_light(n.y, occlusion, ibl, floor_sun*u.ground_colour.rgb, floor_sun*leaf, direct);
 }
 
 // Take all derivatives before branching on projected radius. Both the

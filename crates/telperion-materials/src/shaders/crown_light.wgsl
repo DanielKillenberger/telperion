@@ -115,7 +115,7 @@ fn wood_occlusion(sky: f32, strength: f32) -> f32 {
 // Wood under a crown: the sky the crown leaves it, and the sunlight the
 // ground (`floor_sun`) and the leaves (`leaf_sun`) return to its unlit side.
 // `y` is the normal's height and `direct` the share of the sun it takes.
-fn wood_ambient(y: f32, occlusion: f32, ibl: vec3f, floor_sun: vec3f, leaf_sun: vec3f, direct: f32) -> vec3f {
+fn wood_sky_light(y: f32, occlusion: f32, ibl: vec3f, floor_sun: vec3f, leaf_sun: vec3f, direct: f32) -> vec3f {
     let up = 0.5 + 0.5 * y;
     let sky_vis = 1.0 - occlusion * mix(0.45, 1.0, up);
     let bounce = mix(floor_sun, leaf_sun, 0.35 + 0.48 * up);

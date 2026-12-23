@@ -33,7 +33,7 @@ fn tree_shade(hidden: f32, rows: vec4f) -> LeafShade {
 fn tree_ambient(kind: f32, hidden: f32, y: f32, colour: vec3f, tissue: vec3f, around: vec3f, rows: vec4f,
     diffuse: f32, gloss: f32, facing: vec3f, above: vec3f, below: vec3f, sun: vec3f, lit: f32) -> vec3f {
     if (kind < 0.25) {
-        return colour * wood_ambient(y, wood_occlusion(1.0 - hidden, rows.x), facing, below, sun * around, lit);
+        return colour * wood_sky_light(y, wood_occlusion(1.0 - hidden, rows.x), facing, below, sun * around, lit);
     }
     let shade = tree_shade(hidden, rows);
     let sky = above * shade.ambient;
