@@ -57,3 +57,13 @@ The difference is smaller than that between repeat runs.
 ## Size
 
 `dist/telperion.wasm`: 1,339,639 bytes, was 1,338,203. The ceiling is 1,400,000.
+
+## Unreal
+
+The pictures were taken with the foliage material recooked for its new graph version, 5.7, on a copy of the cinema project. The recooked files are not committed here: the bark change recooks the same files and lands first, then this branch recooks once. The cup's triangles carry a kind of their own (-1.25), so its colour ends on a clean ring rather than bleeding down the stalk.
+
+## Checks
+
+- **Gate:** 1,522 of 1,527 tests passed in 714 s, under the 1,560 s budget. The five that failed, `bark_resolution`, `lobe_shade`, `petal_white`, `prefix_lod` and `thinning`, fail on master too on this desk's card, and CI skips them. Two web tests that pinned a row count failed once and were updated; all 784 then passed. The package check and the core without geometry passed.
+- **CI's jobs outside the gate:** the C++ harness, `site:build` and `studio:export:verify` passed.
+- **Live page:** `test:render` passed in headless Chromium with WebGPU. The shared browser has no WebGPU adapter.
