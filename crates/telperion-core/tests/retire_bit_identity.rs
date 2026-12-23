@@ -416,6 +416,8 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 /// `autumn-backlit-leaf-transmission-and-conifer-middle-lod` (the shoot's sparse level).
 /// Every row but `date-palm` updated by `pine-limbs-drawn-as-one-piece` (limbs
 /// run on through a bent shoot's tip and end at their last living bud).
+/// `scots-pine` `foliage` and `bounds+motion` updated by
+/// `round-needles-stay-open-at-two-columns`; the other 11 rows are untouched.
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
@@ -445,9 +447,9 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "scots-pine",
         0xf7b4df2a3bee9cd2,
         0x129c626876952bbb,
-        0xee7501a4cf7e6b77,
+        0x94a25cd22d01fcad,
         0x0000000000000000,
-        0xbce5318d19d59c70,
+        0x851607d84d33575d,
     ),
     (
         "japanese-maple",
