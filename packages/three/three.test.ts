@@ -169,13 +169,13 @@ describe("buildThreeTree refuses what it cannot draw", () => {
     barkAges: new Uint8Array(6),
     barkChart: new Uint16Array(12),
   });
-  const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, maps: { bark: [], leaf: null, margin: 0 }, diagnostics: {} as TreeOutput["diagnostics"] });
+  const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, maps: { bark: [], leaf: null, margin: 0, marks: null }, diagnostics: {} as TreeOutput["diagnostics"] });
   const leaves = (reference: { min: [number, number, number]; extent: [number, number, number] } | null): TreeOutput => ({
     foliage: {
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), coords: new Float32Array(6), indices: new Uint32Array([0, 1, 2]),
       leaves: new Uint32Array(LEAF_WORDS * 2), reference, mask: null, anatomy: null, bounds: null, skyVisibility: new Uint8Array(2),
     },
-    maps: { bark: [], leaf: null, margin: 0 },
+    maps: { bark: [], leaf: null, margin: 0, marks: null },
     diagnostics: {} as TreeOutput["diagnostics"],
   });
 

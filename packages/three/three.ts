@@ -12,13 +12,14 @@
  * poses (`./bend`), under `WebGLRenderer`. */
 import {
   BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh,
-  LinearFilter, LinearMipmapLinearFilter, Mesh, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking,
+  LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking,
   type Material, type MeshStandardMaterialParameters, type Object3D,
 } from "three";
 import {
   decodeNormals, deformPoint, LEAF_WORDS, leafTransform, leafWords,
   type Contact, type Family, type LeafMask, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
 } from "telperion";
+import { fetchMarks, type Bark } from "./bark";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, woodColours, type Variation } from "./colour";
@@ -177,7 +178,8 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     bakings.push({ surface: made, inputs, repeats });
     return made;
   };
-  const bark = output.surface && surface(output.maps.bark, true), veins = output.foliage && surface(output.maps.leaf, false);
+  const bark: Bark | undefined = output.surface && surface(output.maps.bark, true), veins = output.foliage && surface(output.maps.leaf, false);
+  if (bark && output.maps.marks) bark.marks = { rows: new Matrix4().fromArray(output.maps.marks) };
   const blade = veins && { ...veins, margin: output.maps.margin };
   const material = (parameters: MeshStandardMaterialParameters, maps: Parameters<typeof lightTree>[3]) => {
     const made = own(new MeshStandardMaterial(parameters));
@@ -191,6 +193,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
   if (output.surface) {
     const skin = whole ?? material({ vertexColors: true, roughness: m.barkRoughness }, { bark });
     output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, skin, m)));
+    if (bark) bakings[0].also = fetchMarks(bark, () => { skin.needsUpdate = true; });
   }
   if (output.foliage) {
     const { positions, coords, indices, leaves, reference } = output.foliage;

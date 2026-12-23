@@ -8,8 +8,9 @@ import { bakeMaps, type BakedMaps } from "telperion";
 /** What a material reads of one bark or leaf: its two maps, and how far it
  * has turned to them from its plain colour. */
 export interface Surface { maps: readonly [{ value: DataTexture }, { value: DataTexture }]; shown: { value: number } }
-/** A surface, and what its maps are baked from. */
-export interface Baking { surface: Surface; inputs: readonly number[]; repeats: boolean }
+/** A surface, what its maps are baked from, and what `also` must come before
+ * it is drawn. */
+export interface Baking { surface: Surface; inputs: readonly number[]; repeats: boolean; also?: Promise<void> }
 
 const texture = (data: Uint8Array, edge: number, repeats: boolean) => {
   const wrap = repeats ? RepeatWrapping : ClampToEdgeWrapping, mipmaps: { data: Uint8Array; width: number; height: number }[] = [];
@@ -56,7 +57,10 @@ export function dress(bakings: readonly Baking[], edge: number): { ready: Promis
   let gone = false;
   const plain = bakings.flatMap(({ surface }) => surface.maps.map(map => map.value));
   const taken = bakings.map(({ inputs, repeats }) => take(inputs, edge, repeats));
-  const ready = Promise.all(taken.map(t => t.textures)).then(async all => {
+  const ready = Promise.all(bakings.map(async ({ also }, k) => {
+    await also;
+    return taken[k].textures;
+  })).then(async all => {
     if (gone || !all.length) return;
     all.forEach((textures, k) => textures.forEach((map, i) => { bakings[k].surface.maps[i].value = map; }));
     plain.splice(0).forEach(map => map.dispose());

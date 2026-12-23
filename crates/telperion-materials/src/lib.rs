@@ -204,11 +204,7 @@ mod tests {
     #[test]
     fn the_three_js_maths_is_the_canonical_maths() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let bark = three::THREE_BARK_RELPATHS
-            .into_iter()
-            .zip(three::bark_modules().unwrap());
-        let light = (three::THREE_LIGHT_RELPATH, three::light_module().unwrap());
-        for (path, text) in bark.chain([light]) {
+        for (path, text) in three::files().unwrap() {
             let held = std::fs::read_to_string(root.join(path)).unwrap();
             assert!(
                 held == text,

@@ -6,7 +6,11 @@ use crate::{clock, motion::Motion};
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use telperion_core::{field::Grid, foliage, math::Vec3, params, pipeline, surface, Error, Result};
-use telperion_materials::{outline::leaf_mask, BandShares, BarkBakeInputs, LeafBakeInputs};
+use telperion_materials::{
+    inputs::{bark_marks, peel_inputs},
+    outline::leaf_mask,
+    BandShares, BarkBakeInputs, LeafBakeInputs,
+};
 
 #[derive(Default)]
 pub(crate) struct Output {
@@ -296,6 +300,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         .as_ref()
         .filter(|_| leaf_maps.is_some())
         .map_or(0., |leaf| BandShares::of(leaf).at(material.margin_width));
+    let marks = bark_marks(&material).then(|| peel_inputs(&material, f.skeleton.seed).concat());
     let meta = json!({
         "nodes":tree.nodes.len(),"crossover":tree.crossover,
         "capped":tree.diagnostics.node_capped,"levelCapped":tree.diagnostics.level_capped,
@@ -309,7 +314,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         "surfaceAlong":out.surface.as_ref().map_or(0.,|s|s.along),
         "surfaceChunks":out.surface.as_ref().map_or(0,|s|s.chunks.len()),
         // What `bake` draws the bark's and the leaf's maps from.
-        "maps":{"bark":BarkBakeInputs::from_material(&material).values,"leaf":leaf_maps.map(|m|m.values),"margin":margin},
+        "maps":{"bark":BarkBakeInputs::from_material(&material).values,"leaf":leaf_maps.map(|m|m.values),"margin":margin,"marks":marks},
         "foliageBounds":leaf_bounds,
         // The box every leaf position is quantised against. A reader of the
         // placement buffer decodes its three words with nothing else.

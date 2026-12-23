@@ -14,6 +14,7 @@ struct Uniforms {
     eye: vec4f, sun_direction: vec4f, atlas_layers: vec4u,
     sky_zenith: vec4f, sky_horizon: vec4f, ground_colour: vec4f, sun: vec4f, leaf_front: vec4f,
     ray_forward: vec4f, ray_right: vec4f,
+    shedding: array<vec4f, 4>, // PEEL
 };
 var<private> u: Uniforms;
 
@@ -32,11 +33,15 @@ struct Varying {
 // Colour and roughness; normal and the share of all light that reaches the
 // point; the share of the sun's that its own furrows leave it.
 fn tree_bark(place: vec3f, chart: vec4f, normal: vec3f, eye: vec3f, sun: vec3f,
-    a: mat4x4f, b: mat4x4f, c: mat4x4f, d: mat4x4f, e: mat4x4f) -> mat4x4f {
+    a: mat4x4f, b: mat4x4f, c: mat4x4f, d: mat4x4f, e: mat4x4f
+    , peel: mat4x4f // PEEL
+    ) -> mat4x4f {
     let none = vec4f(0.0);
     u = Uniforms(a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3], c[0], c[1], c[2], c[3],
         d[0], d[1], d[2], d[3], e[0], e[1], e[2], e[3],
-        vec4f(eye, 1.0), vec4f(sun, 0.0), vec4u(0u), none, none, none, none, none, none, none);
+        vec4f(eye, 1.0), vec4f(sun, 0.0), vec4u(0u), none, none, none, none, none, none, none
+        , array<vec4f, 4>(peel[0], peel[1], peel[2], peel[3]) // PEEL
+        );
     let radius = chart.w;
     let circle = normalize(chart.yz);
     let arc = circle * radius;
@@ -45,7 +50,12 @@ fn tree_bark(place: vec3f, chart: vec4f, normal: vec3f, eye: vec3f, sun: vec3f,
     let flow = bark_flow(u.bark_detail.x) * papery_gate();
     let frame = bark_frame_collar(place, in.surface, radius, u.bark_detail.x, bark_relief(radius, u.bark_detail.x) * flow);
     let skin = hero_skin(in, frame, footprint, 0.0);
-    let finish = bark_light(skin.sample.normal, place, skin.colour, skin.sample, skin.rough, u.reflectance.x, 0.0, skin.cover,
+    let slope = bark_groove_slope(skin.groove, dpdx(place), dpdy(place));
+    var bent = skin.sample.normal;
+    if (SMOOTH_BARK && (u.lenticel.z > 0.0 || u.peel.w > 0.0)) {
+        bent = relief_normal(bent, place, dpdx(place), dpdy(place), slope.x, slope.y);
+    }
+    let finish = bark_light(bent, place, skin.colour, skin.sample, skin.rough, u.reflectance.x, 0.0, skin.cover,
         skin.ridge, skin.uv, skin.blend, skin.footprint, u.inner_bark, u.weathering.w, skin.moss, u.bark_detail.x, arc, chart.x);
     let recess = max(-skin.sample.height, 0.0);
     let cosine = max(dot(finish.normal, sun), 0.0);

@@ -16,9 +16,8 @@ import type { Family } from "telperion";
 import { vary } from "./colour";
 import { LIGHT_GLSL } from "./light.generated";
 import { lightNodes } from "./light.webgpu";
-import { BARK_DECLARED, BARK_FRAGMENT, BARK_VERTEX, BARK_VERTEX_DECLARED, barkRows, barkUniforms } from "./bark";
+import { BARK_VERTEX, BARK_VERTEX_DECLARED, barkDeclared, barkFragment, barkRows, barkUniforms, drawable, type Bark } from "./bark";
 import { BLADE_STEP, type Blade, LEAF_DECLARED, LEAF_FRAGMENT, leafUniforms } from "./leaf";
-import type { Surface } from "./surface";
 
 /** What a point of a tree is, as the second byte of `aShade` holds it. */
 export const KIND = { wood: 0, flower: 128, leaf: 255 } as const;
@@ -161,20 +160,21 @@ const chunk = (name: string) => `#include <${name}>`;
  * `WebGLRenderer`, and under `WebGPURenderer` too where `tsl`, the three/tsl
  * module, is passed. With `maps` it draws the wood's bark and the leaves'
  * blades up close. What the material already does to its shader stays. */
-export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: typeof import("three/tsl"), { bark, leaf }: { bark?: Surface; leaf?: Blade } = {}): void {
+export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: typeof import("three/tsl"), { bark, leaf }: { bark?: Bark; leaf?: Blade } = {}): void {
   const rows = uniforms(family), skin = { ...bark && barkUniforms(bark, applied(family)), ...leaf && leafUniforms(leaf) };
   if (tsl) lightNodes(material, rows, tsl, { bark: bark && { ...bark, rows: barkRows(applied(family)) }, leaf });
-  const prior = material.onBeforeCompile.bind(material), key = `${material.customProgramCacheKey()}:crown${bark ? ":bark" : ""}${leaf ? ":leaf" : ""}`;
-  material.customProgramCacheKey = () => key;
+  const prior = material.onBeforeCompile.bind(material), key = `${material.customProgramCacheKey()}:crown${leaf ? ":leaf" : ""}`;
+  material.customProgramCacheKey = () => drawable(bark) ? `${key}:bark${bark.marks ? ":marks" : ""}` : key;
   material.onBeforeCompile = (shader, renderer) => {
     prior(shader, renderer);
     Object.assign(shader.uniforms, rows, skin);
+    const drawn = drawable(bark);
     let vertex = at(shader.vertexShader, chunk("begin_vertex"), PLACED);
-    if (bark) vertex = BARK_VERTEX_DECLARED + at(vertex, chunk("project_vertex"), BARK_VERTEX);
+    if (drawn) vertex = BARK_VERTEX_DECLARED + at(vertex, chunk("project_vertex"), BARK_VERTEX);
     shader.vertexShader = `attribute vec4 aShade;\nattribute vec3 aAlong;\nvarying vec4 vShade;\nvarying vec3 vAlong;\n${TOWARD}` +
       at(vertex, chunk("shadowmap_vertex"), at(ShaderChunk.shadowmap_vertex, SUN_STEP, SUN_STEP.replace("shadowWorldNormal", "treeToward( shadowWorldNormal, directionalShadowMatrix[ i ] )"), false), false);
-    let f = at(shader.fragmentShader, chunk("lights_physical_pars_fragment"), DECLARED + (bark ? BARK_DECLARED : "") + (leaf ? LEAF_DECLARED : ""));
-    if (bark || leaf) f = at(f, chunk("normal_fragment_maps"), (bark ? BARK_FRAGMENT : "") + (leaf ? LEAF_FRAGMENT : ""));
+    let f = at(shader.fragmentShader, chunk("lights_physical_pars_fragment"), DECLARED + (drawn ? barkDeclared(bark) : "") + (leaf ? LEAF_DECLARED : ""));
+    if (drawn || leaf) f = at(f, chunk("normal_fragment_maps"), (drawn ? barkFragment(bark) : "") + (leaf ? LEAF_FRAGMENT : ""));
     f = at(f, chunk("color_fragment"), PIGMENT, false);
     f = at(f, chunk("lights_physical_fragment"), TISSUE);
     shader.fragmentShader = at(f, chunk("lights_fragment_end"), AMBIENT, false);

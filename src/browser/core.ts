@@ -46,8 +46,10 @@ export interface FoliageAnatomy {
  * levels, and drop every fragment whose alpha is below one half. */
 export interface LeafMask { edge: number; texels: Uint8Array; uv: Float32Array }
 /** What `bakeMaps` draws a bark's maps from and a leaf's, null without
- * foliage; and the share of a leaf its coloured margin covers. */
-export interface MapInputs { bark: number[]; leaf: number[] | null; margin: number }
+ * foliage; the share of a leaf its coloured margin covers; and sixteen
+ * numbers for the marks a bark carries over its relief, its pores and what it
+ * sheds, null on a bark without any. The marks alone are the specimen's own. */
+export interface MapInputs { bark: number[]; leaf: number[] | null; margin: number; marks: number[] | null }
 export interface Diagnostics {
   biologicalUnits: number | null; foliageAnatomy: FoliageAnatomy | null;
   nodes: number; crossover: number; capped: boolean; levelCapped: boolean;
