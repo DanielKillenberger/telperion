@@ -54,6 +54,10 @@ const STOUT: f64 = 0.6;
 /// does. A scale widened by half a pixel on either side looks as it did; a
 /// pine needle is visibly broad (krummholz and Scots pine, by eye).
 const LONG: f64 = 7.;
+/// How far each shaft's blade is turned past the one before it: a circle's
+/// share by the root of two. Needles stand round their twig by the golden
+/// angle, and blades turned by that too all lay flat to the same side.
+const TURN: f64 = (std::f64::consts::SQRT_2 - 1.) * std::f64::consts::TAU;
 /// The rows of a blade that follows its part's own outline.
 const TRACED: u32 = 5;
 
@@ -293,7 +297,7 @@ fn part(e: &Element, k: usize, triangles: Vec<[u32; 3]>) -> Option<Part> {
     let round = thick > half;
     let side = match round {
         true => {
-            let (s, c) = (k as f64 * 2.399963229728653).sin_cos_fixed();
+            let (s, c) = (k as f64 * TURN).sin_cos_fixed();
             wide * c + axis.cross(wide) * s
         }
         false => wide,

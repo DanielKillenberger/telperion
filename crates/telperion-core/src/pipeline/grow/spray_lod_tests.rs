@@ -433,6 +433,32 @@ fn cpu_thin_radius(elem: &Element) -> f64 {
     tr
 }
 
+/// A coarser step hides what the finest does from every side, not only on
+/// average: blades that all lie one way thin the shoot seen edge on. The two
+/// cheapest levels are the grower's own.
+#[test]
+fn a_shoots_steps_hide_as_much_from_every_side() {
+    for preset in [Preset::NorwaySpruce, Preset::ScotsPine] {
+        let elem = crate::pipeline::foliage::complete(conifer_element(preset));
+        let finest = elem.levels.len() - 1;
+        for step in 2..finest {
+            for side in 0..12 {
+                let (z, x) = (15. * f64::from(side)).to_radians().sin_cos();
+                let seen = |level| {
+                    let axis = Vec3::new(x, 0., z);
+                    projected_silhouette_and_twig_cover(&elem, level, axis, 0.0015).0
+                };
+                let share = seen(step) / seen(finest);
+                assert!(
+                    share > 0.93,
+                    "{preset:?} level {step} from {}: {share:.3}",
+                    15 * side
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn conifer_distance_sweep_avoids_mid_lod_brown_cliff() {
     for preset in [Preset::NorwaySpruce, Preset::ScotsPine] {

@@ -60,6 +60,7 @@ The long needle's quarter pixel took the cedar from 68 to 99 afterwards.
 - Master and this branch were drawn natively from one camera, since master loses the device in Chrome on five of them: 150, 151, 152, 135, 132 and 20 from ten distances each, 70 from three. Whole and near pairs of 70, 132, 135, 150, 151 and 152 were looked at and match (`western-red-cedar.jpg`, `cedar-of-lebanon.jpg`: master, now, master near, now near). Gorse, Scots pine and Yoshino cherry were compared in Chrome on an earlier build.
 - **A difference remains in numbers.** Mean colour of the plant stays within 5 of 255 on most, up to 6 lighter on Monterey cypress and up to 7 darker on gorse at some distances.
 - `element_steps.rs` holds six plants to the finest level: covered area within 2 % (the test allows 5 %), colour within 6 % over three suns.
+- **A shoot from every side.** The steps hid the right sky on average but, on the Norway spruce, only 0.82 of the full shoot from 45°, and 1.13 from the other side: each round needle's blade was turned by the angle the needles themselves stand by. With another turn the middle steps cover 0.98 to 1.00 at 45° and 0.99 to 1.00 on average from 5 to 20 m, 0.94 from the worst side; a core test holds it. Beyond that the cheapest two levels are drawn, which are master's.
 - 14 library flowers gain the owner's card below 4 px (6, 21, 22, 23, 39, 55, 56, 69, 78, 104, 126, 186, 191, 196): their finest level is measured now, not a coarser one.
 
 ## R5, R6
@@ -73,7 +74,7 @@ The long needle's quarter pixel took the cedar from 68 to 99 afterwards.
 
 ## Cost elsewhere
 
-- **Growing.** In the browser, ms before to now: krummholz 1166 to 1463, gorse 356 to 370, Cedar of Lebanon 2311 to 2820, Scots pine 575 to 631, spruce 589 to 638, cherry 379 to 394. The before is an older master (load 2 to 8), so #333 and #335 are in the difference too. Natively, where wood and leaves are built side by side, against today's master: krummholz 603 to 657, gorse 109 to 120, cedar 1937 to 2017, red cedar 2112 to 2180, Scots pine 407 to 407, spruce 361 to 367.
+- **Growing.** In the browser, ms before to now: krummholz 1166 to 1463, gorse 356 to 370, Cedar of Lebanon 2311 to 2820, Scots pine 575 to 631, spruce 589 to 638, cherry 379 to 394. The before is an older master, now was read at load 6 to 8, and #333 and #335 are in the difference too. Natively, where wood and leaves are built side by side, against today's master: krummholz 603 to 657, gorse 109 to 120, cedar 1937 to 2017, red cedar 2112 to 2180, Scots pine 407 to 407, spruce 361 to 367.
 - **Where it goes.** The steps are laid once for each kind of shoot, not for each shoot: 397 ms natively on the cedar's 18,004 scales, 141 on the krummholz pine, 21 on the Scots pine, 11 on the spruce. On the cedar three quarters of it is the search for each step's width, ten tries each. The krummholz pine and the gorse laid them twice, once for a shoot that is only measured; that is gone.
 - **To make it cheaper still.** A search that starts from the step before would need about half the tries, some 150 ms on the cedar. Laying the steps after the first picture would need the leaf buffers to be replaced on a tree already shown; until then such a tree would turn as slowly as before. Neither is built.
 - GPU buffers: Cedar of Lebanon from 850 to 1670 MB at its peak; the others about the same.
