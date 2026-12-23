@@ -59,7 +59,6 @@ import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck } from "./HumanCheck";
 import { LibraryCard, LibraryDialog, type LibraryMode } from "./Library";
-import { captureLiveStudioThumbnail, type LiveStudioCaptureState, type ThumbnailCapture } from "./thumbnail";
 import { libraryTree, sourceTree } from "./trees";
 import { focusCarving, plantedTree, portraitFor, remoteKey, showCarving, type RemoteTree } from "./planted-tree";
 import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
@@ -1012,61 +1011,6 @@ export function GrowerDev() {
     }
     historySyncRef.current?.flush();
   }, []);
-  const captureStateRef = useRef<LiveStudioCaptureState>({
-    ready,
-    refused,
-    measuring,
-    growing,
-    working,
-    params,
-    view,
-    exploring,
-    paired: two.asked !== null,
-    shaped,
-    sceneModified: !isolated && env.grown !== "",
-    displayedAge,
-    stats,
-    stage: stageRef.current,
-    canvas: canvasRef.current,
-    diagnosticMode: inspection.mode,
-    lodFrozen: inspection.frozen,
-    colliders: colliders.enabled && colliders.result && colliders.result.count > 0
-      ? { geometry: colliders.result.geometry, runs: colliders.result.runs }
-      : null,
-    wait: fit.tools.wait,
-  });
-  captureStateRef.current = {
-    ready,
-    refused,
-    measuring,
-    growing,
-    working,
-    params,
-    view,
-    exploring,
-    paired: two.asked !== null,
-    shaped,
-    sceneModified: !isolated && env.grown !== "",
-    displayedAge,
-    stats,
-    stage: stageRef.current,
-    canvas: canvasRef.current,
-    diagnosticMode: inspection.mode,
-    lodFrozen: inspection.frozen,
-    colliders: colliders.enabled && colliders.result && colliders.result.count > 0
-      ? { geometry: colliders.result.geometry, runs: colliders.result.runs }
-      : null,
-    wait: fit.tools.wait,
-  };
-  const captureThumbnail = useCallback(
-    (signal: AbortSignal, expected: GrowerParams): Promise<ThumbnailCapture> =>
-      captureLiveStudioThumbnail(() => ({
-        ...captureStateRef.current,
-        stage: stageRef.current,
-        canvas: canvasRef.current,
-      }), expected, signal),
-    [],
-  );
   // Beside a second tree the brush rests; the mode chosen for one tree is kept for the return.
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
     built: ready && !refused && !!stats });
@@ -1239,7 +1183,6 @@ export function GrowerDev() {
     <LibraryDialog mode={library} open={setLibrary} close={closeLibrary} params={params} citations={fit.citations} draft={draft}
       ask={publishAsk} blend={exploring ? explorer.names : null} plain={!own}
       link={remoteId && params.library ? new URL("/?tree=" + remoteId, window.location.origin).href : ""}
-      captureThumbnail={captureThumbnail}
       sculpt={() => { setLibrary(null); selectTab("Sculpt"); setOpen(true); }}
       select={(next, id) => {
         showLibraryTree(next, next.library ? id : null);
@@ -1261,7 +1204,6 @@ export function GrowerDev() {
         view, setView, stage: () => stageRef.current, scene: () => stageRef.current?.scene() ?? null, setScene: applyScene,
         draft, human: humanCheck, occupied: two.asked !== null,
         openPublish: () => { setPublishAsk(n => n + 1); setLibrary("add"); },
-        captureThumbnail,
       }}/></div>
       <div className="scroll" key={tab} hidden={tab === "AI Fit"}>
         {tab === "Trees" && <Trees state={look} params={params} apply={next => {

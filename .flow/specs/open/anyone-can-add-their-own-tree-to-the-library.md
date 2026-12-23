@@ -35,7 +35,9 @@ Somebody who has made a tree they like, by hand in the Studio or by talking to t
 - R10 added (host, 23 Dec 2026). Reproduced on 3786ef377: families stored under revision 50684d316464c391 were refused with "Missing /material/innerBarkRed", and those that flowered had none left (rosemary 8,584 florets before #307, 0 after).
 - R6's full width and 200 trees added (host, 23 Dec 2026).
 - An older tree keeps its look by moving its flower opening, not its display phase (builder, 23 Dec 2026). Before #307 a tree stood in full leaf whatever date its flowers opened. One display phase cannot show both for a deciduous tree that flowers in spring, so the tree is displayed in summer (0.5) and `opens` moves to put its flowers at the same point. #307 moved the presets' own default the same way, from 0.3 to 0.45.
-- The way in is called "Add to library" everywhere, and the form ends with "Everyone can see it at once, and you cannot take it back yourself." (host, 23 Dec 2026). Whether a person can take a tree back is with the owner and is not built.
+- The way in is called "Add to library" everywhere, and the form says "Everyone can see it at once, and you cannot take it back yourself." (host, 23 Dec 2026).
+- A maker cannot take a tree back; only the owner deletes (owner, 23 Dec 2026: "No, keep it as it is: only I can delete"). The form says so above its button.
+- One portrait for every card (host, 23 Dec 2026): a visitor's tree is drawn by the same painter as the built-in and seeded ones, off the page, without the ground. This replaces the live canvas picture of `webgpu-library-thumbnails`. The stored picture stays opaque, so the server's check of it is unchanged; the card has the picture's own colour, and no square shows (builder, 23 Dec 2026).
 - An untouched built-in or library tree is not offered; the form says whose it is and leads to Sculpt (host, 23 Dec 2026).
 - The licence default is CC BY 4.0: anyone may use the tree and must name its maker (builder, 23 Dec 2026).
 

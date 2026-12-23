@@ -285,15 +285,13 @@ async function publish(host: Host, args: Record<string, unknown>) {
   }
   const { steps, head, stats } = host.live();
   if (params !== steps[head].params || !stats) throw Error("pending · Wait for the tree to finish growing");
-  if (!host.visible()) throw Error("studio-hidden");
   try {
     const published = await host.send(filled);
     host.setDraft({ ...host.draft(), published });
     return { status: "published", ...published };
   } catch (error) {
     const message = (error as Error).message;
-    if (message === "studio-hidden") throw error;
-    if (!/^capture-/.test(message) && /offline|unavailable|fetch/i.test(message)) return { status: "offline", error: message };
+    if (/offline|unavailable|fetch/i.test(message)) return { status: "offline", error: message };
     throw Error("publish-refused · " + message);
   }
 }

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import { LICENCES, remember, trouble, type Place, type Trouble } from "./add-tree";
 import { HumanCheck, humanCheck } from "./HumanCheck";
-import { publish, Refused, type Fields } from "./publish";
-import type { ThumbnailCapture } from "./thumbnail";
+import { publish, Refused, type Fields, type Picture } from "./publish";
+import { libraryJob } from "./trees";
 
 /** What the form's fields read, each as the person sees it. */
 export type Typed = Record<"name" | "author" | "licence" | "species" | "tags" | "notes" | "sources", string>;
@@ -15,39 +16,25 @@ export const reads = (known: Fields): Typed => ({
   tags: known.tags.join(", "), notes: known.notes, sources: known.sources.join(" "),
 });
 
-type Capture = (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
-
-/** The library's picture of this tree, taken as the form opens and again when
- *  the tree changes or its tab comes to the front. `take` hands over that
- *  picture, or takes one now and says why it cannot. */
-function usePicture(params: GrowerParams, capture?: Capture) {
+/** The library's picture of this tree, drawn off the page as the form opens.
+ *  `ready` waits for it, and gives nothing where the tree could not be drawn. */
+function usePicture(params: GrowerParams) {
   const [url, show] = useState("");
-  const last = useRef<Promise<ThumbnailCapture | null>>(Promise.resolve(null));
+  const ready = useRef<Promise<Picture | null>>(Promise.resolve(null));
   useEffect(() => {
-    if (!capture) return;
     const task = new AbortController();
-    let made = "", asking = false;
-    const draw = () => {
-      if (made || asking || document.hidden) return;
-      asking = true;
-      // One picture at a time: each moves the camera and puts it back.
-      last.current = last.current.then(() => capture(task.signal, params)).then(shot => {
-        if (!task.signal.aborted) show(made = URL.createObjectURL(shot.blob));
-        return shot;
-      }, () => null).finally(() => { asking = false; });
-    };
-    draw();
-    document.addEventListener("visibilitychange", draw);
+    let made = "";
+    ready.current = libraryJob(toFamily(params), true, task.signal).then(picture => {
+      if (!task.signal.aborted) show(made = URL.createObjectURL(picture.blob));
+      return picture;
+    }, () => null);
     return () => {
-      document.removeEventListener("visibilitychange", draw);
       task.abort();
-      last.current = last.current.then(() => null);
       if (made) URL.revokeObjectURL(made);
       show("");
     };
-  }, [params, capture]);
-  const take = capture && (async (signal: AbortSignal, tree: GrowerParams) => await last.current ?? capture(signal, tree));
-  return { url, take };
+  }, [params]);
+  return { url, ready };
 }
 
 function Field({ label, at, hint, trouble, children }: {
@@ -65,7 +52,7 @@ function Field({ label, at, hint, trouble, children }: {
 
 /** The three things the library needs, the rest folded away, and one button.
  *  `typed` outlives the form, so closing it loses nothing. */
-export function AddTree({ params, known, typed, type, plain, sculpt, lock, capture, added }: {
+export function AddTree({ params, known, typed, type, plain, sculpt, lock, added }: {
   params: GrowerParams;
   known: Fields;
   typed: Partial<Typed>;
@@ -74,7 +61,6 @@ export function AddTree({ params, known, typed, type, plain, sculpt, lock, captu
   plain: string | null;
   sculpt(): void;
   lock(pending: boolean): void;
-  capture?: Capture;
   added(published: { id: string; url: string }, fields: Fields): void;
 }) {
   const now: Typed = { ...reads(known), ...typed };
@@ -82,7 +68,7 @@ export function AddTree({ params, known, typed, type, plain, sculpt, lock, captu
   const job = useRef<AbortController | null>(null);
   useEffect(() => () => job.current?.abort(), []);
   const [token, setToken] = useState("");
-  const picture = usePicture(params, capture);
+  const picture = usePicture(params);
   const verify = useCallback((next: string) => {
     setToken(next);
     if (next) setWrong(held => held?.at === "human" ? null : held);
@@ -97,7 +83,10 @@ export function AddTree({ params, known, typed, type, plain, sculpt, lock, captu
     requestAnimationFrame(() => {
       const field = form.current?.querySelector<HTMLElement>("#add-" + next.at);
       field?.focus({ preventScroll: true });
-      form.current?.querySelector(".trouble")?.scrollIntoView({ block: "center" });
+      // Beside its field in the middle; at the button, both of them in view.
+      const at = next.at === "human" || next.at === "send" ? form.current?.querySelector(":scope > .accent") : null;
+      if (at) at.scrollIntoView({ block: "end" });
+      else form.current?.querySelector(".trouble")?.scrollIntoView({ block: "center" });
     });
   };
   const write = (at: keyof Typed) => ({
@@ -121,10 +110,10 @@ export function AddTree({ params, known, typed, type, plain, sculpt, lock, captu
       tags: now.tags.split(",").map(tag => tag.trim()).filter(Boolean), sources: now.sources.split(/\s+/).filter(Boolean),
     };
     setWrong(null);
-    tell("Taking your tree's picture…");
+    tell("Adding your tree…");
     lock(true);
     try {
-      const published = await publish(params, fields, token, task.signal, { capture: picture.take });
+      const published = await publish(params, fields, token, task.signal, { picture: await picture.ready.current });
       remember(fields);
       added(published, fields);
     } catch (error) {
@@ -140,7 +129,7 @@ export function AddTree({ params, known, typed, type, plain, sculpt, lock, captu
   return <form className="add-tree" ref={form} onSubmit={send} noValidate>
     {plain && <p className="plain">{plain}{" "}
       <button type="button" onClick={sculpt}>Change its shape</button></p>}
-    {capture && <div className="picture">{picture.url ? <img src={picture.url} alt="Your tree"/> : "Drawing…"}</div>}
+    <div className="picture">{picture.url ? <img src={picture.url} alt="Your tree"/> : "Drawing…"}</div>
     <Field label="Name of your tree" at="name" trouble={wrong}>{aria =>
       <input {...aria} {...write("name")} maxLength={80} placeholder="e.g. Crooked garden birch" autoComplete="off"/>}</Field>
     <Field label="Your name" at="author" trouble={wrong} hint="Shown under your tree. A nickname is fine.">{aria =>
@@ -161,7 +150,7 @@ export function AddTree({ params, known, typed, type, plain, sculpt, lock, captu
     </details>
     {humanCheck && <HumanCheck round={round} verify={verify}/>}
     {(wrong?.at === "human" || wrong?.at === "send") && <p className="trouble" role="alert">{wrong.say}{wrong.at === "send" && " What you typed stays here."}</p>}
-    <button className="accent" disabled={!!doing}>{doing || "Add to library"}</button>
     <p className="hint">Everyone can see it at once, and you cannot take it back yourself.</p>
+    <button className="accent" disabled={!!doing}>{doing || "Add to library"}</button>
   </form>;
 }

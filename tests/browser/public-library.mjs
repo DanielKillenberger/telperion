@@ -1,7 +1,7 @@
 // From a finished tree to a friend's screen, on a computer and on a phone
 // (spec anyone-can-add-their-own-tree-to-the-library). Runs against local Pages
 // dev with LOCAL_DEV=true and local D1 + R2 (docs/public-library-deploy.md), and
-// needs WebGPU: the library's picture is taken from the live tree.
+// needs WebGPU: a person adds the tree they see.
 // SHOTS names a directory for pictures; ONLY picks "computer" or "phone"; MCP_URL
 // names a local relay and adds the way from an AI client.
 import assert from "node:assert/strict";
@@ -143,6 +143,10 @@ async function walk(kind) {
     await add.click();
     await says(text);
     await shot(picture);
+    for (const part of [dialog.locator(".trouble"), add]) assert(await part.evaluate(el => {
+      const r = el.getBoundingClientRect(), box = el.closest("dialog").getBoundingClientRect();
+      return r.top >= box.top && r.bottom <= box.bottom;
+    }), picture + ": what went wrong and the button are both in view");
     await page.unroute("**/api/trees");
     assert.equal(await field("Name of your tree").inputValue(), name);
     assert.equal(await field("Your name").inputValue(), "Mira");

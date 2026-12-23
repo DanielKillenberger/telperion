@@ -4,7 +4,6 @@ import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
 import type { Created } from "../../../workers/mcp/src/protocol";
 import { publish, publishing } from "../publish";
-import type { ThumbnailCapture } from "../thumbnail";
 import { libraryTree } from "../trees";
 import type { DraftState } from "./draft";
 import { connect, mcpUrl, prompt, startSession, type Host, type Open, type Status } from "./mcp-client";
@@ -46,8 +45,6 @@ export interface Studio {
   /** Whether the Two Trees hold the canvas. */
   occupied: boolean;
   openPublish(): void;
-  /** Captures the live WebGPU Library thumbnail from the current stage. */
-  captureThumbnail?: (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
 }
 
 const frames = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
@@ -61,7 +58,7 @@ async function community(query: string) {
 }
 
 /** Tracks an in-flight MCP publication so disconnecting, reconnecting, unmounting,
- *  or an unexpected `offline` socket transition immediately aborts capture/upload. */
+ *  or an unexpected `offline` socket transition immediately aborts the upload. */
 export function createPublishLifecycle() {
   let active: AbortController | null = null;
   const cancel = () => {
@@ -131,9 +128,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       get human() { return props.current.studio.human; },
       openPublish: () => props.current.studio.openPublish(),
       send: fields => lifecycle.current!.run(signal =>
-        publish(props.current.fit.tools.params(), fields, "", signal, {
-          capture: props.current.studio.captureThumbnail,
-        }),
+        publish(props.current.fit.tools.params(), fields, "", signal),
       ),
       busy: publishing,
       visible: () => document.visibilityState !== "hidden",

@@ -318,20 +318,12 @@ describe("MCP tools", () => {
     expect(log.sent).toEqual([]);
   });
 
-  it("refuses confirmed publish while Studio is hidden and reports WebGPU capture failures without mislabeling them offline", async () => {
-    const hidden = fakeStudio({ visible: false });
-    // Dry-run still inspects readiness when hidden.
-    expect(await go(hidden.host, "publish_to_library", { common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0" }))
-      .toMatchObject({ status: "ready_to_publish" });
-    // Confirmed publish needs the live canvas visible to capture the WebGPU thumbnail.
-    expect(await refusal(hidden.host, "publish_to_library", { confirm: true })).toBe("studio-hidden");
-
+  it("publishes from a hidden tab, and says why a tree was refused", async () => {
+    const named = { common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0", confirm: true };
+    expect(await go(fakeStudio({ visible: false }).host, "publish_to_library", named)).toMatchObject({ status: "published" });
     const failed = fakeStudio();
-    for (const err of ["capture-unavailable", "capture-lod-frozen · Unfreeze LOD", "capture-scene-mismatch · Clear scene"]) {
-      failed.host.send = async () => { throw Error(err); };
-      expect(await refusal(failed.host, "publish_to_library", {
-        common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0", confirm: true,
-      })).toBe("publish-refused · " + err);
-    }
+    failed.host.send = async () => { throw Error("Cannot encode a WebP under 60 KiB in this browser."); };
+    expect(await refusal(failed.host, "publish_to_library", named))
+      .toBe("publish-refused · Cannot encode a WebP under 60 KiB in this browser.");
   });
 });

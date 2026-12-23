@@ -44,7 +44,7 @@ export function HumanCheck({ round, verify }: { round: number; verify(token: str
     return () => window.removeEventListener("online", retry);
   }, [failed]);
   return <>
-    <div ref={panel}/>
+    <div className="human" ref={panel}/>
     {failed && <p className="trouble" role="alert">The human check could not load. Check your connection or your ad blocker.{" "}
       <button type="button" onClick={() => { fail(false); again(n => n + 1); }}>Load it again</button></p>}
   </>;

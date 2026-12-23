@@ -55,11 +55,8 @@ const PLACES: [RegExp, Place, string][] = [
   [/WebP/, "send", "The picture of this tree is too detailed to store. Give the tree fewer leaves or a younger age, then add it again."],
   [/^Library storage limit/, "send", "The library is full for now. Keep your tree under Saved Looks on the Trees tab and try again another day."],
   [/^Generator changed/, "send", "Studio has been updated since you opened it. Save your tree under Saved Looks on the Trees tab, reload the page, open it there and add it again."],
-  [/^capture-lod-frozen/, "send", "The view is frozen. Close this, press L or unfreeze it on the Scene tab, then add the tree."],
-  [/^capture-scene-mismatch/, "send", "The library shows a tree standing free, at its own age. Close this, clear the obstacles and cuts on the Scene tab, then add the tree."],
-  [/^studio-hidden/, "send", "Keep this tab in front while its picture is taken, then add the tree again."],
   [/refused/, "send", "This tree could not be grown. Close this and change it back a little, then add it."],
-  [/^(capture-(busy|stale|blank|unavailable)|Wait for|Exit Two Trees|Another publication)/, "send", "Your tree is not ready for its picture yet. Wait until it stands still, then add it again."],
+  [/^Another publication/, "send", "Another tree is just being added from this Studio. Wait a moment, then add this one again."],
 ];
 
 function wait(seconds: number) {

@@ -8,7 +8,6 @@ import { Icon } from "./Dock";
 import { EMPTY, fields, type DraftState } from "./fit/draft";
 import { append, merge, newer, newest, OVERLAP_MS, retry, watch, type Card } from "./library-live";
 import type { Fields } from "./publish";
-import type { ThumbnailCapture } from "./thumbnail";
 import { libraryTree, sourceTree } from "./trees";
 import { Portrait } from "./Portrait";
 import "./library.css";
@@ -222,7 +221,7 @@ function unchanged(params: GrowerParams) {
     it. `citations` are the sources the Fit timeline holds for the rows its
     current step moved, published with the tree as its row citations. `ask`
     counts an AI client's requests for the form, which starts it afresh. */
-export function LibraryDialog({ mode, open, close, params, citations, draft, ask, blend, plain, link, sculpt, captureThumbnail, select, keep }: {
+export function LibraryDialog({ mode, open, close, params, citations, draft, ask, blend, plain, link, sculpt, select, keep }: {
   mode: LibraryMode | null;
   open(mode: LibraryMode): void;
   close(): void;
@@ -237,7 +236,6 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
   /** The library address of the tree this one started from. */
   link: string;
   sculpt(): void;
-  captureThumbnail: (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
   select(params: GrowerParams, id: string): void;
   /** The tree on the canvas is the library's now, under this name. */
   keep(params: GrowerParams, id: string): void;
@@ -285,7 +283,7 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
     </>}
     {mode === "add" && <AddTree key={ask} params={params} known={known} typed={typed} type={type}
       plain={plain ? unchanged(params) : null} sculpt={sculpt}
-      lock={lock} capture={captureThumbnail} added={(published, { common_name, author, licence, notes, sources, citations }) => {
+      lock={lock} added={(published, { common_name, author, licence, notes, sources, citations }) => {
         type({});
         // The names belong to the tree that has them; the next one starts with only its maker.
         draft.set({ ...EMPTY, ...maker(), published });
