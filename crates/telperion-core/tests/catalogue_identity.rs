@@ -108,7 +108,9 @@ fn every_preset_is_the_family_it_was() {
         // at wires 452-455 and moves the Yoshino's flowers and the Two Trees' stalk width.
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
-        13_779_008_017_616_422_743,
+        // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
+        // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
+        17_763_705_820_596_318_755,
         "{}",
         digest(&text)
     );
@@ -211,7 +213,9 @@ fn every_walk_is_the_walk_it_was() {
         // at wires 452-455 and moves the Yoshino's and the Two Trees' ends.
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
-        14_105_400_753_667_452_423,
+        // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
+        // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
+        9_705_475_155_628_151_191,
         "{}",
         digest(&text)
     );
@@ -278,7 +282,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // at wires 452-455.
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
-        6_776_066_411_763_104_237,
+        // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
+        // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
+        15_621_495_171_286_280_615,
         "{}",
         digest(&text)
     );
@@ -377,7 +383,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
         // at wires 452-455.
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
-        4_995_347_428_558_625_112,
+        // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
+        // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
+        7_509_158_138_575_441_602,
         "{}",
         digest(&text)
     );

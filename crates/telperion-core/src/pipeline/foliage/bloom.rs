@@ -137,13 +137,21 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
         e.coords.extend(petal.coords.iter().map(|x| x.abs()));
     }
     let n = petal.positions.len() as u32;
-    let whorl = |one: Cut| Cut {
-        petals: (0..count as u32)
-            .flat_map(|j| one.petals.iter().map(move |i| i + j * n))
-            .collect(),
-        ..one
+    let whorl = |petals: &[u32]| -> Vec<u32> {
+        let turned = |j| petals.iter().map(move |i| i + j * n);
+        (0..count as u32).flat_map(turned).collect()
     };
-    finish(p, e, petal.levels.into_iter().map(whorl).collect())
+    let whole = petal.levels.last().map_or(vec![], |l| whorl(&l.petals));
+    let mut cuts = Vec::with_capacity(petal.levels.len());
+    for mut cut in petal.levels {
+        cut.petals = whorl(&cut.petals);
+        if cut.deviation > 0. {
+            let moved = cover::over(&mut e, &mut cut.petals, &whole, Vec3::ZERO);
+            cut.deviation = cut.deviation.max(moved);
+        }
+        cuts.push(cut);
+    }
+    finish(p, e, cuts)
 }
 
 /// One level of a flower before its stamens, stalk and fruit join it: the
@@ -156,15 +164,10 @@ struct Cut {
     halved: usize,
 }
 
-/// How many stamens' widths a level may stand off before it leaves them
-/// out: where it is first drawn, half a pixel spans that error, so a stamen
-/// covers under an eighth of one.
-const THIN: f64 = 4.0;
-
 /// The flower's levels from its petals', `cuts`, coarsest first and the last
 /// at deviation zero, behind the rachis's own.
 fn finish(p: &BloomParams, mut e: Element, cuts: Vec<Cut>) -> Result<Element> {
-    let filaments = stamens(p, &mut e);
+    let filaments = stamens(p, &mut e, p.stamens.ceil());
     let stalks = stalk::append(&mut e, fruit::active(p) && p.pedicel > 0.);
     let mut deviation = stalk::RACHIS_LEVEL;
     let level = |e: &mut Element, parts: &[&[u32]], deviation: f64| {
@@ -180,30 +183,24 @@ fn finish(p: &BloomParams, mut e: Element, cuts: Vec<Cut>) -> Result<Element> {
         deviation *= 0.1;
     }
     let skin = fruit::active(p).then(|| fruit::Skin::append(&mut e, p));
-    // A level keeps the stamens while its error is under their reach, the
-    // farthest a stamen's corner stands from the centre, and they are wide
-    // enough to be seen where it is drawn.
-    let reach = p.stamen_length.hypot(0.5 * p.stamen_width);
-    let shown = reach.min(THIN * p.stamen_width);
     let mut nearest = f64::INFINITY;
     for cut in cuts {
-        let ring: &[u32] = if cut.deviation < shown {
-            &filaments
-        } else {
-            &[]
-        };
         let mut fruit = Vec::new();
         let ripe = skin
             .as_ref()
-            .map_or(0., |s| s.level(&mut fruit, cut.halved));
+            .map_or(0., |s| s.level(&mut e, &mut fruit, cut.halved));
         // Every level draws the pedicel: a floret drawn at all hangs from
         // its rachis (fn-253).
         let (pedicel, short) = stalks.pedicel(cut.stalk, p);
         let deviation = cut.deviation.max(ripe).max(short);
-        // One that stands no nearer than the cheaper one before it is never
-        // chosen.
-        if deviation < nearest {
-            level(&mut e, &[&cut.petals, ring, pedicel, &fruit], deviation);
+        if deviation < super::steps::NEARER * nearest {
+            // One stamen stands for as many as its width may stand off.
+            let run = 1. + 2. * deviation / p.stamen_width;
+            let few = match cut.halved {
+                0 => filaments.clone(),
+                _ => stamens(p, &mut e, (p.stamens / run).ceil()),
+            };
+            level(&mut e, &[&cut.petals, &few, pedicel, &fruit], deviation);
             nearest = deviation;
         }
     }
@@ -217,13 +214,26 @@ fn finish(p: &BloomParams, mut e: Element, cuts: Vec<Cut>) -> Result<Element> {
 /// floret's centre to its length, leaning out half the petals' opening,
 /// turned between the petals; the last is the count's fraction of the
 /// others' size. Their coordinates sit at the petal's base, so the eye
-/// colours them. Returns their triangles.
-fn stamens(p: &BloomParams, e: &mut Element) -> Vec<u32> {
+/// colours them. Where fewer are `drawn` they are whole ones, evenly apart
+/// and as wide together as all. Returns their triangles.
+fn stamens(p: &BloomParams, e: &mut Element, drawn: f64) -> Vec<u32> {
     let count = p.stamens.ceil() as usize;
     let last = p.stamens - count.saturating_sub(1) as f64;
+    let few = (drawn as usize) < count;
+    let whole = if few { p.stamens.floor() } else { drawn };
+    let width = p.stamen_width;
+    let p = &BloomParams {
+        stamen_width: match few {
+            // The fraction's own surface goes to the whole ones.
+            true => width * ((count - 1) as f64 + last * last) / drawn,
+            false => width,
+        },
+        ..*p
+    };
     let (s, c) = (0.5 * p.open).to_radians().sin_cos_fixed();
     let mut indices = Vec::with_capacity(6 * count);
-    for k in 0..count {
+    for i in 0..drawn as usize {
+        let k = ((i as f64 + 0.5) * whole / drawn) as usize;
         let turn = TAU * (k as f64 + 0.5) / p.stamens;
         let (sin, cos) = turn.sin_cos_fixed();
         let radial = Vec3::new(cos, 0.0, sin);
@@ -496,17 +506,15 @@ struct Ground {
 
 impl Ground {
     fn of(e: &Element, p: &BloomParams, step: f64) -> Self {
-        let petal_count = if fruit::active(p) {
-            e.coords
-                .chunks_exact(2)
-                .position(|c| c[0] == 2.)
-                .unwrap_or(e.positions.len())
-        } else {
-            e.positions.len()
+        // What a coarser level alone draws stands inside the finest's box.
+        let drawn = |ripe: bool| {
+            let own = e.indices.iter().map(|i| *i as usize);
+            let own = own.filter(move |i| (e.coords[2 * i] == 2.) == ripe);
+            own.map(|i| e.positions[i])
         };
-        let bounds = |points: &[Vec3]| {
-            let first = points.first().copied().unwrap_or(Vec3::ZERO);
-            let (lo, hi) = points.iter().fold((first, first), |(lo, hi), v| {
+        let bounds = |points: &mut dyn Iterator<Item = Vec3>| {
+            let first = points.next().unwrap_or(Vec3::ZERO);
+            let (lo, hi) = points.fold((first, first), |(lo, hi), v| {
                 (
                     Vec3::new(lo.x.min(v.x), lo.y.min(v.y), lo.z.min(v.z)),
                     Vec3::new(hi.x.max(v.x), hi.y.max(v.y), hi.z.max(v.z)),
@@ -520,8 +528,8 @@ impl Ground {
                 )
             })
         };
-        let corners: [Vec3; 8] = bounds(&e.positions[..petal_count]);
-        let skin = bounds(&e.positions[petal_count..]);
+        let corners: [Vec3; 8] = bounds(&mut drawn(false));
+        let skin = bounds(&mut drawn(true));
         let radius = corners
             .iter()
             .chain(&skin)
@@ -980,6 +988,7 @@ fn matrix(point: Vec3, axis: Vec3, face: Vec3, size: f64) -> Result<[f32; 16]> {
 }
 
 mod corolla;
+mod cover;
 mod fruit;
 mod ground;
 mod petal;

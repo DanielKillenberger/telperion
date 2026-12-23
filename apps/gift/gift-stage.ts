@@ -10,6 +10,7 @@ import type { Submitted, View } from "@telperion/render";
 import { WebRenderer, type WebGrowth } from "@telperion/render/bindings";
 import { loadModule } from "@telperion/render/module";
 import { eyeOf, orbitOf, push, scale, turn, type Orbit, type Point } from "@telperion/render/orbit";
+import { deviceLost } from "@telperion/render/webgpu";
 import type { Family } from "telperion";
 import { wire } from "telperion/internal/wire";
 import type { Carving } from "./gift-api";
@@ -43,6 +44,8 @@ export class Stage {
   private run = 0;
   private growth: WebGrowth | null = null;
   private looping = true;
+  /** Told once, when nothing draws any more. */
+  onLost?: (error: string) => void;
   private pending?: { draw(): void; fail(): void };
   private readonly input = new AbortController();
   private readonly resize = new ResizeObserver(() => {
@@ -57,7 +60,10 @@ export class Stage {
         if (this.pending) this.renderer.requestRedraw();
         this.renderer.frame();
         if (this.pending && this.renderer.drewFrame()) this.pending.draw();
-      } catch { this.pending?.fail(); }
+      } catch (error) {
+        this.pending?.fail();
+        if (deviceLost(String(error))) return this.onLost?.(String(error));
+      }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);

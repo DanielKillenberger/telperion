@@ -5,6 +5,7 @@
 use crate::device::Gpu;
 
 const MATERIAL_MATH: &str = telperion_materials::wgsl::SURFACE_MATH;
+const CROWN_LIGHT: &str = telperion_materials::wgsl::CROWN_LIGHT;
 const PRELUDE: &str = include_str!("shaders/common.wgsl");
 const WIND: &str = include_str!("shaders/wind.wgsl");
 /// The limbs the Studio passes read and what each draws, in the including
@@ -44,7 +45,7 @@ pub(crate) fn inspection(source: String, enabled: bool) -> String {
 }
 
 fn lit(stages: &str) -> String {
-    format!("{MATERIAL_MATH}\n{PRELUDE}\n{WIND}\n{CANOPY}\n{stages}")
+    format!("{MATERIAL_MATH}\n{CROWN_LIGHT}\n{PRELUDE}\n{WIND}\n{CANOPY}\n{stages}")
 }
 
 // The batched Forest only needs the plate network with an active peel.
@@ -56,7 +57,7 @@ fn wood_lit(stages: &str, hero: bool, peeling: bool) -> String {
     } else {
         MATERIAL_MATH
     };
-    let mut source = format!("{math}\n{PRELUDE}\n{WIND}\n{CANOPY}\n");
+    let mut source = format!("{math}\n{CROWN_LIGHT}\n{PRELUDE}\n{WIND}\n{CANOPY}\n");
     source.extend(
         stages
             .split_inclusive('\n')

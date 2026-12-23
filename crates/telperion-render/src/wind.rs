@@ -116,9 +116,10 @@ pub struct WindGpu {
 
 impl WindGpu {
     pub(crate) fn make_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
-        let entry = |binding| wgpu::BindGroupLayoutEntry {
+        // A leaf's fragments ask the rides for the limb whose colour it keeps.
+        let entry = |binding, visibility| wgpu::BindGroupLayoutEntry {
             binding,
-            visibility: wgpu::ShaderStages::VERTEX,
+            visibility,
             ty: wgpu::BindingType::Buffer {
                 ty: wgpu::BufferBindingType::Storage { read_only: true },
                 has_dynamic_offset: false,
@@ -129,7 +130,10 @@ impl WindGpu {
         gpu.device
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("wind limbs"),
-                entries: &[entry(0), entry(1)],
+                entries: &[
+                    entry(0, wgpu::ShaderStages::VERTEX),
+                    entry(1, wgpu::ShaderStages::VERTEX_FRAGMENT),
+                ],
             })
     }
 

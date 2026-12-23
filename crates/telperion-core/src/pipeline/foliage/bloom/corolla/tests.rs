@@ -90,8 +90,9 @@ fn two_upright_lobes_three_spreading_and_a_longer_centre() {
         .positions
         .iter()
         .zip(e.coords.chunks_exact(2))
-        .filter(|(_, c)| c[0] == 1.)
-        .map(|(v, _)| *v)
+        .enumerate()
+        .filter(|(i, (_, c))| c[0] == 1. && e.indices.contains(&(*i as u32)))
+        .map(|(_, (v, _))| *v)
         .collect();
     assert_eq!(tips.len(), 5);
     assert!(tips[2].y > tips[1].y && tips[3].y > tips[4].y);
@@ -273,7 +274,8 @@ fn neighbouring_lips_never_cut_through_one_another() {
             } else {
                 (ROWS + 1) * 5 * SIDES + 1
             };
-            let last = e.coords.chunks_exact(2).position(|c| c[0] < 0.).unwrap();
+            let petals = e.indices.iter().filter(|i| e.coords[2 * **i as usize] > 0.);
+            let last = *petals.max().unwrap() as usize + 1;
             let stride = (last - first) / 5;
             assert_eq!(stride * 5, last - first);
             let mut petals = vec![Vec::new(); 5];

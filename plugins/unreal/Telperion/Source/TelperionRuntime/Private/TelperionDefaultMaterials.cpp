@@ -59,8 +59,8 @@ namespace
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.7f;
-    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.8f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.8f;
+    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.9f;
 
 #if WITH_EDITOR
     // The core drops a leaf when its senescence reaches 1 (foliage_pack.rs), and
@@ -812,6 +812,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     auto* PeelLate = AddVecParam(Mat, TEXT("PeelLate"), FLinearColor::Transparent);
     auto* PeelZones = AddVecParam(Mat, TEXT("PeelZones"), FLinearColor::Transparent);
     auto* BarkInnerPeriderm = AddVecParam(Mat, TEXT("BarkInnerPeriderm"), FLinearColor::Transparent);
+    auto* BarkMossStrength = AddScalarParam(Mat, TEXT("BarkMossStrength"), 0.5f);
     auto* BarkGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBBarkMaterialGraphVersion);
 
     // Unified Path B Bark PBR shader consuming canonical WGSL->HLSL math from TelperionMaterialMath.ush
@@ -1058,7 +1059,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "// Canonical geometry-driven biological weathering (velvet moss overcoat, runoff & humus).\n"
         "BarkWeatherOut weather = bark_weathering_eval(aboveM, radiusM, nWS.z, sunCos, mottle, recessH, sampleCavity, 0.0, baseRough, cover, ValleyConcavity, arc, alongM, footprint);\n"
         "float damp = weather.damp;\n"
-        "float mossMask = weather.moss_mask;\n"
+        "float mossMask = bark_moss_cover(weather.moss_mask, BarkMossStrength);\n"
         "float grainMod = 1.0 + detailZ + 0.6 * mottleStrength * smoothstep(0.0, 0.02, BarkMicroParams.z) * detailW;\n"
         "float3 bareCol = saturate(albedo * mottle * grainMod * weather.stain) * (1.0 - 0.16 * damp);\n"
         "float3 col = lerp(bareCol, weather.moss_albedo, mossMask);\n"
@@ -1142,6 +1143,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     AddCustomIn(BarkPbr, TEXT("PeelZones"), PeelZones, 5);
     AddCustomIn(BarkPbr, TEXT("BarkInnerPeriderm"), BarkInnerPeriderm, 5);
     AddCustomIn(BarkPbr, TEXT("BarkOrientationTint"), BarkOrientationTint, 5);
+    AddCustomIn(BarkPbr, TEXT("BarkMossStrength"), BarkMossStrength, 0);
     AddCustomIn(BarkPbr, TEXT("GraphVersion"), BarkGraphVersion, 0);
 
     BarkPbr->AdditionalOutputs.Reset();
@@ -1382,6 +1384,9 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
 
     auto* LeafWorldPosExpr = AddExpr<UMaterialExpressionWorldPosition>(Mat);
     LeafWorldPosExpr->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
+    // Where the posed blade stands, for a normal made from its own axis.
+    auto* PosedWorldPosExpr = AddExpr<UMaterialExpressionWorldPosition>(Mat);
+    PosedWorldPosExpr->WorldPositionShaderOffset = WPT_CameraRelative;
 
     auto* FoliagePbr = AddExpr<UMaterialExpressionCustom>(Mat);
     FoliagePbr->Description = TEXT("TelperionUnifiedPathBFoliagePBR");
@@ -1395,8 +1400,14 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "bool isLeaf = !flower;\n"
         "bool nearTree = (TreeDistCm < 1250.0);\n"
         "bool mirrored = isLeaf && nearTree && (leaf_chirality(vary_ch(instId, 5u).x, LeafOpticalExtra.z) < 0.0);\n"
-        "bool front = (TwoSidedSign >= 0.0) != mirrored;\n"
-        "float3 geomN = normalize(front ? PosedNormalWS : -PosedNormalWS);\n"
+        "bool toward = (TwoSidedSign >= 0.0) != mirrored;\n"
+        "float3 geomN = normalize(toward ? PosedNormalWS : -PosedNormalWS);\n"
+        "// A closed shaft has no underside, and a coarser level's blade may stand for one side alone.\n"
+        "bool front = isLeaf ? leaf_front(frame.w, toward) : toward;\n"
+        "// Such a blade is shaded as the round parts it stands for.\n"
+        "if (isLeaf && leaf_is_flat(frame.w)) {\n"
+        "    geomN = leaf_round_normal(geomN, LeafView, UV0.y, ddx(PosedWorldPos), ddy(PosedWorldPos), ddx(UV0), ddy(UV0));\n"
+        "}\n"
         "float WitheredFlag = AxisSeed < 0 ? 1.0 : 0.0;\n"
         "float tint = flower || AxisSeed < 0 ? 0 : leaf_tint(Phase, SkyVisibility, 2*AxisSeed-1);\n"
         "float sen = max(tint, 0.0);\n"
@@ -1471,7 +1482,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, sen);\n"
         "float lateral = leaf_lateral(frame, UV0.y);\n"
         "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_surface_curl_slopes(UV0, seedShape, LeafOpticsParams.x, LeafOpticalExtra.z, length(frame.xyz), fold, dpdxM, dpdyM, dpdxUV, dpdyUV, float2(ddx(lateral), ddy(lateral))) * (1.0 - 0.5 * subpixel);\n"
-        "OutNormal = leaf_surface_normal(geomN, ddx(worldPosM), ddy(worldPosM), dpdxUV, dpdyUV, shape.xy, curlSlope, front ? 1.0 : -1.0, subpixel);\n"
+        "OutNormal = leaf_surface_normal(geomN, ddx(worldPosM), ddy(worldPosM), dpdxUV, dpdyUV, shape.xy, curlSlope, toward ? 1.0 : -1.0, subpixel);\n"
         "\n"
         "// Canonical front/back albedo, withered blend, margin, pigment, cohort & per-blade color.\n"
         "float3 face = leaf_face(LeafFrontColor.rgb, LeafBackColor.rgb, LeafDeadColor, front, WitheredFlag);\n"
@@ -1526,6 +1537,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("MeshLocalPos"), FoliageMeshLocalPosInterp, 0);
     AddCustomIn(FoliagePbr, TEXT("PosedNormalWS"), PosedNormalInterp, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafWorldPos"), LeafWorldPosExpr, 0);
+    AddCustomIn(FoliagePbr, TEXT("PosedWorldPos"), PosedWorldPosExpr, 0);
     AddCustomIn(FoliagePbr, TEXT("LimbId"), CustomLimbId, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafPivot"), CustomLeafPivot, 0);
     AddCustomIn(FoliagePbr, TEXT("InstRand"), InstRand, 0);

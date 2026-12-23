@@ -386,22 +386,27 @@ static void verify_flower_area(const TelperionMesh* mesh, const TelperionElement
     CHECK(std::fabs(TelperionMeanSilhouette(square, uv, twice, 12u) - 2.0f) < 0.05f, "a sheet's mean silhouette");
     TelperionElementLodView lods{};
     CHECK(telperion_mesh_organ_element_lods(mesh, &lods) == TELPERION_OK, "the flower's levels");
-    std::vector<float> grown(flower.positions, flower.positions + 3 * flower.vertex_count);
-    float finest = 0.0f, least = 1.0f;
-    for (uint32_t l = 0u; l < lods.level_count && lods.levels[l].deviation_m < 1.0f; ++l) {
-        const uint32_t* indices = lods.indices + lods.levels[l].index_offset;
-        const uint32_t count = lods.levels[l].index_count;
-        const float covered = TelperionMeanSilhouette(flower.positions, flower.uvs, indices, count);
-        finest = l == 0u ? covered : finest;
+    const uint32_t* finest_indices = lods.indices + lods.levels[0].index_offset;
+    const uint32_t finest_count = lods.levels[0].index_count;
+    const float finest = TelperionMeanSilhouette(flower.positions, flower.uvs, finest_indices, finest_count);
+    float least = 1.0f, most = 1.0f;
+    for (uint32_t l = 1u; l < lods.level_count && lods.levels[l].deviation_m < 1.0f; ++l) {
+        const float covered = TelperionMeanSilhouette(flower.positions, flower.uvs,
+                                                      lods.indices + lods.levels[l].index_offset, lods.levels[l].index_count);
         least = std::min(least, covered / finest);
-        const float scale = std::sqrt(finest / covered);
-        for (size_t i = 0; i < grown.size(); ++i) grown[i] = flower.positions[i] * scale;
-        const float kept = TelperionMeanSilhouette(grown.data(), flower.uvs, indices, count) / finest;
-        CHECK(std::fabs(kept - 1.0f) < 0.02f, "a grown level covers what the finest does");
+        most = std::max(most, covered / finest);
     }
-    std::printf("      Flower: %.0f mm2 seen on average, %.0f %% of it at the coarsest level before it is grown\n",
-                finest * 1e6f, least * 100.0f);
-    CHECK(least < 0.9f, "the coarsest flower loses area, or this test proves nothing");
+    std::printf("      Flower: %.0f mm2 seen on average, its coarser levels %.1f to %.1f %% of it\n", finest * 1e6f,
+                least * 100.0f, most * 100.0f);
+    CHECK(least > 0.95f && most < 1.05f, "a coarser flower covers what the finest does");
+    // The flower's own levels lose nothing to grow back, so half its triangles stand for one that does.
+    const uint32_t half = finest_count / 6u * 3u;
+    const float bare = TelperionMeanSilhouette(flower.positions, flower.uvs, finest_indices, half);
+    CHECK(bare < 0.9f * finest, "half a flower loses area, or this test proves nothing");
+    std::vector<float> grown(flower.positions, flower.positions + 3 * flower.vertex_count);
+    for (float& value : grown) value *= std::sqrt(finest / bare);
+    const float kept = TelperionMeanSilhouette(grown.data(), flower.uvs, finest_indices, half) / finest;
+    CHECK(std::fabs(kept - 1.0f) < 0.02f, "a grown level covers what the finest does");
 }
 
 int main() {

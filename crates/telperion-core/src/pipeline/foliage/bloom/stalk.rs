@@ -52,13 +52,18 @@ const TINY: f64 = 1e-6;
 /// the one before: past any a floret's size on screen meets, so selection
 /// gives them only the rachis instances it places there.
 pub const RACHIS_LEVEL: f64 = 1e30;
+/// How far a stalk bent by its fruit stands off two chords, as a share of its
+/// length: a quarter of the arch `fruit_stalk` (`foliage.wgsl`) gives it.
+const ARCH: f64 = 0.58 / 16.;
 /// The rachis's levels.
 pub const RACHIS_LEVELS: usize = 4;
 
-/// How round a level draws the pedicel: three bare sides, three that end in
-/// the calyx, or all six with the calyx closed under the petals.
+/// How round a level draws the pedicel: three bare sides through half the
+/// rings of a bent one, or through all; three that end in the calyx, or all
+/// six with the calyx closed under the petals.
 #[derive(Clone, Copy)]
 pub(super) enum Round {
+    Far,
     Bare,
     Cup,
     Whole,
@@ -67,7 +72,7 @@ pub(super) enum Round {
 /// The stalks' triangles: the pedicel's by how round it is drawn, and the
 /// rachis's levels, coarsest first.
 pub(super) struct Stalks {
-    pedicels: [Vec<u32>; 3],
+    pedicels: [Vec<u32>; 4],
     pub rachis: [Vec<u32>; RACHIS_LEVELS],
 }
 
@@ -77,10 +82,12 @@ impl Stalks {
     /// with no stalk has no calyx to end it.
     pub fn pedicel(&self, round: Round, p: &BloomParams) -> (&[u32], f64) {
         if p.pedicel <= 0. {
-            return (&self.pedicels[Round::Bare as usize], 0.);
+            return (&self.pedicels[Round::Far as usize], 0.);
         }
         let calyx = 0.5 * CUP * p.pedicel_width;
         let short = match round {
+            // A loaded stalk's arch over a chord of half its length.
+            Round::Far => calyx.max(ARCH * p.pedicel),
             Round::Bare => calyx,
             Round::Cup => 0.5 * calyx,
             Round::Whole => 0.,
@@ -92,10 +99,10 @@ impl Stalks {
 /// The stalks appended to `e`: one pedicel's tubes and one rachis's levels,
 /// at the origin.
 pub(super) fn append(e: &mut Element, curved: bool) -> Stalks {
-    let bare: &[u32] = if curved {
-        &[0, 2, 4, 6, 8]
+    let (far, bare): (&[u32], &[u32]) = if curved {
+        (&[0, 4, 8], &[0, 2, 4, 6, 8])
     } else {
-        &[0, RINGS - 1]
+        (&[0, RINGS - 1], &[0, RINGS - 1])
     };
     // The calyx's rings stand in for the stalk's last.
     let below = &bare[..bare.len() - 1];
@@ -104,6 +111,7 @@ pub(super) fn append(e: &mut Element, curved: bool) -> Stalks {
     let mut whole = below.to_vec();
     whole.extend(CALYX);
     let pedicels = [
+        tube(e, (PEDICEL, SIDES / 2), far),
         tube(e, (PEDICEL, SIDES / 2), bare),
         tube(e, (PEDICEL, SIDES / 2), &cup),
         tube(e, (PEDICEL, SIDES), &whole),

@@ -30,7 +30,8 @@ New since 0.5.0. Until 1.0 you build it from this repository; 1.0 brings a Linux
 
 ### npm package
 
-- **Fruit and developing flowers (#276, #307).** `organ.coords` and `organ.development` give each flower's petal size, fruit size, ripeness and stalk growth. `telperion/three` draws the first three. With `WebGPURenderer`, pass `three/tsl` as the third argument of `buildThreeTree`.
+- **Fruit and developing flowers (#276, #307).** `organ.coords` and `organ.development` give each flower's petal size, fruit size, ripeness and stalk growth. `telperion/three` draws the first three. With `WebGPURenderer`, pass `three/tsl` as an option: `buildThreeTree(output, family, { tsl })`.
+- **Light in the crown (#338).** `telperion/three` shades a crown as the Studio does: light shines through leaves and petals, the inside of the crown is darker, and wood takes its colour from its age. It uses your scene's own lights, shadows and fog, with `WebGLRenderer` and, given `{ tsl }`, `WebGPURenderer`. `crownLight: false` turns it off. Wood geometry now has a `color` attribute, and wood, leaves and flowers an `aShade` one; flowers also have `aAlong`. A material of your own keeps working and may read them. `foliage.skyVisibility`, `organ.skyVisibility` and each chunk's `barkAges` hold the numbers for your own shader. See [the package's README](packages/three/README.md#light-in-the-crown).
 - **Leaf coordinates (#232).** `foliage.coords` holds two blade coordinates for every leaf vertex.
 - **Aerial roots stay planted (#278).** `deformPoint` and `telperion/three` hold the foot of a prop root still while its branch moves.
 
@@ -54,6 +55,7 @@ New since 0.5.0. Until 1.0 you build it from this repository; 1.0 brings a Linux
 - **Fluted and twisted trunks (#261, #264).** `/surface/cambialFluting` raises ridges that run from real roots to real branches, and `/surface/spiralGrain` winds them.
 - **Aerial roots (#278).** `adventitiousRooting`, `aerialPersistence` and `rootGravitropism` under `/traits/roots` grow hanging roots that become props once they reach the soil. Palm stems no longer fold into a cuff at the ground.
 - **Leaf and branch arrangement (#244, #245, #246, #273, #277, #298).** New parameters grow opposite pairs, flat conifer sprays and scales, palmate leaves and fan palms, twice-divided leaves, rosettes on branch tips, and needles that open with age.
+- **Fan leaves that split part of the way.** `/canopy/leafletJoin` keeps neighbouring segments of a divided leaf joined for a share of their length, so a fan palm's leaf is one pleated blade with fingers.
 - **Leaf edges (#232, #289).** `palmate`, `serrationDepth`, `serrationCount` and `marginRoll` under `/element` shape rays, teeth and rolled edges.
 - **Tubular and two-lipped flowers (#281).** `corollaFusion`, `bilateralSymmetry` and `lowerLipScale` under `/bloom`.
 - **Joined forks and roots (#266, #270, #275, #283, #311).** Limbs, fine shoots and main roots meet the wood they grow from without a seam.
@@ -86,6 +88,7 @@ New parameters that a preset does not use change nothing there. [docs/parameters
 
 ### Studio, library and gift apps
 
+- **Every library tree opens and turns in the browser.** A shoot of thousands of needles had nothing to draw between its finest mesh and a card, so four species took the graphics processor away and about thirty turned at a few frames a second. Shoots, compound leaves and flowers now have steps in between, each hiding as much sky as the finest and wearing its colour. A crown is drawn as before at rest and turns in the Studio at rates listed in the pull request. When a machine still cannot draw a tree, the page says so in plain words, and **Retry build** or another tree starts afresh.
 - **Studio on a phone (#317).** The tree has the screen. One bar at the bottom holds the age and opens one sheet at a time, and the tree moves into the space that is left. **Hide** clears it all. On a phone of 390×844 the resting controls cover 16% of the screen, down from 62%.
 - **Export and collision shapes (#222).** Studio exports a `.glb` and shows the fitted collision capsules.
 - **Obstacles and pruning (#223).** Place obstacles, schedule cuts and replay how the tree grows around them.

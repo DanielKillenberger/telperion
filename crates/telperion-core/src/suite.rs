@@ -26,6 +26,8 @@ mod frond_contact;
 mod generation_limits;
 #[path = "suite/geometry_benchmark.rs"]
 mod geometry_benchmark;
+#[path = "suite/joined_frond_tests.rs"]
+mod joined_frond_tests;
 #[path = "suite/leaf_base_lattice.rs"]
 mod leaf_base_lattice;
 #[path = "suite/leaf_bases.rs"]
