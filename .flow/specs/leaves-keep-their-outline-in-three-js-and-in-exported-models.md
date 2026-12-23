@@ -29,6 +29,16 @@ A leaf drawn through `telperion/three` or from an exported GLB has the outline o
 - Checked by the host: the picture. Not checked: the added Wasm size and which presets besides oak and maple lose shape.
 - Issue #320 (needle triangles in `telperion/three`) is a separate build and may touch the same adapter.
 
+- **Built (23 Dec 2026).** The outline moved out of `cpu/leaf.rs` into `telperion-materials/src/outline.rs`, which the CPU maps and the new `leaf_mask` both use. The maps' bytes did not change.
+- **The mask is 512 texels a side, tested at half.** The alpha outside a leaf that fills under half the square (the maple) is a little above zero, so its coarser levels do not average below the half and make it vanish.
+- **The package hands out white RGBA, not one byte a texel.** It works as an ordinary `map` in both of Three.js's renderers and in any engine. An `alphaMap` is read from green in one and red in the other.
+- **`mask: false` leaves the mask out of a build.** The Studio's portrait and library workers and the library script build foliage and never read the mask, so they ask for that and cost what they did. Drawing it on first read was tried and dropped: it kept the engine's memory alive and ran outside its error handling.
+- **Teeth are part of the outline.** Beech and birch have no lobes but the Studio cuts their teeth, so R1 and R3 give them the mask. "A leaf without lobes" in R4 is read as one whose margin the Studio leaves whole.
+- **No `alphaToCoverage`.** It writes partial alpha into the canvas, so an opaque page would show through the leaf's edge. The measured shimmer stays under the Studio's without it.
+- **`dist/three.js` stays under its ceiling by 25 bytes.** Master had 30 left. The room came from class fields that are now declared only, and one shared maker of shadow materials.
+- Which presets lose shape without the mask: oak, Japanese maple, European beech, silver birch and weeping willow.
+- Evidence: `.flow/evidence/leaves-keep-their-outline-in-three-js-and-in-exported-models/RESULT.md`.
+
 ## Open Questions
 
 None.

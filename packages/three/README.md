@@ -1,6 +1,6 @@
 # telperion/three
 
-A grown Telperion tree as a Three.js `Group`, built from `telperion`'s public output alone: one mesh per wood chunk on a bark `MeshStandardMaterial`, and one `InstancedMesh` each for the leaves and, where the tree flowers, the flowers. Colours, roughness and the per-leaf hue and brightness variation come from the family's material rows; nothing is species-specific. Only standard materials and instancing are used, so the group draws under `WebGLRenderer` and `WebGPURenderer` (`three/webgpu`) alike. `three` is a peer dependency (0.187 or later).
+A grown Telperion tree as a Three.js `Group`, built from `telperion`'s public output alone: one mesh per wood chunk on a bark `MeshStandardMaterial`, and one `InstancedMesh` each for the leaves and, where the tree flowers, the flowers. Colours, roughness and the per-leaf hue and brightness variation come from the family's material rows; nothing is species-specific. A lobed or toothed leaf is cut to its outline, in the picture and in its shadow ([below](#the-leafs-outline)). Only standard materials and instancing are used, so the group draws under `WebGLRenderer` and `WebGPURenderer` (`three/webgpu`) alike. `three` is a peer dependency (0.187 or later).
 
 Developing flowers use per-instance attributes for petal scale, skin scale and ripeness, with separate cuticle roughness. The same mesh carries the developed shape into shadow passes. WebGL needs no extra setup. To draw developing fruit with WebGPURenderer, pass the shader helpers as the optional third argument. A missing module raises an error at draw time.
 
@@ -22,6 +22,29 @@ scene.add(tree); // any THREE.Scene, drawn by WebGLRenderer or WebGPURenderer
 ```
 
 `buildThreeTree(output, family)` takes the output and the family it was built from. It throws, naming the fault, on an output with neither `surface` nor `foliage`, a malformed chunk or element buffer, placements without a reference box, or a material row that is not a finite number. `tree.dispose()` frees every geometry, material and instance buffer it allocated and empties the group; calling it again does nothing.
+
+## The leaf's outline
+
+The leaf mesh is a plain carrier. Where the family lobes or serrates the margin, `output.foliage.mask` holds the outline as `{ edge, texels, uv }`: a square texture of white RGBA bytes, `edge` texels a side, whose alpha is the outline, and each leaf vertex's texture coordinates. It is made from the same description the Studio draws. It is `null` where the mesh already is the outline, as for a plain blade or a needle, and petals never need one. The first build of a leaf takes about 0.1 s longer for it. Build with `mask: false` if you do not need it. `buildThreeTree` applies it as a `map` with `alphaTest: 0.5`, so it adds no triangles and Three.js cuts the shadow with it too.
+
+If you draw the raw arrays yourself, use the mask in this way:
+
+```ts
+import { BufferAttribute, DataTexture, LinearFilter, LinearMipmapLinearFilter } from "three";
+
+const { mask } = output.foliage!;
+if (mask) {
+  geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2)); // beside foliage.positions
+  const outline = new DataTexture(mask.texels, mask.edge, mask.edge); // clamps to its edges
+  outline.magFilter = LinearFilter;
+  outline.minFilter = LinearMipmapLinearFilter;
+  outline.generateMipmaps = outline.needsUpdate = true;
+  material.map = outline; // or in your own shaders, the shadow's too:
+  material.alphaTest = 0.5; // if (texture2D(outline, vUv).a < 0.5) discard;
+}
+```
+
+Let the device make the mip levels. The alpha outside a narrow leaf is a little above zero so that the leaf keeps its area when it covers only a few pixels.
 
 ## Motion
 

@@ -4,6 +4,7 @@
 
 pub mod frame;
 pub mod inputs;
+pub mod outline;
 
 /// Canonical WGSL shader sources owned by core.
 pub mod wgsl {
