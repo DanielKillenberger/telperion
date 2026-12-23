@@ -1,7 +1,7 @@
 //! Cuts on a growing tree, and how the survivor answers them (fn-16).
 use super::arena::{compute_arena_stocks, mark_main_stem, Arena, Segment, FLAG_SEVERED};
 use super::environment_tests::{
-    above, beyond, bits, height, new_leader, session, sprouts, traits_of,
+    above, beyond, bits, canopy_of, height, new_leader, session, sprouts, traits_of,
 };
 use super::rng::{norm, sub};
 use super::traits::Traits;
@@ -9,12 +9,12 @@ use super::{CutOutcome, GrowthSession, Occluder, Solid};
 use crate::{mesh, presets::Preset, Error};
 use std::collections::HashMap;
 
-/// What R7 says a whole survivor keeps, with its cohorts.
+/// What R7 says a whole survivor keeps, but for its cohorts.
 fn kept_bits(arena: &Arena, i: usize) -> String {
     let s = &arena.segs[i];
     let own = (s.key, s.base, s.tip, s.heading, s.side, s.length);
     let wood = (s.section, s.sapwood, s.pa, s.birth_year, s.dormant_buds);
-    format!("{own:?}{wood:?}{:?}", arena.seg_cohorts(i))
+    format!("{own:?}{wood:?}")
 }
 
 #[test]
@@ -33,6 +33,7 @@ fn cut_keeps_every_whole_survivor_and_every_gram() {
     };
     let regions: [&dyn Fn(&GrowthSession) -> Solid; 3] =
         [&|_| above(2.5), &|_| beyond(0.8), &at_joint];
+    let mut trimmed = 0;
     for region in regions {
         let mut tree = session(traits_of(Preset::Ordinary), 42);
         tree.grow_to(25);
@@ -45,7 +46,7 @@ fn cut_keeps_every_whole_survivor_and_every_gram() {
             .collect();
         assert_eq!(index.len(), before.segs.len());
 
-        let out = tree.cut(&region).unwrap();
+        let out = tree.cut(&region, &canopy_of(Preset::Ordinary)).unwrap();
         let after = tree.arena();
         // One count for each piece the cut let fall: an axis shortened, or
         // one gone from wood that still reaches to where it stood.
@@ -76,7 +77,16 @@ fn cut_keeps_every_whole_survivor_and_every_gram() {
                 assert_eq!((s.base, s.section), (was.base, was.section));
                 continue;
             }
-            assert_eq!(kept_bits(after, i), kept_bits(&before, index[&s.key]));
+            let old = index[&s.key];
+            assert_eq!(kept_bits(after, i), kept_bits(&before, old));
+            // Its cohorts too, unless the cut met its twigs.
+            if after.trim_share(i) < 1. {
+                trimmed += 1;
+                assert!(after.seg_shoots(i) < before.seg_shoots(old) && s.wound > 0);
+            } else {
+                let cohorts = |arena: &Arena, i| format!("{:?}", arena.seg_cohorts(i));
+                assert_eq!(cohorts(after, i), cohorts(&before, old));
+            }
             assert_eq!(s.flags & !FLAG_SEVERED, was.flags);
             if s.order != was.order {
                 promoted += 1;
@@ -104,6 +114,7 @@ fn cut_keeps_every_whole_survivor_and_every_gram() {
         let mesh = drawn.drawn(25.).unwrap();
         assert!(!mesh.curve.points.is_empty() && !mesh.foliage.instances.leaves.is_empty());
     }
+    assert!(trimmed > 0);
 }
 
 #[test]
@@ -112,7 +123,7 @@ fn cut_topped_ordinary_sprouts_and_raises_a_new_leader() {
         let mut tree = session(traits_of(Preset::Ordinary), seed);
         tree.grow_to(25);
         let cut = 0.3 * height(&tree);
-        let out = tree.cut(&above(cut)).unwrap();
+        let out = tree.cut(&above(cut), &canopy_of(Preset::Ordinary)).unwrap();
         assert!(out.severed > 0 && out.removed_segments > 0);
         assert!((height(&tree) - cut).abs() < 1e-3);
         tree.grow_to(27);
@@ -131,7 +142,12 @@ fn cut_response_follows_the_traits() {
     let mut palm = session(traits_of(Preset::DatePalm), 1001);
     palm.grow_to(25);
     // One stem is one axis, however often it springs back into the cut.
-    assert_eq!(palm.cut(&above(0.6 * height(&palm))).unwrap().severed, 1);
+    assert_eq!(
+        palm.cut(&above(0.6 * height(&palm)), &canopy_of(Preset::DatePalm))
+            .unwrap()
+            .severed,
+        1
+    );
     palm.grow_to(40);
     assert!(!palm.snapshot().alive && sprouts(&palm, 25) == 0);
     // Its crown went with the cut: the stump is drawn bare, at once and after.
@@ -173,7 +189,9 @@ fn cut_response_follows_the_traits() {
             .iter()
             .map(|s| (s.key, s.order))
             .collect();
-        spruce.cut(&above(cut)).unwrap();
+        spruce
+            .cut(&above(cut), &canopy_of(Preset::NorwaySpruce))
+            .unwrap();
         // The lead went to the whorl nearest the cut that still bears a
         // living apex, and in it to the lowest order, then the highest.
         let segs = &spruce.arena().segs;
@@ -215,7 +233,8 @@ fn cut_response_follows_the_traits() {
         };
         let mut tree = session(traits, 123);
         tree.grow_to(25);
-        tree.cut(&beyond(reach)).unwrap();
+        tree.cut(&beyond(reach), &canopy_of(Preset::Ordinary))
+            .unwrap();
         let arena = tree.arena();
         let main = mark_main_stem(&arena.segs);
         let bare = |i: &usize| {
@@ -263,15 +282,21 @@ fn cut_refusals_misses_and_repeats_change_nothing() {
         above(f64::NAN),
         zero_normal,
     ] {
-        assert_eq!(tried.cut(&unsound), Err(Error::InvalidInput("cut region")));
+        assert_eq!(
+            tried.cut(&unsound, &canopy_of(Preset::Ordinary)),
+            Err(Error::InvalidInput("cut region"))
+        );
     }
     let round_base = Solid::cuboid([0.; 3], 0., [0.; 3], [1.; 3], 0.);
     for at_base in [above(0.), above(5e-5), round_base] {
         let refused = Err(Error::InvalidInput("the cut leaves no tree"));
-        assert_eq!(tried.cut(&at_base), refused);
+        assert_eq!(tried.cut(&at_base, &canopy_of(Preset::Ordinary)), refused);
     }
     // A cut that misses, then the session grows as if never touched.
-    assert_eq!(tried.cut(&above(50.)), Ok(CutOutcome::default()));
+    assert_eq!(
+        tried.cut(&above(50.), &canopy_of(Preset::Ordinary)),
+        Ok(CutOutcome::default())
+    );
     assert_eq!(bits(tried.arena()), start);
     plain.grow_to(26);
     tried.grow_to(26);
@@ -280,24 +305,34 @@ fn cut_refusals_misses_and_repeats_change_nothing() {
     // The same cut again finds nothing, here and on a limb that sprang back.
     for region in [above(3.), beyond(0.7)] {
         let (mut once, mut twice) = (grown(), grown());
-        let first = once.cut(&region).unwrap();
-        assert_eq!(twice.cut(&region), Ok(first));
+        let first = once.cut(&region, &canopy_of(Preset::Ordinary)).unwrap();
+        assert_eq!(twice.cut(&region, &canopy_of(Preset::Ordinary)), Ok(first));
         assert!(first.severed > 0);
-        assert_eq!(twice.cut(&region), Ok(CutOutcome::default()));
+        assert_eq!(
+            twice.cut(&region, &canopy_of(Preset::Ordinary)),
+            Ok(CutOutcome::default())
+        );
         once.grow_to(26);
         twice.grow_to(26);
         assert_eq!(bits(once.arena()), bits(twice.arena()));
         // Six years on, new shoots have grown back into the region.
-        assert!(twice.cut(&region).unwrap().removed_carbon > 0.);
+        assert!(
+            twice
+                .cut(&region, &canopy_of(Preset::Ordinary))
+                .unwrap()
+                .removed_carbon
+                > 0.
+        );
     }
 
     // A dead tree is still wood, and a cut takes it.
     let mut palm = session(traits_of(Preset::DatePalm), 42);
     palm.grow_to(25);
-    palm.cut(&above(0.6 * height(&palm))).unwrap();
+    palm.cut(&above(0.6 * height(&palm)), &canopy_of(Preset::DatePalm))
+        .unwrap();
     palm.grow_to(40);
     assert!(!palm.snapshot().alive);
-    let snag = palm.cut(&above(2.)).unwrap();
+    let snag = palm.cut(&above(2.), &canopy_of(Preset::DatePalm)).unwrap();
     assert!(snag.removed_carbon > 0. && snag.removed_reserve == 0.);
     assert!((height(&palm) - 2.).abs() < 1e-3);
     palm.grow_to(42);
@@ -326,7 +361,7 @@ fn cut_and_occluder_types_cross_the_wire() {
     }
     let mut tree = session(traits_of(Preset::Ordinary), 42);
     tree.grow_to(15);
-    let out = tree.cut(&above(2.)).unwrap();
+    let out = tree.cut(&above(2.), &canopy_of(Preset::Ordinary)).unwrap();
     let text = serde_json::to_string(&out).unwrap();
     assert_eq!(serde_json::from_str::<CutOutcome>(&text).unwrap(), out);
 }

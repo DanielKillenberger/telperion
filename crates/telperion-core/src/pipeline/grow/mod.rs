@@ -34,6 +34,7 @@ mod traits;
 mod traits_form;
 mod traits_roots;
 mod traits_wood;
+pub(crate) mod trim;
 mod twig_steer;
 pub(crate) mod twigs;
 mod wood_buds;
@@ -42,6 +43,8 @@ mod wood_buds;
 mod cut_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod cut_twig_tests;
+#[cfg(test)]
+mod cut_years_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod environment_tests;
 #[cfg(all(test, feature = "geometry"))]
@@ -66,6 +69,7 @@ pub(crate) use foliage_pack::CarriedCrown;
 pub(crate) use spray::{build_composite_spray, SHOOTLET_TARGET_AREA};
 #[allow(unused_imports)]
 pub use traits::{FormTraits, GrowthTraits, ModelConstants, RootTraits, Traits, WoodTraits};
+pub(crate) use twigs::SegSpan;
 pub(crate) use wood_buds::Buds;
 
 #[cfg(all(test, feature = "geometry"))]

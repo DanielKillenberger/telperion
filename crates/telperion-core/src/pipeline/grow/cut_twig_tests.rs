@@ -1,10 +1,10 @@
 //! What a cut leaves of the fine twigs, on the tree as it is drawn.
 use super::Solid;
-use crate::mesh::{GrowthSession, TreeMesh};
+use crate::mesh::{Foliage, GrowthSession, TreeMesh};
 use crate::presets::{Family, Preset};
 
 /// The cherry, an oak and a conifer, each at an age it carries a full crown.
-const TREES: [(Preset, f64); 3] = [
+pub(super) const TREES: [(Preset, f64); 3] = [
     (Preset::YoshinoCherry, 26.),
     (Preset::OregonWhiteOak, 40.),
     (Preset::NorwaySpruce, 30.),
@@ -61,34 +61,42 @@ fn regions(tree: &TreeMesh) -> Vec<(&'static str, Solid)> {
         ("plane 0.6", at(0.6)),
         ("plane 0.8", at(0.8)),
         ("ball", ball(centre, 0.4 * reach)),
-        ("box", Solid::cuboid([0.; 3], 0., centre, [0.3 * reach; 3], 0.6)),
+        (
+            "box",
+            Solid::cuboid([0.; 3], 0., centre, [0.3 * reach; 3], 0.6),
+        ),
     ]
 }
 
 /// The deepest drawn wood past its own radius, and the deepest foot of a
-/// leaf or a flower, inside `region`.
-fn overshoot(tree: &TreeMesh, region: &Solid) -> (f64, f64) {
+/// leaf, a flower or a fruit, inside `region`. A flower is placed at its base,
+/// up to `stalk` from the foot of its stalk on the wood.
+fn overshoot(tree: &TreeMesh, region: &Solid, stalk: f64) -> (f64, f64) {
     let wood = tree.curve.points.iter();
     let wood = wood.map(|p| depth(region, p.centre) - p.radius);
-    let feet = std::iter::once(&tree.foliage).chain(&tree.organ);
-    let feet = feet.flat_map(|f| {
+    let feet = |f: &Foliage, reach: f64| {
         let place = |&leaf| f.instances.reference.position(leaf);
-        f.instances.leaves.iter().map(place)
-    });
-    let foot = feet.map(|p| depth(region, p));
-    (wood.fold(f64::MIN, f64::max), foot.fold(f64::MIN, f64::max))
+        let places = f.instances.leaves.iter().map(place);
+        let deep = places.map(|p| depth(region, p));
+        deep.fold(f64::MIN, f64::max) - reach
+    };
+    let flowers = tree.organ.iter().map(|f| feet(f, stalk));
+    let foot = flowers.fold(feet(&tree.foliage, 0.), f64::max);
+    (wood.fold(f64::MIN, f64::max), foot)
 }
 
 #[test]
 fn a_cut_leaves_nothing_drawn_inside_it() {
     let mut faults = Vec::new();
     for tree in TREES {
+        let bloom = tree.0.parameters().bloom;
+        let stalk = bloom.rachis + bloom.pedicel;
         let whole = grown(tree, 0.).drawn_growth(tree.1).unwrap();
         for (name, region) in regions(&whole) {
             let mut session = grown(tree, 0.);
             session.cut(&region).unwrap();
             let left = session.drawn_growth(tree.1).unwrap();
-            let (wood, foot) = overshoot(&left, &region);
+            let (wood, foot) = overshoot(&left, &region, stalk);
             let line = format!("{:?} {name}: wood {wood:.4} m, feet {foot:.4} m", tree.0);
             println!("{line}");
             // A leaf's place is stored to a step of the crown's box.
