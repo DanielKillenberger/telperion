@@ -79,6 +79,25 @@ fn a_stem_past_the_own_limbs_bends_and_comes_back() {
     s.set_contacts(&[]);
     (21..=3600).for_each(|k| s.advance(k as f32 / 60.0, 0.0, 0.0, 0.0));
     assert_eq!(s.poses(), rest);
+    assert!(!s.running(), "at rest no pose is a step's");
+}
+
+/// A tree set while another is under the hand takes nothing from it: its poses
+/// are its own at rest, no step's, until it is stepped itself.
+#[test]
+fn a_tree_set_under_a_hand_starts_from_its_own_rest() {
+    let at = |x: f64, y: f64| Vec3::new(x, y, 0.0);
+    let old = sticks(&[(u32::MAX, at(0.0, 0.0), at(0.0, 2.0), 0.01)]);
+    let new = sticks(&[(u32::MAX, at(0.5, 0.0), at(0.5, 2.5), 0.02)]);
+    let mut s = solver_of(&old, WindSolver::waking());
+    assert!(!s.running());
+    let hand = [Contact::new([0.0, 1.2, 0.0], 0.3, [0.0, 0.0, 1.0]).unwrap()];
+    s.set_contacts(&hand);
+    (1..=20).for_each(|k| s.advance(k as f32 / 60.0, 0.0, 0.0, 0.0));
+    assert!(s.running());
+    let s = solver_of(&new, s);
+    assert!(!s.running() && !s.touched());
+    assert_eq!(s.poses(), solver_of(&new, WindSolver::waking()).poses());
 }
 
 /// A branch cut half way gives to a push as the half that is left: on even

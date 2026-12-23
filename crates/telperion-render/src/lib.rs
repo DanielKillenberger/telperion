@@ -791,6 +791,13 @@ impl Renderer {
         self.wind.touched()
     }
 
+    /// Whether the limbs on the device are where a step of this tree's wind
+    /// or contacts left them. Not on a tree just submitted, nor at rest.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn wind_running(&self) -> bool {
+        self.wind.running()
+    }
+
     /// Toggle spatial gusts independently of the baseline mechanical wind.
     pub fn set_wind_field(&mut self, enabled: bool) {
         self.shadow.grid.enable(enabled);

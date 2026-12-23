@@ -71,9 +71,47 @@ impl Clock {
     }
 }
 
+/// Wind's own clock. It runs while something moves the trees and stands while
+/// nothing does, or a later gust replays old emitters.
+#[derive(Debug, Default)]
+pub(crate) struct WindClock {
+    last_ms: Option<f64>,
+    seconds: f64,
+}
+
+impl WindClock {
+    /// The wind's time at the page's `now_ms`: what passed since the last call
+    /// counts once, however many frames were skipped in between.
+    pub(crate) fn run(&mut self, now_ms: f64) -> f32 {
+        if let Some(last) = self.last_ms.replace(now_ms) {
+            self.seconds += (now_ms - last) * 0.001;
+        }
+        self.seconds as f32
+    }
+
+    /// Stops it. The time it stands at, if it was running.
+    pub(crate) fn stop(&mut self) -> Option<f32> {
+        self.last_ms.take().map(|_| self.seconds as f32)
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Clock, Redraw};
+    use super::{Clock, Redraw, WindClock};
+
+    #[test]
+    fn wind_counts_a_skipped_frame_once_and_a_pause_not_at_all() {
+        let mut wind = WindClock::default();
+        assert_eq!(wind.stop(), None, "it never ran");
+        assert_eq!(wind.run(1_000.0), 0.0, "it starts where it stood");
+        assert_eq!(wind.run(1_016.0), 0.016);
+        // The frame at 1,032 was skipped, so nothing asked then.
+        assert_eq!(wind.run(1_048.0), 0.048);
+        assert_eq!(wind.stop(), Some(0.048));
+        assert_eq!(wind.stop(), None, "it stops once");
+        assert_eq!(wind.run(9_000.0), 0.048, "the pause moved nothing");
+        assert_eq!(wind.run(9_016.0), 0.064);
+    }
 
     #[test]
     fn a_controlled_clock_holds_its_instant_while_wind_animates() {

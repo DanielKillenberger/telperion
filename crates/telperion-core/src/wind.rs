@@ -626,6 +626,12 @@ impl WindSolver {
             || self.damage.is_damaged()
     }
 
+    /// Whether the poses are the last step's: not on a tree just set, nor on
+    /// one back at rest, whose next step starts it from its rest poses.
+    pub fn running(&self) -> bool {
+        self.active
+    }
+
     /// Whether a contact has moved the limbs or their twigs and they have
     /// not settled, so the tree is drawn off rest even in calm.
     pub fn contact_moved(&self) -> bool {
