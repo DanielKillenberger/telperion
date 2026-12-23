@@ -16,7 +16,7 @@ At 71ea4f1df. No file in the core, render, Wasm, materials, export, FFI or tunin
 | The migration guide's code block, run from the guide against this build | all eight 0.5.0 presets grow and draw through `telperion/three`; Telperion and Laurelin keep flowers |
 | Studio's export dialog at 1280×900 and 390×844 | looked at; the new section reads well on both. The tree behind it was a stand-in |
 
-`concurrent_request` ran the same code this morning on the old driver without failing (#326's result lists four failures), so the driver is the likely cause. Not proven.
+`concurrent_request` is not among the four failures of #326's last local run, and the device code has not changed since. The graphics driver has, so it is the likely cause. Not proven.
 
 ## The code as tried
 
