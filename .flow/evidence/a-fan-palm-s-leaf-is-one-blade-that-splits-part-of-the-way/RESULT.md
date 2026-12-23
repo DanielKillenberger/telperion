@@ -27,7 +27,7 @@ A joined leaf hides less than its loose ribbons did, so the crowns now look thin
 | What | Row | 172 / 173 / 174 / 175 / 177 now | How it works |
 |---|---|---|---|
 | Living fronds | `/canopy/rosetteFronds` | 42 / 29 / 26 / 22 / 13 | The count at each crown, up to 128 |
-| | `/canopy/frondLife` | 4 on all | Years a frond lives. It sets how fast the crown renews, not how many it holds |
+| | `/canopy/frondLife` | 4 on all | Years a frond lives. It sets how fast a grown crown renews; a young one also holds only the fronds it has made so far |
 | Angle by age | `/canopy/rosettePitch` | 0 on all | The youngest frond's angle from the stem: 0 upright, 90 level, 180 hanging |
 | | `/canopy/rosettePitchSpread` | 131 / 131 / 122 / 125 / 79 | How much further out the oldest living frond leans |
 | | `/canopy/rosetteDepth` | 0.39 / 0.26 / 0.27 / 0.42 / 0.18 m | The stretch of stem the living fronds leave from. Small against the leaf, it stacks them close |
@@ -37,8 +37,8 @@ A joined leaf hides less than its loose ribbons did, so the crowns now look thin
 
 **Two of these have no parameter of their own.**
 
-- **Hanging fingertips.** Nothing bends only the free part, and nothing bends it toward the ground. `curl` is the nearest: it also bends the joined blade, and it bends away from the leaf's own face, so a frond that already hangs curls in toward the trunk. `/canopy/scatter` bends each finger by its own random amount to either side.
-- **The shape of the angle by age.** The angle runs in a straight line from the youngest frond to the oldest. Only its two ends can be set, so a crown cannot hold most of its fronds near level.
+- **Hanging fingertips.** Nothing bends the free ends down, all alike, and leaves the joined blade as it is. `curl` is the nearest: it bends the joined blade too, and away from the leaf's own face, so a frond that already hangs curls in toward the trunk. `/canopy/scatter` bends the free ends alone, but each by its own random amount to either side.
+- **The shape of the angle by age.** The angle runs in a straight line from the youngest frond to the oldest. Only its two ends can be set, so a crown that runs from upright to hanging cannot hold more of its fronds near level than a straight line does.
 
 Published counts of living leaves:
 
