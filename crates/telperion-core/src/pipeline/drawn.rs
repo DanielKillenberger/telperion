@@ -31,6 +31,11 @@ pub(super) fn outputs(
     request: Request,
     tracking: Option<&mut crate::mesh::GrowthMetadata>,
 ) -> Result<Outputs> {
+    let request = Request {
+        curve: request.curve || request.steps.is_some(),
+        leaves: request.leaves || request.steps.is_some(),
+        ..request
+    };
     let mut growth = tracking.filter(|_| !cfg!(target_arch = "wasm32"));
     let keys = growth.as_mut().map(|g| &mut g.leaf_keys);
     let (surface, leaf) = (&inputs.surface, &inputs.leaves);
@@ -217,7 +222,18 @@ pub(super) fn outputs(
     } else {
         None
     };
+    let start = (request.clock)();
+    let steps = match (request.steps, &curve) {
+        (Some(asked), Some(curve)) => {
+            let placed = leaves.as_ref().map(|(l, ..)| &l.instances);
+            let crown = prepared.element.as_ref().zip(placed);
+            super::steps::build(curve, crown, organ.as_ref(), asked)?
+        }
+        _ => Vec::new(),
+    };
+    stages.steps_ms = (request.clock)() - start;
     Ok(Outputs {
+        steps,
         element: prepared.element,
         plan: prepared.leaf_plan,
         wood,
