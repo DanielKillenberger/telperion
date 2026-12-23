@@ -1137,8 +1137,9 @@ fn a_cut_end_is_a_flat_face_as_wide_as_the_shoot() {
         binormal: Vec3::X,
         sky_visibility: 1.,
     };
-    let end = |cut: bool| {
-        let run = CurveRun {
+    // The stem, and with it a shoot that stands on its last station.
+    let end = |cut: bool, borne: bool| {
+        let stem = CurveRun {
             first: 0,
             count: 2,
             trunk: true,
@@ -1149,7 +1150,24 @@ fn a_cut_end_is_a_flat_face_as_wide_as_the_shoot() {
             largest_radius: 0.003,
             parent: u32::MAX,
         };
-        let tree = Curve::of_runs(vec![point(0.), point(0.1)], vec![run]);
+        let mut points = vec![point(0.), point(0.1)];
+        let mut runs = vec![stem];
+        if borne {
+            points.extend([0.1, 0.2].map(|along| CurvePoint {
+                centre: Vec3::Y * 0.1 + Vec3::X * (along - 0.1),
+                normal: Vec3::Y,
+                binormal: Vec3::Z,
+                ..point(along)
+            }));
+            runs.push(CurveRun {
+                first: 2,
+                trunk: false,
+                cut: false,
+                parent: 0,
+                ..stem
+            });
+        }
+        let tree = Curve::of_runs(points, runs);
         let view = Viewer {
             orthographic: true,
             pixels_per_metre: 6000.,
@@ -1159,6 +1177,9 @@ fn a_cut_end_is_a_flat_face_as_wide_as_the_shoot() {
         let last = plan.rings.last().unwrap();
         (last.point.centre.y, last.point.radius, last.pole)
     };
-    assert_eq!(end(true), (0.1, 0.003, 0.));
-    assert!(end(false).2 > 0. && end(false).1 < 0.003);
+    assert_eq!(end(true, false), (0.1, 0.003, 0.));
+    assert_eq!(end(true, true), (0.1, 0.003, 0.));
+    for borne in [false, true] {
+        assert!(end(false, borne).2 != 0. && end(false, borne).1 < 0.003);
+    }
 }

@@ -58,7 +58,8 @@ impl Curve {
         for ((link, connected), run) in links.iter_mut().zip(continues).zip(&self.runs) {
             // A thick leader can end in a fine bud. Standalone
             // reference curves have no biological termination to infer.
-            if !connected
+            // A cut shows its face beside a shoot that stands on it.
+            if (run.cut || !connected)
                 && !run.root
                 && run.section.is_none()
                 && run.count >= 2
