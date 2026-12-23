@@ -15,7 +15,7 @@ You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and 
 3. Open the project. **Edit > Plugins > Procedural > Telperion Botanical Trees** should be on. A Blueprint project works. You do not have to compile anything to use the editor.
 4. Drag **Telperion Tree Actor** into a level and press Play. The tree grows when play begins. Choose its species, age and seed under **Telperion > Species**.
 
-@@PACKAGING@@
+**To package a game,** your project needs a C++ target. A project made from a C++ template has one. In a Blueprint project, choose **Tools > New C++ Class** once and accept an empty class. Without it, Unreal makes no build target for the plugin, and a command-line build stops with "no targets have been found". Then package for Linux as usual: the plugin's library and materials go into the game by themselves.
 
 ## 1. Install Unreal Engine 5.9 on Arch / Omarchy Linux
 
@@ -299,3 +299,16 @@ In Unreal Engine 5:
 2. Enter the exact `ue5_landscape.scale_cm` (`X`, `Y`, `Z`) printed by `fetch-swissalti3d.py` (where `Z = (max_m - min_m) * 100 / 512`).
 3. Leave the Landscape Actor at `Location Z = 0` and spawn trees at `(x_m * 100, y_m * 100, ue5_local_z_cm)` — **or** set the Landscape Actor's `Location Z = ue5_landscape.origin_z_cm` if spawning trees at absolute sea-level `elevation_m * 100`.
 4. Spawn `ATelperionTreeActor` instances from `placements.json` (via Editor Utility Blueprint or PCG JSON reader) with `bEnableTerrainContacts = true` so felled trees crash down the real Alpine hillside and bend their branches against the sloped Landscape!
+
+## 6. Make the release zip (maintainers)
+
+`scripts/ue-release-zip.sh <commit> <out-dir>` makes the Linux zip and its `.sha256` from a commit, never from the working tree. It builds the native library with Unreal's own toolchain, so that the plugin starts on older Linux systems, runs `BuildPlugin`, and refuses a zip that lacks a file or points at the build machine's library folder. Keep the output off `/tmp`:
+
+```bash
+telperion-heavy 4 --threads 2 -- taskset -c 0-1 \
+  scripts/ue-release-zip.sh HEAD ~/.cache/telperion-release/zip
+```
+
+Measured on 23 December 2026: 10 minutes on two threads, 3.2 GiB peak memory. `taskset` keeps Unreal's build tool to the two threads.
+
+Before a release, unzip the result into a new project made from Unreal's **Blank** template, with `TELPERION_REPO_ROOT` and `LD_LIBRARY_PATH` unset. Grow a tree, look at it, and package the project as a game. Packaging took 8 minutes and 3.3 GiB on the same two threads.

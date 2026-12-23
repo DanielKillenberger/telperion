@@ -1,0 +1,9 @@
+# Friction
+
+All 23 December 2026.
+
+- **Unreal's build tool runs once per machine.** The first BuildPlugin stopped with "ConflictingInstance" because another builder's Unreal build was running. Cost: one run, about 3 minutes. Fixed in the script with `UBT_EXTRA_ARGS=-WaitMutex`.
+- **The plugin did not compile for games on master.** One include was missing, and only a full BuildPlugin finds that. Cost: about 7 minutes. A check that builds the game target would have found it, but no CI runner has Unreal.
+- **Packaging a Blueprint project stops after 2 s with an unhelpful message.** Unreal does not count a project plugin that is enabled by default as code, so it makes no build target. Cost: about 20 minutes, most of it two trial packages.
+- **The queue waits long for 6 and 8 GB.** 4 GB with two threads is enough for BuildPlugin and for packaging (3.2 to 3.4 GiB measured). This is now in `docs/unreal-plugin.md`.
+- **The editor quits after `-ExecutePythonScript` before the tree is drawn.** Cost: one still, about 2 minutes. `-ExecCmds="py ..."` keeps it open.

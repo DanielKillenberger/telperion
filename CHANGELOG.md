@@ -26,7 +26,7 @@ The first plugin release. `Telperion-0.6.0-UE5.9-Linux.zip` on the GitHub releas
 - **Trees that grow, bend and fall (#228).** `ATelperionTreeActor` grows any shipped preset or a blend of two at runtime. Wind, pushes, axe strikes, pruning and felling move the same limbs, and boughs come to rest on the ground.
 - **Procedural bark and leaves (#237, #242, #251, #311).** The default materials use the same formulas as Tree Studio and ship no image textures.
 - **Your own species (#313).** `LoadFamilyJson`, `LoadFamilyJsonFile`, `SetParameters` or the component's **Family Json Path** grow a species exported from Studio, MCP or `tune`. Input it cannot use is refused with the reason, and the current tree stays.
-- **Many trees in real time (#309, #310).** 48 trees with wind, ray-traced shadows and Lumen drew at 40 to 52 FPS at 1080p on an RTX 3080. `SetSeason` changes the season without rebuilding the tree, and moving colliders push wood and leaves aside.
+- **Many trees in real time (#309, #310).** 48 trees with wind, ray-traced shadows and Lumen drew at about 39 FPS at 1080p on an RTX 3080. `SetSeason` changes the season without rebuilding the tree, and moving colliders push wood and leaves aside.
 - **Growth on screen (#312, #315).** `StepGrowthYearAsync` builds the next year on a worker thread. `SetGrowthProgress` moves leaves and shoots through the year. The largest frame at a year change fell from 213–219 ms to 37–53 ms.
 - **Autumn and motion (#315).** Leaves write motion vectors, fall one by one with their shadow, and take their autumn colour against the light. Blossoms hang on stalks.
 
