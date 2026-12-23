@@ -56,11 +56,13 @@ The difference is smaller than that between repeat runs.
 
 ## Size
 
-`dist/telperion.wasm`: 1,339,639 bytes, was 1,338,203. The ceiling is 1,400,000.
+`dist/telperion.wasm`: 1,339,639 bytes, was 1,338,203. With master's bark, push and outlines taken in it is 1,363,972. The ceiling is 1,400,000.
 
 ## Unreal
 
-The pictures were taken with the foliage material recooked for its new graph version, 5.7, on a copy of the cinema project. The recooked files are not committed here: the bark change recooks the same files and lands first, then this branch recooks once. The cup's triangles carry a kind of their own (-1.25), so its colour ends on a clean ring rather than bleeding down the stalk.
+The cup's triangles carry a kind of their own (-1.25), so its colour ends on a clean ring rather than bleeding down the stalk.
+
+The foliage material is recooked for graph 5.7 on top of master's bark (77d366704) and committed. The bark material is master's own file. All 14 checks of `ue-visual-qa.sh` pass. Seen after the recook: the Sargent at 30 cm keeps its yellow-green stalks and bronze-red cups, and the oak's trunk at 1.25 m keeps its furrows, with no spikes or torn plates.
 
 ## Checks
 
