@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 pub(crate) mod arena;
+mod bloom_light;
 mod bough;
 mod competition;
 pub use competition::{CrownSummary, ExternalCanopy};
@@ -82,6 +83,8 @@ mod twig_shape_tests;
 mod across_seed_diversity_tests;
 #[cfg(test)]
 mod basitony_tests;
+#[cfg(test)]
+mod bloom_light_tests;
 #[cfg(test)]
 mod crown_tests;
 #[cfg(test)]
