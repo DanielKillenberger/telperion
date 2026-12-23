@@ -6787,6 +6787,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". truncate ( 2 * n )",
+    "classification": "algorithm",
+    "reason": "Closes the gap where vertices no level draws were taken out of a shoot's buffers; every part is still grown and drawn, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
     "site": ". max ( 1 )",
     "classification": "algorithm",
     "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."

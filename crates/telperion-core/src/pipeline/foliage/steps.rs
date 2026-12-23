@@ -276,6 +276,38 @@ fn merge(e: &mut Element, steps: Vec<Step>) {
         };
     }
     e.levels = ladder;
+    sweep(e);
+}
+
+/// Takes out the triangles and vertices of the levels that were left out,
+/// so no buffer carries what is never drawn. The finest level's vertices
+/// stay in their places, by which its parts are found.
+fn sweep(e: &mut Element) {
+    let mut kept = Vec::new();
+    for l in &mut e.levels {
+        let start = kept.len() as u32;
+        kept.extend(&e.level_indices[l.indices.start as usize..l.indices.end as usize]);
+        l.indices = start..kept.len() as u32;
+    }
+    let mut place = vec![u32::MAX; e.positions.len()];
+    let finest = e.indices.iter().max().map_or(0, |&i| i as usize + 1);
+    place[..finest].fill(0);
+    kept.iter().for_each(|&i| place[i as usize] = 0);
+    let mut n = 0;
+    for i in 0..place.len() {
+        if place[i] == 0 {
+            place[i] = n as u32;
+            e.positions[n] = e.positions[i];
+            if !e.coords.is_empty() {
+                e.coords.copy_within(2 * i..2 * i + 2, 2 * n);
+            }
+            n += 1;
+        }
+    }
+    e.positions.truncate(n);
+    e.coords.truncate(2 * n);
+    kept.iter_mut().for_each(|i| *i = place[*i as usize]);
+    e.level_indices = kept;
 }
 
 #[cfg(all(test, feature = "geometry"))]

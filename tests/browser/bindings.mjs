@@ -163,16 +163,14 @@ try {
       check(a.sections.length > 1 && a.sections.every(([start, end]) => start >= a.vertices[0] && end <= a.vertices[1] && start < end), id + ' transverse sections');
       check(foliage.indices.every(i => i < foliage.positions.length / 3), id + ' indices in bounds');
       const b = foliage.bounds;
-      // Include connectors and every transformed prototype vertex a triangle draws
-      // in render bounds; a level the ladder left out keeps its unused vertices.
+      // Include connectors and every transformed prototype vertex in render bounds.
       // The core takes its own bounds from these same decoded words, so the
       // tolerance stays the f32 prototype-vertex one: the position quantum the
       // reference box implies is extent/65535 per axis, under a millimetre on
       // any fixture here, and it is already inside the reported bounds.
-      const drawn = [...new Set(foliage.indices)].map(i => 3 * i);
       for (let i = 0; i < d.instances; i++) {
         const m = leafTransform(leafWords(foliage.leaves, i), foliage.reference);
-        for (const v of drawn) {
+        for (let v = 0; v < foliage.positions.length; v += 3) {
           for (let axis = 0; axis < 3; axis++) {
             const x = m[axis] * foliage.positions[v] + m[4 + axis] * foliage.positions[v + 1] + m[8 + axis] * foliage.positions[v + 2] + m[12 + axis];
             check(x >= b.min[axis] - 1e-5 && x <= b.max[axis] + 1e-5, id + ' transformed bounds');

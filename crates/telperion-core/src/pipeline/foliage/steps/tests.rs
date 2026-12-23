@@ -153,3 +153,26 @@ fn a_blade_faces_as_its_part_does() {
     }
     assert!(open > 100, "{open} blades of open parts");
 }
+
+/// A level left out of the ladder leaves nothing behind, and the finest one
+/// keeps its vertices in their places.
+#[test]
+fn no_buffer_carries_what_is_never_drawn() {
+    for (id, raw) in elements() {
+        let e = complete(raw.clone());
+        let finest = 1 + *raw.indices.iter().max().unwrap() as usize;
+        assert_eq!(e.indices, raw.indices, "{id}");
+        assert_eq!(e.positions[..finest], raw.positions[..finest], "{id}");
+        assert_eq!(e.coords[..2 * finest], raw.coords[..2 * finest], "{id}");
+        assert_eq!(drawn(&e, e.levels.last().unwrap()), e.indices, "{id}");
+        let mut used = vec![false; e.positions.len()];
+        used[..finest].fill(true);
+        for &i in &e.level_indices {
+            used[i as usize] = true;
+        }
+        assert!(used.iter().all(|u| *u), "{id}: vertices no level draws");
+        assert_eq!(e.coords.len(), 2 * e.positions.len(), "{id}");
+        let spans: usize = e.levels.iter().map(|l| l.indices.len()).sum();
+        assert_eq!(spans, e.level_indices.len(), "{id}");
+    }
+}
