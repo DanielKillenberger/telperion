@@ -1,0 +1,382 @@
+"""The queue's tests: python3 -m unittest scripts/test_telperion_heavy.py
+
+None needs a card, large memory or the desk's own queue: each has its own state
+folder, and memory, card and clock are replaced. One runs a real systemd scope
+and is skipped where there is no user manager. HEAVY=<script> runs the black-box
+tests against another script, which is how the one it replaced is shown red.
+"""
+import contextlib
+import fcntl
+import importlib.util
+import io
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SCRIPT = os.environ.get("HEAVY", str(HERE / "telperion_heavy.py"))
+spec = importlib.util.spec_from_file_location("telperion_heavy", HERE / "telperion_heavy.py")
+heavy = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(heavy)
+
+GB = heavy.GB
+QUIET = {"total": 10240, "free": 9000, "foreign": 1000, "use": 50}
+
+SYSTEMD_RUN = """#!/bin/bash
+while [[ $1 == -* ]]; do
+  case $1 in
+    --unit=*) unit=${1#--unit=}; unit=${unit%.scope}.scope ;;
+    -p) shift; [[ $1 == MemoryMax=* ]] && max=${1//[^0-9]/} ;;
+  esac
+  shift
+done
+echo $((max << 30)) > "$FAKE/scopes/$unit"
+"$@"; code=$?
+rm "$FAKE/scopes/$unit"
+exit $code
+"""
+SYSTEMCTL = """#!/bin/bash
+cd "$FAKE/scopes" || exit 1
+case "$2 $*" in
+  list-units*) ls ;;
+  show*--value*) if [[ $* == *MemoryMax* ]]; then cat "${@: -1}"; else echo 0; fi ;;
+  show*) for unit in *; do
+    [[ -e $unit ]] && printf 'Id=%s\\nMemoryMax=%s\\nMemoryCurrent=0\\nControlGroup=/none\\n\\n' "$unit" "$(cat "$unit")"
+  done ;;
+esac
+"""
+FREE = """#!/bin/bash
+unit=1; [[ $1 == -b ]] && unit=$((1 << 30))
+echo "total used free shared buff/cache available"
+echo "Mem: $((64 * unit)) 0 0 0 0 $((14 * unit))"
+"""
+
+
+def eventually(check, seconds=8):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if check():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+class FakeDesk:
+    """A desk with 62 GB, `free` of them available, and a clock the test moves."""
+
+    def __init__(self, free=20, card=QUIET):
+        self.free, self.card_now, self.clock, self.running = free, card, 1_000_000, {}
+
+    def now(self):
+        return self.clock
+
+    def memory(self):
+        return 62 * GB, self.free * GB
+
+    def scopes(self):
+        return self.running
+
+    def card(self):
+        return self.card_now
+
+
+class OwnState(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.at = Path(folder.name)
+        self.env = {"TELPERION_HEAVY_STATE": str(self.at / "state")}
+        self.files = heavy.Files(self.env)
+
+
+def job(pid, since, mem, card=False, vram=0):
+    return {"pid": pid, "since": since, "mem": mem, "card": card, "vram": vram}
+
+
+class Turns(unittest.TestCase):
+    def test_a_stream_of_small_jobs_cannot_hold_a_large_one_back(self):
+        """10 GB free; 4 GB jobs of 6 minutes arrive every minute; one asks for 8."""
+        large, starts = job(1, 0, 8), {}
+        waiting, running = [large], [(180, 6)]  # something runs when the large one arrives
+        for minute in range(40):
+            now = minute * 60
+            running = [(end, mem) for end, mem in running if end > now]
+            waiting.append(job(100 + minute, now + 1, 4))
+            for one in list(waiting):
+                free = 10 - sum(mem for _, mem in running)
+                if heavy.refusal(waiting, one["pid"], free, None, False, now) is None:
+                    waiting.remove(one)
+                    running.append((now + 360, one["mem"]))
+                    starts[one["pid"]] = minute
+            if large["pid"] in starts:
+                break
+        small = [minute for pid, minute in starts.items() if pid != 1]
+        self.assertTrue(small, "younger jobs pass at first")
+        self.assertLess(max(small), 10, "none passes once the oldest waited 10 minutes")
+        self.assertLessEqual(starts[1], 16, "it starts when the last that passed ends")
+
+    def test_an_older_job_that_can_start_goes_first(self):
+        waiting = [job(1, 0, 6), job(2, 1, 6)]
+        self.assertIsNone(heavy.refusal(waiting, 1, 10, None, False, 5))
+        self.assertIn("memory", heavy.refusal(waiting, 2, 10, None, False, 5))
+
+    def test_the_card_and_memory_are_kept_for_the_oldest_after_ten_minutes(self):
+        waiting = [job(1, 0, 8, card=True), job(2, 1, 4), job(3, 2, 1, card=True)]
+        self.assertIsNone(heavy.refusal(waiting, 2, 10, QUIET, True, 599))
+        self.assertIn("memory", heavy.refusal(waiting, 2, 10, QUIET, True, 600))
+        # The card is free and only memory is short: still nobody else gets it.
+        self.assertIsNone(heavy.refusal(waiting, 3, 5, QUIET, False, 599))
+        self.assertIn("card", heavy.refusal(waiting, 3, 5, QUIET, False, 600))
+
+    def test_the_queue_steps_back_from_a_card_the_owner_uses(self):
+        waiting = [job(1, 0, 1, card=True, vram=4)]
+        self.assertIsNone(heavy.refusal(waiting, 1, 9, QUIET, False, 0))
+        game = {**QUIET, "foreign": 6000}
+        self.assertIn("other programs", heavy.refusal(waiting, 1, 9, game, False, 0))
+        full = {**QUIET, "free": 4000}
+        self.assertIn("needs", heavy.refusal(waiting, 1, 9, full, False, 0))
+
+
+class CommandLine(OwnState):
+    def parsed(self, *argv):
+        _, options, command = heavy.parse(list(argv), self.files)
+        return options, command
+
+    def test_the_old_form_is_a_card_job(self):
+        lock = str(self.files.card)
+        for old in (["flock", lock], ["flock", "-o", lock], ["/usr/bin/flock", "--close", lock]):
+            options, command = self.parsed("5", "--threads", "3", "--", *old, "cargo", "test")
+            self.assertEqual((options.card, options.minutes, command), (True, 10, ["cargo", "test"]))
+        options, command = self.parsed("5", "--", "env", "A=1", "flock", "-o", lock, "x")
+        self.assertEqual((options.card, command), (True, ["env", "A=1", "x"]))
+        for other in (["flock", "-o", "/other", "x"], ["cat", lock], ["flock", lock, "-c", "x"]):
+            options, command = self.parsed("5", "--", *other)
+            self.assertEqual((options.card, command), (False, other))
+
+    def test_what_is_refused(self):
+        for argv in (["8", "--card", "--minutes", "31", "--", "x"], ["8", "--minutes", "5", "--", "x"],
+                     ["8", "--card"], ["0", "--", "x"], ["61", "--", "x"]):
+            with self.subTest(argv), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as refused:
+                    heavy.main(argv, FakeDesk(), self.files)
+                self.assertEqual(refused.exception.code, 2)
+
+
+class Whole(OwnState):
+    """The script as builders call it, with systemd, free and the card faked."""
+
+    def setUp(self):
+        super().setUp()
+        (self.at / "scopes").mkdir()
+        (self.at / "bin").mkdir()
+        fakes = {"systemd-run": SYSTEMD_RUN, "systemctl": SYSTEMCTL, "free": FREE,
+                 "nvidia-smi": "#!/bin/bash\nexit 1\n"}
+        for name, text in fakes.items():
+            (self.at / "bin" / name).write_text(text)
+            (self.at / "bin" / name).chmod(0o755)
+        self.env = {**os.environ, **self.env, "FAKE": str(self.at), "XDG_RUNTIME_DIR": str(self.at),
+                    "TELPERION_HEAVY_RESERVE": "2", "PATH": f"{self.at}/bin:{os.environ['PATH']}"}
+        self.env.pop("TELPERION_CARD", None)
+        self.lock = str(self.files.card)
+
+    def heavy(self, *argv):
+        child = subprocess.Popen([SCRIPT, *argv], env=self.env, cwd=self.at, start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+        def end():
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(child.pid, signal.SIGKILL)
+            child.wait()
+        self.addCleanup(end)
+        return child
+
+    def marks(self, name, then="sleep 60"):
+        return ["bash", "-c", f"touch {self.at}/{name}; {then}"]
+
+    def ran(self, name, seconds=8):
+        return eventually((self.at / name).exists, seconds)
+
+    def test_a_job_that_waits_for_the_card_leaves_its_memory_to_others(self):
+        """12 GB: 2 run with the card, 8 wait for it, and 8 that need no card start."""
+        self.heavy("2", "--", "flock", "-o", self.lock, *self.marks("first"))
+        self.assertTrue(self.ran("first"))
+        self.heavy("8", "--", "flock", "-o", self.lock, *self.marks("second"))
+        time.sleep(4)
+        self.heavy("8", "--", *self.marks("third"))
+        self.assertTrue(self.ran("third"), "the job that needs no card waits for memory")
+        self.assertFalse((self.at / "second").exists())
+
+    def test_a_direct_user_of_the_lock_and_a_card_job_exclude_each_other(self):
+        with open(self.lock, "a") as direct:
+            fcntl.flock(direct, fcntl.LOCK_EX)
+            self.heavy("1", "--card", "--", *self.marks(
+                "card", f"readlink /proc/self/fd/* > {self.at}/open; touch {self.at}/read; "
+                f"while [ ! -e {self.at}/done ]; do sleep 0.1; done"))
+            self.assertFalse(self.ran("card", 3))
+        self.assertTrue(self.ran("read"))
+        with open(self.lock, "a") as direct:
+            with self.assertRaises(BlockingIOError):
+                fcntl.flock(direct, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.assertNotIn(".lock", (self.at / "open").read_text())
+            (self.at / "done").touch()
+
+            def free():
+                with contextlib.suppress(BlockingIOError):
+                    fcntl.flock(direct, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return True
+            self.assertTrue(eventually(free))
+
+    def test_a_queue_process_told_to_end_ends_its_job(self):
+        child = self.heavy("1", "--card", "--", *self.marks("up", "exec sleep 60"))
+        self.assertTrue(self.ran("up"))
+        child.terminate()
+        self.assertEqual(child.wait(10), 128 + signal.SIGTERM)
+        self.assertEqual(list(self.files.jobs.iterdir()), [])
+        self.assertEqual(heavy.log_lines(self.files)[0][0]["exit"], 128 + signal.SIGTERM)
+
+
+class RealScope(OwnState):
+    def setUp(self):
+        super().setUp()
+        try:
+            subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "true"], check=True,
+                           stderr=subprocess.DEVNULL, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            self.skipTest("no systemd user manager")
+        for each in heavy.SIGNALS:
+            self.addCleanup(signal.signal, each, signal.getsignal(each))
+        for name in ("MINUTE", "KILL_AFTER"):
+            self.addCleanup(setattr, heavy, name, getattr(heavy, name))
+        heavy.KILL_AFTER = 1
+        # Real scopes, memory and card replaced: the desk may be full or its owner playing.
+        self.desk = heavy.Desk()
+        self.desk.memory = lambda: (62 * GB, 1000 * GB)
+        self.desk.card = lambda: {**QUIET, "use": 40}
+
+    def queue(self, *argv):
+        told = io.StringIO()
+        with contextlib.redirect_stderr(told):
+            code = heavy.main(list(argv), self.desk, self.files)
+        return code, told.getvalue(), heavy.log_lines(self.files)[0][-1]
+
+    def leaves(self, after):
+        """A command that starts a helper outside its process tree, deaf to TERM."""
+        deaf = f"trap '' TERM; echo $$ >> {self.at}/pids; while :; do sleep 0.2; done"
+        return ["bash", "-c", f'setsid -f bash -c "$0"; sleep 0.5; {after}', deaf]
+
+    def assert_ended(self, count):
+        pids = [int(pid) for pid in (self.at / "pids").read_text().split()]
+        self.assertEqual(len(pids), count)
+        self.assertEqual([pid for pid in pids if heavy.born(pid)], [])
+        with open(self.files.card, "a") as lock:  # raises if anything still holds the card
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_the_time_limit_ends_a_deaf_process_and_the_helper_it_left(self):
+        heavy.MINUTE = 2
+        code, told, line = self.queue("1", "--card", "--minutes", "1", "--", *self.leaves('eval "$0"'))
+        self.assertEqual(code, 124)
+        self.assertIn("TIME LIMIT", told)
+        self.assertTrue(line["limit"])
+        self.assertEqual((line["card_use"], line["asked_gb"], line["exit"]), (40, 1, 124))
+        self.assertGreater(line["peak_gb"], 0)
+        self.assert_ended(2)
+
+    def test_a_card_job_that_finishes_takes_its_helper_with_it(self):
+        code, _, line = self.queue("1", "--card", "--", *self.leaves("exit 3"))
+        self.assertEqual((code, line["exit"], line["limit"]), (3, 3, False))
+        self.assert_ended(1)
+
+
+class Reports(OwnState):
+    def ticket(self, state, since, **more):
+        """A ticket held by this process, or by its parent for a second one."""
+        pid = more.pop("pid", os.getpid())
+        one = {**job(pid, since, 8, card=True), "born": heavy.born(pid), "unit": f"u{pid}",
+               "state": state, "worktree": "/w/one", "command": "cargo test", "minutes": 10, **more}
+        heavy.save(self.files, one)
+
+    def printed(self, *argv, desk):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            heavy.main(list(argv), desk, self.files)
+        return out.getvalue()
+
+    def finished(self, **more):
+        line = {"ended": 1_000_000, "worktree": "/w/one", "command": "cargo test", "waited": 600,
+                "ran": 120, "limit": False, **more}
+        with open(self.files.log, "a") as log:
+            log.write(json.dumps(line) + "\n")
+
+    def test_status_names_who_holds_and_who_waits(self):
+        desk = FakeDesk()
+        self.ticket("running", desk.clock - 900, started=desk.clock - 240)
+        self.ticket("waiting", desk.clock - 720, pid=os.getppid(), worktree="/w/two",
+                    why="the card: in use")
+        text = self.printed("status", desk=desk)
+        self.assertIn("Card: held, 50 % in use", text)
+        self.assertIn("8 GB + card, 4 min of 10  /w/one: cargo test", text)
+        self.assertIn("8 GB + card, 12 min, for the card: in use  /w/two: cargo test", text)
+
+    def test_today_sums_each_worktree(self):
+        desk = FakeDesk()
+        for more in ({}, {"waited": 60}, {"worktree": "/w/two", "waited": 6000},
+                     {"ended": desk.clock - 200_000}):
+            self.finished(**more)
+        text = self.printed("status", "--today", desk=desk)
+        self.assertIn("waited 11 min, ran 4 min, 2 jobs  /w/one", text)
+        self.assertLess(text.index("/w/two"), text.index("/w/one"))
+
+    def test_watch_speaks_once_and_only_when_needed(self):
+        self.finished(limit=True)  # before the watch began
+        watch, said = heavy.Watch(self.files), []
+        holder = {"unit": "a", "state": "running", "card": True, "since": 0,
+                  "worktree": "/w/one", "command": "ue"}
+        waiter = {**holder, "unit": "b", "state": "waiting", "why": "the card: in use"}
+        for now in range(0, 1200, 5):
+            use = 50 if now < 300 else 4
+            said += [(now, line) for line in watch.step([holder, waiter], {**QUIET, "use": use}, now)]
+        self.assertEqual(len(said), 2, said)
+        self.assertIn("holds the card", said[0][1])
+        self.assertTrue(300 < said[0][0] <= 490, said)
+        self.assertIn("waits 10 min", said[1][1])
+        self.finished(limit=True, ran=600)
+        self.finished()
+        self.assertEqual(list(watch.step([], QUIET, 1200)),
+                         ["ended by its time limit after 10 min: /w/one: cargo test"])
+
+    def test_a_dead_queue_process_keeps_only_what_its_scope_holds(self):
+        gone = subprocess.Popen(["true"])
+        gone.wait()
+        self.ticket("running", 1, pid=gone.pid, born=1.5, unit="left")
+        self.assertEqual(len(heavy.tickets(self.files, {"left": {}})), 1)
+        self.assertEqual(heavy.tickets(self.files, {}), [])
+        self.assertEqual(list(self.files.jobs.iterdir()), [])
+
+
+class UnrealScript(OwnState):
+    def on_card(self, env):
+        """Runs the script's own on_card with a stage lock open, as the script has it."""
+        text = (HERE / "ue-visual-qa.sh").read_text()
+        body = text[text.index("on_card() {"):]
+        body = body[:body.index("\n}\n") + 3]
+        lock = self.files.card
+        probe = f"readlink /proc/self/fd/*; flock -n {lock} echo free || echo taken"
+        return subprocess.run(
+            ["bash", "-c", f"GPU_LOCK={lock}; exec 9>{self.at}/stage.lock\n{body}on_card bash -c '{probe}'"],
+            env={**os.environ, **env}, capture_output=True, text=True, timeout=10).stdout
+
+    def test_it_takes_the_lock_alone_but_not_inside_a_card_job(self):
+        for env, lock in (({"TELPERION_CARD": ""}, "taken"), ({"TELPERION_CARD": "1"}, "free")):
+            out = self.on_card(env)
+            self.assertEqual(out.split()[-1], lock)
+            self.assertNotIn(".lock", out, "no child inherits a lock")
+
+
+if __name__ == "__main__":
+    sys.exit(unittest.main())
