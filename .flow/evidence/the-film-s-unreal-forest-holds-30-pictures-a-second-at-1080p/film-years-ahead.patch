@@ -1,0 +1,92 @@
+--- a/SingleTake.inl	2026-12-23 12:14:55.820074576 +0100
++++ b/SingleTake.inl	2026-12-23 12:14:55.842410975 +0100
+@@ -671,15 +671,33 @@
+         const bool bAsync = !FParse::Param(*Params, TEXT("Sync"));
+         TArray<double> Commits;
+         int32 Waits = 0;
++        TMap<int32, int32> Waiting;
++        // The crowns after each swap: a year grows beside its neighbours as they stood a fixed time before it
++        // shows, not as they stand when the worker is free, or two runs would grow two trees.
++        struct FStood { int32 Frame; decltype(Crowns) At; };
++        TArray<FStood> Stood;
++        constexpr int32 LeadFrames = 24;
++        // Starts the tree's next year as soon as the last one is built, while a swap still wants it.
++        auto Ahead = [&](int32 Tree, int32 n)
++        {
++            int32& Held = Waiting.FindOrAdd(Tree);
++            auto* C = Trees[Tree].Comp;
++            C->GrowthYearsAhead = 4;
++            if (Held >= C->GrowthYearsAhead) return;
++            int32 Skip = Held, Due = MAX_int32;
++            for (int32 k = NextSwap; k < Swaps.Num() && Due == MAX_int32; ++k) if (Swaps[k].Tree == Tree && Skip-- == 0) Due = Swaps[k].Frame;
++            if (Due == MAX_int32 || Due - LeadFrames > n) return;
++            if (Stood.IsEmpty()) Stood.Add({ MIN_int32, Crowns });
++            const int32 Seen = Stood.FindLastByPredicate([&](const FStood& One) { return One.Frame <= Due - LeadFrames; });
++            Swap(Crowns, Stood[FMath::Max(Seen, 0)].At);
++            Shade(Tree);
++            Swap(Crowns, Stood[FMath::Max(Seen, 0)].At);
++            Held += C->StepGrowthYearAsync(1, true);
++        };
+         auto RunSwaps = [&](int32 n) -> bool
+         {
+             SwapGrowMs = SwapMeshMs = 0;
+             TSet<int32> Touched;
+-            auto Next = [&](int32 Tree)
+-            {
+-                for (int32 k = NextSwap; k < Swaps.Num(); ++k) if (Swaps[k].Tree == Tree) return true;
+-                return false;
+-            };
+             bool bAny = false;
+             while (NextSwap < Swaps.Num() && Swaps[NextSwap].Frame <= n)
+             {
+@@ -693,17 +711,19 @@
+                     const double Shown = FPlatformTime::Seconds();
+                     if (n > First) { MaxWait = FMath::Max(MaxWait, (Ready - A) * 1000); MaxCommit = FMath::Max(MaxCommit, (Shown - Ready) * 1000); Commits.Add((Shown - Ready) * 1000); Waits += Ready - A > 0.0005; }
+                     ++T.Age;
++                    --Waiting.FindOrAdd(W0.Tree);
+                     T.Comp->GetCrownSummary(Crowns[W0.Tree]);
++                    Stood.Add({ W0.Frame, Crowns });
+                     T.bFresh = true;
+                     if (W0.Tree == Cherry && T.Age >= 24 && bSpur) SpurBloom(T);
+                     const double Spurred = FPlatformTime::Seconds();
+-                    if (Next(W0.Tree)) { Shade(W0.Tree); T.Comp->StepGrowthYearAsync(1, true); }
+-                    const double Ahead = FPlatformTime::Seconds();
+-                    MaxLaunch = FMath::Max(MaxLaunch, (Ahead - Spurred) * 1000);
++                    Ahead(W0.Tree, n);
++                    const double Launched = FPlatformTime::Seconds();
++                    MaxLaunch = FMath::Max(MaxLaunch, (Launched - Spurred) * 1000);
+                     T.SwapFrame = W0.Frame; T.Interval = W0.Interval;
+-                    SwapGrowMs += (Ahead - Spurred) * 1000;
++                    SwapGrowMs += (Launched - Spurred) * 1000;
+                     SwapMeshMs += (Spurred - A) * 1000;
+-                    UE_LOG(LogTemp, Display, TEXT("SWAPA f=%d %s age=%d wait_ms=%.2f commit_ms=%.2f stage_ms=%.2f launch_ms=%.2f"), n, *T.Spec.Label, T.Age, (Ready - A) * 1000, (Shown - Ready) * 1000, (Spurred - Shown) * 1000, (Ahead - Spurred) * 1000);
++                    UE_LOG(LogTemp, Display, TEXT("SWAPA f=%d %s age=%d wait_ms=%.2f commit_ms=%.2f stage_ms=%.2f launch_ms=%.2f"), n, *T.Spec.Label, T.Age, (Ready - A) * 1000, (Shown - Ready) * 1000, (Spurred - Shown) * 1000, (Launched - Spurred) * 1000);
+                     bAny = true;
+                     continue;
+                 }
+@@ -718,7 +738,7 @@
+                     T.bFresh = true;
+                     if (W0.Tree == Cherry && T.Age >= 24 && bSpur) SpurBloom(T);
+                 }
+-                if (bAsync && Swaps[NextSwap - 1].Frame == n && Next(W0.Tree)) { Shade(W0.Tree); T.Comp->StepGrowthYearAsync(1, true); }
++                if (bAsync && Swaps[NextSwap - 1].Frame == n) Ahead(W0.Tree, n);
+                 if (bBench)
+                 {
+                     TelperionWoodView Wv{};
+@@ -947,7 +967,7 @@
+         }
+ 
+         Start(First, 40);
+-        if (bAsync) for (int32 i : { LiveBirch, LiveOak, Cherry }) if (!Trees[i].Comp->IsGrowthBuildRunning()) { Shade(i); Trees[i].Comp->StepGrowthYearAsync(1, true); }
++        if (bAsync) for (int32 i : { LiveBirch, LiveOak, Cherry }) Ahead(i, First);
+         if (bLibrary) Library();
+         if (bBench) { S.ArmPipeline(); S.Drain(); }
+         FString Csv = TEXT("frame,ms,swap,grow_ms,mesh_ms,season_ms,wind_ms,pose_ms\n");
+@@ -964,6 +984,7 @@
+         for (int32 n = First; n <= Last; ++n)
+         {
+             Swapped[n] = RunSwaps(n);
++            if (bAsync) for (int32 i : { LiveBirch, LiveOak, Cherry }) Ahead(i, n);
+             Pose(n);
+             if (bLibrary) Alone();
+             // A test only, to learn what the flowers cost.

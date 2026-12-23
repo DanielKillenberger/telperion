@@ -13,6 +13,7 @@ mod crown;
 mod element;
 #[cfg(feature = "geometry")]
 pub(crate) mod fascicle;
+pub(crate) mod joined;
 mod leaflet;
 mod levels;
 mod organs;

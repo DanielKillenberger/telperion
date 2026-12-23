@@ -234,6 +234,12 @@ A leaflet can continue as a secondary rachis, or pinna. On a Yoshino cherry, try
 
 The default of zero keeps each leaflet whole. A carried shoot uses its undivided leaf to allocate sites, so division leaves the attachment sites and wind owners in place. A mature frond places one pinna at each original leaflet site. Both share the existing detail levels and blade material. Cards, single blades, leaves without a rachis, mixed crowns, spiny leaves and crowns with juvenile strips keep the original blade.
 
+### Joined segments
+
+A fan palm's leaf grows as one folded sheet that comes apart along its folds. `leafletJoin` in the canopy (0 to 0.95) is the share of the segments' length that never does. On a leaf gathered with `leafletFanSpread` and fanned with `leafletFanArc`, set it to one less the published depth of the split: 0.5 for a blade split half its length, 0.25 for one divided three quarters of the way. Fit the element's `width` so that neighbouring segments just meet where they come apart, about `length × join × arc in radians ÷ leafletCount`; a wider segment only folds deeper.
+
+At zero every segment is its own blade. Above it a rosette's leaf is one placement of one closed sheet, drawn by `foliage/joined.rs`, and a grown shoot's compound leaf carries the same sheet on its petiole. The leaf plan, the light field and growth still read the segments one by one, so the join changes neither light nor growth; a count of planned leaves therefore counts segments, and a count of drawn ones counts fronds. One tree draws one sheet, turned, bent and sized frond by frond, so every frond shares one pattern of fingers. The join is dormant wherever `pinnaContinuation` divides the leaflets, on cards and in mixed crowns.
+
 ## Foliage on young stems
 
 The `caulineStemShare` canopy parameter shifts leaf bearing from lateral

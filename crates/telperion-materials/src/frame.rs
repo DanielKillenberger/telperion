@@ -24,6 +24,8 @@ struct Sheet {
     middle: Vec3,
     out: f64,
     sided: bool,
+    /// Its ribs end at more than one point, so it has no one axis.
+    forked: bool,
 }
 
 impl Sheet {
@@ -92,7 +94,9 @@ fn blades([upper, under]: [f64; 2]) -> impl FnMut() -> f32 {
 /// that axis across an open sheet or a packed radial pair for a shaft.
 /// Tubular sheaths and connectors have no
 /// signed surface coordinate. W = 1 with a zero axis identifies an axial
-/// sheath, distinct from a degenerate or isolated LOD vertex.
+/// sheath, distinct from a degenerate or isolated LOD vertex. A sheet with
+/// several tips, such as a joined fan leaf, has a zero frame: it keeps its
+/// shape, for one blade's bend about one axis would tear its folds apart.
 pub fn frames(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> Vec<[f32; 4]> {
     sheets(points, uv, triangles, levels).frames
 }
@@ -168,7 +172,7 @@ pub fn sheets(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) ->
         let pivot = [origin.x as f32, origin.y as f32, origin.z as f32, along];
         let blade = blade[of[i]];
         let open = blade.is_some() || !sheet.closed();
-        if sheet.sided && open && across.length_squared() >= 1e-30 {
+        if sheet.sided && open && !sheet.forked && across.length_squared() >= 1e-30 {
             let face = across.cross(axis).normalized();
             faces[i] = [face.x as f32, face.y as f32, face.z as f32];
         }
@@ -178,7 +182,7 @@ pub fn sheets(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) ->
             out_pivots.push(pivot);
             continue;
         }
-        if across.length_squared() < 1e-30 {
+        if sheet.forked || across.length_squared() < 1e-30 {
             out_frames.push([0.; 4]);
             out_pivots.push([0., 0., 0., 0.5]);
             continue;
@@ -262,6 +266,16 @@ fn pieces(
         }
         sheet.face += face;
         sheet.area += face.length();
+    }
+    for (i, &p) in points.iter().enumerate() {
+        let sheet = &mut sheets[root(&mut parent, i)];
+        let (low, lo, k) = sheet.low.unwrap();
+        let (high, hi, n) = sheet.high.unwrap();
+        if uv[2 * i] == high && low + high > 0. && uv[2 * i + 1] == 0. {
+            let tip = hi / n as f64;
+            let reach = (tip - lo / k as f64).length_squared();
+            sheet.forked |= (p - tip).length_squared() > 1e-6 * reach;
+        }
     }
     let of = (0..points.len()).map(|i| root(&mut parent, i)).collect();
     (sheets, of)
@@ -414,6 +428,21 @@ fn a_coarser_blade_turns_as_far_as_the_finest_faces_do() {
         trough[5]
     );
     assert!((trough[6] - Vec3::new(1., 0., 0.)).length() < 1e-6);
+}
+
+#[test]
+fn a_sheet_with_several_tips_keeps_its_shape() {
+    // Two folded fingers off one base, then the same with one tip.
+    let sheet = |tips: [f64; 2]| {
+        let at = |x, y, z| Vec3::new(x, y, z);
+        let (a, b) = (at(tips[0], 1., 0.), at(tips[1], 1., 0.));
+        let ribs = [at(-0.2, 0.5, 0.), at(0.2, 0.5, 0.)];
+        let points = [Vec3::ZERO, ribs[0], at(0., 0.5, 0.1), ribs[1], a, b];
+        let uv = [0., 0., 0.5, 0., 0.5, 0.75, 0.5, 0., 1., 0., 1., 0.];
+        frames(&points, &uv, &[0, 2, 1, 0, 3, 2, 1, 2, 4, 2, 3, 5], &[])
+    };
+    assert_eq!(sheet([-0.4, 0.4]), [[0.; 4]; 6]);
+    assert!(sheet([0., 0.]).iter().all(|f| f[1] == 1.));
 }
 
 #[test]
