@@ -88,6 +88,29 @@ namespace
         }
     }
 
+    FBox BoxOf(const FTelperionMeshLod& Lod)
+    {
+        FBox Box(ForceInit);
+        for (const FStaticMeshBuildVertex& V : Lod.Vertices)
+        {
+            Box += FVector(V.Position);
+        }
+        return Box;
+    }
+
+    /** How far a coarser level's grown petals stand outside the finest level, whose box is the mesh's. */
+    float PastFinestCm(const TArray<FTelperionMeshLod>& Lods)
+    {
+        const FBox Finest = BoxOf(Lods[0]);
+        double Past = 0.0;
+        for (const FTelperionMeshLod& Lod : Lods)
+        {
+            const FBox Box = BoxOf(Lod);
+            Past = FMath::Max3(Past, (Box.Max - Finest.Max).GetMax(), (Finest.Min - Box.Min).GetMax());
+        }
+        return static_cast<float>(Past);
+    }
+
     /** The level's own vertices, in the order its triangles meet them. */
     TArray<int32> CompactIndices(const uint32* Indices, uint32 Count, uint32 VertexCount, TArray<uint32>& Out)
     {
@@ -327,16 +350,12 @@ FTelperionMeshDraft DraftElement(const FTelperionElementSource& Source, const TA
     Options.SlotName = FName(TEXT("TelperionOrganSlot0"));
     Options.NumUVChannels = Source.Frames ? (Source.Pivots ? 5 : 3) : 1;
     Options.RayTracingMaxTriangles = 12;
-    if (Source.Frames && Lods.Num() > 0)
+    if (Lods.Num() > 0)
     {
-        FBox Box(ForceInit);
-        for (const FStaticMeshBuildVertex& V : Lods[0].Vertices)
-        {
-            Box += FVector(V.Position);
-        }
-        Options.BoundsPadCm = FMath::Max(static_cast<float>(Box.GetExtent().Size()) * 0.35f, 1.0f);
+        Options.BoundsPadCm = Source.Frames
+            ? FMath::Max(static_cast<float>(BoxOf(Lods[0]).GetExtent().Size()) * 0.35f, 1.0f)
+            : FMath::Max(PastFinestCm(Lods), Source.StalkReachCm);
     }
-    Options.BoundsPadCm = FMath::Max(Options.BoundsPadCm, Source.StalkReachCm);
     return FTelperionMeshDraft(Lods, Options);
 }
 

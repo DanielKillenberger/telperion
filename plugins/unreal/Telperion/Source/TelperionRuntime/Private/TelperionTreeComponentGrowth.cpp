@@ -90,7 +90,8 @@ FTelperionYearRequest UTelperionTreeComponent::YearRequest(int32 Years, bool bFa
     Out.bFastGrowthStep = bFastGrowthStep;
     Out.Draft = DraftSettings(bFastGrowthStep);
     const bool bWhole = !bIsDetachedPiece && !bHasCutPartition && IncludedLimbs.IsEmpty();
-    if (bEnableIntraYearGrowthTransition && bWhole && Out.Draft.bStaticWood)
+    Out.bGlides = bEnableIntraYearGrowthTransition && bWhole && Out.Draft.bStaticWood;
+    if (Out.bGlides)
     {
         Out.Shown = Mesh;
         Out.ShownAge = MeshAge;
@@ -171,7 +172,7 @@ bool UTelperionTreeComponent::StepGrowthYearAsync(int32 Years, bool bFastGrowthS
     {
         // This year follows the one before it, not the tree on screen.
         Request.Draft.HoldMeshesOf(Newest->Year.Draft);
-        if (Request.Shown.IsValid())
+        if (Request.bGlides)
         {
             Request.Shown = Newest->Year.Mesh;
             Request.ShownAge = Newest->Year.Age;
@@ -224,7 +225,8 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
         Session = MoveTemp(Build->Session);
         PlaceHeldObstacles(Session);
         const FTelperionYearRequest Now = YearRequest(0, bFast);
-        if (Build->bBuilt && !Now.Fits(Build->Request))
+        // A newest year that failed leaves the session at the one before it, which is skipped here unshown.
+        if (Build->bBuilt ? !Now.Fits(Build->Request) : Count > 1)
         {
             Build->Year = FTelperionYear();
             Build->bBuilt = Build->Year.Build(Session.Get(), Now);

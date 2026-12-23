@@ -279,6 +279,52 @@ namespace
             Jumping.StepYears(2);
             Same(Skipping, Jumping, TEXT("  drawn another way meanwhile, the newest is built again"));
             Stage.Clear();
+            AheadOfNothing();
+            AheadOfTheLast();
+        }
+
+        /** The first years of a session with nothing on screen yet are shown one by one as well. */
+        void AheadOfNothing() const
+        {
+            constexpr int32 Years = 3;
+            auto Empty = [this](UTelperionTreeComponent& Tree)
+            {
+                Tree.bAutoGenerateOnBeginPlay = false;
+                Tree.bEnableIntraYearGrowthTransition = bAnimated;
+                Tree.GrowthYearsAhead = Years;
+            };
+            UTelperionTreeComponent& Tree = *Stage.Plant(Specimen, Empty);
+            UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, Empty);
+            Tree.InitializeEmptySession(Specimen.Species, Specimen.Seed, 30);
+            Twin.InitializeEmptySession(Specimen.Species, Specimen.Seed, 30);
+            BuildAhead(Tree, Years);
+            int32 Right = 0;
+            for (int32 Year = 1; Year <= Years; ++Year)
+            {
+                Twin.StepYears(1);
+                Right += Tree.CommitGrowthBuild(true) && DrawnCrc(Tree) == DrawnCrc(Twin) ? 1 : 0;
+            }
+            Stage.Check(Right == Years, FString::Printf(TEXT("  %d of %d years built before the first is shown"), Right, Years));
+            Stage.Clear();
+        }
+
+        /** A year past the session's last fails, and the one before it is not lost with it. */
+        void AheadOfTheLast() const
+        {
+            auto Last = [this](UTelperionTreeComponent& Tree)
+            {
+                Tree.bEnableIntraYearGrowthTransition = bAnimated;
+                Tree.MaxAgeYears = Specimen.Age + 1;
+                Tree.GrowthYearsAhead = 2;
+            };
+            UTelperionTreeComponent& Tree = *Stage.Plant(Specimen, Last);
+            UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, Last);
+            BuildAhead(Tree, 2);
+            Tree.MinWoodRadiusMeters = Twin.MinWoodRadiusMeters = 0.02f;
+            const bool bShown = Tree.CommitGrowthBuild(true);
+            Twin.StepYears(1);
+            Same(Tree, Twin, bShown ? TEXT("  past the last year, the last is shown") : TEXT("  past the last year, no year is shown"));
+            Stage.Clear();
         }
 
         /** Starts `Years` more, each as soon as the one before it is built. */

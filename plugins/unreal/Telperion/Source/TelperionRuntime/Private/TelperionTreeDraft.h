@@ -173,10 +173,10 @@ private:
     TArray<float> FillLeaves(const FTelperionFoliageSource& Source, const FTelperionDraftSettings& Settings,
         double ReachCm, FTelperionGrowthTransition* Transition);
     void FillOrgans(const FTelperionFoliageSource& Source, const FTelperionDraftSettings& Settings,
-        double ReachCm, float& OutThickestSeatM, float& OutStalkReachCm);
+        double ReachCm, float& OutThickestSeatM);
     void FillLeafElement(const FTelperionElementSource& Leaf, const FTelperionDraftSettings& Settings);
     void FillOrganElements(FTelperionElementSource Organ, const TelperionStalkParams& Stalks,
-        const FTelperionDraftSettings& Settings, float ThickestSeatM, float StalkReachCm);
+        const FTelperionDraftSettings& Settings, float ThickestSeatM);
 };
 
 /** A flower's custom data floats; a leaf's are FTelperionGrowthTransition::Pack's. */

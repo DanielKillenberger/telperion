@@ -2,7 +2,6 @@
 
 #include "TelperionCoords.h"
 #include "TelperionDefaultMaterials.h"
-#include "TelperionStalkReach.h"
 
 namespace
 {
@@ -130,7 +129,7 @@ TArray<float> FTelperionTreeDraft::FillLeaves(const FTelperionFoliageSource& Sou
 }
 
 void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, const FTelperionDraftSettings& Settings,
-    double ReachCm, float& OutThickestSeatM, float& OutStalkReachCm)
+    double ReachCm, float& OutThickestSeatM)
 {
     for (uint32 o = 0u; o < Source.View.organ_count; ++o)
     {
@@ -152,8 +151,6 @@ void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, cons
             continue;
         }
         BladeReachCm = FMath::Max(BladeReachCm, static_cast<float>(ReachCm * Rest.GetMaximumAxisScale()));
-        OutStalkReachCm = FMath::Max(OutStalkReachCm, TelperionStalkReach(Source.Stalks.pedicel_m,
-            Source.Seats.seats[4 * o + 3], static_cast<float>(Rest.GetMinimumAxisScale())) * TelperionCoords::MetersToCm);
         Flowers.Transforms.Add(Rest);
         PackOrgan(Flowers.CustomData, Source, o, Source.Sky(i), Draw, 0.0f);
         if (Settings.bCpuPose)
@@ -189,10 +186,10 @@ void FTelperionTreeDraft::FillLeafElement(const FTelperionElementSource& Leaf, c
 }
 
 void FTelperionTreeDraft::FillOrganElements(FTelperionElementSource Organ, const TelperionStalkParams& Stalks,
-    const FTelperionDraftSettings& Settings, float ThickestSeatM, float StalkReachCm)
+    const FTelperionDraftSettings& Settings, float ThickestSeatM)
 {
-    // To the next whole centimetre, so trees of one species share a mesh.
-    Organ.StalkReachCm = FMath::CeilToFloat(StalkReachCm);
+    // The species' own length, whatever the tree bears: scaled by a tiny bud it would pad every flower.
+    Organ.StalkReachCm = Stalks.pedicel_m * TelperionCoords::MetersToCm;
     FlowerElement.Key = Settings.OwnFlowerMesh || Organ.View.vertex_count == 0u ? 0u : Organ.Key();
     if (FlowerElement.Key != 0u && FlowerElement.Key != Settings.FlowerKey)
     {
@@ -220,11 +217,11 @@ bool FTelperionTreeDraft::FillFoliage(const TelperionMesh* Mesh, const FTelperio
     const FTelperionElementSource Leaf = LeafSource(Mesh, Settings.LodPixelError, LeafAlphaCoverage);
     const FTelperionElementSource Organ = OrganSource(Mesh, Settings.LodPixelError);
     const TArray<float> FallClocks = FillLeaves(Source, Settings, ElementReachCm(Leaf.View), Transition);
-    float ThickestSeatM = 0.0f, StalkReachCm = 0.0f;
-    FillOrgans(Source, Settings, ElementReachCm(Organ.View), ThickestSeatM, StalkReachCm);
+    float ThickestSeatM = 0.0f;
+    FillOrgans(Source, Settings, ElementReachCm(Organ.View), ThickestSeatM);
 
     FillLeafElement(Leaf, Settings);
-    FillOrganElements(Organ, Source.Stalks, Settings, ThickestSeatM, StalkReachCm);
+    FillOrganElements(Organ, Source.Stalks, Settings, ThickestSeatM);
     if (Settings.bShadowPieces && LeafCard && Leaves.Transforms.Num() > 64)
     {
         ShadowPieces = BuildShadowPieces(*LeafCard, Leaves.Transforms, FallClocks, LeafAlphaCoverage);

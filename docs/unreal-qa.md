@@ -56,7 +56,7 @@ counted apart:
 | `Blossoms` | Does every flower reach the drawn wood through its stalk, within 2 mm, at every flower level? The petals alone must fail the same audit. |
 | `Autumn` | Does the shedding rule, run on the GPU with what the component gave the material, leave as many leaves standing at each autumn phase as the core counts, and does the crown's ray-traced shadow follow? The rule runs in a compute shader of its own (`TelperionShedTest.usf`), not in the material. |
 | `Picture` | Does the default foliage material itself draw that? Every leaf of the tree is laid in a cell of its own on a sheet and photographed at each autumn phase: a leaf must be seen until its clock and never after. |
-| `Levels` | Does the leaf mesh carry every level the core gives it? |
+| `Levels` | Does the leaf mesh carry every level the core gives it, and do the bounds of the flowers reach one stalk past them, however small the smallest bud? |
 | `Pose` | Does a motion vector start at last frame's pose, also over a still frame, two uploads in one frame, a crowd of colliders that widens the textures, and a year swap? |
 | `Years` | Is a year built on a worker the same tree as one built at once, whatever happens to the component meanwhile? |
 

@@ -291,15 +291,17 @@ public:
      * Grows Years and builds the tree on a worker thread, while the current tree stays drawn, moving and
      * cuttable. Years 0 builds the session's own year, as FinalizeGrowthMesh does. TickComponent commits the
      * tree when it is ready; a component that does not tick calls CommitGrowthBuild itself. One build runs at
-     * a time: false while one does, while GrowthYearsAhead years wait to be shown, or without a session. docs/unreal-plugin.md lists what each call does meanwhile.
+     * a time: false while one does, while GrowthYearsAhead builds wait to be shown, or without a session.
+     * docs/unreal-plugin.md lists what each call does meanwhile.
      */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Growth")
     bool StepGrowthYearAsync(int32 Years = 1, bool bFastGrowthStep = false);
 
     /**
-     * How many years StepGrowthYearAsync may have grown or in work that are not shown yet. More than 1 lets a
-     * component that commits on its own beat start the next year as soon as the last one is built, so a year
-     * that takes longer than the beat is ready in time. Every year waiting holds its whole tree in memory.
+     * How many StepGrowthYearAsync builds may be in work or waiting to be shown, however many years each
+     * grows. More than 1 lets a component that commits on its own beat start the next year as soon as the
+     * last one is built, so a year that takes longer than the beat is ready in time. Every build waiting
+     * holds its whole tree in memory.
      */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Growth", meta = (ClampMin = "1"))
     int32 GrowthYearsAhead = 1;

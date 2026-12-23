@@ -288,6 +288,29 @@ namespace
             Stage.Clear();
         }
     }
+
+    /** Every flower is culled and given its detail by one padded box, which the tree's smallest bud must not stretch. */
+    void CheckFlowerBounds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen)
+    {
+        const UTelperionTreeComponent* Tree = Stage.Plant(Specimen);
+        const UInstancedStaticMeshComponent* Flowers = Tree->GetFlowerInstancesComponent();
+        const UStaticMesh* Mesh = Flowers->GetStaticMesh();
+        TelperionStalkParams Stalks{};
+        if (Stage.Check(Mesh && telperion_mesh_stalk_params(Tree->GetTelperionMesh(), &Stalks) == TELPERION_OK, Specimen.Species))
+        {
+            double Smallest = 1.0;
+            for (const FInstancedStaticMeshInstanceData& Flower : Flowers->PerInstanceSMData)
+            {
+                Smallest = FMath::Min(Smallest, FTransform(Flower.Transform).GetMinimumAxisScale());
+            }
+            const double PedicelCm = 100.0 * Stalks.pedicel_m;
+            const double PadCm = FMath::Max(Mesh->GetPositiveBoundsExtension().GetMax(), Mesh->GetNegativeBoundsExtension().GetMax());
+            Stage.Check(Smallest < 0.1 && FMath::IsNearlyEqual(PadCm, PedicelCm, 0.001), FString::Printf(
+                TEXT("  with a bud 1/%.0f of a flower's size, the bounds reach %.2f cm past it: a stalk is %.2f cm"),
+                1.0 / Smallest, PadCm, PedicelCm));
+        }
+        Stage.Clear();
+    }
 }
 
 UTelperionTreeChecksCommandlet::UTelperionTreeChecksCommandlet()
@@ -338,6 +361,7 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
     if (Wanted(TEXT("Levels")))
     {
         CheckConiferLevels(Stage);
+        CheckFlowerBounds(Stage, Cherry);
     }
     if (Wanted(TEXT("Pose")))
     {

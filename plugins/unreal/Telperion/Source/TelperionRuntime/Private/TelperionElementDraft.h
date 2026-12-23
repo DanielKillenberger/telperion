@@ -16,7 +16,7 @@ struct FTelperionElementSource
     /** The share of a blade's card its outline covers. */
     float AlphaCoverage = 1.0f;
     bool bSheathed = false;
-    /** How far the material carries a pedicel past the flower, in the element's cm. */
+    /** How far the material carries the pedicel of an open flower past it, in cm. */
     float StalkReachCm = 0.0f;
 
     /** Covers all the mesh is built from: equal keys mean equal meshes, whatever tree asks. */
