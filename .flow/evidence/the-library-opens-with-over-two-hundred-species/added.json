@@ -16,14 +16,14 @@
   "provenance": {
    "sources": [
     "https://en.wikipedia.org/wiki/Acer_platanoides",
-    "https://www.fs.usda.gov/nrs/pubs/gtr/gtr-nrs200-2023_appendixes/gtr_nrs200-2023_appendix11.pdf",
+    "https://www.wood-database.com/norway-maple/",
     "https://ask.ifas.ufl.edu/st028",
     "https://extension.umd.edu/resource/norway-maple",
     "https://extension.usu.edu/treebrowser/catalog/maple-norway"
    ],
-   "notes": "Basic density 520 kg/m³ (0.52), *Acer platanoides*, USDA i-Tree appendix 11, taken from the Global Wood Density Database. Leaves 7 to 14 cm long and 8 to 25 cm across, crown broad and rounded, bark shallowly grooved. The other wood rows are those of the library's sugar maple and are not measurements of this species.",
+   "notes": "Basic density 500 kg/m³ (basic specific gravity 0.50), The Wood Database, *Acer platanoides*. Leaves 7 to 14 cm long and 8 to 25 cm across, crown broad and rounded, bark shallowly grooved. The other wood rows are those of the library's sugar maple and are not measurements of this species.",
    "citations": {
-    "/traits/wood/rhoDry": "https://www.fs.usda.gov/nrs/pubs/gtr/gtr-nrs200-2023_appendixes/gtr_nrs200-2023_appendix11.pdf",
+    "/traits/wood/rhoDry": "https://www.wood-database.com/norway-maple/",
     "/traits/wood/leafYears": "https://en.wikipedia.org/wiki/Acer_platanoides (deciduous: one season)"
    }
   }

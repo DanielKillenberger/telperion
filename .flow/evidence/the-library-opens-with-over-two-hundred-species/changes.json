@@ -1175,7 +1175,7 @@
   "/bloom/senescenceDuration": 0.12,
   "/bloom/displayPhase": 0.55,
   "/bloom/anthocyanin": 0,
-  "/traits/wood/rhoDry": 520,
+  "/traits/wood/rhoDry": 500,
   "/element/length": 0.12,
   "/element/width": 0.15,
   "/element/serrationCount": 3,
