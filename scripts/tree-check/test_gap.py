@@ -133,6 +133,15 @@ class Gap(unittest.TestCase):
         self.gap["rows"][0]["row"] = "/canopy/order"
         self.assertIn("no upper bound", self.said()[1][0])
 
+    def test_a_session_without_the_shape_is_measured_again(self):
+        for n, value in enumerate((None, -1, -0.5, 0.5, 1)):
+            self.iteration(n, value, "a")
+            at = f"{self.root}/.tune/s/iter/{n}/metrics.json"
+            write(at, tries.load(at) | {"seeds": {"1": {}}})
+        self.gap["rows"][0]["awake"] = "it bears no fronds"
+        self.assertEqual(self.said()[0], "not known")
+        self.assertIn("tune eval", self.said()[1][0])
+
     def test_two_generators_are_not_compared(self):
         self.iteration(2, -0.5, "c", generator="two")
         self.assertIn("two generators", self.said()[1][0])

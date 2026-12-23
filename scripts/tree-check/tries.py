@@ -117,6 +117,10 @@ def tried(gap, root, entry, row):
             refused.add(value)
             continue
         grown[value] = shape(metrics)
+        if None in grown[value] + shape(base):
+            return None, [
+                f"{name}: measured before `tune` kept the shape; `tune eval` iterations {gap['from']} and {n}"
+            ]
         if value in (low, high) and not os.path.exists(folder + "/sheet.png"):
             lacks.append(f"{name}: the try at {value:g} has no picture")
     if not grown:

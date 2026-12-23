@@ -44,11 +44,12 @@ def measured(run, tree):
 
 
 def refused(counted, first):
-    """The trees the second judge has to see."""
+    """The trees the second judge has to see, of those the first has seen."""
     return {
         i
         for i, found in counted.items()
-        if "REFUSE" in (rules.verdict(found), verdict.coded(first[i]["findings"], first[i]["verdict"]))
+        if i in first
+        and "REFUSE" in (rules.verdict(found), verdict.coded(first[i]["findings"], first[i]["verdict"]))
     }
 
 

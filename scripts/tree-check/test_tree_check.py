@@ -222,10 +222,14 @@ class Run(unittest.TestCase):
         check.main("first", self.run_dir)
         judged = self.answer("first", {"good": "PASS | none", "bad": "PASS | none", "blank": "PASS | none"})
         self.assertNotIn("torn", judged)  # its pack is of another species
+        write(self.run_dir + "/packs/torn/checked.json", PACK | {"scientific": "Arbor torn"})
+        check.main("second", self.run_dir)  # mended too late for this round, so it stays unjudged
         check.main("result", self.run_dir)
         with open(self.run_dir + "/result.json") as f:
             rows = {r["item"]: r["outcome"] for r in json.load(f)}
-        self.assertEqual((rows["good"], rows["bad"]), ("ask the owner", "publish"))
+        self.assertEqual(
+            (rows["good"], rows["bad"], rows["torn"]), ("ask the owner", "publish", "not judged")
+        )
 
     def test_a_judge_who_did_not_open_the_pictures_is_not_read(self):
         write(self.run_dir + "/first.json", {"i1": {"item": "a", "marks": ["K4", "T9", "B2", "R7"]}})
