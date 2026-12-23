@@ -384,6 +384,8 @@ pub(super) fn clothe(
     out: &mut Instances,
     mut owners: Option<&mut Vec<u32>>,
 ) -> Result<()> {
+    // The segments of the one sheet every joined frond draws.
+    let sheet = super::joined::whole(p).0;
     for Placed {
         rosette,
         stem,
@@ -399,7 +401,7 @@ pub(super) fn clothe(
         let girth = super::rachis::girth(&table, &apex);
         if p.leaflet_join > 0. {
             reserve(out, 1, apex)?;
-            let leaf = (table, count, frond.split, girth);
+            let leaf = (table, sheet, frond.split, girth);
             joined(at, heading, leaf, &mut rng, (wedge, out))?;
         } else {
             reserve(out, count, apex)?;

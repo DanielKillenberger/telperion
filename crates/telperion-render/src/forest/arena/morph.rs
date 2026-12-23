@@ -746,6 +746,13 @@ mod tests {
             .collect()
     }
 
+    fn tri_set_area(set: &HashSet<[[i32; 3]; 3]>) -> f32 {
+        let at = |p: [i32; 3]| p.map(|k| k as f32 / 100_000.0);
+        set.iter()
+            .map(|&[a, b, c]| tri_area(at(a), at(b), at(c)))
+            .sum()
+    }
+
     fn morphed_tri_set_and_area(
         positions: &[f32],
         indices: &[u32],
@@ -903,16 +910,18 @@ mod tests {
     /// level hands over to the next with no finger folded back to its fork.
     #[test]
     fn a_joined_leaf_morphs_onto_each_coarser_level() {
-        for (preset, cross) in [
-            (Preset::DatePalm, 2),
-            (Preset::DatePalm, 6),
-            (Preset::Ordinary, 2),
+        for (preset, cross, spread) in [
+            (Preset::DatePalm, 2, 1.0),
+            (Preset::DatePalm, 6, 1.0),
+            (Preset::DatePalm, 2, 0.7),
+            (Preset::DatePalm, 2, 0.3),
+            (Preset::Ordinary, 2, 1.0),
         ] {
             let mut family = preset.parameters();
             family.age = 10.0;
             let c = &mut family.canopy;
             (c.leaflet_count, c.leaflet_join, c.acanthophylls) = (28.0, 0.5, 0.0);
-            (c.leaflet_fan_spread, c.leaflet_fan_arc) = (1.0, 220.0);
+            (c.leaflet_fan_spread, c.leaflet_fan_arc) = (spread, 220.0);
             c.rachis_length = c.rachis_length.max(0.05);
             (family.element.width, family.element.cup) = (0.1 * family.element.length, 0.36);
             family.element.axial_segments = 13;
@@ -946,7 +955,7 @@ mod tests {
                     .collect::<Vec<_>>()
             };
             for l in 1..raw.len() {
-                let what = format!("{preset:?}, {cross} across, level {l}");
+                let what = format!("{preset:?}, {cross} across, spread {spread}, level {l}");
                 let out = slice(&bundle.indices, &bundle.levels[l]);
                 let at = |t: f32| {
                     morphed_tri_set_and_area(&positions, &out, &bundle.targets, l * count, t)
@@ -954,15 +963,33 @@ mod tests {
                 let level =
                     |k: usize| raw_tri_set(&positions, &slice(&element.level_indices, &raw[k]));
                 assert_eq!(at(0.0).0, level(l), "{what} at 0");
-                assert_eq!(at(1.0).0, level(l - 1), "{what} at 1");
-                // Half way over, both sheets still stand on the petiole.
+                // Along a costa two segments part from bases of their own and
+                // their seam folds back to one of them, a base's spacing off.
+                let (last, coarse) = (at(1.0), level(l - 1));
+                if spread == 1.0 {
+                    assert_eq!(last.0, coarse, "{what} at 1");
+                } else {
+                    let own = tri_set_area(&coarse);
+                    let more = last.1 / own - 1.0;
+                    println!("{what}: {more:.4} more area at 1");
+                    assert!(more.abs() < 0.02, "{what}: {} {own}", last.1);
+                }
+                // Half way over, both sheets still stand on the petiole, and
+                // the bases along a costa about a pixel from where they were
+                // at the distance the hand-over is seen from.
+                let pixels = 0.5 * (GEOMORPH_LO_PX + GEOMORPH_HI_PX) / raw[l - 1].deviation;
                 let base = |v: &&u32| element.coords[2 * **v as usize] == 0.0;
-                for &v in out.iter().filter(base) {
+                let moved = out.iter().filter(base).map(|&v| {
                     let v = v as usize;
                     let own = [0, 1, 2].map(|k| positions[3 * v + k]);
                     let half = eval_gpu_morph_pos(own, bundle.targets[l * count + v], 0.5);
-                    assert_eq!(qpos(half), qpos(own), "{what} leaves its petiole");
-                }
+                    let apart = (0..3).map(|k| (half[k] - own[k]).powi(2));
+                    apart.sum::<f32>().sqrt() * pixels
+                });
+                let moved = moved.fold(0.0, f32::max);
+                println!("{what}: a base moves {moved:.3} pixels");
+                let most = if spread == 1.0 { 1e-4 } else { 1.25 };
+                assert!(moved < most, "{what}: a base moves {moved} pixels");
                 let (from, half, to) = (at(0.0).1, at(0.5).1, at(1.0).1);
                 assert!(half > 0.85 * from.min(to), "{what}: {from} {half} {to}");
             }

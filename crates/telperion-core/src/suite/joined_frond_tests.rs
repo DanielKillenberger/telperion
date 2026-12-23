@@ -107,9 +107,11 @@ fn the_light_reads_the_segments_whatever_the_join() {
 #[test]
 fn a_costapalmate_leaf_stays_on_its_costa() {
     let _turn = crate::one_tree::turn();
-    // Arched, and straight with a longer costa.
-    for (spread, arch) in [(0.7, -0.75), (0.3, 0.0)] {
+    // Arched, straight with a longer costa, and one whose fronds would
+    // count three segments or four.
+    for (spread, arch, count) in [(0.7, -0.75, 28.0), (0.3, 0.0, 28.0), (0.1, 0.0, 3.5)] {
         let mut f = palm(0.5, spread, 40.0);
+        f.canopy.leaflet_count = count;
         (f.canopy.rachis_arch, f.canopy.size_variation) = (arch, 0.8);
         stays_on_its_costa(f);
     }
@@ -124,7 +126,7 @@ fn stays_on_its_costa(f: Family) {
     let bases: Vec<_> = (0..e.positions.len())
         .filter(|i| e.coords[2 * i] == 0.0)
         .collect();
-    assert!(bases.len() > 28);
+    assert!(bases.len() as f64 > f.canopy.leaflet_count);
     let mut worst = 0f64;
     for m in o.leaves.as_ref().unwrap().instances.matrices() {
         for &i in &bases {

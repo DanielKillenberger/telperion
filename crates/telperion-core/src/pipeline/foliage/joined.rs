@@ -108,7 +108,7 @@ pub(crate) fn frond(raw: Element, p: &CanopyParams) -> Result<Element> {
 /// The whole number of segments a frond of `p`'s count draws, and what each
 /// one's length is taken by so that they cover the area fronds of either
 /// number would between them: of the two, the one that needs less of it.
-fn whole(p: &CanopyParams) -> (usize, f64) {
+pub(super) fn whole(p: &CanopyParams) -> (usize, f64) {
     let area = |n: usize| -> f64 {
         let all = leaflets(Vec3::ZERO, Vec3::X, (*p, None), n, None);
         all.map(|l| l.share.unwrap_or(1.).powi(2)).sum()
@@ -253,17 +253,18 @@ impl Fan {
     }
 
     /// Segment `i`'s joined margin at row `r`, on its left or its right. An
-    /// outermost segment's free side mirrors the side it is joined on. None
-    /// for a segment that joins nothing.
+    /// outermost segment's free side leaves its own base and mirrors the side
+    /// it is joined on. None for a segment that joins nothing.
     fn margin(&self, i: usize, r: usize, right: bool) -> Option<Vec3> {
         let last = self.joined.checked_sub(1).filter(|&l| l > 0 && i <= l)?;
         Some(match (i, right) {
             (_, true) if i < last => self.seam(i, r),
             (_, false) if i > 0 => self.seam(i - 1, r),
             _ => {
-                let inner = self.seam(if i == 0 { 0 } else { i - 1 }, r);
-                let side = self.segments[i].side;
-                inner - side * (2. * (inner - self.rib(i, r)).dot(side))
+                let k = i.saturating_sub(1);
+                let across = |r: usize| self.seam(k, r) - self.rib(i, r);
+                let (inner, side) = (across(r) - across(0), self.segments[i].side);
+                self.rib(i, r) + inner - side * (2. * inner.dot(side))
             }
         })
     }
