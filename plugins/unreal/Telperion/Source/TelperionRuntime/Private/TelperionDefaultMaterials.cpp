@@ -1382,6 +1382,9 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
 
     auto* LeafWorldPosExpr = AddExpr<UMaterialExpressionWorldPosition>(Mat);
     LeafWorldPosExpr->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
+    // Where the posed blade stands, for a normal made from its own axis.
+    auto* PosedWorldPosExpr = AddExpr<UMaterialExpressionWorldPosition>(Mat);
+    PosedWorldPosExpr->WorldPositionShaderOffset = WPT_CameraRelative;
 
     auto* FoliagePbr = AddExpr<UMaterialExpressionCustom>(Mat);
     FoliagePbr->Description = TEXT("TelperionUnifiedPathBFoliagePBR");
@@ -1401,7 +1404,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "bool front = toward || (isLeaf && frame.w >= 1024.0);\n"
         "// Such a blade is shaded as the round parts it stands for.\n"
         "if (isLeaf && leaf_is_blade(frame)) {\n"
-        "    geomN = leaf_round_normal(geomN, LeafView, UV0.y, ddx(LeafWorldPos), ddy(LeafWorldPos), ddx(UV0), ddy(UV0));\n"
+        "    geomN = leaf_round_normal(geomN, LeafView, UV0.y, ddx(PosedWorldPos), ddy(PosedWorldPos), ddx(UV0), ddy(UV0));\n"
         "}\n"
         "float WitheredFlag = AxisSeed < 0 ? 1.0 : 0.0;\n"
         "float tint = flower || AxisSeed < 0 ? 0 : leaf_tint(Phase, SkyVisibility, 2*AxisSeed-1);\n"
@@ -1531,6 +1534,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("MeshLocalPos"), FoliageMeshLocalPosInterp, 0);
     AddCustomIn(FoliagePbr, TEXT("PosedNormalWS"), PosedNormalInterp, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafWorldPos"), LeafWorldPosExpr, 0);
+    AddCustomIn(FoliagePbr, TEXT("PosedWorldPos"), PosedWorldPosExpr, 0);
     AddCustomIn(FoliagePbr, TEXT("LimbId"), CustomLimbId, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafPivot"), CustomLeafPivot, 0);
     AddCustomIn(FoliagePbr, TEXT("InstRand"), InstRand, 0);
