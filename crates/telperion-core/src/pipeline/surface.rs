@@ -4,6 +4,7 @@
 //! its helpers sit behind the `geometry` feature, so a plan-only build of the
 //! crate carries no sweep.
 use crate::{math::Vec3, Error, Result};
+mod ages;
 #[cfg(feature = "geometry")]
 mod angular;
 #[cfg(feature = "geometry")]
@@ -44,6 +45,7 @@ pub use shoulders::CambialSite;
 #[cfg(feature = "geometry")]
 mod stool;
 use crate::catalogue::{bounded, input, value, Blend, Bounds as Rail, Site};
+pub use ages::BarkAges;
 #[cfg(feature = "geometry")]
 pub(crate) use attachment::AttachmentSurface;
 #[cfg(feature = "geometry")]
@@ -308,6 +310,9 @@ pub struct SurfaceChunk {
     /// Per-vertex quantized volumetric sky visibility (`0..=255`, `0` = deep
     /// sheltered interior, `255` = open sky). Empty when unpopulated (treated as `255`).
     pub sky_visibility: Vec<u8>,
+    /// Two unorm8 a vertex: its share of mature bark and of young shoot
+    /// (`BarkAges::codes`). Empty unless `Request::bark_ages` asked for them.
+    pub ages: Vec<u8>,
     pub indices: Vec<u16>,
 }
 #[derive(Debug, Default, Clone, PartialEq)]
