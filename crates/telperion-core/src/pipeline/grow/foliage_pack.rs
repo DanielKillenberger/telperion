@@ -40,6 +40,7 @@ impl Default for SprayAxis {
     }
 }
 
+#[cfg(feature = "geometry")]
 impl SprayAxis {
     pub(crate) fn new(
         length: f64,
