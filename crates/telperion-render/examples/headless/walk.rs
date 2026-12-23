@@ -12,7 +12,7 @@ pub const FPS: u32 = 24;
 
 pub const USAGE: &str = "usage: headless --preset <id> --seed <n> --out <png> [--size WxH] \
                          [--view whole|bare|leaf|clay] [--level <n>] [--time <seconds>] [--beside <preset>] [--timing <json>] [--orbit] \
-                         [--scene <json>] [--camera <json>] [--no-figure] [--to <preset>] \
+                         [--scene <json>] [--camera <json>] [--no-figure] [--figure-at <metres>] [--to <preset>] \
                          [--frames <n>] [--walk <seconds>] [--hold <seconds>] [--sweep <degrees>] \
                          [--family <json>] [--to-family <json>]";
 
@@ -46,6 +46,10 @@ pub struct Arguments {
     /// Whether the room keeps its scale figure. A still that imitates a
     /// photograph leaves it out.
     pub figure: bool,
+    /// Metres from the stem's axis to the scale figure, square to the view so
+    /// it stands at the trunk's own depth. None stands it outside the crown,
+    /// where a close view of the trunk cannot hold it.
+    pub figure_at: Option<f64>,
     /// Whether the timing session turns the camera once around the hero pose
     /// instead of holding it still. The still beside it is always the hero
     /// pose: the orbit is what is measured, not what is judged.
@@ -156,7 +160,7 @@ pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Arguments, Strin
     let (mut preset, mut seed, mut out, mut size) = (None, None, None, (1024u32, 1024u32));
     let (mut view, mut level, mut timing) = (View::default(), None, None);
     let mut scene = SceneRow::default();
-    let (mut shot, mut figure) = (None, true);
+    let (mut shot, mut figure, mut figure_at) = (None, true, None);
     let (mut orbit, mut to, mut frames) = (false, None, None);
     let (mut walk, mut hold, mut sweep) = (None, None, None);
     let mut family = None;
@@ -216,6 +220,12 @@ pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Arguments, Strin
                 shot = Some(Shot::parse(&raw).map_err(|error| error.to_string())?);
             }
             "--no-figure" => figure = false,
+            "--figure-at" => {
+                let raw = value()?;
+                figure_at = Some(number("--figure-at", &raw, "metres above zero", |v| {
+                    v > 0.0
+                })?);
+            }
             "--orbit" => orbit = true,
             "--size" => {
                 let raw = value()?;
@@ -295,6 +305,7 @@ pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Arguments, Strin
         scene,
         shot,
         figure,
+        figure_at,
         orbit,
         to,
         schedule,

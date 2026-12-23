@@ -15,7 +15,7 @@ use telperion_core::{
 };
 use telperion_render::{
     hero_pose, measure, measure_orbit, render, shot_pose, walk_pose, write_png, Camera, Frame, Gpu,
-    Level, Renderer, GROUND_REACH, STILL_FORMAT,
+    Level, Placement, Renderer, GROUND_REACH, STILL_FORMAT,
 };
 
 use walk::{Arguments, Schedule, FPS};
@@ -59,6 +59,10 @@ fn run() -> Result<(), String> {
     renderer.set_view(arguments.view);
     renderer.set_scene(arguments.scene);
     renderer.set_figure(arguments.figure);
+    if let Some(metres) = arguments.figure_at {
+        let view = arguments.shot.unwrap_or_default().azimuth;
+        renderer.place_figure(Placement::at(view + 90.0, metres, view));
+    }
 
     renderer.set_time(arguments.seconds);
     if let Some(id) = &arguments.beside {
