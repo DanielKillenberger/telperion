@@ -26,3 +26,7 @@ Doing: drawing the library cards for the screening. What hindered: Node 26 no lo
 ## 23 Dec 2026, sizes given as a lower bound
 
 Doing: judging batch 1. What hindered: the Royal Horticultural Society writes "wider than 8 metres" for every large tree and the numbers rule read 8 m as the upper end. Cost: 10 minutes and a second look at one species. Removed: `least` in `refs.py`.
+
+## 23 Dec 2026, instructions unread again
+
+Doing: screening batches 2 to 6 and searching photographs. What hindered: three instructions of the parent chat waited 23, 90 and 85 minutes, among them the new first priority and a wrong measure; `execution_inbox` returns 70 KB, so I had stopped calling it. Cost: about 25 minutes of work in the wrong order. What would have removed it: a short note in the child's next tool result that an instruction waits. Until then: `execution_get` on the session's own delegation at every step, which is small.
