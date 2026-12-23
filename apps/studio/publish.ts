@@ -86,7 +86,10 @@ async function post(params: GrowerParams, fields: Fields, token: string, signal:
     throw new Refused("Publishing is offline.", 0);
   });
   if (!response.headers.get("content-type")?.includes("application/json")) throw new Refused("Publishing is offline.", 0);
-  const result = await response.json();
+  const result = await response.json().catch(error => {
+    if (signal.aborted) throw error;
+    throw new Refused("Publishing is offline.", 0);
+  });
   if (!response.ok) throw new Refused(result.error, response.status, Number(response.headers.get("Retry-After")) || 0);
   announce();
   const origin = options.origin ?? (typeof location !== "undefined" ? location.origin : "https://telperion.test");

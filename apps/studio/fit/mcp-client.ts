@@ -103,6 +103,7 @@ const HINTS: Record<string, string> = {
   "two-trees": "Studio is showing the Two Trees in place of the tree being fitted. Ask the user to press Back to Studio, then try again.",
   "studio-hidden": "The Studio tab is in the background, where the browser pauses its drawing. Ask the user to keep Tree Studio visible, for example beside this chat, then try again.",
   "capture-blank": "The captured frame was empty; keep Tree Studio visible in the foreground and retry capture_view only.",
+  "unchanged": "Change its parameters with apply_patch, then publish again.",
   "not-ready": "Set the missing names with set_tree_metadata and cite guarded rows with add_research, then publish again.",
 };
 

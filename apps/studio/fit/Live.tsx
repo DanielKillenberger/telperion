@@ -45,6 +45,10 @@ export interface Studio {
   /** Whether the Two Trees hold the canvas. */
   occupied: boolean;
   openPublish(): void;
+  /** Says whether an AI client's session is open. */
+  live(open: boolean): void;
+  /** The library address of the tree this one started from, or nothing. */
+  link: string;
 }
 
 const frames = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
@@ -127,6 +131,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       setDraft: draft => props.current.studio.draft.set(draft),
       get human() { return props.current.studio.human; },
       openPublish: () => props.current.studio.openPublish(),
+      link: () => props.current.studio.link,
       send: fields => lifecycle.current!.run(signal =>
         publish(props.current.fit.tools.params(), fields, "", signal),
       ),
@@ -135,6 +140,8 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       occupied: () => props.current.studio.occupied,
     };
   });
+  const { live } = studio, session = !!created;
+  useEffect(() => live(session), [live, session]);
   useEffect(() => () => {
     lifecycle.current?.cancel();
     link.current?.close();

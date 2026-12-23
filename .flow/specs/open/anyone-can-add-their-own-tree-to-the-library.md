@@ -38,7 +38,8 @@ Somebody who has made a tree they like, by hand in the Studio or by talking to t
 - The way in is called "Add to library" everywhere, and the form says "Everyone can see it at once, and you cannot take it back yourself." (host, 23 Dec 2026).
 - A maker cannot take a tree back; only the owner deletes (owner, 23 Dec 2026: "No, keep it as it is: only I can delete"). The form says so above its button.
 - One portrait for every card (host, 23 Dec 2026): a visitor's tree is drawn by the same painter as the built-in and seeded ones, off the page, without the ground. This replaces the live canvas picture of `webgpu-library-thumbnails`. The stored picture stays opaque, so the server's check of it is unchanged; the card has the picture's own colour, and no square shows (builder, 23 Dec 2026).
-- An untouched built-in or library tree is not offered; the form says whose it is and leads to Sculpt (host, 23 Dec 2026).
+- An untouched built-in or library tree is not offered; the form says whose it is and leads to Sculpt (host, 23 Dec 2026). Its age and its seed alone do not make it another tree; an AI client is refused in the same words (builder, 23 Dec 2026).
+- A tree that was pruned, grew around obstacles or is shown at an earlier year is not offered as it stands, because the library keeps only its parameters. The form says so and offers the way back to the open-sky tree (builder, 23 Dec 2026).
 - The licence default is CC BY 4.0: anyone may use the tree and must name its maker (builder, 23 Dec 2026).
 
 ## Open Questions

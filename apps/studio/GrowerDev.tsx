@@ -58,7 +58,8 @@ import { isOpen, OPEN_SKY } from "@telperion/render/environment";
 import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck } from "./HumanCheck";
-import { LibraryCard, LibraryDialog, type LibraryMode } from "./Library";
+import { unchanged } from "./add-tree";
+import { LibraryCard, LibraryDialog, type Hold, type LibraryMode } from "./Library";
 import { libraryTree, sourceTree } from "./trees";
 import { focusCarving, plantedTree, portraitFor, remoteKey, showCarving, type RemoteTree } from "./planted-tree";
 import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
@@ -631,6 +632,8 @@ export function GrowerDev() {
   const [library, setLibrary] = useState<LibraryMode | null>(null);
   const closeLibrary = useCallback(() => setLibrary(null), []);
   const [publishAsk, setPublishAsk] = useState(0);
+  const [live, setLive] = useState(false);
+  const fitting = live || !!fit.session;
 
   /* The renderer's own numbers, four times a second. They belong to
      frames rather than to trees the panel asked for - the drawn
@@ -743,8 +746,8 @@ export function GrowerDev() {
     .filter(c => changed(c, params.family, params.preset)).length, [params, exploring]);
   const tree = useMemo(() => exploring ? "Tree-Space Blend" : giftId ? gift?.name ?? "Gift tree"
     : params.library?.name ?? sourceTree(params)?.name, [params, exploring, giftId, gift]) ?? look.opened?.name ?? "Custom tree";
-  // A tree whose shape was changed, blended or named in a draft is the person's own.
-  const own = exploring || count > 0 || !!draft.draft.common_name.trim();
+  // A tree whose shape was changed or blended is the person's own.
+  const own = exploring ? !!explorer.params : count > 0;
   const cycle = useMemo(() => two.shown && cycleOf(presetOf(two.shown[0]), presetOf(two.shown[1])), [two.shown]);
   const draftName = exploring || giftId ? "" : draft.draft.common_name.trim();
   const subject = exploring ? JSON.stringify(explorer.ids)
@@ -1053,6 +1056,16 @@ export function GrowerDev() {
     applyLook(next);
     setLinkError(null);
   };
+  const origin = remoteId && edited.library ? new URL("/?tree=" + remoteId, window.location.origin).href : "";
+  const sculpt = () => { setLibrary(null); selectTab("Sculpt"); setOpen(true); };
+  /* The library keeps the tree its parameters grow at its age under the open
+     sky, so any other tree on the canvas is not offered as if it were that one. */
+  const plain = exploring ? null : unchanged(params);
+  const hold: Hold | null = exploring && !explorer.params ? { say: "Your blend is not ready yet. Close this, wait until it stands, then add it." }
+    : plain ? { say: plain, act: "Change its shape", run: sculpt }
+    : isolated || env.grown === "" ? null
+    : env.open ? { say: `You are looking at an earlier year of your tree. The library keeps it at ${age} years.`, act: `Go to ${age} years`, run: env.home }
+    : { say: "Your tree is pruned or grew around obstacles. The library keeps a tree as it grows under the open sky, without them.", act: "Remove cuts and obstacles", run: env.clear };
   const issue = !ready && webGpuIssue(buildError);
   const linkAlerts = <>
     {route.mode === "tree" && route.giftId && <meta name="robots" content="noindex, nofollow" />}
@@ -1181,15 +1194,14 @@ export function GrowerDev() {
       busyReason={exportBusyReason}
     />
     <LibraryDialog mode={library} open={setLibrary} close={closeLibrary} params={params} citations={fit.citations} draft={draft}
-      ask={publishAsk} blend={exploring ? explorer.names : null} plain={!own}
-      link={remoteId && params.library ? new URL("/?tree=" + remoteId, window.location.origin).href : ""}
-      sculpt={() => { setLibrary(null); selectTab("Sculpt"); setOpen(true); }}
+      ask={publishAsk} blend={exploring ? explorer.names : null} hold={hold} link={origin}
+      session={fitting} make={own ? () => setLibrary("add") : sculpt}
       select={(next, id) => {
         showLibraryTree(next, next.library ? id : null);
         if (mobile) setOpen(false);
       }}
       keep={(next, id) => {
-        if (fit.session) return;
+        if (fitting) return;
         if (exploring) setTab("Trees");
         showLibraryTree(next, id);
       }}/>
@@ -1203,7 +1215,9 @@ export function GrowerDev() {
       <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit} studio={{
         view, setView, stage: () => stageRef.current, scene: () => stageRef.current?.scene() ?? null, setScene: applyScene,
         draft, human: humanCheck, occupied: two.asked !== null,
-        openPublish: () => { setPublishAsk(n => n + 1); setLibrary("add"); },
+        link: origin, live: setLive,
+        // The AI's tree is the one to add, so a blend makes room for it.
+        openPublish: () => { if (exploring) selectTab("AI Fit"); setPublishAsk(n => n + 1); setLibrary("add"); },
       }}/></div>
       <div className="scroll" key={tab} hidden={tab === "AI Fit"}>
         {tab === "Trees" && <Trees state={look} params={params} apply={next => {

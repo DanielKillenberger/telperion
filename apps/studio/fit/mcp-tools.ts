@@ -8,6 +8,7 @@ import type { Orbit } from "@telperion/render/orbit";
 import { normalizeAge, SEED_MAX, type GrowerParams } from "@telperion/render/params";
 import type { LiveTool } from "../../../workers/mcp/src/protocol";
 import { listPresets } from "../../../workers/mcp/src/catalogue";
+import { origin, remember, unchanged } from "../add-tree";
 import { payload, type Fields } from "../publish";
 import { sourceTree } from "../trees";
 import { aim, pose } from "./camera";
@@ -44,6 +45,8 @@ export interface Host {
   human: boolean;
   /** Opens Studio's Add to library form, filled from the draft. */
   openPublish(): void;
+  /** The library address of the tree this one started from, or nothing. */
+  link(): string;
   send(fields: Fields): Promise<{ id: string; url: string }>;
   /** Whether a publication, from the dialog or a tool, is being posted. */
   busy(): boolean;
@@ -128,7 +131,8 @@ export function metrics(host: Host) {
 function readiness(host: Host) {
   const draft = host.draft();
   const gaps = missing(host.tools.params(), draft, citationsOf(host));
-  return { ready: !gaps.length, missing_fields: gaps, human_check: host.human, ...(draft.published && { published: draft.published }) };
+  const same = unchanged(host.tools.params());
+  return { ready: !gaps.length && !same, missing_fields: gaps, ...(same && { unchanged: same }), human_check: host.human, ...(draft.published && { published: draft.published }) };
 }
 
 function timeline(steps: Step[]) {
@@ -243,6 +247,9 @@ function scene(host: Host, args: Record<string, unknown>) {
   try { host.setScene(row); } catch (error) { throw Error("bad-scene · " + (error as Error).message); }
 }
 
+/** The entry this draft makes, as the Add to library form fills it. */
+const entry = (host: Host, draft: Draft) => fields(draft, citationsOf(host), origin(host.tools.params(), null, host.link()));
+
 const NAMES = ["common_name", "scientific_name", "tags", "author", "licence"];
 
 async function publish(host: Host, args: Record<string, unknown>) {
@@ -256,8 +263,10 @@ async function publish(host: Host, args: Record<string, unknown>) {
   if (notes !== undefined || sources !== undefined) draft = addResearch(draft, { notes, sources });
   host.setDraft(draft);
   const params = host.tools.params();
+  const same = unchanged(params);
+  if (same) throw Error("unchanged · " + same);
   const gaps = missing(params, draft, citationsOf(host));
-  const filled = fields(draft, citationsOf(host));
+  const filled = entry(host, draft);
   const { common_name, scientific_name, author, licence, tags } = filled;
   const payload_summary = {
     common_name, scientific_name, author, licence, tags,
@@ -287,6 +296,7 @@ async function publish(host: Host, args: Record<string, unknown>) {
   if (params !== steps[head].params || !stats) throw Error("pending · Wait for the tree to finish growing");
   try {
     const published = await host.send(filled);
+    remember(filled);
     host.setDraft({ ...host.draft(), published });
     return { status: "published", ...published };
   } catch (error) {
@@ -367,7 +377,7 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
       return { result: { view: host.view(), camera: pose(host.camera()), step: tools.head(), metrics: metrics(host) }, image: true };
     case "get_publish_payload": {
       const draft = host.draft();
-      const preview = payload(tools.params(), fields(draft, citationsOf(host)), { buildMs: host.live().stats?.buildMs ?? 0 }, false);
+      const preview = payload(tools.params(), entry(host, draft), { buildMs: host.live().stats?.buildMs ?? 0 }, false);
       return { result: { ...readiness(host), payload: preview, note: "The portrait and buildMs are made when the tree is published." } };
     }
     case "publish_to_library": return { result: await publish(host, args) };

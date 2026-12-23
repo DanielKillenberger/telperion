@@ -64,6 +64,11 @@ async function walk(kind) {
   // The human check, where the build has one, hands over its token within moments.
   const checked = () => page.waitForTimeout(3500);
   const post = answer => page.route("**/api/trees", route => route.request().method() === "POST" ? route.fulfill(answer) : route.fallback());
+  const reshape = async () => {
+    await click("Change its shape");
+    assert.equal(await page.locator(".tabs").getByRole("button", { name: "Sculpt" }).getAttribute("aria-pressed"), "true");
+    await page.locator("aside input[type=range]").nth(1).fill("0.9");
+  };
   await page.goto(url.href);
   await stands(page);
 
@@ -75,10 +80,9 @@ async function walk(kind) {
   await shot("untouched", false);
   await click("Add to library");
   await page.getByText("This is our European beech as it comes").waitFor();
+  assert.equal(await dialog.locator("form").count(), 0, "an untouched tree cannot be added under another name");
   await shot("untouched-form");
-  await click("Change its shape");
-  assert.equal(await page.locator(".tabs").getByRole("button", { name: "Sculpt" }).getAttribute("aria-pressed"), "true");
-  await page.locator("aside input[type=range]").nth(1).fill("0.9");
+  await reshape();
   await page.waitForTimeout(600);
   await stands(page);
   await page.getByText(phone ? /changed · 40 years/ : "European beech, changed").first().waitFor();
@@ -98,10 +102,26 @@ async function walk(kind) {
     }), [], `the bar at ${width}`);
   }
 
+  // The library keeps the tree alone, so one grown beside a wall is not passed off as it.
+  if (!phone) {
+    await page.locator(".tabs").getByRole("button", { name: "Scene", exact: true }).click();
+    await click("Obstacles & Pruning");
+    await click("Wall");
+    await click("Place beside the tree");
+    await page.waitForTimeout(600);
+    await stands(page);
+    await click("Add to library");
+    await dialog.getByText("grew around obstacles").waitFor();
+    await shot("walled");
+    await click("Remove cuts and obstacles");
+    await field("Name of your tree").waitFor();
+    await click("Close");
+    await stands(page);
+  }
+
   // What is missing is said beside its field.
   await click("Add to library");
   await dialog.getByRole("img", { name: "Your tree" }).waitFor({ timeout: 60_000 });
-  assert.equal(await dialog.locator(".plain").count(), 0);
   assert.equal(await field("Licence").inputValue(), "CC BY 4.0");
   await shot("form");
   await add.click();
@@ -192,6 +212,9 @@ async function walk(kind) {
   await stands(page);
   if (phone) await click("Menu");
   await click("Add to library");
+  await reshape();
+  if (phone) await click("Close Edit");
+  await click("Add to library");
   assert.deepEqual([await field("Your name").inputValue(), await field("Licence").inputValue(), await field("Name of your tree").inputValue()], ["Mira", "CC BY 4.0", ""]);
   await click("Close");
 
@@ -244,10 +267,19 @@ async function talk() {
   const call = async (name, args = {}) => {
     const response = await fetch(relay, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { session_code: code, ...args } } }) });
-    return JSON.parse((await response.json()).result.content.find(part => part.type === "text").text);
+    const { isError, content } = (await response.json()).result, { text } = content.find(part => part.type === "text");
+    return isError ? text : JSON.parse(text);
   };
   const name = `Storm beech ${Date.now()}`;
   await call("set_tree_metadata", { common_name: name, author: "Mira" });
+  const refused = await call("publish_to_library");
+  assert.match(String(refused), /our European beech as it comes.*apply_patch/);
+  await call("apply_patch", { set: { "/traits/form/shootMaxM": 0.5 }, note: "shorter shoots" });
+  await call("capture_view");
+  const { payload } = await call("get_publish_payload");
+  assert.equal(payload.scientific_name, "Fagus sylvatica");
+  // A blend on the canvas makes room: the form holds the AI's tree, never the blend under its name.
+  await page.locator(".tabs").getByRole("button", { name: "Blend", exact: true }).click();
   const reply = await call("publish_to_library", { confirm: true });
   console.log("AI reads:", reply.message);
   assert.equal(reply.status, "awaiting_user_confirmation", "this build has no human check");
@@ -258,7 +290,11 @@ async function talk() {
   await shot("ai-form");
   await dialog.getByRole("button", { name: "Add to library", exact: true }).click();
   await dialog.getByText("Your tree is in the library.").waitFor({ timeout: 60_000 });
-  const { publish } = await call("get_studio_state");
+  const { publish, metadata } = await call("get_studio_state");
+  assert.equal(metadata.common_name, name, "the tree the AI works on keeps its name");
+  const stored = await (await fetch(url.origin + "/api/trees/" + new URL(publish.published.url).searchParams.get("tree"))).json();
+  assert.deepEqual([stored.scientific_name, stored.tags_json, stored.provenance_json], [payload.scientific_name, payload.tags, payload.provenance],
+    "the library holds what the preview showed");
   assert(publish.published.url.startsWith(url.origin + "/?tree="));
   assert.deepEqual(errors, []);
   await context.close();

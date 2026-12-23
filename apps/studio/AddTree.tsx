@@ -52,14 +52,11 @@ function Field({ label, at, hint, trouble, children }: {
 
 /** The three things the library needs, the rest folded away, and one button.
  *  `typed` outlives the form, so closing it loses nothing. */
-export function AddTree({ params, known, typed, type, plain, sculpt, lock, added }: {
+export function AddTree({ params, known, typed, type, lock, added }: {
   params: GrowerParams;
   known: Fields;
   typed: Partial<Typed>;
   type(next: Partial<Typed>): void;
-  /** What to say of a tree nobody has changed yet. */
-  plain: string | null;
-  sculpt(): void;
   lock(pending: boolean): void;
   added(published: { id: string; url: string }, fields: Fields): void;
 }) {
@@ -127,8 +124,6 @@ export function AddTree({ params, known, typed, type, plain, sculpt, lock, added
   const licences = now.licence in LICENCES ? Object.keys(LICENCES) : [now.licence, ...Object.keys(LICENCES)];
   const summary = [now.species, now.tags].filter(Boolean).join(" · ");
   return <form className="add-tree" ref={form} onSubmit={send} noValidate>
-    {plain && <p className="plain">{plain}{" "}
-      <button type="button" onClick={sculpt}>Change its shape</button></p>}
     <div className="picture">{picture.url ? <img src={picture.url} alt="Your tree"/> : "Drawing…"}</div>
     <Field label="Name of your tree" at="name" trouble={wrong}>{aria =>
       <input {...aria} {...write("name")} maxLength={80} placeholder="e.g. Crooked garden birch" autoComplete="off"/>}</Field>

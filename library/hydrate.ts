@@ -124,10 +124,10 @@ export function hydrate<T extends Family>(family: T): T {
   if (material.fruitGreen === undefined) material.fruitGreen = 0.06;
   if (material.fruitBlue === undefined) material.fruitBlue = 0.02;
   if (material.fruitRoughness === undefined) material.fruitRoughness = 0.45;
-  material.innerBarkRed ??= 0;
-  material.innerBarkGreen ??= 0;
-  material.innerBarkBlue ??= 0;
-  material.innerBarkExposure ??= 0;
+  if (material.innerBarkRed === undefined) material.innerBarkRed = 0;
+  if (material.innerBarkGreen === undefined) material.innerBarkGreen = 0;
+  if (material.innerBarkBlue === undefined) material.innerBarkBlue = 0;
+  if (material.innerBarkExposure === undefined) material.innerBarkExposure = 0;
   if (surface.cambialFluting === undefined) surface.cambialFluting = 0;
   if (surface.spiralGrain === undefined) surface.spiralGrain = 0;
   if (material.leafFormVariation === undefined) material.leafFormVariation = 0;

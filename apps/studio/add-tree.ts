@@ -1,4 +1,5 @@
 import { PRESETS } from "telperion";
+import { changed, controls } from "@telperion/render/panel";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Draft } from "./fit/draft";
 import { Refused } from "./publish";
@@ -38,6 +39,15 @@ export function origin(params: GrowerParams, blend: string[] | null, link: strin
   if (!base) return { scientific_name: "", tags: [], notes: "", sources: [] };
   // A real species' note is its scientific name, two words; a legend's is not.
   return { scientific_name: /^[A-Z][a-z]+ (× )?[a-z]+$/.test(base.note) ? base.note : "", tags: [base.id], notes: `Started from ${base.name}.`, sources: [] };
+}
+
+/** What to say of a built-in or library tree nobody has changed yet: it is not offered again. */
+export function unchanged(params: GrowerParams) {
+  if (controls(params.preset).some(group => group.controls.some(c => changed(c, params.family, params.preset)))) return null;
+  const { library } = params;
+  if (library) return `“${library.name}” by ${library.author} is in the library already. Change its shape and it becomes a tree of its own.`;
+  const name = sourceTree(params)?.name;
+  return name ? `This is our ${name} as it comes. Change its shape and it becomes yours.` : null;
 }
 
 export type Place = "name" | "author" | "licence" | "species" | "tags" | "notes" | "sources" | "human" | "send";

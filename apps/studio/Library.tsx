@@ -8,7 +8,7 @@ import { Icon } from "./Dock";
 import { EMPTY, fields, type DraftState } from "./fit/draft";
 import { append, merge, newer, newest, OVERLAP_MS, retry, watch, type Card } from "./library-live";
 import type { Fields } from "./publish";
-import { libraryTree, sourceTree } from "./trees";
+import { libraryTree } from "./trees";
 import { Portrait } from "./Portrait";
 import "./library.css";
 
@@ -209,19 +209,14 @@ export function LibraryCard({ params, open, add }: { params: GrowerParams; open(
 
 export type LibraryMode = "browse" | "add";
 
-/** What the form says of a tree nobody has changed yet. */
-function unchanged(params: GrowerParams) {
-  const { library } = params;
-  if (library) return `“${library.name}” by ${library.author} is in the library already. Change its shape and it becomes a tree of its own.`;
-  const name = sourceTree(params)?.name;
-  return name ? `This is our ${name} as it comes. Change its shape and it becomes yours.` : null;
-}
+/** Why the tree on the canvas cannot be added as it stands, and the way on. */
+export interface Hold { say: string; act?: string; run?(): void }
 
 /** The library over the Studio: its shelf, or the form that adds this tree to
     it. `citations` are the sources the Fit timeline holds for the rows its
     current step moved, published with the tree as its row citations. `ask`
     counts an AI client's requests for the form, which starts it afresh. */
-export function LibraryDialog({ mode, open, close, params, citations, draft, ask, blend, plain, link, sculpt, select, keep }: {
+export function LibraryDialog({ mode, open, close, params, citations, draft, ask, blend, hold, link, session, make, select, keep }: {
   mode: LibraryMode | null;
   open(mode: LibraryMode): void;
   close(): void;
@@ -231,11 +226,13 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
   ask: number;
   /** The species of the blend on the canvas. */
   blend: string[] | null;
-  /** Whether the tree on the canvas is a built-in or a library tree as it came. */
-  plain: boolean;
+  hold: Hold | null;
   /** The library address of the tree this one started from. */
   link: string;
-  sculpt(): void;
+  /** Whether an AI client or a fit still works on the draft's tree. */
+  session: boolean;
+  /** Where the last tile leads. */
+  make(): void;
   select(params: GrowerParams, id: string): void;
   /** The tree on the canvas is the library's now, under this name. */
   keep(params: GrowerParams, id: string): void;
@@ -244,6 +241,7 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
   const [locked, lock] = useState(false);
   const [typed, type] = useState<Partial<Typed>>({});
   const [added, setAdded] = useState("");
+  const [mine, setMine] = useState(draft.draft.published?.id);
   useEffect(() => {
     const at = dialog.current!;
     if (mode && !at.open) at.showModal();
@@ -264,29 +262,36 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
     const now = given.published;
     if (now?.id === last.current) return;
     last.current = now?.id;
+    setMine(now?.id);
     if (now && mode === "add") { setAdded(now.url); open("browse"); }
   }, [given.published, mode, open]);
 
-  const filled = fields(given, citations);
-  const from = origin(params, blend, link);
-  const known: Fields = { ...filled, scientific_name: filled.scientific_name || from.scientific_name,
-    tags: filled.tags.length ? filled.tags : from.tags, notes: filled.notes || from.notes,
-    sources: filled.sources.length ? filled.sources : from.sources };
+  // The draft is the fitted tree's; a blend has its own name and no research yet.
+  const known = blend ? fields({ ...EMPTY, ...maker() }, {}, origin(params, blend, link)) : fields(given, citations, origin(params, null, link));
   const title = mode === "add" ? "Add your tree to the library" : "Community Library";
   return <dialog className={mode === "browse" ? "library wide" : "library"} ref={dialog} aria-label={title}
     onCancel={event => { if (locked) event.preventDefault(); }} onClose={close}>
     <div className="line"><h2>{title}</h2><button disabled={locked} onClick={() => dialog.current!.close()}>Close</button></div>
     {mode === "browse" && <>
       {added && <Added url={added}/>}
-      <Browser mine={given.published?.id} select={(next, id) => { close(); select(next, id); }}
-        make={() => plain ? sculpt() : open("add")}/>
+      <Browser mine={mine} select={(next, id) => { close(); select(next, id); }}
+        make={make}/>
     </>}
-    {mode === "add" && <AddTree key={ask} params={params} known={known} typed={typed} type={type}
-      plain={plain ? unchanged(params) : null} sculpt={sculpt}
-      lock={lock} added={(published, { common_name, author, licence, notes, sources, citations }) => {
+    {mode === "add" && hold && <>
+      <p className="plain" role="status">{hold.say}</p>
+      {hold.run && <button className="accent" onClick={hold.run}>{hold.act}</button>}
+    </>}
+    {mode === "add" && !hold && <AddTree key={ask} params={params} known={known} typed={typed} type={type}
+      lock={lock} added={(published, sent) => {
+        const { common_name, author, licence, notes, sources, citations } = sent;
         type({});
-        // The names belong to the tree that has them; the next one starts with only its maker.
-        draft.set({ ...EMPTY, ...maker(), published });
+        setMine(published.id);
+        setAdded(published.url);
+        open("browse");
+        // The names belong to the tree that has them. The next one starts with only its
+        // maker, and a tree still being fitted keeps what it was added with.
+        if (!session) draft.set({ ...EMPTY, ...maker(), published });
+        else if (!blend) draft.set({ ...sent, published });
         keep({ ...params, preset: structuredClone(params.family), library: { name: common_name, author, licence, provenance: { notes, sources, citations } } }, published.id);
       }}/>}
   </dialog>;

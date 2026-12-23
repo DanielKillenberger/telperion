@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { publish, publishing } from "../publish";
 import { createPublishLifecycle, pill } from "./Live";
 import { answer, connect, encode, mcpUrl, prompt, type Open, type Status } from "./mcp-client";
+import { run } from "./mcp-tools";
 import { fakeStudio } from "./testing";
 import type { Call, Created } from "../../../workers/mcp/src/protocol";
 
@@ -232,6 +233,7 @@ describe("MCP client", () => {
 
   it("aborts an in-flight publish on unexpected offline disconnect, prevents upload, and releases the lock (S6)", async () => {
     const { host } = fakeStudio();
+    await run(host, "apply_patch", { set: { [path]: 1 }, note: "shape" });
     const { open, wire } = wired();
     const lifecycle = createPublishLifecycle();
     const statuses: Status[] = [];

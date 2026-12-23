@@ -80,7 +80,7 @@ export function giftHost(stage: Stage, gift: GiftState) {
     setScene: patch => stage.renderer.setScene(JSON.stringify({ ...host.scene(), ...patch })),
     open: async id => preset(id, params().seed), community: async () => [],
     draft: () => EMPTY, setDraft: refused, openPublish: refused, send: refused,
-    human: false, busy: () => false, occupied: () => false, visible: () => !document.hidden,
+    link: () => "", human: false, busy: () => false, occupied: () => false, visible: () => !document.hidden,
   };
   return {
     host,

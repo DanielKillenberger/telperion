@@ -3,7 +3,7 @@ import { presetById } from "telperion";
 import { presetToParams } from "@telperion/render/family";
 import { provenance, submission } from "../../library/schema";
 import { data } from "../../tests/fixtures/library-env";
-import { LICENCE, LICENCES, maker, origin, remember, trouble } from "./add-tree";
+import { LICENCE, LICENCES, maker, origin, remember, trouble, unchanged } from "./add-tree";
 import { publish, Refused } from "./publish";
 
 const beech = presetToParams(presetById("european-beech"));
@@ -60,6 +60,15 @@ describe("adding a tree", () => {
     expect(provenance({ notes, sources, citations: {} })).toMatchObject({ notes: "Started from Copper oak by Alba (CC0 1.0).", sources: [link] });
   });
 
+  it("offers a tree once its shape has changed", () => {
+    expect(unchanged(beech)).toContain("our European beech as it comes");
+    const library = { name: "Copper oak", author: "Alba", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} } };
+    expect(unchanged({ ...beech, library })).toContain("“Copper oak” by Alba is in the library already");
+    const family = structuredClone(beech.family);
+    family.traits.form.shootMaxM += 0.1;
+    expect(unchanged({ ...beech, family })).toBeNull();
+  });
+
   it("carries the library's status and wait out of a refused post", async () => {
     const send = vi.fn().mockResolvedValue(Response.json({ error: "Too many" }, { status: 429, headers: { "Retry-After": "120" } }));
     const job = vi.fn().mockResolvedValue({ blob: new Blob(["x"], { type: "image/webp" }), buildMs: 1 });
@@ -67,6 +76,10 @@ describe("adding a tree", () => {
     const add = () => publish(beech, fields, "token", new AbortController().signal, { send, job });
     await expect(add()).rejects.toMatchObject({ status: 429, retry: 120 });
     send.mockRejectedValue(TypeError("fetch failed"));
+    await expect(add()).rejects.toMatchObject({ status: 0 });
+    // The headers came, the answer did not.
+    const cut = new ReadableStream({ start: at => at.error(TypeError("network error")) });
+    send.mockResolvedValue(new Response(cut, { headers: { "Content-Type": "application/json" } }));
     await expect(add()).rejects.toMatchObject({ status: 0 });
   });
 });

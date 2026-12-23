@@ -88,6 +88,12 @@ describe("hydrate", () => {
     expect(opened.material.innerBarkExposure).toBe(0);
   });
 
+  it("answers for a missing inner bark row, never for a broken one", () => {
+    const broken = structuredClone(saved.rosemary) as unknown as typeof family;
+    Object.assign(broken.material, { innerBarkRed: null });
+    expect(() => validateFamily(hydrate(broken))).toThrow(/innerBarkRed/);
+  });
+
   it("shows an older tree in full leaf at the point of flowering it was saved at", () => {
     for (const [opens, lasts, advance] of [[0.3, 0.1, undefined], [0.8, 0.3, 0.55], [0, 1, 1]] as const) {
       const older = structuredClone(saved.telperion) as unknown as typeof family;
