@@ -20,3 +20,21 @@ against `/traits/wood/workingStressMpa`), so there is no growth row for it.
 - Photographs, Wikimedia Commons: whole "Mogwase…03.jpg" (Ymblanter, CC BY-SA 4.0); crown edge "Vachellia tortilis …
   (44910726164).jpg" (Dinesh Valke, CC BY-SA 2.0); trunk "1501200713075 Acacia tortilis.jpg" (Bjoertvedt, CC BY-SA 3.0);
   foot "…raddiana kz06.jpg" (Krzysztof Ziarnek, Kenraiz, CC BY-SA 4.0). No close photograph of the bark was found.
+
+## 22 Common hawthorn
+
+- Age 25, shown in flower on 20 May. New 5.2, 5.3, 5.3 and 5.1 m high, 6.2 to 7.3 m wide, trunk 13 to 14 cm; today 4.2 m
+  with many stems from the ground. Cited: 4 to 8 m high, full size after 10 to 20 years (RHS,
+  https://www.rhs.org.uk/plants/4775/crataegus-monogyna/details). Width sits at the upper end of the ranges found
+  (3 to 5 m and 4.6 to 7.6 m).
+- The owner's words "it forks slightly above the ground not on the ground" are read as the real plant: one short trunk,
+  first fork at 0.5 to 0.8 m.
+- Stage: ages in the photographs are unknown. The whole-plant photographs show bushes of a similar size, judged by eye;
+  the trunk and foot photographs show much older trees, so only their form was compared, not their thickness.
+- Not reached: the photographed sprays of blossom crowd along some shoots and leave others green, ours are spread
+  evenly; anthers have no pink of their own; no thorns; a few single flowers still sit on the lower limbs; the bark is
+  judged from trunks seen at a distance.
+- Photographs, Wikimedia Commons: whole "20140323Crataegus monogyna1.jpg" and, from above, "20130525Crataegus
+  monogyna1.jpg" (AnRo0002, CC0); crown edge "Gibberd Garden Crataegus Monogyna Hawthorn blossom Harlow Essex
+  England.jpg" (Acabashi, CC BY-SA 4.0); trunk "Hawthorn St Mars 2.jpg" (Ptelea, public domain); foot "Crataegus
+  monogyna in Joncret AR1aJPG.jpg" (Jean-Pol Grandmont, CC BY 2.5).
