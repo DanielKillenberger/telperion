@@ -11,6 +11,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -50,6 +51,7 @@ case "$2 $*" in
     [[ -e $unit ]] && printf 'Id=%s\\nMemoryMax=%s\\nMemoryCurrent=0\\nControlGroup=/none\\n\\n' "$unit" "$(cat "$unit")"
   done ;;
 esac
+exit 0
 """
 FREE = """#!/bin/bash
 unit=1; [[ $1 == -b ]] && unit=$((1 << 30))
@@ -141,6 +143,8 @@ class Turns(unittest.TestCase):
         self.assertIn("other programs", heavy.refusal(waiting, 1, 9, game, False, 0))
         full = {**QUIET, "free": 4000}
         self.assertIn("needs", heavy.refusal(waiting, 1, 9, full, False, 0))
+        self.assertIn("no reading", heavy.refusal(waiting, 1, 9, {}, False, 0))
+        self.assertIsNone(heavy.refusal(waiting, 1, 9, None, False, 0), "a desk without a card")
 
 
 class CommandLine(OwnState):
@@ -155,13 +159,15 @@ class CommandLine(OwnState):
             self.assertEqual((options.card, options.minutes, command), (True, 10, ["cargo", "test"]))
         options, command = self.parsed("5", "--", "env", "A=1", "flock", "-o", lock, "x")
         self.assertEqual((options.card, command), (True, ["env", "A=1", "x"]))
-        for other in (["flock", "-o", "/other", "x"], ["cat", lock], ["flock", lock, "-c", "x"]):
+        for other in (["flock", "-o", "/other", "x"], ["cat", lock], ["flock", lock, "-c", "x"],
+                      ["printf", "%s", "flock", "-o", lock, "x"], ["env"], ["env", "A=1"]):
             options, command = self.parsed("5", "--", *other)
             self.assertEqual((options.card, command), (False, other))
 
     def test_what_is_refused(self):
         for argv in (["8", "--card", "--minutes", "31", "--", "x"], ["8", "--minutes", "5", "--", "x"],
-                     ["8", "--card"], ["0", "--", "x"], ["61", "--", "x"]):
+                     ["8", "--card"], ["0", "--", "x"], ["61", "--", "x"],
+                     ["8", "--gpu", "10", "--", "x"]):
             with self.subTest(argv), contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit) as refused:
                     heavy.main(argv, FakeDesk(), self.files)
@@ -176,7 +182,7 @@ class Whole(OwnState):
         (self.at / "scopes").mkdir()
         (self.at / "bin").mkdir()
         fakes = {"systemd-run": SYSTEMD_RUN, "systemctl": SYSTEMCTL, "free": FREE,
-                 "nvidia-smi": "#!/bin/bash\nexit 1\n"}
+                 "nvidia-smi": "#!/bin/bash\n[[ $* == *memory.total* ]] && echo 10240, 900, 9000, 50\n"}
         for name, text in fakes.items():
             (self.at / "bin" / name).write_text(text)
             (self.at / "bin" / name).chmod(0o755)
@@ -276,6 +282,43 @@ class RealScope(OwnState):
         self.assertEqual([pid for pid in pids if heavy.born(pid)], [])
         with open(self.files.card, "a") as lock:  # raises if anything still holds the card
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def started(self, command, delay=0):
+        """The script on real scopes, with room for all and a quiet card."""
+        (self.at / "bin").mkdir()
+        shims = {"nvidia-smi": "[[ $* == *memory.total* ]] && echo 10240, 900, 9000, 50\nexit 0",
+                 "systemd-run": f'sleep {delay}; exec {shutil.which("systemd-run")} "$@"'}
+        for name, text in shims.items():
+            (self.at / "bin" / name).write_text(f"#!/bin/bash\n{text}\n")
+            (self.at / "bin" / name).chmod(0o755)
+        env = {**os.environ, **self.env, "TELPERION_HEAVY_RESERVE": "-1000",
+               "PATH": f"{self.at}/bin:{os.environ['PATH']}"}
+        env.pop("TELPERION_CARD", None)
+        child = subprocess.Popen([HERE / "telperion_heavy.py", "1", "--card", "--", "bash", "-c", command],
+                                 env=env, stderr=subprocess.DEVNULL)
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        return child
+
+    def test_the_card_stays_taken_until_a_killed_queue_process_s_job_has_ended(self):
+        child = self.started(f"trap 'sleep 1; exit' TERM; echo $$ > {self.at}/pids; "
+                             "while :; do sleep 0.1; done")
+        self.assertTrue(eventually(lambda: (self.at / "pids").exists() and (self.at / "pids").read_text()))
+        pid = int((self.at / "pids").read_text())
+        child.kill()
+        child.wait()
+        self.assertIsNone(heavy.lock(self.files.card), "a direct user of the lock still waits")
+        self.assertTrue(eventually(lambda: heavy.lock(self.files.card)))
+        self.assertIsNone(heavy.born(pid))
+
+    def test_a_queue_process_told_to_end_while_it_starts_its_job_leaves_nothing(self):
+        child = self.started(f"echo $$ > {self.at}/pids; exec sleep 60", delay=1)
+        self.assertTrue(eventually(lambda: any(
+            '"running"' in ticket.read_text() for ticket in self.files.jobs.glob("*.json"))))
+        child.terminate()
+        self.assertEqual(child.wait(15), 128 + signal.SIGTERM)
+        for pid in (self.at / "pids").read_text().split() if (self.at / "pids").exists() else []:
+            self.assertIsNone(heavy.born(int(pid)))
 
     def test_the_time_limit_ends_a_deaf_process_and_the_helper_it_left(self):
         heavy.MINUTE = 2

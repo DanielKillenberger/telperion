@@ -31,7 +31,7 @@ Measured on the desk, 23 Dec 2026:
 
 ## Decision Context
 - Host, 23 Dec 2026: a low card use is reported, not killed, because loading and shader compiling use the CPU first; the 10-minute limit is what ends a stuck job.
-- systemd's `RuntimeMaxSec` on the scope is the means for R3. Measured 23 Dec 2026 on systemd 262: past it, `TimeoutStopSec` later, a process that ignores TERM is gone, and so is a helper started with `setsid -f` that ignores it too. systemd keeps the time, so a job also ends when its queue process was killed.
+- systemd's `RuntimeMaxSec` on the scope is the means for R3. Measured 23 Dec 2026 on systemd 262: past it, `TimeoutStopSec` later, a process that ignores TERM is gone, and so is a helper started with `setsid -f` that ignores it too. A card job also ends when its queue process is killed: a small process forked beside it holds the card's lock until the scope is gone, so direct users of the lock stay out too.
 - R1's test is red on the older script: the 8 GB job that needs no card never started while a card job waited (`HEAVY=~/.local/bin/telperion-heavy python3 -m unittest scripts/test_telperion_heavy.py -k leaves_its_memory`, 23 Dec 2026).
 - `--gpu N` is a card job that also needs N GB of free video memory (builder, 23 Dec 2026; put to the host as a question). Three older evidence scripts use the flag, one of them with the `flock` form; no job on the desk used it that afternoon.
 - When a card job's command ends, the helpers it left behind are ended before the card goes on, else they would use it beside the next job. Jobs without the card keep the older behaviour (builder, 23 Dec 2026; put to the host as a question).
