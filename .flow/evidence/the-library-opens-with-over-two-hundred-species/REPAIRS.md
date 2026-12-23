@@ -147,7 +147,7 @@ Still open on that branch: 148 dawn redwood keeps 2,464,569 placements and needl
 
 ## Batch 9: bushes that lost inner flowers
 
-Counted on master 705bbb494 against the code without the lean-year and shade rules: 127 species stand in flower or fruit, 60 of them lost more than a tenth of their florets. The 14 broad bushes with the largest losses were drawn before and after. For forsythia, strawberry tree, blackthorn, sea buckthorn and oleander a photograph shows the whole plant; the photographs of the others show a part, or the plant out of flower.
+Counted on master 705bbb494 against the code without the lean-year and shade rules: 127 species stand in flower or fruit, 66 of them lost a tenth or more of their florets. 14 bushes from the top of that list were drawn before and after. For forsythia, strawberry tree, blackthorn, sea buckthorn and oleander a photograph shows the whole plant; the photographs of the others show a part, or the plant out of flower.
 
 - **Good as they are:** 10 forsythia keeps 56 % and is still yellow all over; the photograph shows the same bare foot. 16, 20, 21, 22, 33, 34, 38, 40 and 43 lost flowers inside and low down, and their outside still reads as full.
 - **Mended, too few were left on the outside:**
