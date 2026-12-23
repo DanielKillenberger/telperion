@@ -1,7 +1,7 @@
 //! A mesh asked whether a line of sight meets it. A crown holds one leaf at
 //! many places and far more needles than a view has samples, so each sample
 //! asks the few leaves in its way instead of every needle being drawn.
-use super::boxes::extent;
+use super::boxes::{extent, halved};
 use crate::math::Vec3;
 
 /// The most triangles a branch holds without parting them.
@@ -47,16 +47,11 @@ impl Solid {
         if count <= FEW {
             return;
         }
-        let sides = high - low;
-        let side: fn(&[Vec3; 3]) -> f64 = if sides.x >= sides.y && sides.x >= sides.z {
-            |t| t[0].x + t[1].x + t[2].x
-        } else if sides.y >= sides.z {
-            |t| t[0].y + t[1].y + t[2].y
-        } else {
-            |t| t[0].z + t[1].z + t[2].z
-        };
-        let half = count / 2;
-        held.select_nth_unstable_by(half, |a, b| side(a).total_cmp(&side(b)));
+        let (low, high) = extent(held.iter().map(middle));
+        let half = halved(held, (low, high - low), middle);
+        if half == 0 || half == count {
+            return;
+        }
         self.part(first, half);
         self.branches[at].count = 0;
         self.branches[at].first = self.branches.len() as u32;
@@ -79,6 +74,10 @@ impl Solid {
         let held = b.first as usize..(b.first + b.count) as usize;
         self.triangles[held].iter().any(|t| pierces(t, from, to))
     }
+}
+
+fn middle(t: &[Vec3; 3]) -> Vec3 {
+    (t[0] + t[1] + t[2]) / 3.0
 }
 
 /// Whether the line passes through the branch's box: no direction square to

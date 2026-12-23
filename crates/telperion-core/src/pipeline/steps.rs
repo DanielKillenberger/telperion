@@ -9,7 +9,7 @@
 use crate::{
     math::{Transcendental, Vec3},
     mesh,
-    surface::{Curve, CurveRun},
+    surface::Curve,
     Error, Result,
 };
 
@@ -18,10 +18,11 @@ mod cover;
 mod crown;
 mod solid;
 mod spread;
-mod twigs;
+mod wood;
 
 use cover::Cover;
 use crown::{Crown, Pieces};
+use wood::Wood;
 
 /// The finest groups wanted, in metres; zero for all the steps there are.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -53,8 +54,9 @@ pub struct StepFoliage {
     /// Four snorm8 a vertex, the last unused.
     pub normals: Vec<i8>,
     pub indices: Vec<u32>,
-    /// Which vertex of the leaf's own mesh, or the flower's, each one is.
-    pub sources: Vec<u32>,
+    /// Two floats a vertex, its place on the leaf or the flower
+    /// (`Element::coords`).
+    pub coords: Vec<f32>,
     /// The leaf, or the flower, each vertex stands for.
     pub placements: Vec<u32>,
     pub sky_visibility: Vec<u8>,
@@ -113,7 +115,7 @@ pub(super) fn build(
     }
     let mut steps = Vec::new();
     loop {
-        let (step, fine) = tree.step(size)?;
+        let (step, fine) = tree.step(size);
         steps.push(step);
         size /= 2.0;
         if fine || size < request.finest {
@@ -148,7 +150,7 @@ impl<'a> Tree<'a> {
         // Off the axes, in case the tree stands in rows along them.
         let empty = Cover::new(middle, 0.55 * round.max(sides.y), 0.25);
         let mut cover = empty.clone();
-        twigs::cover_wood(curve, &mut cover);
+        wood::cover_whole(curve, &mut cover);
         let bare = cover.area();
         crowns.iter().flatten().for_each(|c| c.cover(&mut cover));
         Ok(Self {
@@ -163,68 +165,44 @@ impl<'a> Tree<'a> {
 
     /// The tree in groups of `size`, and whether a finer step would only draw
     /// it one by one.
-    fn step(&self, size: f64) -> Result<(Step, bool)> {
-        let thin = size * THIN;
-        let coarse = self.curve.coarse_prefix(thin, size * STRAY)?.mesh;
-        let sticks = twigs::sticks(self.curve, thin, size);
+    fn step(&self, size: f64) -> (Step, bool) {
+        let wood = Wood::new(self.curve, size * THIN, size * STRAY, size);
         let mut cover = self.empty.clone();
-        let points: Vec<Vec3> = coarse
-            .positions
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .map(|p| Vec3::new(p[0].into(), p[1].into(), p[2].into()))
-            .collect();
-        cover.triangles(&points, &coarse.indices);
-        let draw = |wide, cover: &mut Cover| twigs::cover_sticks(&sticks, wide, cover);
-        let wide = solved(self.bare, &cover, draw);
-        draw(wide, &mut cover);
-        let mut wood = StepWood {
-            normals: Vec::with_capacity(coarse.radii.len() * 4),
-            positions: coarse.positions,
-            indices: coarse.indices,
-            radii: coarse.radii,
-            sky_visibility: coarse.sky_visibility,
-        };
-        for n in coarse.normals.as_chunks::<3>().0 {
-            let n = Vec3::new(n[0].into(), n[1].into(), n[2].into());
-            push_normal(&mut wood.normals, n);
-        }
-        twigs::write(&sticks, wide, &mut wood);
+        wood.cover_tubes(&mut cover);
+        let twigs = solved(self.bare, &cover, &|wide, c| wood.cover_sticks(wide, c));
+        wood.cover_sticks(twigs, &mut cover);
 
         let crowns: [Option<(&Crown, Pieces)>; 2] = self
             .crowns
             .each_ref()
             .map(|c| c.as_ref().map(|c| (c, c.pieces(size))));
         let held = || crowns.iter().flatten();
-        let wide = solved(self.whole, &cover, |wide, cover| {
+        let wide = solved(self.whole, &cover, &|wide, cover| {
             held().for_each(|(c, p)| c.cover_pieces(p, wide, cover));
         });
         let mut foliage = StepFoliage::default();
         for crown in &crowns {
-            foliage.flowers = foliage.sources.len();
+            foliage.flowers = foliage.placements.len();
             if let Some((c, pieces)) = crown {
                 c.write(pieces, wide, &mut foliage);
             }
         }
-        let kept = |r: &&CurveRun| r.largest_radius >= thin;
-        let runs = &self.curve.runs;
         let fine = match held().next() {
-            None => runs.iter().filter(kept).count() * 2 >= runs.len(),
+            None => wood.kept() * 2 >= self.curve.runs.len(),
             Some(_) => held().all(|(c, p)| p.len() * 2 >= c.len()),
         };
         let step = Step {
             error: size,
             foliage,
-            wood,
+            wood: wood.mesh(twigs),
         };
-        Ok((step, fine))
+        (step, fine)
     }
 }
 
 /// The width at which `draw` over `under` covers `area` samples. Wider pieces
 /// cover more, though ever less than in step, so each try leads to the next.
-fn solved(area: f64, under: &Cover, draw: impl Fn(f64, &mut Cover)) -> f64 {
+fn solved(area: f64, under: &Cover, draw: &dyn Fn(f64, &mut Cover)) -> f64 {
     let held = under.area();
     let wanted = (area - held).max(1.0).ln_fixed();
     let (mut wide, mut gain) = (0.0f64, 0.7);

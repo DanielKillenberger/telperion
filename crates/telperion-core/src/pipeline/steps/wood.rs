@@ -1,0 +1,252 @@
+//! The wood of a coarse step. Thick wood is drawn as round tubes. The twigs
+//! too thin for that are drawn as fewer, thicker ones: in each group's box
+//! the longest stays where it is and takes the width of all of them, so a
+//! bare crown keeps its haze of twigs.
+use super::{boxes::boxes, cover::Cover, StepWood};
+use crate::{
+    math::{Transcendental, Vec3},
+    surface::{Curve, CurvePoint},
+};
+use std::f64::consts::PI;
+
+/// The stretch of a run between two of its points.
+struct Stretch {
+    ends: [Vec3; 2],
+    radii: [f64; 2],
+    run: usize,
+    sky: f64,
+}
+
+impl Stretch {
+    fn length(&self) -> f64 {
+        self.ends[0].distance(self.ends[1])
+    }
+}
+
+/// One twig that stands for all in its box.
+struct Stick {
+    ends: [Vec3; 2],
+    /// Half the width that covers what the twigs of the box covered.
+    half: f64,
+    /// The mean radius those twigs had, which their bark's age is read by.
+    radius: f64,
+    sky: f64,
+}
+
+/// The wood of one step, before its twigs are given their width.
+pub(super) struct Wood<'a> {
+    curve: &'a Curve,
+    /// Half the width below which wood is a twig.
+    thin: f64,
+    stray: f64,
+    sticks: Vec<Stick>,
+}
+
+/// The points of run `run` from its foot to where it is thinner than `thin`.
+fn thick(curve: &Curve, run: usize, thin: f64) -> usize {
+    let points = curve.run_points(&curve.runs[run]);
+    let last = points.iter().rposition(|p| p.radius >= thin);
+    last.map_or(0, |last| last + 1)
+}
+
+impl<'a> Wood<'a> {
+    /// Tubes down to `thin` in radius that stray at most `stray`, and one
+    /// stick for the twigs of each box `size` across.
+    pub(super) fn new(curve: &'a Curve, thin: f64, stray: f64, size: f64) -> Self {
+        let mut twigs = Vec::new();
+        for (run, r) in curve.runs.iter().enumerate() {
+            let from = thick(curve, run, thin).max(1) - 1;
+            for pair in curve.run_points(r)[from..].windows(2) {
+                let ends = [pair[0].centre, pair[1].centre];
+                if ends[0].y.max(ends[1].y) > 0.0 {
+                    twigs.push(Stretch {
+                        ends,
+                        radii: [pair[0].radius, pair[1].radius],
+                        run,
+                        sky: f64::from(pair[1].sky_visibility),
+                    });
+                }
+            }
+        }
+        let middle = |s: &Stretch| s.ends[0].lerp(s.ends[1], 0.5);
+        let middles: Vec<Vec3> = twigs.iter().map(middle).collect();
+        let (order, groups) = boxes(&middles, size);
+        let sticks = groups.into_iter().map(|g| stick(&twigs, &order[g], size));
+        Self {
+            sticks: sticks.collect(),
+            curve,
+            thin,
+            stray,
+        }
+    }
+
+    /// How many of the tree's runs are drawn as they are.
+    pub(super) fn kept(&self) -> usize {
+        let runs = 0..self.curve.runs.len();
+        runs.filter(|&r| thick(self.curve, r, self.thin) > 1)
+            .count()
+    }
+
+    pub(super) fn cover_tubes(&self, cover: &mut Cover) {
+        for run in 0..self.curve.runs.len() {
+            let points = self.curve.run_points(&self.curve.runs[run]);
+            strokes(&points[..thick(self.curve, run, self.thin)], cover);
+        }
+    }
+
+    /// Covers the sticks, `wide` times their width.
+    pub(super) fn cover_sticks(&self, wide: f64, cover: &mut Cover) {
+        for s in &self.sticks {
+            cover.stroke(s.ends[0], s.ends[1], [s.half * wide; 2]);
+        }
+    }
+
+    pub(super) fn mesh(&self, wide: f64) -> StepWood {
+        let mut out = StepWood::default();
+        for (run, r) in self.curve.runs.iter().enumerate() {
+            let points = &self.curve.run_points(r)[..thick(self.curve, run, self.thin)];
+            if points.len() < 2 {
+                continue;
+            }
+            let sides = sides(r.largest_radius, self.stray);
+            let first = out.radii.len();
+            for k in simpler(points, self.stray) {
+                let p = &points[k];
+                let sky = f64::from(p.sky_visibility);
+                ring(&mut out, p.centre, [p.normal, p.binormal], p.radius, sides);
+                shade(&mut out, p.radius, sky, sides);
+            }
+            strip(&mut out, first, sides);
+        }
+        for s in &self.sticks {
+            let side = (s.ends[1] - s.ends[0]).normalized().perpendicular();
+            let other = (s.ends[1] - s.ends[0]).normalized().cross(side);
+            let first = out.radii.len();
+            for end in s.ends {
+                ring(&mut out, end, [side, other], s.half * wide, 3);
+                shade(&mut out, s.radius, s.sky, 3);
+            }
+            strip(&mut out, first, 3);
+        }
+        out
+    }
+}
+
+/// Covers all the wood of a tree, at its own width.
+pub(super) fn cover_whole(curve: &Curve, cover: &mut Cover) {
+    for run in &curve.runs {
+        strokes(curve.run_points(run), cover);
+    }
+}
+
+fn strokes(points: &[CurvePoint], cover: &mut Cover) {
+    for pair in points.windows(2) {
+        let [a, b] = [pair[0], pair[1]];
+        if a.centre.y.max(b.centre.y) > 0.0 {
+            cover.stroke(a.centre, b.centre, [a.radius, b.radius]);
+        }
+    }
+}
+
+/// The longest run in the box, from where it comes in to as far out as any.
+fn stick(all: &[Stretch], group: &[u32], size: f64) -> Stick {
+    let at = |i: u32| &all[i as usize];
+    let mut ends = [at(group[0]).ends[0]; 2];
+    for run in group.chunk_by(|&a, &b| at(a).run == at(b).run) {
+        let chord = [at(run[0]).ends[0], at(run[run.len() - 1]).ends[1]];
+        if chord[0].distance_squared(chord[1]) > ends[0].distance_squared(ends[1]) {
+            ends = chord;
+        }
+    }
+    // It reaches as far out as any twig there, so no box loses its tips.
+    let out = (ends[1] - ends[0]).normalized();
+    let (mut past, mut length, mut area, mut sky) = (0.0f64, 1e-12, 0.0, 0.0);
+    for &i in group {
+        let s = at(i);
+        past = past.max((s.ends[1] - ends[1]).dot(out));
+        length += s.length();
+        area += s.length() * (s.radii[0] + s.radii[1]) / 2.0;
+        sky += s.length() * s.sky;
+    }
+    ends[1] += out * past;
+    Stick {
+        ends,
+        // A box whose twigs are all short stubs does not swell into a ball.
+        half: area / ends[0].distance(ends[1]).max(size / 2.0),
+        radius: area / length,
+        sky: sky / length,
+    }
+}
+
+/// The sides a tube needs to stray at most `stray` from its circle.
+fn sides(radius: f64, stray: f64) -> usize {
+    let flat = (1.0 - stray / radius.max(stray)).max(0.0);
+    (PI / flat.acos_fixed().max(0.05)).ceil().max(3.0) as usize
+}
+
+/// The points between which the run is straight and even to within `stray`,
+/// its two ends among them.
+fn simpler(points: &[CurvePoint], stray: f64) -> Vec<usize> {
+    let mut kept = vec![0];
+    let mut open = vec![points.len() - 1];
+    while let Some(&last) = open.last() {
+        let first = kept[kept.len() - 1];
+        let (a, b) = (&points[first], &points[last]);
+        let chord = b.centre - a.centre;
+        let off = |k: usize| {
+            let p = &points[k];
+            let along = (p.centre - a.centre).dot(chord) / chord.length_squared().max(1e-18);
+            let t = along.clamp(0.0, 1.0);
+            let bend = p.centre.distance(a.centre + chord * t);
+            bend.max((p.radius - a.radius - (b.radius - a.radius) * t).abs())
+        };
+        let (mut far, mut most) = (first, stray);
+        for k in first + 1..last {
+            let by = off(k);
+            if by > most {
+                (far, most) = (k, by);
+            }
+        }
+        if far > first {
+            open.push(far);
+        } else {
+            kept.push(last);
+            open.pop();
+        }
+    }
+    kept
+}
+
+/// A ring of `sides` vertices. It stands out from the circle as far as makes
+/// it as wide as the circle on average over a turn.
+fn ring(out: &mut StepWood, centre: Vec3, across: [Vec3; 2], radius: f64, sides: usize) {
+    let part = PI / sides as f64;
+    let radius = radius * part / part.sin_fixed();
+    for k in 0..sides {
+        let (sin, cos) = (2.0 * part * k as f64).sin_cos_fixed();
+        let outward = across[0] * cos + across[1] * sin;
+        super::push(&mut out.positions, centre + outward * radius);
+        super::push_normal(&mut out.normals, outward);
+    }
+}
+
+fn shade(out: &mut StepWood, radius: f64, sky: f64, count: usize) {
+    let filled = out.radii.len() + count;
+    out.radii.resize(filled, radius as f32);
+    out.sky_visibility
+        .resize(filled, (sky * 255.0).round() as u8);
+}
+
+/// Joins the rings from vertex `first` on, each to the next.
+fn strip(out: &mut StepWood, first: usize, sides: usize) {
+    for at in first..out.radii.len() - sides {
+        let k = (at - first) % sides;
+        let next = if k + 1 == sides {
+            at + 1 - sides
+        } else {
+            at + 1
+        };
+        let quad = [at, next, at + sides, next, next + sides, at + sides];
+        out.indices.extend(quad.map(|i| i as u32));
+    }
+}

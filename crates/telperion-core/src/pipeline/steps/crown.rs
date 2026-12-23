@@ -13,7 +13,7 @@ use crate::{
     foliage::{transform_point, Element, Instances, Level},
     math::Vec3,
 };
-use std::{collections::BTreeMap, ops::Range};
+use std::ops::Range;
 
 /// One level of an element with only the vertices it draws.
 struct Mesh {
@@ -26,14 +26,18 @@ impl Mesh {
     fn of(element: &Element, level: &Level) -> Self {
         let drawn = level.indices.start as usize..level.indices.end as usize;
         let drawn = &element.level_indices[drawn];
-        let mut sources = drawn.to_vec();
-        sources.sort_unstable();
-        sources.dedup();
-        let own = |i: &u32| sources.partition_point(|s| s < i) as u32;
-        Self {
-            indices: drawn.iter().map(own).collect(),
-            sources,
+        let mut own = vec![u32::MAX; element.positions.len()];
+        let mut sources = Vec::new();
+        let mut indices = Vec::new();
+        for &v in drawn {
+            let at = &mut own[v as usize];
+            if *at == u32::MAX {
+                *at = sources.len() as u32;
+                sources.push(v);
+            }
+            indices.push(*at);
         }
+        Self { sources, indices }
     }
 }
 
@@ -178,16 +182,18 @@ impl<'a> Crown<'a> {
 
     /// Covers what all of them cover, each drawn in full.
     pub(super) fn cover(&self, cover: &mut Cover) {
-        let mut solids = BTreeMap::new();
+        let mut solids: Vec<([u8; 2], Solid)> = Vec::new();
         for (i, m) in self.matrices.iter().enumerate() {
             let stage = self.stage(i);
-            let solid = solids.entry(stage).or_insert_with(|| {
+            let held = solids.binary_search_by_key(&stage, |s| s.0);
+            let held = held.unwrap_or_else(|at| {
                 let grown = |v| self.grown(v, stage);
-                let points: Vec<_> = (0..self.element.positions.len() as u32)
-                    .map(grown)
-                    .collect();
-                Solid::new(&points, &self.element.indices)
+                let vertices = 0..self.element.positions.len() as u32;
+                let points: Vec<_> = vertices.map(grown).collect();
+                solids.insert(at, (stage, Solid::new(&points, &self.element.indices)));
+                at
             });
+            let solid = &solids[held].1;
             let column = |c: usize| Vec3::new(m[c].into(), m[c + 1].into(), m[c + 2].into());
             let (sides, at) = ([0, 4, 8].map(column), column(12));
             let squared = sides[0].length_squared().max(1e-30);
@@ -287,7 +293,7 @@ impl<'a> Crown<'a> {
         let mesh = &self.mesh;
         let sky = &self.instances.sky_visibility;
         self.fitted(pieces, wide, |group, own, fit| {
-            let first = out.sources.len() as u32;
+            let first = out.placements.len() as u32;
             let largest = self.largest(group);
             let seen: u32 = group
                 .iter()
@@ -297,7 +303,11 @@ impl<'a> Crown<'a> {
                 super::push(&mut out.positions, fit.point(*p));
                 super::push_normal(&mut out.normals, fit.normal(n));
             }
-            out.sources.extend(&mesh.sources);
+            for &v in &mesh.sources {
+                let at = 2 * v as usize;
+                let coords = self.element.coords.get(at..at + 2);
+                out.coords.extend(coords.unwrap_or(&[0.0; 2]));
+            }
             out.placements.extend(mesh.sources.iter().map(|_| largest));
             let seen = (f64::from(seen) / group.len() as f64).round() as u8;
             out.sky_visibility.extend(mesh.sources.iter().map(|_| seen));

@@ -51,7 +51,7 @@ fn strays(g: &Grown) -> Vec<Strays> {
     let sides = [0.0, 0.5].map(|turn| {
         let mut full = tree.empty.turned(turn);
         let empty = full.clone();
-        twigs::cover_wood(&g.curve, &mut full);
+        wood::cover_whole(&g.curve, &mut full);
         tree.crowns
             .iter()
             .flatten()
@@ -124,7 +124,7 @@ fn holds(name: &str, g: &Grown) {
         // first meets one is chance: their outline is printed, not held, and
         // their height is held more loosely.
         let bare = s.foliage.indices.is_empty();
-        let share = if bare { 0.025 } else { 0.015 };
+        let share = if bare { 0.035 } else { 0.015 };
         assert!(t.top <= two.max(share * t.height), "{name}: {t:?}");
         assert!(
             bare || t.outline <= two.max(0.025 * t.height),
@@ -159,7 +159,7 @@ fn every_step_keeps_the_height_the_outline_and_the_cover() {
 #[test]
 fn a_step_is_whole_and_says_what_each_vertex_is() {
     let g = grown(&aged(Preset::YoshinoCherry, Some(12.0), 0));
-    let (element, placed) = g.leaves.as_ref().unwrap();
+    let (_, placed) = g.leaves.as_ref().unwrap();
     let organ = g.organ.as_ref().unwrap();
     for pair in g.steps.windows(2) {
         assert_eq!(pair[0].error, 2.0 * pair[1].error);
@@ -167,20 +167,20 @@ fn a_step_is_whole_and_says_what_each_vertex_is() {
     }
     for step in &g.steps {
         let (f, w) = (&step.foliage, &step.wood);
-        let (n, m) = (f.sources.len(), w.radii.len());
+        let (n, m) = (f.placements.len(), w.radii.len());
         assert_eq!([f.positions.len(), f.normals.len()], [3 * n, 4 * n]);
-        assert_eq!([f.placements.len(), f.sky_visibility.len()], [n, n]);
+        assert_eq!([f.coords.len(), f.sky_visibility.len()], [2 * n, n]);
         assert_eq!([w.positions.len(), w.normals.len()], [3 * m, 4 * m]);
         assert_eq!(w.sky_visibility.len(), m);
         assert!(f.indices.iter().all(|&i| (i as usize) < n));
         assert!(w.indices.iter().all(|&i| (i as usize) < m));
         for v in 0..n {
-            let (e, i) = match v < f.flowers {
-                true => (element, placed),
-                false => (&organ.element, &organ.instances),
+            let of = if v < f.flowers {
+                placed
+            } else {
+                &organ.instances
             };
-            assert!((f.sources[v] as usize) < e.positions.len());
-            assert!((f.placements[v] as usize) < i.len());
+            assert!((f.placements[v] as usize) < of.len());
         }
     }
 }

@@ -57,6 +57,7 @@ impl Cover {
     }
 
     /// Metres between two samples.
+    #[cfg(test)]
     pub(super) fn spacing(&self) -> f64 {
         self.scale.recip()
     }

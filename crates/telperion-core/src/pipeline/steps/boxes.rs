@@ -5,7 +5,8 @@ use crate::math::Vec3;
 use std::ops::Range;
 
 /// The places `at` parted into groups whose box is at most `size` across,
-/// corner to corner: every index, group after group, and each group's range.
+/// corner to corner: every index, group after group and rising in each, and
+/// each group's range.
 /// A group is halved across its longest side.
 pub(super) fn boxes(at: &[Vec3], size: f64) -> (Vec<u32>, Vec<Range<usize>>) {
     let mut order: Vec<u32> = (0..at.len() as u32).collect();
@@ -20,26 +21,42 @@ pub(super) fn boxes(at: &[Vec3], size: f64) -> (Vec<u32>, Vec<Range<usize>>) {
             groups.push(range);
             continue;
         }
-        let side: fn(Vec3) -> f64 = if sides.x >= sides.y && sides.x >= sides.z {
-            |v| v.x
-        } else if sides.y >= sides.z {
-            |v| v.y
-        } else {
-            |v| v.z
-        };
-        let middle = side(low + sides * 0.5);
-        let part = &mut order[range.clone()];
-        let mut first = 0;
-        for i in 0..part.len() {
-            if side(at[part[i] as usize]) <= middle {
-                part.swap(first, i);
-                first += 1;
-            }
-        }
+        let first = halved(&mut order[range.clone()], (low, sides), |i| at[*i as usize]);
         let cut = range.start + first;
         open.extend([cut..range.end, range.start..cut]);
     }
     (order, groups)
+}
+
+/// Parts `things` across the longest side of their box, its corner and its
+/// sides, by where each is, and keeps their order in each half; returns how
+/// many lie in the first.
+pub(super) fn halved<T: Copy>(
+    things: &mut [T],
+    (low, sides): (Vec3, Vec3),
+    at: impl Fn(&T) -> Vec3,
+) -> usize {
+    let side = if sides.x >= sides.y && sides.x >= sides.z {
+        Vec3::X
+    } else if sides.y >= sides.z {
+        Vec3::Y
+    } else {
+        Vec3::Z
+    };
+    let middle = (low + sides * 0.5).dot(side);
+    let mut later = Vec::with_capacity(things.len());
+    let mut first = 0;
+    for i in 0..things.len() {
+        let thing = things[i];
+        if at(&thing).dot(side) <= middle {
+            things[first] = thing;
+            first += 1;
+        } else {
+            later.push(thing);
+        }
+    }
+    things[first..].copy_from_slice(&later);
+    first
 }
 
 /// The box round `points`; nothing in it where there are none.
@@ -72,6 +89,7 @@ mod tests {
             .collect();
         at.push(Vec3::new(0.5, 3.0, 0.5));
         let (order, groups) = boxes(&at, 0.4);
+        assert!(groups.iter().all(|g| order[g.clone()].is_sorted()));
         let mut held = order.clone();
         held.sort_unstable();
         assert!(held.into_iter().eq(0..501));

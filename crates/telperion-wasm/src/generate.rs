@@ -5,7 +5,9 @@
 use crate::{clock, motion::Motion};
 use serde_json::{json, Value};
 use std::cell::RefCell;
-use telperion_core::{field::Grid, foliage, math::Vec3, params, pipeline, surface, Error, Result};
+use telperion_core::{
+    field::Grid, foliage, math::Vec3, params, pipeline, steps, surface, Error, Result,
+};
 use telperion_materials::outline::leaf_mask;
 
 #[derive(Default)]
@@ -29,6 +31,8 @@ pub(crate) struct Output {
     pub(crate) roots: Vec<f64>,
     pub(crate) root_ends: Vec<u32>,
     pub(crate) field: FieldCells,
+    /// The whole tree from coarse to fine, where steps were asked for.
+    pub(crate) steps: Vec<steps::Step>,
     /// The tree's wind solver and limb ids, where motion was asked for.
     pub(crate) motion: Option<Motion>,
 }
@@ -146,6 +150,22 @@ fn detail_request(v: Option<&Value>) -> Result<pipeline::Detail> {
     detail.validate()?;
     Ok(detail)
 }
+/// The steps of detail: absent or `false` asks for none, `true` for the
+/// usual ones and `{"finest": metres}` for groups down to that size.
+fn steps_request(v: Option<&Value>) -> Result<Option<steps::StepsRequest>> {
+    let refused = Error::InvalidInput("steps request");
+    match v {
+        None | Some(Value::Bool(false)) => Ok(None),
+        Some(Value::Bool(true)) => Ok(Some(steps::StepsRequest::default())),
+        Some(Value::Object(o)) if o.len() == 1 => {
+            let finest = o.get("finest").and_then(Value::as_f64);
+            Ok(Some(steps::StepsRequest {
+                finest: finest.ok_or(refused)?,
+            }))
+        }
+        _ => Err(refused),
+    }
+}
 pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     let object = v
         .as_object()
@@ -167,7 +187,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     for (k, v) in flags {
         match k.as_str() {
             "surface" | "foliage" | "mask" | "structure" | "motion" if v.is_boolean() => {}
-            "field" => {}
+            "field" | "steps" => {}
             "motion" => {
                 return Err(Error::InvalidInput(
                     "output selection: motion takes true or false",
@@ -177,6 +197,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         }
     }
     let field = field_request(flags.get("field"))?;
+    let steps = steps_request(flags.get("steps"))?;
     let detail = detail_request(v.get("detail"))?;
     let wants = |key: &str| flags.get(key).and_then(Value::as_bool).unwrap_or(false);
     // Motion reads the wood's curve and the run each leaf hangs on.
@@ -190,6 +211,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             structure: wants("structure"),
             curve: moves,
             motion: moves,
+            steps,
             clock,
             detail,
             ..Default::default()
@@ -203,6 +225,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     }
     let mut out = Output {
         surface: o.wood,
+        steps: o.steps,
         field: o
             .field
             .as_ref()
@@ -224,6 +247,15 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         leaf_bounds = leaves.bounds.map_or(Value::Null, |b| bounds(b.min, b.max));
         out.instances = leaves.instances;
     }
+    let masked = flags.get("mask").and_then(Value::as_bool).unwrap_or(true);
+    let drawn = o
+        .element
+        .as_ref()
+        .filter(|_| wants("foliage") || steps.is_some());
+    if let Some(a) = drawn.and_then(|b| b.anatomy.as_ref()).filter(|_| masked) {
+        let roundness = drawn.map_or(0.0, |b| b.section_roundness);
+        out.mask = mask(&a.outline, roundness as f32);
+    }
     if let Some(blade) = o.element.as_ref().filter(|_| wants("foliage")) {
         anatomy = blade.anatomy.as_ref().map_or(Value::Null, |a| json!({
             "unit": match a.unit { foliage::FoliageUnit::Leaf => "leaf", foliage::FoliageUnit::Needle => "needle" },
@@ -239,10 +271,6 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .collect();
         out.element_indices = blade.indices.clone();
         out.element_coords = blade.coords.clone();
-        let masked = flags.get("mask").and_then(Value::as_bool).unwrap_or(true);
-        if let Some(a) = blade.anatomy.as_ref().filter(|_| masked) {
-            out.mask = mask(&a.outline, blade.section_roundness as f32);
-        }
     }
     // A window of no length flowers never: its organ has no floret and
     // crosses as none, not as an empty one.
@@ -295,6 +323,9 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         "surfaceBounds":out.surface.as_ref().and_then(|s|s.bounds).map(|b|bounds(b.min,b.max)),
         // The wood's chunks, each read field by field through `chunk_ptr`.
         "surfaceChunks":out.surface.as_ref().map_or(0,|s|s.chunks.len()),
+        // Each step's size and the first of its vertices that is a flower's;
+        // its buffers are read field by field through `step_ptr`.
+        "steps":out.steps.iter().map(|s| json!({"error":s.error,"flowers":s.foliage.flowers})).collect::<Vec<_>>(),
         "foliageBounds":leaf_bounds,
         // The box every leaf position is quantised against. A reader of the
         // placement buffer decodes its three words with nothing else.
@@ -313,7 +344,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         // The field's grid: its side, its cell and its least corner.
         "field":grid,
         "timings":{"growthMs":t.skeleton_ms,"surfaceMs":wood_rings+t.wood_ms,"planMs":t.plan_ms,
-            "foliageMs":leaf_rings+t.placement_ms+t.cull_ms,"fieldMs":t.field_ms,"coreMs":t.total_ms},
+            "foliageMs":leaf_rings+t.placement_ms+t.cull_ms,"fieldMs":t.field_ms,"stepsMs":t.steps_ms,"coreMs":t.total_ms},
         // Which stages ran: placement and the cull run together, the contact
         // surface only under placement with surface contact, the plan for a
         // field request.
