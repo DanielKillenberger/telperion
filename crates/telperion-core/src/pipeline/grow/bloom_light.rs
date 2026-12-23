@@ -1,0 +1,69 @@
+//! What light a shoot had to form its flower buds in.
+
+use super::arena::Arena;
+use super::light::LightField;
+use super::trait_curves::smoothstep;
+use crate::{tree::Tree, Error, Result};
+
+/// The shares of the light on the plant's well-lit shoots at which a shoot
+/// forms no flower bud, and from which it forms as many as any. Apple needs
+/// 30 % of full sun for flower bud development (Virginia Cooperative
+/// Extension 422-021, 2009).
+pub(super) const NONE: f64 = 0.1;
+pub(super) const FULL: f64 = 0.3;
+/// A plant's well-lit shoots are those that carry the best-lit tenth of its
+/// leaves. One leader standing clear of the crown does not set the mark.
+const WELL_LIT: f64 = 0.1;
+
+/// How readily each node's shoot forms flower buds, from 0 in deep shade to
+/// 1: a limb by the light at its middle, against its well-lit ones, and
+/// a twig as the limb that bears it. `first` and `tip` are each limb's
+/// nodes.
+pub(super) fn response(
+    tree: &Tree,
+    arena: &Arena,
+    light: &LightField,
+    first: &[u32],
+    tip: &[u32],
+) -> Result<Vec<f64>> {
+    let nodes = tree.nodes.len();
+    let mut lit = store(nodes)?;
+    lit.resize(nodes, 0.0);
+    let mut leaves = store(arena.segs.len())?;
+    for (i, s) in arena.segs.iter().enumerate().filter(|(_, s)| s.alive()) {
+        let l = light.sample(s.midpoint_v3());
+        leaves.push((l, arena.seg_leaf_area(i)));
+        if first[i] != u32::MAX && tip[i] != u32::MAX && first[i] <= tip[i] {
+            lit[first[i] as usize..=tip[i] as usize].fill(l);
+        }
+    }
+    for i in tree.crossover..nodes {
+        lit[i] = tree.nodes[i].parent.map_or(0.0, |p| lit[p as usize]);
+    }
+    let mark = well_lit(&mut leaves);
+    for l in &mut lit {
+        *l = smoothstep(NONE * mark, FULL * mark, *l);
+    }
+    Ok(lit)
+}
+
+/// The least light on the best-lit `WELL_LIT` of the leaves, of each limb's
+/// light and leaf area.
+pub(super) fn well_lit(leaves: &mut [(f64, f64)]) -> f64 {
+    leaves.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    let mut left = WELL_LIT * leaves.iter().map(|l| l.1).sum::<f64>();
+    let marks = leaves.iter().find(|l| {
+        left -= l.1;
+        left <= 0.0
+    });
+    marks.map_or(0.0, |l| l.0)
+}
+
+fn store<T>(len: usize) -> Result<Vec<T>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(len).map_err(|_| Error::Memory {
+        store: "flower light",
+        needed: (len * std::mem::size_of::<T>()) as u64,
+    })?;
+    Ok(v)
+}
