@@ -192,7 +192,9 @@ fn measured_species_subsets_exclude_connectors_and_use_transformed_geometry() {
         let e = build_element(p).unwrap();
         let m = measure(&t, &[0., 4., 0.], &e, 3, &instances).unwrap();
         assert_eq!(m["foliage_length_m"]["status"], "measured");
-        assert!((m["foliage_length_m"]["max"].as_f64().unwrap() - 0.06).abs() < 1e-8);
+        // Straight from base to tip: the curl lifts the tip a hundredth of the length.
+        let length = 0.06_f64.hypot(0.01 * 0.06);
+        assert!((m["foliage_length_m"]["max"].as_f64().unwrap() - length).abs() < 1e-8);
         // The blade is measured across its face, the shaft across its section.
         let expected_width = 0.006;
         assert!((m["foliage_width_m"]["max"].as_f64().unwrap() - expected_width).abs() < 1e-8);
@@ -223,6 +225,26 @@ fn measured_species_subsets_exclude_connectors_and_use_transformed_geometry() {
             );
             assert_eq!(m["foliage_unit"], "needle");
         }
+    }
+}
+/// The first blade of a leafy shoot or of a compound leaf leans away from the
+/// axis it stands on; it is as long as it is, however far it leans.
+#[test]
+fn a_leaning_blade_is_measured_along_itself() {
+    use telperion_core::foliage::{build_element, ElementParams};
+    let (t, _, instances) = fixture();
+    let length = |lean: f64| {
+        let mut e = build_element(ElementParams::default()).unwrap();
+        let (sin, cos) = lean.to_radians().sin_cos();
+        for v in &mut e.positions {
+            *v = Vec3::new(cos * v.x + sin * v.y, cos * v.y - sin * v.x, v.z);
+        }
+        let m = measure(&t, &[0., 4., 0.], &e, 1, &instances).unwrap();
+        m["foliage_length_m"]["max"].as_f64().unwrap()
+    };
+    let upright = length(0.);
+    for lean in [60., 125.] {
+        assert!((length(lean) - upright).abs() < 1e-6 * upright);
     }
 }
 /// A trunk that parts into two runs at `fork` metres, the second of them

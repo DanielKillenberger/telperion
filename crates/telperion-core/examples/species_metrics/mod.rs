@@ -284,15 +284,18 @@ pub fn measure(
                 .iter()
                 .map(|v| transform_point(&mat, *v))
                 .collect();
+            // The blade's own axis, not the instance's: in a spray or a compound
+            // leaf the first blade leans away from the axis it stands on.
             let origin = transformed[0];
+            let blade = (*transformed.last().unwrap() - origin).normalized();
             let lo = transformed
                 .iter()
-                .map(|v| (*v - origin).dot(axis))
+                .map(|v| (*v - origin).dot(blade))
                 .reduce(f64::min)
                 .unwrap();
             let hi = transformed
                 .iter()
-                .map(|v| (*v - origin).dot(axis))
+                .map(|v| (*v - origin).dot(blade))
                 .reduce(f64::max)
                 .unwrap();
             lengths.push(hi - lo);
