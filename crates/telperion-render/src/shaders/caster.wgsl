@@ -3,6 +3,7 @@
 fn caster_position(
     p: vec3f,
     n: vec3f,
+    face: vec3f,
     coord: vec2f,
     sheet: vec4f,
     pivot: vec4f,
@@ -19,7 +20,8 @@ fn caster_position(
     if (coord.x > 0.0) {
         let seed = blade_seed(sheet, pivot, vary_ch(id, 0u), 0u);
         out_p = p + leaf_offset(sheet, n, coord.x, seed, form.y);
-        out_p += normalize(n) * leaf_surface_curl(coord, seed, form.x, form.y, length(sheet.xyz), fold).x;
+        out_p += sheet_face(face, n) * leaf_surface_curl(coord, seed, form.x, form.y, length(sheet.xyz), fold,
+            vec2f(leaf_half_width(sheet, coord.y), 0.0)).x;
         if (form.y > 0.0 && sheet.w < 1024.0) {
             let q = leaf_blade_pose(
                 sheet,
