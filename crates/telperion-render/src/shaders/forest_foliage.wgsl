@@ -380,7 +380,10 @@ fn vertex(
     let cohort = leaf_cohort_shift(item.limb_morph & 0xFFFFu, tree.wind_meta.y > 0.0, local_seat, var_span, mat.bark_height.w);
     out.color_meta = vec4<f32>(cohort, pivot.w, chir);
     let ragged = select(0.0, mat.bark_height.z, !is_clay());
-    out.edge_meta = vec4<f32>(seed_edge, select(ragged, -1.0, sheet.w >= 1024.0), mat.phenology.x);
+    // Below nought a shaft, which has no underside; `BLADE` added, a flat blade
+    // a coarser level draws for several parts.
+    out.edge_meta = vec4<f32>(seed_edge, select(ragged, -1.0, sheet.w >= 1024.0)
+        + select(0.0, BLADE, abs(sheet.w) == 1024.0), mat.phenology.x);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
     // INSPECT var cluster = 0u;
     // INSPECT if (is_cluster) { cluster = (clusters[raw_id].sky_vis >> 8u) & 0xFFu; }
@@ -398,18 +401,26 @@ fn depth_fade(in: Varying) {
     }
 }
 
+const BLADE: f32 = 8.0;
+
 fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let toward = front_raw != (in.color_meta.w < 0.0);
-    let geometric = normalize(select(-in.normal, in.normal, toward));
-    let front = toward || in.edge_meta.z < 0.0;
-    let ragged = max(in.edge_meta.z, 0.0);
+    var geometric = normalize(select(-in.normal, in.normal, toward));
+    let blade = in.edge_meta.z > 0.5 * BLADE;
+    let form = in.edge_meta.z - select(0.0, BLADE, blade);
+    let front = toward || form < -0.5;
+    let ragged = max(form, 0.0);
     let pixel = fwidth(in.coord);
+    let eye = normalize(u.eye.xyz - in.world);
     let dpdx_w = dpdx(in.world);
     let dpdy_w = dpdy(in.world);
     let dpdx_m = dpdx(in.mesh_pos.xyz);
     let dpdy_m = dpdy(in.mesh_pos.xyz);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
+    if (blade) {
+        geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
+    }
     let mat_id = in.mat_id & 0x7FFFFFFFu;
     let has_volumetric = (in.mat_id & 0x80000000u) != 0u;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
@@ -442,7 +453,6 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     // The anchor inherits the parent's colour continuously during a split.
     let face = leaf_face(mat.leaf_front.rgb, mat.leaf_back.rgb, mat.leaf_dead, front, in.outward_withered.w);
     let subpixel = leaf_filter(width, surface.w);
-    let eye = normalize(u.eye.xyz - in.world);
     let nv_geom = saturate(abs(dot(geometric, eye)));
     let atlas_blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv_geom);
     let progress = max(in.flush_seed.w, 0.0);

@@ -82,6 +82,8 @@ struct Unit {
     ragged: f32,
     // Whether it stands for a closed shaft, which has no underside.
     shaft: bool,
+    // Whether it is a flat blade a coarser level draws for several parts.
+    blade: bool,
 };
 
 /// The values of the unit of placement `id` that `vertex` belongs to.
@@ -116,7 +118,7 @@ fn unit_of(id: u32, vertex: u32) -> Unit {
         pivot.w, length(sheet.xyz), mass, select(0.0, 1.0, leaf_withered(words) && !organ),
         select(0.0, select(1.0, 2.0, sheets[row + 1u] >= 9.0 * f32(STALK_SIDES)), kind < -0.5),
         placement_chirality(id, is_leaf),
-        select(0.0, u.lichen_detail.z, formed && sheet.w < 1024.0), sheet.w >= 1024.0);
+        select(0.0, u.lichen_detail.z, formed && sheet.w < 1024.0), sheet.w >= 1024.0, abs(sheet.w) == 1024.0);
 }
 
 /// Whether a surface of this coordinate is a leaf's, which varies in form:
@@ -461,7 +463,17 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let unit = unit_of(in.unit.x, in.unit.y);
     let world = seen_at(in.clip);
     let toward = front_raw != (unit.chirality < 0.0);
-    let geometric = normalize(select(-in.normal, in.normal, toward));
+    var geometric = normalize(select(-in.normal, in.normal, toward));
+    let eye = normalize(u.eye.xyz - world);
+    let dpdx_w = dpdx(world);
+    let dpdy_w = dpdy(world);
+    let dpdx_c = dpdx(in.coord);
+    let dpdy_c = dpdy(in.coord);
+    // Petals face as their flower lays them: a blade for some faces so too.
+    let flower = u.crown_shade.z > 0.0;
+    if (unit.blade && !flower) {
+        geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
+    }
     let front = toward || unit.shaft;
 
     // A leaf is paler underneath, and the eye is shown whichever face it is
@@ -479,7 +491,6 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     // A floret's eye (fn-217 F1): its petals turn toward the eye's colour
     // from their base up the row's share of their length, and the stamens,
     // which stand at the base, take it whole. None on a leaf.
-    let flower = u.crown_shade.z > 0.0;
     let petal = flower && unit.stalk < 0.5 && in.coord.x > 0.0;
     if (u.bloom_eye.w > 0.0) {
         let feather = select(0.0, min(0.21, u.bloom_eye.w), petal);
@@ -518,17 +529,12 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     }
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
-    let eye = normalize(u.eye.xyz - world);
     let nv_geom = saturate(abs(dot(geometric, eye)));
     // Horizon-mask high-frequency atlas vein pleats at grazing view angles so
     // pleated facets do not flip across the grazing sky Fresnel rim.
     let atlas_blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv_geom);
-    let dpdx_w = dpdx(world);
-    let dpdy_w = dpdy(world);
     let dpdx_m = dpdx(in.mesh_pos);
     let dpdy_m = dpdy(in.mesh_pos);
-    let dpdx_c = dpdx(in.coord);
-    let dpdy_c = dpdy(in.coord);
     let progress = max(unit.tint, 0.0);
     let young = max(-unit.tint, 0.0);
     let dry = smoothstep(0.42, 0.92, progress);

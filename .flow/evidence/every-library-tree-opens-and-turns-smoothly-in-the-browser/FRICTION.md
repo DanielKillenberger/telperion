@@ -9,3 +9,7 @@
 - **2026-12-23, the browser module's size ceiling.** The new steps put `telperion.wasm` 51 KB over 1,400,000 bytes, found only by the package check. Every sort by a new key adds a copy of the sort. One shared ranking brought it down. About 25 minutes.
 - **2026-12-23, the before numbers.** Master moved twice under the work (#322, #326), so the before build and its stills were made three times. About 15 minutes.
 - **2026-12-23, the reviewer.** The named reviewer, `gpt-6.3-astra`, is not on this machine's account; the list of targets does not say so until a session fails. The host chose `gpt-6-astra`. 4 minutes.
+
+## 23 Dec 2026, the colour measure needed a control
+
+Doing: making the steps pass the 6 % colour test after review round 2. Slowed by: the test took the plant's light out of pixels it shares with a bright sky, and a hundredth of a pixel's cover is worth there as much as a needle in shade. A plant painted one flat dark colour read 8 % off by itself. Cost: about an hour of shader experiments against partly false numbers. Would have removed it: painting the plant one flat colour first, before believing any difference; the test now stands before black ground, where that control reads 1.6 %.

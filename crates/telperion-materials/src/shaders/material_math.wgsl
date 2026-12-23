@@ -1035,7 +1035,8 @@ fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) ->
         let reference_axis = select(vec3f(1,0,0), vec3f(0,0,1), abs(n.z) < 0.9);
         let x = normalize(cross(n, reference_axis));
         let y = cross(n, x);
-        let pair = frame.w - 1024.0;
+        // A flat blade has no radial pair (`frame.rs`, `BLADE`).
+        let pair = select(frame.w - 1024.0, 528.0, frame.w == 1024.0);
         let hi = floor(pair / 32.0);
         let radial = ((pair - 32.0 * hi - 16.0) * x + (hi - 16.0) * y) * (span / 128.0);
         let local = shaft_seed(frame, seed);
@@ -1046,7 +1047,7 @@ fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) ->
     let side = cross(axis, normal);
     let side_len = length(side);
     if (span < 1e-7 || side_len < 1e-7) { return vec3f(0.0); }
-    let d = leaf_expansion(vec2f(frame.w, span * s), s, seed, amount);
+    let d = leaf_expansion(vec2f(select(frame.w, 0.0, frame.w <= -1024.0), span * s), s, seed, amount);
     return side * (d.x / side_len) + axis * (d.y / span);
 }
 
@@ -1230,6 +1231,35 @@ fn leaf_surface_normal(
     let t = along * inverseSqrt(max(dot(along, along), 1e-24));
     let b = across * inverseSqrt(max(dot(across, across), 1e-24));
     return normalize(n + total_tilt.x * t + total_tilt.y * b);
+}
+
+// How far out a blade that stands for round needles turns at its edges, of a
+// true circle: the needles are prisms, and turn a little less far. By measure,
+// against the finest level under a low, a high and a facing sun.
+const LEAF_ROUND: f32 = 0.8;
+
+// The normal of a flat blade a coarser level draws for several parts turned
+// every way: toward the eye down its middle and out at its edges, however the
+// blade itself is rolled. `v` runs across it from -1 to 1.
+fn leaf_round_normal(
+    n: vec3f,
+    eye: vec3f,
+    v: f32,
+    dpdx_w: vec3f,
+    dpdy_w: vec3f,
+    dpdx_c: vec2f,
+    dpdy_c: vec2f,
+) -> vec3f {
+    let det = dpdx_c.x * dpdy_c.y - dpdy_c.x * dpdx_c.y;
+    let along = (dpdx_w * dpdy_c.y - dpdy_w * dpdx_c.y) * sign(det);
+    let across = (dpdy_w * dpdx_c.x - dpdx_w * dpdy_c.x) * sign(det);
+    let side = cross(along, eye);
+    let ahead = cross(side, along);
+    if (dot(side, side) <= 1e-24 || dot(ahead, ahead) <= 1e-30) {
+        return n;
+    }
+    let out = clamp(LEAF_ROUND * v, -1.0, 1.0) * select(-1.0, 1.0, dot(side, across) >= 0.0);
+    return normalize(side) * out + normalize(ahead) * sqrt(1.0 - out * out);
 }
 
 // Volumetric canopy interior chlorophyll/pigment-filtered bounce light (PR #235 Option 2).

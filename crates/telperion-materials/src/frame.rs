@@ -46,6 +46,29 @@ fn endpoint(end: &mut Option<(f32, Vec3, usize)>, s: f32, p: Vec3) {
     }
 }
 
+/// W of a blade that a coarser level alone draws: no radial pair, whose parts
+/// are never nought. Negative where the blade has an underside.
+///
+/// Such a blade stands for several parts turned every way, and is shaded round
+/// for it. A closed needle shows no underside, a flat leaflet as much of it as
+/// of its upper face, and any part its inside in the share its opening has of
+/// it and its opening together: so many of the blades have one.
+const BLADE: f32 = 1024.;
+
+/// W of each blade, for parts so `open`: the two kinds spread evenly.
+fn blades(open: f64) -> impl FnMut() -> f32 {
+    let shafts = (1. - open) / (1. + open);
+    let mut laid = 0.;
+    move || {
+        let before = f64::floor(laid * shafts + 0.5);
+        laid += 1.;
+        match f64::floor(laid * shafts + 0.5) > before {
+            true => BLADE,
+            false => -BLADE,
+        }
+    }
+}
+
 /// XYZ is the base-to-tip axis in metres. W is signed distance from
 /// that axis across an open sheet or a packed radial pair for a shaft.
 /// Tubular sheaths and connectors have no
@@ -86,13 +109,9 @@ pub fn frames_and_pivots(
             }
         }
     }
-    // A blade a coarser level draws for a needle is a shaft as the needle is:
-    // it has no underside to show and varies as shafts do.
-    let shafts: f64 = sheets
-        .iter()
-        .filter(|s| s.sided)
-        .map(|s| s.primary_area * if s.closed() { 1. } else { -1. })
-        .sum();
+    let mut next = blades(openness(&sheets));
+    let own = |i: usize| of[i] == i && sheets[i].own();
+    let blade: Vec<_> = (0..points.len()).map(|i| own(i).then(&mut next)).collect();
     let span_y = if max_y > min_y + 1e-5 {
         max_y - min_y
     } else {
@@ -122,8 +141,9 @@ pub fn frames_and_pivots(
             0.5
         };
         let pivot = [origin.x as f32, origin.y as f32, origin.z as f32, along];
-        if sheet.sided && axis.length_squared() > 1e-14 && (sheet.closed() || own && shafts > 0.) {
-            let w = radial_pair(axis, p - origin);
+        let blade = blade[of[i]];
+        if sheet.sided && axis.length_squared() > 1e-14 && (sheet.closed() || blade.is_some()) {
+            let w = blade.unwrap_or_else(|| radial_pair(axis, p - origin));
             out_frames.push([axis.x as f32, axis.y as f32, axis.z as f32, w]);
             out_pivots.push(pivot);
             continue;
@@ -142,6 +162,14 @@ pub fn frames_and_pivots(
         out_pivots.push(pivot);
     }
     (out_frames, out_pivots)
+}
+
+/// How open the finest level's parts are: the share of their surface left when
+/// opposing faces cancel, nought of a closed shaft and one of a flat sheet.
+fn openness(sheets: &[Sheet]) -> f64 {
+    let sided = || sheets.iter().filter(|s| s.sided);
+    let facing: f64 = sided().map(|s| s.primary_face.length()).sum();
+    facing / f64::max(sided().map(|s| s.primary_area).sum(), 1e-30)
 }
 
 /// The connected pieces of an element, each at its first vertex's place, and
@@ -199,14 +227,10 @@ pub fn turns(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> 
         return vec![Vec3::ZERO; points.len()];
     }
     let (sheets, of) = sheets(points, uv, triangles, levels);
-    let (mut facing, mut area) = (0., 0.);
-    for sheet in sheets.iter().filter(|s| s.sided) {
-        facing += sheet.primary_face.length();
-        area += sheet.primary_area;
-    }
     // A closed part shows half of itself, whose faces keep this much.
-    let kept = (facing / f64::max(area, 1e-30)).clamp(std::f64::consts::FRAC_2_PI, 1.);
+    let kept = openness(&sheets).clamp(std::f64::consts::FRAC_2_PI, 1.);
     let turn = (1. - kept * kept).sqrt() / kept;
+
     let turned = |(i, p): (usize, &Vec3)| {
         let sheet = &sheets[of[i]];
         if !sheet.sided || !sheet.own() {
@@ -266,6 +290,31 @@ fn translated_spray_and_sheath() {
         crate::cpu::variation::shaft_offset(f[7], 0.5, [0.3, 0.7], 1.),
         [0.; 3]
     );
+}
+
+#[test]
+fn as_many_blades_have_an_underside_as_show_one() {
+    let kinds = |open: f64| {
+        let mut next = blades(open);
+        let laid: Vec<f32> = (0..100).map(|_| next()).collect();
+        assert!(laid.iter().all(|w| w.abs() == BLADE));
+        laid.iter().filter(|w| **w > 0.).count()
+    };
+    // A closed needle, a trough half open and a flat leaflet.
+    assert_eq!([0., 0.5, 1.].map(kinds), [100, 33, 0]);
+    // Spread over the shoot, not laid at one end of it.
+    let mut next = blades(1. / 3.);
+    let laid: Vec<bool> = (0..6).map(|_| next() > 0.).collect();
+    assert_eq!(laid, [true, false, true, false, true, false]);
+}
+
+#[test]
+fn a_blade_has_no_girth_to_vary() {
+    let vary = |w| crate::cpu::variation::shaft_offset([0., 0.1, 0., w], 0.5, [0.3, 0.7], 1.);
+    let [x, _, z] = vary(BLADE);
+    let [near, far] = [16. + 32. * 15., 16. + 32. * 17.].map(|pair| vary(BLADE + pair));
+    assert!((2. * x - near[0] - far[0]).abs() < 1e-6 && (2. * z - near[2] - far[2]).abs() < 1e-6);
+    assert_eq!(vary(-BLADE), [0.; 3]);
 }
 
 #[test]

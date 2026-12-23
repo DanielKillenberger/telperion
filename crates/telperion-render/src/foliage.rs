@@ -19,10 +19,11 @@ use crate::{
 /// so a depth prepass wins; dense high-triangle elements are vertex-bound and
 /// draw faster in a single `Depth::Surface` pass.
 pub(crate) const PREPASS_MAX_COARSEST_TRIS: u32 = 64;
-/// An element of more triangles than this at its finest is a dense shoot. Its
-/// coarse levels' triangles are a pixel wide too, so none of them is worth
-/// drawing twice, and the shoot takes the same light at every step.
-const PREPASS_MAX_FINEST_TRIS: u32 = 2048;
+/// An element of more triangles than this at its finest is a shoot, a compound
+/// leaf or a flower of many parts. Only what is drawn twice is shaded by what
+/// stands beside it on the screen, which takes near half its skylight: drawing
+/// its cheap levels so and its finest not, it would darken with distance.
+const PREPASS_MAX_FINEST_TRIS: u32 = 512;
 
 /// Positions, normals and surface coordinates step per vertex. Nothing steps per
 /// instance any more: the placement is looked up, not fed in.

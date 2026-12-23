@@ -151,7 +151,7 @@ impl Part {
     pub fn off(&self, e: &Element, blade: &Blade) -> f64 {
         let points = &blade.points;
         let width = (points[2] - points[1]).length();
-        let long = (self.tip - self.base).length() / (LONG * width);
+        let long = (self.tip - self.base).length() / (LONG * 2. * self.half);
         let widened = (0.5 * width - self.half) * (1. + (long * long).min(1.));
         let ends = (points[0] - self.base).length();
         let ends = ends.max((points[points.len() - 1] - self.tip).length());
