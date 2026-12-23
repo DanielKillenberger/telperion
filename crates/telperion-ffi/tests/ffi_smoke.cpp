@@ -11,7 +11,9 @@
 //   4. Clean destroy with zero crashes / UB
 
 #include "telperion.h"
+#include "../../../plugins/unreal/Telperion/Source/TelperionRuntime/Private/TelperionStalkReach.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -374,6 +376,41 @@ static void verify_ue5_wood_bitangent(const TelperionWoodView& wood) {
                   "UE5 wood bitangent handedness matches reflected Telperion bitangent");
         }
     }
+}
+
+// The Unreal plugin sizes a flower's bounds by the farthest reach of a stalk, and the card picks
+// the flower's detail by those bounds: a bud's scale must not blow them up for every flower.
+static void verify_stalk_reach(TelperionSession* session, double at) {
+    TelperionMesh* mesh = nullptr;
+    CHECK(telperion_session_build_seasonal_mesh(session, at, 0.0f, 1.0f, 0u, &mesh) == TELPERION_OK,
+          "build the cherry with its buds");
+    TelperionFoliageView foliage{};
+    TelperionOrganSeatView seats{};
+    TelperionStalkParams stalks{};
+    const float* draws = nullptr;
+    uint32_t draw_count = 0u;
+    CHECK(telperion_mesh_foliage(mesh, &foliage) == TELPERION_OK &&
+              telperion_mesh_organ_seats(mesh, &seats) == TELPERION_OK &&
+              telperion_mesh_stalk_params(mesh, &stalks) == TELPERION_OK &&
+              telperion_mesh_organ_opening_draws(mesh, &draws, &draw_count) == TELPERION_OK &&
+              draw_count == seats.organ_count,
+          "the cherry's flowers, seats and draws");
+    float smallest = 1.0f, reach = 0.0f;
+    for (uint32_t o = 0u; o < seats.organ_count; ++o) {
+        if (draws[o] >= -1.5f && draws[o] < -0.5f) continue;  // a rachis
+        const float* m = foliage.instances[foliage.leaf_count + o].transform;
+        float scale = 1e9f;
+        for (int k = 0; k < 12; k += 4)
+            scale = std::min(scale, std::sqrt(m[k] * m[k] + m[k + 1] * m[k + 1] + m[k + 2] * m[k + 2]));
+        smallest = std::min(smallest, scale);
+        reach = std::max(reach, TelperionStalkReach(stalks.pedicel_m, seats.seats[4 * o + 3], scale));
+    }
+    std::printf("      Stalks: longest %.1f mm, smallest bud 1/%.0f, farthest reach %.1f mm\n",
+                stalks.pedicel_m * 1000.0f, 1.0f / smallest, reach * 1000.0f);
+    CHECK(smallest < 0.02f, "the cherry bears buds a fiftieth of a flower's size");
+    CHECK(reach >= 0.8f * stalks.pedicel_m, "the bounds cover an open flower's stalk");
+    CHECK(reach < 4.0f * stalks.pedicel_m, "a bud does not stretch every flower's bounds");
+    telperion_mesh_free(mesh);
 }
 
 int main() {
@@ -884,6 +921,7 @@ int main() {
     verify_ue5_winding("cherry-organ", cherry_organ.vertex_count, cherry_organ.index_count, cherry_organ.positions,
                        cherry_organ.normals, cherry_organ.indices, true);
     verify_ue5_wood_bitangent(cherry_wood);
+    verify_stalk_reach(cherry_session, 14.0);
     std::printf("[4/7] UE5 Winding & Bitangent Handedness OK: oak wood/leaf + cherry wood/leaf/organ 100%% outward\n");
 
     // 5. Mature Age-40 Oak O(N_limbs) 5-Row GPU Pose-Table Pack Timing (< 0.5 ms/frame)
