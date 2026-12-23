@@ -5,7 +5,7 @@
 5 good Low mound with pink spikes; moved to August.
 6 changed Twigs were white; now green. The stem base stays pale.
 7 good Blue-green spreading juniper.
-8 good Low, dense, upturned pine.
+8 out Double: Pinus mugo is number 132.
 9 good Gold autumn leaves; the yellow ribbon flowers show only close up.
 10 good Bare canes full of yellow.
 11 changed Panicles were small and pale; now full and lilac.
@@ -95,7 +95,7 @@
 95 good Lavender curtains on a tree form.
 96 good Broad dome on a thick trunk.
 98 good Red autumn oak.
-100 good Dark purple crown on grey bark.
+100 out Double: a form of the built-in European beech.
 102 good White trunk, light oval crown.
 103 good Broad low-forking willow.
 104 good Low rounded sallow.
@@ -189,3 +189,5 @@
 198 good Orange leaves and fruit.
 199 good Low wide fig.
 200 good Low shrub with red flowers.
+201 good Broad green dome.
+202 good White April blossom on an upright crown.

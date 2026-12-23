@@ -16,6 +16,9 @@ stored = {row[0]: row[1:] for row in db.execute(
     "SELECT common_name, scientific_name, tags_json, licence, summary, provenance_json FROM trees")}
 manifest = {e["index"]: e for e in json.load(open(os.path.expanduser("~/Projects/telperion-species/all200_manifest.json")))}
 texts = json.load(open("texts.json"))
+for index, e in json.load(open("added.json")).items():
+    manifest[int(index)] = e
+    stored[e["common_name"]] = (e["scientific_name"], json.dumps(e["tags"]), e["licence"], e["summary"], json.dumps(e["provenance"]))
 out = []
 for line in open("verdicts.txt"):
     index, verdict = line.split(" ")[:2]

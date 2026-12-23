@@ -83,3 +83,13 @@ All looked at on the first seed and on seed +200.
 Five of the sealed 30 changed as well.
 
 **Not reached.** 116 Shagbark hickory: the bark rows give strips but not the loose plates that stand off the trunk. 123 Ginkgo: every blade has a midrib with side veins, so veins that fan from the stalk are missing.
+
+## Batch 5: the doubles
+
+| Was | Now | Why |
+|---|---|---|
+| 8 Mountain mugo pine | 201 Norway maple, *Acer platanoides* | *Pinus mugo* was in twice. 132 stays: it has cones and the low mat form, and keeps its needles at seed +200, where 8 is bare |
+| 100 Copper beech | 202 Wild cherry, *Prunus avium* | Copper beech is a form of *Fagus sylvatica*, which is built in |
+
+Both are looked at on seeds +0, +100 and +200. Their first rows come from 105 and 72 (`added.json`, `add.py`), their own rows are in `changes.json`. Only `rhoDry` of the wood rows is their own, with its source.
+The cherry's leaves are still unfolding in April, so they are short and yellow-green on that day.

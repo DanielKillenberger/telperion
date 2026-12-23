@@ -1,0 +1,61 @@
+{
+ "201": {
+  "from": 105,
+  "age": 60,
+  "seed": 4,
+  "common_name": "Norway maple",
+  "scientific_name": "Acer platanoides",
+  "tags": [
+   "tree",
+   "deciduous",
+   "maple",
+   "europe"
+  ],
+  "licence": "CC BY 4.0",
+  "summary": "A broad, rounded European maple with a dense crown. Opposite blades with five sharply pointed lobes hang over a grey, shallowly furrowed trunk.",
+  "provenance": {
+   "sources": [
+    "https://en.wikipedia.org/wiki/Acer_platanoides",
+    "https://www.fs.usda.gov/nrs/pubs/gtr/gtr-nrs200-2023_appendixes/gtr_nrs200-2023_appendix11.pdf",
+    "https://ask.ifas.ufl.edu/st028",
+    "https://extension.umd.edu/resource/norway-maple",
+    "https://extension.usu.edu/treebrowser/catalog/maple-norway"
+   ],
+   "notes": "Basic density 520 kg/m³ (0.52), *Acer platanoides*, USDA i-Tree appendix 11, taken from the Global Wood Density Database. Leaves 7 to 14 cm long and 8 to 25 cm across, crown broad and rounded, bark shallowly grooved. The other wood rows are those of the library's sugar maple and are not measurements of this species.",
+   "citations": {
+    "/traits/wood/rhoDry": "https://www.fs.usda.gov/nrs/pubs/gtr/gtr-nrs200-2023_appendixes/gtr_nrs200-2023_appendix11.pdf",
+    "/traits/wood/leafYears": "https://en.wikipedia.org/wiki/Acer_platanoides (deciduous: one season)"
+   }
+  }
+ },
+ "202": {
+  "from": 72,
+  "age": 55,
+  "seed": 5,
+  "common_name": "Wild cherry",
+  "scientific_name": "Prunus avium",
+  "tags": [
+   "tree",
+   "deciduous",
+   "cherry",
+   "blossom",
+   "europe"
+  ],
+  "licence": "CC BY 4.0",
+  "summary": "An upright European cherry in April, white with long-stalked single flowers as the young leaves unfold, on a red-brown trunk banded with lenticels.",
+  "provenance": {
+   "sources": [
+    "https://en.wikipedia.org/wiki/Prunus_avium",
+    "https://www.wood-database.com/sweet-cherry/",
+    "https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/wild-cherry/",
+    "https://naturblick.museumfuernaturkunde.berlin/species/portrait/695?lang=en",
+    "https://forestryandland.gov.scot/learn/trees/wild-cherry"
+   ],
+   "notes": "Basic density 480 kg/m³ (basic specific gravity 0.48), The Wood Database, *Prunus avium*. Leaves 7 to 14 cm long and 4 to 7 cm broad. Flowers 2.5 to 3.5 cm across, five white petals, in groups of two to six on stalks of 2 to 5 cm, April to May. The other wood rows are those of the library's Kwanzan cherry and are not measurements of this species.",
+   "citations": {
+    "/traits/wood/rhoDry": "https://www.wood-database.com/sweet-cherry/",
+    "/traits/wood/leafYears": "https://en.wikipedia.org/wiki/Prunus_avium (deciduous: one season)"
+   }
+  }
+ }
+}
