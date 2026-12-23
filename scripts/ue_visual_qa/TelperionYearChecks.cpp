@@ -7,6 +7,7 @@
 #include "Engine/StaticMesh.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
+#include "Misc/CoreMisc.h"
 #include "StaticMeshResources.h"
 #include "UObject/StrongObjectPtr.h"
 #include "TelperionCoords.h"
@@ -305,9 +306,12 @@ namespace
             UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, Last);
             // The year that fails is asked for as a quick one, the last that stands is not.
             BuildAhead(Tree, 1);
+            // The engine ends a run that logged an error as a failed one; this error is expected.
+            FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogTelperion off"), *GLog);
             BuildAhead(Tree, 1, true);
             Tree.MinWoodRadiusMeters = Twin.MinWoodRadiusMeters = 0.02f;
             const bool bShown = Tree.CommitGrowthBuild(true);
+            FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogTelperion log"), *GLog);
             Twin.StepYears(1);
             Same(Tree, Twin, bShown ? TEXT("  past the last year, the last is shown") : TEXT("  past the last year, no year is shown"));
             Stage.Clear();
