@@ -243,6 +243,9 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     const flowers = parts.at(-1)!.material as MeshStandardMaterial;
     also.push(import("./stalk").then(laid => {
       stalk.laid = laid;
+      // What was compiled before the stalks came must not serve after.
+      const key = `${flowers.customProgramCacheKey()}:stalk`;
+      flowers.customProgramCacheKey = () => key;
       if (tsl) laid.layStalks(flowers, tsl, stalk);
       flowers.needsUpdate = true;
     }));

@@ -168,7 +168,7 @@ export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: 
   const rows = uniforms(family), skin = { ...bark && barkUniforms(bark, applied(family)), ...leaf && leafUniforms(leaf) };
   if (tsl) lightNodes(material, rows, tsl, { bark: bark && Object.assign(Object.create(bark) as Bark, { rows: barkRows(applied(family)) }), leaf, stalk });
   const prior = material.onBeforeCompile.bind(material), key = `${material.customProgramCacheKey()}:crown${leaf ? ":leaf" : ""}`;
-  material.customProgramCacheKey = () => key + (drawable(bark) ? `:bark${bark.marks ? ":marks" : ""}` : "") + (stalk?.laid ? ":stalk" : "");
+  material.customProgramCacheKey = () => key + (drawable(bark) ? `:bark${bark.marks ? ":marks" : ""}` : "");
   material.onBeforeCompile = (shader, renderer) => {
     prior(shader, renderer);
     Object.assign(shader.uniforms, rows, skin);

@@ -359,6 +359,14 @@ it("develops ripe skin in the same Three.js instanced flower and shadow draw", a
   const draw = flowers!.onBeforeRender as unknown as (renderer: object) => void;
   expect(() => draw({ isWebGPURenderer: true })).toThrow("three/tsl");
   expect(() => draw({ isWebGLRenderer: true })).not.toThrow();
+  // A moving tree's programs are its own, in the picture and in the shadow, before and after.
+  const still = buildThreeTree({ ...output, motion: undefined }, family), resting = parts(still).flowers!;
+  const keys = (mesh: InstancedMesh) => [mesh.material as Material, mesh.customDepthMaterial!, mesh.customDistanceMaterial!].map(m => m.customProgramCacheKey());
+  const apart = () => keys(flowers!).forEach((key, i) => expect(key).not.toBe(keys(resting)[i]));
+  apart();
+  await still.ready;
+  apart();
+  still.dispose();
   const clone = tree.clone();
   expect(parts(clone).flowers!.onBeforeRender).toBe(draw);
   clone.dispose();

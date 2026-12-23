@@ -49,9 +49,8 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   // WebGLRenderer scales before the existing limb bend, in all passes.
   for (const material of [surface, mesh.customDepthMaterial!, mesh.customDistanceMaterial!]) {
     const prior = material.onBeforeCompile.bind(material);
-    // Asked anew each time: the stalks' shader comes later and changes it.
-    const key = material.customProgramCacheKey.bind(material);
-    material.customProgramCacheKey = () => `${key()}:fruit`;
+    const key = material.customProgramCacheKey() + ":fruit";
+    material.customProgramCacheKey = () => key;
     material.onBeforeCompile = (shader, renderer) => {
       prior(shader, renderer);
       shader.vertexShader = "attribute float aFruitSkin; attribute vec4 aStage;\n" +
