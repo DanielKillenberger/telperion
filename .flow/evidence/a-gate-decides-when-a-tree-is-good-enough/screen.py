@@ -81,7 +81,7 @@ second = score.read(run, ARM + "-again", "opus")
 WORD = {"PASS": "publish", "DOUBT": "ask the owner", "CARD": "fix the card", "REFUSE": "fix"}
 for k in controls:
     i = k["item"]
-    out = first[i]["coded"] if i not in refused else "REFUSE" if second[i]["coded"] in ("REFUSE", "CARD") else "DOUBT"
+    out = score.outcome(first[i], second[i], i in refused) if i in refused else first[i]["coded"]
     print("control:", k["strength"] or "preset", k["truth"], "->", out, "" if k["strength"] and out != "PASS" or not k["strength"] and out == "PASS" else "  <-- NOT AS KNOWN")
 rows = []
 for e in plan:
@@ -89,10 +89,10 @@ for e in plan:
     if e not in ready or first[i].get("unread") or i in refused and second[i].get("unread"):
         rows.append(e | {"outcome": "not judged", "reasons": ["no picture, no facts, or a judge who did not open the pictures"]})
         continue
-    out = first[i]["coded"] if i not in refused else "REFUSE" if second[i]["coded"] in ("REFUSE", "CARD") else "DOUBT"
+    out = score.outcome(first[i], second[i], i in refused) if i in refused else first[i]["coded"]
     said = [("Astra", first[i]["findings"])] + ([("Opus", second[i]["findings"])] if i in refused else []) + [("measured", counted[i])]
     weight = ("fatal", "major", "unsure") if out != "PASS" else ("minor",)
-    reasons = [f"{who}: {text}" for w in weight for who, found in said for _, severity, text in found if severity == w]
+    reasons = [f"{who}: {text}" for w in (*weight, "later") for who, found in said for _, severity, text in found if severity == w]
     if i in refused and out == "DOUBT":
         reasons.insert(0, "the second judge finds nothing serious")
     if e["species"] in STOPS:

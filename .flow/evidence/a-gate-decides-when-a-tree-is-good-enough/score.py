@@ -10,6 +10,9 @@ import rules
 
 ORDER = {"PASS": 0, "DOUBT": 1, "CARD": 2, "REFUSE": 3}  # CARD: only the library card needs work
 SEVERE = {"fatal", "major"}
+LETTERS = set("HSLZCFBAIVPTKWXR")
+SHARED = {"T", "K", "W"}  # one fault when both judges name it (owner's draft rubric, 23 Dec 2026)
+NOTHING = re.compile(r"(none|no faults?|nothing|n/?a|-+|\u2013|\u2014)?\W*$", re.I)
 
 
 def interval(k, n):
@@ -33,12 +36,40 @@ def share(k, n):
 
 
 def findings(text):
+    """(letter, severity, text) of every finding. What cannot be read is kept as ("?", "unsure", text), so a person is asked."""
     out = []
     for part in re.split(r"\s;\s|;(?=\s*[A-Z]:)", text.strip()):
-        m = re.match(r"\s*([HSLZCFBAIVPT]):\s*(fatal|major|minor|unsure)\s*:\s*(.*)", part, re.I)
-        if m:
-            out.append((m[1].upper(), m[2].lower(), m[3].strip()))
+        part = part.strip().strip("`*|").strip()
+        m = re.match(r"([A-Z])\s*:\s*(fatal|major|minor|unsure|later)\s*:\s*(.*)", part, re.I | re.S)
+        if m and m[1].upper() in LETTERS:
+            letter, severity = m[1].upper(), m[2].lower()
+            # `later` belongs to X and X to `later`; any other pairing is a slip that a person settles.
+            out.append((letter, severity if (letter == "X") == (severity == "later") else "unsure", m[3].strip()))
+        elif re.match(r"\S{1,12}\s*:", part) or (part and not out and not NOTHING.match(part)):
+            out.append(("?", "unsure", part))
+        elif part and out and not NOTHING.match(part):  # a semicolon inside a finding's own text
+            out[-1] = out[-1][:2] + (out[-1][2] + "; " + part,)
     return out
+
+
+def together(first, second):
+    """Two judges on one tree: a trunk, forking or flower-place fault both name is major if either calls it so.
+    Same letter counts as same fault; code cannot compare what they wrote."""
+    shared = {c for c, *_ in first} & {c for c, *_ in second} & SHARED
+    raised = {c for c, s, _ in first + second if c in shared and s in SEVERE}
+    lift = lambda found: [(c, "major" if c in raised and s not in SEVERE else s, t) for c, s, t in found]
+    return lift(first), lift(second)
+
+
+def outcome(first, second=None, refused=False):
+    """What happens to a tree, from {"findings", "verdict"} of the first judge and, once he or the numbers (`refused`) refuse it, of the second."""
+    a = coded(first["findings"], first["verdict"])
+    if a != "REFUSE" and not refused:
+        return a
+    if second is None:
+        return "SECOND"  # not settled: the second judge has to look
+    b = coded(together(first["findings"], second["findings"])[1], second["verdict"])
+    return "REFUSE" if b in ("REFUSE", "CARD") else "DOUBT"
 
 
 def coded(found, own="PASS"):
