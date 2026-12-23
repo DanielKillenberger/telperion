@@ -129,8 +129,13 @@ impl Segment {
     }
 
     #[inline]
+    pub fn is_cane(&self) -> bool {
+        self.flags & FLAG_STOOL != 0
+    }
+
+    #[inline]
     pub fn bearer_share(&self, traits: &Traits) -> f64 {
-        if self.flags & FLAG_STOOL != 0 {
+        if self.is_cane() {
             1. - traits.basal_stool_spread
         } else {
             1.
