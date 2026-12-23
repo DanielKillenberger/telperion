@@ -362,7 +362,7 @@ pub fn shaft_offset(frame: [f32; 4], s: f32, seed: [f32; 2], amount: f32) -> [f3
     let y = n.cross(x);
     let code = (w - 1024.) as i32;
     // A flat blade has no radial pair (`frame.rs`, `BLADE`).
-    let pair = if code == 0 { 16 + 32 * 16 } else { code };
+    let pair = if code == 16 { 16 + 32 * 16 } else { code };
     let radial = (x * ((pair % 32 - 16) as f64) + y * ((pair / 32 - 16) as f64)) * (span / 128.);
     let local = shaft_seed(frame, seed);
     let [sweep, axial] = expansion([0., span as f32 * s], s, local, amount);

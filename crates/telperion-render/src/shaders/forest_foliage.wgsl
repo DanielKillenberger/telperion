@@ -383,7 +383,7 @@ fn vertex(
     // Below nought a shaft, which has no underside; `BLADE` added, a flat blade
     // a coarser level draws for several parts.
     out.edge_meta = vec4<f32>(seed_edge, select(ragged, -1.0, sheet.w >= 1024.0)
-        + select(0.0, BLADE, abs(sheet.w) == 1024.0), mat.phenology.x);
+        + select(0.0, BLADE, leaf_is_blade(sheet)), mat.phenology.x);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
     // INSPECT var cluster = 0u;
     // INSPECT if (is_cluster) { cluster = (clusters[raw_id].sky_vis >> 8u) & 0xFFu; }

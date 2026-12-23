@@ -1024,6 +1024,10 @@ fn leaf_edge_cut(coord: vec2f, field: f32, seed_edge: vec2f, strength: f32, seas
     return max(0.0, field - 0.34 * bite * bite * strength);
 }
 
+// W of a sheet that a coarser level draws as a flat blade for several parts
+// (`frame.rs`, `BLADE`), negative where it has an underside.
+const LEAF_BLADE: f32 = 1040.0;
+
 // Reconstruct a vector in the local frame of this sheet, independent of
 // its translation and rotation on a composite spray.
 fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) -> vec3f {
@@ -1035,8 +1039,8 @@ fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) ->
         let reference_axis = select(vec3f(1,0,0), vec3f(0,0,1), abs(n.z) < 0.9);
         let x = normalize(cross(n, reference_axis));
         let y = cross(n, x);
-        // A flat blade has no radial pair (`frame.rs`, `BLADE`).
-        let pair = select(frame.w - 1024.0, 528.0, frame.w == 1024.0);
+        // A flat blade has no radial pair.
+        let pair = select(frame.w - 1024.0, 528.0, frame.w == LEAF_BLADE);
         let hi = floor(pair / 32.0);
         let radial = ((pair - 32.0 * hi - 16.0) * x + (hi - 16.0) * y) * (span / 128.0);
         let local = shaft_seed(frame, seed);
@@ -1260,6 +1264,10 @@ fn leaf_round_normal(
     }
     let out = clamp(LEAF_ROUND * v, -1.0, 1.0) * select(-1.0, 1.0, dot(side, across) >= 0.0);
     return normalize(side) * out + normalize(ahead) * sqrt(1.0 - out * out);
+}
+
+fn leaf_is_blade(frame: vec4f) -> bool {
+    return abs(abs(frame.w) - LEAF_BLADE) < 0.5;
 }
 
 // Volumetric canopy interior chlorophyll/pigment-filtered bounce light (PR #235 Option 2).

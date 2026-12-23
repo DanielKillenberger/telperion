@@ -42,6 +42,7 @@ struct PeelResponse {
     float amount;
 };
 
+static const float LEAF_BLADE = 1040.0;
 static const float LEAF_ROUND = 0.8;
 
 float bark_hash(float2 p)
@@ -1144,7 +1145,7 @@ float3 leaf_offset(float4 frame_3, float3 normal_1, float s_1, float2 seed_3, fl
         float3 reference_axis = ((abs(n_6.z) < 0.9) ? float3(0.0, 0.0, 1.0) : float3(1.0, 0.0, 0.0));
         float3 x_1 = normalize(cross(n_6, reference_axis));
         float3 y_1 = cross(n_6, x_1);
-        float pair = ((frame_3.w == 1024.0) ? 528.0 : (frame_3.w - 1024.0));
+        float pair = ((frame_3.w == LEAF_BLADE) ? 528.0 : (frame_3.w - 1024.0));
         float hi = floor((pair / 32.0));
         float3 radial_1 = (((((pair - (32.0 * hi)) - 16.0) * x_1) + ((hi - 16.0) * y_1)) * (span_3 / 128.0));
         const float2 _e69 = shaft_seed(frame_3, seed_3);
@@ -1337,6 +1338,11 @@ float3 leaf_round_normal(float3 n_4, float3 eye_2, float v_1, float3 dpdx_w_1, f
     }
     float out_ = (clamp((LEAF_ROUND * v_1), -1.0, 1.0) * ((dot(side_2, across_1) >= 0.0) ? 1.0 : -1.0));
     return ((normalize(side_2) * out_) + (normalize(ahead) * sqrt((1.0 - (out_ * out_)))));
+}
+
+bool leaf_is_blade(float4 frame_4)
+{
+    return (abs((abs(frame_4.w) - LEAF_BLADE)) < 0.5);
 }
 
 float3 canopy_interior_bounce(float sky_vis, float exposed, float3 leaf_tint_1, float3 trans_tint)

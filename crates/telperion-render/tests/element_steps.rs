@@ -7,15 +7,14 @@ use telperion_core::mesh::{self, TreeMesh};
 use telperion_core::presets::Preset;
 use telperion_core::Family;
 use telperion_render::{
-    carded, render, Camera, Level, Renderer, SceneRow, Still, View, FIELD_OF_VIEW, STILL_FORMAT,
+    carded, render, Camera, Level, Renderer, SceneRow, Still, FIELD_OF_VIEW, STILL_FORMAT,
 };
 
 const SIZE: (u32, u32) = (640, 480);
 const FINEST: Level = Level::Forced(1_000);
 /// How far a step's mean colour may stand from the finest level's, in any
 /// channel, of the finest's brightest one: over the three suns, and under
-/// each. The measure itself is good to a hundredth and a half: that is what
-/// a plant of one flat colour reads.
+/// each.
 const COLOUR: f64 = 0.06;
 const UNDER_ONE_SUN: f64 = 0.08;
 /// How far the share of the frame it covers may.
@@ -31,10 +30,12 @@ fn linear(v: u8) -> f64 {
     }
 }
 
-/// The share of each pixel the plant covers, of its white mask.
+/// The share of each pixel the plant covers, of its flat grey mask on black.
 fn cover(mask: &Still) -> Vec<f64> {
     let pixels = mask.rgba.as_chunks::<4>().0;
-    pixels.iter().map(|p| linear(p[1])).collect()
+    let light = pixels.iter().map(|p| linear(p[1]));
+    let grey = light.clone().fold(0.0, f64::max);
+    light.map(|l| l / grey).collect()
 }
 
 /// The mean light of the plant alone: what the same frame shows `without` it
@@ -68,6 +69,36 @@ fn camera(tree: &TreeMesh, scale: f64) -> Camera {
     }
 }
 
+/// The default day over black ground, under one of the suns.
+fn under((sun_azimuth, sun_elevation): (f64, f64)) -> SceneRow {
+    SceneRow {
+        sun_azimuth,
+        sun_elevation,
+        ground_red: 0.0,
+        ground_green: 0.0,
+        ground_blue: 0.0,
+        ground_variation: 0.0,
+        haze_distance: 0.0,
+        ..Default::default()
+    }
+}
+
+/// No light at all.
+fn dark() -> SceneRow {
+    SceneRow {
+        sun_red: 0.0,
+        sun_green: 0.0,
+        sun_blue: 0.0,
+        sky_zenith_red: 0.0,
+        sky_zenith_green: 0.0,
+        sky_zenith_blue: 0.0,
+        sky_horizon_red: 0.0,
+        sky_horizon_green: 0.0,
+        sky_horizon_blue: 0.0,
+        ..under(SUNS[0])
+    }
+}
+
 /// The trees: needles thin and broad, a leaf of leaflets, a flower of free
 /// petals and one whose petals are joined into a tube. Each with how many of
 /// its cheapest levels are the grower's own, which no step stands in for.
@@ -81,6 +112,8 @@ fn families() -> [(&'static str, Family, usize); 5] {
     compound.canopy.leaflet_count = 24.0;
     compound.canopy.leaflet_pitch = 80.0;
     (compound.element.length, compound.element.width) = (0.03, 0.008);
+    // Its mask is cut and deformed as its picture is.
+    assert!(compound.drawn_material().leaf_form_variation > 0.0);
     let mut tube = at(Preset::YoshinoCherry, 15.0);
     tube.bloom.corolla_fusion = 0.7;
     tube.bloom.bilateral_symmetry = 0.7;
@@ -118,16 +151,11 @@ fn every_step_keeps_the_cover_and_colour_of_the_finest() {
         // The plant's organs alone: wood is lit by what stands before it.
         tree.wood = None;
         tree.curve.clusters.clear();
-        // The mask is drawn of flowers: the leaves stand in for them there.
         let mut bare = tree.clone();
         bare.foliage.instances.leaves.clear();
         bare.organ = None;
-        let mut masked = tree.clone();
-        masked.foliage.instances.leaves.clear();
         if flower {
             tree.foliage.instances.leaves.clear();
-        } else {
-            masked.organ = Some(tree.foliage.clone());
         }
         let plant = tree.organ.as_ref().unwrap_or(&tree.foliage);
         let element = plant.element.clone();
@@ -136,35 +164,23 @@ fn every_step_keeps_the_cover_and_colour_of_the_finest() {
             if !(1e-9..1.0).contains(&level.deviation) {
                 continue;
             }
-            let (Some(drawn), Some(mask)) =
-                (place(&element, own, flower), place(&element, own, true))
-            else {
+            let Some(drawn) = place(&element, own, flower) else {
                 continue;
             };
             let camera = camera(&tree, 0.5 / level.deviation);
             let mut draw = |tree: &TreeMesh, level: Level, sun: Option<(f64, f64)>| {
-                let (sun_azimuth, sun_elevation) = sun.unwrap_or(SUNS[0]);
-                renderer.set_scene(SceneRow {
-                    sun_azimuth,
-                    sun_elevation,
-                    ground_red: 0.0,
-                    ground_green: 0.0,
-                    ground_blue: 0.0,
-                    ground_variation: 0.0,
-                    haze_distance: 0.0,
-                    ..Default::default()
-                });
+                // The mask: every leaf and flower one grey, and all else dark.
                 let mask = sun.is_none();
+                renderer.set_scene(sun.map_or_else(dark, under));
                 renderer.submit_at(tree, level).unwrap();
                 renderer.set_family(&family);
                 renderer.set_figure(false);
-                renderer.set_view(if mask { View::Clay } else { View::Whole });
                 renderer.set_organ_mask(mask);
                 let still = render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
                 renderer.set_organ_mask(false);
                 still
             };
-            let covers = [Level::Forced(mask), FINEST].map(|l| cover(&draw(&masked, l, None)));
+            let covers = [Level::Forced(drawn), FINEST].map(|l| cover(&draw(&tree, l, None)));
             let [step, finest] = covers.each_ref().map(|c| c.iter().sum::<f64>());
             let share = step / finest;
             println!("{name} level {own}: cover {share:.3} of {finest:.0} pixels");

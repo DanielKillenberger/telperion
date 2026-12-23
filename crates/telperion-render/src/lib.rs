@@ -563,7 +563,9 @@ impl Renderer {
     /// The organ mask (fn-217 M0), an instrument for measuring coverage:
     /// in the clay view the flowers draw white and every other surface and
     /// the room black, unlit, so a still's resolved mean is the share of the
-    /// frame the florets cover as the frame draws them. Off by default.
+    /// frame the florets cover as the frame draws them. In every other view
+    /// leaves and flowers alike draw one flat grey where they would be lit,
+    /// deformed and cut as they are there. Off by default.
     pub fn set_organ_mask(&mut self, on: bool) {
         self.scene.set_mask(on);
     }

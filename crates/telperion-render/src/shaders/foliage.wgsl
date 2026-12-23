@@ -118,7 +118,7 @@ fn unit_of(id: u32, vertex: u32) -> Unit {
         pivot.w, length(sheet.xyz), mass, select(0.0, 1.0, leaf_withered(words) && !organ),
         select(0.0, select(1.0, 2.0, sheets[row + 1u] >= 9.0 * f32(STALK_SIDES)), kind < -0.5),
         placement_chirality(id, is_leaf),
-        select(0.0, u.lichen_detail.z, formed && sheet.w < 1024.0), sheet.w >= 1024.0, abs(sheet.w) == 1024.0);
+        select(0.0, u.lichen_detail.z, formed && sheet.w < 1024.0), sheet.w >= 1024.0, leaf_is_blade(sheet));
 }
 
 /// Whether a surface of this coordinate is a leaf's, which varies in form:
@@ -522,6 +522,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let alpha = leaf_alpha(cut_field, wcoord, flower);
     if (single_sample && alpha < 0.5) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
+    if (u.clay.w < 0.0) { return vec4f(vec3f(0.5), alpha); }
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(geometric)
             * select(1.0 - 0.68 * saturate(in.coord.x - 2.0), 1.0, u.leaf_detail.y > 0.5) // FRUIT

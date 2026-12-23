@@ -46,14 +46,15 @@ fn endpoint(end: &mut Option<(f32, Vec3, usize)>, s: f32, p: Vec3) {
     }
 }
 
-/// W of a blade that a coarser level alone draws: no radial pair, whose parts
-/// are never nought. Negative where the blade has an underside.
+/// W of a blade that a coarser level alone draws: among the radial pairs, but
+/// none of them, whose parts are never nought. Negative where the blade has an
+/// underside.
 ///
 /// Such a blade stands for several parts turned every way, and is shaded round
 /// for it. A closed needle shows no underside, a flat leaflet as much of it as
 /// of its upper face, and any part its inside in the share its opening has of
 /// it and its opening together: so many of the blades have one.
-const BLADE: f32 = 1024.;
+const BLADE: f32 = 1040.;
 
 /// W of each blade, for parts so `open`: the two kinds spread evenly.
 fn blades(open: f64) -> impl FnMut() -> f32 {
@@ -312,7 +313,7 @@ fn as_many_blades_have_an_underside_as_show_one() {
 fn a_blade_has_no_girth_to_vary() {
     let vary = |w| crate::cpu::variation::shaft_offset([0., 0.1, 0., w], 0.5, [0.3, 0.7], 1.);
     let [x, _, z] = vary(BLADE);
-    let [near, far] = [16. + 32. * 15., 16. + 32. * 17.].map(|pair| vary(BLADE + pair));
+    let [near, far] = [16. + 32. * 15., 16. + 32. * 17.].map(|pair| vary(1024. + pair));
     assert!((2. * x - near[0] - far[0]).abs() < 1e-6 && (2. * z - near[2] - far[2]).abs() < 1e-6);
     assert_eq!(vary(-BLADE), [0.; 3]);
 }
