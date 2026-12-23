@@ -26,6 +26,11 @@ Written from the first three pilot species. Extended with each one that follows.
 - Under each picture of ours: age, height, trunk thickness at 1.3 m. Under each photograph: size or age and how it is
   known, or "size unknown".
 - Photographs keep their shape; never stretch one into a square.
+- Keep every still at 1200 pixels or more on the long side and the photograph as large as the source has it, and write the pair list
+  (`<index>-pairs.tsv`). Five columns on one sheet are too small to judge; the owner sees one photograph and one still at a time.
+- Best is a single tree standing free, with a person, an animal, a bench or a bin near its foot.
+- The camera's lens is often in the file's data: vertical view angle = 2 x atan(half the sensor height / focal length). With the horizon
+  this gives the distance and the size.
 - One pair for each stage: young beside young, old beside old.
 
 ## Order of work
@@ -67,27 +72,38 @@ Later steps do not undo earlier ones, except that anything which costs carbon mo
 | Flowers down to the foot | `lateralFlowering` 0.03 instead of 0.1, `basitony` low, `crownClearFrac` up |
 | Flower clusters are white balls | longer `pedicel`, fewer `florets`, `petalWidth` below `petalLength` |
 | Florets stand in rings | `spreadVariation` 0.8, `pedicelVariation` 0.5, `scatter` 0.5 |
+| Fan of steep limbs where a dome belongs | `lateralAngleTarget` 1 to 1.3 with `limbLift` 0 to 0.04 |
+| Vase of steep stems wanted | `shootOrthotropy` 0.5, `lateralAngleTarget` and `insertionRad` 0.35, `tropismHi` 0.5, `lateralPitchHi` 1.2, `boughUpturn` 0.6 |
+| Many stems grown together up to one metre | `basalStoolSpread` 1 |
+| Thin crown where a dense one belongs | `fineShootLeafM2` 0.01 to 0.02, `fineShootLenM` 0.12, `twigReachM` 1.2, `branchReadiness` 5 |
+| Old tree stops at half its height | `apicalRelaxHeightM` 22 with `apicalRelax` 0.6 to 0.9 |
+| Old limbs look like strings of beads | `forkSwell` 1.1 in place of 1.35, `wanderHi` 0.5 |
+| Rings around a smooth stem | `peelCurl` 0, `barkGrainStrength` 0 |
+| Oval leaves look like maple | `serrationCount` above what `axialSegments` can hold: 12 teeth at depth 0.03 for 26 segments |
+| Dark brooms in winter | `twigForkProb` 0.25, `shootRed`, `shootGreen`, `shootBlue` lighter |
 
-Rows that did nothing visible: `canopy/cauline` between 0 and 1 (a fault, see NOTES), `canopy/size`, `canopy/spacing`, `phototropism` up to 0.3 on teak.
+Trunk thickness follows the leaf area; no growth row moves one without the other.
+
+Rows that did nothing visible: `canopy/cauline` between 0 and 1, `upward`, `outward`, `forwardLean`, `leanRise`, `divergence`, `leafSplay` (a fault, see NOTES), `canopy/size`, `canopy/spacing`, `phototropism` up to 0.3 on teak.
 Rows that surprise: a larger `shootMaxM` helps height to about 2 m a year and then starves the tree.
 
 ## Values by group
 
 Tested on one species each, so a starting point only.
 
-| Row | Savanna tree (acacia) | Small tree with short trunk (hawthorn) | Tall open-grown broadleaf (teak) |
-|---|---|---|---|
-| `basalDecumbency` | 0.42 | 0.3 | 0.07 |
-| `wanderRadPerM` | 2 | 3 | 0.6 |
-| `tropism` | 0.2 | 0.25 | 0.45 |
-| `sympodialAbort` | 0.4 | 0.3 | 0.02 |
-| `apicalRelaxHeightM` | 8 | 2 | 18 |
-| `crownArrest` | 0.5 | not moved | 0.5 |
-| `branchReadiness` | 2.6 | 2.55 | 1.4 |
-| `crownClearFrac`, `crownClearStrength` | 0.6, 9 | 0.5, 9 | 0.38, 5.5 |
-| `flareRadius`, `flareFalloff` | 1.65, 0.25 | 1.5, 0.08 | 2.1, 0.15 |
+| Row | Savanna tree (acacia) | Small tree with short trunk (hawthorn) | Tall open-grown broadleaf (teak) | Dense park tree (lime) | Open white gum | Flowering vase (crape myrtle) |
+|---|---|---|---|---|---|---|
+| `basalDecumbency` | 0.42 | 0.3 | 0.07 | 0.05 | 0.1 | today |
+| `wanderRadPerM` | 2 | 3 | 0.6 | 0.5 | 0.9 | 1.7 |
+| `tropism` | 0.2 | 0.25 | 0.45 | 0.4 | 0.35 | today |
+| `sympodialAbort` | 0.4 | 0.3 | 0.02 | today | today | today |
+| `apicalRelaxHeightM` | 8 | 2 | 18 | today | 22 | today |
+| `crownArrest` | 0.5 | not moved | 0.5 | 0.8 | 0 | today |
+| `branchReadiness` | 2.6 | 2.55 | 1.4 | 5 | 1.1 | today |
+| `crownClearFrac`, `crownClearStrength` | 0.6, 9 | 0.5, 9 | 0.38, 5.5 | 0.1, 4 | 0.45, 9 | 0.25, 7 |
+| `flareRadius`, `flareFalloff` | 1.65, 0.25 | 1.5, 0.08 | 2.1, 0.15 | 1.8, 0.1 | 1.45, 0.12 | 1.3, today |
 
-Conifer with a leader, shrub from the ground and palm: not tried yet.
+"today" means the row was not moved. Conifer with a leader and palm: not tried yet.
 
 ## Cost per species
 
@@ -98,6 +114,11 @@ Rounds are drawn scans, sheets included. Times are read from the files of the dr
 | Umbrella thorn acacia | 12, then 6 | 7 minutes, trial not counted | several stems from the ground, dense crown when old, thorns, dead wood |
 | Common hawthorn | 9, then 2 | 4 minutes | blossom crowded on some shoots only, thorns |
 | Teak | 17, then 8 | 5 minutes | height when young, the giant of 500 years |
+| Small-leaved lime | 12 | | trunk too thick for its age, heart-shaped leaf base, fine teeth |
+| Ghost gum | 13 | | hanging leaves, round old crown, peeling |
+| Crape myrtle | 9 | | bare lower stems, crinkled petals |
 
-The second round of all three (sources, photographs of known size, new sheets, refit) took 40 minutes together, most of it
+Lime, ghost gum and crape myrtle were worked on side by side: 45 minutes together, photographs, sources and large stills included.
+
+The second round of the first three (sources, photographs of known size, new sheets, refit) took 40 minutes together, most of it
 the search for sources and photographs. The first round compared trees of different size and had to be done again.

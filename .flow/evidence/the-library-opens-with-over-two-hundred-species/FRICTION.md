@@ -25,3 +25,13 @@
 - **2026-12-23, my own mistakes.** A wait loop looked for the gate by name and found itself, so the second gate never started: 10 minutes. A helper that reads its input was started without any and hung for 2.
 - **2026-12-23, a comparison without a size.** Three pilot sheets set our 60-year teak beside giants, because no step asked how large the photographed tree is. The whole round had to be done again, about 40 minutes. The recipe now asks first, and `headless --figure-at` puts the person beside the trunk.
 - **2026-12-23, my own mistake.** The shell reads `$a:age` as a modifier and drops the row without a word; three scans measured the wrong tree, about 5 minutes. Rows are written by a script from now on.
+
+## 2026-12-23, pilot species: small sheets and rows that do nothing
+
+- The owner could not judge five columns on one sheet. The stills had to be drawn again at 1200 pixels or more: about 8 minutes. Would
+  have removed it: large stills from the start, now in RECIPE.md.
+- Three rounds went into hanging leaves of the ghost gum before a file comparison showed that `upward` and seven more `/canopy` rows do
+  nothing on a grown tree: about 6 minutes, and more on earlier species. Would have removed it: a test that each row changes the output
+  somewhere, or the parameter page saying which path reads a row.
+- `species_measure` read 9 cm for a stem of 21 cm on a plant with many stems: about 5 minutes and one private build. Would have
+  removed it: counting every stem that crosses 1.3 m.

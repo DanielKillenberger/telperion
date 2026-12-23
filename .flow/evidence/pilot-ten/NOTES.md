@@ -5,6 +5,13 @@ trunk thickness at 1.3 m; the figure is 1.75 m tall and stands at the trunk's ow
 whole tree or trunk only when its size or age is known, and then ours is drawn with the photographer's camera as read from
 the picture. Sizes read from a person carry about 15 % of error.
 
+Large pictures: `<index>-pairs.tsv` lists, one line for each photograph, the photograph, today's still, the new stills and their
+captions. The files lie on the MacBook under `/tmp/sp3/large/`, 1200 pixels or more on the long side unless the note says so.
+
+`/material/barkMoss`, one reason each: acacia 0, dry savanna; ghost gum 0, dry inland and the bark sheds; crape myrtle 0.1, sunny
+gardens and the bark sheds; teak 0.1, months of dry season; hawthorn 0.5, damp hedges; lime 0.5, damp woods and parks. The sheets
+of acacia and teak were drawn before this and still show the older amount.
+
 One `/traits/wood` row was moved: teak's `moeGpa`, with its source below.
 
 What sets the taper of a trunk below its first limb: `/surface/flareRadius` with `/surface/flareFalloff`, a widening of the
@@ -166,3 +173,54 @@ https://en.wikipedia.org/wiki/Tilia_cordata.
   "Sheep and lime.JPG" (N p holmes, CC BY-SA 3.0). Size unknown, for form only: "Winterlinde in Siebenhöf Stamm 2015-05 NDM
   ZT-063.jpg" (Duke of W4, CC BY-SA 3.0 at), "Tilia-cordata-bark.JPG" (Sten Porse, CC BY-SA 3.0), "Atlas roslin pl Lipa
   drobnolistna 7459 8087.jpg" (Joanna Boisse, CC BY-SA 4.0).
+
+## 71 Ghost gum
+
+| Photograph | Its size | How known | Ours |
+|---|---|---|---|
+| Trephina Gorge, 2007 | 27.0 m, girth 4.43 m = 1.41 m, "over 300 years" | measured, https://dn.com.au/Big_Famous_Trees_gallery/pages/Ghost-gum-Corymbia-aparrerinja-Trephina-Gorge.html; age from the sign, https://anbg.gov.au/photo/apii/id/dig/44774 | 300 years: 24.5 to 26.0 m, 1.32 to 1.72 m; today 12.9 m, 1.18 m |
+
+The same sign gives 33 m; the measured figure is used. As sold, age 60: 12.6 to 15.5 m, 47 to 55 cm; today 12.8 m, 51 cm. By age: 10
+years 3.9 m, 20 years 6.1 to 6.7 m, 100 years 20.2 to 23.2 m and 73 to 91 cm. The species grows to about 20 m, leaf 5 to 16.5 cm long
+and 0.7 to 3.2 cm wide (CSIRO EUCLID). No source gives a height for a young age.
+
+- **Changed.** Twice today's height when old, low fork with heavy white limbs, open clumps of leaves, darker leaf green, bark with a
+  fine grain in place of plain white.
+- **Not reached: leaves that hang.** Ours stand up like small stars. This is the engine, see "Leaves cannot hang" below.
+- Not reached: the old crown still lies in flat layers and a leader stands out at the top, the real one is a round cloud. Flowers can
+  hardly be seen. The peeling patches wait until after 1.0. No photograph of known size was found for the age sold.
+- Photographs, Wikimedia Commons: "Trephina Gorge 05.jpg" and "06.jpg" (Prince Roy, CC BY 2.0), the originals are only 800 pixels
+  long; size unknown, for form only: "Ghost gum bark.jpg", "Corymbia aparrerinja flowers.jpg" (Mark Marathon, CC BY-SA 4.0).
+
+### Leaves cannot hang
+
+On a grown tree these `/canopy` rows change nothing, the picture is the same file: `upward`, `outward`, `forwardLean`, `leanRise`,
+`divergence`, `leafSplay`, `cauline` between 0 and 1, `size`. Tested one at a time on the ghost gum (seed 3), and `upward`, `outward`,
+`forwardLean`, `leafSplay`, `divergence` also on the silver birch or the European beech. `scatter` as a control does change it.
+Cause: `place_carried_sprays` (`grow/foliage_pack.rs:452`) places the leaves of every grown tree and is not given them. Its directions are
+fixed: forward along the twig and up to the light. `foliage/station.rs:391-395` reads them, but grown trees do not pass there.
+So no species can have hanging leaves by its values.
+
+## 86 Crape myrtle
+
+| Photograph | Its size | How known | Ours |
+|---|---|---|---|
+| In flower, Virginia, August 2016 | about 4 m, rough (3.7 to 4.4) | lens and horizon | 23 years: 4.2 to 4.6 m |
+| Bare, Kula, Maui, 7 March 2011 | over 5.3 m, thickest stems about 14 cm, about 8 stems | person beside it | 40 years: 5.4 to 5.9 m, 5 to 15 stems, thickest 14 to 17 cm |
+
+As sold, age 25: 4.5 to 4.8 m, 11 to 14 stems, thickest 8 to 9 cm; today 4.8 m and 12 cm. Full grown 6.7 to 7.2 m from 100 years on.
+Cited: 3 to 9 m high, 4.5 to 7.5 m wide, several main stems (https://hgic.clemson.edu/factsheet/crape-myrtle/). No source gives a height
+for an age.
+
+- **Changed.** A vase of many pale stems from the ground in place of a small tree with flat layers; smooth bark; flowers in upright
+  bunches at the ends of the shoots.
+- **The flower cluster is no engine gap.** The one try worked: long stalks (`pedicel` 0.05), `spreadVariation` 1, `pedicelVariation` 0.9
+  (its upper end), `scatter` 0.7, 64 florets, no yellow eye. The bunches are smaller and pinker than in the photograph and lack the
+  long crinkled claw of the petal.
+- Not reached: a mixed bush. Side shoots leave green poles between the stems of the old plant, where the real one is bare.
+- **Measuring fault found:** `species_measure` leaves out stems that started as side shoots at the ground (`BudFate::Lateral`,
+  `examples/species_metrics/mod.rs:128`). It read 9 cm where the thickest stem has 21 cm, and nothing at all for the second seed. The
+  numbers here come from a private copy that lists all wood crossing 1.3 m; "stems" are those with at least a third of the thickest.
+- Photographs, Wikimedia Commons: "2016-08-07 10 11 08 Crape Myrtle in full bloom along Tranquility Court….jpg" and "… 10 11 22 …
+  blossoms….jpg" (Famartin, CC BY-SA 4.0); "Starr-110307-2285-Lagerstroemia indica-habit with Kim-Kula Botanical Garden-Maui
+  (25077934565).jpg" (Forest and Kim Starr, CC BY 3.0 us); bark, size unknown: "Lagerstroemia sestri.jpg" (Fontema, CC BY-SA 3.0).
