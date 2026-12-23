@@ -248,6 +248,13 @@ try {
     check(raw(JSON.stringify({ family, outputs: { field: { n: 8 } } })) === 0, 'native field-only build');
     check([8,19,20,25].every(slot => e.buffer_len(slot) === 8 ** 3), 'the native field is one answer a cell');
     check([0,1,2].every(f => e.chunk_len(0, f) === 0) && [3,4,5].every(slot => e.buffer_len(slot) === 0), 'field-only allocates no render buffers');
+    check(raw(JSON.stringify({ family, outputs: { foliage: true, steps: true } })) === 0, 'native steps build');
+    const told = JSON.parse(new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.metadata_ptr(), e.metadata_len())));
+    const last = told.steps.length - 1;
+    check(last >= 0 && told.steps.every((s, k) => !k || s.error * 2 === told.steps[k - 1].error), 'each step halves the one before');
+    check([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every(f => e.step_len(last, f) > 0) && e.step_len(last, 1) * 3 === e.step_len(last, 0) * 4, 'every field of a step crosses');
+    check(e.step_len(last + 1, 0) === 0 && e.step_ptr(last + 1, 0) === 0 && e.step_len(0, 11) === 0, 'nothing past the last step or field');
+    check(told.foliageLevels.length > 0 && told.foliageLevels.at(-1)[1] === e.buffer_len(42) && told.foliageLevels.at(-1)[2] === 0, 'the levels of the leaf end at its finest');
     check(['field_snapshot', 'query_alloc', 'query'].every(name => !(name in e)), 'no cube query and no snapshot at the native boundary');
     check(e.buffer_len(999) === 0 && e.buffer_ptr(999) === 0, 'unknown buffer slot');
     e.release(); e.release();

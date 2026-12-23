@@ -76,7 +76,7 @@ function update(trees: { matrix: Matrix4; distance: number }[], camera: Perspect
 }
 ```
 
-A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Draw a step where a group spans at most 12 pixels, as above; multiply `error` by the tree's scale if you scale it. A smaller number looks finer and costs more. Where even the finest step is too coarse, draw `buildThreeTree`'s group.
+A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Draw a step where a group spans at most 12 pixels, as above; multiply `error` by the tree's scale if you scale it. A smaller number looks finer and costs more. Where even the finest step is too coarse, draw `buildThreeTree`'s group. `buildThreeTree(output, family, { error: 0.01 })` draws each leaf, shoot and flower at the coarsest of its own levels that strays at most 0.01 m from the finest, so a spruce's shoot is 6 triangles there and not 2,336. `output.foliage.levels` holds those levels.
 
 At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %, with leaves or bare.
 

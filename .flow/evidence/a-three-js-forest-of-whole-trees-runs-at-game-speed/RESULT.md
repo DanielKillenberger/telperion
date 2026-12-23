@@ -33,6 +33,10 @@ Light and cover are held to the tree drawn sharply, 32 to 64 times as fine each 
 
 A bare twig drawn from afar has the same fault as a needle: against the sun a bare young oak in full detail reads 210 to 215 % of the sharp one, and its steps 224 to 252 %. So the test holds a bare tree's height, outline and cover, and not its light.
 
+## WebGPU
+
+Both steps of a 15-year spruce and a 12-year cherry, without shadows, with the sun and against it, on WebGPU's own backend and in WebGL: cover within 0.1 %, mean green within 2 %.
+
 ## Near trees: the leaf's own levels, 1 pixel off
 
 With #339 a leaf or shoot has levels of its own. `buildThreeTree(output, family, { error })` draws the coarsest that strays at most `error` metres. Each is seen here where it strays exactly 1 pixel, from one side, held to the sharp tree. `near-<tree>.jpg` has one row a level: full tree, sharp, level, then the same against the sun.
