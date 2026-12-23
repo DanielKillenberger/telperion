@@ -65,7 +65,7 @@ fi
 # The editor with the QA project, offscreen, for at most ten minutes of the card. Zenserver and the trace
 # server outlive the editor, so neither lock is handed on to it.
 on_card() {
-  flock -o "$GPU_LOCK" timeout 600 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
+  flock -o "$GPU_LOCK" timeout -k 10 590 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
     "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" "$QA_PROJECT_DIR/TelperionVisualQA.uproject" "$@" \
     -AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound -NoShaderDistrib 9>&-
 }
