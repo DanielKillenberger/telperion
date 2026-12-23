@@ -58,7 +58,7 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         let curl = leaf_surface_curl(coord, seed, 0.55, amount, 0.12, 0.0, vec2f(0.02, 0.0));
         let pivot = leaf_expansion(vec2f(0.02,0.08), 0.0, seed, amount);
         let slopes = leaf_surface_curl_slopes(coord, seed, 0.55, amount, 0.12, 0.0,
-            vec3f(0,0.08,0), vec3f(0.02,0,0), vec2f(1,0), vec2f(0,1));
+            vec3f(0,0.08,0), vec3f(0.02,0,0), vec2f(1,0), vec2f(0,1), vec2f(0,0.02));
         result[18u+i] = vec4f(d, pivot);
         result[21u+i] = vec4f(c, blade_flex(seed, amount));
         // A sheet rotated onto X should expand along X and sweep toward -Y.
@@ -68,7 +68,7 @@ fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f3
         let palm = leaf_surface_curl(coord, seed, 0.55, amount, 0.62, 0.0, vec2f(0.02, 0.0));
         let tiny = leaf_surface_curl(coord, seed, 0.55, amount, 0.005, 0.0, vec2f(0.02/24.0, 0.0));
         let tilt = leaf_surface_curl_slopes(coord, seed, 0.55, amount, 0.005, 0.0,
-            vec3f(0,0.08,0)/24.0, vec3f(0.02,0,0)/24.0, vec2f(1,0), vec2f(0,1));
+            vec3f(0,0.08,0)/24.0, vec3f(0.02,0,0)/24.0, vec2f(1,0), vec2f(0,1), vec2f(0,0.02/24.0));
         result[44u+i] = vec4f(length(tiny*24.0-curl) + length(palm-curl), length(tilt-slopes), leaf_tint(vec4f(0.5, 0.0, 0.0, amount), amount, 0.25), tiny.x);
         result[24u+i] = vec4f(curl, length(fixed));
         result[27u+i] = vec4f(slopes, shift.xy);

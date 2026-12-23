@@ -5,15 +5,15 @@ mod common;
 const SPAN: f32 = 0.15;
 const STEPS: usize = 64;
 
-/// One vertex of a flat blade: along (0 to 1), across (-1 to 1), half width in
+/// One vertex of a cupped blade: along (0 to 1), across (-1 to 1), half width in
 /// metres and how the half width changes along the blade.
 type Vertex = [f32; 4];
 
-/// How far a cup leans the margins' normals, as the share of the half width
-/// the presets' own blades stand up by.
-const LEAN: f32 = 0.18;
+/// The element's own cup: the share of the half width its margins stand up by.
+/// Deeper than any preset's, so that what a cup disturbs shows.
+const CUP: f32 = 1.0;
 
-/// Height above the flat blade, the slopes along and across, and how far off
+/// Height above the element's own blade, the slopes along and across, and how far off
 /// the midrib the vertex is drawn.
 fn heights(gpu: &telperion_render::Gpu, vertices: &[Vertex]) -> Vec<[f32; 4]> {
     let source = telperion_materials::wgsl::MATERIAL_MATH.to_owned()
@@ -25,16 +25,17 @@ fn heights(gpu: &telperion_render::Gpu, vertices: &[Vertex]) -> Vec<[f32; 4]> {
 @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) {{
     let b = blades[id.x];
     let face = vec3f(0,0,1);
-    let n = normalize(vec3f(-{LEAN:?} * sign(b.y), 0, 1));
+    let n = normalize(vec3f(-{CUP:?} * sign(b.y), 0, 1));
     let sheet = vec4f(0, {SPAN:?}, 0, b.y * b.z);
-    let p = vec3f(b.y * b.z, b.x * {SPAN:?}, 0);
+    let p = vec3f(b.y * b.z, b.x * {SPAN:?}, {CUP:?} * abs(b.y) * b.z);
     let pivot = vec4f(0,0,0,0.5);
     let form = vec2f(0.6, 0.0);
     let at = caster_position(p, n, face, b.xy, sheet, pivot, 7u, form, vec2f(0), 1.0, face, 0.0, 1.0);
     let seed = blade_seed(sheet, pivot, vary_ch(7u, 0u), 0u);
     let slope = leaf_surface_curl_slopes(b.xy, seed, form.x, form.y, {SPAN:?}, 0.0,
-        vec3f(b.y * b.w, {SPAN:?}, 0), vec3f(b.z, 0, 0), vec2f(1,0), vec2f(0,1));
-    result[id.x] = vec4f(at.z, slope, at.x);
+        vec3f(b.y * b.w, {SPAN:?}, {CUP:?} * abs(b.y) * b.w),
+        vec3f(b.z, 0, {CUP:?} * sign(b.y) * b.z), vec2f(1,0), vec2f(0,1), vec2f(b.y * b.w, b.z));
+    result[id.x] = vec4f(at.z - p.z, slope, at.x);
 }}
 "#
         );
@@ -108,7 +109,11 @@ fn the_shaded_slope_is_the_drawn_blades() {
                     taper(base, s, v + h),
                 ],
             );
-            let step = [2. * h * (v * base).hypot(SPAN), 2. * h * base * (1. - s)];
+            let rise = 1_f32.hypot(CUP * v.signum() * f32::from(v != 0.));
+            let step = [
+                2. * h * (rise * v * base).hypot(SPAN),
+                2. * h * rise * base * (1. - s),
+            ];
             for (axis, step) in step.into_iter().enumerate() {
                 let drawn = (z[2 + 2 * axis][0] - z[1 + 2 * axis][0]) / step;
                 let shaded = z[0][1 + axis];

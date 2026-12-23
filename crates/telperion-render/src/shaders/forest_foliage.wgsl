@@ -120,6 +120,8 @@ struct Varying {
     @location(7) @interpolate(flat) color_meta: vec4<f32>,
     // Undisplaced unscaled element-mesh position (metres) + curl LOD weight (`1 - lod_morph`).
     @location(8) mesh_pos: vec4<f32>,
+    /// Offset from the midrib, `leaf_lateral`.
+    @location(13) lateral: f32,
     @location(12) @interpolate(flat) edge_meta: vec4<f32>,
 };
 
@@ -383,6 +385,7 @@ fn vertex(
     out.color_meta = vec4<f32>(cohort, pivot.w, chir);
     out.edge_meta = vec4<f32>(seed_edge, select(0.0, mat.bark_height.z, !is_clay() && sheet.w < 1024.0), mat.phenology.x);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
+    out.lateral = leaf_lateral(sheet, coord.y);
     // INSPECT var cluster = 0u;
     // INSPECT if (is_cluster) { cluster = (clusters[raw_id].sky_vis >> 8u) & 0xFFu; }
     // INSPECT out.inspection = inspect_leaf(u32(tree.crown_min_valid.w) >> 2u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
@@ -409,6 +412,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let dpdy_m = dpdy(in.mesh_pos.xyz);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
+    let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
     let mat_id = in.mat_id & 0x7FFFFFFFu;
     let has_volumetric = (in.mat_id & 0x80000000u) != 0u;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
@@ -459,6 +463,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
             dpdy_m,
             dpdx_c,
             dpdy_c,
+            d_lateral,
         ) * ((1.0 - 0.5 * subpixel) * in.mesh_pos.w);
     }
     let n = leaf_surface_normal(

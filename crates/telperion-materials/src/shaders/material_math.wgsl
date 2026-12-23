@@ -1050,16 +1050,20 @@ fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) ->
     return side * (d.x / side_len) + axis * (d.y / span);
 }
 
-// The half width in metres of a blade at a vertex `v` across it, from the
-// offset its frame holds; a shaft's is its packed radius. Zero on the midrib,
-// where nothing that follows the width has any height.
+// How far across its blade a vertex at `v` stands off the midrib in metres: the
+// offset its frame holds, or on a shaft the packed radius's share.
+fn leaf_lateral(frame: vec4f, v: f32) -> f32 {
+    if (frame.w < 1024.0) { return frame.w; }
+    let pair = frame.w - 1024.0;
+    let hi = floor(pair / 32.0);
+    let radius = length(vec2f(pair - 32.0 * hi - 16.0, hi - 16.0)) * length(frame.xyz) / 128.0;
+    return radius * v;
+}
+
+// The blade's half width there. Zero on the midrib, where nothing that follows
+// the width has any height.
 fn leaf_half_width(frame: vec4f, v: f32) -> f32 {
-    if (frame.w >= 1024.0) {
-        let pair = frame.w - 1024.0;
-        let hi = floor(pair / 32.0);
-        return length(vec2f(pair - 32.0 * hi - 16.0, hi - 16.0)) * length(frame.xyz) / 128.0;
-    }
-    return select(0.0, abs(frame.w / v), abs(v) > 1e-3);
+    return select(0.0, abs(leaf_lateral(frame, v) / v), abs(v) > 1e-3);
 }
 
 // The direction a whole blade bends in: the way its open sheet faces, since the
@@ -1203,6 +1207,7 @@ fn leaf_surface_curl(
 // into exact dimensionless physical surface slopes `(dz/dL, dz/dW)` along each
 // blade's actual midrib (`s`) and cross-blade (`v`) tangent axes using the 2x2
 // inverse Jacobian of the unscaled, undisplaced element mesh position `P_mesh(s, v)`.
+// `d_lateral` is the screen derivative pair of `leaf_lateral`.
 // Invariant to uniform per-instance scaling and shared identically across WebGPU
 // Studio, Forest, and Unreal Engine 5.9.
 fn leaf_surface_curl_slopes(
@@ -1216,6 +1221,7 @@ fn leaf_surface_curl_slopes(
     dpdy_p: vec3f,
     dpdx_uv: vec2f,
     dpdy_uv: vec2f,
+    d_lateral: vec2f,
 ) -> vec2f {
     let det = dpdx_uv.x * dpdy_uv.y - dpdy_uv.x * dpdx_uv.y;
     if (abs(det) <= 1e-12) {
@@ -1226,10 +1232,12 @@ fn leaf_surface_curl_slopes(
     let dp_dv = (dpdy_p * dpdx_uv.x - dpdx_p * dpdy_uv.x) * inv_det;
     let raw_len = length(dp_ds);
     let raw_hw = length(dp_dv);
-    // Along s at one v the surface moves sideways by v times the taper.
-    let widen = dot(dp_ds, dp_dv) / max(raw_hw, 1e-7);
-    let taper = select(0.0, widen / coord.y, abs(coord.y) > 1e-3);
-    let curl = leaf_surface_curl(coord, seed, thickness, amount, span, fold, vec2f(raw_hw, taper));
+    // The half width the vertices were lifted by, which no cup lengthens, and
+    // its change along s: at one v the offset moves by v times that.
+    let half = (d_lateral.y * dpdx_uv.x - d_lateral.x * dpdy_uv.x) * inv_det;
+    let widen = (d_lateral.x * dpdy_uv.y - d_lateral.y * dpdx_uv.y) * inv_det;
+    let taper = select(0.0, sign(half) * widen / coord.y, abs(coord.y) > 1e-3);
+    let curl = leaf_surface_curl(coord, seed, thickness, amount, span, fold, vec2f(abs(half), taper));
     let slope_s = select(0.0, curl.y / raw_len, raw_len > 1e-7);
     let slope_v = select(0.0, curl.z / raw_hw, raw_hw > 1e-7);
     return vec2f(slope_s, slope_v);
