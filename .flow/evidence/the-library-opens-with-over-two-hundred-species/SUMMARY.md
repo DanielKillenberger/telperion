@@ -65,9 +65,37 @@ At most three attempts each. Sheets `0-weak-eight-before-and-now` and `1b-seven-
 
 `TABLE.md` has one line for each of the 191: what I saw, age, height, leaf count, time, the day shown and the source for that month.
 
+## Publishing
+
+`publish-set.json` holds the 190 with maker "Daniel Killenberger", CC BY 4.0, and the stored notes and sources untouched. The three corrections of name or text in `texts.json` (14, 71, 114) are in it; its wood notes are not, because the owner wants the notes as they are.
+
+| State | Trees |
+|---|---|
+| ready | 183 |
+| waiting for the owner | 30 bay laurel, 114 sweet chestnut, 178 traveller's palm (its portrait shows the flat fan from the side, as a stick; no seed turns it) |
+| held back, crash | 70, 150, 151, 152 |
+
+With the 9 built-in species the 183 make 192 trees of 190 species; the Sargent cherry would add one to each if it is published. The live page would show 194 cards, Telperion and Laurelin among them.
+
+From the root of a checkout of the deployed master that also holds this folder, after `npm ci` and `npm run build`:
+
+```sh
+D=.flow/evidence/the-library-opens-with-over-two-hundred-species
+node --experimental-transform-types $D/publish.mjs             # dry run, sends nothing
+read -rs "TELPERION_ADMIN_TOKEN?Admin token: "; export TELPERION_ADMIN_TOKEN
+node --experimental-transform-types $D/publish.mjs --send
+node --experimental-transform-types $D/publish.mjs --verify
+```
+
+- Checked with the code of #325 at 6401ea0bc: all 190 pass the library's own `upload` check, 8 to 10 KB of data each and a portrait of 2 to 60 KB. Ten portraits drawn in that Studio are byte for byte what the script draws. All are on the `portraits-` sheets.
+- Tried in full against the library's own function on this computer: a line cut after a tree was saved, a run killed halfway, a second run started beside the first. Starting again added only what was missing; at the end 183 trees stood there once each, and `--undo` removed all 183.
+- The script reads the library first and skips every tree that is there under the same maker and names. Keep `published.jsonl`, which it writes here: `--undo` needs it.
+- It sends the token to telperion.killenberger.com only. `telperion.pages.dev`, named in `docs/public-library-deploy.md`, belongs to somebody else.
+- Generator changes merged before publishing change the pictures: run the dry run again, with `--portraits <dir>`, and look.
+
 ## What is in this folder
 
-- `families.tar.gz`: the full rows of the 190 species, season included. Running them through today's `hydrate` changes nothing.
+- `publish-set.json`, `publish.mjs`, `prepare.py`, `front.txt`: the 190 with their final rows, the command, how the set is made, and the well-known trees that are sent last so the library shows them first.
 - `changes.json`: every row changed by hand, 425 rows in 73 species. None is in `/traits/wood`.
 - `STUDIO.md`, `studio-run.mjs`, `studio-server.mjs`: how each species runs in the browser, and the test.
 - `texts.json`: corrections to names and texts, not yet in the library.
@@ -91,6 +119,6 @@ At most three attempts each. Sheets `0-weak-eight-before-and-now` and `1b-seven-
 - Names, seeds, ages and rows in the database match the files for all 200.
 - Two names are wrong: 14 is the Satsuki azalea, not a Kurume azalea, and 71 is *Corymbia aparrerinja*. Five more are also known by another scientific name, given in `texts.json`.
 - *Pinus mugo* and *Fagus sylvatica* appear twice by design: 8 and 132 are two growth forms, and 100 is the copper beech.
-- 2 to 40 say only that their wood values "include proxies". `texts.json` has a plain sentence for each. From 41 on, where the notes use a related species or genus they name it.
+- 2 to 40 say only that their wood values "include proxies". `texts.json` has a plain sentence for each, not used. From 41 on, where the notes use a related species or genus they name it.
 - The wood density numbers were compared with each species' own notes, not with the original database.
-- All 200 name "Astra 6.3" as maker under CC BY 4.0. The values of 73 were since changed by Claude Opus 5.6, so the owner should say how the maker line should read.
+- The stored entries named "Astra 6.3" as maker; the owner decided on "Daniel Killenberger". No note names a model, so with the new maker line no card says that one helped.
