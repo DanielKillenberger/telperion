@@ -80,7 +80,6 @@ pub use collider_overlay::{OverlayCapsule, OverlayStats};
 pub use curve::{viewer as curve_viewer, CurveReport};
 pub use device::{Gpu, RenderError, Result};
 pub use encoder::{Encoder, Recorded};
-pub use forest::trial_levels;
 pub use forest::{
     landscape, FellCut, FellSphere, FellState, FellingSummary, ForestMemory, ForestRenderer,
     ForestStats, ForestTier, GroundHeight, TerrainMesh, TierPolicy, TreeFell, TreePick,

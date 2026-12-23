@@ -884,40 +884,6 @@ fn normalize4(q: [f32; 4], fallback: [f32; 4]) -> [f32; 4] {
     }
 }
 
-/// TRIAL ONLY: leaves in Morton order and every level above them.
-pub fn trial_levels(inst: &telperion_core::foliage::Instances, element: &telperion_core::foliage::Element, deepest: usize)
-    -> Vec<(Vec<Leaf>, f32)> {
-    let mut leaves = inst.leaves.clone();
-    let sphere = crate::select::frame::cull_sphere(element);
-    let normal = super::foliage::element_mean_normal(element);
-    let mut nodes = Vec::new();
-    let span = build_morton_clusters(&mut leaves, None, None, inst.reference, sphere, normal, &mut nodes);
-    let mut out = vec![(leaves.clone(), 0.0)];
-    let r = inst.reference;
-    let lo = [r.min.x as f32, r.min.y as f32, r.min.z as f32];
-    let ex = [r.extent.x as f32, r.extent.y as f32, r.extent.z as f32];
-    let mean = |v: &[ClusterNodeGpu]| v.iter().map(|c| c.radius).sum::<f32>() / v.len().max(1) as f32;
-    let mut spans = vec![(span.l1_base, span.l1_count), (span.l2_base, span.l2_count), (span.l3_base, span.l3_count)];
-    let extents: Vec<([f32; 3], f32)> = leaves.iter().map(|&l| {
-        let s = f16_abs((l[2] >> 16) as u16);
-        (transformed_sphere_center(decode_pos(l, lo, ex), decode_quat(l[0]), [sphere[0], sphere[1], sphere[2]], s), s * sphere[3].max(1e-4))
-    }).collect();
-    let mut per = 64;
-    while spans.len() < deepest && spans.last().unwrap().1 > 4 {
-        per *= 4;
-        let (b, n) = *spans.last().unwrap();
-        let (base, count, ..) = build_parent_level(&mut nodes, b, n, &extents, per, normal, lo, ex);
-        spans.push((base, count));
-    }
-    for (b, n) in spans {
-        if n > 0 {
-            let v = &nodes[b as usize..(b + n) as usize];
-            out.push((v.iter().map(|c| c.leaf_words).collect(), mean(v)));
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

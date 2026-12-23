@@ -110,10 +110,8 @@ impl Fit {
         })
     }
 
-    /// The leaf's own normal turned with the piece and never flattened with
-    /// it: the light falls on the round needles, not on the group's outline.
     fn normal(&self, n: Vec3) -> Vec3 {
-        let turned = |at, k: usize| at + self.to[k] * self.own[k].dot(n);
+        let turned = |at, k: usize| at + self.to[k] * (self.own[k].dot(n) / self.by[k].max(1e-9));
         (0..3).fold(Vec3::ZERO, turned).normalized()
     }
 }
@@ -239,9 +237,17 @@ impl<'a> Crown<'a> {
             let m = &self.matrices[i as usize];
             let turned = |v| transform_point(m, v) - transform_point(m, Vec3::ZERO);
             along += turned(axes[0]);
-            facing += turned(axes[2]);
         }
-        let (to, spread) = whole.axes(along, facing);
+        let m = &self.matrices[self.largest(group) as usize];
+        facing += transform_point(m, axes[2]) - transform_point(m, Vec3::ZERO);
+        let (mut to, mut spread) = whole.axes(along, facing);
+        // It lies as its leaves lie: the light falls on it as it does on them.
+        let across = facing - to[0] * facing.dot(to[0]);
+        if across.length() > 1e-3 * facing.length() {
+            to[2] = across.normalized();
+        }
+        to[1] = to[2].cross(to[0]);
+        (spread[1], spread[2]) = (whole.along(to[1]), whole.along(to[2]));
         let (mut low, mut high) = (f64::MAX, f64::MIN);
         for &i in group {
             let one = &self.spreads[i as usize];
@@ -264,7 +270,7 @@ impl<'a> Crown<'a> {
             middle: whole.middle + to[0] * (low - own.ends[0] * long),
             own: axes,
             to,
-            by: [long, wide * by(1), wide * by(2)],
+            by: [long, wide * by(1), wide * by(2).min(by(1))],
         }
     }
 
