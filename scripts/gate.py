@@ -63,8 +63,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUDGETS = ".config/gate-budgets.toml"
 # 1.25 x the declared median (AGENTS.md), rounded up to the minute.
 TOTAL = 240
-# The same for the device parts together, each part's test run without its wait.
-DEVICE_TOTAL = 1980
+# The device parts together, each part's test run without its wait: what is
+# left of the 1560 s both halves had as one run.
+DEVICE_TOTAL = 1320
 
 
 NEXTEST = "0.9.145"
