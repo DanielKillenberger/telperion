@@ -147,10 +147,10 @@ export function buildThreeTree(output: TreeOutput, family: Family, tsl?: typeof 
     output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, bark)));
   }
   const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss };
-  const mask = output.foliage?.mask, cut = mask && { map: outline(mask), alphaTest: 0.5 };
-  if (cut) materials.push(cut.map);
   if (output.foliage) {
-    const { positions, indices, leaves, reference } = output.foliage;
+    const { positions, indices, leaves, reference, mask } = output.foliage;
+    const cut = mask && { map: outline(mask, positions.length / 3), alphaTest: 0.5 };
+    if (cut) materials.push(cut.map);
     const base: Rgb = [m.leafFrontRed, m.leafFrontGreen, m.leafFrontBlue];
     parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }), base, variation));
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
@@ -167,20 +167,19 @@ export function buildThreeTree(output: TreeOutput, family: Family, tsl?: typeof 
     // Three.js hands a shadow material the map of the mesh it draws:
     // the cut leaves take a pair of their own, so no frame recompiles a shared one.
     const whole = shadow();
-    for (const part of parts) shadowed(part, cut && part.name === "foliage" ? shadow() : whole);
+    for (const part of parts) shadowed(part, (part.material as MeshStandardMaterial).alphaTest ? shadow() : whole);
   }
   if (output.organ?.development) {
     const flowers = parts.at(-1)! as InstancedMesh;
-    const grown = shadow();
-    shadowed(flowers, grown);
-    develop(flowers, output.organ, m, grown.customDepthMaterial, grown.customDistanceMaterial, tsl);
+    shadowed(flowers, shadow());
+    develop(flowers, output.organ, m, tsl);
   }
   return new TelperionThreeTree(parts, materials, moving);
 }
 
 /** The leaf's outline as a white texture whose alpha cuts the leaf. */
-function outline({ edge, texels }: LeafMask): DataTexture {
-  if (texels.length !== 4 * edge * edge) throw Error(`Malformed leaf mask: ${texels.length} bytes`);
+function outline({ edge, texels, uv }: LeafMask, vertices: number): DataTexture {
+  if (texels.length !== 4 * edge * edge || uv.length !== 2 * vertices) throw Error("The leaf mask is malformed");
   return Object.assign(new DataTexture(texels, edge, edge), {
     magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true,
   });

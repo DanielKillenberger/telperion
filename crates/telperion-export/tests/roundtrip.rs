@@ -357,6 +357,16 @@ fn what_the_writer_cannot_draw_is_refused_by_name() {
         write(&scene).unwrap_err(),
         Error::InvalidInput("glb export needs the CPU wood surface (mesh::build)")
     );
+    let mut short = mesh::build(&family).unwrap();
+    short.foliage.element.coords.truncate(6);
+    assert_eq!(
+        write(&Scene {
+            mesh: &short,
+            ..scene
+        })
+        .unwrap_err(),
+        Error::InvalidInput("leaf coordinates are not one pair a vertex")
+    );
     let bad = Options {
         scaffold: Fit {
             segment_error: -1.0,

@@ -90,6 +90,11 @@ pub(crate) fn mask(e: &Element) -> Result<Option<Vec<u8>>> {
         return Ok(None);
     };
     let rgba: Vec<u8> = alpha.iter().flat_map(|&a| [255, 255, 255, a]).collect();
+    if e.coords.len() != 2 * e.positions.len() {
+        return Err(Error::InvalidInput(
+            "leaf coordinates are not one pair a vertex",
+        ));
+    }
     let mut png = Vec::new();
     let mut encoder = png::Encoder::new(&mut png, MASK_EDGE as u32, MASK_EDGE as u32);
     encoder.set_color(png::ColorType::Rgba);

@@ -220,10 +220,14 @@ describe("buildThreeTree refuses what it cannot draw", () => {
     expect(() => buildThreeTree(leaves(null), family)).toThrow("The foliage has 2 placements and no reference box");
   });
 
-  it("names a leaf mask that is not its square", () => {
+  it("names a leaf mask that is not its square or is of another mesh", () => {
     const output = leaves({ min: [0, 0, 0], extent: [1, 1, 1] });
     output.foliage!.mask = { edge: 2, texels: new Uint8Array(12), uv: new Float32Array(6) };
-    expect(() => buildThreeTree(output, family)).toThrow("Malformed leaf mask: 12 bytes");
+    expect(() => buildThreeTree(output, family)).toThrow("The leaf mask is malformed");
+    output.foliage!.mask = { edge: 2, texels: new Uint8Array(16), uv: new Float32Array(4) };
+    expect(() => buildThreeTree(output, family)).toThrow("The leaf mask is malformed");
+    output.foliage!.mask.uv = new Float32Array(6);
+    buildThreeTree(output, family).dispose();
   });
 
   it("names a material row that is not a number", () => {
