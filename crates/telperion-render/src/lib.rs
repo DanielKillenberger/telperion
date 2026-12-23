@@ -8,6 +8,8 @@
 mod buffer;
 mod camera;
 mod card;
+#[doc(hidden)] // the ladder a flower is drawn by, for the tests that force a level
+pub use card::carded;
 mod carving;
 pub use carving::{TrunkCarving, CARVING_SIDE, MAX_CARVINGS};
 mod collider_overlay;

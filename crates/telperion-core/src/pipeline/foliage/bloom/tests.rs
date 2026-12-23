@@ -287,31 +287,43 @@ fn stamens_stand_in_a_ring_by_degree() {
 /// wider than its error says: left out, they would lighten the flower.
 #[test]
 fn every_level_keeps_the_stamens_surface() {
-    let shape = BloomParams {
-        stamens: 21.,
-        stamen_length: 0.006,
-        stamen_width: 0.0004,
-        ..raceme()
-    };
-    let e = element(&shape).unwrap();
-    let whole = 21. * 0.006 * 0.0004;
-    let bare = element(&raceme()).unwrap();
-    for (l, base) in e.levels.iter().zip(&bare.levels).skip(RACHIS_LEVELS) {
-        assert_eq!(l.deviation, base.deviation);
-        let drawn = &e.level_indices[l.indices.start as usize..l.indices.end as usize];
-        let added = (l.indices.len() - base.indices.len()) / 6;
-        let ring = drawn.as_chunks::<3>().0.iter().filter(|t| {
-            t.iter()
-                .all(|i| e.coords[2 * *i as usize..][..2] == [0., 0.])
-        });
-        let area = |t: &[u32; 3]| {
-            let [a, b, c] = t.map(|i| e.positions[i as usize]);
-            0.5 * (b - a).cross(c - a).length()
+    // The last of a broken count is that fraction of the others' size.
+    for (stamens, whole) in [
+        (21., 21.),
+        (1., 1.),
+        (1.001, 1.),
+        (2.5, 2.25),
+        (20.3, 20.09),
+    ] {
+        let shape = BloomParams {
+            stamens,
+            stamen_length: 0.006,
+            stamen_width: 0.0004,
+            ..raceme()
         };
-        let surface: f64 = ring.map(area).sum();
-        assert!((surface / whole - 1.).abs() < 1e-3, "{surface} at {l:?}");
-        let wide = 0.0004 * 21. / added as f64;
-        assert!(0.5 * (wide - 0.0004) <= l.deviation + 1e-9);
+        let e = element(&shape).unwrap();
+        let whole = whole * 0.006 * 0.0004;
+        let bare = element(&raceme()).unwrap();
+        for (l, base) in e.levels.iter().zip(&bare.levels).skip(RACHIS_LEVELS) {
+            assert_eq!(l.deviation, base.deviation);
+            let drawn = &e.level_indices[l.indices.start as usize..l.indices.end as usize];
+            let added = (l.indices.len() - base.indices.len()) / 6;
+            let ring = drawn.as_chunks::<3>().0.iter().filter(|t| {
+                t.iter()
+                    .all(|i| e.coords[2 * *i as usize..][..2] == [0., 0.])
+            });
+            let area = |t: &[u32; 3]| {
+                let [a, b, c] = t.map(|i| e.positions[i as usize]);
+                0.5 * (b - a).cross(c - a).length()
+            };
+            let surface: f64 = ring.map(area).sum();
+            assert!(
+                (surface / whole - 1.).abs() < 1e-3,
+                "{stamens}: {surface} at {l:?}"
+            );
+            let wide = 0.0004 * stamens / added as f64;
+            assert!(0.5 * (wide - 0.0004) <= l.deviation + 1e-9);
+        }
     }
 }
 

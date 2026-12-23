@@ -1706,3 +1706,41 @@ fn params_validate_refuses_the_switches_and_counts_a_session_would_coerce() {
     let null = unsafe { telperion_params_validate(ptr::null(), n) };
     assert_eq!(null, TelperionStatus::ErrNullPtr);
 }
+
+/// A flat blade a coarser level draws for a trough is lit as the trough is:
+/// Unreal reads these normals.
+#[test]
+fn a_coarser_blade_turns_its_edges_out() {
+    use telperion_core::{
+        foliage::{Element, Level},
+        math::Vec3,
+    };
+    let point = |x: f64, y: f64, z: f64| Vec3::new(x, y, z);
+    let trough = |z| {
+        [
+            Vec3::ZERO,
+            point(-0.01, 0.05, z),
+            point(0.01, 0.05, z),
+            point(0., 0.1, 0.),
+        ]
+    };
+    let element = Element {
+        positions: [trough(0.01), trough(0.)].concat(),
+        coords: [0., 0., 0.5, -1., 0.5, 1., 1., 0.].repeat(2),
+        indices: vec![0, 3, 1, 0, 2, 3],
+        level_indices: vec![4, 6, 5, 5, 6, 7, 0, 3, 1, 0, 2, 3],
+        levels: [(0..6, 0.01), (6..12, 0.)]
+            .map(|(indices, deviation)| Level { indices, deviation })
+            .to_vec(),
+        ..Element::default()
+    };
+    let normals = crate::mesh::OwnedElement::from_element(&element).normals;
+    let half = std::f32::consts::FRAC_1_SQRT_2;
+    for (corner, out) in [(5, -half), (6, half)] {
+        let n = &normals[3 * corner..3 * corner + 3];
+        assert!(
+            (n[0] - out).abs() < 1e-4 && (n[2] - half).abs() < 1e-4,
+            "{n:?}"
+        );
+    }
+}

@@ -50,10 +50,18 @@ pub fn pixels_per_metre(height: f64, field_of_view: f64) -> f64 {
     (height / 2.0) / (field_of_view.to_radians() / 2.0).tan()
 }
 
-/// The element's bounding sphere at the origin: the centre of its extent, and
-/// the furthest vertex from that centre.
+/// The element's bounding sphere at the origin: the centre of its finest
+/// level's extent, and that level's furthest vertex from it. It says how large
+/// the element is, so a coarser level's wider parts do not count.
 pub fn sphere(element: &Element) -> [f32; 4] {
-    let corners = element.corners();
+    let finest: std::collections::BTreeSet<u32> = element.indices.iter().copied().collect();
+    let corners: Vec<Vec3> = match finest.is_empty() {
+        true => element.positions.clone(),
+        false => finest
+            .iter()
+            .map(|&i| element.positions[i as usize])
+            .collect(),
+    };
     let Some((min, max)) = corners.iter().fold(None, |bounds, &p| match bounds {
         None => Some((p, p)),
         Some((min, max)) => Some((

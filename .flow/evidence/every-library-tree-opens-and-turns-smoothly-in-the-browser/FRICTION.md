@@ -5,3 +5,7 @@
 - **2026-12-23, no pass timing in the page.** The Studio cannot say what a frame drew or how long each pass took. I wrapped WebGPU from outside (`hook.js`). About 5 minutes; a debug readout would remove it.
 - **2026-12-23, one card for probes and stills.** The commands I run here are cut at two minutes and go on in the background, so a build plus a probe is two steps. No minutes lost, only extra turns.
 - **2026-12-23, git over SSH.** `git fetch` failed because the key agent did not answer; the GitHub API confirmed master had not moved. 1 minute.
+- **2026-12-23, one card, two sessions.** Another session's QA draw held the graphics card at 100 % for about half an hour. My frames took seconds and one run lost its device, so that whole set was thrown away. Nothing on the machine says who holds the card; a lock or a note that a probe can read would have saved it. About 35 minutes.
+- **2026-12-23, the browser module's size ceiling.** The new steps put `telperion.wasm` 51 KB over 1,400,000 bytes, found only by the package check. Every sort by a new key adds a copy of the sort. One shared ranking brought it down. About 25 minutes.
+- **2026-12-23, the before numbers.** Master moved twice under the work (#322, #326), so the before build and its stills were made three times. About 15 minutes.
+- **2026-12-23, the reviewer.** The named reviewer, `gpt-6.3-astra`, is not on this machine's account; the list of targets does not say so until a session fails. The host chose `gpt-6-astra`. 4 minutes.

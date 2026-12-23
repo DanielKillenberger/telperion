@@ -214,20 +214,26 @@ fn finish(p: &BloomParams, mut e: Element, cuts: Vec<Cut>) -> Result<Element> {
 /// floret's centre to its length, leaning out half the petals' opening,
 /// turned between the petals; the last is the count's fraction of the
 /// others' size. Their coordinates sit at the petal's base, so the eye
-/// colours them. Only `drawn` of them stand, evenly apart and as wide
-/// together as all. Returns their triangles.
+/// colours them. Where fewer are `drawn` they are whole ones, evenly apart
+/// and as wide together as all. Returns their triangles.
 fn stamens(p: &BloomParams, e: &mut Element, drawn: f64) -> Vec<u32> {
     let count = p.stamens.ceil() as usize;
-    let run = p.stamens.ceil() / drawn;
+    let last = p.stamens - count.saturating_sub(1) as f64;
+    let few = (drawn as usize) < count;
+    let whole = if few { p.stamens.floor() } else { drawn };
+    let width = p.stamen_width;
     let p = &BloomParams {
-        stamen_width: p.stamen_width * run,
+        stamen_width: match few {
+            // The fraction's own surface goes to the whole ones.
+            true => width * ((count - 1) as f64 + last * last) / drawn,
+            false => width,
+        },
         ..*p
     };
-    let last = p.stamens - count.saturating_sub(1) as f64;
     let (s, c) = (0.5 * p.open).to_radians().sin_cos_fixed();
     let mut indices = Vec::with_capacity(6 * count);
     for i in 0..drawn as usize {
-        let k = ((i as f64 + 0.5) * run) as usize;
+        let k = ((i as f64 + 0.5) * whole / drawn) as usize;
         let turn = TAU * (k as f64 + 0.5) / p.stamens;
         let (sin, cos) = turn.sin_cos_fixed();
         let radial = Vec3::new(cos, 0.0, sin);

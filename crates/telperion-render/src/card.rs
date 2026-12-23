@@ -221,6 +221,21 @@ mod tests {
         assert!(n.z.abs() > 0.95, "{n:?}");
     }
 
+    /// The card's size is the flower's, not that of a coarser level's wider
+    /// petals.
+    #[test]
+    fn a_wider_level_does_not_bring_the_card_nearer() {
+        let card = |e: &Element| carded(e).levels[0].deviation;
+        let floret = floret();
+        let mut wide = floret.clone();
+        for i in 0..3 {
+            wide.positions.push(floret.positions[i] * 2.0);
+            wide.level_indices[i] = 5 + i as u32;
+        }
+        wide.coords.extend([0.0; 6]);
+        assert_eq!(card(&wide), card(&floret));
+    }
+
     #[test]
     fn the_card_replaces_a_level_farther_off_and_is_left_out_where_it_has_no_room() {
         let mut element = floret();

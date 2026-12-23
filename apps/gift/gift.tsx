@@ -119,6 +119,7 @@ function GiftPage({ token }: { token: string }) {
       const opening = missing ? null : Stage.open(canvasRef.current!).then(stage => {
         if (gone) { stage.dispose(); return null; }
         stageRef.current = stage;
+        stage.onLost = setGpu;
         return stage;
       }).catch(e => {
         if (!gone) setGpu(String(e));
@@ -141,7 +142,7 @@ function GiftPage({ token }: { token: string }) {
       }
       const stage = await opening;
       if (gone || !stage) return;
-      setGpu(null);
+      setGpu(lost => lost ?? null);
       if (state.family) stage.show(state.family);
       const c = state.carving;
       if (state.status === "planted" && c && state.faceUrl) {
@@ -213,6 +214,7 @@ function GiftPage({ token }: { token: string }) {
         stageRef.current = null;
         try {
           const empty = await Stage.open(stage.canvas);
+          empty.onLost = setGpu;
           if (canvasRef.current) stageRef.current = empty;
           else empty.dispose();
         } catch (error) { setGpu(String(error)); }
