@@ -76,7 +76,11 @@ g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
       <YourUE5Project>/Plugins/Telperion/Binaries/Linux/
    ```
    (`TelperionRuntime.Build.cs` prefers an authoritative `ThirdParty/Telperion/lib/{Linux,Win64,Mac}` source or in-repo `target/release/` build when present so rebuilds always refresh deployed binaries, and resolves self-contained staged packages directly from `Binaries/{Linux,Win64,Mac}` matching UE's built-in `${ORIGIN}` RPATH on Linux.)
-3. Compile the plugin before you open the project (no `TELPERION_REPO_ROOT` or `LD_LIBRARY_PATH` required). **In a C++ project**, build its editor target:
+3. Switch the plugin on in `YourProject.uproject`. It is off by default, and Unreal compiles only plugins that are on:
+   ```json
+   "Plugins": [{ "Name": "Telperion", "Enabled": true }]
+   ```
+4. Compile the plugin before you open the project (no `TELPERION_REPO_ROOT` or `LD_LIBRARY_PATH` required). **In a C++ project**, build its editor target:
    ```bash
    ~/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/Linux/Build.sh \
      YourProjectEditor Linux Development \
@@ -90,9 +94,9 @@ g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
      -TargetPlatforms=Linux -Rocket
    ```
    Then replace `<YourUE5Project>/Plugins/Telperion` with `$HOME/telperion-plugin/Telperion`. Add the line `"EnabledByDefault": false,` above `"Installed": true,` in its `Telperion.uplugin`: `BuildPlugin` drops it, and without it a Blueprint project cannot be packaged as a game.
-4. Open the project and switch the plugin on under **Edit > Plugins > Procedural > Telperion Botanical Trees**. It is off by default.
-5. Drag **`ATelperionTreeActor`** into a level (or attach **`UTelperionTreeComponent`** to any Actor). Call `ApplyAxeStrike`, `PruneAtPoint`, `StepYears`, `SetPreset`, `BlendPresets`, or `SetSeason` from Blueprint or C++. To plant your own species instead of a preset, see [Plant a custom species from JSON](#plant-a-custom-species-from-json).
-6. **Automated Offscreen Vulkan Visual QA:** Before shipping any plugin or shader change, run the permanent headless UE 5.9 Visual QA harness (`scripts/ue-visual-qa.sh`) documented in **[docs/unreal-qa.md](unreal-qa.md)** to verify leaf/blossom shadow casting, procedural bark relief, outward shading, material slots, and Age-40 Vulkan FPS.
+5. Open the project. **Edit > Plugins > Procedural > Telperion Botanical Trees** shows the plugin switched on.
+6. Drag **`ATelperionTreeActor`** into a level (or attach **`UTelperionTreeComponent`** to any Actor). Call `ApplyAxeStrike`, `PruneAtPoint`, `StepYears`, `SetPreset`, `BlendPresets`, or `SetSeason` from Blueprint or C++. To plant your own species instead of a preset, see [Plant a custom species from JSON](#plant-a-custom-species-from-json).
+7. **Automated Offscreen Vulkan Visual QA:** Before shipping any plugin or shader change, run the permanent headless UE 5.9 Visual QA harness (`scripts/ue-visual-qa.sh`) documented in **[docs/unreal-qa.md](unreal-qa.md)** to verify leaf/blossom shadow casting, procedural bark relief, outward shading, material slots, and Age-40 Vulkan FPS.
 
 ### Plant a custom species from JSON
 
