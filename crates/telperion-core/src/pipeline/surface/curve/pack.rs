@@ -131,10 +131,14 @@ impl Curve {
             let relief_run = self.carries_relief(run);
             let mut words = [
                 c.first,
-                // A cluster has at most 32 points. Bit 31 exempts an independent
+                // A cluster has at most 32 points. Bit 29 marks a run that a
+                // cut ended, whose end is a flat face. Bit 31 exempts an independent
                 // stem from the plane clearance clamp; bit 30 marks a tube
                 // whose mesh may carry the bark's relief.
-                c.count | (u32::from(relief_run) << 30) | (u32::from(run.independent_stem()) << 31),
+                c.count
+                    | (u32::from(run.cut) << 29)
+                    | (u32::from(relief_run) << 30)
+                    | (u32::from(run.independent_stem()) << 31),
                 run.first,
                 run.count,
                 flags,

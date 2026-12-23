@@ -78,6 +78,7 @@ typedef struct TelperionCutRegion {
     float plane_normals[TELPERION_CUT_MAX_PLANES][3];   /* Outward normal for each bounding plane */
 } TelperionCutRegion;
 
+/* A cut that takes twigs and leaves alone severs no axis and removes no segment: its carbon tells it. */
 typedef struct TelperionCutOutcome {
     uint32_t severed;
     uint32_t removed_segments;

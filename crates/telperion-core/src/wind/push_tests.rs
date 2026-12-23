@@ -4,8 +4,9 @@
 use super::{Contact, WindSolver};
 use crate::{
     math::Vec3,
-    mesh::{self, TreeMesh},
+    mesh::{self, GrowthSession, TreeMesh},
     presets::Preset,
+    Solid,
 };
 
 /// A stroke lasts a third of a second at 60 frames a second.
@@ -33,7 +34,22 @@ struct Branch {
 
 impl Tree {
     fn new(preset: Preset) -> Self {
-        let built = mesh::drawn(&preset.parameters()).expect("a drawn preset");
+        Self::of(mesh::drawn(&preset.parameters()).expect("a drawn preset"))
+    }
+
+    /// `preset` in the year everything above `share` of its height was cut.
+    fn cut(preset: Preset, share: f64) -> Self {
+        let family = preset.parameters();
+        let age = family.age;
+        let mut session = GrowthSession::begin(family).unwrap();
+        session.grow_to(age).unwrap();
+        let height = share * session.drawn_growth(age).unwrap().bounds.max.y;
+        let above = Solid::from_world([0.; 3], 0., &[([0., height, 0.], [0., -1., 0.])]);
+        session.cut(&above).unwrap();
+        Self::of(session.drawn_growth(age).unwrap())
+    }
+
+    fn of(built: TreeMesh) -> Self {
         let size = built.bounds.max - built.bounds.min;
         let radius = (BRUSH * size.x.max(size.y).max(size.z)) as f32;
         Self { built, radius }
@@ -64,15 +80,14 @@ impl Tree {
         self.plain(parent) && (self.ends(run).0 - end).length() <= radius
     }
 
-    /// Up to `EACH` branches of `low` to `high` millimetres in radius and a
-    /// foot or more in length, spread through the tree.
-    fn branches(&self, low: f64, high: f64) -> Vec<Branch> {
+    /// Every branch, from its first run to the one it ends in.
+    fn whole(&self) -> Vec<Branch> {
         let runs = &self.built.curve.runs;
         let mut ended = vec![true; runs.len()];
         for i in (0..runs.len()).filter(|&i| self.plain(i) && self.goes_on(i)) {
             ended[runs[i].parent as usize] = false;
         }
-        let all: Vec<Branch> = (0..runs.len())
+        (0..runs.len())
             .filter(|&i| self.plain(i) && ended[i])
             .map(|last| {
                 let mut first = last;
@@ -87,13 +102,50 @@ impl Tree {
                     tip: self.ends(last).1,
                 }
             })
-            .filter(|b| {
-                (low..high).contains(&(1e3 * runs[b.first].largest_radius))
-                    && (b.tip - b.base).length() > 0.3
-            })
-            .collect();
-        let step = all.len().div_ceil(EACH).max(1);
-        all.into_iter().step_by(step).collect()
+            .collect()
+    }
+
+    fn thick(&self, branch: &Branch) -> f64 {
+        1e3 * self.built.curve.runs[branch.first].largest_radius
+    }
+
+    /// Up to `EACH` branches of `low` to `high` millimetres in radius and a
+    /// foot or more in length, spread through the tree.
+    fn branches(&self, low: f64, high: f64) -> Vec<Branch> {
+        let mut all = self.whole();
+        all.retain(|b| (low..high).contains(&self.thick(b)) && (b.tip - b.base).length() > 0.3);
+        spread(all)
+    }
+
+    /// Up to `EACH` branches of `low` to `high` millimetres in radius that a
+    /// cut ended, ten radii or more long as a beam is.
+    fn stubs(&self, low: f64, high: f64) -> Vec<Branch> {
+        let mut all = self.whole();
+        all.retain(|b| {
+            let thick = self.thick(b);
+            self.built.curve.runs[b.last].cut
+                && (low..high).contains(&thick)
+                && 1e3 * (b.tip - b.base).length() > 10.0 * thick
+        });
+        spread(all)
+    }
+
+    /// The most any run's first point stands outside the wood that bears it,
+    /// in millimetres, on the tree at rest.
+    fn loosest(&self) -> f64 {
+        let curve = &self.built.curve;
+        let off = |i: usize| {
+            let foot = self.ends(i).0;
+            let bearer = curve.run_points(&curve.runs[curve.runs[i].parent as usize]);
+            let spans = bearer.windows(2).map(|w| {
+                let (a, d) = (w[0].centre, w[1].centre - w[0].centre);
+                let t = ((foot - a).dot(d) / d.dot(d).max(1e-18)).clamp(0.0, 1.0);
+                (foot - a - d * t).length() - w[0].radius.max(w[1].radius)
+            });
+            1e3 * spans.fold(f64::MAX, f64::min)
+        };
+        let runs = (0..curve.runs.len()).filter(|&i| self.plain(i));
+        runs.map(off).fold(f64::MIN, f64::max)
     }
 
     /// Up to `EACH` branches past the tree's own limbs that bear no shoot, of
@@ -139,6 +191,10 @@ impl Tree {
     }
 }
 
+fn spread(all: Vec<Branch>) -> Vec<Branch> {
+    let step = all.len().div_ceil(EACH).max(1);
+    all.into_iter().step_by(step).collect()
+}
 fn f3(v: Vec3) -> [f32; 3] {
     [v.x as f32, v.y as f32, v.z as f32]
 }
@@ -277,6 +333,38 @@ fn a_stroke_bends_the_branches_of_the_beech() {
 #[test]
 fn a_stroke_bends_the_branches_of_the_birch() {
     a_stroke_bends_the_branches_it_crosses(Preset::SilverBirch);
+}
+
+/// What a cut leaves bends as wood does: a bough or a twig it ended turns from
+/// its own base under a stroke, and none comes off its bearer, at rest, under
+/// the hand (`stroke`) or in a strong wind.
+#[test]
+fn what_a_cut_leaves_bends_and_stays_on() {
+    for preset in [
+        Preset::YoshinoCherry,
+        Preset::OregonWhiteOak,
+        Preset::NorwaySpruce,
+    ] {
+        let tree = Tree::cut(preset, 0.6);
+        let loosest = tree.loosest();
+        assert!(
+            loosest < 0.0,
+            "{preset:?}: a foot stands {loosest:.2} mm off"
+        );
+        // The median turn, for boughs and for twigs, was measured at 5 to 11
+        // degrees.
+        for (low, high) in [(5.0, 120.0), (0.0, 5.0)] {
+            let stubs = tree.stubs(low, high);
+            let turns: Vec<f64> = stubs.iter().map(|b| stroke(&tree, b).1).collect();
+            println!("{preset:?} {low} to {high} mm: {turns:.1?}");
+            assert!(!turns.is_empty() && turns.iter().all(|&t| t > 0.05));
+            assert!(median(turns) > 3.0);
+        }
+        let mut s = tree.solver();
+        (1..=180).for_each(|k| s.advance(k as f32 / 60.0, 0.8, 0.6, 0.6));
+        let (open, shared) = joints(&tree, &s);
+        assert!(shared > 0 && open < 1.0, "a joint stands {open:.2} mm open");
+    }
 }
 
 /// A branch wakes where it hangs: exactly there on a tree at rest, and in a

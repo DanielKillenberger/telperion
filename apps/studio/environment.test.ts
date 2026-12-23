@@ -122,6 +122,7 @@ it("summarises the scene and composes what the canvas previews", () => {
   expect(preview.cuts).toEqual([{ region: scene.cuts[0].region, reach: 4 }]);
   expect(reachOf("touch", 844)).toBeGreaterThan(3 * reachOf("mouse", 844));
   expect(cutNothing({ severed: 0, removedSegments: 0, removedCarbon: 0, removedReserve: 0 })).toBe(true);
+  expect(cutNothing({ severed: 0, removedSegments: 0, removedCarbon: 0.02, removedReserve: 0 })).toBe(false);
 });
 
 it("ships four scenes on shipped trees, each one specimen and one editable scene", () => {

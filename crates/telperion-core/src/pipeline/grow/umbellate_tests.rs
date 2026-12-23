@@ -698,6 +698,7 @@ fn apical_relax_and_sub_2m_release_height_follow_spec_contracts() {
         scars: Vec::new(),
         root_frames: Vec::new(),
         reiter: Vec::new(),
+        ..Arena::default()
     };
     let light = LightField::build(&[], t.extinction_k);
     let t_off = Traits {
@@ -891,6 +892,7 @@ fn basitony_secondary_trunks_retain_summit_crowns_under_strong_clearing() {
         scars: Vec::new(),
         root_frames: Vec::new(),
         reiter: vec![0.0, 1.0, 0.0],
+        ..Arena::default()
     };
     let light = LightField::build(&[], t.extinction_k);
     let summer = run_pass2a_summer(&mut arena, &light, 9.5, 0.3, 20.0, &t, &mc);

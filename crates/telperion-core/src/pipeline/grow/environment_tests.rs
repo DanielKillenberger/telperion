@@ -4,6 +4,7 @@ use super::light::{sky_directions, LightField, LightScratch};
 use super::rng::{norm, sub, V3};
 use super::traits::{ModelConstants, Traits};
 use super::{GrowthSession, Occluder, Solid};
+use crate::pipeline::foliage::CanopyParams;
 use crate::{mesh, presets::Preset, Error};
 
 pub(super) fn session(traits: Traits, seed: u64) -> GrowthSession {
@@ -12,6 +13,11 @@ pub(super) fn session(traits: Traits, seed: u64) -> GrowthSession {
 
 pub(super) fn traits_of(preset: Preset) -> Traits {
     preset.parameters().traits.to_traits()
+}
+
+/// The canopy the preset's limbs and twigs are drawn with, which a cut tests.
+pub(super) fn canopy_of(preset: Preset) -> CanopyParams {
+    preset.parameters().canopy
 }
 
 /// A growth-frame vector as the world direction a tree at the origin draws it in.
@@ -235,7 +241,7 @@ fn occluder_and_cut_scenario_repeats_bit_for_bit() {
         let mut tree = session(traits_of(Preset::Ordinary), 42);
         tree.set_occluders(vec![wall(3.)]);
         tree.grow_to(15);
-        let out = tree.cut(&above(2.)).unwrap();
+        let out = tree.cut(&above(2.), &canopy_of(Preset::Ordinary)).unwrap();
         tree.grow_to(22);
         (out, bits(tree.arena()))
     };
