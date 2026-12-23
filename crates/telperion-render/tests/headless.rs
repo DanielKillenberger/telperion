@@ -10,7 +10,7 @@ use common::gpu;
 /// Every device test here skips where no card answers, and so passes. The gate
 /// runs this one before them, to know that they will draw.
 #[test]
-#[ignore = "scripts/gate.py asks it before its device parts; it fails without a graphics card"]
+#[ignore = "release check: a graphics card; scripts/gate.py asks it before its device parts"]
 fn a_graphics_card_answers() {
     pollster::block_on(Gpu::request(None)).expect("a graphics card");
 }
