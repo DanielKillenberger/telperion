@@ -140,6 +140,7 @@ fn vertex(
     @location(2) template_uv: vec2<f32>,
     @location(3) sheet: vec4f,
     @location(4) pivot: vec4f,
+    @location(5) face: vec3f,
 ) -> Varying {
     let item = packed[draw_slot.x + instance];
     let detail = (item.tree_id & 0x80000000u) != 0u;
@@ -273,8 +274,9 @@ fn vertex(
         let delta = leaf_offset(sheet, curl_nrm, coord.x, seed_shape, mat.bark_height.z) * lod_keep;
         expanded += delta;
         curl_pos = expanded;
-        let curl = leaf_surface_curl(coord, seed_shape, mat.leaf_detail.x, mat.bark_height.z, length(sheet.xyz), fold);
-        curl_pos += normalize(curl_nrm) * (curl.x * lod_keep);
+        let curl = leaf_surface_curl(coord, seed_shape, mat.leaf_detail.x, mat.bark_height.z, length(sheet.xyz), fold,
+            vec2f(leaf_half_width(sheet, coord.y), 0.0));
+        curl_pos += sheet_face(face, curl_nrm) * (curl.x * lod_keep);
         if (sheet.w < 1024.0) {
             let spray_up = vec3f(rot[0].y, rot[1].y, rot[2].y);
             var q = leaf_blade_pose(

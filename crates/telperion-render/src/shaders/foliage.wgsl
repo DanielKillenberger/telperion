@@ -135,6 +135,7 @@ fn vertex(
     @location(2) template_uv: vec2<f32>,
     @location(3) sheet: vec4f,
     @location(4) pivot: vec4f,
+    @location(5) face: vec3f,
 ) -> Varying {
     let id = list[draw_slot.start + instance];
     let base = id * LEAF_WORDS;
@@ -206,8 +207,9 @@ fn vertex(
         let delta = leaf_offset(sheet, leaf_nrm, coord.x, seed_shape, u.lichen_detail.z);
         expanded += delta;
         leaf_pos = expanded;
-        let curl = leaf_surface_curl(coord, seed_shape, u.leaf_detail.w, u.lichen_detail.z, length(sheet.xyz), fold);
-        leaf_pos += normalize(leaf_nrm) * curl.x;
+        let curl = leaf_surface_curl(coord, seed_shape, u.leaf_detail.w, u.lichen_detail.z, length(sheet.xyz), fold,
+            vec2f(leaf_half_width(sheet, coord.y), 0.0));
+        leaf_pos += sheet_face(face, leaf_nrm) * curl.x;
         if (u.crown_centre.w > 0.5 && sheet.w < 1024.0) {
             let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
             let q = leaf_blade_pose(

@@ -9,7 +9,12 @@ const STEPS: usize = 64;
 /// metres and how the half width changes along the blade.
 type Vertex = [f32; 4];
 
-/// Height above the flat blade, and the slopes along and across, per vertex.
+/// How far a cup leans the margins' normals, as the share of the half width
+/// the presets' own blades stand up by.
+const LEAN: f32 = 0.18;
+
+/// Height above the flat blade, the slopes along and across, and how far off
+/// the midrib the vertex is drawn.
 fn heights(gpu: &telperion_render::Gpu, vertices: &[Vertex]) -> Vec<[f32; 4]> {
     let source = telperion_materials::wgsl::MATERIAL_MATH.to_owned()
         + include_str!("../src/shaders/caster.wgsl")
@@ -19,16 +24,17 @@ fn heights(gpu: &telperion_render::Gpu, vertices: &[Vertex]) -> Vec<[f32; 4]> {
 @group(0) @binding(1) var<storage, read_write> result: array<vec4f>;
 @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) {{
     let b = blades[id.x];
-    let n = vec3f(0,0,1);
+    let face = vec3f(0,0,1);
+    let n = normalize(vec3f(-{LEAN:?} * sign(b.y), 0, 1));
     let sheet = vec4f(0, {SPAN:?}, 0, b.y * b.z);
     let p = vec3f(b.y * b.z, b.x * {SPAN:?}, 0);
     let pivot = vec4f(0,0,0,0.5);
     let form = vec2f(0.6, 0.0);
-    let at = caster_position(p, n, b.xy, sheet, pivot, 7u, form, vec2f(0), 1.0, n, 0.0, 1.0);
+    let at = caster_position(p, n, face, b.xy, sheet, pivot, 7u, form, vec2f(0), 1.0, face, 0.0, 1.0);
     let seed = blade_seed(sheet, pivot, vary_ch(7u, 0u), 0u);
     let slope = leaf_surface_curl_slopes(b.xy, seed, form.x, form.y, {SPAN:?}, 0.0,
         vec3f(b.y * b.w, {SPAN:?}, 0), vec3f(b.z, 0, 0), vec2f(1,0), vec2f(0,1));
-    result[id.x] = vec4f(at.z, slope, 0);
+    result[id.x] = vec4f(at.z, slope, at.x);
 }}
 "#
         );
@@ -53,12 +59,17 @@ fn a_narrow_blade_ends_in_its_own_tip() {
     let z = heights(&gpu, &blade);
     for (row, at) in z.chunks_exact(3).zip(blade.chunks_exact(3)) {
         let half = at[0][2];
-        for side in [row[0][0], row[2][0]] {
-            let lift = (side - row[1][0]).abs();
+        for side in [row[0], row[2]] {
+            let lift = (side[0] - row[1][0]).abs();
+            let s = at[0][0];
             assert!(
                 lift < half,
-                "at {} the margin stands {lift} m off a half width of {half} m",
-                at[0][0]
+                "at {s} the margin stands {lift} m off a half width of {half} m"
+            );
+            assert!(
+                side[3].abs() < 1.01 * half,
+                "at {s} the margin is drawn {} m out on a half width of {half} m",
+                side[3].abs()
             );
         }
     }
