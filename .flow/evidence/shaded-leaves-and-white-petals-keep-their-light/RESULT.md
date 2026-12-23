@@ -2,7 +2,7 @@
 
 ## Measured on the RTX 3080, 23 December 2026
 
-Run on this branch over master `e93f49005`.
+Run on this branch over master `e93f49005`, before #341 came in.
 
 | Test | Before | With the change |
 |---|---|---|
