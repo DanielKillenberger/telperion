@@ -1,0 +1,84 @@
+use super::bloom_light::{well_lit, FULL, NONE};
+use super::convert::tree_with_owners;
+use super::engine::GrowthSession;
+use super::traits::ModelConstants;
+use super::Buds;
+use crate::pipeline::input::GrowInput;
+use crate::presets::Preset;
+
+/// A dense rosemary that flowers at its tips and from the side buds of its shoots.
+#[test]
+fn a_shoot_in_deep_shade_does_not_flower_and_one_in_the_sun_flowers_as_before() {
+    let mut f = crate::params::overlay(
+        &Preset::OregonWhiteOak.parameters(),
+        &serde_json::from_str(include_str!("../../../tests/rosemary.json")).unwrap(),
+    )
+    .unwrap();
+    f.age = 8.;
+    f.bloom.flowering = 0.6;
+    f.bloom.lateral_flowering = 0.4;
+    let mut s = GrowthSession::begin(f.traits.to_traits(), ModelConstants::default(), 1);
+    s.grow_to(8);
+    let g = s.snapshot();
+    let input = GrowInput::of(&f).unwrap();
+    let (tree, owners, _) =
+        tree_with_owners(&g.arena, &g.light, &g.sagged, 8, s.traits(), &input).unwrap();
+
+    let light = |i: usize| g.light.sample(g.arena.segs[i].midpoint_v3());
+    let mut leaves: Vec<_> = (0..g.arena.segs.len())
+        .filter(|&i| g.arena.segs[i].alive())
+        .map(|i| (light(i), g.arena.seg_leaf_area(i)))
+        .collect();
+    let mark = well_lit(&mut leaves);
+    let of = |node: u32| {
+        let mut n = node as usize;
+        while n >= tree.crossover {
+            n = tree.nodes[n].parent.unwrap() as usize;
+        }
+        light(owners[n] as usize) / mark
+    };
+    let mut bearing = vec![true; g.arena.segs.len()];
+    for s in g
+        .arena
+        .segs
+        .iter()
+        .filter(|s| s.alive() && s.parent != u32::MAX)
+    {
+        bearing[s.parent as usize] = false;
+    }
+    let dark = (0..g.arena.segs.len())
+        .filter(|&i| g.arena.segs[i].alive() && bearing[i] && light(i) < NONE * mark)
+        .count();
+    assert!(dark > 20, "the crown has {dark} ends in deep shade");
+
+    let sunny = tree.blooms.iter().filter(|b| of(b.node) >= FULL);
+    assert!(sunny.clone().count() > 100);
+    // A bent end is laid in part, and flowers in that part.
+    assert!(sunny.filter(|b| b.share == 0.6).count() > 100);
+    let buds = tree.wood_blooms.iter().map(|b| b.bloom);
+    for b in tree.blooms.iter().copied().chain(buds) {
+        assert!(of(b.node) > NONE, "a flower at {} of the light", of(b.node));
+    }
+}
+
+#[test]
+fn old_wood_flowers_without_light_of_its_own() {
+    let old = Buds {
+        lateral: 0.,
+        old: 0.8,
+    };
+    assert_eq!(old.share(0.1, 20., 0.), old.share(0.1, 20., 1.));
+    assert!(old.share(0.1, 20., 0.) > 0.5);
+    let young = Buds {
+        lateral: 0.8,
+        old: 0.,
+    };
+    assert_eq!(young.share(0.002, 1., 0.), 0.);
+    assert!(young.share(0.002, 1., 0.5) < young.share(0.002, 1., 1.));
+}
+
+#[test]
+fn one_leader_above_the_crown_does_not_set_the_mark() {
+    let mut leaves = [(0.98, 0.1), (0.4, 1.0), (0.38, 1.0), (0.1, 5.0)];
+    assert_eq!(well_lit(&mut leaves), 0.4);
+}
