@@ -96,7 +96,8 @@ function percentages(weights: number[]) {
 /** Hands the blend to an editor, its rows cited to the species at its corners and their weights. */
 export function transfer({ names, weights, params }: Pick<Model, "names" | "weights"> & { params: GrowerParams },
   edit: (params: GrowerParams, source: string) => void) {
-  edit(params, "Blended from " + percentages(weights).map((label, i) => names[i] + label.slice(1)).join(" & "));
+  const source = "Blended from " + percentages(weights).map((label, i) => names[i] + label.slice(1)).join(" & ");
+  edit({ ...params, blend: source }, source);
 }
 
 export function Weights({ weights }: Pick<Model, "weights">) {

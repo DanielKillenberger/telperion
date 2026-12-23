@@ -267,7 +267,7 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
   }, [given.published, mode, open]);
 
   // The draft is the fitted tree's; a blend has its own name and no research yet.
-  const known = blend ? fields({ ...EMPTY, ...maker() }, {}, origin(params, blend, link)) : fields(given, citations, origin(params, null, link, citations));
+  const known = blend ? fields({ ...EMPTY, ...maker() }, {}, origin(params, blend, link)) : fields(given, citations, origin(params, null, link));
   const title = mode === "add" ? "Add your tree to the library" : "Community Library";
   return <dialog className={mode === "browse" ? "library wide" : "library"} ref={dialog} aria-label={title}
     onCancel={event => { if (locked) event.preventDefault(); }} onClose={close}>
@@ -293,7 +293,7 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
         // keeps its own citations, which follow each row's next change.
         if (!session) draft.set({ ...EMPTY, ...maker(), published });
         else if (!blend) draft.set({ ...sent, citations: given.citations, published });
-        keep({ ...params, preset: structuredClone(params.family), library: { name: common_name, author, licence, provenance: { notes, sources, citations } } }, published.id);
+        keep({ ...params, blend: undefined, preset: structuredClone(params.family), library: { name: common_name, author, licence, provenance: { notes, sources, citations } } }, published.id);
       }}/>}
   </dialog>;
 }

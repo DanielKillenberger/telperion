@@ -2,7 +2,6 @@ import { PRESETS } from "telperion";
 import { changed, controls } from "@telperion/render/panel";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Draft } from "./fit/draft";
-import type { Citations } from "./fit/tools";
 import { Refused } from "./publish";
 import { sourceTree } from "./trees";
 
@@ -32,9 +31,9 @@ export function remember({ author, licence }: Maker, store: () => Storage = () =
 }
 
 /** What the tree on the canvas was made from, as the form's folded part starts with it.
- *  `blend` names the trees of a blend, or `rows` cite the blend it was edited from. */
-export function origin(params: GrowerParams, blend: string[] | null, link: string, rows: Citations = {}): Pick<Draft, "scientific_name" | "tags" | "notes" | "sources"> {
-  const mixed = blend ? `Blended from ${blend.join(", ")}` : Object.values(rows).find(text => text.startsWith("Blended from "));
+ *  `blend` names the trees of a blend that is still in the Blend tab. */
+export function origin(params: GrowerParams, blend: string[] | null, link: string): Pick<Draft, "scientific_name" | "tags" | "notes" | "sources"> {
+  const mixed = blend ? `Blended from ${blend.join(", ")}` : params.blend;
   if (mixed) return { scientific_name: "", tags: ["blend"], notes: mixed + ".", sources: [] };
   const { library } = params;
   if (library) return { scientific_name: "", tags: [], notes: `Started from ${library.name} by ${library.author} (${library.licence}).`, sources: link ? [link] : [] };

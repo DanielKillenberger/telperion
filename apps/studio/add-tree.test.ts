@@ -4,7 +4,9 @@ import { presetToParams } from "@telperion/render/family";
 import { provenance, submission } from "../../library/schema";
 import { data } from "../../tests/fixtures/library-env";
 import { LICENCE, LICENCES, maker, origin, remember, trouble, unchanged } from "./add-tree";
+import { transfer } from "./Explorer";
 import { publish, Refused } from "./publish";
+import { blend, spaceOf } from "./tree-space";
 
 const beech = presetToParams(presetById("european-beech"));
 
@@ -57,8 +59,12 @@ describe("adding a tree", () => {
     expect(origin(presetToParams(presetById("telperion")), null, "").scientific_name).toBe("");
     expect(origin(beech, ["Silver birch", "Scots pine"], "").notes).toBe("Blended from Silver birch, Scots pine.");
     // A blend taken into the editor stands on its first tree, and is not that tree.
-    expect(origin(beech, null, "", { "/age": "Blended from European beech 0% & Norway spruce 100%" }))
-      .toEqual({ scientific_name: "", tags: ["blend"], notes: "Blended from European beech 0% & Norway spruce 100%.", sources: [] });
+    // These two share every wood row, so no citation tells of the blend.
+    const mixed = blend(spaceOf([beech.family, presetToParams(presetById("telperion")).family]), [0.5, 0.5], 1);
+    transfer({ names: ["European beech", "Telperion"], weights: [0.5, 0.5], params: mixed }, taken => {
+      const edited = { ...taken, family: { ...taken.family, age: 60 } };
+      expect(origin(edited, null, "")).toEqual({ scientific_name: "", tags: ["blend"], notes: "Blended from European beech 50% & Telperion 50%.", sources: [] });
+    });
     const { notes, sources } = origin({ ...beech, library }, null, link);
     expect(provenance({ notes, sources, citations: {} })).toMatchObject({ notes: "Started from Copper oak by Alba (CC0 1.0).", sources: [link] });
   });
