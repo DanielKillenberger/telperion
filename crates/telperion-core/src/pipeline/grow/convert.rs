@@ -1161,6 +1161,14 @@ fn convert_parts(
         }
         tree.carried = carried;
     }
+    let mut lit = Vec::new();
+    if !tree.blooms.is_empty() || buds.lateral > 0. {
+        lit = super::bloom_light::response(&tree, arena, light, &seg_first_node, &seg_tip_node)?;
+        tree.blooms.retain_mut(|b| {
+            b.share *= lit[b.node as usize];
+            b.share > 0.
+        });
+    }
 
     // Build mature volumetric sky_visibility field from realized sagged foliage +
     // external neighbors + occluders, extending down to ground (z = 0).
@@ -1267,6 +1275,7 @@ fn convert_parts(
             first: &seg_first_node,
             tip: &seg_tip_node,
             lifts: &lifts,
+            lit: &lit,
             age,
             spacing: scale / traits.bud_stock_per_m,
             turn: traits.phyllotaxis_rad,
