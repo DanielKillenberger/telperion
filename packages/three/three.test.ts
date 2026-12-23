@@ -350,7 +350,10 @@ it("develops ripe skin in the same Three.js instanced flower and shadow draw", a
   expect([stage.getX(0), stage.getY(0)]).toEqual([0, 1]);
   expect(stage.getZ(0)).toBeCloseTo(((output.organ!.development![0] >>> 16) & 255) / 255);
   expect(stage.getW(0)).toBeCloseTo((output.organ!.development![0] >>> 24) / 255);
+  // A program Three.js compiled before the stalks' file came must not serve after it.
+  const early = (flowers!.material as Material).customProgramCacheKey();
   await tree.ready;
+  expect((flowers!.material as Material).customProgramCacheKey()).not.toBe(early);
   expect(compiled(flowers!.material as Material).vertexShader).toContain("tree_stalk(aAlong.xy, instanceMatrix, aStage.yw,");
   expect(flowers!.morphTexture).toBeNull();
   const draw = flowers!.onBeforeRender as unknown as (renderer: object) => void;

@@ -130,3 +130,4 @@ Downloads, each fetched only for a tree that needs it: `three-marks.js` 31.5 KB,
 - The Studio's own stills after its stalk shader moved into the shared source: 24 stills of seven trees, no pixel differs.
 - Oak, pine and spruce, whose bark has no marks, against B: at most 0.00001 of the range.
 - The live check ran in the headless hardware runner, because the MergeFoundry browser has no hardware graphics.
+- Drawn before its maps and shaders have come and pictured after, against a tree first drawn once it is ready (cherry, birch, Laurelin): no pixel differs under WebGL or WebGPU.

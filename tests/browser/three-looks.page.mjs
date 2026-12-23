@@ -114,7 +114,7 @@ function plant(id, options) {
 export async function draw({ gpu, id, camera: pose, frames, options, tone, size = [1200, 1200] }) {
   if (!renderer) await stage(gpu, tone, size);
   if (held !== id) plant(id, options);
-  await tree.ready;
+  if (!options?.early) await tree.ready;
   const camera = new PerspectiveCamera(pose.fov, size[0] / size[1], 0.05, 1200);
   camera.position.set(...pose.position);
   camera.lookAt(...pose.target);
@@ -125,6 +125,8 @@ export async function draw({ gpu, id, camera: pose, frames, options, tone, size 
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   };
   await once(); await once(); await settle();
+  await tree.ready;
+  if (options?.early) { await new Promise(done => setTimeout(done, 400)); await once(); }
   // A cold graphics process can drop its first context: draw again once three.js has it back.
   while (!gpu && renderer.getContext().isContextLost()) {
     await new Promise(done => renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(done), { once: true }));
