@@ -54,4 +54,4 @@ The oak draws 2,468,408 triangles before and after. A mask takes about 40 to 55 
 
 ## Unchanged
 
-The leaf maps the Unreal plugin reads have the same hash before and after for all 12 presets. No file of the Studio, `ForestRenderer` or the plugin changed.
+The leaf maps the Unreal plugin reads have the same hash before and after for all 12 presets. No file of `ForestRenderer` or the plugin changed. In the Studio, the two workers that draw portraits now ask for no mask; what they draw is the same. The Studio was opened in a headless browser on the graphics card: its tree and its 11 portraits draw, with no error on the page.
