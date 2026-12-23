@@ -289,9 +289,10 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
         setAdded(published.url);
         open("browse");
         // The names belong to the tree that has them. The next one starts with only its
-        // maker, and a tree still being fitted keeps what it was added with.
+        // maker, and a tree still being fitted keeps what it was added with. Its timeline
+        // keeps its own citations, which follow each row's next change.
         if (!session) draft.set({ ...EMPTY, ...maker(), published });
-        else if (!blend) draft.set({ ...sent, published });
+        else if (!blend) draft.set({ ...sent, citations: given.citations, published });
         keep({ ...params, preset: structuredClone(params.family), library: { name: common_name, author, licence, provenance: { notes, sources, citations } } }, published.id);
       }}/>}
   </dialog>;

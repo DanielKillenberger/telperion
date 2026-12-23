@@ -116,6 +116,23 @@ async function walk(kind) {
     await click("Remove cuts and obstacles");
     await field("Name of your tree").waitFor();
     await click("Close");
+    // A cut that is only tried stands on the canvas too.
+    await page.getByRole("button", { name: /^Pruning/ }).click();
+    await click("Cut above a plane");
+    await click("Preview cut");
+    await page.locator(".env-outcome").waitFor({ timeout: 60_000 });
+    await click("Add to library");
+    await click("Remove cuts and obstacles");
+    await field("Name of your tree").waitFor();
+    await click("Close");
+    // The end of a blend is one of its trees as it comes.
+    await page.locator(".tabs").getByRole("button", { name: "Blend", exact: true }).click();
+    await click("Snap to A");
+    await click("Add to library");
+    await dialog.getByText(/This blend is all .+ so far/).waitFor();
+    assert.equal(await dialog.locator("form").count(), 0);
+    await click("Close");
+    await page.locator(".tabs").getByRole("button", { name: "Sculpt", exact: true }).click();
     await stands(page);
   }
 

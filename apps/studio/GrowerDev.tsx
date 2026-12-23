@@ -746,8 +746,9 @@ export function GrowerDev() {
     .filter(c => changed(c, params.family, params.preset)).length, [params, exploring]);
   const tree = useMemo(() => exploring ? "Tree-Space Blend" : giftId ? gift?.name ?? "Gift tree"
     : params.library?.name ?? sourceTree(params)?.name, [params, exploring, giftId, gift]) ?? look.opened?.name ?? "Custom tree";
-  // A tree whose shape was changed or blended is the person's own.
-  const own = exploring ? !!explorer.params : count > 0;
+  // A tree whose shape was changed is the person's own, and so is a blend of more than one.
+  const mixed = exploring ? new Set(explorer.names.filter((_, i) => explorer.weights[i] > 0)) : null;
+  const own = mixed ? !!explorer.params && mixed.size > 1 : count > 0;
   const cycle = useMemo(() => two.shown && cycleOf(presetOf(two.shown[0]), presetOf(two.shown[1])), [two.shown]);
   const draftName = exploring || giftId ? "" : draft.draft.common_name.trim();
   const subject = exploring ? JSON.stringify(explorer.ids)
@@ -1062,10 +1063,11 @@ export function GrowerDev() {
      sky, so any other tree on the canvas is not offered as if it were that one. */
   const plain = exploring ? null : unchanged(params);
   const hold: Hold | null = exploring && !explorer.params ? { say: "Your blend is not ready yet. Close this, wait until it stands, then add it." }
+    : mixed?.size === 1 ? { say: `This blend is all ${[...mixed][0]} so far. Close this and mix in another tree, and it becomes yours.` }
     : plain ? { say: plain, act: "Change its shape", run: sculpt }
     : isolated || env.grown === "" ? null
-    : env.open ? { say: `You are looking at an earlier year of your tree. The library keeps it at ${age} years.`, act: `Go to ${age} years`, run: env.home }
-    : { say: "Your tree is pruned or grew around obstacles. The library keeps a tree as it grows under the open sky, without them.", act: "Remove cuts and obstacles", run: env.clear };
+    : { say: `What stands here is pruned, grew around obstacles or is from an earlier year. The library keeps the tree itself, as it grows under the open sky at ${age} years.`,
+      act: "Remove cuts and obstacles", run: env.clear };
   const issue = !ready && webGpuIssue(buildError);
   const linkAlerts = <>
     {route.mode === "tree" && route.giftId && <meta name="robots" content="noindex, nofollow" />}
