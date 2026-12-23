@@ -11,6 +11,7 @@ pub use damage::CutOutcome;
 mod deficit;
 pub(crate) mod engine;
 pub(crate) mod foliage_pack;
+mod lean_year;
 pub(crate) mod light;
 mod mechanics;
 mod pass2;
@@ -83,6 +84,8 @@ mod across_seed_diversity_tests;
 mod basitony_tests;
 #[cfg(test)]
 mod crown_tests;
+#[cfg(test)]
+mod lean_year_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod opposite_attachment_tests;
 #[cfg(test)]
