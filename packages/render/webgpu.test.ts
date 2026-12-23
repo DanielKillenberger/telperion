@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { webGpuIssue } from "./webgpu";
+import { deviceLost, plainError, webGpuIssue } from "./webgpu";
 
 const raw = "Error: WebGPU is unavailable: No suitable graphics adapter found; noop support not compiled in, " +
   "vulkan support not compiled in, metal support not compiled in, dx12 support not compiled in, " +
@@ -36,3 +36,12 @@ it.each(["the GPU device was refused on the wood's programs: Validation Error",
     expect(webGpuIssue(error, {})).toBeNull();
   },
 );
+
+it("says in plain words that the graphics processor was taken away", () => {
+  const lost = "Error: the GPU device was lost: Unknown: context lost";
+  expect(deviceLost(lost)).toBe(true);
+  expect(plainError(lost)).toMatch(/graphics processor stopped.*another one\.$/);
+  expect(plainError(lost)).not.toMatch(/device|context|Error/);
+  expect(deviceLost("Error: the surface was lost")).toBe(false);
+  expect(plainError("bad tree")).toBe("bad tree");
+});

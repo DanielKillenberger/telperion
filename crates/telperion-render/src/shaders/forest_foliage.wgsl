@@ -383,7 +383,8 @@ fn vertex(
     let var_span = abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z);
     let cohort = leaf_cohort_shift(item.limb_morph & 0xFFFFu, tree.wind_meta.y > 0.0, local_seat, var_span, mat.bark_height.w);
     out.color_meta = vec4<f32>(cohort, pivot.w, chir);
-    out.edge_meta = vec4<f32>(seed_edge, select(0.0, mat.bark_height.z, !is_clay() && sheet.w < 1024.0), mat.phenology.x);
+    // Of a shaft, and of a blade a coarser level draws, its marker.
+    out.edge_meta = vec4<f32>(seed_edge, select(0.0, sheet.w, abs(sheet.w) >= 1024.0), mat.phenology.x);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
     out.lateral = leaf_lateral(sheet, coord.y);
     // INSPECT var cluster = 0u;
@@ -403,25 +404,33 @@ fn depth_fade(in: Varying) {
 }
 
 fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
-    let front = front_raw != (in.color_meta.w < 0.0);
-    let geometric = normalize(select(-in.normal, in.normal, front));
+    let toward = front_raw != (in.color_meta.w < 0.0);
+    var geometric = normalize(select(-in.normal, in.normal, toward));
+    let mark = in.edge_meta.z;
+    let front = leaf_front(mark, toward);
     let pixel = fwidth(in.coord);
+    let eye = normalize(u.eye.xyz - in.world);
     let dpdx_w = dpdx(in.world);
     let dpdy_w = dpdy(in.world);
     let dpdx_m = dpdx(in.mesh_pos.xyz);
     let dpdy_m = dpdy(in.mesh_pos.xyz);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
+    if (leaf_is_flat(mark)) {
+        geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
+    }
     let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
     let mat_id = in.mat_id & 0x7FFFFFFFu;
     let has_volumetric = (in.mat_id & 0x80000000u) != 0u;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
-    let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, in.edge_meta.z);
+    // How much the margin varies: not a shaft's, and not in clay.
+    let ragged = select(mat.bark_height.z, 0.0, mark >= 1024.0 || is_clay());
+    let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, ragged);
     let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
     let layer = i32(mat.atlas_layers.y);
     let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
     let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
-    let cut_field = leaf_edge_cut(wcoord, surface.z, in.edge_meta.xy, in.edge_meta.z, in.edge_meta.w);
+    let cut_field = leaf_edge_cut(wcoord, surface.z, in.edge_meta.xy, ragged, in.edge_meta.w);
     let alpha = leaf_alpha(cut_field, wcoord, false);
     let width = max(pixel.x, pixel.y);
     let margin = mix(leaf_margin(cut_field, mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5, 2.0, width));
@@ -445,7 +454,6 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     // The anchor inherits the parent's colour continuously during a split.
     let face = leaf_face(mat.leaf_front.rgb, mat.leaf_back.rgb, mat.leaf_dead, front, in.outward_withered.w);
     let subpixel = leaf_filter(width, surface.w);
-    let eye = normalize(u.eye.xyz - in.world);
     let nv_geom = saturate(abs(dot(geometric, eye)));
     let atlas_blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv_geom);
     let progress = max(in.flush_seed.w, 0.0);
@@ -474,7 +482,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         dpdy_c,
         shape.xy,
         curl_slope,
-        select(-1.0, 1.0, front),
+        select(-1.0, 1.0, toward),
         atlas_blur,
     );
     let fields = leaf_detail_fields(surface);
