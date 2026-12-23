@@ -11,7 +11,7 @@ pub(crate) use crate::outline::{clamp01, fract, mix, smoothstep};
 
 /// Rayon's names over the caller's own thread, where the crate has no pool.
 #[cfg(not(any(feature = "cpu", test)))]
-mod serial {
+pub(crate) mod threads {
     pub trait Serial<T> {
         fn par_iter(&self) -> std::slice::Iter<'_, T>;
         fn par_chunks_mut(&mut self, size: usize) -> std::slice::ChunksMut<'_, T>;
@@ -27,8 +27,6 @@ mod serial {
 }
 #[cfg(any(feature = "cpu", test))]
 pub(crate) use rayon::prelude as threads;
-#[cfg(not(any(feature = "cpu", test)))]
-pub(crate) use serial as threads;
 
 /// Baked pair of linear RGBA8 procedural maps (`atlas_a` and `atlas_b`) with
 /// sequential power-of-two mip levels packed tightly back-to-back.

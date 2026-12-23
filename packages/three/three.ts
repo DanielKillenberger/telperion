@@ -23,6 +23,7 @@ import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, woodColours, type Variation } from "./colour";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
+import { bare, dress, type Baking } from "./surface";
 
 type Rows = Family["material"];
 /** A moving tree's solver and what its materials read of it. */
@@ -37,8 +38,14 @@ export class TelperionThreeTree extends Group {
   /** The instanced meshes whose instance buffers this tree frees. */
   declare private readonly instanced: InstancedMesh[];
 
-  constructor(private readonly parts: Mesh[] = [], private readonly materials: { dispose(): void }[] = [], private moving?: Moving) {
+  /** Settles once the tree is drawn with its bark's ridges and its leaves'
+   * veins, or refuses by name where they could not be baked. Until then, and
+   * where it refuses, the tree stands in its plain colours. */
+  declare ready: Promise<void>;
+
+  constructor(private readonly parts: Mesh[] = [], private readonly materials: { dispose(): void }[] = [], private moving?: Moving, ready = Promise.resolve()) {
     super();
+    this.ready = ready;
     this.meshes = [...parts];
     this.instanced = parts.filter(part => part instanceof InstancedMesh);
     if (parts.length) this.add(...parts);
@@ -93,6 +100,7 @@ export class TelperionThreeTree extends Group {
   copy(source: Object3D, recursive?: boolean): this {
     const had = this.children.length;
     super.copy(source, recursive);
+    this.ready = (source as this).ready;
     const copied = this.children.slice(had);
     copied.forEach((child, k) => {
       const original = source.children[k];
@@ -129,12 +137,17 @@ export interface ThreeTreeOptions {
   /** `false` leaves the materials as Three.js lights them, for a game that
    * writes its own shader over them; the colours and `aShade` stay. */
   crownLight?: boolean;
+  /** How many texels a side the maps of the bark and of the leaves have, a
+   * power of two; 512 unless said. A worker bakes them and `ready` tells when
+   * they are drawn. `false` leaves the tree its plain colours, as
+   * `crownLight: false` does and as a tree built where no worker runs. */
+  maps?: number | false;
 }
 
 /** The tree `output` holds, coloured and lit by the `family` it was built
  * from. An output carrying neither wood nor leaves, a malformed buffer or a
  * material row that is not a number is refused by name. */
-export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownLight = true }: ThreeTreeOptions = {}): TelperionThreeTree {
+export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownLight = true, maps = 512 }: ThreeTreeOptions = {}): TelperionThreeTree {
   if (!output.surface && !output.foliage) {
     throw Error("Tree output has neither a surface nor foliage: build it with { surface: true } or { foliage: true }");
   }
@@ -151,13 +164,20 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     return made;
   };
   const shadow = () => ({ customDepthMaterial: own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking })), customDistanceMaterial: own(new MeshDistanceMaterial()) });
-  const material = (parameters: MeshStandardMaterialParameters) => {
+  const bakings: Baking[] = [], baked = crownLight && maps && typeof Worker !== "undefined";
+  const surface = (inputs: readonly number[] | null, repeats: boolean) => {
+    if (!baked || !inputs) return;
+    const made = bare(repeats);
+    bakings.push({ surface: made, inputs, repeats });
+    return made;
+  };
+  const material = (parameters: MeshStandardMaterialParameters, bark?: Baking["surface"]) => {
     const made = own(new MeshStandardMaterial(parameters));
-    if (crownLight) lightTree(made, family, tsl);
+    if (crownLight) lightTree(made, family, tsl, bark);
     return made;
   };
   if (output.surface) {
-    const bark = material({ vertexColors: true, roughness: m.barkRoughness });
+    const bark = material({ vertexColors: true, roughness: m.barkRoughness }, surface(output.maps.bark, true));
     output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, bark, m)));
   }
   const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss };
@@ -192,7 +212,9 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     shadowed(flowers, shadow());
     develop(flowers, output.organ, m, tsl);
   }
-  return new TelperionThreeTree(parts, materials, moving);
+  const dressed = dress(bakings, maps || 0);
+  materials.push(dressed);
+  return new TelperionThreeTree(parts, materials, moving, dressed.ready);
 }
 
 /** The leaf's outline as a white texture whose alpha cuts the leaf. */
@@ -247,8 +269,8 @@ function rows(m: Rows): Variation {
 function wood(chunk: SurfaceChunk, k: number, material: Material, m: Rows): Mesh {
   const name = `Wood chunk ${k}`;
   const vertices = chunk.positions.length / 3;
-  if (!Number.isInteger(vertices) || chunk.normals.length !== vertices * 2 || chunk.barkAges.length !== vertices * 2) {
-    throw Error(`${name} is malformed: ${chunk.positions.length} position floats, ${chunk.normals.length} normal codes and ${chunk.barkAges.length} bark ages`);
+  if (!Number.isInteger(vertices) || chunk.normals.length !== vertices * 2 || chunk.barkAges.length !== vertices * 2 || chunk.barkChart.length !== vertices * 4) {
+    throw Error(`${name} is malformed: ${chunk.positions.length} position floats, ${chunk.normals.length} normal codes, ${chunk.barkAges.length} bark ages and ${chunk.barkChart.length} places on the bark`);
   }
   triangles(name, chunk.indices, vertices);
   const geometry = new BufferGeometry();
@@ -256,6 +278,7 @@ function wood(chunk: SurfaceChunk, k: number, material: Material, m: Rows): Mesh
   geometry.setAttribute("normal", new BufferAttribute(decodeNormals(chunk.normals), 3));
   const colours = woodColours(chunk.barkAges, rgb(m, "bark"), rgb(m, "mature"), rgb(m, "shoot"));
   geometry.setAttribute("color", new BufferAttribute(colours, 3, true));
+  geometry.setAttribute("aBark", new BufferAttribute(chunk.barkChart, 4, true));
   geometry.setAttribute("aShade", shadeOf(vertices, KIND.wood, chunk.skyVisibility, BufferAttribute));
   // WebGL2 always reads 0xffff in a 16-bit index buffer as a primitive
   // restart, and a chunk of 65,536 vertices may index its last vertex.

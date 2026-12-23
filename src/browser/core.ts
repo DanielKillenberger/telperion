@@ -1,4 +1,5 @@
 import type { LeafReference } from "./leaf";
+import type { BakedMaps } from "./maps";
 import { TreeMotion, type MotionCore } from "./motion";
 import type { Family } from "./presets";
 import { finite, wire } from "./wire";
@@ -59,6 +60,8 @@ export interface Diagnostics {
   /** The longest way along the wood from its foot, in metres. */
   surfaceAlong: number;
   /** The box every packed leaf position is quantised against. */
+  /** What the bark's and the leaf's maps are baked from (`TreeOutput.maps`). */
+  maps: { bark: number[]; leaf: number[] | null };
   foliageReference: LeafReference | null;
   /** The box every packed floret position is quantised against; null where
    * the tree grew no flowers. */
@@ -119,6 +122,9 @@ export interface TreeOutput {
   /** The tree's wind and contact solver, where `motion` was asked for. It
    * runs in the engine that built it and ends with that build. */
   motion?: TreeMotion;
+  /** What `bakeMaps` draws the bark's maps from, and the leaf's where foliage
+   * was asked for: the same for every specimen of a species at any age. */
+  maps: { bark: number[]; leaf: number[] | null };
   diagnostics: Diagnostics;
 }
 // An address the core returns is an i32: one past 2 GiB of its memory
@@ -135,10 +141,15 @@ interface Exports extends WebAssembly.Exports {
   /** The motion of build `revision`: zero, or a refusal in the metadata. */
   motion_wind(revision: number, strength: number, degrees: number, gust: number): number;
   motion_contacts(revision: number): number; motion_advance(revision: number, seconds: number): number;
+  /** Two maps from the f32 in the request buffer, read by `map_ptr`. */
+  bake(edge: number): number; map_ptr(map: number): number; map_len(map: number): number;
   /** 1 at rest, 0 moving, 2 refused. */
   motion_settled(revision: number): number;
 }
 const IMPORTS = { env: { now: () => performance.now() } };
+let compiled: WebAssembly.Module | undefined;
+/** The module last compiled on this thread, which a worker need not load again. */
+export const compiledCore = () => compiled;
 export class TreeEngine {
   private exports: Exports | undefined;
   private readonly module: WebAssembly.Module;
@@ -165,7 +176,7 @@ export class TreeEngine {
     if (input instanceof Response && !input.ok) throw Error(`Tree core load failed: HTTP ${input.status}`);
     const bytes = input instanceof Response ? await input.arrayBuffer() : input;
     const { module, instance } = await WebAssembly.instantiate(bytes, IMPORTS);
-    return new TreeEngine(module, instance);
+    return new TreeEngine(compiled = module, instance);
   }
   private metadata(): unknown {
     const e = this.e;
@@ -184,6 +195,21 @@ export class TreeEngine {
   build(family: Family, outputs: Outputs): TreeOutput {
     try {
       return this.built(family, outputs);
+    } catch (error) {
+      throw this.trapped(error);
+    }
+  }
+  /** Bakes the two maps `inputs` describe (`TreeOutput.maps`), `edge` texels a
+   * side, a power of two, on the caller's thread: a second or two for a bark
+   * at 512. `bakeMaps` runs it in a worker. */
+  bake(inputs: readonly number[], edge: number): BakedMaps {
+    try {
+      const e = this.e, packed = new Uint8Array(Float32Array.from(inputs).buffer);
+      this.check(e.request_alloc(packed.length));
+      new Uint8Array(e.memory.buffer, e.request_ptr() >>> 0, packed.length).set(packed);
+      this.check(e.bake(edge));
+      const map = (n: number) => new Uint8Array(e.memory.buffer, e.map_ptr(n) >>> 0, e.map_len(n)).slice();
+      return { edge, maps: [map(0), map(1)] };
     } catch (error) {
       throw this.trapped(error);
     }
@@ -221,7 +247,7 @@ export class TreeEngine {
     const u8 = (slot: number) => new Uint8Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const u32 = (slot: number) => new Uint32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const f64 = (slot: number) => new Float64Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
-    const result: TreeOutput = { diagnostics };
+    const result: TreeOutput = { maps: diagnostics.maps, diagnostics };
     if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics, outputs.motion), bounds: diagnostics.surfaceBounds };
     if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, mask: this.mask(f32(15)), anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds, skyVisibility: u8(40) };
     if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), leaves: u32(29), reference: diagnostics.organReference, coords: f32(35), skyVisibility: u8(41) };
