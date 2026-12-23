@@ -11,7 +11,7 @@ flower of 2.4 cm. The renderer picks the detail step from that size, so all 68,7
 always drawn with 698 triangles.
 
 - A flower's bounds now follow its own stalk (box radius 12.6 cm).
-- Each coarser step is grown to the finest step's mean silhouette. The 26-triangle step covered 79 %
+- Each coarser step is grown to the finest step's mean silhouette. The 26-triangle step covered 77 %
   of it before.
 
 One frame held still, "before" being the same build with the finest step forced:
