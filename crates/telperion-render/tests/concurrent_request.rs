@@ -6,6 +6,7 @@
 //! NVIDIA's driver 620.85.02 locked up on in every run: the devices closed at
 //! once, from an instance each. `device::instance` and `device::Closing` keep
 //! a process clear of it.
+use std::io::Write;
 use std::sync::{mpsc, Arc, Barrier};
 use std::thread;
 use std::time::Duration;
@@ -75,10 +76,13 @@ fn devices_asked_for_at_once_all_arrive() {
         Err(mpsc::RecvTimeoutError::Disconnected) => {
             std::panic::resume_unwind(asking.join().expect_err("a round failed"));
         }
-        // The driver's own exit handlers wait on the same locks, so a panic
-        // would hang too.
+        // A panic would hang too: the driver's own exit handlers wait on the
+        // same locks. `eprintln!` would be captured and lost with the process.
         Err(mpsc::RecvTimeoutError::Timeout) => {
-            eprintln!("the graphics driver locked up: {THREADS} devices opened and closed at once are not done after {PATIENCE:?}");
+            let _ = writeln!(
+                std::io::stderr(),
+                "the graphics driver locked up: {THREADS} devices opened and closed at once are not done after {PATIENCE:?}"
+            );
             std::process::abort();
         }
     }

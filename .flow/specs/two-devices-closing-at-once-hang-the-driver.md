@@ -26,7 +26,7 @@ Since NVIDIA's driver 620.85.02, a process whose threads close their graphics de
 - **The fault is the driver's.** A C program with neither Telperion nor wgpu in it freezes in the same place. [RESULT.md](../evidence/two-devices-closing-at-once-hang-the-driver/RESULT.md) has the runs and the stacks.
 - **Three things together keep a process clear of it,** and leaving out any one of them failed in a run: one instance for the process, no OpenGL beside it, and devices closed one at a time.
 - **OpenGL is now asked for by name.** A native process opens Vulkan, Metal or DirectX 12. `WGPU_BACKEND=gl` still selects OpenGL.
-- **The lock sits in `Gpu`, not in the wgpu fork.** The fork would catch every close, but only this workspace builds against it (`docs/wgpu-fork.md`). `Gpu` lets its last hold go under the lock, so whatever owns a `Gpu` declares it last, as `Renderer` does.
+- **The lock sits in `Gpu`, not in the wgpu fork.** The fork would catch every close, but only this workspace builds against it (`docs/wgpu-fork.md`). `Gpu` lets its last hold go under the lock, so whatever owns a `Gpu` declares it last, as `Renderer` and `ForestRenderer` do.
 
 ## Open Questions
 

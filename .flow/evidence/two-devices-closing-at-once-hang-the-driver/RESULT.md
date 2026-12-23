@@ -8,7 +8,7 @@ Measured on 23 December 2026 on the owner's desktop: RTX 3080, NVIDIA driver 620
 
 | Program, its tests as threads of one process | Before | After |
 |---|---|---|
-| `concurrent_request` | froze in every run | passed 12 of 12, 7 to 10 s each |
+| `concurrent_request` | froze in every run | passed 24 of 24, 6 to 10 s each |
 | `canopy_terms` | froze in 4 of 5, killed at 80 s | passed 10 of 10, under 2 s each |
 | render crate's lib tests, those named `shader` | 1 of 1 passed here; frozen for 10 minutes in another worktree | passed 2 of 2 |
 | render crate's lib tests, all | not run | 406 passed, 53 s |
@@ -42,6 +42,8 @@ A probe opened devices through wgpu, eight at once for eight rounds, and left ou
 | one | yes | in turns | 6 of 6 failed in wgpu's OpenGL code (`BadAccess`) |
 
 The renderer now does what the first row does (`crates/telperion-render/src/device.rs`).
+
+**The order in which a renderer lets go matters on paper only so far.** wgpu's buffers and layouts hold the device as well, so `Renderer` and `ForestRenderer` let their `Gpu` go last; otherwise a buffer could close the device outside its turn. A trial that built eight renderers and closed them at once did not freeze with the old order either, in 3 runs of each kind. No test holds the order, since none could be made to fail without it.
 
 ## What this does not show
 
