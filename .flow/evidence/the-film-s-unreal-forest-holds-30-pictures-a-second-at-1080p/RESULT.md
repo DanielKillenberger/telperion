@@ -26,7 +26,10 @@ One frame held still, "before" being the same build with the finest step forced:
 | f965 | 12.5 m | 25 | 69.2 ms | 42.9 ms | 38.0 ms |
 
 f340 once more on the code after the review (d25c69106), at load 37: 74.9 ms before, 42.6 ms after, 42.4 ms
-with the flowers hidden. The other timings here are from before the review's fixes.
+with the flowers hidden. f965 at load 17: 69.5 ms before, 44.5 ms after, 39.6 ms hidden, with single
+frames up to 69 ms. The other timings here are from before the review's fixes. A repeat of f0 to f240 with
+four years ahead does not count: the machine was at load 42 and a survey of the same session ran beside it
+(17 % of frames within 33.3 ms, 2 of 72 swaps waited). It must be run again.
 
 `flowers-before-after.jpg` shows both frames at native pixels, before on the left.
 
