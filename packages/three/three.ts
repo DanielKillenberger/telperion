@@ -21,7 +21,7 @@ import {
 } from "telperion";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
-import { eyeColours, instanceColours, petalTints, woodColours, type Variation } from "./colour";
+import { instanceColours, woodColours, type Variation } from "./colour";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
 
 type Rows = Family["material"];
@@ -174,11 +174,10 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
   if (output.organ) {
     const { positions, indices, leaves, reference, coords } = output.organ;
     if (coords.length * 3 !== positions.length * 2) throw Error(`The flowers' mesh is malformed: ${coords.length} coordinates for ${positions.length} position floats`);
-    const petal = rgb(m, "bloomFront"), eye = rgb(m, "bloomEye"), count = leaves.length / LEAF_WORDS;
-    const colours = m.bloomEyeShare > 0 ? petalTints(count, petal, eye, variation) : instanceColours(count, petal, variation);
-    parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf, vertexColors: true }), colours));
+    const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "bloomFront"), variation);
+    parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf }), colours));
     shaded(parts.at(-1)!, KIND.flower, leaves, output.organ.skyVisibility);
-    parts.at(-1)!.geometry.setAttribute("color", new BufferAttribute(eyeColours(coords, petal, eye, m.bloomEyeShare), 4));
+    parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(coords.filter((_, i) => i % 2 === 0), 1));
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (moving) {

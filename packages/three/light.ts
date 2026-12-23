@@ -5,12 +5,15 @@
  * file only asks it, from the scene's own lights, shadows and environment.
  *
  * One material lights any mesh of the family, the wood, the leaves, the
- * flowers or all of them merged. What a point is, it reads from `aShade`, two
+ * flowers or all of them merged. What a point is, it reads from `aShade`, four
  * unorm8 a vertex or a placement: the share of the sky the crown hides from
- * it, and its kind (`KIND`). A mesh without it is wood under an open sky. A
- * flower's `color` holds in its alpha what the eye leaves of the petal. */
+ * it, its kind (`KIND`), and the two numbers that vary a placement's hue and
+ * brightness (`vary`). A flower's vertices add `aAlong`, how far along the
+ * petal they stand. A mesh without either is wood under an open sky. Leaves
+ * and flowers take their colours from the family's rows, wood from `color`. */
 import { BufferAttribute, InstancedBufferAttribute, ShaderChunk, Vector3, Vector4, type MeshStandardMaterial } from "three";
 import type { Family } from "telperion";
+import { vary } from "./colour";
 import { LIGHT_GLSL } from "./light.generated";
 import { lightNodes } from "./light.webgpu";
 
@@ -21,12 +24,12 @@ export const KIND = { wood: 0, flower: 128, leaf: 255 } as const;
  * share of the sky each sees (`skyVisibility`; none sees all of it). */
 export function shadeOf(count: number, kind: number, sky: Uint8Array | undefined, Attribute: typeof BufferAttribute | typeof InstancedBufferAttribute): BufferAttribute {
   if (sky?.length && sky.length !== count) throw Error(`${count} vertices or placements and ${sky.length} sky visibilities are not of one build`);
-  const shade = new Uint8Array(2 * count);
+  const shade = new Uint8Array(4 * count);
   for (let i = 0; i < count; i++) {
-    shade[2 * i] = sky?.length ? 255 - sky[i] : 0;
-    shade[2 * i + 1] = kind;
+    const [hue, brightness] = kind ? vary(i) : [0, 0];
+    shade.set([sky?.length ? 255 - sky[i] : 0, kind, 255 * hue + 0.5, 255 * brightness + 0.5], 4 * i);
   }
-  return new Attribute(shade, 2, true);
+  return new Attribute(shade, 4, true);
 }
 
 /** The material the core draws `family` with: a legendary family's own
@@ -45,22 +48,24 @@ export type LightRows = ReturnType<typeof uniforms>;
 /** The family's rows the light reads, as the material's uniforms. */
 function uniforms(family: Family) {
   const m = applied(family), of = (part: (typeof PARTS)[number]) => new Vector3(...rgb(m, part));
-    return {
+  return {
     treeRows: { value: new Vector4(m.skyOcclusionStrength, m.interiorDarkening, m.crownShade, m.lightWrap) },
     treeTissue: { value: new Vector4(m.thickness, m.diffuseTransmission, m.leafReflectance, m.leafSheen) },
     treeLeaf: { value: of("leafFront") },
     treeLeafBack: { value: of("leafBack") },
     treePetalBack: { value: of("bloomBack") },
-    treePetalEye: { value: of("bloomEye") },
+    treePetalEye: { value: new Vector4(...rgb(m, "bloomEye"), m.bloomEyeShare) },
+    treeVariation: { value: new Vector4(m.hueRangeLow, m.hueRangeHigh, m.brightnessRangeLow, m.brightnessRangeHigh) },
     treeLeafThrough: { value: new Vector4(...rgb(m, "transmission"), m.transmissionStrength) },
     treePetalThrough: { value: new Vector4(...rgb(m, "bloomFront"), m.transmissionStrength) },
   };
 }
 
 const DECLARED = /* glsl */ `
-varying vec2 vShade;
-uniform vec4 treeRows, treeTissue, treeLeafThrough, treePetalThrough;
-uniform vec3 treeLeaf, treeLeafBack, treePetalBack, treePetalEye;
+varying vec4 vShade;
+varying float vAlong;
+uniform vec4 treeRows, treeTissue, treePetalEye, treeVariation, treeLeafThrough, treePetalThrough;
+uniform vec3 treeLeaf, treeLeafBack, treePetalBack;
 ${LIGHT_GLSL}
 vec3 treePassed, treeSunlit;
 void RE_Direct_Tree(IncidentLight light, vec3 position, vec3 normal, vec3 eye, vec3 coat, PhysicalMaterial material, inout ReflectedLight lit) {
@@ -71,9 +76,15 @@ treeSunlit += saturate(dot(normal, light.direction)) * light.color;
 #undef RE_Direct
 #define RE_Direct RE_Direct_Tree
 `;
-const BACK = /* glsl */ `if (vShade.y > 0.25 && !gl_FrontFacing) diffuseColor.rgb = vShade.y > 0.75
-? tree_back(diffuseColor.rgb, treeLeaf, treeLeafBack, treePetalEye, 0.0)
-: tree_back(diffuseColor.rgb, treePetalThrough.rgb, treePetalBack, treePetalEye, 1.0 - diffuseColor.a);`;
+/** A fruit's skin, which stands past every petal, lets no light through: it is lit as wood. */
+const PLACED = /* glsl */ `vShade = aShade;
+vAlong = aAlong;
+if (aAlong > 1.0) vShade.y = 0.0;`;
+/** What the material itself is coloured, under the colour of the leaf. */
+const PIGMENT = /* glsl */ `vec3 treeDye = diffuseColor.rgb;
+float treePixel = fwidth(vAlong);
+#include <color_fragment>
+if (vShade.y > 0.25) diffuseColor.rgb = treeDye * tree_pigment(vShade.y, gl_FrontFacing, treeLeaf, treeLeafBack, treePetalThrough.rgb, treePetalBack, treePetalEye, vAlong, treePixel, vShade.zw, treeVariation);`;
 const TISSUE = /* glsl */ `
 treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeTissue.x);
 treeSunlit = vec3(0);
@@ -146,11 +157,11 @@ export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: 
   material.onBeforeCompile = (shader, renderer) => {
     prior(shader, renderer);
     Object.assign(shader.uniforms, rows);
-    const vertex = at(shader.vertexShader, chunk("begin_vertex"), "vShade = aShade;");
-    shader.vertexShader = `attribute vec2 aShade;\nvarying vec2 vShade;\n${TOWARD}` +
+    const vertex = at(shader.vertexShader, chunk("begin_vertex"), PLACED);
+    shader.vertexShader = `attribute vec4 aShade;\nattribute float aAlong;\nvarying vec4 vShade;\nvarying float vAlong;\n${TOWARD}` +
       at(vertex, chunk("shadowmap_vertex"), at(ShaderChunk.shadowmap_vertex, SUN_STEP, SUN_STEP.replace("shadowWorldNormal", "treeToward( shadowWorldNormal, directionalShadowMatrix[ i ] )"), false), false);
     let f = at(shader.fragmentShader, chunk("lights_physical_pars_fragment"), DECLARED);
-    f = at(f, chunk("color_fragment"), BACK);
+    f = at(f, chunk("color_fragment"), PIGMENT, false);
     f = at(f, chunk("lights_physical_fragment"), TISSUE);
     shader.fragmentShader = at(f, chunk("lights_fragment_end"), AMBIENT, false);
   };

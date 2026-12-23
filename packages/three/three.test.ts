@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Box3, InstancedMesh, Mesh, Scene, type BufferGeometry, type Material, type MeshStandardMaterial } from "three";
 import { LEAF_WORDS, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds, type Family, type TreeOutput, type TreePreset } from "telperion";
-import { woodColours } from "./colour";
+import { vary, woodColours } from "./colour";
 import { KIND } from "./light";
 import { buildThreeTree, TelperionThreeTree } from "./three";
 
@@ -78,8 +78,8 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
       expect(bark).toBe(wood[0].material);
       expect(bark.vertexColors).toBe(true);
       const shade = geometry.getAttribute("aShade"), last = vertices - 1;
-      expect([shade.count, shade.array[1], shade.array[2 * last + 1]]).toEqual([vertices, KIND.wood, KIND.wood]);
-      expect(shade.array[2 * last]).toBe(255 - chunk.skyVisibility[last]);
+      expect([shade.count, shade.array[1], shade.array[4 * last + 1]]).toEqual([vertices, KIND.wood, KIND.wood]);
+      expect(shade.array[4 * last]).toBe(255 - chunk.skyVisibility[last]);
       expect(geometry.getAttribute("color").array).toEqual(woodColours(chunk.barkAges,
         [m.barkRed, m.barkGreen, m.barkBlue], [m.matureRed, m.matureGreen, m.matureBlue], [m.shootRed, m.shootGreen, m.shootBlue]));
       expect(bark.roughness).toBe(m.barkRoughness);
@@ -97,7 +97,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
       expect(flowers.count).toBe(output.organ!.leaves.length / LEAF_WORDS);
       expect(flowers.count).toBeGreaterThan(0);
       checkPlacements(flowers, 1 - m.cuticleGloss, KIND.flower, output.organ!.skyVisibility);
-      expect(flowers.geometry.getAttribute("color").count).toBe(flowers.geometry.getAttribute("position").count);
+      expect(flowers.geometry.getAttribute("aAlong").array).toEqual(output.organ!.coords.filter((_, i) => i % 2 === 0));
     }
 
     const box = new Box3().setFromObject(tree);
@@ -134,8 +134,9 @@ function checkOutline(mesh: InstancedMesh, foliage: NonNullable<TreeOutput["foli
 
 function checkPlacements(mesh: InstancedMesh, roughness: number, kind: number, sky: Uint8Array): void {
   const shade = mesh.geometry.getAttribute("aShade");
-  expect(shade).toMatchObject({ count: mesh.count, itemSize: 2, normalized: true, isInstancedBufferAttribute: true });
-  expect([...shade.array.slice(0, 4)]).toEqual([255 - sky[0], kind, 255 - sky[1], kind]);
+  expect(shade).toMatchObject({ count: mesh.count, itemSize: 4, normalized: true, isInstancedBufferAttribute: true });
+  const drawn = (i: number) => vary(i).map(draw => Math.round(255 * draw));
+  expect([...shade.array.slice(0, 8)]).toEqual([255 - sky[0], kind, ...drawn(0), 255 - sky[1], kind, ...drawn(1)]);
   const material = mesh.material as MeshStandardMaterial;
   expect(material.side).toBe(2); // THREE.DoubleSide
   expect(material.roughness).toBeCloseTo(roughness, 12);
@@ -145,10 +146,7 @@ function checkPlacements(mesh: InstancedMesh, roughness: number, kind: number, s
   // Developing flowers move the petal colours onto their geometry.
   const colours = (mesh.instanceColor ?? mesh.geometry.getAttribute("aPetal")).array as Float32Array;
   expect(colours.length).toBe(mesh.count * 3);
-  // Where a flower has an eye these are tints of the petal, which its vertices hold.
-  const painted = [...mesh.geometry.getAttribute("color")?.array ?? []].map((c, i) => [c, i % 4]).filter(([c]) => c !== 1);
-  const petal = [0, 1, 2].map(k => painted.length ? Math.max(...painted.filter(([, i]) => i === k).map(([c]) => c)) : 1);
-  expect(colours.every((c, i) => c >= 0 && c * petal[i % 3] <= 1 + 1e-3)).toBe(true);
+  expect(colours.every(c => c >= 0 && c <= 1)).toBe(true);
   expect(mesh.geometry.getAttribute("normal").count).toBe(mesh.geometry.getAttribute("position").count);
   expect(mesh.boundingBox!.isEmpty()).toBe(false);
 }

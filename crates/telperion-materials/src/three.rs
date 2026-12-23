@@ -1,7 +1,7 @@
 //! The crown's light for three.js: `shaders/three.wgsl` and what it reads of
 //! the shared maths, written by naga as GLSL for `WebGLRenderer` and as WGSL
 //! for `WebGPURenderer`, into one checked-in TypeScript file.
-use crate::wgsl::{CROWN_LIGHT, EYE, SURFACE_MATH};
+use crate::wgsl::{CROWN_LIGHT, SURFACE_MATH};
 use naga::{
     back::{glsl, wgsl},
     compact::{compact, KeepUnused},
@@ -11,13 +11,11 @@ use naga::{
 /// Relative path from workspace root to the checked-in TypeScript file.
 pub const THREE_LIGHT_RELPATH: &str = "packages/three/light.generated.ts";
 const ENTRIES: &str = include_str!("shaders/three.wgsl");
-/// Relative path from workspace root to a petal's eye in TypeScript.
-pub const THREE_EYE_RELPATH: &str = "packages/three/eye.generated.ts";
 /// A stage that asks every question, so that nothing else is kept.
 const STAGE: &str = "
 @fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
     let tissue = tree_tissue(a.x, a, b, a.y);
-    return vec4f(tree_back(a.xyz, b.xyz, tissue, a.xyz, a.x) + tissue + tree_through(a.x, a.xyz, tissue, a.xyz, b.xyz, b.xyz, a.x, a.y)
+    return vec4f(tree_pigment(a.x, a.y > b.y, a.xyz, b.xyz, tissue, a.yzw, b, a.x, a.y, a.xy, b) + tissue + tree_through(a.x, a.xyz, tissue, a.xyz, b.xyz, b.xyz, a.x, a.y)
         + tree_ambient(a.x, a.y, a.z, a.xyz, tissue, b.xyz, a, a.x, a.y, a.xyz, b.xyz, a.xyz, b.xyz, a.y),
         tree_reflected(a.x, a.y, b, a.z));
 }";
@@ -72,27 +70,6 @@ pub fn light_module() -> Result<String, String> {
          export const LIGHT_GLSL = `{glsl}`;\n\
          export const LIGHT_WGSL = `{wgsl}`;\n"
     ))
-}
-
-/// `eye.wgsl` as TypeScript, which colours each petal's vertices before they
-/// are drawn. The function is arithmetic on numbers, and only its types and
-/// the home of `min` and `max` are written differently there.
-pub fn eye_module() -> String {
-    let body = [
-        ("-> f32", ": number"),
-        (": f32", ": number"),
-        ("fn eye_share", "export function eyeShare"),
-        (") :", "):"),
-        ("let ", "const "),
-        ("max(", "Math.max("),
-        ("min(", "Math.min("),
-    ]
-    .iter()
-    .fold(EYE.to_string(), |text, (from, to)| text.replace(from, to));
-    format!(
-        "/* Written by `cargo run -p telperion-materials --features three --example emit_three` from\n \
-         * `crates/telperion-materials/src/shaders/eye.wgsl`: change that, never this. */\n{body}"
-    )
 }
 
 /// Gives everything but the questions themselves a two-letter name, since the

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { BufferAttribute, MeshStandardMaterial, ShaderLib, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { PRESETS } from "telperion";
+import { vary } from "./colour";
 import { KIND, lightTree, shadeOf } from "./light";
 
 const oak = PRESETS.find(p => p.id === "oregon-white-oak")!;
@@ -11,8 +12,8 @@ const compiled = (material: MeshStandardMaterial, source = ShaderLib.physical) =
 };
 
 it("codes what the crown hides and what a point is, and reads no visibility as an open sky", () => {
-  expect([...shadeOf(2, KIND.leaf, new Uint8Array([255, 55]), BufferAttribute).array]).toEqual([0, 255, 200, 255]);
-  expect([...shadeOf(2, KIND.wood, undefined, BufferAttribute).array]).toEqual([0, 0, 0, 0]);
+  expect([...shadeOf(2, KIND.leaf, new Uint8Array([255, 55]), BufferAttribute).array]).toEqual([0, 255, 0, 0, 200, 255, 0, 0].map((byte, i) => i % 4 > 1 ? Math.round(255 * vary(i >> 2)[i % 4 - 2]) : byte));
+  expect([...shadeOf(2, KIND.wood, undefined, BufferAttribute).array]).toEqual(Array(8).fill(0));
   expect(() => shadeOf(2, KIND.wood, new Uint8Array(3), BufferAttribute)).toThrow("not of one build");
 });
 

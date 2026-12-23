@@ -5,24 +5,19 @@
 // shade and light wrap; `above` and `below` are the light on a face turned to
 // the sky and to the ground, `sun` the sunlight on level ground.
 
-// The back of a leaf or a petal whose front is `shown` where its family's
-// front is `front`: each placement dims its family's colours and turns them
-// about the grey axis, and what it did to the front is done to `back`. The
-// eye covers `share` of a petal on either face. A front without colour shows
-// no turn and a black one no dimming, and there the back keeps its own.
-fn tree_back(shown: vec3f, front: vec3f, back: vec3f, eye: vec3f, share: f32) -> vec3f {
-    let base = mix(front, eye, share);
-    let under = mix(back, eye, share);
-    let third = vec3f(1.0 / 3.0);
-    let grey = dot(base, third);
-    let level = dot(shown, third);
-    let own = dot(under, third);
-    let dimmed = (level + 1e-4) / (grey + 1e-4);
-    let plain = base - grey;
-    let varied = shown - level;
-    let hue = under - own;
-    let turned = (dot(plain, varied) + 1e-6 * dimmed) * hue + cross(cross(plain, varied), hue);
-    return max(own * dimmed + turned / (dot(plain, plain) + 1e-6), vec3f(0.0));
+// The colour of a leaf or a petal: the face the eye sees, turned toward the
+// eye's colour near a petal's base (`eye.w` its reach, `along` the distance
+// from the base, `pixel` its footprint), then varied by the two numbers the
+// placement drew between the family's `low_high` of hue and of brightness.
+fn tree_pigment(kind: f32, front: bool, leaf: vec3f, leaf_back: vec3f, petal: vec3f, petal_back: vec3f,
+    eye: vec4f, along: f32, pixel: f32, draws: vec2f, low_high: vec4f) -> vec3f {
+    var face = select(leaf_back, leaf, front);
+    if (kind < 0.75) {
+        face = mix(select(petal_back, petal, front), eye.rgb,
+            eye_share(along, eye.w, select(0.0, 1.0, along > 0.0), pixel));
+    }
+    let varied = leaf_blade_color(face, draws, low_high.xy, low_high.zw, 0.5, vec2f(0.0), 0.0, 0.0);
+    return min(varied, vec3f(1.0));
 }
 
 // What the tissue passes: `leaf` and `flower` hold a pigment and a strength.

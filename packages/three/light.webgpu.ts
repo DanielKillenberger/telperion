@@ -21,7 +21,7 @@ interface LightingModel { start(b: Builder): void; direct(input: Record<string, 
 /** The generated functions as callable nodes, the shared ones included. */
 function functions(tsl: Tsl, wgpu: boolean): Record<string, Node> {
   const parts = wgpu ? LIGHT_WGSL.split(/^(?=fn )/m) : LIGHT_GLSL.split(/^(?=(?!return)\w+ \w+\()/m);
-  const asked = /^(?:fn|\w+) (tree_(?:back|tissue|through|ambient|reflected))\(/;
+  const asked = /^(?:fn|\w+) (tree_(?:pigment|tissue|through|ambient|reflected))\(/;
   const shared = parts.filter(part => !asked.test(part)).join("");
   const include = [(wgpu ? tsl.wgsl : tsl.glsl)(shared)];
   return Object.fromEntries(parts.flatMap(part => {
@@ -62,9 +62,10 @@ function level(tsl: Tsl, lights: Light[]) {
 export function lightNodes(material: MeshStandardMaterial, rows: LightRows, tsl: Tsl): void {
   const t = tsl as unknown as Record<string, Node>;
   const row = Object.fromEntries(Object.entries(rows).map(([name, { value }]) => [name, t.uniform(value)]));
-  const shade = t.attribute("aShade", "vec2"), hidden = shade.x, { normalWorld } = t;
-  // A fruit's skin (`./fruit`) lets no light through: it is lit as wood is.
-  const kind = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aFruitSkin") ? shade.y.mul(t.attribute("aFruitSkin", "float").oneMinus()) : shade.y)();
+  const shade = t.attribute("aShade", "vec4"), hidden = shade.x, { normalWorld } = t;
+  const along = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aAlong") ? t.attribute("aAlong", "float") : t.float(0))();
+  // A fruit's skin stands past every petal and is lit as wood, as in `./light`.
+  const kind = t.select(along.greaterThan(1), 0, shade.y);
   Object.assign(material, {
     // A leaf reads its shadow a step toward the light, as `SHADOW` of `./light`:
     // Three.js then steps along the normal, whichever way the leaf faces. It
@@ -83,10 +84,9 @@ export function lightNodes(material: MeshStandardMaterial, rows: LightRows, tsl:
       const { start, direct, indirect } = Object.getPrototypeOf(model) as LightingModel;
       let passed: Node, sunlit: Node;
       model.start = b => {
-        const leaf = kind.greaterThan(0.75), either = (a: Node, b: Node) => t.select(leaf, a, b);
-        const back = ask.tree_back(colour, either(row.treeLeaf, row.treePetalThrough.xyz), either(row.treeLeafBack, row.treePetalBack),
-          row.treePetalEye, either(t.float(0), t.vertexColor().w.oneMinus()));
-        colour.assign(t.select(kind.greaterThan(0.25).and(t.frontFacing.not()), back, colour));
+        const pigment = ask.tree_pigment(kind, t.frontFacing, row.treeLeaf, row.treeLeafBack, row.treePetalThrough.xyz, row.treePetalBack,
+          row.treePetalEye, along, t.fwidth(along), shade.zw, row.treeVariation);
+        colour.assign(t.select(kind.greaterThan(0.25), pigment.mul(t.materialColor.xyz), colour));
         passed = ask.tree_tissue(kind, row.treeLeafThrough, row.treePetalThrough, row.treeTissue.x).toVar();
         sunlit = t.vec3(0).toVar();
         start.call(model, b);

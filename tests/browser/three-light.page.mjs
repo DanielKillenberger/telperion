@@ -13,17 +13,17 @@ import { lightTree } from '../../packages/three/light.ts';
  * and merged into one mesh on one material. Again without shadows, under a
  * lamp with a picture. Then its mean colour near and
  * far, whole and with a quarter of its leaves at twice their size, and the
- * colour of backs whose placement was varied. */
+ * colours of leaves and petals whose placement was varied. */
 const SIDE = 384, ROUGHNESS = 0.8;
 const family = { ...structuredClone(OREGON_WHITE_OAK), age: 12 };
 
 /** Every part of `tree` in one mesh: each vertex placed, its colours
  * multiplied into one and its placement's shade copied to it. */
 export function merged(tree) {
-  const parts = { position: [], normal: [], color: [], aShade: [] };
+  const parts = { position: [], normal: [], color: [], aShade: [], aAlong: [] };
   const point = new Vector3(), tint = new Color(), own = new Color(), at = new Matrix4(), turn = new Matrix3();
   for (const mesh of tree.children) {
-    const { position, normal, color, aShade } = mesh.geometry.attributes, index = mesh.geometry.index;
+    const { position, normal, color, aShade, aAlong } = mesh.geometry.attributes, index = mesh.geometry.index;
     for (let i = 0; i < (mesh instanceof InstancedMesh ? mesh.count : 1); i++) {
       if (mesh instanceof InstancedMesh) { mesh.getMatrixAt(i, at); mesh.getColorAt(i, tint); } else { at.identity(); tint.set(1, 1, 1); }
       turn.getNormalMatrix(at);
@@ -31,14 +31,15 @@ export function merged(tree) {
         const v = index.getX(k), s = mesh instanceof InstancedMesh ? i : v;
         parts.position.push(...point.fromBufferAttribute(position, v).applyMatrix4(at));
         parts.normal.push(...point.fromBufferAttribute(normal, v).applyMatrix3(turn).normalize());
-        parts.color.push(...(color ? own.fromBufferAttribute(color, v).multiply(tint) : tint), color?.itemSize === 4 ? color.getW(v) : 1);
-        parts.aShade.push(255 * aShade.getX(s), 255 * aShade.getY(s));
+        parts.color.push(...(color ? own.fromBufferAttribute(color, v).multiply(tint) : tint));
+        parts.aShade.push(...[0, 1, 2, 3].map(k => 255 * aShade.getComponent(s, k)));
+        parts.aAlong.push(aAlong?.getX(v) ?? 0);
       }
     }
   }
   const geometry = new BufferGeometry();
-  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 4]]) geometry.setAttribute(name, new BufferAttribute(new Float32Array(parts[name]), size));
-  geometry.setAttribute('aShade', new BufferAttribute(Uint8Array.from(parts.aShade, Math.round), 2, true));
+  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['aAlong', 1]]) geometry.setAttribute(name, new BufferAttribute(new Float32Array(parts[name]), size));
+  geometry.setAttribute('aShade', new BufferAttribute(Uint8Array.from(parts.aShade, Math.round), 4, true));
   const material = new MeshStandardMaterial({ vertexColors: true, side: 2, roughness: ROUGHNESS });
   lightTree(material, family);
   return new Mesh(geometry, material);
@@ -74,7 +75,7 @@ export function thinned(tree) {
       mesh.setMatrixAt(i, at.multiply(twice));
       mesh.getColorAt(4 * i, own);
       mesh.setColorAt(i, own);
-      aShade.setXY(i, aShade.getX(4 * i), aShade.getY(4 * i));
+      aShade.array.copyWithin(4 * i, 16 * i, 16 * i + 4);
     }
     mesh.count = count;
   }
@@ -94,33 +95,34 @@ export function mean(renderer, scene, camera) {
   return sum.slice(0, 3).map(c => c / sum[3]);
 }
 
-/** How far the shader's back is from the family's back, varied as the family's
- * front was: hue and brightness on the colour the eye has already covered. */
-function backs(renderer) {
+/** How far the shader's leaf or petal is from the family's own rule: the face
+ * the eye sees, the eye over it, then the placement's hue and brightness. */
+function pigments(renderer) {
   const cases = [
     { front: [0.05, 0.09, 0.02], back: [0.1, 0.14, 0.07], hue: 0.03, bright: 0.2 },
-    { front: [0.5, 0.5, 0.5], back: [0, 0, 0], hue: 0, bright: 0.2 },
-    { front: [0.9, 0, 0], back: [0, 0, 0], hue: 0.03, bright: 0 },
-    { front: [0, 0, 0], back: [0.2, 0.1, 0.05], hue: 0, bright: 0 },
-    { front: [0.01, 0.01, 0.01], back: [0.5, 0.5, 0.5], hue: 0, bright: 0, share: 1 },
-    { front: [0.8, 0.5, 0.6], back: [0.7, 0.4, 0.5], hue: -0.03, bright: -0.1, share: 0.5 },
+    { front: [0.5, 0.5, 0.5], back: [0, 0, 0], bright: 0.2 },
+    { front: [0.9, 0, 0], back: [0, 0, 0], hue: 0.03 },
+    { front: [0, 0, 0], back: [0.2, 0.1, 0.05] },
+    // A petal at its base, where the eye covers it, and at its tip.
+    { front: [1, 0, 0], back: [0.01, 0.01, 0.01], eye: [0, 0, 1], hue: -0.03, along: 0 },
+    { front: [0.8, 0.2, 0.2], back: [0.2, 0.8, 0.8], eye: [0.2, 0.8, 0.8], hue: 0.03, bright: -0.1, along: 1 },
   ];
-  const eye = [1, 1, 1], target = new WebGLRenderTarget(1, 1, { type: HalfFloatType }), texel = new Uint16Array(4), scene = new Scene();
-  const quad = new Mesh(new PlaneGeometry(2, 2));
+  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType }), texel = new Uint16Array(4), scene = new Scene(), quad = new Mesh(new PlaneGeometry(2, 2));
   scene.add(quad);
-  return Math.max(...cases.flatMap(({ front, back, hue, bright, share = 0 }) => {
-    const varied = face => hueShift(face.map((c, i) => c + (eye[i] - c) * share), hue).map(c => c * (1 + bright));
-    const vec = c => `vec3(${c.map(x => x.toFixed(8))})`;
+  const vec = (...c) => `vec${c.length}(${c.map(x => x.toFixed(8))})`;
+  const off = cases.flatMap(({ front, back, eye, hue = 0, bright = 0, along = 0 }) => [true, false].flatMap(seen => {
+    const face = eye && along === 0 ? eye : seen ? front : back, sides = `${vec(...front)}, ${vec(...back)}`;
     quad.material = new ShaderMaterial({
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `${LIGHT_GLSL}\nvoid main() { gl_FragColor = vec4(tree_back(${vec(varied(front))}, ${vec(front)}, ${vec(back)}, ${vec(eye)}, ${share.toFixed(2)}), 1.0); }`,
+      fragmentShader: `${LIGHT_GLSL}\nvoid main() { gl_FragColor = vec4(tree_pigment(${eye ? 0.5 : '1.0'}, ${seen}, ${sides}, ${sides}, ${vec(...eye ?? [0, 0, 0], 0.3)}, ${along.toFixed(1)}, 0.0, vec2(0.5), ${vec(hue, hue, bright, bright)}), 1.0); }`,
     });
     renderer.setRenderTarget(target);
     renderer.render(scene, new PerspectiveCamera());
     renderer.readRenderTargetPixels(target, 0, 0, 1, 1, texel);
     renderer.setRenderTarget(null);
-    return varied(back).map((c, i) => Math.abs(DataUtils.fromHalfFloat(texel[i]) - Math.max(c, 0)));
+    return hueShift(face, hue).map((c, i) => Math.abs(DataUtils.fromHalfFloat(texel[i]) - Math.min(1, Math.max(0, c * (1 + bright)))));
   }));
+  return Math.max(...off);
 }
 
 export async function run() {
@@ -176,5 +178,5 @@ export async function run() {
   renderer.render(slides, camera);
   renderer.shadowMap.enabled = true;
   const colours = { near: from(tree, 1), far: from(tree, 8), step: from(thinned(built()), 8) };
-  return { errors, colours, backs: backs(renderer), crown: apart(frames.lit, frames.plain), merged: apart(frames.lit, frames.merged) };
+  return { errors, colours, pigments: pigments(renderer), crown: apart(frames.lit, frames.plain), merged: apart(frames.lit, frames.merged) };
 }

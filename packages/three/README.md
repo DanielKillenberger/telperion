@@ -34,14 +34,18 @@ A plain material lights every leaf as if it stood alone. These materials add wha
 
 They read your lights: ambient and hemisphere lights, light probes and an environment map are the sky, and directional lights are the sun. Point and spot lights shine through a leaf too. One limit under `WebGPURenderer`: where more than one light casts a shadow, a leaf turned from a light may shade itself a little, as it does in plain Three.js. The shader code for both renderers is written from one source, the reference renderer's WGSL, into `light.generated.ts`.
 
-`crownLight: false` leaves the materials as Three.js lights them, for a shader of your own. The data stays on the geometry for it:
+`crownLight: false` leaves the materials as Three.js lights them. Leaves and flowers then show their front colour on both sides, each varied as before, and petals have no coloured eye.
 
-```ts
-const tree = buildThreeTree(output, family, { crownLight: false });
-// `aShade`, two normalised bytes a vertex, or a placement on leaves and flowers: the share of
-// the sky the crown hides, then what it is: wood 0, flower 0.5, leaf 1. A flower's `color`
-// holds in its alpha what the eye leaves of the petal: keep it if you merge the meshes.
-```
+A material of your own receives this from each geometry, with the light on or off:
+
+| Attribute | On | Holds |
+|---|---|---|
+| `color` | wood, each vertex | the bark's colour at its age, three normalised 16-bit numbers |
+| `instanceColor` | leaves and flowers, each placement | the front colour, varied. On flowers that develop into fruit it is the geometry's `aPetal` |
+| `aShade` | wood, each vertex; leaves and flowers, each placement | four normalised bytes: the share of the sky the crown hides; what it is (wood 0, flower 0.5, leaf 1); and the two random numbers behind its hue and brightness |
+| `aAlong` | flowers, each vertex | how far along the petal the vertex stands, from 0 at the base to 1 at the tip; 2 on a fruit's skin |
+
+If you merge the meshes into one, give every vertex a `color` (the wood's own, or the placement's `instanceColor`), its placement's `aShade`, and its `aAlong` (0 on wood and leaves).
 
 You can also give any mesh a material of your own. A tree looks a little greyer under Three.js's `AgXToneMapping` than in the Studio, whose AgX keeps more colour. That comes from the tone mapping, not from the material.
 

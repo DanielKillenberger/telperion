@@ -6,7 +6,6 @@ use crate::device::Gpu;
 
 const MATERIAL_MATH: &str = telperion_materials::wgsl::SURFACE_MATH;
 const CROWN_LIGHT: &str = telperion_materials::wgsl::CROWN_LIGHT;
-const EYE: &str = telperion_materials::wgsl::EYE;
 const PRELUDE: &str = include_str!("shaders/common.wgsl");
 const WIND: &str = include_str!("shaders/wind.wgsl");
 /// The limbs the Studio passes read and what each draws, in the including
@@ -99,7 +98,7 @@ pub(crate) fn foliage() -> String {
 pub(crate) fn foliage_variant(developing: bool) -> String {
     let stalk = include_str!("shaders/stalk.wgsl");
     let source = lit(&format!(
-        "{LEAF}\n{UNIT}\n{stalk}\n{LIMBS}\n{EYE}\n{}",
+        "{LEAF}\n{UNIT}\n{stalk}\n{LIMBS}\n{}",
         concat!(
             include_str!("shaders/ribbon.wgsl"),
             include_str!("shaders/forest_wind.wgsl"),

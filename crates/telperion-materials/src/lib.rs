@@ -19,8 +19,6 @@ pub mod wgsl {
     pub const SURFACE_MATH: &str = include_str!("shaders/material_math.wgsl");
     /// What a leaf and the wood take of the light in a crown; reads `SURFACE_MATH`.
     pub const CROWN_LIGHT: &str = include_str!("shaders/crown_light.wgsl");
-    /// A petal's eye, on its own.
-    pub const EYE: &str = include_str!("shaders/eye.wgsl");
     /// Wood adds the plate network and age field. Keep them out of unrelated shaders.
     pub const MATERIAL_MATH: &str = concat!(
         include_str!("shaders/material_math.wgsl"),
@@ -193,16 +191,12 @@ mod tests {
     #[test]
     fn the_three_js_light_is_the_canonical_maths() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        for (path, text) in [
-            (three::THREE_LIGHT_RELPATH, three::light_module().unwrap()),
-            (three::THREE_EYE_RELPATH, three::eye_module()),
-        ] {
-            let held = std::fs::read_to_string(root.join(path)).unwrap();
-            assert!(
-                held == text,
-                "{path} is not what its WGSL says: run `cargo run -p telperion-materials --features three --example emit_three`",
-            );
-        }
+        let held = std::fs::read_to_string(root.join(three::THREE_LIGHT_RELPATH)).unwrap();
+        assert!(
+            held == three::light_module().unwrap(),
+            "{} is not what its WGSL says: run `cargo run -p telperion-materials --features three --example emit_three`",
+            three::THREE_LIGHT_RELPATH
+        );
     }
 
     #[test]
