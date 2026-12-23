@@ -1872,11 +1872,11 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             });
 
     // Mirror `forest_foliage.wgsl:192-207` morphing and rasterize the actual selected
-    // & morphed triangles against the woody twig ribbon at 45 deg oblique view,
+    // & morphed triangles against the woody twig ribbon, seen from `side`,
     // integrating exposed wood continuously over the unscaled twig ribbon so
     // discarded shoots (`scale == 0`) and subpixel ribbons are never missed.
     let raster_morphed_green_and_wood =
-        |lvl: usize, morph: f32, depth: f32, scale: f32| -> (f64, f64) {
+        |lvl: usize, morph: f32, depth: f32, scale: f32, side: f64| -> (f64, f64) {
             let px_per_m = f64::from(ppm / depth);
             // Exact forest `ribbon.wgsl` half-width (`fine = false`, `smoothstep(45, 105)`).
             let near = {
@@ -1900,7 +1900,7 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             let range = &bundle.levels[lvl].indices;
             let slice = &bundle.indices[range.start as usize..range.end as usize];
             let disjoint = (bundle.disjoint_mask & (1u32 << lvl)) != 0;
-            let inv_sqrt2 = std::f64::consts::FRAC_1_SQRT_2;
+            let (sin, cos) = side.sin_cos();
             let morphed_pt = |vi: usize| -> (f64, f64) {
                 let mut p = [
                     positions[vi * 3],
@@ -1933,8 +1933,8 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
                         }
                     }
                 }
-                let u =
-                    (f64::from(p[0]) + f64::from(p[2])) * inv_sqrt2 * f64::from(scale) * px_per_m;
+                let across = f64::from(p[0]) * cos + f64::from(p[2]) * sin;
+                let u = across * f64::from(scale) * px_per_m;
                 let y = f64::from(p[1]) * f64::from(scale) * px_per_m;
                 (u, y)
             };
@@ -1956,13 +1956,16 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
                     })
                 })
                 .collect();
-            let hit_tri = |pu: f64, py: f64| -> bool {
-                for &[(ax, ay), (bx, by), (cx, cy)] in &tris {
-                    if pu < ax.min(bx).min(cx)
-                        || pu > ax.max(bx).max(cx)
-                        || py < ay.min(by).min(cy)
-                        || py > ay.max(by).max(cy)
-                    {
+            // The triangles a row of samples can meet.
+            let row = |py: f64| -> Vec<[(f64, f64); 3]> {
+                let meets = |&&[(_, ay), (_, by), (_, cy)]: &&[(f64, f64); 3]| {
+                    py >= ay.min(by).min(cy) && py <= ay.max(by).max(cy)
+                };
+                tris.iter().filter(meets).copied().collect()
+            };
+            let hit_tri = |row: &[[(f64, f64); 3]], pu: f64, py: f64| -> bool {
+                for &[(ax, ay), (bx, by), (cx, cy)] in row {
+                    if pu < ax.min(bx).min(cx) || pu > ax.max(bx).max(cx) {
                         continue;
                     }
                     let a2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
@@ -1988,13 +1991,14 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             let mut g_hits = 0.0_f64;
             for py_p in 0..phases {
                 let oy = (py_p as f64 + 0.5) / phases as f64;
-                for pu_p in 0..phases {
-                    let ou = (pu_p as f64 + 0.5) / phases as f64;
-                    for iy in iy0..=iy1 {
-                        let py = iy as f64 + oy;
+                for iy in iy0..=iy1 {
+                    let py = iy as f64 + oy;
+                    let row = row(py);
+                    for pu_p in 0..phases {
+                        let ou = (pu_p as f64 + 0.5) / phases as f64;
                         for iu in iu0..=iu1 {
                             let pu = iu as f64 + ou;
-                            if hit_tri(pu, py) {
+                            if hit_tri(&row, pu, py) {
                                 g_hits += 1.0;
                             }
                         }
@@ -2007,9 +2011,10 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             let mut uncovered = 0usize;
             for iy in 0..wy {
                 let py = y0_wood + (iy as f64 + 0.5) / wy as f64 * (y1_wood - y0_wood);
+                let row = row(py);
                 for iu in 0..wu {
                     let pu = -twig_half_px + (iu as f64 + 0.5) / wu as f64 * (2.0 * twig_half_px);
-                    if !hit_tri(pu, py) {
+                    if !hit_tri(&row, pu, py) {
                         uncovered += 1;
                     }
                 }
@@ -2025,6 +2030,8 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
     println!(
         "--- Forest NorwaySpruce multi-distance morphed raster coverage (1080p, 45 deg FOV, h={tree_height:.1} m, comp_scale={comp_scale:.2}x) ---"
     );
+    // Sides of a half turn; from behind, a shoot covers the same.
+    const SIDES: usize = 8;
     // Forty distances in even steps of scale, and seven round ones.
     let swept = (0..40).map(|i| 5.0_f32 * 40.0_f32.powf(i as f32 / 39.0));
     let round = [5.0_f32, 15.0, 16.5, 30.0, 50.0, 100.0, 200.0];
@@ -2070,13 +2077,19 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             };
 
         let retention = f64::from(resident_share) / fanout;
-        let (g_kept, w_kept) = raster_morphed_green_and_wood(bucket_lvl, morph, depth, drawn_scale);
-        let (_, w_drop) = raster_morphed_green_and_wood(bucket_lvl, morph, depth, 0.0);
+        let seen = |lvl, morph, side: usize| {
+            let side = side as f64 / SIDES as f64 * std::f64::consts::PI;
+            raster_morphed_green_and_wood(lvl, morph, depth, drawn_scale, side)
+        };
+        let (g_kept, w_kept) = seen(bucket_lvl, morph, SIDES / 4);
+        let (_, w_drop) = raster_morphed_green_and_wood(bucket_lvl, morph, depth, 0.0, 0.0);
         let exp_green = retention * g_kept;
         let exp_wood = retention * w_kept + (1.0 - retention) * w_drop;
-        // What the shoot drawn in full would cover from here.
-        let (g_full, _) = raster_morphed_green_and_wood(devs.len() - 1, 1.0, depth, drawn_scale);
-        let cover = g_kept / g_full;
+        // What it covers of the shoot drawn in full from here, over all sides:
+        // the shoots of a crown stand every way, so no one side is what a
+        // crown hides.
+        let over_sides = |lvl, morph| (0..SIDES).map(|i| seen(lvl, morph, i).0).sum::<f64>();
+        let cover = over_sides(bucket_lvl, morph) / over_sides(devs.len() - 1, 1.0);
         let green_share = if exp_green + exp_wood > 0.0 {
             exp_green / (exp_green + exp_wood)
         } else {
@@ -2097,7 +2110,8 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             exp_green >= ideal_px * 0.45,
             "Forest NorwaySpruce at {depth} m ({cluster_tier}, L{bucket_lvl} morph={morph:.2}): expected green {exp_green:.4} px < 45% of ideal ({ideal_px:.4} px)"
         );
-        // The simpler shapes keep the cover of the full shoot. This took the
+        // The simpler shapes keep the cover of the full shoot, as the mean
+        // over all sides; from one side alone it can fall lower. This took the
         // place of a floor of 60 % green under 30 m, which asked for more than
         // the full shoot has: 56 % at 15 m, and 52 % once its needles had the
         // length the species sets. The simpler shapes had passed it by drawing

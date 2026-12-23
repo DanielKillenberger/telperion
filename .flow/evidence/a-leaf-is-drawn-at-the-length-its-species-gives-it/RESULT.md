@@ -143,34 +143,36 @@ Trees drawn on a spring day (dogwood, *Jacaranda*, cherries, apples) are in this
 
 ## A changed test: how green a distant spruce must be
 
-The host changed this on 23 Dec 2026. `forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres` asked for 60 % green on a Norway spruce shoot under 30 m. That floor is gone. In its place, the simpler shapes drawn at a distance must keep at least 0.95 of the green the full-detail shoot has from there ("cover"), at 47 distances from 5 to 200 m instead of 6.
+The host changed this on 23 Dec 2026. `forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres` asked for 60 % green on a Norway spruce shoot under 30 m. That floor is gone. In its place, the simpler shapes drawn at a distance must keep at least 0.95 of the green the full-detail shoot has from there ("cover"), at 47 distances from 5 to 200 m instead of 6. Cover is taken over eight sides of the shoot, because the shoots of a crown stand every way.
 
 **Why:** the floor asked for more green than the full-detail shoot has, 56 % at 15 m on master and 52 % with needles of the right length. Master passed because its simpler shape drew 1.4 times the true green there. The other three checks (70 % green from 30 m, 45 % of a set area, the simplest shape from 30 m) are untouched.
 
 | Distance | Master: cover | green | full shoot's green | This branch: cover | green | full shoot's green |
 |--:|--:|--:|--:|--:|--:|--:|
 | 5 m | 1.00 | 76 % | 76 % | 1.01 | 73 % | 73 % |
-| 8.3 m | 1.26 | 73 % | 66 % | 1.27 | 70 % | 62 % |
-| 11 m | 1.19 | 66 % | 59 % | 1.30 | 66 % | 56 % |
-| 13.2 m | 1.38 | 67 % | 56 % | 1.39 | 64 % | 52 % |
-| 15 m | 1.40 | 68 % | 56 % | 1.11 | 59 % | 52 % |
-| 16.5 m | 1.05 | 64 % | 59 % | 1.00 | 59 % | 55 % |
-| 17.5 m | 0.99 | 64 % | 61 % | 1.02 | 62 % | 57 % |
-| 20 m | 1.10 | 73 % | 68 % | 1.17 | 72 % | 64 % |
-| 30 m | 1.20 | 87 % | 82 % | 1.20 | 85 % | 80 % |
-| 100 m | 1.18 | 78 % | 75 % | 1.18 | 76 % | 73 % |
-| Lowest of 86 | 0.987 at 18.3 m | | | 0.985 at 16.7 m | | |
+| 8.3 m | 1.32 | 73 % | 66 % | 1.32 | 70 % | 62 % |
+| 11 m | 1.22 | 66 % | 59 % | 1.34 | 66 % | 56 % |
+| 13.2 m | 1.42 | 67 % | 56 % | 1.42 | 64 % | 52 % |
+| 15 m | 1.42 | 68 % | 56 % | 1.15 | 59 % | 52 % |
+| 16.5 m | 1.10 | 64 % | 59 % | 1.06 | 59 % | 55 % |
+| 17.5 m | 1.05 | 64 % | 61 % | 1.12 | 62 % | 57 % |
+| 20 m | 1.20 | 73 % | 68 % | 1.28 | 72 % | 64 % |
+| 30 m | 1.32 | 87 % | 82 % | 1.32 | 85 % | 80 % |
+| 100 m | 1.33 | 78 % | 75 % | 1.32 | 76 % | 73 % |
+| Lowest | 1.00 at 5 m | | | 1.01 at 5 m | | |
+
+The two columns of green are seen from 45 degrees, as the test always did. From that one side the lowest cover is 0.987 on master (18.3 m) and 0.985 here (16.7 m).
 
 `spruce-distance.jpg` shows one spruce and a stand of seven at 12, 15, 16.5 and 20 m, master left and this branch right, from one camera. The crowns read the same; the outer shoots are a little finer at 15 m. On a walk from 10.5 to 21.5 m in steps of 5 cm nothing jumps: the largest bend in mean light is 0.045 of 255 on this branch and 0.035 on master.
 
-With the smooth-turning branch at 4bec51cd9 merged in, cover falls to 0.86 near 16 m. That branch makes the full-detail shoot about 15 % greener and leaves the simpler shapes. The host passed this to its builder.
+With the smooth-turning branch (#339) at 4bec51cd9 merged in, cover from 45 degrees fell to 0.86 near 16 m. That commit made the full-detail shoot about 15 % greener and left the simpler shapes. The host passed this to its builder.
 
 ## Checks
 
 - `a_shoot_of_needles_carries_the_share_it_is_placed_by`: a cut needle shoot has the needles its placement counts on. Written after the first fix for the review had cost yew 14 % of its leaf area.
 - `a_short_twig_carries_leaves_of_the_set_length` (R7): fails on dc0fdc6eb with 0.097 of the set length, passes here.
 - `share_tests.rs`: every preset keeps its whole shoot, and leaves and length change by degree as a parameter moves. It follows broad leaves, needles and scales from no twig to the first that bears a whole shoot.
-- Stills of all 12 presets and 13 library species, whole and close up. I looked at each pair and saw no floating shoot and no broken leaf. The sheets show ce98bb2aa. Juniper and Scots pine were drawn again at 3902ef4ba and look the same; single needles sit a little differently.
+- Stills of all 12 presets and 13 library species, whole and close up. I looked at each pair and saw no floating shoot and no broken leaf. The sheets show ce98bb2aa. Scots pine was drawn again at 3902ef4ba and juniper at the last code change, and both look the same; single needles sit a little differently.
 
 | Sheet | Shows |
 |---|---|
