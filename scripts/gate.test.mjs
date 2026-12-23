@@ -93,7 +93,8 @@ function commitChange(path) {
   git('commit', '-qm', `change ${path}`);
 }
 
-function gate(env = {}, ...args) {
+/** One command: everything but the drawing tests, or with `--device` those. */
+function half(env = {}, ...args) {
   rmSync(join(repo, 'calls.log'), { force: true });
   const run = spawnSync('python3', ['scripts/gate.py', '--base', 'HEAD', ...args], {
     cwd: repo,
@@ -111,6 +112,14 @@ function gate(env = {}, ...args) {
   });
   const log = existsSync(join(repo, 'calls.log')) ? readFileSync(join(repo, 'calls.log'), 'utf8') : '';
   return { ...run, log, ran: ran(log) };
+}
+
+/** The whole gate: both commands, the second only when nothing failed. */
+function gate(env = {}, ...args) {
+  const rest = half(env, ...args);
+  if (rest.status !== 0 && rest.status !== 2) return rest;
+  const device = half(env, '--device', ...args), both = key => rest[key] + device[key];
+  return { status: device.status, stdout: both('stdout'), stderr: both('stderr'), log: both('log'), ran: ran(both('log')) };
 }
 
 /** The suites a gate's calls ran, read from the commands, guards aside. */
@@ -251,13 +260,13 @@ describe('the gate reruns only what a change can affect', () => {
   it('leaves no green receipt behind a --full run that fails', () => {
     gate();
     expect(gate({ FAIL_ON: '-p telperion-wasm' }, '--full').status).toBe(1);
-    expect(gate().ran).toEqual(['rust-wasm', ...DEVICE]);
+    expect(gate().ran).toEqual(['rust-wasm']);
   });
 
   it('removes each receipt before a --full run that is interrupted', () => {
     gate();
     gate({ KILL_ON: '-p telperion-wasm' }, '--full');
-    expect(gate().ran).toEqual(expect.arrayContaining(['rust-wasm', 'rust-core', ...DEVICE]));
+    expect(gate().ran).toEqual(expect.arrayContaining(['rust-wasm', 'rust-core']));
   });
 
   it('writes no receipt for a package a cancelled run left part way', () => {
@@ -289,13 +298,13 @@ describe('the gate reruns only what a change can affect', () => {
   });
 
   it('runs the suites in one pool', () => {
-    const lines = gate({}, '--no-device').log.split('\n').filter(l => l.includes('nextest run'));
+    const lines = half({}).log.split('\n').filter(l => l.includes('nextest run'));
     expect(lines.length).toBe(1);
     expect(lines[0]).toMatch(/-p telperion-tune -p telperion-materials -p telperion-wasm -p telperion-export -p telperion-studio-export -p telperion-ffi -p telperion-core/);
   });
 
   it('runs the device tests in parts, each a card job of its own', () => {
-    const lines = gate({}, '--device').log.trim().split('\n');
+    const lines = half({}, '--device').log.trim().split('\n');
     const queue = lines.filter(l => l.startsWith('queued'));
     // The build and listing, the question whether a card answers, 12 render parts and the pictures.
     expect(queue).toEqual(['queued 6 --threads 4', 'queued 2 --card --threads 4',
@@ -304,36 +313,36 @@ describe('the gate reruns only what a change can affect', () => {
   });
 
   it('is not green on one half, names what did not run, and is green once both passed', () => {
-    const rest = gate({}, '--no-device');
+    const rest = half({});
     expect(rest.status).toBe(2);
     expect(rest.ran).toEqual(REST);
     expect(rest.stderr).toMatch(/did not run: rust-render-1-of-12, .*rust-render-12-of-12, rust-tune-pictures/);
     expect(rest.stdout).not.toContain('gate: green');
-    const device = gate({}, '--device');
+    const device = half({}, '--device');
     expect(device.status, device.stderr).toBe(0);
     expect(device.ran).toEqual(DEVICE);
     expect(device.stdout).toContain('gate: green');
   });
 
   it('is not green on the device half alone', () => {
-    const device = gate({}, '--device');
+    const device = half({}, '--device');
     expect(device.status).toBe(2);
     expect(device.stderr).toMatch(/did not run: rust-tune, rust-wasm, rust-core, node, package\n/);
   });
 
   it('is not green when the other half passed on another commit', () => {
-    gate({}, '--no-device');
+    half({});
     commitChange('crates/telperion-core/file');
-    expect(gate({}, '--device').status).toBe(2);
+    expect(half({}, '--device').status).toBe(2);
   });
 
   it('keeps the parts that passed and runs a failed one again', () => {
-    gate({}, '--no-device');
-    const failed = gate({ FAIL_ON: '--partition slice:3/' }, '--device');
+    half({});
+    const failed = half({ FAIL_ON: '--partition slice:3/' }, '--device');
     expect(failed.status).toBe(1);
     expect(failed.stderr).toMatch(/failed: rust-render-3-of-12\n/);
     expect(parts(failed)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-    const next = gate({}, '--device');
+    const next = half({}, '--device');
     expect(next.status, next.stderr).toBe(0);
     expect(parts(next)).toEqual([3]);
     expect(next.ran).toEqual(['render parts']);
@@ -349,7 +358,7 @@ describe('the gate reruns only what a change can affect', () => {
 
   it('keeps the other half its receipts when one half runs --full', () => {
     gate();
-    expect(gate({}, '--device', '--full').ran).toEqual(DEVICE);
+    expect(half({}, '--device', '--full').ran).toEqual(DEVICE);
     expect(gate().ran).toEqual([]);
   });
 

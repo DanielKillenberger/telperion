@@ -10,7 +10,7 @@ The local gate runs on a desk whose card several workers share. Today it either 
 
 ## Acceptance Criteria
 
-- **R1:** `gate.py --no-device` runs everything but the tests that draw, and takes no card.
+- **R1:** `gate.py` runs everything but the tests that draw, and takes no card.
 - **R2:** `gate.py --device` runs the tests that draw, in parts of a few minutes. Each part is a job of its own in the desk's queue and holds memory and card only while it runs.
 - **R3:** The gate is green only when both halves passed on the same commit. A part that did not run is named in the summary, and the gate is then not green.
 - **R4:** `[inferred]` On a machine where no card answers, the drawing tests would skip and pass. No part runs there, and all are named.
@@ -27,6 +27,7 @@ The local gate runs on a desk whose card several workers share. Today it either 
 
 - R1 to R3 and R6 were set by the chat that runs this work (23 Dec 2026). It asked for each part to take the card's lock. The queue that landed the same day (#334) forbids a job to take that lock itself, so each part is a `--card` job instead.
 - **Every test of the render crate counts as drawing,** though some do not: a list of the ones that draw would go stale unseen. The pictures of the tuning harness are the one other program that draws.
+- **No flag means the first half.** A command that ran both would sit in the queue with 8 GB while its parts wait for the card, and every document already names the plain command.
 - **A receipt per part** is what makes "the same commit" checkable: it carries the suite's key, which changes with any input of the suite.
 
 ## Open Questions

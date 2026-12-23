@@ -2,7 +2,7 @@
 """The local gate (fn-304): the workspace's tests under nextest's `gate`
 profile, inside its budgets, running only what a change can affect (fn-322).
 
-  telperion-heavy 8 --threads 4 -- python3 scripts/gate.py --no-device [--base <ref>] [--full]
+  telperion-heavy 8 --threads 4 -- python3 scripts/gate.py [--base <ref>] [--full]
   python3 scripts/gate.py --device [--base <ref>] [--full]
 
 Each of `scripts/ci-key.mjs`'s suites keeps a receipt under its key in
@@ -14,12 +14,11 @@ them again. After a failure the failed tests rerun first, through nextest's
 recording (`.config/nextest-user.toml`), and the suites only if those pass.
 
 The tests that open a graphics device run apart from the rest, in parts of a
-few minutes, each with a receipt of its own. `--device` runs them alone and
-queues each part for memory and the card itself, so it is started outside the
-queue and other jobs get the card between two parts. `--no-device` runs
-everything else; with neither flag both run, in that order. The gate is green
-only when every suite and every part has its receipt: whatever has none is
-named, and the exit code is then 2 when nothing failed. Without a card that
+few minutes, each with a receipt of its own. `--device` runs them, and only
+them, and queues each part for memory and the card itself: it is started
+outside the queue, and other jobs get the card between two parts. The gate is
+green only when every suite and every part has its receipt: whatever has none
+is named, and the exit code is then 2 when nothing failed. Without a card that
 answers no part runs, and all are named: their tests would skip.
 
 Budgets (host, fn-304 R4, ruled 2026-10-22): a test's own wall time is cut
@@ -62,7 +61,7 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUDGETS = ".config/gate-budgets.toml"
 # 1.25 x the declared median (AGENTS.md), rounded up to the minute.
-TOTAL = 1560
+TOTAL = 240
 
 
 NEXTEST = "0.9.145"
@@ -221,9 +220,9 @@ RUST = {
 PARTS = 12
 PICTURES = "package(telperion-tune) & binary(pictures)"
 DEVICE = {
-    **{f"rust-render-{n}-of-{PARTS}": ("rust-render", ["-p", "telperion-render", "--partition", f"slice:{n}/{PARTS}"])
+    **{f"rust-render-{n}-of-{PARTS}": ("rust-render", ["-E", "package(telperion-render)", "--partition", f"slice:{n}/{PARTS}"])
        for n in range(1, PARTS + 1)},
-    "rust-tune-pictures": ("rust-tune", ["-p", "telperion-tune", "-E", PICTURES]),
+    "rust-tune-pictures": ("rust-tune", ["-E", PICTURES]),
 }
 # The desk's queue (docs/heavy-queue.md). A device part waits in it for memory
 # and the card together, and holds both only while it runs.
@@ -428,16 +427,16 @@ def queued(argv: list[str], *asks: str) -> list[str]:
 
 def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str]:
     """Runs each part as a card job of its own; the parts that failed. Without
-    a card none runs: a device test skips there, and would pass undrawn."""
-    ask = [binary(), "nextest", "run", "--cargo-profile", "ci", "-p", "telperion-render",
-           "--run-ignored", "only", "-E", "test(=a_graphics_card_answers)"]
+    a card none runs: a device test skips there, and would pass undrawn. All
+    name the whole workspace, as the listing did, so none builds on the card."""
+    ask = nextest("run", "--run-ignored", "only", "-E", "test(=a_graphics_card_answers)")
     if subprocess.run(queued(ask, "2", "--card"), cwd=ROOT, env=recorded_env()).returncode != 0:
         print("gate: no graphics card answered, so no device part runs", file=sys.stderr)
         return []
     failed = []
     for part in parts:
-        run = [binary(), "nextest", "run", "--cargo-profile", "ci", "--profile", "gate", *DEVICE[part][1],
-               "--no-fail-fast", "--user-config-file", USER_CONFIG, "--tool-config-file", f"gate:{budgets}"]
+        run = nextest("run", *DEVICE[part][1], "--no-fail-fast", "--user-config-file", USER_CONFIG,
+                      "--tool-config-file", f"gate:{budgets}")
         if subprocess.run(queued(run, "7", "--card"), cwd=ROOT, env=recorded_env()).returncode == 0:
             write_receipt(part, keys[part])
         else:
@@ -459,9 +458,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="master")
     parser.add_argument("--full", action="store_true", help="ignore the receipts and run every suite")
-    half = parser.add_mutually_exclusive_group()
-    half.add_argument("--no-device", action="store_true", help="run everything but the device parts")
-    half.add_argument("--device", action="store_true", help="run the device parts alone")
+    parser.add_argument("--device", action="store_true", help="run the device parts, and only them")
     args = parser.parse_args()
     found = dirty()
     if found:
@@ -473,7 +470,7 @@ def main() -> int:
     keys |= {part: drawn[suite] for part, (suite, _) in DEVICE.items()}
     running = []
     for suite, key in keys.items():
-        if (args.no_device and suite in DEVICE) or (args.device and suite not in DEVICE):
+        if args.device != (suite in DEVICE):
             continue
         if args.full:
             # A run that fails must not leave an earlier green receipt behind it.
@@ -531,7 +528,7 @@ def main() -> int:
             failed.append("node")
         else:
             write_receipt("node", keys["node"])
-    if parts and not failed:
+    if parts:
         failed = run_device(parts, keys, timeouts(listed))
     without = [suite for suite, key in keys.items() if suite not in failed and not has_receipt(suite, key)]
     if without:
