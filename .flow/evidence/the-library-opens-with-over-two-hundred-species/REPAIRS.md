@@ -50,3 +50,36 @@ What was changed, by cause, and where the value comes from. `changes.json` has e
 | 186 | Mahogany | Round dome instead of a point |
 | 195 | Cacao | Pods only on trunk and limbs, none from this year's twigs |
 | 200 | Pomegranate | Red fleshy calyx, separate notched petals. The crinkle needs a row that does not exist |
+
+## Batch 4, 2026-12-23
+
+All looked at on the first seed and on seed +200.
+
+| # | Species | Now |
+|--:|---|---|
+| 5 | Heather | Leaves 4 mm instead of 19 mm; the bush is mostly flower spikes and green stems |
+| 29 | Staghorn sumac | Fewer, coarser shoots with the red cones at their ends |
+| 33 | Strawberry tree | Fewer fruits on longer stalks, redder bark that peels |
+| 45 | Blackberry | Five leaflets of even size. Prickles have no row |
+| 47 | Arabica coffee | Berries tight in the leaf axils |
+| 61 | Socotra dragon blood tree | Forks again and again before the tufts |
+| 62 | Socotra cucumber tree | A small drooping crown on top of the trunk |
+| 88 | Empress tree | Few stout shoots with the flowers at their ends |
+| 90 | Red frangipani | Few stout shoots with the flowers at their ends |
+| 89 | Horse chestnut | Rounder crown, fewer and larger flower candles on rising shoots |
+| 98 | Red oak | Toothed, deeper lobes. Bristles at the lobe tips have no row |
+| 111 | Small-leaved lime | Rounded leaf base, finely toothed, denser oval crown, hanging flowers in late June |
+| 119 | Quaking aspen | Rounder leaves, dark marks across the bark |
+| 122 | Black locust | Upright, open and irregular, about 10 m |
+| 133 | Moreton Bay fig | A broad dome |
+| 152 | Hinoki cypress | Dense flat fans of scales |
+| 153 | Sugi | Single awl needles spiralling round cord-like shoots; 27 m instead of 28 to 33 m |
+| 164 | Yew | Broad at the foot, needles in two flat ranks, smaller trunk base |
+| 166 | Wollemi pine | Long unbranched shoots with flat ranks of strap leaves |
+| 178 | Traveller's palm | Stout leaf stalks, ring scars, trunk 0.30 m. A crown of fronds cannot flower |
+| 182 | Kapok | Fewer, stouter shoots. Batch 3 had made the wood too large for the graphics card at seed +200 |
+| 193 | Blue gum | Leaf 15 cm, thick and pointed |
+
+Five of the sealed 30 changed as well.
+
+**Not reached.** 116 Shagbark hickory: the bark rows give strips but not the loose plates that stand off the trunk. 123 Ginkgo: every blade has a midrib with side veins, so veins that fan from the stalk are missing.
