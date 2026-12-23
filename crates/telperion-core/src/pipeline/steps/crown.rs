@@ -110,11 +110,11 @@ impl Fit {
         })
     }
 
+    /// The leaf's own normal turned with the piece and never flattened with
+    /// it: the light falls on the round needles, not on the group's outline.
     fn normal(&self, n: Vec3) -> Vec3 {
-        let turned = (0..3).fold(Vec3::ZERO, |at, k| {
-            at + self.to[k] * (self.own[k].dot(n) / self.by[k].max(1e-9))
-        });
-        turned.normalized()
+        let turned = |at, k: usize| at + self.to[k] * self.own[k].dot(n);
+        (0..3).fold(Vec3::ZERO, turned).normalized()
     }
 }
 
