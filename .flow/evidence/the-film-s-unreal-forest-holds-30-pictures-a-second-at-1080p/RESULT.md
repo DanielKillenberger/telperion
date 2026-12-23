@@ -1,0 +1,46 @@
+# The film's Unreal forest: what is measured so far
+
+All figures are from the owner's RTX 3080, native 1080p, on 23 Dec 2026, driver 620.85.02, with a
+private copy of the film's project. The card stood at 0 to 3 % in the last two seconds before each
+run. Other builds shared the processor, so the machine's load is given.
+
+## Flowers (R1, R2, R4)
+
+Every cherry flower carried the reach of the smallest bud's stalk: a bounding radius of 22.9 m on a
+flower of 2.4 cm. The renderer picks the detail step from that size, so all 68,780 flowers were
+always drawn with 698 triangles.
+
+- A flower's bounds now follow its own stalk (box radius 12.6 cm).
+- Each coarser step is grown to the finest step's mean silhouette. The 26-triangle step covered 79 %
+  of it before.
+
+One frame held still, "before" being the same build with the finest step forced:
+
+| Frame | Distance | Load | Before | After | Flowers hidden |
+|---|---|---|---|---|---|
+| f340 | 28.8 m | 2 | 71.1 ms | 42.5 ms | 39.0 ms |
+| f965 | 12.5 m | 25 | 69.2 ms | 42.9 ms | 38.0 ms |
+
+`flowers-before-after.jpg` shows both frames at native pixels, before on the left.
+
+## Year swaps (R3)
+
+The film asks for the next year as soon as the last one is shown. The cherry's last years take longer
+to build than the 200 ms between two swaps, so the swap waited. With `GrowthYearsAhead` at 4 the next
+year starts as soon as the last one is built. f0 to f240 of the moving take:
+
+| Years ahead | Load | Swaps that waited | Longest wait | Longest frame with a swap |
+|---|---|---|---|---|
+| 1, as today | 15 | 5 of 72 | 125 ms | 147 ms |
+| 4 | 7 | 0 of 72 | 0 ms | 41 ms |
+| 4 | 10 | 0 of 72 | 0 ms | 41 ms |
+| 4 | 116 | 1 of 72 | 126 ms | 147 ms |
+
+The film needs `film-years-ahead.patch` for this. It also fixes how far back a year reads its
+neighbours' crowns, or the cherry would grow differently from run to run.
+
+## Not met yet
+
+- R2: f0 to f240 has 47 to 51 % of frames within 33.3 ms. The two slow shots are at 42 to 43 ms.
+- f60 takes 123 to 172 ms in every run, without a swap. Its cause is not known yet.
+- R5, and the look at the moving take that R4 asks for, are open.
