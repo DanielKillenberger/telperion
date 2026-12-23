@@ -85,3 +85,20 @@ cost about 40 minutes to find.
 
 What would remove it: done in this change. The copies carry the time of the copy, so all of them compile;
 27 of 28 already did.
+
+## 2026-12-23 21:10, waiting for a machine without other jobs
+
+One comparison of the film's forest needs three runs of two minutes, in turns. Between 20:31 and 21:30
+other builds' gates ran without a break, two or three at once, so each run waited 10 to 30 minutes for
+quiet and then went ahead without it. It cost about an hour for two runs.
+
+What would remove it: a turn on the whole machine in the heavy queue, for a few minutes, as there is one
+for the card.
+
+## 2026-12-23 21:30, a timing of the library I had just replaced
+
+My script put the plugin into the copy of the film but took the Rust library as it last lay in
+`target/release`. The first run after the change to the core therefore measured the old wood. The
+triangle counts beside the timing showed it. It cost 20 minutes.
+
+What would remove it: done, the script builds the library first.
