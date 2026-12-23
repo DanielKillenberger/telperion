@@ -112,7 +112,7 @@ fn every_flowers_stalks_reach_the_wood_its_petals_do_not() {
             view.assume_init()
         };
         assert_eq!(params.rachis_m, rachis);
-        assert!(params.pedicel_m > 0. && params.radius_m > 0. && params.shoot_rgb[0] > 0.);
+        assert!(params.pedicel_m > 0. && params.radius_m > 0. && params.stalk_rgb[0] > 0.);
         let count = view.organ_count as usize;
         assert!(count > 40, "{name}: {count} organs");
         let seats = unsafe { std::slice::from_raw_parts(view.seats.cast::<[f32; 4]>(), count) };

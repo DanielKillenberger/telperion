@@ -57,6 +57,8 @@ Every limb found with no foliage left was itself a severed stub. After ten years
 
 - `what_a_cut_leaves_bends_and_stays_on` cuts the cherry, the oak and the spruce at 0.6 of their height, pushes up to 24 cut boughs and 24 cut twigs on each, and then blows a strong wind. The median turn is 5 to 11 degrees. No joint opens by 1 mm, and no foot stands outside the wood that bears it.
 - Studio, Yoshino at 26 years cut above 3.0 m, then a cut bough pushed: `cut-bough-pushed.jpg` shows it at rest, under the brush and six seconds after. No page error.
+- Local tests on `5a1ee4142`: all 982 tests outside the render crate pass, `eval_diff_and_sweep_draw_what_they_are_asked_for` only on a second run, since the first ran out of time on a cold shader cache. Of the render crate's 583 tests, 579 pass. `lobe_shade`, `petal_white`, `prefix_lod` and `thinning` fail with the figures the bark spec recorded before this merge. The 790 TypeScript tests, the package check and the core without geometry pass.
+- Flower stalks (#322) merged after that without a conflict. The guards, the pins, the cut, wind and bloom tests, the C++ harness and the Studio export were run again on the result.
 - A cut writes a new run flag in the mesh wire and a new end in the packed one, so TMW1 is now version 12 and TPK1 version 10.
 
 ## Limits
