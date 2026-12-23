@@ -560,7 +560,9 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let vol_ambient = mix(1.0, mix(0.48, 1.0, vol_t), vol_strength);
     let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);
-    let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y);
+    // A petal returns its own colour, not a leaf's green.
+    let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y,
+        select(LEAF_TISSUE, u.leaf_front.rgb, flower));
     let light = leaf_light(sky_mean * vol_ambient, u.ground_colour.rgb,
         bounce_tint, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
     let sky_ibl = ibl_diffuse(lit);
@@ -594,7 +596,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     }
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
-    let diffuse = leaf_fill(sky_mean * vol_ambient, u.sun.rgb * max(sun.y, 0.0),
+    let diffuse = leaf_fill(sky_mean * vol_ambient, own, u.sun.rgb * max(sun.y, 0.0),
         u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
