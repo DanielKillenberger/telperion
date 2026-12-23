@@ -9,6 +9,7 @@ use telperion_core::{
     colliders,
     foliage::{withered, BloomParams, Element, Instances},
     material::MaterialParams,
+    math::Vec3,
     mesh::TreeMesh,
     motion::{MotionHierarchy, MotionRig},
     surface::{Bounds, Curve, SurfaceMesh},
@@ -151,7 +152,7 @@ pub struct TelperionFoliageAttributesView {
 
 pub(crate) struct OwnedElement {
     positions: Vec<f32>,
-    normals: Vec<f32>,
+    pub(crate) normals: Vec<f32>,
     uvs: Vec<f32>,
     indices: Vec<u32>,
     levels: Vec<TelperionElementLod>,
@@ -167,7 +168,7 @@ pub(crate) fn ptr_or_null<T>(v: &[T]) -> *const T {
 }
 
 impl OwnedElement {
-    fn from_element(elem: &Element) -> Self {
+    pub(crate) fn from_element(elem: &Element) -> Self {
         let vcount = elem.positions.len();
         let mut positions = Vec::with_capacity(vcount * 3);
         for p in &elem.positions {
@@ -208,13 +209,20 @@ impl OwnedElement {
                 }
             }
         }
+        // A coarser blade's edges turn out as far as the finest faces do.
+        let turns = telperion_materials::frame::turns(
+            &elem.positions,
+            &elem.coords,
+            &elem.indices,
+            &elem.level_indices,
+        );
         let mut normals = vec![0.0f32; vcount * 3];
-        for (src, dst) in normals_f64.chunks_exact(3).zip(normals.chunks_exact_mut(3)) {
-            let len = (src[0] * src[0] + src[1] * src[1] + src[2] * src[2]).sqrt();
-            if len > 1e-12 {
-                dst[0] = (src[0] / len) as f32;
-                dst[1] = (src[1] / len) as f32;
-                dst[2] = (src[2] / len) as f32;
+        let each = normals_f64.as_chunks::<3>().0.iter().zip(turns);
+        for ((src, turn), dst) in each.zip(normals.chunks_exact_mut(3)) {
+            let face = Vec3::new(src[0], src[1], src[2]);
+            if face.length() > 1e-12 {
+                let n = (face.normalized() + turn).normalized();
+                dst.copy_from_slice(&[n.x as f32, n.y as f32, n.z as f32]);
             } else {
                 dst[0] = 0.0;
                 dst[1] = 0.0;
@@ -437,7 +445,7 @@ impl TelperionMesh {
         };
 
         let element = &built.foliage.element;
-        let (leaf_frames, leaf_pivots) = telperion_materials::frame::frames_and_pivots(
+        let sheets = telperion_materials::frame::sheets(
             &element.positions,
             &element.coords,
             &element.indices,
@@ -606,8 +614,7 @@ impl TelperionMesh {
         let bark_crevice_darken =
             (mat.fissure_strength.max(mat.cavity_strength) as f32).clamp(0.0, 1.0);
         let bark_crest_lighten = (mat.crest_strength as f32).clamp(0.0, 1.0);
-        let bark_moss_strength =
-            (mat.orientation_strength.max(mat.lichen_strength) as f32).clamp(0.0, 1.0);
+        let bark_moss_strength = mat.bark_moss as f32;
         let bark_grain_strength = (mat.bark_grain_strength as f32)
             .clamp(0.0, 1.0)
             .max(if has_relief { 0.18 } else { 0.10 });
@@ -649,8 +656,8 @@ impl TelperionMesh {
             wood_indices: primary_wood.indices,
             wood_coarse,
             leaf_element,
-            leaf_frames,
-            leaf_pivots,
+            leaf_frames: sheets.frames,
+            leaf_pivots: sheets.pivots,
             organ_element,
             foliage_instances,
             foliage_sky_visibility,

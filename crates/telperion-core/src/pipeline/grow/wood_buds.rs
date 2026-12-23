@@ -29,10 +29,11 @@ impl Buds {
         self.lateral > 0. || self.old > 0.
     }
 
-    /// One bud's share, `years` old on wood `r` thick.
-    fn share(self, r: f64, years: f64) -> f64 {
+    /// One bud's share, `years` old on wood `r` thick. A young shoot forms
+    /// flower buds by the light it has, `lit`; an old limb by the tree's.
+    pub(super) fn share(self, r: f64, years: f64, lit: f64) -> f64 {
         let old = r.powi(2) / (r.powi(2) + BARK.powi(2));
-        self.lateral * (1. - old) + self.old * years / (years + 3.) * old
+        self.lateral * lit * (1. - old) + self.old * years / (years + 3.) * old
     }
 }
 
@@ -43,6 +44,8 @@ pub(super) struct Stock<'a> {
     pub(super) tip: &'a [u32],
     /// The ground under each node.
     pub(super) lifts: &'a [f64],
+    /// How readily the light on each node's shoot lets it flower.
+    pub(super) lit: &'a [f64],
     pub(super) age: u32,
     /// World metres from one bud to the next on a new shoot.
     pub(super) spacing: f64,
@@ -147,7 +150,8 @@ fn on_limbs(tree: &mut Tree, stock: &Stock, buds: Buds) -> Result<()> {
                 continue;
             }
             let kept = (s.dormant_buds - j as f64).min(1.);
-            let share = kept * buds.share(bud.radius, years);
+            let lit = stock.lit.get(node).copied().unwrap_or(1.);
+            let share = kept * buds.share(bud.radius, years, lit);
             recruit(tree, bud, key, share)?;
         }
     }
@@ -177,7 +181,7 @@ fn on_twigs(tree: &mut Tree, stock: &Stock, lateral: f64) -> Result<()> {
             let key = child(family, next);
             if let Some(bud) = seat(tree, node, at, roll + next as f64 * stock.turn) {
                 if bud.seat.y > stock.lifts.get(node).copied().unwrap_or_default() {
-                    recruit(tree, bud, key, buds.share(bud.radius, 1.))?;
+                    recruit(tree, bud, key, buds.share(bud.radius, 1., stock.lit[node]))?;
                 }
             }
             next += 1;

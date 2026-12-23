@@ -105,6 +105,7 @@ fn foliage(
     @location(2) template_uv: vec2f,
     @location(3) sheet: vec4f,
     @location(4) pivot: vec4f,
+    @location(5) face: vec3f,
 ) -> Caster {
     let id = instance * u32(light.caster.x);
     let base = id * LEAF_WORDS;
@@ -121,6 +122,7 @@ fn foliage(
     let p = caster_position(
         position,
         normal,
+        face,
         coord,
         sheet,
         pivot,

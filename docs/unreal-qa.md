@@ -8,7 +8,7 @@ Native FFI tests (`ffi_smoke.cpp`) and `RunUAT.sh BuildPlugin` prove ABI math an
 
 - Unreal Engine 5.9 installed at `/home/daniel/UnrealEngine/UE_5.9` (override with `UE_ROOT=...`).
 - **Headless / Offscreen Only:** Every Unreal Engine run uses `-AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound` so no desktop window ever opens or steals focus.
-- **GPU Serialization:** All Vulkan runs execute under `flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~` so UE 5.9 safely shares the GPU with concurrent `telperion-render` jobs.
+- **GPU Serialization:** Run the harness as `telperion-heavy 8 --card -- scripts/ue-visual-qa.sh ...` ([heavy-queue.md](heavy-queue.md)): it waits for memory and the card together, and ends after 10 minutes unless `--minutes N` (at most 30) asks for more. It compiles with the card held, so build the FFI library first and pass `--skip-cargo`. Alone, the script takes `/tmp/telperion-gpu.lock` itself for its Vulkan runs. Both set `VK_LOADER_LAYERS_DISABLE=~implicit~`.
 - **Zero Sandbox Mutation:** The harness builds inside ephemeral `/tmp/telperion-ue-qa-project/` and writes captures to `/tmp/telperion-gallery/ue-visual-qa/` — it never touches user projects (e.g. `~/Projects/TelperionUE5Demo`) or repo-tracked files during QA runs.
 - **Rebuild Copied Projects Before Running:** A copied Unreal project must be rebuilt before it runs; its compiled module embeds the first project's absolute library path (`libtelperion_ffi.so` / plugin path) and otherwise loads the plugin twice.
 
@@ -17,14 +17,14 @@ Native FFI tests (`ffi_smoke.cpp`) and `RunUAT.sh BuildPlugin` prove ABI math an
 ### Run Full Offscreen Visual QA (Capture + Pixel Verification)
 
 ```bash
-scripts/ue-visual-qa.sh
+telperion-heavy 8 --card -- scripts/ue-visual-qa.sh
 ```
 
 What this does:
 1. Builds release `libtelperion_ffi.so` (`cargo build --release -p telperion-ffi`; pass `--skip-cargo` if already current).
 2. Stages `plugins/unreal/Telperion/` and the `TelperionVisualQA` commandlet (`scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp`) into `/tmp/telperion-ue-qa-project/`.
 3. Compiles `TelperionVisualQAEditor Linux Development` against UE 5.9.
-4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan under `flock /tmp/telperion-gpu.lock`, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check and an Age-20 `japanese-maple` pass verifying crisp 1024² SDF `BLEND_Masked` 7-ray palmate leaves, smooth maple bark, and shadows).
+4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan with the card to itself, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check and an Age-20 `japanese-maple` pass verifying crisp 1024² SDF `BLEND_Masked` 7-ray palmate leaves, smooth maple bark, and shadows).
 5. Captures 14 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
 6. Runs the pure-stdlib Python verifier `scripts/check-ue-visual-qa.py`, exiting non-zero if any gate fails.
 
@@ -38,6 +38,8 @@ scripts/ue-visual-qa.sh --recook-defaults
 
 This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, `M_TelperionDefaultFoliageRt`, and `T_TelperionIdentityLimbPose` on UE 5.9 (zero static bitmap textures), fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
 
+Forgetting it leaves Unreal's leaves in the engine's plain material. `cargo test -p telperion-ffi --test cooked_materials`, which CI runs, fails when a cooked material calls a function of the `.ush` files that is gone or takes another number of arguments. It does not see a changed argument type or formula.
+
 ### Count what the plugin draws
 
 ```bash
@@ -47,7 +49,10 @@ scripts/ue-visual-qa.sh --tree-checks --only=Years          # one of the checks 
 ```
 
 Some faults are easier to count than to see. This run (`ue_visual_qa/TelperionTreeChecksCommandlet.cpp`)
-prints one `CHECK pass` or `CHECK FAIL` line per question and exits non-zero on a failure. What the
+prints one `CHECK pass` or `CHECK FAIL` line per question and exits non-zero on a failure. Run by
+itself, each check takes its own turn on the graphics card, of ten minutes at most. Under `telperion-heavy --card`
+compiling and all checks share that job's time, so ask for `--minutes 30` or run one check at a time. A check that is
+cut off has failed. What the
 machine cannot check, such as the ray-traced shadow without ray tracing, is a `CHECK SKIP` and is
 counted apart:
 
@@ -56,7 +61,7 @@ counted apart:
 | `Blossoms` | Does every flower reach the drawn wood through its stalk, within 2 mm, at every flower level? The petals alone must fail the same audit. |
 | `Autumn` | Does the shedding rule, run on the GPU with what the component gave the material, leave as many leaves standing at each autumn phase as the core counts, and does the crown's ray-traced shadow follow? The rule runs in a compute shader of its own (`TelperionShedTest.usf`), not in the material. |
 | `Picture` | Does the default foliage material itself draw that? Every leaf of the tree is laid in a cell of its own on a sheet and photographed at each autumn phase: a leaf must be seen until its clock and never after. |
-| `Levels` | Does the leaf mesh carry every level the core gives it? |
+| `Levels` | Does the leaf mesh carry every level the core gives it, and do the flowers' bounds hold every stalk without the smallest bud changing the detail of the others? |
 | `Pose` | Does a motion vector start at last frame's pose, also over a still frame, two uploads in one frame, a crowd of colliders that widens the textures, and a year swap? |
 | `Years` | Is a year built on a worker the same tree as one built at once, whatever happens to the component meanwhile? |
 
@@ -130,7 +135,7 @@ for id in oregon-white-oak japanese-maple silver-birch norway-spruce; do
   if [[ $id == japanese-maple ]]; then age=20; mode=--leaf-tip; fi
   scripts/ue-visual-qa.sh --skip-cargo "$mode" --preset="$id" --age="$age" --out="$gallery/ue/$id" || break
 done
-flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~ \
+telperion-heavy 8 --card -- env VK_LOADER_LAYERS_DISABLE=~implicit~ \
   cargo run --profile ci -p telperion-render --example leaf_optics -- "$gallery"
 ```
 

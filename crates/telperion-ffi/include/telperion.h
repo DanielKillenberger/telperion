@@ -129,7 +129,8 @@ typedef struct TelperionProceduralPbrInfo {
     float bark_roughness_max;      /* [0, 1] maximum micro-roughness (matte fissures) */
     float bark_crevice_darken;     /* [0, 1] furrow crevice darkening & AO depth */
     float bark_crest_lighten;      /* [0, 1] ridge crest highlight intensity */
-    float bark_moss_strength;      /* [0, 1] lower-bole / damp orientation weathering & lichen */
+    float bark_moss_strength;      /* [0, 1] /material/barkMoss: 0 none, 0.5 a light green foot (default), 1 a thick cover.
+                                    * Before 1.0: the larger of the orientation and lichen strengths. */
     float bark_grain_strength;     /* [0, 1] fine fibrous cork micro-grain relief */
 
     /* Continuous procedural foliage PBR parameters (zero species switches). */
@@ -400,7 +401,7 @@ typedef struct TelperionFractureEvent {
 uint32_t telperion_abi_version(void);
 const char* telperion_last_error(void);
 
-/* ---- Presets & 460-float parameter space ---- */
+/* ---- Presets & 462-float parameter space ---- */
 uint32_t telperion_param_count(void);
 uint32_t telperion_preset_count(void);
 TelperionStatus telperion_preset_info(uint32_t index, TelperionPresetInfo* out_info);

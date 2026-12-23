@@ -80,6 +80,18 @@ pub fn element(params: ElementParams) -> Result<Element> {
     foliage::build_element(params)
 }
 
+/// The leaf element the grower itself makes, before the steps between its
+/// levels (`foliage/steps.rs`).
+#[cfg(test)]
+pub(crate) fn own_element(family: &Family) -> Element {
+    let Grown { mut tree, inputs } = grow(family).unwrap();
+    super::clothe(&mut tree, &inputs, Request::drawn()).unwrap();
+    let (raw, _) = planned(&inputs).unwrap();
+    super::stage::leaf_element(&tree, &inputs.plan, raw)
+        .unwrap()
+        .0
+}
+
 impl Grown {
     /// Stage 3's descriptors, in the order their errors answer: the leaf
     /// bases hung on the stems, then `planned`'s, then the reach the box
@@ -93,7 +105,7 @@ impl Grown {
         Ok(Expansion {
             tree,
             inputs,
-            element,
+            element: super::foliage::complete(element),
             twig,
             reference,
         })

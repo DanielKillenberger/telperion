@@ -966,6 +966,18 @@ crate::catalogue::rows! {
             dial: bounded("material_lichen_strength", "how far a patch covers the bark with its \
                 colour", [0.15, 0.3]),
         },
+        /// How readily moss grows on this bark where the plant lives: 0 is none
+        /// (a dry, sunny site, or bark that sheds), 0.5 a light green foot, 1 a
+        /// thick cover (a damp, shaded site). A family that does not state it
+        /// has 0.5. Moss keeps to the lower trunk and thickens on its shaded
+        /// side, on upward faces and in the valleys between roots.
+        pub bark_moss: f64 = "barkMoss" "-" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 464,
+            check: input(Site::Material, 138, "bark moss"),
+            applies: "`barkRoughness` zero",
+            dial: bounded("material_bark_moss", "how readily moss grows on this bark where the \
+                plant lives", [0.15, 0.3]),
+        },
         /// Rows of lenticel dashes per metre along the wood.
         pub lenticel_density: f64 = "lenticelDensity" "-" Bounds::closed(0.0, 400.0) => [Draw] {
             wire: 155,
@@ -1305,6 +1317,8 @@ impl Default for MaterialParams {
             lichen_green: 0.0,
             lichen_blue: 0.0,
             lichen_strength: 0.0,
+            // The light green foot every bark had before the row.
+            bark_moss: 0.5,
             lenticel_density: 0.0,
             lenticel_length: 0.0,
             lenticel_strength: 0.0,

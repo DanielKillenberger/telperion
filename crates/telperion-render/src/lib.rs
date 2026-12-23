@@ -8,6 +8,8 @@
 mod buffer;
 mod camera;
 mod card;
+#[doc(hidden)] // the ladder a flower is drawn by, for the tests that force a level
+pub use card::carded;
 mod carving;
 pub use carving::{TrunkCarving, CARVING_SIDE, MAX_CARVINGS};
 mod collider_overlay;
@@ -159,7 +161,6 @@ pub struct Timed<'a> {
 /// A device with the room built on it, holding at most one tree.
 pub struct Renderer {
     lod: crate::inspect::LodCamera,
-    gpu: Gpu,
     scene: scene::Scene,
     shadow: shadow::Shadow,
     atlas: material_atlas::MaterialAtlas,
@@ -211,6 +212,9 @@ pub struct Renderer {
     /// Studio's scene guides, while its editor has something to show.
     #[cfg(target_arch = "wasm32")]
     guides: Option<guides::Guides>,
+    /// Declared last: what is above holds the device too, and the device's
+    /// last hold is the one that closes it in turn (`device::Closing`).
+    gpu: Gpu,
 }
 
 enum Layer<'a> {
@@ -561,7 +565,9 @@ impl Renderer {
     /// The organ mask (fn-217 M0), an instrument for measuring coverage:
     /// in the clay view the flowers draw white and every other surface and
     /// the room black, unlit, so a still's resolved mean is the share of the
-    /// frame the florets cover as the frame draws them. Off by default.
+    /// frame the florets cover as the frame draws them. In every other view
+    /// leaves and flowers alike draw one flat grey where they would be lit,
+    /// deformed and cut as they are there. Off by default.
     pub fn set_organ_mask(&mut self, on: bool) {
         self.scene.set_mask(on);
     }

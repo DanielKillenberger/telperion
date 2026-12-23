@@ -5,9 +5,16 @@ fn exact(instances: &Instances, element: &Element) -> Result<Option<Bounds>> {
     instances.validate()?;
     element.validate()?;
     let mut out: Option<Bounds> = None;
+    // Every corner some level draws, all of them on an element of none.
+    let each = element.levels.iter().flat_map(|l| l.indices.clone());
+    let mut drawn: Vec<u32> = each.map(|i| element.level_indices[i as usize]).collect();
+    drawn.extend(&element.indices);
+    if drawn.is_empty() {
+        drawn.extend(0..element.positions.len() as u32);
+    }
     for m in instances.matrices() {
-        for vertex in &element.positions {
-            let p = transform_point(&m, *vertex);
+        for &vertex in &drawn {
+            let p = transform_point(&m, element.positions[vertex as usize]);
             if !p.is_finite() || [p.x, p.y, p.z].iter().any(|v| !(*v as f32).is_finite()) {
                 return Err(Error::ResourceLimit("foliage bounds overflow"));
             }
@@ -186,4 +193,28 @@ fn stalks_reach_from_each_origin_and_none_without_length() {
         }
         assert_eq!(bits(instances.bounds(&e).unwrap()), bits(Some(want)));
     }
+}
+
+/// A level between the card and the finest may stand outside both.
+#[test]
+fn bounds_hold_every_level() {
+    let p = |x| [Vec3::ZERO, Vec3::Y, Vec3::new(x, 0., 0.)];
+    let level = |k: u32, deviation| Level {
+        indices: 3 * k..3 * k + 3,
+        deviation,
+    };
+    let element = Element {
+        positions: [p(1.), p(2.), p(1.)].concat(),
+        indices: vec![6, 7, 8],
+        level_indices: (0..9).collect(),
+        levels: vec![level(0, 0.2), level(1, 0.1), level(2, 0.)],
+        ..Element::default()
+    };
+    let mut instances = Instances::new(Reference::default());
+    let still = [
+        1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+    ];
+    instances.push(&still);
+    let bounds = instances.bounds(&element).unwrap().unwrap();
+    assert!((bounds.max.x - 2.).abs() < 1e-3, "{bounds:?}");
 }

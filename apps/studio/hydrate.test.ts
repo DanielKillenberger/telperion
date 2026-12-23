@@ -88,6 +88,14 @@ describe("hydrate", () => {
     expect(hydrate(older).material.stalkShare).toBeNull();
   });
 
+  it("keeps the moss an older family's bark was drawn with, and a stated value", () => {
+    const older = structuredClone(family);
+    Reflect.deleteProperty(older.material, "barkMoss");
+    expect(hydrate(older).material.barkMoss).toBe(0.5);
+    older.material.barkMoss = 0;
+    expect(hydrate(older).material.barkMoss).toBe(0);
+  });
+
   // Families as the Library stored them on 19 Dec 2026, revision 50684d316464c391.
   // A new row that hydrate has no answer for fails here as "Missing /its/path".
   it.each(Object.entries(saved))("opens %s as it was stored in an earlier release", (_, stored) => {

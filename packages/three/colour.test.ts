@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { hueShift, instanceColours, vary } from "./colour";
+import { presetById } from "telperion";
+import { hueShift, instanceColours, vary, woodColours } from "./colour";
+import { applied } from "./light";
 
 /* The draws `common.wgsl`'s `vary` makes for these placements, computed
  * apart from this module with Python's unbounded integers masked to 32 bits. */
@@ -58,4 +60,17 @@ describe("instanceColours", () => {
     expect(Math.max(...colours)).toBeLessThanOrEqual(1);
     expect(Math.min(...colours)).toBeGreaterThanOrEqual(0);
   });
+});
+
+it("turns bark toward its mature colour and then its shoot by each vertex's two ages", () => {
+  const colours = woodColours(new Uint8Array([0, 0, 255, 0, 255, 255, 51, 0]), [0, 0.2, 1], [1, 0.4, 0], [0.5, 0.6, 2]);
+  expect([...colours].map(c => c / 65535)).toEqual([0, 0.2, 1, 1, 0.4, 0, 0.5, 0.6, 1, 0.2, 0.24, 0.8].map(c => expect.closeTo(c, 4)));
+});
+
+it("reads a legendary family's own colours, and a natural one's as they are", () => {
+  const legend = presetById("telperion"), oak = presetById("oregon-white-oak");
+  expect(applied(legend).leafBackRed).toBe(legend.supernatural.material.leafBackRed);
+  expect(applied(legend).barkRed).toBe(legend.material.barkRed);
+  expect(applied({ ...legend, supernatural: { ...legend.supernatural, enabled: false } })).toBe(legend.material);
+  expect(applied(oak)).toBe(oak.material);
 });

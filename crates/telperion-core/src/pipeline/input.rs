@@ -14,7 +14,7 @@ use crate::{
     pipeline::bias::SupernaturalParams,
     pipeline::foliage::{BloomParams, CanopyParams, ElementParams, TwigPlacement},
     pipeline::grow::GrowthTraits,
-    pipeline::surface::SurfaceParams,
+    pipeline::surface::{BarkAges, SurfaceParams},
     pipeline::twigs::TwigParams,
     presets::Family,
     supernatural::Supernatural,
@@ -156,6 +156,7 @@ pub(crate) struct SurfaceInput {
     pub(crate) height: f64,
     pub(crate) params: SurfaceParams,
     pub(crate) extra: SurfaceExtra,
+    pub(crate) ages: BarkAges,
 }
 
 /// Placement: the rows an executor places leaves by.
@@ -182,26 +183,7 @@ impl Inputs {
         let m = family.drawn_material();
         let base = tree.nodes.first().map_or(0.0, |n| n.radius);
         let base_y = tree.nodes.first().map_or(0.0, |n| n.position.y);
-        let r_age = if m.mature_radius > 0.0 {
-            crate::math::smoothstep(m.mature_radius, m.mature_radius + m.mature_span, base)
-        } else {
-            0.0
-        };
-        let mature = if m.upper_bark_height > 0.0 {
-            let h_age = 1.0
-                - crate::math::smoothstep(
-                    m.upper_bark_height,
-                    m.upper_bark_height + m.upper_bark_span,
-                    base_y,
-                );
-            if m.mature_radius > 0.0 {
-                r_age * h_age
-            } else {
-                h_age
-            }
-        } else {
-            r_age
-        };
+        let mature = BarkAges::of(&m).mature(base, base_y);
         let furrow = m.furrow_strength + mature * (m.mature_furrow_strength - m.furrow_strength);
         let surface = family.surface;
         let wood = family.traits.to_traits().branch_activity();
@@ -256,13 +238,18 @@ impl Inputs {
         let family = &*applied;
         let skeleton = &family.skeleton;
         let twigs = skeleton.twigs.resolved();
+        // The join drawn, so no later stage asks again whether it is dormant.
+        let canopy = crate::pipeline::foliage::CanopyParams {
+            leaflet_join: crate::pipeline::foliage::joined::share(&family.canopy, &family.element),
+            ..family.canopy
+        };
         #[cfg(not(feature = "geometry"))]
         let _ = (min_sides, bark_relief);
         Self {
             plan: PlanInput {
                 element: family.element,
                 envelope,
-                canopy: family.canopy,
+                canopy,
                 surface,
                 furrow_depth,
                 seed: skeleton.seed,
@@ -272,7 +259,7 @@ impl Inputs {
                 twig: twigs.map(|twigs| placement(&twigs)),
                 #[cfg(feature = "geometry")]
                 reach: twigs.map(|twigs| {
-                    let (radii, canopy) = (family.radii, family.canopy);
+                    let radii = family.radii;
                     Reach::from_params_with_furrow(
                         envelope,
                         &twigs,
@@ -295,12 +282,14 @@ impl Inputs {
                     seed: skeleton.seed,
                     min_sides,
                     max_sides: None,
+                    ages: None,
                 },
+                ages: BarkAges::of(&family.drawn_material()),
             },
             #[cfg(feature = "geometry")]
             leaves: LeafInput {
                 envelope,
-                canopy: family.canopy,
+                canopy,
                 seed: skeleton.seed,
             },
             #[cfg(feature = "geometry")]
