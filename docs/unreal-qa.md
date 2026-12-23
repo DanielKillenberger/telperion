@@ -10,6 +10,7 @@ Native FFI tests (`ffi_smoke.cpp`) and `RunUAT.sh BuildPlugin` prove ABI math an
 - **Headless / Offscreen Only:** Every Unreal Engine run uses `-AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound` so no desktop window ever opens or steals focus.
 - **GPU Serialization:** All Vulkan runs execute under `flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~` so UE 5.9 safely shares the GPU with concurrent `telperion-render` jobs.
 - **Zero Sandbox Mutation:** The harness builds inside ephemeral `/tmp/telperion-ue-qa-project/` and writes captures to `/tmp/telperion-gallery/ue-visual-qa/` — it never touches user projects (e.g. `~/Projects/TelperionUE5Demo`) or repo-tracked files during QA runs.
+- **Rebuild Copied Projects Before Running:** A copied Unreal project must be rebuilt before it runs; its compiled module embeds the first project's absolute library path (`libtelperion_ffi.so` / plugin path) and otherwise loads the plugin twice.
 
 ## 2. Commands
 

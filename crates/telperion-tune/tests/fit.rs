@@ -40,16 +40,16 @@ fn amend_and_export_selected_specimen() {
     r.tune(&["checkout", "fit", "0"]).ok();
     let export = r.tune(&["export", "fit", "--iter", "1"]).ok();
     assert_eq!(export["provenance"]["rows"][row], "A");
-    assert_eq!(export["family"], r.json(".tune/fit/iter/1/family.json"));
+    common::assert_json_eq(&export["family"], &r.json(".tune/fit/iter/1/family.json"));
     assert_eq!(export["family"]["skeleton"]["seed"], 12);
     assert_eq!(export["family"]["canopy"]["maxInstances"], u32::MAX);
     assert_eq!(
         export["metrics"]["height"],
         r.json(".tune/fit/iter/1/metrics.json")["seeds"]["12"]["height_m"]["value"]
     );
-    assert_eq!(
-        r.tune(&["export", "fit"]).ok()["family"],
-        r.json(".tune/fit/iter/0/family.json")
+    common::assert_json_eq(
+        &r.tune(&["export", "fit"]).ok()["family"],
+        &r.json(".tune/fit/iter/0/family.json"),
     );
     assert_eq!(r.tune(&["log", "fit"]).ok()["entries"][1]["event"], "brief");
 }

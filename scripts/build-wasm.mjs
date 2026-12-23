@@ -51,7 +51,12 @@ await mkdir(new URL('dist/', root), { recursive: true });
 // time, and they were 23,682 of its Brotli bytes (fn-366, lever a).
 const shipped = strip(await readFile(source));
 for (const dir of ['src/browser/', 'src/field/', 'dist/']) await writeFile(new URL(`${dir}telperion.wasm`, root), shipped);
+const budgets = JSON.parse(await readFile(new URL('artifact-budgets.json', import.meta.url), 'utf8'));
+const ceiling = budgets.artifacts.find(a => a.path === 'dist/telperion.wasm')?.ceilingBytes;
+if (typeof ceiling !== 'number') throw Error('scripts/artifact-budgets.json has no ceiling for dist/telperion.wasm');
+const left = ceiling - shipped.length;
 console.log(`Built the Wasm; the family metadata was ${process.env.TELPERION_WRITE_REFERENCE ? 'rewritten' : 'current'}.`);
+console.log(`dist/telperion.wasm: ${shipped.length} bytes, ceiling ${ceiling} (${left} bytes left).`);
 
 /** The module with every custom section (id 0) left out, the others as built.
  * @param {Uint8Array} bytes */
