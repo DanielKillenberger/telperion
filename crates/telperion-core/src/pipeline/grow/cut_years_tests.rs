@@ -1,6 +1,6 @@
 //! What a cut's record of the twigs it met does to the twigs that stand, at
 //! once and over the years after it.
-use super::arena::{compute_arena_stocks, Arena, Cohort};
+use super::arena::{compute_arena_stocks, Arena};
 use super::convert::{tree_from_parts, tree_with_owners, SeasonPose};
 use super::cut_twig_tests::{depth, TREES};
 use super::environment_tests::{above, height};
@@ -369,22 +369,31 @@ fn a_twig_drawn_as_a_straight_chord_ends_at_the_cut_too() {
 
 #[test]
 fn a_thin_slab_cuts_the_twigs_it_crosses_and_their_carbon_tells_it() {
-    let mut cut = grown(TREES[0]);
-    let tree = cut.drawn(cut.session.arena());
+    let whole = grown(TREES[0]);
+    let tree = whole.drawn(whole.session.arena());
     let bearing: HashSet<u32> = tree.nodes.iter().filter_map(|n| n.parent).collect();
-    // The highest twig, met half-way along its last internode.
     let tips = (0..tree.nodes.len())
         .filter(|&i| tree.nodes[i].kind == NodeKind::Twig && !bearing.contains(&(i as u32)));
+    // The highest twig, met on its last piece, a bend's end, and at its joint.
     let high = |i: usize| tree.nodes[i].position.y;
     let tip = tips.max_by(|&a, &b| high(a).total_cmp(&high(b))).unwrap();
     let from = tree.nodes[tip].parent.unwrap() as usize;
-    let mid = (tree.nodes[tip].position + tree.nodes[from].position) * 0.5;
-    let slab = Solid::cuboid([0.; 3], 0., [mid.x, mid.y, mid.z], [0.02, 2.5e-5, 0.02], 0.);
-    let out = cut.cut(&slab);
-    assert_eq!((out.severed, out.removed_segments), (0, 0));
-    assert!(out.removed_carbon > 0.);
-    let left = cut.drawn(cut.session.arena());
-    let name = tree.nodes[tip].identity;
-    let end = left.nodes.iter().find(|n| n.identity == name).unwrap();
-    assert!((end.position - mid).length() < 1e-3 && end.cut);
+    let (from, end) = (&tree.nodes[from], &tree.nodes[tip]);
+    for share in [0., 0.5, 0.9] {
+        let at = from.position + (end.position - from.position) * share;
+        let mut cut = grown(TREES[0]);
+        let half = [0.02, 2.5e-5, 0.02];
+        let out = cut.cut(&Solid::cuboid([0.; 3], 0., [at.x, at.y, at.z], half, 0.));
+        assert_eq!((out.severed, out.removed_segments), (0, 0));
+        assert!(out.removed_carbon > 0., "nothing at {share}");
+        let left = cut.drawn(cut.session.arena());
+        let name = if share > 0. {
+            end.identity
+        } else {
+            from.identity
+        };
+        let face = left.nodes.iter().find(|n| n.identity == name).unwrap();
+        assert!((face.position - at).length() < 1e-3 && face.cut);
+        assert!(share > 0. || left.nodes.iter().all(|n| n.identity != end.identity));
+    }
 }

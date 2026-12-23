@@ -69,7 +69,10 @@ pub struct Node {
     /// fact.
     pub codominant: Option<f64>,
     /// A cut ended the wood here: it shows a face, and no bud.
-    #[cfg_attr(feature = "json", serde(default))]
+    #[cfg_attr(
+        feature = "json",
+        serde(default, skip_serializing_if = "std::ops::Not::not")
+    )]
     pub cut: bool,
 }
 impl Node {

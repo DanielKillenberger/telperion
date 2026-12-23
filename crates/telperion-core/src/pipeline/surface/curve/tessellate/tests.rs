@@ -1126,3 +1126,39 @@ fn resolved_shoot_secondary_bud_keeps_its_aspect_across_detail_levels() {
         }
     }
 }
+
+#[test]
+fn a_cut_end_is_a_flat_face_as_wide_as_the_shoot() {
+    let point = |along: f64| CurvePoint {
+        centre: Vec3::Y * along,
+        radius: 0.003,
+        along,
+        normal: Vec3::Z,
+        binormal: Vec3::X,
+        sky_visibility: 1.,
+    };
+    let end = |cut: bool| {
+        let run = CurveRun {
+            first: 0,
+            count: 2,
+            trunk: true,
+            root: false,
+            aerial: false,
+            cut,
+            section: None,
+            largest_radius: 0.003,
+            parent: u32::MAX,
+        };
+        let tree = Curve::of_runs(vec![point(0.), point(0.1)], vec![run]);
+        let view = Viewer {
+            orthographic: true,
+            pixels_per_metre: 6000.,
+            ..viewer(0.1)
+        };
+        let plan = tree.plan(0, &view, 0.5).unwrap();
+        let last = plan.rings.last().unwrap();
+        (last.point.centre.y, last.point.radius, last.pole)
+    };
+    assert_eq!(end(true), (0.1, 0.003, 0.));
+    assert!(end(false).2 > 0. && end(false).1 < 0.003);
+}

@@ -117,9 +117,22 @@ fn a_cut_end_shows_a_face_and_no_bud() {
     session.cut(&above(0.6 * whole.bounds.max.y)).unwrap();
     let curve = session.drawn_growth(tree.1).unwrap().curve;
     let buds = curve.shoot_links();
-    let bud = |link: u32| link >> 31 != 0;
+    let bud = |link: u32| link >> 30 == 2;
     let cut = curve.runs.iter().zip(&buds).filter(|(r, _)| r.cut);
     let (faces, budded) = cut.fold((0, 0), |(n, b), (_, &l)| (n + 1, b + usize::from(bud(l))));
     println!("{faces} faces");
     assert!(faces > 0 && budded == 0 && buds.iter().any(|&l| bud(l)));
+}
+
+#[cfg(feature = "json")]
+#[test]
+fn an_uncut_node_is_written_as_before() {
+    let mut node = crate::tree::Node::root();
+    assert!(!serde_json::to_string(&node).unwrap().contains("cut"));
+    node.cut = true;
+    let text = serde_json::to_string(&node).unwrap();
+    assert_eq!(
+        serde_json::from_str::<crate::tree::Node>(&text).unwrap(),
+        node
+    );
 }

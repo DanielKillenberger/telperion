@@ -487,6 +487,8 @@ fn push_twig_chain(
             ends.clear();
             ends.push((pts[idx].at, pts[idx].radius, pts[idx].dir));
         }
+        // The metres of this internode laid before its bend.
+        let mut bent = 0.0;
         for (end, &(pt, mut rad, dir)) in ends.iter().enumerate() {
             let mut pos = to_yup(pt);
             if idx == 0 && pos == prev_pos {
@@ -499,20 +501,33 @@ fn push_twig_chain(
                 step = stop - walked;
                 pos = prev_pos.lerp(pos, step / whole);
             }
-            if let Some(met) = stops.meet(base_key, to_zup(prev_pos), to_zup(pos), walked, step) {
+            let ending = idx == last && end + 1 == ends.len() || walked + step > stop - SLIVER_M;
+            let way = (to_zup(prev_pos), to_zup(pos));
+            if let Some(met) = stops.meet(base_key, way, walked, step, ending) {
                 step *= met;
                 pos = prev_pos.lerp(pos, met);
             }
             let is_cut = step < whole;
             let mut bears = pts[idx].bears;
             if is_cut {
+                // The internode bears by its length, its bend included.
+                let on = ends[end..].windows(2);
+                let on = on.map(|e| norm(sub(e[1].0, e[0].0))).sum::<f64>();
+                let all = bent + whole + on;
+                bears = stops.bears(bears, all, (bent + step) / all);
+                if let (true, Some(span)) = (end > 0 && bears > 0.0, spans.last_mut()) {
+                    span.weight = bears;
+                }
                 if step < SLIVER_M {
+                    if parent != parent_node {
+                        tree.nodes[parent as usize].cut = true;
+                    }
                     return Ok(());
                 }
                 rad = prev_rad + (rad - prev_rad) * step / whole;
-                bears = stops.bears(bears, whole, step / whole);
             }
             walked += step;
+            bent += step;
             prev_rad = rad;
             let seg_len = (pos - prev_pos).length().max(0.002);
             let r = rad.max(0.00025);

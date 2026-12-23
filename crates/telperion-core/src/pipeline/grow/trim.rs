@@ -141,9 +141,18 @@ impl Stops<'_, '_> {
 
     /// The share of its way from `a` to `b`, `step` metres on from `walked`,
     /// at which the twig `run` meets the cut in progress, which is noted.
-    pub fn meet(&mut self, run: u64, a: V3, b: V3, walked: f64, step: f64) -> Option<f64> {
+    /// Only the run's `last` metres may touch the region and stand.
+    pub fn meet(
+        &mut self,
+        run: u64,
+        (a, b): (V3, V3),
+        walked: f64,
+        step: f64,
+        last: bool,
+    ) -> Option<f64> {
         let shears = self.shears.as_mut()?;
-        let share = shears.region?.first_entered(a, b, SLIVER_M)?;
+        let spare = if last { SLIVER_M } else { 0.0 };
+        let share = shears.region?.first_entered(a, b, spare)?;
         let length = walked + share * step;
         shears.found.push(TwigEnd {
             seg: self.seg,
