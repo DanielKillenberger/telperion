@@ -128,7 +128,9 @@ fn contact_end(s:Socket) -> f32 {
 
 // Free buds and forward continuations end at the seat. The sign chooses the profile,
 // so changing the error budget cannot compress the neck into a disc.
+// Both high bits mark an end that a cut left: a flat face.
 fn tip_length(a:Point,b:Point,link:u32,start:f32) -> f32 {
+    if ((link>>30u)==3u) {return 0.0;}
     if ((link&0x40000000u)!=0u) {return -0.65*b.radius;}
     let bud=(link&0x80000000u)!=0u;
     let clear=0.6*distance(a.centre,b.centre)*max(0.0,1.0-start);

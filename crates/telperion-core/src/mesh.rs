@@ -221,12 +221,13 @@ impl GrowthSession {
     }
 
     /// Remove every part of the tree inside `region`, as the committed year
-    /// draws it in summer. An axis is severed where it first enters the
-    /// region and loses all it carried beyond. The years that follow answer
+    /// draws it in summer. An axis, down to the finest twig, is severed where
+    /// it first enters the region and loses all it carried beyond; a cut twig
+    /// stays a stub. The years that follow answer
     /// the wound by the family's own traits.
     pub fn cut(&mut self, region: &crate::Solid) -> Result<crate::CutOutcome> {
         self.wood = None;
-        self.inner.cut(region)
+        self.inner.cut(region, &self.family.canopy)
     }
 
     /// Whole years simulated so far.

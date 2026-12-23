@@ -128,6 +128,11 @@ export function hydrate<T extends Family>(family: T): T {
   if (material.innerBarkGreen === undefined) material.innerBarkGreen = 0;
   if (material.innerBarkBlue === undefined) material.innerBarkBlue = 0;
   if (material.innerBarkExposure === undefined) material.innerBarkExposure = 0;
+  // An older family's stalks keep the shoot's colour.
+  for (const [row, value] of [
+    ["stalkRed", 0.24], ["stalkGreen", 0.27], ["stalkBlue", 0.09],
+    ["cupRed", 0.26], ["cupGreen", 0.07], ["cupBlue", 0.05], ["stalkShare", 0],
+  ] as const) if (material[row] === undefined) material[row] = value;
   if (surface.cambialFluting === undefined) surface.cambialFluting = 0;
   if (surface.spiralGrain === undefined) surface.spiralGrain = 0;
   if (material.leafFormVariation === undefined) material.leafFormVariation = 0;

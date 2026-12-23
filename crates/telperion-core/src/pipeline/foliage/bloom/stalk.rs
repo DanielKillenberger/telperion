@@ -138,7 +138,14 @@ fn tube(e: &mut Element, (kind, sides): (f32, u32), rings: &[u32]) -> Vec<u32> {
             let at = |ring: u32, side: u32| first + ring * sides + side % sides;
             let (a, b) = (at(r, j), at(r, j + 1));
             let (c, d) = (at(r + 1, j), at(r + 1, j + 1));
-            indices.extend([a, b, d, a, d, c]);
+            // Wound to face out once the vertex stage has laid it: the
+            // rachis's tube stands in a mirrored frame there, and a ribbon
+            // faces the eye.
+            if kind == RACHIS {
+                indices.extend([a, b, d, a, d, c]);
+            } else {
+                indices.extend([a, d, b, a, c, d]);
+            }
         }
     }
     indices

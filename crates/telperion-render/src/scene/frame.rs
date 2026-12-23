@@ -623,6 +623,11 @@ fn organ(
         m.bloom_eye_blue,
         m.bloom_eye_share as f32,
     );
+    // An organ draws no wood, so the wood's rows carry its stalk's colour,
+    // with how far it has left the shoot's, and its cup's.
+    let [stalk, cup] = m.stalk_colours();
+    u.shoot = colour(stalk[0], stalk[1], stalk[2], m.stalk_share as f32);
+    u.bark = colour(cup[0], cup[1], cup[2], u.bark[3]);
     u.leaf_box_min = colour(reference.min.x, reference.min.y, reference.min.z, radius);
     u.leaf_box_extent = colour(
         reference.extent.x,
@@ -709,6 +714,35 @@ mod tests {
         );
         assert_eq!(o.bloom_eye, [0.2, 0.15, 0.05, 0.3]);
         assert_eq!(leaves.bloom_eye, [0.0; 4]);
+    }
+
+    /// A stalk and its cup leave the shoot's colour by degree, each for its
+    /// own; at no share both are the shoot's, as they were before the rows.
+    #[test]
+    fn a_stalk_and_its_cup_leave_the_shoot_s_colour_by_degree() {
+        let drawn = |stalk_share| {
+            let m = telperion_core::material::MaterialParams {
+                shoot_red: 0.0,
+                shoot_green: 0.5,
+                shoot_blue: 0.25,
+                stalk_red: 1.0,
+                stalk_green: 0.5,
+                stalk_blue: 0.75,
+                cup_red: 0.5,
+                cup_green: 0.0,
+                cup_blue: 0.25,
+                stalk_share,
+                ..Default::default()
+            };
+            let mut leaves = Uniforms::zeroed();
+            leaves.bark[3] = 0.8;
+            let o = organ(leaves, &m, Default::default(), 0.0, 1.0);
+            (o.shoot, o.bark)
+        };
+        let shoot = |w| [0.0, 0.5, 0.25, w];
+        assert_eq!(drawn(0.0), (shoot(0.0), shoot(0.8)));
+        assert_eq!(drawn(0.5), ([0.5, 0.5, 0.5, 0.5], [0.25, 0.25, 0.25, 0.8]));
+        assert_eq!(drawn(1.0), ([1.0, 0.5, 0.75, 1.0], [0.5, 0.0, 0.25, 0.8]));
     }
 
     #[test]
