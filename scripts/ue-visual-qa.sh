@@ -122,7 +122,8 @@ if [[ "$RECOOK_DEFAULTS" -eq 1 ]]; then
 else
   cp -a "$REPO_ROOT/plugins/unreal/Telperion/Content" "$QA_PROJECT_DIR/Plugins/Telperion/"
 fi
-cp -a "$REPO_ROOT/plugins/unreal/Telperion/Source" "$QA_PROJECT_DIR/Plugins/Telperion/"
+# Without -a: with their old times, a source compiled here for another checkout would count as up to date.
+cp -r "$REPO_ROOT/plugins/unreal/Telperion/Source" "$QA_PROJECT_DIR/Plugins/Telperion/"
 cp -f "$REPO_ROOT/crates/telperion-ffi/include/telperion.h" \
       "$QA_PROJECT_DIR/Plugins/Telperion/ThirdParty/Telperion/include/telperion.h"
 cp -f "$REPO_ROOT/target/release/libtelperion_ffi.so" \

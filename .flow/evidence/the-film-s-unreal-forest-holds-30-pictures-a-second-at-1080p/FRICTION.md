@@ -66,3 +66,22 @@ stood there for 6 minutes while five other jobs waited for that memory. My runs 
 (`telperion-heavy N --card`), which puts about two minutes of compiling into the turn on the card.
 
 What would remove it: compile in one job and check in the next, so neither waits with the other's share.
+
+## 2026-12-23 15:25, master's leaf material did not compile in Unreal
+
+#332 gave a shader function one more argument and left the cooked material as it was. Nothing without
+Unreal could notice, so the first run after taking master in showed plain leaves. It cost me one stopped
+run and a recook, about 20 minutes.
+
+What would remove it: done in this change. `cooked_materials.rs` holds the cooked materials' calls to the
+shaders' signatures, in CI and in a second.
+
+## 2026-12-23 16:15, a crash that was another checkout's object file
+
+Every checkout builds its Unreal checks in one folder under /tmp, one after the other. The sources were
+copied with their old times, so `TelperionMeshDraft.cpp`, compiled there for another checkout minutes
+before, counted as up to date in mine. Three checks crashed inside a structure of two different sizes. It
+cost about 40 minutes to find.
+
+What would remove it: done in this change. The copies carry the time of the copy, so all of them compile;
+27 of 28 already did.

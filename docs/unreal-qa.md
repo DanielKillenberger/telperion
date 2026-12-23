@@ -38,6 +38,8 @@ scripts/ue-visual-qa.sh --recook-defaults
 
 This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, `M_TelperionDefaultFoliageRt`, and `T_TelperionIdentityLimbPose` on UE 5.9 (zero static bitmap textures), fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
 
+Forgetting it leaves Unreal's leaves in the engine's plain material. `cargo test -p telperion-ffi --test cooked_materials`, which CI runs, fails when a cooked material calls a function of the `.ush` files that is gone or takes another number of arguments. It does not see a changed argument type or formula.
+
 ### Count what the plugin draws
 
 ```bash

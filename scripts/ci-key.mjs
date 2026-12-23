@@ -25,12 +25,10 @@ const WASM = 'crates/telperion-wasm';
 const EXPORT = 'crates/telperion-export';
 const STUDIO_EXPORT = 'crates/telperion-studio-export';
 const FFI = 'crates/telperion-ffi';
-const UE_MATERIAL_USH = 'plugins/unreal/Telperion/Shaders/Private/TelperionMaterialMath.ush';
 // stalk_parity.rs holds the plugin's stalks to the renderer's.
-const STALK_PARITY = [
-  'plugins/unreal/Telperion/Shaders/Private/TelperionStalk.ush',
-  `${RENDER}/src/shaders/stalk.wgsl`, `${RENDER}/src/shaders/unit.wgsl`,
-];
+const STALK_PARITY = [`${RENDER}/src/shaders/stalk.wgsl`, `${RENDER}/src/shaders/unit.wgsl`];
+// cooked_materials.rs holds the plugin's cooked materials to its shaders.
+const COOKED = ['plugins/unreal/Telperion/Content/Materials', 'plugins/unreal/Telperion/Shaders/Private'];
 // ffi_smoke.cpp holds the area a flower's coarser levels keep.
 const FLOWER_AREA = 'plugins/unreal/Telperion/Source/TelperionRuntime/Private/TelperionSilhouette.h';
 // What the core crate's tests read beyond the crate: the migration fixtures
@@ -47,7 +45,7 @@ export const SUITES = {
   'rust-core': { profile: 'ci', inputs: [CORE, ...CORE_TESTS] },
   'rust-render': { profile: 'ci', inputs: [CORE, MATERIALS, RENDER] },
   // The small crates beside the binding: materials, glTF exporter, Studio wrapper, and native FFI test with it.
-  'rust-wasm': { profile: 'ci', inputs: [CORE, MATERIALS, WASM, EXPORT, STUDIO_EXPORT, FFI, UE_MATERIAL_USH, FLOWER_AREA, ...STALK_PARITY] },
+  'rust-wasm': { profile: 'ci', inputs: [CORE, MATERIALS, WASM, EXPORT, STUDIO_EXPORT, FFI, ...COOKED, FLOWER_AREA, ...STALK_PARITY] },
   // The harness draws through the render crate, and its tests read the wasm
   // crate's manifest to hold that nothing under it depends on it.
   'rust-tune': {
