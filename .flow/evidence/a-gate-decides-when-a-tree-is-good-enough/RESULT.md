@@ -94,7 +94,6 @@ A verdict on a species of the second line says less than one on the others.
 ### Not shown
 
 - Whether the owner agrees. The page `owner-page/index.html` (36 trees) decides that. The process's own answers are written down and sealed: SHA-256 `c80ef3391b2531c63c3303dec51f5da38b19e812a0e674bcee75be7ef512051f` of a salted file outside the repository.
-- Whether a verdict changes when the MacBook draws the pictures. Five trees drawn on both machines will tell before the screening starts.
 - Subtle faults: about half pass.
 - Film close-ups, growth years, winter state and motion: no picture of them was judged.
 - How the figures hold when Astra or Opus is replaced by a later model. The 84 trees and their key can be run again (`score.py`, `confirm.py`).
@@ -102,3 +101,12 @@ A verdict on a species of the second line says less than one on the others.
 ### How to run the screening
 
 `screen.py facts`, `first`, `second`, `list`; judges are started by `briefs/runner.md`, and `collect.py` stores the answers. The list gives for each species: publish, fix, fix the card, ask the owner or not judged, each with its reasons and pictures.
+
+### The screening of the 190 (23 Dec 2026)
+
+Every species waiting for the library has an outcome; `LEDGER.md` lists them with their reasons. "Publish" means the tree is ready for a contact sheet the owner approves; its card is judged after the card painter is mended.
+
+- **MacBook against desk:** five trees drawn on both have identical numbers, pictures about 1 % apart, and the same outcome from both judges. The MacBook drew the rest.
+- **Known trees mixed in:** six batches held 18 known faulty trees and 12 known sound ones. All 18 faulty ones were refused. Of the sound ones 9 passed, 2 got a doubt and 1 was refused, so some "fix" and "ask the owner" entries are sound trees.
+- **Leaves shorter than their row:** the drawn leaf is under three quarters of `element.length` in 112 of 164 species and under half in 61. It is behind at least 21 refusals and doubts. Raising `element.length` until `foliage_length_m` is right works on the three species tried; `foliage_pack.rs` looks like the place where a leafy shoot is scaled down to its twig, not proven by a run.
+- **Facts:** `facts.json.gz` now holds the quoted facts of every species screened.

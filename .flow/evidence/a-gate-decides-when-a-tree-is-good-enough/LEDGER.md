@@ -4,14 +4,15 @@
 
 | outcome | species | of these repaired and judged again |
 |---|---:|---:|
-| publish | 49 | 0 |
-| fix | 61 | 0 |
-| fix the card | 1 | 0 |
-| ask the owner | 54 | 0 |
-| not judged | 25 | 0 |
+| publish | 48 | 0 |
+| fix | 57 | 0 |
+| fix the card | 0 | 0 |
+| ask the owner | 55 | 0 |
+| not judged | 0 | 0 |
+| sealed | 30 | 0 |
 | all | 190 | 0 |
 
-30 of them stand on the owner's page. Their outcome is in the counts but not in the table until he has answered.
+30 of them stand on the owner's page. Their outcome is not shown until he has answered.
 
 | # | species | outcome | batch | main reasons |
 |---:|---|---|---|---|
@@ -62,45 +63,45 @@
 | 45 | European blackberry | fix | b5 | Astra: Tiny lateral leaflets leave apparently simple blades instead of conspicuous palmate groups; Astra: Exposed canes look smooth where conspicuous prickles should occur; Opus: leaves read as single oval blades; should be palmate with three or five leaflets |
 | 46 | Tea shrub | fix | b5 | Astra: White flowers lack conspicuous yellow stamens and sit on long exposed stalks; Opus: flowers are plain white ruffled rosettes; should show a large boss of yellow stamens |
 | 47 | Arabica coffee shrub | fix | b5 | Astra: Berries cluster on projecting twig tips instead of hugging successive leaf axils; Opus: berries in small stalked bunches at shoot tips; should sit tight in leaf axils along branches |
-| 48 | King protea | not judged |  |  |
-| 49 | Silver banksia | not judged |  |  |
-| 50 | Creosote bush | not judged |  |  |
-| 51 | Big sagebrush | not judged |  |  |
-| 52 | Common manzanita | not judged |  |  |
-| 53 | Desert willow | not judged |  |  |
-| 54 | Carob tree | not judged |  |  |
+| 48 | King protea | fix | b4 | Astra: Fine, extensively branching stems should be stout and sparsely branched; Astra: Small pointed flowerheads lack the broad, substantial artichoke-like bowls; Opus: hollow pink paper cups, some tiny; should be large bowls around a dome |
+| 49 | Silver banksia | publish | b4 |  |
+| 50 | Creosote bush | fix | b4 | Astra: Leaflets measure roughly 1.1 mm instead of 6.35–12.7 mm; Opus: crown reads brown and twiggy, should be olive-green evergreen foliage in April |
+| 51 | Big sagebrush | ask the owner | b4 | the second judge finds nothing serious; Astra: Blades measure 1.7–1.9 mm instead of 10–51 mm; Astra: Mostly blunt narrow blades lack the characteristic three-lobed wedge tips |
+| 52 | Common manzanita | fix | b4 | Astra: Blades average only 9 mm, whereas common manzanita normally has several-centimetre leaves; Astra: Flowers flare into wide bells instead of constricted urns; Opus: leaves about 0.9 cm, crown looks thin; should be several times longer |
+| 53 | Desert willow | publish | b4 |  |
+| 54 | Carob tree | ask the owner | b4 | the second judge finds nothing serious; Astra: All crowns have sparse projecting tiers instead of dense broad domes; Astra: Leaflets are staggered along the rachis instead of forming opposite pairs |
 | 55 | Cork oak | sealed |  |  |
-| 56 | Holm oak | not judged |  |  |
+| 56 | Holm oak | publish | b4 | Astra: Leaf undersides look green where whitish felt should show |
 | 57 | Italian stone pine | sealed |  |  |
 | 58 | Italian cypress | ask the owner | b6 | the second judge finds nothing serious; Astra: Open branch tiers and elongated needle-thin leaders should form dense continuous pointed columns; Astra: Widely spaced projecting scales should overlap closely against the shoots |
-| 59 | Aleppo pine | not judged |  |  |
-| 60 | Atlas cedar | not judged |  |  |
+| 59 | Aleppo pine | ask the owner | b4 | the second judge finds nothing serious; Astra: Broad pointed blades should be slender slightly twisted needles in pairs |
+| 60 | Atlas cedar | fix | b4 | Astra: Typical 4.8 mm needles are exceptionally short for mature Atlas cedar; Astra: Continuous bottlebrush foliage lacks the characteristic distinct needle rosettes on spur shoots; Opus: needles evenly clothe shoots like spruce bottlebrushes; should be rosettes on short spurs |
 | 61 | Socotra dragon blood tree | fix | b6 | Astra: Straight radial branches lack the repeated stout forks forming the umbrella; Astra: Leaves line slender twigs instead of forming dense terminal rosettes; Astra: Deeply fissured bark should be comparatively smooth and grey |
 | 62 | Socotra cucumber tree | fix | b6 | Astra: Long branches form widely separated horizontal tiers instead of a compact rounded canopy; Opus: long stiff horizontal limbs from low on trunk, baobab-like; should be small drooping top crown |
 | 63 | Quiver tree | sealed |  |  |
 | 64 | Joshua tree | sealed |  |  |
-| 65 | African baobab | not judged |  |  |
+| 65 | African baobab | ask the owner | b4 | the second judge finds nothing serious; Astra: Tiny white flowers should be conspicuously large pendulous blooms |
 | 66 | Umbrella thorn acacia | sealed |  |  |
-| 67 | African fever tree | not judged |  |  |
-| 68 | Mopane | not judged |  |  |
-| 69 | Argan tree | not judged |  |  |
-| 70 | French tamarisk | not judged |  |  |
-| 71 | Ghost gum | not judged |  |  |
+| 67 | African fever tree | publish | b4 |  |
+| 68 | Mopane | fix | b4 | Astra: Several blades radiate together instead of forming distinctive opposite butterfly-wing pairs; Astra: Smooth pale trunk should have dark, deeply longitudinally fissured bark; Opus: smooth brownish bark with pale dots; should be rough, dark grey, deeply fissured lengthways |
+| 69 | Argan tree | ask the owner | b4 | the second judge finds nothing serious; Astra: Narrow triangular blades should be oval, leathery leaves in clusters; Astra: Isolated blades lack a connecting shoot, check attachment on actual branches |
+| 70 | French tamarisk | ask the owner | b4 | stops the browser today, judged from the stills; the second judge finds nothing serious; Astra: Stiff upright shoots lack the characteristic drooping feathery branchlets |
+| 71 | Ghost gum | fix | b4 | Astra: Specimens two and three have extraordinarily long unbranched limbs ending in isolated tufts; Astra: Surface roots form sharp upturned spikes instead of tapering into soil; Opus: specimens 2 and 3 have long bare pole limbs ending in tiny tufts |
 | 72 | Kwanzan cherry | publish | b6 |  |
 | 73 | Weeping Higan cherry | publish | b6 |  |
-| 74 | Orchard apple | not judged |  |  |
-| 75 | Japanese flowering crabapple | not judged |  |  |
-| 76 | Sweet almond | not judged |  |  |
-| 77 | Peach tree | not judged |  |  |
+| 74 | Orchard apple | publish | b4 | Astra: Smooth horizontally striped trunk should show more scaly bark at this age |
+| 75 | Japanese flowering crabapple | ask the owner | b4 | Astra: Leaves measure only 4.7 mm at full bloom, check whether emergence explains this |
+| 76 | Sweet almond | publish | b4 | Astra: Smooth horizontally marked trunk lacks the expected fibrous grey texture |
+| 77 | Peach tree | publish | b4 | Astra: Smooth reddish trunk should show darker scaly bark at twenty years |
 | 78 | Saucer magnolia | fix | b6 | Astra: Flowers point in all directions, including downward, instead of predominantly upright cups; Opus: flowers are one-piece pleated funnels with jagged rim; should be separate broad tepals |
-| 79 | Southern magnolia | not judged |  |  |
-| 80 | Eastern redbud | not judged |  |  |
+| 79 | Southern magnolia | publish | b4 | Astra: Typical blades measure 22.5 cm, slightly exceeding the usual 10–20 cm |
+| 80 | Eastern redbud | publish | b4 | Astra: Smooth horizontally marked trunk should have scaly fissured bark |
 | 81 | Flowering dogwood | sealed |  |  |
 | 82 | Blue jacaranda | sealed |  |  |
-| 83 | Royal poinciana | not judged |  |  |
+| 83 | Royal poinciana | ask the owner | b4 | the second judge finds nothing serious; measured: leaf 3.61 cm, no source above 1 cm; Astra: Reported 3.6 cm leaflets exceed 0.8–1 cm, but pictured leaflets look much smaller |
 | 84 | Golden shower tree | publish | b6 | Astra: Leaflets average 4.8 cm against the usual mature 7–21 cm; Astra: Flowers appear pale lemon instead of bright golden yellow |
-| 85 | Golden chain tree | not judged |  |  |
-| 86 | Crape myrtle | not judged |  |  |
+| 85 | Golden chain tree | ask the owner | b4 | the second judge finds nothing serious; Astra: Sparse tiered crowns with upright twigs should spread more fully and droop |
+| 86 | Crape myrtle | fix | b4 | Astra: Horizontally marked brown trunks lack characteristic exfoliating patches exposing contrasting smooth bark; Astra: Compact clusters of flat round flowers should form branched panicles with crinkled petals; Opus: dark brown cherry-like bark with horizontal bands, should be smooth, mottled and peeling |
 | 87 | Persian silk tree | ask the owner | b3 | the second judge finds nothing serious; Astra: Leaflets measure 3.26 cm against the expected 0.6–1.27 cm; measured: leaf 3.26 cm, no source above 1.27 cm |
 | 88 | Empress tree | fix | b3 | Astra: Especially specimen two has a sapling-thin trunk for a 35-year-old empress tree; Astra: Long bare poles support high crowns where substantial spreading limbs should develop; Opus: Single small blossoms scattered along twigs like cherry; should be large upright terminal panicles |
 | 89 | Horse chestnut | fix | first | Opus: leaves are single maple-like lobed blades, should be 5-7 separate leaflets; Astra: Leaflets average only 5.5 cm instead of 10–25 cm; Astra: Many flower panicles point sideways or downward instead of standing upright |

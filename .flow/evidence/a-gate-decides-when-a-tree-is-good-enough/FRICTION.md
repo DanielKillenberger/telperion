@@ -14,3 +14,15 @@ Doing: running the 18 visitor sessions of part 2 C. What hindered: the bench han
 ## 23 Dec 2026, waiting for the graphics card
 
 Doing: drawing the last 28 confirmation trees, 13 minutes of work. What hindered: the card's lock was held first by a film recording, then by the release, for about 35 minutes, part of it with the card at 4 % load. What would have removed it: holders that take the lock per job. The other sessions were told by the parent.
+
+## 23 Dec 2026, a helper script overwrote the list of known trees
+
+Doing: checking the known trees of batch 2. What hindered: `raw/tools/controls.py` writes the list every run, and the list had been trimmed by hand, so the next batch could not find one of its known trees. Cost: 3 minutes. Removed: the trimming is in the script now.
+
+## 23 Dec 2026, cards drawn that nobody could use
+
+Doing: drawing the library cards for the screening. What hindered: Node 26 no longer knows `--experimental-transform-types`, and the card painter on master draws thin leaves and leaves out aerial roots. Cost: about 15 minutes, and the first batch had to be judged again without cards for seven species. What would have removed it: a look at three cards by eye before a batch goes to the judges, and the Node version pinned in the repository.
+
+## 23 Dec 2026, sizes given as a lower bound
+
+Doing: judging batch 1. What hindered: the Royal Horticultural Society writes "wider than 8 metres" for every large tree and the numbers rule read 8 m as the upper end. Cost: 10 minutes and a second look at one species. Removed: `least` in `refs.py`.

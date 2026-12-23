@@ -18,14 +18,16 @@ json.dump(ledger, open(held, "w"), indent=1)
 sealed = set(open(seal).read().split()) if os.path.exists(seal) else set()
 now = {s: ledger[s][-1] if s in ledger else {"outcome": "not judged", "reasons": [], "batch": ""} for s in names}
 again = {s for s in ledger if len(ledger[s]) > 1}
+for s in sealed & now.keys():
+    now[s] = now[s] | {"outcome": "sealed"}
 count = collections.Counter(v["outcome"] for v in now.values())
 second = collections.Counter(now[s]["outcome"] for s in again)
-WORDS = ("publish", "fix", "fix the card", "ask the owner", "not judged")
+WORDS = ("publish", "fix", "fix the card", "ask the owner", "not judged") + (("sealed",) if sealed else ())
 out = ["# Ledger of the screening", "", f"{len(names)} species wait. Latest outcome of each, {datetime.date.today():%-d %b %Y}. Nothing is published by it.", "",
        "| outcome | species | of these repaired and judged again |", "|---|---:|---:|"]
 out += [f"| {w} | {count[w]} | {second[w]} |" for w in WORDS] + [f"| all | {len(names)} | {len(again)} |", ""]
 if sealed:
-    out += [f"{len(sealed)} of them stand on the owner's page. Their outcome is in the counts but not in the table until he has answered.", ""]
+    out += [f"{len(sealed)} of them stand on the owner's page. Their outcome is not shown until he has answered.", ""]
 out += ["| # | species | outcome | batch | main reasons |", "|---:|---|---|---|---|"]
 for s in sorted(names, key=int):
     v = now[s]
