@@ -16,6 +16,14 @@
 
 `tests/browser/public-library.mjs` walks this on a computer and a phone and, with a relay, from an AI client, and passes. It covers an empty name, no maker, a wrong source, a lost connection, the hourly limit, a failed check, a tree too large, a silent library, the link opened on another screen, and the empty and the unreachable library.
 
+## What is not offered
+
+An untouched built-in or library tree, a blend that is all one tree, a blend still loading, and a tree that is pruned, grew around obstacles or is shown at an earlier year. The form says which, and one button leads on. An AI client is refused an untouched tree in the same words. What `get_publish_payload` shows is what the library then holds; the walk compares the two.
+
+## Checks
+
+`gate.py --full` on 1de8d6497: 1,520 of 1,525 Rust tests pass and all 778 node tests do; the package check and the core without geometry pass. Five GPU tests of `telperion-render` fail on this desk: `bark_resolution`, `lobe_shade`, `petal_white`, `prefix_lod` and `thinning`, one test each. `crates/` and `src/` are byte for byte those of master at e18faa257, whose CI run is green, so this change cannot have caused them.
+
 ## 211 trees in the library
 
 The 200 film species and the 11 built-in ones.
