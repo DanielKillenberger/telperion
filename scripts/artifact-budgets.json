@@ -6,8 +6,8 @@
   "artifacts": [
     {
       "path": "dist/telperion.wasm",
-      "ceilingBytes": 1400000,
-      "reason": "owner, 2026-12-22: raised from 1,338,000 for the pine, push, bark and flower-colour fixes, with 591 bytes left after #316; the module is about 410 KB as a compressed download",
+      "ceilingBytes": 2000000,
+      "reason": "owner, 2026-12-23: a wide ceiling, the 5 percent growth check doing the watching; before it, owner, 2026-12-22: raised from 1,338,000 for the pine, push, bark and flower-colour fixes, with 591 bytes left after #316; the module is about 410 KB as a compressed download",
       "baselineBytes": 1273894,
       "baselineOn": "fn-366 ef7acb165, npm run build"
     },
@@ -41,8 +41,8 @@
     },
     {
       "path": "dist/three.js",
-      "ceilingBytes": 16000,
-      "reason": "public-wind-and-contact-solver, 13 Dec 2026: the owner ships the Three.js adapter as telperion/three with three and telperion left as imports, so the entry stays tiny; the builder held it at the other entry scripts' 16,000, over the measured 12,538 bytes. The owner confirms or sets it",
+      "ceilingBytes": 40000,
+      "reason": "owner, 2026-12-23: a wide ceiling, the 5 percent growth check doing the watching; public-wind-and-contact-solver, 13 Dec 2026: the owner ships the Three.js adapter as telperion/three with three and telperion left as imports, so the entry stays tiny; the builder held it at the other entry scripts' 16,000, over the measured 12,538 bytes, until the owner set this one",
       "baselineBytes": 12538,
       "baselineOn": "public-wind-and-contact-solver, npm run build"
     }

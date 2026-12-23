@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 460);
+    assert_eq!(paths.len(), 461);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -193,7 +193,8 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // Margin roll and underside pubescence follow on 431 and 432. Form, canopy and bloom append 433 through 442.
     // Side buds, stalk width and the two cluster variations append 452 through 455.
     // The flower stalk's and its cup's colours append 456 through 462.
-    let expected: Vec<u16> = (0..=462).filter(|r| !(13..=15).contains(r)).collect();
+    // The joined leaf's share appends 463.
+    let expected: Vec<u16> = (0..=463).filter(|r| !(13..=15).contains(r)).collect();
     assert_eq!(ranks, expected);
     for (wire, path) in [
         (433, "/traits/form/basalBudRelease"),

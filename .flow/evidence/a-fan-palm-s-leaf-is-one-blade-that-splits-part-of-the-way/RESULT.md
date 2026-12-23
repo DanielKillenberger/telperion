@@ -18,13 +18,46 @@ The rows live on `species/two-hundred`. All five also take `/canopy/scatter` 14 
 | 175 *Bismarckia nobilis* | 0.67 | 0.155 | "divided to a third its length" (Wikipedia); 1/4 to 1/3 (PMC9363516, table 1, search extract only) |
 | 177 *Chamaerops humilis* | 0.37 | 0.043 | 50 to 75 % of the way to the base (search extract only; the page itself is gone) |
 
-No published segment width was found for either Washingtonia, so the widths follow from blade length, count and arc.
+No published segment width was found for either Washingtonia, so the widths follow from blade length, count and arc. They come to 0.060 of the blade's length on both; their hybrid *W. x filibusta* measures 7 by 125 cm at the middle of the leaf, 0.056 (Hodel, Phytoneuron 2014-68, read).
+
+## Filling the crown
+
+A joined leaf hides less than its loose ribbons did, so the crowns now look thin, like stacked discs. That is a matter of these rows, not of the join.
+
+| What | Row | 172 / 173 / 174 / 175 / 177 now | How it works |
+|---|---|---|---|
+| Living fronds | `/canopy/rosetteFronds` | 42 / 29 / 26 / 22 / 13 | The count at each crown, up to 128 |
+| | `/canopy/frondLife` | 4 on all | Years a frond lives. It sets how fast the crown renews, not how many it holds |
+| Angle by age | `/canopy/rosettePitch` | 0 on all | The youngest frond's angle from the stem: 0 upright, 90 level, 180 hanging |
+| | `/canopy/rosettePitchSpread` | 131 / 131 / 122 / 125 / 79 | How much further out the oldest living frond leans |
+| | `/canopy/rosetteDepth` | 0.39 / 0.26 / 0.27 / 0.42 / 0.18 m | The stretch of stem the living fronds leave from. Small against the leaf, it stacks them close |
+| Dead fronds below | `/canopy/skirtFronds`, `skirtPitch` | 32 / 5 / 4 / 0 / 0, at 166 | |
+| Droop of the leaf | `/canopy/rachisArch` | -0.13, 175 -0.045 | Bends the petiole and costa down, not the fingers |
+| | `/element/curl` | -0.16 / -0.16 / -0.21 / -0.147 / -0.11 | Bends each segment by the square of the way along it: at a join of 0.5 the fork takes a quarter of the bend and the fingertip all of it |
+
+**Two of these have no parameter of their own.**
+
+- **Hanging fingertips.** Nothing bends only the free part, and nothing bends it toward the ground. `curl` is the nearest: it also bends the joined blade, and it bends away from the leaf's own face, so a frond that already hangs curls in toward the trunk. `/canopy/scatter` bends each finger by its own random amount to either side.
+- **The shape of the angle by age.** The angle runs in a straight line from the youngest frond to the oldest. Only its two ends can be set, so a crown cannot hold most of its fronds near level.
+
+Published counts of living leaves:
+
+| Species | Count | Source |
+|---|---|---|
+| 172 *W. filifera* | as many as 50 | USDA Forest Service, Washingtonia (search extract only) |
+| 173 *W. robusta* | at least 30 when healthy, half that or less without potassium | University of Florida IFAS ST670 (search extract only) |
+| *W. x filibusta*, their hybrid | about 40, "erect to spreading to drooping", "free tips pendulous"; blade split about 30 % at the middle, 50 % at the sides, 90 % at the base | Hodel, Phytoneuron 2014-68 (read) |
+| 174 *T. fortunei* | none found | |
+| 175 *Bismarckia nobilis* | 15 to 20 | A nursery's page (search extract only), weak |
+| 177 *Chamaerops humilis* | 25 to 40 a stem, "stiffly ascending to drooping"; measured on 'Vulcano', a dwarf form split about half-way | Hodel, PalmArbor, Chamaerops humilis 'Vulcano' (read) |
+
+By these, 173 has room for a few more fronds, 172 for up to eight, and 177 holds about half of what it should.
 
 ## Photographs the stills were judged beside
 
 Wikimedia Commons, not copied here: [robusta leaf](https://commons.wikimedia.org/wiki/File:Washingtonia_robusta_(Arecaceae)_04.jpg), [robusta crown](https://commons.wikimedia.org/wiki/File:Washingtonia_robusta_13645723.jpg), [filifera leaf](https://commons.wikimedia.org/wiki/File:Washingtonia_filifera_(116).JPG), [filifera crown](https://commons.wikimedia.org/wiki/File:Washingtonia_filifera_crown_at_Dripping_Spring,_Castle_Creek,_Arizona.jpg), [fortunei crown and leaves](https://commons.wikimedia.org/wiki/File:TrachycarpusFortunei.jpg), [fortunei crown](https://commons.wikimedia.org/wiki/File:Chusan_palm_Kew_Gardens.jpg).
 
-The blade, its pleats and the depth of its split agree. What still differs is not the join: real crowns carry more fronds, their fingertips hang, and threads hang between Washingtonia's fingers.
+The blade, its pleats and the depth of its split agree. What still differs is not the join: real crowns are fuller ("Filling the crown"), their fingertips hang, and threads hang between Washingtonia's fingers.
 
 ## Cost
 
