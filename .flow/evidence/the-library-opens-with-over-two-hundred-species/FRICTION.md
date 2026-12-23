@@ -23,3 +23,5 @@
 - **2026-12-23, `telperion-heavy` is not on this Mac**, so the gate runs without its queue.
 - **2026-12-23, pinned hashes found late.** I ran the narrow tests of the flower change without `retire_bit_identity`, and the first gate had skipped the core tests, so CI was the first to find three changed flower hashes. One more round of CI and review, about 15 minutes. That test belongs to the narrow run of every change to growth.
 - **2026-12-23, my own mistakes.** A wait loop looked for the gate by name and found itself, so the second gate never started: 10 minutes. A helper that reads its input was started without any and hung for 2.
+- **2026-12-23, a comparison without a size.** Three pilot sheets set our 60-year teak beside giants, because no step asked how large the photographed tree is. The whole round had to be done again, about 40 minutes. The recipe now asks first, and `headless --figure-at` puts the person beside the trunk.
+- **2026-12-23, my own mistake.** The shell reads `$a:age` as a modifier and drops the row without a word; three scans measured the wrong tree, about 5 minutes. Rows are written by a script from now on.

@@ -6,10 +6,27 @@ Written from the first three pilot species. Extended with each one that follows.
 
 1. Get four photographs: whole plant with the ground in view, crown edge near, trunk with the first fork, foot or bark.
    Take them from the Commons category of the species, not from the search, and note author and licence at once.
+   **Same stage first.** A photograph goes beside our whole tree or trunk only if its size or age is known: a person, a
+   sign with the year, a cited tree. Read captions for "planted", years and people. A photograph without a size serves for
+   the form of leaf, flower or bark only, and the sheet says "size unknown".
+   Reading a size: a person standing is 1.7 m, seated 0.9 m. The horizon lies at the height of the photographer's eyes,
+   about 1.6 m, so the pixels from the foot of the tree to the horizon give the scale at the tree.
 2. Get one cited height for the age sold. If no source gives an age, note the range and say so.
 3. Draw today's tree at eye level (camera 3 degrees up, not from above) beside the photographs. The view from above
    hides a straight trunk and a wrong fork.
+   Draw ours with the photographer's camera: distance and lens from the scale, aim from the horizon. Then grow ours
+   (`age`) until height and trunk match the photograph. Measure it at 10, 20, 40, 60, 100, 200 and 300 years against cited
+   figures: this shows a tree that is right at one age only.
 4. Write down in words what the photograph has and today's tree lacks, in the order below.
+
+## Every sheet
+
+- The person of 1.75 m stands in the whole-tree and trunk rows, at the trunk's own distance, with the height written beside
+  it: `headless --figure-at <metres>`.
+- Under each picture of ours: age, height, trunk thickness at 1.3 m. Under each photograph: size or age and how it is
+  known, or "size unknown".
+- Photographs keep their shape; never stretch one into a square.
+- One pair for each stage: young beside young, old beside old.
 
 ## Order of work
 
@@ -38,7 +55,11 @@ Later steps do not undo earlier ones, except that anything which costs carbon mo
 | Too short after bending the trunk | `sympodialAbort` towards 0, `apicalRelaxHeightM` up, `branchReadiness` down |
 | Thin spire | `apicalControl` 0.25, `sympodialOrderDecay` 0.95, then `branchReadiness` 2 to win the height back |
 | Broom of steep parallel limbs | `shootOrthotropy` 0.15 to 0.25, `limbLift` 0 |
-| Crown sits too low | `crownClearFrac` 0.5 to 0.6, `crownClearStrength` 9 (12 is the limit) |
+| Crown sits too low | `crownClearFrac` 0.4, `crownClearStrength` 5.5; 0.55 with 9 leaves bare spokes with a tuft at the end |
+| Old crown opens like a funnel | `crownArrest` 0.5, `apicalRelax` 0.7: the leader stops before the limbs do |
+| Tiers like a fir | `paStepBranch` 0.1: steep limbs that compete with the leader |
+| Closed crown edge, no sky from below | `fineShootLeafM2` up, `twigReachM` 0.5, `twigForkProb` down: fewer, shorter, leafier twigs |
+| Leaves like beads on a string | longer `rachisLength`, more and narrower leaflets |
 | Bundles of thin black twigs | `twigReachM` 0.5, `fineShootLenM` 0.1 to 0.13 |
 | Smooth bark | `ridgeScale` 0.015 to 0.04, `furrowStrength` 0.8 to 0.95; `peelCurl` must be 0 or plates vanish |
 | Bark plates too coarse | `plateScale` and `plateCellScale` 0.006, `ridgeScale` 0.015; below 0.01 the relief is gone |
@@ -47,7 +68,7 @@ Later steps do not undo earlier ones, except that anything which costs carbon mo
 | Flower clusters are white balls | longer `pedicel`, fewer `florets`, `petalWidth` below `petalLength` |
 | Florets stand in rings | `spreadVariation` 0.8, `pedicelVariation` 0.5, `scatter` 0.5 |
 
-Rows that did nothing visible: `canopy/size`, `canopy/spacing`, `phototropism` up to 0.3 on teak.
+Rows that did nothing visible: `canopy/cauline` between 0 and 1 (a fault, see NOTES), `canopy/size`, `canopy/spacing`, `phototropism` up to 0.3 on teak.
 Rows that surprise: a larger `shootMaxM` helps height to about 2 m a year and then starves the tree.
 
 ## Values by group
@@ -59,10 +80,11 @@ Tested on one species each, so a starting point only.
 | `basalDecumbency` | 0.42 | 0.3 | 0.07 |
 | `wanderRadPerM` | 2 | 3 | 0.6 |
 | `tropism` | 0.2 | 0.25 | 0.45 |
-| `sympodialAbort` | 0.4 | 0.3 | 0 |
-| `apicalRelaxHeightM` | 4.4 | 2 | 20 |
-| `branchReadiness` | 2.6 | 2.55 | 2 |
-| `crownClearFrac`, `crownClearStrength` | 0.6, 9 | 0.5, 9 | 0.55, 9 |
+| `sympodialAbort` | 0.4 | 0.3 | 0.02 |
+| `apicalRelaxHeightM` | 8 | 2 | 18 |
+| `crownArrest` | 0.5 | not moved | 0.5 |
+| `branchReadiness` | 2.6 | 2.55 | 1.4 |
+| `crownClearFrac`, `crownClearStrength` | 0.6, 9 | 0.5, 9 | 0.38, 5.5 |
 | `flareRadius`, `flareFalloff` | 1.65, 0.25 | 1.5, 0.08 | 2.1, 0.15 |
 
 Conifer with a leader, shrub from the ground and palm: not tried yet.
@@ -73,6 +95,9 @@ Rounds are drawn scans, sheets included. Times are read from the files of the dr
 
 | Species | Rounds | Time | Not reached with parameters |
 |---|---|---|---|
-| Umbrella thorn acacia | 12, after an earlier trial on the same tree | 7 minutes, trial not counted | see-through crown edge, thorns, dead wood |
-| Common hawthorn | 9 | 4 minutes | blossom crowded on some shoots only, thorns |
-| Teak | 17 | 5 minutes | closed dome at full height |
+| Umbrella thorn acacia | 12, then 6 | 7 minutes, trial not counted | several stems from the ground, dense crown when old, thorns, dead wood |
+| Common hawthorn | 9, then 2 | 4 minutes | blossom crowded on some shoots only, thorns |
+| Teak | 17, then 8 | 5 minutes | height when young, the giant of 500 years |
+
+The second round of all three (sources, photographs of known size, new sheets, refit) took 40 minutes together, most of it
+the search for sources and photographs. The first round compared trees of different size and had to be done again.
