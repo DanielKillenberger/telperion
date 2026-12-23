@@ -82,9 +82,7 @@ struct Live {
     /// Whether the most recent `frame()` call actually drew a whole frame into
     /// the swapchain, so synchronous canvas capture knows the buffer is fresh.
     last_frame_drew: bool,
-    /// Pause rather than rewind in calm, or a later gust replays old emitters.
-    last_wind_ms: Option<f64>,
-    wind_seconds: f64,
+    wind_clock: crate::redraw::WindClock,
     /// Studio's scene as its editor last stated it, for the pointer to meet.
     preview: crate::environment::preview::Preview,
 }
@@ -113,10 +111,17 @@ impl Live {
             redraw: Default::default(),
             site_programs: Default::default(),
             last_frame_drew: false,
-            last_wind_ms: None,
-            wind_seconds: 0.0,
+            wind_clock: Default::default(),
             preview: Default::default(),
         })
+    }
+
+    /// Steps every tree's wind to the page's `now_ms`.
+    fn step_wind(&mut self, now_ms: f64) {
+        let seconds = self.wind_clock.run(now_ms);
+        for tree in self.trees() {
+            tree.set_wind_time(seconds);
+        }
     }
 
     fn resize(&mut self, width: u32, height: u32) {
@@ -432,7 +437,7 @@ impl WebRenderer {
     }
 
     /// Replaces the spheres pressing on the tree, packed seven floats each
-    /// (`cx, cy, cz, radius, px, py, pz`, push in the wind drag's units).
+    /// (`cx, cy, cz, radius, px, py, pz`, push in units of 400 newtons).
     /// An invalid array is refused whole and the contacts held stay.
     #[wasm_bindgen(js_name = setContacts)]
     pub fn set_contacts(&self, packed: &[f32]) -> std::result::Result<(), JsError> {
@@ -593,8 +598,7 @@ impl WebRenderer {
         }
         if wind_active {
             live.redraw.ask();
-        } else if live.last_wind_ms.take().is_some() {
-            let seconds = live.wind_seconds as f32;
+        } else if let Some(seconds) = live.wind_clock.stop() {
             for tree in live.trees() {
                 tree.set_wind_time(seconds);
             }
@@ -618,14 +622,15 @@ impl WebRenderer {
                 tree.set_time(seconds);
             }
         }
-        if let (true, Some(now)) = (wind_active, now) {
-            if let Some(last) = live.last_wind_ms.replace(now) {
-                live.wind_seconds += (now - last) * 0.001;
-            }
-            let seconds = live.wind_seconds as f32;
-            for tree in live.trees() {
-                tree.set_wind_time(seconds);
-            }
+        // Trees in motion are drawn where their last step left them and take
+        // the next one once the device has the picture: a step before it holds
+        // the device up, and a tree that nearly fills a frame then misses every
+        // second one. A tree at rest or just set steps first, so its first
+        // picture is its own.
+        let wind = now.filter(|_| wind_active);
+        let running = live.trees().all(|tree| tree.wind_running());
+        if let (false, Some(now)) = (running, wind) {
+            live.step_wind(now);
         }
         live.draw(None).map_err(js_error)?;
         let whole = live.trees().all(|tree| tree.drew_whole());
@@ -635,6 +640,9 @@ impl WebRenderer {
         drawing.store(true, order);
         let queue = &live.renderer.gpu().queue;
         queue.on_submitted_work_done(move || drawing.store(false, order));
+        if let (true, Some(now)) = (running, wind) {
+            live.step_wind(now);
+        }
         // Keep one follow-up tick armed while the submitted frame is in flight
         // so asynchronous GPU error scopes (gpu.watch) are observed and retried
         // before requestAnimationFrame goes idle.

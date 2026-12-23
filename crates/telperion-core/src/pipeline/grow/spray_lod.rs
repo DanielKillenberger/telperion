@@ -17,7 +17,7 @@
 use super::spray::{append_transformed_aniso, room, stands_on_peg};
 use super::spray_sparse::{sparse_shoot, SPARSE};
 use crate::math::Vec3;
-use crate::pipeline::foliage::{Element, Level};
+use crate::pipeline::foliage::{outline::past_seam, Element, Level};
 use crate::Result;
 
 /// The far level's three quads: their vertices and their indices.
@@ -88,6 +88,34 @@ pub(super) fn slice_area(positions: &[Vec3], indices: &[u32]) -> f64 {
         area += 0.5 * (p1 - p0).cross(p2 - p0).length();
     }
     area
+}
+
+/// A needle's surface with its section closed over that surface as built. A
+/// spike is closed, and an open half shaft hides as much sky with less
+/// surface, by the face between its two edges. That face counts by how far
+/// open the section is, so 1 on every needle that is not.
+pub(super) fn closed_over_open(base: &Element) -> f64 {
+    let Some(a) = &base.anatomy else { return 1. };
+    // The first section and the last may be one point.
+    let across = a.sections.iter().map(|s| s.len()).max();
+    let open = 2. * past_seam(across.map_or(0, |n| n - 1), base.section_roundness);
+    if open == 0. {
+        return 1.;
+    }
+    let blade = slice_area(&base.positions, &base.indices[a.indices.clone()]);
+    let edges = |s: &std::ops::Range<usize>| {
+        let (left, right) = (base.positions[s.start], base.positions[s.end - 1]);
+        ((left + right) * 0.5, (right - left).length())
+    };
+    let lid: f64 = a
+        .sections
+        .windows(2)
+        .map(|w| {
+            let ((p, from), (q, to)) = (edges(&w[0]), edges(&w[1]));
+            0.5 * (from + to) * (q - p).length()
+        })
+        .sum();
+    1. + open * lid / blade
 }
 
 /// Compact deterministic orthographic silhouette area (m²) projected onto the
@@ -284,7 +312,8 @@ pub(super) fn build_conifer_levels(
     let needle = base.section_roundness >= 0.5;
     if card && needle && mid_dev > coarse_dev && mid > SPARSE.1 {
         let length = base.positions.iter().fold(0.0_f64, |l, p| l.max(p.y));
-        let fine = (slice_area(positions, indices), sil_xy + sil_zy);
+        let surface = slice_area(positions, indices) * closed_over_open(base);
+        let fine = (surface, sil_xy + sil_zy);
         let spikes = sparse_shoot(mid_needles, length, fine, (aabb_min, aabb_max));
         if let Some((points, triangles)) = spikes {
             let start = level_indices.len() as u32;

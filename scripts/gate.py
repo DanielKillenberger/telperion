@@ -41,6 +41,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import subprocess
 import sys
 import time
@@ -104,16 +105,40 @@ def shrinks_only(base: str) -> list[str]:
     return errors
 
 
-def stale(listed: dict[str, dict]) -> tuple[list[str], dict[str, set[str]]]:
+def listed_targets(listing: dict) -> list[str]:
+    """The target triples resolved by nextest/Cargo for this run."""
+    meta = listing.get("rust-build-meta") or {}
+    platforms = meta.get("platforms") or {}
+    targets = [
+        t["platform"]["triple"]
+        for t in (platforms.get("targets") or [])
+        if isinstance(t, dict) and (t.get("platform") or {}).get("triple")
+    ]
+    if targets:
+        return targets
+    tp = [
+        t["triple"]
+        for t in (meta.get("target-platforms") or [])
+        if isinstance(t, dict) and t.get("triple")
+    ]
+    if tp:
+        return tp
+    host = ((platforms.get("host") or {}).get("platform") or {}).get("triple")
+    return [host] if host else []
+
+
+def stale(listed: dict[str, dict]) -> tuple[list[str], dict[str, set[str]], list[str]]:
     """Allowlisted tests the gate no longer runs and any workspace package no
-    suite would run, with each package's tests as its JUnit report names them."""
+    suite would run, with each package's tests as its JUnit report names them
+    and the target triples resolved by nextest/Cargo."""
     out = subprocess.run(nextest("list", "--message-format", "json"), cwd=ROOT,
                          capture_output=True, text=True, check=True).stdout
+    listing = json.loads(out)
     runs = set()
     errors = []
     expected: dict[str, set[str]] = {}
     covered = {package for packages in RUST.values() for package in packages}
-    for suite in json.loads(out)["rust-suites"].values():
+    for suite in listing["rust-suites"].values():
         binary = suite["binary-name"]
         package = suite["package-name"]
         if package not in covered:
@@ -123,7 +148,11 @@ def stale(listed: dict[str, dict]) -> tuple[list[str], dict[str, set[str]]]:
                 runs.add(f"{binary} {name}")
                 expected.setdefault(package, set()).add(f"{suite['binary-id']} {name}")
     errors = sorted(set(errors))
-    return errors + [f"{name}: stale, the gate runs no such test" for name in listed if name not in runs], expected
+    return (
+        errors + [f"{name}: stale, the gate runs no such test" for name in listed if name not in runs],
+        expected,
+        listed_targets(listing),
+    )
 
 
 RUSTDOC_RUNS = {"", "rust", "should_panic", "no_run", "compile_fail"}
@@ -192,6 +221,31 @@ NO_GEOMETRY = ("core without geometry", [
     ["cargo", "build", "--profile", "ci", "-p", "telperion-core", "--no-default-features"],
     ["cargo", "test", "--profile", "ci", "-p", "telperion-core", "--no-default-features", "--lib"],
 ])
+# CI jobs in `.github/workflows/tests.yml` that the local gate does not run:
+# printed at the end so a green gate is not mistaken for green CI.
+CI_NOT_RUN = (
+    ("fmt", "cargo fmt --all --check"),
+    (
+        "native FFI & C++ harness",
+        "cargo test --profile ci -p telperion-materials --all-features && "
+        "cargo build --profile ci -p telperion-ffi && "
+        "cargo test --profile ci -p telperion-ffi && "
+        "g++ -std=c++17 -Wall -Wextra -Werror -Icrates/telperion-ffi/include "
+        "crates/telperion-ffi/tests/ffi_smoke.cpp -Ltarget/ci -ltelperion_ffi "
+        "-Wl,-rpath,'$ORIGIN' -o target/ci/ffi_smoke && ./target/ci/ffi_smoke && "
+        "python3 -m py_compile scripts/fetch-swissalti3d.py && "
+        "python3 -m unittest -v scripts/test_fetch_swissalti3d.py",
+    ),
+    (
+        "bindings (binding, Three.js, Studio export)",
+        "npm run test:bindings && npm run test:three && npm run site:build && npm run studio:export:verify",
+    ),
+    (
+        "package tarball check",
+        'tarball=$(npm pack --json | jq -r \'.[0].filename\') && '
+        'rm -rf dist && tar -xzf "$tarball" --strip-components=1 package/dist && npm run test:dist',
+    ),
+)
 
 
 def ci_check(name: str, commands: list[list[str]]) -> list[str]:
@@ -268,6 +322,9 @@ def write_receipt(suite: str, key: str) -> None:
     os.replace(f"{path}.tmp", path)
 
 
+ENFORCED_TARGET = "x86_64-unknown-linux-gnu"
+
+
 def recorded_env() -> dict[str, str]:
     env = dict(os.environ)
     env["CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER"] = os.path.join(ROOT, "scripts", "gate_test.py")
@@ -332,8 +389,10 @@ def run_rust(suites: list[str], budgets: str, expected: dict[str, set[str]]) -> 
     if code == TESTS_FAILED:
         run_id = latest_run()
         if run_id:
-            with open(FAILED_RUN, "w") as f:
+            os.makedirs(os.path.dirname(FAILED_RUN), exist_ok=True)
+            with open(f"{FAILED_RUN}.tmp", "w") as f:
                 f.write(run_id)
+            os.replace(f"{FAILED_RUN}.tmp", FAILED_RUN)
     return (green_suites(suites, expected) if code in (0, TESTS_FAILED) else []), seconds
 
 
@@ -345,6 +404,9 @@ def local_key(key: str) -> str:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="master")
     parser.add_argument("--full", action="store_true", help="ignore the receipts and run every suite")
@@ -374,9 +436,16 @@ def main() -> int:
             print(missing, file=sys.stderr)
             return 1
         before = time.monotonic()
-        problems, expected = stale(listed)
+        problems, expected, targets = stale(listed)
         errors += problems
         print(f"gate: build and listing {time.monotonic() - before:.0f} s")
+        unenforced = [t for t in targets if t != ENFORCED_TARGET]
+        if unenforced or not targets:
+            shown = ", ".join(unenforced) if unenforced else f"{platform.system()} {platform.machine()}"
+            print(
+                f"gate: per-test memory limit (scripts/gate_test.py) is not enforced for "
+                f"{shown} (only {ENFORCED_TARGET})"
+            )
     if "package" in running and not errors:
         package = ci_check(*PACKAGE)
         errors += package
@@ -409,6 +478,9 @@ def main() -> int:
         print("gate: failed: " + ", ".join(failed), file=sys.stderr)
         return 1
     print("gate: green")
+    print("gate: CI jobs not run here (.github/workflows/tests.yml):")
+    for job, cmd in CI_NOT_RUN:
+        print(f"  {job}: {cmd}")
     return 0
 
 

@@ -53,7 +53,7 @@ pub(crate) struct ForestTreeGpu {
     pub base_ext_scale: [f32; 4],
     /// Local bark-relief gating: `(young_furrow*papery, mature_furrow*papery, mature_radius, mature_span)`.
     pub bark_relief_a: [f32; 4],
-    /// Local bark-relief gating: `(upper_bark_height, upper_bark_span, papery_gate, 0)`.
+    /// Local bark-relief gating: `(upper_bark_height, upper_bark_span, papery_gate, ridge_scale)`.
     pub bark_relief_b: [f32; 4],
 }
 
@@ -150,7 +150,7 @@ impl ForestTreeGpu {
                 m.upper_bark_height as f32,
                 m.upper_bark_span as f32,
                 papery_gate as f32,
-                0.0,
+                m.ridge_scale as f32,
             ];
         } else {
             self.bark_relief_a = [0.0; 4];

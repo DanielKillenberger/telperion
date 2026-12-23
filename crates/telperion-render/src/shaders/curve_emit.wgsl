@@ -23,6 +23,7 @@ fn put_index(at: u32, value: u32) {
 var<private> clear: bool;
 var<private> ring_maturity: f32; // BURL
 var<private> ring_valley: f32;
+var<private> ring_hold: f32; // the relief left to the ray
 var<private> ring_run: u32;
 
 fn put(at: u32, position: vec3<f32>, normal: vec3<f32>, along: f32, angle: f32, radius: f32) {
@@ -30,10 +31,11 @@ fn put(at: u32, position: vec3<f32>, normal: vec3<f32>, along: f32, angle: f32, 
     let y = select(position.y, 0.0, clear && position.y < 0.0);
     var nx = normal.x;
     nx = pack_maturity(normal.x, ring_maturity); // BURL
-    let nz = pack_valley(normal.z, ring_valley);
+    let ny = pack_low(normal.y, ring_hold);
+    let nz = pack_low(normal.z, ring_valley);
     put_pair(b, vec2f(position.x, y));
     put_pair(b + 1u, vec2f(position.z, nx));
-    put_pair(b + 2u, vec2f(normal.y, nz));
+    put_pair(b + 2u, vec2f(ny, nz));
     put_pair(b + 3u, vec2f(along, angle));
     put_pair(b + 4u, vec2f(radius, bitcast<f32>(ring_run)));
 }
@@ -94,18 +96,11 @@ fn eval_cambial_profile(centre: vec3<f32>, radius: f32, along: f32, slope: f32, 
     let furrow_depth = cfg.flute_extra.x;
     if (furrow_depth != 0.0 && cfg.cambial_fluting < 1.0) {
         var f_scale = max(1.0 - cfg.cambial_fluting, 0.0);
-        // Cleanly subsume legacy 5-lobe sine furrow where close-up organic braided 3D relief is active.
-        if (cfg.orthographic == 0u && relief_eligible && (!is_trunk || centre.y < 6.0) && abs(furrow_depth) > 0.008 && radius > 0.10) {
-            let fg = local_relief_gate(radius, centre.y);
-            if (fg > 0.0) {
-                let near_hi = clamp(radius * 10.0, 2.35, 9.0);
-                let dist = distance(centre, cfg.eye.xyz);
-                let close_sub = (1.0 - smoothstep(0.65 * near_hi, near_hi, dist))
-                    * smoothstep(0.10, 0.20, radius)
-                    * smoothstep(0.008, 0.024, abs(furrow_depth))
-                    * fg;
-                f_scale *= (1.0 - close_sub);
-            }
+        // Where the bark's own relief stands on the mesh, the sine furrow gives way to it.
+        if (relief_eligible && abs(furrow_depth) > 0.008 && radius > 0.10) {
+            f_scale *= 1.0 - smoothstep(0.10, 0.20, radius)
+                * smoothstep(0.008, 0.024, abs(furrow_depth))
+                * local_relief_gate(radius, centre.y);
         }
         let fwd = select(
             vec2<f32>(furrow_weight(radius), 0.0),
@@ -319,6 +314,9 @@ fn emit_ring(r: u32,lane:u32) {
             let angle = TAU * f32(k) / f32(sides);
             ring_maturity = stored; // BURL
             ring_valley = 0.0;
+            // A shaped run's rings are its cell's, and a view far past its
+            // budget is cut its coarsest: both are too few for the relief.
+            ring_hold = f32(section != 0xFFFFFFFFu || atomicLoad(&totals[CHOSEN]) > 2u);
             var at: array<vec3<f32>, 2>;
             var chart = vec3f(p.along, angle+grain_shift, p.radius);
             if (section != 0xFFFFFFFFu) {

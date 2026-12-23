@@ -17,6 +17,11 @@ pub(crate) struct Layout {
     pub(crate) kind: &'static str,
     pub(crate) normalized: bool,
 }
+pub(crate) const VEC2: Layout = Layout {
+    component: FLOAT,
+    kind: "VEC2",
+    normalized: false,
+};
 pub(crate) const VEC3: Layout = Layout {
     component: FLOAT,
     kind: "VEC3",
@@ -202,6 +207,7 @@ pub(crate) struct Doc {
     pub(crate) nodes: Vec<Value>,
     pub(crate) materials: Vec<Value>,
     pub(crate) skins: Vec<Value>,
+    images: Vec<Value>,
     pub(crate) instanced: bool,
 }
 
@@ -295,6 +301,7 @@ impl Doc {
         target: Option<u32>,
     ) -> Result<usize> {
         let width = match layout.kind {
+            "VEC2" => 2,
             "VEC3" => 3,
             "VEC4" => 4,
             "MAT4" => 16,
@@ -313,6 +320,17 @@ impl Doc {
                 }
             },
         )
+    }
+
+    /// The file's one texture, a PNG clamped to its edges and smoothed
+    /// between its levels.
+    pub(crate) fn texture(&mut self, png: &[u8]) -> Result<()> {
+        let view = self.view_with(png.len(), None, "glb texture", |bin| {
+            bin.extend_from_slice(png);
+        })?;
+        self.images
+            .push(json!({ "bufferView": view, "mimeType": "image/png" }));
+        Ok(())
     }
 
     pub(crate) fn node(&mut self, node: Value) -> usize {
@@ -347,12 +365,21 @@ impl Doc {
         }
         root.insert("scene".into(), json!(0));
         root.insert("scenes".into(), json!([{ "nodes": roots }]));
+        if !self.images.is_empty() {
+            let clamp = 33071;
+            root.insert("textures".into(), json!([{ "source": 0, "sampler": 0 }]));
+            root.insert(
+                "samplers".into(),
+                json!([{ "magFilter": 9729, "minFilter": 9987, "wrapS": clamp, "wrapT": clamp }]),
+            );
+        }
         let node_count = self.nodes.len() as u64;
         let arrays = [
             ("nodes", self.nodes),
             ("meshes", self.meshes),
             ("materials", self.materials),
             ("skins", self.skins),
+            ("images", self.images),
             ("accessors", self.accessors),
             ("bufferViews", self.views),
         ];

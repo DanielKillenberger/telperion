@@ -39,6 +39,8 @@ REQUIRED_PNGS = [
     "02b_ground_shadow_trunk_only.png",
     "03_bark_macro_closeup.png",
     "03b_bark_rotated_sun.png",
+    "03d_bark_3m.png",
+    "03e_bark_10m.png",
     "04_canopy_leaf_closeup.png",
     "05_maple_full_tree.png",
     "06_maple_leaf_closeup.png",

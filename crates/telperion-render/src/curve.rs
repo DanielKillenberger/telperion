@@ -99,7 +99,7 @@ pub(crate) struct CurveGpu {
     /// What the most any view could ask of this tree rests on.
     demand: Demand,
     shape: [f32; 4],
-    bark_relief: [f32; 6],
+    bark_relief: [f32; 7],
     pub(crate) carving: [f32; 3],
     collars: Vec<TrunkCollar>,
     /// The buffers both views write in turn, and each view's own.
@@ -457,7 +457,14 @@ impl CurveGpu {
             f.read();
         }
         let held = |b: Budget, f: &Feedback| {
+            // A sixty-fourth of the budget stands whatever a view asked, a
+            // whole tree's worth, so a step back from a view of bare trunk
+            // finds room for the twigs.
+            let floor = [b.rings, b.vertices, b.tube_indices, b.ribbon_indices];
             let mut capacity = f.capacity();
+            for (cap, whole) in capacity.iter_mut().zip(floor) {
+                *cap = (*cap).max(u64::from(whole / 64));
+            }
             // Leave room for the newly subdivided band on its first frame.
             if self.carving[2] > 0.0 {
                 for (cap, extra) in capacity.iter_mut().zip([512, 100_000, 600_000, 0]) {
@@ -669,7 +676,7 @@ impl CurveGpu {
             br[2].to_bits(),
             br[3].to_bits(),
         ]);
-        c[188..192].copy_from_slice(&[br[4].to_bits(), br[5].to_bits(), 0, 0]);
+        c[188..192].copy_from_slice(&[br[4].to_bits(), br[5].to_bits(), br[6].to_bits(), 0]);
         c
     }
 }

@@ -119,13 +119,27 @@ fn nearest(c: Cluster) -> f32 {
 
 // Whether any of cluster `i` stands inside the frustum.
 fn visible(i: u32) -> bool {
-    if (cfg.culling == 0u) { return true; }
     let c = cluster(i);
+    return in_view(c.centre, c.reach);
+}
+
+// Whether anything within `reach` of `centre` stands inside the frustum;
+// where `reach` is negative, whether all within it does.
+fn in_view(centre: vec3<f32>, reach: f32) -> bool {
+    if (cfg.culling == 0u) { return true; }
     for (var k = 0u; k < 6u; k++) {
         let p = cfg.planes[k];
-        if (dot(p.xyz, c.centre) + p.w < -c.reach) { return false; }
+        if (dot(p.xyz, centre) + p.w < -reach) { return false; }
     }
     return true;
+}
+
+// Whether the cluster being walked stands across the frustum's edge.
+var<private> crosses: bool;
+
+// How much coarser wood within `reach` of `centre` is cut: `plan::unseen`.
+fn unseen(centre: vec3<f32>, reach: f32) -> f32 {
+    return select(1.0, 8.0, crosses && !in_view(centre, reach));
 }
 
 const MAX_FLUTE_AMP: f32 = 0.36;
@@ -462,11 +476,26 @@ fn push(w: ptr<function, Walk>, ring: Ring, held: bool, write: bool, base: vec4<
     (*w).pending = ring;
 }
 
+// How far apart vertices stand to carry the bark's relief at `p`, or zero
+// where the mesh has none to carry: `Curve::relief_spacing`.
+fn relief_spacing(p: Point, error: f32) -> f32 {
+    if (cfg.orthographic != 0u || error > 2.0) { return 0.0; }
+    let ridge = cfg.bark_relief_b.z;
+    let spacing = 4.0 * max(error, 1.0) / min(pixels_at(p.centre), RELIEF_PIXELS);
+    if (spacing >= ridge || local_relief_gate(p.radius, p.centre.y) <= 0.0) { return 0.0; }
+    return spacing;
+}
+
+// Doubling from `least`, so a nearer view adds vertices and moves none.
+fn relief_steps(length: f32, spacing: f32, least: f32, most: u32) -> u32 {
+    return min(u32(least * exp2(ceil(log2(max(length / (spacing * least), 1.0))))), most);
+}
+
 // Local continuous bark-relief gate [0, 1], matching `Curve::relief_gate_at`.
 fn local_relief_gate(radius: f32, y: f32) -> f32 {
     let yf = cfg.bark_relief_a.x;
     let mf = cfg.bark_relief_a.y;
-    if (yf <= 0.14 && mf <= 0.14) { return 0.0; }
+    if (radius <= 0.025 || (yf <= 0.14 && mf <= 0.14)) { return 0.0; }
     let mr = cfg.bark_relief_a.z;
     let ms = cfg.bark_relief_a.w;
     let uh = cfg.bark_relief_b.x;
@@ -478,7 +507,7 @@ fn local_relief_gate(radius: f32, y: f32) -> f32 {
     return smoothstep(0.14, 0.24, furrow);
 }
 
-fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_root: bool, aerial: bool, relief: bool) -> Ring {
+fn ring_at(p: Point, slope: f32, finest: f32, shaped: bool, is_trunk: bool, is_root: bool, aerial: bool, relief: bool) -> Ring {
     var r: Ring;
     r.p = p;
     r.slope = slope;
@@ -497,18 +526,14 @@ fn ring_at(p: Point, slope: f32, error: f32, shaped: bool, is_trunk: bool, is_ro
             b_factor *= ab.y;
         }
     }
-    let rho = (p.radius + buttress_amp) * (1.0 + depth) * pixels_at(p.centre);
+    let widest = p.radius + buttress_amp;
+    let rho = widest * (1.0 + depth) * pixels_at(p.centre);
+    let error = finest * unseen(p.centre, 1.5 * widest);
     r.sides = sides(rho, 0.5 * error, b_factor, oval);
-    // Girth- & furrow-gated close-up tessellation for braided 3D bark silhouette relief.
-    if (!shaped && cfg.orthographic == 0u && relief && (!is_trunk || p.centre.y < 6.0) && p.radius > 0.10) {
-        let fg = local_relief_gate(p.radius, p.centre.y);
-        let near_hi = clamp(p.radius * 10.0, 2.35, 9.0);
-        let dist = distance(p.centre, cfg.eye.xyz);
-        if (fg > 0.0 && dist < near_hi) {
-            let fade = 1.0 - smoothstep(0.65 * near_hi, near_hi, dist);
-            let girth = smoothstep(0.10, 0.28, p.radius);
-            let goal = mix(96.0, 256.0, girth) * fade * fg;
-            r.sides = max(r.sides, u32(clamp(floor(goal / 8.0 + 0.5) * 8.0, 3.0, 256.0)));
+    if (!shaped && relief) {
+        let spacing = relief_spacing(p, error);
+        if (spacing > 0.0) {
+            r.sides = max(r.sides, relief_steps(TAU * widest, spacing, 8.0, RELIEF_SIDES));
         }
     }
     let band = cfg.flute_extra.yzw;
@@ -537,6 +562,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
         w.site = select(0x80000000u, 0xc0000000u, (c.flags & 128u) != 0u) | (c.flags >> 8u);
     }
     let half = 0.5 * error;
+    crosses = !in_view(c.centre, -c.reach);
     var held = false;
     if ((c.flags & 4u) != 0u) {
         for (var k = 0u; k < c.count; k++) {
@@ -583,17 +609,18 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             let rho=a.radius*pixels_at(a.centre)*(0.5/error);
             let rho1=b.radius*pixels_at(b.centre)*(0.5/error);
             let amp=select(0.0,shoot_strength(a,b,min(rho,rho1)),fine && min(rho,rho1)*2.0*error>=cfg.ribbon);
-            var n = pieces(a, b, half, w.trunk, w.root, flags, shoot && rho>2.0,amp);
-            if (cfg.orthographic == 0u && c.relief && (!w.trunk || min(a.centre.y, b.centre.y) < 6.0) && max(a.radius, b.radius) > 0.10) {
-                let fg = max(local_relief_gate(a.radius, a.centre.y), local_relief_gate(b.radius, b.centre.y));
-                let hi_r = max(a.radius, b.radius);
-                let near_hi = clamp(hi_r * 10.0, 2.35, 9.0);
-                let dist = distance(0.5 * (a.centre + b.centre), cfg.eye.xyz);
-                if (fg > 0.0 && dist < near_hi) {
-                    let fade = 1.0 - smoothstep(0.65 * near_hi, near_hi, dist);
-                    let girth = smoothstep(0.10, 0.28, hi_r);
-                    let spacing = mix(0.24, 0.075, fade * girth * fg);
-                    n = max(n, clamp(u32(ceil(distance(a.centre, b.centre) / spacing)), 1u, MOST_PIECES));
+            var middle = a;
+            middle.centre = 0.5 * (a.centre + b.centre);
+            middle.radius = max(a.radius, b.radius);
+            let span = distance(a.centre, b.centre);
+            var widest = middle.radius;
+            if (w.trunk) { widest += cfg_buttress_amp_bend(min(a.centre.y, b.centre.y), widest).x; }
+            let coarser = unseen(middle.centre, 0.5 * span + 1.5 * widest);
+            var n = pieces(a, b, half * coarser, w.trunk, w.root, flags, shoot && rho>2.0,amp);
+            if (c.relief) {
+                let spacing = relief_spacing(middle, error * coarser);
+                if (spacing > 0.0) {
+                    n = max(n, relief_steps(span, 1.5 * spacing, 1.0, MOST_PIECES));
                 }
             }
             let band = cfg.flute_extra.yzw;

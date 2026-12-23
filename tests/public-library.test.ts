@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { afterEach, expect, it, vi } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Library } from "../apps/studio/Library";
+import { LibraryCard } from "../apps/studio/Library";
 import { build } from "vite";
 import { onRequest } from "../functions/api/[[path]]";
 import { CATALOGUE } from "../src/browser/presets.generated";
@@ -345,7 +345,7 @@ it("opens ?tree in place and forwards exact stale refusal to the notice", async 
   const check = vi.fn().mockResolvedValueOnce({}).mockRejectedValueOnce(Error("invalid /age"));
   const { params } = await libraryTree(url.slice(1), signal, check);
   expect(params.family).toEqual(family);
-  const html = renderToStaticMarkup(createElement(Library, { params, select: () => {} }));
+  const html = renderToStaticMarkup(createElement(LibraryCard, { params, open: () => {}, add: true }));
   expect(html).toContain("Copper oak · @alba · CC0");
   expect(html).toContain("https://example.org");
   expect(html).toContain("/age · 2026");
@@ -356,6 +356,6 @@ it("opens ?tree in place and forwards exact stale refusal to the notice", async 
 it("keeps server secrets out of all built browser chunks", async () => {
   const result = await build({ configFile: "vite.site.config.ts", logLevel: "silent", build: { write: false } });
   const chunks = result.output.map(item => item.code ?? "").join("");
-  expect(chunks).toContain("Publish to Library");
+  expect(chunks).toContain("Add your tree to the library");
   expect(chunks).not.toMatch(/TURNSTILE_SECRET|ADMIN_TOKEN|IP_SALT/);
 });

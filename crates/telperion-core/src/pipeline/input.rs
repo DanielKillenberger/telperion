@@ -172,7 +172,7 @@ impl Inputs {
     /// family's own; read off the family as the supernatural group applies it.
     #[cfg(test)]
     pub(crate) fn of(family: &Family, envelope: Envelope) -> Self {
-        Self::with_surface(family, envelope, family.surface, 0.0, [0.0; 6], 0)
+        Self::with_surface(family, envelope, family.surface, 0.0, [0.0; 7], 0)
     }
 
     /// One ridge depth per tree, using the bark at the base of the stem.
@@ -225,9 +225,10 @@ impl Inputs {
                 m.mature_span as f32,
                 m.upper_bark_height as f32,
                 m.upper_bark_span as f32,
+                m.ridge_scale as f32,
             ]
         } else {
-            [0.0; 6]
+            [0.0; 7]
         };
         #[cfg(feature = "geometry")]
         let min_sides = crate::pipeline::surface::fluting::GROWN_MIN_SIDES;
@@ -248,7 +249,7 @@ impl Inputs {
         envelope: Envelope,
         surface: SurfaceParams,
         furrow_depth: f64,
-        bark_relief: [f32; 6],
+        bark_relief: [f32; 7],
         min_sides: u32,
     ) -> Self {
         let applied = family.applied();

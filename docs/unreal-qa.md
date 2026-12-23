@@ -10,6 +10,7 @@ Native FFI tests (`ffi_smoke.cpp`) and `RunUAT.sh BuildPlugin` prove ABI math an
 - **Headless / Offscreen Only:** Every Unreal Engine run uses `-AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound` so no desktop window ever opens or steals focus.
 - **GPU Serialization:** All Vulkan runs execute under `flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~` so UE 5.9 safely shares the GPU with concurrent `telperion-render` jobs.
 - **Zero Sandbox Mutation:** The harness builds inside ephemeral `/tmp/telperion-ue-qa-project/` and writes captures to `/tmp/telperion-gallery/ue-visual-qa/` — it never touches user projects (e.g. `~/Projects/TelperionUE5Demo`) or repo-tracked files during QA runs.
+- **Rebuild Copied Projects Before Running:** A copied Unreal project must be rebuilt before it runs; its compiled module embeds the first project's absolute library path (`libtelperion_ffi.so` / plugin path) and otherwise loads the plugin twice.
 
 ## 2. Commands
 
@@ -24,7 +25,7 @@ What this does:
 2. Stages `plugins/unreal/Telperion/` and the `TelperionVisualQA` commandlet (`scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp`) into `/tmp/telperion-ue-qa-project/`.
 3. Compiles `TelperionVisualQAEditor Linux Development` against UE 5.9.
 4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan under `flock /tmp/telperion-gpu.lock`, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check and an Age-20 `japanese-maple` pass verifying crisp 1024² SDF `BLEND_Masked` 7-ray palmate leaves, smooth maple bark, and shadows).
-5. Captures 12 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
+5. Captures 14 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
 6. Runs the pure-stdlib Python verifier `scripts/check-ue-visual-qa.py`, exiting non-zero if any gate fails.
 
 ### Re-cook Packaged Path B Default Material Assets
@@ -78,6 +79,7 @@ All 12 shots are rendered at `1280x720` into a 16-bit float render target (`RTF_
 | `02b_ground_shadow_trunk_only.png` | Exact same camera, light, locked exposure, frozen pose, and visible leaves as `02`, toggling **only** `LeafInstances` shadow casting (`SetCastShadow(false)` / `bCastDynamicShadow = false`), strictly isolating the cast leaf shadow delta. |
 | `03_bark_macro_closeup.png` | Tight macro close-up of the sunlit lower oak trunk and root flare under 30° raking sunlight, verifying 4-pass fracture bark plates, POM, directional horizon self-shadowing, close-up micro-fibre, lichen rosettes, and girth-gated 3D trunk silhouette displacement. |
 | `03b_bark_rotated_sun.png` | Exact same camera as `03` with the sun azimuth rotated by +95° (at constant `-30°` pitch) to verify directional sunlight/normal lighting response (combined direct N·L + POM horizon response, not isolated POM-only proof). |
+| `03d_bark_3m.png`, `03e_bark_10m.png` | The same bark, lens, side and sun as `03`, from 3 m and 10 m off the trunk: the relief must fade with its size on the picture, not at a distance of its own. |
 | `04_canopy_leaf_closeup.png` | Close-up of an outer sunlit/side-lit oak foliage cluster and twigs, verifying 1024² SDF `BLEND_Masked` lobed silhouettes, bullation/venation normals, per-instance color variation, physical dielectric cuticle reflectance (`leaf_sheen` bounded non-metallic), unboosted canonical `leaf_optical_transmittance` backlit SSS, and twig attachment. |
 | `05_maple_full_tree.png` | 3/4 establishing view of Age-20 Japanese Maple showing crimson crown silhouette, smooth fine grey-brown bark, and ground shadow. |
 | `06_maple_leaf_closeup.png` | Close-up of sunlit outer Japanese Maple 7-ray serrated palmate leaves verifying crisp `BLEND_Masked` SDF cutouts, palmate venation, cuticle sheen, and unboosted backlit SSS. |
@@ -100,12 +102,12 @@ All 12 shots are rendered at `1280x720` into a 16-bit float render target (`RTF_
 | **Bark Directional Response** | Comparing `03` vs `03b` (+95° sun yaw at constant `-30°` pitch) strictly on the eroded central trunk intersection (zero background leakage): `trunk_px >= 50,000`, `mean_abs_luma_diff >= 0.04` | Static/unlit bark ignoring directional sunlight/normal changes across azimuth rotation. |
 | **Canopy Outward Shading** | On living leaf pixels of `04`: coverage `>= 12%`, `mean_luma >= 0.08`, `p90 - p10 >= 0.10` | Inverted winding / dark inside-out leaves or flat unshaded foliage. |
 | **Japanese Maple SDF, Bark & Shadows** | On Age-20 Maple (`06`, `07`/`07b`, `08`): leaf coverage `>= 8%`, background gaps `>= 8%`, `p90 - p10 >= 0.08`, shadow ground darkening `>= 3%` (`drop >= 18%`), maple bark coverage `>= 12%` (`std_norm >= 0.08`, `grad_norm >= 0.05`), and `maple_gpu_fps >= 60.0` | Broken 1024² SDF palmate masking, missing masked leaf shadows, or flat maple bark. |
-| **Frame Health & Zero Artifacts** | All 12 PNGs `>= 1280x720`, `mean_luma >= 0.04`, `p95_luma >= 0.15`, `0` magenta shader-error pixels (`R>200, G<40, B>200`) | Black frames, broken cameras, failed material compilation. |
+| **Frame Health & Zero Artifacts** | All 14 PNGs `>= 1280x720`, `mean_luma >= 0.04`, `p95_luma >= 0.15`, `0` magenta shader-error pixels (`R>200, G<40, B>200`) | Black frames, broken cameras, failed material compilation. |
 | **Age-40 Vulkan Performance** | `preset_id == "oregon-white-oak"`, `age_years >= 40`, `bench_frames >= 120`, `bench_sim_elapsed_s >= 1.9` (`GFrameCounter`/`GFrameNumber` advanced each tick), `bench_gpu_synced == true` (`RHICmdList.SubmitAndBlockUntilGPUIdle()` at both boundaries), `gpu_fps >= 60.0` at `1280x720` | CPU per-frame vertex/instance upload regressions, skipped ticks, unsynchronized GPU queues, wrong benchmark workload, or heavy shader collapse. |
 
 ## 5. Mandatory Visual Inspection Rule
 
-Passing `scripts/check-ue-visual-qa.py` is **necessary but never sufficient**. Every agent or contributor modifying UE rendering MUST open and inspect **all 12 PNGs** in `/tmp/telperion-gallery/ue-visual-qa/` (using `read_file` for agents) to confirm with their own eyes:
+Passing `scripts/check-ue-visual-qa.py` is **necessary but never sufficient**. Every agent or contributor modifying UE rendering MUST open and inspect **all 14 PNGs** in `/tmp/telperion-gallery/ue-visual-qa/` (using `read_file` for agents) to confirm with their own eyes:
 - Dappled, realistic leaf shadows extending well beyond the trunk shadow (`01`, `02` vs `02b`, `05`, `07` vs `07b`).
 - Unmistakable, crisp 3D fissured procedural oak bark relief, directional light/horizon response, and smooth grey-brown maple bark (`03`, `03b`, `08`).
 - Natural leaf venation, crisp 1024² SDF lobed & 7-ray palmate cutouts, per-leaf color variation, dual-lobe cuticle sheen, backlit subsurface scattering, and solid branch attachment (`04`, `06`).

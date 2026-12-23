@@ -167,22 +167,21 @@ pub(crate) struct Assignment {
 
 impl MaterialAtlas {
     pub fn new(gpu: &Gpu) -> Self {
-        let bark = Cache::with_pair(
-            gpu,
-            crate::shaders::bark_bake(),
-            wgpu::AddressMode::Repeat,
-            Pair::with_edge(gpu, 1, pair::EDGE),
-            8,
-            true,
-        );
         let leaf = Cache::new(
             gpu,
             crate::shaders::leaf_bake(),
             wgpu::AddressMode::ClampToEdge,
         );
-        let cutout = Self::cutout_group(gpu, &bark, &leaf);
+        let cutout = Self::cutout_group(gpu, &leaf);
         Self {
-            bark,
+            bark: Cache::with_pair(
+                gpu,
+                crate::shaders::bark_bake(),
+                wgpu::AddressMode::Repeat,
+                Pair::with_edge(gpu, 1, pair::EDGE),
+                8,
+                true,
+            ),
             leaf,
             cutout,
             carvings: crate::carving::Carvings::new(gpu),
@@ -231,8 +230,8 @@ impl MaterialAtlas {
         let leaf = self
             .leaf
             .commit(gpu, a.leaf, a.old.map(|v| v[1]), a.layers[1]);
-        if bark || leaf {
-            self.cutout = Self::cutout_group(gpu, &self.bark, &self.leaf);
+        if leaf {
+            self.cutout = Self::cutout_group(gpu, &self.leaf);
         }
         bark || leaf
     }
@@ -252,38 +251,27 @@ impl MaterialAtlas {
         }
         reset(&mut self.bark, gpu);
         reset(&mut self.leaf, gpu);
-        self.cutout = Self::cutout_group(gpu, &self.bark, &self.leaf);
+        self.cutout = Self::cutout_group(gpu, &self.leaf);
         self.carvings.clear_all(gpu);
     }
 
     // During shadow writes the usual scene group would alias the depth target.
     pub fn cutout_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
-        let entries = Self::layout_entries();
         gpu.device
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("leaf cutout"),
-                entries: &[entries[0], entries[3], entries[4]],
+                entries: &[Self::layout_entries()[3]],
             })
     }
 
-    fn cutout_group(gpu: &Gpu, bark: &Cache, leaf: &Cache<20>) -> wgpu::BindGroup {
+    fn cutout_group(gpu: &Gpu, leaf: &Cache<20>) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("leaf cutout"),
             layout: &Self::cutout_layout(gpu),
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: wgpu::BindingResource::TextureView(&bark.pair.views[0]),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 7,
-                    resource: wgpu::BindingResource::TextureView(&leaf.pair.views[1]),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 8,
-                    resource: wgpu::BindingResource::Sampler(&bark.sampler),
-                },
-            ],
+            entries: &[wgpu::BindGroupEntry {
+                binding: 7,
+                resource: wgpu::BindingResource::TextureView(&leaf.pair.views[1]),
+            }],
         })
     }
 

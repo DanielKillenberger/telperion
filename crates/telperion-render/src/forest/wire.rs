@@ -41,7 +41,7 @@ mod packed;
 pub(crate) use packed::{decode_packed_tree, encode_packed_tree, PackedWire};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 10;
+const VERSION: u32 = 12;
 
 struct Writer {
     out: Vec<u8>,
@@ -504,7 +504,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
     let cambial_fluting = r.f64()?;
     let spiral_grain = r.f64()?;
     let furrow_depth = r.f64()?;
-    let mut bark_relief = [0.0f32; 6];
+    let mut bark_relief = [0.0f32; 7];
     for v in &mut bark_relief {
         let x = r.f32()?;
         if !x.is_finite() || x < 0.0 {

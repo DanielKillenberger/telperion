@@ -44,7 +44,7 @@ const LEVEL_SLOPE: f64 = 0.02;
 /// The steepest a tree may lie past straight down the slope, in radians.
 const MAX_TILT: f64 = 2.8;
 /// Force a moving envelope sphere presses with per metre a second, in the
-/// units of the wind's drag on a limb (`wind::Contact`).
+/// units of `wind::Contact`'s push.
 pub const PUSH_PER_SPEED: f64 = 0.35;
 
 /// Height of the ground in metres at `(x, z)`.

@@ -152,7 +152,7 @@ fn a_push_bends_the_limb_it_reaches_its_children_follow_and_it_springs_back_to_r
     let built = oak();
     let mut s = solver(&built);
     let rest = bytes(&s);
-    let (i, child, contact) = bough_and_contact(&s);
+    let (i, child, mut contact) = bough_and_contact(&s);
     let push = V3(
         contact.push[0] as f32,
         contact.push[1] as f32,
@@ -161,6 +161,8 @@ fn a_push_bends_the_limb_it_reaches_its_children_follow_and_it_springs_back_to_r
     let rest_tip = tip(&s, i);
     let rest_child = s.limbs[child].pivot;
 
+    // As hard as the Studio's brush presses.
+    contact.push = contact.push.map(|p| 8.0 * p);
     s.set_contacts(&[contact]);
     let mut t = 0.0;
     for _ in 0..90 {

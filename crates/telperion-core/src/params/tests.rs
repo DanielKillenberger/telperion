@@ -2,15 +2,91 @@
 use super::*;
 use crate::presets::Preset;
 
+const MAX_DIFFS: usize = 10;
+
+fn brief(v: &Value) -> String {
+    match v {
+        Value::Object(m) => format!("<object ({} keys)>", m.len()),
+        Value::Array(a) => format!("<array ({} items)>", a.len()),
+        _ => v.to_string(),
+    }
+}
+
+fn diff_json(left: &Value, right: &Value, path: &str, out: &mut Vec<String>) {
+    if out.len() >= MAX_DIFFS || left == right {
+        return;
+    }
+    match (left, right) {
+        (Value::Object(a), Value::Object(b)) => {
+            for (k, av) in a {
+                let next = format!("{path}/{k}");
+                match b.get(k) {
+                    Some(bv) => diff_json(av, bv, &next, out),
+                    None => out.push(format!("{next}: left={}, right=<missing>", brief(av))),
+                }
+                if out.len() >= MAX_DIFFS {
+                    return;
+                }
+            }
+            for (k, bv) in b {
+                if !a.contains_key(k) {
+                    out.push(format!("{path}/{k}: left=<missing>, right={}", brief(bv)));
+                    if out.len() >= MAX_DIFFS {
+                        return;
+                    }
+                }
+            }
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            for i in 0..a.len().max(b.len()) {
+                let next = format!("{path}/{i}");
+                match (a.get(i), b.get(i)) {
+                    (Some(av), Some(bv)) => diff_json(av, bv, &next, out),
+                    (Some(av), None) => {
+                        out.push(format!("{next}: left={}, right=<missing>", brief(av)))
+                    }
+                    (None, Some(bv)) => {
+                        out.push(format!("{next}: left=<missing>, right={}", brief(bv)))
+                    }
+                    (None, None) => {}
+                }
+                if out.len() >= MAX_DIFFS {
+                    return;
+                }
+            }
+        }
+        _ => {
+            let at = if path.is_empty() { "/" } else { path };
+            out.push(format!(
+                "{at}: left={}, right={}",
+                brief(left),
+                brief(right)
+            ));
+        }
+    }
+}
+
+fn assert_json_eq(left: &Value, right: &Value, context: &str) {
+    if left == right {
+        return;
+    }
+    let mut diffs = Vec::new();
+    diff_json(left, right, "", &mut diffs);
+    panic!(
+        "family JSON diverged ({context}):\n  {}",
+        diffs.join("\n  ")
+    );
+}
+
 #[test]
 fn the_material_row_travels_the_wire_and_is_refused_by_field_name() {
     // Every shipped family carries a row a leaf can be drawn from, and the
     // row survives the wire in both directions like any other trait.
-    for &(abi, _, _, _) in CATALOGUE.iter() {
+    for &(abi, id, _, _) in CATALOGUE.iter() {
         let family = preset(abi).unwrap();
         assert_eq!(family.material.validate(), Ok(()));
         let mut value = metadata(&family);
-        assert_eq!(value, metadata(&parse(&value).unwrap()));
+        assert_json_eq(&value, &metadata(&parse(&value).unwrap()), id);
         for (trait_name, set) in [
             ("exfoliation", json!(0.7)),
             ("peelEarlyRed", json!(0.7)),
@@ -32,7 +108,11 @@ fn the_material_row_travels_the_wire_and_is_refused_by_field_name() {
             ("bladeGrainScale", json!(120.0)),
         ] {
             value["material"][trait_name] = set;
-            assert_eq!(value, metadata(&parse(&value).unwrap()));
+            assert_json_eq(
+                &value,
+                &metadata(&parse(&value).unwrap()),
+                &format!("{id}/material/{trait_name}"),
+            );
         }
     }
     // A value off its range and a range that runs backwards are both
@@ -71,17 +151,21 @@ fn the_material_row_travels_the_wire_and_is_refused_by_field_name() {
 fn catalogue_roundtrips_all_controls_and_identities() {
     for &(abi, id, _, _) in CATALOGUE.iter().rev() {
         let mut value = metadata(&preset(abi).unwrap());
-        assert_eq!(value, metadata(&by_identity(id).unwrap()));
+        assert_json_eq(&value, &metadata(&by_identity(id).unwrap()), id);
         assert!(parse(&json!(id)).is_err(), "{id}: an id is not parameters");
-        assert_eq!(value, metadata(&parse(&value).unwrap()));
+        assert_json_eq(&value, &metadata(&parse(&value).unwrap()), id);
         value["skeleton"]["bias"]["supernatural"] = json!({"enabled":false,"writheAmplitude":0.12,"writheWavelength":0.4,"spiralRate":3.0,"maxWritheMagnitude":0.9});
         value["element"]["connectorLength"] = json!(0.002);
-        assert_eq!(value, metadata(&parse(&value).unwrap()));
+        assert_json_eq(
+            &value,
+            &metadata(&parse(&value).unwrap()),
+            &format!("{id} supernatural+connector"),
+        );
     }
     assert!(preset(999).is_err());
     assert!(parse(&json!("missing")).is_err());
     // The element's outline traits are flat numeric rows too.
-    for &(abi, _, _, _) in CATALOGUE.iter() {
+    for &(abi, id, _, _) in CATALOGUE.iter() {
         let mut value = metadata(&preset(abi).unwrap());
         for (trait_name, set) in [
             ("lobeCount", json!(3)),
@@ -90,7 +174,11 @@ fn catalogue_roundtrips_all_controls_and_identities() {
             ("axialSegments", json!(20)),
         ] {
             value["element"][trait_name] = set;
-            assert_eq!(value, metadata(&parse(&value).unwrap()));
+            assert_json_eq(
+                &value,
+                &metadata(&parse(&value).unwrap()),
+                &format!("{id}/element/{trait_name}"),
+            );
         }
         assert!(crate::foliage::build_element(parse(&value).unwrap().element).is_ok());
     }
@@ -124,7 +212,7 @@ fn catalogue_roundtrips_all_controls_and_identities() {
         );
     }
     // The canopy's lean and contact are flat numeric rows as well.
-    for &(abi, _, _, _) in CATALOGUE.iter() {
+    for &(abi, id, _, _) in CATALOGUE.iter() {
         let mut value = metadata(&preset(abi).unwrap());
         for (trait_name, set) in [
             ("forwardLean", json!(0.3)),
@@ -140,7 +228,11 @@ fn catalogue_roundtrips_all_controls_and_identities() {
             ("limbClumping", json!(0.4)),
         ] {
             value["canopy"][trait_name] = set;
-            assert_eq!(value, metadata(&parse(&value).unwrap()));
+            assert_json_eq(
+                &value,
+                &metadata(&parse(&value).unwrap()),
+                &format!("{id}/canopy/{trait_name}"),
+            );
         }
     }
     // An attachment tag is a retired shape, not a parameter: the closed
@@ -287,10 +379,11 @@ fn an_overlay_moves_the_rows_it_names_and_nothing_else() {
     let mut expected = metadata(&base);
     expected["traits"]["form"]["heightScale"] = json!(31.0);
     expected["radii"]["trunkRadius"] = json!(0.025);
-    assert_eq!(metadata(&moved), expected);
-    assert_eq!(
-        metadata(&overlay(&base, &json!({})).unwrap()),
-        metadata(&base)
+    assert_json_eq(&metadata(&moved), &expected, "overlay moved");
+    assert_json_eq(
+        &metadata(&overlay(&base, &json!({})).unwrap()),
+        &metadata(&base),
+        "empty overlay",
     );
     assert_eq!(
         overlay(&base, &json!({"traits": {"form": {"noSuchTrait": 1.0}}})).err(),
@@ -331,4 +424,34 @@ fn the_first_malformed_row_on_the_wire_names_the_refusal() {
             "{wire}"
         );
     }
+}
+
+#[test]
+fn family_json_diff_names_only_differing_paths() {
+    let a = metadata(&preset(0).unwrap());
+    let mut b = a.clone();
+    b["age"] = json!(99.0);
+    b["material"]["barkRed"] = json!(0.25);
+    let mut diffs = Vec::new();
+    diff_json(&a, &b, "", &mut diffs);
+    assert_eq!(diffs.len(), 2);
+    assert!(diffs[0].starts_with("/age: left="), "{}", diffs[0]);
+    assert!(diffs[0].ends_with("right=99.0"), "{}", diffs[0]);
+    assert!(
+        diffs[1].starts_with("/material/barkRed: left="),
+        "{}",
+        diffs[1]
+    );
+    assert!(diffs[1].ends_with("right=0.25"), "{}", diffs[1]);
+
+    // A missing or type-mismatched container must not dump the full family on one line.
+    let mut mismatch = Vec::new();
+    diff_json(&Value::Null, &a, "", &mut mismatch);
+    assert_eq!(mismatch.len(), 1);
+    assert!(
+        mismatch[0].starts_with("/: left=null, right=<object ("),
+        "{}",
+        mismatch[0]
+    );
+    assert!(mismatch[0].len() < 120, "{}", mismatch[0]);
 }

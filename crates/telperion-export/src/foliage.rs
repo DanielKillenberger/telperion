@@ -3,8 +3,8 @@
 //! skinned so a limb's leaves move with it, else one a kind under the root.
 use crate::{
     doc::{
-        checked_bytes, reserve_additional, Doc, Layout, ELEMENT_ARRAY_BUFFER, INSTANCING,
-        UNSIGNED_INT, VEC3, VEC4,
+        checked_bytes, reserve_additional, Doc, Layout, ARRAY_BUFFER, ELEMENT_ARRAY_BUFFER,
+        INSTANCING, UNSIGNED_INT, VEC2, VEC3, VEC4,
     },
     rig::Joints,
     BLOOM, DEAD, LEAF,
@@ -19,6 +19,7 @@ use telperion_core::{
     motion::MotionHierarchy,
     Error, Result,
 };
+use telperion_materials::outline::{leaf_mask, MASK_EDGE};
 
 pub(crate) fn foliage(
     doc: &mut Doc,
@@ -26,6 +27,7 @@ pub(crate) fn foliage(
     mesh: &TreeMesh,
     rig: Option<&MotionHierarchy>,
     joints: Option<&Joints>,
+    mask: Option<&[u8]>,
 ) -> Result<()> {
     let leaves = &mesh.foliage;
     let owners = match (rig, joints) {
@@ -52,12 +54,20 @@ pub(crate) fn foliage(
         }
         _ => Vec::new(),
     };
-    if let Some(meshes) = element(doc, &leaves.element, "leaf", &[LEAF, DEAD])? {
+    if let Some(png) = mask {
+        doc.texture(png)?;
+        for material in [LEAF, DEAD] {
+            let material = &mut doc.materials[material];
+            material["alphaMode"] = json!("MASK");
+            material["pbrMetallicRoughness"]["baseColorTexture"] = json!({ "index": 0 });
+        }
+    }
+    if let Some(meshes) = element(doc, &leaves.element, "leaf", &[LEAF, DEAD], mask.is_some())? {
         let kind = |i: usize| Some(usize::from(withered(leaves.instances.leaves[i])));
         place(doc, root, leaves, &meshes, kind, &owners, joints)?;
     }
     if let Some(organ) = &mesh.organ {
-        if let Some(meshes) = element(doc, &organ.element, "flower", &[BLOOM])? {
+        if let Some(meshes) = element(doc, &organ.element, "flower", &[BLOOM], false)? {
             let nearest = match (rig, joints) {
                 (Some(rig), Some(j)) => nearest_joints(organ, rig, j)?,
                 _ => Vec::new(),
@@ -71,13 +81,39 @@ pub(crate) fn foliage(
     Ok(())
 }
 
-/// The element's mesh once per material, sharing its accessors; none for an
-/// element with no triangles.
+/// The leaf's outline as a white PNG whose alpha cuts it (`leaf_mask`); none
+/// for a leaf nothing cuts, or an element built by hand without coordinates.
+pub(crate) fn mask(e: &Element) -> Result<Option<Vec<u8>>> {
+    let outline = e.anatomy.as_ref().filter(|_| !e.coords.is_empty());
+    let Some(alpha) = outline.and_then(|a| leaf_mask(&a.outline, e.section_roundness as f32))
+    else {
+        return Ok(None);
+    };
+    let rgba: Vec<u8> = alpha.iter().flat_map(|&a| [255, 255, 255, a]).collect();
+    if e.coords.len() != 2 * e.positions.len() {
+        return Err(Error::InvalidInput(
+            "leaf coordinates are not one pair a vertex",
+        ));
+    }
+    let mut png = Vec::new();
+    let mut encoder = png::Encoder::new(&mut png, MASK_EDGE as u32, MASK_EDGE as u32);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder
+        .write_header()
+        .and_then(|mut w| w.write_image_data(&rgba))
+        .map_err(|_| Error::InvalidInput("leaf outline texture"))?;
+    Ok(Some(png))
+}
+
+/// The element's mesh once per material, sharing its accessors, with its
+/// texture coordinates where `textured`; none for an element with no
+/// triangles.
 fn element(
     doc: &mut Doc,
     e: &Element,
     name: &str,
     materials: &[usize],
+    textured: bool,
 ) -> Result<Option<Vec<usize>>> {
     if e.indices.is_empty() {
         return Ok(None);
@@ -91,7 +127,14 @@ fn element(
     for p in &e.positions {
         xyz.extend_from_slice(&[p.x as f32, p.y as f32, p.z as f32]);
     }
-    let position = doc.positions(&xyz)?;
+    let mut attributes = json!({ "POSITION": doc.positions(&xyz)? });
+    if textured {
+        // Along the blade, and across it from the left margin.
+        let uv: Vec<f32> = (e.coords.chunks_exact(2))
+            .flat_map(|c| [c[0], 0.5 + 0.5 * c[1]])
+            .collect();
+        attributes["TEXCOORD_0"] = json!(doc.floats(&uv, VEC2, Some(ARRAY_BUFFER))?);
+    }
     let idx_bytes = checked_bytes(e.indices.len(), 4)?;
     let scalar = Layout {
         component: UNSIGNED_INT,
@@ -113,7 +156,7 @@ fn element(
     let meshes = materials.iter().map(|&material| {
         doc.meshes.push(json!({
             "name": format!("{name}.{}", doc.materials[material]["name"].as_str().unwrap_or("")),
-            "primitives": [{ "attributes": { "POSITION": position }, "indices": indices, "material": material }],
+            "primitives": [{ "attributes": attributes, "indices": indices, "material": material }],
         }));
         doc.meshes.len() - 1
     });

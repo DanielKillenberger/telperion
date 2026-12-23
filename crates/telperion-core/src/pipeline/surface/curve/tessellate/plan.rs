@@ -1,6 +1,7 @@
 //! Which rings a cluster is drawn through for one view (host decisions 2, 4
 //! and 14), cluster by cluster as the GPU passes run it.
-//! - A cluster outside the frustum is not drawn.
+//! - A cluster outside the frustum is not drawn, and the rings of one across
+//!   its edge that stand outside it are cut eight times coarser.
 //! - A ring standing at least `RIBBON` pixels in radius is a tube's, a
 //!   thinner one a ribbon's: a stretch between two tube rings is drawn as a
 //!   tube, any other as a ribbon facing the eye (host decision 4). A shaped
@@ -8,6 +9,8 @@
 //! - It keeps the coarsest nested ring level whose error stands within half
 //!   the error at its nearest depth; between the rings kept a curved stretch
 //!   is cut along its Hermite curve until its chords sag within that half.
+//! - Wood whose mesh carries its bark's relief is cut at least as finely as
+//!   the relief needs, `relief_spacing` apart.
 //! - Each tube ring takes the fewest sides, three times a power of two,
 //!   whose polygon stands within the other half (host decision 14).
 //! - A cluster draws its own first and last points, so neighbours share
@@ -15,7 +18,10 @@
 use super::{shoot, Ring, Viewer};
 use crate::{
     math::{Transcendental, Vec3},
-    pipeline::surface::curve::{Curve, CurveCluster, CurvePoint, LEVELS},
+    pipeline::surface::{
+        buttress,
+        curve::{Curve, CurveCluster, CurvePoint, LEVELS},
+    },
     Error, Result,
 };
 
@@ -23,6 +29,11 @@ use crate::{
 pub(super) const MOST_SIDES: u32 = 384;
 /// The most pieces one stretch between two kept points is cut into.
 const MOST_PIECES: usize = 256;
+/// The most sides of a ring that carries the bark's relief.
+const RELIEF_SIDES: u32 = 1024;
+/// Pixels a metre past which a nearer view brings its vertices no closer:
+/// they stand 5 mm apart there.
+const RELIEF_PIXELS: f64 = 800.0;
 /// Below this radius in pixels a ring is a ribbon's (host decision 4).
 pub const RIBBON: f64 = 1.0;
 
@@ -39,6 +50,8 @@ pub(super) struct Plan {
     /// shaped by the root oval rule.
     pub(super) root: bool,
     pub(super) aerial: bool,
+    /// `Curve::carries_relief`.
+    pub(super) relief: bool,
 }
 
 impl Curve {
@@ -67,6 +80,22 @@ impl Curve {
         error: f64,
     ) -> Result<Option<Plan>> {
         self.plan_rings(index, viewer, error, true, 0)
+    }
+
+    /// How far apart vertices stand to carry the bark's relief at `point`,
+    /// four pixels, or `None` where the mesh has none to carry: smooth bark,
+    /// a twig, ridges narrower than that, or the sun's view, whose map holds
+    /// the smooth wood. A budget that coarsens the wood twice leaves the
+    /// relief as it is, at four times takes half its vertices each way, and
+    /// past that leaves it to the ray.
+    fn relief_spacing(&self, point: &CurvePoint, viewer: &Viewer, error: f64) -> Option<f64> {
+        if viewer.orthographic || error > 2.0 {
+            return None;
+        }
+        let ridge = f64::from(self.bark_relief[6]);
+        let spacing = 4.0 * error.max(1.0) / viewer.pixels_at(point.centre).min(RELIEF_PIXELS);
+        (spacing < ridge && self.relief_gate_at(point.radius, point.centre.y) > 0.0)
+            .then_some(spacing)
     }
 
     pub(super) fn plan_rings(
@@ -108,17 +137,13 @@ impl Curve {
                 let tilt = point.normal.y * point.normal.y + point.binormal.y * point.binormal.y;
                 bend *= 1.0 + load * tilt;
                 if run.trunk && !self.collars.is_empty() {
-                    buttress_amp =
-                        super::super::super::buttress::max_amp_at(&self.collars, point.centre.y);
-                    bend *= super::super::super::buttress::bend_factor(
-                        &self.collars,
-                        point.centre.y,
-                        point.radius,
-                    );
+                    buttress_amp = buttress::max_amp_at(&self.collars, point.centre.y);
+                    bend *= buttress::bend_factor(&self.collars, point.centre.y, point.radius);
                 }
             }
-            let rho =
-                (point.radius + buttress_amp) * (1.0 + depth) * viewer.pixels_at(point.centre);
+            let widest = point.radius + buttress_amp;
+            let rho = widest * (1.0 + depth) * viewer.pixels_at(point.centre);
+            let error = error * unseen(point.centre, 1.5 * widest, viewer);
             let exact = exact_sides(rho, 0.5 * error, bend);
             if tubes && (!exact.is_finite() || exact > f64::from(MOST_SIDES)) {
                 return Err(Error::InvalidInput(
@@ -126,33 +151,10 @@ impl Curve {
                 ));
             }
             let mut sides = sides_for(exact);
-            let relief_run = self.has_bark_relief() && (run.trunk || self.is_primary_root(run));
-            if !shaped
-                && !tubes
-                && !viewer.orthographic
-                && relief_run
-                && (!run.trunk || point.centre.y < 6.0)
-            {
-                let fg = self.relief_gate_at(point.radius, point.centre.y) as f32;
-                let r_f = point.radius as f32;
-                if fg > 0.0 && r_f > 0.10 {
-                    let near_hi = (r_f * 10.0).clamp(2.35, 9.0);
-                    let dx = point.centre.x as f32 - viewer.eye.x as f32;
-                    let dy = point.centre.y as f32 - viewer.eye.y as f32;
-                    let dz = point.centre.z as f32 - viewer.eye.z as f32;
-                    let dist = (dx * dx + dy * dy + dz * dz).sqrt();
-                    if dist < near_hi {
-                        let smooth = |e0: f32, e1: f32, x: f32| {
-                            let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-                            t * t * (3.0 - 2.0 * t)
-                        };
-                        let fade = 1.0 - smooth(0.65 * near_hi, near_hi, dist);
-                        let girth = smooth(0.10, 0.28, r_f);
-                        let target = (96.0 + (256.0 - 96.0) * girth) * fade * fg;
-                        let relief_sides =
-                            (((target / 8.0 + 0.5).floor() * 8.0).clamp(3.0, 256.0)) as u32;
-                        sides = sides.max(relief_sides);
-                    }
+            if !tubes && self.carries_relief(run) {
+                if let Some(spacing) = self.relief_spacing(&point, viewer, error) {
+                    let girth = std::f64::consts::TAU * widest;
+                    sides = sides.max(relief_steps(girth, spacing, 8, RELIEF_SIDES));
                 }
             }
             Ok(Ring {
@@ -185,6 +187,7 @@ impl Curve {
                 grounded: run.independent_stem(),
                 root: run.root,
                 aerial: run.aerial,
+                relief: false,
             }));
         }
         // Standalone calibration curves have no botanical termination.
@@ -243,6 +246,19 @@ impl Curve {
             } else {
                 0.
             };
+            let middle = CurvePoint {
+                centre: (a.centre + b.centre) * 0.5,
+                radius: a.radius.max(b.radius),
+                ..*a
+            };
+            let span = a.centre.distance(b.centre);
+            let buttress = if run.trunk {
+                buttress::max_amp_at(&self.collars, a.centre.y.min(b.centre.y))
+            } else {
+                0.0
+            };
+            let reach = 0.5 * span + 1.5 * (middle.radius + buttress);
+            let error = error * unseen(middle.centre, reach, viewer);
             let exact = exact_pieces(
                 a,
                 b,
@@ -257,36 +273,10 @@ impl Curve {
                 ));
             }
             let mut pieces = (exact as usize).clamp(1, MOST_PIECES);
-            let relief_run = self.has_bark_relief() && (run.trunk || self.is_primary_root(run));
-            if !tubes
-                && !viewer.orthographic
-                && relief_run
-                && (!run.trunk || a.centre.y.min(b.centre.y) < 6.0)
-            {
-                let fg = (self.relief_gate_at(a.radius, a.centre.y) as f32)
-                    .max(self.relief_gate_at(b.radius, b.centre.y) as f32);
-                let hi_r = (a.radius as f32).max(b.radius as f32);
-                if fg > 0.0 && hi_r > 0.10 {
-                    let near_hi = (hi_r * 10.0).clamp(2.35, 9.0);
-                    let mx = 0.5 * (a.centre.x as f32 + b.centre.x as f32) - viewer.eye.x as f32;
-                    let my = 0.5 * (a.centre.y as f32 + b.centre.y as f32) - viewer.eye.y as f32;
-                    let mz = 0.5 * (a.centre.z as f32 + b.centre.z as f32) - viewer.eye.z as f32;
-                    let dist = (mx * mx + my * my + mz * mz).sqrt();
-                    if dist < near_hi {
-                        let smooth = |e0: f32, e1: f32, x: f32| {
-                            let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-                            t * t * (3.0 - 2.0 * t)
-                        };
-                        let fade = 1.0 - smooth(0.65 * near_hi, near_hi, dist);
-                        let girth = smooth(0.10, 0.28, hi_r);
-                        let spacing = 0.24 + (0.075 - 0.24) * (fade * girth * fg);
-                        let sx = b.centre.x as f32 - a.centre.x as f32;
-                        let sy = b.centre.y as f32 - a.centre.y as f32;
-                        let sz = b.centre.z as f32 - a.centre.z as f32;
-                        let span_f = (sx * sx + sy * sy + sz * sz).sqrt();
-                        let relief_n = ((span_f / spacing).ceil() as usize).clamp(1, MOST_PIECES);
-                        pieces = pieces.max(relief_n);
-                    }
+            if !tubes && self.carries_relief(run) {
+                if let Some(spacing) = self.relief_spacing(&middle, viewer, error) {
+                    let steps = relief_steps(span, 1.5 * spacing, 1, MOST_PIECES as u32);
+                    pieces = pieces.max(steps as usize);
                 }
             }
             total_rings = total_rings.checked_add(pieces).ok_or(Error::Memory {
@@ -396,6 +386,7 @@ impl Curve {
             grounded: run.independent_stem(),
             root: run.root,
             aerial: run.aerial,
+            relief: self.carries_relief(run),
         }))
     }
 
@@ -426,6 +417,9 @@ impl Curve {
             // its children miss. Bound each possible ladder level once.
             let last = span.len() - 1;
             d.stretches += last as u64;
+            if self.carries_relief(run) && c.largest_radius > 0.025 {
+                d.relief += span[last].along - span[0].along;
+            }
             let mut worst = 0.0_f64;
             for k in 0..LEVELS {
                 let step = 1 << k;
@@ -546,11 +540,7 @@ impl Curve {
             sag += (oval + cross) * dr * dr;
         }
         if trunk && !self.collars.is_empty() {
-            sag += super::super::super::buttress::vertical_sag_8x(
-                &self.collars,
-                a.centre.y,
-                b.centre.y,
-            );
+            sag += buttress::vertical_sag_8x(&self.collars, a.centre.y, b.centre.y);
         }
         sag
     }
@@ -585,10 +575,26 @@ impl Curve {
 
 /// Whether any of cluster `c` stands inside the view's frustum.
 fn visible(c: &CurveCluster, viewer: &Viewer) -> bool {
+    in_view(c.centre, c.reach, viewer)
+}
+
+/// How much coarser wood within `reach` of `centre` is cut: eight times where
+/// none of it stands in the view, which a cluster at the view's edge or
+/// beside the eye has much of.
+fn unseen(centre: Vec3, reach: f64, viewer: &Viewer) -> f64 {
+    if in_view(centre, reach, viewer) {
+        1.0
+    } else {
+        8.0
+    }
+}
+
+/// Whether anything within `reach` of `centre` stands inside the frustum.
+fn in_view(centre: Vec3, reach: f64, viewer: &Viewer) -> bool {
     viewer.planes.is_none_or(|planes| {
         planes
             .iter()
-            .all(|p| p[0] * c.centre.x + p[1] * c.centre.y + p[2] * c.centre.z + p[3] >= -c.reach)
+            .all(|p| p[0] * centre.x + p[1] * centre.y + p[2] * centre.z + p[3] >= -reach)
     })
 }
 
@@ -721,6 +727,8 @@ pub struct Demand {
     /// square roots of sag over its ring levels.
     pub stretches: u64,
     pub root_sag: f64,
+    /// Metres of tube whose mesh may carry the bark's relief.
+    pub relief: f64,
 }
 
 impl Demand {
@@ -734,13 +742,28 @@ impl Demand {
         let k = (pixels.max(0.0) / (8.0 * 0.5 * error)).sqrt();
         let cut = (self.root_sag * k).ceil() as u64 + self.stretches;
         let cut = cut.min(self.stretches * MOST_PIECES as u64);
-        let rings = self.shaped + cut + self.clusters;
-        let sides = u64::from(MOST_SIDES);
+        // A relief's rings stand 1.5 spacings apart, and rounding up to a
+        // doubling cuts them twice as many at most.
+        let spacing = 4.0 * error.max(1.0) / pixels.clamp(1e-9, RELIEF_PIXELS);
+        let relief = (2.0 * self.relief / (1.5 * spacing)).ceil() as u64;
+        let relief = relief.min(self.stretches * MOST_PIECES as u64);
+        let rings = self.shaped + cut + self.clusters + relief;
+        let sides = u64::from(if relief > 0 { RELIEF_SIDES } else { MOST_SIDES });
         // A ring writes its polygon, three ribbon vertices and two cap
         // centres; a strip to the last ring and two cap fans, 12 sides of
         // tube indices; a ribbon quad, 12.
         [rings, rings * (sides + 5), rings * 12 * sides, rings * 12]
     }
+}
+
+/// The steps that cut `length` to `spacing`: doubling from `least`, so a
+/// nearer view adds vertices and moves none.
+fn relief_steps(length: f64, spacing: f64, least: u32, most: u32) -> u32 {
+    let doublings = (length / (spacing * f64::from(least)))
+        .max(1.0)
+        .log2()
+        .ceil();
+    ((f64::from(least) * doublings.exp2()) as u32).min(most)
 }
 
 pub(super) fn tangent(p: &CurvePoint) -> Vec3 {

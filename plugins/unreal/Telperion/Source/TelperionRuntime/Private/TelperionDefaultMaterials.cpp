@@ -59,7 +59,7 @@ namespace
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.6f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.7f;
     constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.6f;
 
 #if WITH_EDITOR
@@ -748,7 +748,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
 
     // Wood UVs:
     //   UV0 = (along_m, angle_turn)
-    //   UV1 = (bark_maturation, LimbId)
+    //   UV1 = (bark maturation, LimbId + 0.2 * share of the bark's relief the mesh carries)
     //   UV2 = (radius_m, volumetric_sky_visibility)
     //   UV3 = (parent_along_m * share, parent_radius_m * share) for welded root/branch collars
     //   UV4 = (cos(parent_angle) * share, sin(parent_angle) * share) — periodic wrap-safe circle
@@ -865,12 +865,17 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float sunCos = dot(nWS, sunDir);\n"
         "float blend = bark_blend(circle);\n"
         "\n"
-        "// Canonical POM view-ray march + directional light-ray horizon self-shadowing.\n"
-        "float pomDepthM = bark_depth(radiusM, ridgeM, furrow) * depthStrength * 1.8;\n"
-        "float pomFade = bark_pom_fade(distM, pixelM, radiusM, ridgeM, facing);\n"
+        "// One relief: the mesh carries the share UV1.y holds past its whole limb, the traced\n"
+        "// ray the rest, and the furrows shade themselves whichever carries them.\n"
+        "float meshShare = saturate(5.0 * (UV1.y - floor(UV1.y + 0.5)));\n"
+        "float paperyGate = 1.0 - smoothstep(0.08, 0.35, papery);\n"
+        "float pomDepthM = bark_relief_metres(radiusM, ridgeM, furrow, depthStrength);\n"
+        "float furrowed = bark_furrowed(furrow * paperyGate);\n"
+        "float pomFade = (1.0 - meshShare) * bark_pom_fade(distM, pomDepthM, pixelM, radiusM, ridgeM, facing, furrowed);\n"
+        "float shadeFade = lerp(pomFade, bark_pass(pixelM / max(0.84 * ridgeM, 0.0001)), meshShare);\n"
         "float4 hitUV = uv0;\n"
         "float horizonShade = 1.0;\n"
-        "if (pomDepthM * pomFade > 0.0001) {\n"
+        "if (pomDepthM * max(pomFade, shadeFade) > 0.0001) {\n"
         "    float3 rx = cross(dy, nWS);\n"
         "    float3 ry = cross(nWS, dx);\n"
         "    float det = dot(dx, rx);\n"
@@ -890,8 +895,8 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    if (blend < 1.0) { h0 = BarkAtlasA.SampleLevel(BarkAtlasASampler, startUV.xy, lod).z; }\n"
         "    if (blend > 0.0) { h0 = lerp(h0, BarkAtlasA.SampleLevel(BarkAtlasASampler, startUV.zw, lod).z, blend); }\n"
         "    float gap = crest - (h0 - 128.0 / 255.0);\n"
-        "    float travel = 0.0;\n"
-        "    [loop] for (int i = 1; i <= 12 && travel < 1.0; ++i) {\n"
+        "    float travel = (pomFade > 0.0) ? 0.0 : gap;\n"
+        "    [loop] for (int i = 1; i <= 12 && travel < 1.0 && pomFade > 0.0; ++i) {\n"
         "        float nextT = min(1.0, (float)i * stride);\n"
         "        float4 qUV = startUV - nextT * ray;\n"
         "        float hq = 0.0;\n"
@@ -920,7 +925,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "            if (blend > 0.0) { bh = lerp(bh, BarkAtlasA.SampleLevel(BarkAtlasASampler, lUV.zw, lod).z, blend); }\n"
         "            hor = max(hor, bark_horizon_step(bh - 128.0 / 255.0, curH, reach, sunCos));\n"
         "        }\n"
-        "        horizonShade = bark_horizon_shade(dirOcclusion, pomFade, sunCos, hor);\n"
+        "        horizonShade = bark_horizon_shade(dirOcclusion, shadeFade, sunCos, hor);\n"
         "    }\n"
         "}\n"
         "\n"

@@ -969,13 +969,13 @@ Teeth along one margin, dormant at zero.
 
 ### `/element/sectionRoundness`
 
-Flat blade at 0, four-sided shaft at 1.
+Flat blade at 0, four-sided shaft at 1, or its open lower half on a blade of two columns.
 
 - real, share, [0, 1], default 0
 - read by plan, draw; removed growth path: as the direct build
 - checked: Leaf site, rank 8, as invalid input `leaf section roundness`
 - note: Refused above zero on a card; 0.5 or more marks the unit a needle; the renderer shades by it.
-- blend: linear; tuning: `leaf_section_roundness` (the blade's section, flat at nought and a four-sided needle at one), window its bounds (validated bound), steps 0.15 and 0.3
+- blend: linear; tuning: `leaf_section_roundness` (the blade's section, flat at nought and a needle at one), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/element/scaleAppress`
 
@@ -1000,7 +1000,7 @@ Sections along the blade. More sections smooth the carrier's curvature and incre
 
 ### `/element/crossSegments`
 
-How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf.
+How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf. On a round needle two columns draw an open half shaft, its two sides and the keel below them; four or more close it all the way round.
 
 - count (u32), columns, [2, 64], default 2
 - read by plan; removed growth path: as the direct build

@@ -27,7 +27,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 8;
+const VERSION: u32 = 10;
 const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
@@ -622,7 +622,7 @@ mod tests {
         longer.push(0);
         assert!(decode_packed_tree(&longer).is_err());
         let mut version = bytes.clone();
-        version[4] = 9;
+        version[4] = VERSION as u8 + 1;
         assert!(decode_packed_tree(&version).is_err());
 
         let mut cyclic = tree.clone();

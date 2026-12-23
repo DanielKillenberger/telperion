@@ -39,7 +39,7 @@ struct Config {
     collar_rise: array<vec4<f32>, 16>, // (rise, 0, 0, 0)
     flute_extra: vec4<f32>,            // (furrow_depth, carving bottom, top, half-angle)
     bark_relief_a: vec4<f32>,          // (young_furrow*papery, mature_furrow*papery, mature_r, mature_span)
-    bark_relief_b: vec4<f32>,          // (upper_bark_height, upper_bark_span, 0, 0)
+    bark_relief_b: vec4<f32>,          // (upper_bark_height, upper_bark_span, ridge scale, 0)
 };
 
 @group(0) @binding(0) var<uniform> cfg: Config;
@@ -63,6 +63,8 @@ const TAU: f32 = 6.28318530718;
 const PI: f32 = 3.14159265359;
 const MOST_SIDES: u32 = 384u;
 const MOST_PIECES: u32 = 256u;
+const RELIEF_SIDES: u32 = 1024u;
+const RELIEF_PIXELS: f32 = 800.0;
 const LEVELS: u32 = 6u;
 const POINT_WORDS: u32 = 8u;
 const CLUSTER_WORDS: u32 = 17u;
