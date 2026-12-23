@@ -115,9 +115,54 @@ AsiaFlux, https://asiaflux.nies.go.jp/site-info/BFT.html. The cited trees stand 
     (AsiaFlux). Turned back through our light equation this is a `pMax` of 0.90; with the 3.0 of the teak plantation at Mae Moh
     (Igarashi, thesis, chapter 2.3) it is 1.02. Ours is 0.515. But 1.02 gives a trunk of 43 cm at 20 years and 1.49 m at 60,
     more than twice the best cited site; 0.65 gives 20 and 65 cm, near the good sites. The two kinds of source
-    disagree, so the row waits for a decision.
+    disagree. Decided: the row stays, because 0.65 would be fitted and not cited.
   - Rubber: a review of 58 papers gives 23.0 t of carbon per hectare and year (https://www.mdpi.com/1999-4907/17/6/653), but
     no leaf area index was read, and rubber is not in table 5-5a. Nothing moved.
+- **Open gap: the height at 20 years.** Ours is 6.4 to 8.2 m, cited is 21 m at 18 to 20 years (Java), and 15 to 19 m at 10
+  years. The trunk is right at that age (13 to 14 cm). Tried, none reaches it:
+
+  | Tried | Height at 20 years | Trunk at 20 years |
+  |---|---|---|
+  | `pMax` 0.65, 0.70, 0.75, 0.80 | 9.5, 10.3, 10.8, 11.1 m | 20, 23, 28, 30 cm |
+  | `pMax` 1.02 | 13.6 m | 43 cm |
+  | `branchReadiness` 1.4 to 3.7, `sympodialAbort` 0 to 0.15, less crown clearing | no gain near the cited height | |
+
+  More carbon goes mostly into the trunk. Not known: which rows hold back early height at an unchanged trunk.
+- The age sold stays at 60 until the owner has seen 60 and 140.
 - Photographs, Wikimedia Commons: "Starr 030807-0063 Tectona grandis.jpg" (Forest & Kim Starr, CC BY 3.0); "Teak plantation in
   Kerala.jpg" (Anand.osuri, CC BY-SA 4.0); "Cairns Botanic Gardens SF19.jpg" (Steve Fitzgerald, CC BY-SA 4.0); "Kannimara Teak –
   showing its height.jpg" (Thankachan Nellikkunnel, CC BY-SA 4.0).
+
+## 111 Small-leaved lime
+
+| Photograph | Its size | How known | Ours |
+|---|---|---|---|
+| "Alte Linde", Gärtringen, 2018 | about 12.5 m, trunk 47 cm, age unknown | bench of about 1.8 m under it | 38 years: 12.3 to 13.1 m, 49 to 66 cm |
+| Englischer Garten, Munich, 2008 | about 22 m, 200 years | sheep at its foot (0.7 m high), age from the caption | 72 years: 18.4 to 21.9 m, 114 to 130 cm |
+
+Growth by age, three seeds (measured before the last change of the lowest limbs, which moved the sold tree by at most 0.2 m):
+
+| Age | Ours, height | Ours, trunk | Cited |
+|---|---|---|---|
+| 10 | 3.9 to 4.2 m | 7 to 11 cm | about 3.5 m at 11 years |
+| 20 | 7.1 to 7.4 m | 19 to 31 cm | 7 m planted, 10 m in nature |
+| 70 | 18.0 to 21.4 m | 110 to 126 cm | trunk 25 cm at 75 years, in forest |
+| 100 | 23.2 to 24.3 m | 1.63 to 1.80 m | 20 m planted, 40 m in nature |
+| 200 | 25.3 to 26.9 m | 2.62 to 2.98 m | |
+
+Cited: Radoglou and others 2009, Die Bodenkultur 60 (3), section 5 and the part on urban trees,
+https://diebodenkultur.boku.ac.at/volltexte/band-60/heft-3/radoglou.pdf. Leaf 3 to 8 cm, flowers in clusters of 5 to 11:
+https://en.wikipedia.org/wiki/Tilia_cordata.
+
+- **Changed.** Dense egg-shaped crown nearly to the ground, wide limbs, leaves without the coarse teeth that made them look
+  like maple, rougher bark, more flowers.
+- **Not reached: the trunk is too thick for its age.** It passes 1.1 m at 70 years, and the 200-year tree of Munich is matched
+  at 72. The trunk follows the leaf area: `apicalControl` 0.68 to 0.75 brings it to 56 to 76 cm at the same height, but the
+  crown then has a third to a half of the leaves and looks like a fir. The wood rows are those of the Oregon white oak apart from
+  density; no source for lime was found, so none moved.
+- Not reached: the notch of the heart-shaped leaf base, the pale bract beside the flowers, the fine teeth of the margin (the
+  blade has 26 segments, more teeth than that turn into large ones). Bark plates still stretch at the root flare.
+- Photographs, Wikimedia Commons: "Alte Linde am Aidlinger Weg, Gärtringen, von Süden.jpg" (Gunnar Arndt, CC BY-SA 4.0);
+  "Sheep and lime.JPG" (N p holmes, CC BY-SA 3.0). Size unknown, for form only: "Winterlinde in Siebenhöf Stamm 2015-05 NDM
+  ZT-063.jpg" (Duke of W4, CC BY-SA 3.0 at), "Tilia-cordata-bark.JPG" (Sten Porse, CC BY-SA 3.0), "Atlas roslin pl Lipa
+  drobnolistna 7459 8087.jpg" (Joanna Boisse, CC BY-SA 4.0).
