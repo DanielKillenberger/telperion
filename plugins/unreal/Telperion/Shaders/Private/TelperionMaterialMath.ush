@@ -131,6 +131,11 @@ float bark_age_eval(float radius_2, float height, float mature_radius, float mat
     return ((mature_radius > 0.0) ? r_age : 0.0);
 }
 
+float bark_youth(float radius_3, float shoot_radius)
+{
+    return ((shoot_radius > 0.0) ? (1.0 - smoothstep(shoot_radius, max((2.0 * shoot_radius), 1e-6), radius_3)) : 0.0);
+}
+
 float bark_macro_slope_strength(float ridge_2, float furrow_1)
 {
     float f_2 = clamp(furrow_1, 0.0, 1.0);
@@ -146,11 +151,11 @@ float2 bark_tile_size(float ridge_3)
     return float2(tile_x, (tile_x * 1.3333334));
 }
 
-float4 bark_coords(float2 circle_1, float along, float radius_3, float ridge_4)
+float4 bark_coords(float2 circle_1, float along, float radius_4, float ridge_4)
 {
     const float2 _e4 = bark_tile_size(ridge_4);
-    float2 arc_3 = (circle_1 * radius_3);
-    float macro_gate = smoothstep(0.08, 0.28, radius_3);
+    float2 arc_3 = (circle_1 * radius_4);
+    float macro_gate = smoothstep(0.08, 0.28, radius_4);
     const float _e18 = bark_noise2_(float2(dot(arc_3, float2(0.62, -0.48)), ((along * 0.58) + 11.3)));
     float macro_u = (_e18 - 0.5);
     const float _e30 = bark_noise2_(float2((dot(arc_3, float2(-0.44, 0.66)) + 7.1), (along * 0.52)));
@@ -164,15 +169,15 @@ float4 bark_coords(float2 circle_1, float along, float radius_3, float ridge_4)
     return float4(around.x, (run + (skew * arc_3.y)), (around.y + 0.37), ((run - (skew * arc_3.x)) + 0.57));
 }
 
-float4 bark_coords_collar(float2 circle_2, float along_1, float radius_4, float ridge_5, float flow)
+float4 bark_coords_collar(float2 circle_2, float along_1, float radius_5, float ridge_5, float flow)
 {
     float4 uv = (float4)0;
 
-    const float4 _e5 = bark_coords(circle_2, along_1, radius_4, ridge_5);
+    const float4 _e5 = bark_coords(circle_2, along_1, radius_5, ridge_5);
     uv = _e5;
-    float warp = (clamp(flow, 0.0, 1.0) * smoothstep(0.035, 0.12, radius_4));
+    float warp = (clamp(flow, 0.0, 1.0) * smoothstep(0.035, 0.12, radius_5));
     if ((warp > 0.001)) {
-        float2 arc_4 = (circle_2 * radius_4);
+        float2 arc_4 = (circle_2 * radius_5);
         float phase_a = (dot(arc_4, float2(3.4, -2.6)) + (along_1 * 1.9));
         float phase_b = (dot(arc_4, float2(2.1, 3.1)) - (along_1 * 1.35));
         float site = smoothstep(0.28, 0.92, (sin(phase_b) * sin(((phase_a * 0.65) + 1.1))));
@@ -391,7 +396,7 @@ BarkWeatherOut ConstructBarkWeatherOut(float3 arg0, float3 arg1, float arg2, flo
     return ret;
 }
 
-BarkWeatherOut bark_weathering_eval(float above, float radius_5, float up_component, float sun_dot, float mottle, float recess, float cavity, float socket, float bark_rough, float cover, float valley_concavity, float2 arc_1, float along_3, float2 footprint_3)
+BarkWeatherOut bark_weathering_eval(float above, float radius_6, float up_component, float sun_dot, float mottle, float recess, float cavity, float socket, float bark_rough, float cover, float valley_concavity, float2 arc_1, float along_3, float2 footprint_3)
 {
     bool local = (bool)0;
     bool local_1 = (bool)0;
@@ -401,8 +406,8 @@ BarkWeatherOut bark_weathering_eval(float above, float radius_5, float up_compon
     float shade = smoothstep(-0.42, 0.65, -(sun_dot));
     float sun_bleach = ((smoothstep(0.1, 0.82, sun_dot) * smoothstep(0.45, 2.8, above)) * bark_rough);
     float upward = smoothstep(0.12, 0.7, up_component);
-    float mature_girth = smoothstep(0.018, 0.095, radius_5);
-    float low_zone = (mature_girth * (1.0 - smoothstep(0.2, ((2.6 + radius_5) + (1.5 * valley)), above)));
+    float mature_girth = smoothstep(0.018, 0.095, radius_6);
+    float low_zone = (mature_girth * (1.0 - smoothstep(0.2, ((2.6 + radius_6) + (1.5 * valley)), above)));
     if ((low_zone <= 0.0)) {
         local = (socket <= 0.001);
     } else {
@@ -435,17 +440,22 @@ BarkWeatherOut bark_weathering_eval(float above, float radius_5, float up_compon
     float moss_patch = smoothstep(0.32, 0.78, moss_signal);
     float moss_mask = clamp(((((low_zone * moss_site) * bark_rough) * moss_patch) * (((0.44 + (0.38 * (1.0 - mottle))) + (0.36 * upward)) + (0.48 * valley))), 0.0, 0.84);
     float3 moss_albedo = lerp(float3(0.042, 0.078, 0.018), float3(0.112, 0.162, 0.032), clamp((((0.55 * _e84) + (0.3 * _e96)) + (0.25 * upward)), 0.0, 1.0));
-    float fork_streak = (smoothstep(0.26, 0.84, _e113) * smoothstep(0.02, 0.14, radius_5));
+    float fork_streak = (smoothstep(0.26, 0.84, _e113) * smoothstep(0.02, 0.14, radius_6));
     float runoff = clamp(((((0.62 * socket) * (0.5 + (0.5 * _e113))) + ((((low_zone * (1.0 - cavity)) * 0.28) * fork_streak) * (0.55 + (0.45 * shade)))) + ((((mature_girth * shade) * 0.14) * fork_streak) * (1.0 - smoothstep(1.2, 6.0, above)))), 0.0, 0.56);
     float splash_height = ((0.23 + (0.12 * _e84)) + (0.16 * valley));
-    float splash = (smoothstep(0.015, 0.085, radius_5) * (1.0 - smoothstep(0.01, splash_height, above)));
-    float base_damp = ((smoothstep(0.01, 0.1, radius_5) * (1.0 - smoothstep(0.12, ((0.85 + radius_5) + (0.5 * valley)), above))) * saturate((((0.65 + recess) + (1.0 - mottle)) + (0.45 * valley))));
+    float splash = (smoothstep(0.015, 0.085, radius_6) * (1.0 - smoothstep(0.01, splash_height, above)));
+    float base_damp = ((smoothstep(0.01, 0.1, radius_6) * (1.0 - smoothstep(0.12, ((0.85 + radius_6) + (0.5 * valley)), above))) * saturate((((0.65 + recess) + (1.0 - mottle)) + (0.45 * valley))));
     float damp_1 = clamp(max(base_damp, max((0.76 * splash), (0.52 * runoff))), 0.0, 1.0);
     float3 bleach_tint = ((1.0).xxx + ((sun_bleach * ((0.09 * smoothstep(0.35, 0.85, _e84)) * (1.0 - recess))) * float3(1.05, 1.0, 0.92)));
     float3 soil_tint = lerp((1.0).xxx, float3(0.52, 0.46, 0.38), (0.68 * splash));
     float3 runoff_tint = ((1.0 - (0.4 * runoff))).xxx;
     const BarkWeatherOut barkweatherout_1 = ConstructBarkWeatherOut(((bleach_tint * soil_tint) * runoff_tint), moss_albedo, moss_mask, damp_1, runoff);
     return barkweatherout_1;
+}
+
+float bark_moss_cover(float mask, float moss)
+{
+    return (1.0 - pow((1.0 - mask), ((4.0 * moss) * moss)));
 }
 
 float4 bark_close_surface_mod(float3 col, float sample_height, float sample_cavity, float detail_w, float ridge_mature, float close, float rough_3, float4 inner_bark, float weathering_strength)
@@ -494,9 +504,9 @@ float bark_roughness_eval(float height_1, float detail_x, float detail_z, float 
     return saturate(((lerp(young_1, detail_x, age) + ((0.55 * variation) * cover_1)) - (0.28 * damp)));
 }
 
-float bark_relief_metres(float radius_6, float ridge_6, float furrow_3, float strength)
+float bark_relief_metres(float radius_7, float ridge_6, float furrow_3, float strength)
 {
-    const float _e6 = bark_depth(radius_6, ridge_6, furrow_3);
+    const float _e6 = bark_depth(radius_7, ridge_6, furrow_3);
     return ((1.8 * strength) * _e6);
 }
 
@@ -505,10 +515,10 @@ float bark_furrowed(float furrow_4)
     return smoothstep(0.14, 0.24, furrow_4);
 }
 
-float bark_mesh_share(float radius_7, float ridge_7, float furrow_5)
+float bark_mesh_share(float radius_8, float ridge_7, float furrow_5)
 {
     const float _e3 = bark_furrowed(furrow_5);
-    return ((_e3 * smoothstep(0.025, 0.065, radius_7)) * smoothstep(0.005, 0.01, ridge_7));
+    return ((_e3 * smoothstep(0.025, 0.065, radius_8)) * smoothstep(0.005, 0.01, ridge_7));
 }
 
 float bark_mesh_spacing(float pixel_1)
@@ -543,9 +553,9 @@ float bark_relief_tilt(float metres, float ridge_10)
     return (metres / max(0.0066, (0.45 * ridge_10)));
 }
 
-float bark_pom_fade(float dist, float depth_m, float pixel_2, float radius_8, float ridge_11, float facing, float furrowed)
+float bark_pom_fade(float dist, float depth_m, float pixel_2, float radius_9, float ridge_11, float facing, float furrowed)
 {
-    float extent = (min(ridge_11, 0.085) * smoothstep(0.015, 0.11, radius_8));
+    float extent = (min(ridge_11, 0.085) * smoothstep(0.015, 0.11, radius_9));
     float resolved = smoothstep(0.6, 2.0, (depth_m / max(pixel_2, 1e-6)));
     float reach_1 = lerp((1.0 - smoothstep(3.5, 8.0, dist)), resolved, furrowed);
     const float _e30 = bark_pass((pixel_2 / max(0.0001, (0.84 * extent))));
@@ -1172,8 +1182,8 @@ float leaf_lateral(float4 frame_4, float v_1)
     }
     float pair_1 = (frame_4.w - 1024.0);
     float hi_1 = floor((pair_1 / 32.0));
-    float radius_12 = ((length(float2(((pair_1 - (32.0 * hi_1)) - 16.0), (hi_1 - 16.0))) * length(frame_4.xyz)) / 128.0);
-    return (radius_12 * v_1);
+    float radius_13 = ((length(float2(((pair_1 - (32.0 * hi_1)) - 16.0), (hi_1 - 16.0))) * length(frame_4.xyz)) / 128.0);
+    return (radius_13 * v_1);
 }
 
 float leaf_half_width(float4 frame_5, float v_2)
@@ -1746,7 +1756,7 @@ float peel_grain(float signal, float outer, float coverage)
     return ((signal * outer) * (1.0 - ((0.8 * coverage) * smoothstep(0.1, 0.57, -(signal)))));
 }
 
-float peel_amount(float radius_9, float mature, float strength_5, float4 zones)
+float peel_amount(float radius_10, float mature, float strength_5, float4 zones)
 {
     float2 window = float2(0.006, 0.022);
     bool local_20 = (bool)0;
@@ -1763,10 +1773,10 @@ float peel_amount(float radius_9, float mature, float strength_5, float4 zones)
     }
     float _e24 = window.x;
     float _e26 = window.y;
-    return ((strength_5 * smoothstep(_e24, _e26, radius_9)) * smoothstep(0.0, 0.002, min(zones.x, zones.w)));
+    return ((strength_5 * smoothstep(_e24, _e26, radius_10)) * smoothstep(0.0, 0.002, min(zones.x, zones.w)));
 }
 
-float peel_maturity(float radius_10, float mature_1, float4 rows[4])
+float peel_maturity(float radius_11, float mature_1, float4 rows[4])
 {
     bool local_21 = (bool)0;
 
@@ -1779,7 +1789,7 @@ float peel_maturity(float radius_10, float mature_1, float4 rows[4])
     if (_e11) {
         return 0.0;
     }
-    const float _e16 = peel_amount(radius_10, mature_1, rows[1].w, rows[3]);
+    const float _e16 = peel_amount(radius_11, mature_1, rows[1].w, rows[3]);
     float coverage_1 = (_e16 * rows[0].w);
     return (coverage_1 * (1.0 - smoothstep(0.012, 0.022, mature_1)));
 }
@@ -1794,11 +1804,11 @@ PeelResponse ConstructPeelResponse(float3 arg0, float arg1, float2 arg2, float a
     return ret;
 }
 
-PeelResponse peel_response(float2 arc_2, float along_5, float radius_11, float mature_2, float2 foot, float3 old_1, float4 inner, float4 early_1, float4 late_1, float4 zones_1)
+PeelResponse peel_response(float2 arc_2, float along_5, float radius_12, float mature_2, float2 foot, float3 old_1, float4 inner, float4 early_1, float4 late_1, float4 zones_1)
 {
     bool local_22 = (bool)0;
 
-    const float _e11 = peel_amount(radius_11, mature_2, early_1.w, zones_1);
+    const float _e11 = peel_amount(radius_12, mature_2, early_1.w, zones_1);
     if (!((inner.w <= 0.0))) {
         local_22 = (_e11 <= 0.0);
     } else {
@@ -1809,8 +1819,8 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_11, float m
         const PeelResponse peelresponse = ConstructPeelResponse(old_1, 0.0, (0.0).xx, 0.0, 0.0);
         return peelresponse;
     }
-    float ratio_1 = (radius_11 / zones_1.w);
-    float branch = lerp(0.5, 1.0, smoothstep(0.006, 0.036, radius_11));
+    float ratio_1 = (radius_12 / zones_1.w);
+    float branch = lerp(0.5, 1.0, smoothstep(0.006, 0.036, radius_12));
     float size = (zones_1.x * (0.3 + (0.7 * smoothstep(2.5, 20.0, ratio_1))));
     float axial = smoothstep(4.0, 16.0, zones_1.y);
     float transverse = (1.0 - smoothstep(0.0, 1.1, zones_1.y));
@@ -1830,7 +1840,7 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_11, float m
     const float _e124 = peel_strands(rest, float2(17.0, 12.0), foot);
     float3 p_15 = (float3(((arc_2 / (branch).xx) + origin.xy), rest.z) / reference.xxy);
     float unit = min(span_6.x, span_6.y);
-    float2 tangent = (float2(-(arc_2.y), arc_2.x) / (radius_11).xx);
+    float2 tangent = (float2(-(arc_2.y), arc_2.x) / (radius_12).xx);
     const float _e146 = peel_strands(p_15, float2(1.6, 1.2), (foot / span_6));
     const float _e151 = peel_strands(p_15, float2(4.3, 3.1), (foot / span_6));
     float2 along_grain = lerp(float2(1.0, 0.21), float2(0.22, 1.0), transverse);

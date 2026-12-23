@@ -1,12 +1,12 @@
 # telperion/three
 
-A grown Telperion tree as a Three.js `Group`, built from `telperion`'s public output alone: one mesh per wood chunk on a bark `MeshStandardMaterial`, and one `InstancedMesh` each for the leaves and, where the tree flowers, the flowers. Colours, roughness and the per-leaf hue and brightness variation come from the family's material rows; nothing is species-specific. A lobed or toothed leaf is cut to its outline, in the picture and in its shadow ([below](#the-leafs-outline)). Only standard materials and instancing are used, so the group draws under `WebGLRenderer` and `WebGPURenderer` (`three/webgpu`) alike. `three` is a peer dependency (0.187 or later).
+A grown Telperion tree as a Three.js `Group`, built from `telperion`'s public output alone: one mesh per wood chunk on a bark `MeshStandardMaterial`, and one `InstancedMesh` each for the leaves and, where the tree flowers, the flowers. Colours, roughness, each leaf's own hue and brightness, and the way the crown shades and lights itself ([below](#light-in-the-crown)) come from the family's material rows; nothing is species-specific. A lobed or toothed leaf is cut to its outline, in the picture and in its shadow ([below](#the-leafs-outline)). Every material is a `MeshStandardMaterial`, lit by your scene's own lights, shadows, environment, fog and tone mapping, under `WebGLRenderer` and `WebGPURenderer` (`three/webgpu`) alike. `three` is a peer dependency (0.187 or later).
 
-Developing flowers use per-instance attributes for petal scale, skin scale and ripeness, with separate cuticle roughness. The same mesh carries the developed shape into shadow passes. WebGL needs no extra setup. To draw developing fruit with WebGPURenderer, pass the shader helpers as the optional third argument. A missing module raises an error at draw time.
+Developing flowers use per-instance attributes for petal scale, skin scale and ripeness, with separate cuticle roughness. The same mesh carries the developed shape into shadow passes. WebGL needs no extra setup. `WebGPURenderer` needs the `three/tsl` module, for the light in the crown as well as for fruit, so pass it as an option. Without it a tree with developing fruit raises an error at draw time, and any other tree is lit as Three.js lights a plain material.
 
 ```ts
 import * as tsl from "three/tsl";
-const tree = buildThreeTree(output, family, tsl);
+const tree = buildThreeTree(output, family, { tsl });
 ```
 
 ```ts
@@ -22,6 +22,32 @@ scene.add(tree); // any THREE.Scene, drawn by WebGLRenderer or WebGPURenderer
 ```
 
 `buildThreeTree(output, family)` takes the output and the family it was built from. It throws, naming the fault, on an output with neither `surface` nor `foliage`, a malformed chunk or element buffer, placements without a reference box, or a material row that is not a finite number. `tree.dispose()` frees every geometry, material and instance buffer it allocated and empties the group; calling it again does nothing.
+
+## Light in the crown
+
+A plain material lights every leaf as if it stood alone. These materials add what the reference renderer adds, with its own maths:
+
+- the wood's colour by its age, from young shoot to old bark;
+- the share of the sky the crown hides from each piece of wood, leaf and flower;
+- the light that shines through a leaf or a petal, the paler back of a leaf, and the light its neighbours and the ground send into the shade;
+- the coloured eye at the base of a petal.
+
+They read your lights: ambient and hemisphere lights, light probes and an environment map are the sky, and directional lights are the sun. Point and spot lights shine through a leaf too. One limit under `WebGPURenderer`: where more than one light casts a shadow, a leaf turned from a light may shade itself a little, as it does in plain Three.js. The shader code for both renderers is written from one source, the reference renderer's WGSL, into `light.generated.ts`.
+
+`crownLight: false` leaves the materials as Three.js lights them. Leaves and flowers then show their front colour on both sides, each varied as before, and petals have no coloured eye.
+
+A material of your own receives this from each geometry, with the light on or off:
+
+| Attribute | On | Holds |
+|---|---|---|
+| `color` | wood, each vertex | the bark's colour at its age, three normalised 16-bit numbers |
+| `instanceColor` | leaves and flowers, each placement | the front colour, varied. On flowers that develop into fruit it is the geometry's `aPetal` |
+| `aShade` | wood, each vertex; leaves and flowers, each placement | four normalised bytes: the share of the sky the crown hides; what it is (wood 0, flower 0.5, leaf 1); and the two random numbers behind its hue and brightness |
+| `aAlong` | flowers, each vertex | how far along the petal the vertex stands, from 0 at the base to 1 at the tip; 2 on a fruit's skin |
+
+If you merge the meshes into one, give every vertex a `color` (the wood's own, or the placement's `instanceColor`), its placement's `aShade`, and its `aAlong` (0 on wood and leaves).
+
+You can also give any mesh a material of your own. A tree looks a little greyer under Three.js's `AgXToneMapping` than in the Studio, whose AgX keeps more colour. That comes from the tone mapping, not from the material.
 
 ## The leaf's outline
 
@@ -73,8 +99,8 @@ What it does not do, by measurement or by design:
 
 ## Packaging
 
-This directory is the adapter's one source. The `telperion` package builds `three.ts` into `dist/three.js` and exports it as `telperion/three`, with its declarations in `dist/three/`; `three` and `telperion` stay imports there, so the entry carries no Three.js and none of the core (under its own ceiling in `scripts/artifact-budgets.json`). `three` 0.187 or later is an optional peer dependency of `telperion`: only a consumer who imports `telperion/three` installs it. Inside this repository the same files are the private workspace package `@telperion/three`, which nothing publishes: the `@telperion` npm scope belongs to someone else, and the owner chose the subpath over a package of its own (13 Dec 2026).
+This directory is the adapter's one source. The `telperion` package builds `three.ts` into `dist/three.js`, with the light in the crown beside it in `dist/three-light.js`, and exports it as `telperion/three`, with its declarations in `dist/three/`; `three` and `telperion` stay imports there, so neither file carries Three.js or any of the core (each under its own ceiling in `scripts/artifact-budgets.json`). `three` 0.187 or later is an optional peer dependency of `telperion`: only a consumer who imports `telperion/three` installs it. Inside this repository the same files are the private workspace package `@telperion/three`, which nothing publishes: the `@telperion` npm scope belongs to someone else, and the owner chose the subpath over a package of its own (13 Dec 2026).
 
 ## Colour
 
-The colour rows are linear reflectances and go into Three.js's linear working colour space unconverted. A leaf's colour is its front colour turned about the grey axis by a hue offset between `hueRangeLow` and `hueRangeHigh` and scaled by one plus a brightness offset between `brightnessRangeLow` and `brightnessRangeHigh`, drawn from the placement's index by the same hash the reference renderer uses; flowers vary the same way from the bloom front colour. Leaves and flowers are double-sided, with roughness `1 − cuticleGloss`. The reference renderer's further shading (bark relief and plates, lichen, veins, backlit transmission, withered leaves, crown shade) is not mapped.
+The colour rows are linear reflectances and go into Three.js's linear working colour space unconverted. A leaf's colour is its front colour turned about the grey axis by a hue offset between `hueRangeLow` and `hueRangeHigh` and scaled by one plus a brightness offset between `brightnessRangeLow` and `brightnessRangeHigh`, drawn from the placement's index by the same hash the reference renderer uses; flowers vary the same way from the bloom front colour. The wood's `color` attribute holds the bark colour turned toward the mature bark's and the shoot's by each vertex's `barkAges`. Leaves and flowers are double-sided, with roughness `1 − cuticleGloss`. The reference renderer's further shading (bark relief, plates, peeling and pores, lichen, a leaf's veins and mottle, withered leaves, the stalks of flowers) is not mapped.

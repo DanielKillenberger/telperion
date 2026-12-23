@@ -272,17 +272,18 @@ pub(super) fn both<A: Send, B>(
 #[cfg(not(target_arch = "wasm32"))]
 const STACK: usize = 8 << 20;
 
+/// The rows the drawn wood is swept with: the tree's own under the caller's
+/// radial cap, with its bark ages where they are asked for.
 fn wood_surface_params(
-    params: &crate::surface::SurfaceParams,
-    extra: crate::pipeline::surface::fluting::SurfaceExtra,
-    cap: Option<u32>,
+    input: &SurfaceInput,
+    request: Request,
 ) -> (
     crate::surface::SurfaceParams,
     crate::pipeline::surface::fluting::SurfaceExtra,
 ) {
-    let mut out = *params;
-    let mut out_extra = extra;
-    if let Some(limit) = cap {
+    let (mut out, mut out_extra) = (input.params, input.extra);
+    out_extra.ages = request.bark_ages.then_some(input.ages);
+    if let Some(limit) = request.wood_radial_cap {
         out.radial_segments = out.radial_segments.min(limit);
         out_extra.max_sides = Some(limit);
     }
@@ -302,7 +303,7 @@ pub(super) fn rings(
     let start = (request.clock)();
     tag::at(tag::RINGS);
     let (height, params, extra) = (input.height, &input.params, input.extra);
-    let (wood_params, wood_extra) = wood_surface_params(params, extra, request.wood_radial_cap);
+    let (wood_params, wood_extra) = wood_surface_params(input, request);
     let (rings, curve) = if request.wood && (request.curve || request.motion) {
         // The CPU surface is drawn from every run, so a curve shared with it
         // is traced in full at authored params whatever the wood tessellation cap.
@@ -338,9 +339,8 @@ pub(super) fn wood(
 ) -> Result<(Faces, f64)> {
     let start = (request.clock)();
     tag::at(tag::FACES);
-    let (height, params, extra) = (input.height, &input.params, input.extra);
-    let (wood_params, wood_extra) = wood_surface_params(params, extra, request.wood_radial_cap);
-    let faces = surface::faces_with_extra(rings, tree, height, &wood_params, wood_extra)?;
+    let (wood_params, wood_extra) = wood_surface_params(input, request);
+    let faces = surface::faces_with_extra(rings, tree, input.height, &wood_params, wood_extra)?;
     Ok((faces, (request.clock)() - start))
 }
 

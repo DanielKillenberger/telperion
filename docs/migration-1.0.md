@@ -55,6 +55,10 @@ Convert the flowering date too, as above. In 0.5.0 a tree always stood in full l
 | `/surface/lobes`, `/surface/lobeDepth` | `/surface/cambialFluting`, 0 to 1. The ridges follow the tree's own roots and branches. Start near 0.3 and judge by eye. |
 | `/surface/twistRate` | `/surface/spiralGrain`, -1 to 1. A value of 1 is two full turns over the tree's height. |
 
+## The Unreal plugin's C interface
+
+`bark_moss_strength` in `TelperionProceduralPbrInfo` has a new meaning. It was the larger of `/material/orientationStrength` and `/material/lichenStrength`, and 0 where a family set neither. It is now `/material/barkMoss`: 0 is no moss, 0.5 a light green foot and the default, 1 a thick cover. A host that draws moss from it shows some on trees that had 0 before. Read the other two strengths from `telperion_mesh_material_params_v2`.
+
 ## Trees at the same seed
 
 A seed grows a different tree than in 0.5.0, also for a converted family, because the growth laws changed. Look at each specimen you placed by seed and choose again where needed. Stay on 0.5.0 where a particular tree must not change.

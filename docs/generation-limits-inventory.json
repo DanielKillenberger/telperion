@@ -4308,6 +4308,24 @@
     "reason": "Addresses the first ring a split run's last piece repeats; it selects a vertex's place in its chunk and limits nothing generated."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/ages.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Reads the bark's height from the ground, so a root below it counts as standing on it, as the shader's `bark_age_eval` does; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/ages.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive smoothstep span guard for the bark's age by radius and by height; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/rings.rs",
+    "site": ". min ( samples . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "The two cap vertices follow the run's last ring, and take that ring's radius for the age of their bark; it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -6688,24 +6706,6 @@
     "site": "if share < = 1e - 4 {",
     "classification": "algorithm",
     "reason": "Early-out returning no parent chart when blended parent share is negligible."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Non-negative ground elevation floor when evaluating height-graded bark relief gate."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
-    "site": ". max ( 1e - 6 )",
-    "classification": "numeric",
-    "reason": "Positive smoothstep transition span guard for bark maturation radius in relief_gate_at."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
-    "site": ". max ( 1e - 6 )",
-    "classification": "numeric",
-    "reason": "Positive smoothstep transition span guard for upper bark height in relief_gate_at."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve.rs",

@@ -10,14 +10,15 @@
 //! from the bark. `AGE` overrides the preset's age, `BARE=1` leaves the crown
 //! out and `FOREST=1` draws the tree as a forest does, as its only tree.
 //! `PLAIN=1` paints furrows and plates one colour, so only light and shade show
-//! the relief, and `DEPTH` overrides the preset's `depthStrength`.
+//! the relief, `DEPTH` overrides the preset's `depthStrength` and `MOSS` its
+//! `barkMoss`. `FAMILY` lays a file's family over the preset.
 //! Prints one line a still, with the error scale the wood's budget let the
 //! Studio draw it at (1 the finest). `TIME=1` draws no still: it times each view at
 //! 1920x1080, the median of five runs of 40 frames to a fence, the camera
 //! moving a tenth of a millimetre a frame so that none is reused.
 use std::{path::PathBuf, time::Instant};
 
-use telperion_core::{math::Vec3, mesh, presets::Preset};
+use telperion_core::{math::Vec3, mesh, params, presets::Preset};
 use telperion_render::{
     render, write_png, Camera, ForestRenderer, Frame, Gpu, Renderer, SceneRow, TreePlacement, View,
     STILL_FORMAT,
@@ -92,6 +93,11 @@ fn main() {
     let out = PathBuf::from(next());
     std::fs::create_dir_all(&out).unwrap();
     let mut family = preset.parameters();
+    if let Ok(path) = std::env::var("FAMILY") {
+        let text = std::fs::read_to_string(path).expect("FAMILY, a readable file");
+        let rows = serde_json::from_str(&text).expect("FAMILY in JSON");
+        family = params::overlay(&family, &rows).expect("a family");
+    }
     family.skeleton.seed = seed;
     if let Ok(age) = std::env::var("AGE") {
         family.age = age.parse().expect("AGE in years");
@@ -113,6 +119,9 @@ fn main() {
     }
     if let Ok(depth) = std::env::var("DEPTH") {
         bark.depth_strength = depth.parse().expect("DEPTH from 0 to 1");
+    }
+    if let Ok(moss) = std::env::var("MOSS") {
+        bark.bark_moss = moss.parse().expect("MOSS from 0 to 1");
     }
     let age = family.age;
     let tree = mesh::drawn(&family).unwrap();

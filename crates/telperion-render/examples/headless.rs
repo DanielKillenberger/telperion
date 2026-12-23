@@ -90,7 +90,8 @@ fn run() -> Result<(), String> {
 
     println!(
         "{} {}x{} on {adapter} at {} samples a pixel: {} curve points, \
-         {} foliage instances, {} florets; {} triangles and {} instances drawn in {} calls; {} wood caster triangles; {} foliage caster instances",
+         {} foliage instances, {} florets; {} triangles and {} instances drawn in {} calls; {} wood caster triangles; {} foliage caster instances; \
+         camera {:?} to {:?}, {} degrees",
         arguments.out.display(),
         width,
         height,
@@ -103,6 +104,9 @@ fn run() -> Result<(), String> {
         still.stats.draw_calls,
         renderer.caster_triangles(),
         renderer.caster_instances(),
+        [camera.position.x, camera.position.y, camera.position.z],
+        [camera.target.x, camera.target.y, camera.target.z],
+        camera.field_of_view,
     );
     Ok(())
 }

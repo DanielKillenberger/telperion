@@ -606,8 +606,7 @@ impl TelperionMesh {
         let bark_crevice_darken =
             (mat.fissure_strength.max(mat.cavity_strength) as f32).clamp(0.0, 1.0);
         let bark_crest_lighten = (mat.crest_strength as f32).clamp(0.0, 1.0);
-        let bark_moss_strength =
-            (mat.orientation_strength.max(mat.lichen_strength) as f32).clamp(0.0, 1.0);
+        let bark_moss_strength = mat.bark_moss as f32;
         let bark_grain_strength = (mat.bark_grain_strength as f32)
             .clamp(0.0, 1.0)
             .max(if has_relief { 0.18 } else { 0.10 });

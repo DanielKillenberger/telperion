@@ -93,6 +93,12 @@ fn bark_age_eval(
     return select(0.0, r_age, mature_radius > 0.0);
 }
 
+// The share of young shoot: one up to the family's shoot radius, zero from
+// twice it, and none where the family tells no shoot from its bark.
+fn bark_youth(radius: f32, shoot_radius: f32) -> f32 {
+    return select(0.0, 1.0 - smoothstep(shoot_radius, max(2.0 * shoot_radius, 1e-6), radius), shoot_radius > 0.0);
+}
+
 // Physical bark atlas tile dimensions (metres): anchored at 0.36 x 0.48 m for
 // fine/medium bark (ridge <= 0.03 m) and scaling linearly up to 1.44 x 1.92 m
 // for coarse old-growth bark (ridge = 0.12 m) so primary ridges reach 5-15 cm
@@ -465,6 +471,13 @@ fn bark_weathering_eval(
     let soil_tint = mix(vec3f(1.0), vec3f(0.52, 0.46, 0.38), 0.68 * splash);
     let runoff_tint = vec3f(1.0 - 0.40 * runoff);
     return BarkWeatherOut(bleach_tint * soil_tint * runoff_tint, moss_albedo, moss_mask, damp, runoff);
+}
+
+// Moss lies in layers: what bare bark shows through one part of the cover shows
+// through it again for every further part. `moss` 0 leaves none, 0.5 the cover
+// as `bark_weathering_eval` lays it, and 1 four times that.
+fn bark_moss_cover(mask: f32, moss: f32) -> f32 {
+    return 1.0 - pow(1.0 - mask, 4.0 * moss * moss);
 }
 
 // Canonical close-up inner-periderm / cork stratification, weathered ash-grey outer
