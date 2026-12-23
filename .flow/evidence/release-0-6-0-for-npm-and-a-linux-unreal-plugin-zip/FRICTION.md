@@ -8,3 +8,5 @@ All 23 December 2026.
 - **The queue waits long for 6 and 8 GB.** 4 GB with two threads is enough for BuildPlugin and for packaging (3.2 to 3.4 GiB measured). This is now in `docs/unreal-plugin.md`.
 - **The editor quits after `-ExecutePythonScript` before the tree is drawn.** Cost: one still, about 2 minutes. `-ExecCmds="py ..."` keeps it open.
 - **Nothing frames a single leaf in Unreal or three.js, or compares them.** Four small scripts were needed for one picture. Cost: about 25 minutes. `headless --view leaf` does this for the Studio only.
+- **`BuildPlugin` silently drops `EnabledByDefault`.** The setting was in the commit and not in the zip. Cost: one zip build and one failed packaging run, about 10 minutes plus the queue. The script now checks it.
+- **A filtered log hid an engine error.** The first game log was cut at 30 matching lines, and the run was reported as clean. Cost: one wrong report. Read the whole log, or count errors before cutting.

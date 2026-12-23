@@ -7,8 +7,8 @@
 | Linux zip from `scripts/ue-release-zip.sh`, commit 6a166536d | made in 601 s at 3.2 GiB; 11.6 MB, 128 files |
 | That zip in a new project from Unreal's Blank Blueprint template, both variables unset | both libraries load from the project's own `Plugins` folder; a tree grows |
 | That project as it is, packaged with `BuildCookRun -build` | **fails**: "no targets have been found" |
-| The same project with a C++ module and two targets, written by hand as New C++ Class writes them | packaged in 482 s at 3.3 GiB with no warning or error; the packaged game runs and grows the tree, but logs one engine error (see below) |
-| The same project without C++, with `"EnabledByDefault": false` in the plugin's descriptor and the plugin enabled in the project (in this branch since the parent agreed) | packaged in 330 s at 3.4 GiB; the game runs and grows the tree, with the same engine error |
+| The same project with a C++ module and two targets, written by hand as New C++ Class writes them | packaged in 482 s at 3.3 GiB with no warning or error; the packaged game runs and grows the tree, but logged one engine error (fixed since, see below) |
+| The same project without C++, with `"EnabledByDefault": false` in the plugin's descriptor and the plugin enabled in the project (in this branch since the parent agreed) | packaged in 330 s at 3.4 GiB; the game runs and grows the tree, with the same engine error (fixed since) |
 | npm tarball in an empty Vite and TypeScript project with three 0.187, before #317 and #318 | compiles, builds and draws an oak through `telperion/three` |
 | `npm run test:dist`, before #317 and #318 | pass |
 
@@ -16,12 +16,16 @@
 
 The picture shows a leaning oak with pale bark, a root flare, a lit green crown and its shadow on the ground. A few small leaf clusters beside the lower trunk hang in the air with no visible twig.
 
-Two faults came up and are fixed here:
+Three faults came up and are fixed here:
 
 - The plugin did not compile for any game, only for the editor, because one include was missing. No CI job builds the plugin.
 - A library linked on the build machine needed glibc 2.43. The script links it with Unreal's toolchain, and it now needs 2.28.
 
-One fault is still open: a packaged Development game logs "Ensure condition failed: ... UVChannelData.bInitialized" once, just after the first tree appears. The plugin builds its mesh's material slot without texture-streaming data (`TelperionMeshDraft.cpp:144`). The game goes on.
+- A packaged Development game logged "Ensure condition failed: ... UVChannelData.bInitialized" once, just after the first tree appeared. The plugin now marks that data as set, with densities of zero, as the editor itself does.
+
+**Proof, from the zip built from fca895b85:** a new Blueprint project with no C++ class, the plugin switched on in the project, packaged in 276 s at 3.4 GiB. The game ran for 62 frames, grew the tree and exited with 0. Its whole log of 1,711 lines holds no error and no ensure. It holds four engine warnings, none about the plugin: two on Vulkan bindless, one on a profiler toolset, and one on memory still held at exit.
+
+Unreal's `BuildPlugin` removes `EnabledByDefault` from the plugin it packages, so a first zip still could not be packaged from a Blueprint project. `scripts/ue-release-zip.sh` puts the setting back and refuses a zip without it.
 
 ## Leaves without lobes
 
