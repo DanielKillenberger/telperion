@@ -2,6 +2,15 @@ import type { Family, TreeOutput } from "telperion";
 import { LEAF_WORDS, leafPosition, leafRotation, leafScale, leafWords, type Vector } from "telperion";
 
 export const SIZE = 180;
+/** Projected pixels of width above which a leaf shows its own outline. */
+const BROAD = 2.9;
+/** Depth over breadth below which a crown is flat, and shown from its broad side. */
+const FLAT = 0.4;
+
+const smooth = (from: number, span: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - from) / Math.max(span, 1e-6)));
+  return t * t * (3 - 2 * t);
+};
 
 function colors(family: Family) {
   const { material: m, supernatural: magic } = family;
@@ -20,13 +29,120 @@ function colors(family: Family) {
     return channels.map(n => exposure * Math.sqrt(n));
   };
   return {
-    shoot: display([m.shootRed, m.shootGreen, m.shootBlue]),
-    bark: display([m.barkRed, m.barkGreen, m.barkBlue]),
+    // The renderer's rule (material_math.wgsl, bark_age_eval): thick, low wood
+    // wears the old bark, and wood thinner than `shootRadius` is still green.
+    wood(radius: number, height: number) {
+      const grown = m.matureRadius > 0 ? smooth(m.matureRadius, m.matureSpan, radius) : 1;
+      const low = m.upperBarkHeight > 0 ? 1 - smooth(m.upperBarkHeight, m.upperBarkSpan, height) : 1;
+      const old = m.matureRadius > 0 || m.upperBarkHeight > 0 ? grown * low : 0;
+      const young = m.shootRadius > 0 ? 1 - smooth(m.shootRadius, m.shootRadius, radius) : 0;
+      const channel = (bark: number, mature: number, shoot: number) =>
+        (bark * (1 - old) + mature * old) * (1 - young) + shoot * young;
+      return display([channel(m.barkRed, m.matureRed, m.shootRed),
+        channel(m.barkGreen, m.matureGreen, m.shootGreen), channel(m.barkBlue, m.matureBlue, m.shootBlue)]);
+    },
     leaf: display(leaf),
     withered: display([m.leafDeadRed, m.leafDeadGreen, m.leafDeadBlue]),
     fruit: (t: number) => display([m.fruitRed, m.fruitGreen, m.fruitBlue].map((v, k) => v * t + [0.10, 0.24, 0.028][k] * (1 - t))),
     bloom: display([m.bloomFrontRed, m.bloomFrontGreen, m.bloomFrontBlue]),
   };
+}
+
+type Batch = NonNullable<TreeOutput["foliage"] | TreeOutput["organ"]>;
+
+/** How finely a blade is sampled across its longer side, and so the most
+ * pixels it is resolved to. */
+const FINE = 128;
+
+/** A leaf or flower prototype as the marks a portrait draws it with. */
+interface Blade {
+  length: number;
+  width: number;
+  /** The longer of the two. */
+  extent: number;
+  /** The blade as points a pixel or less apart where its extent is `pixels`:
+   * x, y, z in the prototype's own frame, three numbers a point. */
+  marks(pixels: number): Float32Array;
+}
+
+/** Reads the prototype's outline from its triangles; the few pixels a leaf
+ * takes do not show the lobes a mask would cut. `skip` names vertices that
+ * are not blade, such as a fruit's skin. */
+function blade(batch: Batch, skip: (vertex: number) => boolean): Blade {
+  const { positions, indices } = batch;
+  let length = 0, left = 0, right = 0;
+  for (let i = 0; i < positions.length / 3; i++) {
+    if (skip(i)) continue;
+    length = Math.max(length, positions[3 * i + 1]);
+    left = Math.min(left, positions[3 * i]);
+    right = Math.max(right, positions[3 * i]);
+  }
+  const width = right - left, extent = Math.max(length, width);
+  const levels = new Map<number, Float32Array>();
+  return {
+    length, width, extent,
+    marks(pixels) {
+      // Half octaves, so that a crown of many leaf sizes shares a few levels.
+      const level = Math.min(FINE, Math.ceil(2 ** (Math.ceil(2 * Math.log2(pixels)) / 2)));
+      let found = levels.get(level);
+      if (!found) {
+        const cell = extent / level;
+        levels.set(level, found = thin(sample(batch, cell / 2, skip), cell));
+      }
+      return found;
+    },
+  };
+}
+
+/** Points inside every triangle, no further apart than `step`. */
+function sample({ positions: p, indices }: Batch, step: number, skip: (vertex: number) => boolean): number[] {
+  const points: number[] = [];
+  for (let t = 0; t < indices.length; t += 3) {
+    const [a, b, c] = indices.subarray(t, t + 3);
+    if (skip(a)) continue;
+    const edge = (i: number, j: number) =>
+      Math.hypot(p[3 * i] - p[3 * j], p[3 * i + 1] - p[3 * j + 1], p[3 * i + 2] - p[3 * j + 2]);
+    const n = Math.ceil(Math.max(edge(a, b), edge(b, c), edge(c, a)) / step) || 1;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) {
+      const u = (i + 1 / 3) / n, v = (j + 1 / 3) / n;
+      const mix = (k: number) => p[3 * a + k] * (1 - u - v) + p[3 * b + k] * u + p[3 * c + k] * v;
+      points.push(mix(0), mix(1), mix(2));
+    }
+  }
+  return points;
+}
+
+/** One point for each occupied cell of a grid, at the middle of what lies in
+ * it, so that a leaflet narrower than a cell keeps its place. */
+function thin(points: number[], cell: number): Float32Array {
+  const cells = new Map<number, [number, number, number, number]>();
+  for (let i = 0; i < points.length; i += 3) {
+    const [x, y, z] = [points[i], points[i + 1], points[i + 2]];
+    // A blade is under two thousand cells either way, so three indices fit one key.
+    const key = [x, y, z].reduce((sum, at) => 4096 * sum + Math.floor(at / cell) + 2048, 0);
+    const sum = cells.get(key);
+    if (sum) { sum[0] += x; sum[1] += y; sum[2] += z; sum[3]++; } else cells.set(key, [x, y, z, 1]);
+  }
+  return Float32Array.from([...cells.values()].flatMap(([x, y, z, n]) => [x / n, y / n, z / n]));
+}
+
+/** The turn about the trunk, as a cosine and a sine, that shows a flat crown
+ * (a traveller's palm's fan) from its broad side; any other keeps its own. */
+function broadside(leaves: NonNullable<TreeOutput["foliage"]>, length: number): [number, number] {
+  const count = leaves.leaves.length / LEAF_WORDS;
+  if (!leaves.reference || !count) return [1, 0];
+  let sx = 0, sz = 0, xx = 0, xz = 0, zz = 0;
+  for (let i = 0; i < count; i++) {
+    const words = leafWords(leaves.leaves, i), at = leafPosition(words, leaves.reference);
+    const axis = leafRotation(words)[1], reach = leafScale(words) * length;
+    const x = at[0] + reach * axis[0], z = at[2] + reach * axis[2];
+    sx += x; sz += z; xx += x * x; xz += x * z; zz += z * z;
+  }
+  xx -= sx * sx / count; xz -= sx * sz / count; zz -= sz * sz / count;
+  const spread = Math.hypot(xx - zz, 2 * xz);
+  if (xx + zz - spread > FLAT * FLAT * (xx + zz + spread)) return [1, 0];
+  const angle = Math.atan2(2 * xz, xx - zz) / 2;
+  return [Math.cos(angle), Math.sin(angle)];
 }
 
 // Orthographic side view. The depth buffer lets twigs and leaves interleave
@@ -35,11 +151,17 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
   if (!tree.structure || !tree.foliage) throw Error("A portrait needs structure and foliage");
   const { values: v, topology } = tree.structure;
   const { bounds } = tree.foliage;
-  let left = bounds?.min[0] ?? 0, right = bounds?.max[0] ?? 0;
+  const leaf = blade(tree.foliage, () => false);
+  const [cos, sin] = broadside(tree.foliage, leaf.length);
+  const turn = ([x, y, z]: Vector): Vector => [x * cos + z * sin, y, z * cos - x * sin];
+  const corners = bounds ? [bounds.min, bounds.max].flatMap(a =>
+    [bounds.min, bounds.max].map(b => turn([a[0], 0, b[2]])[0])) : [0];
+  let left = Math.min(...corners), right = Math.max(...corners);
   let bottom = bounds?.min[1] ?? 0, top = bounds?.max[1] ?? 0;
   for (let i = 0; i < v.length; i += 6) {
-    left = Math.min(left, v[i] - v[i + 3]);
-    right = Math.max(right, v[i] + v[i + 3]);
+    const [x] = turn([v[i], 0, v[i + 2]]);
+    left = Math.min(left, x - v[i + 3]);
+    right = Math.max(right, x + v[i + 3]);
     bottom = Math.min(bottom, v[i + 1]);
     top = Math.max(top, v[i + 1]);
   }
@@ -71,29 +193,30 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
     const parent = topology[i / 2];
     if (parent === 0xffffffff) continue;
     const p = parent * 6;
-    const dx = v[i] - v[p], dy = v[i + 1] - v[p + 1], dz = v[i + 2] - v[p + 2];
+    const from = turn([v[p], v[p + 1], v[p + 2]]), to = turn([v[i], v[i + 1], v[i + 2]]);
+    const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2];
     const steps = Math.ceil(Math.hypot(dx, dy) * scale) || 1;
     for (let k = 0; k <= steps; k++) {
       const t = k / steps;
       const radius = v[i + 4] * (1 - t) + v[i + 3] * t;
-      dab(cx + (v[p] + t * dx) * scale, cy - (v[p + 1] + t * dy) * scale, v[p + 2] + t * dz,
-        Math.max(0.57, radius * scale), radius < family.material.shootRadius ? palette.shoot : palette.bark, 1.18);
+      const y = from[1] + t * dy;
+      dab(cx + (from[0] + t * dx) * scale, cy - y * scale, from[2] + t * dz,
+        Math.max(0.57, radius * scale), palette.wood(radius, y - v[1]), 1.18);
     }
   }
 
   function foliage(batch: TreeOutput["foliage"] | TreeOutput["organ"], bloom: boolean) {
     if (!batch?.reference) return;
-    // Use the generated prototype's length, including any override.
-    let length = 0, skinRadius = 0, skinHeight = 0;
+    // Use the generated prototype's size, including any override.
+    let skinRadius = 0, skinHeight = 0;
     const state = bloom ? tree.organ?.development : undefined;
-    for (let i = 1; i < batch.positions.length; i += 3) {
-      if (state && tree.organ?.coords?.[(i - 1) / 3 * 2] === 2) {
-        skinRadius = Math.max(skinRadius, Math.abs(batch.positions[i - 1]));
-        skinHeight = Math.max(skinHeight, batch.positions[i]);
-        continue;
-      }
-      length = Math.max(length, batch.positions[i]);
+    const skin = (vertex: number) => state !== undefined && tree.organ?.coords?.[2 * vertex] === 2;
+    for (let i = 0; i < batch.positions.length / 3; i++) {
+      if (!skin(i)) continue;
+      skinRadius = Math.max(skinRadius, Math.abs(batch.positions[3 * i]));
+      skinHeight = Math.max(skinHeight, batch.positions[3 * i + 1]);
     }
+    const shape = bloom ? blade(batch, skin) : leaf;
     for (let i = 0; i < batch.leaves.length / LEAF_WORDS; i++) {
       const words = leafWords(batch.leaves, i);
       // The sign bit marks a stalk in the organ buffer and a dead leaf
@@ -101,8 +224,8 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
       const marked = (words[2] & 0x80000000) !== 0;
       if (bloom && marked) continue;
       const tint = bloom ? palette.bloom : marked ? palette.withered : palette.leaf;
-      const [x, y, z] = leafPosition(words, batch.reference);
-      const axis: Vector = leafRotation(words)[1];
+      const [x, y, z] = turn(leafPosition(words, batch.reference));
+      const [side, axis, face] = leafRotation(words).map(turn);
       const light = 1.05 + 0.83 * (y - bottom) / (top - bottom || 1) + 0.42 * axis[1] - 0.35 * axis[0];
       if (state) {
         const growth = leafScale(words) * ((state[i] >>> 8) & 255) / 255;
@@ -114,10 +237,23 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
             palette.fruit(((state[i] >>> 16) & 255) / 255), light);
         }
       }
-      const size = leafScale(words) * length * (state ? (state[i] & 255) / 255 : 1);
-      const steps = Math.ceil(size * scale);
+      const growth = leafScale(words) * (state ? (state[i] & 255) / 255 : 1);
+      const pixels = growth * scale;
+      if (shape.width * pixels > BROAD) {
+        const marks = shape.marks(shape.extent * pixels);
+        const lit = light + 0.25 * Math.abs(face[1]) - 0.12;
+        for (let k = 0; k < marks.length; k += 3) {
+          const at = (n: number) => growth * (marks[k] * side[n] + marks[k + 1] * axis[n] + marks[k + 2] * face[n]);
+          dab(cx + (x + at(0)) * scale, cy - (y + at(1)) * scale, z + at(2),
+            0.8 * Math.max(1, shape.extent * pixels / FINE), tint, lit);
+        }
+        continue;
+      }
+      // Too narrow to show an outline: a mark along the leaf, widened to survive.
+      const length = shape.length * growth;
+      const steps = Math.ceil(length * scale);
       for (let k = 0; k < steps; k++) {
-        const along = size * k / steps;
+        const along = length * k / steps;
         dab(cx + (x + along * axis[0]) * scale, cy - (y + along * axis[1]) * scale, z + along * axis[2],
           bloom ? 1.1 : 1.45, tint, light);
       }

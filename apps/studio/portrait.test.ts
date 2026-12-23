@@ -4,6 +4,15 @@ import { expect, it } from "vitest";
 import { PRESETS, TreeEngine } from "telperion";
 import { portrait, SIZE } from "./portrait-raster";
 
+type Image = Uint8ClampedArray;
+const covered = (image: Image) => image.filter((alpha, i) => i % 4 === 3 && alpha > 0).length;
+/** How many columns the picture fills, and the mean colour of a row's wood. */
+const breadth = (image: Image) => new Set(Array.from({ length: SIZE * SIZE }, (_, i) => i)
+  .filter(i => image[4 * i + 3]).map(i => i % SIZE)).size;
+const row = (image: Image, y: number) => {
+  const marked = Array.from({ length: SIZE }, (_, x) => 4 * (y * SIZE + x)).filter(at => image[at + 3]);
+  return [0, 1, 2].map(k => marked.reduce((sum, at) => sum + image[at + k], 0) / marked.length);
+};
 const hash = (image: Uint8ClampedArray) => createHash("sha256").update(image).digest("hex");
 
 it("projects each shipped sample with a distinct silhouette and transparent margins", async () => {
@@ -50,5 +59,47 @@ it("follows the actual sample seed, age, wood and leaf material", async () => {
   tree.skeleton.seed--;
   tree.age = 10;
   expect(hash(portrait(tree, build()))).not.toBe(original);
+  engine.dispose();
+});
+
+it("draws a broad leaf as wide as its prototype", async () => {
+  const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
+  const beech = structuredClone(PRESETS.find(p => p.name === "European beech")!);
+  beech.age = 3;
+  const tree = engine.build(beech, { structure: true, foliage: true });
+  const blades = (width: number) => {
+    const positions = tree.foliage!.positions.map((at, i) => i % 3 ? at : at * width);
+    return covered(portrait(beech, { ...tree, foliage: { ...tree.foliage!, positions } }));
+  };
+  expect(blades(1)).toBeGreaterThan(1.3 * blades(0.05));
+  engine.dispose();
+});
+
+it("shows a flat crown from its broad side", async () => {
+  const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
+  const palm = structuredClone(PRESETS.find(p => p.name === "Date palm")!);
+  Object.assign(palm.canopy, { rosetteDivergence: 180, rosettePitch: 0, rosettePitchSpread: 73 });
+  const fan = engine.build(palm, { structure: true, foliage: true });
+  const { min, max } = fan.foliage!.bounds!;
+  const [narrow, wide] = [max[0] - min[0], max[2] - min[2]].sort((a, b) => a - b);
+  const height = max[1] - Math.min(0, min[1]);
+  // The fan fills the breadth its broad side has at the card's scale.
+  expect(narrow / wide).toBeLessThan(0.75);
+  expect(breadth(portrait(palm, fan))).toBeGreaterThan(0.85 * (SIZE - 10) * Math.min(1, wide / height));
+  engine.dispose();
+});
+
+it("gives low, thick wood the old bark and the wood above it the young", async () => {
+  const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
+  const palm = structuredClone(PRESETS.find(p => p.name === "Date palm")!);
+  Object.assign(palm.material, {
+    barkRed: 0.02, barkGreen: 0.3, barkBlue: 0.02, matureRed: 0.4, matureGreen: 0.4, matureBlue: 0.4,
+    shootRadius: 0, matureRadius: 0.01, matureSpan: 0, upperBarkHeight: 2, upperBarkSpan: 0,
+  });
+  const image = portrait(palm, engine.build(palm, { structure: true, foliage: true }));
+  const [red, green] = row(image, SIZE - 8);
+  expect(red / green).toBeGreaterThan(0.9);
+  const [upperRed, upperGreen] = row(image, Math.floor(SIZE * 0.6));
+  expect(upperRed / upperGreen).toBeLessThan(0.5);
   engine.dispose();
 });
