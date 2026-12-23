@@ -2,7 +2,8 @@
 "58": {
 "/material/shootRed": 0.035,
 "/material/shootGreen": 0.075,
-"/material/shootBlue": 0.025
+"/material/shootBlue": 0.025,
+"/canopy/size": 1.0
 },
 "148": {
 "/material/shootRed": 0.06,
@@ -256,9 +257,12 @@
 },
 "45": {
 "/canopy/leafletCount": 5.0,
-"/canopy/leafletFanArc": 200.0,
+"/canopy/leafletFanArc": 230.0,
 "/element/serrationDepth": 0.4,
-"/element/serrationCount": 18.0
+"/element/serrationCount": 18.0,
+"/canopy/rachisLength": 0.05,
+"/element/length": 0.065,
+"/element/width": 0.04
 },
 "49": {
 "/bloom/petals": 3.0,
@@ -390,7 +394,9 @@
 "/bloom/opens": 0.43
 },
 "75": {
-"/bloom/lateralFlowering": 0.07
+"/bloom/lateralFlowering": 0.07,
+"/element/length": 0.06,
+"/element/width": 0.032
 },
 "136": {
 "/material/barkRed": 0.2,
@@ -569,5 +575,162 @@
 "/traits/form/whorlStrength": 0.5,
 "/traits/form/heightScale": 32.0,
 "/traits/form/shootMaxM": 1.1
+},
+"119": {
+"/material/leafFrontRed": 0.045,
+"/material/leafBackRed": 0.13,
+"/material/leafDeadRed": 0.77,
+"/material/transmissionRed": 0.24,
+"/material/leafFrontGreen": 0.125,
+"/material/leafBackGreen": 0.2,
+"/material/leafDeadGreen": 0.304,
+"/material/transmissionGreen": 0.52,
+"/material/leafFrontBlue": 0.028,
+"/material/leafBackBlue": 0.1,
+"/material/leafDeadBlue": 0.002,
+"/material/transmissionBlue": 0.07,
+"/bloom/senescence": 0.685,
+"/bloom/senescenceDuration": 0.16,
+"/bloom/displayPhase": 0.765
+},
+"106": {
+"/material/leafFrontRed": 0.03,
+"/material/leafBackRed": 0.19,
+"/material/leafDeadRed": 0.32,
+"/material/transmissionRed": 0.24,
+"/material/leafFrontGreen": 0.095,
+"/material/leafBackGreen": 0.25,
+"/material/leafDeadGreen": 0.002,
+"/material/transmissionGreen": 0.52,
+"/material/leafFrontBlue": 0.02,
+"/material/leafBackBlue": 0.17,
+"/material/leafDeadBlue": 0.008,
+"/material/transmissionBlue": 0.07,
+"/bloom/senescence": 0.715,
+"/bloom/senescenceDuration": 0.15,
+"/bloom/displayPhase": 0.79,
+"/bloom/anthocyanin": 1
+},
+"105": {
+"/material/leafFrontRed": 0.03,
+"/material/leafBackRed": 0.09,
+"/material/leafDeadRed": 0.61,
+"/material/transmissionRed": 0.24,
+"/material/leafFrontGreen": 0.1,
+"/material/leafBackGreen": 0.17,
+"/material/leafDeadGreen": 0.075,
+"/material/transmissionGreen": 0.52,
+"/material/leafFrontBlue": 0.02,
+"/material/leafBackBlue": 0.06,
+"/material/leafDeadBlue": 0.003,
+"/material/transmissionBlue": 0.07,
+"/bloom/senescence": 0.72,
+"/bloom/senescenceDuration": 0.16,
+"/bloom/displayPhase": 0.8,
+"/bloom/anthocyanin": 0.6
+},
+"98": {
+"/material/leafFrontRed": 0.028,
+"/material/leafBackRed": 0.1,
+"/material/leafDeadRed": 0.356,
+"/material/transmissionRed": 0.24,
+"/material/leafFrontGreen": 0.085,
+"/material/leafBackGreen": 0.17,
+"/material/leafDeadGreen": 0.011,
+"/material/transmissionGreen": 0.52,
+"/material/leafFrontBlue": 0.018,
+"/material/leafBackBlue": 0.06,
+"/material/leafDeadBlue": 0.007,
+"/material/transmissionBlue": 0.07,
+"/bloom/senescence": 0.8,
+"/bloom/senescenceDuration": 0.12,
+"/bloom/displayPhase": 0.86,
+"/bloom/anthocyanin": 0.9
+},
+"118": {
+"/material/leafFrontRed": 0.03,
+"/material/leafBackRed": 0.09,
+"/material/leafDeadRed": 0.18,
+"/material/transmissionRed": 0.24,
+"/material/leafFrontGreen": 0.1,
+"/material/leafBackGreen": 0.18,
+"/material/leafDeadGreen": 0.006,
+"/material/transmissionGreen": 0.52,
+"/material/leafFrontBlue": 0.02,
+"/material/leafBackBlue": 0.06,
+"/material/leafDeadBlue": 0.019,
+"/material/transmissionBlue": 0.07,
+"/bloom/senescence": 0.8,
+"/bloom/senescenceDuration": 0.16,
+"/bloom/displayPhase": 0.88,
+"/bloom/anthocyanin": 1
+},
+"123": {
+"/material/leafFrontRed": 0.055,
+"/material/leafBackRed": 0.1,
+"/material/leafDeadRed": 0.91,
+"/material/transmissionRed": 0.24,
+"/material/leafFrontGreen": 0.15,
+"/material/leafBackGreen": 0.2,
+"/material/leafDeadGreen": 0.435,
+"/material/transmissionGreen": 0.52,
+"/material/leafFrontBlue": 0.03,
+"/material/leafBackBlue": 0.06,
+"/material/leafDeadBlue": 0.003,
+"/material/transmissionBlue": 0.07,
+"/bloom/senescence": 0.8,
+"/bloom/senescenceDuration": 0.12,
+"/bloom/displayPhase": 0.86
+},
+"89": {
+"/element/width": 0.058,
+"/canopy/leafletFanArc": 250.0,
+"/canopy/rachisLength": 0.15,
+"/element/length": 0.185
+},
+"8": {
+"/canopy/leafletCount": 2.0,
+"/canopy/rachisLength": 0.002,
+"/element/width": 0.0011
+},
+"55": {
+"/canopy/size": 1.0
+},
+"56": {
+"/canopy/size": 1.0
+},
+"57": {
+"/canopy/size": 1.0
+},
+"59": {
+"/canopy/size": 1.0
+},
+"169": {
+"/canopy/size": 0.8
+},
+"190": {
+"/canopy/leafletCount": 19.0,
+"/canopy/rachisLength": 0.33
+},
+"10": {
+"/element/length": 0.085,
+"/element/width": 0.03
+},
+"21": {
+"/element/length": 0.035,
+"/element/width": 0.018
+},
+"72": {
+"/element/length": 0.1,
+"/element/width": 0.048,
+"/material/leafFrontRed": 0.07,
+"/material/leafFrontGreen": 0.07,
+"/material/leafFrontBlue": 0.022,
+"/material/leafBackRed": 0.12,
+"/material/leafBackGreen": 0.15,
+"/material/leafBackBlue": 0.055,
+"/material/transmissionRed": 0.24,
+"/material/transmissionGreen": 0.5,
+"/material/transmissionBlue": 0.07
 }
 }

@@ -12,3 +12,6 @@
 - **2026-12-23, trees that crash.** Nothing between growing a family and publishing it checks that a browser can draw it. The 191 stills were all fine and four species still crash the Studio. The sweep of all 191 took 20 minutes; `studio-run.mjs` repeats it.
 - **2026-12-23, publishing a batch.** `mcp-seed-library.mjs` cannot be started again without doubles and does not complete older families, so `publish.mjs` wraps it. About 30 minutes. A key the library refuses twice would have removed it.
 - **2026-12-23, wrong address in the docs.** `docs/public-library-deploy.md` names telperion.pages.dev, which is a stranger's site. A token sent there would be lost.
+- **2026-12-23, leaves smaller than their rows.** The leaf view draws the leaf at its full size, the tree shrinks it to the room on its shoot, and nothing says so: a horse chestnut leaflet of 18.5 cm is drawn at 5. About an hour of trying rows that do nothing. A line in the measure, "leaves drawn at 0.26 of their size", would have removed it.
+- **2026-12-23, my own mistake.** I stopped my own web server by name pattern, against the rule. Nothing else was hit. By process number from now on.
+- **2026-12-23, helpers that delete.** The command guard refuses scripts that remove their own temporary files. Mine now write new names each time, about 10 minutes.
