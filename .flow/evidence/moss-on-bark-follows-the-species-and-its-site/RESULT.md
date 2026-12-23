@@ -15,6 +15,8 @@ Foot of all 11 species at 0.5 and at other values was looked at. Laurelin's gold
 
 Studio in the browser (MergeFoundry's, WebGPU, 23 Dec 2026): "bark moss" under All Traits moves the oak's foot from bare at 0 to thick green at 1. The valley landscape page draws with the changed forest shader and logs no shader error.
 
+Local gate on this Mac at 69480cce4 (`python3 scripts/gate.py`, four threads): 1,556 of 1,574 Rust tests, the package check, the core without geometry and 796 of 798 node tests passed. One failure was this change's (`suite::sweep`, the list of rows no walked preset moves) and is fixed in 497344281. The other 19, 17 of `telperion-render` and 2 node tests, also fail at the base ff4e117c5 on this machine; the 17 fail there with the same values, except a GPU timer that reads nonsense in both. Linux CI decides those.
+
 Repeat a picture:
 
 ```sh
