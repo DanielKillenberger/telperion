@@ -8,7 +8,7 @@ after: [release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip]
 
 ## Goal
 
-A Windows user downloads the Telperion plugin for Unreal 5.9 and it works without building anything, as the Linux zip of 0.6.0 does.
+A Windows user downloads the Telperion plugin for Unreal 5.9 and it works without building anything, as the Linux zip of 1.0 does.
 
 Owner, 22 Dec 2026: "Linux zip now, Windows as a follow-up". Parked until a Windows machine with Unreal 5.9 is available.
 

@@ -284,15 +284,25 @@ pub fn measure(
                 .iter()
                 .map(|v| transform_point(&mat, *v))
                 .collect();
-            let origin = transformed[0];
+            // The blade's own axis, not the instance's: in a spray or a compound
+            // leaf the first blade leans away from the axis it stands on. Its
+            // end sections are its base and tip; a divided pinna's side blades
+            // follow them in the same vertices.
+            let end = |s: &std::ops::Range<usize>| transformed[s.start - anatomy.vertices.start];
+            let sections = &anatomy.sections;
+            let origin = end(&sections[0]);
+            let blade = (end(&sections[sections.len() - 1]) - origin).normalized();
+            if blade.length_squared() == 0. {
+                return Err("degenerate: foliage base and tip coincide".into());
+            }
             let lo = transformed
                 .iter()
-                .map(|v| (*v - origin).dot(axis))
+                .map(|v| (*v - origin).dot(blade))
                 .reduce(f64::min)
                 .unwrap();
             let hi = transformed
                 .iter()
-                .map(|v| (*v - origin).dot(axis))
+                .map(|v| (*v - origin).dot(blade))
                 .reduce(f64::max)
                 .unwrap();
             lengths.push(hi - lo);

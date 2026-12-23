@@ -2,6 +2,17 @@
 
 A procedural tree generator with seeded specimens and named species presets. One Rust core grows every tree botanically, year by year, on the CPU; consumers choose surface meshes, instanced foliage, structural data or spatial fields. See the [changelog](CHANGELOG.md) for release notes.
 
+## Get it
+
+| | Install | What it draws |
+|---|---|---|
+| **JavaScript** | `npm install telperion` gives you 0.5.0. This page describes `master`, which becomes 1.0. | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or later) with simpler materials than Tree Studio and Unreal: no bark relief, leaf veins or light through leaves. Leaves keep their lobes and teeth. |
+| **Unreal Engine 5.9**, beta, Linux only | Not in 0.5.0. [Build it from this repository](docs/unreal-plugin.md) for now; 1.0 brings a ready-made zip. | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
+
+Coming from 0.5.0? Saved families will need a small change, and seeds grow different trees: [move to 1.0](docs/migration-1.0.md).
+
+## What the trees can do
+
 In Tree Studio, choose **Backlight** or **Low sun** and look toward the sun through the crown. Under **Scene → Volumetric sunlight**, adjust fog density, height and forward scattering. Daylight and Overcast skip the volume pass. In Landscape, compare Golden Hour and Morning Mist with Clear Noon. Both views spread bright highlights through four levels of bloom before tone mapping.
 
 At major forks, the branch flares along the trunk and picks up its surface normal. The skirt below the limb starts with the parent's bark and blends into the limb's own bark, and the trunk's cambial ridges carry on into the bough. In Tree Studio, switch to clay to see the collar without bark shading.
@@ -34,7 +45,7 @@ On a phone the tree fills the screen. One bar at the bottom holds the age and op
 
 Use **Inspect LOD** in Valley Landscape or under **Scene → Lighting** in Studio. Press **L** to hold the last frame’s camera for detail selection, then move closer to inspect the wood and leaves. Press **L** again to resume. **LOD tier** colors Hero trees mint, Mid amber and Far violet, with alternating brightness across the wood’s rings and sides. **Foliage level** colors leaf mesh levels from blue to gold and Morton clusters violet, pink and red. **Wind activity** shows displacement from rest in blue through cyan and yellow to red (about 51 cm). **Off** restores normal shading. Wind and ongoing growth continue while selection is frozen.
 
-Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. Trees added in earlier releases still open and look as they did.
+Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. The library also opens trees from earlier releases, unless they used the retired trunk lobes or twist.
 
 An AI client connected through Studio's MCP session calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning.
 
@@ -83,7 +94,7 @@ answer.flags[0]; // wood = 1, foliage = 2, flowers = 4; zero is a valid empty ce
 engine.dispose();
 ```
 
-The grid is `telperion/field/voxelize`'s `grid` over the tree's own box, the one definition the field package reads too; `n` is a whole number from 3 to 256, and `{ n, limbOrder }` names limbs at that lateral order instead of the family's own. Each answer carries the cell's flags, its thickest wood radius, its leaf estimate, its owning limb and its florets (`flowers`, those whose seat lies in the cell, fn-316), as owned copies that outlive the next build, release and disposal. The field reads the leaf plan and resolves spray stations for active axils without returning leaves. A family the plan cannot describe is refused by name. `{ structure: true }` returns six f64 values per node (xyz, distal/proximal/base radius) and three u32 values (parent, branch, kind). The root parent is `0xffffffff`; kinds are structural 0, branch 1 and twig 2. An empty output selection still generates structure for diagnostics. Invalid inputs throw, and cap diagnostics distinguish incomplete growth from a finished tree.
+The grid is `telperion/field/voxelize`'s `grid` over the tree's own box, the one definition the field package reads too; `n` is a whole number from 3 to 256, and `{ n, limbOrder }` names limbs at that lateral order instead of the family's own. Each answer carries the cell's flags, its thickest wood radius, its leaf estimate, its owning limb and its florets (`flowers`, those whose seat lies in the cell, fn-316), as owned copies that outlive the next build, release and disposal. The field reads the leaf plan and resolves spray stations for active axils without returning leaves. A family the plan cannot describe is refused by name. `{ structure: true }` returns six f64 values per node (xyz, distal/proximal/base radius) and three u32 values (parent, branch, kind), and the roots in `roots`: five f64 values a station (xyz, half-height, half-width), run after run, with one past each run's last station in `ends`. The root parent is `0xffffffff`; kinds are structural 0, branch 1 and twig 2. An empty output selection still generates structure for diagnostics. Invalid inputs throw, and cap diagnostics distinguish incomplete growth from a finished tree.
 
 For a tree that moves, ask for `motion` beside the meshes. The output then carries the core's wind and contact solver for that tree, the one the reference renderer draws with, and the limb every wood vertex, leaf and floret rides on:
 

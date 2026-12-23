@@ -223,6 +223,18 @@ dialog.export-dialog::backdrop {
   color: var(--muted);
 }
 
+.export-links {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.export-links a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
 .export-check {
   display: flex;
   align-items: flex-start;
@@ -279,6 +291,7 @@ dialog.export-dialog::backdrop {
 }
 
 .export-status-box {
+  flex-shrink: 0;
   padding: 11px 13px;
   border-radius: 12px;
   background: #080f1066;
