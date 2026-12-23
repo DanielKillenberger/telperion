@@ -9,7 +9,7 @@ The film's cut shot, Sargent cherry at age 26 with everything above 3.0 m remove
 | R1 | `cut_twig_tests` failed 17 of its 18 cuts on the base, with wood up to 1.02 m inside. |
 | R2 | All 18 cuts pass (four planes, a sphere and a box, on cherry, oak and spruce). No wood reaches past its own radius; tolerance 1 mm. |
 | R2, distant views | Twigs drawn as straight chords end at the cut as well: 15 cuts, none past its own radius. The first version left one 7 cm inside. |
-| R7 | A cut twig ends in a face and carries no bud. Untouched limbs' twigs agree to the byte; those left on a thinned limb within 1e-6 m and 4.2e-9 in relative thickness. |
+| R7 | A cut twig ends in a flat face and carries no bud. Untouched limbs' twigs agree to the byte; those left on a thinned limb within 1e-6 m and 4.2e-9 in relative thickness. |
 | R4 | Over ten years no stub grows past its recorded length. New shoots are ordinary growth. |
 | R5 | Studio: Yoshino at 40 years, plane 6.5 m, flat crown and no page error. C interface: wood 0.05 m over the plane, the slant of the trunk's cut face, against 1.20 m on the base. |
 | R6 | `artifact_digest` is equal for all 12 presets, once the new `cut: false` fields are taken out of its debug text. Processor time ratio, median of 12 interleaved runs: oak 0.975, spruce 1.005, cherry 1.002, telperion 0.985. |
@@ -28,7 +28,7 @@ Drawing that spruce once takes about 640 ms, the oak about 240 ms. A cut of limb
 
 ## The twig's key over ten years
 
-A twig's key names the same twig ten years later. The stubs' median turn is at most 5.4 degrees and the largest 15.2 (cherry), 7.5 (oak) and 5.5 (spruce); uncut twigs turn by up to 25 to 28. Stubs still drawn after ten years: cherry 19 of 33, oak 20 of 36, spruce 3 of 3.
+A twig's key names the same twig ten years later. The stubs' median turn is at most 5.5 degrees and the largest 15.2 (cherry), 6.6 (oak) and 5.5 (spruce); uncut twigs turn by up to 25 to 28. Stubs still drawn after ten years: cherry 19 of 33, oak 20 of 36, spruce 3 of 3.
 
 ## Leaf carbon against leaves drawn
 
@@ -36,7 +36,7 @@ The share of leaf carbon that is drawn, relative to the uncut tree:
 
 | Cut | Year 0 | Year 10 |
 |---|---|---|
-| Cherry, plane at .6 | 0.940 | 0.999 |
+| Cherry, plane at .6 | 0.941 | 0.998 |
 | Cherry, plane at .8 | 0.992 | 1.000 |
 | Oak | 1.000 | 1.000 |
 
