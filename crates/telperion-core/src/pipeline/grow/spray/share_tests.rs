@@ -18,7 +18,7 @@ fn shoot(f: &Family, blade: &Element, reach: f64, opposite: f64) -> (Element, f6
         SHOOTLET_TARGET_AREA,
         &traits,
         &f.element,
-        0.,
+        f.canopy.spray_flatten,
         None,
         opposite,
         0.,
@@ -49,13 +49,25 @@ fn needled(years: f64, reach: f64) -> Family {
     f
 }
 
+/// The same with the scales of a cedar, pressed on and set in a flat fan.
+fn scaled(years: f64, reach: f64) -> Family {
+    let mut f = needled(years, reach);
+    let e = &mut f.element;
+    (e.length, e.width, e.scale_appress) = (0.004, 0.0027, 0.92);
+    f.canopy.spray_flatten = 0.88;
+    f
+}
+
 #[test]
 fn a_shoot_gains_leaves_and_length_by_degree_as_twigs_lengthen() {
-    for f in [
-        sagebrush(),
-        needled(6., 0.41),
-        needled(6., 0.15),
-        needled(15., 0.35),
+    // Each family, and the reach from one step to the next.
+    for (f, pace) in [
+        (sagebrush(), 0.01),
+        (needled(6., 0.41), 6e-4),
+        (needled(6., 0.15), 6e-4),
+        (needled(15., 0.35), 6e-4),
+        (scaled(6., 0.41), 6e-4),
+        (scaled(6., 0.15), 6e-4),
     ] {
         let blade = crate::pipeline::foliage::build_element(f.element).unwrap();
         let leaf = element_optical_area(&blade);
@@ -68,20 +80,29 @@ fn a_shoot_gains_leaves_and_length_by_degree_as_twigs_lengthen() {
             .unwrap();
         for opposite in [0., 0.5, 1.] {
             let mut last: Option<(f64, f64)> = None;
-            for step in 0..=4000 {
-                let (drawn, run, _) = shoot(&f, &blade, f64::from(step) / 1600., opposite);
+            let mut began = None;
+            // From no twig to the first that bears a whole shoot; below its
+            // own reach a family's shoot can be whole because it is short.
+            for step in 0.. {
+                let reach = pace * f64::from(step);
+                let (drawn, run, share) = shoot(&f, &blade, reach, opposite);
                 let area = element_optical_area(&drawn) / leaf;
                 let first = drawn.positions[foot].y;
-                assert!(first > -1e-3 && first <= run + 1e-3, "{first} on {run}");
+                // A fan of scales starts at its seat, 3 mm up the twig.
+                let end = run.max(0.003) + 1e-3;
+                assert!(first > -1e-3 && first <= end, "{first} on {run}");
                 if let Some((a, r)) = last {
                     assert!((area - a).abs() < 0.5, "{a} to {area} leaves at {step}");
                     assert!((run - r).abs() < 2e-3, "{r} to {run} m at {step}");
                 }
                 last = Some((area, run));
+                began.get_or_insert(area);
+                if share >= 1. && reach > 1. {
+                    break;
+                }
             }
-            let (whole, _, share) = shoot(&f, &blade, 40., opposite);
-            assert_eq!(share, 1.);
-            assert!(element_optical_area(&whole) >= last.unwrap().0 * leaf);
+            let (began, whole) = (began.unwrap(), last.unwrap().0);
+            assert!(began < 0.45 * whole, "{began} of {whole} leaves");
         }
     }
 }

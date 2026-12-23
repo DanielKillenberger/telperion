@@ -1,6 +1,6 @@
 # Result: leaves are drawn at the length their species sets
 
-23 Dec 2026. Before is master at 705bbb494, after is this branch at 3902ef4ba, where its own code last changed. 188 trees were grown on both: the 12 presets and 176 library species from `species/two-hundred`, one seed each.
+23 Dec 2026. Before is master at 705bbb494, after is this branch at the commit that answers review round 2, where its own code last changed. 188 trees were grown on both: the 12 presets and 176 library species from `species/two-hundred`, one seed each.
 
 "Length" is the median drawn leaf over `element.length`, by the repaired `foliage_length_m`, with the spring scale taken out. 1.00 is right.
 
@@ -50,8 +50,8 @@ No skeleton changes: the node count is the same in all 188 trees, and the wood o
 | Thyme | 0.16 to 0.78 | 0.6 to 0.9 | 2,004 to 630 | 6 to 1 |
 | Manzanita | 0.22 to 0.98 | 18 to 47 | 18,500 to 27,187 | 50 to 15 |
 | Box | 0.25 to 0.96 | 30 to 73 | 17,204 to 18,387 | 88 to 38 |
-| Dwarf mountain pine | 0.28 to 1.08 | 21 to 39 | 2,896 to 5,284 | 143 to 64 |
-| Juniper | 0.42 to 0.75 | 45 to 72 | 6,210 to 10,017 | 90 to 74 |
+| Dwarf mountain pine | 0.28 to 1.08 | 21 to 38 | 2,896 to 5,314 | 143 to 64 |
+| Juniper | 0.42 to 0.73 | 45 to 72 | 6,210 to 10,069 | 90 to 75 |
 | Dawn redwood | 0.38 to 0.41 | 299 to 311 | 2,464,569 | 2,760 to 3,312 |
 | Ponderosa pine | 1.25 to 1.07 | 1,863 to 1,550 | 7,193 to 7,198 | 149 |
 | Yew | 0.93 to 0.92 | 1,321 to 1,311 | 123,473 to 123,528 | 2,845 to 2,846 |
@@ -106,11 +106,11 @@ I used a script and not the session browser because the timing needs WebGPU star
 | 31 | *Myrtus communis* | 0.32 to 0.94 | 21.7 to 39.6 | 1.83 | 2.1 to 3.8 |
 | 200 | *Punica granatum* | 0.58 to 0.99 | 60.2 to 107.8 | 1.79 | 2.4 to 4.4 |
 | 32 | *Cistus ladanifer* | 0.28 to 0.97 | 3.8 to 6.8 | 1.78 | 3.2 to 5.8 |
-| 8 | *Pinus mugo* | 0.28 to 1.08 | 21.2 to 38.9 | 1.83 | 0.9 to 1.7 |
+| 8 | *Pinus mugo* | 0.28 to 1.08 | 21.2 to 38.5 | 1.81 | 0.9 to 1.6 |
 | 46 | *Camellia sinensis* | 0.56 to 0.92 | 29.8 to 50.0 | 1.68 | 3.9 to 6.5 |
-| 132 | *Pinus mugo* | 0.73 to 1.07 | 349.9 to 582.7 | 1.67 | 2.2 to 3.7 |
+| 132 | *Pinus mugo* | 0.73 to 1.07 | 349.9 to 583.4 | 1.67 | 2.2 to 3.7 |
 | 50 | *Larrea tridentata* | 0.14 to 0.94 | 5.9 to 9.7 | 1.64 | 1.2 to 1.9 |
-| 7 | *Juniperus communis* | 0.42 to 0.75 | 44.5 to 72.3 | 1.62 | 1.5 to 2.4 |
+| 7 | *Juniperus communis* | 0.42 to 0.73 | 44.5 to 71.7 | 1.61 | 1.5 to 2.4 |
 | 44 | *Vaccinium corymbosum* | 0.40 to 0.91 | 8.7 to 13.6 | 1.57 | 2.9 to 4.5 |
 | 51 | *Artemisia tridentata* | 0.06 to 0.89 | 7.3 to 11.1 | 1.53 | 1.1 to 1.7 |
 
@@ -118,7 +118,7 @@ Box is too dense in the stills and comes first. Thyme is heavy for its size.
 
 **Drawn leaf area more than 1.5 times under what the model computes: 57 species, 63 before.** None is over. Number, name, modelled / drawn m2 per m2 of ground:
 
-82 Jacaranda 3.0/0.1; 58 Italian cypress 13.2/0.8; 1 rosemary 28.4/2.3; 81 flowering dogwood 1.5/0.1; 2 lavender 46.3/4.4; 148 dawn redwood 9.9/0.9; 8 *Pinus mugo* 17.2/1.7; 51 sagebrush 18.1/1.7; 4 thyme 18.6/1.8; 3 sage 52.8/6.1; 72 *Prunus serrulata* 1.4/0.2; 50 creosote bush 11.0/1.9; 155 Japanese larch 6.9/1.2; 7 juniper 12.6/2.4; 150 Monterey cypress 3.3/0.7; 75 *Malus floribunda* 1.5/0.4; 20 gorse 12.1/3.1; 14 azalea 11.1/2.9; 154 European larch 6.7/1.8; 5 heather 19.4/5.7; 52 manzanita 10.0/2.9; 32 *Cistus* 16.9/5.8; 22 hawthorn 6.4/2.2; 95 *Wisteria* 2.9/1.0; 16 oleander 9.1/3.3; 160 *Pinus cembra* 14.6/5.2; 57 *Pinus pinea* 2.0/0.7; 31 myrtle 10.4/3.8; 33 *Arbutus* 8.1/3.1; 6 box 26.9/10.5; 38 *Gardenia* 24.2/9.8; 40 *Spiraea* 6.1/2.5; 11 lilac 7.1/3.0; 159 *Pinus densiflora* 2.8/1.2; 132 *Pinus mugo* 8.4/3.7; 74 apple 1.4/0.6; 27 barberry 7.3/3.4; 44 blueberry 9.5/4.5; 152 *Chamaecyparis* 10.2/5.0; 141 *Picea pungens* 15.9/7.9; 151 *Thuja plicata* 8.0/4.0; 42 *Viburnum* 5.4/2.8; 158 *Pinus thunbergii* 4.1/2.2; 30 laurel 12.8/6.9; 18 *Callistemon* 6.3/3.4; 126 olive 3.9/2.1; 70 tamarisk 4.4/2.4; 19 broom 2.7/1.5; 37 *Hibiscus* 8.3/4.9; 89 horse chestnut 5.0/3.0; 43 sea buckthorn 4.8/3.0; 25 *Cornus sericea* 6.3/3.9; 39 *Philadelphus* 8.7/5.4; 67 fever tree 0.5/0.3; 26 smoke bush 5.0/3.2; 63 quiver tree 5.1/3.4; 85 *Laburnum* 2.7/1.8.
+82 Jacaranda 3.0/0.1; 58 Italian cypress 13.2/0.8; 1 rosemary 28.4/1.9; 81 flowering dogwood 1.5/0.1; 2 lavender 46.3/4.4; 148 dawn redwood 9.9/0.9; 8 *Pinus mugo* 17.2/1.6; 51 sagebrush 18.1/1.7; 4 thyme 18.6/1.8; 3 sage 52.8/6.1; 72 *Prunus serrulata* 1.4/0.2; 50 creosote bush 11.0/1.9; 155 Japanese larch 6.9/1.2; 7 juniper 12.6/2.4; 150 Monterey cypress 3.3/0.7; 75 *Malus floribunda* 1.5/0.4; 20 gorse 12.1/3.1; 14 azalea 11.1/2.9; 154 European larch 6.7/1.8; 5 heather 19.4/5.7; 52 manzanita 10.0/2.9; 32 *Cistus* 16.9/5.8; 22 hawthorn 6.4/2.2; 95 *Wisteria* 2.9/1.0; 16 oleander 9.1/3.3; 160 *Pinus cembra* 14.6/5.2; 57 *Pinus pinea* 2.0/0.7; 31 myrtle 10.4/3.8; 33 *Arbutus* 8.1/3.1; 6 box 26.9/10.5; 38 *Gardenia* 24.2/9.8; 40 *Spiraea* 6.1/2.5; 11 lilac 7.1/3.0; 159 *Pinus densiflora* 2.8/1.2; 132 *Pinus mugo* 8.4/3.7; 74 apple 1.4/0.6; 27 barberry 7.3/3.4; 44 blueberry 9.5/4.5; 152 *Chamaecyparis* 10.2/5.0; 141 *Picea pungens* 15.9/7.9; 151 *Thuja plicata* 8.0/4.0; 42 *Viburnum* 5.4/2.8; 158 *Pinus thunbergii* 4.1/2.2; 30 laurel 12.8/6.9; 18 *Callistemon* 6.3/3.4; 126 olive 3.9/2.1; 70 tamarisk 4.4/2.4; 19 broom 2.7/1.5; 37 *Hibiscus* 8.3/4.9; 89 horse chestnut 5.0/3.0; 43 sea buckthorn 4.8/3.0; 25 *Cornus sericea* 6.3/3.9; 39 *Philadelphus* 8.7/5.4; 67 fever tree 0.5/0.3; 26 smoke bush 5.0/3.2; 63 quiver tree 5.1/3.4; 85 *Laburnum* 2.7/1.8.
 
 Trees drawn on a spring day (dogwood, *Jacaranda*, cherries, apples) are in this list because their leaves are still small.
 
@@ -131,13 +131,14 @@ Trees drawn on a spring day (dogwood, *Jacaranda*, cherries, apples) are in this
   - `apicalTuft`, which makes leaves at free tips smaller on purpose: *Arbutus* 0.46, oleander 0.54, hawthorn 0.62, *Callistemon* 0.61, tamarisk 0.63, laurel 0.65, barberry 0.68.
   - Many pieces of twig shorter than the typical one: smoke bush 0.70, *Hibiscus* 0.72, *Viburnum* 0.72.
   - The measure, no fault: two *Ceiba*, where it takes a small first leaflet.
-  - Cause not traced: juniper, just under 0.75, and Canary palm 0.74.
+  - Cause not traced: juniper 0.73 and Canary palm 0.74.
 - **A piece shorter than the typical one still shrinks its shoot,** as before: 26 % of the willow's shoots, 23 % of ordinary's.
 - **The leaf count from parameters** misses the grown twigs by a typical 1.11 times over 25 changed species. Three fit badly; their twigs grow longer than the parameters say. What someone setting parameters sees:
   - Rosemary (3.32 times): nothing now. Its shoot keeps all its leaves.
   - Sage (1.95 times): two leaves to a shoot, with bare twig between; `shootMaxM` or `twigReachM` adds no leaf until it is 2.9 times today's.
   - Thyme (1.42 times): the same, until 2.6 times today's.
-- **R4's 10 % for trees whose length was right:** the first change keeps it for all. The centring takes 13 to 14 % of the leaf area from four library needle trees (Aleppo pine, Lebanon cedar, *Cryptomeria*, *Pinus strobus*) and 17 and 18 % from the two needle presets, because needles that were too long are now shorter. Rosemary gains 21 %: it has as many shoots as before, and its leaves went from 0.90 to 0.96 of their length.
+- **R4's 10 % for trees whose length was right:** the first change keeps it for all. The centring takes 13 to 14 % of the leaf area from four library needle trees (Aleppo pine, Lebanon cedar, *Cryptomeria*, *Pinus strobus*) and 17 and 18 % from the two needle presets, because needles that were too long are now shorter. Rosemary and lavender, right before at 0.90, keep theirs: 0.99 and 1.08 times.
+- **A flat fan of scales still re-deals its scales.** On cypress-like shoots (`sprayFlatten`) the scales are shared out over eleven small branches each time the shoot gains one. The added scale grows in by size, but others move at once, up to 2 cm for a single scale. Master does the same at every added scale, in code this branch leaves alone (`build_fan_segments`). Mending it means a new way to share out the scales.
 - **Tip thickness:** where `apicalTuft` is set, a twig tapers from its last leaf, so on some library species the twig tips are a little thicker or thinner. The skeleton is the same.
 
 ## A changed test: how green a distant spruce must be
@@ -168,7 +169,7 @@ With the smooth-turning branch at 4bec51cd9 merged in, cover falls to 0.86 near 
 
 - `a_shoot_of_needles_carries_the_share_it_is_placed_by`: a cut needle shoot has the needles its placement counts on. Written after the first fix for the review had cost yew 14 % of its leaf area.
 - `a_short_twig_carries_leaves_of_the_set_length` (R7): fails on dc0fdc6eb with 0.097 of the set length, passes here.
-- `share_tests.rs`: every preset keeps its whole shoot, and leaves and length change by degree as a parameter moves.
+- `share_tests.rs`: every preset keeps its whole shoot, and leaves and length change by degree as a parameter moves. It follows broad leaves, needles and scales from no twig to the first that bears a whole shoot.
 - Stills of all 12 presets and 13 library species, whole and close up. I looked at each pair and saw no floating shoot and no broken leaf. The sheets show ce98bb2aa. Juniper and Scots pine were drawn again at 3902ef4ba and look the same; single needles sit a little differently.
 
 | Sheet | Shows |

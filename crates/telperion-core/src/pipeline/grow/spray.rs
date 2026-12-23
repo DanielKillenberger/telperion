@@ -561,7 +561,7 @@ const NEEDLES: f64 = 144.;
 fn build_conifer_frond(
     base: &Element,
     density: f64,
-    len: f64,
+    (whole, share): (f64, f64),
     scale_appress: f64,
     spray_flatten: f64,
     opp: f64,
@@ -604,13 +604,15 @@ fn build_conifer_frond(
     };
     // Keep needle length and axial density when the shoot shrinks.
     let shoot_len = needled_axis(d_c);
+    let len = whole * share;
     let fit = len / shoot_len;
     // Keep the spiral's identities as stations pair. The last fractional
     // blade, or pair of them, dwindles to zero before it leaves the shoot.
     // A shoot shorter than a needle interval still has its basal blade.
-    let spiral = whole_leaves((100.0 + (NEEDLES - 100.0) * d_c) * fit).max(1.);
-    let pairs = whole_leaves(len / 0.009) + 1.;
-    let count = spiral + opp * (2. * pairs - spiral);
+    let spiral = whole_leaves((100.0 + (NEEDLES - 100.0) * d_c) * (whole / shoot_len));
+    let pairs = whole_leaves(whole / 0.009) + 1.;
+    // A cut shoot carries that share of the whole one's needles.
+    let count = ((spiral + opp * (2. * pairs - spiral)) * share).max(1.);
     let grown = |i: usize| {
         let alone = (count - i as f64).clamp(0., 1.);
         let paired = (0.5 * count - (i / 2) as f64).clamp(0., 1.);
@@ -684,7 +686,7 @@ fn build_conifer_frond(
     };
     // Dwindling blades keep their original slot and sheath. A very short
     // shoot may gain a pair rather than losing blades.
-    let slots = (spiral.ceil() as usize).max(n_needles);
+    let slots = ((spiral * share).ceil() as usize).max(n_needles);
     let (fan_segs, fan_slots) = build_fan_segments(slots, len, base_len, fan_open);
     let core_r = base_hw * 0.48 * (1.0 - (1.0 - sa) * (1.0 - sa));
 
@@ -1043,7 +1045,10 @@ pub fn build_composite_spray(
         return build_conifer_frond(
             &base,
             needle_density(ratio),
-            whole_axis(traits, element, ratio) * cut(shoot_share(traits, element, ratio)),
+            (
+                whole_axis(traits, element, ratio),
+                cut(shoot_share(traits, element, ratio)),
+            ),
             element.active_appression(),
             spray_flatten,
             opp,
