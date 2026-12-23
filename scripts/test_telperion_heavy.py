@@ -303,8 +303,8 @@ class RealScope(OwnState):
         return child
 
     def test_the_card_stays_taken_until_a_killed_queue_process_s_job_has_ended(self):
-        child = self.started(f"trap 'sleep 1; exit' TERM; echo $$ > {self.at}/pids; "
-                             "while :; do sleep 0.1; done")
+        child = self.started(f"""setsid -f bash -c "trap 'sleep 1; exit' TERM; echo \\$\\$ > {self.at}/pids; """
+                             'while :; do sleep 0.1; done"; sleep 60')
         self.assertTrue(eventually(lambda: (self.at / "pids").exists() and (self.at / "pids").read_text()))
         pid = int((self.at / "pids").read_text())
         child.kill()
@@ -317,14 +317,11 @@ class RealScope(OwnState):
         child = self.started(f"echo $$ > {self.at}/pids; exec sleep 60", delay=1)
         self.assertTrue(eventually(lambda: any(
             '"running"' in ticket.read_text() for ticket in self.files.jobs.glob("*.json"))))
-        time.sleep(0.3)
         child.kill()
         child.wait()
-        time.sleep(0.3)
-        self.assertIsNone(heavy.lock(self.files.card), "kept until the late scope has ended")
-        self.assertTrue(eventually(lambda: heavy.lock(self.files.card), 15))
-        for pid in (self.at / "pids").read_text().split() if (self.at / "pids").exists() else []:
-            self.assertIsNone(heavy.born(int(pid)))
+        time.sleep(2)  # the launch would be through by now
+        self.assertFalse((self.at / "pids").exists(), "the job never starts")
+        self.assertTrue(heavy.lock(self.files.card))
 
     def test_a_queue_process_told_to_end_while_it_starts_its_job_leaves_nothing(self):
         child = self.started(f"echo $$ > {self.at}/pids; exec sleep 60", delay=1)

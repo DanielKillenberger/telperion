@@ -17,6 +17,7 @@ There is no service: each waiting job is a process with a ticket in the state
 folder. docs/heavy-queue.md has the install command and the details.
 """
 import argparse
+import ctypes
 import fcntl
 import json
 import os
@@ -277,8 +278,8 @@ def ignore_signals():
 def keeper(unit):
     """Ends a card job's scope when this process does, killed or not, and holds the lock till then.
 
-    A process of its own, forked while the lock is held. Returns its pid and a pipe:
-    a byte says that the scope is there, and closing it that the job is over.
+    A process of its own, forked while the lock is held. Returns its pid and the
+    pipe whose closing tells it to go on.
     """
     told, end = os.pipe()
     pid = os.fork()
@@ -289,23 +290,27 @@ def keeper(unit):
         os.setsid()  # a kill of the job's process group leaves it
         ignore_signals()
         os.close(end)
-        if os.read(told, 1):
-            os.read(told, 1)
-            end_scope(unit)
-        else:  # killed while the job started: its scope may still come
-            for _ in range(100):
-                if end_scope(unit):
-                    break
-                time.sleep(0.1)
+        os.read(told, 1)
+        end_scope(unit)
     finally:
         os._exit(0)
 
 
 def end_scope(unit):
-    """TERM to every process left in the scope, KILL after KILL_AFTER seconds. False without one."""
-    stopped = output("systemctl", "--user", "stop", unit) is not None
+    """TERM to every process left in the scope, KILL after KILL_AFTER seconds."""
+    output("systemctl", "--user", "stop", unit)
     output("systemctl", "--user", "reset-failed", unit)  # one ended by its limit stays listed
-    return stopped
+
+
+def die_with(parent):
+    """For a new child: the kernel kills it when `parent` dies, also while it still starts."""
+    prctl = ctypes.CDLL(None).prctl
+
+    def ask():
+        prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG
+        if os.getppid() != parent:
+            os._exit(1)
+    return ask
 
 
 class Run:
@@ -419,13 +424,12 @@ class Run:
              *([] if job["card"] else ["--collect"]), f"--unit={job['unit']}",
              *(part for rule in rules for part in ("-p", rule)),
              "nice", "-n", "10", *self.command],
-            env=env, stdin=subprocess.DEVNULL)
+            env=env, stdin=subprocess.DEVNULL,
+            preexec_fn=die_with(os.getpid()) if job["card"] else None)
         # The next job may look once this one's memory counts.
         while not self.scope and self.child.poll() is None:
             time.sleep(0.05)
             self.scope = (self.desk.scopes() or {}).get(job["unit"])
-        if self.keeper:
-            os.write(self.keeper[1], b"1")
         self.starting = False
         if self.stopped:
             self.stop(self.stopped, None)
