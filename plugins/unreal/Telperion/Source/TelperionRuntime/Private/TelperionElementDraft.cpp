@@ -55,6 +55,12 @@ namespace
                 const FVector N = TelperionCoords::VectorToUE(View.normals + 3 * i).GetSafeNormal();
                 Normal[i] = N.IsNearlyZero() ? FVector3f(0.0f, 0.0f, 1.0f) : FVector3f(N);
                 UV[i] = FVector2f(View.uvs[2 * i], View.uvs[2 * i + 1]);
+                // A cup's triangles alone reach past the stalk's ten rings of six sides, so moving
+                // those vertices' kind off a stalk's names the whole triangle to the pixel shader.
+                if (UV[i].X == -1.0f && UV[i].Y > 59.5f)
+                {
+                    UV[i].X = -1.25f;
+                }
                 // A rigid shoot sheath has axial UVs but no sheet frame.
                 const float* F = Source.Frames ? Source.Frames + 4 * i : nullptr;
                 if (F && Source.bSheathed && UV[i].X > 0 && F[0] == 0 && F[1] == 0 && F[2] == 0 && F[3] == 1)

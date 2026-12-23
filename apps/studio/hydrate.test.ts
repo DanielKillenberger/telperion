@@ -80,6 +80,14 @@ describe("hydrate", () => {
     }
   });
 
+  it("gives an older family's stalks the shoot's colour", () => {
+    const older = structuredClone(family);
+    for (const row of ["stalkRed", "stalkShare", "cupRed"]) Reflect.deleteProperty(older.material, row);
+    expect(hydrate(older).material).toMatchObject({ stalkRed: 0.24, stalkShare: 0, cupRed: 0.26 });
+    Reflect.set(older.material, "stalkShare", null);
+    expect(hydrate(older).material.stalkShare).toBeNull();
+  });
+
   // Families as the Library stored them on 19 Dec 2026, revision 50684d316464c391.
   // A new row that hydrate has no answer for fails here as "Missing /its/path".
   it.each(Object.entries(saved))("opens %s as it was stored in an earlier release", (_, stored) => {
