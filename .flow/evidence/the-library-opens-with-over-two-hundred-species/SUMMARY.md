@@ -1,6 +1,6 @@
 # The 191 species: ready for the owner to look at
 
-> **Since this was written:** the species were repaired from the quality check's lists in five batches (`REPAIRS.md`), and two doubles were replaced: 8 mugo pine by 201 Norway maple, 100 copper beech by 202 wild cherry. `publish-set.json` now holds 190 species with no name twice. With the nine built-in species and Sargent cherry that makes 200 different ones. The numbers and `TABLE.md` below are from before the repairs.
+> **Since this was written:** the species were repaired from the quality check's lists in eight batches (`REPAIRS.md`). 8 mugo pine and 100 copper beech were doubles and gave way to 201 Norway maple and 202 wild cherry; 183 silk floss tree gave way to 204 common pear until trunks can carry spines. 203 Japanese zelkova waits in reserve. The set holds 190. Batch 8 is fitted to the leaf-length branch and looks right only with it. What no row can say yet is in `GAPS.md`. The numbers below and `TABLE.md` are from before.
 
 **190 of 191 look right, two of them with a doubt, and 1 is left out. Four of the 190 crash the browser on a sharp (Retina) screen and cannot be published yet.** Nothing is published. Of the 190, 137 needed no change to the plant itself, 51 look right after changes and 2 are doubtful. The other nine of the 200 are already built in.
 

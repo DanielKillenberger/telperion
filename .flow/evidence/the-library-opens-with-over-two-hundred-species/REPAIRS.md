@@ -141,6 +141,6 @@ The branch draws each leaf at the length its row gives. Eight rows had been set 
 
 Juniper also has more, smaller sprays. Its area counts one needle of each spray, so the figure is far too low; the picture is dense.
 
-Good as they stand, looked at: 31 myrtle, 32 rockrose, 50 creosote bush, 132 mugo pine, 200 pomegranate, 3 sage, 11, 15, 16, 17, 27, 35, 38, 41, and 169 date palm, which does not change. The eight and 2, 3 and 132 were also looked at on seeds +100 and +200. All species were measured before and after: the only leaves whose length changes by more than a tenth are the ones named here.
+Good as they stand, looked at: 31 myrtle, 32 rockrose, 50 creosote bush, 132 mugo pine, 200 pomegranate, 3 sage, 11, 15, 16, 17, 27, 35, 38, 41, and 169 date palm, which does not change. The eight and 2, 3 and 132 were also looked at on seeds +100 and +200. The whole set was measured before and after, without 64, 173, 174, 176 and 177, which the measure refuses: the only leaves whose length changes by more than 15 % are the ones named here.
 
 Still open on that branch: 148 dawn redwood keeps 2,464,569 placements and needles of 1.1 cm where its row says 2.9.
