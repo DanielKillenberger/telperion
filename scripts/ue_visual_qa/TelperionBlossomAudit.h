@@ -13,7 +13,8 @@ struct FTelperionBlossomCount
 /**
  * Counts the flowers nothing joins to the wood, on the meshes the component draws:
  * the finest wood level, the flower element's level `FlowerLod` and the rachis tubes,
- * at rest. Two pieces join where a vertex of one stands within `TouchCm` of the other.
- * Without `bStalks` only the petals count, as the plugin drew them before the stalks.
+ * at rest. A flower is held where a vertex of its stalk stands within `TouchCm` of the wood or
+ * of a rachis the wood holds; another flower does not hold it.
+ * Without `bStalks` the petals must reach the wood themselves, as the plugin drew them before the stalks.
  */
 FTelperionBlossomCount AuditBlossoms(const UTelperionTreeComponent& Tree, int32 FlowerLod, bool bStalks, float TouchCm);

@@ -14,6 +14,8 @@ struct FTelperionYearRequest
     float MinWoodRadiusM = 0.0f;
     uint32 WoodRadialCap = 0u;
     bool bFastGrowthStep = false;
+    /** Whether the year may glide in from the one before it. */
+    bool bGlides = false;
     /** The tree on screen, which the year after it grows out of. Unset, the new tree stands at once. */
     FTelperionMesh Shown;
     uint32 ShownAge = 0u;
@@ -66,6 +68,8 @@ public:
     FTelperionYearRequest Request;
     FTelperionYear Year;
     bool bBuilt = false;
+    /** The crown of the year before this one. Set at launch; the build does not touch it. */
+    TOptional<TelperionCrownSummary> CrownBefore;
 
 private:
     enum class EState : uint8 { Running, Done, Abandoned, Freed };
