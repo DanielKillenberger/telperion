@@ -6820,5 +6820,11 @@
     "site": "if input . canopy . rosette_fronds > 0 . & & input . canopy . leaflet_join > 0 . {",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the default of zero draws the segments' own blade as before; the row's dormant state, not a limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/lean_year.rs",
+    "site": "while earned [ 0 ] + reserve < due [ 0 ] {",
+    "classification": "algorithm",
+    "reason": "Sheds one losing shoot a pass until the year's income and reserve cover the upkeep; it ends there or when no loser is left, not at a count."
   }
 ]
