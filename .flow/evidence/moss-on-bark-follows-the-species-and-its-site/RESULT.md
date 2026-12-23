@@ -13,6 +13,8 @@ Left of each pair, the shader without the new function; right, this branch. Oak:
 
 Foot of all 11 species at 0.5 and at other values was looked at. Laurelin's golden bark carries green patches in its shaded folds; it keeps them, because an imagined tree has no site to judge by.
 
+Studio in the browser (MergeFoundry's, WebGPU, 23 Dec 2026): "bark moss" under All Traits moves the oak's foot from bare at 0 to thick green at 1. The valley landscape page draws with the changed forest shader and logs no shader error.
+
 Repeat a picture:
 
 ```sh
