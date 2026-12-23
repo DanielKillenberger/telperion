@@ -34,3 +34,19 @@ What was changed, by cause, and where the value comes from. `changes.json` has e
 **Crown.** 121 Rowan: upright and 9.3 m tall instead of 7.3 m by 8.6 m; berries in flat hanging clusters.
 
 **Causes in the generator, not mended here.** A shaded shoot flowers as often as a sunny one, so 18, 29 and 78 keep single flowers at the trunk foot. A bush that cannot pay for one year's upkeep dies whole instead of dropping shaded shoots, so 3, 8, 132 and others come out bare at some seeds.
+
+## Batch 3, 2026-12-23
+
+| # | Species | Now |
+|--:|---|---|
+| 167 | Kauri | Rounded, wide head on a clean trunk instead of a spire: 33 m tall, 22 m wide |
+| 173 | Mexican fan palm | A skirt of 70 dead fronds, straw brown |
+| 174 | Windmill palm | Trunk wrapped in overlapping brown fibre sheaths; dead leaves straw brown |
+| 177 | Dwarf fan palm | Dead leaves straw brown |
+| 179 | Screwpine | Forks earlier, so the third seed is a branched tree of 5.2 m; it was one tuft |
+| 181 | Sacred fig | Long drip tips |
+| 182 | Kapok | Broad crown on level limbs from 9 m up, separate leaflets, flat buttresses without loose shards |
+| 185 | Teak | Leaf 34 cm (sources: 30 cm and more), few stout shoots |
+| 186 | Mahogany | Round dome instead of a point |
+| 195 | Cacao | Pods only on trunk and limbs, none from this year's twigs |
+| 200 | Pomegranate | Red fleshy calyx, separate notched petals. The crinkle needs a row that does not exist |
