@@ -20,7 +20,9 @@
 //! alternating sides, so the element stays one blade and a leaflet stays one
 //! instance. That grouping is the placement's, not the rosette's, so every
 //! source expands through [`fan`] and a family that states leaflets without a
-//! rosette draws compound leaves on the wood it already clothed.
+//! rosette draws compound leaves on the wood it already clothed. Leaflets that
+//! stay joined (`leafletJoin`) are the one exception: such a frond is one
+//! element, drawn once ([`joined`](super::joined)).
 //!
 //! Below the living crown a rosette may keep its dead: the skirt continues the
 //! same spiral down the stem, each dead frond hung at the skirt's own pitch
@@ -489,8 +491,8 @@ pub(super) fn fan(
 /// One frond whose segments stay joined (`joined::frond`), hung at the end
 /// of its petiole: where and on what heading its last segment stands. Its
 /// size varies as a leaf's does, and its scatter rolls it about the petiole
-/// and bends it there, never turning it aside, and a leaf with a costa no
-/// further than keeps its bases within the costa's bark. A frond made
+/// and bends it there, never turning it aside. A leaf with a costa draws each
+/// from the range that keeps its bases within the costa's bark. A frond made
 /// young is the same blade at its strip's length (`Split::segment`).
 fn joined(
     point: Vec3,
@@ -505,20 +507,23 @@ fn joined(
     let (last, length) = station(count - 1, count, &p, split);
     let first = station(0, count, &p, split).0;
     let costa = p.rachis_length * (last - first);
-    // The turn that carries a point `off` the hinge out of the costa's bark.
-    let bark = super::leaflet::radius(girth, first);
+    // What carries a point `off` the hinge a third of the costa's bark: the
+    // roll, the bend and the size together stay within it.
+    let bark = super::leaflet::radius(girth, first) / 3.;
     let most = |off: f64| match off > 0. {
         true => bark / off,
         false => f64::INFINITY,
     };
     let rise = costa * p.rachis_arch.abs() * (last - first);
-    let mut turn = |most: f64| (p.scatter.to_radians() * rng.range(-1., 1.)).clamp(-most, most);
+    let mut turn = |most: f64| p.scatter.to_radians().min(most) * rng.range(-1., 1.);
     let (roll, bend) = (turn(most(rise)), turn(most(costa)));
     let surface = end.surface.rotate(end.run, roll);
     let side = end.run.cross(surface);
     let hung = CanopyParams {
         size: p.size * length,
         scatter: 0.,
+        // A larger blade draws the costa's arch out by as much.
+        size_variation: p.size_variation.min(most(rise)),
         ..p
     };
     let axis = end.run.rotate(side, bend);

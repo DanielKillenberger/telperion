@@ -6792,6 +6792,30 @@
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the joined part hangs as one, so a finger's own bend starts at the fork; no limit."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: ribs that stand farther apart than the least pleat add none to the section's own fold; a depth, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a leaf whose every segment is a spine still names its sections by its first; an index, not a limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: two segments that point opposite ways have no shared run to divide by; a tolerance."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": "for i in ( self . end . . blades ) . chain ( 0 . . self . end ) {",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: every joined segment once, from the one that ends the petiole round to the one before it; no population is cut."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",

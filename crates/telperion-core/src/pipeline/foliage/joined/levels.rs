@@ -7,7 +7,7 @@ use crate::{
     math::Vec3,
     pipeline::foliage::{levels::distance_to_triangle, Element, Level},
 };
-use std::ops::Range;
+use std::{collections::HashMap, ops::Range};
 
 /// The sectors the two coarsest levels draw a leaf as.
 const SECTORS: [usize; 2] = [5, 16];
@@ -27,7 +27,12 @@ pub(super) fn build(e: &mut Element, fan: &Fan, grid: &Grid) {
     let fine = segments(e, grid, &all, &columns);
     let near = [&few, &middle].map(|rows| segments(e, grid, rows, &ends));
     let mut drawn = Vec::new();
-    let mut least = 2;
+    // A sector is flat, so it stands for a leaf that lies open, not for the
+    // pleats of one that is nearly shut.
+    let mut least = match open(e, fan, &fine) {
+        true => 2,
+        false => usize::MAX,
+    };
     for count in SECTORS.into_iter().chain([fan.joined]) {
         if (least..=fan.joined).contains(&count) {
             drawn.push(sectors(e, fan, grid, &fine, count));
@@ -73,6 +78,20 @@ pub(super) fn build(e: &mut Element, fan: &Fan, grid: &Grid) {
         indices: start..e.level_indices.len() as u32,
         deviation: 0.,
     });
+}
+
+/// Whether the leaf's joined part covers at least a quarter of its own area
+/// as each segment's face is seen.
+fn open(e: &Element, fan: &Fan, fine: &[Part]) -> bool {
+    let each = fine[..fan.joined].iter().zip(&fan.segments);
+    let areas = each.flat_map(|(part, s)| {
+        let within = |v: &u32| f64::from(e.coords[2 * *v as usize]) < fan.join + 1e-6;
+        let part = part.triangles.iter().filter(move |t| t.iter().all(within));
+        let normals = part.map(|t| normal(e, t));
+        normals.map(|n| (n.dot(s.face).abs(), n.length()))
+    });
+    let (seen, own) = areas.fold((0., 0.), |(s, o), (a, b)| (s + a, o + b));
+    seen >= 0.25 * own
 }
 
 /// The rows each near level draws: every one, about half of them, and the
@@ -126,17 +145,28 @@ fn normal(e: &Element, t: &[u32; 3]) -> Vec3 {
 
 /// The leaf as `count` flat sectors. Each runs from the base through its
 /// outer seams at the fork and past it to where its segments' tips stand on
-/// average, as wide there as covers what the segments cover.
+/// average, as wide there as covers what the segments cover. The level's
+/// vertices are its own, so a renderer hands one level over to the next whole
+/// and no finger folds back to its fork on the way.
 fn sectors(e: &mut Element, fan: &Fan, grid: &Grid, fine: &[Part], count: usize) -> Vec<Part> {
     let (n, fork, right) = (fan.joined, fan.fork, fan.rows[0].across.len() - 1);
     let tip = fan.rows.len() - 1;
+    let mut copies = HashMap::new();
+    let mut own = |e: &mut Element, v: u32| {
+        *copies.entry(v).or_insert_with(|| {
+            e.positions.push(e.positions[v as usize]);
+            let at = 2 * v as usize;
+            e.coords.extend_from_within(at..at + 2);
+            e.positions.len() as u32 - 1
+        })
+    };
     (0..count)
         .map(|k| {
             let run = k * n / count..(k + 1) * n / count;
             let (first, last) = (run.start, run.end - 1);
+            let [a, b] = [grid[first][0][0], grid[last][0][right]].map(|v| own(e, v));
+            let [l, r] = [grid[first][fork][0], grid[last][fork][right]].map(|v| own(e, v));
             let at = |i: u32| e.positions[i as usize];
-            let [a, b] = [grid[first][0][0], grid[last][0][right]];
-            let [l, r] = [grid[first][fork][0], grid[last][fork][right]];
             let mean = |f: &dyn Fn(usize) -> Vec3| {
                 run.clone().map(f).fold(Vec3::ZERO, |s, v| s + v) / run.len() as f64
             };
@@ -161,13 +191,12 @@ fn sectors(e: &mut Element, fan: &Fan, grid: &Grid, fine: &[Part], count: usize)
             };
             let mut triangles = Vec::new();
             let start = e.positions.len() as u32;
-            if wide > 0. && height > 0. {
-                for (side, at) in [(-0.5, l), (0.5, r)] {
+            if height > 1e-6 * wide * out.length() {
+                for side in [-0.5, 0.5] {
                     let v = middle + out * reach + across * (side * share);
                     let v = Vec3::new(v.x as f32 as f64, v.y as f32 as f64, v.z as f32 as f64);
                     e.positions.push(v);
-                    let across = e.coords[2 * at as usize + 1];
-                    e.coords.extend([1., across]);
+                    e.coords.extend([1., 0.]);
                 }
                 push(e, &mut triangles, [l, r, start + 1]);
                 push(e, &mut triangles, [l, start + 1, start]);

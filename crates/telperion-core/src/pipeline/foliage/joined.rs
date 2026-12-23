@@ -22,7 +22,7 @@ use crate::{
     rng::Rng,
     Result,
 };
-use std::f64::consts::TAU;
+use std::{f64::consts::TAU, ops::Range};
 
 mod levels;
 
@@ -32,6 +32,10 @@ const MARGIN: f64 = 0.1;
 /// How far across its blade a seam lies. The surface reads one as a free
 /// edge, which a seam is not.
 const SEAM: f64 = 0.75;
+/// The least of a segment's own half width that stands between a rib and
+/// its seam. Ribs that lie together (`leafletFanArc` zero) leave it no room
+/// across, so the sheet stands in shut pleats that deep.
+const PLEAT: f64 = 0.25;
 /// Keys the fingers' draws, which every leaf of the species shares.
 const FINGERS: u32 = 0x6a01_4ed5;
 
@@ -69,9 +73,12 @@ impl Segment {
 
 /// A rosette's leaf as one element: `raw`'s blade drawn for every segment
 /// `p` groups, joined, its origin the end of the petiole, its axis the
-/// petiole's own direction there and its face the leaf's surface.
+/// petiole's own direction there and its face the leaf's surface. Every frond
+/// shares the element, so a count between two whole numbers draws the nearer
+/// and sizes each segment to the area of the count itself.
 pub(crate) fn frond(raw: Element, p: &CanopyParams) -> Result<Element> {
-    let count = organs::leaflets(p);
+    let count = p.leaflet_count.round() as usize;
+    let grown = (p.leaflet_count / count as f64).sqrt();
     let (lift, _) = frame(Vec3::X);
     let rows: Vec<_> = leaflets(Vec3::ZERO, Vec3::X, (*p, None), count, None).collect();
     let end = rows[count - 1];
@@ -91,7 +98,7 @@ pub(crate) fn frond(raw: Element, p: &CanopyParams) -> Result<Element> {
                 axis: own(l.axis),
                 side: own(side),
                 face: own(face),
-                share: l.share.unwrap_or(1.),
+                share: l.share.unwrap_or(1.) * grown,
                 spine: borne_as_spine(k, p),
             }
         })
@@ -133,6 +140,8 @@ struct Fan {
     segments: Vec<Segment>,
     /// How many of them join, before the spines.
     joined: usize,
+    /// The one that ends the petiole or the costa.
+    end: usize,
     rows: Vec<Row>,
     /// The row the segments come apart at.
     fork: usize,
@@ -181,10 +190,12 @@ impl Fan {
         let n = segments.len();
         let left = (0..n).step_by(2);
         let order = left.chain((0..n).rev().filter(|k| k % 2 == 1));
-        let (spines, blades): (Vec<_>, Vec<_>) = order.map(|k| segments[k]).partition(|s| s.spine);
+        let (spines, blades): (Vec<_>, Vec<_>) = order.partition(|&k| segments[k].spine);
+        let end = blades.iter().position(|&k| k == n - 1).unwrap_or(0);
         Self {
+            end,
             joined: blades.len(),
-            segments: [blades, spines].concat(),
+            segments: blades.iter().chain(&spines).map(|&k| segments[k]).collect(),
             rows,
             fork,
             join,
@@ -202,14 +213,23 @@ impl Fan {
     /// lifted over the ribs as far as a segment's section lifts its margins.
     fn seam(&self, i: usize, r: usize) -> Vec3 {
         let across = &self.rows[r].across;
-        let lift = across[0].0.z - across[across.len() / 2].0.z;
+        let (left, right) = (across[0].0, across[across.len() - 1].0);
         let (a, b) = (&self.segments[i], &self.segments[i + 1]);
+        let share = (a.share + b.share) * 0.5;
+        let (from, to) = (self.rib(i, r), self.rib(i + 1, r));
+        let run = a.axis + b.axis;
+        let along = (to - from).dot(run) / run.length_squared().max(1e-12);
+        let room = (to - from - run * along).length() * 0.5;
+        let least = PLEAT * share * (right.x - left.x).abs() * 0.5;
+        let lift = share * (left.z - across[across.len() / 2].0.z);
+        let shut = (least * least - room * room).max(0.).sqrt();
+        let lift = if shut > lift.abs() { shut } else { lift };
         let up = a.face + b.face;
         let up = match up.length_squared() > 1e-12 {
             true => up.normalized(),
             false => Vec3::ZERO,
         };
-        (self.rib(i, r) + self.rib(i + 1, r) + up * (lift * (a.share + b.share))) * 0.5
+        (from + to) * 0.5 + up * lift
     }
 
     /// Segment `i`'s joined margin at row `r`, on its left or its right. An
@@ -266,52 +286,74 @@ impl Fan {
         }
     }
 
-    /// Every segment's vertices, section by section, and the first one's
-    /// sections, which name the leaf's anatomy.
-    fn vertices(&self, e: &mut Element, sections: &mut Vec<std::ops::Range<usize>>) -> Grid {
+    /// The vertices section by section, each the joined segments' together,
+    /// which name the leaf's anatomy, then each spine's own. A section is
+    /// written from the segment that ends the petiole, so its first vertices
+    /// follow that one from base to tip.
+    fn vertices(&self, e: &mut Element, sections: &mut Vec<Range<usize>>) -> Grid {
         sections.clear();
-        let columns = self.rows[0].across.len();
-        let mut grid: Grid = Vec::with_capacity(self.segments.len());
+        let (n, blades) = (self.segments.len(), self.joined.max(1));
+        let fingers: Vec<_> = (0..n).map(|i| self.finger(i)).collect();
+        let mut grid: Grid = vec![vec![Vec::new(); self.rows.len()]; n];
         // The bases, one vertex where several stand on one point.
         let mut feet: Vec<u32> = Vec::new();
-        for i in 0..self.segments.len() {
-            let finger = self.finger(i);
-            let mut rows = Vec::with_capacity(self.rows.len());
-            for r in 0..self.rows.len() {
-                let start = e.positions.len();
-                let mut row: Vec<u32> = Vec::with_capacity(columns);
-                for c in 0..columns {
-                    if c == 0 && i > 0 && i < self.joined && r <= self.fork {
-                        row.push(grid[i - 1][r][columns - 1]);
-                        continue;
-                    }
-                    let (v, u) = self.vertex(i, r, c, &finger);
-                    let v = Vec3::new(v.x as f32 as f64, v.y as f32 as f64, v.z as f32 as f64);
-                    let same = |k: &&u32| e.positions[**k as usize] == v;
-                    let known = match r {
-                        0 => feet.iter().find(same).copied(),
-                        _ => row.last().filter(same).copied(),
-                    };
-                    row.push(known.unwrap_or_else(|| {
-                        e.positions.push(v);
-                        // Neighbours mirror one another across their seam.
-                        let hand = if i % 2 == 0 { 1. } else { -1. };
-                        let u = if r == 0 { 0. } else { hand * u };
-                        e.coords.extend([self.rows[r].t as f32, u as f32]);
-                        e.positions.len() as u32 - 1
-                    }));
-                    if r == 0 {
-                        feet.push(row[c]);
-                    }
-                }
-                if i == 0 {
-                    sections.push(start..e.positions.len());
-                }
-                rows.push(row);
+        for r in 0..self.rows.len() {
+            let start = e.positions.len();
+            for i in (self.end..blades).chain(0..self.end) {
+                self.section(e, &mut grid, &mut feet, (i, r), &fingers[i]);
             }
-            grid.push(rows);
+            sections.push(start..e.positions.len());
+        }
+        for (i, finger) in fingers.iter().enumerate().skip(blades) {
+            for r in 0..self.rows.len() {
+                self.section(e, &mut grid, &mut feet, (i, r), finger);
+            }
         }
         grid
+    }
+
+    /// Segment `i`'s vertices at row `r`. One a neighbour, its foot or the
+    /// column before already drew is named again, not drawn twice.
+    fn section(
+        &self,
+        e: &mut Element,
+        grid: &mut Grid,
+        feet: &mut Vec<u32>,
+        (i, r): (usize, usize),
+        finger: &Finger,
+    ) {
+        let last = self.rows[r].across.len() - 1;
+        let shared = r <= self.fork && i < self.joined;
+        for c in 0..=last {
+            let beside = match c {
+                0 if shared && i > 0 => grid[i - 1][r].last(),
+                c if c == last && shared && i + 1 < self.joined => grid[i + 1][r].first(),
+                _ => None,
+            };
+            if let Some(&known) = beside {
+                grid[i][r].push(known);
+                continue;
+            }
+            let (v, u) = self.vertex(i, r, c, finger);
+            let v = Vec3::new(v.x as f32 as f64, v.y as f32 as f64, v.z as f32 as f64);
+            let same = |k: &&u32| e.positions[**k as usize] == v;
+            let known = match r {
+                0 => feet.iter().find(same).copied(),
+                _ => grid[i][r].last().filter(same).copied(),
+            };
+            let at = known.unwrap_or_else(|| {
+                e.positions.push(v);
+                // Neighbours mirror one another across their seam.
+                let hand = if i % 2 == 0 { 1. } else { -1. };
+                let u = if r == 0 { 0. } else { hand * u };
+                e.coords.extend([self.rows[r].t as f32, u as f32]);
+                e.positions.len() as u32 - 1
+            });
+            grid[i][r].push(at);
+            if r == 0 {
+                feet.push(at);
+            }
+        }
     }
 }
 

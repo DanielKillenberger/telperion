@@ -45,8 +45,11 @@ fn area(built: &Built) -> f64 {
         })
         .sum();
     let leaves = &o.leaves.as_ref().unwrap().instances;
-    let size = |m: [f32; 16]| Vec3::new(m[4].into(), m[5].into(), m[6].into()).length_squared();
-    one * leaves.matrices().map(size).sum::<f64>()
+    one * leaves.matrices().map(|m| size(m).powi(2)).sum::<f64>()
+}
+
+fn size(m: [f32; 16]) -> f64 {
+    Vec3::new(m[4].into(), m[5].into(), m[6].into()).length()
 }
 
 fn hastulas(built: &Built, f: &Family) -> Vec<Vec3> {
@@ -70,8 +73,7 @@ fn each_frond_is_one_leaf_on_its_petioles_end() {
         let off = ends.iter().map(|e| e.distance(at));
         assert!(off.fold(f64::INFINITY, f64::min) < 1e-3);
     }
-    let size = |m: &[f32; 16]| Vec3::new(m[4].into(), m[5].into(), m[6].into()).length();
-    let mut sizes: Vec<_> = hung.iter().map(size).collect();
+    let mut sizes: Vec<_> = hung.iter().map(|m| size(*m)).collect();
     sizes.sort_by(f64::total_cmp);
     sizes.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
     assert!(sizes.len() * 2 > hung.len(), "{} sizes", sizes.len());
@@ -100,11 +102,13 @@ fn the_light_reads_the_segments_whatever_the_join() {
     }
 }
 
-/// A leaf with a costa keeps its bases on the wood however it bends.
+/// A leaf with a costa keeps its bases on the wood however it bends and
+/// however much its size varies, and no two of a crown are hung alike.
 #[test]
 fn a_costapalmate_leaf_stays_on_its_costa() {
     let _turn = crate::one_tree::turn();
-    let f = palm(0.5, 0.7, 40.0);
+    let mut f = palm(0.5, 0.7, 40.0);
+    (f.canopy.rachis_arch, f.canopy.size_variation) = (-0.75, 0.5);
     let built = built(&f);
     let blade = foliage::blade(&executor::element(f.element).unwrap());
     let axes = foliage::rachises(&built.skeleton.tree, &f.canopy, blade);
@@ -128,9 +132,21 @@ fn a_costapalmate_leaf_stays_on_its_costa() {
         }
     }
     println!("worst base {worst:.4} m off its costa");
-    // The costa is 12 mm thick at its first segment; roll and bend may each
-    // carry a base that far.
-    assert!(worst < 0.035, "a base {worst} m off its costa");
+    // The costa is 12 mm thick at its first segment.
+    assert!(worst < 0.02, "a base {worst} m off its costa");
+    // A stored placement holds a size to about a thousandth.
+    let mut sizes: Vec<_> = o
+        .leaves
+        .as_ref()
+        .unwrap()
+        .instances
+        .matrices()
+        .map(size)
+        .collect();
+    let hung = sizes.len();
+    sizes.sort_by(f64::total_cmp);
+    sizes.dedup_by(|a, b| (*a - *b).abs() < 1e-7);
+    assert!(sizes.len() * 2 > hung, "{} sizes of {hung}", sizes.len());
 }
 
 /// From its first year on, no part of a joined leaf is drawn underground.

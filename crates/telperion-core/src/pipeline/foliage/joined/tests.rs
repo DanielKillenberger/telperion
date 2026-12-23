@@ -103,11 +103,17 @@ fn the_joined_part_is_one_closed_sheet_at_every_level() {
 #[test]
 fn it_folds_at_every_rib_and_seam() {
     let raw = build_element(blade()).unwrap();
+    let sections = &raw.anatomy.as_ref().unwrap().sections;
+    // A leaf's section opens with the segment that ends its petiole.
     let across = |e: &Element, r: usize| {
-        let s = &e.anatomy.as_ref().unwrap().sections[r];
-        [s.start, (s.start + s.end) / 2, s.end - 1].map(|i| e.positions[i])
+        let (start, n) = (
+            e.anatomy.as_ref().unwrap().sections[r].start,
+            sections[r].len(),
+        );
+        [start, start + n / 2, start + n - 1].map(|i| e.positions[i])
     };
-    let up = |e: &Element, r: usize| across(e, r)[1].distance(across(e, 0)[1]);
+    let base = |e: &Element| e.positions[e.anatomy.as_ref().unwrap().sections[0].start];
+    let up = |e: &Element, r: usize| across(e, r)[1].distance(base(e));
     let lift = |[l, m, r]: [Vec3; 3]| ((l + r) * 0.5 - m).length();
     for arc in [90., 219., 330.] {
         let e = leaf(&fan(0.5, 1., arc));
@@ -162,6 +168,76 @@ fn the_least_join_is_the_separate_segments() {
     let e = leaf(&p);
     let ratio = area(&e, &e.indices) / apart;
     assert!((ratio - 1.).abs() < 0.01, "{ratio}");
+}
+
+/// R2: ribs that lie on one another leave a shut fan, not a line: at every
+/// arc down to none the joined part has a surface at each level.
+#[test]
+fn a_shut_fan_still_has_a_surface() {
+    let flat = ElementParams {
+        cup: 0.,
+        curl: 0.,
+        cross_segments: 2,
+        axial_segments: 2,
+        ..blade()
+    };
+    for (taper, scatter) in [(0., 0.), (0.2, 30.)] {
+        for arc in [0., 0.01, 1., 20.] {
+            let p = CanopyParams {
+                leaflet_taper: taper,
+                scatter,
+                size_variation: 0.,
+                ..fan(0.5, 1., arc)
+            };
+            let e = frond(build_element(flat).unwrap(), &p).unwrap();
+            let drawn = |k: usize| {
+                let joined = |t: &&[u32; 3]| t.iter().all(|v| e.coords[2 * *v as usize] <= 0.5);
+                let part = level(&e, k).as_chunks::<3>().0.iter().filter(joined);
+                area(&e, &part.flatten().copied().collect::<Vec<_>>())
+            };
+            let whole = drawn(e.levels.len() - 1);
+            assert!(whole > 0.05, "arc {arc}, taper {taper}: {whole} m2");
+            for k in 0..e.levels.len() {
+                let share = drawn(k) / whole;
+                assert!(share > 0.2, "arc {arc}, taper {taper}, level {k}: {share}");
+            }
+        }
+    }
+}
+
+/// A count between two whole numbers draws the area that many segments have.
+#[test]
+fn a_fractional_count_keeps_its_area() {
+    let of = |count: f64| {
+        let e = leaf(&CanopyParams {
+            leaflet_count: count,
+            leaflet_taper: 0.,
+            size_variation: 0.,
+            ..fan(0.01, 1., 120.)
+        });
+        area(&e, &e.indices) / count
+    };
+    let one = of(3.);
+    for count in [2., 2.49, 2.5, 2.99, 28.5] {
+        assert!((of(count) / one - 1.).abs() < 0.01, "count {count}");
+    }
+}
+
+/// A section of the leaf is every joined segment's, so the leaf measures as
+/// wide as its fan and along the segment that ends its petiole.
+#[test]
+fn a_section_crosses_the_whole_leaf() {
+    let e = leaf(&fan(0.5, 1., 180.));
+    let sections = &e.anatomy.as_ref().unwrap().sections;
+    let row = |r: usize| &e.positions[sections[r].clone()];
+    let wide = |r: usize| {
+        let x = row(r).iter().map(|v| v.x);
+        x.clone().fold(f64::MIN, f64::max) - x.fold(f64::MAX, f64::min)
+    };
+    let widest = (0..sections.len()).map(wide).fold(0., f64::max);
+    assert!((1.2..1.7).contains(&widest), "{widest}");
+    let axis = (row(sections.len() - 1)[0] - row(0)[0]).normalized();
+    assert!(axis.y > 0.8, "{axis:?}");
 }
 
 /// R3, R4: a compound leaf's leaflets join by the same law, on its own

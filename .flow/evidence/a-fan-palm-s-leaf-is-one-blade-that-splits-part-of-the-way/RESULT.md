@@ -44,3 +44,16 @@ A grown palm, built with its wood and leaves. Build time is the best of five int
 - At 0, all 12 presets' artifacts equal the base's byte for byte (`artifact_digest`, base 8a18a9ec3).
 - At any join the leaf plan and the light field are the separate segments' to the bit, and the drawn area is 1.002 of theirs at a join of 0.01 and 1.054 at 0.5 (`suite/joined_frond_tests.rs`).
 - The joined part is one closed sheet at every detail level for arcs of 90 to 360 degrees, gathered at a point or along a costa; far levels cover the leaf's area as its face is seen (`foliage/joined/tests.rs`).
+- Ribs that lie together (an arc of 0) leave shut pleats a quarter of the segment's half width deep, never a line; a count between two whole numbers keeps its area; a leaf with a costa keeps every base within the wood's own radius (`joined/tests.rs`, `suite/joined_frond_tests.rs`).
+- The forest renderer hands every detail level of a joined leaf over to the next exactly, with no finger folding back to its fork (`forest/arena/morph.rs`, `a_joined_leaf_morphs_onto_each_coarser_level`).
+
+## Where it was drawn
+
+Species 173 at join 0.5, 23 Dec 2026, before the first review; the headless stills redrawn after it are the same pixels.
+
+| Consumer | Result |
+|---|---|
+| Headless renderer | The stills above, and the whole tree at three distances: all 35 fronds (74 on 172) drawn, coverage holds |
+| Studio, WebGPU in a headless browser | 35 fronds, the blades joined and folded as in the stills |
+| three.js, and the exported GLB in it | 177,400 triangles each |
+| Unreal 5.9, in a scratch copy of its project | The joined blades draw from the whole tree to a leaf close up. The harness's own verdict is FAIL on one row, its performance row, which accepts only `oregon-white-oak` at 40 years; the palm ran at 114.6 frames a second |
