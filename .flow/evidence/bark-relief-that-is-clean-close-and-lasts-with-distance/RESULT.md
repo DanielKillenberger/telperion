@@ -29,6 +29,8 @@ Oregon white oak, seed 7, age 40, trunk 0.206 m in radius, sun at azimuth 135° 
 | Black: oak at 0.3 m, 0.5 m, 1 m, flare, fork, from below | 486, 299, 129, 970, 344, 487 | 63, 34, 11, 86, 39, 21 |
 | Black: Scots pine, worst of those six | 172 | 95 |
 
+**What the black pixels are now.** `oak-0.3m.jpg` shows the oak from 0.3 m and the flare, which has the most of them, before and after, and marks every pixel the test counts in red. They lie on the floors of the deepest furrows and in the dark grain of their shaded walls, in lines 1 to 4 pixels wide. No wood is missing behind them and no slit shows at 0.3 m. Before, the largest black patch was a hole of 4,237 pixels at 0.3 m and 5,496 at the flare. Now it is 159 and 384 pixels, along one furrow's floor.
+
 ## R3. Stepping back
 
 `oak-steps.jpg` and `pine-steps.jpg` show 0.5, 1, 2, 3, 5, 8, 12 and 20 m. `oak-side-light.jpg` shows the oak at 3, 6 and 12 m with the sun from the side, also with furrows and plates painted one colour, so that light and shade alone carry the relief.
@@ -91,5 +93,6 @@ MergeFoundry's browser has no WebGPU adapter, so the check ran in headless Chrom
 
 ## What stays open
 
+- From 0.3 m the colour grain is drawn out down the steep ends of the oak's plates (lower right of `oak-0.3m.jpg`), because the grain is laid on the smooth wood and the plate's end falls away from it. Before, it was drawn out more there, and torn.
 - The tips of a root's skirt end in small nicks on the trunk: the skirt stands about 5 mm proud so that the two skins do not cut through each other.
 - A 120-year-old oak shows two straight seams across its trunk, and the forest's flare in shade shows a dotted dither. Both are on the base too.

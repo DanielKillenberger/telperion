@@ -622,7 +622,7 @@ mod tests {
         longer.push(0);
         assert!(decode_packed_tree(&longer).is_err());
         let mut version = bytes.clone();
-        version[4] = 9;
+        version[4] = VERSION as u8 + 1;
         assert!(decode_packed_tree(&version).is_err());
 
         let mut cyclic = tree.clone();
