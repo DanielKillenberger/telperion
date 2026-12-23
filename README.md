@@ -403,6 +403,12 @@ maturity, so the old wood at the base peels and the young stem does not. All
 fourteen default to zero and are footprint-faded to their means, and at zero
 a document renders exactly as it did before they existed.
 
+`barkMoss` (0-1) is how readily moss grows on this bark where the plant lives: 0
+is none (a dry, sunny site, or bark that sheds), 0.5 a light green foot, 1 a
+thick cover (a damp, shaded site). A family that does not state it has 0.5. Moss
+keeps to the lower trunk and thickens on its shaded side, on upward faces and in
+the valleys between roots.
+
 Foliage selection compacts each level in placement-index order. Equal-depth
 leaf samples therefore resolve consistently when the same frame is redrawn.
 

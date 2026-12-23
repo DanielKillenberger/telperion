@@ -3,7 +3,7 @@ use std::ffi::{CStr, CString};
 use std::ptr;
 
 #[test]
-fn abi_version_presets_and_460_float_blend_roundtrip() {
+fn abi_version_presets_and_461_float_blend_roundtrip() {
     assert_eq!(telperion_abi_version(), TELPERION_ABI_VERSION);
     let n = telperion_param_count();
     assert_eq!(n as usize, telperion_core::catalogue::entries().count());
@@ -84,7 +84,7 @@ fn abi_version_presets_and_460_float_blend_roundtrip() {
             }
         }
 
-        // Every shipped preset in CATALOGUE must round-trip cleanly through the 460-float f32 buffer.
+        // Every shipped preset in CATALOGUE must round-trip cleanly through the 461-float f32 buffer.
         let mut buf = vec![0.0f32; n as usize];
         for idx in 0..presets {
             assert_eq!(
@@ -779,7 +779,10 @@ fn material_info_abi_v1_size_and_continuous_path_b_pbr_parameters() {
 
     assert!(oak.bark_fissure_depth > 0.45 && oak.bark_furrow_freq >= 20.0);
     assert!(oak.bark_roughness_min < oak.bark_roughness_max);
-    assert!(oak.bark_crevice_darken > 0.5 && oak.bark_moss_strength > 0.2);
+    assert!(oak.bark_crevice_darken > 0.5);
+    // The moss is `barkMoss` alone: the default foot on the oak, none on a palm of dry sites.
+    assert_eq!(oak.bark_moss_strength, 0.5);
+    assert_eq!(fetch_pbr("date-palm").bark_moss_strength, 0.0);
     assert!(oak.leaf_vein_scale >= 5.0 && oak.leaf_vein_contrast > 0.2);
     assert!(oak.leaf_transmission > 0.3);
 
