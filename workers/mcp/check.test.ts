@@ -196,6 +196,28 @@ describe("file_engine_gap", () => {
     const sent = log.asked.filter(a => a.what === "gap");
     expect(sent).toHaveLength(1);
     expect(sent[0].body).toMatchObject({ proof: { judged: ["stiff leaves"], tries: { [LIFT]: { drawn: true } } } });
+    // Another tree is judged in between; what was found in this one stays.
+    await use("set_tree_basics", { age: 30 });
+    await vi.waitFor(async () => expect(await use("check_tree", { kind: "imaginary", description: "x" })).toMatchObject({ status: "done" }));
+    await use("revert_to_step", { step: 0 });
+    await use("file_engine_gap", GAP);
+    free({});
+    expect(log.asked.at(-1)!.body).toMatchObject({ proof: { judged: ["stiff leaves"] } });
+  });
+
+  it("names the published address only for the tree that was sent", async () => {
+    const { use, log, host } = await bench();
+    host.link = () => "https://telperion.test/?tree=old";
+    await use("apply_patch", { set: { [LIFT]: 0.5 } });
+    // The person goes on while the tree is posted.
+    const send = host.send;
+    host.send = async fields => { const done = await send(fields); await host.tools.apply({ ...host.tools.params(), seed: 5 }, {}); return done; };
+    expect(await use("publish_to_library", { common_name: "Mine", author: "ada", licence: "CC BY 4.0", confirm: true })).toMatchObject({ status: "published" });
+    await use("file_engine_gap", GAP);
+    expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { published: null, from: "https://telperion.test/?tree=old" } } });
+    await use("revert_to_step", { step: 1 });
+    await use("file_engine_gap", GAP);
+    expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { published: "https://telperion.test/?tree=tree-1" } } });
   });
 
   it("takes mentions, links, references and markup apart", () => {
@@ -313,6 +335,10 @@ describe("check_tree", () => {
     free({});
     await new Promise(r => setTimeout(r, 20));
     expect(log.shown).toHaveLength(0);
+    // Nor when it ends while the page's own tree comes back.
+    const late = await real();
+    late.host.check!.aside = async () => { late.host.check!.checks.stop(); };
+    expect(await late.fail("check_tree", { kind: "real" })).toContain("The live session has ended");
     expect(asked).toHaveLength(0);
   });
 });

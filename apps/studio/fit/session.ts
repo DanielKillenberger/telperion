@@ -56,6 +56,7 @@ export async function rendered(expected: GrowerParams, read:()=>Stage) {
 }
 
 declare const __FIT_CORE__: string;
+const INTERRUPTED = "interrupted · Studio was given something else to show.";
 
 export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>void) {
   const [steps,setSteps] = useState(() => [branch([],0,initial,"Starting tree")]);
@@ -207,6 +208,7 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
 
   const wait = (expected:GrowerParams) => rendered(expected,() => {
     if (current.current !== expected || active.current.local) throw Error("stale-step");
+    if (aside.current && active.current.stage.other) throw Error(INTERRUPTED);
     return active.current.stage;
   });
   const tools: Tools = {
@@ -241,7 +243,7 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
       let shown = own;
       const alone = () => current.current === shown && !active.current.local && !active.current.stage.other;
       const stage = () => {
-        if (!alone()) throw Error("interrupted · Studio was given something else to show.");
+        if (!alone()) throw Error(INTERRUPTED);
         return active.current.stage;
       };
       aside.current = true;

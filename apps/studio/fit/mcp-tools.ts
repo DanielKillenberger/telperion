@@ -298,10 +298,10 @@ async function publish(host: Host, args: Record<string, unknown>) {
   const { steps, head, stats } = host.live();
   if (params !== steps[head].params || !stats) throw Error("pending · Wait for the tree to finish growing");
   try {
-    const published = await host.send(filled);
+    const sent = host.tools.params(), published = await host.send(filled);
     remember(filled);
     host.setDraft({ ...host.draft(), published });
-    host.check?.checks.published(host.tools.params(), published.url);
+    host.check?.checks.published(sent, published.url);
     return { status: "published", ...published };
   } catch (error) {
     const message = (error as Error).message;

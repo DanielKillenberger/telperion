@@ -126,11 +126,14 @@ it("shows the tree check's trees in turn and puts its own back, and stops when t
   await expect(tools.aside!(trees, async () => { canvas.other = true; }, restore)).rejects.toThrow("interrupted");
   canvas.other = false;
   expect(tools.params()).toBe(OPENING_PARAMS);
+  // And while a picture of it is being taken.
+  await expect(tools.aside!(trees, async () => { canvas.other = true; canvas.working = null; await tools.capture(); }, restore)).rejects.toThrow("interrupted");
+  canvas.other = false;
   // A timeline step chosen meanwhile stays.
   await tools.apply({ ...OPENING_PARAMS, seed: 7 }, {});
   await expect(tools.aside!(trees, () => tools.revert(0), restore)).rejects.toThrow("interrupted");
   expect(tools.params()).toBe(OPENING_PARAMS);
   expect(fit!.live().head).toBe(0);
-  expect(left).toEqual([true, false, false]);
+  expect(left).toEqual([true, false, false, false]);
   clearInterval(draws);
 });

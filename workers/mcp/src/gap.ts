@@ -14,8 +14,10 @@ import type { Env } from "./types";
 /** What the tab knows of the tree the gap was found on. */
 export interface Subject {
   name: string; scientific: string; base: string | null; age: number; seed: number;
-  /** The library address of the published tree, or nothing. */
+  /** The library address of this very tree, or nothing. */
   published: string | null;
+  /** The library address of the tree it was opened from, or nothing. */
+  from: string | null;
   /** Studio's path and query that open this very tree, or nothing. */
   page: string | null;
   changed: Record<string, unknown>;
@@ -85,7 +87,8 @@ function evidence(gap: Gap, { subject, tries, judged }: Proof): string {
   const named = `${plain(subject.name)}${subject.scientific ? ` (${plain(subject.scientific)})` : ""}`;
   const lines = [
     `- **Tree:** ${named}, ${subject.age} years, seed ${subject.seed}${subject.height_m ? `, ${subject.height_m} m high` : ""}`,
-    `- **In the library:** ${subject.published ? address(subject.published) : "no, this tree is not published"}`,
+    `- **In the library:** ${subject.published ? address(subject.published) : subject.from ? `it comes from ${address(subject.from)}; its age, seed or values may differ`
+      : "no, this tree is not published"}`,
     `- **Fault (${gap.severity}):** ${plain(gap.fault)}`,
     `- **Judge:** ${judged ? judged.map(plain).join("; ") : "not asked about this tree; the fault is named by the maker's AI client"}`,
   ];

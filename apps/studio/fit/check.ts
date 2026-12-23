@@ -13,7 +13,6 @@ import type { Case } from "../../../workers/mcp/src/judge";
 import { SCREENSHOT_MAX, type Image } from "../../../workers/mcp/src/protocol";
 import { points, type Specimen, type Tried } from "../../../workers/mcp/src/rules";
 import type { Orbit } from "@telperion/render/orbit";
-import { unchanged } from "../add-tree";
 import type { Host } from "./mcp-tools";
 import { changes } from "./tools";
 
@@ -79,11 +78,13 @@ export function createChecks(meter: Meter, patience = PATIENCE_MS) {
   let queue: Promise<unknown> = Promise.resolve();
   let waiting = 0;
   let life = new AbortController();
-  let judging: (Job<Judged> & { family: string }) | null = null;
+  let judging: Job<Judged> | null = null;
   let drawing: Job<Image> | null = null;
   let filing: Job<object> | null = null;
   /** The rows whose ends were drawn, by the tree they were drawn on. */
   const drawn = new Set<string>();
+  /** The fatal and major faults the judge found, by the tree it saw. */
+  const faults = new Map<string, string[]>();
   const published = new WeakMap<GrowerParams, string>();
 
   /** One build of a family, made once however often it is asked for. */
@@ -191,22 +192,21 @@ export function createChecks(meter: Meter, patience = PATIENCE_MS) {
       subject: {
         name: draft.common_name.trim() || params.library?.name || "Unnamed tree", scientific: draft.scientific_name.trim(),
         base: params.library?.name ?? bench.base(), age: params.family.age, seed: params.seed,
-        published: published.get(params) ?? ((params.library && unchanged(params) && host.link()) || null), page: bench.page(), changed: changes({ ...params, family: params.preset }, params),
+        published: published.get(params) ?? null, from: host.link() || null, page: bench.page(), changed: changes({ ...params, family: params.preset }, params),
         sources: draft.sources, height_m: known?.numbers.height_m ? Math.round(known.numbers.height_m * 10) / 10 : null, shape: known?.shape ?? null,
       },
       tries: Object.fromEntries(list.map(path => {
         const { found, moved } = tries(params, path);
         return [path, { tried: found.map(({ value, got }): Tried => [value, "shape" in got ? got.shape : null]), moved, drawn: drawn.has(wire(params) + path) }];
       })),
-      judged: judging?.family === wire(params) && judging.result?.findings
-        ? judging.result.findings.filter(f => f.severity === "fatal" || f.severity === "major").map(f => f.text) : null,
+      judged: faults.get(wire(params)) ?? null,
     };
   }
 
   async function checkTree(host: Host, bench: Bench, args: Record<string, unknown>) {
     const params = own(host), draft = host.draft(), family = wire(params);
     const key = JSON.stringify([family, args, draft.common_name, draft.scientific_name, draft.notes]);
-    const job = judging = resume<Judged, NonNullable<typeof judging>>(judging, key, () => Object.assign(launch<Judged>(key, "growing three specimens", async (job, signal) => {
+    const job = judging = resume<Judged, Job<Judged>>(judging, key, () => launch<Judged>(key, "growing three specimens", async (job, signal) => {
       const seeds = [0, 1, 2].map(n => (params.seed + n) % (SEED_MAX + 1));
       const three = await Promise.all(seeds.map(seed => build(wire(params, seed))));
       signal.throwIfAborted();
@@ -215,13 +215,16 @@ export function createChecks(meter: Meter, patience = PATIENCE_MS) {
       const measured = (three as Measured[]).map(g => g.numbers);
       job.stage = PORTRAITS;
       const { pictures, florets } = await draw(host, bench, seeds.map(seed => ({ ...params, seed })), measured, signal);
+      signal.throwIfAborted();
       job.stage = "asking the judge";
       const { form } = params.family.traits;
       const given = args as Pick<Case, "kind" | "description" | "sizes" | "photographs">;
-      return bench.ask("judge", { ...given, common: draft.common_name.trim() || "unnamed", scientific: draft.scientific_name.trim(),
+      const said: Judged = await bench.ask("judge", { ...given, common: draft.common_name.trim() || "unnamed", scientific: draft.scientific_name.trim(),
         age: params.family.age, notes: draft.notes, display_phase: params.family.bloom.displayPhase, leaflets: params.family.canopy.leafletCount,
         florets, basal_shoots: Math.max(form.basalBudRelease, form.basitony), specimens: measured, pictures } satisfies Case);
-    }), { family }));
+      if (said.findings && !signal.aborted) faults.set(family, said.findings.filter(f => f.severity === "fatal" || f.severity === "major").map(f => f.text));
+      return said;
+    }));
     await soon(job.work);
     // Only a judgement is kept; without one the next call tries again.
     if (job.error || job.result?.answer === "not_judged") judging = null;
@@ -253,6 +256,7 @@ export function createChecks(meter: Meter, patience = PATIENCE_MS) {
       grown.clear();
       settled.clear();
       drawn.clear();
+      faults.clear();
       judging = drawing = filing = null;
       meter.rest();
     },
