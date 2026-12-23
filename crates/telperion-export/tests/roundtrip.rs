@@ -4,7 +4,12 @@
 mod glb;
 use glb::{parse, Glb};
 use serde_json::Value;
-use telperion_core::{foliage::withered, mesh, presets::{Preset, CATALOGUE}, Error};
+use telperion_core::{
+    foliage::withered,
+    mesh,
+    presets::{Preset, CATALOGUE},
+    Error,
+};
 use telperion_export::{export, write, Fit, Options, Scene};
 use telperion_materials::outline::leaf_mask;
 
