@@ -40,43 +40,48 @@ fn every_preset_has_room_for_whole_shoots() {
     }
 }
 
+/// A shoot of needles that live `years`, on twigs of `reach`.
+fn needled(years: f64, reach: f64) -> Family {
+    let mut f = sagebrush();
+    f.element = Preset::NorwaySpruce.parameters().element;
+    f.traits.wood.leaf_years = years;
+    f.traits.form.twig_reach_m = reach;
+    f
+}
+
 #[test]
 fn a_shoot_gains_leaves_and_length_by_degree_as_twigs_lengthen() {
-    let broad = sagebrush();
-    let mut needled = sagebrush();
-    needled.element = Preset::NorwaySpruce.parameters().element;
-    // A dwarf pine's, whose whole shoot is a tenth of a metre in every year
-    // the sweep takes it through.
-    (
-        needled.traits.wood.leaf_years,
-        needled.traits.form.twig_reach_m,
-    ) = (6., 0.41);
-    for (f, poorest) in [(&broad, 0.), (&needled, 1.4)] {
+    for f in [
+        sagebrush(),
+        needled(6., 0.41),
+        needled(6., 0.15),
+        needled(15., 0.35),
+    ] {
         let blade = crate::pipeline::foliage::build_element(f.element).unwrap();
+        let leaf = element_optical_area(&blade);
+        // Where a leaf sits: its vertex nearest the point it turns about.
+        let foot = (0..blade.positions.len())
+            .min_by(|&a, &b| {
+                let far = |i: usize| blade.positions[i].length();
+                far(a).total_cmp(&far(b))
+            })
+            .unwrap();
         for opposite in [0., 0.5, 1.] {
-            let (whole, whole_run, one) = shoot(f, &blade, 40., opposite);
-            assert_eq!(one, 1.);
-            let full = element_optical_area(&whole);
             let mut last: Option<(f64, f64)> = None;
-            for step in 0..=3000 {
-                let (drawn, run, share) = {
-                    let reach = poorest + f64::from(step) / 75.;
-                    shoot(f, &blade, reach, opposite)
-                };
-                let area = element_optical_area(&drawn) / full;
-                let run = run / whole_run;
-                assert!(run <= share.max(0.02) * 1.05, "{run} of a run on {share}");
+            for step in 0..=4000 {
+                let (drawn, run, _) = shoot(&f, &blade, f64::from(step) / 1600., opposite);
+                let area = element_optical_area(&drawn) / leaf;
+                let first = drawn.positions[foot].y;
+                assert!(first > -1e-3 && first <= run + 1e-3, "{first} on {run}");
                 if let Some((a, r)) = last {
-                    // A leaf in five grows in over a quarter of its spacing.
-                    assert!((area - a).abs() < 0.05, "{a} to {area} at {share}");
-                    assert!((run - r).abs() < 0.05, "{r} to {run} at {share}");
+                    assert!((area - a).abs() < 0.2, "{a} to {area} leaves at {step}");
+                    assert!((run - r).abs() < 2e-3, "{r} to {run} m at {step}");
                 }
                 last = Some((area, run));
-                if step == 0 {
-                    assert!(area < 0.45, "{area} of the leaves on the shortest twigs");
-                }
             }
-            assert_eq!(last.unwrap().0, 1.);
+            let (whole, _, share) = shoot(&f, &blade, 40., opposite);
+            assert_eq!(share, 1.);
+            assert!(element_optical_area(&whole) >= last.unwrap().0 * leaf);
         }
     }
 }

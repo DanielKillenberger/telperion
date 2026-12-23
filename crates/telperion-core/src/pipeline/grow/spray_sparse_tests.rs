@@ -254,7 +254,7 @@ const BEFORE: [(&str, u64); 19] = [
     ("ordinary", 0x2257_0cfd_0f3d_e69a),
     ("oregon-white-oak", 0xbbed_a792_6b32_cdc4),
     ("norway-spruce", 0x4e8f_7b75_24ef_41fd),
-    ("scots-pine", 0xe248_55cf_0a85_7530),
+    ("scots-pine", 0x7822_fc7f_e835_e09b),
     ("japanese-maple", 0x4cb6_b706_a5b3_2049),
     ("european-beech", 0x9b91_61a1_a10d_c5cc),
     ("silver-birch", 0x9128_0a3b_d0b5_9df2),
@@ -264,12 +264,12 @@ const BEFORE: [(&str, u64); 19] = [
     ("telperion", 0x2b36_7231_63be_7a76),
     ("laurelin", 0x1b83_60aa_2e3a_62de),
     ("spruce of pressed scales", 0x5f06_3059_0a9c_3ea9),
-    ("pine flattened to a comb", 0x336b_c4ea_4b6c_0c4b),
+    ("pine flattened to a comb", 0x0197_1220_3bb9_ca10),
     ("half-round spruce of four columns", 0xa9c8_a33f_2b3c_a3e7),
-    ("card", 0x7910_f037_0ebd_ab0c),
-    ("compound card", 0x81bf_14ae_548d_b641),
-    ("blade", 0x7a3e_21e4_c72e_cdea),
-    ("compound leaf", 0xb647_a682_451a_3411),
+    ("card", 0xcffe_20fc_c3c2_4992),
+    ("compound card", 0x68b9_f594_e1ee_486e),
+    ("blade", 0x0cdc_e1e7_56d6_15b7),
+    ("compound leaf", 0x4747_df3b_7c59_c2f5),
 ];
 
 #[test]

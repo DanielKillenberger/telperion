@@ -2767,9 +2767,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". min ( 1 . )",
+    "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
-    "reason": "A fractional last blade grows to full length as its share reaches one."
+    "reason": "A fractional last needle grows to full length as its share reaches one."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
@@ -2851,9 +2851,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". max ( 1 . )",
-    "classification": "algorithm",
-    "reason": "A cut needle shoot keeps its basal needle."
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "A fractional last pair of needles grows to full length as its share reaches one."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",

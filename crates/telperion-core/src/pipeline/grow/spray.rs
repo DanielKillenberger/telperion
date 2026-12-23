@@ -533,10 +533,13 @@ fn open_pitch(station: f64) -> f64 {
     (80. - 50. * station.powi(4)).to_radians()
 }
 
+/// The needles of a whole spiral shoot at full density.
+const NEEDLES: f64 = 144.;
+
 fn build_conifer_frond(
     base: &Element,
     density: f64,
-    (spacing, share): (f64, f64),
+    spacing: f64,
     scale_appress: f64,
     spray_flatten: f64,
     opp: f64,
@@ -580,16 +583,22 @@ fn build_conifer_frond(
     // Keep needle length and axial density when the shoot shrinks.
     let shoot_len = 0.140 + 0.015 * d_c;
     let fit = (spacing / shoot_len).min(1.);
-    let len = fit * share * shoot_len;
+    let len = fit * shoot_len;
     // Keep the spiral's identities as stations pair. The last fractional
-    // blade dwindles to zero before it leaves the shoot.
+    // blade, or pair of them, dwindles to zero before it leaves the shoot.
     // A shoot shorter than a needle interval still has its basal blade.
-    let spiral = ((100.0 + 44.0 * d_c) * fit).round().max(1.);
-    let pairs = (fit * shoot_len / 0.009).round() + 1.;
-    // A cut shoot keeps the whole one's needles from its base up.
-    let count = ((spiral + opp * (2. * pairs - spiral)) * share).max(1.);
+    let spiral = ((100.0 + (NEEDLES - 100.0) * d_c) * fit).max(1.);
+    let pairs = len / 0.009 + 1.;
+    let count = spiral + opp * (2. * pairs - spiral);
+    let grown = |i: usize| {
+        let alone = (count - i as f64).clamp(0., 1.);
+        let paired = (0.5 * count - (i / 2) as f64).clamp(0., 1.);
+        alone + opp * (paired - alone)
+    };
     // Like axillary flush, omit fractional growth below float resolution.
-    let n_needles = (count - f64::from(f32::EPSILON)).ceil() as usize;
+    let least = f64::from(f32::EPSILON);
+    let n_needles = (count - least).ceil() as usize;
+    let n_needles = n_needles + usize::from(grown(n_needles) > least);
     let n_base_v = base.positions.len();
     let has_coords = base.coords.len() == 2 * n_base_v;
     // Every needle, the mid level's every third again, the sparse level's
@@ -654,12 +663,13 @@ fn build_conifer_frond(
     };
     // Dwindling blades keep their original slot and sheath. A very short
     // shoot may gain a pair rather than losing blades.
-    let slots = (spiral as usize).max(n_needles);
+    let slots = (spiral.ceil() as usize).max(n_needles);
     let (fan_segs, fan_slots) = build_fan_segments(slots, len, base_len, fan_open);
     let core_r = base_hw * 0.48 * (1.0 - (1.0 - sa) * (1.0 - sa));
 
     for i in 0..n_needles {
-        let k = key_mix(0x5350_5255, i as u64, spiral as u64, 0x4E44);
+        // A needle's own draw, whatever the length of its shoot.
+        let k = key_mix(0x5350_5255, i as u64, NEEDLES as u64, 0x4E44);
         let f = ((i as f64) / (count - 1.).max(1.)).min(1.);
         let jitter_y = (unit_f64(key_mix(k, 1, 2, 3)) - 0.5) * 0.90 * (shoot_len / count);
         let y_pos = 0.003 + f * len + fit * jitter_y;
@@ -724,7 +734,7 @@ fn build_conifer_frond(
             (dir_0, roll_up_0)
         };
         let sc = (1.02 - 0.20 * f * f) * (0.85 + 0.26 * unit_f64(key_mix(k, 13, 14, 15)));
-        let sc = sc * (count - i as f64).min(1.);
+        let sc = sc * grown(i);
         let (y_pos, dir_0, roll_up_0) = if opp > 0. {
             let pair = i / 2;
             let station = (pair as f64 / (0.5 * count - 1.).max(1.)).min(1.);
@@ -1013,10 +1023,7 @@ pub fn build_composite_spray(
         return build_conifer_frond(
             &base,
             density,
-            (
-                shootlet_spacing(traits),
-                cut(shoot_share(traits, element, ratio)),
-            ),
+            shootlet_spacing(traits) * cut(shoot_share(traits, element, ratio)),
             element.active_appression(),
             spray_flatten,
             opp,
