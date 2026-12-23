@@ -45,6 +45,10 @@ title: A leaf is drawn at the length its species gives it
 - 23 Dec 2026, host: the 0.88 of a shoot of two leaves and the needles' 1.10 to 1.20 are centred on 1 in a commit of their own, with stills of the seven presets it changes.
 - 23 Dec 2026, host: R2 changed to the wording above. It asked for 10 % on every library species; the rule that would mend the rest thins trees that are right today (yew to 0.46 of its leaf, Douglas fir to 0.62).
 - 23 Dec 2026, host: needle trees that lose 13 to 17 % of their leaf area to the centring are right that way; their needles were too long.
+- 23 Dec 2026, host: the distant spruce test no longer asks for 60 % green under 30 m, because the full-detail shoot itself has 52 to 56 % at 15 m. It asks that the simpler shapes keep at least 0.95 of the full shoot's green at about 40 distances from 5 to 200 m. Table and pictures: RESULT.md, "A changed test".
+- 23 Dec 2026, quality check: also Atlas cedar (60): set to 25 mm, drawn at 4.8 mm. Teak (185) does not belong here: set 18.9 cm, drawn 18.6 cm. Evidence: ENGINE-GAPS.md on qa/a-gate-decides-when-a-tree-is-good-enough.
+- 23 Dec 2026, builder, on the line above: the repaired measure reads Atlas cedar at 1.11 of its set length before this change and 0.97 after. The 4.8 mm does not come from these runs.
+- 23 Dec 2026, owner: has seen the before and after pictures and agrees to the merge once every check passes.
 
 ## Open Questions
 
