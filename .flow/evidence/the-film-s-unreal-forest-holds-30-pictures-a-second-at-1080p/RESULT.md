@@ -46,6 +46,19 @@ year starts as soon as the last one is built. f0 to f240 of the moving take:
 The film needs `film-years-ahead.patch` for this. It also fixes how far back a year reads its
 neighbours' crowns, or the cherry would grow differently from run to run.
 
+## Materials cooked again on master 2386e049c
+
+#338, #339 and #341 changed the graphs of the default materials (foliage 5.9, bark 5.8) and Unreal C++ that
+nobody had compiled. It compiles in UE 5.9 without a change, and the cook ends with 0 errors and 0 warnings.
+On the new files all six Unreal checks pass (Picture 5, Blossoms 8, Levels 9, Autumn 7, Pose 11, Years 109), and
+so do the 14 gates of the visual check on the oak at 40. Leaves, bark, the moss at the root collar and the
+maple were looked at and are right.
+
+Seen on the Norway spruce at 30, and not from the cook: from about 3 m away a shoot becomes the 64 triangle pod,
+and a little farther the 6 triangle stick. Close to the tree both are plain to see. Every level of a leaf, needle
+or flower comes in at twice the error it should, because `ScreenSizeAt` holds a factor of 2 that Unreal's
+measure of screen size does not. That is open under R5.
+
 ## Not met yet
 
 - R2: f0 to f240 has 47 to 51 % of frames within 33.3 ms. The two slow shots are at 42 to 43 ms.
