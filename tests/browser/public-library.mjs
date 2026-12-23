@@ -1,52 +1,267 @@
-// Run against local Pages dev with LOCAL_DEV=true, fresh local D1 + R2.
-// Hold the renderer pending so this UI regression is independent of GPU
-// availability. The workers still execute the real generator and rasterizer.
+// From a finished tree to a friend's screen, on a computer and on a phone
+// (spec anyone-can-add-their-own-tree-to-the-library). Runs against local Pages
+// dev with LOCAL_DEV=true and local D1 + R2 (docs/public-library-deploy.md), and
+// needs WebGPU: the library's picture is taken from the live tree.
+// SHOTS names a directory for pictures; ONLY picks "computer" or "phone"; MCP_URL
+// names a local relay and adds the way from an AI client.
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 
 const url = new URL(process.env.BROWSER_URL ?? "http://localhost:8788");
 assert(["localhost", "127.0.0.1"].includes(url.hostname));
-const browser = await chromium.launch({ channel: "chromium", headless: true, args: ["--disable-gpu"] });
-try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 },
-    permissions: ["clipboard-read", "clipboard-write"] });
-  const errors = [];
-  page.on("pageerror", e => errors.push(e.message));
-  await page.route("**/telperion-render-*.wasm", () => new Promise(() => {}));
-  const click = name => page.getByRole("button", { name, exact: true }).click();
+const { SHOTS: shots, ONLY: only, MCP_URL: relay } = process.env;
+if (shots) mkdirSync(shots, { recursive: true });
+const screens = {
+  computer: { viewport: { width: 1280, height: 900 } },
+  phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
+};
+const browser = await chromium.launch({ headless: true, args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan",
+  "--use-angle=vulkan", "--disable-vulkan-surface", "--ignore-gpu-blocklist"] });
+
+/** Waits until the tree stands. Without an adapter nothing is proven. */
+async function stands(page) {
+  await page.waitForFunction(() => document.querySelector(".gpu-help")
+    || /year|foliage/.test(document.querySelector(".phone-name span, .summary .gd-note")?.textContent ?? ""), null, { timeout: 90_000 });
+  if (await page.locator(".gpu-help").count()) throw Error("INCONCLUSIVE: no WebGPU adapter");
+}
+
+/** A dialog's controls lie inside it, are big enough for a finger and cut no words. */
+const audit = phone => {
+  const at = document.querySelector("dialog[open]"), box = at.getBoundingClientRect(), wrong = [];
+  if (at.scrollWidth > at.clientWidth + 1) wrong.push("the dialog scrolls sideways");
+  for (const el of at.querySelectorAll("button,input,select,textarea,summary")) {
+    const r = el.getBoundingClientRect(), name = el.getAttribute("aria-label") ?? (el.textContent || el.id);
+    if (!r.width || el.closest(".tags")) continue;
+    if (r.left < box.left - 1 || r.right > box.right + 1) wrong.push(name + " runs out of the dialog");
+    if (phone && r.height < 43.5) wrong.push(`${name} is ${r.height} px high`);
+    if (el.matches("button") && el.scrollWidth > el.clientWidth + 1) wrong.push(name + " is cut off");
+  }
+  return wrong;
+};
+
+async function open(kind) {
+  const context = await browser.newContext(screens[kind]);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: url.origin });
+  const page = await context.newPage(), errors = [];
+  page.on("pageerror", error => errors.push(error.message));
   const dialog = page.getByRole("dialog");
-  const name = "Test beech " + Date.now();
-  await page.goto(url.href, { waitUntil: "domcontentloaded" });
-  await click("Publish to Library");
-  await page.getByLabel("Common name").fill(name);
-  await page.getByLabel("Author handle").fill("@studio");
-  await page.getByLabel("Licence").fill("CC0");
-  await dialog.getByLabel("Research notes").fill("Measured in June");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await dialog.getByRole("button", { name: "Publish to Library" }).click();
-  const link = await page.getByLabel("Public link").inputValue();
-  assert(link.startsWith(url.origin + "/?tree="));
+  let n = 0;
+  const shot = async (name, dialogOpen = true) => {
+    await page.waitForTimeout(400);
+    if (shots) await page.screenshot({ path: `${shots}/${kind}-${String(++n).padStart(2, "0")}-${name}.png` });
+    if (dialogOpen) assert.deepEqual(await page.evaluate(audit, kind === "phone"), [], `${kind} ${name}`);
+  };
+  return { context, page, errors, dialog, shot, click: name => page.getByRole("button", { name, exact: true }).click() };
+}
+
+async function walk(kind) {
+  const { context, page, errors, dialog, shot, click } = await open(kind);
+  const phone = kind === "phone", name = `Crooked beech ${Date.now()}`;
+  const field = label => dialog.getByLabel(label, { exact: true });
+  const add = dialog.getByRole("button", { name: "Add to library", exact: true });
+  const says = text => dialog.locator(".trouble").filter({ hasText: text }).waitFor({ timeout: 30_000 });
+  // The human check, where the build has one, hands over its token within moments.
+  const checked = () => page.waitForTimeout(3500);
+  const post = answer => page.route("**/api/trees", route => route.request().method() === "POST" ? route.fulfill(answer) : route.fallback());
+  await page.goto(url.href);
+  await stands(page);
+
+  // A built-in tree is ours; the form says so and leads to changing it.
+  if (phone) {
+    assert.equal(await page.locator(".add-pill").count(), 0, "an untouched tree offers nothing");
+    await click("Menu");
+  }
+  await shot("untouched", false);
+  await click("Add to library");
+  await page.getByText("This is our European beech as it comes").waitFor();
+  await shot("untouched-form");
+  await click("Change its shape");
+  assert.equal(await page.locator(".tabs").getByRole("button", { name: "Sculpt" }).getAttribute("aria-pressed"), "true");
+  await page.locator("aside input[type=range]").nth(1).fill("0.9");
+  await page.waitForTimeout(600);
+  await stands(page);
+  await page.getByText(phone ? /changed · 40 years/ : "European beech, changed").first().waitFor();
+  if (phone) await click("Close Edit");
+  await shot("changed", false);
+  if (!phone) for (const width of [1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(400);
+    if (width === 1024) await shot("changed-1024", false);
+    assert.deepEqual(await page.evaluate(() => {
+      const parts = [...document.querySelectorAll("header h1, header .summary, header > nav > *, header .credit")].filter(el => el.checkVisibility());
+      const boxes = parts.map(el => [el.textContent, el.getBoundingClientRect()]);
+      return boxes.flatMap(([a, r], i) => [
+        ...(r.right > innerWidth || r.left < 0 ? [a + " runs off"] : []),
+        ...boxes.slice(i + 1).filter(([, q]) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1
+          && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1).map(([b]) => `${a} overlaps ${b}`)]);
+    }), [], `the bar at ${width}`);
+  }
+
+  // What is missing is said beside its field.
+  await click("Add to library");
+  await dialog.getByRole("img", { name: "Your tree" }).waitFor({ timeout: 60_000 });
+  assert.equal(await dialog.locator(".plain").count(), 0);
+  assert.equal(await field("Licence").inputValue(), "CC BY 4.0");
+  await shot("form");
+  await add.click();
+  await says("Give your tree a name");
+  await page.waitForFunction(() => document.activeElement.id === "add-name");
+  await field("Name of your tree").fill(name);
+  await add.click();
+  await says("Write your name");
+  await shot("no-maker");
+  await field("Your name").fill("Mira");
+  await dialog.getByText("More about this tree").click();
+  assert.equal(await field("Scientific name").inputValue(), "Fagus sylvatica");
+  await field("Web addresses of your sources").fill("my grandmother");
+  await dialog.getByText("More about this tree").click();
+  await checked();
+  await add.click();
+  await says("starts with https://");
+  assert.equal(await field("Web addresses of your sources").inputValue(), "my grandmother");
+  await shot("wrong-source");
+  await field("Web addresses of your sources").fill("https://example.org/beech");
+
+  // Refusals from outside: each says what to do, and nothing typed is lost.
+  await context.setOffline(true);
+  await add.click();
+  await says("The connection was lost");
+  await shot("offline");
+  await context.setOffline(false);
+  await click("Close");
+  await click("Add to library");
+  assert.equal(await field("Name of your tree").inputValue(), name, "closing the form keeps what was typed");
+  for (const [answer, text, picture] of [
+    [{ status: 429, json: { error: "Publish limit reached" }, headers: { "Retry-After": "2040" } }, "Try again in 34 minutes", "limit"],
+    [{ status: 403, json: { error: "Turnstile verification failed" } }, "The human check did not go through", "human"],
+    [{ status: 413, json: { error: "WebP exceeds 60 KiB" } }, "too detailed to store", "too-large"],
+    [{ status: 503, json: { error: "Library unavailable" } }, "The library is not answering", "down"],
+  ]) {
+    await checked();
+    await post(answer);
+    await add.click();
+    await says(text);
+    await shot(picture);
+    await page.unroute("**/api/trees");
+    assert.equal(await field("Name of your tree").inputValue(), name);
+    assert.equal(await field("Your name").inputValue(), "Mira");
+  }
+
+  // Added: first in the library, marked, and its link opens it elsewhere.
+  await checked();
+  await add.click();
+  await dialog.getByText("Your tree is in the library.").waitFor({ timeout: 60_000 });
+  const first = dialog.locator(".shelf button").first(), last = dialog.locator(".shelf .next");
+  await first.filter({ hasText: name }).waitFor();
+  await first.locator("img").evaluate(img => img.decode());
+  assert.match(await first.textContent(), /New.*Mira/);
+  await shot("added");
   await click("Copy link");
-  await page.getByText("Link copied.").waitFor();
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), link);
-  await page.goto(link, { waitUntil: "domcontentloaded" });
-  await page.locator(".phone-name strong").filter({hasText: name}).waitFor();
-  await click("Edit");
-  await page.getByText(name + " · @studio · CC0").click();
-  await page.getByText("Measured in June").waitFor();
+  await dialog.getByText("Link copied.").waitFor();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  assert(link.startsWith(url.origin + "/?tree="));
+  // The shelf fetches on as it is scrolled, and ends with the tile.
+  while (!await last.count()) {
+    await dialog.locator(".hall").evaluate(at => at.scrollTo(0, at.scrollHeight));
+    await page.waitForTimeout(100);
+  }
+  await last.scrollIntoViewIfNeeded();
+  assert.match(await last.textContent(), /^Yours is next/);
+  assert(await dialog.getByRole("button", { name: "Close", exact: true }).isVisible());
+  await shot("yours-is-next");
+  await last.click();
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(await page.locator(".tabs").getByRole("button", { name: "Sculpt" }).getAttribute("aria-pressed"), "true");
+  await stands(page);
+  await shot("kept", false);
+
+  const friend = await open(phone ? "computer" : "phone");
+  await friend.page.goto(link);
+  await friend.page.getByText(name).first().waitFor();
+  await stands(friend.page);
+  assert.deepEqual(friend.errors, []);
+  await friend.context.close();
+
+  // The next tree starts with its maker, and no name.
+  await page.goto(url.href);
+  await stands(page);
+  if (phone) await click("Menu");
+  await click("Add to library");
+  assert.deepEqual([await field("Your name").inputValue(), await field("Licence").inputValue(), await field("Name of your tree").inputValue()], ["Mira", "CC BY 4.0", ""]);
+  await click("Close");
+
+  // The library with nothing in it, and out of reach.
+  if (phone) await click("Edit");
+  await page.locator(".tabs").getByRole("button", { name: "Trees", exact: true }).click();
+  await page.route("**/api/trees?*", route => route.fulfill({ json: { cards: [], cursor: null } }));
+  await page.route("**/api/trees/summary", route => route.fulfill({ json: { total: 0, latestCreatedAt: null, revision: "0:" } }));
+  await click("Browse Library");
+  await dialog.getByText("The library is empty").waitFor();
+  await dialog.getByText("Yours is next").waitFor();
+  await shot("empty");
+  await click("Close");
+  await page.route("**/api/trees?*", route => route.abort());
+  await page.route("**/api/trees/summary", route => route.abort());
+  await click("Browse Library");
+  await dialog.getByText("Library offline").waitFor();
+  await dialog.getByText("Yours is next").waitFor();
+  await shot("unreachable");
+  await page.unrouteAll();
+  await click("Close");
+
+  // Found by name, opened with its maker named; a tree this Studio cannot grow says so.
   await click("Browse Library");
   await click("Community");
-  await page.getByLabel("Search trees").fill(name);
+  await dialog.getByLabel("Search trees").fill(name);
   await dialog.locator(".shelf button").filter({ hasText: name }).click();
   await dialog.waitFor({ state: "hidden" });
-  assert.equal(page.url(), link);
+  if (phone) await click("Edit");
+  await page.getByText(name + " · Mira · CC BY 4.0").click();
+  await page.getByText("Started from European beech.").waitFor();
   const api = url.origin + "/api/trees/" + new URL(link).searchParams.get("tree");
   const original = await (await page.request.get(api)).json();
-  await page.route(api, route => route.fulfill({ json: {
-    ...original, family_json: { ...original.family_json, age: -1 },
-  } }));
-  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.route(api, route => route.fulfill({ json: { ...original, family_json: { ...original.family_json, age: -1 } } }));
+  await page.goto(link);
   await page.getByRole("alert").filter({ hasText: /Stale tree .*age/i }).waitFor();
   assert.deepEqual(errors, []);
-  console.log("Studio published, copied, reopened, attributed, browsed and refused a stale tree.");
+  await context.close();
+  console.log(`PASS ${kind}: changed, added, refused in words, seen, copied, opened elsewhere.`);
+}
+
+/** The AI prepares everything; the person does the human check in the Studio. */
+async function talk() {
+  const { context, page, errors, dialog, shot, click } = await open("computer");
+  await page.goto(url.href);
+  await stands(page);
+  await page.locator(".tabs").getByRole("button", { name: "AI Fit", exact: true }).click();
+  await click("Start live session");
+  const code = (await page.locator(".fit-code strong").textContent()).trim();
+  const call = async (name, args = {}) => {
+    const response = await fetch(relay, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { session_code: code, ...args } } }) });
+    return JSON.parse((await response.json()).result.content.find(part => part.type === "text").text);
+  };
+  const name = `Storm beech ${Date.now()}`;
+  await call("set_tree_metadata", { common_name: name, author: "Mira" });
+  const reply = await call("publish_to_library", { confirm: true });
+  console.log("AI reads:", reply.message);
+  assert.equal(reply.status, "awaiting_user_confirmation", "this build has no human check");
+  assert.match(reply.message, /not in the library yet.*Studio tab.*human check.*Add to library/s);
+  assert.equal(await dialog.getByLabel("Name of your tree").inputValue(), name);
+  await dialog.getByRole("img", { name: "Your tree" }).waitFor({ timeout: 60_000 });
+  await page.waitForTimeout(3500);
+  await shot("ai-form");
+  await dialog.getByRole("button", { name: "Add to library", exact: true }).click();
+  await dialog.getByText("Your tree is in the library.").waitFor({ timeout: 60_000 });
+  const { publish } = await call("get_studio_state");
+  assert(publish.published.url.startsWith(url.origin + "/?tree="));
+  assert.deepEqual(errors, []);
+  await context.close();
+  console.log("PASS AI client: prepared by the AI, finished by one human check.");
+}
+
+try {
+  for (const kind of Object.keys(screens)) if (!only || only === kind) await walk(kind);
+  if (relay) await talk();
 } finally { await browser.close(); }

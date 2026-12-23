@@ -6,7 +6,7 @@ import { PRESETS, type Family } from "telperion";
 import { presetToParams } from "@telperion/render/family";
 import { validateFamily } from "../../library/schema";
 import { newer, OVERLAP_MS, watch, type Card, type Summary } from "./library-live";
-import { hydrate } from "./trees";
+import { hydrate } from "../../library/hydrate";
 
 export interface Species { id: string; name: string; family: Family; library: boolean }
 

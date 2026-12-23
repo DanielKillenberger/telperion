@@ -14,7 +14,7 @@ Once the user asks to fit or inspect a tree:
 3. Change a few rows at a time with apply_patch and inspect with capture_view before the next change. revert_to_step undoes.
 4. Record sources with add_research (notes, http(s) URLs, per-row citations). Rows under /traits/wood/ need a citation from a real source the user gave; never invent one.
 5. Raise /bloom/flowering to flower naturally and /bloom/axillaryShare to develop clusters in distal leaf axils. When /supernatural/enabled is true, explicit /supernatural/flowering/age0..age14 overrides take precedence even at zero. /bloom/lateralFlowering flowers the side buds along young shoots (cherries), and /bloom/oldWoodFlowering recruits older buds; both act independently of the tips. Check metrics.floret_instances and metrics.flowering, and inspect blossoms with capture_view({ camera: "closeup_crown" }).
-6. set_tree_metadata sets the specimen's Public Library draft metadata (it does not create an official built-in preset); name the specimen as soon as its species is known (step 2). Ask for author and licence only when the user wants to publish; check get_publish_payload, then publish_to_library (the user completes any human check in Studio).
+6. set_tree_metadata sets the specimen's Public Library draft metadata (it does not create an official built-in preset); name the specimen as soon as its species is known (step 2). When the user wants to publish, look at get_studio_state's metadata: author and licence are already there when the user has published from this browser before, and the licence is CC BY 4.0 (anyone may use the tree if they name its maker) unless they choose another. Ask only for what publish.missing_fields names, then call publish_to_library. Where Studio has a human check, the tree is NOT published by that call: tell the user to go to the Studio tab in their browser, do the human check in the open form and press Add to library.
 7. Engine gaps: if a requested species or tree form genuinely cannot be reached by any parameter combination, do not silently settle for a poor approximation or file an unsubstantiated complaint. Follow the report-engine-gap MCP prompt (fetch it with prompts/get; it is a prompt, not a tool: audit search_parameters and get_parameters, run at least one concrete boundary experiment with apply_patch + capture_view + get_studio_state, prove why it is structurally unreachable, and propose a continuous dormant-at-0 tree-space capability), then call the draft_engine_gap_issue tool with tools/call (passing session_code when live), show the full draft to the user, and require explicit confirmation before filing.`;
 
 const code = { type: "string", description: "The live session code shown in Studio's AI Fit tab, e.g. K7M4-Q2P9." };
@@ -103,16 +103,16 @@ export const TOOLS = [
     "Wait for the tree to finish drawing, optionally after a view or camera change, and return a screenshot with build metrics.",
     { view, camera }, [], { ...edit, idempotentHint: true }),
   tool("set_tree_metadata", "Name the specimen",
-    "Set the names the tree is published under; fields not sent stay as they are. Fills Studio's Publish to Library form.",
+    "Set the names the tree is published under; fields not sent stay as they are. Fills Studio's Add to library form.",
     { common_name: text("Up to 80 characters; required to publish."), scientific_name: text("Up to 120 characters."),
       tags: { type: "array", items: { type: "string" }, description: "Up to 12 tags of 32 characters." },
-      author: text("Author handle, up to 64; required to publish."), licence: text("e.g. CC BY 4.0; required to publish."),
+      author: text("The name to show as the tree's maker, up to 64; required to publish. A nickname is fine."), licence: text("CC BY 4.0 unless the user chooses another."),
       summary: text("Up to 512 characters.") }),
   tool("get_publish_payload", "Preview the library entry",
     "The exact Public Tree Library JSON this tree would publish as (the export), checked by the library's rules, and the fields or citations still missing.",
     {}, [], read),
   tool("publish_to_library", "Publish to the library",
-    "Merge any names and research sent, check them, then publish. Without confirm, returns incomplete_draft when required fields or citations are missing, or opens the filled Publish form as a ready_to_publish preview (or awaiting_user_confirmation where Studio uses a human check) when complete.",
+    "Merge any names and research sent, check them, then publish. Without confirm, returns incomplete_draft when required fields or citations are missing, or opens the filled Add to library form as a ready_to_publish preview when complete. Where Studio uses a human check it always returns awaiting_user_confirmation: nothing is published until the user does the check in the Studio tab and presses Add to library, so tell them that.",
     { common_name: text("Common name."), scientific_name: text("Scientific name."),
       tags: { type: "array", items: { type: "string" } }, author: text("Author handle."), licence: text("Licence."),
       notes: text("Research notes to append."), sources: { type: "array", items: { type: "string" }, description: "Reference URLs to add." },

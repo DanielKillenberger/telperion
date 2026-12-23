@@ -13,8 +13,10 @@ npx wrangler@4 d1 execute telperion-library --local --file /tmp/telperion-seed.s
 npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
 ```
 
-Open the localhost address printed by Wrangler. In Trees choose Browse Library or Publish to Library. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
-Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` with the local port and Playwright Chromium installed to exercise the form, sharing, browsing and stale notice. This creates one local entry and holds GPU startup pending.
+Open the localhost address printed by Wrangler. In Trees choose Browse Library, or change a tree and choose Add to library. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
+Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` with the local port and Playwright Chromium installed to walk the way through on a computer and a phone: changing a tree, the form, every refusal, the new tree in the library, its link opened elsewhere, and the empty and unreachable library. It needs WebGPU in headless Chromium and creates two local entries. `SHOTS=<dir>` keeps a picture of each step, and `MCP_URL=http://localhost:8787/mcp` with the relay running adds the AI client's way.
+
+Stored trees are never rewritten. Every reader completes an older family through `library/hydrate.ts`. A release that adds a parameter row gives it an answer there: the value that draws an older tree as it was. `apps/studio/hydrate.test.ts` opens families stored by an earlier release and names a row without one.
 
 ## Gift trees
 

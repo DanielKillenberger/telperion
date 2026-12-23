@@ -1,0 +1,72 @@
+import { describe, expect, it, vi } from "vitest";
+import { presetById } from "telperion";
+import { presetToParams } from "@telperion/render/family";
+import { provenance, submission } from "../../library/schema";
+import { data } from "../../tests/fixtures/library-env";
+import { LICENCE, LICENCES, maker, origin, remember, trouble } from "./add-tree";
+import { publish, Refused } from "./publish";
+
+const beech = presetToParams(presetById("european-beech"));
+
+/** What the library itself says to a tree it does not take. */
+function said(change: object) {
+  try { submission({ ...data, ...change }); } catch (error) { return error; }
+  throw Error("The library took it");
+}
+
+describe("adding a tree", () => {
+  it("puts each of the library's refusals beside its field, with what to do next", () => {
+    for (const [change, at] of [
+      [{ common_name: "" }, "name"], [{ author: "" }, "author"], [{ licence: "" }, "licence"],
+      [{ scientific_name: "x".repeat(200) }, "species"], [{ tags: Array(13).fill("a") }, "tags"],
+      [{ provenance: { ...data.provenance, notes: "x".repeat(5000) } }, "notes"],
+      [{ provenance: { ...data.provenance, sources: ["my garden"] } }, "sources"],
+      [{ params_revision: "older" }, "send"],
+    ] as const) {
+      const { at: place, say } = trouble(said(change), true);
+      expect(place, JSON.stringify(change)).toBe(at);
+      expect(say).not.toMatch(/^Invalid|was not added/);
+    }
+  });
+
+  it("tells a lost connection, a failed check, the hourly limit and a silent library apart", () => {
+    expect(trouble(new Refused("Publishing is offline.", 0), true).say).toContain("connection was lost");
+    expect(trouble(new Refused("Human check failed", 403), true)).toMatchObject({ at: "human" });
+    expect(trouble(new Refused("Too many", 429, 1500), true).say).toContain("in 25 minutes");
+    expect(trouble(new Refused("Too many", 429, 86400), true).say).toContain("in 24 hours");
+    expect(trouble(new Refused("Library unavailable", 503), true).say).toContain("not answering");
+    expect(trouble(Error("Something new"), true).say).toContain("Something new");
+  });
+
+  it("remembers the maker and the licence on this device, or asks again", () => {
+    const kept = new Map<string, string>();
+    const store = () => ({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }) as unknown as Storage;
+    expect(maker(store)).toEqual({ author: "", licence: LICENCE });
+    remember({ author: "Mira", licence: "CC0 1.0" }, store);
+    expect(maker(store)).toEqual({ author: "Mira", licence: "CC0 1.0" });
+    const closed = () => { throw Error("No storage"); };
+    remember({ author: "Mira", licence: "CC0 1.0" }, closed);
+    expect(maker(closed)).toEqual({ author: "", licence: LICENCE });
+    expect(LICENCES[LICENCE]).toBeTruthy();
+  });
+
+  it("fills in where the tree came from, in words the library takes", () => {
+    const library = { name: "Copper oak", author: "Alba", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} } };
+    const link = "https://telperion.test/?tree=1";
+    expect(origin(beech, null, "")).toEqual({ scientific_name: "Fagus sylvatica", tags: ["european-beech"], notes: "Started from European beech.", sources: [] });
+    expect(origin(presetToParams(presetById("telperion")), null, "").scientific_name).toBe("");
+    expect(origin(beech, ["Silver birch", "Scots pine"], "").notes).toBe("Blended from Silver birch, Scots pine.");
+    const { notes, sources } = origin({ ...beech, library }, null, link);
+    expect(provenance({ notes, sources, citations: {} })).toMatchObject({ notes: "Started from Copper oak by Alba (CC0 1.0).", sources: [link] });
+  });
+
+  it("carries the library's status and wait out of a refused post", async () => {
+    const send = vi.fn().mockResolvedValue(Response.json({ error: "Too many" }, { status: 429, headers: { "Retry-After": "120" } }));
+    const job = vi.fn().mockResolvedValue({ blob: new Blob(["x"], { type: "image/webp" }), buildMs: 1 });
+    const fields = { common_name: "a", scientific_name: "", tags: [], author: "b", licence: "c", summary: "", notes: "", sources: [], citations: {} };
+    const add = () => publish(beech, fields, "token", new AbortController().signal, { send, job });
+    await expect(add()).rejects.toMatchObject({ status: 429, retry: 120 });
+    send.mockRejectedValue(TypeError("fetch failed"));
+    await expect(add()).rejects.toMatchObject({ status: 0 });
+  });
+});

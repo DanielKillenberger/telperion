@@ -19,6 +19,13 @@ export interface Fields {
   citations: Record<string, string>;
 }
 
+/** The library's answer when it does not take a tree. `status` is 0 when no
+ *  answer came; `retry` is the seconds it asks to wait. By then the human
+ *  check's token is spent. */
+export class Refused extends Error {
+  constructor(message: string, readonly status: number, readonly retry = 0) { super(message); }
+}
+
 export interface PublishOptions {
   drawing?: () => void;
   /** Live WebGPU thumbnail capturer. When provided, capture errors propagate
@@ -91,10 +98,13 @@ async function post(params: GrowerParams, fields: Fields, token: string, signal:
   signal.throwIfAborted();
   const json = new Blob([JSON.stringify(payload(params, fields, { buildMs }))]);
   const response = await send("/api/trees", { method: "POST", body: new Blob([json, blob]), signal,
-    headers: { "X-Tree-Bytes": String(json.size), "X-Turnstile-Token": token } });
-  if (!response.headers.get("content-type")?.includes("application/json")) throw Error("Publishing is offline.");
+    headers: { "X-Tree-Bytes": String(json.size), "X-Turnstile-Token": token } }).catch(error => {
+    if (signal.aborted) throw error;
+    throw new Refused("Publishing is offline.", 0);
+  });
+  if (!response.headers.get("content-type")?.includes("application/json")) throw new Refused("Publishing is offline.", 0);
   const result = await response.json();
-  if (!response.ok) throw Error(result.error);
+  if (!response.ok) throw new Refused(result.error, response.status, Number(response.headers.get("Retry-After")) || 0);
   announce();
   const origin = options.origin ?? (typeof location !== "undefined" ? location.origin : "https://telperion.test");
   return { id: String(result.id ?? ""), url: new URL(result.url, origin).href };

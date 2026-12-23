@@ -2,11 +2,12 @@ import { useCallback, useRef, useState } from "react";
 import type { GrowerParams } from "@telperion/render/params";
 import { details, provenance } from "../../../library/schema";
 import type { Fields } from "../publish";
+import { maker } from "../add-tree";
 import { guardedOverrides, type Citations } from "./tools";
 
 /** The specimen being fitted for publication: its names and its research.
  *  It lives beside the Fit timeline, shows in the AI Fit tab and fills the
- *  Publish to Library form. */
+ *  Add to library form. */
 export interface Draft {
   common_name: string;
   scientific_name: string;
@@ -101,8 +102,8 @@ export function missing(params: GrowerParams, draft: Draft, rows: Citations) {
 }
 
 export function useDraft() {
-  const [draft, show] = useState(EMPTY);
-  const latest = useRef(EMPTY);
+  const [draft, show] = useState<Draft>(() => ({ ...EMPTY, ...maker() }));
+  const latest = useRef(draft);
   const set = useCallback((next: Draft) => { latest.current = next; show(next); }, []);
   return { draft, set, current: () => latest.current };
 }

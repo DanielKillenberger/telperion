@@ -1,12 +1,15 @@
-/// <reference types="vite/client" />
-import { useEffect, useRef, useState, type FormEvent, type MutableRefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PRESETS, type TreePreset } from "telperion";
 import type { GrowerParams } from "@telperion/render/params";
-import { fields, type DraftState } from "./fit/draft";
+import { hydrate } from "../../library/hydrate";
+import { AddTree, reads, type Typed } from "./AddTree";
+import { maker, origin } from "./add-tree";
+import { Icon } from "./Dock";
+import { EMPTY, fields, type DraftState } from "./fit/draft";
 import { append, merge, newer, newest, OVERLAP_MS, retry, watch, type Card } from "./library-live";
-import { publish } from "./publish";
+import type { Fields } from "./publish";
 import type { ThumbnailCapture } from "./thumbnail";
-import { libraryTree } from "./trees";
+import { libraryTree, sourceTree } from "./trees";
 import { Portrait } from "./Portrait";
 import "./library.css";
 
@@ -22,7 +25,7 @@ function OfficialPortrait({ card, offline }: { card: Card; offline: boolean }) {
     const task = new AbortController();
     fetch("/api/trees/" + card.id, { signal: task.signal })
       .then(response => response.ok ? response.json() : Promise.reject())
-      .then(({ family_json }) => set({ ...family_json, id: card.id, name: card.common_name, note: "" }))
+      .then(({ family_json }) => set({ ...hydrate(family_json), id: card.id, name: card.common_name, note: "" }))
       .catch(() => set(undefined));
     return () => task.abort();
   }, [offline, card.id, card.common_name]);
@@ -30,7 +33,24 @@ function OfficialPortrait({ card, offline }: { card: Card; offline: boolean }) {
   return tree ? <Portrait tree={tree}/> : <span className="portrait" aria-hidden="true">···</span>;
 }
 
-function Browser({ select }: { select(params: GrowerParams, id?: string): void }) {
+/** The link to a tree just added, and the one button that copies it. */
+function Added({ url }: { url: string }) {
+  const [said, tell] = useState("");
+  return <div className="added" role="status">
+    <p><strong>Your tree is in the library.</strong>
+      <span>{said || "Send the link to a friend: it opens this tree."}</span></p>
+    <button className="accent" onClick={() => navigator.clipboard.writeText(url)
+      .then(() => tell("Link copied."), () => tell("Select the link and copy it."))}>Copy link</button>
+    {said.startsWith("Select") && <input aria-label="Link to your tree" readOnly value={url} onFocus={e => e.target.select()}/>}
+  </div>;
+}
+
+function Browser({ select, mine, make }: {
+  select(params: GrowerParams, id: string): void;
+  /** The tree this visit added, marked as new. */
+  mine?: string;
+  make(): void;
+}) {
   const [q, search] = useState("");
   const [tier, filter] = useState("");
   const [tag, choose] = useState("");
@@ -88,7 +108,7 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
     const { signal } = controller;
     const timer = setTimeout(async () => {
       try {
-        const response = await fetch("/api/trees?" + new URLSearchParams({ q, tag, tier, cursor }), { signal });
+        const response = await fetch("/api/trees?" + new URLSearchParams({ q, tag, tier, cursor, limit: "48" }), { signal });
         if (!response.ok) throw Error();
         const result = await response.json();
         if (signal.aborted) return;
@@ -120,155 +140,61 @@ function Browser({ select }: { select(params: GrowerParams, id?: string): void }
   }
   const tags = new Set([tag, ...cards.flatMap(c => c.tags)].filter(Boolean));
   const waiting = !offline && total === 0 && !q && !tag && !tier;
+  // The next page is asked for before the last cards come into view.
+  const end = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!more || fetching) return;
+    const ahead = new IntersectionObserver(([at]) => { if (at.isIntersecting) next(more); },
+      { root: end.current!.parentElement, rootMargin: "1200px" });
+    ahead.observe(end.current!);
+    return () => ahead.disconnect();
+  }, [more, fetching]);
   return <>
-    <div className="line find">
-      <input type="search" aria-label="Search trees" placeholder="Search species…" value={q}
+    <div className="find">
+      <input type="search" aria-label="Search trees" placeholder="Search trees…" value={q}
         onChange={e => { search(e.target.value); next(""); }}/>
-      {total !== null && !offline && <span className="count" role="status" aria-label="Species in the Library">
-        <b>{total}</b> species</span>}
+      <div className="tiers">{["", "official", "community"].map(t =>
+        <button key={t} aria-pressed={tier === t} onClick={() => { filter(t); next(""); choose(""); }}>
+          {t ? t[0].toUpperCase() + t.slice(1) : "All"}</button>)}</div>
+      {total !== null && !offline && <span className="count" role="status" aria-label="Trees in the library">
+        <b>{total}</b> {total === 1 ? "tree" : "trees"}</span>}
+      <button className="yours" onClick={make}>Add yours</button>
     </div>
-    <div className="line">{["", "official", "community"].map(t =>
-      <button key={t} aria-pressed={tier === t} onClick={() => { filter(t); next(""); choose(""); }}>
-        {t ? t[0].toUpperCase() + t.slice(1) : "All"}</button>)}</div>
-    <div className="line tags">{[...tags].map(t => <button key={t} aria-pressed={t === tag}
-      onClick={() => { choose(t === tag ? "" : t); next(""); }}>{t}</button>)}</div>
-    {offline && <p>Library offline · Only built-in trees are available.</p>}
-    {notice && <p role="status">{notice}</p>}
-    <div className="shelf">{cards.map(c => <button key={c.id} disabled={pending} onClick={() => open(c)}>
-      {c.thumb_key ? <img src={"/api/thumbs/" + c.thumb_key} alt="" loading="lazy" decoding="async"/> :
-        <OfficialPortrait card={c} offline={offline}/>}
-      <strong>{c.common_name}</strong>
-      {c.scientific_name && <span>{c.scientific_name}</span>}
-      <span>{c.tier === "official" ? "Official" : c.author}</span>
-    </button>)}</div>
-    {fetching && !cards.length && <p>Searching…</p>}
-    {!fetching && !cards.length && (waiting ? <div className="empty" role="status">
-      <strong>The Library is empty</strong>
-      <span>Ready and waiting. A species appears here the moment it is published.</span>
-    </div> : <p>No matching trees.</p>)}
-    {more && !fetching && <button onClick={() => next(more)}>Load more</button>}
+    <div className="hall">
+      {(tags.size > 1 || tag) && <div className="line tags">{[...tags].map(t => <button key={t} aria-pressed={t === tag}
+        onClick={() => { choose(t === tag ? "" : t); next(""); }}>{t}</button>)}</div>}
+      {offline && <p>Library offline · Only built-in trees are available.</p>}
+      {notice && <p role="status">{notice}</p>}
+      {waiting && !fetching && <p className="empty" role="status">
+        <strong>The library is empty</strong>
+        <span>The first tree in it could be yours.</span></p>}
+      {!fetching && !cards.length && !waiting && <p>No matching trees.</p>}
+      <div className="shelf">{cards.map(c => <button key={c.id} disabled={pending} className={c.id === mine ? "mine" : undefined} onClick={() => open(c)}>
+        {c.id === mine && <em>New</em>}
+        {c.thumb_key ? <img src={"/api/thumbs/" + c.thumb_key} alt="" loading="lazy" decoding="async"/> :
+          <OfficialPortrait card={c} offline={offline}/>}
+        <strong>{c.common_name}</strong>
+        {c.scientific_name && <span>{c.scientific_name}</span>}
+        <span>{c.tier === "official" ? "Official" : c.author}</span>
+      </button>)}
+        {(!fetching || !!cards.length) && !more && <button className="next" onClick={make}>
+          <Icon name="grow"/><strong>Yours is next</strong><span>Make a tree of your own</span></button>}
+      </div>
+      {fetching && !cards.length && <p>Searching…</p>}
+      {more && <button ref={end} disabled={fetching} onClick={() => next(more)}>Load more</button>}
+    </div>
   </>;
 }
 
-type Widget = { render(el: HTMLElement, options: object): string; remove(id: string): void };
-declare global { interface Window { turnstile?: Widget } }
-const sitekey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
-/** Whether publishing asks the person for Turnstile's human check. */
-export const humanCheck = !!sitekey;
-
-function Publish({ params, citations, draft, locked, lock, captureThumbnail }: {
-  params: GrowerParams; citations: Record<string, string>; draft: DraftState; locked: boolean; lock(pending: boolean): void;
-  captureThumbnail?: (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
-}) {
-  const filled = fields(draft.draft, citations);
-  const job = useRef<AbortController | null>(null);
-  useEffect(() => () => job.current?.abort(), []);
-  const panel = useRef<HTMLDivElement>(null);
-  const [token, verify] = useState("");
-  const [attempt, reset] = useState(0);
-  const [notice, tell] = useState("");
-  const [shared, share] = useState("");
-  // A tree an AI client publishes while this form is open ends the form too.
-  const [before] = useState(draft.draft.published);
-  const link = shared || (draft.draft.published !== before ? draft.draft.published?.url ?? "" : "");
-  const [pending, sending] = useState(false);
-  useEffect(() => {
-    if (!sitekey || link) return;
-    const script = document.createElement("script");
-    let id: string;
-    const mount = () => {
-      id = window.turnstile!.render(panel.current!, {
-        sitekey, callback: verify, "expired-callback": () => verify(""), size: "flexible",
-      });
-    };
-    if (window.turnstile) mount();
-    else {
-      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-      script.onload = mount;
-      script.onerror = () => tell("Cannot load Turnstile. Check your connection.");
-      document.head.append(script);
-    }
-    return () => {
-      script.onload = null;
-      script.remove();
-      if (id) window.turnstile?.remove(id);
-    };
-  }, [attempt, link]);
-
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    const task = job.current = new AbortController();
-    const data = new FormData(event.currentTarget);
-    const field = (key: string) => String(data.get(key) ?? "").trim();
-    sending(true);
-    lock(true);
-    try {
-      const published = await publish(params, {
-        ...filled, common_name: field("name"), scientific_name: field("species"), author: field("author"),
-        licence: field("licence"), tags: field("tags").split(",").map(t => t.trim()).filter(Boolean),
-        notes: field("notes"), sources: field("urls").split(/\s+/).filter(Boolean),
-      }, token, task.signal, {
-        drawing: () => tell("Drawing your portrait…"),
-        capture: captureThumbnail,
-      });
-      draft.set({ ...draft.current(), published });
-      share(published.url);
-      tell("");
-    } catch (error) {
-      tell((error as Error).message);
-      verify("");
-      reset(n => n + 1);
-    } finally { sending(false); lock(false); }
-  }
-  if (link) return <>
-    <p>Your tree is live.</p>
-    <input aria-label="Public link" readOnly value={link} onFocus={e => e.target.select()}/>
-    <button className="accent" onClick={() => navigator.clipboard.writeText(link)
-      .then(() => tell("Link copied."), () => tell("Select the link to copy it manually."))}>Copy link</button>
-    <p role="status">{notice}</p>
-  </>;
-  return <form onSubmit={send}>
-    <p>Anyone can open this tree and see your attribution. Studio generates the portrait automatically.</p>
-    <label>Common name<input name="name" required maxLength={80} defaultValue={filled.common_name || params.library?.name}/></label>
-    <label>Scientific name (optional)<input name="species" maxLength={120} defaultValue={filled.scientific_name}/></label>
-    <label>Tags (comma separated)<input name="tags" placeholder="oak, deciduous" defaultValue={filled.tags.join(", ")}/></label>
-    <label>Author handle<input name="author" required maxLength={64} defaultValue={filled.author}/></label>
-    <label>Licence<input name="licence" required maxLength={80} placeholder="e.g. CC BY 4.0" defaultValue={filled.licence}/></label>
-    <label>Research notes and attribution (optional)<textarea name="notes" maxLength={4096} defaultValue={filled.notes}/></label>
-    <label>Reference URLs (space separated)<input name="urls" placeholder="https://…" defaultValue={filled.sources.join(" ")}/></label>
-    {!!Object.keys(filled.citations).length && <p>Row citations: {Object.keys(filled.citations).join(", ")}</p>}
-    <div ref={panel}/>
-    {notice && <p role="status">{notice}</p>}
-    <button className="accent" disabled={pending || locked || !!sitekey && !token}>Publish to Library</button>
-  </form>;
-}
-
-/** `citations` are the sources the Fit timeline holds for the rows its
-    current step moved, published with the tree as its row citations. */
-/** `ask` counts an AI client's requests to open the filled Publish form;
-    `seen` is the last one answered, kept across this panel's remounts. */
-export function Library({ params, citations = {}, draft, ask, seen, captureThumbnail, select }: {
-  params: GrowerParams; citations?: Record<string, string>; draft?: DraftState;
-  ask?: number; seen?: MutableRefObject<number>;
-  captureThumbnail?: (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
-  select(params: GrowerParams, id?: string): void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [locked, lock] = useState(false);
+/** The library's part of the Trees tab: whose tree this is, and the way in.
+ *  `add` offers the form too, where the page's own button is out of sight. */
+export function LibraryCard({ params, open, add }: { params: GrowerParams; open(mode: LibraryMode): void; add: boolean }) {
   const info = params.library;
-  const [mode, set] = useState("");
-  const open = (mode: string) => { set(mode); if (!dialog.current!.open) dialog.current!.showModal(); };
-  useEffect(() => {
-    if (!seen || ask === undefined || ask <= seen.current) return;
-    seen.current = ask;
-    open("Publish to Library");
-  }, [ask, seen]);
   return <section className="panel-section" aria-label="Community Library">
     <div className="panel-section-head">
       <h2>Community Library</h2>
     </div>
-    <p className="section-note">Browse shared species or publish your current tree.</p>
+    <p className="section-note">Trees people made here. Add yours.</p>
     {info && <details className="source">
       <summary>{info.name} · {info.author} · {info.licence}</summary>
       {info.provenance.notes && <p>{info.provenance.notes}</p>}
@@ -276,14 +202,94 @@ export function Library({ params, citations = {}, draft, ask, seen, captureThumb
       {Object.entries(info.provenance.citations).map(([row, text]) => <p key={row}>{row} · {text}</p>)}
     </details>}
     <div className="line library-actions">
-      <button onClick={() => open("Community Library")}>Browse Library</button>
-      <button className="accent" onClick={() => open("Publish to Library")}>Publish to Library</button>
+      <button onClick={() => open("browse")}>Browse Library</button>
+      {add && <button className="accent" onClick={() => open("add")}>Add to library</button>}
     </div>
-    <dialog className="library" ref={dialog} aria-label={mode}
-      onCancel={event => { if (locked) event.preventDefault(); }} onClose={() => set("")}>
-      <div className="line"><h2>{mode}</h2><button disabled={locked} onClick={() => dialog.current!.close()}>Close</button></div>
-      {mode === "Community Library" && <Browser select={(p, id) => { dialog.current!.close(); select(p, id); }}/>}
-      {mode === "Publish to Library" && draft && <Publish key={ask} params={params} citations={citations} draft={draft} locked={locked} lock={lock} captureThumbnail={captureThumbnail}/>}
-    </dialog>
   </section>;
+}
+
+export type LibraryMode = "browse" | "add";
+
+/** What the form says of a tree nobody has changed yet. */
+function unchanged(params: GrowerParams) {
+  const { library } = params;
+  if (library) return `“${library.name}” by ${library.author} is in the library already. Change its shape and it becomes a tree of its own.`;
+  const name = sourceTree(params)?.name;
+  return name ? `This is our ${name} as it comes. Change its shape and it becomes yours.` : null;
+}
+
+/** The library over the Studio: its shelf, or the form that adds this tree to
+    it. `citations` are the sources the Fit timeline holds for the rows its
+    current step moved, published with the tree as its row citations. `ask`
+    counts an AI client's requests for the form, which starts it afresh. */
+export function LibraryDialog({ mode, open, close, params, citations, draft, ask, blend, plain, link, sculpt, captureThumbnail, select, keep }: {
+  mode: LibraryMode | null;
+  open(mode: LibraryMode): void;
+  close(): void;
+  params: GrowerParams;
+  citations: Record<string, string>;
+  draft: DraftState;
+  ask: number;
+  /** The species of the blend on the canvas. */
+  blend: string[] | null;
+  /** Whether the tree on the canvas is a built-in or a library tree as it came. */
+  plain: boolean;
+  /** The library address of the tree this one started from. */
+  link: string;
+  sculpt(): void;
+  captureThumbnail: (signal: AbortSignal, params: GrowerParams) => Promise<ThumbnailCapture>;
+  select(params: GrowerParams, id: string): void;
+  /** The tree on the canvas is the library's now, under this name. */
+  keep(params: GrowerParams, id: string): void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [locked, lock] = useState(false);
+  const [typed, type] = useState<Partial<Typed>>({});
+  const [added, setAdded] = useState("");
+  useEffect(() => {
+    const at = dialog.current!;
+    if (mode && !at.open) at.showModal();
+    if (!mode && at.open) at.close();
+    if (!mode) setAdded("");
+  }, [mode]);
+  // What an AI client or the AI Fit tab writes later wins over what stood here.
+  const given = draft.draft;
+  const before = useRef(given);
+  useEffect(() => {
+    const was = reads(fields(before.current, {})), is = reads(fields(given, {}));
+    before.current = given;
+    type(held => Object.fromEntries(Object.entries(held).filter(([at]) => was[at as keyof Typed] === is[at as keyof Typed])));
+  }, [given]);
+  // A tree an AI client adds while the form is open ends the form too.
+  const last = useRef(given.published?.id);
+  useEffect(() => {
+    const now = given.published;
+    if (now?.id === last.current) return;
+    last.current = now?.id;
+    if (now && mode === "add") { setAdded(now.url); open("browse"); }
+  }, [given.published, mode, open]);
+
+  const filled = fields(given, citations);
+  const from = origin(params, blend, link);
+  const known: Fields = { ...filled, scientific_name: filled.scientific_name || from.scientific_name,
+    tags: filled.tags.length ? filled.tags : from.tags, notes: filled.notes || from.notes,
+    sources: filled.sources.length ? filled.sources : from.sources };
+  const title = mode === "add" ? "Add your tree to the library" : "Community Library";
+  return <dialog className={mode === "browse" ? "library wide" : "library"} ref={dialog} aria-label={title}
+    onCancel={event => { if (locked) event.preventDefault(); }} onClose={close}>
+    <div className="line"><h2>{title}</h2><button disabled={locked} onClick={() => dialog.current!.close()}>Close</button></div>
+    {mode === "browse" && <>
+      {added && <Added url={added}/>}
+      <Browser mine={given.published?.id} select={(next, id) => { close(); select(next, id); }}
+        make={() => plain ? sculpt() : open("add")}/>
+    </>}
+    {mode === "add" && <AddTree key={ask} params={params} known={known} typed={typed} type={type}
+      plain={plain ? unchanged(params) : null} sculpt={sculpt}
+      lock={lock} capture={captureThumbnail} added={(published, { common_name, author, licence, notes, sources, citations }) => {
+        type({});
+        // The names belong to the tree that has them; the next one starts with only its maker.
+        draft.set({ ...EMPTY, ...maker(), published });
+        keep({ ...params, preset: structuredClone(params.family), library: { name: common_name, author, licence, provenance: { notes, sources, citations } } }, published.id);
+      }}/>}
+  </dialog>;
 }

@@ -1,0 +1,83 @@
+import { PRESETS } from "telperion";
+import type { GrowerParams } from "@telperion/render/params";
+import type { Draft } from "./fit/draft";
+import { Refused } from "./publish";
+import { sourceTree } from "./trees";
+
+/* What the Add to library form knows before anybody types, and what each
+   refusal asks the person to do next. */
+
+export const LICENCES: Record<string, string> = {
+  "CC BY 4.0": "Anyone may use your tree, even in things they sell, as long as they name you.",
+  "CC BY-SA 4.0": "Anyone may use your tree if they name you and share what they make from it the same way.",
+  "CC0 1.0": "Anyone may use your tree for anything, without naming you.",
+};
+export const LICENCE = "CC BY 4.0";
+
+/** Who published last on this device, and under which licence. */
+export type Maker = Pick<Draft, "author" | "licence">;
+const key = "telperion.maker.v1";
+
+export function maker(store: () => Storage = () => localStorage): Maker {
+  try {
+    const { author, licence } = JSON.parse(store().getItem(key) ?? "{}");
+    return { author: typeof author === "string" ? author : "", licence: typeof licence === "string" && licence || LICENCE };
+  } catch { return { author: "", licence: LICENCE }; }
+}
+
+export function remember({ author, licence }: Maker, store: () => Storage = () => localStorage) {
+  try { store().setItem(key, JSON.stringify({ author, licence })); } catch { /* A browser that keeps nothing asks again. */ }
+}
+
+/** What the tree on the canvas was made from, as the form's folded part starts with it. */
+export function origin(params: GrowerParams, blend: string[] | null, link: string): Pick<Draft, "scientific_name" | "tags" | "notes" | "sources"> {
+  if (blend) return { scientific_name: "", tags: ["blend"], notes: `Blended from ${blend.join(", ")}.`, sources: [] };
+  const { library } = params;
+  if (library) return { scientific_name: "", tags: [], notes: `Started from ${library.name} by ${library.author} (${library.licence}).`, sources: link ? [link] : [] };
+  const id = sourceTree(params)?.id, base = PRESETS.find(tree => tree.id === id);
+  if (!base) return { scientific_name: "", tags: [], notes: "", sources: [] };
+  // A real species' note is its scientific name, two words; a legend's is not.
+  return { scientific_name: /^[A-Z][a-z]+ (× )?[a-z]+$/.test(base.note) ? base.note : "", tags: [base.id], notes: `Started from ${base.name}.`, sources: [] };
+}
+
+export type Place = "name" | "author" | "licence" | "species" | "tags" | "notes" | "sources" | "human" | "send";
+export interface Trouble { at: Place; say: string }
+
+const PLACES: [RegExp, Place, string][] = [
+  [/^Invalid common name/, "name", "Give your tree a name, up to 80 characters."],
+  [/^Invalid author/, "author", "Write the name to show under your tree, up to 64 characters."],
+  [/^Invalid licence/, "licence", "Choose a licence."],
+  [/^Invalid scientific name/, "species", "Keep the scientific name under 120 characters."],
+  [/^Invalid tags/, "tags", "Use up to 12 tags of up to 32 characters, with commas between them."],
+  [/^Invalid notes/, "notes", "Keep the notes under 4,096 characters."],
+  [/^Invalid (sources|reference URL)/, "sources", "Each source is a web address that starts with https://, up to 12 of them with spaces between."],
+  [/^JSON exceeds/, "notes", "The notes and sources are too long to store together. Shorten them, then add the tree again."],
+  [/WebP/, "send", "The picture of this tree is too detailed to store. Give the tree fewer leaves or a younger age, then add it again."],
+  [/^Library storage limit/, "send", "The library is full for now. Keep your tree under Saved Looks on the Trees tab and try again another day."],
+  [/^Generator changed/, "send", "Studio has been updated since you opened it. Save your tree under Saved Looks on the Trees tab, reload the page, open it there and add it again."],
+  [/^capture-lod-frozen/, "send", "The view is frozen. Close this, press L or unfreeze it on the Scene tab, then add the tree."],
+  [/^capture-scene-mismatch/, "send", "The library shows a tree standing free, at its own age. Close this, clear the obstacles and cuts on the Scene tab, then add the tree."],
+  [/^studio-hidden/, "send", "Keep this tab in front while its picture is taken, then add the tree again."],
+  [/refused/, "send", "This tree could not be grown. Close this and change it back a little, then add it."],
+  [/^(capture-(busy|stale|blank|unavailable)|Wait for|Exit Two Trees|Another publication)/, "send", "Your tree is not ready for its picture yet. Wait until it stands still, then add it again."],
+];
+
+function wait(seconds: number) {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  if (minutes < 90) return minutes === 1 ? "in a minute" : `in ${minutes} minutes`;
+  return `in ${Math.ceil(minutes / 60)} hours`;
+}
+
+/** Where a refusal belongs on the form, and what to do about it. */
+export function trouble(error: unknown, online = navigator.onLine): Trouble {
+  const message = error instanceof Error ? error.message : String(error);
+  const status = error instanceof Refused ? error.status : null;
+  if (status === 429) return { at: "send", say: `You have added as many trees as the library takes from one place for now. Try again ${wait((error as Refused).retry)}.` };
+  if (status === 403) return { at: "human", say: "The human check did not go through. Do it once more, then add the tree again." };
+  const known = PLACES.find(([test]) => test.test(message));
+  if (known) return { at: known[1], say: known[2] };
+  if (status === 0 || !online || /^Cannot open tree/.test(message))
+    return { at: "send", say: "The connection was lost before the library answered. Check it, then add the tree again." };
+  if (status !== null && status >= 500) return { at: "send", say: "The library is not answering. Wait a minute, then add the tree again." };
+  return { at: "send", say: `Your tree was not added: ${message}. Try once more.` };
+}
