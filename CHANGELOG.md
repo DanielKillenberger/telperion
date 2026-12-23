@@ -10,6 +10,7 @@ Not yet released. This section lists #255 to #268. Other merges since 0.5.0 are 
 - **Determinate crown arrest (#258).** `/traits/form/crownArrest` (0 to 1, default 0) relaxes apical control near the tree's release height, stops the leader and spreads the summit into radiating codominant boughs. The crown ceiling flattens into the umbrella and tabular forms of baobab, umbrella acacia and stone pine. At 0 the row is dormant.
 - **Amphora storage profile (#263).** Annual storage allocation under `storageParenchyma` and `storageFocus` builds a broad lower bole that narrows below the primary arms, and keeps the mechanical taper of every living fork.
 - **Bough knuckles and dieback tufts (#265).** Old boughs lose terminal vigour locally, turn at blunt knuckles and release clusters of fine subterminal shoots through the same annual bud competition. With zero storage, all 12 shipped presets keep their bytes.
+- **Round needles with two columns (#320).** A Scots pine needle folded flat onto itself: it had no thickness edge-on and its shade jumped along its length. It is now an open half shaft, two sides and a keel. The other 11 presets keep their bytes.
 
 ### Materials and surface
 

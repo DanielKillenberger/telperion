@@ -30,7 +30,7 @@ Evidence: `.flow/evidence/round-needles-stay-open-at-two-columns/RESULT.md`.
 ## Boundaries
 
 - No species branch, no patch in `packages/three`, the GLB export or the Unreal plugin. Leaf outlines there belong to `leaves-keep-their-outline-in-three-js-and-in-exported-models`.
-- Known remainder: at the finest level 206 small triangles of the pine's shoot lay on another one before this change, where the peg, the rachis and the leaflets' stalks meet. They are caps inside a joint, not needle faces. They stay; the count after the change is in RESULT.md.
+- Known remainder: about 212 small triangles of the pine's finest shoot lay on another one before this change and 216 do after it, where the peg, the rachis and the leaflets' stalks meet. They are caps inside a joint, not needle faces. They stay as they are.
 
 ## Decision Context
 
