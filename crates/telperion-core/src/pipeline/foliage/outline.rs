@@ -115,6 +115,18 @@ pub(super) fn roll(p: &ElementParams) -> f64 {
     p.margin_roll * (1. - 4. * p.section_roundness).max(0.) * (1. - p.scale_appress)
 }
 
+/// How far a section's edges run on past the seam where a closed one's meet,
+/// as a share of the half loop: 0 to 0.5. Two columns are three points, too
+/// few to close a loop; rolled shut they are one sheet laid back on itself.
+/// From half round they open by degree. 0 for every other section.
+pub(in crate::pipeline) fn past_seam(columns: usize, roundness: f64) -> f64 {
+    if columns == 2 && roundness > 0.5 {
+        roundness - 0.5
+    } else {
+        0.
+    }
+}
+
 /// One vertex of the transverse section, as (x, z) in metres, at `u` across
 /// the section from -1 to 1 with `half` the local half-width.
 ///
@@ -127,10 +139,9 @@ pub(super) fn roll(p: &ElementParams) -> f64 {
 /// seam, which is the strip's own direction at either edge, so the wound face
 /// points outward all the way round and forward at roundness 0.
 ///
-/// Two columns are three points, too few to close a loop: rolled shut they
-/// are one sheet laid back on itself. From half round their edges run on past
-/// the seam, by degree, until at 1 they are the shaft's two sides with its
-/// keel between them, an open half shaft facing forward as the blade does.
+/// Two columns run on past the seam (`past_seam`), until at 1 they are the
+/// shaft's two sides with its keel between them, an open half shaft facing
+/// forward as the blade does.
 pub(super) fn section(p: &ElementParams, half: f64, u: f64) -> (f64, f64) {
     let s = p.scale_appress;
     // Bend the outer half into a circular arc tangent to the inner blade.
@@ -164,12 +175,8 @@ pub(super) fn section(p: &ElementParams, half: f64, u: f64) -> (f64, f64) {
         let keel_z = half * (0.24 * (1.0 - u * u) - 0.08 * u * u);
         (u * half, (1.0 - s) * (p.cup * half * u * u) + s * keel_z)
     };
-    let past_seam = if p.cross_segments == 2 && p.section_roundness > 0.5 {
-        p.section_roundness - 0.5
-    } else {
-        0.
-    };
-    let (sin, cos) = (-FRAC_PI_2 - PI * u * (1. + past_seam)).sin_cos_fixed();
+    let past = past_seam(p.cross_segments as usize, p.section_roundness);
+    let (sin, cos) = (-FRAC_PI_2 - PI * u * (1. + past)).sin_cos_fixed();
     // The four-sided section is the unit ball of |x| + |z|, sampled by angle.
     let diamond = half / (sin.abs() + cos.abs());
     let round = if s == 0.0 {

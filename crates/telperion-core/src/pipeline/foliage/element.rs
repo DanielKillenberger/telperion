@@ -148,7 +148,8 @@ crate::catalogue::rows! {
             applies: "`card`, needle or zero `serrationDepth`",
             dial: bounded("leaf_serration_count", "teeth along one margin, dormant at zero", [4.0, 12.0]),
         },
-        /// Flat blade at 0, four-sided shaft at 1.
+        /// Flat blade at 0, four-sided shaft at 1, or its open lower half on a
+        /// blade of two columns.
         pub section_roundness: f64 = "sectionRoundness" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Draw] {
             wire: 73,
@@ -156,7 +157,7 @@ crate::catalogue::rows! {
             note: "Refused above zero on a card; 0.5 or more marks the unit a needle; the \
                 renderer shades by it.",
             dial: bounded("leaf_section_roundness", "the blade's section, flat at nought and a \
-                four-sided needle at one", [0.15, 0.3]),
+                needle at one", [0.15, 0.3]),
         },
         /// Morphs a free blade or needle into a broad-based, keeled,
         /// forward-appressed imbricate conifer scale or awl (0 dormant, 0.5

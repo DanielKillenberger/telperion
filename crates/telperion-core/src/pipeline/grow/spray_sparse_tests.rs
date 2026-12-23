@@ -147,6 +147,13 @@ fn shaped(preset: Preset, appress: f64, flatten: f64) -> Element {
     grown(f)
 }
 
+/// The spruce's shoot with its four-columned needle rolled half way to closed.
+fn half_round() -> Element {
+    let mut f = Preset::NorwaySpruce.parameters();
+    f.element.section_roundness = 0.75;
+    grown(f)
+}
+
 /// Pressed and flattened shoots gain the level only where spikes keep their
 /// surface; where they cannot, the ladder is the four levels it was.
 #[test]
@@ -240,8 +247,9 @@ fn drawn(e: &Element, whole: bool) -> u64 {
 /// two shoots that gain it, and the whole element of every broadleaf, of two
 /// shoots refused it and of four flat blades drawn as shoots, are the bytes
 /// they were. A change meant to move a leaf records its row again: the two
-/// pines' are of the needle that stays open at two columns.
-const BEFORE: [(&str, u64); 18] = [
+/// pines' are of the needle that stays open at two columns. The half-round
+/// spruce, sparse level and all, was recorded on the commit before that one.
+const BEFORE: [(&str, u64); 19] = [
     ("ordinary", 0x24fa_4d52_e68a_a84f),
     ("oregon-white-oak", 0xbbed_a792_6b32_cdc4),
     ("norway-spruce", 0x4e8f_7b75_24ef_41fd),
@@ -256,6 +264,7 @@ const BEFORE: [(&str, u64); 18] = [
     ("laurelin", 0xc270_0853_f001_7d9c),
     ("spruce of pressed scales", 0x5f06_3059_0a9c_3ea9),
     ("pine flattened to a comb", 0x336b_c4ea_4b6c_0c4b),
+    ("half-round spruce of four columns", 0xa9c8_a33f_2b3c_a3e7),
     ("card", 0x7910_f037_0ebd_ab0c),
     ("compound card", 0x81bf_14ae_548d_b641),
     ("blade", 0x7a3e_21e4_c72e_cdea),
@@ -273,6 +282,7 @@ fn the_sparse_level_moves_nothing_else_a_tree_draws() {
             "pine flattened to a comb",
             shaped(Preset::ScotsPine, 0.0, 1.0),
         ),
+        ("half-round spruce of four columns", half_round()),
         ("card", broad(true, 1.0)),
         ("compound card", broad(true, 7.0)),
         ("blade", broad(false, 1.0)),

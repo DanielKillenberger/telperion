@@ -1,6 +1,6 @@
 # Round needles stay open at two columns: result
 
-23 Dec 2026, RTX 3080. Base is `e18faa257`, the fix is `0146a91c6`.
+23 Dec 2026, RTX 3080. Base is `e18faa257`, the fix is `0146a91c6`; the review's later commit leaves the pine's bytes as they were here.
 
 ## The defect
 
@@ -31,7 +31,7 @@ Difference between neighbouring levels forced on the whole crown (RMSE of the 15
 | middle / sparse, 41 m | 0.0116 | 0.0119 |
 | sparse / far card, 60 m | 0.0071 | 0.0073 |
 
-The hand-over to the two farthest levels runs from about 32 to 50 m at this lens and picture height. The sparse level is sized from the needles' surface; an open needle has less of it, so its lid is counted in (`closed_over_open`). Without that, the crown's top outline fell to 0.76 of the full shoot; with it, side, 45° and top are 1.17, 1.08 and 0.94.
+The hand-over to the two farthest levels runs from about 32 to 50 m at this lens and picture height. The sparse level is sized from the needles' surface; an open needle has less of it, so its lid is counted in (`closed_over_open`, 1 for every section that is not open). Without that, the crown's top outline fell to 0.76 of the full shoot; with it, side, 45° and top are 1.17, 1.08 and 0.94.
 
 ## Cost (R5)
 

@@ -17,7 +17,7 @@
 use super::spray::{append_transformed_aniso, room, stands_on_peg};
 use super::spray_sparse::{sparse_shoot, SPARSE};
 use crate::math::Vec3;
-use crate::pipeline::foliage::{Element, Level};
+use crate::pipeline::foliage::{outline::past_seam, Element, Level};
 use crate::Result;
 
 /// The far level's three quads: their vertices and their indices.
@@ -92,9 +92,16 @@ pub(super) fn slice_area(positions: &[Vec3], indices: &[u32]) -> f64 {
 
 /// A needle's surface with its section closed over that surface as built. A
 /// spike is closed, and an open half shaft hides as much sky with less
-/// surface, by the face between its two edges. 1 where the edges meet.
+/// surface, by the face between its two edges. That face counts by how far
+/// open the section is, so 1 on every needle that is not.
 pub(super) fn closed_over_open(base: &Element) -> f64 {
     let Some(a) = &base.anatomy else { return 1. };
+    // The first section and the last may be one point.
+    let across = a.sections.iter().map(|s| s.len()).max();
+    let open = 2. * past_seam(across.map_or(0, |n| n - 1), base.section_roundness);
+    if open == 0. {
+        return 1.;
+    }
     let blade = slice_area(&base.positions, &base.indices[a.indices.clone()]);
     let edges = |s: &std::ops::Range<usize>| {
         let (left, right) = (base.positions[s.start], base.positions[s.end - 1]);
@@ -108,7 +115,7 @@ pub(super) fn closed_over_open(base: &Element) -> f64 {
             0.5 * (from + to) * (q - p).length()
         })
         .sum();
-    1. + lid / blade
+    1. + open * lid / blade
 }
 
 /// Compact deterministic orthographic silhouette area (m²) projected onto the

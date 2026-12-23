@@ -16,7 +16,7 @@ pub(crate) mod fascicle;
 mod leaflet;
 mod levels;
 mod organs;
-mod outline;
+pub(super) mod outline;
 pub(crate) mod packed;
 pub(crate) mod pinna;
 #[cfg(feature = "geometry")]
