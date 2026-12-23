@@ -45,6 +45,22 @@ Measured on 23 Dec 2026 on branch `species/two-hundred` (f23581fad, on the owner
 - R7 runs on the desktop by the host's arrangement, from the pushed branch (host).
 - 50 ms is the host's choice: about 20 pictures a second on a strong laptop. The owner may move it.
 
+## Friction
+
+Each entry of the build's FRICTION.md and what became of it. The proposals are the host's to spec.
+
+- **First probe measured the default beech.** Proposed: a "first picture drawn" mark in the page.
+- **`families.tar.gz` lacks species 136.** Belongs to `the-library-opens-with-over-two-hundred-species`: add its file. 136 was not measured here.
+- **No pass timing in the page.** `hook.js` is kept with the evidence. Proposed: a debug readout.
+- **Two-minute commands, git over SSH.** The session's own setup; no repository change.
+- **Two sessions on one card.** Answered by the one queue (#334), which says who holds it.
+- **The browser module's size ceiling was found late.** Fixed here by one shared ranking. Little room is left under 1,400,000 bytes.
+- **The before build was made three times.** Master moved; no change proposed.
+- **The named reviewer was not on the account.** The host chose `gpt-6-astra`. A fault of the target list, outside this repository.
+- **The colour measure needed a control.** Fixed: the plant stands before black ground.
+- **A reversed blade passed five review rounds.** Fixed: a winding test, and a plant dark above and pale beneath.
+- **A shader Chrome refuses and the native tests accept.** The shader is fixed. Proposed: a test that compiles every shipped shader with Chrome's rule for derivatives.
+
 ## Open Questions
 
 - None.
