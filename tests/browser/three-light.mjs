@@ -6,7 +6,8 @@ import { pathToFileURL } from 'node:url';
  * What no Node test can say of packages/three/light.ts: that the shared
  * maths compiles inside Three.js's stock shader beside every kind of light,
  * fog and shadow, and that a tree merged into one mesh is lit as the tree
- * it was merged from. WebGL 2 on any adapter is enough, as for
+ * it was merged from, and that the tree keeps its colour far away, also with
+ * fewer and larger leaves. WebGL 2 on any adapter is enough, as for
  * three-motion.mjs. The page half is three-light.page.mjs. */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
@@ -34,6 +35,8 @@ try {
     [!(result.crown.covered > 1000), 'the tree drew nothing'],
     [!(result.crown.mean > 5), `the crown's light changes the tree by ${result.crown.mean} of 255`],
     [!(result.merged.mean < 1), `the merged tree is ${result.merged.mean} of 255 off the tree it was merged from`],
+    ...['far', 'step'].map(view => [!result.colours[view].every((c, i) => Math.abs(c / result.colours.near[i] - 1) < 0.08),
+      `the tree's mean colour near and at the ${view} view: ${result.colours.near} and ${result.colours[view]}`]),
   ].filter(([failed]) => failed).map(([, message]) => message);
   if (faults.length) throw Error(faults.join('\n'));
 } finally { await browser.close(); }

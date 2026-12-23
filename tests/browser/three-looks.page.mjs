@@ -10,7 +10,7 @@ import { buildThreeTree } from '../../packages/three/three.ts';
  * its sky's radiance (`common.wgsl`, sky_radiance) as the environment, its
  * ground, its exposure under AgX. The tree alone differs from the Studio's. */
 const SUN = [3.064, 2.854, 2.374], ZENITH = [0.11, 0.22, 0.56], HORIZON = [0.6, 0.7, 0.84], GROUND = [0.111, 0.1275, 0.0675];
-const GLOW = 0.6, EXPOSURE = 0.86, SIDE = 1200;
+const GLOW = 0.6, EXPOSURE = 0.86;
 const towards = (azimuth, elevation) => {
   const a = azimuth * Math.PI / 180, e = elevation * Math.PI / 180;
   return new Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a));
@@ -53,10 +53,10 @@ function around(width, lit) {
 }
 
 let engine, renderer, scene, tree, held, tsl;
-async function stage(gpu, tone) {
+async function stage(gpu, tone, size) {
   renderer = gpu ? new (await import('three/webgpu')).WebGPURenderer({ antialias: true }) : new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   if (gpu) { await renderer.init(); tsl = await import('three/tsl'); }
-  renderer.setSize(SIDE, SIDE);
+  renderer.setSize(...size);
   Object.assign(renderer, { toneMapping: tone ? CustomToneMapping : AgXToneMapping, toneMappingExposure: EXPOSURE });
   if (tone) ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', tone);
   renderer.shadowMap.enabled = true;
@@ -96,10 +96,10 @@ function plant(id, options) {
   held = id;
 }
 
-export async function draw({ gpu, id, camera: pose, frames, options, tone }) {
-  if (!renderer) await stage(gpu, tone);
+export async function draw({ gpu, id, camera: pose, frames, options, tone, size = [1200, 1200] }) {
+  if (!renderer) await stage(gpu, tone, size);
   if (held !== id) plant(id, options);
-  const camera = new PerspectiveCamera(pose.fov, 1, 0.05, 1200);
+  const camera = new PerspectiveCamera(pose.fov, size[0] / size[1], 0.05, 1200);
   camera.position.set(...pose.position);
   camera.lookAt(...pose.target);
   const once = async () => { await (gpu ? renderer.renderAsync(scene, camera) : renderer.render(scene, camera)); };
@@ -114,13 +114,13 @@ export async function draw({ gpu, id, camera: pose, frames, options, tone }) {
     await new Promise(done => renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(done), { once: true }));
     await once(); await once(); await settle();
   }
-  let ms = null;
+  let ms = null, cpu = null;
   if (frames) {
     renderer.shadowMap.autoUpdate = false;
-    const times = [];
-    for (let i = 0; i < frames; i++) { const from = performance.now(); await once(); await settle(); times.push(performance.now() - from); }
+    const times = [], asked = [];
+    for (let i = 0; i < frames; i++) { const from = performance.now(); await once(); asked.push(performance.now() - from); await settle(); times.push(performance.now() - from); }
     renderer.shadowMap.autoUpdate = true;
-    ms = times.sort((a, b) => a - b)[frames >> 1];
+    [ms, cpu] = [times, asked].map(taken => taken.sort((a, b) => a - b)[frames >> 1]);
   }
   const picture = await new Promise(done => {
     if (gpu) { renderer.renderAsync(scene, camera).then(() => renderer.domElement.toBlob(done)); } else renderer.domElement.toBlob(done);
@@ -129,5 +129,5 @@ export async function draw({ gpu, id, camera: pose, frames, options, tone }) {
   let text = '';
   for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
   if (!gpu && !renderer.info.render.calls) throw new Error('nothing was drawn');
-  return { ms, png: btoa(text), info: { ...renderer.info.render } };
+  return { ms, cpu, png: btoa(text), info: { ...renderer.info.render } };
 }

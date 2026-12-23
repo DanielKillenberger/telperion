@@ -14,6 +14,8 @@ import { createServer } from 'vite';
  *
  * A tone.glsl holding a `CustomToneMapping` replaces AgX under WebGL, to tell
  * the material's share of a difference from the tone curve's.
+ * PHONE=<slowdown> draws at a phone's 1170 by 2532 pixels on a processor slowed
+ * that many times; the graphics card stays as fast as it is.
  * cameras.json: { tree: { shot: { position, target, fov } } } */
 const [cameras, out, api = 'webgl', only, toneFile] = process.argv.slice(2);
 const root = new URL('../../', import.meta.url), wanted = only && only !== 'all' ? only.split(',') : null;
@@ -24,7 +26,7 @@ const server = await createServer({ configFile: false, root: fileURLToPath(root)
 await server.listen();
 const url = `http://127.0.0.1:${server.httpServer.address().port}`;
 const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--no-sandbox', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--disable-vulkan-surface', '--ignore-gpu-blocklist'] });
-const timings = {};
+const timings = {}, phone = Number(process.env.PHONE);
 try {
   await mkdir(out, { recursive: true });
   for (const [tree, shots] of Object.entries(JSON.parse(await readFile(cameras, 'utf8')))) {
@@ -35,12 +37,13 @@ try {
     page.on('console', m => { if (['error', 'warning'].includes(m.type())) console.log(`${tree}: ${m.text().slice(0, 600)}`); });
     page.on('pageerror', e => console.log(`${tree}: ${e}`));
     await page.route(url + '/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0"></body>' }));
+    if (phone) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: phone });
     await page.goto(url + '/');
     for (const [shot, camera] of taken) {
-      const drawn = await page.evaluate(async ask => (await import('/tests/browser/three-looks.page.mjs')).draw(ask), { gpu: api === 'webgpu', id: tree, camera, frames: 15, tone });
+      const drawn = await page.evaluate(async ask => (await import('/tests/browser/three-looks.page.mjs')).draw(ask), { gpu: api === 'webgpu', id: tree, camera, frames: 15, tone, size: phone ? [1170, 2532] : undefined });
       await writeFile(`${out}/${tree}-${shot}.png`, Buffer.from(drawn.png, 'base64'));
       (timings[tree] ??= {})[shot] = drawn.ms;
-      console.log(tree, shot, `${drawn.ms?.toFixed(2)} ms`, JSON.stringify(drawn.info));
+      console.log(tree, shot, `${drawn.ms?.toFixed(2)} ms, ${drawn.cpu?.toFixed(2)} of it asking`, JSON.stringify(drawn.info));
     }
     await page.close();
   }

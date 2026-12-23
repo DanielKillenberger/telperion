@@ -1,6 +1,6 @@
 import {
-  AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight, Fog, HemisphereLight, InstancedMesh, LightProbe, Matrix3, Matrix4,
-  Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, SpotLight, Vector3, WebGLRenderer,
+  AmbientLight, BufferAttribute, BufferGeometry, Color, DataUtils, DirectionalLight, Fog, HalfFloatType, HemisphereLight, InstancedMesh, LightProbe,
+  Matrix3, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, SpotLight, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { OREGON_WHITE_OAK, TreeEngine } from 'telperion';
 import { buildThreeTree } from '../../packages/three/three.ts';
@@ -8,7 +8,8 @@ import { lightTree } from '../../packages/three/light.ts';
 
 /* The page half of three-light.mjs: one young oak under a scene's own sun,
  * sky, fog and shadows, drawn as it is built, with the crown's light off,
- * and merged into one mesh on one material. */
+ * and merged into one mesh on one material. Then its mean colour near and
+ * far, whole and with a quarter of its leaves at twice their size. */
 const SIDE = 384, ROUGHNESS = 0.8;
 const family = { ...structuredClone(OREGON_WHITE_OAK), age: 12 };
 
@@ -59,6 +60,36 @@ function stage(tree) {
   return scene;
 }
 
+/** `tree` keeping one leaf in four, each at twice its size: the same leaf area. */
+export function thinned(tree) {
+  const at = new Matrix4(), own = new Color(), twice = new Matrix4().makeScale(2, 2, 2);
+  for (const mesh of tree.children.filter(part => part instanceof InstancedMesh)) {
+    const { aShade } = mesh.geometry.attributes, count = mesh.count >> 2;
+    for (let i = 0; i < count; i++) {
+      mesh.getMatrixAt(4 * i, at);
+      mesh.setMatrixAt(i, at.multiply(twice));
+      mesh.getColorAt(4 * i, own);
+      mesh.setColorAt(i, own);
+      aShade.setXY(i, aShade.getX(4 * i), aShade.getY(4 * i));
+    }
+    mesh.count = count;
+  }
+  return tree;
+}
+
+/** The mean linear colour of what covers the picture, before any tone curve. */
+export function mean(renderer, scene, camera) {
+  const target = new WebGLRenderTarget(SIDE, SIDE, { type: HalfFloatType, samples: 4 }), texels = new Uint16Array(4 * SIDE * SIDE), sum = [0, 0, 0, 0];
+  renderer.setRenderTarget(target);
+  renderer.setClearColor(0, 0);
+  renderer.render(scene, camera);
+  renderer.readRenderTargetPixels(target, 0, 0, SIDE, SIDE, texels);
+  renderer.setRenderTarget(null);
+  target.dispose();
+  texels.forEach((half, i) => { sum[i % 4] += DataUtils.fromHalfFloat(half); });
+  return sum.slice(0, 3).map(c => c / sum[3]);
+}
+
 export async function run() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIDE;
@@ -97,5 +128,13 @@ export async function run() {
     }
     return { mean: sum / Math.max(covered, 1), covered };
   };
-  return { errors, crown: apart(frames.lit, frames.plain), merged: apart(frames.lit, frames.merged) };
+  const from = (object, times) => {
+    const scene = stage(object), away = camera.clone();
+    scene.fog = null;
+    scene.remove(scene.children.find(part => part.geometry instanceof PlaneGeometry));
+    away.position.sub(new Vector3(0, 2.8, 0)).multiplyScalar(times).add(new Vector3(0, 2.8, 0));
+    return mean(renderer, scene, away);
+  };
+  const colours = { near: from(tree, 1), far: from(tree, 8), step: from(thinned(built()), 8) };
+  return { errors, colours, crown: apart(frames.lit, frames.plain), merged: apart(frames.lit, frames.merged) };
 }
