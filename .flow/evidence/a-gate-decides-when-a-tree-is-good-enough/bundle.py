@@ -53,7 +53,9 @@ def sheet(pack, item, name, measured=None):
             ends = [k for k in ("low", "high") if f.get(k) and supported(f[k], f["quote"])]
             if ends:
                 out.append(f"- {NAMES.get(f['what'], f['what'])}: {size(f, ends)} ({f.get('context', '')})")
-    out += ["", "How to recognise it:"] + [f"- {d}" for d in pack["diagnostic"]]
+    if not pack["facts"]:
+        out = out[:3]
+    out += ["", "How to recognise it:"] * bool(pack["diagnostic"]) + [f"- {d}" for d in pack["diagnostic"]]
     if pack.get("conflicts"):
         out += ["", f"Where sources disagree: {pack['conflicts']}"]
     if measured:
@@ -95,15 +97,17 @@ def main():
     items, drawn, arm, out = json.load(open(args[0])), args[1], args[2], args[3]
     only = opt("--only", "")
     items = [i for i in items if not only or i["item"] in only.split(",")]
-    rng = random.Random(f"{arm.replace('nophotos', 'informed').replace('noclose', 'informed').replace('nonumbers', 'informed').replace('oneword', 'informed')}-{opt('--seed', '1')}")
+    rng = random.Random(f"{arm.replace('nophotos', 'informed').replace('nopack', 'informed').replace('noclose', 'informed').replace('nonumbers', 'informed').replace('oneword', 'informed')}-{opt('--seed', '1')}")
     brief = open(f"{HERE}/briefs/{arm.split('-')[0] if arm.split('-')[0] in ('oneword', 'blind', 'unified') else 'informed'}.md").read()
-    if arm == "nophotos":
+    if arm in ("nophotos", "nopack"):
         brief = "\n".join(l for l in brief.split("\n") if not l.startswith("- `photos.jpg`")).replace("four pictures", "three pictures").replace("whole, close, card, photos", "whole, close, card").replace("K4 T9 B2 R7", "K4 T9 B2")
+    if arm == "nopack":
+        brief = brief.replace(", what published sources say about the species, and what was measured", ", and what was measured").replace("The photographs and facts were collected by an assistant. Allow for a clipped, crowded or young plant in a photograph. If a photograph or a fact contradicts what you know of the species and the verdict hangs on it, say `unsure` and name the conflict.", "Judge by what you know of the species.")
     if arm == "noclose":
         brief = "\n".join(l for l in brief.split("\n") if not l.startswith("- `close.jpg`")).replace("four pictures", "three pictures").replace("whole, close, card, photos", "whole, card, photos").replace("K4 T9 B2 R7", "K4 T9 B2")
     if arm == "nonumbers":
         brief = brief.replace(", and what was measured on the three drawn specimens", "").replace("shown at, what", "shown at, and what")
-    shown = {"blind": ["whole", "close"], "nophotos": ["whole", "close", "card"], "noclose": ["whole", "card", "photos"]}.get(arm.split("-")[0], ["whole", "close", "card", "photos"])
+    shown = {"blind": ["whole", "close"], "nophotos": ["whole", "close", "card"], "nopack": ["whole", "close", "card"], "noclose": ["whole", "card", "photos"]}.get(arm.split("-")[0], ["whole", "close", "card", "photos"])
     names = [f"{a}{b}{c}{d}" for a in "bdfgklmnprst" for b in "aeiou" for c in "bdgklmnprstvz" for d in "aeiou"]
     rng2 = random.Random(f"names-{out}-{opt('--seed', '1')}")
     rng2.shuffle(names)
@@ -134,6 +138,8 @@ def main():
                     os.remove(source)
             if not arm.startswith("blind"):
                 measured = json.load(open(f"{drawn}/{i['item']}/numbers.json")) if arm not in ("nonumbers", "oneword") else None
+                if arm == "nopack":
+                    pack = pack | {"facts": [], "diagnostic": [], "conflicts": ""}
                 open(folder + "/sheet.txt", "w").write(imaginary(i, name, pack, measured) if "brief" in i else sheet(pack, i, name, measured))
             held[name] = {"item": i["item"], "marks": marks, "batch": b}
             order.append(name)
