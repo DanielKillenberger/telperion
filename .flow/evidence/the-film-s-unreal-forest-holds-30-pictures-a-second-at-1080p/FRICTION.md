@@ -35,3 +35,26 @@ that ask later are let in first. My own wait loop hid the queue's messages, so I
 
 What would remove it: `telperion-heavy` letting jobs in by age, so that small ones cannot pass a large
 one for ever.
+
+## 2026-12-23 13:55, two plugin check runs cut off unseen (R3)
+
+I had lowered every Unreal run to 10 GB so it would start sooner. The Years check needs more, was
+killed at the cap twice near its end, and my script printed only the passes up to there. Cost: two
+runs of 6 minutes, and one wrong count in a commit message that was not pushed yet. The script asks for
+13 GB now and says so when a run did not end.
+
+What would remove it: nothing in the repository. My own script threw the exit code away.
+
+## 2026-12-23 14:21, the Blossoms check held the card for 21 minutes
+
+It compared the vertices of 66,650 flowers with every other one in reach: 11 minutes for its first of
+five questions, on one thread, while four builders waited for the card. The host stopped it. The
+script also passed the lock on to services that outlive the editor.
+
+What would remove it: done in this change. The audit asks whether each stalk reaches the wood, the
+script ends a run after 10 minutes, and the lock stays with it.
+
+## 2026-12-23 14:38, a test that hangs on the new driver held the card for 11 minutes
+
+I reran five failed picture tests on the card without a time limit, and `concurrent_request` never ends
+on driver 620.85.02. Every card job of mine has a limit of 10 minutes now.

@@ -10,9 +10,13 @@ Every cherry flower carried the reach of the smallest bud's stalk: a bounding ra
 flower of 2.4 cm. The renderer picks the detail step from that size, so all 68,780 flowers were
 always drawn with 698 triangles.
 
-- A flower's bounds now follow its own stalk (box radius 12.6 cm).
+- The bounds still hold every stalk, but only as far as the farthest one really reaches: 5 cm for the
+  cherry (box radius 12.6 cm).
+- The detail step no longer follows the bounds. It is taken as if every flower were open, so one tiny
+  bud cannot hold a whole crown at the finest step. In Telperion and Laurelin most flowers are small buds
+  on stalks of 10 to 12 cm, and the bounds must reach 5.5 m to hold those.
 - Each coarser step is grown to the finest step's mean silhouette. The 26-triangle step covered 77 %
-  of it before.
+  of it before. How far that carries a petal counts towards the distance the step begins at.
 
 One frame held still, "before" being the same build with the finest step forced:
 

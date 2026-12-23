@@ -218,15 +218,16 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
     {
         YearBuilds[i]->Take();
     }
+    // A newest year that failed leaves the session at the one before it, which is then the year to show.
+    const bool bLost = Count > 1 && !Build->bBuilt;
+    const bool bFast = YearBuilds[bLost ? Count - 2 : Count - 1]->Request.bFastGrowthStep;
     YearBuilds.RemoveAt(0, Count);
-    const bool bFast = Build->Request.bFastGrowthStep;
     if (YearBuilds.IsEmpty())
     {
         Session = MoveTemp(Build->Session);
         PlaceHeldObstacles(Session);
         const FTelperionYearRequest Now = YearRequest(0, bFast);
-        // A newest year that failed leaves the session at the one before it, which is skipped here unshown.
-        if (Build->bBuilt ? !Now.Fits(Build->Request) : Count > 1)
+        if (bLost || (Build->bBuilt && !Now.Fits(Build->Request)))
         {
             Build->Year = FTelperionYear();
             Build->bBuilt = Build->Year.Build(Session.Get(), Now);

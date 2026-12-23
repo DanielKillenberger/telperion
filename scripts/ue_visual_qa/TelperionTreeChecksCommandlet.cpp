@@ -132,11 +132,12 @@ namespace
         const UTelperionTreeComponent* Tree = Stage.Plant(Specimen);
         // The petals alone hang loose, as they were drawn before the stalks: the audit can fail. (Phase 0 of the
         // launch film counted fewer: it worked in metres, where the engine calls a twig's triangles degenerate.)
-        const FTelperionBlossomCount Petals = AuditBlossoms(*Tree, 0, false, 0.4f);
+        const UStaticMesh* Flower = Tree->GetFlowerInstancesComponent()->GetStaticMesh();
+        const int32 Levels = Flower ? Flower->GetNumLODs() : 0;
+        const FTelperionBlossomCount Petals = AuditBlossoms(*Tree, FMath::Max(Levels - 1, 0), false, 0.4f);
         Stage.Check(Petals.Loose > 0, FString::Printf(TEXT("%s seed %d age %d: petals alone, %d of %d flowers loose (4 mm)"),
             *Specimen.Species, Tree->Seed, Tree->InitialAgeYears, Petals.Loose, Petals.Flowers));
-        const UStaticMesh* Flower = Tree->GetFlowerInstancesComponent()->GetStaticMesh();
-        for (int32 Lod = 0; Flower && Lod < Flower->GetNumLODs(); ++Lod)
+        for (int32 Lod = 0; Lod < Levels; ++Lod)
         {
             // A bough is drawn as a prism, whose sides lie up to 1.5 mm inside its round.
             const FTelperionBlossomCount Count = AuditBlossoms(*Tree, Lod, true, 0.2f);
@@ -287,29 +288,6 @@ namespace
             Stage.Check(Core == Drawn, FString::Printf(TEXT("  shoot levels in triangles: core %s, drawn %s"), *Core, *Drawn));
             Stage.Clear();
         }
-    }
-
-    /** Every flower is culled and given its detail by one padded box, which the tree's smallest bud must not stretch. */
-    void CheckFlowerBounds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen)
-    {
-        const UTelperionTreeComponent* Tree = Stage.Plant(Specimen);
-        const UInstancedStaticMeshComponent* Flowers = Tree->GetFlowerInstancesComponent();
-        const UStaticMesh* Mesh = Flowers->GetStaticMesh();
-        TelperionStalkParams Stalks{};
-        if (Stage.Check(Mesh && telperion_mesh_stalk_params(Tree->GetTelperionMesh(), &Stalks) == TELPERION_OK, Specimen.Species))
-        {
-            double Smallest = 1.0;
-            for (const FInstancedStaticMeshInstanceData& Flower : Flowers->PerInstanceSMData)
-            {
-                Smallest = FMath::Min(Smallest, FTransform(Flower.Transform).GetMinimumAxisScale());
-            }
-            const double PedicelCm = 100.0 * Stalks.pedicel_m;
-            const double PadCm = FMath::Max(Mesh->GetPositiveBoundsExtension().GetMax(), Mesh->GetNegativeBoundsExtension().GetMax());
-            Stage.Check(Smallest < 0.1 && FMath::IsNearlyEqual(PadCm, PedicelCm, 0.001), FString::Printf(
-                TEXT("  with a bud 1/%.0f of a flower's size, the bounds reach %.2f cm past it: a stalk is %.2f cm"),
-                1.0 / Smallest, PadCm, PedicelCm));
-        }
-        Stage.Clear();
     }
 }
 

@@ -28,6 +28,7 @@ SEED="${SEED:-42}"
 
 RECOOK_DEFAULTS=0
 TREE_CHECKS=()
+ONLY=(Blossoms Autumn Picture Levels Pose Years)
 SKIP_CARGO=0
 OPTICS=()
 for arg in "$@"; do
@@ -35,7 +36,7 @@ for arg in "$@"; do
     --recook-defaults) RECOOK_DEFAULTS=1 ;;
     --tree-checks) TREE_CHECKS+=(-TreeChecks) ;;
     --family=*) TREE_CHECKS+=("-Family=$(realpath -e -- "${arg#*=}")") ;;
-    --only=*) TREE_CHECKS+=("-Only=${arg#*=}") ;;
+    --only=*) ONLY=("${arg#*=}") ;;
     --leaf-optics) OPTICS=(-LeafOptics) ;;
     --leaf-tip) OPTICS=(-LeafOptics -LeafDetail -LeafTip) ;;
     --leaf-gallery) OPTICS=(-LeafOptics -LeafDetail -LeafGallery) ;;
@@ -60,6 +61,14 @@ if [[ ! -x "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" ]]; then
   echo "ERROR: Unreal Engine 5.9 not found at $UE_ROOT" >&2
   exit 1
 fi
+
+# The editor with the QA project, offscreen, for at most ten minutes of the card. Zenserver and the trace
+# server outlive the editor, so neither lock is handed on to it.
+on_card() {
+  flock -o "$GPU_LOCK" timeout 600 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
+    "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" "$QA_PROJECT_DIR/TelperionVisualQA.uproject" "$@" \
+    -AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound -NoShaderDistrib 9>&-
+}
 
 if [[ "$SKIP_CARGO" -eq 0 ]]; then
   echo "[1/4] Building release libtelperion_ffi.so..."
@@ -200,13 +209,7 @@ env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH \
 
 if [[ "$RECOOK_DEFAULTS" -eq 1 ]]; then
   echo "[4/4] Re-cooking Path B default .uasset files in UE 5.9 (offscreen Vulkan)..."
-  flock "$GPU_LOCK" env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
-    "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" \
-    "$QA_PROJECT_DIR/TelperionVisualQA.uproject" \
-    -run=TelperionVisualQA \
-    -RecookDefaults="$REPO_ROOT/plugins/unreal/Telperion/Content/Materials" \
-    -AllowCommandletRendering -RenderOffScreen -vulkan \
-    -unattended -nop4 -nosplash -nosound -NoShaderDistrib
+  on_card -run=TelperionVisualQA -RecookDefaults="$REPO_ROOT/plugins/unreal/Telperion/Content/Materials"
   echo "Re-cooked assets in $REPO_ROOT/plugins/unreal/Telperion/Content/Materials:"
   ls -lh "$REPO_ROOT/plugins/unreal/Telperion/Content/Materials"
   exit 0
@@ -215,28 +218,22 @@ fi
 if (( ${#TREE_CHECKS[@]} )); then
   # Ray tracing on, so the crown's shadow pieces are built and counted too.
   echo "[4/4] Counting what the plugin draws..."
-  flock "$GPU_LOCK" env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
-    "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" \
-    "$QA_PROJECT_DIR/TelperionVisualQA.uproject" \
-    -run=TelperionTreeChecks "${TREE_CHECKS[@]}" \
-    -ini:Engine:[/Script/Engine.RendererSettings]:r.RayTracing=1,[/Script/Engine.RendererSettings]:r.SkinCache.CompileShaders=True \
-    -AllowCommandletRendering -RenderOffScreen -vulkan \
-    -unattended -nop4 -nosplash -nosound -NoShaderDistrib
+  FAILED=()
+  for name in "${ONLY[@]}"; do  # each has its own turn on the card
+    on_card -run=TelperionTreeChecks "${TREE_CHECKS[@]}" "-Only=$name" \
+      -ini:Engine:[/Script/Engine.RendererSettings]:r.RayTracing=1,[/Script/Engine.RendererSettings]:r.SkinCache.CompileShaders=True \
+      || FAILED+=("$name")
+  done
+  if (( ${#FAILED[@]} )); then
+    echo "ERROR: failed or cut off: ${FAILED[*]}" >&2
+    exit 1
+  fi
   exit 0
 fi
 
 mkdir -p "$OUT_DIR"
 echo "[4/4] Running offscreen UE 5.9 Vulkan Visual QA capture into $OUT_DIR..."
-flock "$GPU_LOCK" env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
-  "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" \
-  "$QA_PROJECT_DIR/TelperionVisualQA.uproject" \
-  -run=TelperionVisualQA \
-  -OutDir="$OUT_DIR" \
-  -Preset="$PRESET_ID" \
-  -Age="$AGE_YEARS" \
-  -Seed="$SEED" "${OPTICS[@]}" \
-  -AllowCommandletRendering -RenderOffScreen -vulkan \
-  -unattended -nop4 -nosplash -nosound -NoShaderDistrib
+on_card -run=TelperionVisualQA -OutDir="$OUT_DIR" -Preset="$PRESET_ID" -Age="$AGE_YEARS" -Seed="$SEED" "${OPTICS[@]}"
 
 if (( ${#OPTICS[@]} )); then exit 0; fi
 echo "Running deterministic pixel & metric verifier..."

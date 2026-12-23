@@ -101,22 +101,6 @@ namespace
         return Notched;
     }
 
-    /** `Params` with one row of its family moved, found by the two documents that differ in it alone. */
-    TArray<float> With(TArray<float> Params, const char* Group, const char* Name, float Value)
-    {
-        TArray<float> Was = Params, Now = Params;
-        auto Read = [&](TArray<float>& Out, float At)
-        {
-            const FString Json = FString::Printf(TEXT("{\"%hs\":{\"%hs\":%g}}"), Group, Name, At);
-            return telperion_params_from_json(TCHAR_TO_UTF8(*Json), Out.GetData(), Out.Num(), nullptr, nullptr) == TELPERION_OK;
-        };
-        for (int32 i = 0; Read(Was, 0.5f * Value) && Read(Now, Value) && i < Params.Num(); ++i)
-        {
-            Params[i] = Was[i] != Now[i] && !FMath::IsNaN(Now[i]) ? Now[i] : Params[i];
-        }
-        return Params;
-    }
-
     struct FYearChecks
     {
         FTelperionCheckStage& Stage;
@@ -319,7 +303,9 @@ namespace
             };
             UTelperionTreeComponent& Tree = *Stage.Plant(Specimen, Last);
             UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, Last);
-            BuildAhead(Tree, 2);
+            // The year that fails is asked for as a quick one, the last that stands is not.
+            BuildAhead(Tree, 1);
+            BuildAhead(Tree, 1, true);
             Tree.MinWoodRadiusMeters = Twin.MinWoodRadiusMeters = 0.02f;
             const bool bShown = Tree.CommitGrowthBuild(true);
             Twin.StepYears(1);
@@ -328,12 +314,12 @@ namespace
         }
 
         /** Starts `Years` more, each as soon as the one before it is built. */
-        static void BuildAhead(UTelperionTreeComponent& Tree, int32 Years)
+        static void BuildAhead(UTelperionTreeComponent& Tree, int32 Years, bool bFast = false)
         {
             const double Until = FPlatformTime::Seconds() + 60.0;
             while (Years > 0 && FPlatformTime::Seconds() < Until)
             {
-                Years -= Tree.StepGrowthYearAsync(1) ? 1 : 0;
+                Years -= Tree.StepGrowthYearAsync(1, bFast) ? 1 : 0;
                 FPlatformProcess::Sleep(0.001f);
             }
         }
@@ -385,7 +371,7 @@ namespace
         void Retune() const
         {
             UTelperionTreeComponent& Tree = Building(TEXT("the petals are cupped"));
-            const TArray<float> Cupped = With(Tree.GetCurrentParameters(), "bloom", "petalCup", 0.3f);
+            const TArray<float> Cupped = TelperionParamsWith(Tree.GetCurrentParameters(), "bloom", "petalCup", 0.3f);
             Stage.Check(Cupped != Tree.GetCurrentParameters() && Tree.SetParameters(Cupped), TEXT("  the tree is replaced"));
             UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, [](UTelperionTreeComponent& Fresh) { Fresh.bAutoGenerateOnBeginPlay = false; });
             Twin.SetParameters(Cupped);

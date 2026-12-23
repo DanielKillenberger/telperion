@@ -47,7 +47,8 @@ scripts/ue-visual-qa.sh --tree-checks --only=Years          # one of the checks 
 ```
 
 Some faults are easier to count than to see. This run (`ue_visual_qa/TelperionTreeChecksCommandlet.cpp`)
-prints one `CHECK pass` or `CHECK FAIL` line per question and exits non-zero on a failure. What the
+prints one `CHECK pass` or `CHECK FAIL` line per question and exits non-zero on a failure. Each check takes
+its own turn on the graphics card, of ten minutes at most: one that is cut off has failed. What the
 machine cannot check, such as the ray-traced shadow without ray tracing, is a `CHECK SKIP` and is
 counted apart:
 
@@ -56,7 +57,7 @@ counted apart:
 | `Blossoms` | Does every flower reach the drawn wood through its stalk, within 2 mm, at every flower level? The petals alone must fail the same audit. |
 | `Autumn` | Does the shedding rule, run on the GPU with what the component gave the material, leave as many leaves standing at each autumn phase as the core counts, and does the crown's ray-traced shadow follow? The rule runs in a compute shader of its own (`TelperionShedTest.usf`), not in the material. |
 | `Picture` | Does the default foliage material itself draw that? Every leaf of the tree is laid in a cell of its own on a sheet and photographed at each autumn phase: a leaf must be seen until its clock and never after. |
-| `Levels` | Does the leaf mesh carry every level the core gives it, and do the bounds of the flowers reach one stalk past them, however small the smallest bud? |
+| `Levels` | Does the leaf mesh carry every level the core gives it, and do the flowers' bounds hold every stalk without the smallest bud changing the detail of the others? |
 | `Pose` | Does a motion vector start at last frame's pose, also over a still frame, two uploads in one frame, a crowd of colliders that widens the textures, and a year swap? |
 | `Years` | Is a year built on a worker the same tree as one built at once, whatever happens to the component meanwhile? |
 

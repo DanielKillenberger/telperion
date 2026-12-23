@@ -78,10 +78,9 @@ namespace
             Source.View.positions, Source.View.uvs, Source.Levels.indices + Level.index_offset, Level.index_count);
     }
 
-    /** Grows a flower from its base until it covers `Area`, so a crown keeps its colour at a coarser level. */
-    void KeepArea(FTelperionMeshLod& Lod, float Covered, float Area)
+    /** Grows a flower's petals from its base. The stalk is the material's to lay. */
+    void Grow(FTelperionMeshLod& Lod, float Scale)
     {
-        const float Scale = Covered > 0.0f && Area > 0.0f ? FMath::Sqrt(Area / Covered) : 1.0f;
         for (FStaticMeshBuildVertex& V : Lod.Vertices)
         {
             V.Position *= V.UVs[0].X < 0.0f ? 1.0f : Scale;
@@ -257,6 +256,16 @@ namespace
     }
 }
 
+double ElementReachCm(const TelperionElementView& View)
+{
+    double MaxSq = 0.0;
+    for (uint32 v = 0u; v < View.vertex_count; ++v)
+    {
+        MaxSq = FMath::Max(MaxSq, TelperionCoords::PositionToUE(View.positions + 3 * v).SizeSquared());
+    }
+    return FMath::Sqrt(MaxSq);
+}
+
 uint64 FTelperionElementSource::Key() const
 {
     uint64 Out = HashCombine64(0x54656c706572696fULL, MaterialHash);
@@ -269,7 +278,7 @@ uint64 FTelperionElementSource::Key() const
     Out = HashArray(Out, Frames, 4u * View.vertex_count);
     Out = HashArray(Out, Pivots, 4u * View.vertex_count);
     Out = HashCombine64(Out, bSheathed ? 1u : 0u);
-    for (float Value : { LodPixelError, AlphaCoverage, StalkReachCm })
+    for (float Value : { LodPixelError, AlphaCoverage, PedicelCm, StalkReachCm })
     {
         Out = HashFloat(Out, Value);
     }
@@ -298,6 +307,7 @@ TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source
     const float RadiusM = Source.RadiusM();
     float CoarsestDeviationM = 0.008f;
     float PrevScreenSize = 100.0f, Area = 0.0f;
+    const float ReachM = static_cast<float>(ElementReachCm(Source.View)) * TelperionCoords::CmToMeters;
     // A level is due where its deviation spans the pixel budget: a mesh's screen size
     // is measured by its bounding sphere, per instance (InstancedStaticMesh.cpp).
     for (uint32 l = 0u; l < Levels.level_count && Lods.Num() < MAX_STATIC_MESH_LODS; ++l)
@@ -309,10 +319,19 @@ TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source
         {
             continue;
         }
+        // A flower's coarser level is grown until it covers what the finest does, so a crown keeps its
+        // colour. How far that carries a petal counts as deviation too.
+        float Grown = 1.0f;
+        if (!Source.Frames)
+        {
+            const float Covered = Silhouette(Source, Level);
+            Area = bCoarser ? Area : Covered;
+            Grown = Covered > 0.0f && Area > 0.0f ? FMath::Sqrt(Area / Covered) : 1.0f;
+        }
         float ScreenSize = 100.0f;
         if (bCoarser)
         {
-            CoarsestDeviationM = FMath::Max(Level.deviation_m, 1e-4f);
+            CoarsestDeviationM = FMath::Max3(Level.deviation_m, FMath::Abs(Grown - 1.0f) * ReachM, 1e-4f);
             ScreenSize = FMath::Clamp(ScreenSizeAt(RadiusM, CoarsestDeviationM, PixelBudget(Source)),
                 0.005f, FMath::Min(PrevScreenSize * 0.85f, 2.0f));
         }
@@ -320,12 +339,7 @@ TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source
         if (BuildLevel(Source, Verts, Levels.indices + Level.index_offset, Level.index_count, ScreenSize, Lod))
         {
             PrevScreenSize = bCoarser ? ScreenSize : PrevScreenSize;
-            if (!Source.Frames)
-            {
-                const float Covered = Silhouette(Source, Level);
-                Area = bCoarser ? Area : Covered;
-                KeepArea(Lod, Covered, Area);
-            }
+            Grow(Lod, Grown);
             Lods.Add(MoveTemp(Lod));
         }
     }
@@ -352,9 +366,20 @@ FTelperionMeshDraft DraftElement(const FTelperionElementSource& Source, const TA
     Options.RayTracingMaxTriangles = 12;
     if (Lods.Num() > 0)
     {
-        Options.BoundsPadCm = Source.Frames
-            ? FMath::Max(static_cast<float>(BoxOf(Lods[0]).GetExtent().Size()) * 0.35f, 1.0f)
-            : FMath::Max(PastFinestCm(Lods), Source.StalkReachCm);
+        const FVector Extent = BoxOf(Lods[0]).GetExtent();
+        if (Source.Frames)
+        {
+            Options.BoundsPadCm = FMath::Max(static_cast<float>(Extent.Size()) * 0.35f, 1.0f);
+        }
+        else
+        {
+            // The bounds hold the stalk of every flower. The card also takes the detail level from them, and
+            // that must follow an open flower alone, or one bud would have every flower drawn at its finest.
+            const float OpenCm = FMath::Max(PastFinestCm(Lods), Source.PedicelCm);
+            Options.BoundsPadCm = FMath::Max(OpenCm, Source.StalkReachCm);
+            Options.PadScale = static_cast<float>(
+                (Extent + FVector(Options.BoundsPadCm)).Size() / (Extent + FVector(OpenCm)).Size());
+        }
     }
     return FTelperionMeshDraft(Lods, Options);
 }
