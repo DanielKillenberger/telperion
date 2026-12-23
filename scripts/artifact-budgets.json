@@ -41,9 +41,9 @@
     },
     {
       "path": "dist/sight.js",
-      "ceilingBytes": 20000,
-      "reason": "a-game-can-ask-how-much-of-a-target-a-tree-hides, 23 Dec 2026: line of sight with no Wasm; the builder set it over the measured 17,007 bytes. The owner confirms or sets it",
-      "baselineBytes": 17007,
+      "ceilingBytes": 24000,
+      "reason": "a-game-can-ask-how-much-of-a-target-a-tree-hides, 23 Dec 2026: line of sight with no Wasm; the builder set it over the measured 20,076 bytes. The owner confirms or sets it",
+      "baselineBytes": 20076,
       "baselineOn": "a-game-can-ask-how-much-of-a-target-a-tree-hides, npm run build"
     },
     {

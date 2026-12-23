@@ -67,14 +67,15 @@ export function shade({ nodes: N, next }: Limbs, line: Line): void {
   const ox = line[0], oy = line[1], oz = line[2], dx = line[3], dy = line[4], dz = line[5], radius = line[6];
   const square = dx * dx + dy * dy + dz * dz, inverse = 1 / square, end = next.length;
   // A ball misses the cone where its way off the line, foreshortened by the
-  // cone's slope, is more than its radius and the cone's own beside it.
-  const slope = Math.max(0, 1 - radius * radius * inverse);
+  // cone's slope, is more than its radius and the cone's own beside it. A
+  // target about as wide as it is far takes a tube of its radius instead.
+  const steep = radius * radius * inverse > 0.5, slope = steep ? 1 : 1 - radius * radius * inverse, tube = steep ? radius : 0, opens = radius - tube;
   let worst = 0;
   for (let i = 0; i < end;) {
     const k = i * NODE, x = N[k] - ox, y = N[k + 1] - oy, z = N[k + 2] - oz;
     let u = (x * dx + y * dy + z * dz) * inverse;
     u = u < 0 ? 0 : u > 1 ? 1 : u;
-    const nx = x - dx * u, ny = y - dy * u, nz = z - dz * u, reach = N[k + 3] + radius * u;
+    const nx = x - dx * u, ny = y - dy * u, nz = z - dz * u, reach = N[k + 3] + tube + opens * u;
     if ((nx * nx + ny * ny + nz * nz) * slope > reach * reach) { i = next[i]; continue; }
     if (next[i] !== ++i) continue;
     // Where the line and the segment pass closest: `s` along one, `t` the other.

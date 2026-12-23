@@ -137,29 +137,36 @@ describes the entry point, the voxelizer's parameters, and the Node smoke.
 
 ## Line of sight
 
-A guard looks for a player across a stand of birches. `telperion/sight` says how much of the player the trees hide: 0 is hidden, 1 is in the open. It counts the drawn wood, leaves, flowers and fruit, loads no Wasm, and a query costs well under a microsecond a tree, so a game can ask thousands of times a frame.
+A guard looks for a player across a stand of oaks. `telperion/sight` says how much of the player the trees hide: 0 is hidden, 1 is in the open. It takes our branching structure with your own leaves on it, or with ours, loads no Wasm, and a query costs well under a microsecond a tree, so a game can ask thousands of times a frame.
 
 ```ts
 import * as THREE from "three";
 import { TreeEngine, presetById } from "telperion";
-import { createSight, PlacedSight, SightForest } from "telperion/sight";
+import { createSight, leafPieces, PlacedSight, SightForest } from "telperion/sight";
 
 const engine = await TreeEngine.create();
-const birch = engine.build(presetById("silver-birch"), { surface: true, foliage: true, structure: true });
+const oak = engine.build(presetById("oregon-white-oak"), { surface: true, structure: true }); // our wood, none of our leaves
 engine.dispose();
 
-const sight = createSight(birch); // once a model
-const stand = [new THREE.Vector3(0, 0, 0), new THREE.Vector3(9, 0, 4)].map(position => {
-  const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), position.x);
-  return new PlacedSight(sight, position, turn, 0.9); // once an instance
-});
-const forest = new SightForest(stand);
+// Your own leaves: one card, its alpha map, and a matrix a card in the tree's space. Here a round leaf on every tenth node.
+const edge = 32, leaf = new THREE.DataTexture(Uint8Array.from({ length: 4 * edge * edge }, (_, i) =>
+  Math.hypot((i >> 2) % edge - 15.5, (i >> 2) / edge - 16) < 15 ? 255 : 0), edge, edge);
+const { values } = oak.structure!, count = Math.floor(values.length / 60);
+const cards = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.4, 0.4), new THREE.MeshStandardMaterial({ map: leaf, alphaTest: 0.5 }), count);
+for (let i = 0; i < count; i++) cards.setMatrixAt(i, new THREE.Matrix4().makeRotationY(i).setPosition(values[60 * i], values[60 * i + 1], values[60 * i + 2]));
 
-const guard = new THREE.Vector3(-15, 9, 0), player = new THREE.Vector3(15, 1.2, 1);
+const { position, uv } = cards.geometry.attributes, { width, height, data } = leaf.image;
+const leaves = leafPieces({ positions: position.array, indices: cards.geometry.index!.array, uv: uv.array, alpha: { width, height, data, flipY: leaf.flipY } }, cards.instanceMatrix.array);
+const sight = createSight(oak, { leaves }); // once a model
+
+const forest = new SightForest([new THREE.Vector3(0, 0, 0), new THREE.Vector3(9, 0, 4)].map(at =>
+  new PlacedSight(sight, at, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), at.x), 0.9))); // once an instance
+
+const guard = new THREE.Vector3(-15, 6, 0), player = new THREE.Vector3(15, 1.2, 1);
 const seen = forest.visible(guard, player, 0.4); // 0 to 1, for a ball of 0.4 m
 ```
 
-A `SightForest` asks only the trees the line meets. Wind is not included, and a tree that is cut or built again needs a new sight object. [docs/sight.md](docs/sight.md) has the calls, the accuracy and the costs.
+With leaves of ours, build with `foliage: true` and call `createSight(oak)`; for a bare tree, `createSight(oak, { leaves: "none" })`. A `SightForest` asks only the trees the line meets. Wind is not included, and a tree that is cut or built again needs a new sight object. [docs/sight.md](docs/sight.md) has the calls, the accuracy and the costs.
 
 ## Architecture
 

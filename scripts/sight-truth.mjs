@@ -4,14 +4,16 @@ import { fileURLToPath } from 'node:url';
 /* How right and how fast `telperion/sight` is, against true rays through
  * every drawn wood triangle and the outline of every drawn leaf, flower and fruit.
  *
- *   npm run build && node scripts/sight-truth.mjs [--phase 0.9] [--rays 192] [id ... | --stand]
+ *   npm run build && node scripts/sight-truth.mjs [--phase 0.9] [--rays 192] [id ... | --stand | --cards]
  *
  * One row a species: how often the answer and the truth agree on "at least
  * half visible", the mean error of the visible share, and the time of a query
- * over the same lines. `--stand` measures overlapping trees and whole forests. `src/sight/sight.test.ts` holds a smaller run of it.
+ * over the same lines. `--stand` measures overlapping trees and whole
+ * forests, `--cards` an oak's wood under a game's own leaves. `src/sight/sight.test.ts` holds a smaller run of it.
  *
  * @typedef {import('../src/browser/core').TreeOutput} TreeOutput
- * @typedef {{ tree: TreeOutput, x?: number, z?: number }} Placed
+ * @typedef {{ mesh: import('../src/sight/index').LeafMesh, matrices: Float32Array }} Cards
+ * @typedef {{ tree: TreeOutput, x?: number, z?: number, cards?: Cards }} Placed
  * @typedef {{ x: number, y: number, z: number }} Point
  * @typedef {{ eye: Point, target: Point, seen: number }} Line
  */
@@ -32,7 +34,7 @@ function drawn(trees, leaf) {
   for (const { positions, indices, x, z } of chunks) for (const i of indices) {
     wood[at++] = positions[3 * i] + x; wood[at++] = positions[3 * i + 1]; wood[at++] = positions[3 * i + 2] + z;
   }
-  const meshes = trees.flatMap(({ tree: { foliage, organ }, x = 0, z = 0 }) => [foliage, organ].filter(d => d?.leaves.length).flatMap(d => {
+  const meshes = trees.flatMap(({ tree: { foliage, organ }, x = 0, z = 0, cards }) => cards ? [mesh({ ...cards.mesh, matrices: cards.matrices }, cards.mesh.indices, () => 1, x, z, leaf)] : [foliage, organ].filter(d => d?.leaves.length).flatMap(d => {
     if (!d.development) return [mesh(d, d.indices, () => 1, x, z, leaf)];
     return [0, 1].map(part => mesh(d, d.indices.filter((_, k) => Number(d.coords[2 * d.indices[k - k % 3]] === 2) === part), i => (d.development[i] >>> 8 * part & 255) / 255, x, z, leaf));
   }));
@@ -42,20 +44,21 @@ function drawn(trees, leaf) {
 /** One drawn mesh: its triangles, its texture coordinates and the matrix of
  * each placement of it. */
 function mesh(d, indices, grown, x, z, { leafWords, leafTransform }) {
-  const out = new Float64Array(indices.length * 3), uv = d.mask && new Float64Array(indices.length * 2), at = new Float64Array(d.leaves.length / 3 * 16);
+  const alpha = d.alpha ?? (d.mask && { width: d.mask.edge, height: d.mask.edge, data: d.mask.texels }), from = d.uv ?? d.mask?.uv;
+  const out = new Float64Array(indices.length * 3), uv = alpha && new Float64Array(indices.length * 2), at = new Float64Array(d.matrices?.length ?? d.leaves.length / 3 * 16);
   indices.forEach((i, k) => {
     for (let a = 0; a < 3; a++) out[3 * k + a] = d.positions[3 * i + a];
-    if (uv) for (let a = 0; a < 2; a++) uv[2 * k + a] = d.mask.uv[2 * i + a];
+    if (uv) for (let a = 0; a < 2; a++) uv[2 * k + a] = from[2 * i + a];
   });
   let reach = 0;
   for (let k = 0; k < out.length; k += 3) reach = Math.max(reach, Math.hypot(out[k], out[k + 1], out[k + 2]));
   for (let i = 0; i < at.length / 16; i++) {
-    const m = leafTransform(leafWords(d.leaves, i), d.reference), size = grown(i);
+    const m = d.matrices ? d.matrices.slice(16 * i, 16 * i + 16) : leafTransform(leafWords(d.leaves, i), d.reference), size = grown(i);
     for (let c = 0; c < 12; c++) m[c] *= size;
     m[12] += x; m[14] += z;
     at.set(m, 16 * i);
   }
-  return { mesh: out, balls: balls(out), uv, mask: d.mask, at, reach };
+  return { mesh: out, balls: balls(out), uv, alpha, at, reach };
 }
 
 /** A sphere about each triangle: centre and radius. @param {ArrayLike<number>} t */
@@ -95,11 +98,11 @@ function crosses(t, k, ox, oy, oz, dx, dy, dz) {
 }
 
 /** Whether a leaf's outline fills triangle `k` at `hit`. */
-function solid({ uv, mask }, k) {
+function solid({ uv, alpha }, k) {
   if (!uv) return true;
-  const at = 2 * k / 3, [u, v] = hit, w = 1 - u - v, { edge, texels } = mask;
-  const texel = a => Math.min(edge - 1, Math.max(0, Math.floor(edge * (uv[at + a] * w + uv[at + 2 + a] * u + uv[at + 4 + a] * v))));
-  return texels[4 * (texel(1) * edge + texel(0)) + 3] >= 128;
+  const at = 2 * k / 3, [u, v] = hit, w = 1 - u - v, { width, height, data } = alpha;
+  const texel = (a, edge) => Math.min(edge - 1, Math.max(0, Math.floor(edge * (uv[at + a] * w + uv[at + 2 + a] * u + uv[at + 4 + a] * v))));
+  return data[4 * (texel(1, height) * width + texel(0, width)) + 3] >= 128;
 }
 
 /** Sight lines about one tree, or about trees placed round the origin, each
@@ -110,7 +113,7 @@ function solid({ uv, mask }, k) {
  * @returns {Line[]} */
 export function truth(stand, leaf, { lines = 600, rays = 192, seed = 12345 } = {}) {
   const trees = Array.isArray(stand) ? stand : [{ tree: stand }], T = drawn(trees, leaf), rnd = random(seed), out = [];
-  const box = trees.map(({ tree, x = 0, z = 0 }) => { const { min, max } = tree.foliage.bounds ?? tree.surface.bounds; return [min[0] + x, min[2] + z, max[0] + x, max[2] + z, max[1]]; });
+  const box = trees.map(({ tree, x = 0, z = 0 }) => { const { min, max } = tree.foliage?.bounds ?? tree.surface.bounds; return [min[0] + x, min[2] + z, max[0] + x, max[2] + z, max[1]]; });
   const least = a => Math.min(...box.map(b => b[a])), most = a => Math.max(...box.map(b => b[a]));
   const H = most(4), R = Math.max(most(2) - least(0), most(3) - least(1)) / 2;
   for (let k = 0; k < lines; k++) {
@@ -203,6 +206,34 @@ export function stand({ PlacedSight, SightForest }, models, count, seed = 7) {
   return { trees, forest, lines, made: performance.now() - from };
 }
 
+/** A game's own leaves for a tree built without ours: cards of `size` metres,
+ * two crossed or one alone, each with a clump of round leaves cut out of it,
+ * hung on twigs spread evenly through the tree until they hide `area` square
+ * metres in all, as the tree's own leaves do.
+ * @param {TreeOutput} tree
+ * @param {typeof import('../src/sight/index')} entry
+ * @returns {Cards} */
+export function cards(tree, { measureLeaf }, { size, area, crossed = true, seed = 11 }) {
+  const rnd = random(seed), edge = 64, data = new Uint8Array(4 * edge * edge).fill(255);
+  const clump = Array.from({ length: 24 }, () => [0.12 + 0.76 * rnd(), 0.12 + 0.76 * rnd(), 0.05 + 0.06 * rnd()]);
+  for (let i = 0; i < edge * edge; i++) data[4 * i + 3] = clump.some(([x, y, r]) => Math.hypot((i % edge + 0.5) / edge - x, (Math.floor(i / edge) + 0.5) / edge - y) < r) ? 255 : 0;
+  const h = size / 2, quad = [[-h, 0], [h, 0], [h, size], [-h, size]], planes = crossed ? [0, 1] : [0];
+  const mesh = {
+    positions: Float32Array.from(planes.flatMap(p => quad.flatMap(([x, y]) => p ? [0, y, x] : [x, y, 0]))),
+    indices: Uint16Array.from(planes.flatMap(p => [0, 1, 2, 0, 2, 3].map(i => i + 4 * p))),
+    uv: Float32Array.from(planes.flatMap(() => [0, 0, 1, 0, 1, 1, 0, 1])), alpha: { width: edge, height: edge, data },
+  };
+  const { values: V, topology: T } = tree.structure, twigs = [];
+  for (let i = 0; i < T.length / 3; i++) if (T[3 * i + 2] === 2) twigs.push(i);
+  const count = Math.min(twigs.length, Math.round(area / measureLeaf(mesh).area)), matrices = new Float32Array(16 * count);
+  for (let i = 0; i < count; i++) {
+    const at = 6 * twigs[Math.floor((i + rnd()) * twigs.length / count)], yaw = 2 * Math.PI * rnd(), tilt = Math.PI / 2 * rnd();
+    const [c, s, u, w] = [Math.cos(yaw), Math.sin(yaw), Math.cos(tilt), Math.sin(tilt)];
+    matrices.set([c, 0, -s, 0, s * w, u, c * w, 0, s * u, -w, c * u, 0, V[at], V[at + 1], V[at + 2], 1], 16 * i);
+  }
+  return { mesh, matrices };
+}
+
 const share = x => `${(100 * x).toFixed(1)} %`;
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -217,7 +248,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     engine.dispose();
     return tree;
   };
-  if (args[0] === '--stand') {
+  if (args[0] === '--cards') {
+    const tree = await grow('oregon-white-oak'), bare = { ...tree, foliage: undefined };
+    const { positions, indices, leaves, reference, mask } = tree.foliage, matrices = new Float32Array(leaves.length / 3 * 16);
+    for (let i = 0; i < leaves.length / 3; i++) matrices.set(main.leafTransform(main.leafWords(leaves, i), reference), 16 * i);
+    const area = entry.leafPieces({ positions, indices, uv: mask.uv, alpha: { width: mask.edge, height: mask.edge, data: mask.texels } }, matrices).areas.reduce((a, b) => a + b, 0);
+    console.log(`An oak's wood with own leaves that hide ${area.toFixed(0)} square metres, as its own do\n\n| Card | Cards | Seen | Agrees | Error | Bias | Median / least time |\n|---|---|---|---|---|---|---|`);
+    for (const crossed of [true, false]) for (const size of [0.1, 0.3, 0.5, 0.75, 1, 1.5, 2, 3]) {
+      const own = cards(tree, entry, { size, area, crossed }), sight = entry.createSight(bare, { leaves: entry.leafPieces(own.mesh, own.matrices) });
+      const visible = (eye, target, radius) => sight.visible(eye, target, radius), all = truth([{ tree, cards: own }], main, { rays, lines }), s = score(all, visible), t = time(all, visible);
+      console.log(`| ${size} m ${crossed ? 'crossed' : 'single'} | ${own.matrices.length / 16} | ${(all.reduce((n, l) => n + l.seen, 0) / all.length).toFixed(2)} | ${share(s.agree)} | ${s.error.toFixed(3)} | ${s.bias.toFixed(3)} | ${t.median.toFixed(2)} / ${t.least.toFixed(2)} us |`);
+    }
+  } else if (args[0] === '--stand') {
     const trees = await Promise.all(['silver-birch', 'oregon-white-oak', 'norway-spruce', 'scots-pine'].map(grow)), sights = trees.map(t => entry.createSight(t));
     console.log('| Two trees, trunks 5 m apart | Agrees | Error | Bias | Seen |\n|---|---|---|---|---|');
     for (const [name, a, b] of [['birch and oak', 0, 1], ['pine and pine', 3, 3], ['spruce and birch', 2, 0]]) {

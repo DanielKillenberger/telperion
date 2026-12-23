@@ -9,15 +9,15 @@ const modules: Record<string, () => Promise<unknown>> = {
 const example = (file: string) => [...readFileSync(new URL(`../../${file}`, import.meta.url), "utf8").matchAll(/```ts\n([\s\S]*?)```/g)]
   .map(m => m[1]).find(code => code.includes('from "telperion/sight"'))!;
 
-it("the line-of-sight example runs and hides the player behind the birches", async () => {
+it("the line-of-sight example runs and hides the player behind the oaks", async () => {
   const code = example("docs/sight.md");
   expect(example("README.md")).toBe(code);
   const body = ts.transpile(code, { target: ts.ScriptTarget.ESNext })
     .replace(/import \* as (\w+) from ("[^"]+");/g, "const $1 = await load[$2]();")
     .replace(/import (\{[^}]+\}) from ("[^"]+");/g, "const $1 = await load[$2]();");
-  const run = new Function("load", `return (async () => { ${body}\nreturn { seen, stand }; })()`);
-  const { seen, stand } = await run(modules) as { seen: number; stand: unknown[] };
-  expect(stand).toHaveLength(2);
+  const run = new Function("load", `return (async () => { ${body}\nreturn { seen, count }; })()`);
+  const { seen, count } = await run(modules) as { seen: number; count: number };
+  expect(count).toBeGreaterThan(1000);
   expect(seen).toBeGreaterThanOrEqual(0);
   expect(seen).toBeLessThan(0.9);
 });

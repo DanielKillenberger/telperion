@@ -1,35 +1,39 @@
-/* The leaves, flowers, fruit and thin wood of a sight object (./index): a
- * grid of how much they hide a metre of the way, one byte a cell. */
-import type { LeafMask, TreeOutput } from "../browser/core";
-import { LEAF_WORDS, leafTransform, leafWords } from "../browser/leaf";
+/* What is small in a sight object (./index), leaves, flowers, fruit and thin
+ * wood: a grid of how much they hide a metre of the way, one byte a cell. */
+import type { TreeOutput } from "../browser/core";
 import { LIGHT, LIMB, segments, type Line } from "./limbs";
-import { silhouette } from "./silhouette";
+import type { Pieces } from "./silhouette";
 
 type Structure = NonNullable<TreeOutput["structure"]>;
-type Organ = NonNullable<TreeOutput["organ"]>;
-/** One mesh the tree draws at many placements, the leaves' or the flowers'. */
-type Drawn = Pick<Organ, "positions" | "indices" | "leaves" | "development" | "coords"> & {
-  reference: Organ["reference"] | null; mask?: LeafMask | null;
-};
 /** `side` cells of `cell` metres from `origin`; cell (i, j, k) is at `i +
  * side[0] * (j + side[1] * k)`. A cell's byte is an entry of `density`, the
  * silhouette it holds over its volume, which is what it hides a metre. */
 export interface Crown { cell: number; origin: Float64Array; side: Int32Array; bytes: Uint8Array; density: Float64Array }
 
-export function crown({ structure, foliage, organ }: { structure: Structure; foliage: Drawn; organ?: Drawn }, cells: number): Crown {
-  const held = [thinWood(structure), ...placed(foliage), ...(organ ? placed(organ) : [])];
+export function crown(structure: Structure, leaves: readonly Pieces[], cells: number): Crown {
+  const held = [thinWood(structure), ...leaves];
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-  for (const h of held) for (let i = 0; i < h.length; i += 4) for (let a = 0; a < 3; a++) {
-    if (h[i + a] < lo[a]) lo[a] = h[i + a];
-    if (h[i + a] > hi[a]) hi[a] = h[i + a];
+  for (const { positions: P, areas, radii } of held) {
+    if (P.length !== 3 * areas.length || radii.length !== areas.length) throw RangeError("sight: leaves have a position, an area and a radius a piece");
+    for (let i = 0; i < areas.length; i++) {
+      if (!(areas[i] >= 0 && radii[i] >= 0 && Number.isFinite(P[3 * i] + P[3 * i + 1] + P[3 * i + 2] + areas[i] + radii[i]))) throw RangeError("sight: a leaf's position, area and radius are finite, and no area or radius is below zero");
+      if (areas[i]) for (let a = 0; a < 3; a++) {
+        lo[a] = Math.min(lo[a], P[3 * i + a] - radii[i]);
+        hi[a] = Math.max(hi[a], P[3 * i + a] + radii[i]);
+      }
+    }
   }
   const long = Math.max(...hi.map((h, a) => h - lo[a]));
   // No leaf and no thin wood: an empty grid no line meets.
   if (!(long >= 0)) return { cell: 1, origin: new Float64Array(3), side: new Int32Array(3), bytes: new Uint8Array(0), density: new Float64Array(256) };
-  const cell = Math.max(long, 1e-6) / (cells - 0.001), side = Int32Array.from(hi, (h, a) => Math.floor((h - lo[a]) / cell) + 1);
+  // As many cells as a cube of `cells` a side holds, over the crown's own box;
+  // a pole's cells are held to twice `cells` along it.
+  const volume = hi.reduce((v, h, a) => v * (h - lo[a]), 1), cell = Math.max(Math.cbrt(volume), long / 2, 1e-6) / cells;
+  const side = Int32Array.from(hi, (h, a) => Math.floor((h - lo[a]) / cell) + 1);
   const total = new Float64Array(side[0] * side[1] * side[2]);
-  const at = (h: Float64Array, i: number, a: number) => Math.floor((h[i + a] - lo[a]) / cell);
-  for (const h of held) for (let i = 0; i < h.length; i += 4) total[at(h, i, 0) + side[0] * (at(h, i, 1) + side[1] * at(h, i, 2))] += h[i + 3] / cell ** 3;
+  for (const { positions: P, areas, radii } of held) for (let i = 0; i < areas.length; i++) {
+    if (areas[i]) spread(total, side, (P[3 * i] - lo[0]) / cell, (P[3 * i + 1] - lo[1]) / cell, (P[3 * i + 2] - lo[2]) / cell, radii[i] / cell, areas[i] / cell ** 3);
+  }
   const peak = total.reduce((a, b) => Math.max(a, b), 0);
   // The root spends the byte's steps on the thin cells, where they show.
   return {
@@ -39,36 +43,39 @@ export function crown({ structure, foliage, organ }: { structure: Structure; fol
   };
 }
 
-/** Each placement of a mesh as its silhouette's centre and area. A developing
- * flower's petals and its fruit's skin (coords.x = 2) are drawn at scales of
- * their own, the low two bytes of its word, so each is a mesh of its own here. */
-function placed({ positions, indices, mask = null, leaves, reference, development, coords }: Drawn): Float64Array[] {
-  const count = leaves.length / LEAF_WORDS;
-  if (!count || !reference) return [];
-  const parts = development && coords ? [0, 1].map(part => indices.filter((_, k) => (coords[2 * indices[k - k % 3]] === 2 ? 1 : 0) === part)) : [indices];
-  return parts.flatMap((part, p) => {
-    const { area, centre: [x, y, z] } = silhouette({ positions, indices: part, mask });
-    if (!area) return [];
-    const out = new Float64Array(4 * count);
-    for (let i = 0; i < count; i++) {
-      const m = leafTransform(leafWords(leaves, i), reference), grown = development ? (development[i] >>> 8 * p & 255) / 255 : 1;
-      for (let a = 0; a < 3; a++) out[4 * i + a] = grown * (m[a] * x + m[4 + a] * y + m[8 + a] * z) + m[12 + a];
-      out[4 * i + 3] = area * grown * grown * (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
+/** Adds `amount` about a point, all in cells: to the one cell of a piece that
+ * reaches no further than a cell, else to every cell whose middle the piece
+ * reaches, less towards its rim. */
+function spread(total: Float64Array, side: Int32Array, x: number, y: number, z: number, radius: number, amount: number): void {
+  const wide = side[0], tall = side[1];
+  if (radius <= 1) {
+    total[Math.floor(x) + wide * (Math.floor(y) + tall * Math.floor(z))] += amount;
+    return;
+  }
+  const from = (at: number) => Math.max(0, Math.floor(at - radius)), to = (at: number, a: number) => Math.min(side[a] - 1, Math.floor(at + radius));
+  const each = (add: (cell: number, weight: number) => void) => {
+    for (let k = from(z); k <= to(z, 2); k++) for (let j = from(y); j <= to(y, 1); j++) for (let i = from(x); i <= to(x, 0); i++) {
+      const weight = 1 - Math.hypot(i + 0.5 - x, j + 0.5 - y, k + 0.5 - z) / radius;
+      if (weight > 0) add(i + wide * (j + tall * k), weight);
     }
-    return [out];
-  });
+  };
+  let sum = 0;
+  each((_, weight) => { sum += weight; });
+  each((cell, weight) => { total[cell] += amount * weight / sum; });
 }
 
 /** Each segment of wood too thin to be a limb. A round body's mean silhouette
  * is a quarter of its surface (Cauchy). */
-function thinWood(structure: Structure): Float64Array {
-  const V = structure.values, out: number[] = [];
+function thinWood(structure: Structure): Pieces {
+  const V = structure.values, positions: number[] = [], areas: number[] = [], radii: number[] = [];
   segments(structure, (p, q, r0, r1) => {
     if (Math.max(r0, r1) >= LIMB) return;
     const long = Math.hypot(V[q] - V[p], V[q + 1] - V[p + 1], V[q + 2] - V[p + 2]);
-    out.push((V[p] + V[q]) / 2, (V[p + 1] + V[q + 1]) / 2, (V[p + 2] + V[q + 2]) / 2, Math.PI / 4 * (r0 + r1) * long);
+    positions.push((V[p] + V[q]) / 2, (V[p + 1] + V[q + 1]) / 2, (V[p + 2] + V[q + 2]) / 2);
+    areas.push(Math.PI / 4 * (r0 + r1) * long);
+    radii.push(long / 2);
   });
-  return Float64Array.from(out);
+  return { positions, areas, radii };
 }
 
 /** Takes from the light left on `line` what the crown hides, read once in
