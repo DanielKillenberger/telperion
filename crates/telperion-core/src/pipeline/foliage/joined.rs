@@ -74,11 +74,10 @@ impl Segment {
 /// A rosette's leaf as one element: `raw`'s blade drawn for every segment
 /// `p` groups, joined, its origin the end of the petiole, its axis the
 /// petiole's own direction there and its face the leaf's surface. Every frond
-/// shares the element, so a count between two whole numbers draws the nearer
-/// and sizes each segment to the area of the count itself.
+/// shares the element, so a count between two whole numbers draws the one
+/// (`whole`).
 pub(crate) fn frond(raw: Element, p: &CanopyParams) -> Result<Element> {
-    let count = p.leaflet_count.round() as usize;
-    let grown = (p.leaflet_count / count as f64).sqrt();
+    let (count, grown) = whole(p);
     let (lift, _) = frame(Vec3::X);
     let rows: Vec<_> = leaflets(Vec3::ZERO, Vec3::X, (*p, None), count, None).collect();
     let end = rows[count - 1];
@@ -104,6 +103,27 @@ pub(crate) fn frond(raw: Element, p: &CanopyParams) -> Result<Element> {
         })
         .collect();
     sheet(&raw, p, &segments)
+}
+
+/// The whole number of segments a frond of `p`'s count draws, and what each
+/// one's length is taken by so that they cover the area fronds of either
+/// number would between them: of the two, the one that needs less of it.
+fn whole(p: &CanopyParams) -> (usize, f64) {
+    let area = |n: usize| -> f64 {
+        let all = leaflets(Vec3::ZERO, Vec3::X, (*p, None), n, None);
+        all.map(|l| l.share.unwrap_or(1.).powi(2)).sum()
+    };
+    let (least, more) = (organs::leaflets(p), p.leaflet_count.fract());
+    if more == 0. {
+        return (least, 1.);
+    }
+    let both = [least, least + 1].map(|n| (n, area(n)));
+    let meant = both[0].1 + (both[1].1 - both[0].1) * more;
+    let [few, many] = both.map(|(n, own)| (n, (meant / own).sqrt()));
+    match few.1.ln().abs() <= many.1.ln().abs() {
+        true => few,
+        false => many,
+    }
 }
 
 /// The joined sheet of `segments` with every detail level, its connector

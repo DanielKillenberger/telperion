@@ -107,8 +107,15 @@ fn the_light_reads_the_segments_whatever_the_join() {
 #[test]
 fn a_costapalmate_leaf_stays_on_its_costa() {
     let _turn = crate::one_tree::turn();
-    let mut f = palm(0.5, 0.7, 40.0);
-    (f.canopy.rachis_arch, f.canopy.size_variation) = (-0.75, 0.5);
+    // Arched, and straight with a longer costa.
+    for (spread, arch) in [(0.7, -0.75), (0.3, 0.0)] {
+        let mut f = palm(0.5, spread, 40.0);
+        (f.canopy.rachis_arch, f.canopy.size_variation) = (arch, 0.8);
+        stays_on_its_costa(f);
+    }
+}
+
+fn stays_on_its_costa(f: Family) {
     let built = built(&f);
     let blade = foliage::blade(&executor::element(f.element).unwrap());
     let axes = foliage::rachises(&built.skeleton.tree, &f.canopy, blade);
@@ -122,18 +129,20 @@ fn a_costapalmate_leaf_stays_on_its_costa() {
     for m in o.leaves.as_ref().unwrap().instances.matrices() {
         for &i in &bases {
             let p = transform_point(&m, e.positions[i]);
-            let spans = axes.iter().flat_map(|a| a.points.windows(2));
-            let off = spans.map(|w| {
-                let run = w[1] - w[0];
-                let t = ((p - w[0]).dot(run) / run.length_squared()).clamp(0.0, 1.0);
-                p.distance(w[0] + run * t)
+            let off = axes.iter().flat_map(|a| {
+                let spans = a.points.windows(2).zip(a.radii.windows(2));
+                spans.map(|(w, r)| {
+                    let run = w[1] - w[0];
+                    let t = ((p - w[0]).dot(run) / run.length_squared()).clamp(0.0, 1.0);
+                    p.distance(w[0] + run * t) - (r[0] + (r[1] - r[0]) * t)
+                })
             });
             worst = worst.max(off.fold(f64::INFINITY, f64::min));
         }
     }
-    println!("worst base {worst:.4} m off its costa");
-    // The costa is 12 mm thick at its first segment.
-    assert!(worst < 0.02, "a base {worst} m off its costa");
+    println!("worst base {worst:.4} m out of its costa's wood");
+    // Stored placements turn a base this far by their rounding.
+    assert!(worst < 0.005, "a base {worst} m out of its costa's wood");
     // A stored placement holds a size to about a thousandth.
     let mut sizes: Vec<_> = o
         .leaves

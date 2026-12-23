@@ -12,6 +12,22 @@ fn along(coords: &[f32], v: usize) -> i64 {
     (f64::from(coords[2 * v]) * 100_000.0).round() as i64
 }
 
+/// The component's sections from base to tip where it ends in several tips,
+/// None for any other.
+pub(super) fn rows(coords: &[f32], count: usize, comp: &[usize]) -> Option<Vec<Vec<usize>>> {
+    if coords.len() < 2 * count {
+        return None;
+    }
+    let mut sections: BTreeMap<i64, Vec<usize>> = BTreeMap::new();
+    for &v in comp {
+        sections.entry(along(coords, v)).or_default().push(v);
+    }
+    let rows: Vec<Vec<usize>> = sections.into_values().collect();
+    let tips = rows.last()?;
+    let several = tips.len() > 1 && tips.iter().all(|&v| coords[2 * v + 1] == 0.0);
+    (rows.len() > 2 && several).then_some(rows)
+}
+
 /// Maps every dropped vertex of `comp` onto a kept one where the component
 /// ends in several tips. False, and `map` untouched, for any other.
 pub(super) fn collapse(
@@ -23,18 +39,9 @@ pub(super) fn collapse(
     map: &mut [usize],
 ) -> bool {
     let count = positions.len() / 3;
-    if coords.len() < 2 * count {
+    let Some(rows) = rows(coords, count, comp) else {
         return false;
-    }
-    let mut sections: BTreeMap<i64, Vec<usize>> = BTreeMap::new();
-    for &v in comp {
-        sections.entry(along(coords, v)).or_default().push(v);
-    }
-    let rows: Vec<Vec<usize>> = sections.into_values().collect();
-    let tips = rows.last().map_or(&[][..], |r| r);
-    if rows.len() < 3 || tips.len() < 2 || tips.iter().any(|&v| coords[2 * v + 1] != 0.0) {
-        return false;
-    }
+    };
     let kept: Vec<usize> = (0..rows.len())
         .filter(|&r| rows[r].iter().any(|&v| is_kept[v]))
         .collect();

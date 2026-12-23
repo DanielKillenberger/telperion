@@ -158,7 +158,7 @@ pub(crate) fn build_morph_bundle(
                 .map(|v| target_of(positions, normals, v))
                 .collect();
             for comp in connected_components(v_count, cur_slice) {
-                let c = component_centroid(positions, &comp);
+                let c = pivot(positions, coords, &comp);
                 for &v in &comp {
                     let mut t = target_of(positions, normals, v);
                     t.pos = [c[0], c[1], c[2], -1.0];
@@ -166,7 +166,7 @@ pub(crate) fn build_morph_bundle(
                 }
             }
             for comp in connected_components(v_count, prev_slice) {
-                let c = component_centroid(positions, &comp);
+                let c = pivot(positions, coords, &comp);
                 for &v in &comp {
                     let mut t = target_of(positions, normals, v);
                     t.pos = [c[0], c[1], c[2], 1.0];
@@ -205,7 +205,7 @@ pub(crate) fn build_morph_bundle(
         }
         let mut partner = vec![None; v_count];
         for comp in &replaced {
-            let c = component_centroid(positions, comp);
+            let c = pivot(positions, coords, comp);
             for &v in comp {
                 partner[v] = Some([c[0], c[1], c[2], 1.0]);
             }
@@ -223,6 +223,7 @@ pub(crate) fn build_morph_bundle(
                 if comp_kept.is_empty() {
                     let c = component_centroid(positions, &comp);
                     if !replaced.is_empty() {
+                        let c = pivot(positions, coords, &comp);
                         for &v in &comp {
                             partner[v] = Some([c[0], c[1], c[2], -1.0]);
                         }
@@ -305,6 +306,16 @@ pub(crate) fn build_morph_bundle(
         levels: out_levels,
         indices: out_indices,
         disjoint_mask,
+    }
+}
+
+/// The point a component handed over whole shrinks to and grows from: where a
+/// sheet with several tips is attached, so it never leaves its petiole, and
+/// the centroid of any other.
+fn pivot(positions: &[f32], coords: &[f32], comp: &[usize]) -> [f32; 3] {
+    match forked::rows(coords, positions.len() / 3, comp) {
+        Some(rows) => component_centroid(positions, &rows[0]),
+        None => component_centroid(positions, comp),
     }
 }
 
@@ -944,6 +955,14 @@ mod tests {
                     |k: usize| raw_tri_set(&positions, &slice(&element.level_indices, &raw[k]));
                 assert_eq!(at(0.0).0, level(l), "{what} at 0");
                 assert_eq!(at(1.0).0, level(l - 1), "{what} at 1");
+                // Half way over, both sheets still stand on the petiole.
+                let base = |v: &&u32| element.coords[2 * **v as usize] == 0.0;
+                for &v in out.iter().filter(base) {
+                    let v = v as usize;
+                    let own = [0, 1, 2].map(|k| positions[3 * v + k]);
+                    let half = eval_gpu_morph_pos(own, bundle.targets[l * count + v], 0.5);
+                    assert_eq!(qpos(half), qpos(own), "{what} leaves its petiole");
+                }
                 let (from, half, to) = (at(0.0).1, at(0.5).1, at(1.0).1);
                 assert!(half > 0.85 * from.min(to), "{what}: {from} {half} {to}");
             }

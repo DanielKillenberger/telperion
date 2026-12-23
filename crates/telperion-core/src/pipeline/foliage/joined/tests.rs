@@ -208,18 +208,24 @@ fn a_shut_fan_still_has_a_surface() {
 /// A count between two whole numbers draws the area that many segments have.
 #[test]
 fn a_fractional_count_keeps_its_area() {
-    let of = |count: f64| {
-        let e = leaf(&CanopyParams {
-            leaflet_count: count,
-            leaflet_taper: 0.,
-            size_variation: 0.,
-            ..fan(0.01, 1., 120.)
-        });
-        area(&e, &e.indices) / count
-    };
-    let one = of(3.);
-    for count in [2., 2.49, 2.5, 2.99, 28.5] {
-        assert!((of(count) / one - 1.).abs() < 0.01, "count {count}");
+    for taper in [0., 0.2, 0.9] {
+        let of = |count: f64| {
+            let e = leaf(&CanopyParams {
+                leaflet_count: count,
+                leaflet_taper: taper,
+                size_variation: 0.,
+                ..fan(0.01, 1., 120.)
+            });
+            area(&e, &e.indices)
+        };
+        for (least, more) in [(2., 0.01), (2., 0.49), (2., 0.99), (28., 0.5)] {
+            let meant = of(least) * (1. - more) + of(least + 1.) * more;
+            let ratio = of(least + more) / meant;
+            assert!(
+                (ratio - 1.).abs() < 0.01,
+                "{least} + {more}, taper {taper}: {ratio}"
+            );
+        }
     }
 }
 

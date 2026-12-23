@@ -514,6 +514,10 @@ fn joined(
         true => bark / off,
         false => f64::INFINITY,
     };
+    let below = match costa > 0. {
+        true => p.rachis_length * first / costa,
+        false => f64::INFINITY,
+    };
     let rise = costa * p.rachis_arch.abs() * (last - first);
     let mut turn = |most: f64| p.scatter.to_radians().min(most) * rng.range(-1., 1.);
     let (roll, bend) = (turn(most(rise)), turn(most(costa)));
@@ -522,8 +526,9 @@ fn joined(
     let hung = CanopyParams {
         size: p.size * length,
         scatter: 0.,
-        // A larger blade draws the costa's arch out by as much.
-        size_variation: p.size_variation.min(most(rise)),
+        // A larger blade draws the costa out by as much: its arch no farther
+        // than the bark, its length no farther than the petiole below it.
+        size_variation: p.size_variation.min(most(rise)).min(below),
         ..p
     };
     let axis = end.run.rotate(side, bend);
