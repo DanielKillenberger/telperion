@@ -475,6 +475,7 @@ impl Surface<'_> {
             self.run.trunk,
             self.run.root,
             self.run.aerial,
+            self.curve.carries_relief(self.run),
             CambialSite::on(&self.curve.sites, self.run.first),
             self.curve.fillet(self.run.first),
         )
@@ -584,28 +585,21 @@ impl Surface<'_> {
             }
             let x = q.pos;
             let a = parent.signal(&q);
-            let grain = fluting::grain_angle(
+            let (drawn, parent_r) = self
+                .curve
+                .bark_chart(&q.p, q.angle, parent.run.trunk, false);
+            // The flare's fan, as far as the bark has relief to line up:
+            // smooth bark keeps the grain it had.
+            let plain = fluting::grain_angle(
                 self.curve.spiral_grain,
                 q.p.along,
                 self.curve.height,
                 q.angle,
                 false,
             );
-            let parent_r = if parent.run.trunk && !self.curve.collars.is_empty() {
-                let (sin_q, cos_q) = q.angle.sin_cos_fixed();
-                let q_rad = q.p.normal * cos_q + q.p.binormal * sin_q;
-                let q_around = q.p.binormal * cos_q - q.p.normal * sin_q;
-                let (b_m, _, _) = super::super::buttress::eval(
-                    &self.curve.collars,
-                    q.p.centre.y,
-                    q_rad,
-                    q_around,
-                );
-                q.p.radius + b_m
-            } else {
-                q.p.radius
-            };
-            let chart = parent_chart(q.p.along - cap, grain, parent_r, reference);
+            let relief = self.curve.relief_gate_at(q.p.radius, q.p.centre.y);
+            let turn = plain + (drawn - plain) * relief;
+            let chart = parent_chart(q.p.along - cap, turn, parent_r, reference);
             return Some(
                 [
                     s,

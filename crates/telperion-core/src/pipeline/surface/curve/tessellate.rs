@@ -315,11 +315,7 @@ impl Curve {
                     plan.root,
                     plan.aerial,
                     plan.first,
-                    if viewer.orthographic {
-                        None
-                    } else {
-                        Some(viewer.eye)
-                    },
+                    plan.relief,
                     out,
                 );
                 if before {
@@ -362,7 +358,7 @@ impl Curve {
         root: bool,
         aerial: bool,
         first: u32,
-        eye: Option<Vec3>,
+        relief: bool,
         out: &mut Tessellation,
     ) {
         for k in 0..ring.sides {
@@ -370,23 +366,16 @@ impl Curve {
             let (position, normal) = match ring.shape {
                 Some(shape) => self.cell_vertex(shape, angle),
                 None if ring.form[0] > 0. => shoot::vertex(ring, angle, self.furrow_depth),
-                None => self.vertex_with_sites_eye(
+                None => self.vertex_with_sites(
                     &ring.point,
                     angle,
                     ring.slope,
                     trunk,
                     root,
                     aerial,
-                    self.has_bark_relief()
-                        && (trunk
-                            || self
-                                .runs
-                                .iter()
-                                .find(|r| r.first == first)
-                                .is_some_and(|r| self.is_primary_root(r))),
+                    relief,
                     super::CambialSite::on(&self.sites, first),
                     self.fillet(first),
-                    eye,
                 ),
             };
             let (position, normal) = ring.socket.map_or((position, normal), |s| {
@@ -404,39 +393,8 @@ impl Curve {
                     ring.point.binormal.y,
                 );
                 (arc_ang, ring.point.radius * perim_scale)
-            } else if trunk && !self.collars.is_empty() {
-                let (sin_a, cos_a) = angle.sin_cos_fixed();
-                let radial = ring.point.normal * cos_a + ring.point.binormal * sin_a;
-                let around = ring.point.binormal * cos_a - ring.point.normal * sin_a;
-                let (b_m, b_dtheta, _) = super::super::buttress::eval(
-                    &self.collars,
-                    ring.point.centre.y,
-                    radial,
-                    around,
-                );
-                let r_eff = ring.point.radius + b_m;
-                let fan = super::super::buttress::azimuth_fan(b_m, b_dtheta, r_eff);
-                (
-                    super::super::fluting::grain_angle(
-                        self.spiral_grain,
-                        ring.point.along,
-                        self.height,
-                        angle + fan,
-                        root,
-                    ),
-                    r_eff,
-                )
             } else {
-                (
-                    super::super::fluting::grain_angle(
-                        self.spiral_grain,
-                        ring.point.along,
-                        self.height,
-                        angle,
-                        root,
-                    ),
-                    ring.point.radius,
-                )
+                self.bark_chart(&ring.point, angle, trunk, root)
             };
             push(
                 out,
@@ -529,9 +487,24 @@ impl Curve {
             trunk,
             root,
             false,
+            false,
             super::CambialSite::on(&self.sites, 0),
             None,
         )
+    }
+
+    /// How deep the sine furrow is cut at `p`. Where the bark's own relief
+    /// stands on the mesh, the sine furrow gives way to it.
+    fn sine_furrow(&self, p: &CurvePoint, relief: bool) -> f64 {
+        let depth = self.furrow_depth;
+        if !relief || depth.abs() <= 0.008 {
+            return depth;
+        }
+        depth
+            * (1.0
+                - crate::math::smoothstep(0.10, 0.20, p.radius)
+                    * crate::math::smoothstep(0.008, 0.024, depth.abs())
+                    * self.relief_gate_at(p.radius, p.centre.y))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -543,56 +516,19 @@ impl Curve {
         trunk: bool,
         root: bool,
         aerial: bool,
+        relief: bool,
         sites: &[super::CambialSite],
         fillet: Option<&super::Fillet>,
-    ) -> (Vec3, Vec3) {
-        self.vertex_with_sites_eye(
-            p, angle, slope, trunk, root, aerial, false, sites, fillet, None,
-        )
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn vertex_with_sites_eye(
-        &self,
-        p: &CurvePoint,
-        angle: f64,
-        slope: f64,
-        trunk: bool,
-        root: bool,
-        aerial: bool,
-        relief_run: bool,
-        sites: &[super::CambialSite],
-        fillet: Option<&super::Fillet>,
-        eye: Option<Vec3>,
     ) -> (Vec3, Vec3) {
         let (sin, cos) = angle.sin_cos_fixed();
         let radial = p.normal * cos + p.binormal * sin;
         let around = p.binormal * cos - p.normal * sin;
         let contact = fillet.and_then(|f| f.sample(p.along, angle));
-        let mut eff_furrow = self.furrow_depth;
-        if let Some(eye_pos) = eye {
-            if relief_run
-                && (!trunk || p.centre.y < 6.0)
-                && eff_furrow.abs() > 0.008
-                && p.radius > 0.10
-            {
-                let fg = self.relief_gate_at(p.radius, p.centre.y);
-                if fg > 0.0 {
-                    let near_hi = (p.radius * 10.0).clamp(2.35, 9.0);
-                    let dist = p.centre.distance(eye_pos);
-                    let close_sub = (1.0 - crate::math::smoothstep(0.65 * near_hi, near_hi, dist))
-                        * crate::math::smoothstep(0.10, 0.20, p.radius)
-                        * crate::math::smoothstep(0.008, 0.024, eff_furrow.abs())
-                        * fg;
-                    eff_furrow *= 1.0 - close_sub;
-                }
-            }
-        }
         let (profile, flute_turn, d_flute_ds) = super::super::fluting::contact_profile(
             contact.as_ref().map(|z| z.signal),
             self.cambial_fluting,
             self.spiral_grain,
-            eff_furrow,
+            self.sine_furrow(p, relief),
             sites,
             self.height,
             p.radius,
@@ -633,6 +569,37 @@ impl Curve {
         contact.map_or((pos, n), |z| z.weld(pos, n))
     }
 
+    /// The azimuth and radius bark is read at on any wood but a surface root,
+    /// a flare's fan towards its roots included. A fillet reads its bearer's
+    /// bark through this too: any other azimuth would lay different furrows
+    /// over the bearer's, and tear along the join.
+    pub(super) fn bark_chart(
+        &self,
+        p: &CurvePoint,
+        angle: f64,
+        trunk: bool,
+        root: bool,
+    ) -> (f64, f64) {
+        let (mut turned, mut radius) = (angle, p.radius);
+        if trunk && !self.collars.is_empty() {
+            let (sin, cos) = angle.sin_cos_fixed();
+            let radial = p.normal * cos + p.binormal * sin;
+            let around = p.binormal * cos - p.normal * sin;
+            let (rib, turn, _) =
+                super::super::buttress::eval(&self.collars, p.centre.y, radial, around);
+            radius += rib;
+            turned += super::super::buttress::azimuth_fan(rib, turn, radius);
+        }
+        let grain = super::super::fluting::grain_angle(
+            self.spiral_grain,
+            p.along,
+            self.height,
+            turned,
+            root,
+        );
+        (grain, radius)
+    }
+
     /// Native-only helper for rest-pose LOD0 bark-relief baking (`telperion-ffi`).
     /// Excluded from `wasm32` so `dist/telperion.wasm` pays zero bytes.
     /// Returns `(position, normal, [along, angle_rad, r_eff], valley_concavity, parent_contact)`.
@@ -644,7 +611,6 @@ impl Curve {
         p: &CurvePoint,
         angle: f64,
         slope: f64,
-        suppress_legacy_furrow: f64,
     ) -> (Vec3, Vec3, [f64; 3], f32, Option<([f32; 3], f32)>) {
         let run = &self.runs[run_idx];
         let sites = super::CambialSite::on(&self.sites, run.first);
@@ -653,12 +619,11 @@ impl Curve {
         let radial = p.normal * cos + p.binormal * sin;
         let around = p.binormal * cos - p.normal * sin;
         let contact = fillet.and_then(|f| f.sample(p.along, angle));
-        let eff_furrow = self.furrow_depth * (1.0 - suppress_legacy_furrow.clamp(0.0, 1.0));
         let (profile, flute_turn, d_flute_ds) = super::super::fluting::contact_profile(
             contact.as_ref().map(|z| z.signal),
             self.cambial_fluting,
             self.spiral_grain,
-            eff_furrow,
+            self.sine_furrow(p, self.carries_relief(run)),
             sites,
             self.height,
             p.radius,
@@ -702,29 +667,8 @@ impl Curve {
             let (arc_ang, perim_scale) =
                 super::super::section::ellipse_arc_uv(angle, load, p.normal.y, p.binormal.y);
             (arc_ang, p.radius * perim_scale)
-        } else if run.trunk && !self.collars.is_empty() {
-            let fan = super::super::buttress::azimuth_fan(b_m, b_dtheta, p.radius + b_m);
-            (
-                super::super::fluting::grain_angle(
-                    self.spiral_grain,
-                    p.along,
-                    self.height,
-                    angle + fan,
-                    run.root,
-                ),
-                p.radius + b_m,
-            )
         } else {
-            (
-                super::super::fluting::grain_angle(
-                    self.spiral_grain,
-                    p.along,
-                    self.height,
-                    angle,
-                    run.root,
-                ),
-                p.radius,
-            )
+            self.bark_chart(p, angle, run.trunk, run.root)
         };
         let valley = if run.trunk && !self.collars.is_empty() {
             super::super::buttress::valley_concavity(&self.collars, p.centre.y, b_m) as f32

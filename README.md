@@ -45,6 +45,8 @@ On a phone the tree fills the screen. One bar at the bottom holds the age and op
 
 Use **Inspect LOD** in Valley Landscape or under **Scene → Lighting** in Studio. Press **L** to hold the last frame’s camera for detail selection, then move closer to inspect the wood and leaves. Press **L** again to resume. **LOD tier** colors Hero trees mint, Mid amber and Far violet, with alternating brightness across the wood’s rings and sides. **Foliage level** colors leaf mesh levels from blue to gold and Morton clusters violet, pink and red. **Wind activity** shows displacement from rest in blue through cyan and yellow to red (about 51 cm). **Off** restores normal shading. Wind and ongoing growth continue while selection is frozen.
 
+Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. Trees added in earlier releases still open and look as they did.
+
 An AI client connected through Studio's MCP session calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning.
 
 https://github.com/user-attachments/assets/47c668ef-1174-4dfc-9d89-cf11f4834613
@@ -65,6 +67,8 @@ const tree = engine.build(family, { surface: true, foliage: true });
 // tree.foliage: one leaf mesh, twelve bytes a leaf - three Uint32 words with
 // the reference box they decode against - and bounds. `leafTransform` rebuilds
 // the sixteen column-major floats for a caller that wants them.
+// tree.foliage.mask: the leaf's outline as a texture, where its margin is
+// lobed or toothed; packages/three/README.md shows how to draw with it.
 // tree.organ: the flowers, where the tree flowers (Yoshino cherry, Telperion, Laurelin) -
 // one flower mesh and three Uint32 words a floret, decoded by `leafTransform`
 // against their own reference box. When present, organ.development packs
@@ -103,7 +107,7 @@ const poses = motion.advance(performance.now() / 1000); // 20 floats a limb, the
 const tip = motion.deformPoint(7, motion.limbs[7].tipRest); // where limb 7's tip stands now
 ```
 
-A pose is five `vec4`: the limb's rest pivot and inverse length, its moved pivot, the rotation its ancestors hand it, its rest axis, and its own bend as a rotation vector. `deformPoint(poses, limbId, restPoint)` is the cantilever those stand for, on the CPU, so a renderer, a collider and gameplay read one answer; `motion.limbs` gives each limb's rest chord, parent and order. `setWind(0)` is calm: the limbs stand at their exact rest poses and `motion.settled()` is true, unless a contact is still moving them. A value outside its range is refused by name (`contact.radius = -1`). The solver lives in the engine that built the tree: building again on that engine, or releasing or disposing it, ends the motion and every call then throws, so a second moving tree takes a second engine. A build without `motion` is byte for byte the build it was.
+A pose is five `vec4`: the limb's rest pivot and inverse length, its moved pivot, the rotation its ancestors hand it, its rest axis, and its own bend as a rotation vector. `deformPoint(poses, limbId, restPoint)` is the cantilever those stand for, on the CPU, so a renderer, a collider and gameplay read one answer; `motion.limbs` gives each limb's rest chord, parent and order. `setWind(0)` is calm: the limbs stand at their exact rest poses and `motion.settled()` is true, unless a contact is still moving them. In Tree Studio a side branch also gets a pose of its own while a hand presses it; here it moves with the limb that bears it. A value outside its range is refused by name (`contact.radius = -1`). The solver lives in the engine that built the tree: building again on that engine, or releasing or disposing it, ends the motion and every call then throws, so a second moving tree takes a second engine. A build without `motion` is byte for byte the build it was.
 
 For Three.js, `telperion/three` draws the tree and moves it ([packages/three](packages/three/README.md)). Three.js 0.187 or later is its optional peer: a consumer who never imports `telperion/three` needs no `three` installed.
 
@@ -164,11 +168,11 @@ The native entry is `mesh::{build, drawn, GrowthSession}` and `pipeline::build` 
 
 Paths below `pipeline/` are in `crates/telperion-core/src`.
 
-`crates/telperion-export` writes a grown tree as glTF 2.0 binary for game engines and DCC tools: the wood's CPU surface, the leaves and flowers instanced with `EXT_mesh_gpu_instancing`, a skin whose joints are the scaffold limbs of `MotionHierarchy`, and the fitted capsules as nodes with `extras` (the layout is in the crate's documentation). `telperion.wasm` does not link it; Tree Studio loads it lazily on demand through its own browser Wasm worker (`crates/telperion-studio-export`). `cargo run --release -p telperion-export -- <preset-id> <out.glb>` writes a preset's tree.
+`crates/telperion-export` writes a grown tree as glTF 2.0 binary for game engines and DCC tools: the wood's CPU surface, the leaves and flowers instanced with `EXT_mesh_gpu_instancing`, a lobed or toothed leaf cut to its outline by an alpha texture, a skin whose joints are the scaffold limbs of `MotionHierarchy`, and the fitted capsules as nodes with `extras` (the layout is in the crate's documentation). `telperion.wasm` does not link it; Tree Studio loads it lazily on demand through its own browser Wasm worker (`crates/telperion-studio-export`). `cargo run --release -p telperion-export -- <preset-id> <out.glb>` writes a preset's tree.
 
 To flower a natural tree, set `/bloom/flowering` between 0 and 1. Cherries flower along their young shoots instead of at the tips: raise `/bloom/lateralFlowering` to open the side buds there, as Yoshino cherry does. With supernatural effects enabled, an explicit flowering age value takes precedence, even at zero. Raise `/bloom/axillaryShare` to move flowering from the tips into distal leaf axils. The stalks rise above the leaf blade and paired flowers fan apart. For rosemary-like clusters, raise `/canopy/oppositeLeaves`, keep the rachis short and use two or three florets per cluster. All of these flowering parameters default to zero.
 
-A flower's stalk has a thickness of its own, `/bloom/pedicelWidth`, and widens under the petals into the cup they stand on. Raise `/bloom/pedicelVariation` for stalks of different lengths in one cluster, and `/bloom/spreadVariation` to turn a flat wheel of flowers into a loose umbel whose blossoms lean clear of one another. Each petal is one smooth curved surface, drawn with more triangles the closer the camera comes.
+A flower's stalk has a thickness of its own, `/bloom/pedicelWidth`, and widens under the petals into the cup they stand on. Stalk and cup have colours of their own under `/material/stalk*` and `/material/cup*`; `/material/stalkShare` moves them there from the shoot's colour, and both keep it while the fruit hangs. Raise `/bloom/pedicelVariation` for stalks of different lengths in one cluster, and `/bloom/spreadVariation` to turn a flat wheel of flowers into a loose umbel whose blossoms lean clear of one another. Each petal is one smooth curved surface, drawn with more triangles the closer the camera comes.
 
 Under `/bloom`, increase `corollaFusion` to grow a common tube beneath the lobes. Raise `bilateralSymmetry` to lift the upper petals and spread the lower ones. `lowerLipScale` emphasises or shortens the lower lip as symmetry increases. All three default to zero.
 
@@ -294,7 +298,7 @@ The shading normal differentiates this filtered height at the fragment,
 holding the footprint fixed, so changing the filter does not create relief.
 Four subpixel shading evaluations integrate the normal's nonlinear lighting;
 the geometry coverage and existing shadow lookup are unchanged.
-These fields affect shading only.
+These fields change how the wood is drawn, never the tree that grew.
 
 Colour and cavity are numeric rows too. `fissureRed/Green/Blue` and
 `crestRed/Green/Blue` (linear offsets, −1–1) tint the relief's lows and highs,
@@ -376,8 +380,11 @@ would look like, not damp growth itself. `directionalOcclusion` (0-1) walks
 the height field towards the sun and darkens a furrow floor its own crest
 stands over, which leaves the sun side of the same furrow lit; it adds no
 light and changes no shadow map. `depthStrength` (0-1) gives the relief depth
-beyond the shaded normal. All fifteen default to zero, and with them at zero a
-document renders exactly as it did before they existed.
+beyond the shaded normal: furrowed bark on a trunk or limb moves the drawn mesh
+by it, papery bark and twigs a traced ray. Close up and from across a meadow it
+is the same relief, which fades only as the picture stops resolving it. All
+fifteen default to zero, and with them at zero a document renders exactly as it
+did before they existed.
 
 Smooth bark is colour rather than relief. `lichenScale` (0-1 metres) is the
 size of the cells lichen patches scatter over, and `lichenCoverage` (0-1) the

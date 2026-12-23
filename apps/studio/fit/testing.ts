@@ -87,6 +87,7 @@ export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000
       if (offline) throw Error("offline");
       return [{ id: "hedge-oak-1", name: "Hedge oak", author: "ada", tier: "community", query }];
     },
+    link: () => "",
     draft: () => draft,
     setDraft: next => { draft = next; },
     human,

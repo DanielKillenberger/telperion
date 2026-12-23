@@ -92,20 +92,20 @@ describe("a moving tree", () => {
   });
 
   it("casts its shadow through depth materials bent by the same poses, and so does its clone", () => {
-    const depth = meshes(tree)[0].customDepthMaterial!, distance = meshes(tree)[0].customDistanceMaterial!;
+    const shadows = (of: TelperionThreeTree) => meshes(of).map(mesh => [mesh.customDepthMaterial!, mesh.customDistanceMaterial!] as const);
+    const [depth, distance] = shadows(tree)[0];
     expect(depth).toBeInstanceOf(MeshDepthMaterial);
     expect((depth as MeshDepthMaterial).depthPacking).toBe(RGBADepthPacking);
     expect(distance).toBeInstanceOf(MeshDistanceMaterial);
-    for (const [made, stock] of [[depth, ShaderLib.depth], [distance, ShaderLib.distance]] as const) {
+    // The leaves may hold a pair of their own, bent by the same poses.
+    for (const [made, stock] of shadows(tree).flatMap(([a, b]) => [[a, ShaderLib.depth], [b, ShaderLib.distance]] as const)) {
       const shader = { vertexShader: stock.vertexShader, fragmentShader: stock.fragmentShader, uniforms: {} as Record<string, IUniform> };
       made.onBeforeCompile(shader as unknown as Compiled, undefined as never);
       expect(shader.vertexShader).toContain("transformed = telperionMoved;");
       expect(shader.uniforms.telperionPoses.value).toBe(texture);
     }
     const clone = tree.clone();
-    for (const mesh of [...meshes(tree), ...meshes(clone)]) {
-      expect([mesh.customDepthMaterial, mesh.customDistanceMaterial]).toEqual([depth, distance]);
-    }
+    shadows(clone).forEach((pair, k) => pair.forEach((made, i) => expect(made).toBe(shadows(tree)[k][i])));
     let freed = 0;
     depth.addEventListener("dispose", () => freed++);
     clone.dispose();

@@ -2,8 +2,9 @@
 mod common;
 #[path = "common/resolution.rs"]
 mod resolution;
+use resolution::settled;
 use telperion_core::{math::Vec3, mesh, presets::Preset};
-use telperion_render::{render, Camera, Renderer, View, STILL_FORMAT};
+use telperion_render::{Camera, Renderer, View, STILL_FORMAT};
 
 #[test]
 fn resolved_scales_survive_until_the_two_pixel_boundary() {
@@ -34,7 +35,7 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
             // room paints there and clear of silhouette and ground, so a
             // thinner trunk than the oak's is measured on its own pixels.
             renderer.set_view(View::Clay);
-            let clay = render(&mut renderer, &camera, 800, 500).unwrap();
+            let clay = settled(&mut renderer, &camera, 800, 500);
             let strip = 400 - 100 / distance..400 + 100 / distance;
             let mask = resolution::wood_mask(&clay)
                 .into_iter()
@@ -46,14 +47,12 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
                 mask.len()
             );
             renderer.set_view(View::Bare);
-            let high = render(&mut renderer, &camera, 1600, 1000).unwrap();
-            let low = render(&mut renderer, &camera, 800, 500).unwrap();
+            let high = settled(&mut renderer, &camera, 1600, 1000);
+            let low = settled(&mut renderer, &camera, 800, 500);
             let (mean, p95) = resolution::masked_agreement(&high, &low, &mask);
             eprintln!("{preset:?} {distance}x resolution: {} pixels, mean {mean:.6}/255, p95 {p95:.2}/255", mask.len());
-            // The prefiltered bark's bounds (see the assertion below; fn-383/fn-384
-            // calibrated oak contrast + closed-loop trunk measures 4.98/15.25 at 2x
-            // and 7.76/23.50 at 4x -> +0.5 mean / +2.0 p95 rule).
-            let bound = if distance == 2 { 5.7 } else { 8.3 };
+            // The prefiltered bark's bounds (see the assertion below).
+            let bound = if distance == 2 { 7.25 } else { 5.95 };
             rows.push((format!("{preset:?} {distance}x"), mean, p95, bound));
         }
     }
@@ -83,8 +82,15 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
     // followed tree height (fn-351), the trunk at the strip widened from 55
     // to 64 pixels at 2x and from 28 to 33 at 4x, and it reads 5.20 / 13.50
     // and 6.53 / 17.25, its shimmer within 0.4 of the full-size reference's.
+    // On 23 Dec 2026 they were re-pinned by the same rule, on settled stills,
+    // when the oak's furrows kept their depth past 3 m instead of turning to
+    // paint, and its preset took them to their whole depth: 6.73 / 24.25 at 2x
+    // (3.63 / 10.25 before) and 5.44 / 16.5 at 4x (3.52 / 9.0). It is light
+    // and shade, not crawl: sliding the camera, the strip shimmers 1.80 and
+    // 0.99, less than its full-size reference (2.49 and 1.61) at both
+    // (examples/bark_distance_frames).
     for (fixture, mean, p95, bound) in &rows {
-        let tail = if fixture.ends_with("2x") { 15.5 } else { 25.5 };
+        let tail = if fixture.ends_with("2x") { 26.25 } else { 18.5 };
         assert!(
             mean <= bound && *p95 <= tail,
             "distance series aliases on the {fixture}: mean {mean:.4}, p95 {p95:.2}"

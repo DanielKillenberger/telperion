@@ -263,16 +263,13 @@ impl ShadowState {
         wood_light: &Owned,
         wide: bool,
         near: bool,
-        eye: [f32; 3],
     ) -> Result<()> {
         let plan = self.key.as_ref().expect("shadow plan before packs");
         let motion = caster_motion(plan.wind);
-        let eye4 = [eye[0], eye[1], eye[2], if wide { 0.0 } else { 1.0 }];
         let uniform = ForestLightUniform {
             matrix: plan.light.view_projection,
             caster: [0.0, motion, 0.0, 0.0],
             centre: [0.0; 4],
-            eye: eye4,
         };
         ForestBatch::write_shadow_light(gpu, wood_light, &uniform);
         if !wide
@@ -312,7 +309,6 @@ impl ShadowState {
                         matrix: plan.light.view_projection,
                         caster: [near as u8 as f32, motion, 16.0, detail as u8 as f32],
                         centre: bucket.caster_shape,
-                        eye: eye4,
                     },
                 );
             }

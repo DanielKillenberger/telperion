@@ -10,6 +10,7 @@
 import { WebForestRenderer } from "@telperion/render/bindings";
 import type { Family } from "telperion";
 import { wire } from "telperion/internal/wire";
+import { hydrate } from "../../library/hydrate";
 import { decodeMap } from "../gift/face";
 import type { Carving } from "../gift/gift-api";
 import type { LandscapeTreeSpec } from "./landscape-tour";
@@ -66,7 +67,7 @@ export function placeGifts(gifts: readonly ValleyGift[]): PlacedGift[] {
     const clearing = clearings[gift.slotIndex];
     if (!clearing) continue;
     let family: string;
-    try { family = wire(gift.familyJson); } catch { continue; }
+    try { family = wire(hydrate(gift.familyJson)); } catch { continue; }
     // A tree turned by `yaw` shows its carving at world angle `carving.yaw − yaw`.
     placed.push({ gift, family, placement: [clearing.x, clearing.y, clearing.z, gift.carving.yaw - clearing.facing] });
   }

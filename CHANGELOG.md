@@ -15,27 +15,12 @@ December 2026 · Against 0.5.0.
 - **`PRESETS` no longer lists Ordinary (#271).** Use `ORDINARY` or `presetById("ordinary")`, which still work. `PRESETS[0]` is now a different tree.
 - **The leaf mesh is the uncut blade, and a mask cuts it (#232, #324).** The lobes of a leaf used to be cut into the mesh. Now the texture `foliage.mask` holds the outline. `telperion/three` applies it to the picture and the shadow, and GLB exports carry it as a texture on the leaf material. An oak leaf keeps its lobes and takes 60 triangles where it took 172. European beech and silver birch leaves now show their teeth. If you draw `foliage.positions` with your own material, [apply the mask](packages/three/README.md#the-leafs-outline), or the leaves are smooth ovals. The mask is `null` where the mesh already is the outline, as for needles. It adds about 0.1 s to the first build of a leaf; `mask: false` leaves it out.
 
-<!-- 0.6.0: PLACE FOR THE CHANGES STILL TO COME. Remove this comment when all are in, and check each line
-     against what was merged.
-     Still to be written: pushing moves branches (#321) · flower stalks and cups in their own colour (#322) ·
-     bark relief (#323) · own trees in the library (#325) · gate checks (#319, probably no line).
-
-     The leaf mask line above describes #324 as of fc70ac156, which was not merged when it was written.
-
-     If #327 (issue #320) is in, add under "Growth and geometry". Scots pine is new in 0.6.0, so only families
-     made by hand saw the fault in 0.5.0. #327 also adds its own line under "Unreleased": remove that one.
-- **Round needles keep their thickness (#320, #327).** A round needle built from two columns (`sectionRoundness` of 0.5 or more, `crossSegments` of 2) used to fold flat onto itself, with a hard jump of shade along it. It is now an open half shaft with two sides and a keel. The Scots pine uses it.
-
-     If #326 is in, put this in place of the "Obstacles and pruning (#223)" line under "Studio, library and gift
-     apps". Cuts are new in 0.6.0, so nobody saw the fault in a release:
-- **Obstacles and pruning (#223, #326).** Place obstacles, schedule cuts and replay how the tree grows around them. A cut removes everything inside its region, fine twigs included, and the tree grows on from the stubs. -->
-
 ### Unreal Engine 5.9 plugin (beta, Linux)
 
 The first plugin release. `Telperion-0.6.0-UE5.9-Linux.zip` on the GitHub release needs no Rust toolchain and no copy of this repository. Unzip it into your project's `Plugins` folder, then switch it on under **Edit > Plugins**: it is off by default. A project that already used the plugin from this repository must switch it on once too. See [docs/unreal-plugin.md](docs/unreal-plugin.md).
 
 - **Trees that grow, bend and fall (#228).** `ATelperionTreeActor` grows any shipped preset or a blend of two at runtime. Wind, pushes, axe strikes, pruning and felling move the same limbs, and boughs come to rest on the ground.
-- **Procedural bark and leaves (#237, #242, #251, #311).** The default materials use the same formulas as Tree Studio and ship no image textures.
+- **Procedural bark and leaves (#237, #242, #251, #311, #322, #323).** The default materials use the same formulas as Tree Studio and ship no image textures.
 - **Your own species (#313).** `LoadFamilyJson`, `LoadFamilyJsonFile`, `SetParameters` or the component's **Family Json Path** grow a species exported from Studio, MCP or `tune`. Input it cannot use is refused with the reason, and the current tree stays.
 - **Many trees in real time (#309, #310).** 48 trees with wind, ray-traced shadows and Lumen drew at about 39 FPS at 1080p on an RTX 3080. `SetSeason` changes the season without rebuilding the tree, and moving colliders push wood and leaves aside.
 - **Growth on screen (#312, #315).** `StepGrowthYearAsync` builds the next year on a worker thread. `SetGrowthProgress` moves leaves and shoots through the year. The largest frame at a year change fell from 213–219 ms to 37–53 ms.
@@ -73,15 +58,17 @@ The first plugin release. `Telperion-0.6.0-UE5.9-Linux.zip` on the GitHub releas
 - **Joined forks and roots (#266, #270, #275, #283, #311).** Limbs, fine shoots and main roots meet the wood they grow from without a seam.
 - **Limbs in one piece (#318).** A limb used to be drawn as a row of stepped sleeves where its shoots bend, most visibly on the Scots pine. Each limb is now one smooth piece on 11 of the 12 presets; the date palm had no such steps. Close views no longer drop limbs.
 - **Even spacing on conifer twigs (#297).** Shootlets are spread by twig length and reach the tip.
+- **Round needles keep their thickness (#327, issue #320).** A round needle built from two columns (`sectionRoundness` of 0.5 or more, `crossSegments` of 2) used to fold flat onto itself, with a hard jump of shade along it. It is now an open half shaft with two sides and a keel. The Scots pine uses it.
 
 New parameters that no shipped preset sets are at zero there and change nothing. [docs/parameters.md](docs/parameters.md) lists all of them.
 
 ### Studio and Forest materials and light
 
-- **Bark (#230, #233, #242, #282, #311).** Furrows, plates, fibres and torn edges come from a stress model of the bark, with relief at the trunk's outline close up. Moss, runoff and soil splash follow the tree's shape.
+- **Bark (#230, #233, #242, #282, #311, #323).** Furrows, plates, fibres and torn edges come from a stress model of the bark. One relief shapes the trunk's outline and its shading, and it lasts until the picture no longer resolves it. The Oregon white oak's furrows are 53 mm deep on a mature trunk, at every distance. Moss, runoff and soil splash follow the tree's shape.
 - **Peeling bark (#280, #282).** `/material/exfoliation` and six colour parameters show several ages of peeling bark and narrow the sheets on smaller branches.
 - **Leaves (#232, #242, #251, #260, #289, #308).** Every leaf has its own pose, outline and colour. Light through a leaf depends on its pigment and thickness. `leafFormVariation`, `leafChromaVariation` and `leafBackPubescence` are under `/material`.
 - **Autumn against the light (#314).** A backlit autumn leaf glows in its autumn colour. It used to glow green.
+- **Flower stalks and cups (#322).** `/material/stalk*`, `/material/cup*` and `/material/stalkShare` give a flower's stalk and cup their own colours. The Yoshino cherry's are dull red. In Studio and Forest, stalks now catch the sun on the side that faces it.
 - **Petals and fruit (#279, #284).** Petals show veins, a warmer throat and a soft sheen. Fruit shows wax, russet and shadow.
 - **Shade inside the crown (#235).** Each leaf's light comes from the real leaves around it. Studio has Daylight, Overcast, Backlight and Low sun.
 - **Sky, sunbeams and bloom (#234, #286, #290).** Neutral daylight colour, soft contact shadows, sun shafts through the crown and a four-level glow.
@@ -91,7 +78,7 @@ New parameters that no shipped preset sets are at zero there and change nothing.
 - **Smooth growth (#256).** Studio grows the tree in a Web Worker. Growing the 80-year Oregon white oak went from 33.3 to 57.2 FPS on an RTX 3080. Frames over 50 ms fell from 242 to 21 across seven measured scenes.
 - **Landscape (#285, #306).** The valley with 1,024 trees went from 22.6 to 44.0 FPS in the browser and uses about 100 MiB less graphics memory. A gust travels across trees, shadows and water.
 - **Distant conifers (#224, #314).** Norway spruce and Scots pine keep their needles' area with distance and have a new middle level of detail. A view of eight conifers went from 12.4 to 6.85 ms.
-- **Twigs move (#243).** Fine twigs bend from their base when brushed, spring back and settle.
+- **Push a branch (#243, #321).** In Studio, a branch follows the hand at once with its shoots and leaves, bends by its length, thickness and wood, and springs back. Fine twigs bend from their base.
 - **Felling (#227).** A tree in Landscape can be cut and falls onto the slope against its neighbours.
 - **LOD inspection (#287).** Press **L** to hold the detail levels while the camera moves on, and colour them by level or wind.
 
@@ -102,6 +89,7 @@ New parameters that no shipped preset sets are at zero there and change nothing.
 - **Obstacles and pruning (#223).** Place obstacles, schedule cuts and replay how the tree grows around them.
 - **Links (#236).** Every Studio view has its own address, with Back, Forward and Share.
 - **Growth controls (#274).** Step one year either way, or grow on and pause. The camera stays on its branch.
+- **Your own tree in the library (#325).** A changed tree shows **Add to library**. The form asks for two names and has a default licence, and the new tree gets a link to copy. Trees stored by earlier releases still open and look the same.
 - **Library and Tree Space (#252, #305).** The library updates while it is open and shows pictures of the drawn tree. The Tree-Space map blends the three nearest trees.
 - **MCP (#257, #267).** `search_parameters` finds parameters by a few words, and `get_parameters` filters and lists groups.
 - **Species lists (#269, #271).** Lists show the 11 species without the Ordinary baseline. Studio says "parameters" throughout.

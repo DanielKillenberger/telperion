@@ -148,7 +148,8 @@ crate::catalogue::rows! {
             applies: "`card`, needle or zero `serrationDepth`",
             dial: bounded("leaf_serration_count", "teeth along one margin, dormant at zero", [4.0, 12.0]),
         },
-        /// Flat blade at 0, four-sided shaft at 1.
+        /// Flat blade at 0, four-sided shaft at 1, or its open lower half on a
+        /// blade of two columns.
         pub section_roundness: f64 = "sectionRoundness" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Draw] {
             wire: 73,
@@ -156,7 +157,7 @@ crate::catalogue::rows! {
             note: "Refused above zero on a card; 0.5 or more marks the unit a needle; the \
                 renderer shades by it.",
             dial: bounded("leaf_section_roundness", "the blade's section, flat at nought and a \
-                four-sided needle at one", [0.15, 0.3]),
+                needle at one", [0.15, 0.3]),
         },
         /// Morphs a free blade or needle into a broad-based, keeled,
         /// forward-appressed imbricate conifer scale or awl (0 dormant, 0.5
@@ -184,7 +185,9 @@ crate::catalogue::rows! {
         },
         /// How many columns the blade is built from across its width. Raising
         /// it draws the section and the margins more smoothly, at more
-        /// triangles per leaf.
+        /// triangles per leaf. On a round needle two columns draw an open
+        /// half shaft, its two sides and the keel below them; four or more
+        /// close it all the way round.
         pub cross_segments: u32 = "crossSegments" "columns" Bounds::closed(2.0, 64.0) => [Plan] {
             wire: 70,
             check: input(Site::LeafCounts, 2, "leaf segments"),
@@ -267,7 +270,8 @@ pub struct Element {
     pub section_roundness: f64,
     /// Metres, attachment at origin, axis +Y, blade face +Z. One unit per instance.
     pub positions: Vec<Vec3>,
-    /// Blade triangles face +Z; a rounded section and the connector face outward.
+    /// Blade triangles face +Z, a needle's of two columns too; a closed
+    /// section and the connector face outward.
     pub indices: Vec<u32>,
     /// Two floats per position: the fraction along the blade, base to tip, and
     /// the signed fraction across it, left margin to right. Empty on an element built by

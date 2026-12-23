@@ -341,6 +341,59 @@ crate::catalogue::rows! {
             applies: "no flowering",
             dial: crate::catalogue::FLOWERS,
         },
+        /// The colour of a flower's stalk, and of the stalk several flowers
+        /// share, a linear reflectance per channel on the petals' scale. A
+        /// fruit hangs from the same stalk, so it keeps the colour.
+        pub stalk_red: f64 = "stalkRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 456,
+            check: input(Site::Material, 131, "stalk red"),
+            applies: "no flowering, or `stalkShare` zero",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// The green channel of `stalk_red`.
+        pub stalk_green: f64 = "stalkGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 457,
+            check: input(Site::Material, 132, "stalk green"),
+            applies: "no flowering, or `stalkShare` zero",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// The blue channel of `stalk_red`.
+        pub stalk_blue: f64 = "stalkBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 458,
+            check: input(Site::Material, 133, "stalk blue"),
+            applies: "no flowering, or `stalkShare` zero",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// The colour of the cup a stalk widens to under its flower, the calyx,
+        /// a linear reflectance per channel as `stalk_red` is.
+        pub cup_red: f64 = "cupRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 459,
+            check: input(Site::Material, 134, "cup red"),
+            applies: "no flowering, or `stalkShare` zero",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// The green channel of `cup_red`.
+        pub cup_green: f64 = "cupGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 460,
+            check: input(Site::Material, 135, "cup green"),
+            applies: "no flowering, or `stalkShare` zero",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// The blue channel of `cup_red`.
+        pub cup_blue: f64 = "cupBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 461,
+            check: input(Site::Material, 136, "cup blue"),
+            applies: "no flowering, or `stalkShare` zero",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// How far a flower's stalk and its cup have turned from young wood's
+        /// colour (`shoot_red`) to their own. At zero both are the shoot's.
+        pub stalk_share: f64 = "stalkShare" "share" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 462,
+            check: input(Site::Material, 137, "stalk share"),
+            applies: "no flowering",
+            dial: crate::catalogue::FLOWERS,
+        },
         /// Individual differences in blade expansion and folding during growth.
         pub leaf_form_variation: f64 = "leafFormVariation" "-" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 402,
@@ -1178,6 +1231,14 @@ impl Default for MaterialParams {
             fruit_blue: 0.02,
             fruit_roughness: 0.45,
             bloom_eye_share: 0.0,
+            // A green stalk and a reddish cup, and neither turned from the shoot.
+            stalk_red: 0.24,
+            stalk_green: 0.27,
+            stalk_blue: 0.09,
+            cup_red: 0.26,
+            cup_green: 0.07,
+            cup_blue: 0.05,
+            stalk_share: 0.0,
             leaf_form_variation: 0.0,
             leaf_chroma_variation: 0.0,
             hue_range_low: -0.03,

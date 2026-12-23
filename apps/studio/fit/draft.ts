@@ -2,11 +2,12 @@ import { useCallback, useRef, useState } from "react";
 import type { GrowerParams } from "@telperion/render/params";
 import { details, provenance } from "../../../library/schema";
 import type { Fields } from "../publish";
+import { maker, type origin } from "../add-tree";
 import { guardedOverrides, type Citations } from "./tools";
 
 /** The specimen being fitted for publication: its names and its research.
  *  It lives beside the Fit timeline, shows in the AI Fit tab and fills the
- *  Publish to Library form. */
+ *  Add to library form. */
 export interface Draft {
   common_name: string;
   scientific_name: string;
@@ -84,10 +85,13 @@ export function setMetadata(draft: Draft, args: Record<string, unknown>): Draft 
   return { ...draft, ...checked("invalid-metadata", () => details({ ...draft, ...given }, false)) };
 }
 
-/** The draft as the library will receive it, the timeline's citations first. */
-export function fields(draft: Draft, rows: Citations): Fields {
+/** The draft as the library will receive it, the timeline's citations first.
+ *  What it leaves empty, `from` fills with where the tree came from. */
+export function fields(draft: Draft, rows: Citations, from?: ReturnType<typeof origin>): Fields {
   const { published: _, ...rest } = draft;
-  return { ...rest, citations: { ...rows, ...draft.citations } };
+  return { ...rest, citations: { ...rows, ...draft.citations }, ...(from && {
+    scientific_name: draft.scientific_name || from.scientific_name, tags: draft.tags.length ? draft.tags : from.tags,
+    notes: draft.notes || from.notes, sources: draft.sources.length ? draft.sources : from.sources }) };
 }
 
 /** What still stops this tree being published: empty required names and
@@ -101,8 +105,8 @@ export function missing(params: GrowerParams, draft: Draft, rows: Citations) {
 }
 
 export function useDraft() {
-  const [draft, show] = useState(EMPTY);
-  const latest = useRef(EMPTY);
+  const [draft, show] = useState<Draft>(() => ({ ...EMPTY, ...maker() }));
+  const latest = useRef(draft);
   const set = useCallback((next: Draft) => { latest.current = next; show(next); }, []);
   return { draft, set, current: () => latest.current };
 }

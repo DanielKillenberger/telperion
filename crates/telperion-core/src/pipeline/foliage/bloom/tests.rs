@@ -451,6 +451,45 @@ fn the_stalks_stand_at_the_origin_in_their_levels() {
     e.validate().unwrap();
 }
 
+/// Each stalk triangle faces out of its tube, or a ribbon's the eye, once
+/// `stalk.wgsl` has laid it: a surface wound inward is lit from behind.
+#[test]
+fn every_stalk_triangle_is_wound_to_face_out() {
+    let e = element(&raceme()).unwrap();
+    let mut seen = [0; 3];
+    for tri in e.level_indices.as_chunks::<3>().0 {
+        let kind = e.coords[2 * tri[0] as usize];
+        if kind > PEDICEL {
+            continue;
+        }
+        // The section's outward direction in a frame whose stalk runs up.
+        let laid = tri.map(|v| {
+            let code = e.coords[2 * v as usize + 1] as u32;
+            let (sin, cos) = (TAU * f64::from(code % SIDES) / f64::from(SIDES)).sin_cos();
+            let out = match kind {
+                PEDICEL => Vec3::new(cos, 0., sin),
+                // Across is the tangent on the binormal, a mirrored frame.
+                RACHIS_VERTEX => Vec3::new(cos, 0., -sin),
+                // The eye stands on z, the first side on the right of it.
+                _ => Vec3::new(if code % SIDES == 0 { 1. } else { -1. }, 0., 0.),
+            };
+            (out + Vec3::Y * f64::from(code / SIDES), out)
+        });
+        let [a, b, c] = laid.map(|v| v.0);
+        let out = if kind == RIBBON {
+            Vec3::new(0., 0., 1.)
+        } else {
+            laid.iter().fold(Vec3::default(), |sum, v| sum + v.1)
+        };
+        assert!((b - a).cross(c - a).dot(out) > 0., "kind {kind}: {tri:?}");
+        // The first corner names the triangle's colour, stalk or cup.
+        let rings = tri.map(|v| e.coords[2 * v as usize + 1] as u32 / SIDES);
+        assert_eq!(rings[0], *rings.iter().min().unwrap());
+        seen[(-kind) as usize - 1] += 1;
+    }
+    assert!(seen.iter().all(|count| *count > 0), "{seen:?}");
+}
+
 fn assert_closed_skin(e: &Element, first: u32) {
     let mut volume = 0.;
     let mut edges = std::collections::BTreeMap::new();

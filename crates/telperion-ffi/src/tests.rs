@@ -1197,6 +1197,17 @@ fn element_lods_and_zero_rebuild_season_state_roundtrip() {
     }
 }
 
+/// The share of the bark's relief each of the mesh's `count` vertices carries.
+unsafe fn relief_shares(mesh: *const TelperionMesh, count: u32) -> Vec<f32> {
+    let (mut at, mut found): (*const f32, u32) = (ptr::null(), 0);
+    assert_eq!(
+        telperion_mesh_wood_relief_shares(mesh, &mut at, &mut found),
+        TelperionStatus::Ok
+    );
+    assert_eq!(found, count);
+    std::slice::from_raw_parts(at, count as usize).to_vec()
+}
+
 #[test]
 fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coarse() {
     let n = telperion_param_count();
@@ -1292,6 +1303,16 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
             max_lod0_sky > 0.5 && (max_lod0_sky - max_coarse_sky).abs() < 0.15,
             "LOD0 sky_visibility ({max_lod0_sky}) must match normalized coarse range ({max_coarse_sky})"
         );
+        // The trunk near the ground stands in the mesh, whole; the crown is left
+        // to the ray.
+        let shares = relief_shares(oak_mesh, lod0.vertex_count);
+        let whole = shares.iter().filter(|&&s| s > 0.99).count();
+        let none = shares.iter().filter(|&&s| s == 0.0).count();
+        assert!(shares.iter().all(|s| (0.0..=1.0).contains(s)));
+        assert!(
+            whole > 10_000 && none > 10_000,
+            "{whole} whole, {none} none"
+        );
         // R1-6 regression: welded primary-root contacts carry nonzero parent share.
         let contacts = std::slice::from_raw_parts(contacts_ptr, (contacts_count as usize) * 4);
         assert!(
@@ -1339,6 +1360,16 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
             assert_eq!(
                 c.vertex_count, 0,
                 "{preset_name} age {age} must not trigger LOD0 relief subdivision"
+            );
+            let mut fine = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
+            assert_eq!(
+                telperion_mesh_wood(mesh, fine.as_mut_ptr()),
+                TelperionStatus::Ok
+            );
+            let shares = relief_shares(mesh, fine.assume_init().vertex_count);
+            assert!(
+                shares.iter().all(|&s| s == 0.0),
+                "{preset_name} carries relief"
             );
             // R2-S6 regression: welded primary roots/branches still populate parent contacts
             // independently of macro-displacement eligibility.

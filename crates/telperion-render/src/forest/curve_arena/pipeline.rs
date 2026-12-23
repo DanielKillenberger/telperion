@@ -4,7 +4,7 @@ use crate::{device::Gpu, shaders};
 
 pub(super) type BindKey = (u64, u64, u64, u64, u64, u64);
 
-/// Five compute pipelines compiled once for `ForestCurveArena`.
+/// Six compute pipelines compiled once for `ForestCurveArena`.
 pub(crate) struct CurvePipelines {
     pub(super) count_layout: wgpu::BindGroupLayout,
     pub(super) scan_local_layout: wgpu::BindGroupLayout,
@@ -16,6 +16,7 @@ pub(crate) struct CurvePipelines {
     pub(super) scan_blocks: wgpu::ComputePipeline,
     pub(super) scan_add: wgpu::ComputePipeline,
     pub(super) emit: wgpu::ComputePipeline,
+    pub(super) emit_slices: wgpu::ComputePipeline,
 }
 
 fn layout_entry(binding: u32, ty: wgpu::BufferBindingType) -> wgpu::BindGroupLayoutEntry {
@@ -46,7 +47,7 @@ impl CurvePipelines {
         };
         let count_layout = make(
             "forest curve count",
-            &[uniform(0), ro(1), ro(2), ro(3), ro(4), rw(5)],
+            &[uniform(0), ro(1), ro(2), ro(3), ro(4), rw(5), rw(6)],
         );
         let scan_local_layout = make("forest curve scan_local", &[uniform(0), rw(5), rw(7)]);
         let scan_blocks_layout = make(
@@ -96,6 +97,7 @@ impl CurvePipelines {
             ),
             scan_add: pipe("forest curve scan_add", &scan_add_layout, "scan_add"),
             emit: pipe("forest curve emit", &emit_layout, "emit_segments"),
+            emit_slices: pipe("forest curve emit slices", &emit_layout, "emit_slices"),
             count_layout,
             scan_local_layout,
             scan_blocks_layout,
@@ -125,6 +127,7 @@ pub(super) fn build_groups(
     trees: &wgpu::Buffer,
     jobs: &wgpu::Buffer,
     segment_work: &wgpu::Buffer,
+    dense: &wgpu::Buffer,
     scan_blocks: &wgpu::Buffer,
     draw_args: &wgpu::Buffer,
     shared_cursor: &wgpu::Buffer,
@@ -156,6 +159,7 @@ pub(super) fn build_groups(
                 e(3, trees),
                 e(4, jobs),
                 e(5, segment_work),
+                e(6, dense),
             ],
         ),
         scan_local: make(

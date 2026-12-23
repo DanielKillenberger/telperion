@@ -540,13 +540,15 @@ TelperionStatus telperion_mesh_organ_opening_draws(
     uint32_t* out_count
 );
 /* What a renderer lays the flowers' stalks from (docs/unreal-plugin.md): lengths in
- * metres, a droop in [-1, 1] (above 0 hangs, below 0 stands) and young wood's linear colour. */
+ * metres, a droop in [-1, 1] (above 0 hangs, below 0 stands) and the linear colours of the
+ * stalk and of the cup it ends in under the flower. */
 typedef struct TelperionStalkParams {
     float rachis_m;
     float droop;
     float radius_m;
     float pedicel_m;
-    float shoot_rgb[3];
+    float stalk_rgb[3];
+    float cup_rgb[3];
 } TelperionStalkParams;
 /* Per organ, in foliage view order: where its inflorescence is seated on the wood (xyz in
  * metres), the emerged share of its stalks, and the limb that carries the seat. */
@@ -586,6 +588,13 @@ TelperionStatus telperion_mesh_wood_coarse_attributes(
 );
 /* Per-vertex dual-chart parent collar contact [parent_along, parent_angle_rad, parent_radius, parent_share]. */
 TelperionStatus telperion_mesh_wood_contacts(
+    const TelperionMesh* mesh,
+    const float** out_ptr,
+    uint32_t* out_vertex_count
+);
+/* Per vertex of telperion_mesh_wood, the share [0, 1] of the bark's relief that stands in the
+ * positions: trace only the rest. The coarse wood carries none. */
+TelperionStatus telperion_mesh_wood_relief_shares(
     const TelperionMesh* mesh,
     const float** out_ptr,
     uint32_t* out_vertex_count

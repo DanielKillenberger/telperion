@@ -17,7 +17,8 @@ pub struct TelperionStalkParams {
     pub droop: f32,
     pub radius_m: f32,
     pub pedicel_m: f32,
-    pub shoot_rgb: [f32; 3],
+    pub stalk_rgb: [f32; 3],
+    pub cup_rgb: [f32; 3],
 }
 
 #[repr(C)]
@@ -41,16 +42,14 @@ impl Stalks {
         material: &MaterialParams,
         (curve, bounds, run_to_limb): (&Curve, Bounds, &[u32]),
     ) -> Self {
+        let [stalk_rgb, cup_rgb] = material.stalk_colours().map(|c| c.map(|v| v as f32));
         let params = TelperionStalkParams {
             rachis_m: bloom.rachis as f32,
             droop: bloom.droop as f32,
             radius_m: (0.5 * bloom.pedicel_width) as f32,
             pedicel_m: bloom.pedicel as f32,
-            shoot_rgb: [
-                material.shoot_red as f32,
-                material.shoot_green as f32,
-                material.shoot_blue as f32,
-            ],
+            stalk_rgb,
+            cup_rgb,
         };
         let seats = organs.map_or_else(Vec::new, |o| seats(o, bloom));
         let limb_ids = seat_limbs(&seats, curve, bounds, run_to_limb);

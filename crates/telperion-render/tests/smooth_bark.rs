@@ -153,7 +153,7 @@ fn the_smooth_barks_hold_the_resolution_and_redraw_contracts() {
     ] {
         let (_, camera) = staged(&mut renderer, preset, shot, (1600, 1000));
         renderer.set_view(View::Clay);
-        let clay = render(&mut renderer, &camera, 800, 500).unwrap();
+        let clay = resolution::settled(&mut renderer, &camera, 800, 500);
         let mask = resolution::wood_mask(&clay);
         assert!(
             mask.len() > 20_000,
@@ -161,9 +161,9 @@ fn the_smooth_barks_hold_the_resolution_and_redraw_contracts() {
             mask.len()
         );
         renderer.set_view(View::Bare);
-        let high = render(&mut renderer, &camera, 1600, 1000).unwrap();
-        let low = render(&mut renderer, &camera, 800, 500).unwrap();
-        let again = render(&mut renderer, &camera, 800, 500).unwrap();
+        let high = resolution::settled(&mut renderer, &camera, 1600, 1000);
+        let low = resolution::settled(&mut renderer, &camera, 800, 500);
+        let again = resolution::settled(&mut renderer, &camera, 800, 500);
         assert_eq!(
             low.rgba, again.rgba,
             "{preset:?}: the identical close-up changed"
@@ -174,9 +174,13 @@ fn the_smooth_barks_hold_the_resolution_and_redraw_contracts() {
             mask.len()
         );
         // fn-383/fn-384: calibrated birch lenticel/white-bark contrast measures
-        // mean 3.53 / p95 15.0 (+0.5 / +2.0 rule -> 4.05 / 17.0); beech holds 3.0 / 12.0.
+        // mean 3.53 / p95 15.0 (+0.5 / +2.0 rule); beech holds 3.0 / 12.0.
+        // Read on settled stills since 23 Dec 2026: the bound before stood on
+        // a first frame drawn coarser than the view settles at. Settled, the
+        // birch reads 4.65 / 17.0, with the bark relief's one shape as before
+        // it, so the same rule gives 5.15 / 19.0.
         let (mean_bound, p95_bound) = match preset {
-            Preset::SilverBirch => (4.05, 17.0),
+            Preset::SilverBirch => (5.15, 19.0),
             _ => (3.0, 12.0),
         };
         measured.push((

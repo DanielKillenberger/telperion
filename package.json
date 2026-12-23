@@ -80,6 +80,7 @@
     "rust:test:wasm": "node scripts/test-wasm.mjs",
     "migration:reference": "node scripts/export-reference.mjs",
     "wasm:build": "node scripts/build-wasm.mjs",
+    "check:pins": "node scripts/check-pins.mjs",
     "render:build": "node scripts/build-render.mjs",
     "studio-export:build": "node scripts/build-studio-export.mjs",
     "studio:export:verify": "node scripts/test-studio-export.mjs",

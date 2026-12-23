@@ -73,6 +73,76 @@ fn one_routine_builds_a_lobed_margin_and_a_four_sided_shaft() {
     }
 }
 
+/// Two columns give a section three points. On a round needle they are its two
+/// sides and its keel, never a loop flattened onto itself (issue #320).
+#[test]
+fn a_round_needle_of_two_columns_stays_open() {
+    for step in 0..=20 {
+        let roundness = 0.5 + 0.025 * f64::from(step);
+        let e = build_element(ElementParams {
+            section_roundness: roundness,
+            cross_segments: 2,
+            cup: 0.,
+            curl: 0.,
+            ..four_sided_needle()
+        })
+        .unwrap();
+        let a = e.anatomy.as_ref().unwrap();
+        let widest = &e.positions[a.sections[1].clone()];
+        let [left, keel, right] = widest else {
+            panic!("three points across")
+        };
+        let half = 0.0015 / 2.;
+        assert!(
+            right.x - left.x > 0.9 * half,
+            "roundness {roundness}: the edges stand {} m apart",
+            right.x - left.x
+        );
+        assert!(left.z - keel.z > 0.9 * half, "roundness {roundness}: flat");
+        if roundness == 1. {
+            assert!((right.x - left.x - 2. * half).abs() < 0.02 * half);
+        }
+        // One sheet, its front the blade's own upper face.
+        for t in e.indices[a.indices.clone()].as_chunks::<3>().0 {
+            let [p, q, r] = t.map(|i| e.positions[i as usize]);
+            assert!((q - p).cross(r - p).z > 0., "roundness {roundness}: folded");
+        }
+    }
+}
+
+/// The normals a renderer sums at a needle's vertices belong to the faces it
+/// draws there, in every level of the pine's shoot.
+#[cfg(feature = "geometry")]
+#[test]
+fn no_level_of_the_pines_shoot_is_lit_from_behind() {
+    let mut f = Preset::ScotsPine.parameters();
+    f.age = 20.;
+    let e = telperion_core::mesh::drawn(&f).unwrap().foliage.element;
+    let mut normals = vec![Vec3::ZERO; e.positions.len()];
+    let face = |t: &[u32; 3]| {
+        let [p, q, r] = t.map(|i| e.positions[i as usize]);
+        (q - p).cross(r - p)
+    };
+    for t in e.indices.as_chunks::<3>().0 {
+        for i in t {
+            normals[*i as usize] = normals[*i as usize] + face(t);
+        }
+    }
+    for (k, level) in e.levels.iter().enumerate() {
+        let against = triangles(&e, level)
+            .iter()
+            .filter(|t| {
+                let n = face(t).normalized();
+                t.iter().any(|i| {
+                    let v = normals[*i as usize];
+                    v.length() > 0. && v.normalized().dot(n) < -0.99
+                })
+            })
+            .count();
+        assert_eq!(against, 0, "level {k}");
+    }
+}
+
 #[test]
 fn needles_retain_shaft_width_before_the_distal_point() {
     let e = build_element(four_sided_needle()).unwrap();

@@ -147,6 +147,17 @@
 /material/bloomEyeBlue = 0.28
 /material/bloomEyeShare = 0.22
 
+# "Flower-stalks and calyx dull red" (Bean's Trees and Shrubs, Prunus x
+# yedoensis), one colour for both. The words are the source's; the numbers are
+# set by eye to them.
+/material/stalkRed = 0.3
+/material/stalkGreen = 0.095
+/material/stalkBlue = 0.075
+/material/cupRed = 0.3
+/material/cupGreen = 0.095
+/material/cupBlue = 0.075
+/material/stalkShare = 1.0
+
 # Smooth, glossy, dark grey-brown bark with almost no furrow, banded with
 # long tan lenticel dashes (22 rows a metre, the longest 7 cm) and a few
 # strips peeled to coppery inner bark; young wood is a darker red-brown.

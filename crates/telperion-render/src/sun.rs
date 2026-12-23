@@ -40,9 +40,6 @@ pub(crate) struct Key {
     /// Active wind state (`None` when calm and no contact moves the limbs,
     /// so still frames stay 100% cached).
     wind: Option<[u32; 16]>,
-    /// Camera- & material-dependent close-up bark displacement state (`None`
-    /// when inactive or outside displacement range, keeping distant orbits cached).
-    bark_disp: Option<[u32; 7]>,
 }
 
 impl Key {
@@ -50,7 +47,6 @@ impl Key {
     /// stands is the tree's to say, and a new tree forgets the map.
     /// `posed` is whether a contact holds the limbs off rest, which moves
     /// them with the wind clock in calm as wind does.
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         light: Light,
         view: View,
@@ -59,7 +55,6 @@ impl Key {
         figure: bool,
         wind_uniforms: [[f32; 4]; 4],
         posed: bool,
-        bark_disp: Option<[u32; 7]>,
     ) -> Self {
         let wind = (wind_uniforms[0][2] > 0.0 || posed).then(|| {
             let mut bits = [0u32; 16];
@@ -77,7 +72,6 @@ impl Key {
             prefix,
             figure,
             wind,
-            bark_disp,
         }
     }
 }
@@ -106,7 +100,6 @@ impl Sun {
                 && prev.stride == key.stride
                 && prev.prefix == key.prefix
                 && prev.figure == key.figure
-                && prev.bark_disp == key.bark_disp
                 && prev.wind != key.wind
         })
     }
@@ -149,109 +142,67 @@ mod tests {
     fn the_map_is_drawn_again_when_the_light_the_casters_the_stride_or_the_person_change() {
         let calm = [[0.0; 4]; 4];
         let mut sun = Sun::default();
-        let whole = Key::new(light(30.0), View::Whole, 4, 1_000, true, calm, false, None);
+        let whole = Key::new(light(30.0), View::Whole, 4, 1_000, true, calm, false);
         assert!(frame(&mut sun, whole));
         assert!(!frame(&mut sun, whole));
         assert!(sun.reused);
         assert!(frame(
             &mut sun,
-            Key::new(light(30.0), View::Bare, 4, 1_000, true, calm, false, None)
+            Key::new(light(30.0), View::Bare, 4, 1_000, true, calm, false)
         ));
         assert!(frame(&mut sun, whole));
         assert!(frame(
             &mut sun,
-            Key::new(light(30.0), View::Whole, 9, 1_000, true, calm, false, None)
+            Key::new(light(30.0), View::Whole, 9, 1_000, true, calm, false)
         ));
         assert!(frame(
             &mut sun,
-            Key::new(light(30.0), View::Whole, 9, 250, true, calm, false, None)
+            Key::new(light(30.0), View::Whole, 9, 250, true, calm, false)
         ));
         assert!(!frame(
             &mut sun,
-            Key::new(light(30.0), View::Whole, 9, 250, true, calm, false, None)
+            Key::new(light(30.0), View::Whole, 9, 250, true, calm, false)
         ));
         assert!(frame(
             &mut sun,
-            Key::new(light(200.0), View::Whole, 9, 250, true, calm, false, None)
+            Key::new(light(200.0), View::Whole, 9, 250, true, calm, false)
         ));
         assert!(frame(
             &mut sun,
-            Key::new(light(200.0), View::Whole, 9, 250, false, calm, false, None)
+            Key::new(light(200.0), View::Whole, 9, 250, false, calm, false)
         ));
         assert!(!frame(
             &mut sun,
-            Key::new(light(200.0), View::Whole, 9, 250, false, calm, false, None)
+            Key::new(light(200.0), View::Whole, 9, 250, false, calm, false)
         ));
         assert!(frame(
             &mut sun,
-            Key::new(light(200.0), View::Whole, 9, 250, true, calm, false, None)
+            Key::new(light(200.0), View::Whole, 9, 250, true, calm, false)
         ));
         // Active wind invalidates the map whenever wind phase or strength changes.
         let mut gust = calm;
         gust[0] = [1.0, 0.0, 0.6, 1.0];
         assert!(frame(
             &mut sun,
-            Key::new(light(200.0), View::Whole, 9, 250, true, gust, false, None)
+            Key::new(light(200.0), View::Whole, 9, 250, true, gust, false)
         ));
         gust[0][3] = 1.5;
         assert!(frame(
             &mut sun,
-            Key::new(light(200.0), View::Whole, 9, 250, true, gust, false, None)
+            Key::new(light(200.0), View::Whole, 9, 250, true, gust, false)
         ));
         // A contact moving the limbs in calm invalidates it as the wind
         // clock runs, and once more when they settle to rest.
         let mut clock = calm;
         clock[0][3] = 2.0;
-        let pushed = |clock| Key::new(light(200.0), View::Whole, 9, 250, true, clock, true, None);
+        let pushed = |clock| Key::new(light(200.0), View::Whole, 9, 250, true, clock, true);
         assert!(frame(&mut sun, pushed(clock)));
         assert!(!frame(&mut sun, pushed(clock)));
         clock[0][3] = 2.5;
         assert!(frame(&mut sun, pushed(clock)));
-        let settled = Key::new(light(200.0), View::Whole, 9, 250, true, clock, false, None);
+        let settled = Key::new(light(200.0), View::Whole, 9, 250, true, clock, false);
         assert!(frame(&mut sun, settled));
         assert!(!frame(&mut sun, settled));
-        // Close-up bark displacement invalidates the shadow map when camera moves from far to near.
-        let far_disp = Some([u32::MAX, u32::MAX, u32::MAX, 1, 2, 3, 4]);
-        let near_disp = Some([10, 20, 30, 1, 2, 3, 4]);
-        assert!(frame(
-            &mut sun,
-            Key::new(
-                light(200.0),
-                View::Whole,
-                9,
-                250,
-                true,
-                clock,
-                false,
-                far_disp
-            )
-        ));
-        assert!(!frame(
-            &mut sun,
-            Key::new(
-                light(200.0),
-                View::Whole,
-                9,
-                250,
-                true,
-                clock,
-                false,
-                far_disp
-            )
-        ));
-        assert!(frame(
-            &mut sun,
-            Key::new(
-                light(200.0),
-                View::Whole,
-                9,
-                250,
-                true,
-                clock,
-                false,
-                near_disp
-            )
-        ));
         sun.forget();
         assert!(sun.plan(&whole));
     }
@@ -260,8 +211,8 @@ mod tests {
     fn clay_and_whole_views_do_not_share_cached_shadows() {
         let calm = [[0.0; 4]; 4];
         let mut sun = Sun::default();
-        let whole = Key::new(light(30.0), View::Whole, 4, 1_000, true, calm, false, None);
-        let clay = Key::new(light(30.0), View::Clay, 4, 1_000, true, calm, false, None);
+        let whole = Key::new(light(30.0), View::Whole, 4, 1_000, true, calm, false);
+        let clay = Key::new(light(30.0), View::Clay, 4, 1_000, true, calm, false);
         assert!(frame(&mut sun, whole));
         assert!(!frame(&mut sun, whole));
         assert!(frame(&mut sun, clay));
@@ -280,7 +231,6 @@ mod tests {
             true,
             [[0.0; 4]; 4],
             false,
-            None,
         );
         let map = sun.plan(&key);
         sun.drew(key, map, false);

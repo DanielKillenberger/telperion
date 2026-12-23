@@ -21,8 +21,7 @@ const CONTACT_FLOATS = 7;
 type Point = readonly [number, number, number];
 
 /** One sphere pressing on the tree, in the tree's own space: its centre and
- * radius in metres, and its push, a force in the units of the wind's drag on
- * a limb (about 1 for a moderate gust). */
+ * radius in metres, and its push, a force of 400 newtons a unit. */
 export interface Contact { centre: Point; radius: number; push: Point }
 
 /** One simulated limb at rest: the chord from its collar to its tip, the limb

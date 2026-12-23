@@ -1032,38 +1032,46 @@ pub fn bark_coords_collar_cpu(
     uv
 }
 
-/// CPU parity mirror of `material_math.wgsl::bark_displacement_offset`.
+/// CPU mirror of `material_math.wgsl::bark_relief_metres`, through its
+/// `bark_depth`.
 #[inline]
-pub fn bark_displacement_offset_cpu(
-    h: f32,
-    radius: f32,
-    ridge: f32,
-    furrow: f32,
-    dist: f32,
-) -> f32 {
-    if radius <= ridge.max(0.025) || ridge <= 0.004 || furrow <= 0.14 {
-        return 0.0;
+pub fn bark_relief_metres_cpu(radius: f32, ridge: f32, furrow: f32, strength: f32) -> f32 {
+    let coarse = smoothstep(0.032, 0.085, ridge) * smoothstep(0.08, 0.28, radius);
+    let depth = (0.003 + (0.031 + 0.021 * coarse) * furrow).min(0.055);
+    1.8 * strength * bark_relief_cpu(radius, ridge) * smoothstep(0.0, 0.02, ridge) * depth
+}
+
+/// CPU mirror of `material_math.wgsl::bark_mesh_share`.
+#[inline]
+pub fn bark_mesh_share_cpu(radius: f32, ridge: f32, furrow: f32) -> f32 {
+    smoothstep(0.14, 0.24, furrow)
+        * smoothstep(0.025, 0.065, radius)
+        * smoothstep(0.005, 0.01, ridge)
+}
+
+/// CPU mirror of `material_math.wgsl::bark_skirt_proud`.
+#[inline]
+pub fn bark_skirt_proud_cpu(share: f32) -> f32 {
+    if share > 0.0 {
+        0.4 - 0.25 * smoothstep(0.85, 1.0, share)
+    } else {
+        0.0
     }
-    let near_hi = (radius * 10.0).clamp(2.35, 9.0);
-    let near_lo = near_hi * 0.70;
-    let near = (1.0 - smoothstep(near_lo, near_hi, dist)) * smoothstep(0.08, 0.24, dist);
-    if near <= 0.0 {
-        return 0.0;
-    }
-    let twig_clear = smoothstep(0.025, 0.065, radius);
-    let furrow_gate = smoothstep(0.14, 0.42, furrow);
-    let relief = bark_relief_cpu(radius, ridge) * twig_clear * furrow_gate;
-    if relief <= 0.0 {
-        return 0.0;
-    }
-    let plate_signal = smoothstep(0.045, 0.12, h.abs());
-    if plate_signal <= 0.0 {
-        return 0.0;
-    }
-    let girth = (radius / 0.14).clamp(0.35, 2.2);
-    let amp = relief * near * girth * (0.018 + 0.030 * furrow);
-    let max_disp = 0.15 * radius;
-    (h * plate_signal * amp).clamp(-max_disp, max_disp)
+}
+
+/// CPU mirror of `material_math.wgsl::bark_skirt_lift`.
+#[inline]
+pub fn bark_skirt_lift_cpu(own: f32, bearer: f32, share: f32) -> f32 {
+    let level = own + (bearer - own) * share;
+    level + (level.max(bearer) - level) * smoothstep(0.0, 0.5, share)
+}
+
+/// CPU mirror of `material_math.wgsl::bark_mesh_lod`.
+#[inline]
+pub fn bark_mesh_lod_cpu(spacing: f32, ridge: f32, edge: u32) -> f32 {
+    (0.75 * spacing * edge as f32 / bark_tile_size(ridge)[0])
+        .max(1.0)
+        .log2()
 }
 
 /// Bilinearly samples signed height (`z - 128/255`) from a periodic RGBA8 `BarkAtlasA` mip.
