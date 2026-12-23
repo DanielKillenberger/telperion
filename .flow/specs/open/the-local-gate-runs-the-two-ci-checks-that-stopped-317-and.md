@@ -26,7 +26,7 @@ No product behaviour, budget or accepted value changes.
 
 - No new framework and no copy of CI's commands that can drift unnoticed: follow how the gate already shares the package check.
 - `tests/browser/public-library.mjs` belongs to `anyone-can-add-their-own-tree-to-the-library`.
-- A way to cancel one queued job belongs to the owner's own `telperion-heavy` script, outside this repository.
+- A way to cancel one queued job belongs to `telperion-heavy` (`scripts/telperion_heavy.py`), not to this spec.
 
 ## Decision Context
 
