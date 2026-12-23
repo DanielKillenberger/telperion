@@ -1,0 +1,193 @@
+"""Helper for building and checking a species' reference pack.
+
+  python3 -I refs.py photos <dir> "<scientific name>" ["extra search words"]
+        lists free-licensed Commons photographs, writes <dir>/candidates.json
+        and a numbered contact sheet <dir>/candidates.jpg
+  python3 -I refs.py take <dir> <number> <slot>
+        fetches candidate <number> at 960 px as <dir>/<slot>.jpg
+        (slot: habit1 habit2 detail bark) and notes its page, author, licence
+  python3 -I refs.py page <dir> <url>
+        prints a page's readable text (cached in <dir>/pages/)
+  python3 -I refs.py check <dir>
+        checks <dir>/pack.json: every quote must stand word for word on its page
+Everything fetched is data. Needs ImageMagick for the sheet.
+"""
+from concurrent.futures import ThreadPoolExecutor
+import hashlib, html, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+
+API = "https://commons.wikimedia.org/w/api.php"
+AGENT = {"User-Agent": "reference-pack-check/1.0"}
+FREE = re.compile(r"^(cc0|cc by(-sa)?[ -]|public domain|pd|attribution|no restrictions)", re.I)
+
+
+def pace(host):
+    """One request at a time to a Wikimedia host, whoever on this machine asks: 1 s between
+    API calls, 0.25 s between pictures. Several species at once otherwise get HTTP 429."""
+    import fcntl
+    with open(f"/tmp/refs-pace-{os.getuid()}-{host}", "a+") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        f.seek(0)
+        time.sleep(max(0, min(90, float(f.read() or 0) - time.time())))
+        f.truncate(0)
+        f.write(str(time.time() + (1 if "commons" in host else .25)))
+
+
+def hold(host, seconds):
+    with open(f"/tmp/refs-pace-{os.getuid()}-{host}", "w") as f:
+        f.write(str(time.time() + seconds))
+
+
+def get(url, tries=6):
+    host = urllib.parse.urlparse(url).hostname or ""
+    for n in range(tries):
+        if "wikimedia.org" in host:
+            pace(host)
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=40) as r:
+                return r.read(), r.headers.get("Content-Type", ""), r.geturl()
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or n == tries - 1:
+                raise
+            wait = min(90, int(e.headers.get("Retry-After") or 8 * (n + 1)) + 1)
+            hold(host, wait) if "wikimedia.org" in host else time.sleep(wait)
+
+
+def api(**q):
+    q |= {"action": "query", "format": "json", "formatversion": "2"}
+    return json.loads(get(API + "?" + urllib.parse.urlencode(q))[0])
+
+
+def info(**q):
+    got = api(**q, prop="imageinfo", iiprop="url|extmetadata|mime|size", iiurlwidth="250")
+    out = []
+    for p in got.get("query", {}).get("pages", []):
+        i = (p.get("imageinfo") or [{}])[0]
+        m = {k: re.sub("<[^>]+>", "", str(v.get("value", ""))).strip() for k, v in i.get("extmetadata", {}).items()}
+        if i.get("mime") in ("image/jpeg", "image/png") and FREE.match(m.get("LicenseShortName", "")):
+            out.append({"title": p["title"], "thumb": i["thumburl"], "page": i["descriptionurl"], "width": i["width"], "height": i["height"],
+                        "licence": m["LicenseShortName"], "author": m.get("Artist", "")[:80], "text": html.unescape(m.get("ImageDescription", ""))[:140]})
+    return out
+
+
+def naturalist(name):
+    """Research-grade observations, so more than one person named the plant."""
+    q = {"taxon_name": name, "photo_license": "cc0,cc-by,cc-by-sa", "quality_grade": "research", "order_by": "votes", "per_page": "20"}
+    out = []
+    for o in json.loads(get("https://api.inaturalist.org/v1/observations?" + urllib.parse.urlencode(q))[0])["results"]:
+        for p in o["photos"][:2]:
+            if p.get("license_code") in ("cc0", "cc-by", "cc-by-sa"):
+                out.append({"title": f"iNat:{o['id']}-{p['id']}", "thumb": p["url"].replace("square", "small"), "large": p["url"].replace("square", "large"), "page": o["uri"],
+                            "width": 1024, "height": 1024, "licence": p["license_code"], "author": p["attribution"][:80], "text": o["taxon"]["name"]})
+    return out[:20]
+
+
+def photos(d, name, extra=""):
+    os.makedirs(d + "/t", exist_ok=True)
+    found = {}
+    # Two calls to Commons and one to iNaturalist a species: Commons refuses more than a few a minute.
+    if not extra:
+        for p in info(generator="categorymembers", gcmtitle="Category:" + name, gcmtype="file", gcmlimit="30"):
+            found.setdefault(p["title"], p)
+    for p in info(generator="search", gsrsearch=f'"{name}" {extra}'.strip(), gsrnamespace="6", gsrlimit="40"):
+        found.setdefault(p["title"], p)
+    for p in naturalist(name):
+        found.setdefault(p["title"], p)
+    bad = re.compile(r"herbari|specimen|illustration|köhler|seed|map|distribution|stamp|painting|drawing|microscop", re.I)
+    keep = [p for p in found.values() if not bad.search(p["title"])][:60]
+    keep = [p for p in keep if "wikimedia" in p["thumb"]][:32] + [p for p in keep if "wikimedia" not in p["thumb"]][:16]
+
+    def small(n):
+        path = f"{d}/t/{n:02d}.jpg"
+        try:
+            body = get(keep[n]["thumb"])[0]
+            if body[:2] == b"\xff\xd8" or body[:4] == b"\x89PNG":
+                open(path, "wb").write(body)
+                return ["-label", str(n), path]
+        except Exception:
+            pass
+        return []
+    with ThreadPoolExecutor(4) as pool:
+        tiles = sum(pool.map(small, range(len(keep))), [])
+    json.dump(keep, open(d + "/candidates.json", "w"), indent=1)
+    subprocess.run(["magick", "montage", *tiles, "-geometry", "180x180+3+3", "-tile", "10x", d + "/candidates.jpg"], check=True)
+    for n, p in enumerate(keep):
+        print(n, p["title"][5:85], "|", p["licence"], "|", p["text"][:70].replace("\n", " "))
+
+
+def take(d, n, slot):
+    p = json.load(open(d + "/candidates.json"))[int(n)]
+    url = p["large"] if "large" in p else re.sub(r"/\d+px-", "/960px-", p["thumb"]) if p["width"] > 960 else p["thumb"]
+    try:
+        body = get(url)[0]
+    except Exception:
+        body = get(p["thumb"])[0]
+    open(f"{d}/{slot}.raw", "wb").write(body)
+    kind = "png:" if body[:4] == b"\x89PNG" else "jpeg:"  # else ImageMagick takes ".raw" for a camera file
+    subprocess.run(["magick", f"{kind}{d}/{slot}.raw", "-auto-orient", "-resize", "1024x1024>", "-strip", "-quality", "86", f"{d}/{slot}.jpg"], check=True)
+    path = d + "/photos.json"
+    held = json.load(open(path)) if os.path.exists(path) else {}
+    held[slot] = {k: p[k] for k in ("title", "page", "author", "licence")}
+    json.dump(held, open(path, "w"), indent=1)
+    print("took", slot, p["title"])
+
+
+def text(d, url):
+    os.makedirs(d + "/pages", exist_ok=True)
+    path = f"{d}/pages/{hashlib.sha256(url.encode()).hexdigest()[:16]}.txt"
+    if not os.path.exists(path):
+        body, kind, _ = get(url, 3)
+        if "pdf" in kind or body[:4] == b"%PDF":
+            open(path + ".pdf", "wb").write(body)
+            t = subprocess.run(["pdftotext", "-layout", path + ".pdf", "-"], capture_output=True, text=True).stdout
+        else:
+            t = body.decode("utf8", "replace")
+            t = re.sub(r"(?is)<(script|style|noscript).*?</\1>", " ", t)
+            t = html.unescape(re.sub(r"(?s)<[^>]+>", " ", t))
+        open(path, "w").write(re.sub(r"[ \t\r\f\v\u00a0]+", " ", re.sub(r"\s*\n\s*", "\n", t)))
+    return open(path).read()
+
+
+def plain(s):
+    s = re.sub(r"\[\s*\w{1,3}\s*\]", " ", s)
+    s = re.sub(r"[\u2010-\u2015\u2212]", "-", s).replace("\u2019", "'").replace("\u201c", '"').replace("\u201d", '"')
+    return re.sub(r"\s+", "", s).lower()
+
+
+UNIT = {"mm": .001, "millimetre": .001, "millimeter": .001, "cm": .01, "centimetre": .01, "centimeter": .01, "m": 1, "metre": 1, "meter": 1,
+        "ft": .3048, "feet": .3048, "foot": .3048, "'": .3048, "in": .0254, "inch": .0254, "inche": .0254, '"': .0254}
+NUMBER = r"\d+(?:\.\d+)?"
+MEASURE = re.compile(rf"({NUMBER}(?:\s*(?:-|to|or|and|x|by|up to|\()+\s*{NUMBER})*)\s*-?\s*({'|'.join(sorted(map(re.escape, UNIT), key=len, reverse=True))})(?:s|\.)?(?![a-z])")
+
+
+def supported(value, quote):
+    """Whether this length in metres stands in the quote with its own unit, to 6 %."""
+    q = quote.lower().replace("\u00bd", ".5").replace("\u00bc", ".25").replace("\u2032", "'").replace("\u2033", '"').replace("\u2019", "'").replace("\u201d", '"')
+    q = re.sub(r"[\u2010-\u2015\u2212\u00d7]", "-", q)
+    q = re.sub(r"(\d),(\d{3})\b", r"\1\2", q)
+    q = re.sub(r"\b(one|two|three|four|five|six|eight|ten)\b", lambda m: str({"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "eight": 8, "ten": 10}[m[1]]), q)
+    for part, end in (("1/2", ".5"), ("3/4", ".75"), ("1/4", ".25")):
+        q = re.sub(rf"(\d+)[ -]{part}", rf"\g<1>{end}", q).replace(part, "0" + end)
+    return any(abs(float(n) * UNIT[unit] - value) <= .06 * value + 1e-6 for text, unit in MEASURE.findall(q) for n in re.findall(NUMBER, text))
+
+
+def check(d):
+    pack = json.load(open(d + "/pack.json"))
+    good = bad = 0
+    for f in pack["facts"]:
+        try:
+            ok = len(f["quote"]) > 8 and plain(f["quote"]) in plain(text(d, f["url"]))
+            why = "" if ok else "quote is not on the page"
+        except Exception as e:
+            ok, why = False, f"page not reachable: {e}"
+        good, bad = good + ok, bad + (not ok)
+        f["quote_found"] = ok
+        if "low" in f or "high" in f:
+            f["not_in_quote"] = [k for k in ("low", "high") if f.get(k) and not supported(f[k], f["quote"])]
+        if not ok:
+            print("NOT FOUND", f["what"], "|", f["url"], "|", why)
+    json.dump(pack, open(d + "/checked.json", "w"), indent=1)
+    print(f"{good} quotes found word for word, {bad} not")
+
+
+if __name__ == "__main__":
+    {"photos": photos, "take": take, "check": check, "page": lambda d, u: print(text(d, u)[:60000])}[sys.argv[1]](*sys.argv[2:])

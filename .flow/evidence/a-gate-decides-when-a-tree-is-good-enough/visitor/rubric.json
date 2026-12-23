@@ -1,0 +1,28 @@
+{
+  "version": "2026-12-23.1",
+  "good_enough": {
+    "species": "Somebody who knows the species would accept every specimen as an ordinary individual of it at this age and date, with nothing broken.",
+    "imaginary": "Everything the brief asks for can be seen. Where the brief names or implies a real plant and declares no departure, the tree is as that plant is. What the brief leaves open is coherent, specimens differ as siblings do, nothing is broken, and it is good to look at.",
+    "rule": "A tree that carries a real species' name is judged as that species, except for what its brief declares."
+  },
+  "views": ["front", "side", "closeup_crown", "closeup_bark", "leaf"],
+  "questions": [
+    { "id": "H", "looks_at": ["front", "side"], "ask": "Crown outline, branching, and how low the branches start: as in life at this age (or as the brief says)?" },
+    { "id": "S", "looks_at": ["front"], "ask": "Height, spread and trunk thickness right for the age?" },
+    { "id": "L", "looks_at": ["leaf"], "ask": "Leaf form: outline, lobes, simple or compound, number of leaflets, needles or blades?" },
+    { "id": "Z", "looks_at": ["closeup_crown"], "ask": "Leaf size against the crown and against the published length?" },
+    { "id": "C", "looks_at": ["front", "leaf"], "ask": "Colour of leaves, flowers and bark for the species and the date?" },
+    { "id": "F", "looks_at": ["closeup_crown"], "ask": "Flowers and fruit: form, colour, amount, and present or absent as the date asks?" },
+    { "id": "B", "looks_at": ["closeup_bark"], "ask": "Bark, trunk and foot of the trunk?" },
+    { "id": "A", "looks_at": ["closeup_crown", "closeup_bark"], "ask": "Does any part float, end in the air, or pass through another?" },
+    { "id": "V", "looks_at": ["front"], "ask": "At two other seeds: a good tree each time, and not the same tree?" },
+    { "id": "T", "looks_at": ["front", "closeup_crown"], "ask": "Only with a brief: is every point of it visible?" }
+  ],
+  "severities": {
+    "fatal": "alone makes this name or brief wrong",
+    "major": "somebody who knows the species or the brief notices it at once",
+    "minor": "a real departure that misleads nobody",
+    "unsure": "would be serious if true, and cannot be settled here",
+    "ok": "looked at, nothing wrong"
+  }
+}

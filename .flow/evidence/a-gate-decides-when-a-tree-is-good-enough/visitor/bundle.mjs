@@ -1,0 +1,4 @@
+import {build} from 'esbuild'; import {readFileSync} from 'node:fs'; import {resolve} from 'node:path';
+const ts=JSON.parse(readFileSync('tsconfig.json','utf8').replace(/^\s*\/\/.*$/gm,'')); const E='.flow/evidence/a-gate-decides-when-a-tree-is-good-enough/visitor/';
+const alias={name:'a',setup(b){for(const [n,[p]] of Object.entries(ts.compilerOptions.paths)) b.onResolve({filter:new RegExp('^'+n.replace(/[/.]/g,'\\$&')+'$')},()=>({path:resolve(p)}));}};
+await build({entryPoints:[E+'serve.ts'],outfile:E+'serve.bundle.mjs',bundle:true,platform:'node',format:'esm',plugins:[alias],external:['*/dist/telperion.js','playwright','react','react-dom'],loader:{'.wasm':'file','.css':'empty'},logLevel:'error',banner:{js:"import {createRequire as cr} from 'node:module';const require=cr(import.meta.url);"}});
