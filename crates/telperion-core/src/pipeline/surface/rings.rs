@@ -635,7 +635,9 @@ pub(super) fn distances(tree: &Tree) -> Result<Vec<f64>> {
 pub(super) fn rank(at: Swept, scratch: &mut Scratch) -> Result<Vec<(usize, f64)>> {
     let mut ordered = widths(at, scratch)?;
     let n_paths = at.paths.runs.len();
-    ordered[..n_paths].sort_by(|a, b| b.1.total_cmp(&a.1));
+    // One order for both: each kind of sort is six kilobytes in the browser's module.
+    let wider = |a: &(usize, f64), b: &(usize, f64)| b.1.total_cmp(&a.1);
+    ordered[..n_paths].sort_by(wider);
     // The shared collar table precedes the first run even when another
     // independent stem has grown wider than the original leader.
     if !at.tree.basal_feet.is_empty() {
@@ -646,7 +648,7 @@ pub(super) fn rank(at: Swept, scratch: &mut Scratch) -> Result<Vec<(usize, f64)>
             ordered[..=i].rotate_right(1);
         }
     }
-    ordered[n_paths..].sort_by(|a, b| b.1.total_cmp(&a.1));
+    ordered[n_paths..].sort_by(wider);
     Ok(ordered)
 }
 
