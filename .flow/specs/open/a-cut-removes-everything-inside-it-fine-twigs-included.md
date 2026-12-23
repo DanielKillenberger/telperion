@@ -13,10 +13,11 @@ Reported by the film build on master 21a167083, Sargent cherry, age 26, everythi
 
 - **R1:** The report is reproduced by an ordinary test on the drawn tree, red on the base, before anything changes.
 - **R2:** After a cut, no drawn wood, leaf, flower or fruit has its foot inside the region, and no drawn wood reaches farther into it than its own radius, at the committed age in the summer pose. Tested for a plane at four heights, a sphere and a box, on the cherry, the oak and a conifer.
-- **R3:** A twig that crosses the boundary ends there with a cut face, like a severed limb. A twig that starts inside is gone. Twigs outside the region are unchanged to the byte.
+- **R3:** A twig that crosses the boundary ends there with a cut face, like a severed limb. A twig that starts inside is gone. Twigs outside the region are unchanged to the byte. (Replaced by R7.)
 - **R4:** The years after the cut grow on from it: wood that was removed does not come back at full length the next year, and new shoots are ordinary growth.
 - **R5:** Every consumer sees the same cut tree: the Studio, `ForestRenderer`, the Unreal plugin through the C interface, export, picking and wind. This follows from the one pipeline; the pull request shows it for the Studio and one other.
 - **R6:** An uncut tree is byte-identical and no slower.
+- **R7:** (replaces R3; host, 23 Dec 2026) A twig that crosses the boundary ends there with a cut face, like a severed limb. A twig that starts inside is gone. Every twig outside stands exactly where the same standing limb would put it without the record; its thickness may differ in the last digit.
 
 ## Boundaries
 
@@ -29,6 +30,15 @@ Reported by the film build on master 21a167083, Sargent cherry, age 26, everythi
 
 - Checked by the host: the promise in `mesh.rs` and the severing loop in `pipeline/grow/engine.rs`, which tests the grown wood only. Not checked by the host: the figures above, and where drawn twigs are resolved from their limb.
 - The builder proposes how the cut is remembered (the limb's twigs carry where they end, or the region is kept with the session) and brings it to the host before building it, with the memory it costs. A design that needs more than a small record per affected limb goes back to the host.
+- **Why R7 replaces R3.** A cut takes weight off the limbs that stay, so they spring back and carry every twig on them along. No twig of a cut tree can match the uncut tree to the byte. R7 compares against the same cut limbs drawn without the twig record. Measured: on limbs no twig cut met, every node agrees to the byte (cherry 1,011 of 1,073 nodes, oak 4,239, spruce 50,781). On limbs that lost some twigs, the ones that stay agree within 1e-6 m in place and 4.2e-9 in relative thickness, because their shoot count is recovered from a rounded share.
+- **How the cut is remembered** (host, 23 Dec 2026: "Go"). Fine twigs are not stored; each drawing lays them from the limb's key. The cut leaves one 16-byte record per twig it met (where it ends) and one 8-byte record per limb (the share of its shoots it keeps). The region is not kept, because limbs move with the seasons and with growth. The largest record measured is 925 twigs on 391 limbs, 18 KB. An uncut tree holds two empty lists.
+- **The limb is tested where it is drawn.** The severing loop tested the grown wood, not the drawn pose, and never the twigs; on the base that left wood up to 1.02 m inside. It now tests the drawn limbs in the summer pose, then their twigs, and repeats until neither meets the region, since each pass lets the rest spring back.
+- **A cut twig stays a stub** (host). No growth rule was added; new shoots come from the limb.
+- **The limb's wound follows the share of foliage it lost** (host: "by degree, not never"), through the response a severed limb already has. No parameter was added.
+- **A limb that keeps a leafy stub keeps at least one shoot.** On the cherry cut at 0.6 of its height the leaves drawn fall 6% short of the leaf carbon in the year of the cut, because stubs of 1 to 6 cm cannot hold a whole shoot's leaves. Ten years on the gap is 0.2%.
+- **A flower's foot is the foot of its stalk.** The instance is placed at the stalk's end, so a flower may stand inside by its stalk, as a leaf may by its length.
+- **Left alone: a cut reshapes the oak's standing twigs.** On the base already, 3,556 of 4,175 twig internodes move by up to 3.7 cm at the 0.6 plane. The probable cause is the crown's tallest-limb figure feeding the twig law; that was read, not tested.
+- **Left alone: a twig seats at its limb's nearest station.** When a sprout adds a station, a few twigs slide up to half a limb (3 to 10 cm). Uncut twigs do the same.
 
 ## Open Questions
 

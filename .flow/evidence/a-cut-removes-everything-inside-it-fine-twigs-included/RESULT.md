@@ -1,0 +1,51 @@
+# Result: a cut removes everything inside it
+
+Measured 22 and 23 Dec 2026 against base `7050f9883`.
+
+The film's cut shot, Sargent cherry at age 26 with everything above 3.0 m removed: the tallest drawn wood was 4.54 m and is now 3.00 m. Five years on it is 6.05 m before and 6.00 m after, by ordinary growth. `cut-cherry-before.jpg` and `cut-cherry-after.jpg` show the same cut from the same camera on the base and on this branch.
+
+| Criterion | Result |
+|---|---|
+| R1 | `cut_twig_tests` failed 17 of its 18 cuts on the base, with wood up to 1.02 m inside. |
+| R2 | All 18 cuts pass (four planes, a sphere and a box, on cherry, oak and spruce). No wood reaches past its own radius; tolerance 1 mm. |
+| R7 | Untouched limbs' twigs agree to the byte; those left on a thinned limb within 1e-6 m and 4.2e-9 in relative thickness. |
+| R4 | Over ten years no stub grows past its recorded length. New shoots are ordinary growth. |
+| R5 | Studio: Yoshino at 40 years, plane 6.5 m, flat crown and no page error. C interface: wood 0.05 m over the plane, the slant of the trunk's cut face, against 1.20 m on the base. |
+| R6 | `artifact_digest` is equal for all 11 presets. Processor time ratio, median of 12 interleaved runs: oak 0.975, spruce 1.005, cherry 1.002, telperion 0.985. |
+
+## Passes and time
+
+A cut takes 3 to 13 passes. The largest tree tested is the spruce at 60 years, 43,313 segments.
+
+| Tree | Passes | Whole cut |
+|---|---|---|
+| Spruce 60 y, planes at .3 / .6 / .8 | 12 / 11 / 11 | 241 / 194 / 158 ms |
+| Oak 80 y | 10 to 11 | up to 230 ms |
+| Cherry 26 y | not listed | up to 42 ms |
+
+A cut of limbs alone took 37 to 61 ms on that spruce. Drawing it once takes about 650 ms, so the drawing still dominates. In the Studio the preview took 822 ms from click to result at 40 years.
+
+## The twig's key over ten years
+
+A twig's key names the same twig ten years later. The stubs' median turn is at most 5.4 degrees and the largest 15.2 (cherry), 7.5 (oak) and 5.5 (spruce); uncut twigs turn by up to 25 to 28. Stubs still drawn after ten years: cherry 19 of 33, oak 20 of 36, spruce 3 of 3.
+
+## Leaf carbon against leaves drawn
+
+The share of leaf carbon that is drawn, relative to the uncut tree:
+
+| Cut | Year 0 | Year 10 |
+|---|---|---|
+| Cherry, plane at .6 | 0.941 | 0.998 |
+| Cherry, plane at .8 | 0.992 | 1.000 |
+| Oak | 1.000 | 1.000 |
+
+The spruce's needles are not drawn by leaf area even when uncut, so the ratio says nothing there. Its figures do not change with the twig record.
+
+## A stripped limb
+
+Every limb found with no foliage left was itself a severed stub. After ten years at the .8 plane, 1 of 15 lives on the cherry and 2 of 11 on the oak, each through a sprout. Limbs that only lost some twigs: about 25% wake a sprout in the first year, and 84 to 100% are alive after ten.
+
+## Limits
+
+- The Studio check ran in headless Chromium, because the session browser has no WebGPU adapter.
+- The Unreal plugin was not run. The C interface it draws from was tested.
