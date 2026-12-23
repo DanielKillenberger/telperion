@@ -118,6 +118,19 @@ Passing `scripts/check-ue-visual-qa.py` is **necessary but never sufficient**. E
 - Natural leaf venation, crisp 1024² SDF lobed & 7-ray palmate cutouts, per-leaf color variation, dual-lobe cuticle sheen, backlit subsurface scattering, and solid branch attachment (`04`, `06`).
 - Zero visual defects (inverted faces, washed-out lighting, UV seams, or floating geometry).
 
+## One tree at three distances
+
+`--distances` shows how a tree's wood and shoots get simpler with distance. It
+draws one tree at 1080p with a 90° lens from 5, 15 and 40 m in front of its
+crown, writes `distance_05_m.png`, `distance_15_m.png` and
+`distance_40_m.png`, and logs a `DISTANCE` line each with the wood level drawn,
+its triangles and the mean of 120 frames. Look for leaves with no wood
+beneath them. Compare the times only with runs on an equally quiet machine.
+
+```bash
+scripts/ue-visual-qa.sh --skip-cargo --distances --preset=scots-pine --age=40 --out=DIR
+```
+
 ## Matched leaf optics gallery
 
 After the normal QA run, capture the same seed and cameras on both engines.
