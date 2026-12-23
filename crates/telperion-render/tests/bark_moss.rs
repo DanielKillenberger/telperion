@@ -18,7 +18,7 @@ const SIZE: (u32, u32) = (160, 240);
 #[test]
 fn moss_rises_from_none_through_the_cover_the_law_lays_and_leaves_the_rest_alone() {
     let Some(gpu) = common::gpu() else { return };
-    let bark = include_str!("../src/shaders/bark.wgsl");
+    let bark = telperion_materials::wgsl::BARK;
     let start = bark.find("fn bark_weathering(").unwrap();
     let end = start + bark[start..].find("\n}").unwrap() + 2;
     let source = format!(

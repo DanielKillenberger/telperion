@@ -559,14 +559,6 @@ fn bark_light(n_in: vec3f, world: vec3f, colour: vec3f, sample: BarkSample,
 }
 
 
-// Premultiplication keeps ordinary vertices out of the parent chart
-// on mixed triangles. Both azimuths cross the rasterizer as circles.
-fn parent_varying(charts: BarkCharts) -> vec4f {
-    if (charts.share == 0.0) { return vec4f(0.0); }
-    let p = charts.parent;
-    return vec4f(p.x, cos(p.y), sin(p.y), p.z)*charts.share;
-}
-
 struct ParentFrame { surface: vec3f, radius: f32, footprint: vec2f, frame: BarkFrame }
 
 // Mask costly chart generation, then take derivatives in uniform control
@@ -602,4 +594,21 @@ fn mix_skin(a: WoodSkin, b: WoodSkin, w: f32) -> WoodSkin {
         mix(a.cover, b.cover, w), mix(a.visibility, b.visibility, w), mix(a.groove, b.groove, w),
         mix(a.shade, b.shade, w), mix(a.ridge, b.ridge, w), mix(a.uv, b.uv, w),
         mix(a.blend, b.blend, w), mix(a.footprint, b.footprint, w), mix(a.moss, b.moss, w));
+}
+
+/// A normal tilted by a height field's differences over one pixel, from the
+/// screen-space derivatives of the surface: surface-gradient bump mapping,
+/// which needs no tangent attribute and displaces no vertex. The determinant
+/// handles either orientation of the screen axes. Relief cannot keep its full
+/// shading slope at a grazing silhouette, so the tilt is blended out as the
+/// surface turns away and large slopes cannot defeat visibility.
+fn relief_normal(n: vec3<f32>, world: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
+    height_x: f32, height_y: f32) -> vec3<f32> {
+    let rx = cross(dy, n);
+    let ry = cross(n, dx);
+    let det = dot(dx, rx);
+    let facing = abs(dot(n, normalize(u.eye.xyz - world)));
+    let gradient = height_x * rx + height_y * ry;
+    let perturbed = normalize(n - gradient * sign(det) / max(abs(det), 1e-10));
+    return normalize(mix(n, perturbed, smoothstep(0.0, 0.6, facing)));
 }

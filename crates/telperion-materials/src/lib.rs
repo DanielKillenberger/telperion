@@ -27,6 +27,17 @@ pub mod wgsl {
     );
     /// Filtered relief on mature storage tissue.
     pub const CAMBIAL_SKIN: &str = include_str!("shaders/cambial_skin.wgsl");
+    /// The bark's atlas, its view ray and its light. This and the four below
+    /// read the rows as `u`, which the including module declares.
+    pub const BARK: &str = include_str!("shaders/bark.wgsl");
+    /// Lenticels, and the cortex of a shoot too young for bark.
+    pub const LENTICEL: &str = include_str!("shaders/lenticel.wgsl");
+    /// The plate network.
+    pub const PLATES: &str = include_str!("shaders/plates.wgsl");
+    /// The colour of smooth bark.
+    pub const SMOOTH: &str = include_str!("shaders/smooth.wgsl");
+    /// The whole bark at one point, unlit, over the four above.
+    pub const SKIN: &str = include_str!("shaders/skin.wgsl");
 
     /// Composed WGSL module for the 4-pass fracture bark compute bake.
     pub fn bark_bake_module() -> String {
@@ -42,7 +53,7 @@ pub mod wgsl {
     }
 }
 
-#[cfg(any(feature = "cpu", test))]
+#[cfg(any(feature = "bake", test))]
 pub mod cpu;
 
 #[cfg(any(feature = "hlsl", test))]
@@ -189,14 +200,19 @@ mod tests {
     }
 
     #[test]
-    fn the_three_js_light_is_the_canonical_maths() {
+    fn the_three_js_maths_is_the_canonical_maths() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let held = std::fs::read_to_string(root.join(three::THREE_LIGHT_RELPATH)).unwrap();
-        assert!(
-            held == three::light_module().unwrap(),
-            "{} is not what its WGSL says: run `cargo run -p telperion-materials --features three --example emit_three`",
-            three::THREE_LIGHT_RELPATH
-        );
+        let bark = three::THREE_BARK_RELPATHS
+            .into_iter()
+            .zip(three::bark_modules().unwrap());
+        let light = (three::THREE_LIGHT_RELPATH, three::light_module().unwrap());
+        for (path, text) in bark.chain([light]) {
+            let held = std::fs::read_to_string(root.join(path)).unwrap();
+            assert!(
+                held == text,
+                "{path} is not what its WGSL says: run `cargo run -p telperion-materials --features three --example emit_three`"
+            );
+        }
     }
 
     #[test]

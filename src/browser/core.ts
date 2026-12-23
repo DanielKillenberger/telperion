@@ -56,6 +56,8 @@ export interface Diagnostics {
   surfaceBounds: Bounds | null; foliageBounds: Bounds | null;
   /** Chunks the wood is written in; zero without a surface. */
   surfaceChunks: number;
+  /** The longest way along the wood from its foot, in metres. */
+  surfaceAlong: number;
   /** The box every packed leaf position is quantised against. */
   foliageReference: LeafReference | null;
   /** The box every packed floret position is quantised against; null where
@@ -79,6 +81,10 @@ export interface SurfaceChunk {
   /** Two bytes a vertex, each a share out of 255: how far its bark has aged
    * to the family's mature bark, then how far it is still young shoot. */
   barkAges: Uint8Array;
+  /** Where each vertex stands on the bark, four unorm16: the metres along the
+   * wood from its foot over `range`, the turn round the limb, the square root
+   * of the limb's radius over `range`, and `range` itself over 1024 m. */
+  barkChart: Uint16Array;
 }
 export interface TreeOutput {
   /** The wood in chunks, each drawn on its own with 16-bit indices. */
@@ -216,7 +222,7 @@ export class TreeEngine {
     const u32 = (slot: number) => new Uint32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const f64 = (slot: number) => new Float64Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const result: TreeOutput = { diagnostics };
-    if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics.surfaceChunks, outputs.motion), bounds: diagnostics.surfaceBounds };
+    if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics, outputs.motion), bounds: diagnostics.surfaceBounds };
     if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, mask: this.mask(f32(15)), anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds, skyVisibility: u8(40) };
     if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), leaves: u32(29), reference: diagnostics.organReference, coords: f32(35), skyVisibility: u8(41) };
     // Bytes are petal scale, skin scale, ripeness, stalk growth.
@@ -246,16 +252,27 @@ export class TreeEngine {
   }
   /** Each wood chunk copied out of the core, chunk by chunk, with the limb
    * of each vertex where the tree was built with motion. */
-  private chunks(count: number, motion?: boolean): SurfaceChunk[] {
-    const e = this.e;
+  private chunks({ surfaceChunks, surfaceAlong }: Diagnostics, motion?: boolean): SurfaceChunk[] {
+    const e = this.e, range = Math.round(surfaceAlong / 1024 * 65535);
     const view = <T>(type: new (b: ArrayBuffer, at: number, n: number) => T, chunk: number, field: number) =>
       new type(e.memory.buffer, e.chunk_ptr(chunk, field) >>> 0, e.chunk_len(chunk, field));
-    return Array.from({ length: count }, (_, k) => ({
+    const chart = (coords: Uint16Array, girths: Uint16Array) => {
+      const out = new Uint16Array(4 * girths.length);
+      girths.forEach((girth, i) => {
+        out[4 * i] = coords[2 * i];
+        out[4 * i + 1] = coords[2 * i + 1];
+        out[4 * i + 2] = girth;
+        out[4 * i + 3] = range;
+      });
+      return out;
+    };
+    return Array.from({ length: surfaceChunks }, (_, k) => ({
       positions: view(Float32Array, k, 0).slice(),
       normals: view(Int16Array, k, 1).slice(),
       indices: view(Uint16Array, k, 2).slice(),
       skyVisibility: view(Uint8Array, k, 4).slice(),
       barkAges: view(Uint8Array, k, 5).slice(),
+      barkChart: chart(view(Uint16Array, k, 6), view(Uint16Array, k, 7)),
       ...(motion ? { limbIds: view(Uint32Array, k, 3).slice() } : {}),
     }));
   }

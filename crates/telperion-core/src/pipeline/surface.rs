@@ -313,6 +313,9 @@ pub struct SurfaceChunk {
     /// Two unorm8 a vertex: its share of mature bark and of young shoot
     /// (`BarkAges::codes`). Empty unless `Request::bark_ages` asked for them.
     pub ages: Vec<u8>,
+    /// One unorm16 a vertex: the wood's radius there (`encode::girth`), which
+    /// bark drawn along `coords` is scaled by. Asked for as `ages` is.
+    pub girths: Vec<u16>,
     pub indices: Vec<u16>,
 }
 #[derive(Debug, Default, Clone, PartialEq)]
