@@ -2,7 +2,7 @@
 
 Held until the owner has called at least some pilot species good; the numbers for adding up minor faults are then set on their answers.
 
-Rule for putting two judges together (decided 23 Dec 2026, not in score.py yet): when both describe the same trunk (T), forking (K) or flower-place (W) fault, it is major if either says so. The judges are not told this rule. score.py also still has to learn the letters K, W, X and R and the severity `later`; until then it drops such findings without a word.
+Rule for putting two judges together (23 Dec 2026, in score.py): when both name a trunk (T), forking (K) or flower-place (W) fault, it is major if either says so. Same letter counts as same fault. The judges are not told this rule. A finding score.py cannot read is kept as `unsure`, so a person is asked.
 
 After both judges, a separate step sorts the major faults by cause: sort-faults.md. The judges are not told of it.
 -->

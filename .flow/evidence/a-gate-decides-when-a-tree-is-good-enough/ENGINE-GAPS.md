@@ -49,6 +49,55 @@ No judge weighed these, so they file nothing by themselves.
 
 The last row shows a hole in the three answers: a defect is neither a parameter to set nor a missing one. Proposal: an ordinary bug report with the picture, outside this step.
 
+## The builder's four causes, added 23 Dec 2026
+
+From `NOTES.md` and `RECIPE.md` on `species/pilot-ten` (0fbaa5bca). No judge has seen those trees, so nothing here says how good they are.
+
+| Cause the builder names | Answer | Why |
+|---|---|---|
+| trunk keeps its thickness between foot and first limb | not known yet, a real cause is missing | see below |
+| leaf tufts at every shoot close the acacia's crown edge | not known yet | the builder is trying the extremes; his numbers decide |
+| blossom cannot crowd on some shoots and skip others | not known yet, probably repairable | in `bloom.rs` one draw decides a whole shoot, and with `/bloom/axillaryShare` above 0 its outer leaf axils flower together. The hawthorn has it at 0 and flowers from single side buds (`lateralFlowering` 0.03). Try: `axillaryShare` 1 with a lower `flowering` |
+| no dead or broken wood | engine by the code, not filed | a limb without leaves is removed whole after 2 years (`bare_shed_years` in `grow/traits.rs`, a fixed number). No parameter keeps it, no open or parked spec was found that asks for it. No judge called it major on these species, so it waits until one or the owner does |
+
+### Trunk thickness
+
+**In the code** (`grow/mechanics.rs`). Each piece of trunk gets the larger of two sections: enough sapwood for the leaves above it, or enough to carry weight and wind. Below the first limb the leaves above are the same at every height, so the first gives an even trunk. The second does grow towards the ground, because the lever gets longer. The builder's "no growth row for it" is therefore true in effect for some trees, not by law: it depends on which of the two wins, and on whether the bole once stood inside the crown.
+
+**Measured**, grown thickness only, without the foot's flare: radius at the ground over radius at the first limb. The first limb is the first side branch at least a fifth as thick as the trunk.
+
+| Species, age | First limb, m | Ground over limb, seeds 1 and 2 |
+|---|---|---|
+| 185 teak, 60 | 5.3, 2.4 | 1.07, 1.00 |
+| 185 teak, 60, refitted | 4.9, 2.4 | 1.02, 1.01 |
+| 196 rubber tree, 45 | 2.3, 2.7 | 1.00, 1.00 |
+| 71 ghost gum, 60 | 1.1, 2.4 | 1.01, 1.01 |
+| 158 black pine, 60 | 2.7, 3.5 | 1.04, 1.06 |
+| 111 lime, 70 | 6.7, 4.0 | 1.39, 1.13 |
+| 147 redwood, 80 | 17.9, 18.6 | 1.64, 1.74 |
+| 60 Atlas cedar, 80 | 17.4, 17.0 | 2.93, 2.45 |
+
+So it does not touch every tree. Redwood, cedar and lime taper by themselves; teak, rubber tree and ghost gum stand on an even pole, black pine nearly.
+
+**What a tree shaped by even stress would have.** By the cube-root rule (thickness cubed grows with the distance below the wind's centre in the crown), with that centre guessed at 10 m on the first teak and 7.5 m on the rubber tree: about 1.29 and 1.13. This is arithmetic, not a measurement of real trees. No source with measured taper on open-grown trees of these species was found.
+
+**Parameters tried** (seed 1):
+
+| Parameter, bounds | Tried | Result |
+|---|---|---|
+| `/traits/wood/workingStressMpa`, 1 to 100 | 40 and 100: teak and rubber tree | 1.01 and 1.00: weight and wind never decide |
+| | 4: teak, rubber tree | 1.21 and 1.14, but teak falls from 14.6 to 11.7 m and rubber tree from 12.7 to 10.4 m; the refitted teak stays at 2.8 m |
+| | 1 and 2: teak, rubber tree | they stay at 1.5 to 2.2 m |
+| `/surface/flareRadius` 1 to 8 with `/surface/flareFalloff` up to 1 | 1.35 with 0.4 on the refitted teak | drawn thickness from 1 m up to the limb 1.21, grown 1.02. The look can be reached |
+
+Wind is a fixed number in the code (30 Pa). Raised to 100 in a local test build it gave 1.16 on teak and 1.14 on the rubber tree and cost 2.5 to 3 m of height; at 300 both stayed under 2 m. So "more wind" is not the missing parameter either: extra load only adds wood, and the tree pays for it in height.
+
+**Answer.** Not a proven gap, because the flare reaches a tapered look. It does so as paint over the growth: the wood does not know of it, the trunk thickness our numbers report at 1.3 m is the grown one, and one pair of values must serve both the root foot and the whole bole. The missing cause in plain words: a real trunk lays its new wood where it bends most, so the same wood goes low instead of evenly.
+
+**What is missing for a spec:** one picture of the refitted teak's trunk with the flare off, with the builder's 2.1 and 0.15, and with 1.35 and 0.4. The job was queued and ended to relieve the desk; files and values are kept. If the third trunk convinces, this is a line in the builder's recipe. If it does not, the spec's parameter would be how strongly new wood follows bending along a stem, 0 as today, with the year's wood unchanged in total. That is a cause and not a shape, it works on every stem, and seeds keep differing because their crowns do.
+
+How to repeat: put `trunk_taper.rs` into `crates/telperion-core/examples/` and run it on a family file. Runs used the grower of this branch; master differs in ten files of `grow`, none of them `mechanics.rs`.
+
 ## Drafts
 
 **1.** Line for `a-trunk-can-carry-spines`, Decision Context:

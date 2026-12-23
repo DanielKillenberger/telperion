@@ -41,3 +41,10 @@ Doing: drawing the owner's leaf close-ups. What hindered: an Unreal check kept t
 
 ## 23 Dec 2026: no reference photograph carries a stage
 Matching ten species by age was slow (total not timed). Commons pages rarely give age or size, each species' category takes 2 to 3 minutes to fetch, and Atlas cedar is filed under another name. The desk had no memory free, so growing and drawing at other ages moved to the MacBook. What would have removed it: a stage field in the reference packs, filled in when a photograph is chosen.
+
+## 23 Dec 2026, one trunk picture that never came
+
+- Doing: four stills of one trunk, to settle the taper question.
+- Slowed by: the queue for the card, twice, about six minutes and then more than two; the second job was ended to relieve the desk.
+- Cost: at least eight minutes of waiting, no picture. The numbers took about four minutes and answered most of it.
+- Would have removed it: queuing the picture first, in the background, while the numbers ran.
