@@ -1,8 +1,11 @@
 import { expect, it } from "vitest";
 import { BufferAttribute, MeshStandardMaterial, ShaderLib, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { PRESETS } from "telperion";
+import { BARK } from "./bark-glsl.generated";
 import { vary } from "./colour";
+import { LIGHT_GLSL } from "./light.generated";
 import { KIND, lightTree, shadeOf } from "./light";
+import { bare } from "./surface";
 
 const oak = PRESETS.find(p => p.id === "oregon-white-oak")!;
 const compiled = (material: MeshStandardMaterial, source = ShaderLib.physical) => {
@@ -35,6 +38,25 @@ it("steps a leaf's shadow toward each sun, inside Three.js's own shadow guard", 
   lightTree(material, oak);
   const { vertexShader } = compiled(material), loop = vertexShader.indexOf("treeToward( shadowWorldNormal, directionalShadowMatrix[ i ] )");
   expect(loop).toBeGreaterThan(vertexShader.indexOf("#if NUM_DIR_LIGHT_SHADOWS > 0"));
+});
+
+it("draws the bark and the leaves from their maps on one material, under a program of its own", () => {
+  const material = new MeshStandardMaterial(), bark = bare(true), leaf = bare(false);
+  lightTree(material, oak, undefined, { bark, leaf });
+  const { fragmentShader, uniforms } = compiled(material);
+  expect(fragmentShader).toContain("mat4 bark = tree_bark(");
+  expect(fragmentShader).toContain("mat4 leaf = tree_leaf(");
+  expect(uniforms.bark_atlas_a).toBe(bark.maps[0]);
+  expect(uniforms.leafShown).toBe(leaf.shown);
+  expect(uniforms.barkRows.value.flatMap((m: { elements: number[] }) => m.elements).slice(0, 4)).toEqual([oak.material.barkRed, oak.material.barkGreen, oak.material.barkBlue, oak.material.barkRoughness]);
+  expect(material.customProgramCacheKey()).toMatch(/:crown:bark:leaf$/);
+});
+
+it("gives the light and the bark no name in common, since one shader holds both", () => {
+  const named = (text: string) => new Set([...text.matchAll(/^(?:struct|const [\w<>]+|\w+) (\w+)[({=]/gm)].map(([, name]) => name));
+  const light = named(LIGHT_GLSL), own = named(BARK);
+  expect(own.size).toBeGreaterThan(50);
+  expect([...own].filter(name => light.has(name))).toEqual([]);
 });
 
 it("refuses a shader it cannot light by the name of what it lacks", () => {

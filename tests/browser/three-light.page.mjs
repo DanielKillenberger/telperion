@@ -7,6 +7,7 @@ import { buildThreeTree } from '../../packages/three/three.ts';
 import { hueShift } from '../../packages/three/colour.ts';
 import { LIGHT_GLSL } from '../../packages/three/light.generated.ts';
 import { lightTree } from '../../packages/three/light.ts';
+import { bare, dress } from '../../packages/three/surface.ts';
 
 /* The page half of three-light.mjs: one young oak under a scene's own sun,
  * sky, fog and shadows, drawn as it is built, with the crown's light off,
@@ -18,12 +19,13 @@ const SIDE = 384, ROUGHNESS = 0.8;
 const family = { ...structuredClone(OREGON_WHITE_OAK), age: 12 };
 
 /** Every part of `tree` in one mesh: each vertex placed, its colours
- * multiplied into one and its placement's shade copied to it. */
-export function merged(tree) {
-  const parts = { position: [], normal: [], color: [], aShade: [], aAlong: [] };
+ * multiplied into one and its placement's shade copied to it, on one
+ * material that reads both of `maps`. */
+export function merged(tree, maps) {
+  const parts = { position: [], normal: [], color: [], aShade: [], aAlong: [], aBark: [] };
   const point = new Vector3(), tint = new Color(), own = new Color(), at = new Matrix4(), turn = new Matrix3();
   for (const mesh of tree.children) {
-    const { position, normal, color, aShade, aAlong } = mesh.geometry.attributes, index = mesh.geometry.index;
+    const { position, normal, color, aShade, aAlong, aBark } = mesh.geometry.attributes, index = mesh.geometry.index;
     for (let i = 0; i < (mesh instanceof InstancedMesh ? mesh.count : 1); i++) {
       if (mesh instanceof InstancedMesh) { mesh.getMatrixAt(i, at); mesh.getColorAt(i, tint); } else { at.identity(); tint.set(1, 1, 1); }
       turn.getNormalMatrix(at);
@@ -33,15 +35,17 @@ export function merged(tree) {
         parts.normal.push(...point.fromBufferAttribute(normal, v).applyMatrix3(turn).normalize());
         parts.color.push(...(color ? own.fromBufferAttribute(color, v).multiply(tint) : tint));
         parts.aShade.push(...[0, 1, 2, 3].map(k => 255 * aShade.getComponent(s, k)));
-        parts.aAlong.push(aAlong?.getX(v) ?? 0);
+        parts.aAlong.push(aAlong?.getX(v) ?? 0, aAlong?.getY(v) ?? 0);
+        parts.aBark.push(...[0, 1, 2, 3].map(k => aBark ? aBark.array[4 * v + k] : 0));
       }
     }
   }
   const geometry = new BufferGeometry();
-  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['aAlong', 1]]) geometry.setAttribute(name, new BufferAttribute(new Float32Array(parts[name]), size));
+  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['aAlong', 2]]) geometry.setAttribute(name, new BufferAttribute(new Float32Array(parts[name]), size));
   geometry.setAttribute('aShade', new BufferAttribute(Uint8Array.from(parts.aShade, Math.round), 4, true));
+  geometry.setAttribute('aBark', new BufferAttribute(Uint16Array.from(parts.aBark), 4, true));
   const material = new MeshStandardMaterial({ vertexColors: true, side: 2, roughness: ROUGHNESS });
-  lightTree(material, family);
+  lightTree(material, family, undefined, maps);
   return new Mesh(geometry, material);
 }
 
@@ -114,7 +118,7 @@ function pigments(renderer) {
     const face = eye && along === 0 ? eye : seen ? front : back, sides = `${vec(...front)}, ${vec(...back)}`;
     quad.material = new ShaderMaterial({
       vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `${LIGHT_GLSL}\nvoid main() { gl_FragColor = vec4(tree_pigment(${eye ? 0.5 : '1.0'}, ${seen}, ${sides}, ${sides}, ${vec(...eye ?? [0, 0, 0], 0.3)}, ${along.toFixed(1)}, 0.0, vec2(0.5), ${vec(hue, hue, bright, bright)}), 1.0); }`,
+      fragmentShader: `${LIGHT_GLSL}\nvoid main() { gl_FragColor = vec4(tree_pigment(${eye ? 0.5 : '1.0'}, ${seen}, ${sides}, ${sides}, ${vec(...eye ?? [0, 0, 0], 0.3)}, ${along.toFixed(1)}, 0.0, vec2(0.5), ${vec(hue, hue, bright, bright)}, 0.0), 1.0); }`,
     });
     renderer.setRenderTarget(target);
     renderer.render(scene, new PerspectiveCamera());
@@ -152,7 +156,11 @@ export async function run() {
     for (const mesh of tree.children) mesh.material.roughness = ROUGHNESS;
     return tree;
   };
-  const tree = built(), frames = { empty: frame(new Mesh()), plain: frame(built({ crownLight: false })), lit: frame(tree), merged: frame(merged(tree)) };
+  const tree = built(), maps = { bark: bare(true), leaf: bare(false) };
+  const dressed = dress([{ surface: maps.bark, inputs: output.maps.bark, repeats: true }, { surface: maps.leaf, inputs: output.maps.leaf, repeats: false }], 512);
+  await Promise.all([tree.ready, dressed.ready]);
+  const plain = built({ maps: false });
+  const frames = { empty: frame(new Mesh()), plain: frame(built({ crownLight: false })), lit: frame(tree), merged: frame(merged(tree, maps)), bare: frame(plain) };
   /** The mean difference of two frames over the pixels the tree covers, of 255. */
   const apart = (a, b) => {
     let sum = 0, covered = 0;
@@ -170,6 +178,8 @@ export async function run() {
     away.position.sub(new Vector3(0, 2.8, 0)).multiplyScalar(times).add(new Vector3(0, 2.8, 0));
     return mean(renderer, scene, away);
   };
+  const few = thinned(built());
+  await few.ready;
   // A lamp that throws a picture, beside a sun that would cast but may not.
   renderer.shadowMap.enabled = false;
   const slides = stage(built()), lamp = slides.children.find(part => part.isSpotLight);
@@ -177,6 +187,6 @@ export async function run() {
   lamp.map.needsUpdate = true;
   renderer.render(slides, camera);
   renderer.shadowMap.enabled = true;
-  const colours = { near: from(tree, 1), far: from(tree, 8), step: from(thinned(built()), 8) };
-  return { errors, colours, pigments: pigments(renderer), crown: apart(frames.lit, frames.plain), merged: apart(frames.lit, frames.merged) };
+  const colours = { near: from(tree, 1), far: from(tree, 8), step: from(few, 8), bare: from(plain, 8) };
+  return { errors, colours, pigments: pigments(renderer), crown: apart(frames.bare, frames.plain), close: apart(frames.lit, frames.bare), merged: apart(frames.lit, frames.merged) };
 }

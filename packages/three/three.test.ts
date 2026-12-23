@@ -83,6 +83,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
       expect(geometry.getAttribute("color").array).toEqual(woodColours(chunk.barkAges,
         [m.barkRed, m.barkGreen, m.barkBlue], [m.matureRed, m.matureGreen, m.matureBlue], [m.shootRed, m.shootGreen, m.shootBlue]));
       expect(bark.roughness).toBe(m.barkRoughness);
+      expect(geometry.getAttribute("aBark").array).toBe(chunk.barkChart);
     });
 
     expect(foliage).toBeDefined();
@@ -90,6 +91,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
     expect(foliage!.count).toBeGreaterThan(0);
     checkPlacements(foliage!, 1 - m.cuticleGloss, KIND.leaf, output.foliage!.skyVisibility);
     checkOutline(foliage!, output.foliage!, CUT.has(id));
+    expect(foliage!.geometry.getAttribute("aAlong").array).toBe(output.foliage!.coords);
 
     expect(Boolean(output.organ)).toBe(FLOWERING.has(id));
     expect(Boolean(flowers)).toBe(Boolean(output.organ));
@@ -97,7 +99,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
       expect(flowers.count).toBe(output.organ!.leaves.length / LEAF_WORDS);
       expect(flowers.count).toBeGreaterThan(0);
       checkPlacements(flowers, 1 - m.cuticleGloss, KIND.flower, output.organ!.skyVisibility);
-      expect(flowers.geometry.getAttribute("aAlong").array).toEqual(output.organ!.coords.filter((_, i) => i % 2 === 0));
+      expect(flowers.geometry.getAttribute("aAlong").array).toEqual(output.organ!.coords);
     }
 
     const box = new Box3().setFromObject(tree);
@@ -159,6 +161,7 @@ describe("buildThreeTree refuses what it cannot draw", () => {
     indices: new Uint16Array([0, 1, 2]),
     skyVisibility: new Uint8Array(3),
     barkAges: new Uint8Array(6),
+    barkChart: new Uint16Array(12),
   });
   const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, diagnostics: {} as TreeOutput["diagnostics"] });
   const leaves = (reference: { min: [number, number, number]; extent: [number, number, number] } | null): TreeOutput => ({
@@ -176,7 +179,7 @@ describe("buildThreeTree refuses what it cannot draw", () => {
 
   it("keeps a chunk's last vertex drawable where its index is WebGL2's restart value", () => {
     const vertices = 65536;
-    const big = { positions: new Float32Array(vertices * 3), normals: new Int16Array(vertices * 2), indices: new Uint16Array([0, 1, 0xffff]), skyVisibility: new Uint8Array(vertices), barkAges: new Uint8Array(vertices * 2) };
+    const big = { positions: new Float32Array(vertices * 3), normals: new Int16Array(vertices * 2), indices: new Uint16Array([0, 1, 0xffff]), skyVisibility: new Uint8Array(vertices), barkAges: new Uint8Array(vertices * 2), barkChart: new Uint16Array(vertices * 4) };
     const tree = buildThreeTree(wood(big), family);
     const index = (tree.children[0] as Mesh).geometry.index!.array;
     expect(index).toBeInstanceOf(Uint32Array);
@@ -224,7 +227,7 @@ describe("buildThreeTree refuses what it cannot draw", () => {
   });
 
   it("names a chunk whose buffers disagree or whose index runs past its vertices", () => {
-    expect(() => buildThreeTree(wood({ ...chunk(), normals: new Int16Array(4) }), family)).toThrow("Wood chunk 0 is malformed: 9 position floats, 4 normal codes and 6 bark ages");
+    expect(() => buildThreeTree(wood({ ...chunk(), normals: new Int16Array(4) }), family)).toThrow("Wood chunk 0 is malformed: 9 position floats, 4 normal codes, 6 bark ages and 12 places on the bark");
     expect(() => buildThreeTree(wood({ ...chunk(), barkAges: new Uint8Array(2) }), family)).toThrow("2 bark ages");
     expect(() => buildThreeTree(wood({ ...chunk(), positions: new Float32Array(8), normals: new Int16Array(6) }), family)).toThrow("Wood chunk 0 is malformed");
     expect(() => buildThreeTree(wood({ ...chunk(), indices: new Uint16Array([0, 1, 3]) }), family)).toThrow("index 3 is past its 3 vertices");
