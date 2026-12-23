@@ -29,10 +29,12 @@ async function time(scene, camera, frames = 40, update) {
   const cpu = [], all = [], up = []; let seen;
   for (let i = -5; i < frames; i++) {
     const t0 = performance.now(); if (update) update(i);
+    // three.js counts a WebGPU frame, and so draws a shadow map again, once an animation callback: count each of ours.
+    if (gpu) { renderer._nodes.nodeFrame.update(); renderer.info.reset(); }
     const t1 = performance.now(); renderer.render(scene, camera);
     const t2 = performance.now(); if (gpu) seen = { calls: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles }; await fence(); const t3 = performance.now();
     if (i >= 0) { up.push(t1 - t0); cpu.push(t2 - t1); all.push(t3 - t0); }
-    if (i >= 2 && all.reduce((a, b) => a + b, 0) > 6000) break;
+    if (i >= 2 && i % 10 === 2 && all.reduce((a, b) => a + b, 0) > 6000) break;
     if (i % 8 === 0) await new Promise(r => setTimeout(r));
   }
   const info = seen ?? renderer.info.render;
@@ -75,7 +77,7 @@ async function baseline({ id = "norway-spruce", counts = [1, 2, 4, 10, 20, 40], 
 const models = new Map();
 async function load(name) {
   if (models.has(name)) return models.get(name);
-  const base = "../raw/data/";
+  const base = "../raw/data_new/";
   const [m, buf] = await Promise.all([fetch(`${base}${name}.json`).then(r => r.json()), fetch(`${base}${name}.bin`).then(r => r.arrayBuffer())]);
   const f32 = ([a, n]) => new Float32Array(buf, a, n), u32 = ([a, n]) => new Uint32Array(buf, a, n);
   const kind = k => k && {
@@ -306,9 +308,10 @@ function cells(m, size) {
   return m.cells = out;
 }
 /** `group`: a group's box on the picture; `edge`: how far a shoot's step may stray; `shade`: how much coarser shadows are. */
-async function proposal({ shadows = true, camera = "high", group = 8, edge = 1, frames = 60, move = true, shade = 2, cell = 4, mix, own }) {
+async function proposal({ shadows = true, camera = "high", group = 8, edge = .5, frames = 60, move = true, shade = 2, cell = 4, mix, own }) {
   const { scene, sun } = stage(shadows, 70), cam = own ? eye(...own) : CAMERAS[camera](), trees = placements(), lists = new Map(), M = [], pool = [], fr = new T.Frustum(), pv = new T.Matrix4(), ball = new T.Sphere(), up = new T.Vector3(0, 1, 0);
   const look = new T.Vector3(); cam.getWorldDirection(look); sun.target.position.copy(cam.position).addScaledVector(look, 60).setY(0); sun.position.copy(sun.target.position).add(new T.Vector3(60, 90, 40));
+  sun.shadow.camera.layers.enable(1);
   for (const [n] of MIX) { const m = await load(n); await steps(m); M.push(m); }
   const TM = trees.map(t => new T.Matrix4().compose(new T.Vector3(t.x, 0, t.z), new T.Quaternion().setFromAxisAngle(up, t.a), new T.Vector3(t.s, t.s, t.s)));
   const R = M.map(m => Math.hypot(...m.leaves.reference.extent) / 2), fine = M.map(m => m.leaves.steps.map((_, s) => piece(m.leaves, s))), mats = M.map(m => [green(m, { vertexColors: true }), brown(m), green(m)]);
@@ -317,7 +320,7 @@ async function proposal({ shadows = true, camera = "high", group = 8, edge = 1, 
     const S = M[mi].steps[step]; l = { n: 0, meshes: [] }; lists.set(key, l); const matrix = new T.InstancedBufferAttribute(new Float32Array(16 * MIX[mi][1]), 16); matrix.setUsage(T.DynamicDrawUsage); l.matrix = matrix;
     for (const [geometry, k] of [[S.geometry, 0], [S.wood, 1]]) {
       const mesh = new T.InstancedMesh(geometry, mats[mi][k], 1); mesh.instanceMatrix = matrix; mesh.frustumCulled = false; mesh.receiveShadow = !dark; mesh.castShadow = dark;
-      if (dark) { mesh.onBeforeShadow = () => { mesh.count = l.n; }; mesh.onBeforeRender = () => { mesh.count = 0; }; mesh.onAfterRender = () => { mesh.count = l.n; }; }
+      if (dark) mesh.layers.set(1); // only the sun's shadow camera sees layer 1
       scene.add(mesh); l.meshes.push(mesh);
     }
     return l;
@@ -359,6 +362,26 @@ async function proposal({ shadows = true, camera = "high", group = 8, edge = 1, 
   window.held = { scene, cam };
   return { api, camera, shadows, group, edge, shade, ...row, shown, prepare: M.map(m => m.prepare), tris: M.map(m => m.steps.map(S => S ? S.tris + S.wood.index.count / 3 : 0)), stepMB: M.map(m => m.steps.map(S => S ? r2((bytes(S.geometry) + bytes(S.wood)) / 1048576) : 0)), wholeMB: r2(mem / 1048576), shootMB: r2(pieces / 1048576) };
 }
+/** The picture's triangles, shadows left out, for each way of splitting the detail. */
+async function sums({ camera = "high", group = 8, edge = .5, cell = 4 }) {
+  const cam = CAMERAS[camera](), fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem), ball = new T.Sphere(), up = new T.Vector3(0, 1, 0), p = new T.Vector3();
+  const M = []; for (const [n] of MIX) { const m = await load(n); await steps(m); cells(m, cell); M.push(m); }
+  const out = { trees: 0, "full detail": 0, "one shoot step a tree, no groups": 0, "present groups, 12 px": 0, "whole trees, one shoot step near": 0, "whole trees, cells near": 0, "of that cells": 0 };
+  for (const t of placements()) {
+    const m = M[t.model], L = m.leaves, n = L.groups[0].words.length / 3, r = Math.hypot(...L.reference.extent) / 2 * t.s, h = r * .8; ball.center.set(t.x, h, t.z); ball.radius = r; if (!fr.intersectsSphere(ball)) continue;
+    const d = Math.max(.5, Math.hypot(t.x - cam.position.x, h - cam.position.y, t.z - cam.position.z) - r), ppm = FOCAL * t.s / d, tri = s => L.steps[s].indices.length / 3, W = i => m.wood[Math.min(i, m.wood.length - 1)].indices.length / 3;
+    let s = 0; while (s < L.steps.length - 1 && L.steps[s].deviation * m.scale * ppm > edge) s++;
+    out.trees++; out["full detail"] += n * tri(L.steps.length - 1) + W(0); out["one shoot step a tree, no groups"] += n * tri(s) + W(3);
+    const [g, e] = LADDER[Math.max(0, pick(m, ppm, 12, 1))]; out["present groups, 12 px"] += L.groups[g].words.length / 3 * tri(e) + W(g >= 3 ? 5 : g ? 4 : 3);
+    let k = 0; while (k < WHOLE && (!m.steps[k] || m.steps[k].error * ppm > group)) k++;
+    if (k < WHOLE || !s) { const v = m.steps[k].tris + m.steps[k].wood.index.count / 3; out["whole trees, one shoot step near"] += v; out["whole trees, cells near"] += v; continue; }
+    out["whole trees, one shoot step near"] += n * tri(s) + W(1); let near = W(1);
+    const tm = new T.Matrix4().compose(new T.Vector3(t.x, 0, t.z), new T.Quaternion().setFromAxisAngle(up, t.a), new T.Vector3(t.s, t.s, t.s));
+    for (const C of m.cells) { p.copy(C.centre).applyMatrix4(tm); ball.center.copy(p); ball.radius = C.r * t.s; if (!fr.intersectsSphere(ball)) continue; const q = FOCAL * t.s * m.scale / Math.max(.2, p.distanceTo(cam.position) - ball.radius); let z = 0; while (z < L.steps.length - 1 && L.steps[z].deviation * q > edge) z++; near += C.n * tri(z); }
+    out["whole trees, cells near"] += near; out["of that cells"] += near;
+  }
+  for (const k in out) if (k !== "trees") out[k] = r2(out[k] / 1e6); return { api, camera, group, edge, ...out };
+}
 /** The bar for height, outline and cover, on the proposal's own steps at the nearest distance each is drawn. */
 async function bar({ models = ["spruce", "spruce-b", "spruce-sapling", "pine", "oak", "birch"], group = 8 }) {
   const out = [];
@@ -388,7 +411,7 @@ async function bar({ models = ["spruce", "spruce-b", "spruce-sapling", "pine", "
   return out;
 }
 /** One tree at each distance: full detail, the proposal, the present groups; native pixels, cut to the tree. */
-async function look({ model = "spruce", distances = [30, 60, 100, 200], group = 8, edge = 1, pitch = .35 }) {
+async function look({ model = "spruce", distances = [30, 60, 100, 200], group = 8, edge = .5, pitch = .35 }) {
   const m = await load(model), S = await steps(m), L = m.leaves, last = L.steps.length - 1, top = L.reference.min[1] + L.reference.extent[1], sheet = document.createElement("canvas"), x = sheet.getContext("2d"), rows = [];
   const tall = distances.map(d => Math.min(1300, Math.ceil(top * 1.35 * FOCAL / d))); sheet.width = 3 * tall[0]; sheet.height = tall.reduce((a, b) => a + b);
   let y = 0;
@@ -526,4 +549,4 @@ async function whole({ model = "spruce", group = 12, edge = 1, sheet = false, ru
   return out;
 }
 async function still() { if (window.sheet) { const u = window.sheet.toDataURL("image/png"); window.sheet = null; return u; } renderer.render(held.scene, held.cam); const url = renderer.domElement.toDataURL("image/png"); return url; }
-window.trial = { start, baseline, forest, proposal, look, bar, ways, cover, whole, still }; window.ready = true;
+window.trial = { start, baseline, forest, proposal, look, bar, sums, ways, cover, whole, still }; window.ready = true;

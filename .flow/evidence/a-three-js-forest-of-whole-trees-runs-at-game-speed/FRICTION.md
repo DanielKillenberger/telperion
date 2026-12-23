@@ -1,0 +1,5 @@
+# Friction
+
+- **23 Dec 2026, 12:43.** The third of twelve short measuring runs waited over ten minutes for the card behind three other builders' holds of up to 9.5 minutes each. The work itself is about two minutes a run. A queue that lets a short hold go before a long one, or a stated time per hold in the lock's command, would remove most of the wait.
+- **23 Dec 2026, 14:35.** The same queue again: a run of about 40 s for the last WebGPU numbers waited over 20 minutes for memory and then the card, and was lost twice to time limits. `telperion-heavy` admits by free memory in no order I can see, so a small job can be passed over many times. First come, first served would remove it.
+- **23 Dec 2026, 14:00.** Two WebGPU facts cost two repeats of the shadow timings, about 40 minutes with the queue: three.js redraws a shadow map once per animation callback, and calls `onBeforeShadow` only in WebGL. Both are noted in `DESIGN.md`; a timing helper in the repository that counts frames itself would have avoided the first.
