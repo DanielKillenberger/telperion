@@ -141,6 +141,7 @@ def main():
     firm = {i: "REFUSE" if any(s in SEVERE for _, s, _ in f) else "PASS" for i, f in counted.items()}
 
     arms = sorted({tuple(os.path.basename(p).split(".")[:2]) for p in glob.glob(run + "/answers/*.txt")})
+    arms = [a for a in arms if os.path.exists(f"{run}/{a[0]}.json")]
     for arm, judge in arms:
         said[arm, judge] = a = read(run, arm, judge)
         if not any(k["item"] in a for k in key):
