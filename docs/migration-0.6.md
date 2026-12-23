@@ -28,7 +28,7 @@ function to060(saved: any): Family {
   bloom.displayPhase = 0.5;
   bloom.seasonAdvance = 0;
   bloom.opens = opens(bloom.lasts);
-  if (glow?.opens !== undefined) glow.opens = opens(glow.lasts ?? bloom.lasts);
+  if (glow?.opens !== undefined || glow?.lasts !== undefined) glow.opens = opens(glow.lasts ?? bloom.lasts);
 
   return fill(family, ORDINARY);
 }

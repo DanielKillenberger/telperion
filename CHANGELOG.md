@@ -91,7 +91,7 @@ New parameters that a preset does not use change nothing there. [docs/parameters
 - **Obstacles and pruning (#223).** Place obstacles, schedule cuts and replay how the tree grows around them.
 - **Links (#236).** Every Studio view has its own address, with Back, Forward and Share.
 - **Growth controls (#274).** Step one year either way, or grow on and pause. The camera stays on its branch.
-- **Your own tree in the library (#325).** A changed tree shows **Add to library**. The form asks for two names and has a default licence, and the new tree gets a link to copy. Trees stored by earlier releases still open and grow the same leaves and wood. Their shading and leaf curl follow 0.6.0. A tree that used the retired trunk lobes or twist is refused, with the parameter to use instead.
+- **Your own tree in the library (#325).** A changed tree shows **Add to library**. The form asks for two names and has a default licence, and the new tree gets a link to copy. The library also opens trees stored by earlier releases, with the shading and leaf curl of 0.6.0. A tree that used the retired trunk lobes or twist is refused, with the parameter to use instead.
 - **Library and Tree Space (#252, #305).** The library updates while it is open and shows pictures of the drawn tree. The Tree-Space map blends the three nearest trees.
 - **MCP (#257, #267).** `search_parameters` finds parameters by a few words, and `get_parameters` filters and lists groups.
 - **Species lists (#269, #271).** Lists show the 11 species without the Ordinary baseline. Studio says "parameters" throughout.
