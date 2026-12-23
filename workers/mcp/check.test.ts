@@ -12,12 +12,15 @@ import { live, state, text, world } from "./testing";
 
 const LIFT = "/canopy/upward", LEAN = "/canopy/forwardLean";
 const GAP = {
-  title: "A leaf turns over in the wind", fault: "The leaves never show their pale side.",
+  title: "A leaf turns over in the wind", fault: "The leaves never show their pale side.", severity: "major",
   rows: [{ path: LIFT, why: "It tips a leaf and never twists it." }],
   missing: "A leaf stalk that twists.", cause: "A flat stalk gives way.", organ: "None twists.",
   seeds: "Each leaf by its own amount.", acceptance: "Half the leaves show their underside in a strong wind.",
   proposal: { row: "/canopy/petioleTwist", meaning: "How far a stalk twists.", unit: "rad", low: 0, high: 3 },
 };
+
+/** The tries with their nearest row drawn, as a proof needs them. */
+const TRY = { paths: [LIFT], draw: LIFT };
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
@@ -75,8 +78,17 @@ describe("try_parameters", () => {
     await vi.waitFor(async () => expect(await use("try_parameters", { paths: [LIFT, LEAN] })).toMatchObject({ status: "done" }));
   });
 
+  it("draws the tree and both ends of one row in a picture", async () => {
+    const { w, created, log } = await bench();
+    const { content } = await w.call("try_parameters", { session_code: created.sessionCode, ...TRY });
+    expect(content.map((c: { type: string }) => c.type)).toEqual(["text", "image"]);
+    expect(log.shown).toHaveLength(3);
+  });
+
   it("refuses rows it cannot try", async () => {
     const { fail } = await bench();
+    expect(await fail("try_parameters", { paths: ["/skeleton/seed"] })).toMatch(/^brief-row/);
+    expect(await fail("try_parameters", { paths: [LIFT], draw: LEAN })).toMatch(/^bad-argument/);
     expect(await fail("try_parameters", { paths: ["/canopy/nope"] })).toMatch(/^unknown-row/);
     expect(await fail("try_parameters", { paths: [] })).toMatch(/^bad-argument/);
   });
@@ -86,19 +98,26 @@ describe("file_engine_gap", () => {
   it("files nothing without tries, nor with tries of another tree", async () => {
     const github = hub();
     const { use } = await bench({}, { GITHUB_TOKEN: "t" });
-    const bare = await use("file_engine_gap", { ...GAP, confirm: true });
-    expect(bare).toMatchObject({ status: "not_known", filed: false, notes: [`${LIFT}: no try that grew`] });
+    const bare = await use("file_engine_gap", GAP);
+    expect(bare).toMatchObject({ status: "not_known", filed: false, notes: [expect.stringContaining("was not grown"), `${LIFT}: no try that grew`, expect.stringContaining("no row was drawn")] });
     await use("try_parameters", { paths: [LIFT] });
+    expect(await use("file_engine_gap", GAP)).toMatchObject({ status: "not_known", notes: [expect.stringContaining("no row was drawn")] });
+    await use("try_parameters", TRY);
     await use("set_tree_basics", { age: 30 });
-    expect(await use("file_engine_gap", { ...GAP, confirm: true })).toMatchObject({ status: "not_known" });
+    expect(await use("file_engine_gap", GAP)).toMatchObject({ status: "not_known" });
+    await use("try_parameters", TRY);
+    expect(await use("file_engine_gap", { ...GAP, severity: "minor" })).toMatchObject({ notes: [expect.stringContaining("severity")] });
+    // The tries of this row still fit when the row alone moves, but nobody grew the tree it moved to.
+    await use("apply_patch", { set: { [LIFT]: 0.31 } });
+    expect((await use("file_engine_gap", GAP)).notes[0]).toContain("was not grown");
     expect(github.issues).toHaveLength(0);
   });
 
   it("names a parameter that does nothing as a defect", async () => {
     const github = hub();
     const { use } = await bench({ measure: async () => measures("one") }, { GITHUB_TOKEN: "t" });
-    await use("try_parameters", { paths: [LIFT] });
-    const said = await use("file_engine_gap", { ...GAP, rows: [{ ...GAP.rows[0], awake: "It has leaves." }], confirm: true });
+    await use("try_parameters", TRY);
+    const said = await use("file_engine_gap", { ...GAP, rows: [{ ...GAP.rows[0], awake: "It has leaves." }] });
     expect(said).toMatchObject({ status: "defect", filed: false, notes: [expect.stringContaining(`${LIFT} changes nothing`)] });
     expect(github.seen).toHaveLength(0);
   });
@@ -108,12 +127,15 @@ describe("file_engine_gap", () => {
     const { use, created } = await bench({}, { GITHUB_TOKEN: "t" });
     await use("set_tree_metadata", { common_name: "Silver @owner tree", scientific_name: "Populus alba" });
     await use("add_research", { sources: ["https://example.org/poplar"] });
-    await use("try_parameters", { paths: [LIFT] });
+    await use("try_parameters", TRY);
     const shown = await use("file_engine_gap", GAP);
     expect(shown).toMatchObject({ status: "ready", filed: false, title: "Engine gap: A leaf turns over in the wind" });
+    // Only the text that was shown is filed: not on a guess, nor another text under its code.
+    expect(await use("file_engine_gap", { ...GAP, confirm: "true" })).toMatchObject({ status: "ready", filed: false });
+    expect(await use("file_engine_gap", { ...GAP, fault: "Something else.", confirm: shown.confirm })).toMatchObject({ status: "ready", filed: false });
     expect(github.issues).toHaveLength(1);
 
-    expect(await use("file_engine_gap", { ...GAP, confirm: true })).toMatchObject({ status: "filed", url: "https://github.test/issues/2" });
+    expect(await use("file_engine_gap", { ...GAP, confirm: shown.confirm })).toMatchObject({ status: "filed", url: "https://github.test/issues/2" });
     const { body } = github.issues[1];
     expect(body).toContain("<!-- engine-gap /canopy/petioleTwist -->");
     expect(body).toContain("https://telperion.killenberger.com/tree/european-beech?age=40");
@@ -121,30 +143,59 @@ describe("file_engine_gap", () => {
     expect(body).toContain("`https://example.org/poplar`");
     expect(body).not.toContain("@owner");
     for (const secret of [created.sessionCode, created.hostToken]) expect(body).not.toContain(secret);
-    expect(await use("file_engine_gap", { ...GAP, confirm: true })).toMatchObject({ status: "already_there", url: "https://github.test/issues/2" });
+    expect(await use("file_engine_gap", { ...GAP, confirm: shown.confirm })).toMatchObject({ status: "already_there", url: "https://github.test/issues/2" });
 
     await use("set_tree_basics", { age: 30 });
-    await use("try_parameters", { paths: [LIFT] });
-    const other = { ...GAP, proposal: { ...GAP.proposal, row: "/canopy/stalkTwist" }, confirm: true };
+    await use("try_parameters", TRY);
+    const other = { ...GAP, proposal: { ...GAP.proposal, row: "/canopy/stalkTwist" } };
     expect(await use("file_engine_gap", other)).toMatchObject({ filed: false, open_gaps: [{ number: 2, parameter: "/canopy/petioleTwist" }] });
-    expect(await use("file_engine_gap", { ...other, same_as: 2, values: false })).toMatchObject({ status: "filed", url: "https://github.test/issues/2#comment-1" });
+    const filed = async (input: object) => use("file_engine_gap", { ...input, confirm: (await use("file_engine_gap", input)).confirm });
+    expect(await filed({ ...other, same_as: 2, values: false })).toMatchObject({ status: "filed", url: "https://github.test/issues/2#comment-1" });
     expect(github.comments[2][0].body).not.toContain("Open it");
     expect(github.comments[2][0].body).not.toContain("**Values:**");
     expect(await use("file_engine_gap", { ...other, same_as: 2 })).toMatchObject({ status: "already_there" });
     // Two a day from one address, however many sessions it opens.
-    expect(await use("file_engine_gap", { ...other, same_as: 0 })).toMatchObject({ filed: false, why: "Today's number of issues is used up.", body: expect.stringContaining("stalkTwist") });
+    expect(await filed({ ...other, same_as: 0 })).toMatchObject({ filed: false, why: "Today's number of issues is used up.", body: expect.stringContaining("stalkTwist") });
     expect(github.issues).toHaveLength(2);
   });
 
   it("hands the finished text back where it cannot file", async () => {
     const { use } = await bench();
-    await use("try_parameters", { paths: [LIFT] });
-    expect(await use("file_engine_gap", { ...GAP, confirm: true })).toMatchObject({ status: "engine_change", filed: false,
+    await use("try_parameters", TRY);
+    expect(await use("file_engine_gap", GAP)).toMatchObject({ status: "engine_change", filed: false,
       why: "This server has no GitHub credential.", title: expect.any(String), body: expect.stringContaining("A leaf stalk that twists.") });
     const down = await bench({}, { GITHUB_TOKEN: "t" });
     vi.stubGlobal("fetch", async () => new Response("", { status: 502 }));
-    await down.use("try_parameters", { paths: [LIFT] });
-    expect(await down.use("file_engine_gap", { ...GAP, confirm: true })).toMatchObject({ filed: false, why: "GitHub could not be reached: GitHub answered 502.", body: expect.any(String) });
+    await down.use("try_parameters", TRY);
+    expect(await down.use("file_engine_gap", GAP)).toMatchObject({ filed: false, why: "GitHub could not be reached: GitHub answered 502.", body: expect.any(String) });
+  });
+
+  it("files one issue when two report the same gap at once", async () => {
+    const github = hub();
+    const { w, use, log, created } = await bench({}, { GITHUB_TOKEN: "t" });
+    await use("try_parameters", TRY);
+    const { confirm } = await use("file_engine_gap", GAP);
+    const body = JSON.stringify({ ...log.asked[0].body, gap: { ...GAP, confirm } });
+    const send = async () => (await w.fetch(`/api/mcp/sessions/${created.sessionCode}/gap`, { method: "POST", headers: { Authorization: `Bearer ${created.hostToken}` }, body })).json();
+    const both = await Promise.all([send(), send()]);
+    expect(both.map(r => r.status).sort()).toEqual(["filed", "running"]);
+    expect(await send()).toMatchObject({ status: "already_there" });
+    expect(github.issues).toHaveLength(1);
+  });
+
+  it("goes on when filing takes long, and says what the judge found", async () => {
+    let free = (_: object) => {};
+    const { use, log } = await bench({ patience: 5, ask: what => what === "judge"
+      ? Promise.resolve({ answer: "not_yet", findings: [{ severity: "major", text: "stiff leaves" }, { severity: "minor", text: "pale" }] })
+      : new Promise(resolve => { free = resolve; }) });
+    await vi.waitFor(async () => expect(await use("try_parameters", TRY)).toMatchObject({ status: "done" }));
+    await vi.waitFor(async () => expect(await use("check_tree", { kind: "imaginary", description: "x" })).toMatchObject({ status: "done" }));
+    expect(await use("file_engine_gap", GAP)).toMatchObject({ status: "running" });
+    free({ status: "filed" });
+    expect(await use("file_engine_gap", GAP)).toMatchObject({ status: "filed" });
+    const sent = log.asked.filter(a => a.what === "gap");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toMatchObject({ proof: { judged: ["stiff leaves"], tries: { [LIFT]: { drawn: true } } } });
   });
 
   it("takes mentions, links, references and markup apart", () => {
@@ -184,7 +235,7 @@ describe("check_tree", () => {
   it("measures and numbers without a judge, and never passes a tree by itself", async () => {
     let height = 10;
     const { use, log } = await real({ measure: async wire => measures(wire, height++) }, {});
-    expect(await use("check_tree", { kind: "real" })).toMatchObject({ status: "done", answer: "not_judged", why: expect.stringContaining("no judge configured"), numbers: [] });
+    expect(await use("check_tree", { kind: "real" })).toMatchObject({ status: "done", answer: "not_judged", why: expect.stringContaining("no judge configured"), numbers: [], measured: [{ height_m: 10 }, { height_m: 11 }, { height_m: 12 }] });
     expect(new Set(log.shown).size).toBe(3);
     const twins = await real({ measure: async () => measures("one") }, {});
     expect(await twins.use("check_tree", { kind: "real" })).toMatchObject({ answer: "not_yet", numbers: [{ about: "the three specimens", severity: "fatal" }] });
@@ -228,6 +279,10 @@ describe("check_tree", () => {
     expect(await use("check_tree", { kind: "real" })).toMatchObject({ answer: "not_judged", why: "The judge gave no answer that can be read." });
     expect(await use("check_tree", { kind: "real", photographs: [{ url: "https://10.0.0.1/x.jpg", shows: "x" }] })).toMatchObject({ answer: "not_judged", why: expect.stringContaining("is not an https address") });
     expect(asked).toHaveLength(1);
+    for (const broken of [{ findings: [] }, { findings: [], verdict: "FINE" }, { verdict: "PASS" }, { findings: [{ letter: "T" }], verdict: "PASS" }]) {
+      model(broken);
+      expect(await use("check_tree", { kind: "real" })).toMatchObject({ answer: "not_judged" });
+    }
   });
 
   it("asks the page to stay visible and lets nothing else run while it draws", async () => {
@@ -239,5 +294,25 @@ describe("check_tree", () => {
     expect(await held.use("check_tree", { kind: "real" })).toMatchObject({ status: "running", stage: "drawing the pictures" });
     expect(await held.fail("capture_view")).toMatch(/^pending · The tree check is drawing/);
     free();
+  });
+
+  it("finds its own work again while another specimen is on the page", async () => {
+    const { use, host, steps } = await real({ patience: 5 });
+    host.check!.aside = () => new Promise(() => {});
+    const seed = { ...steps[0].params, seed: 99 };
+    host.tools.params = () => seed;
+    for (let n = 0; n < 2; n++) expect(await use("check_tree", { kind: "real" })).toMatchObject({ status: "running", stage: "drawing the pictures" });
+  });
+
+  it("ends with its session: nothing is drawn or asked afterwards", async () => {
+    const asked = model(fine);
+    let free = (_: object) => {};
+    const { use, host, log } = await real({ patience: 5, measure: wire => new Promise(resolve => { free = () => resolve(measures(wire)); }) });
+    expect(await use("check_tree", { kind: "real" })).toMatchObject({ status: "running" });
+    host.check!.checks.stop();
+    free({});
+    await new Promise(r => setTimeout(r, 20));
+    expect(log.shown).toHaveLength(0);
+    expect(asked).toHaveLength(0);
   });
 });

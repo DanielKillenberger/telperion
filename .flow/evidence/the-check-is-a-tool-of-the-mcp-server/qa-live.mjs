@@ -29,6 +29,8 @@ try {
   const use = async (name, args = {}) => {
     const response = await fetch(RELAY + "/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method: "tools/call", params: { name, arguments: { session_code, ...args } } }) });
     const { result } = await response.json();
+    const picture = result.content.find(c => c.type === "image");
+    if (picture) await writeFile(`${OUT}/last-${name}.${picture.mimeType.split("/")[1]}`, Buffer.from(picture.data, "base64"));
     return result.isError ? { error: result.content[0].text } : JSON.parse(result.content[0].text);
   };
   const until = async (name, args) => {
@@ -45,8 +47,8 @@ try {
   const birch = await until("try_parameters", { paths: ["/canopy/upward", "/canopy/cauline"] });
   say("birch", birch);
   const gap = JSON.parse(await readFile(process.env.GAP, "utf8"));
-  const asked = ({ title, fault, missing, cause, organ, seeds, acceptance, proposal }) => ({ title, fault: fault.replace(/^\w:\w+:/, ""), missing, cause, organ, seeds, acceptance, proposal });
-  say("birch, reported as a gap", brief(await use("file_engine_gap", { ...asked(gap), confirm: true, rows: [
+  const asked = ({ title, fault, missing, cause, organ, seeds, acceptance, proposal }) => ({ title, fault: fault.replace(/^\w:\w+:/, ""), severity: "major", missing, cause, organ, seeds, acceptance, proposal });
+  say("birch, reported as a gap", brief(await use("file_engine_gap", { ...asked(gap), rows: [
     { path: "/canopy/upward", why: "leaves stand up", awake: "the birch bears no fronds" }, { path: "/canopy/cauline", why: "leaves stand up", awake: "the birch bears leaves along its shoots" }] })));
 
   // A real gap: a flower stalk that forks.
@@ -54,26 +56,47 @@ try {
   await use("set_tree_basics", { age: 12 });
   await use("set_tree_metadata", { common_name: "Yoshino cherry", scientific_name: "Prunus × yedoensis" });
   const rows = gap.rows.map(({ row: path, why, flat, seen, awake }) => ({ path, why, flat, seen, awake }));
-  const tried = await until("try_parameters", { paths: rows.map(r => r.path) });
+  const paths = rows.map(r => r.path), nearest = "/bloom/rachis";
+  await until("try_parameters", { paths });
+  say("cherry, nothing drawn yet", brief(await use("file_engine_gap", { ...asked(gap), rows })));
+  await use("set_view", { camera: "closeup_crown" });
+  const tried = await until("try_parameters", { paths, draw: nearest });
   say("cherry", tried.rows?.map(r => `${r.path} ${r.moved}: ${r.tries.map(t => t.value + (t.refused ? " refused" : t.same_as_start ? " same" : "")).join(", ")}`) ?? tried);
   const first = await use("file_engine_gap", { ...asked(gap), rows });
   say("cherry, shown", brief(first));
   if (first.status === "ready") await writeFile(`${OUT}/issue.md`, `# ${first.title}\n\n${first.body}\n`);
-  say("cherry, filed", brief(await use("file_engine_gap", { ...asked(gap), rows, confirm: true })));
-  say("cherry, filed again", brief(await use("file_engine_gap", { ...asked(gap), rows, confirm: true })));
+  say("cherry, confirmed with a guess", brief(await use("file_engine_gap", { ...asked(gap), rows, confirm: "yes" })));
+  say("cherry, filed", brief(await use("file_engine_gap", { ...asked(gap), rows, confirm: first.confirm })));
+  say("cherry, filed again", brief(await use("file_engine_gap", { ...asked(gap), rows, confirm: first.confirm })));
   await use("set_tree_basics", { age: 14 });
-  await until("try_parameters", { paths: rows.map(r => r.path) });
-  say("an older cherry, same gap", brief(await use("file_engine_gap", { ...asked(gap), rows, confirm: true })));
+  await until("try_parameters", { paths, draw: nearest });
+  const older = await use("file_engine_gap", { ...asked(gap), rows });
+  say("an older cherry, same gap", brief(await use("file_engine_gap", { ...asked(gap), rows, confirm: older.confirm })));
 
   // The judge's pictures, and Studio as it was afterwards.
   await use("set_view", { camera: "side" });
-  const before = await use("get_studio_state");
+  const address = () => page.evaluate(() => [history.length, location.pathname + location.search]);
+  await page.waitForTimeout(500);
+  const before = await use("get_studio_state"), from = await address();
   const judged = await until("check_tree", { kind: "real", sizes: { height_m: { low: 5, high: 12, source: "stand-in source" } } });
   say("check_tree", judged);
   say("check_tree, imaginary", await until("check_tree", { kind: "imaginary", description: "a cherry that flowers in a cloud above one leaning stem" }));
   const after = await use("get_studio_state");
   const same = ["step", "seed", "view", "camera"].every(k => JSON.stringify(before[k]) === JSON.stringify(after[k]));
   say("Studio as before the check", same || { before: before.camera, after: after.camera, step: [before.step, after.step] });
+  await page.waitForTimeout(500);
+  say("address and history as before", JSON.stringify(from) === JSON.stringify(await address()) || [from, await address()]);
+
+  // The person opens the Blend tab while a specimen is on the page.
+  const third = until("check_tree", { kind: "imaginary", description: "interrupted" });
+  await page.waitForFunction(() => document.querySelector("#gd-seed").value !== "42", null, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Blend", exact: true }).click();
+  say("check_tree, interrupted", await third);
+  await page.getByRole("button", { name: "AI Fit", exact: true }).click();
+  await page.waitForTimeout(1500);
+  const last = await use("get_studio_state");
+  say("the tree afterwards", { step: last.step, seed: last.seed, same: last.step === before.step && last.seed === before.seed, url: (await address())[1] });
+
   const { issues, comments, asked: questions } = await (await fetch(STANDINS + "/seen")).json();
   say("stand-in GitHub", { issues: issues.map(i => i.title), comments });
   for (const [n, block] of questions.at(-2).messages[0].content.filter(b => b.type === "image").entries()) {

@@ -34,6 +34,8 @@ interface Stage {
   error: string | null;
   busy: boolean;
   canvas: HTMLCanvasElement | null;
+  /** Whether a blend or a pair holds the canvas in place of the tree being fitted. */
+  other?: boolean;
   capture?: <T>(read: (canvas: HTMLCanvasElement) => T) => Promise<T>;
 }
 
@@ -66,6 +68,9 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
   active.current = {steps,head,stage,local};
   const request = useRef<ReturnType<typeof connection> | null>(null);
   const queue = useRef(Promise.resolve());
+  // While the tree check shows its specimens, the page's address stays that of the tree being fitted.
+  const [away,setAway] = useState(false);
+  const aside = useRef(false);
   const gestures = useRef<{step:number;params:GrowerParams} | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const show = useCallback((next: GrowerParams) => {
@@ -229,20 +234,36 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
         throw e;
       }
     },
-    async aside(trees,look) {
+    async aside(trees,look,restore) {
       const {steps,head} = active.current;
       const own = steps[head].params;
-      if (current.current !== own) throw Error("pending · Wait for the edit in progress to finish.");
+      if (aside.current || current.current !== own) throw Error("pending · Wait for the edit in progress to finish.");
+      let shown = own;
+      const alone = () => current.current === shown && !active.current.local && !active.current.stage.other;
+      const stage = () => {
+        if (!alone()) throw Error("interrupted · Studio was given something else to show.");
+        return active.current.stage;
+      };
+      aside.current = true;
+      setAway(true);
       try {
         for (const [index,tree] of trees.entries()) {
+          shown = tree;
           if (current.current !== tree) show(tree);
-          await wait(tree);
+          await rendered(tree,stage);
           await look(index);
+          stage();
         }
       } finally {
-        if (trees.includes(current.current)) show(own);
+        if (current.current === shown) show(shown = own);
+        // A refused or interrupted build is told by what threw first.
+        await rendered(shown,stage).catch(() => {});
+        try { await restore(alone()); }
+        finally {
+          aside.current = false;
+          setAway(false);
+        }
       }
-      await wait(own);
     },
     async revert(step) {
       if (active.current.local) return sync({op:"revert_to_step",step});
@@ -269,7 +290,7 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     const settled = stage.working === current.current && !stage.busy && !stage.error;
     return {steps,head,stats:settled ? stage.stats : null,paired:!!local};
   };
-  return {params,setParams,restoreParams,tools,live,head:local?.head ?? head,entries:local?.entries ?? steps,
+  return {params,setParams,restoreParams,tools,live,away,head:local?.head ?? head,entries:local?.entries ?? steps,
     session:local?.session,pairedPayload:local?.payload,
     citations:local?.payload?.provenance.rows ?? steps[head].rows,disconnect,pair,payload,error,setError,
     message:(text:string,photos:string[])=>sync({op:"message",step:local?.head,text,photos})};

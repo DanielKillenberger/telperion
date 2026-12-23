@@ -18,7 +18,7 @@ Once the user asks to fit or inspect a tree:
 5. Raise /bloom/flowering to flower naturally and /bloom/axillaryShare to develop clusters in distal leaf axils. When /supernatural/enabled is true, explicit /supernatural/flowering/age0..age14 overrides take precedence even at zero. /bloom/lateralFlowering flowers the side buds along young shoots (cherries), and /bloom/oldWoodFlowering recruits older buds; both act independently of the tips. Check metrics.floret_instances and metrics.flowering, and inspect blossoms with capture_view({ camera: "closeup_crown" }).
 6. set_tree_metadata sets the specimen's Public Library draft metadata (it does not create an official built-in preset); name the specimen as soon as its species is known (step 2). When the user wants to publish, look at get_studio_state's metadata: author and licence are already there when the user has published from this browser before, and the licence is CC BY 4.0 (anyone may use the tree if they name its maker) unless they choose another. A preset or library tree whose shape nobody changed is refused; change it first. Ask only for what publish.missing_fields names, then call publish_to_library. Where Studio has a human check, the tree is NOT published by that call: tell the user to go to the Studio tab in their browser, do the human check in the open form and press Add to library.
 7. Before you say that a tree is good, and before publishing, offer check_tree: a judge that has not seen this conversation looks at three specimens. For a real species pass photographs and published sizes with their source; for an imaginary tree pass the user's description. Report its answer as it is, mend the faults and check again. Never call a tree good that was not judged.
-8. If parameters cannot reach what is asked, do not settle for a poor likeness and do not claim a gap without proof. Pick the parameters that could plausibly do it, grow them with try_parameters, and look at the ends with apply_patch and capture_view. Then call file_engine_gap: it says whether the engine must change, a parameter is broken, or proof is missing. It shows the text first; the user must agree before you call it with confirm: true, because the issue is public.`;
+8. If parameters cannot reach what is asked, do not settle for a poor likeness and do not claim a gap without proof. Pick the parameters that could plausibly do it, grow them with try_parameters, and look at both ends of the nearest with draw. Then call file_engine_gap: it says whether the engine must change, a parameter is broken, or proof is missing. It shows the text first; the user must agree before you call it with the code that came with it, because the issue is public.`;
 
 const code = { type: "string", description: "The live session code shown in Studio's AI Fit tab, e.g. K7M4-Q2P9." };
 const citations = { type: "object", additionalProperties: { type: "string" },
@@ -122,8 +122,9 @@ export const TOOLS = [
       confirm: { type: "boolean", description: "Publish now where no human check is configured." } },
     [], { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }),
   tool("try_parameters", "Try parameters at their ends",
-    "Grow the live tree, off the page, with each named parameter alone at both its ends and at two values between, and report what each changed: whether the shape differs, height, spread, trunk, leaves. Adds no timeline step. Takes a while: it answers with status running and how far it is; call it again with the same paths until status is done.",
-    { paths: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 12, description: "Row paths from search_parameters." } }, ["paths"], read),
+    "Grow the live tree, off the page, with each named parameter alone at both its ends and at two values between, and report what each changed: whether the shape differs, height, spread, trunk, leaves. With draw it also returns one picture of the tree as it is and with that parameter at each end, in the current view and camera, which takes the page for a moment. Adds no timeline step. Takes a while: it answers with status running and how far it is; call it again with the same paths until status is done.",
+    { paths: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 12, description: "Row paths from search_parameters." },
+      draw: text("One of the paths, to see both its ends: the one that comes nearest.") }, ["paths"], read),
   tool("check_tree", "Have the tree judged",
     "An independent judge looks at three specimens of the live tree, whole and close, with their measurements, and answers good, not_yet or in_doubt with each fault. It sees nothing of this conversation. Studio must stay visible while the pictures are drawn. Takes a few minutes: call it again with the same input until status is done. Needs a judge on the server; without one it returns the numbers and says so.",
     { kind: { type: "string", enum: ["real", "imaginary"], description: "A real species, or a tree somebody imagined." },
@@ -137,10 +138,11 @@ export const TOOLS = [
           url: text("The picture file itself, on upload.wikimedia.org or iNaturalist's open data."), shows: text("The part, and the plant's age or size if known.") } } } },
     ["kind"], { ...read, openWorldHint: true }),
   tool("file_engine_gap", "Report what the engine cannot do",
-    "For a fault no parameter mends. Checks the proof from try_parameters on the tree as it stands and answers engine_change, defect (a parameter that should act and does not) or not_known with what is missing. With an engine change it returns the text of a public GitHub issue; after the user agreed, confirm: true files it, or adds this tree to the issue that has the gap already. The issue holds the tree and its values, never the session code or anything about the user.",
+    "For a fault no parameter mends. Checks the proof from try_parameters on the tree as it stands and answers engine_change, defect (a parameter that should act and does not) or not_known with what is missing. With an engine change it returns the text of a public GitHub issue and a code; after the user agreed to that text, the same input with confirm: that code files it, or adds this tree to the issue that has the gap already. The issue holds the tree and its values, never the session code or anything about the user.",
     { title: text("The missing ability in a few words, without the species."),
       fault: text("What is wrong with the tree, as one sees it beside the real plant or the description."),
-      rows: { type: "array", minItems: 1, maxItems: ROWS_MAX, description: "Every parameter that could plausibly do it, each tried with try_parameters.",
+      severity: { type: "string", enum: ["fatal", "major"], description: "How bad the fault is. A minor one is not filed." },
+      rows: { type: "array", minItems: 1, maxItems: ROWS_MAX, description: "Every parameter that could plausibly do it, each tried with try_parameters, and at least the nearest one drawn.",
         items: { type: "object", additionalProperties: false, required: ["path", "why"], properties: { path: text("Row path."), why: text("Why no value of it reaches the tree."),
           awake: text("If it changes nothing and may be asleep: why it is awake here."), flat: text("If several values give one tree: why that is right."),
           seen: text("If it changes looks and not shape: what changed in the pictures.") } } },
@@ -152,7 +154,7 @@ export const TOOLS = [
       seeds: text("How trees of different seeds would differ."), acceptance: text("A test that fails today and passes once it is built."),
       values: { type: "boolean", description: "false leaves the tree's values and link out of the issue." },
       same_as: { type: "integer", minimum: 0, description: "The number of the open issue that is the same gap, or 0 for none of them, when asked." },
-      confirm: { type: "boolean", description: "The user has read the text and wants it filed." } },
-    ["title", "fault", "rows", "missing", "proposal", "cause", "organ", "seeds", "acceptance"],
+      confirm: text("The code returned with the text, once the user has read it and wants it filed.") },
+    ["title", "fault", "severity", "rows", "missing", "proposal", "cause", "organ", "seeds", "acceptance"],
     { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }),
 ];

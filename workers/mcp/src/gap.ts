@@ -1,13 +1,14 @@
 /* An engine gap: a tree the parameters cannot reach. The Studio tab brings
  * the tries, this holds them to the tree check's rules and files one GitHub
- * issue a gap. Nothing is filed without the proof, nor without `confirm`. */
+ * issue a gap. Nothing is filed without the proof, nor before its text was shown. */
 
 import { PARAMETERS } from "../../../src/browser/parameters.generated";
 import { row } from "./catalogue";
 import { github, repository, type Issue } from "./github";
 import { address, plain, title } from "./plain";
-import { spend } from "./quota";
+import { alone, spend } from "./quota";
 import { proposal, proven, type Proposal, type Said, type Tried } from "./rules";
+import { sha256 } from "./session";
 import type { Env } from "./types";
 
 /** What the tab knows of the tree the gap was found on. */
@@ -23,12 +24,20 @@ export interface Subject {
   /** The digest of its shape. */
   shape: string | null;
 }
-export interface Proof { subject: Subject; tries: Record<string, { tried: Tried[]; moved: string }> }
+export interface Proof {
+  subject: Subject;
+  /** `drawn` says that both ends were drawn beside the tree as it is. */
+  tries: Record<string, { tried: Tried[]; moved: string; drawn: boolean }>;
+  /** The fatal and major faults the judge found in this very tree, or nothing where it was not judged. */
+  judged: string[] | null;
+}
 export interface Gap {
-  title: string; fault: string; missing: string; cause: string; organ: string; seeds: string; acceptance: string;
+  title: string; fault: string; severity: "fatal" | "major"; missing: string; cause: string; organ: string; seeds: string; acceptance: string;
   rows: ({ path: string; why: string } & Said)[];
   proposal: Proposal;
-  values?: boolean; same_as?: number; confirm?: boolean;
+  values?: boolean; same_as?: number;
+  /** The code that came with the text, once the person agreed to it. */
+  confirm?: string;
 }
 
 const WORDS = ["title", "fault", "missing", "cause", "organ", "seeds", "acceptance"] as const;
@@ -39,9 +48,12 @@ const words = (v: unknown): v is string => typeof v === "string" && !!v.trim();
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** Whether the gap is proven, and what is missing or found to be broken. */
-export function answer(gap: Partial<Gap>, { subject, tries }: Proof): { status: "engine_change" | "defect" | "not_known"; notes: string[] } {
+export function answer(gap: Partial<Gap>, { subject, tries, judged }: Proof): { status: "engine_change" | "defect" | "not_known"; notes: string[] } {
   const missing: string[] = WORDS.filter(k => !words(gap[k])).map(k => `${k} is missing`), defects: string[] = [];
   const rows = Array.isArray(gap.rows) ? gap.rows.filter(record) : [];
+  if (gap.severity !== "fatal" && gap.severity !== "major") missing.push("severity: only a fatal or major fault is worth an engine change");
+  else if (judged && !judged.length) missing.push("fault: the judge found no fatal or major fault in this tree");
+  if (!subject.shape) missing.push("the tree as it stands was not grown; call try_parameters again");
   if (!rows.length) missing.push("rows: the parameters that could plausibly do it");
   if (rows.length > ROWS_MAX) missing.push(`rows: ${ROWS_MAX} at most, those that come nearest`);
   for (const said of rows.slice(0, ROWS_MAX)) {
@@ -52,9 +64,11 @@ export function answer(gap: Partial<Gap>, { subject, tries }: Proof): { status: 
     if (known.bounds[1] === null) { missing.push(`${path}: has no upper bound, so no try can stand at its end`); continue; }
     const found = proven(path as string, known, said as Said, subject.shape ?? "", tries[path as string]?.tried ?? []);
     if (found.defect) defects.push(found.defect);
+    if (known.drawn && words(said.seen) && !tries[path as string]?.drawn) missing.push(`${path}: \`seen\` needs its ends drawn; call try_parameters with draw`);
     missing.push(...found.missing);
   }
   if (defects.length) return { status: "defect", notes: [...defects, ...missing] };
+  if (!rows.some(({ path }) => tries[path as string]?.drawn)) missing.push("no row was drawn at its ends; call try_parameters with draw, for the row that comes nearest");
   missing.push(...proposal(record(gap.proposal) ? gap.proposal : {}, subject.name, PARAMETERS.map(p => p.path)));
   return missing.length ? { status: "not_known", notes: missing } : { status: "engine_change", notes: [] };
 }
@@ -65,14 +79,15 @@ const treeMark = (subject: Subject) => `<!-- tree ${subject.shape} -->`;
 const markOf = (issue: Issue) => issue.body?.match(/^<!-- engine-gap (\/[\w/]+) -->$/m)?.[1];
 
 /** The tree and its tries, which a new issue and a comment both hold. */
-function evidence(gap: Gap, { subject, tries }: Proof): string {
+function evidence(gap: Gap, { subject, tries, judged }: Proof): string {
   const { page } = subject;
   const values = gap.values !== false;
   const named = `${plain(subject.name)}${subject.scientific ? ` (${plain(subject.scientific)})` : ""}`;
   const lines = [
     `- **Tree:** ${named}, ${subject.age} years, seed ${subject.seed}${subject.height_m ? `, ${subject.height_m} m high` : ""}`,
     `- **In the library:** ${subject.published ? address(subject.published) : "no, this tree is not published"}`,
-    `- **Fault:** ${plain(gap.fault)}`,
+    `- **Fault (${gap.severity}):** ${plain(gap.fault)}`,
+    `- **Judge:** ${judged ? judged.map(plain).join("; ") : "not asked about this tree; the fault is named by the maker's AI client"}`,
   ];
   if (values && page && /^\/[\w\-./?=&%+~:,]*$/.test(page)) lines.push(`- **Open it:** ${SITE}${page}`);
   if (values) {
@@ -82,8 +97,8 @@ function evidence(gap: Gap, { subject, tries }: Proof): string {
   const sources = subject.sources.map(address).filter(Boolean);
   if (sources.length) lines.push(`- **Sources:** ${sources.join(", ")}`);
   const table = gap.rows.map(({ path, why }) => {
-    const { tried, moved } = tries[path];
-    return `| \`${path}\` | ${tried.map(([v, shape]) => Number(v.toPrecision(4)) + (shape === null ? " (refused)" : "")).join(", ")} | ${plain(moved)} | ${plain(why)} |`;
+    const { tried, moved, drawn } = tries[path];
+    return `| \`${path}\` | ${tried.map(([v, shape]) => Number(v.toPrecision(4)) + (shape === null ? " (refused)" : "")).join(", ")} | ${plain(moved)}${drawn ? ", and drawn" : ""} | ${plain(why)} |`;
   });
   return [...lines, "", "| Parameter | Tried | Moved | Why it does not reach the tree |", "|---|---|---|---|", ...table].join("\n");
 }
@@ -104,38 +119,48 @@ export function issue(gap: Gap, proof: Proof) {
 
 const comment = (gap: Gap, proof: Proof) => ({ title: "", body: [treeMark(proof.subject), "", "Another tree with this gap.", "", evidence(gap, proof)].join("\n") });
 
-/** Checks the proof and, with `confirm`, files it: a new issue, or a comment on the one that has the gap. */
+/** Finds the gap's issue and shows what would be filed, or files it when `confirm` names exactly that. */
+async function place(env: Env, gap: Gap, proof: Proof, draft: ReturnType<typeof issue>, who: string) {
+  const api = github(env), mark = treeMark(proof.subject);
+  const open = (await api.open()).filter(markOf);
+  const has = open.find(i => markOf(i) === gap.proposal.row) ?? open.find(i => i.number === gap.same_as);
+  if (!has && open.length && gap.same_as !== 0) {
+    return { status: "engine_change", filed: false,
+      open_gaps: open.map(i => ({ number: i.number, title: i.title, parameter: markOf(i) })),
+      next: "Is one of these the same gap under another name? Call again with same_as: its number, or 0 when none is." };
+  }
+  if (has && (has.body?.includes(mark) || (await api.comments(has.number)).some(c => c.body?.includes(mark)))) {
+    return { status: "already_there", filed: false, url: has.html_url };
+  }
+  const text = has ? comment(gap, proof) : draft;
+  const goes_to = has ? `a comment on ${has.html_url}` : `a new public issue in ${repository(env)}`;
+  const code = (await sha256(JSON.stringify([goes_to, text]))).slice(0, 12);
+  if (gap.confirm !== code) {
+    return { status: "ready", filed: false, goes_to, ...text, confirm: code,
+      next: `${gap.confirm ? "This is not the text that was shown. " : ""}Show the user this text. When they agree, call again with the same input and confirm: "${code}".` };
+  }
+  if (!await spend(env, "gap", who)) return null;
+  const { html_url } = has ? await api.comment(has.number, text.body) : await api.file(text.title, text.body);
+  return { status: "filed", filed: true, url: html_url };
+}
+
+/** Checks the proof, shows the text, and files it once confirmed: a new issue, or a comment on the one that has the gap. */
 export async function fileGap(env: Env, gap: Gap, proof: Proof, who: string): Promise<object> {
   const said = answer(gap, proof);
   if (said.status !== "engine_change") {
     return { status: said.status, filed: false, notes: said.notes, next: said.status === "defect"
       ? "A parameter that should act does nothing. That is a defect, not a gap: tell the user, who can report it as an ordinary bug."
-      : "Grow the missing tries with try_parameters on the tree as it is now, supply what is missing, and call again." };
+      : "Supply what is missing, growing and drawing the tries with try_parameters on the tree as it is now, and call again." };
   }
   const draft = issue(gap, proof);
   const byHand = (why: string) => ({ status: "engine_change", filed: false, why, ...draft,
     next: `Give the user this text; they can file it at https://github.com/${repository(env)}/issues/new` });
   if (!env.GITHUB_TOKEN) return byHand("This server has no GitHub credential.");
+  const work = async () => await place(env, gap, proof, draft, who) ?? byHand("Today's number of issues is used up.");
   try {
-    const api = github(env);
-    const open = (await api.open()).filter(markOf);
-    const has = open.find(i => markOf(i) === gap.proposal.row) ?? open.find(i => i.number === gap.same_as);
-    if (!has && open.length && gap.same_as !== 0) {
-      return { status: "engine_change", filed: false,
-        open_gaps: open.map(i => ({ number: i.number, title: i.title, parameter: markOf(i) })),
-        next: "Is one of these the same gap under another name? Call again with same_as: its number, or 0 when none is." };
-    }
-    if (has && (has.body?.includes(treeMark(proof.subject)) || (await api.comments(has.number)).some(c => c.body?.includes(treeMark(proof.subject))))) {
-      return { status: "already_there", filed: false, url: has.html_url };
-    }
-    const text = has ? comment(gap, proof) : draft;
-    if (gap.confirm !== true) {
-      return { status: "ready", filed: false, goes_to: has ? `a comment on ${has.html_url}` : `a new public issue in ${repository(env)}`, ...text,
-        next: "Show the user this text. When they agree, call again with confirm: true." };
-    }
-    if (!await spend(env, "gap", who)) return byHand("Today's number of issues is used up.");
-    const { html_url } = has ? await api.comment(has.number, text.body) : await api.file(text.title, text.body);
-    return { status: "filed", filed: true, url: html_url };
+    // Two reports of one gap must not both find it missing.
+    return await (gap.confirm ? alone(env, "gap", work) : work())
+      ?? { status: "running", filed: false, next: "Another report is being filed. Call again with the same input." };
   } catch (error) {
     return byHand(`GitHub could not be reached: ${(error as Error).message}.`);
   }

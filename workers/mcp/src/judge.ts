@@ -150,13 +150,25 @@ export function request(c: Case, model: string) {
   };
 }
 
+type Said = { findings: { letter: string; severity: string; text: string }[]; verdict: Verdict };
+/** The judge's answer, or nothing where it is not in the shape asked for. */
+function said(reply: { stop_reason?: string; content?: { type: string; text?: string }[] }): Said | null {
+  if (reply.stop_reason !== "end_turn") return null;
+  try {
+    const { findings, verdict } = JSON.parse(reply.content!.filter(b => b.type === "text").map(b => b.text).join("")) as Said;
+    const { letter, severity } = SCHEMA.properties.findings.items.properties;
+    const whole = SCHEMA.properties.verdict.enum.includes(verdict) && findings.every(f => letter.enum.includes(f.letter) && severity.enum.includes(f.severity) && typeof f.text === "string");
+    return whole ? { findings, verdict } : null;
+  } catch { return null; }
+}
+
 const told = ([letter, severity, text]: Finding) => ({ about: PARTS[letter] ?? letter, severity, text });
 
 export async function judge(env: Env, c: Case, who: string): Promise<object> {
   const refused = wrong(c);
   if (refused) return { answer: "not_judged", why: refused };
   const counted = numbers(c);
-  const rest = { numbers: counted.map(told), ...(severalStems(c) && { trunk_thickness: "not proven: this plant may stand on several stems" }) };
+  const rest = { measured: c.specimens, numbers: counted.map(told), ...(severalStems(c) && { trunk_thickness: "not proven: this plant may stand on several stems" }) };
   const none = (why: string) => ({ answer: coded(counted, "PASS") === "REFUSE" ? "not_yet" : "not_judged", why, ...rest });
   if (!env.JUDGE_KEY) return none("This server has no judge configured. The numbers alone cannot say that a tree is good.");
   if (!await spend(env, "judge", who)) return none("Today's number of judgements is used up.");
@@ -166,16 +178,12 @@ export async function judge(env: Env, c: Case, who: string): Promise<object> {
     headers: { "Content-Type": "application/json", "anthropic-version": "2023-06-01", "x-api-key": env.JUDGE_KEY },
   }).catch(() => null);
   if (!response?.ok) return none(`The judge could not be asked (${response?.status ?? "no answer"})${response?.status === 400 && c.photographs?.length ? "; a photograph may not be readable" : ""}.`);
-  const reply = await response.json() as { stop_reason: string; content: { type: string; text?: string }[] };
-  let said: { findings: { letter: string; severity: string; text: string }[]; verdict: Verdict };
-  try {
-    if (reply.stop_reason !== "end_turn") throw Error();
-    said = JSON.parse(reply.content.filter(b => b.type === "text").map(b => b.text).join(""));
-  } catch { return none("The judge gave no answer that can be read."); }
+  const answer = said(await response.json().catch(() => ({})));
+  if (!answer) return none("The judge gave no answer that can be read.");
   // `later` belongs to peeling bark and peeling bark to `later`; another pairing is a slip.
-  const seen = said.findings.map(({ letter, severity, text }): Finding =>
+  const seen = answer.findings.map(({ letter, severity, text }): Finding =>
     [letter, (letter === "X") === (severity === "later") ? severity : "unsure", text]);
   // A number that is only a question does not stop a tree: the judge read the same numbers.
   const severe = counted.filter(([, s]) => s === "fatal" || s === "major");
-  return { answer: ANSWERS[coded([...seen, ...severe], said.verdict)], judge: model, findings: seen.map(told), ...rest };
+  return { answer: ANSWERS[coded([...seen, ...severe], answer.verdict)], judge: model, findings: seen.map(told), ...rest };
 }

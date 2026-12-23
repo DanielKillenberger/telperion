@@ -155,7 +155,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
         checks: createChecks(meter()),
         base: () => sourceTree(props.current.fit.tools.params())?.id ?? null,
         page: () => location.pathname.startsWith("/tree/gift/") ? null : location.pathname + location.search,
-        aside: (trees, look) => props.current.fit.tools.aside!(trees, look),
+        aside: (...given) => props.current.fit.tools.aside!(...given),
         sheet: contactSheet,
         async ask(what, body) {
           if (!tab.current) throw Error("The live session has ended");
@@ -169,7 +169,8 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   useEffect(() => () => {
     lifecycle.current?.cancel();
     link.current?.close();
-  }, []);
+    host.check?.checks.stop();
+  }, [host]);
 
   const open = (session: Created) => {
     link.current?.close();
@@ -185,6 +186,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     setError("");
     try {
       const session = await startSession(url);
+      host.check?.checks.stop();
       setCreated(session);
       open(session);
     } catch (e) {
@@ -196,6 +198,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const stop = () => {
     lifecycle.current?.cancel();
     link.current?.close();
+    host.check?.checks.stop();
     link.current = null;
     setJoined(false);
     setCreated(null);

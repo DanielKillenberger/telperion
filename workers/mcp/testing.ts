@@ -52,10 +52,12 @@ export function world({ limit = 10 } = {}) {
     if (!quotas.has(name)) quotas.set(name, new Quota(new FakeState()));
     return quotas.get(name)!;
   };
+  let quotaTurn: Promise<Response> = Promise.resolve(new Response());
   let used = 0;
   const env: Env = {
     SESSIONS: { idFromName: name => name, get: id => ({ fetch: request => at(id as string).object.fetch(request) }) },
-    QUOTAS: { idFromName: name => name, get: id => ({ fetch: request => quota(id as string).fetch(request) }) },
+    // One request after another, as the object's storage gates hold them.
+    QUOTAS: { idFromName: name => name, get: id => ({ fetch: request => quotaTurn = quotaTurn.then(() => quota(id as string).fetch(request)) }) },
     CREATE_LIMIT: { limit: async () => ({ success: ++used <= limit }) },
   };
   const fetch = (path: string, init?: RequestInit) => route(new Request("https://telperion.test" + path, init), env);

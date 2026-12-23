@@ -289,7 +289,7 @@ export function GrowerDev() {
   const fit = useFit(initialLink.params, {
     working, stats, canvas:canvasRef.current,
     capture: stageRef.current ? read => stageRef.current!.capture(read) : undefined,
-    error:buildError, busy:!ready || !!growing || two.asked !== null,
+    error:buildError, busy:!ready || !!growing || two.asked !== null, other:tab === "Blend" || two.asked !== null,
   }, setSeedText);
   const { params: edited, setParams, restoreParams } = fit;
   // Preview submissions also update working. Only promote a successful
@@ -889,6 +889,10 @@ export function GrowerDev() {
       return;
     }
     if (waitingForBaseline) return;
+    if (fit.away) {
+      navIntentRef.current = "replace";
+      return;
+    }
     if (seedEditingRef.current && navIntentRef.current !== "push") {
       return;
     }
@@ -896,7 +900,7 @@ export function GrowerDev() {
     const mode = navIntentRef.current;
     navIntentRef.current = "replace";
     historySyncRef.current?.commit(currentRouteUrl, mode);
-  }, [currentRouteUrl, routeTitle, popstateSeq, waitingForBaseline]);
+  }, [currentRouteUrl, routeTitle, popstateSeq, waitingForBaseline, fit.away]);
 
   useEffect(() => () => historySyncRef.current?.cancel(), []);
 

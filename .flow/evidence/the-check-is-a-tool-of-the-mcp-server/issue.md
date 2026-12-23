@@ -7,14 +7,15 @@ A flower cluster's axis bears flowers only. In many trees its side stalks are ax
 
 - **Tree:** Yoshino cherry (Prunus × yedoensis), 12 years, seed 42, 3.9 m high
 - **In the library:** no, this tree is not published
-- **Fault:** each cluster is a brush of bare stalks from one point; a rowan's is a head of small groups on forking stalks. Named by the session that built the check, not by a judge.
+- **Fault (major):** each cluster is a brush of bare stalks from one point; a rowan's is a head of small groups on forking stalks. Named by the session that built the check, not by a judge.
+- **Judge:** not asked about this tree; the fault is named by the maker's AI client
 - **Open it:** https://telperion.killenberger.com/tree/yoshino-cherry/fit?age=12&seed=42
 - **Values:** from yoshino-cherry: `/age` 12
 
 | Parameter | Tried | Moved | Why it does not reach the tree |
 |---|---|---|---|
 | `/bloom/florets` | 1, 16.75, 48.25, 64 | the shape, no measure | 64 is the most; a rowan's cluster holds about 250 \(Wikipedia, Sorbus aucuparia\), and all of them stand on stalks from one axis |
-| `/bloom/rachis` | 0, 0.25, 0.75, 1 | the shape, no measure | at 0 every stalk leaves one point like a shaving brush; at 1 m the flowers are strung along a line; no value gives side stalks of their own |
+| `/bloom/rachis` | 0, 0.25, 0.75, 1 | the shape, no measure, and drawn | at 0 every stalk leaves one point like a shaving brush; at 1 m the flowers are strung along a line; no value gives side stalks of their own |
 | `/bloom/pedicel` | 0, 0.125, 0.375, 0.5 | the shape, no measure | moves the flowers nearer or further, all from the same axis |
 | `/bloom/pedicelVariation` | 0, 0.225, 0.675, 0.9 | the shape, no measure | shortens stalks at random, so the cluster gets ragged, not grouped |
 | `/bloom/spread` | 0, 45, 135, 180 | the shape, no measure | one angle for all stalks: a brush, a disc or a ball |

@@ -6,7 +6,7 @@
 import type { SceneRow, Submitted, View } from "@telperion/render";
 import type { Orbit } from "@telperion/render/orbit";
 import { normalizeAge, SEED_MAX, type GrowerParams } from "@telperion/render/params";
-import type { LiveTool } from "../../../workers/mcp/src/protocol";
+import type { Image, LiveTool } from "../../../workers/mcp/src/protocol";
 import { listPresets } from "../../../workers/mcp/src/catalogue";
 import { origin, remember, unchanged } from "../add-tree";
 import { payload, type Fields } from "../publish";
@@ -301,6 +301,7 @@ async function publish(host: Host, args: Record<string, unknown>) {
     const published = await host.send(filled);
     remember(filled);
     host.setDraft({ ...host.draft(), published });
+    host.check?.checks.published(host.tools.params(), published.url);
     return { status: "published", ...published };
   } catch (error) {
     const message = (error as Error).message;
@@ -314,15 +315,16 @@ function bench({ check }: Host): Bench {
   return check;
 }
 
-/** One tool call: its result, and whether a screenshot goes with it. */
-export async function run(host: Host, tool: LiveTool, args: Record<string, unknown>): Promise<{ result: object; image?: boolean }> {
+/** One tool call: its result, and whether a screenshot goes with it, or the picture it made itself. */
+export async function run(host: Host, tool: LiveTool, args: Record<string, unknown>): Promise<{ result: object; image?: boolean; picture?: Image }> {
   if (host.prepare) args = host.prepare(tool, args);
   const { tools } = host;
   if (host.live().paired) throw Error("paired · Studio is paired with the local CLI bridge; ask the user to disconnect it");
   if (host.occupied()) throw Error("two-trees");
   if (DRAWS.includes(tool) && !host.visible()) throw Error("studio-hidden");
-  // While the judge's pictures are drawn the page shows another specimen.
-  if (host.check?.checks.drawing() && tool !== "check_tree") throw Error("pending · The tree check is drawing its pictures");
+  // While the tree check draws, the page shows another tree.
+  const busy = host.check?.checks.drawing();
+  if (busy && tool !== busy) throw Error("pending · The tree check is drawing its pictures");
   const step = () => ({ step: tools.head(), metrics: metrics(host) });
   switch (tool) {
     case "get_studio_state": return { result: state(host) };
@@ -391,12 +393,9 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
       return { result: { ...readiness(host), payload: preview, note: "The portrait and buildMs are made when the tree is published." } };
     }
     case "publish_to_library": return { result: await publish(host, args) };
-    case "try_parameters": return { result: await bench(host).checks.tryParameters(host, args.paths) };
+    case "try_parameters": return bench(host).checks.tryParameters(host, bench(host), args);
     case "check_tree": return { result: await bench(host).checks.checkTree(host, bench(host), args) };
-    case "file_engine_gap": {
-      const rows = Array.isArray(args.rows) ? args.rows as { path?: unknown }[] : [];
-      return { result: await bench(host).ask("gap", { gap: args, proof: bench(host).checks.proof(host, bench(host), rows.map(r => r?.path)) }) };
-    }
+    case "file_engine_gap": return { result: await bench(host).checks.fileGap(host, bench(host), args) };
     default: throw Error("unknown-tool");
   }
 }

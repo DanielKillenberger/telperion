@@ -17,13 +17,19 @@ export type Finding = [letter: string, severity: string, text: string];
 
 const digits = (v: number, n: number) => String(Number(v.toPrecision(n)));
 
+/** Halves go to the even neighbour, as Python rounds. */
+const whole = (v: number) => {
+  const up = Math.round(v);
+  return up - v === 0.5 && up % 2 ? up - 1 : up;
+};
+
 /** Both ends and two values between, by ratio where the row spans decades,
  *  whole where it counts. A row without an upper bound has none. */
 export function points({ bounds: [low, high], count }: Bounds): number[] {
   if (high === null || !Number.isFinite(high)) return [];
   const at = (k: number) => low > 0 && high / low > 100 ? low * (high / low) ** k : low + (high - low) * k;
   const values = [low, at(0.25), at(0.75), high];
-  return count ? [...new Set(values.map(Math.round))].sort((a, b) => a - b) : values;
+  return count ? [...new Set(values.map(whole))].sort((a, b) => a - b) : values;
 }
 
 /** Whether the tries show a row that acts and does not reach, one that is

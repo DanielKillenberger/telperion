@@ -117,8 +117,9 @@ export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000
       checks: createChecks({ measure, rest: () => {} }, patience),
       base: () => "european-beech",
       page: () => "/tree/european-beech?age=40",
-      async aside(trees, look) {
-        for (const [index, tree] of trees.entries()) { log.shown.push(tree.seed); await look(index); }
+      async aside(trees, look, restore) {
+        try { for (const [index, tree] of trees.entries()) { log.shown.push(tree.seed); await look(index); } }
+        finally { await restore(true); }
       },
       sheet: () => ({ add: () => "", picture: () => ({ mimeType: "image/jpeg", data: "AAAA" }) }),
       ask: async (what, body) => { log.asked.push({ what, body }); return ask(what, body); },

@@ -43,7 +43,7 @@ session, row table and library validation as the page's own controls.
 | Fit | `select_preset(id)`, `set_tree_basics(age?, seed?)`, `apply_patch(set, note?, source?, citations?)`, `revert_to_step(step)`, `add_research(notes?, sources?, citations?, replace?)`, `remove_research(url?, citation_path?, clear_notes?)` |
 | View | `set_view(view?, camera?)`, `set_scene(wind?, sun_elevation?, sun_azimuth?, sun_color?, sky_zenith?, sky_horizon?, ground_color?)`, `capture_view(view?, camera?)` |
 | Publish | `set_tree_metadata`, `get_publish_payload`, `publish_to_library(confirm?)` |
-| Check | `try_parameters(paths)`, `check_tree(kind, description?, sizes?, photographs?)`, `file_engine_gap(title, fault, rows, missing, proposal, cause, organ, seeds, acceptance, values?, same_as?, confirm?)` |
+| Check | `try_parameters(paths, draw?)`, `check_tree(kind, description?, sizes?, photographs?)`, `file_engine_gap(title, fault, severity, rows, missing, proposal, cause, organ, seeds, acceptance, values?, same_as?, confirm?)` |
 
 - **The tree check** is the repository's (`scripts/tree-check/README.md`) for
   a tree in Studio: the same measuring function (`species_metrics`, compiled
@@ -59,10 +59,10 @@ session, row table and library validation as the page's own controls.
   nothing stops a tree from being published. `not_judged` says why nobody
   judged it.
 - `file_engine_gap` files only with tries the tab itself grew on the tree as it
-  stands. A parameter that should act and changes nothing is answered as a
+  stands, the nearest of them drawn at both ends. A parameter that should act and changes nothing is answered as a
   `defect`. One proposed parameter is one issue; another tree with the gap is
   a comment on it. The issue is public: the tool returns its text first and
-  files it with `confirm: true`. In a clone of the repository
+  files it when called again with the code that came with the text. In a clone of the repository
   `scripts/tree-check/gap.py` writes a spec instead.
 
 - A camera is a shot (`frame`, `front`, `side`, `back`, `top`,
