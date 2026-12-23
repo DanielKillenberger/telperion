@@ -2,13 +2,11 @@
 
 ## Unreleased
 
-## 0.6.0
-
-December 2026 · Against 0.5.0.
+On `master`, against 0.5.0. The next release is 1.0; npm still has 0.5.0.
 
 ### Breaking changes and migration
 
-[docs/migration-0.6.md](docs/migration-0.6.md) has the full steps.
+[docs/migration-1.0.md](docs/migration-1.0.md) has the full steps.
 
 - **Seeds grow different trees.** Every shipped preset grows a different specimen at the same seed and age. The growth laws changed for all of them and most presets were retuned (#240, #241, #249, #299, #307, #316, #318). Stay on 0.5.0 if you need a particular tree again.
 - **Saved families need old parameters removed (#259, #261, #264).** 78 parameters are gone: most of `/skeleton` and `/radii`, `/shellDepth`, and `/surface/lobes`, `lobeDepth` and `twistRate`. The engine refuses a family that still carries one and names it. The migration guide has a function that converts a family. It keeps the ones that still count. `/surface/cambialFluting` and `/surface/spiralGrain` take the place of the three surface parameters.
@@ -18,7 +16,7 @@ December 2026 · Against 0.5.0.
 
 ### Unreal Engine 5.9 plugin (beta, Linux)
 
-The first plugin release. `Telperion-0.6.0-UE5.9-Linux.zip` on the GitHub release needs no Rust toolchain and no copy of this repository. Unzip it into your project's `Plugins` folder, then switch it on under **Edit > Plugins**: it is off by default. A project that already used the plugin from this repository must switch it on once too. See [docs/unreal-plugin.md](docs/unreal-plugin.md).
+New since 0.5.0. Until 1.0 you build it from this repository; 1.0 brings a Linux zip that needs no Rust toolchain. The plugin is off by default: switch it on under **Edit > Plugins**. A project that already used the plugin from this repository must do so once too. See [docs/unreal-plugin.md](docs/unreal-plugin.md).
 
 - **Trees that grow, bend and fall (#228).** `ATelperionTreeActor` grows any shipped preset or a blend of two at runtime. Wind, pushes, axe strikes, pruning and felling move the same limbs, and boughs come to rest on the ground.
 - **Procedural bark and leaves (#237, #242, #251, #311, #322, #323).** The default materials use the same formulas as Tree Studio and ship no image textures.
@@ -58,6 +56,7 @@ The first plugin release. `Telperion-0.6.0-UE5.9-Linux.zip` on the GitHub releas
 - **Leaf edges (#232, #289).** `palmate`, `serrationDepth`, `serrationCount` and `marginRoll` under `/element` shape rays, teeth and rolled edges.
 - **Tubular and two-lipped flowers (#281).** `corollaFusion`, `bilateralSymmetry` and `lowerLipScale` under `/bloom`.
 - **Joined forks and roots (#266, #270, #275, #283, #311).** Limbs, fine shoots and main roots meet the wood they grow from without a seam.
+- **A cut leaves nothing behind (#326).** `GrowthSession::cut` removes every twig, leaf and flower that starts inside the region. A twig that crosses the edge ends there in a flat face, as a cut limb does. Twigs used to keep their full length, up to 1.9 m past the cut. The Unreal plugin and exports show the same cut tree.
 - **Limbs in one piece (#318).** A limb used to be drawn as a row of stepped sleeves where its shoots bend, most visibly on the Scots pine. Each limb is now one smooth piece on 11 of the 12 presets; the date palm had no such steps. Close views no longer drop limbs.
 - **Even spacing on conifer twigs (#297).** Shootlets are spread by twig length and reach the tip.
 - **Round needles keep their thickness (#327, issue #320).** A round needle built from two columns (`sectionRoundness` of 0.5 or more, `crossSegments` of 2) used to fold flat onto itself, with a hard jump of shade along it. It is now an open half shaft with two sides and a keel. The Scots pine uses it.
@@ -91,7 +90,7 @@ New parameters that a preset does not use change nothing there. [docs/parameters
 - **Obstacles and pruning (#223).** Place obstacles, schedule cuts and replay how the tree grows around them.
 - **Links (#236).** Every Studio view has its own address, with Back, Forward and Share.
 - **Growth controls (#274).** Step one year either way, or grow on and pause. The camera stays on its branch.
-- **Your own tree in the library (#325).** A changed tree shows **Add to library**. The form asks for two names and has a default licence, and the new tree gets a link to copy. The library also opens trees stored by earlier releases, with the shading and leaf curl of 0.6.0. A tree that used the retired trunk lobes or twist is refused, with the parameter to use instead.
+- **Your own tree in the library (#325).** A changed tree shows **Add to library**. The form asks for two names and has a default licence, and the new tree gets a link to copy. The library also opens trees stored by earlier releases, with today's shading and leaf curl. A tree that used the retired trunk lobes or twist is refused, with the parameter to use instead.
 - **Library and Tree Space (#252, #305).** The library updates while it is open and shows pictures of the drawn tree. The Tree-Space map blends the three nearest trees.
 - **MCP (#257, #267).** `search_parameters` finds parameters by a few words, and `get_parameters` filters and lists groups.
 - **Species lists (#269, #271).** Lists show the 11 species without the Ordinary baseline. Studio says "parameters" throughout.

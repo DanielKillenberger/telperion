@@ -6,10 +6,10 @@ A procedural tree generator with seeded specimens and named species presets. One
 
 | | Install | What it draws |
 |---|---|---|
-| **JavaScript** | `npm install telperion` | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or later) with simpler materials than Tree Studio and Unreal: no bark relief, leaf veins or light through leaves. Leaves keep their lobes and teeth. |
-| **Unreal Engine 5.9**, beta, Linux only | Download `Telperion-0.6.0-UE5.9-Linux.zip` from [Releases](https://github.com/DanielKillenberger/telperion/releases) and unzip it into your project's `Plugins` folder, then switch it on under **Edit > Plugins**. [Full steps](docs/unreal-plugin.md#install-the-zip). | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
+| **JavaScript** | `npm install telperion` gives you 0.5.0. This page describes `master`, which becomes 1.0. | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or later) with simpler materials than Tree Studio and Unreal: no bark relief, leaf veins or light through leaves. Leaves keep their lobes and teeth. |
+| **Unreal Engine 5.9**, beta, Linux only | Not in 0.5.0. [Build it from this repository](docs/unreal-plugin.md) for now; 1.0 brings a ready-made zip. | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
 
-Coming from 0.5.0? Saved families need a small change, and seeds grow different trees: [move to 0.6.0](docs/migration-0.6.md).
+Coming from 0.5.0? Saved families will need a small change, and seeds grow different trees: [move to 1.0](docs/migration-1.0.md).
 
 ## What the trees can do
 

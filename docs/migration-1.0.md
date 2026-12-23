@@ -1,15 +1,15 @@
-# Moving from 0.5.0 to 0.6.0
+# Moving from 0.5.0 to 1.0
 
-For code that uses the `telperion` npm package.
+For code that uses the `telperion` npm package. 1.0 is not released yet. Until it is, this guide describes `master`.
 
 ## Saved families
 
-0.6.0 refuses a family that still carries a parameter it retired, and names it: `/radii/forkBalance is retired: ...`. A 0.5.0 family always carries some. This function removes them, keeps the ones that still count, and adds the new ones:
+1.0 refuses a family that still carries a parameter it retired, and names it: `/radii/forkBalance is retired: ...`. A 0.5.0 family always carries some. This function removes them, keeps the ones that still count, and adds the new ones:
 
 ```ts
 import { ORDINARY, type Family } from "telperion/presets";
 
-function to060(saved: any): Family {
+function to100(saved: any): Family {
   const { shellDepth, ...family } = structuredClone(saved);
   const { seed, bias, twigs } = family.skeleton;
   const { diameter, internodeLength, stationsPerInternode } = twigs.twig;
@@ -33,7 +33,7 @@ function to060(saved: any): Family {
   return fill(family, ORDINARY);
 }
 
-/** Adds the parameters that are new in 0.6.0. */
+/** Adds the parameters that are new in 1.0. */
 function fill(family: any, defaults: any) {
   for (const [key, value] of Object.entries(defaults)) {
     if (!(key in family)) family[key] = structuredClone(value);
@@ -43,11 +43,11 @@ function fill(family: any, defaults: any) {
 }
 ```
 
-Every 0.5.0 preset converted this way grows in 0.6.0 and draws through `telperion/three`.
+Every 0.5.0 preset converted this way grows in 1.0 and draws through `telperion/three`.
 
-Convert the flowering date too, as above. In 0.5.0 a tree always stood in full leaf with its flowers open. In 0.6.0 leaves and flowers share one calendar, and `/bloom/displayPhase` is the day you see, so an unconverted Telperion shows no flowers.
+Convert the flowering date too, as above. In 0.5.0 a tree always stood in full leaf with its flowers open. In 1.0 leaves and flowers share one calendar, and `/bloom/displayPhase` is the day you see, so an unconverted Telperion shows no flowers.
 
-| Gone in 0.6.0 | Now |
+| Gone in 1.0 | Now |
 |---|---|
 | `/skeleton/*` except `seed`, `bias/supernatural` and `twigs/twig/diameter`, `internodeLength` and `stationsPerInternode` | Nothing read them. `/traits/form` shapes the crown. |
 | `/radii/*` except `trunkRadius` | Nothing read them. `/traits/wood` sizes the wood. |
@@ -65,7 +65,7 @@ A seed grows a different tree than in 0.5.0, also for a converted family, becaus
 
 ## Leaf outlines
 
-In 0.5.0 the lobes of an oak leaf were cut into the leaf mesh. In 0.6.0 the mesh is the uncut blade, with fewer triangles, and a mask cuts the outline.
+In 0.5.0 the lobes of an oak leaf were cut into the leaf mesh. In 1.0 the mesh is the uncut blade, with fewer triangles, and a mask cuts the outline.
 
 - **You use `telperion/three` or a GLB export:** change nothing. Both carry the mask, and `telperion/three` cuts the shadow with it too. Beech and birch leaves now show teeth.
 - **You draw `tree.foliage.positions` with your own material:** apply `tree.foliage.mask`, or an oak leaf is a smooth oval. The mask is `{ edge, texels, uv }`: a square RGBA texture whose alpha is the outline, and the texture coordinates of each leaf vertex. Drop every fragment whose alpha is below 0.5, in the shadow too. [`packages/three/README.md`](../packages/three/README.md#the-leafs-outline) has the code. The mask is `null` where the mesh already is the outline, as for needles and plain blades.

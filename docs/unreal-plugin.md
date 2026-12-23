@@ -1,16 +1,16 @@
 # Telperion for Unreal Engine 5.9 (Linux, beta)
 
-The plugin grows Telperion trees inside Unreal Engine: year by year, with wind, pushes, axe cuts, pruning, felling and seasons. It draws them with the same procedural bark and leaf formulas as Tree Studio. Most people need only the zip below. Sections 1 to 3 are for building the plugin from this repository.
+The plugin grows Telperion trees inside Unreal Engine: year by year, with wind, pushes, axe cuts, pruning, felling and seasons. It draws them with the same procedural bark and leaf formulas as Tree Studio. There is no download yet: a Linux zip comes with Telperion 1.0. Until then, build the plugin from this repository with sections 1 to 3.
 
-## Install the zip
+## Install the zip (from 1.0 on)
 
-You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and no copy of this repository. There is no Windows or macOS download yet.
+You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and no copy of this repository. Windows and macOS zips are not planned for 1.0. `<version>` below is the release you download.
 
-1. Download `Telperion-0.6.0-UE5.9-Linux.zip` and its `.sha256` from [Releases](https://github.com/DanielKillenberger/telperion/releases). To check the download, run `sha256sum -c Telperion-0.6.0-UE5.9-Linux.zip.sha256` beside it.
+1. Download `Telperion-<version>-UE5.9-Linux.zip` and its `.sha256` from [Releases](https://github.com/DanielKillenberger/telperion/releases). To check the download, run `sha256sum -c "Telperion-<version>-UE5.9-Linux.zip.sha256"` beside it.
 2. Unzip it into your project, so that `Plugins/Telperion/Telperion.uplugin` sits beside your `.uproject`:
    ```bash
    mkdir -p <YourProject>/Plugins
-   unzip Telperion-0.6.0-UE5.9-Linux.zip -d <YourProject>/Plugins
+   unzip "Telperion-<version>-UE5.9-Linux.zip" -d <YourProject>/Plugins
    ```
 3. Open the project and **switch the plugin on under Edit > Plugins**: search for "Telperion", tick **Telperion Botanical Trees** and restart the editor when it asks. The plugin is off until you do this. A Blueprint project works, and you compile nothing to use the editor.
 4. Drag **Telperion Tree Actor** into a level and press Play. The tree grows when play begins. Choose its species, age and seed under **Telperion > Species**.
@@ -306,7 +306,7 @@ In Unreal Engine 5:
 
 ## 6. Make the release zip (maintainers)
 
-`scripts/ue-release-zip.sh <commit> <out-dir>` makes the Linux zip and its `.sha256` from a commit, never from the working tree. It builds the native library with Unreal's own toolchain, so that the plugin starts on older Linux systems, runs `BuildPlugin`, and refuses a zip that lacks a file or points at the build machine's library folder. Keep the output off `/tmp`:
+`scripts/ue-release-zip.sh <commit> <out-dir>` makes the Linux zip and its `.sha256` from a commit, never from the working tree. It builds the native library with Unreal's own toolchain, so that the plugin starts on older Linux systems, runs `BuildPlugin`, and refuses a zip that lacks a file or points at the build machine's library folder. The commit must carry one version in both `package.json` and `Telperion.uplugin`, or the script stops at once. They differ on `master` until the 1.0 release sets both. Keep the output off `/tmp`:
 
 ```bash
 telperion-heavy 4 --threads 2 -- taskset -c 0-1 \

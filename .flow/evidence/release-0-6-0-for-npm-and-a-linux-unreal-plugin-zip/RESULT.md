@@ -1,8 +1,10 @@
-# Release 0.6.0: result
+# Release preparation: result
 
-23 December 2026. All fixes the release waits for are in: phone, pine, bark, push, leaf outlines, needles, library and stalk colours (master 8e1de3738).
+23 December 2026. The zip and the npm tarball were built and tried when the versions still said 0.6.0. The owner then made the next release 1.0, so 0.6.0 is never published, and this branch carries master's versions again. The tests below stand for the script, the plugin and the package. `telperion-1-0` repeats them on its own release commit.
 
-## The release code
+Tested with phone, pine, bark, push, leaf outlines, needles, library and stalk colours (master 8e1de3738), before a cut took the fine twigs (#326).
+
+## The code as tried
 
 | What | Result |
 |---|---|
@@ -51,7 +53,7 @@ Unreal's `BuildPlugin` removes `EnabledByDefault` from the plugin it packages, s
 
 ![Oak and maple leaves in 0.5.0, telperion/three, the Studio and Unreal](leaf-lobes.jpg)
 
-#232 (d29c3c36a) moved the outline from the mesh into the material. The family still holds the lobes. The Studio renderer and the Unreal plugin drew them; `telperion/three` and the GLB export drew the uncut mesh until #324. #232's spec records this as a known follow-up. The oak leaf fell from 172 to 60 triangles. The maple, new in 0.6.0, has 120 for a pair of leaves.
+#232 (d29c3c36a) moved the outline from the mesh into the material. The family still holds the lobes. The Studio renderer and the Unreal plugin drew them; `telperion/three` and the GLB export drew the uncut mesh until #324. #232's spec records this as a known follow-up. The oak leaf fell from 172 to 60 triangles. The maple, new since 0.5.0, has 120 for a pair of leaves.
 
 ## Leaves that hang in the air in Unreal
 

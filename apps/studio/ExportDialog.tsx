@@ -479,11 +479,7 @@ export function ExportDialog({
               <a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md">
                 Unreal Engine 5.9 plugin
               </a>{" "}
-              for Linux (beta): download{" "}
-              <a href="https://github.com/DanielKillenberger/telperion/releases">
-                Telperion-0.6.0-UE5.9-Linux.zip
-              </a>
-              , unzip it into your project's Plugins folder and switch it on under Edit &gt; Plugins.
+              for Linux (beta): build it from the repository. A ready-made download comes with 1.0.
             </p>
           </section>
         </div>
