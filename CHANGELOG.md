@@ -54,6 +54,7 @@ New since 0.5.0. Until 1.0 you build it from this repository; 1.0 brings a Linux
 - **Fluted and twisted trunks (#261, #264).** `/surface/cambialFluting` raises ridges that run from real roots to real branches, and `/surface/spiralGrain` winds them.
 - **Aerial roots (#278).** `adventitiousRooting`, `aerialPersistence` and `rootGravitropism` under `/traits/roots` grow hanging roots that become props once they reach the soil. Palm stems no longer fold into a cuff at the ground.
 - **Leaf and branch arrangement (#244, #245, #246, #273, #277, #298).** New parameters grow opposite pairs, flat conifer sprays and scales, palmate leaves and fan palms, twice-divided leaves, rosettes on branch tips, and needles that open with age.
+- **Fan leaves that split part of the way.** `/canopy/leafletJoin` keeps neighbouring segments of a divided leaf joined for a share of their length, so a fan palm's leaf is one pleated blade with fingers.
 - **Leaf edges (#232, #289).** `palmate`, `serrationDepth`, `serrationCount` and `marginRoll` under `/element` shape rays, teeth and rolled edges.
 - **Tubular and two-lipped flowers (#281).** `corollaFusion`, `bilateralSymmetry` and `lowerLipScale` under `/bloom`.
 - **Joined forks and roots (#266, #270, #275, #283, #311).** Limbs, fine shoots and main roots meet the wood they grow from without a seam.

@@ -357,6 +357,7 @@ fn frozen_parameters_resolve_without_default_substitution() {
             ("leafletFanSpread", 0.0),
             ("leafletFanArc", 180.0),
             ("leafletTaper", 0.0),
+            ("leafletJoin", 0.0),
             ("pinnaContinuation", 0.0),
             ("oppositeLeaves", 0.0),
             ("axillaryFlush", 0.0),
