@@ -62,6 +62,11 @@ env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH UBT_EXTRA_ARGS=-WaitMutex \
   -Plugin="$STAGE/Telperion.uplugin" -Package="$PACKAGE" \
   -TargetPlatforms=Linux -Rocket
 cp "$SRC/LICENSE" "$PACKAGE/LICENSE"
+# BuildPlugin drops EnabledByDefault. A Blueprint project can only be packaged
+# with a plugin that is off until the project switches it on.
+sed -i 's/^\(\s*\)"Installed": true,/\1"EnabledByDefault": false,\n&/' "$PACKAGE/Telperion.uplugin"
+[[ "$(json "$PACKAGE/Telperion.uplugin" EnabledByDefault)" == False ]] \
+  || fail "the packaged plugin is not off by default"
 
 echo "[3/4] What the zip must hold, and must not need"
 BIN="$PACKAGE/Binaries/Linux"
