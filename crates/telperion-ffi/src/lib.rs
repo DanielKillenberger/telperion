@@ -169,6 +169,8 @@ pub extern "C" fn telperion_last_error() -> *const c_char {
 }
 
 #[cfg(test)]
+mod cut_tests;
+#[cfg(test)]
 mod season_tests;
 #[cfg(test)]
 mod tests;
