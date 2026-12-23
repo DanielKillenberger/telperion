@@ -1,4 +1,4 @@
-//! Presets and the flat 460-float parameter buffer in catalogue order.
+//! Presets and the flat 462-float parameter buffer in catalogue order.
 
 use crate::{ffi_guard, ffi_value, map_core_error, FfiResult, TelperionStatus};
 use serde_json::Value;
@@ -404,7 +404,7 @@ pub unsafe extern "C" fn telperion_params_blend(
         }
         let n = len as usize;
         // Decode both input families before creating the mutable output slice so
-        // in-place C calls such as `blend(a, b, 460, 0.5f, a)` never alias `&mut`.
+        // in-place C calls such as `blend(a, b, 462, 0.5f, a)` never alias `&mut`.
         let (fa, fb) = {
             let a = unsafe { std::slice::from_raw_parts(params_a, n) };
             let b = unsafe { std::slice::from_raw_parts(params_b, n) };

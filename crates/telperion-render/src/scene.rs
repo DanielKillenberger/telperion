@@ -149,6 +149,7 @@ struct Uniforms {
     wind_frame: [f32; 4],
     leaf_pose: [f32; 4],
     inner_bark: [f32; 4],
+    moss: [f32; 4], // how much the bark carries, reserved, reserved, reserved
 }
 
 /// The room and the light every pipeline draws under. Owns the one uniform

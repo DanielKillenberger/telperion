@@ -284,6 +284,11 @@ pub fn measure(
                 .iter()
                 .map(|v| transform_point(&mat, *v))
                 .collect();
+            // Those the leaf itself draws, not a far level's own.
+            let mut drawn = vec![false; transformed.len()];
+            for i in &element.indices[anatomy.indices.clone()] {
+                drawn[*i as usize - anatomy.vertices.start] = true;
+            }
             // The blade's own axis, not the instance's: in a spray or a compound
             // leaf the first blade leans away from the axis it stands on. Its
             // end sections are its base and tip; a divided pinna's side blades
@@ -295,16 +300,12 @@ pub fn measure(
             if blade.length_squared() == 0. {
                 return Err("degenerate: foliage base and tip coincide".into());
             }
-            let lo = transformed
-                .iter()
-                .map(|v| (*v - origin).dot(blade))
-                .reduce(f64::min)
-                .unwrap();
-            let hi = transformed
-                .iter()
-                .map(|v| (*v - origin).dot(blade))
-                .reduce(f64::max)
-                .unwrap();
+            let along = || {
+                let each = transformed.iter().zip(&drawn).filter(|(_, d)| **d);
+                each.map(|(v, _)| (*v - origin).dot(blade))
+            };
+            let lo = along().reduce(f64::min).unwrap();
+            let hi = along().reduce(f64::max).unwrap();
             lengths.push(hi - lo);
             let mut width: f64 = 0.;
             for row in &anatomy.sections {

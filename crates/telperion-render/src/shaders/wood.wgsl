@@ -353,7 +353,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);
     let weather = bark_weathering(
         above, radius, base_normal, mottle, recess, sample.cavity,
-        fork_socket, u.bark.w, cover, in.relief.x, arc, in.surface.x, footprint,
+        fork_socket, u.bark.w, cover, in.relief.x, arc, in.surface.x, footprint, u.moss.x,
     );
     let damp = weather.damp;
     let grain = 1.0 + sample.detail.z

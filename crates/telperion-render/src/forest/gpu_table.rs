@@ -283,7 +283,7 @@ impl ForestMaterialGpu {
             crown_shade: v4(
                 m.crown_shade,
                 m.lobe_shade,
-                m.orientation_strength,
+                m.bark_moss,
                 m.weathering_strength,
             ),
             phenology: [0.; 4],

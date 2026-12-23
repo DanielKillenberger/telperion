@@ -376,7 +376,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let patch_cover = cover * mat.lichen.w;
     let weather = bark_weathering(
         above, radius, n, mottle, recess, cavity,
-        fork_socket, mat.bark.w, patch_cover, in.relief.x, arc, in.surface.x, footprint,
+        fork_socket, mat.bark.w, patch_cover, in.relief.x, arc, in.surface.x, footprint, mat.crown_shade.z,
     );
     let damp = weather.damp;
     let bare_colour = clamp(mix(wood, mat.lichen.rgb, patch_cover) * weather.stain,

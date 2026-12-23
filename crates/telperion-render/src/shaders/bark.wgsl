@@ -305,9 +305,10 @@ fn bark_weathering(
     arc: vec2f,
     along: f32,
     footprint: vec2f,
+    moss: f32,
 ) -> BarkWeatherOut {
     let sun_dot = dot(base_normal, u.sun_direction.xyz);
-    return bark_weathering_eval(
+    var weather = bark_weathering_eval(
         above,
         radius,
         base_normal.y,
@@ -323,6 +324,8 @@ fn bark_weathering(
         along,
         footprint,
     );
+    weather.moss_mask = bark_moss_cover(weather.moss_mask, moss);
+    return weather;
 }
 
 fn bark_ray_height(uv: vec4f, blend: f32, layer: i32, lod: f32) -> f32 {

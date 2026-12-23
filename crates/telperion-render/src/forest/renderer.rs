@@ -85,7 +85,6 @@ pub struct ForestMemory {
 /// paged GPU arenas across every tree.
 pub struct ForestRenderer {
     pub(super) lod: crate::inspect::LodCamera,
-    pub(super) gpu: Gpu,
     pub(super) scene: Scene,
     pub(super) shadow: Shadow,
     pub(super) atlas: crate::material_atlas::MaterialAtlas,
@@ -146,6 +145,9 @@ pub struct ForestRenderer {
     /// waiting for their budgeted upload (R3).
     pub(super) replaced_hero: bool,
     pub(super) pending_heroes: Vec<(usize, Arc<TreeMesh>, u64)>,
+    /// Declared last, as in `Renderer`: what is above holds the device too
+    /// (`device::Closing`).
+    pub(super) gpu: Gpu,
 }
 
 impl ForestRenderer {

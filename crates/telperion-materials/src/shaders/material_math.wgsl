@@ -473,6 +473,13 @@ fn bark_weathering_eval(
     return BarkWeatherOut(bleach_tint * soil_tint * runoff_tint, moss_albedo, moss_mask, damp, runoff);
 }
 
+// Moss lies in layers: what bare bark shows through one part of the cover shows
+// through it again for every further part. `moss` 0 leaves none, 0.5 the cover
+// as `bark_weathering_eval` lays it, and 1 four times that.
+fn bark_moss_cover(mask: f32, moss: f32) -> f32 {
+    return 1.0 - pow(1.0 - mask, 4.0 * moss * moss);
+}
+
 // Canonical close-up inner-periderm / cork stratification, weathered ash-grey outer
 // ridge crests, crest roughness, and mm-scale pigment flecking shared identically by
 // WebGPU Studio/Forest and Unreal Engine 5.9. Returns vec4f(pigment.rgb, out_rough).
