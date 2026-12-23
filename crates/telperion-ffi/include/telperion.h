@@ -401,7 +401,7 @@ typedef struct TelperionFractureEvent {
 uint32_t telperion_abi_version(void);
 const char* telperion_last_error(void);
 
-/* ---- Presets & 461-float parameter space ---- */
+/* ---- Presets & 462-float parameter space ---- */
 uint32_t telperion_param_count(void);
 uint32_t telperion_preset_count(void);
 TelperionStatus telperion_preset_info(uint32_t index, TelperionPresetInfo* out_info);

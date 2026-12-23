@@ -164,6 +164,7 @@ export function hydrate<T extends Family>(family: T): T {
   if (canopy.leafletFanArc === undefined) canopy.leafletFanArc = 180;
   if (canopy.pinnaContinuation === undefined) canopy.pinnaContinuation = 0;
   if (canopy.leafletTaper === undefined) canopy.leafletTaper = 0;
+  if (canopy.leafletJoin === undefined) canopy.leafletJoin = 0;
   if (light.lustre === undefined) light.lustre = 0;
   if (light.throat === undefined) light.throat = 0;
   if (element.marginRoll === undefined) element.marginRoll = 0;

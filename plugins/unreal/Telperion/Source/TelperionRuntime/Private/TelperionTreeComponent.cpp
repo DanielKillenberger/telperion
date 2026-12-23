@@ -245,7 +245,7 @@ void UTelperionTreeComponent::BeginPlay()
     EnsureRenderSubcomponents();
 
     // Detached pieces are initialized directly via InitializeDetachedPiece.
-    if (bAutoGenerateOnBeginPlay && !bIsDetachedPiece && !Session.IsValid() && !YearBuild.IsValid())
+    if (bAutoGenerateOnBeginPlay && !bIsDetachedPiece && !Session.IsValid() && YearBuilds.IsEmpty())
     {
         if (FamilyJsonPath.IsEmpty())
         {
@@ -1957,7 +1957,7 @@ bool UTelperionTreeComponent::HandlePendingFractures()
         return false;
     }
 
-    if (CommitGrowthBuild(true))
+    if (CommitNewestGrowthBuild())
     {
         // The cut belongs on the session's tree, which has grown a year since these limbs broke.
         BreakAgain(Events);

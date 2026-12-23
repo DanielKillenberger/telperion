@@ -38,6 +38,8 @@ scripts/ue-visual-qa.sh --recook-defaults
 
 This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, `M_TelperionDefaultFoliageRt`, and `T_TelperionIdentityLimbPose` on UE 5.9 (zero static bitmap textures), fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
 
+Forgetting it leaves Unreal's leaves in the engine's plain material. `cargo test -p telperion-ffi --test cooked_materials`, which CI runs, fails when a cooked material calls a function of the `.ush` files that is gone or takes another number of arguments. It does not see a changed argument type or formula.
+
 ### Count what the plugin draws
 
 ```bash
@@ -47,7 +49,10 @@ scripts/ue-visual-qa.sh --tree-checks --only=Years          # one of the checks 
 ```
 
 Some faults are easier to count than to see. This run (`ue_visual_qa/TelperionTreeChecksCommandlet.cpp`)
-prints one `CHECK pass` or `CHECK FAIL` line per question and exits non-zero on a failure. What the
+prints one `CHECK pass` or `CHECK FAIL` line per question and exits non-zero on a failure. Run by
+itself, each check takes its own turn on the graphics card, of ten minutes at most. Under `telperion-heavy --card`
+compiling and all checks share that job's time, so ask for `--minutes 30` or run one check at a time. A check that is
+cut off has failed. What the
 machine cannot check, such as the ray-traced shadow without ray tracing, is a `CHECK SKIP` and is
 counted apart:
 
@@ -56,7 +61,7 @@ counted apart:
 | `Blossoms` | Does every flower reach the drawn wood through its stalk, within 2 mm, at every flower level? The petals alone must fail the same audit. |
 | `Autumn` | Does the shedding rule, run on the GPU with what the component gave the material, leave as many leaves standing at each autumn phase as the core counts, and does the crown's ray-traced shadow follow? The rule runs in a compute shader of its own (`TelperionShedTest.usf`), not in the material. |
 | `Picture` | Does the default foliage material itself draw that? Every leaf of the tree is laid in a cell of its own on a sheet and photographed at each autumn phase: a leaf must be seen until its clock and never after. |
-| `Levels` | Does the leaf mesh carry every level the core gives it? |
+| `Levels` | Does the leaf mesh carry every level the core gives it, and do the flowers' bounds hold every stalk without the smallest bud changing the detail of the others? |
 | `Pose` | Does a motion vector start at last frame's pose, also over a still frame, two uploads in one frame, a crowd of colliders that widens the textures, and a year swap? |
 | `Years` | Is a year built on a worker the same tree as one built at once, whatever happens to the component meanwhile? |
 

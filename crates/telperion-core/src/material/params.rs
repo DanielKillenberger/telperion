@@ -972,7 +972,7 @@ crate::catalogue::rows! {
         /// has 0.5. Moss keeps to the lower trunk and thickens on its shaded
         /// side, on upward faces and in the valleys between roots.
         pub bark_moss: f64 = "barkMoss" "-" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 463,
+            wire: 464,
             check: input(Site::Material, 138, "bark moss"),
             applies: "`barkRoughness` zero",
             dial: bounded("material_bark_moss", "how readily moss grows on this bark where the \
