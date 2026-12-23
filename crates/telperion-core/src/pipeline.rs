@@ -203,11 +203,16 @@ pub struct Leaves {
 
 /// Node records for a consumer that reads the skeleton itself: six floats a
 /// node (position, radius, start radius, base radius) and three words (parent
-/// or `u32::MAX`, branch, kind as structural 0, branch 1, twig 2).
+/// or `u32::MAX`, branch, kind as structural 0, branch 1, twig 2). The roots
+/// lie outside the nodes, as in the tree: five floats a station (position,
+/// half-height, half-width), run after run.
 #[derive(Debug, Default)]
 pub struct Structure {
     pub nodes: Vec<f64>,
     pub topology: Vec<u32>,
+    pub roots: Vec<f64>,
+    /// One past each run's last station.
+    pub root_ends: Vec<u32>,
 }
 
 /// What each stage cost. A stage that did not run reads zero; under

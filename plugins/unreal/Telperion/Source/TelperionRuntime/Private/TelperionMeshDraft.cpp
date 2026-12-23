@@ -142,6 +142,8 @@ UStaticMesh* FTelperionMeshDraft::Commit(UObject* Outer, const TCHAR* Name)
     Mesh->bSupportRayTracing = true;
 
     FStaticMaterial Slot(nullptr, Options.SlotName);
+    // Cooked games never fill this in, and texture streaming reports an unset one as an error.
+    Slot.UVChannelData.bInitialized = true;
 #if WITH_EDITORONLY_DATA
     Slot.ImportedMaterialSlotName = Options.SlotName;
     for (int32 LodIdx = 0; LodIdx < ScreenSizes.Num(); ++LodIdx)

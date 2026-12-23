@@ -1,0 +1,33 @@
+name: Queue
+
+# The desk's queue (docs/heavy-queue.md). On its own, because tests.yml is an
+# input of every suite's receipt: a step there would rerun them all.
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'scripts/telperion_heavy.py'
+      - 'scripts/test_telperion_heavy.py'
+      - 'scripts/ue-visual-qa.sh'
+      - '.github/workflows/queue.yml'
+  pull_request:
+    paths:
+      - 'scripts/telperion_heavy.py'
+      - 'scripts/test_telperion_heavy.py'
+      - 'scripts/ue-visual-qa.sh'
+      - '.github/workflows/queue.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start a systemd user manager for the real scopes
+        run: |
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+      - run: /usr/bin/python3 -m unittest -v scripts/test_telperion_heavy.py

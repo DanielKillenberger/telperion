@@ -24,8 +24,11 @@ pub(crate) const PREPASS_MAX_COARSEST_TRIS: u32 = 64;
 /// instance any more: the placement is looked up, not fed in.
 const POSITION: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![0 => Float32x3];
 const NORMAL: [wgpu::VertexAttribute; 1] = wgpu::vertex_attr_array![1 => Float32x3];
-const COORD: [wgpu::VertexAttribute; 3] =
-    wgpu::vertex_attr_array![2 => Float32x2, 3 => Float32x4, 4 => Float32x4];
+const COORD: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
+    2 => Float32x2, 3 => Float32x4, 4 => Float32x4, 5 => Float32x3
+];
+/// Floats a vertex holds in `COORD`: `[u, v, frame.xyzw, pivot.xyzw, face.xyz]`.
+pub(crate) const COORD_FLOATS: usize = 13;
 
 /// One interleaved template format for camera, shadow and creek reflection.
 pub(crate) fn vertex_layout() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] {
@@ -36,11 +39,15 @@ pub(crate) fn vertex_layout() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] 
             attributes,
         })
     };
-    [vertex(&POSITION, 3), vertex(&NORMAL, 3), vertex(&COORD, 10)]
+    [
+        vertex(&POSITION, 3),
+        vertex(&NORMAL, 3),
+        vertex(&COORD, COORD_FLOATS as u64),
+    ]
 }
 
 pub(crate) fn coordinates(element: &Element) -> Vec<f32> {
-    let (frames, pivots) = telperion_materials::frame::frames_and_pivots(
+    let sheets = telperion_materials::frame::sheets(
         &element.positions,
         &element.coords,
         &element.indices,
@@ -48,10 +55,11 @@ pub(crate) fn coordinates(element: &Element) -> Vec<f32> {
     );
     let uv = buffer::attributes(&element.coords, element.positions.len() * 2);
     uv.chunks_exact(2)
-        .zip(frames)
-        .zip(pivots)
-        .flat_map(|((c, [fx, fy, fz, fw]), [px, py, pz, pw])| {
-            [c[0], c[1], fx, fy, fz, fw, px, py, pz, pw]
+        .zip(sheets.frames)
+        .zip(sheets.pivots)
+        .zip(sheets.faces)
+        .flat_map(|(((c, frame), pivot), face)| {
+            c.iter().copied().chain(frame).chain(pivot).chain(face)
         })
         .collect()
 }
