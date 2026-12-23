@@ -55,9 +55,9 @@ so do the 14 gates of the visual check on the oak at 40. Leaves, bark, the moss 
 maple were looked at and are right.
 
 Seen on the Norway spruce at 30, and not from the cook: from about 3 m away a shoot becomes the 64 triangle pod,
-and a little farther the 6 triangle stick. Close to the tree both are plain to see. Every level of a leaf, needle
-or flower comes in at twice the error it should, because `ScreenSizeAt` holds a factor of 2 that Unreal's
-measure of screen size does not. That is open under R5.
+and a little farther the 6 triangle stick. Close to the tree both are plain to see. `ScreenSizeAt`
+holds a factor of 2 that Unreal's measure of screen size does not, so a level comes in at twice the error it
+names, unless `HoldCoarseLevelsBack` has moved it. That is open under R5.
 
 ## Not met yet
 
