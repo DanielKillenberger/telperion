@@ -161,7 +161,6 @@ pub struct Timed<'a> {
 /// A device with the room built on it, holding at most one tree.
 pub struct Renderer {
     lod: crate::inspect::LodCamera,
-    gpu: Gpu,
     scene: scene::Scene,
     shadow: shadow::Shadow,
     atlas: material_atlas::MaterialAtlas,
@@ -213,6 +212,9 @@ pub struct Renderer {
     /// Studio's scene guides, while its editor has something to show.
     #[cfg(target_arch = "wasm32")]
     guides: Option<guides::Guides>,
+    /// Declared last: what is above holds the device too, and the device's
+    /// last hold is the one that closes it in turn (`device::Closing`).
+    gpu: Gpu,
 }
 
 enum Layer<'a> {
