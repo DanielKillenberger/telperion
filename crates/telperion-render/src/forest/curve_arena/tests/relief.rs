@@ -152,6 +152,7 @@ fn forest_filleted_exit_accepts_parent_normal_at_weld() {
         parent: if trunk { u32::MAX } else { 0 },
         section: None,
         aerial: false,
+        cut: false,
         root: false,
     };
     let mut pts = vec![
@@ -407,6 +408,7 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
         largest_radius: 0.02,
         root: false,
         aerial: false,
+        cut: false,
         section: None,
     };
     let branch = CurveRun {

@@ -117,6 +117,7 @@ fn hash_curve(c: &Curve) -> u64 {
         trunk,
         root,
         aerial,
+        cut,
         parent,
         section,
         largest_radius,
@@ -127,6 +128,7 @@ fn hash_curve(c: &Curve) -> u64 {
         h.bool(trunk);
         h.bool(root);
         assert!(!aerial, "dormant fixture grew aerial roots");
+        assert!(!cut, "the fixture was never cut");
         h.u32(parent);
         match section {
             Some(idx) => {

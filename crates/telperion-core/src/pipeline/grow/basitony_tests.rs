@@ -377,7 +377,7 @@ fn grounded_collar_geometry_has_no_floating_stems_or_downward_kinks() {
         session.try_grow_to(fam.age as u32).expect("grow");
         let sagged = session.try_sag().expect("try_sag");
         let input = GrowInput::of(&fam).expect("grow input");
-        let (tree, owners) = tree_with_owners(
+        let (tree, owners, _) = tree_with_owners(
             session.arena(),
             session.last_light(),
             &sagged,
@@ -725,7 +725,7 @@ fn short_collar_sprout_and_leaning_parent_attach_at_exact_station() {
         headings: vec![[0.0, 0.0, 1.0], [0.4472, 0.0, 0.8944]],
         sides: vec![[0.0, 1.0, 0.0], [0.0, 1.0, 0.0]],
     };
-    let (tree, owners) =
+    let (tree, owners, _) =
         tree_with_owners(&arena, &light, &pose, 5, &traits, &input).expect("convert vertical");
     let sprout_idx = owners
         .iter()
@@ -777,7 +777,7 @@ fn short_collar_sprout_and_leaning_parent_attach_at_exact_station() {
         headings: vec![[0.9578, 0.0, -0.2873], [0.3162, 0.0, 0.9487]],
         sides: vec![[0.0, 1.0, 0.0], [0.0, 1.0, 0.0]],
     };
-    let (tree_b, owners_b) =
+    let (tree_b, owners_b, _) =
         tree_with_owners(&arena_b, &light, &pose_b, 5, &traits, &input).expect("convert leaning");
     let b_idx = owners_b
         .iter()
@@ -860,7 +860,7 @@ fn short_collar_sprout_and_leaning_parent_attach_at_exact_station() {
     );
     palm_session.try_grow_to(5).expect("palm grow");
     let palm_sag = palm_session.try_sag().expect("palm sag");
-    let (palm_tree, palm_owners) = tree_with_owners(
+    let (palm_tree, palm_owners, _) = tree_with_owners(
         palm_session.arena(),
         palm_session.last_light(),
         &palm_sag,
@@ -1134,7 +1134,7 @@ fn original_trunk_remains_in_stem_apices_when_basal_sister_overtakes() {
     let g = grow_closed_loop(&fam.traits.to_traits(), &mc, 1, 40);
     assert!(g.alive);
     let input = GrowInput::of(&fam).expect("grow input");
-    let (tree, owners) = super::convert::tree_with_owners(
+    let (tree, owners, _) = super::convert::tree_with_owners(
         &g.arena,
         &g.light,
         &g.sagged,

@@ -50,8 +50,9 @@ export interface CutOutcome {
   removedReserve: number;
 }
 
+/** A cut may take twigs and leaves alone, which only its carbon tells. */
 export const cutNothing = (outcome: CutOutcome): boolean =>
-  outcome.severed === 0 && outcome.removedSegments === 0;
+  outcome.severed === 0 && outcome.removedSegments === 0 && outcome.removedCarbon === 0;
 
 export interface Ray {
   origin: Point;
