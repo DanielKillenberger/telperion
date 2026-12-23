@@ -1,6 +1,6 @@
 # Pushing moves branches, not only twigs: result
 
-22 and 23 Dec 2026, on `pine-limbs-drawn-as-one-piece` (d233ef532). "Before" is that branch, "after" is this one on it. It has since been rebased onto 5263a8dbf, where its tests pass again and the numbers were not taken again. The Norway spruce is the Studio's: seed 42, age 40.
+22 and 23 Dec 2026, on `pine-limbs-drawn-as-one-piece` (d233ef532). "Before" is that branch, "after" is this one on it. It has since been rebased onto master 7050f9883, where the wind tests pass and the live Studio was run again; the tables of strokes, solver cost and the forest were taken before that. The Norway spruce is the Studio's: seed 42, age 40.
 
 ## Cause
 
@@ -63,18 +63,24 @@ Solver step on this desk, native `ci` build, a brush held on the crown:
 
 A tree at rest or in wind steps as before (0.08 ms). The forest, the package's `TreeMotion`, Three.js and Unreal keep 384 limbs and their step.
 
-Live Studio, headless Chromium on the RTX 3080, 1280 x 900, `Push branches` dragged and held. Main-thread work a frame, the solver and the draw calls together:
+Live Studio on the final code (5bb000ce8, on master 7050f9883), headless Chromium on the RTX 3080, 1280 x 900, `Push branches` dragged and held. Main-thread work in a frame callback, the solver and the draw calls together:
 
-| Species | Median, 95th percentile, worst while dragging | Held | Frame interval |
-|---|---|---|---|
-| Norway spruce, before | 0.5, 1.3, 1.9 ms | 0.6 ms | 16.7 ms, worst 16.8 |
-| Norway spruce, after | 2.8, 8.1, 8.5 ms | 3.0 ms | 16.7 ms, worst 16.8 |
-| Scots pine, after | 2.0, 5.7, 5.8 ms | 1.8 ms | 16.7 ms, worst 16.8 |
-| Oregon white oak, after | 0.9, 2.6, 3.2 ms | 0.9 ms | 16.7 ms, worst 16.8 |
-| European beech, after | 1.0, 2.6, 3.6 ms | 1.1 ms | 16.7 ms, worst 16.8 |
-| Silver birch, after | 1.4, 2.7, 4.2 ms | 1.1 ms | 16.7 ms, worst 16.8 |
+| Species | 95th percentile, worst while dragging | Held, median |
+|---|---|---|
+| Norway spruce, before (d233ef532) | 1.3, 1.9 ms | 0.6 ms |
+| Norway spruce, after | 8.1, 8.3 ms | 3.2 ms |
+| Scots pine, after | 7.0, 8.0 ms | 2.4 ms |
+| Oregon white oak, after | 2.7, 4.1 ms | 1.2 ms |
+| European beech, after | 3.6, 3.8 ms | 1.2 ms |
+| Silver birch, after | 3.1, 4.0 ms | 1.3 ms |
 
-No page or console error. MergeFoundry's browser has no WebGPU adapter, so the proof ran in Playwright's headless Chromium. `live-studio.jpg` shows each species at rest and dragged. The pushed pine shows no stepped sleeves.
+The page's frame callback came every 16.7 ms, 16.8 at worst, in every run. That is not the rate of pictures: the renderer skips a callback while the last frame is still on the card. Pictures counted on the spruce, a brush dragged to and fro for 4 s and then held, master 7050f9883 and this branch one after the other:
+
+Being measured: matched pairs of both builds with nothing else on the card. First runs: on the spruce 57.8 and 56.9 a second before, 55.6 and 57.1 after, but 29 and 32 after when the card was slower. On the pine 46 before and 30 after. The card needs about 15 ms for a pine; the solver's extra 3 ms then takes the frame past 16.7 ms.
+
+The phone layout (390 x 844, touch): `Push branches` chosen in the Motion sheet, then a finger dragged across a bough of the European beech it opens with. The bough bends and comes back. The other species were not pushed in that layout.
+
+No page or console error in either layout. MergeFoundry's browser has no WebGPU adapter, so the proof ran in Playwright's headless Chromium. `live-studio.jpg` shows each species at rest and held, and the phone's beech. The pushed pine shows no stepped sleeves. Nine seconds after the release the thickest boughs still sway by a pixel or two.
 
 The forest, 256 trees in a landscape with the wind blowing (`landscape-bench`, the same page and camera path on both builds, one run each, RTX 3080):
 
