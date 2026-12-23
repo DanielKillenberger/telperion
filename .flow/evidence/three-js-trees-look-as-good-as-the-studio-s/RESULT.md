@@ -93,8 +93,9 @@ Baking takes 1.9 s for bark and 0.1 s for leaves at 512 texels, in a worker (Nod
 
 - WebGPU against WebGL, mean difference: at most 0.015 of the range (Scots pine's needles close up), at most 0.004 on bark.
 - The wood drawn as an instance that is turned, scaled and moved, against the same wood placed plainly (oak, four views): at most 0.00001 of the range under WebGL and WebGPU.
-- One merged mesh against its tree, and the mean colour near, far, with fewer larger leaves, and with the maps off: 0.5 of 255, and every channel within 6% (`tests/browser/three-light.mjs`, in CI).
-- The Studio's own stills after its bark shader moved into the shared source: 12 stills of oak, pine and birch, no pixel differs from 4e5777318's.
+- One merged mesh, under the public `merged` material, against its tree: 0.6 of 255. Mean colour near, far and with fewer larger leaves: within 8% in every channel. Far away, with and without maps: within 3% (`tests/browser/three-light.mjs`, in CI).
+- The same merged material on an unmerged tree under WebGPU: no error, at most 0.0004 of the range from the usual one (oak, cherry, pine).
+- The Studio's own stills after its bark shader moved into the shared source: 12 stills of oak, pine and birch, no pixel differs from 4e5777318's. After the leaf formulas both sides read moved there too, all 20 stills of the five trees are unchanged, and so are three.js's 20.
 - The needles of a spray took one hue together until the pictures showed a yellow spruce spray; each now has its own, as in the Studio.
 - A consumer's own Vite build of `telperion/three` from `dist/` starts the worker and reaches `tree.ready` in 1.9 s; the call to `buildThreeTree` itself takes 16 ms.
 - The live check ran in the headless hardware runner, because the MergeFoundry browser has no hardware graphics.

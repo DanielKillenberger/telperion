@@ -112,6 +112,11 @@ fn wood_occlusion(sky: f32, strength: f32) -> f32 {
     return 1.0 - volumetric_sky_occlusion(sky, strength, 1.72, 0.10);
 }
 
+// The share of the sky the crown leaves a leaf, by the family's `strength`.
+fn crown_sky_occlusion(sky: f32, strength: f32) -> f32 {
+    return volumetric_sky_occlusion(sky, strength, 1.65, 0.12);
+}
+
 // Wood under a crown: the sky the crown leaves it, and the sunlight the
 // ground (`floor_sun`) and the leaves (`leaf_sun`) return to its unlit side.
 // `y` is the normal's height and `direct` the share of the sun it takes.

@@ -700,14 +700,29 @@ float leaf_modulation(float relief, float2 fields, float mottle_1)
     return (((1.0 + (0.36 * relief)) + (0.6 * fields.x)) + ((mottle_1 * fields.y) * 1.48));
 }
 
+float leaf_age(float draw, float2 brightness)
+{
+    return ((draw - 0.5) * (brightness.y - brightness.x));
+}
+
+float leaf_margin_seen(float margin, float share_2, float width_4)
+{
+    return lerp(margin, share_2, smoothstep(0.5, 2.0, width_4));
+}
+
+float3 leaf_colour(float3 varied, float modulation, float3 margin_1)
+{
+    return clamp(((varied * modulation) + margin_1), (0.0).xxx, (1.0).xxx);
+}
+
 float leaf_pleat_blur(float subpixel_1, float nv_1)
 {
     return (1.0 - ((1.0 - subpixel_1) * smoothstep(0.06, 0.42, nv_1)));
 }
 
-float leaf_filter(float width_4, float variance)
+float leaf_filter(float width_5, float variance)
 {
-    return smoothstep(0.06, 0.6, (width_4 * (1.0 + variance)));
+    return smoothstep(0.06, 0.6, (width_5 * (1.0 + variance)));
 }
 
 float leaf_alpha_eval(float field, float field_fw, float2 coord, float2 coord_fw, bool organ)
@@ -727,11 +742,11 @@ float leaf_alpha_eval(float field, float field_fw, float2 coord, float2 coord_fw
     return lerp(saturate((0.5 + ((field - 0.5) / aa_1))), saturate((1.3 * field)), smoothstep(0.012, 0.05, max(coord_fw.x, (0.5 * coord_fw.y))));
 }
 
-float leaf_margin_eval(float field_1, float field_fw_1, float width_5)
+float leaf_margin_eval(float field_1, float field_fw_1, float width_6)
 {
-    float edge_1 = (0.5 + ((0.5 * width_5) / (width_5 + 0.025)));
+    float edge_1 = (0.5 + ((0.5 * width_6) / (width_6 + 0.025)));
     float aa_2 = max(field_fw_1, 0.002);
-    return ((1.0 - smoothstep((edge_1 - aa_2), (edge_1 + aa_2), field_1)) * min(1.0, (1024.0 * width_5)));
+    return ((1.0 - smoothstep((edge_1 - aa_2), (edge_1 + aa_2), field_1)) * min(1.0, (1024.0 * width_6)));
 }
 
 float3 leaf_pigment(bool front, float3 face_1, float relief_1, float age_1, float mottle_2)
@@ -871,8 +886,8 @@ float2 leaf_expansion(float2 p_4, float s, float2 seed, float amount)
     float2 growth = ((seed * 2.0) - (1.0).xx);
     const float _e24 = leaf_fold(dot(seed, float2(3.17, 5.43)));
     float sweep = (0.085 * ((2.0 * _e24) - 1.0));
-    float width_6 = (((0.24 * growth.x) * p_4.x) * (2.0 - s));
-    return ((amount * s) * float2((width_6 + ((sweep * s) * p_4.y)), ((0.2 * growth.y) * p_4.y)));
+    float width_7 = (((0.24 * growth.x) * p_4.x) * (2.0 - s));
+    return ((amount * s) * float2((width_7 + ((sweep * s) * p_4.y)), ((0.2 * growth.y) * p_4.y)));
 }
 
 float2 shaft_seed(float4 frame, float2 seed_1)
@@ -1302,11 +1317,11 @@ float3 leaf_surface_curl(float2 coord_3, float2 seed_6, float thickness_1, float
     float v_6 = clamp(coord_3.y, -1.0, 1.0);
     float amp_long = (0.068 * (min(span, 0.12) / 0.12));
     float amp_full = (0.03 * (min(span, 0.12) / 0.12));
-    float share_2 = min((half_.x / max(amp_full, 1e-9)), 8.0);
-    float share2_ = (share_2 * share_2);
+    float share_3 = min((half_.x / max(amp_full, 1e-9)), 8.0);
+    float share2_ = (share_3 * share_3);
     float share8_ = (((share2_ * share2_) * share2_) * share2_);
     float limit = pow((1.0 + share8_), -0.125);
-    float amp_trans = ((amp_full * share_2) * limit);
+    float amp_trans = ((amp_full * share_3) * limit);
     float taper = ((half_.y * limit) / (1.0 + share8_));
     float r1_ = clamp(seed_6.x, 0.0, 1.0);
     float r2_ = clamp(seed_6.y, 0.0, 1.0);
@@ -1551,9 +1566,9 @@ float3 fruit_normal(float3 gradient, float rough_8, float3 n_5, float facing_1, 
     bool local_23 = (bool)0;
 
     float span_5 = max(length(wx), length(wy));
-    float width_7 = max(length(mx), length(my));
+    float width_8 = max(length(mx), length(my));
     if (!((span_5 <= 1e-12))) {
-        local_21 = (width_7 <= 1e-8);
+        local_21 = (width_8 <= 1e-8);
     } else {
         local_21 = true;
     }
@@ -1583,7 +1598,7 @@ float3 fruit_normal(float3 gradient, float rough_8, float3 n_5, float facing_1, 
         return n_5;
     }
     float fade_2 = (smoothstep(0.0, 0.4, quality) * smoothstep(0.0, 0.55, facing_1));
-    float3 slope_1 = ((sx * dot(gradient, (mx / (width_7).xxx))) + (sy * dot(gradient, (my / (width_7).xxx))));
+    float3 slope_1 = ((sx * dot(gradient, (mx / (width_8).xxx))) + (sy * dot(gradient, (my / (width_8).xxx))));
     float3 relief_3 = (slope_1 * ((0.017 + (0.085 * rough_8)) / det_3));
     float3 tilted = (n_5 + (relief_3 * (fade_2 * rsqrt((1.0 + (16.0 * dot(relief_3, relief_3)))))));
     return (tilted * rsqrt(max(dot(tilted, tilted), 1e-12)));
@@ -1603,11 +1618,11 @@ float4 fruit_skin(float3 p_8, float footprint_6, float2 seed_10, float sunward, 
     float3 gold_1 = (float3(0.71, 0.52, 0.075) * max(skin.x, skin.y));
     float stage = (ripe * (1.0 - ((0.1 * seed_10.y) * (1.0 - blush_1))));
     float3 coloured = lerp(unripe, lerp((skin.xyz * shift), gold_1, (0.42 * pow((1.0 - blush_1), 2.0))), stage);
-    float brightness = (((((0.92 + (0.16 * seed_10.x)) + ((0.27 + (0.31 * rind)) * _e18)) + ((0.25 + (0.45 * rind)) * _e25)) + (0.24 * _e34)) - (0.13 * pore));
+    float brightness_1 = (((((0.92 + (0.16 * seed_10.x)) + ((0.27 + (0.31 * rind)) * _e18)) + ((0.25 + (0.45 * rind)) * _e25)) + (0.24 * _e34)) - (0.13 * pore));
     const float _e134 = fruit_noise(((p_8 * 34.0) + offset.yzx), (footprint_6 * 34.0));
     float wax_1 = (((0.18 * _e25) + (0.24 * _e134)) + (0.1 * _e34));
     float3 lenticel = (float3(0.56, 0.37, 0.15) * (1.0 + _e25));
-    float3 marked = lerp((coloured * brightness), lenticel, (dots * (0.34 + (0.26 * _e18))));
+    float3 marked = lerp((coloured * brightness_1), lenticel, (dots * (0.34 + (0.26 * _e18))));
     float basin_edge = ((abs(p_8.y) + (0.035 * _e25)) + (0.016 * _e134));
     const float _e170 = bark_pass((footprint_6 * 6.0));
     float basin = (smoothstep(0.92, 0.992, basin_edge) * _e170);
@@ -1940,8 +1955,8 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_12, float m
     float across_2 = (length(_e235.inward) / max(length((_e235.inward / span_6.xxy)), 1e-5));
     float distance_m = (_e235.edge * across_2);
     float px = max(foot.x, foot.y);
-    float width_8 = max((0.014 * unit), (px * 1.08));
-    float side_3 = (0.5 + (0.5 * smoothstep(0.0, width_8, distance_m)));
+    float width_9 = max((0.014 * unit), (px * 1.08));
+    float side_3 = (0.5 + (0.5 * smoothstep(0.0, width_9, distance_m)));
     const float3 _e307 = peel_pigment(ages.x, inner.xyz, early_1.xyz, late_1.xyz, old_1);
     const float3 _e312 = peel_pigment(ages.y, inner.xyz, early_1.xyz, late_1.xyz, old_1);
     float age_5 = lerp(0.5, lerp(ages.y, ages.x, side_3), _e81);

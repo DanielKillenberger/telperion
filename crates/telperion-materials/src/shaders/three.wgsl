@@ -50,7 +50,7 @@ fn tree_leaf(front: bool, coord: vec2f, shape: vec4f, surface: vec4f, n: vec3f, 
     let nv = saturate(abs(dot(n, eye)));
     let fields = leaf_detail_fields(surface);
     let modulation = leaf_modulation(shape.z, fields, blade.x);
-    let age = (draws.x - 0.5) * (low_high.w - low_high.z);
+    let age = leaf_age(draws.x, low_high.zw);
     var pigment = leaf_pigment(front, select(leaf_back, leaf, front), shape.z, age, modulation - 1.0);
     pigment = tree_flushed(pigment, coord, draws, edge.w, hidden);
     let rough = leaf_surface_variation(leaf_roughness(blade.y, shape.z, fields.x, surface.w, subpixel),
@@ -61,8 +61,8 @@ fn tree_leaf(front: bool, coord: vec2f, shape: vec4f, surface: vec4f, n: vec3f, 
         coat = leaf_cuticle(false, mirrors.x, rough, mirrors.y, blade.z, fields.y * (1.0 - subpixel));
     }
     let varied = leaf_blade_color(pigment, draws, low_high.xy, low_high.zw, 0.5, vec2f(0.0), edge.w, 0.0);
-    let margin = mix(leaf_margin_eval(surface.z, fwidth(surface.z), blade.w), edge_share, smoothstep(0.5, 2.0, width));
-    let colour = clamp(varied * modulation + margin * edge.rgb, vec3f(0.0), vec3f(1.0));
+    let margin = leaf_margin_seen(leaf_margin_eval(surface.z, fwidth(surface.z), blade.w), edge_share, width);
+    let colour = leaf_colour(varied, modulation, margin * edge.rgb);
     let blur = leaf_pleat_blur(subpixel, nv);
     let normal = leaf_surface_normal(n, px, py, cx, cy, shape.xy, vec2f(0.0), select(-1.0, 1.0, front), blur);
     return mat4x4f(vec4f(colour, coat.y), vec4f(normal, coat.x), vec4f(coat.z), vec4f(0.0));
@@ -86,7 +86,7 @@ fn tree_through(kind: f32, colour: vec3f, tissue: vec3f, n: vec3f, eye: vec3f, s
 
 fn tree_shade(hidden: f32, rows: vec4f) -> LeafShade {
     let sky = 1.0 - hidden;
-    return leaf_shade(sky, volumetric_sky_occlusion(sky, rows.z, 1.65, 0.12), rows.xy, rows.z);
+    return leaf_shade(sky, crown_sky_occlusion(sky, rows.z), rows.xy, rows.z);
 }
 
 // The light a point returns of everything but the lights themselves. `facing`
