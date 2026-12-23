@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { presetById } from "telperion";
-import { eyeColours, hueShift, instanceColours, vary, woodColours } from "./colour";
+import { eyeColours, hueShift, instanceColours, petalTints, vary, woodColours } from "./colour";
 import { applied } from "./light";
 
 /* The draws `common.wgsl`'s `vary` makes for these placements, computed
@@ -67,12 +67,19 @@ it("turns bark toward its mature colour and then its shoot by each vertex's two 
   expect([...colours].map(c => c / 65535)).toEqual([0, 0.2, 1, 1, 0.4, 0, 0.5, 0.6, 1, 0.2, 0.24, 0.8].map(c => expect.closeTo(c, 4)));
 });
 
-it("puts a flower's eye at its petals' base and leaves the rest, a ripe skin included, alone", () => {
+it("puts a flower's eye at its petals' base and leaves a ripe skin white", () => {
   const petal = [1, 0.5, 0] as const, eye = [0.5, 0.25, 1] as const;
   const colours = eyeColours(new Float32Array([0, 0, 0.1, 0, 0.2, 0, 0.4, 0, 2, 0]), petal, eye, 0.2);
-  // The whole eye to its middle, half of it at its edge, none past it; an absent blue is put there.
-  expect([...colours]).toEqual([0.5, 0.5, 500, 0.5, 0.5, 500, 0.75, 0.75, 250.5, 1, 1, 1, 1, 1, 1].map(c => expect.closeTo(c, 4)));
+  // The whole eye to its middle, half of it at its edge, the petal past it.
+  expect([...colours]).toEqual([0.5, 0.25, 1, 0.5, 0.25, 1, 0.75, 0.375, 0.5, 1, 0.5, 0, 1, 1, 1].map(c => expect.closeTo(c, 4)));
   expect(eyeColours(new Float32Array([0, 0]), petal, eye, 0).every(c => c === 1)).toBe(true);
+});
+
+it("tints a petal with an eye as one without, and never lights the eye past its brightness", () => {
+  const petal = [0.8, 0.5, 0.6] as const, v = { hueLow: -0.03, hueHigh: 0.03, brightnessLow: -0.1, brightnessHigh: 0.1 };
+  const plain = instanceColours(50, petal, v), tints = petalTints(50, petal, [0.7, 0.1, 0.2], v);
+  tints.forEach((tint, i) => expect(tint * petal[i % 3]).toBeCloseTo(plain[i], 6));
+  for (const tint of petalTints(50, [1, 0, 0], [0, 0, 1], { ...v, hueHigh: -0.03 }).filter((_, i) => i % 3 === 2)) expect(tint).toBeLessThanOrEqual(1.1001);
 });
 
 it("reads a legendary family's own colours, and a natural one's as they are", () => {

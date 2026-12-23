@@ -21,7 +21,7 @@ import {
 } from "telperion";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
-import { eyeColours, instanceColours, lifted, woodColours, type Rgb, type Variation } from "./colour";
+import { eyeColours, instanceColours, petalTints, woodColours, type Variation } from "./colour";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
 
 type Rows = Family["material"];
@@ -165,8 +165,8 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     const { positions, indices, leaves, reference, mask } = output.foliage;
     const cut = mask && { map: outline(mask, positions.length / 3), alphaTest: 0.5 };
     if (cut) materials.push(cut.map);
-    const base = rgb(m, "leafFront");
-    parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }), base, variation));
+    const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "leafFront"), variation);
+    parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }), colours));
     shaded(parts.at(-1)!, KIND.leaf, leaves, output.foliage.skyVisibility);
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
@@ -174,10 +174,11 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
   if (output.organ) {
     const { positions, indices, leaves, reference, coords } = output.organ;
     if (coords.length * 3 !== positions.length * 2) throw Error(`The flowers' mesh is malformed: ${coords.length} coordinates for ${positions.length} position floats`);
-    const front = rgb(m, "bloomFront"), base = m.bloomEyeShare > 0 ? lifted(front) : front;
-    parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf, vertexColors: true }), base, variation));
+    const petal = rgb(m, "bloomFront"), eye = rgb(m, "bloomEye"), count = leaves.length / LEAF_WORDS;
+    const colours = m.bloomEyeShare > 0 ? petalTints(count, petal, eye, variation) : instanceColours(count, petal, variation);
+    parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf, vertexColors: true }), colours));
     shaded(parts.at(-1)!, KIND.flower, leaves, output.organ.skyVisibility);
-    parts.at(-1)!.geometry.setAttribute("color", new BufferAttribute(eyeColours(coords, base, rgb(m, "bloomEye"), m.bloomEyeShare), 3));
+    parts.at(-1)!.geometry.setAttribute("color", new BufferAttribute(eyeColours(coords, petal, eye, m.bloomEyeShare), 3));
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (moving) {
@@ -266,10 +267,10 @@ function wood(chunk: SurfaceChunk, k: number, material: Material, m: Rows): Mesh
   return mesh;
 }
 
-/** One element mesh drawn at every packed placement, each in its own colour. */
+/** One element mesh drawn at every packed placement, each in its own of `colours`. */
 function placements(
   name: string, positions: Float32Array, indices: Uint32Array, leaves: Uint32Array,
-  reference: LeafReference | null, material: Material, base: Rgb, variation: Variation,
+  reference: LeafReference | null, material: Material, colours: Float32Array,
 ): InstancedMesh {
   const vertices = positions.length / 3, count = leaves.length / LEAF_WORDS;
   if (!Number.isInteger(vertices)) throw Error(`The ${name} mesh is malformed: ${positions.length} position floats`);
@@ -284,7 +285,7 @@ function placements(
   mesh.name = name;
   const matrices = mesh.instanceMatrix.array as Float32Array;
   for (let i = 0; i < count; i++) matrices.set(leafTransform(leafWords(leaves, i), reference!), i * 16);
-  mesh.instanceColor = new InstancedBufferAttribute(instanceColours(count, base, variation), 3);
+  mesh.instanceColor = new InstancedBufferAttribute(colours, 3);
   mesh.computeBoundingBox();
   mesh.computeBoundingSphere();
   return mesh;

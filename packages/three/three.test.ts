@@ -145,7 +145,10 @@ function checkPlacements(mesh: InstancedMesh, roughness: number, kind: number, s
   // Developing flowers move the petal colours onto their geometry.
   const colours = (mesh.instanceColor ?? mesh.geometry.getAttribute("aPetal")).array as Float32Array;
   expect(colours.length).toBe(mesh.count * 3);
-  expect(colours.every(c => c >= 0 && c <= 1)).toBe(true);
+  // Where a flower has an eye these are tints of the petal, which its vertices hold.
+  const painted = [...mesh.geometry.getAttribute("color")?.array ?? []].map((c, i) => [c, i % 3]).filter(([c]) => c !== 1);
+  const petal = [0, 1, 2].map(k => painted.length ? Math.max(...painted.filter(([, i]) => i === k).map(([c]) => c)) : 1);
+  expect(colours.every((c, i) => c >= 0 && c * petal[i % 3] <= 1 + 1e-6)).toBe(true);
   expect(mesh.geometry.getAttribute("normal").count).toBe(mesh.geometry.getAttribute("position").count);
   expect(mesh.boundingBox!.isEmpty()).toBe(false);
 }

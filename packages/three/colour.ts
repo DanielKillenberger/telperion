@@ -43,16 +43,14 @@ export function woodColours(ages: Uint8Array, bark: Rgb, mature: Rgb, shoot: Rgb
   return out;
 }
 
-/** A colour no channel of which is quite zero, so that an eye can tint it. */
-export const lifted = (rgb: Rgb) => rgb.map(c => Math.max(c, 0.002)) as unknown as Rgb;
-
-/** Three linear floats a flower vertex, over the petal's own `lifted` colour:
- * the eye at a petal's base, as far as `share`. */
+/** Three linear floats a flower vertex: the petal, turned toward the eye at
+ * its base as far as `share`. White without an eye, and on a fruit's skin
+ * (a coordinate of 2), whose colour is its own. */
 export function eyeColours(coords: Float32Array, petal: Rgb, eye: Rgb, share: number): Float32Array {
   const out = new Float32Array(coords.length / 2 * 3).fill(1);
   if (share > 0) for (let i = 0; i < out.length; i++) {
     const c = i % 3, along = coords[(i - c) / 3 * 2];
-    out[i] = mix(1, eye[c] / lifted(petal)[c], eyeShare(along, share, along > 0 ? 1 : 0, 0));
+    if (along <= 1) out[i] = mix(petal[c], eye[c], eyeShare(along, share, along > 0 ? 1 : 0, 0));
   }
   return out;
 }
@@ -67,4 +65,14 @@ export function instanceColours(count: number, base: Rgb, v: Variation): Float32
     for (let c = 0; c < 3; c++) out[i * 3 + c] = unit(turned[c] * brightness);
   }
   return out;
+}
+
+/** The same as a tint of a petal that `eyeColours` has coloured. No tint
+ * lifts petal or eye past white, or past its own brightness: a hue turned
+ * into a channel the petal lacks must not light the eye. */
+export function petalTints(count: number, petal: Rgb, eye: Rgb, v: Variation): Float32Array {
+  return instanceColours(count, petal, v).map((varied, i) => {
+    const p = petal[i % 3], most = Math.max(1 / Math.max(p, eye[i % 3], 1e-6), 1 + v.brightnessHigh);
+    return Math.min(varied / Math.max(p, 1e-6), most);
+  });
 }

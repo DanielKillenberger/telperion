@@ -84,7 +84,7 @@ export function lightNodes(material: MeshStandardMaterial, rows: LightRows, tsl:
       let passed: Node, sunlit: Node;
       model.start = b => {
         const under = t.select(kind.greaterThan(0.75), row.treeLeafBack, row.treePetalBack);
-        colour.addAssign(t.select(kind.greaterThan(0.25).and(t.frontFacing.not()), under, t.vec3(0)));
+        colour.addAssign(t.select(kind.greaterThan(0.25).and(t.frontFacing.not()), under.mul(t.luminance(colour).add(1e-3)), t.vec3(0)));
         colour.assign(colour.max(0));
         passed = ask.tree_tissue(kind, row.treeLeafThrough, row.treePetalThrough, row.treeTissue.x).toVar();
         sunlit = t.vec3(0).toVar();

@@ -40,7 +40,7 @@ it("gives a leaf's back its own colour, also where the front is black", () => {
   const family = structuredClone(oak), material = new MeshStandardMaterial();
   Object.assign(family.material, { leafFrontRed: 0, leafFrontGreen: 0, leafFrontBlue: 0, leafBackRed: 0.2, leafBackGreen: 0.1, leafBackBlue: 0.05 });
   lightTree(material, family);
-  const under = compiled(material).uniforms.treeLeafBack.value.toArray();
+  const under = compiled(material).uniforms.treeLeafBack.value.multiplyScalar(1e-3).toArray();
   expect(under).toEqual([0.2, 0.1, 0.05].map(c => expect.closeTo(c, 6)));
 });
 

@@ -45,13 +45,16 @@ export type LightRows = ReturnType<typeof uniforms>;
 function uniforms(family: Family) {
   const m = applied(family), of = (part: (typeof PARTS)[number]) => new Vector3(...rgb(m, part));
   const front = of("leafFront"), bloom = of("bloomFront");
-  // A back is what it adds to its front, which each leaf varies for itself.
+  // What the back adds to the front, for each unit of light the front returns:
+  // a leaf brighter than its family has a back as much brighter. The small
+  // light added to both keeps the back of a black front.
+  const under = (back: Vector3, face: Vector3) => back.sub(face).divideScalar(0.2126 * face.x + 0.7152 * face.y + 0.0722 * face.z + 1e-3);
   return {
     treeRows: { value: new Vector4(m.skyOcclusionStrength, m.interiorDarkening, m.crownShade, m.lightWrap) },
     treeTissue: { value: new Vector4(m.thickness, m.diffuseTransmission, m.leafReflectance, m.leafSheen) },
     treeLeaf: { value: front },
-    treeLeafBack: { value: of("leafBack").sub(front) },
-    treePetalBack: { value: of("bloomBack").sub(bloom) },
+    treeLeafBack: { value: under(of("leafBack"), front) },
+    treePetalBack: { value: under(of("bloomBack"), bloom) },
     treeLeafThrough: { value: new Vector4(...rgb(m, "transmission"), m.transmissionStrength) },
     treePetalThrough: { value: new Vector4(...bloom.toArray(), m.transmissionStrength) },
   };
@@ -63,24 +66,24 @@ uniform vec4 treeRows, treeTissue, treeLeafThrough, treePetalThrough;
 uniform vec3 treeLeaf, treeLeafBack, treePetalBack;
 ${LIGHT_GLSL}
 vec3 treePassed, treeSunlit;
-void RE_Direct_Tree(in IncidentLight light, in vec3 position, in vec3 normal, in vec3 eye, in vec3 coat, in PhysicalMaterial material, inout ReflectedLight reflected) {
-RE_Direct_Physical(light, position, normal, eye, coat, material, reflected);
-reflected.directDiffuse += RECIPROCAL_PI * light.color * tree_through(vShade.y, material.diffuseContribution, treePassed, normal, eye, light.direction, treeRows.w, treeTissue.y);
+void RE_Direct_Tree(IncidentLight light, vec3 position, vec3 normal, vec3 eye, vec3 coat, PhysicalMaterial material, inout ReflectedLight lit) {
+RE_Direct_Physical(light, position, normal, eye, coat, material, lit);
+lit.directDiffuse += RECIPROCAL_PI * light.color * tree_through(vShade.y, material.diffuseContribution, treePassed, normal, eye, light.direction, treeRows.w, treeTissue.y);
 treeSunlit += saturate(dot(normal, light.direction)) * light.color;
 }
 #undef RE_Direct
 #define RE_Direct RE_Direct_Tree
 `;
-const BACK = /* glsl */ `if (vShade.y > 0.25 && !gl_FrontFacing) diffuseColor.rgb = max(diffuseColor.rgb + (vShade.y > 0.75 ? treeLeafBack : treePetalBack), 0.0);`;
+const BACK = /* glsl */ `if (vShade.y > 0.25 && !gl_FrontFacing) diffuseColor.rgb = max(diffuseColor.rgb + (luminance(diffuseColor.rgb) + 0.001) * (vShade.y > 0.75 ? treeLeafBack : treePetalBack), 0.0);`;
 const TISSUE = /* glsl */ `
 treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeTissue.x);
-treeSunlit = vec3(0.0);
+treeSunlit = vec3(0);
 `;
 /** The light on a level face turned to the sky and one turned to the ground,
  * the sun on level ground, and what the point returns of them. */
 const AMBIENT = /* glsl */ `
 vec3 treeUp = normalize(viewMatrix[1].xyz);
-vec3 treeAbove = getAmbientLightIrradiance(ambientLightColor), treeBelow = treeAbove, treeSun = vec3(0.0);
+vec3 treeAbove = getAmbientLightIrradiance(ambientLightColor), treeBelow = treeAbove, treeSun = vec3(0);
 #if defined(USE_LIGHT_PROBES)
 treeAbove += getLightProbeIrradiance(lightProbe, treeUp);
 treeBelow += getLightProbeIrradiance(lightProbe, -treeUp);
@@ -104,7 +107,7 @@ for (int i = 0; i < NUM_SUN_LIGHTS; i++) treeSun += sunLights[i].color * max(dot
 vec3 treeTaken = tree_ambient(vShade.y, vShade.x, dot(normal, treeUp), material.diffuseContribution, treePassed,
 vShade.y > 0.25 && vShade.y < 0.75 ? treePetalThrough.rgb : treeLeaf, treeRows, treeTissue.y, treeTissue.z,
 irradiance + iblIrradiance, treeAbove, treeBelow, treeSun, saturate(treeSunlit.g / max(treeSun.g, 1e-6)));
-irradiance = iblIrradiance = vec3(0.0);
+irradiance = iblIrradiance = vec3(0);
 radiance *= tree_reflected(vShade.y, vShade.x, treeRows, treeTissue.w);
 #include <lights_fragment_end>
 reflectedLight.indirectDiffuse += RECIPROCAL_PI * treeTaken;
