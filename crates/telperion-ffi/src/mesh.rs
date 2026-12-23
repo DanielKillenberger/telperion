@@ -437,7 +437,7 @@ impl TelperionMesh {
         };
 
         let element = &built.foliage.element;
-        let (leaf_frames, leaf_pivots) = telperion_materials::frame::frames_and_pivots(
+        let sheets = telperion_materials::frame::sheets(
             &element.positions,
             &element.coords,
             &element.indices,
@@ -649,8 +649,8 @@ impl TelperionMesh {
             wood_indices: primary_wood.indices,
             wood_coarse,
             leaf_element,
-            leaf_frames,
-            leaf_pivots,
+            leaf_frames: sheets.frames,
+            leaf_pivots: sheets.pivots,
             organ_element,
             foliage_instances,
             foliage_sky_visibility,

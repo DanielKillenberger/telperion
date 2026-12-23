@@ -1485,9 +1485,9 @@ mod tests {
                             (f64::from(mt.nrm[1]) * 10_000.0).round() as i64,
                             (f64::from(mt.nrm[2]) * 10_000.0).round() as i64,
                         ];
-                        // `staging.coords` packs 10 floats per vertex: `[u, v, frame.xyzw, pivot.xyzw]`.
-                        let u = staging.coords[v * 10];
-                        let tv = staging.coords[v * 10 + 1] + mt.nrm[3];
+                        // `staging.coords` starts each vertex with its template UV.
+                        let u = staging.coords[v * foliage::COORD_FLOATS];
+                        let tv = staging.coords[v * foliage::COORD_FLOATS + 1] + mt.nrm[3];
                         let uv = [
                             (f64::from(u) * 100_000.0).round() as i64,
                             (f64::from(tv) * 100_000.0).round() as i64,
@@ -1506,8 +1506,10 @@ mod tests {
                             (f64::from(staging.normals[v * 3 + 2]) * 10_000.0).round() as i64,
                         ];
                         let uv = [
-                            (f64::from(staging.coords[v * 10]) * 100_000.0).round() as i64,
-                            (f64::from(staging.coords[v * 10 + 1]) * 100_000.0).round() as i64,
+                            (f64::from(staging.coords[v * foliage::COORD_FLOATS]) * 100_000.0)
+                                .round() as i64,
+                            (f64::from(staging.coords[v * foliage::COORD_FLOATS + 1]) * 100_000.0)
+                                .round() as i64,
                         ];
                         (p, n, uv)
                     };
