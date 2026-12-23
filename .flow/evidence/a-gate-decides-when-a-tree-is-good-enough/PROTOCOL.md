@@ -98,4 +98,4 @@ Twelve sessions on the eight pilot items, 23 Dec 2026, all marks read, all lines
 
 ## Changes
 
-None yet.
+1. 23 Dec 2026, before any judge met a confirmation item. I looked at the pictures of the 16 confirmation faults. Fifteen show as labelled. One, a flower colour, is hidden by the autumn leaves; it moves from gross to subtle. The confirmation faults are now 7 gross, 7 medium and 2 subtle. SHA-256 of `key2.json` is now 412cf73991e07482027bc62a8606e9d695d21b4c2a2fc60fac86f7a298850fd3.
