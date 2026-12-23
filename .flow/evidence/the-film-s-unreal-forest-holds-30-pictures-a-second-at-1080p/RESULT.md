@@ -25,6 +25,9 @@ One frame held still, "before" being the same build with the finest step forced:
 | f340 | 28.8 m | 2 | 71.1 ms | 42.5 ms | 39.0 ms |
 | f965 | 12.5 m | 25 | 69.2 ms | 42.9 ms | 38.0 ms |
 
+f340 once more on the code after the review (d25c69106), at load 37: 74.9 ms before, 42.6 ms after, 42.4 ms
+with the flowers hidden. The other timings here are from before the review's fixes.
+
 `flowers-before-after.jpg` shows both frames at native pixels, before on the left.
 
 ## Year swaps (R3)
@@ -46,5 +49,12 @@ neighbours' crowns, or the cherry would grow differently from run to run.
 ## Not met yet
 
 - R2: f0 to f240 has 47 to 51 % of frames within 33.3 ms. The two slow shots are at 42 to 43 ms.
-- f60 takes 123 to 172 ms in every run, without a swap. Its cause is not known yet.
+- f60 takes 123 to 172 ms in every run, without a swap. Every 100th drawn frame the engine drops trees
+  that have stood still from its table of moved things, and sends all their leaves and flowers to the
+  card again (`FSceneVelocityData::StartFrame`, `bTrimOld`): two staging buffers, about 90 ms, and
+  45 ms of writing. The film warms up for 40 frames, so the 100th is f60. It happens once per tree. A run
+  that starts at f930 has it at f956 instead. A warm-up of more than 100 frames should move it before the
+  first picture; that is not measured yet.
+- f946 takes 82 ms, one frame after the film's cut. The processor does not wait there; the time is on the
+  card and not yet split up.
 - R5, and the look at the moving take that R4 asks for, are open.
