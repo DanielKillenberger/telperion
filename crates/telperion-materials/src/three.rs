@@ -1,7 +1,7 @@
 //! The crown's light for three.js: `shaders/three.wgsl` and what it reads of
 //! the shared maths, written by naga as GLSL for `WebGLRenderer` and as WGSL
 //! for `WebGPURenderer`, into one checked-in TypeScript file.
-use crate::wgsl::{CROWN_LIGHT, SURFACE_MATH};
+use crate::wgsl::{CROWN_LIGHT, EYE, SURFACE_MATH};
 use naga::{
     back::{glsl, wgsl},
     compact::{compact, KeepUnused},
@@ -11,6 +11,8 @@ use naga::{
 /// Relative path from workspace root to the checked-in TypeScript file.
 pub const THREE_LIGHT_RELPATH: &str = "packages/three/light.generated.ts";
 const ENTRIES: &str = include_str!("shaders/three.wgsl");
+/// Relative path from workspace root to a petal's eye in TypeScript.
+pub const THREE_EYE_RELPATH: &str = "packages/three/eye.generated.ts";
 /// A stage that asks every question, so that nothing else is kept.
 const STAGE: &str = "
 @fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
@@ -72,6 +74,27 @@ pub fn light_module() -> Result<String, String> {
     ))
 }
 
+/// `eye.wgsl` as TypeScript, which colours each petal's vertices before they
+/// are drawn. The function is arithmetic on numbers, and only its types and
+/// the home of `min` and `max` are written differently there.
+pub fn eye_module() -> String {
+    let body = [
+        ("-> f32", ": number"),
+        (": f32", ": number"),
+        ("fn eye_share", "export function eyeShare"),
+        (") :", "):"),
+        ("let ", "const "),
+        ("max(", "Math.max("),
+        ("min(", "Math.min("),
+    ]
+    .iter()
+    .fold(EYE.to_string(), |text, (from, to)| text.replace(from, to));
+    format!(
+        "/* Written by `cargo run -p telperion-materials --features three --example emit_three` from\n \
+         * `crates/telperion-materials/src/shaders/eye.wgsl`: change that, never this. */\n{body}"
+    )
+}
+
 /// Gives everything but the questions themselves a two-letter name, since the
 /// file ships and no one reads it: `three.wgsl` is where the maths is read.
 fn shorten(module: &mut naga::Module) {
@@ -114,13 +137,15 @@ fn functions(source: &str, stage: &str, dropped: &[&str]) -> String {
     let end = source.find(stage).unwrap_or(source.len());
     let lines = source[..end].lines().map(str::trim);
     let kept = lines.filter(|l| !l.is_empty() && !dropped.iter().any(|d| l.starts_with(d)));
-    kept.map(tight).collect::<Vec<_>>().join("\n")
+    let source = kept.map(tight).collect::<Vec<_>>().join("\n");
+    // A line ends only behind a block, where `light.webgpu.ts` cuts the functions apart.
+    source.replace(";\n", ";").replace("{\n", "{")
 }
 
-/// The line without the brackets round its whole value, the spaces beside its
+/// The line without the brackets that change nothing, the spaces beside its
 /// operators and the zeros before its decimal points: the file ships.
 fn tight(line: &str) -> String {
-    let line: Vec<char> = unwrapped(line).chars().collect();
+    let line: Vec<char> = unbracketed(line).chars().collect();
     let word = |k: Option<usize>| {
         k.and_then(|k| line.get(k))
             .is_some_and(|c| c.is_alphanumeric() || *c == '_')
@@ -136,20 +161,28 @@ fn tight(line: &str) -> String {
         .collect()
 }
 
-/// `return (a + b);` as `return a + b;`, and an assignment alike.
-fn unwrapped(line: &str) -> String {
-    let heads = ["return (", " = ("];
-    let Some((at, head)) = heads.iter().find_map(|h| Some((line.find(h)?, h))) else {
-        return line.into();
-    };
-    let (before, value) = line.split_at(at + head.len() - 1);
-    let mut depth = 0;
-    let closed = value.find(|c| {
-        depth += i32::from(c == '(') - i32::from(c == ')');
-        depth == 0
-    });
-    match value.strip_suffix(");") {
-        Some(inner) if closed == Some(inner.len()) => format!("{before}{};", &inner[1..]),
-        _ => line.into(),
+/// The line without the brackets round a whole value: one that is returned,
+/// assigned, an argument, or bracketed already.
+fn unbracketed(line: &str) -> String {
+    let (mut open, mut dropped) = (Vec::new(), Vec::new());
+    for (at, c) in line.char_indices() {
+        match c {
+            '(' => open.push(at),
+            ')' => {
+                let start = open.pop().expect("naga closes what it opened");
+                let before = line[..start].trim_end();
+                let begins = ["(", ",", " =", "return"]
+                    .iter()
+                    .any(|b| before.ends_with(b));
+                if begins && line[at + 1..].starts_with([')', ',', ';']) {
+                    dropped.extend([start, at]);
+                }
+            }
+            _ => {}
+        }
     }
+    line.char_indices()
+        .filter(|(at, _)| !dropped.contains(at))
+        .map(|(_, c)| c)
+        .collect()
 }

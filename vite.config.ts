@@ -29,7 +29,7 @@ function tightLight(): Plugin {
     name: "telperion:tight-light",
     apply: "build",
     generateBundle: async (_, { ["three-light.js"]: light }) => {
-      if (light?.type === "chunk") light.code = (await transformWithEsbuild(light.code, light.fileName, { minifyWhitespace: true, sourcemap: false })).code;
+      if (light?.type === "chunk") light.code = (await transformWithEsbuild(light.code, light.fileName, { minifyWhitespace: true, minifySyntax: true, sourcemap: false })).code;
     },
   };
 }

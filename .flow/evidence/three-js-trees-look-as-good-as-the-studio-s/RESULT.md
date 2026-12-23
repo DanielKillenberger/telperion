@@ -30,14 +30,14 @@ Median of 15 frames at 1200 by 1200 on an RTX 3080, ms a frame for whole / leave
 
 | Tree | WebGL before | WebGL now |
 |---|---|---|
-| Oak | not measured / 1.5 / 5.6 / 1.9 | 1.3 / 1.2 / 1.2 / 0.4 |
-| Birch | 14.0 / 2.5 / 2.4 / 2.1 | 2.3 / 2.1 / 1.9 / 1.6 |
-| Scots pine | 12.8 / 7.4 / 9.7 / 6.6 | 17.3 / 7.6 / 10.3 / 6.0 |
-| Cherry | 17.1 / 12.7 / 13.4 / 8.9 | 16.6 / 14.2 / 15.1 / 10.7 |
-| Spruce | 24.9 / 12.7 / 12.8 / 11.4 | 25.1 / 11.8 / 13.8 / 10.5 |
+| Oak | not measured / 1.5 / 5.6 / 1.9 | 1.5 / 1.3 / 1.3 / 0.5 |
+| Birch | 14.0 / 2.5 / 2.4 / 2.1 | 2.4 / 2.5 / 2.0 / 2.4 |
+| Scots pine | 12.8 / 7.4 / 9.7 / 6.6 | 13.2 / 9.0 / 10.7 / 7.0 |
+| Cherry | 17.1 / 12.7 / 13.4 / 8.9 | 18.5 / 14.6 / 15.3 / 11.4 |
+| Spruce | 24.9 / 12.7 / 12.8 / 11.4 | 26.2 / 12.7 / 14.5 / 11.5 |
 
-The first view of a tree is the noisiest: the pine's whole view took 11.9 ms in the next run, the birch's 14 ms before was a cold start. The added light costs at most about 2 ms on these trees, most on the cherry.
-WebGPU now: cherry 29.1 / 26.1 / 27.7 / 22.5, spruce 45.2 / 31.5 / 33.4 / 30.8; the spruce took 45.5 / 32.9 / 34.1 / 34.2 before.
+The same view scatters by 1 to 5 ms between runs, the first view of a tree most: the pine's whole view took 17.3 and 11.9 ms in earlier runs, and the birch's 14 ms before was a cold start. The added light costs at most about 2.5 ms on these trees, most on the cherry.
+WebGPU now: cherry 30.1 / 26.7 / 28.5 / 23.5, spruce 45.2 / 31.5 / 33.4 / 30.8; the spruce took 45.5 / 32.9 / 34.1 / 34.2 before.
 
 At a phone's 1170 by 2532 pixels, on a processor slowed six times but the same graphics card, one run each, whole / leaves / backlit / bark: oak 11.7 / 3.3 / 8.9 / 1.9 ms before and 11.5 / 5.5 / 9.1 / 5.3 now, birch 15.6 / 6.2 / 10.3 / 5.9 before and 13.7 / 14.4 / 11.7 / 8.9 now. These runs scatter by several milliseconds. They show that the processor's share stays under about 6 ms; they say nothing about a phone's graphics chip, which nobody has measured.
 
@@ -45,4 +45,5 @@ At a phone's 1170 by 2532 pixels, on a processor slowed six times but the same g
 
 - WebGPU against WebGL, mean difference: at most 0.013 of the range (spruce, cherry), 0.005 (oak).
 - One merged mesh against the tree it was merged from: 0.5 of 255. Mean colour eight times further away: within 5% in each channel; with a quarter of the leaves at twice their size, within 3% (`tests/browser/three-light.mjs`, in CI).
+- The gate on this machine: every test passes except `lobe_shade`, `petal_white`, `prefix_lod` and `thinning`, which fail on master on this card too (#311), and `concurrent_request`, which hangs in graphics driver 620.85.02.
 - The Studio's own stills after its shaders moved into the shared source: 12 stills of oak, pine and birch, no difference (largest mean 7e-10).

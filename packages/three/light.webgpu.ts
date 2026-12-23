@@ -68,10 +68,11 @@ export function lightNodes(material: MeshStandardMaterial, rows: LightRows, tsl:
   Object.assign(material, {
     // A leaf reads its shadow a step toward the light, as `SHADOW` of `./light`:
     // Three.js then steps along the normal, whichever way the leaf faces. It
-    // takes one such place for every light, so only the first sun's is right.
+    // takes one such place for every light, so beside a second light with a
+    // shadow a leaf keeps Three.js's own step.
     receivedShadowPositionNode: t.Fn((builder: Builder) => {
-      const light = builder.lightsNode.getLights().find(l => l.castShadow && "isDirectionalLight" in l) as DirectionalLight | undefined;
-      if (!light) return t.positionWorld;
+      const [light, other] = builder.lightsNode.getLights().filter(l => l.castShadow) as DirectionalLight[];
+      if (other || !light?.isDirectionalLight) return t.positionWorld;
       const away = kind.greaterThan(0.25).and(t.normalView.dot(t.lightTargetDirection(light)).lessThan(0));
       return t.positionWorld.sub(normalWorld.mul(t.select(away, t.reference("normalBias", "float", light.shadow).mul(2), 0)));
     })(),
@@ -83,7 +84,7 @@ export function lightNodes(material: MeshStandardMaterial, rows: LightRows, tsl:
       let passed: Node, sunlit: Node;
       model.start = b => {
         const under = t.select(kind.greaterThan(0.75), row.treeLeafBack, row.treePetalBack);
-        colour.addAssign(t.select(kind.greaterThan(0.25).and(t.frontFacing.not()), under.mul(t.luminance(colour)), t.vec3(0)));
+        colour.addAssign(t.select(kind.greaterThan(0.25).and(t.frontFacing.not()), under, t.vec3(0)));
         colour.assign(colour.max(0));
         passed = ask.tree_tissue(kind, row.treeLeafThrough, row.treePetalThrough, row.treeTissue.x).toVar();
         sunlit = t.vec3(0).toVar();

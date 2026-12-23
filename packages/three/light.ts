@@ -45,14 +45,13 @@ export type LightRows = ReturnType<typeof uniforms>;
 function uniforms(family: Family) {
   const m = applied(family), of = (part: (typeof PARTS)[number]) => new Vector3(...rgb(m, part));
   const front = of("leafFront"), bloom = of("bloomFront");
-  // What the back adds to the front, over the front's luminance: each leaf varies its own front.
-  const under = (back: Vector3, face: Vector3) => back.sub(face).divideScalar(Math.max(face.dot(new Vector3(0.2126, 0.7152, 0.0722)), 1e-4));
+  // A back is what it adds to its front, which each leaf varies for itself.
   return {
     treeRows: { value: new Vector4(m.skyOcclusionStrength, m.interiorDarkening, m.crownShade, m.lightWrap) },
     treeTissue: { value: new Vector4(m.thickness, m.diffuseTransmission, m.leafReflectance, m.leafSheen) },
     treeLeaf: { value: front },
-    treeLeafBack: { value: under(of("leafBack"), front) },
-    treePetalBack: { value: under(of("bloomBack"), bloom) },
+    treeLeafBack: { value: of("leafBack").sub(front) },
+    treePetalBack: { value: of("bloomBack").sub(bloom) },
     treeLeafThrough: { value: new Vector4(...rgb(m, "transmission"), m.transmissionStrength) },
     treePetalThrough: { value: new Vector4(...bloom.toArray(), m.transmissionStrength) },
   };
@@ -72,7 +71,7 @@ treeSunlit += saturate(dot(normal, light.direction)) * light.color;
 #undef RE_Direct
 #define RE_Direct RE_Direct_Tree
 `;
-const BACK = /* glsl */ `if (vShade.y > 0.25 && !gl_FrontFacing) diffuseColor.rgb = max(diffuseColor.rgb + luminance(diffuseColor.rgb) * (vShade.y > 0.75 ? treeLeafBack : treePetalBack), 0.0);`;
+const BACK = /* glsl */ `if (vShade.y > 0.25 && !gl_FrontFacing) diffuseColor.rgb = max(diffuseColor.rgb + (vShade.y > 0.75 ? treeLeafBack : treePetalBack), 0.0);`;
 const TISSUE = /* glsl */ `
 treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeTissue.x);
 treeSunlit = vec3(0.0);

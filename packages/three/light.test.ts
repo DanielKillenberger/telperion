@@ -36,12 +36,12 @@ it("steps a leaf's shadow toward each sun, inside Three.js's own shadow guard", 
   expect(loop).toBeGreaterThan(vertexShader.indexOf("#if NUM_DIR_LIGHT_SHADOWS > 0"));
 });
 
-it("gives a leaf's back its own colour, also in a channel the front lacks", () => {
+it("gives a leaf's back its own colour, also where the front is black", () => {
   const family = structuredClone(oak), material = new MeshStandardMaterial();
-  Object.assign(family.material, { leafFrontRed: 0, leafFrontGreen: 0.1, leafFrontBlue: 0.1, leafBackRed: 0.2, leafBackGreen: 0.1, leafBackBlue: 0.05 });
+  Object.assign(family.material, { leafFrontRed: 0, leafFrontGreen: 0, leafFrontBlue: 0, leafBackRed: 0.2, leafBackGreen: 0.1, leafBackBlue: 0.05 });
   lightTree(material, family);
-  const under = compiled(material).uniforms.treeLeafBack.value.multiplyScalar(0.7152 * 0.1 + 0.0722 * 0.1).toArray();
-  expect([0, 0.1, 0.1].map((front, c) => front + under[c])).toEqual([0.2, 0.1, 0.05].map(c => expect.closeTo(c, 6)));
+  const under = compiled(material).uniforms.treeLeafBack.value.toArray();
+  expect(under).toEqual([0.2, 0.1, 0.05].map(c => expect.closeTo(c, 6)));
 });
 
 it("refuses a shader it cannot light by the name of what it lacks", () => {

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import { presetById } from "telperion";
-import { band, eyeColours, hueShift, instanceColours, vary, woodColours } from "./colour";
+import { eyeColours, hueShift, instanceColours, vary, woodColours } from "./colour";
 import { applied } from "./light";
 
 /* The draws `common.wgsl`'s `vary` makes for these placements, computed
@@ -72,16 +71,8 @@ it("puts a flower's eye at its petals' base and leaves the rest, a ripe skin inc
   const petal = [1, 0.5, 0] as const, eye = [0.5, 0.25, 1] as const;
   const colours = eyeColours(new Float32Array([0, 0, 0.1, 0, 0.2, 0, 0.4, 0, 2, 0]), petal, eye, 0.2);
   // The whole eye to its middle, half of it at its edge, none past it; an absent blue is put there.
-  expect([...colours]).toEqual([0.5, 0.5, 100, 0.5, 0.5, 100, 0.75, 0.75, 50.5, 1, 1, 1, 1, 1, 1].map(c => expect.closeTo(c, 4)));
+  expect([...colours]).toEqual([0.5, 0.5, 500, 0.5, 0.5, 500, 0.75, 0.75, 250.5, 1, 1, 1, 1, 1, 1].map(c => expect.closeTo(c, 4)));
   expect(eyeColours(new Float32Array([0, 0]), petal, eye, 0).every(c => c === 1)).toBe(true);
-});
-
-it("shares a band as the reference renderer's shader does", () => {
-  const shader = readFileSync("crates/telperion-render/src/shaders/foliage.wgsl", "utf8");
-  const body = /fn band\(at: f32, low: f32, high: f32, footprint: f32\) -> f32 \{([^}]*)\}/.exec(shader)![1];
-  const reference = new Function("at", "low", "high", "footprint", `const { min, max } = Math; ${body.replaceAll("let ", "const ")}`);
-  for (const at of [0, 0.03, 0.2, 0.5, 1]) for (const high of [0.1, 0.35, 1]) for (const footprint of [0, 0.05, 0.21])
-    expect(band(at, 0, high, footprint)).toBe(reference(at, 0, high, footprint));
 });
 
 it("reads a legendary family's own colours, and a natural one's as they are", () => {

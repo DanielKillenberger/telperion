@@ -361,20 +361,6 @@ fn depth_fade(in: Varying) -> @location(0) vec4f {
     return out;
 }
 
-/// The share of a pixel's footprint on the leaf, `at` in a leaf coordinate
-/// over [0, 1], that falls in the band [`low`, `high`]: the band's edges
-/// filtered over `footprint`, and where the footprint spans the whole leaf,
-/// the band's share of the coordinate, which the margin weighs to its area
-/// (fn-217 DESIGN.md 8.2). The band is set in leaf space, never in pixels.
-/// A coordinate that stands still, as a stamen's does, is wholly in or out.
-fn band(at: f32, low: f32, high: f32, footprint: f32) -> f32 {
-    let half = 0.5 * max(footprint, 1e-6);
-    let start = max(at - half, 0.0);
-    let end = min(at + half, 1.0);
-    let inside = max(min(end, high) - max(start, low), 0.0);
-    return inside / max(end - start, 1e-12);
-}
-
 /// The share of the sky that reaches a leaf through the crown standing over it:
 /// true 3D volumetric Beer-Lambert sky visibility when active (`u.crown_shade.w > 0.5`),
 /// falling back to the analytic ellipsoid chord for synthetic test shells.
@@ -411,8 +397,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let flower = u.crown_shade.z > 0.0;
     let petal = flower && in.stalk < 0.5 && in.coord.x > 0.0;
     if (u.bloom_eye.w > 0.0) {
-        let feather = select(0.0, min(0.21, u.bloom_eye.w), petal);
-        face = mix(face, u.bloom_eye.rgb, band(in.coord.x, 0.0, u.bloom_eye.w, max(pixel.x, feather)));
+        face = mix(face, u.bloom_eye.rgb, eye_share(in.coord.x, u.bloom_eye.w, select(0.0, 1.0, petal), pixel.x));
     }
     let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, in.edge_meta.z);
     let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);

@@ -5,6 +5,7 @@
  * of `foliage.wgsl`'s fragment: each placement draws two numbers from its own
  * index, turns the base colour about the grey axis by a hue offset between the
  * family's low and high, and scales it by one plus a brightness offset. */
+import { eyeShare } from "./eye.generated";
 
 export type Rgb = readonly [number, number, number];
 /** The family's variation rows: hue offsets in turns, brightness offsets about one. */
@@ -42,23 +43,16 @@ export function woodColours(ages: Uint8Array, bark: Rgb, mature: Rgb, shoot: Rgb
   return out;
 }
 
-/** A colour no channel of which is quite zero, so that it can be tinted. */
-export const lifted = (rgb: Rgb) => rgb.map(c => Math.max(c, 0.01)) as unknown as Rgb;
-
-/** The share of `footprint` about `at` between `low` and `high`, as
- * `foliage.wgsl`'s `band`. */
-export function band(at: number, low: number, high: number, footprint: number): number {
-  const half = 0.5 * Math.max(footprint, 1e-6), start = Math.max(at - half, 0), end = Math.min(at + half, 1);
-  return Math.max(Math.min(end, high) - Math.max(start, low), 0) / Math.max(end - start, 1e-12);
-}
+/** A colour no channel of which is quite zero, so that an eye can tint it. */
+export const lifted = (rgb: Rgb) => rgb.map(c => Math.max(c, 0.002)) as unknown as Rgb;
 
 /** Three linear floats a flower vertex, over the petal's own `lifted` colour:
- * the eye the reference renderer puts at a petal's base, as far as `share`. */
+ * the eye at a petal's base, as far as `share`. */
 export function eyeColours(coords: Float32Array, petal: Rgb, eye: Rgb, share: number): Float32Array {
   const out = new Float32Array(coords.length / 2 * 3).fill(1);
   if (share > 0) for (let i = 0; i < out.length; i++) {
     const c = i % 3, along = coords[(i - c) / 3 * 2];
-    out[i] = mix(1, eye[c] / lifted(petal)[c], band(along, 0, share, along > 0 ? Math.min(0.21, share) : 0));
+    out[i] = mix(1, eye[c] / lifted(petal)[c], eyeShare(along, share, along > 0 ? 1 : 0, 0));
   }
   return out;
 }

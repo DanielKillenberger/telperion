@@ -174,7 +174,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
   if (output.organ) {
     const { positions, indices, leaves, reference, coords } = output.organ;
     if (coords.length * 3 !== positions.length * 2) throw Error(`The flowers' mesh is malformed: ${coords.length} coordinates for ${positions.length} position floats`);
-    const base = lifted(rgb(m, "bloomFront"));
+    const front = rgb(m, "bloomFront"), base = m.bloomEyeShare > 0 ? lifted(front) : front;
     parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf, vertexColors: true }), base, variation));
     shaded(parts.at(-1)!, KIND.flower, leaves, output.organ.skyVisibility);
     parts.at(-1)!.geometry.setAttribute("color", new BufferAttribute(eyeColours(coords, base, rgb(m, "bloomEye"), m.bloomEyeShare), 3));
