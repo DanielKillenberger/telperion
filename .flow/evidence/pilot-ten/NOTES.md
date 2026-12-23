@@ -38,3 +38,22 @@ against `/traits/wood/workingStressMpa`), so there is no growth row for it.
   monogyna1.jpg" (AnRo0002, CC0); crown edge "Gibberd Garden Crataegus Monogyna Hawthorn blossom Harlow Essex
   England.jpg" (Acabashi, CC BY-SA 4.0); trunk "Hawthorn St Mars 2.jpg" (Ptelea, public domain); foot "Crataegus
   monogyna in Joncret AR1aJPG.jpg" (Jean-Pol Grandmont, CC BY 2.5).
+
+## 185 Teak
+
+- Age 60. New 19.4, 17.1, 16.2 and 16.9 m high, 13 to 17 m wide, trunk 39 to 46 cm; today 14.8, 13.9 and 13.8 m.
+  Cited: a plantation planted in 1968 has a canopy of 19 to 22 m, height undated, measured since 2000 (AsiaFlux,
+  https://asiaflux.nies.go.jp/site-info/MMP.html); 21 m at 18 to 20 years and 31 m at 84 years on fair sites (JIRCAS,
+  https://www.jircas.go.jp/sites/default/files/publication/jarq/32-1-065-077_0.pdf). Three of four seeds stand below
+  those stands. An open-grown tree is expected to be shorter than a planted stand, but no source with a figure was
+  found.
+- Stage: the whole tree in the photograph has no known age and is larger and older than ours by eye. The foot
+  photograph is the Kannimara teak, a giant: compare its form only.
+- Not reached: the photographed crown is one closed dome, ours has gaps between its limbs. Height and a full crown draw
+  on the same carbon: each finer twig setting that filled the crown cost 2 to 5 m. The wood rows are those of a
+  temperate maple (`pMax`, `workingStressMpa` and others are the same as for lime and rubber); a trial with
+  `workingStressMpa` 18 instead of 12.7 gave 0.8 m and a quarter more leaves. No source was read for teak's own value,
+  so nothing was moved. Bark cracks are still a little coarser than in the photograph. No flowers or fruit are shown.
+- Photographs, Wikimedia Commons: whole "Cairns Botanic Gardens SF19.jpg" (Steve Fitzgerald, CC BY-SA 4.0); crown edge
+  "Giá tỵ.jpg" (Bùi Thụy Đào Nguyên, CC BY-SA 3.0); trunk "Teak wood bark.jpg" (Vis M, CC BY-SA 4.0); foot "Kannimara
+  Teak – showing its height.jpg" (Thankachan Nellikkunnel, CC BY-SA 4.0).
