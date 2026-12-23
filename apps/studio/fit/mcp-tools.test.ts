@@ -10,6 +10,8 @@ const go = async (host: Host, tool: LiveTool, args: Record<string, unknown> = {}
   (await run(host, tool, args)).result as Record<string, any>;
 const refusal = (host: Host, tool: LiveTool, args: Record<string, unknown> = {}) =>
   run(host, tool, args).then(() => "", (error: Error) => error.message);
+/** Changes the tree's shape, so it is the person's own. */
+const own = (host: Parameters<typeof run>[0]) => go(host, "apply_patch", { set: { "/traits/form/shootMaxM": 1 }, note: "shape" });
 const wood = "/traits/wood/rhoDry";
 
 describe("Draft", () => {
@@ -265,6 +267,14 @@ describe("MCP tools", () => {
 
   it("names the specimen, previews the library entry and publishes without a human check", async () => {
     const { host, log } = fakeStudio();
+    // A built-in as it comes is not offered, however it is named.
+    expect(await refusal(host, "publish_to_library", { common_name: "Mine", author: "ada" })).toMatch(/^unchanged · This is our European beech.*Change its shape/);
+    expect((await go(host, "get_publish_payload")).unchanged).toMatch(/^This is our European beech/);
+    host.setDraft({ ...host.draft(), common_name: "", author: "" });
+    await own(host);
+    // The preview is what the form sends: where the tree came from fills what nobody wrote.
+    expect((await go(host, "get_publish_payload")).payload).toMatchObject({ scientific_name: "Fagus sylvatica", tags: ["european-beech"],
+      provenance: { notes: "Started from European beech." } });
     await go(host, "add_research", { notes: "Hedgerow beech", sources: ["https://example.org/beech"] });
     expect((await go(host, "set_tree_metadata", { common_name: "Hedge beech", tags: ["beech"] })).publish.missing_fields).toEqual(["author", "licence"]);
     const preview = await go(host, "get_publish_payload");
@@ -281,7 +291,9 @@ describe("MCP tools", () => {
       .toEqual({ status: "published", id: "tree-1", url: "https://telperion.test/?tree=tree-1" });
     expect(log.sent[0]).toMatchObject({ common_name: "Hedge beech", author: "ada", sources: ["https://example.org/beech", "https://example.org/more"] });
     expect((await go(host, "get_studio_state")).publish.published).toEqual({ id: "tree-1", url: "https://telperion.test/?tree=tree-1" });
-    expect(await go(fakeStudio({ offline: true }).host, "publish_to_library", { common_name: "a", author: "b", licence: "c", confirm: true }))
+    const lost = fakeStudio({ offline: true }).host;
+    await own(lost);
+    expect(await go(lost, "publish_to_library", { common_name: "a", author: "b", licence: "c", confirm: true }))
       .toEqual({ status: "offline", error: "Publishing is offline." });
   });
 
@@ -289,6 +301,7 @@ describe("MCP tools", () => {
     const { host, log } = fakeStudio();
     for (const [i, id] of ["norway-spruce", "silver-birch", "scots-pine"].entries()) {
       await go(host, "select_preset", { id });
+      await own(host);
       const reply = await go(host, "publish_to_library", { common_name: "Species " + i, author: "ada", licence: "CC0", confirm: true });
       expect(reply.status).toBe("published");
     }
@@ -306,6 +319,7 @@ describe("MCP tools", () => {
 
   it("leaves the human check to the person where Turnstile is on, and refuses incomplete dry-runs without popping the dialog", async () => {
     const { host, log } = fakeStudio({ human: true });
+    await own(host);
     expect(await go(host, "publish_to_library", { common_name: "Hedge beech" })).toMatchObject({
       status: "incomplete_draft",
       missing_fields: ["author", "licence"],
@@ -318,20 +332,16 @@ describe("MCP tools", () => {
     expect(log.sent).toEqual([]);
   });
 
-  it("refuses confirmed publish while Studio is hidden and reports WebGPU capture failures without mislabeling them offline", async () => {
-    const hidden = fakeStudio({ visible: false });
-    // Dry-run still inspects readiness when hidden.
-    expect(await go(hidden.host, "publish_to_library", { common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0" }))
-      .toMatchObject({ status: "ready_to_publish" });
-    // Confirmed publish needs the live canvas visible to capture the WebGPU thumbnail.
-    expect(await refusal(hidden.host, "publish_to_library", { confirm: true })).toBe("studio-hidden");
-
+  it("publishes from a hidden tab, and says why a tree was refused", async () => {
+    const named = { common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0", confirm: true };
+    const hidden = fakeStudio().host;
+    await own(hidden);
+    hidden.visible = () => false;
+    expect(await go(hidden, "publish_to_library", named)).toMatchObject({ status: "published" });
     const failed = fakeStudio();
-    for (const err of ["capture-unavailable", "capture-lod-frozen · Unfreeze LOD", "capture-scene-mismatch · Clear scene"]) {
-      failed.host.send = async () => { throw Error(err); };
-      expect(await refusal(failed.host, "publish_to_library", {
-        common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0", confirm: true,
-      })).toBe("publish-refused · " + err);
-    }
+    await own(failed.host);
+    failed.host.send = async () => { throw Error("Cannot encode a WebP under 60 KiB in this browser."); };
+    expect(await refusal(failed.host, "publish_to_library", named))
+      .toBe("publish-refused · Cannot encode a WebP under 60 KiB in this browser.");
   });
 });

@@ -2,18 +2,44 @@
 .library-actions button { flex:1 }
 .gd .library {
   background:#14211e;color:inherit;border:var(--rim);border-radius:20px;
-  width:min(740px,96vw);max-height:92dvh;padding:clamp(14px,3vw,26px);
+  width:min(740px,96vw);max-height:calc(100dvh - 32px);padding:clamp(14px,3vw,26px);
   overscroll-behavior:contain;font-size:16px;
 }
 .library::backdrop { background:#040e0baf;backdrop-filter:blur(6px) }
 .library .line { margin-bottom:14px;flex-wrap:wrap }
-.library :is(input,textarea) { margin:5px 0 14px }
 .gd .library textarea { display:block;width:100%;min-height:88px;resize:vertical;background:#f2fffb0d;color:inherit;font:inherit;border:var(--rim);border-radius:10px;padding:8px 10px }
 .library .tags { flex-wrap:nowrap;overflow:auto;padding-bottom:6px }
 .library .tags button { font-size:14px;border-radius:20px;color:var(--muted) }
 .library form { display:grid }
-.library form p { margin-top:0 }
-.library:has(form) { width:min(500px,96vw) }
+/* The check's own height, held while it loads again, so nothing under it jumps. */
+.library .human { min-height:65px }
+.library form > .accent { scroll-margin-bottom:26px }
+.gd .library form > .hint { margin:12px 0 }
+.gd .library .field { display:grid;margin-bottom:14px }
+.library .field label { font-weight:550 }
+.gd .library .field :is(input,select,textarea) { width:100%;margin:5px 0 0;font-size:16px }
+.gd .library select { background-color:#0f1a19;min-height:44px;color:inherit }
+.library :is([aria-invalid=true]) { border-color:#ffb38a }
+.gd .library .hint { margin:5px 0 0;color:var(--muted);font-size:14px }
+.gd .library .trouble { margin:6px 0 0;color:#ffc9a8;font-size:15px }
+.library .trouble button,.library .plain button { display:flex;margin-top:8px;padding:0 14px }
+.phone .library .plain button { min-height:44px }
+.library .plain { margin:0 0 16px;padding:10px 14px;border-radius:12px;background:#bcf08812;border:1px solid #c2ee9744;color:#dbe6e0;font-size:15px }
+.library form details { margin-bottom:12px;padding:0 14px;border:var(--rim);border-radius:12px }
+.library form summary { min-height:44px;padding:10px 0;cursor:pointer }
+.library form summary :is(span,small) { color:var(--muted);font-size:14px }
+.library form summary small { display:block;overflow-wrap:anywhere }
+.library form details p:last-child { margin-bottom:14px }
+.library .picture { display:grid;place-items:center;width:176px;height:176px;margin:0 auto 10px;border-radius:14px;overflow:hidden;background:#17221e;border:var(--rim);color:var(--muted);font-size:14px }
+.library .picture img { width:100%;height:100%;object-fit:cover }
+.library .added {
+  display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:14px;padding:12px 14px;
+  border:1px solid #c2ee9744;border-radius:14px;background:#bcf08818;
+}
+.gd .library .added p { flex:1 1 150px;margin:0 }
+.library .added span { display:block;color:var(--muted);font-size:14.5px }
+.library .added input { flex-basis:100%;margin:0 }
+.gd .library:has(form) { width:min(500px,96vw) }
 .library .shelf { display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(145px,45%),1fr));margin-bottom:16px }
 .gd .shelf button { flex-direction:column;gap:4px;white-space:normal;overflow-wrap:anywhere;min-width:0;max-width:230px }
 .shelf button :is(img,.portrait) { width:100%;height:auto;aspect-ratio:1;object-fit:contain }
@@ -24,18 +50,51 @@
 .gd .source { margin-bottom:14px;padding:10px 12px;border-radius:12px;border:1px solid #c2ee9744;background:#bcf08812;overflow-wrap:anywhere;color:var(--accent) }
 .gd .source p { margin:8px 0 0;font-size:13px }
 .gd .source a { text-decoration:underline }
-.library .find { flex-wrap:nowrap;align-items:center;gap:10px;margin-bottom:14px }
-.library .find input { margin:0;min-width:0;flex:1 }
 .library .count {
   flex:none;padding:6px 13px;border-radius:999px;border:1px solid #c2ee9744;background:#bcf08812;
   color:var(--muted);font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;
 }
+.library .yours { color:var(--accent);border-color:#c2ee9799 }
 .library .count b { color:var(--accent);font-weight:700 }
-.library .empty {
-  display:grid;gap:6px;justify-items:center;text-align:center;
-  padding:clamp(28px,8vh,64px) 16px;border:1px dashed #c2ee9744;border-radius:16px;color:var(--muted);
-}
+.gd .library .empty { display:grid;gap:4px;margin:0 0 14px;color:var(--muted) }
 .library .empty strong { color:#edf6ed;font-size:18px }
+.gd .shelf .mine { position:relative;border:2px solid var(--accent) }
+.shelf .mine em { position:absolute;top:8px;left:8px;padding:2px 10px;border-radius:20px;background:var(--accent);color:#172710;font:650 13px/1.5 system-ui,sans-serif }
+.gd .shelf .next { justify-content:center;min-height:170px;border:2px dashed #c2ee9788;background:#bcf08812 }
+.gd .shelf .next:hover { background:#bcf08822 }
+.shelf .next strong { color:var(--accent) }
+.gd:not(.phone) .shelf .next strong { font-size:22px;line-height:1.2 }
+.gd .shelf .next svg { width:34px;height:34px;color:var(--accent) }
 .shelf button { animation:arrive .18s ease-out both }
 @keyframes arrive { from { opacity:.88;transform:translateY(-4px);border-color:#c2ee97aa;background:#bcf0881f } }
 @media (prefers-reduced-motion:reduce) { .shelf button { animation:none } }
+
+/* Browsing takes the whole screen. Its head stays and only the shelf scrolls,
+   in as many columns as the width gives. */
+.gd .library.wide { width:min(3840px,100vw - 32px);max-width:none;max-height:calc(100dvh - 32px);min-height:min(620px,100dvh - 32px);padding-bottom:0;overflow:hidden }
+.library.wide[open] { display:flex;flex-direction:column }
+.library.wide > * { flex:none }
+.library .find { display:flex;align-items:center;gap:10px;margin-bottom:12px }
+.gd .library .find input { margin:0;min-width:0;flex:1 1 180px }
+.gd:not(.phone) .library .find input { max-width:440px }
+.library .tiers { display:flex;gap:8px }
+.library .count,.library .tiers + .yours { margin-left:auto }
+.library.wide .hall { flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;margin-right:-14px;padding:2px 14px 8px 2px;scrollbar-gutter:stable }
+.library.wide .shelf { grid-template-columns:repeat(auto-fill,minmax(min(172px,45%),1fr));gap:12px }
+.gd .library.wide .shelf button { max-width:none }
+.gd .library.wide .shelf button:not(.next) { justify-content:start }
+.phone .library .find { display:grid;grid-template:"find yours" auto "tiers count" auto / 1fr auto;gap:8px }
+.phone .library .find input { grid-area:find }
+.phone .library .yours { grid-area:yours }
+.phone .library .tiers { grid-area:tiers;gap:6px }
+.phone .library .tiers button { padding-inline:9px }
+.phone .library .count { grid-area:count;justify-self:end }
+@media (max-height:500px) and (min-width:600px) { .phone .library .find { display:flex } }
+.gd.phone .library.wide { width:calc(100vw - 16px) }
+.gd.phone .library { max-height:calc(100dvh - 16px) }
+.phone .library .picture { width:150px;height:150px }
+.phone .library .field { margin-bottom:10px }
+
+/* Every card's picture is drawn on this colour, and the card has it too. */
+.gd .library .shelf button:not(.next),.gd .library .shelf button:not(.next):hover { background:#17221e }
+.gd .library .shelf button:not(.next):hover { border-color:#c2ee9799 }
