@@ -359,6 +359,34 @@ async function proposal({ shadows = true, camera = "high", group = 8, edge = 1, 
   window.held = { scene, cam };
   return { api, camera, shadows, group, edge, shade, ...row, shown, prepare: M.map(m => m.prepare), tris: M.map(m => m.steps.map(S => S ? S.tris + S.wood.index.count / 3 : 0)), stepMB: M.map(m => m.steps.map(S => S ? r2((bytes(S.geometry) + bytes(S.wood)) / 1048576) : 0)), wholeMB: r2(mem / 1048576), shootMB: r2(pieces / 1048576) };
 }
+/** The bar for height, outline and cover, on the proposal's own steps at the nearest distance each is drawn. */
+async function bar({ models = ["spruce", "spruce-b", "spruce-sapling", "pine", "oak", "birch"], group = 8 }) {
+  const out = [];
+  for (const model of models) {
+    const m = await load(model), S = await steps(m), L = m.leaves, top = L.reference.min[1] + L.reference.extent[1], scene = new T.Scene(); scene.background = new T.Color(0, 0, 1);
+    const flat = new T.MeshBasicMaterial({ color: new T.Color(1, 1, 0), side: T.DoubleSide }), c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }); c.width = width; c.height = height;
+    const full = [new T.InstancedMesh(piece(L, L.steps.length - 1), flat, L.groups[0].words.length / 3), new T.Mesh(timber(m.wood[0]), flat)]; full[0].instanceMatrix.array.set(matrices(L, 0));
+    const read = async (meshes, d, yaw) => {
+      const h = new T.Group(); h.rotation.y = yaw; h.add(...meshes); for (const q of meshes) q.frustumCulled = false; scene.add(h); renderer.render(scene, eye([0, top / 2, d], [0, top / 2, 0])); await fence(); scene.remove(h); h.remove(...meshes);
+      x.drawImage(renderer.domElement, 0, 0); const n = Math.min(1400, Math.ceil(top * 1.4 * FOCAL / d)), b = x.getImageData((width - n) >> 1, (height - n) >> 1, n, n).data; let area = 0, first = n, last = 0; const l = Array(n).fill(NaN), r = Array(n).fill(NaN);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = 1 - b[4 * (j * n + i) + 2] / 255; area += a; if (a > .25) { if (j < first) first = j; last = j; if (!(l[j] <= i)) l[j] = i; if (!(r[j] >= i)) r[j] = i; } }
+      return { area, first, last, l, r };
+    };
+    for (const s of S) {
+      if (!s || !s.error) continue;
+      const d = Math.max(top * 1.2 / (height / FOCAL), s.error * FOCAL / group), H = top * FOCAL / d, mine = [new T.Mesh(s.geometry, flat), new T.Mesh(s.wood, flat)], cover = []; let head = 0, sum = 0, n = 0; const sides = [];
+      for (let y = 0; y < 8; y++) {
+        const A = await read(full, d, y * Math.PI / 4), B = await read(mine, d, y * Math.PI / 4); cover.push(B.area / A.area); if (Math.abs(A.first - B.first) > Math.abs(head)) head = A.first - B.first;
+        let e = 0, k = 0; for (let q = 0; q < 24; q++) for (const [f, g, best] of [[A.l, B.l, Math.min], [A.r, B.r, Math.max]]) {
+          const from = Math.floor(A.first + (A.last - A.first) * q / 24), to = Math.max(from + 1, Math.floor(A.first + (A.last - A.first) * (q + 1) / 24)), u = f.slice(from, to).filter(Number.isFinite), v = g.slice(from, to).filter(Number.isFinite);
+          if (!u.length) continue; e += v.length ? Math.abs(best(...u) - best(...v)) : H; k++; }
+        sides.push(e / k); sum += e; n += k;
+      }
+      out.push({ api, model, size: s.error, from: r2(d), tallPx: Math.round(H), leafTris: s.tris, woodTris: s.wood.index.count / 3, cover: r2(cover.reduce((a, b) => a + b) / 8), low: r2(Math.min(...cover)), high: r2(Math.max(...cover)), headPx: head, headPct: r2(100 * head / H), outlinePx: r2(sum / n), outlinePct: r2(100 * sum / n / H), worstSidePct: r2(100 * Math.max(...sides) / H) });
+    }
+  }
+  return out;
+}
 /** One tree at each distance: full detail, the proposal, the present groups; native pixels, cut to the tree. */
 async function look({ model = "spruce", distances = [30, 60, 100, 200], group = 8, edge = 1, pitch = .35 }) {
   const m = await load(model), S = await steps(m), L = m.leaves, last = L.steps.length - 1, top = L.reference.min[1] + L.reference.extent[1], sheet = document.createElement("canvas"), x = sheet.getContext("2d"), rows = [];
@@ -498,4 +526,4 @@ async function whole({ model = "spruce", group = 12, edge = 1, sheet = false, ru
   return out;
 }
 async function still() { if (window.sheet) { const u = window.sheet.toDataURL("image/png"); window.sheet = null; return u; } renderer.render(held.scene, held.cam); const url = renderer.domElement.toDataURL("image/png"); return url; }
-window.trial = { start, baseline, forest, proposal, look, ways, cover, whole, still }; window.ready = true;
+window.trial = { start, baseline, forest, proposal, look, bar, ways, cover, whole, still }; window.ready = true;

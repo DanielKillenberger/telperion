@@ -35,7 +35,9 @@ fn main() -> R<()> {
     let models = [("spruce", NorwaySpruce, None, 0), ("spruce-b", NorwaySpruce, Some(28.), 1), ("spruce-sapling", NorwaySpruce, Some(9.), 2),
         ("pine", ScotsPine, None, 0), ("pine-b", ScotsPine, Some(25.), 1), ("pine-sapling", ScotsPine, Some(9.), 2),
         ("seedling", NorwaySpruce, Some(4.), 3), ("birch", SilverBirch, None, 0), ("oak", OregonWhiteOak, None, 0), ("cherry", YoshinoCherry, None, 0)];
+    let only = std::env::args().nth(2);
     for (name, preset, age, more) in models {
+        if only.as_ref().is_some_and(|o| !o.split(',').any(|x| x == name)) { continue }
         let mut f = preset.parameters();
         if let Some(a) = age { f.age = a }
         f.skeleton.seed += more;
@@ -44,7 +46,7 @@ fn main() -> R<()> {
         let mut b = Bin::default();
         let leaves = foliage(&mut b, &m.foliage.instances, &m.foliage.element);
         let organ = m.organ.as_ref().filter(|o| !o.instances.leaves.is_empty()).map(|o| { println!("  flowers"); foliage(&mut b, &o.instances, &o.element) });
-        let wood: Vec<_> = [(0., 0.0015), (0.004, 0.004), (0.01, 0.01), (0.02, 0.025), (0.04, 0.05), (0.085, 0.11)].iter().filter_map(|&(r, e)| {
+        let wood: Vec<_> = [(0., 0.0015), (0.004, 0.004), (0.01, 0.01), (0.02, 0.025), (0.04, 0.05), (0.085, 0.11), (0., 0.004), (0., 0.01), (0., 0.03), (0.002, 0.03), (0.004, 0.05)].iter().filter_map(|&(r, e)| {
             let w = m.curve.coarse_prefix(r, e).ok()?.mesh;
             println!("    wood r>={r} e={e}: {} tris {} verts", w.indices.len() / 3, w.radii.len());
             Some(serde_json::json!({"minRadius": r, "error": e, "positions": b.put(&w.positions), "normals": b.put(&w.normals), "indices": b.put(&w.indices)}))
