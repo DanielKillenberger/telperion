@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { registerHooks } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { gunzipSync } from "node:zlib";
 
 registerHooks({ resolve(name, context, next) {
   try { return next(name, context); }
@@ -15,7 +16,7 @@ const { painter } = await load("scripts/mcp-seed-library.mjs");
 const { hydrate } = await load("library/hydrate.ts");
 const [plan, out] = process.argv.slice(2);
 const paint = await painter();
-for (const e of JSON.parse(readFileSync(plan, "utf8"))) {
+for (const e of JSON.parse(plan.endsWith(".gz") ? gunzipSync(readFileSync(plan)) : readFileSync(plan, "utf8"))) {
   const at = `${out}/${e.item}/card`;
   if (existsSync(at + ".jpg")) continue;
   try {

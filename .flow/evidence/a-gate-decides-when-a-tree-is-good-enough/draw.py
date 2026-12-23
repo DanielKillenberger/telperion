@@ -3,7 +3,8 @@
   python3 -I draw.py <repo> <plan.json> <out dir> [item ...]
 
 A plan is a list of items: {"item", "families": [f0, f1, f2], "seeds": [s0, s1, s2],
-"portrait_family"?}, each family a wire object (one a seed, usually the same).
+"portrait_family"?}, each family a wire object (one a seed; a single one serves all three).
+A plan may be gzipped.
 Per item it writes in <out>/<item>/:
   whole.jpg  four whole trees: seed 0 from the front and from its side, seeds 1 and 2,
              all at one scale, with a 1.75 m figure in three of them (1,528 px)
@@ -11,24 +12,38 @@ Per item it writes in <out>/<item>/:
              leaf unit alone, the foot of the trunk (1,528 px)
   card.jpg   what a visitor of the library sees first (the Studio's own portrait, 512 px)
   numbers.json  the metrics of every seed and what the family's rows say
-The graphics card is held for ten items at a time.
+On the desk the graphics card is held for ten items at a time. A machine without telperion-heavy
+(the MacBook) draws two items side by side. Without ImageMagick the stills stay in <item>/raw,
+and the same command on a machine that has it puts the sheets together.
 """
-import json, os, shlex, subprocess as sp, sys, time
+import gzip, json, os, shlex, shutil, subprocess as sp, sys, time
 from concurrent.futures import ThreadPoolExecutor
 
 repo, plan, out = sys.argv[1:4]
-plan = json.load(open(plan))
+plan = json.load(gzip.open(plan) if plan.endswith(".gz") else open(plan))
+for e in plan:
+    e["families"] = (e["families"] * 3)[:3]
 wanted = set(sys.argv[4:])
 BIN = repo + "/target/ci/examples/"
+HEAVY = ["telperion-heavy", "3", "--threads", "3", "--", "flock", "-o", "/tmp/telperion-gpu.lock"] if shutil.which("telperion-heavy") else []
 ENV = dict(os.environ, RAYON_NUM_THREADS="3")
+
+
+def drawn(raw):
+    """What the painter said about an item whose stills all exist, else None."""
+    try:
+        return json.load(open(raw + "/said.json"))
+    except FileNotFoundError:
+        return None
 
 
 def measure(folder, n, family, seed):
     lines = f"{folder}/m{n}.jsonl"
-    if os.path.exists(lines):
-        os.remove(lines)
-    sp.run([BIN + "species_measure", "--case", f"s:oregon-white-oak:ordinary:{seed}", "--family", family, "--output", lines],
-           capture_output=True, text=True, env=ENV, timeout=900)
+    if drawn(folder) is None:
+        if os.path.exists(lines):
+            os.remove(lines)
+        sp.run([BIN + "species_measure", "--case", f"s:oregon-white-oak:ordinary:{seed}", "--family", family, "--output", lines],
+               capture_output=True, text=True, env=ENV, timeout=900)
     for line in open(lines):
         found = json.loads(line).get("metrics")
         if found:
@@ -40,17 +55,24 @@ def value(m, key, part="value"):
     return (m or {}).get(key, {}).get(part)
 
 
-def stills(jobs):
-    """Draws all these stills under one hold of the graphics card. Memory is claimed
-    first and the card taken inside it, so nobody holds the card while waiting for room."""
+def stills(items):
+    """Draws the stills of all these items and returns the floret count of each. On the desk memory is
+    claimed first and the card taken inside it, so nobody holds the card while waiting for room.
+    When one still fails the items are drawn one by one, and the bad one gives None."""
+    if not HEAVY and len(items) > 1:
+        with ThreadPoolExecutor(2) as pool:
+            return [x for got in pool.map(lambda jobs: stills([jobs]), items) for x in got]
+    jobs = sum(items, [])
     script = " && ".join(" ".join(shlex.quote(a) for a in [
         BIN + "headless", "--preset", "ordinary", "--seed", str(seed), "--family", family, "--out", path,
         "--size", "760x760", "--camera", json.dumps(camera), *more]) for path, family, seed, camera, more in jobs)
-    r = sp.run(["telperion-heavy", "3", "--threads", "3", "--", "flock", "-o", "/tmp/telperion-gpu.lock", "sh", "-c", script],
-               capture_output=True, text=True, timeout=7200)
+    r = sp.run([*HEAVY, "sh", "-c", script], capture_output=True, text=True, timeout=7200)
+    if r.returncode and len(items) > 1:
+        return sum((stills([one]) for one in items), [])
     if r.returncode:
-        raise RuntimeError(r.stderr.strip()[-300:])
-    return r.stdout
+        print("FAILED", jobs[0][1], r.stderr.strip()[-300:], flush=True)
+        return [None]
+    return [int(l.split(" florets")[0].split()[-1]) for l in r.stdout.split("\n") if " florets" in l][::8]
 
 
 def prepare(e):
@@ -94,6 +116,9 @@ def finish(e, metrics, said):
 
 
 todo = [e for e in plan if (e["item"] in wanted if wanted else not os.path.exists(f"{out}/{e['item']}/numbers.json"))]
+for e in todo if wanted else []:  # named items are drawn afresh
+    if os.path.exists(f"{out}/{e['item']}/raw/said.json"):
+        os.remove(f"{out}/{e['item']}/raw/said.json")
 HOLD = 10  # items a hold of the card: about three minutes, so that others get in between
 for at in range(0, len(todo), HOLD):
     start, ready, jobs = time.time(), [], []
@@ -101,10 +126,15 @@ for at in range(0, len(todo), HOLD):
         try:
             metrics, more = prepare(e)
             ready.append((e, metrics))
-            jobs += more
+            jobs.append(more)
         except Exception as x:
             print(e["item"], "FAILED", repr(x)[:300], flush=True)
-    said = [int(l.split(" florets")[0].split()[-1]) for l in stills(jobs).split("\n") if " florets" in l]
-    for n, (e, metrics) in enumerate(ready):
-        finish(e, metrics, said[n * 8])
+    new = [n for n, (e, _) in enumerate(ready) if drawn(f"{out}/{e['item']}/raw") is None]
+    for n, said in zip(new, stills([jobs[n] for n in new]) if new else []):
+        if said is not None:
+            json.dump(said, open(f"{out}/{ready[n][0]['item']}/raw/said.json", "w"))
+    for e, metrics in ready if shutil.which("magick") else []:
+        said = drawn(f"{out}/{e['item']}/raw")
+        if said is not None:
+            finish(e, metrics, said)
     print(f"{len(ready)} items in {time.time() - start:.0f} s, waiting for the card included", flush=True)
