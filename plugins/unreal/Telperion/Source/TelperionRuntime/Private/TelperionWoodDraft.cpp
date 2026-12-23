@@ -140,15 +140,16 @@ namespace
 
     /**
      * The screen size below which `ErrorM` spans less than a pixel at 1080p and 90 degrees, even on the near
-     * side of wood `RadiusM` in radius. A longer lens sees the level from farther away, by more than it magnifies.
+     * side of wood `RadiusM` in radius that reaches `SideM` sideways. A longer lens sees the level from
+     * farther away, by more than it magnifies.
      */
-    float WoodScreenSize(float RadiusM, float ErrorM)
+    float WoodScreenSize(float RadiusM, float SideM, float ErrorM)
     {
         const float Lens = 16.0f / 9.0f;
-        return Lens * RadiusM / (RadiusM + 540.0f * Lens * ErrorM);
+        return Lens * RadiusM / (SideM + 540.0f * Lens * ErrorM);
     }
 
-    /** The core's coarser wood, every twig in each level. */
+    /** The core's coarser wood, the twig under every leaf in each level. */
     void AppendWoodLevels(
         const TelperionMesh* Mesh, const FTelperionCutFilter& Filter, bool bGrowth, TArray<FTelperionMeshLod>& Lods)
     {
@@ -157,7 +158,9 @@ namespace
         {
             Box += FVector(V.Position);
         }
-        const float RadiusM = static_cast<float>(Box.GetExtent().Size()) * TelperionCoords::CmToMeters;
+        const FVector Half = Box.GetExtent() * TelperionCoords::CmToMeters;
+        const float RadiusM = static_cast<float>(Half.Size());
+        const float SideM = static_cast<float>(FMath::Max(Half.X, Half.Y));
         const uint32 Count = FMath::Min<uint32>(telperion_mesh_wood_level_count(Mesh), MAX_STATIC_MESH_LODS - 1);
         for (uint32 l = 0u; l < Count; ++l)
         {
@@ -169,7 +172,7 @@ namespace
             FTelperionMeshLod Lod = PackWood(LevelWood(Level, bGrowth), Filter);
             if (Lod.Triangles() > 0)
             {
-                Lod.ScreenSize = WoodScreenSize(RadiusM, Level.error_m);
+                Lod.ScreenSize = WoodScreenSize(RadiusM, SideM, Level.error_m);
                 Lods.Add(MoveTemp(Lod));
             }
         }

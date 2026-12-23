@@ -578,8 +578,8 @@ TelperionStatus telperion_mesh_wood_attributes(
     const TelperionMesh* mesh,
     TelperionWoodAttributesView* out_attrs
 );
-/* A coarser level of the wood, borrowed for the mesh lifetime. It holds every twig, with fewer
- * sides and rings, and none of the bark's relief. It stands within error_m metres of the wood
+/* A coarser level of the wood, borrowed for the mesh lifetime. It holds the twig under
+ * every leaf, with fewer sides and rings, and none of the bark's relief. It stands within error_m metres of the wood
  * it is cut from, so show it from the distance where that is too small to see. */
 typedef struct TelperionWoodLevel {
     TelperionWoodView wood;

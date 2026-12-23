@@ -1,9 +1,9 @@
 //! The wood of an engine's coarser detail levels.
 //!
-//! Every level holds every run, down to the twig under a leaf: a coarser one
-//! has fewer sides and rings, never less wood. Its error says how far it stands
-//! from the wood it is cut from, so an engine shows it from the distance where
-//! that error is too small to see.
+//! Every level holds the twig under each leaf: a coarser one has fewer sides
+//! and rings, and leaves out only a twig shorter than its error. That error says
+//! how far it stands from the wood it is cut from, so an engine shows it from
+//! the distance where it is too small to see.
 
 use crate::{
     ffi_guard,
@@ -14,18 +14,18 @@ use crate::{
     relief::{finalize_wood_buffers, OwnedWoodBuffers},
     TelperionStatus,
 };
-use telperion_core::{material::MaterialParams, mesh::GrowthMetadata, surface::Curve};
+use telperion_core::{material::MaterialParams, mesh::GrowthMetadata, surface::Curve, Error};
 
 /// The levels' errors in metres, finest first.
-pub(crate) const WOOD_LEVEL_ERRORS_M: [f64; 3] = [0.01, 0.03, 0.09];
+pub(crate) const WOOD_LEVEL_ERRORS_M: [f64; 4] = [0.0035, 0.01, 0.03, 0.09];
 
 pub(crate) struct WoodLevel {
     pub error_m: f32,
     pub wood: OwnedWoodBuffers,
 }
 
-/// The levels of `curve`, each only where it saves a seventh of the one before
-/// it, the first against `finest_indices`.
+/// The levels of `curve`, each only where it can be cut to its error and saves a
+/// seventh of the one before it, the first against `finest_indices`.
 pub(crate) fn cut_wood_levels(
     curve: &Curve,
     finest_indices: usize,
@@ -37,9 +37,12 @@ pub(crate) fn cut_wood_levels(
     let mut levels = Vec::new();
     let mut finer = finest_indices;
     for error in WOOD_LEVEL_ERRORS_M {
-        let cut = curve
-            .coarse_prefix(0.0, error)
-            .map_err(|e| (TelperionStatus::ErrInternal, format!("wood level: {e}")))?;
+        let cut = match curve.wood_level(error) {
+            Ok(cut) => cut,
+            // Wood with more folds than a ring has sides for: finer wood is drawn from farther instead.
+            Err(Error::InvalidInput(_)) => continue,
+            Err(e) => return Err((TelperionStatus::ErrInternal, format!("wood level: {e}"))),
+        };
         if cut.mesh.indices.is_empty() || cut.mesh.indices.len() * 100 >= finer * 85 {
             continue;
         }
