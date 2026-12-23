@@ -103,7 +103,6 @@ impl ForestRenderer {
                         pass,
                         detail,
                         table_group,
-                        &self.atlas.cutout,
                         verts,
                         indices,
                         args,
@@ -123,15 +122,8 @@ impl ForestRenderer {
                         .page(p as u32)
                         .and_then(|pg| pg.indices_buffer()),
                 ) {
-                    self.batch.draw_shadow_wood(
-                        pass,
-                        light,
-                        table_group,
-                        &self.atlas.cutout,
-                        verts,
-                        indices,
-                        pack,
-                    );
+                    self.batch
+                        .draw_shadow_wood(pass, light, table_group, verts, indices, pack);
                 }
             }
             for (&(bucket_id, page_key), slot) in &state.foliage_packs {

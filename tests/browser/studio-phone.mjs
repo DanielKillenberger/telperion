@@ -186,7 +186,7 @@ try {
       }
     }
     await page.locator('.tabs').getByRole('button', { name: 'Trees', exact: true }).tap();
-    for (const name of ['Browse Library', 'Publish to Library']) {
+    for (const name of ['Browse Library', 'Add to library']) {
       await tap(name);
       await look(name.split(' ')[0].toLowerCase());
       await page.locator('dialog[open]').getByRole('button', { name: 'Close', exact: true }).tap();

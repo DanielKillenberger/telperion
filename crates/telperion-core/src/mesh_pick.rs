@@ -139,6 +139,9 @@ struct Piece {
 /// The summer wood as it is drawn, piece by piece.
 pub(super) struct Wood {
     pieces: Vec<Piece>,
+    /// Where each segment is drawn before the tree's scale and bias, which
+    /// is where a cut tests it.
+    held: Vec<Option<pipeline::grow::SegSpan>>,
 }
 
 fn world(g: [f64; 3]) -> [f64; 3] {
@@ -152,7 +155,7 @@ impl Wood {
         family.age = f64::from(committed);
         let input = pipeline::GrowInput::of(&family)?;
         let pose = session.inner.try_sag()?;
-        let (tree, owners) = pipeline::grow::tree_with_owners(
+        let (tree, owners, held) = pipeline::grow::tree_with_owners(
             session.inner.arena(),
             session.inner.last_light(),
             &pose,
@@ -181,7 +184,13 @@ impl Wood {
             }
             k += steps;
         }
-        Ok(Self { pieces })
+        Ok(Self { pieces, held })
+    }
+
+    /// The ends of segment `i` where a cut tests it.
+    fn chord(&self, i: usize) -> ([f64; 3], [f64; 3]) {
+        let span = self.held[i].expect("a drawn piece has its segment's span");
+        (span.p0, span.p1)
     }
 }
 
@@ -220,18 +229,16 @@ impl GrowthSession {
         if self.wood.is_none() {
             self.wood = Some(Wood::of(self)?);
         }
-        let pose = self.inner.try_sag()?;
         let segs = &self.inner.arena().segs;
-        let pieces = self
-            .wood
-            .as_ref()
-            .expect("made above")
+        let wood = self.wood.as_ref().expect("made above");
+        let pieces = wood
             .pieces
             .iter()
             .map(|piece| {
                 let idx = piece.segment as usize;
                 let held = &segs[idx];
                 let (base, tip) = (held.base_v3(), held.tip_v3());
+                let (pose_base, pose_tip) = wood.chord(idx);
                 WoodPickPiece {
                     a: [piece.a.x, piece.a.y, piece.a.z],
                     b: [piece.b.x, piece.b.y, piece.b.z],
@@ -239,8 +246,8 @@ impl GrowthSession {
                     segment: piece.segment,
                     from: piece.from,
                     to: piece.to,
-                    pose_base: pose.bases[idx],
-                    pose_tip: pose.tips[idx],
+                    pose_base,
+                    pose_tip,
                     rest_axis: rest_axis(base, tip),
                     structural_radius: (held.section / std::f64::consts::PI).sqrt(),
                 }
@@ -269,7 +276,8 @@ impl GrowthSession {
         if self.wood.is_none() {
             self.wood = Some(Wood::of(self)?);
         }
-        let pieces = &self.wood.as_ref().expect("made above").pieces;
+        let wood = self.wood.as_ref().expect("made above");
+        let pieces = &wood.pieces;
         let mut best: Option<(f64, f64, &Piece)> = None;
         for piece in pieces {
             let (t, s, gap) = nearest(o, d, piece.a, piece.b);
@@ -284,11 +292,7 @@ impl GrowthSession {
         let fraction = piece.from + (piece.to - piece.from) * s;
         let held = &self.inner.arena().segs[piece.segment as usize];
         let (base, tip) = (held.base_v3(), held.tip_v3());
-        let pose = self.inner.try_sag()?;
-        let (from, to) = (
-            pose.bases[piece.segment as usize],
-            pose.tips[piece.segment as usize],
-        );
+        let (from, to) = wood.chord(piece.segment as usize);
         let at: [f64; 3] = std::array::from_fn(|k| from[k] + (to[k] - from[k]) * fraction);
         let run: [f64; 3] = std::array::from_fn(|k| to[k] - from[k]);
         let length = run.iter().map(|c| c * c).sum::<f64>().sqrt();

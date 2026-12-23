@@ -215,7 +215,6 @@ impl Shadow {
         form: [f32; 2],
         pose: [f32; 2],
         phenology: [f32; 4],
-        bark_disp: [[f32; 4]; 3],
     ) {
         write_light(
             gpu,
@@ -232,7 +231,6 @@ impl Shadow {
             form,
             pose,
             phenology,
-            bark_disp,
         );
     }
 
@@ -352,10 +350,10 @@ impl Shadow {
 mod kernel_test;
 
 /// Floats in the light block: the sun's 52 (including phenology), then how many twig slots can
-/// hold an impulse, the eight slots themselves, and 12 floats for close-up bark relief agreement.
-const LIGHT_FLOATS: usize = 52 + 4 + 96 + 12;
+/// hold an impulse and the eight slots themselves.
+const LIGHT_FLOATS: usize = 52 + 4 + 96;
 
-/// Packs the 656-byte light uniform block read by `shadow.wgsl`.
+/// Packs the 608-byte light uniform block read by `shadow.wgsl`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn light_uniform(
     light: &Light,
@@ -370,7 +368,6 @@ pub(crate) fn light_uniform(
     form: [f32; 2],
     pose: [f32; 2],
     phenology: [f32; 4],
-    bark_disp: [[f32; 4]; 3],
 ) -> [f32; LIGHT_FLOATS] {
     let mut uniform = [0.0f32; LIGHT_FLOATS];
     uniform[..16].copy_from_slice(&light.view_projection);
@@ -399,14 +396,11 @@ pub(crate) fn light_uniform(
     uniform[48..52].copy_from_slice(&phenology);
     uniform[52] = twig_slots.count as f32;
     uniform[53..55].copy_from_slice(&form);
-    uniform[56..152].copy_from_slice(bytemuck::cast_slice(&twig_slots.slots));
-    uniform[152..156].copy_from_slice(&bark_disp[0]);
-    uniform[156..160].copy_from_slice(&bark_disp[1]);
-    uniform[160..164].copy_from_slice(&bark_disp[2]);
+    uniform[56..].copy_from_slice(bytemuck::cast_slice(&twig_slots.slots));
     uniform
 }
 
-/// Writes the 656-byte light uniform block into `buffer`.
+/// Writes the 608-byte light uniform block into `buffer`.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn write_light(
     gpu: &Gpu,
@@ -423,7 +417,6 @@ pub(crate) fn write_light(
     form: [f32; 2],
     pose: [f32; 2],
     phenology: [f32; 4],
-    bark_disp: [[f32; 4]; 3],
 ) {
     let uniform = light_uniform(
         light,
@@ -438,7 +431,6 @@ pub(crate) fn write_light(
         form,
         pose,
         phenology,
-        bark_disp,
     );
     gpu.queue
         .write_buffer(buffer, 0, bytemuck::cast_slice(&uniform));

@@ -237,7 +237,22 @@ mod tests {
             let (mut put, mut set) = (Family::default(), Family::default());
             e.put(&mut put, 3.0);
             e.set(&mut set).put(3.0);
-            assert_eq!(format!("{put:?}"), format!("{set:?}"), "{}", e.path());
+            if format!("{put:?}") != format!("{set:?}") {
+                let diffs: Vec<String> = entries()
+                    .filter_map(|row| {
+                        let (a, b) = (row.get(&put).number(), row.get(&set).number());
+                        (a.map(f64::to_bits) != b.map(f64::to_bits))
+                            .then(|| format!("{}: put={a:?}, set={b:?}", row.path()))
+                    })
+                    .take(10)
+                    .collect();
+                let detail = if diffs.is_empty() {
+                    "non-catalogue fields differ".to_owned()
+                } else {
+                    diffs.join("\n  ")
+                };
+                panic!("{}:\n  {detail}", e.path());
+            }
         }
     }
 }

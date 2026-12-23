@@ -31,11 +31,12 @@ pub use mesh::{
     telperion_mesh_organ_opening_draws, telperion_mesh_procedural_pbr, telperion_mesh_wood,
     telperion_mesh_wood_attributes, telperion_mesh_wood_coarse,
     telperion_mesh_wood_coarse_attributes, telperion_mesh_wood_coarse_growth,
-    telperion_mesh_wood_contacts, telperion_mesh_wood_growth, TelperionCapsule,
-    TelperionColliderView, TelperionElementLod, TelperionElementLodView, TelperionElementView,
-    TelperionFoliageAttributesView, TelperionFoliageGrowthView, TelperionFoliageInstance,
-    TelperionFoliageView, TelperionMaterialInfo, TelperionMesh, TelperionProceduralPbrInfo,
-    TelperionWoodAttributesView, TelperionWoodGrowthView, TelperionWoodView,
+    telperion_mesh_wood_contacts, telperion_mesh_wood_growth, telperion_mesh_wood_relief_shares,
+    TelperionCapsule, TelperionColliderView, TelperionElementLod, TelperionElementLodView,
+    TelperionElementView, TelperionFoliageAttributesView, TelperionFoliageGrowthView,
+    TelperionFoliageInstance, TelperionFoliageView, TelperionMaterialInfo, TelperionMesh,
+    TelperionProceduralPbrInfo, TelperionWoodAttributesView, TelperionWoodGrowthView,
+    TelperionWoodView,
 };
 pub use params::{
     telperion_param_count, telperion_params_blend, telperion_params_default,
@@ -168,6 +169,8 @@ pub extern "C" fn telperion_last_error() -> *const c_char {
     LAST_ERROR.with(|slot| slot.borrow().as_ptr())
 }
 
+#[cfg(test)]
+mod cut_tests;
 #[cfg(test)]
 mod season_tests;
 #[cfg(test)]

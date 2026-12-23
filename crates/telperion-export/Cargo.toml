@@ -7,4 +7,6 @@ description = "glTF 2.0 binary (.glb) export of a grown Telperion tree: wood, fo
 
 [dependencies]
 telperion-core = { path = "../telperion-core" }
+telperion-materials = { path = "../telperion-materials" }
+png = "0.18"
 serde_json = "1"

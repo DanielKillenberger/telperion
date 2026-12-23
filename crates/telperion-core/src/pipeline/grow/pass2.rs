@@ -568,6 +568,7 @@ pub fn run_pass2b_turnover(
             is_stem_apex,
             mc,
         );
+        n_cap_by_seg[i] = arena.trimmed_shoots(i, n_cap_by_seg[i]);
         let protection = if i == 0 {
             traits.basitony * traits.basal_stool_spread
         } else {

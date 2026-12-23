@@ -1,0 +1,399 @@
+//! What a cut's record of the twigs it met does to the twigs that stand, at
+//! once and over the years after it.
+use super::arena::{compute_arena_stocks, Arena};
+use super::convert::{tree_from_parts, tree_with_owners, SeasonPose};
+use super::cut_twig_tests::{depth, TREES};
+use super::environment_tests::{above, height};
+use super::rng::key_mix;
+use super::trim::Trim;
+use super::{GrowthSession, ModelConstants, Solid};
+use crate::math::Vec3;
+use crate::pipeline::GrowInput;
+use crate::presets::{Family, Preset};
+use crate::tree::{NodeIdentity, NodeKind, Tree};
+use std::collections::{HashMap, HashSet};
+
+/// `TAG_TWIG` (`twigs.rs`): a limb's `tw`th twig is keyed by it.
+const TWIG: u64 = 0x5457_4947;
+
+struct Grown {
+    family: Family,
+    session: GrowthSession,
+}
+
+fn grown((preset, age): (Preset, f64)) -> Grown {
+    let family = preset.parameters();
+    let traits = family.traits.to_traits();
+    let seed = u64::from(family.skeleton.seed);
+    let mut session = GrowthSession::begin(traits, ModelConstants::default(), seed);
+    session.grow_to(age as u32);
+    Grown { family, session }
+}
+
+impl Grown {
+    fn cut(&mut self, region: &Solid) -> super::CutOutcome {
+        self.session.cut(region, &self.family.canopy).unwrap()
+    }
+
+    /// The summer tree `arena` is drawn as, in this session's pose and light.
+    fn drawn(&self, arena: &Arena) -> Tree {
+        self.drawn_down_to(arena, 0.)
+    }
+
+    /// `drawn`, with twigs thinner than `least` as straight chords.
+    fn drawn_down_to(&self, arena: &Arena, least: f64) -> Tree {
+        let s = &self.session;
+        let pose = s.try_sag().unwrap();
+        let mut input = GrowInput::of(&self.family).unwrap();
+        input.min_wood_radius = least;
+        let season = SeasonPose::summer();
+        let age = s.committed();
+        tree_from_parts(
+            arena,
+            s.last_light(),
+            &pose,
+            age,
+            s.traits(),
+            &input,
+            season,
+        )
+        .unwrap()
+    }
+}
+
+/// Each drawn twig node by its identity.
+fn twigs(tree: &Tree) -> HashMap<NodeIdentity, usize> {
+    let nodes = tree.nodes.iter().enumerate();
+    let twig = nodes.filter(|(_, n)| n.kind == NodeKind::Twig);
+    twig.map(|(i, n)| (n.identity, i)).collect()
+}
+
+/// `after` with no record of the cut, and every limb it trimmed given back
+/// the shoots it had in `before`; those the cut shortened too, by their share.
+fn untrimmed(before: &Arena, after: &Arena) -> Arena {
+    let old = before.segs.iter().enumerate();
+    let old: HashMap<u64, usize> = old.map(|(i, s)| (s.key, i)).collect();
+    let mut whole = after.clone();
+    whole.cohorts.clear();
+    for (i, s) in after.segs.iter().enumerate() {
+        let (share, was) = (after.trim_share(i), old[&s.key]);
+        let mut all = after.seg_cohorts(i).to_vec();
+        if share < 1. && s.length == before.segs[was].length {
+            all = before.seg_cohorts(was).to_vec();
+        } else if share > 0. && share < 1. {
+            let shoots = f64::from(after.seg_shoots(i));
+            all[0].shoot_count += ((shoots / share).round() - shoots) as u32;
+            all[0].leaf_area += after.seg_leaf_area(i) * (1. / share - 1.);
+        }
+        whole.segs[i].cohort_start = whole.cohorts.len() as u32;
+        whole.segs[i].cohort_len = all.len() as u16;
+        whole.cohorts.extend(all);
+    }
+    whole.trims.clear();
+    whole.twig_ends.clear();
+    whole
+}
+
+#[test]
+fn a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole() {
+    for tree in TREES {
+        let mut cut = grown(tree);
+        let before = cut.session.arena().clone();
+        cut.cut(&above(0.6 * height(&cut.session)));
+        let after = cut.session.arena();
+        let ends = after.twig_ends.iter().filter(|e| e.length > 0.);
+        // A limb that lost all its leaf keeps no stub that shows: the cut met
+        // its twigs inside its own wood.
+        for e in ends.clone() {
+            let limb = &after.segs[e.seg as usize];
+            let radius = (limb.section / std::f64::consts::PI).sqrt();
+            assert!(after.trim_share(e.seg as usize) > 0. || f64::from(e.length) < 2.1 * radius);
+        }
+        let (left, whole) = (cut.drawn(after), cut.drawn(&untrimmed(&before, after)));
+        let stood = twigs(&whole);
+        let bearing: HashSet<u32> = left.nodes.iter().filter_map(|n| n.parent).collect();
+        let (mut same, mut faces, mut wider) = (0, 0, 0f64);
+        for (i, n) in left.nodes.iter().enumerate() {
+            if n.kind != NodeKind::Twig {
+                continue;
+            }
+            let was = &whole.nodes[stood[&n.identity]];
+            let off = (n.position - was.position).length();
+            if off < 1e-6 {
+                same += usize::from(off == 0.);
+                wider = wider.max((n.radius - was.radius).abs() / was.radius);
+                continue;
+            }
+            // Only a cut face stands elsewhere: part-way to where the node was.
+            let from = whole.nodes[was.parent.unwrap() as usize].position;
+            let way = was.position - from;
+            let on = n.position - from;
+            let aside = (on - way * (on.dot(way) / way.dot(way))).length();
+            assert!(
+                n.cut && !bearing.contains(&(i as u32)) && aside < 1e-6,
+                "{off} {aside}"
+            );
+            faces += 1;
+        }
+        let (count, all) = (ends.count(), stood.len());
+        println!("{:?}: {all} nodes whole, {same} to the byte, {faces} faces of {count}, radius {wider:.1e}", tree.0);
+        assert!(faces > 0 && faces <= count && wider < 1e-5);
+    }
+}
+
+/// Every primary twig drawn, by its limb's key and its number: the share of
+/// the limb's drawn length it leaves at, its way out and its length.
+type Seats = HashMap<(u64, u64), (f64, Vec3, f64)>;
+
+fn seats(g: &Grown) -> Seats {
+    let (s, arena) = (&g.session, g.session.arena());
+    let pose = s.try_sag().unwrap();
+    let input = GrowInput::of(&g.family).unwrap();
+    let (tree, _, spans) = tree_with_owners(
+        arena,
+        s.last_light(),
+        &pose,
+        s.committed(),
+        s.traits(),
+        &input,
+    )
+    .unwrap();
+    let first = twigs(&tree);
+    let mut out = HashMap::new();
+    for (i, limb) in arena.segs.iter().enumerate() {
+        let Some(span) = &spans[i] else { continue };
+        let yup = |p: [f64; 3]| Vec3::new(p[0], p[2], -p[1]);
+        let (foot, way) = (yup(span.p0), yup(span.p1) - yup(span.p0));
+        for tw in 0..64 {
+            let run = key_mix(limb.key, TWIG, tw, 0);
+            let id = NodeIdentity::lineage(key_mix(run, 1, 0x7477, 0));
+            let Some(&n) = first.get(&id) else { continue };
+            let mut at = tree.nodes[tree.nodes[n].parent.unwrap() as usize].position;
+            let along = (at - foot).dot(way) / way.dot(way);
+            let out_way = (tree.nodes[n].position - at).normalized();
+            let branch = tree.nodes[n].branch;
+            let mut length = 0.;
+            for node in tree.nodes[n..].iter().take_while(|m| m.branch == branch) {
+                length += (node.position - at).length();
+                at = node.position;
+            }
+            out.insert((limb.key, tw), (along, out_way, length));
+        }
+    }
+    out
+}
+
+fn quantiles(mut v: Vec<f64>) -> [f64; 3] {
+    v.sort_by(f64::total_cmp);
+    [0.5, 0.9, 1.].map(|q| v[(q * (v.len() - 1) as f64) as usize])
+}
+
+/// How far the twigs of `ids` slid along their limbs and turned since `was`.
+fn drift(was: &Seats, now: &Seats, ids: &HashMap<(u64, u64), f64>) -> (usize, [f64; 3], [f64; 3]) {
+    let both = ids
+        .keys()
+        .filter_map(|id| Some((was.get(id)?, now.get(id)?)));
+    let (slid, turned): (Vec<f64>, Vec<f64>) = both
+        .map(|(a, b)| {
+            (
+                (a.0 - b.0).abs(),
+                a.1.dot(b.1).clamp(-1., 1.).acos().to_degrees(),
+            )
+        })
+        .unzip();
+    (slid.len(), quantiles(slid), quantiles(turned))
+}
+
+#[test]
+fn a_cut_twig_stays_the_same_stub_for_ten_years() {
+    for tree in TREES {
+        let (mut cut, mut control) = (grown(tree), grown(tree));
+        cut.cut(&above(0.6 * height(&cut.session)));
+        let (first, whole) = (seats(&cut), seats(&control));
+        let arena = cut.session.arena();
+        let mut ends = HashMap::new();
+        for e in &arena.twig_ends {
+            let key = arena.segs[e.seg as usize].key;
+            let tw = (0..64).find(|&tw| key_mix(key, TWIG, tw, 0) == e.run);
+            if let Some(tw) = tw {
+                ends.insert((key, tw), f64::from(e.length));
+            }
+        }
+        let all: HashMap<(u64, u64), f64> = whole.keys().map(|&id| (id, 0.)).collect();
+        for year in 0..=10u32 {
+            cut.session.grow_to(tree.1 as u32 + year);
+            control.session.grow_to(tree.1 as u32 + year);
+            let (now, uncut) = (seats(&cut), seats(&control));
+            for (id, end) in &ends {
+                let length = now.get(id).map_or(0., |n| n.2);
+                assert!(length < end + 1e-6, "{length} {end}");
+            }
+            // The same twig, on the side it left on, within what growth turns
+            // any twig by; it may slide to a station a sprout adds.
+            let (kept, slid, turned) = drift(&first, &now, &ends);
+            let (_, _, free) = drift(&whole, &uncut, &all);
+            println!("{:?} +{year}: {kept} stubs, slid {slid:.2?}, turned {turned:.1?}, uncut {free:.1?}", tree.0);
+            assert!(kept > 0 && slid[0] < 1e-3 && turned[2] < 30.);
+        }
+    }
+}
+
+/// Leaf drawn, in squared scales of one leaf, to a square metre of leaf grown.
+fn cover(tree: (Preset, f64), at: f64, region: Option<&Solid>) -> (f64, f64) {
+    let mut family = tree.0.parameters();
+    family.age = at;
+    let mut drawn = crate::mesh::GrowthSession::begin(family).unwrap();
+    let mut inner = grown(tree);
+    drawn.grow_to(tree.1).unwrap();
+    if let Some(region) = region {
+        assert_eq!(drawn.cut(region), Ok(inner.cut(region)));
+    }
+    drawn.grow_to(at).unwrap();
+    inner.session.grow_to(at as u32);
+    let leaves = drawn.drawn_growth(at).unwrap().foliage.instances;
+    let scales = leaves
+        .leaves
+        .iter()
+        .map(|&l| leaves.reference.scale(l).powi(2));
+    let grown: f64 = inner
+        .session
+        .arena()
+        .cohorts
+        .iter()
+        .map(|c| c.leaf_area)
+        .sum();
+    (scales.sum::<f64>() / grown, grown)
+}
+
+/// The leaf drawn grows with the shoots kept. A shoot is not divided, so a
+/// limb left one short leafy stub keeps a shoot whose leaves do not all fit
+/// it: 6% of the leaf at most here, and none that shows ten years on. Kept
+/// needles are not drawn by their area, cut or whole, so no spruce stands here.
+#[test]
+fn a_cut_tree_is_drawn_with_the_leaf_it_grew() {
+    for tree in &TREES[..2] {
+        for (years, least) in [(0., 0.93), (10., 0.99)] {
+            let (whole, _) = cover(*tree, tree.1 + years, None);
+            for share in [0.6, 0.8] {
+                let region = above(share * height(&grown(*tree).session));
+                let (cut, leaf) = cover(*tree, tree.1 + years, Some(&region));
+                let part = cut / whole;
+                println!("{:?} {share} +{years}: {part:.3} of {leaf:.1} m2", tree.0);
+                assert!((least..1.01).contains(&part));
+            }
+        }
+    }
+}
+
+/// A limb is wounded by the share of its foliage a cut took. One that lost it
+/// all dies back, but where a bud it woke carries it on.
+#[test]
+fn a_stripped_limb_dies_back_or_sprouts() {
+    for tree in &TREES[..2] {
+        let mut cut = grown(*tree);
+        cut.cut(&above(0.8 * height(&cut.session)));
+        let arena = cut.session.arena();
+        let limb = |t: &Trim| (&arena.segs[t.seg as usize], t.share);
+        let thinned = arena
+            .trims
+            .iter()
+            .map(limb)
+            .filter(|(_, share)| *share > 0.);
+        assert!(thinned.clone().all(|(s, _)| s.wound > 0));
+        let mild = thinned.filter(|(s, share)| s.wound < 128 && *share > 0.5);
+        assert!(mild.count() > 0);
+        let stripped = arena
+            .trims
+            .iter()
+            .map(limb)
+            .filter(|(_, share)| *share == 0.);
+        let stripped: HashSet<u64> = stripped.map(|(s, _)| s.key).collect();
+        assert!(!stripped.is_empty());
+        cut.session.grow_to(tree.1 as u32 + 10);
+        let segs = &cut.session.arena().segs;
+        let bears: HashSet<u32> = segs
+            .iter()
+            .filter(|s| s.alive())
+            .map(|s| s.parent)
+            .collect();
+        let left = (0..segs.len()).filter(|&i| segs[i].alive() && stripped.contains(&segs[i].key));
+        let left: Vec<usize> = left.collect();
+        println!(
+            "{:?}: {} of {} stripped limbs live",
+            tree.0,
+            left.len(),
+            stripped.len()
+        );
+        assert!(left.len() < stripped.len() && left.iter().all(|&i| bears.contains(&(i as u32))));
+    }
+}
+
+#[test]
+fn a_cut_through_twigs_alone_is_told_by_its_carbon() {
+    let mut cut = grown(TREES[0]);
+    let region = above(height(&cut.session) + 0.05);
+    let stocks = |g: &Grown| compute_arena_stocks(g.session.arena(), g.session.traits()).total;
+    let before = stocks(&cut);
+    let out = cut.cut(&region);
+    assert_eq!((out.severed, out.removed_segments), (0, 0));
+    let gone = before - stocks(&cut);
+    assert!(out.removed_carbon > 0. && (out.removed_carbon - gone).abs() < 1e-9 * before);
+    assert!(out.removed_reserve > 0.);
+    assert_eq!(cut.cut(&region), super::CutOutcome::default());
+}
+
+#[test]
+fn a_twig_drawn_as_a_straight_chord_ends_at_the_cut_too() {
+    for tree in TREES {
+        let whole = grown(tree);
+        let high = height(&whole.session);
+        let block = Solid::cuboid([0.; 3], 0., [0.4, 0.7 * high, 0.], [0.4; 3], 0.6);
+        let mut regions = [0.3, 0.45, 0.6, 0.8]
+            .map(|share| above(share * high))
+            .to_vec();
+        regions.push(block);
+        for (k, region) in regions.iter().enumerate() {
+            let mut cut = grown(tree);
+            cut.cut(region);
+            let left = cut.drawn_down_to(cut.session.arena(), 0.014);
+            let deep = left
+                .nodes
+                .iter()
+                .map(|n| depth(region, n.position) - n.radius);
+            let deep = deep.fold(f64::MIN, f64::max);
+            println!("{:?} cut {k}: {deep:.4} m", tree.0);
+            assert!(deep < 1e-3, "{:?} cut {k}: {deep} m inside", tree.0);
+        }
+    }
+}
+
+#[test]
+fn a_thin_slab_cuts_the_twigs_it_crosses_and_their_carbon_tells_it() {
+    let whole = grown(TREES[0]);
+    let tree = whole.drawn(whole.session.arena());
+    let bearing: HashSet<u32> = tree.nodes.iter().filter_map(|n| n.parent).collect();
+    let tips = (0..tree.nodes.len())
+        .filter(|&i| tree.nodes[i].kind == NodeKind::Twig && !bearing.contains(&(i as u32)));
+    // The highest twig, met on its last piece, a bend's end, and at its joint.
+    let high = |i: usize| tree.nodes[i].position.y;
+    let tip = tips.max_by(|&a, &b| high(a).total_cmp(&high(b))).unwrap();
+    let from = tree.nodes[tip].parent.unwrap() as usize;
+    let (from, end) = (&tree.nodes[from], &tree.nodes[tip]);
+    for share in [0., 0.5, 0.9] {
+        let at = from.position + (end.position - from.position) * share;
+        let mut cut = grown(TREES[0]);
+        let half = [0.02, 2.5e-5, 0.02];
+        let out = cut.cut(&Solid::cuboid([0.; 3], 0., [at.x, at.y, at.z], half, 0.));
+        assert_eq!((out.severed, out.removed_segments), (0, 0));
+        assert!(out.removed_carbon > 0., "nothing at {share}");
+        let left = cut.drawn(cut.session.arena());
+        let name = if share > 0. {
+            end.identity
+        } else {
+            from.identity
+        };
+        let face = left.nodes.iter().find(|n| n.identity == name).unwrap();
+        assert!((face.position - at).length() < 1e-3 && face.cut);
+        assert!(share > 0. || left.nodes.iter().all(|n| n.identity != end.identity));
+    }
+}

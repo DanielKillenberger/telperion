@@ -216,3 +216,28 @@ main.gd.pair .pair-bar .pair-names {
     gap: 8px;
   }
 }
+
+/* The bar's room goes to the tree's name first: the open panel already says
+   which tab it shows. */
+@media (min-width: 961px) and (max-width: 1500px) {
+  .gd header h1 > span,
+  .gd header > nav button[aria-controls=drawer] > span,
+  .gd header .breadcrumbs li:has(.crumb-species) + li {
+    display: none;
+  }
+  .gd header > nav {
+    gap: 9px;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1190px) {
+  .gd header .breadcrumbs li:first-child,
+  .gd header .breadcrumbs li:nth-child(2) > .crumb-sep,
+  .gd header .summary-age,
+  .gd header > nav .export-open > span {
+    display: none;
+  }
+  .gd header > nav .share-link {
+    min-width: 0;
+  }
+}

@@ -17,6 +17,7 @@ pub(super) fn fork(r: f64, degrees: f64) -> Curve {
         parent: if trunk { u32::MAX } else { 0 },
         section: None,
         aerial: false,
+        cut: false,
         root: false,
     };
     let (sin, cos) = degrees.to_radians().sin_cos();
@@ -181,6 +182,43 @@ fn parent_chart_roundtrip_across_the_turn() {
         }
     }
     assert!(circle.0 > 5.99 && circle.1.abs() < 1e-6);
+}
+
+/// On a flare the bearer's bark fans towards its roots. The skirt reads the
+/// bearer's bark where the bearer draws it, or the two reliefs disagree and
+/// the join tears.
+#[test]
+fn a_skirt_on_a_flare_reads_the_bark_the_bearer_draws_there() {
+    let mut c = fork(0.12, 90.);
+    c.collars = vec![crate::pipeline::surface::buttress::TrunkCollar {
+        dir_x: 0.98,
+        dir_z: 0.199,
+        sharpness: 30.,
+        amplitude: 0.3,
+        rise: 12.,
+    }];
+    c.bark_relief = [0.9, 0.9, 0., 0., 0., 0., 0.032];
+    c.fillets.clear();
+    c.prepare_fillets(0..2);
+    let f = &c.fillets[0];
+    let [cap, reference] = [f.header[3], f.header[6]].map(f64::from);
+    let mut fanned = 0f64;
+    for m in f.meridians.iter().filter(|m| m[1] > 0.) {
+        let code = m[15].to_bits() - 0x0080_0000;
+        let s = ((code >> 11) & 1023) as f64 - 512.;
+        let along = cap + reference * s / (512. - s.abs());
+        let stored = (code & 2047) as f64 * TAU / 2048.;
+        let azimuth = f64::from(m[2]).atan2(f64::from(m[4]));
+        let point = CurvePoint {
+            centre: Vec3::Y * along,
+            along,
+            ..c.points[0]
+        };
+        let (drawn, _) = c.bark_chart(&point, azimuth, true, false);
+        assert!((stored - drawn).cos() > 0.99998, "{stored} against {drawn}");
+        fanned = fanned.max((drawn - azimuth).abs());
+    }
+    assert!(fanned > 0.05, "the flare turns the bark, {fanned}");
 }
 
 #[test]

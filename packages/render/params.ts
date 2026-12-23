@@ -19,6 +19,8 @@ export interface GrowerParams {
     name: string; author: string; licence: string;
     provenance: { notes: string; sources: string[]; citations: Record<string, string> };
   };
+  /** What a blend taken into the editor was mixed from, in words. Never sent. */
+  blend?: string;
   /** The family under the generator's own names: every catalogue row. */
   family: Family;
   /** uint32. Varies the detail; it does not gamble on the outcome. */

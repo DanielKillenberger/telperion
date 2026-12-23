@@ -203,13 +203,13 @@ export interface Family {
     serrationDepth: number;
     /** Teeth along one margin, dormant at zero. */
     serrationCount: number;
-    /** Flat blade at 0, four-sided shaft at 1. */
+    /** Flat blade at 0, four-sided shaft at 1, or its open lower half on a blade of two columns. */
     sectionRoundness: number;
     /** Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap). */
     scaleAppress: number;
     /** Sections along the blade. More sections smooth the carrier's curvature and increase the number of triangles per leaf. */
     axialSegments: number;
-    /** How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf. */
+    /** How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf. On a round needle two columns draw an open half shaft, its two sides and the keel below them; four or more close it all the way round. */
     crossSegments: number;
     /** A flat two-triangle card in place of the modelled blade: no outline, no cup or curl, no sections and no connector. */
     card: boolean;
@@ -293,6 +293,20 @@ export interface Family {
     bloomEyeBlue: number;
     /** How far up each petal from its base the eye reaches, as a share of the petal's length. Zero is no eye: the petal and its stamens are the petal's colour. */
     bloomEyeShare: number;
+    /** The colour of a flower's stalk, and of the stalk several flowers share, a linear reflectance per channel on the petals' scale. A fruit hangs from the same stalk, so it keeps the colour. */
+    stalkRed: number;
+    /** The green channel of `stalk_red`. */
+    stalkGreen: number;
+    /** The blue channel of `stalk_red`. */
+    stalkBlue: number;
+    /** The colour of the cup a stalk widens to under its flower, the calyx, a linear reflectance per channel as `stalk_red` is. */
+    cupRed: number;
+    /** The green channel of `cup_red`. */
+    cupGreen: number;
+    /** The blue channel of `cup_red`. */
+    cupBlue: number;
+    /** How far a flower's stalk and its cup have turned from young wood's colour (`shoot_red`) to their own. At zero both are the shoot's. */
+    stalkShare: number;
     /** Individual differences in blade expansion and folding during growth. */
     leafFormVariation: number;
     /** Pigment variation with leaf maturation and exposure to open sky. */
@@ -1089,10 +1103,10 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/element/palmate", label: "palmate", kind: "real", optional: false, meaning: "Radiation from an axial blade to seven pointed rays from the petiole.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`card` or needle", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.1 } },
   { path: "/element/serrationDepth", label: "serration depth", kind: "real", optional: false, meaning: "Tooth depth as a fraction of the local margin allowance.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`card`, needle or zero `serrationCount`", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.1 } },
   { path: "/element/serrationCount", label: "serration count", kind: "real", optional: false, meaning: "Teeth along one margin, dormant at zero.", unit: "teeth", low: 0, high: 96, lowOpen: false, zero: false, applies: "`card`, needle or zero `serrationDepth`", reach: "mature", group: "leaves", dial: { window: [0, 96], step: 4 } },
-  { path: "/element/sectionRoundness", label: "section roundness", kind: "real", optional: false, meaning: "Flat blade at 0, four-sided shaft at 1.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
+  { path: "/element/sectionRoundness", label: "section roundness", kind: "real", optional: false, meaning: "Flat blade at 0, four-sided shaft at 1, or its open lower half on a blade of two columns.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
   { path: "/element/scaleAppress", label: "scale appress", kind: "real", optional: false, meaning: "Morphs a free blade or needle into a broad-based, keeled, forward-appressed imbricate conifer scale or awl (0 dormant, 0.5 keeled awl, 1 tightly appressed overlapping scale with zero bare petiole gap).", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
   { path: "/element/axialSegments", label: "axial segments", kind: "count", optional: false, meaning: "Sections along the blade. More sections smooth the carrier's curvature and increase the number of triangles per leaf.", unit: "sections", low: 2, high: 64, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "advanced", dial: { window: [2, 64], step: 8 } },
-  { path: "/element/crossSegments", label: "cross segments", kind: "count", optional: false, meaning: "How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf.", unit: "columns", low: 2, high: 64, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "advanced", dial: { window: [2, 64], step: 1 } },
+  { path: "/element/crossSegments", label: "cross segments", kind: "count", optional: false, meaning: "How many columns the blade is built from across its width. Raising it draws the section and the margins more smoothly, at more triangles per leaf. On a round needle two columns draw an open half shaft, its two sides and the keel below them; four or more close it all the way round.", unit: "columns", low: 2, high: 64, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "advanced", dial: { window: [2, 64], step: 1 } },
   { path: "/element/card", label: "card", kind: "switch", optional: false, meaning: "A flat two-triangle card in place of the modelled blade: no outline, no cup or curl, no sections and no connector.", unit: "switch", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves" },
   { path: "/material/fruitRed", label: "fruit red", kind: "real", optional: false, meaning: "Linear red reflectance of ripe skin.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
   { path: "/material/fruitGreen", label: "fruit green", kind: "real", optional: false, meaning: "Linear green reflectance of ripe skin.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no fruit set", reach: "mature", group: "flowers" },
@@ -1133,6 +1147,13 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/material/bloomEyeGreen", label: "bloom eye green", kind: "real", optional: false, meaning: "The green channel of `bloom_eye_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `bloomEyeShare` zero", reach: "mature", group: "flowers" },
   { path: "/material/bloomEyeBlue", label: "bloom eye blue", kind: "real", optional: false, meaning: "The blue channel of `bloom_eye_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `bloomEyeShare` zero", reach: "mature", group: "flowers" },
   { path: "/material/bloomEyeShare", label: "bloom eye share", kind: "real", optional: false, meaning: "How far up each petal from its base the eye reaches, as a share of the petal's length. Zero is no eye: the petal and its stamens are the petal's colour.", unit: "share of the petal", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "flowers" },
+  { path: "/material/stalkRed", label: "stalk red", kind: "real", optional: false, meaning: "The colour of a flower's stalk, and of the stalk several flowers share, a linear reflectance per channel on the petals' scale. A fruit hangs from the same stalk, so it keeps the colour.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stalkShare` zero", reach: "mature", group: "bark" },
+  { path: "/material/stalkGreen", label: "stalk green", kind: "real", optional: false, meaning: "The green channel of `stalk_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stalkShare` zero", reach: "mature", group: "bark" },
+  { path: "/material/stalkBlue", label: "stalk blue", kind: "real", optional: false, meaning: "The blue channel of `stalk_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stalkShare` zero", reach: "mature", group: "bark" },
+  { path: "/material/cupRed", label: "cup red", kind: "real", optional: false, meaning: "The colour of the cup a stalk widens to under its flower, the calyx, a linear reflectance per channel as `stalk_red` is.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stalkShare` zero", reach: "mature", group: "bark" },
+  { path: "/material/cupGreen", label: "cup green", kind: "real", optional: false, meaning: "The green channel of `cup_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stalkShare` zero", reach: "mature", group: "bark" },
+  { path: "/material/cupBlue", label: "cup blue", kind: "real", optional: false, meaning: "The blue channel of `cup_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering, or `stalkShare` zero", reach: "mature", group: "bark" },
+  { path: "/material/stalkShare", label: "stalk share", kind: "real", optional: false, meaning: "How far a flower's stalk and its cup have turned from young wood's colour (`shoot_red`) to their own. At zero both are the shoot's.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering", reach: "mature", group: "bark" },
   { path: "/material/leafFormVariation", label: "leaf form variation", kind: "real", optional: false, meaning: "Individual differences in blade expansion and folding during growth.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
   { path: "/material/leafChromaVariation", label: "leaf chroma variation", kind: "real", optional: false, meaning: "Pigment variation with leaf maturation and exposure to open sky.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [0, 1], step: 0.1 } },
   { path: "/material/hueRangeLow", label: "hue range low", kind: "real", optional: false, meaning: "The hue offsets one leaf may take, as a fraction of the colour circle.", unit: "-", low: -0.5, high: 0.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "bark", dial: { window: [-0.5, 0], step: 0.0025 } },
@@ -1452,5 +1473,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "a2bed4a8ab472a65";
+export const PARAMETERS_REVISION = "88bbb45dedfd982a";
 export const CORE_VERSION = "0.1.0";

@@ -4,7 +4,7 @@ import { BufferAttribute, InstancedBufferAttribute, Vector3, type Material, type
 import type { Family, TreeOutput } from "telperion";
 
 export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["organ"]>,
-  m: Family["material"], depth: Material, distance: Material, tsl?: typeof import("three/tsl")): void {
+  m: Family["material"], tsl?: typeof import("three/tsl")): void {
   const { coords, positions, development } = organ;
   const count = positions.length / 3;
   if (!coords || coords.length !== count * 2 || development?.length !== mesh.count)
@@ -48,7 +48,7 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
     };
   }
   // WebGLRenderer scales before the existing limb bend, in all passes.
-  for (const material of [surface, depth, distance]) {
+  for (const material of [surface, mesh.customDepthMaterial!, mesh.customDistanceMaterial!]) {
     const prior = material.onBeforeCompile.bind(material);
     const key = material.customProgramCacheKey() + ":fruit";
     material.customProgramCacheKey = () => key;

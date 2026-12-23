@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { TreeEngine } from "telperion";
 import { validateFamily } from "../../library/schema";
 import { family } from "../../tests/fixtures/library-env";
-import { hydrate } from "./trees";
+import saved from "../../tests/fixtures/library-50684d316464c391.json";
+import { hydrate } from "../../library/hydrate";
 
 describe("hydrate", () => {
   it("clones and strips all 75 known retired keys without mutating the input", () => {
@@ -75,6 +78,54 @@ describe("hydrate", () => {
       older.supernatural.enabled = enabled;
       expect(hydrate(older).bloom.pedicelWidth).toBe(width);
     }
+  });
+
+  it("gives an older family's stalks the shoot's colour", () => {
+    const older = structuredClone(family);
+    for (const row of ["stalkRed", "stalkShare", "cupRed"]) Reflect.deleteProperty(older.material, row);
+    expect(hydrate(older).material).toMatchObject({ stalkRed: 0.24, stalkShare: 0, cupRed: 0.26 });
+    Reflect.set(older.material, "stalkShare", null);
+    expect(hydrate(older).material.stalkShare).toBeNull();
+  });
+
+  // Families as the Library stored them on 19 Dec 2026, revision 50684d316464c391.
+  // A new row that hydrate has no answer for fails here as "Missing /its/path".
+  it.each(Object.entries(saved))("opens %s as it was stored in an earlier release", (_, stored) => {
+    const opened = hydrate(stored as unknown as typeof family);
+    expect(() => validateFamily(opened)).not.toThrow();
+    expect(opened.material.innerBarkExposure).toBe(0);
+  });
+
+  it("answers for a missing inner bark row, never for a broken one", () => {
+    const broken = structuredClone(saved.rosemary) as unknown as typeof family;
+    Object.assign(broken.material, { innerBarkRed: null });
+    expect(() => validateFamily(hydrate(broken))).toThrow(/innerBarkRed/);
+  });
+
+  it("shows an older tree in full leaf at the point of flowering it was saved at", () => {
+    for (const [opens, lasts, advance] of [[0.3, 0.1, undefined], [0.8, 0.3, 0.55], [0, 1, 1]] as const) {
+      const older = structuredClone(saved.telperion) as unknown as typeof family;
+      Object.assign(older.bloom, { opens, lasts, seasonAdvance: advance });
+      older.supernatural.bloom!.lasts = 0.4;
+      const { bloom, supernatural } = hydrate(older);
+      // Leaves are full from summer, 0.5, until they start to colour.
+      expect(bloom.displayPhase + bloom.seasonAdvance).toBe(0.5);
+      const since = (from: number) => (0.5 - from + 1) % 1;
+      expect(since(bloom.opens)).toBeCloseTo((0.5 * lasts + (advance ?? 0)) % 1);
+      expect(since(supernatural.bloom!.opens!)).toBeCloseTo((0.2 + (advance ?? 0)) % 1);
+    }
+    const today = structuredClone(family);
+    today.bloom.opens = 0.2;
+    expect(hydrate(today).bloom).toEqual(today.bloom);
+  });
+
+  it("grows an older rosemary with its flowers", async () => {
+    const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
+    const florets = (tree: typeof family) => engine.build(tree, { foliage: true }).organ?.leaves.length ?? 0;
+    const stored = saved.rosemary as unknown as typeof family;
+    expect(florets(stored), "the row's own default leaves it bare").toBe(0);
+    expect(florets(hydrate(stored))).toBeGreaterThan(0);
+    engine.dispose();
   });
 
   it("refuses unknown children inside retired groups and non-object retired groups", () => {

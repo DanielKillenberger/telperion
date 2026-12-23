@@ -19,7 +19,7 @@ use crate::{
 };
 
 const STUDIO_MAGIC: &[u8; 4] = b"STP1";
-const STUDIO_VERSION: u32 = 1;
+const STUDIO_VERSION: u32 = 2;
 const PICK_MAGIC: &[u8; 4] = b"WPK1";
 const PICK_VERSION: u32 = 1;
 const PICK_PIECE_BYTES: usize = 156;
@@ -279,9 +279,10 @@ fn validate_decoded_mesh(mesh: &TreeMesh, blade: &Anatomy) -> Result<()> {
     ]
     .iter()
     .all(|v| v.is_finite())
+        || m.branch_freq <= 0.0
     {
         return Err(RenderError::InvalidInput(
-            "non-finite motion rig in studio packet".into(),
+            "invalid motion rig in studio packet".into(),
         ));
     }
     let c = &mesh.curve;
@@ -427,7 +428,7 @@ pub(crate) fn encode_studio_packet(
             .then(|| mass::grid(&o.instances, crown_of(o)))
     });
     let (foliage_limbs, organ_limbs) = if include_wind_maps {
-        let mut solver = WindSolver::default();
+        let mut solver = WindSolver::waking();
         solver.set_tree(
             &mesh.curve,
             mesh.motion,
@@ -656,6 +657,11 @@ mod tests {
         // Invalid cluster run index inside nested TMW1 must be rejected before GPU packing.
         let mut bad_cluster_mesh = built.clone();
         bad_cluster_mesh.curve.clusters[0].run = u32::MAX;
+        let mut limp = built.clone();
+        limp.motion.branch_freq = 0.0;
+        let limp = encode_studio_packet(&limp, 1.0, false).expect("encode");
+        assert!(decode_studio_packet(&limp).is_err());
+
         let bad_cluster_pkt = encode_studio_packet(&bad_cluster_mesh, 1.0, false).expect("encode");
         assert!(decode_studio_packet(&bad_cluster_pkt).is_err());
 

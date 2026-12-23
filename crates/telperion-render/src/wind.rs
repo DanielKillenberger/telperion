@@ -1,7 +1,8 @@
 //! The wind's limbs on the device: one storage buffer of `Limb` the wood,
 //! foliage and shadow shaders read, each a limb's pose and its twigs. The
 //! solver that writes them is `telperion_core::wind`, the one every consumer
-//! shares; at rest the buffer holds one 112-byte identity limb.
+//! shares; at rest the buffer holds one 112-byte identity limb. Beside it
+//! stand the rides of `limbs.wgsl`, which limb draws each branch.
 
 use telperion_core::wind::TWIG_SLOTS;
 pub use telperion_core::wind::{Contact, LimbPose, TwigImpulseSlot, TwigPose, WindSolver};
@@ -100,10 +101,14 @@ impl TwigSlots {
     }
 }
 
-/// Shared GPU limb pose storage buffer and bind group (`@binding(0)`).
+/// The table of one entry: each limb draws what names it (`limbs.wgsl`).
+pub(crate) const RIDES_ITSELF: [u32; 2] = [0; 2];
+
+/// Shared GPU limb pose and ride storage buffers and their bind group.
 pub struct WindGpu {
     layout: wgpu::BindGroupLayout,
     limbs: Option<Held>,
+    rides: Option<Held>,
     group: wgpu::BindGroup,
     /// The limbs last written, kept so a frame allocates nothing.
     staged: Vec<Limb>,
@@ -111,19 +116,20 @@ pub struct WindGpu {
 
 impl WindGpu {
     pub(crate) fn make_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
+        let entry = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::VERTEX,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Storage { read_only: true },
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        };
         gpu.device
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("wind limbs"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
+                entries: &[entry(0), entry(1)],
             })
     }
 
@@ -132,18 +138,14 @@ impl WindGpu {
     }
 
     pub(crate) fn with_layout(gpu: &Gpu, layout: wgpu::BindGroupLayout) -> Self {
-        let mut limbs = None;
-        buffer::write(
-            gpu,
-            &mut limbs,
-            "wind limb poses",
-            wgpu::BufferUsages::STORAGE,
-            bytemuck::bytes_of(&Limb::IDENTITY),
-        );
-        let group = make_group(gpu, &layout, limbs.as_ref().unwrap().buffer());
+        let (mut limbs, mut rides) = (None, None);
+        write(gpu, &mut limbs, &[Limb::IDENTITY]);
+        write(gpu, &mut rides, &[RIDES_ITSELF]);
+        let group = group_of(gpu, &layout, &limbs, &rides);
         Self {
             layout,
             limbs,
+            rides,
             group,
             staged: Vec::new(),
         }
@@ -158,42 +160,70 @@ impl WindGpu {
     }
 
     pub(crate) fn bytes(&self) -> u64 {
-        self.limbs.as_ref().map_or(0, |h| h.buffer().size())
+        [&self.limbs, &self.rides]
+            .into_iter()
+            .flatten()
+            .map(|h| h.buffer().size())
+            .sum()
     }
 
-    /// Writes the solver's limbs, each pose beside its twigs.
-    pub fn upload(&mut self, gpu: &Gpu, solver: &WindSolver) {
+    /// Writes the solver's limbs, each pose beside its twigs, and the rides
+    /// of a waking solver when they changed.
+    pub fn upload(&mut self, gpu: &Gpu, solver: &mut WindSolver) {
         self.staged.clear();
         self.staged
             .extend(Limb::pair(solver.poses(), solver.twigs()));
         if self.staged.is_empty() {
             self.staged.push(Limb::IDENTITY);
         }
-        let prev_size = self.limbs.as_ref().map(|h| h.buffer().size());
-        buffer::write(
-            gpu,
-            &mut self.limbs,
-            "wind limb poses",
-            wgpu::BufferUsages::STORAGE,
-            bytemuck::cast_slice(&self.staged),
-        );
-        if self.limbs.as_ref().map(|h| h.buffer().size()) != prev_size {
-            self.group = make_group(gpu, &self.layout, self.limbs.as_ref().unwrap().buffer());
+        let mut moved = write(gpu, &mut self.limbs, &self.staged);
+        if let Some(rides) = solver.take_rides() {
+            moved |= write(gpu, &mut self.rides, rides);
+        }
+        if moved {
+            self.group = group_of(gpu, &self.layout, &self.limbs, &self.rides);
         }
     }
+}
+
+/// Writes `rows` into `held`. Whether that took another buffer.
+fn write<T: bytemuck::Pod>(gpu: &Gpu, held: &mut Option<Held>, rows: &[T]) -> bool {
+    let size = |held: &Option<Held>| held.as_ref().map(|h| h.buffer().size());
+    let before = size(held);
+    buffer::write(
+        gpu,
+        held,
+        "wind limbs",
+        wgpu::BufferUsages::STORAGE,
+        bytemuck::cast_slice(rows),
+    );
+    size(held) != before
+}
+
+fn group_of(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    limbs: &Option<Held>,
+    rides: &Option<Held>,
+) -> wgpu::BindGroup {
+    let bound = |held: &Option<Held>| held.as_ref().expect("written").buffer().clone();
+    make_group(gpu, layout, &bound(limbs), &bound(rides))
 }
 
 pub(crate) fn make_group(
     gpu: &Gpu,
     layout: &wgpu::BindGroupLayout,
-    buffer: &wgpu::Buffer,
+    limbs: &wgpu::Buffer,
+    rides: &wgpu::Buffer,
 ) -> wgpu::BindGroup {
+    let buffers = [limbs, rides];
+    let entries = [0, 1].map(|i| wgpu::BindGroupEntry {
+        binding: i as u32,
+        resource: buffers[i].as_entire_binding(),
+    });
     gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("wind limbs"),
         layout,
-        entries: &[wgpu::BindGroupEntry {
-            binding: 0,
-            resource: buffer.as_entire_binding(),
-        }],
+        entries: &entries,
     })
 }

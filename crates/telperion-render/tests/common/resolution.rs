@@ -6,7 +6,7 @@
 //! change to bark resolution refreshes the committed margins on purpose.
 use std::path::PathBuf;
 
-use telperion_render::Still;
+use telperion_render::{render, Camera, Renderer, Still};
 
 pub fn masked_agreement(high: &Still, low: &Still, mask: &[(usize, usize)]) -> (f64, f64) {
     let (hw, lw) = (high.width as usize, low.width as usize);
@@ -25,18 +25,35 @@ pub fn masked_agreement(high: &Still, low: &Still, mask: &[(usize, usize)]) -> (
     (mean, errors[errors.len() * 95 / 100])
 }
 
-/// Pixels the clay room paints as wood, eroded clear of every silhouette: the
-/// clay is warm and the room behind it is cool, so red over blue is wood.
+/// A still of a view whose wood budget has settled: a view that asks more
+/// than the budget holds draws coarser for one frame while it grows
+/// (fn-258), so the still is the second frame.
+#[allow(dead_code)]
+pub fn settled(renderer: &mut Renderer, camera: &Camera, width: u32, height: u32) -> Still {
+    render(renderer, camera, width, height).unwrap();
+    render(renderer, camera, width, height).unwrap()
+}
+
+/// Pixels the clay room paints as wood, eroded clear of every silhouette.
 #[allow(dead_code)]
 pub fn wood_mask(clay: &Still) -> Vec<(usize, usize)> {
+    clear_wood(clay, 4)
+}
+
+/// The clay room's wood more than `clear` pixels inside every silhouette it
+/// draws: the clay is warm and the room behind it is cool, so red over blue
+/// is wood.
+#[allow(dead_code)]
+pub fn clear_wood(clay: &Still, clear: usize) -> Vec<(usize, usize)> {
     let (w, h) = (clay.width as usize, clay.height as usize);
     let warm = |x: usize, y: usize| {
         let at = (y * w + x) * 4;
         clay.rgba[at] > clay.rgba[at + 2]
     };
-    (4..h - 4)
-        .flat_map(|y| (4..w - 4).map(move |x| (x, y)))
-        .filter(|&(x, y)| (y - 4..=y + 4).all(|sy| (x - 4..=x + 4).all(|sx| warm(sx, sy))))
+    let around = |x: usize| x - clear..=x + clear;
+    (clear..h - clear)
+        .flat_map(|y| (clear..w - clear).map(move |x| (x, y)))
+        .filter(|&(x, y)| around(y).all(|sy| around(x).all(|sx| warm(sx, sy))))
         .collect()
 }
 

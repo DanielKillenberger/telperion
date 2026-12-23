@@ -32,7 +32,7 @@ it("takes a blend into Sculpt through Edit in Sculpt's transfer, citing its wood
   expect(prompt).not.toHaveBeenCalled();
   const { steps, head } = fit.live();
   expect(head).toBe(1);
-  expect(steps[1].params).toBe(params);
+  expect(steps[1].params).toEqual({ ...params, blend: source });
   for (const path of wood) expect(steps[1].rows[path]).toBe(source);
   expect(fit.error).toBe("");
 });

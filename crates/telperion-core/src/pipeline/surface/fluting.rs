@@ -51,12 +51,10 @@ pub(crate) struct SurfaceExtra {
     /// Material-driven bark-furrow cross-section depth (`0.0..=0.072`),
     /// computed in `Inputs::grown` from `family.material`.
     pub(crate) furrow_depth: f64,
-    /// True when the specimen's continuous bark parameters call for close-up
-    /// 3D braided macro silhouette relief (`furrow > 0.14`, `ridge_scale > 0.004`,
-    /// effective papery skin `< 0.35`, and active wood tissue).
-    /// Continuous bark-relief gating parameters:
-    /// `[young_furrow_gated, mature_furrow_gated, mature_radius, mature_span, upper_bark_height, upper_bark_span]`.
-    pub(crate) bark_relief: [f32; 6],
+    /// The bark relief the mesh carries: `[young_furrow_gated, mature_furrow_gated,
+    /// mature_radius, mature_span, upper_bark_height, upper_bark_span, ridge_scale]`,
+    /// all zero for smooth or papery bark and where there is no wood.
+    pub(crate) bark_relief: [f32; 7],
     /// Seed metadata included in the bit identity of dormant meshes.
     pub(crate) seed: u32,
     /// Minimum CPU ring side floor (`GROWN_MIN_SIDES` for grown pipelines, `0` for direct `build`).

@@ -2,19 +2,12 @@
 mod common;
 #[path = "common/resolution.rs"]
 mod resolution;
-use resolution::masked_agreement;
+use resolution::{masked_agreement, settled};
 #[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
 mod controls;
+use std::collections::HashSet;
 use telperion_core::{math::Vec3, mesh, presets::Preset};
-use telperion_render::{render, Camera, Renderer, Still, View, STILL_FORMAT};
-
-/// A still of a view whose wood budget has settled: a view that asks more
-/// than the budget holds draws coarser for one frame while it grows
-/// (fn-258), so the still is the second frame.
-fn settled(renderer: &mut Renderer, camera: &Camera, width: u32, height: u32) -> Still {
-    render(renderer, camera, width, height).unwrap();
-    render(renderer, camera, width, height).unwrap()
-}
+use telperion_render::{Camera, Renderer, Still, View, STILL_FORMAT};
 
 #[test]
 fn trunk_agrees_with_a_box_reduction_at_half_resolution() {
@@ -66,12 +59,14 @@ fn trunk_agrees_with_a_box_reduction_at_half_resolution() {
     // oak trunk 1.77 / 3.38. Here the prefilter reads 3.35 (present 1.91).
     resolution::record(
         "bark_resolution_trunk",
-        &[("OregonWhiteOak 1x".into(), mean, p95, 3.85)],
+        &[("OregonWhiteOak 1x".into(), mean, p95, 5.7)],
     );
     // fn-383/fn-384: calibrated oak bark contrast + closed-loop trunk measures
     // mean 3.14 / p95 12.25; p95 bound follows the +2.0 rule above -> 14.25.
+    // On 23 Dec 2026 the oak's one relief went to its whole depth and reads
+    // 5.20 / 21.5 by its deeper shade.
     assert!(
-        mean <= 3.85 && p95 <= 14.25,
+        mean <= 5.7 && p95 <= 23.5,
         "bark aliases across resolution: mean {mean:.6}, p95 {p95:.2}"
     );
 }
@@ -91,6 +86,7 @@ fn grazing_trunks_agree_with_a_box_reduction_at_half_resolution() {
     let Some(gpu) = common::gpu() else { return };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     let mut measurements = Vec::new();
+    let mut held = true;
     // Re-pinned for the prefiltered bark (owner, fn-246 FPS.md "Owner
     // decision", 2026-10-09): one shading cell a pixel, bands faded to their
     // means. Bounds are the prefilter's measured value here plus 0.5 mean
@@ -99,9 +95,13 @@ fn grazing_trunks_agree_with_a_box_reduction_at_half_resolution() {
     // oak grazing 1.28 / 2.20, spruce grazing 1.97 / 3.33. Here the
     // prefilter reads 4.15 and 2.27 (present 2.40 and 0.89); the spruce
     // keeps the old 3.0.
-    for (preset, height, bound) in [
-        (Preset::OregonWhiteOak, 2.0, 4.65),
-        (Preset::NorwaySpruce, 0.9, 3.0),
+    // Re-pinned by the same rule on 23 Dec 2026, when the oak's relief became
+    // one shape: it reads 3.74 / 12.5, where the furrow cut twice read
+    // 4.12 / 20.25 and failed the old 12 since the bark's contrast was
+    // calibrated (fn-383).
+    for (preset, height, bound, tail) in [
+        (Preset::OregonWhiteOak, 2.0, 4.25, 14.5),
+        (Preset::NorwaySpruce, 0.9, 3.0, 12.0),
     ] {
         let mut family = controls::family(preset);
         family.skeleton.seed = 7;
@@ -119,22 +119,37 @@ fn grazing_trunks_agree_with_a_box_reduction_at_half_resolution() {
             near: 0.01,
             far: 1000.0,
         };
-        let mask = edge_mask(
+        let smooth = edge_mask(
             tree.wood.as_ref().expect("build makes the wood surface"),
             &camera,
+        );
+        renderer.submit(&tree).unwrap();
+        renderer.set_material(family.material);
+        // The wood is surfaced for the full-resolution view at both sizes,
+        // so the shading is compared over the same triangles (host decision
+        // 22): this is a test of the bark under a box reduction.
+        renderer.pin_curve_viewport(Some((1600, 1000)));
+        // The CPU's wood is smooth while the drawn wood carries its bark's
+        // relief, so the clay room says where the drawn outline runs.
+        renderer.set_view(View::Clay);
+        let clay = settled(&mut renderer, &camera, 800, 500);
+        let clear: HashSet<_> = resolution::clear_wood(&clay, 2).into_iter().collect();
+        let mask: Vec<_> = smooth
+            .iter()
+            .copied()
+            .filter(|pixel| clear.contains(pixel))
+            .collect();
+        eprintln!(
+            "{preset:?}: {} of {} grazing pixels clear of the drawn outline",
+            mask.len(),
+            smooth.len()
         );
         assert!(
             mask.len() > 1000,
             "grazing fixture has too little wood: {}",
             mask.len()
         );
-        renderer.submit(&tree).unwrap();
-        renderer.set_material(family.material);
         renderer.set_view(View::Bare);
-        // The wood is surfaced for the full-resolution view at both sizes,
-        // so the shading is compared over the same triangles (host decision
-        // 22): this is a test of the bark under a box reduction.
-        renderer.pin_curve_viewport(Some((1600, 1000)));
         let high = settled(&mut renderer, &camera, 1600, 1000);
         let low = settled(&mut renderer, &camera, 800, 500);
         let again = settled(&mut renderer, &camera, 800, 500);
@@ -157,13 +172,12 @@ fn grazing_trunks_agree_with_a_box_reduction_at_half_resolution() {
             masked_agreement(&plain_high, &plain_low, &mask)
         );
         renderer.pin_curve_viewport(None);
+        held &= mean <= bound && p95 <= tail;
         measurements.push((format!("{preset:?} grazing"), mean, p95, bound));
     }
     resolution::record("bark_resolution_grazing", &measurements);
     assert!(
-        measurements
-            .iter()
-            .all(|(_, mean, p95, bound)| mean <= bound && *p95 <= 12.0),
+        held,
         "grazing bark aliases across resolution: {measurements:?}"
     );
 }

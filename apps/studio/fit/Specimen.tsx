@@ -1,7 +1,7 @@
 import { removeResearch, type DraftState } from "./draft";
 
 /** The specimen's names and research, as an AI client or the person set
- *  them: what Publish to Library will send. */
+ *  them: what Add to library will send. */
 export function Specimen({ draft: { draft, set } }: { draft: DraftState }) {
   const names = [["Common name", draft.common_name], ["Scientific name", draft.scientific_name],
     ["Author", draft.author], ["Licence", draft.licence], ["Tags", draft.tags.join(", ")], ["Summary", draft.summary]]
@@ -10,7 +10,7 @@ export function Specimen({ draft: { draft, set } }: { draft: DraftState }) {
   const empty = !names.length && !draft.notes && !draft.sources.length && !cited.length;
   return <section className="fit-card" aria-labelledby="fit-specimen">
     <h3 id="fit-specimen">Specimen for the library</h3>
-    {empty ? <p>Names and research attached here, by you or a connected AI, fill Publish to Library.</p> : <>
+    {empty ? <p>Names and research attached here, by you or a connected AI, fill the Add to library form.</p> : <>
       {!!names.length && <dl className="fit-names">{names.map(([label, value]) =>
         <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
       {!!draft.sources.length && <ul className="fit-sources" aria-label="Reference URLs">{draft.sources.map(url =>

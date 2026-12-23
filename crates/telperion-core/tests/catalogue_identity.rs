@@ -106,7 +106,9 @@ fn every_preset_is_the_family_it_was() {
         // and calibrated `scots-pine` and `oregon-white-oak` lower-bole bark parameters.
         // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
         // at wires 452-455 and moves the Yoshino's flowers and the Two Trees' stalk width.
-        4_368_883_976_492_275_521,
+        // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
+        // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
+        13_779_008_017_616_422_743,
         "{}",
         digest(&text)
     );
@@ -207,7 +209,9 @@ fn every_walk_is_the_walk_it_was() {
         // Annual clock and anthocyanin on wires 443–447.
         // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
         // at wires 452-455 and moves the Yoshino's and the Two Trees' ends.
-        14_823_945_584_560_795_373,
+        // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
+        // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
+        14_105_400_753_667_452_423,
         "{}",
         digest(&text)
     );
@@ -272,7 +276,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // Annual clock and anthocyanin on wires 443–447.
         // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
         // at wires 452-455.
-        2_868_875_007_449_443_243,
+        // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
+        // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
+        6_776_066_411_763_104_237,
         "{}",
         digest(&text)
     );
@@ -370,7 +376,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // The wire now rejects invalid bloom and annual rows before growth, even without flowers.
         // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
         // at wires 452-455.
-        4_325_810_501_542_928_534,
+        // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
+        4_995_347_428_558_625_112,
         "{}",
         digest(&text)
     );

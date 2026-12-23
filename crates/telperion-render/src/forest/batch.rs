@@ -241,7 +241,6 @@ impl ForestBatch {
                 Some(&shadow_light_layout),
                 Some(&table_layout),
                 Some(&crate::carving::Carvings::caster_layout(gpu)),
-                Some(&crate::material_atlas::MaterialAtlas::cutout_layout(gpu)),
             ],
             &shadow_mod,
             "wood",

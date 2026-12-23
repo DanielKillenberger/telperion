@@ -34,6 +34,7 @@ fn twig() -> (Curve, impl Fn(Vec3) -> Option<f64>) {
         count: count as u32,
         trunk: false,
         aerial: false,
+        cut: false,
         root: false,
         parent: u32::MAX,
         section: None,
@@ -527,7 +528,7 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
         tube: true,
     };
     let mut mesh = Tessellation::default();
-    curve.polygon(&ring, false, true, false, 0, None, &mut mesh);
+    curve.polygon(&ring, false, true, false, 0, false, &mut mesh);
     assert_eq!(mesh.radii.len(), 16);
     for k in 0..16 {
         let expected_angle = (std::f64::consts::TAU * k as f64 / 16.0) as f32;
@@ -541,7 +542,7 @@ fn root_rings_preserve_local_bark_coordinates_without_collar_warping() {
     let mut ell_ring = ring;
     ell_ring.point.centre.y = 0.04;
     let mut ell = Tessellation::default();
-    curve.polygon(&ell_ring, false, true, false, 0, None, &mut ell);
+    curve.polygon(&ell_ring, false, true, false, 0, false, &mut ell);
     let ang_q = ell.coords[2 * 2 + 1]; // k = 2 (pi/4)
     assert!(
         ang_q > (std::f64::consts::FRAC_PI_4 as f32) + 0.15,
@@ -658,6 +659,7 @@ fn a_ribbons_edges_stand_at_the_stroke() {
         count: 2,
         trunk: false,
         aerial: false,
+        cut: false,
         root: false,
         parent: u32::MAX,
         section: None,
@@ -711,6 +713,7 @@ fn structural_exit_meets_parent_with_its_normal() {
         parent: if trunk { u32::MAX } else { 0 },
         section: None,
         aerial: false,
+        cut: false,
         root: false,
     };
     let mut points = vec![
@@ -738,7 +741,7 @@ fn structural_exit_meets_parent_with_its_normal() {
         false,
         false,
         2,
-        None,
+        false,
         &mut t,
     );
     assert!((t.positions[0] - 0.5).abs() < 0.00012);
@@ -767,6 +770,7 @@ fn resolved_shoot_returns_to_its_bearer_and_closes_on_axis() {
         section: None,
         root: false,
         aerial: false,
+        cut: false,
     };
     let curve = Curve::of_runs(
         vec![
@@ -858,6 +862,7 @@ fn resolved_shoot_is_monotone_at_nodes_and_a_continuation_has_no_bud() {
             largest_radius: p.radius,
             root: false,
             aerial: false,
+            cut: false,
             trunk: false,
             section: None,
         });
@@ -992,6 +997,7 @@ fn resolved_shoot_at_the_end_of_a_thick_leader_needs_no_bearer_link() {
             trunk: true,
             root: false,
             aerial: false,
+            cut: false,
             section: None,
             largest_radius: 0.043,
             parent: u32::MAX,
@@ -1118,5 +1124,62 @@ fn resolved_shoot_secondary_bud_keeps_its_aspect_across_detail_levels() {
                     && (r.point.radius - factor * b.radius).abs() < 1e-8
                     && r.slope.abs() < 1e-8));
         }
+    }
+}
+
+#[test]
+fn a_cut_end_is_a_flat_face_as_wide_as_the_shoot() {
+    let point = |along: f64| CurvePoint {
+        centre: Vec3::Y * along,
+        radius: 0.003,
+        along,
+        normal: Vec3::Z,
+        binormal: Vec3::X,
+        sky_visibility: 1.,
+    };
+    // The stem, and with it a shoot that stands on its last station.
+    let end = |cut: bool, borne: bool| {
+        let stem = CurveRun {
+            first: 0,
+            count: 2,
+            trunk: true,
+            root: false,
+            aerial: false,
+            cut,
+            section: None,
+            largest_radius: 0.003,
+            parent: u32::MAX,
+        };
+        let mut points = vec![point(0.), point(0.1)];
+        let mut runs = vec![stem];
+        if borne {
+            points.extend([0.1, 0.2].map(|along| CurvePoint {
+                centre: Vec3::Y * 0.1 + Vec3::X * (along - 0.1),
+                normal: Vec3::Y,
+                binormal: Vec3::Z,
+                ..point(along)
+            }));
+            runs.push(CurveRun {
+                first: 2,
+                trunk: false,
+                cut: false,
+                parent: 0,
+                ..stem
+            });
+        }
+        let tree = Curve::of_runs(points, runs);
+        let view = Viewer {
+            orthographic: true,
+            pixels_per_metre: 6000.,
+            ..viewer(0.1)
+        };
+        let plan = tree.plan(0, &view, 0.5).unwrap();
+        let last = plan.rings.last().unwrap();
+        (last.point.centre.y, last.point.radius, last.pole)
+    };
+    assert_eq!(end(true, false), (0.1, 0.003, 0.));
+    assert_eq!(end(true, true), (0.1, 0.003, 0.));
+    for borne in [false, true] {
+        assert!(end(false, borne).2 != 0. && end(false, borne).1 < 0.003);
     }
 }

@@ -76,7 +76,7 @@ fn shoot_ring(p:Point, slope:f32, form:vec2f, sides:u32, socket:Socket, tree:For
         +0.36*smoothstep(0.0,0.04,tree.curve_shape.z)*smoothstep(0.01,0.04,p.radius);
     let frame=ortho_frame(p,tangent(p));
     ring_maturity=0.0;
-    for(var k=emit_lane;k<sides;k+=EMIT_LANES) {
+    for(var k=emit_lane;k<sides;k+=emit_lanes) {
         let angle=TAU*f32(k)/f32(sides);
         let rad=frame[0]*cos(angle)+frame[1]*sin(angle);
         let around=frame[1]*cos(angle)-frame[0]*sin(angle);

@@ -117,6 +117,7 @@ fn hash_curve(c: &Curve) -> u64 {
         trunk,
         root,
         aerial,
+        cut,
         parent,
         section,
         largest_radius,
@@ -127,6 +128,7 @@ fn hash_curve(c: &Curve) -> u64 {
         h.bool(trunk);
         h.bool(root);
         assert!(!aerial, "dormant fixture grew aerial roots");
+        assert!(!cut, "the fixture was never cut");
         h.u32(parent);
         match section {
             Some(idx) => {
@@ -416,6 +418,8 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 /// `autumn-backlit-leaf-transmission-and-conifer-middle-lod` (the shoot's sparse level).
 /// Every row but `date-palm` updated by `pine-limbs-drawn-as-one-piece` (limbs
 /// run on through a bent shoot's tip and end at their last living bud).
+/// `scots-pine` `foliage` and `bounds+motion` updated by
+/// `round-needles-stay-open-at-two-columns`; the other 11 rows are untouched.
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
@@ -445,9 +449,9 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "scots-pine",
         0xf7b4df2a3bee9cd2,
         0x129c626876952bbb,
-        0xee7501a4cf7e6b77,
+        0x94a25cd22d01fcad,
         0x0000000000000000,
-        0xbce5318d19d59c70,
+        0x851607d84d33575d,
     ),
     (
         "japanese-maple",
@@ -499,7 +503,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x86ca2c2ac7213cd0,
         0x0da080dadea6e234,
         0xb5f126356db42d87,
-        0x1a671840ce13b258,
+        0x10efec9ec409f994,
         0x164ca04471e24b0d,
     ),
     (
@@ -507,7 +511,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x6007f10b307e8258,
         0xca185c4ad2a920a8,
         0xac9361338d0a36f8,
-        0xa71827b4c290f45b,
+        0x83c7dbe370f9e217,
         0xed3cd4728c014826,
     ),
     (
@@ -515,7 +519,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0xbfda68e9c46e0d77,
         0xa452f594bc8ae3f6,
         0x8d20bee297522e5e,
-        0x7f35788f04dc3f07,
+        0x0e5228c78e4fd767,
         0x707422658215f047,
     ),
 ];
@@ -523,6 +527,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
 #[test]
 fn all_12_presets_are_bit_identical_at_zero_fluting() {
     assert_eq!(telperion_core::presets::CATALOGUE.len(), BASELINES.len());
+    let mut diffs = Vec::new();
     for &(id, exp_curve, exp_wood, exp_foliage, exp_organ, exp_meta) in BASELINES {
         let preset = Preset::from_id(id).expect(id);
         let mut family = preset.parameters();
@@ -537,15 +542,34 @@ fn all_12_presets_are_bit_identical_at_zero_fluting() {
             bounds,
             motion,
         } = &built;
-        let curve_h = hash_curve(curve);
-        let wood_h = hash_wood(wood.as_ref().expect("wood"));
-        let foliage_h = hash_foliage(foliage);
-        let organ_h = organ.as_ref().map_or(0, hash_foliage);
-        let meta_h = hash_meta(*bounds, *motion);
-        assert_eq!(curve_h, exp_curve, "{id}: curve hash diverged");
-        assert_eq!(wood_h, exp_wood, "{id}: wood hash diverged");
-        assert_eq!(foliage_h, exp_foliage, "{id}: foliage hash diverged");
-        assert_eq!(organ_h, exp_organ, "{id}: organ hash diverged");
-        assert_eq!(meta_h, exp_meta, "{id}: bounds/motion hash diverged");
+        let actual = [
+            ("curve", hash_curve(curve), exp_curve),
+            ("wood", hash_wood(wood.as_ref().expect("wood")), exp_wood),
+            ("foliage", hash_foliage(foliage), exp_foliage),
+            ("organ", organ.as_ref().map_or(0, hash_foliage), exp_organ),
+            ("bounds/motion", hash_meta(*bounds, *motion), exp_meta),
+        ];
+        let changed: Vec<_> = actual
+            .iter()
+            .filter(|(_, got, exp)| got != exp)
+            .map(|(name, got, exp)| format!("  {name}: was {exp:#018x}, got {got:#018x}"))
+            .collect();
+        if !changed.is_empty() {
+            diffs.push(format!(
+                "{id}:\n{}\n    (\n        \"{id}\",\n        {:#018x},\n        {:#018x},\n        {:#018x},\n        {:#018x},\n        {:#018x},\n    ),",
+                changed.join("\n"),
+                actual[0].1,
+                actual[1].1,
+                actual[2].1,
+                actual[3].1,
+                actual[4].1,
+            ));
+        }
     }
+    assert!(
+        diffs.is_empty(),
+        "retire_bit_identity baselines diverged ({} species):\n\n{}",
+        diffs.len(),
+        diffs.join("\n\n")
+    );
 }

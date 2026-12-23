@@ -32,6 +32,7 @@ fn bark_charts(coord: vec2f, word: f32) -> BarkCharts {
     );
 }
 
-fn unpack_valley(z: f32) -> f32 {
-    return f32(bitcast<u32>(z) & 127u) * (1.0 / 127.0);
+// The share a normal's component carries (`pack_low`).
+fn unpack_low(word: f32) -> f32 {
+    return f32(bitcast<u32>(word) & 127u) * (1.0 / 127.0);
 }

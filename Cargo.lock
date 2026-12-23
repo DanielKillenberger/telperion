@@ -970,8 +970,10 @@ dependencies = [
 name = "telperion-export"
 version = "0.1.0"
 dependencies = [
+ "png",
  "serde_json",
  "telperion-core",
+ "telperion-materials",
 ]
 
 [[package]]
@@ -1041,6 +1043,7 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
  "telperion-core",
+ "telperion-materials",
  "trybuild",
 ]
 

@@ -33,6 +33,7 @@ fn trunk(centres: &[Vec3]) -> Curve {
             largest_radius: 0.2,
             trunk: true,
             aerial: false,
+            cut: false,
             root: false,
             parent: u32::MAX,
             section: None,
@@ -169,6 +170,18 @@ fn cut_faces_are_level_and_meet(gpu: &Gpu, trunk: &Curve) {
         let apart = (low[0] - high[0]).hypot(low[2] - high[2]);
         assert!(apart < 1e-4, "the faces part by {apart} m");
     }
+    // The bark's relief stays off the mesh at both rims, or it would stand
+    // clear of the face it meets; away from the cut the mesh carries it all.
+    let mut rims = [0; 2];
+    for v in floats.chunks_exact(FOREST_WOOD_VERTEX_FLOATS as usize) {
+        let (held, off) = (v[4].to_bits() & 127, (v[1] - CUT).abs());
+        if v[8] > 0.0 && off < 2.0 * STUMP_GAP {
+            assert_eq!(held, 127, "a rim's vertex {v:?}");
+            rims[usize::from(v[10].to_bits() & FELL_HINGED != 0)] += 1;
+        }
+        assert!(off < 0.081 || held == 0, "off the cut {v:?}");
+    }
+    assert!(rims.iter().all(|&n| n >= 8), "rims of {rims:?} vertices");
     // A level cut through a leaning trunk is longer the way it leans.
     let wide = |axis: usize| {
         let (low, high) = stump.iter().fold((f32::MAX, f32::MIN), |(low, high), v| {

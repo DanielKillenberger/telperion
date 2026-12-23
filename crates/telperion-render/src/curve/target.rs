@@ -10,8 +10,9 @@ use crate::device::Gpu;
 /// asked for at the finest scale, at their hero view, limb, twig and the shot
 /// along a twig at 960 x 720, was 3.13, 9.40, 8.17 and 25.75 (the spruce's
 /// hero and the oak's twig, STEP5.md); each bound stands about a quarter
-/// above it.
-const PER_PIXEL: [f64; 4] = [4.0, 12.0, 10.0, 32.0];
+/// above it. The tube indices stand higher: a trunk whose mesh carries its
+/// bark's relief asks up to 17 a pixel of a small picture it fills.
+const PER_PIXEL: [f64; 4] = [4.0, 12.0, 20.0, 32.0];
 
 /// The most one view writes: rings, vertices, tube indices, ribbon indices.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

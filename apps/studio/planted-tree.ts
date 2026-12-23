@@ -6,7 +6,7 @@ import type { Stage } from "@telperion/render/rust-stage";
 import { decodeMap } from "../gift/face";
 import type { Carving } from "../gift/gift-api";
 import type { StudioRoute } from "./router";
-import { hydrate } from "./trees";
+import { hydrate } from "../../library/hydrate";
 
 interface PlantedTree {
   id: string;

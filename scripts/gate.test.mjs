@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
+import { chmodSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,16 @@ const FAKE = `#!/bin/sh
 root="$(git rev-parse --show-toplevel)"
 if [ "$1" = nextest ] && [ "$2" = --version ]; then echo "cargo-nextest 0.9.145"; exit 0; fi
 if [ "$1" = nextest ] && [ "$2" = list ]; then
-  printf '{"rust-suites":{'
+  resolved_target="$CARGO_BUILD_TARGET"
+  if [ -z "$resolved_target" ] && [ -f "$root/.cargo/config.toml" ]; then
+    resolved_target="$(sed -n 's/^[[:space:]]*target[[:space:]]*=[[:space:]]*"\\([^"]*\\)".*/\\1/p' "$root/.cargo/config.toml" | head -n 1)"
+  fi
+  if [ -n "$resolved_target" ]; then
+    targets_json="[{\\"platform\\":{\\"triple\\":\\"$resolved_target\\"}}]"
+  else
+    targets_json='[]'
+  fi
+  printf '{"rust-build-meta":{"platforms":{"host":{"platform":{"triple":"x86_64-unknown-linux-gnu"}},"targets":%s}},"rust-suites":{' "$targets_json"
   sep=''
   for p in telperion-core telperion-materials telperion-render telperion-wasm telperion-export telperion-studio-export telperion-ffi telperion-tune $EXTRA_PACKAGE; do
     printf '%s"%s":{"binary-name":"%s","binary-id":"%s","package-name":"%s","testcases":{"one":{"ignored":false},"two":{"ignored":false}}}' "$sep" "$p" "$p" "$p" "$p"
@@ -340,5 +349,93 @@ describe('the gate reruns only what a change can affect', () => {
     const run = gate({ EXTRA_PACKAGE: 'telperion-new' });
     expect(run.status).toBe(1);
     expect(run.stderr).toMatch(/telperion-new: in no suite/);
+  });
+
+  it('flushes its own lines before a piped or redirected run dies mid-flight', () => {
+    const killed = gate({ KILL_ON: '-p telperion-render' });
+    expect(killed.status).not.toBe(0);
+    expect(killed.stdout).toMatch(/gate: rust-render runs, key /);
+    expect(killed.stdout).toMatch(/gate: build and listing /);
+
+    mkdirSync(join(repo, 'target'), { recursive: true });
+    const outPath = join(repo, 'target', 'gate.out');
+    const fd = openSync(outPath, 'w');
+    try {
+      spawnSync('python3', ['scripts/gate.py', '--base', 'HEAD'], {
+        cwd: repo,
+        stdio: ['ignore', fd, 'pipe'],
+        env: {
+          ...process.env,
+          PATH: `${join(repo, 'fake')}:${process.env.PATH}`,
+          CARGO_NEXTEST: join(repo, 'fake', 'cargo-nextest'),
+          FAIL_ON: '',
+          KILL_ON: '-p telperion-render',
+          STOP_ON: '',
+          CANCEL_IN: '',
+        },
+      });
+    } finally {
+      closeSync(fd);
+    }
+    const logged = readFileSync(outPath, 'utf8');
+    expect(logged).toMatch(/gate: rust-render runs, key /);
+    expect(logged).toMatch(/gate: build and listing /);
+  });
+
+  it('records the failed run before reading or judging the JUnit report', () => {
+    const fake = join(repo, 'fake', 'cargo-nextest');
+    const original = readFileSync(fake, 'utf8');
+    writeFileSync(fake, original.replace('<testsuites>', '<broken'));
+    const failed = gate({ FAIL_ON: '-p telperion-render' });
+    expect(failed.status).not.toBe(0);
+    expect(readFileSync(join(repo, 'target', 'gate', 'failed-run'), 'utf8').trim()).toBe('abc123');
+
+    writeFileSync(fake, original);
+    const next = gate();
+    expect(next.status, next.stderr).toBe(0);
+    expect(next.log.trim().split('\n')[0]).toMatch(/run -R abc123 /);
+  });
+
+  it('says plainly when the per-test memory limit is not enforced off x86-64 Linux GNU', () => {
+    const mac = gate({ CARGO_BUILD_TARGET: 'aarch64-apple-darwin' });
+    expect(mac.status, mac.stderr).toBe(0);
+    expect(mac.stdout).toMatch(/per-test memory limit.*not enforced.*aarch64-apple-darwin/);
+
+    commitChange('crates/telperion-core/file');
+    const musl = gate({ CARGO_BUILD_TARGET: 'x86_64-unknown-linux-musl' });
+    expect(musl.status, musl.stderr).toBe(0);
+    expect(musl.stdout).toMatch(/per-test memory limit.*not enforced.*x86_64-unknown-linux-musl/);
+
+    write('.cargo/config.toml', '[build]\ntarget = "x86_64-unknown-linux-musl"\n');
+    git('add', '-A');
+    git('commit', '-qm', 'cargo config target');
+    commitChange('crates/telperion-core/config-target');
+    const cfgMusl = gate({ CARGO_BUILD_TARGET: '' });
+    expect(cfgMusl.status, cfgMusl.stderr).toBe(0);
+    expect(cfgMusl.stdout).toMatch(/per-test memory limit.*not enforced.*x86_64-unknown-linux-musl/);
+
+    rmSync(join(repo, '.cargo', 'config.toml'));
+    git('add', '-A');
+    git('commit', '-qm', 'remove cargo config target');
+    commitChange('crates/telperion-core/other');
+    const linux = gate({ CARGO_BUILD_TARGET: 'x86_64-unknown-linux-gnu' });
+    expect(linux.status, linux.stderr).toBe(0);
+    expect(linux.stdout).not.toMatch(/per-test memory limit.*not enforced/);
+  });
+
+  it('names the CI jobs it did not run and their commands at the end without running them', () => {
+    const run = gate();
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toMatch(/gate: CI jobs not run here \(\.github\/workflows\/tests\.yml\):/);
+    expect(run.stdout).toContain('fmt: cargo fmt --all --check');
+    expect(run.stdout).toContain('native FFI & C++ harness:');
+    expect(run.stdout).toContain('cargo test --profile ci -p telperion-ffi');
+    expect(run.stdout).toContain('ffi_smoke.cpp');
+    expect(run.stdout).toContain('npm run studio:export:verify');
+    expect(run.stdout).toContain('package tarball check:');
+    expect(run.stdout).toContain('npm pack --json');
+    expect(run.stdout).toContain('npm run test:dist');
+    expect(run.log).not.toContain('studio:export:verify');
+    expect(run.log).not.toContain('test:dist');
   });
 });
