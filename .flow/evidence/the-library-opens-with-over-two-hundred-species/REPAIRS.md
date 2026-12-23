@@ -144,3 +144,19 @@ Juniper also has more, smaller sprays. Its area counts one needle of each spray,
 Good as they stand, looked at: 31 myrtle, 32 rockrose, 50 creosote bush, 132 mugo pine, 200 pomegranate, 3 sage, 11, 15, 16, 17, 27, 35, 38, 41, and 169 date palm, which does not change. The eight and 2, 3 and 132 were also looked at on seeds +100 and +200. The whole set was measured before and after, without 64, 173, 174, 176 and 177, which the measure refuses: the only leaves whose length changes by more than 15 % are the ones named here.
 
 Still open on that branch: 148 dawn redwood keeps 2,464,569 placements and needles of 1.1 cm where its row says 2.9.
+
+## Batch 9: bushes that lost inner flowers
+
+Counted on master 705bbb494 against the code without the lean-year and shade rules: 127 species stand in flower or fruit, 60 of them lost more than a tenth of their florets. The 14 broad bushes with the largest losses were drawn before and after. For forsythia, strawberry tree, blackthorn, sea buckthorn and oleander a photograph shows the whole plant; the photographs of the others show a part, or the plant out of flower.
+
+- **Good as they are:** 10 forsythia keeps 56 % and is still yellow all over; the photograph shows the same bare foot. 16, 20, 21, 22, 33, 34, 38, 40 and 43 lost flowers inside and low down, and their outside still reads as full.
+- **Mended, too few were left on the outside:**
+
+| # | Species | Florets, with the shade rule | Now |
+|---|---|--:|--:|
+| 13 | Pontic rhododendron | 10,583 | 20,007, a little lighter purple |
+| 15 | Japanese camellia | 158 | 825, over the whole crown |
+| 30 | Bay laurel | 3,325 | 97,602, yellow clusters in the leaf axils; they could not be seen before |
+| 52 | Common manzanita | 1,610 | 39,956, hanging white bells all over |
+
+13, 15 and 30 were looked at on two seeds, 52 on three. The laurel's narrow shape is unchanged.

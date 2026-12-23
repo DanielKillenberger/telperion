@@ -639,7 +639,14 @@
  },
  "13": {
   "/bloom/displayPhase": 0.44,
-  "/bloom/opens": 0.39
+  "/bloom/opens": 0.39,
+  "/material/bloomFrontRed": 0.46,
+  "/material/bloomFrontGreen": 0.09,
+  "/material/bloomFrontBlue": 0.6,
+  "/material/bloomBackRed": 0.5,
+  "/material/bloomBackGreen": 0.13,
+  "/material/bloomBackBlue": 0.6,
+  "/bloom/flowering": 0.6
  },
  "14": {
   "/bloom/displayPhase": 0.37,
@@ -671,7 +678,8 @@
   "/material/bloomBackBlue": 0.11,
   "/bloom/open": 64,
   "/bloom/lasts": 0.2,
-  "/bloom/stagger": 0.6
+  "/bloom/stagger": 0.6,
+  "/bloom/lateralFlowering": 0.02
  },
  "17": {
   "/bloom/displayPhase": 0.48,
@@ -733,7 +741,9 @@
   "/bloom/opens": 0.15,
   "/element/length": 0.038,
   "/element/width": 0.023,
-  "/element/connectorLength": 0.006
+  "/element/connectorLength": 0.006,
+  "/bloom/flowering": 1,
+  "/bloom/lateralFlowering": 0.08
  },
  "54": {
   "/bloom/displayPhase": 0.77,
@@ -790,7 +800,15 @@
   "/traits/form/apicalControl": 0.5,
   "/traits/form/insertionRad": 1.1,
   "/traits/form/lateralAngleTarget": 0.6,
-  "/traits/form/fineShootLeafM2": 0.012
+  "/traits/form/fineShootLeafM2": 0.012,
+  "/bloom/lateralFlowering": 0.5,
+  "/bloom/florets": 5,
+  "/material/bloomFrontRed": 0.85,
+  "/material/bloomFrontGreen": 0.7,
+  "/material/bloomFrontBlue": 0.07,
+  "/material/bloomBackRed": 0.8,
+  "/material/bloomBackGreen": 0.66,
+  "/material/bloomBackBlue": 0.08
  },
  "62": {
   "/traits/form/branchReadiness": 5.0,
