@@ -2868,6 +2868,12 @@
     "reason": "A whole shoot is copied as it is, without the arithmetic that seats the leaves of a cut one."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The smaller end leaves of a shoot set in by degree between its second and its third leaf."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",

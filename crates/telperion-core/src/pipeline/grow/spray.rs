@@ -1039,6 +1039,14 @@ pub fn build_composite_spray(
 
     let axis_length = broad_axis(traits, k);
     let k_denom = (k - 1).max(1) as f64;
+    let share = cut(shoot_share(traits, element, ratio));
+    // The end leaves of a shoot are smaller than its middle ones, by degree
+    // from the third leaf on: a shoot of two has no middle.
+    let arched = (share * k_denom - 1.).clamp(0., 1.);
+    let size = |f: f64| {
+        let ends = 0.88 + 0.22 * (1.0 - (f - 0.5).abs() * 2.0);
+        ends + (1. - arched) * (1. - ends)
+    };
     let whole = |i: usize| {
         let f_alt = (i as f64) / k_denom;
 
@@ -1084,11 +1092,11 @@ pub fn build_composite_spray(
         } else {
             (f_alt, dir_alt)
         };
-        let sc_alt = 0.88 + 0.22 * (1.0 - (f_alt - 0.5).abs() * 2.0);
+        let sc_alt = size(f_alt);
         let sc = if opp > 0.0 && !(has_terminal && i + 1 == k) {
             let mate = i ^ 1;
             let f_mate = (mate as f64) / k_denom;
-            let sc_mate = 0.88 + 0.22 * (1.0 - (f_mate - 0.5).abs() * 2.0);
+            let sc_mate = size(f_mate);
             let sc_pair_sq = 0.5 * (sc_alt * sc_alt + sc_mate * sc_mate);
             (sc_alt * sc_alt + opp * (sc_pair_sq - sc_alt * sc_alt)).sqrt()
         } else {
@@ -1096,7 +1104,6 @@ pub fn build_composite_spray(
         };
         (f, dir, sc)
     };
-    let share = cut(shoot_share(traits, element, ratio));
     if share >= 1. {
         return copies(base, k, axis_length, &mut |i| whole(i));
     }

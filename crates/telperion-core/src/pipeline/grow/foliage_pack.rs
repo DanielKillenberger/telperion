@@ -341,6 +341,18 @@ fn fitted_scale(
     (fitted * shade).min(slot_cap)
 }
 
+/// A needle shoot's size at a scale of one, from the leaf area its bearer
+/// has over what its shoots draw. A little about one: a needle keeps its
+/// species' length however much leaf there is (OSU-SPRUCE, 12 to 25 mm).
+#[cfg(feature = "geometry")]
+fn needle_size(rel_sc: f64) -> f64 {
+    if rel_sc > 1.0 {
+        1.04 + 0.06 * (rel_sc - 1.0).sqrt()
+    } else {
+        1.00 + 0.04 * rel_sc
+    }
+}
+
 /// Crown-wide RMS normalization factor for `raw_shade_allometry` so total modeled
 /// optical leaf area (`sum(sc^2)`) stays conserved and invariant to `prefix` thinning.
 #[cfg(feature = "geometry")]
@@ -374,12 +386,7 @@ fn compute_allometry_norm(
             .sqrt()
             .clamp(0.25, 32.0);
         let raw_sc = sc_unit * rel_sc;
-        let needle_sc = sc_unit
-            * if rel_sc > 1.0 {
-                1.14 + 0.06 * (rel_sc - 1.0).sqrt()
-            } else {
-                1.10 + 0.04 * rel_sc
-            };
+        let needle_sc = sc_unit * needle_size(rel_sc);
         let base_sc = raw_sc * (1.0 - tile) + needle_sc * tile;
         let sum_w = span_weights(
             tree,
@@ -701,14 +708,7 @@ pub fn place_carried_sprays(
             .sqrt()
             .clamp(0.25, 32.0);
         let raw_sc = sc_unit * rel_sc;
-        // Keep cylindrical conifer needles strictly inside real botanical length
-        // (OSU-SPRUCE 12-25 mm: ~1.0-1.15x * crown.scale, never 2.7x giant blades).
-        let needle_sc = sc_unit
-            * if rel_sc > 1.0 {
-                1.14 + 0.06 * (rel_sc - 1.0).sqrt()
-            } else {
-                1.10 + 0.04 * rel_sc
-            };
+        let needle_sc = sc_unit * needle_size(rel_sc);
         let base_sc = raw_sc * (1.0 - tile) + needle_sc * tile;
         let n_sp = b.spans.len();
         let use_inst = n_inst;

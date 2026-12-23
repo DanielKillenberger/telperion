@@ -247,21 +247,22 @@ fn drawn(e: &Element, whole: bool) -> u64 {
 /// two shoots that gain it, and the whole element of every broadleaf, of two
 /// shoots refused it and of four flat blades drawn as shoots, are the bytes
 /// they were. A change meant to move a leaf records its row again: the two
-/// pines' are of the needle that stays open at two columns. The half-round
+/// pines' are of the needle that stays open at two columns, and the five of
+/// two-leaf shoots are of both leaves at full size. The half-round
 /// spruce, sparse level and all, was recorded on the commit before that one.
 const BEFORE: [(&str, u64); 19] = [
-    ("ordinary", 0x24fa_4d52_e68a_a84f),
+    ("ordinary", 0x2257_0cfd_0f3d_e69a),
     ("oregon-white-oak", 0xbbed_a792_6b32_cdc4),
     ("norway-spruce", 0x4e8f_7b75_24ef_41fd),
     ("scots-pine", 0xe248_55cf_0a85_7530),
-    ("japanese-maple", 0xaa7c_6213_b21c_cd8c),
-    ("european-beech", 0x1b07_e4cf_b113_9c03),
+    ("japanese-maple", 0x4cb6_b706_a5b3_2049),
+    ("european-beech", 0x9b91_61a1_a10d_c5cc),
     ("silver-birch", 0x9128_0a3b_d0b5_9df2),
     ("weeping-willow", 0x0547_9c22_7baf_1ef3),
     ("date-palm", 0x95fd_eb82_4348_fec0),
-    ("yoshino-cherry", 0x4121_b84c_99d2_d0fc),
+    ("yoshino-cherry", 0xf91c_09d5_8db1_e458),
     ("telperion", 0x2b36_7231_63be_7a76),
-    ("laurelin", 0xc270_0853_f001_7d9c),
+    ("laurelin", 0x1b83_60aa_2e3a_62de),
     ("spruce of pressed scales", 0x5f06_3059_0a9c_3ea9),
     ("pine flattened to a comb", 0x336b_c4ea_4b6c_0c4b),
     ("half-round spruce of four columns", 0xa9c8_a33f_2b3c_a3e7),
