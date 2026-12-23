@@ -108,6 +108,11 @@ export async function draw({ gpu, id, camera: pose, frames, options }) {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
   };
   await once(); await once(); await settle();
+  // A cold graphics process can drop its first context: draw again once three.js has it back.
+  while (!gpu && renderer.getContext().isContextLost()) {
+    await new Promise(done => renderer.domElement.addEventListener('webglcontextrestored', () => setTimeout(done), { once: true }));
+    await once(); await once(); await settle();
+  }
   let ms = null;
   if (frames) {
     renderer.shadowMap.autoUpdate = false;
@@ -122,5 +127,6 @@ export async function draw({ gpu, id, camera: pose, frames, options }) {
   const bytes = new Uint8Array(await picture.arrayBuffer());
   let text = '';
   for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  if (!gpu && !renderer.info.render.calls) throw new Error('nothing was drawn');
   return { ms, png: btoa(text), info: { ...renderer.info.render } };
 }
