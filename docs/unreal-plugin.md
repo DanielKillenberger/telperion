@@ -1,6 +1,25 @@
-# Telperion for Unreal Engine 5.4 – 5.9 (Arch / Omarchy Linux)
+# Telperion for Unreal Engine 5.9 (Linux, beta)
 
-Telperion ships a native zero-panic C99 library (`libtelperion_ffi.so`, `telperion_ffi.dll`, `libtelperion_ffi.dylib`) and an idiomatic UE5 C++ plugin (`plugins/unreal/Telperion/`) that brings incremental botanical growth, continuous 460-parameter species blending, and **always-physical cantilever limb dynamics** (wind, actor pushes, multi-hit axe chopping, branch severing, trunk felling above the buttress stump, and sloped-terrain branch bending) into Unreal Engine 5.
+The plugin grows Telperion trees inside Unreal Engine: year by year, with wind, pushes, axe cuts, pruning, felling and seasons. It draws them with the same procedural bark and leaf formulas as Tree Studio. There is no download yet: npm has Telperion 0.5.0, without the plugin, and a Linux zip comes with 1.0. Until then, build the plugin from this repository with sections 1 to 3.
+
+## Install the zip (from 1.0 on)
+
+You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and no copy of this repository. Windows and macOS zips are not planned for 1.0. `<version>` below is the release you download.
+
+1. Download `Telperion-<version>-UE5.9-Linux.zip` and its `.sha256` from [Releases](https://github.com/DanielKillenberger/telperion/releases). To check the download, run `sha256sum -c "Telperion-<version>-UE5.9-Linux.zip.sha256"` beside it.
+2. Unzip it into your project, so that `Plugins/Telperion/Telperion.uplugin` sits beside your `.uproject`:
+   ```bash
+   mkdir -p <YourProject>/Plugins
+   unzip "Telperion-<version>-UE5.9-Linux.zip" -d <YourProject>/Plugins
+   ```
+3. Open the project and **switch the plugin on under Edit > Plugins**: search for "Telperion", tick **Telperion Botanical Trees** and restart the editor when it asks. The plugin is off until you do this. A Blueprint project works, and you compile nothing to use the editor.
+4. Drag **Telperion Tree Actor** into a level and press Play. The tree grows when play begins. Choose its species, age and seed under **Telperion > Species**.
+
+**To package a game,** package for Linux as usual. A Blueprint project needs no C++ class. The plugin's library and materials go into the game by themselves. If a command-line build stops with "no targets have been found", the plugin is not switched on in that project.
+
+**Known limit:** once a whole tree is in view, a few leaves can hang in the air beside the trunk, because the plugin leaves out thin twigs but not their leaves. To draw every twig, turn off **Enable Multi Lod Wood** under **Telperion > Rendering**. That costs many more triangles (about 452,000 instead of 11,000 for the wood of a 30-year-old oak).
+
+**Known limit:** from the middle distance on, a pine or spruce shoot is drawn as a plain spike without needles, which shows at the edge of the crown. Close up, every needle is drawn.
 
 ## 1. Install Unreal Engine 5.9 on Arch / Omarchy Linux
 
@@ -57,22 +76,27 @@ g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
       <YourUE5Project>/Plugins/Telperion/Binaries/Linux/
    ```
    (`TelperionRuntime.Build.cs` prefers an authoritative `ThirdParty/Telperion/lib/{Linux,Win64,Mac}` source or in-repo `target/release/` build when present so rebuilds always refresh deployed binaries, and resolves self-contained staged packages directly from `Binaries/{Linux,Win64,Mac}` matching UE's built-in `${ORIGIN}` RPATH on Linux.)
-3. Verify the staged plugin compiles and packages cleanly against Unreal Engine 5.9 with `RunUAT.sh BuildPlugin` (no `TELPERION_REPO_ROOT` or `LD_LIBRARY_PATH` required):
-   ```bash
-   ~/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh BuildPlugin \
-     -Plugin="<YourUE5Project>/Plugins/Telperion/Telperion.uplugin" \
-     -Package="/tmp/telperion-ue59-pkg" \
-     -TargetPlatforms=Linux -Rocket
+3. Switch the plugin on in `YourProject.uproject`. It is off by default, and Unreal compiles only plugins that are on:
+   ```json
+   "Plugins": [{ "Name": "Telperion", "Enabled": true }]
    ```
-   Or regenerate project files and build your UE5 editor target:
+4. Compile the plugin before you open the project (no `TELPERION_REPO_ROOT` or `LD_LIBRARY_PATH` required). **In a C++ project**, build its editor target:
    ```bash
    ~/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/Linux/Build.sh \
      YourProjectEditor Linux Development \
      -Project="$(pwd)/YourProject.uproject" -WaitMutex
    ```
-4. Open the project and verify **Edit -> Plugins -> Procedural -> Telperion Botanical Trees** is enabled.
-5. Drag **`ATelperionTreeActor`** into a level (or attach **`UTelperionTreeComponent`** to any Actor). Call `ApplyAxeStrike`, `PruneAtPoint`, `StepYears`, `SetPreset`, `BlendPresets`, or `SetSeason` from Blueprint or C++. To plant your own species instead of a preset, see [Plant a custom species from JSON](#plant-a-custom-species-from-json).
-6. **Automated Offscreen Vulkan Visual QA:** Before shipping any plugin or shader change, run the permanent headless UE 5.9 Visual QA harness (`scripts/ue-visual-qa.sh`) documented in **[docs/unreal-qa.md](unreal-qa.md)** to verify leaf/blossom shadow casting, procedural bark relief, outward shading, material slots, and Age-40 Vulkan FPS.
+   **In a Blueprint project**, which has no target to build, compile the plugin by itself:
+   ```bash
+   ~/UnrealEngine/UE_5.9/Engine/Build/BatchFiles/RunUAT.sh BuildPlugin \
+     -Plugin="<YourUE5Project>/Plugins/Telperion/Telperion.uplugin" \
+     -Package="$HOME/telperion-plugin/Telperion" \
+     -TargetPlatforms=Linux -Rocket
+   ```
+   Then replace `<YourUE5Project>/Plugins/Telperion` with `$HOME/telperion-plugin/Telperion`. Add the line `"EnabledByDefault": false,` above `"Installed": true,` in its `Telperion.uplugin`: `BuildPlugin` drops it, and without it a Blueprint project cannot be packaged as a game.
+5. Open the project. **Edit > Plugins > Procedural > Telperion Botanical Trees** shows the plugin switched on.
+6. Drag **`ATelperionTreeActor`** into a level (or attach **`UTelperionTreeComponent`** to any Actor). Call `ApplyAxeStrike`, `PruneAtPoint`, `StepYears`, `SetPreset`, `BlendPresets`, or `SetSeason` from Blueprint or C++. To plant your own species instead of a preset, see [Plant a custom species from JSON](#plant-a-custom-species-from-json).
+7. **Automated Offscreen Vulkan Visual QA:** Before shipping any plugin or shader change, run the permanent headless UE 5.9 Visual QA harness (`scripts/ue-visual-qa.sh`) documented in **[docs/unreal-qa.md](unreal-qa.md)** to verify leaf/blossom shadow casting, procedural bark relief, outward shading, material slots, and Age-40 Vulkan FPS.
 
 ### Plant a custom species from JSON
 
@@ -129,7 +153,7 @@ Graph 4.6 adds `LeafBackPubescence` from `telperion_mesh_leaf_back_pubescence`. 
 
 Graph 4.5 reads four vectors from `telperion_mesh_exfoliation`. `PeelFresh` carries linear RGB and curl, `PeelEarly` carries linear RGB and exfoliation, and `PeelLate` supplies the final exposed colour before the vertex bark pigment takes over. Its alpha is the specimen phase derived from the skeleton seed. `PeelZones` carries cell size in metres, elongation, edge lift and ridge scale in metres. By default, exfoliation fades in between 6 and 22 mm of branch radius, with smaller sheets on tapering branches. New tissue replaces coarse fissures and lenticels with fine grain. The curl normal fades at grazing angles. Frayed rims dry as they lift, and the adjacent younger tissue receives their contact shadow. A dormant material returns four zero vectors. The C struct for material v2 and the baked atlas keys are unchanged. Query the current parameter count before allocating flat family buffers.
 
-Graph 4.2 takes `leafFormVariation` and `leafChromaVariation` from `telperion_mesh_blade_variation`. These two material values control differential blade expansion, folding and pigment response. The six per-instance floats stay unchanged. On the shared template only, UV1 and UV2 contain the local midrib axis and transverse offset from `telperion_mesh_leaf_frames`. A closed needle uses the axis to vary its growth and pigment independently on a spray. Its fourth component stores two radial coordinates as an integer in 1024–2047. A flat blade that a coarser level draws for several parts has 1040 there where it shows its upper face alone, −1048 where it shows its underside alone and −1040 where it shows both (`leaf_front`), and is shaded round (`leaf_round_normal`). A rigid shoot sheath has a zero axis and a marker of one. The graph uses the existing random stream and sky visibility. Its instance seed differs from Studio's packed leaf ID, so the same response curves can produce different individual patterns. Pass form variation, blade span in metres and developmental fold after thickness to `leaf_surface_curl` and `leaf_surface_curl_slopes`.
+Graph 4.2 takes `leafFormVariation` and `leafChromaVariation` from `telperion_mesh_blade_variation`. These two material values control differential blade expansion, folding and pigment response. The six per-instance floats stay unchanged. On the shared template only, UV1 and UV2 contain the local midrib axis and transverse offset from `telperion_mesh_leaf_frames`. A closed needle uses the axis to vary its growth and pigment independently on a spray. Its fourth component stores two radial coordinates as an integer in 1024–2047. A flat blade that a coarser level draws for several parts has 1040 there where it shows its upper face alone, −1048 where it shows its underside alone and −1040 where it shows both (`leaf_front`), and is shaded round (`leaf_round_normal`). A rigid shoot sheath has a zero axis and a marker of one. The graph uses the existing random stream and sky visibility. Its instance seed differs from Studio's packed leaf ID, so the same response curves can produce different individual patterns. Pass form variation, blade span in metres and developmental fold after thickness to `leaf_surface_curl` and `leaf_surface_curl_slopes`. Since graph 5.8 `leaf_surface_curl` also takes the half width from `leaf_half_width`, and `leaf_surface_curl_slopes` the derivatives of `leaf_lateral`, so a narrow blade ends in its own tip; the 5.7 asset does not compile against this include, so recook `M_TelperionDefaultFoliage` with it.
 
 The graph reserves up to 22% headroom for strongly red backlighting, scaling all channels together. It uses effective depth from the mean transmission of each mip footprint. Rebuild the FFI library when updating the graph. Custom nodes using the private shader include should use `leaf_optical_transmittance` in place of `leaf_transmittance_albedo`, `leaf_scatter` or `transmitted` for the unlit coefficient. In graph 4.6 custom nodes call `leaf_cuticle(front, f0, rough, sheen_amount, density, grain)`. Pass zero for both new arguments to retain earlier results. Graph 3.7 also passes a leading face flag to `leaf_pigment`.
 
@@ -284,3 +308,16 @@ In Unreal Engine 5:
 2. Enter the exact `ue5_landscape.scale_cm` (`X`, `Y`, `Z`) printed by `fetch-swissalti3d.py` (where `Z = (max_m - min_m) * 100 / 512`).
 3. Leave the Landscape Actor at `Location Z = 0` and spawn trees at `(x_m * 100, y_m * 100, ue5_local_z_cm)` — **or** set the Landscape Actor's `Location Z = ue5_landscape.origin_z_cm` if spawning trees at absolute sea-level `elevation_m * 100`.
 4. Spawn `ATelperionTreeActor` instances from `placements.json` (via Editor Utility Blueprint or PCG JSON reader) with `bEnableTerrainContacts = true` so felled trees crash down the real Alpine hillside and bend their branches against the sloped Landscape!
+
+## 6. Make the release zip (maintainers)
+
+`scripts/ue-release-zip.sh <commit> <out-dir>` makes the Linux zip and its `.sha256` from a commit, never from the working tree. It builds the native library with Unreal's own toolchain, so that the plugin starts on older Linux systems, runs `BuildPlugin`, and refuses a zip that lacks a file or points at the build machine's library folder. The commit must carry one version in both `package.json` and `Telperion.uplugin`, or the script stops at once. They differ on `master` until the 1.0 release sets both. Keep the output off `/tmp`:
+
+```bash
+telperion-heavy 4 --threads 2 -- taskset -c 0-1 \
+  scripts/ue-release-zip.sh HEAD ~/.cache/telperion-release/zip
+```
+
+Measured on 23 December 2026: 10 minutes on two threads, 3.2 GiB peak memory. `taskset` keeps Unreal's build tool to the two threads.
+
+Before a release, unzip the result into a new project made from Unreal's **Blank** template, with `TELPERION_REPO_ROOT` and `LD_LIBRARY_PATH` unset. Grow a tree, look at it, and package the project as a game. Packaging took 8 minutes and 3.3 GiB on the same two threads.

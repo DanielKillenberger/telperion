@@ -22,7 +22,8 @@ struct DrawSlot { start: u32, level: f32, eye: vec4f, forward: vec4f }
 @group(1) @binding(4) var<storage, read> foliage_limbs: array<u32>;
 @group(1) @binding(5) var<storage, read> sky_vis_buf: array<u32>;
 /// The element's vertices as `foliage.rs`'s `coordinates` lays them: the
-/// surface coordinate, the sheet and the pivot, ten floats a vertex.
+/// surface coordinate, the sheet, the pivot and the face, thirteen floats a
+/// vertex.
 @group(1) @binding(6) var<storage, read> sheets: array<f32>;
 const LIMBS = 3u;
 
@@ -53,6 +54,8 @@ struct Varying {
     @location(1) mesh_pos: vec3<f32>,
     @location(2) coord: vec2<f32>,
     @location(3) @interpolate(flat) unit: vec2<u32>,
+    /// Offset from the midrib, `leaf_lateral`.
+    @location(5) lateral: f32,
 };
 
 /// The values one unit has over all its fragments.
@@ -86,7 +89,7 @@ struct Unit {
 
 /// The values of the unit of placement `id` that `vertex` belongs to.
 fn unit_of(id: u32, vertex: u32) -> Unit {
-    let row = vertex * 10u;
+    let row = vertex * 13u;
     let kind = sheets[row];
     let sheet = vec4f(sheets[row + 2u], sheets[row + 3u], sheets[row + 4u], sheets[row + 5u]);
     let pivot = vec4f(sheets[row + 6u], sheets[row + 7u], sheets[row + 8u], sheets[row + 9u]);
@@ -257,6 +260,7 @@ fn vertex(
     @location(2) template_uv: vec2<f32>,
     @location(3) sheet: vec4f,
     @location(4) pivot: vec4f,
+    @location(5) face: vec3f,
 ) -> Varying {
     let id = list[draw_slot.start + instance];
     let base = id * LEAF_WORDS;
@@ -303,8 +307,9 @@ fn vertex(
         let delta = leaf_offset(sheet, leaf_nrm, coord.x, seed_shape, u.lichen_detail.z);
         expanded += delta;
         leaf_pos = expanded;
-        let curl = leaf_surface_curl(coord, seed_shape, u.leaf_detail.w, u.lichen_detail.z, length(sheet.xyz), fold);
-        leaf_pos += normalize(leaf_nrm) * curl.x;
+        let curl = leaf_surface_curl(coord, seed_shape, u.leaf_detail.w, u.lichen_detail.z, length(sheet.xyz), fold,
+            vec2f(leaf_half_width(sheet, coord.y), 0.0));
+        leaf_pos += sheet_face(face, leaf_nrm) * curl.x;
         if (u.crown_centre.w > 0.5 && sheet.w < 1024.0) {
             let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
             let q = leaf_blade_pose(
@@ -390,6 +395,7 @@ fn vertex(
     }
     out.normal = facing;
     out.mesh_pos = expanded;
+    out.lateral = leaf_lateral(sheet, coord.y);
     // The signed side travels with the leaf in a rotated spray.
     // Shared coarse triangles can cross the midrib without erasing it.
     out.coord = coord;
@@ -549,6 +555,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
             dpdy_m,
             dpdx_c,
             dpdy_c,
+            vec2f(dpdx(in.lateral), dpdy(in.lateral)),
         ) * (1.0 - 0.5 * subpixel);
     }
     let n = leaf_surface_normal(

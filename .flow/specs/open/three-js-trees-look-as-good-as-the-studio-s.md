@@ -1,7 +1,6 @@
 ---
 id: three-js-trees-look-as-good-as-the-studio-s
 title: "Three.js trees look as good as the Studio's"
-after: [a-three-js-game-dresses-our-trees-in-its-own-leaves]
 ---
 
 ## Goal

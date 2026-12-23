@@ -94,25 +94,30 @@ fn blades([upper, under]: [f64; 2]) -> impl FnMut() -> f32 {
 /// signed surface coordinate. W = 1 with a zero axis identifies an axial
 /// sheath, distinct from a degenerate or isolated LOD vertex.
 pub fn frames(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> Vec<[f32; 4]> {
-    frames_and_pivots(points, uv, triangles, levels).0
+    sheets(points, uv, triangles, levels).frames
 }
 
-/// Per-vertex local sheet frame `(axis.xyz, transverse_or_radial_w)` and
-/// petiole pivot `(origin.xyz, along_spray_frac)` for every vertex of a
-/// foliage template mesh.
-pub fn frames_and_pivots(
-    points: &[Vec3],
-    uv: &[f32],
-    triangles: &[u32],
-    levels: &[u32],
-) -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
+/// What every vertex of a foliage template mesh knows of its own sheet.
+pub struct Sheets {
+    /// The local frame `(axis.xyz, transverse_or_radial_w)`.
+    pub frames: Vec<[f32; 4]>,
+    /// The petiole pivot `(origin.xyz, along_spray_frac)`.
+    pub pivots: Vec<[f32; 4]>,
+    /// The one direction an open sheet or a coarser level's blade faces,
+    /// whatever its cup leans each vertex's normal to; zero on a shaft or
+    /// connector.
+    pub faces: Vec<[f32; 3]>,
+}
+
+pub fn sheets(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> Sheets {
     if uv.len() != points.len() * 2 {
-        return (
-            vec![[0.; 4]; points.len()],
-            vec![[0., 0., 0., 0.5]; points.len()],
-        );
+        return Sheets {
+            frames: vec![[0.; 4]; points.len()],
+            pivots: vec![[0., 0., 0., 0.5]; points.len()],
+            faces: vec![[0.; 3]; points.len()],
+        };
     }
-    let (sheets, of) = sheets(points, uv, triangles, levels);
+    let (sheets, of) = pieces(points, uv, triangles, levels);
     let mut min_y = f64::INFINITY;
     let mut max_y = f64::NEG_INFINITY;
     for (i, sheet) in sheets.iter().enumerate() {
@@ -138,6 +143,7 @@ pub fn frames_and_pivots(
     };
     let mut out_frames = Vec::with_capacity(points.len());
     let mut out_pivots = Vec::with_capacity(points.len());
+    let mut faces = vec![[0.; 3]; points.len()];
     for (i, &p) in points.iter().enumerate() {
         let sheet = &sheets[of[i]];
         let (_, lo, n) = sheet.low.unwrap();
@@ -161,6 +167,11 @@ pub fn frames_and_pivots(
         };
         let pivot = [origin.x as f32, origin.y as f32, origin.z as f32, along];
         let blade = blade[of[i]];
+        let open = blade.is_some() || !sheet.closed();
+        if sheet.sided && open && across.length_squared() >= 1e-30 {
+            let face = across.cross(axis).normalized();
+            faces[i] = [face.x as f32, face.y as f32, face.z as f32];
+        }
         if sheet.sided && axis.length_squared() > 1e-14 && (sheet.closed() || blade.is_some()) {
             let w = blade.unwrap_or_else(|| radial_pair(axis, p - origin));
             out_frames.push([axis.x as f32, axis.y as f32, axis.z as f32, w]);
@@ -180,7 +191,11 @@ pub fn frames_and_pivots(
         ]);
         out_pivots.push(pivot);
     }
-    (out_frames, out_pivots)
+    Sheets {
+        frames: out_frames,
+        pivots: out_pivots,
+        faces,
+    }
 }
 
 /// How much of what the finest level's parts show is their upper side alone,
@@ -205,7 +220,7 @@ fn openness(sheets: &[Sheet]) -> f64 {
 
 /// The connected pieces of an element, each at its first vertex's place, and
 /// that place for every vertex.
-fn sheets(
+fn pieces(
     points: &[Vec3],
     uv: &[f32],
     triangles: &[u32],
@@ -260,7 +275,7 @@ pub fn turns(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> 
     if uv.len() != points.len() * 2 {
         return vec![Vec3::ZERO; points.len()];
     }
-    let (sheets, of) = sheets(points, uv, triangles, levels);
+    let (sheets, of) = pieces(points, uv, triangles, levels);
     // A closed part shows half of itself, whose faces keep this much.
     let kept = openness(&sheets).clamp(std::f64::consts::FRAC_2_PI, 1.);
     let turn = (1. - kept * kept).sqrt() / kept;
@@ -339,7 +354,7 @@ fn as_many_blades_show_one_side_as_the_parts_do() {
             false => [0, 3, 1, 0, 2, 3],
             true => [0, 1, 3, 0, 3, 2],
         };
-        one_sided(&sheets(&points, &uv, &finest, &[]).0)
+        one_sided(&pieces(&points, &uv, &finest, &[]).0)
     };
     let hidden = (1. - f64::sqrt(0.5)) / (1. + f64::sqrt(0.5));
     let near = |a: [f64; 2], b: [f64; 2]| (0..2).all(|k| (a[k] - b[k]).abs() < 1e-9);

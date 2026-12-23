@@ -130,12 +130,8 @@ pub(crate) fn roots_volume(runs: &[RootRun], ground_y: &impl Fn(f64, f64) -> f64
                 continue;
             }
             let area = |s: &RootSample| {
-                if run.bearer.is_some() {
-                    return std::f64::consts::PI * s.radius * s.radius;
-                }
-                let y_rel = s.position.y - ground_y(s.position.x, s.position.z);
-                let a = ((s.radius - y_rel) / 0.6).clamp(s.radius / 32.0, s.radius);
-                std::f64::consts::PI * a * s.radius
+                let height = s.position.y - ground_y(s.position.x, s.position.z);
+                std::f64::consts::PI * run.half_width(s, height) * s.radius
             };
             let a0 = area(s0);
             let a1 = area(s1);

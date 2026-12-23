@@ -3684,10 +3684,10 @@
     "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) in emitted_aspect."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": ". clamp ( s . radius / 32 . 0 , s . radius )",
+    "path": "crates/telperion-core/src/tree/roots.rs",
+    "site": ". clamp ( at . radius / 32 . 0 , at . radius )",
     "classification": "numeric",
-    "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) when integrating drawn root volume."
+    "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) where a root's half-width is read."
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
@@ -6928,5 +6928,11 @@
     "site": "for k in 0 . . 3 {",
     "classification": "algorithm",
     "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/lean_year.rs",
+    "site": "while earned [ 0 ] + reserve < due [ 0 ] {",
+    "classification": "algorithm",
+    "reason": "Sheds one losing shoot a pass until the year's income and reserve cover the upkeep; it ends there or when no loser is left, not at a count."
   }
 ]
