@@ -81,6 +81,8 @@ describe("hydrate", () => {
     const older = structuredClone(family);
     for (const row of ["stalkRed", "stalkShare", "cupRed"]) Reflect.deleteProperty(older.material, row);
     expect(hydrate(older).material).toMatchObject({ stalkRed: 0.24, stalkShare: 0, cupRed: 0.26 });
+    Reflect.set(older.material, "stalkShare", null);
+    expect(hydrate(older).material.stalkShare).toBeNull();
   });
 
   it("refuses unknown children inside retired groups and non-object retired groups", () => {
