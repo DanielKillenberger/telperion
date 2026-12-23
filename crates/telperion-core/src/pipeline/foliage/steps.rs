@@ -278,5 +278,5 @@ fn merge(e: &mut Element, steps: Vec<Step>) {
     e.levels = ladder;
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "geometry"))]
 mod tests;

@@ -416,7 +416,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let dpdy_m = dpdy(in.mesh_pos.xyz);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
-    if (leaf_is_blade(mark)) {
+    if (leaf_is_flat(mark)) {
         geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
     }
     let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));

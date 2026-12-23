@@ -83,7 +83,7 @@ struct Unit {
     chirality: f32,
     // How much its margin varies from the drawn outline.
     ragged: f32,
-    // W of its sheet, which marks a closed shaft and a coarser level's blade.
+    // W of its sheet, which marks a closed shaft and a coarser level's flat part.
     sheet: f32,
 };
 
@@ -473,9 +473,9 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let dpdy_w = dpdy(world);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
-    // Petals face as their flower lays them: a blade for some faces so too.
+    // Petals face as their flower lays them: a flat part for some faces so too.
     let flower = u.crown_shade.z > 0.0;
-    if (leaf_is_blade(unit.sheet) && !flower) {
+    if (leaf_is_flat(unit.sheet) && !flower) {
         geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
     }
     let front = leaf_front(unit.sheet, toward);

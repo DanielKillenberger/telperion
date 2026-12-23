@@ -1169,7 +1169,7 @@ float3 leaf_offset(float4 frame_3, float3 normal_1, float s_1, float2 seed_3, fl
     return ((side_1 * (_e114.x / side_len)) + (axis_2 * (_e114.y / span_3)));
 }
 
-bool leaf_is_blade(float mark)
+bool leaf_is_flat(float mark)
 {
     bool local_15 = (bool)0;
 
@@ -1184,7 +1184,7 @@ bool leaf_is_blade(float mark)
 
 float leaf_lateral(float4 frame_4, float v_1)
 {
-    const bool _e3 = leaf_is_blade(frame_4.w);
+    const bool _e3 = leaf_is_flat(frame_4.w);
     if (_e3) {
         return 0.0;
     }

@@ -1061,7 +1061,7 @@ fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) ->
 // offset its frame holds, or on a shaft the packed radius's share.
 // A blade a coarser level draws holds none and is not cupped, twisted or waved.
 fn leaf_lateral(frame: vec4f, v: f32) -> f32 {
-    if (leaf_is_blade(frame.w)) { return 0.0; }
+    if (leaf_is_flat(frame.w)) { return 0.0; }
     if (frame.w < 1024.0) { return frame.w; }
     let pair = frame.w - 1024.0;
     let hi = floor(pair / 32.0);
@@ -1316,7 +1316,7 @@ fn leaf_round_normal(
     return normalize(side) * out + normalize(ahead) * sqrt(1.0 - out * out);
 }
 
-fn leaf_is_blade(mark: f32) -> bool {
+fn leaf_is_flat(mark: f32) -> bool {
     return mark <= -1024.0 || abs(mark - LEAF_BLADE) < 0.5;
 }
 

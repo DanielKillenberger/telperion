@@ -1403,7 +1403,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "// A closed shaft has no underside, and a coarser level's blade may stand for one side alone.\n"
         "bool front = isLeaf ? leaf_front(frame.w, toward) : toward;\n"
         "// Such a blade is shaded as the round parts it stands for.\n"
-        "if (isLeaf && leaf_is_blade(frame.w)) {\n"
+        "if (isLeaf && leaf_is_flat(frame.w)) {\n"
         "    geomN = leaf_round_normal(geomN, LeafView, UV0.y, ddx(PosedWorldPos), ddy(PosedWorldPos), ddx(UV0), ddy(UV0));\n"
         "}\n"
         "float WitheredFlag = AxisSeed < 0 ? 1.0 : 0.0;\n"
