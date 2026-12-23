@@ -122,7 +122,7 @@ before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
     a visible desktop window) at default density `256` (small-before-large; no
     1,024-tree capture burn). It needs more than 5 GB of memory (killed silently
     under a 5 GB cap on 22 Dec 2026); give `telperion-heavy` at least 6 GB
-    (e.g. `telperion-heavy 6 --threads 2 -- npm run test:landscape`). It verifies zero page/console errors, non-blank
+    (e.g. `telperion-heavy 6 --card --threads 2 -- npm run test:landscape`). It verifies zero page/console errors, non-blank
     WebGPU output, active streaming Hero promotions *during* camera motion,
     bounded main-thread `rAF` frame pacing (catching multi-hundred-MB GPU
     upload stalls), and calm post-stop pixel deltas (catching delayed pop-in
