@@ -30,6 +30,14 @@ Measured by the host on 23 Dec 2026 (a package build from before the last merges
 - **R8 Size.** The Wasm and script ceilings in `scripts/artifact-budgets.json` hold. `three.js` has about 25 bytes left under its ceiling, so the forest is its own entry or the owner is asked, with the number.
 - **R9 Docs.** README, `packages/three/README.md` and the landing page or Export dialog show a forest in a few lines. A runnable example page of the test scene is in the repository.
 
+Added 23 Dec 2026 by the host, after the first game that uses the package answered. This work is the first priority of 1.0.
+
+- **R10 Our own foliage is the main case.** The game drops its own needle sprays, a workaround, once our steps look as good or better at the distance of a strategy game and run well. `a-three-js-game-dresses-our-trees-in-its-own-leaves` is parked, so the ladder type belongs to this spec alone and may be simplified.
+- **R11 The whole crown stays.** At every step the drawn tree keeps its full height and its outline in 8 directions within a bar the builder proposes and the host sets, and the leader is never dropped. A test holds it. The game's own attempt kept the biggest branches and left spruces looking chopped off.
+- **R12 Thin needles do not fade with distance.** Covered area is kept at every step, measured in pictures at the distance the step is drawn, not only on meshes. The game's own needles vanished in the mipmaps.
+- **R13 The steps are handed out plainly.** A game gets reusable meshes for each step of a grown tree, instances them itself in three.js and decides when to switch; where a whole-tree mesh is cheaper at a distance, the step is one. The forest object of R3 is built on the same steps and is optional.
+- **R14 The game's test.** The same seeded Norway spruce close, at gameplay zoom, and with about 4,000 trees on screen. The game handles snow and wind itself; our wind still works for others (R6).
+
 ## Boundaries
 
 - The pieces and materials a tree is dressed with belong to `a-three-js-game-dresses-our-trees-in-its-own-leaves` and `three-js-trees-look-as-good-as-the-studio-s`. The seam between the specs is fixed below.
@@ -39,7 +47,7 @@ Measured by the host on 23 Dec 2026 (a package build from before the last merges
 ## Decision Context
 
 - **Checked in the code by the host, 23 Dec 2026, master at `a5a785dba`:** the core makes nested steps for each element with a deviation in metres (`crates/telperion-core/src/pipeline/foliage/levels.rs`), two more for conifer shoots (`pipeline/grow/spray_lod.rs`), and view-independent coarse wood (`coarse_prefix` in `pipeline/surface/curve/tessellate.rs`). The Wasm build request already reads a `detail` of `minWoodRadius` and `foliagePrefix` (`crates/telperion-wasm/src/generate.rs`). The WebGPU forest merges leaves in groups of 4, 16 and 64 and keeps their area (`crates/telperion-render/src/shaders/forest_foliage_select.wgsl`). The npm output holds none of the element's steps: only the finest mesh, the packed placements and the full wood. `packages/three/three.ts` makes one `InstancedMesh` for all leaves of a tree and has no notion of distance.
-- **The seam (host).** A piece of foliage is a ladder: meshes from coarse to fine, each with its deviation in metres, plus one material. This spec chooses and draws steps of any ladder. The own-leaves spec supplies a game's ladder, which may have a single step. Neither knows which of the two it was given.
+- **The seam (host; since 23 Dec 2026 the own-leaves spec is parked and the ladder is this spec's alone, R10).** A piece of foliage is a ladder: meshes from coarse to fine, each with its deviation in metres, plus one material. This spec chooses and draws steps of any ladder. The own-leaves spec supplies a game's ladder, which may have a single step. Neither knows which of the two it was given.
 - **The test scene** comes from the first game that uses the package: 3,786 spruces and saplings plus 447 seedlings on its largest map.
 - WebGL cannot choose detail on the card the way our WebGPU renderer does, so the choice per tree or per group of leaves probably runs on the CPU. Unproven; the design note settles it.
 - 60 pictures a second is the host's choice of bar.
