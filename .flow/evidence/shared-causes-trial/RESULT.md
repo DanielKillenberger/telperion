@@ -25,7 +25,7 @@ Each sheet shows a photograph, today's tree, one group changed at a time, then a
 - Lower limbs do not die from shade on these trees. With the rule off (`crownClearFrac` 0) teak, rubber and redwood keep leaves almost to the ground: `no-clear-trunk-rule.jpg`.
 - It is not a hard line in the code: below the set share of the height, a limb's upkeep cost rises with the square of the depth. A high share with no extra strength (`crownClearFrac` 0.8, `crownClearStrength` 0) thins the crown base gradually. That looks better on teak and rubber, and gives the redwood short living stubs along the trunk.
 - The same setting is wrong for the lime: it leaves long bare poles. An open-grown lime keeps its low limbs, so there I turned the rule off.
-- Missing: shade from neighbouring trees. The grower can take it (`set_external_canopies`), but no species value or preset uses it, so every tree grows in the open and the height rule stands in for the forest. Also missing: dead limbs that break off.
+- Missing: shade from neighbouring trees. The grower can take it (`set_external_canopies`) and the browser's forest view passes it in, but a tree drawn alone grows in the open. No species value says "grown in a stand", so the height rule stands in for the forest. I did not test whether neighbours alone would clear the trunk. Also missing: dead limbs that break off.
 
 ## 3 Foot, roots and bark
 
