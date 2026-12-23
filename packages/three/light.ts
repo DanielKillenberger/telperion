@@ -17,7 +17,7 @@ import { vary } from "./colour";
 import { LIGHT_GLSL } from "./light.generated";
 import { lightNodes } from "./light.webgpu";
 import { BARK_DECLARED, BARK_FRAGMENT, BARK_VERTEX, BARK_VERTEX_DECLARED, barkRows, barkUniforms } from "./bark";
-import { LEAF_DECLARED, LEAF_FRAGMENT, leafUniforms } from "./leaf";
+import { BLADE_STEP, LEAF_DECLARED, LEAF_FRAGMENT, leafUniforms } from "./leaf";
 import type { Surface } from "./surface";
 
 /** What a point of a tree is, as the second byte of `aShade` holds it. */
@@ -68,7 +68,7 @@ function uniforms(family: Family) {
 
 const DECLARED = /* glsl */ `
 varying vec4 vShade;
-varying vec2 vAlong;
+varying vec3 vAlong;
 uniform vec4 treeRows, treeTissue, treeBlade, treeEdge, treePetalEye, treeVariation, treeLeafThrough, treePetalThrough;
 uniform vec3 treeLeaf, treeLeafBack, treePetalBack;
 ${LIGHT_GLSL}
@@ -86,6 +86,7 @@ treeSunlit += saturate(dot(normal, light.direction)) * light.color;
 /** A fruit's skin, which stands past every petal, lets no light through: it is lit as wood. */
 const PLACED = /* glsl */ `vShade = aShade;
 vAlong = aAlong;
+vShade.zw = fract(vShade.zw + aAlong.z * vec2(${BLADE_STEP}));
 if (aAlong.x > 1.0) vShade.y = 0.0;`;
 /** What the material itself is coloured, under the colour of the leaf. */
 const PIGMENT = /* glsl */ `vec3 treeDye = diffuseColor.rgb;
@@ -170,7 +171,7 @@ export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: 
     Object.assign(shader.uniforms, rows, skin);
     let vertex = at(shader.vertexShader, chunk("begin_vertex"), PLACED);
     if (bark) vertex = BARK_VERTEX_DECLARED + at(vertex, chunk("project_vertex"), BARK_VERTEX);
-    shader.vertexShader = `attribute vec4 aShade;\nattribute vec2 aAlong;\nvarying vec4 vShade;\nvarying vec2 vAlong;\n${TOWARD}` +
+    shader.vertexShader = `attribute vec4 aShade;\nattribute vec3 aAlong;\nvarying vec4 vShade;\nvarying vec3 vAlong;\n${TOWARD}` +
       at(vertex, chunk("shadowmap_vertex"), at(ShaderChunk.shadowmap_vertex, SUN_STEP, SUN_STEP.replace("shadowWorldNormal", "treeToward( shadowWorldNormal, directionalShadowMatrix[ i ] )"), false), false);
     let f = at(shader.fragmentShader, chunk("lights_physical_pars_fragment"), DECLARED + (bark ? BARK_DECLARED : "") + (leaf ? LEAF_DECLARED : ""));
     if (bark || leaf) f = at(f, chunk("normal_fragment_maps"), (bark ? BARK_FRAGMENT : "") + (leaf ? LEAF_FRAGMENT : ""));

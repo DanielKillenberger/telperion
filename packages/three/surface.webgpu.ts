@@ -91,7 +91,7 @@ export function closeNodes(
       });
     }
     if (leafMaps) {
-      const placed = geometry.hasAttribute("aAlong"), at = placed ? t.attribute("aAlong", "vec2") : t.vec2(0);
+      const placed = geometry.hasAttribute("aAlong"), at = placed ? t.attribute("aAlong", "vec3").xy : t.vec2(0);
       const uv = t.vec2(at.x, at.y.mul(0.5).add(0.5)), read = (k: 0 | 1) => placed ? leafMaps[k].sample(uv) : leafMaps[k].sample(uv).level(16);
       t.If(leafShown.greaterThan(0).and(kind.greaterThan(0.75)), () => {
         const shape = read(0).toVar();

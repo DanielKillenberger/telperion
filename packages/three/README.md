@@ -57,7 +57,7 @@ A material of your own receives this from each geometry, with the light on or of
 | `color` | wood, each vertex | the bark's colour at its age, three normalised 16-bit numbers |
 | `instanceColor` | leaves and flowers, each placement | the front colour, varied. On flowers that develop into fruit it is the geometry's `aPetal` |
 | `aShade` | wood, each vertex; leaves and flowers, each placement | four normalised bytes: the share of the sky the crown hides; what it is (wood 0, flower 0.5, leaf 1); and the two random numbers behind its hue and brightness |
-| `aAlong` | leaves and flowers, each vertex | how far along the blade or the petal the vertex stands, from 0 at the base to 1 at the tip (2 on a fruit's skin), and how far across it, from -1 to 1 |
+| `aAlong` | leaves and flowers, each vertex | how far along the blade or the petal the vertex stands, from 0 at the base to 1 at the tip (2 on a fruit's skin), and how far across it, from -1 to 1; on leaves also which blade of the placement it is on, so that the needles of a spray differ in hue |
 | `aBark` | wood, each vertex | where it stands on the bark, four normalised 16-bit numbers: metres along the limb over a range, the turn round the limb, the square root of its radius over the range, and the range over 1,024 m |
 
 If you merge the meshes into one, give every vertex a `color` (the wood's own, or the placement's `instanceColor`), its placement's `aShade`, its `aAlong` (0 on wood) and its `aBark` (0 on leaves and flowers), and build the tree with `merged: true`, so that each of its materials draws bark and leaves alike.

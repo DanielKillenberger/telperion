@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Box3, InstancedMesh, Mesh, Scene, type BufferGeometry, type Material, type MeshStandardMaterial } from "three";
 import { LEAF_WORDS, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds, type Family, type TreeOutput, type TreePreset } from "telperion";
 import { vary, woodColours } from "./colour";
+import { bladed } from "./leaf";
 import { KIND } from "./light";
 import { buildThreeTree, TelperionThreeTree } from "./three";
 
@@ -91,7 +92,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
     expect(foliage!.count).toBeGreaterThan(0);
     checkPlacements(foliage!, 1 - m.cuticleGloss, KIND.leaf, output.foliage!.skyVisibility);
     checkOutline(foliage!, output.foliage!, CUT.has(id));
-    expect(foliage!.geometry.getAttribute("aAlong").array).toBe(output.foliage!.coords);
+    expect(foliage!.geometry.getAttribute("aAlong").array).toEqual(bladed(output.foliage!.coords, output.foliage!.indices));
 
     expect(Boolean(output.organ)).toBe(FLOWERING.has(id));
     expect(Boolean(flowers)).toBe(Boolean(output.organ));
@@ -152,6 +153,11 @@ function checkPlacements(mesh: InstancedMesh, roughness: number, kind: number, s
   expect(mesh.geometry.getAttribute("normal").count).toBe(mesh.geometry.getAttribute("position").count);
   expect(mesh.boundingBox!.isEmpty()).toBe(false);
 }
+
+it("numbers the blades of a placement by the vertices they share", () => {
+  const along = bladed(new Float32Array(14).fill(0.5), [0, 1, 2, 2, 1, 3, 5, 4, 6]);
+  expect(Array.from({ length: 7 }, (_, v) => along[3 * v + 2])).toEqual([0, 0, 0, 0, 1, 1, 1]);
+});
 
 describe("buildThreeTree refuses what it cannot draw", () => {
   const family = PRESETS[0] as Family;

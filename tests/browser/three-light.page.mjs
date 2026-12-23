@@ -35,13 +35,13 @@ export function merged(tree, maps) {
         parts.normal.push(...point.fromBufferAttribute(normal, v).applyMatrix3(turn).normalize());
         parts.color.push(...(color ? own.fromBufferAttribute(color, v).multiply(tint) : tint));
         parts.aShade.push(...[0, 1, 2, 3].map(k => 255 * aShade.getComponent(s, k)));
-        parts.aAlong.push(aAlong?.getX(v) ?? 0, aAlong?.getY(v) ?? 0);
+        parts.aAlong.push(aAlong?.getX(v) ?? 0, aAlong?.getY(v) ?? 0, aAlong?.itemSize > 2 ? aAlong.getZ(v) : 0);
         parts.aBark.push(...[0, 1, 2, 3].map(k => aBark ? aBark.array[4 * v + k] : 0));
       }
     }
   }
   const geometry = new BufferGeometry();
-  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['aAlong', 2]]) geometry.setAttribute(name, new BufferAttribute(new Float32Array(parts[name]), size));
+  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['aAlong', 3]]) geometry.setAttribute(name, new BufferAttribute(new Float32Array(parts[name]), size));
   geometry.setAttribute('aShade', new BufferAttribute(Uint8Array.from(parts.aShade, Math.round), 4, true));
   geometry.setAttribute('aBark', new BufferAttribute(Uint16Array.from(parts.aBark), 4, true));
   const material = new MeshStandardMaterial({ vertexColors: true, side: 2, roughness: ROUGHNESS });

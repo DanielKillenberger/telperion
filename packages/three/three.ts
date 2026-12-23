@@ -22,6 +22,7 @@ import {
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, woodColours, type Variation } from "./colour";
+import { bladed } from "./leaf";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
 import { bare, dress, type Baking } from "./surface";
 
@@ -193,7 +194,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "leafFront"), variation);
     parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }, { leaf: blade }), colours));
     shaded(parts.at(-1)!, KIND.leaf, leaves, output.foliage.skyVisibility);
-    parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(coords, 2));
+    parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(bladed(coords, indices), 3));
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }

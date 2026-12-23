@@ -8,6 +8,7 @@
 import { Color, Vector3, type Matrix4, type AmbientLight, type BufferGeometry, type DirectionalLight, type HemisphereLight, type Light, type LightProbe, type MeshStandardMaterial, type Texture } from "three";
 import type * as TSL from "three/tsl";
 import { LIGHT_GLSL, LIGHT_WGSL } from "./light.generated";
+import { BLADE_STEP } from "./leaf";
 import type { LightRows } from "./light";
 import type { Surface } from "./surface";
 import { closeNodes } from "./surface.webgpu";
@@ -67,16 +68,17 @@ export function lightNodes(
   const t = tsl as unknown as Record<string, Node>;
   const row = Object.fromEntries(Object.entries(rows).map(([name, { value }]) => [name, t.uniform(value)]));
   const shade = t.attribute("aShade", "vec4"), hidden = shade.x, { normalWorld, normalWorldGeometry } = t;
-  const along = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aAlong") ? t.attribute("aAlong", "vec2").x : t.float(0))();
+  const place = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aAlong") ? t.attribute("aAlong", "vec3") : t.vec3(0))(), along = place.x;
   // A fruit's skin stands past every petal and is lit as wood, as in `./light`.
   const kind = t.select(along.greaterThan(1), 0, shade.y);
+  const draws = t.varying(shade.zw.add(place.z.mul(t.vec2(...BLADE_STEP))).fract());
   const made = new Map<boolean, Record<string, Node>>();
   const asked = (wgpu: boolean) => {
     const own = made.get(wgpu) ?? functions(tsl, wgpu);
     made.set(wgpu, own);
     return own;
   };
-  const { normalNode, close } = maps.bark || maps.leaf ? closeNodes(tsl, maps, row, kind, shade.zw, hidden, asked) : { normalNode: undefined, close: undefined };
+  const { normalNode, close } = maps.bark || maps.leaf ? closeNodes(tsl, maps, row, kind, draws, hidden, asked) : { normalNode: undefined, close: undefined };
   Object.assign(material, {
     ...normalNode && { normalNode },
     // A leaf reads its shadow a step toward the light, as `SHADOW` of `./light`:
@@ -99,7 +101,7 @@ export function lightNodes(
         // The maps are read where the normal is: before anything else asks of them.
         if (close) t.normalView.toStack();
         const pigment = ask.tree_pigment(kind, t.frontFacing, row.treeLeaf, row.treeLeafBack, row.treePetalThrough.xyz, row.treePetalBack,
-          row.treePetalEye, along, t.fwidth(along), shade.zw, row.treeVariation, row.treeEdge.w, hidden);
+          row.treePetalEye, along, t.fwidth(along), draws, row.treeVariation, row.treeEdge.w, hidden);
         colour.assign(t.select(kind.greaterThan(0.25), pigment.mul(t.materialColor.xyz), colour));
         if (close) {
           colour.assign(t.mix(colour, close.colour, close.shown));

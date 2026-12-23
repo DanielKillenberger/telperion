@@ -1,6 +1,6 @@
 import {
-  AgXToneMapping, CircleGeometry, CustomToneMapping, DataTexture, DirectionalLight, EquirectangularReflectionMapping, FloatType, LinearFilter,
-  Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, RGBAFormat, Scene, ShaderChunk, Vector3, WebGLRenderer,
+  AgXToneMapping, CircleGeometry, CustomToneMapping, DataTexture, DirectionalLight, EquirectangularReflectionMapping, FloatType, InstancedMesh, LinearFilter,
+  Matrix4, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, RGBAFormat, Scene, ShaderChunk, Vector3, WebGLRenderer,
 } from 'three';
 import { TreeEngine, presetById } from 'telperion';
 import { buildThreeTree } from '../../packages/three/three.ts';
@@ -72,12 +72,26 @@ async function stage(gpu, tone, size) {
   scene.add(ground);
 }
 
+/** Draws the wood as an instance turned, scaled and moved, inside a group that undoes it. */
+function instance(tree) {
+  const at = new Matrix4().makeRotationY(0.6).scale(new Vector3(1.5, 1.5, 1.5)).setPosition(3, 1, -2);
+  for (const mesh of tree.children.filter(part => part.name.startsWith('wood '))) {
+    const placed = new InstancedMesh(mesh.geometry, mesh.material, 1);
+    placed.setMatrixAt(0, at);
+    placed.applyMatrix4(at.clone().invert());
+    placed.frustumCulled = false;
+    tree.remove(mesh);
+    tree.add(placed);
+  }
+}
+
 function plant(id, options) {
   const family = structuredClone(presetById(id));
   family.skeleton.seed = 42;
   const output = engine.build(family, { surface: true, foliage: true, ...options?.outputs });
   if (tree) { scene.remove(tree, tree.light, tree.light.target); tree.dispose(); }
   tree = buildThreeTree(output, family, { tsl, ...options?.look });
+  if (options?.look?.instanced) instance(tree);
   tree.traverse(part => { part.castShadow = part.receiveShadow = true; });
   const { min, max } = output.surface.bounds, reach = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) * 0.62;
   const middle = new Vector3(...min).add(new Vector3(...max)).multiplyScalar(0.5);
