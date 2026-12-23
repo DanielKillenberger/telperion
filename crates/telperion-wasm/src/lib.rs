@@ -241,6 +241,10 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
         // Beside slot 15: the leaf's outline, one byte of alpha a texel of a
         // square; empty where nothing cuts the leaf or `mask` was declined.
         37 => of(&o.mask),
+        // Beside slots 6 and 7: five f64 a root station, position, half-height
+        // and half-width, and one u32 a run, one past its last station.
+        38 => of(&o.roots),
+        39 => of(&o.root_ends),
         _ => EMPTY,
     }
 }
