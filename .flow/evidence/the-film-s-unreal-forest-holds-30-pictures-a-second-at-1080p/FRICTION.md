@@ -26,3 +26,12 @@ are in the local scripts now.
 
 The host had asked at 11:14 for no new card runs before the release. I read the inbox at 11:42, after
 four short runs. Cost: about 5 minutes of the release's card time. I now read the inbox before each run.
+
+## 2026-12-23 12:35, 28 minutes waiting for memory (R3)
+
+A one-minute bench asked for 12 GB and never got them: the load went from 15 to 116, and smaller jobs
+that ask later are let in first. My own wait loop hid the queue's messages, so I noticed late. It asks for
+10 GB now (it peaked at 8.7).
+
+What would remove it: `telperion-heavy` letting jobs in by age, so that small ones cannot pass a large
+one for ever.
