@@ -1067,8 +1067,7 @@
   "/canopy/outward": 0.1,
   "/element/tipSharpness": 1.6,
   "/element/widestAt": 0.3,
-  "/element/curl": 0.12,
-  "/material/thickness": 2.3
+  "/element/curl": 0.12
  },
  "166": {
   "/canopy/leafSplay": 1,
