@@ -70,7 +70,7 @@ With the two small errors also corrected, in a rough way, over all 181 trees:
 
 ## Recommendation
 
-1. Correct the metric first. It decides which species get refused.
+1. Correct the metric first; it decides which species get refused. The species builder does this in its own pull request, and this spec uses that measure.
 2. One rule: wood limits how many leaves a twig carries, never their size. Broad leaves are placed one by one, needle shoots only where they fit whole.
 3. The shorter needle shoot comes from the species' parameters, so trees of one species keep sharing a mesh. The trial took it from the grown twigs; the formula is still to be found.
 4. Centre the 0.88 and the 1.10 to 1.20 on 1.

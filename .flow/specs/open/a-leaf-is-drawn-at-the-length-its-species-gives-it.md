@@ -7,11 +7,14 @@ title: A leaf is drawn at the length its species gives it
 
 `element.length` says how long a species' leaf is, and the tree carries leaves of that length. Today most are drawn much shorter: a whole leafy shoot is scaled down to fit the piece of twig it sits on, and its leaves shrink with it. A real plant does the opposite. A short piece of twig carries fewer leaves; the leaf keeps its size.
 
-## Background, measured and read on 23 Dec 2026
+## Background, corrected on 23 Dec 2026 by two separate runs
 
-- The quality check compared set and drawn length on 164 species: the median drawn leaf is under three quarters of the set length in 112, under half in 61, under a quarter in 23. Japanese black pine is set to 11.6 cm and drawn at 3.2 cm (sources: 7 to 13 cm); flowering dogwood 6.3 cm and 1.2 cm. It stands behind at least 19 refusals and doubts. The list is `leaf-length.txt` in that check's raw output.
-- The cause as read in the code by the host, not yet proven by a run: `crates/telperion-core/src/pipeline/grow/foliage_pack.rs`, `fitted_scale`. It takes the length of twig a shoot gets (`cap / span_slots`) as the upper limit of the shoot's scale, and that one scale applies to axis and leaves alike.
-- Raising `element.length` per species until the drawn length is right works on black pine, sage and dogwood, not in proportion, and it makes the parameter say something false.
+- The first version of this spec rested on `foliage_length_m`, which measures the first blade along the axis of its whole shoot, not along the blade. A black pine needle standing 74 degrees off its shoot read as 3.2 cm and is 11.7 cm long, set 11.6. The species builder repairs the measure in its own pull request; this spec uses that one.
+- What is real, over 181 trees grown on d343744ea with the spring scale taken out: 39 trees draw their leaves under three quarters of the set length, 17 under half, 6 under a quarter, nearly all of them shrubs with small leaves. Sagebrush is set to 3.9 cm and drawn at 0.24 cm. None of the 11 presets with leafy twigs is under 0.85.
+- For broad leaves the cause is `sc = sc.min(cap)` in `place_carried_sprays` (`foliage_pack.rs`), with `cap` the piece of twig over the shoot's axis: a 9 to 11 cm shoot on a piece of 0.4 to 6 cm. `fitted_scale` divides a piece among several shoots and acts on needle shoots only (dawn redwood 0.37).
+- `apicalTuft` shrinks leaves at free tips by up to 55 % and is the largest cause in 6 species.
+- The numbers, the ways tried and a recommendation: `.flow/evidence/a-leaf-is-drawn-at-the-length-its-species-gives-it/DESIGN.md`.
+- Raising `element.length` per species until the drawn length is right makes the parameter say something false.
 
 ## Acceptance Criteria
 
@@ -34,6 +37,8 @@ title: A leaf is drawn at the length its species gives it
 
 - 23 Dec 2026, host: belongs before 1.0, because it changes nearly every tree and a later change would alter everyone's trees. AGENTS.md, "Generator evolution", allows such a change with evidence. The owner decides on the pictures.
 - The builder first proves the cause and sends the host a design page with trial numbers; no full build before the answer.
+- 23 Dec 2026, builder: the cause is proven on sagebrush and refuted on black pine (the measure) and flowering dogwood (drawn in spring, young leaves at 0.34 of full size; 0.92 without that).
+- 23 Dec 2026, builder: R4 cannot hold as written. The model gives sage 53 and sagebrush 18 m2 of leaf per m2 of ground under the crown, against a median of 4.4 over all trees; full-size leaves at that area make solid balls. Put to the host, not decided.
 
 ## Open Questions
 
