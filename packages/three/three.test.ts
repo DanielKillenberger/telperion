@@ -9,6 +9,8 @@ let engine: TreeEngine;
 beforeAll(async () => { engine = await TreeEngine.create(); });
 afterAll(() => engine.dispose());
 
+/** The presets whose family row lobes or serrates the leaf's margin. */
+const CUT = new Set(["oregon-white-oak", "japanese-maple", "european-beech", "silver-birch", "weeping-willow"]);
 const FLOWERING = new Set([...TWO_TREES.map(tree => tree.id), "yoshino-cherry"]);
 
 function parts(tree: TelperionThreeTree): { wood: Mesh[]; foliage?: InstancedMesh; flowers?: InstancedMesh } {
@@ -32,6 +34,8 @@ function watchDisposal(tree: TelperionThreeTree): Map<object, number> {
   for (const mesh of tree.children as Mesh[]) {
     watch(mesh.geometry as BufferGeometry);
     watch(mesh.material as Material);
+    const { map } = mesh.material as MeshStandardMaterial;
+    if (map) watch(map);
     if (mesh instanceof InstancedMesh) {
       watch(mesh.instanceMatrix);
       if (mesh.instanceColor) watch(mesh.instanceColor);
@@ -78,6 +82,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
     expect(foliage!.count).toBe(output.foliage!.leaves.length / LEAF_WORDS);
     expect(foliage!.count).toBeGreaterThan(0);
     checkPlacements(foliage!, 1 - m.cuticleGloss);
+    checkOutline(foliage!, output.foliage!, CUT.has(id));
 
     expect(Boolean(output.organ)).toBe(FLOWERING.has(id));
     expect(Boolean(flowers)).toBe(Boolean(output.organ));
@@ -100,6 +105,24 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
     expect([...fired.values()].every(n => n === 1)).toBe(true);
   });
 });
+
+/** A cut leaf draws the core's mesh as it is, through the mask alone. */
+function checkOutline(mesh: InstancedMesh, foliage: NonNullable<TreeOutput["foliage"]>, cut: boolean): void {
+  const { map, alphaTest } = mesh.material as MeshStandardMaterial;
+  expect([...mesh.geometry.index!.array]).toEqual([...foliage.indices]);
+  expect([Boolean(foliage.mask), Boolean(map), mesh.geometry.hasAttribute("uv"), alphaTest]).toEqual([cut, cut, cut, cut ? 0.5 : 0]);
+  if (!cut) return;
+  const { edge, texels, uv } = foliage.mask!;
+  expect(map!.image).toMatchObject({ width: edge, height: edge, data: texels });
+  expect(uv.every(c => c >= 0 && c <= 1)).toBe(true);
+  // Every vertex's own coordinate: along the blade, and across it from the left margin.
+  expect(uv).toEqual(foliage.coords.map((c, i) => i % 2 ? 0.5 + 0.5 * c : c));
+  // White everywhere, so a map never tints the leaf; both sides of the cut present.
+  expect(texels.every((t, i) => i % 4 === 3 || t === 255)).toBe(true);
+  const kept = texels.filter((t, i) => i % 4 === 3 && t >= 128).length / (edge * edge);
+  expect(kept).toBeGreaterThan(0.2);
+  expect(kept).toBeLessThan(0.95);
+}
 
 function checkPlacements(mesh: InstancedMesh, roughness: number): void {
   const material = mesh.material as MeshStandardMaterial;
@@ -127,7 +150,7 @@ describe("buildThreeTree refuses what it cannot draw", () => {
   const leaves = (reference: { min: [number, number, number]; extent: [number, number, number] } | null): TreeOutput => ({
     foliage: {
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2]),
-      leaves: new Uint32Array(LEAF_WORDS * 2), reference, anatomy: null, bounds: null,
+      leaves: new Uint32Array(LEAF_WORDS * 2), reference, mask: null, anatomy: null, bounds: null,
     },
     diagnostics: {} as TreeOutput["diagnostics"],
   });
@@ -197,11 +220,29 @@ describe("buildThreeTree refuses what it cannot draw", () => {
     expect(() => buildThreeTree(leaves(null), family)).toThrow("The foliage has 2 placements and no reference box");
   });
 
+  it("names a leaf mask that is not its square", () => {
+    const output = leaves({ min: [0, 0, 0], extent: [1, 1, 1] });
+    output.foliage!.mask = { edge: 2, texels: new Uint8Array(12), uv: new Float32Array(6) };
+    expect(() => buildThreeTree(output, family)).toThrow("Malformed leaf mask: 12 bytes");
+  });
+
   it("names a material row that is not a number", () => {
     const broken = structuredClone(family);
     broken.material.hueRangeHigh = Number.NaN;
     expect(() => buildThreeTree(wood(), broken)).toThrow("Family material row hueRangeHigh is not a finite number");
   });
+});
+
+it("gives a moving tree's cut leaves shadow materials of their own", () => {
+  const family = structuredClone(PRESETS.find(p => p.id === "oregon-white-oak")!);
+  family.age = 8;
+  const tree = buildThreeTree(engine.build(family, { surface: true, foliage: true, motion: true }), family);
+  engine.release();
+  const { wood, foliage } = parts(tree);
+  expect(foliage!.customDepthMaterial).toBeDefined();
+  expect(foliage!.customDepthMaterial).not.toBe(wood[0].customDepthMaterial);
+  expect(foliage!.customDistanceMaterial).not.toBe(wood[0].customDistanceMaterial);
+  tree.dispose();
 });
 
 it("develops ripe skin in the same Three.js instanced flower and shadow draw", async () => {

@@ -238,6 +238,9 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
         // Per-vertex organ kinds and one RGBA8 development word per placement.
         35 => of(&o.organ_coords),
         36 => o.organ.as_ref().map_or(EMPTY, |i| of(&i.development)),
+        // Beside slot 15: the leaf's outline, one byte of alpha a texel of a
+        // square; empty where nothing cuts the leaf.
+        37 => of(&o.mask),
         _ => EMPTY,
     }
 }

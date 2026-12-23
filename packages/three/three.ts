@@ -3,19 +3,21 @@
  * The wood is one mesh a chunk on one bark material; the leaves and the
  * flowers are one instanced mesh each, every placement's matrix rebuilt by
  * `leafTransform` and its colour varied by the family's own rows
- * (`./colour`). Only standard materials and instancing are used, so the same
- * group draws under `WebGLRenderer` and `WebGPURenderer`.
+ * (`./colour`). A lobed or toothed leaf is cut to its outline by the output's
+ * own mask, an ordinary alpha test. Only standard materials and instancing are
+ * used, so the same group draws under `WebGLRenderer` and `WebGPURenderer`.
  *
  * An output built with `motion` also moves: each mesh carries the limb its
  * vertices or placements ride on, and its material bends them by the limbs'
  * poses (`./bend`), under `WebGLRenderer`. */
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, Mesh, MeshDepthMaterial,
-  MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking, type Material, type MeshStandardMaterialParameters, type Object3D,
+  BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh,
+  LinearFilter, LinearMipmapLinearFilter, Mesh, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking,
+  type Material, type MeshStandardMaterialParameters, type Object3D,
 } from "three";
 import {
   decodeNormals, deformPoint, LEAF_WORDS, leafTransform, leafWords,
-  type Contact, type Family, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
+  type Contact, type Family, type LeafMask, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
 } from "telperion";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
@@ -27,13 +29,14 @@ interface Moving { solver: TreeMotion; uniforms: BendUniforms }
 
 /** The tree's meshes, owning every geometry and material they draw with. */
 export class TelperionThreeTree extends Group {
-  private disposed = false;
+  // Declared, not defined: a class field costs the entry a helper and its comment.
+  declare private disposed?: boolean;
   /** The children this tree added, built or copied, which dispose() detaches. */
-  private readonly meshes: Object3D[];
+  declare private readonly meshes: Object3D[];
   /** The instanced meshes whose instance buffers this tree frees. */
-  private readonly instanced: InstancedMesh[];
+  declare private readonly instanced: InstancedMesh[];
 
-  constructor(private readonly parts: Mesh[] = [], private readonly materials: Material[] = [], private moving?: Moving) {
+  constructor(private readonly parts: Mesh[] = [], private readonly materials: { dispose(): void }[] = [], private moving?: Moving) {
     super();
     this.meshes = [...parts];
     this.instanced = parts.filter(part => part instanceof InstancedMesh);
@@ -127,7 +130,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, tsl?: typeof 
   }
   const m = family.material;
   const variation = rows(m);
-  const parts: Mesh[] = [], materials: Material[] = [];
+  const parts: Mesh[] = [], materials: { dispose(): void }[] = [];
   const moving: Moving | undefined = output.motion && {
     solver: output.motion,
     uniforms: { telperionPoses: { value: poseTexture(output.motion.poses().slice()) }, telperionMoving: { value: !output.motion.settled() } },
@@ -137,41 +140,50 @@ export function buildThreeTree(output: TreeOutput, family: Family, tsl?: typeof 
     materials.push(made);
     return made;
   };
+  const shadow = () => ({ customDepthMaterial: own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking })), customDistanceMaterial: own(new MeshDistanceMaterial()) });
   const material = (parameters: MeshStandardMaterialParameters) => own(new MeshStandardMaterial(parameters));
   if (output.surface) {
     const bark = material({ color: new Color(m.barkRed, m.barkGreen, m.barkBlue), roughness: m.barkRoughness });
     output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, bark)));
   }
   const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss };
+  const mask = output.foliage?.mask, cut = mask && { map: outline(mask), alphaTest: 0.5 };
+  if (cut) materials.push(cut.map);
   if (output.foliage) {
     const { positions, indices, leaves, reference } = output.foliage;
     const base: Rgb = [m.leafFrontRed, m.leafFrontGreen, m.leafFrontBlue];
-    parts.push(placements("foliage", positions, indices, leaves, reference, material(leaf), base, variation));
+    parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }), base, variation));
+    if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (output.organ) {
     const { positions, indices, leaves, reference } = output.organ;
     const base: Rgb = [m.bloomFrontRed, m.bloomFrontGreen, m.bloomFrontBlue];
-    const flowers = material(leaf);
-    const mesh = placements("flowers", positions, indices, leaves, reference, flowers, base, variation);
-    parts.push(mesh);
+    parts.push(placements("flowers", positions, indices, leaves, reference, material(leaf), base, variation));
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
-  if (moving && output.surface) {
-    output.surface.chunks.forEach((chunk, k) => ride(parts[k], chunk.limbIds, chunk.positions.length / 3, BufferAttribute));
-  }
   if (moving) {
-    const shadow = { customDepthMaterial: own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking })), customDistanceMaterial: own(new MeshDistanceMaterial()) };
-    for (const part of parts) shadowed(part, shadow);
+    if (output.surface) output.surface.chunks.forEach((chunk, k) => ride(parts[k], chunk.limbIds, chunk.positions.length / 3, BufferAttribute));
+    // Three.js hands a shadow material the map of the mesh it draws:
+    // the cut leaves take a pair of their own, so no frame recompiles a shared one.
+    const whole = shadow();
+    for (const part of parts) shadowed(part, cut && part.name === "foliage" ? shadow() : whole);
   }
   if (output.organ?.development) {
     const flowers = parts.at(-1)! as InstancedMesh;
-    const depth = own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking }));
-    const distance = own(new MeshDistanceMaterial());
-    shadowed(flowers, { customDepthMaterial: depth, customDistanceMaterial: distance });
-    develop(flowers, output.organ, m, depth, distance, tsl);
+    const grown = shadow();
+    shadowed(flowers, grown);
+    develop(flowers, output.organ, m, grown.customDepthMaterial, grown.customDistanceMaterial, tsl);
   }
   return new TelperionThreeTree(parts, materials, moving);
+}
+
+/** The leaf's outline as a white texture whose alpha cuts the leaf. */
+function outline({ edge, texels }: LeafMask): DataTexture {
+  if (texels.length !== 4 * edge * edge) throw Error(`Malformed leaf mask: ${texels.length} bytes`);
+  return Object.assign(new DataTexture(texels, edge, edge), {
+    magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true,
+  });
 }
 
 /** Three.js draws a shadow with its own depth materials, which know no
