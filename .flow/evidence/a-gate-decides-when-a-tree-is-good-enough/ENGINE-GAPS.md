@@ -90,7 +90,7 @@ So it does not touch every tree. Redwood, cedar and lime taper by themselves; te
 | | 1 and 2: teak, rubber tree | they stay at 1.5 to 2.2 m |
 | `/surface/flareRadius` 1 to 8 with `/surface/flareFalloff` up to 1 | 1.35 with 0.4 on the refitted teak | drawn thickness from 1 m up to the limb 1.21, grown 1.02. The look can be reached |
 
-Wind is a fixed number in the code (30 Pa). Raised to 100 in a local test build it gave 1.16 on teak and 1.14 on the rubber tree and cost 2.5 to 3 m of height; at 300 both stayed under 2 m. So "more wind" is not the missing parameter either: extra load only adds wood, and the tree pays for it in height.
+Wind is a fixed number in the code (30 Pa). Raised to 100 in a local test build it gave 1.16 on teak and 1.14 on the rubber tree and cost 2.5 to 3.2 m of height; at 300 both stayed under 2 m. So "more wind" is not the missing parameter either: extra load only adds wood, and the tree pays for it in height.
 
 **Answer.** Not a proven gap, because the flare reaches a tapered look. It does so as paint over the growth: the wood does not know of it, the trunk thickness our numbers report at 1.3 m is the grown one, and one pair of values must serve both the root foot and the whole bole. The missing cause in plain words: a real trunk lays its new wood where it bends most, so the same wood goes low instead of evenly.
 
