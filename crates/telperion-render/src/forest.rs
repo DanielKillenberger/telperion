@@ -32,6 +32,7 @@ pub use felling::{
     FellCut, FellSphere, FellState, FellingSummary, GroundHeight, TreeFell, TreePick,
     DEFAULT_CUT_HEIGHT_M,
 };
+pub use arena::trial_levels;
 pub use placement::TreePlacement;
 pub use renderer::{ForestMemory, ForestRenderer, ForestStats};
 pub use terrain::TerrainMesh;
