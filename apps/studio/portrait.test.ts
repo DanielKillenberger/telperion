@@ -117,3 +117,16 @@ it("turns a deciduous crown on its autumn date and leaves an evergreen green", a
   expect(warmth("Norway spruce", 0.82)).toBeCloseTo(warmth("Norway spruce", 0.5));
   engine.dispose();
 });
+
+it("keeps the leaves that live into a second year as green as in summer", async () => {
+  const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
+  const tree = structuredClone(PRESETS.find(p => p.name === "European beech")!);
+  tree.traits.wood.leafYears = 1.75;
+  tree.bloom.displayPhase = 0.95;
+  // The fall is over by then, so every leaf the core still places is one of these.
+  const output = engine.build(tree, { structure: true, foliage: true });
+  const summer = { ...tree, bloom: { ...tree.bloom, displayPhase: 0.5 } };
+  expect(output.foliage!.leaves.length).toBeGreaterThan(0);
+  expect(hash(portrait(tree, output))).toBe(hash(portrait(summer, output)));
+  engine.dispose();
+});
