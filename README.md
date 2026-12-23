@@ -45,7 +45,7 @@ On a phone the tree fills the screen. One bar at the bottom holds the age and op
 
 Use **Inspect LOD** in Valley Landscape or under **Scene → Lighting** in Studio. Press **L** to hold the last frame’s camera for detail selection, then move closer to inspect the wood and leaves. Press **L** again to resume. **LOD tier** colors Hero trees mint, Mid amber and Far violet, with alternating brightness across the wood’s rings and sides. **Foliage level** colors leaf mesh levels from blue to gold and Morton clusters violet, pink and red. **Wind activity** shows displacement from rest in blue through cyan and yellow to red (about 51 cm). **Off** restores normal shading. Wind and ongoing growth continue while selection is frozen.
 
-Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. Trees added in earlier releases still open and look as they did.
+Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. Trees added in earlier releases still open.
 
 An AI client connected through Studio's MCP session calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning.
 

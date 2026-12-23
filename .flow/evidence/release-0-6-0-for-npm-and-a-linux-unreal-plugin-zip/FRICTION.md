@@ -10,3 +10,6 @@ All 23 December 2026.
 - **Nothing frames a single leaf in Unreal or three.js, or compares them.** Four small scripts were needed for one picture. Cost: about 25 minutes. `headless --view leaf` does this for the Studio only.
 - **`BuildPlugin` silently drops `EnabledByDefault`.** The setting was in the commit and not in the zip. Cost: one zip build and one failed packaging run, about 10 minutes plus the queue. The script now checks it.
 - **A filtered log hid an engine error.** The first game log was cut at 30 matching lines, and the run was reported as clean. Cost: one wrong report. Read the whole log, or count errors before cutting.
+- **The migration guide was wrong and no check runs it.** Its function dropped four live parameters and lost the flowers of Telperion and Laurelin. My own check only asked whether each preset grows. The review found it. Cost: one review round. Comparing every parameter and count of a converted preset with 0.5.0 finds it in seconds.
+- **Unreal's helper servers can keep the graphics lock.** They inherit it from the editor. `flock -o` avoids that.
+- **Waiting for memory and the graphics card took longer than the work.** The pine comparison waited 15 minutes for 7 minutes of work.

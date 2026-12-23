@@ -27,7 +27,7 @@ STAGE="$WORK/stage/Telperion"
 PACKAGE="$WORK/package/Telperion"
 
 [[ -x "$UE_ROOT/Engine/Build/BatchFiles/RunUAT.sh" ]] || fail "no Unreal Engine at $UE_ROOT (set UE_ROOT)"
-[[ ! -e "$WORK" ]] || fail "$WORK exists; remove it first"
+mkdir "$WORK" || fail "$WORK exists: another run is using it, or left it behind"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$SRC" "$STAGE"
 git -C "$REPO_ROOT" archive "$COMMIT" | tar -x -C "$SRC"

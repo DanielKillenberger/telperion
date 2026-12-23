@@ -11,7 +11,8 @@ December 2026 · Against 0.5.0.
 [docs/migration-0.6.md](docs/migration-0.6.md) has the full steps.
 
 - **Seeds grow different trees.** Every shipped preset grows a different specimen at the same seed and age. The growth laws changed for all of them and most presets were retuned (#240, #241, #249, #299, #307, #316, #318). Stay on 0.5.0 if you need a particular tree again.
-- **Saved families need old parameters removed (#259, #261, #264).** 78 parameters are gone: everything under `/skeleton` except `seed` and `bias/supernatural`, all of `/radii`, `/shellDepth`, and `/surface/lobes`, `lobeDepth` and `twistRate`. The engine refuses a family that still carries one and names it. Delete them, as the migration guide shows. The new parameters may be left out. `/surface/cambialFluting` and `/surface/spiralGrain` take the place of the three surface parameters.
+- **Saved families need old parameters removed (#259, #261, #264).** 78 parameters are gone: most of `/skeleton` and `/radii`, `/shellDepth`, and `/surface/lobes`, `lobeDepth` and `twistRate`. The engine refuses a family that still carries one and names it. The migration guide has a function that converts a family. It keeps the ones that still count. `/surface/cambialFluting` and `/surface/spiralGrain` take the place of the three surface parameters.
+- **Flowers open on a date (#307).** A saved family that flowers shows none until its date is converted, because leaves and flowers now share one calendar. The function in the migration guide does this.
 - **`PRESETS` no longer lists Ordinary (#271).** Use `ORDINARY` or `presetById("ordinary")`, which still work. `PRESETS[0]` is now a different tree.
 - **The leaf mesh is the uncut blade, and a mask cuts it (#232, #324).** The lobes of a leaf used to be cut into the mesh. Now the texture `foliage.mask` holds the outline. `telperion/three` applies it to the picture and the shadow, and GLB exports carry it as a texture on the leaf material. An oak leaf keeps its lobes and takes 60 triangles where it took 172. European beech and silver birch leaves now show their teeth. If you draw `foliage.positions` with your own material, [apply the mask](packages/three/README.md#the-leafs-outline), or the leaves are smooth ovals. The mask is `null` where the mesh already is the outline, as for needles. It adds about 0.1 s to the first build of a leaf; `mask: false` leaves it out.
 
@@ -26,10 +27,11 @@ The first plugin release. `Telperion-0.6.0-UE5.9-Linux.zip` on the GitHub releas
 - **Growth on screen (#312, #315).** `StepGrowthYearAsync` builds the next year on a worker thread. `SetGrowthProgress` moves leaves and shoots through the year. The largest frame at a year change fell from 213–219 ms to 37–53 ms.
 - **Autumn and motion (#315).** Leaves write motion vectors, fall one by one with their shadow, and take their autumn colour against the light. Blossoms hang on stalks.
 - **Known limit: some leaves hang in the air.** Once a whole tree is in view, the plugin leaves out thin twigs but still draws their leaves. You see it where a few leaves stand apart from the crown, such as low on a trunk. To draw every twig, turn off **Enable Multi Lod Wood** on the tree component. A 30-year-old oak then draws about 452,000 wood triangles where it drew 11,000.
+- **Known limit: conifer shoots turn into plain spikes early.** From the middle distance on, a pine or spruce shoot is a simple spike without needles, and the edge of the crown shows it. Close up, every needle is drawn.
 
 ### npm package
 
-- **Fruit and developing flowers (#276, #307).** `organ.coords` and `organ.development` give each flower's petal size, fruit size, ripeness and stalk growth. `telperion/three` draws them. With `WebGPURenderer`, pass `three/tsl` as the third argument of `buildThreeTree`.
+- **Fruit and developing flowers (#276, #307).** `organ.coords` and `organ.development` give each flower's petal size, fruit size, ripeness and stalk growth. `telperion/three` draws the first three. With `WebGPURenderer`, pass `three/tsl` as the third argument of `buildThreeTree`.
 - **Leaf coordinates (#232).** `foliage.coords` holds two blade coordinates for every leaf vertex.
 - **Aerial roots stay planted (#278).** `deformPoint` and `telperion/three` hold the foot of a prop root still while its branch moves.
 
@@ -60,7 +62,7 @@ The first plugin release. `Telperion-0.6.0-UE5.9-Linux.zip` on the GitHub releas
 - **Even spacing on conifer twigs (#297).** Shootlets are spread by twig length and reach the tip.
 - **Round needles keep their thickness (#327, issue #320).** A round needle built from two columns (`sectionRoundness` of 0.5 or more, `crossSegments` of 2) used to fold flat onto itself, with a hard jump of shade along it. It is now an open half shaft with two sides and a keel. The Scots pine uses it.
 
-New parameters that no shipped preset sets are at zero there and change nothing. [docs/parameters.md](docs/parameters.md) lists all of them.
+New parameters that a preset does not use change nothing there. [docs/parameters.md](docs/parameters.md) lists all of them.
 
 ### Studio and Forest materials and light
 
@@ -89,7 +91,7 @@ New parameters that no shipped preset sets are at zero there and change nothing.
 - **Obstacles and pruning (#223).** Place obstacles, schedule cuts and replay how the tree grows around them.
 - **Links (#236).** Every Studio view has its own address, with Back, Forward and Share.
 - **Growth controls (#274).** Step one year either way, or grow on and pause. The camera stays on its branch.
-- **Your own tree in the library (#325).** A changed tree shows **Add to library**. The form asks for two names and has a default licence, and the new tree gets a link to copy. Trees stored by earlier releases still open and look the same.
+- **Your own tree in the library (#325).** A changed tree shows **Add to library**. The form asks for two names and has a default licence, and the new tree gets a link to copy. Trees stored by earlier releases still open and grow the same leaves and wood. Their shading and leaf curl follow 0.6.0. A tree that used the retired trunk lobes or twist is refused, with the parameter to use instead.
 - **Library and Tree Space (#252, #305).** The library updates while it is open and shows pictures of the drawn tree. The Tree-Space map blends the three nearest trees.
 - **MCP (#257, #267).** `search_parameters` finds parameters by a few words, and `get_parameters` filters and lists groups.
 - **Species lists (#269, #271).** Lists show the 11 species without the Ordinary baseline. Studio says "parameters" throughout.

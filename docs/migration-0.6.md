@@ -4,27 +4,53 @@ For code that uses the `telperion` npm package.
 
 ## Saved families
 
-0.6.0 refuses a family that still carries a parameter it retired, and names it: `/radii/forkBalance is retired: ...`. A 0.5.0 family always carries some. Delete them:
+0.6.0 refuses a family that still carries a parameter it retired, and names it: `/radii/forkBalance is retired: ...`. A 0.5.0 family always carries some. This function removes them, keeps the ones that still count, and adds the new ones:
 
 ```ts
-import type { Family } from "telperion/presets";
+import { ORDINARY, type Family } from "telperion/presets";
 
 function to060(saved: any): Family {
-  const { radii, shellDepth, ...family } = structuredClone(saved);
-  const { seed, bias } = family.skeleton;
-  family.skeleton = { seed, bias: { supernatural: bias.supernatural } };
+  const { shellDepth, ...family } = structuredClone(saved);
+  const { seed, bias, twigs } = family.skeleton;
+  const { diameter, internodeLength, stationsPerInternode } = twigs.twig;
+  family.skeleton = {
+    seed,
+    bias: { supernatural: bias.supernatural },
+    twigs: { twig: { diameter, internodeLength, stationsPerInternode } },
+  };
+  family.radii = { trunkRadius: family.radii.trunkRadius };
   const { lobes, lobeDepth, twistRate, ...surface } = family.surface;
   family.surface = surface;
+
+  // 0.5.0 drew the tree in full leaf with its flowers open. This keeps that day.
+  const { bloom } = family, glow = family.supernatural.bloom, shift = bloom.seasonAdvance ?? 0;
+  const opens = (lasts: number) => (1.5 - 0.5 * lasts - shift) % 1;
+  bloom.displayPhase = 0.5;
+  bloom.seasonAdvance = 0;
+  bloom.opens = opens(bloom.lasts);
+  if (glow?.opens !== undefined) glow.opens = opens(glow.lasts ?? bloom.lasts);
+
+  return fill(family, ORDINARY);
+}
+
+/** Adds the parameters that are new in 0.6.0. */
+function fill(family: any, defaults: any) {
+  for (const [key, value] of Object.entries(defaults)) {
+    if (!(key in family)) family[key] = structuredClone(value);
+    else if (value && typeof value === "object" && !Array.isArray(value)) fill(family[key], value);
+  }
   return family;
 }
 ```
 
-Every 0.5.0 preset converted this way grows in 0.6.0. The new parameters may be left out.
+Every 0.5.0 preset converted this way grows in 0.6.0 and draws through `telperion/three`.
+
+Convert the flowering date too, as above. In 0.5.0 a tree always stood in full leaf with its flowers open. In 0.6.0 leaves and flowers share one calendar, and `/bloom/displayPhase` is the day you see, so an unconverted Telperion shows no flowers.
 
 | Gone in 0.6.0 | Now |
 |---|---|
-| `/skeleton/*` except `seed` and `bias/supernatural` | Nothing read them. `/traits/form` shapes the crown. |
-| `/radii/*` | Nothing read them. `/traits/wood` sizes the wood. |
+| `/skeleton/*` except `seed`, `bias/supernatural` and `twigs/twig/diameter`, `internodeLength` and `stationsPerInternode` | Nothing read them. `/traits/form` shapes the crown. |
+| `/radii/*` except `trunkRadius` | Nothing read them. `/traits/wood` sizes the wood. |
 | `/shellDepth` | Nothing read it. |
 | `/surface/lobes`, `/surface/lobeDepth` | `/surface/cambialFluting`, 0 to 1. The ridges follow the tree's own roots and branches. Start near 0.3 and judge by eye. |
 | `/surface/twistRate` | `/surface/spiralGrain`, -1 to 1. A value of 1 is two full turns over the tree's height. |

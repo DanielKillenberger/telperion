@@ -1,6 +1,26 @@
-# Release 0.6.0: result of phase 1
+# Release 0.6.0: result
 
-23 December 2026. Phase 1 tests the way to the release. The final tarball and zip are made and tested again from the release commit, once push, bark and stalk colours are on master.
+23 December 2026. All fixes the release waits for are in: phone, pine, bark, push, leaf outlines, needles, library and stalk colours (master 8e1de3738).
+
+## The release code
+
+| What | Result |
+|---|---|
+| Linux zip from 6a3445ee1 | made in 418 s at 3.2 GiB |
+| That zip in a new project from Unreal's Blank Blueprint template, plugin switched on, both variables unset | oak, pine and cherry grow and draw; no error in the editor's log |
+| npm package: build, size limits, `test:dist` | pass; Wasm 1,363,972 of 1,400,000 bytes, `three.js` 15,975 of 16,000 |
+| npm tarball in an empty Vite and TypeScript project with three 0.187 | type-checks, builds, and draws oak, pine and cherry in wind with no console error |
+| The migration guide's function on all eight 0.5.0 presets | every one grows, keeps its live parameters and draws through `telperion/three`; Telperion and Laurelin keep their flowers |
+
+![Unreal: oak, pine and cherry; oak bark close up; pine at half the distance](final-unreal.jpg)
+
+Above, the three trees from the zip. Below left, the oak's bark at 2.5 m: furrows and lobed leaves on a twig. Below right, the pine closer up, where its outer shoots are plain spikes without needles. The zip made before #327 draws the same spikes, so this is not new. It is named as a known limit.
+
+![three.js from the tarball: oak, pine and cherry; one leaf of oak, maple and beech, one pine shoot](final-npm.jpg)
+
+The oak has its lobes, the maple its fingers, the beech its teeth, and the pine's needles are open.
+
+## Phase 1, before the last fixes
 
 | What | Result |
 |---|---|
@@ -27,11 +47,11 @@ Three faults came up and are fixed here:
 
 Unreal's `BuildPlugin` removes `EnabledByDefault` from the plugin it packages, so a first zip still could not be packaged from a Blueprint project. `scripts/ue-release-zip.sh` puts the setting back and refuses a zip without it.
 
-## Leaves without lobes
+## Leaves without lobes (fixed by #324)
 
 ![Oak and maple leaves in 0.5.0, telperion/three, the Studio and Unreal](leaf-lobes.jpg)
 
-#232 (d29c3c36a) moved the outline from the mesh into the material. The family still holds the lobes. The Studio renderer and the Unreal plugin draw them; `telperion/three` and the GLB export draw the uncut mesh. #232's spec records this as a known follow-up. The oak leaf fell from 172 to 60 triangles. The maple, new in 0.6.0, has 120 for a pair of leaves.
+#232 (d29c3c36a) moved the outline from the mesh into the material. The family still holds the lobes. The Studio renderer and the Unreal plugin drew them; `telperion/three` and the GLB export drew the uncut mesh until #324. #232's spec records this as a known follow-up. The oak leaf fell from 172 to 60 triangles. The maple, new in 0.6.0, has 120 for a pair of leaves.
 
 ## Leaves that hang in the air in Unreal
 
@@ -45,5 +65,3 @@ The twig is in the grown tree: limb 343, about 5 mm thick, with 9 leaves, each w
 | Without wood under 20 mm | 43,775 | 85,952 |
 | Without wood under 52 mm, used for a whole tree in view | 10,940 | 23,240 |
 | Every twig, rings of three sides | 124,472 | 259,964 |
-
-Not run yet: the full local gate, the native FFI and C++ harness job, and review.
