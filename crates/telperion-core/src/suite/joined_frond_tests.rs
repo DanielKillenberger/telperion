@@ -160,6 +160,32 @@ fn stays_on_its_costa(f: Family) {
     assert!(sizes.len() * 2 > hung, "{} sizes of {hung}", sizes.len());
 }
 
+/// From its first year on, a joined leaf hangs where its frond's last segment
+/// stood, however few of them a young frond has.
+#[test]
+fn a_young_joined_leaf_hangs_where_its_last_segment_stood() {
+    let _turn = crate::one_tree::turn();
+    for age in [1.0, 2.0, 3.0, 5.0, 9.0] {
+        let stood = |join: f64| -> Vec<Vec3> {
+            let built = built(&palm(join, 1.0, age));
+            let leaves = &built.outputs.leaves.as_ref().unwrap().instances;
+            // Resting on the ground lifts a leaf by its own reach.
+            let at = leaves
+                .matrices()
+                .map(|m| Vec3::new(m[12].into(), 0.0, m[14].into()));
+            at.collect()
+        };
+        let apart = stood(0.0);
+        for at in stood(0.5) {
+            let off = apart
+                .iter()
+                .map(|a| a.distance(at))
+                .fold(f64::INFINITY, f64::min);
+            assert!(off < 2e-3, "age {age}: {off} m from any segment");
+        }
+    }
+}
+
 /// From its first year on, no part of a joined leaf is drawn underground.
 #[test]
 fn a_young_joined_leaf_lies_on_the_ground() {

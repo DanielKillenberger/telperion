@@ -401,8 +401,8 @@ pub(super) fn clothe(
         let girth = super::rachis::girth(&table, &apex);
         if p.leaflet_join > 0. {
             reserve(out, 1, apex)?;
-            let leaf = (table, sheet, frond.split, girth);
-            joined(at, heading, leaf, &mut rng, (wedge, out))?;
+            let leaf = (table, count, frond.split, girth);
+            joined(at, heading, leaf, sheet, &mut rng, (wedge, out))?;
         } else {
             reserve(out, count, apex)?;
             fan(
@@ -500,6 +500,7 @@ fn joined(
     point: Vec3,
     heading: Vec3,
     (p, count, split, girth): (CanopyParams, usize, Option<Split>, f64),
+    sheet: usize,
     rng: &mut Rng,
     (wedge, out): (&super::rest::Wedge, &mut Instances),
 ) -> Result<()> {
@@ -507,8 +508,11 @@ fn joined(
     let rows = leaflets(point, heading, (p, Some(girth)), count, split);
     let end = rows.last().expect("a frond has a segment");
     let (last, length) = station(count - 1, count, &p, split);
-    let first = station(0, count, &p, split).0;
-    let costa = p.rachis_length * (last - first);
+    // The costa as the shared sheet draws it, `sheet` segments of a mature
+    // frond at this one's length, and the share of the rachis it starts at.
+    let run = 1. - station(0, sheet, &p, None).0;
+    let costa = p.rachis_length * run * length;
+    let first = (last - run * length).max(0.);
     // What carries a point `off` the hinge a third of the costa's bark: the
     // roll, the bend and the size together stay within it.
     let bark = super::leaflet::radius(girth, first) / 3.;
@@ -520,7 +524,7 @@ fn joined(
         true => p.rachis_length * first / costa,
         false => f64::INFINITY,
     };
-    let rise = costa * p.rachis_arch.abs() * (last - first);
+    let rise = costa * p.rachis_arch.abs() * run;
     let mut turn = |most: f64| p.scatter.to_radians().min(most) * rng.range(-1., 1.);
     let (roll, bend) = (turn(most(rise)), turn(most(costa)));
     let surface = end.surface.rotate(end.run, roll);
