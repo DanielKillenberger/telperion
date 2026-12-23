@@ -1983,7 +1983,8 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             let iu1 = (u_max + 1.0).ceil() as i32;
             let iy0 = (y_min - 1.0).floor() as i32;
             let iy1 = (y_max + 1.0).ceil() as i32;
-            let phases = 6;
+            // Six samples across a pixel read thin needles up to 9 % wrong.
+            let phases = 12;
             let mut g_hits = 0.0_f64;
             for py_p in 0..phases {
                 let oy = (py_p as f64 + 0.5) / phases as f64;
@@ -2024,7 +2025,10 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
     println!(
         "--- Forest NorwaySpruce multi-distance morphed raster coverage (1080p, 45 deg FOV, h={tree_height:.1} m, comp_scale={comp_scale:.2}x) ---"
     );
-    for &depth in &[5.0_f32, 15.0, 30.0, 50.0, 100.0, 200.0] {
+    // Forty distances in even steps of scale, and seven round ones.
+    let swept = (0..40).map(|i| 5.0_f32 * 40.0_f32.powf(i as f32 / 39.0));
+    let round = [5.0_f32, 15.0, 16.5, 30.0, 50.0, 100.0, 200.0];
+    for depth in swept.chain(round) {
         let px = ppm / depth;
         let scale_px = l0_mean_scale * px;
         let mut bucket_lvl = devs.len() - 1;
@@ -2070,6 +2074,9 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
         let (_, w_drop) = raster_morphed_green_and_wood(bucket_lvl, morph, depth, 0.0);
         let exp_green = retention * g_kept;
         let exp_wood = retention * w_kept + (1.0 - retention) * w_drop;
+        // What the shoot drawn in full would cover from here.
+        let (g_full, _) = raster_morphed_green_and_wood(devs.len() - 1, 1.0, depth, drawn_scale);
+        let cover = g_kept / g_full;
         let green_share = if exp_green + exp_wood > 0.0 {
             exp_green / (exp_green + exp_wood)
         } else {
@@ -2077,7 +2084,7 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
         };
         let ideal_px = 0.001568 * f64::from(l0_mean_scale * px).powi(2);
         println!(
-            "  d={depth:5.0} m: bucket=L{bucket_lvl} (morph={morph:.2}), cluster={cluster_tier}, eff_scale={drawn_scale:.2}x, exp_green={exp_green:.4}px (ideal={ideal_px:.4}px), exp_wood={exp_wood:.4}px, green_share={:.1}%",
+            "  d={depth:5.0} m: bucket=L{bucket_lvl} (morph={morph:.2}), cluster={cluster_tier}, eff_scale={drawn_scale:.2}x, exp_green={exp_green:.4}px (ideal={ideal_px:.4}px), exp_wood={exp_wood:.4}px, green_share={:.1}%, cover={cover:.3}",
             green_share * 100.0
         );
         if depth >= 30.0 {
@@ -2090,14 +2097,21 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             exp_green >= ideal_px * 0.45,
             "Forest NorwaySpruce at {depth} m ({cluster_tier}, L{bucket_lvl} morph={morph:.2}): expected green {exp_green:.4} px < 45% of ideal ({ideal_px:.4} px)"
         );
-        // Green-vs-wood share remains strongly green-dominant across 5..200 m
-        // even under continuous subpixel wood integration for discarded shoots.
-        let min_share = if depth >= 30.0 { 0.70 } else { 0.60 };
+        // The simpler shapes keep the cover of the full shoot. This took the
+        // place of a floor of 60 % green under 30 m, which asked for more than
+        // the full shoot has: 56 % at 15 m, and 52 % once its needles had the
+        // length the species sets. The simpler shapes had passed it by drawing
+        // up to 1.4 times the full shoot's green.
         assert!(
-            green_share >= min_share,
-            "Forest NorwaySpruce at {depth} m ({cluster_tier}): green share {:.1}% < {:.0}% (exp_green={exp_green:.4}, exp_wood={exp_wood:.4})",
-            green_share * 100.0,
-            min_share * 100.0
+            cover >= 0.95,
+            "Forest NorwaySpruce at {depth} m ({cluster_tier}, L{bucket_lvl} morph={morph:.2}): {cover:.3} of the full shoot's green"
+        );
+        // From 30 m on the crown stays strongly green, even with the wood of
+        // discarded shoots counted in full.
+        assert!(
+            depth < 30.0 || green_share >= 0.70,
+            "Forest NorwaySpruce at {depth} m ({cluster_tier}): green share {:.1}% < 70% (exp_green={exp_green:.4}, exp_wood={exp_wood:.4})",
+            green_share * 100.0
         );
     }
 }

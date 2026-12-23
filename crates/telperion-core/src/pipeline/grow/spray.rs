@@ -118,20 +118,35 @@ fn broad_axis(traits: &Traits, k: usize) -> f64 {
     (0.032 * k as f64).min(super::twig_steer::spray_run(traits))
 }
 
+/// How densely a shoot of needles is set, from its area over a needle's.
+fn needle_density(ratio: f64) -> f64 {
+    ((ratio.ln_fixed() - 7.5_f64.ln_fixed()) / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed()))
+        .clamp(0.0, 1.0)
+}
+
+/// The axis of a shoot of needles nothing shortens, in metres.
+fn needled_axis(density: f64) -> f64 {
+    0.140 + 0.015 * density
+}
+
+/// The axis of a whole shoot, one the twigs have room for.
+fn whole_axis(traits: &Traits, element: &ElementParams, ratio: f64) -> f64 {
+    if element.uses_frond(ratio) {
+        shootlet_spacing(traits).min(needled_axis(needle_density(ratio)))
+    } else {
+        broad_axis(traits, grouped_leaves(ratio))
+    }
+}
+
 /// The share of a whole shoot that the species' twigs have room for: one
 /// where a shoot fits, and by degree less where the twigs are shorter. It
 /// reads the parameters alone, so a species' trees share one shoot at every
 /// seed and age.
 pub(crate) fn shoot_share(traits: &Traits, element: &ElementParams, ratio: f64) -> f64 {
-    let whole = if element.uses_frond(ratio) {
-        shootlet_spacing(traits)
-    } else {
-        match grouped_leaves(ratio) {
-            1 => return 1.,
-            k => broad_axis(traits, k),
-        }
-    };
-    (super::twig_steer::leafy_piece(traits) / whole).min(1.)
+    if !element.uses_frond(ratio) && grouped_leaves(ratio) == 1 {
+        return 1.;
+    }
+    (super::twig_steer::leafy_piece(traits) / whole_axis(traits, element, ratio)).min(1.)
 }
 
 /// How much of a whole shoot's axis the shoots keep where twigs have room
@@ -144,6 +159,13 @@ fn cut(share: f64) -> f64 {
 /// The share of a leaf's spacing over which it grows in at the end of a
 /// shoot, so that few shoots carry a small one.
 const GROW_IN: f64 = 0.25;
+
+/// The nearest whole number of leaves to `room`, passing by degree from one
+/// to the next.
+fn whole_leaves(room: f64) -> f64 {
+    let whole = room.floor();
+    whole + ((room - whole - 0.5) / GROW_IN + 0.5).clamp(0., 1.)
+}
 
 /// Leaf `i` of a shoot cut to `share` of its axis, `at` giving each leaf's
 /// place on the whole one: where it sits, and its size from 0 to 1. A leaf
@@ -539,7 +561,7 @@ const NEEDLES: f64 = 144.;
 fn build_conifer_frond(
     base: &Element,
     density: f64,
-    spacing: f64,
+    len: f64,
     scale_appress: f64,
     spray_flatten: f64,
     opp: f64,
@@ -581,14 +603,13 @@ fn build_conifer_frond(
         density
     };
     // Keep needle length and axial density when the shoot shrinks.
-    let shoot_len = 0.140 + 0.015 * d_c;
-    let fit = (spacing / shoot_len).min(1.);
-    let len = fit * shoot_len;
+    let shoot_len = needled_axis(d_c);
+    let fit = len / shoot_len;
     // Keep the spiral's identities as stations pair. The last fractional
     // blade, or pair of them, dwindles to zero before it leaves the shoot.
     // A shoot shorter than a needle interval still has its basal blade.
-    let spiral = ((100.0 + (NEEDLES - 100.0) * d_c) * fit).max(1.);
-    let pairs = len / 0.009 + 1.;
+    let spiral = whole_leaves((100.0 + (NEEDLES - 100.0) * d_c) * fit).max(1.);
+    let pairs = whole_leaves(len / 0.009) + 1.;
     let count = spiral + opp * (2. * pairs - spiral);
     let grown = |i: usize| {
         let alone = (count - i as f64).clamp(0., 1.);
@@ -737,7 +758,9 @@ fn build_conifer_frond(
         let sc = sc * grown(i);
         let (y_pos, dir_0, roll_up_0) = if opp > 0. {
             let pair = i / 2;
-            let station = (pair as f64 / (0.5 * count - 1.).max(1.)).min(1.);
+            // The second pair moves out from the first as it grows in.
+            let gaps = 0.5 * count - 1.;
+            let station = (pair as f64 / gaps.max(1.)).min(1.) * gaps.clamp(0., 1.);
             // The first pair sits across X at the flower seat. Jitter
             // belongs to a whole pair, so the two sides remain opposite.
             let j = unit_f64(key_mix(0x5041_4952, pair as u64, 0, 0)) - 0.5;
@@ -1017,13 +1040,10 @@ pub fn build_composite_spray(
     let ratio = target_area / base_area;
     let opp = opposite_leaves.clamp(0., 1.);
     if element.uses_frond(ratio) {
-        let density = ((ratio.ln_fixed() - 7.5_f64.ln_fixed())
-            / (120.0_f64.ln_fixed() - 7.5_f64.ln_fixed()))
-        .clamp(0.0, 1.0);
         return build_conifer_frond(
             &base,
-            density,
-            shootlet_spacing(traits) * cut(shoot_share(traits, element, ratio)),
+            needle_density(ratio),
+            whole_axis(traits, element, ratio) * cut(shoot_share(traits, element, ratio)),
             element.active_appression(),
             spray_flatten,
             opp,
@@ -1044,7 +1064,7 @@ pub fn build_composite_spray(
     let n_nodes = k.div_ceil(2);
     let has_terminal = (k % 2) == 1;
 
-    let axis_length = broad_axis(traits, k);
+    let axis_length = whole_axis(traits, element, ratio);
     let k_denom = (k - 1).max(1) as f64;
     let share = cut(shoot_share(traits, element, ratio));
     // The end leaves of a shoot are smaller than its middle ones, by degree

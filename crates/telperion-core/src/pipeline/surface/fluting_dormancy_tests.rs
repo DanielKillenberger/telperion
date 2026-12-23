@@ -99,8 +99,8 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         (Preset::NorwaySpruce, 0x259240b265a90384),
         // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
         // Its shoots hold a needle more or less since the needle stays open at two columns,
-        // and a part of one since the last needle grows in.
-        (Preset::ScotsPine, 0xe2f026664804adba),
+        // and each needle draws its place whatever the length of its shoot.
+        (Preset::ScotsPine, 0x7b54efcb76dc5254),
         (Preset::JapaneseMaple, 0x2621815a6b005962),
         (Preset::EuropeanBeech, 0x5859eb2abf261803),
         (Preset::SilverBirch, 0xe0d45e01a0bb3dca),

@@ -2815,9 +2815,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". min ( 1 . )",
-    "classification": "algorithm",
-    "reason": "Fit the shared shootlet to short internodes without stretching it on longer wood, which carries multiple shootlets."
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The next needle, or pair of them, grows in from nothing to its full size over a quarter of its spacing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The second pair of needles moves out from the first as it grows in."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",

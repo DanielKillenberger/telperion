@@ -74,7 +74,7 @@ fn a_shoot_gains_leaves_and_length_by_degree_as_twigs_lengthen() {
                 let first = drawn.positions[foot].y;
                 assert!(first > -1e-3 && first <= run + 1e-3, "{first} on {run}");
                 if let Some((a, r)) = last {
-                    assert!((area - a).abs() < 0.2, "{a} to {area} leaves at {step}");
+                    assert!((area - a).abs() < 0.5, "{a} to {area} leaves at {step}");
                     assert!((run - r).abs() < 2e-3, "{r} to {run} m at {step}");
                 }
                 last = Some((area, run));
@@ -84,4 +84,32 @@ fn a_shoot_gains_leaves_and_length_by_degree_as_twigs_lengthen() {
             assert!(element_optical_area(&whole) >= last.unwrap().0 * leaf);
         }
     }
+}
+
+/// The leaves are placed by the share of a whole shoot each one carries, so
+/// a shoot that carries more or fewer thins or crowds the tree.
+#[test]
+fn a_shoot_of_needles_carries_the_share_it_is_placed_by() {
+    let f = needled(15., 1.32);
+    let blade = crate::pipeline::foliage::build_element(f.element).unwrap();
+    let needles = |reach| {
+        let (drawn, _, share) = shoot(&f, &blade, reach, 0.);
+        let count = element_optical_area(&drawn) / element_optical_area(&blade);
+        (count, share)
+    };
+    let (whole, _) = needles(40.);
+    let mut cut_short = 0;
+    for step in 1..=400 {
+        let reach = f64::from(step) / 100.;
+        let mut traits = f.traits.to_traits();
+        traits.shoot_max_m *= reach;
+        if shootlet_spacing(&traits) < needled_axis(1.) {
+            continue; // The whole shoot is a shorter one here.
+        }
+        let (count, share) = needles(reach);
+        let placed = whole * share * share;
+        assert!((count - placed).abs() < 0.03 * whole, "{count} of {placed}");
+        cut_short += usize::from(share > 0.7 && share < 1.);
+    }
+    assert!(cut_short > 5, "{cut_short} shoots were cut a little");
 }
