@@ -39,7 +39,8 @@ They read your lights: ambient and hemisphere lights, light probes and an enviro
 ```ts
 const tree = buildThreeTree(output, family, { crownLight: false });
 // `aShade`, two normalised bytes a vertex, or a placement on leaves and flowers: the share of
-// the sky the crown hides, then what it is: wood 0, flower 0.5, leaf 1.
+// the sky the crown hides, then what it is: wood 0, flower 0.5, leaf 1. A flower's `color`
+// holds in its alpha what the eye leaves of the petal: keep it if you merge the meshes.
 ```
 
 You can also give any mesh a material of your own. A tree looks a little greyer under Three.js's `AgXToneMapping` than in the Studio, whose AgX keeps more colour. That comes from the tone mapping, not from the material.

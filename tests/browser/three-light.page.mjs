@@ -1,16 +1,19 @@
 import {
   AmbientLight, BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, DirectionalLight, Fog, HalfFloatType, HemisphereLight, InstancedMesh, LightProbe,
-  Matrix3, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, SpotLight, Vector3, WebGLRenderer, WebGLRenderTarget,
+  Matrix3, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SpotLight, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { OREGON_WHITE_OAK, TreeEngine } from 'telperion';
 import { buildThreeTree } from '../../packages/three/three.ts';
+import { hueShift } from '../../packages/three/colour.ts';
+import { LIGHT_GLSL } from '../../packages/three/light.generated.ts';
 import { lightTree } from '../../packages/three/light.ts';
 
 /* The page half of three-light.mjs: one young oak under a scene's own sun,
  * sky, fog and shadows, drawn as it is built, with the crown's light off,
  * and merged into one mesh on one material. Again without shadows, under a
  * lamp with a picture. Then its mean colour near and
- * far, whole and with a quarter of its leaves at twice their size. */
+ * far, whole and with a quarter of its leaves at twice their size, and the
+ * colour of backs whose placement was varied. */
 const SIDE = 384, ROUGHNESS = 0.8;
 const family = { ...structuredClone(OREGON_WHITE_OAK), age: 12 };
 
@@ -28,13 +31,13 @@ export function merged(tree) {
         const v = index.getX(k), s = mesh instanceof InstancedMesh ? i : v;
         parts.position.push(...point.fromBufferAttribute(position, v).applyMatrix4(at));
         parts.normal.push(...point.fromBufferAttribute(normal, v).applyMatrix3(turn).normalize());
-        parts.color.push(...(color ? own.fromBufferAttribute(color, v).multiply(tint) : tint));
+        parts.color.push(...(color ? own.fromBufferAttribute(color, v).multiply(tint) : tint), color?.itemSize === 4 ? color.getW(v) : 1);
         parts.aShade.push(255 * aShade.getX(s), 255 * aShade.getY(s));
       }
     }
   }
   const geometry = new BufferGeometry();
-  for (const name of ['position', 'normal', 'color']) geometry.setAttribute(name, new BufferAttribute(new Float32Array(parts[name]), 3));
+  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 4]]) geometry.setAttribute(name, new BufferAttribute(new Float32Array(parts[name]), size));
   geometry.setAttribute('aShade', new BufferAttribute(Uint8Array.from(parts.aShade, Math.round), 2, true));
   const material = new MeshStandardMaterial({ vertexColors: true, side: 2, roughness: ROUGHNESS });
   lightTree(material, family);
@@ -91,6 +94,35 @@ export function mean(renderer, scene, camera) {
   return sum.slice(0, 3).map(c => c / sum[3]);
 }
 
+/** How far the shader's back is from the family's back, varied as the family's
+ * front was: hue and brightness on the colour the eye has already covered. */
+function backs(renderer) {
+  const cases = [
+    { front: [0.05, 0.09, 0.02], back: [0.1, 0.14, 0.07], hue: 0.03, bright: 0.2 },
+    { front: [0.5, 0.5, 0.5], back: [0, 0, 0], hue: 0, bright: 0.2 },
+    { front: [0.9, 0, 0], back: [0, 0, 0], hue: 0.03, bright: 0 },
+    { front: [0, 0, 0], back: [0.2, 0.1, 0.05], hue: 0, bright: 0 },
+    { front: [0.01, 0.01, 0.01], back: [0.5, 0.5, 0.5], hue: 0, bright: 0, share: 1 },
+    { front: [0.8, 0.5, 0.6], back: [0.7, 0.4, 0.5], hue: -0.03, bright: -0.1, share: 0.5 },
+  ];
+  const eye = [1, 1, 1], target = new WebGLRenderTarget(1, 1, { type: HalfFloatType }), texel = new Uint16Array(4), scene = new Scene();
+  const quad = new Mesh(new PlaneGeometry(2, 2));
+  scene.add(quad);
+  return Math.max(...cases.flatMap(({ front, back, hue, bright, share = 0 }) => {
+    const varied = face => hueShift(face.map((c, i) => c + (eye[i] - c) * share), hue).map(c => c * (1 + bright));
+    const vec = c => `vec3(${c.map(x => x.toFixed(8))})`;
+    quad.material = new ShaderMaterial({
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `${LIGHT_GLSL}\nvoid main() { gl_FragColor = vec4(tree_back(${vec(varied(front))}, ${vec(front)}, ${vec(back)}, ${vec(eye)}, ${share.toFixed(2)}), 1.0); }`,
+    });
+    renderer.setRenderTarget(target);
+    renderer.render(scene, new PerspectiveCamera());
+    renderer.readRenderTargetPixels(target, 0, 0, 1, 1, texel);
+    renderer.setRenderTarget(null);
+    return varied(back).map((c, i) => Math.abs(DataUtils.fromHalfFloat(texel[i]) - Math.max(c, 0)));
+  }));
+}
+
 export async function run() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIDE;
@@ -144,5 +176,5 @@ export async function run() {
   renderer.render(slides, camera);
   renderer.shadowMap.enabled = true;
   const colours = { near: from(tree, 1), far: from(tree, 8), step: from(thinned(built()), 8) };
-  return { errors, colours, crown: apart(frames.lit, frames.plain), merged: apart(frames.lit, frames.merged) };
+  return { errors, colours, backs: backs(renderer), crown: apart(frames.lit, frames.plain), merged: apart(frames.lit, frames.merged) };
 }

@@ -1,9 +1,29 @@
-// The four questions a three.js material asks of the crown maths, each one
+// The five questions a three.js material asks of the crown maths, each one
 // call (`packages/three/light.ts`). `kind` is what the point is: wood 0, a
 // flower a half, a leaf 1. `hidden` is the share of the sky the crown takes
 // from it. `rows` holds the family's sky occlusion, interior darkening, crown
 // shade and light wrap; `above` and `below` are the light on a face turned to
 // the sky and to the ground, `sun` the sunlight on level ground.
+
+// The back of a leaf or a petal whose front is `shown` where its family's
+// front is `front`: each placement dims its family's colours and turns them
+// about the grey axis, and what it did to the front is done to `back`. The
+// eye covers `share` of a petal on either face. A front without colour shows
+// no turn and a black one no dimming, and there the back keeps its own.
+fn tree_back(shown: vec3f, front: vec3f, back: vec3f, eye: vec3f, share: f32) -> vec3f {
+    let base = mix(front, eye, share);
+    let under = mix(back, eye, share);
+    let third = vec3f(1.0 / 3.0);
+    let grey = dot(base, third);
+    let level = dot(shown, third);
+    let own = dot(under, third);
+    let dimmed = (level + 1e-4) / (grey + 1e-4);
+    let plain = base - grey;
+    let varied = shown - level;
+    let hue = under - own;
+    let turned = (dot(plain, varied) + 1e-6 * dimmed) * hue + cross(cross(plain, varied), hue);
+    return max(own * dimmed + turned / (dot(plain, plain) + 1e-6), vec3f(0.0));
+}
 
 // What the tissue passes: `leaf` and `flower` hold a pigment and a strength.
 fn tree_tissue(kind: f32, leaf: vec4f, flower: vec4f, thickness: f32) -> vec3f {

@@ -17,7 +17,7 @@ pub const THREE_EYE_RELPATH: &str = "packages/three/eye.generated.ts";
 const STAGE: &str = "
 @fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
     let tissue = tree_tissue(a.x, a, b, a.y);
-    return vec4f(tissue + tree_through(a.x, a.xyz, tissue, a.xyz, b.xyz, b.xyz, a.x, a.y)
+    return vec4f(tree_back(a.xyz, b.xyz, tissue, a.xyz, a.x) + tissue + tree_through(a.x, a.xyz, tissue, a.xyz, b.xyz, b.xyz, a.x, a.y)
         + tree_ambient(a.x, a.y, a.z, a.xyz, tissue, b.xyz, a, a.x, a.y, a.xyz, b.xyz, a.xyz, b.xyz, a.y),
         tree_reflected(a.x, a.y, b, a.z));
 }";

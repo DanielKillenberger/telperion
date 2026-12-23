@@ -16,15 +16,16 @@ vec3 t_fe(vec3 ff,vec3 fg,vec3 fh,vec3 fi,float fj,vec3 fk,float fl){vec3 ft=fg*
 float t_fw(Taa fx){return mix(.28*fx.ac,1.0,fx.ad);}
 float t_fz(float ga,float gb){float _e4=t_bt(ga,gb,1.72,.1);return 1.0-_e4;}
 vec3 t_ge(float gf,float gg,vec3 gh,vec3 gi,vec3 gj,float gk){float gr=.5+(.5*gf);float gs=1.0-(gg*mix(.45,1.0,gr));vec3 gt=mix(gi,gj,.35+(.48*gr));float gu=1.0-(.5*gg);vec3 gv=((gt*vec3(.24,.17,.12))*(1.0-gk))*gu;return(gh*(.72*gs))+gv;}
-vec3 tree_tissue(float gw,vec4 gx,vec4 gy,float gz){if(gw<.25){return vec3(.0);}
-bool he=gw<.75;vec3 _e16=t_ao(he?gy:gx,gz/(1.0+gz),1.0,he,.0);return _e16;}
-vec3 tree_through(float hf,vec3 hg,vec3 hh,vec3 hi,vec3 hj,vec3 hk,float hl,float hm){if(hf<.25){return vec3(.0);}
-float hv=dot(hi,hk);float _e13=t_aj(hv,hl);vec3 _e21=t_cd(hi,hj,hk,vec3(1.0),vec3(.0),hh,hm);return(hg*(_e13-clamp(hv,.0,1.0)))+_e21;}
-Taa tree_shade(float hw,vec4 hx){float ia=1.0-hw;float _e7=t_bt(ia,hx.z,1.65,.12);Taa _e10=t_cx(ia,_e7,hx.xy,hx.z);return _e10;}
-vec3 tree_ambient(float ib,float ic,float id,vec3 ie,vec3 if_,vec3 ig,vec4 ih,float ii,float ij,vec3 ik,vec3 il,vec3 im,vec3 in_,float io){if(ib<.25){float _e19=t_fz(1.0-ic,ih.x);vec3 _e21=t_ge(id,_e19,ik,im,in_*ig,io);return ie*_e21;}
-Taa _e23=tree_shade(ic,ih);vec3 je=il*_e23.ae;vec3 _e27=t_dl(ig,ih.w);Taf _e30=t_dq(im,je,_e27,_e23.ac,_e23.ad);vec3 _e33=t_ed(_e23,_e30,ik,je,id,ih.w,.0);vec3 _e34=t_eu(_e23,je,_e27,if_);vec3 jh=_e33+_e34;vec3 ji=mix(_e30.ag,_e30.ah,.5+(.5*id));vec3 _e48=t_fe(im,je,in_,_e27,_e23.ad,ie,ij);return((ie*jh)+((if_*ji)*ii))+_e48;}
-float tree_reflected(float jj,float jk,vec4 jl,float jm){if(jj<.25){float _e9=t_fz(1.0-jk,jl.x);return 1.0-_e9;}
-Taa _e12=tree_shade(jk,jl);float _e13=t_fw(_e12);return(_e13*jm)/.04;}`;
+vec3 tree_back(vec3 gw,vec3 gx,vec3 gy,vec3 gz,float ha){vec3 hg=mix(gx,gz,ha);vec3 hh=mix(gy,gz,ha);vec3 hi=vec3(.33333334);float hj=dot(hg,hi);float hk=dot(gw,hi);float hl=dot(hh,hi);float hm=(hk+.0001)/(hj+.0001);vec3 hn=hg-vec3(hj);vec3 ho=gw-vec3(hk);vec3 hp=hh-vec3(hl);vec3 hq=((dot(hn,ho)+(1e-6*hm))*hp)+cross(cross(hn,ho),hp);return max(vec3(hl*hm)+(hq/vec3(dot(hn,hn)+1e-6)),vec3(.0));}
+vec3 tree_tissue(float hr,vec4 hs,vec4 ht,float hu){if(hr<.25){return vec3(.0);}
+bool hz=hr<.75;vec3 _e16=t_ao(hz?ht:hs,hu/(1.0+hu),1.0,hz,.0);return _e16;}
+vec3 tree_through(float ia,vec3 ib,vec3 ic,vec3 id,vec3 ie,vec3 if_,float ig,float ih){if(ia<.25){return vec3(.0);}
+float iq=dot(id,if_);float _e13=t_aj(iq,ig);vec3 _e21=t_cd(id,ie,if_,vec3(1.0),vec3(.0),ic,ih);return(ib*(_e13-clamp(iq,.0,1.0)))+_e21;}
+Taa tree_shade(float ir,vec4 is){float iv=1.0-ir;float _e7=t_bt(iv,is.z,1.65,.12);Taa _e10=t_cx(iv,_e7,is.xy,is.z);return _e10;}
+vec3 tree_ambient(float iw,float ix,float iy,vec3 iz,vec3 ja,vec3 jb,vec4 jc,float jd,float je,vec3 jf,vec3 jg,vec3 jh,vec3 ji,float jj){if(iw<.25){float _e19=t_fz(1.0-ix,jc.x);vec3 _e21=t_ge(iy,_e19,jf,jh,ji*jb,jj);return iz*_e21;}
+Taa _e23=tree_shade(ix,jc);vec3 jz=jg*_e23.ae;vec3 _e27=t_dl(jb,jc.w);Taf _e30=t_dq(jh,jz,_e27,_e23.ac,_e23.ad);vec3 _e33=t_ed(_e23,_e30,jf,jz,iy,jc.w,.0);vec3 _e34=t_eu(_e23,jz,_e27,ja);vec3 kc=_e33+_e34;vec3 kd=mix(_e30.ag,_e30.ah,.5+(.5*iy));vec3 _e48=t_fe(jh,jz,ji,_e27,_e23.ad,iz,je);return((iz*kc)+((ja*kd)*jd))+_e48;}
+float tree_reflected(float ke,float kf,vec4 kg,float kh){if(ke<.25){float _e9=t_fz(1.0-kf,kg.x);return 1.0-_e9;}
+Taa _e12=tree_shade(kf,kg);float _e13=t_fw(_e12);return(_e13*kh)/.04;}`;
 export const LIGHT_WGSL = `struct Taa{ab:f32,
 ac:f32,
 ad:f32,
@@ -49,12 +50,13 @@ fn t_fe(ff:vec3f,fg:vec3f,fh:vec3f,fi:vec3f,fj:f32,fk:vec3f,fl:f32)->vec3f{let f
 fn t_fw(fx:Taa)->f32{return mix(.28f*fx.ac,1f,fx.ad);}
 fn t_fz(ga:f32,gb:f32)->f32{let _e4=t_bt(ga,gb,1.72f,.1f);return 1f-_e4;}
 fn t_ge(gf:f32,gg:f32,gh:vec3f,gi:vec3f,gj:vec3f,gk:f32)->vec3f{let gr=.5f+(.5f*gf);let gs=1f-(gg*mix(.45f,1f,gr));let gt=mix(gi,gj,.35f+(.48f*gr));let gu=1f-(.5f*gg);let gv=((gt*vec3f(.24f,.17f,.12f))*(1f-gk))*gu;return(gh*(.72f*gs))+gv;}
-fn tree_tissue(gw:f32,gx:vec4f,gy:vec4f,gz:f32)->vec3f{if(gw<.25f){return vec3(0f);}
-let he=gw<.75f;let _e16=t_ao(select(gx,gy,he),gz/(1f+gz),1f,he,0f);return _e16;}
-fn tree_through(hf:f32,hg:vec3f,hh:vec3f,hi:vec3f,hj:vec3f,hk:vec3f,hl:f32,hm:f32)->vec3f{if(hf<.25f){return vec3(0f);}
-let hv=dot(hi,hk);let _e13=t_aj(hv,hl);let _e21=t_cd(hi,hj,hk,vec3(1f),vec3(0f),hh,hm);return(hg*(_e13-saturate(hv)))+_e21;}
-fn tree_shade(hw:f32,hx:vec4f)->Taa{let ia=1f-hw;let _e7=t_bt(ia,hx.z,1.65f,.12f);let _e10=t_cx(ia,_e7,hx.xy,hx.z);return _e10;}
-fn tree_ambient(ib:f32,ic:f32,id:f32,ie:vec3f,if_:vec3f,ig:vec3f,ih:vec4f,ii:f32,ij:f32,ik:vec3f,il:vec3f,im:vec3f,in:vec3f,io:f32)->vec3f{if(ib<.25f){let _e19=t_fz(1f-ic,ih.x);let _e21=t_ge(id,_e19,ik,im,in*ig,io);return ie*_e21;}
-let _e23=tree_shade(ic,ih);let je=il*_e23.ae;let _e27=t_dl(ig,ih.w);let _e30=t_dq(im,je,_e27,_e23.ac,_e23.ad);let _e33=t_ed(_e23,_e30,ik,je,id,ih.w,0f);let _e34=t_eu(_e23,je,_e27,if_);let jh=_e33+_e34;let ji=mix(_e30.ag,_e30.ah,.5f+(.5f*id));let _e48=t_fe(im,je,in,_e27,_e23.ad,ie,ij);return((ie*jh)+((if_*ji)*ii))+_e48;}
-fn tree_reflected(jj:f32,jk:f32,jl:vec4f,jm:f32)->f32{if(jj<.25f){let _e9=t_fz(1f-jk,jl.x);return 1f-_e9;}
-let _e12=tree_shade(jk,jl);let _e13=t_fw(_e12);return(_e13*jm)/.04f;}`;
+fn tree_back(gw:vec3f,gx:vec3f,gy:vec3f,gz:vec3f,ha:f32)->vec3f{let hg=mix(gx,gz,ha);let hh=mix(gy,gz,ha);let hi=vec3(.33333334f);let hj=dot(hg,hi);let hk=dot(gw,hi);let hl=dot(hh,hi);let hm=(hk+.0001f)/(hj+.0001f);let hn=hg-vec3(hj);let ho=gw-vec3(hk);let hp=hh-vec3(hl);let hq=((dot(hn,ho)+(.000001f*hm))*hp)+cross(cross(hn,ho),hp);return max(vec3(hl*hm)+(hq/vec3(dot(hn,hn)+.000001f)),vec3(0f));}
+fn tree_tissue(hr:f32,hs:vec4f,ht:vec4f,hu:f32)->vec3f{if(hr<.25f){return vec3(0f);}
+let hz=hr<.75f;let _e16=t_ao(select(hs,ht,hz),hu/(1f+hu),1f,hz,0f);return _e16;}
+fn tree_through(ia:f32,ib:vec3f,ic:vec3f,id:vec3f,ie:vec3f,if_:vec3f,ig:f32,ih:f32)->vec3f{if(ia<.25f){return vec3(0f);}
+let iq=dot(id,if_);let _e13=t_aj(iq,ig);let _e21=t_cd(id,ie,if_,vec3(1f),vec3(0f),ic,ih);return(ib*(_e13-saturate(iq)))+_e21;}
+fn tree_shade(ir:f32,is:vec4f)->Taa{let iv=1f-ir;let _e7=t_bt(iv,is.z,1.65f,.12f);let _e10=t_cx(iv,_e7,is.xy,is.z);return _e10;}
+fn tree_ambient(iw:f32,ix:f32,iy:f32,iz:vec3f,ja:vec3f,jb:vec3f,jc:vec4f,jd:f32,je:f32,jf:vec3f,jg:vec3f,jh:vec3f,ji:vec3f,jj:f32)->vec3f{if(iw<.25f){let _e19=t_fz(1f-ix,jc.x);let _e21=t_ge(iy,_e19,jf,jh,ji*jb,jj);return iz*_e21;}
+let _e23=tree_shade(ix,jc);let jz=jg*_e23.ae;let _e27=t_dl(jb,jc.w);let _e30=t_dq(jh,jz,_e27,_e23.ac,_e23.ad);let _e33=t_ed(_e23,_e30,jf,jz,iy,jc.w,0f);let _e34=t_eu(_e23,jz,_e27,ja);let kc=_e33+_e34;let kd=mix(_e30.ag,_e30.ah,.5f+(.5f*iy));let _e48=t_fe(jh,jz,ji,_e27,_e23.ad,iz,je);return((iz*kc)+((ja*kd)*jd))+_e48;}
+fn tree_reflected(ke:f32,kf:f32,kg:vec4f,kh:f32)->f32{if(ke<.25f){let _e9=t_fz(1f-kf,kg.x);return 1f-_e9;}
+let _e12=tree_shade(kf,kg);let _e13=t_fw(_e12);return(_e13*kh)/.04f;}`;

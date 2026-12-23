@@ -21,7 +21,7 @@ interface LightingModel { start(b: Builder): void; direct(input: Record<string, 
 /** The generated functions as callable nodes, the shared ones included. */
 function functions(tsl: Tsl, wgpu: boolean): Record<string, Node> {
   const parts = wgpu ? LIGHT_WGSL.split(/^(?=fn )/m) : LIGHT_GLSL.split(/^(?=(?!return)\w+ \w+\()/m);
-  const asked = /^(?:fn|\w+) (tree_(?:tissue|through|ambient|reflected))\(/;
+  const asked = /^(?:fn|\w+) (tree_(?:back|tissue|through|ambient|reflected))\(/;
   const shared = parts.filter(part => !asked.test(part)).join("");
   const include = [(wgpu ? tsl.wgsl : tsl.glsl)(shared)];
   return Object.fromEntries(parts.flatMap(part => {
@@ -83,9 +83,10 @@ export function lightNodes(material: MeshStandardMaterial, rows: LightRows, tsl:
       const { start, direct, indirect } = Object.getPrototypeOf(model) as LightingModel;
       let passed: Node, sunlit: Node;
       model.start = b => {
-        const under = t.select(kind.greaterThan(0.75), row.treeLeafBack, row.treePetalBack);
-        colour.addAssign(t.select(kind.greaterThan(0.25).and(t.frontFacing.not()), under.mul(t.luminance(colour).add(1e-3)), t.vec3(0)));
-        colour.assign(colour.max(0));
+        const leaf = kind.greaterThan(0.75), either = (a: Node, b: Node) => t.select(leaf, a, b);
+        const back = ask.tree_back(colour, either(row.treeLeaf, row.treePetalThrough.xyz), either(row.treeLeafBack, row.treePetalBack),
+          row.treePetalEye, either(t.float(0), t.vertexColor().w.oneMinus()));
+        colour.assign(t.select(kind.greaterThan(0.25).and(t.frontFacing.not()), back, colour));
         passed = ask.tree_tissue(kind, row.treeLeafThrough, row.treePetalThrough, row.treeTissue.x).toVar();
         sunlit = t.vec3(0).toVar();
         start.call(model, b);

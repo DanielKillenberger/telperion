@@ -7,7 +7,8 @@
  * One material lights any mesh of the family, the wood, the leaves, the
  * flowers or all of them merged. What a point is, it reads from `aShade`, two
  * unorm8 a vertex or a placement: the share of the sky the crown hides from
- * it, and its kind (`KIND`). A mesh without it is wood under an open sky. */
+ * it, and its kind (`KIND`). A mesh without it is wood under an open sky. A
+ * flower's `color` holds in its alpha what the eye leaves of the petal. */
 import { BufferAttribute, InstancedBufferAttribute, ShaderChunk, Vector3, Vector4, type MeshStandardMaterial } from "three";
 import type { Family } from "telperion";
 import { LIGHT_GLSL } from "./light.generated";
@@ -44,26 +45,22 @@ export type LightRows = ReturnType<typeof uniforms>;
 /** The family's rows the light reads, as the material's uniforms. */
 function uniforms(family: Family) {
   const m = applied(family), of = (part: (typeof PARTS)[number]) => new Vector3(...rgb(m, part));
-  const front = of("leafFront"), bloom = of("bloomFront");
-  // What the back adds to the front, for each unit of light the front returns:
-  // a leaf brighter than its family has a back as much brighter. The small
-  // light added to both keeps the back of a black front.
-  const under = (back: Vector3, face: Vector3) => back.sub(face).divideScalar(0.2126 * face.x + 0.7152 * face.y + 0.0722 * face.z + 1e-3);
-  return {
+    return {
     treeRows: { value: new Vector4(m.skyOcclusionStrength, m.interiorDarkening, m.crownShade, m.lightWrap) },
     treeTissue: { value: new Vector4(m.thickness, m.diffuseTransmission, m.leafReflectance, m.leafSheen) },
-    treeLeaf: { value: front },
-    treeLeafBack: { value: under(of("leafBack"), front) },
-    treePetalBack: { value: under(of("bloomBack"), bloom) },
+    treeLeaf: { value: of("leafFront") },
+    treeLeafBack: { value: of("leafBack") },
+    treePetalBack: { value: of("bloomBack") },
+    treePetalEye: { value: of("bloomEye") },
     treeLeafThrough: { value: new Vector4(...rgb(m, "transmission"), m.transmissionStrength) },
-    treePetalThrough: { value: new Vector4(...bloom.toArray(), m.transmissionStrength) },
+    treePetalThrough: { value: new Vector4(...rgb(m, "bloomFront"), m.transmissionStrength) },
   };
 }
 
 const DECLARED = /* glsl */ `
 varying vec2 vShade;
 uniform vec4 treeRows, treeTissue, treeLeafThrough, treePetalThrough;
-uniform vec3 treeLeaf, treeLeafBack, treePetalBack;
+uniform vec3 treeLeaf, treeLeafBack, treePetalBack, treePetalEye;
 ${LIGHT_GLSL}
 vec3 treePassed, treeSunlit;
 void RE_Direct_Tree(IncidentLight light, vec3 position, vec3 normal, vec3 eye, vec3 coat, PhysicalMaterial material, inout ReflectedLight lit) {
@@ -74,7 +71,9 @@ treeSunlit += saturate(dot(normal, light.direction)) * light.color;
 #undef RE_Direct
 #define RE_Direct RE_Direct_Tree
 `;
-const BACK = /* glsl */ `if (vShade.y > 0.25 && !gl_FrontFacing) diffuseColor.rgb = max(diffuseColor.rgb + (luminance(diffuseColor.rgb) + 0.001) * (vShade.y > 0.75 ? treeLeafBack : treePetalBack), 0.0);`;
+const BACK = /* glsl */ `if (vShade.y > 0.25 && !gl_FrontFacing) diffuseColor.rgb = vShade.y > 0.75
+? tree_back(diffuseColor.rgb, treeLeaf, treeLeafBack, treePetalEye, 0.0)
+: tree_back(diffuseColor.rgb, treePetalThrough.rgb, treePetalBack, treePetalEye, 1.0 - diffuseColor.a);`;
 const TISSUE = /* glsl */ `
 treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeTissue.x);
 treeSunlit = vec3(0);

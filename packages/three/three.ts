@@ -178,7 +178,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     const colours = m.bloomEyeShare > 0 ? petalTints(count, petal, eye, variation) : instanceColours(count, petal, variation);
     parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf, vertexColors: true }), colours));
     shaded(parts.at(-1)!, KIND.flower, leaves, output.organ.skyVisibility);
-    parts.at(-1)!.geometry.setAttribute("color", new BufferAttribute(eyeColours(coords, petal, eye, m.bloomEyeShare), 3));
+    parts.at(-1)!.geometry.setAttribute("color", new BufferAttribute(eyeColours(coords, petal, eye, m.bloomEyeShare), 4));
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (moving) {
