@@ -26,7 +26,8 @@ const EVERY: &[usize] = &[0, 1, 2, 3, 4, 5, 6, 7, ACROSS];
 /// Each level, coarsest first: the corners it keeps, how round its stalk is
 /// and how many times the fruit's skin is halved. A row near the base bends
 /// least and keeps the fewest columns. The end keeps the notch's floor.
-const LEVELS: [(Rows, Round, usize); 5] = [
+const LEVELS: [(Rows, Round, usize); 6] = [
+    (&[(ALONG, &[0, 4, 8])], Round::Far, 3),
     (&[(ALONG, &[0, 3, 4, 5, 8])], Round::Bare, 2),
     (&[(3, &[0, 8]), (ALONG, &[0, 2, 4, 6, 8])], Round::Bare, 2),
     (&[(5, &[0, 4, 8]), (ALONG, &[0, 3, 4, 5, 8])], Round::Cup, 1),

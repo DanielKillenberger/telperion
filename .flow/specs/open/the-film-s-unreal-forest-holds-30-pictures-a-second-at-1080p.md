@@ -31,6 +31,8 @@ Measured on 23 Dec 2026 on the trial merge e5a324a1 (same code as master 77d3667
 - Hiding the cherry's 68,780 flowers took the slow shot from 70 to 40 ms, so cheaper flowers alone do not reach 33 ms. Indirect light costs about 9 ms, the sun with shadows about 7 ms.
 - The 0.6.0 release does not wait for this.
 - 99 % and 50 ms are the host's choice; the owner may move them.
+- Flowers (host, 23 Dec 2026; replaces the host's first wording, that one tiny bud must not change any flower's bound): the bound may reach the farthest stalk; what must not happen is that a small bud changes another flower's detail step.
+- Two pull requests (host, 23 Dec 2026). The first brings the flowers' bounds and detail, the years built ahead, and the recook of the foliage materials that #332 made necessary, with a check that finds a missing recook. The second brings the needles, the remaining slow frames and the stills.
 
 ## Open Questions
 

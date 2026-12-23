@@ -33,6 +33,7 @@ mod tests {
     fn probe(gpu: &Gpu, pair: &Pair) -> Vec<[f32; 12]> {
         let source = telperion_materials::wgsl::MATERIAL_MATH.to_owned()
             + "\n"
+            + telperion_materials::wgsl::CROWN_LIGHT
             + include_str!("../shaders/canopy.wgsl")
             + r#"
 @group(0) @binding(0) var a: texture_2d_array<f32>;

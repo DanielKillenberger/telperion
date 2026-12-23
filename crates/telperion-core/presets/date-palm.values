@@ -116,6 +116,8 @@
 /material/barkGrainScale = 0.005
 /material/barkGrainStrength = 0.26
 /material/barkRoughness = 0.92
+# A palm of dry, sunny oases: no moss greens its old leaf bases.
+/material/barkMoss = 0
 /material/furrowStrength = 0.54
 /material/plateScale = 0.1125
 /material/plateFurrowWidth = 0.0375

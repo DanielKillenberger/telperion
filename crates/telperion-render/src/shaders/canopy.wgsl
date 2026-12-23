@@ -3,7 +3,8 @@
 // `leaf_roughness`, `leaf_filter`, `leaf_detail_fields`, `leaf_alpha_eval`,
 // `leaf_margin_eval`, `leaf_pigment`, `cuticle_ggx`, `cuticle_glint`,
 // and `leaf_optical_transmittance` live in `telperion-materials`
-// (`material_math.wgsl`).
+// (`material_math.wgsl`), and the light a leaf and the wood take from the crown
+// around them beside it (`crown_light.wgsl`).
 
 // Resolve the two axes of signed leaf coordinates on the actual triangle,
 // including reflected UVs. A degenerate mapping contributes no tilt.
@@ -52,57 +53,6 @@ fn crown_chord(position: vec3<f32>, direction: vec3<f32>, centre: vec3<f32>,
 /// mass: each crown radius of chord takes `shade` of it, none at zero.
 fn through_crown(chord: f32, shade: f32) -> f32 {
     return max(1.0 - shade * chord, 0.0);
-}
-
-// UE TwoSidedBxDF wrap times GGX. Incident already includes 1/pi,
-// so the distribution here omits that factor. The directional
-// and diffuse terms share one coefficient and the same sun visibility.
-fn leaf_scatter(n: vec3f, eye: vec3f, sun: vec3f, incident: vec3f,
-    behind: vec3f, transmittance: vec3f, diffuse: f32) -> vec3f {
-    let back = dot(-n,sun);
-    let wrap = saturate((back + 0.5) / 2.25);
-    let forward = saturate(-dot(eye,sun));
-    let d = 1.0 - 0.64 * forward * forward;
-    let beam = wrap * 0.36 / (d*d);
-    return transmittance * (incident * mix(beam,saturate(back),diffuse) + behind * diffuse);
-}
-
-// Same filtered cuticle, sky and ground exchange for either draw path.
-struct LeafLight {
-    above: vec3f,
-    below: vec3f,
-    exposed: f32,
-}
-
-fn leaf_bounce(front: vec3f, wrap: f32) -> vec3f {
-    return min(vec3f(0.88), 0.45*front + vec3f(0.86, 1.0, 0.46)*wrap);
-}
-
-fn leaf_light(sky: vec3f, ground: vec3f, scatter: vec3f, interior: f32,
-    exposed: f32, sun_on_ground: vec3f) -> LeafLight {
-    // Oblique skylight and light returned by neighbouring leaves reach
-    // both hemispheres even when the chord overhead closes. The far face
-    // transmits this diffuse field through the same optical depth as sun.
-    let indirect = sky * (1.0-exposed) * (0.07 + scatter);
-    // The ground returns both skylight and incident sunlight. The same
-    // overhead visibility attenuates the sunlit share under a dense crown.
-    let floor_light = sky + sun_on_ground * exposed;
-    let below = floor_light * ground * (0.5*interior + 0.5*exposed);
-    return LeafLight(sky*exposed + indirect, below + indirect, exposed);
-}
-
-// The ground and neighbouring leaves return light from outside the local
-// occlusion footprint. Integrate the projected sun over a horizontal floor
-// and over randomly oriented sunlit leaves (mean cosine 1/2). The rough
-// dielectric reflects the incident field without the second pigment tint.
-fn leaf_fill(sky: vec3f, sun_ground: vec3f, ground: vec3f, scatter: vec3f,
-    exposed: f32, colour: vec3f, f0: f32) -> vec3f {
-    let ambient = sky * exposed;
-    let floor = ground * (ambient + sun_ground);
-    let canopy = scatter * (ambient + 0.5 * sun_ground);
-    // Cosine-weighted average of Schlick over the hemisphere.
-    let fresnel = f0 + (1.0 - f0) * smoothstep(0.0, 0.04, f0) / 21.0;
-    return mix(colour * (floor + canopy), floor + 0.5 * (sky + ambient), fresnel);
 }
 
 // Light from the horizon wraps onto the near face. Thick tissue returns

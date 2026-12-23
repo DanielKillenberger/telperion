@@ -1,5 +1,5 @@
 import { useInspection } from "@telperion/render/inspect";
-import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
+import { plainError, WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -741,7 +741,7 @@ function LandscapeViewer() {
         <div className="ls-error-backdrop" role="alert">
           <div className="ls-glass ls-error-card">
             <h1 className="ls-error-title">Unable to start WebGPU Valley Landscape</h1>
-            <p className="ls-error-body">{error}</p>
+            <p className="ls-error-body">{plainError(error)}</p>
           </div>
         </div>
       )}

@@ -198,8 +198,10 @@ pub(crate) fn write_tree_uniforms(
         [glow, 0.0, 0.0, valley],
     ];
     if input.mask {
-        // The clay room unlit and black: nothing but the flowers shows.
-        uniforms.clay = [0.0, 0.0, 0.0, uniforms.clay[3]];
+        // The clay room unlit and black: nothing but the flowers shows. In
+        // any other view leaves and flowers show in the form they are lit in.
+        let clay = uniforms.clay[3] > 0.0;
+        uniforms.clay = [0.0, 0.0, 0.0, if clay { 1.0 } else { -1.0 }];
         (uniforms.sky, uniforms.ground) = ([0.0; 4], [0.0; 4]);
     }
     if let Some(buffer) = buffer {
@@ -543,6 +545,7 @@ fn build_uniforms(
             m.inner_bark_blue,
             m.inner_bark_exposure,
         ),
+        moss: [m.bark_moss as f32, 0.0, 0.0, 0.0],
     }
 }
 

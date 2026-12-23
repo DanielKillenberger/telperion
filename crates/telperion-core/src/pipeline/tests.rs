@@ -104,6 +104,36 @@ fn one_sweep_and_one_element_serve_a_request() {
     assert_eq!((t.sweeps, t.elements), (1, 1));
 }
 
+/// Asking for the bark's ages adds two bytes a vertex and moves nothing else:
+/// thin wood is young and the foot is old.
+#[test]
+fn bark_ages_come_beside_the_same_wood() {
+    let mut family = ordinary();
+    family.material.mature_radius = 0.02;
+    family.material.shoot_radius = 0.004;
+    let tree = &grow_tree(&family);
+    let wood = |bark_ages| {
+        let asked = Request {
+            bark_ages,
+            ..request(true, false, false)
+        };
+        tallied(tree, &family, asked).0.wood.unwrap()
+    };
+    let (plain, mut aged) = (wood(false), wood(true));
+    let ages: Vec<Vec<u8>> = aged
+        .chunks
+        .iter_mut()
+        .map(|c| std::mem::take(&mut c.ages))
+        .collect();
+    assert_eq!(aged, plain);
+    for (chunk, ages) in plain.chunks.iter().zip(&ages) {
+        assert_eq!(ages.len(), chunk.positions.len() / 3 * 2);
+    }
+    let of = |share: usize| ages.iter().flatten().skip(share).step_by(2);
+    assert!(of(0).any(|&a| a > 200) && of(0).any(|&a| a == 0));
+    assert!(of(1).any(|&a| a > 200) && of(1).any(|&a| a == 0));
+}
+
 /// Every shipped and in-work family the scaffold grows, and the ordinary
 /// tree with its leaves seated on the wood, builds the same bytes whether
 /// wood and leaves run side by side or one after the other, and side by

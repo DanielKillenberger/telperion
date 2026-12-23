@@ -2,7 +2,14 @@ use super::*;
 
 /// The triangles a flower of five petals takes at each level, its stalk
 /// with it, coarsest first.
-const FIVE: [usize; 5] = [5 * 4 + 6, 5 * 6 + 6, 5 * 8 + 18, 5 * 18 + 72, 5 * 120 + 72];
+const FIVE: [usize; 6] = [
+    5 * 2 + 6,
+    5 * 4 + 6,
+    5 * 6 + 6,
+    5 * 8 + 18,
+    5 * 18 + 72,
+    5 * 120 + 72,
+];
 
 fn yoshino(petal_notch: f64) -> BloomParams {
     BloomParams {
@@ -27,14 +34,11 @@ fn levels(e: &Element) -> Vec<(f64, &[[u32; 3]])> {
     e.levels[RACHIS_LEVELS..].iter().map(own).collect()
 }
 
-/// The first petal's among `faces`: the flower's first of five.
-fn first(e: &Element, faces: &[[u32; 3]]) -> Vec<[u32; 3]> {
-    let end = petal::sheet(&blade(&yoshino(0.)), 0.).positions.len() as u32;
-    let petals = |t: &&[u32; 3]| {
-        t.iter()
-            .all(|i| *i < end && e.coords[2 * *i as usize] >= 0.)
-    };
-    faces.iter().filter(petals).copied().collect()
+/// The first petal's among `faces`: the flower's first of `petals`.
+fn first(e: &Element, petals: f64, faces: &[[u32; 3]]) -> Vec<[u32; 3]> {
+    let petal = |t: &&[u32; 3]| t.iter().any(|i| e.coords[2 * *i as usize] > 0.);
+    let all: Vec<_> = faces.iter().filter(petal).copied().collect();
+    all[..all.len() / petals.ceil() as usize].to_vec()
 }
 
 #[test]
@@ -52,7 +56,7 @@ fn the_shoulders_recede_to_a_central_cleft_at_every_level() {
         for (deviation, faces) in levels(&e) {
             // The left shoulder, the cleft and the right one.
             let mut peaks = [0.0_f64; 3];
-            for tri in first(&e, faces) {
+            for tri in first(&e, p.petals, faces) {
                 let [a, b, c] = tri.map(|i| e.positions[i as usize]);
                 let n = (b - a).cross(c - a).normalized();
                 assert!(n.is_finite() && n.dot(face) > 0., "folded at {deviation}");
@@ -63,9 +67,10 @@ fn the_shoulders_recede_to_a_central_cleft_at_every_level() {
             }
             assert!((peaks[0] - peaks[2]).abs() < 1e-8);
             // The cleft's floor is on every level, and where a level leaves
-            // its shoulders out, its error holds what they rise above it.
+            // its shoulders out or stands wider, its error holds that.
             measured = ((peaks[0] - peaks[1]) / p.petal_length).max(0.);
-            assert!(measured <= depth + 1e-6, "{measured} at {deviation}");
+            let most = depth + deviation / p.petal_length + 1e-6;
+            assert!(measured <= most, "{measured} at {deviation}");
         }
         assert!(measured > last);
         last = measured;
@@ -93,7 +98,7 @@ fn a_level_costs_what_it_did_and_stands_as_near_as_it_says() {
         // The curve between the sheet's own corners, the last level's error.
         let chord = 0.03 * p.petal_length;
         for (deviation, faces) in levels {
-            let petal = first(&e, faces);
+            let petal = first(&e, p.petals, faces);
             for (row, column) in (0..=24).flat_map(|r| (0..=24).map(move |c| (r, c))) {
                 let (v, u) = (f64::from(row) / 24., f64::from(column) / 12. - 1.);
                 let at = petal::point(&blade, p.petal_notch, v, u).0;
@@ -141,7 +146,7 @@ fn a_flower_is_whole_only_from_close_by() {
         level.unwrap().1.len()
     };
     assert_eq!(selected(150.), FIVE[0]);
-    assert_eq!(selected(10_000.), FIVE[4]);
+    assert_eq!(selected(10_000.), FIVE[5]);
 }
 
 /// The widest turn between two faces that share an edge, in degrees.
@@ -168,7 +173,7 @@ fn the_petal_has_no_fold() {
     let cherry = crate::presets::by_identity("yoshino-cherry").unwrap().bloom;
     for p in [cherry, yoshino(0.), yoshino(0.15)] {
         let e = element(&p).unwrap();
-        let turn = sharpest(&e, &first(&e, &e.indices.as_chunks::<3>().0[..600]));
+        let turn = sharpest(&e, &first(&e, 5., e.indices.as_chunks::<3>().0));
         assert!(turn < 15., "{turn} degrees");
     }
 }

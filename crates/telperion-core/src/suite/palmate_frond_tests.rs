@@ -1002,15 +1002,7 @@ fn a_compound_leaf_builds_under_scale_appression_and_a_flattened_spray() {
     let c = &mut f.canopy;
     (c.leaflet_count, c.rachis_length) = (7.0, 0.1);
     (c.leaflet_fan_spread, c.leaflet_fan_arc) = (1.0, 180.0);
-    let request = Request {
-        leaves: true,
-        ..Request::default()
-    };
-    let plain = pipeline::build(&f, request)
-        .unwrap()
-        .outputs
-        .element
-        .unwrap();
+    let plain = executor::own_element(&f);
     for (appress, flatten) in [(0.5, 0.0), (1.0, 1.0), (0.0, 1.0)] {
         (f.element.scale_appress, f.canopy.spray_flatten) = (appress, flatten);
         let base = executor::element(f.element).unwrap();
@@ -1034,11 +1026,7 @@ fn a_compound_leaf_builds_under_scale_appression_and_a_flattened_spray() {
                 "leaflet {i} is {gap} m off its stalk at {appress}"
             );
         }
-        let drawn = pipeline::build(&f, request)
-            .unwrap()
-            .outputs
-            .element
-            .unwrap();
+        let drawn = executor::own_element(&f);
         drawn.validate().unwrap();
         // The grouping is read at no appression, so the spray keeps its copies.
         let copies = |e: &foliage::Element| e.positions.len() / hand.positions.len();
@@ -1066,12 +1054,7 @@ fn a_small_leafed_hand_keeps_its_leaflets_on_its_rachis() {
         .max_by(|i, j| base.positions[*i].y.total_cmp(&base.positions[*j].y))
         .unwrap();
     let hand = foliage::compound(base.clone(), &f.element, &f.canopy, 7).unwrap();
-    let request = Request {
-        leaves: true,
-        ..Request::default()
-    };
-    let spray = pipeline::build(&f, request).unwrap().outputs.element;
-    let spray = spray.unwrap();
+    let spray = executor::own_element(&f);
     let each = hand.positions.len();
     assert!(
         spray.positions.len() >= 4 * each,
@@ -1096,8 +1079,7 @@ fn a_small_leafed_hand_keeps_its_leaflets_on_its_rachis() {
     // On a rachis too short to draw, the first leaflet still stays on its
     // own stalk at the petiole's end in every copy.
     f.canopy.rachis_length = 1e-300;
-    let seated = pipeline::build(&f, request).unwrap().outputs.element;
-    let seated = seated.unwrap();
+    let seated = executor::own_element(&f);
     let each = whole + 6 * blade + 7 * (whole - blade);
     assert!(seated.positions.len() >= 4 * each);
     for copy in 0..4 {
