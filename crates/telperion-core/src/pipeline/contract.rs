@@ -54,15 +54,15 @@ pub mod radius {
 pub mod surface {
     #[cfg(all(test, feature = "geometry"))]
     pub use crate::pipeline::surface::*;
+    #[cfg(feature = "geometry")]
+    pub use crate::pipeline::surface::{
+        BarkAges, Budget, CambialSite, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun,
+        Demand, Fillet, PackedPoint, Tessellation, TrunkCollar, Viewer, CLUSTER, CLUSTER_WORDS,
+        LEVELS, MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
+    };
     pub use crate::pipeline::surface::{
         Bounds, FlatWood, SurfaceChunk, SurfaceMesh, SurfaceParams, SurfaceRun, WoodExtent,
         WoodRun, CHUNK_VERTICES,
-    };
-    #[cfg(feature = "geometry")]
-    pub use crate::pipeline::surface::{
-        Budget, CambialSite, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, Demand, Fillet,
-        PackedPoint, Tessellation, TrunkCollar, Viewer, CLUSTER, CLUSTER_WORDS, LEVELS,
-        MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
     };
     #[cfg(feature = "geometry")]
     pub mod prepared {

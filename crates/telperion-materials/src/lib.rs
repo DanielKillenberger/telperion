@@ -17,6 +17,8 @@ pub mod wgsl {
     /// Pure close-up PBR shader math (POM, micro-fibre, knot swirl, displacement,
     /// dual-lobe cuticle specular, leaf transmittance, volumetric sky visibility).
     pub const SURFACE_MATH: &str = include_str!("shaders/material_math.wgsl");
+    /// What a leaf and the wood take of the light in a crown; reads `SURFACE_MATH`.
+    pub const CROWN_LIGHT: &str = include_str!("shaders/crown_light.wgsl");
     /// Wood adds the plate network and age field. Keep them out of unrelated shaders.
     pub const MATERIAL_MATH: &str = concat!(
         include_str!("shaders/material_math.wgsl"),
@@ -45,6 +47,8 @@ pub mod cpu;
 
 #[cfg(any(feature = "hlsl", test))]
 pub mod hlsl;
+#[cfg(any(feature = "three", test))]
+pub mod three;
 
 pub use inputs::{BarkBakeInputs, LeafAnatomy, LeafBakeInputs, CANONICAL_EDGE};
 
@@ -181,6 +185,17 @@ mod tests {
             checked_in, generated,
             "DRIFT DETECTED: {} diverged from canonical material_math.wgsl and exfoliation.wgsl! Regenerate with `cargo run -p telperion-materials --features hlsl --example emit_ue_ush`.",
             hlsl::UE_MATERIAL_MATH_USH_RELPATH
+        );
+    }
+
+    #[test]
+    fn the_three_js_light_is_the_canonical_maths() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let held = std::fs::read_to_string(root.join(three::THREE_LIGHT_RELPATH)).unwrap();
+        assert!(
+            held == three::light_module().unwrap(),
+            "{} is not what its WGSL says: run `cargo run -p telperion-materials --features three --example emit_three`",
+            three::THREE_LIGHT_RELPATH
         );
     }
 

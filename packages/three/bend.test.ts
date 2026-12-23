@@ -210,7 +210,8 @@ describe("flowers on a moving tree", () => {
 
 describe("a tree built without motion", () => {
   it("is the still tree it was: no limb attribute, no bent material, no pose texture, and it says how to move", () => {
-    const tree = buildThreeTree(engine.build(oak, { surface: true, foliage: true }), oak);
+    // Without the crown's light, which has a hook of its own, no material carries any.
+    const tree = buildThreeTree(engine.build(oak, { surface: true, foliage: true }), oak, { crownLight: false });
     for (const mesh of meshes(tree)) {
       expect(mesh.geometry.hasAttribute("aLimbId")).toBe(false);
       expect(material(mesh).onBeforeCompile).toBe(Material.prototype.onBeforeCompile);
