@@ -7,3 +7,4 @@ All 23 December 2026.
 - **Packaging a Blueprint project stops after 2 s with an unhelpful message.** Unreal does not count a project plugin that is enabled by default as code, so it makes no build target. Cost: about 20 minutes, most of it two trial packages.
 - **The queue waits long for 6 and 8 GB.** 4 GB with two threads is enough for BuildPlugin and for packaging (3.2 to 3.4 GiB measured). This is now in `docs/unreal-plugin.md`.
 - **The editor quits after `-ExecutePythonScript` before the tree is drawn.** Cost: one still, about 2 minutes. `-ExecCmds="py ..."` keeps it open.
+- **Nothing frames a single leaf in Unreal or three.js, or compares them.** Four small scripts were needed for one picture. Cost: about 25 minutes. `headless --view leaf` does this for the Studio only.

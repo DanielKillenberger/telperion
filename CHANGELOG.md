@@ -13,7 +13,7 @@ December 2026 · Against 0.5.0.
 - **Seeds grow different trees.** Every shipped preset grows a different specimen at the same seed and age. The growth laws changed for all of them and most presets were retuned (#240, #241, #249, #299, #307, #316, #318). Stay on 0.5.0 if you need a particular tree again.
 - **Saved families need old parameters removed (#259, #261, #264).** 78 parameters are gone: everything under `/skeleton` except `seed` and `bias/supernatural`, all of `/radii`, `/shellDepth`, and `/surface/lobes`, `lobeDepth` and `twistRate`. The engine refuses a family that still carries one and names it. Delete them, as the migration guide shows. The new parameters may be left out. `/surface/cambialFluting` and `/surface/spiralGrain` take the place of the three surface parameters.
 - **`PRESETS` no longer lists Ordinary (#271).** Use `ORDINARY` or `presetById("ordinary")`, which still work. `PRESETS[0]` is now a different tree.
-- **Lobed leaves draw as smooth ovals from the npm package (#232).** Lobes and teeth used to be cut into the leaf mesh. The reference renderer and the Unreal plugin now cut them from the leaf parameters while drawing. The leaf mesh itself, and so `telperion/three`, shows the uncut blade, which is most visible on the oak. To cut it yourself, use `foliage.coords` and `foliage.anatomy.outline`.
+- **Lobed leaves lose their lobes in the npm package and in GLB exports (#232).** Lobes and teeth used to be cut into the leaf mesh. The reference renderer and the Unreal plugin now cut them from the leaf parameters while drawing. The leaf mesh itself, and so `telperion/three`, shows the uncut blade: the oak's leaf is a smooth oval, and the new Japanese maple's is a five-sided board. GLB exports show the same. To cut it yourself, use `foliage.coords` and `foliage.anatomy.outline`.
 
 <!-- 0.6.0: PLACE FOR THE CHANGES STILL TO COME. Remove this comment when all are in.
      pushing-moves-branches-not-only-twigs ·
@@ -21,7 +21,7 @@ December 2026 · Against 0.5.0.
 
 ### Unreal Engine 5.9 plugin (beta, Linux)
 
-The first plugin release. `Telperion-0.6.0-UE5.9-Linux.zip` on the GitHub release needs no Rust toolchain and no copy of this repository. See [docs/unreal-plugin.md](docs/unreal-plugin.md).
+The first plugin release. `Telperion-0.6.0-UE5.9-Linux.zip` on the GitHub release needs no Rust toolchain and no copy of this repository. Unzip it into your project's `Plugins` folder, then switch it on under **Edit > Plugins**: it is off by default. A project that already used the plugin from this repository must switch it on once too. See [docs/unreal-plugin.md](docs/unreal-plugin.md).
 
 - **Trees that grow, bend and fall (#228).** `ATelperionTreeActor` grows any shipped preset or a blend of two at runtime. Wind, pushes, axe strikes, pruning and felling move the same limbs, and boughs come to rest on the ground.
 - **Procedural bark and leaves (#237, #242, #251, #311).** The default materials use the same formulas as Tree Studio and ship no image textures.

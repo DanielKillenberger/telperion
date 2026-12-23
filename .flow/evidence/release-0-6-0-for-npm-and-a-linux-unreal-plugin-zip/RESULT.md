@@ -7,8 +7,8 @@
 | Linux zip from `scripts/ue-release-zip.sh`, commit 6a166536d | made in 601 s at 3.2 GiB; 11.6 MB, 128 files |
 | That zip in a new project from Unreal's Blank Blueprint template, both variables unset | both libraries load from the project's own `Plugins` folder; a tree grows |
 | That project as it is, packaged with `BuildCookRun -build` | **fails**: "no targets have been found" |
-| The same project with a C++ module and two targets, written by hand as New C++ Class writes them | packaged in 482 s at 3.3 GiB with no warning or error; the packaged game runs and grows the tree |
-| The same project without C++, with `"EnabledByDefault": false` in the plugin's descriptor and the plugin enabled in the project (a trial, not in this branch) | packaged in 330 s at 3.4 GiB; the game was not run |
+| The same project with a C++ module and two targets, written by hand as New C++ Class writes them | packaged in 482 s at 3.3 GiB with no warning or error; the packaged game runs and grows the tree, but logs one engine error (see below) |
+| The same project without C++, with `"EnabledByDefault": false` in the plugin's descriptor and the plugin enabled in the project (in this branch since the parent agreed) | packaged in 330 s at 3.4 GiB; the game runs and grows the tree, with the same engine error |
 | npm tarball in an empty Vite and TypeScript project with three 0.187, before #317 and #318 | compiles, builds and draws an oak through `telperion/three` |
 | `npm run test:dist`, before #317 and #318 | pass |
 
@@ -20,5 +20,26 @@ Two faults came up and are fixed here:
 
 - The plugin did not compile for any game, only for the editor, because one include was missing. No CI job builds the plugin.
 - A library linked on the build machine needed glibc 2.43. The script links it with Unreal's toolchain, and it now needs 2.28.
+
+One fault is still open: a packaged Development game logs "Ensure condition failed: ... UVChannelData.bInitialized" once, just after the first tree appears. The plugin builds its mesh's material slot without texture-streaming data (`TelperionMeshDraft.cpp:144`). The game goes on.
+
+## Leaves without lobes
+
+![Oak and maple leaves in 0.5.0, telperion/three, the Studio and Unreal](leaf-lobes.jpg)
+
+#232 (d29c3c36a) moved the outline from the mesh into the material. The family still holds the lobes. The Studio renderer and the Unreal plugin draw them; `telperion/three` and the GLB export draw the uncut mesh. #232's spec records this as a known follow-up. The oak leaf fell from 172 to 60 triangles. The maple, new in 0.6.0, has 120 for a pair of leaves.
+
+## Leaves that hang in the air in Unreal
+
+![The same tree in Unreal as shipped, in Unreal without coarse wood, and in the Studio](floating-leaves.jpg)
+
+The twig is in the grown tree: limb 343, about 5 mm thick, with 9 leaves, each within 22 mm of its wood. Unreal's coarser wood levels leave out all wood under 20 mm (then 52 mm) thick, and the coarsest is in use as soon as the whole tree is in view. The leaves stay. With `bEnableMultiLodWood` off, or in the Studio, the twig is there.
+
+| Oak wood in Unreal, triangles | Age 30 | Age 40 |
+|---|---:|---:|
+| Finest level, every twig | 453,736 | 914,674 |
+| Without wood under 20 mm | 43,775 | 85,952 |
+| Without wood under 52 mm, used for a whole tree in view | 10,940 | 23,240 |
+| Every twig, rings of three sides | 124,472 | 259,964 |
 
 Not run yet: the full local gate, the native FFI and C++ harness job, and review.

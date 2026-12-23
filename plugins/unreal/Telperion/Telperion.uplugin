@@ -10,6 +10,7 @@
   "DocsURL": "https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md",
   "CanContainContent": true,
   "IsBetaVersion": true,
+  "EnabledByDefault": false,
   "Installed": false,
   "Modules": [
     {
