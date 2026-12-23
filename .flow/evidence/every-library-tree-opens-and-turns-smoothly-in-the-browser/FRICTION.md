@@ -13,3 +13,7 @@
 ## 23 Dec 2026, the colour measure needed a control
 
 Doing: making the steps pass the 6 % colour test after review round 2. Slowed by: the test took the plant's light out of pixels it shares with a bright sky, and a hundredth of a pixel's cover is worth there as much as a needle in shade. A plant painted one flat dark colour read 8 % off by itself. Cost: about an hour of shader experiments against partly false numbers. Would have removed it: painting the plant one flat colour first, before believing any difference; the test now stands before black ground, where that control reads 1.6 %.
+
+## 23 Dec 2026, a reversed blade passed five review rounds
+
+Doing: the before and after stills. Every blade of the steps was wound backwards. The colour test passed because its plants are nearly alike on both sides, and master lost its device in Chrome on the trees that showed it, so there was no before picture. Cost: about two and a half hours, part of it tuning the light of blades that faced the wrong way. Would have removed it: a test plant with a dark upper side and a pale underside from the start, and drawing master's stills natively, where it survives.

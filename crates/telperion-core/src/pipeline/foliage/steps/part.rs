@@ -299,7 +299,7 @@ fn part(e: &Element, k: usize, triangles: Vec<[u32; 3]>) -> Option<Part> {
         false => wide,
     };
     // The blade faces as the part does.
-    let (side, left, right) = match axis.cross(side).dot(facing) < 0. {
+    let (side, left, right) = match axis.cross(side).dot(facing) > 0. {
         true => (-side, right, left),
         false => (side, left, right),
     };

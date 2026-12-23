@@ -43,6 +43,7 @@ struct PeelResponse {
 };
 
 static const float LEAF_BLADE = 1040.0;
+static const float LEAF_BLADE_UNDER = -1048.0;
 static const float LEAF_ROUND = 0.8;
 
 float bark_hash(float2 p)
@@ -1340,9 +1341,37 @@ float3 leaf_round_normal(float3 n_4, float3 eye_2, float v_1, float3 dpdx_w_1, f
     return ((normalize(side_2) * out_) + (normalize(ahead) * sqrt((1.0 - (out_ * out_)))));
 }
 
-bool leaf_is_blade(float4 frame_4)
+bool leaf_is_blade(float mark)
 {
-    return (abs((abs(frame_4.w) - LEAF_BLADE)) < 0.5);
+    bool local_18 = (bool)0;
+
+    if (!((mark <= -1024.0))) {
+        local_18 = (abs((mark - LEAF_BLADE)) < 0.5);
+    } else {
+        local_18 = true;
+    }
+    bool _e12 = local_18;
+    return _e12;
+}
+
+bool leaf_front(float mark_1, bool toward)
+{
+    bool local_19 = (bool)0;
+    bool local_20 = (bool)0;
+
+    if (!((mark_1 >= 1024.0))) {
+        if (toward) {
+            local_20 = (mark_1 > -1044.0);
+        } else {
+            local_20 = false;
+        }
+        bool _e12 = local_20;
+        local_19 = _e12;
+    } else {
+        local_19 = true;
+    }
+    bool _e14 = local_19;
+    return _e14;
 }
 
 float3 canopy_interior_bounce(float sky_vis, float exposed, float3 leaf_tint_1, float3 trans_tint)
@@ -1464,24 +1493,24 @@ float4 fruit_glands(float3 p_7, float footprint_5, float2 seed_9)
 
 float3 fruit_normal(float3 gradient, float rough_8, float3 n_5, float facing_1, float3 mx, float3 my, float3 wx, float3 wy)
 {
-    bool local_18 = (bool)0;
-    bool local_19 = (bool)0;
-    bool local_20 = (bool)0;
+    bool local_21 = (bool)0;
+    bool local_22 = (bool)0;
+    bool local_23 = (bool)0;
 
     float span_5 = max(length(wx), length(wy));
     float width_7 = max(length(mx), length(my));
     if (!((span_5 <= 1e-12))) {
-        local_18 = (width_7 <= 1e-8);
+        local_21 = (width_7 <= 1e-8);
     } else {
-        local_18 = true;
+        local_21 = true;
     }
-    bool _e22 = local_18;
+    bool _e22 = local_21;
     if (!(_e22)) {
-        local_19 = (dot(gradient, gradient) == 0.0);
+        local_22 = (dot(gradient, gradient) == 0.0);
     } else {
-        local_19 = true;
+        local_22 = true;
     }
-    bool _e30 = local_19;
+    bool _e30 = local_22;
     if (_e30) {
         return n_5;
     }
@@ -1492,11 +1521,11 @@ float3 fruit_normal(float3 gradient, float rough_8, float3 n_5, float facing_1, 
     float det_3 = dot(x_2, sx);
     float quality = (abs(det_3) / max((length(x_2) * length(y_2)), 1e-10));
     if (!((abs(det_3) < 1e-6))) {
-        local_20 = (quality < 0.0001);
+        local_23 = (quality < 0.0001);
     } else {
-        local_20 = true;
+        local_23 = true;
     }
-    bool _e54 = local_20;
+    bool _e54 = local_23;
     if (_e54) {
         return n_5;
     }
@@ -1750,14 +1779,14 @@ float peel_grain(float signal, float outer, float coverage)
 float peel_amount(float radius_9, float mature, float strength_5, float4 zones)
 {
     float2 window = float2(0.006, 0.022);
-    bool local_21 = (bool)0;
+    bool local_24 = (bool)0;
 
     if ((mature > 0.0)) {
-        local_21 = (mature < 0.022);
+        local_24 = (mature < 0.022);
     } else {
-        local_21 = false;
+        local_24 = false;
     }
-    bool _e15 = local_21;
+    bool _e15 = local_24;
     if (_e15) {
         float hi_1 = max(0.003, mature);
         window = float2(max(0.0015, (hi_1 * 0.27272728)), hi_1);
@@ -1769,14 +1798,14 @@ float peel_amount(float radius_9, float mature, float strength_5, float4 zones)
 
 float peel_maturity(float radius_10, float mature_1, float4 rows[4])
 {
-    bool local_22 = (bool)0;
+    bool local_25 = (bool)0;
 
     if (!((mature_1 <= 0.0))) {
-        local_22 = (mature_1 >= 0.022);
+        local_25 = (mature_1 >= 0.022);
     } else {
-        local_22 = true;
+        local_25 = true;
     }
-    bool _e11 = local_22;
+    bool _e11 = local_25;
     if (_e11) {
         return 0.0;
     }
@@ -1797,15 +1826,15 @@ PeelResponse ConstructPeelResponse(float3 arg0, float arg1, float2 arg2, float a
 
 PeelResponse peel_response(float2 arc_2, float along_5, float radius_11, float mature_2, float2 foot, float3 old_1, float4 inner, float4 early_1, float4 late_1, float4 zones_1)
 {
-    bool local_23 = (bool)0;
+    bool local_26 = (bool)0;
 
     const float _e11 = peel_amount(radius_11, mature_2, early_1.w, zones_1);
     if (!((inner.w <= 0.0))) {
-        local_23 = (_e11 <= 0.0);
+        local_26 = (_e11 <= 0.0);
     } else {
-        local_23 = true;
+        local_26 = true;
     }
-    bool _e21 = local_23;
+    bool _e21 = local_26;
     if (_e21) {
         const PeelResponse peelresponse = ConstructPeelResponse(old_1, 0.0, (0.0).xx, 0.0, 0.0);
         return peelresponse;

@@ -121,3 +121,35 @@ fn a_flower_hides_as_much_sky_at_every_level() {
         }
     }
 }
+
+/// A scale or a leaflet shows its upper face where its blade does.
+#[test]
+fn a_blade_faces_as_its_part_does() {
+    let face = |t: [Vec3; 3]| (t[1] - t[0]).cross(t[2] - t[0]);
+    let mut open = 0;
+    for (id, e) in elements() {
+        for p in Shoot::of(&e).unwrap().parts {
+            let each = p
+                .triangles
+                .iter()
+                .map(|t| t.map(|i| e.positions[i as usize]));
+            let part = each.clone().map(face).fold(Vec3::ZERO, |a, b| a + b);
+            // A closed shaft has no face, and one as thick as wide turns.
+            if part.length() < 0.5 * each.map(|t| face(t).length()).sum::<f64>() {
+                continue;
+            }
+            for blade in [Some(p.plain(p.sheet)), p.traced(&e, 1.)]
+                .into_iter()
+                .flatten()
+            {
+                let drawn = indices(std::slice::from_ref(&blade), 0);
+                let drawn = drawn.as_chunks::<3>().0.iter();
+                let drawn = drawn.map(|t| face(t.map(|i| blade.points[i as usize])));
+                let drawn = drawn.fold(Vec3::ZERO, |a, b| a + b);
+                assert!(drawn.dot(part) >= 0., "{id}: {drawn:?} for {part:?}");
+                open += 1;
+            }
+        }
+    }
+    assert!(open > 100, "{open} blades of open parts");
+}

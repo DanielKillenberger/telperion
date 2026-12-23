@@ -380,10 +380,8 @@ fn vertex(
     let cohort = leaf_cohort_shift(item.limb_morph & 0xFFFFu, tree.wind_meta.y > 0.0, local_seat, var_span, mat.bark_height.w);
     out.color_meta = vec4<f32>(cohort, pivot.w, chir);
     let ragged = select(0.0, mat.bark_height.z, !is_clay());
-    // Below nought a shaft, which has no underside; `BLADE` added, a flat blade
-    // a coarser level draws for several parts.
-    out.edge_meta = vec4<f32>(seed_edge, select(ragged, -1.0, sheet.w >= 1024.0)
-        + select(0.0, BLADE, leaf_is_blade(sheet)), mat.phenology.x);
+    // Of a shaft, and of a blade a coarser level draws, its marker.
+    out.edge_meta = vec4<f32>(seed_edge, select(ragged, sheet.w, abs(sheet.w) >= 1024.0), mat.phenology.x);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
     // INSPECT var cluster = 0u;
     // INSPECT if (is_cluster) { cluster = (clusters[raw_id].sky_vis >> 8u) & 0xFFu; }
@@ -401,15 +399,12 @@ fn depth_fade(in: Varying) {
     }
 }
 
-const BLADE: f32 = 8.0;
-
 fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let toward = front_raw != (in.color_meta.w < 0.0);
     var geometric = normalize(select(-in.normal, in.normal, toward));
-    let blade = in.edge_meta.z > 0.5 * BLADE;
-    let form = in.edge_meta.z - select(0.0, BLADE, blade);
-    let front = toward || form < -0.5;
-    let ragged = max(form, 0.0);
+    let form = in.edge_meta.z;
+    let front = leaf_front(form, toward);
+    let ragged = select(form, 0.0, abs(form) >= 1000.0);
     let pixel = fwidth(in.coord);
     let eye = normalize(u.eye.xyz - in.world);
     let dpdx_w = dpdx(in.world);
@@ -418,7 +413,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let dpdy_m = dpdy(in.mesh_pos.xyz);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
-    if (blade) {
+    if (leaf_is_blade(form)) {
         geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
     }
     let mat_id = in.mat_id & 0x7FFFFFFFu;

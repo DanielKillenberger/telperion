@@ -1025,8 +1025,10 @@ fn leaf_edge_cut(coord: vec2f, field: f32, seed_edge: vec2f, strength: f32, seas
 }
 
 // W of a sheet that a coarser level draws as a flat blade for several parts
-// (`frame.rs`, `BLADE`), negative where it has an underside.
+// (`frame.rs`): one that shows its upper face alone, and below nought one that
+// shows both, or its underside alone.
 const LEAF_BLADE: f32 = 1040.0;
+const LEAF_BLADE_UNDER: f32 = -1048.0;
 
 // Reconstruct a vector in the local frame of this sheet, independent of
 // its translation and rotation on a composite spray.
@@ -1266,8 +1268,14 @@ fn leaf_round_normal(
     return normalize(side) * out + normalize(ahead) * sqrt(1.0 - out * out);
 }
 
-fn leaf_is_blade(frame: vec4f) -> bool {
-    return abs(abs(frame.w) - LEAF_BLADE) < 0.5;
+fn leaf_is_blade(mark: f32) -> bool {
+    return mark <= -1024.0 || abs(mark - LEAF_BLADE) < 0.5;
+}
+
+// Whether the eye sees the upper surface of a sheet, by its W, whose face is `toward` it.
+// A closed shaft has no underside, and a blade may stand for one side alone.
+fn leaf_front(mark: f32, toward: bool) -> bool {
+    return mark >= 1024.0 || (toward && mark > LEAF_BLADE_UNDER + 4.0);
 }
 
 // Volumetric canopy interior chlorophyll/pigment-filtered bounce light (PR #235 Option 2).

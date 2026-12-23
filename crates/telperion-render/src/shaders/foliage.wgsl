@@ -80,10 +80,8 @@ struct Unit {
     chirality: f32,
     // How much its margin varies from the drawn outline.
     ragged: f32,
-    // Whether it stands for a closed shaft, which has no underside.
-    shaft: bool,
-    // Whether it is a flat blade a coarser level draws for several parts.
-    blade: bool,
+    // W of its sheet, which marks a closed shaft and a coarser level's blade.
+    sheet: f32,
 };
 
 /// The values of the unit of placement `id` that `vertex` belongs to.
@@ -118,7 +116,7 @@ fn unit_of(id: u32, vertex: u32) -> Unit {
         pivot.w, length(sheet.xyz), mass, select(0.0, 1.0, leaf_withered(words) && !organ),
         select(0.0, select(1.0, 2.0, sheets[row + 1u] >= 9.0 * f32(STALK_SIDES)), kind < -0.5),
         placement_chirality(id, is_leaf),
-        select(0.0, u.lichen_detail.z, formed && sheet.w < 1024.0), sheet.w >= 1024.0, leaf_is_blade(sheet));
+        select(0.0, u.lichen_detail.z, formed && sheet.w < 1024.0), sheet.w);
 }
 
 /// Whether a surface of this coordinate is a leaf's, which varies in form:
@@ -471,10 +469,10 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let dpdy_c = dpdy(in.coord);
     // Petals face as their flower lays them: a blade for some faces so too.
     let flower = u.crown_shade.z > 0.0;
-    if (unit.blade && !flower) {
+    if (leaf_is_blade(unit.sheet) && !flower) {
         geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
     }
-    let front = toward || unit.shaft;
+    let front = leaf_front(unit.sheet, toward);
 
     // A leaf is paler underneath, and the eye is shown whichever face it is
     // looking at; the seeded offset is the leaf's own and applies to both. A
