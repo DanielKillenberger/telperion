@@ -41,23 +41,27 @@ fn endpoint(end: &mut Option<(f32, Vec3, usize)>, s: f32, p: Vec3) {
 /// several tips, such as a joined fan leaf, has a zero frame: it keeps its
 /// shape, for one blade's bend about one axis would tear its folds apart.
 pub fn frames(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> Vec<[f32; 4]> {
-    frames_and_pivots(points, uv, triangles, levels).0
+    sheets(points, uv, triangles, levels).frames
 }
 
-/// Per-vertex local sheet frame `(axis.xyz, transverse_or_radial_w)` and
-/// petiole pivot `(origin.xyz, along_spray_frac)` for every vertex of a
-/// foliage template mesh.
-pub fn frames_and_pivots(
-    points: &[Vec3],
-    uv: &[f32],
-    triangles: &[u32],
-    levels: &[u32],
-) -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
+/// What every vertex of a foliage template mesh knows of its own sheet.
+pub struct Sheets {
+    /// The local frame `(axis.xyz, transverse_or_radial_w)`.
+    pub frames: Vec<[f32; 4]>,
+    /// The petiole pivot `(origin.xyz, along_spray_frac)`.
+    pub pivots: Vec<[f32; 4]>,
+    /// The one direction an open sheet faces, whatever its cup leans each
+    /// vertex's normal to; zero on a shaft or connector.
+    pub faces: Vec<[f32; 3]>,
+}
+
+pub fn sheets(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> Sheets {
     if uv.len() != points.len() * 2 {
-        return (
-            vec![[0.; 4]; points.len()],
-            vec![[0., 0., 0., 0.5]; points.len()],
-        );
+        return Sheets {
+            frames: vec![[0.; 4]; points.len()],
+            pivots: vec![[0., 0., 0., 0.5]; points.len()],
+            faces: vec![[0.; 3]; points.len()],
+        };
     }
     let mut parent: Vec<_> = (0..points.len()).collect();
     // Mid-distance sprays have their own shaft vertices. Join the rings of
@@ -124,6 +128,7 @@ pub fn frames_and_pivots(
     };
     let mut out_frames = Vec::with_capacity(points.len());
     let mut out_pivots = Vec::with_capacity(points.len());
+    let mut faces = vec![[0.; 3]; points.len()];
     for (i, &p) in points.iter().enumerate() {
         let sheet = &sheets[root(&mut parent, i)];
         let (_, lo, n) = sheet.low.unwrap();
@@ -160,6 +165,8 @@ pub fn frames_and_pivots(
             out_pivots.push([0., 0., 0., 0.5]);
             continue;
         }
+        let face = across.cross(axis).normalized();
+        faces[i] = [face.x as f32, face.y as f32, face.z as f32];
         out_frames.push([
             axis.x as f32,
             axis.y as f32,
@@ -168,7 +175,11 @@ pub fn frames_and_pivots(
         ]);
         out_pivots.push(pivot);
     }
-    (out_frames, out_pivots)
+    Sheets {
+        frames: out_frames,
+        pivots: out_pivots,
+        faces,
+    }
 }
 
 // Two signed five-bit components in units of 1/128 of the shaft length.
