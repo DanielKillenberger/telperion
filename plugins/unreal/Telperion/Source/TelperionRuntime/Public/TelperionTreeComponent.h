@@ -291,21 +291,29 @@ public:
      * Grows Years and builds the tree on a worker thread, while the current tree stays drawn, moving and
      * cuttable. Years 0 builds the session's own year, as FinalizeGrowthMesh does. TickComponent commits the
      * tree when it is ready; a component that does not tick calls CommitGrowthBuild itself. One build runs at
-     * a time: false while one does, or without a session. docs/unreal-plugin.md lists what each call does meanwhile.
+     * a time: false while one does, while GrowthYearsAhead years wait to be shown, or without a session. docs/unreal-plugin.md lists what each call does meanwhile.
      */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Growth")
     bool StepGrowthYearAsync(int32 Years = 1, bool bFastGrowthStep = false);
 
+    /**
+     * How many years StepGrowthYearAsync may have grown or in work that are not shown yet. More than 1 lets a
+     * component that commits on its own beat start the next year as soon as the last one is built, so a year
+     * that takes longer than the beat is ready in time. Every year waiting holds its whole tree in memory.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Growth", meta = (ClampMin = "1"))
+    int32 GrowthYearsAhead = 1;
+
     /** Whether a StepGrowthYearAsync tree is still to be committed. */
     UFUNCTION(BlueprintPure, Category = "Telperion|Growth")
-    bool IsGrowthBuildRunning() const { return YearBuild.IsValid(); }
+    bool IsGrowthBuildRunning() const { return !YearBuilds.IsEmpty(); }
 
     /** Shows the tree StepGrowthYearAsync built, if it is ready, or once it is when bWait is set. True when one was shown. */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Growth")
     bool CommitGrowthBuild(bool bWait = false);
 
     /** Queries the current tree crown summary in local Telperion coordinates (meters).
-     *  While StepGrowthYearAsync builds, the summary of the tree it started from. */
+     *  While StepGrowthYearAsync builds, the summary of the year before the next one to show. */
     bool GetCrownSummary(TelperionCrownSummary& OutSummary) const;
 
     /** Rebuilds render geometry and wind solver from the current growth session.
@@ -377,12 +385,16 @@ private:
     void CommitYear(FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep);
     void AbandonGrowthBuild();
     bool ReadSeasonState();
-    TSharedPtr<FTelperionYearBuild> YearBuild;
+    /** The years being built, the next one to show first. The last one holds the session. */
+    TArray<TSharedPtr<FTelperionYearBuild>> YearBuilds;
+    bool CommitGrowthBuilds(int32 Count, bool bWait);
+    /** Shows the newest year asked for, whatever comes before it, and takes the session back. */
+    bool CommitNewestGrowthBuild();
+    void PlaceHeldObstacles(const FTelperionSession& On);
     /** The same parameters one year old: answers for the session while the build holds it. */
     const FTelperionSession& Seedling();
     FTelperionSession SeedlingSession;
     TOptional<TArray<TelperionObstacle>> HeldObstacles;
-    TOptional<TelperionCrownSummary> CrownAtLaunch;
 
     // Putting a drafted tree on screen (TelperionTreeComponentCommit.cpp).
     FTelperionDraftSettings DraftSettings(bool bFastGrowthStep) const;

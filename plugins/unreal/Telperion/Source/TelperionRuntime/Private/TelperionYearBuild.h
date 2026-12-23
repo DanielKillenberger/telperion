@@ -66,6 +66,8 @@ public:
     FTelperionYearRequest Request;
     FTelperionYear Year;
     bool bBuilt = false;
+    /** The crown of the year before this one. Set at launch; the build does not touch it. */
+    TOptional<TelperionCrownSummary> CrownBefore;
 
 private:
     enum class EState : uint8 { Running, Done, Abandoned, Freed };

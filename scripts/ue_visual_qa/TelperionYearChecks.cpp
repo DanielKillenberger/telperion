@@ -244,6 +244,53 @@ namespace
             Stage.Clear();
         }
 
+        /** Three years built before the first is shown are the ones StepYears builds, each shown in its turn. */
+        void Ahead() const
+        {
+            UTelperionTreeComponent& Tree = Plant();
+            UTelperionTreeComponent& Twin = Plant();
+            BuildAhead(Tree, 3);
+            for (int32 Year = 1; Year <= 3; ++Year)
+            {
+                Twin.StepYears(1);
+                Stage.Check(Tree.CommitGrowthBuild(true) && Tree.IsGrowthBuildRunning() == (Year < 3) &&
+                    DrawnCrc(Tree) == DrawnCrc(Twin) && SameCrown(Tree, Twin),
+                    FString::Printf(TEXT("  year %d of them is the one StepYears builds"), Year));
+            }
+            UTelperionTreeComponent& Skipping = Plant();
+            BuildAhead(Skipping, 2);
+            Skipping.MinWoodRadiusMeters = Twin.MinWoodRadiusMeters = 0.02f;
+            Skipping.CommitGrowthBuild(true);
+            Skipping.StepYears(1);
+            Twin.FinalizeGrowthMesh();
+            Same(Skipping, Twin, TEXT("  drawn another way meanwhile, the newest is built again"));
+            Stage.Clear();
+        }
+
+        void BuildAhead(UTelperionTreeComponent& Tree, int32 Years) const
+        {
+            Tree.GrowthYearsAhead = Years;
+            bool bStarted = true;
+            for (int32 i = 0; i < Years; ++i)
+            {
+                const double Until = FPlatformTime::Seconds() + 30.0;
+                bool bThis = false;
+                while (!(bThis = Tree.StepGrowthYearAsync(1)) && FPlatformTime::Seconds() < Until)
+                {
+                    FPlatformProcess::Sleep(0.001f);
+                }
+                bStarted &= bThis;
+            }
+            Stage.Check(bStarted && !Tree.StepGrowthYearAsync(1),
+                FString::Printf(TEXT("%d years are built ahead, and no more"), Years));
+        }
+
+        static bool SameCrown(const UTelperionTreeComponent& Tree, const UTelperionTreeComponent& Twin)
+        {
+            TelperionCrownSummary A{}, B{};
+            return Tree.GetCrownSummary(A) && Twin.GetCrownSummary(B) && FMemory::Memcmp(&A, &B, sizeof(A)) == 0;
+        }
+
         void Neighbours() const
         {
             TArray<TelperionObstacle> Beside;
@@ -385,6 +432,7 @@ void CheckYearBuilds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Spec
         Checks.Rebuild();
         Checks.Season();
         Checks.SecondStep();
+        Checks.Ahead();
         Checks.Neighbours();
         Checks.Replace();
         Checks.Retune();

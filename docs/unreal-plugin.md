@@ -180,20 +180,25 @@ start a year as soon as the last one is shown and call `CommitGrowthBuild(true)`
 beat; it waits only if the worker is not done. Without its tick the component neither
 sways nor follows contacts by itself: step the solver each frame with
 `telperion_wind_step(GetWindSolver(), ...)` and call `UpdateGpuPosesNow()`.
+When a year takes longer to build than the beat lasts, set `GrowthYearsAhead` above 1. Then
+`StepGrowthYearAsync` starts the next year as soon as the last one is built, not only once
+it is shown, until that many years wait; call it each frame and it returns `false` when
+there is nothing to start. `CommitGrowthBuild` shows them in order, one per call. Each
+waiting year holds its whole tree in memory.
 `IsGrowthBuildRunning()` tells whether a year is still to come. Each component runs one
 build at a time. The build owns the growth session until its year is committed, so other
 calls meanwhile behave like this:
 
 | Call during a build | What happens |
 |---|---|
-| `StepGrowthYearAsync` | Returns `false`. The running build is not disturbed. |
-| `StepYears`, `StepGrowthYearOnly`, `FinalizeGrowthMesh`, any other rebuild | Waits for the build, commits its year, then does its own work. |
+| `StepGrowthYearAsync` | Returns `false`, unless `GrowthYearsAhead` leaves room and the last year is built. The running build is not disturbed. |
+| `StepYears`, `StepGrowthYearOnly`, `FinalizeGrowthMesh`, any other rebuild | Waits for the build, commits its year, then does its own work. With several years ahead, the newest one is shown and those before it are skipped. |
 | `SetSeason` | Acts at once on the tree on screen. The new year takes the same season. |
-| `SetGrowthObstacles` | Kept, and used for the years after the one being built. An obstacle out of range returns `false` and leaves the kept ones as they are. |
-| Changing how the tree is drawn (`MinWoodRadiusMeters`, `WoodRadialSegmentsCap`, `FoliageLodPixelError`, an override mesh, the growth transition and so on) | The year is meshed once more on the game thread when it is committed, with the new setting. Its growth is not repeated. |
-| `GetCrownSummary` | Describes the tree the build started from. |
+| `SetGrowthObstacles` | Kept, and used for the years after those already started. An obstacle out of range returns `false` and leaves the kept ones as they are. |
+| Changing how the tree is drawn (`MinWoodRadiusMeters`, `WoodRadialSegmentsCap`, `FoliageLodPixelError`, an override mesh, the growth transition and so on) | The year is meshed once more on the game thread when it is committed, with the new setting. Its growth is not repeated. With several years ahead, that is the newest one, and those before it are skipped. |
+| `GetCrownSummary` | Describes the tree the build started from; with several years ahead, the one on screen. |
 | `ApplyAxeStrike`, wind, contacts | Act on the tree on screen. Its notches carry over to the new year. |
-| A cut that severs a limb, `PruneAtPoint` | Waits, commits the year, then makes the same cut on the new tree. |
+| A cut that severs a limb, `PruneAtPoint` | Waits, commits the year, with several ahead the newest, then makes the same cut on the new tree. |
 | `SetPreset`, `SetParameters`, `LoadFamilyJson`, `InitializeEmptySession*` | The new tree replaces the old one and the build is thrown away. If the input is refused, both stay. |
 | Destroying the component or its actor | The build is thrown away. Nothing waits for it. |
 

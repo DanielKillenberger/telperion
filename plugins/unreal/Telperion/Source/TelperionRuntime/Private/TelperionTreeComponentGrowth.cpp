@@ -100,7 +100,7 @@ FTelperionYearRequest UTelperionTreeComponent::YearRequest(int32 Years, bool bFa
 
 bool UTelperionTreeComponent::RebuildMeshAndSolver(int32 Years, bool bFastGrowthStep)
 {
-    CommitGrowthBuild(true);
+    CommitNewestGrowthBuild();
     FTelperionYear Year;
     if (!Session.IsValid() || !Year.Build(Session.Get(), YearRequest(Years, bFastGrowthStep)))
     {
@@ -133,7 +133,7 @@ bool UTelperionTreeComponent::FinalizeGrowthMesh(bool bFastGrowthStep)
 
 bool UTelperionTreeComponent::StepGrowthYearOnly(int32 Years, int32* OutCommittedAge)
 {
-    CommitGrowthBuild(true);
+    CommitNewestGrowthBuild();
     if (!Session.IsValid() || Years < 0)
     {
         return false;
@@ -153,41 +153,77 @@ bool UTelperionTreeComponent::StepGrowthYearOnly(int32 Years, int32* OutCommitte
 
 bool UTelperionTreeComponent::StepGrowthYearAsync(int32 Years, bool bFastGrowthStep)
 {
-    if (YearBuild.IsValid() || !Session.IsValid() || Years < 0)
+    // The newest build hands its session on once its year is grown, so the years are built one after the other.
+    const TSharedPtr<FTelperionYearBuild> Newest = YearBuilds.IsEmpty() ? nullptr : YearBuilds.Last();
+    if (Years < 0 || YearBuilds.Num() >= FMath::Max(GrowthYearsAhead, 1) ||
+        (Newest && !(Newest->IsDone() && Newest->bBuilt)))
     {
         return false;
     }
-    TelperionCrownSummary Crown{};
-    CrownAtLaunch.Reset();
-    if (ReadCrown(Session, Crown))
+    FTelperionSession& From = Newest ? Newest->Session : Session;
+    if (!From.IsValid())
     {
-        CrownAtLaunch = Crown;
+        return false;
     }
-    YearBuild = FTelperionYearBuild::Launch(MoveTemp(Session), YearRequest(Years, bFastGrowthStep));
+    PlaceHeldObstacles(From);
+    FTelperionYearRequest Request = YearRequest(Years, bFastGrowthStep);
+    if (Newest && Request.Shown.IsValid())
+    {
+        Request.Shown = Newest->Year.Mesh;
+        Request.ShownAge = Newest->Year.Age;
+    }
+    TOptional<TelperionCrownSummary> Before;
+    TelperionCrownSummary Crown{};
+    if (ReadCrown(From, Crown))
+    {
+        Before = Crown;
+    }
+    const TSharedRef<FTelperionYearBuild> Build = FTelperionYearBuild::Launch(MoveTemp(From), MoveTemp(Request));
+    Build->CrownBefore = Before;
+    YearBuilds.Add(Build);
     return true;
 }
 
 bool UTelperionTreeComponent::CommitGrowthBuild(bool bWait)
 {
-    if (!YearBuild.IsValid() || (!bWait && !YearBuild->IsDone()))
+    if (YearBuilds.IsEmpty() || (!bWait && !YearBuilds[0]->IsDone()))
     {
         return false;
     }
-    const TSharedPtr<FTelperionYearBuild> Build = MoveTemp(YearBuild);
-    Build->Take();
-    Session = MoveTemp(Build->Session);
-    if (HeldObstacles.IsSet())
+    // Only the newest build has the session a year is built again from, when the component was set to
+    // draw another way meanwhile. The years before it are then left out.
+    const FTelperionYearRequest& First = YearBuilds[0]->Request;
+    return CommitGrowthBuilds(YearRequest(0, First.bFastGrowthStep).Fits(First) ? 1 : YearBuilds.Num(), bWait);
+}
+
+bool UTelperionTreeComponent::CommitNewestGrowthBuild()
+{
+    return CommitGrowthBuilds(YearBuilds.Num(), true);
+}
+
+bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
+{
+    if (Count <= 0 || (!bWait && !YearBuilds[Count - 1]->IsDone()))
     {
-        PlaceObstacles(Session, HeldObstacles.GetValue());
-        HeldObstacles.Reset();
+        return false;
     }
-    const bool bFast = Build->Request.bFastGrowthStep;
-    const FTelperionYearRequest Now = YearRequest(0, bFast);
-    if (Build->bBuilt && !Now.Fits(Build->Request))
+    const TSharedPtr<FTelperionYearBuild> Build = YearBuilds[Count - 1];
+    for (int32 i = 0; i < Count; ++i)
     {
-        // The component was set to draw another way meanwhile: the year is built again, as it is wanted now.
-        Build->Year = FTelperionYear();
-        Build->bBuilt = Build->Year.Build(Session.Get(), Now);
+        YearBuilds[i]->Take();
+    }
+    YearBuilds.RemoveAt(0, Count);
+    const bool bFast = Build->Request.bFastGrowthStep;
+    if (YearBuilds.IsEmpty())
+    {
+        Session = MoveTemp(Build->Session);
+        PlaceHeldObstacles(Session);
+        const FTelperionYearRequest Now = YearRequest(0, bFast);
+        if (Build->bBuilt && !Now.Fits(Build->Request))
+        {
+            Build->Year = FTelperionYear();
+            Build->bBuilt = Build->Year.Build(Session.Get(), Now);
+        }
     }
     if (Build->bBuilt)
     {
@@ -198,17 +234,26 @@ bool UTelperionTreeComponent::CommitGrowthBuild(bool bWait)
 
 void UTelperionTreeComponent::AbandonGrowthBuild()
 {
-    if (YearBuild.IsValid())
+    for (const TSharedPtr<FTelperionYearBuild>& Build : YearBuilds)
     {
-        YearBuild->Abandon();
-        YearBuild.Reset();
+        Build->Abandon();
     }
+    YearBuilds.Empty();
     HeldObstacles.Reset();
+}
+
+void UTelperionTreeComponent::PlaceHeldObstacles(const FTelperionSession& On)
+{
+    if (HeldObstacles.IsSet())
+    {
+        PlaceObstacles(On, HeldObstacles.GetValue());
+        HeldObstacles.Reset();
+    }
 }
 
 bool UTelperionTreeComponent::SetGrowthObstacles(const TArray<TelperionObstacle>& Obstacles)
 {
-    if (!YearBuild.IsValid())
+    if (YearBuilds.IsEmpty())
     {
         return PlaceObstacles(Session, Obstacles);
     }
@@ -234,10 +279,10 @@ const FTelperionSession& UTelperionTreeComponent::Seedling()
 
 bool UTelperionTreeComponent::GetCrownSummary(TelperionCrownSummary& OutSummary) const
 {
-    if (YearBuild.IsValid())
+    if (!YearBuilds.IsEmpty())
     {
-        OutSummary = CrownAtLaunch.Get(TelperionCrownSummary{});
-        return CrownAtLaunch.IsSet();
+        OutSummary = YearBuilds[0]->CrownBefore.Get(TelperionCrownSummary{});
+        return YearBuilds[0]->CrownBefore.IsSet();
     }
     return ReadCrown(Session, OutSummary);
 }
@@ -245,7 +290,7 @@ bool UTelperionTreeComponent::GetCrownSummary(TelperionCrownSummary& OutSummary)
 bool UTelperionTreeComponent::ReadSeasonState()
 {
     const FTelperionSession* From = &Session;
-    if (YearBuild.IsValid())
+    if (!YearBuilds.IsEmpty())
     {
         // The season depends on the parameters and the fraction of the year alone (season_tests.rs).
         From = &Seedling();
@@ -276,7 +321,7 @@ bool UTelperionTreeComponent::SetSeason(float NewSeasonFraction)
     if (!Mesh.IsValid())
     {
         // A first tree still being built takes the season when it is committed.
-        return YearBuild.IsValid() || RebuildMeshAndSolver();
+        return !YearBuilds.IsEmpty() || RebuildMeshAndSolver();
     }
     if (!ReadSeasonState())
     {

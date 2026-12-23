@@ -1,0 +1,1 @@
+Next step (2026-12-23 12:00): run the traced bench of f0 to f240 and f930 to f989 on the copied take, for `GrowthYearsAhead` (R3) and the cause of the spikes at f60 and f946; then compile and run `scripts/ue-visual-qa.sh --tree-checks --only=Years`, whose new `Ahead` check has not been built yet.
