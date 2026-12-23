@@ -87,6 +87,13 @@ GPU process can take WebGPU away until a reboot (fn-235).
   its software renderer (SwiftShader), beside the binding suite in CI's
   `bindings` job. With no WebGL 2 context the run is `inconclusive` and
   fails.
+- **A tree's steps of detail need the same.**
+  `tests/browser/three-steps.mjs`, run by the same command, draws young trees
+  leaf by leaf and at each step of `buildThreeSteps`, and holds the pictures'
+  height, outline, cover and brightness together. The light is held to the
+  tree drawn many times as sharp: a needle narrower than a pixel is lit
+  wrongly by any card. Grown trees need a graphics card: name them in
+  `STEPS_TREES`, the browser's flags in `STEPS_ARGS`, and queue with `--card`.
 - **The field suite needs WebGPU.** `tests/browser/field.mjs` grows its
   trees on a WebGPU device in a worker. `npm run rust:test:wasm`
   (`scripts/test-wasm.mjs`) runs it, only in a browser that has WebGPU,

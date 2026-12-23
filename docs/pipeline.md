@@ -208,6 +208,16 @@ Furrowed bark has one relief (`bark-relief-that-is-clean-close-and-lasts-with-di
 
 A view's budget is its pixels times a bound a pixel on rings, vertices, tube indices and ribbon indices (host decision 19, `curve/target.rs`). A view past its budget is drawn at a coarser scale and reports it. Points, records, vertices and indices are each bound in two slices of at most WebGPU's default 128 MB, so the same passes bind in a browser (host decision 21).
 
+## Steps
+
+`Request::steps` asks for the whole tree as plain meshes from coarse to fine (`pipeline/steps.rs`), for a consumer that instances thousands of trees and cannot choose detail a leaf at a time. The npm package hands them out. Studio and Unreal draw from the curve and the element's own levels and do not read them.
+
+A step has one length, its `error`: the size of its groups in metres, 0.1 m doubled up to an eighth of the tree. The placements are halved box by box until no box is larger than that. Each box becomes one piece, the element's coarsest level that still has the element's shape, laid along the group from end to end and turned to the face of its largest leaf. Wood thinner in radius than a twelfth of a group joins in too, as one stick a box; stouter wood is swept in tubes that stray at most a twenty-fourth. Each step is then solved to the tree's own cover: first the width of the sticks against the bare wood, then the width of the pieces against the whole tree, from four sides on 384 by 384 samples. The tree's own cover is exact, a line of sight against every leaf's finest mesh.
+
+Two rules give a piece the light of its leaves, both found by measuring. It is turned as one leaf of the group is and not as their mean, because a mean of many leaves lies flatter than the leaves a viewer sees. And it is never folded deeper than the leaf itself, or its smooth normals would point where no face does.
+
+`steps/tests.rs` holds height, outline and cover from eight sides that were not solved on, for five species, a sapling and all of them bare. `tests/browser/three-steps.mjs` holds the same and the brightness in pictures.
+
 ## Why not a resolver
 
 fn-152's review (`.flow/evidence/fn-152-one-parameter-table-the-generator-flows/ASTRA-REVIEW.md`) rejected one `resolve(&Family)` for every derived value: values live at the family, the grown tree, a branch and a surface sample, and requests skip outputs nobody reads. Typed inputs at the family's lifetime and ordinary functions below it keep each derivation where its inputs exist, and the executor interface is the one door tools and tests use.

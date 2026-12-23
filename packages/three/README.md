@@ -49,6 +49,41 @@ If you merge the meshes into one, give every vertex a `color` (the wood's own, o
 
 You can also give any mesh a material of your own. A tree looks a little greyer under Three.js's `AgXToneMapping` than in the Studio, whose AgX keeps more colour. That comes from the tone mapping, not from the material.
 
+## Many trees
+
+`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 170 million triangles. A game with many trees draws the far ones coarser. Build with `steps: true`, and `buildThreeSteps` gives the whole tree as plain meshes from coarse to fine, for you to instance:
+
+```ts
+import { InstancedMesh, MathUtils, type Matrix4, type PerspectiveCamera } from "three";
+import { buildThreeSteps } from "telperion/three";
+
+const output = engine.build(family, { surface: true, foliage: true, steps: true });
+const { steps, foliage, wood } = buildThreeSteps(output, family); // coarsest first; { tsl } for WebGPURenderer
+
+// Two meshes a step. Every tree of this model is one instance of one step.
+const MOST = 4000;
+const drawn = steps.map(step => [new InstancedMesh(step.foliage, foliage, MOST), new InstancedMesh(step.wood, wood, MOST)]);
+for (const mesh of drawn.flat()) { mesh.frustumCulled = false; scene.add(mesh); }
+
+function update(trees: { matrix: Matrix4; distance: number }[], camera: PerspectiveCamera, height: number) {
+  for (const mesh of drawn.flat()) mesh.count = 0;
+  const pixels = height / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2))); // what a metre spans, one metre away
+  for (const { matrix, distance } of trees) {
+    const k = steps.findIndex(step => step.error * pixels / distance <= 12);
+    for (const mesh of drawn[k < 0 ? steps.length - 1 : k]) mesh.setMatrixAt(mesh.count++, matrix);
+  }
+  for (const mesh of drawn.flat()) mesh.instanceMatrix.needsUpdate = true;
+}
+```
+
+A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Draw a step where a group spans at most 12 pixels, as above; multiply `error` by the tree's scale if you scale it. A smaller number looks finer and costs more. Where even the finest step is too coarse, draw `buildThreeTree`'s group.
+
+At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %, with leaves or bare.
+
+`steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. The geometries carry the attributes of the table above, on every vertex, and `output.steps` holds the plain arrays. `dispose()` frees them all.
+
+Two limits: a step does not move in wind, and fruit is drawn in the petals' colour.
+
 ## The leaf's outline
 
 The leaf mesh is a plain carrier. Where the family lobes or serrates the margin, `output.foliage.mask` holds the outline as `{ edge, texels, uv }`: a square texture of white RGBA bytes, `edge` texels a side, whose alpha is the outline, and each leaf vertex's texture coordinates. It is made from the same description the Studio draws. It is `null` where the mesh already is the outline, as for a plain blade or a needle, and petals never need one. The first build of a leaf takes about 0.1 s longer for it. Build with `mask: false` if you do not need it. `buildThreeTree` applies it as a `map` with `alphaTest: 0.5`, so it adds no triangles and Three.js cuts the shadow with it too.
