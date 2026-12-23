@@ -61,6 +61,20 @@
       "baselineOn": "three-js-trees-look-as-good-as-the-studio-s, npm run build"
     },
     {
+      "path": "dist/three-marks.js",
+      "ceilingBytes": 40000,
+      "reason": "three-js-trees-look-as-good-as-the-studio-s, 23 Dec 2026, awaiting the owner's word: what pores and peeling change of the bark's shader, once in GLSL and once in WGSL; fetched only for a bark that has them",
+      "baselineBytes": 31508,
+      "baselineOn": "three-js-trees-look-as-good-as-the-studio-s, npm run build"
+    },
+    {
+      "path": "dist/three-stalk.js",
+      "ceilingBytes": 16000,
+      "reason": "three-js-trees-look-as-good-as-the-studio-s, 23 Dec 2026: the stalks of flowers, held at the other small entry scripts' ceiling; fetched only for a tree that flowers",
+      "baselineBytes": 10127,
+      "baselineOn": "three-js-trees-look-as-good-as-the-studio-s, npm run build"
+    },
+    {
       "path": "dist/bake.js",
       "ceilingBytes": 16000,
       "reason": "three-js-trees-look-as-good-as-the-studio-s, 23 Dec 2026: the worker that bakes a tree's maps, held at the other small entry scripts' ceiling",

@@ -6,7 +6,7 @@ A procedural tree generator with seeded specimens and named species presets. One
 
 | | Install | What it draws |
 |---|---|---|
-| **JavaScript** | `npm install telperion` gives you 0.5.0. This page describes `master`, which becomes 1.0. | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or later) with the bark relief, leaf veins and crown light of Tree Studio. Bark that peels, the pores of smooth bark and flower stalks are not drawn yet. |
+| **JavaScript** | `npm install telperion` gives you 0.5.0. This page describes `master`, which becomes 1.0. | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or later) with the bark relief, leaf veins and crown light of Tree Studio. It draws peeling bark, the pores of smooth bark and flower stalks too. |
 | **Unreal Engine 5.9**, beta, Linux only | Not in 0.5.0. [Build it from this repository](docs/unreal-plugin.md) for now; 1.0 brings a ready-made zip. | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
 
 Coming from 0.5.0? Saved families will need a small change, and seeds grow different trees: [move to 1.0](docs/migration-1.0.md).

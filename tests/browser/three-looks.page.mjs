@@ -88,6 +88,7 @@ function instance(tree) {
 function plant(id, options) {
   const family = structuredClone(presetById(id));
   family.skeleton.seed = 42;
+  Object.assign(family.material, options?.material);
   const output = engine.build(family, { surface: true, foliage: true, ...options?.outputs });
   if (tree) { scene.remove(tree, tree.light, tree.light.target); tree.dispose(); }
   tree = buildThreeTree(output, family, { tsl, ...options?.look });

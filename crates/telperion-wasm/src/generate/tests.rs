@@ -224,7 +224,23 @@ fn flowers_cross_the_binding_where_the_pipeline_grows_them() {
         let florets = organ.instances.leaves.len();
         assert!(florets > 0, "{id}: an organ with no floret");
         assert_eq!(len(27), organ.element.positions.len() * 3, "{id}");
-        assert_eq!(len(28), organ.element.indices.len(), "{id}");
+        // A rachis's own triangles follow the flower's, where one grows.
+        let bloom = f.applied().bloom;
+        let rachis = telperion_core::foliage::rachis_triangles(&organ.element);
+        assert!(!rachis.is_empty(), "{id}: no rachis level");
+        let flower = organ.element.indices.len();
+        let own = if bloom.rachis > 0.0 { rachis.len() } else { 0 };
+        assert_eq!(len(28), flower + own, "{id}");
+        for (at, &i) in out.organ_indices.iter().enumerate() {
+            let on_rachis = organ.element.coords[2 * i as usize] < -1.5;
+            assert_eq!(on_rachis, at >= flower, "{id}");
+        }
+        let stalks = json!({
+            "rows": [bloom.rachis, bloom.droop, 0.5 * bloom.pedicel_width, bloom.pedicel],
+            "load": bloom.fruit_load(),
+            "colours": f.drawn_material().stalk_colours(),
+        });
+        assert_eq!(meta["organStalks"], stalks, "{id}");
         assert_eq!(len(29), florets * words, "{id}");
         let r = organ.instances.reference;
         let expected = json!({"min": [r.min.x, r.min.y, r.min.z],
@@ -237,7 +253,32 @@ fn flowers_cross_the_binding_where_the_pipeline_grows_them() {
             "{id}"
         );
         assert_eq!(meta["organReference"], Value::Null, "{id}");
+        assert_eq!(meta["organStalks"], Value::Null, "{id}");
     }
+}
+
+/// The marks' rows cross where the bark has pores, curls or is shed, and
+/// null where it has none, so that a page fetches their shader for no other.
+#[test]
+fn the_barks_marks_cross_only_where_it_has_them() {
+    let marks = |id: &str, exfoliation: f64| {
+        let mut family = params::metadata(&params::by_identity(id).unwrap());
+        family["age"] = json!(3.0);
+        if exfoliation > 0.0 {
+            family["material"]["exfoliation"] = json!(exfoliation);
+            family["material"]["peelCurl"] = json!(0.4);
+            family["material"]["plateCellScale"] = json!(0.12);
+        }
+        let request = json!({"family": family, "outputs": {"surface": true}});
+        generate(request).unwrap().1["maps"]["marks"].clone()
+    };
+    assert_eq!(marks("scots-pine", 0.0), Value::Null);
+    assert_eq!(
+        marks("silver-birch", 0.0).as_array().map(Vec::len),
+        Some(16)
+    );
+    let shed = marks("scots-pine", 0.7);
+    assert!((shed[7].as_f64().unwrap() - 0.7).abs() < 1e-6, "{shed}");
 }
 
 /// A flowering window of no length flowers never (`/bloom/lasts` zero,
