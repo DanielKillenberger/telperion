@@ -15,7 +15,7 @@
  * anywhere in the loop.
  * ------------------------------------------------------------------ */
 
-import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
+import { deviceLost, plainError, WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { InspectLod, useInspection } from "@telperion/render/inspect";
 import { useMemo, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
@@ -191,6 +191,8 @@ export function GrowerDev() {
   }, []);
   const [refused, setRefused] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  /* The device is gone, and nothing draws until a new one is asked for. */
+  const lostRef = useRef(false);
   const [exportOpen, setExportOpen] = useState(false);
   const exportClientRef = useRef<ExportWorkerClient | null>(null);
   if (exportClientRef.current === null) {
@@ -218,9 +220,14 @@ export function GrowerDev() {
     if (canvas === null) return;
     let cancelled = false;
     let growthWorker: GrowthWorkerClient | null = null;
+    lostRef.current = false;
     createStage(canvas, {
       poke: poke.events,
-      onError: (message) => { if (!cancelled) setBuildError(message); },
+      onError: (message) => {
+        if (cancelled) return;
+        lostRef.current = deviceLost(message);
+        setBuildError(message);
+      },
       onTime: (seconds) => timeRef.current?.(seconds),
     }).then(
       (stage) => {
@@ -514,7 +521,8 @@ export function GrowerDev() {
       /* A scene edit the grower refused is taken back by the editor, which
          says why: the tree and the scene that stood are grown again. */
       setContinuing(false);
-      if (grown && envRef.current?.failed(error)) { onSettled?.(); return; }
+      lostRef.current ||= deviceLost(String(error));
+      if (!lostRef.current && grown && envRef.current?.failed(error)) { onSettled?.(); return; }
       setBuildError(String(error));
       setRefused(true);
       onSettled?.();
@@ -533,6 +541,11 @@ export function GrowerDev() {
   useEffect(() => {
     if (!ready || waitingForGift) {
       morphRef.current?.cancel();
+      return;
+    }
+    // Another tree was asked for after the device was lost: it gets its own.
+    if (lostRef.current) {
+      setLoadAttempt(n => n + 1);
       return;
     }
     setGrowing(null);
@@ -1301,7 +1314,7 @@ export function GrowerDev() {
       {sceneError && <div role="alert" className="glass">{sceneError}
         <button onClick={() => setSceneError(null)}>Dismiss</button>
       </div>}
-      {buildError && <div role="alert" className="glass">{buildError}
+      {buildError && <div role="alert" className="glass">{plainError(buildError)}
         {refused && <button className="accent" onClick={() => {
           if (exploring) setTab("Sculpt");
           applyLook({ ...restore });

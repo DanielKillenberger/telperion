@@ -29,6 +29,9 @@ fn carried_axillary_flush_preserves_spray_allocation_and_levels() {
         f.traits.form.rosette_leaf_cap = cap;
         let base = mesh::drawn(&f).unwrap().foliage;
         assert!(!base.instances.leaves.is_empty());
+        // The grower's own levels: a fuller shoot may get a step more.
+        let own = |f: &_| crate::pipeline::executor::own_element(f).levels.len();
+        let levels = own(&f);
         for strength in [0.001, 0.5, 1.] {
             f.canopy.axillary_flush = strength;
             let tuft = mesh::drawn(&f).unwrap().foliage;
@@ -36,7 +39,7 @@ fn carried_axillary_flush_preserves_spray_allocation_and_levels() {
             assert_eq!(base.instances.sky_visibility, tuft.instances.sky_visibility);
             tuft.element.validate().unwrap();
             assert!(tuft.element.indices.len() > base.element.indices.len());
-            assert_eq!(tuft.element.levels.len(), base.element.levels.len());
+            assert_eq!(own(&f), levels);
             if cap > 0. {
                 let n = base.element.positions.len();
                 assert_eq!(tuft.element.positions[..n], base.element.positions);

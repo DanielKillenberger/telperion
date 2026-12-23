@@ -36,6 +36,7 @@ mod scale_spray_tests;
 pub(crate) mod shoot;
 #[cfg(feature = "geometry")]
 mod station;
+mod steps;
 #[cfg(test)]
 use crate::envelope::{distance_to_profile, Envelope};
 use crate::{math::Vec3, Error, Result};
@@ -85,6 +86,7 @@ pub use rest::Wedge;
 pub(crate) use rosette::validate as validate_canopy;
 pub(crate) use rosette::{branch_fit, stem_node};
 pub use rosette::{frame, rosettes, Rosette, MAX_FRONDS, MAX_LEAFLETS};
+pub(crate) use steps::complete;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bounds {
@@ -300,22 +302,23 @@ impl Instances {
 
     /// Bounds assuming `self.validate()` and `element.validate()` already passed.
     pub(crate) fn bounds_validated(&self, element: &Element) -> Result<Option<Bounds>> {
-        let Some(&first) = element.positions.first() else {
-            return Ok(None);
-        };
         if self.leaves.is_empty() {
             return Ok(None);
         }
+        let corners = element.corners();
+        let Some(&first) = corners.first() else {
+            return Ok(None);
+        };
         let mut local = Bounds {
             min: first,
             max: first,
         };
-        for &p in &element.positions[1..] {
+        for &p in &corners[1..] {
             local.include(p);
         }
         let mut bounds: Option<Bounds> = None;
         let include_instance = |m: &[f32; 16], bounds: &mut Option<Bounds>| -> Result<()> {
-            for v in &element.positions {
+            for v in &corners {
                 let p = transform_point(m, *v);
                 if !p.is_finite() || [p.x, p.y, p.z].iter().any(|v| !(*v as f32).is_finite()) {
                     return Err(Error::ResourceLimit("foliage bounds overflow"));

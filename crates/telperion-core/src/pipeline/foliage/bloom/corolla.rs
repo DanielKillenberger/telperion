@@ -1,6 +1,7 @@
 //! A corolla grows up a common wall, then opens into the same blades
 //! as a free flower. The wall and lips share their rim indices: both
 //! area-weighted normals and petal coordinates cross the joint.
+use super::super::levels::distance_to_triangle;
 use super::{stalk::Round, *};
 
 /// Local +X is ventral. The cosine separates two dorsal from three ventral
@@ -147,12 +148,62 @@ fn append(e: &mut Element, tri: [u32; 3]) {
 
 const LENGTHS: usize = 8;
 
-fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize, blade: &ElementParams) {
+/// The corners of one sheet, a row at a time from its foot.
+type Grid = Vec<[u32; SIDES + 1]>;
+
+/// The flower with only every so many of its corners, coarsest first: the
+/// step across each petal, the step along its free length, how round its
+/// stalk is and how many times the fruit's skin is halved.
+const COARSE: [(usize, usize, Round, usize); 4] = [
+    (8, 8, Round::Far, 3),
+    (4, 8, Round::Bare, 2),
+    (2, 4, Round::Cup, 1),
+    (2, 2, Round::Cup, 1),
+];
+
+/// The triangles of `grid` with every `along`th row and `across`th corner,
+/// and how far a corner left out stands off them.
+fn thinned(e: &Element, grid: &Grid, along: usize, across: usize, out: &mut Vec<u32>) -> f64 {
+    let at = |i: u32| e.positions[i as usize];
+    let mut off = 0.0_f64;
+    for row in (0..grid.len() - 1).step_by(along) {
+        for k in (0..SIDES).step_by(across) {
+            let (low, high) = (&grid[row], &grid[row + along]);
+            let (a, b) = (low[k], low[k + across]);
+            let (c, d) = (high[k + across], high[k]);
+            let faces = [[a, b, c], [a, c, d]];
+            let solid = |t: &[u32; 3]| {
+                let [a, b, c] = t.map(at);
+                (b - a).cross(c - a).length_squared() > 0.
+            };
+            out.extend(faces.iter().filter(|t| solid(t)).flatten());
+            for corner in grid[row..=row + along]
+                .iter()
+                .flat_map(|r| &r[k..=k + across])
+            {
+                let gap = faces.map(|t| {
+                    let [a, b, c] = t.map(at);
+                    distance_to_triangle(at(*corner), a, b, c)
+                });
+                off = off.max(gap[0].min(gap[1]));
+            }
+        }
+    }
+    off
+}
+
+fn lip(
+    p: &BloomParams,
+    e: &mut Element,
+    j: usize,
+    count: usize,
+    blade: &ElementParams,
+) -> Option<Grid> {
     let f = p.corolla_fusion;
     let share = (p.petals - j as f64).min(1.);
     let free = (1. - f) * share;
     if free <= 8. * f64::from(f32::EPSILON) {
-        return;
+        return None;
     }
     let arc = PI * share / p.petals;
     let centre = TAU * (j as f64 - 0.5) / p.petals + arc;
@@ -169,6 +220,7 @@ fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize, blade: &Element
     } else {
         [store(e, Vec3::ZERO, 0., 0.); SIDES + 1]
     };
+    let mut grid = vec![prev];
     for row in 1..=LENGTHS {
         let t = row as f64 / LENGTHS as f64;
         let mut next = [0; SIDES + 1];
@@ -227,7 +279,15 @@ fn lip(p: &BloomParams, e: &mut Element, j: usize, count: usize, blade: &Element
             }
         }
         prev = next;
+        grid.push(next);
     }
+    Some(grid)
+}
+
+/// How far the wall stands off the chord from its base to its rim: that
+/// misses a quadratic by at most one quarter of its quadratic coefficient.
+fn wall_off(p: &BloomParams) -> f64 {
+    radius(p) * 0.25 * (0.47 + 0.12 * p.petal_curl.abs() + 0.16 * p.bilateral_symmetry)
 }
 
 pub(super) fn fused(p: &BloomParams, blade: &ElementParams) -> Result<Element> {
@@ -242,12 +302,10 @@ pub(super) fn fused(p: &BloomParams, blade: &ElementParams) -> Result<Element> {
     } else {
         0
     };
-    for j in 0..count {
-        lip(p, &mut e, j, count, blade);
-    }
-    // Coarsen only the shared wall. A chord from base to rim misses
-    // a quadratic by at most one quarter of its quadratic coefficient.
-    // The lip boundary and every free lobe keep the very same vertices.
+    let lips: Vec<Grid> = (0..count)
+        .filter_map(|j| lip(p, &mut e, j, count, blade))
+        .collect();
+    // Next to the whole flower, coarsen only the shared wall. The lip boundary and every free lobe keep the very same vertices.
     let mut wall = Vec::new();
     for i in 0..n {
         let a = i as u32;
@@ -256,17 +314,50 @@ pub(super) fn fused(p: &BloomParams, blade: &ElementParams) -> Result<Element> {
         wall.extend([a, b, b + k, a, b + k, a + k]);
     }
     wall.extend_from_slice(&e.indices[6 * ROWS * n..]);
+    // The wall's sectors, and the fan that closes the throat at its foot.
+    let sectors: Vec<Grid> = (0..n / SIDES)
+        .map(|j| {
+            let corner = |row, k| (row * n + (j * SIDES + k) % n) as u32;
+            let rows = [0, ROWS].map(|row| std::array::from_fn(|k| corner(row, k)));
+            rows.to_vec()
+        })
+        .collect();
+    let eye = ((ROWS + 1) * n) as u32;
+    let coarse_cuts: Vec<Cut> = COARSE
+        .map(|(across, along, stalk, halved)| {
+            let mut petals = Vec::new();
+            let mut deviation = 0.0_f64;
+            for i in (0..n).step_by(across) {
+                petals.extend([eye, ((i + across) % n) as u32, i as u32]);
+            }
+            for grid in &sectors {
+                deviation = deviation.max(thinned(&e, grid, 1, across, &mut petals));
+            }
+            for grid in &lips {
+                deviation = deviation.max(thinned(&e, grid, along, across, &mut petals));
+            }
+            let whole = std::mem::take(&mut e.indices);
+            let grown = cover::over(&mut e, &mut petals, &whole, Vec3::ZERO);
+            e.indices = whole;
+            Cut {
+                petals,
+                deviation: deviation.max(wall_off(p)).max(grown),
+                stalk,
+                halved,
+            }
+        })
+        .into();
     let cut = |petals, deviation, stalk, halved| Cut {
         petals,
         deviation,
         stalk,
         halved,
     };
-    let deviation =
-        radius(p) * 0.25 * (0.47 + 0.12 * p.petal_curl.abs() + 0.16 * p.bilateral_symmetry);
+    let deviation = wall_off(p);
     let whole = cut(std::mem::take(&mut e.indices), 0., Round::Whole, 0);
     let coarse = (deviation > 0.).then(|| cut(wall, deviation, Round::Cup, 1));
-    finish(p, e, coarse.into_iter().chain([whole]).collect())
+    let cuts = coarse_cuts.into_iter().chain(coarse).chain([whole]);
+    finish(p, e, cuts.collect())
 }
 
 #[cfg(test)]

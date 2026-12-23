@@ -89,6 +89,7 @@ New parameters that a preset does not use change nothing there. [docs/parameters
 
 ### Studio, library and gift apps
 
+- **Every library tree opens and turns in the browser.** A shoot of thousands of needles had nothing to draw between its finest mesh and a card, so four species took the graphics processor away and about thirty turned at a few frames a second. Shoots, compound leaves and flowers now have steps in between, each hiding as much sky as the finest and wearing its colour. A crown is drawn as before at rest and turns in the Studio at rates listed in the pull request. When a machine still cannot draw a tree, the page says so in plain words, and **Retry build** or another tree starts afresh.
 - **Studio on a phone (#317).** The tree has the screen. One bar at the bottom holds the age and opens one sheet at a time, and the tree moves into the space that is left. **Hide** clears it all. On a phone of 390×844 the resting controls cover 16% of the screen, down from 62%.
 - **Export and collision shapes (#222).** Studio exports a `.glb` and shows the fitted collision capsules.
 - **Obstacles and pruning (#223).** Place obstacles, schedule cuts and replay how the tree grows around them.
