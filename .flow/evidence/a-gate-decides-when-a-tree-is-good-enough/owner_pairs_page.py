@@ -11,7 +11,7 @@ CSS = """
 *{box-sizing:border-box}body{margin:0;font:16px/1.45 var(--font-sans,system-ui,sans-serif);background:var(--background);color:var(--foreground)}
 main{position:relative;padding:4px 2px 16px}h1{font-size:15px;font-weight:600;margin:0 0 6px;color:var(--muted-foreground)}h2{font-size:22px;line-height:1.25;margin:0}p{margin:6px 0}
 .sci{font-style:italic;color:var(--muted-foreground)}.facts{font-size:16px}.item{display:none}.item.on{display:block}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 0}.pair h3{grid-column:1/-1;font-size:15px;margin:0}figure{margin:0;min-width:0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 0}.pair h3{grid-column:1/-1;font-size:15px;margin:0}.pair.up{padding:0 10%}figure{margin:0;min-width:0}
 img{width:100%;height:auto;display:block;border-radius:6px;cursor:zoom-in}figcaption{font-size:14px;color:var(--muted-foreground);margin:4px 1px 0}
 blockquote{margin:0;padding:14px;background:var(--card);border:1px solid var(--border);border-radius:6px;font-size:17px}
 .last{display:grid;grid-template-columns:3fr 1fr;gap:8px;margin:12px 0;align-items:start}.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
@@ -55,7 +55,8 @@ def part(key, spec, e, credits):
             beside = figure(key + b, "The real plant" + (f", {note}" if note else ""))
         elif row == "whole":
             beside = f"<blockquote>{x(e['brief'])}</blockquote>"
-        rows.append(f'<div class="pair"><h3>{spec[row].get("title", title)}</h3>{ours}{beside}</div>')
+        upright = " up" if spec[row].get("aspect", 1) < 0.9 else ""
+        rows.append(f'<div class="pair{upright}"><h3>{spec[row].get("title", title)}</h3>{ours}{beside}</div>')
     said = "; ".join(f'<a href="{x(c["page"])}">{t.lower()}: {x(c["author"] or "unknown")}, {x(c["licence"])}</a>' for r, _, t in ROWS if real for c in [credits[f"{key}-{r}"]])
     return f"""<section class="item" id="t{key}"><h2>{x(spec['name'])}, {e['age']} years</h2><div class="sci">{x(spec['latin'])}</div><p class="facts">{x(spec['facts'])}</p>
 {''.join(rows)}

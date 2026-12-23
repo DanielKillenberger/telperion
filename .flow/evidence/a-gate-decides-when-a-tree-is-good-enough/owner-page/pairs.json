@@ -134,13 +134,141 @@
    "real": "1450x1450+410+40"
   },
   "leaves": {
-   "ours": "2000x2000+0+100",
    "real": "1125x1125+1275+80",
-   "note": "17 June, in flower"
+   "note": "17 June, in flower",
+   "title": "Leaves and flowers"
   },
   "bark": {
    "real": "1600x1600+0+660",
    "note": "an older tree"
+  }
+ },
+ "10": {
+  "name": "Paperflower",
+  "latin": "Bougainvillea glabra",
+  "facts": "Real: 3 to 6 m full-grown, 9 m when climbing, leaves 5 to 15 cm, flowers in spring and summer. Ours: 3.0 m, leaves 5 cm, in flower.",
+  "whole": {
+   "aspect": 1.5,
+   "note": "Singapore, labelled Bougainvillea spectabilis, a close relative"
+  },
+  "leaves": {
+   "title": "Leaves and flowers"
+  },
+  "bark": {
+   "title": "Stems",
+   "real": "1000x1000+750+650",
+   "note": "a smaller shrub"
+  }
+ },
+ "11": {
+  "name": "California fan palm",
+  "latin": "Washingtonia filifera",
+  "facts": "Real: 6 to 18 m. Ours: 12 m, crown 6 m wide.",
+  "whole": {
+   "aspect": 0.8,
+   "real": "1480x1850+60+240",
+   "note": "Joshua Tree National Park"
+  },
+  "leaves": {
+   "note": "one leaf seen near"
+  },
+  "bark": {
+   "real": "1536x1536+0+512",
+   "note": "a younger palm, dead leaves still on it"
+  }
+ },
+ "12": {
+  "name": "Madagascar baobab",
+  "latin": "Adansonia grandidieri",
+  "facts": "Real: 25 to 30 m, leaves with several leaflets, bare in the dry season. Ours: 26 m, leaflets 9 cm.",
+  "whole": {
+   "real": "1800x1800+0+350",
+   "note": "Madagascar"
+  },
+  "leaves": {
+   "note": "the crown in leaf; no closer photograph was found"
+  },
+  "bark": {
+   "real": "1536x1536+0+500",
+   "note": "photographed in the dry season"
+  }
+ },
+ "14": {
+  "name": "Bigleaf hydrangea",
+  "latin": "Hydrangea macrophylla",
+  "facts": "Real: 1 to 2 m, at most 3 m, leaves 10 to 15 cm, flowers in June and July. Ours: 1.4 m, leaves 11 cm, in flower.",
+  "whole": {
+   "real": "1800x1800+0+450",
+   "note": "Milan"
+  },
+  "leaves": {
+   "title": "Leaves and flowers"
+  },
+  "bark": {
+   "title": "Stems",
+   "note": "late in the year, leaves wilted"
+  }
+ },
+ "15": {
+  "name": "Italian stone pine",
+  "latin": "Pinus pinea",
+  "facts": "Real: 12 to 25 m, crown 8 to 12 m wide or more, needles 10 to 20 cm. Ours: 19 m, crown 17 m wide, needles 17 cm.",
+  "whole": {
+   "real": "1600x1600+500+0",
+   "note": "Portugal"
+  },
+  "leaves": {
+   "title": "Needles",
+   "note": "with a young cone"
+  },
+  "bark": {
+   "real": "1600x1600+0+400"
+  }
+ },
+ "16": {
+  "name": "English lavender",
+  "latin": "Lavandula angustifolia",
+  "facts": "Real: 0.3 to 1 m, leaves 2 to 6 cm, flowers in summer. Ours: 0.7 m, leaves 3 cm, in flower.",
+  "whole": {
+   "real": "1600x1600+130+0"
+  },
+  "leaves": {
+   "title": "Leaves and flowers",
+   "note": "25 June, flower spikes"
+  },
+  "bark": {
+   "title": "Stems",
+   "real": "1500x1500+47+900"
+  }
+ },
+ "17": {
+  "name": "Bay laurel",
+  "latin": "Laurus nobilis",
+  "facts": "Real: 5 to 18 m full-grown, leaves 6 to 12 cm, small pale yellow flowers in spring. Ours: 5.8 m, leaves 7 cm.",
+  "whole": {
+   "aspect": 0.75,
+   "note": "in March"
+  },
+  "leaves": {},
+  "bark": {
+   "title": "Trunk or stems",
+   "real": "980x980+400+0",
+   "note": "an older tree"
+  }
+ },
+ "18": {
+  "name": "Coconut palm",
+  "latin": "Cocos nucifera",
+  "facts": "Real: 9 to 30 m. Ours: 21 m, crown 9 m wide.",
+  "whole": {
+   "real": "1344x1344+0+0",
+   "note": "three palms on a beach in Vanuatu"
+  },
+  "leaves": {
+   "title": "Crown and leaves"
+  },
+  "bark": {
+   "real": "1200x1200+1090+0"
   }
  }
 }
