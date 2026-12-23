@@ -49,8 +49,10 @@ scripts/ue-visual-qa.sh --tree-checks --only=Years          # one of the checks 
 ```
 
 Some faults are easier to count than to see. This run (`ue_visual_qa/TelperionTreeChecksCommandlet.cpp`)
-prints one `CHECK pass` or `CHECK FAIL` line per question and exits non-zero on a failure. Each check takes
-its own turn on the graphics card, of ten minutes at most: one that is cut off has failed. What the
+prints one `CHECK pass` or `CHECK FAIL` line per question and exits non-zero on a failure. Run by
+itself, each check takes its own turn on the graphics card, of ten minutes at most. Under `telperion-heavy --card`
+compiling and all checks share that job's time, so ask for `--minutes 30` or run one check at a time. A check that is
+cut off has failed. What the
 machine cannot check, such as the ray-traced shadow without ray tracing, is a `CHECK SKIP` and is
 counted apart:
 

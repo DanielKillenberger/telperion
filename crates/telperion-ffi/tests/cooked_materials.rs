@@ -71,18 +71,36 @@ fn signatures() -> BTreeMap<String, BTreeSet<usize>> {
     out
 }
 
-/// The plugin's own functions are the only lower-case names with an underscore.
+/// The plugin's own functions: no function of HLSL or Unreal is named so.
 fn is_ours(name: &str) -> bool {
-    let plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_';
-    name.starts_with(|c: char| c.is_ascii_lowercase())
-        && name.contains('_')
-        && name.chars().all(plain)
+    let snake = name.contains('_')
+        && name.starts_with(|c: char| c.is_ascii_lowercase())
+        && !name.contains(|c: char| c.is_ascii_uppercase());
+    snake || name.starts_with("Telperion") || ["vary", "cork"].contains(&name)
+}
+
+/// How many calls into the shaders the cooked text holds, and those that fit no longer.
+fn check(text: &str, signatures: &BTreeMap<String, BTreeSet<usize>>) -> (usize, BTreeSet<String>) {
+    let (mut fit, mut stale) = (0, BTreeSet::new());
+    for (name, count, _) in calls(text) {
+        match signatures.get(name) {
+            Some(counts) if counts.contains(&count) => fit += 1,
+            Some(counts) => {
+                stale.insert(format!("{name} with {count} arguments, now {counts:?}"));
+            }
+            None if is_ours(name) => {
+                stale.insert(format!("{name}, which is gone"));
+            }
+            None => {}
+        }
+    }
+    (fit, stale)
 }
 
 #[test]
 fn cooked_materials_call_the_shaders_as_they_are() {
     let signatures = signatures();
-    let (mut seen, mut stale) = (0, BTreeSet::new());
+    let (mut fit, mut stale) = (0, BTreeSet::new());
     for file in files("Content/Materials", "uasset") {
         // Unreal stores a text with a character beyond ASCII two bytes wide.
         let text: String = file
@@ -90,24 +108,31 @@ fn cooked_materials_call_the_shaders_as_they_are() {
             .filter(|b| **b != 0)
             .map(|b| *b as char)
             .collect();
-        for (name, count, _) in calls(&text) {
-            match signatures.get(name) {
-                Some(counts) => {
-                    seen += 1;
-                    if !counts.contains(&count) {
-                        stale.insert(format!("{name} with {count} arguments, now {counts:?}"));
-                    }
-                }
-                None if is_ours(name) => {
-                    stale.insert(format!("{name}, which is gone"));
-                }
-                None => {}
-            }
-        }
+        let (more, bad) = check(&text, &signatures);
+        fit += more;
+        stale.extend(bad);
     }
-    assert!(seen > 50, "found only {seen} calls in the cooked materials");
     assert!(
         stale.is_empty(),
         "recook with scripts/ue-visual-qa.sh --recook-defaults; the cooked materials call {stale:#?}"
     );
+    assert!(fit > 50, "found only {fit} calls in the cooked materials");
+}
+
+/// Each function a cooked material calls is missed once it is gone or takes one more argument.
+#[test]
+fn every_called_function_is_watched() {
+    let signatures = signatures();
+    for name in ["TelperionGrowthScale", "leaf_surface_curl", "vary", "cork"] {
+        let counts = &signatures[name];
+        let count = *counts.first().unwrap();
+        let text = format!("x = {name}({});", vec!["f(a, b)"; count].join(", "));
+        assert_eq!(check(&text, &signatures), (1, BTreeSet::new()));
+        let mut gone = signatures.clone();
+        gone.remove(name);
+        assert_eq!(check(&text, &gone).1.len(), 1, "{name} is gone");
+        let mut longer = signatures.clone();
+        longer.insert(name.to_owned(), counts.iter().map(|n| n + 1).collect());
+        assert_eq!(check(&text, &longer).1.len(), 1, "{name} takes one more");
+    }
 }
