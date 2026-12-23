@@ -309,7 +309,7 @@ impl Renderer {
             foliage,
             organ,
             bloom: Default::default(),
-            wind: wind::WindSolver::default(),
+            wind: wind::WindSolver::waking(),
             wind_gpu,
             colliders: collider_overlay::ColliderOverlay::default(),
             sun: sun::Sun::default(),
@@ -396,7 +396,7 @@ impl Renderer {
             .then(|| mesh.organ.as_ref().map(|o| &o.instances))
             .flatten();
         if foliage_limbs.is_some() || organ_limbs.is_some() {
-            let mut next_wind = wind::WindSolver::default();
+            let mut next_wind = wind::WindSolver::waking();
             next_wind.set_tree(
                 &mesh.curve,
                 mesh.motion,
@@ -404,7 +404,7 @@ impl Renderer {
                 lazy_foliage,
                 lazy_organ,
             );
-            let limb_cap = next_wind.limb_count().max(1) as u32;
+            let limb_cap = next_wind.branch_count().max(1) as u32;
             for limbs in [foliage_limbs, organ_limbs].into_iter().flatten() {
                 if limbs.iter().any(|&id| id >= limb_cap) {
                     return Err(RenderError::InvalidInput(
@@ -426,7 +426,8 @@ impl Renderer {
         self.last_selection = None;
         self.colliders.clear();
         self.wood
-            .submit(&self.gpu, &mesh.curve, self.wind.run_to_limb());
+            .submit(&self.gpu, &mesh.curve, self.wind.run_to_branch());
+        self.wind_gpu.upload(&self.gpu, &mut self.wind);
         let crown = self.foliage.submit_with_prepared(
             &self.gpu,
             &mesh.foliage,
@@ -662,7 +663,7 @@ impl Renderer {
         let moved = row.sun_azimuth != self.scene.row().sun_azimuth;
         self.scene.set_row(row);
         if self.scene.row().wind_strength <= 0.0 && self.wind.calm() {
-            self.wind_gpu.upload(&self.gpu, &self.wind);
+            self.wind_gpu.upload(&self.gpu, &mut self.wind);
         }
         if let (true, Some(bounds)) = (moved, self.bounds) {
             self.place_figure(scene::figure_placement(bounds, row.sun_azimuth).0);
@@ -762,7 +763,8 @@ impl Renderer {
             self.colliders.clear();
             return Ok(());
         }
-        let instances = collider_overlay::unpack_capsules(geometry, runs, self.wind.run_to_limb())?;
+        let instances =
+            collider_overlay::unpack_capsules(geometry, runs, self.wind.run_to_branch())?;
         self.colliders.set(
             &self.gpu,
             self.surface,
@@ -787,6 +789,13 @@ impl Renderer {
     /// so the wind clock must keep advancing.
     pub fn wind_touched(&self) -> bool {
         self.wind.touched()
+    }
+
+    /// Whether the limbs on the device are where a step of this tree's wind
+    /// or contacts left them. Not on a tree just submitted, nor at rest.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn wind_running(&self) -> bool {
+        self.wind.running()
     }
 
     /// Toggle spatial gusts independently of the baseline mechanical wind.
@@ -819,9 +828,9 @@ impl Renderer {
         if (strength > 0.0 || self.wind.touched()) && self.view != View::Leaf {
             self.ensure_wind_maps();
             self.wind.advance(seconds, strength, dir_rad, gust);
-            self.wind_gpu.upload(&self.gpu, &self.wind);
+            self.wind_gpu.upload(&self.gpu, &mut self.wind);
         } else if self.wind.reset() {
-            self.wind_gpu.upload(&self.gpu, &self.wind);
+            self.wind_gpu.upload(&self.gpu, &mut self.wind);
         }
     }
 
@@ -1022,42 +1031,6 @@ impl Renderer {
             .set_frame(&self.gpu, camera, viewport, &light, self.view);
         let (shadow_active, shadow_prefix) = self.foliage.shadow_prefix();
         let effective_stride = self.foliage.effective_caster_stride(stride);
-        let mat = &self.scene.material;
-        let smoothstep_f32 = |e0: f32, e1: f32, x: f32| {
-            let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-            t * t * (3.0 - 2.0 * t)
-        };
-        let eff_lenticel = (mat.lenticel_strength as f32)
-            * smoothstep_f32(0.0, 0.001, mat.lenticel_length as f32)
-            * smoothstep_f32(0.0, 1.0, mat.lenticel_density as f32);
-        let skin = (eff_lenticel + mat.peel_curl as f32).clamp(0.0, 1.0);
-        let papery_gate = 1.0 - smoothstep_f32(0.08, 0.35, skin);
-        let ridge_flow_base = smoothstep_f32(0.012, 0.032, mat.ridge_scale as f32) * papery_gate;
-        let disp_gate = if self.view == View::Clay {
-            0.0
-        } else {
-            papery_gate
-        };
-        let bark_disp = [
-            [
-                camera.position.x as f32,
-                camera.position.y as f32,
-                camera.position.z as f32,
-                disp_gate,
-            ],
-            [
-                mat.ridge_scale as f32,
-                mat.furrow_strength as f32,
-                mat.mature_furrow_strength as f32,
-                ridge_flow_base,
-            ],
-            [
-                mat.mature_radius as f32,
-                mat.mature_span as f32,
-                mat.upper_bark_height as f32,
-                mat.upper_bark_span as f32,
-            ],
-        ];
         self.shadow.set_light(
             &self.gpu,
             &light,
@@ -1078,41 +1051,10 @@ impl Renderer {
             ],
             [self.scene.leaf_pose[0], self.scene.leaf_pose[1]],
             self.scene.phase,
-            bark_disp,
         );
         // The sun's side is drawn again only when what it sees changed
         // (fn-246), its wood surfaced into the buffers the camera's is
         // written over after the map is drawn (fn-258).
-        let max_furrow = (mat.furrow_strength.max(mat.mature_furrow_strength) as f32) * disp_gate;
-        let bark_disp_key = (disp_gate > 0.0
-            && mat.ridge_scale > 0.004
-            && max_furrow > 0.14
-            && !matches!(self.view, View::Leaf | View::Clay))
-        .then(|| {
-            let near_bounds = self.bounds.is_some_and(|b| {
-                let c = (b.min + b.max) * 0.5;
-                let reach = (b.max - b.min).length() * 0.5 + 9.0;
-                (camera.position - c).length() <= reach
-            });
-            let (qx, qy, qz) = if near_bounds {
-                (
-                    (camera.position.x * 20.0).round() as i32 as u32,
-                    (camera.position.y * 20.0).round() as i32 as u32,
-                    (camera.position.z * 20.0).round() as i32 as u32,
-                )
-            } else {
-                (u32::MAX, u32::MAX, u32::MAX)
-            };
-            [
-                qx,
-                qy,
-                qz,
-                (mat.ridge_scale as f32).to_bits(),
-                (mat.furrow_strength as f32).to_bits(),
-                (mat.mature_furrow_strength as f32).to_bits(),
-                disp_gate.to_bits(),
-            ]
-        });
         let key = sun::Key::new(
             light,
             self.view,
@@ -1121,7 +1063,6 @@ impl Renderer {
             figure,
             wind,
             self.scene.contact_posed,
-            bark_disp_key,
         );
         self.wood.carve_band(self.atlas.carvings.bands()[0]);
         let fitted = self.wood.fit(&self.gpu, &lod, size, &light);
@@ -1169,7 +1110,6 @@ impl Renderer {
                     &mut pass,
                     self.wind_gpu.group(),
                     &self.atlas.carvings.caster,
-                    &self.atlas.cutout,
                     wind_reuse_wood,
                 ),
                 _ => {
@@ -1177,7 +1117,6 @@ impl Renderer {
                         &mut pass,
                         self.wind_gpu.group(),
                         &self.atlas.carvings.caster,
-                        &self.atlas.cutout,
                         wind_reuse_wood,
                     );
                     self.foliage.draw_shadow(

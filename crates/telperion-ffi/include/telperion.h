@@ -592,6 +592,13 @@ TelperionStatus telperion_mesh_wood_contacts(
     const float** out_ptr,
     uint32_t* out_vertex_count
 );
+/* Per vertex of telperion_mesh_wood, the share [0, 1] of the bark's relief that stands in the
+ * positions: trace only the rest. The coarse wood carries none. */
+TelperionStatus telperion_mesh_wood_relief_shares(
+    const TelperionMesh* mesh,
+    const float** out_ptr,
+    uint32_t* out_vertex_count
+);
 TelperionStatus telperion_mesh_foliage_attributes(
     const TelperionMesh* mesh,
     TelperionFoliageAttributesView* out_attrs

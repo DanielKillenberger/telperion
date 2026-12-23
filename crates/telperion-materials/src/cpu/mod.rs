@@ -7,6 +7,8 @@ pub mod leaf;
 pub use bark::bake_bark_maps;
 pub use leaf::bake_leaf_maps;
 
+pub(crate) use crate::outline::{clamp01, fract, mix, smoothstep};
+
 /// Baked pair of linear RGBA8 procedural maps (`atlas_a` and `atlas_b`) with
 /// sequential power-of-two mip levels packed tightly back-to-back.
 #[derive(Clone, Debug)]
@@ -54,27 +56,6 @@ impl BakedMapPair {
         let (off, len) = self.mip_range(mip)?;
         Some(&self.atlas_b[off..off + len])
     }
-}
-
-#[inline]
-pub(crate) fn clamp01(x: f32) -> f32 {
-    x.clamp(0.0, 1.0)
-}
-
-#[inline]
-pub(crate) fn mix(a: f32, b: f32, t: f32) -> f32 {
-    a + (b - a) * t
-}
-
-#[inline]
-pub(crate) fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
-    let t = clamp01((x - edge0) / (edge1 - edge0));
-    t * t * (3.0 - 2.0 * t)
-}
-
-#[inline]
-pub(crate) fn fract(x: f32) -> f32 {
-    x - x.floor()
 }
 
 #[inline]

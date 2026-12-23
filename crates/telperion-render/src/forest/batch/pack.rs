@@ -67,7 +67,7 @@ fn gcd_u32(mut a: u32, mut b: u32) -> u32 {
     a
 }
 
-/// Light uniform block read by `forest_shadow.wgsl` (`112` bytes).
+/// Light uniform block read by `forest_shadow.wgsl` (`96` bytes).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestLightUniform {
@@ -76,8 +76,6 @@ pub(crate) struct ForestLightUniform {
     pub caster: [f32; 4],
     /// `(surface_centre.xyz, first_connector_vertex)`
     pub centre: [f32; 4],
-    /// `(camera_eye.xyz, bark_displacement_active)`
-    pub eye: [f32; 4],
 }
 
 /// Reusable GPU buffers for one `pack_foliage` dispatch sequence.

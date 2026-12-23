@@ -5,7 +5,7 @@ import { PRESETS } from "telperion";
 import { AgeDial, position, years } from "./Dock";
 import { Explorer } from "./Explorer";
 import { placeTip } from "./SpaceMap";
-import { Library } from "./Library";
+import { LibraryCard } from "./Library";
 import { BUILTINS } from "./library-space";
 import { LIGHTING_RIGS, Lighting, LightingRigSwitcher, matchesLightingRig } from "./Lighting";
 import { TWILIGHT } from "./two-trees";
@@ -50,7 +50,7 @@ describe("drawer", () => {
     expect(html).not.toContain("casterStride");
   });
   it("organizes Trees into Built-in Species, Community Library and Saved Looks", () => {
-    const library = createElement(Library, { params: OPENING_PARAMS, select: () => {} });
+    const library = createElement(LibraryCard, { params: OPENING_PARAMS, open: () => {}, add: false });
     const html = render(createElement(Trees, {
       state: { opened: null, error: null, dismiss: () => {} },
       params: OPENING_PARAMS,
@@ -62,7 +62,7 @@ describe("drawer", () => {
     expect(html).toContain("Built-in Species");
     expect(html).toContain("Community Library");
     expect(html).toContain("Browse Library");
-    expect(html).toContain("Publish to Library");
+    expect(html).not.toContain("Add to library");
     expect(html).toContain("Saved Looks");
     expect(html.indexOf("Built-in Species")).toBeLessThan(html.indexOf("Community Library"));
     expect(html.indexOf("Community Library")).toBeLessThan(html.indexOf("Saved Looks"));

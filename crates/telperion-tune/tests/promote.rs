@@ -65,7 +65,7 @@ fn look_writes_head_as_the_overlay_the_studio_lays_over_its_preset() {
     // preset's family are the family the look carries.
     let preset = params::parse(&look["preset_family"]).expect("the preset's family");
     let laid = params::overlay(&preset, &look["overrides"]).expect("the overlay lays");
-    assert_eq!(params::metadata(&laid), look["family"]);
+    common::assert_json_eq(&params::metadata(&laid), &look["family"]);
     let birch = params::by_identity("silver-birch").expect("the birch");
     assert_eq!(row(&preset, REACH), row(&birch, REACH));
 }
@@ -114,7 +114,7 @@ fn promote_writes_a_shipped_preset_over_its_file_and_keeps_its_comments() {
     let after = root.text(BIRCH);
     let head = values::read(&root.text(".tune/birch/iter/1/point.values")).expect("HEAD");
     let written = values::read(&after).expect("the file promote wrote");
-    assert_eq!(params::metadata(&written), params::metadata(&head));
+    common::assert_json_eq(&params::metadata(&written), &params::metadata(&head));
     assert_eq!(row(&written, REACH), Some(1.0));
     // Two lines took their new value; every other line is the one it was.
     let (old, new): (Vec<&str>, Vec<&str>) = (before.lines().collect(), after.lines().collect());
@@ -167,7 +167,7 @@ fn promote_registers_a_new_preset_as_a_table_in_work() {
     assert!(text.starts_with("# Grey alder, Alnus incana.\n"), "{text}");
     let head = values::read(&root.text(".tune/alder/iter/1/point.values")).expect("HEAD");
     let written = values::read(&text).expect("the new value file");
-    assert_eq!(params::metadata(&written), params::metadata(&head));
+    common::assert_json_eq(&params::metadata(&written), &params::metadata(&head));
 
     // The registry gained the variant, its ids and an entry in work at the
     // next free ABI id, and the shipped catalogue is as it was.

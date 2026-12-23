@@ -1,0 +1,151 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { toFamily } from "@telperion/render/family";
+import type { GrowerParams } from "@telperion/render/params";
+import { LICENCES, remember, trouble, type Place, type Trouble } from "./add-tree";
+import { HumanCheck, humanCheck } from "./HumanCheck";
+import { publish, Refused, type Fields, type Picture } from "./publish";
+import { libraryJob } from "./trees";
+
+/** What the form's fields read, each as the person sees it. */
+export type Typed = Record<"name" | "author" | "licence" | "species" | "tags" | "notes" | "sources", string>;
+const MORE: Place[] = ["species", "tags", "notes", "sources"];
+
+/** The form as it stands before anybody types. */
+export const reads = (known: Fields): Typed => ({
+  name: known.common_name, author: known.author, licence: known.licence, species: known.scientific_name,
+  tags: known.tags.join(", "), notes: known.notes, sources: known.sources.join(" "),
+});
+
+/** The library's picture of this tree, drawn off the page as the form opens.
+ *  `ready` waits for it, and gives nothing where the tree could not be drawn. */
+function usePicture(params: GrowerParams) {
+  const [url, show] = useState("");
+  const ready = useRef<Promise<Picture | null>>(Promise.resolve(null));
+  useEffect(() => {
+    const task = new AbortController();
+    let made = "";
+    ready.current = libraryJob(toFamily(params), true, task.signal).then(picture => {
+      if (!task.signal.aborted) show(made = URL.createObjectURL(picture.blob));
+      return picture;
+    }, () => null);
+    return () => {
+      task.abort();
+      if (made) URL.revokeObjectURL(made);
+      show("");
+    };
+  }, [params]);
+  return { url, ready };
+}
+
+function Field({ label, at, hint, trouble, children }: {
+  label: string; at: Place; hint?: ReactNode; trouble: Trouble | null; children(aria: object): ReactNode;
+}) {
+  const wrong = trouble?.at === at ? trouble.say : "";
+  const said = wrong ? `add-${at}-wrong` : hint ? `add-${at}-hint` : undefined;
+  return <div className="field">
+    <label htmlFor={"add-" + at}>{label}</label>
+    {children({ id: "add-" + at, name: at, "aria-invalid": !!wrong, "aria-describedby": said })}
+    {wrong && <p className="trouble" role="alert" id={`add-${at}-wrong`}>{wrong}</p>}
+    {hint && !wrong && <p className="hint" id={`add-${at}-hint`}>{hint}</p>}
+  </div>;
+}
+
+/** The three things the library needs, the rest folded away, and one button.
+ *  `typed` outlives the form, so closing it loses nothing. */
+export function AddTree({ params, known, typed, type, lock, added }: {
+  params: GrowerParams;
+  known: Fields;
+  typed: Partial<Typed>;
+  type(next: Partial<Typed>): void;
+  lock(pending: boolean): void;
+  added(published: { id: string; url: string }, fields: Fields): void;
+}) {
+  const now: Typed = { ...reads(known), ...typed };
+  const form = useRef<HTMLFormElement>(null);
+  const job = useRef<AbortController | null>(null);
+  useEffect(() => () => job.current?.abort(), []);
+  const [token, setToken] = useState("");
+  const picture = usePicture(params);
+  const verify = useCallback((next: string) => {
+    setToken(next);
+    if (next) setWrong(held => held?.at === "human" ? null : held);
+  }, []);
+  const [round, again] = useState(0);
+  const [wrong, setWrong] = useState<Trouble | null>(null);
+  const [doing, tell] = useState("");
+  const [more, unfold] = useState(false);
+  const refuse = (next: Trouble) => {
+    setWrong(next);
+    if (MORE.includes(next.at)) unfold(true);
+    requestAnimationFrame(() => {
+      const field = form.current?.querySelector<HTMLElement>("#add-" + next.at);
+      field?.focus({ preventScroll: true });
+      // Beside its field in the middle; at the button, both of them in view.
+      const at = next.at === "human" || next.at === "send" ? form.current?.querySelector(":scope > .accent") : null;
+      if (at) at.scrollIntoView({ block: "end" });
+      else form.current?.querySelector(".trouble")?.scrollIntoView({ block: "center" });
+    });
+  };
+  const write = (at: keyof Typed) => ({
+    value: now[at],
+    onChange: (event: { target: { value: string } }) => {
+      type({ ...typed, [at]: event.target.value });
+      if (wrong?.at === at) setWrong(null);
+    },
+  });
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (doing) return;
+    if (!now.name.trim()) return refuse({ at: "name", say: "Give your tree a name." });
+    if (!now.author.trim()) return refuse({ at: "author", say: "Write your name, or a nickname, to show under your tree." });
+    if (humanCheck && !token) return refuse({ at: "human", say: "Finish the human check first, then add the tree." });
+    const task = job.current = new AbortController();
+    const fields: Fields = {
+      ...known, common_name: now.name.trim(), author: now.author.trim(), licence: now.licence.trim(),
+      scientific_name: now.species.trim(), notes: now.notes.trim(),
+      tags: now.tags.split(",").map(tag => tag.trim()).filter(Boolean), sources: now.sources.split(/\s+/).filter(Boolean),
+    };
+    setWrong(null);
+    tell("Adding your tree…");
+    lock(true);
+    try {
+      const published = await publish(params, fields, token, task.signal, { picture: await picture.ready.current });
+      remember(fields);
+      added(published, fields);
+    } catch (error) {
+      if (task.signal.aborted) return;
+      // Only an answered or lost post spends the check; anything earlier keeps it.
+      if (error instanceof Refused) { setToken(""); again(n => n + 1); }
+      refuse(trouble(error));
+    } finally { tell(""); lock(false); }
+  }
+
+  const licences = now.licence in LICENCES ? Object.keys(LICENCES) : [now.licence, ...Object.keys(LICENCES)];
+  const summary = [now.species, now.tags].filter(Boolean).join(" · ");
+  return <form className="add-tree" ref={form} onSubmit={send} noValidate>
+    <div className="picture">{picture.url ? <img src={picture.url} alt="Your tree"/> : "Drawing…"}</div>
+    <Field label="Name of your tree" at="name" trouble={wrong}>{aria =>
+      <input {...aria} {...write("name")} maxLength={80} placeholder="e.g. Crooked garden birch" autoComplete="off"/>}</Field>
+    <Field label="Your name" at="author" trouble={wrong} hint="Shown under your tree. A nickname is fine.">{aria =>
+      <input {...aria} {...write("author")} maxLength={64} autoComplete="nickname"/>}</Field>
+    <Field label="Licence" at="licence" trouble={wrong} hint={LICENCES[now.licence] ?? "The licence your tree was given in its draft."}>{aria =>
+      <select {...aria} {...write("licence")}>{licences.map(name => <option key={name}>{name}</option>)}</select>}</Field>
+    <details open={more} onToggle={event => unfold(event.currentTarget.open)}>
+      <summary>More about this tree <span>(optional)</span>{summary && !more && <small>{summary}</small>}</summary>
+      <Field label="Scientific name" at="species" trouble={wrong}>{aria =>
+        <input {...aria} {...write("species")} maxLength={120} placeholder="e.g. Betula pendula"/>}</Field>
+      <Field label="Tags, with commas between them" at="tags" trouble={wrong}>{aria =>
+        <input {...aria} {...write("tags")} placeholder="birch, garden, old"/>}</Field>
+      <Field label="Notes" at="notes" trouble={wrong}>{aria =>
+        <textarea {...aria} {...write("notes")} maxLength={4096}/>}</Field>
+      <Field label="Web addresses of your sources" at="sources" trouble={wrong}>{aria =>
+        <input {...aria} {...write("sources")} placeholder="https://…" inputMode="url"/>}</Field>
+      {!!Object.keys(known.citations).length && <p className="hint">Sources for single parameters: {Object.keys(known.citations).join(", ")}</p>}
+    </details>
+    {humanCheck && <HumanCheck round={round} verify={verify}/>}
+    {(wrong?.at === "human" || wrong?.at === "send") && <p className="trouble" role="alert">{wrong.say}{wrong.at === "send" && " What you typed stays here."}</p>}
+    <p className="hint">Everyone can see it at once, and you cannot take it back yourself.</p>
+    <button className="accent" disabled={!!doing}>{doing || "Add to library"}</button>
+  </form>;
+}

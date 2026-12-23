@@ -4,6 +4,7 @@
 
 pub mod frame;
 pub mod inputs;
+pub mod outline;
 
 /// Canonical WGSL shader sources owned by core.
 pub mod wgsl {
@@ -118,7 +119,10 @@ mod tests {
             "bark_tile_size",
             "bark_coords_collar",
             "bark_micro_fibre",
-            "bark_displacement_offset",
+            "bark_relief_metres",
+            "bark_furrowed",
+            "bark_mesh_share",
+            "bark_pom_fade",
             "bark_pom_uv_ray",
             "bark_pom_refine",
             "bark_horizon_step",

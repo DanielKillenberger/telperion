@@ -9,6 +9,9 @@ export type { Family, TreePreset } from "./presets";
 
 export interface Outputs {
   surface?: boolean; foliage?: boolean; structure?: boolean;
+  /** `false` leaves out `foliage.mask`, which takes about 0.1 s the first
+   * time a leaf is built, for a consumer that draws no leaf from it. */
+  mask?: boolean;
   /** The drawn tree's field read out to a grid of `n` cells a side over its
    * box (`telperion/field/voxelize`'s `Grid`, a whole number from 3 to 256),
    * from the solved tree and the leaf plan: no leaf is placed for it, and a
@@ -36,6 +39,11 @@ export interface FoliageAnatomy {
     lobeDepth: number, palmate: number, serrationDepth: number, serrationCount: number];
   unit: "leaf" | "needle"; vertices: [number, number]; indices: [number, number]; sections: [number, number][];
 }
+/** The leaf's outline as a square texture, `edge` texels a side: white RGBA
+ * bytes whose alpha is the outline, with the two texture coordinates of each
+ * vertex of the leaf mesh. Clamp to the edges, let the device make the mip
+ * levels, and drop every fragment whose alpha is below one half. */
+export interface LeafMask { edge: number; texels: Uint8Array; uv: Float32Array }
 export interface Diagnostics {
   biologicalUnits: number | null; foliageAnatomy: FoliageAnatomy | null;
   nodes: number; crossover: number; capped: boolean; levelCapped: boolean;
@@ -72,9 +80,11 @@ export interface TreeOutput {
   surface?: { chunks: SurfaceChunk[]; bounds: Bounds | null };
   /** Three u32 words a leaf, decoded against `reference` by `./leaf`. The
    * sixteen-float form is never built here: twelve bytes are the storage.
+   * `mask` cuts the mesh to the leaf's outline: null where the mesh is the
+   * outline, as a plain blade's or a needle's is.
    * `limbIds` holds the limb each leaf rides on, the limb of the wood that
    * bears it, where the tree was built with `motion`. */
-  foliage?: { positions: Float32Array; coords: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference | null; anatomy: FoliageAnatomy | null; bounds: Bounds | null; limbIds?: Uint32Array };
+  foliage?: { positions: Float32Array; coords: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference | null; mask: LeafMask | null; anatomy: FoliageAnatomy | null; bounds: Bounds | null; limbIds?: Uint32Array };
   /** The flowers, a second foliage beside the leaves: one flower mesh and
    * three Uint32 words a floret, decoded against `reference` by `./leaf`.
    * Present only where foliage was asked for and the tree flowers.
@@ -195,7 +205,7 @@ export class TreeEngine {
     const u32 = (slot: number) => new Uint32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const result: TreeOutput = { diagnostics };
     if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics.surfaceChunks, outputs.motion), bounds: diagnostics.surfaceBounds };
-    if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds };
+    if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, mask: this.mask(f32(15)), anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds };
     if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), leaves: u32(29), reference: diagnostics.organReference };
     if (result.organ && e.buffer_len(36)) {
       // coord.x = 2 marks skin. Bytes are petal scale, skin scale, ripeness, stalk growth.
@@ -215,6 +225,15 @@ export class TreeEngine {
     diagnostics.timings.transferMs = performance.now() - transfer;
     diagnostics.timings.buildMs = performance.now() - started;
     return result;
+  }
+  /** The mask of the leaf last built, or null where nothing cuts it. Its
+   * `coords` run along the blade, and across it from -1 to 1. */
+  private mask(coords: Float32Array): LeafMask | null {
+    const e = this.e, alpha = new Uint8Array(e.memory.buffer, e.buffer_ptr(37) >>> 0, e.buffer_len(37));
+    if (!alpha.length) return null;
+    const texels = new Uint8Array(4 * alpha.length).fill(255);
+    alpha.forEach((a, i) => { texels[4 * i + 3] = a; });
+    return { edge: Math.sqrt(alpha.length), texels, uv: coords.map((c, i) => i % 2 ? 0.5 + 0.5 * c : c) };
   }
   /** Each wood chunk copied out of the core, chunk by chunk, with the limb
    * of each vertex where the tree was built with motion. */

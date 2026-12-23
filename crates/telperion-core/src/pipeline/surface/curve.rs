@@ -117,11 +117,8 @@ pub struct Curve {
     pub cambial_fluting: f64,
     pub spiral_grain: f64,
     pub furrow_depth: f64,
-    /// Continuous bark-relief gating parameters for close-up 3D macro silhouette
-    /// subdivision and legacy furrow handoff:
-    /// `[young_furrow_gated, mature_furrow_gated, mature_radius, mature_span, upper_bark_height, upper_bark_span]`.
-    /// All zeros when bark relief is ineligible (smooth/papery/non-woody).
-    pub bark_relief: [f32; 6],
+    /// The bark relief the mesh carries, `SurfaceExtra::bark_relief`.
+    pub bark_relief: [f32; 7],
     pub flute_seed: u32,
     pub height: f64,
 }
@@ -685,11 +682,17 @@ impl Curve {
         self.bark_relief[0] > 0.14 || self.bark_relief[1] > 0.14
     }
 
+    /// Whether `run`'s mesh may carry the bark's relief: any tube of a tree
+    /// that has some.
+    pub fn carries_relief(&self, run: &CurveRun) -> bool {
+        self.has_bark_relief() && run.section.is_none()
+    }
+
     /// Continuous local bark-relief gate `[0, 1]` at `(radius, height_y)`,
     /// matching `bark_age_eval` and UE5 `local_furrow_gate`.
     pub fn relief_gate_at(&self, radius: f64, y: f64) -> f64 {
-        let [yf, mf, mr, ms, uh, us] = self.bark_relief.map(f64::from);
-        if yf <= 0.14 && mf <= 0.14 {
+        let [yf, mf, mr, ms, uh, us, _] = self.bark_relief.map(f64::from);
+        if radius <= 0.025 || (yf <= 0.14 && mf <= 0.14) {
             return 0.0;
         }
         let r_age = if mr > 0.0 {

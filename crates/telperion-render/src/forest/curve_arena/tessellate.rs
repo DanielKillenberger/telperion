@@ -22,6 +22,10 @@ const VERTEX_BYTES: u64 = FOREST_WOOD_VERTEX_FLOATS * 4;
 const INDEX_BYTES: u64 = 4;
 const SEGMENT_WORK_BYTES: u64 = 16;
 const BLOCK_BYTES: u64 = 8;
+/// The slices of dense segments listed after the segments' own records, and
+/// the indirect dispatch that emits them.
+const DENSE_SLICES: u64 = 4096;
+const DENSE_ARGS: [u32; 3] = [0, 1, 1];
 const CURSOR_BYTES: u64 = 8;
 const SMALL_ACTIVE_SEGS: u64 = 25_000;
 
@@ -246,6 +250,7 @@ pub(crate) struct TessellateSlot {
     jobs: Option<Held>,
     segment_work: Option<Held>,
     scan_blocks: Option<Held>,
+    dense: Owned,
     draw_args: Owned,
     feedback: CurveFeedback,
     jobs_gen: u64,
@@ -281,8 +286,20 @@ impl TessellateSlot {
                 mapped_at_creation: false,
             },
         );
+        let dense = Owned::create(
+            gpu,
+            &wgpu::BufferDescriptor {
+                label: Some("forest curve dense slices"),
+                size: size_of_val(&DENSE_ARGS) as u64,
+                usage: wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::INDIRECT
+                    | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            },
+        );
         Self {
             config,
+            dense,
             jobs: None,
             segment_work: None,
             scan_blocks: None,
@@ -368,6 +385,7 @@ impl TessellateSlot {
             + held(&self.jobs)
             + held(&self.segment_work)
             + held(&self.scan_blocks)
+            + self.dense.size()
             + self.draw_args.size()
             + self.feedback.bytes()
     }
@@ -443,7 +461,8 @@ impl TessellateSlot {
         let c1 = reserve_or_write(
             &mut self.segment_work,
             "forest curve segment_work",
-            segs_u64 * SEGMENT_WORK_BYTES,
+            ((segs_u64 + DENSE_SLICES) * SEGMENT_WORK_BYTES)
+                .min(storage_hard_limit.max(segs_u64 * SEGMENT_WORK_BYTES)),
             None,
         )?;
         let c2 = reserve_or_write(
@@ -469,6 +488,8 @@ impl TessellateSlot {
         cfg.max_trees = max_trees.max(1);
         gpu.queue
             .write_buffer(&self.config, 0, bytemuck::bytes_of(&cfg));
+        gpu.queue
+            .write_buffer(&self.dense, 0, bytemuck::cast_slice(&DENSE_ARGS));
         self.feedback.record_limits(max_vertices, max_indices);
 
         let bind_key: BindKey = (
@@ -490,6 +511,7 @@ impl TessellateSlot {
                 trees_buf,
                 self.jobs.as_ref().unwrap().buffer(),
                 self.segment_work.as_ref().unwrap().buffer(),
+                &self.dense,
                 self.scan_blocks.as_ref().unwrap().buffer(),
                 &self.draw_args,
                 shared.cursor_buffer(),
@@ -525,6 +547,8 @@ impl TessellateSlot {
             pass.set_bind_group(0, group, &[]);
             pass.dispatch_workgroups(x, y, 1);
         }
+        pass.set_pipeline(&pipelines.emit_slices);
+        pass.dispatch_workgroups_indirect(&self.dense, 0);
     }
 
     pub(super) fn finish(&mut self, encoder: &mut wgpu::CommandEncoder) {

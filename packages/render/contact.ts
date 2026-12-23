@@ -5,9 +5,8 @@
 type Point = readonly [number, number, number];
 
 /** One sphere pressing on a tree: its centre and radius in metres, and its
- *  push, a force in the units of the wind's drag on a limb (about 1 for a
- *  moderate gust). A single-tree renderer reads it in the tree's own space,
- *  a forest in world space. */
+ *  push, a force of 400 newtons a unit. A single-tree renderer reads it in
+ *  the tree's own space, a forest in world space. */
 export interface Contact {
   centre: Point;
   radius: number;

@@ -312,6 +312,7 @@ pub struct TelperionMesh {
     wood_radii: Vec<f32>,
     wood_sky_visibility: Vec<f32>,
     wood_parent_contacts: Vec<f32>,
+    wood_relief_shares: Vec<f32>,
     has_wood_volumetric_sky: bool,
     wood_indices: Vec<u32>,
     // Optional un-subdivided coarse wood buffers for LOD1/LOD2 when LOD0 carries
@@ -419,6 +420,7 @@ impl TelperionMesh {
             along_max,
             mat,
             growth.as_ref(),
+            &|_, _, _| 0.0,
         );
         let (primary_wood, wood_coarse) = match lod0_relief {
             Some(lod0) => (lod0, Some(coarse_buffers)),
@@ -642,6 +644,7 @@ impl TelperionMesh {
             wood_radii: primary_wood.radii,
             wood_sky_visibility: primary_wood.sky_visibility,
             wood_parent_contacts: primary_wood.parent_contacts,
+            wood_relief_shares: primary_wood.relief_shares,
             has_wood_volumetric_sky,
             wood_indices: primary_wood.indices,
             wood_coarse,
@@ -1283,6 +1286,34 @@ pub unsafe extern "C" fn telperion_mesh_wood_contacts(
         unsafe {
             *out_ptr = ptr_or_null(&m.wood_parent_contacts);
             *out_count = (m.wood_parent_contacts.len() / 4) as u32;
+        }
+        Ok(())
+    })
+}
+
+/// Returns, per vertex of `telperion_mesh_wood`, the share 0 to 1 of the bark's relief that
+/// stands in the positions: a material traces only the rest. `telperion_mesh_wood_coarse`
+/// carries none.
+///
+/// # Safety
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_ptr` and `out_count` must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_wood_relief_shares(
+    mesh: *const TelperionMesh,
+    out_ptr: *mut *const f32,
+    out_count: *mut u32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if mesh.is_null() || out_ptr.is_null() || out_count.is_null() {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "mesh, out_ptr, or out_count is null".into(),
+            ));
+        }
+        let m = unsafe { &*mesh };
+        unsafe {
+            *out_ptr = ptr_or_null(&m.wood_relief_shares);
+            *out_count = m.wood_relief_shares.len() as u32;
         }
         Ok(())
     })

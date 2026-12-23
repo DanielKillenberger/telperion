@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Not yet released. This section lists #255 to #268. Other merges since 0.5.0 are not listed here yet.
+Not yet released. This section lists #255 to #268 and #320. Other merges since 0.5.0 are not listed here yet.
 
 ### Growth and geometry
 
@@ -10,9 +10,11 @@ Not yet released. This section lists #255 to #268. Other merges since 0.5.0 are 
 - **Determinate crown arrest (#258).** `/traits/form/crownArrest` (0 to 1, default 0) relaxes apical control near the tree's release height, stops the leader and spreads the summit into radiating codominant boughs. The crown ceiling flattens into the umbrella and tabular forms of baobab, umbrella acacia and stone pine. At 0 the row is dormant.
 - **Amphora storage profile (#263).** Annual storage allocation under `storageParenchyma` and `storageFocus` builds a broad lower bole that narrows below the primary arms, and keeps the mechanical taper of every living fork.
 - **Bough knuckles and dieback tufts (#265).** Old boughs lose terminal vigour locally, turn at blunt knuckles and release clusters of fine subterminal shoots through the same annual bud competition. With zero storage, all 12 shipped presets keep their bytes.
+- **Round needles with two columns (#320).** A Scots pine needle folded flat onto itself: it had no thickness edge-on and its shade jumped along its length. It is now an open half shaft, two sides and a keel. The other 11 presets keep their bytes.
 
 ### Materials and surface
 
+- **Bark relief, one shape near and far.** Furrowed bark is cut once: the drawn mesh carries it on trunks and limbs, and the traced ray only what the mesh leaves. The dotted lines, spikes and black slits close to an oak are gone, its furrows run on from the trunk into the roots, and they fade only as a pixel grows as wide as they are. Smooth and papery barks are unchanged. The Oregon white oak's `/material/depthStrength` goes from 0.5375 to 1, so its bark is 53 mm deep from furrow to ridge on a mature trunk, now at every distance. The Unreal plugin's finest wood follows the same rule, and its bark material (graph 5.7) reads the mesh's share from the fraction of `UV1.y`; the limb there is `floor(UV1.y + 0.5)`, as the docs have it. `telperion_mesh_wood_relief_shares` is new in the C API.
 - **Per-leaf blade and pigment variation (#260).** `/material/leafFormVariation` and `/material/leafChromaVariation` (0 to 1) vary each leaf's blade proportions, sweep, fold and pigment response from the existing instance seed. They add no instance data or draw calls, and Studio, the WebGPU forest and the Unreal materials read them.
 - **Cambial fluting and spiral grain (#261, #264).** `/surface/cambialFluting` and `/surface/spiralGrain` replace the retired periodic `/surface/lobes`, `lobeDepth` and `twistRate` rows. Ridges follow vascular strands that run between real root collars and scaffold exits. Studio refuses them by name with their replacement paths when it opens a library tree.
 - **Branch shoulders and callus knots (#262).** Storage-weighted shoulders rise where branches leave the stem, and shed lateral sites heal as callus on the surviving wood.
@@ -27,6 +29,7 @@ Not yet released. This section lists #255 to #268. Other merges since 0.5.0 are 
 
 - **Studio growth in a Web Worker (#256).** Tree Studio grows the tree and prepares its buffers in a Web Worker and reuses GPU buffers on the render thread. On an RTX 3080, growing the 80-year Oregon white oak went from 33.3 to 57.2 FPS. Across seven measured scenarios, frames over 50 ms fell from 242 to 21.
 - **MCP parameter search (#257).** The Studio MCP bridge adds `search_parameters`, which ranks live rows against a few words with group, changed-only and active-only filters. `get_parameters` filters case-insensitively on several words, and its first unfiltered page lists the groups.
+- **Your own tree in the library.** A changed tree shows **Add to library** in the top bar and on the phone. The form asks for the tree's name, yours and a licence with a default, and keeps what was typed through every refusal. The new tree is shown in the library with a link to copy. Trees stored by earlier releases open again and keep their flowers and leaves (`library/hydrate.ts`).
 - **Studio on a phone.** The tree now has the whole screen. A slim top row and one bottom bar rest over it, sheets open one at a time from the bar, and **Hide** clears them all. At 390×844 the resting controls cover 16% of the screen, down from 62%. `Stage.setFree` stands the tree in the part of the canvas the controls leave free and glides there. The desktop layout is unchanged.
 - **Studio wording.** Studio calls the values on the panel parameters, never dials.
 - **MCP relay deploys with the site.** `deploy-site.yml` now also deploys the `telperion-mcp` Worker (`workers/mcp/wrangler.mcp.toml`) on every green `Tests` run of a `master` push and on dispatch, with the same Cloudflare secrets as the Pages deploy.

@@ -1,5 +1,6 @@
 //! A grown tree as glTF 2.0 binary (`.glb`): the wood's CPU surface, the
-//! leaves and flowers instanced (`EXT_mesh_gpu_instancing`), an optional
+//! leaves and flowers instanced (`EXT_mesh_gpu_instancing`), a lobed or
+//! toothed leaf cut to its outline by an alpha texture, an optional
 //! skin whose joints are the motion hierarchy's scaffold limbs, and the
 //! fitted collision capsules as nodes with `extras`. Tree-local Y-up metres
 //! throughout, which is glTF's own frame.
@@ -168,6 +169,8 @@ pub struct Prepared {
     rig: Option<MotionHierarchy>,
     capsules: Vec<Capsule>,
     max_fit_error: Option<f64>,
+    /// The leaf's outline texture, where its margin is cut.
+    mask: Option<Vec<u8>>,
     foliage: bool,
     scaffold: Fit,
     summary: ExportSummary,
@@ -205,9 +208,14 @@ impl Prepared {
             Some(r) => rig::count_joints(&mesh, r, options.scaffold)?,
             None => 0,
         };
+        let mask = match options.foliage {
+            true => foliage::mask(&mesh.foliage.element)?,
+            false => None,
+        };
         let summary = summarize(
             &mesh,
             options.foliage,
+            mask.as_deref(),
             rig.is_some(),
             joint_count,
             &capsules,
@@ -219,6 +227,7 @@ impl Prepared {
             rig,
             capsules,
             max_fit_error,
+            mask,
             foliage: options.foliage,
             scaffold: options.scaffold,
             summary,
@@ -248,6 +257,7 @@ impl Prepared {
                 scaffold: self.scaffold,
             },
             self.foliage,
+            self.mask.as_deref(),
             Some(self.summary.estimated_bin_bytes),
         )
     }
@@ -277,10 +287,16 @@ pub fn export_with(family: &Family, options: ExportOptions) -> Result<Vec<u8>> {
 
 /// The scene as GLB bytes (including foliage).
 pub fn write(scene: &Scene) -> Result<Vec<u8>> {
-    write_scene(scene, true, None)
+    let mask = foliage::mask(&scene.mesh.foliage.element)?;
+    write_scene(scene, true, mask.as_deref(), None)
 }
 
-fn write_scene(scene: &Scene, include_foliage: bool, bin_hint: Option<u64>) -> Result<Vec<u8>> {
+fn write_scene(
+    scene: &Scene,
+    include_foliage: bool,
+    mask: Option<&[u8]>,
+    bin_hint: Option<u64>,
+) -> Result<Vec<u8>> {
     let mesh = scene.mesh;
     let wood = mesh.wood.as_ref().ok_or(Error::InvalidInput(
         "glb export needs the CPU wood surface (mesh::build)",
@@ -318,7 +334,7 @@ fn write_scene(scene: &Scene, include_foliage: bool, bin_hint: Option<u64>) -> R
         }
     }
     if include_foliage {
-        foliage::foliage(&mut doc, root, mesh, scene.rig, joints.as_ref())?;
+        foliage::foliage(&mut doc, root, mesh, scene.rig, joints.as_ref(), mask)?;
     }
     capsules::capsules(&mut doc, root, scene.colliders, joints.as_ref());
     doc.finish(&roots)
@@ -327,6 +343,7 @@ fn write_scene(scene: &Scene, include_foliage: bool, bin_hint: Option<u64>) -> R
 fn summarize(
     mesh: &TreeMesh,
     include_foliage: bool,
+    mask: Option<&[u8]>,
     skinned: bool,
     joint_count: usize,
     capsules: &[Capsule],
@@ -399,6 +416,11 @@ fn summarize(
                 bin_bytes,
                 align4(mul(leaves.element.indices.len() as u64, 4)?)?,
             )?;
+            if let Some(png) = mask {
+                // TEXCOORD_0 (8) and the outline's PNG
+                let uv = mul(leaves.element.positions.len() as u64, 8)?;
+                bin_bytes = add(bin_bytes, add(uv, align4(png.len() as u64)?)?)?;
+            }
             // TRANSLATION (12) + ROTATION (16) + SCALE (12) = 40 bytes per instance
             bin_bytes = add(bin_bytes, align4(mul(inst, 40)?)?)?;
         }

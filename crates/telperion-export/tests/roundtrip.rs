@@ -4,8 +4,14 @@
 mod glb;
 use glb::{parse, Glb};
 use serde_json::Value;
-use telperion_core::{foliage::withered, mesh, presets::Preset, Error};
+use telperion_core::{
+    foliage::withered,
+    mesh,
+    presets::{Preset, CATALOGUE},
+    Error,
+};
 use telperion_export::{export, write, Fit, Options, Scene};
+use telperion_materials::outline::leaf_mask;
 
 fn index(v: &Value) -> usize {
     v.as_u64().expect("an index") as usize
@@ -290,6 +296,53 @@ fn an_export_without_a_skin_hangs_its_capsules_under_one_node_and_repeats() {
 }
 
 #[test]
+fn a_cut_leaf_carries_its_outline_and_a_whole_one_carries_none() {
+    for (_, p, ..) in CATALOGUE {
+        let mut family = Preset::from_id(p).unwrap().parameters();
+        family.age = family.age.min(6.0);
+        let g = parse(&export(&family, Options::default()).unwrap());
+        let element = mesh::build(&family).unwrap().foliage.element;
+        let outline = &element.anatomy.as_ref().unwrap().outline;
+        let mask = leaf_mask(outline, element.section_roundness as f32);
+        assert_eq!(
+            g.array("images").len(),
+            usize::from(mask.is_some()),
+            "{p:?}"
+        );
+        for m in g.array("meshes") {
+            let part = &m["primitives"][0];
+            let name = m["name"].as_str().unwrap_or("");
+            let cut = mask.is_some() && name.starts_with("leaf");
+            let material = &g.array("materials")[index(&part["material"])];
+            assert_eq!(material["alphaMode"] == "MASK", cut, "{p:?} {name}");
+            let texture = &material["pbrMetallicRoughness"]["baseColorTexture"];
+            assert_eq!(texture["index"] == 0, cut, "{p:?} {name}");
+            let uv = &part["attributes"]["TEXCOORD_0"];
+            assert_eq!(uv.is_u64(), cut, "{p:?} {name}");
+            if cut {
+                let read = g.floats(index(uv));
+                assert_eq!(read.len(), element.coords.len());
+                assert!(read.iter().all(|v| (0.0..=1.0).contains(v)));
+                assert!((read[7] - (0.5 + 0.5 * element.coords[7])).abs() < 1e-6);
+            }
+        }
+        let Some(mask) = mask else { continue };
+        let view = &g.array("bufferViews")[index(&g.array("images")[0]["bufferView"])];
+        let at = index(&view["byteOffset"]);
+        let png = &g.bin[at..at + index(&view["byteLength"])];
+        let mut reader = png::Decoder::new(std::io::Cursor::new(png))
+            .read_info()
+            .unwrap();
+        let mut rgba = vec![0; reader.output_buffer_size().unwrap()];
+        reader.next_frame(&mut rgba).unwrap();
+        assert!(rgba
+            .chunks_exact(4)
+            .zip(&mask)
+            .all(|(t, a)| t == [255, 255, 255, *a]));
+    }
+}
+
+#[test]
 fn what_the_writer_cannot_draw_is_refused_by_name() {
     let family = young_oak();
     let drawn = mesh::drawn(&family).unwrap();
@@ -303,6 +356,16 @@ fn what_the_writer_cannot_draw_is_refused_by_name() {
     assert_eq!(
         write(&scene).unwrap_err(),
         Error::InvalidInput("glb export needs the CPU wood surface (mesh::build)")
+    );
+    let mut short = mesh::build(&family).unwrap();
+    short.foliage.element.coords.truncate(6);
+    assert_eq!(
+        write(&Scene {
+            mesh: &short,
+            ..scene
+        })
+        .unwrap_err(),
+        Error::InvalidInput("leaf coordinates are not one pair a vertex")
     );
     let bad = Options {
         scaffold: Fit {

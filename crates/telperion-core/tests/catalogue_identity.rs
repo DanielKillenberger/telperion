@@ -107,7 +107,8 @@ fn every_preset_is_the_family_it_was() {
         // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
         // at wires 452-455 and moves the Yoshino's flowers and the Two Trees' stalk width.
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
-        15_219_504_294_535_923_029,
+        // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
+        13_779_008_017_616_422_743,
         "{}",
         digest(&text)
     );
@@ -209,7 +210,8 @@ fn every_walk_is_the_walk_it_was() {
         // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
         // at wires 452-455 and moves the Yoshino's and the Two Trees' ends.
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
-        13_661_605_061_358_721_797,
+        // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
+        14_105_400_753_667_452_423,
         "{}",
         digest(&text)
     );
@@ -275,7 +277,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // Cherry flowers appends /bloom/{lateralFlowering,pedicelWidth,pedicelVariation,spreadVariation}
         // at wires 452-455.
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
-        13_639_439_807_100_870_235,
+        // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
+        6_776_066_411_763_104_237,
         "{}",
         digest(&text)
     );

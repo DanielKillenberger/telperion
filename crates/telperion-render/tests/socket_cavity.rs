@@ -38,12 +38,14 @@ fn a_fork_socket_occludes_sun_and_sky_without_relief() {
             ..off
         });
         let dark = render(&mut renderer, &camera, 512, 512).unwrap();
-        // The central socket crop lies well above the ground. A zero-relief
-        // row separates geometric contact from the existing fissure cavity.
+        // Both sockets of the two limbs that leave the trunk here, well above
+        // the ground. A zero-relief row separates geometric contact from the
+        // existing fissure cavity. The crop was the picture's middle, which
+        // cut them at their edge since the tree changed and read 0.1 %.
         let mut before = 0.0;
         let mut after = 0.0;
-        for y in 128..384 {
-            for x in 128..384 {
+        for y in 224..304 {
+            for x in 352..496 {
                 let i = (y * 512 + x) * 4;
                 for (channel, weight) in [(0, 0.2126), (1, 0.7152), (2, 0.0722)] {
                     before += f64::from(plain.rgba[i + channel]) * weight;
@@ -53,7 +55,7 @@ fn a_fork_socket_occludes_sun_and_sky_without_relief() {
         }
         eprintln!("socket sun={sun}: plain={before}, dark={after}");
         assert!(
-            after < before * 0.999,
+            after < before * 0.98,
             "socket sun={sun}: plain={before}, dark={after}"
         );
         assert_eq!(
