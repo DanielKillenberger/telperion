@@ -28,6 +28,16 @@ A narrow leaf runs out to the point its species gives it. Today it is drawn with
 
 - 23 Dec 2026, host: before 1.0. Leaf tips called strap-like or squared in the quality check may partly be this.
 
+- 23 Dec 2026, builder: there was a second cause. The arch and droop, up to about 14 mm at the tip, moved each vertex along its own normal. The cup leans the margins' normals outward, so a tip 1 mm wide still spread by 2 to 3 mm a side. With the cup set to nought and the first fix in place the same leaf was sharp. A blade now bends the way its whole sheet faces: three more floats for each vertex of the leaf's template, not for each leaf.
+- The half width limits the cup through a smooth minimum, so a blade wider than half its length keeps its cup.
+
+## Result
+
+- **R1** met: `leaf_surface_curl` takes the half width and its change along the blade; `leaf_half_width` reads it from the leaf's own frame.
+- **R2** met: `crates/telperion-render/tests/leaf_tip.rs`. On the old code the margin stood 9.8 mm off a half width of 3.6 mm.
+- **R3** Unreal: the shared include and the graph's source carry the half width (graph 5.8). `M_TelperionDefaultFoliage.uasset` has to be recooked in Unreal 5.9, which this machine lacks. Unreal still bends along each vertex's normal, because its leaf mesh has no channel for the sheet's direction. The exports and the Studio's portrait painter do not draw this lift, so there is nothing to change.
+- **R4** met: `.flow/evidence/narrow-leaves-end-in-their-own-tip/before-after.jpg` and `close.jpg`. The first leaf is species 193 at its former thickness of 0.65.
+
 ## Open Questions
 
 - None.

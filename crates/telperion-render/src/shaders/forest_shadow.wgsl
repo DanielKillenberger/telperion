@@ -146,6 +146,7 @@ fn foliage(
     @location(2) template_uv: vec2f,
     @location(3) sheet: vec4f,
     @location(4) pivot: vec4f,
+    @location(5) face: vec3f,
 ) -> Caster {
     let pair = packed[instance];
     let placement_id = pair.x & 0x7fffffffu;
@@ -180,6 +181,7 @@ fn foliage(
     let p = caster_position(
         position,
         normal,
+        face,
         coord,
         sheet,
         pivot,

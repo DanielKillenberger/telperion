@@ -71,7 +71,7 @@ fn per_blade_independence_pose_silhouette_and_determinism_inside_spray() {
     f.age = 16.0;
     let drawn = mesh::drawn(&f).expect("beech mesh");
     let elem = &drawn.foliage.element;
-    let (frames, pivots) = crate::frame::frames_and_pivots(
+    let crate::frame::Sheets { frames, pivots, .. } = crate::frame::sheets(
         &elem.positions,
         &elem.coords,
         &elem.indices,
@@ -242,7 +242,7 @@ fn multi_scale_color_spread_and_surface_variation() {
     f.age = 24.0;
     let (drawn, hierarchy) = mesh::rigged(&f).expect("mature beech crown");
     let elem = &drawn.foliage.element;
-    let (frames, pivots) = crate::frame::frames_and_pivots(
+    let crate::frame::Sheets { frames, pivots, .. } = crate::frame::sheets(
         &elem.positions,
         &elem.coords,
         &elem.indices,

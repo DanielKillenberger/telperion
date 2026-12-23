@@ -8,7 +8,8 @@
 #
 # GPU & Desktop Safety:
 #   - NEVER opens a visible desktop window (-AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound).
-#   - Serializes GPU access via flock /tmp/telperion-gpu.lock with VK_LOADER_LAYERS_DISABLE=~implicit~.
+#   - Run it as `telperion-heavy 8 --card -- scripts/ue-visual-qa.sh ...` (docs/heavy-queue.md); alone it takes
+#     /tmp/telperion-gpu.lock itself. Both run with VK_LOADER_LAYERS_DISABLE=~implicit~.
 #   - Operates strictly inside ephemeral /tmp/telperion-ue-qa-project/ (never touches user sandbox projects).
 
 set -euo pipefail
@@ -62,14 +63,6 @@ if [[ ! -x "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" ]]; then
   exit 1
 fi
 
-# The editor with the QA project, offscreen, for at most ten minutes of the card. Zenserver and the trace
-# server outlive the editor, so neither lock is handed on to it.
-on_card() {
-  flock -o "$GPU_LOCK" timeout -k 10 590 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
-    "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" "$QA_PROJECT_DIR/TelperionVisualQA.uproject" "$@" \
-    -AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound -NoShaderDistrib 9>&-
-}
-
 if [[ "$SKIP_CARGO" -eq 0 ]]; then
   echo "[1/4] Building release libtelperion_ffi.so..."
   (cd "$REPO_ROOT" && cargo build --release -p telperion-ffi)
@@ -84,7 +77,25 @@ fi
 # parallel runs never clobber /tmp/telperion-ue-qa-project while keeping /tmp/telperion-gpu.lock
 # scoped tightly around Vulkan execution.
 exec 9>"$QA_STAGE_LOCK"
-flock 9
+if [[ -n "${TELPERION_CARD:-}" ]]; then
+  # A run without the queue may hold the stage while it waits for the card this job has.
+  flock -n 9 || { echo "ERROR: another visual QA run is staging; not waiting with the card held" >&2; exit 1; }
+else
+  flock 9
+fi
+
+# Runs with the card: `telperion-heavy --card` holds it already, else its lock is taken here, for at most
+# ten minutes. Neither lock reaches the helpers Unreal leaves behind (zenserver, UnrealTraceServer).
+on_card() {
+  if [[ -n "${TELPERION_CARD:-}" ]]; then "$@" 9>&-; else flock -o "$GPU_LOCK" timeout -k 10 590 "$@" 9>&-; fi
+}
+
+# The editor with the QA project, offscreen.
+editor() {
+  on_card env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
+    "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" "$QA_PROJECT_DIR/TelperionVisualQA.uproject" "$@" \
+    -AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound -NoShaderDistrib
+}
 
 echo "[2/4] Staging ephemeral UE 5.9 QA project in $QA_PROJECT_DIR..."
 mkdir -p "$QA_PROJECT_DIR/Config" \
@@ -209,7 +220,7 @@ env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH \
 
 if [[ "$RECOOK_DEFAULTS" -eq 1 ]]; then
   echo "[4/4] Re-cooking Path B default .uasset files in UE 5.9 (offscreen Vulkan)..."
-  on_card -run=TelperionVisualQA -RecookDefaults="$REPO_ROOT/plugins/unreal/Telperion/Content/Materials"
+  editor -run=TelperionVisualQA -RecookDefaults="$REPO_ROOT/plugins/unreal/Telperion/Content/Materials"
   echo "Re-cooked assets in $REPO_ROOT/plugins/unreal/Telperion/Content/Materials:"
   ls -lh "$REPO_ROOT/plugins/unreal/Telperion/Content/Materials"
   exit 0
@@ -220,7 +231,7 @@ if (( ${#TREE_CHECKS[@]} )); then
   echo "[4/4] Counting what the plugin draws..."
   FAILED=()
   for name in "${ONLY[@]}"; do  # each has its own turn on the card
-    on_card -run=TelperionTreeChecks "${TREE_CHECKS[@]}" "-Only=$name" \
+    editor -run=TelperionTreeChecks "${TREE_CHECKS[@]}" "-Only=$name" \
       -ini:Engine:[/Script/Engine.RendererSettings]:r.RayTracing=1,[/Script/Engine.RendererSettings]:r.SkinCache.CompileShaders=True \
       || FAILED+=("$name")
   done
@@ -233,7 +244,7 @@ fi
 
 mkdir -p "$OUT_DIR"
 echo "[4/4] Running offscreen UE 5.9 Vulkan Visual QA capture into $OUT_DIR..."
-on_card -run=TelperionVisualQA -OutDir="$OUT_DIR" -Preset="$PRESET_ID" -Age="$AGE_YEARS" -Seed="$SEED" "${OPTICS[@]}"
+editor -run=TelperionVisualQA -OutDir="$OUT_DIR" -Preset="$PRESET_ID" -Age="$AGE_YEARS" -Seed="$SEED" "${OPTICS[@]}"
 
 if (( ${#OPTICS[@]} )); then exit 0; fi
 echo "Running deterministic pixel & metric verifier..."
