@@ -39,7 +39,7 @@ They read your lights: ambient and hemisphere lights, light probes and an enviro
 The bark's ridges, furrows, grain and moss, and a leaf's veins, mottle, coloured margin, wax and felt, are drawn by the Studio's own shaders from two small maps each. The maps are baked for the species when the tree is built, in a worker, so the page does not wait: the tree stands in its plain colours until they are ready, about two to three seconds on a desktop, and then turns to them within a quarter of a second.
 
 ```ts
-const tree = buildThreeTree(output, family, { maps: 512 }); // texels a side, a power of two; false for none
+const tree = buildThreeTree(output, family, { maps: 512 }); // texels a side, a power of two from 4; false for none
 await tree.ready; // only if you want to show the tree once it is complete
 ```
 
@@ -60,7 +60,7 @@ A material of your own receives this from each geometry, with the light on or of
 | `aAlong` | leaves and flowers, each vertex | how far along the blade or the petal the vertex stands, from 0 at the base to 1 at the tip (2 on a fruit's skin), and how far across it, from -1 to 1; on leaves also which blade of the placement it is on, so that the needles of a spray differ in hue |
 | `aBark` | wood, each vertex | where it stands on the bark, four normalised 16-bit numbers: metres along the limb over a range, the turn round the limb, the square root of its radius over the range, and the range over 1,024 m |
 
-If you merge the meshes into one, give every vertex a `color` (the wood's own, or the placement's `instanceColor`), its placement's `aShade`, its `aAlong` (0 on wood) and its `aBark` (0 on leaves and flowers), and build the tree with `merged: true`, so that each of its materials draws bark and leaves alike.
+If you merge the meshes into one, build the tree with `merged: true`. All its parts then share one double-sided material, and each has a `color` and, where the leaf has an outline, a `uv`. Merge onto that material: multiply each placement's `instanceColor` into its `color`, copy its `aShade` to its vertices, and keep `uv`, `aAlong` (0 on wood) and `aBark` (0 on leaves and flowers). Flowers that develop into fruit keep a material of their own. With `maps: false`, the bark of a merged tree takes the leaf's gloss.
 
 You can also give any mesh a material of your own. A tree looks a little greyer under Three.js's `AgXToneMapping` than in the Studio, whose AgX keeps more colour. That comes from the tone mapping, not from the material.
 

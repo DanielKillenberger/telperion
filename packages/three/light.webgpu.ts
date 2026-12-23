@@ -8,7 +8,7 @@
 import { Color, Vector3, type Matrix4, type AmbientLight, type BufferGeometry, type DirectionalLight, type HemisphereLight, type Light, type LightProbe, type MeshStandardMaterial, type Texture } from "three";
 import type * as TSL from "three/tsl";
 import { LIGHT_GLSL, LIGHT_WGSL } from "./light.generated";
-import { BLADE_STEP } from "./leaf";
+import { BLADE_STEP, type Blade } from "./leaf";
 import type { LightRows } from "./light";
 import type { Surface } from "./surface";
 import { closeNodes } from "./surface.webgpu";
@@ -63,7 +63,7 @@ function level(tsl: Tsl, lights: Light[]) {
 
 /** Lights `material` as `./light`'s `lightTree` does, in node form. */
 export function lightNodes(
-  material: MeshStandardMaterial, rows: LightRows, tsl: Tsl, maps: { bark?: Surface & { rows: Matrix4[] }; leaf?: Surface } = {},
+  material: MeshStandardMaterial, rows: LightRows, tsl: Tsl, maps: { bark?: Surface & { rows: Matrix4[] }; leaf?: Blade } = {},
 ): void {
   const t = tsl as unknown as Record<string, Node>;
   const row = Object.fromEntries(Object.entries(rows).map(([name, { value }]) => [name, t.uniform(value)]));

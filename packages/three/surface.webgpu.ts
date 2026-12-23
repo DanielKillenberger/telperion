@@ -6,6 +6,7 @@ import { DynamicDrawUsage, InterleavedBufferAttribute, type BufferGeometry, type
 import type * as TSL from "three/tsl";
 import { BARK as BARK_GLSL } from "./bark-glsl.generated";
 import { BARK as BARK_WGSL } from "./bark-wgsl.generated";
+import type { Blade } from "./leaf";
 import type { Surface } from "./surface";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -44,7 +45,7 @@ function stand(t: Record<string, Node>, { object }: Builder): Node {
 
 /** Sets `material`'s normal from its maps and returns what else they hold. */
 export function closeNodes(
-  tsl: typeof TSL, { bark, leaf }: { bark?: Surface & { rows: Matrix4[] }; leaf?: Surface },
+  tsl: typeof TSL, { bark, leaf }: { bark?: Surface & { rows: Matrix4[] }; leaf?: Blade },
   row: Record<string, Node>, kind: Node, draws: Node, hidden: Node, ask: (wgpu: boolean) => Record<string, Node>,
 ): { normalNode: Node; close: Close } {
   const t = tsl as unknown as Record<string, Node>;
@@ -96,7 +97,7 @@ export function closeNodes(
       t.If(leafShown.greaterThan(0).and(kind.greaterThan(0.75)), () => {
         const shape = read(0).toVar();
         const drawn = ask(wgpu).tree_leaf(t.frontFacing, at, shape, read(1), own, t.positionView, t.positionViewDirection,
-          row.treeLeaf, row.treeLeafBack, draws, row.treeVariation, row.treeBlade, row.treeEdge, row.treeTissue.zw, hidden).toVar();
+          row.treeLeaf, row.treeLeafBack, draws, row.treeVariation, row.treeBlade, row.treeEdge, t.uniform(leaf!.margin), row.treeTissue.zw, hidden).toVar();
         close.shown.assign(leafShown);
         close.colour.assign(drawn.element(0).xyz.mul(t.materialColor.xyz));
         close.rough.assign(drawn.element(0).w);

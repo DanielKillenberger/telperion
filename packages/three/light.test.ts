@@ -41,7 +41,7 @@ it("steps a leaf's shadow toward each sun, inside Three.js's own shadow guard", 
 });
 
 it("draws the bark and the leaves from their maps on one material, under a program of its own", () => {
-  const material = new MeshStandardMaterial(), bark = bare(true), leaf = bare(false);
+  const material = new MeshStandardMaterial(), bark = bare(true), leaf = { ...bare(false), margin: 0.2 };
   lightTree(material, oak, undefined, { bark, leaf });
   const { fragmentShader, uniforms } = compiled(material);
   expect(fragmentShader).toContain("mat4 bark = tree_bark(");

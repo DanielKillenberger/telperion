@@ -34,11 +34,12 @@ fn tree_flushed(face: vec3f, coord: vec2f, draws: vec2f, chroma: f32, hidden: f3
 // the point and `eye` the way to it, in the space of the normal `n` that
 // faces it. `blade` holds the mottle's strength, the gloss, the felt under the
 // leaf and the margin's width; `edge` what the margin adds to the colour, and
-// the leaves' chroma. `mirrors` is what the cuticle mirrors of light met head
+// the leaves' chroma, and `edge_share` is how much of the blade the margin
+// covers, which is what a leaf too small to show it takes. `mirrors` is what the cuticle mirrors of light met head
 // on and its sheen. Answers the colour and the roughness, the normal and the
 // face's own mirror, and the face's own sheen.
 fn tree_leaf(front: bool, coord: vec2f, shape: vec4f, surface: vec4f, n: vec3f, place: vec3f, eye: vec3f,
-    leaf: vec3f, leaf_back: vec3f, draws: vec2f, low_high: vec4f, blade: vec4f, edge: vec4f, mirrors: vec2f, hidden: f32) -> mat4x4f {
+    leaf: vec3f, leaf_back: vec3f, draws: vec2f, low_high: vec4f, blade: vec4f, edge: vec4f, edge_share: f32, mirrors: vec2f, hidden: f32) -> mat4x4f {
     let px = dpdx(place);
     let py = dpdy(place);
     let cx = dpdx(coord);
@@ -48,9 +49,9 @@ fn tree_leaf(front: bool, coord: vec2f, shape: vec4f, surface: vec4f, n: vec3f, 
     let subpixel = leaf_filter(width, surface.w);
     let nv = saturate(abs(dot(n, eye)));
     let fields = leaf_detail_fields(surface);
-    let detail = 0.36 * shape.z + 0.60 * fields.x + blade.x * fields.y * 1.48;
+    let modulation = leaf_modulation(shape.z, fields, blade.x);
     let age = (draws.x - 0.5) * (low_high.w - low_high.z);
-    var pigment = leaf_pigment(front, select(leaf_back, leaf, front), shape.z, age, detail);
+    var pigment = leaf_pigment(front, select(leaf_back, leaf, front), shape.z, age, modulation - 1.0);
     pigment = tree_flushed(pigment, coord, draws, edge.w, hidden);
     let rough = leaf_surface_variation(leaf_roughness(blade.y, shape.z, fields.x, surface.w, subpixel),
         1.0 - hidden, leaf_flush_seed(draws, draws), edge.w).x;
@@ -60,11 +61,9 @@ fn tree_leaf(front: bool, coord: vec2f, shape: vec4f, surface: vec4f, n: vec3f, 
         coat = leaf_cuticle(false, mirrors.x, rough, mirrors.y, blade.z, fields.y * (1.0 - subpixel));
     }
     let varied = leaf_blade_color(pigment, draws, low_high.xy, low_high.zw, 0.5, vec2f(0.0), edge.w, 0.0);
-    // A band too narrow to see is its share of the blade.
-    let inner = 1.0 - blade.w;
-    let margin = mix(leaf_margin_eval(surface.z, fwidth(surface.z), blade.w), 1.0 - inner * inner, smoothstep(0.5, 2.0, width));
-    let colour = clamp(varied * (1.0 + detail) + margin * edge.rgb, vec3f(0.0), vec3f(1.0));
-    let blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv);
+    let margin = mix(leaf_margin_eval(surface.z, fwidth(surface.z), blade.w), edge_share, smoothstep(0.5, 2.0, width));
+    let colour = clamp(varied * modulation + margin * edge.rgb, vec3f(0.0), vec3f(1.0));
+    let blur = leaf_pleat_blur(subpixel, nv);
     let normal = leaf_surface_normal(n, px, py, cx, cy, shape.xy, vec2f(0.0), select(-1.0, 1.0, front), blur);
     return mat4x4f(vec4f(colour, coat.y), vec4f(normal, coat.x), vec4f(coat.z), vec4f(0.0));
 }

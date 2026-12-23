@@ -612,3 +612,15 @@ fn relief_normal(n: vec3<f32>, world: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
     let perturbed = normalize(n - gradient * sign(det) / max(abs(det), 1e-10));
     return normalize(mix(n, perturbed, smoothstep(0.0, 0.6, facing)));
 }
+
+// How far the bark's pattern follows the limb's own twist and collars: ridged
+// bark does, fine bark does not.
+fn bark_flow(ridge: f32) -> f32 {
+    return smoothstep(0.012, 0.032, ridge);
+}
+
+// The share of the sun a furrow `recess` deep loses to its own walls, most
+// where the sun grazes the bark.
+fn bark_recess_loss(recess: f32, cosine: f32) -> f32 {
+    return min(1.0, recess * (2.1 - 1.45 * cosine));
+}

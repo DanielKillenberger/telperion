@@ -2,6 +2,7 @@
 //! close-up PBR shader math shared between WebGPU (`telperion-render`) and
 //! Unreal Engine 5 (`telperion-ffi` + `plugins/unreal/Telperion`).
 
+mod band;
 pub mod frame;
 pub mod inputs;
 pub mod outline;
@@ -61,6 +62,7 @@ pub mod hlsl;
 #[cfg(any(feature = "three", test))]
 pub mod three;
 
+pub use band::BandShares;
 pub use inputs::{BarkBakeInputs, LeafAnatomy, LeafBakeInputs, CANONICAL_EDGE};
 
 #[cfg(test)]

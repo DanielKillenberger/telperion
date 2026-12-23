@@ -709,6 +709,18 @@ fn leaf_detail_fields(surface: vec4f) -> vec2f {
     return (surface.xy - 128.0 / 255.0) / 0.49;
 }
 
+// What the relief, the fine veins and the mottle of a leaf do to its colour,
+// as a factor; `fields` is `leaf_detail_fields`.
+fn leaf_modulation(relief: f32, fields: vec2f, mottle: f32) -> f32 {
+    return 1.0 + 0.36 * relief + 0.60 * fields.x + mottle * fields.y * 1.48;
+}
+
+// Horizon-mask high-frequency atlas vein pleats at grazing view angles so
+// pleated facets do not flip across the grazing sky Fresnel rim.
+fn leaf_pleat_blur(subpixel: f32, nv: f32) -> f32 {
+    return 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv);
+}
+
 fn leaf_filter(width: f32, variance: f32) -> f32 {
     return smoothstep(0.06, 0.6, width * (1.0 + variance));
 }

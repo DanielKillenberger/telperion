@@ -37,8 +37,9 @@ try {
     [!(result.crown.mean > 5), `the crown's light changes the tree by ${result.crown.mean} of 255`],
     [!(result.merged.mean < 1), `the merged tree is ${result.merged.mean} of 255 off the tree it was merged from`],
     [!(result.close.mean > 1), `the bark's and the leaves' maps change the tree by ${result.close.mean} of 255`],
-    ...['far', 'step', 'bare'].map(view => [!result.colours[view].every((c, i) => Math.abs(c / result.colours.near[i] - 1) < 0.08),
-      `the tree's mean colour near and at the ${view} view: ${result.colours.near} and ${result.colours[view]}`]),
+    // The tree without maps is seen from as far as the one with them.
+    ...[['near', 'far', 0.08], ['near', 'step', 0.08], ['far', 'bare', 0.03]].map(([one, other, most]) => [!result.colours[other].every((c, i) => Math.abs(c / result.colours[one][i] - 1) < most),
+      `the tree's mean colour at the ${one} and the ${other} view: ${result.colours[one]} and ${result.colours[other]}`]),
     [!(result.pigments < 0.002), `a varied leaf or petal is ${result.pigments} off the family's own rule`],
   ].filter(([failed]) => failed).map(([, message]) => message);
   if (faults.length) throw Error(faults.join('\n'));

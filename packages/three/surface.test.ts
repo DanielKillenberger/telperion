@@ -32,6 +32,8 @@ it("bakes a species' bark and leaf whole, down to one texel, and refuses what it
     expect(new Set(a).size).toBeGreaterThan(8);
   }
   expect(() => engine.bake(maps.bark, 100)).toThrow("power of two");
+  expect(() => engine.bake(maps.bark, 512.5)).toThrow("not 512.5");
+  expect(() => engine.bake(maps.bark, 2 ** 32 + 512)).toThrow("not 4294967808");
   expect(() => engine.bake([1, 2, 3], 16)).toThrow("twelve inputs");
   engine.dispose();
 });

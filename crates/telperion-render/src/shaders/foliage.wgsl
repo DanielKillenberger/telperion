@@ -520,9 +520,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
     let nv_geom = saturate(abs(dot(geometric, eye)));
-    // Horizon-mask high-frequency atlas vein pleats at grazing view angles so
-    // pleated facets do not flip across the grazing sky Fresnel rim.
-    let atlas_blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv_geom);
+    let atlas_blur = leaf_pleat_blur(subpixel, nv_geom);
     let dpdx_m = dpdx(in.mesh_pos);
     let dpdy_m = dpdy(in.mesh_pos);
     let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
@@ -557,7 +555,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     );
     let margin = mix(leaf_margin(cut_field, u.margin.w), select(u.leaf_colour_detail.w, 0.0, flower), smoothstep(0.5, 2.0, width));
     let fields = leaf_detail_fields(surface);
-    let modulation = 1.0 + 0.36 * shape.z + 0.60 * fields.x + u.leaf_colour_detail.y * fields.y * 1.48;
+    let modulation = leaf_modulation(shape.z, fields, u.leaf_colour_detail.y);
     let seed_col = unit.seed_col;
     let seed_flush = leaf_flush_seed(seed_col, unit.seed_edge);
     let age = (seed_col.x - 0.5) * (u.leaf_variation.w - u.leaf_variation.z);

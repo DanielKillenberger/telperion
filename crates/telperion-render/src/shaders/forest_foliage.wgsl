@@ -455,7 +455,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let face = leaf_face(mat.leaf_front.rgb, mat.leaf_back.rgb, mat.leaf_dead, front, in.outward_withered.w);
     let subpixel = leaf_filter(width, surface.w);
     let nv_geom = saturate(abs(dot(geometric, eye)));
-    let atlas_blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv_geom);
+    let atlas_blur = leaf_pleat_blur(subpixel, nv_geom);
     let progress = max(in.flush_seed.w, 0.0);
     let young = max(-in.flush_seed.w, 0.0);
     let dry = smoothstep(0.42, 0.92, progress);
@@ -486,7 +486,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         atlas_blur,
     );
     let fields = leaf_detail_fields(surface);
-    let modulation = 1.0 + 0.36 * shape.z + 0.60 * fields.x + mat.leaf_colour_detail.x * fields.y * 1.48;
+    let modulation = leaf_modulation(shape.z, fields, mat.leaf_colour_detail.x);
     let seed_col = in.flush_seed.xy;
     let seed_flush = leaf_flush_seed(seed_col, in.edge_meta.xy);
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.fade_warmth.y;

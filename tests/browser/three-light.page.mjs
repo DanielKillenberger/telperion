@@ -6,12 +6,10 @@ import { OREGON_WHITE_OAK, TreeEngine } from 'telperion';
 import { buildThreeTree } from '../../packages/three/three.ts';
 import { hueShift } from '../../packages/three/colour.ts';
 import { LIGHT_GLSL } from '../../packages/three/light.generated.ts';
-import { lightTree } from '../../packages/three/light.ts';
-import { bare, dress } from '../../packages/three/surface.ts';
 
 /* The page half of three-light.mjs: one young oak under a scene's own sun,
  * sky, fog and shadows, drawn as it is built, with the crown's light off,
- * and merged into one mesh on one material. Again without shadows, under a
+ * and merged into one mesh on the material it is built with for that. Again without shadows, under a
  * lamp with a picture. Then its mean colour near and
  * far, whole and with a quarter of its leaves at twice their size, and the
  * colours of leaves and petals whose placement was varied. */
@@ -19,13 +17,13 @@ const SIDE = 384, ROUGHNESS = 0.8;
 const family = { ...structuredClone(OREGON_WHITE_OAK), age: 12 };
 
 /** Every part of `tree` in one mesh: each vertex placed, its colours
- * multiplied into one and its placement's shade copied to it, on one
- * material that reads both of `maps`. */
-export function merged(tree, maps) {
-  const parts = { position: [], normal: [], color: [], aShade: [], aAlong: [], aBark: [] };
+ * multiplied into one and its placement's shade copied to it, on the one
+ * material a tree built with `merged` has. */
+export function merged(tree) {
+  const parts = { position: [], normal: [], color: [], uv: [], aShade: [], aAlong: [], aBark: [] };
   const point = new Vector3(), tint = new Color(), own = new Color(), at = new Matrix4(), turn = new Matrix3();
   for (const mesh of tree.children) {
-    const { position, normal, color, aShade, aAlong, aBark } = mesh.geometry.attributes, index = mesh.geometry.index;
+    const { position, normal, color, uv, aShade, aAlong, aBark } = mesh.geometry.attributes, index = mesh.geometry.index;
     for (let i = 0; i < (mesh instanceof InstancedMesh ? mesh.count : 1); i++) {
       if (mesh instanceof InstancedMesh) { mesh.getMatrixAt(i, at); mesh.getColorAt(i, tint); } else { at.identity(); tint.set(1, 1, 1); }
       turn.getNormalMatrix(at);
@@ -33,7 +31,8 @@ export function merged(tree, maps) {
         const v = index.getX(k), s = mesh instanceof InstancedMesh ? i : v;
         parts.position.push(...point.fromBufferAttribute(position, v).applyMatrix4(at));
         parts.normal.push(...point.fromBufferAttribute(normal, v).applyMatrix3(turn).normalize());
-        parts.color.push(...(color ? own.fromBufferAttribute(color, v).multiply(tint) : tint));
+        parts.color.push(...own.fromBufferAttribute(color, v).multiply(tint));
+        parts.uv.push(uv.getX(v), uv.getY(v));
         parts.aShade.push(...[0, 1, 2, 3].map(k => 255 * aShade.getComponent(s, k)));
         parts.aAlong.push(aAlong?.getX(v) ?? 0, aAlong?.getY(v) ?? 0, aAlong?.itemSize > 2 ? aAlong.getZ(v) : 0);
         parts.aBark.push(...[0, 1, 2, 3].map(k => aBark ? aBark.array[4 * v + k] : 0));
@@ -41,12 +40,10 @@ export function merged(tree, maps) {
     }
   }
   const geometry = new BufferGeometry();
-  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['aAlong', 3]]) geometry.setAttribute(name, new BufferAttribute(new Float32Array(parts[name]), size));
+  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2], ['aAlong', 3]]) geometry.setAttribute(name, new BufferAttribute(new Float32Array(parts[name]), size));
   geometry.setAttribute('aShade', new BufferAttribute(Uint8Array.from(parts.aShade, Math.round), 4, true));
   geometry.setAttribute('aBark', new BufferAttribute(Uint16Array.from(parts.aBark), 4, true));
-  const material = new MeshStandardMaterial({ vertexColors: true, side: 2, roughness: ROUGHNESS });
-  lightTree(material, family, undefined, maps);
-  return new Mesh(geometry, material);
+  return new Mesh(geometry, tree.children[0].material);
 }
 
 /** `tree` on a dark ground, the sun behind it, under every kind of light. */
@@ -149,18 +146,16 @@ export async function run() {
     document.body.append(shown);
     return pixels;
   };
-  // Without the outline's mask every part takes the same material.
-  const output = (await TreeEngine.create()).build(family, { surface: true, foliage: true, mask: false });
+  const output = (await TreeEngine.create()).build(family, { surface: true, foliage: true });
   const built = options => {
     const tree = buildThreeTree(output, family, options);
     for (const mesh of tree.children) mesh.material.roughness = ROUGHNESS;
     return tree;
   };
-  const tree = built(), maps = { bark: bare(true), leaf: bare(false) };
-  const dressed = dress([{ surface: maps.bark, inputs: output.maps.bark, repeats: true }, { surface: maps.leaf, inputs: output.maps.leaf, repeats: false }], 512);
-  await Promise.all([tree.ready, dressed.ready]);
+  const tree = built(), one = built({ merged: true });
+  await Promise.all([tree.ready, one.ready]);
   const plain = built({ maps: false });
-  const frames = { empty: frame(new Mesh()), plain: frame(built({ crownLight: false })), lit: frame(tree), merged: frame(merged(tree, maps)), bare: frame(plain) };
+  const frames = { empty: frame(new Mesh()), plain: frame(built({ crownLight: false })), lit: frame(tree), merged: frame(merged(one)), bare: frame(plain) };
   /** The mean difference of two frames over the pixels the tree covers, of 255. */
   const apart = (a, b) => {
     let sum = 0, covered = 0;

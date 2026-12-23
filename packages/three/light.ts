@@ -17,7 +17,7 @@ import { vary } from "./colour";
 import { LIGHT_GLSL } from "./light.generated";
 import { lightNodes } from "./light.webgpu";
 import { BARK_DECLARED, BARK_FRAGMENT, BARK_VERTEX, BARK_VERTEX_DECLARED, barkRows, barkUniforms } from "./bark";
-import { BLADE_STEP, LEAF_DECLARED, LEAF_FRAGMENT, leafUniforms } from "./leaf";
+import { BLADE_STEP, type Blade, LEAF_DECLARED, LEAF_FRAGMENT, leafUniforms } from "./leaf";
 import type { Surface } from "./surface";
 
 /** What a point of a tree is, as the second byte of `aShade` holds it. */
@@ -161,7 +161,7 @@ const chunk = (name: string) => `#include <${name}>`;
  * `WebGLRenderer`, and under `WebGPURenderer` too where `tsl`, the three/tsl
  * module, is passed. With `maps` it draws the wood's bark and the leaves'
  * blades up close. What the material already does to its shader stays. */
-export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: typeof import("three/tsl"), { bark, leaf }: { bark?: Surface; leaf?: Surface } = {}): void {
+export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: typeof import("three/tsl"), { bark, leaf }: { bark?: Surface; leaf?: Blade } = {}): void {
   const rows = uniforms(family), skin = { ...bark && barkUniforms(bark, applied(family)), ...leaf && leafUniforms(leaf) };
   if (tsl) lightNodes(material, rows, tsl, { bark: bark && { ...bark, rows: barkRows(applied(family)) }, leaf });
   const prior = material.onBeforeCompile.bind(material), key = `${material.customProgramCacheKey()}:crown${bark ? ":bark" : ""}${leaf ? ":leaf" : ""}`;

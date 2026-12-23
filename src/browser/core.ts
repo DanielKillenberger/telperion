@@ -45,6 +45,9 @@ export interface FoliageAnatomy {
  * vertex of the leaf mesh. Clamp to the edges, let the device make the mip
  * levels, and drop every fragment whose alpha is below one half. */
 export interface LeafMask { edge: number; texels: Uint8Array; uv: Float32Array }
+/** What `bakeMaps` draws a bark's maps from and a leaf's, null without
+ * foliage; and the share of a leaf its coloured margin covers. */
+export interface MapInputs { bark: number[]; leaf: number[] | null; margin: number }
 export interface Diagnostics {
   biologicalUnits: number | null; foliageAnatomy: FoliageAnatomy | null;
   nodes: number; crossover: number; capped: boolean; levelCapped: boolean;
@@ -61,7 +64,7 @@ export interface Diagnostics {
   surfaceAlong: number;
   /** The box every packed leaf position is quantised against. */
   /** What the bark's and the leaf's maps are baked from (`TreeOutput.maps`). */
-  maps: { bark: number[]; leaf: number[] | null };
+  maps: MapInputs;
   foliageReference: LeafReference | null;
   /** The box every packed floret position is quantised against; null where
    * the tree grew no flowers. */
@@ -124,7 +127,7 @@ export interface TreeOutput {
   motion?: TreeMotion;
   /** What `bakeMaps` draws the bark's maps from, and the leaf's where foliage
    * was asked for: the same for every specimen of a species at any age. */
-  maps: { bark: number[]; leaf: number[] | null };
+  maps: MapInputs;
   diagnostics: Diagnostics;
 }
 // An address the core returns is an i32: one past 2 GiB of its memory
@@ -204,6 +207,8 @@ export class TreeEngine {
    * at 512. `bakeMaps` runs it in a worker. */
   bake(inputs: readonly number[], edge: number): BakedMaps {
     try {
+      // Wasm would take a fraction or an oversized number as another size.
+      if (edge >>> 0 !== edge) throw Error(`A map's edge is a power of two from 4, not ${edge}`);
       const e = this.e, packed = new Uint8Array(Float32Array.from(inputs).buffer);
       this.check(e.request_alloc(packed.length));
       new Uint8Array(e.memory.buffer, e.request_ptr() >>> 0, packed.length).set(packed);

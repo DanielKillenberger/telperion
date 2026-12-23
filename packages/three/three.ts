@@ -143,9 +143,10 @@ export interface ThreeTreeOptions {
    * they are drawn. `false` leaves the tree its plain colours, as
    * `crownLight: false` does and as a tree built where no worker runs. */
   maps?: number | false;
-  /** `true` lets every material draw bark and leaves alike, for a game that
-   * merges the tree into one mesh on one of them. It costs the leaves a
-   * longer shader, so it is off unless said. */
+  /** `true` draws every part with one material, for a game that merges the
+   * tree into one mesh on it, and gives every part a `color` and, where the
+   * leaf has an outline, a `uv`. It costs the leaves a longer shader, so it is
+   * off unless said. */
   merged?: boolean;
 }
 
@@ -169,30 +170,33 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     return made;
   };
   const shadow = () => ({ customDepthMaterial: own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking })), customDistanceMaterial: own(new MeshDistanceMaterial()) });
-  const bakings: Baking[] = [], baked = crownLight && maps && typeof Worker !== "undefined";
+  const bakings: Baking[] = [], baked = crownLight && maps !== false && typeof Worker !== "undefined";
   const surface = (inputs: readonly number[] | null, repeats: boolean) => {
     if (!baked || !inputs) return;
     const made = bare(repeats);
     bakings.push({ surface: made, inputs, repeats });
     return made;
   };
-  const bark = output.surface && surface(output.maps.bark, true), blade = output.foliage && surface(output.maps.leaf, false);
+  const bark = output.surface && surface(output.maps.bark, true), veins = output.foliage && surface(output.maps.leaf, false);
+  const blade = veins && { ...veins, margin: output.maps.margin };
   const material = (parameters: MeshStandardMaterialParameters, maps: Parameters<typeof lightTree>[3]) => {
     const made = own(new MeshStandardMaterial(parameters));
-    if (crownLight) lightTree(made, family, tsl, merged ? { bark, leaf: blade } : maps);
+    if (crownLight) lightTree(made, family, tsl, maps);
     return made;
   };
+  const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss }, mask = output.foliage?.mask;
+  const cut = mask && { map: outline(mask, output.foliage!.positions.length / 3), alphaTest: 0.5 };
+  if (cut) materials.push(cut.map);
+  const whole = merged ? material({ ...leaf, ...cut, vertexColors: true }, { bark, leaf: blade }) : undefined;
   if (output.surface) {
-    const skin = material({ vertexColors: true, roughness: m.barkRoughness }, { bark });
+    const skin = whole ?? material({ vertexColors: true, roughness: m.barkRoughness }, { bark });
     output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, skin, m)));
   }
-  const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss };
   if (output.foliage) {
-    const { positions, coords, indices, leaves, reference, mask } = output.foliage;
-    const cut = mask && { map: outline(mask, positions.length / 3), alphaTest: 0.5 };
-    if (cut) materials.push(cut.map);
+    const { positions, coords, indices, leaves, reference } = output.foliage;
+    placed("leaves", coords, positions);
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "leafFront"), variation);
-    parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }, { leaf: blade }), colours));
+    parts.push(placements("foliage", positions, indices, leaves, reference, whole ?? material({ ...leaf, ...cut }, { leaf: blade }), colours));
     shaded(parts.at(-1)!, KIND.leaf, leaves, output.foliage.skyVisibility);
     parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(bladed(coords, indices), 3));
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
@@ -200,9 +204,9 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
   }
   if (output.organ) {
     const { positions, indices, leaves, reference, coords } = output.organ;
-    if (coords.length * 3 !== positions.length * 2) throw Error(`The flowers' mesh is malformed: ${coords.length} coordinates for ${positions.length} position floats`);
+    placed("flowers", coords, positions);
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "bloomFront"), variation);
-    parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf }, {}), colours));
+    parts.push(placements("flowers", positions, indices, leaves, reference, (!output.organ.development && whole) || material({ ...leaf }, {}), colours));
     shaded(parts.at(-1)!, KIND.flower, leaves, output.organ.skyVisibility);
     parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(coords, 2));
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
@@ -211,14 +215,15 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     if (output.surface) output.surface.chunks.forEach((chunk, k) => ride(parts[k], chunk.limbIds, chunk.positions.length / 3, BufferAttribute));
     // Three.js hands a shadow material the map of the mesh it draws:
     // the cut leaves take a pair of their own, so no frame recompiles a shared one.
-    const whole = shadow();
-    for (const part of parts) shadowed(part, (part.material as MeshStandardMaterial).alphaTest ? shadow() : whole);
+    const uncut = shadow();
+    for (const part of parts) shadowed(part, (part.material as MeshStandardMaterial).alphaTest ? shadow() : uncut);
   }
   if (output.organ?.development) {
     const flowers = parts.at(-1)! as InstancedMesh;
     shadowed(flowers, shadow());
     develop(flowers, output.organ, m, tsl);
   }
+  if (merged) for (const { geometry } of parts) alike(geometry, mask);
   const dressed = dress(bakings, maps || 0);
   materials.push(dressed);
   return new TelperionThreeTree(parts, materials, moving, dressed.ready);
@@ -230,6 +235,24 @@ function outline({ edge, texels, uv }: LeafMask, vertices: number): DataTexture 
   return Object.assign(new DataTexture(texels, edge, edge), {
     magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true,
   });
+}
+
+/** Gives a part what one material reads of every part of a merged tree: a
+ * colour, white where its placements hold it, and a place on the leaf's
+ * outline, inside the leaf where the part has none. */
+function alike(geometry: BufferGeometry, mask: LeafMask | null | undefined): void {
+  const { count } = geometry.getAttribute("position");
+  if (!geometry.hasAttribute("color")) geometry.setAttribute("color", new BufferAttribute(new Uint16Array(3 * count).fill(65535), 3, true));
+  if (!mask || geometry.hasAttribute("uv")) return;
+  let inside = 3;
+  for (let i = 3; i < mask.texels.length; i += 4) if (mask.texels[i] > mask.texels[inside]) inside = i;
+  const at = inside >> 2, uv = [(at % mask.edge + 0.5) / mask.edge, (Math.floor(at / mask.edge) + 0.5) / mask.edge];
+  geometry.setAttribute("uv", new BufferAttribute(Float32Array.from({ length: 2 * count }, (_, i) => uv[i % 2]), 2));
+}
+
+/** One place on its blade for every vertex of a mesh. */
+function placed(name: string, coords: Float32Array, positions: Float32Array): void {
+  if (coords.length * 3 !== positions.length * 2) throw Error(`The ${name}' mesh is malformed: ${coords.length} coordinates for ${positions.length} position floats`);
 }
 
 /** Three.js draws a shadow with its own depth materials, which know no

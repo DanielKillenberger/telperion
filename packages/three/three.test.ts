@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Box3, InstancedMesh, Mesh, Scene, type BufferGeometry, type Material, type MeshStandardMaterial } from "three";
+import { Box3, DoubleSide, InstancedMesh, Mesh, Scene, type BufferGeometry, type Material, type MeshStandardMaterial } from "three";
 import { LEAF_WORDS, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds, type Family, type TreeOutput, type TreePreset } from "telperion";
 import { vary, woodColours } from "./colour";
 import { bladed } from "./leaf";
@@ -169,13 +169,13 @@ describe("buildThreeTree refuses what it cannot draw", () => {
     barkAges: new Uint8Array(6),
     barkChart: new Uint16Array(12),
   });
-  const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, maps: { bark: [], leaf: null }, diagnostics: {} as TreeOutput["diagnostics"] });
+  const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, maps: { bark: [], leaf: null, margin: 0 }, diagnostics: {} as TreeOutput["diagnostics"] });
   const leaves = (reference: { min: [number, number, number]; extent: [number, number, number] } | null): TreeOutput => ({
     foliage: {
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), coords: new Float32Array(6), indices: new Uint32Array([0, 1, 2]),
       leaves: new Uint32Array(LEAF_WORDS * 2), reference, mask: null, anatomy: null, bounds: null, skyVisibility: new Uint8Array(2),
     },
-    maps: { bark: [], leaf: null },
+    maps: { bark: [], leaf: null, margin: 0 },
     diagnostics: {} as TreeOutput["diagnostics"],
   });
 
@@ -239,6 +239,26 @@ describe("buildThreeTree refuses what it cannot draw", () => {
     expect(() => buildThreeTree(wood({ ...chunk(), positions: new Float32Array(8), normals: new Int16Array(6) }), family)).toThrow("Wood chunk 0 is malformed");
     expect(() => buildThreeTree(wood({ ...chunk(), indices: new Uint16Array([0, 1, 3]) }), family)).toThrow("index 3 is past its 3 vertices");
     expect(() => buildThreeTree(wood({ ...chunk(), indices: new Uint16Array([0, 1]) }), family)).toThrow("not whole triangles");
+  });
+
+  it("draws every part of a tree meant to be merged with one material that finds what it reads on each", () => {
+    const foliage = leaves({ min: [0, 0, 0], extent: [1, 1, 1] }).foliage!;
+    foliage.mask = { edge: 2, texels: new Uint8Array(16), uv: new Float32Array([0, 0, 1, 0, 0, 1]) };
+    foliage.mask.texels[11] = 255;
+    const tree = buildThreeTree({ ...wood(), foliage }, family, { merged: true }), [bark, leaf] = tree.children as Mesh[];
+    expect(bark.material).toBe(leaf.material);
+    expect(bark.material).toMatchObject({ side: DoubleSide, vertexColors: true, alphaTest: 0.5 });
+    // The wood stands on the outline's one opaque texel, so it is never cut.
+    expect([...bark.geometry.getAttribute("uv").array]).toEqual([0.25, 0.75, 0.25, 0.75, 0.25, 0.75]);
+    expect(leaf.geometry.getAttribute("uv").array).toBe(foliage.mask.uv);
+    expect([...leaf.geometry.getAttribute("color").array]).toEqual(Array(9).fill(65535));
+    tree.dispose();
+  });
+
+  it("names leaves whose places on the blade are of another mesh", () => {
+    const output = leaves({ min: [0, 0, 0], extent: [1, 1, 1] });
+    output.foliage!.coords = new Float32Array(4);
+    expect(() => buildThreeTree(output, family)).toThrow("The leaves' mesh is malformed: 4 coordinates for 9 position floats");
   });
 
   it("names leaves with no reference box", () => {
