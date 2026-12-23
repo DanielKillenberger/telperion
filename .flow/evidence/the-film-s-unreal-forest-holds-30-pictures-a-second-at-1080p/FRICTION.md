@@ -58,3 +58,11 @@ script ends a run after 10 minutes, and the lock stays with it.
 
 I reran five failed picture tests on the card without a time limit, and `concurrent_request` never ends
 on driver 620.85.02. Every card job of mine has a limit of 10 minutes now.
+
+## 2026-12-23 15:20, my checks held 8 to 12 GB while they waited for the card
+
+`ue-visual-qa.sh` compiles first and asks for the card afterwards, inside the memory it was given. Twice it
+stood there for 6 minutes while five other jobs waited for that memory. My runs now ask for both together
+(`telperion-heavy N --card`), which puts about two minutes of compiling into the turn on the card.
+
+What would remove it: compile in one job and check in the next, so neither waits with the other's share.
