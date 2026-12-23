@@ -248,7 +248,10 @@ function scene(host: Host, args: Record<string, unknown>) {
 }
 
 /** The entry this draft makes, as the Add to library form fills it. */
-const entry = (host: Host, draft: Draft) => fields(draft, citationsOf(host), origin(host.tools.params(), null, host.link()));
+const entry = (host: Host, draft: Draft) => {
+  const rows = citationsOf(host);
+  return fields(draft, rows, origin(host.tools.params(), null, host.link(), rows));
+};
 
 const NAMES = ["common_name", "scientific_name", "tags", "author", "licence"];
 

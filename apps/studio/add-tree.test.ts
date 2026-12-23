@@ -56,6 +56,9 @@ describe("adding a tree", () => {
     expect(origin(beech, null, "")).toEqual({ scientific_name: "Fagus sylvatica", tags: ["european-beech"], notes: "Started from European beech.", sources: [] });
     expect(origin(presetToParams(presetById("telperion")), null, "").scientific_name).toBe("");
     expect(origin(beech, ["Silver birch", "Scots pine"], "").notes).toBe("Blended from Silver birch, Scots pine.");
+    // A blend taken into the editor stands on its first tree, and is not that tree.
+    expect(origin(beech, null, "", { "/age": "Blended from European beech 0% & Norway spruce 100%" }))
+      .toEqual({ scientific_name: "", tags: ["blend"], notes: "Blended from European beech 0% & Norway spruce 100%.", sources: [] });
     const { notes, sources } = origin({ ...beech, library }, null, link);
     expect(provenance({ notes, sources, citations: {} })).toMatchObject({ notes: "Started from Copper oak by Alba (CC0 1.0).", sources: [link] });
   });

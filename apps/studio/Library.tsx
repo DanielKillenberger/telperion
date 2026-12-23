@@ -267,7 +267,7 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
   }, [given.published, mode, open]);
 
   // The draft is the fitted tree's; a blend has its own name and no research yet.
-  const known = blend ? fields({ ...EMPTY, ...maker() }, {}, origin(params, blend, link)) : fields(given, citations, origin(params, null, link));
+  const known = blend ? fields({ ...EMPTY, ...maker() }, {}, origin(params, blend, link)) : fields(given, citations, origin(params, null, link, citations));
   const title = mode === "add" ? "Add your tree to the library" : "Community Library";
   return <dialog className={mode === "browse" ? "library wide" : "library"} ref={dialog} aria-label={title}
     onCancel={event => { if (locked) event.preventDefault(); }} onClose={close}>

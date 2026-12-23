@@ -132,7 +132,20 @@ async function walk(kind) {
     await dialog.getByText(/This blend is all .+ so far/).waitFor();
     assert.equal(await dialog.locator("form").count(), 0);
     await click("Close");
-    await page.locator(".tabs").getByRole("button", { name: "Sculpt", exact: true }).click();
+    // Taken into the editor it is named by its blend, not by the tree it is counted from.
+    await click("Snap to B");
+    await click("Edit in Studio →");
+    await stands(page);
+    await click("Add to library");
+    await dialog.getByText("More about this tree").click();
+    assert.equal(await field("Scientific name").inputValue(), "");
+    assert.match(await field("Notes").inputValue(), /^Blended from .+100%/);
+    await click("Close");
+    await page.goto(url.href);
+    await stands(page);
+    await click("Add to library");
+    await reshape();
+    await page.waitForTimeout(600);
     await stands(page);
   }
 
