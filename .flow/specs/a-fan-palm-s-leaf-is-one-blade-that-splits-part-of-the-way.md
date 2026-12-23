@@ -35,6 +35,9 @@ Who asked: the owner wants 200 audited species in 1.0 (23 Dec 2026). The quality
 - 23 Dec 2026, host: built before 1.0, because one missing parameter stops every fan palm of the 200.
 - The builder sends the host a one-page design (law, geometry, levels) before writing code, as AGENTS.md asks for a rule's design.
 
-## Open Questions
-
-- Whether the pleats (folds along the segments) already come from the leaf form's own fold, or need the same parameter to carry them.
+- 23 Dec 2026, host, on that page: one placement a frond above a join of 0, if light and leaf area do not notice and no two fronds hang alike; one uniform share along the leaf, no second parameter; the name `leafletJoin`.
+- The pleats come from the leaf's own form: a seam rises over the ribs as far as the segment's own section (`cup`, `sectionRoundness`) lifts its margins, so no second parameter carries them. A segment wider than its room folds deeper instead of overlapping.
+- Known simplification: a frond made while the crown establishes is the mature blade drawn smaller, with all its segments.
+- Known simplification: the elements of a tree carry no variants, so every frond of a tree shares one pattern of fingers and differs by its size, roll and bend. A second pattern would cost one more element mesh with its levels (about 2,700 triangles at the finest for a Washingtonia) and an element index on every placement in every renderer.
+- The join is dormant on cards, in mixed crowns and where `pinnaContinuation` divides the leaflets. The margin's teeth and lobes fade out between 0 and 0.1.
+- A sheet with several tips is drawn rigid by the leaf shader's own bend, whose one axis cannot fit it. The rule reads the mesh (`telperion-materials`, `frame.rs`) and names no species.
