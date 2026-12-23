@@ -4,11 +4,11 @@
 
 | outcome | species | of these repaired and judged again |
 |---|---:|---:|
-| publish | 11 | 0 |
-| fix | 15 | 0 |
+| publish | 16 | 0 |
+| fix | 21 | 0 |
 | fix the card | 1 | 0 |
-| ask the owner | 9 | 0 |
-| not judged | 154 | 0 |
+| ask the owner | 15 | 0 |
+| not judged | 137 | 0 |
 | all | 190 | 0 |
 
 30 of them stand on the owner's page. Their outcome is in the counts but not in the table until he has answered.
@@ -172,36 +172,36 @@
 | 164 | English yew | not judged |  |  |
 | 165 | Western hemlock | not judged |  |  |
 | 166 | Wollemi pine | not judged |  |  |
-| 167 | New Zealand kauri | not judged |  |  |
+| 167 | New Zealand kauri | ask the owner | b1 | the second judge finds nothing serious; Astra: Sparse pointed crowns retain narrow conical tiers instead of developing rounded spreading tops |
 | 169 | Canary Island date palm | not judged |  |  |
 | 170 | Coconut palm | sealed |  |  |
 | 171 | Cuban royal palm | not judged |  |  |
 | 172 | California fan palm | sealed |  |  |
-| 173 | Mexican fan palm | not judged |  |  |
-| 174 | Chinese windmill palm | not judged |  |  |
+| 173 | Mexican fan palm | fix | b1 | Astra: Separate narrow straps instead of broad, pleated fan leaves; Opus: crown of separate strap blades like a Cordyline, should be large stalked fan leaves; Opus: card shows a green pompom on a pole, no fan leaves readable |
+| 174 | Chinese windmill palm | fix | b1 | Astra: Sparse projecting stubs replace the characteristic shaggy brown fibre covering; Astra: Separate strap-like blades lack the joined bases of deeply divided palm fans; Opus: lowest leaves bright pink and orange, dying fans should be yellow to straw-brown |
 | 175 | Bismarck palm | sealed |  |  |
-| 176 | Queen palm | not judged |  |  |
+| 176 | Queen palm | publish | b1 |  |
 | 177 | Mediterranean dwarf fan palm | not judged |  |  |
 | 178 | Traveller's palm | not judged |  |  |
-| 179 | Tahitian screwpine | not judged |  |  |
+| 179 | Tahitian screwpine | fix | b1 | Astra: Card omits the conspicuous stilt roots beneath the branching trunk; Astra: Specimen three has one sparse juvenile tuft instead of a mature branched crown; Opus: specimen 3 is a 3.2 m unbranched single tuft, should be branched at 35 years |
 | 180 | Indian banyan | not judged |  |  |
-| 181 | Sacred bo fig | not judged |  |  |
-| 182 | Kapok tree | not judged |  |  |
-| 183 | Silk floss tree | not judged |  |  |
-| 184 | Monkeypod / rain tree | not judged |  |  |
-| 185 | Teak | not judged |  |  |
-| 186 | Big-leaf mahogany | not judged |  |  |
+| 181 | Sacred bo fig | ask the owner | b1 | the second judge finds nothing serious; Astra: Broad blades end in short triangular points instead of long slender drip tips |
+| 182 | Kapok tree | fix | b1 | Astra: Thin ascending limbs form steep tiers instead of stout nearly horizontal spreading branches; Opus: leaflets fused into a lobed maple-like blade, should be separate stalked leaflets; Opus: card shows smooth pole trunk without any buttresses |
+| 183 | Silk floss tree | fix | b1 | Astra: Thick green trunk lacks the characteristic prominent conical spines; Opus: trunk has no spines at all, should be studded with stout conical spines |
+| 184 | Monkeypod / rain tree | publish | b1 | Astra: Leaflets look unusually narrow and uniform for rain tree’s asymmetrical oblong leaflets |
+| 185 | Teak | fix | b1 | Astra: Dense networks of bare fine twigs dominate where stout leafy shoots should prevail; Opus: leaves about 19 cm, should be very large, 30 cm or more; Opus: crown a mass of fine bare twigs, teak has few stout shoots |
+| 186 | Big-leaf mahogany | ask the owner | b1 | the second judge finds nothing serious; Astra: Pointed crowns with spindly lateral branches should have substantial spreading limbs and rounded tops |
 | 187 | Mango | sealed |  |  |
 | 188 | Breadfruit | sealed |  |  |
-| 189 | Tamarind | not judged |  |  |
-| 190 | Neem | not judged |  |  |
+| 189 | Tamarind | publish | b1 |  |
+| 190 | Neem | ask the owner | b1 | the second judge finds nothing serious; Astra: Smooth-edged leaflets lack neem’s conspicuous asymmetric serrations |
 | 191 | Rainbow eucalyptus | sealed |  |  |
 | 192 | River red gum | not judged |  |  |
 | 193 | Tasmanian blue gum | not judged |  |  |
 | 194 | Red mangrove | not judged |  |  |
-| 195 | Cacao | not judged |  |  |
-| 196 | Pará rubber tree | not judged |  |  |
-| 197 | Camphor laurel | not judged |  |  |
+| 195 | Cacao | ask the owner | b1 | the second judge finds nothing serious; Astra: Numerous mature pods hang from slender outer twigs instead of older supporting wood |
+| 196 | Pará rubber tree | publish | b1 |  |
+| 197 | Camphor laurel | publish | b1 | Astra: Leaves show ordinary pinnate venation instead of three conspicuous veins from near the base |
 | 198 | Japanese persimmon | not judged |  |  |
 | 199 | Common fig | not judged |  |  |
-| 200 | Pomegranate | not judged |  |  |
+| 200 | Pomegranate | ask the owner | b1 | the second judge finds nothing serious; Astra: Flat smooth pink and orange flowers should have crinkled petals and prominent tubular calyces; Astra: Typical blades measure only 1.4–1.5 cm instead of at least 2.5 cm |

@@ -8,7 +8,7 @@ one its sources give; an end of a range that no quote supports is dropped first.
 import json, os, re, statistics, sys
 from urllib.parse import urlparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from refs import supported
+from refs import least, supported
 
 RARE = re.compile(r"record|maximum|rare|exception|old-growth|largest|ancient|upper", re.I)
 
@@ -20,6 +20,8 @@ def ranges(pack):
         if f.get("quote_found") is False:
             continue
         low, high = (f.get(k) if f.get(k) and supported(f[k], f["quote"]) else None for k in ("low", "high"))
+        if least(f):
+            low, high = high or low, None
         rare = bool(RARE.search(f.get("context", "")))
         a = out.setdefault(f["what"], [[], [], [], set()])
         if low or high:

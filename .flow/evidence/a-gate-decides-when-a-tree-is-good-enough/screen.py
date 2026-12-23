@@ -10,6 +10,8 @@ Options of the last three: --species 1,2,3 judges only these; --controls <contro
 answer is known, three faulty and two shipped presets, a different five for each run (R11). They carry neutral
 names like all others. The list says what became of them and leaves them out of the counts.
 
+--no-card judges the trees without their library card, while the card painter is being mended.
+
 Outcomes: publish; fix (both refuse, with what is wrong); ask the owner (one doubts, or the two differ);
 fix the card (only the card misleads); not judged (no picture, or a judge did not open them).
 """
@@ -34,7 +36,8 @@ if step == "facts":
     sys.exit()
 
 drawn, run = sys.argv[3:5]
-there = lambda e: os.path.exists(pack(e)) and all(os.path.exists(f"{drawn}/{e['item']}/{f}") for f in ("whole.jpg", "close.jpg", "card.jpg", "numbers.json"))
+ARM = "nocard" if "--no-card" in sys.argv else "nophotos"
+there = lambda e: os.path.exists(pack(e)) and all(os.path.exists(f"{drawn}/{e['item']}/{f}") for f in ("whole.jpg", "close.jpg", "numbers.json") + (() if "--no-card" in sys.argv else ("card.jpg",)))
 ready = [e for e in plan if there(e)]
 controls = []
 if opt("--controls"):
@@ -65,16 +68,16 @@ def bundle(arm, judge, wanted, lines):
 
 if step == "first":
     print("left out, no picture or no facts:", ", ".join(e["item"] for e in plan if e not in ready) or "none")
-    bundle("nophotos", "astra", set(counted), "lines-1.txt")
+    bundle(ARM, "astra", set(counted), "lines-1.txt")
     sys.exit()
 
-first = score.read(run, "nophotos", "astra")
+first = score.read(run, ARM, "astra")
 refused = {i for i in counted if rules.verdict(counted[i]) == "REFUSE" or first[i]["coded"] == "REFUSE"}
 if step == "second":
-    bundle("nophotos-again", "opus", refused, "lines-2.txt")
+    bundle(ARM + "-again", "opus", refused, "lines-2.txt")
     sys.exit()
 
-second = score.read(run, "nophotos-again", "opus")
+second = score.read(run, ARM + "-again", "opus")
 WORD = {"PASS": "publish", "DOUBT": "ask the owner", "CARD": "fix the card", "REFUSE": "fix"}
 for k in controls:
     i = k["item"]
@@ -94,7 +97,7 @@ for e in plan:
         reasons.insert(0, "the second judge finds nothing serious")
     if e["species"] in STOPS:
         reasons.insert(0, "stops the browser today, judged from the stills")
-    rows.append(e | {"outcome": WORD[out], "reasons": reasons, "pictures": [f"{drawn}/{i}/{p}.jpg" for p in ("whole", "close", "card")]})
+    rows.append(e | {"outcome": WORD[out], "reasons": reasons, "pictures": [f"{drawn}/{i}/{p}.jpg" for p in ("whole", "close", "card") if p != "card" or ARM == "nophotos"]})
 for r in rows:
     r.pop("families"), r.pop("seeds")
 json.dump(rows, open(run + "/list.json", "w"), indent=1)

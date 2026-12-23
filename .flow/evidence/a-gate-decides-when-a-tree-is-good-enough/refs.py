@@ -170,6 +170,18 @@ def supported(value, quote):
     return any(abs(float(n) * UNIT[unit] - value) <= .06 * value + 1e-6 for text, unit in MEASURE.findall(q) for n in re.findall(NUMBER, text))
 
 
+UNITS = "|".join(sorted(map(re.escape, UNIT), key=len, reverse=True))
+LEAST = re.compile(rf"(?<!less )(?<!no more )(?<!rarely )(?<!seldom )(?:than|over|above|exceed(?:s|ing)?)\s*({NUMBER})\s*({UNITS}|[\u2019\u2032])|({NUMBER})\s*({UNITS})?s?\.?\s*(?:\([^)]*\)\s*)?(?:or more|\+)")
+
+
+def least(f):
+    """Whether a size with one value is only a lower bound in its own quote: "wider than 8 metres", "15 m or more"."""
+    if not f.get("high") or f.get("low") not in (None, f["high"]):
+        return False
+    said = LEAST.findall(re.sub(r"(\d),(\d{3})\b", r"\1\2", f["quote"].lower()))
+    return any(abs(float(a or c) * UNIT.get(b or d or "ft", .3048) - f["high"]) <= .06 * f["high"] for a, b, c, d in said)
+
+
 def check(d):
     pack = json.load(open(d + "/pack.json"))
     good = bad = 0
