@@ -88,8 +88,8 @@ Follow `docs/evidence-retention.md` when collecting or staging evidence. Keep fi
 
 The host conducts and Opus builds (owner, 9 Nov 2026: "you orchestrate the goal build and have opus do the build work. They should escalate to you for questions."). The host session writes specs, freezes protocols, makes every design judgment and reads every result; a dispatched Opus worker writes the code, runs the measurements and drafts the result, and stops and asks the host at any question about how the system should work ("Dispatch and escalation"). The host keeps push, review dispatch, spec state and the goal log.
 
-The host judges per dispatch which model the work needs and logs the choice with its reason (owner, 11 Nov 2026: "judge where we need fable intelligence"). Fable takes anything whose error sends the build the wrong way: a rule's design, its arithmetic on paper, a source read against its text, a phase's survey, every verdict and every spec. Opus builds to a design the host has written. Sonnet or Haiku take mechanical work with a checkable result. Work that comes back wrong twice on a task moves up a tier.
+The host judges per dispatch which model the work needs and logs the choice with its reason (owner, 11 Nov 2026: "judge where we need fable intelligence"). Opus 5.6 takes anything whose error sends the build the wrong way: a rule's design, its arithmetic on paper, a source read against its text, a phase's survey, every verdict and every spec. That work was Fable's until the owner moved it (owner, 23 Dec 2026: "that repo rule is outdated just do with opus"). Opus builds to a design the host has written. Sonnet or Haiku take mechanical work with a checkable result. Work that comes back wrong twice on a task moves up a tier.
 
 implementer: opus
-thinking scout: fable
+thinking scout: opus
 fast scout: haiku

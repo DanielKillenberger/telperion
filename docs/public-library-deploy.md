@@ -132,6 +132,6 @@ After a generator change run the checker on a full JSON export (array of D1 rows
 
 ```sh
 npm run build
-node scripts/library-check.mjs https://telperion.pages.dev/api/trees
+node scripts/library-check.mjs https://telperion.killenberger.com/api/trees
 node scripts/library-check.mjs trees.json
 ```
