@@ -160,7 +160,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
     bool bUseStaticMeshWood = true;
 
-    /** Generate automatic multi-LOD wood meshes (LOD0 full, LOD1 branches >= 8 mm, LOD2 boughs >= 22 mm). */
+    /** Draw far wood with fewer sides and rings. Every level keeps each twig that carries a leaf. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
     bool bEnableMultiLodWood = true;
 
@@ -419,6 +419,8 @@ private:
     int32 GrowthBarkIndex = INDEX_NONE;
     void RebuildLimbCapsules();
     void ApplySeasonalMaterialState();
+    /** Leaves farther than this many centimetres stand still and at their built size; 0 moves all of them. */
+    int32 LeafMotionDistance() const;
     void ApplyWpoDistanceSettings();
 
     void UpdateBodyMotion(float DeltaTime);
