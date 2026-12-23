@@ -174,9 +174,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
     bool bEvaluateWpoInRayTracing = false;
 
-    /** Screen-space pixel error budget at 1080p used to map Element::levels deviation_m to ISM LOD ScreenSize. */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0.25", ClampMax = "8.0"))
-    float FoliageLodPixelError = 4.8f;
+    /** How many pixels at 1080p a coarser level of a broad leaf may bend off its finest one. Needles, scales and
+     *  flowers keep to a pixel or two of their own, however high this is. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0.25", ClampMax = "16.0"))
+    float FoliageLodPixelError = 9.6f;
 
     /** Merge the coarse canopy into StaticMesh BLASes for Hardware Ray Tracing when HWRT is active: one for an
      *  evergreen, at most eight for a tree that sheds, instead of 10k-30k individual leaf TLAS instances. */

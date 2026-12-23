@@ -24,8 +24,9 @@ pub(crate) struct WoodLevel {
     pub wood: OwnedWoodBuffers,
 }
 
-/// The levels of `curve`, each only where it can be cut to its error and saves a
-/// seventh of the one before it, the first against `finest_indices`.
+/// The levels of `curve`, each only where it can be cut to its error and draws at
+/// most three fifths of the one before it, the first against `finest_indices`:
+/// an engine holds every level in memory, so one that saves little costs more.
 pub(crate) fn cut_wood_levels(
     curve: &Curve,
     finest_indices: usize,
@@ -43,7 +44,7 @@ pub(crate) fn cut_wood_levels(
             Err(Error::InvalidInput(_)) => continue,
             Err(e) => return Err((TelperionStatus::ErrInternal, format!("wood level: {e}"))),
         };
-        if cut.mesh.indices.is_empty() || cut.mesh.indices.len() * 100 >= finer * 85 {
+        if cut.mesh.indices.is_empty() || cut.mesh.indices.len() * 5 > finer * 3 {
             continue;
         }
         finer = cut.mesh.indices.len();

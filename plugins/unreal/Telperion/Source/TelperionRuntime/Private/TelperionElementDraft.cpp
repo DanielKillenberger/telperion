@@ -30,10 +30,14 @@ namespace
             : HashCombine64(Seed, 0u);
     }
 
+    /**
+     * How many pixels a level may stand off the finest. A masked blade keeps its outline in every level and is off
+     * in its bend alone. A needle, a scale or a petal has its outline in the vertices, where a pixel is seen.
+     */
     float PixelBudget(const FTelperionElementSource& Source)
     {
-        const float Error = FMath::Clamp(Source.LodPixelError, 0.25f, 8.0f);
-        return Source.Frames ? Error : FMath::Min(Error, 1.25f);
+        const float Error = FMath::Clamp(Source.LodPixelError, 0.25f, 16.0f);
+        return Source.bMasked() ? Error : FMath::Min(Error, Source.Frames ? 1.0f : 2.5f);
     }
 
     /** The element's vertices in Unreal's axes, shared by all its levels. */
@@ -425,9 +429,9 @@ FTelperionMeshDraft DraftRachis(
     const float LengthM = Stalks.rachis_m;
     const float Due[] = {
         100.0f,
-        ScreenSizeAt(LengthM, FMath::Max(2.0f * ThickestSeatM, 1e-6f), 3.0f),
-        ScreenSizeAt(LengthM, 0.057f * Chord, 0.5f),
-        ScreenSizeAt(LengthM, 0.17f * Chord, 0.5f),
+        ScreenSizeAt(LengthM, FMath::Max(2.0f * ThickestSeatM, 1e-6f), 6.0f),
+        ScreenSizeAt(LengthM, 0.057f * Chord, 1.0f),
+        ScreenSizeAt(LengthM, 0.17f * Chord, 1.0f),
     };
     TArray<FTelperionMeshLod> Lods;
     float ScreenSize = 100.0f;

@@ -139,14 +139,15 @@ namespace
     }
 
     /**
-     * The screen size below which `ErrorM` spans less than a pixel at 1080p and 90 degrees, even on the near
-     * side of wood `RadiusM` in radius that reaches `SideM` sideways. A longer lens sees the level from
-     * farther away, by more than it magnifies.
+     * The screen size below which `ErrorM` spans less than two pixels at 1080p and 90 degrees, even on the near
+     * side of wood `RadiusM` in radius that reaches `SideM` sideways. Half the error is for a ring's sides and
+     * half for its bends, so each stays under a pixel. A longer lens sees the level from farther away, by more
+     * than it magnifies.
      */
     float WoodScreenSize(float RadiusM, float SideM, float ErrorM)
     {
         const float Lens = 16.0f / 9.0f;
-        return Lens * RadiusM / (SideM + 540.0f * Lens * ErrorM);
+        return Lens * RadiusM / (SideM + 270.0f * Lens * ErrorM);
     }
 
     /** The core's coarser wood, the twig under every leaf in each level. */

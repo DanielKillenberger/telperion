@@ -300,7 +300,11 @@ impl Curve {
     /// (fn-301, surface clearance).
     fn emit(&self, plan: &plan::Plan, viewer: &Viewer, out: &mut Tessellation) {
         let from = out.positions.len();
-        self.emit_rings(plan, viewer, out);
+        if plan.is_spike() {
+            self.emit_spike(plan, out);
+        } else {
+            self.emit_rings(plan, viewer, out);
+        }
         if !plan.trunk && !plan.root && !plan.grounded {
             out.positions[from..]
                 .chunks_exact_mut(3)
@@ -872,6 +876,10 @@ fn zipper(out: &mut Tessellation, a: u32, na: u32, b: u32, nb: u32) {
 fn coarse_counts(plan: &plan::Plan) -> Result<(usize, usize)> {
     if plan.rings.len() < 2 {
         return Ok((0, 0));
+    }
+    if plan.is_spike() {
+        let sides = plan.rings[0].sides as usize;
+        return Ok((sides + 1, 3 * sides));
     }
     let mut sides = 0usize;
     for ring in &plan.rings {
