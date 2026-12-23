@@ -68,14 +68,55 @@ With the two small errors also corrected, in a rough way, over all 181 trees:
 - **Presets: none by the numbers.** Leaf area of the 11 moves by 10 % at most (ordinary, minus 10 %). I drew ordinary, beech and Scots pine, and they look the same. The other eight are not drawn yet.
 - **Library: about 25 to look at,** those with over 1.5 times today's leaf area, 7 of them over 3 times. Sage, gardenia, box and heather end at 13 to 27 m2 per m2 of ground and will need less leaf in their rows.
 
-## Recommendation
+## The host's answer, 23 Dec 2026
 
-1. Correct the metric first; it decides which species get refused. The species builder does this in its own pull request, and this spec uses that measure.
-2. One rule: wood limits how many leaves a twig carries, never their size. Broad leaves are placed one by one, needle shoots only where they fit whole.
-3. The shorter needle shoot comes from the species' parameters, so trees of one species keep sharing a mesh. The trial took it from the grown twigs; the formula is still to be found.
-4. Centre the 0.88 and the 1.10 to 1.20 on 1.
-5. Change R4 to: leaf area is what the wood carries at full leaf size, stated before and after.
-6. Keep `apicalTuft`, which promises smaller leaves at the tip, but judge each leaf by its own place.
+- Build it. R4 becomes "leaf area is what the twigs carry at full leaf size". The light and sugar of growth keep today's numbers, so no skeleton changes. Trees whose drawn and modelled area differ by more than 1.5 times are listed for the species builder.
+- A shoot that fits its piece of twig whole stays one placement. Only on a shorter piece are its leaves placed one by one, at the same places and turns. Preset placements may rise by about 25 %.
+- `apicalTuft` stays, as an intended exception. The 0.88 and the 1.10 to 1.20 are centred on 1.
+- The shorter needle shoot comes from the species' parameters. A leaf at the edge grows in by size, so none pops.
+
+## A smaller fix, tried after the page was sent
+
+One leaf mesh per species as today, but with the number of leaves the species' typical piece of twig holds, 1 to 5, and fewer leaves in all. For needles a shorter shoot, and no more shoots on a piece than fit. Grown on 180 trees with the repaired measure, spring scale taken out, `apicalTuft` kept:
+
+| | Today | Small fix |
+|---|--:|--:|
+| Trees under 0.75 of the set length | 38 | 10 |
+| Trees under 0.5 | 17 | 1 |
+| Trees under 0.25 | 6 | 0 |
+| Placements, million | 14.4 | 12.1 |
+| Triangles, million | 66,802 | 62,092 |
+
+| Worst six | Length | Leaf area | Leaf per ground |
+|---|---|--:|---|
+| Sagebrush | 0.06 to 0.90 | x1.58 | 1.1 to 1.8 |
+| Azalea | 0.13 to 0.92 | x3.06 | 0.8 to 2.4 |
+| Creosote bush | 0.14 to 0.93 | x1.55 | 1.2 to 1.8 |
+| Sage | 0.16 to 0.93 | x2.09 | 5.0 to 8.4 |
+| Thyme | 0.16 to 0.92 | x2.33 | 1.3 to 2.5 |
+| Manzanita | 0.22 to 0.98 | x2.33 | 1.1 to 2.5 |
+
+- **Presets: the 11 with leafy twigs come out byte-identical.** The date palm carries fronds and does not run this code; it was not compared. Centring the 0.88 and the 1.10 to 1.20 would then change beech, maple, laurelin, ordinary and Yoshino cherry, and the two conifers.
+- 68 of 169 library species change, 14 of them to over 1.5 times today's leaf area.
+- Stills looked at for the six above, box and dawn redwood: the shrubs read as leafy plants. Box (4.4 to 10.2 m2 per m2) is too dense, with leaves in comb-like rows, and thyme is heavy for its size; both need less leaf in their rows.
+- **What it does not do:** a piece shorter than the species' typical one still shrinks its leaves. In the presets that is up to 26 % of the shoots (willow), 23 % (ordinary), as today.
+- **Not solved:** the needle rule also thins trees whose length was right: yew to 0.46 of its leaf area, *Abies lasiocarpa* 0.57, Douglas fir 0.62, *Tsuga* 0.65.
+
+## What the mixed way costs
+
+A tree has one leaf mesh today (`Foliage { element, instances }` in `mesh.rs`), in the renderer, the C interface, Unreal, Wasm and the exports. Whole shoots beside single leaves need a second one in each. The flowers are such a second mesh, and 49 files name them.
+
+Placements if every shoot that is too long were split into all its leaves, an upper bound because short pieces hold fewer:
+
+| Preset | Too long | Placements, at most |
+|---|--:|--:|
+| Oregon white oak, telperion, Yoshino cherry | 0 % | x1.00 |
+| Laurelin | 9 % | x1.09 |
+| Silver birch | 3 % | x1.11 |
+| European beech | 12 % | x1.12 |
+| Japanese maple | 17 % | x1.17 |
+| Ordinary | 23 % | x1.23 |
+| Weeping willow | 26 % | x2.06 |
 
 ## Not known
 
