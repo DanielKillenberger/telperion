@@ -142,12 +142,16 @@ export interface ThreeTreeOptions {
    * they are drawn. `false` leaves the tree its plain colours, as
    * `crownLight: false` does and as a tree built where no worker runs. */
   maps?: number | false;
+  /** `true` lets every material draw bark and leaves alike, for a game that
+   * merges the tree into one mesh on one of them. It costs the leaves a
+   * longer shader, so it is off unless said. */
+  merged?: boolean;
 }
 
 /** The tree `output` holds, coloured and lit by the `family` it was built
  * from. An output carrying neither wood nor leaves, a malformed buffer or a
  * material row that is not a number is refused by name. */
-export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownLight = true, maps = 512 }: ThreeTreeOptions = {}): TelperionThreeTree {
+export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownLight = true, maps = 512, merged = false }: ThreeTreeOptions = {}): TelperionThreeTree {
   if (!output.surface && !output.foliage) {
     throw Error("Tree output has neither a surface nor foliage: build it with { surface: true } or { foliage: true }");
   }
@@ -171,14 +175,15 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     bakings.push({ surface: made, inputs, repeats });
     return made;
   };
-  const material = (parameters: MeshStandardMaterialParameters, maps?: Parameters<typeof lightTree>[3]) => {
+  const bark = output.surface && surface(output.maps.bark, true), blade = output.foliage && surface(output.maps.leaf, false);
+  const material = (parameters: MeshStandardMaterialParameters, maps: Parameters<typeof lightTree>[3]) => {
     const made = own(new MeshStandardMaterial(parameters));
-    if (crownLight) lightTree(made, family, tsl, maps);
+    if (crownLight) lightTree(made, family, tsl, merged ? { bark, leaf: blade } : maps);
     return made;
   };
   if (output.surface) {
-    const bark = material({ vertexColors: true, roughness: m.barkRoughness }, { bark: surface(output.maps.bark, true) });
-    output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, bark, m)));
+    const skin = material({ vertexColors: true, roughness: m.barkRoughness }, { bark });
+    output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, skin, m)));
   }
   const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss };
   if (output.foliage) {
@@ -186,7 +191,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     const cut = mask && { map: outline(mask, positions.length / 3), alphaTest: 0.5 };
     if (cut) materials.push(cut.map);
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "leafFront"), variation);
-    parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }, { leaf: surface(output.maps.leaf, false) }), colours));
+    parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }, { leaf: blade }), colours));
     shaded(parts.at(-1)!, KIND.leaf, leaves, output.foliage.skyVisibility);
     parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(coords, 2));
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
@@ -196,7 +201,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     const { positions, indices, leaves, reference, coords } = output.organ;
     if (coords.length * 3 !== positions.length * 2) throw Error(`The flowers' mesh is malformed: ${coords.length} coordinates for ${positions.length} position floats`);
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "bloomFront"), variation);
-    parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf }), colours));
+    parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf }, {}), colours));
     shaded(parts.at(-1)!, KIND.flower, leaves, output.organ.skyVisibility);
     parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(coords, 2));
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);

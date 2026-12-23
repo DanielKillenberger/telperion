@@ -57,7 +57,7 @@ export function dress(bakings: readonly Baking[], edge: number): { ready: Promis
   const plain = bakings.flatMap(({ surface }) => surface.maps.map(map => map.value));
   const taken = bakings.map(({ inputs, repeats }) => take(inputs, edge, repeats));
   const ready = Promise.all(taken.map(t => t.textures)).then(async all => {
-    if (gone) return;
+    if (gone || !all.length) return;
     all.forEach((textures, k) => textures.forEach((map, i) => { bakings[k].surface.maps[i].value = map; }));
     plain.splice(0).forEach(map => map.dispose());
     const from = performance.now();
