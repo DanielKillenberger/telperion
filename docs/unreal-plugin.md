@@ -17,9 +17,11 @@ You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and 
 
 **To package a game,** package for Linux as usual. A Blueprint project needs no C++ class. The plugin's library and materials go into the game by themselves. If a command-line build stops with "no targets have been found", the plugin is not switched on in that project.
 
-**Far trees keep their twigs:** each coarser level of the wood draws every branch and twig with fewer sides and fewer rings, so a leaf always hangs on drawn wood. A 30-year-old oak has about 452,000 wood triangles up close and 119,000 from 40 m away. **Enable Multi Lod Wood** under **Telperion > Rendering** switches these levels; without them every tree is drawn at its finest.
+**Far trees keep their twigs:** each coarser level of the wood draws the branches and twigs with fewer sides and fewer rings, so a leaf always hangs on drawn wood. Only what is too small to see at that distance is left out. A 30-year-old oak has about 452,000 wood triangles up close, 99,000 from 15 m away and 38,000 from 40 m. **Enable Multi Lod Wood** under **Telperion > Rendering** switches these levels; without them every tree is drawn at its finest.
 
-**Known limit:** from the middle distance on, a pine or spruce shoot is drawn as a plain spike without needles, which shows at the edge of the crown. Close up, every needle is drawn.
+**Pines and spruces** keep the shape of their needles until a needle is about a pixel wide. A conifer a few metres away therefore costs more than a broadleaf: a 40-year-old Scots pine 5 m away took 13 ms a frame at 1080p on an RTX 3080, an oak 6 ms.
+
+**In a forest, switch on occlusion culling for instances:** put `r.InstanceCulling.OcclusionCull=1` under `[ConsoleVariables]` in your project's `Config/DefaultEngine.ini`. Unreal then skips single leaves and shoots that stand behind something. It is off by default in Unreal 5.9. A film scene of a dense forest went from 41 to 33 ms a frame.
 
 ## 1. Install Unreal Engine 5.9 on Arch / Omarchy Linux
 

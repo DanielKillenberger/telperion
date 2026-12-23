@@ -1065,14 +1065,17 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             const FVector Eye = Aim + Side * (CrownRadius + Metres * 100.0);
             bSaved &= CaptureShot(Eye, Aim, 90.0f, FString::Printf(TEXT("distance_%02d_m.png"), Metres), true);
             constexpr int32 Frames = 120;
-            const double Start = FPlatformTime::Seconds();
+            TArray<double> Times;
             for (int32 f = 0; f < Frames; ++f)
             {
+                const double Start = FPlatformTime::Seconds();
                 AdvanceWorldTick(1.0f / 60.0f);
                 CapComp->CaptureScene();
                 FlushRenderingCommands();
+                WaitGpuIdle();
+                Times.Add((FPlatformTime::Seconds() - Start) * 1000.0);
             }
-            WaitGpuIdle();
+            Times.Sort();
             const float Size = ComputeBoundsScreenSize(
                 WoodComp->Bounds.Origin, WoodComp->Bounds.SphereRadius, Eye, FReversedZPerspectiveMatrix(PI / 4.0f, Width, Height, 10.0f));
             const auto* Wood = TreeComp->GetWoodStaticMeshComponent()->GetStaticMesh()->GetRenderData();
@@ -1081,9 +1084,9 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             {
                 --Level;
             }
-            UE_LOG(LogTelperionVisualQA, Display, TEXT("DISTANCE %d m: %.3f ms a frame, wood level %d of %d, %d triangles"), Metres,
-                (FPlatformTime::Seconds() - Start) * 1000.0 / Frames, Level, Wood->LODResources.Num(),
-                Wood->LODResources[Level].GetNumTriangles());
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("DISTANCE %d m: %.3f ms a frame, longest %.1f, wood level %d of %d, %d triangles, wood %.1f MiB"),
+                Metres, Times[Frames / 2], Times.Last(), Level, Wood->LODResources.Num(), Wood->LODResources[Level].GetNumTriangles(),
+                TreeComp->GetWoodStaticMeshComponent()->GetStaticMesh()->GetResourceSizeBytes(EResourceSizeMode::Exclusive) / 1048576.0);
         }
         TeardownWorld();
         return bSaved ? 0 : 4;

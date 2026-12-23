@@ -93,6 +93,8 @@ void FTelperionCheckStage::Clear()
         It->Destroy();
     }
     CollectGarbage(RF_NoFlags, true);
+    // Without this, the card keeps what the trees held until a check draws again.
+    FlushRenderingCommands();
 }
 
 int32 FTelperionCheckStage::TreeCount() const

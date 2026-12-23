@@ -102,3 +102,18 @@ My script put the plugin into the copy of the film but took the Rust library as 
 triangle counts beside the timing showed it. It cost 20 minutes.
 
 What would remove it: done, the script builds the library first.
+
+## 2026-12-23 23:00, a timing of a plugin that had not compiled
+
+A build failed on a missing include and my script went on with the old binary, so one full take measured the
+plugin from before the change. It cost 10 minutes.
+
+What would remove it: done, the script stops unless the build says "Succeeded".
+
+## 2026-12-24 00:06, the Years check ran out of memory
+
+The check builds dozens of trees without drawing in between, and Unreal keeps what they held on the card until it
+draws again. The larger wood levels took it past 12 GB, and the run was killed after its last checks had passed.
+It cost 15 minutes.
+
+What would remove it: done in this change, `Clear` gives the memory back at once. The check now needs 5.5 GB.
