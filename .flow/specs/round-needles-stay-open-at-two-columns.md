@@ -40,6 +40,13 @@ Evidence: `.flow/evidence/round-needles-stay-open-at-two-columns/RESULT.md`.
 - Rejected: at least 4 columns on every round needle (the cost above). Rejected: 4 columns with fewer sections along the needle; the shoot came out at 8,240 to 9,696 triangles.
 - Rejected: opening the other way, toward the lower half without crossing the seam. The edges would swap sides between roundness 0.5 and 1 and coincide once on the way.
 
+## Friction
+
+- `headless` prints a triangle total that counts every shoot at the finest level, so it cannot show which level is drawn (10 minutes). Proposed: print the renderer's level counts there. For the owner to place.
+- `scripts/ue-visual-qa.sh --leaf-detail` has no camera onto a needle's upper face and shows its underside nearly black, which reads as a fault (15 minutes, five temporary cameras). Proposed: one shot with the shoot tipped to the camera. For the owner to place.
+- Waits for memory and the one graphics card, and the command guard on paths outside the repository: this machine, nothing to fix here.
+- A frame-time chain passed the 600 s foreground limit, and the public way to build one needle was not obvious (`pipeline::executor::element`): 10 minutes together, nothing to fix.
+
 ## Open Questions
 
 - None.

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Not yet released. This section lists #255 to #268. Other merges since 0.5.0 are not listed here yet.
+Not yet released. This section lists #255 to #268 and #320. Other merges since 0.5.0 are not listed here yet.
 
 ### Growth and geometry
 
