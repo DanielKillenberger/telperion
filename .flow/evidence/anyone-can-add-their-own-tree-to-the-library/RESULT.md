@@ -4,7 +4,7 @@
 
 ## The way now
 
-[Computer](after-computer.jpg), [phone](after-phone.jpg), [the library at 1920](library-1920.jpg) and [its end](library-1920-end.jpg).
+[Computer](after-computer.jpg), [phone](after-phone.jpg), [the library at 1920](library-1920.jpg) [its end](library-1920-end.jpg) and [the library at 3840](library-3840.jpg), where 140 trees stand in one view.
 
 | | Before | Now |
 |---|---|---|
@@ -22,6 +22,7 @@ The 200 film species and the 11 built-in ones.
 
 | Width | Columns | Open until every picture in view stands | 95% of frames while scrolling within |
 |---:|---:|---:|---:|
+| 3840 | 20 | 1.06 s | 17.4 ms |
 | 1920 | 9 | 0.44 s | 17.2 ms |
 | 1280 | 6 | 0.36 s | 17.1 ms |
 | 390 | 2 | 0.32 s | 17.2 ms |

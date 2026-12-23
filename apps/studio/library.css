@@ -70,7 +70,7 @@
 
 /* Browsing takes the whole screen. Its head stays and only the shelf scrolls,
    in as many columns as the width gives. */
-.gd .library.wide { width:min(2200px,100vw - 32px);max-width:none;max-height:calc(100dvh - 32px);min-height:min(620px,100dvh - 32px);padding-bottom:0;overflow:hidden }
+.gd .library.wide { width:min(3840px,100vw - 32px);max-width:none;max-height:calc(100dvh - 32px);min-height:min(620px,100dvh - 32px);padding-bottom:0;overflow:hidden }
 .library.wide[open] { display:flex;flex-direction:column }
 .library.wide > * { flex:none }
 .library .find { display:flex;align-items:center;gap:10px;margin-bottom:12px }
@@ -88,7 +88,7 @@
 .phone .library .tiers { grid-area:tiers;gap:6px }
 .phone .library .tiers button { padding-inline:9px }
 .phone .library .count { grid-area:count;justify-self:end }
-@media (max-height:500px) { .phone .library .find { display:flex } }
+@media (max-height:500px) and (min-width:600px) { .phone .library .find { display:flex } }
 .gd.phone .library.wide { width:calc(100vw - 16px) }
 .gd.phone .library { max-height:calc(100dvh - 16px) }
 .phone .library .picture { width:150px;height:150px }

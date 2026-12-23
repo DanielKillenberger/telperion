@@ -123,7 +123,7 @@ function Browser({ select, mine, make }: {
           c.common_name.toLowerCase().includes(q.toLowerCase())));
       }
       finally { if (!signal.aborted) wait(false); }
-    }, 180);
+    }, cursor ? 0 : 180);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [q, tier, tag, cursor, turn]);
 
