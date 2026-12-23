@@ -53,6 +53,12 @@ Every limb found with no foliage left was itself a severed stub. After ten years
 - The C++ harness, `site:build` and `studio:export:verify` pass.
 - The Studio check was repeated after the review: preview 818 ms, flat crown, no page error.
 
+## With pushing and the new bark (master `77d366704`)
+
+- `what_a_cut_leaves_bends_and_stays_on` cuts the cherry, the oak and the spruce at 0.6 of their height, pushes up to 24 cut boughs and 24 cut twigs on each, and then blows a strong wind. The median turn is 5 to 11 degrees. No joint opens by 1 mm, and no foot stands outside the wood that bears it.
+- Studio, Yoshino at 26 years cut above 3.0 m, then a cut bough pushed: `cut-bough-pushed.jpg` shows it at rest, under the brush and six seconds after. No page error.
+- A cut writes a new run flag in the mesh wire and a new end in the packed one, so TMW1 is now version 12 and TPK1 version 10.
+
 ## Limits
 
 - The processor time ratios of R6 and the two cherry pictures were taken before the review fixes.
