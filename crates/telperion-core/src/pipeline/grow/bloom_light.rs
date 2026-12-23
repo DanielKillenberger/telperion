@@ -1,4 +1,6 @@
-//! What light a shoot had to form its flower buds in.
+//! What light a shoot had to form its flower buds in: last summer's, with
+//! every leaf that stood then. A shoot shed after that summer has shaded its
+//! neighbours' buds, and opens the crown for the next ones only.
 
 use super::arena::Arena;
 use super::light::LightField;
