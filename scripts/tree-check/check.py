@@ -30,7 +30,10 @@ def lacking(run, tree):
     """The files a tree still needs before anybody can judge it."""
     needed = [f"packs/{tree['item']}/checked.json"]
     needed += [f"drawn/{tree['item']}/{name}" for name in PICTURES]
-    return [path for path in needed if not os.path.exists(f"{run}/{path}")]
+    gone = [path for path in needed if not os.path.exists(f"{run}/{path}")]
+    if needed[0] not in gone and load(f"{run}/{needed[0]}")["scientific"] != tree["scientific"]:
+        gone.append(f"a pack of {tree['scientific']}, not of another species")
+    return gone
 
 
 def measured(run, tree):
@@ -60,6 +63,8 @@ def settle(tree, counted, first, second):
     if item not in counted or any(j is None or j.get("unread") for j in judges.values()):
         return row | {"outcome": "not judged", "findings": [], "to_sort": []}
     out = verdict.outcome(first[item], second and second[item], second is not None)
+    if out in ("PASS", "CARD") and ("V", "unsure") in {f[:2] for f in counted[item]}:
+        out = "DOUBT"  # the measuring tool refuses the tree, so no judge saw its numbers
     said = [(who, *f) for who, j in judges.items() for f in j["findings"]]
     said += [("measured", *f) for f in counted[item]]
     severe = [f for f in said if f[2] in verdict.SEVERE]

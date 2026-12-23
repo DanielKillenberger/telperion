@@ -61,7 +61,7 @@ def several_stems(n):
     """Whether a plant may stand on more than one stem. Its trunk thickness is then
     not proven: `species_measure` leaves out stems that began as side shoots at the
     ground (R8 of the spec "A grown tree's leaves sit the way its species says")."""
-    return bool(n.get("basal_buds")) or any((s.get("stems") or 1) != 1 for s in n["seeds"])
+    return bool(n["basal_shoots"]) or any((s.get("stems") or 1) != 1 for s in n["seeds"])
 
 
 def judge(pack, n, age, phase):

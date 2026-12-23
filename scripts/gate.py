@@ -235,7 +235,7 @@ CI_NOT_RUN = (
         "-Wl,-rpath,'$ORIGIN' -o target/ci/ffi_smoke && ./target/ci/ffi_smoke && "
         "python3 -m py_compile scripts/fetch-swissalti3d.py && "
         "python3 -m unittest -v scripts/test_fetch_swissalti3d.py && "
-        "python3 scripts/tree-check/test_tree_check.py",
+        "python3 -m unittest discover -s scripts/tree-check",
     ),
     (
         "bindings (binding, Three.js, Studio export)",

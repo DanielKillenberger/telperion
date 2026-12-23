@@ -61,7 +61,7 @@ def outcome(first, second=None, refused=False):
     if second is None:
         return "SECOND"  # not settled: the second judge has to look
     b = coded(together(first["findings"], second["findings"])[1], second["verdict"])
-    return "REFUSE" if b in ("REFUSE", "CARD") else "DOUBT"
+    return "REFUSE" if b == "REFUSE" else "DOUBT"
 
 
 def read(run, step):

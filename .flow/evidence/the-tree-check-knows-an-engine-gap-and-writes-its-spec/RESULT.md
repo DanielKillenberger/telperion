@@ -4,7 +4,7 @@ Two real findings went through `scripts/tree-check/gap.py`. No judge was run and
 
 ## A defect that looks like an engine gap
 
-Silver birch preset, 20 years, seed 1 (`defect.json`). `/canopy/upward` at -1, -0.5, 0.5 and 1 gives the tree of the start, digest `a3180886c56006e3`, five times. The answer is `defect`: a stage is said to read the row and it changes nothing.
+Silver birch preset, 20 years, seed 1. `/canopy/upward` at -1, -0.5, 0.5 and 1 gives the tree of the start, digest `a3180886c56006e3`, five times. The answer is `defect`: a stage is said to read the row and it changes nothing.
 
 `/canopy/cauline` gives another tree at 0 (`7b8c5aab9c912b52`) and the same one at 0.25, 0.75 and 1. The check says that two values give one tree and asks for a reason.
 
@@ -12,10 +12,10 @@ Both are the rows of the open spec `a-grown-tree-s-leaves-sit-the-way-its-specie
 
 ## A gap no spec has
 
-A flower cluster whose stalks fork, as in rowan (`gap.json`, `gap.jpg`). Cherry preset, 15 years, seed 1, with rowan-sized flowers. Seven rows were tried at four values each. All 28 change the tree and none lets a stalk bear stalks: 64 flowers stand on bare stalks like a shaving brush. A rowan's head is made of small groups on forking stalks ([photograph](https://commons.wikimedia.org/wiki/File:Sorbus_aucuparia_inflorescence_kz.jpg), Kenraiz, CC BY-SA 4.0).
+A flower cluster whose stalks fork, as in rowan (`gap.jpg`). Cherry preset, 15 years, seed 1, with rowan-sized flowers. Seven rows were tried at four values each. All 28 change the tree and none lets a stalk bear stalks: 64 flowers stand on bare stalks like a shaving brush. A rowan's head is made of small groups on forking stalks ([photograph](https://commons.wikimedia.org/wiki/File:Sorbus_aucuparia_inflorescence_kz.jpg), Kenraiz, CC BY-SA 4.0).
 
 - The check first named five specs to be answered, then said `engine change` and wrote `drafted-spec.md`. It is kept here as a draft and not in `.flow/specs/open/`: whether to queue it is the host's decision.
-- A second report with the same proposed row was answered "already in" that spec.
+- A second report with the same proposed row has to answer that spec by name, and joins it with `same`.
 - The fault was named by the session that built the check, not by a judge.
 
 ## A run

@@ -28,6 +28,8 @@ This is the repository half of `the-tree-check-says-when-the-engine-must-change-
 
 - 23 Dec 2026, parent: land the repository half first; remove the copied skill, "as the owner agreed"; leave the stem count and the leaf rows to their own spec.
 - `geometry`, a digest of the vertices where they stand, was added to `tune` because no metric can tell a row that acts weakly from one that does not act. Leaf direction moves none of today's metrics.
+- A row of colour or shading leaves the shape as it is, so the report must say what the pictures showed. Tries measured by two builds of the generator are not compared.
+- A number in doubt goes to the judge, who reads it in the sheet, and not straight to the owner.
 - Two values between the ends are tried because a row can act only as a switch: `/canopy/cauline` changes the tree at 0 and is the same at 0.25, 0.75 and 1.
 - Code checks that a proof is complete, not that it is right. Whether the parameters listed are all that could do it stays a judgment, and the spec it writes is read before it is published.
 - How many minor faults refuse a tree is a proposal until the owner has judged the pilot species. `rubric.md` says so at its top.

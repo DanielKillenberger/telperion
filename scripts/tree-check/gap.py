@@ -6,7 +6,7 @@
 
 The answers: `engine change`; `defect`, a parameter that should act and does not, an
 ordinary bug report; `not known`, which files nothing. sorting.md has the rules and the
-fields of gap.json. `try` grows through `tune`, so run it inside telperion-heavy.
+fields of gap.json. `try` grows and draws through `tune`: telperion-heavy 4 --card -- python3 -I gap.py try ...
 """
 
 import datetime
@@ -17,137 +17,12 @@ import re
 import subprocess as sp
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tries import REPO, catalogue, grow, iteration, load, session, tried, view
+
 SPECS = ".flow/specs"
 WRITTEN = ("title", "tree", "fault", "missing", "cause", "organ", "seeds", "acceptance")
 NEAREST = 5  # specs that have to be answered by name before a new one is written
-
-
-def load(path):
-    with open(path) as f:
-        return json.load(f)
-
-
-def catalogue(root=REPO):
-    """Every row of docs/parameters.md: its bounds, the stages that read it, and what puts it to sleep."""
-    with open(root + "/docs/parameters.md") as f:
-        parts = re.split(r"^### `(/[^`]+)`$", f.read(), flags=re.M)
-    out = {}
-    for name, text in zip(parts[1::2], parts[2::2]):
-        bounds = re.search(r"^- [^\[\n]*\[([^,\]]+), ([^\]]+)\]", text, re.M)
-        read = re.search(r"^- read by ([^;\n]*)", text, re.M)
-        asleep = re.search(r"^- dormant: (.*)", text, re.M)
-        out[name] = {
-            "bounds": [float(b.replace("\u2212", "-").replace("\u221e", "inf")) for b in bounds.groups()]
-            if bounds
-            else None,
-            "drawn": bool(read) and "draw" in read[1],
-            "dormant": asleep and asleep[1],
-        }
-    return out
-
-
-def session(gap, root):
-    return f"{root}/.tune/{gap['session']}"
-
-
-def points(low, high):
-    """Both ends and two values between, spaced by ratio where the row spans decades."""
-    if low > 0 and high / low > 100:
-        between = [low * (high / low) ** k for k in (0.25, 0.75)]
-    else:
-        between = [low + (high - low) * k for k in (0.25, 0.75)]
-    return [low, *between, high]
-
-
-def grow(gap, root=REPO):
-    """One iteration a point from `from`, noted in the gap. Only the ends are drawn."""
-    rows = catalogue(root)
-    for entry in gap["rows"]:
-        if entry.get("tries") or not (rows.get(entry["row"]) or {}).get("bounds"):
-            continue
-        low, high = rows[entry["row"]]["bounds"]
-        entry["tries"] = []
-        for value in points(low, high):
-            command = [
-                root + "/target/ci/tune",
-                "patch",
-                gap["session"],
-                "--from",
-                str(gap["from"]),
-                "--set",
-                f"{entry['row']}={value!r}",
-                "--note",
-                "engine gap: " + gap["title"],
-            ]
-            command += ["--source", entry["source"]] if entry.get("source") else []
-            command += [] if value in (low, high) else ["--metrics-only"]
-            said = json.loads(sp.run(command, capture_output=True, text=True, cwd=root).stdout or "{}")
-            # A build the generator refuses is kept as an iteration too.
-            number = said.get("iter", (said.get("error") or {}).get("iter"))
-            if number is None:
-                raise SystemExit(f"{entry['row']} at {value}: tune kept no iteration: {said}")
-            entry["tries"].append(number)
-            print(entry["row"], value, "iteration", number, "" if said.get("ok") else "refused", flush=True)
-
-
-def view(gap):
-    """The picture that shows the fault: the sheet, or a closer view from `tune eval`."""
-    return gap.get("view", "sheet.png")
-
-
-def iteration(gap, root, n):
-    """(rows set, metrics, folder) of one iteration; none where it does not exist."""
-    folder = f"{session(gap, root)}/iter/{n}"
-    if not os.path.exists(folder + "/metrics.json"):
-        return None
-    return load(folder + "/patch.json"), load(folder + "/metrics.json"), folder
-
-
-def shape(metrics):
-    return [seed.get("geometry") for _, seed in sorted(metrics.get("seeds", {}).items())]
-
-
-def tried(gap, root, entry, row):
-    """(defect or none, what is missing) of one row's tries."""
-    name, (low, high) = entry["row"], row["bounds"]
-    base = iteration(gap, root, gap["from"])
-    grown, refused, still = {}, set(), set()
-    for n in entry.get("tries", []):
-        found = iteration(gap, root, n)
-        if not found:
-            return None, [f"{name}: iteration {n} does not exist"]
-        patch, metrics, folder = found
-        if patch.get("parent") != gap["from"] or list(patch.get("set", {})) != [name]:
-            return None, [f"{name}: iteration {n} is not this row alone, set from iteration {gap['from']}"]
-        value = patch["set"][name]
-        if metrics["status"] != "ok":
-            refused.add(value)
-            continue
-        grown[value] = shape(metrics)
-        if value in (low, high) and not os.path.exists(folder + "/sheet.png"):
-            still.add(value)
-    if not grown:
-        return None, [f"{name}: no try that grew"]
-    lacks = [f"{name}: the try at {v:g} has no picture" for v in still]
-    if any(not all(s) for s in grown.values()) or not all(shape(base[1])):
-        return None, [f"{name}: the tries carry no `geometry`; measure them with this checkout's tune"]
-    ends = [v for v in (low, high) if v not in grown and v not in refused and not math.isinf(v)]
-    lacks += [f"{name}: no try at {v:g}" for v in ends]
-    if lacks or row["drawn"]:
-        return None, lacks
-    if all(s == shape(base[1]) for s in grown.values()):
-        if row["dormant"] and not entry.get("awake"):
-            return None, [
-                f"{name}: changes nothing and may be asleep ({row['dormant']}); wake it, or say in `awake` why it is not"
-            ]
-        return f"{name} changes nothing from {low:g} to {high:g}, though a stage is said to read it", []
-    if len({json.dumps(s) for s in grown.values()}) < len(grown) and not entry.get("flat"):
-        return None, [
-            f"{name}: two of its values give the same tree; say in `flat` why that is right, or report it as a defect"
-        ]
-    return None, []
 
 
 def proposal(gap, rows):
@@ -219,7 +94,7 @@ def answer(gap, root=REPO):
         )
     for entry in gap.get("rows", []):
         row = rows.get(entry["row"])
-        if not row or not row["bounds"]:
+        if not row:
             lacks.append(f"{entry['row']}: no such row with bounds in docs/parameters.md")
             continue
         if not entry.get("why"):
@@ -236,25 +111,32 @@ def answer(gap, root=REPO):
     lacks += proposal(gap, rows)
     if lacks:
         return "not known", lacks, None
-    held, known = specs(root), gap.get("known", {})
-    named = [s for s, (_, text) in held.items() if gap["proposal"]["row"] in text]
-    same = [s for s, said in known.items() if said == "same"] or named
-    for slug in same:
-        if slug not in held:
-            return "not known", [f"known: there is no spec {slug}"], None
-        if not unbuilt(held[slug][0]):
-            return (
-                "not known",
-                [f"{slug} is finished and has this: a plain defect, or say why it is not the same"],
-                None,
-            )
-        return "engine change", [], slug
-    lacks = [
-        f"known: is it {held[s][0]}? Answer `same`, or why not"
-        for s in nearest(gap, held)
-        if not known.get(s)
+    return destination(gap, specs(root))
+
+
+def destination(gap, held):
+    """The answer once the proof is whole: the spec that has the gap, a new one, or
+    the specs that still have to be answered by name."""
+    known, row = gap.get("known", {}), gap["proposal"]["row"]
+    lacks = [f"known: there is no spec {slug}" for slug in known if slug not in held]
+    has_row = [s for s, (_, text) in held.items() if re.search(re.escape(row) + r"(?![\w/])", text)]
+    asked = dict.fromkeys(has_row + nearest(gap, held))
+    lacks += [f"known: is it {held[s][0]}? Answer `same`, or why not" for s in asked if not known.get(s)]
+    same = [slug for slug, said in known.items() if said == "same"]
+    if len(same) > 1:
+        lacks.append(f"known: `same` can stand at one spec only, not at {', '.join(same)}")
+    lacks += [
+        f"{slug} is finished and has this: a plain defect, or say why it is not the same"
+        for slug in same
+        if slug in held and not unbuilt(held[slug][0])
     ]
-    return ("not known", lacks, None) if lacks else ("engine change", [], None)
+    if not same and not lacks and new_slug(gap) in held:
+        lacks.append(f"title: {held[new_slug(gap)][0]} has this name already; choose another")
+    return ("not known", lacks, None) if lacks else ("engine change", [], same[0] if same else None)
+
+
+def new_slug(gap):
+    return re.sub(r"[^a-z0-9]+", "-", gap["title"].lower()).strip("-")[:57].rstrip("-")
 
 
 def moved(base, tries):
@@ -283,10 +165,14 @@ def table(gap, root):
     return "\n".join(out)
 
 
+def still(gap):
+    return f"try-{gap['session']}-{gap['picture']}.jpg"
+
+
 def line(gap, slug, today):
     return (
-        f"- {today}, {gap['tree']}: {gap['fault']} Evidence: `.flow/evidence/{slug}/`, "
-        f"tune session {gap['session']}."
+        f"- {today}, {gap['tree']}: {gap['fault']} The try that comes nearest: "
+        f"`.flow/evidence/{slug}/{still(gap)}`, tune session {gap['session']}."
     )
 
 
@@ -321,8 +207,6 @@ Found by the tree check on {today}. Parameters cannot reach it; the tries are be
 {line(gap, slug, today)}
 
 {table(gap, root)}
-
-The try that comes nearest: `.flow/evidence/{slug}/try-{gap["picture"]}.jpg`.
 
 ## Open Questions
 
@@ -359,7 +243,7 @@ def file(gap, root=REPO):
             else text.rstrip() + f"\n\n## Decision Context\n\n{new}\n"
         )
     else:
-        slug = re.sub(r"[^a-z0-9]+", "-", gap["title"].lower()).strip("-")[:57].rstrip("-")
+        slug = new_slug(gap)
         path = f"{SPECS}/open/{slug}.md"
         text = spec(gap, slug, root, today)
     evidence = f"{root}/.flow/evidence/{slug}"
@@ -367,7 +251,7 @@ def file(gap, root=REPO):
     with open(f"{evidence}/gap-{gap['session']}.json", "w") as f:
         json.dump(gap, f, indent=1)
     sheet = f"{session(gap, root)}/iter/{gap['picture']}/{view(gap)}"
-    picture(sheet, f"{evidence}/try-{gap['picture']}.jpg")
+    picture(sheet, f"{evidence}/{still(gap)}")
     os.makedirs(f"{root}/{SPECS}/open", exist_ok=True)
     with open(f"{root}/{path}", "w") as f:
         f.write(text)

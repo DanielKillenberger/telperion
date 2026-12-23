@@ -14,7 +14,7 @@ A plain defect in what is already built is none of the three: it goes out as an 
 
 ## Proof for an engine change
 
-Start a `tune` session of the species (`docs/tuning-harness.md`), write `gap.json`, let `gap.py try` grow the tries, look at the pictures, then fill in the rest:
+Start a `tune` session of the species (`docs/tuning-harness.md`), write `gap.json`, let `telperion-heavy 4 --card -- python3 -I scripts/tree-check/gap.py try gap.json` grow the tries, look at the pictures, then fill in the rest:
 
 | Field | What it holds |
 |---|---|
@@ -23,7 +23,7 @@ Start a `tune` session of the species (`docs/tuning-harness.md`), write `gap.jso
 | `fault` | letter, severity and the judge's words: `W:major:...` |
 | `session`, `from` | the tune session and the iteration the tries start from |
 | `rows` | every parameter that could plausibly do it: `row`, `why` it does not reach the tree, `source` for a `/traits/wood` row; `try` adds `tries` |
-| `rows[].awake`, `rows[].flat` | only when asked: why a row that did nothing is not asleep; why two values may give one tree |
+| `rows[].awake`, `rows[].flat`, `rows[].seen` | only when asked: why a row that did nothing is not asleep; why two values may give one tree; what a row of colour or shading changed in the pictures |
 | `picture`, `view` | the iteration that comes nearest, and the picture in its folder that shows the fault, if not `sheet.png` |
 | `missing` | what the plant lacks in its own terms: a growth cause, an organ or a material rule |
 | `proposal` | `row`, `meaning`, `unit`, `low`, `high`: continuous, asleep at 0, for every tree, never a species |
@@ -38,6 +38,6 @@ Every row is tried at both ends and at two values between, one row at a time. A 
 `gap.py file` writes on the branch at hand and publishes nothing.
 
 - **An open or parked spec has it**: one dated line in its Decision Context with the tree, the fault and where the evidence is. The spec's cause must explain this fault; if that is only likely, the answer is "not known yet". If its criteria would leave this species out, add that by hand.
-- **No spec has it**: one new spec in `.flow/specs/open/`, however many species show it. The next species with the gap joins it.
+- **No spec has it**: one new spec in `.flow/specs/open/`, however many species show it. The next species with the gap joins it by naming it `same`.
 
 A gap whose spec exists already may be sorted by naming the spec, without new tries. This step builds nothing.

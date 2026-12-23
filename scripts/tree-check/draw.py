@@ -7,7 +7,8 @@ Per tree of <run>/trees.json it writes in <run>/drawn/<item>/:
   close.jpg     specimen 1: middle of the crown, shoots, one foliage unit, foot of the trunk
   numbers.json  the metrics of every specimen and what the family's rows say
 Needs ImageMagick and target/ci/examples/{headless,species_measure}
-(`cargo build --profile ci --examples`). card.mjs draws the library card.
+(`cargo build --profile ci --examples`). It queues itself where telperion-heavy is
+installed; another machine, such as a MacBook, draws directly. card.mjs draws the library card.
 """
 
 import json
@@ -159,7 +160,9 @@ def draw(folder, tree):
         "florets": florets,
         "leaflets": first["canopy"]["leafletCount"],
         "display_phase": first["bloom"]["displayPhase"],
-        "basal_buds": first["traits"]["form"]["basalBudRelease"],
+        "basal_shoots": max(
+            f["traits"]["form"][row] for f in families for row in ("basalBudRelease", "basitony")
+        ),
     }
     with open(folder + "/numbers.json", "w") as f:
         json.dump(numbers, f, indent=1)
