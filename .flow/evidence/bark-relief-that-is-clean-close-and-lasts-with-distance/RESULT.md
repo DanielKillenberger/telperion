@@ -41,7 +41,7 @@ Oregon white oak, seed 7, age 40, trunk 0.206 m in radius, sun at azimuth 135° 
 
 ## R4. One shape
 
-A point of the bark stands `bark_relief_metres * height` off the smooth wood. The mesh carries it where vertices can stand (four pixels apart, never closer than 5 mm), and the ray only what the mesh leaves. As a ridge comes to span fewer than eight pixels, 8 m from this oak, the ray takes the relief back, wholly at four pixels. The outline, the shaded normal and the bark's own shade read the same height. The sun's map holds the smooth wood, because one of its texels is wider than a furrow.
+A point of the bark stands `bark_relief_metres * height` off the smooth wood. The mesh carries it where vertices can stand (four pixels apart, never closer than 5 mm), and the ray only what the mesh leaves. As a ridge comes to span fewer than eight pixels, 8 m from this oak, the ray takes the relief back, wholly at four pixels. Bark that peels a little leaves the mesh a smaller share, of the same depth. The outline, the shaded normal and the bark's own shade read the same height. The sun's map holds the smooth wood, because one of its texels is wider than a furrow.
 
 The oak's `depthStrength` goes from 0.5375 to 1 (host, 23 Dec 2026). With the furrow cut once, 0.5375 gives 28 mm from the deepest to the highest point on a mature trunk, and 1 gives 53 mm, now at every distance and the same in the Studio, the forest and Unreal. Before, the Studio's ray cut 31 mm, a tenth more than the forest's, and the mesh added 68 mm within about 1.6 m. The value is fitted by eye. No source read gives the depth of a furrow for this species; Virginia Tech's fact sheet calls the mature bark "thin (less than 1 inch)" with "shallow irregular furrows", which is shallower than both values.
 
@@ -89,7 +89,7 @@ The plugin had the same double cut: spikes on the outline and torn plates close 
 
 ## Live page
 
-MergeFoundry's browser has no WebGPU adapter, so the check ran in headless Chromium on the RTX 3080 (`npm run test:landscape`, 256 trees, built site). It passes: no page or console error, the picture is not blank, frames while moving take 16.7 ms at the median and 16.8 ms at the 95th percentile, and while the 256 trees grow the 95th percentile is 50 ms against a limit of 55. The base, run just before it, reads 50 ms too. Two earlier runs at a machine load of 12 to 15 read 66.6 ms and failed that limit. `npm run test:render` found no adapter: inconclusive.
+MergeFoundry's browser has no WebGPU adapter, so the check ran in headless Chromium on the RTX 3080 (`npm run test:landscape`, 256 trees, built site). It passes: no page or console error, the picture is not blank, and frames while moving take 16.7 ms at the median. While the 256 trees grow, the 95th percentile of the frames is 50 ms against a limit of 55, and the base, run by turns with it, reads 50 ms too. The check depends on what else the machine does: of this branch's six runs three passed at 50 ms, and three failed at 66.6 or 66.7 ms while other builds took the processor. `npm run test:render` found no adapter: inconclusive.
 
 ## What stays open
 

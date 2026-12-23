@@ -24,11 +24,6 @@ struct Varying {
 
 @group(1) @binding(0) var<storage, read> limbs: array<LimbPose>;
 
-// The bark's furrows over the wood, papery bark's gated to nothing.
-fn mesh_furrow(radius: f32, height: f32) -> f32 {
-    return bark_furrow(bark_age(radius, max(height, 0.0))) * papery_gate();
-}
-
 fn papery_gate() -> f32 {
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
         * smoothstep(0.0, 1.0, u.lenticel.x);
@@ -40,11 +35,24 @@ fn plate_proud() -> f32 {
     return 0.2 * smoothstep(0.0, 0.01, u.plate.x) * (u.plate.z + u.plate.w);
 }
 
+// The share of the relief the mesh takes; papery bark leaves it to the ray.
+fn mesh_share(radius: f32, furrow: f32) -> f32 {
+    return bark_mesh_share(radius, u.bark_detail.x, furrow * papery_gate());
+}
+
+// Metres of relief for one unit of height, the same for the mesh and the ray.
+fn relief_metres(radius: f32, furrow: f32, share: f32) -> f32 {
+    return bark_relief_metres(radius, u.bark_detail.x, furrow,
+        u.bark_structure.z * (1.0 + plate_proud() * (1.0 - share)));
+}
+
 // The mesh's relief at a chart (along, angle, radius) of the wood.
 fn mesh_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32) -> f32 {
     let ridge = u.bark_detail.x;
     let flow = bark_relief(chart.z, ridge) * smoothstep(0.012, 0.032, ridge) * papery_gate();
-    return bark_mesh_lift(chart, ridge, mesh_furrow(chart.z, height), u.bark_structure.z, flow,
+    let furrow = bark_furrow(bark_age(chart.z, max(height, 0.0)));
+    let share = mesh_share(chart.z, furrow);
+    return bark_mesh_lift(chart, ridge, share * relief_metres(chart.z, furrow, share), flow,
         i32(u.atlas_layers.x), spacing, skirt);
 }
 
@@ -232,11 +240,8 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
 
     let strength = bark_macro_slope_strength(u.bark_detail.x, furrow);
     let scale = smoothstep(1.0, 2.5, radius / max(u.bark_detail.x, 0.0001));
-    let gate = papery_gate();
-    let furrowed = bark_mesh_share(radius, u.bark_detail.x, furrow * gate);
-    // As deep as the mesh cuts it, where the mesh can take a share.
-    let metres = grown * bark_relief_metres(radius, u.bark_detail.x, furrow * mix(1.0, gate, furrowed),
-        u.bark_structure.z * (1.0 + plate_proud() * (1.0 - furrowed)));
+    let furrowed = mesh_share(radius, furrow);
+    let metres = grown * relief_metres(radius, furrow, furrowed);
     let above = max(in.world.y, 0.0);
     // Concave branch-socket proximity (for dark runoff & crevice AO) and smooth
     // C2 bark-flow swirl around healed knots/collars on mature ridged stems.
@@ -247,7 +252,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         * smoothstep(0.0, 1.0, u.lenticel.x);
     let skin = saturate(lenticels + u.peel.w);
     var hit = bark_trace(in.surface, radius, in.world, base_normal, footprint,
-        metres, furrow * gate, in.relief.z, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
+        metres, furrow * papery_gate(), in.relief.z, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
     // Ink-thin marks are attached to the outer skin. Moving them down
     // to the floor of a deep fissure makes them crawl between mips.
     var surface = mix(hit.coord, in.surface, skin * 0.90);
@@ -432,7 +437,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         n = relief_normal(n, in.world, dx, dy, slope.x, slope.y);
     }
     var ss = screen_occlusion(in.clip.xy, in.world);
-    let carried = bark_mesh_share(radius, u.bark_detail.x, mesh_furrow(radius, in.radius_height_sky.y)) * (1.0 - in.relief.z);
+    let carried = mesh_share(radius, bark_furrow(bark_age(radius, max(in.radius_height_sky.y, 0.0)))) * (1.0 - in.relief.z);
     ss = vec2f(bark_probe(ss.x, mat.visibility, carried), bark_probe(ss.y, mat.shade, carried));
     // The sun's map holds the smooth wood; the bark shades itself.
     let map_shadow = sunlight_at(in.world - base_normal * in.relief.y, base_normal, in.clip.xy);

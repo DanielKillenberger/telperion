@@ -114,12 +114,13 @@ fn mesh_lift(world: vec3f, position: vec3f, hold: f32, charts: BarkCharts, tree:
 
 fn chart_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32, mat: ForestMaterialGpu, tree: ForestTreeGpu) -> f32 {
     let ridge = mat.bark_profile.x;
-    let papery = tree.bark_relief_b.z;
     let age = bark_age_eval(chart.z, max(height, 0.0), mat.bark_mature.w, mat.bark_detail.x,
         mat.bark_height.x, mat.bark_height.y);
-    let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age) * papery;
+    let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
+    let taken = bark_mesh_share(chart.z, ridge, furrow * tree.bark_relief_b.z)
+        * bark_relief_metres(chart.z, ridge, furrow, mat.bark_extra.w);
     let flow = bark_relief(chart.z, ridge) * smoothstep(0.012, 0.032, ridge);
-    return bark_mesh_lift(chart, ridge, furrow, mat.bark_extra.w, flow, i32(mat.atlas_layers.x), spacing, skirt);
+    return bark_mesh_lift(chart, ridge, taken, flow, i32(mat.atlas_layers.x), spacing, skirt);
 }
 
 @vertex
@@ -330,8 +331,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     // The same radius/height transition drives colour and the depth of old furrows.
     let furrowed = bark_mesh_share(radius, mat.bark_profile.x, furrow * in.relief.w);
-    // As deep as the mesh cuts it, where the mesh can take a share.
-    let metres = grown * bark_relief_metres(radius, mat.bark_profile.x, furrow * mix(1.0, in.relief.w, furrowed), mat.bark_extra.w);
+    let metres = grown * bark_relief_metres(radius, mat.bark_profile.x, furrow, mat.bark_extra.w);
     var hit = bark_trace(in.surface, radius, in.world, n, footprint, metres,
         furrow * in.relief.w, in.relief.z, mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
     let papery_f = 1.0 - smoothstep(0.12, 0.28, furrow);

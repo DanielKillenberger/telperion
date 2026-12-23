@@ -869,7 +869,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "// ray the rest, and the furrows shade themselves whichever carries them.\n"
         "float meshShare = saturate(5.0 * (UV1.y - floor(UV1.y + 0.5)));\n"
         "float paperyGate = 1.0 - smoothstep(0.08, 0.35, papery);\n"
-        "float pomDepthM = bark_relief_metres(radiusM, ridgeM, furrow * lerp(1.0, paperyGate, meshShare), depthStrength);\n"
+        "float pomDepthM = bark_relief_metres(radiusM, ridgeM, furrow, depthStrength);\n"
         "float furrowed = bark_furrowed(furrow * paperyGate);\n"
         "float pomFade = (1.0 - meshShare) * bark_pom_fade(distM, pomDepthM, pixelM, radiusM, ridgeM, facing, furrowed);\n"
         "float shadeFade = lerp(pomFade, bark_pass(pixelM / max(0.84 * ridgeM, 0.0001)), meshShare);\n"

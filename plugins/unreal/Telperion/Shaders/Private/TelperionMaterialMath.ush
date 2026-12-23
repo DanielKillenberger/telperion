@@ -532,28 +532,20 @@ float bark_mesh_follow(float spacing, float ridge_8)
     return (1.0 - smoothstep(0.5, 1.0, (spacing / max(ridge_8, 0.0001))));
 }
 
-float bark_mesh_metres(float radius_8, float ridge_9, float furrow_6, float strength_1, float spacing_1)
+float bark_mesh_lod(float spacing_1, float ridge_9, float edge)
 {
-    const float _e5 = bark_mesh_share(radius_8, ridge_9, furrow_6);
-    const float _e6 = bark_mesh_follow(spacing_1, ridge_9);
-    const float _e8 = bark_relief_metres(radius_8, ridge_9, furrow_6, strength_1);
-    return ((_e5 * _e6) * _e8);
+    const float2 _e6 = bark_tile_size(ridge_9);
+    return log2(max((((0.75 * spacing_1) * edge) / _e6.x), 1.0));
 }
 
-float bark_mesh_lod(float spacing_2, float ridge_10, float edge)
+float bark_relief_tilt(float metres, float ridge_10)
 {
-    const float2 _e6 = bark_tile_size(ridge_10);
-    return log2(max((((0.75 * spacing_2) * edge) / _e6.x), 1.0));
+    return (metres / max(0.0066, (0.45 * ridge_10)));
 }
 
-float bark_relief_tilt(float metres, float ridge_11)
+float bark_pom_fade(float dist, float depth_m, float pixel_2, float radius_8, float ridge_11, float facing, float furrowed)
 {
-    return (metres / max(0.0066, (0.45 * ridge_11)));
-}
-
-float bark_pom_fade(float dist, float depth_m, float pixel_2, float radius_9, float ridge_12, float facing, float furrowed)
-{
-    float extent = (min(ridge_12, 0.085) * smoothstep(0.015, 0.11, radius_9));
+    float extent = (min(ridge_11, 0.085) * smoothstep(0.015, 0.11, radius_8));
     float resolved = smoothstep(0.6, 2.0, (depth_m / max(pixel_2, 1e-6)));
     float reach_1 = lerp((1.0 - smoothstep(3.5, 8.0, dist)), resolved, furrowed);
     const float _e30 = bark_pass((pixel_2 / max(0.0001, (0.84 * extent))));
@@ -992,8 +984,8 @@ float2 leaf_cohort_shift(uint limb_id, bool has_limb, float3 local_pos, float va
     float2 spatial = (0.0).xx;
     uint i = 0u;
 
-    float strength_7 = clamp(max(chroma_var, smoothstep(0.0, 0.02, var_span)), 0.0, 1.0);
-    if ((strength_7 <= 0.001)) {
+    float strength_6 = clamp(max(chroma_var, smoothstep(0.0, 0.02, var_span)), 0.0, 1.0);
+    if ((strength_6 <= 0.001)) {
         return (0.0).xx;
     }
     float3 p_14 = (local_pos / (0.85).xxx);
@@ -1030,7 +1022,7 @@ float2 leaf_cohort_shift(uint limb_id, bool has_limb, float3 local_pos, float va
     float2 limb_v = ((_e88 * 2.0) - (1.0).xx);
     float2 _e94 = spatial;
     float2 _e95 = spatial;
-    return ((has_limb ? lerp(_e95, limb_v, 0.55) : _e94) * strength_7);
+    return ((has_limb ? lerp(_e95, limb_v, 0.55) : _e94) * strength_6);
 }
 
 float3 leaf_blade_color(float3 pigment_1, float2 seed_col_1, float2 hue_range, float2 bright_range, float along_spray, float2 cohort, float chroma_var_1, float withered_2)
@@ -1055,22 +1047,22 @@ float3 leaf_blade_color(float3 pigment_1, float2 seed_col_1, float2 hue_range, f
     return max(_e107, (0.0).xxx);
 }
 
-float2 leaf_surface_variation(float rough_7, float sky_1, float2 seed_surf, float strength_2)
+float2 leaf_surface_variation(float rough_7, float sky_1, float2 seed_surf, float strength_1)
 {
-    if ((strength_2 <= 0.001)) {
+    if ((strength_1 <= 0.001)) {
         return float2(rough_7, 1.0);
     }
     float sv_1 = clamp(sky_1, 0.0, 1.0);
-    float r_4 = clamp((rough_7 + (strength_2 * (((0.5 - sv_1) * 0.14) + (((seed_surf.x * 2.0) - 1.0) * 0.13)))), 0.18, 1.0);
-    float t_5 = clamp((1.0 + (strength_2 * (((0.5 - sv_1) * 0.32) + (((seed_surf.y * 2.0) - 1.0) * 0.14)))), 0.55, 1.45);
+    float r_4 = clamp((rough_7 + (strength_1 * (((0.5 - sv_1) * 0.14) + (((seed_surf.x * 2.0) - 1.0) * 0.13)))), 0.18, 1.0);
+    float t_5 = clamp((1.0 + (strength_1 * (((0.5 - sv_1) * 0.32) + (((seed_surf.y * 2.0) - 1.0) * 0.14)))), 0.55, 1.45);
     return float2(r_4, t_5);
 }
 
-float2 leaf_sdf_warp_coord(float2 coord_1, float2 seed_edge_1, float strength_3)
+float2 leaf_sdf_warp_coord(float2 coord_1, float2 seed_edge_1, float strength_2)
 {
     bool local_10 = (bool)0;
 
-    if (!((strength_3 <= 0.001))) {
+    if (!((strength_2 <= 0.001))) {
         local_10 = (coord_1.x <= 0.0);
     } else {
         local_10 = true;
@@ -1081,20 +1073,20 @@ float2 leaf_sdf_warp_coord(float2 coord_1, float2 seed_edge_1, float strength_3)
     }
     float s_3 = clamp(coord_1.x, 0.0, 1.0);
     float v_2 = clamp(coord_1.y, -1.0, 1.0);
-    float asym = ((((seed_edge_1.x * 2.0) - 1.0) * 0.11) * strength_3);
-    float phase_3 = ((((seed_edge_1.y * 2.0) - 1.0) * 0.075) * strength_3);
+    float asym = ((((seed_edge_1.x * 2.0) - 1.0) * 0.11) * strength_2);
+    float phase_3 = ((((seed_edge_1.y * 2.0) - 1.0) * 0.075) * strength_2);
     const float _e44 = leaf_fold(((seed_edge_1.x * 3.7) + (seed_edge_1.y * 5.1)));
-    float stagger = ((((_e44 * 2.0) - 1.0) * 0.055) * strength_3);
+    float stagger = ((((_e44 * 2.0) - 1.0) * 0.055) * strength_2);
     float sw = clamp((s_3 + (((phase_3 + (stagger * v_2)) * s_3) * (1.0 - s_3))), 0.0, 1.0);
     float vw = clamp((v_2 + ((asym * (1.0 - (v_2 * v_2))) * smoothstep(0.0, 0.2, s_3))), -1.0, 1.0);
     return float2(sw, vw);
 }
 
-float leaf_edge_cut(float2 coord_2, float field_2, float2 seed_edge_2, float strength_4, float season)
+float leaf_edge_cut(float2 coord_2, float field_2, float2 seed_edge_2, float strength_3, float season)
 {
     bool local_11 = (bool)0;
 
-    if (!((strength_4 <= 0.001))) {
+    if (!((strength_3 <= 0.001))) {
         local_11 = (coord_2.x <= 0.04);
     } else {
         local_11 = true;
@@ -1104,7 +1096,7 @@ float leaf_edge_cut(float2 coord_2, float field_2, float2 seed_edge_2, float str
         return field_2;
     }
     const float _e22 = leaf_fold(((seed_edge_2.x * 7.31) + (seed_edge_2.y * 11.17)));
-    float chance = (lerp(0.14, 0.36, saturate(season)) * strength_4);
+    float chance = (lerp(0.14, 0.36, saturate(season)) * strength_3);
     if ((_e22 >= chance)) {
         return field_2;
     }
@@ -1119,7 +1111,7 @@ float leaf_edge_cut(float2 coord_2, float field_2, float2 seed_edge_2, float str
     float ds = ((coord_2.x - s0_) / (r_5 * 1.15));
     float dv = ((coord_2.y - v0_) / (r_5 * 1.45));
     float bite = max(0.0, (1.0 - ((ds * ds) + (dv * dv))));
-    return max(0.0, (field_2 - (((0.34 * bite) * bite) * strength_4)));
+    return max(0.0, (field_2 - (((0.34 * bite) * bite) * strength_3)));
 }
 
 float3 leaf_offset(float4 frame_3, float3 normal_1, float s_1, float2 seed_3, float amount_1)
@@ -1332,10 +1324,10 @@ float3 canopy_interior_bounce(float sky_vis, float exposed, float3 leaf_tint_1, 
     return ((shade_2 * pocket) * ((0.01).xxx + (0.36 * filtered)));
 }
 
-float volumetric_sky_occlusion(float sky_vis_1, float strength_5, float scale, float floor_min)
+float volumetric_sky_occlusion(float sky_vis_1, float strength_4, float scale, float floor_min)
 {
     float depth_1 = clamp((1.0 - sky_vis_1), 0.0, 1.0);
-    return max((1.0 - ((clamp(strength_5, 0.0, 1.0) * scale) * depth_1)), floor_min);
+    return max((1.0 - ((clamp(strength_4, 0.0, 1.0) * scale) * depth_1)), floor_min);
 }
 
 PetalSurface ConstructPetalSurface(float3 arg0, float2 arg1, float arg2, float arg3) {
@@ -1725,7 +1717,7 @@ float peel_grain(float signal, float outer, float coverage)
     return ((signal * outer) * (1.0 - ((0.8 * coverage) * smoothstep(0.1, 0.57, -(signal)))));
 }
 
-float peel_amount(float radius_10, float mature, float strength_6, float4 zones)
+float peel_amount(float radius_9, float mature, float strength_5, float4 zones)
 {
     float2 window = float2(0.006, 0.022);
     bool local_20 = (bool)0;
@@ -1742,10 +1734,10 @@ float peel_amount(float radius_10, float mature, float strength_6, float4 zones)
     }
     float _e24 = window.x;
     float _e26 = window.y;
-    return ((strength_6 * smoothstep(_e24, _e26, radius_10)) * smoothstep(0.0, 0.002, min(zones.x, zones.w)));
+    return ((strength_5 * smoothstep(_e24, _e26, radius_9)) * smoothstep(0.0, 0.002, min(zones.x, zones.w)));
 }
 
-float peel_maturity(float radius_11, float mature_1, float4 rows[4])
+float peel_maturity(float radius_10, float mature_1, float4 rows[4])
 {
     bool local_21 = (bool)0;
 
@@ -1758,7 +1750,7 @@ float peel_maturity(float radius_11, float mature_1, float4 rows[4])
     if (_e11) {
         return 0.0;
     }
-    const float _e16 = peel_amount(radius_11, mature_1, rows[1].w, rows[3]);
+    const float _e16 = peel_amount(radius_10, mature_1, rows[1].w, rows[3]);
     float coverage_1 = (_e16 * rows[0].w);
     return (coverage_1 * (1.0 - smoothstep(0.012, 0.022, mature_1)));
 }
@@ -1773,11 +1765,11 @@ PeelResponse ConstructPeelResponse(float3 arg0, float arg1, float2 arg2, float a
     return ret;
 }
 
-PeelResponse peel_response(float2 arc_2, float along_5, float radius_12, float mature_2, float2 foot, float3 old_1, float4 inner, float4 early_1, float4 late_1, float4 zones_1)
+PeelResponse peel_response(float2 arc_2, float along_5, float radius_11, float mature_2, float2 foot, float3 old_1, float4 inner, float4 early_1, float4 late_1, float4 zones_1)
 {
     bool local_22 = (bool)0;
 
-    const float _e11 = peel_amount(radius_12, mature_2, early_1.w, zones_1);
+    const float _e11 = peel_amount(radius_11, mature_2, early_1.w, zones_1);
     if (!((inner.w <= 0.0))) {
         local_22 = (_e11 <= 0.0);
     } else {
@@ -1788,8 +1780,8 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_12, float m
         const PeelResponse peelresponse = ConstructPeelResponse(old_1, 0.0, (0.0).xx, 0.0, 0.0);
         return peelresponse;
     }
-    float ratio_1 = (radius_12 / zones_1.w);
-    float branch = lerp(0.5, 1.0, smoothstep(0.006, 0.036, radius_12));
+    float ratio_1 = (radius_11 / zones_1.w);
+    float branch = lerp(0.5, 1.0, smoothstep(0.006, 0.036, radius_11));
     float size = (zones_1.x * (0.3 + (0.7 * smoothstep(2.5, 20.0, ratio_1))));
     float axial = smoothstep(4.0, 16.0, zones_1.y);
     float transverse = (1.0 - smoothstep(0.0, 1.1, zones_1.y));
@@ -1809,7 +1801,7 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_12, float m
     const float _e124 = peel_strands(rest, float2(17.0, 12.0), foot);
     float3 p_15 = (float3(((arc_2 / (branch).xx) + origin.xy), rest.z) / reference.xxy);
     float unit = min(span_6.x, span_6.y);
-    float2 tangent = (float2(-(arc_2.y), arc_2.x) / (radius_12).xx);
+    float2 tangent = (float2(-(arc_2.y), arc_2.x) / (radius_11).xx);
     const float _e146 = peel_strands(p_15, float2(1.6, 1.2), (foot / span_6));
     const float _e151 = peel_strands(p_15, float2(4.3, 3.1), (foot / span_6));
     float2 along_grain = lerp(float2(1.0, 0.21), float2(0.22, 1.0), transverse);
@@ -1822,8 +1814,8 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_12, float m
     float fray = (((0.075 * _e173) + (0.085 * _e169)) * (1.0 - (0.6 * axial)));
     float across_warp = ((((0.55 * _e146) + (0.24 * _e151)) + (lerp(0.35, 1.0, transverse) * tear)) + fray);
     float end_warp = ((((0.39 * _e151) - (0.36 * _e146)) + (lerp(1.0, 0.29, transverse) * tear)) - fray);
-    float spacing_3 = (transverse * ((0.83 * _e124) + (0.44 * _e151)));
-    float3 q_6 = (p_15 + float3((tangent * across_warp), (end_warp + spacing_3)));
+    float spacing_2 = (transverse * ((0.83 * _e124) + (0.44 * _e151)));
+    float3 q_6 = (p_15 + float3((tangent * across_warp), (end_warp + spacing_2)));
     const BarkCell _e235 = bark_network(q_6, (1.0).xxx, true);
     float3 id_5 = floor((q_6 + _e235.next));
     float oxidation = ((((0.33 * _e146) + (0.2 * _e151)) + (0.095 * _e162)) + (0.06 * _e169));

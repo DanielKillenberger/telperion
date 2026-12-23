@@ -105,7 +105,8 @@ fn effective_papery(mat: &MaterialParams) -> f32 {
 struct Relief<'a> {
     mat: &'a MaterialParams,
     ridge: f32,
-    /// 1 where the bark furrows, 0 where it peels.
+    /// 1 where the bark furrows, 0 where it peels: how much of the relief the
+    /// mesh may take, never how deep the relief is.
     furrows: f32,
     spacing: f64,
     maps: BakedMapPair,
@@ -135,7 +136,7 @@ impl<'a> Relief<'a> {
         };
         let furrow =
             mat.furrow_strength + mature * (mat.mature_furrow_strength - mat.furrow_strength);
-        furrow as f32 * self.furrows
+        furrow as f32
     }
 
     /// The share of the relief that stands in the mesh.
@@ -144,7 +145,7 @@ impl<'a> Relief<'a> {
             * f64::from(bark_mesh_share_cpu(
                 radius as f32,
                 self.ridge,
-                self.furrow(radius, y),
+                self.furrow(radius, y) * self.furrows,
             ))
     }
 
@@ -662,4 +663,39 @@ pub(crate) fn build_lod0_relief_wood(
             }
         },
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Half peeling bark leaves half its relief to the material's ray. The two
+    /// halves are of one depth, or the mesh and its shading would disagree.
+    #[test]
+    fn peeling_bark_takes_less_of_the_relief_and_no_less_deep() {
+        let at = |peel_curl: f64| {
+            let mat = MaterialParams {
+                furrow_strength: 0.38,
+                mature_furrow_strength: 0.38,
+                ridge_scale: 0.032,
+                depth_strength: 1.0,
+                peel_curl,
+                ..MaterialParams::default()
+            };
+            let relief = Relief::new(&mat, &BarkBakeInputs::from_material(&mat)).expect("furrowed");
+            let chart = [1.0, 0.0, 0.2];
+            // What a unit of height adds, whatever the atlas reads there.
+            let taken = relief.lift(chart, true, 1.0, 1.0) - relief.lift(chart, true, 1.0, 0.0);
+            let share = relief.share(true, 0.2, 1.0);
+            (share, taken / share)
+        };
+        let (whole, depth) = at(0.0);
+        let (half, same) = at(0.215);
+        assert!((whole - 1.0).abs() < 1e-3, "{whole}");
+        assert!((half - 0.5).abs() < 1e-3, "{half}");
+        assert!(
+            (depth - same).abs() < 1e-6 && depth > 0.01,
+            "{depth} {same}"
+        );
+    }
 }

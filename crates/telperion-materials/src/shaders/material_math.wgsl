@@ -546,7 +546,8 @@ fn bark_furrowed(furrow: f32) -> f32 {
 
 // The mesh takes the relief of furrowed bark on wood too stout to bear
 // leaves. Papery bark (its furrow gated to nothing), twigs, and ridges finer
-// than the closest vertices follow (`bark_mesh_spacing`) keep the ray.
+// than the closest vertices follow (`bark_mesh_spacing`) keep the ray. The
+// gate says which of the two carries the relief, never how deep it is.
 fn bark_mesh_share(radius: f32, ridge: f32, furrow: f32) -> f32 {
     return bark_furrowed(furrow) * smoothstep(0.025, 0.065, radius)
         * smoothstep(0.005, 0.01, ridge);
@@ -579,13 +580,6 @@ fn bark_skirt_lift(own: f32, bearer: f32, share: f32) -> f32 {
 // what they lose.
 fn bark_mesh_follow(spacing: f32, ridge: f32) -> f32 {
     return 1.0 - smoothstep(0.5, 1.0, spacing / max(ridge, 0.0001));
-}
-
-// Metres the mesh moves for one unit of height.
-fn bark_mesh_metres(radius: f32, ridge: f32, furrow: f32, strength: f32, spacing: f32) -> f32 {
-    return bark_mesh_share(radius, ridge, furrow)
-        * bark_mesh_follow(spacing, ridge)
-        * bark_relief_metres(radius, ridge, furrow, strength);
 }
 
 // The atlas level whose texels are as wide as the mesh can follow.

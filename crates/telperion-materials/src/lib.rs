@@ -121,7 +121,6 @@ mod tests {
             "bark_relief_metres",
             "bark_furrowed",
             "bark_mesh_share",
-            "bark_mesh_metres",
             "bark_pom_fade",
             "bark_pom_uv_ray",
             "bark_pom_refine",

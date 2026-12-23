@@ -40,7 +40,7 @@ struct BarkSample { normal: vec3f, height: f32, cavity: f32, detail: vec4f }
 // Canonical `bark_blend`, `bark_relief`, `bark_depth`, `bark_coords`,
 // `bark_coords_collar`, `bark_micro_fibre`, `cork_filtered`, `cork`,
 // `cork_diffuse`, `bark_rosette_chart`, `bark_rosette_patina`,
-// `charlie_sheen_ndf`, `bark_roughness_eval`, `bark_mesh_metres`,
+// `charlie_sheen_ndf`, `bark_roughness_eval`, `bark_mesh_follow`,
 // `bark_pom_fade`, and `bark_pom_refine` live in `telperion-materials`
 // (`material_math.wgsl`).
 
@@ -250,13 +250,13 @@ fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
 // End bark sample
 
 // How far the mesh stands off the smooth wood here, in metres along its
-// normal. The view, the prepass and the sun's map all ask this one function,
-// each at its own vertex spacing. `skirt` is the bearer's share where wood
+// normal. `taken` is the relief the mesh may carry, in metres for one unit of
+// height, before `spacing` costs it any. `skirt` is the bearer's share where wood
 // lying on its bearer reads the bearer's bark. It crosses those furrows at a
 // slant, its vertices drawn apart along the bearer, so it reads them coarser.
-fn bark_mesh_lift(chart: vec3f, ridge: f32, furrow: f32, strength: f32, flow: f32,
+fn bark_mesh_lift(chart: vec3f, ridge: f32, taken: f32, flow: f32,
     layer: i32, spacing: f32, skirt: f32) -> f32 {
-    let metres = bark_mesh_metres(chart.z, ridge, furrow, strength, spacing);
+    let metres = taken * bark_mesh_follow(spacing, ridge);
     if (metres <= 0.0) { return 0.0; }
     let circle = vec2f(cos(chart.y), sin(chart.y));
     let uv = bark_coords_collar(circle, chart.x, chart.z, ridge, flow);
