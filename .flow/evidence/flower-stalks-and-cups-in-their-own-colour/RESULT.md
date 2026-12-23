@@ -66,6 +66,7 @@ The foliage material is recooked for graph 5.7 on top of master's bark (77d36670
 
 ## Checks
 
-- **Gate:** 1,522 of 1,527 tests passed in 714 s, under the 1,560 s budget. The five that failed, `bark_resolution`, `lobe_shade`, `petal_white`, `prefix_lod` and `thinning`, fail on master too on this desk's card, and CI skips them. Two web tests that pinned a row count failed once and were updated; all 784 then passed. The package check and the core without geometry passed.
-- **CI's jobs outside the gate:** the C++ harness, `site:build` and `studio:export:verify` passed.
-- **Live page:** `test:render` passed in headless Chromium with WebGPU. The shared browser has no WebGPU adapter.
+- **Gate**, on a5ea86da4 with master 77d366704 taken in: not green on this desk. 1,549 of 1,554 Rust tests passed. `lobe_shade`, `petal_white`, `prefix_lod` and `thinning` fail on master too on this desk's card, and CI skips them. `telperion-tune`'s `eval_diff_and_sweep_draw_what_they_are_asked_for` hit its 120 s limit while other sessions used the card; alone it passed twice, in 32 and 33 s. The run took 2,245 s against its 1,560 s budget, on the same shared card; before the merge it took 714 s. All 791 web tests, the package check and the core without geometry passed.
+- **CI** passed all 14 checks on the same commit.
+- **CI's jobs outside the gate:** the C++ harness, `site:build` and `studio:export:verify` passed again after the merge.
+- **Live page:** before the merge, `test:render` passed in headless Chromium with WebGPU. The shared browser has no WebGPU adapter.
