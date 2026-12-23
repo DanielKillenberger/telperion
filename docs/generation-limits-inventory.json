@@ -3654,10 +3654,10 @@
     "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) in emitted_aspect."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": ". clamp ( s . radius / 32 . 0 , s . radius )",
+    "path": "crates/telperion-core/src/tree/roots.rs",
+    "site": ". clamp ( at . radius / 32 . 0 , at . radius )",
     "classification": "numeric",
-    "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) when integrating drawn root volume."
+    "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) where a root's half-width is read."
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",

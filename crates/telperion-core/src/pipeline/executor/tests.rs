@@ -85,7 +85,7 @@ fn a_request_subset_builds_what_the_whole_request_builds() {
         let records = |o: &Outputs| {
             o.structure
                 .as_ref()
-                .map(|s| (s.nodes.clone(), s.topology.clone()))
+                .map(|s| (s.nodes.clone(), s.topology.clone(), s.roots.clone()))
         };
         assert_eq!(records(&structure), records(&all), "{name}: structure");
     }

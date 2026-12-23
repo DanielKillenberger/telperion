@@ -1,0 +1,42 @@
+---
+id: telperion-1-0
+title: Telperion 1.0
+after: [a-three-js-forest-of-whole-trees-runs-at-game-speed, three-js-trees-look-as-good-as-the-studio-s, a-game-can-ask-how-much-of-a-target-a-tree-hides, every-library-tree-opens-and-turns-smoothly-in-the-browser, release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip, the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p, unreal-keeps-the-twig-under-every-leaf-it-draws, the-library-opens-with-over-two-hundred-species]
+---
+
+# Telperion 1.0
+
+## Goal
+
+The next release is 1.0, for npm and the Linux Unreal plugin, and it is stunning: a developer who tries it in three.js or Unreal gets a beautiful tree within minutes and a fast forest after that, and finds 200 audited species in the library.
+
+Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunning 1.0 release", and "1.0 should ship with 200 species after being audited with the QA flow". It replaces 0.6.0, which is never published.
+
+## Acceptance Criteria
+
+- **R1 First ten minutes.** Somebody following only the README, in an empty three.js project and in an empty Unreal 5.9 Blueprint project, has a good-looking tree on screen and then a small forest. The host does both from the release candidates and writes down every stumble; each is fixed or named.
+- **R2 Looks.** For every shipped preset one whole and one close picture from the Studio, three.js and Unreal. The host screens them all and shows the owner the set. The owner's word decides.
+- **R3 Speed.** The bars of the three.js forest, the browser library and the Unreal film scene are met in one run on the release commit, on named machines.
+- **R4 A promise worth 1.0.** The public surface is written down: entries, functions, options, output layouts and family format. Names a user would find odd are changed before the release, not after. What may still change, such as the exact shape a seed grows into, is said plainly. From 1.0 on, a breaking change means 2.0.
+- **R5 Known faults.** Every known visible fault is fixed or listed in the notes in plain words. The open issues and the friction reports of the merged specs have been read for this.
+- **R6 Files.** `package.json`, lockfile and plugin say 1.0.0. The changelog and one migration guide from 0.5.0 cover every user-facing change. The Unreal zip and its checksum come from the release commit through the checked-in script, and both packages are tried in empty projects again.
+- **R7 Publishing.** Merging the version change publishes to npm by itself and cannot be cleanly undone. It happens only on the owner's word for that pull request. Afterwards npm shows 1.0.0 as latest, the tag names the merged commit, and the GitHub release carries the notes, the zip and its checksum, downloaded again and compared.
+- **R8** Docs, README and the site describe 1.0 and claim nothing that was not measured.
+- **R9 Two hundred audited species.** The live library shows at least 200 species, built-in ones included, and every one has passed the quality process in `.flow/evidence/a-gate-decides-when-a-tree-is-good-enough/RESULT.md` on the code that ships, or was accepted by the owner where its two judges differed. The bar is not lowered to reach the number: what cannot be repaired is replaced by another species that passes. Publishing them to the live library needs the owner's word.
+
+## Boundaries
+
+- Windows and macOS builds of the plugin stay parked.
+- No announcement or post without the owner's word for that text. The launch film is made beside this and is not part of it.
+- A game's own leaves on our trees are parked (owner, 23 Dec 2026); foliage is shaped with our own parameters.
+
+## Decision Context
+
+- The release tooling, plugin packaging fixes and docs prepared for 0.6.0 land first through `release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip`, without a version change.
+- The specs in `after` are the host's reading of what 1.0 needs. The owner can take any of them out.
+- 23 Dec 2026: the host had proposed to ship with every species that passes instead of waiting for 200; the owner chose 200. In the first 36 judged, 11 would be published, 15 repaired, 9 shown to the owner and 1 has a bad card. R9 supersedes the boundary "no new species" in `the-library-opens-with-over-two-hundred-species` where a replacement is needed.
+- 23 Dec 2026, merging: the owner lets the host merge each pull request once the gates, checks and review pass ("you can merge as things pass our gates and quality checks"). R7 and the publishing in R9 stay separate questions.
+
+## Open Questions
+
+None.

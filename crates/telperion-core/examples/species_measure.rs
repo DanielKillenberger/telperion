@@ -59,13 +59,17 @@ fn specimen(preset: &str, seed: u32, family: &Value) -> Result<Value, String> {
     let foliage_ms = s.plan_ms + s.placement_ms + s.cull_ms;
     let (pre_cull_instances, kept) = (leaves.placed, leaves.instances);
     let start = Instant::now();
-    let metrics = species_metrics::measure(
+    let mut metrics = species_metrics::measure(
         &report.tree,
         &wood.flattened().positions,
         &element,
         pre_cull_instances,
         &kept,
     )?;
+    // One on a full-grown leaf: how far this day's young leaves have unfolded
+    // of their length, so a small leaf in May is told from a small leaf.
+    let expansion = 1. - f64::from(f.leaf_phase(f.age)[1]);
+    metrics["leaf_expansion"] = json!({"status": "measured", "value": expansion});
     Ok(
         json!({"metrics":metrics,"timing_ms":{"growth":growth_ms,"surface":surface_ms,"foliage":foliage_ms,"measurement":start.elapsed().as_secs_f64()*1000.,"total":total.elapsed().as_secs_f64()*1000.},"counts":{"wood_vertices":wood.vertices(),"wood_triangles":wood.triangles(),"wood_dropped":wood.dropped,"prototype_vertices":element.positions.len(),"prototype_triangles":element.indices.len()/3,},"output_bytes":{"wood_positions":wood.vertices()*12,"wood_indices":wood.triangles()*6,"retained_matrices":kept.len()*std::mem::size_of::<foliage::Leaf>()}}),
     )
