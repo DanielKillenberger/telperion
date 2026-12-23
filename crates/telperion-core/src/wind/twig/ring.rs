@@ -1,6 +1,6 @@
 //! The ring of contact impulses a brush leaves in the twigs (`twig`).
 
-use super::{xyz, TwigImpulseSlot, OMEGA, TWIG_SLOTS, ZETA};
+use super::{apart_sq, xyz, TwigImpulseSlot, OMEGA, TWIG_SLOTS, ZETA};
 use crate::{
     surface::Bounds,
     wind::{contact::Contact, math::V3},
@@ -153,6 +153,15 @@ impl TwigContactRing {
             .iter()
             .rposition(|s| s.start[3] > 0.0)
             .map_or(0, |k| k + 1)
+    }
+
+    /// Whether an impulse rings within `reach` of the segment from `base`
+    /// along `chord`.
+    pub(in crate::wind) fn rings(&self, base: V3, chord: V3, reach: f32) -> bool {
+        self.slots[..self.count()].iter().any(|s| {
+            let gap = apart_sq(base, chord, xyz(s.start), xyz(s.span), s.span[3]);
+            s.start[3] > 0.0 && gap < (s.start[3] + reach).powi(2)
+        })
     }
 
     pub(in crate::wind) fn clear(&mut self) {

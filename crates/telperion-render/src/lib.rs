@@ -309,7 +309,7 @@ impl Renderer {
             foliage,
             organ,
             bloom: Default::default(),
-            wind: wind::WindSolver::default(),
+            wind: wind::WindSolver::waking(),
             wind_gpu,
             colliders: collider_overlay::ColliderOverlay::default(),
             sun: sun::Sun::default(),
@@ -396,7 +396,7 @@ impl Renderer {
             .then(|| mesh.organ.as_ref().map(|o| &o.instances))
             .flatten();
         if foliage_limbs.is_some() || organ_limbs.is_some() {
-            let mut next_wind = wind::WindSolver::default();
+            let mut next_wind = wind::WindSolver::waking();
             next_wind.set_tree(
                 &mesh.curve,
                 mesh.motion,
@@ -404,7 +404,7 @@ impl Renderer {
                 lazy_foliage,
                 lazy_organ,
             );
-            let limb_cap = next_wind.limb_count().max(1) as u32;
+            let limb_cap = next_wind.branch_count().max(1) as u32;
             for limbs in [foliage_limbs, organ_limbs].into_iter().flatten() {
                 if limbs.iter().any(|&id| id >= limb_cap) {
                     return Err(RenderError::InvalidInput(
@@ -426,7 +426,8 @@ impl Renderer {
         self.last_selection = None;
         self.colliders.clear();
         self.wood
-            .submit(&self.gpu, &mesh.curve, self.wind.run_to_limb());
+            .submit(&self.gpu, &mesh.curve, self.wind.run_to_branch());
+        self.wind_gpu.upload(&self.gpu, &mut self.wind);
         let crown = self.foliage.submit_with_prepared(
             &self.gpu,
             &mesh.foliage,
@@ -662,7 +663,7 @@ impl Renderer {
         let moved = row.sun_azimuth != self.scene.row().sun_azimuth;
         self.scene.set_row(row);
         if self.scene.row().wind_strength <= 0.0 && self.wind.calm() {
-            self.wind_gpu.upload(&self.gpu, &self.wind);
+            self.wind_gpu.upload(&self.gpu, &mut self.wind);
         }
         if let (true, Some(bounds)) = (moved, self.bounds) {
             self.place_figure(scene::figure_placement(bounds, row.sun_azimuth).0);
@@ -762,7 +763,8 @@ impl Renderer {
             self.colliders.clear();
             return Ok(());
         }
-        let instances = collider_overlay::unpack_capsules(geometry, runs, self.wind.run_to_limb())?;
+        let instances =
+            collider_overlay::unpack_capsules(geometry, runs, self.wind.run_to_branch())?;
         self.colliders.set(
             &self.gpu,
             self.surface,
@@ -787,6 +789,13 @@ impl Renderer {
     /// so the wind clock must keep advancing.
     pub fn wind_touched(&self) -> bool {
         self.wind.touched()
+    }
+
+    /// Whether the limbs on the device are where a step of this tree's wind
+    /// or contacts left them. Not on a tree just submitted, nor at rest.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn wind_running(&self) -> bool {
+        self.wind.running()
     }
 
     /// Toggle spatial gusts independently of the baseline mechanical wind.
@@ -819,9 +828,9 @@ impl Renderer {
         if (strength > 0.0 || self.wind.touched()) && self.view != View::Leaf {
             self.ensure_wind_maps();
             self.wind.advance(seconds, strength, dir_rad, gust);
-            self.wind_gpu.upload(&self.gpu, &self.wind);
+            self.wind_gpu.upload(&self.gpu, &mut self.wind);
         } else if self.wind.reset() {
-            self.wind_gpu.upload(&self.gpu, &self.wind);
+            self.wind_gpu.upload(&self.gpu, &mut self.wind);
         }
     }
 

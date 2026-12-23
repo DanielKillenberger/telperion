@@ -7,6 +7,9 @@ use crate::device::Gpu;
 const MATERIAL_MATH: &str = telperion_materials::wgsl::SURFACE_MATH;
 const PRELUDE: &str = include_str!("shaders/common.wgsl");
 const WIND: &str = include_str!("shaders/wind.wgsl");
+/// The limbs the Studio passes read and what each draws, in the including
+/// stage's group.
+const LIMBS: &str = include_str!("shaders/limbs.wgsl");
 const CANOPY: &str = include_str!("shaders/canopy.wgsl");
 const CASTER: &str = include_str!("shaders/caster.wgsl");
 const LEAF: &str = include_str!("shaders/leaf.wgsl");
@@ -94,7 +97,7 @@ pub(crate) fn foliage() -> String {
 pub(crate) fn foliage_variant(developing: bool) -> String {
     let stalk = include_str!("shaders/stalk.wgsl");
     let source = lit(&format!(
-        "{LEAF}\n{UNIT}\n{stalk}\n{}",
+        "{LEAF}\n{UNIT}\n{stalk}\n{LIMBS}\n{}",
         concat!(
             include_str!("shaders/ribbon.wgsl"),
             include_str!("shaders/forest_wind.wgsl"),
@@ -140,7 +143,7 @@ pub(crate) fn peeling_wood(burls: bool) -> String {
 
 fn wood_finish(smooth: bool, burls: bool, peeling: bool) -> String {
     let stages = format!(
-        "{}\n{}\n{}\n{}",
+        "{LIMBS}\n{}\n{}\n{}\n{}",
         concat!(
             include_str!("shaders/chart.wgsl"),
             include_str!("shaders/lenticel.wgsl"),
@@ -175,7 +178,7 @@ fn wood_finish(smooth: bool, burls: bool, peeling: bool) -> String {
 
 pub(crate) fn shadow() -> String {
     format!(
-        "{MATERIAL_MATH}\n{CASTER}\n{LEAF}\n{WIND}\n{}",
+        "{MATERIAL_MATH}\n{CASTER}\n{LEAF}\n{WIND}\n{LIMBS}\n{}",
         concat!(
             include_str!("shaders/chart.wgsl"),
             include_str!("shaders/carving_geometry.wgsl"),
@@ -345,7 +348,7 @@ pub(crate) fn veil() -> String {
 
 pub(crate) fn collider_overlay() -> String {
     format!(
-        "{MATERIAL_MATH}\n{PRELUDE}\n{WIND}\n{}",
+        "{MATERIAL_MATH}\n{PRELUDE}\n{WIND}\n{LIMBS}\n{}",
         include_str!("shaders/collider_overlay.wgsl")
     )
 }

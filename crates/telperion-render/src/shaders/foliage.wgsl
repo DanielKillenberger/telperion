@@ -21,7 +21,7 @@ struct DrawSlot { start: u32, level: f32, eye: vec4f, forward: vec4f }
 @group(1) @binding(3) var<uniform> draw_slot: DrawSlot;
 @group(1) @binding(4) var<storage, read> foliage_limbs: array<u32>;
 @group(1) @binding(5) var<storage, read> sky_vis_buf: array<u32>;
-@group(3) @binding(0) var<storage, read> limbs: array<LimbPose>;
+const LIMBS = 3u;
 
 fn leaf_sky_visibility(id: u32) -> f32 {
     let word_idx = id >> 2u;
@@ -89,7 +89,7 @@ fn foliage_moving() -> bool {
 
 fn foliage_pose(id: u32, seat: vec3f) -> LimbTransform {
     let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
-    let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
+    let l_idx = limb_of(foliage_limbs[f_idx]);
     if (u.contact.w > 0.0) {
         return forest_wind(seat, u.wind_frame, u.motion_trunk.x, u.motion_gust.yzw,
             vec3f(u.contact.zw, u.plate_profile.z), l_idx, DETAIL_OWNER, true);
@@ -306,7 +306,9 @@ fn vertex(
         out.coord = vec2f(2.0 + inward, organ_state.z); // FRUIT
     } // FRUIT
     let has_limb = arrayLength(&foliage_limbs) > 1u;
-    let limb_id = select(0u, foliage_limbs[min(id, arrayLength(&foliage_limbs) - 1u)], has_limb);
+    // A leaf keeps its limb's colour while a contact bends its branch.
+    let at_rest = ride_of(foliage_limbs[min(id, arrayLength(&foliage_limbs) - 1u)]).y;
+    let limb_id = select(0u, at_rest, has_limb);
     let var_span = abs(u.leaf_variation.y - u.leaf_variation.x) + abs(u.leaf_variation.w - u.leaf_variation.z);
     let cohort = select(
         vec2f(0.0),

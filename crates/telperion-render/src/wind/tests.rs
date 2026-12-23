@@ -12,16 +12,16 @@ struct Probe {
     count: vec4<u32>,
     twig: array<mat3x4<f32>, 8>,
 };
-@group(0) @binding(0) var<storage, read> limbs: array<LimbPose>;
-@group(0) @binding(1) var<uniform> probe: Probe;
-@group(0) @binding(2) var<storage, read> points: array<vec4<f32>>;
-@group(0) @binding(3) var<storage, read_write> drawn: array<vec4<f32>>;
+const LIMBS = 0u;
+@group(0) @binding(2) var<uniform> probe: Probe;
+@group(0) @binding(3) var<storage, read> points: array<vec4<f32>>;
+@group(0) @binding(4) var<storage, read_write> drawn: array<vec4<f32>>;
 fn twig_slot_count() -> u32 { return probe.count.x; }
 fn twig_slot(k: u32) -> mat3x4<f32> { return probe.twig[k]; }
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     if (id.x >= arrayLength(&points)) { return; }
     let point = points[id.x];
-    let at = eval_limb(point.xyz, limbs[u32(point.w)]);
+    let at = eval_limb(point.xyz, limbs[limb_of(u32(point.w))]);
     drawn[2u * id.x] = vec4(at.pos, 0.0);
     drawn[2u * id.x + 1u] = at.rot;
 }
@@ -36,10 +36,20 @@ fn storage(gpu: &Gpu, bytes: &[u8], usage: wgpu::BufferUsages) -> wgpu::Buffer {
         })
 }
 
-/// Where the device's `eval_limb` draws each `(x, y, z, limb)` of `points`:
-/// a position and a rotation a point.
-fn eval_on_device(gpu: &Gpu, solver: &WindSolver, points: &[[f32; 4]]) -> Vec<[f32; 4]> {
-    let source = format!("{}\n{PROBE}", include_str!("../shaders/wind.wgsl"));
+/// Where the device's `eval_limb` draws each `(x, y, z, name)` of `points`
+/// on the limb `limbs.wgsl` finds by its name: a position and a rotation a
+/// point.
+fn eval_on_device(
+    gpu: &Gpu,
+    solver: &WindSolver,
+    rides: &[[u32; 2]],
+    points: &[[f32; 4]],
+) -> Vec<[f32; 4]> {
+    let source = format!(
+        "{}\n{}\n{PROBE}",
+        include_str!("../shaders/wind.wgsl"),
+        include_str!("../shaders/limbs.wgsl")
+    );
     crate::shader_tests::check("twig probe", &source).unwrap();
     let module = gpu
         .device
@@ -83,6 +93,11 @@ fn eval_on_device(gpu: &Gpu, solver: &WindSolver, points: &[[f32; 4]]) -> Vec<[f
         ),
         storage(
             gpu,
+            bytemuck::cast_slice(rides),
+            wgpu::BufferUsages::STORAGE,
+        ),
+        storage(
+            gpu,
             bytemuck::cast_slice(&probe),
             wgpu::BufferUsages::UNIFORM,
         ),
@@ -122,12 +137,22 @@ fn eval_on_device(gpu: &Gpu, solver: &WindSolver, points: &[[f32; 4]]) -> Vec<[f
 
 /// The furthest the device draws a point from where the solver does, and
 /// how many points their twigs' flex moved two millimetres past their limb.
-fn worst(gpu: &Gpu, solver: &WindSolver, points: &[[f32; 4]]) -> (f32, f32, usize) {
-    let device = eval_on_device(gpu, solver, points);
+fn worst(
+    gpu: &Gpu,
+    solver: &WindSolver,
+    rides: &[[u32; 2]],
+    points: &[[f32; 4]],
+) -> (f32, f32, usize) {
+    let device = eval_on_device(gpu, solver, rides, points);
     let (mut gap, mut turned, mut flexed) = (0.0f32, 0.0f32, 0);
     for (point, drawn) in points.iter().zip(device.chunks_exact(2)) {
         let rest = [point[0], point[1], point[2]];
-        let limb = point[3] as u32;
+        let name = point[3] as u32;
+        let limb = if rides.len() < 2 {
+            name
+        } else {
+            rides[name as usize][0]
+        };
         let (at, rot) = solver.deform(limb, rest).unwrap();
         let (posed, _) = solver.poses()[limb as usize].deform(rest);
         let far = |a: &[f32], b: &[f32]| {
@@ -144,20 +169,44 @@ fn worst(gpu: &Gpu, solver: &WindSolver, points: &[[f32; 4]]) -> (f32, f32, usiz
 
 #[test]
 fn the_device_draws_a_brushed_twig_where_the_solver_puts_it() {
+    the_device_draws_where_the_solver_puts_it(Preset::OregonWhiteOak, WindSolver::default(), 0.5);
+}
+
+/// The Studio's solver, whose brushed branches the device finds by `rides`,
+/// on a tree with more branches than limbs of its own.
+#[test]
+fn the_device_draws_a_woken_branch_where_the_solver_puts_it() {
+    the_device_draws_where_the_solver_puts_it(Preset::NorwaySpruce, WindSolver::waking(), 1.5);
+}
+
+fn the_device_draws_where_the_solver_puts_it(preset: Preset, mut solver: WindSolver, radius: f32) {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         eprintln!("skipped: no device");
         return;
     };
-    let mut oak = Preset::OregonWhiteOak.parameters();
-    oak.age = 20.0;
-    let built = mesh::drawn(&oak).unwrap();
-    let mut solver = WindSolver::default();
+    let mut tree = preset.parameters();
+    tree.age = 20.0;
+    let built = mesh::drawn(&tree).unwrap();
     let leaves = Some(&built.foliage.instances);
     solver.set_tree(&built.curve, built.motion, built.bounds, leaves, None);
+    // What names a run's wood: its limb, or on a waking solver its branch.
+    let (own, branches) = (solver.limb_count(), solver.branch_count());
+    let mut rides = vec![super::RIDES_ITSELF];
+    let mut named = |solver: &mut WindSolver| {
+        if let Some(now) = solver.take_rides() {
+            rides = now.to_vec();
+        }
+        rides.clone()
+    };
+    let names = if branches > 0 {
+        solver.run_to_branch().to_vec()
+    } else {
+        solver.run_to_limb().to_vec()
+    };
     let mut points = Vec::new();
     // Every point of the wood, the roots' with it.
     for (run, r) in built.curve.runs.iter().enumerate() {
-        let limb = solver.run_to_limb()[run] as f32;
+        let limb = names[run] as f32;
         for pt in built.curve.run_points(r) {
             let c = pt.centre;
             points.push([c.x as f32, c.y as f32, c.z as f32, limb]);
@@ -178,8 +227,8 @@ fn the_device_draws_a_brushed_twig_where_the_solver_puts_it() {
     let across = [-8.0 * tip[2] / out, 0.0, 8.0 * tip[0] / out];
     let row: Vec<Contact> = (0..6)
         .map(|k| {
-            let down = 0.375 * (k as f32 - 2.5);
-            Contact::new([tip[0], tip[1] + down, tip[2]], 0.5, across).unwrap()
+            let down = 0.75 * radius * (k as f32 - 2.5);
+            Contact::new([tip[0], tip[1] + down, tip[2]], radius, across).unwrap()
         })
         .collect();
     let mut t = 0.0f32;
@@ -192,14 +241,18 @@ fn the_device_draws_a_brushed_twig_where_the_solver_puts_it() {
 
     solver.set_contacts(&row);
     step(&mut solver, 30);
-    let (gap, turned, flexed) = worst(&gpu, &solver, &points);
+    let rides = named(&mut solver);
+    let (gap, turned, flexed) = worst(&gpu, &solver, &rides, &points);
+    let woken = solver.limb_count() - own;
+    assert_eq!(woken > 0, branches > 0, "{woken} branches wake");
     assert!(flexed > 20, "the brush flexes twigs: {flexed} points");
     assert!(gap < 2e-4 && turned < 2e-4, "held: {gap} m, {turned}");
 
     solver.set_contacts(&[]);
     step(&mut solver, 3);
     assert_eq!(solver.twig_contacts().count(), 1, "the impulse rings on");
-    let (gap, turned, flexed) = worst(&gpu, &solver, &points);
+    let rides = named(&mut solver);
+    let (gap, turned, flexed) = worst(&gpu, &solver, &rides, &points);
     assert!(flexed > 8, "the twigs ring: {flexed} points");
     assert!(gap < 2e-4 && turned < 2e-4, "ringing: {gap} m, {turned}");
 
@@ -208,7 +261,8 @@ fn the_device_draws_a_brushed_twig_where_the_solver_puts_it() {
         t += 1.0 / 60.0;
         solver.advance(t, 0.9, 0.6, 0.6);
     }
-    let (gap, turned, flexed) = worst(&gpu, &solver, &points);
+    let rides = named(&mut solver);
+    let (gap, turned, flexed) = worst(&gpu, &solver, &rides, &points);
     assert!(flexed > 20, "wind whips twigs: {flexed} points");
     assert!(gap < 2e-4 && turned < 2e-4, "wind: {gap} m, {turned}");
 }
@@ -235,24 +289,25 @@ fn a_brushed_twig_moves_in_the_picture_and_in_the_suns_map_and_comes_back() {
         (still.rgba, renderer.shadow_depths().expect("the sun's map"))
     };
     let runs = tree.curve.runs.iter().filter(|r| !r.root);
-    // Pick the outermost twig the brush can reach without touching
-    // any simulated limb chord, including its own bearer.
+    // Pick the outermost twig the brush can press without touching any
+    // limb's chord or waking a branch: a push of nothing there moves nothing.
     let mut tips: Vec<_> = (runs.flat_map(|r| tree.curve.run_points(r)))
         .map(|p| p.centre)
         .collect();
     tips.sort_unstable_by(|a, b| b.x.hypot(b.z).total_cmp(&a.x.hypot(a.z)));
-    let vector =
-        |[x, y, z]: [f32; 3]| telperion_core::math::Vec3::new(x as f64, y as f64, z as f64);
+    let mut trial = WindSolver::waking();
+    trial.set_tree(&tree.curve, tree.motion, tree.bounds, None, None);
+    let own = trial.limb_count();
     let tip = tips
         .into_iter()
         .find(|p| {
-            (0..renderer.wind.limb_count()).all(|id| {
-                let limb = renderer.wind.limb_info(id as u32).unwrap();
-                let rel = *p - vector(limb.pivot);
-                let dir = vector(limb.dir);
-                let along = rel.dot(dir).clamp(0.0, limb.length as f64);
-                (rel - dir * along).length() > 0.25
-            })
+            let at = [p.x as f32, p.y as f32, p.z as f32];
+            trial.set_contacts(&[Contact::new(at, 0.25, [0.0; 3]).unwrap()]);
+            trial.advance(1.0 / 60.0, 0.0, 0.0, 0.0);
+            let free = trial.limb_count() == own && !trial.contact_moved();
+            trial.set_contacts(&[]);
+            trial.reset();
+            free
         })
         .expect("a brushable free twig");
     let centre = [tip.x as f32, tip.y as f32, tip.z as f32];

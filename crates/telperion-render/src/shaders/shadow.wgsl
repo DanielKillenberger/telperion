@@ -27,7 +27,7 @@ fn twig_slot(k: u32) -> mat3x4<f32> {
     return light.twig[k];
 }
 
-@group(2) @binding(0) var<storage, read> limbs: array<LimbPose>;
+const LIMBS = 2u;
 
 /// Stationary scale figure caster: never sways in wind.
 @vertex
@@ -45,7 +45,7 @@ fn wood(
     var pos = position;
     var nrm = normal;
     if (wind_domain.z > 0.0 || light.wind.z > 0.0 || light.caster.w > 0.0) {
-        let idx = min(limb & 0x00FFFFFFu, arrayLength(&limbs) - 1u);
+        let idx = limb_of(limb & 0x00FFFFFFu);
         let xform = studio_wind(blend_far_wind(position, eval_limb(position, limbs[idx]), light.motion_gust.yzw, light.caster.z), light.motion_trunk.x);
         pos = xform.pos;
         nrm = qrot(xform.rot, normal);
@@ -139,7 +139,7 @@ fn foliage(
     if (wind_domain.z > 0.0 || light.wind.z > 0.0 || light.caster.w > 0.0) {
         let seat = placement[3].xyz;
         let f_idx = min(id, arrayLength(&foliage_limbs) - 1u);
-        let l_idx = min(foliage_limbs[f_idx], arrayLength(&limbs) - 1u);
+        let l_idx = limb_of(foliage_limbs[f_idx]);
         let xform = studio_wind(blend_far_wind(seat, eval_bearer(seat, limbs[l_idx]), light.motion_gust.yzw, light.caster.z), light.motion_trunk.x);
         world = vec4<f32>(xform.pos + qrot(xform.rot, world.xyz - seat), 1.0);
     }

@@ -95,6 +95,8 @@ pub(crate) struct ForestWindPool {
     mid_pipeline: wgpu::ComputePipeline,
     mid_group: Option<((u64, u64, u64), wgpu::BindGroup)>,
     limbs: Owned,
+    /// What the organ pass reads for rides: here every limb names itself.
+    rides: Owned,
     organ_group: wgpu::BindGroup,
     generation: u64,
     hard_limit: u64,
@@ -109,6 +111,7 @@ impl ForestWindPool {
             .min(gpu.device.limits().max_storage_buffer_binding_size)
             & !3;
         let limbs = create_limbs_buffer(gpu, &[Limb::IDENTITY]);
+        let rides = create_rides_buffer(gpu);
         let module =
             crate::shaders::module(gpu, "forest mid wind", crate::shaders::forest_mid_wind());
         let mid_pipeline = gpu
@@ -133,8 +136,9 @@ impl ForestWindPool {
             jobs_gen: 0,
             mid_pipeline,
             mid_group: None,
-            organ_group: organ_group(gpu, &limbs),
+            organ_group: organ_group(gpu, &limbs, &rides),
             limbs,
+            rides,
             generation: 1,
             hard_limit,
         }
@@ -314,7 +318,7 @@ impl ForestWindPool {
                     mapped_at_creation: false,
                 },
             );
-            self.organ_group = organ_group(gpu, &self.limbs);
+            self.organ_group = organ_group(gpu, &self.limbs, &self.rides);
             self.generation = self.generation.wrapping_add(1);
             reallocated = true;
         }
@@ -456,12 +460,31 @@ impl ForestWindPool {
     }
 
     pub(crate) fn bytes(&self) -> u64 {
-        self.limbs.size() + self.jobs_buf.as_ref().map_or(0, |h| h.buffer().size())
+        self.limbs.size()
+            + self.rides.size()
+            + self.jobs_buf.as_ref().map_or(0, |h| h.buffer().size())
     }
 }
 
-fn organ_group(gpu: &Gpu, limbs: &Owned) -> wgpu::BindGroup {
-    crate::wind::make_group(gpu, &crate::wind::WindGpu::make_layout(gpu), limbs)
+fn organ_group(gpu: &Gpu, limbs: &Owned, rides: &Owned) -> wgpu::BindGroup {
+    let layout = crate::wind::WindGpu::make_layout(gpu);
+    crate::wind::make_group(gpu, &layout, limbs, rides)
+}
+
+fn create_rides_buffer(gpu: &Gpu) -> Owned {
+    let rides = crate::wind::RIDES_ITSELF;
+    let bytes: &[u8] = bytemuck::cast_slice(&rides);
+    let buf = Owned::create(
+        gpu,
+        &wgpu::BufferDescriptor {
+            label: Some("forest wind rides"),
+            size: bytes.len() as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        },
+    );
+    gpu.queue.write_buffer(&buf, 0, bytes);
+    buf
 }
 
 fn create_limbs_buffer(gpu: &Gpu, initial: &[Limb]) -> Owned {
