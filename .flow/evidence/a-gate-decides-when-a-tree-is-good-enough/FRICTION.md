@@ -30,3 +30,11 @@ Doing: judging batch 1. What hindered: the Royal Horticultural Society writes "w
 ## 23 Dec 2026, instructions unread again
 
 Doing: screening batches 2 to 6 and searching photographs. What hindered: three instructions of the parent chat waited 23, 90 and 85 minutes, among them the new first priority and a wrong measure; `execution_inbox` returns 70 KB, so I had stopped calling it. Cost: about 25 minutes of work in the wrong order. What would have removed it: a short note in the child's next tool result that an instruction waits. Until then: `execution_get` on the session's own delegation at every step, which is small.
+
+## 23 Dec 2026, the photograph search refused us
+
+Doing: finding photographs for the owner's pairs. What hindered: the Wikimedia Commons search answered "too busy" as if it were a normal, empty answer, so for a while it looked as though there were no photographs. Cost: about 25 minutes. Removed: `refs.py` tries again on such an answer and asks no faster than every 5 seconds, and the pictures came from Commons categories and iNaturalist instead of the search.
+
+## 23 Dec 2026, the graphics card held for more than 12 minutes by one job
+
+Doing: drawing the owner's leaf close-ups. What hindered: an Unreal check kept the card's lock beyond the agreed 10 minutes, with about six jobs waiting. Cost: about 15 minutes. What removed it: the same code version built on the MacBook in 25 seconds, where a whole round of tries takes 4 minutes. Remedy: draw stills there first; keep the desk's card for what needs it.

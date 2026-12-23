@@ -402,7 +402,7 @@
  "28": {
   "name": "Joshua tree",
   "latin": "Yucca brevifolia",
-  "facts": "Real: 6 to 15 m, leaves 15 to 35 cm. Ours: %s m.",
+  "facts": "Real: 6 to 15 m, leaves 15 to 35 cm. Ours: about 6 m.",
   "whole": {
    "real": "1440x1440+200+0",
    "note": "Joshua Tree National Park"
@@ -430,8 +430,9 @@
   "latin": "Platanus \u00d7 acerifolia",
   "facts": "Real: 20 to 40 m full-grown, leaves 10 to 20 cm. Ours: 28 m, leaves 18 cm.",
   "whole": {
-   "aspect": 0.75,
-   "real": "1353x1804+0+0"
+   "aspect": 0.9,
+   "real": "960x1067+0+213",
+   "note": "a young street tree, 1 November"
   },
   "leaves": {
    "note": "a young plant"
@@ -480,7 +481,7 @@
   "real": true,
   "name": "Yoshino cherry",
   "latin": "Prunus \u00d7 yedoensis",
-  "facts": "Real: 5 to 12 m, flowers in March and April before the leaves. Ours: 6.9 m, 8 m wide, in flower.",
+  "facts": "Real: 5 to 12 m, flowers in early spring before the leaves. Ours: 6.9 m, 8 m wide, in flower.",
   "whole": {
    "aspect": 1.5,
    "note": "7 April, Japan"
@@ -496,7 +497,7 @@
   "real": true,
   "name": "Copper beech",
   "latin": "Fagus sylvatica 'Purpurea'",
-  "facts": "Real: 20 to 40 m full-grown, leaves 5 to 10 cm. Ours: 11 m, leaves 8 cm, in June.",
+  "facts": "Real: 25 to 35 m full-grown, leaves 5 to 10 cm. Ours: 11 m, leaves 8 cm, in June.",
   "whole": {
    "real": "1440x1440+150+0",
    "note": "an older tree, Denmark"
