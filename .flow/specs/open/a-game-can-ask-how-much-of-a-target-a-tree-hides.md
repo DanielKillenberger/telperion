@@ -54,6 +54,8 @@ The run was stopped by its time limit before Scots pine finished, so pine has no
 - **Inputs that exist.** `engine.build(family, { structure: true, field: { n } })` in the published 0.5.0 gives the segments and the leaf counts. The leaf count is taken before the crown cull.
 - **Timing noise.** Other builds were using the machine during these runs. Take the bars in R3 on a quiet machine, and report the load with the figure.
 
+- **Scots pine's bar, set before the code was written (R2).** The host's method (cone, worst limb, 5 cm, 64 cells) scored against a rewritten truth test on 23 Dec 2026: birch 96 to 97 % / 0.042 at 48 rays, which repeats the host's own figures, oak 96 % / 0.051, spruce 92 % / 0.089, pine 94 % / 0.064. With 192 rays, which halve the truth's own sampling noise, pine is 95 % / 0.052. The other bars sit 1 to 2 points and about 0.01 inside their first measurement, so pine's bar is **93 % agreement and a mean error no worse than 0.07**. The two species nothing is tuned on are fixed now as European beech and weeping willow.
+
 ## Open Questions
 
 None for the owner. Names and the exact entry are the builder's to propose in the pull request.
