@@ -21,4 +21,16 @@ What was changed, by cause, and where the value comes from. `changes.json` has e
 
 **Arrangement and flowering month** agree with the sources in all 200. 8 and 132 are the same species, *Pinus mugo*.
 
-Still open: leaves of 89 and others are drawn smaller than their rows say, because the space on a fine shoot sets their size. That comes next.
+## Batch 2, 2026-12-23
+
+**The measure was wrong, not the leaf.** The still open point of batch 1 is settled: 89's leaflets are the right size on the tree. The measure read a leaning blade too short (pull request 330). Small-leaved shrubs really are drawn short; the generator is being changed for them.
+
+**Flowers and fruit on old wood.** 121 Rowan and 43 Sea buckthorn no longer flower on the trunk; sea buckthorn bears its berries along last year's shoots.
+
+**Flowers without their centre or petals.** 15 Camellia: broad overlapping petals in red-pink, yellow stamens. 46 Tea and 24 Dog rose: yellow stamens. 32 Gum rockrose: the plain white form with golden stamens, because a flower has one colour for its spots and its stamens. 78 Saucer magnolia: upright cups of separate petals.
+
+**Leaf edges.** 34 Holly: wavy with spines. 109, 110, 111, 113, 190: teeth that can be seen. 42 Guelder rose: pointed lobes with teeth. 37 Rose of Sharon: at most three lobes, toothed.
+
+**Crown.** 121 Rowan: upright and 9.3 m tall instead of 7.3 m by 8.6 m; berries in flat hanging clusters.
+
+**Causes in the generator, not mended here.** A shaded shoot flowers as often as a sunny one, so 18, 29 and 78 keep single flowers at the trunk foot. A bush that cannot pay for one year's upkeep dies whole instead of dropping shaded shoots, so 3, 8, 132 and others come out bare at some seeds.

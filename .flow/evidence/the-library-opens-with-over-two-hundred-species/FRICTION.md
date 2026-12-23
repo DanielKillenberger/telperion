@@ -15,3 +15,5 @@
 - **2026-12-23, leaves smaller than their rows.** The leaf view draws the leaf at its full size, the tree shrinks it to the room on its shoot, and nothing says so: a horse chestnut leaflet of 18.5 cm is drawn at 5. About an hour of trying rows that do nothing. A line in the measure, "leaves drawn at 0.26 of their size", would have removed it.
 - **2026-12-23, my own mistake.** I stopped my own web server by name pattern, against the rule. Nothing else was hit. By process number from now on.
 - **2026-12-23, helpers that delete.** The command guard refuses scripts that remove their own temporary files. Mine now write new names each time, about 10 minutes.
+- **2026-12-23, a wrong measure sent everyone the wrong way.** The leaf length read a leaning blade too short; 129 of 186 species looked at fault, 39 are. My hour of trying rows, the quality check's refusals and a spec rested on it. A test of the measure on a compound leaf would have removed it.
+- **2026-12-23, `gh pr edit` fails** on this repository (projects classic) and says so on one line only; the review lines of #329 were missing for an hour. `gh api -X PATCH` works.

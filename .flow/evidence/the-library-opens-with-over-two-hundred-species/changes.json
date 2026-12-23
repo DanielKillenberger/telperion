@@ -1,736 +1,853 @@
 {
-"58": {
-"/material/shootRed": 0.035,
-"/material/shootGreen": 0.075,
-"/material/shootBlue": 0.025,
-"/canopy/size": 1.0
-},
-"148": {
-"/material/shootRed": 0.06,
-"/material/shootGreen": 0.12,
-"/material/shootBlue": 0.03
-},
-"180": {
-"/material/shootRed": 0.05,
-"/material/shootGreen": 0.1,
-"/material/shootBlue": 0.03,
-"/traits/form/fineShootLeafM2": 0.12
-},
-"182": {
-"/material/shootRed": 0.05,
-"/material/shootGreen": 0.1,
-"/material/shootBlue": 0.03,
-"/traits/form/fineShootLeafM2": 0.06
-},
-"183": {
-"/bloom/senescence": 0.8,
-"/bloom/displayPhase": 0.7,
-"/bloom/opens": 0.65
-},
-"122": {
-"/traits/form/apicalRelax": 0.95,
-"/traits/form/apicalRelaxHeightM": 9.0,
-"/traits/form/branchReadiness": 6.0,
-"/bloom/budburst": 0.2,
-"/bloom/displayPhase": 0.46,
-"/bloom/opens": 0.41,
-"/material/shootRed": 0.08,
-"/material/shootGreen": 0.09,
-"/material/shootBlue": 0.04,
-"/traits/form/fineShootLeafM2": 0.12,
-"/traits/form/crownArrest": 0.4,
-"/traits/form/apicalControl": 0.35,
-"/traits/form/crownClearFrac": 0.25,
-"/element/width": 0.028,
-"/bloom/petalLength": 0.018,
-"/bloom/petalWidth": 0.014,
-"/bloom/flowering": 0.75
-},
-"185": {
-"/traits/form/apicalRelax": 0.8,
-"/traits/form/apicalRelaxHeightM": 16.0,
-"/traits/form/twigForkProb": 0.9
-},
-"196": {
-"/traits/form/apicalRelax": 0.8,
-"/traits/form/apicalRelaxHeightM": 16.0,
-"/traits/form/twigForkProb": 0.9
-},
-"189": {
-"/traits/form/apicalRelax": 1.0,
-"/traits/form/apicalRelaxHeightM": 5.5,
-"/traits/form/apicalControl": 0.2,
-"/traits/form/lateralAngleTarget": 0.55,
-"/traits/form/crownArrest": 0.75,
-"/traits/form/insertionRad": 0.95,
-"/traits/form/crownClearFrac": 0.35,
-"/traits/form/shootMaxM": 0.95,
-"/traits/form/twigDroopHi": 1.6
-},
-"131": {
-"/traits/form/apicalControl": 0.5,
-"/traits/form/shootMaxM": 0.9
-},
-"138": {
-"/traits/form/apicalRelax": 0.95,
-"/traits/form/apicalRelaxHeightM": 6.0,
-"/traits/form/apicalControl": 0.2,
-"/traits/form/crownArrest": 0.7
-},
-"61": {
-"/traits/form/crownArrest": 0.9
-},
-"1": {
-"/bloom/flowering": 1.0,
-"/bloom/florets": 6.0,
-"/bloom/petalLength": 0.0075,
-"/bloom/petalWidth": 0.0045,
-"/material/bloomFrontRed": 0.38,
-"/material/bloomFrontGreen": 0.42,
-"/material/bloomFrontBlue": 0.95,
-"/material/bloomBackRed": 0.45,
-"/material/bloomBackGreen": 0.48,
-"/material/bloomBackBlue": 0.95
-},
-"4": {
-"/bloom/florets": 9.0,
-"/bloom/petalLength": 0.0022,
-"/bloom/petalWidth": 0.0014,
-"/bloom/pedicel": 0.0012,
-"/bloom/flowering": 0.7,
-"/bloom/displayPhase": 0.47,
-"/bloom/opens": 0.42
-},
-"6": {
-"/material/shootRed": 0.05,
-"/material/shootGreen": 0.09,
-"/material/shootBlue": 0.025,
-"/material/matureRed": 0.09,
-"/material/matureGreen": 0.075,
-"/material/matureBlue": 0.045
-},
-"11": {
-"/bloom/flowering": 0.8,
-"/bloom/rachis": 0.16,
-"/bloom/petalLength": 0.011,
-"/bloom/petalWidth": 0.009,
-"/bloom/pedicel": 0.03,
-"/bloom/pedicelVariation": 0.6,
-"/bloom/spreadVariation": 0.5,
-"/material/bloomFrontRed": 0.38,
-"/material/bloomFrontGreen": 0.13,
-"/material/bloomFrontBlue": 0.62,
-"/material/bloomBackRed": 0.42,
-"/material/bloomBackGreen": 0.16,
-"/material/bloomBackBlue": 0.62
-},
-"16": {
-"/bloom/flowering": 0.6,
-"/bloom/florets": 14.0,
-"/bloom/petalLength": 0.028,
-"/bloom/petalWidth": 0.022,
-"/bloom/pedicel": 0.028,
-"/bloom/rachis": 0.04,
-"/bloom/displayPhase": 0.47,
-"/bloom/opens": 0.42
-},
-"20": {
-"/material/leafFrontBlue": 0.012,
-"/material/leafBackBlue": 0.015,
-"/material/leafFrontGreen": 0.06,
-"/material/shootBlue": 0.012,
-"/material/bloomFrontGreen": 0.62,
-"/material/bloomBackGreen": 0.6,
-"/bloom/lateralFlowering": 0.12
-},
-"29": {
-"/bloom/flowering": 1.0,
-"/bloom/droop": -1.0,
-"/bloom/spread": 45.0,
-"/bloom/pedicel": 0.02,
-"/bloom/petalLength": 0.02,
-"/bloom/displayPhase": 0.68,
-"/bloom/opens": 0.63,
-"/bloom/senescence": 0.8
-},
-"22": {
-"/bloom/lateralFlowering": 0.1,
-"/bloom/petalLength": 0.009,
-"/bloom/petalWidth": 0.009,
-"/element/lobeDepth": 0.75,
-"/bloom/budburst": 0.2
-},
-"23": {
-"/bloom/pedicel": 0.085,
-"/bloom/rachis": 0.002,
-"/bloom/spread": 80.0,
-"/bloom/spreadVariation": 0.0,
-"/bloom/pedicelVariation": 0.9,
-"/bloom/petalLength": 0.008,
-"/material/bloomFrontRed": 0.93,
-"/material/bloomFrontGreen": 0.9,
-"/material/bloomFrontBlue": 0.72,
-"/material/bloomBackRed": 0.93,
-"/material/bloomBackGreen": 0.9,
-"/material/bloomBackBlue": 0.72,
-"/bloom/flowering": 1.0,
-"/bloom/petalWidth": 0.0085,
-"/bloom/droop": -1.0
-},
-"24": {
-"/bloom/lateralFlowering": 0.05,
-"/bloom/petalLength": 0.028,
-"/bloom/petalWidth": 0.027,
-"/material/bloomFrontRed": 0.95,
-"/material/bloomFrontGreen": 0.45,
-"/material/bloomFrontBlue": 0.57,
-"/material/bloomBackGreen": 0.5,
-"/material/bloomBackBlue": 0.62
-},
-"26": {
-"/bloom/florets": 64.0,
-"/bloom/rachis": 0.18,
-"/bloom/pedicel": 0.07,
-"/bloom/pedicelVariation": 0.8,
-"/bloom/spreadVariation": 1.0,
-"/bloom/spread": 70.0,
-"/bloom/petalLength": 0.006,
-"/bloom/petalWidth": 0.004,
-"/bloom/stamenLength": 0.02,
-"/bloom/stamens": 20.0,
-"/bloom/stamenWidth": 0.0003,
-"/material/bloomFrontRed": 0.7,
-"/material/bloomFrontGreen": 0.33,
-"/material/bloomFrontBlue": 0.38,
-"/material/bloomBackRed": 0.7,
-"/material/bloomBackGreen": 0.33,
-"/material/bloomBackBlue": 0.38
-},
-"28": {
-"/material/leafFrontRed": 0.36,
-"/material/leafFrontGreen": 0.01,
-"/material/leafFrontBlue": 0.025,
-"/material/leafBackRed": 0.45,
-"/material/leafBackGreen": 0.04,
-"/material/leafBackBlue": 0.06,
-"/material/hueRangeLow": -0.03,
-"/material/hueRangeHigh": 0.02,
-"/material/brightnessRangeLow": -0.45,
-"/material/brightnessRangeHigh": 0.1,
-"/material/leafChromaVariation": 0.4
-},
-"33": {
-"/material/shootRed": 0.09,
-"/material/shootGreen": 0.06,
-"/material/shootBlue": 0.03,
-"/material/leafFrontGreen": 0.05,
-"/material/leafFrontRed": 0.012,
-"/bloom/displayPhase": 0.8,
-"/bloom/petalLength": 0.0085,
-"/bloom/lateralFlowering": 0.015
-},
-"34": {
-"/bloom/lateralFlowering": 0.03,
-"/bloom/ovaryExpansion": 1.5,
-"/material/leafFrontGreen": 0.04,
-"/material/leafFrontRed": 0.008,
-"/material/leafFrontBlue": 0.008,
-"/material/cuticleGloss": 0.6
-},
-"36": {
-"/bloom/rachis": 0.24,
-"/bloom/petalLength": 0.015,
-"/bloom/petalWidth": 0.013,
-"/bloom/pedicel": 0.014,
-"/material/bloomFrontRed": 0.3,
-"/material/bloomFrontGreen": 0.07,
-"/material/bloomFrontBlue": 0.55,
-"/material/bloomBackRed": 0.33,
-"/material/bloomBackGreen": 0.1,
-"/material/bloomBackBlue": 0.55,
-"/bloom/displayPhase": 0.64,
-"/bloom/opens": 0.59,
-"/bloom/senescence": 0.75
-},
-"40": {
-"/bloom/lateralFlowering": 0.12
-},
-"45": {
-"/canopy/leafletCount": 5.0,
-"/canopy/leafletFanArc": 230.0,
-"/element/serrationDepth": 0.4,
-"/element/serrationCount": 18.0,
-"/canopy/rachisLength": 0.05,
-"/element/length": 0.065,
-"/element/width": 0.04
-},
-"49": {
-"/bloom/petals": 3.0,
-"/bloom/petalWidth": 0.0025,
-"/bloom/petalLength": 0.02,
-"/bloom/stamens": 8.0,
-"/bloom/stamenWidth": 0.0012,
-"/bloom/open": 60.0,
-"/bloom/rachis": 0.1,
-"/bloom/displayPhase": 0.74,
-"/bloom/opens": 0.69,
-"/bloom/senescence": 0.8
-},
-"70": {
-"/bloom/florets": 24.0,
-"/bloom/petalLength": 0.009,
-"/bloom/petalWidth": 0.008,
-"/bloom/rachis": 0.07,
-"/material/bloomFrontRed": 0.9,
-"/material/bloomFrontGreen": 0.3,
-"/material/bloomFrontBlue": 0.45,
-"/material/bloomBackRed": 0.9,
-"/material/bloomBackGreen": 0.27,
-"/material/bloomBackBlue": 0.42,
-"/bloom/stamens": 0.0,
-"/bloom/lateralFlowering": 0.05,
-"/bloom/displayPhase": 0.48,
-"/bloom/opens": 0.43
-},
-"73": {
-"/material/leafFrontRed": 0.043,
-"/material/leafFrontGreen": 0.12,
-"/material/leafFrontBlue": 0.016,
-"/material/leafBackRed": 0.134,
-"/material/leafBackGreen": 0.2,
-"/material/leafBackBlue": 0.076,
-"/element/length": 0.08,
-"/element/width": 0.035
-},
-"76": {
-"/material/leafFrontRed": 0.043,
-"/material/leafFrontGreen": 0.12,
-"/material/leafFrontBlue": 0.016,
-"/material/leafBackRed": 0.134,
-"/material/leafBackGreen": 0.2,
-"/material/leafBackBlue": 0.076,
-"/element/length": 0.085,
-"/element/width": 0.025
-},
-"77": {
-"/material/leafFrontRed": 0.043,
-"/material/leafFrontGreen": 0.12,
-"/material/leafFrontBlue": 0.016,
-"/material/leafBackRed": 0.134,
-"/material/leafBackGreen": 0.2,
-"/material/leafBackBlue": 0.076,
-"/element/length": 0.12,
-"/element/width": 0.032
-},
-"78": {
-"/material/leafFrontRed": 0.043,
-"/material/leafFrontGreen": 0.12,
-"/material/leafFrontBlue": 0.016,
-"/material/leafBackRed": 0.134,
-"/material/leafBackGreen": 0.2,
-"/material/leafBackBlue": 0.076,
-"/element/length": 0.15,
-"/element/width": 0.085,
-"/canopy/size": 1.0
-},
-"80": {
-"/material/leafFrontRed": 0.043,
-"/material/leafFrontGreen": 0.12,
-"/material/leafFrontBlue": 0.016,
-"/material/leafBackRed": 0.134,
-"/material/leafBackGreen": 0.2,
-"/material/leafBackBlue": 0.076,
-"/element/length": 0.095,
-"/element/width": 0.1
-},
-"88": {
-"/material/leafFrontRed": 0.043,
-"/material/leafFrontGreen": 0.12,
-"/material/leafFrontBlue": 0.016,
-"/material/leafBackRed": 0.134,
-"/material/leafBackGreen": 0.2,
-"/material/leafBackBlue": 0.076,
-"/element/length": 0.22,
-"/element/width": 0.19
-},
-"92": {
-"/material/leafFrontRed": 0.043,
-"/material/leafFrontGreen": 0.12,
-"/material/leafFrontBlue": 0.016,
-"/material/leafBackRed": 0.134,
-"/material/leafBackGreen": 0.2,
-"/material/leafBackBlue": 0.076,
-"/element/length": 0.12,
-"/element/width": 0.06,
-"/bloom/lateralFlowering": 0.012,
-"/bloom/florets": 9.0
-},
-"121": {
-"/bloom/lateralFlowering": 0.015,
-"/bloom/ovaryExpansion": 1.3,
-"/traits/form/apicalControl": 0.35,
-"/traits/form/apicalRelax": 0.9,
-"/traits/form/apicalRelaxHeightM": 6.0,
-"/traits/form/crownClearFrac": 0.15,
-"/traits/form/insertionRad": 0.75,
-"/traits/form/lateralAngleTarget": 0.6,
-"/traits/form/crownArrest": 0.5,
-"/traits/form/branchReadiness": 5.0
-},
-"93": {
-"/bloom/lateralFlowering": 0.03,
-"/bloom/petalLength": 0.007,
-"/bloom/petalWidth": 0.007,
-"/bloom/florets": 24.0,
-"/bloom/displayPhase": 0.2,
-"/bloom/opens": 0.13
-},
-"94": {
-"/bloom/florets": 16.0,
-"/bloom/stamenWidth": 0.0018,
-"/bloom/spread": 75.0,
-"/bloom/lateralFlowering": 0.006,
-"/bloom/displayPhase": 0.48,
-"/bloom/opens": 0.43
-},
-"75": {
-"/bloom/lateralFlowering": 0.07,
-"/element/length": 0.06,
-"/element/width": 0.032
-},
-"136": {
-"/material/barkRed": 0.2,
-"/material/barkGreen": 0.15,
-"/material/barkBlue": 0.11,
-"/material/matureRed": 0.17,
-"/material/matureGreen": 0.12,
-"/material/matureBlue": 0.08
-},
-"137": {
-"/traits/form/branchReadiness": 9.0,
-"/traits/form/insertionRad": 0.4,
-"/traits/form/lateralAngleTarget": 1.3,
-"/traits/form/apicalControl": 0.6,
-"/traits/form/fineShootLeafM2": 0.045,
-"/material/shootRed": 0.05,
-"/material/shootGreen": 0.09,
-"/material/shootBlue": 0.03
-},
-"2": {
-"/bloom/displayPhase": 0.55,
-"/bloom/opens": 0.5
-},
-"3": {
-"/bloom/displayPhase": 0.46,
-"/bloom/opens": 0.41
-},
-"5": {
-"/bloom/displayPhase": 0.66,
-"/bloom/opens": 0.61,
-"/bloom/senescence": 0.8
-},
-"13": {
-"/bloom/displayPhase": 0.44,
-"/bloom/opens": 0.39
-},
-"14": {
-"/bloom/displayPhase": 0.37,
-"/bloom/opens": 0.32
-},
-"15": {
-"/bloom/displayPhase": 0.17,
-"/bloom/opens": 0.12,
-"/bloom/flowering": 1.0
-},
-"17": {
-"/bloom/displayPhase": 0.48,
-"/bloom/opens": 0.43
-},
-"18": {
-"/bloom/displayPhase": 0.45,
-"/bloom/opens": 0.4
-},
-"31": {
-"/bloom/displayPhase": 0.5,
-"/bloom/opens": 0.45
-},
-"32": {
-"/bloom/displayPhase": 0.38,
-"/bloom/opens": 0.33
-},
-"38": {
-"/bloom/displayPhase": 0.5,
-"/bloom/opens": 0.45
-},
-"46": {
-"/bloom/displayPhase": 0.82,
-"/bloom/opens": 0.77,
-"/bloom/senescence": 0.8
-},
-"51": {
-"/bloom/displayPhase": 0.72,
-"/bloom/opens": 0.67,
-"/bloom/senescence": 0.8
-},
-"52": {
-"/bloom/displayPhase": 0.2,
-"/bloom/opens": 0.15
-},
-"54": {
-"/bloom/displayPhase": 0.77,
-"/bloom/opens": 0.72,
-"/bloom/senescence": 0.8
-},
-"63": {
-"/bloom/displayPhase": 0.05,
-"/bloom/opens": 0
-},
-"65": {
-"/bloom/displayPhase": 0.42,
-"/bloom/opens": 0.37,
-"/traits/form/crownArrest": 0.75,
-"/traits/form/apicalRelaxHeightM": 10.0,
-"/traits/form/apicalControl": 0.2,
-"/traits/form/branchReadiness": 4.5,
-"/traits/form/lateralAngleTarget": 0.5,
-"/traits/form/crownClearFrac": 0.35,
-"/traits/form/wanderRadPerM": 0.15,
-"/traits/form/shootMaxM": 0.6,
-"/traits/roots/buttress": 0.4,
-"/traits/roots/exposure": 0.04
-},
-"67": {
-"/bloom/displayPhase": 0.41,
-"/bloom/opens": 0.36
-},
-"68": {
-"/bloom/displayPhase": 0.52,
-"/bloom/opens": 0.47
-},
-"71": {
-"/bloom/displayPhase": 0.55,
-"/bloom/opens": 0.5
-},
-"79": {
-"/bloom/displayPhase": 0.45,
-"/bloom/opens": 0.4
-},
-"44": {
-"/bloom/displayPhase": 0.68,
-"/bloom/senescence": 0.8,
-"/bloom/opens": 0.2
-},
-"197": {
-"/bloom/displayPhase": 0.8
-},
-"30": {
-"/traits/form/apicalRelax": 0.0,
-"/traits/form/apicalControl": 0.5,
-"/traits/form/insertionRad": 1.1,
-"/traits/form/lateralAngleTarget": 0.6,
-"/traits/form/fineShootLeafM2": 0.012
-},
-"62": {
-"/traits/form/branchReadiness": 5.0,
-"/traits/form/crownClearFrac": 0.45,
-"/traits/form/twigForkProb": 1.0
-},
-"175": {
-"/material/leafFrontRed": 0.085,
-"/material/leafFrontGreen": 0.14,
-"/material/leafFrontBlue": 0.14,
-"/material/leafBackRed": 0.115,
-"/material/leafBackGreen": 0.175,
-"/material/leafBackBlue": 0.18
-},
-"187": {
-"/material/shootRed": 0.05,
-"/material/shootGreen": 0.085,
-"/material/shootBlue": 0.03,
-"/material/leafFrontGreen": 0.055,
-"/traits/form/fineShootLeafM2": 0.1,
-"/element/width": 0.078,
-"/traits/form/twigDroopHi": 0.7,
-"/bloom/opens": 0.1,
-"/bloom/displayPhase": 0.55,
-"/bloom/flowering": 0.16,
-"/traits/form/crownArrest": 0.6,
-"/traits/form/apicalRelax": 0.8,
-"/traits/form/apicalRelaxHeightM": 10.0,
-"/bloom/ovaryExpansion": 7.0
-},
-"184": {
-"/material/shootRed": 0.05,
-"/material/shootGreen": 0.09,
-"/material/shootBlue": 0.03,
-"/bloom/lateralFlowering": 0.003,
-"/bloom/stamenLength": 0.03
-},
-"135": {
-"/traits/form/apicalRelax": 1.0,
-"/traits/form/apicalRelaxHeightM": 9.0,
-"/traits/form/apicalControl": 0.25,
-"/traits/form/crownArrest": 0.7,
-"/traits/form/crownClearFrac": 0.15,
-"/traits/form/whorlStrength": 0.5,
-"/traits/form/heightScale": 32.0,
-"/traits/form/shootMaxM": 1.1
-},
-"119": {
-"/material/leafFrontRed": 0.045,
-"/material/leafBackRed": 0.13,
-"/material/leafDeadRed": 0.77,
-"/material/transmissionRed": 0.24,
-"/material/leafFrontGreen": 0.125,
-"/material/leafBackGreen": 0.2,
-"/material/leafDeadGreen": 0.304,
-"/material/transmissionGreen": 0.52,
-"/material/leafFrontBlue": 0.028,
-"/material/leafBackBlue": 0.1,
-"/material/leafDeadBlue": 0.002,
-"/material/transmissionBlue": 0.07,
-"/bloom/senescence": 0.685,
-"/bloom/senescenceDuration": 0.16,
-"/bloom/displayPhase": 0.765
-},
-"106": {
-"/material/leafFrontRed": 0.03,
-"/material/leafBackRed": 0.19,
-"/material/leafDeadRed": 0.32,
-"/material/transmissionRed": 0.24,
-"/material/leafFrontGreen": 0.095,
-"/material/leafBackGreen": 0.25,
-"/material/leafDeadGreen": 0.002,
-"/material/transmissionGreen": 0.52,
-"/material/leafFrontBlue": 0.02,
-"/material/leafBackBlue": 0.17,
-"/material/leafDeadBlue": 0.008,
-"/material/transmissionBlue": 0.07,
-"/bloom/senescence": 0.715,
-"/bloom/senescenceDuration": 0.15,
-"/bloom/displayPhase": 0.79,
-"/bloom/anthocyanin": 1
-},
-"105": {
-"/material/leafFrontRed": 0.03,
-"/material/leafBackRed": 0.09,
-"/material/leafDeadRed": 0.61,
-"/material/transmissionRed": 0.24,
-"/material/leafFrontGreen": 0.1,
-"/material/leafBackGreen": 0.17,
-"/material/leafDeadGreen": 0.075,
-"/material/transmissionGreen": 0.52,
-"/material/leafFrontBlue": 0.02,
-"/material/leafBackBlue": 0.06,
-"/material/leafDeadBlue": 0.003,
-"/material/transmissionBlue": 0.07,
-"/bloom/senescence": 0.72,
-"/bloom/senescenceDuration": 0.16,
-"/bloom/displayPhase": 0.8,
-"/bloom/anthocyanin": 0.6
-},
-"98": {
-"/material/leafFrontRed": 0.028,
-"/material/leafBackRed": 0.1,
-"/material/leafDeadRed": 0.356,
-"/material/transmissionRed": 0.24,
-"/material/leafFrontGreen": 0.085,
-"/material/leafBackGreen": 0.17,
-"/material/leafDeadGreen": 0.011,
-"/material/transmissionGreen": 0.52,
-"/material/leafFrontBlue": 0.018,
-"/material/leafBackBlue": 0.06,
-"/material/leafDeadBlue": 0.007,
-"/material/transmissionBlue": 0.07,
-"/bloom/senescence": 0.8,
-"/bloom/senescenceDuration": 0.12,
-"/bloom/displayPhase": 0.86,
-"/bloom/anthocyanin": 0.9
-},
-"118": {
-"/material/leafFrontRed": 0.03,
-"/material/leafBackRed": 0.09,
-"/material/leafDeadRed": 0.18,
-"/material/transmissionRed": 0.24,
-"/material/leafFrontGreen": 0.1,
-"/material/leafBackGreen": 0.18,
-"/material/leafDeadGreen": 0.006,
-"/material/transmissionGreen": 0.52,
-"/material/leafFrontBlue": 0.02,
-"/material/leafBackBlue": 0.06,
-"/material/leafDeadBlue": 0.019,
-"/material/transmissionBlue": 0.07,
-"/bloom/senescence": 0.8,
-"/bloom/senescenceDuration": 0.16,
-"/bloom/displayPhase": 0.88,
-"/bloom/anthocyanin": 1
-},
-"123": {
-"/material/leafFrontRed": 0.055,
-"/material/leafBackRed": 0.1,
-"/material/leafDeadRed": 0.91,
-"/material/transmissionRed": 0.24,
-"/material/leafFrontGreen": 0.15,
-"/material/leafBackGreen": 0.2,
-"/material/leafDeadGreen": 0.435,
-"/material/transmissionGreen": 0.52,
-"/material/leafFrontBlue": 0.03,
-"/material/leafBackBlue": 0.06,
-"/material/leafDeadBlue": 0.003,
-"/material/transmissionBlue": 0.07,
-"/bloom/senescence": 0.8,
-"/bloom/senescenceDuration": 0.12,
-"/bloom/displayPhase": 0.86
-},
-"89": {
-"/element/width": 0.058,
-"/canopy/leafletFanArc": 250.0,
-"/canopy/rachisLength": 0.15,
-"/element/length": 0.185
-},
-"8": {
-"/canopy/leafletCount": 2.0,
-"/canopy/rachisLength": 0.002,
-"/element/width": 0.0011
-},
-"55": {
-"/canopy/size": 1.0
-},
-"56": {
-"/canopy/size": 1.0
-},
-"57": {
-"/canopy/size": 1.0
-},
-"59": {
-"/canopy/size": 1.0
-},
-"169": {
-"/canopy/size": 0.8
-},
-"190": {
-"/canopy/leafletCount": 19.0,
-"/canopy/rachisLength": 0.33
-},
-"10": {
-"/element/length": 0.085,
-"/element/width": 0.03
-},
-"21": {
-"/element/length": 0.035,
-"/element/width": 0.018
-},
-"72": {
-"/element/length": 0.1,
-"/element/width": 0.048,
-"/material/leafFrontRed": 0.07,
-"/material/leafFrontGreen": 0.07,
-"/material/leafFrontBlue": 0.022,
-"/material/leafBackRed": 0.12,
-"/material/leafBackGreen": 0.15,
-"/material/leafBackBlue": 0.055,
-"/material/transmissionRed": 0.24,
-"/material/transmissionGreen": 0.5,
-"/material/transmissionBlue": 0.07
-}
+ "58": {
+  "/material/shootRed": 0.035,
+  "/material/shootGreen": 0.075,
+  "/material/shootBlue": 0.025,
+  "/canopy/size": 1.0
+ },
+ "148": {
+  "/material/shootRed": 0.06,
+  "/material/shootGreen": 0.12,
+  "/material/shootBlue": 0.03
+ },
+ "180": {
+  "/material/shootRed": 0.05,
+  "/material/shootGreen": 0.1,
+  "/material/shootBlue": 0.03,
+  "/traits/form/fineShootLeafM2": 0.12
+ },
+ "182": {
+  "/material/shootRed": 0.05,
+  "/material/shootGreen": 0.1,
+  "/material/shootBlue": 0.03,
+  "/traits/form/fineShootLeafM2": 0.06
+ },
+ "183": {
+  "/bloom/senescence": 0.8,
+  "/bloom/displayPhase": 0.7,
+  "/bloom/opens": 0.65
+ },
+ "122": {
+  "/traits/form/apicalRelax": 0.95,
+  "/traits/form/apicalRelaxHeightM": 9.0,
+  "/traits/form/branchReadiness": 6.0,
+  "/bloom/budburst": 0.2,
+  "/bloom/displayPhase": 0.46,
+  "/bloom/opens": 0.41,
+  "/material/shootRed": 0.08,
+  "/material/shootGreen": 0.09,
+  "/material/shootBlue": 0.04,
+  "/traits/form/fineShootLeafM2": 0.12,
+  "/traits/form/crownArrest": 0.4,
+  "/traits/form/apicalControl": 0.35,
+  "/traits/form/crownClearFrac": 0.25,
+  "/element/width": 0.028,
+  "/bloom/petalLength": 0.018,
+  "/bloom/petalWidth": 0.014,
+  "/bloom/flowering": 0.75
+ },
+ "185": {
+  "/traits/form/apicalRelax": 0.8,
+  "/traits/form/apicalRelaxHeightM": 16.0,
+  "/traits/form/twigForkProb": 0.9
+ },
+ "196": {
+  "/traits/form/apicalRelax": 0.8,
+  "/traits/form/apicalRelaxHeightM": 16.0,
+  "/traits/form/twigForkProb": 0.9
+ },
+ "189": {
+  "/traits/form/apicalRelax": 1.0,
+  "/traits/form/apicalRelaxHeightM": 5.5,
+  "/traits/form/apicalControl": 0.2,
+  "/traits/form/lateralAngleTarget": 0.55,
+  "/traits/form/crownArrest": 0.75,
+  "/traits/form/insertionRad": 0.95,
+  "/traits/form/crownClearFrac": 0.35,
+  "/traits/form/shootMaxM": 0.95,
+  "/traits/form/twigDroopHi": 1.6
+ },
+ "131": {
+  "/traits/form/apicalControl": 0.5,
+  "/traits/form/shootMaxM": 0.9
+ },
+ "138": {
+  "/traits/form/apicalRelax": 0.95,
+  "/traits/form/apicalRelaxHeightM": 6.0,
+  "/traits/form/apicalControl": 0.2,
+  "/traits/form/crownArrest": 0.7
+ },
+ "61": {
+  "/traits/form/crownArrest": 0.9
+ },
+ "1": {
+  "/bloom/flowering": 1.0,
+  "/bloom/florets": 6.0,
+  "/bloom/petalLength": 0.0075,
+  "/bloom/petalWidth": 0.0045,
+  "/material/bloomFrontRed": 0.38,
+  "/material/bloomFrontGreen": 0.42,
+  "/material/bloomFrontBlue": 0.95,
+  "/material/bloomBackRed": 0.45,
+  "/material/bloomBackGreen": 0.48,
+  "/material/bloomBackBlue": 0.95
+ },
+ "4": {
+  "/bloom/florets": 9.0,
+  "/bloom/petalLength": 0.0022,
+  "/bloom/petalWidth": 0.0014,
+  "/bloom/pedicel": 0.0012,
+  "/bloom/flowering": 0.7,
+  "/bloom/displayPhase": 0.47,
+  "/bloom/opens": 0.42
+ },
+ "6": {
+  "/material/shootRed": 0.05,
+  "/material/shootGreen": 0.09,
+  "/material/shootBlue": 0.025,
+  "/material/matureRed": 0.09,
+  "/material/matureGreen": 0.075,
+  "/material/matureBlue": 0.045
+ },
+ "11": {
+  "/bloom/flowering": 0.8,
+  "/bloom/rachis": 0.16,
+  "/bloom/petalLength": 0.011,
+  "/bloom/petalWidth": 0.009,
+  "/bloom/pedicel": 0.03,
+  "/bloom/pedicelVariation": 0.6,
+  "/bloom/spreadVariation": 0.5,
+  "/material/bloomFrontRed": 0.38,
+  "/material/bloomFrontGreen": 0.13,
+  "/material/bloomFrontBlue": 0.62,
+  "/material/bloomBackRed": 0.42,
+  "/material/bloomBackGreen": 0.16,
+  "/material/bloomBackBlue": 0.62
+ },
+ "16": {
+  "/bloom/flowering": 0.6,
+  "/bloom/florets": 14.0,
+  "/bloom/petalLength": 0.028,
+  "/bloom/petalWidth": 0.022,
+  "/bloom/pedicel": 0.028,
+  "/bloom/rachis": 0.04,
+  "/bloom/displayPhase": 0.47,
+  "/bloom/opens": 0.42
+ },
+ "20": {
+  "/material/leafFrontBlue": 0.012,
+  "/material/leafBackBlue": 0.015,
+  "/material/leafFrontGreen": 0.06,
+  "/material/shootBlue": 0.012,
+  "/material/bloomFrontGreen": 0.62,
+  "/material/bloomBackGreen": 0.6,
+  "/bloom/lateralFlowering": 0.12
+ },
+ "29": {
+  "/bloom/flowering": 1.0,
+  "/bloom/droop": -1.0,
+  "/bloom/spread": 45.0,
+  "/bloom/pedicel": 0.02,
+  "/bloom/petalLength": 0.02,
+  "/bloom/displayPhase": 0.68,
+  "/bloom/opens": 0.63,
+  "/bloom/senescence": 0.8
+ },
+ "22": {
+  "/bloom/lateralFlowering": 0.1,
+  "/bloom/petalLength": 0.009,
+  "/bloom/petalWidth": 0.009,
+  "/element/lobeDepth": 0.75,
+  "/bloom/budburst": 0.2
+ },
+ "23": {
+  "/bloom/pedicel": 0.085,
+  "/bloom/rachis": 0.002,
+  "/bloom/spread": 80.0,
+  "/bloom/spreadVariation": 0.0,
+  "/bloom/pedicelVariation": 0.9,
+  "/bloom/petalLength": 0.008,
+  "/material/bloomFrontRed": 0.93,
+  "/material/bloomFrontGreen": 0.9,
+  "/material/bloomFrontBlue": 0.72,
+  "/material/bloomBackRed": 0.93,
+  "/material/bloomBackGreen": 0.9,
+  "/material/bloomBackBlue": 0.72,
+  "/bloom/flowering": 1.0,
+  "/bloom/petalWidth": 0.0085,
+  "/bloom/droop": -1.0
+ },
+ "24": {
+  "/bloom/lateralFlowering": 0.05,
+  "/bloom/petalLength": 0.028,
+  "/bloom/petalWidth": 0.024,
+  "/material/bloomFrontRed": 0.95,
+  "/material/bloomFrontGreen": 0.45,
+  "/material/bloomFrontBlue": 0.57,
+  "/material/bloomBackGreen": 0.5,
+  "/material/bloomBackBlue": 0.62,
+  "/material/bloomEyeRed": 1,
+  "/material/bloomEyeGreen": 0.55,
+  "/material/bloomEyeBlue": 0.04,
+  "/material/bloomEyeShare": 0.08,
+  "/bloom/stamenLength": 0.009,
+  "/bloom/petalNotch": 0.2,
+  "/bloom/petalCup": 0.2,
+  "/bloom/pedicel": 0.018
+ },
+ "26": {
+  "/bloom/florets": 64.0,
+  "/bloom/rachis": 0.18,
+  "/bloom/pedicel": 0.07,
+  "/bloom/pedicelVariation": 0.8,
+  "/bloom/spreadVariation": 1.0,
+  "/bloom/spread": 70.0,
+  "/bloom/petalLength": 0.006,
+  "/bloom/petalWidth": 0.004,
+  "/bloom/stamenLength": 0.02,
+  "/bloom/stamens": 20.0,
+  "/bloom/stamenWidth": 0.0003,
+  "/material/bloomFrontRed": 0.7,
+  "/material/bloomFrontGreen": 0.33,
+  "/material/bloomFrontBlue": 0.38,
+  "/material/bloomBackRed": 0.7,
+  "/material/bloomBackGreen": 0.33,
+  "/material/bloomBackBlue": 0.38
+ },
+ "28": {
+  "/material/leafFrontRed": 0.36,
+  "/material/leafFrontGreen": 0.01,
+  "/material/leafFrontBlue": 0.025,
+  "/material/leafBackRed": 0.45,
+  "/material/leafBackGreen": 0.04,
+  "/material/leafBackBlue": 0.06,
+  "/material/hueRangeLow": -0.03,
+  "/material/hueRangeHigh": 0.02,
+  "/material/brightnessRangeLow": -0.45,
+  "/material/brightnessRangeHigh": 0.1,
+  "/material/leafChromaVariation": 0.4
+ },
+ "33": {
+  "/material/shootRed": 0.09,
+  "/material/shootGreen": 0.06,
+  "/material/shootBlue": 0.03,
+  "/material/leafFrontGreen": 0.05,
+  "/material/leafFrontRed": 0.012,
+  "/bloom/displayPhase": 0.8,
+  "/bloom/petalLength": 0.0085,
+  "/bloom/lateralFlowering": 0.015
+ },
+ "34": {
+  "/bloom/lateralFlowering": 0.03,
+  "/bloom/ovaryExpansion": 1.5,
+  "/material/leafFrontGreen": 0.04,
+  "/material/leafFrontRed": 0.008,
+  "/material/leafFrontBlue": 0.008,
+  "/material/cuticleGloss": 0.6,
+  "/element/lobeCount": 5,
+  "/element/lobeDepth": 0.4,
+  "/element/serrationCount": 5,
+  "/element/serrationDepth": 0.6,
+  "/element/marginRoll": 0.2,
+  "/element/cup": 0.4
+ },
+ "36": {
+  "/bloom/rachis": 0.24,
+  "/bloom/petalLength": 0.015,
+  "/bloom/petalWidth": 0.013,
+  "/bloom/pedicel": 0.014,
+  "/material/bloomFrontRed": 0.3,
+  "/material/bloomFrontGreen": 0.07,
+  "/material/bloomFrontBlue": 0.55,
+  "/material/bloomBackRed": 0.33,
+  "/material/bloomBackGreen": 0.1,
+  "/material/bloomBackBlue": 0.55,
+  "/bloom/displayPhase": 0.64,
+  "/bloom/opens": 0.59,
+  "/bloom/senescence": 0.75
+ },
+ "40": {
+  "/bloom/lateralFlowering": 0.12
+ },
+ "45": {
+  "/canopy/leafletCount": 5.0,
+  "/canopy/leafletFanArc": 230.0,
+  "/element/serrationDepth": 0.4,
+  "/element/serrationCount": 18.0,
+  "/canopy/rachisLength": 0.05,
+  "/element/length": 0.065,
+  "/element/width": 0.04
+ },
+ "49": {
+  "/bloom/petals": 3.0,
+  "/bloom/petalWidth": 0.0025,
+  "/bloom/petalLength": 0.02,
+  "/bloom/stamens": 8.0,
+  "/bloom/stamenWidth": 0.0012,
+  "/bloom/open": 60.0,
+  "/bloom/rachis": 0.1,
+  "/bloom/displayPhase": 0.74,
+  "/bloom/opens": 0.69,
+  "/bloom/senescence": 0.8
+ },
+ "70": {
+  "/bloom/florets": 24.0,
+  "/bloom/petalLength": 0.009,
+  "/bloom/petalWidth": 0.008,
+  "/bloom/rachis": 0.07,
+  "/material/bloomFrontRed": 0.9,
+  "/material/bloomFrontGreen": 0.3,
+  "/material/bloomFrontBlue": 0.45,
+  "/material/bloomBackRed": 0.9,
+  "/material/bloomBackGreen": 0.27,
+  "/material/bloomBackBlue": 0.42,
+  "/bloom/stamens": 0.0,
+  "/bloom/lateralFlowering": 0.05,
+  "/bloom/displayPhase": 0.48,
+  "/bloom/opens": 0.43
+ },
+ "73": {
+  "/material/leafFrontRed": 0.043,
+  "/material/leafFrontGreen": 0.12,
+  "/material/leafFrontBlue": 0.016,
+  "/material/leafBackRed": 0.134,
+  "/material/leafBackGreen": 0.2,
+  "/material/leafBackBlue": 0.076,
+  "/element/length": 0.08,
+  "/element/width": 0.035
+ },
+ "76": {
+  "/material/leafFrontRed": 0.043,
+  "/material/leafFrontGreen": 0.12,
+  "/material/leafFrontBlue": 0.016,
+  "/material/leafBackRed": 0.134,
+  "/material/leafBackGreen": 0.2,
+  "/material/leafBackBlue": 0.076,
+  "/element/length": 0.085,
+  "/element/width": 0.025
+ },
+ "77": {
+  "/material/leafFrontRed": 0.043,
+  "/material/leafFrontGreen": 0.12,
+  "/material/leafFrontBlue": 0.016,
+  "/material/leafBackRed": 0.134,
+  "/material/leafBackGreen": 0.2,
+  "/material/leafBackBlue": 0.076,
+  "/element/length": 0.12,
+  "/element/width": 0.032
+ },
+ "78": {
+  "/material/leafFrontRed": 0.043,
+  "/material/leafFrontGreen": 0.12,
+  "/material/leafFrontBlue": 0.016,
+  "/material/leafBackRed": 0.134,
+  "/material/leafBackGreen": 0.2,
+  "/material/leafBackBlue": 0.076,
+  "/element/length": 0.15,
+  "/element/width": 0.085,
+  "/canopy/size": 1.0,
+  "/bloom/droop": -0.8,
+  "/bloom/petals": 7,
+  "/bloom/petalWidth": 0.036,
+  "/bloom/petalCup": 0.4,
+  "/bloom/petalCurl": 0.05,
+  "/bloom/petalWidest": 0.6,
+  "/bloom/petalNotch": 0,
+  "/bloom/petalLength": 0.09,
+  "/bloom/open": 28,
+  "/bloom/scatter": 0.2,
+  "/bloom/stagger": 0.4
+ },
+ "80": {
+  "/material/leafFrontRed": 0.043,
+  "/material/leafFrontGreen": 0.12,
+  "/material/leafFrontBlue": 0.016,
+  "/material/leafBackRed": 0.134,
+  "/material/leafBackGreen": 0.2,
+  "/material/leafBackBlue": 0.076,
+  "/element/length": 0.095,
+  "/element/width": 0.1
+ },
+ "88": {
+  "/material/leafFrontRed": 0.043,
+  "/material/leafFrontGreen": 0.12,
+  "/material/leafFrontBlue": 0.016,
+  "/material/leafBackRed": 0.134,
+  "/material/leafBackGreen": 0.2,
+  "/material/leafBackBlue": 0.076,
+  "/element/length": 0.22,
+  "/element/width": 0.19
+ },
+ "92": {
+  "/material/leafFrontRed": 0.043,
+  "/material/leafFrontGreen": 0.12,
+  "/material/leafFrontBlue": 0.016,
+  "/material/leafBackRed": 0.134,
+  "/material/leafBackGreen": 0.2,
+  "/material/leafBackBlue": 0.076,
+  "/element/length": 0.12,
+  "/element/width": 0.06,
+  "/bloom/lateralFlowering": 0.012,
+  "/bloom/florets": 9.0
+ },
+ "121": {
+  "/bloom/lateralFlowering": 0.015,
+  "/bloom/ovaryExpansion": 1.3,
+  "/traits/form/apicalControl": 0.58,
+  "/traits/form/apicalRelax": 0.55,
+  "/traits/form/apicalRelaxHeightM": 6.0,
+  "/traits/form/crownClearFrac": 0.2,
+  "/traits/form/insertionRad": 0.5,
+  "/traits/form/lateralAngleTarget": 0.35,
+  "/traits/form/crownArrest": 0.4,
+  "/traits/form/branchReadiness": 5.0,
+  "/bloom/oldWoodFlowering": 0,
+  "/bloom/rachis": 0.012,
+  "/bloom/pedicel": 0.04,
+  "/bloom/spread": 62,
+  "/bloom/droop": 0.75,
+  "/bloom/spreadVariation": 0.6,
+  "/bloom/pedicelVariation": 0.35,
+  "/bloom/florets": 40,
+  "/traits/form/boughUpturn": 0.8
+ },
+ "93": {
+  "/bloom/lateralFlowering": 0.03,
+  "/bloom/petalLength": 0.007,
+  "/bloom/petalWidth": 0.007,
+  "/bloom/florets": 24.0,
+  "/bloom/displayPhase": 0.2,
+  "/bloom/opens": 0.13
+ },
+ "94": {
+  "/bloom/florets": 16.0,
+  "/bloom/stamenWidth": 0.0018,
+  "/bloom/spread": 75.0,
+  "/bloom/lateralFlowering": 0.006,
+  "/bloom/displayPhase": 0.48,
+  "/bloom/opens": 0.43
+ },
+ "75": {
+  "/bloom/lateralFlowering": 0.07,
+  "/element/length": 0.06,
+  "/element/width": 0.032
+ },
+ "136": {
+  "/material/barkRed": 0.2,
+  "/material/barkGreen": 0.15,
+  "/material/barkBlue": 0.11,
+  "/material/matureRed": 0.17,
+  "/material/matureGreen": 0.12,
+  "/material/matureBlue": 0.08
+ },
+ "137": {
+  "/traits/form/branchReadiness": 9.0,
+  "/traits/form/insertionRad": 0.4,
+  "/traits/form/lateralAngleTarget": 1.3,
+  "/traits/form/apicalControl": 0.6,
+  "/traits/form/fineShootLeafM2": 0.045,
+  "/material/shootRed": 0.05,
+  "/material/shootGreen": 0.09,
+  "/material/shootBlue": 0.03
+ },
+ "2": {
+  "/bloom/displayPhase": 0.55,
+  "/bloom/opens": 0.5
+ },
+ "3": {
+  "/bloom/displayPhase": 0.46,
+  "/bloom/opens": 0.41
+ },
+ "5": {
+  "/bloom/displayPhase": 0.66,
+  "/bloom/opens": 0.61,
+  "/bloom/senescence": 0.8
+ },
+ "13": {
+  "/bloom/displayPhase": 0.44,
+  "/bloom/opens": 0.39
+ },
+ "14": {
+  "/bloom/displayPhase": 0.37,
+  "/bloom/opens": 0.32
+ },
+ "15": {
+  "/bloom/displayPhase": 0.2,
+  "/bloom/opens": 0.12,
+  "/bloom/flowering": 1.0,
+  "/material/bloomEyeRed": 1,
+  "/material/bloomEyeGreen": 0.55,
+  "/material/bloomEyeBlue": 0.04,
+  "/material/bloomEyeShare": 0.06,
+  "/bloom/petals": 7,
+  "/bloom/petalWidth": 0.05,
+  "/bloom/petalWidest": 0.7,
+  "/bloom/petalNotch": 0.1,
+  "/bloom/petalCup": 0.4,
+  "/bloom/petalCurl": 0,
+  "/bloom/corollaFusion": 0,
+  "/material/bloomFrontRed": 0.62,
+  "/material/bloomFrontGreen": 0.03,
+  "/material/bloomFrontBlue": 0.1,
+  "/material/bloomBackRed": 0.6,
+  "/material/bloomBackGreen": 0.04,
+  "/material/bloomBackBlue": 0.11,
+  "/bloom/open": 64,
+  "/bloom/lasts": 0.2,
+  "/bloom/stagger": 0.6
+ },
+ "17": {
+  "/bloom/displayPhase": 0.48,
+  "/bloom/opens": 0.43
+ },
+ "18": {
+  "/bloom/displayPhase": 0.45,
+  "/bloom/opens": 0.4
+ },
+ "31": {
+  "/bloom/displayPhase": 0.5,
+  "/bloom/opens": 0.45
+ },
+ "32": {
+  "/bloom/displayPhase": 0.38,
+  "/bloom/opens": 0.33,
+  "/material/bloomEyeRed": 1,
+  "/material/bloomEyeGreen": 0.55,
+  "/material/bloomEyeBlue": 0.04,
+  "/material/bloomEyeShare": 0.07,
+  "/bloom/petalNotch": 0.06,
+  "/bloom/petalWidth": 0.04
+ },
+ "38": {
+  "/bloom/displayPhase": 0.5,
+  "/bloom/opens": 0.45
+ },
+ "46": {
+  "/bloom/displayPhase": 0.82,
+  "/bloom/opens": 0.77,
+  "/bloom/senescence": 0.8,
+  "/material/bloomEyeRed": 1,
+  "/material/bloomEyeGreen": 0.55,
+  "/material/bloomEyeBlue": 0.04,
+  "/material/bloomEyeShare": 0.25,
+  "/bloom/stamenLength": 0.012,
+  "/bloom/stamenWidth": 0.0018,
+  "/bloom/petalCup": 0.25,
+  "/bloom/pedicel": 0.003,
+  "/bloom/petalLength": 0.02,
+  "/bloom/petalWidth": 0.017,
+  "/bloom/petalNotch": 0.08,
+  "/bloom/open": 85,
+  "/bloom/petalCurl": 0,
+  "/bloom/petals": 6
+ },
+ "51": {
+  "/bloom/displayPhase": 0.72,
+  "/bloom/opens": 0.67,
+  "/bloom/senescence": 0.8
+ },
+ "52": {
+  "/bloom/displayPhase": 0.2,
+  "/bloom/opens": 0.15
+ },
+ "54": {
+  "/bloom/displayPhase": 0.77,
+  "/bloom/opens": 0.72,
+  "/bloom/senescence": 0.8
+ },
+ "63": {
+  "/bloom/displayPhase": 0.05,
+  "/bloom/opens": 0
+ },
+ "65": {
+  "/bloom/displayPhase": 0.42,
+  "/bloom/opens": 0.37,
+  "/traits/form/crownArrest": 0.75,
+  "/traits/form/apicalRelaxHeightM": 10.0,
+  "/traits/form/apicalControl": 0.2,
+  "/traits/form/branchReadiness": 4.5,
+  "/traits/form/lateralAngleTarget": 0.5,
+  "/traits/form/crownClearFrac": 0.35,
+  "/traits/form/wanderRadPerM": 0.15,
+  "/traits/form/shootMaxM": 0.6,
+  "/traits/roots/buttress": 0.4,
+  "/traits/roots/exposure": 0.04
+ },
+ "67": {
+  "/bloom/displayPhase": 0.41,
+  "/bloom/opens": 0.36
+ },
+ "68": {
+  "/bloom/displayPhase": 0.52,
+  "/bloom/opens": 0.47
+ },
+ "71": {
+  "/bloom/displayPhase": 0.55,
+  "/bloom/opens": 0.5
+ },
+ "79": {
+  "/bloom/displayPhase": 0.45,
+  "/bloom/opens": 0.4
+ },
+ "44": {
+  "/bloom/displayPhase": 0.68,
+  "/bloom/senescence": 0.8,
+  "/bloom/opens": 0.2
+ },
+ "197": {
+  "/bloom/displayPhase": 0.8
+ },
+ "30": {
+  "/traits/form/apicalRelax": 0.0,
+  "/traits/form/apicalControl": 0.5,
+  "/traits/form/insertionRad": 1.1,
+  "/traits/form/lateralAngleTarget": 0.6,
+  "/traits/form/fineShootLeafM2": 0.012
+ },
+ "62": {
+  "/traits/form/branchReadiness": 5.0,
+  "/traits/form/crownClearFrac": 0.45,
+  "/traits/form/twigForkProb": 1.0
+ },
+ "175": {
+  "/material/leafFrontRed": 0.085,
+  "/material/leafFrontGreen": 0.14,
+  "/material/leafFrontBlue": 0.14,
+  "/material/leafBackRed": 0.115,
+  "/material/leafBackGreen": 0.175,
+  "/material/leafBackBlue": 0.18
+ },
+ "187": {
+  "/material/shootRed": 0.05,
+  "/material/shootGreen": 0.085,
+  "/material/shootBlue": 0.03,
+  "/material/leafFrontGreen": 0.055,
+  "/traits/form/fineShootLeafM2": 0.1,
+  "/element/width": 0.078,
+  "/traits/form/twigDroopHi": 0.7,
+  "/bloom/opens": 0.1,
+  "/bloom/displayPhase": 0.55,
+  "/bloom/flowering": 0.16,
+  "/traits/form/crownArrest": 0.6,
+  "/traits/form/apicalRelax": 0.8,
+  "/traits/form/apicalRelaxHeightM": 10.0,
+  "/bloom/ovaryExpansion": 7.0
+ },
+ "184": {
+  "/material/shootRed": 0.05,
+  "/material/shootGreen": 0.09,
+  "/material/shootBlue": 0.03,
+  "/bloom/lateralFlowering": 0.003,
+  "/bloom/stamenLength": 0.03
+ },
+ "135": {
+  "/traits/form/apicalRelax": 1.0,
+  "/traits/form/apicalRelaxHeightM": 9.0,
+  "/traits/form/apicalControl": 0.25,
+  "/traits/form/crownArrest": 0.7,
+  "/traits/form/crownClearFrac": 0.15,
+  "/traits/form/whorlStrength": 0.5,
+  "/traits/form/heightScale": 32.0,
+  "/traits/form/shootMaxM": 1.1
+ },
+ "119": {
+  "/material/leafFrontRed": 0.045,
+  "/material/leafBackRed": 0.13,
+  "/material/leafDeadRed": 0.77,
+  "/material/transmissionRed": 0.24,
+  "/material/leafFrontGreen": 0.125,
+  "/material/leafBackGreen": 0.2,
+  "/material/leafDeadGreen": 0.304,
+  "/material/transmissionGreen": 0.52,
+  "/material/leafFrontBlue": 0.028,
+  "/material/leafBackBlue": 0.1,
+  "/material/leafDeadBlue": 0.002,
+  "/material/transmissionBlue": 0.07,
+  "/bloom/senescence": 0.685,
+  "/bloom/senescenceDuration": 0.16,
+  "/bloom/displayPhase": 0.765
+ },
+ "106": {
+  "/material/leafFrontRed": 0.03,
+  "/material/leafBackRed": 0.19,
+  "/material/leafDeadRed": 0.32,
+  "/material/transmissionRed": 0.24,
+  "/material/leafFrontGreen": 0.095,
+  "/material/leafBackGreen": 0.25,
+  "/material/leafDeadGreen": 0.002,
+  "/material/transmissionGreen": 0.52,
+  "/material/leafFrontBlue": 0.02,
+  "/material/leafBackBlue": 0.17,
+  "/material/leafDeadBlue": 0.008,
+  "/material/transmissionBlue": 0.07,
+  "/bloom/senescence": 0.715,
+  "/bloom/senescenceDuration": 0.15,
+  "/bloom/displayPhase": 0.79,
+  "/bloom/anthocyanin": 1
+ },
+ "105": {
+  "/material/leafFrontRed": 0.03,
+  "/material/leafBackRed": 0.09,
+  "/material/leafDeadRed": 0.61,
+  "/material/transmissionRed": 0.24,
+  "/material/leafFrontGreen": 0.1,
+  "/material/leafBackGreen": 0.17,
+  "/material/leafDeadGreen": 0.075,
+  "/material/transmissionGreen": 0.52,
+  "/material/leafFrontBlue": 0.02,
+  "/material/leafBackBlue": 0.06,
+  "/material/leafDeadBlue": 0.003,
+  "/material/transmissionBlue": 0.07,
+  "/bloom/senescence": 0.72,
+  "/bloom/senescenceDuration": 0.16,
+  "/bloom/displayPhase": 0.8,
+  "/bloom/anthocyanin": 0.6
+ },
+ "98": {
+  "/material/leafFrontRed": 0.028,
+  "/material/leafBackRed": 0.1,
+  "/material/leafDeadRed": 0.356,
+  "/material/transmissionRed": 0.24,
+  "/material/leafFrontGreen": 0.085,
+  "/material/leafBackGreen": 0.17,
+  "/material/leafDeadGreen": 0.011,
+  "/material/transmissionGreen": 0.52,
+  "/material/leafFrontBlue": 0.018,
+  "/material/leafBackBlue": 0.06,
+  "/material/leafDeadBlue": 0.007,
+  "/material/transmissionBlue": 0.07,
+  "/bloom/senescence": 0.8,
+  "/bloom/senescenceDuration": 0.12,
+  "/bloom/displayPhase": 0.86,
+  "/bloom/anthocyanin": 0.9
+ },
+ "118": {
+  "/material/leafFrontRed": 0.03,
+  "/material/leafBackRed": 0.09,
+  "/material/leafDeadRed": 0.18,
+  "/material/transmissionRed": 0.24,
+  "/material/leafFrontGreen": 0.1,
+  "/material/leafBackGreen": 0.18,
+  "/material/leafDeadGreen": 0.006,
+  "/material/transmissionGreen": 0.52,
+  "/material/leafFrontBlue": 0.02,
+  "/material/leafBackBlue": 0.06,
+  "/material/leafDeadBlue": 0.019,
+  "/material/transmissionBlue": 0.07,
+  "/bloom/senescence": 0.8,
+  "/bloom/senescenceDuration": 0.16,
+  "/bloom/displayPhase": 0.88,
+  "/bloom/anthocyanin": 1
+ },
+ "123": {
+  "/material/leafFrontRed": 0.055,
+  "/material/leafBackRed": 0.1,
+  "/material/leafDeadRed": 0.91,
+  "/material/transmissionRed": 0.24,
+  "/material/leafFrontGreen": 0.15,
+  "/material/leafBackGreen": 0.2,
+  "/material/leafDeadGreen": 0.435,
+  "/material/transmissionGreen": 0.52,
+  "/material/leafFrontBlue": 0.03,
+  "/material/leafBackBlue": 0.06,
+  "/material/leafDeadBlue": 0.003,
+  "/material/transmissionBlue": 0.07,
+  "/bloom/senescence": 0.8,
+  "/bloom/senescenceDuration": 0.12,
+  "/bloom/displayPhase": 0.86
+ },
+ "89": {
+  "/element/width": 0.058,
+  "/canopy/leafletFanArc": 250.0,
+  "/canopy/rachisLength": 0.15,
+  "/element/length": 0.185
+ },
+ "8": {
+  "/canopy/leafletCount": 2.0,
+  "/canopy/rachisLength": 0.002,
+  "/element/width": 0.0011
+ },
+ "55": {
+  "/canopy/size": 1.0
+ },
+ "56": {
+  "/canopy/size": 1.0
+ },
+ "57": {
+  "/canopy/size": 1.0
+ },
+ "59": {
+  "/canopy/size": 1.0
+ },
+ "169": {
+  "/canopy/size": 0.8
+ },
+ "190": {
+  "/canopy/leafletCount": 19.0,
+  "/canopy/rachisLength": 0.33,
+  "/element/serrationDepth": 0.6,
+  "/element/serrationCount": 9
+ },
+ "10": {
+  "/element/length": 0.085,
+  "/element/width": 0.03
+ },
+ "21": {
+  "/element/length": 0.035,
+  "/element/width": 0.018
+ },
+ "72": {
+  "/element/length": 0.1,
+  "/element/width": 0.048,
+  "/material/leafFrontRed": 0.07,
+  "/material/leafFrontGreen": 0.07,
+  "/material/leafFrontBlue": 0.022,
+  "/material/leafBackRed": 0.12,
+  "/material/leafBackGreen": 0.15,
+  "/material/leafBackBlue": 0.055,
+  "/material/transmissionRed": 0.24,
+  "/material/transmissionGreen": 0.5,
+  "/material/transmissionBlue": 0.07
+ },
+ "43": {
+  "/bloom/oldWoodFlowering": 0,
+  "/bloom/lateralFlowering": 0.06,
+  "/canopy/axillaryFlush": 0,
+  "/canopy/apicalTuft": 0
+ },
+ "113": {
+  "/element/serrationDepth": 0.45,
+  "/element/serrationCount": 20
+ },
+ "110": {
+  "/element/serrationDepth": 0.45,
+  "/element/serrationCount": 18
+ },
+ "109": {
+  "/element/serrationDepth": 0.45,
+  "/element/serrationCount": 18
+ },
+ "111": {
+  "/element/serrationDepth": 0.3,
+  "/element/serrationCount": 20
+ },
+ "42": {
+  "/element/palmate": 0.75,
+  "/element/lobeCount": 1,
+  "/element/lobeDepth": 0.55,
+  "/element/serrationCount": 5,
+  "/element/serrationDepth": 0.35,
+  "/element/axialSegments": 24,
+  "/element/widestAt": 0.55
+ },
+ "37": {
+  "/element/palmate": 0.15,
+  "/element/lobeCount": 1,
+  "/element/lobeDepth": 0.35,
+  "/element/serrationCount": 5,
+  "/element/serrationDepth": 0.35,
+  "/element/axialSegments": 24,
+  "/element/widestAt": 0.4,
+  "/element/tipSharpness": 0.9
+ }
 }
