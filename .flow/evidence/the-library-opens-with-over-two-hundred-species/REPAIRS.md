@@ -98,9 +98,26 @@ The cherry's leaves are still unfolding in April, so they are short and yellow-g
 
 | New | Why it is here |
 |---|---|
-| 203 Japanese zelkova, *Zelkova serrata* | A well-known tree with good sources, ready to take a place in the set |
-| 204 Common pear, *Pyrus communis* | In reserve for 183, the silk floss tree, whose trunk needs spines. Marked `out` in `verdicts.txt`, so it is not in `publish-set.json` yet |
+| 203 Japanese zelkova, *Zelkova serrata* | In reserve: a well-known tree with good sources. Marked `out` in `verdicts.txt` until it is called |
+| 204 Common pear, *Pyrus communis* | Takes the place of 183, the silk floss tree, which is not itself without spines on the trunk and comes back when they exist |
 
 Age 80, 17 m tall and 14 m across, leaves 5.3 cm in the median (5 cm in the sources), trunk 0.86 m (0.6 to 1 m). Looked at on seeds +0, +100 and +200: a vase of rising limbs each time. Its first rows come from 109, its own rows are in `changes.json`. Of the wood rows only `rhoDry` is its own, 550 kg/m³, The Wood Database (keyaki).
 
 The pear is 13 to 15 m tall on three seeds, leaves 7 cm in the median (5 to 12 cm in the source), white in April with the young leaves opening, on a trunk cracked into small squares. First rows from 72, own rows in `changes.json`, `rhoDry` 520 kg/m³, The Wood Database.
+
+## Batch 7: bark
+
+One cause: these species started from the Yoshino cherry's rows and kept its horizontal dashes and its peel, and a peel switches the bark plates off.
+
+| # | Species | Bark now |
+|---|---|---|
+| 74 | Orchard apple | Grey-brown, scaly |
+| 75 | Japanese flowering crabapple | As 74 |
+| 76 | Sweet almond | Dark grey, cracked lengthwise |
+| 77 | Peach | Grey-brown and cracked, was dark red with dashes |
+| 78 | Saucer magnolia | Smooth grey, no dashes |
+| 80 | Eastern redbud | Dark grey, fine scaly strips |
+| 86 | Crape myrtle | Smooth, mottled in cream, tan and grey-brown patches |
+| 90 | Red frangipani | Smooth grey, no dashes |
+
+74, 76, 80 and 86 came from the quality check; the other four show the same cause.
