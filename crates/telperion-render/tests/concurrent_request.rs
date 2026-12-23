@@ -2,18 +2,20 @@
 //! threads of one process, so every device-backed binary does this by accident;
 //! here it is done on purpose, and the process has to live through it.
 //!
-//! A smoke test: it has never been seen red. On the desk where `bark_plates`
-//! died 5 runs of 12 without the lock in `Gpu::request`, this binary passed
-//! every run, so a bare concurrent request is not the whole of that crash and
-//! what `bark_plates` adds is unknown. It stays because it is the one place
-//! that says eight requests at once all get a device, or all skip.
-use std::sync::{Arc, Barrier};
+//! Each thread closes its device and ends as soon as it has it, which is what
+//! NVIDIA's driver 620.85.02 locked up on in every run: the devices closed at
+//! once, from an instance each. `device::instance` and `device::Closing` keep
+//! a process clear of it.
+use std::sync::{mpsc, Arc, Barrier};
 use std::thread;
+use std::time::Duration;
 
 use telperion_render::{Gpu, RenderError};
 
 const THREADS: usize = 8;
 const ROUNDS: usize = 8;
+/// Eight rounds take 5 to 9 s on the RTX 3080; a locked driver never ends.
+const PATIENCE: Duration = Duration::from_secs(60);
 
 /// One request, reduced to what the round needs to know: a refusal about the
 /// hardware is a skip reason, any other refusal fails the test.
@@ -46,12 +48,38 @@ fn round() -> Vec<String> {
         .collect()
 }
 
+/// The rounds, or the reason this machine skips them. A refusal is the whole
+/// machine's, so it reaches every thread of the first round and no later one.
+fn rounds() -> Option<String> {
+    for nth in 0..ROUNDS {
+        let refused = round();
+        if let Some(reason) = refused.first() {
+            assert!(
+                nth == 0 && refused.len() == THREADS,
+                "round {nth}: {} of {THREADS} requests were refused: {reason}",
+                refused.len()
+            );
+            return Some(reason.clone());
+        }
+    }
+    None
+}
+
 #[test]
 fn devices_asked_for_at_once_all_arrive() {
-    for _ in 0..ROUNDS {
-        if let Some(reason) = round().first() {
-            println!("skipped: {reason}");
-            return;
+    let (send, receive) = mpsc::channel();
+    let asking = thread::spawn(move || send.send(rounds()));
+    match receive.recv_timeout(PATIENCE) {
+        Ok(Some(reason)) => println!("skipped: {reason}"),
+        Ok(None) => {}
+        Err(mpsc::RecvTimeoutError::Disconnected) => {
+            std::panic::resume_unwind(asking.join().expect_err("a round failed"));
+        }
+        // The driver's own exit handlers wait on the same locks, so a panic
+        // would hang too.
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            eprintln!("the graphics driver locked up: {THREADS} devices opened and closed at once are not done after {PATIENCE:?}");
+            std::process::abort();
         }
     }
 }
