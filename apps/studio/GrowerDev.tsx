@@ -60,7 +60,7 @@ import { changed, controls } from "@telperion/render/panel";
 import { humanCheck } from "./HumanCheck";
 import { unchanged } from "./add-tree";
 import { LibraryCard, LibraryDialog, type Hold, type LibraryMode } from "./Library";
-import { libraryTree, sourceTree } from "./trees";
+import { libraryTree, sameEntry, sourceTree } from "./trees";
 import { focusCarving, plantedTree, portraitFor, remoteKey, showCarving, type RemoteTree } from "./planted-tree";
 import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
 import {
@@ -352,10 +352,9 @@ export function GrowerDev() {
   }), [lookName, lookSpecies, lookExplicitSeed, onLookLoaded, onLookFailed]);
   const look = useLook(applyLook, lookConfig);
   // Scene examples and AI Fit history can replace the species without
-  // going through the picker, and the address then belongs to another tree.
-  // A URL restore may reuse an equivalent preset.
+  // going through the picker. A URL restore may reuse an equivalent preset.
   useLayoutEffect(() => {
-    if (!remote || remote.params.preset === edited.preset) return;
+    if (!remote?.gift || remote.params.preset === edited.preset) return;
     if (difference(remote.params.preset, edited.preset) === null) return;
     clearRemote();
   }, [remote, edited.preset, clearRemote]);
@@ -1075,7 +1074,8 @@ export function GrowerDev() {
     applyLook(next);
     setLinkError(null);
   };
-  const origin = remoteId && edited.library ? new URL("/?tree=" + remoteId, window.location.origin).href : "";
+  // AI Fit may have put another library tree in its place, whose address this is not.
+  const origin = remote && sameEntry(remote.params, edited) ? new URL("/?tree=" + remoteId, window.location.origin).href : "";
   const sculpt = () => { setLibrary(null); selectTab("Sculpt"); setOpen(true); };
   /* The library keeps the tree its parameters grow at its age under the open
      sky, so any other tree on the canvas is not offered as if it were that one. */

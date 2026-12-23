@@ -220,8 +220,11 @@ describe("file_engine_gap", () => {
     expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { published: "https://telperion.test/?tree=tree-1" } } });
   });
 
-  it("gives no address for a library tree the page was not opened with", async () => {
+  it("gives no address that opens another tree", async () => {
     const { use, log, host } = await bench();
+    host.check!.page = () => "/?tree=old&tab=fit";
+    await use("file_engine_gap", GAP);
+    expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { from: null, page: null } } });
     const library = { name: "Copper oak", author: "ada", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} } };
     await host.tools.apply({ ...host.tools.params(), library }, {});
     host.link = () => "";

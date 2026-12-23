@@ -186,16 +186,16 @@ export function createChecks(meter: Meter, patience = PATIENCE_MS) {
   /** The tries that belong to the tree as it stands; a changed tree has none. */
   function proof(host: Host, bench: Bench, paths: readonly unknown[]): Proof {
     const params = own(host), draft = host.draft(), start = settled.get(wire(params));
-    const from = host.link() || null;
+    const from = host.link() || null, page = bench.page();
+    // The page may still name a library tree that another one, or a built-in one, has replaced.
+    const opens = from || !params.library && !/[?&]tree=/.test(page ?? "");
     const known = start && "shape" in start ? start : null;
     const list = paths.filter((p): p is string => typeof p === "string" && !!row(p)).slice(0, ROWS_MAX);
     return {
       subject: {
         name: draft.common_name.trim() || params.library?.name || "Unnamed tree", scientific: draft.scientific_name.trim(),
         base: params.library?.name ?? bench.base(), age: params.family.age, seed: params.seed,
-        published: published.get(params) ?? null, from,
-        // The page's address names a library tree only while it was opened by that address.
-        page: params.library && !from ? null : bench.page(), changed: changes({ ...params, family: params.preset }, params),
+        published: published.get(params) ?? null, from, page: opens ? page : null, changed: changes({ ...params, family: params.preset }, params),
         sources: draft.sources, height_m: known?.numbers.height_m ? Math.round(known.numbers.height_m * 10) / 10 : null, shape: known?.shape ?? null,
       },
       tries: Object.fromEntries(list.map(path => {
