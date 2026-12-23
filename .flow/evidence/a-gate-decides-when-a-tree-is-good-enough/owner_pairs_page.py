@@ -18,7 +18,7 @@ blockquote{margin:0;padding:14px;background:var(--card);border:1px solid var(--b
 button{font:inherit;padding:10px 14px;min-height:44px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:inherit;cursor:pointer}button:disabled{opacity:.45;cursor:default}
 button.sel{background:var(--foreground);color:var(--background);border-color:var(--foreground)}.say button{flex:1 1 150px;font-weight:600}.why{display:none}.why.on{display:flex}.why button{font-size:15px;padding:6px 10px;min-height:38px}
 textarea{width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:inherit;min-height:44px;height:44px;display:block}
-.move{justify-content:space-between;align-items:center}.cred{font-size:12px;color:var(--muted-foreground)}.cred a{color:inherit}
+[hidden]{display:none!important}.move{justify-content:space-between;align-items:center}.cred{font-size:12px;color:var(--muted-foreground)}.cred a{color:inherit}
 #big{position:absolute;left:0;right:0;z-index:2;background:var(--background);border:1px solid var(--border);border-radius:8px;padding:8px}#big[hidden]{display:none}#big img{cursor:zoom-out}#big .row{margin:0 0 8px}
 """
 JS = """
