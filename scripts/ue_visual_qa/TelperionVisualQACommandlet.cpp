@@ -818,8 +818,9 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     // 4. Configure 1280x720 16-bit float offscreen SceneCapture2D (tone-curved linear HDR -> exact sRGB PNG)
     //    so dark bark/leaf shadows keep full smooth tonal gradation with zero 8-bit linear quantization.
     const bool bGallery = FParse::Param(FCommandLine::Get(), TEXT("LeafGallery"));
-    const int32 Width = bGallery ? 1024 : 1280;
-    const int32 Height = bGallery ? 1024 : 720;
+    const bool bDistances = FParse::Param(FCommandLine::Get(), TEXT("Distances"));
+    const int32 Width = bGallery ? 1024 : bDistances ? 1920 : 1280;
+    const int32 Height = bGallery ? 1024 : bDistances ? 1080 : 720;
     UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), TEXT("TelperionVisualQART"));
     RT->RenderTargetFormat = RTF_RGBA16f;
     RT->bAutoGenerateMips = false;
@@ -1052,6 +1053,41 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     }
     const FVector Shot4Dir = (SunSideXY * 0.68 + SidePerpXY * 0.73).GetSafeNormal();
     const FVector Shot4Loc = BestClusterTarget + Shot4Dir * 82.0 + FVector(0.0, 0.0, 10.0);
+
+    // The tree at 1080p and 90 degrees from these metres in front of its crown: a picture and a frame time each.
+    if (bDistances)
+    {
+        bool bSaved = true;
+        const FVector Aim = TreeCenterXY + FVector(0.0, 0.0, LeafBox.GetCenter().Z);
+        const FVector Side = (SunSideXY * 0.8 + SidePerpXY * 0.6).GetSafeNormal();
+        for (const int32 Metres : { 5, 15, 40 })
+        {
+            const FVector Eye = Aim + Side * (CrownRadius + Metres * 100.0);
+            bSaved &= CaptureShot(Eye, Aim, 90.0f, FString::Printf(TEXT("distance_%02d_m.png"), Metres), true);
+            constexpr int32 Frames = 120;
+            const double Start = FPlatformTime::Seconds();
+            for (int32 f = 0; f < Frames; ++f)
+            {
+                AdvanceWorldTick(1.0f / 60.0f);
+                CapComp->CaptureScene();
+                FlushRenderingCommands();
+            }
+            WaitGpuIdle();
+            const float Size = ComputeBoundsScreenSize(
+                WoodComp->Bounds.Origin, WoodComp->Bounds.SphereRadius, Eye, FReversedZPerspectiveMatrix(PI / 4.0f, Width, Height, 10.0f));
+            const auto* Wood = TreeComp->GetWoodStaticMeshComponent()->GetStaticMesh()->GetRenderData();
+            int32 Level = Wood->LODResources.Num() - 1;
+            while (Level > 0 && Wood->ScreenSize[Level].Default <= Size)
+            {
+                --Level;
+            }
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("DISTANCE %d m: %.3f ms a frame, wood level %d of %d, %d triangles"), Metres,
+                (FPlatformTime::Seconds() - Start) * 1000.0 / Frames, Level, Wood->LODResources.Num(),
+                Wood->LODResources[Level].GetNumTriangles());
+        }
+        TeardownWorld();
+        return bSaved ? 0 : 4;
+    }
 
     // Export the actual cameras for the WebGPU Studio pass. Keep the standard
     // shadow and performance tests separate from these destructive controls.
