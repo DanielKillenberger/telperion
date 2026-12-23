@@ -105,9 +105,51 @@ function matrices(kind, g) {
   for (let i = 0; i < n; i++) out.set(leafTransform(leafWords(words, i), kind.reference), 16 * i);
   return out;
 }
+// ---- The proposed rule: one piece takes the centre, directions and spread of the shoots it stands for ----
+/** Mean, axes (columns, longest first) and spread of points, by Jacobi turns. */
+function moments(P) {
+  const n = P.length / 3, c = [0, 0, 0], A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  for (let i = 0; i < P.length; i++) c[i % 3] += P[i] / n;
+  for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) A[a][b] += (P[3 * i + a] - c[a]) * (P[3 * i + b] - c[b]) / n;
+  for (let turn = 0; turn < 12; turn++) for (const [p, q] of [[0, 1], [0, 2], [1, 2]]) {
+    if (Math.abs(A[p][q]) < 1e-14) continue;
+    const t = .5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), C = Math.cos(t), S = Math.sin(t);
+    for (let k = 0; k < 3; k++) { const x = A[k][p], y = A[k][q]; A[k][p] = C * x - S * y; A[k][q] = S * x + C * y; }
+    for (let k = 0; k < 3; k++) { const x = A[p][k], y = A[q][k]; A[p][k] = C * x - S * y; A[q][k] = S * x + C * y; }
+    for (let k = 0; k < 3; k++) { const x = V[k][p], y = V[k][q]; V[k][p] = C * x - S * y; V[k][q] = S * x + C * y; }
+  }
+  const o = [0, 1, 2].sort((a, b) => A[b][b] - A[a][a]), axes = o.map(k => [V[0][k], V[1][k], V[2][k]]);
+  const cross = [axes[0][1] * axes[1][2] - axes[0][2] * axes[1][1], axes[0][2] * axes[1][0] - axes[0][0] * axes[1][2], axes[0][0] * axes[1][1] - axes[0][1] * axes[1][0]];
+  axes[2] = cross; return { c, axes, s: o.map(k => Math.sqrt(Math.max(0, A[k][k]))) };
+}
+const cloud = kind => { const q = piece(kind, 0).attributes.position.array, i = kind.steps[0].indices; return i.length ? q : q; };
+/** Grouping `g` refitted: `wide` scales each piece across its length. */
+function fitted(kind, g, wide = 1, size) {
+  const all = matrices(kind, 0), n = all.length / 16, own = cloud(kind), E = moments(own), v = own.length / 3;
+  const out = [], limit = size ?? 2 * kind.groups[g].radius, mid = i => [0, 1, 2].map(c => all[16 * i + c] * E.c[0] + all[16 * i + 4 + c] * E.c[1] + all[16 * i + 8 + c] * E.c[2] + all[16 * i + 12 + c]);
+  const at = Array.from({ length: n }, (_, i) => mid(i)), sets = [], stack = [at.map((_, i) => i)];
+  // Halve the longest side until a group's box is under the limit: groups are compact and as fine at the tip as elsewhere.
+  while (stack.length) {
+    const ids = stack.pop(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const i of ids) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], at[i][c]); hi[c] = Math.max(hi[c], at[i][c]); }
+    const d = hi.map((h, c) => h - lo[c]), c = d.indexOf(Math.max(...d));
+    if (ids.length === 1 || Math.hypot(...d) <= limit) { sets.push(ids); continue; }
+    const cut = (lo[c] + hi[c]) / 2; stack.push(ids.filter(i => at[i][c] <= cut), ids.filter(i => at[i][c] > cut));
+  }
+  for (const members of sets) {
+    const P = [];
+    for (const i of members) { const a = 16 * i; for (let k = 0; k < v; k++) for (let c = 0; c < 3; c++) P.push(all[a + c] * own[3 * k] + all[a + 4 + c] * own[3 * k + 1] + all[a + 8 + c] * own[3 * k + 2] + all[a + 12 + c]); }
+    const G = moments(P), M = [0, 1, 2].map(k => (k ? wide : 1) * (E.s[k] > .02 * E.s[0] ? G.s[k] / E.s[k] : G.s[0] / E.s[0]));
+    // x -> G.c + sum_k M_k G.axes_k (E.axes_k . (x - E.c))
+    const m = new Array(16).fill(0); m[15] = 1;
+    for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) m[4 * c + r] += M[k] * G.axes[k][r] * E.axes[k][c];
+    for (let r = 0; r < 3; r++) m[12 + r] = G.c[r] - (m[r] * E.c[0] + m[4 + r] * E.c[1] + m[8 + r] * E.c[2]);
+    out.push(...m);
+  }
+  return new Float32Array(out);
+}
 /** A whole crown as one plain mesh: step `s` at every placement of grouping `g`. */
-function crown(kind, g, s) {
-  const p = piece(kind, s), m = matrices(kind, g), n = m.length / 16;
+function crown(kind, g, s, given) {
+  const p = piece(kind, s), m = given ?? matrices(kind, g), n = m.length / 16;
   const pp = p.attributes.position.array, pn = p.attributes.normal.array, pi = p.index.array, v = pp.length / 3;
   const pos = new Float32Array(3 * n * v), nor = new Int8Array(4 * n * v), col = new Uint8Array(4 * n * v), idx = new Uint32Array(n * pi.length);
   for (let i = 0; i < n; i++) {
@@ -218,6 +260,127 @@ async function forest({ shadows = true, camera = "high", group = 12, edge = 1, f
   window.held = { scene, cam };
   return { api, camera, shadows, group, edge, move, ...row, shown: Object.fromEntries(Object.entries(shown).filter(([, v]) => v).map(([k, v]) => [LADDER[k].join("/"), v])), geometryMB: r2(mem / 1048576) };
 }
+// ---- The proposal: groups cut by size, whole-tree meshes from there down to the 6-triangle shoot, cells of shoots close up ----
+const SIZES = [3.2, 1.6, .8, .4, .2], WHOLE = SIZES.length;
+/** Whole-tree steps, coarse to fine: groups of each size, each as wide as covers what the full crown covers, then every shoot at its coarsest. */
+async function steps(m) {
+  if (m.steps) return m.steps;
+  const L = m.leaves, top = L.reference.min[1] + L.reference.extent[1], full = matrices(L, 0), n = full.length / 16, t0 = performance.now(), fits = [];
+  const scene = new T.Scene(); scene.background = new T.Color(0, 0, 1); const flat = new T.MeshBasicMaterial({ color: new T.Color(1, 1, 0), side: T.DoubleSide });
+  const size = 512, target = new T.WebGLRenderTarget(size, size, { samples: 4 }), px = new Uint8Array(4 * size * size);
+  const measure = async m16 => {
+    const mesh = new T.InstancedMesh(piece(L, 0), flat, m16.length / 16); mesh.instanceMatrix.array.set(m16); mesh.frustumCulled = false; scene.add(mesh); let a = 0;
+    const half = Math.max(top, Math.hypot(L.reference.extent[0], L.reference.extent[2])) * .6;
+    for (const yaw of [0, .8, 1.6, 2.4]) {
+      const cam = new T.OrthographicCamera(-half, half, half, -half, .1, 200); cam.position.set(60 * Math.sin(yaw), top / 2, 60 * Math.cos(yaw)); cam.lookAt(0, top / 2, 0); cam.updateMatrixWorld();
+      let read = px;
+      if (gpu) { renderer.setRenderTarget(target); renderer.render(scene, cam); renderer.setRenderTarget(null); read = await renderer.readRenderTargetPixelsAsync(target, 0, 0, size, size); }
+      else { renderer.setRenderTarget(target); renderer.render(scene, cam); renderer.readRenderTargetPixels(target, 0, 0, size, size, px); renderer.setRenderTarget(null); }
+      for (let i = 0; i < size * size * 4; i += 4) a += read[i] / 255;
+    }
+    scene.remove(mesh); mesh.geometry.dispose(); mesh.dispose(); return a;
+  };
+  const want = await measure(full);
+  for (const D of SIZES) {
+    let a = .15, b = 4, wide = 1, m16 = null; const base = fitted(L, 0, 1, D);
+    if (base.length / 16 > .6 * n || (fits.length && base.length === fits.at(-1).m16.length)) { fits.push({ size: D, m16: null }); continue; }
+    for (let t = 0; t < 7; t++) { wide = Math.sqrt(a * b); m16 = fitted(L, 0, wide, D); (await measure(m16)) < want ? a = wide : b = wide; }
+    fits.push({ size: D, m16, wide });
+  }
+  target.dispose();
+  const wood = d => m.wood.findLastIndex(w => w) < 0 ? null : m.wood[Math.min(m.wood.length - 1, d)];
+  m.steps = [...fits.map((f, i) => f.m16 && { error: f.size, tris: 6 * f.m16.length / 16, m16: f.m16, geometry: crown(L, 0, 0, f.m16), wood: timber(wood([5, 5, 5, 4, 4][i])) }), { error: 0, tris: 6 * n, geometry: crown(L, 0, 0), wood: timber(wood(3)) }];
+  m.prepare = r2(performance.now() - t0); return m.steps;
+}
+/** The crown's shoots in cells no wider than `size`. */
+function cells(m, size) {
+  if (m.cells) return m.cells;
+  const all = matrices(m.leaves, 0), out = [], stack = [Array.from({ length: all.length / 16 }, (_, i) => i)];
+  while (stack.length) {
+    const ids = stack.pop(), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const i of ids) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], all[16 * i + 12 + c]); hi[c] = Math.max(hi[c], all[16 * i + 12 + c]); }
+    const d = hi.map((h, c) => h - lo[c]), c = d.indexOf(Math.max(...d));
+    if (d[c] > size) { const cut = (lo[c] + hi[c]) / 2; stack.push(ids.filter(i => all[16 * i + 12 + c] <= cut), ids.filter(i => all[16 * i + 12 + c] > cut)); continue; }
+    const a = new Float32Array(16 * ids.length); ids.forEach((i, k) => a.set(all.subarray(16 * i, 16 * i + 16), 16 * k));
+    out.push({ matrix: new T.InstancedBufferAttribute(a, 16), n: ids.length, centre: new T.Vector3(...lo.map((l, c) => (l + hi[c]) / 2)), r: Math.hypot(...d) / 2 + .3 });
+  }
+  return m.cells = out;
+}
+/** `group`: a group's box on the picture; `edge`: how far a shoot's step may stray; `shade`: how much coarser shadows are. */
+async function proposal({ shadows = true, camera = "high", group = 8, edge = 1, frames = 60, move = true, shade = 2, cell = 4, mix, own }) {
+  const { scene, sun } = stage(shadows, 70), cam = own ? eye(...own) : CAMERAS[camera](), trees = placements(), lists = new Map(), M = [], pool = [], fr = new T.Frustum(), pv = new T.Matrix4(), ball = new T.Sphere(), up = new T.Vector3(0, 1, 0);
+  const look = new T.Vector3(); cam.getWorldDirection(look); sun.target.position.copy(cam.position).addScaledVector(look, 60).setY(0); sun.position.copy(sun.target.position).add(new T.Vector3(60, 90, 40));
+  for (const [n] of MIX) { const m = await load(n); await steps(m); M.push(m); }
+  const TM = trees.map(t => new T.Matrix4().compose(new T.Vector3(t.x, 0, t.z), new T.Quaternion().setFromAxisAngle(up, t.a), new T.Vector3(t.s, t.s, t.s)));
+  const R = M.map(m => Math.hypot(...m.leaves.reference.extent) / 2), fine = M.map(m => m.leaves.steps.map((_, s) => piece(m.leaves, s))), mats = M.map(m => [green(m, { vertexColors: true }), brown(m), green(m)]);
+  const list = (mi, step, dark) => {
+    const key = mi * 32 + step * 2 + (dark ? 1 : 0); let l = lists.get(key); if (l) return l;
+    const S = M[mi].steps[step]; l = { n: 0, meshes: [] }; lists.set(key, l); const matrix = new T.InstancedBufferAttribute(new Float32Array(16 * MIX[mi][1]), 16); matrix.setUsage(T.DynamicDrawUsage); l.matrix = matrix;
+    for (const [geometry, k] of [[S.geometry, 0], [S.wood, 1]]) {
+      const mesh = new T.InstancedMesh(geometry, mats[mi][k], 1); mesh.instanceMatrix = matrix; mesh.frustumCulled = false; mesh.receiveShadow = !dark; mesh.castShadow = dark;
+      if (dark) { mesh.onBeforeShadow = () => { mesh.count = l.n; }; mesh.onBeforeRender = () => { mesh.count = 0; }; mesh.onAfterRender = () => { mesh.count = l.n; }; }
+      scene.add(mesh); l.meshes.push(mesh);
+    }
+    return l;
+  };
+  const near = (mi, c, s, tm, k) => {
+    let mesh = pool[k]; const C = M[mi].cells[c];
+    if (!mesh) { mesh = pool[k] = new T.InstancedMesh(fine[mi][s], mats[mi][2], 1); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; scene.add(mesh); }
+    mesh.geometry = fine[mi][s]; mesh.material = mats[mi][2]; mesh.instanceMatrix = C.matrix; mesh.count = C.n; mesh.matrix.copy(tm); mesh.matrixWorldNeedsUpdate = true; mesh.visible = true;
+  };
+  for (const m of M) cells(m, cell);
+  const woodsFine = M.map((m, mi) => { const g = timber(m.wood[Math.min(1, m.wood.length - 1)]), x = new T.InstancedMesh(g, mats[mi][1], 64); x.frustumCulled = false; x.receiveShadow = true; scene.add(x); return x; });
+  let shown = {}; const p = new T.Vector3();
+  const update = () => {
+    for (const l of lists.values()) l.n = 0; let used = 0; shown = {}; for (const w of woodsFine) w.count = 0;
+    fr.setFromProjectionMatrix(pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem);
+    for (let i = 0; i < trees.length; i++) {
+      const t = trees[i], m = M[t.model], S = m.steps, r = R[t.model] * t.s, h = r * .8; ball.center.set(t.x, h, t.z); ball.radius = r;
+      const inside = fr.intersectsSphere(ball); if (!inside) { ball.radius = r + 14; if (!shadows || !fr.intersectsSphere(ball)) continue; }
+      const d = Math.max(.5, Math.hypot(t.x - cam.position.x, h - cam.position.y, t.z - cam.position.z) - r), ppm = FOCAL * t.s / d;
+      let k = 0; while (k < WHOLE && (!S[k] || S[k].error * ppm > group)) k++;
+      if (shadows) { let q = Math.max(0, Math.min(k, WHOLE) - shade); while (!S[q]) q++; const l = list(t.model, q, true); l.matrix.array.set(TM[i].elements, 16 * l.n++); }
+      if (!inside) continue;
+      const D = m.leaves.steps, bad = ppm * m.scale * D[0].deviation > edge;
+      if (k < WHOLE || !bad) { const l = list(t.model, k, false); l.matrix.array.set(TM[i].elements, 16 * l.n++); shown[k] = (shown[k] ?? 0) + 1; continue; }
+      const w = woodsFine[t.model]; if (w.count < 64) { w.setMatrixAt(w.count++, TM[i]); w.instanceMatrix.needsUpdate = true; }
+      shown.cells = (shown.cells ?? 0) + 1;
+      m.cells.forEach((C, c) => {
+        p.copy(C.centre).applyMatrix4(TM[i]); ball.center.copy(p); ball.radius = C.r * t.s; if (!fr.intersectsSphere(ball)) return;
+        const q = FOCAL * t.s * m.scale / Math.max(.2, p.distanceTo(cam.position) - ball.radius); let s = 0; while (s < D.length - 1 && D[s].deviation * q > edge) s++;
+        near(t.model, c, s, TM[i], used++); shown[`s${s}`] = (shown[`s${s}`] ?? 0) + 1;
+      });
+    }
+    for (const l of lists.values()) { for (const mesh of l.meshes) { mesh.count = l.n; mesh.visible = l.n > 0; } if (l.n) { l.matrix.clearUpdateRanges(); l.matrix.addUpdateRange(0, 16 * l.n); l.matrix.needsUpdate = true; } }
+    for (const w of woodsFine) w.visible = w.count > 0; for (let i = used; i < pool.length; i++) pool[i].visible = false;
+  };
+  update(); const row = await time(scene, cam, frames, move ? () => { cam.position.x += .03; cam.updateMatrixWorld(); update(); } : update);
+  let mem = 0; for (const m of M) for (const S of m.steps) if (S) mem += bytes(S.geometry) + bytes(S.wood);
+  let pieces = 0; for (const m of M) for (const C of m.cells) pieces += 64 * C.n;
+  window.held = { scene, cam };
+  return { api, camera, shadows, group, edge, shade, ...row, shown, prepare: M.map(m => m.prepare), tris: M.map(m => m.steps.map(S => S ? S.tris + S.wood.index.count / 3 : 0)), stepMB: M.map(m => m.steps.map(S => S ? r2((bytes(S.geometry) + bytes(S.wood)) / 1048576) : 0)), wholeMB: r2(mem / 1048576), shootMB: r2(pieces / 1048576) };
+}
+/** One tree at each distance: full detail, the proposal, the present groups; native pixels, cut to the tree. */
+async function look({ model = "spruce", distances = [30, 60, 100, 200], group = 8, edge = 1, pitch = .35 }) {
+  const m = await load(model), S = await steps(m), L = m.leaves, last = L.steps.length - 1, top = L.reference.min[1] + L.reference.extent[1], sheet = document.createElement("canvas"), x = sheet.getContext("2d"), rows = [];
+  const tall = distances.map(d => Math.min(1300, Math.ceil(top * 1.35 * FOCAL / d))); sheet.width = 3 * tall[0]; sheet.height = tall.reduce((a, b) => a + b);
+  let y = 0;
+  for (const [i, d] of distances.entries()) {
+    const ppm = FOCAL / d; let k = 0; while (k < WHOLE && (!S[k] || S[k].error * ppm > group)) k++;
+    let g = 0; for (let j = 1; j < L.groups.length; j++) if (L.groups[j].radius * ppm <= 12) g = j;
+    let fine = 0; while (fine < last && L.steps[fine].deviation * m.scale * ppm > edge) fine++;
+    const inst = (s, m16) => { const mesh = new T.InstancedMesh(piece(L, s), green(m), m16.length / 16); mesh.instanceMatrix.array.set(m16); return mesh; };
+    const ways = [[inst(last, matrices(L, 0)), new T.Mesh(timber(m.wood[0]), brown(m))],
+      k < WHOLE ? [new T.Mesh(S[k].geometry, green(m, { vertexColors: true })), new T.Mesh(S[k].wood, brown(m))] : [inst(fine, matrices(L, 0)), new T.Mesh(timber(m.wood[Math.min(2, m.wood.length - 1)]), brown(m))],
+      [inst(g ? 0 : fine, matrices(L, g)), new T.Mesh(timber(m.wood[Math.max(0, m.wood.length - 1 - (g >= 3 ? 0 : g >= 1 ? 1 : 2))]), brown(m))]];
+    for (const [w, meshes] of ways.entries()) {
+      const { scene } = stage(true, 25), cam = eye([0, top / 2 + d * Math.sin(pitch), d * Math.cos(pitch)], [0, top / 2, 0]);
+      for (const mesh of meshes) { mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; scene.add(mesh); }
+      renderer.render(scene, cam); await fence(); x.drawImage(renderer.domElement, (width - tall[i]) / 2, (height - tall[i]) / 2, tall[i], tall[i], w * tall[0] + (tall[0] - tall[i]) / 2, y, tall[i], tall[i]);
+    }
+    y += tall[i]; rows.push({ model, distance: d, step: k < WHOLE ? S[k].error : `shoots/${fine}`, tris: k < WHOLE ? S[k].tris : L.groups[0].words.length / 3 * L.steps[fine].indices.length / 3, present: `${g}/${g ? 0 : fine}` });
+  }
+  window.sheet = sheet; return rows;
+}
 /** One crown step at many trees, drawn four ways inside one hold. */
 async function ways({ model = "spruce", g = 3, s = 0, count = 1000, shadows = false, only }) {
   const m = await load(model), rows = [], cam = eye([0, 60, 175], [0, 0, 40]); seed = 3;
@@ -240,6 +403,11 @@ async function ways({ model = "spruce", g = 3, s = 0, count = 1000, shadows = fa
   await run("InstancedMesh, pieces, one mesh a tree", scene => {
     const geo = piece(m.leaves, s), one = new T.InstancedBufferAttribute(matrices(m.leaves, g), 16), mat = green(m);
     for (const x of TM) { const mesh = new T.InstancedMesh(geo, mat, one.count); mesh.instanceMatrix = one; mesh.matrixAutoUpdate = false; mesh.matrix.copy(x); mesh.frustumCulled = false; scene.add(mesh); }
+  });
+  await run("InstancedMesh, pieces, one mesh for all trees", scene => {
+    const base = matrices(m.leaves, g), n = base.length / 16, mesh = new T.InstancedMesh(piece(m.leaves, s), green(m), n * count), a = new T.Matrix4(), b = new T.Matrix4();
+    TM.forEach((x, i) => { for (let k = 0; k < n; k++) mesh.setMatrixAt(i * n + k, b.multiplyMatrices(x, a.fromArray(base, 16 * k))); });
+    mesh.frustumCulled = false; scene.add(mesh); return { MB: r2(64 * n * count / 1048576) };
   });
   if (gpu) await run("storage buffers, pieces, indirect count from compute", async scene => {
     const { instanceIndex, storage, positionLocal, normalLocal, Fn, uint, vec4 } = await import("three/tsl");
@@ -280,5 +448,54 @@ async function cover({ model = "spruce", distance = 60, steps, organ = false, pi
   }
   return out;
 }
-async function still() { renderer.render(held.scene, held.cam); const url = renderer.domElement.toDataURL("image/png"); return url; }
-window.trial = { start, baseline, forest, ways, cover, still }; window.ready = true;
+/** Every rung at the nearest distance it is drawn, from 8 sides: covered area, height and outline against full detail.
+ * The outline is the left and right edge of the picture in 24 bands of height; its error is a share of the tree's height. */
+async function whole({ model = "spruce", group = 12, edge = 1, sheet = false, rungs, wood, organ = false, at: fixed, fit }) {
+  const m = await load(model), kind = m.leaves, out = [], full = kind.steps.length - 1, top = kind.reference.min[1] + kind.reference.extent[1];
+  const scene = new T.Scene(); scene.background = new T.Color(0, 0, 1); scene.add(new T.HemisphereLight(0xffffff, 0x666655, 2));
+  const sun = new T.DirectionalLight(0xffffff, 2.5); sun.position.set(3, 5, 4); scene.add(sun);
+  const c = document.createElement("canvas"), x2 = c.getContext("2d", { willReadFrequently: true }); c.width = width; c.height = height;
+  const make = (g, s, w, wide) => {
+    const holder = new T.Group(), geo = piece(kind, s), m16 = wide && g ? fitted(kind, g, wide) : matrices(kind, g), leaf = green(m), bark = brown(m); leaf.color.b = bark.color.b = 0;
+    const mesh = new T.InstancedMesh(geo, leaf, m16.length / 16); mesh.instanceMatrix.array.set(m16); mesh.frustumCulled = false;
+    holder.add(mesh, new T.Mesh(timber(m.wood[w]), bark)); return holder;
+  };
+  const read = async (holder, distance, yaw) => {
+    const cam = eye([0, top * .5, distance], [0, top * .5, 0]); holder.rotation.y = yaw; scene.add(holder); renderer.render(scene, cam); await fence(); scene.remove(holder);
+    x2.drawImage(renderer.domElement, 0, 0); const px = Math.min(1300, Math.ceil(top * 1.3 * FOCAL / distance)), x0 = (width - px) >> 1, y0 = (height - px) >> 1, d = x2.getImageData(x0, y0, px, px).data;
+    let area = 0, light = 0, first = px, last = 0; const L = new Float32Array(px).fill(NaN), R = new Float32Array(px).fill(NaN);
+    for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
+      const i = 4 * (y * px + x), a = 1 - d[i + 2] / 255; area += a; light += d[i] + d[i + 1];
+      if (a > .25) { if (first > y) first = y; last = y; if (!(L[y] <= x)) L[y] = x; if (!(R[y] >= x)) R[y] = x; }
+    }
+    return { area, light: light / Math.max(1, area), first, last, L, R, px, H: top * FOCAL / distance };
+  };
+  const bands = (v, a, b, best) => Array.from({ length: 24 }, (_, k) => { let r = NaN; for (let y = Math.floor(a + (b - a) * k / 24); y < a + (b - a) * (k + 1) / 24; y++) if (Number.isFinite(v[y])) r = Number.isFinite(r) ? best(r, v[y]) : v[y]; return r; });
+  const ref = make(0, full, 0), rows = LADDER.map((r, i) => [r, i]).filter(([[g, s], i]) => (!rungs || rungs.includes(i)) && kind.groups[g] && kind.steps[s] && s < full + 1);
+  const pics = document.createElement("canvas"); pics.width = 2 * 420; pics.height = 420 * rows.length; const x3 = pics.getContext("2d");
+  for (const [k, [[g, s], i]] of rows.entries()) {
+    const near = fixed ?? Math.max(top * 1.15 / (height / FOCAL), kind.groups[g].radius * FOCAL / group, kind.steps[s].deviation * m.scale * FOCAL / edge), w = wood?.[i] ?? Math.max(0, m.wood.length - 1 - (g >= 3 ? 0 : g >= 1 ? 1 : 2)), free = h => h.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } });
+    let wide = fit ? 1 : 0;
+    // The width that covers what the full crown covers, by five tries.
+    if (fit && g) { let want = 0; for (const y of [0, 1]) want += (await read(ref, near, y * 1.1)).area;
+      let a = .1, b = 3; for (let t = 0; t < 7; t++) { wide = Math.sqrt(a * b); const h = make(g, s, w, wide); let got = 0; for (const y of [0, 1]) got += (await read(h, near, y * 1.1)).area; free(h); got < want ? a = wide : b = wide; } }
+    const mine = make(g, s, w, wide);
+    let cover = 0, light = 0, head = 0, worst = 0, sum = 0, n = 0; const covers = [];
+    for (let y = 0; y < 8; y++) {
+      const A = await read(ref, near, y * Math.PI / 4);
+      if (sheet && !y) x3.drawImage(c, (width - A.px) / 2, (height - A.px) / 2, A.px, A.px, 0, 420 * k, 420, 420);
+      const B = await read(mine, near, y * Math.PI / 4);
+      if (sheet && !y) x3.drawImage(c, (width - A.px) / 2, (height - A.px) / 2, A.px, A.px, 420, 420 * k, 420, 420);
+      covers.push(B.area / A.area); cover += B.area / A.area / 8; light += B.light / A.light / 8;
+      const h = (A.first - B.first) / A.H; if (Math.abs(h) > Math.abs(head)) head = h;
+      const e = [[bands(A.L, A.first, A.last, Math.min), bands(B.L, A.first, A.last, Math.min)], [bands(A.R, A.first, A.last, Math.max), bands(B.R, A.first, A.last, Math.max)]];
+      for (const [a, b] of e) a.forEach((v, j) => { const q = Number.isFinite(b[j]) ? Math.abs(v - b[j]) / A.H : 1; if (!Number.isFinite(v)) return; worst = Math.max(worst, q); sum += q; n++; });
+    }
+    out.push({ api, model, step: `${g}/${s}`, wide: r2(wide), wood: w, from: r2(near), tall: Math.round(top * FOCAL / near), leafTris: (mine.children[0].count) * kind.steps[s].indices.length / 3, woodTris: m.wood[w].indices.length / 3, cover: r2(cover), low: r2(Math.min(...covers)), light: r2(light), headPct: r2(100 * head), outlinePct: r2(100 * sum / n), worstPct: r2(100 * worst) });
+    mine.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.dispose?.(); } });
+  }
+  window.sheet = sheet && pics; ref.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+  return out;
+}
+async function still() { if (window.sheet) { const u = window.sheet.toDataURL("image/png"); window.sheet = null; return u; } renderer.render(held.scene, held.cam); const url = renderer.domElement.toDataURL("image/png"); return url; }
+window.trial = { start, baseline, forest, proposal, look, ways, cover, whole, still }; window.ready = true;
