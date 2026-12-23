@@ -228,7 +228,8 @@ impl<'a> Crown<'a> {
     }
 
     /// The piece that stands for `group`: as long as the group from end to
-    /// end, so a tip keeps its height, and `wide` times as wide and as deep.
+    /// end, so a tip keeps its height, and `wide` times as wide as the leaves
+    /// of it cover, at most as the group is.
     fn fit(&self, group: &[u32], own: &Own, wide: f64) -> Fit {
         let (axes, reach) = (own.axes, own.reach);
         let mut whole = Spread::default();
@@ -255,6 +256,9 @@ impl<'a> Crown<'a> {
             true => spread[k] / reach[k],
             false => spread[0] / reach[0],
         };
+        // A few leaves far apart cover little of the group they span, and the
+        // piece no more: it is as wide as their area makes it.
+        let wide = wide * (whole.amount / (long * by(1)).max(1e-12)).min(1.0);
         Fit {
             from: own.spread.middle,
             middle: whole.middle + to[0] * (low - own.ends[0] * long),

@@ -71,9 +71,12 @@ impl<'a> Wood<'a> {
         let middle = |s: &Stretch| s.ends[0].lerp(s.ends[1], 0.5);
         let middles: Vec<Vec3> = twigs.iter().map(middle).collect();
         let (order, groups) = boxes(&middles, size);
-        let sticks = groups.into_iter().map(|g| stick(&twigs, &order[g], size));
+        let mut sticks = Vec::with_capacity(groups.len());
+        for g in groups {
+            gathered(&twigs, &order[g], size, thin, &mut sticks);
+        }
         Self {
-            sticks: sticks.collect(),
+            sticks,
             curve,
             thin,
             stray,
@@ -145,6 +148,22 @@ fn strokes(points: &[CurvePoint], cover: &mut Cover) {
         if a.centre.y.max(b.centre.y) > 0.0 {
             cover.stroke(a.centre, b.centre, [a.radius, b.radius]);
         }
+    }
+}
+
+/// The sticks for one box: one, or where that would be thicker than wood this
+/// step draws as it is, those of the smaller boxes in it.
+fn gathered(all: &[Stretch], group: &[u32], size: f64, thin: f64, out: &mut Vec<Stick>) {
+    let one = stick(all, group, size);
+    if one.half <= thin || group.len() == 1 {
+        return out.push(one);
+    }
+    let middle = |&i: &u32| all[i as usize].ends[0].lerp(all[i as usize].ends[1], 0.5);
+    let middles: Vec<Vec3> = group.iter().map(middle).collect();
+    let (order, parts) = boxes(&middles, size / 2.0);
+    for part in parts {
+        let part: Vec<u32> = order[part].iter().map(|&i| group[i as usize]).collect();
+        gathered(all, &part, size / 2.0, thin, out);
     }
 }
 

@@ -23,6 +23,8 @@ import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, type Rgb, type Variation } from "./colour";
 
+export { buildThreeSteps, type ThreeTreeStep, type ThreeTreeSteps } from "./steps";
+
 type Rows = Family["material"];
 /** A moving tree's solver and what its materials read of it. */
 interface Moving { solver: TreeMotion; uniforms: BendUniforms }
@@ -178,7 +180,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, tsl?: typeof 
 }
 
 /** The leaf's outline as a white texture whose alpha cuts the leaf. */
-function outline({ edge, texels, uv }: LeafMask, vertices: number): DataTexture {
+export function outline({ edge, texels, uv }: LeafMask, vertices = uv.length / 2): DataTexture {
   if (texels.length !== 4 * edge * edge || uv.length !== 2 * vertices) throw Error("The leaf mask is malformed");
   return Object.assign(new DataTexture(texels, edge, edge), {
     magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true,
@@ -207,7 +209,7 @@ function ride(
 }
 
 /** Every row the adapter reads, each a finite number, and the variation among them. */
-function rows(m: Rows): Variation {
+export function rows(m: Rows): Variation {
   const read: (keyof Rows)[] = [
     "barkRed", "barkGreen", "barkBlue", "barkRoughness", "cuticleGloss",
     "leafFrontRed", "leafFrontGreen", "leafFrontBlue", "bloomFrontRed", "bloomFrontGreen", "bloomFrontBlue",

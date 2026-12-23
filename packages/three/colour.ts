@@ -31,14 +31,17 @@ export function hueShift([r, g, b]: Rgb, turns: number): [number, number, number
 const mix = (low: number, high: number, t: number) => low + (high - low) * t;
 const unit = (v: number) => Math.min(1, Math.max(0, v));
 
-/** Three linear floats a placement: `base` varied by the placement's index. */
+/** The linear colour of one placement: `base` varied by its index. */
+export function placementColour(index: number, base: Rgb, v: Variation): [number, number, number] {
+  const [h, l] = vary(index);
+  const brightness = 1 + mix(v.brightnessLow, v.brightnessHigh, l);
+  const [r, g, b] = hueShift(base, mix(v.hueLow, v.hueHigh, h));
+  return [unit(r * brightness), unit(g * brightness), unit(b * brightness)];
+}
+
+/** Three linear floats a placement, `placementColour`'s. */
 export function instanceColours(count: number, base: Rgb, v: Variation): Float32Array {
   const out = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    const [h, l] = vary(i);
-    const brightness = 1 + mix(v.brightnessLow, v.brightnessHigh, l);
-    const turned = hueShift(base, mix(v.hueLow, v.hueHigh, h));
-    for (let c = 0; c < 3; c++) out[i * 3 + c] = unit(turned[c] * brightness);
-  }
+  for (let i = 0; i < count; i++) out.set(placementColour(i, base, v), i * 3);
   return out;
 }
