@@ -65,6 +65,8 @@ These tests compare a picture with the same view drawn at twice the size. The oa
 
 `socket_cavity` looked for the contact shade of two limb sockets in the middle of its picture, which cut both at their edge and read 0.12 %, a hair over its bound of 0.1 %. With the relief switched off, as this test draws it, the trunk is now smooth where a sine furrow stood, and that reading fell to 0.0996 %. The crop now holds both sockets, where the shade takes 4.5 % before and 4.1 % after (3.1 and 2.8 % in the sun), and the bound is 2 %.
 
+The whole render suite (71 test binaries on the RTX 3080, one after the other): 576 tests pass and 4 fail. The four are `lobe_shade`, `petal_white`, `prefix_lod` and `thinning`. They fail on master too, at the same lines and with the same readings, except that `thinning` compares 0.0525 of the frame with 0.0403 here and with 0.0398 there. `bark_resolution`, the fifth that failed on master, now passes. Thirteen of the binaries, none of them on bark's relief, last ran one commit before the review's second round.
+
 ## R6. Frame time
 
 Oregon white oak, seed 7, age 40, 1920 × 1080, GPU time in milliseconds, two rounds that agree within 0.1 ms, by turns with the build before it. The base was measured the same way beside an earlier build of this branch, whose numbers differ from these by at most 0.06 ms. Other jobs kept the processor busy. Where the ray takes the relief back, at 8 and 12 m, it costs under 0.04 ms.
@@ -89,7 +91,13 @@ The plugin had the same double cut: spikes on the outline and torn plates close 
 
 ## Live page
 
-MergeFoundry's browser has no WebGPU adapter, so the check ran in headless Chromium on the RTX 3080 (`npm run test:landscape`, 256 trees, built site). It passes: no page or console error, the picture is not blank, and frames while moving take 16.7 ms at the median. While the 256 trees grow, the 95th percentile of the frames is 50 ms against a limit of 55, and the base, run by turns with it, reads 50 ms too. The check depends on what else the machine does: of this branch's six runs three passed at 50 ms, and three failed at 66.6 or 66.7 ms while other builds took the processor. `npm run test:render` found no adapter: inconclusive.
+MergeFoundry's browser has no WebGPU adapter, so the check ran in headless Chromium on the RTX 3080 (`npm run test:landscape`, 256 trees, built site). In every run there is no page or console error, the picture is not blank, and frames while moving take 16.7 ms at the median.
+
+While the 256 trees grow, the 95th percentile of the frames must stay under 55 ms. It reads 50 ms or, when other builds take the processor, 66.6 ms, on the base as on this branch. By turns with the base, at a machine load of 6 to 13, this branch passed 5 of 6 runs and the base 4 of 6. Runs of this branch on its own failed twice at a load of 12 to 16, and once at 24, where the first tree took 5.7 s.
+
+The first run of a new build fails, because the graphics driver compiles its shaders then. With the driver's shader cache emptied, the first tree came after 17.1, 17.6 and 23.0 s on the base and after 19.5, 20.9 and 21.5 s on this branch; the check allows 5 s. So a first visit to the page is slow with and without this change.
+
+`npm run test:render` found no adapter: inconclusive.
 
 ## What stays open
 
