@@ -258,7 +258,12 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .iter()
             .flat_map(|p| [p.x as f32, p.y as f32, p.z as f32])
             .collect();
-        out.organ_indices = organ.element.indices;
+        // A species without a rachis has none to draw.
+        let rachis = match f.applied().bloom.rachis > 0.0 {
+            true => foliage::rachis_triangles(&organ.element),
+            false => &[],
+        };
+        out.organ_indices = [&organ.element.indices, rachis].concat();
         out.organ_coords = organ.element.coords;
         out.organ = Some(organ.instances);
     }
@@ -275,6 +280,14 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         let r = o.reference;
         json!({"min": [r.min.x, r.min.y, r.min.z], "extent": [r.extent.x, r.extent.y, r.extent.z]})
     });
+    let (bloom, material) = (&f.applied().bloom, f.drawn_material());
+    let stalks = out.organ.as_ref().map(|_| {
+        json!({
+            "rows": [bloom.rachis, bloom.droop, 0.5 * bloom.pedicel_width, bloom.pedicel],
+            "load": bloom.fruit_load(),
+            "colours": material.stalk_colours(),
+        })
+    });
     if let Some(s) = o.structure {
         (out.structure, out.topology) = (s.nodes, s.topology);
         (out.roots, out.root_ends) = (s.roots, s.root_ends);
@@ -287,7 +300,6 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         (0.0, t.rings_ms)
     };
     let leaf_plan = o.plan.as_ref();
-    let material = f.drawn_material();
     let leaf_maps = o
         .element
         .as_ref()
@@ -329,6 +341,9 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         // The box the flowers' florets are quantised against; null where
         // the tree grew none.
         "organReference":organ_reference,
+        // What the flowers' stalks are laid from (`stalk.wgsl`), and the
+        // colours of the stalk and of the cup that ends it.
+        "organStalks":stalks,
         "biologicalUnits": if places && o.element.as_ref().is_some_and(|e| e.anatomy.is_some()) { Some(retained_count) } else { None },
         // The field's grid: its side, its cell and its least corner.
         "field":grid,

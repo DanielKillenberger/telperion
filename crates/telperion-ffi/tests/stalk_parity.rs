@@ -2,26 +2,13 @@
 //! this holds the two to the same vertices: naga turns the WGSL into HLSL, and
 //! one C++ program compiles both and measures the farthest pair.
 use std::{fs, path::PathBuf, process::Command};
+use telperion_materials::wgsl::{RACHIS, STALK};
 
-const UNIT: &str = include_str!("../../telperion-render/src/shaders/unit.wgsl");
-const STALK: &str = include_str!("../../telperion-render/src/shaders/stalk.wgsl");
 /// What the two files read of the renderer's uniforms.
 const SCENE: &str = "struct Scene { stalk: vec4<f32>, eye: vec4<f32> }\nvar<private> u: Scene;\n";
 
-/// The rachis's axis in `unit.wgsl`, without the placement reads before it or
-/// the level error after it.
-fn axis() -> &'static str {
-    let from = UNIT
-        .find("// A rachis's axis")
-        .expect("unit.wgsl's axis section");
-    let to = UNIT
-        .find("// How far a ribbon")
-        .expect("unit.wgsl's error section");
-    &UNIT[from..to]
-}
-
 fn stalk_hlsl() -> String {
-    let source = format!("{SCENE}{}\n{STALK}", axis());
+    let source = format!("{SCENE}{RACHIS}\n{STALK}");
     let module = naga::front::wgsl::parse_str(&source).expect("stalk.wgsl parses");
     let info = naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),

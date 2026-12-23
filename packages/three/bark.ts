@@ -12,7 +12,7 @@ import { Matrix4 } from "three";
 import type { Family } from "telperion";
 import { BARK } from "./bark-glsl.generated";
 import type { MARKED } from "./marks";
-import type { Baking, Surface } from "./surface";
+import type { Surface } from "./surface";
 
 type Row = keyof Family["material"];
 /** The family's rows as `tree_bark` takes them, four numbers a line. */
@@ -54,9 +54,6 @@ export interface Bark extends Surface { marks?: { rows: Matrix4; shader?: typeof
 /** Whether the bark can be drawn: one with marks waits for their shader, so
  * that Three.js compiles a bark once. */
 export const drawable = (bark?: Bark): bark is Bark => !!bark && (!bark.marks || !!bark.marks.shader);
-/** Fetches the shader of the bark's marks, then calls `then`. */
-export const fetchMarks = ({ marks }: Bark, then: () => void): Baking["also"] =>
-  marks && import("./marks").then(({ MARKED }) => { marks.shader = MARKED; then(); });
 
 export const barkUniforms = ({ maps: [a, b], shown, marks }: Bark, m: Family["material"]) =>
   ({ bark_atlas_a: a, bark_atlas_b: b, barkShown: shown, barkRows: { value: barkRows(m) }, ...marks && { barkMarks: { value: marks.rows } } });

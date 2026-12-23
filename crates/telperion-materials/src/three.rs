@@ -2,7 +2,9 @@
 //! and the bark (`shaders/three_bark.wgsl`) with what each reads of the shared
 //! shaders, written by naga as GLSL for `WebGLRenderer` and as WGSL for
 //! `WebGPURenderer`, into checked-in TypeScript files.
-use crate::wgsl::{BARK, CROWN_LIGHT, LENTICEL, MATERIAL_MATH, PLATES, SKIN, SMOOTH};
+use crate::wgsl::{
+    BARK, CROWN_LIGHT, LENTICEL, MATERIAL_MATH, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK,
+};
 use naga::{
     back::{glsl, wgsl},
     compact::{compact, KeepUnused},
@@ -12,6 +14,7 @@ use std::collections::HashMap;
 
 const ENTRIES: &str = include_str!("shaders/three.wgsl");
 const BARK_ENTRY: &str = include_str!("shaders/three_bark.wgsl");
+const STALK_ENTRY: &str = include_str!("shaders/three_stalk.wgsl");
 /// A stage that asks every question, so that nothing else is kept.
 const STAGE: &str = "
 @fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
@@ -30,14 +33,24 @@ const BARK_STAGE: &str = "
     return bark[0] + bark[1] + bark[2];
 }";
 
+const STALK_STAGE: &str = "
+@fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
+    let stalk = tree_stalk(a.xy, mat4x4f(a, b, a, b), b.xy, a, b.z);
+    return stalk[0] + stalk[1] + stalk[2];
+}";
+
 /// Every generated file: its path from the workspace root and its text. The
 /// bark is one file a language, since a page loads the one its renderer
 /// reads, and the marks of some barks, pores and peeling, are one more.
-pub fn files() -> Result<[(&'static str, String); 5], String> {
+pub fn files() -> Result<[(&'static str, String); 6], String> {
     let source = format!("{MATERIAL_MATH}\n{CROWN_LIGHT}\n{ENTRIES}\n{STAGE}");
     let [glsl, wgsl] = written(&source, 't', &mut Names::default())?;
     let light =
         format!("export const LIGHT_GLSL = `{glsl}`;\nexport const LIGHT_WGSL = `{wgsl}`;\n");
+    let source = format!("{RACHIS}\n{STALK}\n{ORGAN}\n{STALK_ENTRY}\n{STALK_STAGE}");
+    let [glsl, wgsl] = written(&source, 's', &mut Names::default())?;
+    let stalk =
+        format!("export const STALK_GLSL = `{glsl}`;\nexport const STALK_WGSL = `{wgsl}`;\n");
     let mut names = Names::default();
     let plain = written(&bark_source(false), 'b', &mut names)?;
     let marked = written(&bark_source(true), 'b', &mut names)?;
@@ -52,6 +65,10 @@ pub fn files() -> Result<[(&'static str, String); 5], String> {
         (
             "packages/three/light.generated.ts",
             headed("three.wgsl", &light),
+        ),
+        (
+            "packages/three/stalk.generated.ts",
+            headed("three_stalk.wgsl", &stalk),
         ),
         ("packages/three/bark-glsl.generated.ts", bark(&plain[0])),
         ("packages/three/bark-wgsl.generated.ts", bark(&plain[1])),

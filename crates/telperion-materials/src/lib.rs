@@ -37,6 +37,13 @@ pub mod wgsl {
     pub const PLATES: &str = include_str!("shaders/plates.wgsl");
     /// The colour of smooth bark.
     pub const SMOOTH: &str = include_str!("shaders/smooth.wgsl");
+    /// The axis of an inflorescence's rachis.
+    pub const RACHIS: &str = include_str!("shaders/rachis.wgsl");
+    /// A flower's stalks: the rachis, the pedicel and the cup that ends it.
+    /// These read their rows as `u.stalk`.
+    pub const STALK: &str = include_str!("shaders/stalk.wgsl");
+    /// A stalk's vertex under its flower or its fruit, over the two above.
+    pub const ORGAN: &str = include_str!("shaders/organ.wgsl");
     /// The whole bark at one point, unlit, over the four above.
     pub const SKIN: &str = include_str!("shaders/skin.wgsl");
 

@@ -12,19 +12,20 @@
  * poses (`./bend`), under `WebGLRenderer`. */
 import {
   BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh,
-  LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking,
+  LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking, Vector3, Vector4,
   type Material, type MeshStandardMaterialParameters, type Object3D,
 } from "three";
 import {
   decodeNormals, deformPoint, LEAF_WORDS, leafTransform, leafWords,
   type Contact, type Family, type LeafMask, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
 } from "telperion";
-import { fetchMarks, type Bark } from "./bark";
+import type { Bark } from "./bark";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, woodColours, type Variation } from "./colour";
 import { bladed } from "./leaf";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
+import type { Stalk } from "./stalk";
 import { bare, dress, type Baking } from "./surface";
 
 type Rows = Family["material"];
@@ -189,11 +190,17 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
   const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss }, mask = output.foliage?.mask;
   const cut = mask && { map: outline(mask, output.foliage!.positions.length / 3), alphaTest: 0.5 };
   if (cut) materials.push(cut.map);
+  const { stalks, development } = output.organ ?? {}, also: Promise<void>[] = [];
+  const stalk: Stalk | undefined = crownLight && stalks && !merged
+    ? { rows: new Vector4(...stalks.rows), load: stalks.load, colours: [new Vector3(...stalks.colours[0]), new Vector3(...stalks.colours[1])], staged: !!development } : undefined;
   const whole = merged ? material({ ...leaf, ...cut, vertexColors: true }, { bark, leaf: blade }) : undefined;
   if (output.surface) {
     const skin = whole ?? material({ vertexColors: true, roughness: m.barkRoughness }, { bark });
     output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, skin, m)));
-    if (bark) bakings[0].also = fetchMarks(bark, () => { skin.needsUpdate = true; });
+    if (bark?.marks) also.push(import("./marks").then(({ MARKED }) => {
+      bark.marks!.shader = MARKED;
+      skin.needsUpdate = true;
+    }));
   }
   if (output.foliage) {
     const { positions, coords, indices, leaves, reference } = output.foliage;
@@ -209,8 +216,14 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     const { positions, indices, leaves, reference, coords } = output.organ;
     placed("flowers", coords, positions);
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "bloomFront"), variation);
-    parts.push(placements("flowers", positions, indices, leaves, reference, (!output.organ.development && whole) || material({ ...leaf }, {}), colours));
+    parts.push(placements("flowers", positions, indices, leaves, reference, (!development && whole) || material({ ...leaf }, { stalk }), colours));
     shaded(parts.at(-1)!, KIND.flower, leaves, output.organ.skyVisibility);
+    // A rachis bears no flower: it draws its own stalk, or nothing.
+    const flowers = parts.at(-1) as InstancedMesh, kinds = flowers.geometry.getAttribute("aShade").array;
+    for (let i = 0; i < flowers.count; i++) if (leaves[LEAF_WORDS * i + 2] >>> 31) {
+      kinds[4 * i + 1] = KIND.rachis;
+      if (!stalk) for (let k = 0; k < 12; k++) flowers.instanceMatrix.array[16 * i + k] = 0;
+    }
     parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(coords, 2));
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
@@ -226,8 +239,16 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     shadowed(flowers, shadow());
     develop(flowers, output.organ, m, tsl);
   }
+  if (stalk) {
+    const flowers = parts.at(-1)!.material as MeshStandardMaterial;
+    also.push(import("./stalk").then(laid => {
+      stalk.laid = laid;
+      if (tsl) laid.layStalks(flowers, tsl, stalk);
+      flowers.needsUpdate = true;
+    }));
+  }
   if (merged) for (const { geometry } of parts) alike(geometry, mask);
-  const dressed = dress(bakings, maps || 0);
+  const dressed = dress(bakings, maps || 0, also);
   materials.push(dressed);
   return new TelperionThreeTree(parts, materials, moving, dressed.ready);
 }

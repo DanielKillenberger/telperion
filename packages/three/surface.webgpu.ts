@@ -30,16 +30,21 @@ function barkFunction(t: Record<string, Node>, wgpu: boolean, { marks }: Bark): 
   return (wgpu ? t.wgslFn : t.glslFn)(entry + handed + source.slice(at + entry.length), [(wgpu ? t.wgsl : t.glsl)(source.slice(0, at))]);
 }
 
+/** The columns of an instance's matrix: views of the matrices, as Three.js
+ * makes them, so that all share one buffer. */
+export function placedColumns(t: Record<string, Node>, { instanceMatrix }: InstancedMesh): Node[] {
+  const attribute = instanceMatrix.usage === DynamicDrawUsage ? t.instancedDynamicBufferAttribute : t.instancedBufferAttribute;
+  return [0, 4, 8, 12].map(at => attribute(new InterleavedBufferAttribute(instanceMatrix as never, 4, at)));
+}
+
 /** Where the tree stands and its size, which its bark is measured from. */
 function stand(t: Record<string, Node>, { object }: Builder): Node {
   const { modelWorldMatrix: world } = t;
   let turned = world.mul(t.vec4(1, 0, 0, 0)).xyz, foot = world.mul(t.vec4(0, 0, 0, 1)).xyz;
   if (object.isInstancedMesh) {
-    // Views of the matrices, as Three.js makes them, so the columns share one buffer.
-    const attribute = object.instanceMatrix.usage === DynamicDrawUsage ? t.instancedDynamicBufferAttribute : t.instancedBufferAttribute;
-    const column = (at: number) => attribute(new InterleavedBufferAttribute(object.instanceMatrix as never, 4, at));
-    turned = world.mul(t.vec4(column(0).xyz, 0)).xyz;
-    foot = world.mul(t.vec4(column(12).xyz, 1)).xyz;
+    const placed = placedColumns(t, object);
+    turned = world.mul(t.vec4(placed[0].xyz, 0)).xyz;
+    foot = world.mul(t.vec4(placed[3].xyz, 1)).xyz;
   }
   return t.varying(t.vec4(foot, turned.length()));
 }
