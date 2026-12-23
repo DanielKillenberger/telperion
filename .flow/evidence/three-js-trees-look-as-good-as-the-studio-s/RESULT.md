@@ -39,6 +39,8 @@ Median of 15 frames at 1200 by 1200 on an RTX 3080, ms a frame for whole / leave
 The first view of a tree is the noisiest: the pine's whole view took 11.9 ms in the next run, the birch's 14 ms before was a cold start. The added light costs at most about 2 ms on these trees, most on the cherry.
 WebGPU now: cherry 29.1 / 26.1 / 27.7 / 22.5, spruce 45.2 / 31.5 / 33.4 / 30.8; the spruce took 45.5 / 32.9 / 34.1 / 34.2 before.
 
+At a phone's 1170 by 2532 pixels, on a processor slowed six times but the same graphics card, one run each, whole / leaves / backlit / bark: oak 11.7 / 3.3 / 8.9 / 1.9 ms before and 11.5 / 5.5 / 9.1 / 5.3 now, birch 15.6 / 6.2 / 10.3 / 5.9 before and 13.7 / 14.4 / 11.7 / 8.9 now. These runs scatter by several milliseconds. They show that the processor's share stays under about 6 ms; they say nothing about a phone's graphics chip, which nobody has measured.
+
 ### Checks
 
 - WebGPU against WebGL, mean difference: at most 0.013 of the range (spruce, cherry), 0.005 (oak).
