@@ -433,34 +433,59 @@ fn the_first_hit_moves_with_the_eye_and_its_horizon_with_the_sun() {
 #[test]
 fn the_mesh_carries_furrows_both_ways_and_none_on_twigs_or_between_far_vertices() {
     let oak = Preset::OregonWhiteOak.parameters().material;
-    let Some(rows) = heights(
-        oak,
-        512,
-        r#"
+    // Whole furrows, then those of bark that peels a little: it leaves the ray
+    // half of the relief. The mesh sinks and rises by at least so many metres.
+    for (furrow, peel_curl, share, sinks, rises) in [
+        (0.94, 0.0, 1.0, 0.005, 0.003),
+        (0.38, 0.215, 0.5, 0.001, 0.0005),
+    ] {
+        let Some(rows) = heights(
+            oak.clone(),
+            512,
+            &format!(
+                r#"
     let angle = f32(id.x) * 6.2831853 / 512.0;
+    let circle = vec2f(cos(angle), sin(angle));
     let ridge = u.bark_detail.x;
-    let furrow = u.bark_detail.w;
-    let trunk = bark_mesh_lift(vec3f(1.0, angle, 0.28), ridge, furrow, 1.0, 1.0, 0, 0.004, 0.0);
-    // A 5 mm ridge is finer than these twigs, so girth alone holds them still.
-    let twig = abs(bark_mesh_lift(vec3f(1.0, angle, 0.008), 0.005, 1.0, 1.0, 0.0, 0, 0.001, 0.0))
-        + abs(bark_mesh_lift(vec3f(1.0, angle, 0.024), 0.005, 1.0, 1.0, 0.0, 0, 0.001, 0.0));
-    let far = bark_mesh_lift(vec3f(1.0, angle, 0.28), ridge, furrow, 1.0, 1.0, 0, ridge, 0.0);
-    let whole = bark_relief_metres(0.28, ridge, furrow, 1.0)
-        * bark_ray_height(bark_coords_collar(vec2f(cos(angle), sin(angle)), 1.0, 0.28, ridge, 1.0),
-            bark_blend(vec2f(cos(angle), sin(angle))), 0,
+    let furrow = {furrow:?};
+    u.bark_detail.w = furrow;
+    u.bark_structure.z = 1.0;
+    u.peel.w = {peel_curl:?};
+    let trunk = mesh_lift(vec3f(1.0, angle, 0.28), 1.0, 0.004, 0.0);
+    let far = mesh_lift(vec3f(1.0, angle, 0.28), 1.0, ridge, 0.0);
+    // The mesh's share of the depth the ray is given.
+    let share = mesh_share(0.28, furrow);
+    let taken = share * relief_metres(0.28, furrow, share)
+        * bark_ray_height(bark_coords_collar(circle, 1.0, 0.28, ridge,
+            bark_relief(0.28, ridge) * smoothstep(0.012, 0.032, ridge) * papery_gate()),
+            bark_blend(circle), 0,
             bark_mesh_lod(0.004, ridge, f32(textureDimensions(bark_atlas_a, 0).x)));
-    result[id.x] = vec4f(trunk, twig, far, whole);
-"#,
-    ) else {
-        return;
-    };
-    let max = rows.iter().map(|r| r[0]).fold(0.0f32, f32::max);
-    let min = rows.iter().map(|r| r[0]).fold(f32::INFINITY, f32::min);
-    assert!(min < -0.005 && max > 0.003, "{min}..{max} m");
-    // Vertices this close carry all of the relief and leave the ray none.
-    assert!(rows.iter().all(|r| (r[0] - r[3]).abs() < 1e-6));
-    assert!(rows.iter().all(|r| r[1] == 0.0), "a twig's mesh moved");
-    assert!(rows.iter().all(|r| r[2] == 0.0), "a coarse mesh moved");
+    // A 10 mm ridge is finer than these twigs, so girth alone holds them still.
+    u.bark_detail.x = 0.01;
+    u.bark_detail.w = 1.0;
+    let twig = abs(mesh_lift(vec3f(1.0, angle, 0.008), 1.0, 0.001, 0.0))
+        + abs(mesh_lift(vec3f(1.0, angle, 0.024), 1.0, 0.001, 0.0));
+    result[id.x] = vec4f(trunk, twig + abs(far), trunk - taken, share);
+"#
+            ),
+        ) else {
+            return;
+        };
+        let max = rows.iter().map(|r| r[0]).fold(0.0f32, f32::max);
+        let min = rows.iter().map(|r| r[0]).fold(f32::INFINITY, f32::min);
+        assert!(min < -sinks && max > rises, "{min}..{max} m");
+        assert!(
+            rows.iter().all(|r| (r[3] - share).abs() < 1e-3),
+            "{}",
+            rows[0][3]
+        );
+        let apart = rows.iter().map(|r| r[2].abs()).fold(0.0f32, f32::max);
+        assert!(apart < 1e-6, "mesh and ray differ in depth by {apart} m");
+        assert!(
+            rows.iter().all(|r| r[1] == 0.0),
+            "a twig's or a coarse mesh moved"
+        );
+    }
 }
 
 #[test]
@@ -519,8 +544,11 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         r#"
     let angle = f32(id.x) * 6.2831853 / 512.0;
     let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, u.bark_detail.x), 0.5, 0, 0.0);
-    let d_upper = abs(bark_mesh_lift(vec3f(1.5, angle, 0.22), u.bark_detail.x, 0.16, 1.0, 0.0, 0, 0.004, 0.0));
-    let d_butt = abs(bark_mesh_lift(vec3f(1.5, angle, 0.22), u.bark_detail.x, 1.0, 1.0, 0.0, 0, 0.004, 0.0));
+    let ridge = u.bark_detail.x;
+    let upper = bark_mesh_share(0.22, ridge, 0.16) * bark_relief_metres(0.22, ridge, 0.16, 1.0);
+    let butt = bark_mesh_share(0.22, ridge, 1.0) * bark_relief_metres(0.22, ridge, 1.0, 1.0);
+    let d_upper = abs(bark_mesh_lift(vec3f(1.5, angle, 0.22), ridge, upper, 0.0, 0, 0.004, 0.0));
+    let d_butt = abs(bark_mesh_lift(vec3f(1.5, angle, 0.22), ridge, butt, 0.0, 0, 0.004, 0.0));
     result[id.x] = vec4f(h, d_upper, d_butt, 0.0);
 "#,
     );
