@@ -47,7 +47,7 @@ No judge weighed these, so they file nothing by themselves.
 | dead and broken wood | not known yet | the trial found no cause for it in growth; no judge called it major on these species |
 | loose slivers of root; lime bark swirled by a wide flare | none of the three | these look like plain defects in what is already built |
 
-The last row shows a hole in the three answers: a defect is neither a parameter to set nor a missing one. Proposal: an ordinary bug report with the picture, outside this step.
+The last row shows a hole in the three answers: a defect is neither a parameter to set nor a missing one. Decided by the parent on 23 Dec 2026: an ordinary bug report with the picture, outside this step.
 
 ## The builder's four causes, added 23 Dec 2026
 
@@ -99,6 +99,8 @@ Wind is a fixed number in the code (30 Pa). Raised to 100 in a local test build 
 How to repeat: put `trunk_taper.rs` into `crates/telperion-core/examples/` and run it on a family file. Runs used the grower of this branch; master differs in ten files of `grow`, none of them `mechanics.rs`.
 
 ## Drafts
+
+Both accepted by the parent on 23 Dec 2026, who files them; the prickle line as a proposal for after 1.0. The drawn try for crape myrtle goes to the species builder.
 
 **1.** Line for `a-trunk-can-carry-spines`, Decision Context:
 

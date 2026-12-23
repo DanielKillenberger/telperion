@@ -10,6 +10,8 @@ Take every fatal or major fault either judge named. Two judges on the same fault
 
 When in doubt between 2 and 3, it is 3. A parameter nobody has tried never proves that parameters cannot do it.
 
+A plain defect in what is already built is none of the three: it goes out as an ordinary bug report with its picture.
+
 ## Proof for an engine change
 
 - Every parameter that could plausibly do it, with its bounds and why it fails.
