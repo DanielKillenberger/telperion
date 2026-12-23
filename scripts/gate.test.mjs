@@ -69,6 +69,15 @@ esac
 exit 0
 `;
 
+/* The desk's queue: it logs what each job asked for, and runs it. */
+const QUEUE = `#!/bin/sh
+asked=''
+while [ "$1" != -- ]; do asked="$asked $1"; shift; done
+shift
+echo "queued$asked" >> "$(git rev-parse --show-toplevel)/calls.log"
+exec "$@"
+`;
+
 let repo;
 const git = (...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, encoding: 'utf8' });
 
@@ -110,15 +119,22 @@ function ran(log) {
   const found = [];
   const suite = line => line.includes(' run ') && !line.includes(' -R ');
   if (lines.some(l => l.startsWith('npm run build'))) found.push('package');
-  if (lines.some(l => suite(l) && l.includes('-p telperion-tune'))) found.push('rust-tune');
-  if (lines.some(l => suite(l) && l.includes('-p telperion-wasm'))) found.push('rust-wasm');
-  if (lines.some(l => suite(l) && l.includes('-p telperion-render'))) found.push('rust-render');
-  if (lines.some(l => suite(l) && l.includes('-p telperion-core'))) found.push('rust-core');
+  const pool = line => suite(line) && line.includes('-E not (');
+  if (lines.some(l => pool(l) && l.includes('-p telperion-tune'))) found.push('rust-tune');
+  if (lines.some(l => pool(l) && l.includes('-p telperion-wasm'))) found.push('rust-wasm');
+  if (lines.some(l => pool(l) && l.includes('-p telperion-core'))) found.push('rust-core');
   if (lines.some(l => l.startsWith('npm test'))) found.push('node');
+  if (lines.some(l => l.includes('--partition slice:'))) found.push('render parts');
+  if (lines.some(l => l.includes('-E package(telperion-tune) & binary(pictures)'))) found.push('pictures');
   return found;
 }
 
-const ALL = ['package', 'rust-tune', 'rust-wasm', 'rust-render', 'rust-core', 'node'];
+/** The render parts a gate's calls ran, by number. */
+const parts = run => [...run.log.matchAll(/--partition slice:(\d+)\//g)].map(m => Number(m[1]));
+
+const DEVICE = ['render parts', 'pictures'];
+const REST = ['package', 'rust-tune', 'rust-wasm', 'rust-core', 'node'];
+const ALL = [...REST, ...DEVICE];
 
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), 'telperion-gate-'));
@@ -138,8 +154,8 @@ beforeEach(() => {
   write('.config/nextest-user.toml', '');
   write('scripts/gate_test.py', '# the memory runner\n');
   mkdirSync(join(repo, 'fake'));
-  for (const tool of ['cargo-nextest', 'npm', 'cargo']) {
-    writeFileSync(join(repo, 'fake', tool), FAKE);
+  for (const tool of ['cargo-nextest', 'npm', 'cargo', 'telperion-heavy']) {
+    writeFileSync(join(repo, 'fake', tool), tool === 'telperion-heavy' ? QUEUE : FAKE);
     chmodSync(join(repo, 'fake', tool), 0o755);
   }
   git('add', '-A');
@@ -156,7 +172,7 @@ describe('the gate reruns only what a change can affect', () => {
     const second = gate();
     expect(second.status, second.stderr).toBe(0);
     expect(second.ran).toEqual([]);
-    for (const suite of ['rust-core', 'rust-render', 'rust-wasm', 'rust-tune', 'node', 'package']) {
+    for (const suite of ['rust-core', 'rust-wasm', 'rust-tune', 'rust-render-1-of-12', 'rust-tune-pictures', 'node', 'package']) {
       expect(second.stdout).toMatch(new RegExp(`${suite} skipped, green receipt receipt-`));
     }
   });
@@ -164,7 +180,7 @@ describe('the gate reruns only what a change can affect', () => {
   it('reruns only the suites a change reaches', () => {
     gate();
     commitChange('crates/telperion-render/file');
-    expect(gate().ran).toEqual(['package', 'rust-tune', 'rust-render', 'node']);
+    expect(gate().ran).toEqual(['package', 'rust-tune', 'node', ...DEVICE]);
     commitChange('crates/telperion-core/tests/pins/oak.json');
     expect(gate().ran).toEqual(ALL);
     commitChange('apps/file');
@@ -207,47 +223,47 @@ describe('the gate reruns only what a change can affect', () => {
   });
 
   it('leaves no receipt for a failed suite and runs it again, its failed set first', () => {
-    const failed = gate({ FAIL_ON: '-p telperion-render' });
+    const failed = gate({ FAIL_ON: '-p telperion-wasm' });
     expect(failed.status).toBe(1);
-    expect(failed.stderr).toMatch(/failed: rust-render/);
+    expect(failed.stderr).toMatch(/failed: rust-wasm/);
     const next = gate();
     expect(next.status, next.stderr).toBe(0);
-    expect(next.ran).toEqual(['rust-render']);
+    expect(next.ran).toEqual(['rust-wasm', ...DEVICE]);
     const lines = next.log.trim().split('\n');
-    expect(lines[0]).toMatch(/run -R abc123 .*-p telperion-render/);
+    expect(lines[0]).toMatch(/run -R abc123 .*-p telperion-wasm/);
     expect(lines[1]).not.toMatch(/ -R /);
     expect(gate().ran).toEqual([]);
   });
 
   it('stops at the failed set when it still fails', () => {
-    gate({ FAIL_ON: '-p telperion-render' });
+    gate({ FAIL_ON: '-p telperion-wasm' });
     const still = gate({ FAIL_ON: '-R abc123' });
     expect(still.status).toBe(1);
-    expect(still.log.split('\n').filter(l => l.includes('-p telperion-render') && !l.includes(' -R '))).toEqual([]);
+    expect(still.log.split('\n').filter(l => l.includes('-p telperion-wasm') && !l.includes(' -R '))).toEqual([]);
   });
 
   it('leaves no receipt for a suite interrupted mid-run', () => {
-    const killed = gate({ KILL_ON: '-p telperion-render' });
+    const killed = gate({ KILL_ON: '-p telperion-wasm' });
     expect(killed.status).not.toBe(0);
-    expect(gate().ran).toContain('rust-render');
+    expect(gate().ran).toContain('rust-wasm');
   });
 
   it('leaves no green receipt behind a --full run that fails', () => {
     gate();
-    expect(gate({ FAIL_ON: '-p telperion-render' }, '--full').status).toBe(1);
-    expect(gate().ran).toEqual(['rust-render']);
+    expect(gate({ FAIL_ON: '-p telperion-wasm' }, '--full').status).toBe(1);
+    expect(gate().ran).toEqual(['rust-wasm', ...DEVICE]);
   });
 
   it('removes each receipt before a --full run that is interrupted', () => {
     gate();
-    gate({ KILL_ON: '-p telperion-render' }, '--full');
-    expect(gate().ran).toEqual(expect.arrayContaining(['rust-render', 'rust-core']));
+    gate({ KILL_ON: '-p telperion-wasm' }, '--full');
+    expect(gate().ran).toEqual(expect.arrayContaining(['rust-wasm', 'rust-core', ...DEVICE]));
   });
 
   it('writes no receipt for a package a cancelled run left part way', () => {
-    const run = gate({ FAIL_ON: '-p telperion-render', CANCEL_IN: 'telperion-core' });
+    const run = gate({ FAIL_ON: '-p telperion-wasm', CANCEL_IN: 'telperion-core' });
     expect(run.status).toBe(1);
-    expect(gate().ran).toEqual(['rust-render', 'rust-core']);
+    expect(gate().ran).toEqual(['rust-wasm', 'rust-core', ...DEVICE]);
   });
 
   it('reruns the Rust suites when a budget or the memory runner changes', () => {
@@ -255,27 +271,86 @@ describe('the gate reruns only what a change can affect', () => {
     write('.config/gate-budgets.toml', '# tightened\n');
     git('add', '-A');
     git('commit', '-qm', 'budget');
-    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-render', 'rust-core']);
+    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-core', ...DEVICE]);
     commitChange('scripts/gate_test.py');
-    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-render', 'rust-core']);
+    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-core', ...DEVICE]);
   });
 
   it('reruns the tune suite alone when the tuning harness changes', () => {
     gate();
     commitChange('crates/telperion-tune/file');
-    expect(gate().ran).toEqual(['rust-tune']);
+    expect(gate().ran).toEqual(['rust-tune', 'pictures']);
   });
 
   it('writes no Rust receipt when nextest stops without a verdict', () => {
     const run = gate({ STOP_ON: 'run --no-fail-fast' });
     expect(run.status).toBe(1);
-    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-render', 'rust-core']);
+    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-core', ...DEVICE]);
   });
 
   it('runs the suites in one pool', () => {
-    const lines = gate().log.split('\n').filter(l => l.includes('nextest run'));
+    const lines = gate({}, '--no-device').log.split('\n').filter(l => l.includes('nextest run'));
     expect(lines.length).toBe(1);
-    expect(lines[0]).toMatch(/-p telperion-tune -p telperion-materials -p telperion-wasm -p telperion-export -p telperion-studio-export -p telperion-ffi -p telperion-render -p telperion-core/);
+    expect(lines[0]).toMatch(/-p telperion-tune -p telperion-materials -p telperion-wasm -p telperion-export -p telperion-studio-export -p telperion-ffi -p telperion-core/);
+  });
+
+  it('runs the device tests in parts, each a card job of its own', () => {
+    const lines = gate({}, '--device').log.trim().split('\n');
+    const queue = lines.filter(l => l.startsWith('queued'));
+    // The build and listing, the question whether a card answers, 12 render parts and the pictures.
+    expect(queue).toEqual(['queued 6 --threads 4', 'queued 2 --card --threads 4',
+      ...Array(13).fill('queued 7 --card --threads 4')]);
+    expect(gate().ran).toEqual(REST);
+  });
+
+  it('is not green on one half, names what did not run, and is green once both passed', () => {
+    const rest = gate({}, '--no-device');
+    expect(rest.status).toBe(2);
+    expect(rest.ran).toEqual(REST);
+    expect(rest.stderr).toMatch(/did not run: rust-render-1-of-12, .*rust-render-12-of-12, rust-tune-pictures/);
+    expect(rest.stdout).not.toContain('gate: green');
+    const device = gate({}, '--device');
+    expect(device.status, device.stderr).toBe(0);
+    expect(device.ran).toEqual(DEVICE);
+    expect(device.stdout).toContain('gate: green');
+  });
+
+  it('is not green on the device half alone', () => {
+    const device = gate({}, '--device');
+    expect(device.status).toBe(2);
+    expect(device.stderr).toMatch(/did not run: rust-tune, rust-wasm, rust-core, node, package\n/);
+  });
+
+  it('is not green when the other half passed on another commit', () => {
+    gate({}, '--no-device');
+    commitChange('crates/telperion-core/file');
+    expect(gate({}, '--device').status).toBe(2);
+  });
+
+  it('keeps the parts that passed and runs a failed one again', () => {
+    gate({}, '--no-device');
+    const failed = gate({ FAIL_ON: '--partition slice:3/' }, '--device');
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toMatch(/failed: rust-render-3-of-12\n/);
+    expect(parts(failed)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    const next = gate({}, '--device');
+    expect(next.status, next.stderr).toBe(0);
+    expect(parts(next)).toEqual([3]);
+    expect(next.ran).toEqual(['render parts']);
+  });
+
+  it('runs no part and names them all when no card answers', () => {
+    const run = gate({ FAIL_ON: 'a_graphics_card_answers' });
+    expect(run.status).toBe(2);
+    expect(run.ran).toEqual(REST);
+    expect(run.stderr).toMatch(/no graphics card answered/);
+    expect(run.stderr).toMatch(/did not run: rust-render-1-of-12, .*rust-tune-pictures/);
+  });
+
+  it('keeps the other half its receipts when one half runs --full', () => {
+    gate();
+    expect(gate({}, '--device', '--full').ran).toEqual(DEVICE);
+    expect(gate().ran).toEqual([]);
   });
 
   it('gives the driver a roomy cache of its own, unless the caller configured one', () => {
@@ -305,19 +380,19 @@ describe('the gate reruns only what a change can affect', () => {
     writeFileSync(fake, readFileSync(fake, 'utf8').replace('<testsuite name=', '<other name='));
     const run = gate();
     expect(run.status).toBe(1);
-    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-render', 'rust-core']);
+    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-core']);
   });
 
   it('holds the node receipt back until both its commands pass', () => {
     const failed = gate({ FAIL_ON: 'run typecheck' });
     expect(failed.status).toBe(1);
-    expect(gate().ran).toEqual(['node']);
+    expect(gate().ran).toEqual(['node', ...DEVICE]);
   });
 
   it('holds the core receipt back until the core without geometry passes', () => {
     const failed = gate({ FAIL_ON: '--no-default-features --lib' });
     expect(failed.status).toBe(1);
-    expect(gate().ran).toEqual(['rust-core']);
+    expect(gate().ran).toEqual(['rust-core', ...DEVICE]);
   });
 
   it('refuses a dirty tree by name, and allows bookkeeping under .flow/', () => {
@@ -352,9 +427,9 @@ describe('the gate reruns only what a change can affect', () => {
   });
 
   it('flushes its own lines before a piped or redirected run dies mid-flight', () => {
-    const killed = gate({ KILL_ON: '-p telperion-render' });
+    const killed = gate({ KILL_ON: '-p telperion-wasm' });
     expect(killed.status).not.toBe(0);
-    expect(killed.stdout).toMatch(/gate: rust-render runs, key /);
+    expect(killed.stdout).toMatch(/gate: rust-wasm runs, key /);
     expect(killed.stdout).toMatch(/gate: build and listing /);
 
     mkdirSync(join(repo, 'target'), { recursive: true });
@@ -369,7 +444,7 @@ describe('the gate reruns only what a change can affect', () => {
           PATH: `${join(repo, 'fake')}:${process.env.PATH}`,
           CARGO_NEXTEST: join(repo, 'fake', 'cargo-nextest'),
           FAIL_ON: '',
-          KILL_ON: '-p telperion-render',
+          KILL_ON: '-p telperion-wasm',
           STOP_ON: '',
           CANCEL_IN: '',
         },
@@ -378,7 +453,7 @@ describe('the gate reruns only what a change can affect', () => {
       closeSync(fd);
     }
     const logged = readFileSync(outPath, 'utf8');
-    expect(logged).toMatch(/gate: rust-render runs, key /);
+    expect(logged).toMatch(/gate: rust-wasm runs, key /);
     expect(logged).toMatch(/gate: build and listing /);
   });
 
@@ -386,7 +461,7 @@ describe('the gate reruns only what a change can affect', () => {
     const fake = join(repo, 'fake', 'cargo-nextest');
     const original = readFileSync(fake, 'utf8');
     writeFileSync(fake, original.replace('<testsuites>', '<broken'));
-    const failed = gate({ FAIL_ON: '-p telperion-render' });
+    const failed = gate({ FAIL_ON: '-p telperion-wasm' });
     expect(failed.status).not.toBe(0);
     expect(readFileSync(join(repo, 'target', 'gate', 'failed-run'), 'utf8').trim()).toBe('abc123');
 
