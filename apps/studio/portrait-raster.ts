@@ -13,7 +13,7 @@ const smooth = (from: number, span: number, x: number) => {
 };
 
 function colors(family: Family) {
-  const { material: m, supernatural: magic } = family;
+  const { material: m, bloom: b, supernatural: magic } = family;
   const surface = magic.enabled ? { ...m, ...magic.material } : m;
   const leaf = [surface.leafFrontRed, surface.leafFrontGreen, surface.leafFrontBlue];
   if (magic.enabled) {
@@ -42,6 +42,17 @@ function colors(family: Family) {
         channel(m.barkGreen, m.matureGreen, m.shootGreen), channel(m.barkBlue, m.matureBlue, m.shootBlue)]);
     },
     leaf: display(leaf),
+    // The renderer's rule (material_math.wgsl, leaf_senescence and leaf_season):
+    // a leaf high under the sky turns first, through gold or crimson to dead.
+    autumn(clock: number, sky: number, across: number) {
+      const progress = Math.min(1, Math.max(0, (clock - 0.38 * (1 - sky) - 0.08 * (1 + across)) / 0.46));
+      const red = b.anthocyanin * smooth(0.02, 0.72, sky) * smooth(0.08, 0.4, progress);
+      const turned = smooth(0, 0.42, progress), dead = smooth(0.67, 0.29, progress);
+      const gold = [0.72, 0.40, 0.024], crimson = [0.57, 0.018, 0.008];
+      const last = [m.leafDeadRed, m.leafDeadGreen, m.leafDeadBlue];
+      return display(leaf.map((green, i) =>
+        (green * (1 - turned) + (gold[i] * (1 - red) + crimson[i] * red) * turned) * (1 - dead) + last[i] * dead));
+    },
     withered: display([m.leafDeadRed, m.leafDeadGreen, m.leafDeadBlue]),
     fruit: (t: number) => display([m.fruitRed, m.fruitGreen, m.fruitBlue].map((v, k) => v * t + [0.10, 0.24, 0.028][k] * (1 - t))),
     bloom: display([m.bloomFrontRed, m.bloomFrontGreen, m.bloomFrontBlue]),
@@ -126,6 +137,13 @@ function thin(points: number[], cell: number): Float32Array {
   return Float32Array.from([...cells.values()].flatMap(([x, y, z, n]) => [x / n, y / n, z / n]));
 }
 
+/** How far the tree's autumn has come, 0 to 1, as the core reads it
+ * (convert.rs, `annual`). */
+function autumnClock({ age, bloom: b }: Family): number {
+  const phase = (age % 1 + b.displayPhase + b.seasonAdvance) % 1;
+  return Math.min(1, Math.max(0, (phase - b.senescence) / b.senescenceDuration));
+}
+
 /** The turn about the trunk, as a cosine and a sine, that shows a flat crown
  * (a traveller's palm's fan) from its broad side; any other keeps its own. */
 function broadside(leaves: NonNullable<TreeOutput["foliage"]>, length: number): [number, number] {
@@ -171,6 +189,9 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
   const pixels = new Uint8ClampedArray(size * size * 4);
   const depth = new Float32Array(size * size).fill(-Infinity);
   const palette = colors(family);
+  const clock = autumnClock(family);
+  // The share of leaves that live on into a second year and keep their green.
+  const kept = Math.min(1, Math.max(0, family.traits.wood.leafYears - 1));
 
   // A lit disc, with sub-pixel twigs and leaves widened to survive downsampling.
   function dab(x: number, y: number, z: number, r: number, rgb: number[], light: number) {
@@ -223,9 +244,13 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
       // in foliage. leafScale returns the magnitude for both.
       const marked = (words[2] & 0x80000000) !== 0;
       if (bloom && marked) continue;
-      const tint = bloom ? palette.bloom : marked ? palette.withered : palette.leaf;
       const [x, y, z] = turn(leafPosition(words, batch.reference));
       const [side, axis, face] = leafRotation(words).map(turn);
+      // Height stands in for the sky a leaf sees; the card has no shade to read.
+      const across = cos * side[0] - sin * side[2];
+      const turning = clock > 0 && kept < 1 && (1 + across) / 2 >= kept;
+      const tint = bloom ? palette.bloom : marked ? palette.withered
+        : turning ? palette.autumn(clock, (y - bottom) / (top - bottom || 1), across) : palette.leaf;
       const light = 1.05 + 0.83 * (y - bottom) / (top - bottom || 1) + 0.42 * axis[1] - 0.35 * axis[0];
       if (state) {
         const growth = leafScale(words) * ((state[i] >>> 8) & 255) / 255;

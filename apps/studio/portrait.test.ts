@@ -103,3 +103,17 @@ it("gives low, thick wood the old bark and the wood above it the young", async (
   expect(upperRed / upperGreen).toBeLessThan(0.5);
   engine.dispose();
 });
+
+it("turns a deciduous crown on its autumn date and leaves an evergreen green", async () => {
+  const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
+  const warmth = (name: string, phase: number) => {
+    const tree = structuredClone(PRESETS.find(p => p.name === name)!);
+    Object.assign(tree.bloom, { displayPhase: phase, senescence: 0.7, senescenceDuration: 0.2, anthocyanin: 1 });
+    const [red, green] = row(portrait(tree, engine.build(tree, { structure: true, foliage: true })), Math.floor(SIZE / 3));
+    return red / green;
+  };
+  expect(warmth("European beech", 0.5)).toBeLessThan(1);
+  expect(warmth("European beech", 0.82)).toBeGreaterThan(1.3);
+  expect(warmth("Norway spruce", 0.82)).toBeCloseTo(warmth("Norway spruce", 0.5));
+  engine.dispose();
+});
