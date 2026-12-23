@@ -574,11 +574,17 @@ fn bark_skirt_lift(own: f32, bearer: f32, share: f32) -> f32 {
     return mix(level, max(level, bearer), smoothstep(0.0, 0.5, share));
 }
 
-// Metres the mesh moves for one unit of height. A mesh whose vertices stand
-// further apart than half a ridge leaves it to the shading, by degree.
+// How well vertices `spacing` apart follow a ridge: wholly while two stand on
+// it, and not at all once each ridge has less than one. The ray takes back
+// what they lose.
+fn bark_mesh_follow(spacing: f32, ridge: f32) -> f32 {
+    return 1.0 - smoothstep(0.5, 1.0, spacing / max(ridge, 0.0001));
+}
+
+// Metres the mesh moves for one unit of height.
 fn bark_mesh_metres(radius: f32, ridge: f32, furrow: f32, strength: f32, spacing: f32) -> f32 {
     return bark_mesh_share(radius, ridge, furrow)
-        * (1.0 - smoothstep(0.5, 1.0, spacing / max(ridge, 0.0001)))
+        * bark_mesh_follow(spacing, ridge)
         * bark_relief_metres(radius, ridge, furrow, strength);
 }
 

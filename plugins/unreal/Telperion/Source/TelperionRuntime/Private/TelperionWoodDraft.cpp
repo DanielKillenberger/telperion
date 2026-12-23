@@ -111,7 +111,9 @@ namespace
         const float* Color = View.colors + 4 * i;
         V.Color = FLinearColor(Color[0], Color[1], Color[2], Color[3]).ToFColor(false);
         V.UVs[0] = FVector2f(View.uvs[2 * i], View.uvs[2 * i + 1]);
-        V.UVs[1] = FVector2f(Wood.ReliefShares ? Wood.ReliefShares[i] : 0.0f, static_cast<float>(View.limb_ids[i]));
+        // The limb is whole, and a fifth of the relief's share past it still rounds to it, in half precision too.
+        const float Carried = Wood.ReliefShares ? 0.2f * Wood.ReliefShares[i] : 0.0f;
+        V.UVs[1] = FVector2f(View.bark_maturation[i], static_cast<float>(View.limb_ids[i]) + Carried);
         V.UVs[2] = FVector2f(Wood.RadiusM(i), Wood.Sky(i));
         if (Wood.Contacts)
         {

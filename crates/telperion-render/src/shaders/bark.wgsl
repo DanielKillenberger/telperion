@@ -376,8 +376,8 @@ struct BarkHit { coord: vec3f, uv: vec4f, shade: f32 }
 
 // Project the view and light rays through the same local surface Jacobian.
 // March in both charts at fixed LOD, stopping at the first crossing. The ray
-// cuts what the mesh leaves: all of it on twigs and smooth bark, and the part
-// `held` back elsewhere. `furrow` is the bark's, papery bark's gated.
+// cuts what the mesh leaves: all of it on twigs and smooth bark, and `held`,
+// the part the mesh cannot follow or holds back, elsewhere. `furrow` is the bark's, papery bark's gated.
 fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: vec2f,
     depth: f32, furrow: f32, held: f32, ridge: f32, layer: i32, occlusion: f32, frame: BarkFrame) -> BarkHit {
     let dx = frame.dx;

@@ -123,7 +123,7 @@
 /material/orientationGreen = 0.009
 /material/orientationBlue = -0.1535
 /material/directionalOcclusion = 1.0
-# The bark is cut once, so this is its whole depth: 58 mm from the
+# The bark is cut once, so this is its whole depth: 53 mm from the
 # bottom of a furrow to the top of a ridge on a mature trunk (host,
 # 23 Dec 2026, by eye on side-lit stills in one colour). No source read
 # gives a furrow's depth for Q. garryana; Virginia Tech's fact sheet

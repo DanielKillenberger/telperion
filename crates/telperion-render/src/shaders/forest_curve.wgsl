@@ -690,7 +690,6 @@ var<private> fell_floor: f32 = -1e30;
 var<private> fell_ceiling: f32 = 1e30;
 var<private> ring_maturity: f32;
 var<private> ring_valley: f32 = 0.0;
-var<private> ring_hold: f32 = 0.0; // the relief left to the ray
 var<private> fell_hinged: u32 = 0u;
 var<private> fell_face: f32 = 0.0;
 // The ring being emitted, where it is a cut's: each vertex slides along the
@@ -724,12 +723,15 @@ fn write_vertex(
     let on = pos + fell_slide * (fell_plane - pos.y);
     let y = clamp(select(on.y, 0.0, clear && on.y < 0.0), fell_floor, fell_ceiling);
     let face = fell_face != 0.0;
+    // A felled tree's bark meets its cut's face flush: there the mesh leaves
+    // its relief to the ray.
+    let held = select(0.0, 1.0 - smoothstep(0.005, 0.08, abs(y - cut_height)), cut_height > 0.0);
     let n = select(nrm, vec3<f32>(0.0, fell_face, 0.0), face);
     out_vertices[b + 0u] = on.x;
     out_vertices[b + 1u] = y;
     out_vertices[b + 2u] = on.z;
     out_vertices[b + 3u] = n.x;
-    out_vertices[b + 4u] = pack_low(n.y, ring_hold);
+    out_vertices[b + 4u] = pack_low(n.y, held);
     out_vertices[b + 5u] = pack_low(n.z, ring_valley);
     out_vertices[b + 6u] = along;
     out_vertices[b + 7u] = angle;
@@ -989,8 +991,6 @@ fn emit_ring_vertices(
             if (fell_face == 0.0) { chart = contact_charts(chart, contact); }
             vertex = weld(pos, p.centre, nrm, contact);
         }
-        // A felled tree's bark meets its cut's face flush.
-        if (cut_height > 0.0) { ring_hold = 1.0 - smoothstep(0.005, 0.08, abs(vertex[0].y - cut_height)); }
         write_vertex(v_start + k, vertex[0], vertex[1], chart.x, chart.y, chart.z, clear, tree_id, local_limb, p.sky_vis);
     }
 }

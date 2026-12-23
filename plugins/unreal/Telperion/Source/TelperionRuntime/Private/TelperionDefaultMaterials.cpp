@@ -748,7 +748,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
 
     // Wood UVs:
     //   UV0 = (along_m, angle_turn)
-    //   UV1 = (share of the bark's relief the mesh carries, LimbId)
+    //   UV1 = (bark maturation, LimbId + 0.2 * share of the bark's relief the mesh carries)
     //   UV2 = (radius_m, volumetric_sky_visibility)
     //   UV3 = (parent_along_m * share, parent_radius_m * share) for welded root/branch collars
     //   UV4 = (cos(parent_angle) * share, sin(parent_angle) * share) — periodic wrap-safe circle
@@ -865,11 +865,12 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float sunCos = dot(nWS, sunDir);\n"
         "float blend = bark_blend(circle);\n"
         "\n"
-        "// One relief: the mesh carries the share UV1.x, the traced ray the rest, and the\n"
-        "// furrows shade themselves whichever carries them.\n"
-        "float pomDepthM = bark_depth(radiusM, ridgeM, furrow) * depthStrength * 1.8;\n"
-        "float meshShare = saturate(UV1.x);\n"
-        "float furrowed = bark_furrowed(furrow * (1.0 - smoothstep(0.08, 0.35, papery)));\n"
+        "// One relief: the mesh carries the share UV1.y holds past its whole limb, the traced\n"
+        "// ray the rest, and the furrows shade themselves whichever carries them.\n"
+        "float meshShare = saturate(5.0 * (UV1.y - floor(UV1.y + 0.5)));\n"
+        "float paperyGate = 1.0 - smoothstep(0.08, 0.35, papery);\n"
+        "float pomDepthM = bark_relief_metres(radiusM, ridgeM, furrow * lerp(1.0, paperyGate, meshShare), depthStrength);\n"
+        "float furrowed = bark_furrowed(furrow * paperyGate);\n"
         "float pomFade = (1.0 - meshShare) * bark_pom_fade(distM, pomDepthM, pixelM, radiusM, ridgeM, facing, furrowed);\n"
         "float shadeFade = lerp(pomFade, bark_pass(pixelM / max(0.84 * ridgeM, 0.0001)), meshShare);\n"
         "float4 hitUV = uv0;\n"

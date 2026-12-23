@@ -118,7 +118,7 @@ fn chart_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32, mat: ForestMa
     let age = bark_age_eval(chart.z, max(height, 0.0), mat.bark_mature.w, mat.bark_detail.x,
         mat.bark_height.x, mat.bark_height.y);
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age) * papery;
-    let flow = bark_relief(chart.z, ridge) * smoothstep(0.012, 0.032, ridge) * papery;
+    let flow = bark_relief(chart.z, ridge) * smoothstep(0.012, 0.032, ridge);
     return bark_mesh_lift(chart, ridge, furrow, mat.bark_extra.w, flow, i32(mat.atlas_layers.x), spacing, skirt);
 }
 
@@ -160,6 +160,8 @@ fn vertex(
     world_nrm = normalize(world_nrm);
     let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
     let lift = mesh_lift(world_pos, position, unpack_low(normal.y), charts, tree);
+    let ridge = materials[min(mat_id, arrayLength(&materials) - 1u)].bark_profile.x;
+    let held = 1.0 - (1.0 - unpack_low(normal.y)) * bark_mesh_follow(bark_mesh_spacing(bark_pixel(world_pos)), ridge);
     world_pos += world_nrm * lift;
 
     var out: Varying;
@@ -186,7 +188,7 @@ fn vertex(
     out.fade = tree.pos_yaw.w;
     out.rest = vec4f(position, offset);
     out.carve = slot;
-    out.relief = vec4f(unpack_low(normal.z), lift, unpack_low(normal.y), tree.bark_relief_b.z);
+    out.relief = vec4f(unpack_low(normal.z), lift, held, tree.bark_relief_b.z);
     // INSPECT out.inspection = inspect_wood(u32(tree.crown_min_valid.w) >> 2u, vertex_id, coord.x, select(distance(local_pos, position), 0.0, felled));
     return out;
 }
@@ -327,8 +329,9 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     // The same radius/height transition drives colour and the depth of old furrows.
-    let metres = grown * bark_relief_metres(radius, mat.bark_profile.x, furrow, mat.bark_extra.w);
     let furrowed = bark_mesh_share(radius, mat.bark_profile.x, furrow * in.relief.w);
+    // As deep as the mesh cuts it, where the mesh can take a share.
+    let metres = grown * bark_relief_metres(radius, mat.bark_profile.x, furrow * mix(1.0, in.relief.w, furrowed), mat.bark_extra.w);
     var hit = bark_trace(in.surface, radius, in.world, n, footprint, metres,
         furrow * in.relief.w, in.relief.z, mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
     let papery_f = 1.0 - smoothstep(0.12, 0.28, furrow);

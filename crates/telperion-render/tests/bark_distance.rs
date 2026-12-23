@@ -52,7 +52,7 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
             let (mean, p95) = resolution::masked_agreement(&high, &low, &mask);
             eprintln!("{preset:?} {distance}x resolution: {} pixels, mean {mean:.6}/255, p95 {p95:.2}/255", mask.len());
             // The prefiltered bark's bounds (see the assertion below).
-            let bound = if distance == 2 { 9.2 } else { 6.15 };
+            let bound = if distance == 2 { 7.25 } else { 5.95 };
             rows.push((format!("{preset:?} {distance}x"), mean, p95, bound));
         }
     }
@@ -84,13 +84,13 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
     // and 6.53 / 17.25, its shimmer within 0.4 of the full-size reference's.
     // On 23 Dec 2026 they were re-pinned by the same rule, on settled stills,
     // when the oak's furrows kept their depth past 3 m instead of turning to
-    // paint, and its preset took them to their whole depth: 8.68 / 32.0 at 2x
-    // (3.63 / 10.25 before) and 5.65 / 17.25 at 4x (3.52 / 9.0). It is light
-    // and shade, not crawl: sliding the camera, the strip shimmers 1.86 and
-    // 0.99, less than its full-size reference (2.57 and 1.61) at both
+    // paint, and its preset took them to their whole depth: 6.73 / 24.25 at 2x
+    // (3.63 / 10.25 before) and 5.44 / 16.5 at 4x (3.52 / 9.0). It is light
+    // and shade, not crawl: sliding the camera, the strip shimmers 1.80 and
+    // 0.99, less than its full-size reference (2.49 and 1.61) at both
     // (examples/bark_distance_frames).
     for (fixture, mean, p95, bound) in &rows {
-        let tail = if fixture.ends_with("2x") { 34.0 } else { 19.25 };
+        let tail = if fixture.ends_with("2x") { 26.25 } else { 18.5 };
         assert!(
             mean <= bound && *p95 <= tail,
             "distance series aliases on the {fixture}: mean {mean:.4}, p95 {p95:.2}"

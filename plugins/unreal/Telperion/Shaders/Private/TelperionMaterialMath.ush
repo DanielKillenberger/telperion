@@ -527,27 +527,33 @@ float bark_skirt_lift(float own, float bearer, float share_1)
     return lerp(level, max(level, bearer), smoothstep(0.0, 0.5, share_1));
 }
 
-float bark_mesh_metres(float radius_8, float ridge_8, float furrow_6, float strength_1, float spacing)
+float bark_mesh_follow(float spacing, float ridge_8)
 {
-    const float _e5 = bark_mesh_share(radius_8, ridge_8, furrow_6);
-    const float _e15 = bark_relief_metres(radius_8, ridge_8, furrow_6, strength_1);
-    return ((_e5 * (1.0 - smoothstep(0.5, 1.0, (spacing / max(ridge_8, 0.0001))))) * _e15);
+    return (1.0 - smoothstep(0.5, 1.0, (spacing / max(ridge_8, 0.0001))));
 }
 
-float bark_mesh_lod(float spacing_1, float ridge_9, float edge)
+float bark_mesh_metres(float radius_8, float ridge_9, float furrow_6, float strength_1, float spacing_1)
 {
-    const float2 _e6 = bark_tile_size(ridge_9);
-    return log2(max((((0.75 * spacing_1) * edge) / _e6.x), 1.0));
+    const float _e5 = bark_mesh_share(radius_8, ridge_9, furrow_6);
+    const float _e6 = bark_mesh_follow(spacing_1, ridge_9);
+    const float _e8 = bark_relief_metres(radius_8, ridge_9, furrow_6, strength_1);
+    return ((_e5 * _e6) * _e8);
 }
 
-float bark_relief_tilt(float metres, float ridge_10)
+float bark_mesh_lod(float spacing_2, float ridge_10, float edge)
 {
-    return (metres / max(0.0066, (0.45 * ridge_10)));
+    const float2 _e6 = bark_tile_size(ridge_10);
+    return log2(max((((0.75 * spacing_2) * edge) / _e6.x), 1.0));
 }
 
-float bark_pom_fade(float dist, float depth_m, float pixel_2, float radius_9, float ridge_11, float facing, float furrowed)
+float bark_relief_tilt(float metres, float ridge_11)
 {
-    float extent = (min(ridge_11, 0.085) * smoothstep(0.015, 0.11, radius_9));
+    return (metres / max(0.0066, (0.45 * ridge_11)));
+}
+
+float bark_pom_fade(float dist, float depth_m, float pixel_2, float radius_9, float ridge_12, float facing, float furrowed)
+{
+    float extent = (min(ridge_12, 0.085) * smoothstep(0.015, 0.11, radius_9));
     float resolved = smoothstep(0.6, 2.0, (depth_m / max(pixel_2, 1e-6)));
     float reach_1 = lerp((1.0 - smoothstep(3.5, 8.0, dist)), resolved, furrowed);
     const float _e30 = bark_pass((pixel_2 / max(0.0001, (0.84 * extent))));
@@ -1816,8 +1822,8 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_12, float m
     float fray = (((0.075 * _e173) + (0.085 * _e169)) * (1.0 - (0.6 * axial)));
     float across_warp = ((((0.55 * _e146) + (0.24 * _e151)) + (lerp(0.35, 1.0, transverse) * tear)) + fray);
     float end_warp = ((((0.39 * _e151) - (0.36 * _e146)) + (lerp(1.0, 0.29, transverse) * tear)) - fray);
-    float spacing_2 = (transverse * ((0.83 * _e124) + (0.44 * _e151)));
-    float3 q_6 = (p_15 + float3((tangent * across_warp), (end_warp + spacing_2)));
+    float spacing_3 = (transverse * ((0.83 * _e124) + (0.44 * _e151)));
+    float3 q_6 = (p_15 + float3((tangent * across_warp), (end_warp + spacing_3)));
     const BarkCell _e235 = bark_network(q_6, (1.0).xxx, true);
     float3 id_5 = floor((q_6 + _e235.next));
     float oxidation = ((((0.33 * _e146) + (0.2 * _e151)) + (0.095 * _e162)) + (0.06 * _e169));

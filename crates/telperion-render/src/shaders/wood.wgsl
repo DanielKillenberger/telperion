@@ -35,15 +35,16 @@ fn papery_gate() -> f32 {
     return 1.0 - smoothstep(0.08, 0.35, saturate(lenticels + u.peel.w));
 }
 
-fn relief_strength() -> f32 {
-    return u.bark_structure.z * (1.0 + 0.2 * smoothstep(0.0, 0.01, u.plate.x) * (u.plate.z + u.plate.w));
+// How much deeper the ray cuts smooth bark under its plates' lift.
+fn plate_proud() -> f32 {
+    return 0.2 * smoothstep(0.0, 0.01, u.plate.x) * (u.plate.z + u.plate.w);
 }
 
 // The mesh's relief at a chart (along, angle, radius) of the wood.
 fn mesh_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32) -> f32 {
     let ridge = u.bark_detail.x;
     let flow = bark_relief(chart.z, ridge) * smoothstep(0.012, 0.032, ridge) * papery_gate();
-    return bark_mesh_lift(chart, ridge, mesh_furrow(chart.z, height), relief_strength(), flow,
+    return bark_mesh_lift(chart, ridge, mesh_furrow(chart.z, height), u.bark_structure.z, flow,
         i32(u.atlas_layers.x), spacing, skirt);
 }
 
@@ -72,6 +73,7 @@ fn vertex(
     }
     nrm = normalize(nrm);
     var lift = 0.0;
+    var held = 1.0;
     // INSPECT out.inspection = inspect_wood(0u, vertex_id, coord.x, distance(pos, position));
     if (!is_clay()) {
         let spacing = bark_mesh_spacing(bark_pixel(pos));
@@ -80,7 +82,9 @@ fn vertex(
             let bearer = mesh_lift(charts.parent, position.y, spacing, charts.share);
             lift = bark_skirt_lift(lift, bearer, charts.share);
         }
-        lift *= 1.0 - unpack_low(normal.y);
+        let carried = 1.0 - unpack_low(normal.y);
+        lift *= carried;
+        held = 1.0 - carried * bark_mesh_follow(spacing, u.bark_detail.x);
         pos += nrm * lift;
     }
     let slot = select(CARVING_NONE, 0u, carvings.count.x > 0u);
@@ -97,7 +101,7 @@ fn vertex(
     out.parent = parent_varying(charts);
     out.surface = vec3<f32>(coord.x, cos(coord.y), sin(coord.y));
     out.rest = vec4f(position, offset);
-    out.relief = vec3f(unpack_low(normal.z), lift, unpack_low(normal.y));
+    out.relief = vec3f(unpack_low(normal.z), lift, held);
     return out;
 }
 
@@ -134,8 +138,7 @@ fn bark_height(circle: vec2f, along: f32, radius: f32, furrow: f32, footprint: v
 }
 
 fn parallax_scale(radius: f32, furrow: f32) -> f32 {
-    let proud = smoothstep(0.0, 0.01, u.plate.x) * (u.plate.z + u.plate.w);
-    return bark_depth(radius, u.bark_detail.x, furrow) * (1.0 + 0.2 * proud);
+    return bark_depth(radius, u.bark_detail.x, furrow) * (1.0 + plate_proud());
 }
 
 // How old the bark is at a radius and height above the tree's foot:
@@ -229,8 +232,11 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
 
     let strength = bark_macro_slope_strength(u.bark_detail.x, furrow);
     let scale = smoothstep(1.0, 2.5, radius / max(u.bark_detail.x, 0.0001));
-    let metres = grown * bark_relief_metres(radius, u.bark_detail.x, furrow, relief_strength());
-    let furrowed = bark_mesh_share(radius, u.bark_detail.x, furrow * papery_gate());
+    let gate = papery_gate();
+    let furrowed = bark_mesh_share(radius, u.bark_detail.x, furrow * gate);
+    // As deep as the mesh cuts it, where the mesh can take a share.
+    let metres = grown * bark_relief_metres(radius, u.bark_detail.x, furrow * mix(1.0, gate, furrowed),
+        u.bark_structure.z * (1.0 + plate_proud() * (1.0 - furrowed)));
     let above = max(in.world.y, 0.0);
     // Concave branch-socket proximity (for dark runoff & crevice AO) and smooth
     // C2 bark-flow swirl around healed knots/collars on mature ridged stems.
@@ -241,7 +247,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         * smoothstep(0.0, 1.0, u.lenticel.x);
     let skin = saturate(lenticels + u.peel.w);
     var hit = bark_trace(in.surface, radius, in.world, base_normal, footprint,
-        metres, furrow * papery_gate(), in.relief.z, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
+        metres, furrow * gate, in.relief.z, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
     // Ink-thin marks are attached to the outer skin. Moving them down
     // to the floor of a deep fissure makes them crawl between mips.
     var surface = mix(hit.coord, in.surface, skin * 0.90);

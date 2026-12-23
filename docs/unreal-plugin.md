@@ -252,8 +252,8 @@ Every tick, `UTelperionTreeComponent` packs the compact `N_limbs` cantilever pos
 - **Wood (`UStaticMeshComponent` by default via `bUseStaticMeshWood = true` with direct `FStaticMeshRenderData` & multi-LOD, or `UProceduralMeshComponent` when `bUseStaticMeshWood = false` / `bUseCpuPoseFallback = true`):**
   - `VertexColor.RGB`: linear bark reflectance from the tree's `MaterialParams`.
   - `VertexColor.A`: continuous root-buttress valley concavity in `[0, 1]` (peaks inside recessed root-flare valleys; `0.0` elsewhere).
-  - `UV1.x`: share of the bark's relief that stands in the mesh (`1.0` low furrowed trunk and roots -> `0.0` everywhere else and on LOD1/LOD2). Until graph 5.7 this was the bark maturation of `TelperionWoodAttributesView`, which no shipped material read; a custom material that did can take it from the vertex radius and height through `bark_age_eval`.
-  - `UV1.y`: integer `LimbId` for `LimbPoseTex` lookup.
+  - `UV1.x`: normalized bark maturation (`1.0` mature lower bole -> `0.0` young outer shoots).
+  - `UV1.y`: `LimbId` for `LimbPoseTex` lookup, `floor(UV1.y + 0.5)`. From graph 5.7 a fifth of the share of the bark's relief that stands in the mesh is added to it (`1.0` low furrowed trunk and roots -> `0.0` everywhere else and on LOD1/LOD2): `saturate(5.0 * (UV1.y - floor(UV1.y + 0.5)))`. A custom material that traces its own bark parallax multiplies it by what that leaves.
   - `UV2.x`: effective wood cross-section radius in metres (`r + buttress` on flared trunks).
   - `UV2.y`: volumetric 3D Beer-Lambert `sky_visibility` in `[0, 1]`.
   - `UV3.xy`, `UV4.xy` & `UV5.x`: wrap-safe share-weighted dual-chart parent collar coordinates `(parent_along * share, parent_radius * share)`, `(cos(parent_angle_rad) * share, sin(parent_angle_rad) * share)`, and `parent_share` packed from `telperion_mesh_wood_contacts` (`parent_share == 0` outside welded collars).

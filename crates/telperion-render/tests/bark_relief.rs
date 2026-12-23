@@ -1,11 +1,12 @@
-//! The bark's furrows are cut once, close and far: no dotted lines at the
-//! trunk, the flare or a fork, the same depth however far the eye steps back
-//! while the picture resolves it, and no jump on the way.
+//! The bark's furrows are cut once, close and far: no dotted lines, black
+//! slits or holes at the trunk, the flare or a fork, the same depth however far
+//! the eye steps back while the picture resolves it, and no jump on the way.
 //!
 //! Cut twice, by a mesh that let go of them at a distance in metres (master
-//! at eb7b487aa), the oak showed 89 to 123 lone pixels in 10,000 at four of
-//! these views, both trees' outlines were smooth from three metres on, and the
-//! steps back jumped by 1.14 (oak) and 1.06 (pine).
+//! at e891707f2), the oak showed 72 to 123 lone pixels in 10,000 at five of
+//! these views and 299 to 970 black ones at five, both trees' outlines were
+//! smooth from two metres on, and the steps back jumped by 1.08 (oak) and
+//! 1.06 (pine).
 mod common;
 #[path = "common/trunk.rs"]
 mod trunk;
@@ -116,28 +117,43 @@ fn lone(still: &Still) -> f64 {
     1e4 * alone as f64 / count as f64
 }
 
+/// How many pixels in ten thousand of the picture's middle are black: under a
+/// seventh of its median. A slit between two torn plates is a line of them, a
+/// spike throws a patch, and a furrow's floor in the open light has few.
+fn black(still: &Still) -> f64 {
+    let light = luminance(still);
+    let mut middle: Vec<f32> = (200..600)
+        .flat_map(|y| light[y * EDGE + 250..y * EDGE + 550].iter().copied())
+        .collect();
+    middle.sort_by(f32::total_cmp);
+    let floor = middle[middle.len() / 2] / 7.0;
+    1e4 * middle.partition_point(|&l| l < floor) as f64 / middle.len() as f64
+}
+
 #[test]
-fn close_bark_shows_no_dotted_lines() {
+fn close_bark_shows_no_dotted_lines_or_holes() {
     for (preset, age) in trees() {
         let Some(mut tree) = Tree::grow(preset, age) else {
             return;
         };
         let (fork, _) = trunk::fork(&tree.curve).expect("a large limb");
-        for (name, camera) in [
-            ("nose at the trunk", tree.look(1.4, 35.0, 0.0, 0.5)),
-            ("trunk", tree.look(1.4, 35.0, 0.0, 1.0)),
-            ("flare", tree.look(0.25, 20.0, 20.0, 0.8)),
-            ("flare, sun behind", tree.look(0.2, -60.0, 15.0, 1.0)),
-            ("fork", tree.look(fork, 40.0, -40.0, 1.0)),
-            ("from below", tree.look(fork, 150.0, -65.0, 0.8)),
-            ("a root's join", tree.look(0.12, -30.0, 15.0, 0.6)),
+        // The join and the flare's far side stand in the trunk's own shade,
+        // which is black by right.
+        for (name, shaded, camera) in [
+            ("nose at the bark", false, tree.look(1.4, 35.0, 0.0, 0.3)),
+            ("half a metre", false, tree.look(1.4, 35.0, 0.0, 0.5)),
+            ("trunk", false, tree.look(1.4, 35.0, 0.0, 1.0)),
+            ("flare", false, tree.look(0.25, 20.0, 20.0, 0.8)),
+            ("flare, sun behind", true, tree.look(0.2, -60.0, 15.0, 1.0)),
+            ("fork", false, tree.look(fork, 40.0, -40.0, 1.0)),
+            ("from below", false, tree.look(fork, 150.0, -65.0, 0.8)),
+            ("a root's join", true, tree.look(0.12, -30.0, 15.0, 0.6)),
         ] {
-            let dots = lone(&tree.still(&camera));
-            println!("{preset:?} {name}: {dots:.1} lone pixels in 10,000");
-            assert!(
-                dots < 50.0,
-                "{preset:?} {name}: {dots:.1} lone pixels in 10,000"
-            );
+            let still = tree.still(&camera);
+            let (dots, holes) = (lone(&still), black(&still));
+            let found = format!("{preset:?} {name}: {dots:.1} lone, {holes:.1} black in 10,000");
+            println!("{found}");
+            assert!(dots < 50.0 && (shaded || holes < 200.0), "{found}");
         }
     }
 }
@@ -199,8 +215,8 @@ fn a_furrow_keeps_its_depth_as_the_eye_steps_back() {
                 .sum();
             moved as f64 / (2 * rows) as f64 * pixel
         };
-        // By eight metres the furrows move the outline by less than a third
-        // of a pixel, and only the light still shows them.
+        // By eight metres the furrows move the outline by less than half
+        // a pixel, and only the light still shows them.
         let near = depth(1.0);
         for distance in [0.5, 2.0, 3.0, 5.0] {
             let here = depth(distance);
@@ -225,7 +241,9 @@ fn a_slow_step_back_never_jumps() {
         };
         let mut before: Option<Vec<f32>> = None;
         let mut steps: Vec<(f64, f32)> = Vec::new();
-        for k in 0..150 {
+        // Past 20 m, so through the pixels where the mesh hands the furrows
+        // back to the ray, 8 to 16 m here.
+        for k in 0..220 {
             let distance = 1.5 * 1.012_f64.powi(k);
             let light = luminance(&tree.still(&tree.look(1.4, 35.0, 0.0, distance)));
             if let Some(before) = &before {

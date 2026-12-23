@@ -59,14 +59,14 @@ fn trunk_agrees_with_a_box_reduction_at_half_resolution() {
     // oak trunk 1.77 / 3.38. Here the prefilter reads 3.35 (present 1.91).
     resolution::record(
         "bark_resolution_trunk",
-        &[("OregonWhiteOak 1x".into(), mean, p95, 6.1)],
+        &[("OregonWhiteOak 1x".into(), mean, p95, 5.7)],
     );
     // fn-383/fn-384: calibrated oak bark contrast + closed-loop trunk measures
     // mean 3.14 / p95 12.25; p95 bound follows the +2.0 rule above -> 14.25.
     // On 23 Dec 2026 the oak's one relief went to its whole depth and reads
-    // 5.61 / 23.75 by its deeper shade; at the old depth it read 3.64 / 13.5.
+    // 5.20 / 21.5 by its deeper shade.
     assert!(
-        mean <= 6.1 && p95 <= 25.75,
+        mean <= 5.7 && p95 <= 23.5,
         "bark aliases across resolution: mean {mean:.6}, p95 {p95:.2}"
     );
 }
@@ -96,11 +96,11 @@ fn grazing_trunks_agree_with_a_box_reduction_at_half_resolution() {
     // prefilter reads 4.15 and 2.27 (present 2.40 and 0.89); the spruce
     // keeps the old 3.0.
     // Re-pinned by the same rule on 23 Dec 2026, when the oak's relief became
-    // one shape: it reads 3.87 / 13.0, where the furrow cut twice read
+    // one shape: it reads 3.74 / 12.5, where the furrow cut twice read
     // 4.12 / 20.25 and failed the old 12 since the bark's contrast was
     // calibrated (fn-383).
     for (preset, height, bound, tail) in [
-        (Preset::OregonWhiteOak, 2.0, 4.4, 15.0),
+        (Preset::OregonWhiteOak, 2.0, 4.25, 14.5),
         (Preset::NorwaySpruce, 0.9, 3.0, 12.0),
     ] {
         let mut family = controls::family(preset);
