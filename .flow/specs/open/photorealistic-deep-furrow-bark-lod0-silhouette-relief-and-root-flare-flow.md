@@ -64,7 +64,7 @@ All new behavior must remain 100% continuous, dormant where structure is absent 
 - Do NOT break PR #309's multi-LOD `UStaticMesh`, Vulkan RT-safe `Texture2DSample` / `M_TelperionDefaultFoliageRt.uasset`, GPU twig flex, or zero-rebuild `SetSeason`.
 - Do NOT rely on Editor-only UE5 Nanite tessellation for the core runtime path (cooked Runtime/Shipping builds must get the full LOD0 relief).
 - Do NOT touch `/tmp/telperion-ue-photoreal-grove/pt_frames/`, `/tmp/telperion-ue-photoreal-grove/hwrt_frames/`, or `/home/daniel/Videos/telperion-launch-story/`.
-- Serialize all UE 5.9 GPU runs with `flock /tmp/telperion-gpu.lock` and wrap heavy Cargo commands in `telperion-heavy 8 --threads 4 -- ...`.
+- Run all UE 5.9 GPU work as `telperion-heavy <GB> --card -- ...` (`docs/heavy-queue.md`) and wrap heavy Cargo commands in `telperion-heavy 8 --threads 4 -- ...`.
 - Open a **Draft PR** only (do NOT merge).
 
 ## Decision Context
