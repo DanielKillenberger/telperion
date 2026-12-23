@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, transformWithEsbuild, type Plugin } from "vite";
 import { fileURLToPath } from "node:url";
 
 /* The library call sites name their Wasm as `new URL("./name.wasm",
@@ -22,6 +22,18 @@ function wasmBesideEntry(): Plugin {
   };
 }
 
+/* Vite leaves an ES library's white space in for its consumer's tools; the
+ * Three.js light is mostly generated shader text, so its chunk ships without. */
+function tightLight(): Plugin {
+  return {
+    name: "telperion:tight-light",
+    apply: "build",
+    generateBundle: async (_, { ["three-light.js"]: light }) => {
+      if (light?.type === "chunk") light.code = (await transformWithEsbuild(light.code, light.fileName, { minifyWhitespace: true, sourcemap: false })).code;
+    },
+  };
+}
+
 /* `vite build` emits the LIBRARY (`telperion.js`, `core.js`, `presets.js`,
  * `field.js`, `voxelize.js`, `three.js` + `telperion.wasm`): src/index.ts (the
  * engine-agnostic generator core, presets, wood normal decoder and packed
@@ -34,17 +46,19 @@ function wasmBesideEntry(): Plugin {
  * for `telperion/three`: that entry is the workspace's adapter
  * (packages/three/three.ts, the one source of it), with `three` and
  * `telperion` left as the imports they are, so it carries none of either
- * and reads the package's main entry by the package's own name. */
+ * and reads the package's main entry by the package's own name. How it
+ * lights a tree is `three-light.js` beside it. */
 const EXTERNAL = [/^three($|\/)/, "telperion"];
 const CORE = /\/src\/(browser\/(core|motion|wire)\.ts|wasm-source\.ts)$/;
 /* The presets compute their constants and touch nothing else; marked so,
  * an entry that never reads them (the field) does not import their chunk
  * for its side effects (fn-366, lever e). */
 const PURE = /\/src\/browser\/presets(\.generated)?\.ts$/;
-const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"]];
+const LIGHT = /\/packages\/three\/light(\.webgpu|\.generated)?\.ts$/;
+const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"], [LIGHT, "three-light"]];
 
 export default defineConfig({
-  plugins: [wasmBesideEntry()],
+  plugins: [wasmBesideEntry(), tightLight()],
   build: {
     lib: {
       entry: {

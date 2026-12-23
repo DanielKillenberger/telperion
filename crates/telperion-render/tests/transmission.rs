@@ -5,6 +5,7 @@ mod common;
 fn shadow_blocks_transmission_and_a_lit_backface_obeys_the_row() {
     let Some(gpu) = common::gpu() else { return };
     let source = telperion_materials::wgsl::MATERIAL_MATH.to_owned()
+        + telperion_materials::wgsl::CROWN_LIGHT
         + include_str!("../src/shaders/canopy.wgsl")
         + r#"
 fn probe(n: vec3f, eye: vec3f, sun: vec3f, tint: vec3f, strength: f32, depth: f32, visibility: f32) -> vec4f {

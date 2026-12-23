@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hueShift, instanceColours, vary } from "./colour";
+import { eyeColours, hueShift, instanceColours, vary, woodColours } from "./colour";
 
 /* The draws `common.wgsl`'s `vary` makes for these placements, computed
  * apart from this module with Python's unbounded integers masked to 32 bits. */
@@ -58,4 +58,16 @@ describe("instanceColours", () => {
     expect(Math.max(...colours)).toBeLessThanOrEqual(1);
     expect(Math.min(...colours)).toBeGreaterThanOrEqual(0);
   });
+});
+
+it("turns bark toward its mature colour and then its shoot by each vertex's two ages", () => {
+  const colours = woodColours(new Uint8Array([0, 0, 255, 0, 255, 255, 51, 0]), [0, 0.2, 1], [1, 0.4, 0], [0.5, 0.6, 2]);
+  expect([...colours].map(c => c / 65535)).toEqual([0, 0.2, 1, 1, 0.4, 0, 0.5, 0.6, 1, 0.2, 0.24, 0.8].map(c => expect.closeTo(c, 4)));
+});
+
+it("puts a flower's eye at its petals' base and leaves the rest, a ripe skin included, alone", () => {
+  const petal = [1, 0.5, 0.5] as const, eye = [0.5, 0.25, 1] as const;
+  const colours = eyeColours(new Float32Array([0, 0, 0.1, 0, 0.2, 0, 2, 0]), petal, eye, 0.2);
+  expect([...colours]).toEqual([0.5, 0.5, 2, 0.75, 0.75, 1.5, 1, 1, 1, 1, 1, 1].map(c => expect.closeTo(c, 6)));
+  expect(eyeColours(new Float32Array([0, 0]), petal, eye, 0).every(c => c === 1)).toBe(true);
 });

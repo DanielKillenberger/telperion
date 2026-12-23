@@ -302,8 +302,7 @@ fn bark_pigment(mat: ForestMaterialGpu, above: f32, surface: vec3f, radius: f32,
         mix(mat.bark.rgb, mat.bark_mature.rgb, age),
         mat.bark_mature.w > 0.0 || mat.bark_height.x > 0.0,
     );
-    let youth = 1.0 - smoothstep(mat.bark_shoot.w, 2.0 * mat.bark_shoot.w, radius);
-    let base_bark = select(old, mix(old, mat.bark_shoot.rgb, youth), mat.bark_shoot.w > 0.0);
+    let base_bark = mix(old, mat.bark_shoot.rgb, bark_youth(radius, mat.bark_shoot.w));
 
     return Pigment(base_bark, mottle, age);
 }
@@ -343,7 +342,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         let dim=unpack2x16unorm(mat.atlas_layers.z)*vec2f(400.0,0.5);
         let tint=unpack2x16unorm(mat.atlas_layers.w);
         let row=vec4f(dim,tint.x,2.0*tint.y-1.0);
-        let youth=1.0-smoothstep(mat.bark_shoot.w,max(2.0*mat.bark_shoot.w,1e-6),radius);
+        let youth=bark_youth(radius,mat.bark_shoot.w);
         shoot=shoot_skin(in.surface,radius,sample,frame,footprint,
             base_bark*mottle,mat.bark.w,youth,row,socket);
         if (grown<=0.0) {return shoot;}

@@ -10,14 +10,17 @@ import { createServer } from 'vite';
  * (`examples/headless`). Needs a hardware adapter and an already built core
  * (`npm run wasm:build`), so no CI job runs it.
  *
- *   node tests/browser/three-looks.mjs <cameras.json> <out dir> [webgl|webgpu] [tree or shot,...]
+ *   node tests/browser/three-looks.mjs <cameras.json> <out dir> [webgl|webgpu] [tree or shot,...] [tone.glsl]
  *
+ * A tone.glsl holding a `CustomToneMapping` replaces AgX under WebGL, to tell
+ * the material's share of a difference from the tone curve's.
  * cameras.json: { tree: { shot: { position, target, fov } } } */
-const [cameras, out, api = 'webgl', only] = process.argv.slice(2);
-const root = new URL('../../', import.meta.url), wanted = only?.split(',');
+const [cameras, out, api = 'webgl', only, toneFile] = process.argv.slice(2);
+const root = new URL('../../', import.meta.url), wanted = only && only !== 'all' ? only.split(',') : null;
+const tone = toneFile && await readFile(toneFile, 'utf8');
 const { paths } = JSON.parse(await readFile(new URL('tsconfig.json', root), 'utf8')).compilerOptions;
 const alias = Object.entries(paths).map(([name, [path]]) => ({ find: new RegExp(`^${name}$`), replacement: fileURLToPath(new URL(path, root)) }));
-const server = await createServer({ configFile: false, root: fileURLToPath(root), resolve: { alias }, optimizeDeps: { entries: [], include: ['three', 'three/webgpu'] }, server: { host: '127.0.0.1', port: 0, hmr: false, ws: false } });
+const server = await createServer({ configFile: false, root: fileURLToPath(root), resolve: { alias }, optimizeDeps: { entries: [], include: ['three', 'three/webgpu', 'three/tsl'] }, server: { host: '127.0.0.1', port: 0, hmr: false, ws: false } });
 await server.listen();
 const url = `http://127.0.0.1:${server.httpServer.address().port}`;
 const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--no-sandbox', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--disable-vulkan-surface', '--ignore-gpu-blocklist'] });
@@ -34,7 +37,7 @@ try {
     await page.route(url + '/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><body style="margin:0"></body>' }));
     await page.goto(url + '/');
     for (const [shot, camera] of taken) {
-      const drawn = await page.evaluate(async ask => (await import('/tests/browser/three-looks.page.mjs')).draw(ask), { gpu: api === 'webgpu', id: tree, camera, frames: 15 });
+      const drawn = await page.evaluate(async ask => (await import('/tests/browser/three-looks.page.mjs')).draw(ask), { gpu: api === 'webgpu', id: tree, camera, frames: 15, tone });
       await writeFile(`${out}/${tree}-${shot}.png`, Buffer.from(drawn.png, 'base64'));
       (timings[tree] ??= {})[shot] = drawn.ms;
       console.log(tree, shot, `${drawn.ms?.toFixed(2)} ms`, JSON.stringify(drawn.info));

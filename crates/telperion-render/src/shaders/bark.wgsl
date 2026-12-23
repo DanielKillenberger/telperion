@@ -61,13 +61,8 @@ fn wood_ambient(n: vec3f, occlusion: f32, leaf: vec3f, direct: f32) -> vec3f {
 // from the baked 64x64x6 cubemap, undersides catch warm sunlit earth bounce
 // from its lower hemisphere, and shaded limbs receive soft canopy scatter.
 fn wood_ambient_ibl(n: vec3f, occlusion: f32, leaf: vec3f, direct: f32, ibl: vec3f) -> vec3f {
-    let up = 0.5 + 0.5 * n.y;
-    let sky_vis = 1.0 - occlusion * mix(0.45, 1.0, up);
     let floor_sun = u.sun.rgb * max(u.sun_direction.y, 0.0);
-    let bounce = mix(u.ground_colour.rgb, leaf, 0.35 + 0.48 * up);
-    let canopy_pocket = 1.0 - 0.50 * occlusion;
-    let scatter = floor_sun * bounce * vec3f(0.24, 0.17, 0.12) * (1.0 - direct) * canopy_pocket;
-    return ibl * (0.72 * sky_vis) + scatter;
+    return wood_ambient(n.y, occlusion, ibl, floor_sun*u.ground_colour.rgb, floor_sun*leaf, direct);
 }
 
 // Take all derivatives before branching on projected radius. Both the

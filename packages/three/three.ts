@@ -11,7 +11,7 @@
  * vertices or placements ride on, and its material bends them by the limbs'
  * poses (`./bend`), under `WebGLRenderer`. */
 import {
-  BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh,
+  BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh,
   LinearFilter, LinearMipmapLinearFilter, Mesh, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking,
   type Material, type MeshStandardMaterialParameters, type Object3D,
 } from "three";
@@ -21,7 +21,8 @@ import {
 } from "telperion";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
-import { instanceColours, type Rgb, type Variation } from "./colour";
+import { eyeColours, instanceColours, woodColours, type Rgb, type Variation } from "./colour";
+import { KIND, lightTree, shadeOf } from "./light";
 
 type Rows = Family["material"];
 /** A moving tree's solver and what its materials read of it. */
@@ -120,11 +121,20 @@ export class TelperionThreeTree extends Group {
   }
 }
 
-/** The tree `output` holds, coloured by the `family` it was built from. An
- * output carrying neither wood nor leaves, a malformed buffer or a material
- * row that is not a number is refused by name. Pass the three/tsl module
- * as `tsl` when drawing developing fruit with WebGPURenderer. */
-export function buildThreeTree(output: TreeOutput, family: Family, tsl?: typeof import("three/tsl")): TelperionThreeTree {
+/** How a tree is drawn. */
+export interface ThreeTreeOptions {
+  /** The three/tsl module, which WebGPURenderer needs to light the tree as
+   * its species is lit and to draw developing fruit. */
+  tsl?: typeof import("three/tsl");
+  /** `false` leaves the materials as Three.js lights them, for a game that
+   * writes its own shader over them; the colours and `aShade` stay. */
+  crownLight?: boolean;
+}
+
+/** The tree `output` holds, coloured and lit by the `family` it was built
+ * from. An output carrying neither wood nor leaves, a malformed buffer or a
+ * material row that is not a number is refused by name. */
+export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownLight = true }: ThreeTreeOptions = {}): TelperionThreeTree {
   if (!output.surface && !output.foliage) {
     throw Error("Tree output has neither a surface nor foliage: build it with { surface: true } or { foliage: true }");
   }
@@ -141,10 +151,14 @@ export function buildThreeTree(output: TreeOutput, family: Family, tsl?: typeof 
     return made;
   };
   const shadow = () => ({ customDepthMaterial: own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking })), customDistanceMaterial: own(new MeshDistanceMaterial()) });
-  const material = (parameters: MeshStandardMaterialParameters) => own(new MeshStandardMaterial(parameters));
+  const material = (parameters: MeshStandardMaterialParameters) => {
+    const made = own(new MeshStandardMaterial(parameters));
+    if (crownLight) lightTree(made, family, tsl);
+    return made;
+  };
   if (output.surface) {
-    const bark = material({ color: new Color(m.barkRed, m.barkGreen, m.barkBlue), roughness: m.barkRoughness });
-    output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, bark)));
+    const bark = material({ vertexColors: true, roughness: m.barkRoughness });
+    output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, bark, m)));
   }
   const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss };
   if (output.foliage) {
@@ -153,13 +167,16 @@ export function buildThreeTree(output: TreeOutput, family: Family, tsl?: typeof 
     if (cut) materials.push(cut.map);
     const base: Rgb = [m.leafFrontRed, m.leafFrontGreen, m.leafFrontBlue];
     parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }), base, variation));
+    shaded(parts.at(-1)!, KIND.leaf, leaves, output.foliage.skyVisibility);
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (output.organ) {
-    const { positions, indices, leaves, reference } = output.organ;
+    const { positions, indices, leaves, reference, coords } = output.organ;
     const base: Rgb = [m.bloomFrontRed, m.bloomFrontGreen, m.bloomFrontBlue];
-    parts.push(placements("flowers", positions, indices, leaves, reference, material(leaf), base, variation));
+    parts.push(placements("flowers", positions, indices, leaves, reference, material({ ...leaf, vertexColors: true }), base, variation));
+    shaded(parts.at(-1)!, KIND.flower, leaves, output.organ.skyVisibility);
+    parts.at(-1)!.geometry.setAttribute("color", new BufferAttribute(eyeColours(coords, base, [m.bloomEyeRed, m.bloomEyeGreen, m.bloomEyeBlue], m.bloomEyeShare), 3));
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (moving) {
@@ -206,10 +223,20 @@ function ride(
   mesh.frustumCulled = false;
 }
 
+/** Gives every placement of `mesh` what the crown's light reads of it. */
+function shaded(mesh: Mesh, kind: number, leaves: Uint32Array, sky: Uint8Array): void {
+  mesh.geometry.setAttribute("aShade", shadeOf(leaves.length / LEAF_WORDS, kind, sky, InstancedBufferAttribute));
+}
+
 /** Every row the adapter reads, each a finite number, and the variation among them. */
 function rows(m: Rows): Variation {
   const read: (keyof Rows)[] = [
     "barkRed", "barkGreen", "barkBlue", "barkRoughness", "cuticleGloss",
+    "matureRed", "matureGreen", "matureBlue", "shootRed", "shootGreen", "shootBlue",
+    "leafBackRed", "leafBackGreen", "leafBackBlue", "bloomBackRed", "bloomBackGreen", "bloomBackBlue",
+    "bloomEyeRed", "bloomEyeGreen", "bloomEyeBlue", "bloomEyeShare",
+    "transmissionRed", "transmissionGreen", "transmissionBlue", "transmissionStrength", "thickness", "diffuseTransmission", "leafReflectance", "leafSheen",
+    "skyOcclusionStrength", "interiorDarkening", "crownShade", "lightWrap",
     "leafFrontRed", "leafFrontGreen", "leafFrontBlue", "bloomFrontRed", "bloomFrontGreen", "bloomFrontBlue",
     "hueRangeLow", "hueRangeHigh", "brightnessRangeLow", "brightnessRangeHigh",
   ];
@@ -219,17 +246,21 @@ function rows(m: Rows): Variation {
   return { hueLow: m.hueRangeLow, hueHigh: m.hueRangeHigh, brightnessLow: m.brightnessRangeLow, brightnessHigh: m.brightnessRangeHigh };
 }
 
-/** One wood chunk as a mesh: its positions, its decoded normals, its 16-bit indices. */
-function wood(chunk: SurfaceChunk, k: number, material: Material): Mesh {
+/** One wood chunk as a mesh: its positions, its decoded normals, its 16-bit
+ * indices, and each vertex's colour by the age of its bark. */
+function wood(chunk: SurfaceChunk, k: number, material: Material, m: Rows): Mesh {
   const name = `Wood chunk ${k}`;
   const vertices = chunk.positions.length / 3;
-  if (!Number.isInteger(vertices) || chunk.normals.length !== vertices * 2) {
-    throw Error(`${name} is malformed: ${chunk.positions.length} position floats and ${chunk.normals.length} normal codes`);
+  if (!Number.isInteger(vertices) || chunk.normals.length !== vertices * 2 || chunk.barkAges.length !== vertices * 2) {
+    throw Error(`${name} is malformed: ${chunk.positions.length} position floats, ${chunk.normals.length} normal codes and ${chunk.barkAges.length} bark ages`);
   }
   triangles(name, chunk.indices, vertices);
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(chunk.positions, 3));
   geometry.setAttribute("normal", new BufferAttribute(decodeNormals(chunk.normals), 3));
+  const colours = woodColours(chunk.barkAges, [m.barkRed, m.barkGreen, m.barkBlue], [m.matureRed, m.matureGreen, m.matureBlue], [m.shootRed, m.shootGreen, m.shootBlue]);
+  geometry.setAttribute("color", new BufferAttribute(colours, 3, true));
+  geometry.setAttribute("aShade", shadeOf(vertices, KIND.wood, chunk.skyVisibility, BufferAttribute));
   // WebGL2 always reads 0xffff in a 16-bit index buffer as a primitive
   // restart, and a chunk of 65,536 vertices may index its last vertex.
   const index = chunk.indices.includes(0xffff) ? Uint32Array.from(chunk.indices) : chunk.indices;

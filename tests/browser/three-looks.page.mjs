@@ -1,6 +1,6 @@
 import {
-  AgXToneMapping, CircleGeometry, DataTexture, DirectionalLight, EquirectangularReflectionMapping, FloatType, LinearFilter,
-  Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, RGBAFormat, Scene, Vector3, WebGLRenderer,
+  AgXToneMapping, CircleGeometry, CustomToneMapping, DataTexture, DirectionalLight, EquirectangularReflectionMapping, FloatType, LinearFilter,
+  Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, RGBAFormat, Scene, ShaderChunk, Vector3, WebGLRenderer,
 } from 'three';
 import { TreeEngine, presetById } from 'telperion';
 import { buildThreeTree } from '../../packages/three/three.ts';
@@ -52,12 +52,13 @@ function around(width, lit) {
   return made;
 }
 
-let engine, renderer, scene, tree, held;
-async function stage(gpu) {
+let engine, renderer, scene, tree, held, tsl;
+async function stage(gpu, tone) {
   renderer = gpu ? new (await import('three/webgpu')).WebGPURenderer({ antialias: true }) : new WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-  if (gpu) await renderer.init();
+  if (gpu) { await renderer.init(); tsl = await import('three/tsl'); }
   renderer.setSize(SIDE, SIDE);
-  Object.assign(renderer, { toneMapping: AgXToneMapping, toneMappingExposure: EXPOSURE });
+  Object.assign(renderer, { toneMapping: tone ? CustomToneMapping : AgXToneMapping, toneMappingExposure: EXPOSURE });
+  if (tone) ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', tone);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   document.body.append(renderer.domElement);
@@ -76,7 +77,7 @@ function plant(id, options) {
   family.skeleton.seed = 42;
   const output = engine.build(family, { surface: true, foliage: true, ...options?.outputs });
   if (tree) { scene.remove(tree, tree.light, tree.light.target); tree.dispose(); }
-  tree = buildThreeTree(output, family);
+  tree = buildThreeTree(output, family, { tsl, ...options?.look });
   tree.traverse(part => { part.castShadow = part.receiveShadow = true; });
   const { min, max } = output.surface.bounds, reach = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]) * 0.62;
   const middle = new Vector3(...min).add(new Vector3(...max)).multiplyScalar(0.5);
@@ -95,8 +96,8 @@ function plant(id, options) {
   held = id;
 }
 
-export async function draw({ gpu, id, camera: pose, frames, options }) {
-  if (!renderer) await stage(gpu);
+export async function draw({ gpu, id, camera: pose, frames, options, tone }) {
+  if (!renderer) await stage(gpu, tone);
   if (held !== id) plant(id, options);
   const camera = new PerspectiveCamera(pose.fov, 1, 0.05, 1200);
   camera.position.set(...pose.position);

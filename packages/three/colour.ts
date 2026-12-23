@@ -31,6 +31,28 @@ export function hueShift([r, g, b]: Rgb, turns: number): [number, number, number
 const mix = (low: number, high: number, t: number) => low + (high - low) * t;
 const unit = (v: number) => Math.min(1, Math.max(0, v));
 
+/** Three unorm16 a wood vertex: the family's bark turned toward its mature
+ * bark and its young shoot by the vertex's own two shares (`barkAges`). */
+export function woodColours(ages: Uint8Array, bark: Rgb, mature: Rgb, shoot: Rgb): Uint16Array {
+  const out = new Uint16Array(ages.length / 2 * 3);
+  for (let i = 0; i < out.length; i++) {
+    const c = i % 3, k = (i - c) / 3 * 2;
+    out[i] = 65535 * unit(mix(mix(bark[c], mature[c], ages[k] / 255), shoot[c], ages[k + 1] / 255));
+  }
+  return out;
+}
+
+/** Three linear floats a flower vertex, over the petal's own colour: its eye,
+ * from the petal's base up `share` of its length. */
+export function eyeColours(coords: Float32Array, petal: Rgb, eye: Rgb, share: number): Float32Array {
+  const out = new Float32Array(coords.length / 2 * 3).fill(1);
+  for (let i = 0; i < out.length; i++) {
+    const c = i % 3, along = coords[(i - c) / 3 * 2];
+    if (share > 0 && along >= 0 && along < share) out[i] = mix(eye[c] / Math.max(petal[c], 1e-3), 1, along / share);
+  }
+  return out;
+}
+
 /** Three linear floats a placement: `base` varied by the placement's index. */
 export function instanceColours(count: number, base: Rgb, v: Variation): Float32Array {
   const out = new Float32Array(count * 3);

@@ -530,7 +530,6 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         in.withered,
     );
     let colour = clamp(varied * modulation + margin * u.margin.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
-    let interior = 1.0 - u.leaf_front.w * in.leaf.z;
     var lit = n;
     if (u.canopy.x > 0.0 && u.crown_centre.w > 0.5) {
         lit = canopy_normal(
@@ -542,30 +541,17 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     // At the canopy surface, partial overhead cover admits oblique sky.
     // The full depth of the local mass applies the authored attenuation.
     let own = 1.0 - u.crown_shade.y * in.mass * in.mass;
-    let exposed = (1.0 - u.bark_colour_detail.w*in.leaf.z)*interior*crown_sky(in.world, in.leaf.z)*own;
-    let sky_vis = 1.0 - in.leaf.z;
-    let vol_strength = select(
-        0.0,
-        clamp(u.crown_shade.x * 2.4, 0.0, 1.0),
-        u.crown_shade.w > 0.5 && u.crown_centre.w > 0.5,
-    );
-    let vol_t = smoothstep(0.04, 0.86, sky_vis);
-    let vol_ambient = mix(1.0, mix(0.48, 1.0, vol_t), vol_strength);
+    let shade = leaf_shade(1.0 - in.leaf.z, crown_sky(in.world, in.leaf.z)*own,
+        vec2f(u.bark_colour_detail.w, u.leaf_front.w),
+        select(0.0, u.crown_shade.x, u.crown_shade.w > 0.5 && u.crown_centre.w > 0.5));
+    let exposed = shade.exposed;
     let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
-    let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);
+    let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb) * shade.ambient;
+    let sun_ground = u.sun.rgb * max(sun.y, 0.0);
     let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y);
-    let light = leaf_light(sky_mean * vol_ambient, u.ground_colour.rgb,
-        bounce_tint, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
-    let sky_ibl = ibl_diffuse(lit);
-    let deep_core = (1.0 - sky_vis) * (1.0 - sky_vis);
-    let leaf_indirect = sky_mean * vol_ambient * (
-        canopy_interior_bounce(sky_vis, exposed, bounce_tint, transmission.rgb)
-        + (1.0 - exposed) * deep_core * (0.066 + 0.68 * bounce_tint)
-    );
-    let shade_floor = light.below * (1.0 - exposed) * (0.5 - 0.5 * lit.y) * (0.76 + 0.24 * sky_vis);
-    let wrap_fill = u.sky_horizon.rgb * (u.canopy.y * (0.28 + 1.10 * shape.w) * (1.0 - 0.5 * lit.y) * exposed);
-    let shaded = ((sky_ibl * exposed + wrap_fill) * vol_ambient + shade_floor) * ss.x
-        + leaf_indirect * mix(0.55, 1.0, ss.x)
+    let light = leaf_light(sky_mean, u.ground_colour.rgb, bounce_tint, shade.interior, exposed, sun_ground);
+    let shaded = leaf_open_light(shade, light, ibl_diffuse(lit), u.sky_horizon.rgb, lit.y, u.canopy.y, shape.w) * ss.x
+        + leaf_neighbours(shade, sky_mean, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x)
         + bloom_light(in.world,lit);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let transmittance = leaf_optical_transmittance(transmission, shape.w, in.coord.x, flower, in.withered) * (1.0 - 0.72 * dry) * surf_var.y;
@@ -580,15 +566,14 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     // attenuated cleanly at grazing angles on rough surfaces to prevent blue sky striping.
     let env_g = 1.0 - saturate(abs(dot(n, eye)));
     let env_atten = 1.0 - 0.80 * rough * env_g * env_g;
-    let environment = ibl_specular(mirror, rough) * (mix(0.28 * interior, 1.0, light.exposed) * ss.x * env_atten);
+    let environment = ibl_specular(mirror, rough) * (leaf_reflected_share(shade) * ss.x * env_atten);
     var underside = vec3f(0.0);
     if (!front && mirrors.back.w > 0.0) {
         underside = valley_env_radiance(mirror,mirrors.polish)*light.exposed;
     }
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
-    let diffuse = leaf_fill(sky_mean * vol_ambient, u.sun.rgb * max(sun.y, 0.0),
-        u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
+    let diffuse = leaf_fill(sky_mean, sun_ground, u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
     // A flower's stalk and its cup: their colour under the light the face
@@ -602,8 +587,8 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         let value = max(own.r, max(own.g, own.b)); // FRUIT
         let tint = mix(vec3f(0.14,0.082,0.04), own, max(smoothstep(0.06,0.14,value), u.shoot.w)); // FRUIT
         let wood = tint * (1.0 + 0.65 * grain); // FRUIT
-        let bounce = sky_mean * 0.56 + u.sun.rgb * max(sun.y, 0.0) * 0.055; // FRUIT
-        radiance = wood * (max(shaded, bounce * vol_ambient) + direct); // FRUIT
+        let bounce = sky_mean * 0.56 + sun_ground * (0.055 * shade.ambient); // FRUIT
+        radiance = wood * (max(shaded, bounce) + direct); // FRUIT
     }
     if (flower && in.stalk < 0.5) {
         let silk = pow(1.0-saturate(abs(dot(n,eye))),3.0);

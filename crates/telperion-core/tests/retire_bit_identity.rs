@@ -237,9 +237,12 @@ fn hash_wood(w: &SurfaceMesh) -> u64 {
         normals,
         coords,
         sky_visibility,
+        ages,
         indices,
     } in chunks
     {
+        // Only a request for them fills the ages, and none here asks.
+        assert!(ages.is_empty());
         h.usize(positions.len());
         for &v in positions {
             h.f32(v);

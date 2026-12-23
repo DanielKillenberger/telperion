@@ -41,10 +41,17 @@
     },
     {
       "path": "dist/three.js",
-      "ceilingBytes": 16000,
-      "reason": "public-wind-and-contact-solver, 13 Dec 2026: the owner ships the Three.js adapter as telperion/three with three and telperion left as imports, so the entry stays tiny; the builder held it at the other entry scripts' 16,000, over the measured 12,538 bytes. The owner confirms or sets it",
+      "ceilingBytes": 20000,
+      "reason": "owner, 23 Dec 2026: raised from 16,000 for the materials (three-js-trees-look-as-good-as-the-studio-s) and the whole-tree forest together",
       "baselineBytes": 12538,
       "baselineOn": "public-wind-and-contact-solver, npm run build"
+    },
+    {
+      "path": "dist/three-light.js",
+      "ceilingBytes": 16000,
+      "reason": "owner, 23 Dec 2026: the Three.js adapter's crown light has a file and a ceiling of its own, so the entry stays small; most of it is the shared shader maths, once in GLSL and once in WGSL",
+      "baselineBytes": 0,
+      "baselineOn": "to be measured"
     }
   ]
 }

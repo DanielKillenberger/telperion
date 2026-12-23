@@ -74,6 +74,11 @@ export interface SurfaceChunk {
   /** The limb each vertex rides on, an index into `motion`'s poses; present
    * where the tree was built with `motion`. */
   limbIds?: Uint32Array;
+  /** The share of the sky each vertex sees past the crown, 255 for all of it. */
+  skyVisibility: Uint8Array;
+  /** Two bytes a vertex, each a share out of 255: how far its bark has aged
+   * to the family's mature bark, then how far it is still young shoot. */
+  barkAges: Uint8Array;
 }
 export interface TreeOutput {
   /** The wood in chunks, each drawn on its own with 16-bit indices. */
@@ -83,17 +88,20 @@ export interface TreeOutput {
    * `mask` cuts the mesh to the leaf's outline: null where the mesh is the
    * outline, as a plain blade's or a needle's is.
    * `limbIds` holds the limb each leaf rides on, the limb of the wood that
-   * bears it, where the tree was built with `motion`. */
-  foliage?: { positions: Float32Array; coords: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference | null; mask: LeafMask | null; anatomy: FoliageAnatomy | null; bounds: Bounds | null; limbIds?: Uint32Array };
+   * bears it, where the tree was built with `motion`; `skyVisibility` the
+   * share of the sky each leaf sees past the crown, 255 for all of it. */
+  foliage?: { positions: Float32Array; coords: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference | null; mask: LeafMask | null; anatomy: FoliageAnatomy | null; bounds: Bounds | null; limbIds?: Uint32Array; skyVisibility: Uint8Array };
   /** The flowers, a second foliage beside the leaves: one flower mesh and
    * three Uint32 words a floret, decoded against `reference` by `./leaf`.
    * Present only where foliage was asked for and the tree flowers.
-   * Developing organs add paired vertex coordinates (x = 2 marks skin)
-   * and one word per placement. From low to high byte, normalized petal
+   * `coords` pairs each vertex with its place on the flower: x runs from a
+   * petal's base to its tip, 2 marks a fruit's skin and a negative one a
+   * stalk, which is not laid out here. Developing organs add one word per
+   * placement. From low to high byte, normalized petal
    * scale, skin scale, ripeness and stalk emergence, each divided by 255.
    * `limbIds` holds the limb nearest each floret's seat, where the tree was
    * built with `motion`. */
-  organ?: { coords?: Float32Array; development?: Uint32Array; positions: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array };
+  organ?: { coords: Float32Array; development?: Uint32Array; positions: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array; skyVisibility: Uint8Array };
   /** Six f64 values per node: xyz, distal radius, proximal radius, base radius.
    * Three u32 values per node: parent (UINT32_MAX for root), branch, kind (0/1/2). */
   structure?: { values: Float64Array; topology: Uint32Array };
@@ -202,16 +210,14 @@ export class TreeEngine {
     const transfer = performance.now();
     const diagnostics = this.metadata() as Diagnostics;
     const f32 = (slot: number) => new Float32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
+    const u8 = (slot: number) => new Uint8Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const u32 = (slot: number) => new Uint32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const result: TreeOutput = { diagnostics };
     if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics.surfaceChunks, outputs.motion), bounds: diagnostics.surfaceBounds };
-    if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, mask: this.mask(f32(15)), anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds };
-    if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), leaves: u32(29), reference: diagnostics.organReference };
-    if (result.organ && e.buffer_len(36)) {
-      // coord.x = 2 marks skin. Bytes are petal scale, skin scale, ripeness, stalk growth.
-      result.organ.coords = f32(35);
-      result.organ.development = u32(36);
-    }
+    if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, mask: this.mask(f32(15)), anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds, skyVisibility: u8(38) };
+    if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), leaves: u32(29), reference: diagnostics.organReference, coords: f32(35), skyVisibility: u8(39) };
+    // Bytes are petal scale, skin scale, ripeness, stalk growth.
+    if (result.organ && e.buffer_len(36)) result.organ.development = u32(36);
     if (outputs.motion) {
       if (result.foliage) result.foliage.limbIds = u32(31);
       if (result.organ) result.organ.limbIds = u32(32);
@@ -220,7 +226,7 @@ export class TreeEngine {
     if (outputs.structure) result.structure = { values: new Float64Array(e.memory.buffer, e.buffer_ptr(6) >>> 0, e.buffer_len(6)).slice(), topology: u32(7) };
     if (diagnostics.field) result.field = {
       ...structuredClone(diagnostics.field),
-      answer: { flags: new Uint8Array(e.memory.buffer, e.buffer_ptr(8) >>> 0, e.buffer_len(8)).slice(), woodRadius: f32(25), leaves: f32(19), limbs: u32(20), flowers: f32(30) },
+      answer: { flags: u8(8), woodRadius: f32(25), leaves: f32(19), limbs: u32(20), flowers: f32(30) },
     };
     diagnostics.timings.transferMs = performance.now() - transfer;
     diagnostics.timings.buildMs = performance.now() - started;
@@ -245,6 +251,8 @@ export class TreeEngine {
       positions: view(Float32Array, k, 0).slice(),
       normals: view(Int16Array, k, 1).slice(),
       indices: view(Uint16Array, k, 2).slice(),
+      skyVisibility: view(Uint8Array, k, 4).slice(),
+      barkAges: view(Uint8Array, k, 5).slice(),
       ...(motion ? { limbIds: view(Uint32Array, k, 3).slice() } : {}),
     }));
   }

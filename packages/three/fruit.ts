@@ -44,7 +44,7 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   } else {
     mesh.onBeforeRender = renderer => {
       if ("isWebGPURenderer" in renderer)
-        throw Error("WebGPURenderer fruit requires passing three/tsl as the third argument to buildThreeTree");
+        throw Error("WebGPURenderer fruit requires passing { tsl }, the three/tsl module, to buildThreeTree");
     };
   }
   // WebGLRenderer scales before the existing limb bend, in all passes.
@@ -67,7 +67,7 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
           "fruitColour = mix(aPetal, mix(vec3(0.10,0.24,0.028), fruitRgb, aStage.z), aFruitSkin);",
         ].join("\n"));
       shader.fragmentShader = varying + "uniform float fruitRoughness;\n" + shader.fragmentShader
-        .replace("#include <color_fragment>", "diffuseColor.rgb *= fruitColour;")
+        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= fruitColour;")
         .replace("#include <roughnessmap_fragment>",
           "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, fruitRoughness, skinShare);");
     };
