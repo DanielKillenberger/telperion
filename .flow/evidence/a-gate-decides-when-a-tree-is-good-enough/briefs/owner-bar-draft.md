@@ -1,4 +1,9 @@
-<!-- DRAFT of 23 Dec 2026, not applied. No judge has read it. `pairs.jpg` is new and bundle.py does not build it yet. -->
+<!-- DRAFT of 23 Dec 2026, not applied. No judge has read it. bundle.py builds it as arm `pairs` and leaves this note out of what a judge gets.
+
+Held until the owner has called at least some pilot species good; the numbers for adding up minor faults are then set on their answers.
+
+Rule for putting two judges together (decided 23 Dec 2026, not in score.py yet): when both describe the same trunk (T), forking (K) or flower-place (W) fault, it is major if either says so. The judges are not told this rule. score.py also still has to learn the letters K, W, X and R and the severity `later`; until then it drops such findings without a word.
+-->
 You examine computer-drawn trees before they are published in a public library, each under the name of a real species. Decide for each whether it is good enough.
 
 You have {n} items, each a folder with four pictures and one text:

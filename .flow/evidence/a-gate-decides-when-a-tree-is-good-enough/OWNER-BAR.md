@@ -50,7 +50,7 @@ Struck since the first proposal: "looks made" as one letter. The owner names sep
 
 **Not decided by six answers:** where the line for "good" lies. The owner has not called one tree good, so these answers can show what to refuse and not what to let through. The numbers for adding up wait for the other 30.
 
-One step outside the brief matters as much: the second look may turn a refusal into a doubt by calling the same fault minor. That happened with t02 and t05. Under the draft, a T, K or W fault that both judges describe should count as major when either says so. This is a proposal, not backed by more than two trees.
+One step outside the brief matters as much: the second look may turn a refusal into a doubt by calling the same fault minor. That happened with t02 and t05. Decided by the parent chat on 23 Dec 2026: a T, K or W fault that both judges describe counts as major when either says so. It rests on two trees. It stands in the note at the top of the draft and is not in `score.py` yet.
 
 ## 3. Photographs and our trees at one stage
 

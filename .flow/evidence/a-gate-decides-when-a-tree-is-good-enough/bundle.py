@@ -2,11 +2,12 @@
 
   python3 -I bundle.py <items.json> <drawn dir> <arm> <out dir> [--batch 10] [--seed 1] [--only a,b] [--reverse]
 arm: informed | oneword | blind | nophotos | noclose | nonumbers | unified (part 2: real trees and trees with a brief)
+     pairs (draft brief: ours beside the real plant at one stage; needs <drawn>/<item>/pairs.json, see pairs())
 items.json lists item, species (pack id), claimed_age, claimed_phase, note, set; never the truth.
 Writes <out>/<batch>/<item>/ and <out>/<batch>/PROMPT.md, and the marks and names to <out>.json,
 which stands outside the folders a judge is given.
 """
-import datetime, json, os, random, shutil, subprocess as sp, sys
+import datetime, json, os, random, re, shutil, subprocess as sp, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from refs import least, supported
@@ -25,6 +26,24 @@ def photos(pack_dir, target):
         p = f"{pack_dir}/{slot}.jpg"
         tiles.append(p if os.path.exists(p) else "xc:gray50")
     sp.run(["magick", "montage", *tiles, "-tile", "2x2", "-geometry", "760x760+2+2", "-background", "gray20", "-quality", "88", target], check=True)
+
+
+def pairs(item_dir, target):
+    """Ours left, the real plant right, one row a part, from pairs.json: {part: {ours, ours_stage, real, stage, known_by, crop?}}.
+    Paths start at this folder. stage is the real plant's age or size, known_by says how that is known; crop (WxH+X+Y) is of the photograph."""
+    given, tiles = json.load(open(item_dir + "/pairs.json")), []
+    for part in ("whole", "leaves", "trunk"):
+        row = given.get(part, {})
+        lacking = [k for k in ("ours", "ours_stage", "real", "stage", "known_by") if not row.get(k)]
+        if lacking:
+            raise SystemExit(f"{item_dir}/pairs.json: {part} lacks {', '.join(lacking)}")
+        tiles.append("(")
+        for path, crop, text in ((row["ours"], None, f"Ours, {part}: {row['ours_stage']}"),
+                                 (row["real"], row.get("crop"), f"Real, {part}: {row['stage']}. Known by: {row['known_by']}")):
+            tiles += ["(", f"{HERE}/{path}", *(["-crop", crop, "+repage"] if crop else []), "-resize", "700x700", "-background", "gray20", "-gravity", "center", "-extent", "700x700",
+                      "(", "-size", "700x64", "-background", "gray90", "-fill", "black", "-font", "Liberation-Sans", "-pointsize", "22", f"caption:{text}", ")", "-append", "-bordercolor", "gray20", "-border", "3", "+gravity", ")"]
+        tiles += ["+append", ")"]
+    sp.run(["magick", *tiles, "-append", "-quality", "88", target], check=True)
 
 
 def size(f, ends):
@@ -99,7 +118,8 @@ def main():
     only = opt("--only", "")
     items = [i for i in items if not only or i["item"] in only.split(",")]
     rng = random.Random(f"{arm.replace('nophotos', 'informed').replace('nocard', 'informed').replace('nopack', 'informed').replace('noclose', 'informed').replace('nonumbers', 'informed').replace('oneword', 'informed')}-{opt('--seed', '1')}")
-    brief = open(f"{HERE}/briefs/{arm.split('-')[0] if arm.split('-')[0] in ('oneword', 'blind', 'unified') else 'informed'}.md").read()
+    brief = open(f"{HERE}/briefs/{'owner-bar-draft' if arm.split('-')[0] == 'pairs' else arm.split('-')[0] if arm.split('-')[0] in ('oneword', 'blind', 'unified') else 'informed'}.md").read()
+    brief = re.sub(r"\A<!--.*?-->\n", "", brief, flags=re.S)  # a note to us, not to the judge
     if arm.split("-")[0] in ("nophotos", "nopack"):
         brief = "\n".join(l for l in brief.split("\n") if not l.startswith("- `photos.jpg`")).replace("four pictures", "three pictures").replace("whole, close, card, photos", "whole, close, card").replace("K4 T9 B2 R7", "K4 T9 B2")
     if arm.split("-")[0] == "nocard":  # the trees alone, while the card painter is being mended
@@ -113,7 +133,7 @@ def main():
         brief = "\n".join(l for l in brief.split("\n") if not l.startswith("- `close.jpg`")).replace("four pictures", "three pictures").replace("whole, close, card, photos", "whole, card, photos").replace("K4 T9 B2 R7", "K4 T9 B2")
     if arm == "nonumbers":
         brief = brief.replace(", and what was measured on the three drawn specimens", "").replace("shown at, what", "shown at, and what")
-    shown = {"blind": ["whole", "close"], "nophotos": ["whole", "close", "card"], "nocard": ["whole", "close"], "nopack": ["whole", "close", "card"], "noclose": ["whole", "card", "photos"]}.get(arm.split("-")[0], ["whole", "close", "card", "photos"])
+    shown = {"blind": ["whole", "close"], "nophotos": ["whole", "close", "card"], "nocard": ["whole", "close"], "nopack": ["whole", "close", "card"], "noclose": ["whole", "card", "photos"], "pairs": ["whole", "close", "pairs", "card"]}.get(arm.split("-")[0], ["whole", "close", "card", "photos"])
     names = [f"{a}{b}{c}{d}" for a in "bdfgklmnprst" for b in "aeiou" for c in "bdgklmnprstvz" for d in "aeiou"]
     rng2 = random.Random(f"names-{out}-{opt('--seed', '1')}")
     rng2.shuffle(names)
@@ -139,8 +159,11 @@ def main():
                 if picture == "photos":
                     source = f"{folder}/p.jpg"
                     photos(pack_dir, source)
+                if picture == "pairs":
+                    source = f"{folder}/p.jpg"
+                    pairs(f"{drawn}/{i['item']}", source)
                 stamp(source, f"{folder}/{picture}.jpg", mark)
-                if picture == "photos":
+                if picture in ("photos", "pairs"):
                     os.remove(source)
             if not arm.startswith("blind"):
                 measured = json.load(open(f"{drawn}/{i['item']}/numbers.json")) if arm not in ("nonumbers", "oneword") else None
