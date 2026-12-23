@@ -15,19 +15,20 @@ const trees = JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
   { presetId: 'norway-spruce', age: 9, seed: 2, fine: 16 },
   { presetId: 'yoshino-cherry', age: 8, fine: 8 },
   { presetId: 'silver-birch', age: 8, fine: 8 },
-  { presetId: 'oregon-white-oak', age: 12, bare: true, fine: 0 },
+  { presetId: 'oregon-white-oak', age: 12, bare: true, fine: 8 },
 ]));
 const args = process.env.STEPS_ARGS?.split(' ') ?? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const percent = share => `${(100 * share).toFixed(1)} %`;
 
-/** What a step misses the bar by, in words. */
-function faults(tree, s) {
+/** What a step misses the bar by, in words. A bare tree is held to its shape
+ * alone: its twigs are a fraction of a pixel wide in every step. */
+function faults(tree, bare, s) {
   const held = [
     [s.top <= Math.max(2, 0.015 * s.height), `its top is ${s.top} of ${s.height} pixels off`],
     [s.outline <= Math.max(2, 0.025 * s.height), `its outline is ${s.outline.toFixed(1)} of ${s.height} pixels off`],
     [s.cover >= 0.95 && s.cover <= 1.05, `it covers ${percent(s.cover)} of what the tree does`],
     [s.least >= 0.9, `from one side it covers ${percent(s.least)}`],
-    ...s.light.map((l, k) => [Math.abs(l - 1) <= 0.1, `${k ? 'against' : 'with'} the sun it is ${percent(l)} as bright`]),
+    ...(bare ? [] : s.light).map((l, k) => [Math.abs(l - 1) <= 0.1, `${k ? 'against' : 'with'} the sun it is ${percent(l)} as bright`]),
   ];
   return held.filter(([ok]) => !ok).map(([, why]) => `${tree}, groups of ${s.error} m: ${why}`);
 }
@@ -47,8 +48,8 @@ try {
     console.log(`${name}, on ${r.adapter}, ${((performance.now() - start) / 1000).toFixed(0)} s`);
     if (!r.report.length) said.push(`${name} has no step`);
     for (const s of r.report) {
-      console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}, top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px, light ${s.light.map(percent).join(' and ')} (in its pixels ${percent(s.pixels[0])} and ${percent(s.pixels[2])}, the tree's ${percent(s.pixels[1])} and ${percent(s.pixels[3])})`);
-      said.push(...faults(name, s));
+      console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}, top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px, light ${s.light.map(percent).join(' and ')} (the tree in the same pixels ${s.full.map(percent).join(' and ')})`);
+      said.push(...faults(name, r.bare, s));
     }
   }
   if (said.length) throw Error(said.join('\n'));
