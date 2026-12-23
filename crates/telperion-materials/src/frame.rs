@@ -17,7 +17,22 @@ struct Sheet {
     face: Vec3,
     primary_face: Vec3,
     area: f64,
+    /// The area the finest level draws of it.
+    primary_area: f64,
     sided: bool,
+}
+
+impl Sheet {
+    /// Opposing faces of a closed section cancel regardless of its
+    /// orientation. Use a relative tolerance for roundoff at the seam.
+    fn closed(&self) -> bool {
+        self.area > 0. && self.face.length() <= self.area * 1e-6
+    }
+
+    /// Whether a coarser level alone draws it, as a blade on one point.
+    fn own(&self) -> bool {
+        self.primary_area == 0. && self.low.is_some_and(|(_, _, n)| n == 1)
+    }
 }
 
 fn endpoint(end: &mut Option<(f32, Vec3, usize)>, s: f32, p: Vec3) {
@@ -55,6 +70,88 @@ pub fn frames_and_pivots(
             vec![[0., 0., 0., 0.5]; points.len()],
         );
     }
+    let (sheets, of) = sheets(points, uv, triangles, levels);
+    let mut min_y = f64::INFINITY;
+    let mut max_y = f64::NEG_INFINITY;
+    for (i, sheet) in sheets.iter().enumerate() {
+        if of[i] != i || !sheet.sided {
+            continue;
+        }
+        if let (Some((_, lo, n)), Some((_, hi, m))) = (sheet.low, sheet.high) {
+            let origin = lo / n as f64;
+            let axis = hi / m as f64 - origin;
+            if axis.length_squared() > 1e-14 {
+                min_y = min_y.min(origin.y);
+                max_y = max_y.max(origin.y);
+            }
+        }
+    }
+    // A blade a coarser level draws for a needle is a shaft as the needle is:
+    // it has no underside to show and varies as shafts do.
+    let shafts: f64 = sheets
+        .iter()
+        .filter(|s| s.sided)
+        .map(|s| s.primary_area * if s.closed() { 1. } else { -1. })
+        .sum();
+    let span_y = if max_y > min_y + 1e-5 {
+        max_y - min_y
+    } else {
+        0.0
+    };
+    let mut out_frames = Vec::with_capacity(points.len());
+    let mut out_pivots = Vec::with_capacity(points.len());
+    for (i, &p) in points.iter().enumerate() {
+        let sheet = &sheets[of[i]];
+        let (_, lo, n) = sheet.low.unwrap();
+        let (_, hi, m) = sheet.high.unwrap();
+        let origin = lo / n as f64;
+        let axis = hi / m as f64 - origin;
+        // Keep the original open sheet basis. A blade a coarser level alone
+        // draws stands on one point and has its own; a distant proxy card,
+        // which starts at an edge, stays rigid.
+        let own = sheet.own();
+        let across = axis.cross(if own { sheet.face } else { sheet.primary_face });
+        if !sheet.sided && sheet.low.unwrap().0 + sheet.high.unwrap().0 > 0. {
+            out_frames.push([0., 0., 0., 1.]);
+            out_pivots.push([0., 0., 0., 0.5]);
+            continue;
+        }
+        let along = if span_y > 0.0 {
+            ((origin.y - min_y) / span_y).clamp(0.0, 1.0) as f32
+        } else {
+            0.5
+        };
+        let pivot = [origin.x as f32, origin.y as f32, origin.z as f32, along];
+        if sheet.sided && axis.length_squared() > 1e-14 && (sheet.closed() || own && shafts > 0.) {
+            let w = radial_pair(axis, p - origin);
+            out_frames.push([axis.x as f32, axis.y as f32, axis.z as f32, w]);
+            out_pivots.push(pivot);
+            continue;
+        }
+        if across.length_squared() < 1e-30 {
+            out_frames.push([0.; 4]);
+            out_pivots.push([0., 0., 0., 0.5]);
+            continue;
+        }
+        out_frames.push([
+            axis.x as f32,
+            axis.y as f32,
+            axis.z as f32,
+            (p - origin).dot(across.normalized()) as f32,
+        ]);
+        out_pivots.push(pivot);
+    }
+    (out_frames, out_pivots)
+}
+
+/// The connected pieces of an element, each at its first vertex's place, and
+/// that place for every vertex.
+fn sheets(
+    points: &[Vec3],
+    uv: &[f32],
+    triangles: &[u32],
+    levels: &[u32],
+) -> (Vec<Sheet>, Vec<usize>) {
     let mut parent: Vec<_> = (0..points.len()).collect();
     // Mid-distance sprays have their own shaft vertices. Join the rings of
     // every level so even a coarse-only ring follows its two endpoints.
@@ -84,77 +181,48 @@ pub fn frames_and_pivots(
         let face = (points[b as usize] - p).cross(points[c as usize] - p);
         if i < triangles.len() / 3 {
             sheet.primary_face += face;
+            sheet.primary_area += face.length();
         }
         sheet.face += face;
         sheet.area += face.length();
     }
-    let mut min_y = f64::INFINITY;
-    let mut max_y = f64::NEG_INFINITY;
-    for (i, sheet) in sheets.iter().enumerate() {
-        if parent[i] != i || !sheet.sided {
-            continue;
-        }
-        if let (Some((_, lo, n)), Some((_, hi, m))) = (sheet.low, sheet.high) {
-            let origin = lo / n as f64;
-            let axis = hi / m as f64 - origin;
-            if axis.length_squared() > 1e-14 {
-                min_y = min_y.min(origin.y);
-                max_y = max_y.max(origin.y);
-            }
-        }
+    let of = (0..points.len()).map(|i| root(&mut parent, i)).collect();
+    (sheets, of)
+}
+
+/// How far out the unit normals of the blades that coarser levels alone draw
+/// turn toward their edges: as far as the finest level's own faces turn round
+/// their parts. A flat blade would take more of a low sun than the round
+/// needle or the cupped leaflet it stands for. Zero at every other vertex.
+pub fn turns(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> Vec<Vec3> {
+    if uv.len() != points.len() * 2 {
+        return vec![Vec3::ZERO; points.len()];
     }
-    let span_y = if max_y > min_y + 1e-5 {
-        max_y - min_y
-    } else {
-        0.0
-    };
-    let mut out_frames = Vec::with_capacity(points.len());
-    let mut out_pivots = Vec::with_capacity(points.len());
-    for (i, &p) in points.iter().enumerate() {
-        let sheet = &sheets[root(&mut parent, i)];
-        let (_, lo, n) = sheet.low.unwrap();
-        let (_, hi, m) = sheet.high.unwrap();
-        let origin = lo / n as f64;
-        let axis = hi / m as f64 - origin;
-        // Keep the original open sheet basis and leave distant proxy cards rigid.
-        let across = axis.cross(sheet.primary_face);
-        if !sheet.sided && sheet.low.unwrap().0 + sheet.high.unwrap().0 > 0. {
-            out_frames.push([0., 0., 0., 1.]);
-            out_pivots.push([0., 0., 0., 0.5]);
-            continue;
+    let (sheets, of) = sheets(points, uv, triangles, levels);
+    let (mut facing, mut area) = (0., 0.);
+    for sheet in sheets.iter().filter(|s| s.sided) {
+        facing += sheet.primary_face.length();
+        area += sheet.primary_area;
+    }
+    // A closed part shows half of itself, whose faces keep this much.
+    let kept = (facing / f64::max(area, 1e-30)).clamp(std::f64::consts::FRAC_2_PI, 1.);
+    let turn = (1. - kept * kept).sqrt() / kept;
+    let turned = |(i, p): (usize, &Vec3)| {
+        let sheet = &sheets[of[i]];
+        if !sheet.sided || !sheet.own() {
+            return Vec3::ZERO;
         }
-        let along = if span_y > 0.0 {
-            ((origin.y - min_y) / span_y).clamp(0.0, 1.0) as f32
-        } else {
-            0.5
+        let (Some((_, base, _)), Some((_, tip, m))) = (sheet.low, sheet.high) else {
+            return Vec3::ZERO;
         };
-        let pivot = [origin.x as f32, origin.y as f32, origin.z as f32, along];
-        // Opposing faces of a closed section cancel regardless of its
-        // orientation. Use a relative tolerance for roundoff at the seam.
-        if sheet.sided
-            && sheet.area > 0.
-            && axis.length_squared() > 1e-14
-            && sheet.face.length() <= sheet.area * 1e-6
-        {
-            let w = radial_pair(axis, p - origin);
-            out_frames.push([axis.x as f32, axis.y as f32, axis.z as f32, w]);
-            out_pivots.push(pivot);
-            continue;
+        let side = (tip / m as f64 - base).cross(sheet.face);
+        let across = (*p - base).dot(side);
+        if uv[2 * i + 1] == 0. || side.length_squared() < 1e-30 {
+            return Vec3::ZERO;
         }
-        if across.length_squared() < 1e-30 {
-            out_frames.push([0.; 4]);
-            out_pivots.push([0., 0., 0., 0.5]);
-            continue;
-        }
-        out_frames.push([
-            axis.x as f32,
-            axis.y as f32,
-            axis.z as f32,
-            (p - origin).dot(across.normalized()) as f32,
-        ]);
-        out_pivots.push(pivot);
-    }
-    (out_frames, out_pivots)
+        side.normalized() * turn.copysign(across)
+    };
+    points.iter().enumerate().map(turned).collect()
 }
 
 // Two signed five-bit components in units of 1/128 of the shaft length.
@@ -198,6 +266,37 @@ fn translated_spray_and_sheath() {
         crate::cpu::variation::shaft_offset(f[7], 0.5, [0.3, 0.7], 1.),
         [0.; 3]
     );
+}
+
+#[test]
+fn a_coarser_blade_turns_as_far_as_the_finest_faces_do() {
+    // A trough as steep as it is wide, and a flat blade over it for a level.
+    let y = Vec3::Y;
+    let (l, r) = (Vec3::new(-0.01, 0.05, 0.01), Vec3::new(0.01, 0.05, 0.01));
+    let flat = |v: Vec3| Vec3::new(v.x, v.y, 0.0);
+    let points = [
+        Vec3::ZERO,
+        l,
+        r,
+        y * 0.1,
+        Vec3::ZERO,
+        flat(l),
+        flat(r),
+        y * 0.1,
+    ];
+    let uv = [0., 0., 0.5, -1., 0.5, 1., 1., 0.].repeat(2);
+    let level = [4, 6, 5, 5, 6, 7];
+    let turned = |finest: &[u32]| turns(&points, &uv, finest, &level);
+    // Two faces at forty-five degrees keep cos 45 of their area together.
+    let trough = turned(&[0, 3, 1, 0, 2, 3]);
+    assert_eq!(trough[..5], [Vec3::ZERO; 5]);
+    assert_eq!(trough[7], Vec3::ZERO);
+    assert!(
+        (trough[5] - Vec3::new(-1., 0., 0.)).length() < 1e-6,
+        "{:?}",
+        trough[5]
+    );
+    assert!((trough[6] - Vec3::new(1., 0., 0.)).length() < 1e-6);
 }
 
 #[test]

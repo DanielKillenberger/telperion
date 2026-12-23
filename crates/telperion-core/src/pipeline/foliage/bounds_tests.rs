@@ -6,7 +6,7 @@ fn exact(instances: &Instances, element: &Element) -> Result<Option<Bounds>> {
     element.validate()?;
     let mut out: Option<Bounds> = None;
     for m in instances.matrices() {
-        for vertex in &element.positions {
+        for vertex in &element.corners() {
             let p = transform_point(&m, *vertex);
             if !p.is_finite() || [p.x, p.y, p.z].iter().any(|v| !(*v as f32).is_finite()) {
                 return Err(Error::ResourceLimit("foliage bounds overflow"));

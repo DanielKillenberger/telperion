@@ -379,7 +379,8 @@ fn vertex(
     let var_span = abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z);
     let cohort = leaf_cohort_shift(item.limb_morph & 0xFFFFu, tree.wind_meta.y > 0.0, local_seat, var_span, mat.bark_height.w);
     out.color_meta = vec4<f32>(cohort, pivot.w, chir);
-    out.edge_meta = vec4<f32>(seed_edge, select(0.0, mat.bark_height.z, !is_clay() && sheet.w < 1024.0), mat.phenology.x);
+    let ragged = select(0.0, mat.bark_height.z, !is_clay());
+    out.edge_meta = vec4<f32>(seed_edge, select(ragged, -1.0, sheet.w >= 1024.0), mat.phenology.x);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
     // INSPECT var cluster = 0u;
     // INSPECT if (is_cluster) { cluster = (clusters[raw_id].sky_vis >> 8u) & 0xFFu; }
@@ -398,8 +399,10 @@ fn depth_fade(in: Varying) {
 }
 
 fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
-    let front = front_raw != (in.color_meta.w < 0.0);
-    let geometric = normalize(select(-in.normal, in.normal, front));
+    let toward = front_raw != (in.color_meta.w < 0.0);
+    let geometric = normalize(select(-in.normal, in.normal, toward));
+    let front = toward || in.edge_meta.z < 0.0;
+    let ragged = max(in.edge_meta.z, 0.0);
     let pixel = fwidth(in.coord);
     let dpdx_w = dpdx(in.world);
     let dpdy_w = dpdy(in.world);
@@ -410,12 +413,12 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let mat_id = in.mat_id & 0x7FFFFFFFu;
     let has_volumetric = (in.mat_id & 0x80000000u) != 0u;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
-    let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, in.edge_meta.z);
+    let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, ragged);
     let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
     let layer = i32(mat.atlas_layers.y);
     let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
     let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
-    let cut_field = leaf_edge_cut(wcoord, surface.z, in.edge_meta.xy, in.edge_meta.z, in.edge_meta.w);
+    let cut_field = leaf_edge_cut(wcoord, surface.z, in.edge_meta.xy, ragged, in.edge_meta.w);
     let alpha = leaf_alpha(cut_field, wcoord, false);
     let width = max(pixel.x, pixel.y);
     let margin = mix(leaf_margin(cut_field, mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5, 2.0, width));
@@ -467,7 +470,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         dpdy_c,
         shape.xy,
         curl_slope,
-        select(-1.0, 1.0, front),
+        select(-1.0, 1.0, toward),
         atlas_blur,
     );
     let fields = leaf_detail_fields(surface);

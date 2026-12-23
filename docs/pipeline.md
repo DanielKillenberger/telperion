@@ -114,6 +114,16 @@ The flower element can join its petal bases in a shared tube (`corollaFusion`). 
 
 The flowers are a second foliage (`Outputs::organ`, `TreeMesh::organ`), none where nothing flowers, so a tree that flowers nowhere keeps its bytes. They are one step of the drawn stage over the tree it converts (`pipeline/drawn.rs`), and `Renderer::submit` uploads them beside the leaves. The renderer draws them with the leaf shader under a copy of the frame's block carrying the petals' colours (`/material/bloomFront*`, `bloomBack*`), no veins, margin or mottle, and the florets' own box. The optional `development` attribute stores petal scale, skin scale, ripeness and stalk emergence as four normalized bytes per placement. Skin vertices have coordinate x = 2. They share the floret draw and use the ripe material and cuticle roughness. Solid skins cast sun shadows in the single-tree view and on promoted Forest trees. Flowers alone add no shadow draw. The CPU entry returns them as `organ` beside `foliage`, with `organReference` in the diagnostics (`docs/migration-0.2-flowers.md`).
 
+## Detail levels of a shoot, a compound leaf and a flower
+
+`foliage/steps.rs` completes the ladder of every element built of small parts (needles, scales, leaflets). Where a level draws more than four times the triangles of the one before, it puts steps between them: each part as one six-cornered blade, then half as many, each wider. Three rules hold every step to the finest level:
+
+- It hides the same sky, seen from six sides. The width is fitted until it does.
+- Its `deviation` is how far a part's outline leaves its own, or the width it gained on either side if that is more, counted double on a long needle. `select.wgsl` draws the coarsest level that stays under half a pixel.
+- It keeps the finest level's mean colour. `crates/telperion-render/tests/element_steps.rs` holds it within 6 % under three suns.
+
+The coarser levels of a flower follow the same rule (`bloom/cover.rs`): its petals are sized to hide the finest petals' sky, and its stamens are fewer and wider, never left out. The finest level and the far card stay as grown. No species, parameter or tree size is named anywhere in it.
+
 ## Evergreen shoot tips and basal shedding
 
 During expansion, `canopy.apicalTuft` reduces the terminal radius of free shoots up to 25 mm in radius where retained foliage shelters the tip. At full strength a covered tip ends at 8% of its solved radius. Bare ends stay rounded. The curve, swept leaf seats and both GPU uploads read this wood. Bud length scales with that same radius. Young leaves tuck forward, and composite sprays contract toward the tip along their supporting span. Connected axes, roots and shaped sections keep their original ends.

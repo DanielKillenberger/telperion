@@ -29,8 +29,16 @@ Measured on 23 Dec 2026 on branch `species/two-hundred` (f23581fad, on the owner
 
 - Set by the host, 23 Dec 2026, from the owner's aim that the library opens with about 200 species and that people add their own: a tree anyone can add can hit the same crash.
 - The species builder suspects how very many tiny leaves are drawn, because fewer pixels help much. Removing flowers or halving leaflets did not solve it. Neither is proven.
+- R1 answered (23 Dec 2026, `R1.md` in this spec's evidence folder): one cause for both. A shoot, compound leaf or fused flower had no step between a card and thousands of triangles, so one frame drew up to billions and took over 5 s, which kills Chrome's GPU process. #327 made the Cedar of Lebanon heavier (43,645 to 50,540 shoots), not #323.
+- Build (host, 23 Dec 2026): one rule in the core for every shoot, compound leaf and flower, on current master. "These are coarser steps of the plant's own organ, not stand-ins, so the owner's rule holds; keep it that way (no cards, no picture of a crown, no thinning to a sample)."
+- The picture wins over 50 ms (host): a species over it is named with its reason. A step may differ in triangles, not to the eye, compared at native pixels standing still and while the distance changes slowly. Needles too broad or lost yellow fail. Each step keeps the finest level's covered area and mean colour, by a test.
+- No coarser step while turning than at rest (host).
+- The threshold rests on a measurement, and the result says what the next finer choice costs (host).
+- R5 is a message, not a scheduler (host): a tree taking over 5 s is told in plain words.
+- Unreal and the forest take the new steps too; the Unreal files that would need a recook are listed, not recooked on the Mac (host).
+- R7 runs on the desktop by the host's arrangement, from the pushed branch (host).
 - 50 ms is the host's choice: about 20 pictures a second on a strong laptop. The owner may move it.
 
 ## Open Questions
 
-- Whether one cause explains both the crash and the slow turning. R1 answers it.
+- None.

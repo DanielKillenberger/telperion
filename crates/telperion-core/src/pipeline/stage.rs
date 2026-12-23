@@ -236,7 +236,7 @@ pub(super) fn prepare(
         axils: Vec::new(),
         #[cfg(feature = "geometry")]
         placement_element,
-        element,
+        element: element.map(foliage::complete),
         leaf_plan,
         reference,
         ms,

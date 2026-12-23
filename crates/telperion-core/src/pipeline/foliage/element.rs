@@ -291,6 +291,20 @@ pub struct Element {
     pub stalk: f64,
 }
 impl Element {
+    /// The corners of the finest level and the farthest, a shoot's card,
+    /// which say how large the element is: those a level between has of its
+    /// own may stand a little outside them.
+    pub fn corners(&self) -> Vec<Vec3> {
+        let mut used = vec![self.indices.is_empty(); self.positions.len()];
+        let far = self.levels.first().map_or(0..0, |l| l.indices.clone());
+        let far = self.level_indices.get(far.start as usize..far.end as usize);
+        for &i in self.indices.iter().chain(far.unwrap_or_default()) {
+            used[i as usize] = true;
+        }
+        let each = self.positions.iter().zip(used);
+        each.filter(|(_, used)| *used).map(|(p, _)| *p).collect()
+    }
+
     pub fn validate(&self) -> Result<()> {
         if self
             .positions

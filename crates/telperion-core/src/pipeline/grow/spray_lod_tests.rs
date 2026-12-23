@@ -25,17 +25,7 @@ pub(super) fn conifer_element(preset: Preset) -> Element {
 pub(super) fn grown(mut f: Family) -> Element {
     f.age = 20.0;
     f.skeleton.seed = 1;
-    pipeline::build(
-        &f,
-        Request {
-            leaves: true,
-            ..Request::default()
-        },
-    )
-    .expect("conifer builds")
-    .outputs
-    .element
-    .expect("conifer element")
+    pipeline::executor::own_element(&f)
 }
 
 /// One-sided triangle optical area of one LOD index slice.
@@ -645,15 +635,7 @@ fn a_scale_sprays_sheaths_are_inside_its_reserve() {
         let mut f = Preset::NorwaySpruce.parameters();
         (f.age, f.skeleton.seed) = (20.0, 1);
         (f.element.scale_appress, f.canopy.spray_flatten) = (appress, flatten);
-        let request = Request {
-            leaves: true,
-            ..Request::default()
-        };
-        let e = pipeline::build(&f, request)
-            .unwrap()
-            .outputs
-            .element
-            .unwrap();
+        let e = pipeline::executor::own_element(&f);
         let sheath = sheaths();
         let spare = |capacity: usize, len: usize| capacity - len;
         let vertices = spare(e.positions.capacity(), e.positions.len());

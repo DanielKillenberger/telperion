@@ -1,4 +1,4 @@
-import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
+import { plainError, WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -447,7 +447,7 @@ function GroveViewer() {
         <div className="grove-error-backdrop">
           <div className="grove-glass grove-error-card">
             <h1 className="grove-error-title">Unable to start WebGPU Grove</h1>
-            <p className="grove-error-body">{error}</p>
+            <p className="grove-error-body">{plainError(error)}</p>
           </div>
         </div>
       )}
