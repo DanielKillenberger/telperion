@@ -27,7 +27,7 @@ Heights, counts and times are from the last run on master at 7050f9883. "Seconds
 | 20 | Common gorse (*Ulex europaeus*) | 10 | 1.7 | 18559 | 195651 | 1.6 | changed, now good | Leaves were blue and flowers orange; now green and yellow, in full bloom. | 28 Apr | https://en.wikipedia.org/wiki/Ulex_europaeus |
 | 21 | Blackthorn (*Prunus spinosa*) | 15 | 3.2 | 0 | 211832 | 1.6 | good | White on dark bare wood. | 30 Mar | https://en.wikipedia.org/wiki/Prunus_spinosa |
 | 22 | Common hawthorn (*Crataegus monogyna*) | 25 | 4.2 | 19572 | 455076 | 1.1 | changed, now good | Had few flowers; now white all over in May, leaves more deeply lobed. | 20 May | https://en.wikipedia.org/wiki/Crataegus_monogyna |
-| 23 | European elder (*Sambucus nigra*) | 15 | 4.3 | 9887 | 74033 | 1.1 | left out | Elder flowers stand in flat plates. The generator can only make balls, and its berries stay green in the right month. | 7 Jun | https://en.wikipedia.org/wiki/Sambucus_nigra |
+| 23 | European elder (*Sambucus nigra*) | 15 | 4.3 | 9887 | 74033 | 0.7 | changed, now good | Flowers were white balls; now flat cream plates in early June. | 7 Jun | https://en.wikipedia.org/wiki/Sambucus_nigra |
 | 24 | Dog rose (*Rosa canina*) | 10 | 2.4 | 4020 | 6630 | 0.5 | changed, now good | Flowers were small and pale; now single pink roses along the canes. | 14 Jun | https://en.wikipedia.org/wiki/Rosa_canina |
 | 25 | Red osier dogwood (*Cornus sericea*) | 10 | 2.5 | 6249 | 21176 | 0.6 | good | Dark red leaves with white berries. | 28 Sep | https://plants.ces.ncsu.edu/plants/cornus-sericea/ |
 | 26 | Eurasian smoke bush (*Cotinus coggygria*) | 15 | 3.5 | 6283 | 28405 | 0.6 | changed, now good | Stiff bottlebrushes became loose pink plumes. Still thinner than a real smoke cloud. | 21 Jun | https://www.rhs.org.uk/plants/4555/cotinus-coggygria/details |
@@ -69,7 +69,7 @@ Heights, counts and times are from the last run on master at 7050f9883. "Seconds
 | 62 | Socotra cucumber tree (*Dendrosicyos socotranus*) | 80 | 5.0 | 27146 | 8975 | 2.4 | changed, now good | Had two thin arms; now a full crown on a swollen trunk. No reliable source for its flowering month was found. | 21 Jun | none found |
 | 63 | Quiver tree (*Aloidendron dichotomum*) | 80 | 5.5 | 9779 | 7020 | 0.8 | good | Golden trunk with yellow spikes; moved to July, the southern winter. | 9 Jul (south) | https://pza.sanbi.org/node/9703 |
 | 64 | Joshua tree (*Yucca brevifolia*) | 80 | not measured | 34688 | 0 | 0.5 | good | Rising arms with spiny tufts. | 21 Jun | no flower or fruit shown |
-| 65 | African baobab (*Adansonia digitata*) | 150 | 15.7 | 16043 | 946 | 16.3 | good | Swollen trunk with a small crown. | 21 Nov (south) | https://agris.fao.org/search/en/records/65de2efd4c5aef494fdabde6 |
+| 65 | African baobab (*Adansonia digitata*) | 150 | 13.8 | 38083 | 3152 | 18.0 | changed, now good | Was a cone on a leaning tube; now a wide flat crown on a massive trunk. | 21 Nov (south) | https://agris.fao.org/search/en/records/65de2efd4c5aef494fdabde6 |
 | 66 | Umbrella thorn acacia (*Vachellia tortilis*) | 60 | 8.8 | 31597 | 940 | 1.3 | good | Flat umbrella. | 20 Dec (south) | https://apps.cals.arizona.edu/arboretum/taxon.aspx?id=1091 (summer) |
 | 67 | African fever tree (*Vachellia xanthophloea*) | 45 | 15.0 | 25689 | 3556 | 0.8 | good | Yellow-green bark and a thin crown. | 18 Nov (south) | https://plantzafrica.com/plantab/acaciaxanth.html |
 | 68 | Mopane (*Colophospermum mopane*) | 60 | 12.6 | 25350 | 182 | 0.7 | good | Upright forks with fresh green leaves. | 28 Dec (south) | https://treesa.org/colophospermum-mopane/ |
@@ -122,8 +122,8 @@ Heights, counts and times are from the last run on master at 7050f9883. "Seconds
 | 118 | American sweetgum (*Liquidambar styraciflua*) | 60 | 22.0 | 69036 | 0 | 2.1 | good | Red autumn pyramid. | 21 Jun | no flower or fruit shown |
 | 119 | Quaking aspen (*Populus tremuloides*) | 45 | 18.1 | 20200 | 0 | 0.6 | good | White stem with a gold top. | 21 Jun | no flower or fruit shown |
 | 120 | Common alder (*Alnus glutinosa*) | 45 | 18.5 | 72514 | 0 | 1.1 | good | Conical dark crown. | 21 Jun | no flower or fruit shown |
-| 121 | European rowan (*Sorbus aucuparia*) | 40 | 11.9 | 26323 | 742518 | 1.9 | changed, now good | Berries could hardly be seen; now orange-red clusters. | 17 Sep | https://en.wikipedia.org/wiki/Sorbus_aucuparia |
-| 122 | Black locust (*Robinia pseudoacacia*) | 50 | 11.2 | 12923 | 25731 | 1.1 | doubtful | Was thin and conical; now a rounded crown with white racemes. Still twiggy and dull for a locust. | 7 Jun | https://en.wikipedia.org/wiki/Robinia_pseudoacacia |
+| 121 | European rowan (*Sorbus aucuparia*) | 40 | 7.3 | 32147 | 680211 | 1.8 | changed, now good | Was a column with a bare trunk; now an open oval crown with orange-red clusters. | 17 Sep | https://en.wikipedia.org/wiki/Sorbus_aucuparia |
+| 122 | Black locust (*Robinia pseudoacacia*) | 50 | 8.6 | 10218 | 53217 | 0.8 | changed, now good | Was thin and conical; now a broad rounded crown with white racemes. One leading twig stands above it. | 7 Jun | https://en.wikipedia.org/wiki/Robinia_pseudoacacia |
 | 123 | Maidenhair tree (*Ginkgo biloba*) | 80 | 22.8 | 154450 | 0 | 1.7 | good | Gold autumn ginkgo. | 21 Jun | no flower or fruit shown |
 | 124 | Katsura tree (*Cercidiphyllum japonicum*) | 60 | 21.2 | 162865 | 0 | 3.0 | good | Blue-green rounded sprays. | 21 Jun | no flower or fruit shown |
 | 125 | River birch (*Betula nigra*) | 35 | 16.3 | 51201 | 0 | 0.8 | good | Several salmon stems. | 21 Jun | no flower or fruit shown |
@@ -132,8 +132,8 @@ Heights, counts and times are from the last run on master at 7050f9883. "Seconds
 | 131 | Giant sequoia (*Sequoiadendron giganteum*) | 150 | 55.6 | 265249 | 1160 | 16.0 | changed, now good | Was a narrow column; now a broad pointed cone. | 9 Oct | cones stay on the tree; no month claimed |
 | 132 | Alpine krummholz pine (*Pinus mugo*) | 60 | 2.7 | 13092 | 252 | 3.1 | good | Low dense mat, clearly unlike number 8. | 9 Oct | cones stay on the tree; no month claimed |
 | 133 | Moreton Bay fig (*Ficus macrophylla*) | 120 | 22.9 | 218873 | 3825 | 7.1 | good | Huge crown on buttresses. | 9 Oct | https://en.wikipedia.org/wiki/Ficus_macrophylla |
-| 135 | Cedar of Lebanon (*Cedrus libani*) | 150 | 24.2 | 30883 | 340 | 3.8 | good | Level shelves and a flat top. | 9 Oct | cones stay on the tree; no month claimed |
-| 136 | Great Basin bristlecone pine (*Pinus longaeva*) | 250 | 7.2 | 3756 | 86 | 1.9 | changed, now good | Trunk was bright orange; now weathered brown. | 9 Oct | cones stay on the tree; no month claimed |
+| 135 | Cedar of Lebanon (*Cedrus libani*) | 150 | 15.3 | 43645 | 568 | 3.5 | changed, now good | Was a plate on a narrow column; now broad, tiered shelves with a flat top. | 9 Oct | cones stay on the tree; no month claimed |
+| 136 | Great Basin bristlecone pine (*Pinus longaeva*) | 250 | 7.2 | 3756 | 86 | 1.9 | left out | Trunk should be gnarled, twisted and partly bare. The foot swells into a boulder and no row makes dead, bare wood. | 9 Oct | cones stay on the tree; no month claimed |
 | 137 | Lombardy poplar (*Populus nigra*) | 30 | 13.8 | 9280 | 0 | 0.6 | changed, now good | Was sparse and bent; now a full narrow spire. | 21 Jun | no flower or fruit shown |
 | 138 | Southern live oak (*Quercus virginiana*) | 150 | 10.9 | 133922 | 0 | 4.7 | changed, now good | Was tall; now low and very wide. | 9 Oct | no flower or fruit shown |
 | 139 | Common hazel (*Corylus avellana*) | 25 | 5.1 | 26874 | 0 | 0.8 | good | Rounded hazel with many rods. | 21 Jun | no flower or fruit shown |
@@ -182,9 +182,9 @@ Heights, counts and times are from the last run on master at 7050f9883. "Seconds
 | 184 | Monkeypod / rain tree (*Samanea saman*) | 70 | 17.5 | 154123 | 367821 | 3.5 | changed, now good | Grey twigs made green. The pink flowers show only close up. | 28 Apr | no month found |
 | 185 | Teak (*Tectona grandis*) | 60 | 16.9 | 15680 | 0 | 1.3 | changed, now good | Was narrow with small leaves; now a rounded crown. | 21 Jun | no flower or fruit shown |
 | 186 | Big-leaf mahogany (*Swietenia macrophylla*) | 80 | 32.4 | 18625 | 0 | 1.2 | good | Tall clear trunk, high crown. | 9 Oct | no flower or fruit shown |
-| 187 | Mango (*Mangifera indica*) | 50 | 15.2 | 49716 | 600 | 1.1 | doubtful | Crown was grey-brown; now green. The mangoes that its text names cannot be seen, and close up it looks like bamboo. | 21 Jun | https://en.wikipedia.org/wiki/Mangifera_indica |
+| 187 | Mango (*Mangifera indica*) | 50 | 11.3 | 29691 | 808 | 0.8 | changed, now good | Crown was grey-brown and thin, no fruit; now full and green with ripe yellow mangoes. | 10 Jul | https://en.wikipedia.org/wiki/Mangifera_indica |
 | 188 | Breadfruit (*Artocarpus altilis*) | 40 | 15.2 | 5390 | 484 | 0.9 | good | Large cut leaves; the fruit is hidden. | 21 Jun | https://en.wikipedia.org/wiki/Breadfruit |
-| 189 | Tamarind (*Tamarindus indica*) | 70 | 9.8 | 90999 | 0 | 1.9 | doubtful | Was conical; now low and wide with hanging sprays. The outline is still stepped, not one dome. | 21 Jun | no flower or fruit shown |
+| 189 | Tamarind (*Tamarindus indica*) | 70 | 8.7 | 61651 | 0 | 1.4 | changed, now good | Was conical and stepped; now one broad dome with hanging sprays. One low limb reaches out on one side. | 21 Jun | no flower or fruit shown |
 | 190 | Neem (*Azadirachta indica*) | 45 | 14.7 | 25198 | 0 | 1.7 | good | Broad fresh green crown. | 21 Jun | no flower or fruit shown |
 | 191 | Rainbow eucalyptus (*Eucalyptus deglupta*) | 50 | 45.0 | 15369 | 0 | 0.5 | good | Tall gum; the coloured bark shows close up. | 9 Oct | no flower or fruit shown |
 | 192 | River red gum (*Eucalyptus camaldulensis*) | 70 | 21.5 | 48619 | 0 | 1.1 | good | White forked limbs, grey-green crown. | 21 Jun | no flower or fruit shown |

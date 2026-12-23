@@ -7,3 +7,6 @@
 - **2026-12-23, my own mistakes.** One shell command waited on input for 10 minutes. A Wikipedia script asked page by page, hit the rate limit and saved nothing after 30 minutes; asking for 40 pages at once took 15 seconds.
 - **2026-12-23, git.** `git fetch` over ssh failed because the key agent did not answer. Fetching the same repository over https worked.
 - **2026-12-23, cleaning up.** The command guard refuses to delete the raw pictures without a person. About 1 GB stays in the ignored `raw/`; it goes with the worktree.
+- **2026-12-23, photographs.** Searching Wikimedia Commons for whole trees gave fruit, seeds and streets, or nothing. Listing a species' category and choosing by file name worked. About 10 minutes.
+- **2026-12-23, the Studio does not say when a tree is drawn.** Its note shows the leaf count although no picture has come, so my first run counted the crashing tamarisk as opened in 2 seconds. I had to watch the graphics queue myself. About 15 minutes. A "first picture drawn" mark in the page would have removed it.
+- **2026-12-23, trees that crash.** Nothing between growing a family and publishing it checks that a browser can draw it. The 191 stills were all fine and four species still crash the Studio. The sweep of all 191 took 20 minutes; `studio-run.mjs` repeats it.

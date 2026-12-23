@@ -20,7 +20,7 @@
 20 changed Leaves were blue and flowers orange; now green and yellow, in full bloom.
 21 good White on dark bare wood.
 22 changed Had few flowers; now white all over in May, leaves more deeply lobed.
-23 out Elder flowers stand in flat plates. The generator can only make balls, and its berries stay green in the right month.
+23 changed Flowers were white balls; now flat cream plates in early June.
 24 changed Flowers were small and pale; now single pink roses along the canes.
 25 good Dark red leaves with white berries.
 26 changed Stiff bottlebrushes became loose pink plumes. Still thinner than a real smoke cloud.
@@ -62,7 +62,7 @@
 62 changed Had two thin arms; now a full crown on a swollen trunk. No reliable source for its flowering month was found.
 63 good Golden trunk with yellow spikes; moved to July, the southern winter.
 64 good Rising arms with spiny tufts.
-65 good Swollen trunk with a small crown.
+65 changed Was a cone on a leaning tube; now a wide flat crown on a massive trunk.
 66 good Flat umbrella.
 67 good Yellow-green bark and a thin crown.
 68 good Upright forks with fresh green leaves.
@@ -115,8 +115,8 @@
 118 good Red autumn pyramid.
 119 good White stem with a gold top.
 120 good Conical dark crown.
-121 changed Berries could hardly be seen; now orange-red clusters.
-122 doubtful Was thin and conical; now a rounded crown with white racemes. Still twiggy and dull for a locust.
+121 changed Was a column with a bare trunk; now an open oval crown with orange-red clusters.
+122 changed Was thin and conical; now a broad rounded crown with white racemes. One leading twig stands above it.
 123 good Gold autumn ginkgo.
 124 good Blue-green rounded sprays.
 125 good Several salmon stems.
@@ -125,8 +125,8 @@
 131 changed Was a narrow column; now a broad pointed cone.
 132 good Low dense mat, clearly unlike number 8.
 133 good Huge crown on buttresses.
-135 good Level shelves and a flat top.
-136 changed Trunk was bright orange; now weathered brown.
+135 changed Was a plate on a narrow column; now broad, tiered shelves with a flat top.
+136 out Trunk should be gnarled, twisted and partly bare. The foot swells into a boulder and no row makes dead, bare wood.
 137 changed Was sparse and bent; now a full narrow spire.
 138 changed Was tall; now low and very wide.
 139 good Rounded hazel with many rods.
@@ -175,9 +175,9 @@
 184 changed Grey twigs made green. The pink flowers show only close up.
 185 changed Was narrow with small leaves; now a rounded crown.
 186 good Tall clear trunk, high crown.
-187 doubtful Crown was grey-brown; now green. The mangoes that its text names cannot be seen, and close up it looks like bamboo.
+187 changed Crown was grey-brown and thin, no fruit; now full and green with ripe yellow mangoes.
 188 good Large cut leaves; the fruit is hidden.
-189 doubtful Was conical; now low and wide with hanging sprays. The outline is still stepped, not one dome.
+189 changed Was conical and stepped; now one broad dome with hanging sprays. One low limb reaches out on one side.
 190 good Broad fresh green crown.
 191 good Tall gum; the coloured bark shows close up.
 192 good White forked limbs, grey-green crown.
