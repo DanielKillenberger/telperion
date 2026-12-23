@@ -229,6 +229,21 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
         throw e;
       }
     },
+    async aside(trees,look) {
+      const {steps,head} = active.current;
+      const own = steps[head].params;
+      if (current.current !== own) throw Error("pending · Wait for the edit in progress to finish.");
+      try {
+        for (const [index,tree] of trees.entries()) {
+          if (current.current !== tree) show(tree);
+          await wait(tree);
+          await look(index);
+        }
+      } finally {
+        if (trees.includes(current.current)) show(own);
+      }
+      await wait(own);
+    },
     async revert(step) {
       if (active.current.local) return sync({op:"revert_to_step",step});
       const selected = active.current.steps[step];

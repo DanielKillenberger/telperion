@@ -7,6 +7,7 @@ import { presetToParams } from "@telperion/render/family";
 import type { Orbit } from "@telperion/render/orbit";
 import { OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
 import type { Fields } from "../publish";
+import { createChecks, type Meter } from "./check";
 import { EMPTY, type Draft } from "./draft";
 import type { Host } from "./mcp-tools";
 import { branch, type Step } from "./tools";
@@ -29,17 +30,29 @@ export interface Options {
   human?: boolean;
   offline?: boolean;
   floretInstances?: number | ((params: GrowerParams) => number);
+  /** Builds a family for the tree check: its measures as `species_metrics` words them. */
+  measure?: Meter["measure"];
+  /** The server behind `ask`. */
+  ask?: (what: "judge" | "gap", body: object) => Promise<object>;
+  /** Milliseconds a check waits before it says "running". */
+  patience?: number;
 }
 
+/** What a tree of `height` measures; `shape` stands for the digest of its geometry. */
+export const measures = (shape: string, height = 12) => ({ geometry: shape, height_m: { value: height }, crown_width_m: { value: 8 },
+  crown_base_m: { value: 2 }, dbh_m: { value: 0.3, stems: 1 }, leaf_area_m2: { value: 100 + height }, retained_instances: { value: 1200 },
+  foliage_length_m: { median: 0.07 } });
+
 export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000), capture, delay = 0,
-  visible = true, paired = false, occupied = false, human = false, offline = false, floretInstances }: Options = {}) {
+  visible = true, paired = false, occupied = false, human = false, offline = false, floretInstances,
+  measure = async wire => measures(wire), ask = async () => ({ answer: "good" }), patience = 50 }: Options = {}) {
   let head = 0;
   let view: View = "whole";
   let orbit: Orbit | null = FRAMED;
   let draft: Draft = EMPTY;
   const scene: SceneRow = { sunElevation: 30, sunAzimuth: 135, windStrength: 0, sunRed: 3, sunGreen: 2.8, sunBlue: 2.4 };
   const steps: Step[] = [branch([], 0, OPENING_PARAMS, "Starting tree")];
-  const log = { image, reframes: 0, frames: 0, published: 0, busy: false, order: [] as string[], sent: [] as Fields[] };
+  const log = { image, reframes: 0, frames: 0, published: 0, busy: false, order: [] as string[], sent: [] as Fields[], shown: [] as number[], asked: [] as { what: string; body: object }[] };
   const host: Host = {
     tools: {
       head: () => head,
@@ -100,6 +113,16 @@ export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000
     busy: () => log.busy,
     visible: () => visible,
     occupied: () => occupied,
+    check: {
+      checks: createChecks({ measure, rest: () => {} }, patience),
+      base: () => "european-beech",
+      page: () => "/tree/european-beech?age=40",
+      async aside(trees, look) {
+        for (const [index, tree] of trees.entries()) { log.shown.push(tree.seed); await look(index); }
+      },
+      sheet: () => ({ add: () => "", picture: () => ({ mimeType: "image/jpeg", data: "AAAA" }) }),
+      ask: async (what, body) => { log.asked.push({ what, body }); return ask(what, body); },
+    },
   };
   return { host, steps, log, scene };
 }

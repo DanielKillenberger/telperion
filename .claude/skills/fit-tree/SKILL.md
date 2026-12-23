@@ -39,7 +39,7 @@ The bridge prints a pairing code locally. Keep it out of messages and logs.
    settle for a poor approximation. Follow `scripts/tree-check/sorting.md`: it
    says when the engine must change, what proves it, and `gap.py file` writes
    the spec on your branch. A row that should act and changes nothing is a
-   defect to report, not a gap. Outside a clone of this repository, draft an
-   issue with the MCP tool `draft_engine_gap_issue` instead.
+   defect to report, not a gap. Outside a clone of this repository, use
+   the MCP tool `file_engine_gap` instead.
 
 See docs/tuning-harness.md for the JSON shapes and errors.

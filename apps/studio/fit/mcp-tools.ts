@@ -12,6 +12,7 @@ import { origin, remember, unchanged } from "../add-tree";
 import { payload, type Fields } from "../publish";
 import { sourceTree } from "../trees";
 import { aim, pose } from "./camera";
+import type { Bench } from "./check";
 import { addResearch, checkCitations, fields, missing, removeResearch, setMetadata, type Draft } from "./draft";
 import { searchParameters } from "./parameter-search";
 import { applyPatch, changes, execute, FILTER_MAX, getParameters, groupCounts, type Patch, type Step, type Tools } from "./tools";
@@ -54,14 +55,16 @@ export interface Host {
   visible(): boolean;
   /** Whether the Two Trees hold the canvas, where the tree being fitted is neither drawn nor changed. */
   occupied(): boolean;
+  /** The tree check, where the host offers it. */
+  check?: Bench;
 }
 
 /** The tools that add a timeline step. */
 export const STEPS: readonly LiveTool[] = ["select_preset", "set_tree_basics", "apply_patch", "revert_to_step"];
 /** The tools that only read. */
-export const READS: readonly LiveTool[] = ["get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline", "capture_view", "get_publish_payload"];
+export const READS: readonly LiveTool[] = ["get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline", "capture_view", "get_publish_payload", "try_parameters", "check_tree"];
 /** The tools that need the page drawing. */
-const DRAWS: readonly LiveTool[] = [...STEPS, "set_view", "capture_view"];
+const DRAWS: readonly LiveTool[] = [...STEPS, "set_view", "capture_view", "check_tree"];
 
 const VIEWS: View[] = ["whole", "bare", "leaf"];
 const PAGE = 60;
@@ -306,6 +309,11 @@ async function publish(host: Host, args: Record<string, unknown>) {
   }
 }
 
+function bench({ check }: Host): Bench {
+  if (!check) throw Error("unavailable · This page has no tree check");
+  return check;
+}
+
 /** One tool call: its result, and whether a screenshot goes with it. */
 export async function run(host: Host, tool: LiveTool, args: Record<string, unknown>): Promise<{ result: object; image?: boolean }> {
   if (host.prepare) args = host.prepare(tool, args);
@@ -313,6 +321,8 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
   if (host.live().paired) throw Error("paired · Studio is paired with the local CLI bridge; ask the user to disconnect it");
   if (host.occupied()) throw Error("two-trees");
   if (DRAWS.includes(tool) && !host.visible()) throw Error("studio-hidden");
+  // While the judge's pictures are drawn the page shows another specimen.
+  if (host.check?.checks.drawing() && tool !== "check_tree") throw Error("pending · The tree check is drawing its pictures");
   const step = () => ({ step: tools.head(), metrics: metrics(host) });
   switch (tool) {
     case "get_studio_state": return { result: state(host) };
@@ -381,6 +391,12 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
       return { result: { ...readiness(host), payload: preview, note: "The portrait and buildMs are made when the tree is published." } };
     }
     case "publish_to_library": return { result: await publish(host, args) };
+    case "try_parameters": return { result: await bench(host).checks.tryParameters(host, args.paths) };
+    case "check_tree": return { result: await bench(host).checks.checkTree(host, bench(host), args) };
+    case "file_engine_gap": {
+      const rows = Array.isArray(args.rows) ? args.rows as { path?: unknown }[] : [];
+      return { result: await bench(host).ask("gap", { gap: args, proof: bench(host).checks.proof(host, bench(host), rows.map(r => r?.path)) }) };
+    }
     default: throw Error("unknown-tool");
   }
 }

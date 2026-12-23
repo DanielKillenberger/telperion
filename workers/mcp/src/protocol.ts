@@ -7,6 +7,8 @@ export const SUBPROTOCOL = "telperion.v1";
 export const JSON_MAX = 64 * 1024;
 /** A screenshot's decoded bytes. */
 export const SCREENSHOT_MAX = 256 * 1024;
+/** What the tab sends for a judge or a filing: two pictures and their case, or a gap's proof. */
+export const ASK_MAX = 2 * 1024 * 1024;
 /** How long a tool call waits for the tab. */
 export const CALL_TIMEOUT_MS = 25_000;
 /** How long a session lives without activity. */
@@ -18,6 +20,7 @@ export const LIVE_TOOLS = [
   "get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline",
   "select_preset", "set_tree_basics", "apply_patch", "revert_to_step", "add_research", "remove_research",
   "set_view", "set_scene", "capture_view", "set_tree_metadata", "get_publish_payload", "publish_to_library",
+  "try_parameters", "check_tree", "file_engine_gap",
 ] as const;
 export type LiveTool = typeof LIVE_TOOLS[number];
 

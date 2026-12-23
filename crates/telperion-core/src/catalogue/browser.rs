@@ -5,7 +5,7 @@ use super::{
     entries,
     group::{self, Group},
     reference::meaning,
-    Dial, Entry, Growth, Kind,
+    Dial, Entry, Growth, Kind, Stage,
 };
 use crate::Family;
 use std::fmt::Write;
@@ -97,6 +97,8 @@ export interface Parameter {
   /** Who reads it, from the stages the catalogue names: the direct build, only the removed growth path, or no production stage. */
   reach: \"mature\" | \"growth\" | \"deprecated\";
   group: Group;
+  /** Whether the drawing reads it, so it may change the tree's looks and not its shape. */
+  drawn?: true;
   /** Tuning window and small step for this parameter, where available. */
   dial?: { window: [number, number]; step: number };
 }
@@ -185,6 +187,9 @@ fn parameter(out: &mut String, entry: Entry, defaults: &Family) {
         text(info.applies),
         group_id(group),
     );
+    if info.reads.contains(&Stage::Draw) {
+        out.push_str(", drawn: true");
+    }
     if let Dial::Tuned(t) = info.dial {
         let [low, high] = t.window.unwrap_or([b.low, b.high]);
         let _ = write!(

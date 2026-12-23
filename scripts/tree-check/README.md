@@ -8,6 +8,8 @@ Says whether a drawn tree is good enough to be published under a species' name, 
 | The one rubric | `rubric.md` |
 | The rule over the answers | `verdict.py`; numbers against the sources: `rules.py` |
 | Causes, and the engine's part | `sorting.md`, `gap.py`, `tries.py` |
+| The same check for a tree in Studio, real or imaginary | `check_tree` and `file_engine_gap` of the MCP server (`docs/remote-mcp-deploy.md`), with one judge |
+| Cases that hold the Python rules and the server's together | `cases.json` |
 
 ## A run
 
@@ -28,6 +30,5 @@ A number that is only in doubt does not stop a tree by itself: the judge reads t
 
 - How many minor faults refuse a tree is a proposal until the owner has judged the pilot species.
 - The trunk thickness of a plant with several stems: the measuring function leaves out stems that began as side shoots at the ground. Such a trunk is marked "not proven" and refuses nothing. The fix is R8 of the open spec `a-grown-tree-s-leaves-sit-the-way-its-species-says`.
-- Imaginary trees, and trees made through the MCP server: the second half of the spec `the-tree-check-says-when-the-engine-must-change-and-files-it`.
 
 `python3 -m unittest discover -s scripts/tree-check` tests the rules, the layout of a run and the filing, without a model, a tree or the network.

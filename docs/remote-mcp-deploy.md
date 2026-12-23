@@ -14,16 +14,18 @@ Studio tab ──POST /api/mcp/sessions, then GET …/ws──┘
 ```
 
 - `POST /mcp`: MCP Streamable HTTP, JSON responses, no `Mcp-Session-Id`.
-  Eighteen tools (below) and one MCP prompt (`report-engine-gap`, served via
-  `prompts/list` and `prompts/get`). `list_presets` without a `session_code`
-  and `draft_engine_gap_issue` answer in the Worker (the latter optionally
-  reads live `get_studio_state` when `session_code` is passed); every other
-  tool call goes to the tab named by `session_code`.
+  Twenty tools (below). `list_presets` without a `session_code` answers in the
+  Worker; every other tool call goes to the tab named by `session_code`.
 - `POST /api/mcp/sessions`: a code like `K7M4-Q2P9` (40 bits, Crockford base32)
   and a host token. Ten per address per minute (`CREATE_LIMIT`).
 - `GET /api/mcp/sessions/:code/ws`: the tab's socket. The host token rides as
   the second WebSocket subprotocol after `telperion.v1`; the object keeps only
   its SHA-256.
+- `POST /api/mcp/sessions/:code/judge` and `…/gap`: what only the Worker may do
+  for a tab, with the host token as bearer, 2 MiB at most. `judge` asks the
+  model for `check_tree`, `gap` files an issue for `file_engine_gap`. The
+  `Quota` object counts them: 10 judgements and 2 issues a day an address, 200
+  and 20 in all.
 - Limits: 64 KiB request body and tab reply, 256 KiB screenshot (dropped with a
   note), 25 s per call, session deleted by the object's alarm after 30 minutes
   without a call or connect. No KV, D1 or R2.
@@ -31,7 +33,7 @@ Studio tab ──POST /api/mcp/sessions, then GET …/ws──┘
 ## Tools
 
 The schemas are `workers/mcp/src/tools.ts`. The Worker handles
-`draft_engine_gap_issue` and sessionless `list_presets` directly; the tab runs
+sessionless `list_presets` directly; the tab runs
 the live Studio tools in `apps/studio/fit/mcp-tools.ts`, through the same Fit
 session, row table and library validation as the page's own controls.
 
@@ -41,22 +43,27 @@ session, row table and library validation as the page's own controls.
 | Fit | `select_preset(id)`, `set_tree_basics(age?, seed?)`, `apply_patch(set, note?, source?, citations?)`, `revert_to_step(step)`, `add_research(notes?, sources?, citations?, replace?)`, `remove_research(url?, citation_path?, clear_notes?)` |
 | View | `set_view(view?, camera?)`, `set_scene(wind?, sun_elevation?, sun_azimuth?, sun_color?, sky_zenith?, sky_horizon?, ground_color?)`, `capture_view(view?, camera?)` |
 | Publish | `set_tree_metadata`, `get_publish_payload`, `publish_to_library(confirm?)` |
-| Report | `draft_engine_gap_issue(target_species, missing_capability, dials_checked, boundary_attempts, why_unreachable, proposed_continuous_fix, references?, session_code?)` |
+| Check | `try_parameters(paths)`, `check_tree(kind, description?, sizes?, photographs?)`, `file_engine_gap(title, fault, rows, missing, proposal, cause, organ, seeds, acceptance, values?, same_as?, confirm?)` |
 
-- `report-engine-gap` is an MCP **prompt** (`prompts/list` / `prompts/get`),
-  not a tool; `draft_engine_gap_issue` is the callable **tool**
-  (`tools/call`). Together they encode Telperion's 5-step
-  Proof-of-Unreachability Protocol. In a clone of the repository
-  `scripts/tree-check/sorting.md` takes its place and writes a spec. The tool has zero side
-  effects: it validates that parameters were audited and concrete boundary
-  experiments were run, optionally enriches the draft with live Studio state
-  when `session_code` is provided and online, and returns standardized
-  Markdown, a 1-click pre-filled GitHub new-issue URL (safely truncated if
-  longer than ~7,500 chars), and a shell-safe `gh issue create` heredoc
-  command with `approval_required: true`. The command passes no `--label`,
-  so it files even where the repository has no `engine-gap` label (`labels`
-  in the reply is a recommendation; the `[engine-gap]` title prefix keeps
-  issues findable). It never posts an issue itself.
+- **The tree check** is the repository's (`scripts/tree-check/README.md`) for
+  a tree in Studio: the same measuring function (`species_metrics`, compiled
+  into the render module), the same `rubric.md`, and the same plain rules
+  (`workers/mcp/src/rules.ts`; `scripts/tree-check/cases.json` is run against
+  both). The three tools run longer than a call may, so they answer
+  `running` and are called again with the same input.
+- `check_tree` measures three specimens, draws them whole and one close, and
+  sends pictures, numbers and sources to one fixed model in a request of its
+  own. That model never sees the conversation that made the tree. An
+  imaginary tree is held to its description and to whether it could have
+  grown. The answer is `good`, `not_yet` or `in_doubt`, and advice only:
+  nothing stops a tree from being published. `not_judged` says why nobody
+  judged it.
+- `file_engine_gap` files only with tries the tab itself grew on the tree as it
+  stands. A parameter that should act and changes nothing is answered as a
+  `defect`. One proposed parameter is one issue; another tree with the gap is
+  a comment on it. The issue is public: the tool returns its text first and
+  files it with `confirm: true`. In a clone of the repository
+  `scripts/tree-check/gap.py` writes a spec instead.
 
 - A camera is a shot (`frame`, `front`, `side`, `back`, `top`,
   `closeup_bark`, `closeup_crown`) or `{yaw, pitch, distance, target}` in
@@ -94,8 +101,9 @@ npx wrangler login            # or CLOUDFLARE_API_TOKEN with Workers Scripts: Ed
 npx wrangler deploy -c workers/mcp/wrangler.mcp.toml
 ```
 
-`wrangler.mcp.toml` declares the `StudioSession` Durable Object (SQLite class,
-migration `v1`) and the `CREATE_LIMIT` rate-limit binding. The deploy prints
+`wrangler.mcp.toml` declares the `StudioSession` and `Quota` Durable Objects
+(SQLite classes, migrations `v1` and `v2`) and the `CREATE_LIMIT` rate-limit
+binding. The deploy prints
 the Worker's URL, `https://telperion-mcp.<account subdomain>.workers.dev`.
 Check it:
 
@@ -105,6 +113,19 @@ curl -si "$MCP" | head -1                                          # HTTP/2 405
 curl -s -X POST "$MCP" -H 'Content-Type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"ping"}'                     # {"jsonrpc":"2.0","id":1,"result":{}}
 ```
+
+### The judge and the filing
+
+Two secrets switch them on. Without them `check_tree` returns the numbers and
+says that nobody judged, and `file_engine_gap` returns the text to file by hand.
+
+```sh
+npx wrangler secret put JUDGE_KEY -c workers/mcp/wrangler.mcp.toml     # an Anthropic API key with a monthly limit of its own
+npx wrangler secret put GITHUB_TOKEN -c workers/mcp/wrangler.mcp.toml  # fine-grained: this repository, Issues: read and write, nothing else
+```
+
+`JUDGE_MODEL` names another model than `claude-opus-5-5`. The issues carry the
+name of the account the token belongs to.
 
 ### Telling Studio where the relay is
 
@@ -158,6 +179,11 @@ npx wrangler dev -c workers/mcp/wrangler.mcp.toml --port 8787   # relay on local
 npm run dev                                                      # Studio; AI Fit uses localhost:8787
 claude mcp add --transport http telperion-local http://localhost:8787/mcp
 ```
+
+`GITHUB_API` and `JUDGE_API` point the Worker at stand-ins, so a rehearsal
+files no issue and pays no model: `node workers/mcp/stand-ins.mjs` serves both
+on port 8790, and `wrangler dev` takes `--var GITHUB_API:http://localhost:8790
+--var JUDGE_API:http://localhost:8790 --var GITHUB_TOKEN:x --var JUDGE_KEY:x`.
 
 Start a live session in Studio's AI Fit tab and give the code to the agent.
 Studio derives the tab's socket URL from the relay it called, not from the

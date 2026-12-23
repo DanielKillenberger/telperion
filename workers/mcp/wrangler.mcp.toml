@@ -14,9 +14,26 @@ workers_dev = true
 name = "SESSIONS"
 class_name = "StudioSession"
 
+[[durable_objects.bindings]]
+name = "QUOTAS"
+class_name = "Quota"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["StudioSession"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Quota"]
+
+# The judge reads the tree check's rubric as text.
+[[rules]]
+type = "Text"
+globs = ["**/*.md"]
+
+# Secrets, set with `npx wrangler secret put <name> -c workers/mcp/wrangler.mcp.toml`:
+# JUDGE_KEY, the model account check_tree's judge runs on, and GITHUB_TOKEN,
+# which files engine gaps. Without them the tools say so and do the rest.
 
 # Ten new sessions per address per minute.
 [[ratelimits]]

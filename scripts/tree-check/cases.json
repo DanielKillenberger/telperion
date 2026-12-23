@@ -1,0 +1,67 @@
+{
+ "points": [
+  {"row": {"bounds": [0, 1], "count": false, "drawn": false, "dormant": null}, "values": [0, 0.25, 0.75, 1]},
+  {"row": {"bounds": [-1, 1], "count": false, "drawn": false, "dormant": null}, "values": [-1, -0.5, 0.5, 1]},
+  {"row": {"bounds": [1, 3], "count": true, "drawn": false, "dormant": null}, "values": [1, 2, 3]},
+  {"row": {"bounds": [0, 32], "count": true, "drawn": false, "dormant": null}, "values": [0, 8, 24, 32]},
+  {"row": {"bounds": [0.25, 4000], "count": false, "drawn": false, "dormant": null}, "values": [0.25, 2.8117066259517456, 355.65588200778456, 4000]},
+  {"row": {"bounds": [0, null], "count": false, "drawn": false, "dormant": null}, "values": []},
+  {"row": {"bounds": [1, 10000], "count": false, "drawn": false, "dormant": null}, "values": [1, 10.0, 1000.0, 10000]}
+ ],
+ "proven": [
+  {"note": "acts by degree", "row": {"bounds": [0, 1], "count": false, "drawn": false, "dormant": null}, "entry": {}, "start": "a", "tried": [[0, "a"], [0.25, "b"], [0.75, "c"], [1, "d"]], "defect": null, "missing": []},
+  {"note": "nothing was tried", "row": {"bounds": [0, 1], "count": false, "drawn": false, "dormant": null}, "entry": {}, "start": "a", "tried": [], "defect": null, "missing": ["/a/b: no try that grew"]},
+  {"note": "every try was refused", "row": {"bounds": [0, 1], "count": false, "drawn": false, "dormant": null}, "entry": {}, "start": "a", "tried": [[0, null], [1, null]], "defect": null, "missing": ["/a/b: no try that grew"]},
+  {"note": "an end is missing", "row": {"bounds": [0, 1], "count": false, "drawn": false, "dormant": null}, "entry": {}, "start": "a", "tried": [[0, "a"], [0.25, "b"], [0.75, "c"]], "defect": null, "missing": ["/a/b: no try at 1"]},
+  {"note": "only the ends", "row": {"bounds": [0, 1], "count": false, "drawn": false, "dormant": null}, "entry": {}, "start": "a", "tried": [[0, "a"], [1, "d"]], "defect": null, "missing": ["/a/b: fewer than two tries between its ends"]},
+  {"note": "a refused end counts as tried", "row": {"bounds": [0, 1], "count": false, "drawn": false, "dormant": null}, "entry": {}, "start": "a", "tried": [[0, "a"], [0.25, "b"], [0.75, "c"], [1, null]], "defect": null, "missing": []},
+  {"note": "does nothing and is never asleep", "row": {"bounds": [0, 1], "count": false, "drawn": false, "dormant": null}, "entry": {}, "start": "a", "tried": [[0, "a"], [0.25, "a"], [0.75, "a"], [1, "a"]], "defect": "/a/b changes nothing between its bounds, though a stage is said to read it", "missing": []},
+  {"note": "does nothing and may be asleep", "row": {"bounds": [0, 1], "count": false, "drawn": false, "dormant": "a crown of fronds"}, "entry": {}, "start": "a", "tried": [[0, "a"], [0.25, "a"], [0.75, "a"], [1, "a"]], "defect": null, "missing": ["/a/b: changes nothing and may be asleep (a crown of fronds); wake it, or say in `awake` why it is not"]},
+  {"note": "does nothing though awake", "row": {"bounds": [0, 1], "count": false, "drawn": false, "dormant": "a crown of fronds"}, "entry": {"awake": "it has no fronds"}, "start": "a", "tried": [[0, "a"], [0.25, "a"], [0.75, "a"], [1, "a"]], "defect": "/a/b changes nothing between its bounds, though a stage is said to read it", "missing": []},
+  {"note": "the drawing reads it, nobody looked", "row": {"bounds": [0, 1], "count": false, "drawn": true, "dormant": null}, "entry": {}, "start": "a", "tried": [[0, "a"], [0.25, "a"], [0.75, "a"], [1, "a"]], "defect": null, "missing": ["/a/b: the shape stays; say in `seen` what changed in the pictures, or report it as a defect"]},
+  {"note": "the drawing reads it, somebody looked", "row": {"bounds": [0, 1], "count": false, "drawn": true, "dormant": null}, "entry": {"seen": "the bark gets lighter"}, "start": "a", "tried": [[0, "a"], [0.25, "a"], [0.75, "a"], [1, "a"]], "defect": null, "missing": []},
+  {"note": "stops acting half way", "row": {"bounds": [0, 1], "count": false, "drawn": false, "dormant": null}, "entry": {}, "start": "a", "tried": [[0, "a"], [0.25, "b"], [0.75, "b"], [1, "b"]], "defect": null, "missing": ["/a/b: two of its values give the same tree; say in `flat` why that is right, or report it as a defect"]},
+  {"note": "stops acting half way, said why", "row": {"bounds": [0, 1], "count": false, "drawn": false, "dormant": null}, "entry": {"flat": "the light is used up"}, "start": "a", "tried": [[0, "a"], [0.25, "b"], [0.75, "b"], [1, "b"]], "defect": null, "missing": []},
+  {"note": "counts of three have one value between", "row": {"bounds": [1, 3], "count": true, "drawn": false, "dormant": null}, "entry": {}, "start": "a", "tried": [[1, "a"], [2, "b"], [3, "c"]], "defect": null, "missing": []},
+  {"note": "both ends missing", "row": {"bounds": [-1, 1], "count": false, "drawn": false, "dormant": null}, "entry": {}, "start": "a", "tried": [[-0.5, "b"], [0.5, "c"]], "defect": null, "missing": ["/a/b: no try at -1", "/a/b: no try at 1"]}
+ ],
+ "proposal": [
+  {"note": "whole", "proposal": {"row": "/canopy/petioleTwist", "meaning": "How far a stalk twists.", "unit": "rad", "low": 0, "high": 3}, "tree": "Oak (900), 50 years", "rows": ["/canopy/lift"], "missing": []},
+  {"note": "no unit", "proposal": {"row": "/canopy/petioleTwist", "meaning": "How far a stalk twists.", "unit": "", "low": 0, "high": 3}, "tree": "Oak (900), 50 years", "rows": ["/canopy/lift"], "missing": ["proposal: unit is missing"]},
+  {"note": "a row that exists", "proposal": {"row": "/canopy/lift", "meaning": "How far a stalk twists.", "unit": "rad", "low": 0, "high": 3}, "tree": "Oak (900), 50 years", "rows": ["/canopy/lift"], "missing": ["proposal: /canopy/lift is not a new row"]},
+  {"note": "not a path", "proposal": {"row": "petiole twist", "meaning": "How far a stalk twists.", "unit": "rad", "low": 0, "high": 3}, "tree": "Oak (900), 50 years", "rows": ["/canopy/lift"], "missing": ["proposal: petiole twist is not a new row"]},
+  {"note": "zero is outside", "proposal": {"row": "/canopy/petioleTwist", "meaning": "How far a stalk twists.", "unit": "rad", "low": 1, "high": 3}, "tree": "Oak (900), 50 years", "rows": ["/canopy/lift"], "missing": ["proposal: a continuous range from `low` to `high` that holds 0, where the tree is as today"]},
+  {"note": "a switch of two words", "proposal": {"row": "/canopy/petioleTwist", "meaning": "How far a stalk twists.", "unit": "rad", "low": null, "high": 3}, "tree": "Oak (900), 50 years", "rows": ["/canopy/lift"], "missing": ["proposal: a continuous range from `low` to `high` that holds 0, where the tree is as today"]},
+  {"note": "names the species", "proposal": {"row": "/canopy/petioleTwist", "meaning": "How far an Oak twists.", "unit": "rad", "low": 0, "high": 3}, "tree": "Oak (900), 50 years", "rows": ["/canopy/lift"], "missing": ["proposal: it names the species"]}
+ ],
+ "beyond": [
+  {"args": ["S", "height", 30, "m", [5, 20, 20, 2], 1.25, 0.5, true], "found": [["S", "major", "height 30 m, no source above 20 m"]]},
+  {"args": ["S", "height", 30, "m", [5, 20, 20, 1], 1.25, 0.5, true], "found": [["S", "unsure", "height 30 m, no source above 20 m"]]},
+  {"args": ["S", "height", 60, "m", [5, 20, 20, 1], 1.25, 0.5, true], "found": [["S", "major", "height 60 m, no source above 20 m"]]},
+  {"args": ["S", "height", 24, "m", [5, 20, 35, 2], 1.25, 0.5, true], "found": [["S", "unsure", "height 24 m, usually up to 20 m"]]},
+  {"args": ["S", "height", 2, "m", [5, 20, 20, 1], 1.25, 0.5, true], "found": [["S", "unsure", "height 2 m, sources give 5 m and more"]]},
+  {"args": ["S", "height", 1, "m", [5, 20, 20, 1], 1.25, 0.5, true], "found": [["S", "major", "height 1 m, sources give 5 m and more"]]},
+  {"args": ["S", "height", 1, "m", [5, 20, 20, 1], 1.25, 0.5, false], "found": []},
+  {"args": ["Z", "leaf", 0.2, "cm", [0.05, 0.1, 0.1, 1], 1.5, 0.5, true], "found": [["Z", "unsure", "leaf 20 cm, no source above 10 cm"]]},
+  {"args": ["S", "height", 12, "m", [null, null, null, 0], 1.25, 0.5, true], "found": []},
+  {"args": ["S", "height", 0, "m", [5, 20, 20, 1], 1.25, 0.5, true], "found": []}
+ ],
+ "specimens": [
+  {"seeds": [{"height_m": 10, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 11, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 12, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}], "found": []},
+  {"seeds": [{"height_m": 10, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 10, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 12, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}], "found": [["V", "fatal", "two seeds grow one and the same tree"]]},
+  {"seeds": [{"height_m": 10, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 11, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 30, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}], "found": [["V", "major", "one seed is far from the others: height_m 10.0, 11.0, 30.0"]]},
+  {"seeds": [{"height_m": 10, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 11, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": null, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}], "found": [["V", "unsure", "the measuring tool refuses this tree"], ["V", "major", "one seed is far from the others: height_m 10.0, 11.0, 0.0"]]},
+  {"seeds": [{"height_m": 10, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 11, "crown_width_m": 4.5, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 12, "crown_width_m": 1, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}], "found": [["V", "major", "one seed is far from the others: crown_width_m 4.0, 4.5, 1.0"]]}
+ ],
+ "coded": [
+  {"found": [], "own": "PASS", "verdict": "PASS"},
+  {"found": [["T", "major", "x"]], "own": "PASS", "verdict": "REFUSE"},
+  {"found": [["T", "fatal", "x"]], "own": "DOUBT", "verdict": "REFUSE"},
+  {"found": [["T", "minor", "x"]], "own": "PASS", "verdict": "PASS"},
+  {"found": [["T", "unsure", "x"]], "own": "PASS", "verdict": "DOUBT"},
+  {"found": [["X", "later", "x"]], "own": "PASS", "verdict": "PASS"},
+  {"found": [], "own": "DOUBT", "verdict": "DOUBT"},
+  {"found": [], "own": "REFUSE", "verdict": "REFUSE"},
+  {"found": [["T", "minor", "x"], ["B", "minor", "x"], ["L", "minor", "x"]], "own": "REFUSE", "verdict": "REFUSE"}
+ ]
+}

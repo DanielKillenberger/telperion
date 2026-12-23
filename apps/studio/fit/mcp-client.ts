@@ -42,6 +42,16 @@ export async function startSession(mcp: string, signal?: AbortSignal): Promise<C
   return { ...body, wsUrl: socket.href } as Created;
 }
 
+/** Asks the relay for what only it may do for this tab, with the token no AI client sees. */
+export async function ask(mcp: string, { sessionCode, hostToken }: Created, what: "judge" | "gap", body: object): Promise<object> {
+  const response = await fetch(new URL(`/api/mcp/sessions/${sessionCode}/${what}`, mcp), {
+    method: "POST", credentials: "omit", headers: { "Content-Type": "application/json", Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(body),
+  });
+  const reply = await response.json().catch(() => ({}));
+  if (!response.ok) throw Error(reply.error ?? `The relay refused (${response.status})`);
+  return reply;
+}
+
 export function prompt(code: string, url: string, notes: string) {
   return [
     `Connect to Telperion Tree Studio using the MCP server at ${url}.`,
