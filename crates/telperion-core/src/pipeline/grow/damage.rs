@@ -57,6 +57,15 @@ fn attach(parent: &Segment, child: &Segment) -> f64 {
     (along / dot(axis, axis).max(f64::MIN_POSITIVE)).clamp(0.0, 1.0)
 }
 
+/// Takes from `reserve` the share that left with the sapwood, `before` the
+/// cut. What it took.
+pub(super) fn drain(arena: &Arena, before: f64, reserve: &mut f64) -> f64 {
+    let lost = *reserve * (1.0 - sapwood(arena) / before.max(f64::MIN_POSITIVE));
+    let lost = lost.clamp(0.0, *reserve);
+    *reserve -= lost;
+    lost
+}
+
 /// True where segment `i` goes with the wood it stands on, which keeps the
 /// share `keep` of its length.
 fn carried(segs: &[Segment], keep: &[f64], i: usize) -> bool {
@@ -304,9 +313,7 @@ pub(super) fn sever(
     ended.ends.extend(ends.iter().map(|&i| arena.segs[i].key));
     wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));
     hand_on(&mut arena.segs, &ends, &mut ended.heirs);
-    let lost = *reserve * (1.0 - sapwood(arena) / sapwood_before.max(f64::MIN_POSITIVE));
-    out.removed_reserve = lost.clamp(0.0, *reserve);
-    *reserve -= out.removed_reserve;
+    out.removed_reserve = drain(arena, sapwood_before, reserve);
     Ok(Some(out))
 }
 

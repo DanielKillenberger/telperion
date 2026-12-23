@@ -4,7 +4,7 @@
 //! is not kept, since the limbs move with the seasons and with growth.
 use super::arena::{mark_main_stem, Arena, Cohort, Segment};
 use super::convert::LimbWood;
-use super::damage::{carbon, sapwood, thin, wound, CutOutcome, SLIVER_M};
+use super::damage::{carbon, drain, sapwood, thin, wound, CutOutcome, SLIVER_M};
 use super::foliage_pack::CarriedBearer;
 use super::light::LightField;
 use super::rng::V3;
@@ -195,9 +195,6 @@ pub(super) fn trim(
     reserve: &mut f64,
     traits: &Traits,
 ) -> Result<Option<CutOutcome>> {
-    if traits.cauline_frac <= 0.0 {
-        return Ok(None);
-    }
     let near = within_reach(arena, &limbs, region, traits);
     let mut tree = limbs.tree;
     let bare = tree.nodes.len();
@@ -284,8 +281,6 @@ pub(super) fn trim(
     });
     arena.twig_ends.dedup_by_key(|e| (e.seg, e.run));
     wound(&mut arena.segs, wounds);
-    let lost = *reserve * (1.0 - sapwood(arena) / sapwood_before.max(f64::MIN_POSITIVE));
-    out.removed_reserve = lost.clamp(0.0, *reserve);
-    *reserve -= out.removed_reserve;
+    out.removed_reserve = drain(arena, sapwood_before, reserve);
     Ok(Some(out))
 }
