@@ -1,9 +1,12 @@
 # What is left after the second pull request (24 Dec 2026)
 
-- The film's forest misses its bar: 59 to 61 % of pictures within 33.3 ms, not 99 %. Two things would close most of it,
-  and neither is the plugin's:
-  1. Shoot steps of 32 and 128 triangles in the core, between 6, 64 and 480 (Norway spruce) or 256 (Scots pine).
+- The film's forest misses its bar: 52 to 59 % of pictures within 33.3 ms, not 99 %. Three things would close it:
+  1. Shoot steps of 32 and 128 triangles in the core, between 6, 64 and 480 (Norway spruce) or 256 (Scots pine). They
+     are next, on a branch above `a-leaf-is-drawn-at-the-length-its-species-gives-it`.
   2. Lumen's probes 24 pixels apart in the film (92 % within 33.3 ms). The owner decides that from a still.
+  3. The sun's own light pass, 4.4 ms or almost nothing for the same picture. Its cause is unknown.
 - With those shoot steps, let the plugin choose the film's distant spruces instead of pinning them.
-- The first picture after the film's cut takes 66 to 78 ms.
+- The first picture after the film's cut takes 64 to 78 ms.
+- A hard white band runs down the sun side of near trunks in the film (cherry and birch, f960 to f977). It was there
+  before this change; its cause is being looked for.
 - `RESULT.md` here and in the film spec's folder have the numbers.

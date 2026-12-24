@@ -65,17 +65,18 @@ names, unless `HoldCoarseLevelsBack` has moved it. The second pull request fixes
 
 ## The whole moving take after the second pull request (R2)
 
-All 990 pictures at native 1080p, none written to disk, card otherwise idle, machine load 4 to 6.
+All 990 pictures at native 1080p, none written to disk, machine load 1 to 5, on 24 Dec. No other program worked on
+the card, but others held 1 GB of its memory.
 
 | State | Median | 95 % under | 99 % under | Longest | Within 33.3 ms |
 |---|---|---|---|---|---|
-| As the film is set today | 40.9 ms | 43.0 ms | 47.1 ms | 128 ms | 11.4 % |
-| Instance occlusion culling on, run 1 | 32.7 ms | 36.8 ms | 38.7 ms | 68 ms | 58.9 % |
-| the same, run 2 | 32.5 ms | 36.3 ms | 38.0 ms | 78 ms | 60.1 % |
-| the same and Lumen's probes 24 pixels apart | 30.7 ms | 34.2 ms | 36.3 ms | 66 ms | 92.0 % |
+| As the film is set today | 41.0 ms | 42.8 ms | 43.5 ms | 71 ms | 11.3 % |
+| Instance occlusion culling on, run 1 | 33.2 ms | 36.6 ms | 38.3 ms | 78 ms | 51.8 % |
+| the same, run 2 | 32.8 ms | 36.4 ms | 38.3 ms | 71 ms | 59.0 % |
+| the same and Lumen's probes 24 pixels apart | 30.7 ms | 34.0 ms | 35.0 ms | 64 ms | 92.1 % |
 
-The first row was measured before the last two changes (year swaps and opening leaves); they concern single
-pictures. R2 asks for 99 % within 33.3 ms and nothing over 50 ms. **It is missed.** What is left:
+R2 asks for 99 % within 33.3 ms and nothing over 50 ms. **It is missed.** One picture, f946, is over 50 ms in every
+run. What is left:
 
 - **Distant spruce shoots, 4 to 5 ms** at f720 and f965. The film draws 368,000 of them with 64 triangles. With
   the only smaller step the core has, 6 triangles, f720 takes 29.5 ms in place of 33.8 and f965 31.8 in place of
@@ -85,8 +86,11 @@ pictures. R2 asks for 99 % within 33.3 ms and nothing over 50 ms. **It is missed
   `lumen-16-and-24.jpg` shows f352, f712 and f977 with 16 above and 24 below. Over 25 pictures at each place the
   brightness differs by less than 0.2 % and nothing flickers more.
 - **Near spruces at f600, 6.5 ms**, where the lens passes them. Nothing lies between their 480 and 64 triangles.
-- **One picture at f946, 66 to 78 ms**, the first after the film's cut, when 70,000 cherry flowers enter the scene.
+- **One picture at f946, 64 to 78 ms**, the first after the film's cut, when 70,000 cherry flowers enter the scene.
   Alone, without the 900 pictures before it, it took 50 to 63 ms.
+- **The sun's light, 4 ms, cause unknown.** At f965 the one full-screen pass that lights the picture by the sun
+  (`RenderLight`) takes either 4.4 ms or almost nothing, whole runs through, with the same things drawn. The plugin
+  before this change does the same. If the fast state could be held, every slow run would gain it.
 
 Fog cells of 16 pixels, half-size reflections and no short-range occlusion save less than 0.6 ms each.
 `r.VelocityOutputPass=1` makes it slower.
@@ -100,14 +104,14 @@ pictures 374,452 tiles of 12 by 12 pixels jump by more than 8 of 255, against 37
 
 ## Twigs and needles in the film
 
-Held pictures in turns, two runs each, loads 2 to 6:
+Held pictures in turns, two runs each, loads 3 to 8:
 
 | | f340 | f965 | Process | Card |
 |---|---|---|---|---|
-| Before | 39.0 to 39.7 ms | 39.5 to 39.9 ms | 6.35 GB | 7.8 GB |
-| After | 40.9 to 41.4 ms | 41.5 to 42.4 ms | 7.15 GB | 8.7 GB |
+| Before | 39.2 to 39.7 ms | 39.7 to 40.1 ms | 6.3 GB | 7.9 GB |
+| After | 41.0 to 41.3 ms | 42.2 ms, 46.3 in the slow state of the sun's pass | 7.1 GB | 8.9 GB |
 
-That is about 2 ms: 4.6 % at f340 and 5.7 % at f965. The twig spec allows 5 %, so f965 is over it.
+That is about 2 ms: 4 % at f340 and 6 % at f965. The twig spec allows 5 %, so f965 is over it.
 
 ## Single slow pictures
 

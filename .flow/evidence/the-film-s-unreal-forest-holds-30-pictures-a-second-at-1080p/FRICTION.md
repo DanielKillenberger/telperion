@@ -127,3 +127,11 @@ about 90 minutes in one night.
 
 What would remove it: a count of the card's own milliseconds beside the frame time in `--distances`, which the
 processor's load does not move. Then one pair is enough.
+
+## 2026-12-24 05:40, a run killed by a cap I had set too low
+
+To get a turn sooner I asked for 10 GB for the film's timings in place of 12. The run was killed at its start and went
+to the end of the queue. It cost 15 minutes.
+
+What would remove it: done, `hold.sh` asks for 12 GB and puts several short runs under one turn, still below the
+queue's 10 minutes. Queued one by one, each run of 1 to 3 minutes had waited 10 to 30.
