@@ -48,7 +48,7 @@ For the session that conducts: give it this section, the species' name and, wher
    - *Not known yet*: the maker makes the one try that settles it, and the sorter looks again.
    - *Engine gap*: `gap.py file`, or the name of the spec that has it. *Defect*: a bug report with its picture. *Not a fault*: the photograph that contradicts the judge.
 4. **Repair.** The maker keeps or drops a change by the photograph and, where the target has a number, by that number. A repair that makes another fault worse at every value tried is a gap, with both tries as its proof (`against` in `sorting.md`).
-5. **Guard.** GUARD_TEXT
+5. **Guard.** After the round, `closer.py` lays the version before it and the version after it beside the photograph, three trees against three at the same seeds and cameras, and two judges say which is closer, without knowing which is which. Only when both find the older one closer does the change go back. One objection, or `equal`, is written down and sends nothing back. This guards against getting worse; it is no proof of getting better. Tested on trees spoiled on purpose: both objected to 5 of 5, and to 0 of 5 where only the seeds had changed (`.flow/evidence/qa-brings-a-species-as-close-as-its-parameters-reach/GUARD-TEST.md`).
 6. **Again from 2**, with new seeds and new judges, three rounds at most (a proposal). Then the species is at reach, or not finished with its open faults named.
 
 Each species ends in one line: at reach, or not finished (what is open), and its gaps. A gap does not hold a species back by itself; one without which the tree reads as another plant is marked for the owner. The owner sees before and after, three trees each, with the gaps in a line or two, and decides what is published.

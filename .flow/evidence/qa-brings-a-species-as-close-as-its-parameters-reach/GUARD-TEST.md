@@ -36,3 +36,26 @@ The conducting session looked at all ten rows of three before any judge did, and
 One try. If it fails, the comparison is deleted and the rest is built without it. In an unchanged pair "before" is only a name, so a joint choice of the other three is written down as well; it does not count.
 
 **What it cannot show.** The spoiling is coarse. A guard that passes catches a repair that plainly wrecks a tree. Whether it catches one that makes it a little worse is not tested.
+
+## Result
+
+**The guard passes: both judges object to 5 of the 5 spoiled versions and to none of the 5 unchanged pairs. It is used.**
+
+The protocol was pushed as `9458443b0` before the first judgement. Two things changed after that and before any judge started: long captions now shrink to fit their box, and the run's folder was renamed, because its old name, `guard`, stood in every path the judges would have read. All four answers came on the first try with every mark copied (54 pictures each judge), and the session logs show each judge opening only its own prompt and items.
+
+| Species | Pair | Astra | Opus | Outcome |
+|---|---|---|---|---|
+| Teak | spoiled | before | before | goes back |
+| Umbrella thorn acacia | spoiled | before | before | goes back |
+| Small-leaved lime | spoiled | before | before | goes back |
+| Pará rubber tree | spoiled | before | before | goes back |
+| Crape myrtle | spoiled | before | before | goes back |
+| Ghost gum | unchanged | equal | equal | stays |
+| American witch hazel | unchanged | equal | equal | stays |
+| Chinese windmill palm | unchanged | equal | equal | stays |
+| Red frangipani | unchanged | after | equal | stays |
+| Common hawthorn | unchanged | before | equal | stays |
+
+Each judge named the thing that was spoiled as its reason, all ten times. Astra alone chose a side in two of the five unchanged pairs, by the chance shape of the specimens; so one judge alone would have sent an unchanged tree back, and the rule that both must object is needed.
+
+It shows that the two notice a tree that was plainly spoiled. It does not show that they notice a slight loss, and the first test ([COMPARISON-TEST.md](COMPARISON-TEST.md)) says they do not recognise what the owner finds better. So the guard protects against getting worse and proves nothing about getting better.
