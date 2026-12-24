@@ -333,7 +333,7 @@ describe('the gate reruns only what a change can affect', () => {
     const rest = half({});
     expect(rest.status).toBe(2);
     expect(rest.ran).toEqual(REST);
-    expect(rest.stderr).toMatch(/did not run: rust-render-1-of-12, .*rust-render-12-of-12, rust-tune-pictures/);
+    expect(rest.stderr).toMatch(/did not run: rust-render-1-of-12, .*rust-render-12-of-12, rust-render-timing, rust-tune-pictures/);
     expect(rest.stdout).not.toContain('gate: green');
     const device = half({}, '--device');
     expect(device.status, device.stderr).toBe(0);
