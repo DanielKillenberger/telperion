@@ -62,13 +62,18 @@ pub fn hero(bounds: Bounds) -> Camera {
     hero_pose(bounds, aspect(), GROUND_REACH)
 }
 
+/// Where a photograph's camera stands before the tree within `bounds`.
+pub fn shot(bounds: Bounds, shot: &Shot) -> Camera {
+    shot_pose(bounds, aspect(), GROUND_REACH, shot)
+}
+
 fn aspect() -> f64 {
     f64::from(TILE.0) / f64::from(TILE.1)
 }
 
 /// The bark at breast height from two metres, and the upper crown filling
 /// the frame twice over: the two close shots of the whole tree.
-fn shot(view: &str, bounds: Bounds) -> Option<Shot> {
+fn close(view: &str, bounds: Bounds) -> Option<Shot> {
     let height = (bounds.max.y - bounds.min.y).max(f64::MIN_POSITIVE);
     match view {
         "bark" => Some(Shot {
@@ -121,10 +126,10 @@ impl Stage {
     pub fn view(&mut self, tree: &TreeMesh, family: &Family, view: &str) -> Result<Still, Refusal> {
         let shown = View::from_id(view).unwrap_or(View::Whole);
         let bounds = self.show(tree, family, shown)?;
-        let shot = shot(view, bounds);
+        let shot = close(view, bounds);
         self.renderer.set_figure(shot.is_none());
         let camera = match &shot {
-            Some(shot) => shot_pose(bounds, aspect(), GROUND_REACH, shot),
+            Some(close) => self::shot(bounds, close),
             None => hero(bounds),
         };
         let still = self.still(&camera);

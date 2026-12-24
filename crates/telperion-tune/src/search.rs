@@ -7,18 +7,19 @@ use std::path::Path;
 
 use serde_json::{json, Map, Value};
 use telperion_core::{catalogue::Entry, Family};
+use telperion_render::Shot;
 
 use crate::args::Args;
 use crate::explore::{each, head, range, reach};
 use crate::iterate::{self, device, references, save};
 use crate::measure::{self, species_search};
-use crate::pictures::{self, Looks};
+use crate::pictures::{self, Look, Looks};
 use crate::reply::{refuse, Done, Refusal, Stop};
 use crate::rows::{self, Change};
 use crate::session::{self, Session};
 use crate::sheet;
 use crate::stage;
-use species_search::{Search, Span};
+use species_search::{nearest, Search, Span};
 
 /// The most candidates a sheet carries, and how many it does unasked.
 const MOST: u64 = 8;
@@ -93,21 +94,34 @@ fn short(v: &Value) -> Value {
     }
 }
 
+/// The targets a tree leaves that today's meets.
+fn lost(metrics: &Value, today: &Value) -> Vec<String> {
+    let inside = |m: &Value, name: &str| m["targets"][name]["status"] == "inside";
+    let names = today["targets"].as_object().into_iter().flatten();
+    (names.map(|(name, _)| name.clone()))
+        .filter(|name| inside(today, name) && !inside(metrics, name))
+        .collect()
+}
+
 /// Every target metric of a tree beside its range, one outside marked, and
 /// the targets it leaves that today's tree meets.
 fn beside(metrics: &Value, today: &Value) -> Value {
-    let (mut told, mut left) = (Map::new(), Vec::new());
+    let mut told = Map::new();
     for (name, target) in metrics["targets"].as_object().into_iter().flatten() {
         let value = short(&target["value"]);
         let status = target["status"].as_str().unwrap_or_default();
-        let inside = status == "inside";
         let text = format!("{value} {status}");
-        told.insert(name.clone(), if inside { value } else { json!(text) });
-        if !inside && today["targets"][name]["status"] == "inside" {
-            left.push(name.clone());
-        }
+        told.insert(
+            name.clone(),
+            if status == "inside" {
+                value
+            } else {
+                json!(text)
+            },
+        );
     }
     let mut out = json!({"targets": told});
+    let left = lost(metrics, today);
     if !left.is_empty() {
         out["leaves"] = json!(left);
     }
@@ -125,6 +139,7 @@ fn never(tries: &[Value], s: &Session) -> Vec<String> {
 pub fn search(root: &Path, args: &Args) -> Done {
     args.only(&[
         "--row",
+        "--shot",
         "--view",
         "--photo",
         "--fault",
@@ -143,6 +158,11 @@ pub fn search(root: &Path, args: &Args) -> Done {
                 .into(),
         );
     }
+    let shot = args.value("--shot").map(Shot::parse).transpose();
+    let look = Look {
+        view: view.to_string(),
+        shot: shot.map_err(|why| Refusal::new("bad-shot", why.to_string()))?,
+    };
     let aim = args.has("--aim");
     if aim && s.brief.targets.is_empty() {
         return Err(refuse(
@@ -194,15 +214,21 @@ pub fn search(root: &Path, args: &Args) -> Done {
     };
     let first = pictures::seeded(&family, lead);
     let mut looks = match &mut stage {
-        Some(stage) => Some(Looks::new(stage, view, &first)?),
+        Some(stage) => Some(Looks::new(stage, &look, &first)?),
         None => None,
     };
-    let best = aim.then_some(show as usize * POOL);
+    // Unless targets decide, a tree that loses none it meets today goes first.
+    let grew = (0..count).filter(|i| misses[*i].is_some());
+    let (keeps, loses) = grew.partition(|i| lost(&tries[*i], &today).is_empty());
+    let pools = match aim {
+        true => vec![nearest(&misses, show as usize * POOL)],
+        false => vec![keeps, loses],
+    };
     let shape = |t: &Value| -> Vec<Value> {
         let seeds = t["seeds"].as_object().into_iter().flatten();
         seeds.map(|(_, m)| m["geometry"].clone()).collect()
     };
-    let (mut chosen, alike) = plan.choose(&misses, best, show as usize, |i, taken| {
+    let (mut chosen, alike) = plan.choose(&pools, aim, show as usize, |i, taken| {
         match (&mut looks, &mut stage) {
             (Some(looks), Some(stage)) => looks.alike(stage, i, &tree(i)?, taken),
             // With no picture, two trees of one shape are one tree.
@@ -238,7 +264,7 @@ pub fn search(root: &Path, args: &Args) -> Done {
         for (at, &i) in chosen.iter().enumerate() {
             trees.push(((at + 1).to_string(), tree(i)?));
         }
-        let image = pictures::candidates(stage, photo.as_ref(), &trees, view)?;
+        let image = pictures::candidates(stage, photo.as_ref(), &trees, &look)?;
         reply["sheet"] = json!(save(&image, &dir.join("sheet.png"))?);
     }
     for (try_, point) in tries.iter_mut().zip(&points) {

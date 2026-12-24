@@ -113,49 +113,53 @@ impl Search {
     }
 
     /// Up to `count` tries that differ, and how many were passed over because
-    /// they look like today's tree or one already chosen. `misses` has each
-    /// try's distance from the targets, none where the build was refused.
-    /// With `best`, only that many tries nearest the targets are in question
-    /// and the nearest comes first; without, every tree that grew is.
-    /// `alike` is asked about one try and those already chosen.
+    /// they look like today's tree or one already chosen. A pool is used up
+    /// before the next is opened; in each, the try farthest from today and
+    /// from those chosen goes first. With `lead`, the very first is the head
+    /// of the first pool. `alike` is asked about one try and those chosen.
     pub fn choose<E>(
         &self,
-        misses: &[Option<f64>],
-        best: Option<usize>,
+        pools: &[Vec<usize>],
+        lead: bool,
         count: usize,
         mut alike: impl FnMut(usize, &[usize]) -> Result<bool, E>,
     ) -> Result<(Vec<usize>, usize), E> {
-        let mut left: Vec<(usize, f64)> = (misses.iter().enumerate())
-            .filter_map(|(n, miss)| Some((n, (*miss)?)))
-            .collect();
-        if let Some(best) = best {
-            left.sort_by(|a, b| a.1.total_cmp(&b.1));
-            left.truncate(best);
-        }
         let mut taken = vec![self.spans.iter().map(|s| s.today).collect::<Vec<_>>()];
         let (mut chosen, mut same) = (Vec::new(), 0);
-        while chosen.len() < count && !left.is_empty() {
-            let far = |&(n, _): &(usize, f64)| {
-                let at = self.point(n);
-                let gaps = taken.iter().map(|t| self.apart(&at, t));
-                gaps.fold(f64::INFINITY, f64::min)
-            };
-            let next = match best.is_some() && chosen.is_empty() {
-                true => 0,
-                // The first of equals, so the order of the tries decides.
-                false => (0..left.len())
-                    .rev()
-                    .max_by(|a, b| far(&left[*a]).total_cmp(&far(&left[*b])))
-                    .unwrap(),
-            };
-            let (n, _) = left.remove(next);
-            if alike(n, &chosen)? {
-                same += 1;
-                continue;
+        for pool in pools {
+            let mut left = pool.clone();
+            while chosen.len() < count && !left.is_empty() {
+                let far = |n: usize| {
+                    let at = self.point(n);
+                    let gaps = taken.iter().map(|t| self.apart(&at, t));
+                    gaps.fold(f64::INFINITY, f64::min)
+                };
+                // The first of equals, so the order of the pool decides.
+                let mut next = 0;
+                for at in 1..left.len() {
+                    if far(left[at]) > far(left[next]) && !(lead && chosen.is_empty()) {
+                        next = at;
+                    }
+                }
+                let n = left.remove(next);
+                if alike(n, &chosen)? {
+                    same += 1;
+                    continue;
+                }
+                taken.push(self.point(n));
+                chosen.push(n);
             }
-            taken.push(self.point(n));
-            chosen.push(n);
         }
         Ok((chosen, same))
     }
+}
+
+/// The `count` tries that miss their targets least, the nearest first;
+/// `misses` has none where a build was refused.
+pub fn nearest(misses: &[Option<f64>], count: usize) -> Vec<usize> {
+    let mut grown: Vec<(f64, usize)> = (misses.iter().enumerate())
+        .filter_map(|(n, miss)| Some(((*miss)?, n)))
+        .collect();
+    grown.sort_by(|a, b| a.0.total_cmp(&b.0));
+    grown.into_iter().take(count).map(|(_, n)| n).collect()
 }

@@ -33,6 +33,10 @@ fn brief() -> Value {
                 "description": "PNG images beside the brief, shown first on every contact sheet."},
             "sourced": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1},
                 "description": "Row path to its citation: the /traits/wood rows a patch may move."},
+            "seen": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1},
+                "description": "Target metric to the photograph or source its range was read from."},
+            "faults": {"type": "array", "items": {"type": "string"},
+                "description": "What is still wrong, in words, one sentence each."},
         },
     })
 }

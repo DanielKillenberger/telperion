@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
-use telperion_core::{mesh::TreeMesh, Family};
-use telperion_render::{Camera, View};
+use telperion_core::{mesh::TreeMesh, surface::Bounds, Family};
+use telperion_render::{Camera, Shot, View};
 
 use crate::reply::{Refusal, Stop};
 use crate::sheet::{Image, Sheet};
@@ -42,17 +42,13 @@ fn grown(trees: &[(String, Family)]) -> Result<Vec<TreeMesh>, Refusal> {
 /// Each tree drawn whole from one camera, the hero pose of the box round
 /// all of them.
 pub fn lineup(stage: &mut Stage, trees: &[(String, Family)]) -> Result<Vec<Tile>, Refusal> {
-    beside(stage, trees, View::Whole)
-}
-
-fn beside(stage: &mut Stage, trees: &[(String, Family)], view: View) -> Result<Vec<Tile>, Refusal> {
     let meshes = grown(trees)?;
     let around = meshes.iter().map(|m| m.bounds).reduce(stage::union);
     let camera =
         stage::hero(around.ok_or_else(|| Refusal::new("render-failed", "no tree to draw"))?);
     let mut tiles = Vec::new();
     for ((label, family), mesh) in trees.iter().zip(&meshes) {
-        stage.show(mesh, family, view)?;
+        stage.show(mesh, family, View::Whole)?;
         tiles.push((label.clone(), stage.still(&camera)?.into()));
     }
     Ok(tiles)
@@ -119,85 +115,94 @@ pub fn contact(
     })
 }
 
-/// The views in which a tree's size shows, so all trees share one camera.
-fn shared(view: &str) -> Option<View> {
-    let sized = ["whole", "bare", "clay"].contains(&view);
-    View::from_id(view).filter(|_| sized)
+/// How the trees of a search are looked at: one of the `SINGLE` views, or
+/// that view from where a photograph was taken.
+pub struct Look {
+    pub view: String,
+    pub shot: Option<Shot>,
+}
+
+impl Look {
+    /// The one camera all trees share, set by the trees within `bounds`,
+    /// where their size has to show; none where each is framed by itself.
+    fn camera(&self, bounds: Bounds) -> Option<Camera> {
+        let sized = ["whole", "bare", "clay"].contains(&self.view.as_str());
+        match &self.shot {
+            Some(shot) => Some(stage::shot(bounds, shot)),
+            None => sized.then(|| stage::hero(bounds)),
+        }
+    }
+
+    fn still(
+        &self,
+        stage: &mut Stage,
+        tree: &TreeMesh,
+        family: &Family,
+        camera: Option<&Camera>,
+    ) -> Result<Image, Refusal> {
+        let Some(camera) = camera else {
+            return Ok(stage.view(tree, family, &self.view)?.into());
+        };
+        let view = View::from_id(&self.view).unwrap_or(View::Whole);
+        stage.show(tree, family, view)?;
+        Ok(stage.still(camera)?.into())
+    }
 }
 
 /// The most tiles in one row of a candidate sheet.
 const ACROSS: usize = 4;
 
-/// The photograph, then each tree under `view`, today's marked 0 and the
-/// candidates 1 and on.
+/// The photograph, then each tree as `look` says, today's marked 0 and the
+/// candidates 1 and on. A photograph's camera stands where it would before
+/// today's tree, the first; else the frame holds them all.
 pub fn candidates(
     stage: &mut Stage,
     photo: Option<&Image>,
     trees: &[(String, Family)],
-    view: &str,
+    look: &Look,
 ) -> Result<Image, Refusal> {
-    let drawn = match shared(view) {
-        Some(view) => beside(stage, trees, view)?,
-        None => (trees.iter())
-            .map(|(label, family)| {
-                let still = stage.view(&stage::grown(family)?, family, view)?;
-                Ok((label.clone(), still.into()))
-            })
-            .collect::<Result<_, Refusal>>()?,
-    };
-    let fitted = photo.map(|p| {
-        (
-            "photograph".to_string(),
-            p.within(stage::TILE.0, stage::TILE.1),
-        )
-    });
-    let numbered =
-        (drawn.into_iter().enumerate()).map(|(n, (label, tile))| (label, tile.numbered(n)));
-    let tiles: Vec<Tile> = fitted.into_iter().chain(numbered).collect();
+    let meshes = grown(trees)?;
+    let framed = if look.shot.is_some() { 1 } else { meshes.len() };
+    let around = (meshes[..framed].iter().map(|m| m.bounds)).reduce(stage::union);
+    let camera = around.and_then(|bounds| look.camera(bounds));
+    let mut tiles: Vec<Tile> = Vec::new();
+    if let Some(photo) = photo {
+        let fitted = photo.within(stage::TILE.0, stage::TILE.1);
+        tiles.push(("photograph".to_string(), fitted));
+    }
+    for (n, ((label, family), mesh)) in trees.iter().zip(&meshes).enumerate() {
+        let still = look.still(stage, mesh, family, camera.as_ref())?;
+        tiles.push((label.clone(), still.numbered(n)));
+    }
     let rows = tiles.chunks(ACROSS);
-    Ok(rows
-        .fold(Sheet::default(), |sheet, row| sheet.row(row.to_vec()))
-        .compose()
-        .0)
+    let sheet = rows.fold(Sheet::default(), |sheet, row| sheet.row(row.to_vec()));
+    Ok(sheet.compose().0)
 }
 
 /// Below this mean difference a channel, of 255, two pictures look the same.
 const ALIKE: f64 = 0.5;
 
-/// A small picture of `tree` under `view`, by `camera` where its size shows.
-fn look(
-    stage: &mut Stage,
-    tree: &TreeMesh,
-    family: &Family,
-    view: &str,
-    camera: &Camera,
-) -> Result<Image, Refusal> {
-    let still = match shared(view) {
-        Some(view) => {
-            stage.show(tree, family, view)?;
-            stage.still(camera)?
-        }
-        None => stage.view(tree, family, view)?,
-    };
-    Ok(Image::from(still).resized(stage::TILE.0 / 4, stage::TILE.1 / 4))
-}
-
-/// What a search has drawn so far, to tell trees that look the same.
+/// What a search has drawn so far, to tell trees that look the same: small
+/// pictures from the camera that frames today's tree.
 pub struct Looks<'a> {
-    view: &'a str,
-    camera: Camera,
+    look: &'a Look,
+    camera: Option<Camera>,
     today: Image,
     seen: BTreeMap<usize, Image>,
 }
 
+fn small(image: Image) -> Image {
+    image.resized(stage::TILE.0 / 4, stage::TILE.1 / 4)
+}
+
 impl<'a> Looks<'a> {
-    pub fn new(stage: &mut Stage, view: &'a str, today: &Family) -> Result<Self, Refusal> {
+    pub fn new(stage: &mut Stage, look: &'a Look, today: &Family) -> Result<Self, Refusal> {
         let tree = stage::grown(today)?;
-        let camera = stage::hero(tree.bounds);
+        let camera = look.camera(tree.bounds);
         Ok(Self {
-            view,
+            look,
+            today: small(look.still(stage, &tree, today, camera.as_ref())?),
             camera,
-            today: look(stage, &tree, today, view, &camera)?,
             seen: BTreeMap::new(),
         })
     }
@@ -211,10 +216,13 @@ impl<'a> Looks<'a> {
         taken: &[usize],
     ) -> Result<bool, Stop> {
         let tree = stage::grown(family)?;
-        let look = look(stage, &tree, family, self.view, &self.camera)?;
+        let still = small(
+            self.look
+                .still(stage, &tree, family, self.camera.as_ref())?,
+        );
         let others = taken.iter().filter_map(|t| self.seen.get(t));
-        let alike = (others.chain([&self.today])).any(|other| look.apart(other) < ALIKE);
-        self.seen.insert(n, look);
+        let alike = (others.chain([&self.today])).any(|other| still.apart(other) < ALIKE);
+        self.seen.insert(n, still);
         Ok(alike)
     }
 }

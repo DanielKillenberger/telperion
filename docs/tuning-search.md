@@ -1,0 +1,90 @@
+# Bring one species closer: code searches, you pick
+
+For one short session on one species. Read this page and nothing else; `tune` is `target/ci/tune`. Never open `family.json`, `metrics.json` or `search.json`: the replies hold what you need.
+
+**The budget is 12 model calls and 6 pictures.** Put several searches in one command line and look at their sheets together. A picture is worth opening only when a pick rests on it.
+
+## 1. One brief
+
+Look at each photograph once and write one file:
+
+```json
+{"seeds": [1, 2, 3], "age": 60, "references": ["photo.png"],
+ "targets": {"height_m": [14, 18], "equal_stems.lean_deg": [5, 25]},
+ "seen": {"height_m": "photo.png, the person beside it", "equal_stems.lean_deg": "photo.png"},
+ "faults": ["The bark is darker and more finely split than ours"]}
+```
+
+- A target is a range the photograph or a named source supports, wide enough for one plant beside another. What a photograph does not show gets no target.
+- A fault is what is still wrong, seen in the photograph beside today's tree, in one sentence. A judge's list may be handed to you; the photograph decides.
+- Photographs are PNG (`sips -Z 1000 -s format png a.jpg --out a.png`). Crop a close view to the part the fault is about.
+
+`tune init NAME --family FILE --brief BRIEF > /dev/null` starts the session and draws the photographs beside today's tree at every seed as `.tune/NAME/iter/0/sheet.png`. In a session that exists, `tune brief NAME --brief FILE > /dev/null` adds targets and faults.
+
+| Metric | Reads |
+|---|---|
+| `height_m`, `crown_width_m`, `crown_width_height_ratio` | size and shape |
+| `dbh_m` | thickest trunk at 1.3 m |
+| `crown_base_m` | lowest leaf above the ground |
+| `crown_profile.0` to `.9` | crown width in ten bands from the ground up, as shares of the height |
+| `crown_open_share` | gaps: share of the crown's outline without a leaf |
+| `equal_stems`, `.foot`, `.lean_deg` | stems at least half as thick as the thickest, at half the height; at the foot; how far those at half height lean from upright |
+| `leaf_hang_deg` | how far the middle leaf points below level; negative where leaves stand |
+| `leaf_area_m2`, `branch_count`, `twig_count` | amount of leaves, branches and twigs |
+| `foliage_length_m.median`, `foliage_width_m.median` | size of a leaf |
+
+## 2. Faults a number sees: search
+
+```sh
+tune search NAME --aim --row /traits/form/insertionRad=0.2:0.8 --row /traits/form/apicalControl --fault "..."
+```
+
+`--aim` tries 200 points at every seed and offers those nearest all targets of the brief, the nearest as number 1. Name the rows that could act on the targets not yet met, two to eight of them, together. A range left out is the span of the shipped presets.
+
+`unmet` in the reply names targets no try reached, and `gap` the tries that prove it, ready for `scripts/tree-check/gap.py`. Widen a range once if the best candidates stand at its end; otherwise leave the target unmet and say so.
+
+## 3. Faults only a picture shows: a sheet
+
+```sh
+tune search NAME --row /material/furrowStrength --row /material/ridgeScale=0.005:0.05 --view bark --photo bark.png --fault "..."
+```
+
+One fault, one to three rows. Without `--aim`, 24 tries are spread over the ranges, and those that look different are offered: first the ones that lose no target today's tree meets. `leaves` marks a candidate that loses one.
+
+- `--view`: `whole`, `bare` (no leaves), `clay`, `leaf` (one leaf), `bark` (breast height from 2 m), `crown`.
+- `--shot '{"distance":10,"elevation":-10,"targetHeight":0.3,"fov":50}'` stands the camera where the photograph was taken: metres from the trunk, degrees above the point it looks at (negative looks up), that point as a share of today's height, lens in degrees. `fill` in place of `distance` sets how much of the picture's height the tree fills.
+- `--photo` names another PNG than the brief's first. `--show` 1 to 8, `--tries N`.
+
+The sheet is `sheet` in the reply: the photograph, today's tree as 0, then the candidates by number, four in a row.
+
+## 4. Pick
+
+`tune pick NAME 3` makes candidate 3 the next version. Pick only what is closer to the photograph than 0 on its fault and no worse on the whole tree. Otherwise pick none; you may search once more with other rows or a narrower range. A pick starts from the version its search saw, so make it before the next search on the same tree.
+
+At the end look once at `.tune/NAME/iter/N/sheet.png`: the photographs, the new version, the one before, and the new one at every seed. If a seed is broken, `tune checkout NAME N` goes back.
+
+## Which rows act on what
+
+All under `/traits/form/` unless a group is written. `docs/parameters.md` has each row's meaning; `grep -A4` one row there rather than reading it.
+
+| Fault | Rows |
+|---|---|
+| Height, leader against side limbs | `heightScale` `shootMaxM` `apicalControl` `apicalRelax` |
+| Low or many forks | `sympodialAbort` `sympodialOrderDecay` `apicalControl` `branchReadiness` |
+| How steeply limbs leave and end | `insertionRad` `lateralAngleTarget` `lateralPitchHi` `shootOrthotropy` `boughUpturn` |
+| Clear trunk | `crownClearFrac` `crownClearStrength` |
+| Several stems at the foot | `basitony` `basalStoolSpread` `basalBudRelease` `basalDecumbency` |
+| Straight or winding wood | `wanderRadPerM` (young) `wanderHi` (old) `tropism` |
+| Twigs: number, length, hang | `twigForkProb` `fineShootLenM` `twigReachM` `twigDroopLo` `twigDroopHi` |
+| Limbs from one point, tiers | `whorlStrength` `acrotonyStart` `paStepBranch` |
+| Trunk's foot | `/surface/flareRadius` `/surface/flareFalloff` `/surface/cambialFluting` `/traits/roots/buttress` `/traits/roots/exposure` |
+| Leaves hang or stand | `/canopy/upward` `/canopy/scatter` `/element/curl` |
+| Leaf size, number, clumps | `/canopy/size` `/canopy/spacing` `/canopy/sizeVariation` `/canopy/limbClumping` `/canopy/basalShedding` |
+| Leaf outline | `/element/width` `/element/widestAt` `/element/tipSharpness` `/element/baseFullness` `/element/lobeDepth` `/element/cup` |
+| Leaf colour | `/material/leafFrontRed` `Green` `Blue`, `/material/brightnessRangeLow` `High`, `/material/crownShade` |
+| Bark pattern | `/material/ridgeScale` `/material/furrowStrength` `/material/plateCellScale` `/material/plateElongation` `/material/plateDome` `/material/barkMottleStrength` `/material/peelCurl` |
+| Bark colour, old bark | `/material/barkRed` `Green` `Blue`, `/material/matureRed` `Green` `Blue`, `/material/matureRadius` `/material/upperBarkHeight` |
+| Where flowers stand | `/bloom/axillaryShare` `/bloom/lateralFlowering` `/bloom/oldWoodFlowering` `/bloom/flowering` |
+| Form of the flower | `/bloom/petalCup` `/bloom/petalCurl` `/bloom/petalNotch` `/bloom/petalWidth` `/bloom/open` `/bloom/spread` |
+
+A row that changes nothing on a sheet (`alike` counts such trees) may be asleep: its `dormant` line in `docs/parameters.md` says what wakes it. `/traits/wood` rows are measured facts and are never searched.

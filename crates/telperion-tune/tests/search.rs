@@ -6,7 +6,7 @@ mod species_search;
 
 use common::{size, Root};
 use serde_json::{json, Value};
-use species_search::{Search, Span};
+use species_search::{nearest, Search, Span};
 
 const REACH: &str = "/traits/form/shootMaxM=0.4:1.4";
 const CONTROL: &str = "/traits/form/apicalControl=0.1:0.9";
@@ -59,11 +59,16 @@ fn chosen_tries_differ_and_the_nearest_leads_where_targets_decide() {
     // 0, 1, 0.25 and 0.75; the second was refused.
     let misses = [Some(3.), None, Some(0.), Some(1.)];
     let never = |_: usize, _: &[usize]| Ok::<_, ()>(false);
-    let spread = plan.choose(&misses, None, 8, never).unwrap();
+    let grown = nearest(&misses, 8);
+    assert_eq!(grown, [2, 3, 0]);
+    let spread = plan.choose(&[vec![0, 2, 3]], false, 8, never).unwrap();
     assert_eq!(spread, (vec![0, 2, 3], 0), "farthest from today first");
-    assert_eq!(plan.choose(&misses, Some(2), 8, never).unwrap().0, [2, 3]);
+    assert_eq!(plan.choose(&[grown], true, 2, never).unwrap().0, [2, 3]);
+    // A second pool only fills what the first leaves open.
+    let pools = [vec![2], vec![0, 3]];
+    assert_eq!(plan.choose(&pools, false, 2, never).unwrap().0, [2, 0]);
     let alike = plan
-        .choose(&misses, None, 8, |n, _| Ok::<_, ()>(n == 2))
+        .choose(&pools, false, 8, |n, _| Ok::<_, ()>(n == 2))
         .unwrap();
     assert_eq!(alike, (vec![0, 3], 1));
 }
@@ -203,11 +208,22 @@ fn a_sheet_carries_the_candidates_that_look_different_and_marks_a_lost_target() 
         .map(|c| c["set"]["/traits/form/shootMaxM"].as_f64().unwrap())
         .collect();
     assert!(values.is_sorted(), "numbered along the row: {values:?}");
+    let keeps = |c: &&Value| c.get("leaves").is_none();
+    assert!(candidates.iter().any(|c| keeps(&c)), "{found}");
     assert_eq!(candidates[0]["leaves"], json!(["height_m"]), "{found}");
     // Today and seven candidates, four across and two down.
     let sheet = size(found["sheet"].as_str().unwrap());
     assert_eq!(sheet.0, 1568);
     assert!((900..1100).contains(&sheet.1), "{sheet:?}");
+    // From where a photograph was taken, the pictures are others.
+    let shot = r#"{"distance":5,"elevation":-10,"targetHeight":0.5}"#;
+    let near = root
+        .tune(&[&line[..], &[REACH, "--shot", shot]].concat())
+        .ok();
+    let read = |of: &Value| std::fs::read(of["sheet"].as_str().unwrap()).unwrap();
+    assert_ne!(read(&near), read(&found));
+    root.tune(&[&line[..], &[REACH, "--shot", "{\"fov\":500}"]].concat())
+        .refused("bad-shot");
     // The seed row of a flower that is not there draws one tree for all.
     let asleep = root
         .tune(&[&line[..], &["/bloom/petalCurl=-1:1"]].concat())
