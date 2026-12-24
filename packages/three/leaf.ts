@@ -20,7 +20,7 @@ if (leafShown > 0.0 && vShade.y > 0.75) {
 vec2 leafAt = vec2(vAlong.x, 0.5 + 0.5 * vAlong.y), leafStep = fwidth(vAlong.xy);
 float leafFar = leafStep.x + leafStep.y == 0.0 ? 16.0 : 0.0;
 vec4 leafShape = texture2D(leaf_atlas_a, leafAt, leafFar);
-mat4 leaf = tree_leaf(gl_FrontFacing, vAlong.xy, leafShape, texture2D(leaf_atlas_b, leafAt, leafFar), normal, -vViewPosition, normalize(vViewPosition),
+mat4 leaf = tree_leaf(treeFront, vAlong.xy, leafShape, texture2D(leaf_atlas_b, leafAt, leafFar), normal, -vViewPosition, normalize(vViewPosition),
 treeLeaf, treeLeafBack, vShade.zw, treeVariation, treeBlade, treeEdge, leafMargin, treeTissue.zw, vShade.x);
 diffuseColor.rgb = mix(diffuseColor.rgb, treeDye * leaf[0].rgb, leafShown);
 roughnessFactor = mix(roughnessFactor, leaf[0].a, leafShown);
@@ -36,8 +36,9 @@ treeThick = mix(treeThick, leafShape.w / max(1.0 - leafShape.w, 0.004), leafShow
 export const BLADE_STEP = [0.7548776662, 0.5698402910] as const;
 
 /** `aAlong` of a mesh: each vertex's place on its blade, and which blade of the
- * mesh it is on. A blade's vertices stand together, apart from the next one's. */
-export function bladed(coords: Float32Array, indices: ArrayLike<number>): Float32Array {
+ * mesh it is on, plus a quarter of what `flat` says of a coarser level's blade
+ * (`TreeOutput.foliage.blades`). A blade's vertices stand together, apart from the next one's. */
+export function bladed(coords: Float32Array, indices: ArrayLike<number>, flat?: Uint8Array): Float32Array {
   const along = new Float32Array(coords.length / 2 * 3), starts = [0];
   let last = -1;
   for (let i = 0; i < indices.length; i += 3) {
@@ -47,7 +48,7 @@ export function bladed(coords: Float32Array, indices: ArrayLike<number>): Float3
   }
   for (let v = 0, blade = 0; v < along.length / 3; v++) {
     if (v >= starts[blade + 1]) blade++;
-    along.set([coords[2 * v], coords[2 * v + 1], blade], 3 * v);
+    along.set([coords[2 * v], coords[2 * v + 1], blade + (flat?.[v] ?? 0) / 4], 3 * v);
   }
   return along;
 }

@@ -19,6 +19,8 @@ pub(crate) struct Output {
     /// The indices of the element's own levels, coarsest first; the metadata
     /// says where each starts and ends and how far it strays.
     pub(crate) element_levels: Vec<u32>,
+    /// How the blades its coarser levels alone draw show (`frame::flat`).
+    pub(crate) element_blades: Vec<u8>,
     /// The leaf's outline (`leaf_mask`); empty where nothing cuts it.
     pub(crate) mask: Vec<u8>,
     pub(crate) instances: foliage::Instances,
@@ -286,6 +288,12 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         out.element_indices = blade.indices.clone();
         out.element_coords = blade.coords.clone();
         out.element_levels = blade.level_indices.clone();
+        out.element_blades = telperion_materials::frame::flat(
+            &blade.positions,
+            &blade.coords,
+            &blade.indices,
+            &blade.level_indices,
+        );
         levels = ladder(blade);
     }
     // A window of no length flowers never: its organ has no floret and

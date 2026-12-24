@@ -29,35 +29,39 @@ vec3 t_hg(vec3 hh,vec2 hi,vec2 hj,float hk,float hl){if(hl==.0){return hh;}
 float _e11=t_fo(dot(hj,vec2(4.91,7.13)));float hr=(2.0*_e11)-1.0;float hs=(.66*hr)+(.34*((2.0*hk)-1.0));vec2 ht=hi-vec2(hj.x,(hj.y*2.0)-1.0);float hu=.085*(max(.0,1.0-(6.0*dot(ht,ht)))-.12);float hv=dot(hh,vec3(.213,.715,.072));vec3 hw=(hh-vec3(hv))*((.13*((hj.y*2.0)-1.0))+(.05*hr));float hx=(hu+(.24*max(hr,.0)))+(.06*hk);vec3 hy=(vec3(.52,.21,-.15)*hs)+vec3(hx);return clamp(hh+(hl*((hh*hy)+hw)),vec3(.0),vec3(1.0));}
 vec3 t_hz(vec3 ia,vec3 ib,vec3 ic,vec2 id,vec2 ie,vec2 if_,vec2 ig,float ih,float ii){float is=(id.x*ie.y)-(ie.x*id.y);if(abs(is)<=1e-12){return ia;}
 float it=sign(is)*ih;vec2 iu=(ii>=1.0)?vec2(.0):((if_-vec2(.5019608))*((1.0-ii)/.49));vec2 iv=(iu-ig)*it;vec3 iw=(ib*ie.y)-(ic*id.y);vec3 ix=(ic*id.x)-(ib*ie.x);vec3 iy=iw-(ia*dot(ia,iw));vec3 iz=ix-(ia*dot(ia,ix));vec3 ja=iy*inversesqrt(max(dot(iy,iy),1e-24));vec3 jb=iz*inversesqrt(max(dot(iz,iz),1e-24));return normalize((ia+(iv.x*ja))+(iv.y*jb));}
-vec3 t_jc(float jd,float je,vec3 jf,vec3 jg){float jl=clamp(jd,.0,1.0);float jm=clamp(1.0-je,.0,1.0);float jn=.05+((.62*jl)*sqrt(jl));vec3 jo=mix(jf,max(jg,jf),.68);return(jm*jn)*(vec3(.01)+(.36*jo));}
-float t_jp(float jq,float jr,float js,float jt){float jy=clamp(1.0-jq,.0,1.0);return max(1.0-((clamp(jr,.0,1.0)*js)*jy),jt);}
-vec3 t_jz(vec3 ka,vec3 kb,vec3 kc,vec3 kd,vec3 ke,vec3 kf,float kg){float ko=dot(-(ka),kc);float kp=clamp((ko+.5)/2.25,.0,1.0);float kq=clamp(-(dot(kb,kc)),.0,1.0);float kr=1.0-((.64*kq)*kq);float ks=(kp*.36)/(kr*kr);return kf*((kd*mix(ks,clamp(ko,.0,1.0),kg))+(ke*kg));}
-Taa t_kt(float ku,float kv,vec2 kw,float kx){float lc=1.0-ku;float ld=1.0-(kw.y*lc);float le=((1.0-(kw.x*lc))*ld)*kv;float lf=clamp(kx*2.4,.0,1.0);float lg=mix(1.0,mix(.48,1.0,smoothstep(.04,.86,ku)),lf);return Taa(ku,ld,le,lg);}
-vec3 t_lh(vec3 li,float lj,vec3 lk){return min(vec3(.88),(.45*li)+(lk*lj));}
-Taf t_lo(vec3 lp,vec3 lq,vec3 lr,float ls,float lt){vec3 lz=(lq*(1.0-lt))*(vec3(.07)+lr);vec3 ma=lp*((.5*ls)+(.5*lt));return Taf((lq*lt)+lz,ma+lz,lt);}
-vec3 t_mb(Taa mc,Taf md,vec3 me,vec3 mf,float mg,float mh,float mi){vec3 mq=((md.ah*(1.0-mc.ad))*(.5-(.5*mg)))*(.76+(.24*mc.ab));vec3 mr=mf*(((mh*(.28+(1.1*mi)))*(1.0-(.5*mg)))*mc.ad);return(((me*mc.ad)+mr)*mc.ae)+mq;}
-vec3 t_ms(Taa mt,vec3 mu,vec3 mv,vec3 mw){float nb=(1.0-mt.ab)*(1.0-mt.ab);vec3 _e13=t_jc(mt.ab,mt.ad,mv,mw);return mu*(_e13+(((1.0-mt.ad)*nb)*(vec3(.066)+(.68*mv))));}
-vec3 t_nc(vec3 nd,vec3 ne,float nf,vec3 ng,vec3 nh,float ni,vec3 nj,float nk){vec3 nt=ne*ni;vec3 nu=nh*(nt+(.5*ng));float nv=nk+(((1.0-nk)*smoothstep(.0,.04,nk))/21.0);return mix(nj*(nd+nu),nd+(.5*((ne*nf)+nt)),nv);}
-float t_nw(Taa nx){return mix(.28*nx.ac,1.0,nx.ad);}
-float t_nz(float oa,float ob){float _e4=t_jp(oa,ob,1.72,.1);return 1.0-_e4;}
-float t_oe(float of,float og){float _e4=t_jp(of,og,1.65,.12);return _e4;}
-vec3 t_oj(float ok,float ol,vec3 om,vec3 on,vec3 oo,float op){float ow=.5+(.5*ok);float ox=1.0-(ol*mix(.45,1.0,ow));vec3 oy=mix(on,oo,.35+(.48*ow));float oz=1.0-(.5*ol);vec3 pa=((oy*vec3(.24,.17,.12))*(1.0-op))*oz;return(om*(.72*ox))+pa;}
-float t_pb(float pc,float pd,float pe,float pf){float pk=.5*max(max(pf,pe*min(.21,pd)),1e-6);float pl=max(pc-pk,.0);float pm=min(pc+pk,1.0);return max(min(pm,pd)-pl,.0)/max(pm-pl,1e-12);}
-vec3 t_pn(vec3 po,vec2 pp,vec2 pq,float pr,float ps){vec2 _e5=t_fr(pq,pq);vec3 _e8=t_hg(po,pp,_e5,1.0-ps,pr);return _e8;}
-vec3 tree_pigment(float py,bool pz,vec3 qa,vec3 qb,vec3 qc,vec3 qd,vec4 qe,float qf,float qg,vec2 qh,vec4 qi,float qj,float qk){vec3 face=vec3(.0);vec3 _e17=t_pn(pz?qa:qb,vec2(.5,.0),qh,qj,qk);face=_e17;if(py<.75){float _e29=t_pb(qf,qe.w,(qf>.0)?1.0:.0,qg);face=mix(pz?qc:qd,qe.xyz,_e29);}
-vec3 _e31=face;vec3 _e42=t_fw(_e31,qh,qi.xy,qi.zw,.5,vec2(.0),(py<.75)?.0:qj,.0);return min(_e42,vec3(1.0));}
-mat4x4 tree_leaf(bool qz,vec2 ra,vec4 rb,vec4 rc,vec3 rd,vec3 re,vec3 rf,vec3 rg,vec3 rh,vec2 ri,vec4 rj,vec4 rk,vec4 rl,float rm,vec2 rn,float ro){vec3 pigment=vec3(.0);vec3 coat=vec3(.0);bool local_1=false;vec3 sf=dFdx(re);vec3 sg=dFdy(re);vec2 sh=dFdx(ra);vec2 si=dFdy(ra);vec2 sj=abs(sh)+abs(si);float sk=((sj.x+sj.y)==.0)?1.0:max(sj.x,sj.y);float _e34=t_ch(sk,rc.w);float sm=clamp(abs(dot(rd,rf)),.0,1.0);vec2 _e38=t_az(rc);float _e41=t_bc(rb.z,_e38,rk.x);float _e44=t_bj(ri.x,rj.zw);vec3 _e49=t_cv(qz,qz?rg:rh,rb.z,_e44,_e41-1.0);pigment=_e49;vec3 _e51=pigment;vec3 _e53=t_pn(_e51,ra,ri,rl.w,ro);pigment=_e53;float _e58=t_di(rk.y,rb.z,_e38.x,rc.w,_e34);vec2 _e61=t_fr(ri,ri);vec2 _e63=t_gu(_e58,1.0-ro,_e61,rl.w);float sq=_e63.x;vec3 _e69=t_fa(qz,rn.x,sq,rn.y,.0,.0);coat=_e69;if(rk.z>.0){local_1=!(qz);}else{local_1=false;}
-bool _e78=local_1;if(_e78){vec3 _e79=pigment;vec3 _e82=t_en(_e79,rk.z,sm,_e38.y,_e34);pigment=_e82;vec3 _e91=t_fa(false,rn.x,sq,rn.y,rk.z,_e38.y*(1.0-_e34));coat=_e91;}
-vec3 _e92=pigment;vec3 _e100=t_fw(_e92,ri,rj.xy,rj.zw,.5,vec2(.0),rl.w,.0);float _e103=fwidth(rc.z);float _e105=t_cm(rc.z,_e103,rk.w);float _e106=t_bo(_e105,rm,sk);vec3 _e109=t_bv(_e100,_e41,_e106*rl.xyz);float _e110=t_cc(_e34,sm);vec3 _e117=t_hz(rd,sf,sg,sh,si,rb.xy,vec2(.0),qz?1.0:-1.0,_e110);float _e119=coat.y;float _e122=coat.x;float _e125=coat.z;return mat4x4(vec4(_e109,_e119),vec4(_e117,_e122),vec4(_e125),vec4(.0));}
-vec3 tree_tissue(float sw,vec4 sx,vec4 sy,float sz){if(sw<.25){return vec3(.0);}
-bool te=sw<.75;vec3 _e16=t_dv(te?sy:sx,sz/(1.0+sz),1.0,te,.0);return _e16;}
-vec3 tree_through(float tf,vec3 tg,vec3 th,vec3 ti,vec3 tj,vec3 tk,float tl,float tm){if(tf<.25){return vec3(.0);}
-float tv=dot(ti,tk);float _e13=t_au(tv,tl);vec3 _e21=t_jz(ti,tj,tk,vec3(1.0),vec3(.0),th,tm);return(tg*(_e13-clamp(tv,.0,1.0)))+_e21;}
-Taa tree_shade(float tw,vec4 tx){float ua=1.0-tw;float _e5=t_oe(ua,tx.z);Taa _e8=t_kt(ua,_e5,tx.xy,tx.z);return _e8;}
-vec3 tree_ambient(float ub,float uc,float ud,vec3 ue,vec3 uf,vec3 ug,vec4 uh,float ui,float uj,vec3 uk,vec3 ul,vec3 um,vec3 un,float uo){if(ub<.25){float _e19=t_nz(1.0-uc,uh.x);vec3 _e21=t_oj(ud,_e19,uk,um,un*ug,uo);return ue*_e21;}
-Taa _e23=tree_shade(uc,uh);vec3 ve=ul*_e23.ae;vec3 _e31=t_lh(ug,uh.w,(ub<.75)?ug:t_am);Taf _e34=t_lo(um,ve,_e31,_e23.ac,_e23.ad);vec3 _e37=t_mb(_e23,_e34,uk,ve,ud,uh.w,.0);vec3 _e38=t_ms(_e23,ve,_e31,uf);vec3 vh=_e37+_e38;vec3 vi=mix(_e34.ag,_e34.ah,.5+(.5*ud));vec3 _e53=t_nc(um,ve,1.0,un,_e31,_e23.ad,ue,uj);return((ue*vh)+((uf*vi)*ui))+_e53;}
-float tree_reflected(float vj,float vk,vec4 vl,float vm){if(vj<.25){float _e9=t_nz(1.0-vk,vl.x);return 1.0-_e9;}
-Taa _e12=tree_shade(vk,vl);float _e13=t_nw(_e12);return(_e13*vm)/.04;}`;
+vec3 t_jc(vec3 jd,vec3 je,float jf,vec3 jg,vec3 jh,vec2 ji,vec2 jj){bool local_1=false;float jr=(ji.x*jj.y)-(jj.x*ji.y);vec3 js=((jg*jj.y)-(jh*ji.y))*sign(jr);vec3 jt=((jh*ji.x)-(jg*jj.x))*sign(jr);vec3 ju=cross(js,je);vec3 jv=cross(ju,js);if(!(dot(ju,ju)<=1e-24)){local_1=dot(jv,jv)<=1e-30;}else{local_1=true;}
+bool _e40=local_1;if(_e40){return jd;}
+float jw=clamp(t_al*jf,-1.0,1.0)*((dot(ju,jt)>=.0)?1.0:-1.0);return(normalize(ju)*jw)+(normalize(jv)*sqrt(1.0-(jw*jw)));}
+vec3 t_jx(float jy,float jz,vec3 ka,vec3 kb){float kg=clamp(jy,.0,1.0);float kh=clamp(1.0-jz,.0,1.0);float ki=.05+((.62*kg)*sqrt(kg));vec3 kj=mix(ka,max(kb,ka),.68);return(kh*ki)*(vec3(.01)+(.36*kj));}
+float t_kk(float kl,float km,float kn,float ko){float kt=clamp(1.0-kl,.0,1.0);return max(1.0-((clamp(km,.0,1.0)*kn)*kt),ko);}
+vec3 t_ku(vec3 kv,vec3 kw,vec3 kx,vec3 ky,vec3 kz,vec3 la,float lb){float lj=dot(-(kv),kx);float lk=clamp((lj+.5)/2.25,.0,1.0);float ll=clamp(-(dot(kw,kx)),.0,1.0);float lm=1.0-((.64*ll)*ll);float ln=(lk*.36)/(lm*lm);return la*((ky*mix(ln,clamp(lj,.0,1.0),lb))+(kz*lb));}
+Taa t_lo(float lp,float lq,vec2 lr,float ls){float lx=1.0-lp;float ly=1.0-(lr.y*lx);float lz=((1.0-(lr.x*lx))*ly)*lq;float ma=clamp(ls*2.4,.0,1.0);float mb=mix(1.0,mix(.48,1.0,smoothstep(.04,.86,lp)),ma);return Taa(lp,ly,lz,mb);}
+vec3 t_mc(vec3 md,float me,vec3 mf){return min(vec3(.88),(.45*md)+(mf*me));}
+Taf t_mj(vec3 mk,vec3 ml,vec3 mm,float mn,float mo){vec3 mu=(ml*(1.0-mo))*(vec3(.07)+mm);vec3 mv=mk*((.5*mn)+(.5*mo));return Taf((ml*mo)+mu,mv+mu,mo);}
+vec3 t_mw(Taa mx,Taf my,vec3 mz,vec3 na,float nb,float nc,float nd){vec3 nl=((my.ah*(1.0-mx.ad))*(.5-(.5*nb)))*(.76+(.24*mx.ab));vec3 nm=na*(((nc*(.28+(1.1*nd)))*(1.0-(.5*nb)))*mx.ad);return(((mz*mx.ad)+nm)*mx.ae)+nl;}
+vec3 t_nn(Taa no,vec3 np,vec3 nq,vec3 nr){float nw=(1.0-no.ab)*(1.0-no.ab);vec3 _e13=t_jx(no.ab,no.ad,nq,nr);return np*(_e13+(((1.0-no.ad)*nw)*(vec3(.066)+(.68*nq))));}
+vec3 t_nx(vec3 ny,vec3 nz,float oa,vec3 ob,vec3 oc,float od,vec3 oe,float of){vec3 oo=nz*od;vec3 op=oc*(oo+(.5*ob));float oq=of+(((1.0-of)*smoothstep(.0,.04,of))/21.0);return mix(oe*(ny+op),ny+(.5*((nz*oa)+oo)),oq);}
+float t_or(Taa os){return mix(.28*os.ac,1.0,os.ad);}
+float t_ou(float ov,float ow){float _e4=t_kk(ov,ow,1.72,.1);return 1.0-_e4;}
+float t_oz(float pa,float pb){float _e4=t_kk(pa,pb,1.65,.12);return _e4;}
+vec3 t_pe(float pf,float pg,vec3 ph,vec3 pi,vec3 pj,float pk){float pr=.5+(.5*pf);float ps=1.0-(pg*mix(.45,1.0,pr));vec3 pt=mix(pi,pj,.35+(.48*pr));float pu=1.0-(.5*pg);vec3 pv=((pt*vec3(.24,.17,.12))*(1.0-pk))*pu;return(ph*(.72*ps))+pv;}
+float t_pw(float px,float py,float pz,float qa){float qf=.5*max(max(qa,pz*min(.21,py)),1e-6);float qg=max(px-qf,.0);float qh=min(px+qf,1.0);return max(min(qh,py)-qg,.0)/max(qh-qg,1e-12);}
+vec3 t_qi(vec3 qj,vec2 qk,vec2 ql,float qm,float qn){vec2 _e5=t_fr(ql,ql);vec3 _e8=t_hg(qj,qk,_e5,1.0-qn,qm);return _e8;}
+vec3 tree_pigment(float qt,bool qu,vec3 qv,vec3 qw,vec3 qx,vec3 qy,vec4 qz,float ra,float rb,vec2 rc,vec4 rd,float re,float rf){vec3 face=vec3(.0);vec3 _e17=t_qi(qu?qv:qw,vec2(.5,.0),rc,re,rf);face=_e17;if(qt<.75){float _e29=t_pw(ra,qz.w,(ra>.0)?1.0:.0,rb);face=mix(qu?qx:qy,qz.xyz,_e29);}
+vec3 _e31=face;vec3 _e42=t_fw(_e31,rc,rd.xy,rd.zw,.5,vec2(.0),(qt<.75)?.0:re,.0);return min(_e42,vec3(1.0));}
+mat4x4 tree_leaf(bool ru,vec2 rv,vec4 rw,vec4 rx,vec3 ry,vec3 rz,vec3 sa,vec3 sb,vec3 sc,vec2 sd,vec4 se,vec4 sf,vec4 sg,float sh,vec2 si,float sj){vec3 pigment=vec3(.0);vec3 coat=vec3(.0);bool local_2=false;vec3 ta=dFdx(rz);vec3 tb=dFdy(rz);vec2 tc=dFdx(rv);vec2 td=dFdy(rv);vec2 te=abs(tc)+abs(td);float tf=((te.x+te.y)==.0)?1.0:max(te.x,te.y);float _e34=t_ch(tf,rx.w);float th=clamp(abs(dot(ry,sa)),.0,1.0);vec2 _e38=t_az(rx);float _e41=t_bc(rw.z,_e38,sf.x);float _e44=t_bj(sd.x,se.zw);vec3 _e49=t_cv(ru,ru?sb:sc,rw.z,_e44,_e41-1.0);pigment=_e49;vec3 _e51=pigment;vec3 _e53=t_qi(_e51,rv,sd,sg.w,sj);pigment=_e53;float _e58=t_di(sf.y,rw.z,_e38.x,rx.w,_e34);vec2 _e61=t_fr(sd,sd);vec2 _e63=t_gu(_e58,1.0-sj,_e61,sg.w);float tl=_e63.x;vec3 _e69=t_fa(ru,si.x,tl,si.y,.0,.0);coat=_e69;if(sf.z>.0){local_2=!(ru);}else{local_2=false;}
+bool _e78=local_2;if(_e78){vec3 _e79=pigment;vec3 _e82=t_en(_e79,sf.z,th,_e38.y,_e34);pigment=_e82;vec3 _e91=t_fa(false,si.x,tl,si.y,sf.z,_e38.y*(1.0-_e34));coat=_e91;}
+vec3 _e92=pigment;vec3 _e100=t_fw(_e92,sd,se.xy,se.zw,.5,vec2(.0),sg.w,.0);float _e103=fwidth(rx.z);float _e105=t_cm(rx.z,_e103,sf.w);float _e106=t_bo(_e105,sh,tf);vec3 _e109=t_bv(_e100,_e41,_e106*sg.xyz);float _e110=t_cc(_e34,th);vec3 _e117=t_hz(ry,ta,tb,tc,td,rw.xy,vec2(.0),ru?1.0:-1.0,_e110);float _e119=coat.y;float _e122=coat.x;float _e125=coat.z;return mat4x4(vec4(_e109,_e119),vec4(_e117,_e122),vec4(_e125),vec4(.0));}
+vec3 tree_round(vec3 tr,vec3 ts,vec3 tt,vec2 tu){vec3 _e5=dFdx(ts);vec3 _e6=dFdy(ts);vec2 _e7=dFdx(tu);vec2 _e8=dFdy(tu);vec3 _e9=t_jc(tr,tt,tu.y,_e5,_e6,_e7,_e8);return _e9;}
+vec3 tree_tissue(float tz,vec4 ua,vec4 ub,float uc){if(tz<.25){return vec3(.0);}
+bool uh=tz<.75;vec3 _e16=t_dv(uh?ub:ua,uc/(1.0+uc),1.0,uh,.0);return _e16;}
+vec3 tree_through(float ui,vec3 uj,vec3 uk,vec3 ul,vec3 um,vec3 un,float uo,float up){if(ui<.25){return vec3(.0);}
+float uy=dot(ul,un);float _e13=t_au(uy,uo);vec3 _e21=t_ku(ul,um,un,vec3(1.0),vec3(.0),uk,up);return(uj*(_e13-clamp(uy,.0,1.0)))+_e21;}
+Taa tree_shade(float uz,vec4 va){float vd=1.0-uz;float _e5=t_oz(vd,va.z);Taa _e8=t_lo(vd,_e5,va.xy,va.z);return _e8;}
+vec3 tree_ambient(float ve,float vf,float vg,vec3 vh,vec3 vi,vec3 vj,vec4 vk,float vl,float vm,vec3 vn,vec3 vo,vec3 vp,vec3 vq,float vr){if(ve<.25){float _e19=t_ou(1.0-vf,vk.x);vec3 _e21=t_pe(vg,_e19,vn,vp,vq*vj,vr);return vh*_e21;}
+Taa _e23=tree_shade(vf,vk);vec3 wh=vo*_e23.ae;vec3 _e31=t_mc(vj,vk.w,(ve<.75)?vj:t_am);Taf _e34=t_mj(vp,wh,_e31,_e23.ac,_e23.ad);vec3 _e37=t_mw(_e23,_e34,vn,wh,vg,vk.w,.0);vec3 _e38=t_nn(_e23,wh,_e31,vi);vec3 wk=_e37+_e38;vec3 wl=mix(_e34.ag,_e34.ah,.5+(.5*vg));vec3 _e53=t_nx(vp,wh,1.0,vq,_e31,_e23.ad,vh,vm);return((vh*wk)+((vi*wl)*vl))+_e53;}
+float tree_reflected(float wm,float wn,vec4 wo,float wp){if(wm<.25){float _e9=t_ou(1.0-wn,wo.x);return 1.0-_e9;}
+Taa _e12=tree_shade(wn,wo);float _e13=t_or(_e12);return(_e13*wp)/.04;}`;
 export const LIGHT_WGSL = `struct Taa{ab:f32,
 ac:f32,
 ad:f32,
@@ -95,32 +99,36 @@ fn t_hg(hh:vec3f,hi:vec2f,hj:vec2f,hk:f32,hl:f32)->vec3f{if(hl==0f){return hh;}
 let _e11=t_fo(dot(hj,vec2f(4.91f,7.13f)));let hr=(2f*_e11)-1f;let hs=(.66f*hr)+(.34f*((2f*hk)-1f));let ht=hi-vec2f(hj.x,(hj.y*2f)-1f);let hu=.085f*(max(0f,1f-(6f*dot(ht,ht)))-.12f);let hv=dot(hh,vec3f(.213f,.715f,.072f));let hw=(hh-vec3(hv))*((.13f*((hj.y*2f)-1f))+(.05f*hr));let hx=(hu+(.24f*max(hr,0f)))+(.06f*hk);let hy=(vec3f(.52f,.21f,-.15f)*hs)+vec3(hx);return saturate(hh+(hl*((hh*hy)+hw)));}
 fn t_hz(ia:vec3f,ib:vec3f,ic:vec3f,id:vec2f,ie:vec2f,if_:vec2f,ig:vec2f,ih:f32,ii:f32)->vec3f{let is=(id.x*ie.y)-(ie.x*id.y);if(abs(is)<=.000000000001f){return ia;}
 let it=sign(is)*ih;let iu=select((if_-vec2(.5019608f))*((1f-ii)/.49f),vec2(0f),ii>=1f);let iv=(iu-ig)*it;let iw=(ib*ie.y)-(ic*id.y);let ix=(ic*id.x)-(ib*ie.x);let iy=iw-(ia*dot(ia,iw));let iz=ix-(ia*dot(ia,ix));let ja=iy*inverseSqrt(max(dot(iy,iy),.000000000000000000000001f));let jb=iz*inverseSqrt(max(dot(iz,iz),.000000000000000000000001f));return normalize((ia+(iv.x*ja))+(iv.y*jb));}
-fn t_jc(jd:f32,je:f32,jf:vec3f,jg:vec3f)->vec3f{let jl=clamp(jd,0f,1f);let jm=clamp(1f-je,0f,1f);let jn=.05f+((.62f*jl)*sqrt(jl));let jo=mix(jf,max(jg,jf),.68f);return(jm*jn)*(vec3(.01f)+(.36f*jo));}
-fn t_jp(jq:f32,jr:f32,js:f32,jt:f32)->f32{let jy=clamp(1f-jq,0f,1f);return max(1f-((clamp(jr,0f,1f)*js)*jy),jt);}
-fn t_jz(ka:vec3f,kb:vec3f,kc:vec3f,kd:vec3f,ke:vec3f,kf:vec3f,kg:f32)->vec3f{let ko=dot(-(ka),kc);let kp=saturate((ko+.5f)/2.25f);let kq=saturate(-(dot(kb,kc)));let kr=1f-((.64f*kq)*kq);let ks=(kp*.36f)/(kr*kr);return kf*((kd*mix(ks,saturate(ko),kg))+(ke*kg));}
-fn t_kt(ku:f32,kv:f32,kw:vec2f,kx:f32)->Taa{let lc=1f-ku;let ld=1f-(kw.y*lc);let le=((1f-(kw.x*lc))*ld)*kv;let lf=clamp(kx*2.4f,0f,1f);let lg=mix(1f,mix(.48f,1f,smoothstep(.04f,.86f,ku)),lf);return Taa(ku,ld,le,lg);}
-fn t_lh(li:vec3f,lj:f32,lk:vec3f)->vec3f{return min(vec3(.88f),(.45f*li)+(lk*lj));}
-fn t_lo(lp:vec3f,lq:vec3f,lr:vec3f,ls:f32,lt:f32)->Taf{let lz=(lq*(1f-lt))*(vec3(.07f)+lr);let ma=lp*((.5f*ls)+(.5f*lt));return Taf((lq*lt)+lz,ma+lz,lt);}
-fn t_mb(mc:Taa,md:Taf,me:vec3f,mf:vec3f,mg:f32,mh:f32,mi:f32)->vec3f{let mq=((md.ah*(1f-mc.ad))*(.5f-(.5f*mg)))*(.76f+(.24f*mc.ab));let mr=mf*(((mh*(.28f+(1.1f*mi)))*(1f-(.5f*mg)))*mc.ad);return(((me*mc.ad)+mr)*mc.ae)+mq;}
-fn t_ms(mt:Taa,mu:vec3f,mv:vec3f,mw:vec3f)->vec3f{let nb=(1f-mt.ab)*(1f-mt.ab);let _e13=t_jc(mt.ab,mt.ad,mv,mw);return mu*(_e13+(((1f-mt.ad)*nb)*(vec3(.066f)+(.68f*mv))));}
-fn t_nc(nd:vec3f,ne:vec3f,nf:f32,ng:vec3f,nh:vec3f,ni:f32,nj:vec3f,nk:f32)->vec3f{let nt=ne*ni;let nu=nh*(nt+(.5f*ng));let nv=nk+(((1f-nk)*smoothstep(0f,.04f,nk))/21f);return mix(nj*(nd+nu),nd+(.5f*((ne*nf)+nt)),nv);}
-fn t_nw(nx:Taa)->f32{return mix(.28f*nx.ac,1f,nx.ad);}
-fn t_nz(oa:f32,ob:f32)->f32{let _e4=t_jp(oa,ob,1.72f,.1f);return 1f-_e4;}
-fn t_oe(of_:f32,og:f32)->f32{let _e4=t_jp(of_,og,1.65f,.12f);return _e4;}
-fn t_oj(ok:f32,ol:f32,om:vec3f,on:vec3f,oo:vec3f,op:f32)->vec3f{let ow=.5f+(.5f*ok);let ox=1f-(ol*mix(.45f,1f,ow));let oy=mix(on,oo,.35f+(.48f*ow));let oz=1f-(.5f*ol);let pa=((oy*vec3f(.24f,.17f,.12f))*(1f-op))*oz;return(om*(.72f*ox))+pa;}
-fn t_pb(pc:f32,pd:f32,pe:f32,pf:f32)->f32{let pk=.5f*max(max(pf,pe*min(.21f,pd)),.000001f);let pl=max(pc-pk,0f);let pm=min(pc+pk,1f);return max(min(pm,pd)-pl,0f)/max(pm-pl,.000000000001f);}
-fn t_pn(po:vec3f,pp:vec2f,pq:vec2f,pr:f32,ps:f32)->vec3f{let _e5=t_fr(pq,pq);let _e8=t_hg(po,pp,_e5,1f-ps,pr);return _e8;}
-fn tree_pigment(py:f32,pz:bool,qa:vec3f,qb:vec3f,qc:vec3f,qd:vec3f,qe:vec4f,qf:f32,qg:f32,qh:vec2f,qi:vec4f,qj:f32,qk:f32)->vec3f{var face:vec3f;let _e17=t_pn(select(qb,qa,pz),vec2f(.5f,0f),qh,qj,qk);face=_e17;if(py<.75f){let _e29=t_pb(qf,qe.w,select(0f,1f,qf>0f),qg);face=mix(select(qd,qc,pz),qe.xyz,_e29);}
-let _e31=face;let _e42=t_fw(_e31,qh,qi.xy,qi.zw,.5f,vec2(0f),select(qj,0f,py<.75f),0f);return min(_e42,vec3(1f));}
-fn tree_leaf(qz:bool,ra:vec2f,rb:vec4f,rc:vec4f,rd:vec3f,re:vec3f,rf:vec3f,rg:vec3f,rh:vec3f,ri:vec2f,rj:vec4f,rk:vec4f,rl:vec4f,rm:f32,rn:vec2f,ro:f32)->mat4x4f{var pigment:vec3f;var coat:vec3f;var local_1:bool;let sf=dpdx(re);let sg=dpdy(re);let sh=dpdx(ra);let si=dpdy(ra);let sj=abs(sh)+abs(si);let sk=select(max(sj.x,sj.y),1f,(sj.x+sj.y)==0f);let _e34=t_ch(sk,rc.w);let sm=saturate(abs(dot(rd,rf)));let _e38=t_az(rc);let _e41=t_bc(rb.z,_e38,rk.x);let _e44=t_bj(ri.x,rj.zw);let _e49=t_cv(qz,select(rh,rg,qz),rb.z,_e44,_e41-1f);pigment=_e49;let _e51=pigment;let _e53=t_pn(_e51,ra,ri,rl.w,ro);pigment=_e53;let _e58=t_di(rk.y,rb.z,_e38.x,rc.w,_e34);let _e61=t_fr(ri,ri);let _e63=t_gu(_e58,1f-ro,_e61,rl.w);let sq=_e63.x;let _e69=t_fa(qz,rn.x,sq,rn.y,0f,0f);coat=_e69;if(rk.z>0f){local_1=!(qz);}else{local_1=false;}
-let _e78=local_1;if _e78{let _e79=pigment;let _e82=t_en(_e79,rk.z,sm,_e38.y,_e34);pigment=_e82;let _e91=t_fa(false,rn.x,sq,rn.y,rk.z,_e38.y*(1f-_e34));coat=_e91;}
-let _e92=pigment;let _e100=t_fw(_e92,ri,rj.xy,rj.zw,.5f,vec2(0f),rl.w,0f);let _e103=fwidth(rc.z);let _e105=t_cm(rc.z,_e103,rk.w);let _e106=t_bo(_e105,rm,sk);let _e109=t_bv(_e100,_e41,_e106*rl.xyz);let _e110=t_cc(_e34,sm);let _e117=t_hz(rd,sf,sg,sh,si,rb.xy,vec2(0f),select(-1f,1f,qz),_e110);let _e119=coat.y;let _e122=coat.x;let _e125=coat.z;return mat4x4f(vec4f(_e109,_e119),vec4f(_e117,_e122),vec4(_e125),vec4(0f));}
-fn tree_tissue(sw:f32,sx:vec4f,sy:vec4f,sz:f32)->vec3f{if(sw<.25f){return vec3(0f);}
-let te=sw<.75f;let _e16=t_dv(select(sx,sy,te),sz/(1f+sz),1f,te,0f);return _e16;}
-fn tree_through(tf:f32,tg:vec3f,th:vec3f,ti:vec3f,tj:vec3f,tk:vec3f,tl:f32,tm:f32)->vec3f{if(tf<.25f){return vec3(0f);}
-let tv=dot(ti,tk);let _e13=t_au(tv,tl);let _e21=t_jz(ti,tj,tk,vec3(1f),vec3(0f),th,tm);return(tg*(_e13-saturate(tv)))+_e21;}
-fn tree_shade(tw:f32,tx:vec4f)->Taa{let ua=1f-tw;let _e5=t_oe(ua,tx.z);let _e8=t_kt(ua,_e5,tx.xy,tx.z);return _e8;}
-fn tree_ambient(ub:f32,uc:f32,ud:f32,ue:vec3f,uf:vec3f,ug:vec3f,uh:vec4f,ui:f32,uj:f32,uk:vec3f,ul:vec3f,um:vec3f,un:vec3f,uo:f32)->vec3f{if(ub<.25f){let _e19=t_nz(1f-uc,uh.x);let _e21=t_oj(ud,_e19,uk,um,un*ug,uo);return ue*_e21;}
-let _e23=tree_shade(uc,uh);let ve=ul*_e23.ae;let _e31=t_lh(ug,uh.w,select(t_am,ug,ub<.75f));let _e34=t_lo(um,ve,_e31,_e23.ac,_e23.ad);let _e37=t_mb(_e23,_e34,uk,ve,ud,uh.w,0f);let _e38=t_ms(_e23,ve,_e31,uf);let vh=_e37+_e38;let vi=mix(_e34.ag,_e34.ah,.5f+(.5f*ud));let _e53=t_nc(um,ve,1f,un,_e31,_e23.ad,ue,uj);return((ue*vh)+((uf*vi)*ui))+_e53;}
-fn tree_reflected(vj:f32,vk:f32,vl:vec4f,vm:f32)->f32{if(vj<.25f){let _e9=t_nz(1f-vk,vl.x);return 1f-_e9;}
-let _e12=tree_shade(vk,vl);let _e13=t_nw(_e12);return(_e13*vm)/.04f;}`;
+fn t_jc(jd:vec3f,je:vec3f,jf:f32,jg:vec3f,jh:vec3f,ji:vec2f,jj:vec2f)->vec3f{var local_1:bool;let jr=(ji.x*jj.y)-(jj.x*ji.y);let js=((jg*jj.y)-(jh*ji.y))*sign(jr);let jt=((jh*ji.x)-(jg*jj.x))*sign(jr);let ju=cross(js,je);let jv=cross(ju,js);if!(dot(ju,ju)<=.000000000000000000000001f){local_1=dot(jv,jv)<=.000000000000000000000000000001f;}else{local_1=true;}
+let _e40=local_1;if _e40{return jd;}
+let jw=clamp(t_al*jf,-1f,1f)*select(-1f,1f,dot(ju,jt)>=0f);return(normalize(ju)*jw)+(normalize(jv)*sqrt(1f-(jw*jw)));}
+fn t_jx(jy:f32,jz:f32,ka:vec3f,kb:vec3f)->vec3f{let kg=clamp(jy,0f,1f);let kh=clamp(1f-jz,0f,1f);let ki=.05f+((.62f*kg)*sqrt(kg));let kj=mix(ka,max(kb,ka),.68f);return(kh*ki)*(vec3(.01f)+(.36f*kj));}
+fn t_kk(kl:f32,km:f32,kn:f32,ko:f32)->f32{let kt=clamp(1f-kl,0f,1f);return max(1f-((clamp(km,0f,1f)*kn)*kt),ko);}
+fn t_ku(kv:vec3f,kw:vec3f,kx:vec3f,ky:vec3f,kz:vec3f,la:vec3f,lb:f32)->vec3f{let lj=dot(-(kv),kx);let lk=saturate((lj+.5f)/2.25f);let ll=saturate(-(dot(kw,kx)));let lm=1f-((.64f*ll)*ll);let ln=(lk*.36f)/(lm*lm);return la*((ky*mix(ln,saturate(lj),lb))+(kz*lb));}
+fn t_lo(lp:f32,lq:f32,lr:vec2f,ls:f32)->Taa{let lx=1f-lp;let ly=1f-(lr.y*lx);let lz=((1f-(lr.x*lx))*ly)*lq;let ma=clamp(ls*2.4f,0f,1f);let mb=mix(1f,mix(.48f,1f,smoothstep(.04f,.86f,lp)),ma);return Taa(lp,ly,lz,mb);}
+fn t_mc(md:vec3f,me:f32,mf:vec3f)->vec3f{return min(vec3(.88f),(.45f*md)+(mf*me));}
+fn t_mj(mk:vec3f,ml:vec3f,mm:vec3f,mn:f32,mo:f32)->Taf{let mu=(ml*(1f-mo))*(vec3(.07f)+mm);let mv=mk*((.5f*mn)+(.5f*mo));return Taf((ml*mo)+mu,mv+mu,mo);}
+fn t_mw(mx:Taa,my:Taf,mz:vec3f,na:vec3f,nb:f32,nc:f32,nd:f32)->vec3f{let nl=((my.ah*(1f-mx.ad))*(.5f-(.5f*nb)))*(.76f+(.24f*mx.ab));let nm=na*(((nc*(.28f+(1.1f*nd)))*(1f-(.5f*nb)))*mx.ad);return(((mz*mx.ad)+nm)*mx.ae)+nl;}
+fn t_nn(no:Taa,np:vec3f,nq:vec3f,nr:vec3f)->vec3f{let nw=(1f-no.ab)*(1f-no.ab);let _e13=t_jx(no.ab,no.ad,nq,nr);return np*(_e13+(((1f-no.ad)*nw)*(vec3(.066f)+(.68f*nq))));}
+fn t_nx(ny:vec3f,nz:vec3f,oa:f32,ob:vec3f,oc:vec3f,od:f32,oe:vec3f,of_:f32)->vec3f{let oo=nz*od;let op=oc*(oo+(.5f*ob));let oq=of_+(((1f-of_)*smoothstep(0f,.04f,of_))/21f);return mix(oe*(ny+op),ny+(.5f*((nz*oa)+oo)),oq);}
+fn t_or(os:Taa)->f32{return mix(.28f*os.ac,1f,os.ad);}
+fn t_ou(ov:f32,ow:f32)->f32{let _e4=t_kk(ov,ow,1.72f,.1f);return 1f-_e4;}
+fn t_oz(pa:f32,pb:f32)->f32{let _e4=t_kk(pa,pb,1.65f,.12f);return _e4;}
+fn t_pe(pf:f32,pg:f32,ph:vec3f,pi:vec3f,pj:vec3f,pk:f32)->vec3f{let pr=.5f+(.5f*pf);let ps=1f-(pg*mix(.45f,1f,pr));let pt=mix(pi,pj,.35f+(.48f*pr));let pu=1f-(.5f*pg);let pv=((pt*vec3f(.24f,.17f,.12f))*(1f-pk))*pu;return(ph*(.72f*ps))+pv;}
+fn t_pw(px:f32,py:f32,pz:f32,qa:f32)->f32{let qf=.5f*max(max(qa,pz*min(.21f,py)),.000001f);let qg=max(px-qf,0f);let qh=min(px+qf,1f);return max(min(qh,py)-qg,0f)/max(qh-qg,.000000000001f);}
+fn t_qi(qj:vec3f,qk:vec2f,ql:vec2f,qm:f32,qn:f32)->vec3f{let _e5=t_fr(ql,ql);let _e8=t_hg(qj,qk,_e5,1f-qn,qm);return _e8;}
+fn tree_pigment(qt:f32,qu:bool,qv:vec3f,qw:vec3f,qx:vec3f,qy:vec3f,qz:vec4f,ra:f32,rb:f32,rc:vec2f,rd:vec4f,re:f32,rf:f32)->vec3f{var face:vec3f;let _e17=t_qi(select(qw,qv,qu),vec2f(.5f,0f),rc,re,rf);face=_e17;if(qt<.75f){let _e29=t_pw(ra,qz.w,select(0f,1f,ra>0f),rb);face=mix(select(qy,qx,qu),qz.xyz,_e29);}
+let _e31=face;let _e42=t_fw(_e31,rc,rd.xy,rd.zw,.5f,vec2(0f),select(re,0f,qt<.75f),0f);return min(_e42,vec3(1f));}
+fn tree_leaf(ru:bool,rv:vec2f,rw:vec4f,rx:vec4f,ry:vec3f,rz:vec3f,sa:vec3f,sb:vec3f,sc:vec3f,sd:vec2f,se:vec4f,sf:vec4f,sg:vec4f,sh:f32,si:vec2f,sj:f32)->mat4x4f{var pigment:vec3f;var coat:vec3f;var local_2:bool;let ta=dpdx(rz);let tb=dpdy(rz);let tc=dpdx(rv);let td=dpdy(rv);let te=abs(tc)+abs(td);let tf=select(max(te.x,te.y),1f,(te.x+te.y)==0f);let _e34=t_ch(tf,rx.w);let th=saturate(abs(dot(ry,sa)));let _e38=t_az(rx);let _e41=t_bc(rw.z,_e38,sf.x);let _e44=t_bj(sd.x,se.zw);let _e49=t_cv(ru,select(sc,sb,ru),rw.z,_e44,_e41-1f);pigment=_e49;let _e51=pigment;let _e53=t_qi(_e51,rv,sd,sg.w,sj);pigment=_e53;let _e58=t_di(sf.y,rw.z,_e38.x,rx.w,_e34);let _e61=t_fr(sd,sd);let _e63=t_gu(_e58,1f-sj,_e61,sg.w);let tl=_e63.x;let _e69=t_fa(ru,si.x,tl,si.y,0f,0f);coat=_e69;if(sf.z>0f){local_2=!(ru);}else{local_2=false;}
+let _e78=local_2;if _e78{let _e79=pigment;let _e82=t_en(_e79,sf.z,th,_e38.y,_e34);pigment=_e82;let _e91=t_fa(false,si.x,tl,si.y,sf.z,_e38.y*(1f-_e34));coat=_e91;}
+let _e92=pigment;let _e100=t_fw(_e92,sd,se.xy,se.zw,.5f,vec2(0f),sg.w,0f);let _e103=fwidth(rx.z);let _e105=t_cm(rx.z,_e103,sf.w);let _e106=t_bo(_e105,sh,tf);let _e109=t_bv(_e100,_e41,_e106*sg.xyz);let _e110=t_cc(_e34,th);let _e117=t_hz(ry,ta,tb,tc,td,rw.xy,vec2(0f),select(-1f,1f,ru),_e110);let _e119=coat.y;let _e122=coat.x;let _e125=coat.z;return mat4x4f(vec4f(_e109,_e119),vec4f(_e117,_e122),vec4(_e125),vec4(0f));}
+fn tree_round(tr:vec3f,ts:vec3f,tt:vec3f,tu:vec2f)->vec3f{let _e5=dpdx(ts);let _e6=dpdy(ts);let _e7=dpdx(tu);let _e8=dpdy(tu);let _e9=t_jc(tr,tt,tu.y,_e5,_e6,_e7,_e8);return _e9;}
+fn tree_tissue(tz:f32,ua:vec4f,ub:vec4f,uc:f32)->vec3f{if(tz<.25f){return vec3(0f);}
+let uh=tz<.75f;let _e16=t_dv(select(ua,ub,uh),uc/(1f+uc),1f,uh,0f);return _e16;}
+fn tree_through(ui:f32,uj:vec3f,uk:vec3f,ul:vec3f,um:vec3f,un:vec3f,uo:f32,up:f32)->vec3f{if(ui<.25f){return vec3(0f);}
+let uy=dot(ul,un);let _e13=t_au(uy,uo);let _e21=t_ku(ul,um,un,vec3(1f),vec3(0f),uk,up);return(uj*(_e13-saturate(uy)))+_e21;}
+fn tree_shade(uz:f32,va:vec4f)->Taa{let vd=1f-uz;let _e5=t_oz(vd,va.z);let _e8=t_lo(vd,_e5,va.xy,va.z);return _e8;}
+fn tree_ambient(ve:f32,vf:f32,vg:f32,vh:vec3f,vi:vec3f,vj:vec3f,vk:vec4f,vl:f32,vm:f32,vn:vec3f,vo:vec3f,vp:vec3f,vq:vec3f,vr:f32)->vec3f{if(ve<.25f){let _e19=t_ou(1f-vf,vk.x);let _e21=t_pe(vg,_e19,vn,vp,vq*vj,vr);return vh*_e21;}
+let _e23=tree_shade(vf,vk);let wh=vo*_e23.ae;let _e31=t_mc(vj,vk.w,select(t_am,vj,ve<.75f));let _e34=t_mj(vp,wh,_e31,_e23.ac,_e23.ad);let _e37=t_mw(_e23,_e34,vn,wh,vg,vk.w,0f);let _e38=t_nn(_e23,wh,_e31,vi);let wk=_e37+_e38;let wl=mix(_e34.ag,_e34.ah,.5f+(.5f*vg));let _e53=t_nx(vp,wh,1f,vq,_e31,_e23.ad,vh,vm);return((vh*wk)+((vi*wl)*vl))+_e53;}
+fn tree_reflected(wm:f32,wn:f32,wo:vec4f,wp:f32)->f32{if(wm<.25f){let _e9=t_ou(1f-wn,wo.x);return 1f-_e9;}
+let _e12=tree_shade(wn,wo);let _e13=t_or(_e12);return(_e13*wp)/.04f;}`;

@@ -2,7 +2,11 @@
 //! too thin for that are drawn as fewer, thicker ones: in each group's box
 //! the longest stays where it is and takes the width of all of them, so a
 //! bare crown keeps its haze of twigs.
-use super::{boxes::boxes, cover::Cover, StepWood};
+use super::{
+    boxes::{boxes, deep},
+    cover::Cover,
+    StepWood,
+};
 use crate::{
     math::{Transcendental, Vec3},
     surface::{BarkAges, Curve, CurvePoint},
@@ -11,7 +15,7 @@ use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI};
 
 /// Fewer twigs than this are drawn round, since so few flat ones do not look
 /// the same from every side.
-const FEW: usize = 256;
+const FEW: usize = 512;
 /// The angle in radians whose multiples lie evenly round a circle.
 const GOLDEN: f64 = 2.399963;
 
@@ -79,7 +83,7 @@ impl<'a> Wood<'a> {
         let top = top.map_or(0, |i| i as u32);
         let middle = |s: &Stretch| s.ends[0].lerp(s.ends[1], 0.5);
         let middles: Vec<Vec3> = twigs.iter().map(middle).collect();
-        let (order, groups) = boxes(&middles, size);
+        let (order, groups) = boxes(&middles, |i| twigs[i as usize].sky, size);
         let mut sticks = Vec::with_capacity(groups.len());
         for g in groups {
             gathered(&twigs, &order[g], top, size, thin, &mut sticks);
@@ -172,13 +176,18 @@ fn strokes(points: &[CurvePoint], cover: &mut Cover) {
 /// The sticks for one box: one, or where that would be thicker than wood this
 /// step draws as it is, those of the smaller boxes in it.
 fn gathered(all: &[Stretch], group: &[u32], top: u32, size: f64, thin: f64, out: &mut Vec<Stick>) {
-    let one = stick(all, group, top, size);
-    if one.half <= thin || group.len() == 1 {
+    let wide = deep(group.iter().map(|&i| all[i as usize].sky));
+    let one = stick(all, group, top, size * wide);
+    if one.half <= thin * wide || group.len() == 1 {
         return out.push(one);
     }
     let middle = |&i: &u32| all[i as usize].ends[0].lerp(all[i as usize].ends[1], 0.5);
     let middles: Vec<Vec3> = group.iter().map(middle).collect();
-    let (order, parts) = boxes(&middles, size / 2.0);
+    let (order, parts) = boxes(
+        &middles,
+        |i| all[group[i as usize] as usize].sky,
+        size / 2.0,
+    );
     for part in parts {
         let part: Vec<u32> = order[part].iter().map(|&i| group[i as usize]).collect();
         gathered(all, &part, top, size / 2.0, thin, out);

@@ -86,15 +86,19 @@ treeSunlit += saturate(dot(normal, light.direction)) * light.color;
 /** A fruit's skin, which stands past every petal, lets no light through: it is lit as wood. */
 const PLACED = /* glsl */ `vShade = aShade;
 vAlong = aAlong;
-vShade.zw = fract(vShade.zw + aAlong.z * vec2(${BLADE_STEP}));
+vShade.zw = fract(vShade.zw + floor(aAlong.z) * vec2(${BLADE_STEP}));
 if (aAlong.x > 1.0) vShade.y = 0.0;`;
 /** What the material itself is coloured, under the colour of the leaf. */
 const PIGMENT = /* glsl */ `vec3 treeDye = diffuseColor.rgb;
-float treePixel = fwidth(vAlong.x);
+float treePixel = fwidth(vAlong.x), treeFlat = floor(4.0 * fract(vAlong.z) + 0.5);
+bool treeFront = treeFlat == 1.0 || treeFlat != 2.0 && gl_FrontFacing;
 treeThick = treeTissue.x;
 treeSheen = treeTissue.w;
 #include <color_fragment>
-if (vShade.y > 0.25) diffuseColor.rgb = treeDye * tree_pigment(vShade.y, gl_FrontFacing, treeLeaf, treeLeafBack, treePetalThrough.rgb, treePetalBack, treePetalEye, vAlong.x, treePixel, vShade.zw, treeVariation, treeEdge.w, vShade.x);`;
+if (vShade.y > 0.25) diffuseColor.rgb = treeDye * tree_pigment(vShade.y, treeFront, treeLeaf, treeLeafBack, treePetalThrough.rgb, treePetalBack, treePetalEye, vAlong.x, treePixel, vShade.zw, treeVariation, treeEdge.w, vShade.x);`;
+/** A coarser level's flat blade is lit as the round needles it stands for. */
+const ROUND = /* glsl */ `if (treeFlat > 0.0) normal = tree_round(normal, -vViewPosition, normalize(vViewPosition), vAlong.xy);
+`;
 const TISSUE = /* glsl */ `
 treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeThick);
 treeSunlit = vec3(0);
@@ -174,7 +178,7 @@ export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: 
     shader.vertexShader = `attribute vec4 aShade;\nattribute vec3 aAlong;\nvarying vec4 vShade;\nvarying vec3 vAlong;\n${TOWARD}` +
       at(vertex, chunk("shadowmap_vertex"), at(ShaderChunk.shadowmap_vertex, SUN_STEP, SUN_STEP.replace("shadowWorldNormal", "treeToward( shadowWorldNormal, directionalShadowMatrix[ i ] )"), false), false);
     let f = at(shader.fragmentShader, chunk("lights_physical_pars_fragment"), DECLARED + (bark ? BARK_DECLARED : "") + (leaf ? LEAF_DECLARED : ""));
-    if (bark || leaf) f = at(f, chunk("normal_fragment_maps"), (bark ? BARK_FRAGMENT : "") + (leaf ? LEAF_FRAGMENT : ""));
+    f = at(f, chunk("normal_fragment_maps"), ROUND + (bark ? BARK_FRAGMENT : "") + (leaf ? LEAF_FRAGMENT : ""));
     f = at(f, chunk("color_fragment"), PIGMENT, false);
     f = at(f, chunk("lights_physical_fragment"), TISSUE);
     shader.fragmentShader = at(f, chunk("lights_fragment_end"), AMBIENT, false);

@@ -36,7 +36,12 @@ export interface ForestOptions extends Pick<ThreeTreeOptions, "tsl" | "crownLigh
 
 /** A placed tree, to move or remove it by. */
 export interface ForestTree { readonly model: number; readonly matrix: Matrix4 }
-interface Placed extends ForestTree { scale: number; slot: number; ball: Sphere; back: Matrix4 }
+/** `away` is its distance from the camera in metres, in the last update. */
+interface Placed extends ForestTree { scale: number; slot: number; away: number; ball: Sphere; back: Matrix4 }
+
+/** What stands nearest is drawn first, so that the card shades little of what
+ * it hides: a finer step before a coarser one, and a tree's own leaves first. */
+const NEAREST = 100;
 
 /** Every tree drawn with one geometry, an instance each. */
 class List {
@@ -44,7 +49,10 @@ class List {
   private room = 0;
   private matrices = new InstancedBufferAttribute(new Float32Array(0), 16);
   count = 0;
-  constructor(private readonly forest: Group, private readonly geometry: BufferGeometry, private readonly material: Material, private readonly cast: boolean, private readonly layer?: number) {}
+  constructor(
+    private readonly forest: Group, private readonly geometry: BufferGeometry, private readonly material: Material,
+    private readonly cast: boolean, private readonly turn: number, private readonly layer?: number,
+  ) {}
 
   add({ elements }: Matrix4): void {
     if (this.count === this.room) this.grow();
@@ -62,6 +70,7 @@ class List {
     mesh.instanceMatrix = this.matrices;
     mesh.frustumCulled = false;
     mesh.castShadow = this.cast;
+    mesh.renderOrder = this.turn;
     mesh.receiveShadow = this.layer === undefined;
     if (this.layer !== undefined) mesh.layers.set(this.layer);
     this.forest.add(mesh);
@@ -100,6 +109,8 @@ interface Shared {
 export class ThreeForest extends Group {
   private readonly models: Shared[];
   private readonly trees: Placed[] = [];
+  /** The same trees, nearest first, so that what they hide is not shaded. */
+  private readonly order: Placed[] = [];
   private readonly view = new Frustum();
   private readonly seen = new Matrix4();
   private readonly eye = new Vector3();
@@ -124,8 +135,9 @@ export class ThreeForest extends Group {
   /** Places a tree of model `model`; `matrix` must scale it evenly. */
   plant(model: number, matrix: Matrix4): ForestTree {
     if (!this.models[model]) throw Error(`The forest has ${this.models.length} models and no model ${model}`);
-    const tree: Placed = { model, matrix: new Matrix4(), scale: 1, slot: this.trees.length, ball: new Sphere(), back: new Matrix4() };
+    const tree: Placed = { model, matrix: new Matrix4(), scale: 1, slot: this.trees.length, away: 0, ball: new Sphere(), back: new Matrix4() };
     this.trees.push(tree);
+    this.order.push(tree);
     this.move(tree, matrix);
     return tree;
   }
@@ -141,6 +153,7 @@ export class ThreeForest extends Group {
   /** Takes a tree out. No other tree is rebuilt. */
   fell(tree: ForestTree): void {
     const own = this.own(tree), last = this.trees.pop()!;
+    this.order.splice(this.order.indexOf(own), 1);
     if (last === own) return void (own.slot = -1);
     this.trees[own.slot] = last;
     last.slot = own.slot;
@@ -167,15 +180,18 @@ export class ThreeForest extends Group {
       for (const list of lists.values()) list.count = 0;
       for (const cell of cells) cell.clear();
     }
-    for (const tree of this.trees) {
+    for (const tree of this.order) {
+      tree.away = Math.max(camera.near, tree.scale * this.models[tree.model].box.distanceToPoint(this.at.copy(this.eye).applyMatrix4(tree.back)));
+    }
+    this.order.sort((a, b) => a.away - b.away);
+    for (const tree of this.order) {
       const inside = this.view.intersectsSphere(tree.ball), near = this.ball;
       if (!inside) {
         near.center.copy(tree.ball.center);
         near.radius = tree.ball.radius + shadowReach;
         if (!this.view.intersectsSphere(near)) continue;
       }
-      const away = Math.max(camera.near, tree.scale * this.models[tree.model].box.distanceToPoint(this.at.copy(this.eye).applyMatrix4(tree.back)));
-      const metre = focal * tree.scale / (deep ? away : 1);
+      const metre = focal * tree.scale / (deep ? tree.away : 1);
       if (inside || shadowLayer === undefined) this.draw(tree, metre, deep ? focal * tree.scale : 0);
       if (shadowLayer !== undefined) this.shade(tree, metre, shadowLayer);
     }
@@ -189,9 +205,9 @@ export class ThreeForest extends Group {
 
   private draw(tree: Placed, metre: number, focal: number): void {
     const model = this.models[tree.model], k = this.step(model, metre), { steps } = model.steps;
-    if (k >= 0) this.list(model, `wood ${k}`, steps[k].wood, model.steps.wood).add(tree.matrix);
-    else model.wood.forEach(({ geometry, material }, i) => this.list(model, `own wood ${i}`, geometry, material as Material).add(tree.matrix));
-    if (k >= 0 && k < model.whole) return this.list(model, `leaves ${k}`, steps[k].foliage, model.steps.foliage).add(tree.matrix);
+    if (k >= 0) this.list(model, `wood ${k}`, -k, steps[k].wood, model.steps.wood).add(tree.matrix);
+    else model.wood.forEach(({ geometry, material }, i) => this.list(model, `own wood ${i}`, -NEAREST, geometry, material as Material).add(tree.matrix));
+    if (k >= 0 && k < model.whole) return this.list(model, `leaves ${k}`, -k, steps[k].foliage, model.steps.foliage).add(tree.matrix);
     for (const cell of model.cells) {
       this.ball.copy(cell.ball).applyMatrix4(tree.matrix);
       if (!this.view.intersectsSphere(this.ball)) continue;
@@ -199,6 +215,7 @@ export class ThreeForest extends Group {
       const mesh = cell.drawn((this.options.leaf ?? 1) / pixels, tree.matrix);
       if (mesh.parent) continue;
       mesh.receiveShadow = true;
+      mesh.renderOrder = -NEAREST;
       mesh.castShadow = this.options.shadowLayer === undefined;
       this.add(mesh);
     }
@@ -208,13 +225,13 @@ export class ThreeForest extends Group {
   private shade(tree: Placed, metre: number, layer: number): void {
     const model = this.models[tree.model], { steps, foliage, wood } = model.steps, k = this.step(model, metre, 4 * (this.options.group ?? 6));
     const s = k < 0 ? model.whole - 1 : Math.min(k, model.whole - 1);
-    this.list(model, `shade of leaves ${s}`, steps[s].foliage, foliage, layer).add(tree.matrix);
-    this.list(model, `shade of wood ${s}`, steps[s].wood, wood, layer).add(tree.matrix);
+    this.list(model, `shade of leaves ${s}`, 0, steps[s].foliage, foliage, layer).add(tree.matrix);
+    this.list(model, `shade of wood ${s}`, 0, steps[s].wood, wood, layer).add(tree.matrix);
   }
 
-  private list(model: Shared, name: string, geometry: BufferGeometry, material: Material, layer?: number): List {
+  private list(model: Shared, name: string, turn: number, geometry: BufferGeometry, material: Material, layer?: number): List {
     let list = model.lists.get(name);
-    if (!list) model.lists.set(name, list = new List(this, geometry, material, layer !== undefined || this.options.shadowLayer === undefined, layer));
+    if (!list) model.lists.set(name, list = new List(this, geometry, material, layer !== undefined || this.options.shadowLayer === undefined, turn, layer));
     return list;
   }
 
@@ -227,6 +244,6 @@ export class ThreeForest extends Group {
       tree.dispose();
       steps.dispose();
     }
-    this.trees.length = 0;
+    this.trees.length = this.order.length = 0;
   }
 }

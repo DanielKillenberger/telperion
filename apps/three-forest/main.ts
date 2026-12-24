@@ -2,6 +2,7 @@
  * and 450 seedlings, drawn by `telperion/forest`. `?api=webgpu` draws it with
  * WebGPURenderer, `?view=ground` starts at a walker's eye, `?shadows=0` leaves
  * the shadows out, `?trees=0.1` plants a tenth, `?group=` and `?leaf=` set the two limits in pixels.
+ * `?rows=1440` chooses detail for a picture that high whatever its size.
  * Hold W or S, or drag and scroll, to move. */
 import {
   Color, DirectionalLight, HemisphereLight, MathUtils, Matrix4, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry,
@@ -52,9 +53,10 @@ function planted(forest: ThreeForest): void {
 }
 
 async function start() {
+  const antialias = asked.get("antialias") !== "0", crownLight = asked.get("light") !== "0";
   const webgpu = asked.get("api") === "webgpu", shadows = asked.get("shadows") !== "0";
   const tsl = webgpu ? await import("three/tsl") : undefined;
-  const renderer = webgpu ? new (await import("three/webgpu")).WebGPURenderer({ antialias: true }) : new WebGLRenderer({ antialias: true });
+  const renderer = webgpu ? new (await import("three/webgpu")).WebGPURenderer({ antialias }) : new WebGLRenderer({ antialias });
   if ("init" in renderer) await renderer.init();
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = PCFShadowMap;
@@ -63,7 +65,7 @@ async function start() {
   const { models, took } = await grown();
   say("Preparing the forest");
   const before = performance.now();
-  const forest = new ThreeForest(models, { tsl, group: number("group", 6), leaf: number("leaf", 1), shadowLayer: shadows ? SHADOW_LAYER : undefined });
+  const forest = new ThreeForest(models, { tsl, crownLight, group: number("group", 6), leaf: number("leaf", 1), shadowLayer: shadows ? SHADOW_LAYER : undefined });
   planted(forest);
   const prepareMs = performance.now() - before;
 
@@ -106,7 +108,7 @@ async function start() {
     sun.target.position.copy(camera.position).addScaledVector(look, 60).setY(0);
     sun.position.copy(sun.target.position).add(new Vector3(60, 90, 40));
     const from = performance.now();
-    forest.update(camera, renderer.domElement.height);
+    forest.update(camera, number("rows", renderer.domElement.height));
     const updateMs = performance.now() - from;
     renderer.render(scene, camera);
     return updateMs;

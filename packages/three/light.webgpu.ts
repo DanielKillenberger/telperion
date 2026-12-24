@@ -24,7 +24,7 @@ interface LightingModel { start(b: Builder): void; direct(input: Record<string, 
 /** The generated functions as callable nodes, the shared ones included. */
 function functions(tsl: Tsl, wgpu: boolean): Record<string, Node> {
   const parts = wgpu ? LIGHT_WGSL.split(/^(?=fn )/m) : LIGHT_GLSL.split(/^(?=(?!return)\w+ \w+\()/m);
-  const asked = /^(?:fn|\w+) (tree_(?:pigment|leaf|tissue|through|ambient|reflected))\(/;
+  const asked = /^(?:fn|\w+) (tree_(?:pigment|leaf|round|tissue|through|ambient|reflected))\(/;
   const shared = parts.filter(part => !asked.test(part)).join("");
   const include = [(wgpu ? tsl.wgsl : tsl.glsl)(shared)];
   return Object.fromEntries(parts.flatMap(part => {
@@ -71,16 +71,21 @@ export function lightNodes(
   const place = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aAlong") ? t.attribute("aAlong", "vec3") : t.vec3(0))(), along = place.x;
   // A fruit's skin stands past every petal and is lit as wood, as in `./light`.
   const kind = t.select(along.greaterThan(1), 0, shade.y);
-  const draws = t.varying(shade.zw.add(place.z.mul(t.vec2(...BLADE_STEP))).fract());
+  const draws = t.varying(shade.zw.add(place.z.floor().mul(t.vec2(...BLADE_STEP))).fract());
+  // A coarser level's flat blade is lit as the round needles it stands for, as in `./light`.
+  const flat = place.z.fract().mul(4).round(), front = flat.equal(1).or(flat.notEqual(2).and(t.frontFacing));
   const made = new Map<boolean, Record<string, Node>>();
   const asked = (wgpu: boolean) => {
     const own = made.get(wgpu) ?? functions(tsl, wgpu);
     made.set(wgpu, own);
     return own;
   };
-  const { normalNode, close } = maps.bark || maps.leaf ? closeNodes(tsl, maps, row, kind, draws, hidden, asked) : { normalNode: undefined, close: undefined };
+  const seen: Node = t.normalViewGeometry.mul(t.faceDirection);
+  const normal = (wgpu: boolean) => t.select(flat.greaterThan(0), asked(wgpu).tree_round(seen, t.positionView, t.positionViewDirection, place.xy), seen);
+  const { normalNode, close } = maps.bark || maps.leaf ? closeNodes(tsl, maps, row, kind, draws, hidden, asked, front, normal)
+    : { normalNode: t.Fn((b: Builder) => normal(b.renderer.backend.isWebGPUBackend === true))(), close: undefined };
   Object.assign(material, {
-    ...normalNode && { normalNode },
+    normalNode,
     // A leaf reads its shadow a step toward the light, as `SHADOW` of `./light`:
     // Three.js then steps along the normal, whichever way the leaf faces. It
     // takes one such place for every light, so beside a second light with a
@@ -100,7 +105,7 @@ export function lightNodes(
       model.start = b => {
         // The maps are read where the normal is: before anything else asks of them.
         if (close) t.normalView.toStack();
-        const pigment = ask.tree_pigment(kind, t.frontFacing, row.treeLeaf, row.treeLeafBack, row.treePetalThrough.xyz, row.treePetalBack,
+        const pigment = ask.tree_pigment(kind, front, row.treeLeaf, row.treeLeafBack, row.treePetalThrough.xyz, row.treePetalBack,
           row.treePetalEye, along, t.fwidth(along), draws, row.treeVariation, row.treeEdge.w, hidden);
         colour.assign(t.select(kind.greaterThan(0.25), pigment.mul(t.materialColor.xyz), colour));
         if (close) {

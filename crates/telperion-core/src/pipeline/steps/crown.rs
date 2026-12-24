@@ -207,10 +207,12 @@ impl<'a> Crown<'a> {
         }
     }
 
-    /// Its groups at most `size` metres across.
+    /// Its groups at most `size` metres across, or wider where they are `deep`.
     pub(super) fn pieces(&self, size: f64) -> Pieces {
         let at: Vec<Vec3> = self.middles().collect();
-        let (order, groups) = boxes(&at, size);
+        let sky = &self.instances.sky_visibility;
+        let sky = |i: u32| f64::from(sky.get(i as usize).copied().unwrap_or(255)) / 255.0;
+        let (order, groups) = boxes(&at, sky, size);
         Pieces { order, groups }
     }
 
