@@ -1,0 +1,112 @@
+{
+ "title": "The base of a dead leaf frays into fibre around the trunk",
+ "tree": "Chinese windmill palm (174), 17 years, seeds 4, 104 and 204",
+ "fault": "B:major:Exposed woody trunk lacks the thick shaggy covering of interwoven brown fibres",
+ "session": "six-palm",
+ "from": 0,
+ "view": "bark.png",
+ "rows": [
+  {
+   "row": "/canopy/leafBases",
+   "why": "sets how many stubs there are; the wood between them stays bare",
+   "tries": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "row": "/canopy/leafBaseLength",
+   "why": "longer stubs become bare wooden poles, not fibre",
+   "tries": [
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "row": "/canopy/leafBasePitch",
+   "why": "turns the stubs up, out or down",
+   "tries": [
+    13,
+    14,
+    15,
+    16
+   ]
+  },
+  {
+   "row": "/canopy/leafBaseWidth",
+   "why": "closes the trunk with smooth scales, as on a date palm; nothing hangs or frays",
+   "tries": [
+    17,
+    18,
+    19,
+    20
+   ]
+  },
+  {
+   "row": "/canopy/leafBaseFlatness",
+   "why": "changes the section of a stub",
+   "tries": [
+    21,
+    22,
+    23,
+    24
+   ]
+  },
+  {
+   "row": "/canopy/leafBaseWeathering",
+   "why": "wears the lower stubs away and shows more bare wood",
+   "tries": [
+    25,
+    26,
+    27,
+    28
+   ]
+  },
+  {
+   "row": "/material/furrowStrength",
+   "why": "shading on the bare wood",
+   "tries": [
+    29,
+    30,
+    31,
+    32
+   ],
+   "seen": "hardly any change between 0 and 1 on this trunk"
+  },
+  {
+   "row": "/material/barkGrainStrength",
+   "why": "streaks painted on a smooth cylinder; the outline stays clean",
+   "tries": [
+    33,
+    34,
+    35,
+    36
+   ],
+   "seen": "0 is plain wood, 1 a darker streaked wood"
+  }
+ ],
+ "picture": 19,
+ "missing": "A palm's leaf sheath is a woven sheet of fibres. When the leaf dies the soft tissue rots, the fibres stay on the trunk as a loose dark mat, and the stubs of the stalks stick out of it. Today a dead leaf leaves only its stub (`/canopy/leafBases`), so the trunk between the stubs is bare wood.",
+ "proposal": {
+  "row": "/canopy/leafBaseFibre",
+  "meaning": "The share of a dead leaf's sheath that stays on the trunk as loose fibre around its stub. It covers the wood between the stubs, breaks the trunk's outline and wears off with the stub.",
+  "unit": "share",
+  "low": 0,
+  "high": 1
+ },
+ "cause": "The fibre is the leaf's own sheath, left when the rest decays, so its amount follows from the leaves the stem has shed; nothing is painted on.",
+ "organ": "The retained leaf base is the organ and exists, with its place, age and weathering. It lacks the sheath tissue. Widening the base to close the trunk gives smooth scales (iteration 19), not fibre.",
+ "seeds": "Yes: each base has its own place and age, and the fibre frays differently at each.",
+ "acceptance": "On the windmill palm at 17 years, seeds 4, 104 and 204, the trunk between the stubs is covered by loose dark fibre and its outline is ragged, beside the photograph from Oregon (30 January 2015).",
+ "known": {
+  "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way": "about the living fan",
+  "in-a-lean-year-a-plant-sheds-its-costliest-shoots-before-it": "about which shoots die, not what stays of a leaf",
+  "fn-383-rung-2a-renderer-shading-shadow": "about shading",
+  "physical-3d-detached-curling-bark-strips": "peels plates of bark off the wood; a palm's fibre is the sheath of its dead leaves and stands on the leaf base",
+  "scale-conifer-sprays": "about conifer leaves"
+ }
+}
