@@ -1133,4 +1133,6 @@ pub fn place_carried_sprays(
 #[cfg(all(test, feature = "geometry"))]
 mod organic_tests;
 #[cfg(all(test, feature = "geometry"))]
+mod pose_tests;
+#[cfg(all(test, feature = "geometry"))]
 mod tiling_tests;
