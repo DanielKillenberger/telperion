@@ -229,6 +229,7 @@ const cases = {
     assert.match(look, /^\/\?look=oak-gold&species=japanese-maple&tab=fit/);
     const { step } = await did(at.call('get_studio_state', {}));
     await refused(at.call('select_preset', { id: 'refused' }), /^build-refused/);
+    await at.stands('oak-gold');
     assert.equal(await at.rests(), look);
     await did(at.call('select_preset', { id: 'birch' }));
     assert.equal(await at.rests(), B);

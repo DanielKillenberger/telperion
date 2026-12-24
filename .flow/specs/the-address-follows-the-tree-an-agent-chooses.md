@@ -40,6 +40,7 @@ What slowed the build, and what became of it.
 
 - **No test reached the Studio page's address.** The page's logic sits in one component and the unit tests run without a page. Fixed here: `npm run test:studio-address` drives the page with a paired agent in CI.
 - **`npm run dev` has no library.** The live proof needed a stand-in for `/api/trees`, about 5 minutes. No change proposed; the full library runs under `wrangler pages dev`.
+- **A selection sent right after a refused build is refused with the old error.** Until the earlier tree is built again, `rendered` in `apps/studio/fit/session.ts` still reads the last build's error. It was so before this change, and neither tree nor address changes. It failed one CI run of the page test, which now waits for the tree. Proposed as its own defect: an edit answers for its own build only.
 
 ## Open Questions
 
@@ -49,3 +50,4 @@ None.
 
 Flow-Review: 4560f291afdf4095347634819abe6f467f45f885 NEEDS_WORK round=1 by=openai/gpt-6-astra family=other lenses=1/1 declined=S1
 Flow-Review: 3487058b34d70849a06e209475aaf0c74343d37f NEEDS_WORK round=2 by=openai/gpt-6-astra family=other lenses=1/1 declined=S1
+Flow-Review: 3560e90851828bd3e772b423e0e24f26e6327894 SHIP round=3 by=openai/gpt-6-astra family=other lenses=1/1 declined=S1
