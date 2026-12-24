@@ -1,0 +1,5 @@
+# Friction
+
+- **24 Dec 2026, facts step.** Commons' search answers "too busy" for minutes at a time as a normal answer, and the photograph search hung on it for 9 minutes. Removed here: the search walks the species' category first and gives up after three such answers. Pacing at one request in 5 s still costs about 4 minutes a species.
+- **24 Dec 2026, review.** A read-only reviewer cannot register a job with `telperion-heavy`, so all three read the code and ran nothing. Cost: no minutes, but no finding was reproduced by its finder. A queue directory a reviewer may write to, or permission for sub-second Python checks outside the queue, would remove it.
+- **24 Dec 2026, CI.** The package job builds the pull request merged with master but takes its growth base from a master run that is an ancestor of the branch's head. With #343 merged after this branch began, it blamed this change, which ships nothing, for #343's growth of three files. Cost: one failed run and a merge of master. Taking the base from the merge's first parent would remove it.

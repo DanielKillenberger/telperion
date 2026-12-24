@@ -506,7 +506,7 @@ TelperionStatus telperion_session_build_seasonal_mesh(
 );
 
 /* Seasonal mesh sidecars borrowed for the mesh lifetime. Non-seasonal
- * builds (and missing coarse LODs) return zero counts and null pointers. */
+ * builds return zero counts and null pointers. */
 typedef struct TelperionFoliageGrowthView {
     uint32_t leaf_count;
     const uint64_t* keys;
@@ -522,7 +522,6 @@ typedef struct TelperionWoodGrowthView {
 
 TelperionStatus telperion_mesh_foliage_growth(const TelperionMesh* mesh, TelperionFoliageGrowthView* out_view);
 TelperionStatus telperion_mesh_wood_growth(const TelperionMesh* mesh, TelperionWoodGrowthView* out_view);
-TelperionStatus telperion_mesh_wood_coarse_growth(const TelperionMesh* mesh, TelperionWoodGrowthView* out_view);
 
 /* ---- Mesh, foliage & collider buffer views ---- */
 void telperion_mesh_free(TelperionMesh* mesh);
@@ -579,14 +578,21 @@ TelperionStatus telperion_mesh_wood_attributes(
     const TelperionMesh* mesh,
     TelperionWoodAttributesView* out_attrs
 );
-/* Un-subdivided coarse wood for LOD1/LOD2 when LOD0 carries baked macro bark relief (vertex_count == 0 otherwise). */
-TelperionStatus telperion_mesh_wood_coarse(
+/* A coarser level of the wood, borrowed for the mesh lifetime. It holds the twig under
+ * every leaf, with fewer sides and rings, and none of the bark's relief. It stands within error_m metres of the wood
+ * it is cut from, so show it from the distance where that is too small to see. */
+typedef struct TelperionWoodLevel {
+    TelperionWoodView wood;
+    TelperionWoodAttributesView attributes;
+    TelperionWoodGrowthView growth; /* no vertices on a mesh built without its season */
+    float error_m;
+} TelperionWoodLevel;
+uint32_t telperion_mesh_wood_level_count(const TelperionMesh* mesh);
+/* Level `index`, finest first. */
+TelperionStatus telperion_mesh_wood_level(
     const TelperionMesh* mesh,
-    TelperionWoodView* out_wood
-);
-TelperionStatus telperion_mesh_wood_coarse_attributes(
-    const TelperionMesh* mesh,
-    TelperionWoodAttributesView* out_attrs
+    uint32_t index,
+    TelperionWoodLevel* out_level
 );
 /* Per-vertex dual-chart parent collar contact [parent_along, parent_angle_rad, parent_radius, parent_share]. */
 TelperionStatus telperion_mesh_wood_contacts(
@@ -595,7 +601,7 @@ TelperionStatus telperion_mesh_wood_contacts(
     uint32_t* out_vertex_count
 );
 /* Per vertex of telperion_mesh_wood, the share [0, 1] of the bark's relief that stands in the
- * positions: trace only the rest. The coarse wood carries none. */
+ * positions: trace only the rest. The coarser levels carry none. */
 TelperionStatus telperion_mesh_wood_relief_shares(
     const TelperionMesh* mesh,
     const float** out_ptr,

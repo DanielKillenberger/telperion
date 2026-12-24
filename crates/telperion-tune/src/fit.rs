@@ -2,7 +2,10 @@
 use std::{fs, path::Path};
 
 use serde_json::{json, Value};
-use telperion_core::{params, Family};
+use telperion_core::{
+    catalogue::{self, Entry},
+    params, Family,
+};
 
 use crate::args::Args;
 use crate::brief::Brief;
@@ -18,6 +21,30 @@ pub fn wire(s: &Session, family: &Family) -> Value {
         specimen.canopy.max_instances = u32::MAX as usize;
     }
     params::metadata(&specimen)
+}
+
+/// The family in the wire file at `path`, as `wire` writes it. A row the
+/// file does not state is refused by name: the parser would take the
+/// baseline's value for it, and the session would start from another tree.
+pub fn unwire(path: &Path) -> Result<Family, Refusal> {
+    let at = path.display().to_string();
+    let bad = |why: String| Refusal::new("bad-family", format!("{at}: {why}")).at(at.as_str());
+    let text = fs::read_to_string(path).map_err(|e| bad(e.to_string()))?;
+    let value: Value = serde_json::from_str(&text).map_err(|e| bad(format!("is not JSON: {e}")))?;
+    let mut family = params::parse(&value).map_err(|e| bad(e.to_string()))?;
+    let unstated: Vec<&str> = (catalogue::entries().map(Entry::path))
+        .filter(|row| value.pointer(row).is_none())
+        .collect();
+    if let Some(first) = unstated.first() {
+        let why = format!("states no {first}, one of {} rows missing", unstated.len());
+        return Err(bad(why).admits(json!({"rows": unstated})));
+    }
+    if family.canopy.max_instances == u32::MAX as usize {
+        family.canopy.max_instances = usize::MAX;
+    }
+    // A specimen's seed is not its species': the brief states the seeds.
+    family.skeleton.seed = Family::default().skeleton.seed;
+    Ok(family)
 }
 
 pub fn amend(root: &Path, args: &Args) -> Done {

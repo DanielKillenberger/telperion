@@ -46,3 +46,7 @@ After a failure the gate reruns the failed set first and stops there while it st
 ## 2026-12-23, part B: a gift test that fails under load
 
 `tests/gifts.test.ts`, "refuses a concurrent design based on a stale revision", got 200 twice instead of 200 and 409, once, while the machine was busy. Two designs written at once may both be accepted; whether the race is in the gift's revision check or in the test is not known.
+
+## 2026-12-23, part C: rows read before the supernatural share
+
+Laurelin's rachis was missing because the metadata read `family.bloom` where every drawn row must come from `family.applied()`. Nothing says so at the field, and both compile. It cost one round of pictures, about 5 minutes. A test now compares the metadata with the applied rows.

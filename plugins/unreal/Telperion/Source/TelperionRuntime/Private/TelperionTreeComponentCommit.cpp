@@ -52,6 +52,11 @@ FTelperionDraftSettings UTelperionTreeComponent::DraftSettings(bool bFastGrowthS
     Out.bShadowPieces = IsRayTracingEnabled() && bUseMergedFoliageRayTracingProxy && !bFastGrowthStep && !bUseCpuPoseFallback;
     Out.OwnLeafMesh = LeafStaticMeshOverride;
     Out.OwnFlowerMesh = FlowerStaticMeshOverride;
+    if (LeafStaticMeshOverride)
+    {
+        const FBoxSphereBounds Leaf = LeafStaticMeshOverride->GetBounds();
+        Out.OwnLeafReachCm = (Leaf.Origin.GetAbs() + Leaf.BoxExtent).Size();
+    }
     if (Drawn.IsValid())
     {
         Out.LeafKey = GeneratedLeafMesh ? Drawn->LeafElement.Key : 0u;

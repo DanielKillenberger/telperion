@@ -11,6 +11,7 @@
 import { Matrix4 } from "three";
 import type { Family } from "telperion";
 import { BARK } from "./bark-glsl.generated";
+import type { MARKED } from "./marks";
 import type { Surface } from "./surface";
 
 type Row = keyof Family["material"];
@@ -47,8 +48,15 @@ export function barkRows(m: Family["material"]): Matrix4[] {
   return Array.from({ length: values.length / 16 }, (_, k) => new Matrix4().fromArray(values, 16 * k));
 }
 
-export const barkUniforms = ({ maps: [a, b], shown }: Surface, m: Family["material"]) =>
-  ({ bark_atlas_a: a, bark_atlas_b: b, barkShown: shown, barkRows: { value: barkRows(m) } });
+/** A bark's surface and, where it has marks, their rows and the shader that
+ * draws them, once it has come. */
+export interface Bark extends Surface { marks?: { rows: Matrix4; shader?: typeof MARKED } }
+/** Whether the bark can be drawn: one with marks waits for their shader, so
+ * that Three.js compiles a bark once. */
+export const drawable = (bark?: Bark): bark is Bark => !!bark && (!bark.marks || !!bark.marks.shader);
+
+export const barkUniforms = ({ maps: [a, b], shown, marks }: Bark, m: Family["material"]) =>
+  ({ bark_atlas_a: a, bark_atlas_b: b, barkShown: shown, barkRows: { value: barkRows(m) }, ...marks && { barkMarks: { value: marks.rows } } });
 
 /** Before the vertex stage: what it reads and hands on. */
 export const BARK_VERTEX_DECLARED = /* glsl */ `
@@ -73,15 +81,16 @@ vBarkPlace = mat3(barkStand) * transformed / barkSize;
 vBarkEye = (cameraPosition - barkStand[3].xyz) / barkSize;
 `;
 /** Before the fragment stage. */
-export const BARK_DECLARED = /* glsl */ `
+export const barkDeclared = ({ marks }: Bark) => /* glsl */ `
 varying vec4 vBark;
 varying vec3 vBarkPlace, vBarkEye;
 uniform mat4 barkRows[${ROWS.length / 16}];
+uniform mat4 barkMarks;
 uniform float barkShown;
-${BARK}`;
+${marks?.shader?.glsl ?? BARK}`;
 /** After `normal_fragment_maps`. `treeOpen` is the share of all light that
  * reaches the point, `treeSelf` the share of the sun's its furrows leave it. */
-export const BARK_FRAGMENT = /* glsl */ `
+export const barkFragment = ({ marks }: Bark) => /* glsl */ `
 if (barkShown > 0.0 && vBark.w > 0.0 && vShade.y < 0.25) {
 #if NUM_DIR_LIGHTS > 0
 treeSunward = directionalLights[0].direction;
@@ -89,7 +98,7 @@ treeSunward = directionalLights[0].direction;
 treeSunward = sunLights[0].direction;
 #endif
 mat4 bark = tree_bark(vBarkPlace, vBark, inverseTransformDirection(normal, viewMatrix), vBarkEye,
-treeSunward == vec3(0) ? treeSunward : inverseTransformDirection(treeSunward, viewMatrix), barkRows[0], barkRows[1], barkRows[2], barkRows[3], barkRows[4]);
+treeSunward == vec3(0) ? treeSunward : inverseTransformDirection(treeSunward, viewMatrix), barkRows[0], barkRows[1], barkRows[2], barkRows[3], barkRows[4]${marks ? ", barkMarks" : ""});
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * bark[0].rgb, barkShown);
 roughnessFactor = mix(roughnessFactor, bark[0].a, barkShown);
 normal = normalize(mix(normal, (viewMatrix * vec4(bark[1].xyz, 0.0)).xyz, barkShown));

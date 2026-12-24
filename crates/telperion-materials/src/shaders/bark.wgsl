@@ -613,6 +613,13 @@ fn relief_normal(n: vec3<f32>, world: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
     return normalize(mix(n, perturbed, smoothstep(0.0, 0.6, facing)));
 }
 
+// How a groove's depth changes across the pixel whose sides are `dx` and
+// `dy`, no steeper than a groove's own walls.
+fn bark_groove_slope(groove: f32, dx: vec3f, dy: vec3f) -> vec2f {
+    let steepest = 0.22 * max(length(dx), length(dy));
+    return clamp(vec2f(dpdx(groove), dpdy(groove)), vec2f(-steepest), vec2f(steepest));
+}
+
 // How far the bark's pattern follows the limb's own twist and collars: ridged
 // bark does, fine bark does not.
 fn bark_flow(ridge: f32) -> f32 {

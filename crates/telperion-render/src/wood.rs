@@ -18,9 +18,7 @@ fn finish_of(material: &MaterialParams) -> Finish {
 /// Whether a material draws any of smooth bark's terms: lichen, lenticels or
 /// a peeling strip. One that draws none is drawn by the pipeline without them.
 pub fn smooth_bark(m: &MaterialParams) -> bool {
-    (m.lichen_strength > 0.0 && m.lichen_scale > 0.0)
-        || (m.lenticel_strength > 0.0 && m.lenticel_length > 0.0)
-        || m.peel_curl > 0.0
+    (m.lichen_strength > 0.0 && m.lichen_scale > 0.0) || telperion_materials::inputs::bark_marks(m)
 }
 
 #[derive(Clone, Copy)]

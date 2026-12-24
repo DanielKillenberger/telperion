@@ -145,8 +145,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let sample = mat.sample;
     let groove = mat.groove;
     let recess = max(-sample.height, 0.0);
-    let slope_lim = 0.22 * max(length(dx), length(dy));
-    let slope = clamp(vec2f(dpdx(groove), dpdy(groove)), vec2f(-slope_lim), vec2f(slope_lim));
+    let slope = bark_groove_slope(groove, dx, dy);
     var n = sample.normal;
     if (SMOOTH_BARK && (u.lenticel.z > 0.0 || u.peel.w > 0.0)) {
         n = relief_normal(n, in.world, dx, dy, slope.x, slope.y);

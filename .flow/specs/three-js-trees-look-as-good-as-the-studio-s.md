@@ -29,6 +29,15 @@ Owner, 23 Dec 2026: "make sure it's stunning 1.0 release". The host derived this
 - `packages/three/README.md` states today that bark relief and plates, lichen, veins, transmission, withered leaves and crown shade are not mapped. Bark is one flat colour with a roughness (`packages/three/three.ts`).
 - It waits for the own-leaves spec because both change how foliage gets its material.
 
+Settled with the host on 23 Dec 2026, during the build:
+
+- Three pull requests: light and colour (#338), bark and leaves up close (#343), bark marks and flower stalks (#348).
+- The maps are baked in a worker at 512 texels unless said; the tree stands in plain colours until they are ready. What only some trees need is a file of its own, fetched when a tree needs it.
+- The wait for the own-leaves spec was lifted.
+- Not built, and named in the package's README: burls, a trunk's relief against the sky, a leaf's own bend, withered leaves, the shadow a stalk casts, stalks on a tree merged into one mesh, and the glow of Telperion and Laurelin.
+
+Pictures, costs and checks: `.flow/evidence/three-js-trees-look-as-good-as-the-studio-s/RESULT.md`.
+
 ## Open Questions
 
 None.

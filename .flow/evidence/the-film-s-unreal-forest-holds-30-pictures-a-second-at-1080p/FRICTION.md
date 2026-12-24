@@ -85,3 +85,61 @@ cost about 40 minutes to find.
 
 What would remove it: done in this change. The copies carry the time of the copy, so all of them compile;
 27 of 28 already did.
+
+## 2026-12-23 21:10, waiting for a machine without other jobs
+
+One comparison of the film's forest needs three runs of two minutes, in turns. Between 20:31 and 21:30
+other builds' gates ran without a break, two or three at once, so each run waited 10 to 30 minutes for
+quiet and then went ahead without it. It cost about an hour for two runs.
+
+What would remove it: a turn on the whole machine in the heavy queue, for a few minutes, as there is one
+for the card.
+
+## 2026-12-23 21:30, a timing of the library I had just replaced
+
+My script put the plugin into the copy of the film but took the Rust library as it last lay in
+`target/release`. The first run after the change to the core therefore measured the old wood. The
+triangle counts beside the timing showed it. It cost 20 minutes.
+
+What would remove it: done, the script builds the library first.
+
+## 2026-12-23 23:00, a timing of a plugin that had not compiled
+
+A build failed on a missing include and my script went on with the old binary, so one full take measured the
+plugin from before the change. It cost 10 minutes.
+
+What would remove it: done, the script stops unless the build says "Succeeded".
+
+## 2026-12-24 00:06, the Years check ran out of memory
+
+The check builds dozens of trees without drawing in between, and Unreal keeps what they held on the card until it
+draws again. The larger wood levels took it past 12 GB, and the run was killed after its last checks had passed.
+It cost 70 minutes.
+
+What would remove it: done in this change, `Clear` ends the renderer's frames, and that gives the memory back. A
+first fix without ending them passed once and then failed twice. The check now stays at 7 GB, file cache included.
+
+## 2026-12-24 02:40, one card for six builds
+
+Seven sessions shared the card. Each Unreal run waited 5 to 20 minutes for its turn and then took 1 to 3, and the
+load of the others (4 to 17) moved the timings by a tenth, so every comparison needs two pairs in turns. It cost
+about 90 minutes in one night.
+
+What would remove it: a count of the card's own milliseconds beside the frame time in `--distances`, which the
+processor's load does not move. Then one pair is enough.
+
+## 2026-12-24 05:40, a run killed by a cap I had set too low
+
+To get a turn sooner I asked for 10 GB for the film's timings in place of 12. The run was killed at its start and went
+to the end of the queue. It cost 15 minutes.
+
+What would remove it: done, `hold.sh` asks for 12 GB and puts several short runs under one turn, still below the
+queue's 10 minutes. Queued one by one, each run of 1 to 3 minutes had waited 10 to 30.
+
+## 2026-12-24 08:55, the card half of the gate takes two hours beside others
+
+Its 13 parts ran 20 minutes together, but each queued behind three to six other jobs, so the command took 1 h 50 min.
+Then the limit on my background commands ended it before its last part, and I ran that one by hand.
+
+What would remove it: when the queue is this full, let a gate hold the card for several short parts in one turn, up to
+the queue's 10 minutes.

@@ -18,6 +18,8 @@ import { createServer } from 'vite';
  * that many times; the graphics card stays as fast as it is.
  * LOOK=<json> is passed on as the adapter's options; with `instanced` set, the
  * wood is drawn as instances, whose matrices the tree's own undoes.
+ * MATERIAL=<json> lays material rows over the preset's, for a bark no preset has.
+ * EARLY=1 draws a tree before it is ready, and pictures it after.
  * cameras.json: { tree: { shot: { position, target, fov } } } */
 const [cameras, out, api = 'webgl', only, toneFile] = process.argv.slice(2);
 const root = new URL('../../', import.meta.url), wanted = only && only !== 'all' ? only.split(',') : null;
@@ -42,7 +44,7 @@ try {
     if (phone) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: phone });
     await page.goto(url + '/');
     for (const [shot, camera] of taken) {
-      const drawn = await page.evaluate(async ask => (await import('/tests/browser/three-looks.page.mjs')).draw(ask), { gpu: api === 'webgpu', id: tree, camera, frames: 15, tone, size: phone ? [1170, 2532] : undefined, options: { look: JSON.parse(process.env.LOOK ?? '{}') } });
+      const drawn = await page.evaluate(async ask => (await import('/tests/browser/three-looks.page.mjs')).draw(ask), { gpu: api === 'webgpu', id: tree, camera, frames: 15, tone, size: phone ? [1170, 2532] : undefined, options: { look: JSON.parse(process.env.LOOK ?? '{}'), material: JSON.parse(process.env.MATERIAL ?? '{}'), early: !!process.env.EARLY } });
       await writeFile(`${out}/${tree}-${shot}.png`, Buffer.from(drawn.png, 'base64'));
       (timings[tree] ??= {})[shot] = drawn.ms;
       console.log(tree, shot, `${drawn.ms?.toFixed(2)} ms, ${drawn.cpu?.toFixed(2)} of it asking`, JSON.stringify(drawn.info));
