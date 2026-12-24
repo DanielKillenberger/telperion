@@ -1,6 +1,6 @@
 import {
   AmbientLight, BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, DirectionalLight, Fog, HalfFloatType, HemisphereLight, InstancedMesh, LightProbe,
-  Matrix3, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SpotLight, Vector3, WebGLRenderer, WebGLRenderTarget,
+  Matrix3, Matrix4, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, REVISION, Scene, ShaderMaterial, SpotLight, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three';
 import { OREGON_WHITE_OAK, TreeEngine } from 'telperion';
 import { buildThreeTree } from '../../packages/three/three.ts';
@@ -58,8 +58,10 @@ function stage(tree) {
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.1, far: 40 });
   sun.shadow.mapSize.set(1024, 1024);
   spot.position.set(5, 6, 5);
-  const probe = new LightProbe();
-  probe.sh.coefficients[0].set(0.2, 0.2, 0.25);
+  // From 0.188 on Three.js lights nothing with a LightProbe and warns of one:
+  // there the same light, equal from every side, is an ambient one.
+  const even = [0.2, 0.2, 0.25], probe = parseInt(REVISION) < 188 ? new LightProbe() : new AmbientLight(new Color(...even.map(c => 0.886227 * c)));
+  probe.sh?.coefficients[0].set(...even);
   const ground = new Mesh(new PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0x303030 }));
   ground.receiveShadow = true;
   tree.traverse(mesh => { mesh.castShadow = mesh.receiveShadow = true; });
@@ -203,5 +205,5 @@ export async function run() {
   renderer.render(slides, camera);
   renderer.shadowMap.enabled = true;
   const colours = { near: from(tree, 1), far: from(tree, 8), step: from(few, 8), bare: from(plain, 8) };
-  return { errors, colours, pigments: pigments(renderer), shaded: shaded(renderer), crown: apart(frames.bare, frames.plain), close: apart(frames.lit, frames.bare), merged: apart(frames.lit, frames.merged) };
+  return { revision: parseInt(REVISION), errors, colours, pigments: pigments(renderer), shaded: shaded(renderer), crown: apart(frames.bare, frames.plain), close: apart(frames.lit, frames.bare), merged: apart(frames.lit, frames.merged) };
 }

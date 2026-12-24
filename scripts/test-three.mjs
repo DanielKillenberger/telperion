@@ -48,7 +48,7 @@ function fetchNewest() {
   }
 }
 
-const past = (a, b) => a.split('.').map(parseInt).reduce((order, n, i) => order || n - b.split('.').map(parseInt)[i], 0) >= 0;
+const past = (a, b) => a.split('.').map(Number).reduce((order, n, i) => order || n - b.split('.').map(Number)[i], 0) >= 0;
 
 async function draw() {
   await import('../tests/browser/three-motion.mjs');

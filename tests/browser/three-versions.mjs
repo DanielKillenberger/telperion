@@ -4,8 +4,8 @@ import { pathToFileURL } from 'node:url';
 /* ONE TREE, BOTH RENDERERS, TWO VERSIONS OF THREE.JS
  *
  * The crown's light is written into Three.js's own shaders and lighting
- * model, whose inner names change between releases. This draws one oak with
- * WebGLRenderer and WebGPURenderer, under a sky and under an environment,
+ * model, whose inner names change between releases. This draws an oak and a
+ * cherry with WebGLRenderer and WebGPURenderer, under a sky and under an environment,
  * and holds the two renderers together and, where BROWSER_LOWEST serves the
  * lowest version of three beside BROWSER_URL's newest, the two versions.
  * WebGPURenderer draws on WebGL 2 here, with the same node graph in GLSL;
@@ -14,6 +14,12 @@ import { pathToFileURL } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 const gpu = !!process.env.THREE_GPU, out = process.env.BROWSER_EVIDENCE ?? '.flow/tmp/three-versions';
 const urls = [process.env.BROWSER_URL ?? 'http://127.0.0.1:5184', process.env.BROWSER_LOWEST].filter(Boolean);
+// Of 255, over the tree's pixels. The renderers were measured at most 0.75
+// apart. Two versions were 0.14 apart under an environment. Under a sky and a
+// level light the oak was 2.5 and the cherry 4.2, since from 0.188 on Three.js
+// mirrors those two in every material (an oak on its plain material moved by
+// 11.2): with that one line taken out of 0.188's shader both were 0.
+const RENDERERS = 1.5, VERSIONS = { environment: 0.5, sky: 5 };
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_EXECUTABLE, headless: true,
@@ -35,7 +41,7 @@ function measure(picture, ground, other = picture) {
 try {
   const faults = [], drawn = [];
   for (const url of urls) {
-    const page = await browser.newPage({ viewport: { width: 1560, height: 780 }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: { width: 1560, height: 1560 }, deviceScaleFactor: 1 });
     page.setDefaultTimeout(300000);
     const said = [];
     page.on('console', message => { if (/THREE\.|shader|GLSL|WGSL/i.test(message.text()) && !/GPU stall/.test(message.text())) said.push(message.text()); });
@@ -56,6 +62,11 @@ try {
     if (kind === 'no tree') continue;
     const ground = parts[`no tree, ${light}`], { covered, colour } = measure(picture, ground), was = lowest && measure(picture, ground, lowest.pictures[renderer][part]);
     const beside = measure(picture, ground, now.pictures.WebGLRenderer[part]);
+    const crown = kind === 'crown' && measure(picture, ground, parts[`plain, ${light}`]).off, name = `three ${now.revision}, ${renderer}, ${part}`;
+    if (!(covered > 5000)) faults.push(`${name}: the tree covers ${covered} pixels`);
+    if (kind === 'crown' && !(crown > 5)) faults.push(`${name}: the crown's light changes the tree by ${crown} of 255`);
+    if (!(beside.off < RENDERERS)) faults.push(`${name}: ${beside.off} of 255 off WebGLRenderer's`);
+    if (was && kind !== 'plain' && !(was.off < VERSIONS[light])) faults.push(`${name}: ${was.off} of 255 off three ${lowest.revision}'s`);
     table.push({ renderer, part, covered, colour, versions: was?.off, renderers: beside.off });
   }
   console.table(table.map(row => ({ ...row, colour: row.colour.map(c => c.toFixed(1)).join(' ') })));
