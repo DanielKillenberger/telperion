@@ -167,7 +167,9 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         &serde_json::from_str(include_str!("../../../../tests/rosemary.json")).unwrap(),
     )
     .unwrap();
-    let traits = f.traits.to_traits();
+    let mut traits = f.traits.to_traits();
+    // Twigs with room for a whole shoot.
+    traits.shoot_max_m *= 1.4;
     let (spray, axis) = build_composite_spray(
         build_element(f.element).unwrap(),
         SHOOTLET_TARGET_AREA,
@@ -197,6 +199,8 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         ],
         ..Default::default()
     };
+    let support = SprayAxis::new(axis, 12., 1., &f.element, &traits);
+    assert_eq!(support.share, 1.);
     let area = 12. * element_optical_area(&spray);
     let crown = CarriedCrown {
         traits,
@@ -231,7 +235,7 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         &tree,
         &crown,
         &spray,
-        SprayAxis::new(axis, 12., 1., &f.element),
+        support,
         0.,
         0.,
         rf,
@@ -305,10 +309,12 @@ fn fractional_needles_below_float_resolution_leave_valid_sprays() {
 fn tiling_share_starts_at_the_needle_boundary_and_tracks_opposite_leaves() {
     use super::super::foliage_pack::SprayAxis;
     let needle = Preset::NorwaySpruce.parameters().element;
-    let share = |ratio, opposite| SprayAxis::new(0.023, ratio, opposite, &needle).tile_share;
+    let traits = Preset::NorwaySpruce.parameters().traits.to_traits();
+    let tile = |run, ratio, opp| SprayAxis::new(run, ratio, opp, &needle, &traits).tile_share;
+    let share = |ratio, opposite| tile(0.023, ratio, opposite);
     for ratio in [0., 5., 7.5, 9.75, 12., 65.] {
         assert_eq!(share(ratio, 0.).to_bits(), 0_f64.to_bits());
-        assert_eq!(SprayAxis::new(0., ratio, 1., &needle).tile_share, 0.);
+        assert_eq!(tile(0., ratio, 1.), 0.);
     }
     for i in 0..=100 {
         let opp = i as f64 / 100.;

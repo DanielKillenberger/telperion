@@ -423,14 +423,18 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 /// run on through a bent shoot's tip and end at their last living bud).
 /// `scots-pine` `foliage` and `bounds+motion` updated by
 /// `round-needles-stay-open-at-two-columns`; the other 11 rows are untouched.
+/// `foliage` and `bounds+motion` of seven rows updated by
+/// `a-leaf-is-drawn-at-the-length-its-species-gives-it` (both leaves of a
+/// two-leaf shoot at full size, needles centred on their set length); every
+/// `curve` and `wood`, and the other five rows, are untouched.
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
         0x22963e24fa5cb7dd,
         0x189175373285fb8b,
-        0xfede1c4c4afb503c,
+        0x4a7675ab265359e8,
         0x0000000000000000,
-        0x0ae3fdd755511435,
+        0x893b510977820177,
     ),
     (
         "oregon-white-oak",
@@ -444,33 +448,33 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "norway-spruce",
         0x0220dde21284f567,
         0x46730214082db5ff,
-        0x3152528238f8e5db,
+        0x828fdbbb487ead5e,
         0x0000000000000000,
-        0x6b38d33987d6a71f,
+        0x7026b17067bbea77,
     ),
     (
         "scots-pine",
         0xf7b4df2a3bee9cd2,
         0x129c626876952bbb,
-        0x7a5d94def7c3b537,
+        0x1ebbe64a7ba51531,
         0x0000000000000000,
-        0x23c48f9f31e51075,
+        0x5df2a07e49b5a4c1,
     ),
     (
         "japanese-maple",
         0x1d503ff4908a5668,
         0xa14337a360630d80,
-        0x75836bf286bfe4fa,
+        0x2864ded8e6033fdb,
         0x0000000000000000,
-        0x8a63ca04eba4de02,
+        0xc3afbbc81be6fb03,
     ),
     (
         "european-beech",
         0x87dab934d810d482,
         0xfaf60b72dce0bce3,
-        0xb6024eb25cf456aa,
+        0x19170f7add602568,
         0x0000000000000000,
-        0x8137358c6be29f19,
+        0xc1222ef451766370,
     ),
     (
         "silver-birch",
@@ -505,7 +509,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "yoshino-cherry",
         0x86ca2c2ac7213cd0,
         0x0da080dadea6e234,
-        0xb5f126356db42d87,
+        0x912595d34303d549,
         0x3d76c62ea781196e,
         0x164ca04471e24b0d,
     ),
@@ -521,7 +525,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "laurelin",
         0xbfda68e9c46e0d77,
         0xa452f594bc8ae3f6,
-        0x8d20bee297522e5e,
+        0xcd58524a4e1b24ee,
         0xbebdece47cd70317,
         0x707422658215f047,
     ),

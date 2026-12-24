@@ -316,6 +316,14 @@ pub(super) fn shortest_internode(traits: &Traits) -> f64 {
     node_spacing(traits) * (5.0 / 6.0) * (1.0 - compression(traits))
 }
 
+/// The piece of twig a leafy shoot sits on where twigs are shorter than an
+/// internode, in metres: the straight share of seven tenths of the reach of
+/// a twig, and never under the 12 mm that seat one leaf. It came within a
+/// ninth of the middle piece on half of the 25 grown species it shortens.
+pub(super) fn leafy_piece(traits: &Traits) -> f64 {
+    (0.7 * traits.terminal_reach(0.) * seat_share(traits)).max(0.012)
+}
+
 /// The length of one crook of a stiff shoot from its draw `u` in
 /// `[0, 1)`, in metres: 22 to 44 cm, so no two shoots crook in step.
 #[inline]
