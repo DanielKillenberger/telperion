@@ -19,6 +19,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = os.environ.get("HEAVY", str(HERE / "telperion_heavy.py"))
@@ -27,7 +28,12 @@ heavy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(heavy)
 
 GB = heavy.GB
-QUIET = {"total": 10240, "free": 9000, "foreign": 1000, "use": 50}
+QUIET = {"total": 10240, "free": 9000, "foreign": 1000, "use": 50, "scopes": {}}
+
+SMI = """<nvidia_smi_log><gpu>
+<fb_memory_usage><total>10240 MiB</total><used>900 MiB</used><free>9000 MiB</free></fb_memory_usage>
+<utilization><gpu_util>50 %</gpu_util></utilization>
+<processes>APPS</processes></gpu></nvidia_smi_log>"""
 
 SYSTEMD_RUN = """#!/bin/bash
 while [[ $1 == -* ]]; do
@@ -97,8 +103,9 @@ class OwnState(unittest.TestCase):
         self.files = heavy.Files(self.env)
 
 
-def job(pid, since, mem, card=False, vram=0):
-    return {"pid": pid, "since": since, "mem": mem, "card": card, "vram": vram}
+def job(pid, since, mem, card=False, vram=0, share=False):
+    return {"pid": pid, "since": since, "mem": mem, "card": card or share, "vram": vram,
+            "share": share, "unit": f"u{pid}"}
 
 
 class Turns(unittest.TestCase):
@@ -112,7 +119,7 @@ class Turns(unittest.TestCase):
             waiting.append(job(100 + minute, now + 1, 4))
             for one in list(waiting):
                 free = 10 - sum(mem for _, mem in running)
-                if heavy.refusal(waiting, one["pid"], free, None, False, now) is None:
+                if heavy.refusal(waiting, one["pid"], free, None, None, now) is None:
                     waiting.remove(one)
                     running.append((now + 360, one["mem"]))
                     starts[one["pid"]] = minute
@@ -125,26 +132,81 @@ class Turns(unittest.TestCase):
 
     def test_an_older_job_that_can_start_goes_first(self):
         waiting = [job(1, 0, 6), job(2, 1, 6)]
-        self.assertIsNone(heavy.refusal(waiting, 1, 10, None, False, 5))
-        self.assertIn("memory", heavy.refusal(waiting, 2, 10, None, False, 5))
+        self.assertIsNone(heavy.refusal(waiting, 1, 10, None, None, 5))
+        self.assertIn("memory", heavy.refusal(waiting, 2, 10, None, None, 5))
 
-    def test_the_card_and_memory_are_kept_for_the_oldest_after_ten_minutes(self):
+    def test_what_the_oldest_needs_is_kept_for_it_after_ten_minutes(self):
         waiting = [job(1, 0, 8, card=True), job(2, 1, 4), job(3, 2, 1, card=True)]
-        self.assertIsNone(heavy.refusal(waiting, 2, 10, QUIET, True, 599))
-        self.assertIn("memory", heavy.refusal(waiting, 2, 10, QUIET, True, 600))
-        # The card is free and only memory is short: still nobody else gets it.
-        self.assertIsNone(heavy.refusal(waiting, 3, 5, QUIET, False, 599))
-        self.assertIn("card", heavy.refusal(waiting, 3, 5, QUIET, False, 600))
+        # The card is free and only memory is short: nobody else gets either.
+        self.assertIsNone(heavy.refusal(waiting, 2, 5, QUIET, None, 599))
+        self.assertIn("memory", heavy.refusal(waiting, 2, 5, QUIET, None, 600))
+        self.assertIsNone(heavy.refusal(waiting, 3, 5, QUIET, None, 599))
+        self.assertIn("card", heavy.refusal(waiting, 3, 5, QUIET, None, 600))
+
+    def test_an_overdue_job_lends_its_memory_while_the_card_is_all_it_lacks(self):
+        """10 GB free; the oldest wants 8 and the card, which is held to minute 30, and
+        4 GB jobs of 6 minutes arrive every minute."""
+        oldest, starts, waiting, running = job(1, 0, 8, card=True), {}, [], []
+        waiting.append(oldest)
+        for minute in range(60):
+            now = minute * 60
+            running = [(end, mem) for end, mem in running if end > now]
+            waiting.append(job(100 + minute, now + 1, 4))
+            for one in list(waiting):
+                free = 10 - sum(mem for _, mem in running)
+                held = heavy.ALONE if minute < 30 else None
+                if heavy.refusal(waiting, one["pid"], free, QUIET, held, now) is None:
+                    waiting.remove(one)
+                    running.append((now + 360, one["mem"]))
+                    starts[one["pid"]] = minute
+            if 1 in starts:
+                break
+        lent = [minute for pid, minute in starts.items() if pid != 1 and 10 < minute < 30]
+        self.assertGreater(len(lent), 2, "others start while it waits for the card")
+        self.assertLessEqual(starts[1], 30 + heavy.CARD_MINUTES, "it still gets its memory")
+        self.assertIn("memory", heavy.refusal([oldest, job(2, 1, 4)], 2, 6, QUIET, heavy.ALONE, 600),
+                      "nothing is lent once it lacks memory too")
+
+    def test_shared_jobs_hold_the_card_together_while_their_video_memory_fits(self):
+        one, two, alone = job(1, 0, 1, share=True, vram=3), job(2, 1, 1, share=True, vram=3), job(3, 2, 1, card=True)
+        for held, starts in ((None, True), (heavy.SHARED, True), (heavy.ALONE, False)):
+            self.assertEqual(heavy.refusal([one], 1, 9, QUIET, held, 0) is None, starts)
+            self.assertEqual(heavy.refusal([alone], 3, 9, QUIET, held, 0) is None, held is None)
+        # 8.8 GB free: the first took 1 of its 3, so 6.8 are left; two more jobs and a margin need 7.
+        card = heavy.unclaimed({**QUIET, "scopes": {"u9": 1024}}, [job(9, 0, 1, share=True, vram=3)])
+        self.assertIsNone(heavy.refusal([one, two], 1, 9, card, heavy.SHARED, 0))
+        self.assertIn("3.8 GB free of the 4", heavy.refusal([one, two], 2, 9, card, heavy.SHARED, 0))
+
+    def test_a_job_that_needs_the_card_alone_is_not_starved_by_shared_ones(self):
+        waiting = [job(1, 0, 1, card=True), job(2, 1, 1, share=True, vram=1)]
+        self.assertIsNone(heavy.refusal(waiting, 2, 9, QUIET, heavy.SHARED, 599))
+        self.assertIn("card", heavy.refusal(waiting, 2, 9, QUIET, heavy.SHARED, 600))
 
     def test_the_queue_steps_back_from_a_card_the_owner_uses(self):
         waiting = [job(1, 0, 1, card=True, vram=4)]
-        self.assertIsNone(heavy.refusal(waiting, 1, 9, QUIET, False, 0))
+        self.assertIsNone(heavy.refusal(waiting, 1, 9, QUIET, None, 0))
         game = {**QUIET, "foreign": 6000}
-        self.assertIn("other programs", heavy.refusal(waiting, 1, 9, game, False, 0))
+        self.assertIn("other programs", heavy.refusal(waiting, 1, 9, game, None, 0))
         full = {**QUIET, "free": 4000}
-        self.assertIn("needs", heavy.refusal(waiting, 1, 9, full, False, 0))
-        self.assertIn("no reading", heavy.refusal(waiting, 1, 9, {}, False, 0))
-        self.assertIsNone(heavy.refusal(waiting, 1, 9, None, False, 0), "a desk without a card")
+        self.assertIn("needs", heavy.refusal(waiting, 1, 9, full, None, 0))
+        self.assertIn("no reading", heavy.refusal(waiting, 1, 9, {}, None, 0))
+        self.assertIsNone(heavy.refusal(waiting, 1, 9, None, None, 0), "a desk without a card")
+
+
+class Card(unittest.TestCase):
+    def test_each_scope_s_memory_counts_whatever_kind_of_process_took_it(self):
+        apps = "".join(f"<process_info><pid>{pid}</pid><type>{kind}</type><used_memory>{taken}</used_memory>"
+                       "</process_info>" for pid, kind, taken in (
+                           (1, "G", "200 MiB"), (2, "C+G", "300 MiB"), (3, "G", "150 MiB"), (2, "C", "N/A")))
+        groups = {"1": b"0::/app.slice/telperion-heavy-7.scope\n", "2": b"0::/app.slice/telperion-heavy-7.scope\n"}
+        with mock.patch.object(heavy, "output", lambda *_: SMI.replace("APPS", apps)), \
+                mock.patch.object(heavy, "proc", lambda pid, name: groups.get(pid, b"") if name == "cgroup" else b""), \
+                mock.patch.object(heavy.shutil, "which", lambda _: "nvidia-smi"):
+            self.assertEqual(heavy.Desk().card(), {"total": 10240, "free": 9000, "foreign": 400, "use": 50,
+                                                   "scopes": {"telperion-heavy-7.scope": 500}})
+        with mock.patch.object(heavy, "output", lambda *_: None), \
+                mock.patch.object(heavy.shutil, "which", lambda _: "nvidia-smi"):
+            self.assertEqual(heavy.Desk().card(), {}, "no reading")
 
 
 class CommandLine(OwnState):
@@ -163,6 +225,13 @@ class CommandLine(OwnState):
                       ["printf", "%s", "flock", "-o", lock, "x"], ["env"], ["env", "A=1"]):
             options, command = self.parsed("5", "--", *other)
             self.assertEqual((options.card, command), (False, other))
+
+    def test_a_shared_job_names_its_video_memory_or_gets_the_default(self):
+        for argv, vram in ((["--share"], heavy.SHARED_GPU), (["--card", "--share", "--gpu", "1"], 1)):
+            options, _ = self.parsed("5", *argv, "--", "x")
+            self.assertEqual((options.card, options.share, options.gpu), (True, True, vram))
+        options, _ = self.parsed("5", "--card", "--", "x")
+        self.assertEqual((options.card, options.share, options.gpu), (True, False, 0))
 
     def test_what_is_refused(self):
         for each in heavy.SIGNALS:
@@ -184,7 +253,7 @@ class Whole(OwnState):
         (self.at / "scopes").mkdir()
         (self.at / "bin").mkdir()
         fakes = {"systemd-run": SYSTEMD_RUN, "systemctl": SYSTEMCTL, "free": FREE,
-                 "nvidia-smi": "#!/bin/bash\n[[ $* == *memory.total* ]] && echo 10240, 900, 9000, 50\n"}
+                 "nvidia-smi": f"#!/bin/bash\necho '{SMI}'\n"}
         for name, text in fakes.items():
             (self.at / "bin" / name).write_text(text)
             (self.at / "bin" / name).chmod(0o755)
@@ -206,6 +275,10 @@ class Whole(OwnState):
 
     def marks(self, name, then="sleep 60"):
         return ["bash", "-c", f"touch {self.at}/{name}; {then}"]
+
+    def running(self, name):
+        """A job that leaves its mark and ends once `done` is there."""
+        return ["--", *self.marks(name, f"while [ ! -e {self.at}/done ]; do sleep 0.1; done")]
 
     def ran(self, name, seconds=8):
         return eventually((self.at / name).exists, seconds)
@@ -239,6 +312,28 @@ class Whole(OwnState):
                     fcntl.flock(direct, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     return True
             self.assertTrue(eventually(free))
+
+    def test_shared_jobs_run_together_and_hold_the_lock_against_the_rest(self):
+        self.heavy("1", "--share", *self.running("one"))
+        self.heavy("1", "--share", *self.running("two"))
+        self.assertTrue(self.ran("one") and self.ran("two"))
+        with open(self.lock, "a") as direct:
+            fcntl.flock(direct, fcntl.LOCK_SH | fcntl.LOCK_NB)  # held shared, so this gets it
+            fcntl.flock(direct, fcntl.LOCK_UN)
+            with self.assertRaises(BlockingIOError):
+                fcntl.flock(direct, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        self.heavy("1", "--card", *self.running("alone"))
+        self.assertFalse(self.ran("alone", 3))
+        (self.at / "done").touch()
+        self.assertTrue(self.ran("alone"), "it starts once both have ended")
+
+    def test_a_shared_job_waits_for_one_that_has_the_card_alone(self):
+        self.heavy("1", "--card", *self.running("alone"))
+        self.assertTrue(self.ran("alone"))
+        self.heavy("1", "--share", *self.running("shared"))
+        self.assertFalse(self.ran("shared", 3))
+        (self.at / "done").touch()
+        self.assertTrue(self.ran("shared"))
 
     def test_a_queue_process_told_to_end_ends_its_job(self):
         child = self.heavy("1", "--card", "--", *self.marks("up", "exec sleep 60"))
@@ -288,7 +383,7 @@ class RealScope(OwnState):
     def started(self, command, delay=0):
         """The script on real scopes, with room for all and a quiet card."""
         (self.at / "bin").mkdir()
-        shims = {"nvidia-smi": "[[ $* == *memory.total* ]] && echo 10240, 900, 9000, 50\nexit 0",
+        shims = {"nvidia-smi": f"echo '{SMI}'",
                  "systemd-run": f'sleep {delay}; exec {shutil.which("systemd-run")} "$@"'}
         for name, text in shims.items():
             (self.at / "bin" / name).write_text(f"#!/bin/bash\n{text}\n")
@@ -378,6 +473,13 @@ class Reports(OwnState):
         self.assertIn("8 GB + card, 4 min of 10  /w/one: cargo test", text)
         self.assertIn("8 GB + card, 12 min, for the card: in use  /w/two: cargo test", text)
 
+    def test_status_says_when_the_card_is_shared(self):
+        desk = FakeDesk()
+        self.ticket("running", desk.clock - 60, started=desk.clock, share=True, vram=3)
+        text = self.printed("status", desk=desk)
+        self.assertIn("Card: shared by 1", text)
+        self.assertIn("8 GB + card shared, 3 GB of it", text)
+
     def test_today_sums_each_worktree(self):
         desk = FakeDesk()
         for more in ({}, {"waited": 60}, {"worktree": "/w/two", "waited": 6000},
@@ -396,6 +498,9 @@ class Reports(OwnState):
         for now in range(0, 1200, 5):
             use = 50 if now < 300 else 4
             said += [(now, line) for line in watch.step([holder, waiter], {**QUIET, "use": use}, now)]
+            if now < 600:  # a shared job is not blamed for the card's use
+                self.assertEqual(list(watch.step([{**holder, "unit": "c", "share": True}],
+                                                 {**QUIET, "use": 0}, now)), [])
         self.assertEqual(len(said), 2, said)
         self.assertIn("holds the card", said[0][1])
         self.assertTrue(300 < said[0][0] <= 490, said)
