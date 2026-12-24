@@ -1,0 +1,40 @@
+RESULT 71 /canopy/upward (-3, 1) differs
+RESULT 71 /canopy/outward (-1, 1) differs
+RESULT 71 /canopy/forwardLean (-1, 1) differs
+RESULT 71 /canopy/leanRise (-2, 2) differs
+RESULT 71 /canopy/leafSplay (0, 1) SAME PICTURE
+RESULT 71 /canopy/scatter (0, 80) differs
+RESULT 71 /canopy/sizeVariation (0, 0.8) differs
+RESULT 71 /canopy/size (0.6, 1.8) SAME PICTURE
+RESULT 71 /canopy/cauline (0.3, 0.8) differs
+RESULT 71 /canopy/limbClumping (0, 1) SAME PICTURE
+RESULT 185 /canopy/upward (-3, 1) differs
+RESULT 185 /canopy/outward (-1, 1) differs
+RESULT 185 /canopy/forwardLean (-1, 1) differs
+RESULT 185 /canopy/leanRise (-2, 2) differs
+RESULT 185 /canopy/leafSplay (0, 1) SAME PICTURE
+RESULT 185 /canopy/scatter (0, 80) differs
+RESULT 185 /canopy/sizeVariation (0, 0.8) differs
+RESULT 185 /canopy/size (0.6, 1.8) SAME PICTURE
+RESULT 185 /canopy/cauline (0.3, 0.8) differs
+RESULT 185 /canopy/limbClumping (0, 1) SAME PICTURE
+RESULT 9 /canopy/upward (-3, 1) differs
+RESULT 9 /canopy/outward (-1, 1) differs
+RESULT 9 /canopy/forwardLean (-1, 1) differs
+RESULT 9 /canopy/leanRise (-2, 2) differs
+RESULT 9 /canopy/leafSplay (0, 1) SAME PICTURE
+RESULT 9 /canopy/scatter (0, 80) differs
+RESULT 9 /canopy/sizeVariation (0, 0.8) differs
+RESULT 9 /canopy/size (0.6, 1.8) SAME PICTURE
+RESULT 9 /canopy/cauline (0.3, 0.8) differs
+RESULT 9 /canopy/limbClumping (0, 1) SAME PICTURE
+RESULT 22 /canopy/upward (-3, 1) differs
+RESULT 22 /canopy/outward (-1, 1) differs
+RESULT 22 /canopy/forwardLean (-1, 1) differs
+RESULT 22 /canopy/leanRise (-2, 2) differs
+RESULT 22 /canopy/leafSplay (0, 1) SAME PICTURE
+RESULT 22 /canopy/scatter (0, 80) differs
+RESULT 22 /canopy/sizeVariation (0, 0.8) differs
+RESULT 22 /canopy/size (0.6, 1.8) SAME PICTURE
+RESULT 22 /canopy/cauline (0.3, 0.8) differs
+RESULT 22 /canopy/limbClumping (0, 1) SAME PICTURE

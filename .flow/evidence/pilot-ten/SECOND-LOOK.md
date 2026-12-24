@@ -144,4 +144,8 @@ Ghost gum, what did it: leaf fades out on wood by its thickness, at a rate fixed
 themselves (`caulineStemShare` 0) and more side buds with a weaker next order (`branchReadiness` 2.2, `paStepBranch` 0.3) gather it at the ends. `limbClumping`, whose text promises a rounded leaf mass for each limb, changes nothing in a drawn tree (tried at 0.6; the parameter list says so too).
 Drawn at 150 instead of 180 years, because the trunk then has the photograph's 1.41 m (113 to 172 cm on twelve seeds).
 
+Witch hazel, changed after this table was written: bud break is back at the species' own date (`budburst` 0.26, was 0.19), by the host's decision in `a-spring-leaf-is-full-size-within-weeks`. The April pictures carry about half the leaf given above; form and stems are the same but for one stem on some seeds. An eighth try is in `DIFFERENCES.md`.
+
 Witch hazel: 7 tries. Seen at 18 and 49 years on twelve seeds (`9-12.jpg`), none broken. A lower `basalBudRelease` (0.05 to 0.08) did not mend seed 7 and was not taken.
+
+Teak: 8 tries, twelve seeds at 140 and 60 years (`185-12.jpg`), none broken. What is left on all four species, and what each row did: `DIFFERENCES.md`.

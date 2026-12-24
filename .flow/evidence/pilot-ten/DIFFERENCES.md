@@ -1,0 +1,79 @@
+# What still differs from the photograph: hawthorn, ghost gum, witch hazel, teak
+
+24 December 2026, builder. For the sorter. Every difference I can see at the photographs' own views, each with one ending.
+
+**How to read it.** Rows are short: `F` = `/traits/form`, `C` = `/canopy`, `B` = `/bloom`, `S` = `/surface`, `M` = `/material`. "Swept" means one row at a time from the last version, at both ends and two values between; every value and measurement is in `sweeps-24-dec/<index>.txt`, the pictures in `target/m7/large5/<index>/sweeps/` of the main checkout. The steps before that are in `sweeps-24-dec/tries.txt`.
+
+**Three versions of each species** are in `versions-<index>.json` with all their rows, and drawn at the same views, ages and seeds (1, 3, 5) in `target/m7/large5/<index>/versions/`: `before` (before my first change), `judged` (what the owner saw on 24 December) and `last`. For ghost gum and teak the first two are the same.
+
+**Limits of this proof.**
+- The steps were not made in `tune` sessions but with a script on the headless still and the measure, since `tune` starts only from a preset (friction note of 23 December). `gap.py` wants a session, so a gap that is filed needs its tries run again there. The values to use are below.
+- Most sweeps have one or two seeds. Where a gap rests on code I read, it says so.
+- Two rows together were tried only where named.
+
+## Rows that do nothing, on all four species
+
+`sweeps-24-dec/canopy-rows.txt`: the picture is the same file at both ends.
+
+| Row | Tried | Ending |
+|---|---|---|
+| `C/limbClumping`, with `C/clumpSystemOrder` 3 | 0 and 1 (22 and 71 also 0.3 and 0.7) | **defect**. The parked `continuous-botanical-flowering-and-legacy-canopy-cleanup` asks for an audit of it |
+| `C/leafSplay` | 0 and 1 | **defect**, open spec `a-grown-tree-s-leaves-sit-the-way-its-species-says`, R3 |
+| `C/size` | 0.6 and 1.8 | **defect**, same spec, R3 |
+
+`upward`, `outward`, `forwardLean`, `leanRise`, `scatter`, `sizeVariation` and `cauline` do change the picture in the program used here.
+
+## 22 Hawthorn (58 years, photographs 22g and 22s)
+
+| Difference | Ending |
+|---|---|
+| flowers were single dots, no clusters | **mended**: `B/florets` 14 to 30, `B/rachis` 0.03 to 0.012, `B/pedicel` 0.018 to 0.03, `B/droop` 0 to -1, `B/lateralFlowering` 0.03 to 0.1, `F/fineShootLenM` 0.146 to 0.05 |
+| limbs stood out stiffly | **mended**: `F/boughUpturn` 0 to -1.5, `F/tropism` 0.25 to 1, `F/tropismHi` 0.69 to 2, `F/twigDroopHi` 0.18 to 3 |
+| crown too open and too light a green | **mended**: `F/twigReachM` 0.38 to 1.2, `M/leafFrontGreen` 0.055 to 0.036, `M/crownShade` 0.47 to 1 |
+| **white rolls along the branches with green between them do not show from a distance**; the crown is evenly white | **looks like an engine gap**. Swept: `B/lateralFlowering` 0 no rolls, 1 all white; `B/florets` 1 to 64 and `B/pedicel` 0 to 0.5 change how white, not where; `B/rachis`, `B/spread`, `F/twigForkProb` hardly show; `F/twigReachM` 0.05 and 0.3 part the branches, but the crown is bare; 5 closes it to one white mass; `F/branchReadiness` 1 slightly more parted, 6 one mass; `F/fineShootLeafM2` 0.001 all white, 0.04 more open. Two rows together (`F/branchReadiness` 0.9 with `F/twigReachM` 0.3) show the rolls in a crown that is far too open: `22-rolls.jpg`. Missing: twigs of one branch keep to that branch and leave a gap to the next. No spec found; the dead `C/limbClumping` promises something near it |
+| **flowers sit under the branch as much as on top** | **looks like an engine gap**. Swept: `B/droop` -1 to 1 turns the cluster, the place stays; `B/axillaryShare`, `B/oldWoodFlowering`, `B/flowering` hardly show. Read in the code: `grow/wood_buds.rs` puts side buds round the wood by the leaf spiral, one share for all. Missing: a side bud's chance to flower follows the light on its own side of the wood. No spec found |
+| the low, inner crown flowers like the top; in the photograph it is mostly green | **looks like an engine gap**, weaker proof: read in the code, `grow/bloom_light.rs` fixes the light at which flowering stops (10 to 30 % of the best lit shoots). No row reaches it, so nothing could be swept. No spec found |
+| flowering tufts hang near the ground on seeds 4, 5, 12 | **still reachable**: `F/crownClearFrac` 0.3 (now 0.2) removes them on both seeds swept, and seed 5's trunk goes from 86 to 50 cm. 0.5 bares the trunk too far |
+| trunk 86 cm on seeds 5 and 6, others 42 to 55 | **still reachable**: same row, seen on seed 5 |
+
+## 71 Ghost gum (150 years, photographs 71j and 71crop)
+
+| Difference | Ending |
+|---|---|
+| leaves strewn along straight rods | **mended**: `F/fineShootLenM` 0.09 to 0.05, `F/twigReachM` 0.8 to 1.6, `F/twigRadialScale` 0.49 to 1, `C/caulineStemShare` 0.65 to 0, `F/branchReadiness` 1.1 to 2.2, `F/paStepBranch` 0.2 to 0.3, `F/shootOrthotropy` 0.65 to 0, `F/sympodialOrderDecay` 0.95 to 0.4, `F/wanderHi` 0.5 to 1.5 |
+| fresh green leaf | **mended**: `M/leafFrontGreen` 0.1 to 0.08, `M/transmissionStrength` 0.25 to 0.12 |
+| crown too wide and limbs too low (33 to 44 m wide; branching low) | **still reachable**: `F/crownClearFrac` 0.7 (now 0.62) lifts the crown on seed 1 without baring it, less clearly on seed 2; `F/apicalControl` 0.3 keeps a leader; 0.6 narrows to 21 to 24 m and is 28 m tall, with fewer limbs. Next: 0.7 with 0.4 |
+| height 19 to 28 m for 27 | **still reachable**: same two rows; `F/phototropism` 0.3 gives 24.5 and 29.4 m, on seed 2 with a thin crown |
+| **billows are not round and not sharply parted**; in the photograph each limb ends in its own ball of leaf with sky round it | **looks like an engine gap**. Swept in the close view: `F/twigReachM` 0.05 leaves as sleeves on bare limbs, 0.7 small separate tufts (nearest), 3 and 5 one haze of twigs; `F/fineShootLenM` 0.1 to 1 haze, 0.01 nearly bare; `F/fineShootLeafM2` 0.02 haze, 0.1 tufts with gaps; `F/branchReadiness` 5 bare limbs with small tufts, 1.2 as now; `F/shootMaxM` 0.4 sparse, 1.8 haze; `F/twigForkProb`, `F/twigRadialScale`, `F/budDecayRate`, `C/caulineStemShare` hardly show; `C/limbClumping` nothing. Not tried: `F/twigReachM` 0.7 with `F/fineShootLeafM2` 0.1. If that fails, the same missing cause as the hawthorn's rolls. No spec found |
+| leaves do not clearly hang | **still reachable**: `C/upward` acts here; not swept for this. Next: -2 to -4. Open spec `a-grown-tree-s-leaves-sit-the-way-its-species-says` covers the rule itself |
+| straight twig ends stick out at 60 years | **still reachable**, small: `F/wanderHi` 4 and `F/twigDroopHi` 5 soften them a little; `F/primaryRadiusM` 0.001 and 0.003 do not |
+
+## 9 Witch hazel (49 and 18 years, photographs 9m, 9l, 9w)
+
+| Difference | Ending |
+|---|---|
+| too many branches (the owner's point) | **mended**: `F/branchReadiness` 2.2 to 0.6, `F/budStockPerM` 145 to 30, `F/budDecayRate` 0.03 to 0.2, `F/basalBudRelease` 0.2 to 0.02, `F/basitony` 1 to 0.7, `F/paStepBranch` 0.28 to 0.35. 11 to 20 stems at 49 years on the three seeds of the comparison, 22 to 28 on the judged version |
+| long straight whips | **mended**: `F/wanderHi` 0.95 to 1.3, `F/wanderRadPerM` 1.7 to 2, `F/lateralPitchHi` 1.45 to 0.7 |
+| inside too open at 18 years | **mended** in good part: `F/twigReachM` 1.2 to 1.6, `C/cauline` 0.4 to 1, `C/axillaryFlush` 0.4 to 1 |
+| **too little leaf on 23 April** | **engine gap, open spec** `a-spring-leaf-is-full-size-within-weeks`. I put bud break back to the species' own date, `B/budburst` 0.26 (it was 0.16, then 0.19, to hide this), as the host decided in that spec. The April pictures therefore look barer than the ones I reported earlier today: 12 to 16 m² of leaf where 0.19 gave 28 to 39. **This affects the blind comparison: judge the form in the April view, not the leaf** |
+| **stems join in a short trunk-like foot**; in the photograph they stand apart from the ground | **still reachable in part**. Swept alone, `F/basalStoolSpread`, `F/basalDecumbency`, `F/basitony` and `F/insertionRad` do not open the foot. Together, `F/basitony` 0.85, `F/basalStoolSpread` 1, `F/basalDecumbency` 0.35 separate the stems at the ground on seeds 1 and 7; seeds 4 and 6 keep a joined foot, and the count rises to 18 to 22 on three of four seeds. Not taken, because the owner's point is fewer. Next: the same with `F/budStockPerM` 15 to 20 |
+| seed 7 is almost a small tree on one stem | **still reachable**: `F/basitony` 0.85 with `F/basalStoolSpread` 0.7 makes it a shrub of 18 stems, but gives 27 on seed 4 (now 16). Next: the same with `F/budStockPerM` 20 |
+| 22 stems on seed 6 at 18 years | **still reachable**: fewer buds, as above; not tried |
+
+## 185 Teak (140 and 60 years, photographs 185i and 185ks)
+
+| Difference | Ending |
+|---|---|
+| trunk nearly twice too thick, a cone with a swollen foot | **mended**: `S/flareRadius` 2.1 to 1.35, `S/flareFalloff` 0.15 to 0.1, `S/cambialFluting` 0.6 to 0.9, `F/heightScale` 133 to 42, `F/shootOrthotropy` 0.25 to 0.8. 66 to 108 cm on twelve seeds, photograph about 106 |
+| bare low limb at 140 years | **mended**: `F/crownClearFrac` 0.35 to 0.52, `F/crownClearStrength` 8 to 12 |
+| limbs spread, no steep leaders | **mended** in part: `F/insertionRad` 0.89 to 0.2, `F/boughUpturn` 0.6 to 0.8 |
+| leaf too green | **mended**: `M/leafFrontGreen` 0.115 to 0.052, `M/transmissionStrength` 0.55 to 0.25 and the back of the leaf |
+| **the crown opens like a vase**; in the photograph it is closed and round | **still reachable**, and the first thing I would do next: `F/insertionRad` 1 fills the crown (seed 3: 787 m² of leaf for 600, 20 m wide for 24; seed 1: 809 for 472, 21.5 for 27), with a trunk of 128 to 134 cm; `F/shootOrthotropy` 0.3 closes it too, trunk 122 to 129 cm; 0 rounds it fully but brings back 138 to 147 cm. Next: `F/insertionRad` 0.8 with `F/apicalControl` 0.5 (0.6 alone: 86 to 93 cm, 16 to 19 m wide) |
+| more than two or three leaders on many seeds | **still reachable**, unsure: `F/sympodialAbort` 1 and `F/sympodialOrderDecay` 0.8 give fewer, with a wider gap in the middle. The parked `a-forked-trunk-keeps-two-equal-stems` is about this; its condition ("a fork that no rows reach") is not met |
+| leaf sits in sleeves along the limbs | **still reachable**: `F/fineShootLenM` 0.15 and `F/fineShootLeafM2` 0.05 fill between the limbs, the second with a trunk of 153 cm; `F/twigReachM` 0.05 makes it worse, 5 a haze; `F/twigRadialScale`, `F/twigForkProb`, `C/caulineStemShare` hardly show |
+| a thin low limb at 60 years on seeds 1 and 7 | **still reachable**: `F/crownClearStrength` 0 is free of it on both seeds, and so is `F/crownClearFrac` 0; the strong clearing I set for the old tree leaves the single limb on the young one |
+| the young tree is olive-brown; its photograph is green | **still reachable**, not tried: green leaf rows, and the brown for the Cairns photograph from the season (`B/displayPhase`, `B/senescence`) instead of the leaf's own colour. The date of the Cairns photograph would decide it |
+
+## Seen across species
+
+The hawthorn's rolls and the ghost gum's billows ask for the same thing: twigs and leaf that stay with their own branch and leave a gap to the neighbouring one. That is my reading of the two sweeps, not a proven cause.

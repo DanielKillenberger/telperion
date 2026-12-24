@@ -61,3 +61,6 @@ Wikimedia Commons answered every search with "too busy". About 3 minutes; readin
 - `sm_fork` refuses to write over an existing file. A script that ignored the refusal read seed 1's numbers for every seed; about 10 minutes. A `--force` flag, or an exit code the caller cannot miss, would have removed it.
 - A whole number written as `16.0` for `/surface/radialSegments` in `changes.json` is refused by `headless` and `sm_fork`; about 3 minutes. Writing whole numbers as such in `changes.json` would remove it.
 - Commons answered "search too busy" and 429 while looking for a hawthorn photograph; about 5 minutes of waiting. Reading one category at a time with pauses worked.
+- **2026-12-24, a view the program refuses.** A field of view of 6 degrees was refused (10 to 90) and my sweep script took five missing pictures for "no change". About 5 minutes; caught by looking at the sheet. The script now tells a missing picture from an equal one.
+- **2026-12-24, sweeps come last.** The one-row-at-a-time sweeps took about 15 minutes for four species and showed the teak's next step (`insertionRad` 1) only after its 8 tries were used. Run first, they would have saved two or three tries a species.
+- **2026-12-24, tune.** Still no `tune init --family FILE`, so none of these steps is in a tune session and `gap.py` cannot read them. The tries of a filed gap must be run again.
