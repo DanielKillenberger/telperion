@@ -92,6 +92,13 @@ GPU process can take WebGPU away until a reboot (fn-235).
   `bindings` job. With no WebGL 2 context the run is `inconclusive` and
   fails. `three-light.mjs` measures the light in the crown, and
   `three-versions.mjs` draws an oak and a cherry with both renderers.
+- **A tree's steps of detail need the same.**
+  `tests/browser/three-steps.mjs`, run by the same command, draws young trees
+  leaf by leaf and at each step of `buildThreeSteps`, and holds the pictures'
+  height, outline, cover and brightness together. The light is held to the
+  tree drawn many times as sharp: a needle narrower than a pixel is lit
+  wrongly by any card. Grown trees need a graphics card: name them in
+  `STEPS_TREES`, the browser's flags in `STEPS_ARGS`, and queue with `--card`.
 - **It runs on two versions of three.** The installed three is the lowest the
   peer range allows. `npm run test:three -- --newest`, CI's `three-newest`
   job, fetches the one npm's `latest` tag names at that moment, runs the same
