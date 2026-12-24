@@ -77,7 +77,9 @@ def draw_pair(folder, pair):
 def tile(path, caption):
     fit = ["-resize", "760x700", "-background", "gray20", "-gravity", "center", "-extent", "760x700"]
     words = ["(", "-size", "760x60", "-background", "gray90", "-fill", "black", "-font", "Liberation-Sans"]
-    words += ["-pointsize", "20", f"caption:{caption}", ")", "-append"]
+    # A short caption stays small, a long one shrinks until it fits.
+    size = ["-pointsize", "20"] if len(caption) < 100 else []
+    words += [*size, f"caption:{caption}", ")", "-append"]
     return ["(", path, *fit, *words, "-bordercolor", "gray20", "-border", "3", "+gravity", ")"]
 
 
