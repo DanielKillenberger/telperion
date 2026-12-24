@@ -1,7 +1,7 @@
 ---
 id: telperion-1-0
 title: Telperion 1.0
-after: [a-three-js-forest-of-whole-trees-runs-at-game-speed, three-js-trees-look-as-good-as-the-studio-s, a-game-can-ask-how-much-of-a-target-a-tree-hides, every-library-tree-opens-and-turns-smoothly-in-the-browser, release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip, the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p, unreal-keeps-the-twig-under-every-leaf-it-draws, the-library-opens-with-over-two-hundred-species, a-tree-opens-in-the-browser-as-fast-as-it-did-in-0-5-0, a-grown-tree-s-leaves-sit-the-way-its-species-says]
+after: [a-three-js-forest-of-whole-trees-runs-at-game-speed, three-js-trees-look-as-good-as-the-studio-s, a-game-can-ask-how-much-of-a-target-a-tree-hides, every-library-tree-opens-and-turns-smoothly-in-the-browser, release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip, the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p, unreal-keeps-the-twig-under-every-leaf-it-draws, the-library-opens-with-over-two-hundred-species, a-tree-opens-in-the-browser-as-fast-as-it-did-in-0-5-0, a-grown-tree-s-leaves-sit-the-way-its-species-says, qa-brings-a-species-as-close-as-its-parameters-reach]
 ---
 
 # Telperion 1.0
@@ -22,13 +22,13 @@ Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunnin
 - **R6 Files.** `package.json`, lockfile and plugin say 1.0.0. The changelog and one migration guide from 0.5.0 cover every user-facing change. The Unreal zip and its checksum come from the release commit through the checked-in script, and both packages are tried in empty projects again.
 - **R7 Publishing.** Merging the version change publishes to npm by itself and cannot be cleanly undone. It happens only on the owner's word for that pull request. Afterwards npm shows 1.0.0 as latest, the tag names the merged commit, and the GitHub release carries the notes, the zip and its checksum, downloaded again and compared.
 - **R8** Docs, README and the site describe 1.0 and claim nothing that was not measured.
-- **R9 Two hundred audited species.** The live library shows at least 200 species, built-in ones included, and every one has passed the quality process in `.flow/evidence/a-gate-decides-when-a-tree-is-good-enough/RESULT.md` on the code that ships, or was accepted by the owner where its two judges differed. The bar is not lowered to reach the number: what cannot be repaired is replaced by another species that passes. Publishing them to the live library needs the owner's word.
+- **R9 Two hundred audited species.** The live library shows at least 200 species, built-in ones included, and every one went through `qa-brings-a-species-as-close-as-its-parameters-reach` on the code that ships: it is "at reach", with no severe fault open, and what the engine cannot reach yet is filed as a gap. A gap does not hold a species back by itself. One that reads as another plant is shown to the owner, or replaced by another species. The owner sees the pictures before anything goes live; publishing needs the owner's word.
 
 ## Boundaries
 
 - Windows and macOS builds of the plugin stay parked.
 - No announcement or post without the owner's word for that text. The launch film is made beside this and is not part of it.
-- A game's own leaves on our trees are parked (owner, 23 Dec 2026); foliage is shaped with our own parameters.
+- Games do not bring their own leaves (owner, 24 Dec 2026); foliage is shaped with our own parameters.
 
 ## Decision Context
 
@@ -36,6 +36,7 @@ Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunnin
 - The specs in `after` are the host's reading of what 1.0 needs. The owner can take any of them out.
 - 23 Dec 2026: the host had proposed to ship with every species that passes instead of waiting for 200; the owner chose 200. In the first 36 judged, 11 would be published, 15 repaired, 9 shown to the owner and 1 has a bad card. R9 supersedes the boundary "no new species" in `the-library-opens-with-over-two-hundred-species` where a replacement is needed.
 - 23 Dec 2026, merging: the owner lets the host merge each pull request once the gates, checks and review pass ("you can merge as things pass our gates and quality checks"). R7 and the publishing in R9 stay separate questions.
+- 24 Dec 2026, R9: the owner set what QA is for: "makes sure that within the tree space that we currently expose with our parameters we're as close as we can get. And then it lists the gaps that the generator cannot bridge." This replaces the pass or refuse bar, and in `the-library-opens-with-over-two-hundred-species` the sentence of R3 that leaves out whatever cannot be made good.
 
 ## Open Questions
 

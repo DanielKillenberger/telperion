@@ -14,7 +14,7 @@ A plain defect in what is already built is none of the three: it goes out as an 
 
 ## Proof for an engine change
 
-Start a `tune` session of the species (`docs/tuning-harness.md`), write `gap.json`, let `telperion-heavy 4 --card -- python3 -I scripts/tree-check/gap.py try gap.json` grow the tries, look at the pictures, then fill in the rest:
+Start a `tune` session of the species (`docs/tuning-harness.md`), write `gap.json`, let `telperion-heavy 4 --share -- python3 -I scripts/tree-check/gap.py try gap.json` grow the tries, look at the pictures, then fill in the rest:
 
 | Field | What it holds |
 |---|---|
