@@ -1266,23 +1266,18 @@ float3 leaf_flush(float3 rgb, float2 uv_4, float2 seed_5, float sky_2, float amo
     return saturate((rgb + (amount_3 * ((rgb * gain) + saturation))));
 }
 
-float leaf_turn(float3 at)
+float leaf_senescence(float clock, float sky_3, float axis_x)
 {
-    return ((2.0 * frac(dot(float3(12.9898, 78.233, 37.719), at))) - 1.0);
-}
-
-float leaf_senescence(float clock, float sky_3, float turn)
-{
-    float delay = ((0.38 * (1.0 - sky_3)) + (0.08 * (1.0 + turn)));
+    float delay = ((0.38 * (1.0 - sky_3)) + (0.08 * (1.0 + axis_x)));
     return saturate(((clock - delay) / 0.46));
 }
 
-float leaf_tint(float4 phase, float sky_4, float turn_1)
+float leaf_tint(float4 phase, float sky_4, float axis_x_1)
 {
     bool local_16 = (bool)0;
 
     if (!((phase.w >= 1.0))) {
-        local_16 = (saturate((0.5 + (0.5 * turn_1))) < phase.w);
+        local_16 = (saturate((0.5 + (0.5 * axis_x_1))) < phase.w);
     } else {
         local_16 = true;
     }
@@ -1290,7 +1285,7 @@ float leaf_tint(float4 phase, float sky_4, float turn_1)
     if (_e17) {
         return 0.0;
     }
-    const float _e20 = leaf_senescence(phase.x, sky_4, turn_1);
+    const float _e20 = leaf_senescence(phase.x, sky_4, axis_x_1);
     return (_e20 - phase.y);
 }
 

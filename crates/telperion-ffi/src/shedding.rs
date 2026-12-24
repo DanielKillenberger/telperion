@@ -9,9 +9,13 @@ pub(crate) fn fall_clocks(leaves: &Instances, retained: f32) -> Vec<f32> {
     (0..leaves.len())
         .map(|i| {
             let leaf = leaves.leaves[i];
-            let turn = leaves.reference.turn(leaf);
+            let (m, scale) = (
+                leaves.reference.unpack(leaf),
+                leaves.reference.scale(leaf) as f32,
+            );
+            let axis = if scale > 0. { m[0] / scale } else { 0. };
             let sky = leaves.sky_visibility_at(i);
-            let fallen = |clock| leaf_senescence(clock, sky, turn, retained) >= 1.;
+            let fallen = |clock| leaf_senescence(clock, sky, axis, retained) >= 1.;
             if withered(leaf) || !fallen(1.) {
                 return f32::INFINITY;
             }

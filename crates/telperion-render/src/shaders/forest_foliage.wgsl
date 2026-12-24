@@ -215,7 +215,6 @@ fn vertex(
     var local_seat = own_seat;
     var rot = leaf_quat_mat(own_quat);
     var eff_scale = own_s;
-    var turn = leaf_turn(own_seat);
     let own_seed = forest_leaf_seed(words, tree_id);
     var p_seed_val = own_seed;
     var morph_hinge = false;
@@ -252,7 +251,6 @@ fn vertex(
             own_withered = mix(p_withered, own_withered, split_t);
             let p_sky = f32(p_node.sky_vis & 0xFFu) * (1.0 / 255.0);
             own_sky_vis = mix(p_sky, own_sky_vis, split_t);
-            turn = mix(leaf_turn(p_seat), turn, split_t);
         } else {
             eff_scale = own_s * split_t;
         }
@@ -262,7 +260,7 @@ fn vertex(
     let cos_y = tree.sin_cos_mat_h.y;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
 
-    let tint = leaf_tint(mat.phenology, own_sky_vis, turn) * (1.0 - own_withered);
+    let tint = leaf_tint(mat.phenology, own_sky_vis, rot[0].x) * (1.0 - own_withered);
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
     let coord = sheet_coord(mesh_uv, sheet, mat.bark_height.z);
     let seed_shape = blade_seed(sheet, pivot, ch0, 0u);

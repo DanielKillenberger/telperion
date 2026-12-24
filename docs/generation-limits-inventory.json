@@ -7105,18 +7105,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
-    "site": "const ROUNDS : usize = 8 ;",
-    "classification": "algorithm",
-    "reason": "In how many shares the threads place a crown; every leaf is placed whatever it is."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
-    "site": "for r in 1 . . ROUNDS {",
-    "classification": "algorithm",
-    "reason": "The shares of a crown after the first, joined in their order; together they are all of it."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
     "site": "for value in & mut m [ . . 12 ] {",
     "classification": "numeric",
     "reason": "Scale the three basis columns of a 4\u00d74 leaf transform, leaving its translation untouched."

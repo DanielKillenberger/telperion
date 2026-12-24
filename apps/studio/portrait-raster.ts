@@ -272,13 +272,11 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
       // in foliage. leafScale returns the magnitude for both.
       const marked = (words[2] & 0x80000000) !== 0;
       if (bloom && marked) continue;
-      const at = leafPosition(words, batch.reference);
-      const [x, y, z] = turn(at);
+      const [x, y, z] = turn(leafPosition(words, batch.reference));
       const [side, axis, face] = leafRotation(words).map(turn);
       // Height stands in for the sky a leaf sees; the card has no shade to read.
-      // The leaf's own draw, off the place of its petiole (`leaf_turn`).
-      const draw = 12.9898 * at[0] + 78.233 * at[1] + 37.719 * at[2];
-      const across = 2 * (draw - Math.floor(draw)) - 1;
+      // The rule reads the leaf's own side, from before the portrait's turn.
+      const across = cos * side[0] - sin * side[2];
       const turning = clock > 0 && kept < 1 && (1 + across) / 2 >= kept;
       const tint = bloom ? palette.bloom : marked ? palette.withered
         : turning ? palette.autumn(clock, (y - bottom) / (top - bottom || 1), across) : palette.leaf;

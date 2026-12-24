@@ -115,7 +115,7 @@ fn foliage(
     let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
     let form_var = max(light.twig_meta.z, 0.0);
     let sky = shadow_sky_vis(id);
-    let tint = leaf_tint(light.phenology, sky, leaf_turn(placement[3].xyz)) * select(1.0, 0.0, leaf_withered(words));
+    let tint = leaf_tint(light.phenology, sky, frame[0].x) * select(1.0, 0.0, leaf_withered(words));
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
     let chir = leaf_chirality(vary_ch(id, 5u).x, form_var);
     let coord = sheet_coord(template_uv, sheet, form_var);

@@ -1146,23 +1146,18 @@ fn leaf_flush(rgb: vec3f, uv: vec2f, seed: vec2f, sky: f32, amount: f32) -> vec3
     return saturate(rgb + amount * (rgb * gain + saturation));
 }
 
-// A leaf's draw from -1 to 1, off the place of its petiole in the tree
-// (`Reference::turn` in the core).
-fn leaf_turn(at: vec3f) -> f32 {
-    return 2.0 * fract(dot(vec3f(12.9898, 78.233, 37.719), at)) - 1.0;
-}
-
-// Shared with foliage::leaf_senescence.
-fn leaf_senescence(clock: f32, sky: f32, turn: f32) -> f32 {
-    let delay = 0.38 * (1.0 - sky) + 0.08 * (1.0 + turn);
+// Shared with foliage::leaf_senescence. `axis_x` is the x of the leaf's side,
+// which no pose row turns; the packed rotation survives compaction.
+fn leaf_senescence(clock: f32, sky: f32, axis_x: f32) -> f32 {
+    let delay = 0.38 * (1.0 - sky) + 0.08 * (1.0 + axis_x);
     return saturate((clock - delay) / 0.46);
 }
 
 // Signed phase in a single interpolant. A persistent blade neither
 // flushes with the new cohort nor takes on its autumn colour.
-fn leaf_tint(phase: vec4f, sky: f32, turn: f32) -> f32 {
-    if (phase.w >= 1.0 || saturate(0.5 + 0.5 * turn) < phase.w) { return 0.0; }
-    return leaf_senescence(phase.x, sky, turn) - phase.y;
+fn leaf_tint(phase: vec4f, sky: f32, axis_x: f32) -> f32 {
+    if (phase.w >= 1.0 || saturate(0.5 + 0.5 * axis_x) < phase.w) { return 0.0; }
+    return leaf_senescence(phase.x, sky, axis_x) - phase.y;
 }
 
 fn leaf_season(rgb: vec3f, dead: vec3f, sky: f32, red: f32, progress: f32, young: f32) -> vec3f {

@@ -1233,7 +1233,7 @@ fn autumn_retains_exactly_the_still_living_packed_blades() {
             .copied()
             .enumerate()
             .filter_map(|(i, leaf)| {
-                let axis = summer.reference.turn(leaf);
+                let axis = crate::pipeline::foliage::packed::leaf_turn(leaf[0]);
                 let p =
                     crate::foliage::leaf_senescence(clock, summer.sky_visibility_at(i), axis, 0.);
                 (p < 1.).then_some(leaf)
@@ -1298,7 +1298,7 @@ fn persistent_cohort_stays_green_through_midwinter() {
             leaves.len()
         );
         for leaf in &leaves.leaves {
-            let axis = leaves.reference.turn(*leaf);
+            let axis = crate::pipeline::foliage::packed::leaf_turn(leaf[0]);
             assert!(crate::pipeline::foliage::persistent(axis, retained));
             assert_eq!(
                 crate::foliage::leaf_senescence(clock, 1., axis, retained),
@@ -1340,7 +1340,7 @@ fn retained_leaves_keep_their_size_and_prefix_during_budburst() {
         let mut count = 0;
         let mut total = 0.;
         for &leaf in &full.leaves {
-            let x = full.reference.turn(leaf);
+            let x = crate::pipeline::foliage::packed::leaf_turn(leaf[0]);
             if x < 0. {
                 count += 1;
                 total += full.reference.scale(leaf);
