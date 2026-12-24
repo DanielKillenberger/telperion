@@ -325,6 +325,39 @@ fn breast_height_counts_every_continuation_system_crossing_it() {
     // And a lateral crossing the plane is no system: it is read by none.
     assert_eq!(stems(&forked(1.0, 4.0, false)), 1);
 }
+/// A shrub's stems begin as side shoots at the ground; the thickest of them at
+/// breast height is the one reported, and a limb on one of them is not.
+#[test]
+fn breast_height_reads_the_thickest_stem_that_began_at_the_ground() {
+    let (_, e, _) = fixture();
+    let mut t = forked(0.05, 4.0, false);
+    (t.nodes[3].radius, t.nodes[3].start_radius) = (0.35, 0.35);
+    t.nodes[3].stem = true;
+    t.basal_reiters = vec![3];
+    let mut limb = t.nodes[3].clone();
+    limb.parent = Some(3);
+    limb.position = Vec3::new(2., 1., 0.);
+    (limb.radius, limb.start_radius) = (0.4, 0.4);
+    t.nodes.push(limb);
+    let m = measure(&t, &[], &e, 0, &Instances::default()).unwrap();
+    assert_eq!(m["dbh_m"]["stems"], 2);
+    assert!((m["dbh_m"]["value"].as_f64().unwrap() - 0.7).abs() < 1e-9);
+}
+/// A leaf of a tuft can shrink to nothing. It draws nothing, and the others
+/// are measured as they are.
+#[test]
+fn a_leaf_of_no_size_is_left_out_of_the_measure() {
+    use telperion_core::foliage::{build_element, ElementParams};
+    let (t, _, instances) = fixture();
+    let e = build_element(ElementParams::default()).unwrap();
+    let one = measure(&t, &[0., 4., 0.], &e, 1, &instances).unwrap();
+    let mut with = instances.clone();
+    with.leaves.push([with.leaves[0][0], with.leaves[0][1], with.leaves[0][2] & 0xffff]);
+    let two = measure(&t, &[0., 4., 0.], &e, 2, &with).unwrap();
+    for key in ["foliage_length_m", "leaf_area_m2"] {
+        assert_eq!(two[key], one[key]);
+    }
+}
 
 /// A shrub whose twigs are shorter than a leafy shoot draws its leaves at the
 /// length its parameters set. Its shoots were shrunk to the twig, and the
