@@ -11,6 +11,91 @@ A procedural tree generator with seeded specimens and named species presets. One
 
 Coming from 0.5.0? Saved families will need a small change, and seeds grow different trees: [move to 1.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-1.0.md).
 
+## Your first tree
+
+You need Node.js 20.19 or later. In an empty folder:
+
+```sh
+npm init -y
+npm install telperion three@0.188
+npm install --save-dev vite
+```
+
+Save this as `index.html`:
+
+```html
+<!doctype html>
+<body style="margin: 0">
+<script type="module" src="main.js"></script>
+```
+
+Save this as `main.js`:
+
+```js
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { TreeEngine, presetById } from "telperion";
+import { buildThreeTree } from "telperion/three";
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.AgXToneMapping;
+document.body.append(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#bcd3e6");
+const sun = new THREE.DirectionalLight("#fff1dc", 4);
+sun.position.set(20, 30, 15);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.normalBias = 0.05;
+Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, far: 100 });
+const sky = new THREE.HemisphereLight("#cfe4ff", "#6b6350", 2);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(200), new THREE.MeshStandardMaterial({ color: "#66733f" }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(sun, sky, ground);
+
+const engine = await TreeEngine.create();
+function plant(id, seed, x, z) {
+  const family = presetById(id); // a fresh copy: change what you like
+  family.skeleton.seed = seed;
+  const tree = buildThreeTree(engine.build(family, { surface: true, foliage: true }), family);
+  tree.traverse(part => { part.castShadow = part.receiveShadow = true; });
+  tree.position.set(x, 0, z);
+  scene.add(tree);
+}
+plant("oregon-white-oak", 7, 0, 0);
+
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 500);
+camera.position.set(0, 4, 20);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 4.5, 0);
+renderer.setAnimationLoop(() => {
+  controls.update();
+  renderer.render(scene, camera);
+});
+```
+
+Run `npx vite` and open the address it prints. An oak stands on a meadow; drag to walk round it. Its bark and leaf patterns follow about two seconds after the tree. (With 0.5.0 from npm the same page works, with another oak in plain colours.)
+
+**A small forest.** Put this in place of the line `plant("oregon-white-oak", 7, 0, 0);`:
+
+```js
+for (let i = 0; i < 12; i++) {
+  const [x, z] = [(i % 4 - 1.5) * 9, -Math.floor(i / 4) * 9];
+  plant(i % 3 ? "oregon-white-oak" : "silver-birch", i + 1, x + 2 * Math.sin(i * 5), z + 2 * Math.cos(i * 3));
+}
+```
+
+Every tree is drawn in full at every distance for now, so a few trees run well and many do not: these twelve took about 40 ms a picture on an M3 Max, four of them under 17. Conifers cost far more than broadleaved trees.
+
+- Other trees: `PRESETS.map(tree => tree.id)` lists them (`import { PRESETS } from "telperion"`), and `family.age` sets the age in years.
+- TypeScript also needs `npm install --save-dev @types/three@0.188`.
+- Wind, shadows, your own shaders and `WebGPURenderer`: [packages/three](packages/three/README.md).
+- Only the meshes, without three.js: [below](#the-generator-on-its-own).
+
 ## What the trees can do
 
 In Tree Studio, choose **Backlight** or **Low sun** and look toward the sun through the crown. Under **Scene → Volumetric sunlight**, adjust fog density, height and forward scattering. Daylight and Overcast skip the volume pass. In Landscape, compare Golden Hour and Morning Mist with Clear Noon. Both views spread bright highlights through four levels of bloom before tone mapping.
@@ -55,7 +140,11 @@ https://github.com/user-attachments/assets/47c668ef-1174-4dfc-9d89-cf11f4834613
 
 Every frame grown live by the engine, in one 35-second shot: a beech grows from seed to 40, then walks through species space at that age to a Norway spruce, a silver birch, an Oregon white oak and a date palm; the palm shrinks back to a seedling, crosses to the Laurelin, which grows to 80 and walks to Telperion. The corner map is species space on its first two principal components, which hold 64.4 % of the variance, and the dot is where the tree stands in it. Where the player does not show, the still opens the film: [![The oak at 40, a still from the film](https://github.com/user-attachments/assets/3b654cc5-e7c4-44c4-b32f-c46007fd703f)](https://github.com/user-attachments/assets/47c668ef-1174-4dfc-9d89-cf11f4834613)
 
-```ts
+## The generator on its own
+
+Save this as `tree.mjs` and run it with `node tree.mjs`, or use it in a page. Each example below stands by itself.
+
+```js
 import { TreeEngine, TELPERION } from "telperion";
 
 const engine = await TreeEngine.create();
@@ -82,14 +171,16 @@ engine.release(); // returned arrays are owned copies and remain usable
 engine.dispose();
 ```
 
-`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains the eleven species a person chooses from; `ORDINARY` is the engine's neutral baseline, which `presetById("ordinary")` still resolves but no species list shows. `TWO_TREES` contains Telperion and Laurelin. The npm package ships this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies, and beside it one optional adapter, `telperion/three`, whose only dependency is Three.js as an optional peer. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
+`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains the built-in species a person chooses from; `ORDINARY` is the engine's neutral baseline, which `presetById("ordinary")` still resolves but no species list shows. `TWO_TREES` contains Telperion and Laurelin. The npm package ships this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies, and beside it one optional adapter, `telperion/three`, whose only dependency is Three.js as an optional peer. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
 
 For a block-based consumer, request occupancy read out to a grid, without constructing a wood surface or transferring render buffers:
 
-```ts
+```js
+import { TreeEngine, presetById } from "telperion";
+
 const engine = await TreeEngine.create();
-const tree = engine.build(family, { field: { n: 36 } });
-const { n, cell, origin, answer } = tree.field!;
+const tree = engine.build(presetById("silver-birch"), { field: { n: 36 } });
+const { n, cell, origin, answer } = tree.field;
 // 36 cells a side over the tree's box, cell i + n * (j + n * k) centred at
 // origin + (i + 0.5, j + 0.5, k + 0.5) * cell, in metres.
 answer.flags[0]; // wood = 1, foliage = 2, flowers = 4; zero is a valid empty cell
@@ -100,9 +191,13 @@ The grid is `telperion/field/voxelize`'s `grid` over the tree's own box, the one
 
 For a tree that moves, ask for `motion` beside the meshes. The output then carries the core's wind and contact solver for that tree, the one the reference renderer draws with, and the limb every wood vertex, leaf and floret rides on:
 
-```ts
+```js
+import { TreeEngine, presetById } from "telperion";
+
+const engine = await TreeEngine.create(); // keep it: the motion ends with it
+const family = presetById("silver-birch");
 const tree = engine.build(family, { surface: true, foliage: true, motion: true });
-const motion = tree.motion!; // tree.surface.chunks[k].limbIds, tree.foliage.limbIds, tree.organ?.limbIds
+const motion = tree.motion; // tree.surface.chunks[k].limbIds, tree.foliage.limbIds, tree.organ?.limbIds
 motion.setWind(0.6, 45, 0.35); // strength 0..1, direction in degrees, gust 0..1
 motion.setContacts([{ centre: [1.2, 3, 0], radius: 0.4, push: [0, -1, 0] }]); // a hand on a branch
 const poses = motion.advance(performance.now() / 1000); // 20 floats a limb, the same array every frame
@@ -113,9 +208,10 @@ A pose is five `vec4`: the limb's rest pivot and inverse length, its moved pivot
 
 For Three.js, `telperion/three` draws the tree and moves it ([packages/three](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md)). Three.js 0.187 or 0.188, the versions it is tested on, is its optional peer: a consumer who never imports `telperion/three` needs no `three` installed.
 
-```ts
+```js
 import { buildThreeTree } from "telperion/three";
 
+// tree and family from the example above, built with motion: true
 const group = buildThreeTree(tree, family); // a THREE.Group: bark meshes, instanced leaves and flowers
 scene.add(group); // in plain colours; bark and leaf patterns follow in two to three seconds (group.ready)
 group.setWind(0.6);
@@ -471,7 +567,7 @@ git archive 1922505a8a396d73b335974eabf6a9faf33ccd62 .flow/evidence experiments/
 
 ## Species and reproducible specimens
 
-The viewer's species selector lists eleven species: Oregon white oak
+The viewer's species selector lists the built-in species: Oregon white oak
 (`oregon-white-oak`, *Quercus garryana*), Norway spruce (`norway-spruce`,
 *Picea abies*), European beech (`european-beech`), silver birch
 (`silver-birch`), date palm (`date-palm`), Yoshino cherry
