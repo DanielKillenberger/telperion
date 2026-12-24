@@ -36,6 +36,18 @@ The Studio's shadows, the forest and its shadows, and a share of the leaves aske
 - Leaves are placed by their finest shape, so none moves when a simpler shape does.
 - A leaf's levels are part of its bounds. They grew a little for five presets, and the output pins were renewed for that and for the wider rows.
 
+## The landscape page
+
+`npm run test:landscape`, 256 trees, master `8e3f7ce22` and this branch `48bd1a103` in turns, twice each, in one hold of the card. MergeFoundry's own browser has no graphics adapter here.
+
+| | master | this branch |
+|---|--:|--:|
+| Slowest 5 % of growth frames | 50 and 50 ms | 50 and 50 ms |
+| Slowest 5 % of frames in motion | 17 and 33 ms | 33 and 17 ms |
+| Longest frame in motion | 67 and 67 ms | 67 and 67 ms |
+
+Both fail the script's check for page errors, by one 404: the page asks for `/api/landscape/gifts`, which the script's server does not have. An earlier run of this branch, beside a gate and other jobs, also missed two time limits (growth at 133 ms); it did not repeat.
+
 ## Not measured
 
-Speed of a whole view. The rule adds one number for each tree and a few instructions for each leaf; the triangles are as many as before. The widened shapes store corners of their own, so a leaf's mesh holds more of them.
+Speed of a whole view in the Studio. The rule adds one number for each tree and a few instructions for each leaf; the triangles are as many as before. The widened shapes store corners of their own, so a leaf's mesh holds more of them.
