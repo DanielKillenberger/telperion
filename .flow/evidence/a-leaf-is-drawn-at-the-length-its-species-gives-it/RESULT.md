@@ -190,6 +190,10 @@ Each blade is now turned to the side the blades before it have covered least (`f
 | Norway spruce | 0.945 | 0.953 |
 | Scots pine | 0.815 | 0.999 |
 
+**That step of 32 blades is left out now.** The gate's drawing tests found it up to 0.119 too bright with the sun behind the eye (`every_step_keeps_the_cover_and_colour_of_the_finest`, limit 0.08): 32 broad blades stand for 630 needles and take the light differently. Turning the blades another way hardly helped (0.105). The step was only 21 % nearer to the finest shape than the cheaper one below it; now a step must be 25 % nearer to be kept (`NEARER` in `foliage/steps.rs`, 0.9 before, 0.75 now; flowers keep 0.9). Pine then has as many steps as on master, and no other preset changes. A library species whose steps lie further apart can still keep such a coarse step; I did not check them for light.
+
+**One failure of that test is on master too.** The pine's step just below the finest is 0.090 too bright with the sun ahead, on master at bdf004276 and here alike. The cause is not traced.
+
 `needle-steps.jpg` shows spruce, Scots pine and juniper close and at 15 m, master left and this branch right.
 
 ## Checks

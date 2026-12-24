@@ -37,6 +37,9 @@ pub(crate) const RACHIS: u32 = super::packed::WITHERED;
 /// The least size a floret is drawn at, as a share of its full size: below
 /// it a floret stands under a hundredth of a millimetre and is dropped.
 const LEAST: f64 = 1e-3;
+/// The share of the cheaper level's error a flower's level stands under: one
+/// hardly nearer is hardly ever chosen.
+const NEARER: f64 = 0.9;
 
 /// A draw keyed by `key` under `part`, uniform on [0, 1).
 fn unit(key: u64, part: u64) -> f64 {
@@ -193,7 +196,7 @@ fn finish(p: &BloomParams, mut e: Element, cuts: Vec<Cut>) -> Result<Element> {
         // its rachis (fn-253).
         let (pedicel, short) = stalks.pedicel(cut.stalk, p);
         let deviation = cut.deviation.max(ripe).max(short);
-        if deviation < super::steps::NEARER * nearest {
+        if deviation < NEARER * nearest {
             // One stamen stands for as many as its width may stand off.
             let run = 1. + 2. * deviation / p.stamen_width;
             let few = match cut.halved {
