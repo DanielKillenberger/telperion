@@ -6,7 +6,7 @@ A procedural tree generator with seeded specimens and named species presets. One
 
 | | Install | What it draws |
 |---|---|---|
-| **JavaScript** | `npm install telperion` gives you 0.5.0. This page describes `master`, which becomes 1.0. | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or later) with the bark relief, leaf veins and crown light of Tree Studio. It draws peeling bark, the pores of smooth bark and flower stalks too. |
+| **JavaScript** | `npm install telperion` gives you 0.5.0. This page describes `master`, which becomes 1.0. | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or 0.188) with the bark relief, leaf veins and crown light of Tree Studio. It draws peeling bark, the pores of smooth bark and flower stalks too. |
 | **Unreal Engine 5.9**, beta, Linux only | Not in 0.5.0. [Build it from this repository](docs/unreal-plugin.md) for now; 1.0 brings a ready-made zip. | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
 
 Coming from 0.5.0? Saved families will need a small change, and seeds grow different trees: [move to 1.0](docs/migration-1.0.md).
@@ -111,7 +111,7 @@ const tip = motion.deformPoint(7, motion.limbs[7].tipRest); // where limb 7's ti
 
 A pose is five `vec4`: the limb's rest pivot and inverse length, its moved pivot, the rotation its ancestors hand it, its rest axis, and its own bend as a rotation vector. `deformPoint(poses, limbId, restPoint)` is the cantilever those stand for, on the CPU, so a renderer, a collider and gameplay read one answer; `motion.limbs` gives each limb's rest chord, parent and order. `setWind(0)` is calm: the limbs stand at their exact rest poses and `motion.settled()` is true, unless a contact is still moving them. In Tree Studio a side branch also gets a pose of its own while a hand presses it; here it moves with the limb that bears it. A value outside its range is refused by name (`contact.radius = -1`). The solver lives in the engine that built the tree: building again on that engine, or releasing or disposing it, ends the motion and every call then throws, so a second moving tree takes a second engine. A build without `motion` is byte for byte the build it was.
 
-For Three.js, `telperion/three` draws the tree and moves it ([packages/three](packages/three/README.md)). Three.js 0.187 or later is its optional peer: a consumer who never imports `telperion/three` needs no `three` installed.
+For Three.js, `telperion/three` draws the tree and moves it ([packages/three](packages/three/README.md)). Three.js 0.187 or 0.188, the versions it is tested on, is its optional peer: a consumer who never imports `telperion/three` needs no `three` installed.
 
 ```ts
 import { buildThreeTree } from "telperion/three";
@@ -172,7 +172,7 @@ The native entry is `mesh::{build, drawn, GrowthSession}` and `pipeline::build` 
 
 Paths below `pipeline/` are in `crates/telperion-core/src`.
 
-`crates/telperion-export` writes a grown tree as glTF 2.0 binary for game engines and DCC tools: the wood's CPU surface, the leaves and flowers instanced with `EXT_mesh_gpu_instancing`, a lobed or toothed leaf cut to its outline by an alpha texture, a skin whose joints are the scaffold limbs of `MotionHierarchy`, and the fitted capsules as nodes with `extras` (the layout is in the crate's documentation). `telperion.wasm` does not link it; Tree Studio loads it lazily on demand through its own browser Wasm worker (`crates/telperion-studio-export`). `cargo run --release -p telperion-export -- <preset-id> <out.glb>` writes a preset's tree.
+`crates/telperion-export` writes a grown tree as glTF 2.0 binary for game engines and DCC tools: the wood's CPU surface, the leaves, flowers and flower stalks instanced with `EXT_mesh_gpu_instancing`, a lobed or toothed leaf cut to its outline by an alpha texture, a skin whose joints are the scaffold limbs of `MotionHierarchy`, and the fitted capsules as nodes with `extras` (the layout is in the crate's documentation). `telperion.wasm` does not link it; Tree Studio loads it lazily on demand through its own browser Wasm worker (`crates/telperion-studio-export`). `cargo run --release -p telperion-export -- <preset-id> <out.glb>` writes a preset's tree.
 
 To flower a natural tree, set `/bloom/flowering` between 0 and 1. Cherries flower along their young shoots instead of at the tips: raise `/bloom/lateralFlowering` to open the side buds there, as Yoshino cherry does. With supernatural effects enabled, an explicit flowering age value takes precedence, even at zero. Raise `/bloom/axillaryShare` to move flowering from the tips into distal leaf axils. The stalks rise above the leaf blade and paired flowers fan apart. For rosemary-like clusters, raise `/canopy/oppositeLeaves`, keep the rachis short and use two or three florets per cluster. All of these flowering parameters default to zero.
 
