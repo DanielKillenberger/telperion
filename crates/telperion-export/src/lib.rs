@@ -215,10 +215,10 @@ impl Prepared {
             true => foliage::mask(&mesh.foliage.element)?,
             false => None,
         };
-        let bloom = family.applied().bloom;
+        let applied = family.applied();
         let summary = summarize(
             &mesh,
-            &bloom,
+            &applied.bloom,
             options.foliage,
             mask.as_deref(),
             rig.is_some(),
@@ -228,8 +228,8 @@ impl Prepared {
         )?;
         Ok(Self {
             mesh,
-            material: family.material,
-            bloom,
+            material: applied.material,
+            bloom: applied.bloom,
             rig,
             capsules,
             max_fit_error,
@@ -274,6 +274,7 @@ impl Prepared {
 /// its CPU wood, and what to hang on it.
 pub struct Scene<'a> {
     pub mesh: &'a TreeMesh,
+    /// The colours as the renderers draw them (`family.applied().material`).
     pub material: &'a MaterialParams,
     /// The flowers' rows as the mesh was grown with them
     /// (`family.applied().bloom`), which their stalks are laid from.
