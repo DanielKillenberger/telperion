@@ -3,7 +3,7 @@
 //! `/canopy/oppositeLeaves` (wire 472).
 
 use super::rng::{any_perp, cross, dot, scale, sub, unit_or, V3};
-use super::spray::{build_composite_spray, element_optical_area, SHOOTLET_TARGET_AREA};
+use super::spray::{build_composite_spray, element_optical_area, Shoot, SHOOTLET_TARGET_AREA};
 use super::{GrowthSession, ModelConstants};
 use crate::blend;
 use crate::capability::{self, Support, EXPRESSED, UNEXPRESSED};
@@ -395,168 +395,53 @@ fn structural_opposite_branching_pairs_180_and_twists_90_decussate() {
 }
 
 #[test]
-fn composite_spray_opposite_leaves_pairs_180_and_twists_90_conserving_area() {
-    let f_alt = synthetic_ash_olive(42, 10.0, 0.0);
-    let traits = f_alt.traits.to_traits();
-    // Choose a flat element area that yields >= 4 blades in a composite shootlet
-    // (curl = 0 isolates pure blade-axis geometry from 3D tip curl).
-    let mut ep = f_alt.element;
-    ep.length = 0.065;
-    ep.width = 0.042;
-    ep.curl = 0.0;
-    ep.cup = 0.0;
-    let base = build_element(ep).unwrap();
-    let n_base_v = base.positions.len();
-
-    let (spray_alt, axis_alt) = build_composite_spray(
-        base.clone(),
-        SHOOTLET_TARGET_AREA,
-        &traits,
-        &ep,
-        0.0,
-        None,
-        0.0,
-        0.,
-    )
-    .unwrap();
-    let (spray_opp, axis_opp) = build_composite_spray(
-        base.clone(),
-        SHOOTLET_TARGET_AREA,
-        &traits,
-        &ep,
-        0.0,
-        None,
-        1.0,
-        0.,
-    )
-    .unwrap();
-    assert!(axis_alt > 0.0 && (axis_alt - axis_opp).abs() < 1e-12);
-
-    let k = (SHOOTLET_TARGET_AREA / element_optical_area(&base))
-        .round()
-        .clamp(1.0, 5.0) as usize;
-    assert!(
-        k >= 4,
-        "expected >= 4-blade composite shootlet for decussate pair check, got {k}"
-    );
-    assert_eq!(
-        spray_alt.positions.len(),
-        spray_opp.positions.len(),
-        "oppositeLeaves must not double composite spray blade count"
-    );
-    assert_eq!(spray_opp.positions.len() % k, 0);
-    let n_per_blade = spray_opp.positions.len() / k;
-    let _ = n_base_v;
-
-    // Measure each blade's attachment origin (petiole base vertex) and tip direction.
-    let mut origins = Vec::with_capacity(k);
-    let mut dirs = Vec::with_capacity(k);
-    for i in 0..k {
-        let slice = &spray_opp.positions[i * n_per_blade..(i + 1) * n_per_blade];
-        // Petiole base sits at local (0, 0, 0) in `base`, which transforms to `origin`.
-        let mut min_r2 = f64::INFINITY;
-        let mut base_idx = 0usize;
-        for (vi, p) in base.positions.iter().enumerate() {
-            let r2 = p.x * p.x + p.y * p.y + p.z * p.z;
-            if r2 < min_r2 {
-                min_r2 = r2;
-                base_idx = vi;
-            }
-        }
-        let mut max_y = f64::NEG_INFINITY;
-        let mut tip_idx = 0usize;
-        for (vi, p) in base.positions.iter().enumerate() {
-            if p.y > max_y {
-                max_y = p.y;
-                tip_idx = vi;
-            }
-        }
-        let orig = slice[base_idx];
-        let tip = slice[tip_idx];
-        origins.push(orig);
-        dirs.push((tip - orig).normalized());
-    }
-
-    // Pair 0 = (0, 1) and Pair 1 = (2, 3): same axial y, 180° opposite XZ, 90° decussate twist.
-    for (a, b) in [(0, 1), (2, 3)] {
-        assert!(
-            (origins[a].y - origins[b].y).abs() < 1e-6,
-            "pair ({a},{b}) must share axial station"
-        );
-        let ra = Vec3::new(dirs[a].x, 0.0, dirs[a].z).normalized();
-        let rb = Vec3::new(dirs[b].x, 0.0, dirs[b].z).normalized();
-        assert!(
-            ra.dot(rb) < -0.999,
-            "pair ({a},{b}) must point 180° opposite (dot={})",
-            ra.dot(rb)
-        );
-    }
-    let r0 = Vec3::new(dirs[0].x, 0.0, dirs[0].z).normalized();
-    let r2 = Vec3::new(dirs[2].x, 0.0, dirs[2].z).normalized();
-    assert!(
-        r0.dot(r2).abs() < 1e-6,
-        "consecutive pairs must twist 90° decussate (dot={})",
-        r0.dot(r2)
-    );
-
-    // Optical leaf area stays conserved across EVERY composite blade count k = 2, 3, 4, 5
-    // and intermediate oppositeLeaves values (exact quadrature conservation).
-    let area_alt = element_optical_area(&spray_alt);
-    let area_opp = element_optical_area(&spray_opp);
-    let rel = (area_opp - area_alt).abs() / area_alt;
-    assert!(
-        rel < 1e-6,
-        "composite optical area drifted by {:.6}% ({area_alt:.6} -> {area_opp:.6})",
-        rel * 100.0
-    );
-    for (target_k, len, wid) in [
-        (2usize, 0.095, 0.068),
-        (3usize, 0.078, 0.056),
-        (4usize, 0.068, 0.048),
-        (5usize, 0.060, 0.042),
+fn a_shoot_s_opposite_seats_pair_180_and_twist_90_conserving_area() {
+    let f = synthetic_ash_olive(42, 10.0, 0.0);
+    let traits = f.traits.to_traits();
+    for (k, length, width) in [
+        (2, 0.095, 0.068),
+        (3, 0.078, 0.056),
+        (4, 0.068, 0.048),
+        (5, 0.060, 0.042),
     ] {
-        let mut ep_k = ep;
-        ep_k.length = len;
-        ep_k.width = wid;
-        let base_k = build_element(ep_k).unwrap();
-        let actual_k = (SHOOTLET_TARGET_AREA / element_optical_area(&base_k))
-            .round()
-            .clamp(1.0, 5.0) as usize;
-        assert_eq!(
-            actual_k, target_k,
-            "expected k={target_k} for ({len},{wid})"
-        );
-        let (alt_k, _) = build_composite_spray(
-            base_k.clone(),
-            SHOOTLET_TARGET_AREA,
-            &traits,
-            &ep_k,
-            0.0,
-            None,
-            0.0,
-            0.,
-        )
-        .unwrap();
-        let area_alt_k = element_optical_area(&alt_k);
+        let mut element = f.element;
+        (element.length, element.width) = (length, width);
+        (element.curl, element.cup) = (0.0, 0.0);
+        let leaf = build_element(element).unwrap();
+        let shoot = |opposite_leaves| {
+            let canopy = CanopyParams {
+                opposite_leaves,
+                ..Default::default()
+            };
+            let target = SHOOTLET_TARGET_AREA;
+            build_composite_spray(leaf.clone(), target, &traits, &element, &canopy, None)
+                .unwrap()
+                .1
+        };
+        let area = |shoot: &Shoot| shoot.seats().map(|s| s.size * s.size).sum::<f64>();
+        let spiral = shoot(0.0);
+        assert!(spiral.length > 0.0);
         for opp in [0.25, 0.5, 0.75, 1.0] {
-            let (opp_k, _) = build_composite_spray(
-                base_k.clone(),
-                SHOOTLET_TARGET_AREA,
-                &traits,
-                &ep_k,
-                0.0,
-                None,
-                opp,
-                0.,
-            )
-            .unwrap();
-            let area_opp_k = element_optical_area(&opp_k);
-            let rel_k = (area_opp_k - area_alt_k).abs() / area_alt_k;
+            let shoot = shoot(opp);
+            assert_eq!(shoot.length, spiral.length);
+            assert_eq!(shoot.seats().count(), k, "a pair doubles no leaf");
+            let drift = (area(&shoot) / area(&spiral) - 1.0).abs();
+            assert!(drift < 1e-6, "k={k} opp={opp}: area drifted by {drift}");
+        }
+        let seats: Vec<_> = shoot(1.0).seats().collect();
+        let mut last: Option<Vec3> = None;
+        for pair in seats.chunks_exact(2) {
+            let [a, b] = [pair[0], pair[1]];
+            assert!((a.along - b.along).abs() < 1e-12 && (a.size - b.size).abs() < 1e-12);
             assert!(
-                rel_k < 1e-6,
-                "k={target_k} opp={opp}: optical area drifted by {:.6}% ({area_alt_k:.6} -> {area_opp_k:.6})",
-                rel_k * 100.0
+                (a.side.dot(b.side) + 1.0).abs() < 1e-12,
+                "a pair stands opposite"
             );
+            assert!(last.is_none_or(|l| l.dot(a.side).abs() < 1e-12));
+            last = Some(a.side);
+        }
+        if k % 2 == 1 {
+            assert!((seats[k - 1].side.y - 1.0).abs() < 1e-12, "the end goes on");
         }
     }
 }
@@ -566,6 +451,10 @@ fn carried_single_leaf_opposite_pairs_conserve_area_and_twist_decussate() {
     // Same skeleton (`oppositeBranching = 0.0`) so we isolate `/canopy/oppositeLeaves` cleanly.
     let mut f0 = synthetic_maple_dogwood(7, 10.0, 0.0);
     f0.traits.form.opposite_branching = 0.0;
+    // Neither light nor scatter turns a leaf, so a pair's angle is the law's.
+    f0.canopy.scatter = 0.0;
+    (f0.canopy.upward, f0.canopy.outward) = (0.0, 0.0);
+    (f0.canopy.forward_lean, f0.canopy.lean_rise) = (0.6, 0.0);
     let mut f1 = f0.clone();
     f1.canopy.opposite_leaves = 1.0;
 
@@ -622,10 +511,10 @@ fn carried_single_leaf_opposite_pairs_conserve_area_and_twist_decussate() {
             used[i] = true;
             used[j] = true;
             paired += 1;
-            // With `dir_opp = normalize(0.52 * d_tw + 0.85 * rad_dec)`, the dot product of
-            // an exact 180° opposite pair is (0.52^2 - 0.85^2) / (0.52^2 + 0.85^2) = -0.4552.
+            // Two leaves on opposite sides, each leaning 0.6 along the twig:
+            // (0.6^2 - 1) / (0.6^2 + 1).
             let dp = y_dirs[i].dot(y_dirs[j]);
-            if (dp - (-0.4552)).abs() < 0.08 {
+            if (dp + 0.64 / 1.36).abs() < 0.08 {
                 opp_pairs_aligned += 1;
             }
         }
@@ -1486,10 +1375,8 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         SHOOTLET_TARGET_AREA,
         &traits,
         &ep,
-        0.0,
+        &CanopyParams::default(),
         None,
-        0.0,
-        0.,
     )
     .unwrap();
     let (spray_eps, axis_eps) = build_composite_spray(
@@ -1497,14 +1384,16 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         SHOOTLET_TARGET_AREA,
         &traits,
         &ep,
-        0.0,
+        &CanopyParams {
+            opposite_leaves: 1e-5,
+            ..Default::default()
+        },
         None,
-        1e-5,
-        0.,
     )
     .unwrap();
-    assert!(axis0 > 0.0 && (axis0 - axis_eps).abs() < 1e-12);
-    let elem_area = element_optical_area(&spray0);
+    assert!(axis0.length > 0.0 && axis0.length == axis_eps.length);
+    let elem_area =
+        element_optical_area(&spray0) * axis0.seats().map(|s| s.size * s.size).sum::<f64>();
     let crown = CarriedCrown {
         traits,
         bearers: vec![CarriedBearer {
@@ -1540,17 +1429,23 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         &crown,
         &spray0,
         SprayAxis {
-            length: axis0,
+            shoot: axis0,
             ..Default::default()
         },
         0.0,
-        0.0,
+        (
+            &CanopyParams {
+                spray_flatten: 0.0,
+                opposite_leaves: 0.0,
+                scatter: 0.,
+                size_variation: 0.15,
+                max_instances: 64,
+                ..Default::default()
+            },
+            1.,
+        ),
         reference,
-        64,
         1.0,
-        0.0,
-        (0., 0.),
-        (0., 0.15),
         Some(&mut owners0),
         None,
         None,
@@ -1562,25 +1457,31 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
         &crown,
         &spray_eps,
         SprayAxis {
-            length: axis_eps,
+            shoot: axis_eps,
             ..Default::default()
         },
         0.0,
-        0.0,
+        (
+            &CanopyParams {
+                spray_flatten: 0.0,
+                opposite_leaves: 1e-5,
+                scatter: 0.,
+                size_variation: 0.15,
+                max_instances: 64,
+                ..Default::default()
+            },
+            1.,
+        ),
         reference,
-        64,
         1.0,
-        1e-5,
-        (0., 0.),
-        (0., 0.15),
         Some(&mut owners_eps),
         None,
         None,
         None,
     )
     .unwrap();
-    assert_eq!(inst0.len(), 1);
-    assert_eq!(inst_eps.len(), 1);
+    assert_eq!(inst0.len(), axis0.seats().count());
+    assert_eq!(inst_eps.len(), inst0.len());
     assert_eq!(
         owners0, owners_eps,
         "composite spray jumped twig span at oppositeLeaves=1e-5: {owners0:?} -> {owners_eps:?}"

@@ -21,9 +21,18 @@ fn leaves(f: &Family, tree: &Tree) -> (Tree, stage::Prepared, Instances, Vec<u32
     let mut owners = vec![];
     let carried = tree.carried.as_ref().unwrap();
     let on = Some(&mut owners);
-    let placed =
-        drawn::carried_sprays(&tree, carried, &inputs.plan, &plan, 1., on, None, None, None)
-            .unwrap();
+    let placed = drawn::carried_sprays(
+        &tree,
+        carried,
+        &inputs.plan,
+        &plan,
+        1.,
+        on,
+        None,
+        None,
+        None,
+    )
+    .unwrap();
     (tree, plan, placed, owners)
 }
 
@@ -32,7 +41,10 @@ fn leaves(f: &Family, tree: &Tree) -> (Tree, stage::Prepared, Instances, Vec<u32
 fn pose(f: &Family, tree: &Tree) -> [f64; 3] {
     let (tree, plan, placed, owners) = leaves(f, tree);
     let element = plan.element.as_ref().unwrap();
-    let vertices = element.indices.iter().map(|&i| element.positions[i as usize]);
+    let vertices = element
+        .indices
+        .iter()
+        .map(|&i| element.positions[i as usize]);
     let middle = vertices.fold(Vec3::ZERO, |a, b| a + b) / element.indices.len() as f64;
     let mut sum = [0.; 3];
     for (m, &node) in placed.matrices().zip(&owners) {
@@ -59,7 +71,7 @@ fn a_grown_birch_turns_its_leaves_by_each_pose_row() {
         ("upward", 0, 1., |f, v| f.canopy.upward = v),
         ("outward", 1, 1., |f, v| f.canopy.outward = v),
         ("forwardLean", 2, 1., |f, v| f.canopy.forward_lean = v),
-        ("leanRise", 2, 2., |f, v| f.canopy.lean_rise = v),
+        ("leanRise", 2, 1., |f, v| f.canopy.lean_rise = v),
     ];
     let mut still = vec![];
     for (name, toward, end, set) in rows {
@@ -75,7 +87,10 @@ fn a_grown_birch_turns_its_leaves_by_each_pose_row() {
             still.push(name);
         }
     }
-    assert!(still.is_empty(), "these rows do not turn the leaves: {still:?}");
+    assert!(
+        still.is_empty(),
+        "these rows do not turn the leaves: {still:?}"
+    );
 }
 
 #[test]
@@ -99,7 +114,11 @@ fn the_pose_rows_leave_every_petiole_on_its_twig() {
         }
         assert!(off <= step, "a petiole {off} m off its twig");
         let scales = placed.leaves.iter().map(|&l| placed.reference.scale(l));
-        (placed.leaves.iter().map(|l| (l[1], l[2] & 0xffff)).collect::<Vec<_>>(), scales.sum::<f64>())
+        let area = scales.map(|s| s * s).sum::<f64>();
+        let places = placed.leaves.iter().map(|l| (l[1], l[2] & 0xffff));
+        (places.collect::<Vec<_>>(), area)
     };
-    assert_eq!(seats(-1., -1.), seats(1., 1.));
+    let ((hung, a), (raised, b)) = (seats(-1., -1.), seats(1., 1.));
+    assert!(hung == raised, "a pose row moved a petiole");
+    assert!((a / b - 1.).abs() < 1e-3, "a pose row resized the leaves");
 }

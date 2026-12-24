@@ -8,6 +8,7 @@ use super::spray_lod_tests::{
     conifer_element, fine_aabb, grown, level_optical_area, projected_silhouette_and_twig_cover,
     VIEWS,
 };
+use crate::pipeline::foliage::CanopyParams;
 use crate::pipeline::foliage::{build_element, Element};
 use crate::presets::{Preset, CATALOGUE};
 
@@ -118,10 +119,8 @@ fn a_shoot_whose_clusters_are_small_gains_no_level() {
             target,
             &traits,
             &f.element,
-            0.,
+            &CanopyParams::default(),
             Some(area),
-            0.,
-            0.,
         );
         let e = built.unwrap().0;
         let clusters = triangles(&e, e.levels.len() - 3);

@@ -378,7 +378,7 @@ pub(super) fn shoot_plane(tangent: Vec3, normal: Vec3) -> (Vec3, Vec3) {
 /// outward from the trunk and upward by the canopy's own terms. As
 /// `spray_flatten` rises from 0 to 1, the axis collapses smoothly into the
 /// lateral shoot plane at a forward-imbricated angle.
-pub(super) fn axis(point: Vec3, radial: Vec3, tangent: Vec3, p: CanopyParams) -> Vec3 {
+pub(crate) fn axis(point: Vec3, radial: Vec3, tangent: Vec3, p: CanopyParams) -> Vec3 {
     axis_for(point, radial, radial, tangent, p)
 }
 

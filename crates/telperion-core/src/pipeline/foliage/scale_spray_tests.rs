@@ -1146,6 +1146,7 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
     use crate::pipeline::grow::foliage_pack::{
         place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan, SprayAxis,
     };
+    use crate::pipeline::grow::spray::Shoot;
     use crate::tree::{Node, Tree};
 
     let mut sp = Preset::NorwaySpruce.parameters();
@@ -1206,17 +1207,23 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             &crown,
             &elem,
             SprayAxis {
-                length: axis_length,
+                shoot: Shoot::mesh(axis_length),
                 ..Default::default()
             },
             0.0,
-            0.0,
+            (
+                &CanopyParams {
+                    spray_flatten: 0.0,
+                    opposite_leaves: 0.0,
+                    scatter: 0.,
+                    size_variation: 0.15,
+                    max_instances: 4096,
+                    ..Default::default()
+                },
+                1.,
+            ),
             rf,
-            4096,
             1.0,
-            0.0,
-            (0., 0.),
-            (0., 0.15),
             None,
             None,
             None,
@@ -1228,17 +1235,23 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             &crown,
             &elem,
             SprayAxis {
-                length: axis_length,
+                shoot: Shoot::mesh(axis_length),
                 ..Default::default()
             },
             0.0,
-            1e-9,
+            (
+                &CanopyParams {
+                    spray_flatten: 1e-9,
+                    opposite_leaves: 0.0,
+                    scatter: 0.,
+                    size_variation: 0.15,
+                    max_instances: 4096,
+                    ..Default::default()
+                },
+                1.,
+            ),
             rf,
-            4096,
             1.0,
-            0.0,
-            (0., 0.),
-            (0., 0.15),
             None,
             None,
             None,
@@ -1250,17 +1263,23 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             &crown,
             &elem,
             SprayAxis {
-                length: axis_length,
+                shoot: Shoot::mesh(axis_length),
                 ..Default::default()
             },
             0.0,
-            1.0,
+            (
+                &CanopyParams {
+                    spray_flatten: 1.0,
+                    opposite_leaves: 0.0,
+                    scatter: 0.,
+                    size_variation: 0.15,
+                    max_instances: 4096,
+                    ..Default::default()
+                },
+                1.,
+            ),
             rf,
-            4096,
             1.0,
-            0.0,
-            (0., 0.),
-            (0., 0.15),
             None,
             None,
             None,

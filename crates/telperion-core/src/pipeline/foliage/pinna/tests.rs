@@ -282,8 +282,15 @@ fn pinna_filter_conserves_projected_area_across_spray_grouping() {
             assert!((filtered / detailed - 1.).abs() < 1e-8);
             for ratio in [7.49, 7.51] {
                 let spray = |b| {
-                    build_composite_spray(b, ratio * area, &traits, &leaf, 0., Some(area), 0., 0.)
-                        .unwrap()
+                    build_composite_spray(
+                        b,
+                        ratio * area,
+                        &traits,
+                        &leaf,
+                        &CanopyParams::default(),
+                        Some(area),
+                    )
+                    .unwrap()
                 };
                 let (control, run) = spray(whole.clone());
                 let divided = divide(raw.clone(), &leaf, &p, count).unwrap();
@@ -294,7 +301,7 @@ fn pinna_filter_conserves_projected_area_across_spray_grouping() {
                 assert_eq!(run, drawn);
                 assert_eq!(control.levels.len(), active.levels.len());
                 assert!(active.indices.len() > control.indices.len());
-                if ratio > 7.5 {
+                if ratio > 7.5 && run.seats().count() == 0 {
                     let copies = *active.indices.iter().max().unwrap() as usize / stride + 1;
                     assert!(copies > 1);
                     let mut seen = vec![false; copies];

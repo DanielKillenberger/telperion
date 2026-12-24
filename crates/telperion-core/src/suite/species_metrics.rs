@@ -352,7 +352,11 @@ fn a_leaf_of_no_size_is_left_out_of_the_measure() {
     let e = build_element(ElementParams::default()).unwrap();
     let one = measure(&t, &[0., 4., 0.], &e, 1, &instances).unwrap();
     let mut with = instances.clone();
-    with.leaves.push([with.leaves[0][0], with.leaves[0][1], with.leaves[0][2] & 0xffff]);
+    with.leaves.push([
+        with.leaves[0][0],
+        with.leaves[0][1],
+        with.leaves[0][2] & 0xffff,
+    ]);
     let two = measure(&t, &[0., 4., 0.], &e, 2, &with).unwrap();
     for key in ["foliage_length_m", "leaf_area_m2"] {
         assert_eq!(two[key], one[key]);

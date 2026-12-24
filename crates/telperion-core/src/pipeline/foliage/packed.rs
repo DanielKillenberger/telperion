@@ -217,10 +217,7 @@ fn rotation_word(columns: &[Vec3; 3]) -> u32 {
             codes[slot] = code;
             word |= (code as u32) << (slot * 10);
         }
-        let v: Vec<f64> = codes
-            .iter()
-            .map(|c| c / CODES * (2.0 * RANGE) - RANGE)
-            .collect();
+        let v = codes.map(|c| c / CODES * (2.0 * RANGE) - RANGE);
         let dropped = (1.0 - v[0] * v[0] - v[1] * v[1] - v[2] * v[2])
             .max(0.0)
             .sqrt();

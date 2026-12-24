@@ -394,7 +394,6 @@ pub(super) fn carried_sprays(
     axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
     keys: Option<&mut Vec<u64>>,
 ) -> Result<Instances> {
-    let p = &input.canopy;
     super::grow::place_carried_sprays(
         tree,
         carried,
@@ -409,13 +408,9 @@ pub(super) fn carried_sprays(
         } else {
             input.element.scale_appress
         },
-        p.spray_flatten,
+        (&input.canopy, input.envelope.height),
         prepared.reference.unwrap_or_default(),
-        p.max_instances,
         prefix,
-        p.opposite_leaves,
-        (p.apical_tuft, p.basal_shedding * input.envelope.height),
-        (p.scatter, p.size_variation),
         owners,
         coverage,
         axils,

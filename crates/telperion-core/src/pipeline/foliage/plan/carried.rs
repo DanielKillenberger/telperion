@@ -148,9 +148,13 @@ pub fn plan_carried(
         } else {
             n_sp
         };
+        // A bare twig's leaves are gone, not shared out among the others.
         for (sp, mut c) in b.spans.iter().zip(allocations(&b.spans, lateral, b_count)) {
             // Field spans estimate optical coverage without building an element.
             // Sample that estimate at evenly spaced strata on the same wood.
+            if !super::bears(tree, &p, sp.node) {
+                continue;
+            }
             let zone = envelope.height * p.basal_shedding;
             if zone > 0. && c > 0 {
                 let [a, z] = sp.endpoints(tree);
@@ -221,7 +225,7 @@ fn stem_field_preserves_counts_through_pair_fade() {
 
 #[cfg(feature = "geometry")]
 #[test]
-fn tiny_flat_broad_leaves_keep_five_copies_without_needle_tiling() {
+fn tiny_flat_broad_leaves_keep_five_seats_without_needle_tiling() {
     use crate::pipeline::{
         foliage::build_element,
         grow::{
@@ -244,22 +248,23 @@ fn tiny_flat_broad_leaves_keep_five_copies_without_needle_tiling() {
     let ratio = SHOOTLET_TARGET_AREA / element_optical_area(&base);
     assert!(ratio > 12.);
     let indices = base.indices.len();
-    let (spray, run) = build_composite_spray(
+    let (leaf, shoot) = build_composite_spray(
         base,
         SHOOTLET_TARGET_AREA,
         &traits,
         &blade,
-        0.,
+        &CanopyParams {
+            opposite_leaves: 1.,
+            ..Default::default()
+        },
         None,
-        1.,
-        0.,
     )
     .unwrap();
-    spray.validate().unwrap();
-    assert_eq!(spray.indices.len(), 5 * indices);
-    assert!(run > 0.);
+    leaf.validate().unwrap();
+    assert_eq!((leaf.indices.len(), shoot.seats().count()), (indices, 5));
+    assert!(shoot.length > 0.);
     assert_eq!(
-        SprayAxis::new(run, ratio, 1., &blade, &traits).tile_share,
+        SprayAxis::new(shoot, ratio, 1., &blade, &traits).tile_share,
         0.
     );
     assert_eq!(

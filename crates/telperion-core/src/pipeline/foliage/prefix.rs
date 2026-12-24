@@ -39,7 +39,7 @@ pub(crate) fn order_with_keys(
     }
     let order = curve_order(&instances.leaves)?;
     let step = stride(n);
-    let source = |j: usize| order[((j as u128 * step as u128) % n as u128) as usize].1;
+    let source = |j: usize| order[(j as u64 * step as u64 % n as u64) as usize] as u32 as usize;
     instances.leaves = permuted(&instances.leaves, source, "foliage prefix order")?;
     if !instances.sky_visibility.is_empty() {
         instances.sky_visibility =
@@ -84,14 +84,16 @@ pub(crate) fn truncate_prefix(
     instances.source_prefix = (instances.source_prefix * kept).clamp(1e-4, 1.0);
 }
 
-/// Every leaf's Morton code and index, sorted.
-fn curve_order(leaves: &[super::Leaf]) -> Result<Vec<(u64, usize)>> {
+/// Every leaf's index in the low half of a word, sorted by the Morton code of
+/// its place to a thousandth of the crown in the high half.
+fn curve_order(leaves: &[super::Leaf]) -> Result<Vec<u64>> {
+    if u32::try_from(leaves.len()).is_err() {
+        return Err(Error::ResourceLimit("foliage prefix order"));
+    }
     let mut order = reserve(leaves.len(), "foliage prefix order")?;
     order.extend(leaves.iter().enumerate().map(|(i, leaf)| {
-        let x = u64::from(leaf[1] & 0xffff);
-        let y = u64::from((leaf[1] >> 16) & 0xffff);
-        let z = u64::from(leaf[2] & 0xffff);
-        (morton3d(x, y, z), i)
+        let of = |word: u32| u64::from((word & 0xffff) >> 6);
+        morton3d(of(leaf[1]), of(leaf[1] >> 16), of(leaf[2])) << 32 | i as u64
     }));
     order.sort_unstable();
     Ok(order)
