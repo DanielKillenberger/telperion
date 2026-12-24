@@ -104,6 +104,8 @@ What each entry of the working record asks for, proposed for the host to decide:
 - Failures known on master stop the card half (24 Dec 09:00): proposed, a list of them the gate reads.
 - The core without geometry failed only after 14 minutes: proposed, `cargo build -p telperion-core --no-default-features` joins the quick guards in `AGENTS.md`.
 - Time limits failed on a busy desk (24 Dec 12:30): proposed, count processor time, as the card half does.
+- `test:three` ran out of memory beside the gate (24 Dec 14:20): proposed, its dev server watches no files.
+- CI's `bindings` failed on a stale line (24 Dec 14:45): proposed, `npm run test:bindings` joins the quick guards in `AGENTS.md` for a change to the Wasm.
 
 ## Open Questions
 

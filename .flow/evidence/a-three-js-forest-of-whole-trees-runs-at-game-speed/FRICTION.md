@@ -18,3 +18,11 @@ The whole gate, 14 minutes, found a missing `#[cfg(feature = "geometry")]` that 
 ## 24 Dec 2026, 12:30: the first half of the gate failed on the desk's load alone
 
 At a load above 20, beside three other gates, the test run took 280 s of its 240 s and `apps/gift/face.test.ts` drew its map in 304 ms of 300 ms. Every assertion about the product passed. The second run, at a load of 9, passed in 221 s. It cost 25 minutes. A time limit read from the processor time a test used, and not from the clock, would not fail for a neighbour's work.
+
+## 24 Dec 2026, 14:20: `test:three` beside the gate in one checkout ran out of memory
+
+`node scripts/test-three.mjs --newest` stopped with its heap full at 1.5 GB, 12 minutes in, while the gate compiled in the same folder. Alone, with 5 GB, it passed. Its dev server probably watches `target/`, which I did not check. It cost about 20 minutes. A watcher switched off in that script would settle it.
+
+## 24 Dec 2026, 14:45: CI's `bindings` failed on what the gate does not run
+
+The gate's first half and 15 tests of the steps passed, and `tests/browser/bindings.mjs` still held each step to half the one before. One push and about 30 minutes. `npm run test:bindings` takes about a minute; the gate names it at its end as not run, and I did not run it. It belongs among the narrow checks for a change to the Wasm.
