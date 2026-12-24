@@ -44,7 +44,8 @@ const NEARER: f64 = 0.75;
 /// the forest puts one of its own in front.
 const MOST: usize = 14;
 /// The share of the surface whose parts may stand off farther than a step's
-/// error says: a few bent or stunted parts do not speak for a shoot.
+/// error says, and of its shares that may find no part of their own: a few bent
+/// or stunted parts do not speak for a shoot.
 const STRAY: f64 = 0.1;
 /// How far the sky one of the element's own levels hides may stand from the
 /// finest level's: past it, a tree would lighten where the level is drawn.
@@ -71,7 +72,7 @@ fn stepped(mut e: Element, mates: usize) -> Element {
     let doubling = std::iter::successors(Some((FEWEST / mates).max(1)), |n| Some(2 * n));
     let mut steps: Vec<Step> = doubling
         .take_while(|n| *n < 2 * count)
-        .map(|n| shoot.step(n.min(count)))
+        .filter_map(|n| shoot.step(n.min(count)))
         .collect();
     steps.extend(shoot.outlined());
     // The far card stays: a tree's far view and its thinning are fitted to it.
@@ -146,7 +147,9 @@ impl<'a> Shoot<'a> {
 
     /// The step of `n` blades: the parts at the middles of `n` equal shares
     /// of what is seen, each as wide as its shares ask or as it is by itself.
-    fn step(&self, n: usize) -> Step {
+    /// None where many shares fall on parts that have one: it would be hardly
+    /// finer than the step before.
+    fn step(&self, n: usize) -> Option<Step> {
         let parts = &self.parts;
         let mut picked: Vec<(&Part, f64)> = Vec::with_capacity(n);
         if n == parts.len() {
@@ -164,6 +167,9 @@ impl<'a> Shoot<'a> {
                     picked.push((part, (k - before) as f64 * share));
                 }
             }
+            if (picked.len() as f64) < (1. - STRAY) * n as f64 {
+                return None;
+            }
         }
         let sides = turn::sides(parts, &picked);
         let lay = |gain: f64| {
@@ -176,7 +182,7 @@ impl<'a> Shoot<'a> {
         let each = picked.iter().zip(&blades);
         let errors = each.map(|((p, share), b)| (p.off(self.e, b), share.max(p.sheet)));
         let error = usual(errors.collect(), STRAY);
-        Step { blades, error }
+        Some(Step { blades, error })
     }
 
     /// Every part between its own edges, and one that has none as a plain
@@ -255,7 +261,7 @@ fn indices(blades: &[Blade], mut first: u32) -> Vec<u32> {
 }
 
 /// Puts the steps among the element's levels: cheapest first, each nearer
-/// the finest than every cheaper one.
+/// the finest than every cheaper one, and worth a draw beside the finest.
 fn merge(e: &mut Element, steps: Vec<Step>) {
     let mut ladder: Vec<Level> = std::mem::take(&mut e.levels);
     for s in steps {
@@ -277,10 +283,12 @@ fn merge(e: &mut Element, steps: Vec<Step>) {
         0. => (f64::INFINITY, i),
         _ => (l.indices.len() as f64, i),
     }));
+    let most = e.indices.len() as f64 / APART;
     let mut nearest = f64::INFINITY;
     let mut ladder: Vec<Level> = order.into_iter().map(|i| ladder[i].clone()).collect();
     ladder.retain(|l| {
-        let nearer = l.deviation < NEARER * nearest;
+        let worth = l.deviation == 0. || l.indices.len() as f64 <= most;
+        let nearer = worth && l.deviation < NEARER * nearest;
         if nearer {
             nearest = l.deviation;
         }

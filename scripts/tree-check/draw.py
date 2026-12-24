@@ -106,7 +106,7 @@ def stills(raw, seeds, metrics):
         )
         for k, (n, camera, more) in enumerate(shots(metrics))
     )
-    ran = queued(script, "3", "--card")
+    ran = queued(script, "3", "--share")
     if ran.returncode:
         raise RuntimeError(ran.stderr.strip()[-300:])
     return int(

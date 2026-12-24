@@ -54,7 +54,7 @@ pub(crate) fn capsules(doc: &mut Doc, root: usize, capsules: &[Capsule], joints:
 
 /// The unit quaternion (x, y, z, w) turning +Y onto `axis`; none turns a
 /// sphere's zero axis.
-fn up_to(axis: Vec3) -> [f32; 4] {
+pub(crate) fn up_to(axis: Vec3) -> [f32; 4] {
     let length = axis.length();
     if length == 0.0 {
         return [0.0, 0.0, 0.0, 1.0];

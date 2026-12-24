@@ -432,14 +432,16 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 /// `curve` and `wood`, and the other five rows, are untouched.
 /// The same seven `foliage` hashes hold `distant-crowns-keep-their-cover` too,
 /// whose simpler shapes are wider and whose crowding is counted on these leaves.
+/// `scots-pine` `foliage` updated by `needle-steps-take-the-same-light`: a shoot
+/// has one step fewer, the one just under its finest.
 /// `foliage` of every row, and `bounds+motion` of all but the palm, the cherry
 /// and Laurelin, updated by `a-grown-tree-s-leaves-sit-the-way-its-species-says`
 /// (each broad leaf is placed on its own and turned by the pose rows, the
 /// shoot of needles is bent by them, and the leaf order reads a leaf's place
 /// to a thousandth of the crown: the palm's leaves are the same in another
 /// order); every `curve` and `wood` is untouched.
-/// On these leaves the two changes above are counted anew: the wider simple
-/// shapes, the crowding and the needles' set length.
+/// On these leaves the three changes above are counted anew: the wider simple
+/// shapes, the crowding, the needles' set length and the pine's missing step.
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
@@ -469,7 +471,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "scots-pine",
         0xf7b4df2a3bee9cd2,
         0x129c626876952bbb,
-        0x68dc0c85fa6cc97f,
+        0x69f98b67e9c5cdb9,
         0x0000000000000000,
         0xfdc4ad7fc3a4ba99,
     ),

@@ -40,7 +40,7 @@ fn a_step_hides_the_sky_of_the_finest_and_wears_its_surface() {
         let coords = e.coords.as_chunks::<2>().0;
         let finest = along(&e.positions, coords, &e.indices);
         let counts = [32, 64, 128, 256].map(|n| n.min(shoot.parts.len()));
-        let steps = counts.into_iter().map(|n| shoot.step(n));
+        let steps = counts.into_iter().filter_map(|n| shoot.step(n));
         for (k, step) in steps.chain(shoot.outlined()).enumerate() {
             let points: Vec<Vec3> = step
                 .blades
@@ -90,7 +90,7 @@ fn a_ladder_of_parts_has_no_gap_below_its_finest() {
 fn a_step_stands_as_near_as_it_says() {
     for (id, e) in elements() {
         let shoot = Shoot::of(&e, 1).unwrap();
-        let step = shoot.step(shoot.parts.len());
+        let step = shoot.step(shoot.parts.len()).unwrap();
         let each = shoot.parts.iter().zip(&step.blades);
         let beyond = each.filter(|(p, b)| p.off(&e, b) > step.error);
         let beyond: f64 = beyond.map(|(p, _)| p.sheet).sum();

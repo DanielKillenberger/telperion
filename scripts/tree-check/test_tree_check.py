@@ -23,7 +23,7 @@ class Findings(unittest.TestCase):
             brief = f.read()
         listed = brief.split("Name each fault by letter:\n")[1].split("\n\n")[0]
         letters = [line[0] for line in listed.splitlines()]
-        self.assertEqual(len(letters), 16)
+        self.assertEqual(len(letters), 18)
         for c in letters:
             severity = "later" if c == "X" else "minor"
             self.assertEqual(findings(f"{c}:{severity}:words"), [(c, severity, "words")])
