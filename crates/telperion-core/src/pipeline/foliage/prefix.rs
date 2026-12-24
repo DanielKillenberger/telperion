@@ -37,25 +37,49 @@ pub(crate) fn order_with_keys(
     if !instances.unquantised.is_empty() && instances.unquantised.len() != n {
         return Err(Error::InvalidInput("recorded leaf transforms out of step"));
     }
-    let order = curve_order(&instances.leaves)?;
-    let step = stride(n);
-    let source = |j: usize| order[(j as u64 * step as u64 % n as u64) as usize] as u32 as usize;
-    instances.leaves = permuted(&instances.leaves, source, "foliage prefix order")?;
-    if !instances.sky_visibility.is_empty() {
-        instances.sky_visibility =
-            permuted(&instances.sky_visibility, source, "foliage sky visibility")?;
-    }
-    #[cfg(test)]
-    if !instances.unquantised.is_empty() {
-        instances.unquantised = permuted(&instances.unquantised, source, "foliage prefix order")?;
-    }
-    if let Some(k) = keys {
-        *k = permuted(k, source, "foliage growth keys")?;
-    }
-    if let Some(v) = owners {
-        *v = permuted(v, source, "foliage motion owners")?;
-    }
+    let mut order = curve_order(&instances.leaves)?;
+    let step = stride(n) as u64;
+    let (mut keys, mut owners) = (keys, owners);
+    in_place(&mut order, step, |a, b| {
+        instances.leaves.swap(a, b);
+        if !instances.sky_visibility.is_empty() {
+            instances.sky_visibility.swap(a, b);
+        }
+        #[cfg(test)]
+        if !instances.unquantised.is_empty() {
+            instances.unquantised.swap(a, b);
+        }
+        if let Some(k) = &mut keys {
+            k.swap(a, b);
+        }
+        if let Some(v) = &mut owners {
+            v.swap(a, b);
+        }
+    });
     Ok(())
+}
+
+/// Swaps the leaves until each place `j` holds the leaf at rank `j * step`
+/// of `order`, a cycle at a time, so a crown needs no second store.
+fn in_place(order: &mut [u64], step: u64, mut swap: impl FnMut(usize, usize)) {
+    const DONE: u64 = u64::MAX;
+    let n = order.len() as u64;
+    let mut take = |j: usize| {
+        let rank = (j as u64 * step % n) as usize;
+        std::mem::replace(&mut order[rank], DONE)
+    };
+    for start in 0..n as usize {
+        let mut at = start;
+        loop {
+            let from = take(at);
+            let next = from as u32 as usize;
+            if from == DONE || next == start {
+                break;
+            }
+            swap(at, next);
+            at = next;
+        }
+    }
 }
 
 /// Keeps the first `prefix` share of `instances`, already in prefix order,
@@ -138,16 +162,6 @@ fn reserve<T>(n: usize, store: &'static str) -> Result<Vec<T>> {
         needed: (n as u64).saturating_mul(std::mem::size_of::<T>() as u64),
     })?;
     Ok(v)
-}
-
-fn permuted<T: Copy>(
-    from: &[T],
-    source: impl Fn(usize) -> usize,
-    store: &'static str,
-) -> Result<Vec<T>> {
-    let mut out = reserve(from.len(), store)?;
-    out.extend((0..from.len()).map(|j| from[source(j)]));
-    Ok(out)
 }
 
 #[cfg(test)]
