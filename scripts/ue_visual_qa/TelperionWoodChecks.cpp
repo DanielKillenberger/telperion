@@ -57,6 +57,31 @@ namespace
         }
     }
 
+    /** Edges with one triangle alone that run up from the saw: the wood is split open there. */
+    int32 SplitsAbove(const FStaticMeshLODResources& Level, float SawCm)
+    {
+        const FPositionVertexBuffer& Positions = Level.VertexBuffers.PositionVertexBuffer;
+        const FIndexArrayView Indices = Level.IndexBuffer.GetArrayView();
+        TMap<TPair<FIntVector, FIntVector>, int32> Triangles;
+        auto At = [&](int32 i)
+        {
+            const FVector3f P = Positions.VertexPosition(Indices[i]) * 100.0f;
+            return FIntVector(FMath::RoundToInt(P.X), FMath::RoundToInt(P.Y), FMath::RoundToInt(P.Z));
+        };
+        for (int32 i = 0; i < Indices.Num(); ++i)
+        {
+            const FIntVector A = At(i), B = At(i % 3 == 2 ? i - 2 : i + 1);
+            const bool bInOrder = A.Z != B.Z ? A.Z < B.Z : A.Y != B.Y ? A.Y < B.Y : A.X < B.X;
+            ++Triangles.FindOrAdd(bInOrder ? MakeTuple(A, B) : MakeTuple(B, A));
+        }
+        int32 Out = 0;
+        for (const auto& [Edge, Count] : Triangles)
+        {
+            Out += Count == 1 && Edge.Key.Z < 100.0f * (SawCm + 5.0f) && Edge.Value.Z - Edge.Key.Z > 500;
+        }
+        return Out;
+    }
+
     /** Saws the trunk through low down, and returns what falls. */
     const UTelperionTreeComponent* Fell(UTelperionTreeComponent& Tree, float& OutSawCm)
     {
@@ -107,6 +132,12 @@ void CheckWoodLevels(FTelperionCheckStage& Stage)
         }
         Stage.Check(Lowest < SawCm + 5.0f,
             FString::Printf(TEXT("  felled, every level starts at the saw (%.1f cm above it)"), Lowest - SawCm));
+        int32 Splits = Piece ? 0 : 1;
+        for (int32 l = 0; Piece && l < Piece->LODResources.Num(); ++l)
+        {
+            Splits += SplitsAbove(Piece->LODResources[l], SawCm);
+        }
+        Stage.Check(Splits == 0, FString::Printf(TEXT("  and is closed all round there (%d open edges)"), Splits));
         // The coarsest is off by 9 cm.
         Stage.Check(Piece && Piece->LODResources.Num() > 2 && Gap < 10.0f,
             FString::Printf(TEXT("  and reaches every tip (%.1f cm off)"), Gap));

@@ -118,3 +118,12 @@ It cost 70 minutes.
 
 What would remove it: done in this change, `Clear` ends the renderer's frames, and that gives the memory back. A
 first fix without ending them passed once and then failed twice. The check now stays at 7 GB, file cache included.
+
+## 2026-12-24 02:40, one card for six builds
+
+Seven sessions shared the card. Each Unreal run waited 5 to 20 minutes for its turn and then took 1 to 3, and the
+load of the others (4 to 17) moved the timings by a tenth, so every comparison needs two pairs in turns. It cost
+about 90 minutes in one night.
+
+What would remove it: a count of the card's own milliseconds beside the frame time in `--distances`, which the
+processor's load does not move. Then one pair is enough.

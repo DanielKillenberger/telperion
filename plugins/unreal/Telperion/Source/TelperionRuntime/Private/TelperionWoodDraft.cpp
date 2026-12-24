@@ -121,42 +121,74 @@ namespace
         return V;
     }
 
+    /** The vertex where the edge from a kept vertex to one below the saw meets the saw's plane. */
+    FStaticMeshBuildVertex AtSaw(const FStaticMeshBuildVertex& Above, const FStaticMeshBuildVertex& Below, float Down)
+    {
+        FStaticMeshBuildVertex Out = Below;
+        Out.Position = FMath::Lerp(Above.Position, Below.Position, Down);
+        Out.TangentX = FMath::Lerp(Above.TangentX, Below.TangentX, Down).GetSafeNormal();
+        Out.TangentY = FMath::Lerp(Above.TangentY, Below.TangentY, Down).GetSafeNormal();
+        Out.TangentZ = FMath::Lerp(Above.TangentZ, Below.TangentZ, Down).GetSafeNormal();
+        for (int32 c = 0; c < UE_ARRAY_COUNT(Out.UVs); ++c)
+        {
+            Out.UVs[c] = FMath::Lerp(Above.UVs[c], Below.UVs[c], Down);
+        }
+        Out.UVs[1].Y = Below.UVs[1].Y; // names the limb
+        return Out;
+    }
+
     /**
-     * Cuts off at the saw's plane what crosses it. The rings of a straight trunk stand too far apart to drop such
-     * a triangle whole: the piece would lose its wood up to the next ring.
+     * Cuts the triangles that cross the saw's plane off at it. The rings of a straight trunk stand too far apart to
+     * drop such a triangle whole: the piece would lose its wood up to the next ring.
      */
-    void CloseAtCut(const FWoodSource& Wood, const FTelperionCutFilter& Filter, TArray<int32>& Numbers,
-        TArray<FStaticMeshBuildVertex>& Vertices)
+    void ClipAtSaw(const FWoodSource& Wood, const FTelperionCutFilter& Filter, const TArray<int32>& Numbers, FTelperionMeshLod& Out)
     {
         const TelperionWoodView& View = Wood.View;
-        const int32 Kept = Vertices.Num();
         auto Height = [&](uint32 v)
         {
             const float* P = View.positions + 3 * v;
             return static_cast<float>(FVector::DotProduct(FVector(P[0], P[1], P[2]) - Filter.PointT, Filter.NormalT));
         };
-        for (uint32 i = 0u; i < View.index_count; ++i)
+        TMap<uint64, uint32> Cuts;
+        auto Cut = [&](uint32 Above, uint32 Below)
         {
-            const uint32 Below = View.indices[i];
-            if (Numbers[Below] != INDEX_NONE || View.limb_ids[Below] != Filter.CutLimb)
+            uint32& At = Cuts.FindOrAdd((uint64(Above) << 32) | Below, MAX_uint32);
+            if (At == MAX_uint32)
             {
-                continue;
-            }
-            for (uint32 Corner = i / 3u * 3u; Corner < i / 3u * 3u + 3u; ++Corner)
-            {
-                const uint32 Above = View.indices[Corner];
-                if (Numbers[Above] == INDEX_NONE || Numbers[Above] >= Kept)
-                {
-                    continue;
-                }
                 const float High = FMath::Max(Height(Above), 0.0f);
-                const float Down = High / (High - Height(Below));
-                const FStaticMeshBuildVertex Top = Vertices[Numbers[Above]];
-                FStaticMeshBuildVertex Cut = PackVertex(Wood, Below);
-                Cut.Position = FMath::Lerp(Top.Position, Cut.Position, Down);
-                Cut.UVs[0] = FMath::Lerp(Top.UVs[0], Cut.UVs[0], Down);
-                Numbers[Below] = Vertices.Add(Cut);
-                break;
+                const FStaticMeshBuildVertex Top = Out.Vertices[Numbers[Above]];
+                At = Out.Vertices.Add(AtSaw(Top, PackVertex(Wood, Below), High / (High - Height(Below))));
+            }
+            return At;
+        };
+        for (uint32 t = 0u; t + 2u < View.index_count; t += 3u)
+        {
+            const uint32* Corners = View.indices + t;
+            TArray<uint32, TInlineAllocator<4>> Rest;
+            bool bBelow = false, bElsewhere = false;
+            for (int32 k = 0; k < 3; ++k)
+            {
+                const uint32 A = Corners[k], B = Corners[(k + 1) % 3];
+                const bool bA = Numbers[A] != INDEX_NONE, bB = Numbers[B] != INDEX_NONE;
+                bBelow |= !bA;
+                bElsewhere |= !bA && View.limb_ids[A] != Filter.CutLimb;
+                if (bElsewhere || (!bB && View.limb_ids[B] != Filter.CutLimb))
+                {
+                    bElsewhere = true;
+                    break;
+                }
+                if (bA)
+                {
+                    Rest.Add(Numbers[A]);
+                }
+                if (bA != bB)
+                {
+                    Rest.Add(bA ? Cut(A, B) : Cut(B, A));
+                }
+            }
+            for (int32 k = 2; bBelow && !bElsewhere && k < Rest.Num(); ++k)
+            {
+                Out.Indices.Append({ Rest[0], Rest[k - 1], Rest[k] });
             }
         }
     }
@@ -164,7 +196,7 @@ namespace
     /** The vertices the filter keeps and the triangles between them, cut off at the saw's plane. */
     FTelperionMeshLod PackWood(const FWoodSource& Wood, const FTelperionCutFilter& Filter)
     {
-        TArray<int32> Numbers = Renumber(Wood.View, Filter);
+        const TArray<int32> Numbers = Renumber(Wood.View, Filter);
         FTelperionMeshLod Out;
         Out.Vertices.Reserve(Numbers.Num());
         for (int32 i = 0; i < Numbers.Num(); ++i)
@@ -174,11 +206,11 @@ namespace
                 Out.Vertices.Add(PackVertex(Wood, static_cast<uint32>(i)));
             }
         }
+        KeepTriangles(Wood.View, Numbers, Out.Indices);
         if (Filter.bCut)
         {
-            CloseAtCut(Wood, Filter, Numbers, Out.Vertices);
+            ClipAtSaw(Wood, Filter, Numbers, Out);
         }
-        KeepTriangles(Wood.View, Numbers, Out.Indices);
         return Out;
     }
 

@@ -53,9 +53,13 @@ namespace
         return Out;
     }
 
-    /** How many pixels at 1080p a conifer's shoot is off by, at the least and the most, where a coarser level begins. */
-    FFloatInterval ShootStepPixels(const UTelperionTreeComponent& Tree)
+    /**
+     * How many pixels at 1080p a conifer's shoot is off by, at the least and the most, where a coarser level begins.
+     * Counts those levels.
+     */
+    FFloatInterval ShootStepPixels(const UTelperionTreeComponent& Tree, int32& OutLevels)
     {
+        OutLevels = 0;
         FFloatInterval Out(TNumericLimits<float>::Max(), 0.0f);
         TelperionElementLodView Steps{};
         const TelperionMesh* Core = Tree.GetTelperionMesh();
@@ -72,6 +76,7 @@ namespace
             {
                 if (Steps.levels[k].index_count == Indices)
                 {
+                    ++OutLevels;
                     Out.Include(54000.0f * Steps.levels[k].deviation_m * Data->ScreenSize[l].Default /
                         static_cast<float>(Mesh->GetBounds().BoxExtent.Size()));
                 }
@@ -124,9 +129,11 @@ void CheckShootLevels(FTelperionCheckStage& Stage)
 {
     for (const TCHAR* Species : { TEXT("scots-pine"), TEXT("norway-spruce") })
     {
-        const FFloatInterval Pixels = ShootStepPixels(*Stage.Plant({ Species, 7, 12 }));
-        Stage.Check(Pixels.Min > 0.9f && Pixels.Max < 1.1f, FString::Printf(
-            TEXT("%s: a shoot changes its detail where the step is one pixel (%.2f to %.2f)"), Species, Pixels.Min, Pixels.Max));
+        int32 Levels = 0;
+        const FFloatInterval Pixels = ShootStepPixels(*Stage.Plant({ Species, 7, 12 }), Levels);
+        Stage.Check(Levels > 2 && Pixels.Min > 0.9f && Pixels.Max < 1.1f, FString::Printf(
+            TEXT("%s: a shoot changes its detail where the step is one pixel (%.2f to %.2f, %d steps)"),
+            Species, Pixels.Min, Pixels.Max, Levels));
         Stage.Clear();
     }
 }
