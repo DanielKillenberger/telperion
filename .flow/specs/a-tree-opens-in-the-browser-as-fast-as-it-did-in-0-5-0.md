@@ -45,7 +45,7 @@ What slowed the build, and what became of it. The proposals are the host's to sp
 
 - **The landscape and render tests found no graphics adapter on a Mac.** Fixed here: Vulkan's flags are for Linux only.
 - **The page counted leaves over an empty scene while its programs compiled.** Fixed here: it says "Preparing the picture…".
-- **An old commit built today's renderer.** Its linked `node_modules` led back to this checkout, so the first comparison measured the same code twice, about 20 minutes. Proposed: a line in `scripts/open-times.mjs`'s usage on building an old site with its own packages.
+- **An old commit built today's renderer.** Its linked `node_modules` led back to this checkout, so the first comparison measured the same code twice, about 20 minutes. Fixed here: the usage of `scripts/open-times.mjs` says that an old site is built with its own packages.
 - **A Mac cannot check out 0.5.0's Studio.** `Environment.tsx` and `environment.ts` are one name there. No repository change; one was renamed in the scratch copy.
 - **0.5.0 and #227 open a tree by another address.** Without `:query` they show the default beech and the time looks fine; five runs were taken twice. The leaf count in the last column gives it away.
 - **Finding what tripled the forest's leaves took five old builds.** The landscape test failed on its 55 ms limit for weeks and nothing said which merge had done it. Proposed: keep the vegetation pass's time with each merge's landscape run.
@@ -59,3 +59,4 @@ None.
 
 Flow-Review: b236182407266f557f5d30fe2f201987de1da92b NEEDS_WORK round=1 by=openai/gpt-6-astra family=other lenses=1/1 declined=-
 Flow-Review: 5b769160938421ec5d125eaaff59530a24e436d2 SHIP round=2 by=openai/gpt-6-astra family=other lenses=1/1 declined=-
+Flow-Review: 2c26d253f3730664ed55efda1688861103fe8841 SHIP round=3 by=openai/gpt-6-astra family=other lenses=1/1 declined=-
