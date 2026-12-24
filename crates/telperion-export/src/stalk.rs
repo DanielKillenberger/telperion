@@ -141,6 +141,7 @@ fn turned(rings: &[(f64, f64)]) -> (Vec<Vec3>, Vec<u32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use telperion_core::foliage::Reference;
 
     /// A thick axis that tapers and slides along the ground.
     #[test]
@@ -152,13 +153,14 @@ mod tests {
             ..BloomParams::default()
         };
         let (seat, wide) = ([0.3, 0.12, 0.0], 0.008);
-        let mut organs = Instances::default();
+        let mut organs = Instances::new(Reference::spanning(Vec3::ZERO, Vec3::new(1.0, 1.0, 1.0)));
         // The shoot leaves along +X.
         organs.push(&[
             0.0, -wide, 0.0, 0.0, wide, 0.0, 0.0, 0.0, 0.0, 0.0, wide, 0.0, seat[0], seat[1],
             seat[2], 1.0,
         ]);
         organs.wither(0);
+        assert!((organs.position(0).y - 0.12).abs() < 1e-3);
         let stems = stalks(&organs, &p).unwrap().stems;
         assert_eq!(stems.len(), 8);
         let under = stems.iter().map(|s| {
