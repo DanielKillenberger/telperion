@@ -52,6 +52,7 @@ Measured 2026-10-24 at four threads, beside another checkout's gate. A check
 that fails, or cannot start, fails the gate with its own output.
 """
 import argparse
+import atexit
 import hashlib
 import json
 import os
@@ -338,8 +339,16 @@ def dirty() -> list[str]:
     return found
 
 
+def receipt(suite: str, key: str) -> list[str]:
+    """A receipt's lines, the commit and the seconds; none without a receipt. A
+    device part's from before the seconds were noted is none: the budget needs them."""
+    path = os.path.join(RECEIPTS, f"{suite}.{key}")
+    lines = open(path).read().splitlines() if os.path.exists(path) else []
+    return [] if suite in DEVICE and len(lines) < 2 else lines
+
+
 def has_receipt(suite: str, key: str) -> bool:
-    return os.path.exists(os.path.join(RECEIPTS, f"{suite}.{key}"))
+    return bool(receipt(suite, key))
 
 
 def remove_receipt(suite: str, key: str) -> None:
@@ -349,12 +358,7 @@ def remove_receipt(suite: str, key: str) -> None:
 
 def device_seconds(keys: dict[str, str]) -> float:
     """What the device parts with a receipt took together, over however many runs."""
-    total = 0.0
-    for part in DEVICE:
-        if has_receipt(part, keys[part]):
-            lines = open(os.path.join(RECEIPTS, f"{part}.{keys[part]}")).read().splitlines()
-            total += float(lines[1]) if len(lines) > 1 else 0.0
-    return total
+    return sum(float(receipt(part, keys[part])[1]) for part in DEVICE if has_receipt(part, keys[part]))
 
 
 def write_receipt(suite: str, key: str, seconds: float = 0.0) -> None:
@@ -445,7 +449,7 @@ def queued(argv: list[str], *asks: str) -> list[str]:
     return [QUEUE, *asks, "--threads", "4", "--", *argv]
 
 
-# A part's exit code when it passed and the card no longer answered.
+# A part's exit code when the card no longer answered after it, passed or not.
 CARD_GONE = 75
 
 
@@ -462,7 +466,7 @@ def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str
         run = nextest("run", *DEVICE[part][1], "--no-fail-fast", "--user-config-file", USER_CONFIG,
                       "--tool-config-file", f"gate:{budgets}")
         # One job, so the question does not wait in the queue again.
-        both = f"{shlex.join(run)} || exit; {shlex.join(ask)} || exit {CARD_GONE}"
+        both = f"{shlex.join(run)}; code=$?; {shlex.join(ask)} || exit {CARD_GONE}; exit $code"
         code = subprocess.run(queued(["sh", "-c", both], "7", "--card"), cwd=ROOT, env=recorded_env()).returncode
         if code == CARD_GONE:
             return failed + ["the graphics card, which stopped answering"]
@@ -482,6 +486,11 @@ def local_key(key: str) -> str:
     return f"{key}-{hashlib.sha256(objects.encode()).hexdigest()[:12]}"
 
 
+# How the run ended, for its last line: 1 until `main` returns, so an error that
+# stops it early ends its log like any other failure.
+OUTCOME = {"code": 1}
+
+
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -491,6 +500,7 @@ def main() -> int:
     parser.add_argument("--full", action="store_true", help="ignore the receipts and run every suite")
     parser.add_argument("--device", action="store_true", help="run the device parts, and only them")
     args = parser.parse_args()
+    atexit.register(lambda: print(f"gate: exit {OUTCOME['code']}"))
     if args.device and not shutil.which(QUEUE):
         print(f"gate: no {QUEUE} to queue the device parts with; docs/heavy-queue.md installs it", file=sys.stderr)
         return 1
@@ -586,6 +596,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    code = main()
-    print(f"gate: exit {code}")
-    sys.exit(code)
+    OUTCOME["code"] = main()
+    sys.exit(OUTCOME["code"])

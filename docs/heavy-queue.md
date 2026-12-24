@@ -29,7 +29,7 @@ Tickets live in `$XDG_RUNTIME_DIR/telperion-heavy/`. Each finished job adds a li
 `python3 scripts/gate.py --device` can wait for hours on a busy desk, longer than an agent's background commands may live. Start it from the checkout as a job of the user's service manager, which outlives the shell and the session that started it:
 
 ```bash
-mkdir -p target/gate && systemd-run --user --collect --same-dir -E PATH="$PATH" -p StandardOutput=truncate:"$PWD/target/gate/device.log" -p StandardError=append:"$PWD/target/gate/device.log" python3 scripts/gate.py --device
+mkdir -p target/gate && systemd-run --user --collect --same-dir -E PATH="$PATH" -p StandardOutput=truncate:"$PWD/target/gate/device.log" -p StandardError=inherit python3 scripts/gate.py --device
 ```
 
 It prints the unit's name, `run-….service`; `systemctl --user stop <unit>` ends that run and no other.

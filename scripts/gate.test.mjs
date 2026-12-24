@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
+import { chmodSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -384,6 +384,10 @@ describe('the gate reruns only what a change can affect', () => {
     expect(lost.status).toBe(1);
     expect(lost.stderr).toMatch(/failed: the graphics card, which stopped answering/);
     expect(parts(lost)).toEqual([1]);
+    // Nor does it go on when that part failed as the card went.
+    const both = half({ LOSE_CARD: 'yes', FAIL_ON: 'slice:1/' }, '--device');
+    expect(both.stderr).toMatch(/failed: the graphics card, which stopped answering/);
+    expect(parts(both)).toEqual([1]);
     expect(half({ LOSE_CARD: 'kill' }, '--device').status).not.toBe(0);
     expect(half({}, '--device').ran).toEqual(DEVICE);
   });
@@ -399,6 +403,26 @@ describe('the gate reruns only what a change can affect', () => {
     expect(half().status).toBe(1);
     expect(half({}, '--device').status).toBe(1);
     expect(half({}, '--device', '--full').status).toBe(0);
+  });
+
+  it('measures a part again whose receipt has no seconds', () => {
+    gate();
+    const folder = join(repo, 'target', 'gate', 'receipts');
+    for (const name of readdirSync(folder)) writeFileSync(join(folder, name), git('rev-parse', 'HEAD').stdout);
+    expect(half().ran).toEqual([]);
+    expect(half({}, '--device').ran).toEqual(DEVICE);
+  });
+
+  it('ends its log with its exit code, also when an error stops it early', () => {
+    for (const [flag, env] of [['--base=nowhere', {}], ['--base=HEAD', { CARGO_NEXTEST: '/nowhere' }]]) {
+      const log = join(repo, 'target', 'all.log');
+      mkdirSync(dirname(log), { recursive: true });
+      const out = openSync(log, 'w');
+      const run = spawnSync('python3', ['scripts/gate.py', flag], { cwd: repo, env: { ...process.env, ...env }, stdio: ['ignore', out, out] });
+      closeSync(out);
+      expect(run.status).toBe(1);
+      expect(readFileSync(log, 'utf8')).toMatch(/\ngate: exit 1\n$/);
+    }
   });
 
   it('draws nothing where there is no queue to ask for the card', () => {
