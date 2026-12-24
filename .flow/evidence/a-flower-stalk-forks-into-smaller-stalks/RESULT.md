@@ -52,4 +52,10 @@ The limit of 64 rested on the shader: a flower looks for its cluster's axis at m
 
 ## Checks
 
-On this Mac at 8e434e275: 1,602 of 1,619 Rust tests, the package check and the core without geometry passed. The 17 failures are all in `telperion-render` and need the desktop's graphics card: 16 also fail before this work on ff4e117c5, and `bark_depth` fails on 32e3cf366, the branch this one starts from. Two node tests fail on macOS whatever the change (`gift-agent`, `field/compile`). Linux CI decides those.
+On this Mac, on master at 1e9df9fdc: 1,608 of 1,625 Rust tests, `check-pins`, the package build with its size limits and `tsc` passed. The 17 failures are all in `telperion-render` and none comes from this change:
+
+- 15 fail on this Mac's graphics card without this work too, among them `thinning`, `prefix_lod` and `element_steps`, which also fail on the desktop.
+- `eight_unique_mixed_trees` reads a negative time from the card's timer, on master as well.
+- `a_fork_socket` compares two frames exactly and fails now and then, on master as well (1 of 6 runs there, 0 of 6 here). `bark_depth` does the same; it passed in this run.
+
+Two node tests fail on macOS whatever the change (`gift-agent`, `field/compile`). Linux CI decides those.
