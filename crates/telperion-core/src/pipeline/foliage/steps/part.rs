@@ -58,20 +58,15 @@ const LONG: f64 = 7.;
 const TRACED: u32 = 5;
 
 impl Part {
-    /// The part as a blade of `sheet` square metres. One stouter than a leaf
-    /// grows along its axis too.
-    pub fn plain(&self, sheet: f64) -> Blade {
-        self.turned(sheet, self.side)
-    }
-
     /// The direction of a shaft, whose blade may lie any way round it.
     pub fn shaft(&self) -> Option<Vec3> {
         let along = || (self.tip - self.base).normalized();
         self.round.then(along)
     }
 
-    /// The part as a plain blade that lies along `side`.
-    pub fn turned(&self, sheet: f64, side: Vec3) -> Blade {
+    /// The part as a blade of `sheet` square metres whose edges lie along
+    /// `side`. One stouter than a leaf grows along its axis too.
+    pub fn plain(&self, sheet: f64, side: Vec3) -> Blade {
         let along = self.tip - self.base;
         let length = along.length();
         let longer = (sheet / (FILL * STOUT * length * length)).sqrt().max(1.);

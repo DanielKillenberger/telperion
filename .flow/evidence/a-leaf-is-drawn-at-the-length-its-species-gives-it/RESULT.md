@@ -1,6 +1,6 @@
 # Result: leaves are drawn at the length their species sets
 
-23 Dec 2026. Before is master at 705bbb494, after is this branch at the commit that answers review round 3, where its own code last changed. 188 trees were grown on both: the 12 presets and 176 library species from `species/two-hundred`, one seed each.
+23 Dec 2026. Before is master at 705bbb494, after is this branch at the commit that answers review round 3. What came later changes the simpler shapes drawn at a distance, not the leaves counted here. 188 trees were grown on both: the 12 presets and 176 library species from `species/two-hundred`, one seed each.
 
 "Length" is the median drawn leaf over `element.length`, by the repaired `foliage_length_m`, with the spring scale taken out. 1.00 is right.
 
@@ -143,29 +143,44 @@ Trees drawn on a spring day (dogwood, *Jacaranda*, cherries, apples) are in this
 
 ## A changed test: how green a distant spruce must be
 
-The host changed this on 23 Dec 2026. `forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres` asked for 60 % green on a Norway spruce shoot under 30 m. That floor is gone. In its place, the simpler shapes drawn at a distance must keep at least 0.95 of the green the full-detail shoot has from there ("cover"), at 47 distances from 5 to 200 m instead of 6. Cover is taken over eight sides of the shoot, because the shoots of a crown stand every way.
+The host changed this on 23 and 24 Dec 2026. `forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres` asked for 60 % green on a Norway spruce shoot under 30 m. That floor is gone. In its place, the simpler shapes drawn at a distance must keep at least 0.75 of the green the full-detail shoot has from there ("cover"), at 47 distances from 5 to 200 m instead of 6, as the mean over eight sides of the shoot.
 
-**Why:** the floor asked for more green than the full-detail shoot has, 56 % at 15 m on master and 52 % with needles of the right length. Master passed because its simpler shape drew 1.4 times the true green there. The other three checks (70 % green from 30 m, 45 % of a set area, the simplest shape from 30 m) are untouched.
+**0.75 is what master holds today, not what is right.** The forest fades from one shape to the next. Halfway through a fade both shapes are drawn smaller and overlap, which costs up to a quarter of the cover. Between fades it is about 0.95. The work on branch `distant-crowns-keep-their-cover` mends the fade and raises the floor to 0.95.
 
-| Distance | Master: cover | green | full shoot's green | This branch: cover | green | full shoot's green |
+**Why the 60 % went:** it leaves no room. The full-detail shoot itself has 59.6 to 60.3 % green from 13 to 15 m once its needles have the right length. This branch falls to 58.0 % at 15.6 m, in the middle of a fade; master's lowest is 63.5 %. The other three checks (70 % green from 30 m, 45 % of a set area, the simplest shape from 30 m) are untouched.
+
+**Corrected on 24 Dec 2026.** An earlier version of this section said that the full-detail shoot has 56 % green at 15 m on master and 52 % here, that master drew 1.4 times too much green, and that cover never fell below 0.985, later 1.01. All of that was wrong: the comparison was with the next simpler shape, not with the full-detail shoot.
+
+| Distance | Master with #339: cover | green | full shoot's green | This branch: cover | green | full shoot's green |
 |--:|--:|--:|--:|--:|--:|--:|
-| 5 m | 1.00 | 76 % | 76 % | 1.01 | 73 % | 73 % |
-| 8.3 m | 1.32 | 73 % | 66 % | 1.32 | 70 % | 62 % |
-| 11 m | 1.22 | 66 % | 59 % | 1.34 | 66 % | 56 % |
-| 13.2 m | 1.42 | 67 % | 56 % | 1.42 | 64 % | 52 % |
-| 15 m | 1.42 | 68 % | 56 % | 1.15 | 59 % | 52 % |
-| 16.5 m | 1.10 | 64 % | 59 % | 1.06 | 59 % | 55 % |
-| 17.5 m | 1.05 | 64 % | 61 % | 1.12 | 62 % | 57 % |
-| 20 m | 1.20 | 73 % | 68 % | 1.28 | 72 % | 64 % |
-| 30 m | 1.32 | 87 % | 82 % | 1.32 | 85 % | 80 % |
-| 100 m | 1.33 | 78 % | 75 % | 1.32 | 76 % | 73 % |
-| Lowest | 1.00 at 5 m | | | 1.01 at 5 m | | |
+| 5 m | 1.01 | 80 % | 81 % | 0.99 | 78 % | 79 % |
+| 8 m | 0.96 | 74 % | 73 % | 0.96 | 71 % | 70 % |
+| 9.7 m | 0.82 | 66 % | 70 % | 0.97 | 64 % | 66 % |
+| 12.9 m | 1.03 | 67 % | 64 % | 1.04 | 64 % | 60 % |
+| 15 m | 1.04 | 68 % | 64 % | 0.84 | 59 % | 60 % |
+| 16.5 m | 0.80 | 64 % | 67 % | 0.77 | 59 % | 63 % |
+| 17.1 m | 0.76 | 64 % | 68 % | 0.79 | 60 % | 64 % |
+| 20.7 m | 0.91 | 75 % | 76 % | 0.95 | 73 % | 72 % |
+| 30 m | 0.96 | 87 % | 87 % | 0.97 | 85 % | 85 % |
+| 100 m | 0.97 | 78 % | 80 % | 0.96 | 76 % | 78 % |
+| Lowest cover | 0.76 at 17.1 m | | | 0.77 at 16.5 m | | |
 
-The two columns of green are seen from 45 degrees, as the test always did. From that one side the lowest cover is 0.987 on master (18.3 m) and 0.985 here (16.7 m).
+The columns of green are seen from 45 degrees, as the test always did. The fades sit 1 to 2 m nearer here because the needles are shorter.
 
-`spruce-distance.jpg` shows one spruce and a stand of seven at 12, 15, 16.5 and 20 m, master left and this branch right, from one camera. The crowns read the same; the outer shoots are a little finer at 15 m. On a walk from 10.5 to 21.5 m in steps of 5 cm nothing jumps: the largest bend in mean light is 0.045 of 255 on this branch and 0.035 on master.
+`spruce-distance.jpg` shows one spruce and a stand of seven at 12, 15, 16.5 and 20 m, master left and this branch right, drawn by the forest renderer before #339. The crowns read the same; the outer shoots are a little finer at 15 m. On a walk from 10.5 to 21.5 m in steps of 5 cm nothing jumped: the largest bend in mean light was 0.045 of 255 on this branch and 0.035 on master.
 
-With the smooth-turning branch (#339) at 4bec51cd9 merged in, cover from 45 degrees fell to 0.86 near 16 m. That commit made the full-detail shoot about 15 % greener and left the simpler shapes. The host passed this to its builder.
+## A change to #339's steps: which way a needle's blade faces
+
+At a distance a round needle is drawn as a flat blade. Which way it lay went by the needle's place in the shoot, whichever needles the step picked. With shorter needles Scots pine keeps a step of 32 blades that master leaves out, and those lay so that one side of the shoot hid 0.815 of what the full shoot hides. `a_shoots_steps_hide_as_much_from_every_side` asks for more than 0.93 and caught it.
+
+Each blade is now turned to the side the blades before it have covered least (`foliage/steps/turn.rs`). The test keeps its limit. This changes the middle steps of every tree with round needles.
+
+| Lowest over 12 sides | Before | After |
+|---|--:|--:|
+| Norway spruce | 0.945 | 0.953 |
+| Scots pine | 0.815 | 0.999 |
+
+`needle-steps.jpg` shows spruce, Scots pine and juniper close and at 15 m, master left and this branch right.
 
 ## Checks
 
@@ -180,6 +195,7 @@ With the smooth-turning branch (#339) at 4bec51cd9 merged in, cover from 45 degr
 | `presets-unchanged.jpg` | the other five |
 | `library-shrubs.jpg` | seven shrubs with small leaves |
 | `spruce-distance.jpg` | a Norway spruce and a stand at 12, 15, 16.5 and 20 m |
+| `needle-steps.jpg` | spruce, Scots pine and juniper close and at 15 m, on the last code |
 | `library-conifers-and-compound.jpg` | needle trees with short and long needles, and a compound leaf |
 
 ## Hashes
