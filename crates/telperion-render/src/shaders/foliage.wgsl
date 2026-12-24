@@ -48,8 +48,8 @@ struct Varying {
     // in two pipelines, and the lit pass tests against the prepass's depth.
     // INSPECT @location(4) inspection: vec3f,
     @builtin(position) @invariant clip: vec4<f32>,
-    // Read inside the leaf: at the centre of a pixel a thin needle only touches,
-    // it would point past the needle's edge.
+    // Read inside the leaf: at the centre of a pixel a thin blade only touches,
+    // it would point past the blade's edge.
     @location(0) @interpolate(perspective, centroid) normal: vec3<f32>,
     // Undisplaced unscaled element-mesh position (metres) for exact physical
     // curl Jacobian slopes across every element size and instance scale.
@@ -502,7 +502,8 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     }
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
-    let ss = leaf_occlusion(in.clip.xy, world, subpixel);
+    // The coordinates of a stalk and a fruit do not tell its size.
+    let ss = leaf_occlusion(in.clip.xy, world, select(subpixel, 0.0, flower));
     let incident = u.sun.rgb * min(sunlight_at(world, receiver, in.clip.xy), ss.y);
     let nv_geom = saturate(abs(dot(geometric, eye)));
     let atlas_blur = leaf_pleat_blur(subpixel, nv_geom);

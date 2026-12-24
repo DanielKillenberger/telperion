@@ -6,7 +6,7 @@ Measured 24 Dec 2026 on an RTX 3080. A leaf now takes less of the darkening betw
 
 Green, mean of three suns, against the finest level, in percent, with the leaf poses (#356) on top. The compound leaf is the beech with 24 leaflets; steps from the farthest to the nearest.
 
-| Variant | Compound leaf | European beech as shipped |
+| Variant | Compound leaf | European beech as shipped, 30 years old |
 |---|---|---|
 | As it was | -11.9, -8.4, -5.8, -7.1 | -6.7, -6.9 |
 | The surface always faces the eye, so no guessed direction | -10.2, -8.0, -5.6, -7.1 | -6.1, -6.7 |
@@ -22,7 +22,7 @@ The spec named the guessed direction. That is refuted. The search itself is the 
 
 `element_steps` passes with #356 on top, limits unchanged. Farthest steps, green: Scots pine +3.8 %, Norway spruce -1.7 %, date palm (a compound leaf) -5.1 %, European beech +0.1 %. Needles, flowers and the palm read the same before to 0.2 %.
 
-The beech as shipped is now part of the test. Without #356 on top its farthest step was -6.3 %, over the limit of 6, and is +0.3 % now.
+The beech as shipped, 30 years old, is now part of the test. Without #356 on top its farthest step was -6.3 %, over the limit of 6, and is +0.3 % now.
 
 **Found beside it, not cured:** the date palm's farthest step covers 0.914 of its full leaf, where the test's plants must keep 0.95. It did before too, and the palm is not among the test's plants.
 
@@ -63,4 +63,4 @@ Card alone, 1920 x 1080, medians of three rounds taken in turn, in ms.
 
 ## R7
 
-`leaf_occlusion` is the only place; both leaf shaders call it.
+`leaf_occlusion` is the only place; both leaf shaders call it. Petals, stalks and fruit take the whole darkening, as before: their coordinates do not tell their size (found in review).
