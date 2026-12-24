@@ -1,0 +1,210 @@
+{
+ "note": "Material for the owner's page. Pictures of one species and age share camera, light and seed. Photographs keep their own licences.",
+ "species": [
+  {
+   "name": "Hawthorn",
+   "index": 22,
+   "folder": "hawthorn",
+   "photographs": [
+    {
+     "file": "hawthorn/photograph.jpg",
+     "author": "Hjart",
+     "licence": "CC BY-SA 4.0",
+     "title": "Crataegus monogyna, Stensbæk Enge 2022 tjørn 1",
+     "source": "https://commons.wikimedia.org/wiki/File:Crataegus_monogyna,_Stensb%C3%A6k_Enge_2022_tj%C3%B8rn_1.jpg",
+     "changes": "resized",
+     "note": "The larger tree on the right. Age unknown, about 6.7 m tall, rough."
+    }
+   ],
+   "pictures": [
+    {
+     "file": "hawthorn/judged.jpg",
+     "version": "judged by the owner",
+     "age_years": 58,
+     "seed": 1
+    },
+    {
+     "file": "hawthorn/last.jpg",
+     "version": "last",
+     "age_years": 58,
+     "seed": 1
+    }
+   ],
+   "text": "The flowers now stand in domed clusters along the branches, the limbs arch, and the crown is fuller and darker. Still missing: from a distance the white rolls do not part with green between them, so the crown looks evenly white. The low inner crown also flowers as much as the top."
+  },
+  {
+   "name": "Ghost gum",
+   "index": 71,
+   "folder": "ghost-gum",
+   "photographs": [
+    {
+     "file": "ghost-gum/photograph.jpg",
+     "author": "Prince Roy",
+     "licence": "CC BY 2.0",
+     "title": "Trephina Gorge 05",
+     "source": "https://commons.wikimedia.org/wiki/File:Trephina_Gorge_05.jpg",
+     "changes": "none",
+     "note": "27 m tall, trunk 1.41 m. The original is only 721 by 800 pixels."
+    }
+   ],
+   "pictures": [
+    {
+     "file": "ghost-gum/judged.jpg",
+     "version": "judged by the owner",
+     "age_years": 150,
+     "seed": 1,
+     "note": "The owner saw these values at 180 years; both are drawn at 150 here."
+    },
+    {
+     "file": "ghost-gum/last.jpg",
+     "version": "last",
+     "age_years": 150,
+     "seed": 1
+    }
+   ],
+   "text": "The leaves now stand in billows at the ends of bare white limbs instead of strewn along straight rods, and are grey olive instead of fresh green. Still missing: the billows are not round or sharply parted, and the leaves do not clearly hang. The crown is too wide on some seeds."
+  },
+  {
+   "name": "Witch hazel",
+   "index": 9,
+   "folder": "witch-hazel",
+   "photographs": [
+    {
+     "file": "witch-hazel/photograph.jpg",
+     "author": "Shuvaev",
+     "licence": "CC BY 4.0",
+     "title": "Hamamelis virginiana, Morris Arboretum 01",
+     "source": "https://commons.wikimedia.org/wiki/File:Hamamelis_virginiana,_Morris_Arboretum_01.jpg",
+     "changes": "resized",
+     "note": "23 April 2023, 49 years if planted in 1974, over 5 m, rough. For the 49-year pictures only."
+    }
+   ],
+   "pictures": [
+    {
+     "file": "witch-hazel/judged.jpg",
+     "version": "judged by the owner",
+     "age_years": 49,
+     "seed": 1,
+     "season": "23 April"
+    },
+    {
+     "file": "witch-hazel/last.jpg",
+     "version": "last",
+     "age_years": 49,
+     "seed": 1,
+     "season": "23 April"
+    },
+    {
+     "file": "witch-hazel/judged-18-years-october.jpg",
+     "version": "judged by the owner",
+     "age_years": 18,
+     "seed": 1,
+     "season": "October"
+    },
+    {
+     "file": "witch-hazel/last-18-years-october.jpg",
+     "version": "last",
+     "age_years": 18,
+     "seed": 1,
+     "season": "October"
+    }
+   ],
+   "text": "This plant has 13 stems instead of 24, they are crooked, and the long straight whips are gone; at 18 years it has about twice the leaf, in layers. Still missing: the stems join in a short trunk-like foot where the real ones stand apart from the ground. The thin April leaf waits for an open engine spec, so judge the form there, not the leaf."
+  },
+  {
+   "name": "Teak",
+   "index": 185,
+   "folder": "teak",
+   "photographs": [
+    {
+     "file": "teak/photograph.jpg",
+     "author": "Steve Fitzgerald",
+     "licence": "CC BY-SA 4.0",
+     "title": "Cairns Botanic Gardens SF19",
+     "source": "https://commons.wikimedia.org/wiki/File:Cairns_Botanic_Gardens_SF19.jpg",
+     "changes": "resized",
+     "note": "2024. Age unknown, trunk about 1.06 m, over 16 m tall."
+    }
+   ],
+   "pictures": [
+    {
+     "file": "teak/judged.jpg",
+     "version": "judged by the owner",
+     "age_years": 140,
+     "seed": 1
+    },
+    {
+     "file": "teak/last.jpg",
+     "version": "last",
+     "age_years": 140,
+     "seed": 1
+    }
+   ],
+   "text": "The trunk is slim and fluted, 98 cm instead of 143 on this seed, it parts into steep leaders, and the leaf is olive-brown. Still missing: the crown opens like a vase where the real one is closed and round. The leaf sits in sleeves along the limbs, and many seeds have more than three leaders."
+  },
+  {
+   "name": "Norway spruce",
+   "preset": "norway-spruce",
+   "folder": "norway-spruce",
+   "photographs": [
+    {
+     "file": "norway-spruce/photograph-1.jpg",
+     "author": "Fraxinus~itwiki",
+     "licence": "CC BY-SA 3.0",
+     "title": "Abete rosso 1",
+     "source": "https://commons.wikimedia.org/wiki/File:Abete_rosso_1.jpg",
+     "changes": "resized",
+     "note": "Height not stated. The original is 1200 by 1600."
+    },
+    {
+     "file": "norway-spruce/photograph-2.jpg",
+     "author": "Crusier",
+     "licence": "CC BY-SA 3.0",
+     "title": "Picea abies Beskid Żywiecki",
+     "source": "https://commons.wikimedia.org/wiki/File:Picea_abies_Beskid_%C5%BBywiecki.JPG",
+     "changes": "resized",
+     "note": "Height not stated."
+    }
+   ],
+   "pictures": [
+    {
+     "file": "norway-spruce/shipped-25-years.jpg",
+     "version": "shipped",
+     "age_years": 25,
+     "seed": 1
+    },
+    {
+     "file": "norway-spruce/last-25-years.jpg",
+     "version": "last",
+     "age_years": 25,
+     "seed": 1
+    },
+    {
+     "file": "norway-spruce/richer-25-years.jpg",
+     "version": "richer alternative, costs more",
+     "age_years": 25,
+     "seed": 1
+    },
+    {
+     "file": "norway-spruce/shipped-60-years.jpg",
+     "version": "shipped",
+     "age_years": 60,
+     "seed": 1
+    },
+    {
+     "file": "norway-spruce/last-60-years.jpg",
+     "version": "last",
+     "age_years": 60,
+     "seed": 1
+    },
+    {
+     "file": "norway-spruce/richer-60-years.jpg",
+     "version": "richer alternative, costs more",
+     "age_years": 60,
+     "seed": 1
+    }
+   ],
+   "text": "The straight single shoots are now filled branches, with sky between them, a pointed tip and a warm green; the lowest limbs no longer end in one flat hem. Still missing: the side shoots do not hang in even curtains as in the photographs, and the tall tree still shows its limbs in level tiers. It is also about 3 m shorter than the shipped tree at 60 years."
+  }
+ ]
+}
