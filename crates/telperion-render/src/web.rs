@@ -82,6 +82,8 @@ struct Live {
     /// Whether the most recent `frame()` call actually drew a whole frame into
     /// the swapchain, so synchronous canvas capture knows the buffer is fresh.
     last_frame_drew: bool,
+    /// Whether the most recent `frame()` call waited for its programs.
+    preparing: bool,
     wind_clock: crate::redraw::WindClock,
     /// Studio's scene as its editor last stated it, for the pointer to meet.
     preview: crate::environment::preview::Preview,
@@ -111,6 +113,7 @@ impl Live {
             redraw: Default::default(),
             surfacing: Default::default(),
             last_frame_drew: false,
+            preparing: false,
             wind_clock: Default::default(),
             preview: Default::default(),
         })
@@ -557,6 +560,15 @@ impl WebRenderer {
             .is_some_and(|live| live.last_frame_drew)
     }
 
+    /// Whether the last `frame()` call still waited for the programs its
+    /// picture is drawn through: the canvas shows the one before it.
+    pub fn preparing(&self) -> bool {
+        self.live
+            .borrow()
+            .as_ref()
+            .is_some_and(|live| live.preparing)
+    }
+
     /// Draws one frame, when the picture changed (or the last frame failed)
     /// and the last one's work is no longer on the device; otherwise nothing.
     /// Returns `true` when the page should schedule another animation frame
@@ -571,7 +583,8 @@ impl WebRenderer {
         if let Some(lost) = live.renderer.gpu().lost() {
             return Err(js_error(lost));
         }
-        if !live.programs_ready()? {
+        live.preparing = !live.programs_ready()?;
+        if live.preparing {
             return Ok(true);
         }
         let order = std::sync::atomic::Ordering::Relaxed;

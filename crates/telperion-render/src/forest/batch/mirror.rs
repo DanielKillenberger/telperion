@@ -75,7 +75,7 @@ impl ForestBatch {
             surface,
             &self.foliage_module,
             Some(self.felt_module.clone()),
-            [Stage::LIT],
+            [(Stage::LIT, Depth::Surface)],
         );
         MirrorPipelines {
             wood,

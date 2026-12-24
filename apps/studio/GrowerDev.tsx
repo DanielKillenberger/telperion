@@ -111,6 +111,7 @@ export function GrowerDev() {
 
   const [initialLink] = useState(() => decodeRoute(window.location.pathname, window.location.search));
   const [ready, setReady] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   /* Trees can be asked for. They grow while the stage is still coming. */
   const [growable, setGrowable] = useState(false);
   const [buildError, setBuildError] = useState<string | null>(null);
@@ -234,6 +235,7 @@ export function GrowerDev() {
         setBuildError(message);
       },
       onTime: (seconds) => timeRef.current?.(seconds),
+      onPreparing: setPreparing,
     }).then(
       (stage) => {
         if (cancelled) { stage.dispose(); throw new Error("the canvas is gone"); }
@@ -1127,7 +1129,7 @@ export function GrowerDev() {
     }}>View carving</button>;
   const chip = sceneChip && <button className="env-chip" title="Open the scene's obstacles and pruning" onClick={openScene}>{sceneChip}</button>;
   const doing = refused ? "Build refused" : !ready ? "Starting renderer…" :
-    two.status ?? (pending || !stats ? "Growing…" : inspection.frozen ? mobile ? "LOD frozen" : "LOD frozen · L to resume" : null);
+    two.status ?? (pending || !stats ? "Growing…" : preparing ? "Preparing the picture…" : inspection.frozen ? mobile ? "LOD frozen" : "LOD frozen · L to resume" : null);
   const cost = stats && <>{stats.foliageInstances.toLocaleString()} foliage<span className="extra"> instances</span> · {stats.buildMs.toFixed(0)} ms</>;
   const links = <>
     <button className="accent add-open" disabled={two.asked !== null} onClick={() => { phone.open(null); setLibrary("add"); }}>Add to library</button>

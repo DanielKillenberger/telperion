@@ -45,7 +45,8 @@ try {
     const start=performance.now(); const submitted=renderer.setTree(family);
     const setTreeMs=performance.now()-start;
     if(completed) renderer.hero();
-    const frameStart=performance.now();renderer.frame();
+    const frameStart=performance.now();
+    while(renderer.frame(),renderer.preparing?.()) await new Promise(requestAnimationFrame);
     const frameSubmitMs=performance.now()-frameStart;
     const totalToFrameSubmissionMs=performance.now()-start;
     const record={sample,coldFirstBuild:sample===0,setTreeMs,frameSubmitMs,totalToFrameSubmissionMs,submitted};

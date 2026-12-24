@@ -1,7 +1,7 @@
 //! Compiled batched forest compute, vegetation, and shadow pipelines plus
 //! bind group builders.
 
-mod draw;
+pub(crate) mod draw;
 mod mirror;
 mod pack;
 pub(crate) use mirror::MirrorPipelines;
@@ -32,6 +32,8 @@ pub(crate) struct ForestBatch {
     shadow_light_layout: wgpu::BindGroupLayout,
     pub(super) wood_depth: crate::later::Later<wgpu::RenderPipeline>,
     pub(super) wood_depth_fade: crate::later::Later<wgpu::RenderPipeline>,
+    /// Lays the depth of steady leaves, so only the nearest are shaded.
+    foliage_depth: crate::later::Later<wgpu::RenderPipeline>,
     plain: Plain,
     alternate: Option<Box<Plain>>,
     pub(super) shadow_wood: crate::later::Later<wgpu::RenderPipeline>,
@@ -232,6 +234,24 @@ impl ForestBatch {
             Some(peeling_module.clone()),
         );
 
+        let foliage_depth = crate::pass::prepass_pipeline(
+            gpu,
+            &[
+                Some(scene_layout),
+                Some(&table_layout),
+                Some(shadow_layout),
+                Some(&foliage_draw_layout),
+            ],
+            &foliage_mod,
+            surface,
+            &crate::foliage::vertex_layout(),
+            Stage {
+                vertex: "vertex",
+                fragment: "depth_only",
+            },
+            "forest foliage depth",
+        );
+
         let shadow_wood = depth_pipeline(
             gpu,
             &[
@@ -268,6 +288,7 @@ impl ForestBatch {
             shadow_light_layout,
             wood_depth,
             wood_depth_fade,
+            foliage_depth,
             plain,
             alternate: None,
             shadow_wood,
@@ -441,19 +462,19 @@ impl<const N: usize> Blades<N> {
         surface: Surface,
         module: &crate::later::Module,
         felt: Option<crate::later::Module>,
-        stages: [Stage; N],
+        stages: [(Stage, Depth); N],
     ) -> Self {
         let gpu = gpu.clone();
         let layouts = layouts.map(Clone::clone);
         let build = move |shader: &crate::later::Module| {
-            stages.map(|stage| {
+            stages.map(|(stage, depth)| {
                 lit_pipeline(
                     &gpu,
                     &layouts.each_ref().map(Some),
                     shader,
                     surface,
                     &crate::foliage::vertex_layout(),
-                    Depth::Surface,
+                    depth,
                     stage,
                     "forest foliage",
                 )
@@ -560,7 +581,11 @@ impl Plain {
             surface,
             foliage_mod,
             felt_module,
-            [Stage::LIT, lit_fade_stage],
+            // Steady leaves find their depth laid; the few that fade lay their own.
+            [
+                (Stage::LIT, Depth::Prepassed),
+                (lit_fade_stage, Depth::Surface),
+            ],
         );
         Self {
             wood_plain,

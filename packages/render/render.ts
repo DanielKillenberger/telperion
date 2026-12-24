@@ -274,6 +274,9 @@ export interface Renderer {
   requestRedraw(): void;
   /** Whether the last `frame()` call drew a complete frame into the canvas. */
   drewFrame(): boolean;
+  /** Whether the last `frame()` call still waited for the programs its picture
+   *  is drawn through; until they are there the canvas keeps the last one. */
+  preparing(): boolean;
   /** Draws when needed and returns true if another animation frame should be
    *  scheduled (active wind or a pending redraw), or false once settled. */
   frame(): boolean;
@@ -376,6 +379,7 @@ export async function createRenderer(
       renderer.setCamera(position[0], position[1], position[2], target[0], target[1], target[2]),
     requestRedraw: () => renderer.requestRedraw(),
     drewFrame: () => Boolean(renderer.drewFrame()),
+    preparing: () => Boolean(renderer.preparing()),
     frame: () => Boolean(renderer.frame()),
     stats: () => JSON.parse(renderer.stats()) as FrameStats,
     timing: async () => JSON.parse((await renderer.timing()) as string) as TimingReport,

@@ -111,7 +111,10 @@ export class Stage {
         this.stats = JSON.parse(this.renderer.drawUnfolding(growth, at));
         if (!this.moved && (year < 8 || year % 3 === 0 || year === age)) this.frameTree();
         onYear?.(year);
-        await nextFrame();
+        // The first year waits for its picture's programs, so that no year
+        // grows past unseen.
+        do await nextFrame();
+        while (run === this.run && this.looping && this.renderer.preparing());
       }
     }
     return run === this.run;

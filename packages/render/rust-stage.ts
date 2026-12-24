@@ -180,6 +180,9 @@ export interface StageOptions {
   /** Told each time a held clock's seconds reach the renderer, from the
    *  frame callback, so a scrubber follows without a loop of its own. */
   onTime?(seconds: number): void;
+  /** Told when the canvas starts to wait for a new picture's programs, and
+   *  when it shows that picture. */
+  onPreparing?(preparing: boolean): void;
 }
 
 /** How many notches one wheel event is worth. Browsers report pixels,
@@ -200,6 +203,7 @@ export async function createStage(
   let waitingToFrame = true;
   let measuring = false;
   let disposed = false;
+  let preparing = false;
   let handle: number | null = null;
   let renderer!: Renderer;
   interface PendingCapture {
@@ -261,6 +265,7 @@ export async function createStage(
       // A running clock asks for the next frame even when this one was calm.
       // So does a picture still gliding to its new frame.
       keepGoing = renderer.frame() || clock?.playing === true || glide !== null;
+      if (renderer.preparing() !== preparing) options.onPreparing?.(preparing = !preparing);
     } catch (error) {
       failCaptures(error);
       options.onError(String(error));

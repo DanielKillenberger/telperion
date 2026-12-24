@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   redrawRequested: 0,
   lastDrew: false,
   inFlight: false,
+  preparing: false,
   failed: false,
   throwOnFrame: false,
   onResize: undefined as (() => void) | undefined,
@@ -116,6 +117,7 @@ vi.mock("./render", () => ({
         state.redrawRequested += 1;
       },
       drewFrame: () => state.lastDrew,
+      preparing: () => state.preparing,
       frame: () => {
         state.frames += 1;
         state.redraw = false;
@@ -147,6 +149,7 @@ const queued = new Map<number, FrameRequestCallback>();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.preparing = false;
   state.wind = 0;
   state.touched = false;
   state.frames = 0;
@@ -299,6 +302,23 @@ it("schedules zero idle rAF callbacks when calm and runs continuously only while
   expect(flushRaf()).toBe(1);
   expect(queued.size).toBe(0);
 
+  stage.dispose();
+});
+
+it("says when a new picture waits for its programs, and when it is there", async () => {
+  const { canvas } = listeningCanvas();
+  const said: boolean[] = [];
+  const stage = await createStage(canvas, { onError: (message) => { throw new Error(message); }, onPreparing: (yes) => said.push(yes) });
+  flushRaf();
+  expect(said).toEqual([]);
+  state.preparing = state.inFlight = true;
+  stage.setTree(OREGON_WHITE_OAK);
+  flushRaf();
+  flushRaf();
+  expect(said).toEqual([true]);
+  state.preparing = state.inFlight = false;
+  flushRaf();
+  expect(said).toEqual([true, false]);
   stage.dispose();
 });
 
