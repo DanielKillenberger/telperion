@@ -135,3 +135,11 @@ to the end of the queue. It cost 15 minutes.
 
 What would remove it: done, `hold.sh` asks for 12 GB and puts several short runs under one turn, still below the
 queue's 10 minutes. Queued one by one, each run of 1 to 3 minutes had waited 10 to 30.
+
+## 2026-12-24 08:55, the card half of the gate takes two hours beside others
+
+Its 13 parts ran 20 minutes together, but each queued behind three to six other jobs, so the command took 1 h 50 min.
+Then the limit on my background commands ended it before its last part, and I ran that one by hand.
+
+What would remove it: when the queue is this full, let a gate hold the card for several short parts in one turn, up to
+the queue's 10 minutes.
