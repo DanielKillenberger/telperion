@@ -31,6 +31,7 @@ import sys
 import time
 from collections import deque
 from pathlib import Path
+from xml.etree import ElementTree
 
 GB = 1 << 30
 MINUTE = 60
@@ -93,25 +94,29 @@ class Desk:
         """
         if not shutil.which("nvidia-smi"):
             return None
-        form = "--format=csv,noheader,nounits"
-        row = output("nvidia-smi", form,
-                     "--query-gpu=memory.total,memory.used,memory.free,utilization.gpu")
-        apps = output("nvidia-smi", form, "--query-compute-apps=pid,used_memory")
+        # One call for all of it: between two, a job could take memory that neither shows.
         try:
-            *sizes, use = row.splitlines()[0].split(",")
-            total, foreign, free = map(int, sizes)
-        except (AttributeError, IndexError, ValueError):
+            card = ElementTree.fromstring(output("nvidia-smi", "-q", "-x") or "").find("gpu")
+            total, foreign, free = (mib(card.findtext(f"fb_memory_usage/{name}"))
+                                    for name in ("total", "used", "free"))
+        except (AttributeError, ElementTree.ParseError, ValueError):
             return {}
         scopes = {}
-        for app in (apps or "").splitlines():
-            pid, _, mib = app.partition(",")
+        for app in card.iterfind("processes/process_info"):
+            pid, taken = app.findtext("pid"), app.findtext("used_memory")
             group = proc(pid, "cgroup")
-            if b"telperion" in proc(pid, "cmdline") + group and mib.strip().isdigit():
-                foreign -= int(mib)
+            if b"telperion" in proc(pid, "cmdline") + group and taken[0].isdigit():
+                foreign -= mib(taken)
                 unit = os.path.basename(group.decode().strip())
-                scopes[unit] = scopes.get(unit, 0) + int(mib)
+                scopes[unit] = scopes.get(unit, 0) + mib(taken)
+        use = card.findtext("utilization/gpu_util", "")
         return {"total": total, "free": free, "foreign": foreign, "scopes": scopes,
-                "use": int(use) if use.strip().isdigit() else None}
+                "use": int(use.split()[0]) if use[:1].isdigit() else None}
+
+
+def mib(text):
+    """The number in nvidia-smi's `1234 MiB`."""
+    return int(text.split()[0])
 
 
 def output(*command):

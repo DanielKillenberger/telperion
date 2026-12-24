@@ -84,7 +84,7 @@ shift
 echo "queued$asked" >> "$(git rev-parse --show-toplevel)/calls.log"
 [ -n "$WORK_EACH" ] || exec "$@"
 "$@"; code=$?
-echo "0m\${WORK_EACH}s 0m0.0s" > target/gate/times
+echo "0m\${WORK_EACH}s 0m0.0s 0m0.0s 0m0.0s" > target/gate/times
 exit $code
 `;
 
@@ -318,11 +318,14 @@ describe('the gate reruns only what a change can affect', () => {
   it('runs the device tests in parts, each a card job of its own', () => {
     const lines = half({}, '--device').log.trim().split('\n');
     const queue = lines.filter(l => l.startsWith('queued'));
-    // The build and listing, whether a card answers, then 12 render parts and the pictures.
+    // The build and listing, whether a card answers, then 12 render parts, the timed one and the pictures.
     expect(queue).toEqual(['queued 6 --threads 4', 'queued 2 --share --gpu 1 --threads 4',
-      ...Array(13).fill('queued 4 --share --gpu 3 --threads 4')]);
+      ...Array(12).fill('queued 4 --share --gpu 3 --threads 4'), 'queued 4 --card --threads 4',
+      'queued 4 --share --gpu 3 --threads 4']);
+    expect(lines.filter(l => l.includes('package(telperion-render) & binary(timing)'))).toHaveLength(1);
+    expect(lines.filter(l => l.includes('package(telperion-render) & not binary(timing) --partition'))).toHaveLength(12);
     // Each part asks the card again inside its own turn.
-    expect(lines.filter(l => l.includes('a_graphics_card_answers'))).toHaveLength(14);
+    expect(lines.filter(l => l.includes('a_graphics_card_answers'))).toHaveLength(15);
     expect(gate().ran).toEqual(REST);
   });
 
@@ -377,7 +380,7 @@ describe('the gate reruns only what a change can affect', () => {
     expect(next.status, next.stderr).toBe(0);
     expect(parts(next)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect(next.stdout).toMatch(/rust-render-3-of-12 passed and kept, 1 s, \d+ processor seconds\n/);
-    expect(next.stdout).toMatch(/gate: the device parts 13 s, \d+ processor seconds against/);
+    expect(next.stdout).toMatch(/gate: the device parts 14 s, \d+ processor seconds against/);
     expect(next.stdout).toMatch(/gate: exit 0\n$/);
   });
 
@@ -413,7 +416,7 @@ describe('the gate reruns only what a change can affect', () => {
     half();
     const slow = half({ SECONDS_EACH: '100000', WORK_EACH: '1' }, '--device');
     expect(slow.status, slow.stderr).toBe(0);
-    expect(slow.stdout).toContain('gate: the device parts 1300000 s, 13 processor seconds against');
+    expect(slow.stdout).toContain('gate: the device parts 1400000 s, 14 processor seconds against');
   });
 
   it('measures a part again whose receipt has no seconds', () => {

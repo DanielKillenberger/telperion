@@ -19,6 +19,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = os.environ.get("HEAVY", str(HERE / "telperion_heavy.py"))
@@ -28,6 +29,11 @@ spec.loader.exec_module(heavy)
 
 GB = heavy.GB
 QUIET = {"total": 10240, "free": 9000, "foreign": 1000, "use": 50, "scopes": {}}
+
+SMI = """<nvidia_smi_log><gpu>
+<fb_memory_usage><total>10240 MiB</total><used>900 MiB</used><free>9000 MiB</free></fb_memory_usage>
+<utilization><gpu_util>50 %</gpu_util></utilization>
+<processes>APPS</processes></gpu></nvidia_smi_log>"""
 
 SYSTEMD_RUN = """#!/bin/bash
 while [[ $1 == -* ]]; do
@@ -158,6 +164,8 @@ class Turns(unittest.TestCase):
         lent = [minute for pid, minute in starts.items() if pid != 1 and 10 < minute < 30]
         self.assertGreater(len(lent), 2, "others start while it waits for the card")
         self.assertLessEqual(starts[1], 30 + heavy.CARD_MINUTES, "it still gets its memory")
+        self.assertIn("memory", heavy.refusal([oldest, job(2, 1, 4)], 2, 6, QUIET, heavy.ALONE, 600),
+                      "nothing is lent once it lacks memory too")
 
     def test_shared_jobs_hold_the_card_together_while_their_video_memory_fits(self):
         one, two, alone = job(1, 0, 1, share=True, vram=3), job(2, 1, 1, share=True, vram=3), job(3, 2, 1, card=True)
@@ -183,6 +191,22 @@ class Turns(unittest.TestCase):
         self.assertIn("needs", heavy.refusal(waiting, 1, 9, full, None, 0))
         self.assertIn("no reading", heavy.refusal(waiting, 1, 9, {}, None, 0))
         self.assertIsNone(heavy.refusal(waiting, 1, 9, None, None, 0), "a desk without a card")
+
+
+class Card(unittest.TestCase):
+    def test_each_scope_s_memory_counts_whatever_kind_of_process_took_it(self):
+        apps = "".join(f"<process_info><pid>{pid}</pid><type>{kind}</type><used_memory>{taken}</used_memory>"
+                       "</process_info>" for pid, kind, taken in (
+                           (1, "G", "200 MiB"), (2, "C+G", "300 MiB"), (3, "G", "150 MiB"), (2, "C", "N/A")))
+        groups = {"1": b"0::/app.slice/telperion-heavy-7.scope\n", "2": b"0::/app.slice/telperion-heavy-7.scope\n"}
+        with mock.patch.object(heavy, "output", lambda *_: SMI.replace("APPS", apps)), \
+                mock.patch.object(heavy, "proc", lambda pid, name: groups.get(pid, b"") if name == "cgroup" else b""), \
+                mock.patch.object(heavy.shutil, "which", lambda _: "nvidia-smi"):
+            self.assertEqual(heavy.Desk().card(), {"total": 10240, "free": 9000, "foreign": 400, "use": 50,
+                                                   "scopes": {"telperion-heavy-7.scope": 500}})
+        with mock.patch.object(heavy, "output", lambda *_: None), \
+                mock.patch.object(heavy.shutil, "which", lambda _: "nvidia-smi"):
+            self.assertEqual(heavy.Desk().card(), {}, "no reading")
 
 
 class CommandLine(OwnState):
@@ -229,7 +253,7 @@ class Whole(OwnState):
         (self.at / "scopes").mkdir()
         (self.at / "bin").mkdir()
         fakes = {"systemd-run": SYSTEMD_RUN, "systemctl": SYSTEMCTL, "free": FREE,
-                 "nvidia-smi": "#!/bin/bash\n[[ $* == *memory.total* ]] && echo 10240, 900, 9000, 50\n"}
+                 "nvidia-smi": f"#!/bin/bash\necho '{SMI}'\n"}
         for name, text in fakes.items():
             (self.at / "bin" / name).write_text(text)
             (self.at / "bin" / name).chmod(0o755)
@@ -359,7 +383,7 @@ class RealScope(OwnState):
     def started(self, command, delay=0):
         """The script on real scopes, with room for all and a quiet card."""
         (self.at / "bin").mkdir()
-        shims = {"nvidia-smi": "[[ $* == *memory.total* ]] && echo 10240, 900, 9000, 50\nexit 0",
+        shims = {"nvidia-smi": f"echo '{SMI}'",
                  "systemd-run": f'sleep {delay}; exec {shutil.which("systemd-run")} "$@"'}
         for name, text in shims.items():
             (self.at / "bin" / name).write_text(f"#!/bin/bash\n{text}\n")

@@ -59,7 +59,7 @@ From a checkout of `master`:
 install -m 755 scripts/telperion_heavy.py ~/.local/bin/.telperion-heavy.new && mv -f ~/.local/bin/.telperion-heavy.new ~/.local/bin/telperion-heavy
 ```
 
-The rename leaves running jobs on the file they started with. Jobs of the older script and of this one count each other's memory, and exclude each other on the card when the older job took the card's lock. An older job with `--gpu` and no `flock` took none, so let those end first. Jobs the older script keeps waiting do not show in `status`.
+The rename leaves running jobs on the file they started with. Jobs of the script before this one read the same tickets: they count each other's memory, and each has the card alone, so an older job waits until no shared one is left.
 
 ## Tests
 

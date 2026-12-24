@@ -229,13 +229,16 @@ RUST = {
     "rust-wasm": ("telperion-materials", "telperion-wasm", "telperion-export", "telperion-studio-export", "telperion-ffi"),
     "rust-core": ("telperion-core",),
 }
-# The device tests: the render crate in even parts and the tuning harness's
-# pictures, each with its suite in `ci-key.mjs` and its nextest arguments.
+# The device tests: the render crate in even parts, its tests that time frames,
+# and the tuning harness's pictures, each with its suite in `ci-key.mjs` and its
+# nextest arguments.
 PARTS = 12
+TIMED = "rust-render-timing"
 PICTURES = "package(telperion-tune) & binary(pictures)"
 DEVICE = {
-    **{f"rust-render-{n}-of-{PARTS}": ("rust-render", ["-E", "package(telperion-render)", "--partition", f"slice:{n}/{PARTS}"])
+    **{f"rust-render-{n}-of-{PARTS}": ("rust-render", ["-E", "package(telperion-render) & not binary(timing)", "--partition", f"slice:{n}/{PARTS}"])
        for n in range(1, PARTS + 1)},
+    TIMED: ("rust-render", ["-E", "package(telperion-render) & binary(timing)"]),
     "rust-tune-pictures": ("rust-tune", ["-E", PICTURES]),
 }
 # The desk's queue (docs/heavy-queue.md). A device part waits in it for memory
@@ -456,15 +459,20 @@ def queued(argv: list[str], *asks: str) -> list[str]:
 # A part's exit code when the card no longer answered after it, passed or not.
 CARD_GONE = 75
 # What a part asks the queue for: 4 GB of memory, over a highest peak of 3.1
-# in over 200 runs, and 3 GB of the card, over a highest peak of 2.4.
+# in over 200 runs, and 3 GB of the card, over a highest peak of 2.4. The part
+# that times frames has the card alone, or a neighbour could void its times.
 PART_ASKS = ("4", "--share", "--gpu", "3")
+TIMED_ASKS = ("4", "--card")
 TIMES = os.path.join(ROOT, "target", "gate", "times")
 
 
 def processor_seconds() -> float:
     """What the commands of a part's shell used, from its `times`: user and system."""
     with open(TIMES) as f:
-        return sum(int(m) * 60 + float(s) for m, s in re.findall(r"(\d+)m([\d.]+)s", f.read()))
+        found = re.findall(r"(\d+)m([\d.]+)s", f.read())
+    if len(found) != 4:
+        sys.exit(f"gate: {TIMES} does not hold the four times of the part's shell")
+    return sum(int(m) * 60 + float(s) for m, s in found)
 
 
 def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str]:
@@ -479,10 +487,11 @@ def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str
             os.remove(JUNIT)
         run = nextest("run", *DEVICE[part][1], "--no-fail-fast", "--user-config-file", USER_CONFIG,
                       "--tool-config-file", f"gate:{budgets}")
+        asks = TIMED_ASKS if part == TIMED else PART_ASKS
         # One job, so the question does not wait in the queue again.
-        both = (f"{shlex.join(run)}; code=$?; times > {shlex.quote(TIMES)}; "
+        both = (f"{shlex.join(run)}; code=$?; LC_ALL=C; times > {shlex.quote(TIMES)}; "
                 f"{shlex.join(ask)} || exit {CARD_GONE}; exit $code")
-        code = subprocess.run(queued(["sh", "-c", both], *PART_ASKS), cwd=ROOT, env=recorded_env()).returncode
+        code = subprocess.run(queued(["sh", "-c", both], *asks), cwd=ROOT, env=recorded_env()).returncode
         if code == CARD_GONE:
             return failed + ["the graphics card, which stopped answering"]
         if code:
