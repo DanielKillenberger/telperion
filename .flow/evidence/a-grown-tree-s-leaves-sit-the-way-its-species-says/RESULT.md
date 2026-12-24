@@ -10,6 +10,8 @@
 - Conifers and palms look as before. Many library conifers carry rows nobody ever read (`forwardLean` 0.05, `leanRise` 1.2); on their needle shoots these give the look they had.
 - Frangipani (`cauline` 0.32) now bears its leaves towards the shoot ends, as the species does, and so has fewer.
 
+`five-shipped-species.jpg` holds the five shipped species that change most, before beside after, whole and close: weeping willow, Telperion, Oregon white oak, Japanese maple, European beech.
+
 ## Values to choose (owner)
 
 None of these is stored. Poses are from the photographs named in `pilot-ten/NOTES.md` (branch `species/pilot-ten`).
@@ -85,4 +87,19 @@ The MergeFoundry browser has no WebGPU adapter, so the headless scripts ran inst
 | Graphics memory at the end, MB | 759 and 778 | 913 and 850 (about +15 %) |
 | Graphics memory at its peak, MB | 861 and 870 | 1,036 and 974 (about +16 %) |
 
-The first run after the change missed two limits that the second kept. The valley's oaks, birches, beeches and spruces need about 15 percent more graphics memory. No line was set for that; the 5 percent in R7 is the build's own memory.
+The first run after the change missed two limits that the second kept. The valley's oaks, birches, beeches and spruces need about 15 percent more graphics memory. The extra sits in the leaves' places: in a native forest of 32 such trees they grew from 6 to 11 MB, and nothing else grew. The host accepts it for now.
+
+## Tests that draw
+
+`thinning` and `element_steps` fail, as they do on master; `prefix_lod` passes here.
+
+`element_steps` also fails here on a tree it did not fail on before: a beech with 3 cm leaves. Its far steps draw up to 12 percent darker than its finest leaf. The likely reason, not proven: a flat leaf takes the light a little less than a curled one, which five leaves turned every way hid, and leaves that sit alike do not. The shipped trees, measured the same way, green light over three suns:
+
+| Tree, step | Before | After |
+|---|--:|--:|
+| silver birch, farthest | -6.0 % | -2.2 % |
+| weeping willow, farthest | -5.5 % | -6.0 % |
+| weeping willow, next | +0.1 % | -3.4 % |
+| European beech, farthest | -11.5 % | -12.5 % |
+| European beech, next | -1.1 % | -8.2 % |
+| Oregon white oak, farthest | -4.6 % | -4.6 % |

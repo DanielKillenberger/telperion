@@ -100,12 +100,12 @@ impl Grown {
         let (mut tree, inputs) = (self.tree, self.inputs);
         super::clothe(&mut tree, &inputs, Request::drawn())?;
         let (raw_element, twig) = planned(&inputs)?;
-        let (element, _, _) = super::stage::leaf_element(&tree, &inputs.plan, raw_element)?;
+        let (element, axis, _) = super::stage::leaf_element(&tree, &inputs.plan, raw_element)?;
         let reference = Reference::grown(&tree, inputs.plan.reach.clone()?);
         Ok(Expansion {
             tree,
             inputs,
-            element: super::foliage::complete(element),
+            element: super::foliage::complete(element, axis.mates()),
             twig,
             reference,
         })

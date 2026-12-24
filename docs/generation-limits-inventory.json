@@ -1921,6 +1921,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Counts the placements that stand for one shoot, one where the shoot is a single mesh; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
     "reason": "Normalize opposite phyllotaxis as a fraction in the span blend."
@@ -6853,6 +6859,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
     "site": ". max ( gain . min ( 1 . ) * part . sheet )",
     "classification": "algorithm",
     "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
@@ -6871,7 +6883,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
-    "site": "if parts . len ( ) < FEWEST | | largest > 0 . 4 * sheet {",
+    "site": "if parts . len ( ) * mates < FEWEST | | largest > 0 . 4 * sheet * mates as f64 {",
     "classification": "algorithm",
     "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
   },

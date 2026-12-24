@@ -115,9 +115,13 @@ impl ElementBucket {
                     buffer::attributes(&element.coords, element.positions.len() * 2).into_owned();
                 let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
                 if element.section_roundness < 0.5 && raw_levels.len() < crate::select::MAX_LEVELS {
-                    if let Some((quad_indices, quad_dev)) =
-                        build_blade_quad_level(&positions, &coords, &raw_levels[0], &raw_index_data)
-                    {
+                    if let Some((quad_indices, quad_dev)) = build_blade_quad_level(
+                        &positions,
+                        &coords,
+                        &raw_levels[0],
+                        &raw_index_data,
+                        leaves_a_shoot(element),
+                    ) {
                         let start = raw_index_data.len() as u32;
                         raw_index_data.extend_from_slice(&quad_indices);
                         raw_levels.insert(
@@ -939,6 +943,17 @@ impl FoliageArena {
     }
 }
 
+/// How many placements of `element` make the leaf area of one shoot, 75 cm²:
+/// from one, where a leaf is that large, to five.
+fn leaves_a_shoot(element: &Element) -> f32 {
+    const SHOOT: f64 = 0.0075;
+    let corners = |t: &[u32; 3]| t.map(|i| element.positions[i as usize]);
+    let sheet = |[a, b, c]: [telperion_core::math::Vec3; 3]| 0.5 * (b - a).cross(c - a).length();
+    let triangles = element.indices.as_chunks::<3>().0.iter();
+    let area: f64 = triangles.map(corners).map(sheet).sum();
+    (SHOOT / area.max(1e-9)).round().clamp(1., 5.) as f32
+}
+
 /// Builds a nested 2-triangle-per-blade coarsest level (`L_quad`) from a planar
 /// element's coarsest 3-section level (`L0`), dropping sub-pixel connector/petiole
 /// components and collapsing each blade's interior midrib vertices while keeping
@@ -950,6 +965,7 @@ fn build_blade_quad_level(
     coords: &[f32],
     l0: &BucketLevel,
     indices: &[u32],
+    leaves: f32,
 ) -> Option<(Vec<u32>, f32)> {
     let v_count = positions.len() / 3;
     if v_count == 0 || coords.len() < v_count * 2 || l0.deviation <= 0.0 {
@@ -958,7 +974,10 @@ fn build_blade_quad_level(
     let start = (l0.indices.start as usize).min(indices.len());
     let end = (l0.indices.end as usize).min(indices.len());
     let l0_tris = &indices[start..end];
-    if !l0_tris.len().is_multiple_of(3) {
+    // Only prepend a coarse blade-quad level where the coarsest authored
+    // level still exceeds 16 triangles a shoot. Small leaves are placed one by
+    // one, and it takes several to make the leaf area of a shoot.
+    if l0_tris.len() as f32 * leaves < 48. || !l0_tris.len().is_multiple_of(3) {
         return None;
     }
 
@@ -1391,8 +1410,7 @@ mod tests {
             "leaf_radius {} != origin-centered bound {expected_origin_r}",
             bucket.leaf_radius
         );
-        // Its own levels, below the blade drawn as two triangles.
-        assert_eq!(bucket.levels.len(), element.levels.len() + 1);
+        assert_eq!(bucket.levels.len(), element.levels.len().max(1));
 
         // Off-center blade extending y = 0..1: bounding sphere radius is 0.5,
         // but tips reach 1.0 m from the placement origin so both bucket.leaf_radius
@@ -1424,13 +1442,13 @@ mod tests {
     }
 
     #[test]
-    fn broad_leaves_prepend_continuous_blade_quad_level() {
+    fn composite_broadleaf_sprays_prepend_continuous_blade_quad_level() {
         use telperion_core::{mesh, presets::Preset};
 
         for (preset, expect_quad) in [
             (Preset::SilverBirch, true),
             (Preset::EuropeanBeech, true),
-            (Preset::OregonWhiteOak, true),
+            (Preset::OregonWhiteOak, false),
             (Preset::NorwaySpruce, false),
         ] {
             let mut f = preset.parameters();
@@ -1639,7 +1657,7 @@ mod tests {
         // With 4-tri long connectors preserved beside 2-tri blades (30 vs 40 tris),
         // reduction is < 2x so L_quad declines instead of dropping the long petioles.
         assert!(
-            build_blade_quad_level(&positions, &coords, &l0, &indices).is_none(),
+            build_blade_quad_level(&positions, &coords, &l0, &indices, 1.).is_none(),
             "long connectors exceeding l0.deviation must be preserved, preventing silent petiole loss"
         );
 
@@ -1707,7 +1725,7 @@ mod tests {
             indices: 0..r_idx.len() as u32,
             deviation: 0.002,
         };
-        let (q_idx, q_dev) = build_blade_quad_level(&r_pos, &r_uv, &r_l0, &r_idx)
+        let (q_idx, q_dev) = build_blade_quad_level(&r_pos, &r_uv, &r_l0, &r_idx, 1.)
             .expect("2-tri blade + 2-tri full-length petiole ribbon halves 40 -> 20 tris");
         assert_eq!(
             q_idx.len() / 3,
@@ -1780,7 +1798,7 @@ mod tests {
         // 4 bridge tris beside 4 * 2 blade tris gives 12 tris (> 20 / 2), so
         // L_quad declines instead of dropping the 40 mm bridges.
         assert!(
-            build_blade_quad_level(&s_pos, &s_uv, &s_l0, &s_idx).is_none(),
+            build_blade_quad_level(&s_pos, &s_uv, &s_l0, &s_idx, 1.).is_none(),
             "a 40 mm connector spanning two blade bases must not be misclassified as short"
         );
     }

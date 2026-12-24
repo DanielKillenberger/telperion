@@ -67,6 +67,17 @@ impl SprayAxis {
     }
 }
 
+impl SprayAxis {
+    /// How many placements stand for one shoot: one a leaf where each has a
+    /// seat of its own.
+    pub(crate) fn mates(&self) -> usize {
+        #[cfg(feature = "geometry")]
+        return self.shoot.seats().count().max(1);
+        #[cfg(not(feature = "geometry"))]
+        1
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct CarriedSpan {
     /// Relative retention of the final lateral pair, independent of

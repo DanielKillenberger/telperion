@@ -44,6 +44,6 @@ until the other has its answer. It still fails when the lock is taken out.
 The first push failed `render` and `bindings`. A leaf placed on its own was
 taken for a shoot in two more places: the light field counted shoots, not
 leaves, and the forest no longer built its coarsest shape for the birch. The
-drawing half of the gate would have found the second, and had waited 40 minutes
-for the card without starting; the bindings are in no local gate. What would
-have removed it: `npm run test:bindings` (35 seconds) in the gate's first half.
+drawing half of the gate then found a third. It had waited 40 minutes for the
+card without starting; the bindings are in no local gate. What would have
+removed it: `npm run test:bindings` (35 seconds) in the gate's first half.
