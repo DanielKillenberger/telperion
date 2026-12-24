@@ -63,7 +63,11 @@ Judge every item by itself. The items are unrelated, any number of them may be f
 
 Open every picture. Read only the files named above, in `{folder}`. Do not run any program on the pictures, do not search the web, do not start other agents, and change nothing.
 
-Your last message is only one line per item, in the order given, in exactly this form, findings separated by `;`, worst first, `none` if there are none, each finding text under 15 words:
+In your last message first write what you compared, six short lines for each item, one for each question:
+
+<item> 1 | photograph: <what it shows> | ours: <what it shows>
+
+After them the answers, only one line per item, in the order given, in exactly this form, findings separated by `;`, worst first, `none` if there are none, each finding text under 15 words:
 
 <item> | <marks, for example K4 T9 B2 R7> | <PASS, REFUSE or DOUBT> | <letter>:<severity>:<what you see, and what it should be> ; <letter>:<severity>:<...>
 

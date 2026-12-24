@@ -5,8 +5,8 @@ import json
 import re
 
 SEVERE = {"fatal", "major"}
-LETTERS = set("HSLZCFBAIVPTKWXR")  # the letters of rubric.md
-SHARED = {"T", "K", "W"}  # trunk, forking, flower place: one fault when both judges name it
+LETTERS = set("HSLZCFBAIVPTKWXRDN")  # the letters of rubric.md
+SHARED = {"T", "K", "W"}  # trunk, forking, a part in the wrong place: one fault when both judges name it
 NOTHING = re.compile(r"(none|no faults?|nothing|n/?a|-+|\u2013|\u2014)?\W*$", re.I)
 FINDING = re.compile(r"([A-Z])\s*:\s*(fatal|major|minor|unsure|later)\s*:\s*(.*)", re.I | re.S)
 
