@@ -120,14 +120,20 @@ impl Image {
         out
     }
 
-    /// The image with the digit `n` in its top left corner.
+    /// The image with the number `n` in its top left corner.
     pub fn numbered(mut self, n: usize) -> Self {
         const DOT: usize = 10;
-        let digit = DIGITS[n % 10];
+        let digits = n.to_string().into_bytes();
         for y in 0..7 * DOT {
-            for x in 0..5 * DOT {
+            for x in 0..(4 * digits.len() + 1) * DOT {
                 let (row, column) = ((y / DOT).wrapping_sub(1), (x / DOT).wrapping_sub(1));
-                let lit = row < 5 && column < 3 && digit[row] >> (2 - column) & 1 == 1;
+                // Three dots a digit and one between.
+                let digit = digits
+                    .get(column / 4)
+                    .map(|d| DIGITS[usize::from(d - b'0')]);
+                let lit = row < 5
+                    && column % 4 < 3
+                    && digit.is_some_and(|d| d[row] >> (2 - column % 4) & 1 == 1);
                 let at = (y * self.width as usize + x) * 4;
                 let colour = if lit { [255; 4] } else { GROUND };
                 self.rgba[at..at + 4].copy_from_slice(&colour);

@@ -82,7 +82,17 @@ pub fn amend(root: &Path, args: &Args) -> Done {
                 .into());
             }
         }
-        let delta = Brief::read(name, &changes)?;
+        // Read beside the targets the brief has, so `seen` may name one.
+        let mut whole = changes.clone();
+        if whole["targets"].is_null() {
+            whole["targets"] = json!({});
+        }
+        if let Some(targets) = whole["targets"].as_object_mut() {
+            for (key, range) in kept["targets"].as_object().into_iter().flatten() {
+                targets.entry(key).or_insert_with(|| range.clone());
+            }
+        }
+        let delta = Brief::read(name, &whole)?;
         let known = measure::names(&s.metrics(head)?);
         for (key, range) in delta.targets {
             if !known.contains(&key) {

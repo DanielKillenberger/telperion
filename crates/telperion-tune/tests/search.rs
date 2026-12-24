@@ -25,7 +25,7 @@ fn a_search_opens_with_each_row_alone_then_fills_the_ranges() {
     let search = |seed| Search::new(vec![span(0., 1., 0.5, false), span(2., 6., 3., true)], seed);
     let plan = search(1);
     let opening: Vec<Vec<f64>> = (0..plan.alone().len()).map(|n| plan.point(n)).collect();
-    // The quarter of a counted row is today's value here, so it is no try.
+    // The quarter of a counted row is today's value, tried like the others.
     let row = |a: f64, b: f64| vec![a, b];
     assert_eq!(
         opening,
@@ -36,10 +36,13 @@ fn a_search_opens_with_each_row_alone_then_fills_the_ranges() {
             row(0.75, 3.),
             row(0.5, 2.),
             row(0.5, 6.),
+            row(0.5, 3.),
             row(0.5, 5.)
         ]
     );
-    let after = |plan: &Search| -> Vec<Vec<f64>> { (7..107).map(|n| plan.point(n)).collect() };
+    let narrow = Search::new(vec![span(0., 1., 0., false), span(4., 6., 9., false)], 1);
+    assert_eq!(narrow.point(0), [0., 6.], "no row leaves its range");
+    let after = |plan: &Search| -> Vec<Vec<f64>> { (8..108).map(|n| plan.point(n)).collect() };
     let points = after(&plan);
     assert_eq!(points, after(&search(1)), "one seed is one search");
     assert_ne!(points, after(&search(2)));
@@ -176,6 +179,30 @@ fn a_target_out_of_reach_leaves_the_tries_a_gap_needs() {
     }
     assert_eq!(values, [0.4, 1.4, 0.65, 1.15]);
     assert_eq!(root.text(".tune/s/HEAD").trim(), "0");
+
+    // An end that is today's value is proof too, and so is one no family
+    // can hold beside the other rows.
+    let gap = |row: &str| {
+        let line = ["search", "s", "--gap", "--tries", "4", "--metrics-only"];
+        let found = root.tune(&[&line[..], &["--row", row]].concat()).ok();
+        let tries = found["gap"]["rows"][0]["tries"].as_array().unwrap().clone();
+        let of = |n: &Value, file: &str| root.json(&format!(".tune/s/iter/{n}/{file}.json"));
+        let told = |n: &Value| {
+            let set = of(n, "patch")["set"].as_object().unwrap().clone();
+            let value = set.values().next().unwrap().as_f64().unwrap();
+            (value, of(n, "metrics")["status"].clone())
+        };
+        tries.iter().map(told).collect::<Vec<_>>()
+    };
+    let today = root.json(".tune/s/iter/0/family.json");
+    let low = today["material"]["brightnessRangeLow"].as_f64().unwrap();
+    let ends = gap(&format!("/material/brightnessRangeLow={low}:1"));
+    assert_eq!(ends.len(), 4);
+    assert_eq!(ends[0], (low, json!("ok")));
+    assert_eq!(ends[1], (1.0, json!("refused")));
+    let away = "/traits/form/apicalControl=0.98:0.99";
+    root.tune(&["search", "s", "--gap", "--metrics-only", "--row", away])
+        .refused("gap-range");
 }
 
 #[test]
@@ -191,6 +218,7 @@ fn a_refused_build_is_a_miss_and_a_row_that_may_not_move_is_refused() {
         ("/traits/wood/rhoDry", "unsourced"),
         ("/traits/form/nothing", "unknown-row"),
         ("/traits/form/shootMaxM=-9:1", "out-of-bounds"),
+        ("/surface/radialSegments=8.2:8.8", "out-of-bounds"),
     ] {
         root.tune(&[&line[..], &[row]].concat()).refused(code);
     }
@@ -236,6 +264,17 @@ fn a_brief_says_the_habit_and_no_pick_loses_what_the_first_tree_had() {
         .refused("habit-lost");
     assert_eq!(lost["admits"], json!([ratio]));
     assert!(!root.path(".tune/s/iter/1").exists(), "nothing is kept");
+    // A search another generator measured says nothing about the tree now.
+    let mut old = record(&root, 1);
+    old["tries"][0]["generator"] = json!("another");
+    root.write(".tune/s/search/1/search.json", &old.to_string());
+    root.tune(&["pick", "s", "1", "--metrics-only"])
+        .refused("stale");
+    // A source may be corrected without its target.
+    let source = json!({"seen": {ratio: "the photograph"}});
+    root.write("seen.json", &source.to_string());
+    let file = root.path("seen.json").display().to_string();
+    root.tune(&["brief", "s", "--brief", &file]).ok();
 }
 
 #[test]

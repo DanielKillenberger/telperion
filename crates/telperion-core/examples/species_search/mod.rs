@@ -22,7 +22,8 @@ pub fn distance(value: f64, [low, high]: [f64; 2]) -> f64 {
 pub struct Span {
     pub low: f64,
     pub high: f64,
-    /// Whether the row counts, so only whole values stand on it.
+    /// Whether the row counts, so only whole values stand on it; its ends
+    /// are whole then.
     pub whole: bool,
     /// Where the row stands today.
     pub today: f64,
@@ -61,7 +62,7 @@ impl Search {
         for (row, span) in spans.iter().enumerate() {
             for share in OPENING {
                 let value = span.at(share);
-                if value != span.today && !opening.contains(&(row, value)) {
+                if !opening.contains(&(row, value)) {
                     opening.push((row, value));
                 }
             }
@@ -74,7 +75,8 @@ impl Search {
     }
 
     /// The tries before the rows move together: each row alone, at both its
-    /// ends and at two values between.
+    /// ends and at two values between, today's own value included, for the
+    /// proof of a gap has to name it.
     pub fn alone(&self) -> &[(usize, f64)] {
         &self.opening
     }
@@ -89,7 +91,9 @@ impl Search {
     /// additive recurrence, which fills the rows' ranges evenly wherever it
     /// stops.
     pub fn point(&self, n: usize) -> Vec<f64> {
-        let mut at: Vec<f64> = self.spans.iter().map(|s| s.today).collect();
+        // A row whose range leaves today's value out stands at its nearest end.
+        let nearest = |s: &Span| s.today.clamp(s.low, s.high);
+        let mut at: Vec<f64> = self.spans.iter().map(nearest).collect();
         if let Some(&(row, value)) = self.opening.get(n) {
             at[row] = value;
             return at;

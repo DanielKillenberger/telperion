@@ -321,7 +321,22 @@ pub fn record(
     metrics: &Value,
     stage: Option<&mut Stage>,
 ) -> Result<u64, Stop> {
-    let family = rows::lay(from, changes)?;
+    let set: serde_json::Map<String, Value> =
+        changes.iter().map(|c| (c.path.clone(), c.wire())).collect();
+    let patch = |n: u64| {
+        json!({"iter": n, "parent": parent, "set": set,
+            "note": "one row alone, by a search", "sources": {}})
+    };
+    let Ok(family) = rows::lay(from, changes) else {
+        // No family holds these values, so its refusal is all there is.
+        let n = s.claim()?;
+        let mut entry = patch(n);
+        session::write_json(&s.iter(n).join("patch.json"), &entry)?;
+        session::write_json(&s.iter(n).join("metrics.json"), metrics)?;
+        entry["event"] = json!("iter");
+        s.record(outcome(entry, metrics))?;
+        return Ok(n);
+    };
     let point = session::point_text(&family)?;
     let drawn = match stage.filter(|_| metrics["status"] == "ok") {
         Some(stage) => Some(pictures::contact(
@@ -334,10 +349,6 @@ pub fn record(
         None => None,
     };
     let n = s.claim()?;
-    let set: serde_json::Map<String, Value> =
-        changes.iter().map(|c| (c.path.clone(), c.wire())).collect();
-    let patch = json!({"iter": n, "parent": parent, "set": set,
-        "note": "one row alone, by a search", "sources": {}});
-    keep(s, n, &point, &patch, metrics, drawn)?;
+    keep(s, n, &point, &patch(n), metrics, drawn)?;
     Ok(n)
 }

@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 use crate::args::Args;
 use crate::iterate::{self, device};
-use crate::measure;
+use crate::measure::{self, GENERATOR};
 use crate::reply::{refuse, Done, Refusal, Stop};
 use crate::rows::{self, Change};
 use crate::search::{brief_of, short};
@@ -37,6 +37,24 @@ pub fn astray(metrics: &Value, start: &Value) -> Vec<String> {
     let mut gone = lost(metrics, start);
     gone.retain(|name| HABIT.contains(&name.as_str()));
     gone
+}
+
+/// Refuses a measurement another generator made: the habit it tells may not
+/// be the one the tree has now.
+fn current(metrics: &Value, what: &str, remedy: &str) -> Result<(), Stop> {
+    if metrics["generator"] == GENERATOR {
+        return Ok(());
+    }
+    let why = format!("{what} was measured by another generator; {remedy}");
+    Err(refuse("stale", why))
+}
+
+/// The session's first tree as today's generator measures it.
+pub fn first(s: &Session) -> Result<Value, Stop> {
+    let metrics = s.metrics(0)?;
+    let remedy = format!("`tune eval {} --iter 0` measures it again", s.name);
+    current(&metrics, "iteration 0", &remedy)?;
+    Ok(metrics)
 }
 
 /// Refuses a brief that leaves the habit open.
@@ -74,9 +92,10 @@ pub fn pick(root: &Path, args: &Args) -> Done {
     };
     let i = made["candidates"][n - 1].as_u64().unwrap_or_default() as usize;
     let mut tried = made["tries"][i].clone();
+    current(&tried, &format!("search {k}"), "search again")?;
     let mean = serde_json::from_value(tried["mean"].clone()).unwrap_or_default();
     tried["targets"] = measure::judge(&mean, &s.brief.targets)["targets"].clone();
-    let gone = astray(&tried, &s.metrics(0)?);
+    let gone = astray(&tried, &first(&s)?);
     if !gone.is_empty() {
         let why = format!("candidate {n} loses the start's {}", gone.join(", "));
         return Err(Refusal::new("habit-lost", why).admits(json!(gone)).into());
@@ -87,7 +106,7 @@ pub fn pick(root: &Path, args: &Args) -> Done {
         .collect::<Result<_, _>>()?;
     let from = made["from"].as_u64().unwrap_or_default();
     let mut stage = device(args.has("--metrics-only"))?;
-    let first = s.built(0)?;
+    let start = s.built(0)?;
     let note = args.value("--note").map(str::to_string);
     let note = note.or_else(|| made["fault"].as_str().map(|f| format!("search {k}: {f}")));
     let whole = iterate::step(
@@ -97,7 +116,7 @@ pub fn pick(root: &Path, args: &Args) -> Done {
         note.as_deref(),
         None,
         &mut stage,
-        Some(&first),
+        Some(&start),
     )?;
     let mut reply = brief_of(&s, &whole);
     reply["parent"] = json!(from);

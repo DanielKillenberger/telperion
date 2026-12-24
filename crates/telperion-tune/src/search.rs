@@ -12,7 +12,7 @@ use crate::args::Args;
 use crate::explore::{each, head, range, reach};
 use crate::iterate::{self, device, references, save};
 use crate::measure::{self, species_search};
-use crate::pick::{astray, habit, lost};
+use crate::pick::{astray, first, habit, lost};
 use crate::pictures::{self, Look, Looks};
 use crate::reply::{refuse, Done, Refusal, Stop};
 use crate::rows::{self, Change};
@@ -49,7 +49,7 @@ fn row(text: &str, today: &Family) -> Result<Moved, Stop> {
         let why = format!("{path} holds no value here; patch it to one first");
         return Err(Refusal::new("unset", why).at(path).into());
     };
-    let [low, high] = reach(entry, kind, stated)?;
+    let [mut low, mut high] = reach(entry, kind, stated)?;
     if !limits.admits(low) || !limits.admits(high) {
         let why = format!("{low} to {high} leaves the bounds of {path}");
         return Err(Refusal::new("out-of-bounds", why)
@@ -57,20 +57,29 @@ fn row(text: &str, today: &Family) -> Result<Moved, Stop> {
             .admits(rows::bounds(limits))
             .into());
     }
+    let whole = kind.whole() || kind == telperion_core::catalogue::Kind::Switch;
+    if whole {
+        (low, high) = (low.ceil(), high.floor());
+        if low >= high {
+            let why = format!("{path} counts, and its range holds fewer than two whole values");
+            return Err(Refusal::new("out-of-bounds", why).at(path).into());
+        }
+    }
     let span = Span {
         low,
         high,
-        whole: kind.whole() || kind == telperion_core::catalogue::Kind::Switch,
+        whole,
         today: at,
     };
     Ok(Moved { entry, kind, span })
 }
 
-/// The rows a point moves from today, as changes to lay.
-fn changes(rows: &[Moved], at: &[f64]) -> Vec<Change> {
-    (rows.iter().zip(at))
-        .filter(|(row, value)| row.span.today != **value)
-        .map(|(row, value)| Change {
+/// The rows a point moves from today, as changes to lay; the row a try moves
+/// `alone` is named even where it keeps today's value.
+fn changes(rows: &[Moved], at: &[f64], alone: Option<usize>) -> Vec<Change> {
+    (rows.iter().zip(at).enumerate())
+        .filter(|(i, (row, value))| row.span.today != **value || alone == Some(*i))
+        .map(|(_, (row, value))| Change {
             path: row.entry.path().to_string(),
             kind: row.kind,
             value: Some(*value),
@@ -177,7 +186,7 @@ pub fn search(root: &Path, args: &Args) -> Done {
         ));
     }
     habit(&s)?;
-    let start = s.metrics(0)?;
+    let start = first(&s)?;
     let show = args.number("--show")?.unwrap_or(UNASKED);
     if !(1..=MOST).contains(&show) {
         return Err(Stop::Usage(format!("--show wants 1 to {MOST}")));
@@ -195,6 +204,11 @@ pub fn search(root: &Path, args: &Args) -> Done {
         })?),
         None => references(&s)?.into_iter().next(),
     };
+    let outside = |r: &&Moved| r.span.today < r.span.low || r.span.today > r.span.high;
+    if let Some(r) = rows.iter().find(outside).filter(|_| args.has("--gap")) {
+        let why = "--gap needs ranges that hold today's values, best a row's whole bounds";
+        return Err(Refusal::new("gap-range", why).at(r.entry.path()).into());
+    }
     let mut stage = device(args.has("--metrics-only"))?;
     let seed = args.number("--seed")?.unwrap_or(1);
     let plan = Search::new(rows.iter().map(|r| r.span.clone()).collect(), seed);
@@ -206,7 +220,12 @@ pub fn search(root: &Path, args: &Args) -> Done {
 
     let offered = args.value("--offer").map(|text| offer(text, count));
     let offered = offered.transpose()?;
-    let points: Vec<Vec<Change>> = (0..count).map(|i| changes(&rows, &plan.point(i))).collect();
+    let points: Vec<Vec<Change>> = (0..count)
+        .map(|i| {
+            let alone = plan.alone().get(i).map(|(row, _)| *row);
+            changes(&rows, &plan.point(i), alone)
+        })
+        .collect();
     let grown = |point: &Vec<Change>| -> Result<Value, String> {
         let point = rows::lay(&family, point).map_err(|r| r.message)?;
         let seeds = measure::seeds(&point, &s.brief.seeds)?;
@@ -227,9 +246,9 @@ pub fn search(root: &Path, args: &Args) -> Done {
     let tree = |i: usize| -> Result<Family, Stop> {
         Ok(pictures::seeded(&rows::lay(&family, &points[i])?, lead))
     };
-    let first = pictures::seeded(&family, lead);
+    let today_tree = pictures::seeded(&family, lead);
     let mut looks = match &mut stage {
-        Some(stage) => Some(Looks::new(stage, &look, &first)?),
+        Some(stage) => Some(Looks::new(stage, &look, &today_tree)?),
         None => None,
     };
     // Unless targets decide, a tree that loses none it meets today goes first.
@@ -271,7 +290,7 @@ pub fn search(root: &Path, args: &Args) -> Done {
         chosen.sort_by(|a, b| points[*a][0].total_cmp(&points[*b][0]));
     }
 
-    let k = s.next_in("search");
+    let k = s.claim_in("search")?;
     let dir = s.dir.join("search").join(k.to_string());
     let candidates: Vec<Value> = (chosen.iter().enumerate())
         .map(|(at, &i)| {
@@ -294,7 +313,7 @@ pub fn search(root: &Path, args: &Args) -> Done {
         "candidates": candidates,
     });
     if let Some(stage) = &mut stage {
-        let mut trees = vec![("today".to_string(), first)];
+        let mut trees = vec![("today".to_string(), today_tree)];
         for (at, &i) in chosen.iter().enumerate() {
             trees.push(((at + 1).to_string(), tree(i)?));
         }

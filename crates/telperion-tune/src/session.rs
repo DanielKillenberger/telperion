@@ -111,16 +111,24 @@ impl Session {
             .expect("a free number")
     }
 
-    /// Takes the next iteration's number for one command alone by making
-    /// its directory: a number another command took meanwhile is passed
-    /// over, so two patches at once keep two iterations.
+    /// Takes the next iteration's number for one command alone.
     pub fn claim(&self) -> Result<u64, Stop> {
+        self.claim_in("iter")
+    }
+
+    /// Takes the next number of the folder `kind` for one command alone by
+    /// making its directory: a number another command took meanwhile is
+    /// passed over, so two patches at once keep two iterations.
+    pub fn claim_in(&self, kind: &str) -> Result<u64, Stop> {
+        let folder = self.dir.join(kind);
+        std::fs::create_dir_all(&folder).map_err(|error| io(&folder, error))?;
         loop {
-            let n = self.next();
-            match std::fs::create_dir(self.iter(n)) {
+            let n = self.next_in(kind);
+            let dir = folder.join(n.to_string());
+            match std::fs::create_dir(&dir) {
                 Ok(()) => return Ok(n),
                 Err(taken) if taken.kind() == ErrorKind::AlreadyExists => {}
-                Err(error) => return Err(io(&self.iter(n), error)),
+                Err(error) => return Err(io(&dir, error)),
             }
         }
     }
