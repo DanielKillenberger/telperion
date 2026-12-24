@@ -94,7 +94,8 @@ def main(step, run):
     if step == "facts":
         for t in trees:
             if not os.path.exists(f"{run}/packs/{t['item']}/checked.json"):
-                print(f"{t['item']} {t['scientific']} ({t['common']})")
+                age = f", sold at {bundle.date(t)[0]:g} years" if t.get("families") else ""
+                print(f"{t['item']} {t['scientific']} ({t['common']}){age}")
         return
     for t in trees:
         if lacking(run, t):

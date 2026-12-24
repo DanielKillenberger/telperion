@@ -15,7 +15,7 @@ Says whether a drawn tree is good enough to be published under a species' name, 
 
 A run is one folder, best under an ignored `raw/`. Its `trees.json` lists the trees: `[{"item", "scientific", "common", "families": [one or three wire families], "seeds": [three]}]`.
 
-1. **Facts.** `python3 -I scripts/tree-check/check.py facts <run>` lists the trees without a pack. A session builds each by `facts.md`: photographs and facts, every quote checked word for word by `refs.py`.
+1. **Facts.** `python3 -I scripts/tree-check/check.py facts <run>` lists the trees without a pack. A session builds each by `facts.md`: facts and four photographs, every quote checked word for word by `refs.py`, and every photograph with a size or age its source supports, or "size unknown". The pack's `stage` and `known_by` go into `pairs.json` as they are.
 2. **Pictures.** Build once: `telperion-heavy 8 --threads 4 -- cargo build --profile ci --examples`. `draw.py <run>` measures and draws, and queues itself. `telperion-heavy 6 --card -- node scripts/tree-check/card.mjs <run>` draws the library card. Write `drawn/<item>/pairs.json`, ours beside the real plant at the same stage: for `whole`, `leaves` and `trunk` each `ours`, `ours_stage`, `real`, `stage`, `known_by` and, if wanted, `crop`. Paths start at the run folder.
 3. **First judge.** `check.py first <run>` writes one prompt a batch. Start one session for each with "Read the file and do what it says" and store its last message under the name printed.
 4. **Second judge.** `check.py second <run>` does the same for the trees the first judge or the numbers refuse. Use a model of another family and do not tell it why it is asked.
@@ -63,6 +63,7 @@ Measured on 23 Dec 2026 (`.flow/evidence/the-tree-check-knows-an-engine-gap-and-
 | Per species | Time | New tokens | Cached |
 |---|---|---|---|
 | Facts, once | 53 s | 26,000 | 0.8 M |
+| Facts with photographs of known size, once (24 Dec, 3 species) | 4 min | 79,000 | 2.0 M |
 | Measuring and drawing | 11 to 18 s, up to 106 s when the card is shared | none | none |
 | First judge | 6 s | 9,000 | 0.06 M |
 | Second judge, if asked | 7 s | 9,000, or 13,000 with photographs | 0.02 M |
@@ -74,6 +75,8 @@ Measured on 23 Dec 2026 (`.flow/evidence/the-tree-check-knows-an-engine-gap-and-
 | and half of them repaired once and checked again | about 29 h | 35 M |
 | and all of them repaired once and checked again | about 57 h | 60 M |
 
+The table was made before the photographs. They add about 10 M new tokens, and about four hours however many helpers run, because we ask Commons once in five seconds. That is an estimate from three species.
+
 The hours are for one maker at a time with the card free. Four makers side by side would take about a quarter of the repair time, which nobody has tried. Proving an engine gap adds about 5 minutes of growing and drawing for each gap, not for each species.
 
 So checking is cheap, and repair is over nine tenths of the time. How many species need it is not known before the owner has judged the pilot species.
@@ -81,7 +84,7 @@ So checking is cheap, and repair is over nine tenths of the time. How many speci
 ### What still stands in the way
 
 - The loop has never run from start to end. Each step has run on its own, the judges on an earlier form of the prompt.
-- Photographs of the same stage are searched by hand, which is a large part of a repair. A size or age for every photograph in the facts pack would move that to the helper.
+- The helper finds photographs of known size, but not yet of the right stage: in the trial they were record trees of 58 m and 400 years, where the list also held a plantation of 26 years. The brief now asks for the plant nearest the age sold, which nobody has tried. No trunk had a known size (`.flow/evidence/every-photograph-has-a-size-and-a-session-starts-from-a-family/TRIAL.md`).
 
 ## What it cannot say yet
 

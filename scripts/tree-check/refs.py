@@ -166,13 +166,14 @@ def naturalist(name):
 def likely(found):
     """Captions that may give a size first, then those with a person, four photographs an
     author at most: one survey's series would fill the list."""
+
     def rank(p):
         return 0 if SIZED.search(p["text"]) else 1 if PEOPLE.search(p["text"]) else 2
 
     kept, by = [], {}
     for p in sorted(found, key=rank):
         by[p["author"]] = by.get(p["author"], 0) + 1
-        if by[p["author"]] <= 4:
+        if by[p["author"]] <= 4 or not p["author"]:
             kept.append(p)
     return kept
 
@@ -193,7 +194,7 @@ def photos(d, name, extra=""):
     new = {p["title"]: p for p in found if p["title"] not in held and not bad.search(p["title"])}
     keep += likely(new.values())[:48]
     if not extra:
-        keep += naturalist(name)[:12]
+        keep += [p for p in naturalist(name)[:12] if p["title"] not in held]
 
     def small(n):
         path = f"{d}/t/{n:02d}.jpg"
