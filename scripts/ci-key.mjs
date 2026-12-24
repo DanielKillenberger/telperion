@@ -34,7 +34,7 @@ const FLOWER_AREA = 'plugins/unreal/Telperion/Source/TelperionRuntime/Private/Te
 const CORE_TESTS = [
   'tests/migration',
   '.flow/evidence/fn9/profiles.json', '.flow/evidence/fn34/profiles.json',
-  '.flow/evidence/fn19/protocol.json',
+  '.flow/evidence/fn19/protocol.json', '.flow/evidence/fn19/references.json',
   // parameter_reference.rs holds both renderings of the catalogue.
   'docs/parameters.md', 'src/browser/parameters.generated.ts',
   // generation_limit_guard.rs holds both crates' sources to the inventory.

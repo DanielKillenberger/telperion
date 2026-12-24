@@ -56,8 +56,10 @@ describe('suite keys', () => {
   // the node suite's tests import the generated module.
   it.each([
     ['rust-core', reference],
-    // generation_limit_guard.rs and environment/tests/scenarios.rs.
+    // generation_limit_guard.rs.
     ['rust-core', ['docs/generation-limits-inventory.json', 'crates/telperion-wasm/src/lib.rs']],
+    // The geometry benchmark's controls, a Python script a core test runs.
+    ['rust-core', ['.flow/evidence/fn19/references.json']],
     ['rust-render', ['apps/studio/scenarios.json']],
     ['rust-wasm', ['packages/three/light.generated.ts', 'packages/three/marks-wgsl.generated.ts']],
     ['node', ['src/browser/parameters.generated.ts']],
