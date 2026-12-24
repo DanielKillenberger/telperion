@@ -71,6 +71,8 @@ namespace
 
     // A floret's opening: 0 outside its own span of the bloom. A rachis (-1)
     // stands through the whole bloom; -2 is a flower with no draw of its own.
+    // So does the stalk of a flower in a forked cluster (StalkSeat.x above 0),
+    // since it may bear a flower that opens before its own.
     const TCHAR* FlowerOpenHlsl = TEXT(
         "float fScale = 1.0;\n"
         "if (SeasonFlowerParams.z > 1e-5 && AxisSeed >= -1.5) {\n"
@@ -83,14 +85,14 @@ namespace
         "        float x = frac(SeasonFlowerParams.x - SeasonFlowerParams.y - offset + 2.0) / life;\n"
         "        fScale = (x >= 1.0) ? 0.0 : min(smoothstep(0.0, 0.25, x), smoothstep(0.0, 0.25, 1.0 - x));\n"
         "    }\n"
-        "}\n");
+        "}\n"
+        "bool stalkStands = fScale > 0.001 || (StalkSeat.x > 0.0 &&\n"
+        "    frac(SeasonFlowerParams.x - SeasonFlowerParams.y + 2.0) < SeasonFlowerParams.z);\n");
 
     // An inflorescence moves with the wood at its seat (LeafPivot). A floret
     // opens about its own base; a stalk vertex, folded on that base in the mesh,
     // grows out by the maths TelperionStalk.ush shares with stalk.wgsl. `anchor`
     // is how far from the seat a point stands that no blade reach accounts for.
-    // A forked cluster's stalks (StalkSeat.x above 0) stand through the whole
-    // bloom, since each may bear a flower that opens before its own.
     const TCHAR* FlowerPoseHlsl = TEXT(
         "float3x3 worldToLocal = DFToFloat3x3(GetWorldToLocalDF(Parameters));\n"
         "float3x3 instToLocal = mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), worldToLocal);\n"
@@ -98,8 +100,7 @@ namespace
         "if (LeafUV0.x > -0.5) {\n"
         "    anchor = bladeOff - fromBase;\n"
         "    bladeOff = anchor + fromBase * fScale;\n"
-        "} else if (fScale > 0.001 || (StalkSeat.x > 0.0 &&\n"
-        "    frac(SeasonFlowerParams.x - SeasonFlowerParams.y + 2.0) < SeasonFlowerParams.z)) {\n"
+        "} else if (stalkStands) {\n"
         "    FTelperionStalk stalk = TelperionStalkVertex(LeafUV0, TelperionStalkFromUE(LocalPos - fromBase) * 0.01,\n"
         "        normalize(TelperionStalkFromUE(-instToLocal[1])), normalize(TelperionStalkFromUE(instToLocal[2])),\n"
         "        normalize(TelperionStalkFromUE(instToLocal[0])), StalkSeat.x, StalkShare, FlowerStalkParams,\n"
@@ -1319,7 +1320,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "if (IsFlowerOrgan > 0.5) {\n"))
         + FlowerOpenHlsl
         + FString(TEXT(
-        "    return fScale > 0.001 ? 1.0 : 0.0;\n"
+        "    return (UV0.x > -0.5 ? fScale > 0.001 : stalkStands) ? 1.0 : 0.0;\n"
         "}\n"))
         + LeafShedHlsl
         + FString(TEXT(
@@ -1358,6 +1359,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(LeafMaskExpr, TEXT("SeasonFlowerParams"), SeasonFlowerParams, 5);
     AddCustomIn(LeafMaskExpr, TEXT("AxisSeed"), CustomWithered, 0);
     AddCustomIn(LeafMaskExpr, TEXT("Sky"), CustomSkyVis, 0);
+    AddCustomIn(LeafMaskExpr, TEXT("StalkSeat"), GrowthDelta, 0);
 
     // Single-pass vertex-stage blade pose + limb WPO: WpoExpr computes WPO (output 0),
     // OutExpandedMeshLocalPos (output 1), and OutPosedNormalWS (output 2) once per BasePass vertex.

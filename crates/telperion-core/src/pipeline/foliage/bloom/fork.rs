@@ -8,8 +8,8 @@
 //! `spread`, leans towards the bearer's flower, so that a group draws
 //! together, and is as long as the way from there to its own flower. A
 //! bud takes only a bearer from which it still heads outwards, no farther off
-//! its own way from the axis than that angle; else it stays on the axis. Who
-//! bears whom is settled as if every bud forked, and the row then slides each
+//! its own way from the axis than that angle, on a stalk shorter than the rest
+//! of the bearer; else it stays on the axis. Who bears whom is settled as if every bud forked, and the row then slides each
 //! joint out from the axis along the stalks, so nothing jumps.
 use super::{fruit, or, presence, Axis, BloomParams, Vec3};
 use crate::math::Transcendental;
@@ -109,7 +109,7 @@ fn bearers(stalks: &[Stalk], order: &[usize], angle: f64) -> Vec<Option<(usize, 
     for (rank, &j) in order.iter().enumerate() {
         let (tip, outwards) = (stalks[j].tip(), stalks[j].toward);
         let mut nearest = f64::INFINITY;
-        let mut base = Vec3::ZERO;
+        let (mut base, mut end) = (Vec3::ZERO, tip);
         for &k in &order[..rank] {
             let bearer = whole[k];
             let apart = (stalks[k].tip() - tip).length_squared();
@@ -127,11 +127,15 @@ fn bearers(stalks: &[Stalk], order: &[usize], angle: f64) -> Vec<Option<(usize, 
             if or(tip - joint, outwards).dot(outwards) < cos {
                 continue;
             }
-            (nearest, base) = (apart, joint);
-            bearers[j] = Some((k, bearer.long - along));
+            let (rest, leant) = (bearer.long - along, tip.lerp(bearer.tip(), LEAN));
+            if (leant - joint).length() >= rest {
+                continue;
+            }
+            (nearest, base, end) = (apart, joint, leant);
+            bearers[j] = Some((k, rest));
         }
         if bearers[j].is_some() {
-            whole[j].stand(base, tip);
+            whole[j].stand(base, end);
         }
     }
     bearers

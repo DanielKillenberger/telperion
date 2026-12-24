@@ -1,6 +1,6 @@
 # Result: a flower stalk forks into smaller stalks
 
-`/bloom/stalkBranching` (share, 0 to 1, 0 by default) lets the side buds of a flower cluster grow from each other's stalks. A bud weaker than the row leaves the axis for the stalk of its nearest stronger neighbour, where its own stalk still heads outwards; otherwise it takes the next neighbour or stays on the axis. The flowers of one stalk draw together. The number of flowers does not change.
+`/bloom/stalkBranching` (share, 0 to 1, 0 by default) lets the side buds of a flower cluster grow from each other's stalks. A bud weaker than the row leaves the axis for the stalk of its nearest stronger neighbour, where its own stalk still heads outwards and is shorter than the rest of the bearer; otherwise it takes the next neighbour or stays on the axis. The flowers of one stalk draw together. The number of flowers does not change.
 
 ## R1, R2: forks by degree
 
@@ -9,13 +9,13 @@
 | branching | flowers | on the axis | forks |
 | --- | --- | --- | --- |
 | 0 | 3,600 | 3,600 | 0 |
-| 0.1 | 3,600 | 3,214 | 386 |
-| 0.25 | 3,600 | 2,601 | 999 |
-| 0.5 | 3,600 | 1,657 | 1,943 |
-| 0.75 | 3,600 | 702 | 2,898 |
-| 1 | 3,600 | 374 | 3,226 |
+| 0.1 | 3,600 | 3,244 | 356 |
+| 0.25 | 3,600 | 2,690 | 910 |
+| 0.5 | 3,600 | 1,826 | 1,774 |
+| 0.75 | 3,600 | 1,043 | 2,557 |
+| 1 | 3,600 | 802 | 2,798 |
 
-No stalk's foot is farther than 0.2 mm from what bears it, and none turns more than 38° from its way outwards. No library species sets the row.
+No stalk's foot is farther than 0.2 mm from what bears it, and none turns more than 17° from its way outwards. With 250 flowers a cluster, 27 stalks leave the axis at 0.85 and 21 at 1, on average. No library species sets the row.
 
 ## R3: pictures
 

@@ -30,7 +30,7 @@ Found by the tree check on 23 Dec 2026 while it was being built. Parameters cann
 - The fault was named by the session that built the check, not by an independent judge. Evidence and picture: `.flow/evidence/the-tree-check-knows-an-engine-gap-and-writes-its-spec/`.
 - Seven rows were tried at four values each: `florets`, `rachis`, `pedicel`, `pedicelVariation`, `spread`, `spreadVariation`, `droop`. Each moves the flowers; none gives a side stalk stalks of its own.
 - 1.0 does not wait for this; species that need it wait or are replaced (host, 24 Dec 2026).
-- A bud takes a bearer only where its own stalk then keeps heading outwards; otherwise the next neighbour, or it stays on the axis, so a few stalks stay there at 1 too (host, 24 Dec 2026).
+- A bud takes a bearer only where its own stalk then keeps heading outwards and is shorter than the rest of the bearer; otherwise the next neighbour, or it stays on the axis, so a few stalks stay there at 1 too (host, 24 Dec 2026).
 - The smaller stalks leave at half of `/bloom/spread`, without a row of their own (host, 24 Dec 2026).
 - The flowers of one stalk draw together, by a fixed share fitted beside a rowan. With every flower kept in its place the forks stood right but the head still read as one ball from the front.
 - Thickness was left out (host, 24 Dec 2026).

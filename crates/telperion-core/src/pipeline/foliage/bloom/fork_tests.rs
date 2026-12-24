@@ -34,6 +34,8 @@ struct Read {
     gap: f64,
     /// The least any smaller stalk's way agrees with its way from the seat.
     outwards: f64,
+    /// The most any smaller stalk is longer than the rest of its bearer.
+    longer: f64,
 }
 
 /// Every cluster of one row, its stalks matched to what bears them. The axis
@@ -45,6 +47,7 @@ fn read(p: &BloomParams) -> Read {
         joints: 0,
         gap: 0.,
         outwards: 1.,
+        longer: f64::NEG_INFINITY,
     };
     for cluster in umbels(p) {
         let rachis = cluster.iter().find(|(m, _)| m.1);
@@ -64,9 +67,19 @@ fn read(p: &BloomParams) -> Read {
             let off = off.map(|(_, (a, b))| {
                 let line = *b - *a;
                 let t = (*foot - *a).dot(line) / line.length_squared();
-                (*a + line * t.clamp(0., 1.) - *foot).length()
+                let at = *a + line * t.clamp(0., 1.);
+                ((at - *foot).length(), (*b - at).length())
             });
-            all.gap = all.gap.max(off.fold(f64::INFINITY, f64::min));
+            // Of stalks that touch at one joint, the bearer is the one on which
+            // most is left.
+            let touching = |a: (f64, f64), b: (f64, f64)| match (a.0 - b.0).abs() < 2e-6 {
+                true => (a.0.min(b.0), a.1.max(b.1)),
+                false if a.0 < b.0 => a,
+                false => b,
+            };
+            let (gap, rest) = off.fold((f64::INFINITY, 0.), touching);
+            all.gap = all.gap.max(gap);
+            all.longer = all.longer.max((*tip - *foot).length() - rest);
             let way = or(*tip - *foot, Vec3::Y);
             all.outwards = all.outwards.min(way.dot(or(*tip - seat, Vec3::Y)));
         }
@@ -97,6 +110,12 @@ fn stalks_fork_by_degree_and_every_joint_holds() {
             assert!(r.outwards > 0.6, "a stalk runs across the cluster");
         }
         before = r.joints;
+        // Where all fork, to a step of the length a flower's state keeps.
+        assert!(
+            branching < 1. || r.longer < p.pedicel / 255.,
+            "{}",
+            r.longer
+        );
     }
     assert!(before > 45 * 60, "{before} joints on sixty clusters at 1");
 }
@@ -213,6 +232,28 @@ fn a_bearer_keeps_its_stalk_before_its_own_flower_opens() {
         shut > 60,
         "{shut} stalks bear others before their own flower"
     );
+}
+
+#[test]
+fn stalks_too_short_to_draw_yet_fork_too() {
+    // Emerged by one step of 255, where the shorter stalks round to nothing.
+    let p = BloomParams {
+        axillary_share: 1. - 1. / 255.,
+        pedicel_variation: 0.9,
+        opens: 0.,
+        display_phase: 0.5,
+        ..rowan(60., 1.)
+    };
+    let mut shoot = crate::tree::Node::root();
+    shoot.position = Vec3::new(0., 3., 0.);
+    let tree = Tree {
+        nodes: vec![shoot],
+        blooms: vec![Bloom { node: 0, share: 1. }],
+        ..Tree::default()
+    };
+    let (stalks, state) = matrices(&tree, &p, None, None, &[]).unwrap();
+    assert!(state.iter().any(|s| s[3] == 0));
+    assert!(stalks.iter().flat_map(|m| m.0).all(f32::is_finite));
 }
 
 #[test]

@@ -846,7 +846,9 @@ fn inflorescence_opts(
                     base,
                     toward,
                     long: p.pedicel * share,
-                    lever: 1. / share,
+                    // A stalk too short yet for its state's steps turns under
+                    // nothing of its own.
+                    lever: if share > 0. { 1. / share } else { 0. },
                     vigour: unit(floret, FLORET_VIGOUR),
                     load: fruit.load,
                     on: None,
