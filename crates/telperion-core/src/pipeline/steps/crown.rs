@@ -5,41 +5,16 @@
 use super::{
     boxes::{boxes, extent},
     cover::Cover,
+    parts::{skin, Mesh},
     solid::Solid,
     spread::Spread,
     StepFoliage,
 };
 use crate::{
-    foliage::{transform_point, Element, Instances, Level},
-    math::Vec3,
+    foliage::{transform_point, Element, Instances},
+    math::{Transcendental, Vec3},
 };
 use std::ops::Range;
-
-/// One level of an element with only the vertices it draws.
-struct Mesh {
-    /// Which of the element's vertices each one is.
-    sources: Vec<u32>,
-    indices: Vec<u32>,
-}
-
-impl Mesh {
-    fn of(element: &Element, level: &Level) -> Self {
-        let drawn = level.indices.start as usize..level.indices.end as usize;
-        let drawn = &element.level_indices[drawn];
-        let mut own = vec![u32::MAX; element.positions.len()];
-        let mut sources = Vec::new();
-        let mut indices = Vec::new();
-        for &v in drawn {
-            let at = &mut own[v as usize];
-            if *at == u32::MAX {
-                *at = sources.len() as u32;
-                sources.push(v);
-            }
-            indices.push(*at);
-        }
-        Self { sources, indices }
-    }
-}
 
 /// Every leaf of a tree, or every flower.
 pub(super) struct Crown<'a> {
@@ -48,8 +23,9 @@ pub(super) struct Crown<'a> {
     matrices: Vec<[f32; 16]>,
     /// The placements that draw the element: a rachis bears no flower.
     drawn: Vec<u32>,
-    /// The element at its coarsest.
-    mesh: Mesh,
+    /// The element at its coarsest, petals first and, where it bears fruit,
+    /// skin first.
+    meshes: Vec<Mesh>,
     /// A ball round the element: its middle and radius.
     ball: (Vec3, f64),
     /// Where each one's coarsest mesh lies, weighted by its area.
@@ -102,6 +78,8 @@ struct Fit {
     own: [Vec3; 3],
     to: [Vec3; 3],
     by: [f64; 3],
+    /// What its leaves cover, each alone, over what it covers.
+    layers: f64,
 }
 
 impl Fit {
@@ -134,22 +112,26 @@ impl<'a> Crown<'a> {
             return None;
         }
         let matrices: Vec<_> = instances.matrices().collect();
+        let fruit = element.level_indices.iter().any(|&v| skin(element, v));
+        let orders = if fruit { &[false, true][..] } else { &[false] };
+        let mesh = |&ripe: &bool| Mesh::of(element, coarsest, ripe);
         let mut crown = Self {
             element,
             instances,
             matrices,
             drawn,
-            mesh: Mesh::of(element, coarsest),
+            meshes: orders.iter().map(mesh).collect(),
             ball: (low.lerp(high, 0.5), reach),
             spreads: Vec::new(),
         };
-        let grown = Spread::of(&crown.piece([255, 255]));
+        let all = crown.meshes[0].len();
+        let grown = Spread::of(&crown.piece([255, 255], all));
         crown.spreads = (0..crown.matrices.len())
             .map(|i| {
                 let m = &crown.matrices[i];
                 let own = match crown.instances.development.is_empty() {
                     true => grown,
-                    false => Spread::of(&crown.piece(crown.stage(i))),
+                    false => Spread::of(&crown.piece(crown.stage(i), all)),
                 };
                 let scale = instances.reference.scale(instances.leaves[i]);
                 let mut spread = own.carried(m);
@@ -177,14 +159,21 @@ impl<'a> Crown<'a> {
 
     fn grown(&self, vertex: u32, stage: [u8; 2]) -> Vec3 {
         let (v, e) = (vertex as usize, self.element);
-        let skin = stage[0] != stage[1] && e.coords[2 * v] == 2.0;
+        let skin = stage[0] != stage[1] && skin(e, vertex);
         e.positions[v] * (f64::from(stage[usize::from(skin)]) / 255.0)
     }
 
-    /// The coarsest mesh's vertices at a stage of growth.
-    fn piece(&self, stage: [u8; 2]) -> Vec<Vec3> {
+    /// The coarsest mesh, led by what has grown the larger at `stage`: petals
+    /// or skin. One yet to grow, or fallen, would leave a piece with nothing.
+    fn mesh(&self, stage: [u8; 2]) -> &Mesh {
+        let leads = |ripe: &&Mesh| ripe.share(stage, 1) > self.meshes[0].share(stage, 1);
+        self.meshes.get(1).filter(leads).unwrap_or(&self.meshes[0])
+    }
+
+    /// The vertices of the coarsest mesh's first `parts` at a stage of growth.
+    fn piece(&self, stage: [u8; 2], parts: usize) -> Vec<Vec3> {
         let of = |&v: &u32| self.grown(v, stage);
-        self.mesh.sources.iter().map(of).collect()
+        self.mesh(stage).first(parts).0.iter().map(of).collect()
     }
 
     /// Covers what all of them cover, each drawn in full.
@@ -218,10 +207,15 @@ impl<'a> Crown<'a> {
         }
     }
 
-    /// Its groups at most `size` metres across.
+    /// Its groups at most `size` metres across, or wider where they are `deep`.
     pub(super) fn pieces(&self, size: f64) -> Pieces {
         let at: Vec<Vec3> = self.middles().collect();
-        let (mut order, groups) = boxes(&at, size);
+        let sky = &self.instances.sky_visibility;
+        let sky = |k: u32| {
+            let i = self.drawn[k as usize] as usize;
+            f64::from(sky.get(i).copied().unwrap_or(255)) / 255.0
+        };
+        let (mut order, groups) = boxes(&at, sky, size);
         for i in &mut order {
             *i = self.drawn[*i as usize];
         }
@@ -241,8 +235,8 @@ impl<'a> Crown<'a> {
 
     /// The piece that stands for `group`: as long as the group from end to
     /// end, so a tip keeps its height, and `wide` times as wide as the leaves
-    /// of it cover, at most as the group is.
-    fn fit(&self, group: &[u32], own: &Own, wide: f64) -> Fit {
+    /// of it cover, at most as the group is. It has `share` of a leaf's area.
+    fn fit(&self, group: &[u32], own: &Own, share: f64, wide: f64) -> Fit {
         let (axes, reach) = (own.axes, own.reach);
         let mut whole = Spread::default();
         let (mut along, mut facing) = (Vec3::ZERO, Vec3::ZERO);
@@ -285,59 +279,93 @@ impl<'a> Crown<'a> {
             own: axes,
             to,
             by: [long, wide * by(1), wide * by(2).min(by(1))],
+            layers: whole.amount / (share * long * wide * by(1)).max(1e-12),
         }
     }
 
-    /// Calls `each` with every piece's group, its points and its fit.
-    fn fitted(&self, pieces: &Pieces, wide: f64, mut each: impl FnMut(&[u32], &[Vec3], &Fit)) {
-        let grown = Own::of(self.piece([255, 255]));
+    /// Calls `each` with every piece's group, its mesh, its points and its fit.
+    fn fitted(
+        &self,
+        pieces: &Pieces,
+        wide: f64,
+        mut each: impl FnMut(&[u32], (&[u32], &[u32]), &[Vec3], &Fit),
+    ) {
+        let whole = |parts| Own::of(self.piece([255, 255], parts));
+        let grown: Vec<Own> = (1..=self.meshes[0].len()).map(whole).collect();
         for group in &pieces.groups {
             let group = &pieces.order[group.clone()];
-            if self.instances.development.is_empty() {
-                each(group, &grown.points, &self.fit(group, &grown, wide));
+            let stage = self.stage(self.largest(group) as usize);
+            let mesh = self.mesh(stage);
+            let parts = mesh.parts(group.len()).max(1);
+            let developed;
+            let own = if self.instances.development.is_empty() {
+                &grown[parts - 1]
             } else {
-                let largest = self.largest(group) as usize;
-                let own = Own::of(self.piece(self.stage(largest)));
-                each(group, &own.points, &self.fit(group, &own, wide));
-            }
+                developed = Own::of(self.piece(stage, parts));
+                &developed
+            };
+            let fit = self.fit(group, own, mesh.share(stage, parts), wide);
+            each(group, mesh.first(parts), &own.points, &fit);
         }
     }
 
     pub(super) fn cover_pieces(&self, pieces: &Pieces, wide: f64, cover: &mut Cover) {
         let mut points = Vec::new();
-        self.fitted(pieces, wide, |_, own, fit| {
+        self.fitted(pieces, wide, |_, (_, indices), own, fit| {
             points.clear();
             points.extend(own.iter().map(|&p| fit.point(p)));
-            cover.triangles(&points, &self.mesh.indices);
+            cover.triangles(&points, indices);
         });
     }
 
     /// Writes the pieces after what `out` holds.
     pub(super) fn write(&self, pieces: &Pieces, wide: f64, out: &mut StepFoliage) {
-        let mesh = &self.mesh;
         let sky = &self.instances.sky_visibility;
-        self.fitted(pieces, wide, |group, own, fit| {
+        self.fitted(pieces, wide, |group, (sources, indices), own, fit| {
             let first = out.placements.len() as u32;
             let largest = self.largest(group);
             let seen: u32 = group
                 .iter()
                 .map(|&i| u32::from(sky.get(i as usize).copied().unwrap_or(255)))
                 .sum();
-            for (p, n) in own.iter().zip(normals(own, &mesh.indices)) {
+            let lit = if group.len() > 1 {
+                lit(fit.layers)
+            } else {
+                1.0
+            };
+            for (p, n) in own.iter().zip(normals(own, indices)) {
                 super::push(&mut out.positions, fit.point(*p));
-                super::push_normal(&mut out.normals, fit.normal(n));
+                super::push_normal(&mut out.normals, fit.normal(n), lit);
             }
-            for &v in &mesh.sources {
+            for &v in sources {
                 let at = 2 * v as usize;
                 let coords = self.element.coords.get(at..at + 2);
                 out.coords.extend(coords.unwrap_or(&[0.0; 2]));
             }
-            out.placements.extend(mesh.sources.iter().map(|_| largest));
+            out.placements.extend(sources.iter().map(|_| largest));
             let seen = (f64::from(seen) / group.len() as f64).round() as u8;
-            out.sky_visibility.extend(mesh.sources.iter().map(|_| seen));
-            out.indices.extend(mesh.indices.iter().map(|i| first + i));
+            out.sky_visibility.extend(sources.iter().map(|_| seen));
+            out.indices.extend(indices.iter().map(|i| first + i));
         });
     }
+}
+
+/// Of the leaves an eye sees of a group, the share the sun behind it still
+/// reaches. Leaves strewn over a place cover `1 - e^-d` of it where they are
+/// `d` thick, and so stand `d / (1 - e^-d)` deep on what they cover. An eye
+/// and a sun on opposite sides both reach a leaf through all the others,
+/// `d e^-d` of them, which is `layers - d` of what is seen.
+fn lit(layers: f64) -> f64 {
+    if layers <= 1.0 {
+        return 1.0;
+    }
+    // Newton's steps down to the only depth above none.
+    let mut d = layers;
+    for _ in 0..12 {
+        let past = (-d).exp_fixed();
+        d -= (d - layers * (1.0 - past)) / (1.0 - layers * past).max(1e-9);
+    }
+    (layers - d).clamp(0.0, 1.0)
 }
 
 /// Smooth normals, each triangle counting by its area.
@@ -349,4 +377,19 @@ fn normals(points: &[Vec3], indices: &[u32]) -> Vec<Vec3> {
         t.iter().for_each(|&i| out[i as usize] += face);
     }
     out.into_iter().map(Vec3::normalized).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_deeper_group_lets_less_sun_through() {
+        for depth in [0.01, 0.5, 1.5, 4.0f64] {
+            let past = (-depth).exp_fixed();
+            let layers = depth / (1.0 - past);
+            assert!((lit(layers) - layers * past).abs() < 1e-6, "{depth} deep");
+        }
+        assert_eq!([lit(0.4), lit(1.0)], [1.0, 1.0]);
+    }
 }

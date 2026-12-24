@@ -37,6 +37,8 @@ Measured from `~/.local/state/telperion-heavy/log.jsonl` on 24 Dec 2026, 12:09:
 - **R6:** `--detach` starts the job as a unit of the user's service manager with a log file, prints the unit, and returns. `status` lists it. It outlives the shell and the session. A command waits for it and gives its exit code. `gate.py`'s documented detached start uses it.
 - **R7:** `cancel` ends one waiting or running job by its number in `status`, and no other.
 - **R8:** `docs/heavy-queue.md`, `docs/gpu-tests.md` and the queue lines in `AGENTS.md` say which kind of job uses which form, in a few lines each.
+- **R9:** `gate.py` takes a lock per checkout and half. A second run of the same half stops at once with one line that names the first: pid, unit, start time. It neither waits nor takes over.
+- **R10:** A green receipt of the gate counts for every checkout on this machine. The key holds everything two checkouts can differ in, or the suite stays local. The receipt names the checkout, commit and time it came from, and the gate prints that when it skips. `--full` ignores receipts, and a failure is never kept. A second checkout at the same commit skips what the first has proven; one with a changed crate file does not.
 
 ## Boundaries
 
@@ -57,6 +59,14 @@ Measured from `~/.local/state/telperion-heavy/log.jsonl` on 24 Dec 2026, 12:09:
 - R4, the time budget (builder, 24 Dec 2026): it counts the processor seconds of the parts, not the clock. A part used the same alone and beside a second run, to within 2 s of 40.
 - R4, tests of time (review, 24 Dec 2026): two tests in `timing` check more when their frame times are undisturbed. They are a part of their own, alone on the card.
 - R4, "pass": three drawing tests fail on master, with the card alone and shared alike. #357 owns `thinning` and `prefix_lod`; `element_steps` has a fix on `needle-steps-take-the-same-light`.
+- R9 (host, 24 Dec 2026): a gate left over from a killed worker and its successor's ran the drawing half in one checkout at the same time, and both write the same JUnit file and receipts.
+- R10 (host, 24 Dec 2026): #363 changed only `scripts/tree-check`, `workers/mcp` and documents, and its checkout queued all 13 card parts, because receipts lay in each checkout.
+- R10, what the key was missing (builder, 24 Dec 2026): three inputs of `rust-core`, `docs/generation-limits-inventory.json`, `.flow/evidence/fn19/references.json` and the wasm crate's sources; one of `rust-render`, `apps/studio/scenarios.json`; six of `rust-wasm`, the generated Three.js shaders; `gate.py` itself with its limits and the nextest version; the settings that change a build and those the crates read by name; cargo's own configuration files; and for the card parts the card and its driver. All are in the key now. `node` and `package` stay local: they read `node_modules` and built Wasm, which Git ignores.
+- R10, files changed during a run (builder, 24 Dec 2026): the key reads the commit and the tests read the folder. A pass is not kept when a file a key reads changed since the start, because it now speaks for other checkouts.
+- R5, the figure to ask for (builder, 24 Dec 2026): the highest peak of the last five runs plus a quarter, in whole GB. Nothing is said before a command has five runs.
+- R6, the gate (builder, 24 Dec 2026): the detached gate is a job of 1 GB without the card, so `status` lists it; its parts queue for themselves as before.
+- R6, the scorecard rows (review, 24 Dec 2026): `scripts/gpu-row.mjs` times frames only when no other job of the queue runs. The detached gate marks itself as only waiting, as a waiting row does; else a row between two parts and the gate would wait for each other.
+- R7, the number (builder, 24 Dec 2026): it is the queue process's pid, because a line's place in `status` moves while one reads it. That the number could go to another queue process between `status` and `cancel` is accepted: this desk hands out 4,194,304 pids before one comes again.
 
 ## Open Questions
 

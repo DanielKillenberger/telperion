@@ -7,7 +7,7 @@ import { presetById } from "./src/browser/presets";
 import { alias } from "./vite.workspace";
 
 const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/grove/grove.html", "apps/gift/gift.html"];
-const probe = "apps/field-probe/field-probe.html";
+const probe = "apps/field-probe/field-probe.html", threeForest = "apps/three-forest/three-forest.html";
 
 const SPA_ROUTE = /^\/(tree(\/|$)|blend(\/|$)|two-trees(\/|$))/;
 const ASSET_EXT = /\.[a-z0-9]{1,8}$/i;
@@ -32,6 +32,7 @@ function rewriteSitePath(pathname: string, probeOnly: boolean, built: boolean): 
   if (!built && clean === "/field-probe.html") {
     return "/" + probe;
   }
+  if (!built && !probeOnly && clean === "/three-forest.html") return "/" + threeForest;
   if (!probeOnly && SPA_ROUTE.test(clean) && !ASSET_EXT.test(clean)) {
     return built ? "/index.html" : "/apps/studio/index.html";
   }
@@ -97,7 +98,7 @@ export default defineConfig(({ command, mode }) => {
     },
     resolve: { alias },
     publicDir: "apps/site-assets",
-    optimizeDeps: { entries: probeOnly ? [probe] : pages },
+    optimizeDeps: { entries: probeOnly ? [probe] : [...pages, threeForest] },
     // The probe takes four sample families as input without bundling the catalogue.
     define: {
       __FIT_CORE__: JSON.stringify(readFileSync("crates/telperion-core/Cargo.toml","utf8").match(/^version = "([^"]+)"/m)![1]),

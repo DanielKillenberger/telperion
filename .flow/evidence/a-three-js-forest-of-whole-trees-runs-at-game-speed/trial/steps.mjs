@@ -14,7 +14,7 @@ const server = await createServer({
   server: { host: "127.0.0.1", port: 0, hmr: false, ws: false, watch: null },
 });
 await server.listen();
-const browser = await chromium.launch({ headless: true, args: ["--headless=new", "--no-sandbox", "--enable-features=Vulkan", "--use-angle=vulkan", "--disable-vulkan-surface", "--ignore-gpu-blocklist"] });
+const browser = await chromium.launch({ headless: true, args: process.env.SOFT ? ["--headless=new", "--no-sandbox", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : ["--headless=new", "--no-sandbox", "--enable-features=Vulkan", "--use-angle=vulkan", "--disable-vulkan-surface", "--ignore-gpu-blocklist"] });
 const percent = v => (100 * v).toFixed(1);
 try {
   const page = await browser.newPage(), url = `http://127.0.0.1:${server.httpServer.address().port}/`;
