@@ -16,6 +16,7 @@ Look at each photograph once and write one file:
 ```
 
 - A target is a range the photograph or a named source supports, wide enough for one plant beside another. What a photograph does not show gets no target.
+- Give the habit a target too, or a search will trade it away: where the crown is widest (`crown_profile`), how many stems lead and how they lean. What today's tree has right belongs in the targets as well as what it has wrong.
 - A fault is what is still wrong, seen in the photograph beside today's tree, in one sentence. A judge's list may be handed to you; the photograph decides.
 - Photographs are PNG (`sips -Z 1000 -s format png a.jpg --out a.png`). Crop a close view to the part the fault is about.
 
@@ -61,7 +62,7 @@ The sheet is `sheet` in the reply: the photograph, today's tree as 0, then the c
 
 ## 4. Pick
 
-`tune pick NAME 3` makes candidate 3 the next version. Pick only what you have seen on a sheet, closer to the photograph than 0 on its fault and no worse on the whole tree: numbers alone never pick. Otherwise pick none; you may search once more with other rows or a narrower range. A pick starts from the version its search saw, so make it before the next search on the same tree.
+`tune pick NAME 3` makes candidate 3 the next version. Pick only what you have seen on a sheet, closer to the photograph than 0 on its fault and no worse on the whole tree, its habit first: numbers alone never pick. Otherwise pick none; you may search once more with other rows or a narrower range. A pick starts from the version its search saw, so make it before the next search on the same tree.
 
 At the end look once at `.tune/NAME/iter/N/sheet.png`: the photographs, the new version, the one before, and the new one at every seed. If a seed is broken, `tune checkout NAME N` goes back.
 
@@ -80,7 +81,7 @@ All under `/traits/form/` unless a group is written. `docs/parameters.md` has ea
 | Twigs: number, length, hang | `twigForkProb` `fineShootLenM` `twigReachM` `twigDroopLo` `twigDroopHi` |
 | Limbs from one point, tiers | `whorlStrength` `acrotonyStart` `paStepBranch` |
 | Trunk's foot | `/surface/flareRadius` `/surface/flareFalloff` `/surface/cambialFluting` `/traits/roots/buttress` `/traits/roots/exposure` |
-| Leaves hang or stand | `/canopy/upward` `/canopy/scatter` `/element/curl` |
+| Leaves hang or stand | `/element/curl` (moved it most on the teak) `/canopy/upward` `/canopy/scatter` |
 | Leaf size, number, clumps | `/canopy/spacing` `/canopy/sizeVariation` `/canopy/limbClumping` `/canopy/basalShedding` |
 | Leaf outline | `/element/width` `/element/widestAt` `/element/tipSharpness` `/element/baseFullness` `/element/lobeDepth` `/element/cup` |
 | Leaf colour | `/material/leafFrontRed` `Green` `Blue`, `/material/brightnessRangeLow` `High`, `/material/crownShade` |
