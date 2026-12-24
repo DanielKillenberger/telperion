@@ -5,7 +5,7 @@ title: A shoot's cheaper steps take the light its needles take
 
 ## Goal
 
-`element_steps` fails on master: the Scots pine's step just below its finest level is 0.090 too bright with the sun ahead, where 0.08 is allowed. It passed before #342. A shoot, leaf or flower must keep its colour when a cheaper step is drawn for it, on every tree and under every sun.
+`element_steps` fails on master: the Scots pine's step just below its finest level is 0.090 too bright with the sun ahead, where 0.08 is allowed. It passed before #342. (With #357 below this change the same step reads 0.076 and passes; the cause is the same.) A shoot, leaf or flower must keep its colour when a cheaper step is drawn for it, on every tree and under every sun.
 
 ## Acceptance Criteria
 

@@ -221,7 +221,18 @@ pub(super) fn outputs(
     } else {
         None
     };
+    let start = (request.clock)();
+    let steps = match (request.steps, &curve) {
+        (Some(asked), Some(curve)) => {
+            let placed = leaves.as_ref().map(|(l, ..)| &l.instances);
+            let crown = prepared.element.as_ref().zip(placed);
+            super::steps::build(curve, crown, organ.as_ref(), surface.ages, asked)?
+        }
+        _ => Vec::new(),
+    };
+    stages.steps_ms = (request.clock)() - start;
     Ok(Outputs {
+        steps,
         element: prepared.element,
         plan: prepared.leaf_plan,
         wood,

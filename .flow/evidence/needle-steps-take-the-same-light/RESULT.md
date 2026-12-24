@@ -8,6 +8,8 @@ A step is a cheaper level of a shoot: fewer, broader flat blades instead of need
 
 `element_steps` passed before #342 and failed after it, though #342 is not at fault. It darkened the step and the needles by the same light. The step was too bright before; the same error is now a larger share of a darker leaf (0.0028 of 0.0388 before, 0.0031 of 0.0338 after, in green).
 
+**Distant crowns (#357) had already brought the pine under the limit.** On master the step reads 0.090. On #350, which stands on #357, it reads 0.076, because the widened steps catch the light a little differently. So the test is green below this change. What is mended here is why it was so near.
+
 With the sun off, the two levels agree within 0.003. So the error is in which way a surface faces the sun. Two things were wrong with that.
 
 1. **A thin needle was lit beside itself.** Its normal was read at the pixel's centre. Where a needle covers only the edge of a pixel, that point lies outside the needle, and the normal points past its rim. The finest pine shoot came out 13 % too dark with the sun behind the eye and 21 % too bright with it ahead, against the same shoot drawn four times larger.
@@ -24,16 +26,16 @@ No number is fitted. An earlier version of this branch had one; it made up for t
 
 The worst channel under the worst of three suns, over all steps of the plant.
 
-| Plant | Before | After |
-|---|---|---|
-| Scots pine | 0.090 | 0.064 |
-| Norway spruce | 0.044 | 0.040 |
-| Flat spray of scales | 0.103 | 0.047 |
-| Compound leaf | 0.038 | 0.016 |
-| Cherry flower | 0.076 | 0.079 |
-| Tube flower | 0.011 | 0.015 |
+| Plant | Master | #350 | This change |
+|---|---|---|---|
+| Scots pine | 0.090 | 0.076 | 0.064 |
+| Norway spruce | 0.044 | 0.044 | 0.040 |
+| Flat spray of scales | 0.103 | 0.100 | 0.047 |
+| Compound leaf | 0.038 | 0.043 | 0.016 |
+| Cherry flower | 0.076 | 0.075 | 0.079 |
+| Tube flower | 0.011 | 0.011 | 0.015 |
 
-The cherry flower came 0.003 nearer the limit. It passes by 0.001 and was not tuned. The scales had a limit of their own, 0.11; they no longer need it, and it is gone.
+The cherry flower came 0.004 nearer the limit. It passes by 0.001 and was not tuned. The scales had a limit of their own, 0.11; they no longer need it, and it is gone.
 
 ### One step of the pine is gone
 
@@ -70,7 +72,7 @@ A Norway spruce of 40 years against the same tree drawn with all its needles. Th
 
 The tree as drawn did not change. The full needles it is compared with became 1 to 3 % darker, because they had been lit wrongly. At 25 m the two are now a little farther apart. The error at a distance is a fault of its own, with a spec to follow.
 
-**Where it comes from, read from the code.** From about 29 m a spruce shoot is three crossed strips, six triangles. Each strip has the plain normal of its own face, the same all over it (`foliage::normals`), and gets no turned edges, because `turns` only gives them to a blade with one base point. So three directions stand for hundreds of needles that face every way. The `Spread` of #354 (`steps/spread.rs`) is not the missing quantity: it holds the amount, middle and covariance of where matter lies, not of which way surfaces face. The same sums over normals weighted by area would measure it.
+**Where it comes from, read from the code.** From about 29 m a spruce shoot is three crossed strips, six triangles. Each strip has the plain normal of its own face, the same all over it (`foliage::normals`), and gets no turned edges, because `turns` only gives them to a blade with one base point. So three directions stand for hundreds of needles that face every way. The `Spread` of #354 (`crates/telperion-core/src/pipeline/steps/spread.rs`) is not the missing quantity: it holds the amount, middle and covariance of where matter lies, not of which way surfaces face. The same sums over normals weighted by area would measure it.
 
 ## Pictures
 
