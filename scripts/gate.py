@@ -35,11 +35,11 @@ off at 120 s (the profile's slow-timeout) and its peak memory at 4 GiB
 (`gate_test.py`, the run's target runner). A test over either sits in
 `.config/gate-budgets.toml` with its figures; that list may only shrink
 against `--base` (default `master`), and an entry for a test that is gone
-or ignored fails as stale. The test run fails past `TOTAL`, 1.25 times
-the declared median rounded up to the minute, so growth the size of a new
-sweep fails the change that adds it. Like the median, it times the test
-run: the build and the listing before it are reported beside it, not held
-to it, so a cold build does not fail the gate. `CARGO_NEXTEST` names the nextest
+or ignored fails as stale. The test run fails past `TOTAL` processor seconds,
+1.25 times the declared median rounded up to the minute, so growth the size of
+a new sweep fails the change that adds it, and a busy desk hardly moves it.
+Like the median, it counts the test run: the build and the listing before it
+are not held to it, so a cold build does not fail the gate. `CARGO_NEXTEST` names the nextest
 binary (default `cargo-nextest`); it must be 0.9.145, CI's pin, and the
 gate stops first, naming the install command, when it is missing or another.
 
@@ -64,6 +64,7 @@ import json
 import os
 import platform
 import re
+import resource
 import shlex
 import shutil
 import subprocess
@@ -76,8 +77,10 @@ import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUDGETS = ".config/gate-budgets.toml"
-# 1.25 x the declared median (AGENTS.md), rounded up to the minute.
-TOTAL = 240
+# The first command's test run, in processor seconds: 868 to 984 over four runs
+# beside other jobs, 199 to 242 s on the clock, the median 876 (24 Dec 2026).
+# 1.25 x the median, rounded up to the minute.
+TOTAL = 1140
 # The device parts together, in processor seconds of their tests, as their
 # receipts say. The parts share the card and the desk with other jobs, which
 # lengthen their time on the clock and not the work they do: 770 with the
@@ -450,9 +453,15 @@ def green_suites(suites: list[str], expected: dict[str, set[str]]) -> list[str]:
     return [s for s in suites if all(ran_whole(p) for p in RUST[s])]
 
 
-def run_rust(suites: list[str], budgets: str, expected: dict[str, set[str]]) -> tuple[list[str], float]:
+def children_seconds() -> float:
+    """The processor seconds, user and system, of every command that has ended."""
+    used = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return used.ru_utime + used.ru_stime
+
+
+def run_rust(suites: list[str], budgets: str, expected: dict[str, set[str]]) -> tuple[list[str], float, float]:
     """The suites in one pool, the last failed set first: the suites that came
-    out green, and the seconds of the pool's run."""
+    out green, and the pool's seconds on the clock and of the processor."""
     packages = tuple(p for s in suites for p in RUST[s])
     common = ["--no-fail-fast", "--user-config-file", USER_CONFIG, "--tool-config-file", f"gate:{budgets}",
               "-E", f"not ({PICTURES})"]
@@ -462,12 +471,12 @@ def run_rust(suites: list[str], budgets: str, expected: dict[str, set[str]]) -> 
         code = subprocess.run(nextest("run", "-R", run_id, *common, packages=packages),
                               cwd=ROOT, env=recorded_env()).returncode
         if code == TESTS_FAILED:
-            return [], 0.0
+            return [], 0.0, 0.0
     if os.path.exists(JUNIT):
         os.remove(JUNIT)
-    start = time.monotonic()
+    start, before = time.monotonic(), children_seconds()
     code = subprocess.run(nextest("run", *common, packages=packages), cwd=ROOT, env=recorded_env()).returncode
-    seconds = time.monotonic() - start
+    clock, work = time.monotonic() - start, children_seconds() - before
     if code == 0 and os.path.exists(FAILED_RUN):
         os.remove(FAILED_RUN)
     if code == TESTS_FAILED:
@@ -477,7 +486,7 @@ def run_rust(suites: list[str], budgets: str, expected: dict[str, set[str]]) -> 
             with open(f"{FAILED_RUN}.tmp", "w") as f:
                 f.write(run_id)
             os.replace(f"{FAILED_RUN}.tmp", FAILED_RUN)
-    return (green_suites(suites, expected) if code in (0, TESTS_FAILED) else []), seconds
+    return (green_suites(suites, expected) if code in (0, TESTS_FAILED) else []), clock, work
 
 
 def queued(argv: list[str], *asks: str) -> list[str]:
@@ -689,11 +698,11 @@ def main() -> int:
         return 1
     failed = []
     if rust:
-        green, total = run_rust(rust, timeouts(listed), expected)
-        print(f"gate: the test run {total:.0f} s against {TOTAL} s")
+        green, clock, work = run_rust(rust, timeouts(listed), expected)
+        print(f"gate: the test run {clock:.0f} s, {work:.0f} processor seconds against {TOTAL}")
         after = ci_check(*NO_GEOMETRY) if "rust-core" in rust else []
-        if total > TOTAL:
-            print(f"gate: {total - TOTAL:.0f} s over its {TOTAL} s budget", file=sys.stderr)
+        if work > TOTAL:
+            print(f"gate: {work - TOTAL:.0f} processor seconds over its budget of {TOTAL}", file=sys.stderr)
             failed.append("the test run's budget")
             green = []
         for suite in rust:

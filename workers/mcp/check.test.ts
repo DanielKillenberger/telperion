@@ -62,6 +62,14 @@ async function bench(options: Options = {}, env: Partial<Env> = {}) {
   return { ...tab, w, use, fail: async (tool: string, args: object = {}) => text(await w.call(tool, { session_code: tab.created.sessionCode, ...args })) };
 }
 
+/** Calls again for as long as the tool says it is still running, as it asks to be called. */
+async function answer(call: () => Promise<{ status: string }>) {
+  for (;;) {
+    const got = await call();
+    if (got.status !== "running") return got;
+  }
+}
+
 describe("try_parameters", () => {
   it("grows both ends and two values between, once, and adds no step", async () => {
     let built = 0;
@@ -78,7 +86,7 @@ describe("try_parameters", () => {
   it("says how far it is and goes on by itself", async () => {
     const { use } = await bench({ patience: 5, measure: async wire => { await new Promise(r => setTimeout(r, 15)); return measures(wire); } });
     expect(await use("try_parameters", { paths: [LIFT, LEAN] })).toMatchObject({ status: "running", of: 9 });
-    await vi.waitFor(async () => expect(await use("try_parameters", { paths: [LIFT, LEAN] })).toMatchObject({ status: "done" }));
+    expect(await answer(() => use("try_parameters", { paths: [LIFT, LEAN] }))).toMatchObject({ status: "done" });
   });
 
   it("draws the tree and both ends of one row in a picture", async () => {
@@ -198,8 +206,8 @@ describe("file_engine_gap", () => {
     const { use, log } = await bench({ patience: 5, ask: what => what === "judge"
       ? Promise.resolve({ answer: "not_yet", findings: [{ severity: "major", text: "stiff leaves" }, { severity: "minor", text: "pale" }] })
       : new Promise(resolve => { free = resolve; }) });
-    await vi.waitFor(async () => expect(await use("try_parameters", TRY)).toMatchObject({ status: "done" }));
-    await vi.waitFor(async () => expect(await use("check_tree", { kind: "imaginary", description: "x" })).toMatchObject({ status: "done" }));
+    expect(await answer(() => use("try_parameters", TRY))).toMatchObject({ status: "done" });
+    expect(await answer(() => use("check_tree", { kind: "imaginary", description: "x" }))).toMatchObject({ status: "done" });
     expect(await use("file_engine_gap", GAP)).toMatchObject({ status: "running" });
     free({ status: "filed" });
     expect(await use("file_engine_gap", GAP)).toMatchObject({ status: "filed" });
@@ -208,7 +216,7 @@ describe("file_engine_gap", () => {
     expect(sent[0].body).toMatchObject({ proof: { judged: ["stiff leaves"], tries: { [LIFT]: { drawn: true } } } });
     // Another tree is judged in between; what was found in this one stays.
     await use("set_tree_basics", { age: 30 });
-    await vi.waitFor(async () => expect(await use("check_tree", { kind: "imaginary", description: "x" })).toMatchObject({ status: "done" }));
+    expect(await answer(() => use("check_tree", { kind: "imaginary", description: "x" }))).toMatchObject({ status: "done" });
     await use("revert_to_step", { step: 0 });
     await use("file_engine_gap", GAP);
     free({});
@@ -340,17 +348,20 @@ describe("check_tree", () => {
   it("asks the page to stay visible and lets nothing else run while it draws", async () => {
     const { fail } = await real({ visible: false });
     expect(await fail("check_tree", { kind: "real" })).toMatch(/^studio-hidden/);
-    let free = () => {};
-    const held = await real({ patience: 5 });
-    held.host.check!.aside = () => new Promise(resolve => { free = resolve; });
+    const held = await real({ patience: 5 }), drawing = Promise.withResolvers<void>(), drawn = Promise.withResolvers<void>();
+    held.host.check!.aside = () => { drawing.resolve(); return drawn.promise; };
+    await held.use("check_tree", { kind: "real" });
+    await drawing.promise;
     expect(await held.use("check_tree", { kind: "real" })).toMatchObject({ status: "running", stage: "drawing the pictures" });
     expect(await held.fail("capture_view")).toMatch(/^pending · The tree check is drawing/);
-    free();
+    drawn.resolve();
   });
 
   it("finds its own work again while another specimen is on the page", async () => {
-    const { use, host, steps } = await real({ patience: 5 });
-    host.check!.aside = () => new Promise(() => {});
+    const { use, host, steps } = await real({ patience: 5 }), drawing = Promise.withResolvers<void>();
+    host.check!.aside = () => { drawing.resolve(); return new Promise(() => {}); };
+    await use("check_tree", { kind: "real" });
+    await drawing.promise;
     const seed = { ...steps[0].params, seed: 99 };
     host.tools.params = () => seed;
     for (let n = 0; n < 2; n++) expect(await use("check_tree", { kind: "real" })).toMatchObject({ status: "running", stage: "drawing the pictures" });
