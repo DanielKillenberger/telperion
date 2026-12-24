@@ -3,26 +3,31 @@
 //! the same pipelines, and both into the sun's map.
 use super::{CurveGpu, VERTEX_FLOATS};
 use crate::pass::{lit_pipeline, prepass_pipeline, Depth, Stage, Surface};
-use crate::{device::Gpu, wood::Finish, FrameStats};
+use crate::{
+    device::Gpu,
+    later::{Later, Module},
+    wood::Finish,
+    FrameStats,
+};
 
 const LAYOUT: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![
     0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Float32, 4 => Uint32
 ];
 /// One lit shader's depth and shading pipelines (steady and screen-door crossfade).
 struct Lit {
-    depth: wgpu::RenderPipeline,
-    shaded: wgpu::RenderPipeline,
-    depth_fade: wgpu::RenderPipeline,
-    shaded_fade: wgpu::RenderPipeline,
+    depth: Later<wgpu::RenderPipeline>,
+    shaded: Later<wgpu::RenderPipeline>,
+    depth_fade: Later<wgpu::RenderPipeline>,
+    shaded_fade: Later<wgpu::RenderPipeline>,
 }
 
 /// The pipelines the wood is drawn through.
 pub(crate) struct CurveDraw {
-    lit: [[Lit; 2]; 2],
-    peeling: [crate::wood::OnDemand<Lit>; 2],
-    clay_depth: wgpu::RenderPipeline,
-    clay_shaded: wgpu::RenderPipeline,
-    shadow: wgpu::RenderPipeline,
+    /// By burls, then by finish.
+    lit: [[Lit; 3]; 2],
+    clay_depth: Later<wgpu::RenderPipeline>,
+    clay_shaded: Later<wgpu::RenderPipeline>,
+    shadow: Later<wgpu::RenderPipeline>,
 }
 
 fn layout(attributes: &'static [wgpu::VertexAttribute]) -> wgpu::VertexBufferLayout<'static> {
@@ -42,38 +47,23 @@ impl CurveDraw {
         wind: &wgpu::BindGroupLayout,
         surface: Surface,
         output: Surface,
-        modules: [&wgpu::ShaderModule; 4],
-        inspect: bool,
+        modules: [[Module; 3]; 2],
     ) -> Self {
         let groups = [Some(scene), Some(wind), Some(shadow.layout())];
         let buffers = [Some(layout(&LAYOUT))];
         let lit = |module| Self::lit(gpu, &groups, module, surface);
-        let peeling = [false, true].map(|burls| -> crate::wood::OnDemand<Lit> {
-            let gpu = gpu.clone();
-            let layouts = [scene.clone(), wind.clone(), shadow.layout().clone()];
-            crate::wood::OnDemand::new(Box::new(move || {
-                let shader = crate::shaders::module(
-                    &gpu,
-                    "shedding bark",
-                    crate::shaders::inspection(crate::shaders::peeling_wood(burls), inspect),
-                );
-                Self::lit(&gpu, &layouts.each_ref().map(Some), &shader, surface)
-            }))
-        });
         let clay_stage = |fragment| Stage {
             vertex: "vertex",
             fragment,
         };
         Self {
-            peeling,
-            lit: [
-                [lit(modules[0]), lit(modules[1])],
-                [lit(modules[2]), lit(modules[3])],
-            ],
+            lit: modules
+                .each_ref()
+                .map(|finishes| finishes.each_ref().map(lit)),
             clay_depth: prepass_pipeline(
                 gpu,
                 &groups,
-                modules[0],
+                &modules[0][0],
                 output,
                 &buffers,
                 clay_stage("depth_only"),
@@ -82,7 +72,7 @@ impl CurveDraw {
             clay_shaded: lit_pipeline(
                 gpu,
                 &groups,
-                modules[0],
+                &modules[0][0],
                 output,
                 &buffers,
                 Depth::Prepassed,
@@ -105,17 +95,13 @@ impl CurveDraw {
     }
 
     fn finish(&self, burls: bool, finish: Finish) -> &Lit {
-        match finish {
-            Finish::Plain => &self.lit[burls as usize][0],
-            Finish::Smooth => &self.lit[burls as usize][1],
-            Finish::Peeling => &self.peeling[burls as usize],
-        }
+        &self.lit[usize::from(burls)][finish as usize]
     }
 
     fn lit(
         gpu: &Gpu,
         groups: &[Option<&wgpu::BindGroupLayout>],
-        module: &wgpu::ShaderModule,
+        module: &Module,
         surface: Surface,
     ) -> Lit {
         let buffers = [Some(layout(&LAYOUT))];
@@ -163,6 +149,22 @@ impl CurveDraw {
                 "wood fade",
             ),
         }
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn needs<'a>(
+        &'a self,
+        burls: bool,
+        finish: Finish,
+        view: crate::View,
+        needs: &mut crate::later::Needs<'a>,
+    ) {
+        let lit = self.finish(burls, finish);
+        let [depth, shaded] = match view {
+            crate::View::Clay => [&self.clay_depth, &self.clay_shaded],
+            _ => [&lit.depth, &lit.shaded],
+        };
+        needs.extend([&self.shadow, depth, shaded].map(|p| p as &dyn crate::later::Needed));
     }
 
     /// The camera's wood: depth first, then shading over the nearest surface.

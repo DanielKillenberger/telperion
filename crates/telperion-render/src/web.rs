@@ -31,10 +31,10 @@ mod forest;
 mod growing;
 /// Two trees on the one canvas, and the clock a page holds them at.
 mod pair;
+mod ready;
 /// The timing protocol as a page runs it, kept beside this file rather than in
 /// it so neither outgrows the project's line rule.
 mod session;
-mod site_programs;
 /// Studio off-thread growth worker and synchronous wood-pick snapshot.
 mod studio_worker;
 
@@ -78,7 +78,7 @@ struct Live {
     /// Whether the picture changed since the last frame drew it (fn-246):
     /// an unchanged picture is not drawn again.
     redraw: crate::redraw::Redraw,
-    site_programs: [site_programs::Compilation; 2],
+    surfacing: [ready::Compilation; 3],
     /// Whether the most recent `frame()` call actually drew a whole frame into
     /// the swapchain, so synchronous canvas capture knows the buffer is fresh.
     last_frame_drew: bool,
@@ -109,7 +109,7 @@ impl Live {
             stats: FrameStats::default(),
             drawing: Default::default(),
             redraw: Default::default(),
-            site_programs: Default::default(),
+            surfacing: Default::default(),
             last_frame_drew: false,
             wind_clock: Default::default(),
             preview: Default::default(),
@@ -283,16 +283,13 @@ pub struct WebRenderer {
 
 #[wasm_bindgen]
 impl WebRenderer {
-    /// A renderer on this canvas that can draw a tree, or a rejection naming
-    /// the condition that stopped it: no WebGPU, a software-only adapter, a
-    /// refused device, a wood program the browser refused, or the device lost
-    /// while the programs compiled.
+    /// A renderer on this canvas, or a rejection naming the condition that
+    /// stopped it: no WebGPU, a software-only adapter or a refused device.
+    /// Its programs compile while the page goes on, and `frame` draws once the
+    /// ones it needs are there or names the one the browser refused.
     pub fn create(canvas: HtmlCanvasElement) -> js_sys::Promise {
         future_to_promise(async move {
             let live = Live::new(canvas).await.map_err(js_error)?;
-            compile_programs(live.renderer.gpu(), false, false)
-                .await
-                .map_err(js_error)?;
             Ok(JsValue::from(Self {
                 live: Rc::new(RefCell::new(Some(live))),
             }))
@@ -574,7 +571,7 @@ impl WebRenderer {
         if let Some(lost) = live.renderer.gpu().lost() {
             return Err(js_error(lost));
         }
-        if !live.wood_ready()? {
+        if !live.programs_ready()? {
             return Ok(true);
         }
         let order = std::sync::atomic::Ordering::Relaxed;

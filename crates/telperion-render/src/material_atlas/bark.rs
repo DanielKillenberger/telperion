@@ -1,32 +1,30 @@
 use super::pair::Pair;
-use crate::device::Gpu;
+use crate::{
+    device::Gpu,
+    later::{Later, Module},
+};
 use telperion_core::material::MaterialParams;
 use wgpu::util::DeviceExt;
 
 pub(super) struct Graph {
-    curvature: wgpu::ComputePipeline,
-    surface: wgpu::ComputePipeline,
-    mip: wgpu::ComputePipeline,
+    curvature: Later<wgpu::ComputePipeline>,
+    surface: Later<wgpu::ComputePipeline>,
+    mip: Later<wgpu::ComputePipeline>,
 }
 
 impl Graph {
-    pub(super) fn new(gpu: &Gpu, module: &wgpu::ShaderModule) -> Self {
-        let make = |entry| {
-            gpu.device
-                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some(entry),
-                    layout: None,
-                    module,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    cache: None,
-                })
-        };
+    pub(super) fn new(gpu: &Gpu, module: &Module) -> Self {
+        let make = |entry| super::baking(gpu, module, entry);
         Self {
             curvature: make("bake_curvature"),
             surface: make("bake_surface"),
             mip: make("bake_mip"),
         }
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(super) fn programs(&self) -> [&dyn crate::later::Needed; 3] {
+        [&self.curvature, &self.surface, &self.mip]
     }
 
     pub(super) fn bake(

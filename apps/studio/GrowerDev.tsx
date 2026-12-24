@@ -85,7 +85,8 @@ import "./phone.css";
 /** A build this cheap, in milliseconds, runs on every notch of a dial;
  *  a dearer one waits `BUILD_SETTLE_MS` after the last notch. About
  *  five frames. Branch generations down to fixed twig anatomy can
- *  take seconds, so the measured last build decides the schedule. */
+ *  take seconds, so the measured last build decides the schedule.
+ *  Another tree is a choice, not a notch, and is built at once. */
 const BUILD_LIVE_MS = 80;
 const BUILD_SETTLE_MS = 250;
 
@@ -110,6 +111,8 @@ export function GrowerDev() {
 
   const [initialLink] = useState(() => decodeRoute(window.location.pathname, window.location.search));
   const [ready, setReady] = useState(false);
+  /* Trees can be asked for. They grow while the stage is still coming. */
+  const [growable, setGrowable] = useState(false);
   const [buildError, setBuildError] = useState<string | null>(null);
   // Restore the entire last successful request after a refusal.
   const [working, setWorking] = useState<GrowerParams | null>(null);
@@ -219,9 +222,11 @@ export function GrowerDev() {
     const canvas = canvasRef.current;
     if (canvas === null) return;
     let cancelled = false;
-    let growthWorker: GrowthWorkerClient | null = null;
+    const growthWorker = typeof Worker !== "undefined" ? new GrowthWorkerClient() : null;
+    const held: Held = { growth: null, family: null, scene: null };
+    heldRef.current = held;
     lostRef.current = false;
-    createStage(canvas, {
+    const staged = createStage(canvas, {
       poke: poke.events,
       onError: (message) => {
         if (cancelled) return;
@@ -231,27 +236,26 @@ export function GrowerDev() {
       onTime: (seconds) => timeRef.current?.(seconds),
     }).then(
       (stage) => {
-        if (cancelled) { stage.dispose(); return; }
+        if (cancelled) { stage.dispose(); throw new Error("the canvas is gone"); }
         setWindField(true);
         stageRef.current = stage;
-        const held: Held = { growth: null, family: null, scene: null };
-        heldRef.current = held;
-        growthWorker = typeof Worker !== "undefined" ? new GrowthWorkerClient() : null;
-        buildsRef.current = latestBuild(stageRun(stage, held, toFamily, {
-          growing: setGrowing,
-          built: (ms) => { lastBuildMs.current = ms; },
-          cut: (event, outcome) => envRef.current?.cutMade(event, outcome),
-        }, growthWorker ? {
-          worker: growthWorker,
-          // Always precompute leaf-to-limb maps off-thread in the worker so
-          // turning Wind or Push Branches on after a calm build never stalls the UI thread.
-          windActive: () => true,
-        } : undefined));
         setReady(true);
         setBuildError(null);
+        return stage;
       },
-      (error: unknown) => { if (!cancelled) setBuildError(String(error)); },
     );
+    staged.catch((error: unknown) => { if (!cancelled) setBuildError(String(error)); });
+    buildsRef.current = latestBuild(stageRun(staged, held, toFamily, {
+      growing: setGrowing,
+      built: (ms) => { lastBuildMs.current = ms; },
+      cut: (event, outcome) => envRef.current?.cutMade(event, outcome),
+    }, growthWorker ? {
+      worker: growthWorker,
+      // Always precompute leaf-to-limb maps off-thread in the worker so
+      // turning Wind or Push Branches on after a calm build never stalls the UI thread.
+      windActive: () => true,
+    } : undefined));
+    setGrowable(true);
     return () => {
       cancelled = true;
       morphRef.current?.cancel();
@@ -259,10 +263,10 @@ export function GrowerDev() {
       buildsRef.current = null;
       if (heldRef.current !== null) release(heldRef.current);
       growthWorker?.dispose();
-      growthWorker = null;
       stageRef.current?.dispose();
       stageRef.current = null;
       setReady(false);
+      setGrowable(false);
     };
   }, [loadAttempt]);
 
@@ -538,8 +542,9 @@ export function GrowerDev() {
   }
   useEffect(() => () => { morphRef.current?.cancel(); }, []);
 
+  const askedRef = useRef({ subject: "", at: -Infinity });
   useEffect(() => {
-    if (!ready || waitingForGift) {
+    if (!growable || waitingForGift) {
       morphRef.current?.cancel();
       return;
     }
@@ -590,7 +595,11 @@ export function GrowerDev() {
        is the one number that says whether rebuilding per notch would
        hold the slider still. A tree at depth is still built at depth -
        this defers, it does not coarsen. */
-    if (lastBuildMs.current <= BUILD_LIVE_MS) {
+    const now = performance.now();
+    const last = askedRef.current;
+    const chosen = last.subject !== metaRef.current.subject && now - last.at > BUILD_SETTLE_MS;
+    askedRef.current = { subject: metaRef.current.subject, at: now };
+    if (chosen || lastBuildMs.current <= BUILD_LIVE_MS) {
       build();
       return () => { cancelBuild?.(); };
     }
@@ -610,7 +619,7 @@ export function GrowerDev() {
     /* Blend and AI Fit build under the open sky, which is what an empty
        scene at its own age builds too: crossing between them asks for no
        second build of the same tree. */
-  }, [params, ready, waitingForGift, submit, two.holding, isolated ? "" : env.grown]);
+  }, [params, growable, waitingForGift, submit, two.holding, isolated ? "" : env.grown]);
 
   /* A pair is drawn whole, and the renderer puts the single tree's view
      back itself, so this follows the editor's view and never the pair. */

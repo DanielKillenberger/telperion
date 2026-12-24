@@ -95,8 +95,10 @@ export interface Stage extends Pick<Renderer,
    *  light's clock is the page's again, and the camera returns to where it
    *  stood before the pair. */
   setTree(family: Family): Submitted;
+  /** Compiles what this family's tree will be drawn through while it grows. */
+  expect(family: Family): void;
   /** Uploads a pre-packed `STP1` Studio worker packet onto the GPU. */
-  submitStudio?(family: Family, packet: Uint8Array): Submitted;
+  submitStudio(family: Family, packet: Uint8Array): Submitted;
   /** Stands two trees side by side on the canvas, the first on the left
    *  (`Renderer.setPair`), and frames both. Throws for a family either
    *  refuses, leaving the canvas and the camera as they were. */
@@ -565,9 +567,8 @@ export async function createStage(
       side = next;
     },
     setTree: (family) => single(replace(renderer.setTree(family))),
-    submitStudio: renderer.submitStudio
-      ? (family, packet) => single(replace(renderer.submitStudio!(family, packet)))
-      : undefined,
+    expect: (family) => renderer.expect(family),
+    submitStudio: (family, packet) => single(replace(renderer.submitStudio(family, packet))),
     setTrunkCarving: (...args) => {
       renderer.setTrunkCarving(...args);
       schedule();

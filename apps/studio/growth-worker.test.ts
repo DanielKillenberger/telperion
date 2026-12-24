@@ -244,6 +244,7 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
     const client = new GrowthWorkerClient(() => fake);
     const submittedAges: number[] = [];
     const stage: WorkerSubmitStage = {
+      expect: () => {},
       submitStudio: (_family, packet) => {
         const at = packet.byteLength === 8 ? new Float64Array(packet.buffer)[0] : new Uint32Array(packet.buffer)[0];
         submittedAges.push(at);
@@ -358,6 +359,7 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
     const client = new GrowthWorkerClient(() => fake);
     const held: Held = { growth: null, family: null, scene: null };
     const stage: WorkerSubmitStage = {
+      expect: () => {},
       submitStudio: (family) => {
         uploaded.push(family.age === OAK.age ? "oak" : "spruce");
         return { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } };
@@ -471,6 +473,7 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
       const client = new GrowthWorkerClient(() => fake);
       const held: Held = { growth: null, family: null, scene: null };
       const stage: WorkerSubmitStage = {
+        expect: () => {},
         submitStudio: () => ({ foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
       };
       await expect(drawWithWorker(stage, held, "grow", aged(2), {
@@ -509,6 +512,7 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
       waiting: () => false,
       frame: () => { throw new Error("unexpected frame"); },
       orbit: () => null,
+      expect: () => {},
       submitStudio: () => ({ foliageInstances: 10, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
     };
     const run = stageRun(stage, held, (p) => ({ ...OAK, age: p.family.age }), {

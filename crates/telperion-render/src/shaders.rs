@@ -129,6 +129,7 @@ fn specialize(source: String, burls: bool) -> String {
         .collect()
 }
 
+#[cfg(test)]
 pub(crate) fn wood(smooth: bool) -> String {
     wood_variant(smooth, false)
 }

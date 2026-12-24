@@ -4,7 +4,10 @@ mod bark;
 mod leaf;
 mod pair;
 
-use crate::device::{Gpu, RenderError, Result};
+use crate::{
+    device::{Gpu, RenderError, Result},
+    later::{Later, Module},
+};
 pub(crate) use leaf::{anatomy, Anatomy};
 use pair::Pair;
 use telperion_core::material::MaterialParams;
@@ -37,40 +40,50 @@ struct Slot<const N: usize> {
 struct Cache<const N: usize = 12> {
     slots: Vec<Slot<N>>,
     pair: Pair,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: Later<wgpu::ComputePipeline>,
     bark_graph: Option<bark::Graph>,
     sampler: wgpu::Sampler,
 }
 
-impl<const N: usize> Cache<N> {
-    fn new(gpu: &Gpu, shader: String, mode: wgpu::AddressMode) -> Self {
-        Self::with_pair(gpu, shader, mode, Pair::new(gpu, 1), 4, false)
-    }
-
-    fn with_pair(
-        gpu: &Gpu,
-        shader: String,
-        mode: wgpu::AddressMode,
-        pair: Pair,
-        anisotropy_clamp: u16,
-        multipass_bark: bool,
-    ) -> Self {
-        let module = crate::shaders::module(gpu, "material bake", shader);
-        let entry = if multipass_bark {
-            "bake_height"
-        } else {
-            "bake"
-        };
-        let pipeline = gpu
-            .device
-            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+/// One of the bakes' programs, by its entry point.
+fn baking(gpu: &Gpu, module: &Module, entry: &'static str) -> Later<wgpu::ComputePipeline> {
+    let module = module.clone();
+    Later::compute(
+        gpu,
+        entry,
+        Box::new(move |told| {
+            told(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry),
                 layout: None,
                 module: &module,
                 entry_point: Some(entry),
                 compilation_options: Default::default(),
                 cache: None,
-            });
+            })
+        }),
+    )
+}
+
+impl<const N: usize> Cache<N> {
+    fn new(gpu: &Gpu, shader: fn() -> String, mode: wgpu::AddressMode) -> Self {
+        Self::with_pair(gpu, shader, mode, Pair::new(gpu, 1), 4, false)
+    }
+
+    fn with_pair(
+        gpu: &Gpu,
+        shader: fn() -> String,
+        mode: wgpu::AddressMode,
+        pair: Pair,
+        anisotropy_clamp: u16,
+        multipass_bark: bool,
+    ) -> Self {
+        let module = Module::new(gpu, "material bake", shader);
+        let entry = if multipass_bark {
+            "bake_height"
+        } else {
+            "bake"
+        };
+        let pipeline = baking(gpu, &module, entry);
         let bark_graph = multipass_bark.then(|| bark::Graph::new(gpu, &module));
         let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("material atlas"),
@@ -84,15 +97,13 @@ impl<const N: usize> Cache<N> {
             anisotropy_clamp,
             ..Default::default()
         });
-        let cache = Self {
+        Self {
             slots: Vec::new(),
             pair,
             pipeline,
             bark_graph,
             sampler,
-        };
-        cache.bake_layer(gpu, 0, &[0.; N]);
-        cache
+        }
     }
 
     fn bake_layer(&self, gpu: &Gpu, layer: u32, inputs: &[f32; N]) {
@@ -169,14 +180,14 @@ impl MaterialAtlas {
     pub fn new(gpu: &Gpu) -> Self {
         let leaf = Cache::new(
             gpu,
-            crate::shaders::leaf_bake(),
+            crate::shaders::leaf_bake,
             wgpu::AddressMode::ClampToEdge,
         );
         let cutout = Self::cutout_group(gpu, &leaf);
         Self {
             bark: Cache::with_pair(
                 gpu,
-                crate::shaders::bark_bake(),
+                crate::shaders::bark_bake,
                 wgpu::AddressMode::Repeat,
                 Pair::with_edge(gpu, 1, pair::EDGE),
                 8,
@@ -186,6 +197,16 @@ impl MaterialAtlas {
             cutout,
             carvings: crate::carving::Carvings::new(gpu),
         }
+    }
+
+    /// The programs every tree's bark and leaf are baked by as it goes up.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn programs(&self) -> impl Iterator<Item = &dyn crate::later::Needed> {
+        let graph = self.bark.bark_graph.iter().flat_map(bark::Graph::programs);
+        [&self.leaf.pipeline, &self.bark.pipeline]
+            .map(|p| p as &dyn crate::later::Needed)
+            .into_iter()
+            .chain(graph)
     }
 
     pub fn assign(

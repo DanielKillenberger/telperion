@@ -10,7 +10,7 @@
 //! selection. Placement reordering changes the subset; future vertex motion
 //! must move the caster by the same rule as the visible surface.
 use crate::material_atlas::MaterialAtlas;
-use crate::{device::Gpu, scene::DEPTH_FORMAT};
+use crate::{device::Gpu, later::Module, scene::DEPTH_FORMAT};
 
 /// Where the sun stands and what its map covers, kept beside this file
 /// rather than in it so neither outgrows the project's line rule.
@@ -38,7 +38,7 @@ pub struct Shadow {
     light: crate::buffer::Owned,
     light_group: wgpu::BindGroup,
     light_layout: wgpu::BindGroupLayout,
-    module: wgpu::ShaderModule,
+    module: Module,
 }
 
 impl Shadow {
@@ -154,7 +154,7 @@ impl Shadow {
             light,
             light_group,
             light_layout,
-            module: crate::shaders::module(gpu, "shadow", crate::shaders::shadow()),
+            module: Module::new(gpu, "shadow", crate::shaders::shadow),
         }
     }
 
@@ -195,7 +195,7 @@ impl Shadow {
     }
 
     /// The one shadow shader both subjects build their depth-only pipeline from.
-    pub fn module(&self) -> &wgpu::ShaderModule {
+    pub(crate) fn module(&self) -> &Module {
         &self.module
     }
 

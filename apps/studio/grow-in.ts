@@ -289,16 +289,17 @@ export interface Hooks {
 
 /** The stage, as a run asks it. */
 export interface Stage extends Grower, Pick<RenderStage, "waiting" | "frame" | "orbit"> {
-  submitStudio?(family: Family, packet: Uint8Array): Submitted;
+  expect(family: Family): void;
+  submitStudio(family: Family, packet: Uint8Array): Submitted;
 }
 
 /** The stage's run of one request (`latestBuild`'s): `encode` makes the
  *  params the family the renderer takes. A run a newer request abandoned rejects,
- *  and `latestBuild` reports nothing of it. When `runner` is supplied and the
- *  stage supports `submitStudio`, all CPU botanical growth runs off-thread in
- *  the Studio growth Web Worker. */
+ *  and `latestBuild` reports nothing of it. When `runner` is supplied, all CPU
+ *  botanical growth runs off-thread in the Studio growth Web Worker, and a
+ *  build there starts before the stage it goes up on is ready. */
 export function stageRun<P>(
-  stage: Stage,
+  staged: Stage | Promise<Stage>,
   held: Held,
   encode: (params: Job<P>["params"]) => Family,
   hooks: Hooks,
@@ -306,33 +307,34 @@ export function stageRun<P>(
 ) {
   return async ({ params, kind, scene }: Job<P>, current: () => boolean): Promise<Submitted & { buildMs: number }> => {
     const family = encode(params);
-    // A scene card opens a new specimen with its own viewing side. Follow
-    // only its opening replay, and yield as soon as the user moves the camera.
-    let opening = kind === "grow" && stage.waiting();
-    let pose = stage.orbit();
     try {
       const started = performance.now();
       if (kind !== "build" && current()) {
         hooks.growing(kind === "year" ? "Playing year…" : "Growing…");
       }
+      // A scene card opens a new specimen with its own viewing side. Follow
+      // only its opening replay, and yield as soon as the user moves the camera.
+      const followed = kind === "grow" ? await staged : null;
+      let opening = followed?.waiting() ?? false;
+      let pose = followed?.orbit();
       const pace: Pace = {
         current,
         wait: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
         drawn: (at, _, wound) => {
           if (!current()) return;
-          if (opening && stage.orbit() !== pose) opening = false;
+          if (opening && followed?.orbit() !== pose) opening = false;
           if (opening) {
-            stage.frame();
-            pose = stage.orbit();
+            followed?.frame();
+            pose = followed?.orbit();
           }
           hooks.growing(ageLabel(at, params.family.age) + (wound ? ", before the cut" : ""));
         },
         note: (text) => { if (current()) hooks.growing(text); },
         cut: (event, outcome) => { if (current()) hooks.cut?.(event, outcome); },
       };
-      const submitted = runner && stage.submitStudio
-        ? await drawWithWorker({ submitStudio: stage.submitStudio }, held, kind, family, pace, runner, scene)
-        : await draw(stage, held, kind, family, pace, scene);
+      const submitted = runner
+        ? await drawWithWorker(staged, held, kind, family, pace, runner, scene)
+        : await draw(await staged, held, kind, family, pace, scene);
       if (submitted === null) throw new Error("abandoned for a newer request");
       const buildMs = performance.now() - started;
       if (kind === "build") hooks.built(buildMs);

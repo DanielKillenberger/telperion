@@ -96,7 +96,7 @@ pub(crate) struct UndergrowthPipelines {
     plant_mirror: wgpu::RenderPipeline,
     stone: wgpu::RenderPipeline,
     stone_mirror: wgpu::RenderPipeline,
-    stone_caster: wgpu::RenderPipeline,
+    stone_caster: crate::later::Later<wgpu::RenderPipeline>,
 }
 
 fn layouts(attributes: &[wgpu::VertexAttribute]) -> [Option<wgpu::VertexBufferLayout<'_>>; 2] {

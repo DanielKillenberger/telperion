@@ -207,9 +207,12 @@ export interface Renderer {
   /** One tree on the canvas. Over a pair it lets the second tree go and
    *  hands the light's time back to the page's clock. */
   setTree(family: Family): Submitted;
+  /** Compiles in the background what this family's tree will be drawn
+   *  through, while it still grows. Changes nothing on the canvas. */
+  expect(family: Family): void;
   /** Uploads a pre-packed `STP1` Studio worker packet without running CPU
    *  growth, mass grid binning, or wind spatial mapping on the render thread. */
-  submitStudio?(family: Family, packet: Uint8Array): Submitted;
+  submitStudio(family: Family, packet: Uint8Array): Submitted;
   setTrunkCarving: WebRenderer["setTrunkCarving"];
   clearTrunkCarving(): void;
   trunkAt(height: number): { x: number; z: number; radius: number } | null;
@@ -320,6 +323,7 @@ export async function createRenderer(
 
   return {
     setTree: (family) => JSON.parse(renderer.setTree(wire(family))) as Submitted,
+    expect: (family) => renderer.expect(wire(family)),
     submitStudio: (family, packet) =>
       JSON.parse(renderer.submitStudio(wire(family), packet)) as Submitted,
     setTrunkCarving: (...args) => renderer.setTrunkCarving(...args),
