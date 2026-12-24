@@ -16,8 +16,8 @@ import {
   type Material, type MeshStandardMaterialParameters, type Object3D,
 } from "three";
 import {
-  decodeNormals, deformPoint, LEAF_WORDS, leafTransform, leafWords,
-  type Contact, type Family, type LeafMask, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
+  decodeNormals, deformPoint, LEAF_WORDS, leafScale, leafTransform, leafWords,
+  type Contact, type ElementLevel, type Family, type LeafMask, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
 } from "telperion";
 import type { Bark } from "./bark";
 import { develop } from "./fruit";
@@ -27,6 +27,8 @@ import { bladed } from "./leaf";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
 import type { Stalk } from "./stalk";
 import { bare, dress, type Baking } from "./surface";
+
+export { buildThreeSteps, type ThreeTreeStep, type ThreeTreeSteps } from "./steps";
 
 type Rows = Family["material"];
 /** A moving tree's solver and what its materials read of it. */
@@ -140,6 +142,10 @@ export interface ThreeTreeOptions {
   /** `false` leaves the materials as Three.js lights them, for a game that
    * writes its own shader over them; the colours and `aShade` stay. */
   crownLight?: boolean;
+  /** How far a leaf or a flower may stray from its finest mesh, in metres at
+   * the largest it stands in the tree: the coarsest of its levels within that
+   * is drawn. The finest by default. */
+  error?: number;
   /** How many texels a side the maps of the bark and of the leaves have, a
    * power of two; 512 unless said. A worker bakes them and `ready` tells when
    * they are drawn. `false` leaves the tree its plain colours, as
@@ -155,7 +161,7 @@ export interface ThreeTreeOptions {
 /** The tree `output` holds, coloured and lit by the `family` it was built
  * from. An output carrying neither wood nor leaves, a malformed buffer or a
  * material row that is not a number is refused by name. */
-export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownLight = true, maps = 512, merged = false }: ThreeTreeOptions = {}): TelperionThreeTree {
+export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownLight = true, error = 0, maps = 512, merged = false }: ThreeTreeOptions = {}): TelperionThreeTree {
   if (!output.surface && !output.foliage) {
     throw Error("Tree output has neither a surface nor foliage: build it with { surface: true } or { foliage: true }");
   }
@@ -203,17 +209,17 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     }));
   }
   if (output.foliage) {
-    const { positions, coords, indices, leaves, reference } = output.foliage;
+    const { positions, coords, leaves, reference } = output.foliage, indices = drawn(output.foliage, error);
     placed("leaves", coords, positions);
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "leafFront"), variation);
     parts.push(placements("foliage", positions, indices, leaves, reference, whole ?? material({ ...leaf, ...cut }, { leaf: blade }), colours));
     shaded(parts.at(-1)!, KIND.leaf, leaves, output.foliage.skyVisibility);
-    parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(bladed(coords, indices), 3));
+    parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(bladed(coords, output.foliage.indices), 3));
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (output.organ) {
-    const { positions, indices, leaves, reference, coords } = output.organ;
+    const { positions, leaves, reference, coords } = output.organ, indices = drawn(output.organ, error);
     placed("flowers", coords, positions);
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "bloomFront"), variation);
     parts.push(placements("flowers", positions, indices, leaves, reference, (!development && whole) || material({ ...leaf }, { stalk }), colours));
@@ -260,8 +266,23 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
   return new TelperionThreeTree(parts, materials, moving, dressed.ready);
 }
 
+/** The coarsest level of a leaf's or a flower's mesh that strays at most
+ * `error` metres where it stands largest, or the finest mesh. */
+function drawn({ indices, levels, leaves }: { indices: Uint32Array; levels?: ElementLevel[]; leaves: Uint32Array }, error: number): Uint32Array {
+  if (!error || !levels) return indices;
+  let largest = 0;
+  for (let i = 0; i < leaves.length / LEAF_WORDS; i++) largest = Math.max(largest, leafScale(leafWords(leaves, i)));
+  const coarse = levels.find(level => level.error * largest <= error)?.indices;
+  if (!coarse) return indices;
+  // Behind the finest level stands the rachis, which has no coarser one here.
+  const rachis = indices.subarray(levels.at(-1)!.indices.length), all = new Uint32Array(coarse.length + rachis.length);
+  all.set(coarse);
+  all.set(rachis, coarse.length);
+  return all;
+}
+
 /** The leaf's outline as a white texture whose alpha cuts the leaf. */
-function outline({ edge, texels, uv }: LeafMask, vertices: number): DataTexture {
+export function outline({ edge, texels, uv }: LeafMask, vertices = uv.length / 2): DataTexture {
   if (texels.length !== 4 * edge * edge || uv.length !== 2 * vertices) throw Error("The leaf mask is malformed");
   return Object.assign(new DataTexture(texels, edge, edge), {
     magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true,
@@ -326,7 +347,7 @@ function shaded(mesh: Mesh, kind: number, leaves: Uint32Array, sky: Uint8Array):
 }
 
 /** Every row the adapter reads, each a finite number, and the variation among them. */
-function rows(m: Rows): Variation {
+export function rows(m: Rows): Variation {
   const read: (keyof Rows)[] = [
     ...PARTS.flatMap(channels), "barkRoughness", "cuticleGloss", "bloomEyeShare", "transmissionStrength", "thickness", "diffuseTransmission", "leafReflectance", "leafSheen",
     "bladeMottleStrength", "leafBackPubescence", "leafChromaVariation", "marginWidth", "marginRed", "marginGreen", "marginBlue",

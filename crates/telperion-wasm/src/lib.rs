@@ -308,6 +308,11 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
         // placement; empty where the tree's light was not kept.
         40 => of(&o.instances.sky_visibility),
         41 => o.organ.as_ref().map_or(EMPTY, |i| of(&i.sky_visibility)),
+        // The levels of the leaf's mesh and of the flower's, over the vertices
+        // of slots 3 and 27; the metadata's `foliageLevels` and `organLevels`
+        // hold each one's first index, the one past its last and its error.
+        42 => of(&o.element_levels),
+        43 => of(&o.organ_levels),
         _ => EMPTY,
     }
 }
@@ -356,6 +361,44 @@ pub extern "C" fn chunk_ptr(chunk: u32, field: u32) -> *const u8 {
 #[no_mangle]
 pub extern "C" fn chunk_len(chunk: u32, field: u32) -> usize {
     ENGINE.with(|e| chunk_field(&e.borrow().output, chunk, field).1)
+}
+/// One field of step `step`: of its foliage 0 the positions, three f32 a
+/// vertex, 1 the normals, four i8, 2 the indices, u32, 3 the coords, two f32,
+/// 4 the placement each vertex stands for, u32, and 5 the share of the sky it
+/// sees, u8; of its wood 6 to 8 as 0 to 2, 9 the bark's ages, two u8 a
+/// vertex, and 10 as 5. The metadata's `steps` counts the steps; any other step
+/// or field is empty.
+fn step_field(o: &Output, step: u32, field: u32) -> (*const u8, usize) {
+    fn of<T>(v: &[T]) -> (*const u8, usize) {
+        (v.as_ptr().cast(), v.len())
+    }
+    let Some(step) = o.steps.get(step as usize) else {
+        return EMPTY;
+    };
+    let (f, w) = (&step.foliage, &step.wood);
+    match field {
+        0 => of(&f.positions),
+        1 => of(&f.normals),
+        2 => of(&f.indices),
+        3 => of(&f.coords),
+        4 => of(&f.placements),
+        5 => of(&f.sky_visibility),
+        6 => of(&w.positions),
+        7 => of(&w.normals),
+        8 => of(&w.indices),
+        9 => of(&w.bark_ages),
+        10 => of(&w.sky_visibility),
+        _ => EMPTY,
+    }
+}
+#[no_mangle]
+pub extern "C" fn step_ptr(step: u32, field: u32) -> *const u8 {
+    ENGINE.with(|e| step_field(&e.borrow().output, step, field).0)
+}
+/// Elements, not bytes, in one field of one step (`step_ptr`).
+#[no_mangle]
+pub extern "C" fn step_len(step: u32, field: u32) -> usize {
+    ENGINE.with(|e| step_field(&e.borrow().output, step, field).1)
 }
 /// Runs `act` on the motion of build `revision` with the bytes last written
 /// to the request buffer. A handle whose build the engine no longer holds,
