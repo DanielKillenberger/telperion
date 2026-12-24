@@ -47,3 +47,20 @@ leaves, and the forest no longer built its coarsest shape for the birch. The
 drawing half of the gate then found a third. It had waited 40 minutes for the
 card without starting; the bindings are in no local gate. What would have
 removed it: `npm run test:bindings` (35 seconds) in the gate's first half.
+
+## 24 Dec 2026, 16:00 to 17:52: time limits measured the desk, not the change
+
+At load 25 to 30 four gates of the stack failed on wall time alone and passed
+again: the compile test `boundary` (trybuild, 39 s alone, cut at 120 s in a new
+checkout, twice), two web tests of the largest trees (limit 60 s), and the Rust
+run's 240 s budget (287 s, then 227 s). A face test of the gift page had missed
+its 300 ms before. Cost: about 50 minutes. What would have removed it: a budget
+in processor seconds, as the drawing half has, and `boundary` compiled in the
+gate's build step.
+
+## 24 Dec 2026, 16:20: CI alone knew which words a leaf shader may not use
+
+`tests/conformance.rs` refuses "needle" and "blade" in the shared shaders. No
+narrow check runs it, so two pushed branches went red. Cost: about 25 minutes.
+What would have removed it: that test, under a second, beside
+`every_shader_parses_and_validates` in the checks before any gate.
