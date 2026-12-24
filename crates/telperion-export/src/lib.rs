@@ -228,7 +228,7 @@ impl Prepared {
         )?;
         Ok(Self {
             mesh,
-            material: family.material,
+            material: family.drawn_material(),
             bloom,
             rig,
             capsules,
@@ -274,6 +274,7 @@ impl Prepared {
 /// its CPU wood, and what to hang on it.
 pub struct Scene<'a> {
     pub mesh: &'a TreeMesh,
+    /// The colours as the renderers draw them (`family.drawn_material()`).
     pub material: &'a MaterialParams,
     /// The flowers' rows as the mesh was grown with them
     /// (`family.applied().bloom`), which their stalks are laid from.
