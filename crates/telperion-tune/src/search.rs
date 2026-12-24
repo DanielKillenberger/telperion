@@ -60,8 +60,8 @@ fn row(text: &str, today: &Family) -> Result<Moved, Stop> {
     let whole = kind.whole() || kind == telperion_core::catalogue::Kind::Switch;
     if whole {
         (low, high) = (low.ceil(), high.floor());
-        if low >= high {
-            let why = format!("{path} counts, and its range holds fewer than two whole values");
+        if low > high {
+            let why = format!("{path} counts, and its range holds no whole value");
             return Err(Refusal::new("out-of-bounds", why).at(path).into());
         }
     }

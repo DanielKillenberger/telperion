@@ -84,7 +84,7 @@ pub fn amend(root: &Path, args: &Args) -> Done {
         }
         // Read beside the targets the brief has, so `seen` may name one.
         let mut whole = changes.clone();
-        if whole["targets"].is_null() {
+        if whole.get("targets").is_none() {
             whole["targets"] = json!({});
         }
         if let Some(targets) = whole["targets"].as_object_mut() {

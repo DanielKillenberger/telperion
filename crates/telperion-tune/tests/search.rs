@@ -222,6 +222,10 @@ fn a_refused_build_is_a_miss_and_a_row_that_may_not_move_is_refused() {
     ] {
         root.tune(&[&line[..], &[row]].concat()).refused(code);
     }
+    // One whole value in the range is a range.
+    let one = [&line[..], &["/surface/radialSegments=8.8:9.2"]].concat();
+    let one = root.tune(&[&one[..], &["--row", REACH]].concat()).ok();
+    assert_eq!(one["candidates"][0]["set"][0], 9.0);
     root.tune(&["pick", "s", "1", "--search", "4"])
         .refused("no-search");
 }
@@ -275,6 +279,9 @@ fn a_brief_says_the_habit_and_no_pick_loses_what_the_first_tree_had() {
     root.write("seen.json", &source.to_string());
     let file = root.path("seen.json").display().to_string();
     root.tune(&["brief", "s", "--brief", &file]).ok();
+    root.write("seen.json", r#"{"targets": null}"#);
+    root.tune(&["brief", "s", "--brief", &file])
+        .refused("bad-brief");
 }
 
 #[test]

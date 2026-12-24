@@ -110,10 +110,16 @@ impl Search {
         at
     }
 
-    /// How far apart two points stand, each row in widths of its range.
+    /// How far apart two points stand, each row in widths of its range; one
+    /// whose range is a single value parts none.
     fn apart(&self, a: &[f64], b: &[f64]) -> f64 {
         let row = |(i, s): (usize, &Span)| ((a[i] - b[i]) / (s.high - s.low)).powi(2);
-        self.spans.iter().enumerate().map(row).sum::<f64>().sqrt()
+        let spans = self.spans.iter().enumerate();
+        spans
+            .filter(|(_, s)| s.high > s.low)
+            .map(row)
+            .sum::<f64>()
+            .sqrt()
     }
 
     /// Up to `count` tries that differ, and how many were passed over because
