@@ -53,16 +53,5 @@
   {"seeds": [{"height_m": 10, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 11, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 30, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}], "found": [["V", "major", "one seed is far from the others: height_m 10.0, 11.0, 30.0"]]},
   {"seeds": [{"height_m": 10, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 11, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": null, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}], "found": [["V", "unsure", "the measuring tool refuses this tree"], ["V", "major", "one seed is far from the others: height_m 10.0, 11.0, 0.0"]]},
   {"seeds": [{"height_m": 10, "crown_width_m": 4, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 11, "crown_width_m": 4.5, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}, {"height_m": 12, "crown_width_m": 1, "crown_base_m": 1, "leaf_area_m2": 10, "leaves": 100}], "found": [["V", "major", "one seed is far from the others: crown_width_m 4.0, 4.5, 1.0"]]}
- ],
- "coded": [
-  {"found": [], "own": "PASS", "verdict": "PASS"},
-  {"found": [["T", "major", "x"]], "own": "PASS", "verdict": "REFUSE"},
-  {"found": [["T", "fatal", "x"]], "own": "DOUBT", "verdict": "REFUSE"},
-  {"found": [["T", "minor", "x"]], "own": "PASS", "verdict": "PASS"},
-  {"found": [["T", "unsure", "x"]], "own": "PASS", "verdict": "DOUBT"},
-  {"found": [["X", "later", "x"]], "own": "PASS", "verdict": "PASS"},
-  {"found": [], "own": "DOUBT", "verdict": "DOUBT"},
-  {"found": [], "own": "REFUSE", "verdict": "REFUSE"},
-  {"found": [["T", "minor", "x"], ["B", "minor", "x"], ["L", "minor", "x"]], "own": "REFUSE", "verdict": "REFUSE"}
  ]
 }

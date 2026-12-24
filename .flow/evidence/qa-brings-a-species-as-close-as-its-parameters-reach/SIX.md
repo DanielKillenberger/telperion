@@ -1,8 +1,8 @@
 # The six species the owner called good enough: findings sorted (R7)
 
-24 December 2026. The severe findings come from the test on ten trees (`.flow/evidence/the-check-learns-from-the-owner/TEN.md`), not from new judges. 26 severe findings are 16 different faults: 3 engine gaps and 13 still open. The trees are not changed, so nothing is mended. For an open fault the line names the parameters to try; nobody has tried them, so "open" does not say whether the engine can do it.
+24 December 2026. The severe findings come from the test on ten trees (`.flow/evidence/the-check-learns-from-the-owner/TEN.md`), not from new judges. 26 severe findings are 16 different faults: 2 engine gaps and 14 still open. The frangipani's leaf tufts were a third gap until its spec, `a-dead-stem-end-bears-no-leaves`, was built and merged the same afternoon (#368); whether that mends this tree has not been looked at, so the fault is open again. The trees are not changed, so nothing is mended. For an open fault the line names the parameters to try; nobody has tried them, so "open" does not say whether the engine can do it.
 
-The two new gaps were proven with `gap.py`: 32 tries on the windmill palm and 24 on the crape myrtle, each row at both ends and at two values between, on the generator of this branch. The 56 tries took under a minute, and no judge was asked.
+The two gaps were proven with `gap.py`: 32 tries on the windmill palm and 24 on the crape myrtle, each row at both ends and at two values between, on the generator of this branch. The 56 tries took under a minute, and no judge was asked.
 
 "At reach" for the acacia only means that neither judge named a severe fault.
 
@@ -53,7 +53,7 @@ The two new gaps were proven with `gap.py`: 32 tries on the windmill palm and 24
 
 - **open** H, major: Thin winding branches taper to wires instead of retaining stout fleshy forked ends (parameters to try: `primaryRadiusM` up, `wanderHi` and `wanderRadPerM` down)
 - **open** W, major: Flower clusters occupy bare lower shoots instead of concentrating at leafy crown tips (not known: whether the low flowers stand on the same dead stem ends as the leaf tufts (R1 of `a-dead-stem-end-bears-no-leaves` lists them))
-- engine gap W, major: Leaf tufts surround the lower trunk where terminal rosettes should dominate (`a-dead-stem-end-bears-no-leaves`).
+- **open** W, major: Leaf tufts surround the lower trunk where terminal rosettes should dominate (spec: a-dead-stem-end-bears-no-leaves is finished; the fault is a defect, or needs another try)
 - **open** F, major: Flat repeated stars lack the curved overlapping petals and tubular buds of frangipani (repairable, not tried: `corollaFusion`, `petalCup` and `petalCurl` up)
 - note, first judge: B:minor:Pointed exposed roots should merge more gradually into the foot
 - note, second judge: W:minor:leaf tufts on the foot of the trunk; should be bare there

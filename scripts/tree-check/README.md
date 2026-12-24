@@ -10,14 +10,14 @@ Brings a species as close to the real plant as today's parameters allow, and lis
 | Every severe fault and its ending, the word for a species, the page of gaps | `faults.py` |
 | Causes, and the engine's part | `sorting.md`, `gap.py`, `tries.py` |
 | The guard against a repair that makes a tree worse | `closer.py`, `closer.md` |
-| The same check for a tree in Studio, real or imaginary | `check_tree` and `file_engine_gap` of the MCP server (`docs/remote-mcp-deploy.md`), with one judge |
+| The same check for a tree in Studio, real or imaginary | `check_tree` and `file_engine_gap` of the MCP server (`docs/remote-mcp-deploy.md`), with one judge; its moves are untried and its gaps guesses until proven |
 | Cases that hold the Python rules and the server's together | `cases.json` |
 
 To screen the species still waiting, start with `docs/screen-a-species.md`. It also names what the judges miss.
 
 ## A run
 
-A run is one folder, best under an ignored `raw/`. Its `trees.json` lists the trees: `[{"item", "scientific", "common", "families": [one or three wire families], "seeds": [three]}]`.
+A run is one folder, best under an ignored `raw/`, and a new one for each judging. Its `trees.json` lists the trees: `[{"item", "scientific", "common", "families": [one or three wire families], "seeds": [three]}]`.
 
 1. **Facts.** `python3 -I scripts/tree-check/check.py facts <run>` lists the trees without a pack. A session builds each by `facts.md`: facts and four photographs, every quote checked word for word by `refs.py`, and every photograph with a size or age its source supports, or "size unknown". The pack's `stage` and `known_by` go into `pairs.json` as they are.
 2. **Pictures.** Build once: `telperion-heavy 8 --threads 4 -- cargo build --profile ci --examples`, and for the cards `telperion-heavy 8 --threads 4 -- npm run build`. `draw.py <run>` measures and draws, and queues itself. `telperion-heavy 6 --share -- node scripts/tree-check/card.mjs <run>` draws the library card. Write `drawn/<item>/pairs.json`, ours beside the real plant at the same stage: for `whole`, `leaves` and `trunk` each `ours`, `ours_stage`, `real`, `stage`, `known_by` and, if wanted, `crop`. Paths start at the run folder.
@@ -66,6 +66,8 @@ Measured on 23 Dec 2026 (`.flow/evidence/the-tree-check-knows-an-engine-gap-and-
 | Measuring and drawing | 11 to 18 s, up to 106 s when the card is shared | none | none |
 | First judge | 6 s | 9,000 | 0.06 M |
 | Second judge | 7 s | 9,000, or 13,000 with photographs | 0.02 M |
+| Both judges, only two species in a session (24 Dec) | 50 s | 48,000 | 0.2 M |
+| Both judges of the guard, only two species in a session (24 Dec) | 35 s | 48,000 | 0.2 M |
 | One repair, photographs of the same stage included | 17 min | 250,000 | 6.8 M |
 
 | 190 species, estimated | Time | New tokens |
@@ -82,7 +84,8 @@ So judging is cheap, and repair is over nine tenths of the time. Close the gaps 
 
 ### What still stands in the way
 
-- The loop has never run from start to end. Each step has run on its own, the judges with a verdict still in their prompt.
+- The way back has never run: from an open fault to the maker, and with new trees to the judges again. Facts to result and the guard ran on hawthorn and witch hazel on 24 Dec 2026 (`.flow/evidence/qa-brings-a-species-as-close-as-its-parameters-reach/FIRST-RUN.md`); both came out "not finished", with the owner calling both good enough.
+- The guard and the owner disagree on the one tree where both judges objected, the hawthorn. A joint objection to a tree the owner has approved is shown to the owner and changes nothing.
 - The helper finds photographs of known size, but not yet of the right stage: in the trial they were record trees of 58 m and 400 years, where the list also held a plantation of 26 years. The brief now asks for the plant nearest the age sold, which nobody has tried. No trunk had a known size (`.flow/evidence/every-photograph-has-a-size-and-a-session-starts-from-a-family/TRIAL.md`).
 
 ## What it cannot say yet

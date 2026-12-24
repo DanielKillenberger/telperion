@@ -114,11 +114,3 @@ export function specimens(seeds: readonly Specimen[]): Finding[] {
   }
   return out;
 }
-
-export type Verdict = "PASS" | "REFUSE" | "DOUBT";
-
-/** The plain rule over a judge's findings and that judge's own verdict. */
-export function coded(found: readonly Finding[], own: Verdict): Verdict {
-  if (own === "REFUSE" || found.some(([, s]) => s === "fatal" || s === "major")) return "REFUSE";
-  return own === "DOUBT" || found.some(([, s]) => s === "unsure") ? "DOUBT" : "PASS";
-}

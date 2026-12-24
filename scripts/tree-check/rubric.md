@@ -1,6 +1,6 @@
 <!-- The one rubric of the tree check. bundle.py leaves this note out of what a judge gets.
 
-Between the two marks stands what every judge reads, the MCP server's too (workers/mcp/src/judge.ts). What stands outside them is about a run's folders. The notes at the end, on a verdict and on imaginary trees, are for that server alone; its verdict goes with R8 of the spec `qa-brings-a-species-as-close-as-its-parameters-reach`.
+Between the two marks stands what every judge reads, the MCP server's too (workers/mcp/src/judge.ts). What stands outside them is about a run's folders. The note at the end, on imaginary trees, is for that server alone.
 
 The judges list differences and pass or refuse nothing. They are not told what happens to their answers: faults.py keeps the severe ones, and sorting.md gives each an ending.
 -->
@@ -68,9 +68,6 @@ After them the answers, only one line per item, in the order given, in exactly t
 <item> | <marks, for example K4 T9 B2 R7> | <letter>:<severity>:<what you see, and what it should be> ; <letter>:<severity>:<...>
 
 Items, in order: {items}
-<!-- verdict
-A tree is good enough when it meets the yardstick. If a photograph or a fact contradicts what you know of the species and the verdict hangs on it, say `unsure` and name the conflict. Then give one verdict. `REFUSE` when one fault is fatal or major, or when three or more of the six questions have a minor fault. `DOUBT` when one is unsure, or when two of the six questions have a minor fault. Else `PASS`.
--->
 <!-- imaginary
 This tree is of no real species. Its maker describes what it should be. Do not count it as a fault that it is unlike any real tree, and use neither I nor any question that needs a photograph of the real plant. Ask instead, with the same letters and severities: is it what the description says? And could it have grown: does its trunk carry its crown, does every part hang on another, does wood get thinner outward, do limbs, leaves and flowers sit where growth could have put them, uneven as growth is? A wonder the description asks for, such as glowing leaves or a trunk like a corkscrew, is no fault.
 -->

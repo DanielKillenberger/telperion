@@ -6,7 +6,8 @@ import { createServer } from "node:http";
 const port = Number(process.argv[2] ?? 8790);
 const issues = [], comments = {}, asked = [];
 const compared = Object.fromEntries(["trunk", "forking", "crown", "bark", "leaves", "flowers_and_fruit"].map(question => [question, { photograph: "none", ours: "stand-in" }]));
-const verdict = { compared, findings: [{ letter: "T", severity: "major", text: "stand-in: a straight pole, should lean" }], verdict: "REFUSE" };
+const judged = { compared, findings: [{ letter: "T", severity: "major", text: "stand-in: a straight pole, should lean" }] };
+const sorted = { faults: [{ fault: 1, moves: [{ row: "/traits/form/wanderRadPerM", to: 1.5, why: "stand-in: the trunk winds" }], gap: "", issue: 0 }] };
 
 createServer(async (request, response) => {
   let text = "";
@@ -18,7 +19,7 @@ createServer(async (request, response) => {
   if (pathname === "/seen") return reply({ issues, comments, asked });
   if (pathname === "/v1/messages") {
     asked.push(body);
-    return reply({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(verdict) }] });
+    return reply({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(body.output_config.format.schema.properties.compared ? judged : sorted) }] });
   }
   if (of) {
     const list = comments[of] ??= [];
