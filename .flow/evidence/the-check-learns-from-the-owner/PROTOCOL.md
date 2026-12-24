@@ -29,3 +29,20 @@ Twelve points. A finding in the opposite direction is a miss. Minor findings cou
 ## False alarms
 
 Every fatal or major finding on a control is a false alarm and is listed with the question it came from. A question that mostly gives false alarms is reworded or dropped. The bar, "one fatal or major, or three of the six questions", does not move.
+
+# The form of the answer, one try, fixed before its run
+
+24 December 2026, after [RESULT.md](RESULT.md). The judges wrote a difference down and then made no finding of it, or a finding the other way. The questions stay as they are. Only the answer changes: every finding is a comparison line, so it cannot point elsewhere than its own line.
+
+`<item> <question> | photograph: ... | ours: ... | must become: ... | <letter>:<severity>, no fault: <reason>, or same`
+
+Code checks that each of the six questions has a line, that a line with something to change carries a severity or a reason, and that a finding says what must change. What fails goes back to the judge once.
+
+**Items.** Teak, crape myrtle (the newer stills) and hawthorn as before, and three pairs of real plants: teak, rubber tree, hawthorn. New random names, one run for each judge.
+
+**Success**, both needed:
+
+1. The teak: both judges have a finding on forking or crown that asks for steeper limbs or several steep leaders, and no fatal or major finding that asks for limbs that spread more or lie flatter.
+2. No fatal or major finding on the three real pairs, by either judge.
+
+Then the form goes in with the questions. Otherwise the questions go in alone, the teak is recorded as an open gap, and there is no second try. Written down as well, but not part of success: whether the crape myrtle's number of stems and the hawthorn's crown shaped by wind become findings.
