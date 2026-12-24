@@ -1,6 +1,43 @@
 # Norway spruce: straight sticks round a pole
 
-24 December 2026, builder. **Fourth round: this part is the current state.** The rounds below are kept as the record; `versions.json` names each round's version. The shipped preset is not changed, and no physiology row was moved.
+24 December 2026, builder. **Fifth round: this part is the current state.** The rounds below are kept as the record; `versions.json` names each round's version. The shipped preset is not changed, and no physiology row was moved.
+
+## Fifth round: uneven tiers, drooping at the whole tree
+
+The owner on the fourth round, 24 December, 15:35: "Not yet (big one is too regular and drooping isn't there and it needs to be thinner towards the end of the branch like tips.)"
+
+Five tries, all looked at on seeds 1 to 3 at 30 and 60 years, the last on twelve seeds. The rows the owner saw are `judged 24 Dec 15:35` in `versions.json`; `last` is the new version. `fifth-round.jpg` shows both beside the photographs.
+
+| The owner's point | At the whole tree of 60 years |
+|---|---|
+| too regular | **mended for the most part**: on all twelve seeds the tiers can no longer be counted; limbs differ in length and slope. Seeds 4, 5, 6 and 8 are still slim columns |
+| drooping isn't there | **mended**: the limbs fall from the stem and the side shoots hang from them, plain from a distance on all twelve seeds. In photograph 1 the outer end of a limb turns up again; ours keeps falling. That is the gap named in the fourth round |
+| thinner towards the end of the branch | **partly**: the edge of the crown is more pointed, but close up a limb still ends in a broad tuft. **A cause is missing**, below |
+
+What the tree of 30 years loses: it is looser and shaggier, single limbs stand out (seed 1), and the stem is a zigzag near the top on seeds 5, 6 and 8. The zigzag comes from `F/whorlStrength` 0.5; at 1 the stem is straighter and the tiers return.
+
+What moved from the rows the owner saw: `F/whorlStrength` 1 to 0.5, `F/lateralPitchHi` to -1.5, `F/tropismHi` to 5, `F/limbLift` to 0, `F/wanderRadPerM` to 0.3, `F/wanderHi` to 2, `F/twigDroopLo` 4.5 to 5, `F/crownClearFrac` 0.08, `F/crownClearStrength` 6, `F/twigReachM` 0.62, `F/lateralPlanarity` 0.6, `F/boughUpturn` 1.1, `F/lateralAngleTarget` -0.75, `F/fineShootLeafM2` 0.0095, `F/budStockPerM` 28 to 45, `F/apicalControl` 0.765 to 0.75, `F/heightScale` 68 to 76. No physiology row moved.
+
+| Mean of twelve seeds | seen by the owner | last |
+|---|---|---|
+| height, 30 and 60 years, m | 11.3, 26.1 | 12.8, 28.2 |
+| branches, 30 and 60 years | 23,640, 123,389 | 22,100, 96,935 |
+| needle sprays, 30 and 60 years | 33,629, 168,094 | 31,559, 138,775 |
+
+### Missing cause: twigs that shorten towards the young end of a limb
+
+28 changes of one row each on the new version, 60 years, seed 1 (`thin-ends.txt`). None thins only the outer part of a limb:
+
+| Row | What it does |
+|---|---|
+| `F/twigReachM` 0.35 | slims the tuft along the whole limb; the nearest to what is wanted, but the crown opens (66,947 branches) |
+| `F/shootMaxM` 0.7 | a narrower tree, 8.0 m |
+| `F/fineShootLeafM2` 0.02 | thins everything, and the tree is 20.5 m tall |
+| `F/paStepBranch` 0.22 | thin limbs, and the tree is 34.9 m tall |
+| `F/twigRadialScale` 0 and 2 | hardly visible |
+| `F/budDecayRate`, `F/twigPlagiotropy`, `F/twigLightSeek` | nothing to see |
+
+Read in `crates/telperion-core/src/grow/twigs.rs` (the length of a twig, where `wood_factor` is set): a twig's length is the reach row, times a factor that grows with the distance from the trunk, times 0.55 to 1 with the thickness of the wood that bears it, and on the end piece of a limb that last factor is always 1. So twigs are longest at a limb's end. On a real spruce the youngest piece carries one year's short shoots and each older piece one year's growth more. Missing cause: **a twig's length follows the age of the wood that bears it.** Not tried in the engine.
 
 ## Fourth round: size and drooping
 

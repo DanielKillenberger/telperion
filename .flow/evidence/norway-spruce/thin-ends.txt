@@ -1,0 +1,38 @@
+# Fifth round. Tries Z1 to Z5 over the shipped rows and the owner-seen version; Z5 is `last` in versions.json
+Z1: F/whorlStrength=.6,F/twigReachM=.55,F/lateralPlanarity=.5,F/boughUpturn=.9,F/upturnHalfM=2.5,F/lateralAngleTarget=-.15,F/lateralPitchHi=-1.5,F/tropismHi=5,F/limbLift=.03,F/wanderRadPerM=.3,F/wanderHi=2,F/fineShootLeafM2=.009,F/budStockPerM=45
+Z2: F/whorlStrength=.5,F/twigReachM=.6,F/lateralPlanarity=.45,F/boughUpturn=.7,F/upturnHalfM=2,F/lateralAngleTarget=-.25,F/lateralPitchHi=-1.5,F/tropismHi=5,F/limbLift=0,F/wanderRadPerM=.3,F/wanderHi=2,F/fineShootLeafM2=.01,F/budStockPerM=35,F/apicalControl=.75
+Z3: F/whorlStrength=.5,F/lateralPitchHi=-1.5,F/tropismHi=5,F/limbLift=0,F/wanderRadPerM=.3,F/wanderHi=2,F/twigDroopLo=5,F/crownClearFrac=.08,F/crownClearStrength=6,F/twigReachM=.55,F/lateralPlanarity=.55,F/boughUpturn=.7,F/upturnHalfM=2,F/lateralAngleTarget=-.25,F/fineShootLeafM2=.01,F/budStockPerM=35,F/apicalControl=.725,F/heightScale=80
+Z4: F/whorlStrength=.5,F/lateralPitchHi=-1.5,F/tropismHi=5,F/limbLift=0,F/wanderRadPerM=.3,F/wanderHi=2,F/twigDroopLo=5,F/crownClearFrac=.08,F/crownClearStrength=6,F/twigReachM=.5,F/lateralPlanarity=.55,F/boughUpturn=1.1,F/upturnHalfM=2,F/lateralAngleTarget=-.5,F/fineShootLeafM2=.0095,F/budStockPerM=45,F/apicalControl=.75,F/heightScale=76
+Z5: F/whorlStrength=.5,F/lateralPitchHi=-1.5,F/tropismHi=5,F/limbLift=0,F/wanderRadPerM=.3,F/wanderHi=2,F/twigDroopLo=5,F/crownClearFrac=.08,F/crownClearStrength=6,F/twigReachM=.62,F/lateralPlanarity=.6,F/boughUpturn=1.1,F/upturnHalfM=2,F/lateralAngleTarget=-.75,F/fineShootLeafM2=.0095,F/budStockPerM=45,F/apicalControl=.75,F/heightScale=76
+
+# One-row changes on Z5, 60 years, seed 1: does a row thin the outer part of a limb?
+last: =last
+Z5:
+reach.35: F/twigReachM=.35
+reach.9: F/twigReachM=.9
+radial0: F/twigRadialScale=0
+radial2: F/twigRadialScale=2
+primRad.004: F/primaryRadiusM=.004
+primRad.016: F/primaryRadiusM=.016
+secGrowth.5: F/secondaryGrowth=.5
+fork0: F/twigForkProb=0
+fineLen.03: F/fineShootLenM=.03
+fineLen.08: F/fineShootLenM=.08
+fineLeaf.02: F/fineShootLeafM2=.02
+fineLeaf.005: F/fineShootLeafM2=.005
+budDecay.3: F/budDecayRate=.3
+budStock5: F/budStockPerM=5
+shootMax.7: F/shootMaxM=.7
+shootMax1.4: F/shootMaxM=1.4
+ready6: F/branchReadiness=6
+ready16: F/branchReadiness=16
+acro.2: F/acrotonyStart=.2
+acro.95: F/acrotonyStart=.95
+symDecay.5: F/sympodialOrderDecay=.5,F/sympodialAbort=.2
+paAge.01: F/paAgingRate=.01
+paStep.22: F/paStepBranch=.22
+plagio.9: F/twigPlagiotropy=.9
+seek0: F/twigLightSeek=0
+droopHi0: F/twigDroopHi=0
+droopLo2: F/twigDroopLo=2
+relax: F/apicalRelax=.5

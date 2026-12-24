@@ -143,7 +143,7 @@
    "/traits/form/paAgingRate": 0.007,
    "/traits/form/wanderHi": 2.0
   },
-  "last": {
+  "judged 24 Dec 15:35": {
    "/traits/form/twigDroopLo": 4.5,
    "/traits/form/upturnHalfM": 2.0,
    "/traits/form/shootOrthotropy": 0.2,
@@ -152,10 +152,34 @@
    "/traits/form/budStockPerM": 28.0,
    "/material/leafSheen": 0.0,
    "/material/leafReflectance": 0.02
+  },
+  "last": {
+   "/traits/form/twigDroopLo": 5.0,
+   "/traits/form/upturnHalfM": 2.0,
+   "/traits/form/shootOrthotropy": 0.2,
+   "/traits/form/heightScale": 76.0,
+   "/traits/form/apicalControl": 0.75,
+   "/traits/form/budStockPerM": 45.0,
+   "/material/leafSheen": 0.0,
+   "/material/leafReflectance": 0.02,
+   "/traits/form/whorlStrength": 0.5,
+   "/traits/form/lateralPitchHi": -1.5,
+   "/traits/form/tropismHi": 5.0,
+   "/traits/form/limbLift": 0.0,
+   "/traits/form/wanderRadPerM": 0.3,
+   "/traits/form/wanderHi": 2.0,
+   "/traits/form/crownClearFrac": 0.08,
+   "/traits/form/crownClearStrength": 6.0,
+   "/traits/form/twigReachM": 0.62,
+   "/traits/form/lateralPlanarity": 0.6,
+   "/traits/form/boughUpturn": 1.1,
+   "/traits/form/lateralAngleTarget": -0.75,
+   "/traits/form/fineShootLeafM2": 0.0095
   }
  },
  "page light": {
   "sunAzimuth": 85,
   "sunElevation": 40
- }
+ },
+ "seen by the owner": "judged 24 Dec 15:35"
 }
