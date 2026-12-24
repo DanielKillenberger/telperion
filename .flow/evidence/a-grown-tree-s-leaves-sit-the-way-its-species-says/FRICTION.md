@@ -23,3 +23,18 @@ for its whole 10 minutes, at 0 to 2 % use most of the time. The measurements als
 read the checkout, so the leaf branch's new head had to be merged in a scratch
 worktree meanwhile. What would have removed it: the card released while a job
 only computes, or short drawing jobs let in between.
+
+## 24 Dec 2026, 05:15 to 06:50: the landscape check fails on its base
+
+`npm run test:landscape` stops on a 404 the base has too, and one run under load
+also missed the first tree's five seconds. Telling machine and base from change
+took two runs of each, and the job waited over an hour for the card. What would
+have removed it: the missing file served or no longer asked for, and the check
+run where the base is known to pass.
+
+## 24 Dec 2026, 07:06: a web test that needed luck stopped the gate
+
+"files one issue when two report the same gap at once" expected two requests to
+overlap. On a loaded desktop the first was done before the second began. The gate
+stopped after 20 minutes. Mended here: the test now holds the first report open
+until the other has its answer. It still fails when the lock is taken out.

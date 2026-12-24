@@ -51,18 +51,38 @@ Studio, medians of three rounds, on the earlier base `18eaa4b17`, load 7 to 22:
 | weeping willow | 4683 to 4482 | 6.1 to 6.1 | 8.7 to 8.0 |
 | European beech | 4156 to 4481 (+7.8 %) | 10.2 to 6.7 | 10.5 to 10.4 |
 
-three.js, WebGL, 61 frames, medians of four alternating rounds, load 5 to 8:
+three.js, WebGL, 61 frames, medians of three alternating rounds, load 17 to 20. The last column is a trial that is not in this branch: five leaves to an instance, with the same picture to the pixel.
 
-| Tree | At 40 m, ms | Close, ms |
-|---|---|---|
-| silver birch | 3.35 to 6.05 (**+81 %**, past the line) | 3.95 to 5.9 (**+49 %**, past the line) |
-| weeping willow | 5.25 to 5.0 | 6.3 to 6.3 |
-| European beech | 6.65 to 6.5 | 5.35 to 5.6 (+5 %) |
+| Tree, distance | Before, ms | After, ms | Five leaves to an instance |
+|---|---|---|---|
+| silver birch, 40 m | 3.4 | 6.0 (**+76 %**, past the line) | 3.0 |
+| silver birch, close | 3.9 | 5.8 (**+49 %**, past the line) | 3.8 |
+| weeping willow, 40 m | 5.2 | 4.7 | 4.3 |
+| weeping willow, close | 6.2 | 6.0 | 6.1 |
+| European beech, 40 m | 6.6 | 6.4 | 6.3 |
+| European beech, close | 5.3 | 5.2 | 5.2 |
 
-The birch's own time does not come from the pose, the camera angle, the outline mask, the colours, the order of the leaves or the index size: each was changed alone and the time stayed.
+An earlier set at load 5 to 8 gave the birch 3.35 to 6.05 and 3.95 to 5.9. The cause is the size of an instance: a birch leaf is 45 vertices, and the card draws many very small instances slowly.
 
 `species_measure` now reads a birch's leaf area six times larger. Five of that is the count; the rest is that it had measured only the first and smallest leaf of each shoot. What is drawn has not grown: the triangles are the same number.
 
 ## R8
 
 `species_measure` counts stems that began as side shoots at the ground and reports the thickest, and one leaf shrunk to nothing no longer stops it. Crape myrtle: 6 to 8 stems, 16 to 17 cm at 40 years, 25 cm at 60. Still open: a frangipani that forks just above the ground is refused, because no single stem crosses breast height.
+
+## Live in the browser
+
+The MergeFoundry browser has no WebGPU adapter, so the headless scripts ran instead.
+
+- `npm run test:render`: passed at `4635cb7d4`, 11 presets, all views, two timing sessions. The three commits after it changed which leaves outlast the winter, in the core and in four shaders.
+- `npm run test:landscape`: **fails on the base and on this branch alike**, on one missing file (404) that the page asks for. Each was run twice, by turns, under changing load:
+
+| | Before | After |
+|---|---|---|
+| First tree, ms (limit 5,000) | 2,561 and 2,999 | 5,725 and 3,059 |
+| Slowest twentieth of frames in growth, ms | 50 and 50 | 66.7 and 50 |
+| All 256 trees grown, s | 51.7 and 64.4 | 53.1 and 66.5 |
+| Graphics memory at the end, MB | 759 and 778 | 913 and 850 (about +15 %) |
+| Graphics memory at its peak, MB | 861 and 870 | 1,036 and 974 (about +16 %) |
+
+The first run after the change missed two limits that the second kept. The valley's oaks, birches, beeches and spruces need about 15 percent more graphics memory. No line was set for that; the 5 percent in R7 is the build's own memory.
