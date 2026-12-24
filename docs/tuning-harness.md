@@ -137,7 +137,10 @@ the foliage length and width as `.min`, `.median` and `.max`, and the rest
 `tune init` prints. `crown_profile.0` to `.9` are the crown's width in ten
 equal height bands from the ground up, each as a share of the tree's height.
 A reply's `metrics` is the mean over the seeds and `spread` each metric's
-lowest and highest seed.
+lowest and highest seed. In `metrics.json` every seed also carries
+`geometry`, a digest of the vertices of its wood, leaves and flowers where
+they stand. Two iterations with one digest are one shape: the row between
+them changed nothing but, at most, shading.
 
 A target is inside its range, `below` or `above`. Its distance is zero
 inside and otherwise the gap to the nearer end in widths of the range (for
@@ -160,6 +163,12 @@ complete.
 An iteration's metrics are stamped with a digest of the generator that
 measured them. `eval` measures an iteration again when this build's digest
 differs, and `probe` and `sweep` refuse a stale HEAD until it has.
+
+## When no parameter reaches it
+
+`scripts/tree-check/sorting.md` says how to tell a value from a missing cause.
+Its `gap.py try` grows a row at both ends and between through `tune patch`,
+and compares the `geometry` of the tries.
 
 ## Promote
 

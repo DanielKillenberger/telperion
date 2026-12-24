@@ -2,10 +2,18 @@
 //! through its curve, surfaced on the device and out as pixels. Skips with a
 //! reason where there is no GPU to ask; it never fails for lack of one.
 use telperion_core::mesh;
-use telperion_render::{hero_pose, render, Renderer, GROUND_REACH, STILL_FORMAT};
+use telperion_render::{hero_pose, render, Gpu, Renderer, GROUND_REACH, STILL_FORMAT};
 
 mod common;
 use common::gpu;
+
+/// Every device test here skips where no card answers, and so passes. The gate
+/// runs this one before them, to know that they will draw.
+#[test]
+#[ignore = "release check: a graphics card; scripts/gate.py asks it before its device parts"]
+fn a_graphics_card_answers() {
+    pollster::block_on(Gpu::request(None)).expect("a graphics card");
+}
 
 #[test]
 fn a_tree_reaches_the_pixels() {
