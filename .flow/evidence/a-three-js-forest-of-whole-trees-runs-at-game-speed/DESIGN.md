@@ -1,6 +1,6 @@
 # R1: baseline and design, for the host's answer
 
-23 Dec 2026. RTX 3080 (driver 620.85.02), 2560 x 1440, 4x antialiasing, headless Chromium, three.js 0.187. The scene has 4,000 trees of six models (Norway spruce and Scots pine, large, medium and sapling) and 450 seedlings. Shoots carry the middle steps of `9ae5ab957`. Nothing under `packages/` or the core is built yet; every number comes from the throwaway page in `trial/`.
+23 Dec 2026. RTX 3080 (driver 620.85.02), 2560 x 1440, 4x antialiasing, headless Chromium, three.js 0.187. The scene has 4,000 trees of six models (Norway spruce and Scots pine, large, medium and sapling) and 450 seedlings. Shoots carry the middle steps of `9ae5ab957`. Nothing under `packages/` or the core is built yet; every number comes from a throwaway page, since removed (`trial/page.js` at 3b69216da).
 
 A frame is fenced: submitted, then waited for, so script time and card time add up. Frame times are the median of three runs' medians, with the range of the three; p99 is the worst of the three runs. Load average was 4.4 to 10.9 and the card was 0 to 3 % busy before each run.
 
