@@ -116,7 +116,7 @@ The flowers are a second foliage (`Outputs::organ`, `TreeMesh::organ`), none whe
 
 ## Detail levels of a shoot, a compound leaf and a flower
 
-`foliage/steps.rs` completes the ladder of every element built of small parts (needles, scales, leaflets). Where a level draws more than four times the triangles of the one before, it puts steps between them: each part as one six-cornered blade, then half as many, each wider. A gap that still stands below the finest level, beside a level the grower drew itself, gets one step of four-cornered spindles near its middle, each turned to where the others hide least. Three rules hold every step to the finest level:
+`foliage/steps.rs` completes the ladder of every element built of small parts (needles, scales, leaflets). Where a level draws more than four times the triangles of the one before, it puts steps between them: each part as one six-cornered blade, then half as many, each wider. A gap that still stands below the finest level, beside a level the grower drew itself, gets one step of four-cornered spindles near its middle, each turned to where the others hide least. It is left out where its triangles face another way than the finest level's, as the few flat scales of a spray do. Three rules hold every step to the finest level:
 
 - It hides the same sky, seen from six sides. The width is fitted until it does.
 - Its `deviation` is how far a part's outline leaves its own, or the width it gained on either side if that is more, counted double on a long needle. A step of spindles takes one between its neighbours', as far along as its triangles are, because the grower judges its own levels by their whole outline. `select.wgsl` draws the coarsest level that stays under half a pixel.
