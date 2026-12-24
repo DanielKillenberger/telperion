@@ -401,7 +401,7 @@ typedef struct TelperionFractureEvent {
 uint32_t telperion_abi_version(void);
 const char* telperion_last_error(void);
 
-/* ---- Presets & 462-float parameter space ---- */
+/* ---- Presets & 463-float parameter space ---- */
 uint32_t telperion_param_count(void);
 uint32_t telperion_preset_count(void);
 TelperionStatus telperion_preset_info(uint32_t index, TelperionPresetInfo* out_info);
@@ -542,7 +542,8 @@ TelperionStatus telperion_mesh_organ_opening_draws(
 );
 /* What a renderer lays the flowers' stalks from (docs/unreal-plugin.md): lengths in
  * metres, a droop in [-1, 1] (above 0 hangs, below 0 stands) and the linear colours of the
- * stalk and of the cup it ends in under the flower. */
+ * stalk and of the cup it ends in under the flower. `forked` is 1 where stalks bear smaller
+ * ones, else 0: a stalk then stands before its own flower opens and after it has faded. */
 typedef struct TelperionStalkParams {
     float rachis_m;
     float droop;
@@ -550,6 +551,7 @@ typedef struct TelperionStalkParams {
     float pedicel_m;
     float stalk_rgb[3];
     float cup_rgb[3];
+    float forked;
 } TelperionStalkParams;
 /* Per organ, in foliage view order: where its inflorescence is seated on the wood (xyz in
  * metres), the emerged share of its stalks, and the limb that carries the seat. */

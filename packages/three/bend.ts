@@ -5,7 +5,7 @@
  * The GLSL is `eval_limb` of the reference renderer's `wind.wgsl`, statement
  * for statement, applied as `wood.wgsl` and `foliage.wgsl` apply it: a wood
  * vertex is moved and its normal turned; a placement is moved and turned
- * whole, about its seat. `deformPoint` in `telperion` is the same cantilever
+ * whole, about its seat: a flower's is its inflorescence's. `deformPoint` in `telperion` is the same cantilever
  * on the CPU. */
 import { DataTexture, FloatType, RGBAFormat, type IUniform, type Material } from "three";
 import { POSE_FLOATS } from "telperion";
@@ -31,6 +31,7 @@ const DECLARATIONS = /* glsl */ `
 uniform sampler2D telperionPoses;
 uniform bool telperionMoving;
 attribute uint aLimbId;
+attribute vec3 aSeat;
 
 vec3 telperionRotate(vec4 q, vec3 v) {
 	vec3 t=2.0*cross(q.xyz, v);
@@ -89,7 +90,8 @@ const LIMB = /* glsl */ `
 	#ifdef USE_INSTANCING
 		mat3 telperionPlaced = mat3( instanceMatrix );
 		mat3 telperionUnplaced = transpose( telperionPlaced ) / max( dot( telperionPlaced[ 0 ], telperionPlaced[ 0 ] ), 1e-20 );
-		vec3 telperionSeat = instanceMatrix[ 3 ].xyz;
+		vec3 telperionAt = instanceMatrix[ 3 ].xyz;
+		vec3 telperionSeat = dot( aSeat, aSeat ) > 0.0 ? aSeat : telperionAt;
 		if ( telperionMoving ) telperionLimb( telperionSeat, telperionMoved, telperionTurned );
 	#else
 		if ( telperionMoving ) telperionLimb( position, telperionMoved, telperionTurned );
@@ -107,7 +109,7 @@ const NORMAL = /* glsl */ `
 const POSITION = /* glsl */ `
 	if ( telperionMoving ) {
 		#ifdef USE_INSTANCING
-			transformed = telperionUnplaced * ( telperionMoved - telperionSeat + telperionRotate( telperionTurned, telperionPlaced * transformed ) );
+			transformed = telperionUnplaced * ( telperionMoved - telperionAt + telperionRotate( telperionTurned, telperionPlaced * transformed + telperionAt - telperionSeat ) );
 		#else
 			transformed = telperionMoved;
 		#endif
@@ -130,7 +132,8 @@ export function bendVertexShader(source: string): string {
 }
 
 /** Makes `material` draw its meshes bent by `uniforms`' poses. Every mesh it
- * draws needs an `aLimbId` attribute. */
+ * draws needs an `aLimbId` attribute; a placement without an `aSeat` moves
+ * about its own foot. */
 export function bend(material: Material, uniforms: BendUniforms): void {
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);

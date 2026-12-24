@@ -382,21 +382,28 @@ fn check_compaction(
 /// each thins on its own.
 #[test]
 fn an_inflorescence_is_kept_or_dropped_whole() {
-    use telperion_core::foliage::WITHERED;
     let Some(gpu) = device() else { return };
-    let mut foliage = interleaved(4_000, 4);
+    // Three florets and their rachis, then a cluster of 128 florets, whose
+    // rachis stands behind every 64.
+    kept_whole(&gpu, 4, &[3], 1_000);
+    kept_whole(&gpu, 130, &[64, 129], 100);
+}
+
+fn kept_whole(gpu: &Gpu, unit: usize, rachises: &[usize], units: usize) {
+    use telperion_core::foliage::WITHERED;
+    let mut foliage = interleaved(units * unit, 4);
     for (id, leaf) in foliage.instances.leaves.iter_mut().enumerate() {
         // Every instance a metre ahead at unit scale, each unit turned its
         // own way so its rachis ranks apart from the others.
-        leaf[0] = (id / 4) as u32 * 2_654_435_761 % (1 << 30);
+        leaf[0] = ((id / unit) as u32).wrapping_mul(2_654_435_761) % (1 << 30);
         leaf[1] = 0;
         leaf[2] = u32::from(half(1.0)) << 16;
-        if id % 4 == 3 {
+        if rachises.contains(&(id % unit)) {
             leaf[2] |= WITHERED;
         }
     }
-    let mut selection = Select::new(&gpu);
-    selection.submit(&gpu, &foliage, &foliage.element, Level::Chosen);
+    let mut selection = Select::new(gpu);
+    selection.submit(gpu, &foliage, &foliage.element, Level::Chosen);
     selection.set_stalk(1e-4, 0.0, 0.0);
     let camera = Camera {
         position: telperion_core::math::Vec3::ZERO,
@@ -407,13 +414,13 @@ fn an_inflorescence_is_kept_or_dropped_whole() {
         far: 10.0,
     };
     let mut encoder = gpu.encoder(&Default::default());
-    selection.dispatch(&gpu, &mut encoder, &camera, (2, 2), true, None);
+    selection.dispatch(gpu, &mut encoder, &camera, (2, 2), true, None);
     gpu.submit([encoder.finish()]);
-    let chosen: Vec<u32> = (selection.chosen(&gpu).into_iter())
+    let chosen: Vec<u32> = (selection.chosen(gpu).into_iter())
         .map(|level| level.unwrap_or(4))
         .collect();
     let mut kept = 0;
-    for unit in chosen.chunks(4) {
+    for unit in chosen.chunks(unit) {
         let drawn: Vec<bool> = unit.iter().map(|&c| c < 4).collect();
         assert!(
             drawn.iter().all(|&d| d == drawn[0]),
@@ -421,7 +428,10 @@ fn an_inflorescence_is_kept_or_dropped_whole() {
         );
         kept += usize::from(drawn[0]);
     }
-    assert!((200..800).contains(&kept), "{kept} of 1000 units kept");
+    assert!(
+        (units / 5..units * 4 / 5).contains(&kept),
+        "{kept} of {units} units kept"
+    );
 }
 
 /// `v` as the half float a placement's scale is stored in.

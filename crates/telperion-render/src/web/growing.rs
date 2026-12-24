@@ -86,6 +86,13 @@ impl WebRenderer {
         live.redraw.ask();
         Ok(submitted_json(&submitted))
     }
+
+    /// Compiles in the background what `family`'s tree will be drawn through,
+    /// while it still grows. Changes nothing on the canvas.
+    pub fn expect(&self, family: &str) -> std::result::Result<(), JsError> {
+        self.borrow()?.expect(&parsed(family)?);
+        Ok(())
+    }
     /// Uploads a pre-packed `STP1` Studio worker packet onto the GPU without
     /// running CPU growth, mass grid binning, or wind spatial mapping on the
     /// render thread.

@@ -34,8 +34,13 @@ import {
 const NOTE_MS = 32;
 
 export interface WorkerSubmitStage {
+  expect(family: Family): void;
   submitStudio(family: Family, packet: Uint8Array): Submitted;
+  shown(current: () => boolean): Promise<void>;
 }
+
+/** Where a grown tree goes up, once it is there. */
+type Staged = WorkerSubmitStage | Promise<WorkerSubmitStage>;
 
 export interface WorkerRunner {
   worker: GrowthClient;
@@ -176,7 +181,7 @@ async function advanceCuts(
 }
 
 async function drawSceneWithWorker(
-  stage: WorkerSubmitStage,
+  staged: Staged,
   held: Held,
   kind: Kind,
   family: Family,
@@ -256,6 +261,7 @@ async function drawSceneWithWorker(
         // so cancelling during the wound hold leaves the cut unapplied.
         if (!(await advanceCuts(runner, held, handle, made, cuts, at, true, pace))) return null;
         const uncut = await runner.worker.step(at, unfolding, runner.windActive(), false);
+        const stage = await staged;
         if (!pace.current()) {
           release(held);
           return null;
@@ -263,6 +269,8 @@ async function drawSceneWithWorker(
         last = stage.submitStudio(family, new Uint8Array(uncut.buffer));
         handle.setCommitted(uncut.committed);
         pace.drawn(at, last, true);
+        await stage.shown(pace.current);
+        if (!pace.current()) return null;
         await pace.wait(WOUND_MS);
         if (!pace.current()) return null;
       }
@@ -277,6 +285,7 @@ async function drawSceneWithWorker(
           ? await inFlight
           : await runner.worker.step(at, unfolding, runner.windActive(), includePick);
       inFlight = null;
+      const stage = await staged;
 
       if (!pace.current()) {
         // A cancelled plain step is still usable on resume. No picker, cuts
@@ -301,12 +310,13 @@ async function drawSceneWithWorker(
       if (packet.pickBuffer !== undefined) {
         handle.setPicker(makePicker(new Uint8Array(packet.pickBuffer)));
       }
-      const shownAt = performance.now();
       pace.drawn(at, last);
 
       if (nextAt !== undefined) {
-        const remaining = stepMs - (performance.now() - shownAt);
-        if (remaining > 0) await pace.wait(remaining);
+        // A step's time on screen starts with its picture, which the first of
+        // a visit's trees waits for while the browser compiles its programs.
+        await stage.shown(pace.current);
+        if (pace.current()) await pace.wait(stepMs);
         if (!pace.current()) {
           swallow(inFlight);
           inFlight = null;
@@ -324,9 +334,10 @@ async function drawSceneWithWorker(
 }
 
 /** Worker-decoupled counterpart of `draw`: runs all CPU growth and packing in
- *  the Web Worker and submits transferred buffers to `stage.submitStudio`. */
+ *  the Web Worker and submits transferred buffers to `stage.submitStudio`. The
+ *  stage may still be on its way: the tree grows meanwhile. */
 export async function drawWithWorker(
-  stage: WorkerSubmitStage,
+  staged: Staged,
   held: Held,
   kind: Kind,
   family: Family,
@@ -334,12 +345,16 @@ export async function drawWithWorker(
   runner: WorkerRunner,
   scene?: Scene,
 ): Promise<Submitted | null> {
+  // What the tree is drawn through compiles while it grows. A stage that
+  // cannot be had is reported where the tree goes up.
+  Promise.resolve(staged).then((stage) => stage.expect(family)).catch(() => {});
   // Only one-shot previews (Blend) have no scene to retain.
   if (!scene && kind === "build") {
     release(held);
     const buffer = await runner.worker.build(wire(family), runner.windActive());
+    const stage = await staged;
     if (!pace.current()) return null;
     return stage.submitStudio(family, new Uint8Array(buffer));
   }
-  return drawSceneWithWorker(stage, held, kind, family, pace, scene ?? { environment: OPEN_SKY }, runner);
+  return drawSceneWithWorker(staged, held, kind, family, pace, scene ?? { environment: OPEN_SKY }, runner);
 }

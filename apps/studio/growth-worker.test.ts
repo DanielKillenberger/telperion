@@ -244,12 +244,14 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
     const client = new GrowthWorkerClient(() => fake);
     const submittedAges: number[] = [];
     const stage: WorkerSubmitStage = {
+      expect: () => {},
       submitStudio: (_family, packet) => {
         const at = packet.byteLength === 8 ? new Float64Array(packet.buffer)[0] : new Uint32Array(packet.buffer)[0];
         submittedAges.push(at);
         log.push(`gpu:submit ${at}`);
         return { foliageInstances: at, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } };
       },
+      shown: async () => { log.push("gpu:shown"); },
     };
     const fakeHit: WoodHit = {
       segment: 7,
@@ -340,6 +342,30 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
     expect(waits.every((w) => w <= FLOOR_MS && w >= 0)).toBe(true);
   });
 
+  it.each(["grow", "year"] as const)("holds a %s's first step, wound and all, until its picture is drawn", async (kind) => {
+    const { log, stage, runner, pace, held } = harness(2);
+    let draw!: () => void;
+    let current = true;
+    stage.shown = () => new Promise((resolve) => { draw = resolve; });
+    // Year 1 of a grow-in is reached at once when it goes on from year 0.9.
+    const scene = kind === "grow" ? { ...under([topped("top", 1)]), from: 0.9 } : under([]);
+    const run = drawWithWorker(stage, held, kind, aged(2), pace(() => current), runner, scene);
+    const submits = () => log.filter((line) => line.startsWith("gpu:submit")).length;
+    const waits = () => log.filter((line) => line.startsWith("pace:wait") && line !== "pace:wait 32").length;
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+    await settle();
+    expect([submits(), waits()]).toEqual([1, 0]);
+    expect(log.some((line) => line.startsWith("worker:cut"))).toBe(false);
+    draw();
+    await settle();
+    expect([submits(), waits()]).toEqual([2, 1]);
+    // A run nobody wants any more ends on the picture it waits for.
+    current = false;
+    draw();
+    expect(await run).toBeNull();
+    expect([submits(), waits()]).toEqual([2, 1]);
+  });
+
   it("cancels stale worker requests cleanly under latest-wins without uploading stale buffers", async () => {
     const uploaded: string[] = [];
     const deferred: { req: GrowthWorkerRequest; resolve: () => void }[] = [];
@@ -358,10 +384,12 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
     const client = new GrowthWorkerClient(() => fake);
     const held: Held = { growth: null, family: null, scene: null };
     const stage: WorkerSubmitStage = {
+      expect: () => {},
       submitStudio: (family) => {
         uploaded.push(family.age === OAK.age ? "oak" : "spruce");
         return { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } };
       },
+      shown: async () => {},
     };
     const runner: WorkerRunner = { worker: client, windActive: () => false };
     const queue = latestBuild(async (family: Family, current) => {
@@ -471,7 +499,9 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
       const client = new GrowthWorkerClient(() => fake);
       const held: Held = { growth: null, family: null, scene: null };
       const stage: WorkerSubmitStage = {
+        expect: () => {},
         submitStudio: () => ({ foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
+        shown: async () => {},
       };
       await expect(drawWithWorker(stage, held, "grow", aged(2), {
         current: () => true,
@@ -509,7 +539,9 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
       waiting: () => false,
       frame: () => { throw new Error("unexpected frame"); },
       orbit: () => null,
+      expect: () => {},
       submitStudio: () => ({ foliageInstances: 10, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
+      shown: async () => {},
     };
     const run = stageRun(stage, held, (p) => ({ ...OAK, age: p.family.age }), {
       growing: (label) => growingStates.push(label),

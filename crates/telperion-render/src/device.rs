@@ -152,6 +152,13 @@ pub struct Gpu {
     pub(crate) ledger: Arc<crate::buffer::Ledger>,
     /// The wood surfacing passes' programs, one lazy cache per site specialization.
     pub(crate) curve: Arc<[std::sync::OnceLock<Vec<crate::programs::Program>>; 3]>,
+    /// Whether programs are made where they are stated rather than when a
+    /// frame first needs them (`later.rs`): the forest's, whose trees come
+    /// into view between two frames.
+    pub(crate) up_front: bool,
+    /// The programs made so far, each by its name and its place (`later.rs`).
+    #[cfg(test)]
+    pub(crate) made: Arc<Mutex<std::collections::BTreeSet<(&'static str, usize)>>>,
     /// The programs the browser is compiling, until `programs::ready`.
     #[cfg(target_arch = "wasm32")]
     pub(crate) programs: std::rc::Rc<crate::programs::Pending>,
@@ -305,6 +312,9 @@ impl Gpu {
             lost,
             ledger,
             curve: Arc::default(),
+            up_front: false,
+            #[cfg(test)]
+            made: Arc::default(),
             #[cfg(target_arch = "wasm32")]
             programs: Default::default(),
         })

@@ -3,7 +3,7 @@ import { changed, controls } from "@telperion/render/panel";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Draft } from "./fit/draft";
 import { Refused } from "./publish";
-import { sourceTree } from "./trees";
+import { entryUrl, sourceTree } from "./trees";
 
 /* What the Add to library form knows before anybody types, and what each
    refusal asks the person to do next. */
@@ -32,11 +32,11 @@ export function remember({ author, licence }: Maker, store: () => Storage = () =
 
 /** What the tree on the canvas was made from, as the form's folded part starts with it.
  *  `blend` names the trees of a blend that is still in the Blend tab. */
-export function origin(params: GrowerParams, blend: string[] | null, link: string): Pick<Draft, "scientific_name" | "tags" | "notes" | "sources"> {
+export function origin(params: GrowerParams, blend: string[] | null): Pick<Draft, "scientific_name" | "tags" | "notes" | "sources"> {
   const mixed = blend ? `Blended from ${blend.join(", ")}` : params.blend;
   if (mixed) return { scientific_name: "", tags: ["blend"], notes: mixed + ".", sources: [] };
   const { library } = params;
-  if (library) return { scientific_name: "", tags: [], notes: `Started from ${library.name} by ${library.author} (${library.licence}).`, sources: link ? [link] : [] };
+  if (library) return { scientific_name: "", tags: [], notes: `Started from ${library.name} by ${library.author} (${library.licence}).`, sources: [entryUrl(params)] };
   const id = sourceTree(params)?.id, base = PRESETS.find(tree => tree.id === id);
   if (!base) return { scientific_name: "", tags: [], notes: "", sources: [] };
   // A real species' note is its scientific name, two words; a legend's is not.

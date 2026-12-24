@@ -10,3 +10,7 @@
 - **24 Dec 2026, 06:05.** The gate passed and CI's `bindings` failed on the same commit: a browser test imported `telperion/three`, which resolves to `dist/`. My checkout had a built `dist`, CI has none. One push and about 20 minutes. A gate step that runs the browser tests with `dist` moved away would have caught it.
 - **24 Dec 2026, 09:00.** The gate's card part has 13 parts, each queued by itself. After four hours beside four other sessions it had done nine; the shell's limit on background commands ended it once after 30 minutes. One of its tests, `thinning::a_crown_of_small_leaves…`, fails on master too, so it cannot turn green whatever the change. A list of the failures known on master, checked by the gate, would tell a new failure from an old one.
 - **24 Dec 2026, 09:00.** `steps.mjs` still loses a whole run to the 10-minute limit when its last tree is not done: four runs tonight. Smaller calls (`largest`, two sides) fixed it; starting there would have saved about 40 minutes.
+
+## 24 Dec 2026: two failures a narrow run would have caught
+
+The whole gate, 14 minutes, found a missing `#[cfg(feature = "geometry")]` that `cargo build -p telperion-core --no-default-features` names in 12 seconds. A guard for a change of a `use` in the core belongs with the two quick guards AGENTS.md lists. The same run failed `tests/gifts.test.ts`, "refuses a concurrent design based on a stale revision": on a busy machine one window could read the gift after the other had saved, which is not stale. The test now gives both windows the same reading.

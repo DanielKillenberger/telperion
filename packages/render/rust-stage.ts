@@ -95,8 +95,13 @@ export interface Stage extends Pick<Renderer,
    *  light's clock is the page's again, and the camera returns to where it
    *  stood before the pair. */
   setTree(family: Family): Submitted;
+  /** Compiles what this family's tree will be drawn through while it grows. */
+  expect(family: Family): void;
   /** Uploads a pre-packed `STP1` Studio worker packet onto the GPU. */
-  submitStudio?(family: Family, packet: Uint8Array): Submitted;
+  submitStudio(family: Family, packet: Uint8Array): Submitted;
+  /** Resolves once a frame has drawn what went up last, or at the next frame
+   *  after `current` turned false. Rejects when a frame fails and on dispose. */
+  shown(current: () => boolean): Promise<void>;
   /** Stands two trees side by side on the canvas, the first on the left
    *  (`Renderer.setPair`), and frames both. Throws for a family either
    *  refuses, leaving the canvas and the camera as they were. */
@@ -178,6 +183,9 @@ export interface StageOptions {
   /** Told each time a held clock's seconds reach the renderer, from the
    *  frame callback, so a scrubber follows without a loop of its own. */
   onTime?(seconds: number): void;
+  /** Told when the canvas starts to wait for a new picture's programs, and
+   *  when it shows that picture. */
+  onPreparing?(preparing: boolean): void;
 }
 
 /** How many notches one wheel event is worth. Browsers report pixels,
@@ -198,6 +206,7 @@ export async function createStage(
   let waitingToFrame = true;
   let measuring = false;
   let disposed = false;
+  let preparing = false;
   let handle: number | null = null;
   let renderer!: Renderer;
   interface PendingCapture {
@@ -208,6 +217,12 @@ export async function createStage(
   const captures: PendingCapture[] = [];
   const failCaptures = (error: unknown): void => {
     for (const pending of captures.splice(0)) pending.reject(error);
+  };
+  /* Who waits to see the picture that went up last. */
+  interface Watcher { current(): boolean; resolve(): void; reject(error: unknown): void }
+  let watchers: Watcher[] = [];
+  const failWatchers = (error: unknown): void => {
+    for (const watcher of watchers.splice(0)) watcher.reject(error);
   };
   /* The pair's camera: whether a pair is up, where the single tree was
      looked at from before it, and whether the opening pose still stands. A
@@ -259,11 +274,20 @@ export async function createStage(
       // A running clock asks for the next frame even when this one was calm.
       // So does a picture still gliding to its new frame.
       keepGoing = renderer.frame() || clock?.playing === true || glide !== null;
+      if (renderer.preparing() !== preparing) options.onPreparing?.(preparing = !preparing);
     } catch (error) {
       failCaptures(error);
+      failWatchers(error);
+      if (preparing) options.onPreparing?.(preparing = false);
       options.onError(String(error));
       return;
     }
+    const seen = renderer.drewFrame() || !keepGoing;
+    watchers = watchers.filter((watcher) => {
+      if (!seen && watcher.current()) return true;
+      watcher.resolve();
+      return false;
+    });
     if (captures.length > 0) {
       if (renderer.drewFrame()) {
         for (const pending of captures.splice(0)) {
@@ -565,9 +589,13 @@ export async function createStage(
       side = next;
     },
     setTree: (family) => single(replace(renderer.setTree(family))),
-    submitStudio: renderer.submitStudio
-      ? (family, packet) => single(replace(renderer.submitStudio!(family, packet)))
-      : undefined,
+    expect: (family) => renderer.expect(family),
+    submitStudio: (family, packet) => single(replace(renderer.submitStudio(family, packet))),
+    shown: (current) => new Promise((resolve, reject) => {
+      if (disposed) return reject(Error("the stage was put away"));
+      watchers.push({ current, resolve, reject });
+      schedule();
+    }),
     setTrunkCarving: (...args) => {
       renderer.setTrunkCarving(...args);
       schedule();
@@ -729,6 +757,7 @@ export async function createStage(
       if (disposed) return;
       disposed = true;
       failCaptures(Error("capture-unavailable"));
+      failWatchers(Error("the stage was put away"));
       if (handle !== null) {
         cancelAnimationFrame(handle);
         handle = null;

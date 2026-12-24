@@ -27,18 +27,14 @@ impl Fruit {
             })
     }
 
-    pub(super) fn new(
-        gpu: &Gpu,
-        element: &Element,
-        pipeline: &wgpu::RenderPipeline,
-    ) -> Option<Self> {
+    pub(super) fn new(gpu: &Gpu, element: &Element) -> Option<Self> {
         // bloom::element appends the skin last in each floret level.
         let range = &element.levels.last()?.indices;
         let indices = &element.level_indices[range.start as usize..range.end as usize];
         let start = indices
             .iter()
             .position(|&i| element.coords.get(2 * i as usize) == Some(&2.0))?;
-        let layout = pipeline.get_bind_group_layout(2);
+        let layout = Self::light_layout(gpu);
         let lights = std::array::from_fn(|_| {
             let label = Some("fruit sun");
             let buffer = buffer::Owned::create(
