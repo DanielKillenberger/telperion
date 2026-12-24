@@ -6,7 +6,7 @@ Drawn on PR #356's branch. "Today" and "last round" are the stills sent earlier;
 
 | Species | Better now | Still misses |
 |---|---|---|
-| 66 Acacia | at 60 years 11 of 11 seeds divide below half their height, most near the ground, two to four stems, umbrella crown | at 150 years only 5 of 11 still show two equal stems below half height; crown far thinner than the photograph; 60-year tree 6 m, was 9 m |
+| 66 Acacia (third try, after the limb work) | at 150 years several thick stems from a low division, limbs that fork again and again, bare inside, a closed spreading crown; 6 of 8 seeds divide below half their height at 150 years and 7 of 8 at 60 | more and more crooked limbs than in the photograph, which has about five long smooth stems; crown 25 m wide, photograph about 20; the crown is fuller and darker; the 60-year tree is still low, 6.3 to 8 m |
 | 22 Hawthorn | first limbs at about 1 m instead of 1.5 to 2 m; fuller, rounder crown | trunk 46 to 50 cm, photograph 34; one leader still runs through the old tree; two or three bare, curling low limbs; no wind |
 | 111 Lime | leaves hang, twigs hang from the limbs, limbs rise first and then arch | single side twigs stick out of the outline, the real crown is closed; trunk still too thick (66 cm at 13 m, photograph 47 cm at 12.5 m) |
 | 86 Crape myrtle (second try) | leaves up to the top, no bare tips; about half the flower clusters, each wider at its foot and standing up; in March at 40 years the smooth, bent stems show and most of the haze of twigs is gone | some clusters still sit low and inside the crown; the lower middle is a little more open than last time, the real one is closed there; clusters are narrower than the real ones; in March the twigs still stand in brooms |
@@ -85,3 +85,16 @@ library's leaf was too large, a segment 92 cm long; published are 30 to 80 cm by
 leaves are asked for, the upper end of the published 25 to 40 for the other fan palms; for this species no count was found.
 Trunk 25 cm; published 10 to 30.
 Not reachable by values: a mat of fibre around the trunk, and old leaves that turn yellow one after another before they die.
+
+## After the limb work of 24 December: acacia
+
+The two suspected causes above (the bark constant, the bend for the trunk only) were tested on `a-forked-trunk-keeps-two-equal-stems` (`LIMBS.md`) and
+are wrong: values do it. The findings stay above only as a record. Four tries for the acacia, all with s-48's limb measure (`limbs.rs`), medians of three to eight seeds:
+
+| tree at 150 years | forks a limb | wander | bare inner part | leaves in the outer third |
+|---|---|---|---|---|
+| before (3 seeds) | 4 | 1.19 | 0.55 | 0.64 |
+| now (8 seeds) | 16 | 1.14 | 0.67 | 0.90 |
+
+`paAgingRate` 0.007 to 0.003, `shootOrthotropy` 0.1 to 0, `wanderHi` 0.44 to 2.5, `sympodialAbort` 0.6 to 0.4, `sympodialOrderDecay` 0 to 0.3. These alone lose the
+low division on two of five seeds; `basitony` 0.9 and `basalBudRelease` 1 bring it back. `crownClearFrac` 0.36.
