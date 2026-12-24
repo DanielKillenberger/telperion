@@ -2,10 +2,10 @@
 //! bullation normal + thickness + coverage-preserving mip synthesizer
 //! matching `leaf_bake.wgsl`.
 
+use super::threads::*;
 use super::{clamp01, fract, mix, pack_rgba8, smoothstep, BakedMapPair};
 use crate::inputs::LeafBakeInputs;
 use crate::outline::{margin, mesh_reach, ray_frame};
-use rayon::prelude::*;
 
 #[inline]
 fn lattice(cx: f32, cy: f32) -> f32 {

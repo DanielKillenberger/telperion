@@ -461,23 +461,6 @@ fn key(n: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     return u.sun.rgb * max(dot(n, u.sun_direction.xyz), 0.0) * sunlight(world, n);
 }
 
-/// A normal tilted by a height field's differences over one pixel, from the
-/// screen-space derivatives of the surface: surface-gradient bump mapping,
-/// which needs no tangent attribute and displaces no vertex. The determinant
-/// handles either orientation of the screen axes. Relief cannot keep its full
-/// shading slope at a grazing silhouette, so the tilt is blended out as the
-/// surface turns away and large slopes cannot defeat visibility.
-fn relief_normal(n: vec3<f32>, world: vec3<f32>, dx: vec3<f32>, dy: vec3<f32>,
-    height_x: f32, height_y: f32) -> vec3<f32> {
-    let rx = cross(dy, n);
-    let ry = cross(n, dx);
-    let det = dot(dx, rx);
-    let facing = abs(dot(n, normalize(u.eye.xyz - world)));
-    let gradient = height_x * rx + height_y * ry;
-    let perturbed = normalize(n - gradient * sign(det) / max(abs(det), 1e-10));
-    return normalize(mix(n, perturbed, smoothstep(0.0, 0.6, facing)));
-}
-
 /// A lit stage's radiance on its way to the frame. The frame is a float
 /// picture and the one post pass rolls it into the display's range
 /// (`hdr_post.wgsl`), so nothing is toned here: radiance passes through
@@ -565,22 +548,6 @@ fn bark_noise2_box(p: vec2<f32>, width: vec2<f32>) -> vec3<f32> {
     }
     let area = max(w.x, 0.001) * max(w.y, 0.001);
     return vec3(total.x / area, total.y / area, total.z / area);
-}
-
-// Whether one of a scattered set - a lichen patch, a lenticel, a peeled
-// strip - is present, as a ramp on its own hash rather than a step, so a walk
-// between two shares fades it in rather than popping it. At a share of
-// nought none is present and at one every one is.
-fn smooth_presence(share: f32, own: f32) -> f32 {
-    return clamp((1.1 * share - own) / 0.1, 0.0, 1.0);
-}
-
-// The ramp's mean over every spot: the share, less half the ramp at each end.
-fn smooth_share(share: f32) -> f32 {
-    let x = 1.1 * share;
-    if (x < 0.1) { return 5.0 * x * x; }
-    let over = max(x - 1.0, 0.0);
-    return x - 0.05 - 5.0 * over * over;
 }
 
 /// The air a ray crosses on its way out of the atmosphere, in the air

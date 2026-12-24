@@ -12,24 +12,33 @@ import { fileURLToPath } from "node:url";
  * scripts put each file beside its entry. */
 const WASM_URL = /new URL\(("\.\/[\w-]+\.wasm"), import\.meta\.url\)/g;
 const IGNORED = /new URL\(\s*\/\* @vite-ignore \*\/\s*("\.\/[\w-]+\.wasm"),\s*import\.meta\.url\s*\)/g;
-function wasmBesideEntry(): Plugin {
+/* The worker that bakes a tree's maps is a script of the package's own,
+ * `bake.js`, named the same way for the same reason. Vite bundles a worker it
+ * sees whatever mark it carries, so until the chunk is written it is hidden. */
+const WORKER = "new URL(\"./bake.ts\", import.meta.url)", HIDDEN = "TELPERION_BAKE_WORKER";
+function filesBesideEntry(): Plugin {
   return {
-    name: "telperion:wasm-beside-entry",
+    name: "telperion:files-beside-entry",
     apply: "build",
     enforce: "pre",
-    transform: code => code.includes(".wasm\"") ? { code: code.replace(WASM_URL, "new URL(/* @vite-ignore */ $1, import.meta.url)"), map: null } : null,
-    renderChunk: code => code.includes("@vite-ignore") ? { code: code.replace(IGNORED, "new URL($1, import.meta.url)"), map: null } : null,
+    transform: code => code.includes(".wasm\"") || code.includes(WORKER)
+      ? { code: code.replace(WORKER, HIDDEN).replace(WASM_URL, "new URL(/* @vite-ignore */ $1, import.meta.url)"), map: null } : null,
+    renderChunk: code => code.includes("@vite-ignore") || code.includes(HIDDEN)
+      ? { code: code.replace(IGNORED, "new URL($1, import.meta.url)").replace(HIDDEN, "new URL(\"./bake.js\", import.meta.url)"), map: null } : null,
   };
 }
 
 /* Vite leaves an ES library's white space in for its consumer's tools; the
- * Three.js light is mostly generated shader text, so its chunk ships without. */
-function tightLight(): Plugin {
+ * Three.js light and bark are mostly generated shader text, so their chunks
+ * ship without. */
+function tightShaders(): Plugin {
   return {
-    name: "telperion:tight-light",
+    name: "telperion:tight-shaders",
     apply: "build",
-    generateBundle: async (_, { ["three-light.js"]: light }) => {
-      if (light?.type === "chunk") light.code = (await transformWithEsbuild(light.code, light.fileName, { minifyWhitespace: true, minifySyntax: true, sourcemap: false })).code;
+    generateBundle: async (_, bundle) => {
+      for (const chunk of [bundle["three-light.js"], bundle["three-bark.js"]]) {
+        if (chunk?.type === "chunk") chunk.code = (await transformWithEsbuild(chunk.code, chunk.fileName, { minifyWhitespace: true, minifySyntax: true, sourcemap: false })).code;
+      }
     },
   };
 }
@@ -47,18 +56,21 @@ function tightLight(): Plugin {
  * (packages/three/three.ts, the one source of it), with `three` and
  * `telperion` left as the imports they are, so it carries none of either
  * and reads the package's main entry by the package's own name. How it
- * lights a tree is `three-light.js` beside it. */
+ * lights a tree is `three-light.js` beside it, and how it draws the bark up
+ * close `three-bark.js`. `bake.js` is the worker the main entry starts to
+ * bake a tree's maps (src/browser/bake.ts). */
 const EXTERNAL = [/^three($|\/)/, "telperion"];
 const CORE = /\/src\/(browser\/(core|motion|wire)\.ts|wasm-source\.ts)$/;
 /* The presets compute their constants and touch nothing else; marked so,
  * an entry that never reads them (the field) does not import their chunk
  * for its side effects (fn-366, lever e). */
 const PURE = /\/src\/browser\/presets(\.generated)?\.ts$/;
-const LIGHT = /\/packages\/three\/light(\.webgpu|\.generated)?\.ts$/;
-const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"], [LIGHT, "three-light"]];
+const LIGHT = /\/packages\/three\/(light(\.webgpu|\.generated)?|leaf)\.ts$/;
+const BARK = /\/packages\/three\/(bark(-\w+\.generated)?|surface(\.webgpu)?)\.ts$/;
+const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"], [LIGHT, "three-light"], [BARK, "three-bark"]];
 
 export default defineConfig({
-  plugins: [wasmBesideEntry(), tightLight()],
+  plugins: [filesBesideEntry(), tightShaders()],
   build: {
     lib: {
       entry: {
@@ -66,6 +78,7 @@ export default defineConfig({
         presets: fileURLToPath(new URL("./src/browser/presets.ts", import.meta.url)),
         field: fileURLToPath(new URL("./src/field/index.ts", import.meta.url)),
         voxelize: fileURLToPath(new URL("./src/field/voxelize.ts", import.meta.url)),
+        bake: fileURLToPath(new URL("./src/browser/bake.ts", import.meta.url)),
         three: fileURLToPath(new URL("./packages/three/three.ts", import.meta.url)),
       },
       formats: ["es"],

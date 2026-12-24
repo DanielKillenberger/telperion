@@ -6,6 +6,7 @@ import { data } from "../../tests/fixtures/library-env";
 import { LICENCE, LICENCES, maker, origin, remember, trouble, unchanged } from "./add-tree";
 import { transfer } from "./Explorer";
 import { publish, Refused } from "./publish";
+import { sameEntry } from "./trees";
 import { blend, spaceOf } from "./tree-space";
 
 const beech = presetToParams(presetById("european-beech"));
@@ -76,6 +77,16 @@ describe("adding a tree", () => {
     const family = structuredClone(beech.family);
     family.traits.form.shootMaxM += 0.1;
     expect(unchanged({ ...beech, family })).toBeNull();
+  });
+
+  it("knows a library entry by who made it and what it grows, whatever was changed since", () => {
+    const library = { name: "Copper oak", author: "Alba", licence: "CC0 1.0", provenance: { notes: "", sources: ["https://example.org"], citations: {} } };
+    const copper = { ...beech, library };
+    expect(sameEntry(copper, structuredClone({ ...copper, seed: 9, family: { ...beech.family, age: 12 } }))).toBe(true);
+    // The same tree under another name is another entry, and so is another tree under this one.
+    expect(sameEntry(copper, { ...copper, library: { ...library, name: "Red oak" } })).toBe(false);
+    expect(sameEntry(copper, { ...copper, preset: { ...beech.preset, age: 12 } })).toBe(false);
+    expect(sameEntry(beech, beech)).toBe(false);
   });
 
   it("carries the library's status and wait out of a refused post", async () => {

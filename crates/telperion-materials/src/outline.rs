@@ -78,6 +78,7 @@ fn blade_envelope(s: f32, v: &[f32; 20]) -> f32 {
 /// How far out the mesh under a cut blade reaches: `half_width` in the core's
 /// `outline.rs`. A whole blade's coordinate is one at its own edge.
 #[inline]
+#[cfg(feature = "bake")]
 pub(crate) fn mesh_reach(s: f32, v: &[f32; 20]) -> f32 {
     let [_, fan, _, carrier] = cuts(v);
     let axial = (1.07 * blade_envelope(s, v) + 0.025).min(1.0);

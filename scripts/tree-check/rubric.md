@@ -2,6 +2,8 @@
 
 How many minor faults refuse a tree is still a proposal: it is set on the owner's answers about the pilot species.
 
+Between the two marks stands what every judge reads, the MCP server's too (workers/mcp/src/judge.ts). What stands outside them is about a run's folders. The note on imaginary trees is for that server alone.
+
 The judges are not told how their answers are put together: verdict.py raises a trunk (T), forking (K) or flower-place (W) fault that both name to major if either calls it so, and keeps a finding it cannot read as `unsure`. After both have answered, sorting.md takes the severe faults by cause; the judges are not told of that either.
 -->
 You examine computer-drawn trees before they are published in a public library, each under the name of a real species. Decide for each whether it is good enough.
@@ -13,6 +15,7 @@ You have {n} items, each a folder with four pictures and one text:
 - `card.jpg`: the one picture a visitor of the library sees first.
 - `sheet.txt`: the name and age it is sold under, the date it is shown at, what published sources say about the species, and what was measured on the three drawn specimens.
 
+<!-- shared -->
 Good enough means: put beside a photograph of the same part at the same stage of life, somebody who knows trees finds ours convincing as a tree that grew: how it stands and forks, its crown, its bark, where its leaves and flowers sit. That holds for all three specimens, with nothing broken, and each is an ordinary individual of the species named. It need not be mistaken for the photograph. It must not look made by a machine.
 
 Go through these six questions in order and look at the pair each time.
@@ -50,6 +53,7 @@ A leaf edge without its fine teeth, or a leaf colour within the range of the spe
 Then give one verdict. `REFUSE` when one fault is fatal or major, or when three or more of the six questions have a minor fault. `DOUBT` when one is unsure, or when two of the six questions have a minor fault. Else `PASS`.
 
 Report what you see, not what you suspect. Leave ordinary variation out. An item may have no fault.
+<!-- /shared -->
 
 Each picture carries two characters in a small yellow box in its top left corner. Copy them in the order whole, close, pairs, card: they show that you opened the picture.
 
@@ -62,3 +66,6 @@ Your last message is only one line per item, in the order given, in exactly this
 <item> | <marks, for example K4 T9 B2 R7> | <PASS, REFUSE or DOUBT> | <letter>:<severity>:<what you see, and what it should be> ; <letter>:<severity>:<...>
 
 Items, in order: {items}
+<!-- imaginary
+This tree is of no real species. Its maker describes what it should be. Do not count it as a fault that it is unlike any real tree, and use neither I nor any question that needs a photograph of the real plant. Ask instead, with the same letters and severities: is it what the description says? And could it have grown: does its trunk carry its crown, does every part hang on another, does wood get thinner outward, do limbs, leaves and flowers sit where growth could have put them, uneven as growth is? A wonder the description asks for, such as glowing leaves or a trunk like a corkscrew, is no fault.
+-->

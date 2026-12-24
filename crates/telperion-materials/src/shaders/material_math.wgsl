@@ -709,6 +709,35 @@ fn leaf_detail_fields(surface: vec4f) -> vec2f {
     return (surface.xy - 128.0 / 255.0) / 0.49;
 }
 
+// What the relief, the fine veins and the mottle of a leaf do to its colour,
+// as a factor; `fields` is `leaf_detail_fields`.
+fn leaf_modulation(relief: f32, fields: vec2f, mottle: f32) -> f32 {
+    return 1.0 + 0.36 * relief + 0.60 * fields.x + mottle * fields.y * 1.48;
+}
+
+// How far a leaf's drawn hue ages it: `draw` about its middle, over the span
+// of the family's brightness row.
+fn leaf_age(draw: f32, brightness: vec2f) -> f32 {
+    return (draw - 0.5) * (brightness.y - brightness.x);
+}
+
+// The margin where the eye can tell it from the blade, and its `share` of the
+// blade where the leaf is too small on the screen (`width`, its footprint).
+fn leaf_margin_seen(margin: f32, share: f32, width: f32) -> f32 {
+    return mix(margin, share, smoothstep(0.5, 2.0, width));
+}
+
+// The varied pigment under the blade's modulation, and what the margin adds.
+fn leaf_colour(varied: vec3f, modulation: f32, margin: vec3f) -> vec3f {
+    return clamp(varied * modulation + margin, vec3f(0.0), vec3f(1.0));
+}
+
+// Horizon-mask high-frequency atlas vein pleats at grazing view angles so
+// pleated facets do not flip across the grazing sky Fresnel rim.
+fn leaf_pleat_blur(subpixel: f32, nv: f32) -> f32 {
+    return 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv);
+}
+
 fn leaf_filter(width: f32, variance: f32) -> f32 {
     return smoothstep(0.06, 0.6, width * (1.0 + variance));
 }

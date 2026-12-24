@@ -90,6 +90,10 @@ export function libraryJob(family: GrowerParams["family"], capture: boolean, sig
   });
 }
 
+/** Whether both started from the one library entry, however far either was changed since. */
+export const sameEntry = (a: GrowerParams, b: GrowerParams) => !!a.library
+  && JSON.stringify(a.library) === JSON.stringify(b.library) && difference(a.preset, b.preset) === null;
+
 export async function libraryTree(search: string, signal: AbortSignal, check = libraryJob) {
   const id = new URLSearchParams(search).get("tree");
   if (!id || !/^[\w-]+$/.test(id)) throw Error("Invalid tree link");

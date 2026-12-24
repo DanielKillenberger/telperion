@@ -4776,6 +4776,12 @@
     "reason": "A bark coord's fraction of its reference range (the wood's longest distance along, or a turn) lies in [0, 1]; the clamp only guards rounding before it is quantised to 16 bits. It does not limit generated populations."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/encode.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A wood vertex's radius over the wood's longest distance along lies in [0, 1] on any wood longer than it is thick; the clamp guards the range before it is quantised to 16 bits for a renderer's bark. The positions keep the true girth. It does not limit generated populations."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/parallel.rs",
     "site": ". min ( MAX_WORKERS )",
     "classification": "algorithm",
@@ -7084,5 +7090,11 @@
     "site": "while earned [ 0 ] + reserve < due [ 0 ] {",
     "classification": "algorithm",
     "reason": "Sheds one losing shoot a pass until the year's income and reserve cover the upkeep; it ends there or when no loser is left, not at a count."
+  },
+  {
+    "path": "crates/telperion-wasm/src/lib.rs",
+    "site": "if ! edge . is_power_of_two ( ) | | edge < 4 {",
+    "classification": "algorithm",
+    "reason": "A baked map's mips halve down to one texel, so its edge is a power of two; it is a drawing size, asked for by the renderer, and limits no tree."
   }
 ]
