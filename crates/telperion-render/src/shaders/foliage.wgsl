@@ -169,7 +169,8 @@ fn placement_tint(id: u32, words: vec3<u32>) -> f32 {
     if (u.crown_shade.z > 0.0 || (phase.x <= 0.0 && phase.y <= 0.0) || leaf_withered(words)) {
         return 0.0;
     }
-    return leaf_tint(phase, leaf_sky_visibility(id), leaf_rotation(words.x)[0].x);
+    let at = leaf_position(words, u.leaf_box_min.xyz, u.leaf_box_extent.xyz);
+    return leaf_tint(phase, leaf_sky_visibility(id), leaf_turn(at));
 }
 
 fn placement_depth(id: u32, at: vec3f) -> f32 {

@@ -295,7 +295,7 @@ How far a leaf turns away from the trunk. Raising it points the leaves outward, 
 - real, -, [-1, 1], default 0.6
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 4, as invalid input `outward`
-- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed (`leafSplay` one)
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one)
 - note: Rosette fronds ignore it.
 - blend: linear; tuning: `leaf_outward` (how far a leaf turns away from the trunk), window its bounds (validated bound), steps 0.25 and 0.5
 
@@ -306,7 +306,7 @@ How far a leaf turns toward the sky, against a radial of length 1. Raising it ti
 - real, -, [-4, 1], default 0.35
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 5, as invalid input `upward`
-- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed (`leafSplay` one)
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one)
 - note: Rosette fronds ignore it.
 - blend: linear; tuning: `leaf_upward` (how far a leaf turns toward the sky), window its bounds (validated bound), steps 0.25 and 0.5
 
@@ -317,7 +317,7 @@ Lean along the shoot, as a fraction of the radial off the wood.
 - real, share of the radial, [-1, 1], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 6, as invalid input `forward lean`
-- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed (`leafSplay` one)
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one)
 - blend: linear; tuning: `leaf_forward_lean` (how far a leaf leans along its shoot), window its bounds (validated bound), steps 0.25 and 0.5
 
 ### `/canopy/leanRise`
@@ -327,7 +327,7 @@ Further lean along the shoot on radials that face upward.
 - real, share of the radial, [-2, 2], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 7, as invalid input `lean rise`
-- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed (`leafSplay` one)
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one), or needles combed flat (`sprayFlatten` one)
 - blend: linear; tuning: `leaf_lean_rise` (further lean along the shoot for leaves whose radial faces up), window its bounds (validated bound), steps 0.5 and 1
 
 ### `/canopy/surfaceContact`

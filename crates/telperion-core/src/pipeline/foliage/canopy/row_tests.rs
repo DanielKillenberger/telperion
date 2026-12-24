@@ -19,8 +19,11 @@ fn trees() -> Vec<(&'static str, Family)> {
     compound.canopy.rachis_length = 0.12;
     let mut splayed = grown("norway-spruce", 10.).1;
     splayed.canopy.leaf_splay = 1.;
+    let mut flattened = splayed.clone();
+    flattened.canopy.spray_flatten = 1.;
     vec![
         ("splayed", splayed),
+        ("splayed and flattened", flattened),
         grown("silver-birch", 10.),
         grown("yoshino-cherry", 10.),
         grown("norway-spruce", 10.),
@@ -75,8 +78,11 @@ fn holds(clause: &str, f: &Family, built: &Built) -> bool {
             p.rosette_fronds > 0. && crown.is_none_or(|c| c.bearers.is_empty())
         }
         "broad leaves" => !needles(e),
-        "needles fully splayed (`leafSplay` one)" => {
+        "needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one)" => {
             needles(e) && p.leaf_splay >= 1. && e.scale_appress <= 0. && p.spray_flatten <= 0.
+        }
+        "needles combed flat (`sprayFlatten` one)" => {
+            needles(e) && p.spray_flatten >= 1. && e.scale_appress <= 0.
         }
         "round needles (`sectionRoundness` one) and no fronds" => {
             needles(e) && e.section_roundness >= 1. && p.rosette_fronds <= 0.

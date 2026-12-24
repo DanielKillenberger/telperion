@@ -168,6 +168,17 @@ impl Reference {
         )
     }
 
+    /// The draw, from -1 to 1, that says which leaves turn first and which
+    /// last the winter. It is read off the place of the petiole, which no row
+    /// that turns a leaf moves. `material_math.wgsl` and the UE plugin hold
+    /// the same three numbers.
+    pub fn turn(&self, leaf: Leaf) -> f32 {
+        let at = self.position(leaf);
+        let [x, y, z] = [at.x, at.y, at.z].map(|v| v as f32);
+        let v = 12.9898 * x + 78.233 * y + 37.719 * z;
+        2. * (v - v.floor()) - 1.
+    }
+
     /// The uniform scale a stored leaf carries, whether or not it is withered.
     pub fn scale(&self, leaf: Leaf) -> f64 {
         f64::from(half_value(((leaf[2] & !WITHERED) >> 16) as u16))
@@ -232,7 +243,7 @@ fn rotation_word(columns: &[Vec3; 3]) -> u32 {
 
 /// The three columns one rotation word stands for, in the order the transform
 /// keeps them: side, leaf axis, face.
-pub(crate) fn rotation_columns(word: u32) -> [Vec3; 3] {
+fn rotation_columns(word: u32) -> [Vec3; 3] {
     let code = |slot: u32| f64::from((word >> (slot * 10)) & 1023) / CODES * (2.0 * RANGE) - RANGE;
     let (a, b, c) = (code(0), code(1), code(2));
     let dropped = (1.0 - a * a - b * b - c * c).max(0.0).sqrt();
@@ -243,13 +254,6 @@ pub(crate) fn rotation_columns(word: u32) -> [Vec3; 3] {
         _ => [a, b, c, dropped],
     };
     columns(&q)
-}
-
-/// The draw, from -1 to 1, that says which leaves turn first and which last
-/// the winter: the x of the leaf's side. A leaf tips about its side, so one
-/// that hangs keeps the draw it had standing.
-pub(crate) fn leaf_turn(word: u32) -> f32 {
-    rotation_columns(word)[0].x as f32
 }
 
 /// The quaternion (w, x, y, z) of a rotation whose columns are these, each

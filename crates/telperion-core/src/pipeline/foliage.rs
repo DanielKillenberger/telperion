@@ -557,17 +557,17 @@ pub(crate) fn range(v: f64, lo: f64, hi: f64, name: &'static str) -> Result<()> 
 #[cfg(test)]
 mod bounds_tests;
 
-/// `axis_x` is `packed::leaf_turn`, a stable signed seed even after neighbours shed.
+/// `turn` is `Reference::turn`, a stable signed seed even after neighbours shed.
 /// Keep this law in sync with material_math.wgsl. Autumn uses mature sky and sag.
-pub fn leaf_senescence(clock: f32, sky: f32, axis_x: f32, retained: f32) -> f32 {
-    if persistent(axis_x, retained) {
+pub fn leaf_senescence(clock: f32, sky: f32, turn: f32, retained: f32) -> f32 {
+    if persistent(turn, retained) {
         return 0.;
     }
-    let delay = 0.38 * (1. - sky) + 0.08 * (1. + axis_x);
+    let delay = 0.38 * (1. - sky) + 0.08 * (1. + turn);
     ((clock - delay) / 0.46).clamp(0., 1.)
 }
 
-// Use the same normalized rotation component (`leaf_turn`) in Rust, WGSL and the UE material.
-pub(super) fn persistent(axis_x: f32, retained: f32) -> bool {
-    retained >= 1. || (0.5 + 0.5 * axis_x).clamp(0., 1.) < retained
+// Rust, WGSL and the UE material read the same draw (`Reference::turn`).
+pub(super) fn persistent(turn: f32, retained: f32) -> bool {
+    retained >= 1. || (0.5 + 0.5 * turn).clamp(0., 1.) < retained
 }

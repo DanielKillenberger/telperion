@@ -4,8 +4,7 @@ use crate::{
     math::Vec3,
     memory::reserve,
     pipeline::foliage::{
-        axis, drawn, leaf_senescence, packed::leaf_turn, persistent, Axil, CanopyParams, Instances,
-        Reference,
+        axis, drawn, leaf_senescence, persistent, Axil, CanopyParams, Instances, Reference,
     },
     rng::Rng,
     Result,
@@ -217,7 +216,10 @@ impl Placed {
         ];
         let sky = sky.map(quantize_sky_visibility);
         if let (Some(c), false) = (&self.cohort, shed) {
-            let turn = leaf_turn(self.instances.reference.pack(&m)[0]);
+            let turn = {
+                let reference = &self.instances.reference;
+                reference.turn(reference.pack(&m))
+            };
             let (light, retained) = (sky.map_or(1., |s| f32::from(s) / 255.), c.retained as f32);
             let mut drop = leaf_senescence(c.senescence, light, turn, retained) >= 1.;
             if c.mixed && !persistent(turn, retained) {
