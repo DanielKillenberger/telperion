@@ -43,7 +43,7 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   } else {
     mesh.onBeforeRender = renderer => {
       if ("isWebGPURenderer" in renderer)
-        throw Error("WebGPURenderer fruit requires passing { tsl }, the three/tsl module, to buildThreeTree");
+        throw Error("This tree's flowers become fruit, which WebGPURenderer draws only with three/tsl: import * as tsl from \"three/tsl\" and build the tree with buildThreeTree(output, family, { tsl })");
     };
   }
   // WebGLRenderer scales before the existing limb bend, in all passes.

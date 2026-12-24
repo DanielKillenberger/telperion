@@ -10,3 +10,6 @@ telperion-core = { path = "../telperion-core" }
 telperion-materials = { path = "../telperion-materials" }
 png = "0.18"
 serde_json = "1"
+
+[dev-dependencies]
+naga = { version = "30", features = ["wgsl-in", "hlsl-out"] }
