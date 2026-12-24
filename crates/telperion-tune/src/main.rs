@@ -34,7 +34,7 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   schema
   dials [--group G] [--session S]
   check --set PATH=V... [--session S] [--source S]
-  init <session> --brief FILE [--metrics-only]
+  init <session> [--brief FILE] [--family FILE] [--metrics-only]
   brief <session> [--brief FILE] [--note T] [--reply T]
   export <session> [--iter N]
   patch <session> --set PATH=V... [--from N] [--note T] [--source S] [--metrics-only]
