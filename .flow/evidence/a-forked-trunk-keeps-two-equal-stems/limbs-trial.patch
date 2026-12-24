@@ -1,0 +1,81 @@
+commit 69e781da71b4faa8358d935596ce65acce5fd2c9
+Author: Daniel Killenberger <daniel.killenberger@gmail.com>
+Date:   Thu Dec 24 11:12:53 2026 +0100
+
+    Trial, throwaway: FORK_BARK and FORK_BEND, two suspected causes of straight leafy limbs
+    
+    Co-Authored-By: Claude Code <noreply@anthropic.com>
+
+diff --git a/crates/telperion-core/src/pipeline/grow/propose.rs b/crates/telperion-core/src/pipeline/grow/propose.rs
+index 90353fdfd..cf9c72457 100644
+--- a/crates/telperion-core/src/pipeline/grow/propose.rs
++++ b/crates/telperion-core/src/pipeline/grow/propose.rs
+@@ -242,7 +242,7 @@ pub fn plan_proposals_with_reiter(
+             SinkKind::Apex => CandPlan::Apex {
+                 heading: s.heading_v3(),
+                 side: s.side_v3(),
+-                steer: steer_dir(s, segs[0].key, cand.grad_light, if std::env::var_os("FORK_LIMB_STEER").is_some() { 0.0 } else { cand_reit }, year, traits, mc),
++                steer: steer_dir(s, if s.order == 0 { segs[0].key } else { axis_key(segs, s) }, cand.grad_light, if std::env::var_os("FORK_LIMB_STEER").is_some() { 0.0 } else { cand_reit }, year, traits, mc),
+             },
+         }
+     }));
+@@ -405,7 +405,8 @@ fn steer_dir(
+     let eta = wander_perp(key_mix(s.key, u64::from(year), TAG_WANDER, 0), h, sd);
+     let activity = traits.branch_activity();
+     let w_at = traits.wander_at(s.pa);
+-    let drift_term = if s.order == 0 {
++    let limb_bend = if s.order == 0 { 1.0 } else { super::traits::trial("FORK_BEND", 0.0) };
++    let drift_term = if limb_bend > 0.0 {
+         // Multi-meter 3D coherent trunk sweep / gentle S-curve scaled by seed
+         // amplitude, `(1 - 0.85 * whorl_strength)`, and tropism balance so conifers
+         // remain stately upright while medium-apical broadleaves (birch, beech, oak)
+@@ -426,7 +427,7 @@ fn steer_dir(
+         // while high-wander shrubs (maple) stay safely < 15% lean.
+         let w_shape = (w_at / (w_at + 0.08)) / (1.0 + 1.05 * w_at);
+         let tau_comp = 0.25 + 1.55 * (tau / (1.0 + 0.40 * tau));
+-        let sweep_rate = 0.19 * activity * amp * w_shape * tau_comp;
++        let sweep_rate = limb_bend * 0.19 * activity * amp * w_shape * tau_comp;
+         add(
+             scale(eta, w_at * (1.0 - 0.25 * activity)),
+             scale(sweep_vec, sweep_rate),
+@@ -452,6 +453,15 @@ fn steer_dir(
+     add(turn, drift_term)
+ }
+ 
++/// Throwaway: the key of the first segment of this axis, so its bend holds together along it.
++fn axis_key(segs: &[Segment], s: &Segment) -> u64 {
++    let mut a = s;
++    while a.parent != u32::MAX && segs[a.parent as usize].order == s.order {
++        a = &segs[a.parent as usize];
++    }
++    a.key
++}
++
+ fn tilt_from_frame(h: V3, sd: V3, phi: f64, angle: f64) -> (V3, V3) {
+     lateral_frame(h, sd, phi, angle, 0.)
+ }
+diff --git a/crates/telperion-core/src/pipeline/grow/traits.rs b/crates/telperion-core/src/pipeline/grow/traits.rs
+index cd942260b..759d8ec57 100644
+--- a/crates/telperion-core/src/pipeline/grow/traits.rs
++++ b/crates/telperion-core/src/pipeline/grow/traits.rs
+@@ -187,7 +187,7 @@ impl Default for ModelConstants {
+             epicormic_up_blend: 0.35,
+             spray_pack: 4.6,
+             init_fill_frac: 0.50,
+-            d_bark_m: 0.060,
++            d_bark_m: trial("FORK_BARK", 0.060),
+             theta_relax_frac: 0.98,
+             g_light_half: 0.15,
+             lam_clamp_lo: 0.05,
+@@ -463,3 +463,11 @@ impl Traits {
+         round_half_up_u32(mc.init_fill_frac * f64::from(n0))
+     }
+ }
++
++/// Throwaway: a value of the trial, read once from the environment.
++pub(crate) fn trial(name: &'static str, dormant: f64) -> f64 {
++    static BARK: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
++    static BEND: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
++    let cell = if name == "FORK_BARK" { &BARK } else { &BEND };
++    *cell.get_or_init(|| std::env::var(name).map_or(dormant, |v| v.parse().unwrap()))
++}

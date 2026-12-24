@@ -27,6 +27,36 @@ So five rows do nearly all of it. `branchReadiness` below 1.1 makes the crown th
 
 Tries 14 and 16 (all the oak's rows with more wander) also meet the ranges, but their five thickest limbs hold 0.28 of the leaves, for 0.62 in try 22, and the trunk snakes.
 
+## The two suspected causes in the code
+
+The species builder named two (`SECOND-LOOK.md`, branch `species/pilot-ten`). Each was made a throwaway value (`limbs-trial.patch`) and tested alone, together and on top of try 22, after
+the rows and not before them, because the instruction was read late. Pictures: `LIMBS-cause.jpg`. **Neither is the cause.**
+
+1. `d_bark_m`, the thickness at which wood stops bearing leafy shoots (`grow/traits.rs:190`, `:446`). At 0.03 and 0.015 today's bare part stays at 0.19 and 0.22 (0.23) and the outer leaves at
+   0.37 and 0.34 (0.37). The tree only gets fewer leaves and thinner wood. On try 22, 0.015 takes 29 % of the leaves and brings the trunk from 157 to 134 cm, but the crown looks as full, and the five
+   limbs hold 0.30 of the leaves for 0.62.
+2. The connected bend, for the trunk only (`grow/propose.rs`, `s.order == 0`). Given to every axis with a phase of its own, at 1, 3 and 10 times the trunk's strength, it leaves the wander at 1.07, 1.07
+   and 1.09 (1.07), and on try 22 at 1.12 (3 times) and 1.13 (10 times) for 1.15. That the pull to the set angle takes the bend back is likely, not tested.
+
+The oak at 150 years has the same constant and no bend on its limbs, and is bare to 0.40 with 0.73 of its leaves outside.
+
+| tree | forks | wander | first leaf | bare | outer | five hold | thickest / trunk | height m | width m | trunk cm | leaves |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| today | 3 | 1.07 | 0.08 | 0.23 | 0.37 | 0.37 | 0.36 | 23.7 | 35.7 | 117 | 583k |
+| bark.03 | 3 | 1.07 | 0.10 | 0.19 | 0.37 | 0.39 | 0.34 | 22.3 | 31.9 | 109 | 486k |
+| bark.015 | 3 | 1.04 | 0.09 | 0.22 | 0.34 | 0.33 | 0.35 | 22.6 | 28.2 | 89 | 330k |
+| bend1 | 3 | 1.07 | 0.12 | 0.22 | 0.40 | 0.34 | 0.31 | 23.8 | 32.3 | 120 | 630k |
+| bend3 | 2 | 1.07 | 0.14 | 0.24 | 0.41 | 0.39 | 0.35 | 23.8 | 33.3 | 121 | 632k |
+| bark.03+bend3 | 2 | 1.07 | 0.09 | 0.24 | 0.36 | 0.32 | 0.33 | 23.8 | 32.8 | 108 | 493k |
+| bark.015+bend3 | 5 | 1.03 | 0.09 | 0.22 | 0.35 | 0.44 | 0.38 | 21.2 | 29.5 | 88 | 297k |
+| 22 | 9 | 1.15 | 0.24 | 0.44 | 0.73 | 0.62 | 0.43 | 25.4 | 33.3 | 157 | 1231k |
+| 22+bark.03 | 9 | 1.14 | 0.27 | 0.41 | 0.66 | 0.59 | 0.46 | 26.2 | 31.8 | 146 | 1089k |
+| 22+bark.015 | 9 | 1.13 | 0.27 | 0.38 | 0.66 | 0.30 | 0.33 | 27.3 | 29.4 | 134 | 880k |
+| 22+bend3 | 9 | 1.12 | 0.21 | 0.43 | 0.72 | 0.68 | 0.43 | 25.8 | 33.8 | 160 | 1286k |
+| 22+bark.03+bend3 | 9 | 1.09 | 0.29 | 0.41 | 0.72 | 0.33 | 0.33 | 26.6 | 31.9 | 148 | 1118k |
+| bend10 | 3 | 1.09 | 0.09 | 0.22 | 0.36 | 0.36 | 0.36 | 22.8 | 34.9 | 115 | 566k |
+| 22+bend10 | 8 | 1.13 | 0.26 | 0.44 | 0.77 | 0.37 | 0.36 | 24.8 | 31.1 | 154 | 1192k |
+
 ## Photograph, read by eye
 
 Forks 5 to 8 a limb, wander 1.15 to 1.35, bare part 0.35 to 0.55, outer leaves 0.75 to 0.90. One photograph, one side, no scale on the limbs: ranges, not measurements.
