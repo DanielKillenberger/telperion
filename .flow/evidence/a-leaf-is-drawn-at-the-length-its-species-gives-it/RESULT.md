@@ -165,6 +165,16 @@ The host changed this on 23 and 24 Dec 2026. `forest_conifer_distance_coverage_s
 | 100 m | 0.97 | 78 % | 80 % | 0.96 | 76 % | 78 % |
 | Lowest cover | 0.76 at 17.1 m | | | 0.77 at 16.5 m | | |
 
+**Open, for the owner: mean or single side?** The test judges the mean over eight sides, because the shoots of a crown stand every way. The stricter way judges one side alone. Lowest cover between 5 and 200 m, each way:
+
+| How it is judged | Master with #339 | This branch |
+|---|--:|--:|
+| Mean over eight sides (the test, floor 0.75) | 0.764 at 17.1 m | 0.773 at 16.5 m |
+| One side, 45 degrees, where the test looked before | 0.733 at 17.1 m | 0.729 at 17.1 m |
+| The worst of the eight sides | 0.718 at 17.1 m | 0.722 at 16.5 m |
+
+Judged by one side, neither master nor this branch holds 0.75; a floor of 0.70 would hold on both. Either answer changes a few lines in this one test.
+
 The columns of green are seen from 45 degrees, as the test always did. The fades sit 1 to 2 m nearer here because the needles are shorter.
 
 `spruce-distance.jpg` shows one spruce and a stand of seven at 12, 15, 16.5 and 20 m, master left and this branch right, drawn by the forest renderer before #339. The crowns read the same; the outer shoots are a little finer at 15 m. On a walk from 10.5 to 21.5 m in steps of 5 cm nothing jumped: the largest bend in mean light was 0.045 of 255 on this branch and 0.035 on master.

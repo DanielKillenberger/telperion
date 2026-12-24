@@ -27,8 +27,9 @@ const draft = (lib: Library, token: string, data: unknown) => lib.call(`gifts/${
   method: "POST", body: JSON.stringify(data),
 });
 const session = (lib: Library, token: string) => lib.call(`gifts/${token}/session`, { method: "POST" });
-async function designs(lib: Library, token: string, words: string) {
-  const current = await (await lib.call("gifts/" + token)).json();
+const state = async (lib: Library, token: string) => (await lib.call("gifts/" + token)).json();
+async function designs(lib: Library, token: string, words: string, read = state(lib, token)) {
+  const current = await read;
   const { design, clue } = offline(current, words);
   return draft(lib, token, { design, clue, revision: current.revision });
 }
@@ -397,7 +398,8 @@ describe("planting", () => {
   it("refuses a concurrent design based on a stale revision", async () => {
     const lib = local();
     const gift = await minted(lib);
-    const [oak, willow] = await Promise.all([designs(lib, gift.token, "an oak"), designs(lib, gift.token, "a weeping willow")]);
+    const read = state(lib, gift.token);
+    const [oak, willow] = await Promise.all(["an oak", "a weeping willow"].map(words => designs(lib, gift.token, words, read)));
     expect([oak.status, willow.status].sort()).toEqual([200, 409]);
     expect((await plants(lib, gift.token, { ...details, revision: 1 })).status).toBe(201);
   });
