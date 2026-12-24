@@ -42,8 +42,8 @@ Set by the host on 23 Dec 2026 with the answer to R1:
 
 - **The bar for R11 and R12.** Seen from 8 sides at the nearest distance a step is drawn: height within 2 pixels or 1.5 %, whichever is larger; mean outline error within 2 pixels or 2.5 % on every side; covered area 95 to 105 % on average and at least 90 % on each side.
 - **Brightness.** The mean colour of a far step is within 10 % of full detail, with the sun and against it. Full detail here is the tree drawn sharply, many samples a pixel: drawn from afar at one pixel each, it is itself up to 3 times too bright against the sun.
-- **Two limits, both settings.** A group may be 12 pixels wide and a shoot's step may stray 1 pixel. These stay the defaults only if the host sees no step change in stills at exactly these limits for the five species of R5 and in the walk-in clip. **Changed by the host, 24 Dec 2026: a group may be 6 pixels wide, for all trees.** At 12 the oak's change to its own leaves showed at 16 m ([RESULT.md](../../evidence/a-three-js-forest-of-whole-trees-runs-at-game-speed/RESULT.md)). The second pull request measures 4,000 trees with 6. If the frame time misses, the host gets the number and decides which trees can go coarser; the limit is not raised for all.
-- **Light in the first pull request** (host, 24 Dec 2026). The oak's steps may stay at up to 117 % against the sun, the spruce's at 112 % with it and the pine's at 111 % against it. Probable cause: the leaves of a group shade each other, and the one piece in their place cannot. The 10 % bar does not move. After #343 the tree wears its leaf maps and the oak reads 114 to 120 %, the birch's coarsest step 111 %. The host accepted both the same day, for the first pull request only: the oak up to 120 % and the birch at its 1.6 m step up to 112 % against the sun. Read again on master 1e9df9fdc the spruce is at 110.0 to 113.6 % with the sun; the host lets the first pull request go on with that as an open miss, not a new limit. The second has to bring oak, birch, spruce and pine under 110 %. A tree without leaves holds its cover, but its top may read 5 pixels off and its outline 3.5 pixels or 2.5 %, where twig tips are thinner than a pixel. The host's condition was the cherry read four times as finely; its error shrank to under 2 pixels, so it is sampling ([RESULT.md](../../evidence/a-three-js-forest-of-whole-trees-runs-at-game-speed/RESULT.md)).
+- **Two limits, both settings.** A group may be 12 pixels wide and a shoot's step may stray 1 pixel. These stay the defaults only if the host sees no step change in stills at exactly these limits for the five species of R5 and in the walk-in clip. **Changed by the host, 24 Dec 2026: a group may be 6 pixels wide, for all trees.** At 12 the oak's change to its own leaves showed at 16 m ([RESULT.md](../evidence/a-three-js-forest-of-whole-trees-runs-at-game-speed/RESULT.md)). The second pull request measures 4,000 trees with 6. If the frame time misses, the host gets the number and decides which trees can go coarser; the limit is not raised for all.
+- **Light in the first pull request** (host, 24 Dec 2026). The oak's steps may stay at up to 117 % against the sun, the spruce's at 112 % with it and the pine's at 111 % against it. Probable cause: the leaves of a group shade each other, and the one piece in their place cannot. The 10 % bar does not move. After #343 the tree wears its leaf maps and the oak reads 114 to 120 %, the birch's coarsest step 111 %. The host accepted both the same day, for the first pull request only: the oak up to 120 % and the birch at its 1.6 m step up to 112 % against the sun. Read again on master 1e9df9fdc the spruce is at 110.0 to 113.6 % with the sun; the host lets the first pull request go on with that as an open miss, not a new limit. The second has to bring oak, birch, spruce and pine under 110 %. A tree without leaves holds its cover, but its top may read 5 pixels off and its outline 3.5 pixels or 2.5 %, where twig tips are thinner than a pixel. The host's condition was the cherry read four times as finely; its error shrank to under 2 pixels, so it is sampling ([RESULT.md](../evidence/a-three-js-forest-of-whole-trees-runs-at-game-speed/RESULT.md)).
 - **Shade inside a group is fixed in the second pull request** (host, 24 Dec 2026): one more shade number per piece, in the light maths Studio and three.js share. Its test is the grown oak, spruce and pine under 110 %. First a run without shadows on the grown spruce and oak has to confirm the cause. Order there: the forest object and the timing of 4,000 trees, then round needles, then this.
 - **Needles close up** (host, 24 Dec 2026). Three.js lights #339's flat blades as flat, where the Studio shades them as round needles. The second pull request brings the round shading, and it must be in 1.0. The README says so until then.
 - **Small young trees in CI** may be 20 % off in light and 3 pixels at the top, in that test alone (host, 24 Dec 2026). Grown trees keep the bar, measured on a graphics card.
@@ -63,11 +63,47 @@ Set by the host on 23 Dec 2026 with the answer to R1:
 - **The seam (host; since 23 Dec 2026 the own-leaves spec is parked and the ladder is this spec's alone, R10).** A piece of foliage is a ladder: meshes from coarse to fine, each with its deviation in metres, plus one material. This spec chooses and draws steps of any ladder. The own-leaves spec supplies a game's ladder, which may have a single step. Neither knows which of the two it was given.
 - **The test scene** comes from the first game that uses the package: 3,786 spruces and saplings plus 447 seedlings on its largest map.
 - **Why the groups are no stand-in** (host, 23 Dec 2026). The owner ruled out example crowns, surrogates and billboards on 22 Dec 2026. A group is none of these. Each is computed from this tree's own shoots, in their place, and is drawn only while it is a few pixels wide. No two different trees share a crown, and no picture is used.
-- **The renderer's present groups failed R11 and R12**: they average a group into its centre, so a spruce at 250 m covered 54 % of its area and lost 10 % of its height ([DESIGN.md](../../evidence/a-three-js-forest-of-whole-trees-runs-at-game-speed/DESIGN.md)). The new rule replaces them for the package. Studio and Unreal keep theirs until a later spec.
+- **The renderer's present groups failed R11 and R12**: they average a group into its centre, so a spruce at 250 m covered 54 % of its area and lost 10 % of its height ([DESIGN.md](../evidence/a-three-js-forest-of-whole-trees-runs-at-game-speed/DESIGN.md)). The new rule replaces them for the package. Studio and Unreal keep theirs until a later spec.
 - **The far wood is swept by a small writer of its own**, not by `coarse_prefix`: that pulled 43 KB of the Studio's wood code into the Wasm and gave too many triangles.
 - **Size ceilings are alarms** (owner, 23 Dec 2026): 2,000,000 bytes for the Wasm, 40,000 for `three.js`, and the forest entry its own 40,000. The 5 % growth check per pull request holds size. This supersedes R8's 25 bytes.
 - WebGL cannot choose detail on the card the way our WebGPU renderer does, so the choice per tree or per group of leaves probably runs on the CPU. Unproven; the design note settles it.
 - 60 pictures a second is the host's choice of bar.
+
+## Outcome
+
+Two pull requests: the steps as plain meshes (#354), then `ThreeForest` from `telperion/forest`. The parent chat closed the work with the second on 24 Dec 2026, without further optimisation; the numbers are in [RESULT.md](../evidence/a-three-js-forest-of-whole-trees-runs-at-game-speed/RESULT.md).
+
+Met: R1, R2, R3, R8, R10, R11, R12 and R13, and R14 but for the look in the game itself. R6 is met by naming in the package's README what a step does not do.
+
+Left out, and how a game notices it:
+
+- **Speed from the ground (R4).** About 4,000 spruces hold 60 pictures a second from the high camera and fall to about 50 from the ground, where the update can also pass 2 ms.
+- **Light.** The spruce's steps are up to 14 % too dark and the pine's up to 16 % against the sun; the oak from 280 m on is 12 % too bright. A tree changes brightness slightly as it steps. The likely cause is in the tree they are compared with: the normal of a needle is read outside the needle. That is repaired in its own work, and these figures are read again then. The spruce's 0.28 and 0.2 m steps were not read under the last rule.
+- **Wind (R6).** No tree of a forest sways. One that must stands beside it as a `buildThreeTree` group.
+- **Seasons (R6).** A season is a model built for it, so a change of season is a change of models.
+- **Fruit.** In a step it has the petals' colour.
+- **The game's own material.** `ThreeForest` takes none, so snow on the needles needs `buildThreeSteps` and the game's own instancing.
+- **Shadows.** They come from groups four times as wide and end where the sun's shadow map ends. Trees beyond look paler.
+- **Changing step.** A tree changes at once, without a fade, and no walk-in clip was made with the forest (R5).
+- **Hidden trees** behind others are drawn.
+- **Placement.** The forest must stand unmoved, and a tree's scale must be even.
+- **Loading (R7).** A 40-year spruce takes 5 to 6 s to grow, most of it its steps. Memory on the card and transfer size were not reported.
+- **Other machines (R4).** The M3 Max and phones were not measured.
+- **Landing page and Export dialog (R9)** do not show a forest; the two READMEs and the example page do.
+
+## Friction
+
+What each entry of the working record asks for, proposed for the host to decide:
+
+- Waits in the card's and the memory's queue (23 Dec 12:43, 14:35; 24 Dec 03:50, 09:00): answered by the shared card (#366) and by oldest first in `telperion-heavy`.
+- WebGPU shadow timings repeated (23 Dec 14:00): the example's trial script counts frames itself. Nothing more.
+- Tuning brightness on the card (23 Dec 17:50) and long `steps.mjs` runs (24 Dec 03:50, 09:00): start with young trees on the software renderer, and one tree a run. Practice, no change.
+- The shell guard's redirects (23 Dec 19:35): local setup.
+- `generation_limit_guard` entries written by hand (23 Dec 19:55): proposed, print undeclared sites as ready entries.
+- A built `dist` hid a failure CI had (24 Dec 06:05): proposed, the gate's browser tests run with `dist` moved away.
+- Failures known on master stop the card half (24 Dec 09:00): proposed, a list of them the gate reads.
+- The core without geometry failed only after 14 minutes: proposed, `cargo build -p telperion-core --no-default-features` joins the quick guards in `AGENTS.md`.
+- Time limits failed on a busy desk (24 Dec 12:30): proposed, count processor time, as the card half does.
 
 ## Open Questions
 
