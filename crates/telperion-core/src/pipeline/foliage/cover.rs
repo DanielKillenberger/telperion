@@ -94,7 +94,9 @@ const SAME: f64 = 0.02;
 
 /// Gives every coarse level of a leaf or a shoot that hides less or more sky
 /// than the finest corners of its own: each row across a blade as much wider
-/// as makes that up. The petiole, the tip and the length stay.
+/// as makes that up. The petiole, the tip and the length stay. So does the
+/// distance it is drawn from: it stands for the leaf better than the level it
+/// was, which was drawn from there.
 pub(super) fn keep(e: &mut Element) {
     if e.coords.is_empty() {
         return;
@@ -110,19 +112,11 @@ pub(super) fn keep(e: &mut Element) {
             continue;
         }
         let middle = middles(e, &coarse);
-        let moved = own(e, &mut coarse, (&sky, hidden), (1., 3., alone), |i| {
+        own(e, &mut coarse, (&sky, hidden), (1., 3., alone), |i| {
             middle[&i]
         });
         e.level_indices[range].copy_from_slice(&coarse);
-        e.levels[k].deviation = e.levels[k].deviation.max(moved);
     }
-    // One that now stands no nearer than a cheaper one is never drawn.
-    let mut nearest = f64::INFINITY;
-    e.levels.retain(|l| {
-        let nearer = l.deviation < nearest;
-        nearest = nearest.min(l.deviation);
-        nearer
-    });
 }
 
 /// The blade each corner belongs to, by the least corner of it.

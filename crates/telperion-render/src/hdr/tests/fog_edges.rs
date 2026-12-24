@@ -44,7 +44,10 @@ fn thin_msaa_edges_receive_only_the_fog_in_front_of_them() {
     let edges = pass::pipeline(
         &r.gpu,
         &[],
-        &module,
+        &crate::later::Module::from({
+            let module = module.clone();
+            move || module
+        }),
         r.hdr.surface(),
         &[],
         pass::Depth::Surface,

@@ -24,8 +24,9 @@ returning `impl Future<Output = Result<_, wgpu::Error>>`, with the
 browser's `GPUPipelineError` as the error. Natively the branch does not
 take the PR's half: the methods call the synchronous creation and return a
 ready future, so native errors stay on the error scope, as before.
-wgpu-core is unchanged from v30.0.1. Telperion's one caller is
-`crates/telperion-render/src/programs.rs`.
+wgpu-core is unchanged from v30.0.1. Telperion's callers
+are `crates/telperion-render/src/later.rs`, for the programs a frame needs, and
+`crates/telperion-render/src/programs.rs`, for the wood's surfacing.
 
 **When it goes.** The fork is dropped when a wgpu release carries #10438:
 delete the patch table and move to that release.

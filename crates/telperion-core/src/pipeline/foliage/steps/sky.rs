@@ -34,12 +34,14 @@ impl Sky {
 
     /// Square metres hidden, the mean of the six views.
     pub(in super::super) fn hidden(&self, positions: &[Vec3], indices: &[u32]) -> f64 {
+        let mut placed = Vec::with_capacity(positions.len());
         let seen = |view: &[f64; 3]| {
             let mut hit = [0_u128; GRID];
             let screen = self.screen(*view);
+            placed.clear();
+            placed.extend(positions.iter().map(|&p| screen.place(p)));
             for t in indices.as_chunks::<3>().0 {
-                let p = t.map(|i| screen.place(positions[i as usize]));
-                scan(p, |row, from, to| {
+                scan(t.map(|i| placed[i as usize]), |row, from, to| {
                     hit[row] |= (u128::MAX >> (GRID - (to - from))) << from;
                 });
             }

@@ -1,5 +1,9 @@
 //! One immutable set of bindings per renderer, shared by its light and eye.
-use crate::{device::Gpu, scene::SceneRow};
+use crate::{
+    device::Gpu,
+    later::{Later, Module},
+    scene::SceneRow,
+};
 use telperion_core::surface::Bounds;
 use wgpu::*;
 
@@ -61,7 +65,7 @@ impl Bindings {
 
 pub(crate) struct Grid {
     pub bindings: Bindings,
-    pipeline: ComputePipeline,
+    pub(crate) pipeline: Later<ComputePipeline>,
     group: BindGroup,
     disabled: bool,
     active: bool,
@@ -102,22 +106,58 @@ impl Grid {
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let module = crate::shaders::module(
+        let entry = |binding, ty| BindGroupLayoutEntry {
+            binding,
+            visibility: ShaderStages::COMPUTE,
+            ty,
+            count: None,
+        };
+        let layout = d.create_bind_group_layout(&BindGroupLayoutDescriptor {
+            label,
+            entries: &[
+                entry(
+                    0,
+                    BindingType::Buffer {
+                        ty: BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+                entry(
+                    1,
+                    BindingType::StorageTexture {
+                        access: StorageTextureAccess::WriteOnly,
+                        format: TextureFormat::Rgba16Float,
+                        view_dimension: TextureViewDimension::D2,
+                    },
+                ),
+            ],
+        });
+        let groups = d.create_pipeline_layout(&PipelineLayoutDescriptor {
+            label,
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let module = Module::new(gpu, "wind grid", || {
+            include_str!("../shaders/wind_grid.wgsl").into()
+        });
+        let pipeline = Later::compute(
             gpu,
             "wind grid",
-            include_str!("../shaders/wind_grid.wgsl").into(),
+            Box::new(move |told| {
+                told(&ComputePipelineDescriptor {
+                    label,
+                    layout: Some(&groups),
+                    module: &module,
+                    entry_point: Some("update"),
+                    compilation_options: Default::default(),
+                    cache: None,
+                })
+            }),
         );
-        let pipeline = d.create_compute_pipeline(&ComputePipelineDescriptor {
-            label,
-            layout: None,
-            module: &module,
-            entry_point: Some("update"),
-            compilation_options: Default::default(),
-            cache: None,
-        });
         let group = d.create_bind_group(&BindGroupDescriptor {
             label,
-            layout: &pipeline.get_bind_group_layout(0),
+            layout: &layout,
             entries: &[
                 BindGroupEntry {
                     binding: 0,

@@ -9,9 +9,12 @@ use telperion_core::{
 };
 use wgpu::util::DeviceExt;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+use crate::later::Needs;
 use crate::{
     device::Gpu,
     ibl::Ibl,
+    later::{Later, Module},
     pass::{depth_only_prepass_pipeline, prepass_pipeline, Depth, Stage, Surface},
     shaders,
     shadow::{Light, Shadow},
@@ -226,11 +229,11 @@ pub struct Scene {
     organ_bind_group: wgpu::BindGroup,
     organ_bind_group_white: wgpu::BindGroup,
     organ_uniforms: crate::buffer::Owned,
-    pipeline: wgpu::RenderPipeline,
-    clay_pipeline: wgpu::RenderPipeline,
-    depth_pipeline: wgpu::RenderPipeline,
-    depth_only_pipeline: wgpu::RenderPipeline,
-    sky: wgpu::RenderPipeline,
+    pipeline: Later<wgpu::RenderPipeline>,
+    clay_pipeline: Later<wgpu::RenderPipeline>,
+    depth_pipeline: Later<wgpu::RenderPipeline>,
+    depth_only_pipeline: Later<wgpu::RenderPipeline>,
+    sky: Later<wgpu::RenderPipeline>,
     vertices: crate::buffer::Owned,
     indices: crate::buffer::Owned,
     index_count: u32,
@@ -244,7 +247,7 @@ pub struct Scene {
     figure_bounds: Bounds,
     /// Where the person stands now.
     placement: Placement,
-    caster: wgpu::RenderPipeline,
+    caster: Later<wgpu::RenderPipeline>,
 }
 
 impl Scene {
@@ -368,7 +371,7 @@ impl Scene {
             "organ",
         );
 
-        let shader = shaders::module(gpu, "scene", shaders::scene());
+        let shader = Module::new(gpu, "scene", shaders::scene);
         // The room takes no selection, so the group between the light and the
         // shadow map is a hole in its layout rather than a group it binds.
         let groups = [Some(&layout), None, Some(shadow)];
@@ -424,7 +427,7 @@ impl Scene {
         let sky = crate::pipeline(
             gpu,
             &groups,
-            &shaders::module(gpu, "sky", shaders::sky()),
+            &Module::new(gpu, "sky", shaders::sky),
             surface,
             &[],
             Depth::Behind,
@@ -854,6 +857,38 @@ impl Scene {
             draw_calls: 1,
             triangles: 0,
             instances: 0,
+        }
+    }
+
+    /// The programs the room, its light and the screen's own shade take in
+    /// `view`; a pair's trees share a frame without that shade.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn needs<'a>(
+        &'a self,
+        view: View,
+        figure: bool,
+        place: crate::Place,
+        needs: &mut Needs<'a>,
+    ) {
+        needs.extend(self.ibl.programs());
+        if view == View::Leaf {
+            return;
+        }
+        if figure {
+            needs.push(&self.caster);
+        }
+        if place == crate::Place::Last {
+            return;
+        }
+        if view == View::Clay {
+            needs.push(&self.clay_pipeline);
+            return;
+        }
+        needs.push(&self.sky);
+        needs.push(&self.pipeline);
+        if place == crate::Place::Solo {
+            needs.push(&self.depth_pipeline);
+            needs.extend(self.ssao.programs());
         }
     }
 

@@ -2,7 +2,11 @@
 //! the two pipelines a subject may be drawn through - the lit one every colour
 //! pass uses, and the depth-only one the sun writes its map with. Their
 //! shaders are composed in `shaders.rs`.
-use crate::{device::Gpu, scene::DEPTH_FORMAT};
+use crate::{
+    device::Gpu,
+    later::{Later, Module},
+    scene::DEPTH_FORMAT,
+};
 
 /// Samples per pixel a frame's colour and depth are drawn at where the device
 /// offers it. Four is what a WebGPU implementation that multisamples at all
@@ -218,12 +222,12 @@ pub fn pass_load_depth<'encoder>(
 pub fn pipeline(
     gpu: &Gpu,
     bind_group_layouts: &[Option<&wgpu::BindGroupLayout>],
-    shader: &wgpu::ShaderModule,
+    shader: &Module,
     surface: Surface,
-    buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+    buffers: &[Option<wgpu::VertexBufferLayout<'static>>],
     depth: Depth,
     label: &'static str,
-) -> wgpu::RenderPipeline {
+) -> Later<wgpu::RenderPipeline> {
     lit_pipeline(
         gpu,
         bind_group_layouts,
@@ -255,13 +259,13 @@ impl Stage {
 pub fn lit_pipeline(
     gpu: &Gpu,
     bind_group_layouts: &[Option<&wgpu::BindGroupLayout>],
-    shader: &wgpu::ShaderModule,
+    shader: &Module,
     surface: Surface,
-    buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+    buffers: &[Option<wgpu::VertexBufferLayout<'static>>],
     depth: Depth,
     stage: Stage,
     label: &'static str,
-) -> wgpu::RenderPipeline {
+) -> Later<wgpu::RenderPipeline> {
     let layout = gpu
         .device
         .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -269,69 +273,75 @@ pub fn lit_pipeline(
             bind_group_layouts,
             immediate_size: 0,
         });
-    gpu.device
-        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(label),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: shader,
-                entry_point: Some(stage.vertex),
-                compilation_options: Default::default(),
-                buffers,
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: shader,
-                entry_point: Some(stage.fragment),
-                compilation_options: if label.contains("foliage") && surface.samples == 1 {
-                    wgpu::PipelineCompilationOptions {
-                        constants: &[("single_sample", 1.)],
-                        ..Default::default()
-                    }
-                } else {
-                    Default::default()
+    let (shader, buffers) = (shader.clone(), buffers.to_vec());
+    Later::render(
+        gpu,
+        label,
+        Box::new(move |told| {
+            told(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some(stage.vertex),
+                    compilation_options: Default::default(),
+                    buffers: &buffers,
                 },
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: surface.format,
-                    blend: (depth == Depth::Additive).then_some(wgpu::BlendState {
-                        color: wgpu::BlendComponent {
-                            src_factor: wgpu::BlendFactor::One,
-                            dst_factor: wgpu::BlendFactor::One,
-                            operation: wgpu::BlendOperation::Add,
-                        },
-                        alpha: wgpu::BlendComponent::OVER,
-                    }),
-                    // A leaf's alpha has already named the samples it covers.
-                    // Keep the resolved sky and ground opaque behind thin leaves.
-                    write_mask: if label.contains("foliage") {
-                        wgpu::ColorWrites::COLOR
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some(stage.fragment),
+                    compilation_options: if label.contains("foliage") && surface.samples == 1 {
+                        wgpu::PipelineCompilationOptions {
+                            constants: &[("single_sample", 1.)],
+                            ..Default::default()
+                        }
                     } else {
-                        wgpu::ColorWrites::ALL
+                        Default::default()
                     },
-                })],
-            }),
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(matches!(depth, Depth::Surface | Depth::SurfaceLe)),
-                depth_compare: Some(match depth {
-                    Depth::Surface => wgpu::CompareFunction::Less,
-                    Depth::SurfaceLe | Depth::Behind | Depth::Additive | Depth::Prepassed => {
-                        wgpu::CompareFunction::LessEqual
-                    }
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: surface.format,
+                        blend: (depth == Depth::Additive).then_some(wgpu::BlendState {
+                            color: wgpu::BlendComponent {
+                                src_factor: wgpu::BlendFactor::One,
+                                dst_factor: wgpu::BlendFactor::One,
+                                operation: wgpu::BlendOperation::Add,
+                            },
+                            alpha: wgpu::BlendComponent::OVER,
+                        }),
+                        // A leaf's alpha has already named the samples it covers.
+                        // Keep the resolved sky and ground opaque behind thin leaves.
+                        write_mask: if label.contains("foliage") {
+                            wgpu::ColorWrites::COLOR
+                        } else {
+                            wgpu::ColorWrites::ALL
+                        },
+                    })],
                 }),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: surface.samples,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: None,
-        })
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(matches!(depth, Depth::Surface | Depth::SurfaceLe)),
+                    depth_compare: Some(match depth {
+                        Depth::Surface => wgpu::CompareFunction::Less,
+                        Depth::SurfaceLe | Depth::Behind | Depth::Additive | Depth::Prepassed => {
+                            wgpu::CompareFunction::LessEqual
+                        }
+                    }),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: surface.samples,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        }),
+    )
 }
 
 /// Depth uses the lit vertex stage and sample count. Foliage evaluates
@@ -339,12 +349,12 @@ pub fn lit_pipeline(
 pub fn prepass_pipeline(
     gpu: &Gpu,
     bind_group_layouts: &[Option<&wgpu::BindGroupLayout>],
-    shader: &wgpu::ShaderModule,
+    shader: &Module,
     surface: Surface,
-    buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+    buffers: &[Option<wgpu::VertexBufferLayout<'static>>],
     stage: Stage,
     label: &'static str,
-) -> wgpu::RenderPipeline {
+) -> Later<wgpu::RenderPipeline> {
     let layout = gpu
         .device
         .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -352,51 +362,57 @@ pub fn prepass_pipeline(
             bind_group_layouts,
             immediate_size: 0,
         });
-    gpu.device
-        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(label),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: shader,
-                entry_point: Some(stage.vertex),
-                compilation_options: Default::default(),
-                buffers,
-            },
-            fragment: Some(wgpu::FragmentState {
-                module: shader,
-                entry_point: Some(stage.fragment),
-                compilation_options: if label.contains("foliage") && surface.samples == 1 {
-                    wgpu::PipelineCompilationOptions {
-                        constants: &[("single_sample", 1.)],
-                        ..Default::default()
-                    }
-                } else {
-                    Default::default()
+    let (shader, buffers) = (shader.clone(), buffers.to_vec());
+    Later::render(
+        gpu,
+        label,
+        Box::new(move |told| {
+            told(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some(stage.vertex),
+                    compilation_options: Default::default(),
+                    buffers: &buffers,
                 },
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: surface.format,
-                    blend: None,
-                    write_mask: wgpu::ColorWrites::empty(),
-                })],
-            }),
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: surface.samples,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: None,
-        })
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some(stage.fragment),
+                    compilation_options: if label.contains("foliage") && surface.samples == 1 {
+                        wgpu::PipelineCompilationOptions {
+                            constants: &[("single_sample", 1.)],
+                            ..Default::default()
+                        }
+                    } else {
+                        Default::default()
+                    },
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: surface.format,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::empty(),
+                    })],
+                }),
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Less),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: surface.samples,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        }),
+    )
 }
 
 /// Depth-only prepass pipeline with zero colour attachments (`pass_depth_only`).
@@ -405,12 +421,12 @@ pub fn prepass_pipeline(
 pub fn depth_only_prepass_pipeline(
     gpu: &Gpu,
     bind_group_layouts: &[Option<&wgpu::BindGroupLayout>],
-    shader: &wgpu::ShaderModule,
+    shader: &Module,
     samples: u32,
-    buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+    buffers: &[Option<wgpu::VertexBufferLayout<'static>>],
     stage: Stage,
     label: &'static str,
-) -> wgpu::RenderPipeline {
+) -> Later<wgpu::RenderPipeline> {
     let layout = gpu
         .device
         .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -418,40 +434,46 @@ pub fn depth_only_prepass_pipeline(
             bind_group_layouts,
             immediate_size: 0,
         });
-    gpu.device
-        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(label),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: shader,
-                entry_point: Some(stage.vertex),
-                compilation_options: Default::default(),
-                buffers,
-            },
-            fragment: (stage.fragment != "depth_only").then_some(wgpu::FragmentState {
-                module: shader,
-                entry_point: Some(stage.fragment),
-                compilation_options: Default::default(),
-                targets: &[],
-            }),
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: samples,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: None,
-        })
+    let (shader, buffers) = (shader.clone(), buffers.to_vec());
+    Later::render(
+        gpu,
+        label,
+        Box::new(move |told| {
+            told(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some(stage.vertex),
+                    compilation_options: Default::default(),
+                    buffers: &buffers,
+                },
+                fragment: (stage.fragment != "depth_only").then_some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some(stage.fragment),
+                    compilation_options: Default::default(),
+                    targets: &[],
+                }),
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Less),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: samples,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        }),
+    )
 }
 
 /// Depth written at a grazing angle lands on the wrong side of the surface that
@@ -468,11 +490,11 @@ const DEPTH_BIAS: wgpu::DepthBiasState = wgpu::DepthBiasState {
 pub fn depth_pipeline(
     gpu: &Gpu,
     bind_group_layouts: &[Option<&wgpu::BindGroupLayout>],
-    shader: &wgpu::ShaderModule,
-    entry_point: &str,
-    buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+    shader: &Module,
+    entry_point: &'static str,
+    buffers: &[Option<wgpu::VertexBufferLayout<'static>>],
     label: &'static str,
-) -> wgpu::RenderPipeline {
+) -> Later<wgpu::RenderPipeline> {
     let layout = gpu
         .device
         .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -480,41 +502,47 @@ pub fn depth_pipeline(
             bind_group_layouts,
             immediate_size: 0,
         });
-    gpu.device
-        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(label),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: shader,
-                entry_point: Some(entry_point),
-                compilation_options: Default::default(),
-                buffers,
-            },
-            fragment: (entry_point == "foliage").then_some(wgpu::FragmentState {
-                module: shader,
-                entry_point: Some("cutout"),
-                compilation_options: Default::default(),
-                targets: &[],
-            }),
-            primitive: wgpu::PrimitiveState {
-                // A swept surface may plait either way round and a blade has no
-                // back, so neither subject may be culled here either.
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Less),
-                stencil: Default::default(),
-                bias: DEPTH_BIAS,
-            }),
-            // The sun's map is one sample a texel: nobody looks at it, and a
-            // shadow test reads a depth rather than an edge.
-            multisample: Default::default(),
-            multiview_mask: None,
-            cache: None,
-        })
+    let (shader, buffers) = (shader.clone(), buffers.to_vec());
+    Later::render(
+        gpu,
+        label,
+        Box::new(move |told| {
+            told(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some(entry_point),
+                    compilation_options: Default::default(),
+                    buffers: &buffers,
+                },
+                fragment: (entry_point == "foliage").then_some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("cutout"),
+                    compilation_options: Default::default(),
+                    targets: &[],
+                }),
+                primitive: wgpu::PrimitiveState {
+                    // A swept surface may plait either way round and a blade has no
+                    // back, so neither subject may be culled here either.
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Less),
+                    stencil: Default::default(),
+                    bias: DEPTH_BIAS,
+                }),
+                // The sun's map is one sample a texel: nobody looks at it, and a
+                // shadow test reads a depth rather than an edge.
+                multisample: Default::default(),
+                multiview_mask: None,
+                cache: None,
+            })
+        }),
+    )
 }
 
 #[cfg(test)]

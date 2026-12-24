@@ -5,8 +5,8 @@
 // about the rachis's seat, so no floret is kept without its rachis. Read
 // by selection and by the organ's draw, which bind `placements`.
 
-// The most instances a unit's run holds: `bloom.rs`'s 64 florets, then
-// its rachis.
+// The most instances a unit's run holds: `bloom.rs`'s `RUN` florets, then
+// its rachis, which a cluster of more florets repeats behind each run.
 const UNIT_RUN: u32 = 65u;
 
 // The rachis instance `instance` belongs to: itself on a rachis, the first

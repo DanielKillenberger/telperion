@@ -25,7 +25,7 @@ use std::f64::consts::{PI, TAU};
 use super::bloom_params::{bud_presence, presence};
 use crate::support::lineage_keys::{
     BLOOM as PRESENCE, BLOOM_ROLL as ROLL, FLORET, FLORET_OPENING as OPENING, FLORET_SIZE as SIZE,
-    FLORET_STALK,
+    FLORET_STALK, FLORET_VIGOUR,
 };
 /// The share of a floret's life it takes to open, and to fade.
 const GROW: f64 = 0.25;
@@ -37,6 +37,10 @@ pub(crate) const RACHIS: u32 = super::packed::WITHERED;
 /// The least size a floret is drawn at, as a share of its full size: below
 /// it a floret stands under a hundredth of a millimetre and is dropped.
 const LEAST: f64 = 1e-3;
+/// The most florets a rachis's instance stands behind. A drawn floret looks
+/// no farther than this for its rachis (`unit.wgsl`), so a larger cluster
+/// repeats the instance.
+const RUN: usize = 64;
 
 /// A draw keyed by `key` under `part`, uniform on [0, 1).
 fn unit(key: u64, part: u64) -> f64 {
@@ -453,7 +457,13 @@ fn matrices_opts(
     // Every inflorescence's florets and its rachis at most, reserved once
     // (fn-369): one that is not grown, or a floret too small to draw, takes
     // fewer.
-    let each = p.florets.ceil() as usize + usize::from(p.rachis > 0.0);
+    let florets = p.florets.ceil() as usize;
+    let rachises = if p.axis() > 0.0 {
+        florets.div_ceil(RUN)
+    } else {
+        0
+    };
+    let each = florets.saturating_add(rachises);
     let most = (tree.blooms.len() + tree.wood_blooms.len() + axils.len()).saturating_mul(each);
     let mut matrices = Vec::new();
     crate::memory::reserve(&mut matrices, most, "flower store")?;
@@ -500,7 +510,19 @@ fn matrices_opts(
 /// its stalk have come.
 fn developing(tree: &Tree, p: &BloomParams) -> bool {
     let buds = !tree.wood_blooms.is_empty() || p.axillary_share > 0.;
-    fruit::active(p) || buds || p.pedicel_variation > 0.
+    fruit::active(p) || buds || p.pedicel_variation > 0. || p.forks()
+}
+
+impl BloomParams {
+    /// Whether a tree of these parameters flowers, and then whether its
+    /// organs carry their own state: what a renderer can prepare for while
+    /// the tree grows.
+    pub fn flowers(&self) -> Option<bool> {
+        let buds = self.old_wood_flowering > 0. || self.lateral_flowering > 0.;
+        (self.flowering > 0. || buds).then(|| {
+            fruit::active(self) || buds || self.axillary_share > 0. || self.pedicel_variation > 0.
+        })
+    }
 }
 
 /// What resting an inflorescence reads: the organ element's box corners,
@@ -799,25 +821,21 @@ fn inflorescence_opts(
         umbel::settle(&mut flowers, &shoot);
         flowers
     });
-    for i in 0..count {
-        let (t, floret, vigour, fruit) = floret_at(i);
-        let opening_u = unit(floret, OPENING);
-        let petals = if opening_draws.is_some() {
-            vigour
-        } else {
-            vigour * season(p, now, opening_u)
-        };
-        let size = petals.max(fruit.scale);
-        largest = largest.max(size);
-        swollen = swollen.max(fruit.scale);
-        if size < LEAST {
-            continue;
-        }
+    let full_phenology = opening_draws.is_some();
+    let petals_at = |floret: u64, vigour: f64| match full_phenology {
+        true => vigour,
+        false => vigour * season(p, now, unit(floret, OPENING)),
+    };
+    let straight = |i: usize| {
+        let (t, _, _, fruit) = floret_at(i);
         let (at, radial, initial) = sets_out(i, t, (p.spread, 0.), fruit.scale);
         let initial = settled.as_ref().map_or(initial, |flowers| {
             or(initial.lerp(flowers[i].toward, p.spread_variation), initial)
         });
-        let torque = fruit.load * p.pedicel;
+        (at, radial, initial)
+    };
+    let hang = |i: usize, initial: Vec3, torque: f64| {
+        let (_, floret, _, fruit) = floret_at(i);
         let mut stalk = fruit::sag(initial, torque, floret);
         if let Some(b) = bud.filter(|_| torque > 0.) {
             // A loaded ovary rests against the supporting limb. Allow
@@ -827,7 +845,65 @@ fn inflorescence_opts(
             let support = radius / lever * fruit::flex(torque);
             stalk = or(stalk + b.outward * support, initial);
         }
-        let length = length_of(floret);
+        stalk
+    };
+    let forked = p.forks().then(|| {
+        let mut stalks: Vec<_> = (0..count)
+            .map(|i| {
+                let (t, floret, _, fruit) = floret_at(i);
+                let (base, _, toward) = straight(i);
+                let share = length_of(floret);
+                fork::Stalk {
+                    t,
+                    base,
+                    toward,
+                    long: p.pedicel * share,
+                    // A stalk too short yet for its state's steps turns under
+                    // nothing of its own.
+                    lever: if share > 0. { 1. / share } else { 0. },
+                    vigour: unit(floret, FLORET_VIGOUR),
+                    load: fruit.load,
+                    on: None,
+                }
+            })
+            .collect();
+        fork::join(&mut stalks, p, &axis);
+        let kept = |long: f64| p.pedicel * decoded(emergence * long / p.pedicel) / emergence;
+        fork::bend(&mut stalks, p, kept, hang);
+        // The size of the largest flower on each stalk, its own or borne: a
+        // stalk stands, and is drawn in the detail, of what hangs from it.
+        let mut bears = vec![0.0_f64; count];
+        for i in fork::by_vigour(&stalks).into_iter().rev() {
+            let (_, floret, vigour, fruit) = floret_at(i);
+            bears[i] = bears[i].max(petals_at(floret, vigour).max(fruit.scale));
+            if let Some((k, _)) = stalks[i].on {
+                bears[k] = bears[k].max(bears[i]);
+            }
+        }
+        (stalks, bears)
+    });
+    for i in 0..count {
+        let (_, floret, vigour, fruit) = floret_at(i);
+        let opening_u = unit(floret, OPENING);
+        let petals = petals_at(floret, vigour);
+        let own = petals.max(fruit.scale);
+        let size = forked.as_ref().map_or(own, |(_, bears)| bears[i]);
+        largest = largest.max(size);
+        swollen = swollen.max(fruit.scale);
+        if size < LEAST {
+            continue;
+        }
+        let (at, radial, initial) = straight(i);
+        let (at, stalk, length) = match &forked {
+            Some((stalks, _)) => {
+                let s = stalks[i];
+                (s.base, s.toward, s.long / p.pedicel)
+            }
+            None => {
+                let stalk = hang(i, initial, fruit.load * p.pedicel);
+                (at, stalk, length_of(floret))
+            }
+        };
         let point = at + stalk * (p.pedicel * length);
         let point = if bud.is_some() || p.axillary_share > 0. {
             seat.lerp(point, emergence)
@@ -846,7 +922,7 @@ fn inflorescence_opts(
         // Turn local +X toward gravity in the floret plane. Keep the
         // original roll when gravity lies along the stalk.
         let side = stalk.cross(face);
-        let face = if p.bilateral_symmetry > 0.0 && side.y.hypot(face.y) > 1e-12 {
+        let face = if p.bilateral_symmetry > 0.0 && side.y * side.y + face.y * face.y > 1e-24 {
             face.rotate(stalk, p.bilateral_symmetry * face.y.atan2_fixed(-side.y))
         } else {
             face
@@ -904,10 +980,26 @@ fn inflorescence_opts(
     }
     // The rachis the florets stand on, where any does: at the tip along the
     // shoot, its scale the seat's radius the rachis tapers from.
-    if out.len() > first && p.rachis > 0.0 {
+    if out.len() > first && p.axis() > 0.0 {
         let face = heading.perpendicular();
-        let radius = bud.map_or(node.radius, |b| b.radius.min(p.pedicel_width * 3.));
-        out.push((matrix(seat, heading, face, radius)?, true));
+        let radius = match p.rachis > 0.0 {
+            true => bud.map_or(node.radius, |b| b.radius.min(p.pedicel_width * 3.)),
+            false => 0.5 * p.pedicel_width,
+        };
+        let rachis = (matrix(seat, heading, face, radius)?, true);
+        // Behind every whole run, from the last back so that none moves the
+        // next one's place, and then behind what is left.
+        for run in (1..(out.len() - first).div_ceil(RUN)).rev() {
+            let end = first + run * RUN;
+            out.insert(end, rachis);
+            if let Some(draws) = opening_draws.as_deref_mut() {
+                draws.insert(end, -1.0);
+            }
+            if developmental {
+                data.insert(end, [0, 0, 0, stalk_share]);
+            }
+        }
+        out.push(rachis);
         if let Some(draws) = opening_draws.as_deref_mut() {
             draws.push(-1.0);
         }
@@ -998,6 +1090,7 @@ fn matrix(point: Vec3, axis: Vec3, face: Vec3, size: f64) -> Result<[f32; 16]> {
 }
 
 mod corolla;
+mod fork;
 mod fruit;
 mod ground;
 mod petal;
@@ -1007,6 +1100,8 @@ mod umbel;
 use stalk::{PEDICEL, RACHIS as RACHIS_VERTEX, RACHIS_LEVEL, RACHIS_LEVELS, RIBBON, RINGS, SIDES};
 #[cfg(test)]
 mod axil_tests;
+#[cfg(test)]
+mod fork_tests;
 #[cfg(test)]
 mod notch_tests;
 #[cfg(test)]

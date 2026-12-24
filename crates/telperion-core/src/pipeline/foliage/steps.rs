@@ -22,6 +22,7 @@ use crate::math::{ranked, Transcendental, Vec3};
 use part::{parts, strip, Blade, Part};
 use sky::Sky;
 
+mod gain;
 mod part;
 pub(super) mod sky;
 
@@ -198,15 +199,7 @@ impl<'a> Shoot<'a> {
             let points: Vec<Vec3> = blades.iter().flat_map(|b| &b.points).copied().collect();
             self.sky.hidden(&points, &indices(blades, 0))
         };
-        let (mut low, mut high) = (0.25, 8.0);
-        for _ in 0..9 {
-            let gain = f64::sqrt(low * high);
-            match hidden(&lay(gain)) < self.finest {
-                true => low = gain,
-                false => high = gain,
-            }
-        }
-        lay(f64::sqrt(low * high))
+        lay(gain::passing(self.finest, |gain| hidden(&lay(gain))))
     }
 }
 

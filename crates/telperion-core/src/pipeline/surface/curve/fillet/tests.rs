@@ -267,3 +267,24 @@ fn stored_collar_support_is_continuous_across_the_wire_and_azimuth_wrap() {
         assert!(Fillet::decode(&words).is_none());
     }
 }
+
+#[test]
+fn the_crossing_search_lands_within_reach_in_few_steps() {
+    let near = 5e-5;
+    let bends: [fn(f64) -> f64; 4] = [
+        |s| s - 0.3712,
+        |s| (6. * (s - 0.3712)).tanh(),
+        |s| (s - 0.3712) * (0.05 + s * s),
+        |s| (s - 0.3712).signum(),
+    ];
+    // Bisection takes 15 on this span.
+    for (bend, most) in bends.into_iter().zip([6, 7, 8, 16]) {
+        let asked = std::cell::Cell::new(0);
+        let at = rise([0., 1.], [bend(0.), bend(1.)], near, |s| {
+            asked.set(asked.get() + 1);
+            bend(s)
+        });
+        assert!((at - 0.3712).abs() <= near, "{at}");
+        assert!(asked.get() <= most, "{} steps", asked.get());
+    }
+}

@@ -261,6 +261,37 @@ fn young_oak() -> telperion_core::presets::Family {
     family
 }
 
+/// A forked cluster places a stalk whose own flower is shut, at the size of
+/// the flowers it bears. No stalk is exported, so neither is that placement.
+#[test]
+fn a_shut_flower_is_not_exported() {
+    let mut family = Preset::YoshinoCherry.parameters();
+    family.age = 6.0;
+    (family.bloom.florets, family.bloom.stalk_branching) = (20.0, 0.9);
+    (family.bloom.lasts, family.bloom.opens) = (0.1, 0.45);
+    (family.bloom.stagger, family.bloom.display_phase) = (1.0, 0.47);
+    let organs = mesh::drawn(&family).unwrap().organ.unwrap().instances;
+    let placed = (0..organs.len()).filter(|&i| !withered(organs.leaves[i]));
+    let (shut, open): (Vec<_>, Vec<_>) = placed.partition(|&i| organs.development[i][0] == 0);
+    assert!(shut.len() > 20 && open.len() > 20);
+    let options = Options {
+        skin: false,
+        ..Options::default()
+    };
+    let g = parse(&export(&family, options).unwrap());
+    let flowers = g
+        .array("nodes")
+        .iter()
+        .filter(|n| n["name"] == "flower.bloom");
+    let instanced = &flowers.map(|n| &n["extensions"]["EXT_mesh_gpu_instancing"]["attributes"]);
+    let scales: Vec<f32> = instanced
+        .clone()
+        .flat_map(|a| g.floats(index(&a["SCALE"])))
+        .collect();
+    assert_eq!(scales.len(), 3 * open.len());
+    assert!(scales.iter().all(|s| *s > 0.0));
+}
+
 #[test]
 fn an_export_without_a_skin_hangs_its_capsules_under_one_node_and_repeats() {
     let family = young_oak();
