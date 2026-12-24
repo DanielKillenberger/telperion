@@ -5,14 +5,14 @@
  * `WebGPURenderer` copies a standard material's own properties onto the node
  * material it draws with, `setupLightingModel` among them, so nothing here
  * imports `three/webgpu`; the caller hands over the `three/tsl` it uses. */
-import { Color, Vector3, type Matrix4, type AmbientLight, type BufferGeometry, type DirectionalLight, type HemisphereLight, type Light, type LightProbe, type MeshStandardMaterial, type Texture } from "three";
+import { Color, ShaderChunk, Vector3, type Matrix4, type AmbientLight, type BufferGeometry, type DirectionalLight, type HemisphereLight, type Light, type LightProbe, type MeshStandardMaterial, type Texture } from "three";
 import type * as TSL from "three/tsl";
 import { LIGHT_GLSL, LIGHT_WGSL } from "./light.generated";
 import { BLADE_STEP, type Blade } from "./leaf";
 import type { LightRows } from "./light";
 import type { Bark } from "./bark";
 import type { Stalk } from "./stalk";
-import { closeNodes } from "./surface.webgpu";
+import { closeNodes, readable } from "./surface.webgpu";
 
 type Tsl = typeof TSL;
 /** A node of the graph. Three.js's own types name each kind of expression;
@@ -24,8 +24,8 @@ interface LightingModel { start(b: Builder): void; direct(input: Record<string, 
 
 /** The generated functions as callable nodes, the shared ones included. */
 function functions(tsl: Tsl, wgpu: boolean): Record<string, Node> {
-  const parts = wgpu ? LIGHT_WGSL.split(/^(?=fn )/m) : LIGHT_GLSL.split(/^(?=(?!return)\w+ \w+\()/m);
-  const asked = /^(?:fn|\w+) (tree_(?:pigment|leaf|round|tissue|through|ambient|reflected))\(/;
+  const parts = wgpu ? LIGHT_WGSL.split(/^(?=fn )/m) : readable(LIGHT_GLSL).split(/^(?=(?!return)\w+ \w+\()/m);
+  const asked = /^(?:fn|\w+) (tree_(?:pigment|leaf|round|tissue|through|within|ambient|reflected))\(/;
   const shared = parts.filter(part => !asked.test(part)).join("");
   const include = [(wgpu ? tsl.wgsl : tsl.glsl)(shared)];
   return Object.fromEntries(parts.flatMap(part => {
@@ -33,6 +33,10 @@ function functions(tsl: Tsl, wgpu: boolean): Record<string, Node> {
     return name ? [[name, (wgpu ? tsl.wgslFn : tsl.glslFn)(part, include)]] : [];
   }));
 }
+
+/** Whether this Three.js lights its materials with a `LightProbe`. 0.188 no
+ * longer does and says so on the console: it must not light the tree alone. */
+const PROBES = ShaderChunk.lights_pars_begin.includes("getLightProbeIrradiance");
 
 /** The scene's lights on a level face: turned to the sky, to the ground,
  * and the sun's alone. Read each frame from the lights themselves. */
@@ -51,7 +55,7 @@ function level(tsl: Tsl, lights: Light[]) {
         above.add(ground.clone().lerp(own, share));
         below.add(own.lerp(ground, share));
       }
-      if (isLightProbe) for (const [sum, y] of [[above, 1], [below, -1]] as const) {
+      if (isLightProbe && PROBES) for (const [sum, y] of [[above, 1], [below, -1]] as const) {
         sh.getIrradianceAt(from.set(0, y, 0), to).multiplyScalar(light.intensity);
         sum.add(own.setRGB(...to.toArray()));
       }
@@ -138,7 +142,8 @@ export function lightNodes(
         sunlit.addAssign(normalView.dot(lightDirection).clamp().mul(lightColor));
       };
       model.indirect = b => {
-        const { radiance, irradiance, iblIrradiance, reflectedLight } = b.context;
+        // Three.js 0.187 keeps an environment's light apart as `iblIrradiance`; from 0.188 on `irradiance` holds it.
+        const { radiance, irradiance, iblIrradiance = t.vec3(0).toVar(), ambientOcclusion, reflectedLight } = b.context;
         const { above, below, sun } = level(tsl, b.lightsNode.getLights());
         const environment = around(t, b);
         // A stalk is lit as green tissue among its flowers, not as a petal.
@@ -149,8 +154,9 @@ export function lightNodes(
         iblIrradiance.assign(t.vec3(0));
         const reflected = ask.tree_reflected(kind, hidden, row.treeRows, close ? close.sheen.mul(0.04).div(close.mirror) : row.treeTissue.w);
         radiance.mulAssign((close ? reflected.mul(close.open) : reflected).mul(t.select(stem, 0, 1)));
-        reflectedLight.indirectDiffuse.addAssign((close ? taken.mul(close.open) : taken).mul(1 / Math.PI));
         indirect.call(model, b);
+        // After Three.js's own step, whose occlusion meets only its own light from 0.188 on.
+        reflectedLight.indirectDiffuse.addAssign((close ? taken.mul(close.open) : taken).mul(ambientOcclusion).mul(1 / Math.PI));
       };
       return model;
     },

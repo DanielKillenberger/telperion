@@ -19,15 +19,20 @@ interface Builder { geometry: BufferGeometry; object: InstancedMesh; lightsNode?
  * its furrows leave it. */
 export interface Close { shown: Node; colour: Node; rough: Node; mirror: Node; sheen: Node; thick: Node; open: Node; self: Node }
 
+/** GLSL as Three.js's own reader takes it, which knows a square matrix by its
+ * short name alone. */
+export const readable = (glsl: string) => glsl.replaceAll("mat4x4", "mat4");
+
 /** `tree_bark` as a callable node that takes its two maps before the rest. */
 function barkFunction(t: Record<string, Node>, wgpu: boolean, { marks }: Bark): Node {
   const [entry, handed] = wgpu
     ? ["fn tree_bark(", "barkA:texture_2d<f32>,barkB:texture_2d<f32>,barkS:sampler,"] : ["mat4 tree_bark(", "sampler2D barkA,sampler2D barkB,"];
   // Three.js declares the maps and names a map's sampler after it.
   const source = wgpu ? (marks?.shader?.wgsl ?? BARK_WGSL).replace(/@group\(0\)\s*@binding\(\d\)\s*var bark_\w+:[^;]+;/g, "").replaceAll("bark_repeat", "bark_atlas_a_sampler")
-    : (marks?.shader?.glsl ?? BARK_GLSL).replace(/uniform[^;]*sampler2D[^;]+;/g, "");
-  const at = source.indexOf(entry);
-  return (wgpu ? t.wgslFn : t.glslFn)(entry + handed + source.slice(at + entry.length), [(wgpu ? t.wgsl : t.glsl)(source.slice(0, at))]);
+    : readable(marks?.shader?.glsl ?? BARK_GLSL).replace(/uniform[^;]*sampler2D[^;]+;/g, "");
+  // In GLSL a map is its own sampler, but Three.js 0.187 hands it over under a sampler's name.
+  const own = wgpu ? "" : "#define bark_atlas_a_sampler bark_atlas_a\n#define bark_atlas_b_sampler bark_atlas_b\n", at = source.indexOf(entry);
+  return (wgpu ? t.wgslFn : t.glslFn)(entry + handed + source.slice(at + entry.length), [(wgpu ? t.wgsl : t.glsl)(own + source.slice(0, at))]);
 }
 
 /** The columns of an instance's matrix: views of the matrices, as Three.js

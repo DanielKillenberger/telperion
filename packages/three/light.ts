@@ -69,6 +69,9 @@ function uniforms(family: Family) {
   };
 }
 
+/** Three.js 0.187 keeps an environment's light apart in `main`'s own
+ * `iblIrradiance`; from 0.188 on `irradiance` holds it. The global of that
+ * name is hidden by the first and stands in, dark, for the second. */
 const DECLARED = /* glsl */ `
 varying vec4 vShade;
 varying vec3 vAlong;
@@ -76,7 +79,7 @@ varying float vWithin;
 uniform vec4 treeRows, treeTissue, treeBlade, treeEdge, treePetalEye, treeVariation, treeLeafThrough, treePetalThrough;
 uniform vec3 treeLeaf, treeLeafBack, treePetalBack;
 ${LIGHT_GLSL}
-vec3 treePassed, treeSunlit, treeSunward = vec3(0);
+vec3 treePassed, treeSunlit, treeSunward = vec3(0), iblIrradiance = vec3(0);
 float treeOpen = 1.0, treeSelf = 1.0, treeMirror = 0.04, treeKind, treeThick, treeSheen;
 void RE_Direct_Tree(IncidentLight light, vec3 position, vec3 normal, vec3 eye, vec3 coat, PhysicalMaterial material, inout ReflectedLight lit) {
 light.color *= tree_within(vWithin, eye, light.direction) * treeOpen * (dot(light.direction, treeSunward) > 0.999 ? treeSelf : 1.0);

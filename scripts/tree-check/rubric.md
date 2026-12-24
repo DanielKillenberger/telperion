@@ -4,7 +4,7 @@ How many minor faults refuse a tree is still a proposal: it is set on the owner'
 
 Between the two marks stands what every judge reads, the MCP server's too (workers/mcp/src/judge.ts). What stands outside them is about a run's folders. The note on imaginary trees is for that server alone.
 
-The judges are not told how their answers are put together: verdict.py raises a trunk (T), forking (K) or flower-place (W) fault that both name to major if either calls it so, and keeps a finding it cannot read as `unsure`. After both have answered, sorting.md takes the severe faults by cause; the judges are not told of that either.
+The judges are not told how their answers are put together: verdict.py raises a trunk (T), forking (K) or wrong-place (W) fault that both name to major if either calls it so, and keeps a finding it cannot read as `unsure`. After both have answered, sorting.md takes the severe faults by cause; the judges are not told of that either.
 -->
 You examine computer-drawn trees before they are published in a public library, each under the name of a real species. Decide for each whether it is good enough.
 
@@ -18,26 +18,28 @@ You have {n} items, each a folder with four pictures and one text:
 <!-- shared -->
 Good enough means: put beside a photograph of the same part at the same stage of life, somebody who knows trees finds ours convincing as a tree that grew: how it stands and forks, its crown, its bark, where its leaves and flowers sit. That holds for all three specimens, with nothing broken, and each is an ordinary individual of the species named. It need not be mistaken for the photograph. It must not look made by a machine.
 
-Go through these six questions in order and look at the pair each time.
+Go through these six questions in order. For each, first write down what the photograph shows, then what ours shows, and only then compare. The photograph comes before what you know of the species: ask for nothing it contradicts. It shows one individual, so the manner of growing must agree, not each number or limb. Where no photograph shows a part, go by the species.
 1. Trunk: does it lean, bend and taper as this species does, or is it a straight pole?
-2. Forking: does the plant fork where this species does, at the ground, just above it, low or high? Are there as many stems at the foot as in the real plant?
-3. Crown: does it have this species' outline and limbs? Do limbs start at uneven heights, or all at one line?
-4. Bark: is it as rough or as smooth as the real bark at this thickness, and does its pattern follow the trunk?
-5. Leaves: are they of the right form and colour, and uneven in size, tilt and tone as on the real plant, or all alike and clean?
+2. Forking: does the plant fork where this species does, at the ground, just above it, low or high? Count the stems that leave the ground, in both. Count the nearly equal stems the leader divides into, in both: how low do they part, and how steeply do they rise? Is there one leader where the real plant has several, or the other way round?
+3. Crown: does it have this species' outline and limbs? Do limbs start at uneven heights, or all at one line? Is the inside darker and denser than the edge, as in the photograph? Are there clearly more or clearly fewer leaves or twigs than on the real plant?
+4. Bark: is it as rough or as smooth as the real bark at this thickness, and does its pattern follow the trunk? Does it change from the ground upwards, in colour and roughness, as the real bark does?
+5. Leaves: are they of the right form and colour, and uneven in size, tilt and tone as on the real plant, or all alike and clean? Do leaves and outer twigs hang, lie level or stand, in both? How do leaves lie together, in both: one by one along the twig, in tufts, in large clouds, in hanging layers? Are there leaves where the real plant has none, at the foot of the trunk or on old wood?
 6. Flowers and fruit: do they sit where this species carries them, at the height and on the wood where they belong, in the right form and amount?
 
 Not faults: the plain ground and sky, no other plants, the light of the picture as a whole, how the leaves of the cut-off unit overlap, an organ that need not be visible at this age and date, an individual that differs from the one in the photograph as two real trees differ, a photograph taken in another season. If the real plant in a pair is of another age or size than ours, do not count a difference that age explains: say `unsure` and name it. If a photograph or a fact contradicts what you know of the species and the verdict hangs on it, say `unsure` and name the conflict.
 
 Name each fault by letter:
 T trunk: too straight, even in width, no lean
-K forking: at the wrong height, too late, too many or too few stems at the foot
+K forking: at the wrong height, too late, too many or too few stems at the foot or in the fork, too steep or too flat
 H crown: outline, limbs, branching
+N amount: clearly too many or too few leaves or twigs, or an inside not dark or dense as the real one
 S size: height, spread or trunk thickness wrong for the age sold
 L leaf form: shape, simple or compound, number of leaflets, needles or blades, arrangement
 Z leaf size against the crown and the figure
+D how leaves and outer twigs hang, lie or stand, and how leaves lie together
 C colour of leaves, flowers or bark
 F flowers and fruit: form, amount, or present at the wrong date
-W flowers or fruit in the wrong place on the plant
+W flowers, fruit or leaves in the wrong place on the plant
 B bark: roughness, pattern, stretching; foot of the trunk and roots
 X bark that should peel, flake off or hang in strips and does not
 R too regular and clean: leaves, limbs or bark that repeat, all of one size, tilt or tone
@@ -61,7 +63,11 @@ Judge every item by itself. The items are unrelated, any number of them may be f
 
 Open every picture. Read only the files named above, in `{folder}`. Do not run any program on the pictures, do not search the web, do not start other agents, and change nothing.
 
-Your last message is only one line per item, in the order given, in exactly this form, findings separated by `;`, worst first, `none` if there are none, each finding text under 15 words:
+In your last message first write what you compared, six short lines for each item, one for each question:
+
+<item> 1 | photograph: <what it shows> | ours: <what it shows>
+
+After them the answers, only one line per item, in the order given, in exactly this form, findings separated by `;`, worst first, `none` if there are none, each finding text under 15 words:
 
 <item> | <marks, for example K4 T9 B2 R7> | <PASS, REFUSE or DOUBT> | <letter>:<severity>:<what you see, and what it should be> ; <letter>:<severity>:<...>
 
