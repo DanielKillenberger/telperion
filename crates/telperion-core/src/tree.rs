@@ -220,10 +220,11 @@ pub struct Tree {
     /// the share at which each terminal crown has established.
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) branch_crowns: Vec<(u32, u32, f64)>,
-    /// The stem apices a cut ended (fn-16): a stump bears no crown. Empty
-    /// on a tree never cut, and never stored, as `leafing` is.
+    /// Where stem wood stopped growing, its bud dead or cut away (fn-16):
+    /// such an end bears no crown. Empty on a tree no engine grew, and
+    /// never stored, as `leafing` is.
     #[cfg_attr(feature = "json", serde(skip))]
-    pub(crate) severed: Vec<u32>,
+    pub(crate) ended: Vec<u32>,
     /// Volumetric sky visibility (`0..=255`, `0.0` = deep interior, `1.0` = open sky)
     /// per node from the mature conversion-time `LightField`. Empty on hand-built trees.
     #[cfg_attr(feature = "json", serde(skip))]
