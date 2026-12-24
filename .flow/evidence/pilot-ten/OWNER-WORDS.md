@@ -42,3 +42,16 @@ Given on the page of five species (`pages/five-species`, `e62bb7019`): one photo
 | 9 Witch hazel | not yet: "branching more parallel, less outward bend" | commit 53e0df772 |
 | 185 Teak | "Not yet (seems completely unnatural twig and leave structure)" | commit a31f33900 |
 | Norway spruce | "Not yet (ours is much smaller and we have no drooping. old one (today) kinda looks better? but also not there)" | third round, branch `species/norway-spruce`, 7ad595978 |
+
+## The owner's verdict, 24 Dec 2026, 15:35
+
+Given on the page of five species (`pages/five-species`, `273634be5`). The words are quoted unchanged.
+
+| Species | Verdict | Rows judged |
+|---|---|---|
+| 22 Hawthorn | **good enough**: "Good enough" | commit 9ec6f58f3, now on `species/pilot-ten-approved` |
+| 9 Witch hazel | **good enough**: "Good enough (youg one has way too many leaves especially lower down the bush)" | commit 9ec6f58f3, now on `species/pilot-ten-approved` |
+| Norway spruce | "Not yet (big one is too regular and drooping isn't there and it needs to be thinner towards the end of the branch like tips.)" | fourth round, branch `species/norway-spruce`, 00c01f204 |
+| 185 Teak | "Not yet (doesn't fork it's branches and has too many to regular branches directly off the trunk)" | commit 9ec6f58f3 |
+
+**Open follow-up, not worked on:** the young witch hazel (18 years) has too many leaves, most of all low down on the bush.
