@@ -14,7 +14,7 @@ Points named, minor ones included; severe ones in brackets.
 | Second look: frangipani, crape myrtle, rubber tree | 5 | 3 (3) | 4 (3) | 3 (1) | 5 (4) |
 
 - **Unused.** Opus lost two minor findings: the palm's colour and the breadfruit's missing fruit. The new comparison lines of Opus do say "mint-green" and "none visible; need not be visible", but no finding followed. Both judges together named 7 of 7 before and 5 of 7 now.
-- **Second look.** Questions 7 to 9 come from the owner's words on these three, so nothing is claimed for those questions. Both judges together named 5 of 5 before and after.
+- **Second look.** The questions on stems at the ground, misplaced leaves and how leaves lie together come from the owner's words on these three, so nothing is claimed for them. Both judges together named 5 of 5 before and after.
 
 | Point | Astra old | Astra new | Opus old | Opus new |
 |---|---|---|---|---|
@@ -76,8 +76,8 @@ No verdict of the owner exists. Both judges refuse it, with the old and the new 
 
 - One run for each judge and arm. One or two points either way may be chance.
 - The old questions already named most points on the proof trees, which left little room to improve.
-- All fifteen species are refused either way, so nothing here shows that a good drawn tree passes.
-- The server's judge sees four views in two pictures, and up to three photographs. These judges saw pairs with captions. The questions were not run through the server's judge.
+- All fifteen drawn trees, of twelve species, are refused either way, so nothing here shows that a good drawn tree passes.
+- The server's judge sees eight views in two pictures, and up to three photographs. These judges saw pairs with captions. The questions were not run through the server's judge.
 
 # The form of the answer: failed, 24 December 2026
 

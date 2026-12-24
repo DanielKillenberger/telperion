@@ -265,7 +265,8 @@ function model(answer: object, stop_reason = "end_turn") {
   });
   return asked;
 }
-const fine = { findings: [], verdict: "PASS" };
+const compared = Object.fromEntries(["trunk", "forking", "crown", "bark", "leaves", "flowers_and_fruit"].map(q => [q, { photograph: "none", ours: "seen" }]));
+const fine = { compared, findings: [], verdict: "PASS" };
 const words = ({ messages }: Asked) => messages[0].content.map(b => (b as { text?: string }).text ?? "").join("\n");
 
 describe("check_tree", () => {
@@ -286,7 +287,7 @@ describe("check_tree", () => {
 
   it("shows a judge the rubric, three specimens and the sources, and nothing of the conversation", async () => {
     const asked = model({
-      compared: [{ question: "1", photograph: "leans", ours: "a pole" }],
+      compared,
       findings: [{ letter: "T", severity: "major", text: "a pole, should lean" }, { letter: "D", severity: "minor", text: "stand, should hang" }, { letter: "N", severity: "minor", text: "too many twigs" }],
       verdict: "PASS",
     });
@@ -328,7 +329,9 @@ describe("check_tree", () => {
     expect(await use("check_tree", { kind: "real" })).toMatchObject({ answer: "not_judged", why: "The judge gave no answer that can be read." });
     expect(await use("check_tree", { kind: "real", photographs: [{ url: "https://10.0.0.1/x.jpg", shows: "x" }] })).toMatchObject({ answer: "not_judged", why: expect.stringContaining("is not an https address") });
     expect(asked).toHaveLength(1);
-    for (const broken of [{ findings: [] }, { findings: [], verdict: "FINE" }, { verdict: "PASS" }, { findings: [{ letter: "T" }], verdict: "PASS" }]) {
+    for (const broken of [{ compared, findings: [] }, { ...fine, verdict: "FINE" }, { compared, verdict: "PASS" }, { ...fine, findings: [{ letter: "T" }] },
+      // Nobody passes a tree without having compared all six.
+      { findings: [], verdict: "PASS" }, { ...fine, compared: {} }, { ...fine, compared: { ...compared, crown: undefined } }, { ...fine, compared: { ...compared, crown: { photograph: "round", ours: " " } } }]) {
       model(broken);
       expect(await use("check_tree", { kind: "real" })).toMatchObject({ answer: "not_judged" });
     }
