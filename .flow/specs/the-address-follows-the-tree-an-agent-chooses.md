@@ -30,6 +30,24 @@ When an agent puts a library tree on the Studio page with `select_preset`, the a
 - Calling `showLibraryTree` from the tool is not enough by reading: its id lives beside the parameters, so a step back would restore A's parameters under B's id. This has not been tried.
 - An effect that repaired the id after the fact was tried in that build and dropped, because a refused or overtaken selection could still leave the wrong one. The issue text now asks `sameEntry` at every render whether the address belongs to the tree, and leaves the link out when it does not.
 
+- Built: the address is read from the timeline's step that stands, not from an edit still growing, so a selection reaches it only when its tree is there.
+- `origin` went, and with it the `link` that carried it to the tools and the form: the entry's address comes from the tree.
+- Saved looks (host, 24 Dec 2026): when an agent selects library tree B on a page opened as `/?look=L`, the address says `/?tree=B`. The boundary means that a look keeps its address while the look, or a change of it, is what the page shows. A step back gives the look's address again.
+
+## Friction
+
+What slowed the build, and what became of it.
+
+- **No test reached the Studio page's address.** The page's logic sits in one component and the unit tests run without a page. Fixed here: `npm run test:studio-address` drives the page with a paired agent in CI.
+- **`npm run dev` has no library.** The live proof needed a stand-in for `/api/trees`, about 5 minutes. No change proposed; the full library runs under `wrangler pages dev`.
+- **A selection sent right after a refused build is refused with the old error.** Until the earlier tree is built again, `rendered` in `apps/studio/fit/session.ts` still reads the last build's error. It was so before this change, and neither tree nor address changes. It failed one CI run of the page test, which now waits for the tree. Proposed as its own defect: an edit answers for its own build only.
+
 ## Open Questions
 
 None.
+
+## Review
+
+Flow-Review: 4560f291afdf4095347634819abe6f467f45f885 NEEDS_WORK round=1 by=openai/gpt-6-astra family=other lenses=1/1 declined=S1
+Flow-Review: 3487058b34d70849a06e209475aaf0c74343d37f NEEDS_WORK round=2 by=openai/gpt-6-astra family=other lenses=1/1 declined=S1
+Flow-Review: 3560e90851828bd3e772b423e0e24f26e6327894 SHIP round=3 by=openai/gpt-6-astra family=other lenses=1/1 declined=S1

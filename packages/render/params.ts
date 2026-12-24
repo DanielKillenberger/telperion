@@ -15,8 +15,9 @@ import { presetToParams } from "./family";
 export const SEED_MAX = 0xff_ff_ff_ff;
 
 export interface GrowerParams {
+  /** The library entry it was opened from, which it keeps however it is changed. */
   library?: {
-    name: string; author: string; licence: string;
+    id: string; name: string; author: string; licence: string;
     provenance: { notes: string; sources: string[]; citations: Record<string, string> };
   };
   /** What a blend taken into the editor was mixed from, in words. Never sent. */

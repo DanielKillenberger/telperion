@@ -38,6 +38,7 @@ Many of the loads were taken while the desktop was busy (load 10 to 60), so trea
 
 - Order to try, cheapest first: start growth while programs compile; compile a program only when a tree or view first needs it; merge programs that differ only in a constant; then growth itself (what #299 added, and the detail steps' width search, where a quicker search saved about 150 ms on the cedar in a trial).
 - R3's figures are the measured 0.5.0 values plus about 15 percent (host, 23 Dec 2026).
+- R3 on the desktop after the merge (host, 24 Dec 2026): a fresh page takes 1.3 to 1.4 s for all four trees. Named rest: the switch to the spruce takes 1.05 s (0.61 in 0.5.0, 0.7 asked) and a fresh cherry 1.39 s (1.19 at #227). The spec is finished with these.
 
 ## Friction
 
