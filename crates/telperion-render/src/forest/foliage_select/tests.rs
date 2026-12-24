@@ -1778,8 +1778,8 @@ fn reflected_hero_preserves_per_limb_wind_ids() {
 fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
     use super::slot::NO_PARENT_CLUSTER;
     use crate::forest::arena::{
-        build_morph_bundle, build_morton_clusters, f16_abs, BucketLevel, CLUSTER_SPLIT_HI_PX,
-        CLUSTER_SPLIT_LO_PX, GEOMORPH_HI_PX, GEOMORPH_LO_PX,
+        build_morph_bundle, build_morton_clusters, f16_abs, handed_over, BucketLevel,
+        CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX, GEOMORPH_HI_PX, GEOMORPH_LO_PX,
     };
     use crate::select::frame::{pixels_per_metre, sphere};
 
@@ -1910,20 +1910,12 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
                 if lvl > 0 && (morph > 0.0 || disjoint) {
                     let mt = bundle.targets[lvl * v_count + vi];
                     if mt.pos[3] > 0.5 {
-                        let s = if morph >= 1.0 - 1e-6 {
-                            1.0
-                        } else {
-                            (morph * std::f32::consts::FRAC_PI_2).sin()
-                        };
+                        let s = handed_over(morph)[1];
                         for k in 0..3 {
                             p[k] = mt.pos[k] + (p[k] - mt.pos[k]) * s;
                         }
                     } else if mt.pos[3] < -0.5 {
-                        let s = if morph >= 1.0 - 1e-6 {
-                            0.0
-                        } else {
-                            (morph * std::f32::consts::FRAC_PI_2).cos()
-                        };
+                        let s = handed_over(morph)[0];
                         for k in 0..3 {
                             p[k] = mt.pos[k] + (p[k] - mt.pos[k]) * s;
                         }
@@ -1986,8 +1978,11 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             let iu1 = (u_max + 1.0).ceil() as i32;
             let iy0 = (y_min - 1.0).floor() as i32;
             let iy1 = (y_max + 1.0).ceil() as i32;
-            // Six samples across a pixel read thin needles up to 9 % wrong.
-            let phases = 12;
+            // Six samples across a pixel read thin needles up to 9 % wrong, and
+            // far off a needle is thinner still: 3,000 to a metre of the shoot.
+            let phases = (3000.0 / (px_per_m * f64::from(scale)))
+                .ceil()
+                .clamp(12.0, 200.0) as i32;
             let mut g_hits = 0.0_f64;
             for py_p in 0..phases {
                 let oy = (py_p as f64 + 0.5) / phases as f64;
@@ -2090,6 +2085,8 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
         // crown hides.
         let over_sides = |lvl, morph| (0..SIDES).map(|i| seen(lvl, morph, i).0).sum::<f64>();
         let cover = over_sides(bucket_lvl, morph) / over_sides(devs.len() - 1, 0.0);
+        let from = |i| seen(bucket_lvl, morph, i).0 / seen(devs.len() - 1, 0.0, i).0;
+        let least = (0..SIDES).map(from).fold(f64::INFINITY, f64::min);
         let green_share = if exp_green + exp_wood > 0.0 {
             exp_green / (exp_green + exp_wood)
         } else {
@@ -2097,7 +2094,7 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
         };
         let ideal_px = 0.001568 * f64::from(l0_mean_scale * px).powi(2);
         println!(
-            "  d={depth:5.0} m: bucket=L{bucket_lvl} (morph={morph:.2}), cluster={cluster_tier}, eff_scale={drawn_scale:.2}x, exp_green={exp_green:.4}px (ideal={ideal_px:.4}px), exp_wood={exp_wood:.4}px, green_share={:.1}%, cover={cover:.3}",
+            "  d={depth:5.0} m: bucket=L{bucket_lvl} (morph={morph:.2}), cluster={cluster_tier}, eff_scale={drawn_scale:.2}x, exp_green={exp_green:.4}px (ideal={ideal_px:.4}px), exp_wood={exp_wood:.4}px, green_share={:.1}%, cover={cover:.3}, least={least:.3}",
             green_share * 100.0
         );
         if depth >= 30.0 {
@@ -2110,17 +2107,12 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             exp_green >= ideal_px * 0.45,
             "Forest NorwaySpruce at {depth} m ({cluster_tier}, L{bucket_lvl} morph={morph:.2}): expected green {exp_green:.4} px < 45% of ideal ({ideal_px:.4} px)"
         );
-        // The simpler shapes keep three quarters of the full shoot's cover, as
-        // the mean over all sides. That is what the forest held before the
-        // needles had the length their species sets: 0.76 at 17 m. It is low
-        // because of the fade from one shape to the next: halfway, both are
-        // drawn smaller and overlap, which costs up to a quarter. Between
-        // fades the cover is about 0.95, and this floor rises to that once the
-        // fade is mended. It took the place of a floor of 60 % green under
-        // 30 m, which leaves no room: the full shoot itself has 59.6 to 60.3 %
-        // from 13 to 15 m.
+        // The simpler shapes keep the full shoot's cover, as the mean over all
+        // sides, and so does the fade from one to the next. It took the place
+        // of a floor of 60 % green under 30 m, which leaves no room: the full
+        // shoot itself has 59.6 to 60.3 % from 13 to 15 m.
         assert!(
-            cover >= 0.75,
+            cover >= 0.95,
             "Forest NorwaySpruce at {depth} m ({cluster_tier}, L{bucket_lvl} morph={morph:.2}): {cover:.3} of the full shoot's green"
         );
         // From 30 m on the crown stays strongly green, even with the wood of

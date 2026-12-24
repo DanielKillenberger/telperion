@@ -17,6 +17,8 @@ pub(crate) use foliage::{
     element_hash, element_mean_normal, f16_abs, BucketLevel, DetailFoliagePage, ElementBucket,
     FoliageArena, FoliageSpan, PackedFoliage, DEFAULT_RESIDENT_PREFIX, DETAIL_PAGE_FLAG,
 };
+#[cfg(test)]
+pub(crate) use morph::handed_over;
 pub(crate) use morph::{build_morph_bundle, MorphTarget, GEOMORPH_HI_PX, GEOMORPH_LO_PX};
 pub(crate) use stream::{fit, Slot, Stream};
 
