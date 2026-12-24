@@ -127,7 +127,15 @@ fn a_search_for_targets_finds_them_repeats_itself_and_its_pick_is_an_iteration()
         "the values as tried"
     );
     assert_eq!(root.text(".tune/s/HEAD").trim(), "1");
-    let none = root.tune(&["pick", "s", "9"]).refused("no-candidate");
+    // Another chooser names the tries, and they are offered in its order.
+    let other = root.tune(&[&line[..], &["--offer", "9,2"]].concat()).ok();
+    assert_eq!(other["candidates"].as_array().unwrap().len(), 2);
+    assert_eq!(record(&root, 2)["candidates"], json!([9, 2]));
+    let past = root.tune(&[&line[..], &["--offer", "40"]].concat());
+    assert_eq!(past.code, 2, "{}", past.json);
+    let none = root
+        .tune(&["pick", "s", "9", "--search", "1"])
+        .refused("no-candidate");
     assert_eq!(none["admits"], json!([1, 3]));
 }
 

@@ -130,6 +130,17 @@ pub fn brief_of(s: &Session, whole: &Value) -> Value {
         "is": beside(whole), "sheet": whole["images"]["sheet"]})
 }
 
+/// The tries `N,N,...` names, to be shown in that order.
+fn offer(text: &str, count: usize) -> Result<Vec<usize>, Stop> {
+    let tries: Option<Vec<usize>> = text.split(',').map(|n| n.trim().parse().ok()).collect();
+    tries
+        .filter(|all| all.len() <= MOST as usize && all.iter().all(|n| *n < count))
+        .ok_or_else(|| {
+            let why = format!("--offer wants up to {MOST} tries below {count}, as 0,7,12");
+            Stop::Usage(why)
+        })
+}
+
 /// The targets no try came inside of.
 fn never(tries: &[Value], s: &Session) -> Vec<String> {
     let reached = |name: &str| (tries.iter()).any(|t| t["targets"][name]["status"] == "inside");
@@ -147,6 +158,7 @@ pub fn search(root: &Path, args: &Args) -> Done {
         "--fault",
         "--tries",
         "--show",
+        "--offer",
         "--seed",
         "--aim",
         "--gap",
@@ -199,6 +211,8 @@ pub fn search(root: &Path, args: &Args) -> Done {
     let count = (asked as usize).max(plan.alone().len());
     eprintln!("tune: searching {} rows over {count} tries", rows.len());
 
+    let offered = args.value("--offer").map(|text| offer(text, count));
+    let offered = offered.transpose()?;
     let points: Vec<Vec<Change>> = (0..count).map(|i| changes(&rows, &plan.point(i))).collect();
     let grown = |point: &Vec<Change>| -> Result<Value, String> {
         let point = rows::lay(&family, point).map_err(|r| r.message)?;
@@ -210,6 +224,11 @@ pub fn search(root: &Path, args: &Args) -> Done {
     });
     let misses: Vec<Option<f64>> = tries.iter().map(|t| t["distance"].as_f64()).collect();
     let refused = misses.iter().filter(|m| m.is_none()).count();
+
+    let gone = |i: &&usize| misses[**i].is_none();
+    if let Some(i) = offered.iter().flatten().find(gone) {
+        return Err(refuse("build-refused", format!("try {i} did not grow")));
+    }
 
     let lead = s.brief.seeds[0];
     let tree = |i: usize| -> Result<Family, Stop> {
@@ -231,19 +250,23 @@ pub fn search(root: &Path, args: &Args) -> Done {
         let seeds = t["seeds"].as_object().into_iter().flatten();
         seeds.map(|(_, m)| m["geometry"].clone()).collect()
     };
-    let (mut chosen, alike) = plan.choose(&pools, aim, show as usize, |i, taken| {
-        match (&mut looks, &mut stage) {
-            (Some(looks), Some(stage)) => looks.alike(stage, i, &tree(i)?, taken),
-            // With no picture, two trees of one shape are one tree.
-            _ => Ok::<bool, Stop>(
-                shape(&tries[i]) == shape(&today)
-                    || taken.iter().any(|&t| shape(&tries[t]) == shape(&tries[i])),
-            ),
-        }
-    })?;
+    // The choice comes in as data where something else has made it.
+    let (mut chosen, alike) = match offered {
+        Some(offered) => (offered, 0),
+        None => plan.choose(&pools, aim, show as usize, |i, taken| {
+            match (&mut looks, &mut stage) {
+                (Some(looks), Some(stage)) => looks.alike(stage, i, &tree(i)?, taken),
+                // With no picture, two trees of one shape are one tree.
+                _ => Ok::<bool, Stop>(
+                    shape(&tries[i]) == shape(&today)
+                        || taken.iter().any(|&t| shape(&tries[t]) == shape(&tries[i])),
+                ),
+            }
+        })?,
+    };
     // Numbered along the first row, so a sheet of one row reads in order;
     // where targets decide, the nearest is number 1.
-    if !aim {
+    if !aim && args.value("--offer").is_none() {
         let points: Vec<Vec<f64>> = (0..count).map(|i| plan.point(i)).collect();
         chosen.sort_by(|a, b| points[*a][0].total_cmp(&points[*b][0]));
     }

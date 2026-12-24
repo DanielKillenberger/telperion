@@ -45,7 +45,7 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   diff <session> A B [--metrics-only]
   probe <session> [--rows GLOB]
   sweep <session> --row PATH --steps K [--range LOW:HIGH] [--source S] [--metrics-only]
-  search <session> --row PATH[=LOW:HIGH]... [--fault T] [--view V] [--shot JSON] [--photo PNG] [--aim] [--gap] [--tries N] [--show K] [--seed N] [--metrics-only]
+  search <session> --row PATH[=LOW:HIGH]... [--fault T] [--view V] [--shot JSON] [--photo PNG] [--aim] [--gap] [--tries N] [--show K | --offer N,N...] [--seed N] [--metrics-only]
   pick <session> CANDIDATE [--search K] [--note T] [--metrics-only]
   look <session>
   promote <session> [--dry-run]";

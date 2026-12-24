@@ -110,7 +110,10 @@ works by. A search opens with each row alone, at both ends of its range and
 at two values between, then fills the ranges evenly from a seed, so one
 command line gives one result. It changes neither HEAD nor the iterations;
 `search/<k>/` holds `search.json`, every try with its values, mean metrics
-and shape, and `sheet.png`. With `--gap` the tries that moved one row alone
+and shape, and `sheet.png`. What to vary and what to
+show both come in as data: the rows by `--row`, and with `--offer 3,0,17` the
+tries by their index in `search.json`, in place of the choice made here.
+With `--gap` the tries that moved one row alone
 are kept as iterations beside HEAD, their ends drawn, as
 `scripts/tree-check/gap.py` reads them. A physiology row is refused, with a
 source too. The sampling is `crates/telperion-core/examples/species_search`,

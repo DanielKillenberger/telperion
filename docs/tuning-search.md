@@ -81,7 +81,7 @@ All under `/traits/form/` unless a group is written. `docs/parameters.md` has ea
 | Limbs from one point, tiers | `whorlStrength` `acrotonyStart` `paStepBranch` |
 | Trunk's foot | `/surface/flareRadius` `/surface/flareFalloff` `/surface/cambialFluting` `/traits/roots/buttress` `/traits/roots/exposure` |
 | Leaves hang or stand | `/canopy/upward` `/canopy/scatter` `/element/curl` |
-| Leaf size, number, clumps | `/canopy/size` `/canopy/spacing` `/canopy/sizeVariation` `/canopy/limbClumping` `/canopy/basalShedding` |
+| Leaf size, number, clumps | `/canopy/spacing` `/canopy/sizeVariation` `/canopy/limbClumping` `/canopy/basalShedding` |
 | Leaf outline | `/element/width` `/element/widestAt` `/element/tipSharpness` `/element/baseFullness` `/element/lobeDepth` `/element/cup` |
 | Leaf colour | `/material/leafFrontRed` `Green` `Blue`, `/material/brightnessRangeLow` `High`, `/material/crownShade` |
 | Bark pattern | `/material/ridgeScale` `/material/furrowStrength` `/material/plateCellScale` `/material/plateElongation` `/material/plateDome` `/material/barkMottleStrength` `/material/peelCurl` |
