@@ -14,7 +14,7 @@ use crate::{
 use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI};
 
 /// Fewer twigs than this are drawn round, since so few flat ones do not look
-/// the same from every side.
+/// the same from every side. The leader always is: nothing hides it.
 const FEW: usize = 512;
 /// The angle in radians whose multiples lie evenly round a circle.
 const GOLDEN: f64 = 2.399963;
@@ -41,6 +41,8 @@ struct Stick {
     /// The mean radius those twigs had, which their bark's age is read by.
     radius: f64,
     sky: f64,
+    /// Whether it ends in the tree's highest twig.
+    leader: bool,
 }
 
 /// The wood of one step, before its twigs are given their width.
@@ -136,7 +138,7 @@ impl<'a> Wood<'a> {
         }
         for (k, s) in self.sticks.iter().enumerate() {
             let first = out.sky_visibility.len();
-            if self.sticks.len() < FEW {
+            if self.sticks.len() < FEW || s.leader {
                 let side = (s.ends[1] - s.ends[0]).normalized().perpendicular();
                 let other = (s.ends[1] - s.ends[0]).normalized().cross(side);
                 for end in s.ends {
@@ -229,6 +231,7 @@ fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64) -> Stick {
         half: area / ends[0].distance(ends[1]).max(size / 2.0),
         radius: area / length,
         sky: sky / length,
+        leader: group.contains(&top),
     }
 }
 

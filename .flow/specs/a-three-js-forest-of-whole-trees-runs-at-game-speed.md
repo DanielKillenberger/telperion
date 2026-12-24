@@ -77,7 +77,7 @@ Met: R1, R2, R3, R8, R10, R11, R12 and R13, and R14 but for the look in the game
 
 Left out, and how a game notices it:
 
-- **Speed from the ground (R4).** About 4,000 spruces hold 60 pictures a second from the high camera and fall to about 50 from the ground, where the update can also pass 2 ms.
+- **Speed (R4).** On the RTX 3080 about 4,000 spruces take 13 to 15 ms a picture from the high camera, in the middle of the readings. One picture in a hundred took up to 21 ms on a busy desk, a short hitch. From the ground they take 20 to 24 ms, so about 45 pictures a second. Choosing the detail takes 1.4 to 2.4 ms, and the bar was 2.
 - **Light.** The spruce's steps are up to 14 % too dark and the pine's up to 16 % against the sun; the oak from 280 m on is 12 % too bright. A tree changes brightness slightly as it steps. The likely cause is in the tree they are compared with: the normal of a needle is read outside the needle. That is repaired in its own work, and these figures are read again then. The spruce's 0.28 and 0.2 m steps were not read under the last rule.
 - **Wind (R6).** No tree of a forest sways. One that must stands beside it as a `buildThreeTree` group.
 - **Seasons (R6).** A season is a model built for it, so a change of season is a change of models.
@@ -87,7 +87,7 @@ Left out, and how a game notices it:
 - **Changing step.** A tree changes at once, without a fade, and no walk-in clip was made with the forest (R5).
 - **Hidden trees** behind others are drawn.
 - **Placement.** The forest must stand unmoved, and a tree's scale must be even.
-- **Loading (R7).** A 40-year spruce takes 5 to 6 s to grow, most of it its steps. Memory on the card and transfer size were not reported.
+- **Loading (R7).** A 40-year spruce takes 4 to 7 s to grow, most of it its steps. Memory on the card and transfer size were not reported.
 - **Other machines (R4).** The M3 Max and phones were not measured.
 - **Landing page and Export dialog (R9)** do not show a forest; the two READMEs and the example page do.
 

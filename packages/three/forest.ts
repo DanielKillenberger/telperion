@@ -20,9 +20,12 @@ import { cellsOf, type Cell } from "./cells";
 export interface ForestModel { output: TreeOutput; family: Family }
 
 export interface ForestOptions extends Pick<ThreeTreeOptions, "tsl" | "crownLight" | "maps"> {
-  /** The most pixels a group of leaves may be wide; 6 unless said. */
+  /** The most pixels a group of leaves may be wide in the middle of the
+   * picture; 6 unless said. It goes by the distance to the tree, so turning the
+   * camera changes no tree, and perspective stretches it towards the corners. */
   group?: number;
-  /** The most pixels a leaf may stray from its finest mesh; 1 unless said. */
+  /** The most pixels a leaf may stray from its finest mesh, measured the same
+   * way; 1 unless said. */
   leaf?: number;
   /** A layer of the scene the forest may use for its shadows. It then draws
    * them from meshes in groups four times as wide, once the light's shadow camera sees
@@ -124,8 +127,10 @@ export class ThreeForest extends Group {
 
   constructor(models: readonly ForestModel[], private readonly options: ForestOptions = {}) {
     super();
-    this.models = models.map(({ output, family }, k) => {
+    models.forEach(({ output }, k) => {
       if (!output.surface || !output.foliage || !output.steps) throw Error(`Model ${k} of the forest lacks a part: build it with { surface: true, foliage: true, steps: true }`);
+    });
+    this.models = models.map(({ output, family }) => {
       const tree = buildThreeTree(output, family, options), steps = buildThreeSteps(output, family, options);
       const parts = tree.children as Mesh[], placed = parts.filter(part => part instanceof InstancedMesh);
       const cells = placed.flatMap(part => cellsOf(part, part.name === "foliage" ? output.foliage! : output.organ!));
@@ -176,7 +181,7 @@ export class ThreeForest extends Group {
    * into it. */
   update(camera: PerspectiveCamera | OrthographicCamera, height: number, sun?: DirectionalLight): void {
     const { shadowLayer, shadowReach = 15 } = this.options;
-    camera.updateMatrixWorld();
+    camera.updateWorldMatrix(true, false);
     this.view.setFromProjectionMatrix(this.seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
     this.eye.setFromMatrixPosition(camera.matrixWorld);
     if (sun) {
@@ -222,7 +227,9 @@ export class ThreeForest extends Group {
   /** Draws a cell of a tree, or its halves where one of them needs less
    * detail than the other. */
   private near(cell: Cell, tree: Placed, metre: number, focal: number): void {
-    const { center, radius } = this.ball.copy(cell.ball).applyMatrix4(tree.matrix), leaf = this.options.leaf ?? 1;
+    const { center, radius } = this.ball.copy(cell.ball).applyMatrix4(tree.matrix), { leaf = 1, shadowLayer, shadowReach = 15 } = this.options;
+    // The mesh that is seen casts the shadow too, so it is drawn as far out as a shadow may fall in view.
+    if (shadowLayer === undefined) this.ball.radius += shadowReach;
     if (!this.view.intersectsSphere(this.ball)) return;
     const away = center.distanceTo(this.eye), stray = (metres: number) => leaf * (focal ? Math.max(0.1, metres) / focal : 1 / metre);
     const halves = cell.halves(stray(away - radius), stray(away + radius));
@@ -231,7 +238,7 @@ export class ThreeForest extends Group {
     if (mesh.parent) return;
     mesh.receiveShadow = true;
     mesh.renderOrder = -NEAREST;
-    mesh.castShadow = this.options.shadowLayer === undefined;
+    mesh.castShadow = shadowLayer === undefined;
     this.add(mesh);
   }
 

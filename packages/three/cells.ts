@@ -3,7 +3,10 @@
  * for, and not at all outside the view. A cell the camera is close to is
  * drawn in halves, and halves of those, so that only the leaves right before
  * it are drawn at their finest. */
-import { Box3, BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedMesh, Sphere, Vector3, type Matrix4 } from "three";
+import {
+  Box3, BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedInterleavedBuffer, InstancedMesh, InterleavedBufferAttribute, Sphere, Vector3,
+  type InterleavedBuffer, type Matrix4, type TypedArray,
+} from "three";
 import type { TreeOutput } from "telperion";
 import { withStalk } from "./leaf";
 
@@ -23,22 +26,29 @@ export class Cell {
   private readonly meshes: InstancedMesh[][];
   private readonly used: number[];
   private readonly geometries: BufferGeometry[] = [];
-  private readonly instanced: [string, InstancedBufferAttribute][];
+  private readonly instanced: [string, BufferAttribute | InterleavedBufferAttribute][];
   private readonly matrices: InstancedBufferAttribute;
   private readonly colours: InstancedBufferAttribute | null;
   readonly ball: Sphere;
   private parted?: readonly Cell[];
 
   constructor(private readonly part: InstancedMesh, private readonly levels: readonly Level[], private readonly placements: readonly number[]) {
-    const kept = ({ array, itemSize, normalized }: BufferAttribute) => {
-      const own = new (array.constructor as new (n: number) => Float32Array)(placements.length * itemSize);
-      placements.forEach((from, to) => own.set(array.subarray(from * itemSize, (from + 1) * itemSize) as Float32Array, to * itemSize));
-      return new InstancedBufferAttribute(own, itemSize, normalized);
+    const rows = (array: TypedArray, size: number) => {
+      const own = new (array.constructor as new (n: number) => Float32Array)(placements.length * size);
+      placements.forEach((from, to) => own.set(array.subarray(from * size, (from + 1) * size) as Float32Array, to * size));
+      return own;
+    };
+    const kept = ({ array, itemSize, normalized }: BufferAttribute) => new InstancedBufferAttribute(rows(array, itemSize), itemSize, normalized);
+    // A flower's stage and seat lie in one buffer (`develop`), and stay in one.
+    const shared = new Map<InterleavedBuffer, InstancedInterleavedBuffer>();
+    const parted = ({ data, itemSize, offset, normalized }: InterleavedBufferAttribute) => {
+      if (!shared.has(data)) shared.set(data, new InstancedInterleavedBuffer(rows(data.array, data.stride), data.stride));
+      return new InterleavedBufferAttribute(shared.get(data)!, itemSize, offset, normalized);
     };
     this.matrices = kept(part.instanceMatrix);
     this.colours = part.instanceColor && kept(part.instanceColor);
     this.instanced = Object.entries(part.geometry.attributes)
-      .filter(([, a]) => a instanceof InstancedBufferAttribute).map(([name, a]) => [name, kept(a as BufferAttribute)]);
+      .filter(([, a]) => perPlacement(a)).map(([name, a]) => [name, a instanceof InterleavedBufferAttribute ? parted(a) : kept(a)]);
     this.meshes = levels.map(() => []);
     this.used = levels.map(() => 0);
     const mesh = this.made(levels.length - 1);
@@ -119,6 +129,10 @@ export function cellsOf(part: InstancedMesh, { indices, levels = [{ indices, err
   return cells;
 }
 
+/** Whether an attribute holds a value a placement, and not a vertex. */
+const perPlacement = (a: BufferAttribute | InterleavedBufferAttribute) =>
+  a instanceof InterleavedBufferAttribute ? a.data instanceof InstancedInterleavedBuffer : a instanceof InstancedBufferAttribute;
+
 /** `placements` parted across the longest side of the box they stand in, or
  * nothing where that side is at most `wide` metres. */
 function half(part: InstancedMesh, placements: readonly number[], wide = 0): number[][] | undefined {
@@ -133,7 +147,7 @@ function half(part: InstancedMesh, placements: readonly number[], wide = 0): num
 /** `whole` with the triangles of one level, and the normals they give. */
 function bare(whole: BufferGeometry, indices: Uint32Array, error: number): Level {
   const geometry = new BufferGeometry();
-  for (const [name, a] of Object.entries(whole.attributes)) if (name !== "normal" && !(a instanceof InstancedBufferAttribute)) geometry.setAttribute(name, a);
+  for (const [name, a] of Object.entries(whole.attributes)) if (name !== "normal" && !perPlacement(a)) geometry.setAttribute(name, a);
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.computeVertexNormals();
   return { error, triangles: indices.length / 3, geometry };

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { InstancedMesh, Matrix4, PerspectiveCamera } from "three";
+import { Group, InstancedMesh, Matrix4, PerspectiveCamera } from "three";
 import { TreeEngine, presetById } from "telperion";
+import { buildThreeTree } from "telperion/three";
 import { ThreeForest, type ForestModel, type ForestOptions } from "telperion/forest";
 
 /* What the forest chooses to draw. Its speed and look are measured on its
@@ -100,6 +101,51 @@ describe("a forest", () => {
     forest.update(wide, 20 * HEIGHT);
     const leaves = shown(forest).filter(isCell).reduce((n, m) => n + m.count, 0);
     expect(leaves).toBe((output.foliage!.leaves.length + output.organ!.leaves.length) / 3);
+    forest.dispose();
+  });
+
+  it("keeps each flower's own stage and seat in its cell", () => {
+    const family = structuredClone(presetById("yoshino-cherry"));
+    family.age = 10;
+    Object.assign(family.bloom, { fruitSet: 1, seasonAdvance: 0.045 });
+    const output = engine.build(family, { surface: true, foliage: true, steps: true });
+    const forest = new ThreeForest([{ family, output }], { maps: false }), organ = output.organ!;
+    const key = (x: number, y: number, z: number, stage: number[]) => [x, y, z, ...stage].map(n => n.toFixed(4)).join(" ");
+    const whole = buildThreeTree(output, family, { maps: false });
+    const seats = (whole.children.find(m => m.name === "flowers") as InstancedMesh).instanceMatrix.array;
+    const own = Array.from(organ.development!, (word, i) => key(seats[16 * i + 12], seats[16 * i + 13], seats[16 * i + 14], [0, 8, 16, 24].map(k => (word >>> k & 255) / 255)));
+    expect(new Set(organ.development).size).toBeGreaterThan(1);
+    forest.plant(0, at(0, -7));
+    forest.update(new PerspectiveCamera(170, 1, 0.01, 5000), 20 * HEIGHT);
+    const drawn = shown(forest).filter(m => isCell(m) && m.geometry.hasAttribute("aStage")).flatMap(m => {
+      const stage = m.geometry.getAttribute("aStage"), seat = m.geometry.getAttribute("aOrigin"), { array } = m.instanceMatrix;
+      return Array.from({ length: m.count }, (_, i) => {
+        expect([seat.getX(i), seat.getY(i), seat.getZ(i)]).toEqual([...array.slice(16 * i + 12, 16 * i + 15)]);
+        return key(seat.getX(i), seat.getY(i), seat.getZ(i), [stage.getX(i), stage.getY(i), stage.getZ(i), stage.getW(i)]);
+      });
+    });
+    expect(drawn.sort()).toEqual(own.sort());
+    whole.dispose();
+    forest.dispose();
+  });
+
+  it("follows a camera that rides on something", () => {
+    const forest = made(), rig = new Group(), rider = new PerspectiveCamera(FOV, 16 / 9, 0.1, 5000);
+    rig.add(rider);
+    forest.plant(0, at(0, 300));
+    forest.update(rider, HEIGHT);
+    expect(placed(forest)).toBe(0);
+    rig.rotation.y = Math.PI;
+    forest.update(rider, HEIGHT);
+    expect(placed(forest)).toBe(2);
+    forest.dispose();
+  });
+
+  it("casts the crown's shadow of a tree beside the view, too", () => {
+    const forest = made();
+    forest.plant(0, at(0, 6));
+    forest.update(camera, HEIGHT);
+    expect(shown(forest).filter(isCell).length).toBeGreaterThan(0);
     forest.dispose();
   });
 

@@ -17,6 +17,7 @@ use std::f64::consts::SQRT_2;
 mod boxes;
 mod cover;
 mod crown;
+mod parts;
 mod solid;
 mod spread;
 mod wood;
