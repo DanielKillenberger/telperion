@@ -561,6 +561,13 @@ pub(super) fn cauline(tree: &Tree, p: CanopyParams, nodes: &[usize]) -> bool {
     draw_organs(p.cauline, tree.key(nodes[1]), organ::CAULINE) == 1
 }
 
+/// Whether the twig that `node` lies on keeps its leaves in a grown crown:
+/// the same draw, under the key of the twig's first node.
+pub(crate) fn bears(tree: &Tree, p: &CanopyParams, node: u32) -> bool {
+    let twig = tree.nodes[node as usize].branch as usize;
+    p.cauline >= 1. || draw_organs(p.cauline, tree.key(twig), organ::CAULINE) == 1
+}
+
 /// Whether a node bears leaves: a twig, or wood within the slender bound,
 /// never a short shoot's, which bears its leaves at its tip (fn-223), nor
 /// the clothing's bases and frond axes (fn-283).

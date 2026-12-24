@@ -4,11 +4,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
-use telperion_core::{
-    foliage::Instances,
-    pipeline::{self, Request},
-    Family,
-};
+use telperion_core::{foliage::Instances, Family};
 
 // The metrics are the core example's module, read where it lives.
 #[allow(dead_code)]
@@ -55,20 +51,15 @@ fn profile(leaves: &Instances, ground: f64, height: f64) -> Vec<f64> {
         .collect()
 }
 
-/// One specimen of `family` built through the pipeline and measured.
+/// One specimen of `family` built through the pipeline and measured, with
+/// its crown's profile and the time it took.
 pub fn specimen(family: &Family) -> Result<Value, String> {
-    let built = pipeline::build(family, Request::mesh()).map_err(|e| e.to_string())?;
-    let (tree, o) = (built.skeleton.tree, built.outputs);
-    let (Some(wood), Some(leaves), Some(element)) = (o.wood, o.leaves, o.element) else {
-        return Err("the mesh request left an output out".into());
-    };
-    let wood = wood.flattened().positions;
-    let mut m = species_metrics::measure(&tree, &wood, &element, leaves.placed, &leaves.instances)?;
-    let ground = tree.nodes.first().map_or(0.0, |n| n.position.y);
+    let built = species_metrics::specimen(family)?;
+    let mut m = built.metrics;
     if let Some(height) = m["height_m"]["value"].as_f64().filter(|h| *h > 0.0) {
-        m["crown_profile"] = json!(profile(&leaves.instances, ground, height));
+        m["crown_profile"] = json!(profile(&built.leaves, built.ground, height));
     }
-    m["build_ms"] = json!(o.stages.total_ms);
+    m["build_ms"] = json!(built.build_ms);
     Ok(m)
 }
 

@@ -15,7 +15,7 @@
  * anywhere in the loop.
  * ------------------------------------------------------------------ */
 
-import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
+import { deviceLost, plainError, WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { InspectLod, useInspection } from "@telperion/render/inspect";
 import { useMemo, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
@@ -60,7 +60,7 @@ import { changed, controls } from "@telperion/render/panel";
 import { humanCheck } from "./HumanCheck";
 import { unchanged } from "./add-tree";
 import { LibraryCard, LibraryDialog, type Hold, type LibraryMode } from "./Library";
-import { libraryTree, sourceTree } from "./trees";
+import { libraryTree, sameEntry, sourceTree } from "./trees";
 import { focusCarving, plantedTree, portraitFor, remoteKey, showCarving, type RemoteTree } from "./planted-tree";
 import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
 import {
@@ -191,6 +191,8 @@ export function GrowerDev() {
   }, []);
   const [refused, setRefused] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  /* The device is gone, and nothing draws until a new one is asked for. */
+  const lostRef = useRef(false);
   const [exportOpen, setExportOpen] = useState(false);
   const exportClientRef = useRef<ExportWorkerClient | null>(null);
   if (exportClientRef.current === null) {
@@ -218,9 +220,14 @@ export function GrowerDev() {
     if (canvas === null) return;
     let cancelled = false;
     let growthWorker: GrowthWorkerClient | null = null;
+    lostRef.current = false;
     createStage(canvas, {
       poke: poke.events,
-      onError: (message) => { if (!cancelled) setBuildError(message); },
+      onError: (message) => {
+        if (cancelled) return;
+        lostRef.current = deviceLost(message);
+        setBuildError(message);
+      },
       onTime: (seconds) => timeRef.current?.(seconds),
     }).then(
       (stage) => {
@@ -282,7 +289,7 @@ export function GrowerDev() {
   const fit = useFit(initialLink.params, {
     working, stats, canvas:canvasRef.current,
     capture: stageRef.current ? read => stageRef.current!.capture(read) : undefined,
-    error:buildError, busy:!ready || !!growing || two.asked !== null,
+    error:buildError, busy:!ready || !!growing || two.asked !== null, other:tab === "Blend" || two.asked !== null,
   }, setSeedText);
   const { params: edited, setParams, restoreParams } = fit;
   // Preview submissions also update working. Only promote a successful
@@ -514,7 +521,8 @@ export function GrowerDev() {
       /* A scene edit the grower refused is taken back by the editor, which
          says why: the tree and the scene that stood are grown again. */
       setContinuing(false);
-      if (grown && envRef.current?.failed(error)) { onSettled?.(); return; }
+      lostRef.current ||= deviceLost(String(error));
+      if (!lostRef.current && grown && envRef.current?.failed(error)) { onSettled?.(); return; }
       setBuildError(String(error));
       setRefused(true);
       onSettled?.();
@@ -533,6 +541,11 @@ export function GrowerDev() {
   useEffect(() => {
     if (!ready || waitingForGift) {
       morphRef.current?.cancel();
+      return;
+    }
+    // Another tree was asked for after the device was lost: it gets its own.
+    if (lostRef.current) {
+      setLoadAttempt(n => n + 1);
       return;
     }
     setGrowing(null);
@@ -876,6 +889,10 @@ export function GrowerDev() {
       return;
     }
     if (waitingForBaseline) return;
+    if (fit.away) {
+      navIntentRef.current = "replace";
+      return;
+    }
     if (seedEditingRef.current && navIntentRef.current !== "push") {
       return;
     }
@@ -883,7 +900,7 @@ export function GrowerDev() {
     const mode = navIntentRef.current;
     navIntentRef.current = "replace";
     historySyncRef.current?.commit(currentRouteUrl, mode);
-  }, [currentRouteUrl, routeTitle, popstateSeq, waitingForBaseline]);
+  }, [currentRouteUrl, routeTitle, popstateSeq, waitingForBaseline, fit.away]);
 
   useEffect(() => () => historySyncRef.current?.cancel(), []);
 
@@ -1057,7 +1074,8 @@ export function GrowerDev() {
     applyLook(next);
     setLinkError(null);
   };
-  const origin = remoteId && edited.library ? new URL("/?tree=" + remoteId, window.location.origin).href : "";
+  // AI Fit may have put another library tree in its place, whose address this is not.
+  const origin = remote && sameEntry(remote.params, edited) ? new URL("/?tree=" + remoteId, window.location.origin).href : "";
   const sculpt = () => { setLibrary(null); selectTab("Sculpt"); setOpen(true); };
   /* The library keeps the tree its parameters grow at its age under the open
      sky, so any other tree on the canvas is not offered as if it were that one. */
@@ -1301,7 +1319,7 @@ export function GrowerDev() {
       {sceneError && <div role="alert" className="glass">{sceneError}
         <button onClick={() => setSceneError(null)}>Dismiss</button>
       </div>}
-      {buildError && <div role="alert" className="glass">{buildError}
+      {buildError && <div role="alert" className="glass">{plainError(buildError)}
         {refused && <button className="accent" onClick={() => {
           if (exploring) setTab("Sculpt");
           applyLook({ ...restore });

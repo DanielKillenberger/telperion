@@ -80,7 +80,6 @@ fn birch_identity_resolves_to_frozen_profile_and_native_anatomy() {
     assert_eq!(family.element.serration_count, 22.);
     assert_eq!(family.element.serration_depth, 0.55);
     assert!(family.element.tip_sharpness > 1.0);
-    assert_eq!(family.canopy.divergence, 180.0);
     assert!(Preset::from_id("Betula pendula").is_none());
 }
 
@@ -105,7 +104,7 @@ fn spruce_identity_resolves_to_frozen_profile_and_native_anatomy() {
     assert_eq!(family.element.lobe_count, 0);
     assert!(family.element.connector_length > 0.0);
     assert_eq!(family.canopy.surface_contact, 1.0);
-    assert_eq!(family.canopy.lean_rise, 1.2);
+    assert_eq!(family.canopy.lean_rise, 1.0);
     assert!(family.canopy.forward_lean > 0.0 && family.canopy.shoot_radius > 0.0);
     assert_eq!(family.skeleton.twigs.twig.stations_per_internode, 1);
     assert!(Preset::from_id("Picea abies").is_none());

@@ -138,7 +138,6 @@
 # Leaves hang under the shoots they are strung along, which is the signed
 # half of the row a leaf could not reach before.
 /canopy/upward = -0.35
-/canopy/divergence = 180.0
 /canopy/sizeVariation = 0.3
 /material/barkRed = 0.87
 /material/barkGreen = 0.86

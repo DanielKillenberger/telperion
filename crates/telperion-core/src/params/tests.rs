@@ -252,7 +252,7 @@ fn catalogue_roundtrips_all_controls_and_identities() {
         ("forwardLean", json!(-1.5), "forward lean"),
         ("leanRise", json!(-2.5), "lean rise"),
         ("outward", json!(-1.5), "outward"),
-        ("upward", json!(-1.5), "upward"),
+        ("upward", json!(-4.5), "upward"),
         ("surfaceContact", json!(2.0), "surface contact"),
         ("limbClumping", json!(1.5), "limb clumping"),
         ("limbClumping", json!(-0.1), "limb clumping"),
@@ -318,13 +318,17 @@ fn a_table_in_work_is_reserved_unlisted_and_not_built_by_name() {
     }
 }
 
-/// Retired legacy scaffold, radii, and shellDepth rows are refused by name on
+/// Retired legacy scaffold, radii, shellDepth and divergence rows are refused by name on
 /// parse and overlay, never silently ignored.
 #[test]
 fn retired_legacy_rows_are_refused_by_name() {
     let oak = preset(0).unwrap();
     for (wire, needle) in [
         (json!({"shellDepth": 0.5}), "/shellDepth is retired"),
+        (
+            json!({"canopy": {"divergence": 180.0}}),
+            "/canopy/divergence is retired",
+        ),
         (
             json!({"skeleton": {"habit": {"apicalDominance": 0.5}}}),
             "/skeleton/habit is retired",

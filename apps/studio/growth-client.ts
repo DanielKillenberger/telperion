@@ -147,6 +147,12 @@ export class GrowthWorkerClient implements GrowthClient {
     return res.buffer;
   }
 
+  /** Builds the family without drawing it and returns its measures (species_metrics), with the shape's digest. */
+  async measure(familyWire: string): Promise<Record<string, unknown>> {
+    const res = await this.send((requestId) => ({ type: "measure", requestId, familyWire }), "measured");
+    return JSON.parse(res.metricsJson) as Record<string, unknown>;
+  }
+
   async beginGrowth(familyWire: string): Promise<number> {
     const res = await this.send(
       (requestId) => ({ type: "beginGrowth", requestId, familyWire }),

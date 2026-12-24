@@ -7,6 +7,7 @@ fn species_attachment_uses_local_twig_and_connected_origins() {
     let stations = TwigPlacement {
         internode_length: 0.01,
         stations_per_internode: 1,
+        ..TwigPlacement::default()
     };
     // The shoot runs along +X from (0, 10, 0); across it the stations stand
     // 2.5 mm off the wood, and the box is drawn tight there so the radial
@@ -15,25 +16,26 @@ fn species_attachment_uses_local_twig_and_connected_origins() {
         Vec3::new(-0.001, 9.996, -0.004),
         Vec3::new(0.081, 10.004, 0.004),
     );
-    for (p, shape) in [
+    for (p, shape, turn) in [
         (
             CanopyParams {
                 forward_lean: 0.25,
-                divergence: 180.,
                 ..bare()
             },
             lobed_blade(),
+            std::f64::consts::PI,
         ),
         (
             CanopyParams {
                 forward_lean: 0.05,
                 lean_rise: 1.2,
-                divergence: 90.,
                 ..bare()
             },
             four_sided_needle(),
+            std::f64::consts::FRAC_PI_2,
         ),
     ] {
+        let stations = TwigPlacement { turn, ..stations };
         let instances = place(&t, Envelope::default(), 4, p, Some(stations), box_of).unwrap();
         assert_eq!(instances.len(), 8);
         assert_eq!(
@@ -83,6 +85,7 @@ fn a_signed_lean_turns_the_leaf_back_down_its_shoot_and_toward_the_ground() {
     let stations = TwigPlacement {
         internode_length: 0.01,
         stations_per_internode: 1,
+        ..TwigPlacement::default()
     };
     let box_of = Reference::spanning(
         Vec3::new(-0.001, 9.996, -0.004),
@@ -277,12 +280,13 @@ fn leaned_stations_continue_across_subdivided_twig_runs() {
     t.nodes[2].parent = Some(1);
     let p = CanopyParams {
         forward_lean: 0.25,
-        divergence: 180.,
         ..bare()
     };
     let stations = Some(TwigPlacement {
         internode_length: 0.01,
         stations_per_internode: 1,
+        turn: std::f64::consts::PI,
+        ..TwigPlacement::default()
     });
     let split = place(&t, Envelope::default(), 3, p, stations, twig_box(0.03)).unwrap();
     let whole = place(

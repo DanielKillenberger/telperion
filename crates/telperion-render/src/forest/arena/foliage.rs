@@ -958,9 +958,7 @@ fn build_blade_quad_level(
     let start = (l0.indices.start as usize).min(indices.len());
     let end = (l0.indices.end as usize).min(indices.len());
     let l0_tris = &indices[start..end];
-    // Only prepend a coarse blade-quad level for multi-blade sprays whose
-    // coarsest authored level still exceeds 16 triangles (48 indices).
-    if l0_tris.len() < 48 || !l0_tris.len().is_multiple_of(3) {
+    if !l0_tris.len().is_multiple_of(3) {
         return None;
     }
 
@@ -1393,7 +1391,8 @@ mod tests {
             "leaf_radius {} != origin-centered bound {expected_origin_r}",
             bucket.leaf_radius
         );
-        assert_eq!(bucket.levels.len(), element.levels.len().max(1));
+        // Its own levels, below the blade drawn as two triangles.
+        assert_eq!(bucket.levels.len(), element.levels.len() + 1);
 
         // Off-center blade extending y = 0..1: bounding sphere radius is 0.5,
         // but tips reach 1.0 m from the placement origin so both bucket.leaf_radius
@@ -1425,13 +1424,13 @@ mod tests {
     }
 
     #[test]
-    fn composite_broadleaf_sprays_prepend_continuous_blade_quad_level() {
+    fn broad_leaves_prepend_continuous_blade_quad_level() {
         use telperion_core::{mesh, presets::Preset};
 
         for (preset, expect_quad) in [
             (Preset::SilverBirch, true),
             (Preset::EuropeanBeech, true),
-            (Preset::OregonWhiteOak, false),
+            (Preset::OregonWhiteOak, true),
             (Preset::NorwaySpruce, false),
         ] {
             let mut f = preset.parameters();

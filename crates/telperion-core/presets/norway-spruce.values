@@ -26,11 +26,11 @@
 # Evergreen foliage also persists on slender supporting branchlets,
 # seated on the wood itself, upper needles leaning toward the tip.
 /canopy/shootRadius = 0.025
-/canopy/forwardLean = 0.05
-/canopy/leanRise = 1.2
+/canopy/forwardLean = 0.67
+/canopy/leanRise = 1
 /canopy/surfaceContact = 1.0
 /canopy/outward = 0.0
-/canopy/upward = 0.0
+/canopy/upward = 0.05
 /canopy/sizeVariation = 0.2
 
 # Reddish-brown scaly bark; a needle darker and bluer than any

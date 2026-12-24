@@ -27,7 +27,6 @@
 /canopy/forwardLean = 0.25
 /canopy/outward = 0.3
 /canopy/upward = 0.14
-/canopy/divergence = 180.0
 /canopy/sizeVariation = 0.24
 # A typical blade (fn-236 host ruling, 2026-10-14): no source read gives
 # a measured mean length for Q. garryana, so the middle of FNA's

@@ -8,7 +8,9 @@ use crate::{
     math::Vec3,
     pipeline::{
         self,
-        foliage::{build_element, place, CanopyParams, Element, ElementParams, Reference},
+        foliage::{
+            build_element, place, steps::sky::Sky, CanopyParams, Element, ElementParams, Reference,
+        },
         grow::spray::element_optical_area,
         Request,
     },
@@ -263,7 +265,6 @@ fn spray_flatten_collapses_station_axes_into_lateral_shoot_plane_and_conserves_a
             shoot_radius: 1.0,
             spacing: 0.02,
             clump: 4,
-            divergence: 137.508,
             outward: 0.4,
             upward: 0.3,
             forward_lean: 0.2,
@@ -526,26 +527,15 @@ fn spray_flatten_conserves_optical_area_and_mid_lod_at_nonzero_scale_appress() {
                 rel < tol,
                 "scale_appress={scale_appress} sf={sf}: optical area drifted {area0:.8} -> {area1:.8} (rel={rel:.2e}, tol={tol})"
             );
-            // Mid LOD (two before the finest) must keep radial area parity.
-            if e1.levels.len() >= 4 {
-                let slice_area = |lvl_idx: usize| -> f64 {
-                    let lvl = &e1.levels[lvl_idx];
-                    let ix =
-                        &e1.level_indices[lvl.indices.start as usize..lvl.indices.end as usize];
-                    let mut sum = 0.0;
-                    for tri in ix.chunks_exact(3) {
-                        let [p0, p1, p2] =
-                            [tri[0], tri[1], tri[2]].map(|i| e1.positions[i as usize]);
-                        sum += 0.5 * (p1 - p0).cross(p2 - p0).length();
-                    }
-                    sum
-                };
-                let fine_a = slice_area(e1.levels.len() - 1);
-                let mid_a = slice_area(e1.levels.len() - 3);
-                let ratio = mid_a / fine_a;
+            // Every level hides the sky the finest does.
+            let sky = Sky::over(&e1.positions, &e1.indices);
+            let finest = sky.hidden(&e1.positions, &e1.indices);
+            for l in &e1.levels {
+                let drawn = &e1.level_indices[l.indices.start as usize..l.indices.end as usize];
+                let hidden = sky.hidden(&e1.positions, drawn) / finest;
                 assert!(
-                    (0.75..=1.25).contains(&ratio),
-                    "scale_appress={scale_appress} sf={sf}: mid/fine LOD area ratio {ratio:.3} out of bounds"
+                    (0.9..=1.1).contains(&hidden),
+                    "scale_appress={scale_appress} sf={sf}: {hidden:.3} of the sky at {l:?}"
                 );
             }
         }
@@ -1155,6 +1145,7 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
     use crate::pipeline::grow::foliage_pack::{
         place_carried_sprays, CarriedBearer, CarriedCrown, CarriedSpan, SprayAxis,
     };
+    use crate::pipeline::grow::spray::Shoot;
     use crate::tree::{Node, Tree};
 
     let mut sp = Preset::NorwaySpruce.parameters();
@@ -1215,17 +1206,23 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             &crown,
             &elem,
             SprayAxis {
-                length: axis_length,
+                shoot: Shoot::mesh(axis_length),
                 ..Default::default()
             },
             0.0,
-            0.0,
+            (
+                &CanopyParams {
+                    spray_flatten: 0.0,
+                    opposite_leaves: 0.0,
+                    scatter: 0.,
+                    size_variation: 0.15,
+                    max_instances: 4096,
+                    ..Default::default()
+                },
+                1.,
+            ),
             rf,
-            4096,
             1.0,
-            0.0,
-            (0., 0.),
-            (0., 0.15),
             None,
             None,
             None,
@@ -1237,17 +1234,23 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             &crown,
             &elem,
             SprayAxis {
-                length: axis_length,
+                shoot: Shoot::mesh(axis_length),
                 ..Default::default()
             },
             0.0,
-            1e-9,
+            (
+                &CanopyParams {
+                    spray_flatten: 1e-9,
+                    opposite_leaves: 0.0,
+                    scatter: 0.,
+                    size_variation: 0.15,
+                    max_instances: 4096,
+                    ..Default::default()
+                },
+                1.,
+            ),
             rf,
-            4096,
             1.0,
-            0.0,
-            (0., 0.),
-            (0., 0.15),
             None,
             None,
             None,
@@ -1259,17 +1262,23 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
             &crown,
             &elem,
             SprayAxis {
-                length: axis_length,
+                shoot: Shoot::mesh(axis_length),
                 ..Default::default()
             },
             0.0,
-            1.0,
+            (
+                &CanopyParams {
+                    spray_flatten: 1.0,
+                    opposite_leaves: 0.0,
+                    scatter: 0.,
+                    size_variation: 0.15,
+                    max_instances: 4096,
+                    ..Default::default()
+                },
+                1.,
+            ),
             rf,
-            4096,
             1.0,
-            0.0,
-            (0., 0.),
-            (0., 0.15),
             None,
             None,
             None,

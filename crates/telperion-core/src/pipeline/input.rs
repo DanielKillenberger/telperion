@@ -14,7 +14,7 @@ use crate::{
     pipeline::bias::SupernaturalParams,
     pipeline::foliage::{BloomParams, CanopyParams, ElementParams, TwigPlacement},
     pipeline::grow::GrowthTraits,
-    pipeline::surface::SurfaceParams,
+    pipeline::surface::{BarkAges, SurfaceParams},
     pipeline::twigs::TwigParams,
     presets::Family,
     supernatural::Supernatural,
@@ -156,6 +156,7 @@ pub(crate) struct SurfaceInput {
     pub(crate) height: f64,
     pub(crate) params: SurfaceParams,
     pub(crate) extra: SurfaceExtra,
+    pub(crate) ages: BarkAges,
 }
 
 /// Placement: the rows an executor places leaves by.
@@ -182,26 +183,7 @@ impl Inputs {
         let m = family.drawn_material();
         let base = tree.nodes.first().map_or(0.0, |n| n.radius);
         let base_y = tree.nodes.first().map_or(0.0, |n| n.position.y);
-        let r_age = if m.mature_radius > 0.0 {
-            crate::math::smoothstep(m.mature_radius, m.mature_radius + m.mature_span, base)
-        } else {
-            0.0
-        };
-        let mature = if m.upper_bark_height > 0.0 {
-            let h_age = 1.0
-                - crate::math::smoothstep(
-                    m.upper_bark_height,
-                    m.upper_bark_height + m.upper_bark_span,
-                    base_y,
-                );
-            if m.mature_radius > 0.0 {
-                r_age * h_age
-            } else {
-                h_age
-            }
-        } else {
-            r_age
-        };
+        let mature = BarkAges::of(&m).mature(base, base_y);
         let furrow = m.furrow_strength + mature * (m.mature_furrow_strength - m.furrow_strength);
         let surface = family.surface;
         let wood = family.traits.to_traits().branch_activity();
@@ -272,9 +254,11 @@ impl Inputs {
                 furrow_depth,
                 seed: skeleton.seed,
                 #[cfg(feature = "geometry")]
-                twig: twigs.as_ref().map(placement).map_err(Clone::clone),
+                twig: (twigs.as_ref())
+                    .map(|twigs| placement(twigs, family.traits.form.phyllotaxis_rad))
+                    .map_err(Clone::clone),
                 #[cfg(not(feature = "geometry"))]
-                twig: twigs.map(|twigs| placement(&twigs)),
+                twig: twigs.map(|twigs| placement(&twigs, family.traits.form.phyllotaxis_rad)),
                 #[cfg(feature = "geometry")]
                 reach: twigs.map(|twigs| {
                     let radii = family.radii;
@@ -300,7 +284,9 @@ impl Inputs {
                     seed: skeleton.seed,
                     min_sides,
                     max_sides: None,
+                    ages: None,
                 },
+                ages: BarkAges::of(&family.drawn_material()),
             },
             #[cfg(feature = "geometry")]
             leaves: LeafInput {
@@ -315,10 +301,12 @@ impl Inputs {
     }
 }
 
-/// The stations a family's resolved twig rows place.
-fn placement(twigs: &TwigParams) -> TwigPlacement {
+/// The stations a family's resolved twig rows place, each joint turned by
+/// the family's phyllotaxis.
+fn placement(twigs: &TwigParams, turn: f64) -> TwigPlacement {
     TwigPlacement {
         internode_length: twigs.twig.internode_length,
         stations_per_internode: twigs.twig.stations_per_internode,
+        turn,
     }
 }

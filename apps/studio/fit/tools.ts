@@ -118,6 +118,9 @@ export interface Tools {
   params(): GrowerParams;
   apply(params: GrowerParams, rows: Citations, note?: string): Promise<void>;
   revert(step: number): Promise<void>;
+  /** Shows each tree in turn for `look`, then the tree being fitted again; no step is added.
+   *  Ends with an error once the person puts anything else on the canvas. `restore` hears whether they left it alone. */
+  aside?(trees: readonly GrowerParams[], look: (index: number) => Promise<void>, restore: (alone: boolean) => Promise<void>): Promise<void>;
   /** Waits until the current tree parameters have finished building and been submitted. */
   wait?: () => Promise<void>;
   /** The settled frame as a data URL, PNG unless `encode` says otherwise. */

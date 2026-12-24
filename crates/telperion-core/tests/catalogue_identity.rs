@@ -110,7 +110,9 @@ fn every_preset_is_the_family_it_was() {
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
         // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
-        17_763_705_820_596_318_755,
+        // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
+        // the spruce's lean.
+        10_938_576_977_513_591_497,
         "{}",
         digest(&text)
     );
@@ -215,7 +217,9 @@ fn every_walk_is_the_walk_it_was() {
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
         // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
-        9_705_475_155_628_151_191,
+        // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
+        // the spruce's lean.
+        17_155_279_608_230_160_759,
         "{}",
         digest(&text)
     );
@@ -284,7 +288,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
         // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
-        15_621_495_171_286_280_615,
+        // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
+        // the spruce's lean.
+        14_340_323_967_086_947_075,
         "{}",
         digest(&text)
     );
@@ -385,7 +391,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
         // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
-        7_509_158_138_575_441_602,
+        // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
+        // the spruce's lean.
+        11_283_144_061_807_766_214,
         "{}",
         digest(&text)
     );

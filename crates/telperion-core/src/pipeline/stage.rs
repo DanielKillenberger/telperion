@@ -86,21 +86,20 @@ pub(super) fn leaf_element(
         };
         let spray = |base, area: Option<f64>| -> Result<_> {
             let area = area.unwrap_or_else(|| super::grow::spray::element_optical_area(&base));
-            let (drawn, length) = build_composite_spray(
+            let (drawn, shoot) = build_composite_spray(
                 base,
                 target_area,
                 &input.traits,
                 &input.element,
-                input.canopy.spray_flatten,
+                &input.canopy,
                 Some(area),
-                input.canopy.opposite_leaves,
-                input.canopy.leaf_splay,
             )?;
             let axis = SprayAxis::new(
-                length,
+                shoot,
                 target_area / area,
                 input.canopy.opposite_leaves,
                 &input.element,
+                &input.traits,
             );
             Ok((drawn, axis))
         };

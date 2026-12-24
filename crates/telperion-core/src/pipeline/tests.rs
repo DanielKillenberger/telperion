@@ -104,6 +104,53 @@ fn one_sweep_and_one_element_serve_a_request() {
     assert_eq!((t.sweeps, t.elements), (1, 1));
 }
 
+/// Asking for the bark's ages adds them and the wood's radius to each vertex
+/// and moves nothing else: thin wood is young and the foot is old.
+#[test]
+fn bark_ages_come_beside_the_same_wood() {
+    let mut family = ordinary();
+    family.material.mature_radius = 0.02;
+    family.material.shoot_radius = 0.004;
+    let tree = &grow_tree(&family);
+    let wood = |bark_ages| {
+        let asked = Request {
+            bark_ages,
+            ..request(true, false, false)
+        };
+        tallied(tree, &family, asked).0.wood.unwrap()
+    };
+    let (plain, mut aged) = (wood(false), wood(true));
+    let ages: Vec<Vec<u8>> = aged
+        .chunks
+        .iter_mut()
+        .map(|c| std::mem::take(&mut c.ages))
+        .collect();
+    let girths: Vec<Vec<u16>> = aged
+        .chunks
+        .iter_mut()
+        .map(|c| std::mem::take(&mut c.girths))
+        .collect();
+    assert_eq!(aged, plain);
+    // The foot flares out past its girth.
+    let foot = &plain.chunks[0].positions;
+    let from_axis = f64::from(foot[0]).hypot(f64::from(foot[2]));
+    let girth = (f64::from(girths[0][0]) / 65535.0).powi(2) * plain.along;
+    assert!(
+        (0.75..=1.0).contains(&(girth / from_axis)),
+        "{girth} m against {from_axis} m"
+    );
+    for (chunk, girths) in plain.chunks.iter().zip(&girths) {
+        assert_eq!(girths.len(), chunk.positions.len() / 3);
+        assert!(girths.iter().all(|&g| g > 0));
+    }
+    for (chunk, ages) in plain.chunks.iter().zip(&ages) {
+        assert_eq!(ages.len(), chunk.positions.len() / 3 * 2);
+    }
+    let of = |share: usize| ages.iter().flatten().skip(share).step_by(2);
+    assert!(of(0).any(|&a| a > 200) && of(0).any(|&a| a == 0));
+    assert!(of(1).any(|&a| a > 200) && of(1).any(|&a| a == 0));
+}
+
 /// Every shipped and in-work family the scaffold grows, and the ordinary
 /// tree with its leaves seated on the wood, builds the same bytes whether
 /// wood and leaves run side by side or one after the other, and side by

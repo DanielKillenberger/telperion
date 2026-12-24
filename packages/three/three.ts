@@ -11,7 +11,7 @@
  * vertices or placements ride on, and its material bends them by the limbs'
  * poses (`./bend`), under `WebGLRenderer`. */
 import {
-  BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh,
+  BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh,
   LinearFilter, LinearMipmapLinearFilter, Mesh, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking,
   type Material, type MeshStandardMaterialParameters, type Object3D,
 } from "three";
@@ -21,7 +21,10 @@ import {
 } from "telperion";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
-import { instanceColours, type Rgb, type Variation } from "./colour";
+import { instanceColours, woodColours, type Variation } from "./colour";
+import { bladed } from "./leaf";
+import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
+import { bare, dress, type Baking } from "./surface";
 
 type Rows = Family["material"];
 /** A moving tree's solver and what its materials read of it. */
@@ -36,8 +39,14 @@ export class TelperionThreeTree extends Group {
   /** The instanced meshes whose instance buffers this tree frees. */
   declare private readonly instanced: InstancedMesh[];
 
-  constructor(private readonly parts: Mesh[] = [], private readonly materials: { dispose(): void }[] = [], private moving?: Moving) {
+  /** Settles once the tree is drawn with its bark's ridges and its leaves'
+   * veins, or refuses by name where they could not be baked. Until then, and
+   * where it refuses, the tree stands in its plain colours. */
+  declare ready: Promise<void>;
+
+  constructor(private readonly parts: Mesh[] = [], private readonly materials: { dispose(): void }[] = [], private moving?: Moving, ready = Promise.resolve()) {
     super();
+    this.ready = ready;
     this.meshes = [...parts];
     this.instanced = parts.filter(part => part instanceof InstancedMesh);
     if (parts.length) this.add(...parts);
@@ -92,6 +101,7 @@ export class TelperionThreeTree extends Group {
   copy(source: Object3D, recursive?: boolean): this {
     const had = this.children.length;
     super.copy(source, recursive);
+    this.ready = (source as this).ready;
     const copied = this.children.slice(had);
     copied.forEach((child, k) => {
       const original = source.children[k];
@@ -120,15 +130,34 @@ export class TelperionThreeTree extends Group {
   }
 }
 
-/** The tree `output` holds, coloured by the `family` it was built from. An
- * output carrying neither wood nor leaves, a malformed buffer or a material
- * row that is not a number is refused by name. Pass the three/tsl module
- * as `tsl` when drawing developing fruit with WebGPURenderer. */
-export function buildThreeTree(output: TreeOutput, family: Family, tsl?: typeof import("three/tsl")): TelperionThreeTree {
+/** How a tree is drawn. */
+export interface ThreeTreeOptions {
+  /** The three/tsl module, which WebGPURenderer needs to light the tree as
+   * its species is lit and to draw developing fruit. */
+  tsl?: typeof import("three/tsl");
+  /** `false` leaves the materials as Three.js lights them, for a game that
+   * writes its own shader over them; the colours and `aShade` stay. */
+  crownLight?: boolean;
+  /** How many texels a side the maps of the bark and of the leaves have, a
+   * power of two; 512 unless said. A worker bakes them and `ready` tells when
+   * they are drawn. `false` leaves the tree its plain colours, as
+   * `crownLight: false` does and as a tree built where no worker runs. */
+  maps?: number | false;
+  /** `true` draws every part with one material, for a game that merges the
+   * tree into one mesh on it, and gives every part a `color` and, where the
+   * leaf has an outline, a `uv`. It costs the leaves a longer shader, so it is
+   * off unless said. */
+  merged?: boolean;
+}
+
+/** The tree `output` holds, coloured and lit by the `family` it was built
+ * from. An output carrying neither wood nor leaves, a malformed buffer or a
+ * material row that is not a number is refused by name. */
+export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownLight = true, maps = 512, merged = false }: ThreeTreeOptions = {}): TelperionThreeTree {
   if (!output.surface && !output.foliage) {
     throw Error("Tree output has neither a surface nor foliage: build it with { surface: true } or { foliage: true }");
   }
-  const m = family.material;
+  const m = applied(family);
   const variation = rows(m);
   const parts: Mesh[] = [], materials: { dispose(): void }[] = [];
   const moving: Moving | undefined = output.motion && {
@@ -141,40 +170,63 @@ export function buildThreeTree(output: TreeOutput, family: Family, tsl?: typeof 
     return made;
   };
   const shadow = () => ({ customDepthMaterial: own(new MeshDepthMaterial({ depthPacking: RGBADepthPacking })), customDistanceMaterial: own(new MeshDistanceMaterial()) });
-  const material = (parameters: MeshStandardMaterialParameters) => own(new MeshStandardMaterial(parameters));
+  const bakings: Baking[] = [], baked = crownLight && maps !== false && typeof Worker !== "undefined";
+  const surface = (inputs: readonly number[] | null, repeats: boolean) => {
+    if (!baked || !inputs) return;
+    const made = bare(repeats);
+    bakings.push({ surface: made, inputs, repeats });
+    return made;
+  };
+  const bark = output.surface && surface(output.maps.bark, true), veins = output.foliage && surface(output.maps.leaf, false);
+  const blade = veins && { ...veins, margin: output.maps.margin };
+  const material = (parameters: MeshStandardMaterialParameters, maps: Parameters<typeof lightTree>[3]) => {
+    const made = own(new MeshStandardMaterial(parameters));
+    if (crownLight) lightTree(made, family, tsl, maps);
+    return made;
+  };
+  const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss }, mask = output.foliage?.mask;
+  const cut = mask && { map: outline(mask, output.foliage!.positions.length / 3), alphaTest: 0.5 };
+  if (cut) materials.push(cut.map);
+  const whole = merged ? material({ ...leaf, ...cut, vertexColors: true }, { bark, leaf: blade }) : undefined;
   if (output.surface) {
-    const bark = material({ color: new Color(m.barkRed, m.barkGreen, m.barkBlue), roughness: m.barkRoughness });
-    output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, bark)));
+    const skin = whole ?? material({ vertexColors: true, roughness: m.barkRoughness }, { bark });
+    output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, skin, m)));
   }
-  const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss };
   if (output.foliage) {
-    const { positions, indices, leaves, reference, mask } = output.foliage;
-    const cut = mask && { map: outline(mask, positions.length / 3), alphaTest: 0.5 };
-    if (cut) materials.push(cut.map);
-    const base: Rgb = [m.leafFrontRed, m.leafFrontGreen, m.leafFrontBlue];
-    parts.push(placements("foliage", positions, indices, leaves, reference, material({ ...leaf, ...cut }), base, variation));
+    const { positions, coords, indices, leaves, reference } = output.foliage;
+    placed("leaves", coords, positions);
+    const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "leafFront"), variation);
+    parts.push(placements("foliage", positions, indices, leaves, reference, whole ?? material({ ...leaf, ...cut }, { leaf: blade }), colours));
+    shaded(parts.at(-1)!, KIND.leaf, leaves, output.foliage.skyVisibility);
+    parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(bladed(coords, indices), 3));
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (output.organ) {
-    const { positions, indices, leaves, reference } = output.organ;
-    const base: Rgb = [m.bloomFrontRed, m.bloomFrontGreen, m.bloomFrontBlue];
-    parts.push(placements("flowers", positions, indices, leaves, reference, material(leaf), base, variation));
+    const { positions, indices, leaves, reference, coords } = output.organ;
+    placed("flowers", coords, positions);
+    const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "bloomFront"), variation);
+    parts.push(placements("flowers", positions, indices, leaves, reference, (!output.organ.development && whole) || material({ ...leaf }, {}), colours));
+    shaded(parts.at(-1)!, KIND.flower, leaves, output.organ.skyVisibility);
+    parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(coords, 2));
     if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
   if (moving) {
     if (output.surface) output.surface.chunks.forEach((chunk, k) => ride(parts[k], chunk.limbIds, chunk.positions.length / 3, BufferAttribute));
     // Three.js hands a shadow material the map of the mesh it draws:
     // the cut leaves take a pair of their own, so no frame recompiles a shared one.
-    const whole = shadow();
-    for (const part of parts) shadowed(part, (part.material as MeshStandardMaterial).alphaTest ? shadow() : whole);
+    const uncut = shadow();
+    for (const part of parts) shadowed(part, (part.material as MeshStandardMaterial).alphaTest ? shadow() : uncut);
   }
   if (output.organ?.development) {
     const flowers = parts.at(-1)! as InstancedMesh;
     shadowed(flowers, shadow());
     develop(flowers, output.organ, m, tsl);
   }
-  return new TelperionThreeTree(parts, materials, moving);
+  if (merged) for (const { geometry } of parts) alike(geometry, mask);
+  const dressed = dress(bakings, maps || 0);
+  materials.push(dressed);
+  return new TelperionThreeTree(parts, materials, moving, dressed.ready);
 }
 
 /** The leaf's outline as a white texture whose alpha cuts the leaf. */
@@ -183,6 +235,24 @@ function outline({ edge, texels, uv }: LeafMask, vertices: number): DataTexture 
   return Object.assign(new DataTexture(texels, edge, edge), {
     magFilter: LinearFilter, minFilter: LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true,
   });
+}
+
+/** Gives a part what one material reads of every part of a merged tree: a
+ * colour, white where its placements hold it, and a place on the leaf's
+ * outline, inside the leaf where the part has none. */
+function alike(geometry: BufferGeometry, mask: LeafMask | null | undefined): void {
+  const { count } = geometry.getAttribute("position");
+  if (!geometry.hasAttribute("color")) geometry.setAttribute("color", new BufferAttribute(new Uint16Array(3 * count).fill(65535), 3, true));
+  if (!mask || geometry.hasAttribute("uv")) return;
+  let inside = 3;
+  for (let i = 3; i < mask.texels.length; i += 4) if (mask.texels[i] > mask.texels[inside]) inside = i;
+  const at = inside >> 2, uv = [(at % mask.edge + 0.5) / mask.edge, (Math.floor(at / mask.edge) + 0.5) / mask.edge];
+  geometry.setAttribute("uv", new BufferAttribute(Float32Array.from({ length: 2 * count }, (_, i) => uv[i % 2]), 2));
+}
+
+/** One place on its blade for every vertex of a mesh. */
+function placed(name: string, coords: Float32Array, positions: Float32Array): void {
+  if (coords.length * 3 !== positions.length * 2) throw Error(`The ${name}' mesh is malformed: ${coords.length} coordinates for ${positions.length} position floats`);
 }
 
 /** Three.js draws a shadow with its own depth materials, which know no
@@ -206,11 +276,17 @@ function ride(
   mesh.frustumCulled = false;
 }
 
+/** Gives every placement of `mesh` what the crown's light reads of it. */
+function shaded(mesh: Mesh, kind: number, leaves: Uint32Array, sky: Uint8Array): void {
+  mesh.geometry.setAttribute("aShade", shadeOf(leaves.length / LEAF_WORDS, kind, sky, InstancedBufferAttribute));
+}
+
 /** Every row the adapter reads, each a finite number, and the variation among them. */
 function rows(m: Rows): Variation {
   const read: (keyof Rows)[] = [
-    "barkRed", "barkGreen", "barkBlue", "barkRoughness", "cuticleGloss",
-    "leafFrontRed", "leafFrontGreen", "leafFrontBlue", "bloomFrontRed", "bloomFrontGreen", "bloomFrontBlue",
+    ...PARTS.flatMap(channels), "barkRoughness", "cuticleGloss", "bloomEyeShare", "transmissionStrength", "thickness", "diffuseTransmission", "leafReflectance", "leafSheen",
+    "bladeMottleStrength", "leafBackPubescence", "leafChromaVariation", "marginWidth", "marginRed", "marginGreen", "marginBlue",
+    "skyOcclusionStrength", "interiorDarkening", "crownShade", "lightWrap",
     "hueRangeLow", "hueRangeHigh", "brightnessRangeLow", "brightnessRangeHigh",
   ];
   for (const row of read) {
@@ -219,17 +295,22 @@ function rows(m: Rows): Variation {
   return { hueLow: m.hueRangeLow, hueHigh: m.hueRangeHigh, brightnessLow: m.brightnessRangeLow, brightnessHigh: m.brightnessRangeHigh };
 }
 
-/** One wood chunk as a mesh: its positions, its decoded normals, its 16-bit indices. */
-function wood(chunk: SurfaceChunk, k: number, material: Material): Mesh {
+/** One wood chunk as a mesh: its positions, its decoded normals, its 16-bit
+ * indices, and each vertex's colour by the age of its bark. */
+function wood(chunk: SurfaceChunk, k: number, material: Material, m: Rows): Mesh {
   const name = `Wood chunk ${k}`;
   const vertices = chunk.positions.length / 3;
-  if (!Number.isInteger(vertices) || chunk.normals.length !== vertices * 2) {
-    throw Error(`${name} is malformed: ${chunk.positions.length} position floats and ${chunk.normals.length} normal codes`);
+  if (!Number.isInteger(vertices) || chunk.normals.length !== vertices * 2 || chunk.barkAges.length !== vertices * 2 || chunk.barkChart.length !== vertices * 4) {
+    throw Error(`${name} is malformed: ${chunk.positions.length} position floats, ${chunk.normals.length} normal codes, ${chunk.barkAges.length} bark ages and ${chunk.barkChart.length} places on the bark`);
   }
   triangles(name, chunk.indices, vertices);
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(chunk.positions, 3));
   geometry.setAttribute("normal", new BufferAttribute(decodeNormals(chunk.normals), 3));
+  const colours = woodColours(chunk.barkAges, rgb(m, "bark"), rgb(m, "mature"), rgb(m, "shoot"));
+  geometry.setAttribute("color", new BufferAttribute(colours, 3, true));
+  geometry.setAttribute("aBark", new BufferAttribute(chunk.barkChart, 4, true));
+  geometry.setAttribute("aShade", shadeOf(vertices, KIND.wood, chunk.skyVisibility, BufferAttribute));
   // WebGL2 always reads 0xffff in a 16-bit index buffer as a primitive
   // restart, and a chunk of 65,536 vertices may index its last vertex.
   const index = chunk.indices.includes(0xffff) ? Uint32Array.from(chunk.indices) : chunk.indices;
@@ -239,10 +320,10 @@ function wood(chunk: SurfaceChunk, k: number, material: Material): Mesh {
   return mesh;
 }
 
-/** One element mesh drawn at every packed placement, each in its own colour. */
+/** One element mesh drawn at every packed placement, each in its own of `colours`. */
 function placements(
   name: string, positions: Float32Array, indices: Uint32Array, leaves: Uint32Array,
-  reference: LeafReference | null, material: Material, base: Rgb, variation: Variation,
+  reference: LeafReference | null, material: Material, colours: Float32Array,
 ): InstancedMesh {
   const vertices = positions.length / 3, count = leaves.length / LEAF_WORDS;
   if (!Number.isInteger(vertices)) throw Error(`The ${name} mesh is malformed: ${positions.length} position floats`);
@@ -257,7 +338,7 @@ function placements(
   mesh.name = name;
   const matrices = mesh.instanceMatrix.array as Float32Array;
   for (let i = 0; i < count; i++) matrices.set(leafTransform(leafWords(leaves, i), reference!), i * 16);
-  mesh.instanceColor = new InstancedBufferAttribute(instanceColours(count, base, variation), 3);
+  mesh.instanceColor = new InstancedBufferAttribute(colours, 3);
   mesh.computeBoundingBox();
   mesh.computeBoundingSphere();
   return mesh;

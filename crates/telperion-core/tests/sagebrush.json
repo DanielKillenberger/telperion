@@ -1,0 +1,69 @@
+{
+  "age": 15,
+  "traits": {
+    "form": {
+      "apicalControl": 0.23,
+      "basalBudRelease": 0.39,
+      "basalDecumbency": 0.42,
+      "basalStoolSpread": 0.11,
+      "basitony": 0.87,
+      "boughUpturn": -0.53,
+      "branchReadiness": 3.81,
+      "crownClearFrac": 0,
+      "fineShootLeafM2": 0.001,
+      "fineShootLenM": 0.065,
+      "heightScale": 2,
+      "insertionPaSlope": -0.06,
+      "insertionRad": 1.09,
+      "lateralAngleTarget": 0.39,
+      "lateralPitchHi": 0.43,
+      "lateralPlanarity": 0.1,
+      "phyllotaxisRad": 2.4,
+      "primaryRadiusM": 0.0017,
+      "secondaryGrowth": 0.14,
+      "shootMaxM": 0.108,
+      "shootOrthotropy": 0.22,
+      "sympodialAbort": 0.05,
+      "tropism": 0.34,
+      "tropismHi": -1.25,
+      "twigDroopHi": 0.27,
+      "twigDroopLo": 0.03,
+      "twigForkProb": 1,
+      "twigLightSeek": 0.8,
+      "twigPlagiotropy": 0.69,
+      "twigReachM": 0.133,
+      "upturnHalfM": 0.47,
+      "wanderRadPerM": 2.1
+    },
+    "roots": {
+      "plate": 0
+    },
+    "wood": {
+      "leafYears": 2.45
+    }
+  },
+  "element": {
+    "baseFullness": 0.29,
+    "connectorLength": 0.001,
+    "crossSegments": 12,
+    "cup": 0.05,
+    "curl": 0.04,
+    "length": 0.039,
+    "lobeCount": 2,
+    "lobeDepth": 0.1,
+    "serrationCount": 2,
+    "serrationDepth": 0.074,
+    "tipSharpness": 0.15,
+    "widestAt": 0.82,
+    "width": 0.012
+  },
+  "canopy": {
+    "apicalTuft": 0.74,
+    "axillaryFlush": 0.91,
+    "caulineStemShare": 0.73,
+    "leafSplay": 0.92,
+    "scatter": 18,
+    "shootRadius": 0.001,
+    "sizeVariation": 0.14
+  }
+}

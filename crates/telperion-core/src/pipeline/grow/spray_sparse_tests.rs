@@ -8,6 +8,7 @@ use super::spray_lod_tests::{
     conifer_element, fine_aabb, grown, level_optical_area, projected_silhouette_and_twig_cover,
     VIEWS,
 };
+use crate::pipeline::foliage::CanopyParams;
 use crate::pipeline::foliage::{build_element, Element};
 use crate::presets::{Preset, CATALOGUE};
 
@@ -118,10 +119,8 @@ fn a_shoot_whose_clusters_are_small_gains_no_level() {
             target,
             &traits,
             &f.element,
-            0.,
+            &CanopyParams::default(),
             Some(area),
-            0.,
-            0.,
         );
         let e = built.unwrap().0;
         let clusters = triangles(&e, e.levels.len() - 3);
@@ -247,28 +246,31 @@ fn drawn(e: &Element, whole: bool) -> u64 {
 /// two shoots that gain it, and the whole element of every broadleaf, of two
 /// shoots refused it and of four flat blades drawn as shoots, are the bytes
 /// they were. A change meant to move a leaf records its row again: the two
-/// pines' are of the needle that stays open at two columns. The half-round
+/// pines' are of the needle that stays open at two columns, and the five of
+/// two-leaf shoots are of both leaves at full size. The half-round
 /// spruce, sparse level and all, was recorded on the commit before that one.
+/// Every shoot was recorded again when the pose rows came to bend a shoot of
+/// needles and a broad shoot became one leaf placed several times.
 const BEFORE: [(&str, u64); 19] = [
-    ("ordinary", 0x24fa_4d52_e68a_a84f),
+    ("ordinary", 0xd8f8_abb9_7fcd_defe),
     ("oregon-white-oak", 0xbbed_a792_6b32_cdc4),
-    ("norway-spruce", 0x4e8f_7b75_24ef_41fd),
-    ("scots-pine", 0xe248_55cf_0a85_7530),
-    ("japanese-maple", 0xaa7c_6213_b21c_cd8c),
-    ("european-beech", 0x1b07_e4cf_b113_9c03),
-    ("silver-birch", 0x9128_0a3b_d0b5_9df2),
-    ("weeping-willow", 0x0547_9c22_7baf_1ef3),
+    ("norway-spruce", 0x3353_6dbf_93db_f5ab),
+    ("scots-pine", 0x9d6fdc3ebfa41ce3),
+    ("japanese-maple", 0x9dee_f0d3_eb18_fa6b),
+    ("european-beech", 0x79fe_1cfc_6312_7ce6),
+    ("silver-birch", 0x083a_3111_e2d0_1103),
+    ("weeping-willow", 0xc6fd_375d_e87a_a88f),
     ("date-palm", 0x95fd_eb82_4348_fec0),
-    ("yoshino-cherry", 0x4121_b84c_99d2_d0fc),
+    ("yoshino-cherry", 0x0e0e_cb22_a385_285e),
     ("telperion", 0x2b36_7231_63be_7a76),
-    ("laurelin", 0xc270_0853_f001_7d9c),
-    ("spruce of pressed scales", 0x5f06_3059_0a9c_3ea9),
-    ("pine flattened to a comb", 0x336b_c4ea_4b6c_0c4b),
-    ("half-round spruce of four columns", 0xa9c8_a33f_2b3c_a3e7),
-    ("card", 0x7910_f037_0ebd_ab0c),
-    ("compound card", 0x81bf_14ae_548d_b641),
-    ("blade", 0x7a3e_21e4_c72e_cdea),
-    ("compound leaf", 0xb647_a682_451a_3411),
+    ("laurelin", 0x8f6c_551e_9624_1229),
+    ("spruce of pressed scales", 0x94a8_2132_2049_9984),
+    ("pine flattened to a comb", 0xd4f1df6f982d4cca),
+    ("half-round spruce of four columns", 0xbef0_2d8c_5113_18d2),
+    ("card", 0x3754_cefd_8211_8abf),
+    ("compound card", 0xc2e6_e320_5813_006b),
+    ("blade", 0xed26_33b8_371a_81ef),
+    ("compound leaf", 0x4c77_6a4a_0371_cf06),
 ];
 
 #[test]

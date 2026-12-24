@@ -6,9 +6,10 @@ mod common;
 /// the canopy file, and reads back the `vec4` rows it wrote.
 fn evaluate(gpu: &telperion_render::Gpu, rows: u64, body: &str) -> Vec<[f32; 4]> {
     let source = format!(
-        "{}\n{}\n@group(0) @binding(0) var<storage, read_write> result: array<vec4<f32>>;\n\
+        "{}\n{}\n{}\n@group(0) @binding(0) var<storage, read_write> result: array<vec4<f32>>;\n\
          @compute @workgroup_size(1) fn main() {{\n{body}\n}}\n",
         include_str!("../src/shaders/canopy.wgsl"),
+        telperion_materials::wgsl::CROWN_LIGHT,
         telperion_materials::wgsl::MATERIAL_MATH
     );
     let shader = gpu
@@ -336,13 +337,13 @@ fn diffuse_return_needs_an_incident_field_and_preserves_sky_exposure() {
         let sky = vec3f(0.35,0.46,0.7);
         let sun = vec3f(1.5,1.44,1.35);
         let floor = vec3f(0.10,0.12,0.065);
-        let scatter = leaf_bounce(vec3f(0.024,0.055,0.014),0.28);
+        let scatter = leaf_bounce(vec3f(0.024,0.055,0.014),0.28,LEAF_TISSUE);
         let c = vec3f(0.024,0.055,0.014);
-        result[0] = vec4f(leaf_fill(z,z,floor,scatter,0.3,c,0.04),0);
-        result[1] = vec4f(leaf_fill(sky,z,floor,scatter,1.0,c,0.04),0);
-        result[2] = vec4f(leaf_fill(sky,z,floor,scatter,0.0,c,0.04),0);
-        result[3] = vec4f(leaf_fill(z,sun,floor,scatter,0.0,c,0.04),0);
-        result[4] = vec4f(leaf_fill(sky,sun,floor,scatter,1.0,z,0.0),0);
+        result[0] = vec4f(leaf_fill(z,1.0,z,floor,scatter,0.3,c,0.04),0);
+        result[1] = vec4f(leaf_fill(sky,1.0,z,floor,scatter,1.0,c,0.04),0);
+        result[2] = vec4f(leaf_fill(sky,1.0,z,floor,scatter,0.0,c,0.04),0);
+        result[3] = vec4f(leaf_fill(z,1.0,sun,floor,scatter,0.0,c,0.04),0);
+        result[4] = vec4f(leaf_fill(sky,1.0,sun,floor,scatter,1.0,z,0.0),0);
     "#,
     );
     assert_eq!(rows[0], [0.; 4]);

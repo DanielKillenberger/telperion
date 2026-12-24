@@ -67,9 +67,12 @@ it("draws a broad leaf as wide as its prototype", async () => {
   const beech = structuredClone(PRESETS.find(p => p.name === "European beech")!);
   beech.age = 3;
   const tree = engine.build(beech, { structure: true, foliage: true });
+  const drawn = (foliage: Partial<NonNullable<typeof tree.foliage>>) =>
+    covered(portrait(beech, { ...tree, foliage: { ...tree.foliage!, ...foliage } }));
+  const wood = drawn({ leaves: new Uint32Array() });
   const blades = (width: number) => {
     const positions = tree.foliage!.positions.map((at, i) => i % 3 ? at : at * width);
-    return covered(portrait(beech, { ...tree, foliage: { ...tree.foliage!, positions } }));
+    return drawn({ positions }) - wood;
   };
   expect(blades(1)).toBeGreaterThan(1.3 * blades(0.05));
   engine.dispose();

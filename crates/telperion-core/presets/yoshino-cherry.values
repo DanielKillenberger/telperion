@@ -99,7 +99,6 @@
 
 # Leaves spiral 2/5 round the shoot and hang a little under it.
 /canopy/shootRadius = 0.007
-/canopy/divergence = 144.0
 /canopy/outward = 0.3
 /canopy/upward = -0.12
 /canopy/forwardLean = 0.3

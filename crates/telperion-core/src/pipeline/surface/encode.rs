@@ -53,6 +53,13 @@ pub fn coord(d: f64, angle: f64, along: f64) -> [u16; 2] {
     [q(d), q(angle / TAU)]
 }
 
+/// A wood vertex's own radius over `along`, as the square of a unorm16, so
+/// a twig a millimetre thick keeps its girth beside a trunk.
+pub fn girth(radius: f64, along: f64) -> u16 {
+    let share = if along > 0.0 { radius / along } else { 0.0 };
+    (share.clamp(0.0, 1.0).sqrt() * TOP).round() as u16
+}
+
 /// The metres along and the angle two coord components stand for.
 pub fn uncoord(c: [u16; 2], along: f64) -> [f64; 2] {
     [f64::from(c[0]) / TOP * along, f64::from(c[1]) / TOP * TAU]

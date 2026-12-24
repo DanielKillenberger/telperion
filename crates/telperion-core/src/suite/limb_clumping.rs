@@ -34,6 +34,7 @@ fn placed(f: &Family, tree: &Tree, clumping: f64) -> Result<Instances, Error> {
     let twig = Some(TwigPlacement {
         internode_length: t.internode_length,
         stations_per_internode: t.stations_per_internode,
+        ..TwigPlacement::default()
     });
     let canopy = CanopyParams {
         limb_clumping: clumping,

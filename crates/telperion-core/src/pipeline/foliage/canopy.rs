@@ -6,6 +6,9 @@ use super::{range, rosette};
 use crate::{catalogue::Site, envelope::Envelope, tree::Tree, Error, Result};
 pub use params::CanopyParams;
 
+/// The golden angle in radians, which leaves with no phyllotaxis row turn by.
+pub(super) const GOLDEN_TURN: f64 = 2.399_963_23;
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
 pub struct TwigPlacement {
@@ -16,12 +19,16 @@ pub struct TwigPlacement {
     /// How many leaf stations sit at each of those joints, spread around
     /// the shoot. Raising it crowds more leaves onto each joint.
     pub stations_per_internode: u32,
+    /// Radians each joint is turned from the one before it: the species' own
+    /// phyllotaxis, the angle every shoot of a grown tree turns by.
+    pub turn: f64,
 }
 impl Default for TwigPlacement {
     fn default() -> Self {
         Self {
             internode_length: 0.02,
             stations_per_internode: 1,
+            turn: GOLDEN_TURN,
         }
     }
 }
@@ -33,6 +40,7 @@ impl TwigPlacement {
         Ok(Self {
             internode_length: twig.internode_length,
             stations_per_internode: twig.stations_per_internode,
+            turn: family.traits.form.phyllotaxis_rad,
         })
     }
 }
@@ -64,3 +72,6 @@ pub(crate) fn rows(p: CanopyParams, twig: Option<TwigPlacement>) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(all(test, feature = "geometry"))]
+mod row_tests;

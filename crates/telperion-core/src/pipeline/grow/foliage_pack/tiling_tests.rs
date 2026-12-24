@@ -75,15 +75,24 @@ fn specimen(
         &tree,
         &crown,
         &spray,
-        SprayAxis::new(axis, 12., 0., &Preset::NorwaySpruce.parameters().element),
+        SprayAxis {
+            shoot: Shoot::mesh(axis),
+            ..Default::default()
+        },
         appress,
-        flat,
+        (
+            &CanopyParams {
+                spray_flatten: flat,
+                opposite_leaves: 0.,
+                scatter: 0.,
+                size_variation: 0.15,
+                max_instances: 64,
+                ..Default::default()
+            },
+            1.,
+        ),
         Reference::spanning(-Vec3::Y, Vec3::Y),
-        64,
         prefix,
-        0.,
-        (0., 0.),
-        (0., 0.15),
         Some(&mut owners),
         None,
         None,
@@ -153,7 +162,7 @@ fn shingled_sprays_keep_scale_and_distinct_seats() {
         let (_, sites) = specimen(1., &[len], 8, 1., (0.85, 0.95), None, false);
         assert_eq!(sites.len(), 8);
         let scale = sites.matrix(0)[5] as f64;
-        assert!((scale - 1.14).abs() < 0.01, "scale {scale}");
+        assert!((scale - 1.04).abs() < 0.01, "scale {scale}");
         let step = (len - scale) * AXIS / 7.;
         assert!(step + 0.00004 >= 0.15 * scale * AXIS);
         for i in 0..8 {

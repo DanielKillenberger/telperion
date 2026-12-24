@@ -349,7 +349,7 @@ pub(super) fn borne_as_spine(index: usize, p: &CanopyParams) -> bool {
 /// scatter turns the whole frame by up to `scatter` degrees about a random
 /// axis, and the size varies by up to `size_variation` either way. Four
 /// draws where the leaf scatters, one where it does not.
-pub(super) fn drawn(
+pub(crate) fn drawn(
     axis: Vec3,
     [sky, tangent, normal]: [Vec3; 3],
     p: &CanopyParams,

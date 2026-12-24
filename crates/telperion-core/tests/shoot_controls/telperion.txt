@@ -14,7 +14,6 @@
 /canopy/outward = 0.0
 /canopy/upward = 0.39
 /canopy/size = 1.1
-/canopy/divergence = 137.5
 /canopy/scatter = 72
 /canopy/sizeVariation = 0.12
 /canopy/shootRadius = 0.018

@@ -1,9 +1,13 @@
-//! Native tooling only. Dimensions use metres and Y-up geometry, never field occupancy.
+//! Tooling and Studio's check, never the generator. Dimensions use metres and Y-up geometry, never field occupancy.
+// Each tool that includes this module uses a part of it.
+#![allow(dead_code)]
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use telperion_core::{
     foliage::{transform_point, Element, FoliageUnit, Instances},
+    pipeline::{self, Request},
     tree::{BudFate, NodeKind, Tree},
+    Family,
 };
 fn scalar(value: impl Into<Value>, status: &str) -> Value {
     json!({"status":status,"value":value.into()})
@@ -115,16 +119,18 @@ pub fn measure(
         }
     }
     // Every node's continuation system, read from the roles the scaffold
-    // recorded: a stem leaving the root, or a codominant sibling leaving a
-    // fork on one, opens its own; a lateral opens none, and neither it nor
-    // anything it bears is read at breast height; every other node carries
-    // its parent's on. Parents always precede their children, so one forward
-    // pass names them.
+    // recorded: a stem leaving the root, one that began as a side shoot at the
+    // ground, or a codominant sibling leaving a fork on one, opens its own; any
+    // other lateral opens none, and neither it nor anything it bears is read at
+    // breast height; every other node carries its parent's on. Parents always
+    // precede their children, so one forward pass names them.
     let mut stem = vec![None; tree.nodes.len()];
     for i in 1..tree.nodes.len() {
         let n = &tree.nodes[i];
         let parent = n.parent.unwrap() as usize;
-        stem[i] = if n.shoot.bud_fate == BudFate::Lateral {
+        stem[i] = if tree.is_basal_reiter(i) {
+            Some(i)
+        } else if n.shoot.bud_fate == BudFate::Lateral {
             None
         } else if parent == 0 || (n.codominant.is_some() && stem[parent].is_some()) {
             Some(i)
@@ -263,7 +269,11 @@ pub fn measure(
             .unwrap_or(0.);
         hi - lo
     };
-    for mat in kept.matrices() {
+    for (mat, &leaf) in kept.matrices().zip(&kept.leaves) {
+        // A leaf shrunk to nothing draws nothing, so it has no size to measure.
+        if kept.reference.scale(leaf) == 0. {
+            continue;
+        }
         let scale = |c: usize| {
             ((mat[c] as f64).powi(2) + (mat[c + 1] as f64).powi(2) + (mat[c + 2] as f64).powi(2))
                 .sqrt()
@@ -464,4 +474,57 @@ pub fn compare(profile: &Value, metrics: &Value) -> Result<(bool, Value), String
         return Err("profile has no gating metrics".into());
     }
     Ok((pass, checks))
+}
+
+/// A specimen as `specimen` leaves it: its metrics with the shape's digest
+/// under `geometry`, and what a caller measures further.
+pub struct Specimen {
+    pub metrics: Value,
+    pub leaves: Instances,
+    pub ground: f64,
+    pub build_ms: f64,
+}
+
+/// `family` built through the pipeline as a mesh, and measured.
+pub fn specimen(family: &Family) -> Result<Specimen, String> {
+    let built = pipeline::build(family, Request::mesh()).map_err(|e| e.to_string())?;
+    let (tree, o) = (built.skeleton.tree, built.outputs);
+    let (Some(wood), Some(leaves), Some(element)) = (o.wood, o.leaves, o.element) else {
+        return Err("the mesh request left an output out".into());
+    };
+    let wood = wood.flattened().positions;
+    let mut metrics = measure(&tree, &wood, &element, leaves.placed, &leaves.instances)?;
+    let mut organs = vec![(&element, &leaves.instances)];
+    organs.extend(o.organ.iter().map(|f| (&f.element, &f.instances)));
+    metrics["geometry"] = json!(geometry(&wood, &organs));
+    Ok(Specimen {
+        metrics,
+        ground: tree.nodes.first().map_or(0.0, |n| n.position.y),
+        leaves: leaves.instances,
+        build_ms: o.stages.total_ms,
+    })
+}
+
+/// FNV-1a over the vertices of the wood and of every leaf and flower where it
+/// is placed: two trees of one shape give one string. A row whose extremes
+/// give the same string changes nothing here but, at most, shading.
+fn geometry(wood: &[f32], organs: &[(&Element, &Instances)]) -> String {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    let mut add = |bits: u32| {
+        for byte in bits.to_le_bytes() {
+            hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    wood.iter().for_each(|v| add(v.to_bits()));
+    for (element, placed) in organs {
+        for at in &element.positions {
+            for v in [at.x, at.y, at.z] {
+                add((v as f32).to_bits());
+            }
+        }
+        placed.matrices().flatten().for_each(|v| add(v.to_bits()));
+        let grown = &placed.development;
+        grown.iter().for_each(|d| add(u32::from_le_bytes(*d)));
+    }
+    format!("{hash:016x}")
 }

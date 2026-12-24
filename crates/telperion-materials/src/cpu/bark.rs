@@ -11,9 +11,9 @@
 //! Pass 4: periodic 4×4 symmetric tent mip chain with Toksvig normal-variance
 //!         roughness preservation.
 
+use super::threads::*;
 use super::{clamp01, dequantize_unorm8, fract, mix, pack_rgba8, smoothstep, BakedMapPair};
 use crate::inputs::BarkBakeInputs;
-use rayon::prelude::*;
 
 const TAU: f32 = 6.28318530718;
 

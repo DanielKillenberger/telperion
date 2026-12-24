@@ -114,6 +114,22 @@ impl SubAssign for Vec3 {
         *self = *self - b;
     }
 }
+/// The names of `keyed`, smallest key first and then smallest name. Every
+/// ranking of numbered things comes here: each kind of sort is six kilobytes
+/// more in the browser's module.
+pub(crate) fn ranked(keyed: impl IntoIterator<Item = (f64, usize)>) -> Vec<usize> {
+    fn sorted(mut keyed: Vec<(u64, usize)>) -> Vec<usize> {
+        keyed.sort_unstable();
+        keyed.into_iter().map(|k| k.1).collect()
+    }
+    // Whole numbers in the order of `total_cmp`.
+    let whole = |key: f64| match key.is_sign_negative() {
+        true => !key.to_bits(),
+        false => key.to_bits() | 1 << 63,
+    };
+    sorted(keyed.into_iter().map(|(k, i)| (whole(k), i)).collect())
+}
+
 pub fn smoothstep(low: f64, high: f64, x: f64) -> f64 {
     if high <= low {
         return if x < low { 0.0 } else { 1.0 };

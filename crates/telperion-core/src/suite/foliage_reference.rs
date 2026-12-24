@@ -90,7 +90,6 @@ fn frozen_solved_tree_comparison() {
         let params = CanopyParams {
             shoot_radius: number(c, "shootRadius"),
             spacing: number(c, "spacing"),
-            divergence: number(c, "divergence"),
             clump: number(c, "clump") as u32,
             clump_span: number(c, "clumpSpan"),
             outward: number(c, "outward"),
@@ -103,6 +102,7 @@ fn frozen_solved_tree_comparison() {
         let anatomy = TwigPlacement {
             internode_length: number(&json, "internodeLength"),
             stations_per_internode: number(&json, "stationsPerInternode") as u32,
+            turn: number(c, "divergence").to_radians(),
         };
         let element = build_element(ElementParams::default()).unwrap();
         // The frozen run predates the reference box, so one is spanned over

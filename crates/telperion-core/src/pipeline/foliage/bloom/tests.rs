@@ -5,11 +5,11 @@ use crate::tree::{Node, NodeIdentity};
 
 /// A floret's transform before packing.
 type Matrix = [f32; 16];
-/// The vertices of the element's stalks (`stalk.rs`): the bare pedicel, the
-/// one that ends in the calyx's three rings and the whole one with all six,
+/// The vertices of the element's stalks (`stalk.rs`): the pedicel seen from
+/// far off, the bare one, the one that ends in the calyx's three rings and the whole one with all six,
 /// the rachis's three ribbons (three rings, five and nine) and its tube.
 const STALKS: usize = PEDICELS + (2 * (3 + 5 + RINGS) + SIDES / 2 * RINGS) as usize;
-const PEDICELS: usize = (SIDES / 2 * (2 + 4) + SIDES * 7) as usize;
+const PEDICELS: usize = (SIDES / 2 * (2 + 2 + 4) + SIDES * 7) as usize;
 
 /// A stem of `count` nodes a metre apart, each a tip bloom of `share`.
 fn stem(count: u32, share: f64) -> Tree {
@@ -153,27 +153,24 @@ fn a_walk_across_the_petal_count_has_no_pop() {
     let at = |petals| element(&BloomParams { petals, ..raceme() }).unwrap();
     let five = at(5.0);
     let more = at(5.001);
-    let n = (five.positions.len() - STALKS) / 5;
-    assert_eq!(more.positions.len(), 6 * n + STALKS);
-    // The blades stand first, then the petals seen from close by.
-    let blade = five.indices[0] as usize / 5;
-    let far = |a: &[Vec3], b: &[Vec3]| {
-        a.iter()
-            .zip(b)
-            .map(|(p, q)| p.distance(*q))
-            .fold(0.0, f64::max)
+    let petals = |e: &Element, l: &crate::pipeline::foliage::Level| -> Vec<Vec3> {
+        let drawn = &e.level_indices[l.indices.start as usize..l.indices.end as usize];
+        let petal = drawn.iter().filter(|i| e.coords[2 * **i as usize] >= 0.);
+        petal.map(|i| e.positions[*i as usize]).collect()
     };
-    for (at, each) in [(0, blade), (blade, n - blade)] {
-        let (was, is) = (&five.positions[5 * at..], &more.positions[6 * at..]);
-        assert!(far(&was[..5 * each], &is[..5 * each]) < 1e-4);
-        let sixth = &is[5 * each..6 * each];
+    for (was, is) in five.levels.iter().zip(&more.levels).skip(RACHIS_LEVELS) {
+        let (was, is) = (petals(&five, was), petals(&more, is));
+        assert_eq!(was.len() / 5, is.len() / 6);
+        let far = was.iter().zip(&is).map(|(p, q)| p.distance(*q));
+        assert!(far.fold(0., f64::max) < 2e-4);
+        let sixth = &is[was.len()..];
         assert!(
             sixth.iter().all(|p| p.length() < 1e-4),
             "the sixth petal popped"
         );
     }
-    assert_eq!(five.levels.len(), at(1.0).levels.len());
     five.validate().unwrap();
+    at(1.0).validate().unwrap();
 }
 
 /// Out of season nothing flowers; through the window each floret grows in
@@ -252,10 +249,9 @@ fn raceme_open(open: f64) -> BloomParams {
 
 /// Stamens (fn-217 F2): a ring of filaments, each one quad from the
 /// floret's centre, coloured as the eye by their coordinates; none at zero,
-/// the last grown in by the count's fraction, and dropped at a level whose
-/// deviation reaches their length or leaves them too thin to be seen.
+/// the last grown in by the count's fraction.
 #[test]
-fn stamens_stand_in_a_ring_by_degree_and_leave_the_coarse_levels() {
+fn stamens_stand_in_a_ring_by_degree() {
     let at = |stamens| {
         let p = BloomParams {
             stamens,
@@ -271,11 +267,7 @@ fn stamens_stand_in_a_ring_by_degree_and_leave_the_coarse_levels() {
         format!("{:?}", element(&raceme()).unwrap())
     );
     let five = at(5.0);
-    let (petals, added) = (
-        none.positions.len() - STALKS,
-        five.positions.len() - none.positions.len(),
-    );
-    assert_eq!(added, 5 * 4);
+    let petals = none.positions.len() - STALKS;
     let ring = &five.positions[petals..petals + 20];
     let reach = ring.iter().map(|v| v.length()).fold(0.0, f64::max);
     assert!((reach - 0.006).abs() < 1e-4, "reach {reach}");
@@ -283,56 +275,56 @@ fn stamens_stand_in_a_ring_by_degree_and_leave_the_coarse_levels() {
     assert!(five.coords[stamens].chunks(2).all(|c| c[0] == 0.0));
     // A sixth grows in from nothing.
     let more = at(5.001);
-    let sixth = &more.positions[petals + 20..];
+    let sixth = &more.positions[petals + 20..petals + 24];
     assert!(
         sixth.iter().all(|v| v.length() < 1e-4),
         "the sixth stamen popped"
     );
-    // The finest level keeps them; a level as coarse as four of their
-    // widths drops them, and the ladder still narrows to the finest.
-    let finest = five.levels.last().unwrap();
-    assert_eq!(
-        &five.level_indices[finest.indices.start as usize..],
-        &five.indices[..]
-    );
-    for (l, base) in five.levels.iter().zip(&none.levels) {
-        let grown = (l.indices.end - l.indices.start) - (base.indices.end - base.indices.start);
-        let kept = if base.deviation < THIN * 0.0004 {
-            5 * 6
-        } else {
-            0
-        };
-        assert_eq!((grown, l.deviation), (kept, base.deviation));
-    }
     five.validate().unwrap();
 }
 
-/// A stamen as wide as it is long reaches past its length: a level drops it
-/// only where its error reaches the farthest corner (review, fn-217 task 3).
+/// A coarser level draws fewer stamens, as wide together as all, and no
+/// wider than its error says: left out, they would lighten the flower.
 #[test]
-fn a_wide_stamen_is_kept_to_its_reach_not_its_length() {
-    let p = BloomParams {
-        stamens: 1.0,
-        stamen_length: 1e-4,
-        stamen_width: 0.01,
-        ..raceme()
-    };
-    let e = element(&p).unwrap();
-    let base = element(&raceme()).unwrap();
-    let reach = 1e-4f64.hypot(0.005);
-    for (l, b) in e.levels.iter().zip(&base.levels) {
-        let grown = (l.indices.end - l.indices.start) - (b.indices.end - b.indices.start);
-        assert_eq!(
-            grown,
-            if b.deviation < reach { 6 } else { 0 },
-            "deviation {}",
-            b.deviation
-        );
+fn every_level_keeps_the_stamens_surface() {
+    // The last of a broken count is that fraction of the others' size.
+    for (stamens, whole) in [
+        (21., 21.),
+        (1., 1.),
+        (1.001, 1.),
+        (2.5, 2.25),
+        (20.3, 20.09),
+    ] {
+        let shape = BloomParams {
+            stamens,
+            stamen_length: 0.006,
+            stamen_width: 0.0004,
+            ..raceme()
+        };
+        let e = element(&shape).unwrap();
+        let whole = whole * 0.006 * 0.0004;
+        let bare = element(&raceme()).unwrap();
+        for (l, base) in e.levels.iter().zip(&bare.levels).skip(RACHIS_LEVELS) {
+            assert_eq!(l.deviation, base.deviation);
+            let drawn = &e.level_indices[l.indices.start as usize..l.indices.end as usize];
+            let added = (l.indices.len() - base.indices.len()) / 6;
+            let ring = drawn.as_chunks::<3>().0.iter().filter(|t| {
+                t.iter()
+                    .all(|i| e.coords[2 * *i as usize..][..2] == [0., 0.])
+            });
+            let area = |t: &[u32; 3]| {
+                let [a, b, c] = t.map(|i| e.positions[i as usize]);
+                0.5 * (b - a).cross(c - a).length()
+            };
+            let surface: f64 = ring.map(area).sum();
+            assert!(
+                (surface / whole - 1.).abs() < 1e-3,
+                "{stamens}: {surface} at {l:?}"
+            );
+            let wide = 0.0004 * stamens / added as f64;
+            assert!(0.5 * (wide - 0.0004) <= l.deviation + 1e-9);
+        }
     }
-    assert!(base
-        .levels
-        .iter()
-        .any(|b| b.deviation > 1e-4 && b.deviation < reach));
 }
 
 /// fn-253: a terminal raceme leaves its tip along the shoot, and its droop
@@ -441,12 +433,11 @@ fn the_stalks_stand_at_the_origin_in_their_levels() {
             .count()
     };
     // Bare, ending in the calyx, then round with all of the calyx's rings.
-    let round = [3, 3, 3 * 3, 6 * 6, 6 * 6].map(|quads| quads * SIDES as usize);
-    assert_eq!(florets.len(), round.len());
-    for (l, each) in florets.iter().zip(round) {
-        assert_eq!(pedicels(&level(l)), each);
-        assert!(level(l).iter().all(|&i| (i as usize) < rachis));
-    }
+    let mut round: Vec<_> = florets.iter().map(|l| pedicels(&level(l))).collect();
+    round.dedup();
+    assert_eq!(round, [3, 3 * 3, 6 * 6].map(|quads| quads * SIDES as usize));
+    let stalk = |i: &u32| !(rachis..first + STALKS).contains(&(*i as usize));
+    assert!(florets.iter().all(|l| level(l).iter().all(stalk)));
     assert!(e.indices.iter().all(|&i| (i as usize) < rachis));
     e.validate().unwrap();
 }
@@ -553,7 +544,7 @@ fn fruit_follows_the_floret_through_set_ripening_and_shedding() {
         .coords
         .chunks_exact(2)
         .enumerate()
-        .filter(|(_, c)| c[0] == 2.)
+        .filter(|(i, c)| c[0] == 2. && e.indices.contains(&(*i as u32)))
         .map(|(i, _)| i)
         .collect();
     assert_eq!(skin.len(), 266);
@@ -671,7 +662,8 @@ fn fruit_shoulders_neck_and_ribs_follow_differential_growth() {
             ..Default::default()
         })
         .unwrap();
-        let skin = &e.positions[e.positions.len() - 266..];
+        let skin = e.coords.chunks_exact(2).position(|c| c[0] == 2.).unwrap();
+        let skin = &e.positions[skin..skin + 266];
         assert_eq!(skin[0], Vec3::ZERO);
         assert!(skin[1..25].iter().all(|v| v.y < 0.));
         assert!(skin[241..265].iter().any(|v| v.y > skin[265].y));
@@ -731,8 +723,8 @@ fn fruit_on_short_wood_stalks_hangs_clear_of_the_limb() {
     let m = placed.matrix(0);
     assert!(m[5] < -0.7 && m[4] > 0.4);
     let e = element(&p).unwrap();
-    let skin = e.positions.len() - 266;
-    for v in skin..e.positions.len() {
+    let skin = |v: &usize| e.coords[2 * v] == 2.;
+    for v in e.indices.iter().map(|v| *v as usize).filter(skin) {
         assert!(placed.organ_vertex(&e, 0, v).x >= radius);
     }
 }

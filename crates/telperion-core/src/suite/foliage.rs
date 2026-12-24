@@ -47,7 +47,6 @@ fn bare() -> CanopyParams {
         upward: 0.,
         scatter: 0.,
         size_variation: 0.,
-        divergence: 90.,
         ..CanopyParams::default()
     }
 }
