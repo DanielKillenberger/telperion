@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
  *
  *   telperion-heavy 4 --threads 2 -- node scripts/check-pins.mjs
  *
- * Reuses the four existing `telperion-core` tests under `--profile ci`.
+ * Reuses `telperion-core`'s own tests under `--profile ci`, and the Wasm build,
+ * which refuses a stale `presets.generated.ts` and writes only ignored files.
  */
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -14,19 +15,22 @@ const root = fileURLToPath(new URL('../', import.meta.url));
  * @typedef {{
  *   id: string,
  *   target: string,
- *   test: string,
+ *   run: string[],
  *   renew: string,
  * }} PinCheck
  * @typedef {{ status: number | null, stdout: string, stderr: string, error?: Error }} ExecResult
- * @typedef {(args: string[], env: NodeJS.ProcessEnv) => ExecResult} Runner
+ * @typedef {(command: string[], env: NodeJS.ProcessEnv) => ExecResult} Runner
  */
+
+/** A command that runs one of the core crate's test targets. */
+const core = (/** @type {string[]} */ ...target) => ['cargo', 'test', '--profile', 'ci', '-p', 'telperion-core', ...target];
 
 /** @type {PinCheck[]} */
 export const CHECKS = [
   {
     id: 'generation-limits',
     target: 'docs/generation-limits-inventory.json',
-    test: 'generation_limit_guard',
+    run: core('--test', 'generation_limit_guard'),
     renew:
       'classify reviewed sites in docs/generation-limits-inventory.json ' +
       '(list sites: cargo test --profile ci -p telperion-core --test generation_limit_guard list_candidates -- --ignored --nocapture)',
@@ -34,34 +38,38 @@ export const CHECKS = [
   {
     id: 'parameter-reference',
     target: 'docs/parameters.md and src/browser/parameters.generated.ts',
-    test: 'parameter_reference',
+    run: core('--test', 'parameter_reference'),
     renew: 'TELPERION_WRITE_REFERENCE=1 cargo test --profile ci -p telperion-core --test parameter_reference',
   },
   {
     id: 'catalogue-identity',
     target: 'crates/telperion-core/tests/catalogue_identity.rs',
-    test: 'catalogue_identity',
+    run: core('--test', 'catalogue_identity'),
     renew: 'update the reported digest(s) in crates/telperion-core/tests/catalogue_identity.rs with a comment naming the spec',
   },
   {
     id: 'retire-bit-identity',
     target: 'crates/telperion-core/tests/retire_bit_identity.rs',
-    test: 'retire_bit_identity',
+    run: core('--test', 'retire_bit_identity'),
     renew: 'paste the reported baseline tuple(s) into BASELINES in crates/telperion-core/tests/retire_bit_identity.rs',
+  },
+  {
+    id: 'catalogue-tests',
+    target: 'crates/telperion-core/src/catalogue/tests.rs',
+    run: core('--lib', 'catalogue::tests'),
+    renew: 'update the count or the row the failing test names in crates/telperion-core/src/catalogue/tests.rs',
+  },
+  {
+    id: 'preset-table',
+    target: 'src/browser/presets.generated.ts',
+    run: ['node', 'scripts/build-wasm.mjs'],
+    renew: 'TELPERION_WRITE_REFERENCE=1 node scripts/build-wasm.mjs',
   },
 ];
 
-/** Build arguments for compiling all four pin-check binaries together. */
-export function buildArgs() {
-  return [
-    'test', '--profile', 'ci', '-p', 'telperion-core', '--no-run',
-    ...CHECKS.flatMap(c => ['--test', c.test]),
-  ];
-}
-
-/** Test arguments for running one pin check. */
-export function checkArgs(/** @type {PinCheck} */ check) {
-  return ['test', '--profile', 'ci', '-p', 'telperion-core', '--test', check.test, '--no-fail-fast'];
+/** The command that compiles every core test the checks run, together. */
+export function buildCommand() {
+  return core('--no-run', '--lib', ...CHECKS.flatMap(c => c.run.includes('--test') ? c.run.slice(-2) : []));
 }
 
 /** Child environment with `TELPERION_WRITE_REFERENCE` removed so nothing re-pins itself. */
@@ -79,7 +87,7 @@ export function cleanEnv(/** @type {NodeJS.ProcessEnv} */ base = process.env) {
  */
 export function runChecks(exec, baseEnv = process.env, onResult) {
   const env = cleanEnv(baseEnv);
-  const compiled = exec(buildArgs(), env);
+  const compiled = exec(buildCommand(), env);
   if (compiled.error || compiled.status !== 0) {
     return {
       ok: false,
@@ -88,7 +96,7 @@ export function runChecks(exec, baseEnv = process.env, onResult) {
     };
   }
   const results = CHECKS.map(check => {
-    const res = exec(checkArgs(check), env);
+    const res = exec(check.run, env);
     const ok = !res.error && res.status === 0;
     const output = res.error?.message || [res.stdout, res.stderr].filter(Boolean).join('\n').trim();
     const result = { check, ok, output };
@@ -115,8 +123,8 @@ export function formatSummary(/** @type {ReturnType<typeof runChecks>} */ outcom
   return lines.join('\n');
 }
 
-function defaultExec(/** @type {string[]} */ args, /** @type {NodeJS.ProcessEnv} */ env) {
-  const res = spawnSync('cargo', args, { cwd: root, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+function defaultExec(/** @type {string[]} */ [program, ...args], /** @type {NodeJS.ProcessEnv} */ env) {
+  const res = spawnSync(program, args, { cwd: root, env, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   return { status: res.status, stdout: res.stdout ?? '', stderr: res.stderr ?? '', error: res.error };
 }
 
