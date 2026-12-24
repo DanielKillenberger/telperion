@@ -9,7 +9,7 @@
     "telperion": "file:../.."
   },
   "peerDependencies": {
-    "three": ">=0.187.0"
+    "three": ">=0.187.0 <0.189.0"
   },
   "devDependencies": {
     "@types/three": "0.187.0",
