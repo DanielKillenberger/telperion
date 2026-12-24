@@ -11,12 +11,14 @@ Says whether a drawn tree is good enough to be published under a species' name, 
 | The same check for a tree in Studio, real or imaginary | `check_tree` and `file_engine_gap` of the MCP server (`docs/remote-mcp-deploy.md`), with one judge |
 | Cases that hold the Python rules and the server's together | `cases.json` |
 
+To screen the species still waiting, start with `docs/screen-a-species.md`. It also names what the judges miss.
+
 ## A run
 
 A run is one folder, best under an ignored `raw/`. Its `trees.json` lists the trees: `[{"item", "scientific", "common", "families": [one or three wire families], "seeds": [three]}]`.
 
 1. **Facts.** `python3 -I scripts/tree-check/check.py facts <run>` lists the trees without a pack. A session builds each by `facts.md`: facts and four photographs, every quote checked word for word by `refs.py`, and every photograph with a size or age its source supports, or "size unknown". The pack's `stage` and `known_by` go into `pairs.json` as they are.
-2. **Pictures.** Build once: `telperion-heavy 8 --threads 4 -- cargo build --profile ci --examples`. `draw.py <run>` measures and draws, and queues itself. `telperion-heavy 6 --share -- node scripts/tree-check/card.mjs <run>` draws the library card. Write `drawn/<item>/pairs.json`, ours beside the real plant at the same stage: for `whole`, `leaves` and `trunk` each `ours`, `ours_stage`, `real`, `stage`, `known_by` and, if wanted, `crop`. Paths start at the run folder.
+2. **Pictures.** Build once: `telperion-heavy 8 --threads 4 -- cargo build --profile ci --examples`, and for the cards `telperion-heavy 8 --threads 4 -- npm run build`. `draw.py <run>` measures and draws, and queues itself. `telperion-heavy 6 --share -- node scripts/tree-check/card.mjs <run>` draws the library card. Write `drawn/<item>/pairs.json`, ours beside the real plant at the same stage: for `whole`, `leaves` and `trunk` each `ours`, `ours_stage`, `real`, `stage`, `known_by` and, if wanted, `crop`. Paths start at the run folder.
 3. **First judge.** `check.py first <run>` writes one prompt a batch. Start one session for each with "Read the file and do what it says" and store its last message under the name printed.
 4. **Second judge.** `check.py second <run>` does the same for the trees the first judge or the numbers refuse. Use a model of another family and do not tell it why it is asked.
 5. **Result.** `check.py result <run>` writes `RESULT.md` and `result.json`: publish; fix, when both refuse; ask the owner, when they differ or doubt; fix the card, when only the card misleads; not judged, when a picture is missing or a judge did not open it.

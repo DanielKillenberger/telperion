@@ -8,7 +8,7 @@
 import type { BufferGeometry, InstancedMesh, MeshStandardMaterial, Vector3, Vector4 } from "three";
 import type * as TSL from "three/tsl";
 import { STALK_GLSL, STALK_WGSL } from "./stalk.generated";
-import { placedColumns } from "./surface.webgpu";
+import { placedColumns, readable } from "./surface.webgpu";
 
 /** The family's stalks: what lays them, their two colours, whether their
  * flowers carry a stage of growth, and this file once it has come. */
@@ -62,7 +62,7 @@ interface Builder { geometry: BufferGeometry; object: InstancedMesh; renderer: {
 
 /** `tree_stalk` as a callable node. */
 function stalkFunction(t: Record<string, Node>, wgpu: boolean): Node {
-  const source = wgpu ? STALK_WGSL : STALK_GLSL, at = source.indexOf(wgpu ? "fn tree_stalk(" : "mat4 tree_stalk(");
+  const source = wgpu ? STALK_WGSL : readable(STALK_GLSL), at = source.indexOf(wgpu ? "fn tree_stalk(" : "mat4 tree_stalk(");
   return (wgpu ? t.wgslFn : t.glslFn)(source.slice(at), [(wgpu ? t.wgsl : t.glsl)(source.slice(0, at))]);
 }
 
