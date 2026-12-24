@@ -59,7 +59,7 @@ pub fn head(s: &Session) -> Result<(u64, Family, Value), Stop> {
 }
 
 /// `LOW:HIGH` as a range.
-fn range(text: &str) -> Result<[f64; 2], Stop> {
+pub fn range(text: &str) -> Result<[f64; 2], Stop> {
     let ends = text
         .split_once(':')
         .and_then(|(l, h)| l.parse().ok().zip(h.parse().ok()));
@@ -69,23 +69,18 @@ fn range(text: &str) -> Result<[f64; 2], Stop> {
     }
 }
 
-/// The values a sweep of `steps` visits on a row: across the stated range,
-/// else the shipped presets' span, else the row's bounds.
-fn visited(
-    entry: Entry,
-    kind: Kind,
-    steps: u64,
-    stated: Option<[f64; 2]>,
-) -> Result<Vec<f64>, Stop> {
+/// Where a row is walked: across the stated range, else the shipped
+/// presets' span, else the row's bounds; a switch over its two sides.
+pub fn reach(entry: Entry, kind: Kind, stated: Option<[f64; 2]>) -> Result<[f64; 2], Stop> {
     if kind == Kind::Switch {
-        return Ok(vec![0.0, 1.0]);
+        return Ok([0.0, 1.0]);
     }
     let b = entry.info().bounds;
     let span = dials::span(entry, &dials::shipped()).filter(|[low, high]| low < high);
     let bounded = rows::end(b.low)
         .zip(rows::end(b.high))
         .map(|(low, high)| [low, high]);
-    let [low, high] = stated.or(span).or(bounded).ok_or_else(|| {
+    stated.or(span).or(bounded).ok_or_else(|| {
         let why = format!(
             "{} has no span among the shipped presets and no finite bounds",
             entry.path()
@@ -93,9 +88,22 @@ fn visited(
         Stop::from(
             Refusal::new("no-range", why)
                 .at(entry.path())
-                .admits("--range LOW:HIGH"),
+                .admits("a stated LOW:HIGH"),
         )
-    })?;
+    })
+}
+
+/// The values a sweep of `steps` visits on a row.
+fn visited(
+    entry: Entry,
+    kind: Kind,
+    steps: u64,
+    stated: Option<[f64; 2]>,
+) -> Result<Vec<f64>, Stop> {
+    let [low, high] = reach(entry, kind, stated)?;
+    if kind == Kind::Switch {
+        return Ok(vec![low, high]);
+    }
     let mut values: Vec<f64> = (0..steps)
         .map(|i| low + (high - low) * i as f64 / (steps - 1) as f64)
         .map(|v| if kind.whole() { v.round() } else { v })

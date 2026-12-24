@@ -17,6 +17,7 @@ mod promote;
 mod reply;
 mod rows;
 mod schema;
+mod search;
 mod session;
 mod sheet;
 mod stage;
@@ -44,6 +45,8 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   diff <session> A B [--metrics-only]
   probe <session> [--rows GLOB]
   sweep <session> --row PATH --steps K [--range LOW:HIGH] [--source S] [--metrics-only]
+  search <session> --row PATH[=LOW:HIGH]... [--fault T] [--view V] [--photo PNG] [--aim] [--tries N] [--show K] [--seed N] [--metrics-only]
+  pick <session> CANDIDATE [--search K] [--note T] [--metrics-only]
   look <session>
   promote <session> [--dry-run]";
 
@@ -127,6 +130,8 @@ fn run(words: impl Iterator<Item = String>) -> Done {
         "diff" => history::diff(&root, &args),
         "probe" => probe::probe(&root, &args),
         "sweep" => explore::sweep(&root, &args),
+        "search" => search::search(&root, &args),
+        "pick" => search::pick(&root, &args),
         "look" => look::look(&root, &args),
         "promote" => promote::promote(&root, &args),
         unknown => Err(Stop::Usage(format!("there is no command {unknown}"))),

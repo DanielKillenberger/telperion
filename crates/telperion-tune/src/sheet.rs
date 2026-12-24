@@ -13,6 +13,20 @@ pub const LONG_EDGE: u32 = 1568;
 const GAP: u32 = 8;
 const GROUND: [u8; 4] = [24, 24, 24, 255];
 
+/// The ten digits, three dots wide and five high, a row a number.
+const DIGITS: [[u8; 5]; 10] = [
+    [7, 5, 5, 5, 7],
+    [2, 6, 2, 2, 7],
+    [7, 1, 7, 4, 7],
+    [7, 1, 3, 1, 7],
+    [5, 5, 7, 1, 1],
+    [7, 4, 7, 1, 7],
+    [7, 4, 7, 5, 7],
+    [7, 1, 2, 2, 2],
+    [7, 5, 7, 5, 7],
+    [7, 5, 7, 1, 7],
+];
+
 #[derive(Clone)]
 pub struct Image {
     pub width: u32,
@@ -88,6 +102,45 @@ impl Image {
     pub fn tall(&self, height: u32) -> Self {
         let width = (u64::from(self.width) * u64::from(height) / u64::from(self.height)).max(1);
         self.resized(width as u32, height)
+    }
+
+    /// The image scaled to fit `width` by `height`, its shape kept, centred.
+    pub fn within(&self, width: u32, height: u32) -> Self {
+        let tall = self.tall(height);
+        let fitted = match tall.width <= width {
+            true => tall,
+            false => {
+                let high = u64::from(self.height) * u64::from(width) / u64::from(self.width);
+                self.resized(width, high.max(1) as u32)
+            }
+        };
+        let mut out = Self::blank(width, height);
+        let (x, y) = ((width - fitted.width) / 2, (height - fitted.height) / 2);
+        out.place(&fitted, x, y);
+        out
+    }
+
+    /// The image with the digit `n` in its top left corner.
+    pub fn numbered(mut self, n: usize) -> Self {
+        const DOT: usize = 10;
+        let digit = DIGITS[n % 10];
+        for y in 0..7 * DOT {
+            for x in 0..5 * DOT {
+                let (row, column) = ((y / DOT).wrapping_sub(1), (x / DOT).wrapping_sub(1));
+                let lit = row < 5 && column < 3 && digit[row] >> (2 - column) & 1 == 1;
+                let at = (y * self.width as usize + x) * 4;
+                let colour = if lit { [255; 4] } else { GROUND };
+                self.rgba[at..at + 4].copy_from_slice(&colour);
+            }
+        }
+        self
+    }
+
+    /// The mean difference a channel between two images of one size.
+    pub fn apart(&self, other: &Self) -> f64 {
+        let pairs = self.rgba.iter().zip(&other.rgba);
+        let sum: u64 = pairs.map(|(a, b)| u64::from(a.abs_diff(*b))).sum();
+        sum as f64 / self.rgba.len() as f64
     }
 
     pub fn write(&self, path: &Path) -> Result<(), String> {

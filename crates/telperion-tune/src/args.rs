@@ -3,7 +3,7 @@
 use crate::reply::Stop;
 
 /// Options that stand alone, with no value after them.
-const SWITCHES: [&str; 2] = ["--metrics-only", "--dry-run"];
+const SWITCHES: [&str; 3] = ["--metrics-only", "--dry-run", "--aim"];
 
 #[derive(Debug, Default)]
 pub struct Args {

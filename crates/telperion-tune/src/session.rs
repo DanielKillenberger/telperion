@@ -104,6 +104,13 @@ impl Session {
             .expect("a free number")
     }
 
+    /// The number the next entry of the session's folder `kind` takes.
+    pub fn next_in(&self, kind: &str) -> u64 {
+        (0..)
+            .find(|n| !self.dir.join(kind).join(n.to_string()).exists())
+            .expect("a free number")
+    }
+
     /// Takes the next iteration's number for one command alone by making
     /// its directory: a number another command took meanwhile is passed
     /// over, so two patches at once keep two iterations.

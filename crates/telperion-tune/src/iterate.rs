@@ -19,20 +19,20 @@ use crate::stage::{self, Stage};
 use crate::{brief, fit};
 
 /// The device, asked for before any tree grows, unless nothing is drawn.
-fn device(metrics_only: bool) -> Result<Option<Stage>, Stop> {
+pub fn device(metrics_only: bool) -> Result<Option<Stage>, Stop> {
     match metrics_only {
         true => Ok(None),
         false => Ok(Some(Stage::open()?)),
     }
 }
 
-fn save(image: &Image, path: &Path) -> Result<String, Stop> {
+pub fn save(image: &Image, path: &Path) -> Result<String, Stop> {
     image.write(path).map_err(|why| refuse("io", why))?;
     Ok(path.display().to_string())
 }
 
 /// The session's reference images, as it keeps them.
-fn references(s: &Session) -> Result<Vec<Image>, Stop> {
+pub fn references(s: &Session) -> Result<Vec<Image>, Stop> {
     let read = |name: &std::path::PathBuf| {
         let path = s.dir.join(name);
         sheet::read(&path).map_err(|why| refuse("io", format!("{}: {why}", path.display())))
@@ -233,35 +233,57 @@ pub fn patch(root: &Path, args: &Args) -> Done {
         .iter()
         .map(|set| rows::admit(set, &sourced))
         .collect::<Result<_, _>>()?;
-    let family = rows::lay(&from, &changes)?;
-    let point = session::point_text(&family)?;
+    rows::lay(&from, &changes)?;
     let mut stage = device(args.has("--metrics-only"))?;
+    step(
+        &s,
+        parent,
+        &changes,
+        args.value("--note"),
+        source,
+        &mut stage,
+    )
+}
+
+/// The iteration `changes` make of `parent`, measured, drawn on `stage` and
+/// made HEAD.
+pub fn step(
+    s: &Session,
+    parent: u64,
+    changes: &[rows::Change],
+    note: Option<&str>,
+    source: Option<&str>,
+    stage: &mut Option<Stage>,
+) -> Done {
+    let from = s.built(parent)?;
+    let family = rows::lay(&from, changes)?;
+    let point = session::point_text(&family)?;
     let n = s.claim()?;
     let set: serde_json::Map<String, Value> =
         changes.iter().map(|c| (c.path.clone(), c.wire())).collect();
     let record = json!({
-        "iter": n, "parent": parent, "set": set, "note": args.value("--note"),
-        "sources": sources(&changes, source, &s),
+        "iter": n, "parent": parent, "set": set, "note": note,
+        "sources": sources(changes, source, s),
     });
     let made = (|| {
         let metrics = match measured(&family, &s.brief) {
             Ok(metrics) => metrics,
             Err(refused) => {
-                keep(&s, n, &point, &record, &refused, None)?;
+                keep(s, n, &point, &record, &refused, None)?;
                 return Err(unbuilt(&refused, n));
             }
         };
-        let drawn = match &mut stage {
+        let drawn = match stage {
             Some(stage) => Some(pictures::contact(
                 stage,
-                &references(&s)?,
+                &references(s)?,
                 &family,
                 Some(&from),
                 &s.brief.seeds,
             )?),
             None => None,
         };
-        let mut reply = keep(&s, n, &point, &record, &metrics, drawn)?;
+        let mut reply = keep(s, n, &point, &record, &metrics, drawn)?;
         s.set_head(n)?;
         reply["moved"] = moved(&s.metrics(parent)?, &metrics);
         Ok(reply)
@@ -272,6 +294,37 @@ pub fn patch(root: &Path, args: &Args) -> Done {
         let _ = std::fs::remove_dir(s.iter(n));
     }
     made
+}
+
+/// Keeps a tree a search has measured as an iteration beside HEAD, drawn
+/// where a stage is given; its number.
+pub fn record(
+    s: &Session,
+    parent: u64,
+    from: &Family,
+    changes: &[rows::Change],
+    metrics: &Value,
+    stage: Option<&mut Stage>,
+) -> Result<u64, Stop> {
+    let family = rows::lay(from, changes)?;
+    let point = session::point_text(&family)?;
+    let drawn = match stage.filter(|_| metrics["status"] == "ok") {
+        Some(stage) => Some(pictures::contact(
+            stage,
+            &references(s)?,
+            &family,
+            Some(from),
+            &s.brief.seeds,
+        )?),
+        None => None,
+    };
+    let n = s.claim()?;
+    let set: serde_json::Map<String, Value> =
+        changes.iter().map(|c| (c.path.clone(), c.wire())).collect();
+    let patch = json!({"iter": n, "parent": parent, "set": set,
+        "note": "one row alone, by a search", "sources": {}});
+    keep(s, n, &point, &patch, metrics, drawn)?;
+    Ok(n)
 }
 
 /// The views `eval` was asked for, each one it has.
