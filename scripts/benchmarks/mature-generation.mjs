@@ -11,6 +11,8 @@ const server = await createServer({ configFile: 'vite.site.config.ts', server: {
 await server.listen();
 const url = `http://127.0.0.1:${server.httpServer.address().port}`;
 const flags = ['--no-sandbox','--enable-unsafe-webgpu','--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--ignore-gpu-blocklist'];
+// A window needs a display; a shell over ssh names none.
+if (process.platform === 'linux') process.env.DISPLAY ||= ':0';
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE||'/usr/bin/chromium',headless:false,args:flags});
 const result = {date:new Date().toISOString(),browser:browser.version(),flags,viewport:{width:1280,height:720},backend:'cpu',protocol:completed?'hero frame with renderer queue completion':'default camera frame submission and owned CPU output',wasmSha256:createHash('sha256').update(await readFile('packages/render/render/telperion_render_bg.wasm')).digest('hex'),rows:[],gaps:[...(completed?['display compositor presentation is not measured']:['GPU completion is not exposed: frame timing measures submission only']),'phone hardware','native rendering delivery','peak CPU/GPU memory','attachment setup separate from placement']};
 try {

@@ -9,7 +9,9 @@
 //     --prime 0                              no priming run: with an emptied driver
 //                                            cache, this measures a first visit
 //
-// `:query` opens a tree by `/?species=`, as sites up to 0.5.0 did. The driver
+// `:query` opens a tree by `/?species=`, as sites up to 0.5.0 did. Build an old
+// site in a checkout with its own installed packages: linked `node_modules` lead
+// back to today's renderer, and both sites then measure the same code. The driver
 // keeps its compiled programs outside the browser's profile: on Linux NVIDIA's
 // cache is given a folder per site, on a Mac Metal keeps one for the test browser.
 // The stages, in ms from the page's start or the click:
@@ -47,17 +49,24 @@ function serve(root) {
 async function launch(site) {
   const args = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--disable-background-timer-throttling"];
   const env = { ...process.env };
-  if (process.platform === "linux") {
-    args.push("--enable-features=Vulkan", "--use-angle=vulkan", "--disable-vulkan-surface");
+  const linux = process.platform === "linux";
+  if (linux) {
+    env.DISPLAY ||= ":0";
+    args.push("--no-sandbox", "--enable-features=Vulkan", "--use-angle=vulkan", "--disable-vulkan-surface");
     const cache = join(os.tmpdir(), "telperion-open-times", site.name);
     mkdirSync(cache, { recursive: true });
     Object.assign(env, { __GL_SHADER_DISK_CACHE: "1", __GL_SHADER_DISK_CACHE_PATH: cache, __GL_SHADER_DISK_CACHE_SKIP_CLEANUP: "1" });
   }
-  return chromium.launch({ channel: "chromium", headless: true, args, env });
+  // On a Mac only the whole browser is given an adapter, on Linux with NVIDIA
+  // only the headless shell Playwright takes by default.
+  return chromium.launch({ channel: linux ? undefined : "chromium", headless: true, args, env });
 }
 
 // The tree's foliage is counted, nothing is in progress and the device has been idle for 800 ms.
+// A page that says it cannot draw never gets there: its own words end the wait.
 const settled = ({ since, before }) => {
+  const refused = document.querySelector(".gpu-help");
+  if (refused) throw Error(["h1", "pre"].map((part) => refused.querySelector(part)?.textContent).join(": ").replace(/\s+/g, " "));
   const { notes, frames } = window.__open;
   const note = notes.at(-1), last = frames.at(-1);
   if (!last || !note || note.busy || !/foliage/.test(note.note) || last.sub < since || note.note === before) return false;
