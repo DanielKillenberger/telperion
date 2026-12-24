@@ -2743,9 +2743,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". max ( 1 . )",
+    "site": ". max ( 1 . + opp )",
     "classification": "algorithm",
-    "reason": "A positive shoot retains one basal needle even when no complete needle interval fits."
+    "reason": "A positive shoot retains one basal needle, or pair of them, even when no complete needle interval fits."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",

@@ -618,8 +618,9 @@ fn build_conifer_frond(
     // A shoot shorter than a needle interval still has its basal blade.
     let spiral = whole_leaves((100.0 + (NEEDLES - 100.0) * d_c) * (whole / shoot_len));
     let pairs = whole_leaves(whole / 0.009) + 1.;
-    // A cut shoot carries that share of the whole one's needles.
-    let count = ((spiral + opp * (2. * pairs - spiral)) * share).max(1.);
+    // A cut shoot carries that share of the whole one's needles, and never
+    // less than its basal needle, or pair of them, at full size.
+    let count = ((spiral + opp * (2. * pairs - spiral)) * share).max(1. + opp);
     let grown = |i: usize| {
         let alone = (count - i as f64).clamp(0., 1.);
         let paired = (0.5 * count - (i / 2) as f64).clamp(0., 1.);

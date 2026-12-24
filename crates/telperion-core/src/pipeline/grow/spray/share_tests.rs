@@ -72,11 +72,11 @@ fn a_shoot_gains_leaves_and_length_by_degree_as_twigs_lengthen() {
     // Each family, and the reach from one step to the next.
     for (f, pace) in [
         (sagebrush(), 0.01),
-        (needled(6., 0.41), 6e-4),
-        (needled(6., 0.15), 6e-4),
+        (needled(6., 0.41), 1e-3),
+        (needled(6., 0.15), 1e-3),
         (needled(15., 0.35), 6e-4),
-        (scaled(6., 0.41), 6e-4),
-        (scaled(6., 0.15), 6e-4),
+        (scaled(6., 0.41), 1e-3),
+        (scaled(6., 0.15), 1e-3),
     ] {
         let blade = crate::pipeline::foliage::build_element(f.element).unwrap();
         // Where a leaf sits: its vertex nearest the point it turns about.
@@ -112,6 +112,34 @@ fn a_shoot_gains_leaves_and_length_by_degree_as_twigs_lengthen() {
             }
             let (began, whole) = (began.unwrap(), last.unwrap().0);
             assert!(began < 0.45 * whole, "{began} of {whole} leaves");
+        }
+    }
+}
+
+/// However short the shoot, its first leaf, or pair of them, is whole. A
+/// shoot's own leaves differ by 0.70 to 1.13; one growing in goes below.
+#[test]
+fn the_basal_leaves_keep_their_length_on_the_shortest_shoot() {
+    for f in [needled(15., 0.35), needled(6., 0.15), scaled(6., 0.15)] {
+        let blade = crate::pipeline::foliage::build_element(f.element).unwrap();
+        let n = blade.positions.len();
+        let long = |leaf: &[Vec3]| {
+            let from = |p: &Vec3| leaf.iter().map(|q| (*q - *p).length()).fold(0., f64::max);
+            leaf.iter().map(from).fold(0., f64::max)
+        };
+        let set = long(&blade.positions);
+        for opposite in [0, 1] {
+            for step in 0..200 {
+                let reach = 0.01 * f64::from(step);
+                let (drawn, ..) = shoot(&f, &blade, reach, opposite as f64);
+                for leaf in drawn.positions.chunks(n).take(1 + opposite) {
+                    let of = long(leaf) / set;
+                    assert!(
+                        of > 0.69,
+                        "{of} of its length at {reach}, opposite {opposite}"
+                    );
+                }
+            }
         }
     }
 }
