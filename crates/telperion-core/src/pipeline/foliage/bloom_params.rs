@@ -108,7 +108,7 @@ crate::catalogue::rows! {
         },
         /// Florets on one inflorescence. The fractional part is the last
         /// floret's size, so a walk across counts grows one in by degree.
-        pub florets: f64 = "florets" "florets" Bounds::closed(1.0, 64.0) => [Expand] {
+        pub florets: f64 = "florets" "florets" Bounds::at_least(1.0) => [Expand] {
             wire: 176,
             check: input(Site::Bloom, 0, "bloom florets"),
             applies: "no flowering",
@@ -172,6 +172,18 @@ crate::catalogue::rows! {
             wire: 455,
             check: input(Site::Bloom, 39, "bloom spread variation"),
             applies: "no flowering",
+            dial: FLOWERS,
+        },
+        /// How readily a side stalk of a flower cluster forks into smaller
+        /// stalks before it flowers: a bud of little vigour grows from its
+        /// stronger neighbour's stalk instead of from the axis, as in rowan,
+        /// elder and mango. The cluster keeps its number of flowers; those
+        /// on one stalk draw together.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub stalk_branching: f64 = "stalkBranching" "share" Bounds::closed(0.0, 1.0) => [Expand] {
+            wire: 465,
+            check: input(Site::Bloom, 40, "bloom stalk branching"),
+            applies: "no flowering, or `pedicel` or `spread` zero",
             dial: FLOWERS,
         },
         /// How much smaller the floret at the axis's tip is than the one at
@@ -359,6 +371,21 @@ impl BloomParams {
     pub fn phase(&self, at: f64) -> f64 {
         (at.fract() + self.display_phase + self.season_advance).rem_euclid(1.)
     }
+
+    /// Whether any stalk of a cluster may bear another.
+    pub fn forks(&self) -> bool {
+        self.stalk_branching > 0. && self.pedicel > 0. && self.spread > 0.
+    }
+
+    /// The axis's length as a renderer reads it. A cluster whose stalks fork
+    /// is thinned and swayed as one about its seat, as one on an axis is, so
+    /// without an axis it has one of a thousandth of a millimetre.
+    pub fn axis(&self) -> f64 {
+        match self.forks() {
+            true => self.rachis.max(1e-6),
+            false => self.rachis,
+        }
+    }
 }
 
 impl Default for BloomParams {
@@ -387,6 +414,7 @@ impl Default for BloomParams {
             pedicel_variation: 0.0,
             spread: 60.0,
             spread_variation: 0.0,
+            stalk_branching: 0.0,
             taper: 0.0,
             petals: 5.0,
             open: 70.0,

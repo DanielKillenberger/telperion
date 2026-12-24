@@ -50,13 +50,14 @@ function take(inputs: readonly number[], edge: number, repeats: boolean): { text
 /** Milliseconds a surface takes to turn from its plain colour to its maps. */
 const TURN = 250;
 /** Bakes what `bakings` need at `edge` texels a side and turns their surfaces
- * to it, all at once. `ready` settles when they are drawn whole, or refuses
- * by name where no worker could bake them. */
-export function dress(bakings: readonly Baking[], edge: number): { ready: Promise<void>; dispose(): void } {
+ * to it, all at once, when what they `also` need has come. `ready` settles
+ * when they are drawn whole, or refuses by name where no worker could bake
+ * them. */
+export function dress(bakings: readonly Baking[], edge: number, also: readonly Promise<void>[] = []): { ready: Promise<void>; dispose(): void } {
   let gone = false;
   const plain = bakings.flatMap(({ surface }) => surface.maps.map(map => map.value));
   const taken = bakings.map(({ inputs, repeats }) => take(inputs, edge, repeats));
-  const ready = Promise.all(taken.map(t => t.textures)).then(async all => {
+  const ready = Promise.all([Promise.all(taken.map(t => t.textures)), ...also]).then(async ([all]) => {
     if (gone || !all.length) return;
     all.forEach((textures, k) => textures.forEach((map, i) => { bakings[k].surface.maps[i].value = map; }));
     plain.splice(0).forEach(map => map.dispose());

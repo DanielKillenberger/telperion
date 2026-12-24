@@ -10,13 +10,13 @@ use crate::{
 };
 
 pub(crate) struct ForestSky {
-    frame: wgpu::RenderPipeline,
-    mirror: wgpu::RenderPipeline,
+    frame: crate::later::Later<wgpu::RenderPipeline>,
+    mirror: crate::later::Later<wgpu::RenderPipeline>,
 }
 
 impl ForestSky {
     pub(crate) fn new(gpu: &Gpu, scene_layout: &wgpu::BindGroupLayout, surface: Surface) -> Self {
-        let module = shaders::module(gpu, "forest sky", shaders::forest_sky());
+        let module = crate::later::Module::new(gpu, "forest sky", shaders::forest_sky);
         let groups = [Some(scene_layout)];
         let build = |samples: u32, label: &'static str| {
             let target = Surface {

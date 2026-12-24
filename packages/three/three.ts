@@ -12,18 +12,20 @@
  * poses (`./bend`), under `WebGLRenderer`. */
 import {
   BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh,
-  LinearFilter, LinearMipmapLinearFilter, Mesh, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking,
+  LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking, Vector3, Vector4,
   type Material, type MeshStandardMaterialParameters, type Object3D,
 } from "three";
 import {
   decodeNormals, deformPoint, LEAF_WORDS, leafTransform, leafWords,
   type Contact, type Family, type LeafMask, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
 } from "telperion";
+import type { Bark } from "./bark";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, woodColours, type Variation } from "./colour";
 import { bladed } from "./leaf";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
+import type { Stalk } from "./stalk";
 import { bare, dress, type Baking } from "./surface";
 
 type Rows = Family["material"];
@@ -177,7 +179,8 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     bakings.push({ surface: made, inputs, repeats });
     return made;
   };
-  const bark = output.surface && surface(output.maps.bark, true), veins = output.foliage && surface(output.maps.leaf, false);
+  const bark: Bark | undefined = output.surface && surface(output.maps.bark, true), veins = output.foliage && surface(output.maps.leaf, false);
+  if (bark && output.maps.marks) bark.marks = { rows: new Matrix4().fromArray(output.maps.marks) };
   const blade = veins && { ...veins, margin: output.maps.margin };
   const material = (parameters: MeshStandardMaterialParameters, maps: Parameters<typeof lightTree>[3]) => {
     const made = own(new MeshStandardMaterial(parameters));
@@ -187,10 +190,17 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
   const leaf = { side: DoubleSide, roughness: 1 - m.cuticleGloss }, mask = output.foliage?.mask;
   const cut = mask && { map: outline(mask, output.foliage!.positions.length / 3), alphaTest: 0.5 };
   if (cut) materials.push(cut.map);
+  const { stalks, development } = output.organ ?? {}, also: Promise<void>[] = [];
+  const stalk: Stalk | undefined = crownLight && stalks && !merged
+    ? { rows: new Vector4(...stalks.rows), load: stalks.load, colours: [new Vector3(...stalks.colours[0]), new Vector3(...stalks.colours[1])], staged: !!development } : undefined;
   const whole = merged ? material({ ...leaf, ...cut, vertexColors: true }, { bark, leaf: blade }) : undefined;
   if (output.surface) {
     const skin = whole ?? material({ vertexColors: true, roughness: m.barkRoughness }, { bark });
     output.surface.chunks.forEach((chunk, k) => parts.push(wood(chunk, k, skin, m)));
+    if (bark?.marks) also.push(import("./marks").then(({ MARKED }) => {
+      bark.marks!.shader = MARKED;
+      skin.needsUpdate = true;
+    }));
   }
   if (output.foliage) {
     const { positions, coords, indices, leaves, reference } = output.foliage;
@@ -206,10 +216,20 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     const { positions, indices, leaves, reference, coords } = output.organ;
     placed("flowers", coords, positions);
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "bloomFront"), variation);
-    parts.push(placements("flowers", positions, indices, leaves, reference, (!output.organ.development && whole) || material({ ...leaf }, {}), colours));
+    parts.push(placements("flowers", positions, indices, leaves, reference, (!development && whole) || material({ ...leaf }, { stalk }), colours));
     shaded(parts.at(-1)!, KIND.flower, leaves, output.organ.skyVisibility);
+    // A rachis bears no flower: it draws its own stalk, or nothing.
+    const flowers = parts.at(-1) as InstancedMesh, kinds = flowers.geometry.getAttribute("aShade").array;
+    for (let i = 0; i < flowers.count; i++) if (leaves[LEAF_WORDS * i + 2] >>> 31) {
+      kinds[4 * i + 1] = KIND.rachis;
+      if (!stalk) for (let k = 0; k < 12; k++) flowers.instanceMatrix.array[16 * i + k] = 0;
+    }
     parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(coords, 2));
-    if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
+    if (moving) {
+      ride(flowers, output.organ.limbIds, flowers.count, InstancedBufferAttribute);
+      const seats = seated(leaves, flowers.instanceMatrix.array);
+      if (seats) flowers.geometry.setAttribute("aSeat", new InstancedBufferAttribute(seats, 3));
+    }
   }
   if (moving) {
     if (output.surface) output.surface.chunks.forEach((chunk, k) => ride(parts[k], chunk.limbIds, chunk.positions.length / 3, BufferAttribute));
@@ -223,8 +243,19 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     shadowed(flowers, shadow());
     develop(flowers, output.organ, m, tsl);
   }
+  if (stalk) {
+    const flowers = parts.at(-1)!.material as MeshStandardMaterial;
+    also.push(import("./stalk").then(laid => {
+      stalk.laid = laid;
+      // What was compiled before the stalks came must not serve after.
+      const key = `${flowers.customProgramCacheKey()}:stalk`;
+      flowers.customProgramCacheKey = () => key;
+      if (tsl) laid.layStalks(flowers, tsl, stalk);
+      flowers.needsUpdate = true;
+    }));
+  }
   if (merged) for (const { geometry } of parts) alike(geometry, mask);
-  const dressed = dress(bakings, maps || 0);
+  const dressed = dress(bakings, maps || 0, also);
   materials.push(dressed);
   return new TelperionThreeTree(parts, materials, moving, dressed.ready);
 }
@@ -274,6 +305,19 @@ function ride(
   }
   mesh.geometry.setAttribute("aLimbId", new Attribute(limbIds, 1));
   mesh.frustumCulled = false;
+}
+
+/** Where each flower's inflorescence sits: at the first rachis from the flower
+ * on. All its flowers move about that one point, so their stalks stay joined.
+ * None where the flowers have no rachis. */
+function seated(leaves: Uint32Array, matrices: ArrayLike<number>): Float32Array | undefined {
+  const count = leaves.length / LEAF_WORDS, seats = new Float32Array(3 * count);
+  let seat = -1;
+  for (let i = count - 1; i >= 0; i--) {
+    if (leaves[LEAF_WORDS * i + 2] >>> 31) seat = i;
+    if (seat >= 0) for (let k = 0; k < 3; k++) seats[3 * i + k] = matrices[16 * seat + 12 + k];
+  }
+  return seat < 0 ? undefined : seats;
 }
 
 /** Gives every placement of `mesh` what the crown's light reads of it. */

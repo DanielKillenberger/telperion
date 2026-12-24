@@ -21,6 +21,7 @@ use telperion_core::mesh;
 use crate::{
     buffer::{self, Held, Region},
     device::Gpu,
+    later::Later,
     Camera,
 };
 
@@ -95,7 +96,7 @@ pub fn sizes(instances: usize, levels: usize, alignment: u64) -> Sizes {
 /// multiple crowns so adding trees compiles zero new pipelines.
 #[derive(Clone)]
 pub(crate) struct SelectPipelines {
-    pub(crate) pipelines: [wgpu::ComputePipeline; 3],
+    pub(crate) pipelines: [Later<wgpu::ComputePipeline>; 3],
     pub(crate) compute_layout: wgpu::BindGroupLayout,
     pub(crate) draw_layout: wgpu::BindGroupLayout,
 }
@@ -116,7 +117,7 @@ impl SelectPipelines {
 /// The compute pipeline, the buffers it fills, and the bind groups the foliage
 /// pass reads them back through.
 pub struct Select {
-    pipelines: [wgpu::ComputePipeline; 3],
+    pipelines: [Later<wgpu::ComputePipeline>; 3],
     compute_layout: wgpu::BindGroupLayout,
     draw_layout: wgpu::BindGroupLayout,
     uniforms: crate::buffer::Owned,
@@ -637,6 +638,12 @@ impl Select {
     }
 
     /// Records the three selection compute dispatches into an already-open pass.
+    /// The programs a crown's levels are chosen by.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn programs(&self) -> impl Iterator<Item = &dyn crate::later::Needed> {
+        self.pipelines.iter().map(|p| p as _)
+    }
+
     pub(crate) fn dispatch_into_pass(
         &self,
         gpu: &Gpu,
@@ -724,7 +731,7 @@ impl Select {
                 } else {
                     0.0
                 },
-                0.0,
+                self.prefix.overlap,
                 0.0,
             ],
         }

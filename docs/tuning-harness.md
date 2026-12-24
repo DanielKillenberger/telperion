@@ -43,7 +43,7 @@ is refused by name, and so is a field stated as null or in the wrong shape.
 |---|---|---|
 | `id` | the preset id `promote` writes: lowercase words joined by dashes, a letter first | the session's name |
 | `names` | `{"common", "scientific"}`, what a new id registers under; no quotes, backslashes or line breaks | `promote` of a new id is refused |
-| `base` | preset id to weight; the session starts at their weighted centroid | the baseline preset |
+| `base` | preset id to weight; the session starts at their weighted centroid | the baseline preset, or the file of `--family` |
 | `seeds` | the seeds every iteration is grown at | `[1, 2, 3]` |
 | `age` | the age every iteration is measured at | the base's own |
 | `ages` | the ages the `ages` view draws | a quarter, a half and the whole age |
@@ -55,7 +55,12 @@ is refused by name, and so is a field stated as null or in the wrong shape.
 
 1. `tune init <session> --brief FILE` measures and draws the base as
    iteration 0. An unknown preset, metric or row is refused and nothing is
-   created.
+   created. `tune init <session> --family FILE` starts from a family file
+   instead, such as an iteration's `family.json`, with every row it holds.
+   `--brief` may go beside it for all but `base`: the seeds are the brief's,
+   never the file's, and the age is the file's unless the brief states one.
+   A file that states not every row is refused as `bad-family`, the rows
+   named. `promote` still asks for the source of its physiology.
 2. `tune dials [--group G] [--session S]` lists every row a stage reads: its
    kind, unit, bounds, meaning, when it is dormant, its value at the
    session's HEAD (the baseline preset's without a session) and its span

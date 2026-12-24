@@ -9,6 +9,7 @@
 //! after it, over the toned samples.
 use crate::{
     device::Gpu,
+    later::{Later, Module},
     pass::{self, Surface, Target},
     scene::DEPTH_FORMAT,
     shaders,
@@ -64,14 +65,14 @@ pub(crate) struct Hdr {
     layout: wgpu::BindGroupLayout,
     composite_layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
-    extract: wgpu::RenderPipeline,
-    down: wgpu::RenderPipeline,
-    up: wgpu::RenderPipeline,
+    extract: Later<wgpu::RenderPipeline>,
+    down: Later<wgpu::RenderPipeline>,
+    up: Later<wgpu::RenderPipeline>,
     /// The frame's last pass, into the caller's colour and depth. At more than
     /// one sample it tones and copies depth a sample at a time from the scene's
     /// own samples, so an edge is the mean of what it shows, toned, and any
     /// overlay or caller draw after it meets at each sample what stands there.
-    composite: wgpu::RenderPipeline,
+    composite: Later<wgpu::RenderPipeline>,
     /// What that pass reads through at more than one sample.
     layered: Option<wgpu::BindGroupLayout>,
     veil: std::sync::OnceLock<veil::Veil>,
@@ -82,7 +83,7 @@ pub(crate) struct Hdr {
 
 impl Hdr {
     pub(crate) fn new(gpu: &Gpu, output: Surface) -> Self {
-        let module = shaders::module(gpu, "hdr post", shaders::hdr_post());
+        let module = Module::new(gpu, "hdr post", shaders::hdr_post);
         let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::FRAGMENT,
@@ -162,7 +163,7 @@ impl Hdr {
                 })
         });
         let make = |group: &wgpu::BindGroupLayout,
-                    fragment: &str,
+                    fragment: &'static str,
                     target: Surface,
                     write_depth: bool,
                     label: &'static str| {
@@ -173,48 +174,54 @@ impl Hdr {
                         bind_group_layouts: &[Some(group)],
                         immediate_size: 0,
                     });
-            gpu.device
-                .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&pipeline_layout),
-                    vertex: wgpu::VertexState {
-                        module: &module,
-                        entry_point: Some("vertex"),
-                        compilation_options: Default::default(),
-                        buffers: &[],
-                    },
-                    fragment: Some(wgpu::FragmentState {
-                        module: &module,
-                        entry_point: Some(fragment),
-                        compilation_options: Default::default(),
-                        targets: &[Some(wgpu::ColorTargetState {
-                            format: target.format,
-                            blend: (fragment == "upsample").then_some(wgpu::BlendState {
-                                color: wgpu::BlendComponent {
-                                    src_factor: wgpu::BlendFactor::One,
-                                    dst_factor: wgpu::BlendFactor::One,
-                                    operation: wgpu::BlendOperation::Add,
-                                },
-                                alpha: wgpu::BlendComponent::REPLACE,
-                            }),
-                            write_mask: wgpu::ColorWrites::ALL,
-                        })],
-                    }),
-                    primitive: Default::default(),
-                    depth_stencil: write_depth.then_some(wgpu::DepthStencilState {
-                        format: DEPTH_FORMAT,
-                        depth_write_enabled: Some(true),
-                        depth_compare: Some(wgpu::CompareFunction::Always),
-                        stencil: Default::default(),
-                        bias: Default::default(),
-                    }),
-                    multisample: wgpu::MultisampleState {
-                        count: target.samples,
-                        ..Default::default()
-                    },
-                    multiview_mask: None,
-                    cache: None,
-                })
+            let module = module.clone();
+            Later::render(
+                gpu,
+                label,
+                Box::new(move |told| {
+                    told(&wgpu::RenderPipelineDescriptor {
+                        label: Some(label),
+                        layout: Some(&pipeline_layout),
+                        vertex: wgpu::VertexState {
+                            module: &module,
+                            entry_point: Some("vertex"),
+                            compilation_options: Default::default(),
+                            buffers: &[],
+                        },
+                        fragment: Some(wgpu::FragmentState {
+                            module: &module,
+                            entry_point: Some(fragment),
+                            compilation_options: Default::default(),
+                            targets: &[Some(wgpu::ColorTargetState {
+                                format: target.format,
+                                blend: (fragment == "upsample").then_some(wgpu::BlendState {
+                                    color: wgpu::BlendComponent {
+                                        src_factor: wgpu::BlendFactor::One,
+                                        dst_factor: wgpu::BlendFactor::One,
+                                        operation: wgpu::BlendOperation::Add,
+                                    },
+                                    alpha: wgpu::BlendComponent::REPLACE,
+                                }),
+                                write_mask: wgpu::ColorWrites::ALL,
+                            })],
+                        }),
+                        primitive: Default::default(),
+                        depth_stencil: write_depth.then_some(wgpu::DepthStencilState {
+                            format: DEPTH_FORMAT,
+                            depth_write_enabled: Some(true),
+                            depth_compare: Some(wgpu::CompareFunction::Always),
+                            stencil: Default::default(),
+                            bias: Default::default(),
+                        }),
+                        multisample: wgpu::MultisampleState {
+                            count: target.samples,
+                            ..Default::default()
+                        },
+                        multiview_mask: None,
+                        cache: None,
+                    })
+                }),
+            )
         };
         let glow = Surface {
             format: FORMAT,
@@ -252,6 +259,11 @@ impl Hdr {
             depth_generation: 0,
             resolved_for_glow: std::sync::atomic::AtomicBool::new(false),
         }
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn programs(&self) -> [&dyn crate::later::Needed; 4] {
+        [&self.extract, &self.down, &self.up, &self.composite]
     }
 
     /// What a caller makes its targets for.

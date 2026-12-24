@@ -362,6 +362,7 @@ fn hash_foliage(f: &Foliage) -> u64 {
         source_prefix,
         sky_visibility,
         development,
+        overlap,
     } = instances;
     let mut h = Hasher::new();
     h.usize(development.len());
@@ -373,6 +374,7 @@ fn hash_foliage(f: &Foliage) -> u64 {
     h.vec3(*extent);
     h.usize(*thinned);
     h.f32(*source_prefix);
+    h.f32(*overlap);
     h.usize(leaves.len());
     for leaf in leaves {
         for &w in leaf {
@@ -428,12 +430,14 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 /// `a-leaf-is-drawn-at-the-length-its-species-gives-it` (both leaves of a
 /// two-leaf shoot at full size, needles centred on their set length); every
 /// `curve` and `wood`, and the other five rows, are untouched.
+/// The same seven `foliage` hashes hold `distant-crowns-keep-their-cover` too,
+/// whose simpler shapes are wider and whose crowding is counted on these leaves.
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
         0x22963e24fa5cb7dd,
         0x189175373285fb8b,
-        0x4a7675ab265359e8,
+        0x1b6128db2c783eb2,
         0x0000000000000000,
         0x893b510977820177,
     ),
@@ -441,39 +445,39 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "oregon-white-oak",
         0x1f6986864d17ddf5,
         0xc589bda4b5886506,
-        0xd93bc74dd89d56c2,
+        0x39b9d53879b33aef,
         0x0000000000000000,
-        0xb17797d1aeea1e1e,
+        0x06f9e1402394e6d1,
     ),
     (
         "norway-spruce",
         0x0220dde21284f567,
         0x46730214082db5ff,
-        0x38c230f12cb225db,
+        0xe6fe0d2ca5cafd3d,
         0x0000000000000000,
-        0x7026b17067bbea77,
+        0x6c6e29166cea04da,
     ),
     (
         "scots-pine",
         0xf7b4df2a3bee9cd2,
         0x129c626876952bbb,
-        0xcd8679cb65f331f1,
+        0x07212b45619be0de,
         0x0000000000000000,
-        0x5df2a07e49b5a4c1,
+        0xdf2ea6d7efc22fe3,
     ),
     (
         "japanese-maple",
         0x1d503ff4908a5668,
         0xa14337a360630d80,
-        0x2864ded8e6033fdb,
+        0xcb780c65c8468c71,
         0x0000000000000000,
-        0xc3afbbc81be6fb03,
+        0xa352305ae058b005,
     ),
     (
         "european-beech",
         0x87dab934d810d482,
         0xfaf60b72dce0bce3,
-        0x19170f7add602568,
+        0xaa1cb4461df83dbe,
         0x0000000000000000,
         0xc1222ef451766370,
     ),
@@ -481,7 +485,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "silver-birch",
         0x6b96981fe61ccec1,
         0x60503174e8178bfc,
-        0x82a00595911c4f82,
+        0x91fd2547e9aa8c59,
         0x0000000000000000,
         0x3d122cde89cf1af0,
     ),
@@ -489,7 +493,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "weeping-willow",
         0x1a164c7ad279e4b6,
         0x5187d453c43dfac1,
-        0x875a9009bca83a79,
+        0x374b10888951d96d,
         0x0000000000000000,
         0x65ec25de6635b797,
     ),
@@ -498,7 +502,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "date-palm",
         0x07abbfbfc5008531,
         0xe5120ec0be9a07ec,
-        0x5b1d536ac880e182,
+        0x1257eacecf1f225d,
         0x0000000000000000,
         0x584f8c3f7baed8de,
     ),
@@ -510,24 +514,24 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "yoshino-cherry",
         0x86ca2c2ac7213cd0,
         0x0da080dadea6e234,
-        0x912595d34303d549,
-        0x3d76c62ea781196e,
+        0x99e6a6af6228ff73,
+        0x777bf82d84f8588c,
         0x164ca04471e24b0d,
     ),
     (
         "telperion",
         0x6007f10b307e8258,
         0xca185c4ad2a920a8,
-        0xac9361338d0a36f8,
-        0x35cf3e266e8d73fc,
-        0xed3cd4728c014826,
+        0xa603f0dc8a21bbab,
+        0xffe948917d3a4ddd,
+        0x50cac46e447653fa,
     ),
     (
         "laurelin",
         0xbfda68e9c46e0d77,
         0xa452f594bc8ae3f6,
-        0xcd58524a4e1b24ee,
-        0xbebdece47cd70317,
+        0xfb8dc8b51089de23,
+        0xa78df8d692e1e155,
         0x707422658215f047,
     ),
 ];

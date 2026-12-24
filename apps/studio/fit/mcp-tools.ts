@@ -46,8 +46,6 @@ export interface Host {
   human: boolean;
   /** Opens Studio's Add to library form, filled from the draft. */
   openPublish(): void;
-  /** The library address of the tree this one started from, or nothing. */
-  link(): string;
   send(fields: Fields): Promise<{ id: string; url: string }>;
   /** Whether a publication, from the dialog or a tool, is being posted. */
   busy(): boolean;
@@ -251,7 +249,7 @@ function scene(host: Host, args: Record<string, unknown>) {
 }
 
 /** The entry this draft makes, as the Add to library form fills it. */
-const entry = (host: Host, draft: Draft) => fields(draft, citationsOf(host), origin(host.tools.params(), null, host.link()));
+const entry = (host: Host, draft: Draft) => fields(draft, citationsOf(host), origin(host.tools.params(), null));
 
 const NAMES = ["common_name", "scientific_name", "tags", "author", "licence"];
 

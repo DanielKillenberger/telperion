@@ -100,3 +100,38 @@ Baking takes 1.9 s for bark and 0.1 s for leaves at 512 texels, in a worker (Nod
 - A consumer's own Vite build of `telperion/three` from `dist/` starts the worker and reaches `tree.ready` in 1.9 s; the call to `buildThreeTree` itself takes 16 ms.
 - The live check ran in the headless hardware runner, because the MergeFoundry browser has no hardware graphics.
 - At 0291a9233, on this machine: the render, materials, wasm, export and ffi crates without the four binaries below, one test at a time, 668 of 668. The gate itself stays red: `lobe_shade`, `petal_white`, `prefix_lod` and `thinning` fail on this card as they do on master, and `tests/gifts.test.ts` "refuses a concurrent design based on a stale revision" failed once under load and passed three times alone. This branch touches neither. The core crate's suites ran green in CI at b3dfb3137, and that crate has not changed since.
+
+## C: bark marks and flower stalks
+
+`c-bark.jpg` (birch, cherry, and a Scots pine given shedding rows, which no preset has) and `c-flowers.jpg` (cherry close, cherry, Laurelin): the Studio left, three.js right, from the same place under the same light, with the Studio's own tone curve.
+
+- The pores, curled strips and shed patches stand where the Studio has them, mark for mark, on every bark compared.
+- A flower's stalk, its cup and the rachis a cluster hangs from have the Studio's place, thickness and colour.
+- Laurelin and Telperion glow in the Studio and stand in ordinary light here. Their inner wood is darker for it, most on Telperion. This is the largest difference left on these two trees.
+- A merged tree's flowers have no stalks, and a stalk casts no shadow.
+
+### Cost
+
+Median of 15 frames at 1200 by 1200 on an RTX 3080, ms a frame for whole / leaves / backlit / bark:
+
+| Tree | WebGL after B | WebGL now | WebGPU after B | WebGPU now |
+|---|---|---|---|---|
+| Birch | 3.7 / 3.9 / 5.1 / 1.8 | 3.8 / 4.4 / 3.5 / 1.9 | 24.3 / 5.8 / 3.8 / 3.8 | 7.1 / 6.2 / 5.9 / 4.1 |
+| Cherry | 18.6 / 15.8 / 16.6 / 10.9 | 21.3 / 18.0 / 19.3 / 11.9 | 31.0 / 27.7 / 29.0 / 22.6 | 33.8 / 31.5 / 32.1 / 24.8 |
+
+The cherry in full bloom, with the stalks and without them in turn, two runs each under WebGL: 20.2 and 20.7 against 18.5 and 18.5 whole, 18.4 and 18.8 against 16.3 and 16.7 close. The stalks of 131,335 flowers cost about 2 ms, in the vertex stage. The marks cost nothing that shows above the spread between runs.
+
+Laurelin draws in 8.4 ms whole and Telperion in 6.8 ms under WebGL, 14.0 and 9.7 ms under WebGPU. No phone was measured.
+
+Downloads, each fetched only for a tree that needs it: `three-marks.js` 31.5 KB, 9.9 KB compressed; `three-stalk.js` 10.1 KB, 3.9 KB compressed.
+
+### Checks
+
+- The Studio's own stills after its stalk shader moved into the shared source: 24 stills of seven trees, no pixel differs.
+- Oak, pine and spruce, whose bark has no marks, against B: at most 0.00001 of the range.
+- The live check ran in the headless hardware runner, because the MergeFoundry browser has no hardware graphics.
+- Drawn before its maps and shaders have come and pictured after, against a tree first drawn once it is ready (cherry, birch, Laurelin): no pixel differs under WebGL or WebGPU.
+
+### After taking in master (24 Dec 2026)
+
+The five trees' 40 stills under WebGL and WebGPU are unchanged, pixel for pixel, from before #342 to #349 came in. On Laurelin and Telperion only the petals moved, by at most 0.11 % of the range on average: that is #342's rule, a petal returns its own colour. Their stalks keep a leaf's green light, as in the Studio, and did not move.
