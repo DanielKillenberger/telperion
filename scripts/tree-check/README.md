@@ -71,6 +71,8 @@ Measured on 23 Dec 2026 (`.flow/evidence/the-tree-check-knows-an-engine-gap-and-
 | Second judge, if asked | 7 s | 9,000, or 13,000 with photographs | 0.02 M |
 | One repair, photographs of the same stage included | 17 min | 250,000 | 6.8 M |
 
+A repair in which code searches the rows and a model only picks (`docs/tuning-search.md`), measured on 24 Dec 2026 with two species in one session: 2.1 minutes, 59,000 new tokens and 0.6 M cached per species, with the photographs already found. For 190 species that is about 7 hours and 11 M new tokens, an estimate from two. It mended bark colour, leaf hang and a fork, and left other faults; nobody has judged its trees yet, so the table below keeps the repair by hand.
+
 | 190 species, estimated | Time | New tokens |
 |---|---|---|
 | Checked once, every tree seen by both judges | about 1.5 h | 9 M |
