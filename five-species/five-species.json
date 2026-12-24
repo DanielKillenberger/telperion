@@ -142,7 +142,18 @@
      "title": "Cairns Botanic Gardens SF19",
      "source": "https://commons.wikimedia.org/wiki/File:Cairns_Botanic_Gardens_SF19.jpg",
      "changes": "resized",
-     "note": "2024. Age unknown, trunk about 1.06 m, over 16 m tall."
+     "note": "2024. Age unknown, trunk about 1.06 m, over 16 m tall.",
+     "age_view": 140
+    },
+    {
+     "file": "teak/photograph-60-years.jpg",
+     "author": "Forest & Kim Starr",
+     "licence": "CC BY 3.0",
+     "title": "Starr 030807-0063 Tectona grandis",
+     "source": "https://commons.wikimedia.org/wiki/File:Starr_030807-0063_Tectona_grandis.jpg",
+     "changes": "none",
+     "note": "Keanae, Maui, 2003. Age unknown, trunk about 42 cm. A row of trees.",
+     "age_view": 60
     }
    ],
    "pictures": [
@@ -155,14 +166,38 @@
     },
     {
      "file": "teak/last.jpg",
-     "version": "last",
+     "version": "judged by the owner, 24 December 15:35",
      "age_years": 140,
      "seed": 1,
-     "height_m": 23.5
+     "height_m": 23.5,
+     "note": "Still the recommended version."
+    },
+    {
+     "file": "teak/tried.jpg",
+     "version": "tried, not recommended",
+     "age_years": 140,
+     "seed": 1,
+     "height_m": 22.3
+    },
+    {
+     "file": "teak/last-60-years.jpg",
+     "version": "the version judged at 15:35",
+     "age_years": 60,
+     "seed": 1,
+     "height_m": 10.6,
+     "note": "Not shown to the owner before."
+    },
+    {
+     "file": "teak/tried-60-years.jpg",
+     "version": "tried, not recommended",
+     "age_years": 60,
+     "seed": 1,
+     "height_m": 10.2
     }
    ],
-   "text": "The hanging threads are gone. The twigs are fewer and stouter, the limbs are crooked, and sky shows between groups of leaves. Still missing: the two steep leaders. Steep outer limbs still carry leaf all along, and the trunk bends more than the real one.",
-   "beats_photograph_and_preferred": "Beats the version judged on 24 December, 15:07; does not reach the photograph."
+   "text": "No new version is recommended. The tried one has fewer, thicker, crooked limbs that fork, but they leave the trunk in one bundle and the middle of the old crown is open. Missing in both: a trunk that parts into two equal leaders, with a few side limbs at uneven heights.",
+   "beats_photograph_and_preferred": "The tried version forks better and has the worse crown; neither reaches the photograph.",
+   "owner": "Not yet (doesn't fork it's branches and has too many to regular branches directly off the trunk)"
   },
   {
    "name": "Norway spruce",
@@ -198,10 +233,17 @@
     },
     {
      "file": "norway-spruce/last-30-years.jpg",
-     "version": "last",
+     "version": "judged by the owner, 24 December 15:35",
      "age_years": 30,
      "seed": 3,
      "height_m": 10.4
+    },
+    {
+     "file": "norway-spruce/now-30-years.jpg",
+     "version": "now",
+     "age_years": 30,
+     "seed": 3,
+     "height_m": 12.1
     },
     {
      "file": "norway-spruce/shipped-60-years.jpg",
@@ -212,10 +254,17 @@
     },
     {
      "file": "norway-spruce/last-60-years.jpg",
-     "version": "last",
+     "version": "judged by the owner, 24 December 15:35",
      "age_years": 60,
      "seed": 1,
      "height_m": 23.9
+    },
+    {
+     "file": "norway-spruce/now-60-years.jpg",
+     "version": "now",
+     "age_years": 60,
+     "seed": 1,
+     "height_m": 25.4
     },
     {
      "file": "norway-spruce/shipped-limb-60-years.jpg",
@@ -227,16 +276,25 @@
     },
     {
      "file": "norway-spruce/last-limb-60-years.jpg",
-     "version": "last",
+     "version": "judged by the owner, 24 December 15:35",
      "age_years": 60,
      "seed": 1,
      "height_m": 23.9,
      "note": "The edge of the same tree, close."
+    },
+    {
+     "file": "norway-spruce/now-limb-60-years.jpg",
+     "version": "now",
+     "age_years": 60,
+     "seed": 1,
+     "height_m": 25.4,
+     "note": "The edge of the same tree, close."
     }
    ],
-   "text": "This version starts again from the shipped tree. It is about a tenth taller at 30 and at 60 years, its side shoots hang from the limbs, and the limbs sink before they lift. Still missing: the outermost end of each limb hangs over where the real one points up. On the tall tree the tiers can still be counted.",
-   "beats_photograph_and_preferred": "Beats the shipped tree in size and drooping; does not reach the photograph.",
-   "framing": "Both versions of an age share the camera, set so that the last version fills the picture as the tree in photograph 1 does."
+   "text": "The tiers can no longer be counted, and limbs differ in length and slope. The drooping shows at the whole tree: limbs fall from the stem and side shoots hang from them. Still missing: a limb ends in a broad tuft where the real one ends in a slim point, and its end does not turn up again. The young tree is shaggier than before.",
+   "beats_photograph_and_preferred": "Beats the version judged on 24 December, 15:35, in tiers and drooping; does not reach the photograph.",
+   "framing": "Each version of an age is framed on its own height by the same rule, 1.66 heights away, same angle and light. The new trees are taller (25.4 against 23.9 m, 12.1 against 10.4 m) and so drawn a little smaller.",
+   "owner": "Not yet (big one is too regular and drooping isn't there and it needs to be thinner towards the end of the branch like tips.)"
   }
  ]
 }
