@@ -1,0 +1,113 @@
+/* A tree's own leaves and flowers in cells of a few metres, for a tree close
+ * by: each cell is drawn at the level of the leaf's mesh its distance asks
+ * for, and not at all outside the view. */
+import { Box3, BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedMesh, Sphere, Vector3, type Matrix4 } from "three";
+import type { ElementLevel, TreeOutput } from "telperion";
+
+/** A cell's longest side in metres. */
+const WIDE = 4;
+
+/** One level of the mesh of a leaf or a flower: what the largest in the tree
+ * strays on it, in metres, and its geometry without any placement. */
+interface Level { error: number; geometry: BufferGeometry }
+
+/** The leaves, or the flowers, of one stretch of a crown. */
+export class Cell {
+  /** The meshes at each level, one a tree that draws the cell this frame. A
+   * mesh keeps its cell and level: WebGPU binds an instance buffer for good. */
+  private readonly meshes: InstancedMesh[][];
+  private readonly used: number[];
+  private readonly geometries: BufferGeometry[] = [];
+  private readonly instanced: [string, InstancedBufferAttribute][];
+  private readonly matrices: InstancedBufferAttribute;
+  private readonly colours: InstancedBufferAttribute | null;
+  readonly ball: Sphere;
+
+  constructor(private readonly part: InstancedMesh, private readonly levels: readonly Level[], placements: readonly number[]) {
+    const kept = ({ array, itemSize, normalized }: BufferAttribute) => {
+      const own = new (array.constructor as new (n: number) => Float32Array)(placements.length * itemSize);
+      placements.forEach((from, to) => own.set(array.subarray(from * itemSize, (from + 1) * itemSize) as Float32Array, to * itemSize));
+      return new InstancedBufferAttribute(own, itemSize, normalized);
+    };
+    this.matrices = kept(part.instanceMatrix);
+    this.colours = part.instanceColor && kept(part.instanceColor);
+    this.instanced = Object.entries(part.geometry.attributes)
+      .filter(([, a]) => a instanceof InstancedBufferAttribute).map(([name, a]) => [name, kept(a as BufferAttribute)]);
+    this.meshes = levels.map(() => []);
+    this.used = levels.map(() => 0);
+    const mesh = this.made(levels.length - 1);
+    mesh.computeBoundingSphere();
+    this.ball = mesh.boundingSphere!.clone();
+  }
+
+  private made(level: number): InstancedMesh {
+    let geometry = this.geometries[level];
+    if (!geometry) {
+      const { attributes, index } = this.levels[level].geometry;
+      geometry = this.geometries[level] = new BufferGeometry().setIndex(index);
+      for (const [name, a] of [...Object.entries(attributes), ...this.instanced]) geometry.setAttribute(name, a);
+    }
+    const mesh = new InstancedMesh(geometry, this.part.material, 0);
+    mesh.instanceMatrix = this.matrices;
+    mesh.instanceColor = this.colours;
+    mesh.count = this.matrices.count;
+    mesh.frustumCulled = mesh.matrixAutoUpdate = false;
+    mesh.customDepthMaterial = this.part.customDepthMaterial;
+    mesh.customDistanceMaterial = this.part.customDistanceMaterial;
+    mesh.onBeforeRender = this.part.onBeforeRender;
+    this.meshes[level].push(mesh);
+    return mesh;
+  }
+
+  /** The cell's mesh for one more tree whose leaves may stray `error` metres. */
+  drawn(error: number, matrix: Matrix4): InstancedMesh {
+    const fits = this.levels.findIndex(l => l.error <= error), level = fits < 0 ? this.levels.length - 1 : fits;
+    const mesh = this.meshes[level][this.used[level]++] ?? this.made(level);
+    mesh.matrix.copy(matrix);
+    mesh.matrixWorldNeedsUpdate = mesh.visible = true;
+    return mesh;
+  }
+
+  /** Between two frames: nobody draws the cell. */
+  clear(): void {
+    this.meshes.forEach((meshes, level) => {
+      for (const mesh of meshes) mesh.visible = false;
+      this.used[level] = 0;
+    });
+  }
+
+  dispose(): void {
+    for (const mesh of this.meshes.flat()) { mesh.removeFromParent(); mesh.dispose(); }
+    for (const geometry of this.geometries) geometry?.dispose();
+  }
+}
+
+/** The leaves or the flowers `part` draws, in cells. The levels of its
+ * mesh stand coarsest first. */
+export function cellsOf(part: InstancedMesh, { indices, levels = [{ indices, error: 0 }] }: Pick<NonNullable<TreeOutput["foliage"]>, "indices" | "levels">): Cell[] {
+  const at = new Vector3(), all = part.instanceMatrix.array, count = part.instanceMatrix.count;
+  let largest = 0;
+  for (let i = 0; i < count; i++) largest = Math.max(largest, at.fromArray(all, 16 * i).length());
+  const ladder = levels.map(level => bare(part.geometry, level, largest)), cells: Cell[] = [];
+  const open = [Array.from({ length: count }, (_, i) => i)], box = new Box3(), size = new Vector3();
+  while (open.length) {
+    const group = open.pop()!;
+    if (!group.length) continue;
+    box.makeEmpty();
+    for (const i of group) box.expandByPoint(at.fromArray(all, 16 * i + 12));
+    const sides = box.getSize(size).toArray(), side = sides.indexOf(Math.max(...sides));
+    if (sides[side] <= WIDE) { cells.push(new Cell(part, ladder, group)); continue; }
+    const middle = (box.min.getComponent(side) + box.max.getComponent(side)) / 2, low = (i: number) => all[16 * i + 12 + side] <= middle;
+    open.push(group.filter(low), group.filter(i => !low(i)));
+  }
+  return cells;
+}
+
+/** `whole` with the triangles of one level, and the normals they give. */
+function bare(whole: BufferGeometry, { indices, error }: ElementLevel, largest: number): Level {
+  const geometry = new BufferGeometry();
+  for (const [name, a] of Object.entries(whole.attributes)) if (name !== "normal" && !(a instanceof InstancedBufferAttribute)) geometry.setAttribute(name, a);
+  geometry.setIndex(new BufferAttribute(indices, 1));
+  geometry.computeVertexNormals();
+  return { error: error * largest, geometry };
+}

@@ -27,8 +27,10 @@ export interface Outputs {
   motion?: boolean;
   /** The whole tree as plain meshes from coarse to fine, for a game that
    * draws many: groups of leaves and twigs down to 0.2 m, or down to
-   * `finest` metres. Coarser steps alone are quicker made and smaller. */
-  steps?: boolean | { finest: number };
+   * `finest` metres. Coarser steps alone are quicker made and smaller. With
+   * `wood`, steps of the wood alone follow down to that size, their foliage
+   * empty: for a tree so near that its leaves are drawn one by one. */
+  steps?: boolean | { finest: number; wood?: number };
 }
 export type { Bounds } from "../field/types";
 export interface Timings { growthMs: number; surfaceMs: number; planMs: number; foliageMs: number; fieldMs: number; stepsMs: number; coreMs: number; transferMs: number; buildMs: number }

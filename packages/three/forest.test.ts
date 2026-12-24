@@ -1,0 +1,110 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { InstancedMesh, Matrix4, PerspectiveCamera } from "three";
+import { TreeEngine, presetById } from "telperion";
+import { ThreeForest, type ForestModel, type ForestOptions } from "telperion/forest";
+
+/* What the forest chooses to draw. Its speed and look are measured on its
+ * example page (apps/three-forest). */
+let engine: TreeEngine, models: ForestModel[];
+beforeAll(async () => {
+  engine = await TreeEngine.create();
+  models = ([["norway-spruce", 12], ["yoshino-cherry", 10]] as const).map(([id, age]) => {
+    const family = structuredClone(presetById(id)!);
+    family.age = age;
+    return { family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.2, wood: 0.025 } }) };
+  });
+});
+afterAll(() => engine.dispose());
+
+const HEIGHT = 1440, FOV = 50, METRE = HEIGHT / 2 / Math.tan(FOV * Math.PI / 360);
+/** A camera at the origin, looking down -z. */
+const camera = new PerspectiveCamera(FOV, 16 / 9, 0.1, 5000);
+const at = (x: number, z: number, scale = 1) => new Matrix4().makeScale(scale, scale, scale).setPosition(x, -1.7, z);
+const made = (options?: ForestOptions) => new ThreeForest(models, { maps: false, ...options });
+/** What the forest shows now: each mesh with its placements, on one layer. */
+const shown = (forest: ThreeForest, layer = 0) => (forest.children as InstancedMesh[]).filter(m => m.visible && m.count && m.layers.mask === 1 << layer);
+const placed = (forest: ThreeForest, layer = 0) => shown(forest, layer).reduce((n, m) => n + m.count, 0);
+/** Whether a mesh is one tree's cell, which stands where the tree does. */
+const isCell = (m: InstancedMesh) => !m.matrixAutoUpdate;
+
+describe("a forest", () => {
+  it("draws a far tree with one step and a near one leaf by leaf", () => {
+    const forest = made();
+    forest.plant(0, at(0, -300));
+    forest.update(camera, HEIGHT);
+    expect(shown(forest).map(m => m.count)).toEqual([1, 1]);
+    const near = forest.plant(0, at(0, -8));
+    forest.update(camera, HEIGHT);
+    const cells = shown(forest).filter(isCell);
+    expect(cells.length).toBeGreaterThan(0);
+    for (const cell of cells) expect(cell.matrix.equals(near.matrix)).toBe(true);
+    forest.fell(near);
+    forest.update(camera, HEIGHT);
+    expect(shown(forest).some(isCell)).toBe(false);
+    forest.dispose();
+    expect(forest.children).toHaveLength(0);
+  });
+
+  it("holds a group to the pixels it may be wide", () => {
+    const forest = made(), steps = models[0].output.steps!.levels;
+    const crowns = new Map(steps.map(s => [s.foliage.indices.length, s.error]));
+    const box = models[0].output.surface!.bounds!, reach = Math.hypot(box.max[0], box.max[2]) + 1;
+    for (const away of [40, 60, 90, 150, 400]) {
+      const tree = forest.plant(0, at(0, -away, 1.5));
+      forest.update(camera, HEIGHT);
+      const error = Math.max(...shown(forest).map(m => crowns.get(m.geometry.index!.count) ?? 0));
+      if (error) expect(1.5 * error * METRE / (away + 1.5 * reach)).toBeLessThanOrEqual(6);
+      else expect(away).toBeLessThan(80);
+      forest.fell(tree);
+    }
+    forest.dispose();
+  });
+
+  it("draws nothing behind the camera, but its shadow where it may fall in view", () => {
+    const forest = made({ shadowLayer: 3 });
+    forest.plant(1, at(0, 200));
+    forest.update(camera, HEIGHT);
+    expect([placed(forest), placed(forest, 3)]).toEqual([0, 0]);
+    forest.plant(1, at(0, 12));
+    forest.update(camera, HEIGHT);
+    expect([placed(forest), placed(forest, 3)]).toEqual([0, 2]);
+    forest.plant(1, at(0, -200));
+    forest.update(camera, HEIGHT);
+    expect([placed(forest), placed(forest, 3)]).toEqual([2, 4]);
+    expect(shown(forest).every(m => !m.castShadow) && shown(forest, 3).every(m => m.castShadow)).toBe(true);
+    forest.dispose();
+  });
+
+  it("keeps every other tree where it was when one goes or moves", () => {
+    const forest = made(), trees = Array.from({ length: 100 }, (_, i) => forest.plant(i % 2, at(3 * (i - 50), -500)));
+    forest.update(camera, HEIGHT);
+    const meshes = new Set(shown(forest));
+    expect(placed(forest)).toBe(200);
+    forest.move(trees[7], at(0, -520));
+    for (const i of [0, 40, 99]) forest.fell(trees[i]);
+    forest.update(camera, HEIGHT);
+    expect(shown(forest).every(m => meshes.has(m))).toBe(true);
+    const spots = shown(forest).flatMap(m => Array.from({ length: m.count }, (_, i) => `${m.instanceMatrix.array[16 * i + 12]} ${m.instanceMatrix.array[16 * i + 14]}`));
+    const left = trees.filter((_, i) => ![0, 40, 99].includes(i)).map(t => `${t.matrix.elements[12]} ${t.matrix.elements[14]}`);
+    expect(spots.sort()).toEqual([...left, ...left].sort());
+    expect(() => forest.fell(trees[40])).toThrow("does not stand in this forest");
+    expect(() => forest.plant(2, at(0, 0))).toThrow("no model 2");
+    forest.dispose();
+  });
+
+  it("holds every leaf and flower of a tree in one cell", () => {
+    const forest = made(), { output } = models[1];
+    forest.plant(1, at(0, -7));
+    // A camera that sees all of the tree from as near.
+    const wide = new PerspectiveCamera(170, 1, 0.01, 5000);
+    forest.update(wide, 20 * HEIGHT);
+    const leaves = shown(forest).filter(isCell).reduce((n, m) => n + m.count, 0);
+    expect(leaves).toBe((output.foliage!.leaves.length + output.organ!.leaves.length) / 3);
+    forest.dispose();
+  });
+
+  it("refuses a model without steps by name", () => {
+    const { family } = models[0];
+    expect(() => new ThreeForest([{ family, output: engine.build(family, { surface: true, foliage: true }) }])).toThrow("Model 0");
+  });
+});

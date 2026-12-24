@@ -233,7 +233,7 @@ fn a_step_is_whole_and_says_what_each_vertex_is() {
     let (_, placed) = g.leaves.as_ref().unwrap();
     let organ = g.organ.as_ref().unwrap();
     for pair in g.steps.windows(2) {
-        assert_eq!(pair[0].error, 2.0 * pair[1].error);
+        assert!((pair[0].error / pair[1].error - SQRT_2).abs() < 1e-12);
         assert!(pair[0].foliage.indices.len() < pair[1].foliage.indices.len());
     }
     for step in &g.steps {
@@ -261,7 +261,7 @@ fn a_finer_step_only_adds_to_the_coarser_ones() {
     let family = aged(Preset::OregonWhiteOak, Some(20.0), 0);
     let asked = |finest| {
         let request = Request {
-            steps: Some(StepsRequest { finest }),
+            steps: Some(StepsRequest { finest, wood: None }),
             ..Request::default()
         };
         pipeline::build(&family, request).map(|b| b.outputs.steps)

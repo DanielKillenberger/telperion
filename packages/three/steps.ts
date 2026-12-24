@@ -38,7 +38,8 @@ export function buildThreeSteps(output: TreeOutput, family: Family, { tsl, crown
     return made;
   };
   const foliage = material({ side: DoubleSide, roughness: 1 - m.cuticleGloss, ...(map && { map, alphaTest: 0.5 }) });
-  const wood = material({ roughness: m.barkRoughness });
+  // Its thinnest twigs are flat strips.
+  const wood = material({ side: DoubleSide, roughness: m.barkRoughness });
   const steps = levels.map(({ error, foliage: f, wood: w }) => {
     const count = f.placements.length, isLeaf = (v: number) => v < f.flowers;
     const leaves = plain(f, unorm(count, 3, v => placementColour(f.placements[v], isLeaf(v) ? leaf : petal, variation)));

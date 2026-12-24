@@ -1,0 +1,232 @@
+/* A forest of whole Telperion trees as one Three.js object. A few grown trees
+ * are its models, and each placed tree is one of them somewhere: moved, turned
+ * and evenly scaled. Every update draws each tree in view at the coarsest
+ * detail that keeps two limits in pixels: how wide a group of leaves may be
+ * (`buildThreeSteps`), and how far a leaf of its own mesh may stray
+ * (`TreeOutput.foliage.levels`). All trees of a model share its data, so a
+ * tree costs a matrix. A tree close by draws its own leaves in cells, each at
+ * the detail its own distance asks for. */
+import {
+  Box3, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Sphere, Vector3,
+  type BufferGeometry, type Material, type OrthographicCamera, type PerspectiveCamera,
+} from "three";
+import type { Family, TreeOutput } from "telperion";
+import { buildThreeSteps, buildThreeTree, type TelperionThreeTree, type ThreeTreeOptions, type ThreeTreeSteps } from "telperion/three";
+import { cellsOf, type Cell } from "./cells";
+
+/** One grown tree the forest repeats, built with `{ surface: true,
+ * foliage: true, steps: { finest: 0.2, wood: 0.025 } }`: `wood` gives the
+ * trees whose own leaves are drawn a lighter wood than their own. */
+export interface ForestModel { output: TreeOutput; family: Family }
+
+export interface ForestOptions extends Pick<ThreeTreeOptions, "tsl" | "crownLight" | "maps"> {
+  /** The most pixels a group of leaves may be wide; 6 unless said. */
+  group?: number;
+  /** The most pixels a leaf may stray from its finest mesh; 1 unless said. */
+  leaf?: number;
+  /** A layer of the scene the forest may use for its shadows. It then draws
+   * them from meshes in groups four times as wide, once the light's shadow camera sees
+   * that layer: `sun.shadow.camera.layers.enable(layer)`. Without it every
+   * tree casts the shadow of the mesh it is drawn with. */
+  shadowLayer?: number;
+  /** How far outside the view, in metres, a tree still casts its shadow; 15
+   * unless said. */
+  shadowReach?: number;
+}
+
+/** A placed tree, to move or remove it by. */
+export interface ForestTree { readonly model: number; readonly matrix: Matrix4 }
+interface Placed extends ForestTree { scale: number; slot: number; ball: Sphere; back: Matrix4 }
+
+/** Every tree drawn with one geometry, an instance each. */
+class List {
+  private mesh?: InstancedMesh;
+  private room = 0;
+  private matrices = new InstancedBufferAttribute(new Float32Array(0), 16);
+  count = 0;
+  constructor(private readonly forest: Group, private readonly geometry: BufferGeometry, private readonly material: Material, private readonly cast: boolean, private readonly layer?: number) {}
+
+  add({ elements }: Matrix4): void {
+    if (this.count === this.room) this.grow();
+    (this.matrices.array as Float32Array).set(elements, 16 * this.count++);
+  }
+
+  /** Doubles the room. Three.js sizes a mesh's buffer once, so it is a new one. */
+  private grow(): void {
+    const held = this.matrices.array;
+    this.dispose();
+    this.room = Math.max(16, 2 * this.room);
+    this.matrices = new InstancedBufferAttribute(new Float32Array(16 * this.room), 16).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
+    this.matrices.array.set(held);
+    const mesh = this.mesh = new InstancedMesh(this.geometry, this.material, 0);
+    mesh.instanceMatrix = this.matrices;
+    mesh.frustumCulled = false;
+    mesh.castShadow = this.cast;
+    mesh.receiveShadow = this.layer === undefined;
+    if (this.layer !== undefined) mesh.layers.set(this.layer);
+    this.forest.add(mesh);
+  }
+
+  show(): void {
+    if (!this.mesh) return;
+    this.mesh.count = this.count;
+    this.mesh.visible = this.count > 0;
+    if (!this.count) return;
+    this.matrices.clearUpdateRanges();
+    this.matrices.addUpdateRange(0, 16 * this.count);
+    this.matrices.needsUpdate = true;
+  }
+
+  dispose(): void {
+    this.mesh?.removeFromParent();
+    this.mesh?.dispose();
+    this.mesh = undefined;
+  }
+}
+
+/** What the trees of one model share. */
+interface Shared {
+  tree: TelperionThreeTree;
+  steps: ThreeTreeSteps;
+  /** The tree's own wood, and its leaves and its flowers in cells. */
+  wood: Mesh[];
+  cells: Cell[];
+  /** How many of the steps have leaves; the rest are wood alone. */
+  whole: number;
+  box: Box3;
+  lists: Map<string, List>;
+}
+
+export class ThreeForest extends Group {
+  private readonly models: Shared[];
+  private readonly trees: Placed[] = [];
+  private readonly view = new Frustum();
+  private readonly seen = new Matrix4();
+  private readonly eye = new Vector3();
+  private readonly at = new Vector3();
+  private readonly ball = new Sphere();
+  /** Settles when every model wears its bark's and its leaves' maps. */
+  readonly ready: Promise<void>;
+
+  constructor(models: readonly ForestModel[], private readonly options: ForestOptions = {}) {
+    super();
+    this.models = models.map(({ output, family }, k) => {
+      if (!output.surface || !output.foliage || !output.steps) throw Error(`Model ${k} of the forest lacks a part: build it with { surface: true, foliage: true, steps: true }`);
+      const tree = buildThreeTree(output, family, options), steps = buildThreeSteps(output, family, options);
+      const parts = tree.children as Mesh[], placed = parts.filter(part => part instanceof InstancedMesh);
+      const cells = placed.flatMap(part => cellsOf(part, part.name === "foliage" ? output.foliage! : output.organ!));
+      const whole = cells.length ? steps.steps.filter(s => s.foliage.index!.count).length : steps.steps.length;
+      return { tree, steps, whole, wood: parts.filter(part => !(part instanceof InstancedMesh)), cells, box: new Box3().setFromObject(tree), lists: new Map() };
+    });
+    this.ready = Promise.all(this.models.map(m => m.tree.ready)).then(() => {});
+  }
+
+  /** Places a tree of model `model`; `matrix` must scale it evenly. */
+  plant(model: number, matrix: Matrix4): ForestTree {
+    if (!this.models[model]) throw Error(`The forest has ${this.models.length} models and no model ${model}`);
+    const tree: Placed = { model, matrix: new Matrix4(), scale: 1, slot: this.trees.length, ball: new Sphere(), back: new Matrix4() };
+    this.trees.push(tree);
+    this.move(tree, matrix);
+    return tree;
+  }
+
+  move(tree: ForestTree, matrix: Matrix4): void {
+    const own = this.own(tree);
+    own.matrix.copy(matrix);
+    own.scale = matrix.getMaxScaleOnAxis();
+    own.back.copy(matrix).invert();
+    this.models[tree.model].box.getBoundingSphere(own.ball).applyMatrix4(matrix);
+  }
+
+  /** Takes a tree out. No other tree is rebuilt. */
+  fell(tree: ForestTree): void {
+    const own = this.own(tree), last = this.trees.pop()!;
+    if (last === own) return void (own.slot = -1);
+    this.trees[own.slot] = last;
+    last.slot = own.slot;
+    own.slot = -1;
+  }
+
+  private own(tree: ForestTree): Placed {
+    const placed = tree as Placed;
+    if (this.trees[placed.slot] !== placed) throw Error("The tree does not stand in this forest");
+    return placed;
+  }
+
+  /** Chooses what is drawn for `camera`, whose picture is `height` pixels
+   * high. Call it once a frame, before the frame is rendered. The forest
+   * itself must stand unmoved in the scene. */
+  update(camera: PerspectiveCamera | OrthographicCamera, height: number): void {
+    const { shadowLayer, shadowReach = 15 } = this.options;
+    camera.updateMatrixWorld();
+    this.view.setFromProjectionMatrix(this.seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+    this.eye.setFromMatrixPosition(camera.matrixWorld);
+    // Pixels a metre spans one metre away, or anywhere for a camera without perspective.
+    const focal = camera.projectionMatrix.elements[5] * height / 2, deep = "isPerspectiveCamera" in camera;
+    for (const { lists, cells } of this.models) {
+      for (const list of lists.values()) list.count = 0;
+      for (const cell of cells) cell.clear();
+    }
+    for (const tree of this.trees) {
+      const inside = this.view.intersectsSphere(tree.ball), near = this.ball;
+      if (!inside) {
+        near.center.copy(tree.ball.center);
+        near.radius = tree.ball.radius + shadowReach;
+        if (!this.view.intersectsSphere(near)) continue;
+      }
+      const away = Math.max(camera.near, tree.scale * this.models[tree.model].box.distanceToPoint(this.at.copy(this.eye).applyMatrix4(tree.back)));
+      const metre = focal * tree.scale / (deep ? away : 1);
+      if (inside || shadowLayer === undefined) this.draw(tree, metre, deep ? focal * tree.scale : 0);
+      if (shadowLayer !== undefined) this.shade(tree, metre, shadowLayer);
+    }
+    for (const { lists } of this.models) for (const list of lists.values()) list.show();
+  }
+
+  /** The first step whose groups are at most `pixels` wide, or none. */
+  private step(model: Shared, metre: number, pixels = this.options.group ?? 6): number {
+    return model.steps.steps.findIndex(s => s.error * metre <= pixels);
+  }
+
+  private draw(tree: Placed, metre: number, focal: number): void {
+    const model = this.models[tree.model], k = this.step(model, metre), { steps } = model.steps;
+    if (k >= 0) this.list(model, `wood ${k}`, steps[k].wood, model.steps.wood).add(tree.matrix);
+    else model.wood.forEach(({ geometry, material }, i) => this.list(model, `own wood ${i}`, geometry, material as Material).add(tree.matrix));
+    if (k >= 0 && k < model.whole) return this.list(model, `leaves ${k}`, steps[k].foliage, model.steps.foliage).add(tree.matrix);
+    for (const cell of model.cells) {
+      this.ball.copy(cell.ball).applyMatrix4(tree.matrix);
+      if (!this.view.intersectsSphere(this.ball)) continue;
+      const pixels = focal ? focal / Math.max(0.1, this.ball.center.distanceTo(this.eye) - this.ball.radius) : metre;
+      const mesh = cell.drawn((this.options.leaf ?? 1) / pixels, tree.matrix);
+      if (mesh.parent) continue;
+      mesh.receiveShadow = true;
+      mesh.castShadow = this.options.shadowLayer === undefined;
+      this.add(mesh);
+    }
+  }
+
+  /** In groups four times as wide as the tree is drawn in, for the sun alone. */
+  private shade(tree: Placed, metre: number, layer: number): void {
+    const model = this.models[tree.model], { steps, foliage, wood } = model.steps, k = this.step(model, metre, 4 * (this.options.group ?? 6));
+    const s = k < 0 ? model.whole - 1 : Math.min(k, model.whole - 1);
+    this.list(model, `shade of leaves ${s}`, steps[s].foliage, foliage, layer).add(tree.matrix);
+    this.list(model, `shade of wood ${s}`, steps[s].wood, wood, layer).add(tree.matrix);
+  }
+
+  private list(model: Shared, name: string, geometry: BufferGeometry, material: Material, layer?: number): List {
+    let list = model.lists.get(name);
+    if (!list) model.lists.set(name, list = new List(this, geometry, material, layer !== undefined || this.options.shadowLayer === undefined, layer));
+    return list;
+  }
+
+  /** Frees everything the forest made. */
+  dispose(): void {
+    for (const { tree, steps, lists, cells } of this.models) {
+      for (const list of lists.values()) list.dispose();
+      for (const cell of cells) cell.dispose();
+      lists.clear();
+      tree.dispose();
+      steps.dispose();
+    }
+    this.trees.length = 0;
+  }
+}

@@ -161,19 +161,21 @@ fn detail_request(v: Option<&Value>) -> Result<pipeline::Detail> {
     Ok(detail)
 }
 /// The steps of detail: absent or `false` asks for none, `true` for the
-/// usual ones and `{"finest": metres}` for groups down to that size.
+/// usual ones and `{"finest": metres}` for groups down to that size, with
+/// `"wood": metres` for the wood alone down to that one.
 fn steps_request(v: Option<&Value>) -> Result<Option<steps::StepsRequest>> {
-    let refused = Error::InvalidInput("steps request");
+    let refused = || Error::InvalidInput("steps request");
     match v {
         None | Some(Value::Bool(false)) => Ok(None),
         Some(Value::Bool(true)) => Ok(Some(steps::StepsRequest::default())),
-        Some(Value::Object(o)) if o.len() == 1 => {
-            let finest = o.get("finest").and_then(Value::as_f64);
+        Some(Value::Object(o)) if o.keys().all(|k| k == "finest" || k == "wood") => {
+            let size = |v: &Value| v.as_f64().ok_or_else(refused);
             Ok(Some(steps::StepsRequest {
-                finest: finest.ok_or(refused)?,
+                finest: o.get("finest").ok_or_else(refused).and_then(size)?,
+                wood: o.get("wood").map(size).transpose()?,
             }))
         }
-        _ => Err(refused),
+        _ => Err(refused()),
     }
 }
 pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {

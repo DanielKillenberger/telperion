@@ -49,6 +49,10 @@
       "types": "./dist/three/three.d.ts",
       "import": "./dist/three.js"
     },
+    "./forest": {
+      "types": "./dist/three/forest.d.ts",
+      "import": "./dist/forest.js"
+    },
     "./telperion.wasm": "./dist/telperion.wasm"
   },
   "peerDependencies": {

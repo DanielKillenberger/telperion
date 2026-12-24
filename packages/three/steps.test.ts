@@ -34,7 +34,7 @@ describe("the steps of a tree", () => {
       // The leader stays: no step is lower than the tree by a group.
       expect(Math.abs(box.max.y - max[1])).toBeLessThan(step.error);
       if (!k) return;
-      expect(step.error).toBe(made.steps[k - 1].error / 2);
+      expect(step.error).toBeCloseTo(made.steps[k - 1].error * Math.SQRT1_2, 12);
       expect(triangles(step.foliage)).toBeGreaterThan(triangles(made.steps[k - 1].foliage));
     });
     made.dispose();

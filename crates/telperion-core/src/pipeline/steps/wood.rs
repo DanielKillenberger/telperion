@@ -7,7 +7,13 @@ use crate::{
     math::{Transcendental, Vec3},
     surface::{BarkAges, Curve, CurvePoint},
 };
-use std::f64::consts::PI;
+use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI};
+
+/// Fewer twigs than this are drawn round, since so few flat ones do not look
+/// the same from every side.
+const FEW: usize = 256;
+/// The angle in radians whose multiples lie evenly round a circle.
+const GOLDEN: f64 = 2.399963;
 
 /// The stretch of a run between two of its points.
 struct Stretch {
@@ -124,15 +130,24 @@ impl<'a> Wood<'a> {
             }
             strip(&mut out, first, sides);
         }
-        for s in &self.sticks {
-            let side = (s.ends[1] - s.ends[0]).normalized().perpendicular();
-            let other = (s.ends[1] - s.ends[0]).normalized().cross(side);
+        for (k, s) in self.sticks.iter().enumerate() {
             let first = out.sky_visibility.len();
-            for end in s.ends {
-                ring(&mut out, end, [side, other], s.half * wide, 3);
-                shade(&mut out, ages.codes(s.radius, end.y), s.sky, 3);
+            if self.sticks.len() < FEW {
+                let side = (s.ends[1] - s.ends[0]).normalized().perpendicular();
+                let other = (s.ends[1] - s.ends[0]).normalized().cross(side);
+                for end in s.ends {
+                    ring(&mut out, end, [side, other], s.half * wide, 3);
+                    shade(&mut out, ages.codes(s.radius, end.y), s.sky, 3);
+                }
+                strip(&mut out, first, 3);
+                continue;
             }
-            strip(&mut out, first, 3);
+            ribbon(&mut out, s, s.half * wide, GOLDEN * k as f64);
+            for end in s.ends {
+                shade(&mut out, ages.codes(s.radius, end.y), s.sky, 2);
+            }
+            out.indices
+                .extend([0, 2, 1, 1, 2, 3].map(|corner| (first + corner) as u32));
         }
         out
     }
@@ -257,6 +272,22 @@ fn ring(out: &mut StepWood, centre: Vec3, across: [Vec3; 2], radius: f64, sides:
         let outward = across[0] * cos + across[1] * sin;
         super::push(&mut out.positions, centre + outward * radius);
         super::push_normal(&mut out.normals, outward);
+    }
+}
+
+/// A twig as one flat strip, lit as if it were round. It is as wide as a round
+/// one `half` wide is on average over a turn, and each is turned another way,
+/// so that many together look the same from any side.
+fn ribbon(out: &mut StepWood, stick: &Stick, half: f64, turn: f64) {
+    let along = (stick.ends[1] - stick.ends[0]).normalized();
+    let (sin, cos) = turn.sin_cos_fixed();
+    let side = along.perpendicular() * cos + along.cross(along.perpendicular()) * sin;
+    let face = along.cross(side);
+    for end in stick.ends {
+        for edge in [-side, side] {
+            super::push(&mut out.positions, end + edge * (half * FRAC_PI_2));
+            super::push_normal(&mut out.normals, (edge + face) * FRAC_1_SQRT_2);
+        }
     }
 }
 
