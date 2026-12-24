@@ -18,6 +18,7 @@ One fresh session of the large model (Opus 5.6) does both species, teak first, w
 - Engine: this branch with `a-grown-tree-s-leaves-sit-the-way-its-species-says` merged in, as in the trial.
 - Driver: four rounds of two steps, as `drive.py` stands in the commit that holds this file. It was tuned on the ghost gum and the rubber tree only. On those its picks took the gum from 1.09 to 0.60 and the rubber tree from 0.69 to 0.65, by the distance below; the last change, a clearer margin for a new form, was not run again on the gum.
 - Rows under `/traits/wood` do not move.
+- The small model compares with one photograph per species. Tuning cost $1.18 of the $2, a run with one photograph about $0.28, and a second photograph would add about half to that. (Added 24 December, 19:20, before the run.)
 
 ## Bar 1: cost
 
