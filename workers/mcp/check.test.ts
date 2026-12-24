@@ -300,7 +300,7 @@ describe("check_tree", () => {
     expect(asked).toHaveLength(1);
     // The judge has to write down both sides before it may name a fault.
     expect(Object.keys(asked[0].output_config.format.schema.properties)).toEqual(["compared", "findings", "verdict"]);
-    expect(asked[0].system).toContain("Good enough means:");
+    expect(asked[0].system).toContain("The yardstick:");
     expect(asked[0].system).not.toMatch(/\{folder\}|yellow box|of no real species/);
     expect(words(asked[0])).toContain("Fagus sylvatica");
     expect(words(asked[0])).toContain("A flora: up to 30 m");

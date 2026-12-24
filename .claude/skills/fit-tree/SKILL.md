@@ -36,11 +36,13 @@ The bridge prints a pairing code locally. Keep it out of messages and logs.
    Refresh HEAD for every correction, including changes made by hand.
 7. When the user is satisfied run `tune export S`. Preview the payload in AI Fit.
    Never promote or publish a tree without a separate instruction.
-8. If no parameter combination reaches the requested species or form, do not
-   settle for a poor approximation. Follow `scripts/tree-check/sorting.md`: it
-   says when the engine must change, what proves it, and `gap.py file` writes
+8. The goal is the closest tree today's parameters allow, not a grade. Keep a
+   change only when the photograph, or a target with a number, says that it is
+   closer. A fault no parameter mends is a gap of the engine; so are two needs
+   where mending one makes the other worse at every value. Keep the closest
+   version, follow `scripts/tree-check/sorting.md`, and let `gap.py file` write
    the spec on your branch. A row that should act and changes nothing is a
-   defect to report, not a gap. Outside a clone of this repository, use
-   the MCP tool `file_engine_gap` instead.
+   defect to report, not a gap. Outside a clone of this repository, use the
+   MCP tool `file_engine_gap` instead.
 
 See docs/tuning-harness.md for the JSON shapes and errors.

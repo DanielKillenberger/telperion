@@ -167,6 +167,23 @@ class Gap(unittest.TestCase):
         without(lambda g: g["proposal"].update(meaning="As the test tree does."), "names the species")
         without(lambda g: g.update(known={}), "wind-bends-twigs")
 
+    def test_two_needs_that_pull_against_each_other_are_one_gap(self):
+        self.gap["against"] = {"fault": "K:major:one leader", "picture": 1}
+        self.assertIn("another iteration", self.said()[1][0])
+        self.gap["against"] = {"fault": "one leader", "picture": 4}
+        self.assertIn("the other fault", self.said()[1][0])
+        self.gap["against"]["fault"] = "K:major:one leader"
+        self.assertEqual(self.said()[0], "engine change")
+        sp.run(["git", "init", "-q", "-b", "work", self.root], check=True)
+        with unittest.mock.patch.object(gap, "picture", lambda source, target: write(target, "")):
+            path = gap.file(self.gap, self.root)
+        with open(f"{self.root}/{path}") as f:
+            text = f.read()
+        for words in ("leaves never turn", "K:major:one leader", "try-s-1.jpg", "try-s-4.jpg"):
+            self.assertIn(words, text)
+        kept = os.listdir(f"{self.root}/.flow/evidence/a-leaf-turns-over-in-the-wind")
+        self.assertEqual(sorted(kept), ["gap-s.json", "try-s-1.jpg", "try-s-4.jpg"])
+
     def test_one_spec_a_gap(self):
         def branch(name):
             sp.run(["git", "init", "-q", "-b", name, self.root], check=True)

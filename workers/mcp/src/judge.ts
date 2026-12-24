@@ -40,6 +40,7 @@ const ANSWERS: Record<Verdict, string> = { PASS: "good", REFUSE: "not_yet", DOUB
 
 const part = (from: string, to: string) => rubric.slice(rubric.indexOf(from) + from.length, rubric.indexOf(to, rubric.indexOf(from)));
 const SHARED = part("<!-- shared -->\n", "<!-- /shared -->");
+const VERDICT = part("<!-- verdict\n", "-->");
 const IMAGINARY = part("<!-- imaginary\n", "-->");
 
 export function wrong(input: Case): string | null {
@@ -145,7 +146,7 @@ export function request(c: Case, model: string) {
   return {
     model, max_tokens: 16_000, thinking: { type: "adaptive" },
     output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA } },
-    system: INTRO + SHARED + (c.kind === "imaginary" ? "\n" + IMAGINARY : "") + OUTRO,
+    system: INTRO + SHARED + "\n" + VERDICT + (c.kind === "imaginary" ? "\n" + IMAGINARY : "") + OUTRO,
     messages: [{ role: "user", content: [
       words("Ours, whole:"), ours(c.pictures.whole), words("Ours, close:"), ours(c.pictures.close),
       ...(c.photographs ?? []).flatMap(({ url, shows }) => [
