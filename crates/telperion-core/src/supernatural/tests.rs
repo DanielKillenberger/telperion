@@ -22,7 +22,9 @@ pub(crate) fn legendary(enabled: bool) -> Supernatural {
     };
     for (over, natural) in mirrored() {
         let b = natural.info().bounds;
-        over.set(&mut f).put(b.low + 0.25 * (b.high - b.low));
+        // The florets have no highest count.
+        let high = if b.high.is_finite() { b.high } else { 64.0 };
+        over.set(&mut f).put(b.low + 0.25 * (high - b.low));
     }
     g = f.supernatural;
     for k in 0..SupernaturalFlowering::AGES {

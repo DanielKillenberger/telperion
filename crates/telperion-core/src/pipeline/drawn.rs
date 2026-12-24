@@ -497,7 +497,7 @@ fn leaves(
             )?;
             if prefix < 1.0 {
                 let ros_owned = record_owners.then_some(&mut ros_owners);
-                foliage::order_prefix(&mut rosette, ros_owned)?;
+                foliage::order_prefix(&mut rosette, element, ros_owned)?;
                 let ros_owned = record_owners.then_some(&mut ros_owners);
                 foliage::truncate_prefix(&mut rosette, ros_owned, prefix);
             }
@@ -536,7 +536,12 @@ fn leaves(
     if let Some(k) = keys.as_mut() {
         crate::mesh::GrowthMetadata::extend_keys(tree, k, &owners);
     }
-    foliage::order_with_keys(&mut placed, record_owners.then_some(&mut owners), keys)?;
+    foliage::order_with_keys(
+        &mut placed,
+        element,
+        record_owners.then_some(&mut owners),
+        keys,
+    )?;
     // A crown with no carried sprays keeps its detail's prefix of that order.
     if tree.carried.is_none() {
         foliage::truncate_prefix(&mut placed, record_owners.then_some(&mut owners), prefix);

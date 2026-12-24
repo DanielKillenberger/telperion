@@ -5,7 +5,7 @@
 //! proportion to its leaves. A renderer that draws only a prefix thins the
 //! crown evenly rather than dropping whole limbs. Deterministic: ties break by
 //! placement order.
-use super::Instances;
+use super::{overlap::overlap, Element, Instances};
 use crate::{Error, Result};
 
 /// The golden ratio's fractional part: the stride that spreads any prefix
@@ -14,12 +14,19 @@ const GOLDEN: f64 = 0.618_033_988_749_894_9;
 
 /// Reorders `instances` (and `owners`, in lockstep, where recorded) so every
 /// prefix covers the whole crown.
-pub(crate) fn order_prefix(instances: &mut Instances, owners: Option<&mut Vec<u32>>) -> Result<()> {
-    order_with_keys(instances, owners, None)
+pub(crate) fn order_prefix(
+    instances: &mut Instances,
+    element: &Element,
+    owners: Option<&mut Vec<u32>>,
+) -> Result<()> {
+    order_with_keys(instances, element, owners, None)
 }
 
+/// The same, with their growth `keys`. Reads the crown's overlap off the
+/// sorted curve on the way.
 pub(crate) fn order_with_keys(
     instances: &mut Instances,
+    element: &Element,
     owners: Option<&mut Vec<u32>>,
     keys: Option<&mut Vec<u64>>,
 ) -> Result<()> {
@@ -38,6 +45,7 @@ pub(crate) fn order_with_keys(
         return Err(Error::InvalidInput("recorded leaf transforms out of step"));
     }
     let order = curve_order(&instances.leaves)?;
+    instances.overlap = overlap(instances, element, order.iter().map(|o| o.0));
     let step = stride(n);
     let source = |j: usize| order[((j as u128 * step as u128) % n as u128) as usize].1;
     instances.leaves = permuted(&instances.leaves, source, "foliage prefix order")?;

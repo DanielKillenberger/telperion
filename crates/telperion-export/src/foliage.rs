@@ -13,7 +13,7 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use telperion_core::{
     colliders::off_segment,
-    foliage::{withered, Element},
+    foliage::{withered, Element, Instances},
     math::Vec3,
     mesh::{Foliage, TreeMesh},
     motion::MotionHierarchy,
@@ -74,7 +74,7 @@ pub(crate) fn foliage(
             };
             // A flagged organ instance is a rachis, which the renderer draws as a
             // stalk alone (`foliage.wgsl`); stalks are not exported.
-            let floret = |i| (!withered(organ.instances.leaves[i])).then_some(0);
+            let floret = |i| flower(&organ.instances, i).then_some(0);
             place(doc, root, organ, &meshes, floret, &nearest, joints)?;
         }
     }
@@ -198,6 +198,7 @@ fn place(
                 _ => at,
             };
             let (rotation, scale) = decompose(&m);
+            let scale = scale * grown(&foliage.instances, i);
             t.extend_from_slice(&at);
             r.extend_from_slice(&rotation);
             s.extend_from_slice(&[scale; 3]);
@@ -222,6 +223,19 @@ fn place(
         doc.instanced = true;
     }
     Ok(())
+}
+
+/// Whether organ `i` is a flower or fruit: not a rachis, nor a stalk that
+/// bears others while its own flower is shut.
+pub(crate) fn flower(organs: &Instances, i: usize) -> bool {
+    !withered(organs.leaves[i]) && grown(organs, i) > 0.
+}
+
+/// How large placement `i` stands of the size it is placed at: a flower
+/// placed at the size of the largest one its stalk bears can be smaller.
+fn grown(placed: &Instances, i: usize) -> f32 {
+    let state = placed.development.get(i);
+    state.map_or(1., |d| f32::from(d[0].max(d[1])) / 255.)
 }
 
 /// The unit quaternion (x, y, z, w) and uniform scale of a stored leaf's

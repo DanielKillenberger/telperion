@@ -36,7 +36,7 @@ function tightShaders(): Plugin {
     name: "telperion:tight-shaders",
     apply: "build",
     generateBundle: async (_, bundle) => {
-      for (const chunk of [bundle["three-light.js"], bundle["three-bark.js"]]) {
+      for (const chunk of [bundle["three-light.js"], bundle["three-bark.js"], bundle["three-marks.js"], bundle["three-stalk.js"]]) {
         if (chunk?.type === "chunk") chunk.code = (await transformWithEsbuild(chunk.code, chunk.fileName, { minifyWhitespace: true, minifySyntax: true, sourcemap: false })).code;
       }
     },
@@ -57,7 +57,9 @@ function tightShaders(): Plugin {
  * `telperion` left as the imports they are, so it carries none of either
  * and reads the package's main entry by the package's own name. How it
  * lights a tree is `three-light.js` beside it, and how it draws the bark up
- * close `three-bark.js`. `bake.js` is the worker the main entry starts to
+ * close `three-bark.js`, with `three-marks.js` for a bark that has pores or
+ * peels and `three-stalk.js` for the stalks of flowers, which that entry
+ * fetches when it meets one. `bake.js` is the worker the main entry starts to
  * bake a tree's maps (src/browser/bake.ts). */
 const EXTERNAL = [/^three($|\/)/, "telperion"];
 const CORE = /\/src\/(browser\/(core|motion|wire)\.ts|wasm-source\.ts)$/;
@@ -67,7 +69,9 @@ const CORE = /\/src\/(browser\/(core|motion|wire)\.ts|wasm-source\.ts)$/;
 const PURE = /\/src\/browser\/presets(\.generated)?\.ts$/;
 const LIGHT = /\/packages\/three\/(light(\.webgpu|\.generated)?|leaf)\.ts$/;
 const BARK = /\/packages\/three\/(bark(-\w+\.generated)?|surface(\.webgpu)?)\.ts$/;
-const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"], [LIGHT, "three-light"], [BARK, "three-bark"]];
+const MARKS = /\/packages\/three\/marks(-\w+\.generated)?\.ts$/;
+const STALK = /\/packages\/three\/stalk(\.generated)?\.ts$/;
+const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"], [LIGHT, "three-light"], [BARK, "three-bark"], [MARKS, "three-marks"], [STALK, "three-stalk"]];
 
 export default defineConfig({
   plugins: [filesBesideEntry(), tightShaders()],

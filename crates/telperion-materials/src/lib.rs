@@ -37,6 +37,13 @@ pub mod wgsl {
     pub const PLATES: &str = include_str!("shaders/plates.wgsl");
     /// The colour of smooth bark.
     pub const SMOOTH: &str = include_str!("shaders/smooth.wgsl");
+    /// The axis of an inflorescence's rachis.
+    pub const RACHIS: &str = include_str!("shaders/rachis.wgsl");
+    /// A flower's stalks: the rachis, the pedicel and the cup that ends it.
+    /// These read their rows as `u.stalk`.
+    pub const STALK: &str = include_str!("shaders/stalk.wgsl");
+    /// A stalk's vertex under its flower or its fruit, over the two above.
+    pub const ORGAN: &str = include_str!("shaders/organ.wgsl");
     /// The whole bark at one point, unlit, over the four above.
     pub const SKIN: &str = include_str!("shaders/skin.wgsl");
 
@@ -87,6 +94,69 @@ mod tests {
             .validate(&module)
             .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
         }
+    }
+
+    /// The share of the mesh that a leaf covers, which the far crown draws it
+    /// by, is the one its cut outline leaves, whatever the mip.
+    #[test]
+    fn a_far_leaf_covers_as_much_of_its_mesh_as_a_near_one() {
+        let mut cut = 0;
+        for (_, id, ..) in telperion_core::presets::CATALOGUE {
+            let f = Preset::from_id(id).unwrap().parameters();
+            let e = executor::element(f.element).unwrap();
+            let inputs = LeafBakeInputs::from_material_and_element(&f.material, &e).unwrap();
+            let maps = cpu::bake_leaf_maps(&inputs, 1024, true);
+            let corner = |i: u32| {
+                let at = 2 * i as usize;
+                [e.coords[at], 0.5 + 0.5 * e.coords[at + 1]]
+            };
+            let faces: Vec<_> = e
+                .indices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|t| t.map(corner))
+                .collect();
+            let drawn = |p: [f32; 2]| {
+                faces.iter().any(|&[a, b, c]| {
+                    let side = |a: [f32; 2], b: [f32; 2]| {
+                        (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+                    };
+                    let sides = [side(a, b), side(b, c), side(c, a)];
+                    // A petiole's faces all lie on one point of the map.
+                    sides != [0.0; 3]
+                        && (sides.iter().all(|s| *s >= 0.0) || sides.iter().all(|s| *s <= 0.0))
+                })
+            };
+            let covers = |mip: u32| {
+                let edge = 1024 >> mip;
+                let texels = maps.mip_b(mip).unwrap().chunks_exact(4).enumerate();
+                let at = |i: usize| [i % edge, i / edge].map(|k| (k as f32 + 0.5) / edge as f32);
+                let field = texels.filter(|(i, _)| drawn(at(*i))).map(|(_, t)| t[2]);
+                let (sum, count) = field.fold((0.0, 0.0), |(s, n), field| {
+                    let share = f64::from(field) / 255.0;
+                    (
+                        s + if mip < 4 {
+                            f64::from(u8::from(share > 0.5))
+                        } else {
+                            share
+                        },
+                        n + 1.0,
+                    )
+                });
+                sum / count
+            };
+            let near = covers(2);
+            cut += usize::from(near < 0.9);
+            for mip in [5, 6, 10] {
+                let far = covers(mip);
+                assert!(
+                    (far - near).abs() < 0.05,
+                    "{id} at mip {mip}: {far:.3} of {near:.3}"
+                );
+            }
+        }
+        assert!(cut >= 2, "{cut} cut leaves");
     }
 
     #[test]
@@ -204,11 +274,7 @@ mod tests {
     #[test]
     fn the_three_js_maths_is_the_canonical_maths() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let bark = three::THREE_BARK_RELPATHS
-            .into_iter()
-            .zip(three::bark_modules().unwrap());
-        let light = (three::THREE_LIGHT_RELPATH, three::light_module().unwrap());
-        for (path, text) in bark.chain([light]) {
+        for (path, text) in three::files().unwrap() {
             let held = std::fs::read_to_string(root.join(path)).unwrap();
             assert!(
                 held == text,

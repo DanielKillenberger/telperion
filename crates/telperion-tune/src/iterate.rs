@@ -8,6 +8,7 @@ use serde_json::{json, Value};
 use telperion_core::Family;
 
 use crate::args::Args;
+use crate::brief::Brief;
 use crate::measure::{self, GENERATOR};
 use crate::pictures::{self, Drawn};
 use crate::reply::{refuse, Done, Refusal, Stop};
@@ -113,7 +114,7 @@ fn keep(
 
 /// `family` measured at the brief's seeds: its metrics, or the generator's
 /// refusal as `metrics.json` keeps it.
-fn measured(family: &Family, s: &brief::Brief) -> Result<Value, Value> {
+fn measured(family: &Family, s: &Brief) -> Result<Value, Value> {
     eprintln!(
         "tune: growing {} seeds at age {}",
         s.seeds.len(),
@@ -126,22 +127,38 @@ fn measured(family: &Family, s: &brief::Brief) -> Result<Value, Value> {
 }
 
 pub fn init(root: &Path, args: &Args) -> Done {
-    args.only(&["--brief", "--metrics-only"])?;
+    args.only(&["--brief", "--family", "--metrics-only"])?;
     let name = args.at(0, "<session>")?;
     let dir = session::place(root, name)?;
-    let from = args
-        .value("--brief")
-        .ok_or_else(|| Stop::Usage("init needs --brief FILE".into()))?;
-    let brief = brief::load(name, Path::new(from))?;
+    let (from, file) = (args.value("--brief"), args.value("--family"));
+    let mut brief = match from {
+        Some(from) => brief::load(name, Path::new(from))?,
+        None if file.is_some() => Brief::read(name, &json!({}))?,
+        None => {
+            return Err(Stop::Usage(
+                "init needs --brief FILE or --family FILE".into(),
+            ))
+        }
+    };
     if dir.exists() {
         let why = format!("the session {name} exists at {}", dir.display());
         return Err(Refusal::new("session-exists", why).at(name).into());
     }
-    let family = brief.start()?;
+    let (family, note) = match file {
+        Some(file) => {
+            let family = brief.start_at(fit::unwire(Path::new(file))?)?;
+            (family, format!("the family file {file}"))
+        }
+        None => {
+            brief.base = Some(brief.base());
+            (brief.start()?, "the brief's base".into())
+        }
+    };
     family
         .validate()
-        .map_err(|e| Refusal::new("relation", format!("the brief's base is refused: {e}")))?;
-    let beside = Path::new(from).parent().unwrap_or(Path::new("."));
+        .map_err(|e| Refusal::new("relation", format!("{note} is refused: {e}")))?;
+    let beside = Path::new(from.unwrap_or_default());
+    let beside = beside.parent().unwrap_or(Path::new("."));
     let mut images = Vec::new();
     for reference in &brief.references {
         let path = beside.join(reference);
@@ -185,8 +202,7 @@ pub fn init(root: &Path, args: &Args) -> Done {
         dir,
         brief,
     };
-    let patch =
-        json!({"iter": 0, "parent": null, "set": {}, "note": "the brief's base", "sources": {}});
+    let patch = json!({"iter": 0, "parent": null, "set": {}, "note": note, "sources": {}});
     let reply = keep(&s, 0, &point, &patch, &metrics, drawn)?;
     s.set_head(0)?;
     Ok(reply)

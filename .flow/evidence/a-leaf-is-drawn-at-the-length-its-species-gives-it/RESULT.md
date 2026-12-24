@@ -198,6 +198,15 @@ Each blade is now turned to the side the blades before it have covered least (`f
 
 ## Checks
 
+- **Gate at 8aba60904, 24 Dec 2026.** The first command passed: 1,026 Rust tests, the web tests, the package check and the core without geometry. Of the drawing tests 592 passed and 3 failed; master at 27273336d fails the same three:
+
+  | Test | Master | This branch |
+  |---|--:|--:|
+  | `thinning`: cover of the thinned crown over the full one | 1.30 | 1.25 |
+  | `prefix_lod`: cover of European beech at a prefix of 0.06 over the full one | 1.714 | 1.714 |
+  | `element_steps`: light of Scots pine's step below the finest, limit 0.08 | 0.090 | 0.090 |
+
+  So `gate.py` does not call this branch green. The last six of the 13 drawing parts ran outside `gate.py`, with its own command, because its run was cut off after two hours of mostly waiting.
 - `a_shoot_of_needles_carries_the_share_it_is_placed_by`: a cut needle shoot has the needles its placement counts on. Written after the first fix for the review had cost yew 14 % of its leaf area.
 - `a_short_twig_carries_leaves_of_the_set_length` (R7): fails on dc0fdc6eb with 0.097 of the set length, passes here.
 - `share_tests.rs`: every preset keeps its whole shoot, and leaves and length change by degree as a parameter moves. It follows broad leaves, needles and scales from no twig to the first that bears a whole shoot. The first leaf, or pair of them, keeps its length on the shortest shoot.

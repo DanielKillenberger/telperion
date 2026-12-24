@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
+import { chmodSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,13 +59,16 @@ if [ "$1" = nextest ] && [ "$2" = run ]; then
 fi
 case "$LOSE_CARD $*" in
   yes*a_graphics_card_answers*) grep -q slice: "$root/calls.log" && exit 100 ;;
-  kill*a_graphics_card_answers*) grep -q slice: "$root/calls.log" && kill -TERM "$PPID" && sleep 5 ;;
+  kill*a_graphics_card_answers*) grep -q slice: "$root/calls.log" && kill -TERM "$(ps -o ppid= -p "$PPID")" && sleep 5 ;;
 esac
 case "$*" in
   *"$STOP_ON"*) [ -n "$STOP_ON" ] && exit 3 ;;
 esac
+# The gate runs a part through a shell, which is then the parent.
+gate="$PPID"
+case "$*" in *slice:*) gate="$(ps -o ppid= -p "$PPID")" ;; esac
 case "$*" in
-  *"$KILL_ON"*) [ -n "$KILL_ON" ] && kill -TERM "$PPID" && sleep 5 ;;
+  *"$KILL_ON"*) [ -n "$KILL_ON" ] && kill -TERM $gate && sleep 5 ;;
 esac
 case "$*" in
   *"$FAIL_ON"*) [ -n "$FAIL_ON" ] && exit 100 ;;
@@ -312,9 +315,11 @@ describe('the gate reruns only what a change can affect', () => {
   it('runs the device tests in parts, each a card job of its own', () => {
     const lines = half({}, '--device').log.trim().split('\n');
     const queue = lines.filter(l => l.startsWith('queued'));
-    // The build and listing, whether a card answers, 12 render parts and the pictures, and the card again.
+    // The build and listing, whether a card answers, then 12 render parts and the pictures.
     expect(queue).toEqual(['queued 6 --threads 4', 'queued 2 --card --threads 4',
-      ...Array(13).fill('queued 7 --card --threads 4'), 'queued 2 --card --threads 4']);
+      ...Array(13).fill('queued 7 --card --threads 4')]);
+    // Each part asks the card again inside its own turn.
+    expect(lines.filter(l => l.includes('a_graphics_card_answers'))).toHaveLength(14);
     expect(gate().ran).toEqual(REST);
   });
 
@@ -362,17 +367,62 @@ describe('the gate reruns only what a change can affect', () => {
     expect(run.stderr).toMatch(/did not run: rust-render-1-of-12, .*rust-tune-pictures/);
   });
 
-  it('keeps no part of a run after which the card is gone, or that took too long', () => {
+  it('goes on where a stopped run stopped, also one started with --full', () => {
+    half();
+    expect(half({ KILL_ON: 'slice:3/' }, '--device', '--full').status).not.toBe(0);
+    const next = half({}, '--device');
+    expect(next.status, next.stderr).toBe(0);
+    expect(parts(next)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(next.stdout).toMatch(/rust-render-3-of-12 passed and kept, 1 s\n/);
+    expect(next.stdout).toContain('gate: the device parts 13 s against');
+    expect(next.stdout).toMatch(/gate: exit 0\n$/);
+  });
+
+  it('keeps no part after which the card is gone, and runs no further one', () => {
     half();
     const lost = half({ LOSE_CARD: 'yes' }, '--device');
     expect(lost.status).toBe(1);
     expect(lost.stderr).toMatch(/failed: the graphics card, which stopped answering/);
+    expect(parts(lost)).toEqual([1]);
+    // Nor does it go on when that part failed as the card went.
+    const both = half({ LOSE_CARD: 'yes', FAIL_ON: 'slice:1/' }, '--device');
+    expect(both.stderr).toMatch(/failed: the graphics card, which stopped answering/);
+    expect(parts(both)).toEqual([1]);
     expect(half({ LOSE_CARD: 'kill' }, '--device').status).not.toBe(0);
-    const slow = half({ SECONDS_EACH: '600' }, '--device');
-    expect(slow.ran).toEqual(DEVICE);
+    expect(half({}, '--device').ran).toEqual(DEVICE);
+  });
+
+  it('is not green when the parts together took too long, over however many runs', () => {
+    half();
+    half({ SECONDS_EACH: '600', KILL_ON: 'slice:3/' }, '--device');
+    const slow = half({ SECONDS_EACH: '100' }, '--device');
+    expect(parts(slow)[0]).toBe(3);
     expect(slow.status).toBe(1);
     expect(slow.stderr).toMatch(/failed: the device parts' budget/);
+    // No half turns green over it, and only measuring again clears it.
+    expect(half().status).toBe(1);
+    expect(half({}, '--device').status).toBe(1);
+    expect(half({}, '--device', '--full').status).toBe(0);
+  });
+
+  it('measures a part again whose receipt has no seconds', () => {
+    gate();
+    const folder = join(repo, 'target', 'gate', 'receipts');
+    for (const name of readdirSync(folder)) writeFileSync(join(folder, name), git('rev-parse', 'HEAD').stdout);
+    expect(half().ran).toEqual([]);
     expect(half({}, '--device').ran).toEqual(DEVICE);
+  });
+
+  it('ends its log with its exit code, also when an error stops it early', () => {
+    for (const [flag, env] of [['--base=nowhere', {}], ['--base=HEAD', { CARGO_NEXTEST: '/nowhere' }]]) {
+      const log = join(repo, 'target', 'all.log');
+      mkdirSync(dirname(log), { recursive: true });
+      const out = openSync(log, 'w');
+      const run = spawnSync('python3', ['scripts/gate.py', flag], { cwd: repo, env: { ...process.env, ...env }, stdio: ['ignore', out, out] });
+      closeSync(out);
+      expect(run.status).toBe(1);
+      expect(readFileSync(log, 'utf8')).toMatch(/\ngate: exit 1\n$/);
+    }
   });
 
   it('draws nothing where there is no queue to ask for the card', () => {

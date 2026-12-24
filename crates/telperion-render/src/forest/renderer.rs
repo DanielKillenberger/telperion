@@ -190,7 +190,8 @@ impl ForestRenderer {
 
     /// Creates a forest renderer targeting `colour_format` at `samples` (clamped
     /// to 1 when the device does not offer that multisample count).
-    pub fn with_samples(gpu: Gpu, colour_format: wgpu::TextureFormat, samples: u32) -> Self {
+    pub fn with_samples(mut gpu: Gpu, colour_format: wgpu::TextureFormat, samples: u32) -> Self {
+        gpu.up_front = true;
         let hdr = Hdr::new(&gpu, hdr::output(&gpu, colour_format, samples));
         // What the caller makes its targets for, and the float picture
         // every pipeline below draws into at the same sample count.

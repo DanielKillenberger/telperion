@@ -1,10 +1,13 @@
 import { expect, it } from "vitest";
-import { BufferAttribute, MeshStandardMaterial, ShaderLib, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import { BufferAttribute, Matrix4, MeshStandardMaterial, ShaderLib, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { PRESETS } from "telperion";
+import type { Bark } from "./bark";
 import { BARK } from "./bark-glsl.generated";
+import { BARK as WGSL_BARK } from "./bark-wgsl.generated";
 import { vary } from "./colour";
 import { LIGHT_GLSL } from "./light.generated";
 import { KIND, lightTree, shadeOf } from "./light";
+import { MARKED } from "./marks";
 import { bare } from "./surface";
 
 const oak = PRESETS.find(p => p.id === "oregon-white-oak")!;
@@ -49,7 +52,24 @@ it("draws the bark and the leaves from their maps on one material, under a progr
   expect(uniforms.bark_atlas_a).toBe(bark.maps[0]);
   expect(uniforms.leafShown).toBe(leaf.shown);
   expect(uniforms.barkRows.value.flatMap((m: { elements: number[] }) => m.elements).slice(0, 4)).toEqual([oak.material.barkRed, oak.material.barkGreen, oak.material.barkBlue, oak.material.barkRoughness]);
-  expect(material.customProgramCacheKey()).toMatch(/:crown:bark:leaf$/);
+  expect(material.customProgramCacheKey()).toMatch(/:crown:leaf:bark$/);
+});
+
+it("draws a bark's marks with a shader of its own, and no bark until that shader has come", () => {
+  const material = new MeshStandardMaterial(), marks: NonNullable<Bark["marks"]> = { rows: new Matrix4() }, bark = { ...bare(true), marks };
+  lightTree(material, oak, undefined, { bark });
+  expect(compiled(material).fragmentShader).not.toContain("tree_bark(");
+  marks.shader = MARKED;
+  const { fragmentShader, uniforms } = compiled(material);
+  expect(fragmentShader).toContain(MARKED.glsl);
+  expect(uniforms.barkMarks.value).toBe(marks.rows);
+  expect(material.customProgramCacheKey()).toMatch(/:crown:bark:marks$/);
+  // The marks change the plain text and keep most of it.
+  for (const [plain, marked] of [[BARK, MARKED.glsl], [WGSL_BARK, MARKED.wgsl]]) {
+    const kept = new Set(marked.split("\n")), lines = plain.split("\n");
+    expect(marked.length).toBeGreaterThan(plain.length);
+    expect(lines.filter(line => kept.has(line)).length / lines.length).toBeGreaterThan(0.8);
+  }
 });
 
 it("gives the light and the bark no name in common, since one shader holds both", () => {

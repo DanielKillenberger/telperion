@@ -189,6 +189,7 @@ pub mod lineage_keys {
     pub const FLORET_STALK: u64 = 3;
     pub const FLORET_LEAN: u64 = 4;
     pub const FLORET_TURN: u64 = 5;
+    pub const FLORET_VIGOUR: u64 = 6;
     pub const FLORET_SIZE: u64 = 0;
     pub const FLORET_OPENING: u64 = 1;
     pub const CLUSTER: u64 = 0x0c10_0000;

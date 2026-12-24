@@ -17,6 +17,40 @@ pub struct Fillet {
     pub meridians: [[f32; 16]; 32],
 }
 
+/// Where `f` rises through zero between the two ends of `at`, whose values
+/// `f` has the ends' signs, to within half of `near`. The interpolate, truncate
+/// and project search (Oliveira and Takahashi 2020): on a smooth `f` a few
+/// evaluations, and never more than one beyond bisection's.
+fn rise(at: [f64; 2], values: [f64; 2], near: f64, f: impl Fn(f64) -> f64) -> f64 {
+    let ([mut lo, mut hi], [mut below, mut above]) = (at, values);
+    let pull = 0.2 / (hi - lo);
+    let mut slack = near;
+    while slack < hi - lo {
+        slack *= 2.;
+    }
+    while hi - lo > near {
+        let half = 0.5 * (lo + hi);
+        let straight = (above * lo - below * hi) / (above - below);
+        let toward = (half - straight).signum();
+        let pulled = pull * (hi - lo) * (hi - lo);
+        let guess = match pulled <= (half - straight).abs() {
+            true => straight + toward * pulled,
+            false => half,
+        };
+        // How far from the middle a guess may stand and still finish in time.
+        let room = (slack - 0.5 * (hi - lo)).max(0.);
+        let s = guess.clamp(half - room, half + room);
+        let value = f(s);
+        if value > 0. {
+            (hi, above) = (s, value);
+        } else {
+            (lo, below) = (s, value);
+        }
+        slack *= 0.5;
+    }
+    0.5 * (lo + hi)
+}
+
 impl Fillet {
     pub const WORDS: usize = 8 + 32 * 16;
     pub const SECTIONS: usize = Self::WORDS.div_ceil(super::SECTION_FLOATS);
@@ -549,22 +583,19 @@ impl Surface<'_> {
                 );
                 (parent.wall(x), p, (x - p.centre).normalized())
             };
-            let (mut lo, mut hi) = (pair[0].along, pair[1].along);
-            if hi <= lo || eval(hi).0.residual <= 0. {
+            let span = [pair[0].along, pair[1].along];
+            if span[1] <= span[0] {
                 continue;
             }
-            if eval(lo).0.residual >= 0. {
+            let outside = eval(span[1]).0.residual;
+            if outside <= 0. {
+                continue;
+            }
+            let inside = eval(span[0]).0.residual;
+            if inside >= 0. {
                 return None;
             }
-            while hi - lo > 0.00005 * r {
-                let mid = 0.5 * (lo + hi);
-                if eval(mid).0.residual > 0. {
-                    hi = mid
-                } else {
-                    lo = mid
-                }
-            }
-            let s = 0.5 * (lo + hi);
+            let s = rise(span, [inside, outside], 0.00005 * r, |s| eval(s).0.residual);
             let (hit, p, rad) = eval(s);
             let tangent = rad - hit.n * rad.dot(hit.n);
             let weight = w

@@ -666,6 +666,12 @@
     "reason": "No side bud opens at a share of zero, where the window it grows in has no width."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom_params.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "The axis of a forking cluster that has no length still marks the cluster as one unit for the renderer."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
     "site": "const ALONG : usize = 8 ;",
     "classification": "algorithm",
@@ -4555,7 +4561,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
-    "site": "if eval ( lo ) . 0 . residual > = 0 . {",
+    "site": "if inside > = 0 . {",
     "classification": "algorithm",
     "reason": "An outward crossing must start inside the parent."
   },
@@ -4585,9 +4591,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
-    "site": "while hi - lo > 0 . 00005 * r {",
+    "site": ". max ( 0 . )",
     "classification": "numeric",
-    "reason": "Stop contact bisection at the positional tolerance."
+    "reason": "Keep the contact search's guess between its two ends when rounding leaves it no room."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
@@ -4690,6 +4696,12 @@
     "site": "if plan . rings . len ( ) < 2 {",
     "classification": "algorithm",
     "reason": "A closed tube requires at least two rings to form a stretch; fewer rings emit zero vertices and indices when precomputing coarse wood buffer sizes (fn-389)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/level.rs",
+    "site": "if ! ( error_m . is_finite ( ) & & error_m > 0 . 0 ) {",
+    "classification": "numeric",
+    "reason": "Wood level input domain: a finite positive error, refused by name otherwise. It chooses how finely grown wood is drawn, never the tree."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
@@ -6816,6 +6828,18 @@
     "reason": "Eases a petal's blunt end in over the first twentieth of notch depth; a share, never a count."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": "const RUN : usize = 64 ;",
+    "classification": "algorithm",
+    "reason": "How often a cluster's rachis instance is repeated for the shader's search; the florets themselves have no highest count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": "for run in ( 1 . . ( out . len ( ) - first ) . div_ceil ( RUN ) ) . rev ( ) {",
+    "classification": "algorithm",
+    "reason": "One rachis instance behind each whole run of florets, for as many runs as the cluster has."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
@@ -6834,16 +6858,82 @@
     "reason": "The error of a stalk's coarser tube; it sets how far off a level may be drawn, never how many flowers a tree bears."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom/cover.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
-    "reason": "Bisects the size at which a coarser flower hides the sky its finest level hides; it limits no generated population."
+    "reason": "Bisects the size at which a coarser flower or leaf hides the sky its finest level hides; it limits no generated population."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom/cover.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
     "site": "for _ in 0 . . 9 {",
     "classification": "algorithm",
-    "reason": "Bisects the size at which a coarser flower hides the sky its finest level hides; it limits no generated population."
+    "reason": "Bisects the size at which a coarser flower or leaf hides the sky its finest level hides; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". clamp ( 0 . 0 , f64 : : from ( BITS - 1 ) )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": "if ! ( box_edge > 0 . 0 & & cell > 0 . 0 ) {",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "A joint's place along its bearer, never before the bearer's foot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": ". max ( 1e - 4 )",
+    "classification": "numeric",
+    "reason": "The same guard as the shader's for the arch of an upright fruit stalk."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": "if cross . length_squared ( ) < 1e - 24 {",
+    "classification": "numeric",
+    "reason": "No turn where a bearer kept its direction."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": "if s . load < = 0 . | | s . long < = 0 . {",
+    "classification": "algorithm",
+    "reason": "A stalk without fruit or length does not arch."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": "if sin < = 1e - 9 {",
+    "classification": "numeric",
+    "reason": "At a `spread` of zero the fork angle is zero and no joint can be found."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
@@ -6877,12 +6967,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
-    "site": "for _ in 0 . . 9 {",
-    "classification": "algorithm",
-    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
     "site": "if parts . len ( ) < FEWEST | | largest > 0 . 4 * sheet {",
     "classification": "algorithm",
     "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
@@ -6898,6 +6982,18 @@
     "site": "while ladder . len ( ) > 2 {",
     "classification": "algorithm",
     "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/gain.rs",
+    "site": ". clamp ( low . 0 + 1 , high . 0 - 1 )",
+    "classification": "algorithm",
+    "reason": "Finds the width at which a shoot's coarser level hides the sky its finest hides, within fixed ends of the search; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/gain.rs",
+    "site": "while high . 0 - low . 0 > 1 {",
+    "classification": "algorithm",
+    "reason": "Finds the width at which a shoot's coarser level hides the sky its finest hides, within fixed ends of the search; every part is still grown and the finest level draws them all, so it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",

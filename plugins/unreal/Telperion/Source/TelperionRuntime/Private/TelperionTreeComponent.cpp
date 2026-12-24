@@ -20,6 +20,7 @@
 #include "StaticMeshResources.h"
 #include "TelperionCoords.h"
 #include "TelperionDefaultMaterials.h"
+#include "TelperionFoliageComponent.h"
 #include "TelperionRuntimeModule.h"
 #include "TelperionSubsystem.h"
 #include "TelperionTreeActor.h"
@@ -104,15 +105,34 @@ UPrimitiveComponent* UTelperionTreeComponent::GetActiveWoodComponent() const
     return WoodStaticMeshComponent.Get();
 }
 
+int32 UTelperionTreeComponent::LeafMotionDistance() const
+{
+    const int32 Wind = FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
+    if (Wind == 0 || bGrowthTransitionActive)
+    {
+        return 0;
+    }
+    const float Scale = bHasCachedSeasonState ? CachedSeasonState.leaf_scale : 1.0f;
+    if (Scale <= 0.001f || !Drawn.IsValid())
+    {
+        return Wind;
+    }
+    // Beyond this distance a leaf stands at its built size. An opening leaf is smaller, so it keeps its own
+    // size for as far as the difference spans a pixel: 1/1900 of the distance at 1080p through a 54-degree lens.
+    const float ReachCm = Drawn->BladeReachCm * static_cast<float>(GetComponentTransform().GetMaximumAxisScale());
+    const float SeenCm = 1900.0f * ReachCm * FMath::Abs(1.0f - Scale);
+    // Each change costs the renderer an update of the tree, so the distance only doubles.
+    int32 Distance = Wind;
+    while (Distance < SeenCm)
+    {
+        Distance *= 2;
+    }
+    return Distance;
+}
+
 void UTelperionTreeComponent::ApplyWpoDistanceSettings()
 {
     const int32 WpoDist = FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
-    // Keep foliage WPO active at all distances while the leaves are not at their built
-    // size, so distant trees scale them around each leaf pivot too; bare winter and autumn
-    // shedding are enforced independently by component visibility and pixel OpacityMask.
-    const bool bPartialLeafScale = bHasCachedSeasonState
-        && CachedSeasonState.leaf_scale > 0.001f
-        && FMath::Abs(CachedSeasonState.leaf_scale - 1.0f) > 0.005f;
     const bool bActiveFlowerBloom = bHasCachedSeasonState
         && CachedSeasonState.flower_presence > 0.001f;
     if (WoodStaticMeshComponent)
@@ -125,7 +145,7 @@ void UTelperionTreeComponent::ApplyWpoDistanceSettings()
     {
         LeafInstances->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
         LeafInstances->bEvaluateWorldPositionOffsetInRayTracing = bEvaluateWpoInRayTracing && !bUseCpuPoseFallback;
-        LeafInstances->WorldPositionOffsetDisableDistance = (bPartialLeafScale || bGrowthTransitionActive) ? 0 : WpoDist;
+        UTelperionFoliageComponent::SetMotionDistance(LeafInstances, LeafMotionDistance());
         const bool bMergedRtActive = ShadowPieceHidesAt.Num() > 0;
         LeafInstances->bVisibleInRayTracing = !bMergedRtActive;
         // When HWRT ray-traced shadows are active alongside the merged opaque canopy proxy,
@@ -145,7 +165,7 @@ void UTelperionTreeComponent::ApplyWpoDistanceSettings()
         {
             Flowers->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
             Flowers->bEvaluateWorldPositionOffsetInRayTracing = bEvaluateWpoInRayTracing && !bUseCpuPoseFallback;
-            Flowers->WorldPositionOffsetDisableDistance = bActiveFlowerBloom ? 0 : WpoDist;
+            UTelperionFoliageComponent::SetMotionDistance(Flowers, bActiveFlowerBloom ? 0 : WpoDist);
         }
     }
 }
@@ -200,7 +220,7 @@ void UTelperionTreeComponent::EnsureRenderSubcomponents()
 
 UInstancedStaticMeshComponent* UTelperionTreeComponent::MakeFoliageInstances(const TCHAR* Name)
 {
-    UInstancedStaticMeshComponent* Out = NewObject<UInstancedStaticMeshComponent>(GetOwner(), Name);
+    UInstancedStaticMeshComponent* Out = NewObject<UTelperionFoliageComponent>(GetOwner(), Name);
     Out->SetupAttachment(this);
     Out->RegisterComponent();
     Out->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -1402,23 +1422,11 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
     if (!bUseCpuPoseFallback)
     {
         const int32 WpoDist = FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
-        const bool bPartialLeafScale = bHasCachedSeasonState
-            && CachedSeasonState.leaf_scale > 0.001f
-            && FMath::Abs(CachedSeasonState.leaf_scale - 1.0f) > 0.005f;
-        const int32 DesiredLeafWpoDist = (bPartialLeafScale || bGrowthTransitionActive) ? 0 : WpoDist;
-        if (LeafInstances && LeafInstances->WorldPositionOffsetDisableDistance != DesiredLeafWpoDist)
-        {
-            LeafInstances->WorldPositionOffsetDisableDistance = DesiredLeafWpoDist;
-            LeafInstances->MarkRenderStateDirty();
-        }
+        UTelperionFoliageComponent::SetMotionDistance(LeafInstances, LeafMotionDistance());
         const int32 DesiredFlowerWpoDist = bShowFlowers ? 0 : WpoDist;
         for (UInstancedStaticMeshComponent* Flowers : { FlowerInstances.Get(), RachisInstances.Get() })
         {
-            if (Flowers && Flowers->WorldPositionOffsetDisableDistance != DesiredFlowerWpoDist)
-            {
-                Flowers->WorldPositionOffsetDisableDistance = DesiredFlowerWpoDist;
-                Flowers->MarkRenderStateDirty();
-            }
+            UTelperionFoliageComponent::SetMotionDistance(Flowers, DesiredFlowerWpoDist);
         }
     }
 }

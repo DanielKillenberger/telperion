@@ -42,28 +42,14 @@ namespace
         return Out;
     }
 
-    FWoodSource CoarseWood(const TelperionMesh* Mesh, bool bGrowth)
+    FWoodSource LevelWood(const TelperionWoodLevel& Level, bool bGrowth)
     {
         FWoodSource Out;
-        if (telperion_mesh_wood_coarse(Mesh, &Out.View) != TELPERION_OK ||
-            telperion_mesh_wood_coarse_attributes(Mesh, &Out.Attrs) != TELPERION_OK || !Out.HasAttrs())
-        {
-            Out.View = {};
-        }
-        if (bGrowth)
-        {
-            telperion_mesh_wood_coarse_growth(Mesh, &Out.Growth);
-        }
+        Out.View = Level.wood;
+        Out.Attrs = Level.attributes;
+        Out.Growth = bGrowth ? Level.growth : TelperionWoodGrowthView{};
         return Out;
     }
-
-    /** The wood a level is cut from: the vertices the filter keeps, and their radii. */
-    struct FPackedWood
-    {
-        TArray<FStaticMeshBuildVertex> Vertices;
-        TArray<float> RadiiM;
-        TArray<uint32> Indices;
-    };
 
     /** The core's vertex numbers after the filter, INDEX_NONE for a vertex left out. */
     TArray<int32> Renumber(const TelperionWoodView& View, const FTelperionCutFilter& Filter)
@@ -135,53 +121,139 @@ namespace
         return V;
     }
 
-    FPackedWood PackWood(const FWoodSource& Wood, const FTelperionCutFilter& Filter)
+    /** The vertex where the edge from a kept vertex to one below the saw meets the saw's plane. */
+    FStaticMeshBuildVertex AtSaw(const FStaticMeshBuildVertex& Above, const FStaticMeshBuildVertex& Below, float Down)
+    {
+        FStaticMeshBuildVertex Out = Below;
+        Out.Position = FMath::Lerp(Above.Position, Below.Position, Down);
+        Out.TangentX = FMath::Lerp(Above.TangentX, Below.TangentX, Down).GetSafeNormal();
+        Out.TangentY = FMath::Lerp(Above.TangentY, Below.TangentY, Down).GetSafeNormal();
+        Out.TangentZ = FMath::Lerp(Above.TangentZ, Below.TangentZ, Down).GetSafeNormal();
+        for (int32 c = 0; c < UE_ARRAY_COUNT(Out.UVs); ++c)
+        {
+            Out.UVs[c] = FMath::Lerp(Above.UVs[c], Below.UVs[c], Down);
+        }
+        Out.UVs[1].Y = Below.UVs[1].Y; // names the limb
+        return Out;
+    }
+
+    /**
+     * Cuts the triangles that cross the saw's plane off at it. The rings of a straight trunk stand too far apart to
+     * drop such a triangle whole: the piece would lose its wood up to the next ring.
+     */
+    void ClipAtSaw(const FWoodSource& Wood, const FTelperionCutFilter& Filter, const TArray<int32>& Numbers, FTelperionMeshLod& Out)
+    {
+        const TelperionWoodView& View = Wood.View;
+        auto Height = [&](uint32 v)
+        {
+            const float* P = View.positions + 3 * v;
+            return static_cast<float>(FVector::DotProduct(FVector(P[0], P[1], P[2]) - Filter.PointT, Filter.NormalT));
+        };
+        TMap<uint64, uint32> Cuts;
+        auto Cut = [&](uint32 Above, uint32 Below)
+        {
+            uint32& At = Cuts.FindOrAdd((uint64(Above) << 32) | Below, MAX_uint32);
+            if (At == MAX_uint32)
+            {
+                const float High = FMath::Max(Height(Above), 0.0f);
+                const FStaticMeshBuildVertex Top = Out.Vertices[Numbers[Above]];
+                At = Out.Vertices.Add(AtSaw(Top, PackVertex(Wood, Below), High / (High - Height(Below))));
+            }
+            return At;
+        };
+        for (uint32 t = 0u; t + 2u < View.index_count; t += 3u)
+        {
+            const uint32* Corners = View.indices + t;
+            TArray<uint32, TInlineAllocator<4>> Rest;
+            bool bBelow = false, bElsewhere = false;
+            for (int32 k = 0; k < 3; ++k)
+            {
+                const uint32 A = Corners[k], B = Corners[(k + 1) % 3];
+                const bool bA = Numbers[A] != INDEX_NONE, bB = Numbers[B] != INDEX_NONE;
+                bBelow |= !bA;
+                bElsewhere |= !bA && View.limb_ids[A] != Filter.CutLimb;
+                if (bElsewhere || (!bB && View.limb_ids[B] != Filter.CutLimb))
+                {
+                    bElsewhere = true;
+                    break;
+                }
+                if (bA)
+                {
+                    Rest.Add(Numbers[A]);
+                }
+                if (bA != bB)
+                {
+                    Rest.Add(bA ? Cut(A, B) : Cut(B, A));
+                }
+            }
+            for (int32 k = 2; bBelow && !bElsewhere && k < Rest.Num(); ++k)
+            {
+                Out.Indices.Append({ Rest[0], Rest[k - 1], Rest[k] });
+            }
+        }
+    }
+
+    /** The vertices the filter keeps and the triangles between them, cut off at the saw's plane. */
+    FTelperionMeshLod PackWood(const FWoodSource& Wood, const FTelperionCutFilter& Filter)
     {
         const TArray<int32> Numbers = Renumber(Wood.View, Filter);
-        FPackedWood Out;
+        FTelperionMeshLod Out;
         Out.Vertices.Reserve(Numbers.Num());
-        Out.RadiiM.Reserve(Numbers.Num());
         for (int32 i = 0; i < Numbers.Num(); ++i)
         {
             if (Numbers[i] != INDEX_NONE)
             {
                 Out.Vertices.Add(PackVertex(Wood, static_cast<uint32>(i)));
-                Out.RadiiM.Add(Wood.RadiusM(static_cast<uint32>(i)));
             }
         }
         KeepTriangles(Wood.View, Numbers, Out.Indices);
-        return Out;
-    }
-
-    /** The triangles with a corner at least `MinRadiusM` thick. */
-    TArray<uint32> ThickerThan(const FPackedWood& Wood, float MinRadiusM)
-    {
-        TArray<uint32> Out;
-        Out.Reserve(Wood.Indices.Num());
-        for (int32 t = 0; t + 2 < Wood.Indices.Num(); t += 3)
+        if (Filter.bCut)
         {
-            const uint32* Tri = &Wood.Indices[t];
-            if (FMath::Max3(Wood.RadiiM[Tri[0]], Wood.RadiiM[Tri[1]], Wood.RadiiM[Tri[2]]) >= MinRadiusM)
-            {
-                Out.Append(Tri, 3);
-            }
+            ClipAtSaw(Wood, Filter, Numbers, Out);
         }
         return Out;
     }
 
-    /** Two levels without the thin wood, each only where it saves a seventh of the `Finer` level's indices. */
-    void AppendCoarseLevels(const FPackedWood& Source, int32 Finer, TArray<FTelperionMeshLod>& Lods)
+    /**
+     * The screen size below which `ErrorM` spans less than two pixels at 1080p and 90 degrees, from whatever side,
+     * on wood `RadiusM` in radius whose farthest point is `ReachM` from its middle. Half the error is for a ring's
+     * sides and half for its bends, so each stays under a pixel. A longer lens sees the level from farther away, by
+     * more than it magnifies.
+     */
+    float WoodScreenSize(float RadiusM, float ReachM, float ErrorM)
     {
-        const float MinRadiusM[2] = { 0.010f, 0.026f };
-        const float Screens[2] = { 2.6f, 1.3f };
-        for (int32 Step = 0; Step < 2; ++Step)
+        const float Lens = 16.0f / 9.0f;
+        return Lens * RadiusM / (ReachM + 270.0f * Lens * ErrorM);
+    }
+
+    /** The core's coarser wood, the twig under every leaf in each level. */
+    void AppendWoodLevels(
+        const TelperionMesh* Mesh, const FTelperionCutFilter& Filter, bool bGrowth, TArray<FTelperionMeshLod>& Lods)
+    {
+        FBox Box(ForceInit);
+        for (const FStaticMeshBuildVertex& V : Lods[0].Vertices)
         {
-            const TArray<uint32> Thick = ThickerThan(Source, MinRadiusM[Step]);
-            FTelperionMeshLod Lod;
-            if (Thick.Num() >= 36 && Thick.Num() < (Finer * 85) / 100 &&
-                CompactLod(Source.Vertices, Thick, Screens[Step], Lod))
+            Box += FVector(V.Position);
+        }
+        const FVector3f Middle(Box.GetCenter());
+        float ReachM = 0.0f;
+        for (const FStaticMeshBuildVertex& V : Lods[0].Vertices)
+        {
+            ReachM = FMath::Max(ReachM, FVector3f::Distance(V.Position, Middle) * static_cast<float>(TelperionCoords::CmToMeters));
+        }
+        const float RadiusM = static_cast<float>(Box.GetExtent().Size() * TelperionCoords::CmToMeters);
+        const uint32 Count = FMath::Min<uint32>(telperion_mesh_wood_level_count(Mesh), MAX_STATIC_MESH_LODS - 1);
+        for (uint32 l = 0u; l < Count; ++l)
+        {
+            TelperionWoodLevel Level{};
+            if (telperion_mesh_wood_level(Mesh, l, &Level) != TELPERION_OK)
             {
-                Finer = Lod.Indices.Num();
+                return;
+            }
+            FTelperionMeshLod Lod = PackWood(LevelWood(Level, bGrowth), Filter);
+            if (Lod.Triangles() > 0)
+            {
+                Lod.ScreenSize = WoodScreenSize(RadiusM, ReachM, Level.error_m);
                 Lods.Add(MoveTemp(Lod));
             }
         }
@@ -234,22 +306,17 @@ void FTelperionTreeDraft::FillWood(const TelperionMesh* Mesh, const FTelperionDr
         return;
     }
 
-    FPackedWood Packed = PackWood(Fine, Settings.Filter);
-    if (Packed.Vertices.Num() == 0 || Packed.Indices.Num() < 3)
+    TArray<FTelperionMeshLod> Lods;
+    Lods.Add(PackWood(Fine, Settings.Filter));
+    if (Lods[0].Triangles() == 0)
     {
         return;
     }
-    TArray<FTelperionMeshLod> Lods;
-    Lods.AddDefaulted_GetRef().ScreenSize = 100.0f;
-    if (Settings.bCoarseWood && Fine.HasAttrs())
+    Lods[0].ScreenSize = 100.0f;
+    if (Settings.bCoarseWood)
     {
-        // The finest level carries the bark's relief in its vertices; the coarser two are cut from the wood without it.
-        FPackedWood Coarse = PackWood(CoarseWood(Mesh, bGrowth), Settings.Filter);
-        const bool bOwn = Coarse.Vertices.Num() > 0 && Coarse.Indices.Num() >= 3;
-        AppendCoarseLevels(bOwn ? Coarse : Packed, Packed.Indices.Num(), Lods);
+        AppendWoodLevels(Mesh, Settings.Filter, bGrowth, Lods);
     }
-    Lods[0].Vertices = MoveTemp(Packed.Vertices);
-    Lods[0].Indices = MoveTemp(Packed.Indices);
 
     FTelperionMeshOptions Options;
     Options.NumUVChannels = 7;

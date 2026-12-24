@@ -839,7 +839,7 @@ fn twigs_and_leaves_maintain_exact_spatial_contact() {
             let roots: Vec<_> = (0..count)
                 .map(|i| {
                     let first = i * stride;
-                    let peg = first + base.positions.len() - 2;
+                    let peg = first + stride - 2;
                     if elem.indices.contains(&(peg as u32)) {
                         elem.positions[peg]
                     } else {

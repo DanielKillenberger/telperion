@@ -69,7 +69,10 @@ fn kernel_averages_comparisons_and_offsets_the_receiver() {
     let pipeline = pipeline(
         &gpu,
         &[None, None, Some(shadow.layout())],
-        &module,
+        &crate::later::Module::from({
+            let module = module.clone();
+            move || module
+        }),
         surface,
         &[],
         Depth::Behind,
@@ -244,7 +247,10 @@ fn pcss_penumbra_tightens_for_closer_blockers() {
     let pipeline = pipeline(
         &gpu,
         &[None, None, Some(shadow.layout())],
-        &module,
+        &crate::later::Module::from({
+            let module = module.clone();
+            move || module
+        }),
         surface,
         &[],
         Depth::Behind,

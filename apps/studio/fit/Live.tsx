@@ -49,8 +49,8 @@ export interface Studio {
   openPublish(): void;
   /** Says whether an AI client's session is open. */
   live(open: boolean): void;
-  /** The library address of the tree this one started from, or nothing. */
-  link: string;
+  /** The agent has asked for this tree, which is about to grow. */
+  choose(tree: GrowerParams): void;
 }
 
 const frames = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
@@ -138,13 +138,16 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       settle: frames,
       scene: () => props.current.studio.scene(),
       setScene: patch => props.current.studio.setScene(patch),
-      open: async id => (await libraryTree("?tree=" + id, new AbortController().signal)).params,
+      async open(id) {
+        const { params } = await libraryTree("?tree=" + id, new AbortController().signal);
+        props.current.studio.choose(params);
+        return params;
+      },
       community,
       draft: () => props.current.studio.draft.current(),
       setDraft: draft => props.current.studio.draft.set(draft),
       get human() { return props.current.studio.human; },
       openPublish: () => props.current.studio.openPublish(),
-      link: () => props.current.studio.link,
       send: fields => lifecycle.current!.run(signal =>
         publish(props.current.fit.tools.params(), fields, "", signal),
       ),

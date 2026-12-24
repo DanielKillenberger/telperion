@@ -292,7 +292,9 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     const settled = stage.working === current.current && !stage.busy && !stage.error;
     return {steps,head,stats:settled ? stage.stats : null,paired:!!local};
   };
-  return {params,setParams,restoreParams,tools,live,away,head:local?.head ?? head,entries:local?.entries ?? steps,
+  // An edit still growing is on the canvas before it is a step, and may yet be refused.
+  const placed = local ? params : steps[head].params;
+  return {params,placed,setParams,restoreParams,tools,live,away,head:local?.head ?? head,entries:local?.entries ?? steps,
     session:local?.session,pairedPayload:local?.payload,
     citations:local?.payload?.provenance.rows ?? steps[head].rows,disconnect,pair,payload,error,setError,
     message:(text:string,photos:string[])=>sync({op:"message",step:local?.head,text,photos})};

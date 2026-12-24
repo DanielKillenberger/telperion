@@ -8,7 +8,11 @@
 //! strictly indirect/IBL ambient and contact shadows multiply strictly direct sun.
 //! When dormant (Clay, `View::Leaf`, reflection mirror), a 1×1 white dummy texture
 //! `(1, 1, 0, 0)` is bound with zero shader branches.
-use crate::{device::Gpu, shaders};
+use crate::{
+    device::Gpu,
+    later::{Later, Module},
+    shaders,
+};
 
 const DEPTH_FORMAT_HALF: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 const AO_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -141,10 +145,10 @@ pub(crate) struct Ssao {
     depth_layout: wgpu::BindGroupLayout,
     trace_layout: wgpu::BindGroupLayout,
     blur_layout: wgpu::BindGroupLayout,
-    depth_pipe: wgpu::ComputePipeline,
-    trace_pipe: wgpu::ComputePipeline,
-    blur_h_pipe: wgpu::ComputePipeline,
-    blur_v_pipe: wgpu::ComputePipeline,
+    depth_pipe: Later<wgpu::ComputePipeline>,
+    trace_pipe: Later<wgpu::ComputePipeline>,
+    blur_h_pipe: Later<wgpu::ComputePipeline>,
+    blur_v_pipe: Later<wgpu::ComputePipeline>,
     white_view: wgpu::TextureView,
     targets: Option<Targets>,
 }
@@ -287,25 +291,32 @@ impl Ssao {
                 entries: &[half_read, ao_write],
             });
 
-        let module = shaders::module(gpu, "ssao", shaders::ssao());
-        let pipe = |label: &str, entry_point: &str, group1: &wgpu::BindGroupLayout| {
-            let layout = gpu
-                .device
-                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some(label),
-                    bind_group_layouts: &[Some(&frame_layout), Some(group1)],
-                    immediate_size: 0,
-                });
-            gpu.device
-                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&layout),
-                    module: &module,
-                    entry_point: Some(entry_point),
-                    compilation_options: Default::default(),
-                    cache: None,
-                })
-        };
+        let module = Module::new(gpu, "ssao", shaders::ssao);
+        let pipe =
+            |label: &'static str, entry_point: &'static str, group1: &wgpu::BindGroupLayout| {
+                let layout = gpu
+                    .device
+                    .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some(label),
+                        bind_group_layouts: &[Some(&frame_layout), Some(group1)],
+                        immediate_size: 0,
+                    });
+                let module = module.clone();
+                Later::compute(
+                    gpu,
+                    label,
+                    Box::new(move |told| {
+                        told(&wgpu::ComputePipelineDescriptor {
+                            label: Some(label),
+                            layout: Some(&layout),
+                            module: &module,
+                            entry_point: Some(entry_point),
+                            compilation_options: Default::default(),
+                            cache: None,
+                        })
+                    }),
+                )
+            };
         let depth_pipe = pipe(
             "ssao depth",
             if msaa { "depth_msaa" } else { "depth_single" },
@@ -332,6 +343,16 @@ impl Ssao {
             white_view: Self::white_dummy(gpu),
             targets: None,
         }
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn programs(&self) -> [&dyn crate::later::Needed; 4] {
+        [
+            &self.depth_pipe,
+            &self.trace_pipe,
+            &self.blur_h_pipe,
+            &self.blur_v_pipe,
+        ]
     }
 
     pub(crate) fn white_view(&self) -> &wgpu::TextureView {

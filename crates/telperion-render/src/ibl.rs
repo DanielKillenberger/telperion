@@ -7,7 +7,11 @@
 //! only when the sun, the sky or the ground under them changed.
 use std::sync::Mutex;
 
-use crate::{device::Gpu, shaders};
+use crate::{
+    device::Gpu,
+    later::{Later, Module},
+    shaders,
+};
 
 /// The edge of one face of the sharpest level, in texels.
 pub(crate) const FACE: u32 = 64;
@@ -29,8 +33,8 @@ pub(crate) type Key = [[f32; 4]; 6];
 pub(crate) struct Ibl {
     view: wgpu::TextureView,
     sampler: wgpu::Sampler,
-    sky: wgpu::ComputePipeline,
-    gather: wgpu::ComputePipeline,
+    sky: Later<wgpu::ComputePipeline>,
+    gather: Later<wgpu::ComputePipeline>,
     frame: wgpu::BindGroup,
     levels: [wgpu::BindGroup; LEVELS as usize],
     /// What the cube was last baked from, and how many times it has been.
@@ -161,8 +165,8 @@ impl Ibl {
                     entries,
                 })
         });
-        let module = shaders::module(gpu, "sky light", shaders::sky_ibl());
-        let pipeline = |entry_point: &str, level: &wgpu::BindGroupLayout| {
+        let module = Module::new(gpu, "sky light", shaders::sky_ibl);
+        let pipeline = |entry_point: &'static str, level: &wgpu::BindGroupLayout| {
             let layout = gpu
                 .device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -170,15 +174,21 @@ impl Ibl {
                     bind_group_layouts: &[Some(&frame_layout), Some(level)],
                     immediate_size: 0,
                 });
-            gpu.device
-                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some("sky light"),
-                    layout: Some(&layout),
-                    module: &module,
-                    entry_point: Some(entry_point),
-                    compilation_options: Default::default(),
-                    cache: None,
-                })
+            let module = module.clone();
+            Later::compute(
+                gpu,
+                "sky light",
+                Box::new(move |told| {
+                    told(&wgpu::ComputePipelineDescriptor {
+                        label: Some("sky light"),
+                        layout: Some(&layout),
+                        module: &module,
+                        entry_point: Some(entry_point),
+                        compilation_options: Default::default(),
+                        cache: None,
+                    })
+                }),
+            )
         };
         let frame = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("sky light frame"),
@@ -232,6 +242,11 @@ impl Ibl {
             #[cfg(test)]
             texture,
         }
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn programs(&self) -> [&dyn crate::later::Needed; 2] {
+        [&self.sky, &self.gather]
     }
 
     /// Bakes the cube again when `key` is not what it was last baked from.

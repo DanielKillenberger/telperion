@@ -9,9 +9,12 @@ use telperion_core::{
 };
 use wgpu::util::DeviceExt;
 
+#[cfg(any(test, target_arch = "wasm32"))]
+use crate::later::Needs;
 use crate::{
     device::Gpu,
     ibl::Ibl,
+    later::{Later, Module},
     pass::{depth_only_prepass_pipeline, prepass_pipeline, Depth, Stage, Surface},
     shaders,
     shadow::{Light, Shadow},
@@ -181,6 +184,8 @@ pub struct Scene {
     /// The submitted leaf's characteristic thinning radius (`frame::thin_radius`),
     /// which thinning measures its size on screen by (fn-246).
     leaf_radius: f32,
+    /// The submitted crown's `Instances::overlap`.
+    leaf_overlap: f32,
     /// The submitted leaf's margin band as a share of its area, by width.
     band_shares: BandShares,
     /// The ellipsoid the submitted crown's placements fill, which a leaf's
@@ -224,11 +229,11 @@ pub struct Scene {
     organ_bind_group: wgpu::BindGroup,
     organ_bind_group_white: wgpu::BindGroup,
     organ_uniforms: crate::buffer::Owned,
-    pipeline: wgpu::RenderPipeline,
-    clay_pipeline: wgpu::RenderPipeline,
-    depth_pipeline: wgpu::RenderPipeline,
-    depth_only_pipeline: wgpu::RenderPipeline,
-    sky: wgpu::RenderPipeline,
+    pipeline: Later<wgpu::RenderPipeline>,
+    clay_pipeline: Later<wgpu::RenderPipeline>,
+    depth_pipeline: Later<wgpu::RenderPipeline>,
+    depth_only_pipeline: Later<wgpu::RenderPipeline>,
+    sky: Later<wgpu::RenderPipeline>,
     vertices: crate::buffer::Owned,
     indices: crate::buffer::Owned,
     index_count: u32,
@@ -242,7 +247,7 @@ pub struct Scene {
     figure_bounds: Bounds,
     /// Where the person stands now.
     placement: Placement,
-    caster: wgpu::RenderPipeline,
+    caster: Later<wgpu::RenderPipeline>,
 }
 
 impl Scene {
@@ -366,7 +371,7 @@ impl Scene {
             "organ",
         );
 
-        let shader = shaders::module(gpu, "scene", shaders::scene());
+        let shader = Module::new(gpu, "scene", shaders::scene);
         // The room takes no selection, so the group between the light and the
         // shadow map is a hole in its layout rather than a group it binds.
         let groups = [Some(&layout), None, Some(shadow)];
@@ -422,7 +427,7 @@ impl Scene {
         let sky = crate::pipeline(
             gpu,
             &groups,
-            &shaders::module(gpu, "sky", shaders::sky()),
+            &Module::new(gpu, "sky", shaders::sky),
             surface,
             &[],
             Depth::Behind,
@@ -455,6 +460,7 @@ impl Scene {
             mask: false,
             section_roundness: 0.0,
             leaf_radius: 0.0,
+            leaf_overlap: 0.0,
             band_shares: BandShares::default(),
             crown: None,
             volumetric_sky: false,
@@ -635,9 +641,11 @@ impl Scene {
 
     /// The supernatural group's leaf mirrors for the subject that is up,
     /// set after its material.
-    /// What the frame reads of the submitted leaf element: its section
+    /// What the frame reads of the submitted leaves: how they overlap, their section
     /// and its margin band's area share. Every submission path sets it.
-    pub(crate) fn set_leaf(&mut self, element: &telperion_core::foliage::Element) {
+    pub(crate) fn set_leaf(&mut self, leaves: &telperion_core::mesh::Foliage) {
+        let element = &leaves.element;
+        self.leaf_overlap = leaves.instances.overlap;
         self.section_roundness = element.section_roundness;
         self.leaf_radius = crate::select::frame::thin_radius(element);
         self.band_shares = BandShares::of(element);
@@ -726,6 +734,11 @@ impl Scene {
     /// That same box, for a caller that has to hand it to another pass.
     pub fn leaf_reference(&self) -> telperion_core::foliage::Reference {
         self.leaf_reference
+    }
+
+    /// How much the crown's leaves lie over one another.
+    pub(crate) fn leaf_overlap(&self) -> f32 {
+        self.leaf_overlap
     }
 
     /// The background the frame is cleared to: the room's cool neutral, or the
@@ -844,6 +857,38 @@ impl Scene {
             draw_calls: 1,
             triangles: 0,
             instances: 0,
+        }
+    }
+
+    /// The programs the room, its light and the screen's own shade take in
+    /// `view`; a pair's trees share a frame without that shade.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn needs<'a>(
+        &'a self,
+        view: View,
+        figure: bool,
+        place: crate::Place,
+        needs: &mut Needs<'a>,
+    ) {
+        needs.extend(self.ibl.programs());
+        if view == View::Leaf {
+            return;
+        }
+        if figure {
+            needs.push(&self.caster);
+        }
+        if place == crate::Place::Last {
+            return;
+        }
+        if view == View::Clay {
+            needs.push(&self.clay_pipeline);
+            return;
+        }
+        needs.push(&self.sky);
+        needs.push(&self.pipeline);
+        if place == crate::Place::Solo {
+            needs.push(&self.depth_pipeline);
+            needs.extend(self.ssao.programs());
         }
     }
 

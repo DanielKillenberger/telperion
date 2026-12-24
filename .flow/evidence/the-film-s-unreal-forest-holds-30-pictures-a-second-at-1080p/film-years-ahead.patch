@@ -9,13 +9,13 @@
 +        // shows, not as they stand when the worker is free, or two runs would grow two trees.
 +        struct FStood { int32 Frame; decltype(Crowns) At; };
 +        TArray<FStood> Stood;
-+        constexpr int32 LeadFrames = 24;
++        constexpr int32 LeadFrames = 48;
 +        // Starts the tree's next year as soon as the last one is built, while a swap still wants it.
 +        auto Ahead = [&](int32 Tree, int32 n)
 +        {
 +            int32& Held = Waiting.FindOrAdd(Tree);
 +            auto* C = Trees[Tree].Comp;
-+            C->GrowthYearsAhead = 4;
++            C->GrowthYearsAhead = 8;
 +            if (Held >= C->GrowthYearsAhead) return;
 +            int32 Skip = Held, Due = MAX_int32;
 +            for (int32 k = NextSwap; k < Swaps.Num() && Due == MAX_int32; ++k) if (Swaps[k].Tree == Tree && Skip-- == 0) Due = Swaps[k].Frame;
@@ -76,7 +76,8 @@
 @@ -947,7 +967,7 @@
          }
  
-         Start(First, 40);
+-        Start(First, 40);
++        Start(First, 110);
 -        if (bAsync) for (int32 i : { LiveBirch, LiveOak, Cherry }) if (!Trees[i].Comp->IsGrowthBuildRunning()) { Shade(i); Trees[i].Comp->StepGrowthYearAsync(1, true); }
 +        if (bAsync) for (int32 i : { LiveBirch, LiveOak, Cherry }) Ahead(i, First);
          if (bLibrary) Library();

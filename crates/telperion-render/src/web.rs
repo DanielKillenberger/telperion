@@ -31,10 +31,10 @@ mod forest;
 mod growing;
 /// Two trees on the one canvas, and the clock a page holds them at.
 mod pair;
+mod ready;
 /// The timing protocol as a page runs it, kept beside this file rather than in
 /// it so neither outgrows the project's line rule.
 mod session;
-mod site_programs;
 /// Studio off-thread growth worker and synchronous wood-pick snapshot.
 mod studio_worker;
 
@@ -78,10 +78,12 @@ struct Live {
     /// Whether the picture changed since the last frame drew it (fn-246):
     /// an unchanged picture is not drawn again.
     redraw: crate::redraw::Redraw,
-    site_programs: [site_programs::Compilation; 2],
+    surfacing: [ready::Compilation; 3],
     /// Whether the most recent `frame()` call actually drew a whole frame into
     /// the swapchain, so synchronous canvas capture knows the buffer is fresh.
     last_frame_drew: bool,
+    /// Whether the most recent `frame()` call waited for its programs.
+    preparing: bool,
     wind_clock: crate::redraw::WindClock,
     /// Studio's scene as its editor last stated it, for the pointer to meet.
     preview: crate::environment::preview::Preview,
@@ -109,8 +111,9 @@ impl Live {
             stats: FrameStats::default(),
             drawing: Default::default(),
             redraw: Default::default(),
-            site_programs: Default::default(),
+            surfacing: Default::default(),
             last_frame_drew: false,
+            preparing: false,
             wind_clock: Default::default(),
             preview: Default::default(),
         })
@@ -283,16 +286,13 @@ pub struct WebRenderer {
 
 #[wasm_bindgen]
 impl WebRenderer {
-    /// A renderer on this canvas that can draw a tree, or a rejection naming
-    /// the condition that stopped it: no WebGPU, a software-only adapter, a
-    /// refused device, a wood program the browser refused, or the device lost
-    /// while the programs compiled.
+    /// A renderer on this canvas, or a rejection naming the condition that
+    /// stopped it: no WebGPU, a software-only adapter or a refused device.
+    /// Its programs compile while the page goes on, and `frame` draws once the
+    /// ones it needs are there or names the one the browser refused.
     pub fn create(canvas: HtmlCanvasElement) -> js_sys::Promise {
         future_to_promise(async move {
             let live = Live::new(canvas).await.map_err(js_error)?;
-            compile_programs(live.renderer.gpu(), false, false)
-                .await
-                .map_err(js_error)?;
             Ok(JsValue::from(Self {
                 live: Rc::new(RefCell::new(Some(live))),
             }))
@@ -560,6 +560,15 @@ impl WebRenderer {
             .is_some_and(|live| live.last_frame_drew)
     }
 
+    /// Whether the last `frame()` call still waited for the programs its
+    /// picture is drawn through: the canvas shows the one before it.
+    pub fn preparing(&self) -> bool {
+        self.live
+            .borrow()
+            .as_ref()
+            .is_some_and(|live| live.preparing)
+    }
+
     /// Draws one frame, when the picture changed (or the last frame failed)
     /// and the last one's work is no longer on the device; otherwise nothing.
     /// Returns `true` when the page should schedule another animation frame
@@ -574,7 +583,23 @@ impl WebRenderer {
         if let Some(lost) = live.renderer.gpu().lost() {
             return Err(js_error(lost));
         }
-        if !live.wood_ready()? {
+        // Every tree takes the frame's time before its programs are asked
+        // for: dew falls, or not, by the instant. Light the page holds moves
+        // when the page says so (`setTime`), which asks for its own frame;
+        // only a clock that runs asks for one here.
+        let light_active = live.clock.runs() && live.trees().any(|tree| tree.light_moves());
+        if light_active {
+            live.redraw.ask();
+        }
+        if let Some(seconds) = live.clock.seconds(light_active.then(page_ms)) {
+            for tree in live.trees() {
+                tree.set_time(seconds);
+            }
+        }
+        // A refused program leaves it so: no picture is there.
+        live.preparing = true;
+        live.preparing = !live.programs_ready()?;
+        if live.preparing {
             return Ok(true);
         }
         let order = std::sync::atomic::Ordering::Relaxed;
@@ -590,12 +615,6 @@ impl WebRenderer {
             && (tree.scene().wind_strength > 0.0
                 || tree.wind_touched()
                 || tree.shadow.grid.running(tree.scene(), tree.scene.wind_time));
-        // Light the page holds moves when the page says so (`setTime`), which
-        // asks for its own frame; only a clock that runs asks for one here.
-        let light_active = live.clock.runs() && live.trees().any(|tree| tree.light_moves());
-        if light_active {
-            live.redraw.ask();
-        }
         if wind_active {
             live.redraw.ask();
         } else if let Some(seconds) = live.wind_clock.stop() {
@@ -607,27 +626,13 @@ impl WebRenderer {
         if !live.redraw.due(in_flight, failed) {
             return Ok(wind_active || live.redraw.pending() || failed || in_flight);
         }
-        // Advance wind strictly when a frame is actually being drawn, using
-        // the monotonic high-resolution performance clock to prevent jitter.
-        let now = (wind_active || light_active).then(|| {
-            web_sys::window()
-                .and_then(|w| w.performance())
-                .map(|p| p.now())
-                .unwrap_or_else(js_sys::Date::now)
-        });
-        // Every tree takes the frame's time before any of them is drawn, and
-        // wind's clock is its own: it never moves an instant the page holds.
-        if let Some(seconds) = live.clock.seconds(now) {
-            for tree in live.trees() {
-                tree.set_time(seconds);
-            }
-        }
         // Trees in motion are drawn where their last step left them and take
         // the next one once the device has the picture: a step before it holds
         // the device up, and a tree that nearly fills a frame then misses every
         // second one. A tree at rest or just set steps first, so its first
         // picture is its own.
-        let wind = now.filter(|_| wind_active);
+        // Wind's clock is its own, and advances only when a frame is drawn.
+        let wind = wind_active.then(page_ms);
         let running = live.trees().all(|tree| tree.wind_running());
         if let (false, Some(now)) = (running, wind) {
             live.step_wind(now);
@@ -781,6 +786,13 @@ fn unpack_contacts(packed: &[f32]) -> Result<Vec<crate::Contact>> {
         }
         other => other.into(),
     })
+}
+
+/// The page's own monotonic clock, in milliseconds.
+fn page_ms() -> f64 {
+    web_sys::window()
+        .and_then(|w| w.performance())
+        .map_or_else(js_sys::Date::now, |p| p.now())
 }
 
 fn js_error(error: RenderError) -> JsError {
