@@ -19,6 +19,8 @@ const GAP = {
   proposal: { row: "/canopy/petioleTwist", meaning: "How far a stalk twists.", unit: "rad", low: 0, high: 3 },
 };
 
+const COPPER = { name: "Copper oak", author: "ada", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} } };
+
 /** The tries with their nearest row drawn, as a proof needs them. */
 const TRY = { paths: [LIFT], draw: LIFT };
 
@@ -215,7 +217,8 @@ describe("file_engine_gap", () => {
 
   it("names the published address only for the tree that was sent", async () => {
     const { use, log, host } = await bench();
-    host.link = () => "https://telperion.test/?tree=old";
+    vi.stubGlobal("location", { origin: "https://telperion.test" });
+    await host.tools.apply({ ...host.tools.params(), library: { id: "old", ...COPPER } }, {});
     await use("apply_patch", { set: { [LIFT]: 0.5 } });
     // The person goes on while the tree is posted.
     const send = host.send;
@@ -223,21 +226,19 @@ describe("file_engine_gap", () => {
     expect(await use("publish_to_library", { common_name: "Mine", author: "ada", licence: "CC BY 4.0", confirm: true })).toMatchObject({ status: "published" });
     await use("file_engine_gap", GAP);
     expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { published: null, from: "https://telperion.test/?tree=old" } } });
-    await use("revert_to_step", { step: 1 });
+    await use("revert_to_step", { step: 2 });
     await use("file_engine_gap", GAP);
     expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { published: "https://telperion.test/?tree=tree-1" } } });
   });
 
-  it("gives no address that opens another tree", async () => {
+  it("names the library entry a tree comes from", async () => {
     const { use, log, host } = await bench();
-    host.check!.page = () => "/?tree=old&tab=fit";
     await use("file_engine_gap", GAP);
-    expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { from: null, page: null } } });
-    const library = { name: "Copper oak", author: "ada", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} } };
-    await host.tools.apply({ ...host.tools.params(), library }, {});
-    host.link = () => "";
+    expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { from: null, page: "/tree/european-beech?age=40" } } });
+    vi.stubGlobal("location", { origin: "https://telperion.test" });
+    await host.tools.apply({ ...host.tools.params(), library: { id: "copper", ...COPPER } }, {});
     await use("file_engine_gap", GAP);
-    expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { base: "Copper oak", from: null, page: null } } });
+    expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { base: "Copper oak", from: "https://telperion.test/?tree=copper" } } });
   });
 
   it("takes mentions, links, references and markup apart", () => {
