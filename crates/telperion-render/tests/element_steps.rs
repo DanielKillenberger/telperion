@@ -147,7 +147,7 @@ fn families() -> [(&'static str, Family, &'static [usize]); 6] {
     [
         ("pine", at(Preset::ScotsPine, 30.0), &[0, 2]),
         ("spruce", at(Preset::NorwaySpruce, 30.0), &[0, 2]),
-        ("scales", scales, &[0, 2]),
+        ("scales", scales, &[0, 1]),
         ("compound leaf", compound, &[]),
         ("cherry", at(Preset::YoshinoCherry, 20.0), &[]),
         ("tube", tube, &[]),

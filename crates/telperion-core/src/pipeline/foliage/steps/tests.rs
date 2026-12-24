@@ -178,3 +178,41 @@ fn no_buffer_carries_what_is_never_drawn() {
         assert_eq!(spans, e.level_indices.len(), "{id}");
     }
 }
+
+/// Few of a flattened spray's scales face as the spray does and none may be
+/// turned, so its gap stays; needles make up for one another.
+#[test]
+fn a_step_that_faces_another_way_is_left_out() {
+    let mut f = Preset::NorwaySpruce.parameters();
+    f.age = 8.;
+    f.canopy.leaflet_count = 28.;
+    f.canopy.leaflet_pitch = 33.;
+    f.canopy.rachis_length = 0.09;
+    f.canopy.shoot_radius = 0.002;
+    f.canopy.spray_flatten = 0.88;
+    (f.element.length, f.element.width) = (0.008, 0.0054);
+    f.element.section_roundness = 0.74;
+    f.element.scale_appress = 0.92;
+    f.element.cross_segments = 2;
+    let mut all = elements();
+    all.push(("scales", own_element(&f)));
+    for (id, e) in all {
+        let shoot = Shoot::of(&e).unwrap();
+        let step = shoot.step(16, &SPINDLE);
+        let points: Vec<Vec3> = step
+            .blades
+            .iter()
+            .flat_map(|b| &b.points)
+            .copied()
+            .collect();
+        let drawn = Facing::of(&points, &indices(&step.blades, 0));
+        let apart = drawn.apart(&Facing::of(&e.positions, &e.indices));
+        let [first, second] = [0, 1].map(|i| complete(e.clone()).levels[i].indices.len() / 3);
+        assert_eq!(apart > FACING, id == "scales", "{id}: {apart}");
+        assert_eq!(
+            second > JUMP * first.max(8),
+            id == "scales",
+            "{id}: {first}, {second}"
+        );
+    }
+}

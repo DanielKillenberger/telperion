@@ -23,6 +23,7 @@ use super::{Element, Level};
 use crate::math::{ranked, Transcendental, Vec3};
 use part::{parts, strip, Blade, Cut, Part, BLADE, SPINDLE};
 use sky::Sky;
+use turn::Facing;
 
 mod gain;
 mod part;
@@ -50,6 +51,9 @@ const STRAY: f64 = 0.1;
 /// How far the sky one of the element's own levels hides may stand from the
 /// finest level's: past it, a tree would lighten where the level is drawn.
 const COVER: f64 = 0.1;
+/// How far a step in a gap may face from the way the finest level does: past
+/// it, the sun would light the step as another shoot.
+const FACING: f64 = 0.1;
 
 /// `e` with the steps its ladder misses; one that misses none as it came.
 pub(crate) fn complete(mut e: Element) -> Element {
@@ -290,7 +294,9 @@ fn lay(e: &mut Element, step: &Step) -> Level {
 /// stand nearer than it, so a step in a gap takes an error between its
 /// neighbours', as far along as its triangles are. Spindles are two triangles
 /// each: twice as many parts as blades, which hide more evenly from all sides.
+/// Where so few do not face as the whole shoot does, the gap stays.
 fn fill(e: &mut Element, shoot: &Shoot) {
+    let finest = Facing::of(&e.positions, &e.indices);
     let mut i = 0;
     while i + 2 < e.levels.len() && e.levels.len() < MOST {
         let [low, high] = [i, i + 1].map(|i| e.levels[i].clone());
@@ -309,9 +315,13 @@ fn fill(e: &mut Element, shoot: &Shoot) {
         let Some(mut step) = middle.map(|n| shoot.step(n, &SPINDLE)) else {
             continue;
         };
+        let points = step.blades.iter().flat_map(|b| &b.points);
+        let points: Vec<Vec3> = points.copied().collect();
+        let drawn = indices(&step.blades, 0);
         // One part may stand for several shares, so there may be fewer.
-        let count = indices(&step.blades, 0).len() / 3;
-        if apart(least, count).min(apart(count, most)) < APART {
+        let count = drawn.len() / 3;
+        let near = apart(least, count).min(apart(count, most)) < APART;
+        if near || Facing::of(&points, &drawn).apart(&finest) > FACING {
             continue;
         }
         let along = apart(least, count).ln() / apart(least, most).ln();

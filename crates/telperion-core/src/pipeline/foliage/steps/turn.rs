@@ -8,9 +8,35 @@ use super::{part::Part, Vec3};
 /// Sheets summed by the way they face: square metres times the outer product
 /// of their unit normals, a row an axis.
 #[derive(Clone, Copy)]
-struct Facing([Vec3; 3]);
+pub(super) struct Facing([Vec3; 3]);
 
 impl Facing {
+    /// The way a square metre of the triangles faces, over all of them.
+    pub fn of(points: &[Vec3], triangles: &[u32]) -> Self {
+        let mut all = Self([Vec3::ZERO; 3]);
+        let mut sheet = 0.;
+        for t in triangles.as_chunks::<3>().0 {
+            let [a, b, c] = t.map(|i| points[i as usize]);
+            let normal = (b - a).cross(c - a);
+            if normal.length_squared() > 0. {
+                all.add(normal.normalized(), normal.length());
+                sheet += normal.length();
+            }
+        }
+        Self(
+            all.0
+                .map(|row| row * (1. / f64::max(sheet, f64::MIN_POSITIVE))),
+        )
+    }
+
+    /// How far two such means stand apart: 0 where they face alike, the root
+    /// of two where each is flat and they stand square to one another.
+    pub fn apart(&self, other: &Self) -> f64 {
+        let rows = self.0.iter().zip(other.0);
+        let each = rows.map(|(a, b)| (*a - b).length_squared());
+        each.sum::<f64>().sqrt()
+    }
+
     fn add(&mut self, normal: Vec3, sheet: f64) {
         let Vec3 { x, y, z } = normal * sheet;
         for (row, along) in self.0.iter_mut().zip([x, y, z]) {
