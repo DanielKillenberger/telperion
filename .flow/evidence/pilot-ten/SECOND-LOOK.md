@@ -98,3 +98,16 @@ are wrong: values do it. The findings stay above only as a record. Four tries fo
 
 `paAgingRate` 0.007 to 0.003, `shootOrthotropy` 0.1 to 0, `wanderHi` 0.44 to 2.5, `sympodialAbort` 0.6 to 0.4, `sympodialOrderDecay` 0 to 0.3. These alone lose the
 low division on two of five seeds; `basitony` 0.9 and `basalBudRelease` 1 bring it back. `crownClearFrac` 0.36.
+
+## Third round, afternoon of 24 December
+
+By values only, twelve seeds of each species looked at, none broken. Stills and photographs of this round: `raw/large/` beside this file (not in git).
+The seed of a pair and the side it is seen from were chosen; lens, distance and aim are the photographer's.
+
+| Species | Better now | Still misses |
+|---|---|---|
+| 196 Rubber | the three leaflets hang from the end of their stalk and overlap like tiles; the outer half of each limb sinks, so the leaves lie in hanging layers down to about 2.5 m; the crown is nearly closed, darker and no longer yellow-green; bark in small red-brown plates | seen whole at 45 years there is still one leader, a pointed top and some straight limbs; at 45 years 15 to 17 m, the last round 16 to 19; the photograph has shoots with leaves on the trunk itself and pale new leaves at the tips |
+
+What moved the rubber tree: `/canopy/rachisArch` -0.5 (the leaf stalk droops; `upward` alone only turns the blade), `upward` -1.5 with `outward` 1, `/element/curl` -0.25;
+`lateralPitchHi` -1.2 with `tropismHi` 1.5 and `boughUpturn` -0.8 (the outer wood sinks); `fineShootLenM` 0.08 and `shootOrthotropy` 0.12 (denser);
+`transmissionStrength` 0.3 (no yellow light through the leaves).
