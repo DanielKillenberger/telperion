@@ -1,0 +1,30 @@
+# Result, as measured on 24 Dec 2026
+
+Not finished: the scales' coarsest step fails the light test, and the film's look waits for a decision.
+
+## The new steps on the needle light of 7471631b2
+
+`element_steps`, limits 0.08 under one sun and 0.06 over all suns.
+
+| Step | Worst under one sun | |
+| --- | --- | --- |
+| Spruce, 32 and 128 triangles | 0.030 | passes |
+| Pine, 32 triangles | 0.060 | passes |
+| Scales (a tree of the test, no shipped species), 32 triangles | 0.102, and 0.064 over all | fails |
+| Pine, its old step before the finest, not part of this change | 0.125 | fails |
+
+Tried for the scales and taken back: new steps only where every part is a round shaft. It also removed the pine's step, because a pine needle is an open trough.
+
+## The film
+
+Unreal at 1080p, the card alone, occlusion culling on, light setting 24, two rounds in turn. "New steps" draws every conifer with its own shoots at the step the plugin chooses, with the 6-triangle card held back to 0.4 of the size the plugin gives it.
+
+| Frame | Fixed conifers, ms | New steps, ms | Full detail, ms (one run) |
+| --- | --- | --- | --- |
+| f352 | 27.6, 27.8 | 28.5, 28.3 | 177 |
+| f712 | 30.8, 30.8 | 31.8, 31.8 | 240 |
+| f977 | 33.0, 33.5 | 34.2, 34.3 | 259 |
+
+All runs used the leaf material changed for the needle light, so the fixed conifers' times are not exactly the owner's film. Other programs were using the processor.
+
+`film-f352.jpg`, `film-f712.jpg` and `film-f977.jpg` show the film as it is, the new steps and full detail, enlarged. f352 shows no difference from full detail and f712 is close to it. In f977 the solid rods are gone, but enlarged the shoots against the sky are still more speckled than at full detail.
