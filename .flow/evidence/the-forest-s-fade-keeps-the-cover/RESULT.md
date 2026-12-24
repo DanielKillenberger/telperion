@@ -21,3 +21,15 @@ Tried for the sizes in a fade, as a power of `cos` and `sin`:
 | 0.5 (taken) | 0.958 | 1.167 |
 | 0.45 | 0.958 | 1.192 |
 | 0.4 | 0.958 | 1.217 |
+
+## With distant crowns and the needle light merged in
+
+The same test, 24 Dec 2026, on top of #357, #350 and the needle light. The distant shapes now hide as much sky as the full shoot does (#357), and one middle step of the pine is gone (the needle light); the fade itself is as above.
+
+| Cover of the full shoot, 5 to 200 m | Fade alone (above) | All together |
+|---|--:|--:|
+| Lowest mean over eight sides | 0.958 | 0.974 at 14 m |
+| Highest mean, inside a fade | 1.167 | 1.196 at 5 m |
+| Worst single side | 0.873 | 0.903 at 14 m |
+
+From 25 m on the simplest shape covers 1.03 as the mean and 0.94 from its worst side.
