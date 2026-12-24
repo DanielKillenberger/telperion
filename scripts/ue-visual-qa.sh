@@ -10,7 +10,7 @@
 #   - NEVER opens a visible desktop window (-AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound).
 #   - Run it as `telperion-heavy 8 --card -- scripts/ue-visual-qa.sh ...` (docs/heavy-queue.md); alone it takes
 #     /tmp/telperion-gpu.lock itself. Both run with VK_LOADER_LAYERS_DISABLE=~implicit~.
-#   - Operates strictly inside ephemeral /tmp/telperion-ue-qa-project/ (never touches user sandbox projects).
+#   - Operates strictly inside ephemeral /var/tmp/telperion-ue-qa-project/ (never touches user sandbox projects).
 
 set -euo pipefail
 
@@ -19,8 +19,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 UE_ROOT="${UE_ROOT:-/home/daniel/UnrealEngine/UE_5.9}"
 # Fixed ephemeral staging path and mandatory GPU lock (never overridable so user projects
 # like ~/Projects/TelperionUE5Demo can never be touched and GPU locking can never be bypassed).
-readonly QA_PROJECT_DIR="/tmp/telperion-ue-qa-project"
-readonly QA_STAGE_LOCK="/tmp/telperion-ue-qa-stage.lock"
+readonly QA_PROJECT_DIR="/var/tmp/telperion-ue-qa-project"
+readonly QA_STAGE_LOCK="/var/tmp/telperion-ue-qa-stage.lock"
 readonly GPU_LOCK="/tmp/telperion-gpu.lock"
 OUT_DIR="${OUT_DIR:-/tmp/telperion-gallery/ue-visual-qa}"
 PRESET_ID="${PRESET_ID:-oregon-white-oak}"
@@ -74,7 +74,7 @@ if [[ ! -f "$REPO_ROOT/target/release/libtelperion_ffi.so" ]]; then
 fi
 
 # Serialize concurrent Visual QA invocations across staging, compilation, and capture so
-# parallel runs never clobber /tmp/telperion-ue-qa-project while keeping /tmp/telperion-gpu.lock
+# parallel runs never clobber /var/tmp/telperion-ue-qa-project while keeping /tmp/telperion-gpu.lock
 # scoped tightly around Vulkan execution.
 exec 9>"$QA_STAGE_LOCK"
 if [[ -n "${TELPERION_CARD:-}" ]]; then

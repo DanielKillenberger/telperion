@@ -4,6 +4,7 @@
 
 ```bash
 telperion-heavy 8 --threads 4 -- python3 scripts/gate.py       # memory only
+python3 scripts/gate.py --device  # not inside the queue: it queues each part that draws itself
 telperion-heavy 6 --card -- npm run test:landscape             # memory and the card, 10 minutes at most
 telperion-heavy 8 --card --minutes 25 -- scripts/ue-visual-qa.sh --skip-cargo
 telperion-heavy status            # who holds what, who waits, how long and for what

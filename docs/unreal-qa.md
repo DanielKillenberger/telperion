@@ -9,7 +9,7 @@ Native FFI tests (`ffi_smoke.cpp`) and `RunUAT.sh BuildPlugin` prove ABI math an
 - Unreal Engine 5.9 installed at `/home/daniel/UnrealEngine/UE_5.9` (override with `UE_ROOT=...`).
 - **Headless / Offscreen Only:** Every Unreal Engine run uses `-AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound` so no desktop window ever opens or steals focus.
 - **GPU Serialization:** Run the harness as `telperion-heavy 8 --card -- scripts/ue-visual-qa.sh ...` ([heavy-queue.md](heavy-queue.md)): it waits for memory and the card together, and ends after 10 minutes unless `--minutes N` (at most 30) asks for more. It compiles with the card held, so build the FFI library first and pass `--skip-cargo`. Alone, the script takes `/tmp/telperion-gpu.lock` itself for its Vulkan runs. Both set `VK_LOADER_LAYERS_DISABLE=~implicit~`.
-- **Zero Sandbox Mutation:** The harness builds inside ephemeral `/tmp/telperion-ue-qa-project/` and writes captures to `/tmp/telperion-gallery/ue-visual-qa/` — it never touches user projects (e.g. `~/Projects/TelperionUE5Demo`) or repo-tracked files during QA runs.
+- **Zero Sandbox Mutation:** The harness builds inside ephemeral `/var/tmp/telperion-ue-qa-project/` and writes captures to `/tmp/telperion-gallery/ue-visual-qa/` — it never touches user projects (e.g. `~/Projects/TelperionUE5Demo`) or repo-tracked files during QA runs.
 - **Rebuild Copied Projects Before Running:** A copied Unreal project must be rebuilt before it runs; its compiled module embeds the first project's absolute library path (`libtelperion_ffi.so` / plugin path) and otherwise loads the plugin twice.
 
 ## 2. Commands
@@ -22,7 +22,7 @@ telperion-heavy 8 --card -- scripts/ue-visual-qa.sh
 
 What this does:
 1. Builds release `libtelperion_ffi.so` (`cargo build --release -p telperion-ffi`; pass `--skip-cargo` if already current).
-2. Stages `plugins/unreal/Telperion/` and the `TelperionVisualQA` commandlet (`scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp`) into `/tmp/telperion-ue-qa-project/`.
+2. Stages `plugins/unreal/Telperion/` and the `TelperionVisualQA` commandlet (`scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp`) into `/var/tmp/telperion-ue-qa-project/`.
 3. Compiles `TelperionVisualQAEditor Linux Development` against UE 5.9.
 4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan with the card to itself, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check and an Age-20 `japanese-maple` pass verifying crisp 1024² SDF `BLEND_Masked` 7-ray palmate leaves, smooth maple bark, and shadows).
 5. Captures 14 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
