@@ -105,7 +105,7 @@ At that distance a step keeps the tree's height to 1.5 % or two pixels, its outl
 Limits:
 
 - A step does not move in wind, and its fruit is drawn in the petals' colour.
-- A step can be brighter than the tree it stands for, by up to 12 %, and by up to 20 % on the oak with the sun behind it.
+- A step can be brighter than the tree it stands for, by up to 14 %, and by up to 20 % on the oak with the sun behind it.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error` has flat blades for needles, and Three.js lights them as flat. Up close they look coarser than the real needles, and up to a quarter too bright or too dark. The Studio shades them round; that comes to this package before 1.0. Leave `error` out where the camera stands close.
 
