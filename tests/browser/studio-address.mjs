@@ -51,6 +51,7 @@ async function studio(path) {
     return route.fulfill(found ? { json: found } : { status: 404, json: {} });
   });
   await page.route('**/api/trees?*', route => route.fulfill({ json: { cards: LIBRARY.slice(0, 2).map(tree => ({ ...tree, tags: [], tier: 'community' })), cursor: '' } }));
+  await page.route('**/looks/oak-gold.json', route => route.fulfill({ json: { canopy: { upward: 0.3 } } }));
   await page.route('**/api/gifts/planted/*', route => route.fulfill({ json: GIFT }));
   await page.route('**/api/gifts/assets/*', route => route.fulfill({ contentType: 'image/png', body: DOT }));
   await page.route('**/api/mcp/sessions', route => route.fulfill({
@@ -218,6 +219,26 @@ const cases = {
     await at.stands('Birch of ada');
     assert.equal(await at.rests(), '/?tree=birch');
     assert.equal(await at.entries(), entries + 1);
+    await at.close();
+  },
+  async 'a saved look keeps its address until another tree stands, and has it again'() {
+    const at = await studio('/?look=oak-gold&species=japanese-maple');
+    await at.stands('oak-gold');
+    await at.pair();
+    const look = await at.rests();
+    assert.match(look, /^\/\?look=oak-gold&species=japanese-maple&tab=fit/);
+    const { step } = await did(at.call('get_studio_state', {}));
+    await refused(at.call('select_preset', { id: 'refused' }), /^build-refused/);
+    assert.equal(await at.rests(), look);
+    await did(at.call('select_preset', { id: 'birch' }));
+    assert.equal(await at.rests(), B);
+    await did(at.call('revert_to_step', { step }));
+    assert.equal(await at.rests(), look);
+    await did(at.call('select_preset', { id: 'birch' }));
+    assert.equal(await at.rests(), B);
+    await at.page.goBack();
+    await at.stands('oak-gold');
+    assert.equal(await at.rests(), look);
     await at.close();
   },
   async 'a gift keeps its address until another tree stands, and has it again'() {
