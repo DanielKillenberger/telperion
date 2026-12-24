@@ -141,6 +141,7 @@ const sculpt: Record<string, SculptRow[]> = {
     ["Flowers per cluster", "/bloom/florets", [1, 15]],
     ["Stalk length", "/bloom/pedicel", [0, 0.06]],
     ["Cluster variety", "/bloom/spreadVariation"],
+    ["Stalk branching", "/bloom/stalkBranching"],
     ["Bloom opening", "/bloom/open"],
     ["Old wood flowering", "/bloom/oldWoodFlowering"],
     ["Fruit set", "/bloom/fruitSet"],

@@ -60,7 +60,7 @@ namespace
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
     constexpr float CurrentPathBBarkMaterialGraphVersion = 5.8f;
-    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.9f;
+    constexpr float CurrentPathBFoliageMaterialGraphVersion = 6.0f;
 
 #if WITH_EDITOR
     // The core drops a leaf when its senescence reaches 1 (foliage_pack.rs), and
@@ -89,6 +89,8 @@ namespace
     // opens about its own base; a stalk vertex, folded on that base in the mesh,
     // grows out by the maths TelperionStalk.ush shares with stalk.wgsl. `anchor`
     // is how far from the seat a point stands that no blade reach accounts for.
+    // A forked cluster's stalks (StalkSeat.x above 0) stand through the whole
+    // bloom, since each may bear a flower that opens before its own.
     const TCHAR* FlowerPoseHlsl = TEXT(
         "float3x3 worldToLocal = DFToFloat3x3(GetWorldToLocalDF(Parameters));\n"
         "float3x3 instToLocal = mul(DFToFloat3x3(GetInstanceToWorldDF(Parameters)), worldToLocal);\n"
@@ -96,7 +98,8 @@ namespace
         "if (LeafUV0.x > -0.5) {\n"
         "    anchor = bladeOff - fromBase;\n"
         "    bladeOff = anchor + fromBase * fScale;\n"
-        "} else if (fScale > 0.001) {\n"
+        "} else if (fScale > 0.001 || (StalkSeat.x > 0.0 &&\n"
+        "    frac(SeasonFlowerParams.x - SeasonFlowerParams.y + 2.0) < SeasonFlowerParams.z)) {\n"
         "    FTelperionStalk stalk = TelperionStalkVertex(LeafUV0, TelperionStalkFromUE(LocalPos - fromBase) * 0.01,\n"
         "        normalize(TelperionStalkFromUE(-instToLocal[1])), normalize(TelperionStalkFromUE(instToLocal[2])),\n"
         "        normalize(TelperionStalkFromUE(instToLocal[0])), StalkSeat.x, StalkShare, FlowerStalkParams,\n"
