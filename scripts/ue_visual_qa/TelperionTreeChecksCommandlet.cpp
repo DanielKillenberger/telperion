@@ -345,6 +345,7 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
     if (Wanted(TEXT("Levels")))
     {
         CheckConiferLevels(Stage);
+        CheckShootLevels(Stage);
         CheckWoodLevels(Stage);
         CheckFlowerBounds(Stage, Cherry);
     }

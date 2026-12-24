@@ -26,6 +26,8 @@ struct FTelperionElementSource
     /** Covers all the mesh is built from: equal keys mean equal meshes, whatever tree asks. */
     uint64 Key() const;
     float RadiusM() const;
+    /** The radius Unreal picks a detail level by: a leaf's or shoot's bounds with their room for the wind. */
+    float MeasuredRadiusM() const;
 };
 
 /** The farthest any vertex of an element stands from its base. */
@@ -45,7 +47,7 @@ uint64 RachisKey(const FTelperionElementSource& Organ, const TelperionStalkParam
 /** Two triangles per blade past the coarsest level, then half as many, twice the size. */
 void AppendBladeQuads(const FTelperionElementSource& Source, float CoarsestDeviationM, TArray<FTelperionMeshLod>& Lods);
 
-/** The screen size at which `DeviationM` stands `Pixels` high at 1080p on an element `RadiusM` in radius. */
+/** The screen size at which `DeviationM` stands `Pixels` high at 1080p on a mesh Unreal measures as `RadiusM`. */
 inline float ScreenSizeAt(float RadiusM, float DeviationM, float Pixels)
 {
     return (Pixels / 540.0f) * (RadiusM / DeviationM);

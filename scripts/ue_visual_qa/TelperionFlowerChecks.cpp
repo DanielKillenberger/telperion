@@ -1,4 +1,4 @@
-// The box a tree's flowers share: the card culls every flower and picks its detail level by it.
+// The box a tree's flowers or shoots share: the card culls each of them and picks its detail level by it.
 #include "TelperionCheckStage.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -52,6 +52,33 @@ namespace
         Out.bRead = true;
         return Out;
     }
+
+    /** How many pixels at 1080p a conifer's shoot is off by, at the least and the most, where a coarser level begins. */
+    FFloatInterval ShootStepPixels(const UTelperionTreeComponent& Tree)
+    {
+        FFloatInterval Out(TNumericLimits<float>::Max(), 0.0f);
+        TelperionElementLodView Steps{};
+        const TelperionMesh* Core = Tree.GetTelperionMesh();
+        const UStaticMesh* Mesh = Tree.GetLeafInstancesComponent()->GetStaticMesh();
+        if (!Core || !Mesh || telperion_mesh_leaf_element_lods(Core, &Steps) != TELPERION_OK)
+        {
+            return Out;
+        }
+        const FStaticMeshRenderData* Data = Mesh->GetRenderData();
+        for (int32 l = 1; l < Data->LODResources.Num(); ++l)
+        {
+            const uint32 Indices = 3u * static_cast<uint32>(Data->LODResources[l].GetNumTriangles());
+            for (uint32 k = 0u; k < Steps.level_count; ++k)
+            {
+                if (Steps.levels[k].index_count == Indices)
+                {
+                    Out.Include(54000.0f * Steps.levels[k].deviation_m * Data->ScreenSize[l].Default /
+                        static_cast<float>(Mesh->GetBounds().BoxExtent.Size()));
+                }
+            }
+        }
+        return Out;
+    }
 }
 
 TArray<float> TelperionParamsWith(TArray<float> Params, const char* Group, const char* Name, float Value)
@@ -91,4 +118,15 @@ void CheckFlowerBounds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Ch
         FString::Printf(TEXT("  a floret 1/%.0f of that size pads them by %.0f cm, and flowers keep their detail (%.1f, before %.1f)"),
             1.0 / Tiny.SmallestFlower, Tiny.PadCm, Tiny.CoarsestFromCm, Before.CoarsestFromCm));
     Stage.Clear();
+}
+
+void CheckShootLevels(FTelperionCheckStage& Stage)
+{
+    for (const TCHAR* Species : { TEXT("scots-pine"), TEXT("norway-spruce") })
+    {
+        const FFloatInterval Pixels = ShootStepPixels(*Stage.Plant({ Species, 7, 12 }));
+        Stage.Check(Pixels.Min > 0.9f && Pixels.Max < 1.1f, FString::Printf(
+            TEXT("%s: a shoot changes its detail where the step is one pixel (%.2f to %.2f)"), Species, Pixels.Min, Pixels.Max));
+        Stage.Clear();
+    }
 }

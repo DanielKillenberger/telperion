@@ -53,6 +53,8 @@ private:
 void CheckShedPicture(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);
 /** The one box every flower of a tree is culled and given its detail by. */
 void CheckFlowerBounds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry);
+/** Where a conifer's shoots change their detail. */
+void CheckShootLevels(FTelperionCheckStage& Stage);
 /** The wood's coarser levels: none too near, and on a felled piece none short of the cut. */
 void CheckWoodLevels(FTelperionCheckStage& Stage);
 /** StepGrowthYearAsync against everything a game can do meanwhile. */

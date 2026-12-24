@@ -177,7 +177,7 @@ public:
     /** How many pixels at 1080p a coarser level of a broad leaf may bend off its finest one. Needles, scales and
      *  flowers keep to a pixel or two of their own, however high this is. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0.25", ClampMax = "16.0"))
-    float FoliageLodPixelError = 9.6f;
+    float FoliageLodPixelError = 6.4f;
 
     /** Merge the coarse canopy into StaticMesh BLASes for Hardware Ray Tracing when HWRT is active: one for an
      *  evergreen, at most eight for a tree that sheds, instead of 10k-30k individual leaf TLAS instances. */
