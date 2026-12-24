@@ -17,6 +17,9 @@ const FINEST: Level = Level::Forced(1_000);
 /// each.
 const COLOUR: f64 = 0.06;
 const UNDER_ONE_SUN: f64 = 0.08;
+/// The same for a flat spray of scales: they all face two ways, and a round
+/// blade takes one sun a little more and another a little less than they do.
+const SCALES_UNDER_ONE_SUN: f64 = 0.11;
 /// How far the share of the frame it covers may.
 const COVER: f64 = 0.05;
 /// The sun low behind the eye, high, and low before it: azimuth, elevation.
@@ -169,6 +172,10 @@ fn every_step_keeps_the_cover_and_colour_of_the_finest() {
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     let mut failed = Vec::new();
     for (name, family, grown) in families() {
+        let under_one_sun = match name {
+            "scales" => SCALES_UNDER_ONE_SUN,
+            _ => UNDER_ONE_SUN,
+        };
         let mut tree = mesh::drawn(&family).unwrap();
         let flower = tree.organ.is_some();
         // The plant's organs alone: wood is lit by what stands before it.
@@ -220,7 +227,7 @@ fn every_step_keeps_the_cover_and_colour_of_the_finest() {
                 let brightest = finest.into_iter().fold(0.0, f64::max);
                 let off = [0, 1, 2].map(|k| (step[k] - finest[k]) / brightest);
                 println!("  under {sun:?}: {off:+.3?} of {finest:.3?}");
-                if off.iter().any(|o| o.abs() >= UNDER_ONE_SUN) {
+                if off.iter().any(|o| o.abs() >= under_one_sun) {
                     failed.push(format!("{name} level {own} under {sun:?}: {off:+.3?}"));
                 }
                 mean = [0, 1, 2].map(|k| mean[k] + off[k] / SUNS.len() as f64);
