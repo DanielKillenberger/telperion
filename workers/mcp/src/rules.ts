@@ -1,5 +1,5 @@
 /* The tree check's plain rules, as scripts/tree-check has them in Python
- * (tries.py, gap.py, rules.py, verdict.py). scripts/tree-check/cases.json is
+ * (tries.py, gap.py, rules.py, answers.py). scripts/tree-check/cases.json is
  * run against both, so neither can move alone. No model is asked here. */
 
 export interface Bounds { bounds: [number, number | null]; count: boolean }
