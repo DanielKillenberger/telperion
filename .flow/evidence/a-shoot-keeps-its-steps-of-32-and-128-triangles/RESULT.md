@@ -1,6 +1,6 @@
 # Result, as measured on 24 Dec 2026
 
-The steps are done. The gate runs once #357 and the needle light are on master. The film waits for another Norway spruce: its shoots look like sticks at full detail too.
+The steps are done. The gate runs once the needle light is on master. The film waits for another Norway spruce: its shoots look like sticks at full detail too.
 
 ## The new steps on master 0976745bb with the needle light of 7471631b2
 
@@ -13,7 +13,9 @@ The steps are done. The gate runs once #357 and the needle light are on master. 
 | Scales (a tree of the test, no shipped species), 32 triangles | 0.102, and 0.064 over all | failed, now left out |
 | Pine, its old step before the finest, not part of this change | 0.125 | fails |
 
-The pine's old step is #357's to mend. Without the needle light the new steps fail: spruce up to 0.27, pine up to 0.25.
+With #357 merged in (e66899d6d) the new steps still pass: spruce 0.030, pine 0.064. The pine's old step of 828 triangles comes down to 0.106 and still fails, with the sun low before the eye. Drawn without this change's steps it reads the same, so #357 does not mend it and neither does this change.
+
+Without the needle light the new steps fail: spruce up to 0.27, pine up to 0.25.
 
 A step is left out where its triangles face another way than the finest level's (`FACING` in `steps.rs`, limit 0.1):
 
