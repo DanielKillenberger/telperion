@@ -20,7 +20,7 @@ About 4,000 spruces at 2560 x 1440 with shadows, RTX 3080, other work running on
 ## Acceptance Criteria
 
 - **R1** First a table from the ground view: how the time splits into choosing, shadows, near trees and far trees. The host answers before anything is built.
-- **R2** From the ground the test scene runs at 60 pictures a second in the median and 99 % of pictures under 20 ms, in WebGL and WebGPU, the card used by nothing else. If R1 shows this cannot be reached without a visible loss, the host gets the number and decides.
+- **R2** From the ground and from the high camera the test scene runs at 60 pictures a second, 99 % of pictures under 16.7 ms, in WebGL and WebGPU, the card used by nothing else. If R1 shows this cannot be reached without a visible loss, the host gets the number and decides.
 - **R3** After the needle light is on master, the light of spruce, pine, oak and birch is read again at every step. All are within 10 %, with the sun and against it.
 - **R4** The edge of the shadow map does not show from the high camera.
 - **R5** A slow walk-in clip on a spruce and an oak shows no change a person notices. The host looks at it.
@@ -34,6 +34,6 @@ About 4,000 spruces at 2560 x 1440 with shadows, RTX 3080, other work running on
 
 ## Decision Context
 
-- 24 Dec 2026, host: #371 was merged with these points open, because the first game that uses the package looks from a high camera, where it holds, and because the light can only be read properly after the needle light.
-- The bar of 99 % under 16.7 ms becomes 20 ms here (host): the 60 pictures a second are held by the median, and the old figure was never reached even from the high camera.
+- 24 Dec 2026, host: #371 was merged with these points open, because the first game that uses the package looks from a high camera, where the median holds, and because the light can only be read properly after the needle light.
+- The speed bar is the first spec's, unchanged.
 - Whether 1.0 waits for this has not been decided by the owner.
