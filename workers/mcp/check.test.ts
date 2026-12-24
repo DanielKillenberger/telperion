@@ -320,7 +320,7 @@ describe("check_tree", () => {
     const issues = [{ number: 7, title: "Engine gap: A stalk twists", body: "<!-- engine-gap /canopy/petioleTwist -->", html_url: "https://github.test/issues/7" }, { number: 8, title: "A crash", body: null }];
     const why = "it lifts the blade";
     const asked = model(MAJOR, { faults: [
-      { fault: 2, gap: "", issue: 0, moves: [{ row: LIFT, to: -0.75, why }, { row: LIFT, to: 0.5, why }, { row: LIFT, to: 1e9, why }, { row: "/canopy/nope", to: 1, why },
+      { fault: 2, gap: "a new organ", issue: 99, moves: [{ row: LIFT, to: -0.75, why }, { row: LIFT, to: 0.5, why }, { row: LIFT, to: 1e9, why }, { row: "/canopy/nope", to: 1, why },
         { row: "/surface/radialSegments", to: 20.5, why }, { row: "/traits/wood/rhoDry", to: 500, why }, { row: "/supernatural/scale", to: 2, why }, { row: "/skeleton/seed", to: 3, why }] },
       { fault: 1, gap: "a stalk that twists", issue: 7, moves: [] }] }, { issues });
     const { use } = await real({ measure: async wire => measures(wire, 10 + Math.random()) }, { JUDGE_KEY: "k", JUDGE_MODEL: "judge-1", GITHUB_TOKEN: "t" });
@@ -335,6 +335,13 @@ describe("check_tree", () => {
     expect(sent).toContain(`${LIFT} | 0.5 | `);
     expect(sent).toContain("7. Engine gap: A stalk twists");
     for (const absent of ["too many twigs", "A crash", "/traits/wood/", "\n/supernatural/"]) expect(sent).not.toContain(absent);
+  });
+
+  it("names a gap already reported beside the moves", async () => {
+    const issues = [{ number: 7, title: "Engine gap: A stalk twists", body: "<!-- engine-gap /canopy/petioleTwist -->", html_url: "https://github.test/issues/7" }];
+    model(MAJOR, { faults: [{ fault: 1, gap: "", issue: 7, moves: [{ row: LIFT, to: -0.75, why: "tips it" }] }] }, { issues });
+    const { use } = await real({ measure: async wire => measures(wire, 10 + Math.random()) }, { JUDGE_KEY: "k", JUDGE_MODEL: "judge-1", GITHUB_TOKEN: "t" });
+    expect((await use("check_tree", { kind: "real" })).faults).toMatchObject([{ moves: [{ row: LIFT }], gap: { lacks: "Engine gap: A stalk twists", issue: { number: 7 } } }, { moves: [] }]);
   });
 
   it("keeps the faults when nobody can sort them", async () => {

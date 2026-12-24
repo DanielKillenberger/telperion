@@ -30,7 +30,7 @@ const inside = (p: Parameter, v: number) => p.zero && v === 0
 
 const line = (p: Parameter, now: number | null) => {
   const [first] = p.meaning.split(/(?<=\.)\s/);
-  return `${p.path} | ${now ?? "not set"} | ${p.low} to ${Number.isFinite(p.high) ? p.high : "any"}${p.kind === "count" ? ", whole" : ""} ${p.unit} | ${first}`
+  return `${p.path} | ${now ?? "not set"} | ${p.low} to ${p.high < 1e300 ? p.high : "any"}${p.kind === "count" ? ", whole" : ""} ${p.unit} | ${first}`
     + (p.applies ? ` | asleep: ${p.applies}` : "");
 };
 
@@ -38,7 +38,7 @@ const SYSTEM = `A judge compared a computer-drawn tree with the real plant, or w
 
 - \`moves\`: the parameters that could plausibly mend it, the likeliest first, ${MOVES_MAX} at most: the row's path exactly as listed, the value to try, inside the bounds and not today's, and in under 25 words what it should change. A row is asleep under the condition given: name it only where the condition does not hold, or together with the row that wakes it. A switch cannot be a move: where one has to be on, say so in \`why\`. Prefer a cause in the plant's growth to a look laid on top.
 - \`gap\`: only where no listed parameter could plausibly do it: in under 30 words the growth, organ or material the engine lacks, not the look. Else empty. When in doubt it is no gap: name the moves.
-- \`issue\`: the number of the open gap below that is this one, by its cause and not by a likeness of words, or 0.
+- \`issue\`: go through the open gaps below for every fault. The number of the one whose missing cause would explain this fault, also where you name moves, because somebody has already shown that the parameters fall short there. 0 where none does; a likeness of words is not enough.
 - Where you know neither a move nor a gap, leave both empty. Do not guess.
 
 Two faults may need opposite moves of one row; say so in \`why\`. You do not say whether the tree is good, and you never change a fault.
@@ -83,10 +83,10 @@ export async function sort(env: Env, kind: Kind, faults: readonly Fault[], sheet
         return known && inside(known, to) && to !== now(row) ? [{ row, now: now(row), to, unit: known.unit, why: oneLine(why), ...(known.applies && { asleep_when: known.applies }) }] : [];
       }).slice(0, MOVES_MAX);
       const lacks = oneLine(mine?.gap ?? "");
-      // A fault with a move to try is not yet a gap.
-      if (moves.length || !lacks) return { ...fault, moves };
-      const issue = open.find(g => g.number === mine!.issue);
-      return { ...fault, moves, gap: { lacks, ...(issue && { issue }) } };
+      const issue = open.find(g => g.number === mine?.issue);
+      if (issue) return { ...fault, moves, gap: { lacks: lacks || issue.title, issue } };
+      // A fault with a move to try is not yet a new gap.
+      return moves.length || !lacks ? { ...fault, moves } : { ...fault, moves, gap: { lacks } };
     });
     return { faults: sorted, notes };
   } catch { return bare("The model that sorts the faults gave no answer that can be read. Find rows with search_parameters."); }

@@ -44,7 +44,18 @@ Most parts exist and stay: the questions (`scripts/tree-check/rubric.md`), the t
 
 - The first real run (`.flow/evidence/qa-brings-a-species-as-close-as-its-parameters-reach/FIRST-RUN.md`): hawthorn and witch hazel are both "not finished", and the owner calls both "Good enough" (24 December, 15:35). On the hawthorn both judges of the guard found the older version closer. The owner's word stands and nothing was put back. The owner has not yet picked between before and after.
 - R7 needed all four species. Teak and Norway spruce were "Not yet" for the owner and are being retuned by another session, so R7 is split instead of waiting. The owner's words are in the new spec.
-- R8, decided by the builder: the judge's request keeps its rule that it reads no parameter, so a second request, text only, sorts the severe faults into moves and gaps. The server checks each move against the parameter table. Wood physiology, age, seed and switches are never offered, supernatural rows only for an imaginary tree. The server knows the gaps filed as GitHub issues and not the specs here. It was tried against stand-ins, never with a real model.
+- R8, decided by the builder: the judge's request keeps its rule that it reads no parameter, so a second request, text only, sorts the severe faults into moves and gaps. The server checks each move against the parameter table. Wood physiology, age, seed and switches are never offered, supernatural rows only for an imaginary tree. The server knows the gaps filed as GitHub issues and not the specs here. It was tried through a live tab against stand-ins, and the sorting question with a real model outside the API (`.flow/evidence/qa-brings-a-species-as-close-as-its-parameters-reach/RESULT.md`).
+
+## Friction
+
+`.flow/evidence/qa-brings-a-species-as-close-as-its-parameters-reach/FRICTION.md` has seven entries. What the builder proposes for each; the host decides:
+
+- The queue, twice: `draw.py` and `closer.py` ask once for a whole run and not once for each step. Worth a small spec.
+- A count written as 20.0 is refused after the wait: the family reader takes 20.0 for 20. The same entry stands in the library's friction file; one fix for both.
+- A build refused without a card, its exit code hidden by a pipe: nothing to change, a slip.
+- Rows that change nothing you can see: already R3 of `a-grown-tree-s-leaves-sit-the-way-its-species-says`.
+- Captions cut off in `pairs.jpg`: `draw.py` refuses a caption that does not fit. Small; goes with the queue.
+- A second judging needs a new folder: the runbook says so now.
 
 ## Open Questions
 
