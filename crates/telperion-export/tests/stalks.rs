@@ -251,13 +251,12 @@ fn studio(
     kinds.into_iter().map(of).collect()
 }
 
-/// How far `at` is from Studio's point, whose tube is `wide` in half width.
-/// Studio flattens a tube on the ground, and the file lays it there whole, so
-/// near the ground up to its own width of height does not count.
-fn off(at: Vec3, (point, wide): (Vec3, f64), ground: f64) -> f64 {
+/// How far `at` is from Studio's `point` on a tube at most `wide` in half
+/// width. Studio flattens a tube on the ground, and the file lays it there
+/// whole, so near the ground up to that much height does not count.
+fn off(at: Vec3, point: Vec3, wide: f64, ground: f64) -> f64 {
     let mut off = at - point;
     if point.y - ground <= wide {
-        assert!(at.y >= 0., "{} m under the ground", -at.y);
         off.y = (off.y.abs() - wide).max(0.);
     }
     off.length()
@@ -272,11 +271,13 @@ fn against_studio(family: &Family, name: &str) -> (usize, usize, usize) {
     let mut cups = whole(&g, "flower.cup").into_iter();
     let (mut axes, mut flowers, mut low) = (0, 0, 0);
     for ((rachis, bent, ground), line) in studio(&organs, &family.applied().bloom, name) {
+        let widest = line.iter().map(|point| point.1).fold(0., f64::max);
         let hold = |piece: Option<Piece>, a: (Vec3, f64), b: (Vec3, f64), wide: f64| {
             let piece = piece.expect("a piece for each of Studio's");
-            let off = off(piece.from, a, ground).max(off(piece.to, b, ground));
+            let from = off(piece.from, a.0, widest, ground);
+            let off = from.max(off(piece.to, b.0, widest, ground));
             assert!(off < 5e-6, "{name}: {off} m off Studio's");
-            let flat = a.0.y.min(b.0.y) - ground <= a.1.max(b.1);
+            let flat = a.0.y.min(b.0.y) - ground <= widest;
             assert!(
                 flat || (piece.wide - wide).abs() < 2e-6,
                 "{} m wide, not {wide}",

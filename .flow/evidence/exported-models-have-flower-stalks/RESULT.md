@@ -7,7 +7,7 @@ A GLB of a tree in bloom now holds each flower's stalk, forks included, its cup 
 `crates/telperion-export/tests/stalks.rs` parses the GLB:
 
 - Every foot stands on its cluster's seat, on another stalk or on the axis, within half a stalk's width. Checked on a forked cherry, one with hanging axes and 70 flowers a cluster, and a skinned one, where each cluster also stays under one joint.
-- Studio's own vertex stage (`organ.wgsl`) runs on the same tree's flowers, compiled through naga to C++. The ends of each stalk and cup match to 5 µm and their widths to 2 µm: forked, hanging with shut flowers, bent by fruit, with rows from the supernatural group, and hanging down to the ground. There Studio flattens an axis against the ground; the file lays it on the ground whole, so it may stand up to its own half width higher.
+- Studio's own vertex stage (`organ.wgsl`) runs on the same tree's flowers, compiled through naga to C++. The ends of each stalk and cup match to 5 µm and their widths to 2 µm: forked, hanging with shut flowers, bent by fruit, with rows from the supernatural group, and hanging down to the ground. There Studio flattens an axis against the ground; the file lays it on the ground whole, so it may stand up to about its own half width higher. No tree tried has a fully grown axis that long, so a unit test places one by hand.
 - Stalk and cup have the colours of `/material/stalk*`, `/material/cup*` and `/material/stalkShare`.
 
 The first version read the family's plain `/bloom` rows and lost Telperion's 1,895 axes and the length of its stalks. The counts of its picture showed it, and the case with those rows now fails on that mistake.

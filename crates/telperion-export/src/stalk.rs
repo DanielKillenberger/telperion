@@ -63,9 +63,13 @@ pub(crate) fn stalks(organs: &Instances, p: &BloomParams) -> Result<Stalks> {
             // A large cluster's axis stands behind every run of its flowers.
             if rachis.replace(organs.leaves[i]) != Some(organs.leaves[i]) {
                 let line = rachis_line(p, at, along / scale, scale);
-                // A low axis lies on the ground, where the renderers flatten it.
-                let grown = line.map(|(point, wide)| {
-                    let point = Vec3::new(point.x, point.y.max(wide), point.z);
+                // A low axis lies on the ground, where the renderers flatten it:
+                // each point as high as the wider of its two pieces is thick.
+                let grown: [Section; 9] = std::array::from_fn(|k| {
+                    let (point, wide) = line[k];
+                    let beside = line[k.saturating_sub(1)].1.max(line[(k + 1).min(8)].1);
+                    let clear = 0.5 * (wide + beside.max(wide));
+                    let point = Vec3::new(point.x, point.y.max(clear), point.z);
                     (at.lerp(point, share), wide * share)
                 });
                 pieces(&mut out.stems, i, &grown)?;
@@ -132,4 +136,36 @@ fn turned(rings: &[(f64, f64)]) -> (Vec<Vec3>, Vec<u32>) {
         }
     }
     (points, indices)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A thick axis that tapers and slides along the ground.
+    #[test]
+    fn a_low_axis_lies_on_the_ground() {
+        let p = BloomParams {
+            rachis: 1.0,
+            droop: 0.4,
+            pedicel_width: 0.0004,
+            ..BloomParams::default()
+        };
+        let (seat, wide) = ([0.3, 0.12, 0.0], 0.008);
+        let mut organs = Instances::default();
+        // The shoot leaves along +X.
+        organs.push(&[
+            0.0, -wide, 0.0, 0.0, wide, 0.0, 0.0, 0.0, 0.0, 0.0, wide, 0.0, seat[0], seat[1],
+            seat[2], 1.0,
+        ]);
+        organs.wither(0);
+        let stems = stalks(&organs, &p).unwrap().stems;
+        assert_eq!(stems.len(), 8);
+        let under = stems.iter().map(|s| {
+            let along = (s.to - s.from).normalized().y;
+            s.from.y.min(s.to.y) - s.wide * (1.0 - along * along).sqrt()
+        });
+        let lowest = under.fold(f64::INFINITY, f64::min);
+        assert!((-1e-9..1e-3).contains(&lowest), "{lowest} m");
+    }
 }
