@@ -35,54 +35,52 @@ fn linear(v: u8) -> f64 {
     }
 }
 
-/// How much the crown changes the frame: the mean linear colour difference between
-/// the whole and the bare view, each averaged in blocks of `block` pixels a
-/// side first, so a large still is judged at a small one's resolution.
-fn covered(whole: &Still, bare: &Still, block: u32) -> f64 {
-    let (w, h) = (whole.width / block, whole.height / block);
-    let mean = |still: &Still, x: u32, y: u32, c: usize| {
-        let mut sum = 0.0;
-        for dy in 0..block {
-            for dx in 0..block {
-                let i = (((y * block + dy) * still.width + x * block + dx) * 4) as usize;
-                sum += linear(still.rgba[i + c]);
-            }
-        }
-        sum / f64::from(block * block)
-    };
-    let mut changed = 0.0;
-    for y in 0..h {
-        for x in 0..w {
-            for c in 0..3 {
-                changed += (mean(whole, x, y, c) - mean(bare, x, y, c)).abs();
-            }
-        }
+/// The renderer's rule for the size of the leaves kept is the core's, which
+/// the forest reads on the CPU.
+#[test]
+fn the_shader_enlarges_a_kept_leaf_as_the_core_does() {
+    let Some(gpu) = common::gpu() else { return };
+    let source = format!(
+        "{}
+@group(0) @binding(0) var<storage, read> given: array<vec4f>;
+@group(0) @binding(1) var<storage, read_write> found: array<vec4f>;
+@compute @workgroup_size(1)
+fn main(@builtin(global_invocation_id) id: vec3u) {{
+    let at = given[id.x];
+    found[id.x] = vec4f(leaf_enlarged(at.x, at.y));
+}}",
+        include_str!("../src/shaders/leaf.wgsl")
+    );
+    let shares = [1.0, 0.5, 0.25, 0.06, 0.001];
+    let at = |share| [0.0, 0.11, 0.33].map(|overlap| [share, overlap, 0.0, 0.0]);
+    let given: Vec<[f32; 4]> = shares.into_iter().flat_map(at).collect();
+    for ([share, overlap, ..], [drawn, ..]) in
+        given.iter().zip(common::compute(&gpu, &source, &given))
+    {
+        let expected = telperion_core::foliage::enlarged(*share, *overlap);
+        assert!(
+            (drawn / expected - 1.0).abs() < 1e-3,
+            "share {share}, overlap {overlap}: {drawn} for {expected}"
+        );
     }
-    changed / f64::from(w * h)
 }
 
 #[test]
 fn a_crown_of_small_leaves_draws_fewer_and_covers_the_same() {
     let Some(gpu) = common::gpu() else { return };
-    let tree = mesh::build(&common::ordinary()).expect("the tree grew");
+    let family = common::ordinary();
+    let tree = mesh::build(&family).expect("the tree grew");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
-    renderer.submit(&tree).expect("the tree fits the device");
-    let camera = hero_pose(renderer.bounds().unwrap(), 1.0, GROUND_REACH);
+    let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
     let crown = tree.foliage_instances() as u32;
-    let mut pair = |size: u32| {
-        renderer.set_view(View::Whole);
-        let whole = render(&mut renderer, &camera, size, size).unwrap();
-        let counts = renderer.level_counts().unwrap();
-        renderer.set_view(View::Bare);
-        let bare = render(&mut renderer, &camera, size, size).unwrap();
-        (whole, bare, crown - counts.last().unwrap())
+    common::mask_leaves(&mut renderer, &tree, &family);
+    let mut covered = |size: u32| {
+        let share = common::masked_share(&render(&mut renderer, &camera, size, size).unwrap());
+        let drawn = crown - renderer.level_counts().unwrap().last().unwrap();
+        (share, drawn)
     };
-    let (whole, bare, drawn) = pair(80);
-    let (fine_whole, fine_bare, fine_drawn) = pair(320);
-    let (small, large) = (
-        covered(&whole, &bare, 1),
-        covered(&fine_whole, &fine_bare, 4),
-    );
+    let (small, drawn) = covered(80);
+    let (large, fine_drawn) = covered(320);
     eprintln!("drawn {drawn} of {crown} at 80 px, {fine_drawn} at 320; covered {small:.4} against {large:.4}");
     assert!(
         f64::from(drawn) < 0.5 * f64::from(fine_drawn),
@@ -93,6 +91,27 @@ fn a_crown_of_small_leaves_draws_fewer_and_covers_the_same() {
         // Unthinned, the 96 px crown read 0.0305 against 0.0280 (9% over):
         // the bound holds thinning to that resolution gap and a little more.
         "the thinned crown covers {small:.4} of the frame against {large:.4}"
+    );
+}
+
+/// A device without multisampling, and the water's mirror, see one sample a
+/// pixel. A far cut leaf covers as much there: its lobes are not filled in.
+#[test]
+fn one_sample_a_pixel_covers_what_four_do() {
+    let Some(gpu) = common::gpu() else { return };
+    let mut family = telperion_core::presets::Preset::OregonWhiteOak.parameters();
+    family.age = 30.0;
+    let tree = mesh::build(&family).expect("the tree grew");
+    let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
+    let [one, four] = [1, 4].map(|samples| {
+        let mut renderer = Renderer::with_samples(gpu.clone(), STILL_FORMAT, samples);
+        common::mask_leaves(&mut renderer, &tree, &family);
+        common::masked_share(&render(&mut renderer, &camera, 160, 160).unwrap())
+    });
+    eprintln!("one sample covers {one:.4}, four {four:.4}");
+    assert!(
+        (one - four).abs() <= 0.05 * four,
+        "{one:.4} against {four:.4}"
     );
 }
 

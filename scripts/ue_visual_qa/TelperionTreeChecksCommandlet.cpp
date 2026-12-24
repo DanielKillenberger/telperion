@@ -93,6 +93,12 @@ void FTelperionCheckStage::Clear()
         It->Destroy();
     }
     CollectGarbage(RF_NoFlags, true);
+    // The renderer gives back what the trees held, and what they were uploaded with, only as its frames end.
+    for (int32 Ended = 0; Ended < 4; ++Ended)
+    {
+        ENQUEUE_RENDER_COMMAND(TelperionEndFrame)([](FRHICommandListImmediate& Cmd) { Cmd.EndFrame(); });
+        FlushRenderingCommands();
+    }
 }
 
 int32 FTelperionCheckStage::TreeCount() const
@@ -339,6 +345,8 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
     if (Wanted(TEXT("Levels")))
     {
         CheckConiferLevels(Stage);
+        CheckShootLevels(Stage);
+        CheckWoodLevels(Stage);
         CheckFlowerBounds(Stage, Cherry);
     }
     if (Wanted(TEXT("Pose")))

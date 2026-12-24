@@ -40,12 +40,14 @@ impl Sky {
 
     /// Square metres hidden from each of the six views.
     pub(super) fn hidden_from_each(&self, positions: &[Vec3], indices: &[u32]) -> [f64; 6] {
+        let mut placed = Vec::with_capacity(positions.len());
         VIEWS.map(|view| {
             let mut hit = [0_u128; GRID];
             let screen = self.screen(view);
+            placed.clear();
+            placed.extend(positions.iter().map(|&p| screen.place(p)));
             for t in indices.as_chunks::<3>().0 {
-                let p = t.map(|i| screen.place(positions[i as usize]));
-                scan(p, |row, from, to| {
+                scan(t.map(|i| placed[i as usize]), |row, from, to| {
                     hit[row] |= (u128::MAX >> (GRID - (to - from))) << from;
                 });
             }

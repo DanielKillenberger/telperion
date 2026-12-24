@@ -18,6 +18,8 @@ pub(crate) struct Prefix {
     developing: bool,
     /// Largest placement scale across the submitted crown (0 when empty).
     pub(crate) max_leaf_scale: f32,
+    /// The submitted crown's `Instances::overlap`.
+    pub(crate) overlap: f32,
     /// Bounding sphere of the crown reference box: centre, then radius.
     pub(crate) crown_sphere: [f32; 4],
     /// Optional caller prefix share clamped to `[MIN_PREFIX_SHARE, 1.0]`;
@@ -34,6 +36,7 @@ impl Default for Prefix {
         Self {
             developing: false,
             max_leaf_scale: 0.0,
+            overlap: 0.0,
             crown_sphere: [0.0; 4],
             explicit: None,
             active_instances: 0,
@@ -55,6 +58,7 @@ impl Prefix {
     /// Updates crown bounds and peak leaf scale from a newly submitted crown.
     pub(crate) fn submit(&mut self, instances: &Instances) {
         self.developing = !instances.development.is_empty();
+        self.overlap = instances.overlap;
         let reference = instances.reference;
         self.max_leaf_scale = instances
             .leaves

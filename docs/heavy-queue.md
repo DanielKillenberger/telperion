@@ -24,6 +24,20 @@ telperion-heavy watch             # a line only when something needs a person
 
 Tickets live in `$XDG_RUNTIME_DIR/telperion-heavy/`. Each finished job adds a line to `~/.local/state/telperion-heavy/log.jsonl`: worktree, command, seconds waited and run, memory asked and peak, mean card use, exit code. The peak is read four times a second, so a rise in a job's last quarter second is missed.
 
+## The drawing half, detached
+
+`python3 scripts/gate.py --device` can wait for hours on a busy desk, longer than an agent's background commands may live. Start it from the checkout as a job of the user's service manager, which outlives the shell and the session that started it:
+
+```bash
+mkdir -p target/gate && systemd-run --user --collect --same-dir -E PATH="$PATH" -p StandardOutput=truncate:"$PWD/target/gate/device.log" -p StandardError=inherit python3 scripts/gate.py --device
+```
+
+It prints the unit's name, `run-….service`; `systemctl --user stop <unit>` ends that run and no other.
+
+The result is the end of `target/gate/device.log`. While its last line is not `gate: exit N`, the run goes on or was killed, and `systemctl --user is-active <unit>` tells which. `gate: exit 0` is green, `2` means nothing failed and the other half has no receipt yet, `1` is a failure, named in the line `gate: failed: …` or, when the run could not start, in the lines above the last. Each part that passed left a line `passed and kept`. The same command again runs only the parts that are not kept; `--full` measures them all again.
+
+Leave the checkout's commit and files alone while it runs: it tests what is in the folder, under the key of the commit it started on.
+
 ## Install
 
 From a checkout of `master`:

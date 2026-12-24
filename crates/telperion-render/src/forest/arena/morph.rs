@@ -19,8 +19,8 @@
 //!   (e.g., coarse conifer spray envelopes vs mid/coarse needle sprays in
 //!   `spray_lod.rs`), `levels[l]` packs both disjoint index slices and tags
 //!   them in `MorphTarget::pos[3]` (`-1.0` fine partner, `+1.0` coarse partner)
-//!   so `forest_foliage.wgsl` performs an area-conserving `cos`/`sin` partner
-//!   transition (`cos^2 + sin^2 == 1`) whose surviving triangle sets match
+//!   so `forest_foliage.wgsl` shrinks the one as the other grows
+//!   (`handed_over`), so that the cover stays, and the surviving triangles match
 //!   `levels[l]` identically at `lod_morph = 0.0` and `levels[l - 1]`
 //!   identically at `lod_morph = 1.0`. Where only some components of the two
 //!   levels are disjoint (a joined leaf's sheet beside the petiole both levels
@@ -35,12 +35,25 @@ use telperion_core::foliage::Element;
 use super::BucketLevel;
 
 mod forked;
+mod twins;
+use twins::Twins;
 
 /// Screen-error band (pixels) over which a finer `ElementBucket` level morphs
 /// continuously from its coarser neighbour (`lod_morph = 1.0` at `GEOMORPH_LO_PX`)
 /// to its own unmorphed vertices (`lod_morph = 0.0` at `GEOMORPH_HI_PX`).
 pub(crate) const GEOMORPH_LO_PX: f32 = 0.35;
 pub(crate) const GEOMORPH_HI_PX: f32 = 0.70;
+
+/// How large the finer shape and the coarser one that takes its place are
+/// drawn, `t` of the way over: `handed_over` in `forest_foliage.wgsl`.
+#[cfg(test)]
+pub(crate) fn handed_over(t: f32) -> [f32; 2] {
+    if t >= 1.0 - 1e-6 {
+        return [0.0, 1.0];
+    }
+    let (sin, cos) = (t * std::f32::consts::FRAC_PI_2).sin_cos();
+    [cos.sqrt(), sin.sqrt()]
+}
 
 /// One `(level, vertex)` collapse target uploaded for `forest_foliage.wgsl`
 /// (`32` bytes, 16-byte aligned).
@@ -110,6 +123,10 @@ pub(crate) fn build_morph_bundle(
         .then(|| sections.iter().map(|r| r.end).max().unwrap_or(0))
         .unwrap_or(0);
 
+    let whole = levels.last().map_or(0..0, |l| {
+        (l.indices.start as usize).min(indices.len())..(l.indices.end as usize).min(indices.len())
+    });
+    let whole = &indices[whole];
     let mut is_kept = vec![false; v_count];
     let mut kept_all = Vec::with_capacity(v_count);
 
@@ -120,8 +137,16 @@ pub(crate) fn build_morph_bundle(
         let prev = &levels[l - 1].indices;
         let p_start = (prev.start as usize).min(indices.len());
         let p_end = (prev.end as usize).min(indices.len());
+        let cur = &levels[l].indices;
+        let c_start = (cur.start as usize).min(indices.len());
+        let c_end = (cur.end as usize).min(indices.len());
+        let cur_slice = &indices[c_start..c_end];
+
         let prev_slice = &indices[p_start..p_end];
-        for &idx in prev_slice {
+        // A leaf on corners of its own is nested by the ones they stand for.
+        let coarse = Twins::of(positions, coords, prev_slice, whole);
+        let fine = Twins::of(positions, coords, cur_slice, whole);
+        for &idx in &coarse.indices {
             let vi = idx as usize;
             if vi < v_count && !is_kept[vi] {
                 is_kept[vi] = true;
@@ -129,12 +154,8 @@ pub(crate) fn build_morph_bundle(
             }
         }
 
-        let cur = &levels[l].indices;
-        let c_start = (cur.start as usize).min(indices.len());
-        let c_end = (cur.end as usize).min(indices.len());
-        let cur_slice = &indices[c_start..c_end];
-
-        let cur_has_kept = cur_slice
+        let cur_has_kept = fine
+            .indices
             .iter()
             .any(|&idx| (idx as usize) < v_count && is_kept[idx as usize]);
 
@@ -142,7 +163,7 @@ pub(crate) fn build_morph_bundle(
         if !kept_all.is_empty() && !cur_slice.is_empty() && !cur_has_kept {
             // Disjoint vertex sets between `levels[l - 1]` and `levels[l]`
             // (e.g., coarse conifer envelope vs needle spray): include both
-            // slices and perform an area-conserving cos/sin partner transition
+            // slices and shrink the one as the other grows (`handed_over`),
             // with exact discrete endpoints at lod_morph = 0 and lod_morph = 1.
             if l < 32 {
                 disjoint_mask |= 1u32 << l;
@@ -183,22 +204,24 @@ pub(crate) fn build_morph_bundle(
         // disjoint partners of the fine ones it alone draws.
         out_indices.extend_from_slice(cur_slice);
         let mut in_cur = vec![false; v_count];
-        for &idx in cur_slice {
+        for &idx in &fine.indices {
             if let Some(used) = in_cur.get_mut(idx as usize) {
                 *used = true;
             }
         }
-        let mut replaced = connected_components(v_count, prev_slice);
+        let mut replaced = connected_components(v_count, &coarse.indices);
         replaced.retain(|comp| !comp.iter().any(|&v| in_cur[v]));
         let mut coarse_only = vec![false; v_count];
         for &v in replaced.iter().flatten() {
             coarse_only[v] = true;
         }
-        let partners = prev_slice.chunks_exact(3);
+        let partners = prev_slice
+            .chunks_exact(3)
+            .zip(coarse.indices.chunks_exact(3));
         out_indices.extend(
             partners
-                .filter(|t| coarse_only.get(t[0] as usize) == Some(&true))
-                .flatten(),
+                .filter(|(_, t)| coarse_only.get(t[0] as usize) == Some(&true))
+                .flat_map(|(own, _)| own),
         );
         if !replaced.is_empty() && l < 32 {
             disjoint_mask |= 1u32 << l;
@@ -207,7 +230,7 @@ pub(crate) fn build_morph_bundle(
         for comp in &replaced {
             let c = pivot(positions, coords, comp);
             for &v in comp {
-                partner[v] = Some([c[0], c[1], c[2], 1.0]);
+                partner[coarse.own(v)] = Some([c[0], c[1], c[2], 1.0]);
             }
         }
         out_levels.push(BucketLevel {
@@ -217,7 +240,7 @@ pub(crate) fn build_morph_bundle(
 
         let mut map: Vec<usize> = (0..v_count).collect();
         if !kept_all.is_empty() {
-            let components = connected_components(v_count, cur_slice);
+            let components = connected_components(v_count, &fine.indices);
             for comp in components {
                 let comp_kept: Vec<usize> = comp.iter().copied().filter(|&v| is_kept[v]).collect();
                 if comp_kept.is_empty() {
@@ -225,7 +248,7 @@ pub(crate) fn build_morph_bundle(
                     if !replaced.is_empty() {
                         let c = pivot(positions, coords, &comp);
                         for &v in &comp {
-                            partner[v] = Some([c[0], c[1], c[2], -1.0]);
+                            partner[fine.own(v)] = Some([c[0], c[1], c[2], -1.0]);
                         }
                         continue;
                     }
@@ -242,7 +265,7 @@ pub(crate) fn build_morph_bundle(
                     continue;
                 }
 
-                if forked::collapse(positions, coords, cur_slice, &comp, &is_kept, &mut map) {
+                if forked::collapse(positions, coords, &fine.indices, &comp, &is_kept, &mut map) {
                     continue;
                 }
 
@@ -277,13 +300,20 @@ pub(crate) fn build_morph_bundle(
                     );
                 } else {
                     collapse_component_inferred_sections(
-                        positions, normals, coords, cur_slice, &comp, &is_kept, &mut map,
+                        positions,
+                        normals,
+                        coords,
+                        &fine.indices,
+                        &comp,
+                        &is_kept,
+                        &mut map,
                     );
                 }
             }
         }
-        for (v, &dst) in map.iter().enumerate() {
-            let mut t = target_of(positions, normals, dst);
+        for v in 0..v_count {
+            let dst = map[fine.stands_for(v)];
+            let mut t = target_of(positions, normals, coarse.own(dst));
             if let Some(pos) = partner[v] {
                 t.pos = pos;
             }
@@ -686,18 +716,10 @@ mod tests {
             |a: [f32; 3], b: [f32; 3], s: f32| std::array::from_fn(|i| a[i] * (1.0 - s) + b[i] * s);
         let mt_p = [mt.pos[0], mt.pos[1], mt.pos[2]];
         if mt.pos[3] > 0.5 {
-            let s = if t >= 1.0 - 1e-6 {
-                1.0
-            } else {
-                (t * std::f32::consts::FRAC_PI_2).sin()
-            };
+            let s = handed_over(t)[1];
             mix3(mt_p, p, s)
         } else if mt.pos[3] < -0.5 {
-            let s = if t >= 1.0 - 1e-6 {
-                0.0
-            } else {
-                (t * std::f32::consts::FRAC_PI_2).cos()
-            };
+            let s = handed_over(t)[0];
             mix3(mt_p, p, s)
         } else {
             mix3(p, mt_p, t)
@@ -891,8 +913,9 @@ mod tests {
                 );
                 if preset == Preset::NorwaySpruce && (bundle.disjoint_mask & (1u32 << l)) != 0 {
                     saw_disjoint_spruce = true;
-                    // Exact cos^2(pi/4) + sin^2(pi/4) = 0.5 + 0.5 area conservation at t=0.5.
-                    let expected_mid = 0.5 * (area_t0 + area_t1);
+                    // Half way over each shape keeps cos(45 degrees) of its
+                    // area, so the two cover what one does.
+                    let expected_mid = std::f32::consts::FRAC_1_SQRT_2 * (area_t0 + area_t1);
                     assert!(
                         (area_mid - expected_mid).abs() <= 1e-4 * expected_mid.max(1e-6),
                         "spruce disjoint L{l} midpoint area drifted: {area_mid} vs {expected_mid}"
@@ -943,11 +966,12 @@ mod tests {
             );
             let positions = crate::foliage::positions(&element);
             let count = element.positions.len();
-            // The petiole's own collapse is every compound leaf's, not judged here.
-            let blade = element.anatomy.as_ref().unwrap().vertices.end;
+            // The petiole's own collapse is every compound leaf's, not judged
+            // here. Its corners all have the base's coordinates.
+            let blade = |v: u32| element.coords[2 * v as usize..][..2] != [0.0; 2];
             let slice = |all: &[u32], l: &BucketLevel| {
                 let own = &all[l.indices.start as usize..l.indices.end as usize];
-                let sheet = |t: &&[u32]| t.iter().all(|&v| (v as usize) < blade);
+                let sheet = |t: &&[u32]| t.iter().any(|&v| blade(v));
                 own.chunks_exact(3)
                     .filter(sheet)
                     .flatten()

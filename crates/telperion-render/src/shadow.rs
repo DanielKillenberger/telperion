@@ -10,7 +10,7 @@
 //! selection. Placement reordering changes the subset; future vertex motion
 //! must move the caster by the same rule as the visible surface.
 use crate::material_atlas::MaterialAtlas;
-use crate::{device::Gpu, scene::DEPTH_FORMAT};
+use crate::{device::Gpu, later::Module, scene::DEPTH_FORMAT};
 
 /// Where the sun stands and what its map covers, kept beside this file
 /// rather than in it so neither outgrows the project's line rule.
@@ -38,7 +38,7 @@ pub struct Shadow {
     light: crate::buffer::Owned,
     light_group: wgpu::BindGroup,
     light_layout: wgpu::BindGroupLayout,
-    module: wgpu::ShaderModule,
+    module: Module,
 }
 
 impl Shadow {
@@ -154,7 +154,7 @@ impl Shadow {
             light,
             light_group,
             light_layout,
-            module: crate::shaders::module(gpu, "shadow", crate::shaders::shadow()),
+            module: Module::new(gpu, "shadow", crate::shaders::shadow),
         }
     }
 
@@ -195,7 +195,7 @@ impl Shadow {
     }
 
     /// The one shadow shader both subjects build their depth-only pipeline from.
-    pub fn module(&self) -> &wgpu::ShaderModule {
+    pub(crate) fn module(&self) -> &Module {
         &self.module
     }
 
@@ -206,7 +206,7 @@ impl Shadow {
         gpu: &Gpu,
         light: &Light,
         stride: u32,
-        prefix_share: f32,
+        enlarged: f32,
         shape: [f32; 4],
         reference: telperion_core::foliage::Reference,
         wind: [[f32; 4]; 4],
@@ -221,7 +221,7 @@ impl Shadow {
             &self.light,
             light,
             stride,
-            prefix_share,
+            enlarged,
             shape,
             reference,
             wind,
@@ -358,7 +358,7 @@ const LIGHT_FLOATS: usize = 52 + 4 + 96;
 pub(crate) fn light_uniform(
     light: &Light,
     stride: u32,
-    prefix_share: f32,
+    enlarged: f32,
     shape: [f32; 4],
     reference: telperion_core::foliage::Reference,
     wind: [[f32; 4]; 4],
@@ -372,8 +372,7 @@ pub(crate) fn light_uniform(
     let mut uniform = [0.0f32; LIGHT_FLOATS];
     uniform[..16].copy_from_slice(&light.view_projection);
     uniform[16] = stride as f32;
-    uniform[17] =
-        (stride as f32 / prefix_share.clamp(crate::select::prefix::MIN_PREFIX_SHARE, 1.0)).sqrt();
+    uniform[17] = enlarged;
     uniform[18] = wind_blend.clamp(0.0, 1.0);
     uniform[19] = f32::from(u8::from(contact_posed));
     uniform[20..24].copy_from_slice(&shape);
@@ -407,7 +406,7 @@ pub(crate) fn write_light(
     buffer: &wgpu::Buffer,
     light: &Light,
     stride: u32,
-    prefix_share: f32,
+    enlarged: f32,
     shape: [f32; 4],
     reference: telperion_core::foliage::Reference,
     wind: [[f32; 4]; 4],
@@ -421,7 +420,7 @@ pub(crate) fn write_light(
     let uniform = light_uniform(
         light,
         stride,
-        prefix_share,
+        enlarged,
         shape,
         reference,
         wind,

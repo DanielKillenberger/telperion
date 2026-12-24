@@ -107,7 +107,7 @@ crate::catalogue::rows! {
     #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
     pub struct SupernaturalBloom in "/supernatural/bloom" {
         /// `/bloom/florets` while the group is on; unset, the natural row.
-        pub florets: Option<f64> = "florets" "florets" Bounds::closed(1.0, 64.0) => [Expand] {
+        pub florets: Option<f64> = "florets" "florets" Bounds::at_least(1.0) => [Expand] {
             wire: 215,
             check: input(Site::Supernatural, 0, "supernatural bloom florets"),
             applies: "`/supernatural/enabled` off",

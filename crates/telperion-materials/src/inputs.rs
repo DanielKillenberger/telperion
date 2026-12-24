@@ -165,6 +165,14 @@ fn fnv1a_f32_slice(values: &[f32], seed: u64) -> u64 {
     h
 }
 
+/// Whether a bark carries marks of its own over its relief: pores, curling
+/// plates or bark that is shed.
+pub fn bark_marks(m: &MaterialParams) -> bool {
+    m.lenticel_strength > 0.0 && m.lenticel_length > 0.0
+        || m.peel_curl > 0.0
+        || peel_inputs(m, 0)[1][3] > 0.0
+}
+
 /// Draw-only pigment and fracture vectors shared by both renderers and the C ABI.
 /// The atlas remains independent of these overrides.
 pub fn peel_inputs(m: &MaterialParams, seed: u32) -> [[f32; 4]; 4] {

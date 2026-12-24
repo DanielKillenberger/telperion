@@ -558,7 +558,7 @@ pub fn place_carried_sprays(
     };
     let tile = round + tile_share * (1. - round);
     let mut elem_y_max = 0.0_f64;
-    for p in &element.positions {
+    for p in element.finest() {
         if p.y > elem_y_max {
             elem_y_max = p.y;
         }

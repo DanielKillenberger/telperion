@@ -83,11 +83,20 @@ const THIN_PIXELS: f32 = 2.0;
 
 /// The share of the organs `across` pixels wide that are drawn: all of them
 /// at THIN_PIXELS and above, and below it the share whose kept organs, enlarged
-/// by `1 / sqrt(share)`, cover the area all of them would. Continuous in
+/// by `leaf_enlarged`, cover what all of them would. Continuous in
 /// size, so nothing pops as the camera moves.
 fn leaf_kept(across: f32) -> f32 {
     let r = clamp(across / THIN_PIXELS, 0.0, 1.0);
     return r * r;
+}
+
+/// How many times its size a leaf is drawn at where a `share` of the crown
+/// stands for all of it. Leaves that lie over one another cover less than
+/// their area, and fewer, larger ones hide each other less, so the kept ones
+/// need `share^overlap` of the crown's leaf area. The core counts `overlap`
+/// (`Instances::overlap`); `foliage::enlarged` is the same rule.
+fn leaf_enlarged(share: f32, overlap: f32) -> f32 {
+    return pow(share, 0.5 * overlap - 0.5);
 }
 
 /// Default relative width coefficient of the smooth leaf-emergence transition
@@ -143,15 +152,16 @@ fn leaf_emerge_scale_n(kept: f32, rank: f32, total_count: f32) -> f32 {
     return w / sqrt(eff_kept);
 }
 
-/// Continuous area-preserving linear scale factor for Hero crowns whose
+/// Continuous cover-preserving linear scale factor for crowns whose
 /// resident buffer holds `prefix_keep` of the full crown and whose per-leaf
 /// rank `rank in [0, 1)` (`leaf_draw_rank`) filters down to `min(prefix_keep,
-/// raw_kept)`. Dormant (`band == 0`, exact `1 / sqrt(k)`) when `band_coeff == 0`.
+/// raw_kept)`. Dormant (`band == 0`, exact `leaf_enlarged(k)`) when `band_coeff == 0`.
 fn leaf_emerge_ratio_scale(
     prefix_keep: f32,
     raw_kept: f32,
     rank: f32,
     band_coeff: f32,
+    overlap: f32,
 ) -> f32 {
     let pk = clamp(prefix_keep, 1e-4, 1.0);
     let raw_ratio = clamp(raw_kept / pk, 0.0, 1.0);
@@ -165,7 +175,7 @@ fn leaf_emerge_ratio_scale(
     }
     let eff_ratio = max(raw_ratio - (1.0 - LEAF_EMERGE_RAMP_AREA) * band, 1e-4);
     let eff_kept = max(pk * eff_ratio, 1e-4);
-    return w / sqrt(eff_kept);
+    return w * leaf_enlarged(eff_kept, overlap);
 }
 
 /// A number in [0, 1) that is the organ's own: a hash of its stored words,

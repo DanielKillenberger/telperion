@@ -141,7 +141,7 @@ impl Dressing {
             reflection: family.supernatural.reflection(),
             fruit_load: bloom.fruit_load(),
             stalk: [
-                bloom.rachis,
+                bloom.axis(),
                 bloom.droop,
                 0.5 * bloom.pedicel_width,
                 bloom.pedicel,

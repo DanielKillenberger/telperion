@@ -16,6 +16,8 @@ pub(crate) struct FrameInput<'a> {
     pub mask: bool,
     pub section_roundness: f64,
     pub leaf_radius: f32,
+    /// `Instances::overlap` of the leaves.
+    pub leaf_overlap: f32,
     pub band_shares: &'a BandShares,
     pub crown: Option<Bounds>,
     pub volumetric_sky: bool,
@@ -139,6 +141,7 @@ impl Scene {
             mask: self.mask,
             section_roundness: self.section_roundness,
             leaf_radius: self.leaf_radius,
+            leaf_overlap: self.leaf_overlap,
             band_shares: &self.band_shares,
             crown: self.crown,
             volumetric_sky: self.volumetric_sky,
@@ -304,7 +307,7 @@ fn build_uniforms(
             row.shadow_filter_texels as f32,
             1.0 / crate::shadow::RESOLUTION as f32,
             0.015,
-            0.0,
+            input.leaf_overlap,
         ],
         shadow_offset: [
             (row.shadow_normal_offset * light.texel_size) as f32,
@@ -631,6 +634,8 @@ fn organ(
     let [stalk, cup] = m.stalk_colours();
     u.shoot = colour(stalk[0], stalk[1], stalk[2], m.stalk_share as f32);
     u.bark = colour(cup[0], cup[1], cup[2], u.bark[3]);
+    // Flowers are thinned by the area they show alone.
+    u.shadow_filter[3] = 0.0;
     u.leaf_box_min = colour(reference.min.x, reference.min.y, reference.min.z, radius);
     u.leaf_box_extent = colour(
         reference.extent.x,
@@ -775,6 +780,7 @@ mod tests {
                 mask: false,
                 section_roundness: 0.0,
                 leaf_radius: 0.0,
+                leaf_overlap: 0.0,
                 band_shares: &band_shares,
                 crown,
                 volumetric_sky: false,

@@ -150,7 +150,8 @@ fn mixed_rosette_uses_one_fascicle_and_cauline_shrub_groups_them() {
         let m = crate::mesh::drawn(&f).unwrap();
         let base = crate::pipeline::foliage::build_element(f.element).unwrap();
         let raw = fascicle(base, 0.85, 1).unwrap();
-        let n = m.foliage.element.positions.len();
+        // As grown: a simpler shape brings corners of its own.
+        let n = crate::pipeline::executor::own_element(&f).positions.len();
         if cap > 0. {
             assert_eq!(n, raw.positions.len())
         } else {

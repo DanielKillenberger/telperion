@@ -130,7 +130,7 @@ fn a_crown_keeps_its_leaves_in_winter_however_they_sit() {
         (p.forward_lean, p.lean_rise) = (forward_lean, lean_rise);
         let mut session = crate::mesh::GrowthSession::begin(f).unwrap();
         session.grow_to(12.).unwrap();
-        let mut count = |at| session.drawn(at).unwrap().foliage.instances.len() as f64;
+        let count = |at| session.drawn(at).unwrap().foliage.instances.len() as f64;
         count(11.5) / count(12.)
     };
     let plain = winter([0.; 4]);

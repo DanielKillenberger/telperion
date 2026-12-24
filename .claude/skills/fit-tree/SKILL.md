@@ -7,7 +7,8 @@ Use the current signed-in agent. Never ask for a provider key or read its creden
 From the repository root run `cargo build --profile ci -p telperion-tune`.
 Use `target/ci/tune` for every command below. Choose the user's session S.
 If new, write a brief with the requested base, age and seeds and run
-`tune init S --brief FILE --metrics-only`. Never overwrite an existing session.
+`tune init S --brief FILE --metrics-only`, with `--family FILE` in place of a
+base where the tree already has a family file. Never overwrite an existing session.
 Have the user pair Studio → AI Fit → Developer: Local CLI bridge with
 `node scripts/studio-bridge.mjs S`
 (add the exact HTTPS Studio origin for the public website).

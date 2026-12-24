@@ -4,12 +4,11 @@ fn fruit_frame_and_pedicel_limits() {
     let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
         return;
     };
-    let foliage = include_str!("../shaders/foliage.wgsl");
-    let stalk = foliage
+    let stalk = telperion_materials::wgsl::ORGAN
         .split_once("fn fruit_stalk(")
         .unwrap()
         .1
-        .split_once("@vertex")
+        .split_once("// A stalk's vertex")
         .unwrap()
         .0;
     let probe = r#"

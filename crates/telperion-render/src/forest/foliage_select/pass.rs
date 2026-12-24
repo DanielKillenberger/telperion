@@ -777,8 +777,9 @@ impl FoliagePassState {
                 let total = meta.span.resident_count;
                 let base_count = meta.base_count.min(total);
                 if base_count < total {
-                    // Within the incoming page, keep its prefix and extra
-                    // leaves area-balanced as detail increases.
+                    // Within the incoming page, its prefix and extra leaves
+                    // go from the area a prefix needs to cover the crown
+                    // (`foliage::enlarged`) to every leaf at its own size.
                     let base_share = (base_count as f32 / total as f32).clamp(1e-4, 1.0);
                     let raw_t =
                         ((tree.active_prefix - base_share) / (1.0 - base_share)).clamp(0.0, 1.0);
@@ -793,8 +794,10 @@ impl FoliagePassState {
                     };
                     let prefix_mod = (tree.active_prefix / base_share).clamp(1e-4, 1.0).sqrt();
                     let t2 = t_hero * t_hero;
+                    let whole = base_share.powf(tree.leaf_overlap);
+                    let whole = whole + (1.0 - whole) * t2;
                     let comp_base =
-                        (1.0 - (1.0 - base_share) * t2).max(0.0).sqrt() / base_share.sqrt();
+                        ((whole - (1.0 - base_share) * t2).max(0.0) / base_share).sqrt();
                     max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
                         entry,
                         tree_id,
@@ -832,7 +835,8 @@ impl FoliagePassState {
                 }
             } else {
                 let res_share = span.resident_share.clamp(1e-4, 1.0);
-                let comp_scale = scale / res_share.sqrt();
+                let comp_scale =
+                    scale * telperion_core::foliage::enlarged(res_share, tree.leaf_overlap);
                 let prefix_mod = (tree.active_prefix / res_share).clamp(1e-4, 1.0).sqrt();
                 max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
                     entry,

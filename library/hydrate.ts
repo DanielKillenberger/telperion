@@ -115,6 +115,7 @@ export function hydrate<T extends Family>(family: T): T {
   bloom.pedicelWidth ??= (enabled ? glow?.stamenWidth : undefined) ?? bloom.stamenWidth ?? 0.0004;
   bloom.pedicelVariation ??= 0;
   bloom.spreadVariation ??= 0;
+  bloom.stalkBranching ??= 0;
   if (bloom.fruitSet === undefined) bloom.fruitSet = 0;
   if (bloom.ovaryExpansion === undefined) bloom.ovaryExpansion = 1;
   if (bloom.axialExpansion === undefined) bloom.axialExpansion = 1;

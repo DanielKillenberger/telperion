@@ -11,7 +11,7 @@ struct ForestLight {
 struct ForestTreeGpu {
     pos_yaw: vec4<f32>,
     sin_cos_mat_h: vec4<f32>,
-    box_min_radius: vec4<f32>,
+    box_min_overlap: vec4<f32>,
     box_ext_prefix: vec4<f32>,
     crown_min_valid: vec4<f32>,
     crown_max_phase: vec4<f32>,
@@ -156,12 +156,13 @@ fn foliage(
     let count = select(tree.shadow_meta.z, tree.shadow_meta.w, light.caster.x > 0.5);
     let tail_area = count - (ceil(count) - 1.0);
     let weight = select(1.0, tail_area, (pair.x & 0x80000000u) != 0u);
-    let expand_scale = min(sqrt(weight * tree.shadow_meta.y / count), light.caster.z);
+    let enlarged = leaf_enlarged(count / tree.shadow_meta.y, tree.box_min_overlap.w);
+    let expand_scale = min(sqrt(weight) * enlarged, light.caster.z);
 
     let base = placement_id * LEAF_WORDS;
     let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
     let detail = light.caster.w > 0.5;
-    let box_min = select(tree.base_min_scale.xyz, tree.box_min_radius.xyz, detail);
+    let box_min = select(tree.base_min_scale.xyz, tree.box_min_overlap.xyz, detail);
     let box_ext = select(tree.base_ext_scale.xyz, tree.box_ext_prefix.xyz, detail);
     let scale = select(tree.base_min_scale.w, tree.base_ext_scale.w, detail);
     let placement = leaf_transform(words, box_min, box_ext);

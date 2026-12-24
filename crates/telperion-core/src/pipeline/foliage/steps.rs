@@ -22,6 +22,7 @@ use crate::math::{ranked, Vec3};
 use part::{parts, strip, Blade, Part};
 use sky::Sky;
 
+mod gain;
 mod part;
 pub(super) mod sky;
 mod turn;
@@ -52,7 +53,14 @@ const COVER: f64 = 0.1;
 /// `e` with the steps its ladder misses; one that misses none as it came. A
 /// leaf placed by itself is one of the `mates` that make a shoot, and is judged
 /// as its share of one: every bound here is a shoot's.
-pub(crate) fn complete(mut e: Element, mates: usize) -> Element {
+pub(crate) fn complete(e: Element, mates: usize) -> Element {
+    let mut e = stepped(e, mates);
+    super::cover::keep(&mut e);
+    sweep(&mut e);
+    e
+}
+
+fn stepped(mut e: Element, mates: usize) -> Element {
     if whole(&e, mates) {
         return e;
     }
@@ -213,15 +221,7 @@ impl<'a> Shoot<'a> {
             let points: Vec<Vec3> = blades.iter().flat_map(|b| &b.points).copied().collect();
             self.sky.hidden(&points, &indices(blades, 0))
         };
-        let (mut low, mut high) = (0.25, 8.0);
-        for _ in 0..9 {
-            let gain = f64::sqrt(low * high);
-            match hidden(&lay(gain)) < self.finest {
-                true => low = gain,
-                false => high = gain,
-            }
-        }
-        lay(f64::sqrt(low * high))
+        lay(gain::passing(self.finest, |gain| hidden(&lay(gain))))
     }
 }
 
@@ -303,7 +303,7 @@ fn merge(e: &mut Element, steps: Vec<Step>) {
 
 /// Takes out the triangles and vertices of the levels that were left out,
 /// so no buffer carries what is never drawn. The finest level's vertices
-/// stay in their places, by which its parts are found.
+/// and the anatomy's stay in their places, by which its parts are found.
 fn sweep(e: &mut Element) {
     let mut kept = Vec::new();
     for l in &mut e.levels {
@@ -313,7 +313,8 @@ fn sweep(e: &mut Element) {
     }
     let mut place = vec![u32::MAX; e.positions.len()];
     let finest = e.indices.iter().max().map_or(0, |&i| i as usize + 1);
-    place[..finest].fill(0);
+    let anatomy = e.anatomy.as_ref().map_or(0, |a| a.vertices.end);
+    place[..finest.max(anatomy)].fill(0);
     kept.iter().for_each(|&i| place[i as usize] = 0);
     let mut n = 0;
     for i in 0..place.len() {

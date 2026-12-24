@@ -9,6 +9,7 @@ pub(super) mod clumping;
 mod cluster;
 #[cfg(feature = "geometry")]
 mod compound;
+mod cover;
 mod crown;
 mod element;
 #[cfg(feature = "geometry")]
@@ -18,6 +19,8 @@ mod leaflet;
 mod levels;
 mod organs;
 pub(super) mod outline;
+#[cfg(feature = "geometry")]
+mod overlap;
 pub(crate) mod packed;
 pub(crate) mod pinna;
 #[cfg(feature = "geometry")]
@@ -47,7 +50,7 @@ pub(crate) use bloom::{
     place_in_full_phenology as place_blooms_in_full_phenology, Axil,
 };
 #[cfg(feature = "geometry")]
-pub use bloom::{packing_box as bloom_box, rachis_low};
+pub use bloom::{packing_box as bloom_box, rachis_low, rachis_triangles};
 pub(crate) use bloom_params::recruited;
 pub use bloom_params::BloomParams;
 /// Every canopy rail `place` judges, with no tree to place against.
@@ -69,6 +72,8 @@ pub use levels::Level;
 pub(crate) use organs::apex;
 #[cfg(feature = "geometry")]
 pub(crate) use organs::flush;
+#[cfg(feature = "geometry")]
+pub use overlap::enlarged;
 pub use packed::{withered, Leaf, Reference, WITHERED, WORDS};
 #[cfg(all(test, feature = "geometry"))]
 pub(crate) use placement::leaf_count;
@@ -161,6 +166,9 @@ pub struct Instances {
     /// natural size (`Detail::foliage_prefix`); `1.0` for a full crown. A
     /// renderer drawing a prefix of them reads its keep against this.
     pub source_prefix: f32,
+    /// How much the full crown's leaves lie over one another: `0` where none
+    /// does. `enlarged` reads it.
+    pub overlap: f32,
     /// Per-instance volumetric sky visibility quantized to `0..=255`
     /// (`0` = deep sheltered interior, `255` = open sky), in lockstep with
     /// `leaves`. Empty when no volumetric light field was built (treated as `255`).
@@ -201,6 +209,7 @@ impl Instances {
             reference,
             thinned: 0,
             source_prefix: 1.0,
+            overlap: 0.0,
             sky_visibility: Vec::new(),
             development: Vec::new(),
             #[cfg(test)]

@@ -3,7 +3,7 @@ use std::ffi::{CStr, CString};
 use std::ptr;
 
 #[test]
-fn abi_version_presets_and_462_float_blend_roundtrip() {
+fn abi_version_presets_and_463_float_blend_roundtrip() {
     assert_eq!(telperion_abi_version(), TELPERION_ABI_VERSION);
     let n = telperion_param_count();
     assert_eq!(n as usize, telperion_core::catalogue::entries().count());
@@ -84,7 +84,7 @@ fn abi_version_presets_and_462_float_blend_roundtrip() {
             }
         }
 
-        // Every shipped preset in CATALOGUE must round-trip cleanly through the 462-float f32 buffer.
+        // Every shipped preset in CATALOGUE must round-trip cleanly through the 463-float f32 buffer.
         let mut buf = vec![0.0f32; n as usize];
         for idx in 0..presets {
             assert_eq!(
@@ -1238,19 +1238,14 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
             TelperionStatus::Ok
         );
         let mut lod0 = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
-        let mut coarse = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
-        let mut coarse_attrs = std::mem::MaybeUninit::<TelperionWoodAttributesView>::uninit();
+        let mut level = std::mem::MaybeUninit::<TelperionWoodLevel>::uninit();
         let mut inner = [9.0f32; 4];
         assert_eq!(
             telperion_mesh_wood(oak_mesh, lod0.as_mut_ptr()),
             TelperionStatus::Ok
         );
         assert_eq!(
-            telperion_mesh_wood_coarse(oak_mesh, coarse.as_mut_ptr()),
-            TelperionStatus::Ok
-        );
-        assert_eq!(
-            telperion_mesh_wood_coarse_attributes(oak_mesh, coarse_attrs.as_mut_ptr()),
+            telperion_mesh_wood_level(oak_mesh, 0, level.as_mut_ptr()),
             TelperionStatus::Ok
         );
         assert_eq!(
@@ -1258,23 +1253,23 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
             TelperionStatus::Ok
         );
         let lod0 = lod0.assume_init();
-        let coarse = coarse.assume_init();
-        for (coarse_view, count) in [(false, lod0.vertex_count), (true, coarse.vertex_count)] {
-            let mut growth = std::mem::MaybeUninit::uninit();
-            let query = if coarse_view {
-                telperion_mesh_wood_coarse_growth
-            } else {
-                telperion_mesh_wood_growth
-            };
-            assert_eq!(query(oak_mesh, growth.as_mut_ptr()), TelperionStatus::Ok);
-            let growth = growth.assume_init();
+        let level = level.assume_init();
+        let (coarse, coarse_attrs) = (level.wood, level.attributes);
+        let mut growth = std::mem::MaybeUninit::uninit();
+        assert_eq!(
+            telperion_mesh_wood_growth(oak_mesh, growth.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        for (growth, count) in [
+            (growth.assume_init(), lod0.vertex_count),
+            (level.growth, coarse.vertex_count),
+        ] {
             assert_eq!(growth.vertex_count, count);
             let deltas = std::slice::from_raw_parts(growth.collapse_deltas, count as usize * 3);
             assert!(deltas.iter().all(|v| v.is_finite()));
             assert!(deltas.iter().any(|&v| v != 0.));
             assert!(deltas.chunks_exact(3).any(|d| d == [0.; 3]));
         }
-        let coarse_attrs = coarse_attrs.assume_init();
         assert!(
             coarse.vertex_count > 0 && lod0.vertex_count > coarse.vertex_count,
             "thick furrowed oak must expose subdivided LOD0 ({}) > coarse LOD ({})",
@@ -1353,16 +1348,6 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
             assert_eq!(
                 telperion_session_build_mesh(sess, f64::from(age), 0.0, 1.0, 0, &mut mesh),
                 TelperionStatus::Ok
-            );
-            let mut c = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
-            assert_eq!(
-                telperion_mesh_wood_coarse(mesh, c.as_mut_ptr()),
-                TelperionStatus::Ok
-            );
-            let c = c.assume_init();
-            assert_eq!(
-                c.vertex_count, 0,
-                "{preset_name} age {age} must not trigger LOD0 relief subdivision"
             );
             let mut fine = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
             assert_eq!(
@@ -1745,5 +1730,64 @@ fn a_coarser_blade_turns_its_edges_out() {
             (n[0] - out).abs() < 1e-4 && (n[2] - half).abs() < 1e-4,
             "{n:?}"
         );
+    }
+}
+
+/// A quarter of the crown's leaves are drawn larger, by the core's rule, and
+/// stand where they stood.
+#[test]
+fn a_share_of_the_leaves_covers_what_all_of_them_do() {
+    unsafe {
+        let n = telperion_param_count();
+        let mut p = vec![0.0f32; n as usize];
+        let name = CString::new("oregon-white-oak").unwrap();
+        assert_eq!(
+            telperion_preset_params_by_id(name.as_ptr(), p.as_mut_ptr(), n),
+            TelperionStatus::Ok
+        );
+        let mut session: *mut TelperionSession = ptr::null_mut();
+        assert_eq!(
+            telperion_session_create(p.as_ptr(), n, 7, 12, &mut session),
+            TelperionStatus::Ok
+        );
+        let mut grew = 0u32;
+        assert_eq!(
+            telperion_session_grow_to(session, 12.0, &mut grew),
+            TelperionStatus::Ok
+        );
+        let leaves = |share: f32| {
+            let mut mesh: *mut TelperionMesh = ptr::null_mut();
+            assert_eq!(
+                telperion_session_build_mesh(session, 12.0, 0.0, share, 0, &mut mesh),
+                TelperionStatus::Ok
+            );
+            let mut view = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();
+            assert_eq!(
+                telperion_mesh_foliage(mesh, view.as_mut_ptr()),
+                TelperionStatus::Ok
+            );
+            let view = view.assume_init();
+            let all = std::slice::from_raw_parts(view.instances, view.leaf_count as usize);
+            let transforms: Vec<[f32; 16]> = all.iter().map(|i| i.transform).collect();
+            telperion_mesh_free(mesh);
+            transforms
+        };
+        let (full, quarter) = (leaves(1.0), leaves(0.25));
+        telperion_session_free(session);
+        let size = |m: &[f32; 16]| m[4].hypot(m[5]).hypot(m[6]);
+        let away = |a: &[f32; 16], b: &[f32; 16]| {
+            let [x, y, z] = [12, 13, 14].map(|axis| a[axis] - b[axis]);
+            x.hypot(y).hypot(z)
+        };
+        // A leaf's size varies with what else is placed, so the mean speaks.
+        let mut larger = 0.0;
+        for few in &quarter {
+            let near = |a: &&[f32; 16], b: &&[f32; 16]| away(few, a).total_cmp(&away(few, b));
+            let all = full.iter().min_by(near).unwrap();
+            assert!(away(few, all) < 1e-3, "a kept leaf moved");
+            larger += size(few) / size(all) / quarter.len() as f32;
+        }
+        println!("{} of {} leaves, {larger} times", quarter.len(), full.len());
+        assert!((1.6..1.95).contains(&larger), "{larger}");
     }
 }

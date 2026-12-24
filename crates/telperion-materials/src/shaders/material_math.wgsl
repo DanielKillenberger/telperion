@@ -749,7 +749,7 @@ fn leaf_alpha_eval(field: f32, field_fw: f32, coord: vec2f, coord_fw: vec2f, org
     }
     return mix(
         saturate(0.5 + (field - 0.5) / aa),
-        saturate(1.30 * field),
+        field,
         smoothstep(0.012, 0.05, max(coord_fw.x, 0.5 * coord_fw.y)),
     );
 }
@@ -1337,7 +1337,9 @@ const LEAF_ROUND: f32 = 0.8;
 
 // The normal of a flat blade a coarser level draws for several parts turned
 // every way: toward the eye down its middle and out at its edges, however the
-// blade itself is rolled. `v` runs across it from -1 to 1.
+// blade itself is rolled. `v` runs across it from -1 to 1. Unreal's material
+// alone reads it: the renderer takes the blade's own normals, which turn as
+// far as its plant's parts do (`frame.rs`, `turns`).
 fn leaf_round_normal(
     n: vec3f,
     eye: vec3f,

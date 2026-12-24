@@ -20,8 +20,10 @@ import { pathToFileURL } from 'node:url';
 /** What this machine needs to hand Chromium the hardware adapter. The
  *  evidence records them, because a timing number without the flags it
  *  was measured under is not reproducible. */
-const HARDWARE_FLAGS = ['--no-sandbox', '--enable-unsafe-webgpu', '--enable-features=Vulkan',
-  '--use-angle=vulkan', '--disable-vulkan-surface', '--ignore-gpu-blocklist',
+// A Mac has Metal alone: no adapter with Vulkan asked for.
+const VULKAN = process.platform === 'linux'
+  ? ['--enable-features=Vulkan', '--use-angle=vulkan', '--disable-vulkan-surface'] : [];
+const HARDWARE_FLAGS = ['--no-sandbox', '--enable-unsafe-webgpu', ...VULKAN, '--ignore-gpu-blocklist',
   /* The orbit session is judged on the page's own animation clock, and a
      browser slows that clock down when it decides nobody is looking. This
      display belongs to somebody, so a window can be covered mid-run; what

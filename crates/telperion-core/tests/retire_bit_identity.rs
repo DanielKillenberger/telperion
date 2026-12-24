@@ -362,6 +362,7 @@ fn hash_foliage(f: &Foliage) -> u64 {
         source_prefix,
         sky_visibility,
         development,
+        overlap,
     } = instances;
     let mut h = Hasher::new();
     h.usize(development.len());
@@ -373,6 +374,7 @@ fn hash_foliage(f: &Foliage) -> u64 {
     h.vec3(*extent);
     h.usize(*thinned);
     h.f32(*source_prefix);
+    h.f32(*overlap);
     h.usize(leaves.len());
     for leaf in leaves {
         for &w in leaf {
@@ -428,18 +430,22 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 /// `a-leaf-is-drawn-at-the-length-its-species-gives-it` (both leaves of a
 /// two-leaf shoot at full size, needles centred on their set length); every
 /// `curve` and `wood`, and the other five rows, are untouched.
+/// The same seven `foliage` hashes hold `distant-crowns-keep-their-cover` too,
+/// whose simpler shapes are wider and whose crowding is counted on these leaves.
 /// `foliage` of every row, and `bounds+motion` of all but the palm, the cherry
 /// and Laurelin, updated by `a-grown-tree-s-leaves-sit-the-way-its-species-says`
 /// (each broad leaf is placed on its own and turned by the pose rows, the
 /// shoot of needles is bent by them, and the leaf order reads a leaf's place
 /// to a thousandth of the crown: the palm's leaves are the same in another
 /// order); every `curve` and `wood` is untouched.
+/// On these leaves the two changes above are counted anew: the wider simple
+/// shapes, the crowding and the needles' set length.
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
         0x22963e24fa5cb7dd,
         0x189175373285fb8b,
-        0x464e35b6fd80c12a,
+        0x2c02372f53d3b0d6,
         0x0000000000000000,
         0x21482fcce68cfb65,
     ),
@@ -447,39 +453,39 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "oregon-white-oak",
         0x1f6986864d17ddf5,
         0xc589bda4b5886506,
-        0xfdb16ef1ec75d151,
+        0x95c96cf0ac99acbc,
         0x0000000000000000,
-        0xd1916224c5d8efb2,
+        0x6ba4c19aa8e47a1e,
     ),
     (
         "norway-spruce",
         0x0220dde21284f567,
         0x46730214082db5ff,
-        0x22e6fe32932b7f15,
+        0xdcf225ce909cb5ef,
         0x0000000000000000,
-        0x96f5cc53b8a2de69,
+        0xd741341d480c0724,
     ),
     (
         "scots-pine",
         0xf7b4df2a3bee9cd2,
         0x129c626876952bbb,
-        0x34d89d2f5be8469f,
+        0x68dc0c85fa6cc97f,
         0x0000000000000000,
-        0xe44caf378043b939,
+        0xfdc4ad7fc3a4ba99,
     ),
     (
         "japanese-maple",
         0x1d503ff4908a5668,
         0xa14337a360630d80,
-        0xaa21d76905191a28,
+        0xaa09f8dbabd6e21e,
         0x0000000000000000,
-        0xe81b1edb7cfb2571,
+        0x40fdad383dbe46b8,
     ),
     (
         "european-beech",
         0x87dab934d810d482,
         0xfaf60b72dce0bce3,
-        0x04c4a2dabf4cba88,
+        0x952df35c6afc518c,
         0x0000000000000000,
         0x648af9420458c875,
     ),
@@ -487,7 +493,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "silver-birch",
         0x6b96981fe61ccec1,
         0x60503174e8178bfc,
-        0x4c959d0f6bce857b,
+        0x20e0ede894995c96,
         0x0000000000000000,
         0x306ad471a09a9623,
     ),
@@ -495,7 +501,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "weeping-willow",
         0x1a164c7ad279e4b6,
         0x5187d453c43dfac1,
-        0x39b5e82bb33dbb83,
+        0xe468b0f0dfac9d7a,
         0x0000000000000000,
         0xe7701d77837721c0,
     ),
@@ -504,7 +510,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "date-palm",
         0x07abbfbfc5008531,
         0xe5120ec0be9a07ec,
-        0x449f57b3e27b64b0,
+        0x6ae271a9725a400f,
         0x0000000000000000,
         0x584f8c3f7baed8de,
     ),
@@ -516,24 +522,24 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "yoshino-cherry",
         0x86ca2c2ac7213cd0,
         0x0da080dadea6e234,
-        0x7d16cfc99f3172b3,
-        0x3d76c62ea781196e,
+        0x13b65343dd8fba6f,
+        0x777bf82d84f8588c,
         0x164ca04471e24b0d,
     ),
     (
         "telperion",
         0x6007f10b307e8258,
         0xca185c4ad2a920a8,
-        0x6a2f108a30bdad87,
-        0x35cf3e266e8d73fc,
-        0x848f0a1c82ebc026,
+        0xaedd97d141192230,
+        0xffe948917d3a4ddd,
+        0x8fd6f95f69d1739e,
     ),
     (
         "laurelin",
         0xbfda68e9c46e0d77,
         0xa452f594bc8ae3f6,
-        0x5ab38f953ddaefd3,
-        0xbebdece47cd70317,
+        0x09f7b7efac1c53b8,
+        0xa78df8d692e1e155,
         0x707422658215f047,
     ),
 ];

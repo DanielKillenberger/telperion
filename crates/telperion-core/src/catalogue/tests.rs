@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 461);
+    assert_eq!(paths.len(), 462);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -193,9 +193,9 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // Margin roll and underside pubescence follow on 431 and 432. Form, canopy and bloom append 433 through 442.
     // Side buds, stalk width and the two cluster variations append 452 through 455.
     // The flower stalk's and its cup's colours append 456 through 462.
-    // The joined leaf's share appends 463, the bark's moss 464.
-    // Retired `/canopy/divergence` vacated 24.
-    let expected: Vec<u16> = (0..=464)
+    // The joined leaf's share appends 463, the bark's moss 464, the flower
+    // stalks' branching 465. Retired `/canopy/divergence` vacated 24.
+    let expected: Vec<u16> = (0..=465)
         .filter(|r| !(13..=15).contains(r) && *r != 24)
         .collect();
     assert_eq!(ranks, expected);

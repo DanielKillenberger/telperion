@@ -84,3 +84,80 @@ fn optional_overrides_clear_and_stale_metrics_do_not_ship() {
     r.tune(&["eval", "fit"]).ok();
     assert!(export().ok()["metrics"]["height"].is_number());
 }
+
+#[test]
+fn a_session_starts_from_a_family_file_and_nothing_else() {
+    let r = Root::new("fit-family");
+    let base = json!({"yoshino-cherry": 1});
+    r.init("cherry", &json!({"base": base, "seeds": [3, 4], "age": 9}));
+    let file = r.path(".tune/cherry/iter/0/family.json");
+    let file = file.display().to_string();
+    let init = |name: &str, more: &[&str]| {
+        let start = ["init", name, "--family", &file, "--metrics-only"];
+        r.tune(&[&start, more].concat())
+    };
+
+    // The same tree, rows no stage reads and physiology included.
+    init("bare", &[]).ok();
+    let seeds = r.brief(&json!({"seeds": [3, 4], "targets": {"height_m": [1, 9]}}));
+    let same = init("same", &["--brief", &seeds]).ok();
+    assert!(same["targets"]["height_m"].is_object());
+    let at = |s: &str, file: &str| r.text(&format!(".tune/{s}/iter/0/{file}"));
+    for file in ["point.values", "family.json"] {
+        assert!(at("same", file) == at("cherry", file), "{file} differs");
+    }
+    // The seeds are the brief's, never the specimen's in the file.
+    assert!(at("bare", "point.values") == at("cherry", "point.values"));
+    let seeds = r.json(".tune/bare/brief.json")["seeds"].clone();
+    assert_eq!(seeds, json!([1, 2, 3]));
+    let mean = |s: &str| r.json(&format!(".tune/{s}/iter/0/metrics.json"))["mean"].clone();
+    assert_eq!(mean("same"), mean("cherry"));
+    let kept = r.json(".tune/same/brief.json");
+    assert!(kept["base"].is_null(), "no preset is claimed: {kept}");
+    let note = r.json(".tune/same/iter/0/patch.json")["note"].clone();
+    assert!(note.as_str().unwrap().contains(&file), "{note}");
+
+    // The session goes on like any other.
+    let set = "/traits/form/shootMaxM=1.1";
+    r.tune(&["patch", "same", "--set", set, "--metrics-only"])
+        .ok();
+    r.tune(&["look", "same"]).ok();
+    let older = r.brief(&json!({"age": 12}));
+    assert_eq!(init("older", &["--brief", &older]).ok()["age"], 12.0);
+}
+
+#[test]
+fn a_family_file_that_is_no_whole_family_starts_nothing() {
+    let r = Root::new("fit-family-refused");
+    r.init("s", &json!({"seeds": [1], "age": 5}));
+    let whole = r.json(".tune/s/iter/0/family.json");
+    let init = |more: &[&str]| {
+        let file = r.path("family.json").display().to_string();
+        let start = ["init", "t", "--family", &file, "--metrics-only"];
+        r.tune(&[&start, more].concat())
+    };
+    init(&[]).refused("bad-family");
+    r.write("family.json", "{");
+    init(&[]).refused("bad-family");
+
+    // An older tree, saved before a row existed.
+    let mut older = whole.clone();
+    let material = older["material"].as_object_mut().unwrap();
+    material.remove("innerBarkRed").expect("the row");
+    r.write("family.json", &older.to_string());
+    let refused = init(&[]).refused("bad-family");
+    assert_eq!(refused["admits"]["rows"], json!(["/material/innerBarkRed"]));
+
+    let mut off = whole.clone();
+    off["material"]["innerBarkRed"] = json!(7);
+    r.write("family.json", &off.to_string());
+    init(&[]).refused("bad-family");
+
+    r.write("family.json", &whole.to_string());
+    let two = r.brief(&json!({"base": {"silver-birch": 1}}));
+    let refused = init(&["--brief", &two]).refused("bad-brief");
+    assert_eq!(refused["path"], "base");
+    assert!(!r.path(".tune/t").exists());
+    let neither = r.tune(&["init", "t", "--metrics-only"]);
+    assert_eq!(neither.code, 2);
+}

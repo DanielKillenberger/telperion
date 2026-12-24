@@ -110,9 +110,10 @@ fn every_preset_is_the_family_it_was() {
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
         // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
+        // A forking flower stalk appends /bloom/stalkBranching at wire 465, zero in every preset.
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
-        10_938_576_977_513_591_497,
+        14_197_884_668_192_556_917,
         "{}",
         digest(&text)
     );
@@ -217,9 +218,10 @@ fn every_walk_is_the_walk_it_was() {
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
         // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
+        // A forking flower stalk appends /bloom/stalkBranching at wire 465, zero in every preset.
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
-        17_155_279_608_230_160_759,
+        4_618_528_721_196_731_995,
         "{}",
         digest(&text)
     );
@@ -288,9 +290,10 @@ fn every_override_reads_and_writes_as_it_did() {
         // Bark relief: the oak's depthStrength goes from 0.5375 to 1.
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
         // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
+        // A forking flower stalk appends /bloom/stalkBranching at wire 465, zero in every preset.
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
-        14_340_323_967_086_947_075,
+        12_277_864_348_109_709_295,
         "{}",
         digest(&text)
     );
@@ -391,9 +394,11 @@ fn every_refusal_is_the_refusal_it_was() {
         // Flower stalks append /material/{stalk,cup}{Red,Green,Blue} and stalkShare at wires 456-462.
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
         // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
+        // A forking flower stalk appends /bloom/stalkBranching at wire 465, zero in every preset,
+        // and the florets a cluster have no highest count.
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
-        11_283_144_061_807_766_214,
+        11_375_999_044_080_767_258,
         "{}",
         digest(&text)
     );

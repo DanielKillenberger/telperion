@@ -9,6 +9,7 @@ use crate::{
 };
 use plan::tangent;
 
+mod level;
 pub(super) mod plan;
 mod shoot;
 pub use plan::{Demand, RIBBON};
@@ -212,6 +213,19 @@ impl Curve {
         if !(min_radius.is_finite() && min_radius >= 0.0 && error_m.is_finite() && error_m > 0.0) {
             return Err(Error::InvalidInput("coarse wood prefix parameters"));
         }
+        self.coarse(error_m, 0.0, |run| {
+            self.runs[run as usize].largest_radius >= min_radius
+        })
+    }
+
+    /// The closed tubes of the runs `keeps` names, within `error_m` metres of
+    /// the curve. An end thinner than `open_under` metres in radius stays open.
+    fn coarse(
+        &self,
+        error_m: f64,
+        open_under: f64,
+        keeps: impl Fn(u32) -> bool,
+    ) -> Result<CoarseWood> {
         // One pixel a metre, orthographic: an error in pixels is in metres.
         let world = Viewer {
             eye: Vec3::ZERO,
@@ -221,20 +235,17 @@ impl Curve {
             orthographic: true,
             planes: None,
         };
-        let kept_clusters = self
-            .clusters
-            .iter()
-            .filter(|c| self.runs[c.run as usize].largest_radius >= min_radius)
-            .count();
+        let kept_clusters = self.clusters.iter().filter(|c| keeps(c.run)).count();
         let mut plans = Vec::new();
         reserve_exact(&mut plans, kept_clusters, "coarse wood plans")?;
         let mut total_vertices = 0usize;
         let mut total_indices = 0usize;
         for (index, c) in self.clusters.iter().enumerate() {
-            if self.runs[c.run as usize].largest_radius < min_radius {
+            if !keeps(c.run) {
                 continue;
             }
-            if let Some(plan) = self.plan_coarse(index, &world, error_m)? {
+            if let Some(mut plan) = self.plan_coarse(index, &world, error_m)? {
+                plan.open_under = open_under;
                 let (verts, idxs) = coarse_counts(&plan)?;
                 total_vertices = total_vertices
                     .checked_add(verts)
@@ -289,7 +300,11 @@ impl Curve {
     /// (fn-301, surface clearance).
     fn emit(&self, plan: &plan::Plan, viewer: &Viewer, out: &mut Tessellation) {
         let from = out.positions.len();
-        self.emit_rings(plan, viewer, out);
+        if plan.is_spike() {
+            self.emit_spike(plan, out);
+        } else {
+            self.emit_rings(plan, viewer, out);
+        }
         if !plan.trunk && !plan.root && !plan.grounded {
             out.positions[from..]
                 .chunks_exact_mut(3)
@@ -335,7 +350,7 @@ impl Curve {
             }
             if before || after {
                 for (open, away) in [(!before, -1.0), (!after, 1.0)] {
-                    if open {
+                    if open && ring.point.radius >= plan.open_under {
                         let mut end = ring.point;
                         if away > 0. {
                             end.centre += tangent(&end) * ring.pole;
@@ -862,16 +877,24 @@ fn coarse_counts(plan: &plan::Plan) -> Result<(usize, usize)> {
     if plan.rings.len() < 2 {
         return Ok((0, 0));
     }
+    if plan.is_spike() {
+        let sides = plan.rings[0].sides as usize;
+        return Ok((sides + 1, 3 * sides));
+    }
     let mut sides = 0usize;
     for ring in &plan.rings {
         sides = sides
             .checked_add(ring.sides as usize)
             .ok_or(Error::ResourceLimit("coarse wood vertex index limit"))?;
     }
+    // A strip takes a triangle for each side of both its rings, a cap one for each side of its own.
+    let ends = [&plan.rings[0], &plan.rings[plan.rings.len() - 1]];
+    let open = ends.iter().filter(|r| r.point.radius < plan.open_under);
+    let (open, bare) = open.fold((0, 0), |(n, k), r| (n + 1, k + 3 * r.sides as usize));
     let vertices = sides
-        .checked_add(2)
+        .checked_add(2 - open)
         .ok_or(Error::ResourceLimit("coarse wood vertex index limit"))?;
-    let indices = mul_len(sides, 6, "coarse wood indices", size_of::<u32>())?;
+    let indices = mul_len(sides, 6, "coarse wood indices", size_of::<u32>())? - bare;
     Ok((vertices, indices))
 }
 

@@ -4,7 +4,7 @@
 
 struct Light {
     matrix: mat4x4<f32>,
-    caster: vec4<f32>, // stride, square-root scale, wind_blend, contact posed
+    caster: vec4<f32>, // stride, how much larger a caster is drawn, wind_blend, contact posed
     centre: vec4<f32>, // surface centre, first connector vertex
     box_min: vec4<f32>,    // the box the core quantised leaf positions against
     box_extent: vec4<f32>,
