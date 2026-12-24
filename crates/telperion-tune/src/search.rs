@@ -5,7 +5,8 @@
 use std::path::Path;
 
 use serde_json::{json, Map, Value};
-use telperion_core::{catalogue::Entry, Family};
+use telperion_core::catalogue::{self, Entry, Kind};
+use telperion_core::Family;
 use telperion_render::Shot;
 
 use crate::args::Args;
@@ -27,11 +28,39 @@ const UNASKED: u64 = 6;
 /// How many tries for each candidate stand in question when targets decide.
 const POOL: usize = 4;
 
-/// One row the search moves.
+/// One row the search moves, or a colour's three as one.
 struct Moved {
-    entry: Entry,
-    kind: telperion_core::catalogue::Kind,
+    path: String,
+    /// Each catalogue row it sets, and what the value is multiplied by there.
+    parts: Vec<(Entry, Kind, f64)>,
     span: Span,
+}
+
+/// The channels of a colour: `/material/bark` is `/material/barkRed` and on.
+const CHANNELS: [&str; 3] = ["Red", "Green", "Blue"];
+
+/// The colour at `path` from dark to light, its hue as it is: a share of
+/// today's three channels, 1 where it stands.
+fn shade(path: &str, stated: Option<[f64; 2]>, today: &Family) -> Result<Moved, Stop> {
+    let [low, high] = stated.unwrap_or([0.5, 1.5]);
+    let mut parts = Vec::new();
+    for channel in CHANNELS {
+        let (entry, limits, kind) = rows::settable(&format!("{path}{channel}"))?;
+        let at = entry.get(today).number().unwrap_or_default();
+        if !limits.admits(low * at) || !limits.admits(high * at) {
+            let why = format!("{low} to {high} times today's leaves {}", entry.path());
+            return Err(Refusal::new("out-of-bounds", why).at(path).into());
+        }
+        parts.push((entry, kind, at));
+    }
+    let span = Span {
+        low,
+        high,
+        whole: false,
+        today: 1.0,
+    };
+    let path = path.to_string();
+    Ok(Moved { path, parts, span })
 }
 
 /// `PATH` or `PATH=LOW:HIGH` as a row the search may move from `today`.
@@ -43,6 +72,9 @@ fn row(text: &str, today: &Family) -> Result<Moved, Stop> {
     if path.starts_with(rows::GUARDED) {
         let why = format!("{path} is a measured fact of the species; a search never moves it");
         return Err(Refusal::new("unsourced", why).at(path).into());
+    }
+    if catalogue::locate(&format!("{path}{}", CHANNELS[0])).is_some() {
+        return shade(path, stated, today);
     }
     let (entry, limits, kind) = rows::settable(path)?;
     let Some(at) = entry.get(today).number() else {
@@ -57,7 +89,7 @@ fn row(text: &str, today: &Family) -> Result<Moved, Stop> {
             .admits(rows::bounds(limits))
             .into());
     }
-    let whole = kind.whole() || kind == telperion_core::catalogue::Kind::Switch;
+    let whole = kind.whole() || kind == Kind::Switch;
     if whole {
         (low, high) = (low.ceil(), high.floor());
         if low > high {
@@ -71,7 +103,11 @@ fn row(text: &str, today: &Family) -> Result<Moved, Stop> {
         whole,
         today: at,
     };
-    Ok(Moved { entry, kind, span })
+    Ok(Moved {
+        path: path.to_string(),
+        parts: vec![(entry, kind, 1.0)],
+        span,
+    })
 }
 
 /// The rows a point moves from today, as changes to lay; the row a try moves
@@ -79,10 +115,12 @@ fn row(text: &str, today: &Family) -> Result<Moved, Stop> {
 fn changes(rows: &[Moved], at: &[f64], alone: Option<usize>) -> Vec<Change> {
     (rows.iter().zip(at).enumerate())
         .filter(|(i, (row, value))| row.span.today != **value || alone == Some(*i))
-        .map(|(_, (row, value))| Change {
-            path: row.entry.path().to_string(),
-            kind: row.kind,
-            value: Some(*value),
+        .flat_map(|(_, (row, value))| {
+            row.parts.iter().map(move |(entry, kind, share)| Change {
+                path: entry.path().to_string(),
+                kind: *kind,
+                value: Some(value * share),
+            })
         })
         .collect()
 }
@@ -204,10 +242,12 @@ pub fn search(root: &Path, args: &Args) -> Done {
         })?),
         None => references(&s)?.into_iter().next(),
     };
-    let outside = |r: &&Moved| r.span.today < r.span.low || r.span.today > r.span.high;
+    let outside =
+        |r: &&Moved| r.parts.len() > 1 || r.span.today < r.span.low || r.span.today > r.span.high;
     if let Some(r) = rows.iter().find(outside).filter(|_| args.has("--gap")) {
-        let why = "--gap needs ranges that hold today's values, best a row's whole bounds";
-        return Err(Refusal::new("gap-range", why).at(r.entry.path()).into());
+        let why =
+            "--gap needs single rows whose ranges hold today's values, best their whole bounds";
+        return Err(Refusal::new("gap-range", why).at(r.path.as_str()).into());
     }
     let mut stage = device(args.has("--metrics-only"))?;
     let seed = args.number("--seed")?.unwrap_or(1);
@@ -307,7 +347,7 @@ pub fn search(root: &Path, args: &Args) -> Done {
         .collect();
     let mut reply = json!({
         "session": s.name, "search": k, "from": n, "tried": count, "refused": refused,
-        "astray": astray, "alike": alike, "rows": rows.iter().map(|r| r.entry.path()).collect::<Vec<_>>(), "targets": heads(&s),
+        "astray": astray, "alike": alike, "rows": rows.iter().map(|r| &r.path).collect::<Vec<_>>(), "targets": heads(&s),
         "today": {"set": rows.iter().map(|r| short(&json!(r.span.today))).collect::<Vec<_>>(),
             "is": beside(&today)},
         "candidates": candidates,
@@ -330,7 +370,7 @@ pub fn search(root: &Path, args: &Args) -> Done {
         reply["gap"] = gap(&s, n, &family, &plan, &points, &tries, &mut stage)?;
     }
     let ranges: Map<String, Value> = (rows.iter())
-        .map(|r| (r.entry.path().to_string(), json!([r.span.low, r.span.high])))
+        .map(|r| (r.path.clone(), json!([r.span.low, r.span.high])))
         .collect();
     // The seeds' whole measurements would be megabytes; the mean and the
     // shape are what a reader of the record asks for.

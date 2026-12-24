@@ -28,9 +28,37 @@ About 9,400 of the teak's tokens were one mistake: the page did not say that pho
 
 Nobody has judged whether either tree is closer to its photograph. The before, the hand-made and the searched version were drawn at one view and three seeds each for the owner; the pictures are not in the repository.
 
+## Were the ranges too timid?
+
+No. Read afterwards from the records of the trial's searches, no new run. Only the offered tries were drawn and kept, so for the form this counts numbers, not looks: how much the crown's width in ten height bands differs from the start, summed, and its height, width and shape, as means of three seeds.
+
+| Form search | Tries | A tenth or more off the start | Outline a quarter or more off | Dropped for losing a habit target | Offered, outline off by |
+|---|---|---|---|---|---|
+| Teak 0 | 200 | 177 | 121 | 122 | 11 to 43 % |
+| Teak 1 | 200 | 177 | 118 | 70 | 8 to 30 % |
+| Hawthorn 0 | 200 | 185 | 136 | 144 | 6 to 38 % |
+| Hawthorn 2 | 24 | 20 | 12 | 9 | 7 to 27 % |
+| Together | 624 | 559 (90 %) | 387 (62 %) | 345 (55 %) | |
+
+A try that moves several rows does not say which one did it, so the five largest differences are taken from the tries that move one row alone:
+
+| Outline off by | Row | Value | Species |
+|---|---|---|---|
+| 96 % | `branchReadiness` | 0 | hawthorn |
+| 88 % | `branchReadiness` | 0 | teak |
+| 63 % | `branchReadiness` | 10.5 | hawthorn |
+| 61 % | `branchReadiness` | 7.9 | hawthorn |
+| 56 % | `crownClearFrac` | 0.8 | hawthorn |
+
+`sympodialAbort` comes next, 38 % on the teak. The largest of all, 162 % on the hawthorn, moved all eight rows.
+
+So the tries go far and the choice brings them back: the habit targets drop over half, the nearest to the targets come first, and the start already stood inside most of its wide targets. The teak's picked tree is 8 % off the start in outline. No search of the trial moved more than eight rows, where the hand-made versions differ from the same starts in 45 rows (teak) and 18 (hawthorn).
+
+The colour searches were counted by the pictures the tool compares: of 24 leaf tries 23 looked like the start. Of the two bark searches' 48 tries it compared only the 12 it offered, and all 12 looked different.
+
 ## What the tool still gets wrong
 
-- A bark colour is three rows that move one by one, so four of six candidates came out green, pink or yellow, in both species. Moving the three together from light to dark is proposed, not built.
+- A bark colour was three rows that move one by one, so four of six candidates came out green, pink or yellow, in both species. Since the trial a colour moves from dark to light as one row; no trial has used that yet.
 - A leaf colour hardly shows in the `whole` view, so nearly all its tries count as alike.
 
 ## A run before this one

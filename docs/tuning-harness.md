@@ -119,6 +119,9 @@ are kept as iterations beside HEAD, their ends drawn, as
 source too. The sampling is `crates/telperion-core/examples/species_search`,
 which knows no session.
 
+A colour named without its channel (`/material/bark`) is one row of a search:
+its three channels times one share, 1 being today's.
+
 A search wants the plant's habit in the brief, five metrics that say how many
 stems lead, how they lean, where the first fork is, where the crown is widest
 and its shape, and refuses one that leaves any out (`no-habit`). A try that

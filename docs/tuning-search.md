@@ -1,5 +1,7 @@
 # Bring one species closer: code searches, you pick
 
+**What it is good for:** one named fault that a number or a close picture shows, such as pale bark, standing leaves or a fork that is too high. It finds which rows move that fault, cheaply. **What it is not:** a repair of a tree whose habit is wrong. There it changes little, because it moves a few rows and keeps to what the numbers see; such a tree needs a person or a model that retunes it as a whole. If the outline itself is the fault, say so and stop.
+
 For one short session on one species. Read this page and nothing else; `tune` is `target/ci/tune`. Never open or `grep` a family file, `metrics.json` or `search.json`, each one long line: the replies hold what you need.
 
 **The budget is 10 model calls and 5 pictures beside the photographs.** Put several searches in one command line and look at their sheets together. A picture is worth opening only when a pick rests on it.
@@ -57,7 +59,7 @@ A search grows every try at every seed. Give the command a timeout of 10 minutes
 tune search NAME --row /material/furrowStrength --row /material/ridgeScale=0.005:0.05 --view bark --photo bark.png --fault "..."
 ```
 
-One fault, one to three rows. Without `--aim`, 24 tries are spread over the ranges, and those that look different are offered: first the ones that lose no target today's tree meets. `leaves` marks a candidate that loses one.
+One fault, one to three rows. A colour named without its channel, `/material/bark=0.5:1.2`, moves its three rows together from dark to light, as a share of today's; name the channels only where the hue is wrong. Without `--aim`, 24 tries are spread over the ranges, and those that look different are offered: first the ones that lose no target today's tree meets. `leaves` marks a candidate that loses one.
 
 - `--view`: `whole`, `bare` (no leaves), `clay`, `leaf` (one leaf), `bark` (breast height from 2 m), `crown`.
 - `--shot '{"distance":10,"elevation":-10,"targetHeight":0.3,"fov":50}'` stands the camera where the photograph was taken: metres from the trunk, degrees above the point it looks at (negative looks up), that point as a share of today's height, lens in degrees. `fill` in place of `distance` sets how much of the picture's height the tree fills.
@@ -93,9 +95,9 @@ All under `/traits/form/` unless a group is written. `docs/parameters.md` has ea
 | Leaves hang or stand | `/canopy/upward` `/element/curl` `/canopy/scatter` `/canopy/outward`; not every row acts on every crown, so try them together |
 | Leaf size, number, clumps | `/canopy/spacing` `/canopy/sizeVariation` `/canopy/limbClumping` `/canopy/basalShedding` |
 | Leaf outline | `/element/width` `/element/widestAt` `/element/tipSharpness` `/element/baseFullness` `/element/lobeDepth` `/element/cup` |
-| Leaf colour | `/material/leafFrontRed` `Green` `Blue`, `/material/brightnessRangeLow` `High`, `/material/crownShade` |
+| Leaf colour | `/material/leafFront` from dark to light; its hue by `/material/leafFrontRed` `Green` `Blue`; also `/material/brightnessRangeLow` `High`, `/material/crownShade` |
 | Bark pattern | `/material/ridgeScale` `/material/furrowStrength` `/material/plateCellScale` `/material/plateElongation` `/material/plateDome` `/material/barkMottleStrength` `/material/peelCurl` |
-| Bark colour, old bark | `/material/barkRed` `Green` `Blue`, `/material/matureRed` `Green` `Blue`, `/material/matureRadius` `/material/upperBarkHeight` |
+| Bark colour, old bark | `/material/bark` `/material/mature` from dark to light; their hue by `/material/barkRed` `Green` `Blue`, `/material/matureRed` `Green` `Blue`; where it shows by `/material/matureRadius` `/material/upperBarkHeight` |
 | Where flowers stand | `/bloom/axillaryShare` `/bloom/lateralFlowering` `/bloom/oldWoodFlowering` `/bloom/flowering` |
 | Form of the flower | `/bloom/petalCup` `/bloom/petalCurl` `/bloom/petalNotch` `/bloom/petalWidth` `/bloom/open` `/bloom/spread` |
 

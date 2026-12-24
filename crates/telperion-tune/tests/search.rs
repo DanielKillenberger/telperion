@@ -231,6 +231,35 @@ fn a_refused_build_is_a_miss_and_a_row_that_may_not_move_is_refused() {
 }
 
 #[test]
+fn a_colour_moves_from_dark_to_light_in_its_own_hue() {
+    let root = Root::new("search-shade");
+    session(&root, json!({}));
+    let line = ["search", "s", "--metrics-only", "--tries", "6", "--row"];
+    let bark = "/material/bark=0.5:1.25";
+    root.tune(&[&line[..], &[bark]].concat()).ok();
+    let today = root.json(".tune/s/iter/0/family.json")["material"].clone();
+    let tried = record(&root, 0);
+    let share = |set: &Value, channel: &str| {
+        let name = format!("bark{channel}");
+        let value = set[format!("/material/{name}")].as_f64().unwrap();
+        value / today[&name].as_f64().unwrap()
+    };
+    let mut reds = Vec::new();
+    for t in tried["tries"].as_array().unwrap() {
+        let red = share(&t["set"], "Red");
+        for other in ["Green", "Blue"] {
+            assert!((share(&t["set"], other) - red).abs() < 1e-9, "{t}");
+        }
+        reds.push(red);
+    }
+    assert!((reds[0] - 0.5).abs() < 1e-9 && (reds[1] - 1.25).abs() < 1e-9);
+    root.tune(&[&line[..], &["/material/bark=0.5:900"]].concat())
+        .refused("out-of-bounds");
+    root.tune(&[&line[..], &[bark, "--gap"]].concat())
+        .refused("gap-range");
+}
+
+#[test]
 fn a_brief_says_the_habit_and_no_pick_loses_what_the_first_tree_had() {
     let root = Root::new("search-habit");
     root.init("s", &json!({"seeds": [1, 2], "age": 6}));

@@ -36,6 +36,15 @@ Where the cost comes from, measured on 24 Dec 2026 in the log of the session tha
 
 - A habit no target names is traded away: the second teak met nine of ten numbers as a cone. So `search` refuses a brief without five habit targets, and no pick may lose one the start met (host, 24 Dec 2026).
 
+- A colour moves from dark to light as one row; its channels tried one by one gave hues no bark has (host, 24 Dec 2026).
+
+## Outcome
+
+- The search is cheap, but not cheap enough: 59,459 new tokens per species against a bar of 50,000. R5 is missed, and ghost gum and witch hazel stay unrun because they would not change that answer.
+- It changes little. On the teak the bark, the fork and the hang of the leaves moved; the outline and the pale leaves did not. The hawthorn is the same tree with darker bark, where the hand repair made another and better one. The searched teak holds together better than the hand-made one (host, from the three sheets, 24 Dec 2026). The owner has not judged them.
+- So it does not replace a repair by a person or a model. It is a way to find which rows move a named fault: good for one fault that a number sees, not for a tree whose habit is wrong.
+- The ranges were not too timid: nine of ten form tries changed the crown's outline or size by a tenth or more (`TRIAL.md`, "Were the ranges too timid?").
+
 ## Open Questions
 
 None.
