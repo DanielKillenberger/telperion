@@ -1,4 +1,4 @@
-//! `init`, `patch` and `eval`: an iteration made, measured and drawn. Every
+//! `init` and `patch`: an iteration made, measured and drawn. Every
 //! check that can refuse runs before anything is written, so a refused
 //! `init` leaves no session and a refused `patch` no iteration, except the
 //! build the generator itself refuses, which is recorded as what happened.
@@ -9,13 +9,13 @@ use telperion_core::Family;
 
 use crate::args::Args;
 use crate::brief::Brief;
-use crate::measure::{self, GENERATOR};
+use crate::measure;
 use crate::pictures::{self, Drawn};
 use crate::reply::{refuse, Done, Refusal, Stop};
 use crate::rows;
 use crate::session::{self, Session};
 use crate::sheet::{self, Image};
-use crate::stage::{self, Stage};
+use crate::stage::Stage;
 use crate::{brief, fit, search};
 
 /// The device, asked for before any tree grows, unless nothing is drawn.
@@ -41,7 +41,7 @@ pub fn references(s: &Session) -> Result<Vec<Image>, Stop> {
 }
 
 /// What an iteration measured, as a reply carries it.
-fn summary(metrics: &Value) -> Value {
+pub fn summary(metrics: &Value) -> Value {
     json!({
         "status": metrics["status"], "generator": metrics["generator"], "age": metrics["age"],
         "metrics": metrics["mean"], "spread": metrics["spread"], "targets": metrics["targets"],
@@ -63,7 +63,7 @@ pub fn moved(before: &Value, after: &Value) -> Value {
 
 /// A ledger entry with what a measurement came to: the fields it has, so a
 /// refused build carries its refusal and no distance.
-fn outcome(mut entry: Value, metrics: &Value) -> Value {
+pub fn outcome(mut entry: Value, metrics: &Value) -> Value {
     for field in ["status", "generator", "distance", "met", "refusal"] {
         if !metrics[field].is_null() {
             entry[field] = metrics[field].clone();
@@ -73,7 +73,7 @@ fn outcome(mut entry: Value, metrics: &Value) -> Value {
 }
 
 /// The refusal of a build the generator refused, kept as iteration `n`.
-fn unbuilt(metrics: &Value, n: u64) -> Stop {
+pub fn unbuilt(metrics: &Value, n: u64) -> Stop {
     let why = metrics["refusal"].as_str().unwrap_or_default();
     Refusal::new("build-refused", why).recorded(n).into()
 }
@@ -114,7 +114,7 @@ fn keep(
 
 /// `family` measured at the brief's seeds: its metrics, or the generator's
 /// refusal as `metrics.json` keeps it.
-fn measured(family: &Family, s: &Brief) -> Result<Value, Value> {
+pub fn measured(family: &Family, s: &Brief) -> Result<Value, Value> {
     eprintln!(
         "tune: growing {} seeds at age {}",
         s.seeds.len(),
@@ -245,11 +245,13 @@ pub fn patch(root: &Path, args: &Args) -> Done {
         args.value("--note"),
         source,
         &mut stage,
+        None,
     )
 }
 
 /// The iteration `changes` make of `parent`, measured, drawn on `stage` and
-/// made HEAD.
+/// made HEAD. `start` is the tree the sheet sets it against at every seed,
+/// in place of its parent at the first.
 pub fn step(
     s: &Session,
     parent: u64,
@@ -257,6 +259,7 @@ pub fn step(
     note: Option<&str>,
     source: Option<&str>,
     stage: &mut Option<Stage>,
+    start: Option<&Family>,
 ) -> Done {
     let from = s.built(parent)?;
     let family = rows::lay(&from, changes)?;
@@ -276,15 +279,24 @@ pub fn step(
                 return Err(unbuilt(&refused, n));
             }
         };
-        let drawn = match stage {
-            Some(stage) => Some(pictures::contact(
-                stage,
-                &references(s)?,
-                &family,
-                Some(&from),
-                &s.brief.seeds,
-            )?),
-            None => None,
+        let drawn = match (stage, start) {
+            (Some(stage), Some(start)) => {
+                let trees = [(0, start), (n as usize, &family)];
+                let seeds = &s.brief.seeds;
+                Some(pictures::against(stage, &references(s)?, trees, seeds)?)
+            }
+            (Some(stage), None) => {
+                let (parent, seeds) = (Some(&from), &s.brief.seeds);
+                let references = references(s)?;
+                Some(pictures::contact(
+                    stage,
+                    &references,
+                    &family,
+                    parent,
+                    seeds,
+                )?)
+            }
+            (None, _) => None,
         };
         let mut reply = keep(s, n, &point, &record, &metrics, drawn)?;
         s.set_head(n)?;
@@ -328,129 +340,4 @@ pub fn record(
         "note": "one row alone, by a search", "sources": {}});
     keep(s, n, &point, &patch, metrics, drawn)?;
     Ok(n)
-}
-
-/// The views `eval` was asked for, each one it has.
-fn views(args: &Args) -> Result<Vec<&str>, Stop> {
-    let asked: Vec<&str> = (args.all("--views").into_iter())
-        .flat_map(|list| list.split(','))
-        .filter(|view| !view.is_empty())
-        .collect();
-    let known = |view: &&str| stage::SINGLE.contains(view) || stage::COMPOSED.contains(view);
-    match asked.iter().find(|view| !known(view)) {
-        None => Ok(asked),
-        Some(unknown) => {
-            let all: Vec<&str> = stage::SINGLE
-                .iter()
-                .chain(&stage::COMPOSED)
-                .copied()
-                .collect();
-            Err(
-                Refusal::new("unknown-view", format!("there is no view {unknown}"))
-                    .admits(json!(all))
-                    .into(),
-            )
-        }
-    }
-}
-
-/// The ages the `ages` view draws: the brief's, or a quarter, a half and
-/// the whole of the point's age.
-fn ages(s: &Session, family: &Family) -> Vec<(String, Family)> {
-    let ages = match s.brief.ages.is_empty() {
-        true => vec![
-            (family.age / 4.0).ceil(),
-            (family.age / 2.0).ceil(),
-            family.age,
-        ],
-        false => s.brief.ages.clone(),
-    };
-    let first = pictures::seeded(family, s.brief.seeds[0]);
-    ages.iter()
-        .map(|&age| {
-            (
-                format!("age {age}"),
-                Family {
-                    age,
-                    ..first.clone()
-                },
-            )
-        })
-        .collect()
-}
-
-/// Draws `view` of iteration `n` into its directory; the file, and a
-/// sheet's tiles.
-fn draw(
-    stage: &mut Stage,
-    s: &Session,
-    n: u64,
-    family: &Family,
-    view: &str,
-) -> Result<(String, Value), Stop> {
-    let path = s.iter(n).join(format!("{view}.png"));
-    let first = pictures::seeded(family, s.brief.seeds[0]);
-    let mut tiles = Value::Null;
-    let image = match view {
-        "strip" => pictures::row(pictures::lineup(
-            stage,
-            &pictures::seeds(family, &s.brief.seeds),
-        )?),
-        "ages" => pictures::row(pictures::lineup(stage, &ages(s, family))?),
-        "sheet" => {
-            let parent = match s.patch(n)?["parent"].as_u64() {
-                Some(parent) => Some(s.built(parent)?),
-                None => None,
-            };
-            let drawn = pictures::contact(
-                stage,
-                &references(s)?,
-                family,
-                parent.as_ref(),
-                &s.brief.seeds,
-            )?;
-            tiles = drawn.tiles;
-            drawn.sheet
-        }
-        single => stage.view(&stage::grown(&first)?, &first, single)?.into(),
-    };
-    Ok((save(&image, &path)?, tiles))
-}
-
-pub fn eval(root: &Path, args: &Args) -> Done {
-    args.only(&["--iter", "--views"])?;
-    let s = Session::open(root, args.at(0, "<session>")?)?;
-    let n = s.named(args.number("--iter")?)?;
-    let views = views(args)?;
-    let mut stage = device(views.is_empty())?;
-    let mut metrics = s.metrics(n)?;
-    let stale = metrics["generator"] != GENERATOR;
-    if stale {
-        let was = metrics["generator"].clone();
-        metrics = measured(&s.point(n)?, &s.brief).unwrap_or_else(|refused| refused);
-        session::write_json(&s.iter(n).join("metrics.json"), &metrics)?;
-        let entry = json!({"event": "measured", "iter": n, "was": was});
-        s.record(outcome(entry, &metrics))?;
-    }
-    if metrics["status"] != "ok" {
-        return Err(unbuilt(&metrics, n));
-    }
-    let mut reply = summary(&metrics);
-    reply["session"] = json!(s.name);
-    reply["iter"] = json!(n);
-    reply["remeasured"] = json!(stale);
-    if let Some(stage) = &mut stage {
-        let family = s.built(n)?;
-        let mut images = json!({});
-        for view in views {
-            eprintln!("tune: drawing {view}");
-            let (path, tiles) = draw(stage, &s, n, &family, view)?;
-            images[view] = json!(path);
-            if !tiles.is_null() {
-                reply["tiles"] = tiles;
-            }
-        }
-        reply["images"] = images;
-    }
-    Ok(reply)
 }

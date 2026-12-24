@@ -54,13 +54,25 @@ fn profile(leaves: &Instances, ground: f64, height: f64) -> Vec<f64> {
         .collect()
 }
 
+/// The share of the height the crown is widest at: the middle of its widest
+/// band, the lowest of equals.
+fn widest(bands: &[f64]) -> Value {
+    let most = bands.iter().copied().fold(0.0, f64::max);
+    match bands.iter().position(|b| *b == most && most > 0.0) {
+        Some(at) => json!({"value": (at as f64 + 0.5) / BANDS as f64, "status": "measured"}),
+        None => json!({"status": "unavailable"}),
+    }
+}
+
 /// One specimen of `family` built through the pipeline and measured, with
 /// its crown's profile and the time it took.
 pub fn specimen(family: &Family) -> Result<Value, String> {
     let built = species_metrics::specimen(family)?;
     let mut m = built.metrics;
     if let Some(height) = m["height_m"]["value"].as_f64().filter(|h| *h > 0.0) {
-        m["crown_profile"] = json!(profile(&built.leaves, built.ground, height));
+        let bands = profile(&built.leaves, built.ground, height);
+        m["crown_widest_share"] = widest(&bands);
+        m["crown_profile"] = json!(bands);
     }
     m["build_ms"] = json!(built.build_ms);
     Ok(m)
@@ -87,7 +99,7 @@ pub fn flat(metrics: &Value) -> Flat {
         if let Some(value) = entry["value"].as_f64() {
             out.insert(key.clone(), Some(value));
         }
-        for part in ["min", "median", "max", "stems", "foot", "lean_deg"] {
+        for part in ["min", "median", "max", "stems", "foot", "from", "lean_deg"] {
             if let Some(value) = entry[part].as_f64() {
                 out.insert(format!("{key}.{part}"), Some(value));
             }

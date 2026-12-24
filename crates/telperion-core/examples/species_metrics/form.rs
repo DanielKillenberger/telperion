@@ -10,6 +10,8 @@ use telperion_core::{foliage::Instances, math::Vec3, tree::Tree};
 const CELLS: usize = 32;
 /// A stem counts beside the widest from this share of its thickness.
 const NEARLY: f64 = 0.5;
+/// The parts of the height the first fork is looked for in.
+const LEVELS: usize = 20;
 
 /// How far a leaf's axis points below level, in degrees; negative where it
 /// stands.
@@ -101,7 +103,8 @@ fn lean(tree: &Tree, i: usize, reach: f64) -> f64 {
 }
 
 /// The nearly equal stems at half the tree's height, with how far they lean
-/// on average, and those at its foot. `axis` names each node's own axis.
+/// on average, those at its foot, and the share of the height from which there
+/// is more than one, 1 where there never is. `axis` names each node's own axis.
 pub fn equal_stems(tree: &Tree, axis: &[usize], ground: f64, height: f64) -> Value {
     let half = crossing(tree, axis, ground + height / 2.);
     if half.is_empty() {
@@ -112,5 +115,8 @@ pub fn equal_stems(tree: &Tree, axis: &[usize], ground: f64, height: f64) -> Val
     let mut v = scalar(half.len(), "measured_proxy");
     v["lean_deg"] = json!(leans.sum::<f64>() / half.len() as f64);
     v["foot"] = json!(foot.len());
+    let share = |level: usize| level as f64 / LEVELS as f64;
+    let parted = |level: &usize| crossing(tree, axis, ground + height * share(*level)).len() > 1;
+    v["from"] = json!(share((1..LEVELS).find(parted).unwrap_or(LEVELS)));
     v
 }

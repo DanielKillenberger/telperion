@@ -115,6 +115,38 @@ pub fn contact(
     })
 }
 
+/// The final sheet of a pick: the references, and below them two trees, each
+/// a row of the brief's seeds under one camera and marked with its iteration.
+pub fn against(
+    stage: &mut Stage,
+    references: &[Image],
+    [start, now]: [(usize, &Family); 2],
+    brief_seeds: &[u32],
+) -> Result<Drawn, Refusal> {
+    let mut trees = seeds(start.1, brief_seeds);
+    trees.extend(seeds(now.1, brief_seeds));
+    let mut before = lineup(stage, &trees)?;
+    let after = before.split_off(brief_seeds.len());
+    let (whole, strip) = (after[0].1.clone(), row(after.clone()));
+    let marked = |tiles: Vec<Tile>, n: usize| -> Vec<Tile> {
+        let mark = |(label, tile): Tile| (format!("{n}, {label}"), tile.numbered(n));
+        tiles.into_iter().map(mark).collect()
+    };
+    let photographs = (references.iter().enumerate())
+        .map(|(i, image)| (format!("reference {}", i + 1), image.tall(stage::TILE.1)));
+    let (sheet, tiles) = Sheet::default()
+        .row(photographs.collect())
+        .row(marked(before, start.0))
+        .row(marked(after, now.0))
+        .compose();
+    Ok(Drawn {
+        sheet,
+        tiles,
+        whole,
+        strip,
+    })
+}
+
 /// How the trees of a search are looked at: one of the `SINGLE` views, or
 /// that view from where a photograph was taken.
 pub struct Look {

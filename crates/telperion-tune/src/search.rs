@@ -1,6 +1,5 @@
-//! `search`: several rows tried together at every seed, without a model; and
-//! `pick`, which makes one of its candidates the next iteration. The search
-//! itself is the core example's (`species_search`): this file gives it the
+//! `search`: several rows tried together at every seed, without a model. The
+//! search itself is the core example's (`species_search`): this file gives it the
 //! session, the threads, the pictures and the record. What a caller reads is
 //! short; every try is in `search/<k>/search.json`.
 use std::path::Path;
@@ -13,6 +12,7 @@ use crate::args::Args;
 use crate::explore::{each, head, range, reach};
 use crate::iterate::{self, device, references, save};
 use crate::measure::{self, species_search};
+use crate::pick::{astray, habit, lost};
 use crate::pictures::{self, Look, Looks};
 use crate::reply::{refuse, Done, Refusal, Stop};
 use crate::rows::{self, Change};
@@ -83,7 +83,7 @@ fn set(changes: &[Change]) -> Value {
 }
 
 /// `v` to three digits, for a caller to read; the record keeps it whole.
-fn short(v: &Value) -> Value {
+pub fn short(v: &Value) -> Value {
     match v {
         Value::Number(n) if n.is_f64() => {
             let rounded = format!("{:.2e}", n.as_f64().unwrap_or_default());
@@ -92,15 +92,6 @@ fn short(v: &Value) -> Value {
         Value::Object(m) => Value::Object(m.iter().map(|(k, v)| (k.clone(), short(v))).collect()),
         other => other.clone(),
     }
-}
-
-/// The targets a tree leaves that today's meets.
-fn lost(metrics: &Value, today: &Value) -> Vec<String> {
-    let inside = |m: &Value, name: &str| m["targets"][name]["status"] == "inside";
-    let names = today["targets"].as_object().into_iter().flatten();
-    (names.map(|(name, _)| name.clone()))
-        .filter(|name| inside(today, name) && !inside(metrics, name))
-        .collect()
 }
 
 /// Each target metric of a tree in the targets' order: its value, and the
@@ -185,6 +176,8 @@ pub fn search(root: &Path, args: &Args) -> Done {
             "--aim needs targets in the session's brief",
         ));
     }
+    habit(&s)?;
+    let start = s.metrics(0)?;
     let show = args.number("--show")?.unwrap_or(UNASKED);
     if !(1..=MOST).contains(&show) {
         return Err(Stop::Usage(format!("--show wants 1 to {MOST}")));
@@ -240,10 +233,17 @@ pub fn search(root: &Path, args: &Args) -> Done {
         None => None,
     };
     // Unless targets decide, a tree that loses none it meets today goes first.
-    let grew = (0..count).filter(|i| misses[*i].is_some());
+    // One that loses the habit the first tree had cannot be picked, so it is
+    // not offered.
+    let strays = |i: usize| !astray(&tries[i], &start).is_empty();
+    let kept: Vec<Option<f64>> = (misses.iter().enumerate())
+        .map(|(i, miss)| miss.filter(|_| !strays(i)))
+        .collect();
+    let astray = kept.iter().filter(|m| m.is_none()).count() - refused;
+    let grew = (0..count).filter(|i| kept[*i].is_some());
     let (keeps, loses) = grew.partition(|i| lost(&tries[*i], &today).is_empty());
     let pools = match aim {
-        true => vec![nearest(&misses, show as usize * POOL)],
+        true => vec![nearest(&kept, show as usize * POOL)],
         false => vec![keeps, loses],
     };
     let shape = |t: &Value| -> Vec<Value> {
@@ -288,7 +288,7 @@ pub fn search(root: &Path, args: &Args) -> Done {
         .collect();
     let mut reply = json!({
         "session": s.name, "search": k, "from": n, "tried": count, "refused": refused,
-        "alike": alike, "rows": rows.iter().map(|r| r.entry.path()).collect::<Vec<_>>(), "targets": heads(&s),
+        "astray": astray, "alike": alike, "rows": rows.iter().map(|r| r.entry.path()).collect::<Vec<_>>(), "targets": heads(&s),
         "today": {"set": rows.iter().map(|r| short(&json!(r.span.today))).collect::<Vec<_>>(),
             "is": beside(&today)},
         "candidates": candidates,
@@ -357,46 +357,4 @@ fn gap(
         }
     }
     Ok(json!({"session": s.name, "from": from, "rows": rows}))
-}
-
-/// The candidate picked by eye becomes the next iteration.
-pub fn pick(root: &Path, args: &Args) -> Done {
-    args.only(&["--search", "--note", "--metrics-only"])?;
-    let s = Session::open(root, args.at(0, "<session>")?)?;
-    let k = match args.number("--search")? {
-        Some(k) => k,
-        None => s.next_in("search").saturating_sub(1),
-    };
-    let file = s.dir.join("search").join(k.to_string()).join("search.json");
-    if !file.exists() {
-        return Err(refuse("no-search", format!("{} has no search {k}", s.name)));
-    }
-    let made = session::read_json(&file)?;
-    let text = args.at(1, "<candidate>")?;
-    let all = made["candidates"].as_array().map_or(0, Vec::len);
-    let chosen = (text.parse::<usize>().ok()).filter(|n| (1..=all).contains(n));
-    let Some(n) = chosen else {
-        let why = format!("search {k} has no candidate {text}");
-        return Err(Refusal::new("no-candidate", why)
-            .admits(json!([1, all]))
-            .into());
-    };
-    let i = made["candidates"][n - 1].as_u64().unwrap_or_default() as usize;
-    let moved = made["tries"][i]["set"].as_object().into_iter().flatten();
-    let changes: Vec<Change> = moved
-        .map(|(path, value)| rows::admit(&format!("{path}={value}"), &|_| false))
-        .collect::<Result<_, _>>()?;
-    let from = made["from"].as_u64().unwrap_or_default();
-    let mut stage = device(args.has("--metrics-only"))?;
-    let note = args.value("--note").map(str::to_string);
-    let note = note.or_else(|| made["fault"].as_str().map(|f| format!("search {k}: {f}")));
-    let whole = iterate::step(&s, from, &changes, note.as_deref(), None, &mut stage)?;
-    let mut reply = brief_of(&s, &whole);
-    reply["parent"] = json!(from);
-    reply["set"] = short(&whole["set"]);
-    let leaves = lost(&whole, &s.metrics(from)?);
-    if !leaves.is_empty() {
-        reply["leaves"] = json!(leaves);
-    }
-    Ok(reply)
 }

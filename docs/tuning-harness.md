@@ -119,6 +119,12 @@ are kept as iterations beside HEAD, their ends drawn, as
 source too. The sampling is `crates/telperion-core/examples/species_search`,
 which knows no session.
 
+A search wants the plant's habit in the brief, five metrics that say how many
+stems lead, how they lean, where the first fork is, where the crown is widest
+and its shape, and refuses one that leaves any out (`no-habit`). A try that
+loses one of them the session's first tree met is not offered (`astray` counts
+them), and picking one is refused (`habit-lost`).
+
 ## What a patch refuses
 
 All of these are refused before a tree grows, and no iteration is made:
@@ -184,7 +190,8 @@ references, the current tree and its parent in the top row, the current tree
 at every seed below, every tree under one camera so a size that moved reads
 as moved. The reply's `tiles` gives each tile's label and rectangle. `bark`
 is the trunk at breast height from two metres and `crown` the upper crown
-close up.
+close up. A pick's sheet sets the session's first tree, marked 0, above the new
+one, both at every seed.
 
 Without a hardware GPU adapter every command that draws exits `1` with
 `no-adapter`; `--metrics-only` (and `eval` with no `--views`) still runs

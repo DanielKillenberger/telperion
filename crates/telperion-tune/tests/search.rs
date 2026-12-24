@@ -73,8 +73,15 @@ fn chosen_tries_differ_and_the_nearest_leads_where_targets_decide() {
     assert_eq!(alike, (vec![0, 3], 1));
 }
 
+/// A session whose brief leaves the habit wide open, beside `targets`.
 fn session(root: &Root, targets: Value) {
-    root.init("s", &json!({"seeds": [1, 2], "age": 6, "targets": targets}));
+    let mut all = json!({"equal_stems": [0, 99], "equal_stems.from": [0, 1],
+        "equal_stems.lean_deg": [0, 180], "crown_widest_share": [0, 1],
+        "crown_width_height_ratio": [0, 9]});
+    for (name, range) in targets.as_object().unwrap() {
+        all[name] = range.clone();
+    }
+    root.init("s", &json!({"seeds": [1, 2], "age": 6, "targets": all}));
 }
 
 /// The record of search `k`, without which two searches cannot be compared.
@@ -99,11 +106,11 @@ fn a_search_for_targets_finds_them_repeats_itself_and_its_pick_is_an_iteration()
     let line = [&line[..], &["--show", "3", "--metrics-only"]].concat();
     let found = root.tune(&line).ok();
     let nearest = &found["candidates"][0];
-    assert!(nearest["is"][0].is_number(), "inside: {found}");
+    assert!(nearest["is"][5].is_number(), "inside: {found}");
     assert!(found.get("unmet").is_none());
     assert_eq!(found["candidates"].as_array().unwrap().len(), 3);
     assert!(
-        found.to_string().len() < 1200,
+        found.to_string().len() < 1500,
         "short enough to read: {found}"
     );
     root.tune(&line).ok();
@@ -117,7 +124,7 @@ fn a_search_for_targets_finds_them_repeats_itself_and_its_pick_is_an_iteration()
     let picked = root.tune(&["pick", "s", "1", "--metrics-only"]).ok();
     assert_eq!(picked["iter"], 1);
     assert_eq!(picked["is"], nearest["is"]);
-    let heads = picked["targets"][0].as_str().unwrap();
+    let heads = picked["targets"][5].as_str().unwrap();
     assert!(heads.starts_with("height_m "), "{heads}");
     let tried = record(&root, 1);
     let at = tried["candidates"][0].as_u64().unwrap() as usize;
@@ -187,10 +194,48 @@ fn a_refused_build_is_a_miss_and_a_row_that_may_not_move_is_refused() {
     ] {
         root.tune(&[&line[..], &[row]].concat()).refused(code);
     }
-    root.tune(&[&line[..], &[REACH, "--aim"]].concat())
-        .refused("no-targets");
     root.tune(&["pick", "s", "1", "--search", "4"])
         .refused("no-search");
+}
+
+#[test]
+fn a_brief_says_the_habit_and_no_pick_loses_what_the_first_tree_had() {
+    let root = Root::new("search-habit");
+    root.init("s", &json!({"seeds": [1, 2], "age": 6}));
+    let line = [
+        "search",
+        "s",
+        "--row",
+        REACH,
+        "--tries",
+        "8",
+        "--metrics-only",
+    ];
+    root.tune(&[&line[..], &["--aim"]].concat())
+        .refused("no-targets");
+    let open = root.tune(&line).refused("no-habit");
+    assert_eq!(open["admits"].as_array().unwrap().len(), 5);
+
+    let root = Root::new("search-habit-lost");
+    let mean = |root: &Root| root.json(".tune/s/iter/0/metrics.json")["mean"].clone();
+    session(&root, json!({}));
+    let ratio = "crown_width_height_ratio";
+    let today = mean(&root)[ratio].as_f64().unwrap();
+    let near = json!({"targets": {ratio: [today * 0.999, today * 1.001]}});
+    root.write("near.json", &near.to_string());
+    let file = root.path("near.json").display().to_string();
+    root.tune(&["brief", "s", "--brief", &file]).ok();
+    let found = root.tune(&line).ok();
+    assert!(found["astray"].as_u64().unwrap() > 0, "{found}");
+    for candidate in found["candidates"].as_array().unwrap() {
+        assert!(candidate.get("leaves").is_none(), "{found}");
+    }
+    root.tune(&[&line[..], &["--offer", "0"]].concat()).ok();
+    let lost = root
+        .tune(&["pick", "s", "1", "--metrics-only"])
+        .refused("habit-lost");
+    assert_eq!(lost["admits"], json!([ratio]));
+    assert!(!root.path(".tune/s/iter/1").exists(), "nothing is kept");
 }
 
 #[test]
@@ -223,6 +268,16 @@ fn a_sheet_carries_the_candidates_that_look_different_and_marks_a_lost_target() 
     let sheet = size(found["sheet"].as_str().unwrap());
     assert_eq!(sheet.0, 1568);
     assert!((900..1100).contains(&sheet.1), "{sheet:?}");
+    // The pick's own sheet sets the first tree's seeds above the new one's.
+    let picked = root
+        .tune(&["pick", "s", &candidates.len().to_string()])
+        .ok();
+    let sheet = size(picked["sheet"].as_str().unwrap());
+    assert!(
+        sheet.1 > sheet.0,
+        "two seeds across, two trees down: {sheet:?}"
+    );
+    root.tune(&["checkout", "s", "0"]).ok();
     // From where a photograph was taken, the pictures are others.
     let shot = r#"{"distance":5,"elevation":-10,"targetHeight":0.5}"#;
     let near = root

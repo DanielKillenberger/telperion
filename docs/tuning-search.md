@@ -16,7 +16,7 @@ Look at each photograph once and write one file:
 ```
 
 - A target is a range the photograph or a named source supports, wide enough for one plant beside another. What a photograph does not show gets no target.
-- Give the habit a target too, or a search will trade it away: where the crown is widest (`crown_profile`), how many stems lead and how they lean. What today's tree has right belongs in the targets as well as what it has wrong.
+- The habit always has a target, from the photographs, or a search trades it away; `search` refuses a brief without all five: `equal_stems` (how many stems lead), `equal_stems.lean_deg` (how steep they are), `equal_stems.from` (height of the first fork), `crown_widest_share`, `crown_width_height_ratio`. What today's tree already has right is a target too.
 - A fault is what is still wrong, seen in the photograph beside today's tree, in one sentence. A judge's list may be handed to you; the photograph decides.
 - Photographs are PNG (`sips -Z 1000 -s format png a.jpg --out a.png`). Crop a close view to the part the fault is about.
 
@@ -31,7 +31,10 @@ In every reply `targets` heads the columns and `is` holds a tree's values in tha
 | `crown_base_m` | lowest leaf above the ground |
 | `crown_profile.0` to `.9` | crown width in ten bands from the ground up, as shares of the height |
 | `crown_open_share` | gaps: share of the crown's outline without a leaf |
-| `equal_stems`, `.foot`, `.lean_deg` | stems at least half as thick as the thickest, at half the height; at the foot; how far those at half height lean from upright |
+| `crown_widest_share` | height at which the crown is widest, as a share of the height |
+| `equal_stems`, `.foot` | stems at least half as thick as the thickest, at half the height; at the foot |
+| `equal_stems.from` | height from which there are two of them, as a share of the height; 1 where there never are |
+| `equal_stems.lean_deg` | how far those at half height lean from upright |
 | `leaf_hang_deg` | how far the middle leaf points below level; negative where leaves stand |
 | `leaf_area_m2`, `branch_count`, `twig_count` | amount of leaves, branches and twigs |
 | `foliage_length_m.median`, `foliage_width_m.median` | size of a leaf |
@@ -64,9 +67,9 @@ The sheet is `sheet` in the reply: the photograph, today's tree as 0, then the c
 
 ## 4. Pick
 
-`tune pick NAME 3` makes candidate 3 the next version. Open the sheet before every pick and pick only what you have seen there, closer to the photograph than 0 on its fault and no worse on the whole tree, its habit first: numbers alone never pick. Otherwise pick none; you may search once more with other rows or a narrower range. A pick starts from the version its search saw, so make it before the next search on the same tree.
+`tune pick NAME 3` makes candidate 3 the next version. Open the sheet before every pick and pick only what you have seen there. Numbers choose which tries reach the sheet; they never decide a pick. Where none is closer on its fault with the habit kept, pick none; you may search once more with other rows or a narrower range. A pick that loses a habit target the start met is refused. It starts from the version its search saw, so of searches run together pick from one, or run the next after the pick.
 
-At the end look once at `.tune/NAME/iter/N/sheet.png`: the photographs, the new version, the one before, and the new one at every seed. If a seed is broken, `tune checkout NAME N` goes back.
+The pick's own `sheet` holds the photographs, the start at every seed marked 0, and below it the new version at every seed marked with its number. Open the last one and ask: **is this closer to the photograph than the start?** If not, or if a seed is broken, `tune checkout NAME N` goes back to version N; keeping the start, `tune checkout NAME 0`, is a normal answer.
 
 ## Several species in one session
 

@@ -334,6 +334,7 @@ fn nearly_equal_stems_are_counted_at_half_height_and_at_the_foot() {
     // Parted at one metre of four: two stems at two metres, one at the foot.
     let parted = stems(&forked(1.0, 4.0, true));
     assert_eq!((&parted["value"], &parted["foot"]), (&json!(2), &json!(1)));
+    assert_eq!(parted["from"], 0.25, "the fork's own height");
     // One stands upright, the other leans one metre in three.
     let lean = (1. / 3_f64).atan().to_degrees() / 2.;
     assert!((parted["lean_deg"].as_f64().unwrap() - lean).abs() < 1e-9);
@@ -347,6 +348,7 @@ fn nearly_equal_stems_are_counted_at_half_height_and_at_the_foot() {
     thin.nodes[3].start_radius = 0.05;
     thin.nodes[3].base_radius = 0.05;
     assert_eq!(stems(&thin)["value"], 1);
+    assert_eq!(stems(&thin)["from"], 1.0);
 }
 #[test]
 fn leaves_are_read_for_their_hang_and_the_gaps_between_them() {
