@@ -23,7 +23,7 @@ Our tree will stand beside these photographs, so each must show a plant whose si
 
 For each slot write under `"photographs"` in `pack.json` how the size of the plant IN THE PICTURE is known, one of:
 - `{"what": "height_m", "value": 14, "quote": "words of its caption"}`; also `trunk_girth_m`, `trunk_diameter_m`, `age_years`. If another page tells it of this very plant, add `"url"`.
-- `{"what": "planted", "value": 1932, "quote": "..."}`: the check counts the years to the day the photograph was taken. The year a garden accessioned the plant counts too.
+- `{"what": "planted", "value": 1932, "quote": "..."}`: the check counts the years to the day the photograph was taken. The year a garden accessioned the plant counts too. The quote has to say so, not only name the year.
 - `{"what": "person", "tree": [top, foot], "person": [top, foot]}`: pixel rows in the picture you took, counted from its top, for somebody who stands upright beside the plant, not nearer or farther.
 - `{"unknown": "what you looked at"}`.
 

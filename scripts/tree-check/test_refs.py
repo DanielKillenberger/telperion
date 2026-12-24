@@ -16,7 +16,7 @@ CAPTION = "Oak in the park, planted in 1932. It is 14 m tall and 3.14 m around, 
 
 
 def photo(taken="2019-05-04 10:12:00", text=CAPTION):
-    return {"title": "a", "page": "https://c.org/a", "author": "", "licence": "", "text": text, "taken": taken}
+    return {"title": "a", "page": "https://c.org/a", "author": "", "licence": "", "text": text, "taken": taken, "rows": 1024}
 
 
 def stage(taken="2019-05-04", **said):
@@ -40,10 +40,35 @@ class Sizes(unittest.TestCase):
             {"what": "age_years", "value": 120, "quote": "1,200 years old"},
             {"what": "planted", "value": 1932, "quote": "planted in 1932", "taken": "unknown"},
             {"what": "planted", "value": 1932, "quote": "planted in 1932", "taken": "1910"},
+            {"what": "planted", "value": 1932, "quote": "planted in 1932", "taken": "between 2000 and 2019"},
+            {"what": "planted", "value": 14, "quote": "It is 14 m tall"},
+            {"what": "age_years", "value": 14, "quote": "It is 14 m tall"},
             {"what": "spread_m", "value": 14, "quote": "It is 14 m tall"},
         ):
             with self.assertRaises(ValueError, msg=said):
                 stage(**said)
+
+    def test_a_number_is_never_cut_short(self):
+        for text, value, quote in (
+            ("Oak, 114 m tall in 2020", 14, "14 m tall in 2020"),
+            ("Oak, 3.5 m tall in 2020", 5, "5 m tall in 2020"),
+            ("Eiche, 14,5 m tall", 5, "Eiche, 14,5 m tall"),
+        ):
+            with self.assertRaises(ValueError, msg=text):
+                refs.sized("", photo(text=text), {"what": "height_m", "value": value, "quote": quote})
+        for text, value, quote in (
+            ("Eiche, 14,5 m tall", 14.5, "Eiche, 14,5 m tall"),
+            ("Seen in 2019. 14 m tall in 2020", 14, "14 m tall in 2020"),
+            ("Seen in 2019 14 m tall in 2020", 14, "14 m tall in 2020"),
+        ):
+            got = refs.sized("", photo(text=text), {"what": "height_m", "value": value, "quote": quote})
+            self.assertEqual(got[0], f"{value:g} m tall")
+
+    def test_an_age_is_said_in_years(self):
+        for value, quote in ((350, "350-400 years old"), (400, "350 to 400 years"), (80, "aged about 80")):
+            self.assertTrue(refs.aged(value, quote), quote)
+        for value, quote in ((3, "3.5 years old"), (5, "3.5 years old"), (14, "aged by its 14 m")):
+            self.assertFalse(refs.aged(value, quote), quote)
 
     def test_a_person_at_the_foot(self):
         self.assertEqual(stage(what="person", tree=[100, 900], person=[815, 900]), "about 16 m tall")
@@ -51,6 +76,7 @@ class Sizes(unittest.TestCase):
             ([0, 900], [815, 900]),  # the top is cut off
             ([100, 900], [890, 900]),  # too small to measure
             ([100, 900], [880, 980]),  # nearer than the plant
+            ([100, 2000], [1900, 2000]),  # below the picture's last row
         ):
             with self.assertRaises(ValueError):
                 stage(what="person", tree=tree, person=person)
@@ -71,10 +97,11 @@ class Pack(unittest.TestCase):
     def test_every_photograph_ends_with_a_stage(self):
         with tempfile.TemporaryDirectory() as d:
             with open(d + "/photos.json", "w") as f:
-                json.dump({slot: photo() for slot in ("whole1", "whole2", "trunk", "leaves")}, f)
+                json.dump({slot: photo() for slot in ("whole1", "whole2", "trunk", "bark", "leaves")}, f)
             said = {
                 "whole1": {"what": "height_m", "value": 14, "quote": "It is 14 m tall"},
                 "whole2": {"what": "height_m", "value": 30, "quote": "It is 14 m tall"},
+                "bark": None,
                 "leaves": {"unknown": "nothing to measure by"},
             }
             with open(d + "/pack.json", "w") as f:
@@ -86,13 +113,13 @@ class Pack(unittest.TestCase):
                 got = json.load(f)["photographs"]
         self.assertEqual(got["whole1"]["stage"], "14 m tall")
         self.assertEqual(got["whole1"]["known_by"], 'its caption: "It is 14 m tall"')
-        for slot in ("whole2", "trunk", "leaves"):
+        for slot in ("whole2", "trunk", "bark", "leaves"):
             self.assertEqual(got[slot]["stage"], "size unknown")
             self.assertTrue(got[slot]["known_by"])
         self.assertIn("NO SIZE whole2", out.getvalue())
         self.assertIn("NO SIZE trunk", out.getvalue())
         self.assertNotIn("NO SIZE leaves", out.getvalue())
-        self.assertIn("1 of 4 photographs", out.getvalue())
+        self.assertIn("1 of 5 photographs", out.getvalue())
 
 
 if __name__ == "__main__":

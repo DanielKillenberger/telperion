@@ -255,7 +255,9 @@ def take(d, n, slot):
     )
     path = d + "/photos.json"
     held = json.load(open(path)) if os.path.exists(path) else {}
-    held[slot] = {k: p[k] for k in ("title", "page", "author", "licence", "text", "taken")}
+    rows = subprocess.check_output(["magick", "identify", "-format", "%h", f"{d}/{slot}.jpg"])
+    held[slot] = {k: p.get(k, "") for k in ("title", "page", "author", "licence", "text", "taken")}
+    held[slot]["rows"] = int(rows)
     json.dump(held, open(path, "w"), indent=1)
     print("took", slot, p["title"])
 
@@ -286,7 +288,17 @@ def plain(s):
         .replace("\u201c", '"')
         .replace("\u201d", '"')
     )
+    s = re.sub(r"(?<=[\d.,])\s+(?=\d)", "_", s)  # "in 2019 14 m" is two numbers
     return re.sub(r"\s+", "", s).lower()
+
+
+def stands(quote, source):
+    """Whether the quote stands word for word in the source, with no number cut short:
+    "4 m tall" does not stand in "14 m tall"."""
+    q = plain(quote)
+    before = r"(?<!\d)(?<!\d[.,])" if q[:1].isdigit() else ""
+    after = r"(?!\d|[.,]\d)" if q[-1:].isdigit() else ""
+    return len(quote) > 8 and bool(re.search(before + re.escape(q) + after, plain(source)))
 
 
 UNIT = {
@@ -327,6 +339,7 @@ def supported(value, quote):
     )
     q = re.sub(r"[\u2010-\u2015\u2212\u00d7]", "-", q)
     q = re.sub(r"(\d),(\d{3})\b", r"\1\2", q)
+    q = re.sub(r"(\d),(\d{1,2})(?!\d)", r"\1.\2", q)  # 14,5 m
     q = re.sub(
         r"\b(one|two|three|four|five|six|eight|ten)\b",
         lambda m: str(
@@ -363,8 +376,11 @@ def least(f):
 PERSON = 1.7  # metres, somebody standing
 
 
-def beside(tree, person):
-    """The height of a plant from a person at its foot: [top, foot] of each in pixel rows."""
+def beside(tree, person, rows):
+    """The height of a plant from a person at its foot: [top, foot] of each, in the pixel
+    rows of a photograph that has so many."""
+    if not all(0 <= y <= rows for y in (*tree, *person)):
+        raise ValueError(f"a row lies outside the photograph, which has {rows}")
     high, tall = tree[1] - tree[0], person[1] - person[0]
     if tall < 20 or high <= 0:
         raise ValueError("the person is too small to measure by")
@@ -375,24 +391,46 @@ def beside(tree, person):
     return PERSON * high / tall
 
 
+YEARS = r"(?:years?|yrs?|jahre|jährig|ans|años|anos|anni|jaar|lat|let)"
+PLANTED = re.compile(r"plant|pflanz|piant|sow|accession", re.I)
+
+
+def aged(value, quote):
+    """Whether the quote gives this number as an age in years, alone or as an end of a range."""
+    q = re.sub(r"(\d),(\d{3})\b", r"\1\2", quote.lower())
+    n, to = rf"(?<![\d.,]){value}(?!\d|[.,]\d)", r"\s*(?:[-\u2013]|to|or|and|bis)\s*"
+    return bool(re.search(rf"{n}(?:{to}\d+)?\s*-?\s*{YEARS}\b|\baged?\b[^\d]{{0,12}}{n}(?!\s*(?:{UNITS})\b)", q))
+
+
+def year(taken):
+    """The one year a photograph was taken in, or None: "between 2000 and 2019" is no date."""
+    years = set(re.findall(r"(?<!\d)(?:1[89]|20)\d\d(?![\ds])", taken))
+    vague = re.search(r"\b(before|after|until|circa|ca|or|between)\b", taken, re.I)
+    return int(years.pop()) if len(years) == 1 and not vague else None
+
+
 def sized(d, photo, said):
     """What a photograph shows, as `stage` and `known_by` of pairs.json want it. A size its
     own source does not support is refused."""
     what = said["what"]
     if what == "person":
-        high = beside(said["tree"], said["person"])
+        high = beside(said["tree"], said["person"], photo["rows"])
         return f"about {high:.2g} m tall", f"a person at its foot, taken as {PERSON} m"
     quote, value = said["quote"], said["value"]
     source = text(d, said["url"]) if said.get("url") else photo["text"]
-    if len(quote) <= 8 or plain(quote) not in plain(source):
+    if not stands(quote, source):
         raise ValueError("quote is not in the source")
-    if what in ("planted", "age_years"):
-        if not re.search(rf"(?<!\d){value}(?!\d)", re.sub(r"(\d),(\d{3})\b", r"\1\2", quote)):
-            raise ValueError(f"{value} is not in the quote")
-        taken = re.search(r"\b(1[89]|20)\d\d\b", photo["taken"])
-        if what == "planted" and not (taken and int(taken[0]) >= value):
-            raise ValueError("planted, but the photograph has no later date")
-        stage = f"{int(taken[0]) - value if what == 'planted' else value} years old"
+    if what == "planted":
+        taken = year(photo["taken"])
+        if not (re.search(rf"(?<!\d){value}(?!\d)", quote) and PLANTED.search(quote)):
+            raise ValueError(f"the quote does not say it was planted in {value}")
+        if not taken or taken < value:
+            raise ValueError("planted, but the photograph has no single later date")
+        stage = f"{taken - value} years old"
+    elif what == "age_years":
+        if not aged(value, quote):
+            raise ValueError(f"{value} years is not in the quote")
+        stage = f"{value} years old"
     elif what in ("height_m", "trunk_diameter_m", "trunk_girth_m"):
         if not supported(value, quote):
             raise ValueError(f"{value} m is not in the quote")
@@ -410,7 +448,7 @@ def photographs(d, pack):
     held = json.load(open(path)) if os.path.exists(path) else {}
     said, known = pack.setdefault("photographs", {}), 0
     for slot, photo in held.items():
-        size = said.setdefault(slot, {})
+        size = said[slot] = said[slot] if isinstance(said.get(slot), dict) else {}
         why = size.get("unknown")
         try:
             if not why:
@@ -432,7 +470,7 @@ def check(d):
     good = bad = 0
     for f in pack["facts"]:
         try:
-            ok = len(f["quote"]) > 8 and plain(f["quote"]) in plain(text(d, f["url"]))
+            ok = stands(f["quote"], text(d, f["url"]))
             why = "" if ok else "quote is not on the page"
         except Exception as e:
             ok, why = False, f"page not reachable: {e}"
