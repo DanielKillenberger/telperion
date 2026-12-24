@@ -134,7 +134,7 @@ Limits:
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
-BRIGHTNESS
+- A step should be within 10 % of the brightness of the tree it stands for, and some are not yet: the spruce reads up to 14 % darker and the pine up to 16 % darker against the sun, the oak from 280 m on up to 12 % brighter.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.
 
