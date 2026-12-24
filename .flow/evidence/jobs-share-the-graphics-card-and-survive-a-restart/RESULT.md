@@ -34,3 +34,9 @@ Both halves together took 523 s. A part's processor time does not follow its nei
 **Not green on master.** In all three runs, alone and together, the same three tests failed: `element_steps every_step_keeps_the_cover_and_colour_of_the_finest`, `prefix_lod crown_coverage_is_preserved_across_prefixes` and `thinning a_crown_of_small_leaves_draws_fewer_and_covers_the_same`. The other ten parts passed in each run. No test failed only when the card was shared.
 
 No default drawing test holds a limit in milliseconds; those are ignored tests, run by hand. But two tests in `timing` check what a session counted only when nothing disturbed its frame times. After these runs they became a part of their own that has the card alone; the other parts share it.
+
+## Jobs that outlive their session, and receipts for every checkout
+
+Tried by hand on a queue with a state folder of its own: a detached job that ends with 3 is listed by `status` with its unit, `wait` gives 3 and its log holds its output; a detached `sleep 300` is ended by `cancel` with its number, and `wait` then gives 143.
+
+What the gate's Rust suites read outside their key was looked up in two places: the compiler's own lists of inputs (`target/ci/deps/*.d`) for what is built in, and every `read_to_string`, `read_dir`, `File::open` and `Command` in the crates for what a test opens. Three inputs were missing and are in the key now: `docs/generation-limits-inventory.json` and `crates/telperion-wasm/src` for `rust-core`, `apps/studio/scenarios.json` for `rust-render`. CI's receipts use the same key, so CI could skip those suites too when only these files changed.

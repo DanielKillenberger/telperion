@@ -56,8 +56,11 @@ describe('suite keys', () => {
   // the node suite's tests import the generated module.
   it.each([
     ['rust-core', reference],
+    // generation_limit_guard.rs and environment/tests/scenarios.rs.
+    ['rust-core', ['docs/generation-limits-inventory.json', 'crates/telperion-wasm/src/lib.rs']],
+    ['rust-render', ['apps/studio/scenarios.json']],
     ['node', ['src/browser/parameters.generated.ts']],
-  ])('move for %s when a parameter reference file it reads changes', (suite, files) => {
+  ])('move for %s when a file outside its crates that it reads changes', (suite, files) => {
     for (const file of files) expect(key(suite, changed(file)), file).not.toBe(key(suite, () => 'a'));
   });
 });

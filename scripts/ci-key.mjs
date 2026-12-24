@@ -37,11 +37,15 @@ const CORE_TESTS = [
   '.flow/evidence/fn19/protocol.json',
   // parameter_reference.rs holds both renderings of the catalogue.
   'docs/parameters.md', 'src/browser/parameters.generated.ts',
+  // generation_limit_guard.rs holds both crates' sources to the inventory.
+  'docs/generation-limits-inventory.json', 'crates/telperion-wasm/src',
 ];
+// environment/tests/scenarios.rs grows the Studio's four scenes.
+const SCENES = 'apps/studio/scenarios.json';
 
 export const SUITES = {
   'rust-core': { profile: 'ci', inputs: [CORE, ...CORE_TESTS] },
-  'rust-render': { profile: 'ci', inputs: [CORE, MATERIALS, RENDER] },
+  'rust-render': { profile: 'ci', inputs: [CORE, MATERIALS, RENDER, SCENES] },
   // The small crates beside the binding: materials, glTF exporter, Studio wrapper, and native FFI test with it.
   'rust-wasm': { profile: 'ci', inputs: [CORE, MATERIALS, WASM, EXPORT, STUDIO_EXPORT, FFI, ...COOKED, FLOWER_AREA] },
   // The harness draws through the render crate, and its tests read the wasm

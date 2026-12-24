@@ -2,8 +2,11 @@
 """One queue hands out the desk's memory and its graphics card together.
 
   telperion-heavy <GB> [--card [--share]] [--minutes N] [--gpu GB] [--threads N] -- <command...>
+  telperion-heavy <GB> --detach ... -- <command...>
   telperion-heavy status [--today]
   telperion-heavy watch
+  telperion-heavy wait <unit>
+  telperion-heavy cancel <number>
 
 A job starts when its memory and, with --card, the graphics card are free at
 the same moment; while it waits it holds neither. The oldest job goes first: a
@@ -16,6 +19,10 @@ it started. --gpu GB asks for the card with that much video memory free.
 fits: each asks for --gpu GB, or gets {SHARED_GPU}.
 `flock [-o] /tmp/telperion-gpu.lock` in the command is read as --card.
 
+--detach starts the job as a unit of the user's service manager, prints the
+unit and returns: the job outlives the shell and the session. `wait` waits for
+it and gives its exit code. `cancel` ends the job with that number in `status`.
+
 There is no service: each waiting job is a process with a ticket in the state
 folder. docs/heavy-queue.md has the install command and the details.
 """
@@ -23,7 +30,9 @@ import argparse
 import ctypes
 import fcntl
 import json
+import math
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -44,6 +53,7 @@ SHARED_GPU = 2  # GB a --share job gets when it names none: stills and pages too
 SAMPLE = 5  # seconds between two readings of the card's use
 KILL_AFTER = 10  # seconds between TERM and KILL when a scope is ended
 LIMIT_EXIT = 124  # as timeout(1)
+RUNS = 5  # past runs of a command that say what it needs
 RESERVE = float(os.environ.get("TELPERION_HEAVY_RESERVE", 2))  # GB kept for the desktop
 
 
@@ -59,8 +69,9 @@ class Files:
         self.queue = Path(own) / "queue.lock" if own else runtime / "telperion-heavy.lock"
         self.card = Path(own) / "gpu.lock" if own else Path("/tmp/telperion-gpu.lock")
         self.log = Path(own) / "log.jsonl" if own else home / "telperion-heavy/log.jsonl"
+        self.detached = self.log.parent / "detached"  # each unit's log and exit code
         self.jobs.mkdir(parents=True, exist_ok=True)
-        self.log.parent.mkdir(parents=True, exist_ok=True)
+        self.detached.mkdir(parents=True, exist_ok=True)
 
 
 class Desk:
@@ -163,10 +174,14 @@ def described(pid):
 
 # Tickets
 
-def save(files, job):
-    path = files.jobs / f"{job['pid']}.json"
-    path.with_suffix(".new").write_text(json.dumps(job))
+def save_as(path, text):
+    """Writes the file whole or not at all."""
+    path.with_suffix(".new").write_text(text)
     os.replace(path.with_suffix(".new"), path)
+
+
+def save(files, job):
+    save_as(files.jobs / f"{job['pid']}.json", json.dumps(job))
 
 
 def tickets(files, scopes):
@@ -290,6 +305,22 @@ def lock(path, tries=1, how=fcntl.LOCK_EX):
     return None
 
 
+def advice(lines, job):
+    """What to ask for, when that is over twice the peak of the command's last RUNS runs."""
+    runs = [line for line in lines if line["command"] == job["command"]][-RUNS:]
+    said = []
+    for name, asked, key, flag in (("memory", job["mem"], "peak_gb", ""),
+                                   ("video memory", job["vram"], "peak_gpu_gb", "--gpu ")):
+        peaks = [run.get(key) for run in runs]
+        if len(peaks) < RUNS or None in peaks:
+            continue
+        enough = max(1, math.ceil(max(peaks) * 1.25))
+        if asked > 2 * max(peaks) and enough < asked:
+            said.append(f"{asked} GB of {name} asked, at most {max(peaks):.1f} used in the last "
+                        f"{RUNS} runs: ask for {flag}{enough}")
+    return "; ".join(said)
+
+
 # One job
 
 class Stopped(Exception):
@@ -348,7 +379,7 @@ class Run:
     def __init__(self, desk, files, options, command):
         self.desk, self.files, self.command = desk, files, command
         self.threads = options.threads
-        self.held = self.keeper = self.child = self.scope = self.peak = None
+        self.held = self.keeper = self.child = self.scope = self.peak = self.gpu_peak = None
         self.starting, self.stopped = False, None
         self.uses = []
         self.job = {
@@ -357,6 +388,7 @@ class Run:
             "command": " ".join(command), "mem": options.mem, "card": options.card,
             "share": options.share, "vram": options.gpu,
             "minutes": options.minutes if options.card else None,
+            "detached": os.environ.pop("TELPERION_DETACHED", None),  # not for the jobs it starts
         }
 
     def stop(self, number, _frame):
@@ -372,6 +404,9 @@ class Run:
         code = 1
         try:
             save(self.files, self.job)
+            told = advice(log_lines(self.files)[0], self.job)
+            if told:
+                say(told)
             self.wait_turn()
             code = self.follow()
         except Stopped as stopped:
@@ -490,10 +525,12 @@ class Run:
             except subprocess.TimeoutExpired:
                 pass
             if self.job["card"] and time.monotonic() - begun >= sample:
-                sample += SAMPLE
+                sample += POLL
                 card = self.desk.card()
-                if card and card["use"] is not None:
-                    self.uses.append(card["use"])
+                if card:
+                    self.gpu_peak = max(self.gpu_peak or 0, card["scopes"].get(self.job["unit"], 0))
+                    if card["use"] is not None:
+                        self.uses.append(card["use"])
         result = output("systemctl", "--user", "show", self.job["unit"], "-p", "Result")
         self.job["limit"] = result == "Result=timeout\n"
         code = code if code >= 0 else 128 - code
@@ -526,13 +563,72 @@ class Run:
                 "ended": round(now), "worktree": job["worktree"], "command": job["command"],
                 "waited": round(job["started"] - job["since"]), "ran": round(now - job["started"]),
                 "asked_gb": job["mem"], "peak_gb": self.peak and round(self.peak / GB, 3),
-                "card": job["card"], "exit": code, "limit": job.get("limit", False),
+                "card": job["card"], "asked_gpu_gb": job["vram"],
+                "peak_gpu_gb": None if self.gpu_peak is None else round(self.gpu_peak / 1024, 2),
+                "exit": code, "limit": job.get("limit", False),
                 "card_use": round(sum(self.uses) / len(self.uses)) if self.uses else None,
             }
             with open(self.files.log, "a") as log:
                 log.write(json.dumps(line) + "\n")
         self.release()
+        if job["detached"]:
+            save_as(self.files.detached / f"{job['detached']}.exit", str(code))
         (self.files.jobs / f"{job['pid']}.json").unlink(missing_ok=True)
+
+
+# Detached jobs
+
+def detach(files, argv):
+    """This same call without --detach, as a service of the user's manager."""
+    unit = f"telperion-detached-{time.strftime('%m%d-%H%M%S')}-{os.getpid()}"
+    log = files.detached / f"{unit}.log"
+    log.touch()
+    os.environ["TELPERION_DETACHED"] = unit
+    own = argv[:argv.index("--")]
+    own.remove("--detach")
+    done = subprocess.run(
+        ["systemd-run", "--user", "--collect", "--quiet", "--same-dir", "--expand-environment=no",
+         f"--unit={unit}", "-p", f"StandardOutput=append:{log}", "-p", "StandardError=inherit",
+         *(f"--setenv={name}" for name in os.environ if re.fullmatch(r"[A-Za-z_]\w*", name)),
+         sys.executable, os.path.abspath(__file__), *own, *argv[argv.index("--"):]])
+    if done.returncode == 0:
+        print(unit)
+        say(f"its output goes to {log}")
+    return done.returncode
+
+
+def wait(files, unit):
+    """Waits for a detached job; its exit code."""
+    unit = unit.removesuffix(".service")
+    ended = files.detached / f"{unit}.exit"
+    if not ended.with_suffix(".log").exists():
+        say(f"no detached job {unit}")
+        return 2
+    while not ended.exists():
+        if not output("systemctl", "--user", "is-active", unit) and not ended.exists():
+            say(f"{unit} was killed and left no exit code")
+            return 1
+        time.sleep(1)
+    return int(ended.read_text())
+
+
+def cancel(desk, files, number):
+    """Ends the job whose queue process is `number`, waiting or running."""
+    job = next((job for job in tickets(files, desk.scopes() or {}) if job["pid"] == number), None)
+    if not job:
+        say(f"no job {number}; `telperion-heavy status` lists them")
+        return 1
+    try:
+        queue = os.pidfd_open(number)  # holds on to this process, should the number be reused
+        alive = born(number) == job["born"]
+    except ProcessLookupError:
+        alive = False
+    if alive:
+        signal.pidfd_send_signal(queue, signal.SIGTERM)
+    else:  # its queue process was killed, and only the scope is left
+        end_scope(job["unit"])
+    print(f"ended {number}: {short(job)}")
+    return 0
 
 
 # Reports
@@ -579,7 +675,8 @@ def status(desk, files):
             if "started" in job and job["minutes"]:
                 took += f" of {job['minutes']}"
             why = f", for {job['why']}" if job.get("why") else ""
-            print(f"  {wants}, {took}{why}  {short(job)}")
+            unit = f" [{job['detached']}]" if job.get("detached") else ""
+            print(f"  {job.get('pid', '-')}: {wants}, {took}{why}  {short(job)}{unit}")
 
 
 def today(desk, files):
@@ -670,6 +767,7 @@ def parse(argv, files):
     parser.add_argument("--share", action="store_true", help="others may use the card too; implies --card")
     parser.add_argument("--minutes", type=whole(1, MOST_MINUTES), help="a card job's time limit")
     parser.add_argument("--gpu", type=whole(0), help="GB of video memory; implies --card")
+    parser.add_argument("--detach", action="store_true", help="run as a unit of the service manager")
     parser.add_argument("--threads", type=whole(1), default=12)
     split = argv.index("--") if "--" in argv else len(argv)
     options, (command, flock) = parser.parse_args(argv[:split]), without_flock(argv[split + 1:], files.card)
@@ -691,6 +789,10 @@ def main(argv, desk=None, files=None):
         return today(desk, files)
     if argv == ["watch"]:
         return watch(desk, files)
+    if len(argv) == 2 and argv[0] == "wait":
+        return wait(files, argv[1])
+    if len(argv) == 2 and argv[0] == "cancel" and argv[1].isdigit():
+        return cancel(desk, files, int(argv[1]))
     parser, options, command = parse(argv, files)
     # It would wait for ever, and hold the others up once it is the oldest.
     most = desk.memory()[0] / GB - RESERVE
@@ -698,6 +800,8 @@ def main(argv, desk=None, files=None):
         parser.error(f"{options.mem} GB asked; the desk has {most:.0f} for jobs")
     if options.card and os.environ.get("TELPERION_CARD"):
         parser.error("this command already runs inside a --card job; run it directly")
+    if options.detach:
+        return detach(files, argv)
     return Run(desk, files, options, command)()
 
 

@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, closeSync, cpSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -88,7 +88,7 @@ echo "0m\${WORK_EACH}s 0m0.0s 0m0.0s 0m0.0s" > target/gate/times
 exit $code
 `;
 
-let repo;
+let repo, state;
 const git = (...args) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, encoding: 'utf8' });
 
 function write(path, text) {
@@ -159,6 +159,9 @@ const ALL = [...REST, ...DEVICE];
 
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), 'telperion-gate-'));
+  // The receipts other checkouts read, never the desk's own.
+  state = mkdtempSync(join(tmpdir(), 'telperion-gate-state-'));
+  process.env.XDG_STATE_HOME = state;
   git('init', '-q');
   write('.gitignore', 'target/\ncalls.log\n__pycache__/\nfake/\n');
   write('.config/gate-budgets.toml', '');
@@ -183,7 +186,7 @@ beforeEach(() => {
   git('commit', '-qm', 'fixture');
 });
 
-afterEach(() => rmSync(repo, { recursive: true, force: true }));
+afterEach(() => [repo, state].forEach(dir => rmSync(dir, { recursive: true, force: true })));
 
 describe('the gate reruns only what a change can affect', () => {
   it('runs every suite with no receipt, and none on a rerun, naming each key', () => {
@@ -421,9 +424,41 @@ describe('the gate reruns only what a change can affect', () => {
 
   it('measures a part again whose receipt has no seconds', () => {
     gate();
-    const folder = join(repo, 'target', 'gate', 'receipts');
+    const folder = join(state, 'telperion-gate', 'receipts');
     for (const name of readdirSync(folder)) writeFileSync(join(folder, name), git('rev-parse', 'HEAD').stdout);
     expect(half().ran).toEqual([]);
+    expect(half({}, '--device').ran).toEqual(DEVICE);
+  });
+
+  it('skips what another checkout of the same commit has proven, and names that run', () => {
+    gate();
+    const first = realpathSync(repo), at = git('rev-parse', 'HEAD').stdout.slice(0, 12);
+    repo = `${first}-second`;
+    try {
+      cpSync(first, repo, { recursive: true, filter: path => path !== join(first, 'target') });
+      const same = gate();
+      expect(same.status, same.stderr).toBe(0);
+      expect(same.ran, 'what reads ignored files is proven in each checkout').toEqual(['package', 'node']);
+      expect(same.stdout).toMatch(new RegExp(`rust-render-1-of-12 skipped, green receipt \\S+ from ${at}, \\S+ \\S+, ${first}\n`));
+      expect(half({ RUSTFLAGS: '-g' }).ran, 'other settings').toEqual(['rust-tune', 'rust-wasm', 'rust-core']);
+      write('fake/nvidia-smi', '#!/bin/sh\necho another driver\n');
+      chmodSync(join(repo, 'fake', 'nvidia-smi'), 0o755);
+      expect(gate().ran, 'another driver').toEqual(DEVICE);
+      commitChange('crates/telperion-render/file');
+      expect(gate().ran, 'a changed crate').toEqual(['package', 'rust-tune', 'node', ...DEVICE]);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+      repo = first;
+    }
+  });
+
+  it('keeps no pass of a checkout whose files changed under it', () => {
+    write('fake/telperion-heavy', QUEUE.replace('shift; done', 'shift; done; echo x > src/late'));
+    const run = half({}, '--device');
+    expect(run.status).toBe(2);
+    expect(run.stdout).toContain('rust-render-1-of-12 passed and is not kept, changed since the start: src/late');
+    rmSync(join(repo, 'src', 'late'));
+    write('fake/telperion-heavy', QUEUE);
     expect(half({}, '--device').ran).toEqual(DEVICE);
   });
 
@@ -437,6 +472,25 @@ describe('the gate reruns only what a change can affect', () => {
       expect(run.status).toBe(1);
       expect(readFileSync(log, 'utf8')).toMatch(/\ngate: exit 1\n$/);
     }
+  });
+
+  it('stops at once when the same half already runs in this checkout, and names that run', async () => {
+    const env = { ...process.env, PATH: `${join(repo, 'fake')}:${process.env.PATH}`, CARGO_NEXTEST: join(repo, 'fake', 'cargo-nextest') };
+    write('fake/telperion-heavy', '#!/bin/sh\ntouch target/waits\nexec sleep 60\n');
+    const first = spawn('python3', ['scripts/gate.py', '--base', 'HEAD', '--device'], { cwd: repo, env, stdio: 'ignore', detached: true });
+    try {
+      while (!existsSync(join(repo, 'target', 'waits'))) await new Promise(done => setTimeout(done, 50));
+      const second = half({}, '--device');
+      expect(second.status).toBe(1);
+      expect(second.stderr).toMatch(new RegExp(`^gate: this checkout's device half already runs: pid ${first.pid}, unit \\S+, started \\S+ \\S+\n$`));
+      expect(second.log).toBe('');
+      expect(half().ran, 'the other half runs').toEqual(REST);
+    } finally {
+      process.kill(-first.pid, 'SIGKILL');
+    }
+    await new Promise(done => setTimeout(done, 200));
+    write('fake/telperion-heavy', QUEUE);
+    expect(half({}, '--device').ran, 'a killed run leaves no lock').toEqual(DEVICE);
   });
 
   it('draws nothing where there is no queue to ask for the card', () => {

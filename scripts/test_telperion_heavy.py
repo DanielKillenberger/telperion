@@ -335,6 +335,21 @@ class Whole(OwnState):
         (self.at / "done").touch()
         self.assertTrue(self.ran("shared"))
 
+    def test_cancel_ends_the_job_with_that_number_and_no_other(self):
+        ends = self.heavy("1", "--card", *self.running("ends"))
+        self.assertTrue(self.ran("ends"))
+        waits, stays = (self.heavy("1", "--card", *self.running(name)) for name in ("waits", "stays"))
+        tickets = [self.files.jobs / f"{child.pid}.json" for child in (waits, stays)]
+        self.assertTrue(eventually(lambda: all(ticket.exists() for ticket in tickets)))
+        self.assertEqual(self.heavy("cancel", str(waits.pid)).wait(10), 0)
+        self.assertEqual(waits.wait(10), 128 + signal.SIGTERM)
+        self.assertIsNone(ends.poll())
+        self.assertEqual(self.heavy("cancel", str(ends.pid)).wait(10), 0)
+        self.assertEqual(ends.wait(10), 128 + signal.SIGTERM)
+        self.assertTrue(self.ran("stays"), "the one left gets the card")
+        self.assertFalse((self.at / "waits").exists())
+        self.assertEqual(self.heavy("cancel", "1").wait(10), 1)
+
     def test_a_queue_process_told_to_end_ends_its_job(self):
         child = self.heavy("1", "--card", "--", *self.marks("up", "exec sleep 60"))
         self.assertTrue(self.ran("up"))
@@ -360,7 +375,8 @@ class RealScope(OwnState):
         # Real scopes, memory and card replaced: the desk may be full or its owner playing.
         self.desk = heavy.Desk()
         self.desk.memory = lambda: (62 * GB, 1000 * GB)
-        self.desk.card = lambda: {**QUIET, "use": 40}
+        unit = f"telperion-heavy-{os.getpid()}.scope"
+        self.desk.card = lambda: {**QUIET, "use": 40, "scopes": {unit: 1536}}
 
     def queue(self, *argv):
         told = io.StringIO()
@@ -427,6 +443,28 @@ class RealScope(OwnState):
         for pid in (self.at / "pids").read_text().split() if (self.at / "pids").exists() else []:
             self.assertIsNone(heavy.born(int(pid)))
 
+    def test_a_detached_job_outlives_its_caller_and_gives_its_exit_code(self):
+        env = {**os.environ, **self.env, "TELPERION_HEAVY_RESERVE": "-1000", "MARK": "a b"}
+        env.pop("TELPERION_CARD", None)
+        call = [HERE / "telperion_heavy.py"]
+
+        def ask(*argv):
+            return subprocess.run([*call, *argv], env=env, cwd=self.at, capture_output=True, text=True,
+                                  timeout=30)
+        command = 'echo "$MARK in $PWD"; while [ ! -e done ]; do sleep 0.1; done; exit 7'
+        # The caller's whole session ends as it returns; the job goes on.
+        started = subprocess.run([*call, "1", "--detach", "--", "bash", "-c", command], env=env, cwd=self.at,
+                                 capture_output=True, text=True, timeout=30, start_new_session=True)
+        unit = started.stdout.strip()
+        self.addCleanup(subprocess.run, ["systemctl", "--user", "stop", unit], stderr=subprocess.DEVNULL)
+        log = self.files.detached / f"{unit}.log"
+        self.assertIn(str(log), started.stderr)
+        self.assertTrue(eventually(lambda: f"a b in {self.at}" in log.read_text()), log.read_text())
+        self.assertIn(f"[{unit}]", ask("status").stdout)
+        (self.at / "done").touch()
+        self.assertEqual(ask("wait", unit).returncode, 7)
+        self.assertEqual(ask("wait", "no-such-unit").returncode, 2)
+
     def test_the_time_limit_ends_a_deaf_process_and_the_helper_it_left(self):
         heavy.MINUTE = 2
         code, told, line = self.queue("1", "--card", "--minutes", "1", "--", *self.leaves('eval "$0"'))
@@ -435,6 +473,7 @@ class RealScope(OwnState):
         self.assertTrue(line["limit"])
         self.assertEqual((line["card_use"], line["asked_gb"], line["exit"]), (40, 1, 124))
         self.assertGreater(line["peak_gb"], 0)
+        self.assertEqual((line["asked_gpu_gb"], line["peak_gpu_gb"]), (0, 1.5))
         self.assert_ended(2)
 
     def test_a_card_job_that_finishes_takes_its_helper_with_it(self):
@@ -479,6 +518,18 @@ class Reports(OwnState):
         text = self.printed("status", desk=desk)
         self.assertIn("Card: shared by 1", text)
         self.assertIn("8 GB + card shared, 3 GB of it", text)
+
+    def test_a_command_that_asks_for_over_twice_its_peak_is_told_what_to_ask_for(self):
+        asks = {**job(1, 0, 7, share=True, vram=3), "command": "draw"}
+        runs = [{"command": "draw", "peak_gb": peak, "peak_gpu_gb": 1.7} for peak in (6.0, 0.5, 3.0, 1.0, 2.0, 0.8)]
+        told = heavy.advice(runs, asks)  # the first run is the sixth from the end
+        self.assertEqual(told, "7 GB of memory asked, at most 3.0 used in the last 5 runs: ask for 4")
+        self.assertIn("ask for --gpu 1", heavy.advice([{**run, "peak_gpu_gb": 0.5} for run in runs], asks))
+        self.assertEqual(heavy.advice(runs, {**asks, "mem": 6}), "", "twice the peak is still right")
+        self.assertEqual(heavy.advice(runs[2:], asks), "", "four runs say too little")
+        self.assertEqual(heavy.advice(runs, {**asks, "command": "other"}), "")
+        old = [{"command": "draw", "peak_gb": None} for _ in runs]  # from before video memory was kept
+        self.assertEqual(heavy.advice(old, asks), "")
 
     def test_today_sums_each_worktree(self):
         desk = FakeDesk()
