@@ -39,3 +39,9 @@
   about 3 minutes. Would have removed it: the check of a change saying that another row overrides it.
 - `species_measure` refuses a tree the renderer draws, when one leaf has size zero: about 3 minutes to find ages that measure. Would have
   removed it: leaving out leaves of size zero, as the renderer does.
+
+## 2026-12-24, the trunk thickness was not the drawn one
+
+- `dbh_m` leaves out the flare the renderer draws, so eight pilot sheets carried trunk numbers that were too small, up to 10 cm on a teak of
+  47. I found it only when a longer flare made the picture and the caption disagree. About 12 minutes: a private measure of the drawn surface,
+  new captions, ages matched again for teak, rubber and ghost gum. Would have removed it: `species_measure` cutting the wood surface it already has.

@@ -23,7 +23,8 @@ Written from the first three pilot species. Extended with each one that follows.
 
 - The person of 1.75 m stands in the whole-tree and trunk rows, at the trunk's own distance, with the height written beside
   it: `headless --figure-at <metres>`.
-- Under each picture of ours: age, height, trunk thickness at 1.3 m. Under each photograph: size or age and how it is
+- Under each picture of ours: age, height, trunk thickness at 1.3 m, taken round the drawn surface (`drawn-trunk-measure.py`), not `dbh_m`,
+  which leaves out the flare. Under each photograph: size or age and how it is
   known, or "size unknown".
 - Photographs keep their shape; never stretch one into a square.
 - Keep every still at 1200 pixels or more on the long side and the photograph as large as the source has it, and write the pair list
@@ -55,7 +56,10 @@ Later steps do not undo earlier ones, except that anything which costs carbon mo
 | Straight pole | `basalDecumbency` 0.05 to 0.4, `wanderRadPerM` 0.6 to 3, `tropism` 0.2 to 0.45 |
 | Trunk bends like a banana | `wanderRadPerM` below 0.8, `basalDecumbency` below 0.1 |
 | Limbs wriggle like snakes | `wanderRadPerM` 2 instead of 3, or `wanderHi` 0.6 |
-| Same thickness from foot to first limb | `flareRadius` 1.5 to 2.1 over a long `flareFalloff` of 0.08 to 0.25; no growth row does it |
+| Same thickness from foot to first limb | `flareRadius` 1.8 with `flareFalloff` 0.09 and root plate 0.4 (option on teak). A longer flare (0.15 to 0.4) thickens the whole trunk |
+| Bark folds into ribs at the foot | `/traits/roots/plate` 0.4 or less |
+| Petals have an orange tint | `bloomEyeShare` 0; `leafChromaVariation` and `hueRange` near 0, petals share them |
+| Leaf tufts and flowers on old stems | `crownClearFrac` 0.5 with `crownClearStrength` 12, `budDecayRate` 1, `budStockPerM` 30 |
 | Many stems at the ground where one belongs | `basitony`, `basalStoolSpread`, `basalBudRelease` down |
 | Too short after bending the trunk | `sympodialAbort` towards 0, `apicalRelaxHeightM` up, `branchReadiness` down |
 | Thin spire | `apicalControl` 0.25, `sympodialOrderDecay` 0.95, then `branchReadiness` 2 to win the height back |
@@ -106,8 +110,8 @@ Tested on one species each, so a starting point only.
 | `apicalRelaxHeightM` | 8 | 2 | 18 | today | 22 | today | today | 26 |
 | `crownArrest` | 0.5 | not moved | 0.5 | 0.8 | 0 | today | 0 | today |
 | `branchReadiness` | 2.6 | 2.55 | 1.4 | 5 | 1.1 | today | 1.4 | 4.5 |
-| `crownClearFrac`, `crownClearStrength` | 0.6, 9 | 0.5, 9 | 0.38, 5.5 | 0.1, 4 | 0.45, 9 | 0.25, 7 | 0.3, 8 | 0.15, 2 |
-| `flareRadius`, `flareFalloff` | 1.65, 0.25 | 1.5, 0.08 | 2.1, 0.15 | 1.8, 0.1 | 1.45, 0.12 | 1.3, today | today, today | 1.4, 0.15 |
+| `crownClearFrac`, `crownClearStrength` | 0.6, 9 | 0.5, 9 | 0.38, 5.5 | 0.1, 4 | 0.45, 9 | 0.25, 7 | 0.5, 12 | 0.15, 2 |
+| `flareRadius`, `flareFalloff` | 1.65, 0.25 | 1.5, 0.08 | 2.1, 0.15 | 1.6, 0.05 | 1.45, 0.12 | 1.3, today | 1.25, today | 1.4, 0.15 |
 
 "today" means the row was not moved. Conifer with a leader and palm: not tried yet.
 
@@ -119,11 +123,11 @@ Rounds are drawn scans, sheets included. Times are read from the files of the dr
 |---|---|---|---|
 | Umbrella thorn acacia | 12, then 6 | 7 minutes, trial not counted | several stems from the ground, dense crown when old, thorns, dead wood |
 | Common hawthorn | 9, then 2 | 4 minutes | blossom crowded on some shoots only, thorns |
-| Teak | 17, then 8 | 5 minutes | height when young, the giant of 500 years |
-| Small-leaved lime | 12 | | trunk too thick for its age, heart-shaped leaf base, fine teeth |
+| Teak | 17, 8, then 5 | 5 minutes | height when young, the giant of 500 years |
+| Small-leaved lime | 12, then 2 | | trunk too thick for its age, heart-shaped leaf base, fine teeth |
 | Ghost gum | 13 | | hanging leaves, round old crown, peeling |
 | Crape myrtle | 9 | | bare lower stems, crinkled petals |
-| Red frangipani | 11 | | broad deep red petals, fork at the ground |
+| Red frangipani | 11, then 5 | | broad deep red petals, fork at the ground |
 | Para rubber tree | 7 | | hanging leaves, trunk when young, flaky bark |
 
 Lime, ghost gum and crape myrtle were worked on side by side: 45 minutes together, photographs, sources and large stills included.
