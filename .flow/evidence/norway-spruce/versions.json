@@ -116,7 +116,7 @@
    "/traits/form/fineShootLeafM2": 0.0135,
    "/traits/form/twigReachM": 0.46
   },
-  "last": {
+  "third round": {
    "/traits/form/wanderRadPerM": 0.2,
    "/traits/form/shootOrthotropy": 0.12,
    "/traits/form/twigRadialScale": 0.5,
@@ -142,6 +142,16 @@
    "/traits/form/twigReachM": 0.5,
    "/traits/form/paAgingRate": 0.007,
    "/traits/form/wanderHi": 2.0
+  },
+  "last": {
+   "/traits/form/twigDroopLo": 4.5,
+   "/traits/form/upturnHalfM": 2.0,
+   "/traits/form/shootOrthotropy": 0.2,
+   "/traits/form/heightScale": 68.0,
+   "/traits/form/apicalControl": 0.765,
+   "/traits/form/budStockPerM": 28.0,
+   "/material/leafSheen": 0.0,
+   "/material/leafReflectance": 0.02
   }
  },
  "page light": {

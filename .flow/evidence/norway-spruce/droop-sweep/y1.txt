@@ -1,0 +1,4 @@
+Shipped: 
+Y1: F/twigDroopLo=4.5,F/upturnHalfM=2,F/shootOrthotropy=.2,F/heightScale=70,F/apicalControl=.78
+Y2: F/twigDroopLo=4.5,F/upturnHalfM=2,F/shootOrthotropy=.2,F/heightScale=66,F/budStockPerM=50,M/leafSheen=0,M/leafReflectance=.02
+Y3: F/twigDroopLo=4.5,F/upturnHalfM=2,F/shootOrthotropy=.2,F/paAgingRate=.008,F/lateralPlanarity=.75

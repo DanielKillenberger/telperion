@@ -1,0 +1,1 @@
+Y4: F/twigDroopLo=3.2,F/upturnHalfM=1.6,F/boughUpturn=1.5,F/shootOrthotropy=.25,F/heightScale=70,F/apicalControl=.77,F/budStockPerM=30,F/lateralPlanarity=.7,F/twigForkProb=.5,M/leafSheen=0,M/leafReflectance=.02,M/leafFrontRed=.031,M/leafFrontGreen=.060,M/leafFrontBlue=.0095,F/wanderRadPerM=.2

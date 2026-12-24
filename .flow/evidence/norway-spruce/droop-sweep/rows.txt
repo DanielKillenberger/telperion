@@ -1,0 +1,115 @@
+now:
+twigDroopLo_-2: F/twigDroopLo=-2
+twigDroopLo_1.5: F/twigDroopLo=1.5
+twigDroopLo_3: F/twigDroopLo=3
+twigDroopLo_5: F/twigDroopLo=5
+now:
+twigDroopHi_-2: F/twigDroopHi=-2
+twigDroopHi_0: F/twigDroopHi=0
+twigDroopHi_2.5: F/twigDroopHi=2.5
+twigDroopHi_3.7: F/twigDroopHi=3.7
+now:
+twigPlagiotropy_0: F/twigPlagiotropy=0
+twigPlagiotropy_0.2: F/twigPlagiotropy=0.2
+twigPlagiotropy_0.7: F/twigPlagiotropy=0.7
+twigPlagiotropy_1: F/twigPlagiotropy=1
+now:
+lateralPlanarity_0: F/lateralPlanarity=0
+lateralPlanarity_0.3: F/lateralPlanarity=0.3
+lateralPlanarity_0.6: F/lateralPlanarity=0.6
+lateralPlanarity_1: F/lateralPlanarity=1
+now:
+lateralAngleTarget_-1.5: F/lateralAngleTarget=-1.5
+lateralAngleTarget_-1: F/lateralAngleTarget=-1
+lateralAngleTarget_0.2: F/lateralAngleTarget=0.2
+lateralAngleTarget_1.5: F/lateralAngleTarget=1.5
+now:
+lateralPitchHi_-1.5: F/lateralPitchHi=-1.5
+lateralPitchHi_-1.1: F/lateralPitchHi=-1.1
+lateralPitchHi_0: F/lateralPitchHi=0
+lateralPitchHi_1.5: F/lateralPitchHi=1.5
+now:
+boughUpturn_-1.5: F/boughUpturn=-1.5
+boughUpturn_0: F/boughUpturn=0
+boughUpturn_0.7: F/boughUpturn=0.7
+boughUpturn_1.5: F/boughUpturn=1.5
+now:
+upturnHalfM_0.1: F/upturnHalfM=0.1
+upturnHalfM_3: F/upturnHalfM=3
+upturnHalfM_8: F/upturnHalfM=8
+upturnHalfM_20: F/upturnHalfM=20
+now:
+tropism_0: F/tropism=0
+tropism_2: F/tropism=2
+tropism_1: F/tropism=1
+tropism_6: F/tropism=6
+now:
+tropismHi_-2: F/tropismHi=-2
+tropismHi_1: F/tropismHi=1
+tropismHi_5: F/tropismHi=5
+tropismHi_6: F/tropismHi=6
+now:
+limbLift_0: F/limbLift=0
+limbLift_0.05: F/limbLift=0.05
+limbLift_0.18: F/limbLift=0.18
+limbLift_0.25: F/limbLift=0.25
+now:
+shootOrthotropy_0: F/shootOrthotropy=0
+shootOrthotropy_0.2: F/shootOrthotropy=0.2
+shootOrthotropy_0.5: F/shootOrthotropy=0.5
+shootOrthotropy_1: F/shootOrthotropy=1
+now:
+insertionRad_0.2: F/insertionRad=0.2
+insertionRad_0.5: F/insertionRad=0.5
+insertionRad_1.1: F/insertionRad=1.1
+insertionRad_1.6: F/insertionRad=1.6
+now:
+insertionPaSlope_-1.5: F/insertionPaSlope=-1.5
+insertionPaSlope_0: F/insertionPaSlope=0
+insertionPaSlope_0.5: F/insertionPaSlope=0.5
+insertionPaSlope_1.5: F/insertionPaSlope=1.5
+now:
+primaryRadiusM_0.002: F/primaryRadiusM=0.002
+primaryRadiusM_0.005: F/primaryRadiusM=0.005
+primaryRadiusM_0.015: F/primaryRadiusM=0.015
+primaryRadiusM_0.03: F/primaryRadiusM=0.03
+now:
+twigReachM_0.2: F/twigReachM=0.2
+twigReachM_0.5: F/twigReachM=0.5
+twigReachM_1.5: F/twigReachM=1.5
+twigReachM_3: F/twigReachM=3
+now:
+twigLightSeek_0: F/twigLightSeek=0
+twigLightSeek_0.3: F/twigLightSeek=0.3
+twigLightSeek_1: F/twigLightSeek=1
+twigLightSeek_1.5: F/twigLightSeek=1.5
+now:
+phototropism_0: F/phototropism=0
+phototropism_0.3: F/phototropism=0.3
+phototropism_1: F/phototropism=1
+phototropism_2: F/phototropism=2
+now:
+wanderHi_0: F/wanderHi=0
+wanderHi_1: F/wanderHi=1
+wanderHi_2: F/wanderHi=2
+wanderHi_4: F/wanderHi=4
+now:
+paStepBranch_0.05: F/paStepBranch=0.05
+paStepBranch_0.25: F/paStepBranch=0.25
+paStepBranch_0.4: F/paStepBranch=0.4
+paStepBranch_0.6: F/paStepBranch=0.6
+now:
+paAgingRate_0: F/paAgingRate=0
+paAgingRate_0.01: F/paAgingRate=0.01
+paAgingRate_0.03: F/paAgingRate=0.03
+paAgingRate_0.1: F/paAgingRate=0.1
+now:
+fineShootLenM_0.02: F/fineShootLenM=0.02
+fineShootLenM_0.035: F/fineShootLenM=0.035
+fineShootLenM_0.08: F/fineShootLenM=0.08
+fineShootLenM_0.15: F/fineShootLenM=0.15
+now:
+twigRadialScale_0: F/twigRadialScale=0
+twigRadialScale_0.5: F/twigRadialScale=0.5
+twigRadialScale_1.4: F/twigRadialScale=1.4
+twigRadialScale_2: F/twigRadialScale=2

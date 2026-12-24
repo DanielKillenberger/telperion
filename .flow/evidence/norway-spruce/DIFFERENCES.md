@@ -1,6 +1,44 @@
 # Norway spruce: straight sticks round a pole
 
-24 December 2026, builder. **Third round, five tries: this part is the current state.** The rounds below are kept as the record; where they say `last`, that version is now called `second round` in `versions.json`. The shipped preset is not changed, and no physiology row was moved.
+24 December 2026, builder. **Fourth round: this part is the current state.** The rounds below are kept as the record; `versions.json` names each round's version. The shipped preset is not changed, and no physiology row was moved.
+
+## Fourth round: size and drooping
+
+The owner on the third round, 24 December, 15:07: "Not yet (ours is much smaller and we have no drooping. old one (today) kinda looks better? but also not there)". So this round starts from the shipped tree, not from the third round.
+
+**It beats both on the two words.** Beside the photograph S1 and the shipped tree, the last version is taller, and its side shoots hang.
+
+| Mean of seeds 1 to 3 | shipped | third round | last |
+|---|---|---|---|
+| height, 25 and 60 years, m | 8.2, 23.1 | 7.7, 21.8 | 9.0, 26.0 |
+| branches, 25 and 60 years | 11,949, 103,696 | 8,780, 52,863 | 14,443, 126,014 |
+| needle sprays, 25 and 60 years | 16,476, 164,426 | 21,118, 139,482 | 19,100, 178,234 |
+| seed 1: time, 25 and 60 years, s | 0.31, 1.23 | | 0.20, 1.36 |
+| seed 1: peak memory, 25 and 60 years, MB | 73, 508 | | 74, 534 |
+
+Branches are 21 % over the shipped tree at both ages, above the limit of the third round; the sprays stay under theirs (1.3 times). `F/budStockPerM` back at 7 brings the branches to about the shipped number (try Y1), with a thinner young tree.
+
+First the sweep: 23 rows, each over its range on the shipped tree, at one limb, 60 years, seed 1 (`droop-sweep/limb-1.jpg` to `limb-4.jpg`, rows in `droop-sweep/rows.txt`). Where a value was out of bounds the cell is missing, or another "now" follows.
+
+| Row | What it does to the limb |
+|---|---|
+| `F/twigDroopLo` 1.5 to 5 (shipped 0.18) | **hangs the side shoots like curtains**; at -2 they stand up |
+| `F/upturnHalfM` 3 (shipped 1.18) | **the limb sinks near the stem and lifts further out**; at 8 and 20 it only sinks |
+| `F/limbLift` 0, `F/lateralAngleTarget` -1, `F/boughUpturn` 0.7 | flatter or sinking limbs, without the lift |
+| `F/paAgingRate` 0.01, `F/paStepBranch` 0.25 | hang too, by making each order older; the second halves the filling |
+| `F/lateralPlanarity` 0 to 0.3 | shoots all round, a shaggy limb, not a curtain |
+| `F/twigPlagiotropy`, `F/tropismHi`, `F/twigLightSeek`, `F/wanderHi`, `F/twigRadialScale`, `F/primaryRadiusM` | little or nothing for this |
+
+What moved from the shipped tree, eight rows: `F/twigDroopLo` 0.18 to 4.5, `F/upturnHalfM` 1.18 to 2, `F/shootOrthotropy` 0.07 to 0.2, `F/heightScale` 61 to 68, `F/apicalControl` 0.74 to 0.765, `F/budStockPerM` 7 to 28, `M/leafSheen` 0, `M/leafReflectance` 0.02. The rows of all five tries are in `droop-sweep/y1.txt` to `y3.txt`.
+
+| Difference | Ending |
+|---|---|
+| no drooping | **mended**: side shoots hang on all twelve seeds, at both ages |
+| ours is smaller | **mended**: taller than the shipped tree in the means above |
+| the limb sinks and lifts | **mended in part**: it sinks at the stem and rises outward, but the outermost end hangs over. In S1 and S3 it points up |
+| the outermost end hangs over, also at the tree top of the young tree | **looks like an engine gap**. A limb's end shoot and its side shoots take their weight from the same rows, by age of the order, so what hangs the curtains also bends the end. Nine combinations at the limb did not part them: with `F/twigDroopLo` 0 or -1 and `F/paStepBranch` 0.2 the end lies nearly straight and the curtains go; `F/shootOrthotropy` 0.25 and `F/primaryRadiusM` 0.002 soften both. Missing cause: a shoot that continues its axis holds itself up more than a side shoot of the same age |
+| tiers still countable on the tall tree | **not settled**: clearest on seeds 2, 4, 5, 6 and 8, as on the shipped tree |
+| slim on seeds 2, 4, 5, 6 and 8 at 60 years; kink in the stem of seed 6 | **not settled**; the shipped tree has both |
 
 ## Third round
 
