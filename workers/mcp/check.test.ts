@@ -320,7 +320,7 @@ describe("check_tree", () => {
     const issues = [{ number: 7, title: "Engine gap: A stalk twists", body: "<!-- engine-gap /canopy/petioleTwist -->", html_url: "https://github.test/issues/7" }, { number: 8, title: "A crash", body: null }];
     const why = "it lifts the blade";
     const asked = model(MAJOR, { faults: [
-      { fault: 2, gap: "a new organ", issue: 99, moves: [{ row: LIFT, to: -0.75, why }, { row: LIFT, to: 0.5, why }, { row: LIFT, to: 1e9, why }, { row: "/canopy/nope", to: 1, why },
+      { fault: 2, gap: "a new organ", issue: 99, moves: [{ row: LIFT, to: -0.75, why }, { row: LIFT, to: 0.5, why }, { row: LIFT, to: 1e9, why }, { row: LIFT, to: "0.5", why }, { row: LIFT, to: null, why }, { row: LIFT, to: false, why }, { row: "/canopy/nope", to: 1, why },
         { row: "/surface/radialSegments", to: 20.5, why }, { row: "/traits/wood/rhoDry", to: 500, why }, { row: "/supernatural/scale", to: 2, why }, { row: "/skeleton/seed", to: 3, why }] },
       { fault: 1, gap: "a stalk that twists", issue: 7, moves: [] }] }, { issues });
     const { use } = await real({ measure: async wire => measures(wire, 10 + Math.random()) }, { JUDGE_KEY: "k", JUDGE_MODEL: "judge-1", GITHUB_TOKEN: "t" });
@@ -342,6 +342,25 @@ describe("check_tree", () => {
     model(MAJOR, { faults: [{ fault: 1, gap: "", issue: 7, moves: [{ row: LIFT, to: -0.75, why: "tips it" }] }] }, { issues });
     const { use } = await real({ measure: async wire => measures(wire, 10 + Math.random()) }, { JUDGE_KEY: "k", JUDGE_MODEL: "judge-1", GITHUB_TOKEN: "t" });
     expect((await use("check_tree", { kind: "real" })).faults).toMatchObject([{ moves: [{ row: LIFT }], gap: { lacks: "Engine gap: A stalk twists", issue: { number: 7 } } }, { moves: [] }]);
+  });
+
+  it("suspects no gap in a fault that only the numbers show", async () => {
+    model(fine, { faults: [{ fault: 1, gap: "a growth that stops", issue: 0, moves: [{ row: "/traits/form/shootMaxM", to: 0.1, why: "shorter shoots" }] }] });
+    const { use } = await real({ measure: async wire => measures(wire, 20 + Math.random()) });
+    const { faults } = await use("check_tree", { kind: "real", sizes: { height_m: { low: 4, high: 6, source: "A flora" } } });
+    expect(faults).toMatchObject([{ about: "size", severity: "major", measured: true, moves: [{ row: "/traits/form/shootMaxM" }] }]);
+    expect(faults[0]).not.toHaveProperty("gap");
+  });
+
+  it("names no moves for a page that sent no values", async () => {
+    const asked = model(MAJOR);
+    const { w, created, use, log } = await real({ measure: async wire => measures(wire, 10 + Math.random()) });
+    await use("check_tree", { kind: "real" });
+    const { values, ...older } = log.asked.at(-1)!.body as Record<string, unknown>;
+    expect(values).toMatchObject({ [LIFT]: expect.any(Number) });
+    const said = await (await w.fetch(`/api/mcp/sessions/${created.sessionCode}/judge`, { method: "POST", headers: { Authorization: `Bearer ${created.hostToken}` }, body: JSON.stringify(older) })).json();
+    expect(said).toMatchObject({ answer: "judged", faults: [{ moves: [] }, { moves: [] }], notes: [expect.stringContaining("Reload")] });
+    expect(asked).toHaveLength(3);
   });
 
   it("keeps the faults when nobody can sort them", async () => {

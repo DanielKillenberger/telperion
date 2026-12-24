@@ -4,6 +4,23 @@
 
 The two gaps were proven with `gap.py`: 32 tries on the windmill palm and 24 on the crape myrtle, each row at both ends and at two values between, on the generator of this branch. The 56 tries took under a minute, and no judge was asked.
 
+## Time and tokens
+
+From the log of the session that sorted them (Opus 5.6). The six went through in one piece, so most of it cannot be told apart by species; a sixth is a share and not a measurement.
+
+| Step | Time | New tokens | Written |
+|---|---|---|---|
+| Reading the findings, all six | 2.5 min | 28,000 | 4,000 |
+| Proving the two gaps: windmill palm 32 tries, crape myrtle 24 | 3 min for both, under 1 min of it growing | 27,000 | 8,000 |
+| Endings and result, all six | 1 min | 13,000 | 5,000 |
+
+| Species | Measured for it alone | Share of the rest |
+|---|---|---|
+| Lime, acacia, rubber tree, frangipani | nothing | about 35 s, 7,000 new tokens each |
+| Windmill palm, crape myrtle | nothing; about 1.5 min and 14,000 new tokens each for the gap, half of the pair | about 35 s, 7,000 new tokens each |
+
+Not measured: the two judgements behind the findings, which TEN.md gives no cost for. A judge took 9,000 to 13,000 new tokens a species in sessions of ten (`scripts/tree-check/README.md`). Nothing was drawn anew for the four other species.
+
 "At reach" for the acacia only means that neither judge named a severe fault.
 
 "At reach" means that no move that was tried brings the tree closer to the photographs. It does not mean that no such move exists, and it does not mean that the tree is good enough: only the owner publishes.

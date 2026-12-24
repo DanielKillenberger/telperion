@@ -12,7 +12,8 @@ import type { Env } from "./types";
 
 /** The tree's value of every row; an optional one that is not set has none. */
 export type Values = Record<string, number | boolean | null | undefined>;
-export interface Fault { about: string; severity: string; text: string }
+/** `measured` where the numbers named it and not the judge. */
+export interface Fault { about: string; severity: string; text: string; measured?: true }
 interface Move { row: string; now: number | null; to: number; unit: string; why: string; asleep_when?: string }
 export interface Sorted extends Fault { moves: Move[]; gap?: { lacks: string; issue?: OpenGap } }
 type Kind = "real" | "imaginary";
@@ -25,8 +26,8 @@ export const movable = (kind: Kind) => PARAMETERS.filter(p => p.reach === "matur
   && p.path !== "/age" && p.path !== "/skeleton/seed" && !p.path.startsWith("/traits/wood/")
   && (kind === "imaginary" || p.group !== "supernatural"));
 
-const inside = (p: Parameter, v: number) => p.zero && v === 0
-  || (p.lowOpen ? v > p.low : v >= p.low) && v <= p.high && (p.kind !== "count" || Number.isInteger(v));
+const inside = (p: Parameter, v: number) => Number.isFinite(v) && (p.zero && v === 0
+  || (p.lowOpen ? v > p.low : v >= p.low) && v <= p.high && (p.kind !== "count" || Number.isInteger(v)));
 
 const line = (p: Parameter, now: number | null) => {
   const [first] = p.meaning.split(/(?<=\.)\s/);
@@ -57,12 +58,13 @@ const SCHEMA = {
 interface Answer { faults: { fault: number; moves: { row: string; to: number; why: string }[]; gap: string; issue: number }[] }
 
 /** The moves and gaps for each fault, or the faults alone and why nobody sorted them. */
-export async function sort(env: Env, kind: Kind, faults: readonly Fault[], sheet: string, values: Values): Promise<{ faults: Sorted[]; notes: string[] }> {
+export async function sort(env: Env, kind: Kind, faults: readonly Fault[], sheet: string, values: Values | undefined): Promise<{ faults: Sorted[]; notes: string[] }> {
   const bare = (why: string) => ({ faults: faults.map(f => ({ ...f, moves: [] })), notes: [why] });
   if (!faults.length) return { faults: [], notes: [] };
+  if (!values) return bare("This Studio page is older than the server and sent no parameter values. Reload it for the moves worth trying.");
   const rows = new Map(movable(kind).map(p => [p.path, p]));
-  const now = (path: string) => { const v = values?.[path]; return typeof v === "number" ? v : null; };
-  const switches = PARAMETERS.filter(p => p.kind === "switch" && p.reach === "mature").map(p => `${p.path} ${values?.[p.path] === true ? "on" : "off"}`);
+  const now = (path: string) => { const v = values[path]; return typeof v === "number" ? v : null; };
+  const switches = PARAMETERS.filter(p => p.kind === "switch" && p.reach === "mature").map(p => `${p.path} ${values[p.path] === true ? "on" : "off"}`);
   const notes: string[] = [];
   let open: OpenGap[] = [];
   if (env.GITHUB_TOKEN) {
@@ -83,6 +85,8 @@ export async function sort(env: Env, kind: Kind, faults: readonly Fault[], sheet
         return known && inside(known, to) && to !== now(row) ? [{ row, now: now(row), to, unit: known.unit, why: oneLine(why), ...(known.applies && { asleep_when: known.applies }) }] : [];
       }).slice(0, MOVES_MAX);
       const lacks = oneLine(mine?.gap ?? "");
+      // The size it was measured against is the maker's word, and file_engine_gap takes only what the judge saw.
+      if (fault.measured) return { ...fault, moves };
       const issue = open.find(g => g.number === mine?.issue);
       if (issue) return { ...fault, moves, gap: { lacks: lacks || issue.title, issue } };
       // A fault with a move to try is not yet a new gap.

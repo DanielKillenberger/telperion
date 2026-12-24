@@ -30,8 +30,8 @@ export interface Case {
   photographs?: Photograph[];
   display_phase: number; leaflets: number; florets: number; basal_shoots: number;
   specimens: Specimen[];
-  /** What every parameter stands at, for the moves; the judge does not see it. */
-  values: Values;
+  /** What every parameter stands at, for the moves; the judge does not see it. A page opened before this was asked for sends none. */
+  values?: Values;
   pictures: { whole: Image; close: Image };
 }
 
@@ -186,6 +186,7 @@ export async function judge(env: Env, c: Case, who: string): Promise<object> {
   // `later` belongs to peeling bark and peeling bark to `later`; another pairing is a slip.
   const seen = findings.map(({ letter, severity, text }): Finding =>
     [letter, (letter === "X") === (severity === "later") ? severity : "unsure", text]);
-  const { faults, notes } = await sort(env, c.kind, [...seen, ...counted].filter(severe).map(told), sheet(c), c.values);
+  const severest = [...seen.filter(severe).map(told), ...counted.filter(severe).map(f => ({ ...told(f), measured: true as const }))];
+  const { faults, notes } = await sort(env, c.kind, severest, sheet(c), c.values);
   return { answer: "judged", means: MEANS, judge: env.JUDGE_MODEL, faults, ...(notes.length && { notes }), findings: seen.map(told), ...rest };
 }
