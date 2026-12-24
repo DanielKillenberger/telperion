@@ -126,7 +126,13 @@ fn nodes(g: &Glb, seen: &mut Seen) {
             .floats(index(&inst["SCALE"]))
             .iter()
             .all(|s| *s > 0.0 && s.is_finite()));
-        seen.instances += count;
+        // A stalk is written in pieces (`tests/stalks.rs`).
+        if !["flower.stalk", "flower.cup"]
+            .iter()
+            .any(|n| node["name"] == *n)
+        {
+            seen.instances += count;
+        }
     }
     for skin in g.array("skins") {
         let joints: Vec<usize> = skin["joints"]
@@ -262,7 +268,7 @@ fn young_oak() -> telperion_core::presets::Family {
 }
 
 /// A forked cluster places a stalk whose own flower is shut, at the size of
-/// the flowers it bears. No stalk is exported, so neither is that placement.
+/// the flowers it bears. Its stalk is exported, and no flower with it.
 #[test]
 fn a_shut_flower_is_not_exported() {
     let mut family = Preset::YoshinoCherry.parameters();
@@ -380,6 +386,7 @@ fn what_the_writer_cannot_draw_is_refused_by_name() {
     let scene = Scene {
         mesh: &drawn,
         material: &family.material,
+        bloom: &family.bloom,
         rig: None,
         colliders: &[],
         scaffold: Fit::default(),
