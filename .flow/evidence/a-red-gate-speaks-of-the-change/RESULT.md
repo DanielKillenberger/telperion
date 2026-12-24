@@ -33,3 +33,14 @@ The render and Studio builds were run once each: their JavaScript glue and decla
 | After | 13 | 0 |
 
 Before, five different tests failed over the runs, "hands the finished text back where it cannot file" among them.
+
+## The size base, against GitHub
+
+The new lookup, run on 24 December 2026 while the run of `e66899d6d` was still going:
+
+| Pull request | Merged onto | Base before | Base now |
+|---|---|---|---|
+| #375 | `e66899d6` | `0976745b` | `e66899d6`, run unfinished |
+| #374 | `fee588fe` | `0976745b` | `fee588fe`, run cancelled |
+
+`three-light.js` is 36,148 bytes on both new bases, the size that was "+7.1 %" on the old one. From `615e6101`, whose run was cancelled before its package, the base is `fee588fe`, "1 commit before 615e6101".

@@ -13,10 +13,12 @@ import { measure as growthPath } from './growth-path.mjs';
  *   node scripts/artifact-budgets.mjs
  *
  * The ceiling holds everywhere. The per-PR growth limit holds on a pull
- * request: the base is the newest green master run of tests.yml whose
- * commit is an ancestor of the PR head and whose `package` artifact still
- * exists. With no such run the job warns that growth was not checked and
- * holds the ceilings alone; any other lookup failure fails the job.
+ * request, whose job builds the PR merged onto its base branch. The base is
+ * the newest master run of tests.yml that kept a `package` artifact, green or
+ * not, at or before the commit the PR was merged onto. When that commit has
+ * no package yet, the message says how many commits back the base is, because
+ * their growth counts too. With no such run the job warns that growth was not
+ * checked and holds the ceilings alone; any other lookup failure fails it.
  */
 const root = new URL('../', import.meta.url);
 const run = promisify(execFile);
@@ -29,8 +31,8 @@ const run = promisify(execFile);
  * @typedef {{ id: number, sha: string, url: string }} Run
  * @typedef {{
  *   runs(page: number): Promise<Run[]>,
- *   isAncestor(sha: string, head: string): Promise<boolean>,
- *   packageSizes(runId: number, paths: string[]): Promise<Sizes | null>,
+ *   commitsBack(sha: string, onto: string): Promise<number | null>,
+ *   packageSizes(runId: number, paths: string[]): Promise<Sizes | 'none' | 'expired'>,
  * }} BaseReader
  */
 
@@ -79,29 +81,34 @@ export function declaredGrowth(budgets, body) {
 }
 
 /**
- * The newest green master run that is an ancestor of `head` and still holds
- * its package, measured; null when there is none. Runs come newest first, a
- * page at a time. Artifacts expire by age, so the first ancestor whose
- * package is gone ends the search: every older run's has expired too.
+ * The newest master run at `onto` or an ancestor of it that holds a package,
+ * measured; null when there is none. Runs come newest first, a page at a
+ * time. A run cancelled or failed before its upload has none and is passed
+ * over. Artifacts expire by age, so the first expired one ends the search:
+ * every older run's has expired too.
  * @param {BaseReader} reader
- * @param {string} head
+ * @param {string} onto the master commit the pull request was merged onto
  * @param {string[]} paths
  * @returns {Promise<Base | null>}
  */
-export async function findBase(reader, head, paths) {
+export async function findBase(reader, onto, paths) {
   for (let page = 1; ; page++) {
     const runs = await reader.runs(page);
     if (runs.length === 0) return null;
     for (const { id, sha, url } of runs) {
-      if (!(await reader.isAncestor(sha, head))) continue;
+      const back = await reader.commitsBack(sha, onto);
+      if (back === null) continue;
       const sizes = await reader.packageSizes(id, paths);
-      return sizes && { label: `${sha.slice(0, 8)} (${url})`, sizes };
+      if (sizes === 'none') continue;
+      if (sizes === 'expired') return null;
+      const older = back ? `, ${back} commit${back === 1 ? '' : 's'} before ${onto.slice(0, 8)}, which this PR is merged onto; growth in between counts here too` : '';
+      return { label: `${sha.slice(0, 8)} (${url}${older})`, sizes };
     }
   }
 }
 
 /**
- * The live reader: tests.yml's green master runs through the GitHub API.
+ * The live reader: tests.yml's master runs through the GitHub API.
  * @param {string} repo
  * @returns {BaseReader}
  */
@@ -109,21 +116,21 @@ export function githubReader(repo) {
   const gh = async (/** @type {string[]} */ ...args) => (await run('gh', args, { maxBuffer: 1 << 26 })).stdout.trim();
   return {
     async runs(page) {
-      const rows = await gh('api', `repos/${repo}/actions/workflows/tests.yml/runs?branch=master&event=push&status=success&per_page=100&page=${page}`,
+      const rows = await gh('api', `repos/${repo}/actions/workflows/tests.yml/runs?branch=master&event=push&per_page=100&page=${page}`,
         '--jq', '.workflow_runs[] | [.id, .head_sha, .html_url] | @tsv');
       return rows.split('\n').filter(Boolean).map(row => {
         const [id, sha, url] = row.split('\t');
         return { id: Number(id), sha, url };
       });
     },
-    async isAncestor(sha, head) {
-      const status = await gh('api', `repos/${repo}/compare/${sha}...${head}`, '--jq', '.status');
-      return status === 'ahead' || status === 'identical';
+    async commitsBack(sha, onto) {
+      const [status, ahead] = (await gh('api', `repos/${repo}/compare/${sha}...${onto}`, '--jq', '[.status, .ahead_by] | @tsv')).split('\t');
+      return status === 'ahead' || status === 'identical' ? Number(ahead) : null;
     },
     async packageSizes(runId, paths) {
-      const live = await gh('api', `repos/${repo}/actions/runs/${runId}/artifacts`,
-        '--jq', '[.artifacts[] | select(.name == "package" and (.expired | not))] | length');
-      if (live === '0') return null;
+      const state = await gh('api', `repos/${repo}/actions/runs/${runId}/artifacts`,
+        '--jq', '[.artifacts[] | select(.name == "package") | .expired] | if length == 0 then "none" elif all then "expired" else "live" end');
+      if (state === 'none' || state === 'expired') return state;
       const dir = await mkdtemp(join(tmpdir(), 'base-package-'));
       try {
         await gh('run', 'download', String(runId), '-R', repo, '-n', 'package', '-D', dir);
@@ -165,12 +172,14 @@ export async function budgets() {
  * @param {Budgets} b
  */
 async function pullRequest(b) {
-  const { GITHUB_EVENT_NAME, GITHUB_REPOSITORY: repo, PR_NUMBER, PR_HEAD_SHA: head } = process.env;
-  if (GITHUB_EVENT_NAME !== 'pull_request' || !repo || !PR_NUMBER || !head) {
+  const { GITHUB_EVENT_NAME, GITHUB_REPOSITORY: repo, PR_NUMBER, GITHUB_SHA: merged } = process.env;
+  if (GITHUB_EVENT_NAME !== 'pull_request' || !repo || !PR_NUMBER || !merged) {
     return { skip: 'not a pull request run; the growth limit is checked on pull requests' };
   }
-  const base = await findBase(githubReader(repo), head, b.artifacts.map(a => a.path));
-  if (!base) return { skip: `no green master run that is an ancestor of ${head} still holds its package artifact` };
+  // The merge GitHub made for this run; its first parent is the base branch.
+  const onto = (await run('gh', ['api', `repos/${repo}/commits/${merged}`, '--jq', '.parents[0].sha'])).stdout.trim();
+  const base = await findBase(githubReader(repo), onto, b.artifacts.map(a => a.path));
+  if (!base) return { skip: `no master run at or before ${onto} still holds its package artifact` };
   const body = await run('gh', ['api', `repos/${repo}/pulls/${PR_NUMBER}`, '--jq', '.body // ""']);
   return { base, declared: declaredGrowth(b, body.stdout) };
 }

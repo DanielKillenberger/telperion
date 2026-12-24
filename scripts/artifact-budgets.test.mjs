@@ -75,20 +75,27 @@ describe('the base', () => {
   const run = (/** @type {number} */ id) => ({ id, sha: String(id).padStart(40, '0'), url: `run/${id}` });
   // Newest first, two to a page: runs 5 and 4, then 3 and 2, then 1.
   const pages = [[run(5), run(4)], [run(3), run(2)], [run(1)]];
-  /** A reader over recorded runs: which are ancestors, which still hold a package. */
-  const reader = (/** @type {Set<number>} */ ancestors, /** @type {Record<number, Record<string, number>>} */ packages) => ({
+  /** A reader over recorded runs, each one commit of master, and their packages. */
+  const reader = (/** @type {Record<number, Record<string, number> | 'expired'>} */ packages) => ({
     runs: async (/** @type {number} */ page) => pages[page - 1] ?? [],
-    isAncestor: async (/** @type {string} */ sha) => ancestors.has(Number(sha)),
-    packageSizes: async (/** @type {number} */ id) => packages[id] ?? null,
+    commitsBack: async (/** @type {string} */ sha, /** @type {string} */ onto) => Number(onto) < Number(sha) ? null : Number(onto) - Number(sha),
+    packageSizes: async (/** @type {number} */ id) => packages[id] ?? 'none',
+  });
+  const base = (/** @type {number} */ onto, /** @type {Parameters<typeof reader>[0]} */ packages) => findBase(reader(packages), run(onto).sha, []);
+
+  it('is the package of the commit the PR is merged onto, green or cancelled', async () => {
+    expect(await base(4, { 5: fn150.base, 4: fn170.base, 3: fn150.base })).toEqual({ label: '00000000 (run/4)', sizes: fn170.base });
   });
 
-  it('is the newest green master ancestor with its package, past the first page', async () => {
-    const base = await findBase(reader(new Set([3, 2, 1]), { 3: fn170.base, 2: fn150.base, 5: fn150.base }), 'head', []);
-    expect(base).toEqual({ label: `${'0'.repeat(8)} (run/3)`, sizes: fn170.base });
+  it('passes over a run cancelled before its package, past the first page, and says how far back it is', async () => {
+    const back = (/** @type {string} */ commits) => `, ${commits} before 00000000, which this PR is merged onto; growth in between counts here too`;
+    expect(await base(5, { 3: fn170.base, 2: fn150.base })).toEqual({ label: `00000000 (run/3${back('2 commits')})`, sizes: fn170.base });
+    expect((await base(2, { 1: fn170.base }))?.label).toBe(`00000000 (run/1${back('1 commit')})`);
   });
 
-  it('is absent when the newest ancestor package expired or no run is an ancestor', async () => {
-    expect(await findBase(reader(new Set([2, 1]), { 1: fn170.base, 5: fn150.base }), 'head', [])).toBeNull();
-    expect(await findBase(reader(new Set(), { 5: fn150.base }), 'head', [])).toBeNull();
+  it('is absent when the newest package expired, no run kept one, or every run is newer', async () => {
+    expect(await base(5, { 4: 'expired', 3: fn170.base })).toBeNull();
+    expect(await base(5, {})).toBeNull();
+    expect(await base(0, { 5: fn150.base })).toBeNull();
   });
 });

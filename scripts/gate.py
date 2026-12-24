@@ -37,9 +37,9 @@ off at 120 s (the profile's slow-timeout) and its peak memory at 4 GiB
 against `--base` (default `master`), and an entry for a test that is gone
 or ignored fails as stale. The test run fails past `TOTAL` processor seconds,
 1.25 times the declared median rounded up to the minute, so growth the size of
-a new sweep fails the change that adds it, and a busy desk hardly moves it.
-Like the median, it counts the test run: the build and the listing before it
-are not held to it, so a cold build does not fail the gate. `CARGO_NEXTEST` names the nextest
+a new sweep fails the change that adds it; a busy desk moves it less than the
+clock. Like the median, it counts the test run: the build and the
+listing before it are not held to it, so a cold build does not fail the gate. `CARGO_NEXTEST` names the nextest
 binary (default `cargo-nextest`); it must be 0.9.145, CI's pin, and the
 gate stops first, naming the install command, when it is missing or another.
 
@@ -474,6 +474,8 @@ def run_rust(suites: list[str], budgets: str, expected: dict[str, set[str]]) -> 
             return [], 0.0, 0.0
     if os.path.exists(JUNIT):
         os.remove(JUNIT)
+    # Some packages alone have other features than the workspace, so another build.
+    subprocess.run(nextest("list", packages=packages), cwd=ROOT, stdout=subprocess.DEVNULL)
     start, before = time.monotonic(), children_seconds()
     code = subprocess.run(nextest("run", *common, packages=packages), cwd=ROOT, env=recorded_env()).returncode
     clock, work = time.monotonic() - start, children_seconds() - before
