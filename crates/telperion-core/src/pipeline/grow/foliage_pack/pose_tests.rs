@@ -114,6 +114,31 @@ fn a_grown_birchs_leaves_can_hang() {
     assert!(up < -0.85, "the mean leaf points {up:.2} up");
 }
 
+/// Which leaves outlast the winter is each leaf's own draw, not its pose.
+#[test]
+fn a_hanging_crown_keeps_as_many_leaves_in_winter() {
+    let mut f = Preset::SilverBirch.parameters();
+    (f.skeleton.seed, f.age) = (1, 12.);
+    f.traits.wood.leaf_years = 1.25;
+    let p = &mut f.canopy;
+    (p.outward, p.forward_lean, p.lean_rise) = (0., 0., 0.);
+    p.scatter = 0.;
+    let winter = |upward: f64| {
+        let mut f = f.clone();
+        f.canopy.upward = upward;
+        let mut session = crate::mesh::GrowthSession::begin(f).unwrap();
+        session.grow_to(12.).unwrap();
+        let mut count = |at| session.drawn(at).unwrap().foliage.instances.len() as f64;
+        count(11.5) / count(12.)
+    };
+    let (standing, hanging) = (winter(0.), winter(-4.));
+    assert!(standing > 0.15, "{standing:.3} of the leaves stay");
+    assert!(
+        (hanging / standing - 1.).abs() < 0.02,
+        "{hanging:.3} of {standing:.3}"
+    );
+}
+
 #[test]
 fn the_pose_rows_leave_every_petiole_on_its_twig() {
     let mut f = Preset::SilverBirch.parameters();

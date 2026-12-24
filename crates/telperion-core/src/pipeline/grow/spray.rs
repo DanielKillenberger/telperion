@@ -748,7 +748,7 @@ fn build_conifer_frond(
             } else {
                 roll
             };
-            (dir_0.lerp(open, spread), roll)
+            (dir_0 * (1. - spread) + open * spread, roll)
         } else {
             (dir_0, roll_up_0)
         };
@@ -769,7 +769,7 @@ fn build_conifer_frond(
             let (out, up) = (open_pitch(station) + 0.06 * j).sin_cos_fixed();
             let mut paired = law(c, s);
             paired.y += 0.30 * station * station + 0.06 * j;
-            let paired = paired.lerp(Vec3::new(c * out, up, s * out), splay);
+            let paired = paired * (1. - splay) + Vec3::new(c * out, up, s * out) * splay;
             (
                 y_pos + opp * (station * len - y_pos),
                 dir_0.lerp(paired, opp),

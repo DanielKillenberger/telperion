@@ -171,7 +171,7 @@ fn foliage(
     let form_var = m.rows[21].z;
     let seed_id = forest_leaf_seed(words, tree_id);
     let sky = forest_shadow_sky_vis(placement_id);
-    let tint = leaf_tint(m.rows[22], sky, frame[1].x) * select(1.0, 0.0, leaf_withered(words));
+    let tint = leaf_tint(m.rows[22], sky, frame[0].x) * select(1.0, 0.0, leaf_withered(words));
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
     let leaf_key = words.x ^ words.y ^ words.z;
     let chir_bit = select(0u, 1u, vary_ch(leaf_key, 5u).x < 0.5);

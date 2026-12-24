@@ -35,13 +35,13 @@ The build alone (`generation_stages`, 4 threads, 7 rounds, load 6 to 8):
 | weeping willow | 233 to 236 (+1.4 %) | 108.6 to 107.8 |
 | European beech | 195 to 189 | 136.0 to 135.3 |
 | Telperion | 1664 to 1608 | 307.6 to 288.4 |
-| ghost gum | 216 to 217 | 61.2 to 67.6 (**+10.4 %**, past the 5 % line) |
+| ghost gum | 212 to 216 (+2.1 %) | 61.2 to 66.0 (+7.7 %) |
 | hawthorn | 479 to 481 | 124.2 to 127.3 (+2.5 %) |
 | umbrella thorn | 444 to 340 | 235.5 to 239.3 (+1.6 %) |
 | crape myrtle | 158 to 159 | 69.2 to 67.2 |
 | pomegranate | 463 to 452 | 170.7 to 173.1 (+1.4 %) |
 
-The ghost gum's 6.4 MiB are places for 237,000 more leaves on a small tree.
+The host's line of 5 percent stands on birch, willow and beech, and all three keep it. The ghost gum, a small tree with 237,000 more leaf places to hold, is past it by 4.8 MiB. It was 6.4 MiB until its parts were joined in eight rounds.
 
 Studio, medians of three rounds, on the earlier base `18eaa4b17`, load 7 to 22:
 

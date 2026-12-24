@@ -56,7 +56,8 @@ crate::catalogue::rows! {
         pub outward: f64 = "outward" "-" Bounds::closed(-1.0, 1.0) => [Expand] {
             wire: 27,
             check: input(Site::Canopy, 4, "outward"),
-            applies: "`cauline` zero, or every shoot ends in fronds",
+            applies: "`cauline` zero, or every shoot ends in fronds, or needles fully splayed \
+                (`leafSplay` one)",
             note: "Rosette fronds ignore it.",
             dial: bounded("leaf_outward", "how far a leaf turns away from the trunk", [0.25, 0.5]),
         },
@@ -65,7 +66,8 @@ crate::catalogue::rows! {
         pub upward: f64 = "upward" "-" Bounds::closed(-4.0, 1.0) => [Expand] {
             wire: 28,
             check: input(Site::Canopy, 5, "upward"),
-            applies: "`cauline` zero, or every shoot ends in fronds",
+            applies: "`cauline` zero, or every shoot ends in fronds, or needles fully splayed \
+                (`leafSplay` one)",
             note: "Rosette fronds ignore it.",
             dial: bounded("leaf_upward", "how far a leaf turns toward the sky", [0.25, 0.5]),
         },
@@ -74,7 +76,8 @@ crate::catalogue::rows! {
             Bounds::closed(-1.0, 1.0) => [Expand] {
             wire: 29,
             check: input(Site::Canopy, 6, "forward lean"),
-            applies: "`cauline` zero, or every shoot ends in fronds",
+            applies: "`cauline` zero, or every shoot ends in fronds, or needles fully splayed \
+                (`leafSplay` one)",
             dial: bounded("leaf_forward_lean", "how far a leaf leans along its shoot", [0.25, 0.5]),
         },
         /// Further lean along the shoot on radials that face upward.
@@ -82,7 +85,8 @@ crate::catalogue::rows! {
             Bounds::closed(-2.0, 2.0) => [Expand] {
             wire: 30,
             check: input(Site::Canopy, 7, "lean rise"),
-            applies: "`cauline` zero, or every shoot ends in fronds",
+            applies: "`cauline` zero, or every shoot ends in fronds, or needles fully splayed \
+                (`leafSplay` one)",
             dial: bounded("leaf_lean_rise", "further lean along the shoot for leaves whose \
                 radial faces up", [0.5, 1.0]),
         },
@@ -137,8 +141,8 @@ crate::catalogue::rows! {
         pub limb_clumping: f64 = "limbClumping" "share" Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 35,
             check: input(Site::Canopy, 12, "limb clumping"),
-            applies: "every grown tree: only leaves set along bare wood read it",
-            note: "Above zero there is no leaf plan and leaves are thinned per limb system.",
+            applies: "every tree as drawn: read by a field and by leaves set along bare wood",
+            note: "Above zero there is no leaf plan, so a field is refused.",
             dial: bounded("limb_clumping", "how far the gap between neighbouring limb systems \
                 reaches into each", [0.15, 0.3]),
         },
@@ -149,7 +153,7 @@ crate::catalogue::rows! {
         pub clump_system_order: u32 = "clumpSystemOrder" "order"
             Bounds::at_least(0.0) => [Plan, Expand] {
             wire: 36,
-            applies: "every grown tree: only leaves set along bare wood read it",
+            applies: "every tree as drawn: read by a field and by leaves set along bare wood",
             note: "No upper bound is checked. The planned field assigns limb systems by it even \
                 at `limbClumping` zero.",
             blend: Blend::Count,

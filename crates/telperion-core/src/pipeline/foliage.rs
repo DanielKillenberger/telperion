@@ -557,7 +557,7 @@ pub(crate) fn range(v: f64, lo: f64, hi: f64, name: &'static str) -> Result<()> 
 #[cfg(test)]
 mod bounds_tests;
 
-/// The blade's lateral orientation is a stable signed seed even after neighbours shed.
+/// `axis_x` is `packed::leaf_turn`, a stable signed seed even after neighbours shed.
 /// Keep this law in sync with material_math.wgsl. Autumn uses mature sky and sag.
 pub fn leaf_senescence(clock: f32, sky: f32, axis_x: f32, retained: f32) -> f32 {
     if persistent(axis_x, retained) {
@@ -567,7 +567,7 @@ pub fn leaf_senescence(clock: f32, sky: f32, axis_x: f32, retained: f32) -> f32 
     ((clock - delay) / 0.46).clamp(0., 1.)
 }
 
-// Use the same normalized rotation component in Rust, WGSL and the UE material.
+// Use the same normalized rotation component (`leaf_turn`) in Rust, WGSL and the UE material.
 pub(super) fn persistent(axis_x: f32, retained: f32) -> bool {
     retained >= 1. || (0.5 + 0.5 * axis_x).clamp(0., 1.) < retained
 }

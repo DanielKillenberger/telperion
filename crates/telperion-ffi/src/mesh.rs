@@ -964,7 +964,7 @@ fn push_foliage_instances(
         let m = inst.reference.unpack(leaf);
         let is_withered = withered(leaf);
         let scale = inst.reference.scale(leaf) as f32;
-        let axis_x = if scale > 0. { m[4] / scale } else { 0. };
+        let axis_x = if scale > 0. { m[0] / scale } else { 0. };
         let ap = telperion_core::foliage::leaf_senescence(
             leaf_phase[0],
             inst.sky_visibility_at(i),

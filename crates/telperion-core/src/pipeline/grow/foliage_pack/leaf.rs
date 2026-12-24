@@ -4,8 +4,8 @@ use crate::{
     math::Vec3,
     memory::reserve,
     pipeline::foliage::{
-        axis, drawn, leaf_senescence, packed::rotation_columns, persistent, Axil, CanopyParams,
-        Instances, Reference,
+        axis, drawn, leaf_senescence, packed::leaf_turn, persistent, Axil, CanopyParams, Instances,
+        Reference,
     },
     rng::Rng,
     Result,
@@ -21,6 +21,9 @@ pub(super) fn in_parts(
 ) -> Result<Placed> {
     // The fewest leaves worth a thread of their own, and the most threads.
     const PART: (usize, usize) = (16_384, 4);
+    // The rounds the threads go. While parts are joined their leaves are held
+    // twice, so a round is a small share of the crown.
+    const ROUNDS: usize = 8;
     let cores = match cfg!(target_arch = "wasm32") {
         true => 1,
         false => std::thread::available_parallelism().map_or(1, |n| n.get()),
@@ -36,11 +39,26 @@ pub(super) fn in_parts(
     if n == 1 {
         return place(bearers);
     }
-    let part = |i: usize| bearers.len() * i / n..bearers.len() * (i + 1) / n;
-    let place = &place;
+    let share = |i: usize| bearers.start + bearers.len() * i / (n * ROUNDS);
+    let part = |i: usize| share(i)..share(i + 1);
+    let mut all = round(n, part, &place)?;
+    for r in 1..ROUNDS {
+        let next = round(n, |i| part(r * n + i), &place)?;
+        all = all.join(vec![next])?;
+    }
+    Ok(all)
+}
+
+/// `n` parts placed side by side, in their order.
+fn round(
+    n: usize,
+    part: impl Fn(usize) -> Range<usize>,
+    place: &(impl Fn(Range<usize>) -> Result<Placed> + Sync),
+) -> Result<Placed> {
     std::thread::scope(|scope| {
         let start = |i: usize| {
-            let run = move || place(part(i));
+            let bearers = part(i);
+            let run = move || place(bearers);
             std::thread::Builder::new().spawn_scoped(scope, run)
         };
         let started: Vec<_> = (1..n).map(start).collect();
@@ -199,7 +217,7 @@ impl Placed {
         ];
         let sky = sky.map(quantize_sky_visibility);
         if let (Some(c), false) = (&self.cohort, shed) {
-            let turn = rotation_columns(self.instances.reference.pack(&m)[0])[1].x as f32;
+            let turn = leaf_turn(self.instances.reference.pack(&m)[0]);
             let (light, retained) = (sky.map_or(1., |s| f32::from(s) / 255.), c.retained as f32);
             let mut drop = leaf_senescence(c.senescence, light, turn, retained) >= 1.;
             if c.mixed && !persistent(turn, retained) {

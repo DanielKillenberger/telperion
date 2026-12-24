@@ -295,7 +295,7 @@ How far a leaf turns away from the trunk. Raising it points the leaves outward, 
 - real, -, [-1, 1], default 0.6
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 4, as invalid input `outward`
-- dormant: `cauline` zero, or every shoot ends in fronds
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed (`leafSplay` one)
 - note: Rosette fronds ignore it.
 - blend: linear; tuning: `leaf_outward` (how far a leaf turns away from the trunk), window its bounds (validated bound), steps 0.25 and 0.5
 
@@ -306,7 +306,7 @@ How far a leaf turns toward the sky, against a radial of length 1. Raising it ti
 - real, -, [-4, 1], default 0.35
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 5, as invalid input `upward`
-- dormant: `cauline` zero, or every shoot ends in fronds
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed (`leafSplay` one)
 - note: Rosette fronds ignore it.
 - blend: linear; tuning: `leaf_upward` (how far a leaf turns toward the sky), window its bounds (validated bound), steps 0.25 and 0.5
 
@@ -317,7 +317,7 @@ Lean along the shoot, as a fraction of the radial off the wood.
 - real, share of the radial, [-1, 1], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 6, as invalid input `forward lean`
-- dormant: `cauline` zero, or every shoot ends in fronds
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed (`leafSplay` one)
 - blend: linear; tuning: `leaf_forward_lean` (how far a leaf leans along its shoot), window its bounds (validated bound), steps 0.25 and 0.5
 
 ### `/canopy/leanRise`
@@ -327,7 +327,7 @@ Further lean along the shoot on radials that face upward.
 - real, share of the radial, [-2, 2], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 7, as invalid input `lean rise`
-- dormant: `cauline` zero, or every shoot ends in fronds
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed (`leafSplay` one)
 - blend: linear; tuning: `leaf_lean_rise` (further lean along the shoot for leaves whose radial faces up), window its bounds (validated bound), steps 0.5 and 1
 
 ### `/canopy/surfaceContact`
@@ -378,8 +378,8 @@ How far into each limb system the gap between it and its neighbours reaches, as 
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 12, as invalid input `limb clumping`
-- dormant: every grown tree: only leaves set along bare wood read it
-- note: Above zero there is no leaf plan and leaves are thinned per limb system.
+- dormant: every tree as drawn: read by a field and by leaves set along bare wood
+- note: Above zero there is no leaf plan, so a field is refused.
 - blend: linear; tuning: `limb_clumping` (how far the gap between neighbouring limb systems reaches into each), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/canopy/clumpSystemOrder`
@@ -389,7 +389,7 @@ How deep a lateral may be and still start a limb system of its own. Raising it p
 - count (u32), order, [0, ∞], default 2
 - read by plan, expand; removed growth path: as the direct build
 - checked: by a named check or not at all (see note)
-- dormant: every grown tree: only leaves set along bare wood read it
+- dormant: every tree as drawn: read by a field and by leaves set along bare wood
 - note: No upper bound is checked. The planned field assigns limb systems by it even at `limbClumping` zero.
 - blend: rounded to the nearest; tuning: `clump_system_order` (how deep a lateral may be and still start a limb system of its own), window [1, 5] (capped: capped both ways: the generator validates no closed range here (an unchecked whole number); the row stays at the preset span until the generator authors one), steps 1 and 2, presets span [1, 5]
 

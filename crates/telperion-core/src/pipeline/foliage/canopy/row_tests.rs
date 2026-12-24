@@ -17,7 +17,10 @@ fn trees() -> Vec<(&'static str, Family)> {
     let mut compound = grown("silver-birch", 10.).1;
     compound.canopy.leaflet_count = 7.;
     compound.canopy.rachis_length = 0.12;
+    let mut splayed = grown("norway-spruce", 10.).1;
+    splayed.canopy.leaf_splay = 1.;
     vec![
+        ("splayed", splayed),
         grown("silver-birch", 10.),
         grown("yoshino-cherry", 10.),
         grown("norway-spruce", 10.),
@@ -65,12 +68,16 @@ fn holds(clause: &str, f: &Family, built: &Built) -> bool {
     let spines = grouped && p.acanthophylls > 0. && p.acanthophyll_length > 0.;
     match clause {
         "only a placement with no twig table reads it, which no production caller passes"
-        | "every grown tree: only leaves set along bare wood read it" => true,
+        | "every grown tree: only leaves set along bare wood read it"
+        | "every tree as drawn: read by a field and by leaves set along bare wood" => true,
         "every shoot ends in fronds" => {
             let crown = built.skeleton.tree.carried.as_ref();
             p.rosette_fronds > 0. && crown.is_none_or(|c| c.bearers.is_empty())
         }
         "broad leaves" => !needles(e),
+        "needles fully splayed (`leafSplay` one)" => {
+            needles(e) && p.leaf_splay >= 1. && e.scale_appress <= 0. && p.spray_flatten <= 0.
+        }
         "round needles (`sectionRoundness` one) and no fronds" => {
             needles(e) && e.section_roundness >= 1. && p.rosette_fronds <= 0.
         }

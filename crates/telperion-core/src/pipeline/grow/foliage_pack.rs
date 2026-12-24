@@ -552,8 +552,9 @@ pub fn place_carried_sprays(
             elem_y_max = p.y;
         }
     }
+    let blade = elem_y_max;
     for seat in shoot.seats() {
-        elem_y_max = elem_y_max.max(seat.along * axis_length + seat.size * elem_y_max);
+        elem_y_max = elem_y_max.max(seat.along * axis_length + seat.size * blade);
     }
     // Terminal tips can overhang the end of a short internode. Reserve
     // space up to its nominal length, always fitting every actual base.

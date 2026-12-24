@@ -260,7 +260,7 @@ fn vertex(
     let cos_y = tree.sin_cos_mat_h.y;
     let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
 
-    let tint = leaf_tint(mat.phenology, own_sky_vis, rot[1].x) * (1.0 - own_withered);
+    let tint = leaf_tint(mat.phenology, own_sky_vis, rot[0].x) * (1.0 - own_withered);
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
     let coord = sheet_coord(mesh_uv, sheet, mat.bark_height.z);
     let seed_shape = blade_seed(sheet, pivot, ch0, 0u);
