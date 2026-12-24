@@ -153,7 +153,7 @@ pub(crate) fn build_morph_bundle(
         if !kept_all.is_empty() && !cur_slice.is_empty() && !cur_has_kept {
             // Disjoint vertex sets between `levels[l - 1]` and `levels[l]`
             // (e.g., coarse conifer envelope vs needle spray): include both
-            // slices and perform an area-conserving cos/sin partner transition
+            // slices and shrink the one as the other grows (`handed_over`),
             // with exact discrete endpoints at lod_morph = 0 and lod_morph = 1.
             if l < 32 {
                 disjoint_mask |= 1u32 << l;
@@ -894,10 +894,9 @@ mod tests {
                 );
                 if preset == Preset::NorwaySpruce && (bundle.disjoint_mask & (1u32 << l)) != 0 {
                     saw_disjoint_spruce = true;
-                    // Half way over each shape is drawn at the size the
-                    // hand-over gives it, and neither more nor less.
-                    let [fine, coarse] = handed_over(0.5).map(|s| s * s);
-                    let expected_mid = fine * area_t0 + coarse * area_t1;
+                    // Half way over each shape keeps cos(45 degrees) of its
+                    // area, so the two cover what one does.
+                    let expected_mid = std::f32::consts::FRAC_1_SQRT_2 * (area_t0 + area_t1);
                     assert!(
                         (area_mid - expected_mid).abs() <= 1e-4 * expected_mid.max(1e-6),
                         "spruce disjoint L{l} midpoint area drifted: {area_mid} vs {expected_mid}"

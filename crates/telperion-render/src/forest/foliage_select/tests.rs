@@ -2083,10 +2083,11 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
         // What it covers of the shoot drawn in full from here, over all sides:
         // the shoots of a crown stand every way, so no one side is what a
         // crown hides.
-        let over_sides = |lvl, morph| (0..SIDES).map(|i| seen(lvl, morph, i).0).sum::<f64>();
-        let cover = over_sides(bucket_lvl, morph) / over_sides(devs.len() - 1, 0.0);
-        let from = |i| seen(bucket_lvl, morph, i).0 / seen(devs.len() - 1, 0.0, i).0;
-        let least = (0..SIDES).map(from).fold(f64::INFINITY, f64::min);
+        let sides = |lvl, morph| std::array::from_fn::<_, SIDES, _>(|i| seen(lvl, morph, i).0);
+        let (drawn, full) = (sides(bucket_lvl, morph), sides(devs.len() - 1, 0.0));
+        let cover = drawn.iter().sum::<f64>() / full.iter().sum::<f64>();
+        let from = drawn.iter().zip(&full).map(|(drawn, full)| drawn / full);
+        let least = from.fold(f64::INFINITY, f64::min);
         let green_share = if exp_green + exp_wood > 0.0 {
             exp_green / (exp_green + exp_wood)
         } else {
