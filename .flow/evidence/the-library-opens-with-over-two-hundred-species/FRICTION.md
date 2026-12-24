@@ -54,3 +54,4 @@ output file, not on the error line. About 3 minutes. `species_measure` printing 
 ## 2026-12-24, the photograph search was refused
 
 Wikimedia Commons answered every search with "too busy". About 3 minutes; reading the species' category instead worked at once.
+- **2026-12-24, try pictures.** Several rows have a limit that only shows when the tree is refused (`senescenceDuration` 0.2, `florets` 64, `leafBases` 256, `paStepBranch` above 0). The picture tool then stopped and left the previous picture in place, so an old picture was looked at once as if it were new. Cost: five drawing runs. Would remove it: the limits printed beside the row names, and the sheet tool deleting its old output first.

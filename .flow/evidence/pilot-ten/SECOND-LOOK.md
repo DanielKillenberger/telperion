@@ -13,6 +13,7 @@ Drawn on PR #356's branch. "Today" and "last round" are the stills sent earlier;
 | 196 Rubber | leaves hang along every branch, outer twigs sink | real crown is closed, ours shows sky between the limbs; trunk smooth, not flaky |
 | 90 Frangipani (second try) | many thin stems from a low fork (12 to 22 at 4.4 m height, were 11 to 16; thickest 13 to 15 cm, were 16 to 18); crown is a dome that comes down at the sides to about 1.7 m; the dark foot, the leaf tufts and the lie of the leaves are kept | the real crown comes down to about 1.2 m and is denser; a small tuft, sometimes with a flower, sits at the foot of some trees; some flowers sit low on bare stems; pale lichen patches weaker. It grows faster now: 4.4 m at 31 years, was 38; at 38 years about 5 m |
 | 9 Witch hazel (second try) | drawn on the photograph's day, 23 April: fresh small leaves up to the tips, stems grey-brown, 23 to 28 stems (library 40), limbs rise like a fan | at 18 years 34 m² of leaf, the library had 19 and the last round 23, so against "too many leaves" only the order is better, not the amount; a middle stem is still visible as the tallest; the foot is a narrow basket of stems; in December too many fine twigs |
+| 174 Chinese windmill palm (first time on the page) | closed fans, crown about as wide as in the photograph, old leaves arch down over a skirt of dead ones, dark trunk with leaf stubs | the real trunk is wrapped in a mat of brown fibre, ours shows stubs only; the leaves are paler and greyer than the glossy real ones, and lie in tiers; no half-yellow old leaves; leaf stalks nearly black; seeds look almost alike |
 
 Acacia: 12 settings tried. The last one (more forking, `sympodialAbort` 0.9) was no better at 150 years: 5 of 11 again. Forks that are
 equal at 60 years become unequal later, which fits the finding on the fork sister in FORKS.md.
@@ -72,3 +73,15 @@ that work is done, and none is shown to the owner yet.
 A shoot flowers here when it gets 30 % of the light of the best lit shoots (`grow/bloom_light.rs`, constants `NONE` 0.1 and `FULL` 0.3, taken
 from apple). A crape myrtle flowers on the strong shoots of this summer, nearly all at the outside and top. No row says that, so a
 low shoot in a gap flowers as often as one at the top. `florets` stops at 64; a real cluster has more.
+
+## Fan palm: why this one, and its sizes
+
+Of the five fan palms the Chinese windmill palm (174) was chosen because it has a free-standing photograph with a size that can be worked out.
+Photograph: "16th and 101 palm", A'eron Blackman, Wikimedia Commons, CC BY 3.0, Oregon, 30 January 2015. Height about 4.5 m and trunk
+about 27 cm come from the lens (31 mm equivalent) and the horizon at an assumed eye height, so they are rough. Age unknown. Ours is 17 years old in the pair, because it is
+4.3 to 4.4 m tall then.
+The host's values for the joined blades are kept (`leafletJoin` 0.25, `element/width` 0.0405, `scatter` 14, `tipSharpness` 1.3). Added: the
+library's leaf was too large, a segment 92 cm long; published are 30 to 80 cm by 2.5 to 4 cm (VicFlora). Now 66 by 4 cm. 40 living
+leaves are asked for, the upper end of the published 25 to 40 for the other fan palms; for this species no count was found.
+Trunk 25 cm; published 10 to 30.
+Not reachable by values: a mat of fibre around the trunk, and old leaves that turn yellow one after another before they die.
