@@ -34,3 +34,38 @@ At 60 years twelve seeds were drawn (`71-60.jpg`, upper row): 11.5 to 14.7 m, no
 
 Medians of three trees, columns as in `FULLNESS.md`; the trunk here is the grower's, the captions carry the drawn one at 1.3 m. G10 counts no strong limb by the measure of a third of the trunk, yet shows more separate limbs than any other:
 the count did not decide, the pictures did.
+
+## Lime (111)
+
+**Chosen: L12.** No seed of six at 70 years reads as a conifer any more (`111-70.jpg`, lowest row; the rows above are L10 and L11). The crown is closed and lobed, the straight side twigs that stuck out are gone, and the
+limbs rise from the trunk, arch over and carry their outer part level or falling. At 70 years 15.6 to 20.0 m tall and 19 to 23 m wide, trunk 152 to 166 cm.
+
+What did it. The limbs were flat, straight and in tiers because their set height above the horizon ran from +1.4 to -1.2 with their age, and the pull to it was at its strongest. Now a limb starts steep
+(`lateralAngleTarget` 1.2), its set height falls with the distance from the trunk (`boughUpturn` -1.5 over `upturnHalfM` 2.2), and it forks (`paAgingRate` 0.004, `sympodialOrderDecay` 0.4). `shootOrthotropy` 0.33 closes the
+crown: at 0 the tiers stay, however steep the limbs are set (L1 to L5).
+
+| still misses | |
+|---|---|
+| droop | the ends arch but do not hang like curtains; the lobes at the outline still point a little upward. L11 hangs more, and its tiers come back |
+| height | 15.8 to 20.2 m at 72 years for the photograph's 22; last round had 19.5 to 23.1 |
+| trunk | 64 to 70 cm at 38 years, the photograph 47 cm at about 12.5 m; thicker than last round at 72 years |
+| seed 2 | low and broad: 9.5 m at 38 years where the others have 14 to 15 |
+| leaves | 508,000 drawn, index 17, far more than a real crown can have by the ordinary range I know (about 5 to 8, no source looked up); so was last round's (15) |
+
+| try | what changed | forks | outer | thin off trunk + limbs | height m | width m | trunk cm | seen |
+|---|---|---|---|---|---|---|---|---|
+| L0 | last round | 7 | .60 | 81 + 194 | 22.9 | 25.4 | 132 | conifer, spikes |
+| L1 | aging .004, order decay .4, abort .35, orthotropy 0 | 7 | .70 | 48 + 134 | 20.2 | 23.1 | 151 | tiers like a cedar |
+| L2 | L1, angle .95, pull .6 | 6 | .68 | 57 + 123 | 19.9 | 20.1 | 143 | the same, gaps |
+| L3 | L2, `wanderHi` 1.5, shorter twigs | 4 | .69 | 49 + 73 | 19.7 | 20.1 | 137 | thin, tiers |
+| L4 | angle 1.2, `lateralPitchHi` .1, `paStepBranch` .2 | 6 | .74 | 49 + 112 | 18.0 | 22.3 | 147 | tiers |
+| L5 | L4, `lateralPitchHi` -.4 | 6 | .75 | 48 + 109 | 17.9 | 21.7 | 147 | as L4 |
+| L6 | L4, `apicalControl` .3, abort .5, orthotropy .2 | 9 | .81 | 49 + 96 | 15.1 | 18.6 | 115 | **the first broadleaf**; seed 2 only 9.7 m |
+| L7 | `apicalControl` .45, abort .25, orthotropy .3, `shootMaxM` .55 | 8 | .75 | 60 + 95 | 18.4 | 20.7 | 136 | round, lobes point up |
+| L8 | L7, `lateralPitchHi` -.9 | 8 | .76 | 61 + 95 | 18.6 | 21.1 | 138 | as L7 |
+| L9 | L7, `apicalControl` .3, decay .7, orthotropy .4 | 9 | .77 | 49 + 131 | 17.1 | 18.5 | 126 | steep, seed 2 12.3 m |
+| L10 | L7, `boughUpturn` -1.5 over 3 m, pull 1.2 | 6 | .74 | 52 + 96 | 19.5 | 22.8 | 143 | limbs arch |
+| L11 | L10 over 1.5 m, pull 1.6 to 2, step .25, orthotropy .25 | 8 | .62 | 51 + 118 | 21.8 | 25.0 | 144 | hangs most, tiers |
+| **L12** | L10 over 2.2 m, pull 1.3 to 2, orthotropy .33, `shootMaxM` .6 | 8 | .74 | 48 + 89 | 19.9 | 23.4 | 141 | **chosen** |
+
+Medians of three trees at 72 years; trunk as the grower has it.

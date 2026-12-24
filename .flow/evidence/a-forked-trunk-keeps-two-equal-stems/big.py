@@ -31,7 +31,7 @@ def draw(a):
     return a,q+'.png'
 J=sorted({(r[2],r[3],o) for r in G['rows'] for o in r[4]})
 with ThreadPoolExecutor(1) as p: P=dict(p.map(draw,J))
-T=[];C=[];n=max(1+len(r[4])+len(r[5]) for r in G['rows'])
+T=[];C=[];n=max((r[0] is not None)+len(r[4])+len(r[5]) for r in G['rows'])
 for ph,cap,view,age,offs,lasts in G['rows']:
     own=f'Owner: "{G["owner"]}". ' if ph else ''
     r=[f'/tmp/sp3/large/ph/{ph}.jpg',own+cap] if ph else ['','no photograph of known size at this stage']; c=[dict(img=r[0],lines=textwrap.wrap(cap,52))] if ph else []
