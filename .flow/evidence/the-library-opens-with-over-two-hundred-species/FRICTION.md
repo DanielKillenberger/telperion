@@ -50,3 +50,7 @@
 
 Measuring the first tree on PR #356's branch failed for all species with "fail/unassessed": the reason (`/canopy/divergence is retired`) is only in the
 output file, not on the error line. About 3 minutes. `species_measure` printing the reason of a failed case would have removed it.
+
+## 2026-12-24, the photograph search was refused
+
+Wikimedia Commons answered every search with "too busy". About 3 minutes; reading the species' category instead worked at once.
