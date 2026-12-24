@@ -47,7 +47,8 @@ fn cpu_leaf_emerge_scale_n(kept: f32, rank: f32, total_count: f32) -> f32 {
     w / eff_kept.sqrt()
 }
 
-/// Exact CPU mirror of WGSL `leaf_emerge_ratio_scale` in `shaders/leaf.wgsl`.
+/// Exact CPU mirror of WGSL `leaf_emerge_ratio_scale` in `shaders/leaf.wgsl`,
+/// for a crown whose leaves do not overlap.
 fn cpu_leaf_emerge_ratio_scale(prefix_keep: f32, raw_kept: f32, rank: f32, coeff: f32) -> f32 {
     let pk = prefix_keep.clamp(1e-4, 1.0);
     let raw_ratio = (raw_kept / pk).clamp(0.0, 1.0);
@@ -510,7 +511,7 @@ fn geomorph_band_renders_cleanly_across_element_bucket_level_handoff() {
     let mut saw_coarse_only = false;
     let mut saw_fine_levels = false;
     for step in 0..12 {
-        let z = 30.0 - (step as f64) * 2.0; // 30m -> 8m across L0/L1 ElementBucket geomorph band
+        let z = 44.0 - (step as f64) * 3.0; // 44m -> 11m across L0/L1 ElementBucket geomorph band
         let cam = Camera {
             position: Vec3::new(0.0, 4.5, z),
             target: Vec3::new(0.0, 4.5, 0.0),
@@ -1149,6 +1150,7 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
             leaves: vec![reference.pack(&m)],
             thinned: 0,
             source_prefix: 1.0,
+            overlap: 0.0,
             sky_visibility: Vec::new(),
         },
     };
@@ -1291,6 +1293,7 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
         leaves: vec![tight_ref.pack(&m)],
         thinned: 0,
         source_prefix: 1.0,
+        overlap: 0.0,
         sky_visibility: Vec::new(),
     };
     let mut forest3 = ForestRenderer::new(gpu3, STILL_FORMAT);
@@ -1372,6 +1375,7 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
         leaves: vec![tight_ref.pack(&m_scaled)],
         thinned: 0,
         source_prefix: 1.0,
+        overlap: 0.0,
         sky_visibility: Vec::new(),
     };
     let mut forest4 = ForestRenderer::new(gpu4, STILL_FORMAT);
@@ -1448,6 +1452,7 @@ fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
             leaves: vec![make_leaf(&base_ref, 10.0); 4],
             thinned: 0,
             source_prefix: 1.0,
+            overlap: 0.0,
             sky_visibility: Vec::new(),
         },
     };
@@ -1464,6 +1469,7 @@ fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
             leaves: detail_leaves,
             thinned: 0,
             source_prefix: 1.0,
+            overlap: 0.0,
             sky_visibility: Vec::new(),
         },
     };
@@ -1549,6 +1555,7 @@ fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
             leaves: vec![reference.pack(&m); 4],
             thinned: 0,
             source_prefix: 1.0,
+            overlap: 0.0,
             sky_visibility: Vec::new(),
         },
     };
@@ -1637,6 +1644,7 @@ fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
             leaves: vec![tight.pack(&m)],
             thinned: 0,
             source_prefix: 1.0,
+            overlap: 0.0,
             sky_visibility: Vec::new(),
         },
     };

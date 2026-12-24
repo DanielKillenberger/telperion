@@ -6,7 +6,7 @@
 struct ForestTreeGpu {
     pos_yaw: vec4<f32>,
     sin_cos_mat_h: vec4<f32>,
-    box_min_radius: vec4<f32>,
+    box_min_overlap: vec4<f32>,
     box_ext_prefix: vec4<f32>,
     crown_min_valid: vec4<f32>,
     crown_max_phase: vec4<f32>,
@@ -199,7 +199,7 @@ fn vertex(
         chir_bit = select(0u, 1u, vary_ch(leaf_key, 5u).x < 0.5);
     }
 
-    let box_min = select(tree.base_min_scale.xyz, tree.box_min_radius.xyz, detail);
+    let box_min = select(tree.base_min_scale.xyz, tree.box_min_overlap.xyz, detail);
     let box_ext = select(tree.base_ext_scale.xyz, tree.box_ext_prefix.xyz, detail);
     let own_seat = leaf_position(words, box_min, box_ext);
     let own_quat = leaf_quat(words.x);
@@ -419,10 +419,10 @@ fn leaf_material(in: Varying) -> ForestMaterialGpu {
 
 /// The same coverage as the lit stage, and no colour.
 @fragment
-fn depth_only(in: Varying) -> @location(0) vec4f {
+fn depth_only(in: Varying) -> LeafPixel {
     let alpha = leaf_cut(in, leaf_material(in)).alpha;
-    if (single_sample && alpha < 0.5) { discard; }
-    return vec4f(0.0, 0.0, 0.0, alpha);
+    if (single_sample && !leaf_takes(alpha, leaf_of(in))) { discard; }
+    return leaf_pixel(in, vec4f(0.0, 0.0, 0.0, alpha));
 }
 
 fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
@@ -450,11 +450,11 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let alpha = cut.alpha;
     let width = max(pixel.x, pixel.y);
     let margin = leaf_margin_seen(leaf_margin(cut.field, mat.margin.w), mat.leaf_colour_detail.y, width);
-    if (single_sample && alpha < 0.5) { discard; }
+    if (single_sample && !leaf_takes(alpha, leaf_of(in))) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
-    // Under 4x MSAA alpha-to-coverage, alpha <= 0 covers 0 samples: skip
+    // Under 4x MSAA, a leaf that takes none of the pixel's samples: skip
     // screen-space occlusion, 14-tap PCSS shadows, IBL, and PBR shading.
-    if (!single_sample && alpha <= 0.0) { return vec4<f32>(0.0); }
+    if (!single_sample && leaf_samples(alpha, leaf_of(in)) == 0u) { return vec4<f32>(0.0); }
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(geometric),alpha);
     }
@@ -581,14 +581,22 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), alpha);
 }
 
-@fragment
-fn fragment(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    return shade_forest_foliage(in, front);
+fn leaf_of(in: Varying) -> u32 {
+    return bitcast<u32>(in.edge_meta.x) ^ (bitcast<u32>(in.edge_meta.y) >> 3u);
+}
+
+fn leaf_pixel(in: Varying, colour: vec4f) -> LeafPixel {
+    return LeafPixel(colour, select(leaf_samples(colour.a, leaf_of(in)), 1u, single_sample));
 }
 
 @fragment
-fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    let out = shade_forest_foliage(in, front);
+fn fragment(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
+    return leaf_pixel(in, shade_forest_foliage(in, front));
+}
+
+@fragment
+fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
+    let out = leaf_pixel(in, shade_forest_foliage(in, front));
     if (mid_fade_discard(in.clip, in.fade_warmth.x)) {
         discard;
     }

@@ -99,6 +99,31 @@ fn a_step_stands_as_near_as_it_says() {
     }
 }
 
+/// Every level of every shipped tree's leaf hides what the finest does, is no
+/// longer than it, and is as far off as it says.
+#[test]
+fn a_leaf_hides_as_much_sky_at_every_level() {
+    let length = |e: &Element, triangles: &[u32]| {
+        let up = triangles.iter().map(|i| e.positions[*i as usize].y);
+        up.fold(0., f64::max)
+    };
+    for (_, id, ..) in CATALOGUE {
+        let mut f = Preset::from_id(id).unwrap().parameters();
+        f.age = f.age.min(8.);
+        let e = complete(own_element(&f));
+        e.validate().unwrap();
+        let sky = Sky::over(&e.positions, &e.indices);
+        let finest = sky.hidden(&e.positions, &e.indices);
+        for l in &e.levels {
+            let hidden = sky.hidden(&e.positions, drawn(&e, l)) / finest;
+            println!("{id} {:.5}: {hidden:.3}", l.deviation);
+            assert!((0.95..1.05).contains(&hidden), "{id}: {hidden} at {l:?}");
+            let longer = length(&e, drawn(&e, l)) - length(&e, &e.indices);
+            assert!(longer <= l.deviation, "{id}: {longer} at {l:?}");
+        }
+    }
+}
+
 /// Every level of every shipped tree's flower hides what the finest does.
 #[test]
 fn a_flower_hides_as_much_sky_at_every_level() {

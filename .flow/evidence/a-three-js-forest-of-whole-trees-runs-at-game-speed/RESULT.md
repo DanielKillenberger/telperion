@@ -130,3 +130,59 @@ A walk from 160 m to 6 m past each tree of 15 years (the oak 25), each change ma
 The changes closer up are the levels of #339 in this package's flat shading, which the second pull request takes up with the round needles.
 
 So the limit is 6 pixels for all trees (host, 24 Dec 2026).
+
+# The forest object
+
+The second pull request. Everything above describes the steps as the first one left them. The forest needed them cheaper, so the rule changed: steps lie a factor of √2 apart and not 2, a group deep in the crown may be up to twice as wide, a piece for many shoots has fewer blades, far twigs are flat strips, and a piece carries the shade its leaves throw on each other.
+
+## About 4,000 trees at 2560 x 1440, with shadows
+
+24 Dec 2026, RTX 3080, three readings of each view on a desk with other work running (load 18 to 24). Milliseconds a picture, lowest to highest reading. "Spruces" is 4,000 Norway spruces of 40, 25 and 9 years; "mixed" is the example page's 4,000 spruces and pines with 450 seedlings.
+
+| Trees, view | WebGL, median | 99 % under | WebGPU, median | 99 % under | Choosing detail | Draws, triangles |
+|---|---|---|---|---|---|---|
+| Spruces, high camera | 13.2–13.7 | 14.8–21.4 | 14.0–14.7 | 18.3–21.2 | 1.6–2.4 | 43, 23.6 M |
+| Spruces, from the ground | 20.4–20.6 | 22.6–25.3 | 21.2–23.5 | 27.8–55.3 | 1.4–1.9 | 430, 59.9 M |
+| Mixed, high camera | 12.0–12.5 | 14.7–17.8 | 11.3–11.8 | 22.3–24.4 | 1.7–1.8 | 75, 17.2 M |
+| Mixed, from the ground | 14.7–15.1 | 16.1–17.7 | 18.6–20.0 | 26.4–29.4 | 1.7–2.1 | 384, 36.5 M |
+
+From the high camera the median picture is inside the 16.7 ms of 60 a second with both renderers. The slowest one in a hundred is not always; on a quieter desk that morning the spruces in WebGL read 13.4 ms and 14.4 ms. From the ground the spruces miss it. The pictures ([forest.jpg](forest.jpg), WebGPU, spruces above and mixed below) show whole crowns and tops. Trees beyond the 70 m the example's shadow map reaches are paler, since nothing shades them.
+
+Growing a 40-year spruce took 4.4 to 7.0 s, 3.3 to 4.8 s of it its steps; a 25-year one 1.0 to 1.4 s, a 9-year one 0.2 s. Preparing the forest took 0.1 to 1.6 s.
+
+## The steps under the new rule
+
+40-year trees on the RTX 3080, 6 pixels a group, read as above. The spruce's two finest steps, 0.28 and 0.2 m, were not reached before the run's time limit.
+
+| Tree | Step, from | Triangles, crown + wood | Cover, mean and least side | Top off | Outline off | Light, with / against the sun |
+|---|---|---|---|---|---|---|
+| Norway spruce | 1.60 m, 400 m | 1,150 + 2,102 | 100.4 / 98.9 % | 1 px | 1.1 of 57 px | 92.4 / **89.0** % |
+|  | 1.13 m, 283 m | 2,422 + 1,356 | 100.0 / 98.3 % | 1 px | 1.3 of 80 px | 93.2 / **85.9** % |
+|  | 0.80 m, 200 m | 4,686 + 2,702 | 99.7 / 98.8 % | 1 px | 1.5 of 114 px | **88.3** / **85.8** % |
+|  | 0.57 m, 141 m | 8,644 + 5,072 | 99.6 / 99.0 % | 1 px | 1.6 of 161 px | **89.6** / **89.9** % |
+|  | 0.40 m, 100 m | 16,194 + 9,912 | 99.6 / 99.1 % | 0 px | 1.8 of 230 px | 92.5 / 91.4 % |
+| Oregon white oak | 1.13 m, 283 m | 1,572 + 1,068 | 104.3 / 104.0 % | 1 px | 0.8 of 49 px | **111.8** / **112.1** % |
+|  | 0.80 m, 200 m | 2,900 + 2,232 | 104.3 / 104.3 % | 0 px | 1.0 of 69 px | 107.9 / 110.0 % |
+|  | 0.57 m, 141 m | 5,360 + 1,438 | 104.0 / 103.9 % | 1 px | 1.0 of 98 px | 109.2 / 108.3 % |
+|  | 0.40 m, 100 m | 8,868 + 2,816 | 102.6 / 102.6 % | 1 px | 1.1 of 138 px | 108.1 / 108.2 % |
+|  | 0.28 m, 71 m | 14,312 + 5,274 | 103.5 / 103.4 % | 1 px | 1.5 of 197 px | 106.1 / 106.1 % |
+|  | 0.20 m, 50 m | 21,832 + 9,266 | 103.7 / 103.5 % | 1 px | 1.9 of 279 px | 106.6 / 108.3 % |
+| Scots pine | 0.80 m, 200 m | 516 + 1,196 | 100.1 / 99.9 % | 1 px | 0.9 of 64 px | 102.1 / 94.9 % |
+|  | 0.57 m, 141 m | 888 + 1,810 | 98.8 / 98.5 % | 0 px | 0.7 of 90 px | 103.3 / 90.8 % |
+|  | 0.40 m, 100 m | 1,530 + 2,898 | 98.9 / 98.7 % | 0 px | 0.9 of 129 px | 99.7 / **89.5** % |
+|  | 0.28 m, 71 m | 2,724 + 1,830 | 100.0 / 100.0 % | 0 px | 1.2 of 182 px | 100.7 / **84.4** % |
+|  | 0.20 m, 50 m | 4,612 + 3,156 | 100.7 / 100.5 % | 1 px | 1.7 of 258 px | 100.0 / **86.2** % |
+| Silver birch | 1.60 m, 400 m | 2,120 + 1,110 | 101.9 / 100.8 % | 2 px | 1.1 of 58 px | 95.6 / 98.4 % |
+|  | 1.13 m, 283 m | 4,692 + 2,410 | 103.1 / 102.8 % | 1 px | 1.4 of 81 px | 99.2 / 98.9 % |
+|  | 0.80 m, 200 m | 10,152 + 1,560 | 101.7 / 101.7 % | 0 px | 1.5 of 114 px | 96.8 / 98.5 % |
+|  | 0.57 m, 141 m | 22,272 + 2,966 | 101.2 / 101.0 % | 1 px | 1.7 of 162 px | 99.1 / 98.5 % |
+|  | 0.40 m, 100 m | 49,064 + 5,648 | 100.1 / 100.1 % | 1 px | 1.8 of 229 px | 101.3 / 98.4 % |
+|  | 0.28 m, 71 m | 99,312 + 10,150 | 100.2 / 100.0 % | 1 px | 2.2 of 327 px | 102.7 / 100.0 % |
+|  | 0.20 m, 50 m | 181,120 + 17,568 | 100.6 / 100.5 % | 1 px | 2.3 of 465 px | 101.6 / 97.8 % |
+| Yoshino cherry | 0.80 m, 200 m | 4,552 + 1,220 | 99.2 / 98.8 % | 0 px | 1.0 of 52 px | 101.6 / 97.9 % |
+|  | 0.57 m, 141 m | 9,322 + 2,486 | 99.1 / 98.9 % | 1 px | 1.4 of 73 px | 104.9 / 102.0 % |
+|  | 0.40 m, 100 m | 18,052 + 4,980 | 99.8 / 99.8 % | 0 px | 1.3 of 104 px | 98.9 / 97.2 % |
+|  | 0.28 m, 71 m | 33,006 + 9,540 | 99.7 / 99.7 % | 1 px | 1.7 of 148 px | 101.7 / 99.4 % |
+|  | 0.20 m, 50 m | 59,512 + 16,464 | 99.9 / 99.8 % | 1 px | 1.8 of 211 px | 100.3 / 98.2 % |
+
+Every step read holds height and cover, and the outline is within 2 pixels or 2.5 %. Light is the open part. The oak, the birch and the spruce no longer stand too bright, but for the oak's coarsest step at 112 %. The shade inside a group now takes too much from conifers: the spruce is up to 12 % too dark with the sun and 14 % against it, the pine up to 16 % against it. The reference may itself be wrong, as said under the first table, so these are to be read again once the needles' light is repaired.

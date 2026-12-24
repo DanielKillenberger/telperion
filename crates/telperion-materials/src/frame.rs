@@ -90,6 +90,16 @@ fn blades([upper, under]: [f64; 2]) -> impl FnMut() -> f32 {
     }
 }
 
+/// How each vertex's blade shows, for a renderer that draws the levels of a
+/// mesh without its frames: 1 its upper side alone, 2 its underside alone, 3
+/// both, where a coarser level alone draws it, and 0 on every other vertex.
+pub fn flat(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> Vec<u8> {
+    let kind = |w: f32| [BLADE, UNDER, -BLADE].iter().position(|&b| b == w);
+    let frames = frames(points, uv, triangles, levels);
+    let kinds = frames.iter().map(|f| kind(f[3]));
+    kinds.map(|k| k.map_or(0, |k| k as u8 + 1)).collect()
+}
+
 /// XYZ is the base-to-tip axis in metres. W is signed distance from
 /// that axis across an open sheet or a packed radial pair for a shaft.
 /// Tubular sheaths and connectors have no
