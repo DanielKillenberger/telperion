@@ -68,12 +68,15 @@ impl<'a> Wood<'a> {
                 }
             }
         }
+        let height = |&i: &usize| twigs[i].ends[1].y;
+        let top = (0..twigs.len()).max_by(|a, b| height(a).total_cmp(&height(b)));
+        let top = top.map_or(0, |i| i as u32);
         let middle = |s: &Stretch| s.ends[0].lerp(s.ends[1], 0.5);
         let middles: Vec<Vec3> = twigs.iter().map(middle).collect();
         let (order, groups) = boxes(&middles, size);
         let mut sticks = Vec::with_capacity(groups.len());
         for g in groups {
-            gathered(&twigs, &order[g], size, thin, &mut sticks);
+            gathered(&twigs, &order[g], top, size, thin, &mut sticks);
         }
         Self {
             sticks,
@@ -153,8 +156,8 @@ fn strokes(points: &[CurvePoint], cover: &mut Cover) {
 
 /// The sticks for one box: one, or where that would be thicker than wood this
 /// step draws as it is, those of the smaller boxes in it.
-fn gathered(all: &[Stretch], group: &[u32], size: f64, thin: f64, out: &mut Vec<Stick>) {
-    let one = stick(all, group, size);
+fn gathered(all: &[Stretch], group: &[u32], top: u32, size: f64, thin: f64, out: &mut Vec<Stick>) {
+    let one = stick(all, group, top, size);
     if one.half <= thin || group.len() == 1 {
         return out.push(one);
     }
@@ -163,15 +166,21 @@ fn gathered(all: &[Stretch], group: &[u32], size: f64, thin: f64, out: &mut Vec<
     let (order, parts) = boxes(&middles, size / 2.0);
     for part in parts {
         let part: Vec<u32> = order[part].iter().map(|&i| group[i as usize]).collect();
-        gathered(all, &part, size / 2.0, thin, out);
+        gathered(all, &part, top, size / 2.0, thin, out);
     }
 }
 
-/// The longest run in the box, from where it comes in to as far out as any.
-fn stick(all: &[Stretch], group: &[u32], size: f64) -> Stick {
+/// The longest run in the box, from where it comes in to as far out as any;
+/// in the box of the tree's highest twig, `top`, the run that ends there, or
+/// a longer side twig would take the leader's place and lower the tree.
+fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64) -> Stick {
     let at = |i: u32| &all[i as usize];
     let mut ends = [at(group[0]).ends[0]; 2];
     for run in group.chunk_by(|&a, &b| at(a).run == at(b).run) {
+        if run.contains(&top) {
+            ends = [at(run[0]).ends[0], at(top).ends[1]];
+            break;
+        }
         let chord = [at(run[0]).ends[0], at(run[run.len() - 1]).ends[1]];
         if chord[0].distance_squared(chord[1]) > ends[0].distance_squared(ends[1]) {
             ends = chord;
@@ -187,7 +196,9 @@ fn stick(all: &[Stretch], group: &[u32], size: f64) -> Stick {
         area += s.length() * (s.radii[0] + s.radii[1]) / 2.0;
         sky += s.length() * s.sky;
     }
-    ends[1] += out * past;
+    if !group.contains(&top) {
+        ends[1] += out * past;
+    }
     Stick {
         ends,
         // A box whose twigs are all short stubs does not swell into a ball.

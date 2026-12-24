@@ -2,8 +2,9 @@
  * steps, drawn from eight sides at the nearest distance the step is drawn,
  * and what the two pictures share.
  *
- * The step is read as a game draws it, the tree's cover and light from the
- * same view drawn `fine` times as sharp. A needle is a tenth of a pixel wide
+ * The step is read as a game draws it, and so is the tree's shape. The tree's
+ * light is read from the same view drawn sharply, at `dense` pixels a metre,
+ * and its cover at half that many. A needle is a tenth of a pixel wide
  * out there, and a graphics card reads the light of so thin a triangle past
  * its edge, where its normal no longer points at the camera: against the sun a
  * spruce drawn needle by needle comes out well over half too bright at 200 m,
@@ -83,6 +84,8 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true 
   engine.release();
   if (bare) for (const s of output.steps.levels) s.foliage.indices = new Uint32Array();
   const whole = buildThreeTree(output, family), made = buildThreeSteps(output, family);
+  // The tree as it stands once its bark and its leaves have their maps.
+  await whole.ready;
   const box = output.diagnostics.surfaceBounds, height = box.max[1], reach = Math.max(...[0, 2].flatMap(k => [-box.min[k], box.max[k]]));
   const extent = Math.max(height / 2, reach * 1.2) * 1.1, middle = new Vector3(0, height / 2, 0);
   const scene = new Scene(), sun = new DirectionalLight(0xffffff, 3), camera = new PerspectiveCamera();
@@ -124,31 +127,31 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true 
 
 /** How far each step strays from the whole tree when a group is `pixels`
  * wide. Its light is read from `lit` of the `sides`, with the sun behind the
- * camera and before it. */
-export async function measure({ pixels = 6, sides = 8, lit = 2, fine = 32, largest = TILE, ...tree }) {
+ * camera and before it; a bare tree's is not. */
+export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, largest = TILE, ...tree }) {
   const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [];
   for (const { error, parts } of steps) {
-    const metre = pixels / error, size = look(0, sides, 1, metre);
+    const metre = pixels / error, fine = Math.max(1, Math.round(dense / metre)), half = Math.ceil(fine / 2), size = look(0, sides, 1, metre);
     if (size > largest) break;
     const [crown, wood] = parts.map(p => p.geometry.index.count / 3);
     const row = { error, away: 1500 / metre, crown, wood, cover: 0, least: 9, height: 0, top: 0, outline: 0, light: [], full: [] };
     for (let k = 0; k < sides; k++) {
       look(k, sides, 1, metre);
       const [a, b] = [whole, parts].map(drawn => read(draw(drawn, size), size));
+      const share = b.area / read(draw(whole, size, half), size).area;
+      row.cover += share / sides;
+      row.least = Math.min(row.least, share);
       row.height = Math.max(row.height, a.height);
       row.top = Math.max(row.top, Math.abs(a.top - b.top));
       const ends = a.rows.flatMap((r, y) => r && b.rows[y] ? r.map((x, i) => Math.abs(x - b.rows[y][i])) : []);
       row.outline = Math.max(row.outline, ends.reduce((sum, off) => sum + off, 0) / ends.length);
     }
-    for (const side of [1, -1]) {
+    for (const side of tree.bare ? [] : [1, -1]) {
       const light = [0, 0, 0];
       for (let k = 0; k < sides; k += sides / lit) {
         look(k, sides, side, metre);
         const seen = [draw(whole, size, fine), draw(parts, size), draw(whole, size)].map(raw => read(raw, size));
         seen.forEach((s, i) => { light[i] += s.light; });
-        const share = seen[1].area / seen[0].area;
-        row.cover += share / lit / 2;
-        row.least = Math.min(row.least, share);
       }
       row.light.push(light[1] / light[0]);
       row.full.push(light[2] / light[0]);

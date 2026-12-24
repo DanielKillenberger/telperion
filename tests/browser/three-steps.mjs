@@ -18,10 +18,10 @@ const YOUNG = { top: 3, light: 0.2 }, BAR = { top: 2, light: 0.1 };
 const bar = process.env.STEPS_TREES ? BAR : YOUNG;
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 const trees = JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
-  { presetId: 'norway-spruce', age: 9, seed: 2, fine: 16 },
-  { presetId: 'yoshino-cherry', age: 8, fine: 8 },
-  { presetId: 'silver-birch', age: 8, fine: 8 },
-  { presetId: 'oregon-white-oak', age: 12, bare: true, fine: 8 },
+  { presetId: 'norway-spruce', age: 9, seed: 2 },
+  { presetId: 'yoshino-cherry', age: 8 },
+  { presetId: 'silver-birch', age: 8 },
+  { presetId: 'oregon-white-oak', age: 12, bare: true },
 ]));
 const args = process.env.STEPS_ARGS?.split(' ') ?? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const percent = share => `${(100 * share).toFixed(1)} %`;

@@ -5,6 +5,7 @@ use crate::{
     foliage::Element,
     pipeline::{self, Request},
     presets::{Family, Preset},
+    surface::CurvePoint,
 };
 
 struct Grown {
@@ -163,6 +164,66 @@ fn every_step_keeps_the_height_the_outline_and_the_cover() {
         )
         .unwrap();
         holds(&format!("{name}, bare"), &g);
+    }
+}
+
+/// The highest twig of a crown whose side twigs are the longer ones.
+#[test]
+fn a_longer_side_twig_does_not_take_the_leaders_place() {
+    let mut curve = grown(&aged(Preset::OregonWhiteOak, Some(12.0), 0)).curve;
+    let (mut run, point) = (curve.runs[0], curve.points[0]);
+    let highest = |c: &Curve| c.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
+    (curve.runs, curve.points) = (Vec::new(), Vec::new());
+    // A bare pole, a shoot of 0.1 m on its top and one of 0.16 m to its side.
+    let top = Vec3::new(0.0, 4.0, 0.0);
+    for (foot, to, radius) in [
+        (Vec3::default(), top, 0.05),
+        (top, top + Vec3::new(0.0, 0.1, 0.0), 0.002),
+        (top, top + Vec3::new(0.16, 0.01, 0.0), 0.002),
+    ] {
+        (run.first, run.count) = (curve.points.len() as u32, 2);
+        curve.runs.push(run);
+        for centre in [foot, to] {
+            curve.points.push(CurvePoint {
+                centre,
+                radius,
+                ..point
+            });
+        }
+    }
+    let steps = build(
+        &curve,
+        None,
+        None,
+        BarkAges::default(),
+        StepsRequest::default(),
+    )
+    .unwrap();
+    for step in &steps {
+        let rows = step.wood.positions.iter().skip(1).step_by(3);
+        let top = rows.fold(0.0f64, |top, &y| top.max(y.into()));
+        assert!(
+            (top - highest(&curve)).abs() <= step.error / 12.0,
+            "{} m: {top} of {}",
+            step.error,
+            highest(&curve)
+        );
+    }
+}
+
+#[test]
+fn steps_alone_are_the_steps_asked_for_beside_the_whole_tree() {
+    let mut beech = aged(Preset::EuropeanBeech, Some(8.0), 0);
+    beech.canopy.apical_tuft = 1.0;
+    for family in [beech, aged(Preset::YoshinoCherry, Some(12.0), 0)] {
+        let whole = Request {
+            wood: true,
+            leaves: true,
+            steps: Some(StepsRequest::default()),
+            ..Request::default()
+        };
+        let whole = pipeline::build(&family, whole).unwrap().outputs.steps;
+        assert!(grown(&family).steps == whole);
     }
 }
 

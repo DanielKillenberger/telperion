@@ -31,11 +31,6 @@ pub(super) fn outputs(
     request: Request,
     tracking: Option<&mut crate::mesh::GrowthMetadata>,
 ) -> Result<Outputs> {
-    let request = Request {
-        curve: request.curve || request.steps.is_some(),
-        leaves: request.leaves || request.steps.is_some(),
-        ..request
-    };
     let mut growth = tracking.filter(|_| !cfg!(target_arch = "wasm32"));
     let keys = growth.as_mut().map(|g| &mut g.leaf_keys);
     let (surface, leaf) = (&inputs.surface, &inputs.leaves);

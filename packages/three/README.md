@@ -96,13 +96,14 @@ function update(trees: { matrix: Matrix4; distance: number }[], camera: Perspect
 
 A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Draw a step where a group spans at most 6 pixels, as above; multiply `error` by the tree's scale if you scale it. A smaller number looks finer and costs more. A tree too close even for the finest step, from about 30 pixels a metre on, is drawn as `buildThreeTree`'s group. `buildThreeTree(output, family, { error: 0.01 })` draws each leaf, shoot and flower at the coarsest of its own levels that strays at most 0.01 m from the finest, so a spruce's shoot is 6 triangles there and not 2,336. `output.foliage.levels` holds those levels.
 
-At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %, with leaves or bare.
+At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
 
 `steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. The geometries carry the attributes of the table above, on every vertex, and `output.steps` holds the plain arrays. `dispose()` frees them all.
 
 Limits:
 
 - A step does not move in wind, and its fruit is drawn in the petals' colour.
+- A step can be brighter than the tree it stands for, by up to 12 %, and by up to 20 % on the oak with the sun behind it.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error` has flat blades for needles, and Three.js lights them as flat. Up close they look coarser than the real needles, and up to a quarter too bright or too dark. The Studio shades them round; that comes to this package before 1.0. Leave `error` out where the camera stands close.
 

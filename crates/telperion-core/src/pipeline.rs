@@ -389,6 +389,14 @@ pub(crate) fn from_tree_tracking(
     #[cfg(feature = "geometry")] growth: Option<&mut crate::mesh::GrowthMetadata>,
 ) -> Result<Outputs> {
     request.detail.validate()?;
+    // The steps are gathered from the drawn tree, so asking for them asks for
+    // it from here on: clothing already differs where leaves are wanted.
+    #[cfg(feature = "geometry")]
+    let request = Request {
+        curve: request.curve || request.steps.is_some(),
+        leaves: request.leaves || request.steps.is_some(),
+        ..request
+    };
     crate::memory::stage::at(crate::memory::stage::CLOTHE);
     let inputs = Inputs::grown(family, tree);
     clothe(tree, &inputs, request)?;
