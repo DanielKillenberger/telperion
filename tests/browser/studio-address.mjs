@@ -179,6 +179,36 @@ const cases = {
     assert.equal(await at.entries(), entries + 1);
     await at.close();
   },
+  async 'R1, R3 the address follows an agent while a typed seed still has the focus'() {
+    const at = await onAlder();
+    const seed = at.page.getByRole('textbox', { name: 'Seed', exact: true });
+    const { step } = await did(at.call('get_studio_state', {}));
+    await seed.fill('4711');
+    await at.stands('Alder of ada');
+    await did(at.call('select_preset', { id: 'birch' }));
+    assert.equal(await at.rests(), B);
+    await seed.fill('4712');
+    await at.stands('Birch of ada');
+    assert.equal(await at.rests(), B, 'a seed is an entry once it is done');
+    await did(at.call('revert_to_step', { step }));
+    assert.equal(await at.rests(), A);
+    await at.close();
+  },
+  async 'R5 a refused selection leaves the entry of the one still growing'() {
+    const at = await onAlder();
+    const entries = await at.entries();
+    await at.page.evaluate(() => { window.__held = true; });
+    // Past its deadline a call is answered, and its tree goes on growing.
+    await refused(at.call('select_preset', { id: 'birch' }), /^still-growing/);
+    await refused(at.call('select_preset', { id: 'refused' }), /^pending/);
+    await at.page.evaluate(() => window.__release());
+    await at.stands('Birch of ada');
+    assert.equal(await at.rests(), B);
+    assert.equal(await at.entries(), entries + 1);
+    await at.page.goBack();
+    await at.stands('Alder of ada');
+    await at.close();
+  },
   async 'a person opens a library tree under the same address'() {
     const at = await studio('/');
     await at.stands('European beech');

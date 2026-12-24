@@ -175,7 +175,8 @@ export function GrowerDev() {
     setRemoteId(null);
   }, []);
   const lastCommittedSeedRef = useRef<number>(initialLink.params.seed);
-  const seedEditingRef = useRef(false);
+  /* The tree a seed still being typed has made. */
+  const seedEditingRef = useRef<GrowerParams | null>(null);
   const pendingWindRef = useRef<number>(
     initialLink.route.mode !== "two-trees" ? initialLink.route.wind : 0,
   );
@@ -302,8 +303,8 @@ export function GrowerDev() {
   const giftOn = (tree: GrowerParams) => remoteId?.startsWith("gift/")
     && (!remote || !tree.library && difference(remote.params.preset, tree.preset) === null) ? remoteId.slice(5) : null;
   const giftId = giftOn(edited), placedGift = giftOn(placed);
-  // The tree an agent has asked for: its address is an entry of its own once it stands.
-  const chosenRef = useRef<GrowerParams | null>(null);
+  // The trees an agent has asked for: each address is an entry of its own once its tree stands.
+  const [chosen] = useState(() => new WeakSet<GrowerParams>());
   // Preview submissions also update working. Only promote a successful
   // build to the recovery point once it belongs to the editor.
   useEffect(() => {
@@ -674,14 +675,13 @@ export function GrowerDev() {
     setSeedText(raw);
     const seed = normalizeSeed(raw);
     if (seed !== null) {
-      seedEditingRef.current = true;
-      setParams((prev) => ({ ...prev, seed }));
+      setParams((prev) => seedEditingRef.current = { ...prev, seed });
     }
   }, [setParams]);
 
   const finalizeSeed = useCallback(() => {
-    const wasEditing = seedEditingRef.current;
-    seedEditingRef.current = false;
+    const wasEditing = seedEditingRef.current !== null;
+    seedEditingRef.current = null;
     const seed = normalizeSeed(seedText);
     if (seed !== null && (wasEditing || seed !== lastCommittedSeedRef.current)) {
       const changed = seed !== lastCommittedSeedRef.current;
@@ -904,13 +904,11 @@ export function GrowerDev() {
       navIntentRef.current = "replace";
       return;
     }
-    if (seedEditingRef.current && navIntentRef.current !== "push") {
+    const mode = chosen.delete(placed) ? "push" : navIntentRef.current;
+    if (seedEditingRef.current === placed && mode !== "push") {
       return;
     }
-    seedEditingRef.current = false;
-    const chosen = chosenRef.current === placed;
-    if (chosen) chosenRef.current = null;
-    const mode = chosen ? "push" : navIntentRef.current;
+    seedEditingRef.current = null;
     navIntentRef.current = "replace";
     historySyncRef.current?.commit(currentRouteUrl, mode);
   }, [currentRouteUrl, placed, routeTitle, popstateSeq, waitingForBaseline, fit.away]);
@@ -920,7 +918,7 @@ export function GrowerDev() {
   useEffect(() => {
     const onPopState = () => {
       historySyncRef.current?.cancel();
-      seedEditingRef.current = false;
+      seedEditingRef.current = null;
       applyingPopstateRef.current = true;
       setPopstateSeq(n => n + 1);
       const decoded = decodeRoute(window.location.pathname, window.location.search);
@@ -1042,7 +1040,7 @@ export function GrowerDev() {
 
   const flushShareUrl = useCallback(() => {
     if (seedEditingRef.current) {
-      seedEditingRef.current = false;
+      seedEditingRef.current = null;
       historySyncRef.current?.commit(currentRouteUrlRef.current, "replace");
     }
     historySyncRef.current?.flush();
@@ -1244,7 +1242,7 @@ export function GrowerDev() {
       <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit} studio={{
         view, setView, stage: () => stageRef.current, scene: () => stageRef.current?.scene() ?? null, setScene: applyScene,
         draft, human: humanCheck, occupied: two.asked !== null,
-        choose: tree => { chosenRef.current = tree; }, live: setLive,
+        choose: tree => { chosen.add(tree); }, live: setLive,
         // The AI's tree is the one to add, so a blend makes room for it.
         openPublish: () => { if (exploring) selectTab("AI Fit"); setPublishAsk(n => n + 1); setLibrary("add"); },
       }}/></div>

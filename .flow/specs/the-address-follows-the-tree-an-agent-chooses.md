@@ -32,6 +32,7 @@ When an agent puts a library tree on the Studio page with `select_preset`, the a
 
 - Built: the address is read from the timeline's step that stands, not from an edit still growing, so a selection reaches it only when its tree is there.
 - `origin` went, and with it the `link` that carried it to the tools and the form: the entry's address comes from the tree.
+- A saved look keeps its address for as long as the look or a change of it stands. When an agent puts a library tree in its place, R1 holds: no library tree was open, so the address names the library tree. Before, it said `/?look=` with the library tree's values as changes to the look.
 
 ## Friction
 
@@ -43,3 +44,7 @@ What slowed the build, and what became of it.
 ## Open Questions
 
 None.
+
+## Review
+
+Flow-Review: 4560f291afdf4095347634819abe6f467f45f885 NEEDS_WORK round=1 by=openai/gpt-6-astra family=other lenses=1/1 declined=S1
