@@ -57,6 +57,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shlex
 import shutil
 import subprocess
@@ -69,9 +70,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUDGETS = ".config/gate-budgets.toml"
 # 1.25 x the declared median (AGENTS.md), rounded up to the minute.
 TOTAL = 240
-# The device parts together, each part's test run without its wait, as their
-# receipts say: what is left of the 1560 s both halves had as one run.
-DEVICE_TOTAL = 1320
+# The device parts together, in processor seconds of their tests, as their
+# receipts say. The parts share the card and the desk with other jobs, which
+# lengthen their time on the clock and not the work they do: 770 with the
+# drivers' shader cache empty, alone or beside a second run, and 540 with it
+# full (24 Dec 2026). 1.25 x the 770, rounded up to the minute.
+DEVICE_TOTAL = 1020
 
 
 NEXTEST = "0.9.145"
@@ -225,13 +229,16 @@ RUST = {
     "rust-wasm": ("telperion-materials", "telperion-wasm", "telperion-export", "telperion-studio-export", "telperion-ffi"),
     "rust-core": ("telperion-core",),
 }
-# The device tests: the render crate in even parts and the tuning harness's
-# pictures, each with its suite in `ci-key.mjs` and its nextest arguments.
+# The device tests: the render crate in even parts, its tests that time frames,
+# and the tuning harness's pictures, each with its suite in `ci-key.mjs` and its
+# nextest arguments.
 PARTS = 12
+TIMED = "rust-render-timing"
 PICTURES = "package(telperion-tune) & binary(pictures)"
 DEVICE = {
-    **{f"rust-render-{n}-of-{PARTS}": ("rust-render", ["-E", "package(telperion-render)", "--partition", f"slice:{n}/{PARTS}"])
+    **{f"rust-render-{n}-of-{PARTS}": ("rust-render", ["-E", "package(telperion-render) & not binary(timing)", "--partition", f"slice:{n}/{PARTS}"])
        for n in range(1, PARTS + 1)},
+    TIMED: ("rust-render", ["-E", "package(telperion-render) & binary(timing)"]),
     "rust-tune-pictures": ("rust-tune", ["-E", PICTURES]),
 }
 # The desk's queue (docs/heavy-queue.md). A device part waits in it for memory
@@ -341,11 +348,11 @@ def dirty() -> list[str]:
 
 
 def receipt(suite: str, key: str) -> list[str]:
-    """A receipt's lines, the commit and the seconds; none without a receipt. A
-    device part's from before the seconds were noted is none: the budget needs them."""
+    """A receipt's lines: the commit, the seconds on the clock and a device part's
+    processor seconds. A part's receipt without the last is none: the budget needs them."""
     path = os.path.join(RECEIPTS, f"{suite}.{key}")
     lines = open(path).read().splitlines() if os.path.exists(path) else []
-    return [] if suite in DEVICE and len(lines) < 2 else lines
+    return [] if suite in DEVICE and len(lines) < 3 else lines
 
 
 def has_receipt(suite: str, key: str) -> bool:
@@ -357,16 +364,16 @@ def remove_receipt(suite: str, key: str) -> None:
         os.remove(os.path.join(RECEIPTS, f"{suite}.{key}"))
 
 
-def device_seconds(keys: dict[str, str]) -> float:
+def device_seconds(keys: dict[str, str], line: int) -> float:
     """What the device parts with a receipt took together, over however many runs."""
-    return sum(float(receipt(part, keys[part])[1]) for part in DEVICE if has_receipt(part, keys[part]))
+    return sum(float(receipt(part, keys[part])[line]) for part in DEVICE if has_receipt(part, keys[part]))
 
 
-def write_receipt(suite: str, key: str, seconds: float = 0.0) -> None:
+def write_receipt(suite: str, key: str, *seconds: float) -> None:
     os.makedirs(RECEIPTS, exist_ok=True)
     path = os.path.join(RECEIPTS, f"{suite}.{key}")
     with open(f"{path}.tmp", "w") as f:
-        f.write(f"{git('rev-parse', 'HEAD')}{seconds}\n")
+        f.write(git("rev-parse", "HEAD") + "".join(f"{each}\n" for each in seconds))
     os.replace(f"{path}.tmp", path)
 
 
@@ -452,13 +459,28 @@ def queued(argv: list[str], *asks: str) -> list[str]:
 
 # A part's exit code when the card no longer answered after it, passed or not.
 CARD_GONE = 75
+# What a part asks the queue for: 4 GB of memory, over a highest peak of 3.1
+# in over 200 runs, and 3 GB of the card, over a highest peak of 2.4. The part
+# that times frames has the card alone, or a neighbour could void its times.
+PART_ASKS = ("4", "--share", "--gpu", "3")
+TIMED_ASKS = ("4", "--card")
+TIMES = os.path.join(ROOT, "target", "gate", "times")
+
+
+def processor_seconds() -> float:
+    """What the commands of a part's shell used, from its `times`: user and system."""
+    with open(TIMES) as f:
+        found = re.findall(r"(\d+)m([\d.]+)s", f.read())
+    if len(found) != 4:
+        sys.exit(f"gate: {TIMES} does not hold the four times of the part's shell")
+    return sum(int(m) * 60 + float(s) for m, s in found)
 
 
 def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str]:
     """Runs each part as a card job of its own; what failed. All name the whole
     workspace, as the listing did, so none builds while it holds the card."""
     ask = nextest("run", "--run-ignored", "only", "-E", "test(=a_graphics_card_answers)")
-    if subprocess.run(queued(ask, "2", "--card"), cwd=ROOT, env=recorded_env()).returncode:
+    if subprocess.run(queued(ask, "2", "--share", "--gpu", "1"), cwd=ROOT, env=recorded_env()).returncode:
         return ["the graphics card, which did not answer"]
     failed = []
     for part in parts:
@@ -466,17 +488,19 @@ def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str
             os.remove(JUNIT)
         run = nextest("run", *DEVICE[part][1], "--no-fail-fast", "--user-config-file", USER_CONFIG,
                       "--tool-config-file", f"gate:{budgets}")
+        asks = TIMED_ASKS if part == TIMED else PART_ASKS
         # One job, so the question does not wait in the queue again.
-        both = f"{shlex.join(run)}; code=$?; {shlex.join(ask)} || exit {CARD_GONE}; exit $code"
-        code = subprocess.run(queued(["sh", "-c", both], "7", "--card"), cwd=ROOT, env=recorded_env()).returncode
+        both = (f"{shlex.join(run)}; code=$?; LC_ALL=C; times > {shlex.quote(TIMES)}; "
+                f"{shlex.join(ask)} || exit {CARD_GONE}; exit $code")
+        code = subprocess.run(queued(["sh", "-c", both], *asks), cwd=ROOT, env=recorded_env()).returncode
         if code == CARD_GONE:
             return failed + ["the graphics card, which stopped answering"]
         if code:
             failed.append(part)
             continue
-        seconds = float(ET.parse(JUNIT).getroot().get("time", "0"))
-        write_receipt(part, keys[part], seconds)
-        print(f"gate: {part} passed and kept, {seconds:.0f} s")
+        clock, work = float(ET.parse(JUNIT).getroot().get("time", "0")), processor_seconds()
+        write_receipt(part, keys[part], clock, work)
+        print(f"gate: {part} passed and kept, {clock:.0f} s, {work:.0f} processor seconds")
     return failed
 
 
@@ -575,9 +599,10 @@ def main() -> int:
             write_receipt("node", keys["node"])
     if parts:
         failed = run_device(parts, keys, timeouts(listed))
-    drawn_for = device_seconds(keys)
+    drawn_for = device_seconds(keys, 2)
     if args.device:
-        print(f"gate: the device parts {drawn_for:.0f} s against {DEVICE_TOTAL} s")
+        print(f"gate: the device parts {device_seconds(keys, 1):.0f} s, {drawn_for:.0f} processor seconds "
+              f"against {DEVICE_TOTAL}")
     if drawn_for > DEVICE_TOTAL:
         failed.append("the device parts' budget; --device --full measures it again")
     without = [suite for suite, key in keys.items() if suite not in failed and not has_receipt(suite, key)]

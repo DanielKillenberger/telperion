@@ -1,5 +1,9 @@
 # GPU tests beside the harness
 
+On the owner's desk a card test, a still or a page looked at once runs under
+`telperion-heavy <GB> --share`, beside others; anything that measures time
+runs under `--card`, alone ([heavy-queue.md](heavy-queue.md), "Which form").
+
 The render crate's GPU tests share the card with whatever else is open on
 it, the harness included. A test run that takes the driver's address
 space can leave an open page's WebGPU device lost, and in Chrome a lost

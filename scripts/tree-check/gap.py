@@ -6,7 +6,7 @@
 
 The answers: `engine change`; `defect`, a parameter that should act and does not, an
 ordinary bug report; `not known`, which files nothing. sorting.md has the rules and the
-fields of gap.json. `try` grows and draws through `tune`: telperion-heavy 4 --card -- python3 -I gap.py try ...
+fields of gap.json. `try` grows and draws through `tune`: telperion-heavy 4 --share -- python3 -I gap.py try ...
 """
 
 import datetime
