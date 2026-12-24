@@ -3,6 +3,7 @@
 profile, inside its budgets, running only what a change can affect (fn-322).
 
   telperion-heavy 8 --threads 4 -- python3 scripts/gate.py [--base <ref>] [--full]
+  python3 scripts/gate.py --device [--base <ref>] [--full]
 
 Each of `scripts/ci-key.mjs`'s suites keeps a receipt under its key in
 `target/gate/receipts/`, written only after the suite passes. A suite whose key
@@ -11,6 +12,15 @@ keys read the commit, so a dirty tree is refused, by name, except for `.flow/`
 files no key reads. `--full` ignores the receipts, runs every suite and writes
 them again. After a failure the failed tests rerun first, through nextest's
 recording (`.config/nextest-user.toml`), and the suites only if those pass.
+
+The tests that open a graphics device run apart from the rest, in parts of a
+few minutes, each with a receipt of its own. `--device` runs them, and only
+them, and queues each part for memory and the card itself: it is started
+outside the queue, and other jobs get the card between two parts. The gate is
+green only when every suite and every part has its receipt: whatever has none
+is named, and the exit code is then 2 when nothing failed. A device test skips
+where no card answers, and passes: so the card is asked before the parts and
+again after them, and without an answer the gate fails and keeps no receipt.
 
 Budgets (host, fn-304 R4, ruled 2026-10-22): a test's own wall time is cut
 off at 120 s (the profile's slow-timeout) and its peak memory at 4 GiB
@@ -42,6 +52,7 @@ import hashlib
 import json
 import os
 import platform
+import shutil
 import subprocess
 import sys
 import time
@@ -51,7 +62,10 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUDGETS = ".config/gate-budgets.toml"
 # 1.25 x the declared median (AGENTS.md), rounded up to the minute.
-TOTAL = 1560
+TOTAL = 240
+# The device parts together, each part's test run without its wait: what is
+# left of the 1560 s both halves had as one run.
+DEVICE_TOTAL = 1320
 
 
 NEXTEST = "0.9.145"
@@ -127,17 +141,18 @@ def listed_targets(listing: dict) -> list[str]:
     return [host] if host else []
 
 
-def stale(listed: dict[str, dict]) -> tuple[list[str], dict[str, set[str]], list[str]]:
+def stale(listed: dict[str, dict], alone: bool) -> tuple[list[str], dict[str, set[str]], list[str]]:
     """Allowlisted tests the gate no longer runs and any workspace package no
     suite would run, with each package's tests as its JUnit report names them
     and the target triples resolved by nextest/Cargo."""
-    out = subprocess.run(nextest("list", "--message-format", "json"), cwd=ROOT,
+    build = nextest("list", "--message-format", "json")
+    out = subprocess.run(queued(build, "6") if alone else build, cwd=ROOT,
                          capture_output=True, text=True, check=True).stdout
     listing = json.loads(out)
     runs = set()
     errors = []
     expected: dict[str, set[str]] = {}
-    covered = {package for packages in RUST.values() for package in packages}
+    covered = {package for packages in RUST.values() for package in packages} | {"telperion-render"}
     for suite in listing["rust-suites"].values():
         binary = suite["binary-name"]
         package = suite["package-name"]
@@ -146,7 +161,8 @@ def stale(listed: dict[str, dict]) -> tuple[list[str], dict[str, set[str]], list
         for name, case in suite["testcases"].items():
             if not case["ignored"]:
                 runs.add(f"{binary} {name}")
-                expected.setdefault(package, set()).add(f"{suite['binary-id']} {name}")
+                if (package, binary) != ("telperion-tune", "pictures"):
+                    expected.setdefault(package, set()).add(f"{suite['binary-id']} {name}")
     errors = sorted(set(errors))
     return (
         errors + [f"{name}: stale, the gate runs no such test" for name in listed if name not in runs],
@@ -201,9 +217,20 @@ def doc_tests() -> list[str]:
 RUST = {
     "rust-tune": ("telperion-tune",),
     "rust-wasm": ("telperion-materials", "telperion-wasm", "telperion-export", "telperion-studio-export", "telperion-ffi"),
-    "rust-render": ("telperion-render",),
     "rust-core": ("telperion-core",),
 }
+# The device tests: the render crate in even parts and the tuning harness's
+# pictures, each with its suite in `ci-key.mjs` and its nextest arguments.
+PARTS = 12
+PICTURES = "package(telperion-tune) & binary(pictures)"
+DEVICE = {
+    **{f"rust-render-{n}-of-{PARTS}": ("rust-render", ["-E", "package(telperion-render)", "--partition", f"slice:{n}/{PARTS}"])
+       for n in range(1, PARTS + 1)},
+    "rust-tune-pictures": ("rust-tune", ["-E", PICTURES]),
+}
+# The desk's queue (docs/heavy-queue.md). A device part waits in it for memory
+# and the card together, and holds both only while it runs.
+QUEUE = "telperion-heavy"
 RECEIPTS = os.path.join(ROOT, "target", "gate", "receipts")
 FAILED_RUN = os.path.join(ROOT, "target", "gate", "failed-run")
 JUNIT = os.path.join(ROOT, "target", "nextest", "gate", "junit.xml")
@@ -234,7 +261,8 @@ CI_NOT_RUN = (
         "crates/telperion-ffi/tests/ffi_smoke.cpp -Ltarget/ci -ltelperion_ffi "
         "-Wl,-rpath,'$ORIGIN' -o target/ci/ffi_smoke && ./target/ci/ffi_smoke && "
         "python3 -m py_compile scripts/fetch-swissalti3d.py && "
-        "python3 -m unittest -v scripts/test_fetch_swissalti3d.py",
+        "python3 -m unittest -v scripts/test_fetch_swissalti3d.py && "
+        "python3 -m unittest discover -s scripts/tree-check",
     ),
     (
         "bindings (binding, Three.js, Studio export)",
@@ -371,7 +399,8 @@ def run_rust(suites: list[str], budgets: str, expected: dict[str, set[str]]) -> 
     """The suites in one pool, the last failed set first: the suites that came
     out green, and the seconds of the pool's run."""
     packages = tuple(p for s in suites for p in RUST[s])
-    common = ["--no-fail-fast", "--user-config-file", USER_CONFIG, "--tool-config-file", f"gate:{budgets}"]
+    common = ["--no-fail-fast", "--user-config-file", USER_CONFIG, "--tool-config-file", f"gate:{budgets}",
+              "-E", f"not ({PICTURES})"]
     if os.path.exists(FAILED_RUN):
         run_id = open(FAILED_RUN).read().strip()
         print(f"gate: rerunning the failed set of run {run_id} first")
@@ -396,6 +425,39 @@ def run_rust(suites: list[str], budgets: str, expected: dict[str, set[str]]) -> 
     return (green_suites(suites, expected) if code in (0, TESTS_FAILED) else []), seconds
 
 
+def queued(argv: list[str], *asks: str) -> list[str]:
+    """`argv` as a job of the desk's queue."""
+    return [QUEUE, *asks, "--threads", "4", "--", *argv]
+
+
+def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str]:
+    """Runs each part as a card job of its own; what failed. All name the whole
+    workspace, as the listing did, so none builds while it holds the card."""
+    def card_answers() -> bool:
+        ask = nextest("run", "--run-ignored", "only", "-E", "test(=a_graphics_card_answers)")
+        return subprocess.run(queued(ask, "2", "--card"), cwd=ROOT, env=recorded_env()).returncode == 0
+
+    if not card_answers():
+        return ["the graphics card, which did not answer"]
+    passed, failed, seconds = [], [], 0.0
+    for part in parts:
+        if os.path.exists(JUNIT):
+            os.remove(JUNIT)
+        run = nextest("run", *DEVICE[part][1], "--no-fail-fast", "--user-config-file", USER_CONFIG,
+                      "--tool-config-file", f"gate:{budgets}")
+        code = subprocess.run(queued(run, "7", "--card"), cwd=ROOT, env=recorded_env()).returncode
+        (failed if code else passed).append(part)
+        if os.path.exists(JUNIT):
+            seconds += float(ET.parse(JUNIT).getroot().get("time", "0"))
+    print(f"gate: the device parts {seconds:.0f} s against {DEVICE_TOTAL} s")
+    void = [] if card_answers() else ["the graphics card, which stopped answering"]
+    if seconds > DEVICE_TOTAL:
+        void.append("the device parts' budget")
+    for part in passed if not void else []:
+        write_receipt(part, keys[part])
+    return failed + void
+
+
 def local_key(key: str) -> str:
     """A Rust suite's key under the limits this gate holds it to: CI's key, and
     the budgets and runner CI does not read."""
@@ -410,15 +472,23 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default="master")
     parser.add_argument("--full", action="store_true", help="ignore the receipts and run every suite")
+    parser.add_argument("--device", action="store_true", help="run the device parts, and only them")
     args = parser.parse_args()
+    if args.device and not shutil.which(QUEUE):
+        print(f"gate: no {QUEUE} to queue the device parts with; docs/heavy-queue.md installs it", file=sys.stderr)
+        return 1
     found = dirty()
     if found:
         print("gate: the keys read the commit; commit or remove first:\n  " + "\n  ".join(found), file=sys.stderr)
         return 1
     keys = {suite: local_key(node("scripts/ci-key.mjs", suite)) for suite in RUST}
     keys["node"] = keys["package"] = node("scripts/ci-key.mjs", "node")
+    drawn = {suite: local_key(node("scripts/ci-key.mjs", suite)) for suite, _ in DEVICE.values()}
+    keys |= {part: drawn[suite] for part, (suite, _) in DEVICE.items()}
     running = []
     for suite, key in keys.items():
+        if args.device != (suite in DEVICE):
+            continue
         if args.full:
             # A run that fails must not leave an earlier green receipt behind it.
             remove_receipt(suite, key)
@@ -428,15 +498,16 @@ def main() -> int:
             print(f"gate: {suite} runs, key {key}")
             running.append(suite)
     rust = [suite for suite in RUST if suite in running]
+    parts = [part for part in DEVICE if part in running]
     listed = entries(open(os.path.join(ROOT, BUDGETS)).read())
     errors = shrinks_only(args.base) + doc_tests()
-    if rust:
+    if rust or parts:
         missing = nextest_at_its_pin()
         if missing:
             print(missing, file=sys.stderr)
             return 1
         before = time.monotonic()
-        problems, expected, targets = stale(listed)
+        problems, expected, targets = stale(listed, args.device)
         errors += problems
         print(f"gate: build and listing {time.monotonic() - before:.0f} s")
         unenforced = [t for t in targets if t != ENFORCED_TARGET]
@@ -474,9 +545,17 @@ def main() -> int:
             failed.append("node")
         else:
             write_receipt("node", keys["node"])
+    if parts:
+        failed = run_device(parts, keys, timeouts(listed))
+    without = [suite for suite, key in keys.items() if suite not in failed and not has_receipt(suite, key)]
+    if without:
+        print("gate: did not run: " + ", ".join(without), file=sys.stderr)
     if failed:
         print("gate: failed: " + ", ".join(failed), file=sys.stderr)
         return 1
+    if without:
+        print("gate: not green yet", file=sys.stderr)
+        return 2
     print("gate: green")
     print("gate: CI jobs not run here (.github/workflows/tests.yml):")
     for job, cmd in CI_NOT_RUN:
