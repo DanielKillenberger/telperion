@@ -6,7 +6,7 @@
 //! the distance where it is too small to see.
 
 use crate::{
-    ffi_guard,
+    ffi_guard, map_core_error,
     mesh::{
         ptr_or_null, TelperionMesh, TelperionWoodAttributesView, TelperionWoodGrowthView,
         TelperionWoodView,
@@ -42,7 +42,7 @@ pub(crate) fn cut_wood_levels(
             Ok(cut) => cut,
             // Wood with more folds than a ring has sides for: finer wood is drawn from farther instead.
             Err(Error::InvalidInput(_)) => continue,
-            Err(e) => return Err((TelperionStatus::ErrInternal, format!("wood level: {e}"))),
+            Err(e) => return Err(map_core_error(e)),
         };
         if cut.mesh.indices.is_empty() || cut.mesh.indices.len() * 5 > finer * 3 {
             continue;

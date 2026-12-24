@@ -1057,6 +1057,13 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     // The tree at 1080p and 90 degrees from these metres in front of its crown: a picture and a frame time each.
     if (bDistances)
     {
+        const UStaticMeshComponent* Trunk = TreeComp->GetWoodStaticMeshComponent();
+        if (!Trunk || !Trunk->GetStaticMesh())
+        {
+            UE_LOG(LogTelperionVisualQA, Error, TEXT("--distances: %s did not grow; is it a preset's id?"), *PresetId);
+            TeardownWorld();
+            return 3;
+        }
         bool bSaved = true;
         const FVector Aim = TreeCenterXY + FVector(0.0, 0.0, LeafBox.GetCenter().Z);
         const FVector Side = (SunSideXY * 0.8 + SidePerpXY * 0.6).GetSafeNormal();

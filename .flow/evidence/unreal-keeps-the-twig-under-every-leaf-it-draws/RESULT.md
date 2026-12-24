@@ -6,7 +6,8 @@ RTX 3080, native 1080p, Unreal 5.9 on Linux, 23 and 24 Dec 2026. "Before" is the
 
 An ordinary test in `crates/telperion-ffi/src/wood_level_tests.rs` measures it for all 12 presets on every wood
 level. The largest gap is never more than the finest wood's own gap plus the level's error (3.5, 10, 30 or
-90 mm). A level is shown only while its error stays under two pixels at the near side of the crown, half of it for
+90 mm), under every leaf of a 15-year-old tree. A level is shown only while its error stays under two pixels at the
+nearest wood, from whatever side the tree is seen, half of it for
 the sides of a branch and half for its bends. Before, an oak's leaf hung up to 972 mm from drawn wood, a
 birch's 1,214 mm and a pine's 519 mm. No leaf is left out (R2).
 

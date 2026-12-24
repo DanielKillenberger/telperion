@@ -114,6 +114,7 @@ What would remove it: done, the script stops unless the build says "Succeeded".
 
 The check builds dozens of trees without drawing in between, and Unreal keeps what they held on the card until it
 draws again. The larger wood levels took it past 12 GB, and the run was killed after its last checks had passed.
-It cost 15 minutes.
+It cost 70 minutes.
 
-What would remove it: done in this change, `Clear` gives the memory back at once. The check now needs 5.5 GB.
+What would remove it: done in this change, `Clear` ends the renderer's frames, and that gives the memory back. A
+first fix without ending them passed once and then failed twice. The check now stays at 7 GB, file cache included.

@@ -36,8 +36,11 @@ namespace
      */
     float PixelBudget(const FTelperionElementSource& Source)
     {
-        const float Error = FMath::Clamp(Source.LodPixelError, 0.25f, 16.0f);
-        return Source.bMasked() ? Error : FMath::Min(Error, Source.Frames ? 1.0f : 2.5f);
+        if (Source.bMasked())
+        {
+            return FMath::Clamp(Source.LodPixelError, 0.25f, 16.0f);
+        }
+        return Source.Frames ? 1.0f : 2.5f;
     }
 
     /** The element's vertices in Unreal's axes, shared by all its levels. */

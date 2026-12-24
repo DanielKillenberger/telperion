@@ -113,16 +113,14 @@ int32 UTelperionTreeComponent::LeafMotionDistance() const
         return 0;
     }
     const float Scale = bHasCachedSeasonState ? CachedSeasonState.leaf_scale : 1.0f;
-    if (Scale <= 0.001f || !LeafInstances || !LeafInstances->GetStaticMesh() || LeafInstances->GetInstanceCount() == 0)
+    if (Scale <= 0.001f || !Drawn.IsValid())
     {
         return Wind;
     }
     // Beyond this distance a leaf stands at its built size. An opening leaf is smaller, so it keeps its own
     // size for as far as the difference spans a pixel: 1/1900 of the distance at 1080p through a 54-degree lens.
-    FTransform Leaf;
-    LeafInstances->GetInstanceTransform(0, Leaf, true);
-    const float LeafCm = 2.0f * LeafInstances->GetStaticMesh()->GetBounds().SphereRadius * Leaf.GetMaximumAxisScale();
-    const float SeenCm = 1900.0f * LeafCm * FMath::Abs(1.0f - Scale);
+    const float ReachCm = Drawn->BladeReachCm * static_cast<float>(GetComponentTransform().GetMaximumAxisScale());
+    const float SeenCm = 1900.0f * ReachCm * FMath::Abs(1.0f - Scale);
     // Each change costs the renderer an update of the tree, so the distance only doubles.
     int32 Distance = Wind;
     while (Distance < SeenCm)

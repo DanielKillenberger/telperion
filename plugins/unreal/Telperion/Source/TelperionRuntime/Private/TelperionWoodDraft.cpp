@@ -121,10 +121,50 @@ namespace
         return V;
     }
 
-    /** The vertices the filter keeps and the triangles between them. */
+    /**
+     * Cuts off at the saw's plane what crosses it. The rings of a straight trunk stand too far apart to drop such
+     * a triangle whole: the piece would lose its wood up to the next ring.
+     */
+    void CloseAtCut(const FWoodSource& Wood, const FTelperionCutFilter& Filter, TArray<int32>& Numbers,
+        TArray<FStaticMeshBuildVertex>& Vertices)
+    {
+        const TelperionWoodView& View = Wood.View;
+        const int32 Kept = Vertices.Num();
+        auto Height = [&](uint32 v)
+        {
+            const float* P = View.positions + 3 * v;
+            return static_cast<float>(FVector::DotProduct(FVector(P[0], P[1], P[2]) - Filter.PointT, Filter.NormalT));
+        };
+        for (uint32 i = 0u; i < View.index_count; ++i)
+        {
+            const uint32 Below = View.indices[i];
+            if (Numbers[Below] != INDEX_NONE || View.limb_ids[Below] != Filter.CutLimb)
+            {
+                continue;
+            }
+            for (uint32 Corner = i / 3u * 3u; Corner < i / 3u * 3u + 3u; ++Corner)
+            {
+                const uint32 Above = View.indices[Corner];
+                if (Numbers[Above] == INDEX_NONE || Numbers[Above] >= Kept)
+                {
+                    continue;
+                }
+                const float High = FMath::Max(Height(Above), 0.0f);
+                const float Down = High / (High - Height(Below));
+                const FStaticMeshBuildVertex Top = Vertices[Numbers[Above]];
+                FStaticMeshBuildVertex Cut = PackVertex(Wood, Below);
+                Cut.Position = FMath::Lerp(Top.Position, Cut.Position, Down);
+                Cut.UVs[0] = FMath::Lerp(Top.UVs[0], Cut.UVs[0], Down);
+                Numbers[Below] = Vertices.Add(Cut);
+                break;
+            }
+        }
+    }
+
+    /** The vertices the filter keeps and the triangles between them, cut off at the saw's plane. */
     FTelperionMeshLod PackWood(const FWoodSource& Wood, const FTelperionCutFilter& Filter)
     {
-        const TArray<int32> Numbers = Renumber(Wood.View, Filter);
+        TArray<int32> Numbers = Renumber(Wood.View, Filter);
         FTelperionMeshLod Out;
         Out.Vertices.Reserve(Numbers.Num());
         for (int32 i = 0; i < Numbers.Num(); ++i)
@@ -134,20 +174,24 @@ namespace
                 Out.Vertices.Add(PackVertex(Wood, static_cast<uint32>(i)));
             }
         }
+        if (Filter.bCut)
+        {
+            CloseAtCut(Wood, Filter, Numbers, Out.Vertices);
+        }
         KeepTriangles(Wood.View, Numbers, Out.Indices);
         return Out;
     }
 
     /**
-     * The screen size below which `ErrorM` spans less than two pixels at 1080p and 90 degrees, even on the near
-     * side of wood `RadiusM` in radius that reaches `SideM` sideways. Half the error is for a ring's sides and
-     * half for its bends, so each stays under a pixel. A longer lens sees the level from farther away, by more
-     * than it magnifies.
+     * The screen size below which `ErrorM` spans less than two pixels at 1080p and 90 degrees, from whatever side,
+     * on wood `RadiusM` in radius whose farthest point is `ReachM` from its middle. Half the error is for a ring's
+     * sides and half for its bends, so each stays under a pixel. A longer lens sees the level from farther away, by
+     * more than it magnifies.
      */
-    float WoodScreenSize(float RadiusM, float SideM, float ErrorM)
+    float WoodScreenSize(float RadiusM, float ReachM, float ErrorM)
     {
         const float Lens = 16.0f / 9.0f;
-        return Lens * RadiusM / (SideM + 270.0f * Lens * ErrorM);
+        return Lens * RadiusM / (ReachM + 270.0f * Lens * ErrorM);
     }
 
     /** The core's coarser wood, the twig under every leaf in each level. */
@@ -159,9 +203,13 @@ namespace
         {
             Box += FVector(V.Position);
         }
-        const FVector Half = Box.GetExtent() * TelperionCoords::CmToMeters;
-        const float RadiusM = static_cast<float>(Half.Size());
-        const float SideM = static_cast<float>(FMath::Max(Half.X, Half.Y));
+        const FVector3f Middle(Box.GetCenter());
+        float ReachM = 0.0f;
+        for (const FStaticMeshBuildVertex& V : Lods[0].Vertices)
+        {
+            ReachM = FMath::Max(ReachM, FVector3f::Distance(V.Position, Middle) * static_cast<float>(TelperionCoords::CmToMeters));
+        }
+        const float RadiusM = static_cast<float>(Box.GetExtent().Size() * TelperionCoords::CmToMeters);
         const uint32 Count = FMath::Min<uint32>(telperion_mesh_wood_level_count(Mesh), MAX_STATIC_MESH_LODS - 1);
         for (uint32 l = 0u; l < Count; ++l)
         {
@@ -173,7 +221,7 @@ namespace
             FTelperionMeshLod Lod = PackWood(LevelWood(Level, bGrowth), Filter);
             if (Lod.Triangles() > 0)
             {
-                Lod.ScreenSize = WoodScreenSize(RadiusM, SideM, Level.error_m);
+                Lod.ScreenSize = WoodScreenSize(RadiusM, ReachM, Level.error_m);
                 Lods.Add(MoveTemp(Lod));
             }
         }

@@ -28,7 +28,7 @@ New since 0.5.0. Until 1.0 you build it from this repository; 1.0 brings a Linux
 - **Far trees keep their twigs.** Each coarser level of the wood draws the branches and twigs with fewer sides and rings, so no leaf hangs in the air. A 30-year-old oak has about 452,000 wood triangles up close and 38,000 from 40 m away. In the C interface `telperion_mesh_wood_level_count` and `telperion_mesh_wood_level` give these levels.
 - **Needles keep their shape.** A pine or spruce shoot is drawn with its needles until they are about a pixel wide, where it used to turn into a plain stick from about 3 m. A conifer a few metres away costs 5 to 7 ms more a frame.
 - **No hitch when leaves open.** A tree no longer rebuilds all its leaves when they start or stop opening. In a forest of 31 trees that took 90 ms.
-- **`FoliageLodPixelError` is about broad leaves only**, and its default reads 9.6 where it read 4.8 for the same picture. Needles, scales and flowers keep to a pixel or two of their own.
+- **`FoliageLodPixelError` is about broad leaves only**, and the same picture now needs twice the number: the default went from 4.8 to 9.6. If you set your own value, double it. Needles, scales and flowers keep to a pixel or two of their own.
 
 ### npm package
 

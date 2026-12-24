@@ -71,7 +71,7 @@ fn shell(r: i32) -> impl Iterator<Item = (i32, i32, i32)> {
         .filter(move |(x, y, z)| x.abs().max(y.abs()).max(z.abs()) == r)
 }
 
-/// The finest wood's largest gap under up to 2,000 leaves, then every level's.
+/// The finest wood's largest gap under any leaf, then every level's.
 fn largest_gaps(species: &str, age: u32) -> Vec<(f64, usize, f64)> {
     let grown = season_tests::Grown::new(species, &[], age);
     let mesh = grown.seasonal();
@@ -84,7 +84,6 @@ fn largest_gaps(species: &str, age: u32) -> Vec<(f64, usize, f64)> {
         let leaves = std::slice::from_raw_parts(foliage.instances, foliage.leaf_count as usize);
         let feet: Vec<Vec3> = leaves
             .iter()
-            .step_by((leaves.len() / 2000).max(1))
             .map(|leaf| {
                 Vec3::new(
                     leaf.transform[12].into(),
@@ -120,6 +119,7 @@ fn largest_gaps(species: &str, age: u32) -> Vec<(f64, usize, f64)> {
 fn every_wood_level_carries_every_leaf() {
     for &(_, species, _, _) in telperion_core::presets::CATALOGUE {
         let gaps = largest_gaps(species, 15);
+        assert!(gaps.len() > 1, "{species} has no coarser wood");
         for &(error, triangles, gap) in &gaps {
             println!(
                 "{species}: {error} m, {triangles} triangles, {:.1} mm",
