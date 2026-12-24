@@ -1,8 +1,8 @@
 # Result, as measured on 24 Dec 2026
 
-Not finished: the scales' coarsest step fails the light test, and the film's look waits for a decision.
+The steps are done. The gate runs once #357 and the needle light are on master. The film waits for another Norway spruce: its shoots look like sticks at full detail too.
 
-## The new steps on the needle light of 7471631b2
+## The new steps on master 0976745bb with the needle light of 7471631b2
 
 `element_steps`, limits 0.08 under one sun and 0.06 over all suns.
 
@@ -10,10 +10,20 @@ Not finished: the scales' coarsest step fails the light test, and the film's loo
 | --- | --- | --- |
 | Spruce, 32 and 128 triangles | 0.030 | passes |
 | Pine, 32 triangles | 0.060 | passes |
-| Scales (a tree of the test, no shipped species), 32 triangles | 0.102, and 0.064 over all | fails |
+| Scales (a tree of the test, no shipped species), 32 triangles | 0.102, and 0.064 over all | failed, now left out |
 | Pine, its old step before the finest, not part of this change | 0.125 | fails |
 
-Tried for the scales and taken back: new steps only where every part is a round shaft. It also removed the pine's step, because a pine needle is an open trough.
+The pine's old step is #357's to mend. Without the needle light the new steps fail: spruce up to 0.27, pine up to 0.25.
+
+A step is left out where its triangles face another way than the finest level's (`FACING` in `steps.rs`, limit 0.1):
+
+| Foliage | How far its steps of 16 to 128 needles face from the shoot |
+| --- | --- |
+| Spruce | 0.005 to 0.037 |
+| Pine | 0.006 to 0.024 |
+| Scales | 0.147 to 0.178 |
+
+Tried for the scales before that and taken back: new steps only where every part is a round shaft. It also removed the pine's step, because a pine needle is an open trough.
 
 ## The film
 

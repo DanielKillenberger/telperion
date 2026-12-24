@@ -52,7 +52,8 @@ const STRAY: f64 = 0.1;
 /// finest level's: past it, a tree would lighten where the level is drawn.
 const COVER: f64 = 0.1;
 /// How far a step in a gap may face from the way the finest level does: past
-/// it, the sun would light the step as another shoot.
+/// it, the sun would light the step as another shoot. The steps of spruce and
+/// pine stand 0.01 to 0.04 off, those of a flat spray of scales 0.15 to 0.18.
 const FACING: f64 = 0.1;
 
 /// `e` with the steps its ladder misses; one that misses none as it came.
