@@ -1,33 +1,36 @@
 # Whole-tree steps: what was measured
 
-23 Dec 2026, RTX 3080, headless Chromium, WebGL, three.js 0.187, trees 40 years old, with the crown light of #338. Each step is seen from the nearest distance it is drawn at, a group 12 pixels wide. Run again with `trial/steps.mjs`.
+24 Dec 2026, RTX 3080, headless Chromium, WebGL, three.js 0.187, trees 40 years old, on master bdf004276. Each step is seen from the nearest distance it is drawn at, a group 6 pixels wide. Run again with `trial/steps.mjs`.
 
 ## The steps in pictures
 
 | Tree | Step, from | Triangles, crown + wood | Cover | Top off, pixels | Outline off | Light, with / against the sun |
 |---|---|---|---|---|---|---|
-| Norway spruce | 1.6 m, 200 m | 4,176 + 6,024 | 97.7 % | 0 | 1.6 % | 107 / 94 % |
-| | 0.8 m, 100 m | 18,114 + 23,092 | 99.6 % | 1 | 1.0 % | 110 / 102 % |
-| Scots pine | 0.8 m, 100 m | 1,614 + 2,528 | 100.6 % | 1 | 0.9 % | 108 / 106 % |
-| | 0.4 m, 50 m | 5,052 + 7,036 | 99.4 % | 1 | 0.5 % | 110 / 109 % |
-| Silver birch | 1.6 m, 200 m | 19,000 + 3,430 | 97.5 % | 2 | 1.6 % | 96 / 103 % |
-| | 0.8 m, 100 m | 75,600 + 13,042 | 97.6 % | 2 | 1.1 % | 96 / 99 % |
-| Yoshino cherry | 0.8 m, 100 m | 32,882 + 7,266 | 101.4 % | 1 | 1.8 % | 106 / 101 % |
-| | 0.4 m, 50 m | 121,416 + 26,974 | 100.3 % | 2 | 1.0 % | 100 / 99 % |
-| Oregon white oak | 0.8 m, 100 m | 6,664 + 6,254 | 103.7 % | 2 | 1.3 % | 107 / **117 %** |
-| | 0.4 m, 50 m | 20,952 + 20,656 | 103.3 % | 1 | 0.9 % | 106 / **113 %** |
+| Norway spruce | 1.6 m, 400 m | 4,176 + 6,024 | 97.9 % | 1 | 0.9 of 57 px | **111.9** / 91.8 % |
+| | 0.8 m, 200 m | 18,114 + 23,092 | 99.3 % | 1 | 1.4 of 114 px | **110.8** / 99.5 % |
+| Scots pine | 0.8 m, 200 m | 1,614 + 2,528 | 100.3 % | 1 | 1.0 of 65 px | 106.9 / 107.8 % |
+| | 0.4 m, 100 m | 5,052 + 7,036 | 99.5 % | 1 | 0.8 of 129 px | 108.4 / **110.8 %** |
+| Silver birch | 1.6 m, 400 m | 19,000 + 3,430 | 102.2 % | 1 | 1.1 of 58 px | 98.5 / 107.1 % |
+| | 0.8 m, 200 m | 75,600 + 13,042 | 100.9 % | 2 | 1.5 of 115 px | 97.2 / 101.6 % |
+| | 0.4 m, 100 m | 224,480 + 43,240 | 101.1 % | 1 | 1.8 of 229 px | 98.4 / 102.0 % |
+| Yoshino cherry | 0.8 m, 200 m | 24,988 + 7,266 | 101.3 % | 0 | 1.4 of 52 px | 103.5 / 97.5 % |
+| | 0.4 m, 100 m | 89,046 + 26,974 | 100.4 % | 1 | 1.4 of 105 px | 97.1 / 97.6 % |
+| Oregon white oak | 0.8 m, 200 m | 6,664 + 6,254 | 104.0 % | 1 | 1.0 of 70 px | 106.1 / **116.8 %** |
+| | 0.4 m, 100 m | 20,952 + 20,656 | 103.7 % | 1 | 1.3 of 140 px | 106.0 / **113.1 %** |
 
-The bar: top within 2 pixels or 1.5 %, outline within 2 pixels or 2.5 %, cover 95 to 105 %, light within 10 %. Only the oak against the sun misses it.
+The bar: top within 2 pixels or 1.5 %, outline within 2 pixels or 2.5 %, cover 95 to 105 %, light within 10 %. Every step holds height, outline and cover. **Five steps on three trees miss the light:** both of the spruce with the sun, the pine's 0.4 m and both of the oak against it. The host accepted them for the first pull request on 24 Dec 2026; the bar stays, and the second one brings all three trees under 110 %.
+
+The birch's finest step, the spruce's two finest and the 0.2 m steps of the others were not measured in pictures; the core's test holds their shape.
 
 ## The reference for light
 
-Light and cover are held to the tree drawn sharply, 32 to 64 times as fine each way, and not to the full tree at one pixel each. Drawn from afar in ordinary pixels the full tree is itself wrong: a needle is a tenth of a pixel wide, and the card reads its normal past its edge. Against the sun the pine comes out 187 to 208 % as bright as the sharp tree and the spruce 147 to 161 %; under Three.js's plain light both were near 300 %. The host settled this reference on 23 Dec 2026.
+Light and cover are held to the tree drawn sharply, 32 to 64 times as fine each way, and not to the full tree at one pixel each. Drawn from afar in ordinary pixels the full tree is itself wrong: a needle is a tenth of a pixel wide, and the card reads its normal past its edge. Against the sun the pine comes out 208 to 224 % as bright as the sharp tree and the spruce 161 to 182 %; under Three.js's plain light both were near 300 %. The host settled this reference on 23 Dec 2026.
 
-## Why birch, oak and pine were too bright against the sun
+## Why some steps are too bright
 
-1. **Mostly the plain material.** Without light passing through leaves, a crown against the sun is nearly black, and small errors are a large share of it. With #338's light the birch fell from 27 to 3 % too bright and the pine from 25 to 6 %.
-2. **What is left is shade inside a group.** With shadows switched off, the young oak is within 2 % both ways and the young pine's excess with the sun falls from 18 to 7 %. Leaves of one group shade each other. The one piece in their place cannot shade itself, so it stands in the sun a little more.
-3. **It is not the hidden sky.** Each piece carries the mean of its leaves' shares, and with that share taken out altogether the oak still reads 112 %.
+1. **Mostly it was the plain material.** Without light passing through leaves, a crown against the sun is nearly black, and small errors are a large share of it. With #338's light, at 12 pixels, the birch fell from 27 to 3 % too bright and the pine from 25 to 6 %.
+2. **What is left is probably shade inside a group.** Leaves of one group shade each other. The one piece in their place cannot shade itself, so it stands in the sun a little more. With shadows switched off, a young oak is within 2 % both ways, and a young pine's excess with the sun falls from 18 to 7 %. On the grown trees this is probable, not proven.
+3. **It is not the hidden sky.** Each piece carries the mean of its leaves' shares, and with that share taken out altogether a young oak still reads 112 %.
 
 ## Bare trees
 
@@ -66,4 +69,4 @@ A walk from 160 m to 6 m, each change made at exactly the limits. `walk-changes.
 3. Birch, 12 pixels, at 16 m: slight.
 4. Spruce, 6 pixels, at 33 m: not seen. At 12 pixels it is slight.
 
-The clips are in `raw/s/`, not committed: `walk-*.mp4` at 12 pixels and 1, `walk6-*.mp4` at 6 and a half.
+So the limit is 6 pixels for all trees (host, 24 Dec 2026).
