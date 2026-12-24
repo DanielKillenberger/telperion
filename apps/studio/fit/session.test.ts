@@ -108,3 +108,32 @@ it("restores history specimens via restoreParams with genuine citations and leav
   expect(fitLib.restoreParams(structuredClone(libraryEntry))).toBe(true);
   expect(fitLib.live().steps[fitLib.live().head].params.library).toEqual(libraryEntry.library);
 });
+
+it("shows the tree check's trees in turn and puts its own back, and stops when the person shows something else", async () => {
+  vi.stubGlobal("requestAnimationFrame", (done: () => void) => setTimeout(done, 0));
+  const canvas = { working: null as GrowerParams | null, stats: null, error: null, busy: false, canvas: null, other: false };
+  let fit: FitSession | undefined;
+  function Host() { fit = useFit(OPENING_PARAMS, canvas, () => {}); return null; }
+  renderToStaticMarkup(createElement(Host));
+  const { tools } = fit!;
+  const draws = setInterval(() => { if (!canvas.other) canvas.working = tools.params(); }, 0);
+  const trees = [1, 2].map(seed => ({ ...OPENING_PARAMS, seed })), seen: number[] = [], left: boolean[] = [];
+  const restore = async (alone: boolean) => { left.push(alone); };
+  await tools.aside!(trees, async () => { seen.push(tools.params().seed); }, restore);
+  expect(seen).toEqual([1, 2]);
+  expect(tools.params()).toBe(OPENING_PARAMS);
+  // A blend takes the canvas while a specimen is up.
+  await expect(tools.aside!(trees, async () => { canvas.other = true; }, restore)).rejects.toThrow("interrupted");
+  canvas.other = false;
+  expect(tools.params()).toBe(OPENING_PARAMS);
+  // And while a picture of it is being taken.
+  await expect(tools.aside!(trees, async () => { canvas.other = true; canvas.working = null; await tools.capture(); }, restore)).rejects.toThrow("interrupted");
+  canvas.other = false;
+  // A timeline step chosen meanwhile stays.
+  await tools.apply({ ...OPENING_PARAMS, seed: 7 }, {});
+  await expect(tools.aside!(trees, () => tools.revert(0), restore)).rejects.toThrow("interrupted");
+  expect(tools.params()).toBe(OPENING_PARAMS);
+  expect(fit!.live().head).toBe(0);
+  expect(left).toEqual([true, false, false, false]);
+  clearInterval(draws);
+});

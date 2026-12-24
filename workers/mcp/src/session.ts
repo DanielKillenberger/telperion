@@ -42,6 +42,7 @@ export class StudioSession {
     const path = new URL(request.url).pathname;
     if (path === "/create") return this.create(await request.json() as { tokenHash: string });
     if (path === "/call") return json(await this.call(await request.json() as Pick<Call, "tool" | "args">));
+    if (path === "/allow") return json({ allowed: await this.allow((await request.json() as { token: string }).token) });
     if (path.endsWith("/ws")) return this.connect(request);
     return json({ error: "not_found" }, 404);
   }
@@ -58,6 +59,11 @@ export class StudioSession {
   private async create({ tokenHash }: { tokenHash: string }) {
     if (await this.record()) return json({ error: "exists" }, 409);
     return json({ expiresAt: await this.touch({ tokenHash, expiresAt: 0 }) });
+  }
+
+  /** Whether this is the token of the tab the session belongs to. */
+  private async allow(token: string) {
+    return await sha256(token) === (await this.record())?.tokenHash;
   }
 
   private async connect(request: Request) {
