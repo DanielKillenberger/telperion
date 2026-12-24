@@ -7512,6 +7512,24 @@
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: how many flat sectors the two farthest detail levels draw a leaf as; the leaf's own segments are uncounted by it."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Puts a step between two of a shoot's levels that are too far apart; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": "const MOST : usize = 14 ;",
+    "classification": "algorithm",
+    "reason": "Puts a step between two of a shoot's levels that are too far apart; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": "while i + 2 < e . levels . len ( ) & & e . levels . len ( ) < MOST {",
+    "classification": "algorithm",
+    "reason": "Puts a step between two of a shoot's levels that are too far apart; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/stage.rs",
     "site": "if input . canopy . rosette_fronds > 0 . & & input . canopy . leaflet_join > 0 . {",
     "classification": "algorithm",
