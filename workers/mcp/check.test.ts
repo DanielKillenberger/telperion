@@ -177,7 +177,15 @@ describe("file_engine_gap", () => {
     const { confirm } = await use("file_engine_gap", GAP);
     const body = JSON.stringify({ ...log.asked[0].body, gap: { ...GAP, confirm } });
     const send = async () => (await w.fetch(`/api/mcp/sessions/${created.sessionCode}/gap`, { method: "POST", headers: { Authorization: `Bearer ${created.hostToken}` }, body })).json();
-    const both = await Promise.all([send(), send()]);
+    // GitHub answers nothing until one report has its reply, so the other is still being filed.
+    const { fetch } = globalThis;
+    let free = () => {};
+    const held = new Promise<void>(resolve => { free = resolve; });
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => { await held; return fetch(url, init); });
+    const reports = [send(), send()];
+    await Promise.race(reports);
+    free();
+    const both = await Promise.all(reports);
     expect(both.map(r => r.status).sort()).toEqual(["filed", "running"]);
     expect(await send()).toMatchObject({ status: "already_there" });
     expect(github.issues).toHaveLength(1);
