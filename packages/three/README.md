@@ -2,12 +2,7 @@
 
 A grown Telperion tree as a Three.js `Group`, built from `telperion`'s public output alone: one mesh per wood chunk on a bark `MeshStandardMaterial`, and one `InstancedMesh` each for the leaves and, where the tree flowers, the flowers. Colours, roughness, each leaf's own hue and brightness, and the way the crown shades and lights itself ([below](#light-in-the-crown)) come from the family's material rows; nothing is species-specific. A lobed or toothed leaf is cut to its outline, in the picture and in its shadow ([below](#the-leafs-outline)). Every material is a `MeshStandardMaterial`, lit by your scene's own lights, shadows, environment, fog and tone mapping, under `WebGLRenderer` and `WebGPURenderer` (`three/webgpu`) alike. `three` is a peer dependency: 0.187 or 0.188, the versions every change is drawn on ([below](#versions-of-threejs)).
 
-Developing flowers use per-instance attributes for petal scale, skin scale and ripeness, with separate cuticle roughness. The same mesh carries the developed shape into shadow passes. WebGL needs no extra setup. `WebGPURenderer` needs the `three/tsl` module, for the light in the crown as well as for fruit, so pass it as an option. Without it a tree with developing fruit raises an error that names the option when it is first drawn, or earlier if you call `await renderer.compileAsync(scene, camera)` before the first picture, and any other tree is lit as Three.js lights a plain material.
-
-```ts
-import * as tsl from "three/tsl";
-const tree = buildThreeTree(output, family, { tsl });
-```
+**Install `three@0.188` or `three@0.187`.** TypeScript also needs `@types/three` of the same version. A complete page to start from is in the [main README](../../README.md#your-first-tree).
 
 ```ts
 import { TreeEngine, presetById } from "telperion";
@@ -17,8 +12,17 @@ const engine = await TreeEngine.create();
 const family = presetById("silver-birch");
 const tree = buildThreeTree(engine.build(family, { surface: true, foliage: true }), family);
 engine.dispose(); // the output's arrays are owned copies
-scene.add(tree); // any THREE.Scene, drawn by WebGLRenderer or WebGPURenderer
+scene.add(tree); // your THREE.Scene; without a light in it the tree is black
 // later: scene.remove(tree); tree.dispose();
+```
+
+Developing flowers use per-instance attributes for petal scale, skin scale and ripeness, with separate cuticle roughness. The same mesh carries the developed shape into shadow passes. WebGL needs no extra setup. `WebGPURenderer` needs the `three/tsl` module, for the light in the crown as well as for fruit, so pass it as an option. Without it a tree with developing fruit raises an error that names the option when it is first drawn, or earlier if you call `await renderer.compileAsync(scene, camera)` before the first picture, and any other tree is lit as Three.js lights a plain material.
+
+Here `output` is what `engine.build` returned:
+
+```ts
+import * as tsl from "three/tsl";
+const tree = buildThreeTree(output, family, { tsl });
 ```
 
 `buildThreeTree(output, family)` takes the output and the family it was built from. It throws, naming the fault, on an output with neither `surface` nor `foliage`, a malformed chunk or element buffer, placements without a reference box, or a material row that is not a finite number. `tree.dispose()` frees every geometry, material and instance buffer it allocated and empties the group; calling it again does nothing.
@@ -94,12 +98,13 @@ Let the device make the mip levels. The alpha outside a narrow leaf is a little 
 An output built with `motion: true` makes a tree that moves, by the core's own wind and contact solver:
 
 ```ts
-const tree = buildThreeTree(engine.build(family, { surface: true, foliage: true, motion: true }), family);
+const output = engine.build(family, { surface: true, foliage: true, motion: true });
+const tree = buildThreeTree(output, family);
 tree.setWind(0.6, 45, 0.35); // strength 0..1, direction in degrees, gust 0..1
 tree.setContacts([{ centre: [1.2, 3, 0], radius: 0.4, push: [0, -1, 0] }]); // in the tree's own space
 renderer.setAnimationLoop(ms => {
   tree.updateMotion(ms / 1000); // true while a limb is off rest
-  marker.position.fromArray(tree.deformPoint(7, tipOfLimb7)); // an anchor on a branch, also in the tree's space
+  const tip = tree.deformPoint(7, output.motion!.limbs[7].tipRest); // where limb 7's tip stands now, in the tree's space
   renderer.render(scene, camera);
 });
 ```

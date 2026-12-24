@@ -2,114 +2,123 @@
 
 ## Unreleased
 
-On `master`, against 0.5.0. The next release is 1.0; npm still has 0.5.0.
+What 1.0 brings against 0.5.0. [Moving from 0.5.0 to 1.0](docs/migration-1.0.md) has every change your code may need, with code before and after.
 
-### Breaking changes and migration
+### You may have to change something
 
-[docs/migration-1.0.md](docs/migration-1.0.md) has the full steps.
+- **A seed grows a different tree.** The growth laws and most presets changed; stay on 0.5.0 where one particular tree must not change (#240, #241, #249, #299, #307, #316, #318).
+- **A saved family must be converted.** 78 parameters are gone and the engine refuses a family that still has one, by name; the guide has a function that converts it (#259, #261, #264).
+- **Flowers open on a date.** Leaves and flowers share one calendar, so an unconverted family may show no flowers (#307).
+- **The leaf mesh is the uncut blade and a mask cuts it.** `telperion/three` does this for you; your own material must apply `foliage.mask` (#232, #324).
+- **`PRESETS` starts with another tree.** Ordinary is no longer in it; `ORDINARY` and `presetById("ordinary")` still work (#271).
+- **Fruit needs `{ tsl }` under `WebGPURenderer`.** Without it a Yoshino cherry throws when it is drawn, and the error shows the call to write (#276, #367).
+- **A push bends a bough less.** The same `push` moves a bough's tip a little under half as far, because boughs now resist by their thickness (#321).
+- **Two MCP tools are renamed or replaced.** `get_dials` is now `get_parameters` (#257), and `file_engine_gap` takes the place of `draft_engine_gap_issue` (#346).
 
-- **Seeds grow different trees.** Every shipped preset grows a different specimen at the same seed and age. The growth laws changed for all of them and most presets were retuned (#240, #241, #249, #299, #307, #316, #318). Stay on 0.5.0 if you need a particular tree again.
-- **Saved families need old parameters removed (#259, #261, #264).** 78 parameters are gone: most of `/skeleton` and `/radii`, `/shellDepth`, and `/surface/lobes`, `lobeDepth` and `twistRate`. The engine refuses a family that still carries one and names it. The migration guide has a function that converts a family. It keeps the ones that still count. `/surface/cambialFluting` and `/surface/spiralGrain` take the place of the three surface parameters.
-- **Flowers open on a date (#307).** A saved family that flowers may show none until its date is converted, because leaves and flowers now share one calendar. The function in the migration guide does this.
-- **`PRESETS` no longer lists Ordinary (#271).** Use `ORDINARY` or `presetById("ordinary")`, which still work. `PRESETS[0]` is now a different tree.
-- **The leaf mesh is the uncut blade, and a mask cuts it (#232, #324).** The lobes of a leaf used to be cut into the mesh. Now the texture `foliage.mask` holds the outline. `telperion/three` applies it to the picture and the shadow, and GLB exports carry it as a texture on the leaf material. An oak leaf keeps its lobes and takes 60 triangles where it took 172. European beech and silver birch leaves now show their teeth. If you draw `foliage.positions` with your own material, [apply the mask](packages/three/README.md#the-leafs-outline), or the leaves are smooth ovals. The mask is `null` where the mesh already is the outline, as for needles. It adds about 0.1 s to the first build of a leaf; `mask: false` leaves it out.
+### Slower, larger or not done yet
 
-### Unreal Engine 5.9 plugin (beta, Linux)
+- **Growing takes about twice as long.** On an M3 Max with other work running, both versions in turns, `engine.build` with wood and leaves took 2.0 to 2.8 times as long for five of the seven trees that 0.5.0 had: the oak 106 ms instead of 52, the spruce 501 instead of 181.
+- **Trees have more triangles.** The same five trees have 1.7 to 2.7 times the wood triangles.
+- **The download is larger.** `telperion.wasm` went from 1.05 to 1.51 MB (390 to 602 KB compressed), and `telperion/three` from 13 KB to about 160 KB, plus 42 KB for trees with flowers or marked bark.
+- **`telperion/three` costs more a frame.** On an RTX 3080 at 1200×1200, light in the crown took up to 3 ms more, bark and leaf patterns up to 4 ms under WebGL and 10 ms under WebGPU, a cherry's stalks 2 ms (#338, #343, #348).
+- **Two versions of three.js.** `telperion/three` accepts 0.187 and 0.188, the versions it is tested on. 0.5.0 let every later one in (#364).
+- **No detail levels in three.js yet.** `telperion/three` draws every tree in full at every distance, so it suits a few trees, not a forest.
+- **No wind under `WebGPURenderer`.** The tree stands still there, as in 0.5.0.
+- **Two Studio times stay behind 0.5.0.** On the desktop, switching to the Norway spruce takes 1.05 s instead of 0.61, and a fresh Yoshino cherry 1.39 s instead of 1.19 (#353).
+- **Some library trees turn slowly.** 19 took more than 50 ms a picture on an M3 Max when it was last measured, the slowest 100 (#339).
+- **Telperion and Laurelin do not glow in three.js.** They do in Studio.
+- **Their exports miss some light.** A `.glb` lacks the silver under Telperion's leaves, the bright edge of Laurelin's and the glow of the flowers (#362).
+- **Unreal is a beta for Linux only.** There is no Windows or macOS build.
 
-New since 0.5.0. Until 1.0 you build it from this repository; 1.0 brings a Linux zip that needs no Rust toolchain. The plugin is off by default: switch it on under **Edit > Plugins**. A project that already used the plugin from this repository must do so once too. See [docs/unreal-plugin.md](docs/unreal-plugin.md).
+### Studio
 
-- **Trees that grow, bend and fall (#228).** `ATelperionTreeActor` grows any shipped preset or a blend of two at runtime. Wind, pushes, axe strikes, pruning and felling move the same limbs, and boughs come to rest on the ground.
-- **Procedural bark and leaves (#237, #242, #251, #311, #322, #323).** The default materials use the same formulas as Tree Studio and ship no image textures.
-- **Your own species (#313).** `LoadFamilyJson`, `LoadFamilyJsonFile`, `SetParameters` or the component's **Family Json Path** grow a species exported from Studio, MCP or `tune`. Input it cannot use is refused with the reason, and the current tree stays.
-- **Many trees in real time (#309, #310).** 48 trees with wind, ray-traced shadows and Lumen drew at about 39 FPS at 1080p on an RTX 3080. `SetSeason` changes the season without rebuilding the tree, and moving colliders push wood and leaves aside.
-- **Cherries in bloom at a distance (#336).** Flowers far away are drawn with fewer triangles and the crown keeps its density. A forest view with a cherry in full bloom went from 71 to 43 ms a frame at 1080p on an RTX 3080.
-- **Growth on screen (#312, #315).** `StepGrowthYearAsync` builds the next year on a worker thread. `SetGrowthProgress` moves leaves and shoots through the year. The largest frame at a year change fell from 213–219 ms to 37–53 ms. `GrowthYearsAhead` builds several years before they are shown, so a fast time-lapse does not wait for a big tree.
-- **Autumn and motion (#315).** Leaves write motion vectors, fall one by one with their shadow, and take their autumn colour against the light. Blossoms hang on stalks.
-- **Far trees keep their twigs.** Each coarser level of the wood draws the branches and twigs with fewer sides and rings, so no leaf hangs in the air. A 30-year-old oak has about 452,000 wood triangles up close and 38,000 from 40 m away. In the C interface `telperion_mesh_wood_level_count` and `telperion_mesh_wood_level` give these levels.
-- **Needles keep their shape.** A pine or spruce shoot is drawn with its needles until they are about a pixel wide, where it used to turn into a plain stick from about 3 m. A conifer a few metres away costs 2 to 5 ms more a frame.
-- **No hitch when leaves open.** A tree no longer rebuilds all its leaves when they start or stop opening. In a forest of 31 trees that took 90 ms.
-- **`FoliageLodPixelError` is about broad leaves only**, and the same picture now needs a number a third higher: the default went from 4.8 to 6.4. If you set your own value, about 4/3 of it looks the same. The number is now in real pixels. Needles, scales and flowers keep to a pixel or two of their own.
+- **Smooth growth.** The tree grows in a worker, so the page keeps drawing (#256).
+- **Fast opening.** Growth starts at once and shaders compile only when a tree needs them (#353).
+- **Heavy trees open and turn.** Shoots and flowers have detail levels between the finest mesh and a card, and a lost graphics device is explained in plain words (#339).
+- **Studio on a phone.** The tree has the screen, one bar holds the controls and **Hide** clears them (#317).
+- **Growth controls.** Step a year either way, or grow on and pause, with the camera staying on its branch (#274).
+- **Links.** Every view has its own address with Back, Forward and Share (#236), also when an AI client chooses the tree (#359).
+- **Obstacles and pruning.** Place obstacles, schedule cuts and watch the tree grow around them (#223).
+- **Push a branch.** A branch follows the hand with its shoots and leaves, and springs back (#243, #321).
+- **Gusts.** Send a gust that travels across trees, shadows and water (#285).
+- **Light.** Daylight, Overcast, Backlight and Low sun, with neutral colour, soft shadows, sunbeams and glow (#234, #235, #286, #290).
+- **Bark.** Ridges, furrows, plates and moss are one relief that shapes both outline and shading and lasts with distance (#230, #233, #242, #282, #311, #323).
+- **Leaves and flowers up close.** Leaves have veins, their own pose and colour, and light through the blade; petals and fruit have their own finish (#232, #251, #260, #279, #284, #308, #342).
+- **Clean leaf tips.** A narrow leaf ends in its own point instead of a cut strap (#332).
+- **Autumn against the light.** A backlit leaf glows in its autumn colour, not green (#314).
+- **Valley Landscape.** The valley of 1,024 trees went from 22.6 to 44.0 pictures a second on an RTX 3080 (#306), distant conifers keep their needles (#224, #314), and a cut tree falls onto its neighbours (#227).
+- **Inspect LOD.** Press **L** to hold the detail levels while the camera moves on (#287).
+- **Plain words.** Studio says "parameters" throughout, and lists show species only (#269, #271).
+- **Gift trees.** A private link lets someone design a tree in words, carve a face into it and plant it in the valley (#300 to #304).
 
-### npm package
+### three.js
 
-- **Fruit and developing flowers (#276, #307).** `organ.coords` and `organ.development` give each flower's petal size, fruit size, ripeness and stalk growth. `telperion/three` draws all four. With `WebGPURenderer`, pass `three/tsl` as an option: `buildThreeTree(output, family, { tsl })`.
-- **Light in the crown (#338).** `telperion/three` shades a crown as the Studio does: light shines through leaves and petals, the inside of the crown is darker, and wood takes its colour from its age. It uses your scene's own lights, shadows and fog, with `WebGLRenderer` and, given `{ tsl }`, `WebGPURenderer`. `crownLight: false` turns it off. Wood geometry now has a `color` attribute, and wood, leaves and flowers an `aShade` one; flowers also have `aAlong`. A material of your own keeps working and may read them. `foliage.skyVisibility`, `organ.skyVisibility` and each chunk's `barkAges` hold the numbers for your own shader. See [the package's README](packages/three/README.md#light-in-the-crown).
-- **Bark and leaves up close.** `telperion/three` draws the Studio's bark ridges, furrows and moss, and a leaf's veins, mottle, margin, wax and felt, with `WebGLRenderer` and, given `{ tsl }`, `WebGPURenderer`. A worker bakes two small maps for each species after the tree is built. The tree stands in plain colours until then, and `tree.ready` says when it is complete. `maps` sets the maps' size or turns them off. If you merge the tree's meshes into one, build it with `merged: true`. Wood has a new `aBark` attribute, leaves have `aAlong` too, and it holds two numbers where it held one. In the package, each chunk's `barkChart` and `output.maps` hold the same for your own shader, and `bakeMaps` bakes the maps. See [the package's README](packages/three/README.md#bark-and-leaves-up-close).
-- **Peeling bark, pores and flower stalks.** `telperion/three` draws the pores of birch and cherry bark, bark that curls or is shed, and the stalks, cups and hanging clusters of flowers in their own colours. The shaders for these are two files of their own, fetched only for a tree that has them. `organ.stalks` holds the measures and colours of the stalks. `organ.indices` now ends with the triangles of the rachis where a species has one: a shader has to lay them, and until then they have no area.
-- **Three.js 0.187 and 0.188.** `telperion/three` draws the same tree on both, with both renderers, and `WebGPURenderer` draws it in a browser without WebGPU too. On 0.188 the shader did not compile before. The peer range is now `>=0.187.0 <0.189.0`, the versions the tree is tested on. A `LightProbe` lights nothing on 0.188, by Three.js's own choice.
-- **Leaf coordinates (#232).** `foliage.coords` holds two blade coordinates for every leaf vertex.
-- **Aerial roots stay planted (#278).** `deformPoint` and `telperion/three` hold the foot of a prop root still while its branch moves.
+- **The Studio's light.** Light shines through leaves and petals, the inside of a crown is darker, and wood takes its colour from its age (#338).
+- **Bark and leaves up close.** Bark has ridges, furrows and moss, leaves have veins, mottle and wax, drawn in about two seconds after the tree appears (#343).
+- **Peeling bark, pores and flower stalks.** Their shaders load only for a tree that has them (#348).
+- **Leaves with their real outline.** Lobes and teeth are cut in the picture and in the shadow (#324).
+- **Fruit and opening flowers.** Petals, fruit, ripeness and stalks follow the season (#276, #307).
+- **Both renderers.** All of this works with `WebGLRenderer` and, given `{ tsl }`, `WebGPURenderer` (#338, #343, #348).
+- **Options.** `crownLight`, `maps` and `merged` turn the light off, set or drop the patterns, and prepare a tree for merging into one mesh (#338, #343).
+- **A flower cluster moves as one.** Its flowers no longer pull off their axis in the wind (#358).
+- **`WebGPURenderer` without WebGPU.** It draws the trees in a browser that has only WebGL 2 too (#364).
 
-### Species
+### npm core
 
-- **Four new trees (#227).** Yoshino cherry, Scots pine, weeping willow and Japanese maple. With them, 11 species and the Ordinary baseline ship.
-- **Oregon white oak (#241).** The crown is upright, broad and lobed at ages 40 and 80, where it used to be sparse around a few poles.
-- **Cherry flowers (#316).** The Yoshino cherry carries flowers of their real size on their own stalks. The median width went from 41 to 32 mm, petals of one cluster almost never cut through each other, and side buds of young wood flower too.
+- **New trees.** Yoshino cherry, Scots pine, weeping willow and Japanese maple (#227).
+- **Better trees.** The Oregon white oak has a broad, lobed crown (#241) and the cherry flowers of their real size (#316).
+- **Seeds differ more.** Seeds of one species differ in vigour, branching, lean and clear trunk (#249).
+- **One law for branches and twigs.** Twigs extend, fork and steer as branches do, with bends and tapered tips (#225, #240, #299).
+- **A year in the tree's life.** One clock opens flowers, grows leaves, sets fruit, and colours and sheds leaves (#307).
+- **Shade decides.** A shoot in deep shade does not flower (#335), and a plant in a lean year drops its costliest shoots before it dies (#333).
+- **Crowns.** New parameters for tall and flat-topped crowns, several stems and low shrubs (#238, #255, #258, #288, #296, #298).
+- **Trunks.** New parameters for water-storing, fluted and twisted trunks, shoulders, burls and old knuckles (#250, #254, #261 to #265, #268).
+- **Roots.** Aerial roots grow into props (#278), and main roots join the trunk without a seam (#311).
+- **Leaf arrangement.** Opposite pairs, conifer sprays and scales, palmate and twice-divided leaves, and rosettes (#244, #245, #246, #273, #277).
+- **Fan leaves.** `/canopy/leafletJoin` makes one pleated blade that splits part of the way (#340).
+- **Leaf edges and flowers.** Teeth, rolled edges and felt (#232, #289), and tubular and two-lipped flowers (#281).
+- **Flower stalks.** They have their own colours (#322) and can fork, and a cluster may hold more than 64 flowers (#358).
+- **Bark parameters.** Peeling in several ages (#280, #282), and moss that follows the species with `/material/barkMoss` (#341).
+- **Clean joints.** Forks, limbs and fine shoots meet without steps or gaps (#266, #270, #275, #283, #318).
+- **Clean needles.** Shootlets are spread evenly to the tip (#297), and round needles no longer fold flat (#327).
+- **A cut leaves nothing behind.** Twigs, leaves and flowers inside the cut region are gone too (#326).
+- **TypeScript with `module: nodenext`.** The package's types compile there too, and `@types/three` is named as an optional peer (#367).
+- **More data for your own renderer.** Sky share, bark age and position, leaf and flower coordinates, flower development, stalks and root stations (#232, #276, #331, #338, #343, #348).
 
-### Growth and geometry
+[docs/parameters.md](docs/parameters.md) lists every parameter. A new one that a preset does not use changes nothing there.
 
-- **More difference between seeds (#249).** Seeds of one species now differ in vigour, branching, lean, clear trunk height and yearly growth.
-- **One law for branches and twigs (#225, #240, #299).** Twigs extend, fork and steer as branches do, with bends at their nodes, collars and tapered tips. Close views draw more wood triangles than before.
-- **A year in the tree's life (#307).** One yearly clock opens flowers, grows leaves, sets fruit, and colours and sheds leaves. `/bloom/displayPhase` sets the time of year a whole age shows, and `/bloom/seasonAdvance` moves it.
-- **Fruit (#276).** Nine parameters set flowering on old wood, fruit set, growth, ripening time and skin.
-- **Tall broadleaved crowns (#238).** `apicalRelaxHeightM`, `sympodialOrderDecay` and `crownClearStrength` under `/traits/form` let main boughs fork while finer branches stay calm.
-- **Multi-stem trees and shrubs (#255, #288, #296, #298).** `basitony` grows more stems from the root collar and `basalStoolSpread` roots each on its own. `basalBudRelease`, `basalDecumbency` and `shootOrthotropy` shape low shrubs. `caulineStemShare` puts leaves directly on young stems. `heightScale` now goes down to 0.25 m.
-- **Flat-topped crowns (#258).** `/traits/form/crownArrest` stops the leader near its final height and spreads the top into radiating boughs, as in baobab, umbrella acacia and stone pine.
-- **Water-storing trunks (#250, #254, #262, #263, #268).** `/traits/wood/storageParenchyma` and `storageFocus` swell the trunk, narrow it below the main arms and raise shoulders, burls and folds.
-- **Old boughs (#265).** A bough that loses its tip turns at a blunt knuckle and puts out a tuft of fine shoots.
-- **Fluted and twisted trunks (#261, #264).** `/surface/cambialFluting` raises ridges that run from real roots to real branches, and `/surface/spiralGrain` winds them.
-- **Aerial roots (#278).** `adventitiousRooting`, `aerialPersistence` and `rootGravitropism` under `/traits/roots` grow hanging roots that become props once they reach the soil. Palm stems no longer fold into a cuff at the ground.
-- **Leaf and branch arrangement (#244, #245, #246, #273, #277, #298).** New parameters grow opposite pairs, flat conifer sprays and scales, palmate leaves and fan palms, twice-divided leaves, rosettes on branch tips, and needles that open with age.
-- **Fan leaves that split part of the way.** `/canopy/leafletJoin` keeps neighbouring segments of a divided leaf joined for a share of their length, so a fan palm's leaf is one pleated blade with fingers.
-- **Flower stalks that fork.** With `/bloom/stalkBranching` above 0 the stalks of a cluster bear smaller stalks, as in rowan, elder and mango, and the head breaks up into groups. A cluster holds any number of flowers; `/bloom/florets` used to stop at 64. No shipped preset forks yet.
-- **A cluster moves as one in the wind.** In Studio and `telperion/three` each flower used to follow the limb nearest to itself and could pull off its cluster's axis. All of them now follow the limb the cluster sits on. This changes how Telperion and Laurelin move; at rest they are the same.
-- **Leaf edges (#232, #289).** `palmate`, `serrationDepth`, `serrationCount` and `marginRoll` under `/element` shape rays, teeth and rolled edges.
-- **Tubular and two-lipped flowers (#281).** `corollaFusion`, `bilateralSymmetry` and `lowerLipScale` under `/bloom`.
-- **Joined forks and roots (#266, #270, #275, #283, #311).** Limbs, fine shoots and main roots meet the wood they grow from without a seam.
-- **A cut leaves nothing behind (#326).** `GrowthSession::cut` removes every twig, leaf and flower that starts inside the region. A twig that crosses the edge ends there in a flat face, as a cut limb does. Twigs used to keep their full length, up to 1.9 m past the cut. The Unreal plugin and exports show the same cut tree.
-- **Limbs in one piece (#318).** A limb used to be drawn as a row of stepped sleeves where its shoots bend, most visibly on the Scots pine. Each limb is now one smooth piece on 11 of the 12 presets; the date palm had no such steps. Close views no longer drop limbs.
-- **Even spacing on conifer twigs (#297).** Shootlets are spread by twig length and reach the tip.
-- **Round needles keep their thickness (#327, issue #320).** A round needle built from two columns (`sectionRoundness` of 0.5 or more, `crossSegments` of 2) used to fold flat onto itself, with a hard jump of shade along it. It is now an open half shaft with two sides and a keel. The Scots pine uses it.
+### Unreal Engine 5.9 (beta, Linux)
 
-New parameters that a preset does not use change nothing there. [docs/parameters.md](docs/parameters.md) lists all of them.
+New since 0.5.0. It comes as a zip that needs no Rust ([docs/unreal-plugin.md](docs/unreal-plugin.md), #328).
 
-### Studio and Forest materials and light
+- **Trees that grow, bend and fall.** Any shipped preset or a blend of two grows at runtime; wind, pushes, axe strikes, pruning and felling move the same limbs (#228).
+- **The Studio's materials.** Bark, leaves, moss and stalks use the same formulas and ship no image textures (#237, #242, #251, #311, #322, #323, #344).
+- **Your own species.** Load a family exported from Studio, MCP or `tune`; input it cannot use is refused with the reason (#313).
+- **Many trees.** 48 trees with wind, ray-traced shadows and Lumen drew at about 39 pictures a second at 1080p on an RTX 3080 (#309).
+- **Seasons without a rebuild.** `SetSeason` changes the season at once (#309), and leaves fall one by one with their shadow (#315).
+- **Growth on screen.** The next years are built on a worker, and leaves and shoots move through the year (#312, #315, #336).
+- **Things push through.** Moving colliders push wood and leaves aside (#310).
+- **Far trees keep their twigs and needles.** No leaf hangs in the air; a pine 5 m away takes about 11 ms a frame, an oak 6 (#355).
+- **Cherries in bloom at a distance.** Far flowers are drawn with fewer triangles and the crown keeps its density (#336).
 
-- **Bark (#230, #233, #242, #282, #311, #323).** Furrows, plates, fibres and torn edges come from a stress model of the bark. One relief shapes the trunk's outline and its shading, and it lasts until the picture no longer resolves it. The Oregon white oak's furrows are 53 mm deep on a mature trunk, at every distance. Moss, runoff and soil splash follow the tree's shape.
-- **Peeling bark (#280, #282).** `/material/exfoliation` and six colour parameters show several ages of peeling bark and narrow the sheets on smaller branches.
-- **Leaves (#232, #242, #251, #260, #289, #308).** Every leaf has its own pose, outline and colour. Light through a leaf depends on its pigment and thickness. `leafFormVariation`, `leafChromaVariation` and `leafBackPubescence` are under `/material`.
-- **Autumn against the light (#314).** A backlit autumn leaf glows in its autumn colour. It used to glow green.
-- **Flower stalks and cups (#322).** `/material/stalk*`, `/material/cup*` and `/material/stalkShare` give a flower's stalk and cup their own colours. The Yoshino cherry's are dull red. In Studio and Forest, stalks now catch the sun on the side that faces it.
-- **Petals and fruit (#279, #284).** Petals show veins, a warmer throat and a soft sheen. Fruit shows wax, russet and shadow.
-- **Shade inside the crown (#235).** Each leaf's light comes from the real leaves around it. Studio has Daylight, Overcast, Backlight and Low sun.
-- **Sky, sunbeams and bloom (#234, #286, #290).** Neutral daylight colour, soft contact shadows, sun shafts through the crown and a four-level glow.
+### Exports
 
-### Studio and Forest speed and motion
+- **Export from Studio.** Studio writes a `.glb` and shows the fitted collision capsules (#222).
+- **Leaves with their real outline.** The outline is a texture on the leaf material, as in three.js (#324).
+- **Whole limbs and clean cuts.** Exports show the same limbs in one piece and the same cut trees as Studio (#318, #326).
+- **Flowers with their stalks.** A `.glb` of a tree in bloom holds each stalk, its cup and the axis of its cluster. The file grows with them: a Yoshino cherry went from 26.0 to 36.4 MB. In Rust, `telperion_export::Scene` has a new field, `bloom` (#361).
+- **Telperion and Laurelin keep their leaf colours.** Their leaves were dark brown in a `.glb`; they are green and dark green, as in Studio. In Rust, pass `&family.applied().material` as `Scene::material` (#362).
 
-- **Smooth growth (#256).** Studio grows the tree in a Web Worker. Growing the 80-year Oregon white oak went from 33.3 to 57.2 FPS on an RTX 3080. Frames over 50 ms fell from 242 to 21 across seven measured scenes.
-- **Landscape (#285, #306).** The valley with 1,024 trees went from 22.6 to 44.0 FPS in the browser and uses about 100 MiB less graphics memory. A gust travels across trees, shadows and water.
-- **Distant conifers (#224, #314).** Norway spruce and Scots pine keep their needles' area with distance and have a new middle level of detail. A view of eight conifers went from 12.4 to 6.85 ms.
-- **Push a branch (#243, #321).** In Studio, a branch follows the hand at once with its shoots and leaves, bends by its length, thickness and wood, and springs back. Fine twigs bend from their base.
-- **Felling (#227).** A tree in Landscape can be cut and falls onto the slope against its neighbours.
-- **LOD inspection (#287).** Press **L** to hold the detail levels while the camera moves on, and colour them by level or wind.
+### Library and MCP
 
-### Studio, library and gift apps
-
-- **Every library tree opens and turns in the browser.** A shoot of thousands of needles had nothing to draw between its finest mesh and a card, so four species took the graphics processor away and about thirty turned at a few frames a second. Shoots, compound leaves and flowers now have steps in between, each hiding as much sky as the finest and wearing its colour. A crown is drawn as before at rest and turns in the Studio at rates listed in the pull request. When a machine still cannot draw a tree, the page says so in plain words, and **Retry build** or another tree starts afresh.
-- **Studio on a phone (#317).** The tree has the screen. One bar at the bottom holds the age and opens one sheet at a time, and the tree moves into the space that is left. **Hide** clears it all. On a phone of 390×844 the resting controls cover 16% of the screen, down from 62%.
-- **Export and collision shapes (#222).** Studio exports a `.glb` and shows the fitted collision capsules.
-- **Exported flowers have stalks.** A `.glb` of a tree in bloom holds each flower's stalk, forks included, its cup and the axis of its cluster, in the colours of `/material/stalk*` and `/material/cup*`. Every flower used to float. A skinned file keeps a whole cluster on one joint. Files of flowering trees grow: a Yoshino cherry with 131,000 flowers went from 26.0 to 36.4 MB. Trees without flowers export as before. In Rust, `telperion_export::Scene` has a new field, `bloom`: pass `&family.applied().bloom`.
-- **Exported Laurelin and Telperion keep their leaf colours.** A `.glb` of either had dark brown leaves. They are now green and dark green, as in Studio. The silver under Telperion's leaves, the bright edge of Laurelin's and the glow of the flowers are still missing. In Rust, pass `&family.applied().material` as `Scene::material`.
-- **Obstacles and pruning (#223).** Place obstacles, schedule cuts and replay how the tree grows around them.
-- **Links (#236).** Every Studio view has its own address, with Back, Forward and Share.
-- **Growth controls (#274).** Step one year either way, or grow on and pause. The camera stays on its branch.
-- **Your own tree in the library (#325).** A changed tree shows **Add to library**. The form asks for two names and has a default licence, and the new tree gets a link to copy. The library also opens trees stored by earlier releases, with today's shading and leaf curl. A tree that used the retired trunk lobes or twist is refused, with the parameter to use instead.
-- **Library and Tree Space (#252, #305, #329).** The library updates while it is open and shows pictures of the drawn tree, with broad leaves as broad leaves, old bark and autumn colour. The Tree-Space map blends the three nearest trees.
-- **MCP (#257, #267).** `search_parameters` finds parameters by a few words, and `get_parameters` filters and lists groups.
-- **An independent check of a tree (MCP).** `check_tree` has three specimens of a real or an imaginary tree judged by a model that did not make it. `try_parameters` grows a parameter at its ends and between. `file_engine_gap` turns a proven gap in the engine into a GitHub issue once you agree. It replaces `draft_engine_gap_issue` and the `report-engine-gap` prompt.
-- **Species lists (#269, #271).** Lists show the 11 species without the Ordinary baseline. Studio says "parameters" throughout.
-- **Gift trees (#300 to #304).** A private link lets someone design a tree in words, carve a face into its trunk and plant it in the valley.
-- **Deployment (#272).** CI deploys the site with its library database and the MCP relay from the same commit.
+- **The library.** It holds [COUNT] species, updates while it is open and shows pictures of the drawn tree (#252, #305).
+- **True pictures.** Cards show broad leaves, old bark, autumn colour, roots and a flat foot (#329, #331).
+- **Your own tree.** **Add to library** asks for two names and gives you a link; trees from earlier releases still open unless they used the retired trunk lobes or twist (#325).
+- **Tree Space.** The map blends the three nearest trees (#252).
+- **Find a parameter.** `search_parameters` takes a few words, and `get_parameters` filters and lists groups (#257).
+- **An independent check.** `check_tree` has the tree judged by a model that did not make it; it compares each part with a photograph before it answers (#346, #363). `try_parameters` grows a parameter at its ends (#346).
+- **Report a gap.** `file_engine_gap` files a GitHub issue once a gap in the engine is proven and you agree (#346).
+- **One deployment.** The site, its library and the MCP relay go live from the same commit (#272).
 
 ## 0.5.0
 
