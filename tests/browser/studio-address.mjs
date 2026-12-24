@@ -1,0 +1,184 @@
+// The address of the Studio while an agent works on it over MCP (spec
+// the-address-follows-the-tree-an-agent-chooses). It walks the page itself in a
+// plain headless Chromium: the stage, the library and the relay are stand-ins.
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { createServer } from 'vite';
+import { CATALOGUE } from '../../src/browser/presets.generated.ts';
+import { MOCK_STAGE_ESM } from './mock-stage.mjs';
+
+const REFUSED_AGE = 11;
+const entry = (id, name, preset, age, status = 'ok') => {
+  const family = { ...structuredClone(CATALOGUE.find(tree => tree.id === preset).family), age };
+  return { id, common_name: name, author: 'ada', licence: 'CC0 1.0', provenance_json: { notes: '', sources: [], citations: {} },
+    family_json: family, seed: family.skeleton.seed, age, status };
+};
+const LIBRARY = [entry('alder', 'Alder of ada', 'japanese-maple', 5), entry('birch', 'Birch of ada', 'silver-birch', 6),
+  entry('refused', 'Refused tree', 'silver-birch', REFUSED_AGE), entry('stale', 'Stale tree', 'silver-birch', 7, 'stale')];
+const A = '/?tree=alder&tab=fit', B = '/?tree=birch&tab=fit';
+const LIFT = '/canopy/upward';
+
+const server = await createServer({
+  configFile: fileURLToPath(new URL('../../vite.site.config.ts', import.meta.url)),
+  server: { host: '127.0.0.1', port: 0, hmr: false }, logLevel: 'error',
+});
+await server.listen();
+const site = `http://127.0.0.1:${server.httpServer.address().port}`;
+const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+
+/** The Studio at `path` with an agent paired. */
+async function studio(path) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  page.setDefaultTimeout(30_000);
+  const errors = [], waiting = new Map();
+  page.on('pageerror', error => errors.push(String(error)));
+  let socket;
+  await page.addInitScript(age => {
+    window.__mockRefusedAge = age;
+    // A held page keeps the selected tree from settling.
+    const next = window.requestAnimationFrame.bind(window), held = [];
+    window.requestAnimationFrame = run => window.__held ? held.push(run) : next(run);
+    window.__release = () => { window.__held = false; held.splice(0).forEach(next); };
+  }, REFUSED_AGE);
+  await page.route('**/packages/render/rust-stage.ts*', route =>
+    route.fulfill({ contentType: 'application/javascript; charset=utf-8', body: MOCK_STAGE_ESM }));
+  await page.route('**/api/trees/*', route => {
+    const found = LIBRARY.find(tree => route.request().url().endsWith('/' + tree.id));
+    return route.fulfill(found ? { json: found } : { status: 404, json: {} });
+  });
+  await page.route('**/api/mcp/sessions', route => route.fulfill({
+    headers: { 'access-control-allow-origin': '*' }, json: { sessionCode: 'TEST-CODE', hostToken: 'token' } }));
+  await page.routeWebSocket('**/api/mcp/sessions/*/ws', ws => {
+    socket = ws;
+    ws.onMessage(data => {
+      if (data === 'ping') return;
+      const reply = JSON.parse(data);
+      waiting.get(reply.id)(reply);
+    });
+  });
+  await page.goto(site + path);
+  const tree = () => page.locator('.summary strong').first().innerText();
+  // Polled by the clock, since a held page gives no frames.
+  const stands = name => page.waitForFunction(name => document.querySelector('.summary strong')?.textContent.startsWith(name)
+    && / ms$/.test(document.querySelector('.summary .gd-note')?.textContent ?? ''), name, { polling: 50 });
+  const address = () => page.evaluate(() => location.pathname + location.search);
+  let calls = 0;
+  return {
+    page, errors, tree, stands, address,
+    entries: () => page.evaluate(() => history.length),
+    /** The address once it has rested past the page's debounce. */
+    async rests() { await page.waitForTimeout(400); return address(); },
+    async pair() {
+      await page.getByRole('button', { name: 'AI Fit', exact: true }).click();
+      await page.getByRole('button', { name: 'Start live session' }).click();
+      await page.getByText('Session code').waitFor();
+    },
+    call(tool, args) {
+      const id = String(++calls);
+      const reply = new Promise(done => { waiting.set(id, done); });
+      socket.send(JSON.stringify({ type: 'call', id, tool, args }));
+      return reply;
+    },
+  };
+}
+
+const did = async reply => { const got = await reply; assert(got.ok, got.error); return got.result; };
+const refused = async (reply, why) => { const got = await reply; assert(!got.ok && why.test(got.error), JSON.stringify(got)); };
+
+/** The Studio on alder with an agent paired, before anything is selected. */
+async function onAlder() {
+  const at = await studio('/?tree=alder');
+  await at.stands('Alder of ada');
+  await at.pair();
+  assert.equal(await at.rests(), A);
+  return at;
+}
+
+const cases = {
+  async 'R1 the address names the chosen tree, and reloading shows it'() {
+    for (const opened of ['/?tree=alder', '/']) {
+      const at = await studio(opened);
+      await at.stands(opened === '/' ? 'European beech' : 'Alder of ada');
+      await at.pair();
+      await did(at.call('select_preset', { id: 'birch' }));
+      assert.equal(await at.rests(), B, opened);
+      await at.page.reload();
+      await at.stands('Birch of ada');
+      assert.equal(await at.rests(), B, opened);
+      await at.page.close();
+    }
+  },
+  async 'R2 an edit keeps the tree with its age, seed and overrides'() {
+    const at = await onAlder();
+    await did(at.call('select_preset', { id: 'birch' }));
+    await did(at.call('set_tree_basics', { age: 9, seed: 77 }));
+    await did(at.call('apply_patch', { set: { [LIFT]: 0.3 } }));
+    const address = new URL(await at.rests(), site);
+    assert.deepEqual(Object.fromEntries(address.searchParams), { tree: 'birch', tab: 'fit', age: '9', seed: '77', [LIFT]: '0.3' });
+    await at.page.close();
+  },
+  async 'R3 a step back names the tree that step shows'() {
+    const at = await onAlder();
+    const { step } = await did(at.call('get_studio_state', {}));
+    await did(at.call('select_preset', { id: 'birch' }));
+    await did(at.call('revert_to_step', { step }));
+    assert.equal(await at.rests(), A);
+    await did(at.call('revert_to_step', { step: step + 1 }));
+    assert.equal(await at.rests(), B);
+    // The person's own button, and the tree the page began with.
+    await at.page.getByRole('button', { name: 'Revert' }).last().click();
+    await at.stands('European beech');
+    assert.equal(await at.rests(), '/tree/european-beech/fit');
+    await at.page.close();
+  },
+  async 'R4 a selection that comes to nothing changes neither tree nor address'() {
+    const at = await onAlder();
+    const entries = await at.entries();
+    await refused(at.call('select_preset', { id: 'missing' }), /unavailable/);
+    await refused(at.call('select_preset', { id: 'stale' }), /^Stale tree/);
+    await refused(at.call('select_preset', { id: 'refused' }), /^build-refused/);
+    await at.stands('Alder of ada');
+    assert.equal(await at.rests(), A);
+    // A step taken while birch still grows overtakes it.
+    await did(at.call('set_tree_basics', { age: 8 }));
+    await at.page.evaluate(() => { window.__held = true; });
+    const late = at.call('select_preset', { id: 'birch' });
+    await at.stands('Birch of ada');
+    assert.equal(await at.rests(), A + '&age=8');
+    await at.page.getByRole('button', { name: 'Revert' }).first().click();
+    await at.page.evaluate(() => window.__release());
+    await refused(late, /^stale-step/);
+    await at.stands('Alder of ada');
+    assert.equal(await at.rests(), A);
+    assert.equal(await at.entries(), entries);
+    await at.page.close();
+  },
+  async 'R5 one selection is one entry of the history'() {
+    const at = await onAlder();
+    const entries = await at.entries();
+    await did(at.call('select_preset', { id: 'birch' }));
+    assert.equal(await at.rests(), B);
+    assert.equal(await at.entries(), entries + 1);
+    await at.page.goBack();
+    await at.stands('Alder of ada');
+    assert.equal(await at.rests(), A);
+    await at.page.goForward();
+    await at.stands('Birch of ada');
+    assert.equal(await at.rests(), B);
+    assert.equal(await at.entries(), entries + 1);
+    await at.page.close();
+  },
+};
+
+let failed = 0;
+try {
+  for (const [name, run] of Object.entries(cases)) {
+    try { await run(); console.log('ok   ' + name); }
+    catch (error) { failed++; console.log(`FAIL ${name}\n     ${String(error.message).split('\n').slice(0, 12).join('\n     ')}`); }
+  }
+} finally {
+  await browser.close();
+  await server.close();
+}
+process.exitCode = failed ? 1 : 0;
