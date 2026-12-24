@@ -177,8 +177,16 @@ describe("file_engine_gap", () => {
     const { confirm } = await use("file_engine_gap", GAP);
     const body = JSON.stringify({ ...log.asked[0].body, gap: { ...GAP, confirm } });
     const send = async () => (await w.fetch(`/api/mcp/sessions/${created.sessionCode}/gap`, { method: "POST", headers: { Authorization: `Bearer ${created.hostToken}` }, body })).json();
-    const both = await Promise.all([send(), send()]);
-    expect(both.map(r => r.status).sort()).toEqual(["filed", "running"]);
+    // GitHub answers the first only once the second has been turned away.
+    let free = () => {};
+    const held = new Promise<void>(resolve => { free = resolve; });
+    const answer = vi.fn(fetch);
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => { const said = answer(url, init); await held; return said; });
+    const first = send();
+    await vi.waitFor(() => expect(answer).toHaveBeenCalled());
+    expect(await send()).toMatchObject({ status: "running" });
+    free();
+    expect(await first).toMatchObject({ status: "filed" });
     expect(await send()).toMatchObject({ status: "already_there" });
     expect(github.issues).toHaveLength(1);
   });

@@ -38,4 +38,4 @@ The Studio's shadows, the forest and its shadows, and a share of the leaves aske
 
 ## Not measured
 
-Speed of a whole view. The rule adds one number for each tree and a few instructions for each leaf; the vertex counts are unchanged.
+Speed of a whole view. The rule adds one number for each tree and a few instructions for each leaf; the triangles are as many as before. The widened shapes store corners of their own, so a leaf's mesh holds more of them.

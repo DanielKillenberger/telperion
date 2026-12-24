@@ -44,8 +44,16 @@ fn own(
 ) -> f64 {
     let grown = |i: usize, p: Vec3, size: f64| {
         let centre = middle(i);
-        let p = centre + (p - centre) * size;
-        Vec3::new(p.x as f32 as f64, p.y as f32 as f64, p.z as f32 as f64)
+        // What lies in line with the centre stays to the bit.
+        let from = |p: f64, centre: f64| match (p - centre).abs() < 1e-9 {
+            true => p,
+            false => f64::from((centre + (p - centre) * size) as f32),
+        };
+        Vec3::new(
+            from(p.x, centre.x),
+            from(p.y, centre.y),
+            from(p.z, centre.z),
+        )
     };
     let (mut low, mut high) = (0.7_f64, most);
     let mut moved = e.positions.clone();
@@ -108,6 +116,13 @@ pub(super) fn keep(e: &mut Element) {
         e.level_indices[range].copy_from_slice(&coarse);
         e.levels[k].deviation = e.levels[k].deviation.max(moved);
     }
+    // One that now stands no nearer than a cheaper one is never drawn.
+    let mut nearest = f64::INFINITY;
+    e.levels.retain(|l| {
+        let nearer = l.deviation < nearest;
+        nearest = nearest.min(l.deviation);
+        nearer
+    });
 }
 
 /// The blade each corner belongs to, by the least corner of it.
