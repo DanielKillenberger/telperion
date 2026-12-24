@@ -26,6 +26,8 @@
 
 The bar: top within 2 pixels or 1.5 %, outline within 2 pixels or 2.5 % on every side, cover 95 to 105 % on average and 90 % on each side, light within 10 %. Shape and cover are read from 8 sides, light from 2, with the sun behind the camera and before it. Every step holds height, outline and cover. **Seven light numbers on four trees are over 110 %:** the spruce's two finest steps with the sun, and against it the pine's 0.8 m, the birch's 1.6 m and all three of the oak. The host accepted the spruce, the pine and the oak as measured on 24 Dec 2026, the oak then at 117 %, and the bar stays: the second pull request brings the trees under it.
 
+`still-<tree>.jpg` has one row a step at 6 pixels a group: the full tree, the same drawn sharply, the step, then the three against the sun. `still-spruce-heights.jpg` and `still-oak-heights.jpg` show the trees 80, 160 and 320 pixels high.
+
 The full tree is drawn as #343 draws it, with its bark's and leaves' maps; a step has none. Before #343 the oak read 116.8 % and the birch 107.1 % at their coarsest step, so the maps moved this by 3 to 4 points. A step whose leaves wore the mean of the same maps read 65 to 72 % against the sun on the oak and the birch, so it stays plain.
 
 ## The reference for light
@@ -76,27 +78,40 @@ With #339 a leaf or shoot has levels of its own. `buildThreeTree(output, family,
 
 | Tree, age | Level, triangles, from | Cover | Light, with / against the sun |
 |---|---|---|---|
-| Norway spruce, 15 | 9.2 mm, 6, 14 m | 98 % | **120** / 94 % |
-| | 5.4 mm, 64, 8 m | 102 % | 107 / **112 %** |
-| | 1.9 mm, 480, 3 m | 100 % | **111** / 101 % |
-| Scots pine, 15 | 22 mm, 6, 33 m | **91 %** | **116** / 96 % |
-| | 13 mm, 64, 20 m | **94 %** | 97 / **126 %** |
-| | 4.9 mm, 256, 7 m | 101 % | 106 / 100 % |
-| Silver birch, 15 | 7.3 mm, 40, 11 m | **90 %** | 98 / 100 % |
-| | 3.6 mm, 60, 5 m | 97 % | 100 / 101 % |
-| Oregon white oak, 25 | 14 mm, 8, 21 m | **94 %** | 100 / 102 % |
-| | 7.1 mm, 16, 11 m | 99 % | 100 / 100 % |
-| Yoshino cherry, 15 | 8.4 mm, 16, 13 m | 100 % | 97 / 99 % |
+| Norway spruce, 15 | 12.3 mm, 6, 18 m | 98 % | **117** / 92 % |
+|  | 7.3 mm, 64, 11 m | 103 % | 104 / **112** % |
+|  | 2.5 mm, 480, 3.8 m | 100 % | 101 / 96 % |
+|  | 1.8 mm, 580, 2.7 m | 100 % | 101 / 99 % |
+| Scots pine, 15 | 28.9 mm, 6, 43 m | **91 %** | **116** / 96 % |
+|  | 17.1 mm, 64, 26 m | **94 %** | 97 / **126** % |
+|  | 6.3 mm, 256, 9.5 m | 101 % | 105 / 100 % |
+|  | 2.1 mm, 512, 3.2 m | 100 % | 104 / 99 % |
+|  | 1.3 mm, 828, 2 m | 99 % | 96 / 98 % |
+| Silver birch, 15 | 10.7 mm, 40, 16 m | **88 %** | 100 / 101 % |
+|  | 5.3 mm, 60, 8 m | 96 % | 101 / 103 % |
+|  | 2.7 mm, 100, 4 m | 100 % | 101 / 102 % |
+| Oregon white oak, 25 | 19.5 mm, 8, 29 m | **94 %** | 106 / 103 % |
+|  | 9.7 mm, 16, 15 m | 100 % | 106 / 100 % |
+|  | 2.4 mm, 32, 3.7 m | 100 % | 101 / 96 % |
+| Yoshino cherry, 15 | 2.2 mm, 16, 3.3 m | 100 % | 99 / 99 % |
+|  | 1.1 mm, 24, 1.7 m | 100 % | 100 / 100 % |
 
-Half a pixel, measured on the oak, pine and spruce, gives nearly the same numbers from twice as far: the level is off, not the limit. The pine's levels of 64 and 256 triangles also look coarser than the pine. A likely cause of the needles' light, not tested: the Studio shades #339's blades as round needles, and Three.js shades them flat.
+The largest leaf of a tree is the one held to 1 pixel, so the levels change a third farther off than when each was held to a leaf of ordinary size.
+
+Half a pixel, measured before on the oak, pine and spruce, gave nearly the same numbers from twice as far: the level is off, not the limit. The pine's levels of 64 and 256 triangles also look coarser than the pine. A likely cause of the needles' light, not tested: the Studio shades #339's blades as round needles, and Three.js shades them flat.
 
 ## The walk-in
 
-A walk from 160 m to 6 m, each change made at exactly the limits. `walk-changes.jpg` shows the pictures before and after the last group step gives way to the tree's own leaves, in this order:
+A walk from 160 m to 6 m past each tree of 15 years (the oak 25), each change made at exactly the limits: groups 6 pixels wide, leaves 1 pixel off. `walk-changes.jpg` shows, at twice its size, the picture before and after the last group step gives way to the tree's own leaves at 33 m: spruce, pine, birch, cherry, oak. The change is hard to see on the spruce, the birch and the cherry, and small on the oak and the pine, whose groups are a little larger than their leaves. At 12 pixels the oak's change showed plainly.
 
-1. Oak, groups up to 12 pixels, at 16 m: **the change shows.** The leaves of the group step are plainly larger than the oak's own.
-2. Oak, groups up to 6 pixels, at 33 m: small, hard to see.
-3. Birch, 12 pixels, at 16 m: slight.
-4. Spruce, 6 pixels, at 33 m: not seen. At 12 pixels it is slight.
+| Tree | Brightness after the change at 33 m | Largest change of brightness closer up |
+|---|---|---|
+| Norway spruce | 107 % | 89 %, at 12 m |
+| Scots pine | 111 % | 87 %, at 28 m |
+| Silver birch | 104 % | 93 %, at 10 m |
+| Yoshino cherry | 100 % | none |
+| Oregon white oak | 117 % | 79 %, at 19 m |
+
+The changes closer up are the levels of #339 in this package's flat shading, which the second pull request takes up with the round needles.
 
 So the limit is 6 pixels for all trees (host, 24 Dec 2026).
