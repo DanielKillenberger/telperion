@@ -12,7 +12,7 @@ Drawn on PR #356's branch. "Today" and "last round" are the stills sent earlier;
 | 86 Crape myrtle | closed crown, dark leaves inside, the photograph's fan shape | the top is thin and shows twigs; too many flower clusters, too low; bare in winter at 40 years it has far too many twigs |
 | 196 Rubber | leaves hang along every branch, outer twigs sink | real crown is closed, ours shows sky between the limbs; trunk smooth, not flaky |
 | 90 Frangipani | leaves spread level to hanging; bark dark at the foot, pale from about 2 m up | the real crown reaches lower and has more, thinner stems; the pale patches of lichen are weaker |
-| 9 Witch hazel | about half the stems (17 to 22 against 40 at 49 years), open crown, leaves level to hanging | bare tips at 49 years; stems look almost black, the photographs show grey-brown; the photograph's flat sprays of twigs are missing |
+| 9 Witch hazel (second try) | drawn on the photograph's day, 23 April: fresh small leaves up to the tips, stems grey-brown, 23 to 28 stems (library 40), limbs rise like a fan | at 18 years 34 m² of leaf, the library had 19 and the last round 23, so against "too many leaves" only the order is better, not the amount; a middle stem is still visible as the tallest; the foot is a narrow basket of stems; in December too many fine twigs |
 
 Acacia: 12 settings tried. The last one (more forking, `sympodialAbort` 0.9) was no better at 150 years: 5 of 11 again. Forks that are
 equal at 60 years become unequal later, which fits the finding on the fork sister in FORKS.md.
@@ -46,4 +46,23 @@ random push each year (`:429`), and the pull to the set angle takes it back. Rea
 
 Wikimedia Commons. Whole shrub: Morris Arboretum, 23 April 2023, Shuvaev, CC BY 4.0. Its number 74-337 is read as 1974, so 49 years if it was
 planted then. Height "over 5 m" is worked out from lens and horizon and is rough. Leaves: Gilles Ayotte, CC BY-SA 4.0, size
-unknown. Branches: Central Park in December, Downtowngal, CC BY-SA 3.0, size unknown. Season differs: ours is sold in October colour.
+unknown. Branches: Central Park in December, Downtowngal, CC BY-SA 3.0, size unknown. The pair is drawn on the photograph's day; the tree is sold in October colour.
+
+**Leaf size, checked.** 5 to 15 cm long and 3 to 11 wide (Go Botany, Native Plant Trust); 3.5 to 17 by 3 to 13 (New York Metropolitan
+Flora, nymf.bbg.org/species/385); average 9 cm in the north of its range (flora mirror, biokic4.rc.asu.edu). Ours was 9.6 by 7.3 cm and is
+now 8.8 by 6.6. Both are inside the published range. The leaf in the photograph looks smaller because in April it is not fully grown.
+
+**Bare tips at 49 years.** They were autumn leaf fall: the tips lose their leaves first, and the tree was drawn late in autumn. On
+23 April and in summer the old tree has leaves up to the tips. The old library leaf also had autumn yellow built in; it is now green, with
+yellow as its autumn colour, so one set of values works on every day of the year.
+
+**A finding on spring (read in the code, `grow/convert.rs`, `SeasonPose::annual`).** A leaf grows from bud break to midsummer, whatever the
+species. In nature it is full size a few weeks after bud break. So a tree drawn in April has leaves that are too small. For the witch hazel
+`budburst` is set to 0.16 (mid February) to get leaves of about the right size on 23 April; the date of the bud itself is then too early.
+
+## Lime, acacia and hawthorn wait
+
+The straight limb with leaves along it is not only the ghost gum's fault: it is plain to see on the lime (one straight leader, straight
+limbs in tiers, reads as a conifer) and on the acacia at 150 years. Both wait for the same cause, the two findings above on the ghost gum's
+leaves and limbs. The hawthorn waits too: its leader runs through the old tree and a low limb curls. None of them is tuned further before
+that work is done, and none is shown to the owner yet.
