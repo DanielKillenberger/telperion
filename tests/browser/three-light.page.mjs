@@ -11,8 +11,9 @@ import { LIGHT_GLSL } from '../../packages/three/light.generated.ts';
  * sky, fog and shadows, drawn as it is built, with the crown's light off,
  * and merged into one mesh on the material it is built with for that. Again without shadows, under a
  * lamp with a picture. Then its mean colour near and
- * far, whole and with a quarter of its leaves at twice their size, and the
- * colours of leaves and petals whose placement was varied. */
+ * far, whole and with a quarter of its leaves at twice their size, the
+ * colours of leaves and petals whose placement was varied, and the light a
+ * white petal returns in the shade. */
 const SIDE = 384, ROUGHNESS = 0.8;
 const family = { ...structuredClone(OREGON_WHITE_OAK), age: 12 };
 
@@ -126,6 +127,25 @@ function pigments(renderer) {
   return Math.max(...off);
 }
 
+/** The light a white petal and a white leaf return under a grey sky, half
+ * hidden by the crown: a petal passes on its own white, a leaf its green. */
+function shaded(renderer) {
+  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType }), texel = new Uint16Array(4), scene = new Scene(), quad = new Mesh(new PlaneGeometry(2, 2));
+  scene.add(quad);
+  const [petal, leaf] = ['0.5', '1.0'].map(kind => {
+    quad.material = new ShaderMaterial({
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `${LIGHT_GLSL}\nvoid main() { vec3 white = vec3(0.8), sky = vec3(0.5); gl_FragColor = vec4(tree_ambient(${kind}, 0.5, 0.0, white, vec3(0.3), white, vec4(0.5, 0.5, 0.3, 0.3), 0.5, 0.04, sky, sky, 0.2 * sky, sky, 0.0), 1.0); }`,
+    });
+    renderer.setRenderTarget(target);
+    renderer.render(scene, new PerspectiveCamera());
+    renderer.readRenderTargetPixels(target, 0, 0, 1, 1, texel);
+    renderer.setRenderTarget(null);
+    return [...texel.slice(0, 3)].map(half => DataUtils.fromHalfFloat(half));
+  });
+  return { petal, leaf };
+}
+
 export async function run() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIDE;
@@ -183,5 +203,5 @@ export async function run() {
   renderer.render(slides, camera);
   renderer.shadowMap.enabled = true;
   const colours = { near: from(tree, 1), far: from(tree, 8), step: from(few, 8), bare: from(plain, 8) };
-  return { errors, colours, pigments: pigments(renderer), crown: apart(frames.bare, frames.plain), close: apart(frames.lit, frames.bare), merged: apart(frames.lit, frames.merged) };
+  return { errors, colours, pigments: pigments(renderer), shaded: shaded(renderer), crown: apart(frames.bare, frames.plain), close: apart(frames.lit, frames.bare), merged: apart(frames.lit, frames.merged) };
 }

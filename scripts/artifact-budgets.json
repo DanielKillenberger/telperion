@@ -56,7 +56,7 @@
     {
       "path": "dist/three-bark.js",
       "ceilingBytes": 130000,
-      "reason": "three-js-trees-look-as-good-as-the-studio-s, 23 Dec 2026, awaiting the owner's word: the Studio's bark shader for Three.js, once in GLSL and once in WGSL, nearly all of it generated; about a third of it as a compressed download",
+      "reason": "host, 24 Dec 2026: the Studio's bark shader for Three.js, once in GLSL and once in WGSL, nearly all of it generated; about a third of it as a compressed download",
       "baselineBytes": 106872,
       "baselineOn": "three-js-trees-look-as-good-as-the-studio-s, npm run build"
     },

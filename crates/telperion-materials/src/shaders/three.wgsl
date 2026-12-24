@@ -100,13 +100,13 @@ fn tree_ambient(kind: f32, hidden: f32, y: f32, colour: vec3f, tissue: vec3f, ar
     }
     let shade = tree_shade(hidden, rows);
     let sky = above * shade.ambient;
-    let scatter = leaf_bounce(around, rows.w);
+    let scatter = leaf_bounce(around, rows.w, select(LEAF_TISSUE, around, kind < 0.75));
     let light = leaf_light_over(below, sky, scatter, shade.interior, shade.exposed);
     let taken = leaf_open_light(shade, light, facing, sky, y, rows.w, 0.0)
         + leaf_neighbours(shade, sky, scatter, tissue);
     let behind = mix(light.above, light.below, 0.5 + 0.5 * y);
     return colour * taken + tissue * behind * diffuse
-        + leaf_fill_over(below, sky, sun, scatter, shade.exposed, colour, gloss);
+        + leaf_fill_over(below, sky, 1.0, sun, scatter, shade.exposed, colour, gloss);
 }
 
 // The share of its mirrored surroundings a point keeps in the crown. Three.js
