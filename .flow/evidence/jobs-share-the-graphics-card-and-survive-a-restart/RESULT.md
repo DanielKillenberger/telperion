@@ -1,0 +1,36 @@
+# Result
+
+Measured on the owner's desktop (RTX 3080, 10 GB), 24 December 2026, beside other people's jobs.
+
+## Video memory
+
+`nvidia-smi`, read several times a second and summed over each job's scope.
+
+| Job | Highest |
+|---|--:|
+| A part of the drawing gate, 39 runs of the 13 parts | 0.7 to 2.4 GB |
+| Stills with `headless` (oak at 760x760 and 1920x1080, spruce at 1200x1200), the oak's Three.js page in WebGL and WebGPU, and the valley page with 256 trees, one after another in one job | 1.2 GB |
+| The question whether a card answers | under 0.1 GB |
+| The desktop | 1.8 GB |
+
+So a part asks for 3 GB, the default is 2, and two parts fit beside each other.
+
+## Memory
+
+A part's highest peak was 3.0 GB in these runs, part 12, and 3.1 GB in the queue's log. It asks for 4 GB instead of 7.
+
+## Two drawing halves at once
+
+Three whole runs of `gate.py --device --full` with the new queue on a state folder of its own, inside a job of the installed one. "Cold" is a checkout whose driver had compiled no shader yet.
+
+| Run | Test run, 13 parts | Processor seconds | Start to end |
+|---|--:|--:|--:|
+| Alone, cold | 404 s | 662 for the ten parts that passed, about 770 for all | 588 s, about 150 of them waiting for memory and listing the tests |
+| Beside the next, warm | 354 s | 536 | 403 s |
+| Beside the one above, cold | 403 s | 737 | 523 s, 81 of them listing the tests |
+
+Both halves together took 523 s. A part's processor time does not follow its neighbour: part 2 used 317 s alone and 318 s beside the other run, part 4 29 and 30, part 7 38 and 40, all cold. So the budget of the parts counts processor seconds: 1.25 times 770, rounded up to the minute, is 1,020. A test that waits without working is still cut off at 120 s.
+
+**Not green on master.** In all three runs, alone and together, the same three tests failed: `element_steps every_step_keeps_the_cover_and_colour_of_the_finest`, `prefix_lod crown_coverage_is_preserved_across_prefixes` and `thinning a_crown_of_small_leaves_draws_fewer_and_covers_the_same`. The other ten parts passed in each run. No test failed only when the card was shared.
+
+No default drawing test holds a time: `timing` and `forest` check that a record agrees with its own verdict, and the tests that hold milliseconds are ignored ones, run by hand. So every part shares the card.
