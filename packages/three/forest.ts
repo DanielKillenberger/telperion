@@ -53,16 +53,18 @@ class List {
     private readonly cast: boolean, private readonly turn: number, private readonly layer?: number,
   ) {}
 
-  add({ elements }: Matrix4): void {
-    if (this.count === this.room) this.grow();
+  /** Draws one more tree here, of at most `most`. */
+  add({ elements }: Matrix4, most: number): void {
+    if (this.count === this.room) this.grow(most);
     (this.matrices.array as Float32Array).set(elements, 16 * this.count++);
   }
 
-  /** Doubles the room. Three.js sizes a mesh's buffer once, so it is a new one. */
-  private grow(): void {
+  /** Makes room for `most` trees at once: Three.js sizes a mesh's buffer for
+   * good, and a new one in the middle of a walk costs a frame. */
+  private grow(most: number): void {
     const held = this.matrices.array;
     this.dispose();
-    this.room = Math.max(16, 2 * this.room);
+    this.room = Math.max(most, 2 * this.room);
     this.matrices = new InstancedBufferAttribute(new Float32Array(16 * this.room), 16).setUsage(DynamicDrawUsage) as InstancedBufferAttribute;
     this.matrices.array.set(held);
     const mesh = this.mesh = new InstancedMesh(this.geometry, this.material, 0);
@@ -103,6 +105,8 @@ interface Shared {
   whole: number;
   box: Box3;
   lists: Map<string, List>;
+  /** How many trees of the model stand in the forest. */
+  trees: number;
 }
 
 export class ThreeForest extends Group {
@@ -126,7 +130,7 @@ export class ThreeForest extends Group {
       const parts = tree.children as Mesh[], placed = parts.filter(part => part instanceof InstancedMesh);
       const cells = placed.flatMap(part => cellsOf(part, part.name === "foliage" ? output.foliage! : output.organ!));
       const whole = cells.length ? steps.steps.filter(s => s.foliage.index!.count).length : steps.steps.length;
-      return { tree, steps, whole, wood: parts.filter(part => !(part instanceof InstancedMesh)), cells, box: new Box3().setFromObject(tree), lists: new Map() };
+      return { tree, steps, whole, wood: parts.filter(part => !(part instanceof InstancedMesh)), cells, box: new Box3().setFromObject(tree), lists: new Map(), trees: 0 };
     });
     this.ready = Promise.all(this.models.map(m => m.tree.ready)).then(() => {});
   }
@@ -136,6 +140,7 @@ export class ThreeForest extends Group {
     if (!this.models[model]) throw Error(`The forest has ${this.models.length} models and no model ${model}`);
     const tree: Placed = { model, matrix: new Matrix4(), scale: 1, slot: this.trees.length, ball: new Sphere(), back: new Matrix4() };
     this.trees.push(tree);
+    this.models[model].trees++;
     this.move(tree, matrix);
     return tree;
   }
@@ -151,6 +156,7 @@ export class ThreeForest extends Group {
   /** Takes a tree out. No other tree is rebuilt. */
   fell(tree: ForestTree): void {
     const own = this.own(tree), last = this.trees.pop()!;
+    this.models[own.model].trees--;
     if (last === own) return void (own.slot = -1);
     this.trees[own.slot] = last;
     last.slot = own.slot;
@@ -207,9 +213,9 @@ export class ThreeForest extends Group {
 
   private draw(tree: Placed, metre: number, focal: number): void {
     const model = this.models[tree.model], k = this.step(model, metre), { steps } = model.steps;
-    if (k >= 0) this.list(model, `wood ${k}`, -k, steps[k].wood, model.steps.wood).add(tree.matrix);
-    else model.wood.forEach(({ geometry, material }, i) => this.list(model, `own wood ${i}`, -NEAREST, geometry, material as Material).add(tree.matrix));
-    if (k >= 0 && k < model.whole) return this.list(model, `leaves ${k}`, -k, steps[k].foliage, model.steps.foliage).add(tree.matrix);
+    if (k >= 0) this.list(model, `wood ${k}`, -k, steps[k].wood, model.steps.wood).add(tree.matrix, model.trees);
+    else model.wood.forEach(({ geometry, material }, i) => this.list(model, `own wood ${i}`, -NEAREST, geometry, material as Material).add(tree.matrix, model.trees));
+    if (k >= 0 && k < model.whole) return this.list(model, `leaves ${k}`, -k, steps[k].foliage, model.steps.foliage).add(tree.matrix, model.trees);
     for (const cell of model.cells) {
       this.ball.copy(cell.ball).applyMatrix4(tree.matrix);
       if (!this.view.intersectsSphere(this.ball)) continue;
@@ -227,8 +233,8 @@ export class ThreeForest extends Group {
   private shade(tree: Placed, metre: number, layer: number): void {
     const model = this.models[tree.model], { steps, foliage, wood } = model.steps, k = this.step(model, metre, 4 * (this.options.group ?? 6));
     const s = k < 0 ? model.whole - 1 : Math.min(k, model.whole - 1);
-    this.list(model, `shade of leaves ${s}`, 0, steps[s].foliage, foliage, layer).add(tree.matrix);
-    this.list(model, `shade of wood ${s}`, 0, steps[s].wood, wood, layer).add(tree.matrix);
+    this.list(model, `shade of leaves ${s}`, 0, steps[s].foliage, foliage, layer).add(tree.matrix, model.trees);
+    this.list(model, `shade of wood ${s}`, 0, steps[s].wood, wood, layer).add(tree.matrix, model.trees);
   }
 
   private list(model: Shared, name: string, turn: number, geometry: BufferGeometry, material: Material, layer?: number): List {
