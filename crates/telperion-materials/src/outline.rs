@@ -66,6 +66,25 @@ fn cuts(v: &[f32; 20]) -> [f32; 4] {
     [lobes, fan, teeth, carrier]
 }
 
+/// The blade's width at `s` before lobes and teeth, one at its widest.
+#[inline]
+fn blade_envelope(s: f32, v: &[f32; 20]) -> f32 {
+    let widest = v[12].clamp(0.05, 0.95);
+    let t = (s / widest).min((1.0 - s) / (1.0 - widest));
+    let exp_p = if s < widest { v[13] } else { v[14] };
+    (1.5707963 * t).sin().max(0.0).powf(exp_p)
+}
+
+/// How far out the mesh under a cut blade reaches: `half_width` in the core's
+/// `outline.rs`. A whole blade's coordinate is one at its own edge.
+#[inline]
+#[cfg(any(feature = "bake", test))]
+pub(crate) fn mesh_reach(s: f32, v: &[f32; 20]) -> f32 {
+    let [_, fan, _, carrier] = cuts(v);
+    let axial = (1.07 * blade_envelope(s, v) + 0.025).min(1.0);
+    mix(1.0, mix(axial, (4.6 * (1.0 - s)).min(1.0), fan), carrier)
+}
+
 #[inline]
 fn boundary(s: f32, side: f32, ray: [f32; 4], v: &[f32; 20]) -> f32 {
     let n = v[15]; // profile.w
@@ -74,10 +93,7 @@ fn boundary(s: f32, side: f32, ray: [f32; 4], v: &[f32; 20]) -> f32 {
     if carrier == 0.0 {
         return 1.0 - s.max(r);
     }
-    let widest = v[12].clamp(0.05, 0.95);
-    let t = (s / widest).min((1.0 - s) / (1.0 - widest));
-    let exp_p = if s < widest { v[13] } else { v[14] };
-    let envelope = (1.5707963 * t).sin().max(0.0).powf(exp_p);
+    let envelope = blade_envelope(s, v);
     let phase = n * (s - 0.04 * r + 0.015 * (10.0 * s + side).sin() + 0.014 * side) - 0.5;
     let wave = 0.5 + 0.5 * (6.2831853 * phase).cos();
     let rounded = (1.0 - (1.0 - wave).powf(1.42) + 0.006).sqrt() - 0.077;

@@ -92,7 +92,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
     expect(foliage!.count).toBeGreaterThan(0);
     checkPlacements(foliage!, 1 - m.cuticleGloss, KIND.leaf, output.foliage!.skyVisibility);
     checkOutline(foliage!, output.foliage!, CUT.has(id));
-    expect(foliage!.geometry.getAttribute("aAlong").array).toEqual(bladed(output.foliage!.coords, output.foliage!.indices));
+    expect(foliage!.geometry.getAttribute("aAlong").array).toEqual(bladed(output.foliage!.coords, output.foliage!.indices, output.foliage!.blades));
 
     expect(Boolean(output.organ)).toBe(FLOWERING.has(id));
     expect(Boolean(flowers)).toBe(Boolean(output.organ));

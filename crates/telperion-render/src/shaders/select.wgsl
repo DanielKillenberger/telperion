@@ -33,7 +33,8 @@ struct Selection {
     // the leaves.
     stalk: vec4<f32>,
     // Characteristic thinning radius in `.x` for `leaf_kept`, conservative
-    // frustum-only cull radius in `.y` when form variation is active (0 dormant).
+    // frustum-only cull radius in `.y` when form variation is active (0 dormant),
+    // and how much the crown's leaves lie over one another in `.z`.
     thin: vec4<f32>,
 };
 
@@ -139,7 +140,7 @@ fn level_of(instance: u32) -> u32 {
         }
         let raw_kept = leaf_kept(2.0 * thin_r * u.eye.w / draw_depth);
         let emerge_scale =
-            leaf_emerge_ratio_scale(prefix_keep, raw_kept, leaf_draw_rank(words), u.box_min.w);
+            leaf_emerge_ratio_scale(prefix_keep, raw_kept, leaf_draw_rank(words), u.box_min.w, u.thin.z);
         if (emerge_scale <= 1e-4) {
             return u.levels;
         }
@@ -153,7 +154,7 @@ fn level_of(instance: u32) -> u32 {
             }
         }
         if (u.box_min.w <= 0.0) {
-            drawn = scale / sqrt(min(prefix_keep, raw_kept));
+            drawn = scale * leaf_enlarged(min(prefix_keep, raw_kept), u.thin.z);
         } else {
             drawn = cull_scale;
         }

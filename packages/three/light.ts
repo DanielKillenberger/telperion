@@ -9,7 +9,9 @@
  * unorm8 a vertex or a placement: the share of the sky the crown hides from
  * it, its kind (`KIND`), and the two numbers that vary a placement's hue and
  * brightness (`vary`). A flower's and a leaf's vertices add `aAlong`: how far
- * along the petal or the blade they stand, and how far across it from -1 to 1. A mesh without either is wood under an open sky. Leaves
+ * along the petal or the blade they stand, and how far across it from -1 to 1.
+ * A step's leaves add `aWithin`, whose fourth number is the share of the sun
+ * that comes through the group each stands for; without it, all does. A mesh without either is wood under an open sky. Leaves
  * and flowers take their colours from the family's rows, wood from `color`. */
 import { BufferAttribute, InstancedBufferAttribute, ShaderChunk, Vector3, Vector4, type MeshStandardMaterial } from "three";
 import type { Family } from "telperion";
@@ -73,13 +75,14 @@ function uniforms(family: Family) {
 const DECLARED = /* glsl */ `
 varying vec4 vShade;
 varying vec3 vAlong;
+varying float vWithin;
 uniform vec4 treeRows, treeTissue, treeBlade, treeEdge, treePetalEye, treeVariation, treeLeafThrough, treePetalThrough;
 uniform vec3 treeLeaf, treeLeafBack, treePetalBack;
 ${LIGHT_GLSL}
 vec3 treePassed, treeSunlit, treeSunward = vec3(0), iblIrradiance = vec3(0);
 float treeOpen = 1.0, treeSelf = 1.0, treeMirror = 0.04, treeKind, treeThick, treeSheen;
 void RE_Direct_Tree(IncidentLight light, vec3 position, vec3 normal, vec3 eye, vec3 coat, PhysicalMaterial material, inout ReflectedLight lit) {
-light.color *= treeOpen * (dot(light.direction, treeSunward) > 0.999 ? treeSelf : 1.0);
+light.color *= tree_within(vWithin, eye, light.direction) * treeOpen * (dot(light.direction, treeSunward) > 0.999 ? treeSelf : 1.0);
 RE_Direct_Physical(light, position, normal, eye, coat, material, lit);
 lit.directDiffuse += RECIPROCAL_PI * light.color * tree_through(vShade.y, material.diffuseContribution, treePassed, normal, eye, light.direction, treeRows.w, treeTissue.y);
 treeSunlit += saturate(dot(normal, light.direction)) * light.color;
@@ -90,17 +93,22 @@ treeSunlit += saturate(dot(normal, light.direction)) * light.color;
 /** A fruit's skin, which stands past every petal, lets no light through: it is lit as wood. */
 const PLACED = /* glsl */ `vShade = aShade;
 vAlong = aAlong;
-vShade.zw = fract(vShade.zw + aAlong.z * vec2(${BLADE_STEP}));
+vWithin = aWithin.w;
+vShade.zw = fract(vShade.zw + floor(aAlong.z) * vec2(${BLADE_STEP}));
 if (aAlong.x > 1.0) vShade.y = 0.0;`;
 const SEEN = "vShade.zw, treeVariation, treeEdge.w, vShade.x);";
 /** What the material itself is coloured, under the colour of the leaf. */
 const PIGMENT = /* glsl */ `vec3 treeDye = diffuseColor.rgb;
-float treePixel = fwidth(vAlong.x);
+float treePixel = fwidth(vAlong.x), treeFlat = floor(4.0 * fract(vAlong.z) + 0.5);
+bool treeFront = treeFlat == 1.0 || treeFlat != 2.0 && gl_FrontFacing;
 treeThick = treeTissue.x;
 treeSheen = treeTissue.w;
 #include <color_fragment>
-if (vShade.y > 0.25) diffuseColor.rgb = treeDye * tree_pigment(vShade.y, gl_FrontFacing, treeLeaf, treeLeafBack, treePetalThrough.rgb, treePetalBack, treePetalEye, vAlong.x, treePixel, ${SEEN}`;
+if (vShade.y > 0.25) diffuseColor.rgb = treeDye * tree_pigment(vShade.y, treeFront, treeLeaf, treeLeafBack, treePetalThrough.rgb, treePetalBack, treePetalEye, vAlong.x, treePixel, ${SEEN}`;
 const PASSED = "treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeThick);";
+/** A coarser level's flat blade is lit as the round needles it stands for. */
+const ROUND = /* glsl */ `if (treeFlat > 0.0) normal = tree_round(normal, -vViewPosition, normalize(vViewPosition), vAlong.xy);
+`;
 const TISSUE = /* glsl */ `
 treeKind = vShade.y;
 ${PASSED}
@@ -183,10 +191,10 @@ export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: 
       Object.assign(shader.uniforms, laid.stalkUniforms(stalk));
       vertex = laid.STALK_DECLARED + at(at(vertex, chunk("beginnormal_vertex"), laid.stalkNormal(stalk)), chunk("begin_vertex"), laid.STALK_POSITION);
     }
-    shader.vertexShader = `attribute vec4 aShade;\nattribute vec3 aAlong;\nvarying vec4 vShade;\nvarying vec3 vAlong;\n${TOWARD}` +
+    shader.vertexShader = `attribute vec4 aShade;\nattribute vec3 aAlong;\nattribute vec4 aWithin;\nvarying float vWithin;\nvarying vec4 vShade;\nvarying vec3 vAlong;\n${TOWARD}` +
       at(vertex, chunk("shadowmap_vertex"), at(ShaderChunk.shadowmap_vertex, SUN_STEP, SUN_STEP.replace("shadowWorldNormal", "treeToward( shadowWorldNormal, directionalShadowMatrix[ i ] )"), false), false);
     let f = at(shader.fragmentShader, chunk("lights_physical_pars_fragment"), DECLARED + (drawn ? barkDeclared(bark) : "") + (leaf ? LEAF_DECLARED : ""));
-    if (drawn || leaf) f = at(f, chunk("normal_fragment_maps"), (drawn ? barkFragment(bark) : "") + (leaf ? LEAF_FRAGMENT : ""));
+    f = at(f, chunk("normal_fragment_maps"), ROUND + (drawn ? barkFragment(bark) : "") + (leaf ? LEAF_FRAGMENT : ""));
     f = at(f, chunk("color_fragment"), PIGMENT, false);
     f = at(f, chunk("lights_physical_fragment"), TISSUE);
     f = at(f, chunk("lights_fragment_end"), AMBIENT, false);

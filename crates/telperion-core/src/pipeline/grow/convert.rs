@@ -604,7 +604,7 @@ pub(super) fn limb_wood(
     let mut seg_spans: Vec<Option<SegSpan>> = try_vec(n, None, "skeleton")?;
     let mut seg_elong = try_vec(n, 0.0_f64, "skeleton")?;
     let mut seg_p0 = try_vec(n, Vec3::ZERO, "skeleton")?;
-    let mut severed = Vec::new();
+    let mut ended = Vec::new();
     let mut branch_crowns = Vec::new();
     let mc = ModelConstants::default();
     // Committing a continuation retires its parent's terminal bud before
@@ -1012,14 +1012,16 @@ pub(super) fn limb_wood(
         }
         seg_first_node[i] = first_emitted;
         seg_tip_node[i] = par_node;
-        if is_main[i] && s.flags & FLAG_SEVERED != 0 {
-            severed.push(par_node);
+        // An end bears a crown only while it grows, a stem's as a branch's.
+        let grows = (s.terminal_alive() || pending(i)) && s.flags & FLAG_SEVERED == 0;
+        let stem = nodes[par_node as usize].stem;
+        if stem && !grows {
+            ended.push(par_node);
         }
         if canopy.branch_rosette > 0.
             && has_rosette_or_bases
-            && !nodes[par_node as usize].stem
-            && (s.terminal_alive() || pending(i))
-            && s.flags & FLAG_SEVERED == 0
+            && !stem
+            && grows
             && traits.shoot_max_m > 0.
         {
             // A widest-child wood run may continue through a fork. Stop
@@ -1074,7 +1076,7 @@ pub(super) fn limb_wood(
         frames,
         keys,
         grown: lengths,
-        severed,
+        ended,
         branch_crowns,
         year: Some(Year {
             age: f64::from(age),

@@ -101,8 +101,8 @@ fn aged(preset: Preset, age: Option<f64>, seed: u32) -> Family {
 }
 
 /// The host's bar of 23 Dec 2026 for a step seen from as near as it is drawn,
-/// its groups six pixels across: height and outline within two pixels, here
-/// held to one, or a small share of the tree, and the covered area kept.
+/// its groups six pixels across: height, here held to one pixel, and outline
+/// within two, or a small share of the tree, and the covered area kept.
 fn holds(name: &str, g: &Grown) {
     let start = pipeline::clock();
     let table = strays(g);
@@ -128,7 +128,7 @@ fn holds(name: &str, g: &Grown) {
         let share = if bare { 0.035 } else { 0.015 };
         assert!(t.top <= pixel.max(share * t.height), "{name}: {t:?}");
         assert!(
-            bare || t.outline <= pixel.max(0.025 * t.height),
+            bare || t.outline <= (2.0 * pixel).max(0.025 * t.height),
             "{name}: {t:?}"
         );
         assert!((0.95..=1.05).contains(&t.mean), "{name}: {t:?}");
@@ -233,7 +233,7 @@ fn a_step_is_whole_and_says_what_each_vertex_is() {
     let (_, placed) = g.leaves.as_ref().unwrap();
     let organ = g.organ.as_ref().unwrap();
     for pair in g.steps.windows(2) {
-        assert_eq!(pair[0].error, 2.0 * pair[1].error);
+        assert!((pair[0].error / pair[1].error - SQRT_2).abs() < 1e-12);
         assert!(pair[0].foliage.indices.len() < pair[1].foliage.indices.len());
     }
     for step in &g.steps {
@@ -256,6 +256,57 @@ fn a_step_is_whole_and_says_what_each_vertex_is() {
     }
 }
 
+/// A fruit's skin is the largest part of its flower, and has no size until the
+/// petals fall, which have none after.
+#[test]
+fn a_piece_of_flowers_shows_what_has_grown_of_them() {
+    for season_advance in [0.0, 0.55] {
+        let mut family = aged(Preset::YoshinoCherry, Some(12.0), 0);
+        family.bloom.fruit_set = 1.0;
+        family.bloom.ovary_expansion = 3.0;
+        family.bloom.season_advance = season_advance;
+        let g = grown(&family);
+        let f = &g.steps[0].foliage;
+        let point = |v: u32| {
+            f.positions[3 * v as usize..][..3]
+                .iter()
+                .map(|&x| f64::from(x))
+        };
+        let mut size = 0.0f64;
+        let mut flowers = 0;
+        for t in f.indices.as_chunks::<3>().0 {
+            if (t[0] as usize) < f.flowers {
+                continue;
+            }
+            let apart = |a, b| {
+                point(a)
+                    .zip(point(b))
+                    .map(|(a, b)| (a - b).abs())
+                    .fold(0.0, f64::max)
+            };
+            flowers += 1;
+            size += apart(t[0], t[1]).max(apart(t[0], t[2]));
+        }
+        let mean = size / f64::from(flowers);
+        assert!(mean > 0.05 * g.steps[0].error, "{season_advance}: {mean} m");
+    }
+}
+
+/// A flat leader would vanish from the sides it is seen edge on.
+#[test]
+fn the_leader_is_round_however_many_twigs_there_are() {
+    let g = grown(&aged(Preset::NorwaySpruce, None, 0));
+    let ends = g.curve.points.iter().map(|p| p.centre);
+    let tip = ends.reduce(|a, b| if b.y > a.y { b } else { a }).unwrap();
+    let step = g.steps.last().unwrap();
+    let points = step.wood.positions.as_chunks::<3>().0.iter();
+    let points = points.map(|p| Vec3::new(p[0].into(), p[1].into(), p[2].into()));
+    let round = points
+        .filter(|p| p.distance(tip) < 0.1 * step.error)
+        .count();
+    assert!(round >= 3, "{round} corners at the tip");
+}
+
 #[test]
 fn a_rachis_is_no_flower() {
     let g = grown(&aged(Preset::Laurelin, Some(14.0), 0));
@@ -273,7 +324,7 @@ fn a_finer_step_only_adds_to_the_coarser_ones() {
     let family = aged(Preset::OregonWhiteOak, Some(20.0), 0);
     let asked = |finest| {
         let request = Request {
-            steps: Some(StepsRequest { finest }),
+            steps: Some(StepsRequest { finest, wood: None }),
             ..Request::default()
         };
         pipeline::build(&family, request).map(|b| b.outputs.steps)

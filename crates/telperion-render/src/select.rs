@@ -731,7 +731,7 @@ impl Select {
                 } else {
                     0.0
                 },
-                0.0,
+                self.prefix.overlap,
                 0.0,
             ],
         }
