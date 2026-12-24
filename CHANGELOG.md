@@ -27,6 +27,7 @@ What 1.0 will bring against 0.5.0, the last version on npm. [Moving from 0.5.0 t
 - **Two Studio times stay behind 0.5.0.** On the desktop, switching to the Norway spruce takes 1.05 s instead of 0.61, and a fresh Yoshino cherry 1.39 s instead of 1.19 (#353).
 - **Some library trees turn slowly.** 19 took more than 50 ms a picture on an M3 Max when it was last measured, the slowest 100 (#339).
 - **Telperion and Laurelin do not glow in three.js.** They do in Studio.
+- **Their exports miss some light.** A `.glb` lacks the silver under Telperion's leaves, the bright edge of Laurelin's and the glow of the flowers (#362).
 - **Unreal is a beta for Linux only.** There is no Windows or macOS build.
 
 ### Studio
@@ -105,6 +106,7 @@ New since 0.5.0. Until 1.0 you build the plugin from this repository; 1.0 brings
 - **Leaves with their real outline.** The outline is a texture on the leaf material, as in three.js (#324).
 - **Whole limbs and clean cuts.** Exports show the same limbs in one piece and the same cut trees as Studio (#318, #326).
 - **Flowers with their stalks.** A `.glb` of a tree in bloom holds each stalk, its cup and the axis of its cluster. The file grows with them: a Yoshino cherry went from 26.0 to 36.4 MB. In Rust, `telperion_export::Scene` has a new field, `bloom` (#361).
+- **Telperion and Laurelin keep their leaf colours.** Their leaves were dark brown in a `.glb`; they are green and dark green, as in Studio. In Rust, pass `&family.applied().material` as `Scene::material` (#362).
 
 ### Library and MCP
 
