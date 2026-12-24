@@ -296,8 +296,8 @@ def stands(quote, source):
     """Whether the quote stands word for word in the source, with no number cut short:
     "4 m tall" does not stand in "14 m tall"."""
     q = plain(quote)
-    before = r"(?<!\d)(?<!\d[.,])" if q[:1].isdigit() else ""
-    after = r"(?!\d|[.,]\d)" if q[-1:].isdigit() else ""
+    before = r"(?<![\d./])(?<!\d,)" if q[:1].isdigit() else ""
+    after = r"(?!\d|[.,/]\d)" if q[-1:].isdigit() else ""
     return len(quote) > 8 and bool(re.search(before + re.escape(q) + after, plain(source)))
 
 
@@ -326,6 +326,13 @@ MEASURE = re.compile(
 )
 
 
+def digits(s):
+    """1,200 is 1200, but 14,5 is 14.5 and 0,125 is 0.125."""
+    s = re.sub(r"(?<![\d.,])0,(?=\d)", "0.", s)
+    s = re.sub(r"(\d),(\d{3})\b", r"\1\2", s)
+    return re.sub(r"(\d),(\d{1,2})(?!\d)", r"\1.\2", s)
+
+
 def supported(value, quote):
     """Whether this length in metres stands in the quote with its own unit, to 6 %."""
     q = (
@@ -338,8 +345,7 @@ def supported(value, quote):
         .replace("\u201d", '"')
     )
     q = re.sub(r"[\u2010-\u2015\u2212\u00d7]", "-", q)
-    q = re.sub(r"(\d),(\d{3})\b", r"\1\2", q)
-    q = re.sub(r"(\d),(\d{1,2})(?!\d)", r"\1.\2", q)  # 14,5 m
+    q = digits(q)
     q = re.sub(
         r"\b(one|two|three|four|five|six|eight|ten)\b",
         lambda m: str(
@@ -366,7 +372,7 @@ def least(f):
     """Whether a size with one value is only a lower bound in its own quote: "wider than 8 metres", "15 m or more"."""
     if not f.get("high") or f.get("low") not in (None, f["high"]):
         return False
-    said = LEAST.findall(re.sub(r"(\d),(\d{3})\b", r"\1\2", f["quote"].lower()))
+    said = LEAST.findall(digits(f["quote"].lower()))
     return any(
         abs(float(a or c) * UNIT.get(b or d or "ft", 0.3048) - f["high"]) <= 0.06 * f["high"]
         for a, b, c, d in said
@@ -392,21 +398,30 @@ def beside(tree, person, rows):
 
 
 YEARS = r"(?:years?|yrs?|jahre|jährig|ans|años|anos|anni|jaar|lat|let)"
-PLANTED = re.compile(r"plant|pflanz|piant|sow|accession", re.I)
+PLANTED = r"\w*(?:plant|pflanz|piant|sow|accession)\w*"
+MONTH = r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*"
+TAKEN = re.compile(
+    rf"(?:taken (?:on|in) )?(?:\d\d? {MONTH} |{MONTH} (?:\d\d?, )?)?((?:1[89]|20)\d\d)(?:[-:]\d\d[-:]\d\d)?"
+    r"(?:[ t,]+\d\d?:\d\d(?::\d\d)?z?)?(?: \(according to exif data\))?"
+)
 
 
 def aged(value, quote):
-    """Whether the quote gives this number as an age in years, alone or as an end of a range."""
-    q = re.sub(r"(\d),(\d{3})\b", r"\1\2", quote.lower())
-    n, to = rf"(?<![\d.,]){value}(?!\d|[.,]\d)", r"\s*(?:[-\u2013]|to|or|and|bis)\s*"
-    return bool(re.search(rf"{n}(?:{to}\d+)?\s*-?\s*{YEARS}\b|\baged?\b[^\d]{{0,12}}{n}(?!\s*(?:{UNITS})\b)", q))
+    """Whether the quote gives this number of years, alone or as an end of a range."""
+    n, to = rf"(?<![\d.,/]){re.escape(str(value))}(?![\d/]|[.,]\d)", r"\s*(?:[-\u2013]|to|or|and|bis)\s*"
+    return bool(re.search(rf"{n}(?:{to}\d+)?\s*-?\s*{YEARS}\b", digits(quote.lower())))
+
+
+def planted(value, quote):
+    """Whether the quote names this year as the one of the planting, not of a later measurement."""
+    n = rf"(?<!\d){int(value):04}(?!\d)"
+    return bool(re.search(rf"\b{PLANTED}[^\d,.;]{{0,40}}{n}|{n} {PLANTED}", quote.lower()))
 
 
 def year(taken):
-    """The one year a photograph was taken in, or None: "between 2000 and 2019" is no date."""
-    years = set(re.findall(r"(?<!\d)(?:1[89]|20)\d\d(?![\ds])", taken))
-    vague = re.search(r"\b(before|after|until|circa|ca|or|between)\b", taken, re.I)
-    return int(years.pop()) if len(years) == 1 and not vague else None
+    """The year a photograph was taken in, or None when its date is a range or a guess."""
+    day = TAKEN.fullmatch(" ".join(taken.lower().split()))
+    return int(day[1]) if day else None
 
 
 def sized(d, photo, said):
@@ -422,10 +437,10 @@ def sized(d, photo, said):
         raise ValueError("quote is not in the source")
     if what == "planted":
         taken = year(photo["taken"])
-        if not (re.search(rf"(?<!\d){value}(?!\d)", quote) and PLANTED.search(quote)):
+        if not planted(value, quote):
             raise ValueError(f"the quote does not say it was planted in {value}")
         if not taken or taken < value:
-            raise ValueError("planted, but the photograph has no single later date")
+            raise ValueError("planted, but the photograph has no later date of its own")
         stage = f"{taken - value} years old"
     elif what == "age_years":
         if not aged(value, quote):

@@ -40,7 +40,7 @@ class Sizes(unittest.TestCase):
             {"what": "age_years", "value": 120, "quote": "1,200 years old"},
             {"what": "planted", "value": 1932, "quote": "planted in 1932", "taken": "unknown"},
             {"what": "planted", "value": 1932, "quote": "planted in 1932", "taken": "1910"},
-            {"what": "planted", "value": 1932, "quote": "planted in 1932", "taken": "between 2000 and 2019"},
+            {"what": "planted", "value": 1932, "quote": "planted in 1932", "taken": "2000–19"},
             {"what": "planted", "value": 14, "quote": "It is 14 m tall"},
             {"what": "age_years", "value": 14, "quote": "It is 14 m tall"},
             {"what": "spread_m", "value": 14, "quote": "It is 14 m tall"},
@@ -52,12 +52,14 @@ class Sizes(unittest.TestCase):
         for text, value, quote in (
             ("Oak, 114 m tall in 2020", 14, "14 m tall in 2020"),
             ("Oak, 3.5 m tall in 2020", 5, "5 m tall in 2020"),
+            ("Oak, 1/2 m tall in 2020", 2, "2 m tall in 2020"),
             ("Eiche, 14,5 m tall", 5, "Eiche, 14,5 m tall"),
         ):
             with self.assertRaises(ValueError, msg=text):
                 refs.sized("", photo(text=text), {"what": "height_m", "value": value, "quote": quote})
         for text, value, quote in (
             ("Eiche, 14,5 m tall", 14.5, "Eiche, 14,5 m tall"),
+            ("Sämling, 0,125 m tall", 0.125, "Sämling, 0,125 m tall"),
             ("Seen in 2019. 14 m tall in 2020", 14, "14 m tall in 2020"),
             ("Seen in 2019 14 m tall in 2020", 14, "14 m tall in 2020"),
         ):
@@ -65,10 +67,23 @@ class Sizes(unittest.TestCase):
             self.assertEqual(got[0], f"{value:g} m tall")
 
     def test_an_age_is_said_in_years(self):
-        for value, quote in ((350, "350-400 years old"), (400, "350 to 400 years"), (80, "aged about 80")):
+        for value, quote in ((350, "350-400 years old"), (400, "350 to 400 years"), (80, "80 Jahre alt")):
             self.assertTrue(refs.aged(value, quote), quote)
-        for value, quote in ((3, "3.5 years old"), (5, "3.5 years old"), (14, "aged by its 14 m")):
+        for value, quote in ((3, "3.5 years old"), (5, "3.5 years old"), (14, "aged 14 months")):
             self.assertFalse(refs.aged(value, quote), quote)
+        for value, quote in ((1932, "planted in 1932, measured in 2010"), (1932, "1932 gepflanzt")):
+            self.assertTrue(refs.planted(value, quote), quote)
+        for value, quote in ((2010, "planted in 1932, measured in 2010"), (14, "This plant is 14 m tall")):
+            self.assertFalse(refs.planted(value, quote), quote)
+
+    def test_a_day_is_one_day(self):
+        for taken in ("2019", "2019-05-04", "2019-05-04 10:12:00", "4 May 2019", "Taken on\xa04 May 2019, 10:12"):
+            self.assertEqual(refs.year(taken), 2019, taken)
+        for taken in ("", "2000–19", "2019?", "circa 2019", "between 2000 and 2019", "2010s"):
+            self.assertIsNone(refs.year(taken), taken)
+
+    def test_a_lower_bound_with_a_decimal_comma(self):
+        self.assertTrue(refs.least({"high": 14.5, "quote": "Height over 14,5 m"}))
 
     def test_a_person_at_the_foot(self):
         self.assertEqual(stage(what="person", tree=[100, 900], person=[815, 900]), "about 16 m tall")
