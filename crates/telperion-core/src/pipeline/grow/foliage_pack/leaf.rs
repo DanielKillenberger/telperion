@@ -4,7 +4,7 @@ use crate::{
     math::Vec3,
     memory::reserve,
     pipeline::foliage::{
-        axis, drawn, leaf_senescence, packed::rotation_columns, persistent, CanopyParams,
+        axis, drawn, leaf_senescence, packed::rotation_columns, persistent, Axil, CanopyParams,
         Instances, Reference,
     },
     rng::Rng,
@@ -96,6 +96,8 @@ pub(super) struct Placed {
     pub instances: Instances,
     pub owners: Option<Vec<u32>>,
     pub keys: Option<Vec<u64>>,
+    /// The flower buds in the leaves' axils, where they are asked for.
+    pub axils: Option<Vec<Axil>>,
     /// How many a full crown draws of the leaves asked for so far.
     pub full: usize,
     pub cohort: Option<Cohort>,
@@ -113,6 +115,7 @@ impl Placed {
             instances: Instances::new(reference),
             owners: owners.then(Vec::new),
             keys: keys.then(Vec::new),
+            axils: None,
             full: 0,
             cohort,
         };
@@ -151,6 +154,10 @@ impl Placed {
                 all.append(own);
             }
             if let (Some(all), Some(own)) = (&mut self.keys, &mut next.keys) {
+                all.append(own);
+            }
+            if let (Some(all), Some(own)) = (&mut self.axils, &mut next.axils) {
+                reserve(all, all.len() + own.len(), "axillary buds")?;
                 all.append(own);
             }
             self.full += next.full;

@@ -268,6 +268,7 @@ fn stamens(p: &BloomParams, e: &mut Element, drawn: f64) -> Vec<u32> {
 type Matrix = ([f32; 16], bool);
 
 /// The blade normal fixes the splay plane of an axillary cymule.
+#[derive(Debug, PartialEq)]
 pub(crate) struct Axil {
     bud: WoodBloom,
     adaxial: Vec3,

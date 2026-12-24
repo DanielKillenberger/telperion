@@ -2,7 +2,9 @@
 //! and leave every petiole where it was, and `cauline` bares twigs by degree.
 use super::*;
 use crate::{
-    pipeline::{clothe, drawn, skeleton, stage, FieldRequest, GrowInput, Inputs, Request},
+    pipeline::{
+        clothe, drawn, foliage::Axil, skeleton, stage, FieldRequest, GrowInput, Inputs, Request,
+    },
     presets::Preset,
     tree::Tree,
     Family,
@@ -14,6 +16,15 @@ fn grown(f: &Family) -> Tree {
 
 /// The leaves `f` draws on `tree`, with the twig each one sits on.
 fn leaves(f: &Family, tree: &Tree) -> (Tree, stage::Prepared, Instances, Vec<u32>) {
+    budding(f, tree, None)
+}
+
+/// The same leaves, with the flower buds of their axils where asked for.
+fn budding(
+    f: &Family,
+    tree: &Tree,
+    buds: Option<&mut Vec<Axil>>,
+) -> (Tree, stage::Prepared, Instances, Vec<u32>) {
     let mut tree = tree.clone();
     let inputs = Inputs::grown(f, &tree);
     clothe(&mut tree, &inputs, Request::drawn()).unwrap();
@@ -29,7 +40,7 @@ fn leaves(f: &Family, tree: &Tree) -> (Tree, stage::Prepared, Instances, Vec<u32
         1.,
         on,
         None,
-        None,
+        buds,
         None,
     )
     .unwrap();
@@ -178,14 +189,18 @@ fn cauline_bares_a_grown_birchs_twigs_by_degree() {
 fn a_crown_placed_in_parts_is_the_crown_placed_whole() {
     let mut f = Preset::SilverBirch.parameters();
     f.skeleton.seed = 1;
+    (f.bloom.flowering, f.bloom.axillary_share) = (1., 1.);
     let tree = grown(&f);
+    let (mut buds, mut all_buds) = (vec![], vec![]);
     let record = |on| crate::pipeline::foliage::RECORD_UNQUANTISED.with(|r| r.set(on));
-    let (_, _, parts, of_parts) = leaves(&f, &tree);
+    let (_, _, parts, of_parts) = budding(&f, &tree, Some(&mut buds));
     // A thread that records its leaves places them all by itself.
     record(true);
-    let (_, _, whole, of_whole) = leaves(&f, &tree);
+    let (_, _, whole, of_whole) = budding(&f, &tree, Some(&mut all_buds));
     record(false);
     assert!(parts.leaves.len() > 4 * 16_384);
     assert!(parts.leaves == whole.leaves && of_parts == of_whole);
     assert!(parts.sky_visibility == whole.sky_visibility);
+    assert!(buds.len() > 1000);
+    assert!(buds == all_buds);
 }

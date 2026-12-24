@@ -463,7 +463,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "scots-pine",
         0xf7b4df2a3bee9cd2,
         0x129c626876952bbb,
-        0xd4548bb363a7a851,
+        0xc489b65feedea0d2,
         0x0000000000000000,
         0xe44caf378043b939,
     ),

@@ -489,7 +489,7 @@ pub fn place_carried_sprays(
     prefix: f64,
     owners: Option<&mut Vec<u32>>,
     mut coverage: Option<&mut [f32]>,
-    mut axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
+    axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
     keys: Option<&mut Vec<u64>>,
 ) -> Result<Instances> {
     let axis_length = shoot.length;
@@ -648,6 +648,7 @@ pub fn place_carried_sprays(
     } else {
         1.0
     };
+    let budding = axils.is_some();
     let empty = |leaves: usize| {
         let cohort = resolve_cohort.then_some(leaf::Cohort {
             mixed,
@@ -657,15 +658,16 @@ pub fn place_carried_sprays(
             senescence: crown.senescence,
         });
         let stores = (has_sky, owners.is_some(), keys.is_some());
-        leaf::Placed::new(reference, leaves, stores, cohort)
+        let mut placed = leaf::Placed::new(reference, leaves, stores, cohort)?;
+        placed.axils = budding.then(Vec::new);
+        Ok::<_, Error>(placed)
     };
     let min_sl = elem_y_max * min_sl_mult;
     // One bearer's leaves, whatever the others hold.
     let bearer = |bi: usize,
                   placed: &mut leaf::Placed,
                   (jitters, cum_w): &mut (Vec<f64>, Vec<f64>),
-                  mut coverage: Option<&mut [f32]>,
-                  mut axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>|
+                  mut coverage: Option<&mut [f32]>|
      -> Result<()> {
         let b = &crown.bearers[bi];
         let n_inst = counts[bi];
@@ -678,7 +680,7 @@ pub fn place_carried_sprays(
         }
         // Rounded foliage must make the same fit decisions before and
         // after thinning, so it uses the exact full-set scale jitters.
-        let sum_j2 = if thinning && tile <= 0.0 && axils.is_none() {
+        let sum_j2 = if thinning && tile <= 0.0 && !budding {
             // Expected E[j^2] for j ~ Uniform(1 - sv, 1 + sv) is 1 + sv^2 / 3.
             (n_inst as f64) * j_var
         } else {
@@ -719,14 +721,14 @@ pub fn place_carried_sprays(
             let shed = !mixed
                 && crown.season_leaf_keep < 1.0
                 && unit_f64(key_mix(k, 21, 22, 23)) >= crown.season_leaf_keep;
-            if shed && axils.is_none() {
+            if shed && !budding {
                 continue;
             }
             let omit = shed || (thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix);
             let early = thinning && tile <= 0.0 && zone == 0. && canopy.cauline >= 1.;
             if early {
                 placed.full += leaves * usize::from(!shed);
-                if omit && axils.is_none() && !resolve_cohort {
+                if omit && !budding && !resolve_cohort {
                     continue;
                 }
             }
@@ -790,7 +792,7 @@ pub fn place_carried_sprays(
             if zone == 0. && !early {
                 placed.full += leaves * usize::from(!shed);
             }
-            if zone == 0. && omit && axils.is_none() && !resolve_cohort {
+            if zone == 0. && omit && !budding && !resolve_cohort {
                 continue;
             }
             let avail = if span_world > eff_shoot_world {
@@ -907,7 +909,7 @@ pub fn place_carried_sprays(
                 }
                 sc *= basal;
                 placed.full += leaves * usize::from(!shed);
-                if omit && axils.is_none() && !resolve_cohort {
+                if omit && !budding && !resolve_cohort {
                     continue;
                 }
             }
@@ -959,7 +961,7 @@ pub fn place_carried_sprays(
                     tuft,
                 };
                 let frame = twig.leaf(p, to_yup(side), k, canopy);
-                if let Some(buds) = axils.as_deref_mut() {
+                if let Some(buds) = &mut placed.axils {
                     let [_, y, z] = frame;
                     crate::pipeline::foliage::axil(tree, buds, sp.node, k, p, z, y, 0.)?;
                 }
@@ -983,7 +985,7 @@ pub fn place_carried_sprays(
             let bank_theta = 0.32 * spray_flatten * round * side_sgn;
             let (sb, cb) = (organic_roll + bank_theta).sin_cos_fixed();
             let (x_ax, z_ax) = (x_base * cb + z_base * sb, z_base * cb - x_base * sb);
-            if let Some(buds) = axils.as_deref_mut() {
+            if let Some(buds) = &mut placed.axils {
                 // A shoot carries its first leaf pair across local X.
                 let first = shoot.seats().next().map_or(0., |s| s.along);
                 let seat = p + tangent * (first * axis_length * sc);
@@ -1017,12 +1019,11 @@ pub fn place_carried_sprays(
         Ok(())
     };
     let bearers = 0..crown.bearers.len();
-    let placed = if coverage.is_some() || axils.is_some() {
+    let placed = if coverage.is_some() {
         let mut placed = empty(total_inst)?;
         let mut scratch = Default::default();
         for bi in bearers {
-            let (coverage, axils) = (coverage.as_deref_mut(), axils.as_deref_mut());
-            bearer(bi, &mut placed, &mut scratch, coverage, axils)?;
+            bearer(bi, &mut placed, &mut scratch, coverage.as_deref_mut())?;
         }
         placed
     } else {
@@ -1032,13 +1033,16 @@ pub fn place_carried_sprays(
             let mut placed = empty(own.min(total_inst))?;
             let mut scratch = Default::default();
             for bi in part {
-                bearer(bi, &mut placed, &mut scratch, None, None)?;
+                bearer(bi, &mut placed, &mut scratch, None)?;
             }
             Ok(placed)
         })?
     };
     let full = placed.full;
     let wants = (owners, keys);
+    if let (Some(to), Some(own)) = (axils, placed.axils) {
+        *to = own;
+    }
     if let (Some(to), Some(own)) = (wants.0, placed.owners) {
         *to = own;
     }
