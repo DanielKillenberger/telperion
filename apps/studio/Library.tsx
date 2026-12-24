@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PRESETS, type TreePreset } from "telperion";
+import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import { hydrate } from "../../library/hydrate";
 import { AddTree, reads, type Typed } from "./AddTree";
@@ -45,7 +46,7 @@ function Added({ url }: { url: string }) {
 }
 
 function Browser({ select, mine, make }: {
-  select(params: GrowerParams, id: string): void;
+  select(params: GrowerParams): void;
   /** The tree this visit added, marked as new. */
   mine?: string;
   make(): void;
@@ -133,7 +134,7 @@ function Browser({ select, mine, make }: {
     loading(true);
     try {
       const { params } = await libraryTree("?tree=" + card.id, task.signal);
-      if (!task.signal.aborted) select(params, card.id);
+      if (!task.signal.aborted) select(params);
     } catch (error) { tell((error as Error).message); }
     finally { loading(false); }
   }
@@ -216,7 +217,7 @@ export interface Hold { say: string; act?: string; run?(): void }
     it. `citations` are the sources the Fit timeline holds for the rows its
     current step moved, published with the tree as its row citations. `ask`
     counts an AI client's requests for the form, which starts it afresh. */
-export function LibraryDialog({ mode, open, close, params, citations, draft, ask, blend, hold, link, session, make, select, keep }: {
+export function LibraryDialog({ mode, open, close, params, citations, draft, ask, blend, hold, session, make, select, keep }: {
   mode: LibraryMode | null;
   open(mode: LibraryMode): void;
   close(): void;
@@ -227,15 +228,13 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
   /** The species of the blend on the canvas. */
   blend: string[] | null;
   hold: Hold | null;
-  /** The library address of the tree this one started from. */
-  link: string;
   /** Whether an AI client or a fit still works on the draft's tree. */
   session: boolean;
   /** Where the last tile leads. */
   make(): void;
-  select(params: GrowerParams, id: string): void;
+  select(params: GrowerParams): void;
   /** The tree on the canvas is the library's now, under this name. */
-  keep(params: GrowerParams, id: string): void;
+  keep(params: GrowerParams): void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [locked, lock] = useState(false);
@@ -267,14 +266,14 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
   }, [given.published, mode, open]);
 
   // The draft is the fitted tree's; a blend has its own name and no research yet.
-  const known = blend ? fields({ ...EMPTY, ...maker() }, {}, origin(params, blend, link)) : fields(given, citations, origin(params, null, link));
+  const known = blend ? fields({ ...EMPTY, ...maker() }, {}, origin(params, blend)) : fields(given, citations, origin(params, null));
   const title = mode === "add" ? "Add your tree to the library" : "Community Library";
   return <dialog className={mode === "browse" ? "library wide" : "library"} ref={dialog} aria-label={title}
     onCancel={event => { if (locked) event.preventDefault(); }} onClose={close}>
     <div className="line"><h2>{title}</h2><button disabled={locked} onClick={() => dialog.current!.close()}>Close</button></div>
     {mode === "browse" && <>
       {added && <Added url={added}/>}
-      <Browser mine={mine} select={(next, id) => { close(); select(next, id); }}
+      <Browser mine={mine} select={next => { close(); select(next); }}
         make={make}/>
     </>}
     {mode === "add" && hold && <>
@@ -293,7 +292,7 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
         // keeps its own citations, which follow each row's next change.
         if (!session) draft.set({ ...EMPTY, ...maker(), published });
         else if (!blend) draft.set({ ...sent, citations: given.citations, published });
-        keep({ ...params, blend: undefined, preset: structuredClone(params.family), library: { name: common_name, author, licence, provenance: { notes, sources, citations } } }, published.id);
+        keep({ ...params, blend: undefined, preset: toFamily(params), library: { id: published.id, name: common_name, author, licence, provenance: { notes, sources, citations } } });
       }}/>}
   </dialog>;
 }

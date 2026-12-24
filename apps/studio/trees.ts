@@ -90,9 +90,12 @@ export function libraryJob(family: GrowerParams["family"], capture: boolean, sig
   });
 }
 
-/** Whether both started from the one library entry, however far either was changed since. */
-export const sameEntry = (a: GrowerParams, b: GrowerParams) => !!a.library
-  && JSON.stringify(a.library) === JSON.stringify(b.library) && difference(a.preset, b.preset) === null;
+/** The library entry a tree was opened from, as it was published. */
+export const entryOf = (tree: GrowerParams): GrowerParams =>
+  ({ ...tree, family: structuredClone(tree.preset), seed: tree.preset.skeleton.seed });
+
+/** The address of the library entry a tree was opened from, or nothing. */
+export const entryUrl = ({ library }: GrowerParams) => library ? new URL("/?tree=" + library.id, location.origin).href : "";
 
 export async function libraryTree(search: string, signal: AbortSignal, check = libraryJob) {
   const id = new URLSearchParams(search).get("tree");
@@ -118,7 +121,7 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     throw Error("Stale tree · " + (error instanceof Error ? error.message : String(error)));
   }
   const library = {
-    name: String(entry.common_name), author: entry.author, licence: entry.licence, provenance: entry.provenance_json,
+    id, name: String(entry.common_name), author: entry.author, licence: entry.licence, provenance: entry.provenance_json,
   };
   return { name: library.name, params: { family, seed, library, preset: structuredClone(family) } };
 }

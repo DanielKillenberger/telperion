@@ -96,6 +96,7 @@ it("restores history specimens via restoreParams with genuine citations and leav
   const libraryEntry: GrowerParams = {
     ...structuredClone(OPENING_PARAMS),
     library: {
+      id: "beech-1",
       name: "European beech",
       author: "Telperion",
       licence: "CC0",

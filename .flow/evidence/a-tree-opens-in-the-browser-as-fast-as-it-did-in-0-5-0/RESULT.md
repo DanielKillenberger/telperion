@@ -1,8 +1,22 @@
 # A tree opens in the browser as fast as it did in 0.5.0: results
 
-Measured 24 Dec 2026 on the MacBook (M3 Max, Chrome for Testing, headless) with `scripts/open-times.mjs`, all sites taken in turns, load 1.9 to 5.2 beside each row. The desktop's own times are the spec's; the host repeats them there. "0.5.0" for the cherry and the Scots pine is #227, the commit that first shipped them.
+Measured 24 Dec 2026 on the MacBook (M3 Max, Chrome for Testing, headless) with `scripts/open-times.mjs`, all sites taken in turns, load 1.9 to 5.2 beside each row. The spec's times are the desktop's, below. "0.5.0" for the cherry and the Scots pine is #227, the commit that first shipped them.
 
-## Times (R3), ms until settled, medians of five
+## Times on the desktop (R3)
+
+Measured by the host on 24 Dec 2026 on master at 714a195aa, in seconds, medians of five, over the same four trees.
+
+| | 0.5.0 | master before | now |
+|---|---|---|---|
+| Fresh page, all four | 1.3 to 1.7 | 3.4 to 4.6 | 1.3 to 1.4 |
+| Switch, all four | | | 0.3 to 1.05 |
+| First visit to the spruce | | 27.7 | 4.2 |
+| Spruce, switch | 0.61 | | **1.05, over** |
+| Cherry, fresh page | 1.19 (#227) | | **1.39, over** |
+
+The spruce's fresh page is inside its 1.6 s. Two rests against 0.5.0 stay, and the host closed the spec with them named: the switch to the spruce is over its 0.7 s, and the cherry's fresh page is 17 % slower where 15 % was allowed. The causes are the ones below the next table.
+
+## Times on the MacBook, ms until settled, medians of five
 
 | Tree | 0.5.0 | plus 15 % | master | now |
 |---|---|---|---|---|
