@@ -110,8 +110,8 @@ struct Varying {
     // Only dormant materials retain the historical planar caster.
     @location(9) caster: vec3f,
     @location(10) @interpolate(flat) flush_seed: vec4f,
-    // Read inside the leaf: at the centre of a pixel a thin needle only touches,
-    // it would point past the needle's edge.
+    // Read inside the leaf: at the centre of a pixel a thin blade only touches,
+    // it would point past the blade's edge.
     @location(0) @interpolate(perspective, centroid) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     @location(2) @interpolate(flat) leaf: vec4<f32>,
