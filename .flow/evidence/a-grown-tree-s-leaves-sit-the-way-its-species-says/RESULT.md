@@ -91,9 +91,20 @@ The first run after the change missed two limits that the second kept. The valle
 
 ## Tests that draw
 
-`thinning` and `element_steps` fail, as they do on master; `prefix_lod` passes here.
+`thinning` and `prefix_lod` pass, with #357 below this branch. `element_steps` fails on one of its six plants, a beech with leaves of 24 leaflets, and it passes on the branch below.
 
-`element_steps` also fails here on a tree it did not fail on before: a beech with 3 cm leaves. Its far steps draw up to 12 percent darker than its finest leaf. The likely reason, not proven: a flat leaf takes the light a little less than a curled one, which five leaves turned every way hid, and leaves that sit alike do not. The shipped trees, measured the same way, green light over three suns:
+| Step of the beech with leaflets, triangles of 144 | Green, mean of three suns | Without the darkening between near surfaces |
+|---|--:|--:|
+| 4 | -11.9 % | -5.5 % |
+| 8 | -8.4 % | +0.2 % |
+| 32 | -5.8 % | +0.1 % |
+| 48 | -7.1 % | -0.5 % |
+
+The second column was read with the sun off, where the errors are largest: -24.6, -18.7, -17.6 and -17.0 % with that darkening.
+
+**The cause is that darkening (`ssao.wgsl`), not the leaf's light.** It guesses from the depth of neighbouring pixels which way a surface faces and what stands before it. A few broad blades look to it like surfaces close behind one another, and many small leaflets do not. While the five leaves of a shoot turned every way the two came out alike; leaves that sit alike show the difference. Ruled out by a run each: the colour of the underside, the leaf's cup and curl, its variation in form, the crown's shade, the lobes' shade and the bent normals. An earlier version of this section guessed that a flat leaf takes the light a little less than a curled one. That was wrong.
+
+The shipped trees, measured the same way, green light over three suns:
 
 | Tree, step | Before | After |
 |---|--:|--:|
