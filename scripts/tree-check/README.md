@@ -11,6 +11,8 @@ Says whether a drawn tree is good enough to be published under a species' name, 
 | The same check for a tree in Studio, real or imaginary | `check_tree` and `file_engine_gap` of the MCP server (`docs/remote-mcp-deploy.md`), with one judge |
 | Cases that hold the Python rules and the server's together | `cases.json` |
 
+To screen the species still waiting, start with `docs/screen-a-species.md`. It also names what the judges miss.
+
 ## A run
 
 A run is one folder, best under an ignored `raw/`. Its `trees.json` lists the trees: `[{"item", "scientific", "common", "families": [one or three wire families], "seeds": [three]}]`.

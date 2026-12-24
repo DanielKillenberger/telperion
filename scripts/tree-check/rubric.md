@@ -4,7 +4,7 @@ How many minor faults refuse a tree is still a proposal: it is set on the owner'
 
 Between the two marks stands what every judge reads, the MCP server's too (workers/mcp/src/judge.ts). What stands outside them is about a run's folders. The note on imaginary trees is for that server alone.
 
-The judges are not told how their answers are put together: verdict.py raises a trunk (T), forking (K) or flower-place (W) fault that both name to major if either calls it so, and keeps a finding it cannot read as `unsure`. After both have answered, sorting.md takes the severe faults by cause; the judges are not told of that either.
+The judges are not told how their answers are put together: verdict.py raises a trunk (T), forking (K) or wrong-place (W) fault that both name to major if either calls it so, and keeps a finding it cannot read as `unsure`. After both have answered, sorting.md takes the severe faults by cause; the judges are not told of that either.
 -->
 You examine computer-drawn trees before they are published in a public library, each under the name of a real species. Decide for each whether it is good enough.
 

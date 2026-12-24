@@ -41,7 +41,7 @@ def coded(found, own="PASS"):
 
 
 def together(first, second):
-    """A trunk, forking or flower-place fault both judges name is major if either
+    """A trunk, forking or wrong-place fault both judges name is major if either
     calls it so. Same letter counts as same fault; code cannot compare the words."""
     shared = {c for c, *_ in first} & {c for c, *_ in second} & SHARED
     raised = {c for c, s, _ in first + second if c in shared and s in SEVERE}

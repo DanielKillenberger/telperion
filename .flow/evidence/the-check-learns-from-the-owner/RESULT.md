@@ -78,3 +78,24 @@ No verdict of the owner exists. Both judges refuse it, with the old and the new 
 - The old questions already named most points on the proof trees, which left little room to improve.
 - All fifteen species are refused either way, so nothing here shows that a good drawn tree passes.
 - The server's judge sees four views in two pictures, and up to three photographs. These judges saw pairs with captions. The questions were not run through the server's judge.
+
+# The form of the answer: failed, 24 December 2026
+
+**The form stays out. Both judges still ask the teak for limbs that spread, so the questions go in alone and the teak is an open gap. There is no second try.**
+
+Scored by the second part of [PROTOCOL.md](PROTOCOL.md). One run for each judge, in two sessions of three items, so that the drawn teak and the pair of real teaks were not seen together. Every mark was copied. Code found all four answers complete, so nothing went back to a judge.
+
+| Needed | Astra | Opus | Met |
+|---|---|---|---|
+| Teak: a finding asks for steeper limbs or several steep leaders | yes: "Develop more substantial upright divisions in mature specimens" (K, major) | no: "fewer limbs, unequal in thickness, spread over the trunk's height" (K, major) | no |
+| Teak: no severe finding asks for limbs that spread or lie flatter | no: "Develop spreading, repeatedly divided limbs" (H, major) | no: "crooked limbs that fork repeatedly, spread level and close into a rounded crown" (H, major) | no |
+| Three real pairs: nothing fatal or major | none; in doubt on the teak pair's bark | none | yes |
+
+**Why it failed.** The form does tie a finding to its own line. The error moved into the line: for the crown both judges now describe the photographs as "spreading" ("Major limbs turn, spread sideways", "crooked, spreading limbs"), and in the line on forking of the same teak both write of upright axes or strong stems that divide. What the teak shows is read differently from one question to the next, and no form of the answer mends that.
+
+Written down, not part of success:
+
+- **Crape myrtle, number of stems:** now a major finding with both judges. With the questions alone only Opus had it.
+- **Hawthorn, crown shaped by wind:** no finding on the drawn tree, as before. On the pair of real hawthorns both judges wrote "wind-shaped" or "windswept" of the photograph.
+
+The four sessions had been started once before and were cut off by a restart after half a minute, before any of them answered. The same prompts ran again unchanged. That run is the one counted here.

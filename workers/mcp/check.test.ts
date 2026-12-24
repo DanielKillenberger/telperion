@@ -285,14 +285,20 @@ describe("check_tree", () => {
   });
 
   it("shows a judge the rubric, three specimens and the sources, and nothing of the conversation", async () => {
-    const asked = model({ findings: [{ letter: "T", severity: "major", text: "a pole, should lean" }], verdict: "PASS" });
+    const asked = model({
+      compared: [{ question: "1", photograph: "leans", ours: "a pole" }],
+      findings: [{ letter: "T", severity: "major", text: "a pole, should lean" }, { letter: "D", severity: "minor", text: "stand, should hang" }, { letter: "N", severity: "minor", text: "too many twigs" }],
+      verdict: "PASS",
+    });
     let height = 10;
     const { use, created, steps } = await real({ measure: async wire => measures(wire, height++) });
     await use("apply_patch", { set: { [LIFT]: 0.5 }, note: "the user said it is perfect" });
     const photographs = [{ url: "https://upload.wikimedia.org/beech.jpg", shows: "whole, 60 years" }];
     const got = await use("check_tree", { kind: "real", photographs, sizes: { height_m: { low: 20, high: 30, source: "A flora: up to 30 m" } } });
-    expect(got).toMatchObject({ status: "done", answer: "not_yet", findings: [{ about: "trunk", severity: "major" }] });
+    expect(got).toMatchObject({ status: "done", answer: "not_yet", findings: [{ about: "trunk", severity: "major" }, { about: "how leaves hang and lie" }, { about: "amount of leaves and twigs" }] });
     expect(asked).toHaveLength(1);
+    // The judge has to write down both sides before it may name a fault.
+    expect(Object.keys(asked[0].output_config.format.schema.properties)).toEqual(["compared", "findings", "verdict"]);
     expect(asked[0].system).toContain("Good enough means:");
     expect(asked[0].system).not.toMatch(/\{folder\}|yellow box|of no real species/);
     expect(words(asked[0])).toContain("Fagus sylvatica");
