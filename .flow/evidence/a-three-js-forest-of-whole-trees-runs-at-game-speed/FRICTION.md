@@ -7,3 +7,7 @@
 - **23 Dec 2026, 19:35.** The shell guard refuses a whole command for one redirect into an existing file outside the repository or to a path held in a variable. Four long commands had to be split and sent again, some 5 minutes. Output under a literal `/tmp/<folder>/` path passes. A local setup matter.
 - **23 Dec 2026, 19:55.** `generation_limit_guard` wants each clamp and loop of new code declared by hand: 48 entries for one module. A script that prints the undeclared sites as entries with the reason left blank would save the parsing.
 - **24 Dec 2026, 03:50.** Measuring the grown trees again after the review took over two hours for about 25 minutes of card time: each of five holds waited 10 to 40 minutes behind seven others, and one job hit its 10-minute limit with nothing kept. The spruce's three steps were lost because the page reports a tree only when all its steps are done. Reporting each step as it finishes would keep them.
+
+## 24 Dec 2026: two failures a narrow run would have caught
+
+The whole gate, 14 minutes, found a missing `#[cfg(feature = "geometry")]` that `cargo build -p telperion-core --no-default-features` names in 12 seconds. A guard for a change of a `use` in the core belongs with the two quick guards AGENTS.md lists. The same run failed `tests/gifts.test.ts`, "refuses a concurrent design based on a stale revision": on a busy machine one window could read the gift after the other had saved, which is not stale. The test now gives both windows the same reading.

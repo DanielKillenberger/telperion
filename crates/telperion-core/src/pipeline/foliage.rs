@@ -40,6 +40,7 @@ mod steps;
 #[cfg(test)]
 use crate::envelope::{distance_to_profile, Envelope};
 use crate::{math::Vec3, Error, Result};
+#[cfg(feature = "geometry")]
 pub(super) use bloom::RACHIS;
 #[cfg(feature = "geometry")]
 pub(crate) use bloom::{
