@@ -110,7 +110,9 @@ struct Varying {
     // Only dormant materials retain the historical planar caster.
     @location(9) caster: vec3f,
     @location(10) @interpolate(flat) flush_seed: vec4f,
-    @location(0) normal: vec3<f32>,
+    // Read inside the leaf: at the centre of a pixel a thin needle only touches,
+    // it would point past the needle's edge.
+    @location(0) @interpolate(perspective, centroid) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
     @location(2) @interpolate(flat) leaf: vec4<f32>,
     @location(3) coord: vec2<f32>,
@@ -427,7 +429,7 @@ fn depth_only(in: Varying) -> @location(0) vec4f {
 
 fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let toward = front_raw != (in.color_meta.w < 0.0);
-    var geometric = normalize(select(-in.normal, in.normal, toward));
+    let geometric = normalize(select(-in.normal, in.normal, toward));
     let mark = in.edge_meta.z;
     let front = leaf_front(mark, toward);
     let pixel = fwidth(in.coord);
@@ -438,9 +440,6 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let dpdy_m = dpdy(in.mesh_pos.xyz);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
-    if (leaf_is_flat(mark)) {
-        geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
-    }
     let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
     let has_volumetric = (in.mat_id & 0x80000000u) != 0u;
     let mat = leaf_material(in);

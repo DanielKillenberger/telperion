@@ -120,7 +120,7 @@ The flowers are a second foliage (`Outputs::organ`, `TreeMesh::organ`), none whe
 
 - It hides the same sky, seen from six sides. The width is fitted until it does.
 - Its `deviation` is how far a part's outline leaves its own, or the width it gained on either side if that is more, counted double on a long needle. A step of spindles takes one between its neighbours', as far along as its triangles are, because the grower judges its own levels by their whole outline. `select.wgsl` draws the coarsest level that stays under half a pixel.
-- It keeps the finest level's mean colour. Its blades are shaded as the round parts they stand for (`leaf_round_normal`), each faces as its part does, and as many show their upper side alone, or their underside alone, as the finest parts do (`leaf_front`). `crates/telperion-render/tests/element_steps.rs` measures the plant alone, before black ground: within 6 % over three suns, and within 8 % under each, 11 % on a flat spray of scales.
+- It keeps the finest level's mean colour. Each blade faces as its part does, its edges turned out as far as that plant's own needles, scales or leaflets are round (`turns` in `crates/telperion-materials/src/frame.rs`), and as many show their upper side alone, or their underside alone, as the finest parts do (`leaf_front`). `crates/telperion-render/tests/element_steps.rs` measures the plant alone, before black ground: within 6 % over three suns, and within 8 % under each.
 
 The coarser levels of a flower follow the same rule (`bloom/cover.rs`): its petals are sized to hide the finest petals' sky, and its stamens are fewer and wider, never left out. The finest level and the far card stay as grown. No species, parameter or tree size is named anywhere in it.
 
