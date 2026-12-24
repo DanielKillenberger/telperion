@@ -125,7 +125,7 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true 
 /** How far each step strays from the whole tree when a group is `pixels`
  * wide. Its light is read from `lit` of the `sides`, with the sun behind the
  * camera and before it. */
-export async function measure({ pixels = 12, sides = 8, lit = 2, fine = 32, largest = TILE, ...tree }) {
+export async function measure({ pixels = 6, sides = 8, lit = 2, fine = 32, largest = TILE, ...tree }) {
   const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [];
   for (const { error, parts } of steps) {
     const metre = pixels / error, size = look(0, sides, 1, metre);

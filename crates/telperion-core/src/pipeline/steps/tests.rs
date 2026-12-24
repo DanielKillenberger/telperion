@@ -100,15 +100,15 @@ fn aged(preset: Preset, age: Option<f64>, seed: u32) -> Family {
 }
 
 /// The host's bar of 23 Dec 2026 for a step seen from as near as it is drawn,
-/// its groups twelve pixels across: height and outline within two pixels or
-/// a small share of the tree, and the covered area kept.
+/// its groups six pixels across: height and outline within two pixels, here
+/// held to one, or a small share of the tree, and the covered area kept.
 fn holds(name: &str, g: &Grown) {
     let start = pipeline::clock();
     let table = strays(g);
     let measured = pipeline::clock() - start;
     println!("{name}: made in {:.0} ms, measured in {measured:.0}", g.ms);
     for (s, t) in g.steps.iter().zip(table) {
-        let two = s.error / 6.0;
+        let pixel = s.error / 6.0;
         let triangles = |i: &[u32]| i.len() / 3;
         println!(
             "  {:4.2} m, {:6} + {:6} triangles, top {:.1} %, outline {:.1} %, cover {:.3}, least {:.3}",
@@ -125,9 +125,9 @@ fn holds(name: &str, g: &Grown) {
         // their height is held more loosely.
         let bare = s.foliage.indices.is_empty();
         let share = if bare { 0.035 } else { 0.015 };
-        assert!(t.top <= two.max(share * t.height), "{name}: {t:?}");
+        assert!(t.top <= pixel.max(share * t.height), "{name}: {t:?}");
         assert!(
-            bare || t.outline <= two.max(0.025 * t.height),
+            bare || t.outline <= pixel.max(0.025 * t.height),
             "{name}: {t:?}"
         );
         assert!((0.95..=1.05).contains(&t.mean), "{name}: {t:?}");

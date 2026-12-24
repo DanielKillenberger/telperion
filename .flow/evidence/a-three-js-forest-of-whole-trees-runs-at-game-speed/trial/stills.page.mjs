@@ -6,13 +6,13 @@ import { Color, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from "three
 import { read, stage } from "/tests/browser/three-steps.page.mjs";
 
 /** `heights`: the tree's height in pixels, one row each, drawn with the step
- * whose groups are at most 12 pixels wide; without them one row a step, its
- * groups exactly 12 pixels wide, up to `largest` pixels a side. */
-export async function stills({ heights, fine = 16, largest = 900, ...tree }) {
+ * whose groups are at most `group` pixels wide; without them one row a step, its
+ * groups exactly that, up to `largest` pixels a side. */
+export async function stills({ heights, group = 6, fine = 16, largest = 900, ...tree }) {
   const { height, steps, whole, look, draw, dispose } = await stage(tree), rows = [];
   const views = heights
-    ? heights.map(h => { const metre = h / height; return { metre, step: steps.find(s => s.error * metre <= 12) ?? steps.at(-1) }; })
-    : steps.map(step => ({ metre: 12 / step.error, step }));
+    ? heights.map(h => { const metre = h / height; return { metre, step: steps.find(s => s.error * metre <= group) ?? steps.at(-1) }; })
+    : steps.map(step => ({ metre: group / step.error, step }));
   for (const { metre, step } of views) {
     const size = look(0, 8, 1, metre);
     if (size > largest) break;
@@ -77,7 +77,7 @@ export async function shoots({ pixels = 1, fine = 8, largest = 420, ...tree }) {
  * and level changed at exactly the two limits: a group `group` pixels wide, a
  * leaf straying `leaf`. `keep` takes each picture as it is drawn. Where the drawing
  * changes, both are drawn from the same place and compared. */
-export async function walk({ frames = 240, wide = 960, high = 720, from = 160, to = 6, group = 12, leaf = 1, ...tree }, keep) {
+export async function walk({ frames = 240, wide = 960, high = 720, from = 160, to = 6, group = 6, leaf = 1, ...tree }, keep) {
   const { height, extent, output, scene, camera, renderer, sun, steps, near, dispose } = await stage(tree);
   const ladder = output.foliage.levels.filter(l => l.error < 1), fov = 40, sky = new Color(0.485, 0.578, 0.672);
   const ground = new Mesh(new PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0x59633f, roughness: 1 }));

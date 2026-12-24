@@ -4,12 +4,18 @@ import { pathToFileURL } from 'node:url';
  *
  * What the core's own test cannot say of `buildThreeSteps`: that Three.js
  * draws each step as high, as wide, as dense and as bright as the tree it
- * stands for, seen from as near as a game draws it, a group twelve pixels
+ * stands for, seen from as near as a game draws it, a group six pixels
  * wide. The bar is the host's of 23 Dec 2026. Young trees, so a software
  * renderer draws them needle by needle in a minute; the grown ones are
  * measured on a graphics card with the same page
  * (`node tests/browser/three-steps.mjs` with STEPS_TREES and STEPS_ARGS). */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
+/* What the trees below may miss the bar by, and no others (host, 24 Dec 2026).
+ * One of their groups is a large part of so small a crown: the shade its leaves
+ * throw on each other, which the one piece in their place cannot, is a larger
+ * share of the tree's light, and a top of one shoot moves by a pixel more. */
+const YOUNG = { top: 3, light: 0.2 }, BAR = { top: 2, light: 0.1 };
+const bar = process.env.STEPS_TREES ? BAR : YOUNG;
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 const trees = JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
   { presetId: 'norway-spruce', age: 9, seed: 2, fine: 16 },
@@ -24,11 +30,11 @@ const percent = share => `${(100 * share).toFixed(1)} %`;
  * alone: its twigs are a fraction of a pixel wide in every step. */
 function faults(tree, bare, s) {
   const held = [
-    [s.top <= Math.max(2, 0.015 * s.height), `its top is ${s.top} of ${s.height} pixels off`],
+    [s.top <= Math.max(bar.top, 0.015 * s.height), `its top is ${s.top} of ${s.height} pixels off`],
     [s.outline <= Math.max(2, 0.025 * s.height), `its outline is ${s.outline.toFixed(1)} of ${s.height} pixels off`],
     [s.cover >= 0.95 && s.cover <= 1.05, `it covers ${percent(s.cover)} of what the tree does`],
     [s.least >= 0.9, `from one side it covers ${percent(s.least)}`],
-    ...(bare ? [] : s.light).map((l, k) => [Math.abs(l - 1) <= 0.1, `${k ? 'against' : 'with'} the sun it is ${percent(l)} as bright`]),
+    ...(bare ? [] : s.light).map((l, k) => [Math.abs(l - 1) <= bar.light, `${k ? 'against' : 'with'} the sun it is ${percent(l)} as bright`]),
   ];
   return held.filter(([ok]) => !ok).map(([, why]) => `${tree}, groups of ${s.error} m: ${why}`);
 }

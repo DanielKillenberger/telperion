@@ -11,7 +11,7 @@ import { outline, rows, type ThreeTreeOptions } from "./three";
 
 /** One whole tree in groups of `error` metres: draw it where `error` times
  * the pixels a metre spans at the tree is at most the pixels a group may be
- * wide, some 12. Both meshes stand in the tree's own space, foot at zero. */
+ * wide, some 6. Both meshes stand in the tree's own space, foot at zero. */
 export interface ThreeTreeStep { foliage: BufferGeometry; wood: BufferGeometry; error: number }
 
 /** The steps of one tree, coarsest first, and the two materials that draw

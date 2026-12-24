@@ -31,7 +31,7 @@ pub struct StepsRequest {
 }
 
 impl Default for StepsRequest {
-    /// Groups of 0.2 m, twelve pixels wide some 25 m away in a usual view.
+    /// Groups of 0.2 m, six pixels wide some 50 m away in a usual view.
     fn default() -> Self {
         Self { finest: 0.2 }
     }
@@ -92,9 +92,10 @@ const SIZE: f64 = 0.1;
 /// smallest tree in view still has a shape.
 const COARSEST: f64 = 1.0 / 8.0;
 /// Wood joins the groups where it is thinner than this share of a group in
-/// radius: two pixels across where a group is twelve.
+/// radius: one pixel across where a group is six.
 const THIN: f64 = 1.0 / 12.0;
-/// How far thicker wood may stray, as a share of a group: half a pixel.
+/// How far thicker wood may stray, as a share of a group: a quarter of
+/// such a pixel.
 const STRAY: f64 = 1.0 / 24.0;
 
 /// The steps of a grown tree, coarsest first.
