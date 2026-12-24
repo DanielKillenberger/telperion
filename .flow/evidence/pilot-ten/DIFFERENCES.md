@@ -4,7 +4,7 @@
 
 **How to read it.** Rows are short: `F` = `/traits/form`, `C` = `/canopy`, `B` = `/bloom`, `S` = `/surface`, `M` = `/material`. "Swept" means one row at a time from the last version, at both ends and two values between; every value and measurement is in `sweeps-24-dec/<index>.txt`, the pictures in `target/m7/large5/<index>/sweeps/` of the main checkout. The steps before that are in `sweeps-24-dec/tries.txt`.
 
-**Three versions of each species** are in `versions-<index>.json` with all their rows, and drawn at the same views, ages and seeds (1, 3, 5) in `target/m7/large5/<index>/versions/`: `before` (before my first change), `judged` (what the owner saw on 24 December) and `last`. For ghost gum and teak the first two are the same.
+**Three versions of each species** are in `versions-<index>.json` with all their rows, and drawn at the same views, ages and seeds (1, 3, 5) in `target/m7/large5/<index>/versions/`: `before` (before my first change), `judged` (what the owner saw on 24 December) and `last`. For ghost gum and teak the first two are the same. Teak's `last` was replaced by the round below; its pictures are in `185/round-3/`.
 
 **Limits of this proof.**
 - The steps were not made in `tune` sessions but with a script on the headless still and the measure, since `tune` starts only from a preset (friction note of 23 December). `gap.py` wants a session, so a gap that is filed needs its tries run again there. The values to use are below.
@@ -62,17 +62,20 @@
 
 ## 185 Teak (140 and 60 years, photographs 185i and 185ks)
 
+**Last round, five more tries.** This is the current state; it replaces the list from the round before. Rows: `last` in `versions-185.json`, the round before is kept there as `round before`. Twelve seeds at both ages, all tries: `target/m7/large5/185/round-3/`; tries in `sweeps-24-dec/tries.txt`.
+
 | Difference | Ending |
 |---|---|
-| trunk nearly twice too thick, a cone with a swollen foot | **mended**: `S/flareRadius` 2.1 to 1.35, `S/flareFalloff` 0.15 to 0.1, `S/cambialFluting` 0.6 to 0.9, `F/heightScale` 133 to 42, `F/shootOrthotropy` 0.25 to 0.8. 66 to 108 cm on twelve seeds, photograph about 106 |
-| bare low limb at 140 years | **mended**: `F/crownClearFrac` 0.35 to 0.52, `F/crownClearStrength` 8 to 12 |
-| limbs spread, no steep leaders | **mended** in part: `F/insertionRad` 0.89 to 0.2, `F/boughUpturn` 0.6 to 0.8 |
-| leaf too green | **mended**: `M/leafFrontGreen` 0.115 to 0.052, `M/transmissionStrength` 0.55 to 0.25 and the back of the leaf |
-| **the crown opens like a vase**; in the photograph it is closed and round | **still reachable**, and the first thing I would do next: `F/insertionRad` 1 fills the crown (seed 3: 787 m² of leaf for 600, 20 m wide for 24; seed 1: 809 for 472, 21.5 for 27), with a trunk of 128 to 134 cm; `F/shootOrthotropy` 0.3 closes it too, trunk 122 to 129 cm; 0 rounds it fully but brings back 138 to 147 cm. Next: `F/insertionRad` 0.8 with `F/apicalControl` 0.5 (0.6 alone: 86 to 93 cm, 16 to 19 m wide) |
-| more than two or three leaders on many seeds | **still reachable**, unsure: `F/sympodialAbort` 1 and `F/sympodialOrderDecay` 0.8 give fewer, with a wider gap in the middle. The parked `a-forked-trunk-keeps-two-equal-stems` is about this; its condition ("a fork that no rows reach") is not met |
-| leaf sits in sleeves along the limbs | **still reachable**: `F/fineShootLenM` 0.15 and `F/fineShootLeafM2` 0.05 fill between the limbs, the second with a trunk of 153 cm; `F/twigReachM` 0.05 makes it worse, 5 a haze; `F/twigRadialScale`, `F/twigForkProb`, `C/caulineStemShare` hardly show |
-| a thin low limb at 60 years on seeds 1 and 7 | **still reachable**: `F/crownClearStrength` 0 is free of it on both seeds, and so is `F/crownClearFrac` 0; the strong clearing I set for the old tree leaves the single limb on the young one |
-| the young tree is olive-brown; its photograph is green | **still reachable**, not tried: green leaf rows, and the brown for the Cairns photograph from the season (`B/displayPhase`, `B/senescence`) instead of the leaf's own colour. The date of the Cairns photograph would decide it |
+| crown opened like a vase | **mended on nine of twelve seeds**: `F/insertionRad` 0.2 to 0.5, `F/apicalControl` 0.07 to 0.35, `F/shootOrthotropy` 0.8 to 0.45, `F/boughUpturn` 0.8 to 0.2, `F/lateralAngleTarget` 0.8 to 1.15 |
+| leaf in sleeves along bare limbs | **mended**: `F/fineShootLenM` 0.07 to 0.2, `F/branchReadiness` 3 to 1.4, `F/wanderHi` 1.6 to 2.5. Bare limbs still show below the crown |
+| bare thin twigs standing out of the leaf | **mended at 140 years**: `F/twigForkProb` 0.5 to 0, `F/twigReachM` 1.8 to 1.6. At 60 years a few still stand out |
+| metallic grey-yellow leaf | **mended**: `M/cuticleGloss` 0.47 to 0, `M/leafSheen` 0.012 to 0, `M/leafReflectance` 0.04 to 0.015, `M/leafChromaVariation` 0.8 to 0.4, darker front and back. Now matt brown-olive. Compared by eye, in our default light |
+| leaves did not hang | **mended in part**: `C/upward` -0.1 to -3; many hang, fewer than in the photograph |
+| **seeds 5, 6 and 8 still open in the middle** | **still reachable in part**. `F/apicalControl` 0.42 with `F/insertionRad` 0.9 (try 2, G) gives the roundest crown on both seeds drawn, with one leader and a trunk of 115 and 128 cm. 0.35 keeps the steep leaders and lets some seeds part |
+| trunk a little thicker: 94 to 129 cm on twelve seeds, mean 112 (photograph about 106, the round before 66 to 108) | **still reachable**: try 4, Q (`F/insertionRad` 0.4, `F/lateralAngleTarget` 1.4) gives 86 to 121, mean 102, but the crown is a narrow brush. A fuller crown makes a thicker trunk in every try |
+| 17 to 25 m tall, 15 to 31 m wide | seed 8 is much the widest. Not swept |
+| photograph has two leaders, ours part into many limbs at one height | **not settled**. `F/sympodialAbort` 0.2 and 0.6 did not give two. The parked `a-forked-trunk-keeps-two-equal-stems` is about this |
+| young tree olive-brown, its photograph green | **still reachable**, not tried, as before |
 
 ## Seen across species
 
