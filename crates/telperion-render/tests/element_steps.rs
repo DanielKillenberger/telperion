@@ -99,10 +99,11 @@ fn dark() -> SceneRow {
     }
 }
 
-/// The trees: needles thin and broad, scales darker above than beneath, a leaf of leaflets, a flower of free
-/// petals and one whose petals are joined into a tube. Each with how many of
-/// its cheapest levels are the grower's own, which no step stands in for.
-fn families() -> [(&'static str, Family, usize); 6] {
+/// The trees: needles thin and broad, scales darker above than beneath, a leaf
+/// of leaflets and a whole one, a flower of free petals and one whose petals
+/// are joined into a tube. Each with how many of its cheapest levels are the
+/// grower's own, which no step stands in for.
+fn families() -> [(&'static str, Family, usize); 7] {
     let at = |preset: Preset, age| {
         let mut f = preset.parameters();
         f.age = age;
@@ -146,6 +147,7 @@ fn families() -> [(&'static str, Family, usize); 6] {
         ("spruce", at(Preset::NorwaySpruce, 30.0), 2),
         ("scales", scales, 2),
         ("compound leaf", compound, 0),
+        ("beech", at(Preset::EuropeanBeech, 30.0), 0),
         ("cherry", at(Preset::YoshinoCherry, 20.0), 0),
         ("tube", tube, 0),
     ]
