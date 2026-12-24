@@ -37,7 +37,7 @@ const FEWEST: usize = 8;
 const APART: f64 = 1.5;
 /// The share of the cheaper level's error a level stands under. One hardly
 /// nearer is hardly ever chosen, and few broad blades do not take the light
-/// as many needles do: a pine's 32 for its 630 drew a tenth too bright.
+/// as many needles do: a pine's 32 for its 630 parts drew a tenth too bright.
 const NEARER: f64 = 0.75;
 /// The most levels left on an element: `select.wgsl` tallies sixteen, and
 /// the forest puts one of its own in front.
