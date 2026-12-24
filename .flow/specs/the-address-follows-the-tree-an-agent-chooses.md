@@ -32,7 +32,7 @@ When an agent puts a library tree on the Studio page with `select_preset`, the a
 
 - Built: the address is read from the timeline's step that stands, not from an edit still growing, so a selection reaches it only when its tree is there.
 - `origin` went, and with it the `link` that carried it to the tools and the form: the entry's address comes from the tree.
-- A saved look keeps its address for as long as the look or a change of it stands. When an agent puts a library tree in its place, R1 holds: no library tree was open, so the address names the library tree. Before, it said `/?look=` with the library tree's values as changes to the look.
+- Saved looks (host, 24 Dec 2026): when an agent selects library tree B on a page opened as `/?look=L`, the address says `/?tree=B`. The boundary means that a look keeps its address while the look, or a change of it, is what the page shows. A step back gives the look's address again.
 
 ## Friction
 
