@@ -20,6 +20,14 @@ One fresh session of the large model (Opus 5.6) does both species, teak first, w
 - Rows under `/traits/wood` do not move.
 - The small model compares with one photograph per species. Tuning cost $1.18 of the $2, a run with one photograph about $0.28, and a second photograph would add about half to that. (Added 24 December, 19:20, before the run.)
 
+### Fixed on 25 December, 01:00, when the trial's own files had arrived and before the run
+
+- The trial's starts equal the ones above in every row, and its hand-made teak equals `c02b783fc`.
+- Its briefs are used unchanged. The photograph for the small model is `teak-old.png` (place 2) and `hawthorn-whole.png` (place 0), the ones that show the whole tree.
+- The trial's own results, measured by the distance below: teak 0.495, where its start has 0.479; hawthorn 0.864, the same as its start, because the trial moved only its bark colour there. So a refused teak would still pass the second bar, which the report has to say, and a refused hawthorn would not.
+- The hawthorn's photograph shows a wind-bent tree without flowers. The hand-made hawthorn was fitted to other photographs: a broad low tree in full flower. A run that follows its photograph need not come closer to it.
+- The trial's session was a subagent of its builder and wrote its brief itself. This one is a child session, because a subagent's cache lasts five minutes here: each long wait for the driver would be counted as new tokens again.
+
 ## Bar 1: cost
 
 Under 50,000 new tokens of the large model per species. New tokens are input, cache writes and output of every model call in the session's log, each call once, from the session's start to its last word, divided by two. Tokens read again from the cache stand beside it. The small model's calls and dollars are counted by `ask.py` and stand beside it too.
