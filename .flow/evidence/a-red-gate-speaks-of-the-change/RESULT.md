@@ -19,7 +19,7 @@ By the same rule the old limit would now be 300 s, not 240: the median on the cl
 
 ## Files that tests read
 
-With the write in place, both tests in `scripts/place.test.mjs` fail: over a hundred writes of 8 MB, a reader in another process saw 573 lengths, 0 among them. With the rename it sees one. The second test loads the site's build configuration 30 times, the step that wrote the file in the red run.
+With the write in place, both tests in `scripts/place.test.mjs` fail: over a hundred writes of the same 8 MB (the test has since gone over to two sizes, 8 and 9 MB), a reader in another process saw 573 lengths, 0 among them. With the rename it saw one. The second test loads the site's build configuration 30 times, the step that wrote the file in the red run.
 
 The render and Studio builds were run once each: their JavaScript glue and declarations came out byte for byte as before.
 

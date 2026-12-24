@@ -1,10 +1,12 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
-import { budgets, check, declaredGrowth, findBase } from './artifact-budgets.mjs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { budgets, check, declaredGrowth, findBase, githubReader } from './artifact-budgets.mjs';
 
 /* The two size limits (docs/principles.md), on recorded sizes: the owner's
  * ceilings, and the per-PR growth share over the base, read through an
- * injected reader so nothing here touches the network. */
+ * injected reader or a stand-in `gh`, so nothing here touches the network. */
 const b = await budgets();
 // The rows fn-170's replays were written against, frozen at 240f66578 when
 // fn-366 (14 Nov 2026) lowered telperion.wasm's ceiling below fn-170's
@@ -97,5 +99,37 @@ describe('the base', () => {
     expect(await base(5, { 4: 'expired', 3: fn170.base })).toBeNull();
     expect(await base(5, {})).toBeNull();
     expect(await base(0, { 5: fn150.base })).toBeNull();
+  });
+});
+
+describe('the base read from GitHub', () => {
+  const bin = mkdtempSync(join(tmpdir(), 'telperion-gh-'));
+  afterEach(() => { vi.unstubAllEnvs(); rmSync(bin, { recursive: true, force: true }); });
+
+  it('counts cancelled runs, and tells no package from an expired one', async () => {
+    const sha = (/** @type {number} */ id) => String(id).repeat(40);
+    const runs = [3, 2].map(id => ({ id, head_sha: sha(id), html_url: `run/${id}`, conclusion: 'cancelled' }));
+    mkdirSync(join(bin, 'package/dist'), { recursive: true });
+    writeFileSync(join(bin, 'package', MAIN), 'x'.repeat(7));
+    // GitHub's answers to `gh api <url> --jq <filter>`; no run is green.
+    writeFileSync(join(bin, 'gh'), `#!/bin/sh
+case "$*" in
+  'run download 2 '*) exec tar -czf "$9/telperion.tgz" -C '${bin}' package ;;
+  *status=success*|*'/runs?'*'&page=2 '*) json='{"workflow_runs":[]}' ;;
+  *'/runs?'*) json='${JSON.stringify({ workflow_runs: runs })}' ;;
+  *'/compare/${sha(3)}...'*) json='{"status":"identical","ahead_by":0}' ;;
+  *'/compare/'*) json='{"status":"ahead","ahead_by":4}' ;;
+  *'/runs/3/artifacts'*) json='{"artifacts":[]}' ;;
+  *'/runs/2/artifacts'*) json='{"artifacts":[{"name":"package","expired":false}]}' ;;
+  *'/runs/1/artifacts'*) json='{"artifacts":[{"name":"package","expired":true}]}' ;;
+esac
+printf '%s' "$json" | jq -r "$4"
+`, { mode: 0o755 });
+    vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+    const reader = githubReader('o/r');
+    expect(await findBase(reader, sha(3), [MAIN])).toEqual({
+      label: expect.stringContaining('22222222 (run/2, 4 commits before 33333333'), sizes: { [MAIN]: 7 },
+    });
+    expect(await reader.packageSizes(1, [MAIN])).toBe('expired');
   });
 });
