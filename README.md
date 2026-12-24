@@ -6,10 +6,10 @@ A procedural tree generator with seeded specimens and named species presets. One
 
 | | Install | What it draws |
 |---|---|---|
-| **JavaScript** | `npm install telperion` gives you 0.5.0. This page describes `master`, which becomes 1.0. | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or 0.188) with the bark relief, leaf veins and crown light of Tree Studio. It draws peeling bark, the pores of smooth bark and flower stalks too. |
-| **Unreal Engine 5.9**, beta, Linux only | Not in 0.5.0. [Build it from this repository](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md) for now; 1.0 brings a ready-made zip. | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
+| **JavaScript** | `npm install telperion` | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or 0.188) with the bark relief, leaf veins and crown light of Tree Studio. It draws peeling bark, the pores of smooth bark and flower stalks too. |
+| **Unreal Engine 5.9**, beta, Linux only | Take the zip from [Releases](https://github.com/DanielKillenberger/telperion/releases) and [follow these steps](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md). | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
 
-Coming from 0.5.0? Saved families will need a small change, and seeds grow different trees: [move to 1.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-1.0.md).
+Coming from 0.5.0? Saved families need a small change, and seeds grow different trees: [move to 1.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-1.0.md).
 
 ## Your first tree
 
@@ -78,7 +78,7 @@ renderer.setAnimationLoop(() => {
 });
 ```
 
-Run `npx vite` and open the address it prints. An oak stands on a meadow; drag to walk round it. Its bark and leaf patterns follow about two seconds after the tree. (With 0.5.0 from npm the same page works, with another oak in plain colours.)
+Run `npx vite` and open the address it prints. An oak stands on a meadow; drag to walk round it. Its bark and leaf patterns follow about two seconds after the tree.
 
 **A small forest.** Put this in place of the line `plant("oregon-white-oak", 7, 0, 0);`:
 
@@ -92,8 +92,8 @@ for (let i = 0; i < 12; i++) {
 Every tree is drawn in full at every distance for now, so a few trees run well and many do not: these twelve took about 40 ms a picture on an M3 Max, four of them under 17. Conifers cost far more than broadleaved trees.
 
 - Other trees: `PRESETS.map(tree => tree.id)` lists them (`import { PRESETS } from "telperion"`), and `family.age` sets the age in years.
-- TypeScript also needs `npm install --save-dev @types/three@0.188`, and `"skipLibCheck": true` if your `module` is `nodenext`.
-- Wind, shadows, your own shaders and `WebGPURenderer`: [packages/three](packages/three/README.md).
+- TypeScript also needs `npm install --save-dev @types/three@0.188`.
+- Wind, shadows, your own shaders and `WebGPURenderer`: [packages/three](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md).
 - Only the meshes, without three.js: [below](#the-generator-on-its-own).
 
 ## What the trees can do
@@ -134,7 +134,7 @@ Use **Inspect LOD** in Valley Landscape or under **Scene → Lighting** in Studi
 
 Studio also lets you push a branch with the mouse or a finger, send a gust through the tree, and set up **Obstacles & Pruning** to see how it grows around a wall or after a cut. **Tree-Space Blend** mixes two or three trees, or lets you pick a point on a map of them all. **Export** writes the tree as a `.glb` file, with collision capsules if you want them. Every view has its own address to share.
 
-The community library holds [COUNT] species. Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. The library also opens trees from earlier releases, unless they used the retired trunk lobes or twist.
+The community library holds [COUNT] species. Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. The library also opens trees from earlier releases, unless they used the retired trunk lobes or twist. A gift tree starts from a private link that works once: whoever gets it designs a tree in words, can carve a face into its trunk, and plants it in the valley.
 
 An AI client connected through Studio's MCP session calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning. `check_tree` has the finished tree, real or imaginary, judged by a model that did not make it. `try_parameters` grows a parameter at both its ends, and `file_engine_gap` files a GitHub issue, once you agree, for a form the engine cannot grow.
 

@@ -9,12 +9,12 @@
 | 3 | Without a light in the scene the tree is black, and nothing said so. | Fixed |
 | 4 | Nothing about more than one tree. Twelve trees took 40 ms a picture at 900×700 beside other work (load 6.5), four under 17. | README has a small forest and says this; detail levels are `a-three-js-forest-of-whole-trees-runs-at-game-speed` |
 | 5 | The README's examples did not run: `engine` declared twice, the motion example on an engine the first one had disposed, `!` in plain JavaScript, names defined nowhere (`tipOfLimb7`, `marker`). | Fixed; each generator example ran by itself in Node, the wind example in the browser |
-| 6 | Yoshino cherry under `WebGPURenderer` without `{ tsl }` throws on every frame. The message is clear, but the need shows only when drawing. | Open: refuse in `buildThreeTree`, or take the module from the renderer |
-| 7 | TypeScript fails until `@types/three` is installed, with errors inside our own files. | README says it. Open: name it as an optional peer |
-| 8 | npm shows the whole README, 61 KB, most of it about the Studio's shaders, headless stills and old reports. | Open: a short README for npm, the rest into `docs/` |
-| 9 | `node_modules/telperion` has no `packages/three/README.md` or `docs/`; the links work on GitHub only. | Open, small |
-| 10 | Eight links in the README go to reports that are no longer in the repository (`.flow/evidence/fn8`, `fn9`, `fn12`, `fn14`, `fn22`, `fn23`, `fn27`). | Open: cut the paragraphs with 8 |
-| 11 | TypeScript with `module: nodenext` reports errors inside our `index.d.ts`: its relative imports have no file extension. 0.5.0 has the same fault. With `moduleResolution: bundler`, Vite's own setting, it is clean. | README says to set `skipLibCheck`. Open: write the extensions into the declarations |
+| 6 | Yoshino cherry under `WebGPURenderer` without `{ tsl }` throws on every frame. The message is clear, but the need shows only when drawing. | Fixed in #367: the error shows the call to write. The package cannot know the renderer before `compileAsync` or the first picture |
+| 7 | TypeScript fails until `@types/three` is installed, with errors inside our own files. | Fixed in #367: `@types/three` is an optional peer, and the README says to install it |
+| 8 | npm shows the whole README, 61 KB, most of it about the Studio's shaders, headless stills and old reports. | Stays: one file for GitHub and npm (host, 24 Dec 2026) |
+| 9 | `node_modules/telperion` has no `packages/three/README.md` or `docs/`; the links work on GitHub only. | Fixed in #367: the README's links lead to the repository |
+| 10 | Eight links in the README go to reports that are no longer in the repository (`.flow/evidence/fn8`, `fn9`, `fn12`, `fn14`, `fn22`, `fn23`, `fn27`). | Fixed in #367: they lead to the last commit that had the reports |
+| 11 | TypeScript with `module: nodenext` reports errors inside our `index.d.ts`: its relative imports have no file extension. 0.5.0 has the same fault. With `moduleResolution: bundler`, Vite's own setting, it is clean. | Fixed in #367. `skipLibCheck` only hid it, and every type became `any` |
 
 What worked at once: the install, the first generator example in Node, Vite's dev server and build, and a page without any bundler, with an import map.
 
@@ -26,17 +26,14 @@ The landing page is Studio itself: the description in `apps/studio/index.html` a
 
 | Product change | README | Studio's page |
 |---|---|---|
-| three.js trees look like the Studio's (#338, #343, #348) | yes | **false at 1.0**: the dialog says "simpler materials than Studio's", which is true of 0.5.0 only |
-| 1.0 on npm, the Unreal zip | says 0.5.0 and "build it", to change on release day | the same |
-| three.js 0.187 and 0.188 (#364) | yes | missing |
-| Number of species in the library | [COUNT] | missing |
-| Trees that grow, sway and fall in Unreal | yes | missing: only "Unreal Engine 5.9 plugin" |
-| Pushing branches, gusts, obstacles and pruning, blending, `.glb` export | yes, new here | in the controls, not in the description |
-| Changelog and migration guide | linked | no link |
-| Gift trees (#300 to #304) | missing | missing; the page is hidden on purpose |
+| three.js trees look like the Studio's (#338, #343, #348), on 0.187 and 0.188 (#364) | yes | yes, in the Export dialog |
+| 1.0 on npm, the Unreal zip | yes, true from the release on | the same |
+| Trees that grow, sway and fall in Unreal | yes | yes, in the Export dialog |
+| Changelog | linked | linked in the Export dialog |
+| Number of species in the library | `[COUNT]` | missing |
+| Pushing branches, gusts, obstacles and pruning, blending, `.glb` export | yes | in the controls, not in the description |
+| Gift trees (#300 to #304) | yes, one sentence | missing; the page is hidden on purpose |
 | A three.js forest with detail levels | missing until its spec lands | missing |
-
-The table changes nothing on the page. Its texts are true today and change on release day.
 
 ## Growing and size against 0.5.0
 

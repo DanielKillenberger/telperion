@@ -1,6 +1,6 @@
 # Moving from 0.5.0 to 1.0
 
-For code that uses the `telperion` npm package. 1.0 is not released yet; until it is, this guide describes `master`. Every statement here was checked by running the published 0.5.0 and a package built from `master` side by side (24 Dec 2026).
+For code that uses the `telperion` npm package. Every statement here was checked by running the published 0.5.0 and a package built from `master` side by side (24 Dec 2026).
 
 **Nothing in your code has to change** if you take a preset by its id, build it and draw it with `telperion/three` under `WebGLRenderer`. Your trees will look different, and three.js must be 0.187 or 0.188 ([below](#threejs)). No export of 0.5.0 is gone; 1.0 adds `bakeMaps`.
 

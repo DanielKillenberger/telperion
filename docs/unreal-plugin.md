@@ -1,8 +1,8 @@
 # Telperion for Unreal Engine 5.9 (Linux, beta)
 
-The plugin grows Telperion trees inside Unreal Engine: year by year, with wind, pushes, axe cuts, pruning, felling and seasons. It draws them with the same procedural bark and leaf formulas as Tree Studio. There is no download yet: npm has Telperion 0.5.0, without the plugin, and a Linux zip comes with 1.0. Until then, build the plugin from this repository with sections 1 to 3.
+The plugin grows Telperion trees inside Unreal Engine: year by year, with wind, pushes, axe cuts, pruning, felling and seasons. It draws them with the same procedural bark and leaf formulas as Tree Studio. Install the ready-made Linux zip as described next, or build the plugin from this repository with sections 1 to 3.
 
-## Install the zip (from 1.0 on)
+## Install the zip
 
 You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and no copy of this repository. Windows and macOS zips are not planned for 1.0. `<version>` below is the release you download.
 

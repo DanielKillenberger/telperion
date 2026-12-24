@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-What 1.0 will bring against 0.5.0, the last version on npm. [Moving from 0.5.0 to 1.0](docs/migration-1.0.md) has every change your code may need, with code before and after.
+What 1.0 brings against 0.5.0. [Moving from 0.5.0 to 1.0](docs/migration-1.0.md) has every change your code may need, with code before and after.
 
 ### You may have to change something
 
@@ -11,7 +11,7 @@ What 1.0 will bring against 0.5.0, the last version on npm. [Moving from 0.5.0 t
 - **Flowers open on a date.** Leaves and flowers share one calendar, so an unconverted family may show no flowers (#307).
 - **The leaf mesh is the uncut blade and a mask cuts it.** `telperion/three` does this for you; your own material must apply `foliage.mask` (#232, #324).
 - **`PRESETS` starts with another tree.** Ordinary is no longer in it; `ORDINARY` and `presetById("ordinary")` still work (#271).
-- **Fruit needs `{ tsl }` under `WebGPURenderer`.** Without it a Yoshino cherry throws when it is drawn (#276).
+- **Fruit needs `{ tsl }` under `WebGPURenderer`.** Without it a Yoshino cherry throws when it is drawn, and the error shows the call to write (#276, #367).
 - **A push bends a bough less.** The same `push` moves a bough's tip a little under half as far, because boughs now resist by their thickness (#321).
 - **Two MCP tools are renamed or replaced.** `get_dials` is now `get_parameters` (#257), and `file_engine_gap` takes the place of `draft_engine_gap_issue` (#346).
 
@@ -82,13 +82,14 @@ What 1.0 will bring against 0.5.0, the last version on npm. [Moving from 0.5.0 t
 - **Clean joints.** Forks, limbs and fine shoots meet without steps or gaps (#266, #270, #275, #283, #318).
 - **Clean needles.** Shootlets are spread evenly to the tip (#297), and round needles no longer fold flat (#327).
 - **A cut leaves nothing behind.** Twigs, leaves and flowers inside the cut region are gone too (#326).
+- **TypeScript with `module: nodenext`.** The package's types compile there too, and `@types/three` is named as an optional peer (#367).
 - **More data for your own renderer.** Sky share, bark age and position, leaf and flower coordinates, flower development, stalks and root stations (#232, #276, #331, #338, #343, #348).
 
 [docs/parameters.md](docs/parameters.md) lists every parameter. A new one that a preset does not use changes nothing there.
 
 ### Unreal Engine 5.9 (beta, Linux)
 
-New since 0.5.0. Until 1.0 you build the plugin from this repository; 1.0 brings a zip that needs no Rust ([docs/unreal-plugin.md](docs/unreal-plugin.md), #328).
+New since 0.5.0. It comes as a zip that needs no Rust ([docs/unreal-plugin.md](docs/unreal-plugin.md), #328).
 
 - **Trees that grow, bend and fall.** Any shipped preset or a blend of two grows at runtime; wind, pushes, axe strikes, pruning and felling move the same limbs (#228).
 - **The Studio's materials.** Bark, leaves, moss and stalks use the same formulas and ship no image textures (#237, #242, #251, #311, #322, #323, #344).
@@ -115,7 +116,7 @@ New since 0.5.0. Until 1.0 you build the plugin from this repository; 1.0 brings
 - **Your own tree.** **Add to library** asks for two names and gives you a link; trees from earlier releases still open unless they used the retired trunk lobes or twist (#325).
 - **Tree Space.** The map blends the three nearest trees (#252).
 - **Find a parameter.** `search_parameters` takes a few words, and `get_parameters` filters and lists groups (#257).
-- **An independent check.** `check_tree` has the tree judged by a model that did not make it, and `try_parameters` grows a parameter at its ends (#346).
+- **An independent check.** `check_tree` has the tree judged by a model that did not make it; it compares each part with a photograph before it answers (#346, #363). `try_parameters` grows a parameter at its ends (#346).
 - **Report a gap.** `file_engine_gap` files a GitHub issue once a gap in the engine is proven and you agree (#346).
 - **One deployment.** The site, its library and the MCP relay go live from the same commit (#272).
 

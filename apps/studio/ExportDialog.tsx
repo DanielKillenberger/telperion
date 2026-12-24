@@ -472,15 +472,18 @@ export function ExportDialog({
           <section className="export-group" aria-label="Grow trees in your own project">
             <h3>Grow trees in your project</h3>
             <p className="export-links">
-              <a href="https://www.npmjs.com/package/telperion">npm package</a> for JavaScript, with a
-              Three.js adapter in simpler materials than Studio's. It is at 0.5.0; Studio already shows
-              the trees of the coming 1.0.
+              <a href="https://www.npmjs.com/package/telperion">npm package</a> for JavaScript. With
+              Three.js 0.187 or 0.188 its trees have Studio's bark relief, leaf veins and light in the
+              crown.{" "}
+              <a href="https://github.com/DanielKillenberger/telperion/blob/master/CHANGELOG.md">
+                What is new
+              </a>
             </p>
             <p className="export-links">
               <a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md">
                 Unreal Engine 5.9 plugin
               </a>{" "}
-              for Linux (beta): build it from the repository. A ready-made download comes with 1.0.
+              for Linux (beta), as a ready-made download. The trees grow, sway and fall in the game.
             </p>
           </section>
         </div>
