@@ -471,14 +471,14 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let sun = u.sun_direction.xyz;
     // A transmitting sheet receives sunlight on the sunward side, even
     // when the eye sees the other face. Bias into light, never into itself.
-    let ss = screen_occlusion(in.clip.xy, in.world);
+    let subpixel = leaf_filter(width, surface.w);
+    let ss = leaf_occlusion(in.clip.xy, in.world, subpixel);
     let sun_dot = dot(geometric, sun);
     let receiver = select(-geometric, geometric, sun_dot >= 0.0) * max(abs(sun_dot), 0.35);
     let incident = u.sun.rgb * min(forest_sunlight(in.caster, receiver, in.clip.xy), ss.y);
 
     // The anchor inherits the parent's colour continuously during a split.
     let face = leaf_face(mat.leaf_front.rgb, mat.leaf_back.rgb, mat.leaf_dead, front, in.outward_withered.w);
-    let subpixel = leaf_filter(width, surface.w);
     let nv_geom = saturate(abs(dot(geometric, eye)));
     let atlas_blur = leaf_pleat_blur(subpixel, nv_geom);
     let progress = max(in.flush_seed.w, 0.0);
