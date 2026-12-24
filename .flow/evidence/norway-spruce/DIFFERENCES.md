@@ -16,7 +16,18 @@ The owner on the third round, 24 December, 15:07: "Not yet (ours is much smaller
 | seed 1: time, 25 and 60 years, s | 0.31, 1.23 | | 0.20, 1.36 |
 | seed 1: peak memory, 25 and 60 years, MB | 73, 508 | | 74, 534 |
 
-Branches are 21 % over the shipped tree at both ages, above the limit of the third round; the sprays stay under theirs (1.3 times). `F/budStockPerM` back at 7 brings the branches to about the shipped number (try Y1), with a thinner young tree.
+At 30 years, the age of the film's spruces (`at-30-years.jpg`):
+
+| Seeds 1 to 3 at 30 years | shipped | last |
+|---|---|---|
+| height, mean, m | 10.2 | 11.3 |
+| branches, mean | 19,761 | 24,067 |
+| needle sprays, mean | 28,474 | 32,987 |
+| time and peak memory, seed 1 | 0.27 s, 100 MB | 0.28 s, 123 MB |
+
+At 30 years the side shoots hang on all three seeds, the crown is fuller than the shipped one and the trunk shows less.
+
+Branches are 21 to 22 % over the shipped tree at every age, above the limit of the third round; the sprays stay under theirs (1.3 times). `F/budStockPerM` back at 7 brings the branches to about the shipped number (try Y1), with a thinner young tree.
 
 First the sweep: 23 rows, each over its range on the shipped tree, at one limb, 60 years, seed 1 (`droop-sweep/limb-1.jpg` to `limb-4.jpg`, rows in `droop-sweep/rows.txt`). Where a value was out of bounds the cell is missing, or another "now" follows.
 
