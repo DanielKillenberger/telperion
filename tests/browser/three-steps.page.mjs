@@ -13,7 +13,7 @@ import {
   DataUtils, DirectionalLight, HalfFloatType, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
 import { TreeEngine, presetById } from "telperion";
-import { buildThreeSteps, buildThreeTree } from "telperion/three";
+import { buildThreeSteps, buildThreeTree } from "../../packages/three/three.ts";
 
 const TILE = 2048;
 let engine, renderer;
