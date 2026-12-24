@@ -6,10 +6,10 @@
 
 | Tree | Step, from | Triangles, crown + wood | Cover, mean and least side | Top off | Outline off | Light, with / against the sun |
 |---|---|---|---|---|---|---|
-| Norway spruce | 1.6 m, 400 m | 4,176 + 6,024 | 100.1 / 97.8 % | 1 px | 0.9 of 57 px | 108.3 / 95.7 % |
-|  | 0.8 m, 200 m | 18,114 + 23,092 | 99.6 / 98.3 % | 1 px | 1.4 of 114 px | 109.2 / 98.0 % |
-|  | 0.4 m, 100 m | 57,822 + 80,366 | 99.7 / 99.2 % | 1 px | 1.7 of 230 px | **110.6** / 98.4 % |
-|  | 0.2 m, 50 m | 142,698 + 220,832 | 100.2 / 100.0 % | 1 px | 1.8 of 465 px | **111.9** / 98.0 % |
+| Norway spruce | 1.6 m, 400 m | 4,176 + 6,024 | 100.1 / 97.8 % | 1 px | 0.9 of 57 px | **110.0** / 90.1 % |
+|  | 0.8 m, 200 m | 18,114 + 23,092 | 99.6 / 98.3 % | 1 px | 1.4 of 114 px | **110.9** / 92.2 % |
+|  | 0.4 m, 100 m | 57,822 + 80,366 | 99.7 / 99.2 % | 1 px | 1.7 of 230 px | **112.3** / 92.6 % |
+|  | 0.2 m, 50 m | 142,698 + 220,832 | 100.2 / 100.0 % | 1 px | 1.8 of 465 px | **113.6** / 92.2 % |
 | Scots pine | 0.8 m, 200 m | 1,614 + 2,528 | 100.0 / 98.9 % | 1 px | 1.0 of 65 px | 105.2 / 96.8 % |
 |  | 0.4 m, 100 m | 5,052 + 7,036 | 99.5 / 98.2 % | 1 px | 0.8 of 129 px | 107.0 / 95.1 % |
 |  | 0.2 m, 50 m | 12,276 + 17,452 | 99.5 / 99.2 % | 1 px | 1.0 of 260 px | 108.5 / 91.8 % |
@@ -24,7 +24,7 @@
 |  | 0.4 m, 100 m | 20,952 + 20,656 | 103.4 / 102.8 % | 1 px | 1.3 of 140 px | 108.6 / **116.1** % |
 |  | 0.2 m, 50 m | 48,840 + 49,566 | 103.4 / 103.1 % | 1 px | 1.7 of 286 px | 107.1 / **114.0** % |
 
-The bar: top within 2 pixels or 1.5 %, outline within 2 pixels or 2.5 % on every side, cover 95 to 105 % on average and 90 % on each side, light within 10 %. Shape and cover are read from 8 sides, light from 2, with the sun behind the camera and before it. Every step holds height, outline and cover. **Seven light numbers on four trees are over 110 %:** the spruce's two finest steps with the sun, and against it the pine's 0.8 m, the birch's 1.6 m and all three of the oak. The host accepted them on 24 Dec 2026 for the first pull request only, the oak up to 120 % and the birch's 1.6 m step up to 112 %. The bar stays: the second pull request has to bring oak, birch, spruce and pine under it.
+The bar: top within 2 pixels or 1.5 %, outline within 2 pixels or 2.5 % on every side, cover 95 to 105 % on average and 90 % on each side, light within 10 %. Shape and cover are read from 8 sides, light from 2, with the sun behind the camera and before it. Every step holds height, outline and cover. **Eight light numbers on three trees are over 110 %:** the spruce's four steps with the sun (its coarsest by 0.03), and against it the birch's 1.6 m and all three of the oak. The host accepted on 24 Dec 2026, for the first pull request only, the oak up to 120 %, the birch's 1.6 m step up to 112 % and the spruce at 112 %, as it then read. Measured again after master's bark, flowers and leaf maps, the spruce's two finest steps read 112.3 and 113.6 %. The pine came under the bar in the same run. The bar stays: the second pull request has to bring oak, birch, spruce and pine under it.
 
 `still-<tree>.jpg` has one row a step at 6 pixels a group: the full tree, the same drawn sharply, the step, then the three against the sun. `still-spruce-heights.jpg` and `still-oak-heights.jpg` show the trees 80, 160 and 320 pixels high.
 
