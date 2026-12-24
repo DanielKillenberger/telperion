@@ -103,29 +103,31 @@ fn lost(metrics: &Value, today: &Value) -> Vec<String> {
         .collect()
 }
 
-/// Every target metric of a tree beside its range, one outside marked, and
-/// the targets it leaves that today's tree meets.
-fn beside(metrics: &Value, today: &Value) -> Value {
-    let mut told = Map::new();
-    for (name, target) in metrics["targets"].as_object().into_iter().flatten() {
+/// Each target metric of a tree in the targets' order: its value, and the
+/// side of the range it stands on when outside.
+fn beside(metrics: &Value) -> Value {
+    let targets = metrics["targets"].as_object().into_iter().flatten();
+    let told = targets.map(|(_, target)| {
         let value = short(&target["value"]);
-        let status = target["status"].as_str().unwrap_or_default();
-        let text = format!("{value} {status}");
-        told.insert(
-            name.clone(),
-            if status == "inside" {
-                value
-            } else {
-                json!(text)
-            },
-        );
-    }
-    let mut out = json!({"targets": told});
-    let left = lost(metrics, today);
-    if !left.is_empty() {
-        out["leaves"] = json!(left);
-    }
-    out
+        match target["status"].as_str().unwrap_or_default() {
+            "inside" => value,
+            side => json!(format!("{value} {side}")),
+        }
+    });
+    Value::Array(told.collect())
+}
+
+/// The targets as a reply heads its columns with them.
+pub fn heads(s: &Session) -> Value {
+    let head = |(name, [low, high]): (&String, &[f64; 2])| format!("{name} {low}..{high}");
+    json!(s.brief.targets.iter().map(head).collect::<Vec<_>>())
+}
+
+/// What a caller has to read of an iteration: where it stands against the
+/// brief, and its sheet. The rest is in its folder.
+pub fn brief_of(s: &Session, whole: &Value) -> Value {
+    json!({"session": s.name, "iter": whole["iter"], "targets": heads(s),
+        "is": beside(whole), "sheet": whole["images"]["sheet"]})
 }
 
 /// The targets no try came inside of.
@@ -147,6 +149,7 @@ pub fn search(root: &Path, args: &Args) -> Done {
         "--show",
         "--seed",
         "--aim",
+        "--gap",
         "--metrics-only",
     ])?;
     let s = Session::open(root, args.at(0, "<session>")?)?;
@@ -249,15 +252,23 @@ pub fn search(root: &Path, args: &Args) -> Done {
     let dir = s.dir.join("search").join(k.to_string());
     let candidates: Vec<Value> = (chosen.iter().enumerate())
         .map(|(at, &i)| {
-            let mut told = beside(&tries[i], &today);
-            told["n"] = json!(at + 1);
-            told["set"] = short(&set(&points[i]));
+            let at_rows = plan.point(i);
+            let values = at_rows.iter().map(|v| short(&json!(v)));
+            let mut told = json!({"n": at + 1, "set": values.collect::<Vec<_>>(),
+                "is": beside(&tries[i])});
+            let leaves = lost(&tries[i], &today);
+            if !leaves.is_empty() {
+                told["leaves"] = json!(leaves);
+            }
             told
         })
         .collect();
     let mut reply = json!({
         "session": s.name, "search": k, "from": n, "tried": count, "refused": refused,
-        "alike": alike, "today": beside(&today, &today)["targets"], "candidates": candidates,
+        "alike": alike, "rows": rows.iter().map(|r| r.entry.path()).collect::<Vec<_>>(), "targets": heads(&s),
+        "today": {"set": rows.iter().map(|r| short(&json!(r.span.today))).collect::<Vec<_>>(),
+            "is": beside(&today)},
+        "candidates": candidates,
     });
     if let Some(stage) = &mut stage {
         let mut trees = vec![("today".to_string(), first)];
@@ -272,6 +283,8 @@ pub fn search(root: &Path, args: &Args) -> Done {
     }
     if aim && !misses.contains(&Some(0.0)) {
         reply["unmet"] = json!(never(&tries, &s));
+    }
+    if args.has("--gap") {
         reply["gap"] = gap(&s, n, &family, &plan, &points, &tries, &mut stage)?;
     }
     let ranges: Map<String, Value> = (rows.iter())
@@ -355,10 +368,12 @@ pub fn pick(root: &Path, args: &Args) -> Done {
     let note = args.value("--note").map(str::to_string);
     let note = note.or_else(|| made["fault"].as_str().map(|f| format!("search {k}: {f}")));
     let whole = iterate::step(&s, from, &changes, note.as_deref(), None, &mut stage)?;
-    let mut reply = beside(&whole, &s.metrics(from)?);
-    reply["iter"] = whole["iter"].clone();
+    let mut reply = brief_of(&s, &whole);
     reply["parent"] = json!(from);
     reply["set"] = short(&whole["set"]);
-    reply["sheet"] = whole["images"]["sheet"].clone();
+    let leaves = lost(&whole, &s.metrics(from)?);
+    if !leaves.is_empty() {
+        reply["leaves"] = json!(leaves);
+    }
     Ok(reply)
 }

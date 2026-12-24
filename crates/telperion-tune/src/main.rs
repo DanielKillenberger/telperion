@@ -35,7 +35,7 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   schema
   dials [--group G] [--session S]
   check --set PATH=V... [--session S] [--source S]
-  init <session> [--brief FILE] [--family FILE] [--metrics-only]
+  init <session> [--brief FILE] [--family FILE] [--metrics-only] [--short]
   brief <session> [--brief FILE] [--note T] [--reply T]
   export <session> [--iter N]
   patch <session> --set PATH=V... [--from N] [--note T] [--source S] [--metrics-only]
@@ -45,7 +45,7 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   diff <session> A B [--metrics-only]
   probe <session> [--rows GLOB]
   sweep <session> --row PATH --steps K [--range LOW:HIGH] [--source S] [--metrics-only]
-  search <session> --row PATH[=LOW:HIGH]... [--fault T] [--view V] [--shot JSON] [--photo PNG] [--aim] [--tries N] [--show K] [--seed N] [--metrics-only]
+  search <session> --row PATH[=LOW:HIGH]... [--fault T] [--view V] [--shot JSON] [--photo PNG] [--aim] [--gap] [--tries N] [--show K] [--seed N] [--metrics-only]
   pick <session> CANDIDATE [--search K] [--note T] [--metrics-only]
   look <session>
   promote <session> [--dry-run]";

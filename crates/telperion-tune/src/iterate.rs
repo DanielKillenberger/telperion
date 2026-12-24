@@ -16,7 +16,7 @@ use crate::rows;
 use crate::session::{self, Session};
 use crate::sheet::{self, Image};
 use crate::stage::{self, Stage};
-use crate::{brief, fit};
+use crate::{brief, fit, search};
 
 /// The device, asked for before any tree grows, unless nothing is drawn.
 pub fn device(metrics_only: bool) -> Result<Option<Stage>, Stop> {
@@ -127,7 +127,7 @@ fn measured(family: &Family, s: &Brief) -> Result<Value, Value> {
 }
 
 pub fn init(root: &Path, args: &Args) -> Done {
-    args.only(&["--brief", "--family", "--metrics-only"])?;
+    args.only(&["--brief", "--family", "--metrics-only", "--short"])?;
     let name = args.at(0, "<session>")?;
     let dir = session::place(root, name)?;
     let (from, file) = (args.value("--brief"), args.value("--family"));
@@ -205,7 +205,10 @@ pub fn init(root: &Path, args: &Args) -> Done {
     let patch = json!({"iter": 0, "parent": null, "set": {}, "note": note, "sources": {}});
     let reply = keep(&s, 0, &point, &patch, &metrics, drawn)?;
     s.set_head(0)?;
-    Ok(reply)
+    Ok(match args.has("--short") {
+        true => search::brief_of(&s, &reply),
+        false => reply,
+    })
 }
 
 /// The citation each physiology row among `changes` moves under.

@@ -99,10 +99,7 @@ fn a_search_for_targets_finds_them_repeats_itself_and_its_pick_is_an_iteration()
     let line = [&line[..], &["--show", "3", "--metrics-only"]].concat();
     let found = root.tune(&line).ok();
     let nearest = &found["candidates"][0];
-    assert!(
-        nearest["targets"]["height_m"].is_number(),
-        "inside: {found}"
-    );
+    assert!(nearest["is"][0].is_number(), "inside: {found}");
     assert!(found.get("unmet").is_none());
     assert_eq!(found["candidates"].as_array().unwrap().len(), 3);
     assert!(
@@ -119,7 +116,9 @@ fn a_search_for_targets_finds_them_repeats_itself_and_its_pick_is_an_iteration()
 
     let picked = root.tune(&["pick", "s", "1", "--metrics-only"]).ok();
     assert_eq!(picked["iter"], 1);
-    assert_eq!(picked["targets"], nearest["targets"]);
+    assert_eq!(picked["is"], nearest["is"]);
+    let heads = picked["targets"][0].as_str().unwrap();
+    assert!(heads.starts_with("height_m "), "{heads}");
     let tried = record(&root, 1);
     let at = tried["candidates"][0].as_u64().unwrap() as usize;
     let patch = root.json(".tune/s/iter/1/patch.json");
@@ -142,6 +141,7 @@ fn a_target_out_of_reach_leaves_the_tries_a_gap_needs() {
         "--row",
         REACH,
         "--aim",
+        "--gap",
         "--tries",
         "8",
         "--metrics-only",
@@ -205,7 +205,7 @@ fn a_sheet_carries_the_candidates_that_look_different_and_marks_a_lost_target() 
     let found = found.ok();
     let candidates = found["candidates"].as_array().unwrap();
     let values: Vec<f64> = (candidates.iter())
-        .map(|c| c["set"]["/traits/form/shootMaxM"].as_f64().unwrap())
+        .map(|c| c["set"][0].as_f64().unwrap())
         .collect();
     assert!(values.is_sorted(), "numbered along the row: {values:?}");
     let keeps = |c: &&Value| c.get("leaves").is_none();

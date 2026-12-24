@@ -2,7 +2,7 @@
 
 For one short session on one species. Read this page and nothing else; `tune` is `target/ci/tune`. Never open `family.json`, `metrics.json` or `search.json`: the replies hold what you need.
 
-**The budget is 12 model calls and 6 pictures.** Put several searches in one command line and look at their sheets together. A picture is worth opening only when a pick rests on it.
+**The budget is 10 model calls and 5 pictures beside the photographs.** Put several searches in one command line and look at their sheets together. A picture is worth opening only when a pick rests on it.
 
 ## 1. One brief
 
@@ -19,7 +19,9 @@ Look at each photograph once and write one file:
 - A fault is what is still wrong, seen in the photograph beside today's tree, in one sentence. A judge's list may be handed to you; the photograph decides.
 - Photographs are PNG (`sips -Z 1000 -s format png a.jpg --out a.png`). Crop a close view to the part the fault is about.
 
-`tune init NAME --family FILE --brief BRIEF > /dev/null` starts the session and draws the photographs beside today's tree at every seed as `.tune/NAME/iter/0/sheet.png`. In a session that exists, `tune brief NAME --brief FILE > /dev/null` adds targets and faults.
+`tune init NAME --family FILE --brief BRIEF --short` starts the session and draws the photographs beside today's tree at every seed as `sheet`. To correct a brief later, `tune brief NAME --brief FILE` takes a file with only the `targets`, `seen` and `faults` that change; naming a photograph there again shows it twice.
+
+In every reply `targets` heads the columns and `is` holds a tree's values in that order: `12.5` is inside, `"12.5 below"` is a value under its range.
 
 | Metric | Reads |
 |---|---|
@@ -39,9 +41,9 @@ Look at each photograph once and write one file:
 tune search NAME --aim --row /traits/form/insertionRad=0.2:0.8 --row /traits/form/apicalControl --fault "..."
 ```
 
-`--aim` tries 200 points at every seed and offers those nearest all targets of the brief, the nearest as number 1. Name the rows that could act on the targets not yet met, two to eight of them, together. A range left out is the span of the shipped presets.
+`--aim` tries 200 points at every seed and offers those nearest all targets of the brief, the nearest as number 1. Name the rows that could act on the targets not yet met, two to eight of them, together. A range left out is the span of the shipped presets; one beyond a row's bounds is refused, and `admits` states them.
 
-`unmet` in the reply names targets no try reached, and `gap` the tries that prove it, ready for `scripts/tree-check/gap.py`. Widen a range once if the best candidates stand at its end; otherwise leave the target unmet and say so.
+`unmet` in the reply names targets no try reached; the same command with `--gap` and each row's whole bounds keeps the tries `scripts/tree-check/gap.py` asks for. Widen a range once if the best candidates stand at its end; otherwise leave the target unmet and say so.
 
 ## 3. Faults only a picture shows: a sheet
 
@@ -59,7 +61,7 @@ The sheet is `sheet` in the reply: the photograph, today's tree as 0, then the c
 
 ## 4. Pick
 
-`tune pick NAME 3` makes candidate 3 the next version. Pick only what is closer to the photograph than 0 on its fault and no worse on the whole tree. Otherwise pick none; you may search once more with other rows or a narrower range. A pick starts from the version its search saw, so make it before the next search on the same tree.
+`tune pick NAME 3` makes candidate 3 the next version. Pick only what you have seen on a sheet, closer to the photograph than 0 on its fault and no worse on the whole tree: numbers alone never pick. Otherwise pick none; you may search once more with other rows or a narrower range. A pick starts from the version its search saw, so make it before the next search on the same tree.
 
 At the end look once at `.tune/NAME/iter/N/sheet.png`: the photographs, the new version, the one before, and the new one at every seed. If a seed is broken, `tune checkout NAME N` goes back.
 
