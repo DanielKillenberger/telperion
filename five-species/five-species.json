@@ -168,43 +168,53 @@
    ],
    "pictures": [
     {
-     "file": "norway-spruce/shipped-25-years.jpg",
+     "file": "norway-spruce/shipped-30-years.jpg",
      "version": "shipped",
-     "age_years": 25,
-     "seed": 1
+     "age_years": 30,
+     "seed": 3,
+     "height_m": 9.4
     },
     {
-     "file": "norway-spruce/last-25-years.jpg",
+     "file": "norway-spruce/last-30-years.jpg",
      "version": "last",
-     "age_years": 25,
-     "seed": 1
-    },
-    {
-     "file": "norway-spruce/richer-25-years.jpg",
-     "version": "richer alternative of the round before, costs more, older needle colour",
-     "age_years": 25,
-     "seed": 1
+     "age_years": 30,
+     "seed": 3,
+     "height_m": 10.4
     },
     {
      "file": "norway-spruce/shipped-60-years.jpg",
      "version": "shipped",
      "age_years": 60,
-     "seed": 1
+     "seed": 1,
+     "height_m": 21.5
     },
     {
      "file": "norway-spruce/last-60-years.jpg",
      "version": "last",
      "age_years": 60,
-     "seed": 1
+     "seed": 1,
+     "height_m": 23.9
     },
     {
-     "file": "norway-spruce/richer-60-years.jpg",
-     "version": "richer alternative of the round before, costs more, older needle colour",
+     "file": "norway-spruce/shipped-limb-60-years.jpg",
+     "version": "shipped",
      "age_years": 60,
-     "seed": 1
+     "seed": 1,
+     "height_m": 21.5,
+     "note": "The edge of the same tree, close."
+    },
+    {
+     "file": "norway-spruce/last-limb-60-years.jpg",
+     "version": "last",
+     "age_years": 60,
+     "seed": 1,
+     "height_m": 23.9,
+     "note": "The edge of the same tree, close."
     }
    ],
-   "text": "The straight single shoots are now filled branches, the tip is pointed, the needles are a warm green, and the tiers of the tall tree run into each other. Still missing: on the tall tree the tiers can still be made out, where the photograph is one filled cone. The side shoots do not hang in even curtains."
+   "text": "This version starts again from the shipped tree. It is about a tenth taller at 30 and at 60 years, its side shoots hang from the limbs, and the limbs sink before they lift. Still missing: the outermost end of each limb hangs over where the real one points up. On the tall tree the tiers can still be counted.",
+   "beats_photograph_and_preferred": "Beats the shipped tree in size and drooping; does not reach the photograph.",
+   "framing": "Both versions of an age share the camera, set so that the last version fills the picture as the tree in photograph 1 does."
   }
  ]
 }
