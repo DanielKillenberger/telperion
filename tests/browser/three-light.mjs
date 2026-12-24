@@ -7,7 +7,8 @@ import { pathToFileURL } from 'node:url';
  * maths compiles inside Three.js's stock shader beside every kind of light,
  * fog and shadow, and that a tree merged into one mesh is lit as the tree
  * it was merged from, and that the tree keeps its colour far away, also with
- * fewer and larger leaves, and that leaves and petals vary as the family's own rule says. WebGL 2 on any adapter is enough, as for
+ * fewer and larger leaves, that leaves and petals vary as the
+ * family's own rule says, and that a white petal stays white in the shade. WebGL 2 on any adapter is enough, as for
  * three-motion.mjs. The page half is three-light.page.mjs. */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
@@ -38,6 +39,8 @@ try {
     ...['far', 'step'].map(view => [!result.colours[view].every((c, i) => Math.abs(c / result.colours.near[i] - 1) < 0.08),
       `the tree's mean colour near and at the ${view} view: ${result.colours.near} and ${result.colours[view]}`]),
     [!(result.pigments < 0.002), `a varied leaf or petal is ${result.pigments} off the family's own rule`],
+    [!(Math.max(...result.shaded.petal) - Math.min(...result.shaded.petal) < 0.002), `a white petal in grey shade returns ${result.shaded.petal}`],
+    [!(result.shaded.leaf[1] > result.shaded.leaf[2] + 0.01), `a leaf in grey shade returns no green: ${result.shaded.leaf}`],
   ].filter(([failed]) => failed).map(([, message]) => message);
   if (faults.length) throw Error(faults.join('\n'));
 } finally { await browser.close(); }

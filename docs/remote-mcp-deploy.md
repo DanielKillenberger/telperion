@@ -46,8 +46,8 @@ session, row table and library validation as the page's own controls.
 - `report-engine-gap` is an MCP **prompt** (`prompts/list` / `prompts/get`),
   not a tool; `draft_engine_gap_issue` is the callable **tool**
   (`tools/call`). Together they encode Telperion's 5-step
-  Proof-of-Unreachability Protocol (also available locally as
-  `.claude/skills/report-engine-gap/SKILL.md`). The tool has zero side
+  Proof-of-Unreachability Protocol. In a clone of the repository
+  `scripts/tree-check/sorting.md` takes its place and writes a spec. The tool has zero side
   effects: it validates that parameters were audited and concrete boundary
   experiments were run, optionally enriches the draft with live Studio state
   when `session_code` is provided and online, and returns standardized
