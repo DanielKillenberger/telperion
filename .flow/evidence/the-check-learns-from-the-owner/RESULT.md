@@ -1,5 +1,7 @@
 # The old and the new questions on the same pictures, 24 December 2026
 
+**Later the same day:** on ten trees the owner had judged, the check refused five of the six good ones ([TEN.md](TEN.md)).
+
 **The new questions raise no false alarm and find more of what the owner saw, but only where the questions came from their words. On the three trees no question was made from, they name no more than before. The teak is still judged in the wrong direction.**
 
 Scored by [PROTOCOL.md](PROTOCOL.md), which was fixed before the first run. Twelve sessions, one run for each judge and arm; every judge copied every mark. The session that conducts decided what counts as named.

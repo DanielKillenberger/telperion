@@ -23,6 +23,7 @@ fn scene<'a>(mesh: &'a TreeMesh, family: &'a Family, colliders: &'a [Capsule]) -
     Scene {
         mesh,
         material: &family.material,
+        bloom: &family.bloom,
         rig: None,
         colliders,
         scaffold: Fit::default(),

@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """One queue hands out the desk's memory and its graphics card together.
 
-  telperion-heavy <GB> [--card] [--minutes N] [--gpu GB] [--threads N] -- <command...>
+  telperion-heavy <GB> [--card [--share]] [--minutes N] [--gpu GB] [--threads N] -- <command...>
   telperion-heavy status [--today]
   telperion-heavy watch
 
@@ -11,6 +11,9 @@ younger one may pass only until the oldest has waited 10 minutes. The job runs
 in a systemd scope capped at <GB> without swap, at low CPU and disk weight. A
 card job ends after 10 minutes, or --minutes N (at most 30), with every helper
 it started. --gpu GB asks for the card with that much video memory free.
+--card alone has the card to itself, as a job that measures time must. With
+--share, jobs that only draw or test hold it together while their video memory
+fits: each asks for --gpu GB, or gets {SHARED_GPU}.
 `flock [-o] /tmp/telperion-gpu.lock` in the command is read as --card.
 
 There is no service: each waiting job is a process with a ticket in the state
@@ -28,6 +31,7 @@ import sys
 import time
 from collections import deque
 from pathlib import Path
+from xml.etree import ElementTree
 
 GB = 1 << 30
 MINUTE = 60
@@ -35,6 +39,8 @@ PATIENCE = 10  # minutes the oldest job lets younger ones pass
 CARD_MINUTES, MOST_MINUTES = 10, 30
 IDLE_USE, IDLE_MINUTES = 10, 3  # a card holder under 10 % for 3 minutes is reported
 POLL = 2  # seconds between two looks of a waiting job
+SHARED, ALONE = "shared", "alone"  # how the card is held
+SHARED_GPU = 2  # GB a --share job gets when it names none: stills and pages took 1.2
 SAMPLE = 5  # seconds between two readings of the card's use
 KILL_AFTER = 10  # seconds between TERM and KILL when a scope is ended
 LIMIT_EXIT = 124  # as timeout(1)
@@ -82,28 +88,35 @@ class Desk:
         return found
 
     def card(self):
-        """The card's total, free and foreign MiB and its use in %.
+        """The card's total, free and foreign MiB, its use in %, and each scope's MiB.
 
         None without a card; empty when nvidia-smi fails, which lets no card job start.
         """
         if not shutil.which("nvidia-smi"):
             return None
-        form = "--format=csv,noheader,nounits"
-        row = output("nvidia-smi", form,
-                     "--query-gpu=memory.total,memory.used,memory.free,utilization.gpu")
-        apps = output("nvidia-smi", form, "--query-compute-apps=pid,used_memory")
+        # One call for all of it: between two, a job could take memory that neither shows.
         try:
-            *sizes, use = row.splitlines()[0].split(",")
-            total, foreign, free = map(int, sizes)
-        except (AttributeError, IndexError, ValueError):
+            card = ElementTree.fromstring(output("nvidia-smi", "-q", "-x") or "").find("gpu")
+            total, foreign, free = (mib(card.findtext(f"fb_memory_usage/{name}"))
+                                    for name in ("total", "used", "free"))
+        except (AttributeError, ElementTree.ParseError, ValueError):
             return {}
-        for app in (apps or "").splitlines():
-            pid, _, mib = app.partition(",")
-            ours = b"telperion" in proc(pid, "cmdline") + proc(pid, "cgroup")
-            if ours and mib.strip().isdigit():
-                foreign -= int(mib)
-        return {"total": total, "free": free, "foreign": foreign,
-                "use": int(use) if use.strip().isdigit() else None}
+        scopes = {}
+        for app in card.iterfind("processes/process_info"):
+            pid, taken = app.findtext("pid"), app.findtext("used_memory")
+            group = proc(pid, "cgroup")
+            if b"telperion" in proc(pid, "cmdline") + group and taken[0].isdigit():
+                foreign -= mib(taken)
+                unit = os.path.basename(group.decode().strip())
+                scopes[unit] = scopes.get(unit, 0) + mib(taken)
+        use = card.findtext("utilization/gpu_util", "")
+        return {"total": total, "free": free, "foreign": foreign, "scopes": scopes,
+                "use": int(use.split()[0]) if use[:1].isdigit() else None}
+
+
+def mib(text):
+    """The number in nvidia-smi's `1234 MiB`."""
+    return int(text.split()[0])
 
 
 def output(*command):
@@ -215,8 +228,17 @@ def room(desk, scopes):
     return (desk.memory()[1] - promised) / GB - RESERVE
 
 
-def card_refusal(job, card, taken):
-    if taken:
+def unclaimed(card, running):
+    """The card's reading, its free memory less what running shared jobs may still take."""
+    if not card:
+        return card
+    promised = sum(max(0, job["vram"] * 1024 - card["scopes"].get(job["unit"], 0))
+                   for job in running if job.get("share"))
+    return {**card, "free": card["free"] - promised}
+
+
+def card_refusal(job, card, held):
+    if held == ALONE or (held and not job.get("share")):
         return "the card: in use"
     if card is None:
         return None
@@ -229,31 +251,38 @@ def card_refusal(job, card, taken):
     return None
 
 
-def refusal(waiting, me, free, card, taken, now):
+def refusal(waiting, me, free, card, held, now):
     """Why the job with pid `me` cannot start yet; None when it can.
 
-    `waiting` is oldest first. What an older job can start with now is left to
-    it, and so is all the oldest needs once it has waited PATIENCE minutes.
+    `waiting` is oldest first; `held` says how others hold the card: None,
+    SHARED or ALONE. What an older job can start with now is left to it, and so
+    is all the oldest needs once it has waited PATIENCE minutes, except that
+    its memory goes to others while the card is all it lacks.
     """
     for place, job in enumerate(waiting):
-        why = [f"memory: {max(0, free):.0f} GB free of {job['mem']}"] if free < job["mem"] else []
+        short = free < job["mem"]
+        why = [f"memory: {max(0, free):.0f} GB free of {job['mem']}"] if short else []
         if job["card"]:
-            why += filter(None, [card_refusal(job, card, taken)])
+            why += filter(None, [card_refusal(job, card, held)])
         if job["pid"] == me:
             return ", ".join(why) or None
         overdue = place == 0 and now - job["since"] >= PATIENCE * MINUTE
-        if not why or overdue:
+        if why and not overdue:
+            continue
+        if short or not why:
             free -= job["mem"]
-            taken = taken or job["card"]
+        if job["card"]:
+            held = SHARED if job.get("share") and held != ALONE else ALONE
+            card = card and {**card, "free": card["free"] - job["vram"] * 1024}
     raise LookupError(f"job {me} has no ticket")
 
 
-def lock(path, tries=1):
+def lock(path, tries=1, how=fcntl.LOCK_EX):
     """The locked file, which no command inherits; None when another process has it."""
     held = open(path, "a")
     for left in reversed(range(tries)):
         try:
-            fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(held, how | fcntl.LOCK_NB)
             return held
         except BlockingIOError:
             time.sleep(0.05 if left else 0)
@@ -326,7 +355,8 @@ class Run:
             "pid": os.getpid(), "born": born(os.getpid()), "since": desk.now(), "state": "waiting",
             "unit": f"telperion-heavy-{os.getpid()}.scope", "worktree": worktree(Path.cwd()),
             "command": " ".join(command), "mem": options.mem, "card": options.card,
-            "vram": options.gpu, "minutes": options.minutes if options.card else None,
+            "share": options.share, "vram": options.gpu,
+            "minutes": options.minutes if options.card else None,
         }
 
     def stop(self, number, _frame):
@@ -381,19 +411,34 @@ class Run:
             return "systemd: it does not say what is running"
         jobs = tickets(self.files, scopes)
         waiting = [job for job in jobs if job["state"] == "waiting"]
-        card, taken = None, False
+        running = [job for job in jobs if job["state"] == "running" and job["card"]]
+        card, held = None, None
         if any(job["card"] for job in waiting):
-            card, self.held = self.desk.card(), lock(self.files.card)
+            card, held = self.desk.card(), self.try_card()
             if card and self.job["card"] and card["total"] < (self.job["vram"] + 1) * 1024:
                 # It would wait for ever, and hold the others up once it is the oldest.
                 say(f"error: {self.job['vram']} GB of video memory asked, more than the card can free")
                 raise SystemExit(2)
-            taken = not self.held or any(job["card"] for job in jobs if job["state"] == "running")
-        free = room(self.desk, scopes)
-        why = refusal(waiting, self.job["pid"], free, card, taken, self.desk.now())
+            if running and held != ALONE:
+                held = SHARED if all(job.get("share") for job in running) else ALONE
+        why = refusal(waiting, self.job["pid"], room(self.desk, scopes), unclaimed(card, running),
+                      held, self.desk.now())
+        if not why and self.job["share"]:
+            try:
+                fcntl.flock(self.held, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:  # a direct user came between
+                why = "the card: in use"
         if self.held and (why or not self.job["card"]):
             self.release()
         return why
+
+    def try_card(self):
+        """Takes the card's lock as far as it is free; how others hold the card."""
+        for how, others in ((fcntl.LOCK_EX, None), (fcntl.LOCK_SH, SHARED)):
+            self.held = lock(self.files.card, how=how)
+            if self.held:
+                return others
+        return ALONE
 
     def release(self):
         if self.held:
@@ -521,12 +566,15 @@ def status(desk, files):
     use = f"{card['use']} % in use" if card and card["use"] is not None else "use unknown"
     print(f"Memory: {max(0, room(desk, scopes)):.0f} GB free for new jobs")
     holders = [job for job in jobs if job["state"] == "running" and job["card"]]
-    print(f"Card: {'held' if holders else 'free'}, {use}")
+    shared = holders and all(job.get("share") for job in holders)
+    print(f"Card: {f'shared by {len(holders)}' if shared else 'held' if holders else 'free'}, {use}")
     for state, title in (("running", "Running"), ("waiting", "Waiting")):
         some = [job for job in jobs if job["state"] == state]
         print(f"{title}: {len(some) or 'none'}")
         for job in some:
             wants = f"{job['mem']:.0f} GB" + (" + card" if job["card"] else "")
+            if job.get("share"):
+                wants += f" shared, {job['vram']} GB of it"
             took = minutes(now - job.get("started", job["since"]))
             if "started" in job and job["minutes"]:
                 took += f" of {job['minutes']}"
@@ -562,7 +610,7 @@ class Watch:
                 if waited > PATIENCE * MINUTE and name not in self.told:
                     self.told.add(name)
                     yield f"waits {minutes(waited)} for {job.get('why')}: {short(job)}"
-            elif job["card"] and card and card["use"] is not None:
+            elif job["card"] and not job.get("share") and card and card["use"] is not None:
                 uses = self.uses.setdefault(name, deque())
                 uses.append((now, card["use"]))
                 while now - uses[0][0] > IDLE_MINUTES * MINUTE + SAMPLE:
@@ -615,16 +663,19 @@ def whole(least, most=None):
 def parse(argv, files):
     parser = argparse.ArgumentParser(
         prog="telperion-heavy", allow_abbrev=False, usage="see telperion-heavy --help",
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+        description=__doc__.format(SHARED_GPU=SHARED_GPU),
+        formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("mem", type=whole(1), help="GB of memory, the job's cap")
     parser.add_argument("--card", action="store_true", help="the job needs the graphics card")
+    parser.add_argument("--share", action="store_true", help="others may use the card too; implies --card")
     parser.add_argument("--minutes", type=whole(1, MOST_MINUTES), help="a card job's time limit")
-    parser.add_argument("--gpu", type=whole(0), default=0, help="GB of video memory; implies --card")
+    parser.add_argument("--gpu", type=whole(0), help="GB of video memory; implies --card")
     parser.add_argument("--threads", type=whole(1), default=12)
     split = argv.index("--") if "--" in argv else len(argv)
     options, (command, flock) = parser.parse_args(argv[:split]), without_flock(argv[split + 1:], files.card)
     if not command:
         parser.error("no command after --")
+    options.gpu = options.gpu or (SHARED_GPU if options.share else 0)
     options.card = options.card or flock or options.gpu > 0
     if options.minutes and not options.card:
         parser.error("--minutes is the time limit of a --card job")

@@ -56,7 +56,7 @@ export const SUITES = {
       CORE, MATERIALS, RENDER, WASM, EXPORT, STUDIO_EXPORT, 'src', 'packages', 'apps', 'tests',
       'functions', 'library', 'migrations', 'workers', 'scripts/library-check.mjs', 'scripts/library-seed.mjs',
       'scripts/tree-check/cases.json', 'scripts/tree-check/rubric.md',
-      'scripts/build-wasm.mjs', 'scripts/build-render.mjs', 'scripts/build-studio-export.mjs',
+      'scripts/build-wasm.mjs', 'scripts/build-declarations.mjs', 'scripts/build-render.mjs', 'scripts/build-studio-export.mjs',
       'scripts/test-studio-export.mjs',
       'scripts/gift-agent.test.mjs', 'scripts/gift-turn-handler.mjs', 'scripts/gift-platform-setup.mjs',
       'scripts/gift-card.mjs', 'scripts/gift-mint.mjs', 'scripts/test-gift-card.mjs',

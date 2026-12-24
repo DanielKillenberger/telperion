@@ -1,5 +1,9 @@
 # GPU tests beside the harness
 
+On the owner's desk a card test, a still or a page looked at once runs under
+`telperion-heavy <GB> --share`, beside others; anything that measures time
+runs under `--card`, alone ([heavy-queue.md](heavy-queue.md), "Which form").
+
 The render crate's GPU tests share the card with whatever else is open on
 it, the harness included. A test run that takes the driver's address
 space can leave an open page's WebGPU device lost, and in Chrome a lost
@@ -86,7 +90,16 @@ GPU process can take WebGPU away until a reboot (fn-235).
   `npm run test:three` (`scripts/test-three.mjs`), in a headless Chromium on
   its software renderer (SwiftShader), beside the binding suite in CI's
   `bindings` job. With no WebGL 2 context the run is `inconclusive` and
-  fails.
+  fails. `three-light.mjs` measures the light in the crown, and
+  `three-versions.mjs` draws an oak and a cherry with both renderers.
+- **It runs on two versions of three.** The installed three is the lowest the
+  peer range allows. `npm run test:three -- --newest`, CI's `three-newest`
+  job, fetches the one npm's `latest` tag names at that moment, runs the same
+  checks and holds its pictures against the lowest one's. It is red when the
+  newest three draws the tree wrong, or right but outside the peer range; the
+  message names the version, when it was published and that the change under
+  test is not at fault. `THREE_GPU=1` draws `WebGPURenderer`'s half on WebGPU
+  itself and needs an adapter, so no CI job does it.
 - **The field suite needs WebGPU.** `tests/browser/field.mjs` grows its
   trees on a WebGPU device in a worker. `npm run rust:test:wasm`
   (`scripts/test-wasm.mjs`) runs it, only in a browser that has WebGPU,
