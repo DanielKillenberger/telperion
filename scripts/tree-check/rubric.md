@@ -1,10 +1,10 @@
 <!-- The one rubric of the tree check. bundle.py leaves this note out of what a judge gets.
 
-How many minor faults refuse a tree is still a proposal: it is set on the owner's answers about the pilot species.
+Only a fatal or major fault refuses a tree. A minor one is a note for the owner, however many there are.
 
 Between the two marks stands what every judge reads, the MCP server's too (workers/mcp/src/judge.ts). What stands outside them is about a run's folders. The note on imaginary trees is for that server alone.
 
-The judges are not told how their answers are put together: verdict.py raises a trunk (T), forking (K) or wrong-place (W) fault that both name to major if either calls it so, and keeps a finding it cannot read as `unsure`. After both have answered, sorting.md takes the severe faults by cause; the judges are not told of that either.
+The judges are not told how their answers are put together: a tree is refused only when each of the two finds a fatal or major fault of their own, and verdict.py keeps a finding it cannot read as `unsure`. After both have answered, sorting.md takes the severe faults by cause; the judges are not told of that either.
 -->
 You examine computer-drawn trees before they are published in a public library, each under the name of a real species. Decide for each whether it is good enough.
 
@@ -48,11 +48,11 @@ I looks like another species than the name
 V the three specimens: one of them bad, or all copies of one tree
 P the card misleads although the tree is right
 
-Give each fault a severity. `fatal`: this alone makes publishing it wrong. `major`: you notice it at once beside the photograph, whether it misleads about the species or shows that the tree is artificial. `minor`: you find it only when you search for it. `unsure`: something that would be fatal or major if true, and these pictures cannot settle it. `later`: only for X; it is written down and never counts against the tree. Bark that is smooth where it should be rough is B, never X, also on a species that peels.
+Give each fault a severity. `fatal`: this alone makes publishing it wrong. `major`: beside the photograph, a person who knows the species would no longer accept this as a believable tree of its kind, or sees at once that it is artificial. `minor`: every other real difference, also one you notice at once; it is written down as a note and never counts against the tree, however many there are. `unsure`: something that would be fatal or major if true, and these pictures cannot settle it. `later`: only for X; it is written down and never counts against the tree. Bark that is smooth where it should be rough is B, never X, also on a species that peels.
 
 A leaf edge without its fine teeth, or a leaf colour within the range of the species, is minor unless it makes the leaf read as another plant.
 
-Then give one verdict. `REFUSE` when one fault is fatal or major, or when three or more of the six questions have a minor fault. `DOUBT` when one is unsure, or when two of the six questions have a minor fault. Else `PASS`.
+Then give one verdict. `REFUSE` when one fault is fatal or major. `DOUBT` when none is, but one is unsure. Else `PASS`, also with many minor faults.
 
 Report what you see, not what you suspect. Leave ordinary variation out. An item may have no fault.
 <!-- /shared -->

@@ -6,7 +6,6 @@ import re
 
 SEVERE = {"fatal", "major"}
 LETTERS = set("HSLZCFBAIVPTKWXRDN")  # the letters of rubric.md
-SHARED = {"T", "K", "W"}  # trunk, forking, a part in the wrong place: one fault when both judges name it
 NOTHING = re.compile(r"(none|no faults?|nothing|n/?a|-+|\u2013|\u2014)?\W*$", re.I)
 FINDING = re.compile(r"([A-Z])\s*:\s*(fatal|major|minor|unsure|later)\s*:\s*(.*)", re.I | re.S)
 
@@ -31,25 +30,14 @@ def findings(text):
 
 
 def coded(found, own="PASS"):
-    """The plain rule over one judge's findings and that judge's own verdict."""
+    """The plain rule over one judge's findings and that judge's own verdict. Only a
+    severe finding refuses; a refusal that names none is a slip a person settles."""
     severe = {letter for letter, s, _ in found if s in SEVERE}
     if severe == {"P"}:
         return "CARD"
-    if severe or own == "REFUSE":
+    if severe:
         return "REFUSE"
-    return "DOUBT" if own == "DOUBT" or any(s == "unsure" for _, s, _ in found) else "PASS"
-
-
-def together(first, second):
-    """A trunk, forking or wrong-place fault both judges name is major if either
-    calls it so. Same letter counts as same fault; code cannot compare the words."""
-    shared = {c for c, *_ in first} & {c for c, *_ in second} & SHARED
-    raised = {c for c, s, _ in first + second if c in shared and s in SEVERE}
-
-    def lift(found):
-        return [(c, "major" if c in raised and s not in SEVERE else s, t) for c, s, t in found]
-
-    return lift(first), lift(second)
+    return "DOUBT" if own != "PASS" or any(s == "unsure" for _, s, _ in found) else "PASS"
 
 
 def outcome(first, second=None, refused=False):
@@ -60,7 +48,7 @@ def outcome(first, second=None, refused=False):
         return a
     if second is None:
         return "SECOND"  # not settled: the second judge has to look
-    b = coded(together(first["findings"], second["findings"])[1], second["verdict"])
+    b = coded(second["findings"], second["verdict"])
     return "REFUSE" if b == "REFUSE" else "DOUBT"
 
 

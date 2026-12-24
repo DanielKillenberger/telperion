@@ -90,7 +90,7 @@ So checking is cheap, and repair is over nine tenths of the time. How many speci
 
 ## What it cannot say yet
 
-- How many minor faults refuse a tree is a proposal until the owner has judged the pilot species.
+- Minor faults refuse nothing, however many there are. They go to the owner as notes.
 - The trunk thickness of a plant with several stems: the measuring function leaves out stems that began as side shoots at the ground. Such a trunk is marked "not proven" and refuses nothing. The fix is R8 of the open spec `a-grown-tree-s-leaves-sit-the-way-its-species-says`.
 
 `python3 -m unittest discover -s scripts/tree-check` tests the rules, the layout of a run and the filing, without a model, a tree or the network.

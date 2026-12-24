@@ -12,7 +12,7 @@ sys.path.insert(0, HERE)
 import bundle
 import check
 import rules
-from verdict import coded, findings, outcome, read, together
+from verdict import coded, findings, outcome, read
 
 judge = lambda text, verdict="PASS": {"findings": findings(text), "verdict": verdict}
 
@@ -67,22 +67,17 @@ class Later(unittest.TestCase):
 
 
 class TwoJudges(unittest.TestCase):
-    def test_a_shared_fault_is_major_if_either_says_so(self):
-        for c in "TKW":
-            for a, b in (("major", "minor"), ("minor", "major"), ("unsure", "fatal")):
-                one, two = together(findings(f"{c}:{a}:x"), findings(f"{c}:{b}:y"))
-                self.assertEqual((coded(one), coded(two)), ("REFUSE", "REFUSE"), (c, a, b))
-
-    def test_nothing_else_is_raised(self):
-        for a, b in (("T:minor:x", "T:minor:y"), ("T:major:x", "K:minor:y"), ("B:major:x", "B:minor:y")):
-            self.assertEqual(together(findings(a), findings(b)), (findings(a), findings(b)))
+    def test_minor_faults_never_refuse(self):
+        many = "; ".join(f"{c}:minor:x" for c in "TKHNBLDFW")
+        self.assertEqual(outcome(judge(many)), "PASS")
+        self.assertEqual(outcome(judge("K:major:late", "REFUSE"), judge(many)), "DOUBT")
 
     def test_outcome(self):
         self.assertEqual(outcome(judge("none")), "PASS")
         self.assertEqual(outcome(judge("P:major:dark")), "CARD")
         self.assertEqual(outcome(judge("T:major:pole", "REFUSE")), "SECOND")
-        self.assertEqual(outcome(judge("T:major:pole", "REFUSE"), judge("T:minor:a bit straight")), "REFUSE")
-        self.assertEqual(outcome(judge("B:major:smooth", "REFUSE"), judge("B:minor:smooth")), "DOUBT")
+        self.assertEqual(outcome(judge("T:major:pole", "REFUSE"), judge("T:minor:a bit straight")), "DOUBT")
+        self.assertEqual(outcome(judge("T:major:pole", "REFUSE"), judge("B:major:smooth", "REFUSE")), "REFUSE")
         self.assertEqual(outcome(judge("B:major:smooth", "REFUSE"), judge("P:major:dark", "REFUSE")), "DOUBT")
         self.assertEqual(outcome(judge("none"), refused=True), "SECOND")
         self.assertEqual(outcome(judge("none"), judge("none"), refused=True), "DOUBT")
@@ -197,7 +192,7 @@ class Run(unittest.TestCase):
         )
         check.main("second", self.run_dir)
         self.assertEqual(
-            self.answer("second", {"bad": "PASS | T:minor:stiff", "torn": "PASS | none"}), {"bad", "torn"}
+            self.answer("second", {"bad": "REFUSE | T:major:stiff", "torn": "PASS | none"}), {"bad", "torn"}
         )
         check.main("result", self.run_dir)
         with open(self.run_dir + "/result.json") as f:
@@ -212,7 +207,7 @@ class Run(unittest.TestCase):
                 "bare": "not judged",
             },
         )
-        self.assertEqual(rows["bad"]["to_sort"], [["first judge", "T", "major", "a pole"]])
+        self.assertEqual(rows["bad"]["to_sort"], [["first judge", "T", "major", "a pole"], ["second judge", "T", "major", "stiff"]])
 
     def test_a_tree_that_cannot_be_measured_goes_to_the_owner(self):
         unmeasured = numbers()

@@ -62,7 +62,8 @@
   {"found": [["T", "unsure", "x"]], "own": "PASS", "verdict": "DOUBT"},
   {"found": [["X", "later", "x"]], "own": "PASS", "verdict": "PASS"},
   {"found": [], "own": "DOUBT", "verdict": "DOUBT"},
-  {"found": [], "own": "REFUSE", "verdict": "REFUSE"},
-  {"found": [["T", "minor", "x"], ["B", "minor", "x"], ["L", "minor", "x"]], "own": "REFUSE", "verdict": "REFUSE"}
+  {"found": [], "own": "REFUSE", "verdict": "DOUBT"},
+  {"found": [["T", "minor", "x"], ["B", "minor", "x"], ["L", "minor", "x"]], "own": "REFUSE", "verdict": "DOUBT"},
+  {"found": [["T", "minor", "x"], ["K", "minor", "x"], ["H", "minor", "x"], ["B", "minor", "x"], ["L", "minor", "x"], ["F", "minor", "x"]], "own": "PASS", "verdict": "PASS"}
  ]
 }

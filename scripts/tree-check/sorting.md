@@ -2,7 +2,7 @@
 
 This step runs after both judges have answered. The judges look at pictures only and never read this file. Whoever sorts is neither the maker of the tree nor one of its judges, never changes a fault or its weight, and says nothing on whether the species passes.
 
-Take every fatal or major fault in `to_sort` of `<run>/result.json`. Two judges on the same fault count once. Leave minor faults out. Give each fault one answer.
+Take every fatal or major fault in `to_sort` of `<run>/result.json`. Two judges on the same fault count once. Leave minor faults out: they are notes for the owner and refuse nothing. Give each fault one answer.
 
 1. **Repairable.** Name the parameters, today's values, the bounds and the direction. Say whether a picture has shown it or it is still to be tried. Check first that a parameter which looks useless is not merely asleep: `docs/parameters.md` says under "dormant" what wakes it.
 2. **Needs an engine change.** Only when `gap.py check` says so. It asks for the proof below.

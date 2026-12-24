@@ -117,8 +117,8 @@ export function specimens(seeds: readonly Specimen[]): Finding[] {
 
 export type Verdict = "PASS" | "REFUSE" | "DOUBT";
 
-/** The plain rule over a judge's findings and that judge's own verdict. */
+/** The plain rule over a judge's findings and that judge's own verdict. Only a severe finding refuses; a refusal that names none is a slip a person settles. */
 export function coded(found: readonly Finding[], own: Verdict): Verdict {
-  if (own === "REFUSE" || found.some(([, s]) => s === "fatal" || s === "major")) return "REFUSE";
-  return own === "DOUBT" || found.some(([, s]) => s === "unsure") ? "DOUBT" : "PASS";
+  if (found.some(([, s]) => s === "fatal" || s === "major")) return "REFUSE";
+  return own !== "PASS" || found.some(([, s]) => s === "unsure") ? "DOUBT" : "PASS";
 }
