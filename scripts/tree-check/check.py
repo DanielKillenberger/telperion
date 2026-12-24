@@ -81,7 +81,7 @@ def collect(run, trees, earlier=None):
         entries.append(faults.collect(t, said, before.get(t["scientific"])))
     with open(path, "w") as f:
         json.dump(entries, f, indent=1)
-    print(f"{path}: {sum(not f.get('ending') and not f.get('same_as') for e in entries for f in e['faults'])} faults to sort")
+    print(f"{path}: give each fault its ending (sorting.md)")
 
 
 def result(run):
