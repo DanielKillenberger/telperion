@@ -44,6 +44,8 @@ tune search NAME --aim --row /traits/form/insertionRad=0.2:0.8 --row /traits/for
 
 `--aim` tries 200 points at every seed and offers those nearest all targets of the brief, the nearest as number 1. Name the rows that could act on the targets not yet met, two to eight of them, together. A range left out is the span of the shipped presets; one beyond a row's bounds is refused, and `admits` states them.
 
+A search grows every try at every seed. Give the command a timeout of 10 minutes, and `--tries 60` for a tree over 20 m or 100 years.
+
 `unmet` in the reply names targets no try reached; the same command with `--gap` and each row's whole bounds keeps the tries `scripts/tree-check/gap.py` asks for. Widen a range once if the best candidates stand at its end; otherwise leave the target unmet and say so.
 
 ## 3. Faults only a picture shows: a sheet
