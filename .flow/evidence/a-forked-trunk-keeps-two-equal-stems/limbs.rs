@@ -98,7 +98,17 @@ fn main() {
         .collect();
     limbs.sort_by(|a, b| b.0.total_cmp(&a.0));
     limbs.truncate(5);
-    let kept = built.outputs.leaves.unwrap().instances;
+    let outs = built.outputs;
+    let kept = outs.leaves.unwrap().instances;
+    // One side of every blade, by its drawn size.
+    let e = outs.element.unwrap();
+    let corner = |i: u32| e.positions[i as usize];
+    let blade: f64 = e.indices.chunks(3).map(|t| (corner(t[1]) - corner(t[0])).cross(corner(t[2]) - corner(t[0])).length() / 2.).sum();
+    let size = |m: [f32; 16]| {
+        let c = |k: usize| Vec3::new(m[k].into(), m[k + 1].into(), m[k + 2].into());
+        c(0).cross(c(4)).dot(c(8)).abs().powf(2. / 3.)
+    };
+    let leaf_m2: f64 = (0..kept.len()).map(|i| blade * size(kept.matrix(i))).sum();
     let leaves: Vec<Vec3> = (0..kept.len())
         .map(|i| {
             let m = kept.matrix(i);
@@ -164,10 +174,33 @@ fn main() {
         json!({"forks": forks, "fork_at": fork_at, "wander": way / at.distance(foot).max(1e-9), "first_leaf": quantile(&ways, 0.) / length,
             "leafy": quantile(&ways, 0.05) / length, "length_m": way, "lean": lean, "cm": n[base].radius * 200., "from": foot.y / height, "leaves": all})
     };
+    // Thin axes of more than a metre off the trunk and off the inner half of the five limbs.
+    let trunk_r = n[*trunk.iter().find(|i| n[**i].position.y > 1.3).unwrap()].radius;
+    let thin = |axis: &[usize], far: f64| {
+        let (mut way, mut out) = (0., 0);
+        for e in axis.windows(2) {
+            out += w.kids[e[0]].iter().filter(|k| **k != e[1] && n[**k].radius < 0.1 * trunk_r && w.reach[**k] > 1.).count();
+            way += n[e[1]].position.distance(n[e[0]].position);
+            if way > far { break }
+        }
+        out
+    };
+    let on_trunk = thin(&trunk, f64::MAX);
+    let on_limbs: usize = limbs.iter().map(|l| thin(&w.axis(l.1), 0.5 * w.reach[l.1])).sum();
+    let strong = trunk.windows(2).flat_map(|e| w.kids[e[0]].iter().filter(move |k| **k != e[1]))
+        .filter(|k| w.along(**k, 0.03 * height) >= trunk_r / 3.).count();
+    // The ground under the crown's outline: the edge read in 36 directions about its middle.
+    let mid = leaves.iter().fold(Vec3::ZERO, |a, p| a + *p) / leaves.len().max(1) as f64;
+    let mut round = vec![vec![]; 36];
+    for p in &leaves {
+        let d = *p - mid;
+        round[((d.z.atan2(d.x) / std::f64::consts::TAU + 0.5).clamp(0., 0.999) * 36.) as usize].push(d.x.hypot(d.z));
+    }
+    let ground: f64 = round.iter_mut().map(|v| { v.sort_by(f64::total_cmp); quantile(v, 0.98).powi(2) * std::f64::consts::PI / 36. }).sum();
     let read: Vec<Value> = limbs.iter().map(read).collect();
     let low = limbs.iter().map(|l| n[n[l.1].parent.unwrap() as usize].position.y).fold(f64::MAX, f64::min);
     let foot = trunk.iter().map(|i| n[*i].position).find(|p| p.y >= low).unwrap_or(Vec3::ZERO);
     let wide = |k: fn(Vec3) -> f64| leaves.iter().map(|p| k(*p)).fold(f64::MIN, f64::max) - leaves.iter().map(|p| k(*p)).fold(f64::MAX, f64::min);
     println!("{}", json!({"height": height, "width": wide(|p| p.x).max(wide(|p| p.z)), "trunk_cm": n[*trunk.iter().find(|i| n[**i].position.y > 1.3).unwrap()].radius * 200.,
-        "leaves": leaves.len(), "outer": outer(&leaves, foot), "limbs": read}));
+        "leaves": leaves.len(), "leaf_m2": leaf_m2, "ground_m2": ground, "lai": leaf_m2 / ground, "blade_cm2": blade * 1e4, "thin_trunk": on_trunk, "thin_limbs": on_limbs, "strong": strong, "outer": outer(&leaves, foot), "limbs": read}));
 }

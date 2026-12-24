@@ -7,3 +7,4 @@
 - **24 Dec 2026, a wrong first measure of the bare part.** It counted a side axis's leaves at its fork, so limbs that fork early looked leafy from the trunk. All trees were measured again, about 2 minutes of runs.
 - **24 Dec 2026, the four numbers can be met by a wrong tree.** Tries 14 and 16 meet them with a crown of many thin limbs. Only the pictures showed it. Fix: count the thin branches between the limbs too.
 - **24 Dec 2026, an instruction read late.** The host's second instruction (two causes to test first) waited in the inbox while the 25 row tries ran; I looked only before the report. No run was lost, but the order was wrong. Fix: look into the inbox between groups of runs.
+- **24 Dec 2026, sources behind refusals.** Two journal copies and a repository refused the fetch, so the one paper that measured ghost gum leaves could not be read. Six searches and two reading agents gave two usable values. Fix: a person with library access gets Cernusak et al. 2011.

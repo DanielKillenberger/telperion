@@ -10,7 +10,7 @@ def cell(l):
     env={'RAYON_NUM_THREADS':'4','PATH':'/usr/bin:/bin','HOME':'/tmp',**{e:v for e,v in os.environ.items() if e.startswith('FORK_')}}
     seed=str((SEED[p] if p in SEED else 1)+int(k)); pre='ordinary' if p in SEED else p
     m=subprocess.run([W+'limbs',pre,seed,q+'.json'],capture_output=True,text=True,env=env); m=json.loads(m.stdout)
-    H=m['height']; cam=dict(distance=D,targetHeight=min(1,15.5/H),elevation=-8,azimuth=30,fov=42)
+    H=m['height']; cam=dict(distance=D,targetHeight=float(os.environ.get('AIM',min(1,15.5/H))),elevation=-8,azimuth=float(os.environ.get('AZ','30')),fov=42)
     r=subprocess.run([W+'headless','--preset',pre,'--seed',seed,'--family',q+'.json','--out',q+'.png','--size','%dx%d'%S,'--camera',json.dumps(cam),'--figure-at','4'],capture_output=True,text=True,env=env)
     if r.returncode: print(n,(r.stdout+r.stderr)[-300:])
     L=m['limbs']; md=lambda a:sorted(b[a] for b in L)[len(L)//2]

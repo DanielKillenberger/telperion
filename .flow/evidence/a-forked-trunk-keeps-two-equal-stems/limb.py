@@ -14,7 +14,7 @@ def one(a):
 def show(R):
     L=[l for r in R for l in r['limbs']]; m=lambda k:S.median(l[k] for l in L); q=lambda k:[sorted(l[k] for l in L)[i] for i in (len(L)//4,3*len(L)//4)]
     g=lambda k:'%.2f (%.2f-%.2f)'%(m(k),*q(k))
-    return f"forks {m('forks'):.0f} ({q('forks')[0]}-{q('forks')[1]}) wander {g('wander')} first leaf {m('first_leaf'):.2f} bare {g('leafy')} outer {S.mean(r['outer'] for r in R):.2f} | limb {m('length_m'):.0f} m, {m('cm'):.0f} cm, lean {m('lean'):.0f} | h {S.median(r['height'] for r in R):.1f} w {S.median(r['width'] for r in R):.1f} trunk {S.median(r['trunk_cm'] for r in R):.0f} leaves {S.median(r['leaves'] for r in R):.0f}"
+    return f"forks {m('forks'):.0f} ({q('forks')[0]}-{q('forks')[1]}) wander {g('wander')} first leaf {m('first_leaf'):.2f} bare {g('leafy')} outer {S.mean(r['outer'] for r in R):.2f} | limb {m('length_m'):.0f} m, {m('cm'):.0f} cm, lean {m('lean'):.0f} | h {S.median(r['height'] for r in R):.1f} w {S.median(r['width'] for r in R):.1f} trunk {S.median(r['trunk_cm'] for r in R):.0f} leaves {S.median(r['leaves'] for r in R)/1000:.0f}k | thin {S.median(r['thin_trunk'] for r in R):.0f}+{S.median(r['thin_limbs'] for r in R):.0f} strong {S.median(r['strong'] for r in R):.0f} five {S.median(sum(l['leaves'] for l in r['limbs'])/r['leaves'] for r in R):.2f} LAI {S.median(r['lai'] for r in R):.1f}"
 if __name__=='__main__':
     T=[l.rstrip('\n').split('|') for l in sys.stdin if l.strip()]
     J=[(n,p,x,k) for n,p,x in T for k in (0,100,200)]
