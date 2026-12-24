@@ -131,3 +131,7 @@ Downloads, each fetched only for a tree that needs it: `three-marks.js` 31.5 KB,
 - Oak, pine and spruce, whose bark has no marks, against B: at most 0.00001 of the range.
 - The live check ran in the headless hardware runner, because the MergeFoundry browser has no hardware graphics.
 - Drawn before its maps and shaders have come and pictured after, against a tree first drawn once it is ready (cherry, birch, Laurelin): no pixel differs under WebGL or WebGPU.
+
+### After taking in master (24 Dec 2026)
+
+The five trees' 40 stills under WebGL and WebGPU are unchanged, pixel for pixel, from before #342 to #349 came in. On Laurelin and Telperion only the petals moved, by at most 0.11 % of the range on average: that is #342's rule, a petal returns its own colour. Their stalks keep a leaf's green light, as in the Studio, and did not move.
