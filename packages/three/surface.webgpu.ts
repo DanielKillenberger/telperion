@@ -57,7 +57,7 @@ function stand(t: Record<string, Node>, { object }: Builder): Node {
 /** Sets `material`'s normal from its maps and returns what else they hold. */
 export function closeNodes(
   tsl: typeof TSL, { bark, leaf }: { bark?: Bark & { rows: Matrix4[] }; leaf?: Blade },
-  row: Record<string, Node>, kind: Node, draws: Node, hidden: Node, ask: (wgpu: boolean) => Record<string, Node>,
+  row: Record<string, Node>, kind: Node, draws: Node, hidden: Node, ask: (wgpu: boolean) => Record<string, Node>, front: Node, seen: (wgpu: boolean) => Node,
 ): { normalNode: Node; close: Close } {
   const t = tsl as unknown as Record<string, Node>;
   const held = (type: string, name: string): Node => t.property(type, name);
@@ -74,7 +74,7 @@ export function closeNodes(
 
   const normalNode = t.Fn((builder: Builder & { renderer: { backend: { isWebGPUBackend?: boolean } } }) => {
     const { geometry } = builder, wgpu = builder.renderer.backend.isWebGPUBackend === true;
-    const own = t.normalViewGeometry.mul(t.faceDirection).toVar(), normal = own.toVar();
+    const own = seen(wgpu).toVar(), normal = own.toVar();
     close.shown.assign(0);
     close.colour.assign(t.vec3(0));
     close.rough.assign(1);
@@ -107,7 +107,7 @@ export function closeNodes(
       const uv = t.vec2(at.x, at.y.mul(0.5).add(0.5)), read = (k: 0 | 1) => placed ? leafMaps[k].sample(uv) : leafMaps[k].sample(uv).level(16);
       t.If(leafShown.greaterThan(0).and(kind.greaterThan(0.75)), () => {
         const shape = read(0).toVar();
-        const drawn = ask(wgpu).tree_leaf(t.frontFacing, at, shape, read(1), own, t.positionView, t.positionViewDirection,
+        const drawn = ask(wgpu).tree_leaf(front, at, shape, read(1), own, t.positionView, t.positionViewDirection,
           row.treeLeaf, row.treeLeafBack, draws, row.treeVariation, row.treeBlade, row.treeEdge, t.uniform(leaf!.margin), row.treeTissue.zw, hidden).toVar();
         close.shown.assign(leafShown);
         close.colour.assign(drawn.element(0).xyz.mul(t.materialColor.xyz));

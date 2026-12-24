@@ -61,7 +61,7 @@ function tightShaders(): Plugin {
  * peels and `three-stalk.js` for the stalks of flowers, which that entry
  * fetches when it meets one. `bake.js` is the worker the main entry starts to
  * bake a tree's maps (src/browser/bake.ts). */
-const EXTERNAL = [/^three($|\/)/, "telperion"];
+const EXTERNAL = [/^three($|\/)/, "telperion", "telperion/three"];
 const CORE = /\/src\/(browser\/(core|motion|wire)\.ts|wasm-source\.ts)$/;
 /* The presets compute their constants and touch nothing else; marked so,
  * an entry that never reads them (the field) does not import their chunk
@@ -84,6 +84,7 @@ export default defineConfig({
         voxelize: fileURLToPath(new URL("./src/field/voxelize.ts", import.meta.url)),
         bake: fileURLToPath(new URL("./src/browser/bake.ts", import.meta.url)),
         three: fileURLToPath(new URL("./packages/three/three.ts", import.meta.url)),
+        forest: fileURLToPath(new URL("./packages/three/forest.ts", import.meta.url)),
       },
       formats: ["es"],
       fileName: (_format, entry) => `${entry}.js`,

@@ -68,6 +68,12 @@ fn tree_leaf(front: bool, coord: vec2f, shape: vec4f, surface: vec4f, n: vec3f, 
     return mat4x4f(vec4f(colour, coat.y), vec4f(normal, coat.x), vec4f(coat.z), vec4f(0.0));
 }
 
+// The normal of a flat blade that stands for several round parts
+// (`leaf_round_normal`); `coord` runs across it from -1 to 1 in its second.
+fn tree_round(n: vec3f, place: vec3f, eye: vec3f, coord: vec2f) -> vec3f {
+    return leaf_round_normal(n, eye, coord.y, dpdx(place), dpdy(place), dpdx(coord), dpdy(coord));
+}
+
 // What the tissue passes: `leaf` and `flower` hold a pigment and a strength.
 fn tree_tissue(kind: f32, leaf: vec4f, flower: vec4f, thickness: f32) -> vec3f {
     if (kind < 0.25) { return vec3f(0.0); }
@@ -82,6 +88,14 @@ fn tree_through(kind: f32, colour: vec3f, tissue: vec3f, n: vec3f, eye: vec3f, s
     let cosine = dot(n, sun);
     return colour * (wrapped(cosine, wrap) - saturate(cosine))
         + leaf_scatter(n, eye, sun, vec3f(1.0), vec3f(0.0), tissue, diffuse);
+}
+
+// The share of a light that reaches what is seen of a group of leaves drawn as
+// one piece, which cannot shade itself. `behind` is that share with the eye and
+// the light on opposite sides of it; from the light's own side all it reaches
+// is seen.
+fn tree_within(behind: f32, eye: vec3f, sun: vec3f) -> f32 {
+    return mix(1.0, behind, 0.5 - 0.5 * dot(eye, sun));
 }
 
 fn tree_shade(hidden: f32, rows: vec4f) -> LeafShade {
