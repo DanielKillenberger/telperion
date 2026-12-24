@@ -162,6 +162,7 @@ beforeEach(() => {
   // The receipts other checkouts read, never the desk's own.
   state = mkdtempSync(join(tmpdir(), 'telperion-gate-state-'));
   process.env.XDG_STATE_HOME = state;
+  process.env.XDG_RUNTIME_DIR = state;
   git('init', '-q');
   write('.gitignore', 'target/\ncalls.log\n__pycache__/\nfake/\n');
   write('.config/gate-budgets.toml', '');
@@ -449,7 +450,7 @@ describe('the gate reruns only what a change can affect', () => {
       write('crates/telperion-render/file', 'std::env::var_os("LARGE"); std::env::var("RAYON_NUM_THREADS")');
       git('commit', '-qam', 'a setting');
       expect(half({}, '--device').ran).toEqual(DEVICE);
-      expect(half({ LARGE: '1' }, '--device').ran, 'a setting a test reads').toEqual(DEVICE);
+      expect(half({ LARGE: '' }, '--device').ran, 'a setting a test reads, also empty').toEqual(DEVICE);
       expect(half({ RAYON_NUM_THREADS: '4' }, '--device').ran, 'the queue sets the threads').toEqual([]);
     } finally {
       rmSync(repo, { recursive: true, force: true });

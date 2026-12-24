@@ -388,20 +388,21 @@ def started_on() -> str:
     return git("rev-parse", "HEAD").strip()
 
 
-def write_receipt(suite: str, key: str, *seconds: float) -> bool:
-    """Keeps a pass, unless the files are no longer those of the commit the run
-    started on: other checkouts skip the suite on this word."""
+def write_receipt(suite: str, key: str, *seconds: float) -> list[str]:
+    """Keeps a pass and gives its receipt's lines; none when the files are no longer
+    those of the commit the run started on: other checkouts skip the suite on this word."""
     moved = dirty() or read_by_keys(git("diff", "--name-only", started_on(), "HEAD").splitlines())
     if moved:
         print(f"gate: {suite} passed and is not kept, changed since the start: {', '.join(moved)}")
-        return False
+        return []
+    lines = [f"{started_on()[:12]}, {time.strftime('%F %T')}, {ROOT}", *map(str, seconds)]
     path = receipt_path(suite, key)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     own = f"{path}.{os.getpid()}.tmp"
     with open(own, "w") as f:
-        f.write(f"{started_on()[:12]}, {time.strftime('%F %T')}, {ROOT}\n" + "".join(f"{each}\n" for each in seconds))
+        f.write("".join(f"{line}\n" for line in lines))
     os.replace(own, path)
-    return True
+    return lines
 
 
 ENFORCED_TARGET = "x86_64-unknown-linux-gnu"
@@ -503,8 +504,8 @@ def processor_seconds() -> float:
     return sum(int(m) * 60 + float(s) for m, s in found)
 
 
-def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str]:
-    """Runs each part as a card job of its own; what failed. All name the whole
+def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]], budgets: str) -> list[str]:
+    """Runs each part as a card job of its own, with its receipt in `kept`; what failed. All name the whole
     workspace, as the listing did, so none builds while it holds the card."""
     ask = nextest("run", "--run-ignored", "only", "-E", "test(=a_graphics_card_answers)")
     if subprocess.run(queued(ask, "2", "--share", "--gpu", "1"), cwd=ROOT, env=recorded_env()).returncode:
@@ -526,7 +527,8 @@ def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str
             failed.append(part)
             continue
         clock, work = float(ET.parse(JUNIT).getroot().get("time", "0")), processor_seconds()
-        if write_receipt(part, keys[part], clock, work):
+        kept[part] = write_receipt(part, keys[part], clock, work)
+        if kept[part]:
             print(f"gate: {part} passed and kept, {clock:.0f} s, {work:.0f} processor seconds")
     return failed
 
@@ -546,7 +548,7 @@ def surroundings() -> str:
     source = subprocess.run(["git", "grep", "-h", "env::var", "HEAD", "--", "crates"],
                             cwd=ROOT, capture_output=True, text=True).stdout
     named = set(re.findall(r'env::var(?:_os)?\("(\w+)"', source)) - THREADS
-    found = sorted(f"{k}={v}" for k, v in os.environ.items() if v and (k in named or SETTINGS.match(k)))
+    found = sorted(f"{k}={v}" for k, v in os.environ.items() if k in named or SETTINGS.match(k))
     home = os.environ.get("CARGO_HOME") or os.path.expanduser("~/.cargo")
     above = [os.path.join(folder, ".cargo") for folder in (ROOT, *map(str, Path(ROOT).parents))]
     for folder in dict.fromkeys([*above, home]):  # home is often one of the folders above
@@ -706,8 +708,8 @@ def main() -> int:
         else:
             write_receipt("node", keys["node"])
     if parts:
-        failed = run_device(parts, keys, timeouts(listed))
-    # What had no receipt at the start may have one now, from this run or another.
+        failed = run_device(parts, keys, kept, timeouts(listed))
+    # What has none yet may have one now, from the other half or another checkout.
     kept = {suite: kept[suite] or receipt(suite, key) for suite, key in keys.items()}
     drawn_for = device_seconds(kept, 2)
     if args.device:
