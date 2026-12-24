@@ -55,3 +55,9 @@ output file, not on the error line. About 3 minutes. `species_measure` printing 
 
 Wikimedia Commons answered every search with "too busy". About 3 minutes; reading the species' category instead worked at once.
 - **2026-12-24, try pictures.** Several rows have a limit that only shows when the tree is refused (`senescenceDuration` 0.2, `florets` 64, `leafBases` 256, `paStepBranch` above 0). The picture tool then stopped and left the previous picture in place, so an old picture was looked at once as if it were new. Cost: five drawing runs. Would remove it: the limits printed beside the row names, and the sheet tool deleting its old output first.
+
+## 24 December 2026, six species by values (pilot ten, third round)
+
+- `sm_fork` refuses to write over an existing file. A script that ignored the refusal read seed 1's numbers for every seed; about 10 minutes. A `--force` flag, or an exit code the caller cannot miss, would have removed it.
+- A whole number written as `16.0` for `/surface/radialSegments` in `changes.json` is refused by `headless` and `sm_fork`; about 3 minutes. Writing whole numbers as such in `changes.json` would remove it.
+- Commons answered "search too busy" and 429 while looking for a hawthorn photograph; about 5 minutes of waiting. Reading one category at a time with pauses worked.
