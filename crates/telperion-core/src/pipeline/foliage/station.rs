@@ -94,11 +94,11 @@ pub(super) fn place_run(
         let wood = base * (1. - t) + distal.radius * t;
         let (tangent, normal, binormal) = frames[segment];
         let turn_alt = if let Some(a) = twig {
-            (k / a.stations_per_internode as usize) as f64 * p.divergence * PI / 180.
+            (k / a.stations_per_internode as usize) as f64 * a.turn
                 + (k % a.stations_per_internode as usize) as f64 * TAU
                     / a.stations_per_internode as f64
         } else {
-            k as f64 * p.divergence * PI / 180.
+            k as f64 * super::canopy::GOLDEN_TURN
         };
         let (sin_alt, cos_alt) = turn_alt.sin_cos_fixed();
         let dir_alt = normal * cos_alt + binormal * sin_alt;

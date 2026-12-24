@@ -70,11 +70,9 @@ describe("the control's arithmetic", () => {
     expect(slider(stations, 1)?.notch).toBe(1);
     const unbounded = { ...PARAMETERS.find(p => p.high === Infinity)!, dial: undefined };
     expect(slider(unbounded, 1)).toBeNull();
-    /* Windows as wide as the validation bounds: a notch of metres or of
-       millions of degrees cannot move a 5 mm twig or a 137.508 degree
-       divergence, so the exact number box serves them alone. */
+    /* A window as wide as the validation bounds: a notch of metres cannot
+       move a 5 mm twig, so the exact number box serves it alone. */
     expect(slider(row("/skeleton/twigs/twig/diameter"), 0.005)).toBeNull();
-    expect(slider(row("/canopy/divergence"), 137.508)).toBeNull();
   });
 
   it("admits a number as the row does", () => {
@@ -88,9 +86,10 @@ describe("the control's arithmetic", () => {
 });
 
 describe("retired legacy rows", () => {
-  it("carries none of the 75 retired scaffold, radii, or shellDepth rows", () => {
+  it("carries none of the 76 retired scaffold, radii, shellDepth, or divergence rows", () => {
     for (const retired of [
       "/shellDepth",
+      "/canopy/divergence",
       "/skeleton/attractors",
       "/skeleton/samplingAttemptsPerAttractor",
       "/skeleton/step",

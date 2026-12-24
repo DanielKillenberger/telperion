@@ -318,13 +318,17 @@ fn a_table_in_work_is_reserved_unlisted_and_not_built_by_name() {
     }
 }
 
-/// Retired legacy scaffold, radii, and shellDepth rows are refused by name on
+/// Retired legacy scaffold, radii, shellDepth and divergence rows are refused by name on
 /// parse and overlay, never silently ignored.
 #[test]
 fn retired_legacy_rows_are_refused_by_name() {
     let oak = preset(0).unwrap();
     for (wire, needle) in [
         (json!({"shellDepth": 0.5}), "/shellDepth is retired"),
+        (
+            json!({"canopy": {"divergence": 180.0}}),
+            "/canopy/divergence is retired",
+        ),
         (
             json!({"skeleton": {"habit": {"apicalDominance": 0.5}}}),
             "/skeleton/habit is retired",

@@ -265,7 +265,6 @@ fn spray_flatten_collapses_station_axes_into_lateral_shoot_plane_and_conserves_a
             shoot_radius: 1.0,
             spacing: 0.02,
             clump: 4,
-            divergence: 137.508,
             outward: 0.4,
             upward: 0.3,
             forward_lean: 0.2,

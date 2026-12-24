@@ -169,6 +169,7 @@ fn frozen_parameters_resolve_without_default_substitution() {
             .unwrap()
             .remove("attachment")
             .expect("frozen parameters carry an attachment");
+        given["canopy"].as_object_mut().unwrap().remove("divergence");
         let f = params::parse(&given).unwrap();
         let mut emitted = params::metadata(&f);
         // fn-14 added the material row - bark and leaf colour - and the frozen

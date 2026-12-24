@@ -52,7 +52,7 @@ function restInSummer({ bloom, supernatural }: Family) {
 }
 
 /** Frozen library entries can predate added rows or still carry retired legacy
-    scaffold/radii/shellDepth rows. Clone and strip only those exact known
+    scaffold/radii/shellDepth/divergence rows. Clone and strip only those exact known
     no-op retired keys before validation and editing. Visually active retired
     surface fluting rows are refused by name with their replacements; unknown
     keys (including inside retired groups) and invalid values still fail. */
@@ -60,6 +60,10 @@ export function hydrate<T extends Family>(family: T): T {
   const copy = structuredClone(family);
   const raw = copy as unknown as Record<string, unknown>;
   delete raw.shellDepth;
+  // No grown tree read it: `/traits/form/phyllotaxisRad` turns the leaves.
+  const canopyRows = raw.canopy;
+  if (canopyRows && typeof canopyRows === "object" && !Array.isArray(canopyRows))
+    delete (canopyRows as Record<string, unknown>).divergence;
   const sk = raw.skeleton;
   if (sk && typeof sk === "object" && !Array.isArray(sk)) {
     const skeleton = sk as Record<string, unknown>;

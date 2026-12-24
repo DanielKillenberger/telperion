@@ -558,6 +558,7 @@ fn station_placement_opposite_leaves_pairs_180_twists_90_and_matches_plan() {
     let twig = Some(TwigPlacement {
         internode_length: 0.1,
         stations_per_internode: 1,
+        ..TwigPlacement::default()
     });
     let env = Envelope {
         height: 1.0,
@@ -664,6 +665,7 @@ fn station_placement_opposite_leaves_pairs_180_twists_90_and_matches_plan() {
     let twig3 = Some(TwigPlacement {
         internode_length: 0.2,
         stations_per_internode: 3,
+        ..TwigPlacement::default()
     });
     let (inst3, _) =
         foliage::place_on_tracked(&tree, env, 1, p1, twig3, None, reference, &elem, false).unwrap();
@@ -715,6 +717,7 @@ fn station_placement_opposite_leaves_pairs_180_twists_90_and_matches_plan() {
     let twig6 = Some(TwigPlacement {
         internode_length: 0.6,
         stations_per_internode: 6,
+        ..TwigPlacement::default()
     });
     let (inst6, _) =
         foliage::place_on_tracked(&tree, env, 1, p1, twig6, None, reference, &elem, false).unwrap();
@@ -1611,7 +1614,7 @@ fn opposite_scale_and_palmate_coexist_cleanly_and_presets_stay_dormant() {
 #[test]
 fn station_placement_spray_flatten_and_opposite_leaves_are_jointly_continuous() {
     // Exact S8 regression case: vertical twig (4 mm radius), 1 station/internode,
-    // divergence = 60°, sprayFlatten = 1.0, sweeping oppositeLeaves across 0.25
+    // turn = 60°, sprayFlatten = 1.0, sweeping oppositeLeaves across 0.25
     // (where unflattened turn = 90° previously flipped r_lat.signum() by 8 mm).
     let mk = |parent: Option<u32>, y: f64, kind: NodeKind| Node {
         parent,
@@ -1639,10 +1642,11 @@ fn station_placement_spray_flatten_and_opposite_leaves_are_jointly_continuous() 
     let twig = Some(TwigPlacement {
         internode_length: 0.1,
         stations_per_internode: 1,
+        turn: std::f64::consts::FRAC_PI_3,
+        ..TwigPlacement::default()
     });
     let make_canopy = |opp: f64, sf: f64| CanopyParams {
         cauline: 1.0,
-        divergence: 60.0,
         size: 0.05,
         size_variation: 0.0,
         scatter: 0.0,
@@ -1743,7 +1747,7 @@ fn station_placement_spray_flatten_and_opposite_leaves_are_jointly_continuous() 
         prev_sf = cur_sf;
     }
 
-    // 4. Horizontal +X twig (exact S8 Round 8 boundary): divergence = 60°,
+    // 4. Horizontal +X twig (exact S8 Round 8 boundary): turn = 60°,
     // sprayFlatten = 1.0, scatter = 0.0, sweeping oppositeLeaves across 0.5
     // (0.49999 -> 0.50001) and over [0, 1] verifying continuous attachment AND blade axis.
     let mk_h = |parent: Option<u32>, x: f64, kind: NodeKind| Node {

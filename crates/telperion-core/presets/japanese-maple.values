@@ -57,7 +57,6 @@
 /element/lobeDepth = 0.96
 /element/axialSegments = 12
 /canopy/sizeVariation = 0.27
-/canopy/divergence = 180.0
 /canopy/scatter = 46.0
 /canopy/forwardLean = 0.18
 /canopy/outward = 0.26

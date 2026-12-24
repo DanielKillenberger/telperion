@@ -12,7 +12,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 22,
             check: input(Site::Canopy, 0, "shoot radius"),
-            applies: "a crown of fronds (`rosetteFronds` above zero)",
+            applies: "every grown tree: only leaves set along bare wood read it",
             growth: Growth::Differs("measured against the root node, and capped by \
                 `twig.bearingDiameter`"),
             note: "Above zero the leaf box uses the trunk radius.",
@@ -30,18 +30,6 @@ crate::catalogue::rows! {
             applies: "only a placement with no twig table reads it, which no production caller \
                 passes",
             deprecated: true,
-        },
-        /// The degrees each successive leaf is turned around its shoot.
-        /// Raising it turns the next leaf further round, so the leaves spiral
-        /// differently.
-        pub divergence: f64 = "divergence" "degrees" Bounds::closed(-1e9, 1e9) => [Expand] {
-            wire: 24,
-            check: input(Site::Canopy, 2, "divergence"),
-            applies: "a crown of fronds (`rosetteFronds` above zero)",
-            note: "Past a phase-error bound, station preparation leaves the GPU for the CPU.",
-            blend: Blend::Degrees,
-            dial: bounded("foliage_divergence", "the degrees each successive leaf is turned \
-                around its shoot", [15.0, 30.0]).span([116.262, 201.246]),
         },
         /// How many extra leaves are gathered at the end of a shoot that has
         /// no twig layer. Raising it packs a denser tuft at the tip.
@@ -68,7 +56,7 @@ crate::catalogue::rows! {
         pub outward: f64 = "outward" "-" Bounds::closed(-1.0, 1.0) => [Expand] {
             wire: 27,
             check: input(Site::Canopy, 4, "outward"),
-            applies: "a crown of fronds (`rosetteFronds` above zero)",
+            applies: "`cauline` zero, or every shoot ends in fronds",
             note: "Rosette fronds ignore it.",
             dial: bounded("leaf_outward", "how far a leaf turns away from the trunk", [0.25, 0.5]),
         },
@@ -76,7 +64,7 @@ crate::catalogue::rows! {
         pub upward: f64 = "upward" "-" Bounds::closed(-1.0, 1.0) => [Expand] {
             wire: 28,
             check: input(Site::Canopy, 5, "upward"),
-            applies: "a crown of fronds (`rosetteFronds` above zero)",
+            applies: "`cauline` zero, or every shoot ends in fronds",
             note: "Rosette fronds ignore it.",
             dial: bounded("leaf_upward", "how far a leaf turns toward the sky", [0.25, 0.5]),
         },
@@ -85,7 +73,7 @@ crate::catalogue::rows! {
             Bounds::closed(-1.0, 1.0) => [Expand] {
             wire: 29,
             check: input(Site::Canopy, 6, "forward lean"),
-            applies: "a crown of fronds (`rosetteFronds` above zero)",
+            applies: "`cauline` zero, or every shoot ends in fronds",
             dial: bounded("leaf_forward_lean", "how far a leaf leans along its shoot", [0.25, 0.5]),
         },
         /// Further lean along the shoot on radials that face upward.
@@ -93,7 +81,7 @@ crate::catalogue::rows! {
             Bounds::closed(-2.0, 2.0) => [Expand] {
             wire: 30,
             check: input(Site::Canopy, 7, "lean rise"),
-            applies: "a crown of fronds (`rosetteFronds` above zero)",
+            applies: "`cauline` zero, or every shoot ends in fronds",
             dial: bounded("leaf_lean_rise", "further lean along the shoot for leaves whose \
                 radial faces up", [0.5, 1.0]),
         },
@@ -113,6 +101,7 @@ crate::catalogue::rows! {
         pub scatter: f64 = "scatter" "degrees" Bounds::closed(0.0, 90.0) => [Plan, Expand] {
             wire: 32,
             check: input(Site::Canopy, 9, "scatter"),
+            applies: "round needles (`sectionRoundness` one) and no fronds",
             note: "Above zero a leaf draws four numbers instead of one, which moves every later \
                 leaf on the stream.",
             blend: Blend::Degrees,
@@ -125,7 +114,9 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1000.0) => [Plan, Expand] {
             wire: 33,
             check: input(Site::Canopy, 10, "foliage size"),
-            note: "At zero no leaf is placed.",
+            applies: "`rosetteFronds` zero",
+            note: "At zero no leaf is placed, on a shoot or a frond. Above zero it sizes fronds \
+                alone: a shoot's leaf is as long as `/element/length`.",
             dial: bounded("leaf_size", "the size every leaf is drawn at, as a multiple of the \
                 element's own", [0.15, 0.3]).span([0.525, 1.575]),
         },
@@ -145,6 +136,7 @@ crate::catalogue::rows! {
         pub limb_clumping: f64 = "limbClumping" "share" Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 35,
             check: input(Site::Canopy, 12, "limb clumping"),
+            applies: "every grown tree: only leaves set along bare wood read it",
             note: "Above zero there is no leaf plan and leaves are thinned per limb system.",
             dial: bounded("limb_clumping", "how far the gap between neighbouring limb systems \
                 reaches into each", [0.15, 0.3]),
@@ -156,7 +148,7 @@ crate::catalogue::rows! {
         pub clump_system_order: u32 = "clumpSystemOrder" "order"
             Bounds::at_least(0.0) => [Plan, Expand] {
             wire: 36,
-            applies: "`limbClumping` zero, but for the limb tally of a requested leaf field",
+            applies: "every grown tree: only leaves set along bare wood read it",
             note: "No upper bound is checked. The planned field assigns limb systems by it even \
                 at `limbClumping` zero.",
             blend: Blend::Count,
@@ -173,7 +165,7 @@ crate::catalogue::rows! {
             crate::ranges::POSITIVE_COUNT.bounds() => [Expand] {
             wire: 37,
             check: value(Site::Clumping, 0, "clumpNeighbours"),
-            applies: "`limbClumping` zero",
+            applies: "every grown tree: only leaves set along bare wood read it",
             blend: Blend::Count,
             dial: Dial::Excluded("An approximation budget: neighbours and cell crossings the \
                 clumping search may spend (crates/telperion-core/src/foliage/placement.rs:85)."),
@@ -185,8 +177,9 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Grow, Plan, Expand] {
             wire: 406,
             check: input(Site::Rosette, 30, "branch rosette"),
-            applies: "no living branch tips or neither fronds nor retained bases",
-            note: "Scales placement with shoot vigour without changing branching or leaf-area allocation.",
+            applies: "`rosetteFronds` and `leafBases` both zero, or every shoot ends in fronds",
+            note: "Scales placement with shoot vigour without changing branching or leaf-area \
+                allocation.",
             dial: bounded("branch_rosette", "how readily vigorous branch tips retain rosettes and leaf bases", [0.05, 0.2]),
         },
         /// Fronds the rosette bears at each eligible apex. At zero no rosette
@@ -212,7 +205,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 292,
             check: input(Site::Canopy, 15, "cauline share"),
-            applies: "a crown of fronds (`rosetteFronds` above zero)",
+            applies: "every shoot ends in fronds",
             dial: bounded("cauline", "the share of leaf-bearing wood that bears its leaves \
                 along it; at zero only a crown bears leaves", [0.05, 0.2]),
         },
@@ -279,8 +272,8 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 20, "leaflet count"),
             applies: "`rachisLength` zero",
             note: "Leaflets group only above one and with `rachisLength` above zero. A grown \
-                shoot's leaf takes the count's whole part, and a frond whose segments stay \
-                joined (`leafletJoin`) one of the two whole numbers, sized to the count's area.",
+                shoot's leaf takes the count's whole part, and a frond whose segments stay joined \
+                (`leafletJoin`) one of the two whole numbers, sized to the count's area.",
             blend: Blend::Log,
             dial: bounded("leaflet_count", "leaflets along one frond's rachis", [2.0, 8.0]),
         },
@@ -380,7 +373,9 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 407,
             check: input(Site::Rosette, 31, "pinna continuation"),
-            applies: "cards, fewer than two whole leaflets, no rachis, spines, mixed crowns or juvenile strips",
+            applies: "a card, or `leafletCount` below two, or `rachisLength` zero, or spines \
+                (`acanthophylls` above zero), or a rosette beside `cauline` leaves, or a frond \
+                still establishing",
             dial: bounded("pinna_continuation", "how strongly each leaflet continues as a secondary rachis bearing pinnules", [0.05, 0.2]),
         },
         /// How far neighbouring segments of a divided leaf stay joined, as a
@@ -404,9 +399,8 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 0.95) => [Plan, Expand] {
             wire: 463,
             check: input(Site::Rosette, 32, "leaflet join"),
-            applies: "cards, no leaflet grouping (`leafletCount` below two or `rachisLength` \
-                zero), mixed crowns (a rosette beside `cauline` leaves), or \
-                `pinnaContinuation` dividing the leaflets",
+            applies: "a card, or `leafletCount` below two, or `rachisLength` zero, or a rosette \
+                beside `cauline` leaves, or `pinnaContinuation` dividing the leaflets",
             dial: bounded("leaflet_join", "how far neighbouring segments of a divided leaf \
                 stay joined from the base; at zero each is its own blade", [0.05, 0.2]),
         },
@@ -419,7 +413,8 @@ crate::catalogue::rows! {
             wire: 293,
             check: input(Site::Rosette, 26, "rachis width"),
             growth: Growth::Ignored,
-            applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
+            applies: "`rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or \
+                `rachisLength` zero)",
             dial: bounded("rachis_width", "metres across a frond's rachis where it leaves the \
                 stem; at zero no rachis is drawn", [0.05, 0.2]),
         },
@@ -433,8 +428,8 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 21, "leaf bases"),
             growth: Growth::Ignored,
             applies: "`leafBaseLength` zero",
-            note: "Does not need a rosette: bases follow the rosette's spiral rows whether \
-                fronds stand or not. A fraction is split by a keyed draw at each stem (fn-277).",
+            note: "Does not need a rosette: bases follow the rosette's spiral rows whether fronds \
+                stand or not. A fraction is split by a keyed draw at each stem (fn-277).",
             dial: bounded("leaf_bases", "bases of shed fronds the stem keeps below its crown, \
                 clothing the trunk; at zero the trunk is bare", [4.0, 16.0]),
         },
@@ -645,7 +640,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 392,
             check: input(Site::Canopy, 16, "spray flatten"),
-            applies: "a crown of fronds (`rosetteFronds` above zero)",
+            applies: "`cauline` zero, or every shoot ends in fronds",
             dial: bounded("canopy_spray_flatten", "flattens shoot foliage from 3D radial \
                 scatter into planar, overlapping, forward-imbricated conifer branchlet sprays",
                 [0.15, 0.3]),
@@ -658,6 +653,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 397,
             check: input(Site::Canopy, 17, "opposite leaves"),
+            applies: "`cauline` zero, or every shoot ends in fronds",
             dial: bounded("opposite_leaves", "how far leaves pair opposite at each station with a \
                 quarter-turn decussate twist between stations; dormant at zero", [0.15, 0.3]),
         },
@@ -667,7 +663,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 435,
             check: input(Site::Canopy, 18, "axillary flush"),
-            applies: "no shoot leaves or a crown with rosette fronds",
+            applies: "`cauline` zero, or a crown of fronds",
             dial: bounded("axillary_flush", "how strongly secondary blades expand in each leaf axil", [0.15, 0.3]),
         },
         /// Share of active shoot growth at free leafy tips. Rising values taper
@@ -677,6 +673,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 436,
             check: input(Site::Canopy, 19, "apical tuft"),
+            applies: "`cauline` zero, or every shoot ends in fronds",
             dial: bounded("apical_tuft", "how strongly free leafy shoots taper into emerging foliage", [0.15, 0.3]),
         },
         /// Fraction of grown height over which shoots shed basal foliage.
@@ -687,6 +684,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
             wire: 437,
             check: input(Site::Canopy, 20, "basal shedding"),
+            applies: "`cauline` zero, or every shoot ends in fronds",
             dial: bounded("basal_shedding", "how far above the soil shoots shed their lower leaves", [0.05, 0.15]),
         },
         /// Share of foliage retained directly on young stems as lateral twigs recede.
@@ -695,6 +693,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 1.0) => [Grow] {
             wire: 440,
             check: input(Site::Canopy, 21, "cauline stem share"),
+            applies: "every shoot ends in fronds",
             dial: bounded("cauline_stem_share", "how much foliage grows directly on young stems", [0.3, 0.7]),
         },
         /// Outward opening of mature needles while new needles cup the shoot tip.
@@ -702,7 +701,8 @@ crate::catalogue::rows! {
         pub leaf_splay: f64 = "leafSplay" "share"
             Bounds::closed(0.0, 1.0) => [Plan] {
             wire: 442,
-            check: input(Site::Canopy, 22, "leaf splay"),
+            check: input(Site::Canopy, 2, "leaf splay"),
+            applies: "broad leaves, or `cauline` zero, or every shoot ends in fronds",
             dial: bounded("leaf_splay", "how far mature needles spread from the shoot", [0.3, 0.7]),
         },
         /// Hard total budget. Exceeding it returns an error, never partial foliage.
@@ -724,7 +724,6 @@ impl Default for CanopyParams {
         Self {
             shoot_radius: 0.,
             spacing: 0.006,
-            divergence: 137.508,
             clump: 5,
             clump_span: 0.3,
             outward: 0.6,

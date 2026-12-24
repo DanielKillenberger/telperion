@@ -11,7 +11,6 @@
 /canopy/forwardLean = 0.25
 /canopy/outward = 0.3
 /canopy/upward = 0.14
-/canopy/divergence = 180.0
 /canopy/sizeVariation = 0.24
 /canopy/size = 1.32
 /canopy/scatter = 68.0
