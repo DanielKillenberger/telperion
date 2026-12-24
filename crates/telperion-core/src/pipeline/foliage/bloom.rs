@@ -157,6 +157,16 @@ pub(crate) fn element(p: &BloomParams) -> Result<Element> {
 /// One level of a flower before its stamens, stalk and fruit join it: the
 /// petals' triangles, how far they stand off the finest level's, how round
 /// the stalk is drawn and how many times the fruit's skin is halved.
+/// The triangles of the tube a flower's rachis is drawn with up close, which
+/// its own instance alone draws and `Element::indices` leaves out.
+#[must_use]
+pub fn rachis_triangles(flower: &Element) -> &[u32] {
+    let level = flower.levels.get(stalk::RACHIS_LEVELS - 1);
+    level.map_or(&[], |l| {
+        &flower.level_indices[l.indices.start as usize..l.indices.end as usize]
+    })
+}
+
 struct Cut {
     petals: Vec<u32>,
     deviation: f64,

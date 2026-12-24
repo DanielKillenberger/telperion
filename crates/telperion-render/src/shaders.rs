@@ -3,7 +3,7 @@
 //! source. WGSL has no include of its own: a lit shader is the prelude, the
 //! transmission and canopy terms, then its own stages.
 use crate::device::Gpu;
-use telperion_materials::wgsl::{BARK, LENTICEL, PLATES, SKIN, SMOOTH};
+use telperion_materials::wgsl::{BARK, LENTICEL, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK};
 
 const MATERIAL_MATH: &str = telperion_materials::wgsl::SURFACE_MATH;
 const CROWN_LIGHT: &str = telperion_materials::wgsl::CROWN_LIGHT;
@@ -17,8 +17,8 @@ const LIMBS: &str = include_str!("shaders/limbs.wgsl");
 const CANOPY: &str = include_str!("shaders/canopy.wgsl");
 const CASTER: &str = include_str!("shaders/caster.wgsl");
 const LEAF: &str = include_str!("shaders/leaf.wgsl");
-/// An organ's inflorescence as one unit and its rachis's axis (fn-253),
-/// which selection and the organ's draw both read.
+/// An organ's inflorescence as one unit (fn-253), which selection and the
+/// organ's draw both read, over its rachis's axis.
 const UNIT: &str = include_str!("shaders/unit.wgsl");
 /// A felled tree's hinge, which every forest pass placing a tree reads.
 const FELL: &str = include_str!("shaders/forest_fell.wgsl");
@@ -99,9 +99,8 @@ pub(crate) fn foliage() -> String {
 }
 
 pub(crate) fn foliage_variant(developing: bool) -> String {
-    let stalk = include_str!("shaders/stalk.wgsl");
     let source = lit(&format!(
-        "{LEAF}\n{UNIT}\n{stalk}\n{LIMBS}\n{}",
+        "{LEAF}\n{RACHIS}\n{UNIT}\n{STALK}\n{ORGAN}\n{LIMBS}\n{}",
         concat!(
             include_str!("shaders/ribbon.wgsl"),
             include_str!("shaders/forest_wind.wgsl"),
@@ -188,7 +187,10 @@ pub(crate) fn shadow() -> String {
 }
 
 pub(crate) fn select() -> String {
-    format!("{LEAF}\n{UNIT}\n{}", include_str!("shaders/select.wgsl"))
+    format!(
+        "{LEAF}\n{RACHIS}\n{UNIT}\n{}",
+        include_str!("shaders/select.wgsl")
+    )
 }
 
 pub(crate) fn curve(sites: bool, burls: bool) -> String {

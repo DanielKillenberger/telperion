@@ -4644,6 +4644,12 @@
     "reason": "A closed tube requires at least two rings to form a stretch; fewer rings emit zero vertices and indices when precomputing coarse wood buffer sizes (fn-389)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/level.rs",
+    "site": "if ! ( error_m . is_finite ( ) & & error_m > 0 . 0 ) {",
+    "classification": "numeric",
+    "reason": "Wood level input domain: a finite positive error, refused by name otherwise. It chooses how finely grown wood is drawn, never the tree."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
     "site": ". clamp ( - 1 . 0 , 1 . 0 )",
     "classification": "numeric",

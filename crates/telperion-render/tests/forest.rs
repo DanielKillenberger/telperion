@@ -601,9 +601,13 @@ fn batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low() {
     let mid_stats = forest.draw(&camera, (640, 360), frame.target());
     assert!(forest.frame_error().is_none());
     assert_eq!(mid_stats.mid_trees, 12);
+    // Two of them stand by for the nearest oak and the nearest birch: their
+    // coarsest leaf, wide enough to keep the crown's cover, stands 0.35 pixels
+    // off its outline there, from where the next shape is kept ready too. That
+    // is one draw a species, however many trees there are.
     assert!(
-        mid_stats.draw_calls <= 14,
-        "12 batched Mid trees across 4 species should take <= 14 draw calls, got {}",
+        mid_stats.draw_calls <= 16,
+        "12 batched Mid trees across 4 species should take <= 16 draw calls, got {}",
         mid_stats.draw_calls
     );
 

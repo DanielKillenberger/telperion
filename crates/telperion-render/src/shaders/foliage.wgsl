@@ -223,18 +223,6 @@ fn foliage_pose(id: u32, seat: vec3f) -> LimbTransform {
         u.motion_gust.yzw, u.plate_profile.z), u.motion_trunk.x);
 }
 
-// Match the cubic volume and moment response of bloom/fruit.rs. // FRUIT
-// Project up into the plane normal to the pedicel, fading to a straight // FRUIT
-// stalk where gravity and its axis coincide. // FRUIT
-fn fruit_stalk(axis: vec3f, radial: vec3f, t: f32, stalk: vec2f, load: f32, size: f32) -> vec3f { // FRUIT
-    let moment = load * size * size * size * stalk.y; // FRUIT
-    let flex = moment / (moment + 0.025); // FRUIT
-    let up = vec3f(0,1,0) - axis * axis.y; // FRUIT
-    let arch = up * inverseSqrt(max(dot(up,up), 0.0001)); // FRUIT
-    let bend = arch * (0.58 * t * (1.0 - t) * stalk.y); // FRUIT
-    let button = radial * (1.6 * smoothstep(0.72, 1.0, t) * stalk.x); // FRUIT
-    return (bend + button) * flex; // FRUIT
-} // FRUIT
 struct FruitSun { projection: mat4x4f, at_rest: f32 } // FRUIT
 @group(2) @binding(0) var<uniform> fruit_sun: FruitSun; // FRUIT
 @vertex // FRUIT
@@ -339,24 +327,15 @@ fn vertex(
     var world = placement * vec4<f32>(leaf_pos * leaf_draw_scale, 1.0);
     var facing = (placement * vec4<f32>(leaf_nrm, 0.0)).xyz;
     let rachis = u.stalk.x > 0.0 && leaf_withered(words);
-    let code = u32(max(coord.y, 0.0) + 0.5);
-    let ring = code / STALK_SIDES;
-    let side = code % STALK_SIDES;
     let folded = rachis != (kind < -1.5);
     var share = 1.0;
     share = organ_state.w; // FRUIT
-    if (stalk && kind < -1.5) {
-        let s = rachis_vertex(placement[3].xyz, frame[1], leaf_scale(words), ring, side, kind < -2.5);
-        world = vec4<f32>(mix(placement[3].xyz, s.at, share), 1.0);
-        facing = s.normal;
-    } else if (stalk) {
-        let s = pedicel_vertex(placement[3].xyz, frame, ring, side, share);
+    if (stalk) {
+        var fruit = 0.0;
+        fruit = organ_state.y; // FRUIT
+        let s = stalk_vertex(coord, placement[3].xyz, frame, leaf_scale(words), share, fruit, u.leaf_back.w);
         world = vec4<f32>(s.at, 1.0);
         facing = s.normal;
-        let t = pedicel_ring(ring, share).x; // FRUIT
-        let size = organ_state.y * leaf_scale(words); // FRUIT
-        let bent = fruit_stalk(frame[1], facing, t, u.stalk.zw, u.leaf_back.w, size); // FRUIT
-        world += vec4f(bent * share, 0.0); // FRUIT
     }
     if (stalk) { // FRUIT
         expanded = world.xyz - placement[3].xyz; // FRUIT

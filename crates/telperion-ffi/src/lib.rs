@@ -10,6 +10,7 @@ mod session;
 mod shedding;
 mod stalk;
 mod wind;
+mod wood_levels;
 
 use std::cell::RefCell;
 use std::ffi::{c_char, CString};
@@ -29,14 +30,12 @@ pub use mesh::{
     telperion_mesh_leaf_element_lods, telperion_mesh_leaf_frames, telperion_mesh_leaf_pivots,
     telperion_mesh_material, telperion_mesh_organ_element, telperion_mesh_organ_element_lods,
     telperion_mesh_organ_opening_draws, telperion_mesh_procedural_pbr, telperion_mesh_wood,
-    telperion_mesh_wood_attributes, telperion_mesh_wood_coarse,
-    telperion_mesh_wood_coarse_attributes, telperion_mesh_wood_coarse_growth,
-    telperion_mesh_wood_contacts, telperion_mesh_wood_growth, telperion_mesh_wood_relief_shares,
-    TelperionCapsule, TelperionColliderView, TelperionElementLod, TelperionElementLodView,
-    TelperionElementView, TelperionFoliageAttributesView, TelperionFoliageGrowthView,
-    TelperionFoliageInstance, TelperionFoliageView, TelperionMaterialInfo, TelperionMesh,
-    TelperionProceduralPbrInfo, TelperionWoodAttributesView, TelperionWoodGrowthView,
-    TelperionWoodView,
+    telperion_mesh_wood_attributes, telperion_mesh_wood_contacts, telperion_mesh_wood_growth,
+    telperion_mesh_wood_relief_shares, TelperionCapsule, TelperionColliderView,
+    TelperionElementLod, TelperionElementLodView, TelperionElementView,
+    TelperionFoliageAttributesView, TelperionFoliageGrowthView, TelperionFoliageInstance,
+    TelperionFoliageView, TelperionMaterialInfo, TelperionMesh, TelperionProceduralPbrInfo,
+    TelperionWoodAttributesView, TelperionWoodGrowthView, TelperionWoodView,
 };
 pub use params::{
     telperion_param_count, telperion_params_blend, telperion_params_default,
@@ -70,6 +69,10 @@ pub use wind::{
 pub use wind::{
     telperion_wind_deform_twig_point, telperion_wind_twig_poses, telperion_wind_twig_slots,
     TelperionTwigImpulseSlot, TelperionTwigPose,
+};
+
+pub use wood_levels::{
+    telperion_mesh_wood_level, telperion_mesh_wood_level_count, TelperionWoodLevel,
 };
 
 pub const TELPERION_ABI_VERSION: u32 = 1;
@@ -175,3 +178,5 @@ mod cut_tests;
 mod season_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wood_level_tests;

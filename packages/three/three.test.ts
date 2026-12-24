@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Box3, DoubleSide, InstancedMesh, Mesh, Scene, type BufferGeometry, type Material, type MeshStandardMaterial } from "three";
+import { Box3, DoubleSide, InstancedMesh, Mesh, Scene, ShaderLib, type BufferGeometry, type Material, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { LEAF_WORDS, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds, type Family, type TreeOutput, type TreePreset } from "telperion";
 import { vary, woodColours } from "./colour";
 import { bladed } from "./leaf";
@@ -169,13 +169,13 @@ describe("buildThreeTree refuses what it cannot draw", () => {
     barkAges: new Uint8Array(6),
     barkChart: new Uint16Array(12),
   });
-  const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, maps: { bark: [], leaf: null, margin: 0 }, diagnostics: {} as TreeOutput["diagnostics"] });
+  const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, maps: { bark: [], leaf: null, margin: 0, marks: null }, diagnostics: {} as TreeOutput["diagnostics"] });
   const leaves = (reference: { min: [number, number, number]; extent: [number, number, number] } | null): TreeOutput => ({
     foliage: {
       positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), coords: new Float32Array(6), indices: new Uint32Array([0, 1, 2]),
       leaves: new Uint32Array(LEAF_WORDS * 2), reference, mask: null, anatomy: null, bounds: null, skyVisibility: new Uint8Array(2),
     },
-    maps: { bark: [], leaf: null, margin: 0 },
+    maps: { bark: [], leaf: null, margin: 0, marks: null },
     diagnostics: {} as TreeOutput["diagnostics"],
   });
 
@@ -302,6 +302,45 @@ it("gives a moving tree's cut leaves shadow materials of their own", () => {
   tree.dispose();
 });
 
+/** What `material` makes of Three.js's own standard shader. */
+function compiled(material: Material): WebGLProgramParametersWithUniforms {
+  const { vertexShader, fragmentShader } = ShaderLib.physical;
+  const shader = { uniforms: {}, vertexShader, fragmentShader } as WebGLProgramParametersWithUniforms;
+  material.onBeforeCompile(shader, {} as WebGLRenderer);
+  return shader;
+}
+
+it("lays the stalks of flowers once their file has come, on every flower but a merged tree's", async () => {
+  const laurelin = { ...TWO_TREES.find(p => p.id === "laurelin")!, age: 14 }, output = engine.build(laurelin, { foliage: true });
+  const { leaves, stalks } = output.organ!, count = leaves.length / LEAF_WORDS;
+  const hangs = Array.from({ length: count }, (_, i) => leaves[LEAF_WORDS * i + 2] >>> 31 === 1);
+  expect(hangs).toContain(true);
+  const tree = buildThreeTree(output, laurelin), { flowers } = parts(tree), skin = flowers!.material as MeshStandardMaterial;
+  const { aShade } = flowers!.geometry.attributes;
+  expect(hangs.map((_, i) => aShade.array[4 * i + 1])).toEqual(hangs.map(own => own ? KIND.rachis : KIND.flower));
+  expect(compiled(skin).vertexShader).not.toContain("tree_stalk(");
+  const [plain, version] = [skin.customProgramCacheKey(), skin.version];
+  await tree.ready;
+  expect(skin.version).toBeGreaterThan(version);
+  expect(skin.customProgramCacheKey()).not.toBe(plain);
+  const { vertexShader, fragmentShader, uniforms } = compiled(skin);
+  expect(vertexShader).toContain("stalkLaid = tree_stalk(aAlong.xy, instanceMatrix, vec2(0.0, 1.0), stalkRows, stalkLoad);");
+  expect(fragmentShader).toContain("stalkCup : stalkColour");
+  // A stalk returns a leaf's green among its flowers, not a petal's colour.
+  expect(fragmentShader).toContain("treeKind = 1.0;");
+  expect(fragmentShader).toContain("tree_ambient(treeKind,");
+  expect(uniforms.stalkRows.value.toArray()).toEqual(stalks!.rows);
+  expect(uniforms.stalkColour.value.toArray()).toEqual(stalks!.colours[0]);
+  tree.dispose();
+  // Nothing lays a stalk here, so a rachis draws nothing: not a flower either.
+  for (const options of [{ merged: true }, { crownLight: false }]) {
+    const other = buildThreeTree(output, laurelin, options), { array } = parts(other).flowers!.instanceMatrix;
+    await other.ready;
+    expect(hangs.map((_, i) => array[16 * i] ** 2 + array[16 * i + 1] ** 2 + array[16 * i + 2] ** 2 > 0)).toEqual(hangs.map(own => !own));
+    other.dispose();
+  }
+});
+
 it("develops ripe skin in the same Three.js instanced flower and shadow draw", async () => {
   const family = structuredClone(PRESETS.find(p => p.id === "yoshino-cherry")!);
   family.age = 12;
@@ -313,10 +352,24 @@ it("develops ripe skin in the same Three.js instanced flower and shadow draw", a
   const stage = flowers!.geometry.getAttribute("aStage");
   expect([stage.getX(0), stage.getY(0)]).toEqual([0, 1]);
   expect(stage.getZ(0)).toBeCloseTo(((output.organ!.development![0] >>> 16) & 255) / 255);
+  expect(stage.getW(0)).toBeCloseTo((output.organ!.development![0] >>> 24) / 255);
+  // A program Three.js compiled before the stalks' file came must not serve after it.
+  const early = (flowers!.material as Material).customProgramCacheKey();
+  await tree.ready;
+  expect((flowers!.material as Material).customProgramCacheKey()).not.toBe(early);
+  expect(compiled(flowers!.material as Material).vertexShader).toContain("tree_stalk(aAlong.xy, instanceMatrix, aStage.yw,");
   expect(flowers!.morphTexture).toBeNull();
   const draw = flowers!.onBeforeRender as unknown as (renderer: object) => void;
   expect(() => draw({ isWebGPURenderer: true })).toThrow("three/tsl");
   expect(() => draw({ isWebGLRenderer: true })).not.toThrow();
+  // A moving tree's programs are its own, in the picture and in the shadow, before and after.
+  const still = buildThreeTree({ ...output, motion: undefined }, family), resting = parts(still).flowers!;
+  const keys = (mesh: InstancedMesh) => [mesh.material as Material, mesh.customDepthMaterial!, mesh.customDistanceMaterial!].map(m => m.customProgramCacheKey());
+  const apart = () => keys(flowers!).forEach((key, i) => expect(key).not.toBe(keys(resting)[i]));
+  apart();
+  await still.ready;
+  apart();
+  still.dispose();
   const clone = tree.clone();
   expect(parts(clone).flowers!.onBeforeRender).toBe(draw);
   clone.dispose();

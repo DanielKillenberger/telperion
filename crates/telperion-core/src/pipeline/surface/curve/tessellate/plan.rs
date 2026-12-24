@@ -52,6 +52,8 @@ pub(super) struct Plan {
     pub(super) aerial: bool,
     /// `Curve::carries_relief`.
     pub(super) relief: bool,
+    /// A tube's end thinner than this in radius, in metres, takes no cap.
+    pub(super) open_under: f64,
 }
 
 impl Curve {
@@ -188,6 +190,7 @@ impl Curve {
                 root: run.root,
                 aerial: run.aerial,
                 relief: false,
+                open_under: 0.0,
             }));
         }
         // Standalone calibration curves have no botanical termination.
@@ -387,6 +390,7 @@ impl Curve {
             root: run.root,
             aerial: run.aerial,
             relief: self.carries_relief(run),
+            open_under: 0.0,
         }))
     }
 

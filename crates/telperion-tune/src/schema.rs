@@ -21,7 +21,7 @@ fn brief() -> Value {
                 "description": "What a new preset id registers under."},
             "base": {"type": "object", "minProperties": 1,
                 "additionalProperties": {"type": "number", "minimum": 0},
-                "description": "Preset id to weight: the session starts at their weighted centroid. The baseline preset where unstated."},
+                "description": "Preset id to weight: the session starts at their weighted centroid. The baseline preset where unstated. Not beside `init --family`."},
             "seeds": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 0},
                 "description": "The seeds every iteration is measured at; [1, 2, 3] where unstated."},
             "age": years.clone(),

@@ -183,30 +183,3 @@ UStaticMesh* FTelperionMeshDraft::Commit(UObject* Outer, const TCHAR* Name)
     }
     return Mesh;
 }
-
-bool CompactLod(
-    const TArray<FStaticMeshBuildVertex>& Vertices,
-    const TArray<uint32>& Indices,
-    float ScreenSize,
-    FTelperionMeshLod& OutLod)
-{
-    TArray<int32> Remap;
-    Remap.Init(INDEX_NONE, Vertices.Num());
-    OutLod.Vertices.Reset();
-    OutLod.Indices.Reset(Indices.Num());
-    OutLod.ScreenSize = ScreenSize;
-    for (uint32 Old : Indices)
-    {
-        if (Old >= static_cast<uint32>(Vertices.Num()))
-        {
-            return false;
-        }
-        int32& New = Remap[Old];
-        if (New == INDEX_NONE)
-        {
-            New = OutLod.Vertices.Add(Vertices[Old]);
-        }
-        OutLod.Indices.Add(static_cast<uint32>(New));
-    }
-    return OutLod.Indices.Num() >= 3;
-}
