@@ -34,6 +34,7 @@ The Studio's shadows, the forest and its shadows, and a share of the leaves aske
 ## What else changed
 
 - Leaves are placed by their finest shape, so none moves when a simpler shape does.
+- A widened shape is drawn from the distance it was cut for. Counting how far its corners moved as a new error made the nearest oak and birch keep one more shape ready, and cost up to 9.8 % of a close view's frame time.
 - A leaf's levels are part of its bounds. They grew a little for five presets, and the output pins were renewed for that and for the wider rows.
 
 ## The landscape page
