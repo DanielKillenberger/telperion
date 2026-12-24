@@ -301,9 +301,9 @@ How far a leaf turns away from the trunk. Raising it points the leaves outward, 
 
 ### `/canopy/upward`
 
-How far a leaf turns toward the sky. Raising it tips the leaves up.
+How far a leaf turns toward the sky, against a radial of length 1. Raising it tips the leaves up; at -1 a level leaf points half down, at -4 it hangs.
 
-- real, -, [-1, 1], default 0.35
+- real, -, [-4, 1], default 0.35
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 5, as invalid input `upward`
 - dormant: `cauline` zero, or every shoot ends in fronds

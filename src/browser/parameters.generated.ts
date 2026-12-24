@@ -69,7 +69,7 @@ export interface Family {
     clumpSpan: number;
     /** How far a leaf turns away from the trunk. Raising it points the leaves outward, away from the tree's axis. */
     outward: number;
-    /** How far a leaf turns toward the sky. Raising it tips the leaves up. */
+    /** How far a leaf turns toward the sky, against a radial of length 1. Raising it tips the leaves up; at -1 a level leaf points half down, at -4 it hangs. */
     upward: number;
     /** Lean along the shoot, as a fraction of the radial off the wood. */
     forwardLean: number;
@@ -1041,7 +1041,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/canopy/clump", label: "clump", kind: "count", optional: false, meaning: "How many extra leaves are gathered at the end of a shoot that has no twig layer. Raising it packs a denser tuft at the tip.", unit: "leaves", low: 0, high: 64, lowOpen: false, zero: false, applies: "only a placement with no twig table reads it, which no production caller passes", reach: "deprecated", group: "leaves" },
   { path: "/canopy/clumpSpan", label: "clump span", kind: "real", optional: false, meaning: "How far back from the tip that tuft is scattered, as a share of the shoot's length. Raising it spreads the tuft further down the shoot.", unit: "share of the shoot", low: 0, high: 1, lowOpen: false, zero: false, applies: "only a placement with no twig table reads it, which no production caller passes", reach: "deprecated", group: "leaves" },
   { path: "/canopy/outward", label: "outward", kind: "real", optional: false, meaning: "How far a leaf turns away from the trunk. Raising it points the leaves outward, away from the tree's axis.", unit: "-", low: -1, high: 1, lowOpen: false, zero: false, applies: "`cauline` zero, or every shoot ends in fronds", reach: "mature", group: "leaves", dial: { window: [-1, 1], step: 0.25 } },
-  { path: "/canopy/upward", label: "upward", kind: "real", optional: false, meaning: "How far a leaf turns toward the sky. Raising it tips the leaves up.", unit: "-", low: -1, high: 1, lowOpen: false, zero: false, applies: "`cauline` zero, or every shoot ends in fronds", reach: "mature", group: "leaves", dial: { window: [-1, 1], step: 0.25 } },
+  { path: "/canopy/upward", label: "upward", kind: "real", optional: false, meaning: "How far a leaf turns toward the sky, against a radial of length 1. Raising it tips the leaves up; at -1 a level leaf points half down, at -4 it hangs.", unit: "-", low: -4, high: 1, lowOpen: false, zero: false, applies: "`cauline` zero, or every shoot ends in fronds", reach: "mature", group: "leaves", dial: { window: [-4, 1], step: 0.25 } },
   { path: "/canopy/forwardLean", label: "forward lean", kind: "real", optional: false, meaning: "Lean along the shoot, as a fraction of the radial off the wood.", unit: "share of the radial", low: -1, high: 1, lowOpen: false, zero: false, applies: "`cauline` zero, or every shoot ends in fronds", reach: "mature", group: "leaves", dial: { window: [-1, 1], step: 0.25 } },
   { path: "/canopy/leanRise", label: "lean rise", kind: "real", optional: false, meaning: "Further lean along the shoot on radials that face upward.", unit: "share of the radial", low: -2, high: 2, lowOpen: false, zero: false, applies: "`cauline` zero, or every shoot ends in fronds", reach: "mature", group: "leaves", dial: { window: [-2, 2], step: 0.5 } },
   { path: "/canopy/surfaceContact", label: "surface contact", kind: "real", optional: false, meaning: "The station sits on the shoot axis at 0 and on the wood's own contact surface at 1; the surface is built whenever it is positive.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "leaves", dial: { window: [0, 1], step: 0.15 } },
@@ -1478,5 +1478,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "56db7a0c62c9587d";
+export const PARAMETERS_REVISION = "5ca472a6b4a201ff";
 export const CORE_VERSION = "0.1.0";

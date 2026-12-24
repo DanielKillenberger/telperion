@@ -252,7 +252,7 @@ fn catalogue_roundtrips_all_controls_and_identities() {
         ("forwardLean", json!(-1.5), "forward lean"),
         ("leanRise", json!(-2.5), "lean rise"),
         ("outward", json!(-1.5), "outward"),
-        ("upward", json!(-1.5), "upward"),
+        ("upward", json!(-4.5), "upward"),
         ("surfaceContact", json!(2.0), "surface contact"),
         ("limbClumping", json!(1.5), "limb clumping"),
         ("limbClumping", json!(-0.1), "limb clumping"),

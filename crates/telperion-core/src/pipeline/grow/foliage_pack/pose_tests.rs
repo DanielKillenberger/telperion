@@ -94,6 +94,16 @@ fn a_grown_birch_turns_its_leaves_by_each_pose_row() {
 }
 
 #[test]
+fn a_grown_birchs_leaves_can_hang() {
+    let mut f = Preset::SilverBirch.parameters();
+    f.skeleton.seed = 1;
+    (f.canopy.outward, f.canopy.forward_lean, f.canopy.lean_rise) = (0., 0., 0.);
+    f.canopy.upward = -4.;
+    let [up, ..] = pose(&f, &grown(&f));
+    assert!(up < -0.85, "the mean leaf points {up:.2} up");
+}
+
+#[test]
 fn the_pose_rows_leave_every_petiole_on_its_twig() {
     let mut f = Preset::SilverBirch.parameters();
     f.skeleton.seed = 1;

@@ -60,8 +60,9 @@ crate::catalogue::rows! {
             note: "Rosette fronds ignore it.",
             dial: bounded("leaf_outward", "how far a leaf turns away from the trunk", [0.25, 0.5]),
         },
-        /// How far a leaf turns toward the sky. Raising it tips the leaves up.
-        pub upward: f64 = "upward" "-" Bounds::closed(-1.0, 1.0) => [Expand] {
+        /// How far a leaf turns toward the sky, against a radial of length 1. Raising
+        /// it tips the leaves up; at -1 a level leaf points half down, at -4 it hangs.
+        pub upward: f64 = "upward" "-" Bounds::closed(-4.0, 1.0) => [Expand] {
             wire: 28,
             check: input(Site::Canopy, 5, "upward"),
             applies: "`cauline` zero, or every shoot ends in fronds",
