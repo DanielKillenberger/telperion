@@ -16,6 +16,9 @@ const entry = (id, name, preset, age, status = 'ok') => {
 };
 const LIBRARY = [entry('alder', 'Alder of ada', 'japanese-maple', 5), entry('birch', 'Birch of ada', 'silver-birch', 6),
   entry('refused', 'Refused tree', 'silver-birch', REFUSED_AGE), entry('stale', 'Stale tree', 'silver-birch', 7, 'stale')];
+const GIFT = { id: 'g1', recipientName: 'Mira', favoriteTree: 'japanese-maple', familyJson: LIBRARY[0].family_json, seed: LIBRARY[0].seed,
+  age: 5, carving: { yMin: 0.2, yMax: 0.4, yaw: 0, halfAngle: 0.5, relief: 0.01, burn: 0.5 }, faceUrl: '/api/gifts/assets/face' };
+const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const A = '/?tree=alder&tab=fit', B = '/?tree=birch&tab=fit';
 const LIFT = '/canopy/upward';
 
@@ -47,6 +50,9 @@ async function studio(path) {
     const found = LIBRARY.find(tree => route.request().url().endsWith('/' + tree.id));
     return route.fulfill(found ? { json: found } : { status: 404, json: {} });
   });
+  await page.route('**/api/trees?*', route => route.fulfill({ json: { cards: LIBRARY.slice(0, 2).map(tree => ({ ...tree, tags: [], tier: 'community' })), cursor: '' } }));
+  await page.route('**/api/gifts/planted/*', route => route.fulfill({ json: GIFT }));
+  await page.route('**/api/gifts/assets/*', route => route.fulfill({ contentType: 'image/png', body: DOT }));
   await page.route('**/api/mcp/sessions', route => route.fulfill({
     headers: { 'access-control-allow-origin': '*' }, json: { sessionCode: 'TEST-CODE', hostToken: 'token' } }));
   await page.routeWebSocket('**/api/mcp/sessions/*/ws', ws => {
@@ -58,17 +64,16 @@ async function studio(path) {
     });
   });
   await page.goto(site + path);
-  const tree = () => page.locator('.summary strong').first().innerText();
   // Polled by the clock, since a held page gives no frames.
   const stands = name => page.waitForFunction(name => document.querySelector('.summary strong')?.textContent.startsWith(name)
     && / ms$/.test(document.querySelector('.summary .gd-note')?.textContent ?? ''), name, { polling: 50 });
-  const address = () => page.evaluate(() => location.pathname + location.search);
   let calls = 0;
   return {
-    page, errors, tree, stands, address,
+    page, stands,
     entries: () => page.evaluate(() => history.length),
     /** The address once it has rested past the page's debounce. */
-    async rests() { await page.waitForTimeout(400); return address(); },
+    async rests() { await page.waitForTimeout(400); return page.evaluate(() => location.pathname + location.search); },
+    async close() { assert.deepEqual(errors, []); await page.close(); },
     async pair() {
       await page.getByRole('button', { name: 'AI Fit', exact: true }).click();
       await page.getByRole('button', { name: 'Start live session' }).click();
@@ -106,7 +111,7 @@ const cases = {
       await at.page.reload();
       await at.stands('Birch of ada');
       assert.equal(await at.rests(), B, opened);
-      await at.page.close();
+      await at.close();
     }
   },
   async 'R2 an edit keeps the tree with its age, seed and overrides'() {
@@ -116,7 +121,7 @@ const cases = {
     await did(at.call('apply_patch', { set: { [LIFT]: 0.3 } }));
     const address = new URL(await at.rests(), site);
     assert.deepEqual(Object.fromEntries(address.searchParams), { tree: 'birch', tab: 'fit', age: '9', seed: '77', [LIFT]: '0.3' });
-    await at.page.close();
+    await at.close();
   },
   async 'R3 a step back names the tree that step shows'() {
     const at = await onAlder();
@@ -130,7 +135,7 @@ const cases = {
     await at.page.getByRole('button', { name: 'Revert' }).last().click();
     await at.stands('European beech');
     assert.equal(await at.rests(), '/tree/european-beech/fit');
-    await at.page.close();
+    await at.close();
   },
   async 'R4 a selection that comes to nothing changes neither tree nor address'() {
     const at = await onAlder();
@@ -152,7 +157,7 @@ const cases = {
     await at.stands('Alder of ada');
     assert.equal(await at.rests(), A);
     assert.equal(await at.entries(), entries);
-    await at.page.close();
+    await at.close();
   },
   async 'R5 one selection is one entry of the history'() {
     const at = await onAlder();
@@ -167,7 +172,43 @@ const cases = {
     await at.stands('Birch of ada');
     assert.equal(await at.rests(), B);
     assert.equal(await at.entries(), entries + 1);
-    await at.page.close();
+    // Choosing the tree that stands already adds none, and neither does the wind after it.
+    await did(at.call('select_preset', { id: 'birch' }));
+    await did(at.call('set_scene', { wind: 0.5 }));
+    assert.equal(await at.rests(), B + '&wind=0.5');
+    assert.equal(await at.entries(), entries + 1);
+    await at.close();
+  },
+  async 'a person opens a library tree under the same address'() {
+    const at = await studio('/');
+    await at.stands('European beech');
+    const entries = await at.entries();
+    await at.page.getByRole('button', { name: 'Browse Library' }).click();
+    await at.page.getByRole('dialog').getByRole('button', { name: /Birch of ada/ }).click();
+    await at.stands('Birch of ada');
+    assert.equal(await at.rests(), '/?tree=birch');
+    assert.equal(await at.entries(), entries + 1);
+    await at.close();
+  },
+  async 'a gift keeps its address until another tree stands, and has it again'() {
+    const at = await studio('/tree/gift/g1');
+    await at.stands('Mira’s tree');
+    await at.pair();
+    const gift = await at.rests(), carved = () => at.page.evaluate(() => window.__mockCarved);
+    assert.equal(new URL(gift, site).pathname, '/tree/gift/g1');
+    assert.equal(await carved(), true);
+    const { step } = await did(at.call('get_studio_state', {}));
+    await refused(at.call('select_preset', { id: 'refused' }), /^build-refused/);
+    await at.stands('Mira’s tree');
+    assert.equal(await at.rests(), gift);
+    await did(at.call('select_preset', { id: 'birch' }));
+    assert.equal(await at.rests(), B);
+    assert.equal(await carved(), false);
+    await did(at.call('revert_to_step', { step }));
+    await at.stands('Mira’s tree');
+    assert.equal(await at.rests(), gift);
+    assert.equal(await carved(), true);
+    await at.close();
   },
 };
 

@@ -30,6 +30,16 @@ When an agent puts a library tree on the Studio page with `select_preset`, the a
 - Calling `showLibraryTree` from the tool is not enough by reading: its id lives beside the parameters, so a step back would restore A's parameters under B's id. This has not been tried.
 - An effect that repaired the id after the fact was tried in that build and dropped, because a refused or overtaken selection could still leave the wrong one. The issue text now asks `sameEntry` at every render whether the address belongs to the tree, and leaves the link out when it does not.
 
+- Built: the address is read from the timeline's step that stands, not from an edit still growing, so a selection reaches it only when its tree is there.
+- `origin` went, and with it the `link` that carried it to the tools and the form: the entry's address comes from the tree.
+
+## Friction
+
+What slowed the build, and what became of it.
+
+- **No test reached the Studio page's address.** The page's logic sits in one component and the unit tests run without a page. Fixed here: `npm run test:studio-address` drives the page with a paired agent in CI.
+- **`npm run dev` has no library.** The live proof needed a stand-in for `/api/trees`, about 5 minutes. No change proposed; the full library runs under `wrangler pages dev`.
+
 ## Open Questions
 
 None.

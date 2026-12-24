@@ -57,6 +57,8 @@ export async function createStage(canvas, options) {
     scene() { return { ...scene }; },
     setScene(next) { scene = { ...next }; },
     setContacts() {},
+    setTrunkCarving() { window.__mockCarved = true; },
+    clearTrunkCarving() { window.__mockCarved = false; },
     setColliders(data) {
       window.__mockStageColliders.push(data ? { count: data.runs.length, geomLen: data.geometry.length } : null);
     },

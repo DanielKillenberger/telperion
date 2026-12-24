@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { presetById } from "telperion";
 import { presetToParams } from "@telperion/render/family";
 import { provenance, submission } from "../../library/schema";
@@ -6,10 +6,13 @@ import { data } from "../../tests/fixtures/library-env";
 import { LICENCE, LICENCES, maker, origin, remember, trouble, unchanged } from "./add-tree";
 import { transfer } from "./Explorer";
 import { publish, Refused } from "./publish";
-import { sameEntry } from "./trees";
+import { entryOf } from "./trees";
 import { blend, spaceOf } from "./tree-space";
 
 const beech = presetToParams(presetById("european-beech"));
+const library = { id: "1", name: "Copper oak", author: "Alba", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} } };
+
+afterEach(() => { vi.unstubAllGlobals(); });
 
 /** What the library itself says to a tree it does not take. */
 function said(change: object) {
@@ -54,39 +57,32 @@ describe("adding a tree", () => {
   });
 
   it("fills in where the tree came from, in words the library takes", () => {
-    const library = { name: "Copper oak", author: "Alba", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} } };
-    const link = "https://telperion.test/?tree=1";
-    expect(origin(beech, null, "")).toEqual({ scientific_name: "Fagus sylvatica", tags: ["european-beech"], notes: "Started from European beech.", sources: [] });
-    expect(origin(presetToParams(presetById("telperion")), null, "").scientific_name).toBe("");
-    expect(origin(beech, ["Silver birch", "Scots pine"], "").notes).toBe("Blended from Silver birch, Scots pine.");
+    vi.stubGlobal("location", { origin: "https://telperion.test" });
+    expect(origin(beech, null)).toEqual({ scientific_name: "Fagus sylvatica", tags: ["european-beech"], notes: "Started from European beech.", sources: [] });
+    expect(origin(presetToParams(presetById("telperion")), null).scientific_name).toBe("");
+    expect(origin(beech, ["Silver birch", "Scots pine"]).notes).toBe("Blended from Silver birch, Scots pine.");
     // A blend taken into the editor stands on its first tree, and is not that tree.
     // These two share every wood row, so no citation tells of the blend.
     const mixed = blend(spaceOf([beech.family, presetToParams(presetById("telperion")).family]), [0.5, 0.5], 1);
     transfer({ names: ["European beech", "Telperion"], weights: [0.5, 0.5], params: mixed }, taken => {
       const edited = { ...taken, family: { ...taken.family, age: 60 } };
-      expect(origin(edited, null, "")).toEqual({ scientific_name: "", tags: ["blend"], notes: "Blended from European beech 50% & Telperion 50%.", sources: [] });
+      expect(origin(edited, null)).toEqual({ scientific_name: "", tags: ["blend"], notes: "Blended from European beech 50% & Telperion 50%.", sources: [] });
     });
-    const { notes, sources } = origin({ ...beech, library }, null, link);
-    expect(provenance({ notes, sources, citations: {} })).toMatchObject({ notes: "Started from Copper oak by Alba (CC0 1.0).", sources: [link] });
+    const { notes, sources } = origin({ ...beech, library }, null);
+    expect(provenance({ notes, sources, citations: {} })).toMatchObject({ notes: "Started from Copper oak by Alba (CC0 1.0).", sources: ["https://telperion.test/?tree=1"] });
   });
 
   it("offers a tree once its shape has changed", () => {
     expect(unchanged(beech)).toContain("our European beech as it comes");
-    const library = { name: "Copper oak", author: "Alba", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} } };
     expect(unchanged({ ...beech, library })).toContain("“Copper oak” by Alba is in the library already");
     const family = structuredClone(beech.family);
     family.traits.form.shootMaxM += 0.1;
     expect(unchanged({ ...beech, family })).toBeNull();
   });
 
-  it("knows a library entry by who made it and what it grows, whatever was changed since", () => {
-    const library = { name: "Copper oak", author: "Alba", licence: "CC0 1.0", provenance: { notes: "", sources: ["https://example.org"], citations: {} } };
+  it("knows a library entry as it was published, whatever was changed since", () => {
     const copper = { ...beech, library };
-    expect(sameEntry(copper, structuredClone({ ...copper, seed: 9, family: { ...beech.family, age: 12 } }))).toBe(true);
-    // The same tree under another name is another entry, and so is another tree under this one.
-    expect(sameEntry(copper, { ...copper, library: { ...library, name: "Red oak" } })).toBe(false);
-    expect(sameEntry(copper, { ...copper, preset: { ...beech.preset, age: 12 } })).toBe(false);
-    expect(sameEntry(beech, beech)).toBe(false);
+    expect(entryOf({ ...copper, seed: 9, family: { ...beech.family, age: 12 } })).toEqual(copper);
   });
 
   it("carries the library's status and wait out of a refused post", async () => {
