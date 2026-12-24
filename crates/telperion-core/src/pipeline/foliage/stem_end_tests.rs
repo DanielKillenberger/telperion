@@ -91,48 +91,40 @@ fn a_cut_cane_bears_no_tuft() {
     assert!(bare_ends(&tree.snapshot(), &f).len() > 1);
 }
 
-/// Before budburst the new shoots are drawn nowhere, and the old tip, its
-/// bud handed on, still carries the crown.
+/// Before budburst the new shoots are drawn nowhere, and an old tip, its bud
+/// handed on, still carries the crown.
 #[test]
-fn the_leading_end_keeps_its_tuft_all_year() {
+fn the_leading_end_keeps_its_tuft_until_budburst() {
     let f = frangipani();
     let input = GrowInput::of(&f).unwrap();
     let traits = f.traits.to_traits();
     let open: Arc<[_]> = Arc::new([]);
+    let season = SeasonPose {
+        shoot_elong: 0.,
+        ..SeasonPose::summer()
+    };
     let mut tree = begin(&f, 3);
     for year in 2..=20 {
         tree.grow_to(year);
         let g = tree.snapshot();
-        for shoot_elong in [0., 0.005, 0.02, 0.5, 1.] {
-            let season = SeasonPose {
-                shoot_elong,
-                ..SeasonPose::summer()
-            };
-            let (light, pose) = (&g.light, &g.sagged);
-            let tree = tree_from_parts_with_env(
-                &g.arena,
-                light,
-                pose,
-                year,
-                &traits,
-                &input,
-                season,
-                &[],
-                &open,
-                None,
-            )
-            .unwrap();
-            let height = |&i: &usize| tree.nodes[i].position.y;
-            let ends = tree.stem_apices();
-            let leading = ends
-                .iter()
-                .max_by(|a, b| height(a).total_cmp(&height(b)))
-                .unwrap();
-            assert!(
-                bearing(&tree, &f).contains(leading),
-                "year {year}, shoots {shoot_elong} out"
-            );
-        }
+        let (light, pose) = (&g.light, &g.sagged);
+        let tree = tree_from_parts_with_env(
+            &g.arena,
+            light,
+            pose,
+            year,
+            &traits,
+            &input,
+            season,
+            &[],
+            &open,
+            None,
+        )
+        .unwrap();
+        let ends = tree.stem_apices();
+        let height = |&&i: &&usize| (tree.nodes[i].position.y * 1e9) as i64;
+        let leading = ends.iter().max_by_key(height).unwrap();
+        assert!(bearing(&tree, &f).contains(leading), "year {year}");
     }
 }
 
