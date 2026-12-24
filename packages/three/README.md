@@ -123,7 +123,7 @@ function update(trees: { matrix: Matrix4; distance: number }[], camera: Perspect
 }
 ```
 
-A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Deep in the crown, where the leaves around it hide it, a group may be up to twice as wide; on a bare tree none is. Draw a step where `error` spans at most 6 pixels, as above; multiply `error` by the tree's scale if you scale it. A smaller number looks finer and costs more. A tree too close even for the finest step, from about 30 pixels a metre on, is drawn as `buildThreeTree`'s group. `buildThreeTree(output, family, { error: 0.01 })` draws each leaf, shoot and flower at the coarsest of its own levels that strays at most 0.01 m from the finest, so a spruce's shoot is 6 triangles there and not 2,336. `output.foliage.levels` holds those levels.
+A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Deep in the crown, where the leaves around it hide it, a group may be up to twice as wide; on a bare tree none is. Draw a step where `error` spans at most 6 pixels, as above; multiply `error` by the tree's scale if you scale it. A smaller number looks finer and costs more. A tree too close even for the finest step, from about 30 pixels a metre on, is drawn as `buildThreeTree`'s group. `buildThreeTree(output, family, { error: 0.02 })` draws each leaf, shoot and flower at the coarsest of its own levels that strays at most 0.02 m from the finest, so a spruce's shoot is 6 triangles there and not 2,336. `output.foliage.levels` holds those levels.
 
 At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3.5 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
 
@@ -134,6 +134,7 @@ Limits:
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
+BRIGHTNESS
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.
 

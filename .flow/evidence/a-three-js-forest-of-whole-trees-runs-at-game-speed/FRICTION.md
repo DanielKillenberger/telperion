@@ -14,3 +14,7 @@
 ## 24 Dec 2026: two failures a narrow run would have caught
 
 The whole gate, 14 minutes, found a missing `#[cfg(feature = "geometry")]` that `cargo build -p telperion-core --no-default-features` names in 12 seconds. A guard for a change of a `use` in the core belongs with the two quick guards AGENTS.md lists. The same run failed `tests/gifts.test.ts`, "refuses a concurrent design based on a stale revision": on a busy machine one window could read the gift after the other had saved, which is not stale. The test now gives both windows the same reading.
+
+## 24 Dec 2026, 12:30: the first half of the gate failed on the desk's load alone
+
+At a load above 20, beside three other gates, the test run took 280 s of its 240 s and `apps/gift/face.test.ts` drew its map in 304 ms of 300 ms. Every assertion about the product passed. The second run, at a load of 9, passed in 221 s. It cost 25 minutes. A time limit read from the processor time a test used, and not from the clock, would not fail for a neighbour's work.

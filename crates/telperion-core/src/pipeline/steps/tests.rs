@@ -101,8 +101,8 @@ fn aged(preset: Preset, age: Option<f64>, seed: u32) -> Family {
 }
 
 /// The host's bar of 23 Dec 2026 for a step seen from as near as it is drawn,
-/// its groups six pixels across: height and outline within two pixels, here
-/// held to one, or a small share of the tree, and the covered area kept.
+/// its groups six pixels across: height, here held to one pixel, and outline
+/// within two, or a small share of the tree, and the covered area kept.
 fn holds(name: &str, g: &Grown) {
     let start = pipeline::clock();
     let table = strays(g);
