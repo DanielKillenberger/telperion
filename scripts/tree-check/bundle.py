@@ -172,9 +172,9 @@ def batches(trees, size, rng):
 
 
 def prompt(folder, names):
-    """rubric.md without its note to us, filled in for one batch."""
+    """rubric.md without its notes to us, filled in for one batch."""
     with open(HERE + "/rubric.md") as f:
-        text = re.sub(r"\A<!--.*?-->\n", "", f.read(), flags=re.S)
+        text = re.sub(r"<!--.*?-->\n", "", f.read(), flags=re.S)
     place = os.path.relpath(folder, REPO)
     return (
         text.replace("{n}", str(len(names))).replace("{folder}", place).replace("{items}", ", ".join(names))

@@ -3,7 +3,7 @@ mod common;
 
 #[test]
 fn parallax_descends_away_from_the_eye_and_refines_the_intersection() {
-    let wood = include_str!("../src/shaders/wood.wgsl");
+    let wood = telperion_materials::wgsl::SKIN;
     let start = wood.find("fn bark_parallax(").unwrap();
     let end = start + wood[start..].find("\n}").unwrap() + 2;
     let source = format!(

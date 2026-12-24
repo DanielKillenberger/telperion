@@ -9,7 +9,9 @@ description = "Engine-neutral Path B mathematical procedural material synthesis 
 default = []
 # Parallel deterministic CPU map synthesis (4-pass fracture bark + 1024^2 SDF leaf).
 # Kept off for Wasm / WebGPU-only consumers (`telperion-render`) so Wasm bundle size stays zero-bloat.
-cpu = ["dep:rayon"]
+cpu = ["bake", "dep:rayon"]
+# The same synthesis on the caller's one thread, as Wasm runs it.
+bake = []
 # Build/tool-time WGSL -> HLSL transpilation via naga for Unreal Engine 5 `.ush` generation.
 hlsl = ["dep:naga", "naga/hlsl-out"]
 # Build/tool-time WGSL -> GLSL and WGSL for the three.js materials (`packages/three/light.generated.ts`).

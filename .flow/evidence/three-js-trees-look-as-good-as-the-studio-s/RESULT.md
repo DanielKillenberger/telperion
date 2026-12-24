@@ -47,3 +47,56 @@ At a phone's 1170 by 2532 pixels, on a processor slowed six times but the same g
 - One merged mesh against the tree it was merged from: 0.5 of 255. Mean colour eight times further away: within 5% in each channel; with a quarter of the leaves at twice their size, within 3% (`tests/browser/three-light.mjs`, in CI).
 - The gate on this machine stays red on known failures, so it never closed in one run. What ran, by part: the full gate at c1e92d94e passed 1,568 of 1,578; at bdabab225 the 13 tests that had failed in earlier runs ran again and 8 passed. The render and materials crates then ran whole at bdabab225, one test at a time: 600 of 604 pass. The four that fail are `lobe_shade`, `petal_white`, `prefix_lod` and `thinning`; the commit this branch last merged (705bbb494) fails the same four with the same readings. `concurrent_request` hung in graphics driver 620.85.02 there; it passes at b7c8a6e5e, which has master's repair (#337). CI ran the core crate's suites at 028e6e81c, and that crate has not changed since.
 - The Studio's own stills after its shaders moved into the shared source: 12 stills of oak, pine and birch, no difference (largest mean 7e-10).
+
+## B: bark and leaves up close
+
+Same trees, cameras and light as in A. The rows are spruce, oak, Scots pine, birch, cherry in bloom.
+
+- `b-bark.jpg`: the Studio, three.js after A, three.js now, the last two under three.js's own `AgXToneMapping`.
+- `b-leaves.jpg`: the Studio, three.js now under the Studio's tone curve, three.js now under `AgXToneMapping`.
+
+What still differs, by what a person sees first:
+
+1. three.js's AgX takes more colour out than the Studio's tone curve. Under the same curve the leaves match.
+2. Birch and cherry bark do not peel, and pores are missing (C).
+3. Flower stalks and cups are missing (C).
+4. A trunk's outline against the sky stays straight where the Studio's follows the bark's relief, and a fork shows the seam where one limb enters the other (`b-fork-seam.jpg`, the cherry's fork, the Studio left, three.js right). Both are the mesh's, not the material's.
+5. The bark's finest grain is softer: 512 texels against the Studio's 1,024.
+
+### Cost
+
+Median of 15 frames at 1200 by 1200 on an RTX 3080, ms a frame for whole / leaves / backlit / bark, shadow map not redrawn:
+
+| Tree | WebGL after A | WebGL now | WebGPU now |
+|---|---|---|---|
+| Oak | 1.5 / 1.3 / 1.3 / 0.5 | 13.1 / 2.4 / 2.4 / 0.9 | 14.1 / 11.4 / 8.5 / 4.3 |
+| Birch | 2.5 / 2.1 / 1.8 / 1.6 | 3.7 / 3.9 / 5.1 / 1.8 | 24.3 / 5.8 / 3.8 / 3.8 |
+| Scots pine | 14.1 / 8.1 / 11.1 / 6.3 | 13.9 / 10.5 / 12.9 / 8.6 | 27.0 / 21.8 / 25.8 / 19.6 |
+| Cherry | 18.4 / 14.3 / 15.4 / 10.6 | 18.6 / 15.8 / 16.6 / 10.9 | 31.0 / 27.7 / 29.0 / 22.6 |
+| Spruce | 28.0 / 13.3 / 15.3 / 11.3 | 28.4 / 16.5 / 19.7 / 11.7 | 50.4 / 37.4 / 43.2 / 31.3 |
+
+The first view of a small tree is timed on a card that has not clocked up: the oak's whole view took 13 ms here, 4.5 to 14 ms in other runs. WebGPU after A was timed for two trees: cherry 28.4 / 25.7 / 27.0 / 21.8, spruce 46.2 / 31.1 / 33.6 / 30.1. The patterns cost about 1 to 4 ms a frame under WebGL and up to 10 ms under WebGPU, most on the spruce, whose needles overlap many deep.
+
+At a phone's 1170 by 2532 pixels, on a processor slowed six times but the same graphics card, one run each, whole / leaves / backlit / bark, with the maps and with `maps: false`:
+
+| Tree | With maps | Without |
+|---|---|---|
+| Oak | 5.3 / 5.4 / 11.0 / 10.1 | 4.5 / 3.3 / 3.2 / 2.6 |
+| Birch | 10.3 / 7.0 / 13.8 / 15.0 | 10.4 / 11.9 / 16.9 / 4.2 |
+| Cherry | 24.7 / 16.8 / 16.6 / 14.7 | 25.3 / 17.3 / 15.7 / 12.7 |
+
+Bark that fills a phone's screen is the costliest pixel: 7 to 11 ms more on this card at these clocks. No real phone was measured. `maps: false` is the switch.
+
+Baking takes 1.9 s for bark and 0.1 s for leaves at 512 texels, in a worker (Node, this machine); bark at 1,024 takes 7.3 s. Downloads: `three-bark.js` 107 KB, 40 KB compressed.
+
+### Checks
+
+- WebGPU against WebGL, mean difference: at most 0.015 of the range (Scots pine's needles close up), at most 0.004 on bark.
+- The wood drawn as an instance that is turned, scaled and moved, against the same wood placed plainly (oak, four views): at most 0.00001 of the range under WebGL and WebGPU.
+- One merged mesh, under the public `merged` material, against its tree: 0.6 of 255. Mean colour near, far and with fewer larger leaves: within 8% in every channel. Far away, with and without maps: within 3% (`tests/browser/three-light.mjs`, in CI).
+- The same merged material on an unmerged tree under WebGPU: no error, at most 0.0004 of the range from the usual one (oak, cherry, pine).
+- The Studio's own stills after its bark shader moved into the shared source: 12 stills of oak, pine and birch, no pixel differs from 4e5777318's. After the leaf formulas both sides read moved there too, all 20 stills of the five trees are unchanged, and so are three.js's 20.
+- The needles of a spray took one hue together until the pictures showed a yellow spruce spray; each now has its own, as in the Studio.
+- A consumer's own Vite build of `telperion/three` from `dist/` starts the worker and reaches `tree.ready` in 1.9 s; the call to `buildThreeTree` itself takes 16 ms.
+- The live check ran in the headless hardware runner, because the MergeFoundry browser has no hardware graphics.
+- At 0291a9233, on this machine: the render, materials, wasm, export and ffi crates without the four binaries below, one test at a time, 668 of 668. The gate itself stays red: `lobe_shade`, `petal_white`, `prefix_lod` and `thinning` fail on this card as they do on master, and `tests/gifts.test.ts` "refuses a concurrent design based on a stale revision" failed once under load and passed three times alone. This branch touches neither. The core crate's suites ran green in CI at b3dfb3137, and that crate has not changed since.

@@ -1,0 +1,36 @@
+---
+id: a-flower-stalk-forks-into-smaller-stalks
+title: A flower stalk forks into smaller stalks
+---
+
+## Goal
+
+A flower cluster's axis bears flowers only. In many trees its side stalks are axes themselves: they fork once or more before they bear a flower, as in rowan, elder and mango.
+
+Found by the tree check on 23 Dec 2026 while it was being built. Parameters cannot reach it; the tries are below. The owner named flowers in the wrong place as one of the faults that make a species not good enough.
+
+## Acceptance Criteria
+
+- **R1:** On a tree with 60 flowers a cluster, a test counts the points at which its stalks fork. It is 0 today at every value, and rises by degree with the new parameter.
+- **R2:** `/bloom/stalkBranching` (share, 0 to 1) acts by degree on every tree: how readily a side stalk of a flower cluster forks into smaller stalks before it flowers. At 0 every shipped preset's tree is as before.
+- **R3:** Rowan-like flowers on the evidence's tree are drawn again beside a photograph, and the clusters read as heads of small groups on forking stalks.
+- **R4:** Stalks stay joined at every fork, close up and at every detail step, in the Studio, three.js, Unreal and exported models, with the cost of a tree in full bloom measured before and after.
+- **R5:** The number of flowers a cluster may hold has no limit of its own (AGENTS.md, "No artificial limits"). Today `/bloom/florets` stops at 64, and a rowan holds about 250. If that limit rests on a real one of the format, the spec's result says which.
+
+## Boundaries
+
+- No species or template branch, in the grower or the renderer.
+- Refitting library species is not part of this; the species builder does it afterwards.
+
+## Decision Context
+
+- Cause, not shape: it is the propensity of a cluster's side bud to grow on as an axis before it flowers, not the outline of the cluster.
+- An organ that exists: the cluster has one axis and unbranched stalks today; no row lets a stalk bear stalks.
+- Different seeds: each side bud draws for itself, so clusters differ within a tree and between seeds.
+- The fault was named by the session that built the check, not by an independent judge. Evidence and picture: `.flow/evidence/the-tree-check-knows-an-engine-gap-and-writes-its-spec/`.
+- Seven rows were tried at four values each: `florets`, `rachis`, `pedicel`, `pedicelVariation`, `spread`, `spreadVariation`, `droop`. Each moves the flowers; none gives a side stalk stalks of its own.
+- 1.0 does not wait for this; species that need it wait or are replaced (host, 24 Dec 2026).
+
+## Open Questions
+
+None.
