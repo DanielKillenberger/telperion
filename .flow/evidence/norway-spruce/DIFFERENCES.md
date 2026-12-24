@@ -1,6 +1,36 @@
 # Norway spruce: straight sticks round a pole
 
-24 December 2026, builder. **Second round, five tries: this part is the current state.** The first round below is kept as the record. The shipped preset is not changed, and no physiology row was moved.
+24 December 2026, builder. **Third round, five tries: this part is the current state.** The rounds below are kept as the record; where they say `last`, that version is now called `second round` in `versions.json`. The shipped preset is not changed, and no physiology row was moved.
+
+## Third round
+
+The aim: the tall tree a filled cone in which no tier can be counted, the young tree's shape kept, the needles halfway back to the shipped green.
+
+| Mean of seeds 1 to 3 | limit | shipped | second round | last |
+|---|---|---|---|---|
+| branches, 25 years | 11,949 | 11,949 | 8,379 | 8,780 |
+| needle sprays, 25 years | 21,419 | 16,476 | 21,098 | 21,118 |
+| branches, 60 years | 103,696 | 103,696 | 51,712 | 52,863 |
+| needle sprays, 60 years | 213,754 | 164,426 | 144,703 | 139,482 |
+| height, 25 and 60 years, m | | 8.2, 23.1 | 7.5, 20.0 | 7.7, 21.8 |
+| time, 25 and 60 years, s | | 0.19, 1.22 | 0.19, 1.25 | 0.21, 1.12 |
+| peak memory, 25 and 60 years, MB | | 70, 487 | 71, 398 | 67, 367 |
+
+Time and memory as in the second round; at 25 years the middle one of three runs.
+
+What moved: `F/lateralPlanarity` 0.66 to 0.52 turns side shoots into the gaps between the tiers; `F/paAgingRate` 0.003 to 0.007 with `F/wanderHi` 0.22 to 2 lets old limbs wander, so the tiers blur with age, and makes the tree taller; `F/lateralAngleTarget` -0.5 to -0.55, `F/boughUpturn` 1.2 to 1.0; `F/twigReachM` 0.46 to 0.5; `F/budStockPerM` 100 to 160.
+
+| Difference | Ending |
+|---|---|
+| **tall tree: level tiers with the trunk between them** | **mended in part**. The tiers run into each other and the trunk shows in fewer places, but on most seeds tiers can still be made out, clearest on 9, 10 and 12. **Still reachable, at the young tree's cost**: `F/lateralPlanarity` 0.45 with `F/fineShootLeafM2` 0.0115 (try 1, A) is fuller, 172,521 sprays, and stands above the limit at 25 years (23,937) with a shaggier young tree. Tried without gain: `F/whorlStrength` 0, 0.3 and 0.6 bares the trunk between fewer, larger tiers; `F/paAgingRate` 0.015 with `F/tropismHi` 1.5 thins the crown; `F/twigDroopHi` 1.5 with `F/lateralPitchHi` 0 makes the tiers clearer; `F/branchReadiness` 20 makes the tree 4 m shorter |
+| the same row must serve the young and the tall tree | **looks like an engine gap**, from these tries only: `F/lateralPlanarity` has one value for all ages, and the young tree wants about 0.66, the tall one 0.45. Rows with a value for old wood (`tropismHi`, `wanderHi`, `twigDroopHi`) exist beside it. No spec found |
+| young tree a little bushier than in the second round, clearest on seed 1 | the price of the row above. The pointed tip and the separate branches are kept on the other seeds |
+| needles too yellow | **mended**: hue 87 to 88 degrees in the photographs' light, S1 87 to 99, second round 80 to 83, shipped 99 to 106 |
+| slim on seeds 2, 4, 5, 6 and 8 at 60 years | **not settled**, as before |
+| a kink in the stem near the top of seed 6 at 60 years | **not settled**; the shipped tree has it too |
+| side shoots do not hang in even curtains | **not settled**, as before |
+
+Twelve seeds at both ages, same cameras: `target/m7/large5/norway-spruce/round-3/` of the main checkout. `before-after.jpg` shows shipped, second round and last beside the photographs, and the teak below them. No tests or gate were run.
 
 ## Second round
 
