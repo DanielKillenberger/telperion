@@ -313,6 +313,9 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
         // hold each one's first index, the one past its last and its error.
         42 => of(&o.element_levels),
         43 => of(&o.organ_levels),
+        // Beside slot 15: how each vertex's blade shows, one byte
+        // (`frame::flat`).
+        44 => of(&o.element_blades),
         _ => EMPTY,
     }
 }

@@ -27,8 +27,10 @@ export interface Outputs {
   motion?: boolean;
   /** The whole tree as plain meshes from coarse to fine, for a game that
    * draws many: groups of leaves and twigs down to 0.2 m, or down to
-   * `finest` metres. Coarser steps alone are quicker made and smaller. */
-  steps?: boolean | { finest: number };
+   * `finest` metres. Coarser steps alone are quicker made and smaller. With
+   * `wood`, steps of the wood alone follow down to that size, their foliage
+   * empty: for a tree so near that its leaves are drawn one by one. */
+  steps?: boolean | { finest: number; wood?: number };
 }
 export type { Bounds } from "../field/types";
 export interface Timings { growthMs: number; surfaceMs: number; planMs: number; foliageMs: number; fieldMs: number; stepsMs: number; coreMs: number; transferMs: number; buildMs: number }
@@ -112,7 +114,8 @@ export interface TreeStep {
   /** The leaves, then from vertex `flowers` on the flowers. `placements`
    * holds the leaf or flower each vertex stands for, which its colour varies
    * by, and `coords` its place on that leaf, as `TreeOutput`'s own do.
-   * Normals are four snorm8, the last unused. */
+   * Normals are four snorm8, the last the share of the sun that comes through
+   * the leaf's group, met from behind; on wood it is 1. */
   foliage: { positions: Float32Array; normals: Int8Array; indices: Uint32Array; coords: Float32Array; placements: Uint32Array; skyVisibility: Uint8Array; flowers: number };
   /** The wood, its thinnest twigs gathered into fewer; `barkAges` is a
    * chunk's own, two unorm8 a vertex. */
@@ -129,11 +132,14 @@ export interface TreeOutput {
    * sixteen-float form is never built here: twelve bytes are the storage.
    * `mask` cuts the mesh to the leaf's outline: null where the mesh is the
    * outline, as a plain blade's or a needle's is. `levels` holds the mesh
-   * from coarse to fine; `indices` is the finest.
+   * from coarse to fine; `indices` is the finest. A coarser one draws flat
+   * blades for several round needles or leaflets, to be lit as round, and
+   * `blades` says how each vertex's shows: 1 its upper side from anywhere, 2
+   * its underside, 3 the side seen, and 0 where it is no such blade.
    * `limbIds` holds the limb each leaf rides on, the limb of the wood that
    * bears it, where the tree was built with `motion`; `skyVisibility` the
    * share of the sky each leaf sees past the crown, 255 for all of it. */
-  foliage?: { positions: Float32Array; coords: Float32Array; indices: Uint32Array; levels?: ElementLevel[]; leaves: Uint32Array; reference: LeafReference | null; mask: LeafMask | null; anatomy: FoliageAnatomy | null; bounds: Bounds | null; limbIds?: Uint32Array; skyVisibility: Uint8Array };
+  foliage?: { positions: Float32Array; coords: Float32Array; indices: Uint32Array; levels?: ElementLevel[]; blades?: Uint8Array; leaves: Uint32Array; reference: LeafReference | null; mask: LeafMask | null; anatomy: FoliageAnatomy | null; bounds: Bounds | null; limbIds?: Uint32Array; skyVisibility: Uint8Array };
   /** The flowers, a second foliage beside the leaves: one flower mesh and
    * three Uint32 words a floret, decoded against `reference` by `./leaf`.
    * Present only where foliage was asked for and the tree flowers.
@@ -298,7 +304,7 @@ export class TreeEngine {
     };
     const result: TreeOutput = { maps: diagnostics.maps, diagnostics };
     if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics, outputs.motion), bounds: diagnostics.surfaceBounds };
-    if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), levels: levels(42, foliageLevels), leaves: u32(5), reference: diagnostics.foliageReference, mask: this.mask(f32(15)), anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds, skyVisibility: u8(40) };
+    if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), levels: levels(42, foliageLevels), blades: u8(44), leaves: u32(5), reference: diagnostics.foliageReference, mask: this.mask(f32(15)), anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds, skyVisibility: u8(40) };
     if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), levels: levels(43, organLevels), leaves: u32(29), reference: diagnostics.organReference, coords: f32(35), skyVisibility: u8(41), stalks: diagnostics.organStalks };
     // Bytes are petal scale, skin scale, ripeness, stalk growth.
     if (result.organ && e.buffer_len(36)) result.organ.development = u32(36);

@@ -23,7 +23,7 @@ import type { Bark } from "./bark";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, woodColours, type Variation } from "./colour";
-import { bladed } from "./leaf";
+import { bladed, withStalk } from "./leaf";
 import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light";
 import type { Stalk } from "./stalk";
 import { bare, dress, type Baking } from "./surface";
@@ -214,7 +214,7 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     const colours = instanceColours(leaves.length / LEAF_WORDS, rgb(m, "leafFront"), variation);
     parts.push(placements("foliage", positions, indices, leaves, reference, whole ?? material({ ...leaf, ...cut }, { leaf: blade }), colours));
     shaded(parts.at(-1)!, KIND.leaf, leaves, output.foliage.skyVisibility);
-    parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(bladed(coords, output.foliage.indices), 3));
+    parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(bladed(coords, output.foliage.indices, output.foliage.blades), 3));
     if (mask) parts.at(-1)!.geometry.setAttribute("uv", new BufferAttribute(mask.uv, 2));
     if (moving) ride(parts.at(-1)!, output.foliage.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
   }
@@ -273,12 +273,7 @@ function drawn({ indices, levels, leaves }: { indices: Uint32Array; levels?: Ele
   let largest = 0;
   for (let i = 0; i < leaves.length / LEAF_WORDS; i++) largest = Math.max(largest, leafScale(leafWords(leaves, i)));
   const coarse = levels.find(level => level.error * largest <= error)?.indices;
-  if (!coarse) return indices;
-  // Behind the finest level stands the rachis, which has no coarser one here.
-  const rachis = indices.subarray(levels.at(-1)!.indices.length), all = new Uint32Array(coarse.length + rachis.length);
-  all.set(coarse);
-  all.set(rachis, coarse.length);
-  return all;
+  return coarse ? withStalk(coarse, indices, levels) : indices;
 }
 
 /** The leaf's outline as a white texture whose alpha cuts the leaf. */

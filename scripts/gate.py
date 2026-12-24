@@ -5,9 +5,13 @@ profile, inside its budgets, running only what a change can affect (fn-322).
   telperion-heavy 8 --threads 4 -- python3 scripts/gate.py [--base <ref>] [--full]
   python3 scripts/gate.py --device [--base <ref>] [--full]
 
-Each of `scripts/ci-key.mjs`'s suites keeps a receipt under its key in
-`target/gate/receipts/`, written only after the suite passes. A suite whose key
-has a receipt is skipped and printed with the key; every other suite runs. The
+Each of `scripts/ci-key.mjs`'s suites keeps a receipt under its key, written
+only after the suite passes. The Rust suites' and the device parts' receipts lie
+in `~/.local/state/telperion-gate/receipts/` and count for every checkout: their
+key also holds what shapes a run beside the commit (`local_key`). `node` and
+`package` read ignored files, `node_modules` and the built Wasm, so theirs stay
+in the checkout's `target/gate/receipts/`. A suite whose key has a receipt is
+skipped and printed with the key and the run it came from; every other suite runs. The
 keys read the commit, so a dirty tree is refused, by name, except for `.flow/`
 files no key reads. `--full` ignores the receipts, runs every suite and writes
 them again. After a failure the failed tests rerun first, through nextest's
@@ -53,6 +57,8 @@ that fails, or cannot start, fails the gate with its own output.
 """
 import argparse
 import atexit
+import contextlib
+import fcntl
 import hashlib
 import json
 import os
@@ -64,6 +70,8 @@ import subprocess
 import sys
 import time
 import tomllib
+from functools import cache
+from pathlib import Path
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -244,11 +252,13 @@ DEVICE = {
 # The desk's queue (docs/heavy-queue.md). A device part waits in it for memory
 # and the card together, and holds both only while it runs.
 QUEUE = "telperion-heavy"
-RECEIPTS = os.path.join(ROOT, "target", "gate", "receipts")
+OWN_RECEIPTS = os.path.join(ROOT, "target", "gate", "receipts")
+RECEIPTS = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
+                        "telperion-gate", "receipts")
 FAILED_RUN = os.path.join(ROOT, "target", "gate", "failed-run")
 JUNIT = os.path.join(ROOT, "target", "nextest", "gate", "junit.xml")
 USER_CONFIG = os.path.join(ROOT, ".config", "nextest-user.toml")
-LOCAL_INPUTS = (BUDGETS, "scripts/gate_test.py")
+LOCAL_INPUTS = (BUDGETS, "scripts/gate_test.py", "scripts/gate.py")
 # nextest's exit code for a run with failing tests. Any other code from a rerun
 # of the failed set (a pruned recording, no such test) falls through to the
 # suites; from the suites themselves it means no report to trust, so no receipt.
@@ -329,6 +339,7 @@ def node(*args: str) -> str:
     return subprocess.run(["node", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
 
 
+@cache
 def flow_inputs() -> tuple[str, ...]:
     """The paths under `.flow/` the keys read."""
     script = ("import('./scripts/ci-key.mjs').then(({ SUITES }) => console.log("
@@ -338,43 +349,60 @@ def flow_inputs() -> tuple[str, ...]:
 
 def dirty() -> list[str]:
     """What a key built from the commit would not see."""
-    read = flow_inputs()
-    found = []
-    for line in git("status", "--porcelain", "--untracked-files=all", "--no-renames").splitlines():
-        path = line[3:].strip('"')
-        if not path.startswith(".flow/") or path in read:
-            found.append(path)
-    return found
+    status = git("status", "--porcelain", "--untracked-files=all", "--no-renames")
+    return read_by_keys([line[3:].strip('"') for line in status.splitlines()])
+
+
+def read_by_keys(paths: list[str]) -> list[str]:
+    return [path for path in paths if not path.startswith(".flow/") or path in flow_inputs()]
+
+
+def receipt_path(suite: str, key: str) -> str:
+    return os.path.join(RECEIPTS if suite in RUST or suite in DEVICE else OWN_RECEIPTS, f"{suite}.{key}")
 
 
 def receipt(suite: str, key: str) -> list[str]:
-    """A receipt's lines: the commit, the seconds on the clock and a device part's
-    processor seconds. A part's receipt without the last is none: the budget needs them."""
-    path = os.path.join(RECEIPTS, f"{suite}.{key}")
-    lines = open(path).read().splitlines() if os.path.exists(path) else []
+    """A receipt's lines: the run it came from, the seconds on the clock and a device
+    part's processor seconds. A part's receipt without the last is none: the budget needs them."""
+    try:
+        with open(receipt_path(suite, key)) as f:
+            lines = f.read().splitlines()
+    except FileNotFoundError:
+        return []
     return [] if suite in DEVICE and len(lines) < 3 else lines
 
 
-def has_receipt(suite: str, key: str) -> bool:
-    return bool(receipt(suite, key))
-
-
 def remove_receipt(suite: str, key: str) -> None:
-    if has_receipt(suite, key):
-        os.remove(os.path.join(RECEIPTS, f"{suite}.{key}"))
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(receipt_path(suite, key))
 
 
-def device_seconds(keys: dict[str, str], line: int) -> float:
+def device_seconds(kept: dict[str, list[str]], line: int) -> float:
     """What the device parts with a receipt took together, over however many runs."""
-    return sum(float(receipt(part, keys[part])[line]) for part in DEVICE if has_receipt(part, keys[part]))
+    return sum(float(lines[line]) for part in DEVICE if (lines := kept[part]))
 
 
-def write_receipt(suite: str, key: str, *seconds: float) -> None:
-    os.makedirs(RECEIPTS, exist_ok=True)
-    path = os.path.join(RECEIPTS, f"{suite}.{key}")
-    with open(f"{path}.tmp", "w") as f:
-        f.write(git("rev-parse", "HEAD") + "".join(f"{each}\n" for each in seconds))
-    os.replace(f"{path}.tmp", path)
+@cache
+def started_on() -> str:
+    """The commit the keys were read from."""
+    return git("rev-parse", "HEAD").strip()
+
+
+def write_receipt(suite: str, key: str, *seconds: float) -> list[str]:
+    """Keeps a pass and gives its receipt's lines; none when the files are no longer
+    those of the commit the run started on: other checkouts skip the suite on this word."""
+    moved = dirty() or read_by_keys(git("diff", "--name-only", started_on(), "HEAD").splitlines())
+    if moved:
+        print(f"gate: {suite} passed and is not kept, changed since the start: {', '.join(moved)}")
+        return []
+    lines = [f"{started_on()[:12]}, {time.strftime('%F %T')}, {ROOT}", *map(str, seconds)]
+    path = receipt_path(suite, key)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    own = f"{path}.{os.getpid()}.tmp"
+    with open(own, "w") as f:
+        f.write("".join(f"{line}\n" for line in lines))
+    os.replace(own, path)
+    return lines
 
 
 ENFORCED_TARGET = "x86_64-unknown-linux-gnu"
@@ -476,8 +504,8 @@ def processor_seconds() -> float:
     return sum(int(m) * 60 + float(s) for m, s in found)
 
 
-def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str]:
-    """Runs each part as a card job of its own; what failed. All name the whole
+def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]], budgets: str) -> list[str]:
+    """Runs each part as a card job of its own, with its receipt in `kept`; what failed. All name the whole
     workspace, as the listing did, so none builds while it holds the card."""
     ask = nextest("run", "--run-ignored", "only", "-E", "test(=a_graphics_card_answers)")
     if subprocess.run(queued(ask, "2", "--share", "--gpu", "1"), cwd=ROOT, env=recorded_env()).returncode:
@@ -499,16 +527,86 @@ def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str
             failed.append(part)
             continue
         clock, work = float(ET.parse(JUNIT).getroot().get("time", "0")), processor_seconds()
-        write_receipt(part, keys[part], clock, work)
-        print(f"gate: {part} passed and kept, {clock:.0f} s, {work:.0f} processor seconds")
+        kept[part] = write_receipt(part, keys[part], clock, work)
+        if kept[part]:
+            print(f"gate: {part} passed and kept, {clock:.0f} s, {work:.0f} processor seconds")
     return failed
 
 
-def local_key(key: str) -> str:
-    """A Rust suite's key under the limits this gate holds it to: CI's key, and
-    the budgets and runner CI does not read."""
+# The settings that change what cargo builds or how a test runs and draws, beside
+# those the crates read by name. Not a cache's place, nor the thread counts, which
+# the queue sets for one half and not for the other: they change its speed.
+SETTINGS = re.compile(r"RUSTC|RUSTFLAGS|RUSTUP_TOOLCHAIN|CARGO_(BUILD_(?!JOBS)|ENCODED|PROFILE|TARGET|UNSTABLE)"
+                      r"|CC$|CFLAGS|CXXFLAGS|WGPU_|VK_|GLIBC_TUNABLES|MALLOC_")
+THREADS = {"RAYON_NUM_THREADS", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS"}
+
+
+@cache
+def surroundings() -> str:
+    """What two checkouts of one commit can differ in: the settings, and cargo's
+    own configuration files, which it reads from every folder above."""
+    source = subprocess.run(["git", "grep", "-h", "env::var", "HEAD", "--", "crates"],
+                            cwd=ROOT, capture_output=True, text=True).stdout
+    named = set(re.findall(r'env::var(?:_os)?\("(\w+)"', source)) - THREADS
+    found = sorted(f"{k}={v}" for k, v in os.environ.items() if k in named or SETTINGS.match(k))
+    home = os.environ.get("CARGO_HOME") or os.path.expanduser("~/.cargo")
+    above = [os.path.join(folder, ".cargo") for folder in (ROOT, *map(str, Path(ROOT).parents))]
+    for folder in dict.fromkeys([*above, home]):  # home is often one of the folders above
+        for name in ("config.toml", "config"):
+            with contextlib.suppress(FileNotFoundError, NotADirectoryError), open(os.path.join(folder, name)) as f:
+                found.append(f.read())
+    return "\n".join(found)
+
+
+def card_and_driver() -> str:
+    try:
+        return subprocess.run(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"],
+                              capture_output=True, text=True).stdout
+    except OSError:
+        return ""
+
+
+def local_key(key: str, card: str = "") -> str:
+    """A Rust suite's key for this machine: CI's key; the budgets, the runner and
+    this script, which CI does not read; the surroundings; and for a device part
+    the card and its driver."""
     objects = git("rev-parse", *[f"HEAD:{path}" for path in LOCAL_INPUTS])
-    return f"{key}-{hashlib.sha256(objects.encode()).hexdigest()[:12]}"
+    return f"{key}-{hashlib.sha256(repr((objects, surroundings(), card)).encode()).hexdigest()[:12]}"
+
+
+def own_unit() -> str:
+    try:
+        with open("/proc/self/cgroup") as f:
+            return os.path.basename(f.read().strip())
+    except OSError:  # a Mac has no units
+        return "none"
+
+
+def stand_aside() -> None:
+    """As a job of the queue the device half only waits for its parts, jobs of
+    their own. scripts/gpu-row.mjs, which times frames once no other job runs,
+    knows by this mark not to wait for it."""
+    unit = own_unit()
+    if unit.startswith("telperion-heavy-"):
+        mark = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), f"{unit}.row-waiting")
+        mark.touch()
+        atexit.register(mark.unlink, missing_ok=True)
+
+
+def only_run(half: str):
+    """This checkout's lock on `half`, held until the process ends; without it,
+    another run's name. Two would write the same report and receipts."""
+    path = os.path.join(ROOT, "target", "gate", f"{half}.lock")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    held = open(path, "a+")
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        held.seek(0)
+        return None, held.read().strip()
+    held.truncate(0)
+    print(f"pid {os.getpid()}, unit {own_unit()}, started {time.strftime('%F %T')}", file=held, flush=True)
+    return held, ""
 
 
 # How the run ended, for its last line: 1 until `main` returns, so an error that
@@ -529,14 +627,25 @@ def main() -> int:
     if args.device and not shutil.which(QUEUE):
         print(f"gate: no {QUEUE} to queue the device parts with; docs/heavy-queue.md installs it", file=sys.stderr)
         return 1
+    half = "device" if args.device else "rest"
+    held, other = only_run(half)
+    if not held:
+        print(f"gate: this checkout's {half} half already runs: {other}", file=sys.stderr)
+        return 1
+    if args.device:
+        stand_aside()
     found = dirty()
     if found:
         print("gate: the keys read the commit; commit or remove first:\n  " + "\n  ".join(found), file=sys.stderr)
         return 1
+    started_on()
     keys = {suite: local_key(node("scripts/ci-key.mjs", suite)) for suite in RUST}
     keys["node"] = keys["package"] = node("scripts/ci-key.mjs", "node")
-    drawn = {suite: local_key(node("scripts/ci-key.mjs", suite)) for suite, _ in DEVICE.values()}
+    card = card_and_driver()
+    drawn = {suite: local_key(node("scripts/ci-key.mjs", suite), card) for suite, _ in DEVICE.values()}
     keys |= {part: drawn[suite] for part, (suite, _) in DEVICE.items()}
+    # Read once: another checkout may write or remove a receipt at any time.
+    kept = {suite: receipt(suite, key) for suite, key in keys.items()}
     running = []
     for suite, key in keys.items():
         if args.device != (suite in DEVICE):
@@ -544,8 +653,9 @@ def main() -> int:
         if args.full:
             # A run that fails must not leave an earlier green receipt behind it.
             remove_receipt(suite, key)
-        if has_receipt(suite, key):
-            print(f"gate: {suite} skipped, green receipt {key}")
+            kept[suite] = []
+        if kept[suite]:
+            print(f"gate: {suite} skipped, green receipt {key} from {kept[suite][0]}")
         else:
             print(f"gate: {suite} runs, key {key}")
             running.append(suite)
@@ -598,14 +708,16 @@ def main() -> int:
         else:
             write_receipt("node", keys["node"])
     if parts:
-        failed = run_device(parts, keys, timeouts(listed))
-    drawn_for = device_seconds(keys, 2)
+        failed = run_device(parts, keys, kept, timeouts(listed))
+    # What has none yet may have one now, from the other half or another checkout.
+    kept = {suite: kept[suite] or receipt(suite, key) for suite, key in keys.items()}
+    drawn_for = device_seconds(kept, 2)
     if args.device:
-        print(f"gate: the device parts {device_seconds(keys, 1):.0f} s, {drawn_for:.0f} processor seconds "
+        print(f"gate: the device parts {device_seconds(kept, 1):.0f} s, {drawn_for:.0f} processor seconds "
               f"against {DEVICE_TOTAL}")
     if drawn_for > DEVICE_TOTAL:
         failed.append("the device parts' budget; --device --full measures it again")
-    without = [suite for suite, key in keys.items() if suite not in failed and not has_receipt(suite, key)]
+    without = [suite for suite in keys if suite not in failed and not kept[suite]]
     if without:
         print("gate: did not run: " + ", ".join(without), file=sys.stderr)
     if failed:

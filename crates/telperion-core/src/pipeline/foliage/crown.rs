@@ -243,7 +243,7 @@ impl Split {
 /// The metres a leaf element reaches along its axis at a size of one:
 /// the blade a frond's segments are measured against (`Crown::segments`).
 pub fn blade(element: &super::Element) -> f64 {
-    element.positions.iter().map(|v| v.y).fold(0.0, f64::max)
+    element.finest().iter().map(|v| v.y).fold(0.0, f64::max)
 }
 
 /// The share of a mature size an organ made at the crown's age `t` years

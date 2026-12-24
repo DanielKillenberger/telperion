@@ -23,6 +23,8 @@ pub(crate) struct Output {
     /// The indices of the element's own levels, coarsest first; the metadata
     /// says where each starts and ends and how far it strays.
     pub(crate) element_levels: Vec<u32>,
+    /// How the blades its coarser levels alone draw show (`frame::flat`).
+    pub(crate) element_blades: Vec<u8>,
     /// The leaf's outline (`leaf_mask`); empty where nothing cuts it.
     pub(crate) mask: Vec<u8>,
     pub(crate) instances: foliage::Instances,
@@ -165,19 +167,21 @@ fn detail_request(v: Option<&Value>) -> Result<pipeline::Detail> {
     Ok(detail)
 }
 /// The steps of detail: absent or `false` asks for none, `true` for the
-/// usual ones and `{"finest": metres}` for groups down to that size.
+/// usual ones and `{"finest": metres}` for groups down to that size, with
+/// `"wood": metres` for the wood alone down to that one.
 fn steps_request(v: Option<&Value>) -> Result<Option<steps::StepsRequest>> {
-    let refused = Error::InvalidInput("steps request");
+    let refused = || Error::InvalidInput("steps request");
     match v {
         None | Some(Value::Bool(false)) => Ok(None),
         Some(Value::Bool(true)) => Ok(Some(steps::StepsRequest::default())),
-        Some(Value::Object(o)) if o.len() == 1 => {
-            let finest = o.get("finest").and_then(Value::as_f64);
+        Some(Value::Object(o)) if o.keys().all(|k| k == "finest" || k == "wood") => {
+            let size = |v: &Value| v.as_f64().ok_or_else(refused);
             Ok(Some(steps::StepsRequest {
-                finest: finest.ok_or(refused)?,
+                finest: o.get("finest").ok_or_else(refused).and_then(size)?,
+                wood: o.get("wood").map(size).transpose()?,
             }))
         }
-        _ => Err(refused),
+        _ => Err(refused()),
     }
 }
 pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
@@ -288,6 +292,12 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         out.element_indices = blade.indices.clone();
         out.element_coords = blade.coords.clone();
         out.element_levels = blade.level_indices.clone();
+        out.element_blades = telperion_materials::frame::flat(
+            &blade.positions,
+            &blade.coords,
+            &blade.indices,
+            &blade.level_indices,
+        );
         levels = ladder(blade);
     }
     // A window of no length flowers never: its organ has no floret and

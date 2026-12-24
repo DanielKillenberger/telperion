@@ -51,7 +51,7 @@ impl Wedge {
     /// `k` takes its side from bit 0, its end from bit 1 (base, tip) and its
     /// face from bit 2 (bottom, top).
     pub fn of(element: &Element) -> Self {
-        let p = &element.positions;
+        let p = element.finest();
         let Some(&first) = p.first() else {
             return Self {
                 corners: [Vec3::ZERO; 8],

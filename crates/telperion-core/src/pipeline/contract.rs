@@ -29,7 +29,7 @@ pub mod foliage {
     };
     #[cfg(feature = "geometry")]
     pub use crate::pipeline::foliage::{
-        bloom_box, pedicel_line, rachis_line, rachis_low, rachis_triangles, Section,
+        bloom_box, enlarged, pedicel_line, rachis_line, rachis_low, rachis_triangles, Section,
     };
     pub mod plan {
         #[cfg(test)]

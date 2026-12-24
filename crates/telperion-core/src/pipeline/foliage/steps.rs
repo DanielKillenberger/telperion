@@ -49,7 +49,14 @@ const STRAY: f64 = 0.1;
 const COVER: f64 = 0.1;
 
 /// `e` with the steps its ladder misses; one that misses none as it came.
-pub(crate) fn complete(mut e: Element) -> Element {
+pub(crate) fn complete(e: Element) -> Element {
+    let mut e = stepped(e);
+    super::cover::keep(&mut e);
+    sweep(&mut e);
+    e
+}
+
+fn stepped(mut e: Element) -> Element {
     if whole(&e) {
         return e;
     }
@@ -274,7 +281,7 @@ fn merge(e: &mut Element, steps: Vec<Step>) {
 
 /// Takes out the triangles and vertices of the levels that were left out,
 /// so no buffer carries what is never drawn. The finest level's vertices
-/// stay in their places, by which its parts are found.
+/// and the anatomy's stay in their places, by which its parts are found.
 fn sweep(e: &mut Element) {
     let mut kept = Vec::new();
     for l in &mut e.levels {
@@ -284,7 +291,8 @@ fn sweep(e: &mut Element) {
     }
     let mut place = vec![u32::MAX; e.positions.len()];
     let finest = e.indices.iter().max().map_or(0, |&i| i as usize + 1);
-    place[..finest].fill(0);
+    let anatomy = e.anatomy.as_ref().map_or(0, |a| a.vertices.end);
+    place[..finest.max(anatomy)].fill(0);
     kept.iter().for_each(|&i| place[i as usize] = 0);
     let mut n = 0;
     for i in 0..place.len() {

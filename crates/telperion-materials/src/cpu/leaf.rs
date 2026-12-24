@@ -5,7 +5,7 @@
 use super::threads::*;
 use super::{clamp01, fract, mix, pack_rgba8, smoothstep, BakedMapPair};
 use crate::inputs::LeafBakeInputs;
-use crate::outline::{margin, ray_frame};
+use crate::outline::{margin, mesh_reach, ray_frame};
 
 #[inline]
 fn lattice(cx: f32, cy: f32) -> f32 {
@@ -53,8 +53,31 @@ struct BaseLeafSample {
     transmittance: f32,
     mottle: f32,
     margin: f32,
-    covered: f32,
+    /// Whether the leaf covers it and whether the mesh draws it.
+    meshed: [f32; 2],
     normal: [f32; 3],
+}
+
+/// How far inside the drawn outline, companded around a half.
+#[inline]
+fn margin_field(distance: f32) -> f32 {
+    0.5 + 0.5 * distance / (distance.abs() + 0.025)
+}
+
+#[inline]
+fn covered(field: f32) -> f32 {
+    smoothstep(0.48, 0.52, field)
+}
+
+/// The share of the mesh in one texel that the leaf covers: past the mesh,
+/// the nearest point it draws.
+fn share(meshed: [f32; 2], [s, side]: [f32; 2], v: &[f32; 20]) -> f32 {
+    if meshed[1] > 0.0 {
+        return meshed[0] / meshed[1];
+    }
+    let reach = mesh_reach(s, v);
+    let side = side.clamp(-reach, reach);
+    covered(margin_field(margin(s, side, ray_frame(s, side), v)[1]))
 }
 
 #[inline]
@@ -136,8 +159,11 @@ fn eval_base_sample(ux: f32, uy: f32, v: &[f32; 20]) -> BaseLeafSample {
     let inv_n = 1.0 / (nx * nx + ny * ny + 1.0).sqrt();
 
     let [edge_d, distance] = margin(s, side, ray, v);
-    let margin = 0.5 + 0.5 * distance / (distance.abs() + 0.025);
-    let covered = smoothstep(0.48, 0.52, margin);
+    let margin = margin_field(distance);
+    let meshed = match r <= mesh_reach(s, v) {
+        true => [covered(margin), 1.0],
+        false => [0.0; 2],
+    };
     let thin = smoothstep(0.96 - 0.35 * v[6], 1.0, edge_d) * (1.0 - roundness);
     let depth_base = v[2] * (1.0 - 0.24 * thin + 6.0 * relief + 0.23 * warp);
     let transmittance = (-(depth_base + v[2] * 0.06 * cells_raw[0])).exp();
@@ -149,7 +175,7 @@ fn eval_base_sample(ux: f32, uy: f32, v: &[f32; 20]) -> BaseLeafSample {
         transmittance,
         mottle,
         margin,
-        covered,
+        meshed,
         normal: [nx * inv_n, ny * inv_n, inv_n],
     }
 }
@@ -179,7 +205,7 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
             transmittance: 0.0,
             mottle: 0.0,
             margin: 0.0,
-            covered: 0.0,
+            meshed: [0.0; 2],
             normal: [0.0, 0.0, 1.0],
         };
         e * e
@@ -207,7 +233,7 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
         grain_x: f32,
         mottle: f32,
         margin: f32,
-        covered: f32,
+        meshed: [f32; 2],
         mean_n: [f32; 3],
     }
 
@@ -229,7 +255,7 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
                 grain_x: s.cells[0],
                 mottle: s.mottle,
                 margin: s.margin,
-                covered: s.covered,
+                meshed: s.meshed,
                 mean_n: s.normal,
             }
         })
@@ -246,6 +272,8 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
         let fp = 1.0 / (cur_e as f32);
         let resolve = 1.0 - smoothstep(0.35, 1.0, fp * v[4]);
         let cov_mix = smoothstep(0.01, 0.04, fp);
+        let centre_of =
+            |x: usize, y: usize| [(x as f32 + 0.5) * fp, 2.0 * (y as f32 + 0.5) * fp - 1.0];
         let level_bytes = ce * ce * 4;
         let (out_a, rest_a) = dst_a_slice.split_at_mut(level_bytes);
         let (out_b, rest_b) = dst_b_slice.split_at_mut(level_bytes);
@@ -262,7 +290,7 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
                     // Preserve mean transmitted energy even across a thick rib.
                     let depth = -s.transmittance.max(f32::MIN_POSITIVE).ln();
                     let grain = resolve * s.grain_x;
-                    let margin_out = mix(s.margin, s.covered, cov_mix);
+                    let margin_out = mix(s.margin, share(s.meshed, centre_of(x, y), v), cov_mix);
                     let mlen2 = s.mean_n[0] * s.mean_n[0]
                         + s.mean_n[1] * s.mean_n[1]
                         + s.mean_n[2] * s.mean_n[2];
@@ -299,7 +327,7 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
                     grain_x: 0.0,
                     mottle: 0.0,
                     margin: 0.0,
-                    covered: 0.0,
+                    meshed: [0.0; 2],
                     mean_n: [0.0; 3],
                 };
                 next_e * next_e
@@ -345,7 +373,12 @@ pub fn bake_leaf_maps(inputs: &LeafBakeInputs, edge: u32, include_mips: bool) ->
                             grain_x: 0.25 * (s00.grain_x + s10.grain_x + s01.grain_x + s11.grain_x),
                             mottle: 0.25 * (s00.mottle + s10.mottle + s01.mottle + s11.mottle),
                             margin: 0.25 * (s00.margin + s10.margin + s01.margin + s11.margin),
-                            covered: 0.25 * (s00.covered + s10.covered + s01.covered + s11.covered),
+                            meshed: [0, 1].map(|k| {
+                                0.25 * (s00.meshed[k]
+                                    + s10.meshed[k]
+                                    + s01.meshed[k]
+                                    + s11.meshed[k])
+                            }),
                             mean_n: [
                                 0.25 * (s00.mean_n[0]
                                     + s10.mean_n[0]

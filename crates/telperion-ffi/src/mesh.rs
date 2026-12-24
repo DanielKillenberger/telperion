@@ -7,7 +7,7 @@ use crate::{
 };
 use telperion_core::{
     colliders,
-    foliage::{withered, BloomParams, Element, Instances},
+    foliage::{enlarged, withered, BloomParams, Element, Instances},
     material::MaterialParams,
     math::Vec3,
     mesh::TreeMesh,
@@ -965,8 +965,10 @@ fn push_foliage_instances(
         TELPERION_ORGAN_LEAF
     };
 
+    // A share of the crown covers what all of it would.
+    let grown = enlarged(inst.source_prefix, inst.overlap);
     for (i, &leaf) in inst.leaves.iter().enumerate() {
-        let m = inst.reference.unpack(leaf);
+        let mut m = inst.reference.unpack(leaf);
         let is_withered = withered(leaf);
         let scale = inst.reference.scale(leaf) as f32;
         let axis_x = if scale > 0. { m[4] / scale } else { 0. };
@@ -994,6 +996,7 @@ fn push_foliage_instances(
                 1.0,
             ]
         };
+        m[..12].iter_mut().for_each(|c| *c *= grown);
         out.push(TelperionFoliageInstance {
             transform: m,
             limb_id,
