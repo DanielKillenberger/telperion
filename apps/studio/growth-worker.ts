@@ -58,6 +58,10 @@ function handle(worker: WebStudioWorker, msg: GrowthWorkerRequest): void {
         scope.postMessage({ type: "packet", requestId, buffer }, [buffer]);
         return;
       }
+      case "measure": {
+        scope.postMessage({ type: "measured", requestId, metricsJson: worker.measure(msg.familyWire) });
+        return;
+      }
       case "beginGrowth": {
         const horizon = worker.beginGrowth(msg.familyWire);
         scope.postMessage({ type: "begun", requestId, horizon });

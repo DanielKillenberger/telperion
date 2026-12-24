@@ -5,6 +5,10 @@ use serde_json::json;
 use telperion_core::mesh::{self, GrowthSession, WoodPickSnapshot};
 use wasm_bindgen::prelude::*;
 
+// The one measuring module, shared with `tune` and `species_measure`.
+#[path = "../../../telperion-core/examples/species_metrics/mod.rs"]
+mod species_metrics;
+
 use super::{
     growing::{core_error, parsed},
     js_error,
@@ -67,6 +71,14 @@ impl WebStudioWorker {
         let tint = f64::from(autumn) - f64::from(flush);
         let bytes = encode_studio_packet(&built, tint, include_wind_maps).map_err(js_error)?;
         Ok(bytes.into_boxed_slice())
+    }
+
+    /// Builds `family` as a mesh and returns its measures as JSON, with the
+    /// digest of its shape under `geometry`. A held session stays.
+    pub fn measure(&self, family: &str) -> std::result::Result<String, JsError> {
+        let family = parsed(family)?;
+        let measured = species_metrics::specimen(&family).map_err(|why| JsError::new(&why))?;
+        Ok(measured.metrics.to_string())
     }
 
     /// Starts a retained `GrowthSession` for `family`, returning its horizon.
