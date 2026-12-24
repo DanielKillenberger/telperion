@@ -291,7 +291,8 @@ pub fn turns(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> 
     }
     let (sheets, of) = pieces(points, uv, triangles, levels);
     // Over all directions a closed part's outline is half the surface it shows.
-    let turn = openness(&sheets).max(0.5).acos().tan();
+    // A flat one may come out a rounding error more open than one.
+    let turn = openness(&sheets).clamp(0.5, 1.).acos().tan();
 
     let turned = |(i, p): (usize, &Vec3)| {
         let sheet = &sheets[of[i]];
@@ -430,6 +431,26 @@ fn a_coarser_blade_turns_as_far_as_the_finest_faces_do() {
     // One closed round shows twice its outline, and its edges turn by sixty.
     let closed = turned(&[0, 3, 1, 0, 2, 3, 0, 1, 3, 0, 3, 2]);
     assert!((closed[6] - Vec3::new(3_f64.sqrt(), 0., 0.)).length() < 1e-6);
+}
+
+#[test]
+fn a_blade_over_flat_parts_does_not_turn() {
+    // Some of these tilts sum to more than their own surface by a rounding error.
+    let uv = [0., 0., 0.5, -1., 0.5, 1., 1., 0.].repeat(2);
+    for k in 0..100 {
+        let (sin, cos) = (0.03 * f64::from(k)).sin_cos();
+        let across = Vec3::new(cos, 0., sin) * 0.01;
+        let sheet = [
+            Vec3::ZERO,
+            Vec3::Y * 0.05 - across,
+            Vec3::Y * 0.05 + across * 3.,
+            Vec3::Y * 0.1,
+        ];
+        let points = [sheet, sheet].concat();
+        for t in turns(&points, &uv, &[0, 3, 1, 0, 2, 3], &[4, 6, 5, 5, 6, 7]) {
+            assert!(t.length() < 1e-6, "tilt {k}: {t:?}");
+        }
+    }
 }
 
 #[test]

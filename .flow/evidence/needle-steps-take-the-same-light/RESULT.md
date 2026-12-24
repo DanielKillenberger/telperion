@@ -39,7 +39,7 @@ The cherry flower came 0.003 nearer the limit. It passes by 0.001 and was not tu
 
 With both causes mended, the pine's step of 832 triangles, just under its finest of 3,416, was at 0.081. The next step the same rule makes has 2,520 triangles and is at 0.084. Between them the rule makes none. So the step is left out, by two rules that name no plant:
 
-- A step whose blades mostly fall on needles that already have one is not made.
+- A step is not made when more than a tenth of its blades would fall on needles that already have one.
 - A step with more than two thirds of the finest level's triangles is not kept, as is already so between any two steps.
 
 The pine's steps are now 6, 64, 256, 512 and 3,416 triangles. The other eleven shipped trees keep theirs.
