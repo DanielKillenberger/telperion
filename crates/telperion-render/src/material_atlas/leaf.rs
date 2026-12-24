@@ -134,7 +134,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let Some(gpu) = super::super::test_gpu() else {
             return;
         };
-        let cache = Cache::<20>::new(&gpu, shaders::leaf_bake(), wgpu::AddressMode::ClampToEdge);
+        let cache = Cache::<20>::new(&gpu, shaders::leaf_bake, wgpu::AddressMode::ClampToEdge);
         let pair = Pair::new(&gpu, 26);
         let base = [
             7., 0.55, 0.6, 0.25, 90., 0.32, 0.05, 5., 0.12, 0.034, 0.016, 0.12, 0., 0., 0., 0., 0.,
@@ -197,7 +197,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let Some(gpu) = super::super::test_gpu() else {
             return;
         };
-        let cache = Cache::<20>::new(&gpu, shaders::leaf_bake(), wgpu::AddressMode::ClampToEdge);
+        let cache = Cache::<20>::new(&gpu, shaders::leaf_bake, wgpu::AddressMode::ClampToEdge);
         let pair = Pair::new(&gpu, 4);
         assert_eq!(pair.layer_bytes(), 11_184_808);
         for (layer, id) in [

@@ -503,6 +503,18 @@ fn developing(tree: &Tree, p: &BloomParams) -> bool {
     fruit::active(p) || buds || p.pedicel_variation > 0.
 }
 
+impl BloomParams {
+    /// Whether a tree of these parameters flowers, and then whether its
+    /// organs carry their own state: what a renderer can prepare for while
+    /// the tree grows.
+    pub fn flowers(&self) -> Option<bool> {
+        let buds = self.old_wood_flowering > 0. || self.lateral_flowering > 0.;
+        (self.flowering > 0. || buds).then(|| {
+            fruit::active(self) || buds || self.axillary_share > 0. || self.pedicel_variation > 0.
+        })
+    }
+}
+
 /// What resting an inflorescence reads: the organ element's box corners,
 /// its pedicels' tube radius, the farthest any of its points stands from
 /// its seat, and the stored box's position code in y.
@@ -846,7 +858,7 @@ fn inflorescence_opts(
         // Turn local +X toward gravity in the floret plane. Keep the
         // original roll when gravity lies along the stalk.
         let side = stalk.cross(face);
-        let face = if p.bilateral_symmetry > 0.0 && side.y.hypot(face.y) > 1e-12 {
+        let face = if p.bilateral_symmetry > 0.0 && side.y * side.y + face.y * face.y > 1e-24 {
             face.rotate(stalk, p.bilateral_symmetry * face.y.atan2_fixed(-side.y))
         } else {
             face

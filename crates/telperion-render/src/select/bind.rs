@@ -2,7 +2,11 @@
 //! compute pass reads and writes every selection buffer; the foliage pass sees
 //! only the placements, the lists and the start word of the level it is
 //! drawing, read-only, that word at the level's own offset.
-use crate::{buffer::Held, device::Gpu};
+use crate::{
+    buffer::Held,
+    device::Gpu,
+    later::{Later, Module},
+};
 
 /// Column-major, the transform the leaf view's single placement carries. It
 /// is packed through the core's own encoder, so the one leaf on stage is read
@@ -212,8 +216,8 @@ fn storage(
 
 /// Dispatch boundaries make classification, prefixing and scattering visible
 /// to one another without a device-wide spin barrier.
-pub fn pipelines(gpu: &Gpu, bind: &wgpu::BindGroupLayout) -> [wgpu::ComputePipeline; 3] {
-    let shader = crate::shaders::module(gpu, "select", crate::shaders::select());
+pub fn pipelines(gpu: &Gpu, bind: &wgpu::BindGroupLayout) -> [Later<wgpu::ComputePipeline>; 3] {
+    let shader = Module::new(gpu, "select", crate::shaders::select);
     let layout = gpu
         .device
         .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -222,14 +226,20 @@ pub fn pipelines(gpu: &Gpu, bind: &wgpu::BindGroupLayout) -> [wgpu::ComputePipel
             immediate_size: 0,
         });
     ["select", "prefix", "scatter"].map(|entry| {
-        gpu.device
-            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: Some(&layout),
-                module: &shader,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            })
+        let (layout, shader) = (layout.clone(), shader.clone());
+        Later::compute(
+            gpu,
+            entry,
+            Box::new(move |told| {
+                told(&wgpu::ComputePipelineDescriptor {
+                    label: Some(entry),
+                    layout: Some(&layout),
+                    module: &shader,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    cache: None,
+                })
+            }),
+        )
     })
 }

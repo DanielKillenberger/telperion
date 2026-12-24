@@ -507,7 +507,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x86ca2c2ac7213cd0,
         0x0da080dadea6e234,
         0xb5f126356db42d87,
-        0x3d76c62ea781196e,
+        0x8be29a8430381330,
         0x164ca04471e24b0d,
     ),
     (

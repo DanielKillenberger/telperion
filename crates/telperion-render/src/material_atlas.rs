@@ -4,7 +4,10 @@ mod bark;
 mod leaf;
 mod pair;
 
-use crate::device::{Gpu, RenderError, Result};
+use crate::{
+    device::{Gpu, RenderError, Result},
+    later::{Later, Module},
+};
 pub(crate) use leaf::{anatomy, Anatomy};
 use pair::Pair;
 use telperion_core::material::MaterialParams;
@@ -36,41 +39,53 @@ struct Slot<const N: usize> {
 
 struct Cache<const N: usize = 12> {
     slots: Vec<Slot<N>>,
+    /// The layers whose texels are not their inputs' yet, with those inputs.
+    stale: Vec<(u32, [f32; N])>,
     pair: Pair,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: Later<wgpu::ComputePipeline>,
     bark_graph: Option<bark::Graph>,
     sampler: wgpu::Sampler,
 }
 
-impl<const N: usize> Cache<N> {
-    fn new(gpu: &Gpu, shader: String, mode: wgpu::AddressMode) -> Self {
-        Self::with_pair(gpu, shader, mode, Pair::new(gpu, 1), 4, false)
-    }
-
-    fn with_pair(
-        gpu: &Gpu,
-        shader: String,
-        mode: wgpu::AddressMode,
-        pair: Pair,
-        anisotropy_clamp: u16,
-        multipass_bark: bool,
-    ) -> Self {
-        let module = crate::shaders::module(gpu, "material bake", shader);
-        let entry = if multipass_bark {
-            "bake_height"
-        } else {
-            "bake"
-        };
-        let pipeline = gpu
-            .device
-            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+/// One of the bakes' programs, by its entry point.
+fn baking(gpu: &Gpu, module: &Module, entry: &'static str) -> Later<wgpu::ComputePipeline> {
+    let module = module.clone();
+    Later::compute(
+        gpu,
+        entry,
+        Box::new(move |told| {
+            told(&wgpu::ComputePipelineDescriptor {
                 label: Some(entry),
                 layout: None,
                 module: &module,
                 entry_point: Some(entry),
                 compilation_options: Default::default(),
                 cache: None,
-            });
+            })
+        }),
+    )
+}
+
+impl<const N: usize> Cache<N> {
+    fn new(gpu: &Gpu, shader: fn() -> String, mode: wgpu::AddressMode) -> Self {
+        Self::with_pair(gpu, shader, mode, Pair::new(gpu, 1), 4, false)
+    }
+
+    fn with_pair(
+        gpu: &Gpu,
+        shader: fn() -> String,
+        mode: wgpu::AddressMode,
+        pair: Pair,
+        anisotropy_clamp: u16,
+        multipass_bark: bool,
+    ) -> Self {
+        let module = Module::new(gpu, "material bake", shader);
+        let entry = if multipass_bark {
+            "bake_height"
+        } else {
+            "bake"
+        };
+        let pipeline = baking(gpu, &module, entry);
         let bark_graph = multipass_bark.then(|| bark::Graph::new(gpu, &module));
         let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("material atlas"),
@@ -84,22 +99,34 @@ impl<const N: usize> Cache<N> {
             anisotropy_clamp,
             ..Default::default()
         });
-        let cache = Self {
+        Self {
             slots: Vec::new(),
+            stale: Vec::new(),
             pair,
             pipeline,
             bark_graph,
             sampler,
-        };
-        cache.bake_layer(gpu, 0, &[0.; N]);
-        cache
+        }
     }
 
-    fn bake_layer(&self, gpu: &Gpu, layer: u32, inputs: &[f32; N]) {
-        if let Some(graph) = &self.bark_graph {
-            graph.bake(gpu, &self.pipeline, &self.pair, layer, inputs);
-        } else {
-            self.pair.bake(gpu, &self.pipeline, layer, inputs);
+    /// Has `layer` baked before the next frame samples it.
+    fn restate(&mut self, layer: u32, inputs: [f32; N]) {
+        self.stale.retain(|(stale, _)| *stale != layer);
+        self.stale.push((layer, inputs));
+    }
+
+    fn resize(&mut self, gpu: &Gpu, layers: u32) {
+        self.pair.resize(gpu, layers);
+        self.stale.clear();
+    }
+
+    fn bake(&mut self, gpu: &Gpu) {
+        for (layer, inputs) in std::mem::take(&mut self.stale) {
+            if let Some(graph) = &self.bark_graph {
+                graph.bake(gpu, &self.pipeline, &self.pair, layer, &inputs);
+            } else {
+                self.pair.bake(gpu, &self.pipeline, layer, &inputs);
+            }
         }
     }
 
@@ -137,14 +164,13 @@ impl<const N: usize> Cache<N> {
             .next_power_of_two()
             .min(gpu.device.limits().max_texture_array_layers);
         if self.pair.layers() != count {
-            self.pair.resize(gpu, count);
-            for (i, s) in self.slots.iter().enumerate().filter(|(_, s)| s.users > 0) {
-                self.bake_layer(gpu, i as u32, &s.inputs.values);
-            }
+            self.resize(gpu, count);
+            let live = self.slots.iter().enumerate().filter(|(_, s)| s.users > 0);
+            self.stale = live.map(|(i, s)| (i as u32, s.inputs.values)).collect();
             return true;
         }
         if dirty {
-            self.bake_layer(gpu, layer, &inputs.values);
+            self.restate(layer, inputs.values);
         }
         false
     }
@@ -169,14 +195,14 @@ impl MaterialAtlas {
     pub fn new(gpu: &Gpu) -> Self {
         let leaf = Cache::new(
             gpu,
-            crate::shaders::leaf_bake(),
+            crate::shaders::leaf_bake,
             wgpu::AddressMode::ClampToEdge,
         );
         let cutout = Self::cutout_group(gpu, &leaf);
         Self {
             bark: Cache::with_pair(
                 gpu,
-                crate::shaders::bark_bake(),
+                crate::shaders::bark_bake,
                 wgpu::AddressMode::Repeat,
                 Pair::with_edge(gpu, 1, pair::EDGE),
                 8,
@@ -186,6 +212,24 @@ impl MaterialAtlas {
             cutout,
             carvings: crate::carving::Carvings::new(gpu),
         }
+    }
+
+    /// Bakes what went up since the last frame, for the one about to sample
+    /// it. An upload only records it: on a page the programs may still be
+    /// compiling then, and a frame waits for them.
+    pub fn bake(&mut self, gpu: &Gpu) {
+        self.bark.bake(gpu);
+        self.leaf.bake(gpu);
+    }
+
+    /// The programs every tree's bark and leaf are baked by.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn programs(&self) -> impl Iterator<Item = &dyn crate::later::Needed> {
+        let graph = self.bark.bark_graph.iter().flat_map(bark::Graph::programs);
+        [&self.leaf.pipeline, &self.bark.pipeline]
+            .map(|p| p as &dyn crate::later::Needed)
+            .into_iter()
+            .chain(graph)
     }
 
     pub fn assign(
@@ -246,8 +290,8 @@ impl MaterialAtlas {
     pub fn clear(&mut self, gpu: &Gpu) {
         fn reset<const N: usize>(cache: &mut Cache<N>, gpu: &Gpu) {
             cache.slots.clear();
-            cache.pair.resize(gpu, 1);
-            cache.bake_layer(gpu, 0, &[0.; N]);
+            cache.resize(gpu, 1);
+            cache.restate(0, [0.; N]);
         }
         reset(&mut self.bark, gpu);
         reset(&mut self.leaf, gpu);

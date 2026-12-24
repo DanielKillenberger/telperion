@@ -4507,7 +4507,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
-    "site": "if eval ( lo ) . 0 . residual > = 0 . {",
+    "site": "if inside > = 0 . {",
     "classification": "algorithm",
     "reason": "An outward crossing must start inside the parent."
   },
@@ -4537,9 +4537,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
-    "site": "while hi - lo > 0 . 00005 * r {",
+    "site": ". max ( 0 . )",
     "classification": "numeric",
-    "reason": "Stop contact bisection at the positional tolerance."
+    "reason": "Keep the contact search's guess between its two ends when rounding leaves it no room."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
@@ -6835,12 +6835,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
-    "site": "for _ in 0 . . 9 {",
-    "classification": "algorithm",
-    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
     "site": "if parts . len ( ) < FEWEST | | largest > 0 . 4 * sheet {",
     "classification": "algorithm",
     "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
@@ -6856,6 +6850,18 @@
     "site": "while ladder . len ( ) > 2 {",
     "classification": "algorithm",
     "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/gain.rs",
+    "site": ". clamp ( low . 0 + 1 , high . 0 - 1 )",
+    "classification": "algorithm",
+    "reason": "Finds the width at which a shoot's coarser level hides the sky its finest hides, within fixed ends of the search; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/gain.rs",
+    "site": "while high . 0 - low . 0 > 1 {",
+    "classification": "algorithm",
+    "reason": "Finds the width at which a shoot's coarser level hides the sky its finest hides, within fixed ends of the search; every part is still grown and the finest level draws them all, so it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",

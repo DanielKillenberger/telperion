@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-/* fn-243 R4, fn-353: the page's renderer over a WebRenderer whose creation,
-   the wood's programs compiled inside it, the test holds - resolving late,
-   rejected for a named program, or ended by a lost device - so the pending
-   and failure states are proved without a browser. */
+/* fn-243 R4, fn-353: the page's renderer over a WebRenderer whose creation
+   the test holds - resolving late, or refused by name - so the pending and
+   failure states are proved without a browser. */
 
 function deferred() {
   let resolve!: () => void;
@@ -13,7 +12,7 @@ function deferred() {
 }
 
 const fake = vi.hoisted(() => ({
-  compiled: undefined as Promise<void> | undefined,
+  opened: undefined as Promise<void> | undefined,
   created: 0,
   builds: [] as string[],
   contacts: [] as number[][],
@@ -24,7 +23,7 @@ vi.mock("./render/telperion_render.js", () => ({
   WebRenderer: {
     create: async () => {
       fake.created += 1;
-      await fake.compiled;
+      await fake.opened;
       return {
         beginGrowth: (family: string) => {
           fake.builds.push(`grow ${family}`);
@@ -64,35 +63,35 @@ const flush = async () => { await new Promise(resolve => setTimeout(resolve, 0))
 beforeEach(() => {
   vi.stubGlobal("window", { devicePixelRatio: 1 });
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
-  fake.compiled = Promise.resolve();
+  fake.opened = Promise.resolve();
   fake.created = 0;
   fake.builds = [];
   fake.contacts = [];
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
-it("resolves only once the renderer exists with the wood's programs compiled, and has nothing to prepare", async () => {
-  const programs = deferred();
-  fake.compiled = programs.promise;
+it("resolves only once the renderer exists, and has nothing for the page to prepare", async () => {
+  const device = deferred();
+  fake.opened = device.promise;
   let settled = false;
   const created = createRenderer(canvas).then(renderer => { settled = true; return renderer; });
   await flush();
   expect(fake.created).toBe(1);
   expect(settled).toBe(false);
-  programs.resolve();
+  device.resolve();
   const renderer = await created;
   expect(Object.keys(renderer)).not.toContain("programs");
   expect(fake.created).toBe(1);
 });
 
 it.each([
-  "the browser refused the GPU program `rings`: internal: the shader failed to compile",
+  "WebGPU is unavailable: no adapter",
   "the GPU device was lost: Unknown: A valid external Instance reference no longer exists.",
-])("a compile that fails (%s) rejects the renderer by name", async message => {
-  const programs = deferred();
-  fake.compiled = programs.promise;
+])("a creation that fails (%s) rejects the renderer by name", async message => {
+  const device = deferred();
+  fake.opened = device.promise;
   const created = createRenderer(canvas);
-  programs.reject(new Error(message));
+  device.reject(new Error(message));
   await expect(created).rejects.toThrow(message);
 });
 
