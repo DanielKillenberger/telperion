@@ -68,7 +68,34 @@ You can also give any mesh a material of your own. A tree looks a little greyer 
 
 ## Many trees
 
-`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 170 million triangles. A game with many trees draws the far ones coarser. Build with `steps: true`, and `buildThreeSteps` gives the whole tree as plain meshes from coarse to fine, for you to instance:
+`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 170 million triangles. A game with many trees draws the far ones coarser. `telperion/forest` does that for you:
+
+```ts
+import { ThreeForest } from "telperion/forest";
+
+// A few grown trees are the models; each planted tree is one of them somewhere.
+const models = families.map(family => ({ family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.07, wood: 0.025 } }) }));
+const forest = new ThreeForest(models, { shadowLayer: 1 }); // { tsl } for WebGPURenderer
+scene.add(forest);
+sun.shadow.camera.layers.enable(1);
+
+const tree = forest.plant(0, matrix); // forest.move(tree, matrix), forest.fell(tree)
+
+// Once a frame, before it is rendered:
+forest.update(camera, renderer.domElement.height, sun);
+```
+
+`update` draws each tree in view at the coarsest detail that keeps two limits: a group of leaves spans at most `group` pixels (6), and a leaf of its own mesh strays at most `leaf` pixels (1) from its finest. Both go by the distance to the tree, so turning the camera changes no tree; they hold in the middle of the picture, and perspective stretches things towards its corners. A tree close by draws its own leaves, finest right before the camera. Trees of one model share its data, so one more tree costs a matrix. A `matrix` must scale evenly, and the forest itself must stand unmoved in the scene.
+
+- **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. A tree up to `shadowReach` metres (15) outside the view still casts one.
+- **Models.** `finest: 0.07` gives a tree steps down to groups of 7 cm, so few trees ever draw their own leaves. `wood: 0.025` adds wood alone down to 2.5 cm for those that do.
+- **Freeing it.** `dispose()` frees all it made. `ready` settles when the models wear their bark's and leaves' maps.
+
+[`apps/three-forest`](../../apps/three-forest/main.ts) is a page with 4,000 trees and 450 seedlings; `npm run dev` serves it at `/three-forest.html`.
+
+### Your own instancing
+
+To instance the trees yourself, build with `steps: true`, and `buildThreeSteps` gives the whole tree as plain meshes from coarse to fine, for you to instance:
 
 ```ts
 import { InstancedMesh, MathUtils, type Matrix4, type PerspectiveCamera } from "three";
@@ -96,18 +123,20 @@ function update(trees: { matrix: Matrix4; distance: number }[], camera: Perspect
 }
 ```
 
-A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Draw a step where a group spans at most 6 pixels, as above; multiply `error` by the tree's scale if you scale it. A smaller number looks finer and costs more. A tree too close even for the finest step, from about 30 pixels a metre on, is drawn as `buildThreeTree`'s group. `buildThreeTree(output, family, { error: 0.02 })` draws each leaf, shoot and flower at the coarsest of its own levels that strays at most 0.02 m from the finest, so a spruce's shoot is 6 triangles there and not 2,336. `output.foliage.levels` holds those levels.
+A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Deep in the crown, where the leaves around it hide it, a group may be up to twice as wide; on a bare tree none is. Draw a step where `error` spans at most 6 pixels, as above; multiply `error` by the tree's scale if you scale it. A smaller number looks finer and costs more. A tree too close even for the finest step, from about 30 pixels a metre on, is drawn as `buildThreeTree`'s group. `buildThreeTree(output, family, { error: 0.02 })` draws each leaf, shoot and flower at the coarsest of its own levels that strays at most 0.02 m from the finest, so a spruce's shoot is 6 triangles there and not 2,336. `output.foliage.levels` holds those levels.
 
 At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3.5 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
 
-`steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. A crown with flowers also has `aAlong`, one number a vertex: how far along the petal it stands, 0 on leaves. A lobed or toothed leaf has a `uv` for its outline. There is no `aBark`. `output.steps` holds the plain arrays. `dispose()` frees them all.
+`steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. A crown with flowers also has `aAlong`, one number a vertex: how far along the petal it stands, 0 on leaves. A lobed or toothed leaf has a `uv` for its outline. There is no `aBark`. The fourth number of `normal`, also there as `aWithin`, is the share of the sun that comes through the group a leaf stands for; the material darkens the leaf by it as you look toward the sun. `output.steps` holds the plain arrays. `dispose()` frees them all.
 
 Limits:
 
-- A step does not move in wind, and its fruit is drawn in the petals' colour.
-- A step should be within 10 % of the brightness of the tree it stands for, and some are not yet: the spruce reads up to 14 % brighter with the sun, the oak up to 20 % and the birch up to 12 % against it.
+- Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
+- A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
+- A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
+- A step should be within 10 % of the brightness of the tree it stands for, and some are not yet: the spruce reads up to 14 % darker and the pine up to 16 % darker against the sun, the oak from 280 m on up to 12 % brighter.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
-- A conifer drawn with `error` has flat blades for needles, and Three.js lights them as flat. Up close they look coarser than the real needles, and up to a quarter too bright or too dark. The Studio shades them round; that comes to this package before 1.0. Leave `error` out where the camera stands close.
+- A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.
 
 ## The leaf's outline
 
@@ -163,7 +192,7 @@ The tree is lit inside Three.js's own shaders, whose inner names change between 
 
 ## Packaging
 
-This directory is the adapter's one source. The `telperion` package builds `three.ts` into `dist/three.js`, with the light in the crown beside it in `dist/three-light.js` and the bark in `dist/three-bark.js`, the marks of some barks in `dist/three-marks.js` and the stalks of flowers in `dist/three-stalk.js`, and exports it as `telperion/three`, with its declarations in `dist/three/`; `three` and `telperion` stay imports there, so no file carries Three.js or any of the core (each under its own ceiling in `scripts/artifact-budgets.json`). `three` 0.187 or 0.188 is an optional peer dependency of `telperion`: only a consumer who imports `telperion/three` installs it. Inside this repository the same files are the private workspace package `@telperion/three`, which nothing publishes: the `@telperion` npm scope belongs to someone else, and the owner chose the subpath over a package of its own (13 Dec 2026).
+This directory is the adapter's one source. The `telperion` package builds `three.ts` into `dist/three.js`, with the light in the crown beside it in `dist/three-light.js` and the bark in `dist/three-bark.js`, the marks of some barks in `dist/three-marks.js` and the stalks of flowers in `dist/three-stalk.js`, and exports it as `telperion/three`. `forest.ts` becomes `dist/forest.js`, exported as `telperion/forest`. Both have their declarations in `dist/three/`; `three` and `telperion` stay imports there, so no file carries Three.js or any of the core (each under its own ceiling in `scripts/artifact-budgets.json`). `three` 0.187 or 0.188 is an optional peer dependency of `telperion`: only a consumer who imports `telperion/three` or `telperion/forest` installs it. Inside this repository the same files are the private workspace package `@telperion/three`, which nothing publishes: the `@telperion` npm scope belongs to someone else, and the owner chose the subpath over a package of its own (13 Dec 2026).
 
 ## Colour
 

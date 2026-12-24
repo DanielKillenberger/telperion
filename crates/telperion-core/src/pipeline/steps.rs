@@ -12,10 +12,12 @@ use crate::{
     surface::{BarkAges, Curve},
     Error, Result,
 };
+use std::f64::consts::SQRT_2;
 
 mod boxes;
 mod cover;
 mod crown;
+mod parts;
 mod solid;
 mod spread;
 mod wood;
@@ -28,12 +30,18 @@ use wood::Wood;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StepsRequest {
     pub finest: f64,
+    /// Where it is said, steps of the wood alone follow down to groups of
+    /// this size, for a tree so near that its leaves are drawn one by one.
+    pub wood: Option<f64>,
 }
 
 impl Default for StepsRequest {
     /// Groups of 0.2 m, six pixels wide some 50 m away in a usual view.
     fn default() -> Self {
-        Self { finest: 0.2 }
+        Self {
+            finest: 0.2,
+            wood: None,
+        }
     }
 }
 
@@ -51,7 +59,8 @@ pub struct Step {
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct StepFoliage {
     pub positions: Vec<f32>,
-    /// Four snorm8 a vertex, the last unused.
+    /// Four snorm8 a vertex. The last is the share of the sun that comes
+    /// through the group its piece stands for, met from behind.
     pub normals: Vec<i8>,
     pub indices: Vec<u32>,
     /// Two floats a vertex, its place on the leaf or the flower
@@ -68,7 +77,7 @@ pub struct StepFoliage {
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct StepWood {
     pub positions: Vec<f32>,
-    /// Four snorm8 a vertex, the last unused.
+    /// Four snorm8 a vertex, the last always 1.
     pub normals: Vec<i8>,
     pub indices: Vec<u32>,
     /// Two unorm8 a vertex, its shares of mature bark and of young shoot,
@@ -81,13 +90,17 @@ fn push(out: &mut Vec<f32>, p: Vec3) {
     out.extend([p.x as f32, p.y as f32, p.z as f32]);
 }
 
-fn push_normal(out: &mut Vec<i8>, n: Vec3) {
+fn push_normal(out: &mut Vec<i8>, n: Vec3, lit: f64) {
     let code = |v: f64| (v * 127.0).round() as i8;
-    out.extend([code(n.x), code(n.y), code(n.z), 0]);
+    out.extend([code(n.x), code(n.y), code(n.z), code(lit)]);
 }
 
-/// Sizes are this many metres halved or doubled.
-const SIZE: f64 = 0.1;
+/// Sizes are this many metres, and each half as wide as the second before it:
+/// halving each would draw a third more on average.
+fn size(rung: i32) -> f64 {
+    let odd = [1.0, SQRT_2][rung.rem_euclid(2) as usize];
+    0.1 * odd * 2.0f64.powi(rung.div_euclid(2))
+}
 /// The coarsest group is at most this share of the tree across, so the
 /// smallest tree in view still has a shape.
 const COARSEST: f64 = 1.0 / 8.0;
@@ -114,25 +127,37 @@ pub(super) fn build(
     ages: BarkAges,
     request: StepsRequest,
 ) -> Result<Vec<Step>> {
-    if !request.finest.is_finite() || request.finest < 0.0 {
+    let finest = [request.finest, request.wood.unwrap_or(0.0)];
+    if finest.iter().any(|f| !f.is_finite() || *f < 0.0) {
         return Err(Error::InvalidInput("steps finest size"));
     }
     let flowers = organ.map(|o| (&o.element, &o.instances));
     let crowns = crowns(leaves, flowers);
     let tree = Tree::new(curve, crowns, ages)?;
-    let mut size = SIZE;
-    while size * 2.0 <= tree.across * COARSEST {
-        size *= 2.0;
+    let mut rung = 0;
+    while size(rung + 1) <= tree.across * COARSEST {
+        rung += 1;
     }
     let mut steps = Vec::new();
-    loop {
-        let (step, fine) = tree.step(size);
+    let mut fine = false;
+    while !fine && (steps.is_empty() || size(rung) >= request.finest) {
+        let step;
+        (step, fine) = tree.step(size(rung));
         steps.push(step);
-        size /= 2.0;
-        if fine || size < request.finest {
-            return Ok(steps);
-        }
+        rung -= 1;
     }
+    fine = request.wood.is_none();
+    while !fine && size(rung) >= finest[1] {
+        let (wood, _, twigs) = tree.wood(size(rung));
+        fine = wood.kept() * 2 >= curve.runs.len();
+        steps.push(Step {
+            error: size(rung),
+            foliage: StepFoliage::default(),
+            wood: wood.mesh(twigs, ages),
+        });
+        rung -= 1;
+    }
+    Ok(steps)
 }
 
 /// The grown tree and what it covers, which every step is held to.
@@ -176,15 +201,24 @@ impl<'a> Tree<'a> {
         })
     }
 
-    /// The tree in groups of `size`, and whether a finer step would only draw
-    /// it one by one.
-    fn step(&self, size: f64) -> (Step, bool) {
+    /// Its wood in groups of `size`, what that covers and how much wider than
+    /// their own its twigs are to be.
+    fn wood(&self, size: f64) -> (Wood<'_>, Cover, f64) {
         let wood = Wood::new(self.curve, size * THIN, size * STRAY, size);
         let mut cover = self.empty.clone();
         wood.cover_tubes(&mut cover);
         let twigs = solved(self.bare, &cover, &|wide, c| wood.cover_sticks(wide, c));
         wood.cover_sticks(twigs, &mut cover);
+        (wood, cover, twigs)
+    }
 
+    /// The tree in groups of `size`, and whether a finer step would only draw
+    /// it one by one.
+    fn step(&self, size: f64) -> (Step, bool) {
+        // Twigs are gathered wider the more of the tree its leaves make up,
+        // which hide them: up to twice as wide, and no wider on a bare one.
+        let leafy = 1.0 - self.bare / self.whole.max(self.bare).max(1.0);
+        let (wood, cover, twigs) = self.wood(size * (1.0 + leafy));
         let crowns: [Option<(&Crown, Pieces)>; 2] = self
             .crowns
             .each_ref()
