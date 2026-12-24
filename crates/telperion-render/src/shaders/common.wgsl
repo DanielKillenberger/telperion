@@ -235,7 +235,7 @@ fn screen_occlusion(clip_xy: vec2<f32>, world_pos: vec3<f32>) -> vec2<f32> {
 
 /// `screen_occlusion` as a leaf takes it: less, the smaller the leaf is on the
 /// screen (`leaf_filter`). Its search takes the leaves a few texels away for
-/// walls, and the few broad blades of a far step for more of them than the
+/// walls, and the few broad ones of a far step for more of them than the
 /// many small ones they stand for.
 fn leaf_occlusion(clip_xy: vec2<f32>, world_pos: vec3<f32>, subpixel: f32) -> vec2<f32> {
     return mix(screen_occlusion(clip_xy, world_pos), vec2<f32>(1.0), subpixel);

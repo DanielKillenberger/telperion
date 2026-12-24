@@ -48,8 +48,8 @@ struct Varying {
     // in two pipelines, and the lit pass tests against the prepass's depth.
     // INSPECT @location(4) inspection: vec3f,
     @builtin(position) @invariant clip: vec4<f32>,
-    // Read inside the leaf: at the centre of a pixel a thin blade only touches,
-    // it would point past the blade's edge.
+    // Read inside the leaf: at the centre of a pixel a thin leaf only touches,
+    // it would point past its edge.
     @location(0) @interpolate(perspective, centroid) normal: vec3<f32>,
     // Undisplaced unscaled element-mesh position (metres) for exact physical
     // curl Jacobian slopes across every element size and instance scale.
