@@ -413,9 +413,11 @@ def aged(value, quote):
 
 
 def planted(value, quote):
-    """Whether the quote names this year as the one of the planting, not of a later measurement."""
-    n = rf"(?<!\d){int(value):04}(?!\d)"
-    return bool(re.search(rf"\b{PLANTED}[^\d,.;]{{0,40}}{n}|{n} {PLANTED}", quote.lower()))
+    """Whether the quote names this year as the one of the planting: nothing but a day, a
+    month or a small word stands between, and the year is no decade, range or guess."""
+    n = rf"(?<![\d/\u2013-]){int(value):04}(?![\ds/?]|\s*(?:[-\u2013?]|or\b|to\b|bis\b))"
+    small = rf"(?:[\s:]|\b(?:in|on|the|year|date|im|jahr|en|\d\d?|{MONTH})\b[,.]?)*"
+    return bool(re.search(rf"\b{PLANTED}{small}{n}|{n} {PLANTED}", quote.lower()))
 
 
 def year(taken):

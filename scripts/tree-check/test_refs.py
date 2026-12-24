@@ -71,9 +71,16 @@ class Sizes(unittest.TestCase):
             self.assertTrue(refs.aged(value, quote), quote)
         for value, quote in ((3, "3.5 years old"), (5, "3.5 years old"), (14, "aged 14 months")):
             self.assertFalse(refs.aged(value, quote), quote)
-        for value, quote in ((1932, "planted in 1932, measured in 2010"), (1932, "1932 gepflanzt")):
+        for value, quote in ((1932, "planted in 1932, measured in 2010"), (1932, "1932 gepflanzt"), (1932, "Planted on 4 May 1932")):
             self.assertTrue(refs.planted(value, quote), quote)
-        for value, quote in ((2010, "planted in 1932, measured in 2010"), (14, "This plant is 14 m tall")):
+        for value, quote in (
+            (2010, "planted in 1932, measured in 2010"),
+            (2010, "Planting year unknown - measured in 2010"),
+            (1990, "Planted in the late 1990s"),
+            (1990, "Planted in 1990s"),
+            (1930, "Planted in 1930-1932"),
+            (14, "This plant is 14 m tall"),
+        ):
             self.assertFalse(refs.planted(value, quote), quote)
 
     def test_a_day_is_one_day(self):
