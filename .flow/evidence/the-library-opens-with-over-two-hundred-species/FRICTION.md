@@ -45,3 +45,8 @@
 - `dbh_m` leaves out the flare the renderer draws, so eight pilot sheets carried trunk numbers that were too small, up to 10 cm on a teak of
   47. I found it only when a longer flare made the picture and the caption disagree. About 12 minutes: a private measure of the drawn surface,
   new captions, ages matched again for teak, rubber and ghost gum. Would have removed it: `species_measure` cutting the wood surface it already has.
+
+## 2026-12-24, a retired row stops every earlier family file
+
+Measuring the first tree on PR #356's branch failed for all species with "fail/unassessed": the reason (`/canopy/divergence is retired`) is only in the
+output file, not on the error line. About 3 minutes. `species_measure` printing the reason of a failed case would have removed it.

@@ -23,7 +23,7 @@ Written from the first three pilot species. Extended with each one that follows.
 
 - The person of 1.75 m stands in the whole-tree and trunk rows, at the trunk's own distance, with the height written beside
   it: `headless --figure-at <metres>`.
-- Under each picture of ours: age, height, trunk thickness at 1.3 m, taken round the drawn surface (`drawn-trunk-measure.py`), not `dbh_m`,
+- Under each picture of ours: age, height, trunk thickness at 1.3 m, taken round the drawn surface (`measure.patch`), not `dbh_m`,
   which leaves out the flare. Under each photograph: size or age and how it is
   known, or "size unknown".
 - Photographs keep their shape; never stretch one into a square.

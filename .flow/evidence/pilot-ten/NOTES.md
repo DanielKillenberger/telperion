@@ -18,7 +18,7 @@ One `/traits/wood` row was moved: teak's `moeGpa`, with its source below.
 **Trunk thickness, corrected on 24 December.** `species_measure` gives the grown wood and leaves out the widening of the foot that the
 renderer draws on top (`flareRadius`, root plate). With a flare that reaches high, the drawn trunk at 1.3 m is thicker than the number:
 teak 57 cm where the sheet said 47. Every thickness in the sheets, in the pair lists and in the tables below that say "drawn" is now the girth
-of the drawn surface at 1.3 m, divided by pi, as with a tape round a tree. `drawn-trunk-measure.py` holds the code. Cited thicknesses
+of the drawn surface at 1.3 m, divided by pi, as with a tape round a tree. `measure.patch` holds the code. Cited thicknesses
 are measured on whole trunks, so the drawn number is the one to compare.
 
 What sets the taper of a trunk below its first limb: `/surface/flareRadius` with `/surface/flareFalloff`, a widening of the

@@ -1,0 +1,158 @@
+diff --git a/crates/telperion-core/examples/species_measure.rs b/crates/telperion-core/examples/species_measure.rs
+index 9cd889a8a..d2cc6801b 100644
+--- a/crates/telperion-core/examples/species_measure.rs
++++ b/crates/telperion-core/examples/species_measure.rs
+@@ -69,6 +69,13 @@ fn specimen(preset: &str, seed: u32, family: &Value) -> Result<Value, String> {
+     // One on a full-grown leaf: how far this day's young leaves have unfolded
+     // of their length, so a small leaf in May is told from a small leaf.
+     let expansion = 1. - f64::from(f.leaf_phase(f.age)[1]);
++    let flat = wood.flattened();
++    metrics["drawn_m"] = json!(sections(&flat.positions, &flat.indices, 1.3));
++    metrics["profile_m"] = json!([0.1, 0.3, 0.6, 1.0, 1.3, 2.0, 3.0, 4.0, 5.0, 6.0]
++        .iter()
++        .map(|h| sections(&flat.positions, &flat.indices, *h).first().copied().unwrap_or(0.))
++        .collect::<Vec<_>>());
++    metrics["fork"] = fork(&report.tree);
+     metrics["leaf_expansion"] = json!({"status": "measured", "value": expansion});
+     Ok(
+         json!({"metrics":metrics,"timing_ms":{"growth":growth_ms,"surface":surface_ms,"foliage":foliage_ms,"measurement":start.elapsed().as_secs_f64()*1000.,"total":total.elapsed().as_secs_f64()*1000.},"counts":{"wood_vertices":wood.vertices(),"wood_triangles":wood.triangles(),"wood_dropped":wood.dropped,"prototype_vertices":element.positions.len(),"prototype_triangles":element.indices.len()/3,},"output_bytes":{"wood_positions":wood.vertices()*12,"wood_indices":wood.triangles()*6,"retained_matrices":kept.len()*std::mem::size_of::<foliage::Leaf>()}}),
+@@ -212,3 +219,139 @@ fn main() {
+         }
+     }
+ }
++
++/// Tape diameters (hull girth over pi) of every piece of wood cut at height `y`, thickest first.
++fn sections(p: &[f32], ix: &[u32], y: f64) -> Vec<f64> {
++    let v = |i: u32| {
++        let k = i as usize * 3;
++        [f64::from(p[k]), f64::from(p[k + 1]) - y, f64::from(p[k + 2])]
++    };
++    let mut ids = std::collections::HashMap::<(u32, u32), usize>::new();
++    let mut pts: Vec<[f64; 2]> = vec![];
++    let mut up: Vec<usize> = vec![];
++    fn find(up: &mut [usize], mut a: usize) -> usize {
++        while up[a] != a {
++            up[a] = up[up[a]];
++            a = up[a];
++        }
++        a
++    }
++    for t in ix.chunks_exact(3) {
++        let mut hit = vec![];
++        for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
++            let (pa, pb) = (v(a), v(b));
++            if (pa[1] < 0.) != (pb[1] < 0.) {
++                let n = pts.len();
++                let id = *ids.entry((a.min(b), a.max(b))).or_insert(n);
++                if id == n {
++                    let q = pa[1] / (pa[1] - pb[1]);
++                    pts.push([pa[0] + q * (pb[0] - pa[0]), pa[2] + q * (pb[2] - pa[2])]);
++                    up.push(n);
++                }
++                hit.push(id);
++            }
++        }
++        if hit.len() == 2 {
++            let (a, b) = (find(&mut up, hit[0]), find(&mut up, hit[1]));
++            up[a] = b;
++        }
++    }
++    let mut groups = std::collections::HashMap::<usize, Vec<[f64; 2]>>::new();
++    for i in 0..pts.len() {
++        let r = find(&mut up, i);
++        groups.entry(r).or_default().push(pts[i]);
++    }
++    let mut out: Vec<f64> = groups.into_values().map(|g| girth(g) / std::f64::consts::PI).collect();
++    out.sort_by(|a, b| b.total_cmp(a));
++    out.truncate(40);
++    out
++}
++
++fn girth(mut g: Vec<[f64; 2]>) -> f64 {
++    g.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
++    let half = |it: &mut dyn Iterator<Item = [f64; 2]>| {
++        let mut h: Vec<[f64; 2]> = vec![];
++        for q in it {
++            while h.len() > 1 {
++                let (a, b) = (h[h.len() - 2], h[h.len() - 1]);
++                if (b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) > 0. {
++                    break;
++                }
++                h.pop();
++            }
++            h.push(q);
++        }
++        h.windows(2).map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1])).sum::<f64>()
++    };
++    half(&mut g.iter().copied()) + half(&mut g.iter().rev().copied())
++}
++
++/// The first real fork: going up the thickest wood from the ground, the first
++/// place where another stem is at least two thirds as thick a twentieth of the
++/// tree's height further along. Then, a tenth of the height above it, how many
++/// stems risen from it are at least two thirds as thick as the thickest, and
++/// how far from upright each stands from the fork to that height. `stems` is
++/// the same count over the whole tree at 30, 40, 50 and 60 % of its height.
++fn fork(tree: &telperion_core::tree::Tree) -> Value {
++    let n = &tree.nodes;
++    let ground = n[0].position.y;
++    let h = n.iter().map(|n| n.position.y).fold(0., f64::max) - ground;
++    let mut kids = vec![vec![]; n.len()];
++    for i in 1..n.len() {
++        kids[n[i].parent.unwrap() as usize].push(i);
++    }
++    let thickest = |i: usize| {
++        kids[i].iter().copied().max_by(|a: &usize, b: &usize| n[*a].radius.total_cmp(&n[*b].radius))
++    };
++    // Radius a set way along the thickest wood from edge `i` on; none if it ends before.
++    let along = |mut i: usize, way: f64| {
++        let mut left = way;
++        loop {
++            left -= (n[i].position - n[n[i].parent.unwrap() as usize].position).length();
++            if left <= 0. {
++                return n[i].radius;
++            }
++            match thickest(i) {
++                Some(k) => i = k,
++                None => return 0.,
++            }
++        }
++    };
++    // Every edge crossing height `y` upward among what `from` bears: radius and place.
++    let crossing = |from: usize, y: f64| {
++        let mut out = vec![];
++        let mut open = kids[from].clone();
++        while let Some(i) = open.pop() {
++            let (a, b) = (n[n[i].parent.unwrap() as usize].position, n[i].position);
++            if a.y <= y && b.y > y {
++                out.push((n[i].radius, a + (b - a) * ((y - a.y) / (b.y - a.y))));
++            } else {
++                open.extend(&kids[i]);
++            }
++        }
++        out.sort_by(|a, b| b.0.total_cmp(&a.0));
++        let top = out.first().map_or(0., |a| a.0);
++        out.retain(|a| a.0 >= top * 2. / 3.);
++        out
++    };
++    let stems: Vec<_> = [0.3, 0.4, 0.5, 0.6].iter().map(|k| crossing(0, ground + k * h).len()).collect();
++    let mut at = 0;
++    while let Some(next) = thickest(at) {
++        let mut r: Vec<f64> = kids[at].iter().map(|i| along(*i, 0.05 * h)).collect();
++        r.sort_by(|a, b| b.total_cmp(a));
++        if at > 0 && r.len() > 1 && r[1] >= r[0] * 2. / 3. && r[1] > 0. {
++            let p = n[at].position;
++            let up = crossing(at, p.y + 0.1 * h);
++            if up.len() > 1 {
++                let lean: Vec<f64> = up.iter().map(|(_, q)| {
++                    let d = *q - p;
++                    d.x.hypot(d.z).atan2(d.y).to_degrees().round()
++                }).collect();
++                return json!({"at": (p.y - ground) / h, "count": up.len(), "lean": lean,
++                    "thick": up.iter().map(|(r, _)| (r / up[0].0 * 100.).round()).collect::<Vec<_>>(), "stems": stems});
++            }
++        }
++        at = next;
++    }
++    json!({"at": null, "count": 1, "lean": [], "thick": [], "stems": stems})
++}
