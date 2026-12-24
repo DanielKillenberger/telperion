@@ -34,7 +34,7 @@ mkdir -p target/gate && systemd-run --user --collect --same-dir -E PATH="$PATH" 
 
 It prints the unit's name, `run-….service`; `systemctl --user stop <unit>` ends that run and no other.
 
-The result is the end of `target/gate/device.log`. While its last line is not `gate: exit N`, the run goes on or was killed, and `systemctl --user is-active <unit>` tells which. `gate: exit 0` is green, `2` means nothing failed and the other half has no receipt yet, `1` is a failure, named in the line `gate: failed: …`. Each part that passed left a line `passed and kept`. The same command again runs only the parts that are not kept; `--full` measures them all again.
+The result is the end of `target/gate/device.log`. While its last line is not `gate: exit N`, the run goes on or was killed, and `systemctl --user is-active <unit>` tells which. `gate: exit 0` is green, `2` means nothing failed and the other half has no receipt yet, `1` is a failure, named in the line `gate: failed: …` or, when the run could not start, in the lines above the last. Each part that passed left a line `passed and kept`. The same command again runs only the parts that are not kept; `--full` measures them all again.
 
 Leave the checkout's commit and files alone while it runs: it tests what is in the folder, under the key of the commit it started on.
 
