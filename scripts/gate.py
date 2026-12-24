@@ -274,6 +274,7 @@ CI_NOT_RUN = (
         "bindings (binding, Three.js, Studio export)",
         "npm run test:bindings && npm run test:three && npm run site:build && npm run studio:export:verify",
     ),
+    ("three-newest (the Three.js tree on npm's newest three)", "npm run test:three -- --newest"),
     (
         "package tarball check",
         'tarball=$(npm pack --json | jq -r \'.[0].filename\') && '

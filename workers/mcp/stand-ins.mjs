@@ -5,7 +5,8 @@ import { createServer } from "node:http";
 
 const port = Number(process.argv[2] ?? 8790);
 const issues = [], comments = {}, asked = [];
-const verdict = { findings: [{ letter: "T", severity: "major", text: "stand-in: a straight pole, should lean" }], verdict: "REFUSE" };
+const compared = Object.fromEntries(["trunk", "forking", "crown", "bark", "leaves", "flowers_and_fruit"].map(question => [question, { photograph: "none", ours: "stand-in" }]));
+const verdict = { compared, findings: [{ letter: "T", severity: "major", text: "stand-in: a straight pole, should lean" }], verdict: "REFUSE" };
 
 createServer(async (request, response) => {
   let text = "";

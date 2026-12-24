@@ -6912,10 +6912,22 @@
     "reason": "A joint's place along its bearer, never before the bearer's foot."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/line.rs",
     "site": ". max ( 1e - 4 )",
     "classification": "numeric",
     "reason": "The same guard as the shader's for the arch of an upright fruit stalk."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/line.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The shader's: a stalk is at full width from a tenth of the longest on."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/line.rs",
+    "site": "if long < = 0 . {",
+    "classification": "algorithm",
+    "reason": "A flower without a stalk has no line to lay."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
