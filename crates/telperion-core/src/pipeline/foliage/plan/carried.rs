@@ -15,13 +15,15 @@ use crate::{
     Error, Result,
 };
 
-/// Target leaf-plan `(unit_area_m2, spray_reach_m)` matching composite spray
-/// geometry, a compound leaf's `leaflets` its blade drawn that many times
-/// along `rachis` metres past its petiole (`foliage::compound`); a card
-/// carries no petiole and so no rachis. A spray's copy scales the stalk with
-/// the blade, and the stalk's own area can draw the leaf as the other kind
-/// of spray than its blades alone plan, so a compound leaf's reach holds both.
-fn plan_spray_metrics(element: ElementParams, leaflets: usize, rachis: f64) -> (f64, f64) {
+/// Target leaf-plan `(unit_area_m2, spray_reach_m, leaves)` matching composite
+/// spray geometry: a shoot's leaf area, how far it reaches and the places it
+/// takes, one a leaf on a broad shoot and one in all on a shoot of needles.
+/// A compound leaf's `leaflets` are its blade drawn that many times along
+/// `rachis` metres past its petiole (`foliage::compound`); a card carries no
+/// petiole and so no rachis. A spray's copy scales the stalk with the blade,
+/// and the stalk's own area can draw the leaf as the other kind of spray than
+/// its blades alone plan, so a compound leaf's reach holds both.
+fn plan_spray_metrics(element: ElementParams, leaflets: usize, rachis: f64) -> (f64, f64, u32) {
     let target_area = SHOOTLET_TARGET_AREA;
     let base_est = (element.length * element.width * 0.65).max(1e-5) * leaflets as f64;
     let ratio = target_area / base_est;
@@ -37,12 +39,14 @@ fn plan_spray_metrics(element: ElementParams, leaflets: usize, rachis: f64) -> (
         false => own,
     };
     if element.uses_frond(ratio) {
-        ((0.10 * target_area).max(0.0007), either(frond, grouped(5.)))
+        let area = (0.10 * target_area).max(0.0007);
+        (area, either(frond, grouped(5.)), 1)
     } else {
         let k = ratio.round().clamp(1.0, 5.0);
         (
             (k * base_est * 0.75).clamp(0.002, 0.005),
             either(grouped(k), frond),
+            k as u32,
         )
     }
 }
@@ -114,7 +118,7 @@ pub fn plan_carried(
     let system = clumping::systems(tree, limb_order.unwrap_or(p.clump_system_order));
     let sc = carried.scale;
     let count = hand(&p, carried.traits.rosette_leaf_cap).unwrap_or(1);
-    let (unit_area, spray_reach) = plan_spray_metrics(element, count, p.rachis_length);
+    let (unit_area, spray_reach, leaves) = plan_spray_metrics(element, count, p.rachis_length);
     let spray_reach = if count > 1 && super::super::pinna::active(&p, &element) {
         // Extra reach grows with the sag and the length of the pinnules.
         // Include the spray copy's scale and the blade's bend and cup.
@@ -137,7 +141,8 @@ pub fn plan_carried(
         }
         // The count is the natural tree's at every scale (S1); `blade`
         // carries the enlargement.
-        let b_count = (b.eff_leaf / unit_area).ceil().max(1.0) as u32;
+        let shoots = (b.eff_leaf / unit_area).ceil().max(1.0) as u32;
+        let b_count = shoots.saturating_mul(leaves);
         if b_count as usize > p.max_instances {
             return Err(Error::ResourceLimit("foliage instance budget"));
         }
@@ -269,6 +274,6 @@ fn tiny_flat_broad_leaves_keep_five_seats_without_needle_tiling() {
     );
     assert_eq!(
         plan_spray_metrics(blade, 1, 0.),
-        (0.002, 0.032 * 5. + blade.length * 1.15)
+        (0.002, 0.032 * 5. + blade.length * 1.15, 5)
     );
 }

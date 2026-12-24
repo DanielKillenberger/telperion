@@ -38,3 +38,12 @@ run where the base is known to pass.
 overlap. On a loaded desktop the first was done before the second began. The gate
 stopped after 20 minutes. Mended here: the test now holds the first report open
 until the other has its answer. It still fails when the lock is taken out.
+
+## 24 Dec 2026, 08:20: CI found two faults no narrow run had looked at
+
+The first push failed `render` and `bindings`. A leaf placed on its own was
+taken for a shoot in two more places: the light field counted shoots, not
+leaves, and the forest no longer built its coarsest shape for the birch. The
+drawing half of the gate would have found the second, and had waited 40 minutes
+for the card without starting; the bindings are in no local gate. What would
+have removed it: `npm run test:bindings` (35 seconds) in the gate's first half.
