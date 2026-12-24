@@ -1,0 +1,6 @@
+# Friction
+
+- **24 Dec 2026, no SSH key.** A fetch over SSH failed: the key agent refused to sign. The remote head, read over HTTPS, was the local branch's, so only one step was lost. A push will meet it too. Local setup.
+- **24 Dec 2026, the builder's tools live in `/tmp`.** `fk.py` on `species/pilot-ten` reads its rows, base families and binary from `/tmp/sp2` and `/tmp/sp3`, so its table cannot be repeated from the repository. Finding and copying them took several steps. Fix: commit the row files and base families beside `fk.py`.
+- **24 Dec 2026, no `telperion-heavy` on the MacBook.** AGENTS.md runs every heavy job and every review through it. The trial ran without it, at most 5 trees at once with 2 threads each. Fix: say in `docs/heavy-queue.md` what holds on the MacBook.
+- **24 Dec 2026, command guard.** It refused to discard my own trial edits, and later refused a report because its text named that command. The trial went onto its own local branch instead. Two calls. Local setup.
