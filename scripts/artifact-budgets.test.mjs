@@ -1,8 +1,8 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { budgets, check, declaredGrowth, findBase, githubReader } from './artifact-budgets.mjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { budgets, check, declaredGrowth, findBase, githubReader, pullRequest } from './artifact-budgets.mjs';
 
 /* The two size limits (docs/principles.md), on recorded sizes: the owner's
  * ceilings, and the per-PR growth share over the base, read through an
@@ -103,33 +103,64 @@ describe('the base', () => {
 });
 
 describe('the base read from GitHub', () => {
-  const bin = mkdtempSync(join(tmpdir(), 'telperion-gh-'));
+  /** @type {string} */
+  let bin;
+  beforeEach(() => { bin = mkdtempSync(join(tmpdir(), 'telperion-gh-')); });
   afterEach(() => { vi.unstubAllEnvs(); rmSync(bin, { recursive: true, force: true }); });
+  const sha = (/** @type {number | string} */ id) => String(id).repeat(40);
 
-  it('counts cancelled runs, and tells no package from an expired one', async () => {
-    const sha = (/** @type {number} */ id) => String(id).repeat(40);
-    const runs = [3, 2].map(id => ({ id, head_sha: sha(id), html_url: `run/${id}`, conclusion: 'cancelled' }));
-    mkdirSync(join(bin, 'package/dist'), { recursive: true });
-    writeFileSync(join(bin, 'package', MAIN), 'x'.repeat(7));
-    // GitHub's answers to `gh api <url> --jq <filter>`; no run is green.
+  /** A stand-in `gh`: master is commits 1, 2, 3, each with a cancelled run of
+   * its number, and `packages` holds what the runs kept. Branch `b` forked at
+   * 1, and `c` is the merge of `b` onto 3. */
+  function github(/** @type {Record<number, number | 'expired'>} */ packages) {
+    const runs = [3, 2, 1].map(id => ({ id, head_sha: sha(id), html_url: `run/${id}`, conclusion: 'cancelled' }));
+    const cases = [];
+    for (const { id } of runs) {
+      const kept = packages[id];
+      const artifacts = kept === undefined ? [] : [{ name: 'package', expired: kept === 'expired' }];
+      cases.push(`*'/runs/${id}/artifacts '*) json='${JSON.stringify({ artifacts })}' ;;`);
+      for (const onto of [1, 2, 3]) {
+        const status = onto === id ? 'identical' : onto > id ? 'ahead' : 'behind';
+        cases.push(`*'/compare/${sha(id)}...${sha(onto)} '*) json='{"status":"${status}","ahead_by":${Math.max(onto - id, 0)}}' ;;`);
+      }
+      cases.push(`*'/compare/${sha(id)}...${sha('b')} '*) json='{"status":"${id === 1 ? 'ahead' : 'diverged'}","ahead_by":1}' ;;`);
+      if (typeof kept !== 'number') continue;
+      mkdirSync(join(bin, `${id}/package/dist`), { recursive: true });
+      writeFileSync(join(bin, `${id}/package`, MAIN), 'x'.repeat(kept));
+    }
     writeFileSync(join(bin, 'gh'), `#!/bin/sh
 case "$*" in
-  'run download 2 '*) exec tar -czf "$9/telperion.tgz" -C '${bin}' package ;;
+  'run download '*) exec tar -czf "$9/telperion.tgz" -C "${bin}/$3" package ;;
   *status=success*|*'/runs?'*'&page=2 '*) json='{"workflow_runs":[]}' ;;
   *'/runs?'*) json='${JSON.stringify({ workflow_runs: runs })}' ;;
-  *'/compare/${sha(3)}...'*) json='{"status":"identical","ahead_by":0}' ;;
-  *'/compare/'*) json='{"status":"ahead","ahead_by":4}' ;;
-  *'/runs/3/artifacts'*) json='{"artifacts":[]}' ;;
-  *'/runs/2/artifacts'*) json='{"artifacts":[{"name":"package","expired":false}]}' ;;
-  *'/runs/1/artifacts'*) json='{"artifacts":[{"name":"package","expired":true}]}' ;;
+  *'/commits/${sha('c')} '*) json='{"parents":[{"sha":"${sha(3)}"},{"sha":"${sha('b')}"}]}' ;;
+  *'/pulls/7 '*) json='{"body":null}' ;;
+  ${cases.join('\n  ')}
+  *) echo "no answer to $*" >&2; exit 1 ;;
 esac
 printf '%s' "$json" | jq -r "$4"
 `, { mode: 0o755 });
     vi.stubEnv('PATH', `${bin}:${process.env.PATH}`);
+  }
+
+  it('counts cancelled runs, and tells no package from an expired one', async () => {
+    github({ 2: 7, 1: 'expired' });
     const reader = githubReader('o/r');
     expect(await findBase(reader, sha(3), [MAIN])).toEqual({
-      label: expect.stringContaining('22222222 (run/2, 4 commits before 33333333'), sizes: { [MAIN]: 7 },
+      label: expect.stringContaining('22222222 (run/2, 1 commit before 33333333'), sizes: { [MAIN]: 7 },
     });
     expect(await reader.packageSizes(1, [MAIN])).toBe('expired');
+  });
+
+  it('blames a branch that forked before master grew for its own growth alone', async () => {
+    github({ 3: 1070, 1: 1000 });
+    for (const [name, value] of Object.entries({
+      GITHUB_EVENT_NAME: 'pull_request', GITHUB_REPOSITORY: 'o/r', PR_NUMBER: '7', GITHUB_SHA: sha('c'),
+    })) vi.stubEnv(name, value);
+    const one = { ...b, artifacts: b.artifacts.filter(a => a.path === MAIN) };
+    const pr = /** @type {{ base: import('./artifact-budgets.mjs').Base }} */ (await pullRequest(one));
+    expect(pr.base).toEqual({ label: '33333333 (run/3)', sizes: { [MAIN]: 1070 } });
+    expect(check(one, { [MAIN]: 1080 }, pr)).toEqual([]);
+    expect(check(one, { [MAIN]: 1130 }, pr)).toEqual([expect.stringMatching(/\+5\.6% over 1070 on the base 33333333/)]);
   });
 });

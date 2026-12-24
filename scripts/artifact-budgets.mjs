@@ -171,7 +171,7 @@ export async function budgets() {
  * failed lookup throws: only a base that does not exist skips the limit.
  * @param {Budgets} b
  */
-async function pullRequest(b) {
+export async function pullRequest(b) {
   const { GITHUB_EVENT_NAME, GITHUB_REPOSITORY: repo, PR_NUMBER, GITHUB_SHA: merged } = process.env;
   if (GITHUB_EVENT_NAME !== 'pull_request' || !repo || !PR_NUMBER || !merged) {
     return { skip: 'not a pull request run; the growth limit is checked on pull requests' };
