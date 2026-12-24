@@ -246,9 +246,9 @@ fn a_submitted_tree_is_the_tree_the_core_counted() {
     let Some(gpu) = gpu() else { return };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     // The two species the spec judges: one broad crown and one evergreen
-    // composite shoot. Both species' coarsest levels deviate > 10 mm from
-    // their outline (oak ~13 mm, spruce far shoot envelope ~17 mm, fn-391),
-    // so eight times the pixels outgrows the coarsest level on both.
+    // composite shoot. Both species' coarsest levels stand well off their
+    // outline (the oak's 20 mm, the spruce's 9 mm), so eight times the pixels
+    // outgrows the coarsest level on both.
     for (id, outgrows) in [("oregon-white-oak", true), ("norway-spruce", true)] {
         let family = params::by_identity(id).expect("a shipped family");
         let tree = mesh::build(&family).expect("the core built the tree");
@@ -276,10 +276,10 @@ fn a_submitted_tree_is_the_tree_the_core_counted() {
         // bucket for the ones the frame does not show.
         let levels = tree.foliage.element.levels.len();
         let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
-        // The whole tree in 192 pixels puts every leaf's deviation under half
+        // The whole tree in 128 pixels puts every leaf's deviation under half
         // a pixel (even at the upper tail of authored `/canopy/sizeVariation`),
         // so the coarsest level is the one that can carry it.
-        render(&mut renderer, &camera, 192, 192).expect("the frame was drawn");
+        render(&mut renderer, &camera, 128, 128).expect("the frame was drawn");
         let counted = renderer.level_counts().expect("the pass counted");
         assert_eq!(
             counted.len(),
@@ -302,7 +302,7 @@ fn a_submitted_tree_is_the_tree_the_core_counted() {
         // constant.
         // Leaves under a pixel are thinned into the bucket (fn-246), so the
         // levels are read as shares of the leaves each frame drew.
-        render(&mut renderer, &camera, 1_536, 1_536).expect("the larger frame was drawn");
+        render(&mut renderer, &camera, 1_024, 1_024).expect("the larger frame was drawn");
         let near = renderer.level_counts().expect("the pass counted");
         let coarsest = |c: &[u32]| f64::from(c[0]) / f64::from(c[..levels].iter().sum::<u32>());
         assert!(
