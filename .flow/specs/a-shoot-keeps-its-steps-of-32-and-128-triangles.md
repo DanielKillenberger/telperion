@@ -1,7 +1,7 @@
 ---
 id: a-shoot-keeps-its-steps-of-32-and-128-triangles
 title: A shoot keeps its steps of 32 and 128 triangles
-after: [every-library-tree-opens-and-turns-smoothly-in-the-browser, a-leaf-is-drawn-at-the-length-its-species-gives-it]
+after: [every-library-tree-opens-and-turns-smoothly-in-the-browser]
 ---
 
 ## Goal
@@ -20,7 +20,7 @@ A Norway spruce shoot is drawn with 6, 64, 480, 580 or 2,336 triangles. Between 
 
 - No texture and no card: a new step is made of parts of the shoot itself, by the rules `steps.rs` already holds.
 - The film's light, sun and culling stay as they are.
-- The light of needles thinner than a pixel is a fault of the shader, found on the way. It belongs to the work on the leaf's length or to a change of its own.
+- The light of needles thinner than a pixel is a fault of the shader, found on the way. It is the change `needle-steps-take-the-same-light`.
 
 ## Decision Context
 
@@ -29,6 +29,8 @@ A Norway spruce shoot is drawn with 6, 64, 480, 580 or 2,336 triangles. Between 
 **What was chosen.** The levels stay, and a gap of more than four times gets the step nearest its middle, with an error between its neighbours', as far along as its triangles are. For spruce: 32 triangles at 6.3 mm and 128 at 3.9 mm.
 
 **What the new steps are made of.** Eight six-cornered blades, the 32 triangles the ladder already had, hide only 87 % of the sky from one side, where the test asks for 93 %. The new steps use spindles instead: two triangles from a needle's base over its middle to its tip, so 32 triangles draw 16 needles and 128 draw 64. Each is turned four times against all the others. They pass on every side.
+
+**Where it stands.** On master alone (host, 24 Dec 2026), not on the leaf-length change (#350), which waits for the owner. The turned parts come from there; only the spindles use them here, so the blades that were there lie as they did.
 
 **What was not.** Measuring the pod as the steps are measured would be more honest. It gives about 23 mm, moves the pod four times farther away and makes every distant needle tree several times dearer.
 
