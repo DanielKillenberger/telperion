@@ -92,6 +92,7 @@ New parameters that a preset does not use change nothing there. [docs/parameters
 - **Smooth growth (#256).** Studio grows the tree in a Web Worker. Growing the 80-year Oregon white oak went from 33.3 to 57.2 FPS on an RTX 3080. Frames over 50 ms fell from 242 to 21 across seven measured scenes.
 - **Landscape (#285, #306).** The valley with 1,024 trees went from 22.6 to 44.0 FPS in the browser and uses about 100 MiB less graphics memory. A gust travels across trees, shadows and water.
 - **Distant conifers (#224, #314).** Norway spruce and Scots pine keep their needles' area with distance and have a new middle level of detail. A view of eight conifers went from 12.4 to 6.85 ms.
+- **Distant crowns keep their cover.** A tree seen from afar hides as much sky as it does close up. At 80 to 320 px the Oregon white oak used to lose 15 to 22% of its cover and the Norway spruce gained 11 to 45%. Simpler leaves are now as large as the leaf they stand for, also in the npm package, exports and the Unreal plugin.
 - **Push a branch (#243, #321).** In Studio, a branch follows the hand at once with its shoots and leaves, bends by its length, thickness and wood, and springs back. Fine twigs bend from their base.
 - **Felling (#227).** A tree in Landscape can be cut and falls onto the slope against its neighbours.
 - **LOD inspection (#287).** Press **L** to hold the detail levels while the camera moves on, and colour them by level or wind.

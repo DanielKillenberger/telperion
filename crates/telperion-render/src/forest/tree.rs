@@ -72,6 +72,8 @@ pub(crate) struct ForestTree {
     pub(crate) leaf_pose: [f32; 4],
     pub(crate) section_roundness: f64,
     pub(crate) band_shares: BandShares,
+    /// `Instances::overlap` of the tree's full crown.
+    pub(crate) leaf_overlap: f32,
     pub(crate) crown: Option<Bounds>,
     pub(crate) volumetric_sky: bool,
     /// The heights the trunk's last span runs between, which no cut crosses.
@@ -197,10 +199,11 @@ impl ForestTree {
         } = dressing;
         let local_bounds = packed.bounds;
         let world_bounds = placement.world_bounds(local_bounds);
-        let (band_shares, leaf_radius) = arenas
+        let leaf_overlap = packed.foliage.overlap;
+        let band_shares = arenas
             .foliage
             .bucket(bucket)
-            .map(|b| (b.band_shares, b.leaf_radius))
+            .map(|b| b.band_shares)
             .ok_or_else(|| RenderError::InvalidInput(format!("no foliage element {bucket}")))?;
         let mut mat_gpu = ForestMaterialGpu::from_params(
             &material,
@@ -250,7 +253,7 @@ impl ForestTree {
             material_id,
             local_bounds,
             packed.leaf_reference,
-            leaf_radius,
+            leaf_overlap,
             active_prefix,
             packed.crown,
             packed.volumetric_sky,
@@ -280,6 +283,7 @@ impl ForestTree {
             leaf_pose,
             section_roundness: packed.section_roundness,
             band_shares,
+            leaf_overlap,
             crown: packed.crown,
             volumetric_sky: packed.volumetric_sky,
             trunk_top: trunk_top(&packed.points, &packed.segments),
@@ -428,6 +432,7 @@ impl ForestTree {
             mask: false,
             section_roundness: self.section_roundness,
             leaf_radius: radius,
+            leaf_overlap: 0.0,
             band_shares: &self.band_shares,
             crown: self.crown,
             leaf_reference: reference,

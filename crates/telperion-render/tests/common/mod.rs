@@ -163,3 +163,51 @@ pub fn compute(gpu: &Gpu, source: &str, inputs: &[[f32; 4]]) -> Vec<[f32; 4]> {
     let mapped = back.slice(..).get_mapped_range().unwrap();
     bytemuck::cast_slice(&mapped).to_vec()
 }
+
+/// Leaves `renderer` with the crown of `tree` alone, each leaf flat grey and
+/// all else black, so a frame shows what the leaves cover and not their light.
+#[allow(dead_code)]
+pub fn mask_leaves(
+    renderer: &mut telperion_render::Renderer,
+    tree: &telperion_core::mesh::TreeMesh,
+    family: &telperion_core::Family,
+) {
+    let mut crown = tree.clone();
+    crown.wood = None;
+    crown.organ = None;
+    crown.curve.clusters.clear();
+    renderer.set_scene(telperion_render::SceneRow {
+        sun_red: 0.0,
+        sun_green: 0.0,
+        sun_blue: 0.0,
+        sky_zenith_red: 0.0,
+        sky_zenith_green: 0.0,
+        sky_zenith_blue: 0.0,
+        sky_horizon_red: 0.0,
+        sky_horizon_green: 0.0,
+        sky_horizon_blue: 0.0,
+        ground_red: 0.0,
+        ground_green: 0.0,
+        ground_blue: 0.0,
+        ground_variation: 0.0,
+        haze_distance: 0.0,
+        ..Default::default()
+    });
+    renderer.submit(&crown).expect("the crown fits the device");
+    renderer.set_family(family);
+    renderer.set_view(telperion_render::View::Whole);
+    renderer.set_figure(false);
+    renderer.set_organ_mask(true);
+}
+
+/// The share of a masked frame its leaves cover.
+#[allow(dead_code)]
+pub fn masked_share(still: &telperion_render::Still) -> f64 {
+    // The mask's grey is half of white in linear light.
+    let linear = |v: u8| match f64::from(v) / 255.0 {
+        c if c <= 0.04045 => c / 12.92,
+        c => ((c + 0.055) / 1.055).powf(2.4),
+    };
+    let pixels = still.rgba.as_chunks::<4>().0;
+    pixels.iter().map(|p| linear(p[1]) / 0.5).sum::<f64>() / pixels.len() as f64
+}

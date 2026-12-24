@@ -184,6 +184,8 @@ pub struct Scene {
     /// The submitted leaf's characteristic thinning radius (`frame::thin_radius`),
     /// which thinning measures its size on screen by (fn-246).
     leaf_radius: f32,
+    /// The submitted crown's `Instances::overlap`.
+    leaf_overlap: f32,
     /// The submitted leaf's margin band as a share of its area, by width.
     band_shares: BandShares,
     /// The ellipsoid the submitted crown's placements fill, which a leaf's
@@ -458,6 +460,7 @@ impl Scene {
             mask: false,
             section_roundness: 0.0,
             leaf_radius: 0.0,
+            leaf_overlap: 0.0,
             band_shares: BandShares::default(),
             crown: None,
             volumetric_sky: false,
@@ -638,9 +641,11 @@ impl Scene {
 
     /// The supernatural group's leaf mirrors for the subject that is up,
     /// set after its material.
-    /// What the frame reads of the submitted leaf element: its section
+    /// What the frame reads of the submitted leaves: how they overlap, their section
     /// and its margin band's area share. Every submission path sets it.
-    pub(crate) fn set_leaf(&mut self, element: &telperion_core::foliage::Element) {
+    pub(crate) fn set_leaf(&mut self, leaves: &telperion_core::mesh::Foliage) {
+        let element = &leaves.element;
+        self.leaf_overlap = leaves.instances.overlap;
         self.section_roundness = element.section_roundness;
         self.leaf_radius = crate::select::frame::thin_radius(element);
         self.band_shares = BandShares::of(element);
@@ -729,6 +734,11 @@ impl Scene {
     /// That same box, for a caller that has to hand it to another pass.
     pub fn leaf_reference(&self) -> telperion_core::foliage::Reference {
         self.leaf_reference
+    }
+
+    /// How much the crown's leaves lie over one another.
+    pub(crate) fn leaf_overlap(&self) -> f32 {
+        self.leaf_overlap
     }
 
     /// The background the frame is cleared to: the room's cool neutral, or the

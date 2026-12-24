@@ -308,7 +308,7 @@ pub fn lit_pipeline(
                             },
                             alpha: wgpu::BlendComponent::OVER,
                         }),
-                        // Coverage consumes fragment alpha before the colour write.
+                        // A leaf's alpha has already named the samples it covers.
                         // Keep the resolved sky and ground opaque behind thin leaves.
                         write_mask: if label.contains("foliage") {
                             wgpu::ColorWrites::COLOR
@@ -335,7 +335,6 @@ pub fn lit_pipeline(
                 }),
                 multisample: wgpu::MultisampleState {
                     count: surface.samples,
-                    alpha_to_coverage_enabled: surface.samples == 4 && label.contains("foliage"),
                     ..Default::default()
                 },
                 multiview_mask: None,
@@ -407,7 +406,6 @@ pub fn prepass_pipeline(
                 }),
                 multisample: wgpu::MultisampleState {
                     count: surface.samples,
-                    alpha_to_coverage_enabled: surface.samples == 4 && label.contains("foliage"),
                     ..Default::default()
                 },
                 multiview_mask: None,

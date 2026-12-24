@@ -20,7 +20,7 @@ struct Uniforms {
     ground: vec4<f32>,
     clay: vec4<f32>,
     light_view_projection: mat4x4<f32>,
-    shadow_filter: vec4<f32>, // radius in texels, inverse map edge
+    shadow_filter: vec4<f32>, // radius in texels, inverse map edge; w the leaves' overlap
     shadow_offset: vec4<f32>, // normal displacement in metres
     sun: vec4<f32>,
     /// The direction towards the sun, unit.
