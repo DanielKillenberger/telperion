@@ -36,3 +36,11 @@ fn bark_charts(coord: vec2f, word: f32) -> BarkCharts {
 fn unpack_low(word: f32) -> f32 {
     return f32(bitcast<u32>(word) & 127u) * (1.0 / 127.0);
 }
+
+// Premultiplication keeps ordinary vertices out of the parent chart
+// on mixed triangles. Both azimuths cross the rasterizer as circles.
+fn parent_varying(charts: BarkCharts) -> vec4f {
+    if (charts.share == 0.0) { return vec4f(0.0); }
+    let p = charts.parent;
+    return vec4f(p.x, cos(p.y), sin(p.y), p.z)*charts.share;
+}

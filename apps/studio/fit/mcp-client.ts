@@ -42,6 +42,16 @@ export async function startSession(mcp: string, signal?: AbortSignal): Promise<C
   return { ...body, wsUrl: socket.href } as Created;
 }
 
+/** Asks the relay for what only it may do for this tab, with the token no AI client sees. */
+export async function ask(mcp: string, { sessionCode, hostToken }: Created, what: "judge" | "gap", body: object): Promise<object> {
+  const response = await fetch(new URL(`/api/mcp/sessions/${sessionCode}/${what}`, mcp), {
+    method: "POST", credentials: "omit", headers: { "Content-Type": "application/json", Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(body),
+  });
+  const reply = await response.json().catch(() => ({}));
+  if (!response.ok) throw Error(reply.error ?? `The relay refused (${response.status})`);
+  return reply;
+}
+
 export function prompt(code: string, url: string, notes: string) {
   return [
     `Connect to Telperion Tree Studio using the MCP server at ${url}.`,
@@ -99,6 +109,7 @@ const HINTS: Record<string, string> = {
   "stale-step": "The tree changed while this ran; call get_studio_state and try again.",
   "still-growing": "Studio is still growing this tree, or is on its Blend tab. An edit becomes a new step when its build finishes; call get_studio_state in a moment and do not send it again.",
   "still-publishing": "Studio is still drawing the portrait and posting the tree; call get_studio_state in a moment, where publish.published shows the link. Do not publish again.",
+  "interrupted": "The user put something else on the canvas while it was needed; ask them to leave Studio alone for a moment, then try again.",
   "pending": "An earlier edit or publication is still running; call get_studio_state in a moment.",
   "two-trees": "Studio is showing the Two Trees in place of the tree being fitted. Ask the user to press Back to Studio, then try again.",
   "studio-hidden": "The Studio tab is in the background, where the browser pauses its drawing. Ask the user to keep Tree Studio visible, for example beside this chat, then try again.",
@@ -124,9 +135,9 @@ export async function answer(host: Host, call: Call): Promise<Reply> {
   try {
     // Answer before the relay gives up, so a stuck build cannot hold the queue.
     const late = call.tool === "publish_to_library" ? "still-publishing" : "still-growing";
-    const { result, image: shoot } = await deadline(run(host, call.tool, call.args), CALL_TIMEOUT_MS - 2000, late);
+    const { result, image: shoot, picture } = await deadline(run(host, call.tool, call.args), CALL_TIMEOUT_MS - 2000, late);
     const reply: Record<string, unknown> = { ...result };
-    let image: Image | undefined;
+    let image = picture;
     if (shoot) {
       try {
         const url = await deadline(host.tools.capture(encode), 5000, "still-growing");

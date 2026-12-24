@@ -1,0 +1,69 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { PRESETS, TreeEngine } from "telperion";
+import { bare, dress } from "./surface";
+
+/* The maps from the engine and their life as shared textures, with a worker
+ * that answers on this thread. The real one runs in three-light.mjs. */
+interface Asked { inputs: number[]; edge: number }
+const asked: Asked[] = [];
+let answer: (request: Asked) => object;
+class FakeWorker {
+  onmessage?: (event: { data: object }) => void;
+  postMessage(request: Asked) {
+    asked.push(request);
+    queueMicrotask(() => this.onmessage?.({ data: answer(request) }));
+  }
+  terminate() {}
+}
+beforeEach(() => {
+  asked.length = 0;
+  answer = ({ edge }) => ({ edge, maps: [0, 1].map(() => new Uint8Array(4 * (edge * edge * 4 - 1) / 3)) });
+  vi.stubGlobal("Worker", FakeWorker);
+  vi.stubGlobal("requestAnimationFrame", (done: () => void) => setTimeout(done, 1));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+it("bakes a species' bark and leaf whole, down to one texel, and refuses what it cannot bake by name", async () => {
+  const engine = await TreeEngine.create(), oak = PRESETS.find(p => p.id === "oregon-white-oak")!;
+  const { maps } = engine.build({ ...oak, age: 3 }, { surface: true, foliage: true });
+  for (const inputs of [maps.bark, maps.leaf!]) {
+    const { edge, maps: [a, b] } = engine.bake(inputs, 16);
+    expect([edge, a.length, b.length]).toEqual([16, 4 * 341, 4 * 341]);
+    expect(new Set(a).size).toBeGreaterThan(8);
+  }
+  expect(() => engine.bake(maps.bark, 100)).toThrow("power of two");
+  expect(() => engine.bake(maps.bark, 512.5)).toThrow("not 512.5");
+  expect(() => engine.bake(maps.bark, 2 ** 32 + 512)).toThrow("not 4294967808");
+  expect(() => engine.bake([1, 2, 3], 16)).toThrow("twelve inputs");
+  engine.dispose();
+});
+
+it("shares one set among trees of a species, turns each to it, and frees it with the last", async () => {
+  const [one, two] = [bare(true), bare(true)];
+  const first = dress([{ surface: one, inputs: [1, 2], repeats: true }], 4), second = dress([{ surface: two, inputs: [1, 2], repeats: true }], 4);
+  await Promise.all([first.ready, second.ready]);
+  expect(asked).toHaveLength(1);
+  expect(one.maps[0].value).toBe(two.maps[0].value);
+  expect(one.maps[0].value.mipmaps!.map(({ width }) => width)).toEqual([4, 2, 1]);
+  expect([one.shown.value, two.shown.value]).toEqual([1, 1]);
+  const freed = vi.fn();
+  one.maps[0].value.addEventListener("dispose", freed);
+  first.dispose();
+  await Promise.resolve();
+  expect(freed).not.toHaveBeenCalled();
+  second.dispose();
+  await vi.waitFor(() => expect(freed).toHaveBeenCalledTimes(1));
+});
+
+it("says why the maps could not be baked and asks again for the next tree", async () => {
+  answer = () => ({ error: "no memory" });
+  const surface = bare(false), failed = dress([{ surface, inputs: [3], repeats: false }], 4);
+  await expect(failed.ready).rejects.toThrow("no memory");
+  expect(surface.shown.value).toBe(0);
+  failed.dispose();
+  answer = ({ edge }) => ({ edge, maps: [0, 1].map(() => new Uint8Array(84)) });
+  const again = dress([{ surface, inputs: [3], repeats: false }], 4);
+  await again.ready;
+  expect(asked).toHaveLength(2);
+  again.dispose();
+});

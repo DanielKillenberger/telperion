@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Box3, InstancedMesh, Mesh, Scene, type BufferGeometry, type Material, type MeshStandardMaterial } from "three";
+import { Box3, DoubleSide, InstancedMesh, Mesh, Scene, type BufferGeometry, type Material, type MeshStandardMaterial } from "three";
 import { LEAF_WORDS, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds, type Family, type TreeOutput, type TreePreset } from "telperion";
 import { vary, woodColours } from "./colour";
+import { bladed } from "./leaf";
 import { KIND } from "./light";
 import { buildThreeTree, TelperionThreeTree } from "./three";
 
@@ -83,6 +84,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
       expect(geometry.getAttribute("color").array).toEqual(woodColours(chunk.barkAges,
         [m.barkRed, m.barkGreen, m.barkBlue], [m.matureRed, m.matureGreen, m.matureBlue], [m.shootRed, m.shootGreen, m.shootBlue]));
       expect(bark.roughness).toBe(m.barkRoughness);
+      expect(geometry.getAttribute("aBark").array).toBe(chunk.barkChart);
     });
 
     expect(foliage).toBeDefined();
@@ -90,6 +92,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
     expect(foliage!.count).toBeGreaterThan(0);
     checkPlacements(foliage!, 1 - m.cuticleGloss, KIND.leaf, output.foliage!.skyVisibility);
     checkOutline(foliage!, output.foliage!, CUT.has(id));
+    expect(foliage!.geometry.getAttribute("aAlong").array).toEqual(bladed(output.foliage!.coords, output.foliage!.indices));
 
     expect(Boolean(output.organ)).toBe(FLOWERING.has(id));
     expect(Boolean(flowers)).toBe(Boolean(output.organ));
@@ -97,7 +100,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
       expect(flowers.count).toBe(output.organ!.leaves.length / LEAF_WORDS);
       expect(flowers.count).toBeGreaterThan(0);
       checkPlacements(flowers, 1 - m.cuticleGloss, KIND.flower, output.organ!.skyVisibility);
-      expect(flowers.geometry.getAttribute("aAlong").array).toEqual(output.organ!.coords.filter((_, i) => i % 2 === 0));
+      expect(flowers.geometry.getAttribute("aAlong").array).toEqual(output.organ!.coords);
     }
 
     const box = new Box3().setFromObject(tree);
@@ -151,6 +154,11 @@ function checkPlacements(mesh: InstancedMesh, roughness: number, kind: number, s
   expect(mesh.boundingBox!.isEmpty()).toBe(false);
 }
 
+it("numbers the blades of a placement by the vertices they share", () => {
+  const along = bladed(new Float32Array(14).fill(0.5), [0, 1, 2, 2, 1, 3, 5, 4, 6]);
+  expect(Array.from({ length: 7 }, (_, v) => along[3 * v + 2])).toEqual([0, 0, 0, 0, 1, 1, 1]);
+});
+
 describe("buildThreeTree refuses what it cannot draw", () => {
   const family = PRESETS[0] as Family;
   const chunk = () => ({
@@ -159,25 +167,29 @@ describe("buildThreeTree refuses what it cannot draw", () => {
     indices: new Uint16Array([0, 1, 2]),
     skyVisibility: new Uint8Array(3),
     barkAges: new Uint8Array(6),
+    barkChart: new Uint16Array(12),
   });
-  const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, diagnostics: {} as TreeOutput["diagnostics"] });
+  const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, maps: { bark: [], leaf: null, margin: 0 }, diagnostics: {} as TreeOutput["diagnostics"] });
   const leaves = (reference: { min: [number, number, number]; extent: [number, number, number] } | null): TreeOutput => ({
     foliage: {
-      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2]), levels: [],
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), coords: new Float32Array(6), indices: new Uint32Array([0, 1, 2]),
       leaves: new Uint32Array(LEAF_WORDS * 2), reference, mask: null, anatomy: null, bounds: null, skyVisibility: new Uint8Array(2),
     },
+    maps: { bark: [], leaf: null, margin: 0 },
     diagnostics: {} as TreeOutput["diagnostics"],
   });
 
   it("draws the coarsest level of a leaf that strays no farther than asked", () => {
     const output = leaves({ min: [0, 0, 0], extent: [1, 1, 1] });
     output.foliage!.levels = [0.1, 0.01, 0].map((error, k) => ({ error, indices: new Uint32Array([k, 1, 2]) }));
+    // One leaf at its own size and one at twice it, which strays twice as far.
+    output.foliage!.leaves.set([0, 0, 0x3c00 << 16, 0, 0, 0x4000 << 16]);
     const first = (error?: number) => {
       const tree = buildThreeTree(output, family, { error }), index = (tree.children[0] as InstancedMesh).geometry.index!.array[0];
       tree.dispose();
       return index;
     };
-    expect([undefined, 0.02, 0.1, 5].map(first)).toEqual([2, 1, 0, 0]);
+    expect([undefined, 0.019, 0.02, 0.1, 0.2].map(first)).toEqual([0, 2, 1, 1, 0]);
   });
 
   it("builds the smallest valid inputs", () => {
@@ -187,7 +199,7 @@ describe("buildThreeTree refuses what it cannot draw", () => {
 
   it("keeps a chunk's last vertex drawable where its index is WebGL2's restart value", () => {
     const vertices = 65536;
-    const big = { positions: new Float32Array(vertices * 3), normals: new Int16Array(vertices * 2), indices: new Uint16Array([0, 1, 0xffff]), skyVisibility: new Uint8Array(vertices), barkAges: new Uint8Array(vertices * 2) };
+    const big = { positions: new Float32Array(vertices * 3), normals: new Int16Array(vertices * 2), indices: new Uint16Array([0, 1, 0xffff]), skyVisibility: new Uint8Array(vertices), barkAges: new Uint8Array(vertices * 2), barkChart: new Uint16Array(vertices * 4) };
     const tree = buildThreeTree(wood(big), family);
     const index = (tree.children[0] as Mesh).geometry.index!.array;
     expect(index).toBeInstanceOf(Uint32Array);
@@ -235,11 +247,31 @@ describe("buildThreeTree refuses what it cannot draw", () => {
   });
 
   it("names a chunk whose buffers disagree or whose index runs past its vertices", () => {
-    expect(() => buildThreeTree(wood({ ...chunk(), normals: new Int16Array(4) }), family)).toThrow("Wood chunk 0 is malformed: 9 position floats, 4 normal codes and 6 bark ages");
+    expect(() => buildThreeTree(wood({ ...chunk(), normals: new Int16Array(4) }), family)).toThrow("Wood chunk 0 is malformed: 9 position floats, 4 normal codes, 6 bark ages and 12 places on the bark");
     expect(() => buildThreeTree(wood({ ...chunk(), barkAges: new Uint8Array(2) }), family)).toThrow("2 bark ages");
     expect(() => buildThreeTree(wood({ ...chunk(), positions: new Float32Array(8), normals: new Int16Array(6) }), family)).toThrow("Wood chunk 0 is malformed");
     expect(() => buildThreeTree(wood({ ...chunk(), indices: new Uint16Array([0, 1, 3]) }), family)).toThrow("index 3 is past its 3 vertices");
     expect(() => buildThreeTree(wood({ ...chunk(), indices: new Uint16Array([0, 1]) }), family)).toThrow("not whole triangles");
+  });
+
+  it("draws every part of a tree meant to be merged with one material that finds what it reads on each", () => {
+    const foliage = leaves({ min: [0, 0, 0], extent: [1, 1, 1] }).foliage!;
+    foliage.mask = { edge: 2, texels: new Uint8Array(16), uv: new Float32Array([0, 0, 1, 0, 0, 1]) };
+    foliage.mask.texels[11] = 255;
+    const tree = buildThreeTree({ ...wood(), foliage }, family, { merged: true }), [bark, leaf] = tree.children as Mesh[];
+    expect(bark.material).toBe(leaf.material);
+    expect(bark.material).toMatchObject({ side: DoubleSide, vertexColors: true, alphaTest: 0.5 });
+    // The wood stands on the outline's one opaque texel, so it is never cut.
+    expect([...bark.geometry.getAttribute("uv").array]).toEqual([0.25, 0.75, 0.25, 0.75, 0.25, 0.75]);
+    expect(leaf.geometry.getAttribute("uv").array).toBe(foliage.mask.uv);
+    expect([...leaf.geometry.getAttribute("color").array]).toEqual(Array(9).fill(65535));
+    tree.dispose();
+  });
+
+  it("names leaves whose places on the blade are of another mesh", () => {
+    const output = leaves({ min: [0, 0, 0], extent: [1, 1, 1] });
+    output.foliage!.coords = new Float32Array(4);
+    expect(() => buildThreeTree(output, family)).toThrow("The leaves' mesh is malformed: 4 coordinates for 9 position floats");
   });
 
   it("names leaves with no reference box", () => {

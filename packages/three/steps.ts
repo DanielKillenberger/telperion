@@ -27,7 +27,7 @@ export interface ThreeTreeSteps {
 
 /** The steps `output` holds, coloured and lit by the `family` it was built
  * from, as `buildThreeTree` colours and lights the whole of it. */
-export function buildThreeSteps(output: TreeOutput, family: Family, { tsl, crownLight = true }: Omit<ThreeTreeOptions, "error"> = {}): ThreeTreeSteps {
+export function buildThreeSteps(output: TreeOutput, family: Family, { tsl, crownLight = true }: Pick<ThreeTreeOptions, "tsl" | "crownLight"> = {}): ThreeTreeSteps {
   if (!output.steps) throw Error("Tree output has no steps: build it with { steps: true }");
   const { levels, mask } = output.steps, m = applied(family), variation = rows(m);
   const leaf = rgb(m, "leafFront"), petal = rgb(m, "bloomFront");

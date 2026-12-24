@@ -1,8 +1,14 @@
-use telperion_materials::three::{light_module, THREE_LIGHT_RELPATH};
+use telperion_materials::three::{
+    bark_modules, light_module, THREE_BARK_RELPATHS, THREE_LIGHT_RELPATH,
+};
 
 fn main() {
-    let text = light_module().expect("failed to write the crown's light for three.js");
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    std::fs::write(root.join(THREE_LIGHT_RELPATH), &text).expect("write the generated file");
-    println!("Wrote {THREE_LIGHT_RELPATH} ({} bytes)", text.len());
+    let light = light_module().expect("write the light for three.js");
+    let bark = bark_modules().expect("write the bark for three.js");
+    let files = THREE_BARK_RELPATHS.into_iter().zip(bark);
+    for (path, text) in files.chain([(THREE_LIGHT_RELPATH, light)]) {
+        std::fs::write(root.join(path), &text).expect("write the generated file");
+        println!("Wrote {path} ({} bytes)", text.len());
+    }
 }
