@@ -36,6 +36,8 @@ mod scale_spray_tests;
 pub(crate) mod shoot;
 #[cfg(feature = "geometry")]
 mod station;
+#[cfg(all(test, feature = "geometry"))]
+mod stem_end_tests;
 mod steps;
 #[cfg(test)]
 use crate::envelope::{distance_to_profile, Envelope};
