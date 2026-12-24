@@ -6,7 +6,7 @@ A procedural tree generator with seeded specimens and named species presets. One
 
 | | Install | What it draws |
 |---|---|---|
-| **JavaScript** | `npm install telperion` gives you 0.5.0. This page describes `master`, which becomes 1.0. | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or later) with simpler materials than Tree Studio and Unreal: no bark relief or leaf veins. Leaves keep their lobes and teeth. |
+| **JavaScript** | `npm install telperion` gives you 0.5.0. This page describes `master`, which becomes 1.0. | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or later) with the bark relief, leaf veins and crown light of Tree Studio. Bark that peels, the pores of smooth bark and flower stalks are not drawn yet. |
 | **Unreal Engine 5.9**, beta, Linux only | Not in 0.5.0. [Build it from this repository](docs/unreal-plugin.md) for now; 1.0 brings a ready-made zip. | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
 
 Coming from 0.5.0? Saved families will need a small change, and seeds grow different trees: [move to 1.0](docs/migration-1.0.md).
@@ -117,7 +117,7 @@ For Three.js, `telperion/three` draws the tree and moves it ([packages/three](pa
 import { buildThreeTree } from "telperion/three";
 
 const group = buildThreeTree(tree, family); // a THREE.Group: bark meshes, instanced leaves and flowers
-scene.add(group);
+scene.add(group); // in plain colours; bark and leaf patterns follow in two to three seconds (group.ready)
 group.setWind(0.6);
 renderer.setAnimationLoop(ms => { group.updateMotion(ms / 1000); renderer.render(scene, camera); });
 ```

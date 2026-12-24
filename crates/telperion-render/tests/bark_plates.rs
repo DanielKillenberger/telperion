@@ -86,9 +86,9 @@ fn sample_profile(size: f32, long: f32, furrow: f32, smooth: bool, shape: f32) -
             "var<private> u: Uniforms;",
         )
     ) + include_str!("../src/shaders/chart.wgsl")
-        + include_str!("../src/shaders/lenticel.wgsl")
-        + include_str!("../src/shaders/bark.wgsl")
-        + include_str!("../src/shaders/plates.wgsl")
+        + telperion_materials::wgsl::LENTICEL
+        + telperion_materials::wgsl::BARK
+        + telperion_materials::wgsl::PLATES
         + &probe;
     let source = source.replace(
         "const SMOOTH_BARK: bool = true;",
@@ -197,7 +197,7 @@ fn check_mean(smooth: bool) {
     // The far path returns bark_plate_mean() outright and the near path
     // averages to it. A drift between them is a step in brightness as a trunk
     // recedes, which no tolerance in the distance tests would explain.
-    let source = include_str!("../src/shaders/plates.wgsl");
+    let source = telperion_materials::wgsl::PLATES;
     let pinned = |name: &str| {
         source
             .split_once(&format!("const {name} = "))

@@ -3,9 +3,12 @@
 //! source. WGSL has no include of its own: a lit shader is the prelude, the
 //! transmission and canopy terms, then its own stages.
 use crate::device::Gpu;
+use telperion_materials::wgsl::{BARK, LENTICEL, PLATES, SKIN, SMOOTH};
 
 const MATERIAL_MATH: &str = telperion_materials::wgsl::SURFACE_MATH;
 const CROWN_LIGHT: &str = telperion_materials::wgsl::CROWN_LIGHT;
+/// How a wood vertex carries its place on the bark.
+const CHART: &str = include_str!("shaders/chart.wgsl");
 const PRELUDE: &str = include_str!("shaders/common.wgsl");
 const WIND: &str = include_str!("shaders/wind.wgsl");
 /// The limbs the Studio passes read and what each draws, in the including
@@ -145,16 +148,11 @@ pub(crate) fn peeling_wood(burls: bool) -> String {
 
 fn wood_finish(smooth: bool, burls: bool, peeling: bool) -> String {
     let stages = format!(
-        "{LIMBS}\n{}\n{}\n{}\n{}",
+        "{LIMBS}\n{CHART}\n{LENTICEL}\n{BARK}\n{}\n{PLATES}\n{SMOOTH}\n{SKIN}\n{}",
         concat!(
-            include_str!("shaders/chart.wgsl"),
-            include_str!("shaders/lenticel.wgsl"),
-            include_str!("shaders/bark.wgsl"),
             include_str!("shaders/carving_geometry.wgsl"),
             include_str!("shaders/carving.wgsl")
         ),
-        include_str!("shaders/plates.wgsl"),
-        include_str!("shaders/smooth.wgsl"),
         include_str!("shaders/wood.wgsl")
     );
     assert!(
@@ -245,16 +243,11 @@ pub(crate) fn forest_wood() -> String {
 pub(crate) fn forest_finish(peeling: bool) -> String {
     wood_lit(
         &format!(
-            "{}\n{}",
+            "{}\n{CHART}\n{LENTICEL}\n{BARK}\n{}",
             telperion_materials::wgsl::CAMBIAL_SKIN,
             concat!(
-                concat!(
-                    include_str!("shaders/chart.wgsl"),
-                    include_str!("shaders/lenticel.wgsl"),
-                    include_str!("shaders/bark.wgsl"),
-                    include_str!("shaders/carving_geometry.wgsl"),
-                    include_str!("shaders/carving.wgsl")
-                ),
+                include_str!("shaders/carving_geometry.wgsl"),
+                include_str!("shaders/carving.wgsl"),
                 include_str!("shaders/forest_fell.wgsl"),
                 include_str!("shaders/bark_storage.wgsl"),
                 include_str!("shaders/forest_sunlight.wgsl"),
