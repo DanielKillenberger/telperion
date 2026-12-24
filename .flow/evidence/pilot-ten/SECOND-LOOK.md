@@ -107,7 +107,11 @@ The seed of a pair and the side it is seen from were chosen; lens, distance and 
 | Species | Better now | Still misses |
 |---|---|---|
 | 196 Rubber | the three leaflets hang from the end of their stalk and overlap like tiles; the outer half of each limb sinks, so the leaves lie in hanging layers down to about 2.5 m; the crown is nearly closed, darker and no longer yellow-green; bark in small red-brown plates | seen whole at 45 years there is still one leader, a pointed top and some straight limbs; at 45 years 15 to 17 m, the last round 16 to 19; the photograph has shoots with leaves on the trunk itself and pale new leaves at the tips |
+| 86 Crape myrtle | one foot, a fan of stems from it, 6 to 14 instead of 13 to 28 standing apart; leaves from the ground to the top, dark and darkest in the middle; single long shoots stand out of the outline; flower clusters twice as wide and round; in March fewer and shorter brooms | at 40 years the stems grow together for the first 30 to 60 cm, the photograph's stay apart from the ground; some clusters sit inside the crown, the real ones nearly all at the ends; petals are not crinkled |
 
 What moved the rubber tree: `/canopy/rachisArch` -0.5 (the leaf stalk droops; `upward` alone only turns the blade), `upward` -1.5 with `outward` 1, `/element/curl` -0.25;
 `lateralPitchHi` -1.2 with `tropismHi` 1.5 and `boughUpturn` -0.8 (the outer wood sinks); `fineShootLenM` 0.08 and `shootOrthotropy` 0.12 (denser);
 `transmissionStrength` 0.3 (no yellow light through the leaves).
+
+What moved the crape myrtle: `basalStoolSpread` 1 to 0.6 with `basitony` 0.95 (one foot), `apicalControl` 0.35, `twigReachM` 2 and `caulineStemShare` 0.9 (leaves along
+the stems), `twigForkProb` 0.35 with `fineShootLeafM2` 0.09 (fewer, leafier twigs), `pedicel` 0.085 and `petalLength` 0.024 (wide clusters), darker leaf colours.
