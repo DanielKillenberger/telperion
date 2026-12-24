@@ -40,7 +40,7 @@ Most parts exist and stay: the questions (`scripts/tree-check/rubric.md`), the t
 - The guard passed its test on 24 December: both judges objected to 5 of 5 spoiled versions and to 0 of 5 unchanged pairs, so it is used (`.flow/evidence/qa-brings-a-species-as-close-as-its-parameters-reach/GUARD-TEST.md`). The spoiling was coarse; whether it catches a slight loss is not known.
 - Known weakness: for the teak both judges ask for spreading limbs although the photographs show steep ones. R1's "not a fault" is meant to catch that; the teak in R7 shows whether it does.
 - Rounds: three for each species as today, a proposal until R7 has measured what a round brings. One repair was measured at 17 minutes and 250,000 new tokens (`scripts/tree-check/README.md`), so one round over 190 species is about 60 M tokens. Gaps that many species share should therefore be closed, or parked by the owner, before those species are repaired.
-- A softer bar for `major` ran once on 24 December, before the owner's new goal had reached the session that ran it, and failed. Of four trees the owner calls good enough, two were still refused by both judges, where at most one was allowed. Of the four others three were refused by both, and the hawthorn passed. It is not merged and is not tried again.
+- A softer bar for `major` ran once before the stop arrived, failed its bar, and is not merged. Of four trees the owner calls good enough, two were still refused by both judges, where at most one was allowed. Of the four others three were refused by both, and the hawthorn passed. It is not tried again.
 
 ## Open Questions
 
