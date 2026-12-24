@@ -8,6 +8,6 @@
   3. The sun's own light pass, 4.4 ms or almost nothing for the same picture. Its cause is unknown.
 - With those shoot steps, let the plugin choose the film's distant spruces instead of pinning them.
 - The first picture after the film's cut takes 64 to 78 ms.
-- A hard white band runs down the sun side of near trunks in the film (cherry and birch, f960 to f977). It was there
-  before this change; its cause is being looked for.
+- The white band on the cherry's trunk is the sun's highlight in the film's bright light, no fault of the plugin. The
+  setting is in the film's `RESULT.md`; the owner decides.
 - `RESULT.md` here and in the film spec's folder have the numbers.

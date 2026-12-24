@@ -120,6 +120,38 @@ Held pictures in turns, two runs each, loads 3 to 8:
 
 That is about 2 ms: 4 % at f340 and 6 % at f965. The twig spec allows 5 %, so f965 is over it.
 
+## The white band on the cherry's trunk
+
+From about f960 on a hard white band, about 5 pixels wide, runs down the sun side of the cherry's trunk. It is the sun's
+highlight on the bark, in a picture that overexposes whatever faces this sun. It is no fault of the mesh or the
+material, and it was there before these changes.
+
+One thing changed at a time at f977, the band's three pixels at row 940:
+
+| Changed | Band |
+|---|---|
+| nothing | 251, 240, 185 (white) |
+| wood hidden | dark green: it is the trunk, nothing behind it |
+| direct light off | 54, 53, 54 (dark bark): it is the sun |
+| depth of field, motion blur, bloom, fog, sky light or reflections off | the same white |
+| sun's highlight off | 176, 159, 111 (reddish brown) |
+| bark's roughness 0.8 in place of 0.5 | 240, 228, 174 (still white) |
+| sun at a quarter | 233, 204, 119 (still pale) |
+| sun's highlight at a tenth | 220, 193, 127 (pale brown) |
+
+The base colour there is dark brown. The Studio draws the same band on this cherry with the sun as low behind it. By the
+formula both use, the highlight there is as bright as sunlit white paper. The sun stands 6 degrees up, so it meets a
+trunk nearly head on and the ground hardly at all: grass is right where a trunk is white. Bark that reflects 1 to
+4 % of the light already shows at 176 of 255 without any highlight.
+
+The thick trunk at f300 to f352 has a white edge for the same reason, and the pale bark there is white from the matt
+light alone. The birches are white by themselves.
+
+**The film's setting:** `SetSpecularScale(0.1f)` on the light of `Key`, the sun that lights the
+world (the test set it on all four of the film's suns). `white-band.jpg` shows f977 before and
+after. The rest of the picture keeps its light. It does not help the thick trunk; only a weaker sun would, and that
+darkens the grass and the flowers. Nothing is changed; the owner decides.
+
 ## Single slow pictures
 
 - **f60, gone.** Every 100th drawn frame the engine drops trees that have stood still from its table of moved
