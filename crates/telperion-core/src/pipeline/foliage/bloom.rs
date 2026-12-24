@@ -1016,10 +1016,8 @@ fn inflorescence_opts(
 /// radius tapering to the pedicel's half width at the tip. The CPU's mirror
 /// of what the renderer draws, for the ground's measure (fn-301 R4).
 pub fn rachis_low(p: &BloomParams, seat: Vec3, heading: Vec3, radius: f64) -> f64 {
-    let axis = Axis::laid(seat, heading, p);
-    let end = 0.5 * p.pedicel_width;
-    (axis.points.iter().enumerate())
-        .map(|(k, a)| a.y - (radius + (end - radius) * k as f64 / SEGMENTS as f64))
+    (rachis_line(p, seat, heading, radius).iter())
+        .map(|(at, wide)| at.y - wide)
         .fold(f64::INFINITY, f64::min)
 }
 
@@ -1094,9 +1092,11 @@ mod cover;
 mod fork;
 mod fruit;
 mod ground;
+mod line;
 mod petal;
 mod stalk;
 mod umbel;
+pub use line::{pedicel_line, rachis_line, Section};
 #[cfg(test)]
 use stalk::{PEDICEL, RACHIS as RACHIS_VERTEX, RACHIS_LEVEL, RACHIS_LEVELS, RIBBON, RINGS, SIDES};
 #[cfg(test)]
