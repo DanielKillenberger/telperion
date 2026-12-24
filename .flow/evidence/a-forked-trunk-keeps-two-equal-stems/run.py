@@ -3,7 +3,7 @@ import json,os,subprocess,sys,time
 from concurrent.futures import ThreadPoolExecutor
 W='/tmp/forked-trunk/'
 K={'F':'traits/form','M':'material','R':'traits/roots','S':'surface','E':'element','C':'canopy','B':'bloom','W':'traits/wood'}
-SEED={'71':3,'185':2}; AGE={'71':180,'185':120}; C=json.load(open(W+'cat_new.json'))
+SEED={'71':3,'185':2,'66':7,'111':8}; AGE={'71':180,'185':120,'66':150,'111':72}; C=json.load(open(W+'cat_new.json'))
 def fam(i,extra=''):
     f=json.load(open(f'{W}fam/s_{int(i):03d}.json')); f['material'].setdefault('barkMoss',.5); f['canopy'].setdefault('leafletJoin',0)
     f['canopy']={k:v for k,v in f['canopy'].items() if k in C['canopy']}; f['element']={k:v for k,v in f['element'].items() if k in C['element']}

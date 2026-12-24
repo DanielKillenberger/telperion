@@ -88,3 +88,8 @@ Medians of three trees, limbs as in `LIMBS.md`. `FULL-tries.txt` has each try's 
 - **thin**: living axes longer than 1 m and thinner than a tenth of the trunk, off the trunk + off the inner half of the five thickest limbs.
 - **strong limbs**: axes off the trunk at least a third as thick as it, 3 % of the height out.
 - **leaf area index**: one side of all drawn leaves over the ground inside the crown's outline, read in 36 directions.
+
+## Recommendation: one sourced set of leaf rows for the eucalypts (host, 24 Dec 2026: not now)
+
+The gum's leaf rows (`lmaC`, `leafYears`, `pMax`, `lightHalf`, `leafDarkRespRate`) belong together and should move together, from one source. The measurements for this very species are in Cernusak et al. 2011,
+Agric. For. Meteorol. 151, 1462-1470, which needs library access; no value from it was read or used here. Until then the builder's leaf rows stay.
