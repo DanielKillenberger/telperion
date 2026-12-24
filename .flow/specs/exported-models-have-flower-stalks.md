@@ -24,7 +24,11 @@ A tree exported as GLB has its flowers but not their stalks: each flower floats 
 
 - Found while building #358 (24 Dec 2026).
 - A flower's placement already holds its stalk's length and direction, so the export needs no new output of the core.
-- One stalk mesh drawn as instances, scaled along its length, would keep the file small. Not checked: whether the swelling below the flower survives that scale.
+- One stalk mesh scaled along its length does not keep the swelling below the flower: the cup is as long as the stalk is thick, not as the stalk is long. So there are two meshes, a straight piece and a cup, both drawn as instances (24 Dec 2026).
+- A stalk bent by fruit is four straight pieces and an axis eight, between the points Studio lays its rings round. That avoids a mesh for each stalk.
+- In a skinned file a flower, its stalk and its axis hang on the joint nearest the seat of their cluster, so a moving joint never parts them. Flowers used to take the joint nearest to themselves.
+- The core gives no new output, but it now names the points of a stalk and of an axis (`pedicel_line`, `rachis_line`), so the export does not repeat its formulas.
+- Sizes, times and the picture: `.flow/evidence/exported-models-have-flower-stalks/RESULT.md`.
 
 ## Open Questions
 
