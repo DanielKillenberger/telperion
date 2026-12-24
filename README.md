@@ -122,7 +122,7 @@ group.setWind(0.6);
 renderer.setAnimationLoop(ms => { group.updateMotion(ms / 1000); renderer.render(scene, camera); });
 ```
 
-For many trees at once, build with `steps: true`: `buildThreeSteps` gives each tree as plain meshes from coarse to fine, to instance yourself ([how](packages/three/README.md#many-trees)).
+For many trees at once, build with `steps: true`: `buildThreeSteps` gives each tree as plain meshes from coarse to fine, to instance yourself ([how](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#many-trees)).
 
 Migrating from 0.1.4 (for a consumer of the published 0.1.4 package, fn-257 R8b): `{ field: true }` is `{ field: { n } }`, and the field is the grid with its answers. The cube query (`tree.field.query(cells)`), the field's `bounds` and `snapshot()` are gone, and nothing replaces them: a page that queried a regular grid asks for its side, and one that queried its own cubes reads the cells of a grid fine enough for them.
 
