@@ -91,7 +91,7 @@ The first run after the change missed two limits that the second kept. The valle
 
 ## Tests that draw
 
-`thinning` and `prefix_lod` pass, with #357 below this branch. `element_steps` fails on one of its six plants, a beech with leaves of 24 leaflets, and it passes on the branch below.
+`thinning` and `prefix_lod` pass, with #357 below this branch. `element_steps` passes on all seven plants since `small-leaves-are-not-darkened-by-their-own-depth-steps` lies below. Without that it failed on one, a beech with leaves of 24 leaflets.
 
 | Step of the beech with leaflets, triangles of 144 | Green, mean of three suns | Without the darkening between near surfaces |
 |---|--:|--:|
@@ -102,9 +102,9 @@ The first run after the change missed two limits that the second kept. The valle
 
 The second column was read with the sun off, where the errors are largest: -24.6, -18.7, -17.6 and -17.0 % with that darkening.
 
-**The cause is that darkening (`ssao.wgsl`), not the leaf's light.** It guesses from the depth of neighbouring pixels which way a surface faces and what stands before it. A few broad blades look to it like surfaces close behind one another, and many small leaflets do not. While the five leaves of a shoot turned every way the two came out alike; leaves that sit alike show the difference. Ruled out by a run each: the colour of the underside, the leaf's cup and curl, its variation in form, the crown's shade, the lobes' shade and the bent normals. An earlier version of this section guessed that a flat leaf takes the light a little less than a curled one. That was wrong.
+**The cause is that darkening (`ssao.wgsl`), not the leaf's light.** Its search takes nearby leaves for walls, and a few broad blades for more of them than many small leaflets. Now a leaf takes less of it the smaller it is on the screen, and the four steps read -5.7, -1.9, -0.1 and -1.8 %. While the five leaves of a shoot turned every way the two came out alike; leaves that sit alike show the difference. Ruled out by a run each: the colour of the underside, the leaf's cup and curl, its variation in form, the crown's shade, the lobes' shade and the bent normals. An earlier version of this section guessed that a flat leaf takes the light a little less than a curled one. That was wrong.
 
-The shipped trees, measured the same way, green light over three suns:
+The shipped trees, measured the same way before that change, green light over three suns (the beech's farthest step is +0.1 % now, its next -0.6 %):
 
 | Tree, step | Before | After |
 |---|--:|--:|
