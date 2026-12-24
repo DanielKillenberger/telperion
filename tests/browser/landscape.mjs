@@ -9,13 +9,14 @@ if (!BASE_URL) {
 }
 
 const STILLS_DIR = process.env.LANDSCAPE_STILLS_DIR || '';
+// A Mac has Metal alone: no adapter with Vulkan asked for, nor in the headless
+// shell Playwright takes unless told to run the whole browser.
+const LINUX = process.platform === 'linux';
 const HARDWARE_FLAGS = [
   '--headless=new',
   '--no-sandbox',
   '--enable-unsafe-webgpu',
-  '--enable-features=Vulkan',
-  '--use-angle=vulkan',
-  '--disable-vulkan-surface',
+  ...(LINUX ? ['--enable-features=Vulkan', '--use-angle=vulkan', '--disable-vulkan-surface'] : []),
   '--ignore-gpu-blocklist',
   '--disable-background-timer-throttling',
   '--disable-backgrounding-occluded-windows',
@@ -29,7 +30,7 @@ function percentile(values, p) {
   return sorted[idx];
 }
 
-const browser = await chromium.launch({ headless: true, args: HARDWARE_FLAGS });
+const browser = await chromium.launch({ headless: true, channel: LINUX ? undefined : 'chromium', args: HARDWARE_FLAGS });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const errors = [];

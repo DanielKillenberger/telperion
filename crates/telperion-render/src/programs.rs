@@ -81,7 +81,7 @@ pub(crate) type Pending = std::cell::RefCell<
 /// A refused compile as `ProgramRefused` states it: the browser's reason
 /// and its message, `validation: …` or `internal: …`.
 #[cfg(any(test, target_arch = "wasm32"))]
-fn rejection(error: wgpu::Error) -> String {
+pub(crate) fn rejection(error: wgpu::Error) -> String {
     match error {
         wgpu::Error::Validation { description, .. } => format!("validation: {description}"),
         wgpu::Error::Internal { description, .. } => format!("internal: {description}"),

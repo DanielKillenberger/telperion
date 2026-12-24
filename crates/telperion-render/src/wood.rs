@@ -2,7 +2,18 @@
 //! (fn-208) and drawn with its bark.
 use telperion_core::{material::MaterialParams, surface::Curve};
 
-use crate::{device::Gpu, FrameStats};
+use crate::{device::Gpu, later::Module, FrameStats};
+
+/// The finish a bark's own parameters ask for.
+fn finish_of(material: &MaterialParams) -> Finish {
+    if telperion_materials::inputs::peel_inputs(material, 0)[1][3] > 0.0 {
+        Finish::Peeling
+    } else if smooth_bark(material) {
+        Finish::Smooth
+    } else {
+        Finish::Plain
+    }
+}
 
 /// Whether a material draws any of smooth bark's terms: lichen, lenticels or
 /// a peeling strip. One that draws none is drawn by the pipeline without them.
@@ -74,23 +85,21 @@ impl Wood {
         output: crate::pass::Surface,
         inspect: bool,
     ) -> crate::curve::CurveDraw {
-        let module = |label, source| {
-            crate::shaders::module(gpu, label, crate::shaders::inspection(source, inspect))
+        let module = |label, source: Box<dyn Fn() -> String + Send + Sync>| {
+            let gpu = gpu.clone();
+            Module::from(move || {
+                crate::shaders::module(&gpu, label, crate::shaders::inspection(source(), inspect))
+            })
         };
-        let shader = module("wood", crate::shaders::wood(false));
-        let smooth = module("smooth wood", crate::shaders::wood(true));
-        let burls = module("burls", crate::shaders::wood_variant(false, true));
-        let smooth_burls = module("smooth burls", crate::shaders::wood_variant(true, true));
-        crate::curve::CurveDraw::new(
-            gpu,
-            layout,
-            shadow,
-            wind,
-            surface,
-            output,
-            [&shader, &smooth, &burls, &smooth_burls],
-            inspect,
-        )
+        use crate::shaders::{peeling_wood, wood_variant};
+        let modules = [("wood", false), ("burls", true)].map(|(label, burls)| {
+            [
+                module(label, Box::new(move || wood_variant(false, burls))),
+                module(label, Box::new(move || wood_variant(true, burls))),
+                module(label, Box::new(move || peeling_wood(burls))),
+            ]
+        });
+        crate::curve::CurveDraw::new(gpu, layout, shadow, wind, surface, output, modules)
     }
 
     /// Uploads a tree's wood as its curve, reusing existing GPU curve buffers
@@ -114,13 +123,7 @@ impl Wood {
 
     /// Choose the plain, smooth or exfoliating finish for this material.
     pub fn set_material(&mut self, material: &MaterialParams) {
-        self.finish = if telperion_materials::inputs::peel_inputs(material, 0)[1][3] > 0.0 {
-            Finish::Peeling
-        } else if smooth_bark(material) {
-            Finish::Smooth
-        } else {
-            Finish::Plain
-        };
+        self.finish = finish_of(material);
     }
 
     pub(crate) fn carve_band(&mut self, band: [f32; 4]) {
@@ -248,6 +251,25 @@ impl Wood {
             .is_some_and(|c| c.camera_holds_whole(bounds))
     }
 
+    /// The programs the wood is drawn through in `view`.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn needs<'a>(&'a self, view: crate::View, needs: &mut crate::later::Needs<'a>) {
+        if let (Some(curve), false) = (&self.curve, view == crate::View::Leaf) {
+            self.draw.needs(curve.burls, self.finish, view, needs);
+        }
+    }
+
+    /// The programs a tree still to come has its wood drawn through.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn expected<'a>(
+        &'a self,
+        material: &MaterialParams,
+        needs: &mut crate::later::Needs<'a>,
+    ) {
+        let finish = finish_of(material);
+        self.draw.needs(false, finish, crate::View::Whole, needs);
+    }
+
     /// The wood into the sun's map.
     pub fn draw_shadow(
         &self,
@@ -262,10 +284,3 @@ impl Wood {
         }
     }
 }
-
-/// Avoid compiling the additional wood pipelines on cold starts with dormant materials.
-/// Browser devices, unlike native ones, are bound to the page's thread.
-#[cfg(target_arch = "wasm32")]
-pub(crate) type OnDemand<T> = std::sync::LazyLock<T, Box<dyn FnOnce() -> T>>;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) type OnDemand<T> = std::sync::LazyLock<T, Box<dyn FnOnce() -> T + Send + Sync>>;

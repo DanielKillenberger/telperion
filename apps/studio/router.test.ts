@@ -363,6 +363,7 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
       ...base,
       seed: 99,
       library: {
+        id: "comm-9",
         name: "Community Oak",
         author: "@tester",
         licence: "CC0",

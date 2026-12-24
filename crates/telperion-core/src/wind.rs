@@ -13,7 +13,11 @@
 //! add their moment to the limbs they reach, in wind or in calm, and the
 //! wood too fine to be a limb flexes on its limb (`twig`).
 
-use crate::{foliage::Instances, surface::Bounds, Result};
+use crate::{
+    foliage::{withered, Instances},
+    surface::Bounds,
+    Result,
+};
 use grid::SpatialGrid;
 use gust::turbulent_wind;
 use math::{clamp_vec, saturate_vec, Quat, V3};
@@ -328,15 +332,28 @@ impl WindSolver {
             );
         }
         let grid = SpatialGrid::build(&self.samples, self.bounds);
-        let map_one = |inst: Instances| -> Vec<u32> {
-            (0..inst.len())
-                .map(|i| {
-                    let p = inst.position(i);
-                    grid.nearest([p.x as f32, p.y as f32, p.z as f32])
-                })
-                .collect()
+        let limb = |inst: &Instances, i: usize| {
+            let p = inst.position(i);
+            grid.nearest([p.x as f32, p.y as f32, p.z as f32])
         };
-        (foliage.map(map_one), organ.map(map_one))
+        // An inflorescence moves as one, with the limb at its seat: a floret
+        // can hang nearer to another. Its rachis follows its florets.
+        let seated = |inst: Instances| {
+            let mut seat = None;
+            let mut limbs: Vec<u32> = (0..inst.len())
+                .rev()
+                .map(|i| {
+                    if withered(inst.leaves[i]) {
+                        seat = Some(limb(&inst, i));
+                    }
+                    seat.unwrap_or_else(|| limb(&inst, i))
+                })
+                .collect();
+            limbs.reverse();
+            limbs
+        };
+        let leaves = |inst: Instances| (0..inst.len()).map(|i| limb(&inst, i)).collect();
+        (foliage.map(leaves), organ.map(seated))
     }
 
     /// Number of simulated structural limbs.

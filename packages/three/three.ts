@@ -231,7 +231,11 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
       if (!stalk) for (let k = 0; k < 12; k++) flowers.instanceMatrix.array[16 * i + k] = 0;
     }
     parts.at(-1)!.geometry.setAttribute("aAlong", new BufferAttribute(coords, 2));
-    if (moving) ride(parts.at(-1)!, output.organ.limbIds, leaves.length / LEAF_WORDS, InstancedBufferAttribute);
+    if (moving) {
+      ride(flowers, output.organ.limbIds, flowers.count, InstancedBufferAttribute);
+      const seats = seated(leaves, flowers.instanceMatrix.array);
+      if (seats) flowers.geometry.setAttribute("aSeat", new InstancedBufferAttribute(seats, 3));
+    }
   }
   if (moving) {
     if (output.surface) output.surface.chunks.forEach((chunk, k) => ride(parts[k], chunk.limbIds, chunk.positions.length / 3, BufferAttribute));
@@ -322,6 +326,19 @@ function ride(
   }
   mesh.geometry.setAttribute("aLimbId", new Attribute(limbIds, 1));
   mesh.frustumCulled = false;
+}
+
+/** Where each flower's inflorescence sits: at the first rachis from the flower
+ * on. All its flowers move about that one point, so their stalks stay joined.
+ * None where the flowers have no rachis. */
+function seated(leaves: Uint32Array, matrices: ArrayLike<number>): Float32Array | undefined {
+  const count = leaves.length / LEAF_WORDS, seats = new Float32Array(3 * count);
+  let seat = -1;
+  for (let i = count - 1; i >= 0; i--) {
+    if (leaves[LEAF_WORDS * i + 2] >>> 31) seat = i;
+    if (seat >= 0) for (let k = 0; k < 3; k++) seats[3 * i + k] = matrices[16 * seat + 12 + k];
+  }
+  return seat < 0 ? undefined : seats;
 }
 
 /** Gives every placement of `mesh` what the crown's light reads of it. */

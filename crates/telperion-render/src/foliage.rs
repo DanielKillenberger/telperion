@@ -6,18 +6,19 @@
 mod fruit;
 use telperion_core::{foliage::Element, math::Vec3, mesh, surface::Bounds};
 
+#[cfg(any(test, target_arch = "wasm32"))]
+use crate::later::{Needed, Needs};
 use crate::{
     buffer::{self, Held, Region},
     device::Gpu,
+    later::{Later, Module},
     select::{Level, Select, SelectPipelines},
     view::View,
     Camera, FrameStats,
 };
 
-/// Coarsest-level triangle count ceiling for the opaque foliage depth prepass.
-/// Low-triangle elements spend more time in fragment shading than vertex work,
-/// so a depth prepass wins; dense high-triangle elements are vertex-bound and
-/// draw faster in a single `Depth::Surface` pass.
+/// Coarsest-level triangle count ceiling for the opaque foliage depth prepass,
+/// and for what Clay, which is cheap to shade, draws twice.
 pub(crate) const PREPASS_MAX_COARSEST_TRIS: u32 = 64;
 /// An element of more triangles than this at its finest is a shoot, a compound
 /// leaf or a flower of many parts. Only what is drawn twice is shaded by what
@@ -157,7 +158,7 @@ fn element_bounds(positions: &[Vec3]) -> Option<Bounds> {
 pub(crate) struct FoliagePipelines {
     pub(crate) inspecting: bool,
     variants: std::sync::Arc<Variants>,
-    shadow: wgpu::RenderPipeline,
+    shadow: Later<wgpu::RenderPipeline>,
     select: SelectPipelines,
 }
 
@@ -229,18 +230,35 @@ struct Programs {
     output: crate::pass::Surface,
 }
 
+impl Programs {
+    /// The set for organs that carry their own state, stated at first use.
+    fn developing(&self, gpu: &Gpu) -> &Draw {
+        self.developing.get_or_init(|| {
+            let light = fruit::Fruit::light_layout(gpu);
+            let light = Some(&light);
+            Draw::compile(
+                gpu,
+                &self.layouts,
+                self.surface,
+                self.output,
+                light,
+                self.inspecting,
+            )
+        })
+    }
+}
+
 struct Draw {
-    fruit_shadow: Option<wgpu::RenderPipeline>,
-    depth: wgpu::RenderPipeline,
-    pipeline: wgpu::RenderPipeline,
-    dew: Option<wgpu::RenderPipeline>,
-    plain: wgpu::RenderPipeline,
-    clay_depth: wgpu::RenderPipeline,
-    clay_pipeline: wgpu::RenderPipeline,
-    clay_plain: wgpu::RenderPipeline,
-    depth_fade: wgpu::RenderPipeline,
-    pipeline_fade: wgpu::RenderPipeline,
-    plain_fade: wgpu::RenderPipeline,
+    fruit_shadow: Option<Later<wgpu::RenderPipeline>>,
+    depth: Later<wgpu::RenderPipeline>,
+    pipeline: Later<wgpu::RenderPipeline>,
+    dew: Option<Later<wgpu::RenderPipeline>>,
+    plain: Later<wgpu::RenderPipeline>,
+    clay_depth: Later<wgpu::RenderPipeline>,
+    clay_pipeline: Later<wgpu::RenderPipeline>,
+    clay_plain: Later<wgpu::RenderPipeline>,
+    depth_fade: Later<wgpu::RenderPipeline>,
+    pipeline_fade: Later<wgpu::RenderPipeline>,
 }
 
 impl Draw {
@@ -253,9 +271,12 @@ impl Draw {
         inspecting: bool,
     ) -> Self {
         let groups = layouts.each_ref().map(Some);
-        let source = crate::shaders::foliage_variant(light.is_some());
-        let source = crate::shaders::inspection(source, inspecting);
-        let shader = crate::shaders::module(gpu, "foliage", source);
+        let (device, developing) = (gpu.clone(), light.is_some());
+        let shader = Module::from(move || {
+            let source = crate::shaders::foliage_variant(developing);
+            let source = crate::shaders::inspection(source, inspecting);
+            crate::shaders::module(&device, "foliage", source)
+        });
         let buffers = vertex_layout();
         let depth = crate::pass::prepass_pipeline(
             gpu,
@@ -347,16 +368,6 @@ impl Draw {
             fade_stage,
             "foliage fade",
         );
-        let plain_fade = crate::pass::lit_pipeline(
-            gpu,
-            &groups,
-            &shader,
-            surface,
-            &buffers,
-            crate::pass::Depth::Surface,
-            fade_stage,
-            "foliage surface fade",
-        );
         Self {
             fruit_shadow: light.map(|layout| {
                 crate::depth_pipeline(
@@ -396,7 +407,6 @@ impl Draw {
             clay_plain,
             depth_fade,
             pipeline_fade,
-            plain_fade,
         }
     }
 }
@@ -408,7 +418,7 @@ pub struct Foliage {
     programs: std::sync::Arc<Programs>,
     variants: std::sync::Arc<Variants>,
     developing: bool,
-    shadow: wgpu::RenderPipeline,
+    shadow: Later<wgpu::RenderPipeline>,
     select: Select,
     positions: Option<Held>,
     normals: Option<Held>,
@@ -475,16 +485,7 @@ impl Foliage {
             p
         };
         if self.developing {
-            next.developing.get_or_init(|| {
-                Draw::compile(
-                    gpu,
-                    &next.layouts,
-                    next.surface,
-                    next.output,
-                    Some(&fruit::Fruit::light_layout(gpu)),
-                    enabled,
-                )
-            });
+            next.developing(gpu);
         }
         self.select.inspecting = enabled;
         self.programs = next.clone();
@@ -571,17 +572,7 @@ impl Foliage {
     ) -> Option<Bounds> {
         self.developing = !foliage.instances.development.is_empty();
         if self.developing {
-            let p = &self.programs;
-            p.developing.get_or_init(|| {
-                Draw::compile(
-                    gpu,
-                    &p.layouts,
-                    p.surface,
-                    p.output,
-                    Some(&fruit::Fruit::light_layout(gpu)),
-                    p.inspecting,
-                )
-            });
+            self.programs.developing(gpu);
         }
         let element = self.drawn(&foliage.element);
         self.fruit = if foliage
@@ -590,7 +581,7 @@ impl Foliage {
             .iter()
             .any(|state| state[1] != 0)
         {
-            fruit::Fruit::new(gpu, &element, self.program().fruit_shadow.as_ref().unwrap())
+            fruit::Fruit::new(gpu, &element)
         } else {
             None
         };
@@ -748,6 +739,59 @@ impl Foliage {
             && finest as u32 / 3 <= PREPASS_MAX_FINEST_TRIS
     }
 
+    /// Binds what every draw of the crown reads, where this view has one.
+    fn bind(&self, pass: &mut wgpu::RenderPass<'_>, wind: &wgpu::BindGroup) -> bool {
+        let (Some(positions), Some(normals), Some(coords), Some(indices)) =
+            (&self.positions, &self.normals, &self.coords, &self.indices)
+        else {
+            return false;
+        };
+        pass.set_bind_group(3, wind, &[]);
+        pass.set_vertex_buffer(0, positions.live());
+        pass.set_vertex_buffer(1, normals.live());
+        pass.set_vertex_buffer(2, coords.live());
+        pass.set_index_buffer(indices.live(), wgpu::IndexFormat::Uint32);
+        true
+    }
+
+    /// Draws through `program` the levels whose index counts `of` picks:
+    /// how many draws it took. A program no level is drawn through is not set.
+    fn draw_levels(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        program: &Later<wgpu::RenderPipeline>,
+        of: impl Fn(usize) -> bool,
+    ) -> u32 {
+        let mut draws = 0;
+        for (level, range) in self.select.levels().iter().enumerate() {
+            if !of(range.len()) {
+                continue;
+            }
+            let Some((arguments, offset)) = self.select.arguments(level) else {
+                break;
+            };
+            if draws == 0 {
+                pass.set_pipeline(program);
+            }
+            if !self.select.bind_level(pass, level) {
+                break;
+            }
+            pass.draw_indexed_indirect(arguments, offset);
+            draws += 1;
+        }
+        draws
+    }
+
+    /// What `draws` of the whole crown are counted as.
+    fn drawn_crown(&self, draws: u32) -> FrameStats {
+        let instances = self.select.instances();
+        FrameStats {
+            draw_calls: draws,
+            triangles: self.finest_triangles().saturating_mul(instances),
+            instances,
+        }
+    }
+
     /// Depth prepass only for prepass-eligible foliage levels (used before SSAO).
     pub(crate) fn draw_depth(
         &self,
@@ -755,129 +799,52 @@ impl Foliage {
         view: View,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
-        if view == View::Bare || view == View::Leaf {
+        if view == View::Bare || view == View::Leaf || !self.bind(pass, wind) {
             return FrameStats::default();
-        }
-        let (Some(positions), Some(normals), Some(coords), Some(indices)) =
-            (&self.positions, &self.normals, &self.coords, &self.indices)
-        else {
-            return FrameStats::default();
-        };
-        let levels = self.select.levels();
-        let has_prepass = levels.iter().any(|l| self.prepass(l.len()));
-        if !has_prepass {
-            return FrameStats::default();
-        }
-        pass.set_bind_group(3, wind, &[]);
-        pass.set_vertex_buffer(0, positions.live());
-        pass.set_vertex_buffer(1, normals.live());
-        pass.set_vertex_buffer(2, coords.live());
-        pass.set_index_buffer(indices.live(), wgpu::IndexFormat::Uint32);
-        pass.set_pipeline(&self.program().depth);
-        let mut draws = 0;
-        for (level, range) in levels.iter().enumerate() {
-            if !self.prepass(range.len()) {
-                continue;
-            }
-            let Some((arguments, offset)) = self.select.arguments(level) else {
-                break;
-            };
-            if !self.select.bind_level(pass, level) {
-                break;
-            }
-            pass.draw_indexed_indirect(arguments, offset);
-            draws += 1;
         }
         FrameStats {
-            draw_calls: draws,
+            draw_calls: self.draw_levels(pass, &self.program().depth, |l| self.prepass(l)),
             triangles: 0,
             instances: 0,
         }
     }
 
-    /// Lit pass after `draw_depth`: prepassed levels shade with `Depth::Prepassed`,
-    /// while dense foliage levels draw in one pass via `self.program().plain`.
+    /// Lit pass after `draw_depth`. A dense level that pass left out lays its
+    /// depth here, after the screen's shade was read, which it must not
+    /// change. Shading a leaf costs far more than placing it, so in either
+    /// case only the nearest one is shaded.
     pub(crate) fn draw_lit(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         view: View,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
-        if view == View::Bare {
+        if view == View::Bare || !self.bind(pass, wind) {
             return FrameStats::default();
         }
-        let (Some(positions), Some(normals), Some(coords), Some(indices)) =
-            (&self.positions, &self.normals, &self.coords, &self.indices)
-        else {
-            return FrameStats::default();
-        };
-        let Some(finest) = self.select.levels().last().cloned() else {
-            return FrameStats::default();
-        };
-        pass.set_bind_group(3, wind, &[]);
-        pass.set_vertex_buffer(0, positions.live());
-        pass.set_vertex_buffer(1, normals.live());
-        pass.set_vertex_buffer(2, coords.live());
-        pass.set_index_buffer(indices.live(), wgpu::IndexFormat::Uint32);
-        let mut draws = 0;
-        let levels = self.select.levels();
-        let has_plain = levels.iter().any(|l| !self.prepass(l.len()));
-        let has_prepass = levels.iter().any(|l| self.prepass(l.len()));
-        if has_plain {
-            pass.set_pipeline(&self.program().plain);
-            for (level, range) in levels.iter().enumerate() {
-                if self.prepass(range.len()) {
-                    continue;
-                }
-                let Some((arguments, offset)) = self.select.arguments(level) else {
-                    break;
-                };
-                if !self.select.bind_level(pass, level) {
-                    break;
-                }
-                pass.draw_indexed_indirect(arguments, offset);
-                draws += 1;
-            }
-        }
-        if has_prepass {
-            pass.set_pipeline(&self.program().pipeline);
-            for (level, range) in levels.iter().enumerate() {
-                if !self.prepass(range.len()) {
-                    continue;
-                }
-                let Some((arguments, offset)) = self.select.arguments(level) else {
-                    break;
-                };
-                if !self.select.bind_level(pass, level) {
-                    break;
-                }
-                pass.draw_indexed_indirect(arguments, offset);
-                draws += 1;
-            }
-        }
-        let instances = self.select.instances();
-        FrameStats {
-            draw_calls: draws,
-            triangles: (finest.len() as u32 / 3).saturating_mul(instances),
-            instances,
-        }
+        let program = self.program();
+        let laid = self.draw_levels(pass, &program.depth, |l| !self.prepass(l));
+        self.drawn_crown(laid + self.draw_levels(pass, &program.pipeline, |_| true))
     }
 
     /// Direct-to-output Clay draw, bypassing `Rgba16Float` so alpha-to-coverage
-    /// stays byte-identical to `master` across every GPU.
+    /// stays byte-identical to `master` across every GPU. Clay is cheap to
+    /// shade, so a dense level is drawn once.
     pub(crate) fn draw_clay(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
         view: View,
         wind: &wgpu::BindGroup,
     ) -> FrameStats {
-        self.draw_inner(
-            pass,
-            view,
-            wind,
-            &self.program().clay_plain,
-            [&self.program().clay_depth, &self.program().clay_pipeline],
-        )
+        if view == View::Bare || !self.bind(pass, wind) {
+            return FrameStats::default();
+        }
+        let program = self.program();
+        let mut draws = self.draw_levels(pass, &program.clay_plain, |l| !self.light(l));
+        for pipeline in [&program.clay_depth, &program.clay_pipeline] {
+            draws += self.draw_levels(pass, pipeline, |l| self.light(l));
+        }
+        self.drawn_crown(draws)
     }
 
     pub(crate) fn draw_with_fade(
@@ -887,96 +854,79 @@ impl Foliage {
         wind: &wgpu::BindGroup,
         crossfade: bool,
     ) -> FrameStats {
-        let plain_pipe = if crossfade {
-            &self.program().plain_fade
-        } else {
-            &self.program().plain
-        };
-        let prepass_pipes = if crossfade {
-            [&self.program().depth_fade, &self.program().pipeline_fade]
-        } else {
-            [&self.program().depth, &self.program().pipeline]
-        };
-        self.draw_inner(pass, view, wind, plain_pipe, prepass_pipes)
-    }
-
-    fn draw_inner(
-        &self,
-        pass: &mut wgpu::RenderPass<'_>,
-        view: View,
-        wind: &wgpu::BindGroup,
-        plain_pipe: &wgpu::RenderPipeline,
-        prepass_pipes: [&wgpu::RenderPipeline; 2],
-    ) -> FrameStats {
-        if view == View::Bare {
+        if view == View::Bare || !self.bind(pass, wind) {
             return FrameStats::default();
         }
-        let (Some(positions), Some(normals), Some(coords), Some(indices)) =
-            (&self.positions, &self.normals, &self.coords, &self.indices)
-        else {
-            return FrameStats::default();
-        };
-        let Some(finest) = self.select.levels().last().cloned() else {
-            return FrameStats::default();
-        };
-        pass.set_bind_group(3, wind, &[]);
-        pass.set_vertex_buffer(0, positions.live());
-        pass.set_vertex_buffer(1, normals.live());
-        pass.set_vertex_buffer(2, coords.live());
-        pass.set_index_buffer(indices.live(), wgpu::IndexFormat::Uint32);
+        let program = self.program();
         if view == View::Leaf {
-            pass.set_pipeline(plain_pipe);
+            let Some(finest) = self.select.levels().last().cloned() else {
+                return FrameStats::default();
+            };
+            pass.set_pipeline(&program.plain);
             self.select.bind_leaf(pass);
-            pass.draw_indexed(finest.clone(), 0, 0..1);
+            pass.draw_indexed(finest, 0, 0..1);
             return FrameStats {
                 draw_calls: 1,
-                triangles: finest.len() as u32 / 3,
+                triangles: self.finest_triangles(),
                 instances: 1,
             };
         }
-        let mut draws = 0;
-        let levels = self.select.levels();
-        let has_plain = levels.iter().any(|l| !self.light(l.len()));
-        let has_prepass = levels.iter().any(|l| self.light(l.len()));
-        if has_plain {
-            pass.set_pipeline(plain_pipe);
-            for (level, range) in levels.iter().enumerate() {
-                if self.light(range.len()) {
-                    continue;
-                }
-                let Some((arguments, offset)) = self.select.arguments(level) else {
-                    break;
-                };
-                if !self.select.bind_level(pass, level) {
-                    break;
-                }
-                pass.draw_indexed_indirect(arguments, offset);
-                draws += 1;
-            }
+        let pipelines = if crossfade {
+            [&program.depth_fade, &program.pipeline_fade]
+        } else {
+            [&program.depth, &program.pipeline]
+        };
+        self.drawn_crown(
+            pipelines
+                .into_iter()
+                .map(|pipeline| self.draw_levels(pass, pipeline, |_| true))
+                .sum(),
+        )
+    }
+
+    /// The programs a crown still to come is drawn through, `developing` when
+    /// its organs carry their own state.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn expected<'a>(&'a self, gpu: &Gpu, developing: bool, needs: &mut Needs<'a>) {
+        let program = match developing {
+            true => self.programs.developing(gpu),
+            false => &self.programs.standard,
+        };
+        needs.extend([&self.shadow, &program.depth, &program.pipeline].map(|p| p as &dyn Needed));
+        needs.extend(self.select.programs());
+    }
+
+    /// The programs this crown is drawn through in `view`.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn needs<'a>(&'a self, view: View, dew: bool, needs: &mut Needs<'a>) {
+        if self.positions.is_none() || view == View::Bare {
+            return;
         }
-        if has_prepass {
-            for pipeline in prepass_pipes {
-                pass.set_pipeline(pipeline);
-                for (level, range) in levels.iter().enumerate() {
-                    if !self.light(range.len()) {
-                        continue;
-                    }
-                    let Some((arguments, offset)) = self.select.arguments(level) else {
-                        break;
-                    };
-                    if !self.select.bind_level(pass, level) {
-                        break;
-                    }
-                    pass.draw_indexed_indirect(arguments, offset);
-                    draws += 1;
-                }
-            }
+        let program = self.program();
+        if view == View::Leaf {
+            needs.push(&program.plain);
+            return;
         }
-        let instances = self.select.instances();
-        FrameStats {
-            draw_calls: draws,
-            triangles: (finest.len() as u32 / 3).saturating_mul(instances),
-            instances,
+        needs.push(&self.shadow);
+        needs.extend(self.select.programs());
+        if view == View::Clay {
+            let levels = self.select.levels();
+            if levels.iter().any(|l| self.light(l.len())) {
+                needs.push(&program.clay_depth);
+                needs.push(&program.clay_pipeline);
+            }
+            if levels.iter().any(|l| !self.light(l.len())) {
+                needs.push(&program.clay_plain);
+            }
+        } else {
+            needs.push(&program.depth);
+            needs.push(&program.pipeline);
+        }
+        if self.casts_fruit() {
+            needs.extend(program.fruit_shadow.as_ref().map(|p| p as &dyn Needed));
+        }
+        if dew {
+            needs.extend(program.dew.as_ref().map(|p| p as &dyn Needed));
         }
     }
 

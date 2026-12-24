@@ -1,32 +1,30 @@
 use super::pair::Pair;
-use crate::device::Gpu;
+use crate::{
+    device::Gpu,
+    later::{Later, Module},
+};
 use telperion_core::material::MaterialParams;
 use wgpu::util::DeviceExt;
 
 pub(super) struct Graph {
-    curvature: wgpu::ComputePipeline,
-    surface: wgpu::ComputePipeline,
-    mip: wgpu::ComputePipeline,
+    curvature: Later<wgpu::ComputePipeline>,
+    surface: Later<wgpu::ComputePipeline>,
+    mip: Later<wgpu::ComputePipeline>,
 }
 
 impl Graph {
-    pub(super) fn new(gpu: &Gpu, module: &wgpu::ShaderModule) -> Self {
-        let make = |entry| {
-            gpu.device
-                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some(entry),
-                    layout: None,
-                    module,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    cache: None,
-                })
-        };
+    pub(super) fn new(gpu: &Gpu, module: &Module) -> Self {
+        let make = |entry| super::baking(gpu, module, entry);
         Self {
             curvature: make("bake_curvature"),
             surface: make("bake_surface"),
             mip: make("bake_mip"),
         }
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(super) fn programs(&self) -> [&dyn crate::later::Needed; 3] {
+        [&self.curvature, &self.surface, &self.mip]
     }
 
     pub(super) fn bake(
@@ -265,10 +263,12 @@ mod tests {
             ..material()
         };
         atlas.hero(&gpu, &m, Anatomy::default());
+        atlas.bake(&gpu);
         let smooth = texels(&gpu, &atlas.bark.pair, 0);
         m.plate_scale = 0.0;
         m.peel_curl = 0.0;
         atlas.hero(&gpu, &m, Anatomy::default());
+        atlas.bake(&gpu);
         assert!(smooth == texels(&gpu, &atlas.bark.pair, 0));
     }
 
@@ -375,6 +375,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             m.vein_scale += f64::from(i % 4) * 0.001;
             let a = atlas.assign(&gpu, &m, Anatomy::default(), None).unwrap();
             atlas.commit(&gpu, a);
+            atlas.bake(&gpu);
         }
         assert_eq!(atlas.live_layers(), [4, 4]);
         assert_eq!(atlas.bytes(), 89_478_464);
@@ -389,6 +390,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         let mut forest = MaterialAtlas::new(&gpu);
         let blade = Anatomy::default();
         hero.hero(&gpu, &material(), blade);
+        hero.bake(&gpu);
         for (index, m) in [MaterialParams::default(), material()]
             .into_iter()
             .enumerate()
@@ -397,6 +399,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             assert_eq!(assignment.layers[0], index as u32);
             forest.commit(&gpu, assignment);
         }
+        forest.bake(&gpu);
         let expected = texels(&gpu, &hero.bark.pair, 0);
         assert!(expected == texels(&gpu, &forest.bark.pair, 1));
         assert!(expected != texels(&gpu, &forest.bark.pair, 0));
@@ -415,13 +418,16 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             ..material()
         };
         atlas.hero(&gpu, &m, Anatomy::default());
+        atlas.bake(&gpu);
         let expected = texels(&gpu, &atlas.bark.pair, 0);
         m.bark_grain_scale = 0.018;
         atlas.hero(&gpu, &m, Anatomy::default());
+        atlas.bake(&gpu);
         assert!(expected == texels(&gpu, &atlas.bark.pair, 0));
         let young = probe(&gpu, &atlas.bark.pair, 0, true);
         m.mature_furrow_strength = 0.95;
         atlas.hero(&gpu, &m, Anatomy::default());
+        atlas.bake(&gpu);
         let mature = texels(&gpu, &atlas.bark.pair, 0);
         assert!(expected != mature);
         assert!(young == probe(&gpu, &atlas.bark.pair, 0, true));
@@ -434,9 +440,11 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             ..material()
         };
         atlas.hero(&gpu, &zero_scale, Anatomy::default());
+        atlas.bake(&gpu);
         let base_zero = texels(&gpu, &atlas.bark.pair, 0);
         zero_scale.bark_grain_strength = 0.25;
         atlas.hero(&gpu, &zero_scale, Anatomy::default());
+        atlas.bake(&gpu);
         assert!(
             base_zero == texels(&gpu, &atlas.bark.pair, 0),
             "bark_grain_strength must remain dormant when bark_grain_scale == 0"
@@ -448,9 +456,10 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         let Some(gpu) = super::super::test_gpu() else {
             return;
         };
-        let atlas = MaterialAtlas::new(&gpu);
-        let bake = |values| {
-            atlas.bark.bake_layer(&gpu, 0, &values);
+        let mut atlas = MaterialAtlas::new(&gpu);
+        let mut bake = |values| {
+            atlas.bark.restate(0, values);
+            atlas.bake(&gpu);
             texels(&gpu, &atlas.bark.pair, 0)
         };
         let values = inputs(&material()).values;
@@ -504,6 +513,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
                     ..material()
                 };
                 atlas.hero(&gpu, &m, Anatomy::default());
+                atlas.bake(&gpu);
                 let bytes = texels(&gpu, &atlas.bark.pair, 0);
                 let mean = |mip: usize| {
                     bytes
@@ -548,6 +558,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         };
         let mut atlas = MaterialAtlas::new(&gpu);
         atlas.hero(&gpu, &material(), Anatomy::default());
+        atlas.bake(&gpu);
         let src = format!(
             "{}\n{}",
             shaders::bark_bake(),
@@ -639,6 +650,7 @@ fn seam_direct(@builtin(global_invocation_id) id: vec3u) {
             .material;
         let mut atlas = MaterialAtlas::new(&gpu);
         atlas.hero(&gpu, &oak, Anatomy::default());
+        atlas.bake(&gpu);
         let gpu_bytes = texels(&gpu, &atlas.bark.pair, 0);
 
         let inputs = telperion_materials::BarkBakeInputs::from_material(&oak);

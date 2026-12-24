@@ -57,7 +57,8 @@ namespace
 
     /**
      * What can hold a flower, in pieces: the wood is piece 0, then each inflorescence's rachis. The flowers
-     * come after them and are not in the cells: 66,000 of them would meet each other in every one.
+     * come after them. They are in the cells only where stalks fork, and so hold each other: 66,000 of them
+     * would meet in every one.
      */
     struct FPieces
     {
@@ -243,7 +244,8 @@ FTelperionBlossomCount AuditBlossoms(const UTelperionTreeComponent& Tree, int32 
     }
     const int32 FirstFlower = Pieces.Held.Num();
     Pieces.Hold(1, TouchCm);
-    Pieces.bInCells = false;
+    // A flower's [7] is above 0 where its stalk may stand on another's.
+    Pieces.bInCells = bStalks && Flowers->GetInstanceCount() > 0 && Flowers->PerInstanceSMCustomData[7] > 0.0f;
     AddInstances(Pieces, Flowers, FlowerLod, Stalk, bStalks);
 
     Out.Flowers = Pieces.Held.Num() - FirstFlower;

@@ -3,7 +3,7 @@ use std::ffi::{CStr, CString};
 use std::ptr;
 
 #[test]
-fn abi_version_presets_and_462_float_blend_roundtrip() {
+fn abi_version_presets_and_463_float_blend_roundtrip() {
     assert_eq!(telperion_abi_version(), TELPERION_ABI_VERSION);
     let n = telperion_param_count();
     assert_eq!(n as usize, telperion_core::catalogue::entries().count());
@@ -84,7 +84,7 @@ fn abi_version_presets_and_462_float_blend_roundtrip() {
             }
         }
 
-        // Every shipped preset in CATALOGUE must round-trip cleanly through the 462-float f32 buffer.
+        // Every shipped preset in CATALOGUE must round-trip cleanly through the 463-float f32 buffer.
         let mut buf = vec![0.0f32; n as usize];
         for idx in 0..presets {
             assert_eq!(

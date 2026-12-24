@@ -44,8 +44,13 @@ function rootPages(probeOnly: boolean): Plugin {
     name: "telperion:root-pages",
     enforce: "post",
     configureServer(server) {
-      server.middlewares.use((req, _, next) => {
+      server.middlewares.use((req, res, next) => {
         const url = new URL(req.url!, "http://localhost");
+        // The hosted site's list of planted gifts: none stand in a local valley.
+        if (url.pathname === "/api/landscape/gifts") {
+          res.setHeader("Content-Type", "application/json");
+          return res.end('{"gifts":[]}');
+        }
         const rewritten = rewriteSitePath(url.pathname, probeOnly, false);
         if (rewritten) req.url = rewritten + url.search;
         // Git cannot move local, ignored looks when an existing checkout upgrades.

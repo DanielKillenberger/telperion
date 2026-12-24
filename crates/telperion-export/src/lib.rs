@@ -23,7 +23,6 @@ use serde_json::json;
 pub use telperion_core::colliders::Fit;
 use telperion_core::{
     colliders::{self, Capsule},
-    foliage::withered,
     material::MaterialParams,
     mesh::{self, TreeMesh},
     motion::MotionHierarchy,
@@ -427,11 +426,8 @@ fn summarize(
         if let Some(organ) = &mesh.organ {
             if !organ.element.indices.is_empty() {
                 let elem_tris = (organ.element.indices.len() / 3) as u64;
-                let florets = organ
-                    .instances
-                    .leaves
-                    .iter()
-                    .filter(|&&l| !withered(l))
+                let florets = (0..organ.instances.len())
+                    .filter(|&i| foliage::flower(&organ.instances, i))
                     .count() as u64;
                 if florets > 0 {
                     foliage_element_triangles = add(foliage_element_triangles, elem_tris)?;

@@ -104,6 +104,10 @@ GPU process can take WebGPU away until a reboot (fn-235).
   keyboard, the notch and the free part the stage is told. `PHONE_GPU=1` draws
   the tree and adds the Two Trees and the export; `PHONE_SHOTS=<dir>` saves the
   pictures and `PHONE_ONLY=390` keeps a run to one screen. No CI job runs it.
+- **The Studio's address needs no GPU.** `npm run test:studio-address` walks
+  the page with an agent paired and reads its address and history. The stage
+  is `tests/browser/mock-stage.mjs`; the library and the relay are stand-ins.
+  CI runs it after the export check, in `npm run studio:export:verify`.
 
 ## Live harness proof
 

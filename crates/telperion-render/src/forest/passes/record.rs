@@ -3,6 +3,7 @@
 //! and ONE multisampled vegetation pass.
 use crate::{
     forest::{
+        batch::draw::Leaves,
         csm::{contained_in_near_cascade, NearCascadeUniform},
         passes::FrameContext,
         renderer::{ForestRenderer, ForestStats},
@@ -270,19 +271,26 @@ impl ForestRenderer {
         if let Some(table_group) = self.batch_state.table_group() {
             let scene_group = self.scene.bind_group();
             let shadow_group = self.csm.group();
-            for (fol_pass, crossfade) in [
-                (&self.foliage_selector.steady, false),
-                (&self.foliage_selector.fade, true),
+            let steady = [Leaves::Depth, Leaves::Lit];
+            for (fol_pass, draws) in [
+                (&self.foliage_selector.steady, &steady[..]),
+                (&self.foliage_selector.fade, &[Leaves::Fading]),
             ] {
+                let crossfade = draws == [Leaves::Fading];
                 // Wood has already written its exact depth. Let the
                 // leaf cutouts fill nearer samples before spending bark
-                // lighting on the remaining visible wood.
+                // lighting on the remaining visible wood. Steady leaves lay
+                // their depth first: shading a leaf costs far more than
+                // placing it, so only the nearest one is shaded.
                 let mut fallback_tris = 0u32;
-                for (&(bucket_id, _), slot) in &fol_pass.slots {
-                    if !slot.active() {
-                        continue;
-                    }
-                    if let Some(bucket) = self.foliage_arena.bucket(bucket_id) {
+                for &leaves in draws {
+                    for (&(bucket_id, _), slot) in &fol_pass.slots {
+                        if !slot.active() {
+                            continue;
+                        }
+                        let Some(bucket) = self.foliage_arena.bucket(bucket_id) else {
+                            continue;
+                        };
                         let drawn = self.batch.draw_foliage_indirect(
                             &mut pass,
                             scene_group,
@@ -291,10 +299,12 @@ impl ForestRenderer {
                             bucket,
                             slot,
                             self.gpu_table.pubescent(),
-                            crossfade,
+                            leaves,
                         );
                         stats.draw_calls += drawn.draw_calls;
-                        fallback_tris = fallback_tris.saturating_add(drawn.triangles);
+                        if leaves != Leaves::Depth {
+                            fallback_tris = fallback_tris.saturating_add(drawn.triangles);
+                        }
                     }
                 }
                 for (verts, indices, indirect_args, tris) in
