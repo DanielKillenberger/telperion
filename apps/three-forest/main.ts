@@ -2,6 +2,7 @@
  * and 450 seedlings, drawn by `telperion/forest`. `?api=webgpu` draws it with
  * WebGPURenderer, `?view=ground` starts at a walker's eye, `?shadows=0` leaves
  * the shadows out, `?trees=0.1` plants a tenth, `?finest=` sets the finest step, `?group=` and `?leaf=` set the two limits in pixels.
+ * `?preset=silver-birch` plants 4,000 trees of that one kind.
  * `?rows=1440` chooses detail for a picture that high whatever its size.
  * Hold W or S, or drag and scroll, to move. */
 import {
@@ -14,7 +15,9 @@ import { ThreeForest, type ForestModel } from "telperion/forest";
 
 const asked = new URLSearchParams(location.search), number = (name: string, or: number) => Number(asked.get(name) ?? or);
 /** Preset, age, seed after the preset's own, and how many stand in the forest. */
-const MIX: [string, number, number, number][] = [
+const MIX: [string, number, number, number][] = asked.has("preset") ? [
+  [asked.get("preset")!, 40, 0, 1100], [asked.get("preset")!, 25, 1, 1500], [asked.get("preset")!, 9, 2, 1400],
+] : [
   ["norway-spruce", 40, 0, 700], ["norway-spruce", 25, 1, 900], ["norway-spruce", 9, 2, 800],
   ["scots-pine", 40, 0, 400], ["scots-pine", 25, 1, 600], ["scots-pine", 9, 2, 600], ["norway-spruce", 4, 3, 450],
 ];

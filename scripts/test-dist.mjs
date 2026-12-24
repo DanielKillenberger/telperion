@@ -166,7 +166,7 @@ if (args[0] === '--refused') {
   }
 } else {
   const present = new Set(await readdir(dist));
-  for (const file of ['telperion.js', 'telperion.wasm', 'field.js', 'presets.js', 'voxelize.js', 'three.js', 'three-light.js', 'three-bark.js', 'three-marks.js', 'three-stalk.js', 'bake.js']) {
+  for (const file of ['telperion.js', 'telperion.wasm', 'field.js', 'presets.js', 'voxelize.js', 'three.js', 'three-light.js', 'three-bark.js', 'three-marks.js', 'three-stalk.js', 'forest.js', 'bake.js']) {
     if (!present.has(file)) throw Error(`dist/${file} is missing; run npm run build first`);
   }
   // Every file the export map names is in dist, the declarations among them.
@@ -176,7 +176,7 @@ if (args[0] === '--refused') {
   }
   // The adapter carries neither Three.js nor the package: it imports both
   // by name, so a consumer without Three.js pays nothing for it.
-  for (const [file, reads] of [['three.js', './three-bark.js,./three-light.js,telperion,three'], ['three-light.js', './three-bark.js,three'], ['three-bark.js', 'telperion,three'], ['three-marks.js', './three-bark.js'], ['three-stalk.js', './three-bark.js']]) {
+  for (const [file, reads] of [['three.js', './three-bark.js,./three-light.js,telperion,three'], ['three-light.js', './three-bark.js,three'], ['three-bark.js', 'telperion,three'], ['three-marks.js', './three-bark.js'], ['three-stalk.js', './three-bark.js'], ['forest.js', './three-light.js,telperion/three,three']]) {
     const imported = [...readFileSync(new URL(file, dist), 'utf8').matchAll(/(?:^|;)import\b[^"']*["']([^"']+)["']/gm)].map(m => m[1]).sort();
     if (imported.join() !== reads) throw Error(`dist/${file} imports ${imported.join(', ') || 'nothing'}; it reads ${reads} and nothing else`);
   }

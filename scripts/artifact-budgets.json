@@ -75,6 +75,13 @@
       "baselineOn": "three-js-trees-look-as-good-as-the-studio-s, npm run build"
     },
     {
+      "path": "dist/forest.js",
+      "ceilingBytes": 40000,
+      "reason": "host, 23 Dec 2026: the forest object has an entry of its own beside the Three.js one, under the same wide ceiling",
+      "baselineBytes": 12337,
+      "baselineOn": "a-three-js-forest-of-whole-trees-runs-at-game-speed, npm run build"
+    },
+    {
       "path": "dist/bake.js",
       "ceilingBytes": 16000,
       "reason": "three-js-trees-look-as-good-as-the-studio-s, 23 Dec 2026: the worker that bakes a tree's maps, held at the other small entry scripts' ceiling",
