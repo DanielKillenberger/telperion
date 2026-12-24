@@ -1,0 +1,49 @@
+# Protocol: does a small decision model make the search cheaper and better?
+
+Written on 24 December 2026, before the measured run. One measured run, whatever comes out. A bar missed ends the idea; nothing is repaired and tried again.
+
+## The run
+
+One fresh session of the large model (Opus 5.6) does both species, teak first, working only by `PAGE.md`. It reads the trial's brief, starts `drive.py` once per species, looks at one last sheet per species and picks or refuses. The small model is Gemini Decision 2 (`ask.py`).
+
+| | Teak | Hawthorn |
+|---|---|---|
+| Age, seeds | 60 years; 2, 102, 202 | 200 years; 5, 105, 205 |
+| Start | the rows of `79caab7a0` | the rows of `79caab7a0` |
+| Hand-made version | the rows of `c02b783fc`, 24 December, 13:41 | the rows of `3eedd480b`, accepted by the owner |
+| Brief, photographs | the trial's, unchanged | the trial's, unchanged |
+
+- Rows are those in `changes.json` of the named commit, laid over the species' base; what a base leaves out is filled from the engine's baseline. `79caab7a0` differs from `c02b783fc` in 45 rows on the teak and from `16ea4bcea` in 18 on the hawthorn, the numbers `TRIAL.md` states for the trial's own start.
+- A later teak, `a31f33900` of 15:07, came while the trial was running. Its distance is reported beside the other and decides nothing. The owner has called the hand-made teak "Not yet": it is a yardstick, not a good tree.
+- Engine: this branch with `a-grown-tree-s-leaves-sit-the-way-its-species-says` merged in, as in the trial.
+- Driver: four rounds of two steps, as `drive.py` stands in the commit that holds this file. It was tuned on the ghost gum and the rubber tree only. On those its picks took the gum from 1.09 to 0.60 and the rubber tree from 0.69 to 0.65, by the distance below; the last change, a clearer margin for a new form, was not run again on the gum.
+- Rows under `/traits/wood` do not move.
+
+## Bar 1: cost
+
+Under 50,000 new tokens of the large model per species. New tokens are input, cache writes and output of every model call in the session's log, each call once, from the session's start to its last word, divided by two. Tokens read again from the cache stand beside it. The small model's calls and dollars are counted by `ask.py` and stand beside it too.
+
+The session starts as a child session on this machine. Its start may differ in size from the trial's, which was 35,700 tokens on another machine; the bar holds with the start as it is, and the difference is reported.
+
+## Bar 2: result
+
+On both species, the picked tree is closer to the hand-made version than the trial's own result is. If the session refuses the driver's tree and keeps the start, the start is what is measured.
+
+`distance.py` measures it, on the mean of the three seeds, with one engine for all trees:
+
+- the metrics `docs/tuning-search.md` lists. Sizes and amounts count in doublings, shares of the height over 0.25, angles over 30 degrees, none more than 2; then their mean;
+- the outline, the crown's width in ten height bands as a share of the height, each difference over 0.25, none more than 2; then their mean;
+- the distance is the mean of these two.
+
+Closer means a smaller distance by any amount. Both parts are reported, and each seed's own distance, so that a win inside the spread of the seeds is seen as one.
+
+Beside the numbers stands a sheet per species: photograph, start, the trial's result, this result, hand-made, same seed and view. If the numbers and the picture disagree, `RESULT.md` says so.
+
+## What the small model added
+
+- Rows it named that the trial had not moved.
+- Candidates it threw out, and how often that was wrong: thrown out although its distance to the hand-made version was smaller than that of the tree it was compared with. The same for those it kept.
+
+## Limits
+
+At most 2 dollars for the small model with the tuning before it. Google gets pictures of our trees, the reference photographs and plain questions about trees.
