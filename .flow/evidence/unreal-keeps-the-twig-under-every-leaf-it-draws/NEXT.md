@@ -1,6 +1,7 @@
 # What is left after the second pull request (24 Dec 2026)
 
-- The film's forest misses its bar: 52 to 59 % of pictures within 33.3 ms, not 99 %. Three things would close it:
+- The film's forest misses its bar: 11 % of pictures within 33.3 ms, 52 to 59 % with occlusion culling, not 99 %.
+  Occlusion culling leaves holes beside near trunks in 21 pictures, so the owner decides on it. What else would help:
   1. Shoot steps of 32 and 128 triangles in the core, between 6, 64 and 480 (Norway spruce) or 256 (Scots pine). They
      are next, on a branch above `a-leaf-is-drawn-at-the-length-its-species-gives-it`.
   2. Lumen's probes 24 pixels apart in the film (92 % within 33.3 ms). The owner decides that from a still.

@@ -96,11 +96,18 @@ Fog cells of 16 pixels, half-size reflections and no short-range occlusion save 
 `r.VelocityOutputPass=1` makes it slower.
 
 `r.InstanceCulling.OcclusionCull=1` is the largest gain: 41 to 30 ms at f340 and 42 to 36 ms at f965. It skips
-single leaves and shoots that stood behind something in the last picture. It brings no new jumps: over all 990
-pictures 374,452 tiles of 12 by 12 pixels jump by more than 8 of 255, against 375,295 before, in the same pictures.
+single leaves and shoots that stood behind something in the last picture.
 
-**For the film to take over:** `film-years-ahead.patch`, and `r.InstanceCulling.OcclusionCull=1` under
-`[ConsoleVariables]` of its `DefaultEngine.ini`.
+**It makes holes.** What was hidden in the last picture comes out one picture late, so beside a near trunk that moves
+across the view a strip of leaves is missing for one picture and the sky shows. The take was drawn with and without
+the setting, all else the same, and compared: a block of 36 by 36 pixels is wrong for one picture only, by more than
+20 of 255, in 21 of the 990 pictures (102 blocks), and by more than 10 in 79. `culling-holes.jpg` shows f229, f265,
+f435 and f577. A plain count of jumping tiles does not see it (374,644 with, 374,331 without). Unreal has no margin
+to set for this test. R4 asks for no new popping, so the setting is the owner's choice for the film: about 8 ms, or
+no holes.
+
+**For the film to take over:** `film-years-ahead.patch`. If the owner accepts the holes, also
+`r.InstanceCulling.OcclusionCull=1` under `[ConsoleVariables]` of its `DefaultEngine.ini`.
 
 ## Twigs and needles in the film
 

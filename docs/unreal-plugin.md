@@ -21,7 +21,7 @@ You need Unreal Engine 5.9 on Linux with Vulkan. You need no Rust toolchain and 
 
 **Pines and spruces** keep the shape of their needles until a needle is about a pixel wide. A conifer a few metres away therefore costs more than a broadleaf: a 40-year-old Scots pine 5 m away took 11 ms a frame at 1080p on an RTX 3080, an oak 6 ms.
 
-**In a forest, switch on occlusion culling for instances:** put `r.InstanceCulling.OcclusionCull=1` under `[ConsoleVariables]` in your project's `Config/DefaultEngine.ini`. Unreal then skips single leaves and shoots that stand behind something. It is off by default in Unreal 5.9. A film scene of a dense forest went from 41 to 33 ms a frame.
+**In a dense forest, try occlusion culling for instances:** put `r.InstanceCulling.OcclusionCull=1` under `[ConsoleVariables]` in your project's `Config/DefaultEngine.ini`. Unreal then skips single leaves and shoots that stand behind something. It is off by default in Unreal 5.9. A film scene of a dense forest went from 41 to 33 ms a frame. The price: a leaf that comes out from behind something appears one frame late, so a strip of sky can flash beside a near trunk when the camera moves fast.
 
 ## 1. Install Unreal Engine 5.9 on Arch / Omarchy Linux
 
