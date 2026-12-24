@@ -1,7 +1,7 @@
 /* The forest of the package's README: 4,000 whole trees grown from six models
  * and 450 seedlings, drawn by `telperion/forest`. `?api=webgpu` draws it with
  * WebGPURenderer, `?view=ground` starts at a walker's eye, `?shadows=0` leaves
- * the shadows out, `?trees=0.1` plants a tenth, `?group=` and `?leaf=` set the two limits in pixels.
+ * the shadows out, `?trees=0.1` plants a tenth, `?finest=` sets the finest step, `?group=` and `?leaf=` set the two limits in pixels.
  * `?rows=1440` chooses detail for a picture that high whatever its size.
  * Hold W or S, or drag and scroll, to move. */
 import {
@@ -30,7 +30,7 @@ async function grown(): Promise<{ models: ForestModel[]; took: { preset: string;
     const family = structuredClone(presetById(preset));
     family.age = age;
     family.skeleton.seed += seed;
-    const output = engine.build(family, { surface: true, foliage: true, steps: { finest: 0.2, wood: 0.025 } });
+    const output = engine.build(family, { surface: true, foliage: true, steps: { finest: number("finest", 0.07), wood: 0.025 } });
     took.push({ preset, age, growMs: output.diagnostics.timings.coreMs, stepsMs: output.diagnostics.timings.stepsMs });
     models.push({ output, family });
   }
@@ -108,7 +108,7 @@ async function start() {
     sun.target.position.copy(camera.position).addScaledVector(look, 60).setY(0);
     sun.position.copy(sun.target.position).add(new Vector3(60, 90, 40));
     const from = performance.now();
-    forest.update(camera, number("rows", renderer.domElement.height));
+    forest.update(camera, number("rows", renderer.domElement.height), shadows ? sun : undefined);
     const updateMs = performance.now() - from;
     renderer.render(scene, camera);
     return updateMs;

@@ -15,30 +15,80 @@ use crate::{
 };
 use std::ops::Range;
 
-/// One level of an element with only the vertices it draws.
+/// One level of an element with only the vertices it draws, part after part
+/// and the largest first. Parts share no vertex: a shoot's are its blades.
 struct Mesh {
     /// Which of the element's vertices each one is.
     sources: Vec<u32>,
     indices: Vec<u32>,
+    /// Where each part ends in the two.
+    ends: Vec<[usize; 2]>,
 }
 
 impl Mesh {
     fn of(element: &Element, level: &Level) -> Self {
         let drawn = level.indices.start as usize..level.indices.end as usize;
-        let drawn = &element.level_indices[drawn];
+        let drawn = parts(&element.positions, &element.level_indices[drawn]);
         let mut own = vec![u32::MAX; element.positions.len()];
         let mut sources = Vec::new();
         let mut indices = Vec::new();
-        for &v in drawn {
-            let at = &mut own[v as usize];
-            if *at == u32::MAX {
-                *at = sources.len() as u32;
-                sources.push(v);
+        let mut ends = Vec::with_capacity(drawn.len());
+        for part in drawn {
+            for v in part {
+                let at = &mut own[v as usize];
+                if *at == u32::MAX {
+                    *at = sources.len() as u32;
+                    sources.push(v);
+                }
+                indices.push(*at);
             }
-            indices.push(*at);
+            ends.push([sources.len(), indices.len()]);
         }
-        Self { sources, indices }
+        Self {
+            sources,
+            indices,
+            ends,
+        }
     }
+
+    /// How many parts the piece for `count` elements has: one alone has all
+    /// of its own, and of many together each lends its share.
+    fn parts(&self, count: usize) -> usize {
+        (self.ends.len() + count / 2) / count.max(1)
+    }
+
+    /// The vertices and the indices of the first `parts`, at least one.
+    fn first(&self, parts: usize) -> (&[u32], &[u32]) {
+        let [vertices, indices] = self.ends[parts.max(1) - 1];
+        (&self.sources[..vertices], &self.indices[..indices])
+    }
+}
+
+/// The triangles of a mesh by the parts that share no vertex, the largest
+/// first.
+fn parts(positions: &[Vec3], indices: &[u32]) -> Vec<Vec<u32>> {
+    let triangles = indices.as_chunks::<3>().0;
+    let mut part: Vec<usize> = (0..positions.len()).collect();
+    let mut joined = true;
+    while joined {
+        joined = false;
+        for t in triangles {
+            let all = t.map(|v| part[v as usize]);
+            let least = all.into_iter().fold(usize::MAX, usize::min);
+            joined |= all != [least; 3];
+            t.iter().for_each(|&v| part[v as usize] = least);
+        }
+    }
+    let mut of = vec![(0.0, Vec::new()); positions.len()];
+    for t in triangles {
+        let [a, b, c] = t.map(|v| positions[v as usize]);
+        let (area, held) = &mut of[part[t[0] as usize]];
+        *area += (b - a).cross(c - a).length();
+        held.extend(t);
+    }
+    of.retain(|(_, held)| !held.is_empty());
+    of.sort_by(|a, b| b.0.total_cmp(&a.0));
+    of.into_iter().map(|(_, held)| held).collect()
 }
 
 /// Every leaf of a tree, or every flower.
@@ -134,13 +184,14 @@ impl<'a> Crown<'a> {
             ball: (low.lerp(high, 0.5), reach),
             spreads: Vec::new(),
         };
-        let grown = Spread::of(&crown.piece([255, 255]));
+        let all = crown.mesh.ends.len();
+        let grown = Spread::of(&crown.piece([255, 255], all));
         crown.spreads = (0..crown.matrices.len())
             .map(|i| {
                 let m = &crown.matrices[i];
                 let own = match crown.instances.development.is_empty() {
                     true => grown,
-                    false => Spread::of(&crown.piece(crown.stage(i))),
+                    false => Spread::of(&crown.piece(crown.stage(i), all)),
                 };
                 let scale = instances.reference.scale(instances.leaves[i]);
                 let mut spread = own.carried(m);
@@ -172,10 +223,10 @@ impl<'a> Crown<'a> {
         e.positions[v] * (f64::from(stage[usize::from(skin)]) / 255.0)
     }
 
-    /// The coarsest mesh's vertices at a stage of growth.
-    fn piece(&self, stage: [u8; 2]) -> Vec<Vec3> {
+    /// The vertices of the coarsest mesh's first `parts` at a stage of growth.
+    fn piece(&self, stage: [u8; 2], parts: usize) -> Vec<Vec3> {
         let of = |&v: &u32| self.grown(v, stage);
-        self.mesh.sources.iter().map(of).collect()
+        self.mesh.first(parts).0.iter().map(of).collect()
     }
 
     /// Covers what all of them cover, each drawn in full.
@@ -278,14 +329,17 @@ impl<'a> Crown<'a> {
 
     /// Calls `each` with every piece's group, its points and its fit.
     fn fitted(&self, pieces: &Pieces, wide: f64, mut each: impl FnMut(&[u32], &[Vec3], &Fit)) {
-        let grown = Own::of(self.piece([255, 255]));
+        let whole = |parts| Own::of(self.piece([255, 255], parts));
+        let grown: Vec<Own> = (1..=self.mesh.ends.len()).map(whole).collect();
         for group in &pieces.groups {
             let group = &pieces.order[group.clone()];
+            let parts = self.mesh.parts(group.len()).max(1);
             if self.instances.development.is_empty() {
-                each(group, &grown.points, &self.fit(group, &grown, wide));
+                let own = &grown[parts - 1];
+                each(group, &own.points, &self.fit(group, own, wide));
             } else {
                 let largest = self.largest(group) as usize;
-                let own = Own::of(self.piece(self.stage(largest)));
+                let own = Own::of(self.piece(self.stage(largest), parts));
                 each(group, &own.points, &self.fit(group, &own, wide));
             }
         }
@@ -293,37 +347,38 @@ impl<'a> Crown<'a> {
 
     pub(super) fn cover_pieces(&self, pieces: &Pieces, wide: f64, cover: &mut Cover) {
         let mut points = Vec::new();
-        self.fitted(pieces, wide, |_, own, fit| {
+        self.fitted(pieces, wide, |group, own, fit| {
+            let (_, indices) = self.mesh.first(self.mesh.parts(group.len()));
             points.clear();
             points.extend(own.iter().map(|&p| fit.point(p)));
-            cover.triangles(&points, &self.mesh.indices);
+            cover.triangles(&points, indices);
         });
     }
 
     /// Writes the pieces after what `out` holds.
     pub(super) fn write(&self, pieces: &Pieces, wide: f64, out: &mut StepFoliage) {
-        let mesh = &self.mesh;
         let sky = &self.instances.sky_visibility;
         self.fitted(pieces, wide, |group, own, fit| {
+            let (sources, indices) = self.mesh.first(self.mesh.parts(group.len()));
             let first = out.placements.len() as u32;
             let largest = self.largest(group);
             let seen: u32 = group
                 .iter()
                 .map(|&i| u32::from(sky.get(i as usize).copied().unwrap_or(255)))
                 .sum();
-            for (p, n) in own.iter().zip(normals(own, &mesh.indices)) {
+            for (p, n) in own.iter().zip(normals(own, indices)) {
                 super::push(&mut out.positions, fit.point(*p));
                 super::push_normal(&mut out.normals, fit.normal(n));
             }
-            for &v in &mesh.sources {
+            for &v in sources {
                 let at = 2 * v as usize;
                 let coords = self.element.coords.get(at..at + 2);
                 out.coords.extend(coords.unwrap_or(&[0.0; 2]));
             }
-            out.placements.extend(mesh.sources.iter().map(|_| largest));
+            out.placements.extend(sources.iter().map(|_| largest));
             let seen = (f64::from(seen) / group.len() as f64).round() as u8;
-            out.sky_visibility.extend(mesh.sources.iter().map(|_| seen));
-            out.indices.extend(mesh.indices.iter().map(|i| first + i));
+            out.sky_visibility.extend(sources.iter().map(|_| seen));
+            out.indices.extend(indices.iter().map(|i| first + i));
         });
     }
 }

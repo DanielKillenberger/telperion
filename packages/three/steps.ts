@@ -44,7 +44,11 @@ export function buildThreeSteps(output: TreeOutput, family: Family, { tsl, crown
     const count = f.placements.length, isLeaf = (v: number) => v < f.flowers;
     const leaves = plain(f, unorm(count, 3, v => placementColour(f.placements[v], isLeaf(v) ? leaf : petal, variation)));
     leaves.setAttribute("aShade", new BufferAttribute(shades(f), 4, true));
-    if (f.flowers < count) leaves.setAttribute("aAlong", new BufferAttribute(Float32Array.from({ length: count }, (_, v) => isLeaf(v) ? 0 : f.coords[2 * v]), 1));
+    const seen = output.foliage?.blades, coarse = output.foliage?.levels?.[0].indices;
+    if (seen?.some(b => b) && coarse && !(globalThis as { noRound?: boolean }).noRound) {
+      const own = [...new Set(coarse)];
+      leaves.setAttribute("aAlong", new BufferAttribute(Float32Array.from({ length: 3 * count }, (_, i) => i % 3 < 2 ? f.coords[2 * Math.floor(i / 3) + i % 3] : seen[own[Math.floor(i / 3) % own.length]] / 4), 3));
+    } else if (f.flowers < count) leaves.setAttribute("aAlong", new BufferAttribute(Float32Array.from({ length: count }, (_, v) => isLeaf(v) ? 0 : f.coords[2 * v]), 1));
     // A flower has no outline to be cut to: it reads the leaf's opaque middle.
     if (map) leaves.setAttribute("uv", unorm(count, 2, v => isLeaf(v) ? [f.coords[2 * v], 0.5 + 0.5 * f.coords[2 * v + 1]] : [0.5, 0.5]));
     const trunk = plain(w, new BufferAttribute(woodColours(w.barkAges, rgb(m, "bark"), rgb(m, "mature"), rgb(m, "shoot")), 3, true));

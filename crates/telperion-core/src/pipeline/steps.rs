@@ -205,7 +205,10 @@ impl<'a> Tree<'a> {
     /// The tree in groups of `size`, and whether a finer step would only draw
     /// it one by one.
     fn step(&self, size: f64) -> (Step, bool) {
-        let (wood, cover, twigs) = self.wood(size);
+        // Twigs are gathered wider the more of the tree its leaves make up,
+        // which hide them: up to twice as wide, and no wider on a bare one.
+        let leafy = 1.0 - self.bare / self.whole.max(self.bare).max(1.0);
+        let (wood, cover, twigs) = self.wood(size * (1.0 + leafy));
         let crowns: [Option<(&Crown, Pieces)>; 2] = self
             .crowns
             .each_ref()

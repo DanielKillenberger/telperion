@@ -8,7 +8,7 @@
  * the detail its own distance asks for. */
 import {
   Box3, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Sphere, Vector3,
-  type BufferGeometry, type Material, type OrthographicCamera, type PerspectiveCamera,
+  type BufferGeometry, type DirectionalLight, type Material, type OrthographicCamera, type PerspectiveCamera,
 } from "three";
 import type { Family, TreeOutput } from "telperion";
 import { buildThreeSteps, buildThreeTree, type TelperionThreeTree, type ThreeTreeOptions, type ThreeTreeSteps } from "telperion/three";
@@ -36,8 +36,7 @@ export interface ForestOptions extends Pick<ThreeTreeOptions, "tsl" | "crownLigh
 
 /** A placed tree, to move or remove it by. */
 export interface ForestTree { readonly model: number; readonly matrix: Matrix4 }
-/** `away` is its distance from the camera in metres, in the last update. */
-interface Placed extends ForestTree { scale: number; slot: number; away: number; ball: Sphere; back: Matrix4 }
+interface Placed extends ForestTree { scale: number; slot: number; ball: Sphere; back: Matrix4 }
 
 /** What stands nearest is drawn first, so that the card shades little of what
  * it hides: a finer step before a coarser one, and a tree's own leaves first. */
@@ -109,9 +108,9 @@ interface Shared {
 export class ThreeForest extends Group {
   private readonly models: Shared[];
   private readonly trees: Placed[] = [];
-  /** The same trees, nearest first, so that what they hide is not shaded. */
-  private readonly order: Placed[] = [];
   private readonly view = new Frustum();
+  /** What the sun's shadow map holds. */
+  private lit?: Frustum;
   private readonly seen = new Matrix4();
   private readonly eye = new Vector3();
   private readonly at = new Vector3();
@@ -135,9 +134,8 @@ export class ThreeForest extends Group {
   /** Places a tree of model `model`; `matrix` must scale it evenly. */
   plant(model: number, matrix: Matrix4): ForestTree {
     if (!this.models[model]) throw Error(`The forest has ${this.models.length} models and no model ${model}`);
-    const tree: Placed = { model, matrix: new Matrix4(), scale: 1, slot: this.trees.length, away: 0, ball: new Sphere(), back: new Matrix4() };
+    const tree: Placed = { model, matrix: new Matrix4(), scale: 1, slot: this.trees.length, ball: new Sphere(), back: new Matrix4() };
     this.trees.push(tree);
-    this.order.push(tree);
     this.move(tree, matrix);
     return tree;
   }
@@ -153,7 +151,6 @@ export class ThreeForest extends Group {
   /** Takes a tree out. No other tree is rebuilt. */
   fell(tree: ForestTree): void {
     const own = this.own(tree), last = this.trees.pop()!;
-    this.order.splice(this.order.indexOf(own), 1);
     if (last === own) return void (own.slot = -1);
     this.trees[own.slot] = last;
     last.slot = own.slot;
@@ -168,32 +165,37 @@ export class ThreeForest extends Group {
 
   /** Chooses what is drawn for `camera`, whose picture is `height` pixels
    * high. Call it once a frame, before the frame is rendered. The forest
-   * itself must stand unmoved in the scene. */
-  update(camera: PerspectiveCamera | OrthographicCamera, height: number): void {
+   * itself must stand unmoved in the scene. With `shadowLayer`, `sun` is the
+   * light that casts its shadows: what its shadow map cannot hold is not drawn
+   * into it. */
+  update(camera: PerspectiveCamera | OrthographicCamera, height: number, sun?: DirectionalLight): void {
     const { shadowLayer, shadowReach = 15 } = this.options;
     camera.updateMatrixWorld();
     this.view.setFromProjectionMatrix(this.seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
     this.eye.setFromMatrixPosition(camera.matrixWorld);
+    if (sun) {
+      sun.updateWorldMatrix(true, false);
+      sun.target.updateWorldMatrix(true, false);
+      sun.shadow.updateMatrices(sun);
+    }
+    this.lit = sun?.shadow.getFrustum();
     // Pixels a metre spans one metre away, or anywhere for a camera without perspective.
     const focal = camera.projectionMatrix.elements[5] * height / 2, deep = "isPerspectiveCamera" in camera;
     for (const { lists, cells } of this.models) {
       for (const list of lists.values()) list.count = 0;
       for (const cell of cells) cell.clear();
     }
-    for (const tree of this.order) {
-      tree.away = Math.max(camera.near, tree.scale * this.models[tree.model].box.distanceToPoint(this.at.copy(this.eye).applyMatrix4(tree.back)));
-    }
-    this.order.sort((a, b) => a.away - b.away);
-    for (const tree of this.order) {
+    for (const tree of this.trees) {
       const inside = this.view.intersectsSphere(tree.ball), near = this.ball;
       if (!inside) {
         near.center.copy(tree.ball.center);
         near.radius = tree.ball.radius + shadowReach;
         if (!this.view.intersectsSphere(near)) continue;
       }
-      const metre = focal * tree.scale / (deep ? tree.away : 1);
+      const away = tree.scale * this.models[tree.model].box.distanceToPoint(this.at.copy(this.eye).applyMatrix4(tree.back));
+      const metre = focal * tree.scale / (deep ? Math.max(camera.near, away) : 1);
       if (inside || shadowLayer === undefined) this.draw(tree, metre, deep ? focal * tree.scale : 0);
-      if (shadowLayer !== undefined) this.shade(tree, metre, shadowLayer);
+      if (shadowLayer !== undefined && (!this.lit || this.lit.intersectsSphere(tree.ball))) this.shade(tree, metre, shadowLayer);
     }
     for (const { lists } of this.models) for (const list of lists.values()) list.show();
   }
@@ -244,6 +246,6 @@ export class ThreeForest extends Group {
       tree.dispose();
       steps.dispose();
     }
-    this.trees.length = this.order.length = 0;
+    this.trees.length = 0;
   }
 }

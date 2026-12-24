@@ -46,7 +46,7 @@ try {
               sums.set(kind, [sum[0] + 1, sum[1] + o.count, sum[2] + o.count * each / 1e6]);
             }
             const rows = [...sums].sort((a, b) => b[1][2] - a[1][2]);
-            return { update, draws: rows.reduce((n, r) => n + r[1][0], 0), Mtri: rows.reduce((n, r) => n + r[1][2], 0), rows: rows.slice(0, 16).map(([k, v]) => `${k}: ${v[0]} draws, ${v[1]} placed, ${v[2].toFixed(2)} M`) };
+            return { update, draws: rows.reduce((n, r) => n + r[1][0], 0), Mtri: rows.reduce((n, r) => n + r[1][2], 0), rows: rows.slice(0, 24).map(([k, v]) => `${k}: ${v[0]} draws, ${v[1]} placed, ${v[2].toFixed(2)} M`) };
           }
           const gl = gpu ? null : renderer.getContext(), pixel = new Uint8Array(4), all = [], update = [], submit = [];
           for (let i = frames > 8 ? -8 : -1; i < frames; i++) {

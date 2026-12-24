@@ -128,7 +128,7 @@ fn holds(name: &str, g: &Grown) {
         let share = if bare { 0.035 } else { 0.015 };
         assert!(t.top <= pixel.max(share * t.height), "{name}: {t:?}");
         assert!(
-            bare || t.outline <= pixel.max(0.025 * t.height),
+            bare || t.outline <= (2.0 * pixel).max(0.025 * t.height),
             "{name}: {t:?}"
         );
         assert!((0.95..=1.05).contains(&t.mean), "{name}: {t:?}");
