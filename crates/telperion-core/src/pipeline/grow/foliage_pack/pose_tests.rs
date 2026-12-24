@@ -114,29 +114,41 @@ fn a_grown_birchs_leaves_can_hang() {
     assert!(up < -0.85, "the mean leaf points {up:.2} up");
 }
 
-/// Which leaves outlast the winter is each leaf's own draw, not its pose.
+/// How many leaves outlast the winter is the leaf's years. Tipping a leaf up
+/// or down leaves it alone; turning it about its twig shifts it by a third at
+/// the very most, and never sheds the crown.
 #[test]
-fn a_hanging_crown_keeps_as_many_leaves_in_winter() {
+fn a_crown_keeps_its_leaves_in_winter_however_they_sit() {
     let mut f = Preset::SilverBirch.parameters();
     (f.skeleton.seed, f.age) = (1, 12.);
     f.traits.wood.leaf_years = 1.25;
-    let p = &mut f.canopy;
-    (p.outward, p.forward_lean, p.lean_rise) = (0., 0., 0.);
-    p.scatter = 0.;
-    let winter = |upward: f64| {
+    f.canopy.scatter = 0.;
+    let winter = |[upward, outward, forward_lean, lean_rise]: [f64; 4]| {
         let mut f = f.clone();
-        f.canopy.upward = upward;
+        let p = &mut f.canopy;
+        (p.upward, p.outward) = (upward, outward);
+        (p.forward_lean, p.lean_rise) = (forward_lean, lean_rise);
         let mut session = crate::mesh::GrowthSession::begin(f).unwrap();
         session.grow_to(12.).unwrap();
         let mut count = |at| session.drawn(at).unwrap().foliage.instances.len() as f64;
         count(11.5) / count(12.)
     };
-    let (standing, hanging) = (winter(0.), winter(-4.));
-    assert!(standing > 0.15, "{standing:.3} of the leaves stay");
-    assert!(
-        (hanging / standing - 1.).abs() < 0.02,
-        "{hanging:.3} of {standing:.3}"
-    );
+    let plain = winter([0.; 4]);
+    assert!(plain > 0.15, "{plain:.3} of the leaves stay");
+    let ends = [
+        [-4., 0., 0., 0.],
+        [1., 0., 0., 0.],
+        [0., -1., 0., 0.],
+        [0., 1., 0., 0.],
+        [0., 0., -1., 0.],
+        [0., 0., 1., 0.],
+        [0., 0., 0., -2.],
+        [0., 0., 0., 2.],
+    ];
+    let shares = ends.map(|pose| winter(pose) / plain);
+    let near = |s: &[f64], by: f64| s.iter().all(|s| (s - 1.).abs() < by);
+    assert!(near(&shares[..2], 0.02), "{shares:.3?}");
+    assert!(near(&shares, 0.35), "{shares:.3?}");
 }
 
 #[test]

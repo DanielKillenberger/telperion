@@ -19,8 +19,14 @@ fn trees() -> Vec<(&'static str, Family)> {
     compound.canopy.rachis_length = 0.12;
     let mut splayed = grown("norway-spruce", 10.).1;
     splayed.canopy.leaf_splay = 1.;
+    let mut flattened = splayed.clone();
+    flattened.canopy.spray_flatten = 1.;
+    let mut paired = flattened.clone();
+    (paired.canopy.leaf_splay, paired.canopy.opposite_leaves) = (0., 1.);
     vec![
         ("splayed", splayed),
+        ("splayed and flattened", flattened),
+        ("flattened pairs", paired),
         grown("silver-birch", 10.),
         grown("yoshino-cherry", 10.),
         grown("norway-spruce", 10.),
@@ -66,6 +72,9 @@ fn holds(clause: &str, f: &Family, built: &Built) -> bool {
     let grouped = p.leaflet_count > 1. && p.rachis_length > 0.;
     let base = p.leaf_bases > 0. && p.leaf_base_length > 0.;
     let spines = grouped && p.acanthophylls > 0. && p.acanthophyll_length > 0.;
+    // Needles in pairs are neither flattened nor pressed (`spray.rs`).
+    let free = 1. - p.opposite_leaves;
+    let (flat, pressed) = (p.spray_flatten * free, e.scale_appress * free);
     match clause {
         "only a placement with no twig table reads it, which no production caller passes"
         | "every grown tree: only leaves set along bare wood read it"
@@ -75,8 +84,11 @@ fn holds(clause: &str, f: &Family, built: &Built) -> bool {
             p.rosette_fronds > 0. && crown.is_none_or(|c| c.bearers.is_empty())
         }
         "broad leaves" => !needles(e),
-        "needles fully splayed (`leafSplay` one)" => {
-            needles(e) && p.leaf_splay >= 1. && e.scale_appress <= 0. && p.spray_flatten <= 0.
+        "needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one)" => {
+            needles(e) && p.leaf_splay >= 1. && pressed <= 0. && flat <= 0.
+        }
+        "needles combed flat (`sprayFlatten` one and `oppositeLeaves` zero)" => {
+            needles(e) && flat >= 1. && pressed <= 0.
         }
         "round needles (`sectionRoundness` one) and no fronds" => {
             needles(e) && e.section_roundness >= 1. && p.rosette_fronds <= 0.
