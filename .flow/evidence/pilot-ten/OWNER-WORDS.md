@@ -11,3 +11,22 @@ Seen on the large page, photograph beside render. No species was marked good eno
 - Rubber tree: "same drooping problem where in reality the tree has leaves hanging ours seems erect."
 - Frangipani: "this is really good i'd say. Our materials aren't ark enough at the ground. And again leaves are too erect!"
 - Witch hazel: "too many leaves. too many twigs and leaves are too erect!"
+
+## The owner's verdict, 24 Dec 2026, 13:11
+
+Given on the round of the afternoon, one large photograph beside large drawings. The approved rows stand in `changes.json`; a "good enough" species is not changed again without a new word from the owner.
+
+| Species | Verdict of 24 Dec 2026, 13:11 | Rows |
+|---|---|---|
+| 111 Lime | **good enough** | L18, commit feb848c4d |
+| 66 Acacia | **good enough** | A12, commit 3ad59d993 |
+| 196 Rubber tree | **good enough** | commit 017a75e8b |
+| 86 Crape myrtle | **good enough** | commit 2baa051a3 |
+| 90 Frangipani | **good enough** | commit b26fe1de0 |
+| 174 Chinese windmill palm | **good enough** | commit fd3fe0e93 |
+| 22 Hawthorn | not yet: "flower structure too random doesn't match the actual one. now flowers on lower branches and clearly following along branches in almost sausage like subtle ways" | commit 16ea4bcea |
+| 71 Ghost gum | not yet: "Branching structure is pretty close so i'd give that a pass"; "the foliage structure isn't right ... we have like plumes/clusters of leaves at the end. We're not quite matching that" | G10, commit 0061ad02b, not in `changes.json` |
+| 9 Witch hazel | not yet: "too many branches it seems like" | commit 244ce5f69 |
+| 185 Teak | "Not yet" | T12, commit 9299a70ab, not in `changes.json` |
+
+The rows of lime and acacia were found on local branch `species/lime-acacia-teak`; its `VALUES.md` tells how. `111-70.jpg` and `66-115.jpg` show twelve seeds of each.
