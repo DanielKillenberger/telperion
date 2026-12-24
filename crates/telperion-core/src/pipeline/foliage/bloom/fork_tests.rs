@@ -34,8 +34,6 @@ struct Read {
     gap: f64,
     /// The least any smaller stalk's way agrees with its way from the seat.
     outwards: f64,
-    /// The most any smaller stalk is longer than the rest of its bearer.
-    longer: f64,
 }
 
 /// Every cluster of one row, its stalks matched to what bears them. The axis
@@ -47,7 +45,6 @@ fn read(p: &BloomParams) -> Read {
         joints: 0,
         gap: 0.,
         outwards: 1.,
-        longer: f64::NEG_INFINITY,
     };
     for cluster in umbels(p) {
         let rachis = cluster.iter().find(|(m, _)| m.1);
@@ -67,19 +64,9 @@ fn read(p: &BloomParams) -> Read {
             let off = off.map(|(_, (a, b))| {
                 let line = *b - *a;
                 let t = (*foot - *a).dot(line) / line.length_squared();
-                let at = *a + line * t.clamp(0., 1.);
-                ((at - *foot).length(), (*b - at).length())
+                (*a + line * t.clamp(0., 1.) - *foot).length()
             });
-            // Of stalks that touch at one joint, the bearer is the one on which
-            // most is left.
-            let touching = |a: (f64, f64), b: (f64, f64)| match (a.0 - b.0).abs() < 2e-6 {
-                true => (a.0.min(b.0), a.1.max(b.1)),
-                false if a.0 < b.0 => a,
-                false => b,
-            };
-            let (gap, rest) = off.fold((f64::INFINITY, 0.), touching);
-            all.gap = all.gap.max(gap);
-            all.longer = all.longer.max((*tip - *foot).length() - rest);
+            all.gap = all.gap.max(off.fold(f64::INFINITY, f64::min));
             let way = or(*tip - *foot, Vec3::Y);
             all.outwards = all.outwards.min(way.dot(or(*tip - seat, Vec3::Y)));
         }
@@ -110,14 +97,63 @@ fn stalks_fork_by_degree_and_every_joint_holds() {
             assert!(r.outwards > 0.6, "a stalk runs across the cluster");
         }
         before = r.joints;
-        // Where all fork, to a step of the length a flower's state keeps.
-        assert!(
-            branching < 1. || r.longer < p.pedicel / 255.,
-            "{}",
-            r.longer
-        );
     }
     assert!(before > 45 * 60, "{before} joints on sixty clusters at 1");
+}
+
+/// One cluster's stalks set out at random from an axis that is a point, and
+/// joined: here the bearer of each is known, and nothing is rounded.
+fn joined(p: &BloomParams, cluster: u64) -> Vec<fork::Stalk> {
+    let axis = Axis::laid(Vec3::ZERO, Vec3::Y, p);
+    let mut stalks: Vec<_> = (0..p.florets as u64)
+        .map(|i| {
+            let draw = |k: u64| unit(child(child(cluster, i), k), FLORET_VIGOUR);
+            let lean = (p.spread * draw(0)).to_radians();
+            let turn = std::f64::consts::TAU * draw(1);
+            let level = Vec3::new(turn.cos(), 0., turn.sin());
+            fork::Stalk {
+                t: 1.,
+                base: axis.at(1.).0,
+                toward: Vec3::Y * lean.cos() + level * lean.sin(),
+                long: p.pedicel * (1. - p.pedicel_variation * draw(2)),
+                lever: 1.,
+                vigour: draw(3),
+                load: 0.,
+                on: None,
+            }
+        })
+        .collect();
+    fork::join(&mut stalks, p, &axis);
+    stalks
+}
+
+#[test]
+fn a_forked_stalk_is_shorter_than_the_rest_of_its_bearer() {
+    for spread in [30., 65., 90.] {
+        for pedicel_variation in [0., 0.2, 0.3, 0.6, 1.] {
+            for florets in [60., 250.] {
+                let p = BloomParams {
+                    spread,
+                    pedicel_variation,
+                    ..rowan(florets, 1.)
+                };
+                let mut forks = 0;
+                for s in (0..60).map(|c| joined(&p, c)).collect::<Vec<_>>() {
+                    for (k, along, long) in
+                        s.iter().filter_map(|s| s.on.map(|o| (o.0, o.1, s.long)))
+                    {
+                        forks += 1;
+                        let rest = s[k].long - along;
+                        assert!(
+                            long < rest + 1e-12,
+                            "{long} m on {rest} m at {spread}, {pedicel_variation}"
+                        );
+                    }
+                }
+                assert!(forks > 60, "{forks} forks at {spread}, {pedicel_variation}");
+            }
+        }
+    }
 }
 
 /// Each flower's way to the nearest other, over all clusters, on average.
@@ -134,24 +170,34 @@ fn nearest(ends: &[(Vec3, Vec3)]) -> f64 {
 
 #[test]
 fn groups_draw_together_and_nothing_jumps() {
-    let at = |branching: f64| -> Vec<(Vec3, Vec3)> {
-        let p = rowan(60., branching);
-        let florets = umbels(&p).into_iter().flatten().filter(|(m, _)| !m.1);
-        florets.map(|f| ends(&p, &f)).collect()
-    };
-    let bare = at(0.);
-    let mut last = bare.clone();
-    for k in 1..=100 {
-        let now = at(f64::from(k) / 100.);
-        for ((foot, tip), (old, before)) in now.iter().zip(&last) {
-            // A joint crosses the whole stalk in a tenth of the row.
-            assert!((*foot - *old).length() < 0.012, "a joint jumped at {k}");
-            assert!((*tip - *before).length() < 0.012, "a flower jumped at {k}");
+    for (spread, pedicel_variation) in [(65., 0.), (65., 0.3), (30., 1.), (90., 0.6), (90., 1.)] {
+        let at = |branching: f64| -> Vec<(Vec3, Vec3)> {
+            let p = BloomParams {
+                spread,
+                pedicel_variation,
+                ..rowan(60., branching)
+            };
+            let florets = umbels(&p).into_iter().flatten().filter(|(m, _)| !m.1);
+            florets.map(|f| ends(&p, &f)).collect()
+        };
+        let bare = at(0.);
+        let mut last = bare.clone();
+        let (mut joint, mut flower) = (0.0_f64, 0.0_f64);
+        for k in 1..=100 {
+            let now = at(f64::from(k) / 100.);
+            for ((foot, tip), (old, before)) in now.iter().zip(&last) {
+                joint = joint.max((*foot - *old).length());
+                flower = flower.max((*tip - *before).length());
+            }
+            last = now;
         }
-        last = now;
+        eprintln!("{spread}, {pedicel_variation}: joint {joint} m, flower {flower} m");
+        // A joint crosses the whole stalk, 50 mm, in a tenth of the row.
+        assert!(joint < 0.006, "a joint jumped {joint} m");
+        assert!(flower < 0.003, "a flower jumped {flower} m");
+        let (bare, forked) = (nearest(&bare), nearest(&last));
+        assert!(forked < 0.8 * bare, "{forked} m apart, {bare} before");
     }
-    let (bare, forked) = (nearest(&bare), nearest(&last));
-    assert!(forked < 0.8 * bare, "{forked} m apart, {bare} before");
 }
 
 #[test]

@@ -17,6 +17,8 @@
 
 No stalk's foot is farther than 0.2 mm from what bears it, and none turns more than 17° from its way outwards. With 250 flowers a cluster, 27 stalks leave the axis at 0.85 and 21 at 1, on average. No library species sets the row.
 
+Fully forked, every stalk is shorter than the rest of its bearer, at every `spread` and `pedicelVariation` tried (`a_forked_stalk_is_shorter_than_the_rest_of_its_bearer`). While its joint still slides out it may be longer; the spec's decisions hold the table. Over `stalkBranching` in steps of 0.01 a joint moves at most 4.5 mm and a flower 2.3 mm on stalks of 50 mm, also where stalks differ in length. The wider test found one jump there, of 13.6 mm, which is fixed: a flower whose joint had no way to go yet did not lean.
+
 At 0 a tree at rest is as before. In wind it is not, on purpose: every flower on a shared axis now follows the limb at its cluster's seat, forked or not, so that it stays on its axis. This moves 373 of Telperion's 9,472 flowers and axes and 3,170 of Laurelin's 15,963 to another limb.
 
 ## R3: pictures

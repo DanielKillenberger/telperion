@@ -9,8 +9,10 @@
 //! together, and is as long as the way from there to its own flower. A
 //! bud takes only a bearer from which it still heads outwards, no farther off
 //! its own way from the axis than that angle, on a stalk shorter than the rest
-//! of the bearer; else it stays on the axis. Who bears whom is settled as if every bud forked, and the row then slides each
-//! joint out from the axis along the stalks, so nothing jumps.
+//! of the bearer; else it stays on the axis. Who bears whom is settled as if
+//! every bud forked, and the row then slides each joint out from the axis
+//! along the stalks, so nothing jumps. A stalk starts as long as it was on
+//! the axis, so on its way out it may be longer than the rest of its bearer.
 use super::{fruit, or, presence, Axis, BloomParams, Vec3};
 use crate::math::Transcendental;
 
@@ -73,8 +75,10 @@ pub(super) fn join(stalks: &mut [Stalk], p: &BloomParams, axis: &Axis) {
             if aside > 0. {
                 let share = forked * (aside + joint) / aside;
                 stalks[j].t += (stalks[root].t - own.t) * share;
-                stalks[j].stand(axis.at(stalks[j].t).0, tip);
+                stalks[j].base = axis.at(stalks[j].t).0;
             }
+            let base = stalks[j].base;
+            stalks[j].stand(base, tip);
             continue;
         }
         let mut k = bearer;

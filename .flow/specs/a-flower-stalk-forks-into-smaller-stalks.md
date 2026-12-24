@@ -30,7 +30,17 @@ Found by the tree check on 23 Dec 2026 while it was being built. Parameters cann
 - The fault was named by the session that built the check, not by an independent judge. Evidence and picture: `.flow/evidence/the-tree-check-knows-an-engine-gap-and-writes-its-spec/`.
 - Seven rows were tried at four values each: `florets`, `rachis`, `pedicel`, `pedicelVariation`, `spread`, `spreadVariation`, `droop`. Each moves the flowers; none gives a side stalk stalks of its own.
 - 1.0 does not wait for this; species that need it wait or are replaced (host, 24 Dec 2026).
-- A bud takes a bearer only where its own stalk then keeps heading outwards and is shorter than the rest of the bearer; otherwise the next neighbour, or it stays on the axis, so a few stalks stay there at 1 too (host, 24 Dec 2026). Both are settled for the stalk fully forked. While its joint still slides out from the axis it is up to 5 % longer than the rest of its bearer with 60 flowers: it starts as long as it was on the axis, and to test it at each value would make it jump between bearers, against R2's "by degree".
+- A bud takes a bearer only where its own stalk then keeps heading outwards and is shorter than the rest of the bearer; otherwise the next neighbour, or it stays on the axis, so a few stalks stay there at 1 too (host, 24 Dec 2026).
+- "A smaller stalk is shorter than the rest of its bearer once it has fully forked, at every spread and every variation. While its joint is still sliding out from the axis there is no such promise: it starts as long as it was on the axis, and where stalks differ in length it may be longer than the rest of its bearer. R2's by-degree rule comes first: a stalk never jumps to another bearer, and its flower never jumps, as the parameter rises." (host, 24 Dec 2026). The most a sliding stalk was longer, as a share of `/bloom/pedicel`, over `stalkBranching` 0.05 to 1 with 60 clusters of 60 and of 250 flowers; at 1 none is longer:
+
+  | `pedicelVariation` | `spread` 30 | `spread` 65 | `spread` 90 |
+  | --- | --- | --- | --- |
+  | 0 | 0.7 % | 3.9 % | 7.9 % |
+  | 0.2 | 7.5 % | 6.7 % | 15.3 % |
+  | 0.3 | 10.6 % | 10.1 % | 14.9 % |
+  | 0.6 | 20.2 % | 21.1 % | 19.9 % |
+  | 1 | 24.7 % | 27.0 % | 27.7 % |
+
 - The smaller stalks leave at half of `/bloom/spread`, without a row of their own (host, 24 Dec 2026).
 - The flowers of one stalk draw together, by a fixed share fitted beside a rowan, without a parameter of its own (host, 24 Dec 2026). With every flower kept in its place the forks stood right but the head still read as one ball from the front.
 - A flower that leaves its own axis in the wind is a fault, so the new motion holds for every cluster with a shared axis, not only for forking ones (host, 24 Dec 2026).
