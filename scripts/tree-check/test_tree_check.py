@@ -184,12 +184,13 @@ class Run(unittest.TestCase):
     def test_the_next_round_keeps_the_endings_of_the_last(self):
         old = {"id": 4, "round": 2, "by": "second judge", "letter": "B", "severity": "major", "text": "smooth"}
         old |= {"ending": "defect", "report": "issue 9"}
-        before = {"item": "9", "scientific": "Arbor bad", "common": "bad", "judged": True, "notes": []}
+        before = {"item": "9", "scientific": "Arbor bad", "common": "bad", "judged": True, "notes": ["pale"]}
         write(self.run_dir + "/last/faults.json", [before | {"faults": [old]}])
         check.main("judge", self.run_dir)
         self.answer("first", {"bad": "T:major:a pole"})
         self.answer("second", {"bad": "none"})
         check.main("faults", self.run_dir, self.run_dir + "/last")
+        self.assertEqual(self.entries()["bad"]["notes"], ["pale"])
         held, new = self.entries()["bad"]["faults"]
         self.assertEqual((held, new["id"], new["round"]), (old, 5, 3))
 

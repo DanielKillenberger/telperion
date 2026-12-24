@@ -2,7 +2,7 @@
 
 This step runs after both judges have answered. The judges look at pictures only and never read this file. Whoever sorts is neither the maker of the tree nor one of its judges, never changes a fault or its weight, and says nothing on whether the tree is good enough.
 
-Take every fault in `<run>/faults.json` that has no `ending`. Where a judge or an earlier round has named the same fault already, write `"same_as": <its id>` and no ending. A mended fault that a later round names again is open again. Notes need nothing. Give each fault one answer.
+Take every fault in `<run>/faults.json` that has no `ending`. Where a judge or an earlier round has named the same fault already, write `"same_as": <its id>` and no ending. A mended fault that a later round names again is open again: its new entry takes `same_as` and, once it is settled, an ending of its own. Notes need nothing. Give each fault one answer.
 
 | `ending` | When | Write beside it |
 |---|---|---|

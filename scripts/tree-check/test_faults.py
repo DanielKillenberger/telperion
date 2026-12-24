@@ -59,16 +59,19 @@ class Endings(unittest.TestCase):
         mended, gap = fault(ending="mended", rows={"/a/b": [0, 1]}), fault(**WIND)
         self.assertEqual(word(mended, fault(2, same_as=1)), "at reach")
         self.assertEqual(word(mended, fault(2, same_as=1, round=2)), "not finished")
+        again = fault(2, same_as=1, round=2, ending="mended", rows={"/a/b": [1, 2]})
+        self.assertEqual(word(mended, again), "at reach")
+        self.assertEqual(word(mended, again, fault(3, same_as=1, round=3)), "not finished")
         self.assertEqual(word(gap, fault(2, same_as=1, round=2)), "at reach")
         self.assertEqual(word(gap, fault(2, same_as=7)), "not finished")
         self.assertEqual(word(fault(same_as=2), fault(2, same_as=1)), "not finished")
 
     def test_one_page_of_gaps(self):
         first = [entry(name="Oak"), entry(fault(**WIND), fault(2, **WIND | {"spec": "hang"}), fault(3), name="Elm")]
-        later = [entry(fault(**WIND), fault(2, same_as=1, severity="fatal"), name="Oak")]
+        later = [entry(fault(**WIND), fault(2, same_as=1, letter="I"), name="Oak") | {"judged": False}]
         page = faults.gaps([("a", first), ("b", later)], HELD, "today")
         self.assertLess(page.index("## Twigs bend: 2"), page.index("## Leaves hang: 1"))
-        self.assertIn("- Oak, fatal: a pole. Reads as another plant without it.", page)
+        self.assertIn("- Oak, major: a pole. Reads as another plant without it.", page)
         self.assertIn("- Elm, major: a pole.\n", page)
         self.assertEqual(page.count("Oak"), 1)
 
@@ -94,6 +97,7 @@ class Guard(unittest.TestCase):
                 ("K4 T9 | B", "goes back"),
                 ("K4 T9 B2 | A", "stays"),
                 ("K4 | B", "not compared"),
+                ("K4 T9 B2 | before", "not compared"),
             ):
                 write(run + "/answers/closer-second.0.txt", f"bela whole | {line} | x\n")
                 closer.read(run)

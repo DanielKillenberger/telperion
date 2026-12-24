@@ -168,8 +168,9 @@ class Gap(unittest.TestCase):
         without(lambda g: g.update(known={}), "wind-bends-twigs")
 
     def test_two_needs_that_pull_against_each_other_are_one_gap(self):
-        self.gap["against"] = {"fault": "K:major:one leader", "picture": 1}
-        self.assertIn("another iteration", self.said()[1][0])
+        for same in (1, "1"):
+            self.gap["against"] = {"fault": "K:major:one leader", "picture": same}
+            self.assertIn("another iteration", self.said()[1][0])
         self.gap["against"] = {"fault": "one leader", "picture": 4}
         self.assertIn("the other fault", self.said()[1][0])
         self.gap["against"]["fault"] = "K:major:one leader"

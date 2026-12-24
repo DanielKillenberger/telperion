@@ -11,7 +11,8 @@
   none          the fault is open; `next` may name the try that would settle it
 
 A fault another judge or round has named already takes `same_as`, the id of the first, in
-place of an ending. A fault may also carry a `target` and its `measured` value; nothing reads
+place of an ending. When a later round names a mended fault, it is open again until that
+later entry, beside its `same_as`, gets an ending of its own. A fault may also carry a `target` and its `measured` value; nothing reads
 them yet.
 """
 
@@ -43,7 +44,8 @@ def collect(tree, said, earlier=None):
         {"id": n, "round": number, "by": by, "letter": c, "severity": s, "text": text, "ending": None}
         for n, (by, c, s, text) in enumerate(new, first)
     ]
-    notes = [f"{by}: {c}:{s}:{text}" for by, c, s, text in said or [] if not severe(by, c, s)]
+    notes = list(earlier["notes"]) if earlier else []
+    notes += [f"{by}: {c}:{s}:{text}" for by, c, s, text in said or [] if not severe(by, c, s)]
     return entry | {"faults": kept + faults, "notes": notes}
 
 
@@ -73,21 +75,24 @@ def lacks(fault, held, run):
 
 
 def settled(entry, held, run):
-    """The species' faults, each counted once: [(fault, all who named it, why it is open or none)]."""
+    """The species' faults, each counted once: [(fault, all who named it, why it is open or none)].
+    The ending is that of the last round that gave one."""
     faults = {f["id"]: f for f in entry["faults"]}
     first = {i: f for i, f in faults.items() if f.get("same_as") not in faults or f["same_as"] >= i}
     out = []
     for i, fault in first.items():
         named = [fault, *(f for f in faults.values() if f["id"] not in first and root(f, faults) == i)]
+        ended = [f for f in named if f.get("ending")]
+        last = max(ended, key=lambda f: f["round"], default=fault)
         if fault.get("same_as") is not None:
             why = f"same_as: no earlier fault {fault['same_as']}"
-        elif fault.get("ending") is None:
-            why = fault.get("next") or "nobody has settled it"
-        elif fault["ending"] == "mended" and max(f["round"] for f in named) > fault["round"]:
+        elif not ended:
+            why = next((f["next"] for f in reversed(named) if f.get("next")), "nobody has settled it")
+        elif last["ending"] == "mended" and max(f["round"] for f in named) > last["round"]:
             why = "a later round names it again"
         else:
-            why = "; ".join(lacks(fault, held, run)) or None
-        out.append((fault, named, why))
+            why = "; ".join(lacks(last, held, run)) or None
+        out.append((last, named, why))
     return out
 
 
@@ -119,7 +124,8 @@ def told(fault, named, why):
 
 
 def misleads(named):
-    return any(f["letter"] == "I" or f["severity"] == "fatal" for f in named)
+    """Whether it reads as another plant: letter I is the judges' word for that."""
+    return any(f["letter"] == "I" for f in named)
 
 
 def word(entry, held, run):
@@ -145,7 +151,7 @@ def result(entries, held, run):
 def gaps(runs, held, today):
     """One page over all species: each gap once, with its spec and the species that show
     it, most species first. `runs` are (folder, entries); a species' last run counts."""
-    last = {e["scientific"]: (e, run) for run, entries in runs for e in entries if e["judged"]}
+    last = {e["scientific"]: (e, run) for run, entries in runs for e in entries if e["judged"] or e["faults"]}
     found = {}
     for name, (entry, run) in last.items():
         for fault, named, _ in settled(entry, held, run):

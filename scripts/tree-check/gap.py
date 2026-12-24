@@ -127,7 +127,7 @@ def pull(gap, root):
     if not other:
         return []
     out = [] if FAULT.match(other.get("fault", "")) else ["against: the other fault, as `K:major:...`"]
-    if other.get("picture") == gap.get("picture") or not pictured(gap, root, other.get("picture")):
+    if str(other.get("picture")) == str(gap.get("picture")) or not pictured(gap, root, other.get("picture")):
         out.append(f"against: another iteration, which mends the other fault, with its {view(gap)}")
     return out
 

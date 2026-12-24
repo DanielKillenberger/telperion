@@ -144,8 +144,8 @@ def said(run, judge, key):
             if len(cells) < 3 or name not in key or what.strip() != "whole":
                 continue
             seen = sum(x == y for x, y in zip(re.findall(r"[A-Z][2-9]", cells[1]), key[name]["marks"]))
-            choice = key[name][judge].get(cells[2], cells[2].lower())
-            read = seen >= len(key[name]["marks"]) - 1 and choice in ("before", "after", "equal")
+            choice = (key[name][judge] | {"equal": "equal", "Equal": "equal"}).get(cells[2])
+            read = seen >= len(key[name]["marks"]) - 1
             out[key[name]["item"]] = choice if read else None
     return out
 

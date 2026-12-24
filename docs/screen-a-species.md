@@ -28,7 +28,7 @@ Judges so far: Astra 6.3 first, Opus 5.6 second, read-only, new sessions every r
 | Result | Next |
 |---|---|
 | at reach | on the owner's list: before and after, three trees each, and its gaps in a line or two. The owner decides; nothing is published by this runbook |
-| not finished | the open faults: repair with `tune`, or make the one try that settles them, then a new round, three at most. After the third it goes on the owner's list as not finished, with what is open |
+| not finished | the open faults: repair with `tune`, or make the one try that settles them. After every repair, the last one too, `closer.py` compares before and after (step 5 of "One species" in the README), and what both judges object to goes back. Then a new round, three at most. After the third it goes on the owner's list as not finished, with what is open |
 | not judged | supply what `check.py` names |
 
 "At reach" means that no move that was tried brings the tree closer. It is not a claim that the tree is good enough.
