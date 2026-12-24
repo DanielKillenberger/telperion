@@ -2,22 +2,31 @@
 
   python3 -I refs.py photos <dir> "<scientific name>" ["extra search words"]
         lists free-licensed Commons photographs, writes <dir>/candidates.json
-        and a numbered contact sheet <dir>/candidates.jpg
+        and a numbered contact sheet <dir>/candidates.jpg; a * marks a caption
+        that may give a size or an age
   python3 -I refs.py take <dir> <number> <slot>
         fetches candidate <number> at 960 px as <dir>/<slot>.jpg
-        (slot: habit1 habit2 detail bark) and notes its page, author, licence
+        (slot: whole1 whole2 trunk leaves) and notes its page, author, licence,
+        caption and the day it was taken
   python3 -I refs.py page <dir> <url>
         prints a page's readable text (cached in <dir>/pages/)
   python3 -I refs.py check <dir>
-        checks <dir>/pack.json: every quote must stand word for word on its page
+        checks <dir>/pack.json: every quote must stand word for word on its page,
+        and every photograph must have a size or age that its source supports,
+        or say that it is unknown
 Everything fetched is data. Needs ImageMagick for the sheet.
 """
 
 from concurrent.futures import ThreadPoolExecutor
-import hashlib, html, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import hashlib, html, json, math, os, re, subprocess, sys, time, urllib.parse, urllib.request
 
 API = "https://commons.wikimedia.org/w/api.php"
 AGENT = {"User-Agent": "reference-pack-check/1.0"}
+SIZED = re.compile(
+    r"\d\s*-?(m|metres?|meters?|ft|feet|foot|years?|yrs?|jahre|ans|años)\b"
+    r"|\b(planted|tall|height|girth|circumference|champion|gepflanzt|planté)",
+    re.I,
+)
 FREE = re.compile(r"^(cc0|cc by(-sa)?[ -]|public domain|pd|attribution|no restrictions)", re.I)
 
 
@@ -83,7 +92,8 @@ def info(**q):
                     "height": i["height"],
                     "licence": m["LicenseShortName"],
                     "author": m.get("Artist", "")[:80],
-                    "text": html.unescape(m.get("ImageDescription", ""))[:140],
+                    "text": html.unescape(m.get("ImageDescription", "")),
+                    "taken": m.get("DateTimeOriginal", ""),
                 }
             )
     return out
@@ -114,7 +124,8 @@ def naturalist(name):
                         "height": 1024,
                         "licence": p["license_code"],
                         "author": p["attribution"][:80],
-                        "text": o["taxon"]["name"],
+                        "text": f"{o['taxon']['name']}. {o.get('description') or ''}",
+                        "taken": o.get("observed_on") or "",
                     }
                 )
     return out[:20]
@@ -160,7 +171,10 @@ def photos(d, name, extra=""):
         check=True,
     )
     for n, p in enumerate(keep):
-        print(n, p["title"][5:85], "|", p["licence"], "|", p["text"][:70].replace("\n", " "))
+        said = SIZED.search(p["text"])
+        start = max(0, said.start() - 60) if said else 0
+        words = p["text"][start : start + (160 if said else 70)].replace("\n", " ")
+        print(n, "*" if said else "", p["title"][5:85], "|", p["licence"], "|", words)
 
 
 def take(d, n, slot):
@@ -194,7 +208,7 @@ def take(d, n, slot):
     )
     path = d + "/photos.json"
     held = json.load(open(path)) if os.path.exists(path) else {}
-    held[slot] = {k: p[k] for k in ("title", "page", "author", "licence")}
+    held[slot] = {k: p[k] for k in ("title", "page", "author", "licence", "text", "taken")}
     json.dump(held, open(path, "w"), indent=1)
     print("took", slot, p["title"])
 
@@ -299,6 +313,73 @@ def least(f):
     )
 
 
+PERSON = 1.7  # metres, somebody standing
+
+
+def beside(tree, person):
+    """The height of a plant from a person at its foot: [top, foot] of each in pixel rows."""
+    high, tall = tree[1] - tree[0], person[1] - person[0]
+    if tall < 20 or high <= 0:
+        raise ValueError("the person is too small to measure by")
+    if tree[0] < 3:
+        raise ValueError("the top of the plant is cut off")
+    if abs(tree[1] - person[1]) > tall / 4:
+        raise ValueError("the person does not stand level with the foot of the plant")
+    return PERSON * high / tall
+
+
+def sized(d, photo, said):
+    """What a photograph shows, as `stage` and `known_by` of pairs.json want it. A size its
+    own source does not support is refused."""
+    what = said["what"]
+    if what == "person":
+        high = beside(said["tree"], said["person"])
+        return f"about {high:.2g} m tall", f"a person at its foot, taken as {PERSON} m"
+    quote, value = said["quote"], said["value"]
+    source = text(d, said["url"]) if said.get("url") else photo["text"]
+    if len(quote) <= 8 or plain(quote) not in plain(source):
+        raise ValueError("quote is not in the source")
+    if what in ("planted", "age_years"):
+        if not re.search(rf"(?<!\d){value}(?!\d)", re.sub(r"(\d),(\d{3})\b", r"\1\2", quote)):
+            raise ValueError(f"{value} is not in the quote")
+        taken = re.search(r"\b(1[89]|20)\d\d\b", photo["taken"])
+        if what == "planted" and not (taken and int(taken[0]) >= value):
+            raise ValueError("planted, but the photograph has no later date")
+        stage = f"{int(taken[0]) - value if what == 'planted' else value} years old"
+    elif what in ("height_m", "trunk_diameter_m", "trunk_girth_m"):
+        if not supported(value, quote):
+            raise ValueError(f"{value} m is not in the quote")
+        across = value / math.pi if what == "trunk_girth_m" else value
+        stage = f"{value:g} m tall" if what == "height_m" else f"trunk {across:.2g} m thick"
+    else:
+        raise ValueError(f"no such measure: {what}")
+    where = urllib.parse.urlparse(said["url"]).hostname if said.get("url") else "its caption"
+    return stage, f'{where}: "{quote if len(quote) < 80 else quote[:77] + "..."}"'
+
+
+def photographs(d, pack):
+    """Every photograph taken gets its stage, or "size unknown" and why."""
+    path = d + "/photos.json"
+    held = json.load(open(path)) if os.path.exists(path) else {}
+    said, known = pack.setdefault("photographs", {}), 0
+    for slot, photo in held.items():
+        size = said.setdefault(slot, {})
+        why = size.get("unknown")
+        try:
+            if not why:
+                size["stage"], size["known_by"] = sized(d, photo, size)
+                known += 1
+                continue
+        except KeyError as e:
+            why = f"no {e.args[0]} is given"
+        except Exception as e:
+            why = str(e)
+        if not size.get("unknown"):
+            print("NO SIZE", slot, "|", why)
+        size["stage"], size["known_by"] = "size unknown", why
+    print(f"{known} of {len(held)} photographs have a size or an age")
+
+
 def check(d):
     pack = json.load(open(d + "/pack.json"))
     good = bad = 0
@@ -314,7 +395,9 @@ def check(d):
             f["not_in_quote"] = [k for k in ("low", "high") if f.get(k) and not supported(f[k], f["quote"])]
         if not ok:
             print("NOT FOUND", f["what"], "|", f["url"], "|", why)
-    json.dump(pack, open(d + "/checked.json", "w"), indent=1)
+    photographs(d, pack)
+    with open(d + "/checked.json", "w") as f:
+        json.dump(pack, f, indent=1)
     print(f"{good} quotes found word for word, {bad} not")
 
 
