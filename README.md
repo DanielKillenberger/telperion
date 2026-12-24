@@ -49,7 +49,7 @@ Use **Inspect LOD** in Valley Landscape or under **Scene → Lighting** in Studi
 
 Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. The library also opens trees from earlier releases, unless they used the retired trunk lobes or twist.
 
-An AI client connected through Studio's MCP session calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning.
+An AI client connected through Studio's MCP session calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning. `check_tree` has the finished tree, real or imaginary, judged by a model that did not make it.
 
 https://github.com/user-attachments/assets/47c668ef-1174-4dfc-9d89-cf11f4834613
 
