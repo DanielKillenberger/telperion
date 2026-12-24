@@ -11,6 +11,43 @@
 - Most sweeps have one or two seeds. Where a gap rests on code I read, it says so.
 - Two rows together were tried only where named.
 
+## After the owner's verdict of 24 December, 15:07
+
+**This part is the current state of hawthorn, witch hazel and teak.** The lists below describe the version the owner judged then, now called `judged 24 Dec 15:07` in the versions files; `last` is new. Ghost gum is approved and not touched. All tries: end of `sweeps-24-dec/tries.txt`. Twelve seeds were drawn of each last version.
+
+| Species | Beside the photograph and the version just judged |
+|---|---|
+| 185 Teak | beats the judged version; does not reach the photograph |
+| 22 Hawthorn | beats the judged version; does not reach the photograph |
+| 9 Witch hazel | beats the judged version; does not reach the photograph |
+
+### 185 Teak
+
+| Difference | Ending |
+|---|---|
+| hanging threads in and under the crown, leaf in sleeves along the limbs | threads **mended**, sleeves **mended in part** (steep outer limbs at the top still carry leaf all along): `F/twigReachM` 1.6 to 0.8 shortens the threads into twigs, `F/primaryRadiusM` 0.009 to 0.02 makes them stouter, `F/paStepBranch` 0.15 to 0.35 with `F/branchReadiness` 1.4 to 1.1 leaves fewer orders, so sky shows between the leaf groups; `F/twigForkProb` 0 to 0.4 |
+| straight limbs | **mended**: `F/wanderHi` 2.5 to 4, `F/lateralPitchHi` -0.5 to -0.1, `F/wanderRadPerM` 0.6 to 1. The trunk now bends more than in the photograph |
+| bare spikes | **mended in part**: short thin tips still stand out at the top, clearest at 60 years |
+| two steep leaders | **not settled**: ours still parts into many limbs at one height |
+| crown and size | trunk 63 to 124 cm on twelve seeds, mean 104 (photograph about 106); 17 to 26 m tall, up to 24 m wide, wider than the photograph. Seed 6 is thin and open, with a 63 cm trunk |
+
+### 22 Hawthorn
+
+| Difference | Ending |
+|---|---|
+| too many flowers, no leaf to be seen | **mended**: `B/lateralFlowering` 0.1 to 0.03, the only row changed. At 0.02 the tree reads green from a distance, at 0.04 the leaf begins to go under. `B/florets` 8 or 15 thins each cluster to specks instead; `B/flowering` 0.5 and `B/oldWoodFlowering` 0.5 change nothing to be seen |
+| no visible structure to the flowers | **engine gap**, filed by the host: the clusters are spread evenly, not on the lit side in rolls. Not worked on |
+
+### 9 Witch hazel
+
+| Difference | Ending |
+|---|---|
+| stems bend outward | **mended in part**: `F/lateralAngleTarget` 1.1 to 1.4, `F/boughUpturn` 0 to 0.8, `F/lateralPitchHi` 0.7 to 0.8, `F/tropism` 0.33 to 1, `F/tropismHi` 0.22 to 0.6. Most stems rise side by side; on most seeds one or two low ones still lean out, as one does in the photograph |
+| stems too crooked to look parallel | **mended**: `F/wanderRadPerM` 2 to 1.2, `F/wanderHi` 1.3 to 1 |
+| number of stems | kept: 4 to 20 on twelve seeds, mean 14. Seed 1 has 19 where it had 13; seed 7 has only 4 |
+| steeper still | **still reachable, at a price**: try W5 is steeper, but the April leaf falls from 12 to 7 m² on seed 1 and the plant of 18 years becomes a narrow brush |
+| stems join in a short foot; thin April leaf | unchanged, see the list below |
+
 ## Rows that do nothing, on all four species
 
 `sweeps-24-dec/canopy-rows.txt`: the picture is the same file at both ends.

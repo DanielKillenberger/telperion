@@ -1206,3 +1206,26 @@ Q: M/cuticleGloss=0,M/leafSheen=0,M/leafReflectance=0.015,M/leafFrontRed=0.042,M
 R: M/cuticleGloss=0,M/leafSheen=0,M/leafReflectance=0.015,M/leafFrontRed=0.042,M/leafFrontGreen=0.048,M/leafFrontBlue=0.013,M/leafBackRed=0.07,M/leafBackGreen=0.066,M/leafBackBlue=0.03,M/leafBackPubescence=0,M/leafChromaVariation=0.4,C/upward=-3,F/twigForkProb=0,F/twigReachM=1.6,F/boughUpturn=0.2,F/shootOrthotropy=0.45,F/wanderHi=2.5,F/fineShootLenM=0.16,F/insertionRad=0.35,F/apicalControl=0.4,F/branchReadiness=1.6,F/heightScale=42,F/lateralAngleTarget=1.4,F/crownClearFrac=0.45
 ## v5
 T: M/cuticleGloss=0,M/leafSheen=0,M/leafReflectance=0.015,M/leafFrontRed=0.042,M/leafFrontGreen=0.048,M/leafFrontBlue=0.013,M/leafBackRed=0.07,M/leafBackGreen=0.066,M/leafBackBlue=0.03,M/leafBackPubescence=0,M/leafChromaVariation=0.4,C/upward=-3,F/twigForkProb=0,F/twigReachM=1.6,F/boughUpturn=0.2,F/shootOrthotropy=0.45,F/wanderHi=2.5,F/fineShootLenM=0.2,F/insertionRad=0.5,F/apicalControl=0.35,F/branchReadiness=1.4,F/heightScale=80,F/lateralAngleTarget=1.15
+
+## 24 December, after the verdict of 15:07 (rows over the last version of each; the sweeps at one view are named)
+### 185 teak
+sweep at the crown edge ("twig" view, seed 1): twigReachM .5 .25; primaryRadiusM .02, .03 with twigReachM .6; budStockPerM 3; fineShootLenM .4, .08 with fineShootLeafM2 .05; twigDroopLo and Hi 0; paStepBranch .4; shootMaxM .5; wanderRadPerM 3 with wanderHi 4
+A: F/twigReachM=.35,F/primaryRadiusM=.02
+B: F/twigReachM=.5,F/primaryRadiusM=.03,F/wanderRadPerM=2,F/wanderHi=3.5
+C: F/twigReachM=.4,F/primaryRadiusM=.02,F/paStepBranch=.4,F/wanderRadPerM=1.5
+D: F/twigReachM=.4,F/primaryRadiusM=.02,F/paStepBranch=.3,F/insertionRad=.35,F/wanderRadPerM=2,F/shootMaxM=1.5
+sweep around C with wanderRadPerM 1 ("outer" view, seed 1): twigReachM .8; twigReachM .7 with twigForkProb .5; fineShootLeafM2 .07; fineShootLenM .3 with fineShootLeafM2 .18; caulineStemShare 0; branchReadiness .9; wanderHi 4 with lateralPitchHi 0; shootMaxM 1.4
+E: F/twigReachM=.8,F/twigForkProb=.4,F/primaryRadiusM=.02,F/paStepBranch=.35,F/wanderRadPerM=1,F/wanderHi=4,F/lateralPitchHi=-.1,F/branchReadiness=1.1
+### 22 hawthorn
+sweep at the whole tree, seed 1: lateralFlowering .03 .06; florets 15 8; oldWoodFlowering .5; flowering .5
+H1: B/lateralFlowering=.02
+H2: B/lateralFlowering=.03  (last)
+H3: B/lateralFlowering=.04
+H4: B/lateralFlowering=.02,B/oldWoodFlowering=.3
+### 9 witch hazel
+sweep at 49 years, seed 1: insertionRad .4; basalDecumbency 0; basalStoolSpread .2; shootOrthotropy .6; tropism and tropismHi 1; lateralAngleTarget 1.4 with lateralPitchHi 1.2; boughUpturn 1; twigDroopHi and Lo 0; apicalRelax .4; phototropism 0
+W1: F/boughUpturn=1,F/lateralAngleTarget=1.4,F/lateralPitchHi=.9
+W2: F/boughUpturn=.8,F/lateralAngleTarget=1.4,F/lateralPitchHi=.8,F/tropism=1,F/tropismHi=.6,F/wanderRadPerM=1.2,F/wanderHi=1  (last)
+W3: F/boughUpturn=.7,F/lateralAngleTarget=1.35,F/lateralPitchHi=.8,F/insertionRad=.5,F/basalDecumbency=0,F/tropism=1.5,F/tropismHi=.6
+W4: F/boughUpturn=1.2,F/lateralAngleTarget=1.2,F/lateralPitchHi=.4,F/insertionRad=.6,F/tropism=2,F/tropismHi=.4,F/basalStoolSpread=.6
+W5: F/boughUpturn=1.2,F/lateralAngleTarget=1.5,F/lateralPitchHi=1,F/tropism=1.8,F/tropismHi=.7,F/shootOrthotropy=.4,F/wanderRadPerM=1.2,F/wanderHi=1
