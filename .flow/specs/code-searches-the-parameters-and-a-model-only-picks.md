@@ -40,6 +40,8 @@ Where the cost comes from, measured on 24 Dec 2026 in the log of the session tha
 
 ## Outcome
 
+**No search of the trial moved more than eight rows, where the hand-made versions differ from the same starts in 45 rows (teak) and 18 (hawthorn).** That explains the small result better than any range does.
+
 - The search is cheap, but not cheap enough: 59,459 new tokens per species against a bar of 50,000. R5 is missed, and ghost gum and witch hazel stay unrun because they would not change that answer.
 - It changes little. On the teak the bark, the fork and the hang of the leaves moved; the outline and the pale leaves did not. The hawthorn is the same tree with darker bark, where the hand repair made another and better one. The searched teak holds together better than the hand-made one (host, from the three sheets, 24 Dec 2026). The owner has not judged them.
 - So it does not replace a repair by a person or a model. It is a way to find which rows move a named fault: good for one fault that a number sees, not for a tree whose habit is wrong.
