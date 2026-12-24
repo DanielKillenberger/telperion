@@ -24,13 +24,14 @@ const TRY = { paths: [LIFT], draw: LIFT };
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-/** GitHub's issues in memory, as the REST API answers. */
-function hub(issues: Issue[] = []) {
+/** GitHub's issues in memory, as the REST API answers, each answer after `hold`. */
+function hub(issues: Issue[] = [], hold: () => Promise<void> = async () => {}) {
   const comments: Record<number, { body: string }[]> = {};
   const seen: { url: string; auth: string | null }[] = [];
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const { pathname } = new URL(url), body = init.body ? JSON.parse(String(init.body)) : null;
     seen.push({ url, auth: new Headers(init.headers).get("Authorization") });
+    await hold();
     const at = pathname.match(/\/issues\/(\d+)\/comments$/)?.[1];
     if (at) {
       const list = comments[+at] ??= [];
@@ -171,14 +172,21 @@ describe("file_engine_gap", () => {
   });
 
   it("files one issue when two report the same gap at once", async () => {
-    const github = hub();
+    // GitHub keeps the first report waiting until the second has its answer.
+    const asked = Promise.withResolvers<void>(), answered = Promise.withResolvers<void>();
+    let held = false;
+    const github = hub([], async () => { if (held) { asked.resolve(); await answered.promise; } });
     const { w, use, log, created } = await bench({}, { GITHUB_TOKEN: "t" });
     await use("try_parameters", TRY);
     const { confirm } = await use("file_engine_gap", GAP);
     const body = JSON.stringify({ ...log.asked[0].body, gap: { ...GAP, confirm } });
     const send = async () => (await w.fetch(`/api/mcp/sessions/${created.sessionCode}/gap`, { method: "POST", headers: { Authorization: `Bearer ${created.hostToken}` }, body })).json();
-    const both = await Promise.all([send(), send()]);
-    expect(both.map(r => r.status).sort()).toEqual(["filed", "running"]);
+    held = true;
+    const first = send();
+    await asked.promise;
+    expect(await send()).toMatchObject({ status: "running" });
+    answered.resolve();
+    expect(await first).toMatchObject({ status: "filed" });
     expect(await send()).toMatchObject({ status: "already_there" });
     expect(github.issues).toHaveLength(1);
   });
