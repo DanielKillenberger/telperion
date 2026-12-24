@@ -76,6 +76,69 @@ mod tests {
         }
     }
 
+    /// The share of the mesh that a leaf covers, which the far crown draws it
+    /// by, is the one its cut outline leaves, whatever the mip.
+    #[test]
+    fn a_far_leaf_covers_as_much_of_its_mesh_as_a_near_one() {
+        let mut cut = 0;
+        for (_, id, ..) in telperion_core::presets::CATALOGUE {
+            let f = Preset::from_id(id).unwrap().parameters();
+            let e = executor::element(f.element).unwrap();
+            let inputs = LeafBakeInputs::from_material_and_element(&f.material, &e).unwrap();
+            let maps = cpu::bake_leaf_maps(&inputs, 1024, true);
+            let corner = |i: u32| {
+                let at = 2 * i as usize;
+                [e.coords[at], 0.5 + 0.5 * e.coords[at + 1]]
+            };
+            let faces: Vec<_> = e
+                .indices
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .map(|t| t.map(corner))
+                .collect();
+            let drawn = |p: [f32; 2]| {
+                faces.iter().any(|&[a, b, c]| {
+                    let side = |a: [f32; 2], b: [f32; 2]| {
+                        (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+                    };
+                    let sides = [side(a, b), side(b, c), side(c, a)];
+                    // A petiole's faces all lie on one point of the map.
+                    sides != [0.0; 3]
+                        && (sides.iter().all(|s| *s >= 0.0) || sides.iter().all(|s| *s <= 0.0))
+                })
+            };
+            let covers = |mip: u32| {
+                let edge = 1024 >> mip;
+                let texels = maps.mip_b(mip).unwrap().chunks_exact(4).enumerate();
+                let at = |i: usize| [i % edge, i / edge].map(|k| (k as f32 + 0.5) / edge as f32);
+                let field = texels.filter(|(i, _)| drawn(at(*i))).map(|(_, t)| t[2]);
+                let (sum, count) = field.fold((0.0, 0.0), |(s, n), field| {
+                    let share = f64::from(field) / 255.0;
+                    (
+                        s + if mip < 4 {
+                            f64::from(u8::from(share > 0.5))
+                        } else {
+                            share
+                        },
+                        n + 1.0,
+                    )
+                });
+                sum / count
+            };
+            let near = covers(2);
+            cut += usize::from(near < 0.9);
+            for mip in [5, 6, 10] {
+                let far = covers(mip);
+                assert!(
+                    (far - near).abs() < 0.05,
+                    "{id} at mip {mip}: {far:.3} of {near:.3}"
+                );
+            }
+        }
+        assert!(cut >= 2, "{cut} cut leaves");
+    }
+
     #[test]
     fn exfoliation_sleeps_when_any_gate_underflows_in_shader_precision() {
         use telperion_core::material::MaterialParams;

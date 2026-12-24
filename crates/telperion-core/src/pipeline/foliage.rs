@@ -9,6 +9,7 @@ pub(super) mod clumping;
 mod cluster;
 #[cfg(feature = "geometry")]
 mod compound;
+mod cover;
 mod crown;
 mod element;
 #[cfg(feature = "geometry")]

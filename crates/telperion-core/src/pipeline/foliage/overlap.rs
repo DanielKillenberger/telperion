@@ -10,9 +10,9 @@ use super::{Element, Instances};
 const CELL: f64 = 4.0;
 
 /// The overlap per e-fold of leaves sharing a cell. Fitted, with `CELL`, to
-/// the cover the card draws of 45 crowns, every preset at 15, 35 and 60
+/// the cover the card draws of 36 crowns, the presets at 15, 35 and 60
 /// years, at a quarter, 6 % and 1.5 % of their leaves.
-const PER_CROWDING: f64 = 0.11;
+const PER_CROWDING: f64 = 0.10;
 
 /// Bits an axis of the Morton codes holds.
 const BITS: u32 = 16;

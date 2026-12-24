@@ -436,7 +436,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let margin = mix(leaf_margin(cut_field, mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5, 2.0, width));
     if (single_sample && alpha < 0.5) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
-    // Under 4x MSAA alpha-to-coverage, alpha <= 0 covers 0 samples: skip
+    // Under 4x MSAA, alpha <= 0 covers 0 samples: skip
     // screen-space occlusion, 14-tap PCSS shadows, IBL, and PBR shading.
     if (!single_sample && alpha <= 0.0) { return vec4<f32>(0.0); }
     if (is_clay()) {
@@ -565,14 +565,19 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), alpha);
 }
 
-@fragment
-fn fragment(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    return shade_forest_foliage(in, front);
+fn leaf_pixel(in: Varying, colour: vec4f) -> LeafPixel {
+    let leaf = bitcast<u32>(in.edge_meta.x) ^ (bitcast<u32>(in.edge_meta.y) >> 3u);
+    return LeafPixel(colour, select(leaf_samples(colour.a, leaf), 1u, single_sample));
 }
 
 @fragment
-fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    let out = shade_forest_foliage(in, front);
+fn fragment(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
+    return leaf_pixel(in, shade_forest_foliage(in, front));
+}
+
+@fragment
+fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
+    let out = leaf_pixel(in, shade_forest_foliage(in, front));
     if (mid_fade_discard(in.clip, in.fade_warmth.x)) {
         discard;
     }

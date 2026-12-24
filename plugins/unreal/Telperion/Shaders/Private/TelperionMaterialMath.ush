@@ -714,7 +714,7 @@ float leaf_alpha_eval(float field, float field_fw, float2 coord, float2 coord_fw
     if (_e14) {
         return 1.0;
     }
-    return lerp(saturate((0.5 + ((field - 0.5) / aa_1))), saturate((1.3 * field)), smoothstep(0.012, 0.05, max(coord_fw.x, (0.5 * coord_fw.y))));
+    return lerp(saturate((0.5 + ((field - 0.5) / aa_1))), field, smoothstep(0.012, 0.05, max(coord_fw.x, (0.5 * coord_fw.y))));
 }
 
 float leaf_margin_eval(float field_1, float field_fw_1, float width_5)

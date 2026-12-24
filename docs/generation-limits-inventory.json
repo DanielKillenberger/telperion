@@ -2049,7 +2049,7 @@
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": "for value in & mut m [ . . 12 ] {",
     "classification": "numeric",
-    "reason": "Scale the three basis columns of a 4\u00d74 leaf transform, leaving its translation untouched."
+    "reason": "Scale the three basis columns of a 4×4 leaf transform, leaving its translation untouched."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
@@ -5115,7 +5115,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "const SECTOR : [ ( f64 , f64 ) ;",
     "classification": "algorithm",
-    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0\u00b0, \u00b118\u00b0, \u00b134\u00b0`) for buttress rib clearance (basitony-multistem)."
+    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0°, ±18°, ±34°`) for buttress rib clearance (basitony-multistem)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
@@ -5211,7 +5211,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
-    "reason": "A child carries at most its bearer\u2019s share."
+    "reason": "A child carries at most its bearer’s share."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
@@ -6780,16 +6780,52 @@
     "reason": "The error of a stalk's coarser tube; it sets how far off a level may be drawn, never how many flowers a tree bears."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom/cover.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
-    "reason": "Bisects the size at which a coarser flower hides the sky its finest level hides; it limits no generated population."
+    "reason": "Bisects the size at which a coarser flower or leaf hides the sky its finest level hides; it limits no generated population."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom/cover.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
     "site": "for _ in 0 . . 9 {",
     "classification": "algorithm",
-    "reason": "Bisects the size at which a coarser flower hides the sky its finest level hides; it limits no generated population."
+    "reason": "Bisects the size at which a coarser flower or leaf hides the sky its finest level hides; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". clamp ( 0 . 0 , f64 : : from ( BITS - 1 ) )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": "if ! ( box_edge > 0 . 0 & & cell > 0 . 0 ) {",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",

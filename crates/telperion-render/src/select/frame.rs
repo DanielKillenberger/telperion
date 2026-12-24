@@ -133,6 +133,10 @@ pub fn cull_sphere(element: &Element) -> [f32; 4] {
 /// `levels[0]` has positive deviation `d0` so thinning enlargement never
 /// bounces a coarsest-level shoot back to a finer LOD.
 pub fn thin_radius(element: &Element) -> f32 {
+    let round = element.section_roundness.clamp(0.0, 1.0);
+    if round <= 0.0 || !has_disjoint_far_envelope(element) {
+        return sphere(element)[3];
+    }
     let corners = element.corners();
     let Some((min, max)) = corners.iter().fold(None, |bounds, &p| match bounds {
         None => Some((p, p)),
@@ -150,10 +154,6 @@ pub fn thin_radius(element: &Element) -> f32 {
         .sqrt();
     if r <= 0.0 {
         return 0.0;
-    }
-    let round = element.section_roundness.clamp(0.0, 1.0);
-    if round <= 0.0 || !has_disjoint_far_envelope(element) {
-        return r as f32;
     }
     let e1 = coarsest_minor_extent(element).unwrap_or_else(|| {
         let mut exts = [max.x - min.x, max.y - min.y, max.z - min.z];

@@ -411,10 +411,17 @@ fn vertex(
     return out;
 }
 
-@fragment
-fn depth_only(in: Varying) -> @location(0) vec4f { return depth_coverage(in); }
+/// What the pixel is given: a lone sample takes the whole of what is left
+/// after the cut.
+fn leaf_pixel(in: Varying, colour: vec4f) -> LeafPixel {
+    let leaf = in.unit.x * 31u + in.unit.y;
+    return LeafPixel(colour, select(leaf_samples(colour.a, leaf), 1u, single_sample));
+}
 
-fn depth_coverage(in: Varying) -> vec4f {
+@fragment
+fn depth_only(in: Varying) -> LeafPixel { return depth_coverage(in); }
+
+fn depth_coverage(in: Varying) -> LeafPixel {
     let unit = unit_of(in.unit.x, in.unit.y);
     let wcoord = leaf_sdf_warp_coord(in.coord, unit.seed_edge, unit.ragged);
     let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
@@ -422,11 +429,11 @@ fn depth_coverage(in: Varying) -> vec4f {
     let field = leaf_edge_cut(wcoord, raw_field, unit.seed_edge, unit.ragged, u.phenology.x);
     let alpha = leaf_alpha(field, wcoord, u.crown_shade.z > 0.0);
     if (single_sample && alpha < 0.5) { discard; }
-    return vec4f(0,0,0,alpha);
+    return leaf_pixel(in, vec4f(0,0,0,alpha));
 }
 
 @fragment
-fn depth_fade(in: Varying) -> @location(0) vec4f {
+fn depth_fade(in: Varying) -> LeafPixel {
     let clip = in.clip;
     let out = depth_coverage(in);
     if (u.plate_profile.w > 0.0 && bayer4x4(clip.xy) >= u.plate_profile.w) {
@@ -707,13 +714,13 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
 }
 
 @fragment
-fn fragment(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    return shade_foliage(in, front);
+fn fragment(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
+    return leaf_pixel(in, shade_foliage(in, front));
 }
 
 @fragment
-fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    let out = shade_foliage(in, front);
+fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
+    let out = leaf_pixel(in, shade_foliage(in, front));
     if (u.plate_profile.w > 0.0 && bayer4x4(in.clip.xy) >= u.plate_profile.w) {
         discard;
     }

@@ -1,0 +1,194 @@
+//! A coarse level's own corners. Chords cut a round outline short, so a
+//! level of few of them would hide less than the flower it stands for.
+use super::{levels::distance_to_triangle, steps::sky::Sky, Element, Vec3};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The share of a surface that may stand farther off than its error says: a
+/// spike on a fruit does not speak for its skin.
+const STRAY: f64 = 0.1;
+
+fn area(e: &Element, triangles: &[u32]) -> f64 {
+    let each = triangles.as_chunks::<3>().0.iter();
+    each.map(|t| 0.5 * face(e, t).length()).sum()
+}
+
+fn face(e: &Element, t: &[u32; 3]) -> Vec3 {
+    let [a, b, c] = t.map(|i| e.positions[i as usize]);
+    (b - a).cross(c - a)
+}
+
+/// Gives `coarse` corners of its own, as much farther from `centre` than the
+/// ones it was given as hides the sky `whole` does, and as far up the surface
+/// on the mean, which sets its colour. Returns the farthest any moved.
+pub(super) fn over(e: &mut Element, coarse: &mut [u32], whole: &[u32], centre: Vec3) -> f64 {
+    // A fruit's skin is named by that coordinate and keeps it.
+    let up = match whole.iter().all(|i| e.coords[2 * *i as usize] == 2.) {
+        true => 1.,
+        false => (along(e, whole) / along(e, coarse)).min(1.) as f32,
+    };
+    let sky = Sky::over(&e.positions, whole);
+    let hidden = sky.hidden(&e.positions, whole);
+    own(e, coarse, (&sky, hidden), (up, 1.5, up != 1.), |_| centre)
+}
+
+/// Gives `coarse` corners of its own, as much farther from where `middle`
+/// puts each one's centre as hides `hidden` of `sky`, their first surface
+/// coordinate `up` times what it was. A corner that stays is shared, unless
+/// `alone`. Returns the farthest any moved.
+fn own(
+    e: &mut Element,
+    coarse: &mut [u32],
+    (sky, hidden): (&Sky, f64),
+    (up, most, alone): (f32, f64, bool),
+    middle: impl Fn(usize) -> Vec3,
+) -> f64 {
+    let grown = |i: usize, p: Vec3, size: f64| {
+        let centre = middle(i);
+        let p = centre + (p - centre) * size;
+        Vec3::new(p.x as f32 as f64, p.y as f32 as f64, p.z as f32 as f64)
+    };
+    let (mut low, mut high) = (0.7_f64, most);
+    let mut moved = e.positions.clone();
+    for _ in 0..9 {
+        let size = (low * high).sqrt();
+        for i in coarse.iter().map(|i| *i as usize) {
+            moved[i] = grown(i, e.positions[i], size);
+        }
+        match sky.hidden(&moved, coarse) < hidden {
+            true => low = size,
+            false => high = size,
+        }
+    }
+    let size = (low * high).sqrt();
+    let mut own: Vec<_> = (0..e.positions.len() as u32).map(Some).collect();
+    for i in coarse.iter().map(|i| *i as usize) {
+        if alone || grown(i, e.positions[i], size) != grown(i, e.positions[i], 1.) {
+            own[i] = None;
+        }
+    }
+    let mut farthest = 0.0_f64;
+    for corner in coarse {
+        let i = *corner as usize;
+        *corner = *own[i].get_or_insert_with(|| {
+            let to = grown(i, e.positions[i], size);
+            farthest = farthest.max((to - e.positions[i]).length());
+            e.positions.push(to);
+            e.coords.extend([e.coords[2 * i] * up, e.coords[2 * i + 1]]);
+            e.positions.len() as u32 - 1
+        });
+    }
+    farthest
+}
+
+/// How far the sky a level hides may stand from the finest level's before it
+/// is given corners of its own.
+const SAME: f64 = 0.02;
+
+/// Gives every coarse level of a leaf or a shoot that hides less or more sky
+/// than the finest corners of its own: each row across a blade as much wider
+/// as makes that up. The petiole, the tip and the length stay.
+pub(super) fn keep(e: &mut Element) {
+    if e.coords.is_empty() {
+        return;
+    }
+    let sky = Sky::over(&e.positions, &e.indices);
+    let hidden = sky.hidden(&e.positions, &e.indices);
+    let alone = joined(e);
+    for k in 0..e.levels.len() {
+        let range = e.levels[k].indices.start as usize..e.levels[k].indices.end as usize;
+        let mut coarse = e.level_indices[range.clone()].to_vec();
+        let share = sky.hidden(&e.positions, &coarse) / hidden;
+        if e.levels[k].deviation == 0. || (share - 1.).abs() < SAME {
+            continue;
+        }
+        let middle = middles(e, &coarse);
+        let moved = own(e, &mut coarse, (&sky, hidden), (1., 3., alone), |i| {
+            middle[&i]
+        });
+        e.level_indices[range].copy_from_slice(&coarse);
+        e.levels[k].deviation = e.levels[k].deviation.max(moved);
+    }
+}
+
+/// The blade each corner belongs to, by the least corner of it.
+fn blades(triangles: &[u32]) -> BTreeMap<u32, u32> {
+    let mut blade: BTreeMap<u32, u32> = triangles.iter().map(|&i| (i, i)).collect();
+    fn first(blade: &BTreeMap<u32, u32>, mut i: u32) -> u32 {
+        while blade[&i] != i {
+            i = blade[&i];
+        }
+        i
+    }
+    for t in triangles.as_chunks::<3>().0 {
+        let [a, b, c] = t.map(|i| first(&blade, i));
+        let least = a.min(b).min(c);
+        for i in [a, b, c] {
+            blade.insert(i, least);
+        }
+    }
+    let each = blade.keys().map(|&i| (i, first(&blade, i)));
+    each.collect()
+}
+
+/// A petiole's corners all have the base's coordinates.
+fn petiole(e: &Element, i: u32) -> bool {
+    e.coords[2 * i as usize..][..2] == [0., 0.]
+}
+
+/// Whether two corners of one blade have the same coordinates, as the fingers
+/// of a joined leaf do: a corner of a level's own then cannot say which it
+/// stands for, so the level shares none and is handed over whole.
+fn joined(e: &Element) -> bool {
+    let mut seen = BTreeSet::new();
+    let sheet = blades(&e.indices).into_iter();
+    let mut sheet = sheet.filter(|&(i, _)| !petiole(e, i));
+    sheet.any(|(i, blade)| {
+        let at = [0, 1].map(|k| e.coords[2 * i as usize + k].to_bits());
+        !seen.insert((blade, at))
+    })
+}
+
+/// The middle of the row across its own blade that each corner stands in, and
+/// of a petiole's, each itself.
+fn middles(e: &Element, triangles: &[u32]) -> BTreeMap<usize, Vec3> {
+    let blade = blades(triangles);
+    let row = |i: u32| (blade[&i], e.coords[2 * i as usize].to_bits());
+    let mut rows: BTreeMap<(u32, u32), (Vec3, f64)> = BTreeMap::new();
+    for &i in blade.keys().filter(|&&i| !petiole(e, i)) {
+        let sum = rows.entry(row(i)).or_insert((Vec3::ZERO, 0.));
+        *sum = (sum.0 + e.positions[i as usize], sum.1 + 1.);
+    }
+    let at = |i: u32| match petiole(e, i) {
+        true => e.positions[i as usize],
+        false => rows[&row(i)].0 / rows[&row(i)].1,
+    };
+    blade.keys().map(|&i| (i as usize, at(i))).collect()
+}
+
+/// How far along itself the mean of a surface stands.
+fn along(e: &Element, triangles: &[u32]) -> f64 {
+    let each = triangles.as_chunks::<3>().0.iter().map(|t| {
+        let sum: f32 = t.iter().map(|i| e.coords[2 * *i as usize]).sum();
+        f64::from(sum) / 3. * 0.5 * face(e, t).length()
+    });
+    each.sum::<f64>() / area(e, triangles)
+}
+
+/// How far all but `STRAY` of the surface of `whole` stands off `coarse`.
+pub(super) fn off(e: &Element, coarse: &[u32], whole: &[u32]) -> f64 {
+    let from = |p: Vec3| {
+        let faces = coarse.as_chunks::<3>().0.iter().map(|t| {
+            let [a, b, c] = t.map(|i| e.positions[i as usize]);
+            distance_to_triangle(p, a, b, c)
+        });
+        faces.fold(f64::INFINITY, f64::min)
+    };
+    let each = whole.as_chunks::<3>().0.iter().map(|t| {
+        let middle = t
+            .iter()
+            .fold(Vec3::ZERO, |m, &i| m + e.positions[i as usize])
+            / 3.;
+        (from(middle), 0.5 * face(e, t).length())
+    });
+    super::steps::usual(each.collect(), STRAY)
+}

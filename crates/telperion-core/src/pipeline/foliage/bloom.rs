@@ -11,7 +11,7 @@
 //! its draw, the last floret and the last petal by their counts' fractions,
 //! and the season scales a floret in and out, so a floret leaves at size
 //! zero and nothing pops.
-use super::{packed::Reference, BloomParams, Element, ElementParams, Instances};
+use super::{cover, packed::Reference, BloomParams, Element, ElementParams, Instances};
 use crate::support::contract::{child, draw};
 use crate::{
     math::{Transcendental, Vec3},
@@ -988,7 +988,6 @@ fn matrix(point: Vec3, axis: Vec3, face: Vec3, size: f64) -> Result<[f32; 16]> {
 }
 
 mod corolla;
-mod cover;
 mod fruit;
 mod ground;
 mod petal;

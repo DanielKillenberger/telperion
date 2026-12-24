@@ -720,7 +720,7 @@ fn leaf_alpha_eval(field: f32, field_fw: f32, coord: vec2f, coord_fw: vec2f, org
     }
     return mix(
         saturate(0.5 + (field - 0.5) / aa),
-        saturate(1.30 * field),
+        field,
         smoothstep(0.012, 0.05, max(coord_fw.x, 0.5 * coord_fw.y)),
     );
 }

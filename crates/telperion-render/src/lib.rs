@@ -958,7 +958,7 @@ impl Renderer {
         let scopes = self.gpu.scopes();
         let direct_clay = self.view == View::Clay && matches!(layer, Layer::Solo);
         // The clay room draws straight into the caller's target (no float
-        // roundtrip or alpha-to-coverage format shift); every lit frame leaves
+        // roundtrip); every lit frame leaves
         // through the float picture and tone curve. The second of a pair draws
         // into the first's picture, which the first stood up.
         if !direct_clay && !matches!(layer, Layer::Last(..)) {

@@ -29,9 +29,10 @@ fn carried_axillary_flush_preserves_spray_allocation_and_levels() {
         f.traits.form.rosette_leaf_cap = cap;
         let base = mesh::drawn(&f).unwrap().foliage;
         assert!(!base.instances.leaves.is_empty());
-        // The grower's own levels: a fuller shoot may get a step more.
-        let own = |f: &_| crate::pipeline::executor::own_element(f).levels.len();
-        let levels = own(&f);
+        // The grower's own levels: a fuller shoot may get a step more, and a
+        // simpler one corners of its own.
+        let own = |f: &_| crate::pipeline::executor::own_element(f);
+        let bare = own(&f);
         for strength in [0.001, 0.5, 1.] {
             f.canopy.axillary_flush = strength;
             let tuft = mesh::drawn(&f).unwrap().foliage;
@@ -39,15 +40,16 @@ fn carried_axillary_flush_preserves_spray_allocation_and_levels() {
             assert_eq!(base.instances.sky_visibility, tuft.instances.sky_visibility);
             tuft.element.validate().unwrap();
             assert!(tuft.element.indices.len() > base.element.indices.len());
-            assert_eq!(own(&f), levels);
+            let full = own(&f);
+            assert_eq!(full.levels.len(), bare.levels.len());
             if cap > 0. {
-                let n = base.element.positions.len();
-                assert_eq!(tuft.element.positions[..n], base.element.positions);
-                for level in &tuft.element.levels {
+                let n = bare.positions.len();
+                assert_eq!(full.positions[..n], bare.positions);
+                for level in &full.levels {
                     let span = level.indices.start as usize..level.indices.end as usize;
-                    let per = tuft.element.positions.len() / 4;
+                    let per = full.positions.len() / 4;
                     for i in 0..4 {
-                        assert!(tuft.element.level_indices[span.clone()]
+                        assert!(full.level_indices[span.clone()]
                             .iter()
                             .any(|&v| v as usize / per == i));
                     }

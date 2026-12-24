@@ -863,8 +863,8 @@ impl Foliage {
         }
     }
 
-    /// Direct-to-output Clay draw, bypassing `Rgba16Float` so alpha-to-coverage
-    /// stays byte-identical to `master` across every GPU.
+    /// Direct-to-output Clay draw, bypassing `Rgba16Float`: the clay room has no
+    /// light to keep a float picture for.
     pub(crate) fn draw_clay(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
