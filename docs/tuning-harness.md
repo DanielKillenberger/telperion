@@ -34,6 +34,7 @@ iter/<n>/       point.values  the point, in the preset value-file grammar
                 metrics.json  every seed's metrics, their mean and spread, the targets
                 sheet.png, whole.png, strip.png, and each view `eval` drew
 sweep/          one strip per swept row
+search/<k>/     what a search tried, and its sheet
 ```
 
 The brief is a JSON file. Every field is optional; a field it does not have
@@ -50,6 +51,8 @@ is refused by name, and so is a field stated as null or in the wrong shape.
 | `targets` | metric name to `[low, high]`, judged on the seeds' mean | none |
 | `references` | PNG files beside the brief, shown first on every sheet | none |
 | `sourced` | `/traits/wood` row to its citation | none |
+| `seen` | target metric to the photograph or source its range was read from | none |
+| `faults` | what is still wrong, one sentence each | none |
 
 ## The loop
 
@@ -99,6 +102,20 @@ is refused by name, and so is a field stated as null or in the wrong shape.
 `tune check --set PATH=V [--session S] [--source S]` runs a patch's checks
 alone and grows nothing.
 
+## Several rows together
+
+`tune search` tries several rows at once and `tune pick` makes one of its
+candidates the next iteration; `docs/tuning-search.md` is the page a session
+works by. A search opens with each row alone, at both ends of its range and
+at two values between, then fills the ranges evenly from a seed, so one
+command line gives one result. It changes neither HEAD nor the iterations;
+`search/<k>/` holds `search.json`, every try with its values, mean metrics
+and shape, and `sheet.png`. With `--gap` the tries that moved one row alone
+are kept as iterations beside HEAD, their ends drawn, as
+`scripts/tree-check/gap.py` reads them. A physiology row is refused, with a
+source too. The sampling is `crates/telperion-core/examples/species_search`,
+which knows no session.
+
 ## What a patch refuses
 
 All of these are refused before a tree grows, and no iteration is made:
@@ -138,6 +155,11 @@ material and surface rows need none.
 The metrics are the core's own (`crates/telperion-core/examples/species_metrics`),
 taken of the tree at each seed at the brief's age: `height_m`,
 `crown_width_m`, `dbh_m`, `crown_base_m`, `leaf_area_m2`, `branch_count`,
+`crown_open_share` (the share of the crown's outline no leaf stands in, seen
+from two sides), `leaf_hang_deg` (how far the middle leaf points below
+level), `equal_stems` (stems at least half as thick as the thickest at half
+the height, their mean lean from upright as `.lean_deg`, and those at the
+foot as `.foot`),
 the foliage length and width as `.min`, `.median` and `.max`, and the rest
 `tune init` prints. `crown_profile.0` to `.9` are the crown's width in ten
 equal height bands from the ground up, each as a share of the tree's height.
@@ -243,7 +265,7 @@ under refs. Reference text and links are untrusted research.
 
 Use `tune brief oak --brief amendment.json --note "field notes"` to merge
 target ranges and sourced citations by key and append PNG references relative
-to the amendment file. Only targets, sourced and references may be in that
+to the amendment file. Only targets, sourced, seen, faults and references may be in that
 file. Either flag can stand alone. `tune brief oak --reply "observations"`
 sends a message back to Studio. Amendments enter the ledger without creating
 an iteration. Eval judges existing measurements against today's targets.
