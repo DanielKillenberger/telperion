@@ -31,7 +31,7 @@ Judges so far: Astra 6.3 first, Opus 5.6 second, read-only, new sessions every r
 | Outcome | Next |
 |---|---|
 | publish | on the owner's list, with pictures. The owner decides; nothing is published by this runbook |
-| ask the owner | on the same list, with both answers |
+| ask the owner | on the same list, with every judge's answer |
 | fix the card | draw another card, judge again |
 | not judged | supply what `check.py` names |
 | fix | name the cause by `sorting.md`. A value: repair with `tune`, new seeds, new judges, three repairs at most. The engine: `gap.py file`, and the species waits |
