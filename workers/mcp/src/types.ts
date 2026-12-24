@@ -41,6 +41,7 @@ export interface Env {
   GITHUB_API?: string;
   /** Secret: the model account that pays for the judge. */
   JUDGE_KEY?: string;
+  /** The judge's model, named in wrangler.mcp.toml. */
   JUDGE_MODEL?: string;
   JUDGE_API?: string;
 }

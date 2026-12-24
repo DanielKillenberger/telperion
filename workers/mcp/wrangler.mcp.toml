@@ -10,6 +10,10 @@ compatibility_date = "2026-01-01"
 # workers.dev host and needs no zone routes (docs/remote-mcp-deploy.md).
 workers_dev = true
 
+# The one model that judges trees for check_tree.
+[vars]
+JUDGE_MODEL = "claude-opus-5-5"
+
 [[durable_objects.bindings]]
 name = "SESSIONS"
 class_name = "StudioSession"

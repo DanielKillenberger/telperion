@@ -124,7 +124,7 @@ npx wrangler secret put JUDGE_KEY -c workers/mcp/wrangler.mcp.toml     # an Anth
 npx wrangler secret put GITHUB_TOKEN -c workers/mcp/wrangler.mcp.toml  # fine-grained: this repository, Issues: read and write, nothing else
 ```
 
-`JUDGE_MODEL` names another model than `claude-opus-5-5`. The issues carry the
+`JUDGE_MODEL` in `wrangler.mcp.toml` names the judge's model. The issues carry the
 name of the account the token belongs to.
 
 ### Telling Studio where the relay is

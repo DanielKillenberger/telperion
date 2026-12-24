@@ -170,9 +170,9 @@ export async function judge(env: Env, c: Case, who: string): Promise<object> {
   const counted = numbers(c);
   const rest = { measured: c.specimens, numbers: counted.map(told), ...(severalStems(c) && { trunk_thickness: "not proven: this plant may stand on several stems" }) };
   const none = (why: string) => ({ answer: coded(counted, "PASS") === "REFUSE" ? "not_yet" : "not_judged", why, ...rest });
-  if (!env.JUDGE_KEY) return none("This server has no judge configured. The numbers alone cannot say that a tree is good.");
+  if (!env.JUDGE_KEY || !env.JUDGE_MODEL) return none("This server has no judge configured. The numbers alone cannot say that a tree is good.");
   if (!await spend(env, "judge", who)) return none("Today's number of judgements is used up.");
-  const model = env.JUDGE_MODEL ?? "claude-opus-5-5";
+  const model = env.JUDGE_MODEL;
   const response = await fetch((env.JUDGE_API ?? "https://api.anthropic.com") + "/v1/messages", {
     method: "POST", body: JSON.stringify(request(c, model)), signal: AbortSignal.timeout(300_000),
     headers: { "Content-Type": "application/json", "anthropic-version": "2023-06-01", "x-api-key": env.JUDGE_KEY },
