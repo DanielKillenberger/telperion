@@ -160,9 +160,6 @@ def draw(folder, tree):
         "florets": florets,
         "leaflets": first["canopy"]["leafletCount"],
         "display_phase": first["bloom"]["displayPhase"],
-        "basal_shoots": max(
-            f["traits"]["form"][row] for f in families for row in ("basalBudRelease", "basitony")
-        ),
     }
     with open(folder + "/numbers.json", "w") as f:
         json.dump(numbers, f, indent=1)

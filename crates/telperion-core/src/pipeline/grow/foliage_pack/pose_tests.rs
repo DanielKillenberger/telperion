@@ -1,8 +1,8 @@
-//! The canopy's pose rows on a grown tree: they turn its leaves by degree and
-//! leave every petiole where it was.
+//! The canopy's rows on a grown tree: the pose rows turn its leaves by degree
+//! and leave every petiole where it was, and `cauline` bares twigs by degree.
 use super::*;
 use crate::{
-    pipeline::{clothe, drawn, skeleton, stage, GrowInput, Inputs, Request},
+    pipeline::{clothe, drawn, skeleton, stage, FieldRequest, GrowInput, Inputs, Request},
     presets::Preset,
     tree::Tree,
     Family,
@@ -121,4 +121,61 @@ fn the_pose_rows_leave_every_petiole_on_its_twig() {
     let ((hung, a), (raised, b)) = (seats(-1., -1.), seats(1., 1.));
     assert!(hung == raised, "a pose row moved a petiole");
     assert!((a / b - 1.).abs() < 1e-3, "a pose row resized the leaves");
+}
+
+#[test]
+fn cauline_bares_a_grown_birchs_twigs_by_degree() {
+    let mut f = Preset::SilverBirch.parameters();
+    f.skeleton.seed = 1;
+    let tree = grown(&f);
+    let of = |cauline: f64| {
+        let mut f = f.clone();
+        f.canopy.cauline = cauline;
+        let placed = match cauline > 0. {
+            true => leaves(&f, &tree).3,
+            false => vec![],
+        };
+        let mut tree = tree.clone();
+        let inputs = Inputs::grown(&f, &tree);
+        clothe(&mut tree, &inputs, Request::drawn()).unwrap();
+        let request = Request {
+            field: Some(FieldRequest {
+                n: 8,
+                limb_order: None,
+            }),
+            ..Request::drawn()
+        };
+        let planned = stage::prepare(&tree, &inputs.plan, request, true).unwrap();
+        let planned = planned.leaf_plan.unwrap().total;
+        let twigs: std::collections::BTreeSet<u32> = placed.iter().copied().collect();
+        (placed.len() as f64, f64::from(planned), twigs)
+    };
+    let shares = [0., 0.25, 0.5, 0.75, 1.].map(|c| (c, of(c)));
+    let (_, (all, planned, _)) = &shares[4];
+    for w in shares.windows(2) {
+        // A twig that bears at a smaller share bears at every larger one.
+        assert!(w[0].1 .2.is_subset(&w[1].1 .2), "{} lost a twig", w[1].0);
+    }
+    for (c, (leaves, plan, _)) in &shares {
+        for (what, share) in [("leaves", leaves / all), ("field", plan / planned)] {
+            assert!((share - c).abs() < 0.05, "{what} at {c}: {share:.3}");
+        }
+    }
+}
+
+/// The threads a large crown is placed on change nothing in it.
+#[test]
+fn a_crown_placed_in_parts_is_the_crown_placed_whole() {
+    let mut f = Preset::SilverBirch.parameters();
+    f.skeleton.seed = 1;
+    let tree = grown(&f);
+    let record = |on| crate::pipeline::foliage::RECORD_UNQUANTISED.with(|r| r.set(on));
+    let (_, _, parts, of_parts) = leaves(&f, &tree);
+    // A thread that records its leaves places them all by itself.
+    record(true);
+    let (_, _, whole, of_whole) = leaves(&f, &tree);
+    record(false);
+    assert!(parts.leaves.len() > 4 * 16_384);
+    assert!(parts.leaves == whole.leaves && of_parts == of_whole);
+    assert!(parts.sky_visibility == whole.sky_visibility);
 }

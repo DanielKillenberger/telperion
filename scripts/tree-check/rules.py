@@ -57,13 +57,6 @@ def month(phase):
     return int((phase * 365.25 - 10.5) % 365.25 // 30.44) + 1
 
 
-def several_stems(n):
-    """Whether a plant may stand on more than one stem. Its trunk thickness is then
-    not proven: `species_measure` leaves out stems that began as side shoots at the
-    ground (R8 of the spec "A grown tree's leaves sit the way its species says")."""
-    return bool(n["basal_shoots"]) or any((s.get("stems") or 1) != 1 for s in n["seeds"])
-
-
 def judge(pack, n, age, phase):
     r, out = ranges(pack), []
     facts = [f for f in pack["facts"] if f.get("quote_found") is not False]
@@ -95,8 +88,7 @@ def judge(pack, n, age, phase):
 
     beyond("S", "height", h, "m", "height_m", 1.25, 0.5, grown)
     beyond("H", "spread", w, "m", "spread_m", 1.6, 0.4, grown)
-    if not several_stems(n):
-        beyond("S", "trunk", d, "m", "trunk_diameter_m", 1.5, 0, False)
+    beyond("S", "trunk", d, "m", "trunk_diameter_m", 1.5, 0, False)
     # The length measured is one blade or one leaflet; leaves just out of the bud are small.
     key = "leaflet_length_m" if n["leaflets"] > 1 else "leaf_length_m"
     beyond("Z", "leaf", mid("leaf_length_m"), "cm", key, 1.5, 0.5, 0.42 < phase < 0.85)
