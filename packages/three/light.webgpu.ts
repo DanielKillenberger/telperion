@@ -134,7 +134,8 @@ export function lightNodes(
         const { radiance, irradiance, iblIrradiance, reflectedLight } = b.context;
         const { above, below, sun } = level(tsl, b.lightsNode.getLights());
         const environment = around(t, b);
-        const taken = ask.tree_ambient(kind, hidden, normalWorld.y, colour, passed,
+        // A stalk is lit as green tissue among its flowers, not as a petal.
+        const taken = ask.tree_ambient(t.select(stem, 1, kind), hidden, normalWorld.y, colour, passed,
           t.select(kind.greaterThan(0.25).and(kind.lessThan(0.75)), row.treePetalThrough.xyz, row.treeLeaf), row.treeRows, row.treeTissue.y, row.treeTissue.z,
           irradiance.add(iblIrradiance), environment(1).add(above), environment(-1).add(below), sun, sunlit.y.div(sun.y.max(1e-6)).clamp()).toVar();
         irradiance.assign(t.vec3(0));

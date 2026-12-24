@@ -36,6 +36,8 @@ Checked on master: `workers/mcp/src/tools.ts` has `draft_engine_gap_issue`, whic
 - The rubric is the one the owner's judgements shape (`briefs/owner-bar-draft.md` on `qa/a-gate-decides-when-a-tree-is-good-enough`). This spec is built once the ten pilot species have settled it; the repository half of R2 to R4 is used by hand from the first pilot species on.
 - Issues are filed by the project's own credential instead of the visitor's GitHub login, because most people who make a tree have no GitHub account at hand. Host's choice, the owner can change it.
 
+- 23 Dec 2026: the repository half (R2 to R4, and R1 as far as the repository goes) is `the-tree-check-knows-an-engine-gap-and-writes-its-spec`. What is left here is the MCP half.
+
 ## Open Questions
 
 None.

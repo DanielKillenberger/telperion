@@ -74,7 +74,7 @@ uniform vec4 treeRows, treeTissue, treeBlade, treeEdge, treePetalEye, treeVariat
 uniform vec3 treeLeaf, treeLeafBack, treePetalBack;
 ${LIGHT_GLSL}
 vec3 treePassed, treeSunlit, treeSunward = vec3(0);
-float treeOpen = 1.0, treeSelf = 1.0, treeMirror = 0.04, treeThick, treeSheen;
+float treeOpen = 1.0, treeSelf = 1.0, treeMirror = 0.04, treeKind, treeThick, treeSheen;
 void RE_Direct_Tree(IncidentLight light, vec3 position, vec3 normal, vec3 eye, vec3 coat, PhysicalMaterial material, inout ReflectedLight lit) {
 light.color *= treeOpen * (dot(light.direction, treeSunward) > 0.999 ? treeSelf : 1.0);
 RE_Direct_Physical(light, position, normal, eye, coat, material, lit);
@@ -99,6 +99,7 @@ treeSheen = treeTissue.w;
 if (vShade.y > 0.25) diffuseColor.rgb = treeDye * tree_pigment(vShade.y, gl_FrontFacing, treeLeaf, treeLeafBack, treePetalThrough.rgb, treePetalBack, treePetalEye, vAlong.x, treePixel, ${SEEN}`;
 const PASSED = "treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeThick);";
 const TISSUE = /* glsl */ `
+treeKind = vShade.y;
 ${PASSED}
 treeSunlit = vec3(0);
 if (treeMirror != 0.04) material.specularColor = material.specularColorBlended = vec3(treeMirror);
@@ -128,7 +129,7 @@ for (int i = 0; i < NUM_DIR_LIGHTS; i++) treeSun += directionalLights[i].color *
 #if NUM_SUN_LIGHTS > 0
 for (int i = 0; i < NUM_SUN_LIGHTS; i++) treeSun += sunLights[i].color * max(dot(sunLights[i].direction, treeUp), 0.0);
 #endif
-vec3 treeTaken = tree_ambient(vShade.y, vShade.x, dot(normal, treeUp), material.diffuseContribution, treePassed,
+vec3 treeTaken = tree_ambient(treeKind, vShade.x, dot(normal, treeUp), material.diffuseContribution, treePassed,
 vShade.y > 0.25 && vShade.y < 0.75 ? treePetalThrough.rgb : treeLeaf, treeRows, treeTissue.y, treeTissue.z,
 irradiance + iblIrradiance, treeAbove, treeBelow, treeSun, saturate(treeSunlit.g / max(treeSun.g, 1e-6)));
 irradiance = iblIrradiance = vec3(0);

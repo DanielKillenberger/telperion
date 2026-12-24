@@ -60,7 +60,7 @@ What still differs, by what a person sees first:
 1. three.js's AgX takes more colour out than the Studio's tone curve. Under the same curve the leaves match.
 2. Birch and cherry bark do not peel, and pores are missing (C).
 3. Flower stalks and cups are missing (C).
-4. A trunk's outline against the sky stays straight where the Studio's follows the bark's relief, and a fork shows the seam where one limb enters the other. Both are the mesh's, not the material's.
+4. A trunk's outline against the sky stays straight where the Studio's follows the bark's relief, and a fork shows the seam where one limb enters the other (`b-fork-seam.jpg`, the cherry's fork, the Studio left, three.js right). Both are the mesh's, not the material's.
 5. The bark's finest grain is softer: 512 texels against the Studio's 1,024.
 
 ### Cost

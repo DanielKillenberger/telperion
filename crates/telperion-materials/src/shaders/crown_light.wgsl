@@ -44,8 +44,11 @@ struct LeafLight {
     exposed: f32,
 }
 
-fn leaf_bounce(front: vec3f, wrap: f32) -> vec3f {
-    return min(vec3f(0.88), 0.45*front + vec3f(0.86, 1.0, 0.46)*wrap);
+const LEAF_TISSUE = vec3f(0.86, 1.0, 0.46);
+
+// Light that wraps through a neighbour takes on the colour of its tissue.
+fn leaf_bounce(front: vec3f, wrap: f32, tissue: vec3f) -> vec3f {
+    return min(vec3f(0.88), 0.45*front + tissue*wrap);
 }
 
 fn leaf_light(sky: vec3f, ground: vec3f, scatter: vec3f, interior: f32,
@@ -87,19 +90,20 @@ fn leaf_neighbours(shade: LeafShade, sky: vec3f, scatter: vec3f, transmission: v
 // occlusion footprint. Integrate the projected sun over a horizontal floor
 // and over randomly oriented sunlit leaves (mean cosine 1/2). The rough
 // dielectric reflects the incident field without the second pigment tint.
-fn leaf_fill(sky: vec3f, sun_ground: vec3f, ground: vec3f, scatter: vec3f,
+// `open` is what the leaf's own cluster leaves of the sky beside it.
+fn leaf_fill(sky: vec3f, open: f32, sun_ground: vec3f, ground: vec3f, scatter: vec3f,
     exposed: f32, colour: vec3f, f0: f32) -> vec3f {
-    return leaf_fill_over(ground * (sky * exposed + sun_ground), sky, sun_ground, scatter, exposed, colour, f0);
+    return leaf_fill_over(ground * (sky * exposed + sun_ground), sky, open, sun_ground, scatter, exposed, colour, f0);
 }
 
 // The same over a ground whose returned light, `floor_light`, is known.
-fn leaf_fill_over(floor_light: vec3f, sky: vec3f, sun_ground: vec3f, scatter: vec3f,
+fn leaf_fill_over(floor_light: vec3f, sky: vec3f, open: f32, sun_ground: vec3f, scatter: vec3f,
     exposed: f32, colour: vec3f, f0: f32) -> vec3f {
     let ambient = sky * exposed;
     let canopy = scatter * (ambient + 0.5 * sun_ground);
     // Cosine-weighted average of Schlick over the hemisphere.
     let fresnel = f0 + (1.0 - f0) * smoothstep(0.0, 0.04, f0) / 21.0;
-    return mix(colour * (floor_light + canopy), floor_light + 0.5 * (sky + ambient), fresnel);
+    return mix(colour * (floor_light + canopy), floor_light + 0.5 * (sky * open + ambient), fresnel);
 }
 
 // The share of its reflected surroundings a leaf keeps in the crown.

@@ -535,7 +535,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let direct = incident * wrapped(dot(lit,sun), mat.canopy.y);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb) * shade.ambient;
     let sun_ground = u.sun.rgb * max(sun.y, 0.0);
-    let bounce_tint = leaf_bounce(mat.leaf_front.rgb, mat.canopy.y);
+    let bounce_tint = leaf_bounce(mat.leaf_front.rgb, mat.canopy.y, LEAF_TISSUE);
     let light = leaf_light(sky_mean, u.ground_colour.rgb, bounce_tint, shade.interior, exposed, sun_ground);
     let shaded = leaf_open_light(shade, light, ibl_diffuse(lit), u.sky_horizon.rgb, lit.y, mat.canopy.y, shape.w) * ss.x
         + leaf_neighbours(shade, sky_mean, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x);
@@ -559,7 +559,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     }
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
-    let diffuse = leaf_fill(sky_mean, sun_ground, u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
+    let diffuse = leaf_fill(sky_mean, 1.0, sun_ground, u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
     return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), alpha);

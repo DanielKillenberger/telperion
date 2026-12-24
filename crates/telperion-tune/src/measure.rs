@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 use telperion_core::{
-    foliage::Instances,
+    foliage::{Element, Instances},
     pipeline::{self, Request},
     Family,
 };
@@ -55,6 +55,28 @@ fn profile(leaves: &Instances, ground: f64, height: f64) -> Vec<f64> {
         .collect()
 }
 
+/// FNV-1a over the vertices of the wood and of every leaf and flower where it
+/// is placed: two trees of one shape give one string. A row whose extremes
+/// give the same string changes nothing here but, at most, shading.
+fn geometry(wood: &[f32], organs: &[(&Element, &Instances)]) -> String {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    let mut add = |bits: u32| {
+        for byte in bits.to_le_bytes() {
+            hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    wood.iter().for_each(|v| add(v.to_bits()));
+    for (element, placed) in organs {
+        for at in &element.positions {
+            [at.x, at.y, at.z].map(|v| add((v as f32).to_bits()));
+        }
+        placed.matrices().flatten().for_each(|v| add(v.to_bits()));
+        let grown = &placed.development;
+        grown.iter().for_each(|d| add(u32::from_le_bytes(*d)));
+    }
+    format!("{hash:016x}")
+}
+
 /// One specimen of `family` built through the pipeline and measured.
 pub fn specimen(family: &Family) -> Result<Value, String> {
     let built = pipeline::build(family, Request::mesh()).map_err(|e| e.to_string())?;
@@ -68,6 +90,9 @@ pub fn specimen(family: &Family) -> Result<Value, String> {
     if let Some(height) = m["height_m"]["value"].as_f64().filter(|h| *h > 0.0) {
         m["crown_profile"] = json!(profile(&leaves.instances, ground, height));
     }
+    let mut organs = vec![(&element, &leaves.instances)];
+    organs.extend(o.organ.iter().map(|f| (&f.element, &f.instances)));
+    m["geometry"] = json!(geometry(&wood, &organs));
     m["build_ms"] = json!(o.stages.total_ms);
     Ok(m)
 }

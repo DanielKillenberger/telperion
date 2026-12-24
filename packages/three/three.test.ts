@@ -326,6 +326,9 @@ it("lays the stalks of flowers once their file has come, on every flower but a m
   const { vertexShader, fragmentShader, uniforms } = compiled(skin);
   expect(vertexShader).toContain("stalkLaid = tree_stalk(aAlong.xy, instanceMatrix, vec2(0.0, 1.0), stalkRows, stalkLoad);");
   expect(fragmentShader).toContain("stalkCup : stalkColour");
+  // A stalk returns a leaf's green among its flowers, not a petal's colour.
+  expect(fragmentShader).toContain("treeKind = 1.0;");
+  expect(fragmentShader).toContain("tree_ambient(treeKind,");
   expect(uniforms.stalkRows.value.toArray()).toEqual(stalks!.rows);
   expect(uniforms.stalkColour.value.toArray()).toEqual(stalks!.colours[0]);
   tree.dispose();

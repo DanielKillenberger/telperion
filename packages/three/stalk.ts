@@ -52,8 +52,9 @@ diffuseColor.rgb = treeDye * (vStalk > 1.0001 ? stalkCup : stalkColour);
 treeSheen = 0.0;
 treeMirror = 1e-4;
 }`;
-/** Once the tissue is known: no light passes a stalk. */
-export const STALK_TISSUE = "if (vStalk > 0.5) treePassed = vec3(0);";
+/** Once the tissue is known: no light passes a stalk, and among its flowers it
+ * is lit as green tissue, not as a petal. */
+export const STALK_TISSUE = "if (vStalk > 0.5) { treePassed = vec3(0); treeKind = 1.0; }";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Node = any;
