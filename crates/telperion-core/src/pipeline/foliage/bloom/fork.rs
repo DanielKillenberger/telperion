@@ -13,7 +13,7 @@
 //! every bud forked, and the row then slides each joint out from the axis
 //! along the stalks, so nothing jumps. A stalk starts as long as it was on
 //! the axis, so on its way out it may be longer than the rest of its bearer.
-use super::{fruit, or, presence, Axis, BloomParams, Vec3};
+use super::{fruit, line, or, presence, Axis, BloomParams, Vec3};
 use crate::math::Transcendental;
 
 /// How far a smaller stalk leans, as a share of the way from its flower to its
@@ -189,13 +189,15 @@ fn turned(v: Vec3, from: Vec3, to: Vec3) -> Vec3 {
 }
 
 /// How far a stalk drawn under its own fruit stands off its straight line
-/// `along` it (`organ.wgsl`'s `fruit_stalk`).
+/// `along` it.
 fn arch(s: &Stalk, along: f64, p: &BloomParams) -> Vec3 {
     if s.load <= 0. || s.long <= 0. {
         return Vec3::ZERO;
     }
-    let t = along / s.long;
-    let up = Vec3::Y - s.toward * s.toward.y;
-    let up = up * (1. / up.length_squared().max(1e-4).sqrt());
-    up * (0.58 * t * (1. - t) * s.long * fruit::flex(s.load * p.pedicel))
+    line::arch(
+        s.toward,
+        s.long,
+        fruit::flex(s.load * p.pedicel),
+        along / s.long,
+    )
 }

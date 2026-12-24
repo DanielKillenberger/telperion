@@ -970,6 +970,7 @@ dependencies = [
 name = "telperion-export"
 version = "0.1.0"
 dependencies = [
+ "naga",
  "png",
  "serde_json",
  "telperion-core",
