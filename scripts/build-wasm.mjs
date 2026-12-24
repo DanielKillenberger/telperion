@@ -7,9 +7,11 @@ const root = new URL('../', import.meta.url);
 // never from a stale default target (fn-256 FRICTION.md).
 const target = pathToFileURL(resolve(fileURLToPath(root), process.env.CARGO_TARGET_DIR ?? 'target') + '/');
 // Size the dependencies for this package build only. The binding itself
-// retains its size-oriented optimisation and compressed relocations.
+// retains its size-oriented optimisation and compressed relocations. The JSON
+// reader sees one small request a build, so it is built for size alone.
 execFileSync('cargo', [
-  'rustc', '--config', 'profile.release.opt-level=2', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'telperion-wasm',
+  'rustc', '--config', 'profile.release.opt-level=2',
+  '--config', 'profile.release.package.serde_json.opt-level="z"', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'telperion-wasm',
   '--', '-C', 'opt-level=s', '-C', 'link-arg=--compress-relocations', '-C', 'link-arg=--strip-debug',
 ], { cwd: root, stdio: 'inherit', timeout: 600_000 });
 const source = new URL('wasm32-unknown-unknown/release/telperion_wasm.wasm', target);

@@ -209,6 +209,7 @@ Each blade is now turned to the side the blades before it have covered least (`f
   | `element_steps`: light of Scots pine's step below the finest, limit 0.08 | 0.090 | 0.090 |
 
   So `gate.py` does not call this branch green. The last six of the 13 drawing parts ran outside `gate.py`, with its own command, because its run was cut off after two hours of mostly waiting.
+- **Gate at 30f2d76dd, 24 Dec 2026, with #357 and the day's master merged in: green, both halves.** 1,057 Rust tests, the web tests, the package check, the core without geometry, and all 14 drawing parts. The three tests above pass now. The pine's step below the finest reads 0.076.
 - `a_shoot_of_needles_carries_the_share_it_is_placed_by`: a cut needle shoot has the needles its placement counts on. Written after the first fix for the review had cost yew 14 % of its leaf area.
 - `a_short_twig_carries_leaves_of_the_set_length` (R7): fails on dc0fdc6eb with 0.097 of the set length, passes here.
 - `share_tests.rs`: every preset keeps its whole shoot, and leaves and length change by degree as a parameter moves. It follows broad leaves, needles and scales from no twig to the first that bears a whole shoot. The first leaf, or pair of them, keeps its length on the shortest shoot.
