@@ -37,7 +37,7 @@ For the session that conducts: give it this section, the species' name and, wher
 | First judge, second judge | look at the pictures; new sessions every round, of two model families | Astra 6.3, Opus 5.6 |
 | Sorter | names causes by `sorting.md`; neither the maker nor a judge | Opus 5.6 |
 
-1. **Fit.** `tune init <species> --brief FILE`, with the nearest preset as `base` and the age it is sold at. A species that already has a family file enters as the first patch: set every row that differs from `iter/0/family.json`, leave out what is refused as `dead-row`, and pass on the sources of its `/traits/wood` rows. Then patch until the sheet matches the facts and photographs, one group of rows at a time: stems and fork, trunk line, crown, height, bark, leaves, flowers.
+1. **Fit.** `tune init <species> --brief FILE`, with the nearest preset as `base` and the age it is sold at. A species that already has a family file starts with `--family FILE` in place of a base, and the brief's `sourced` passes on the sources of its `/traits/wood` rows. Then patch until the sheet matches the facts and photographs, one group of rows at a time: stems and fork, trunk line, crown, height, bark, leaves, flowers.
 2. **Check.** Put HEAD's `family.json` into `trees.json` with three seeds the maker has not used, then steps 1 to 5 of "A run". Facts are made once and kept.
 3. **Act on the outcome.**
    - *publish*: done.
@@ -82,7 +82,6 @@ So checking is cheap, and repair is over nine tenths of the time. How many speci
 
 - The loop has never run from start to end. Each step has run on its own, the judges on an earlier form of the prompt.
 - Photographs of the same stage are searched by hand, which is a large part of a repair. A size or age for every photograph in the facts pack would move that to the helper.
-- `tune init` takes a preset and no family file. Step 1's patch does it, but a `--family` would make it one command.
 
 ## What it cannot say yet
 

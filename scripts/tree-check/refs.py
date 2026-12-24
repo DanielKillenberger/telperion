@@ -1,9 +1,9 @@
 """Helper for building and checking a species' reference pack.
 
   python3 -I refs.py photos <dir> "<scientific name>" ["extra search words"]
-        lists free-licensed Commons photographs, writes <dir>/candidates.json
-        and a numbered contact sheet <dir>/candidates.jpg; a * marks a caption
-        that may give a size or an age
+        lists free-licensed photographs, writes <dir>/candidates.json and a
+        numbered contact sheet <dir>/candidates.jpg; a * marks a caption that
+        may give a size, an age or a person. Another search adds to the list
   python3 -I refs.py take <dir> <number> <slot>
         fetches candidate <number> at 960 px as <dir>/<slot>.jpg
         (slot: whole1 whole2 trunk leaves) and notes its page, author, licence,
@@ -24,7 +24,16 @@ API = "https://commons.wikimedia.org/w/api.php"
 AGENT = {"User-Agent": "reference-pack-check/1.0"}
 SIZED = re.compile(
     r"\d\s*-?(m|metres?|meters?|ft|feet|foot|years?|yrs?|jahre|ans|años)\b"
-    r"|\b(planted|tall|height|girth|circumference|champion|gepflanzt|planté)",
+    r"|\b(planted|accessioned|tall|height|girth|circumference|champion|gepflanzt|planté)"
+    r"|\b(naturdenkmal|pomnik przyrody|arbre remarquable|natural monument)",
+    re.I,
+)
+PEOPLE = re.compile(
+    r"\b(person|people|man|woman|men|women|boy|girl|child|children|standing|beside|next to)\b", re.I
+)
+PARTS = re.compile(
+    r"herbari|illustration|seed|cone|fruit|flower|leaves|leaf|wood|timber|product|cuisine|food|map|disease"
+    r"|cultivar|galls|fossil|bonsai|stamp|specimen",
     re.I,
 )
 FREE = re.compile(r"^(cc0|cc by(-sa)?[ -]|public domain|pd|attribution|no restrictions)", re.I)
@@ -65,16 +74,17 @@ def get(url, tries=6):
 
 def api(**q):
     q |= {"action": "query", "format": "json", "formatversion": "2"}
-    for n in range(8):
+    for n in range(3):
         got = json.loads(get(API + "?" + urllib.parse.urlencode(q))[0])
         if "error" not in got:
             return got
         time.sleep(15 * (n + 1))  # "search is too busy" comes as a normal answer
-    raise SystemExit(got["error"]["info"])
+    print("Commons:", got["error"]["info"])
+    return {}
 
 
-def info(**q):
-    got = api(**q, prop="imageinfo", iiprop="url|extmetadata|mime|size", iiurlwidth="250")
+def files(got):
+    """The free photographs of an answer that asked for ABOUT."""
     out = []
     for p in got.get("query", {}).get("pages", []):
         i = (p.get("imageinfo") or [{}])[0]
@@ -97,6 +107,28 @@ def info(**q):
                 }
             )
     return out
+
+
+ABOUT = {"prop": "imageinfo", "iiprop": "url|extmetadata|mime|size", "iiurlwidth": "250"}
+
+
+def filed(name):
+    """The photographs in the species' category on Commons and the ones below it: somebody
+    named the plant, where a search only finds the words. Fourteen requests at most."""
+    found, seen, todo = [], set(), [("Category:" + name, None)]
+    for _ in range(14):
+        if not todo:
+            break
+        title, on = todo.pop(0)
+        seen.add(title)
+        q = {"generator": "categorymembers", "gcmtitle": title, "gcmtype": "file|subcat", "gcmlimit": "50"}
+        got = api(**q, **ABOUT, **({"gcmcontinue": on} if on else {}))
+        found += files(got)
+        below = [p["title"] for p in got.get("query", {}).get("pages", []) if p["title"].startswith("Category:")]
+        todo += [(t, None) for t in below if t not in seen and not PARTS.search(t)]
+        if on := got.get("continue", {}).get("gcmcontinue"):
+            todo.append((title, on))
+    return found
 
 
 def naturalist(name):
@@ -131,29 +163,42 @@ def naturalist(name):
     return out[:20]
 
 
+def likely(found):
+    """Captions that may give a size first, then those with a person, four photographs an
+    author at most: one survey's series would fill the list."""
+    def rank(p):
+        return 0 if SIZED.search(p["text"]) else 1 if PEOPLE.search(p["text"]) else 2
+
+    kept, by = [], {}
+    for p in sorted(found, key=rank):
+        by[p["author"]] = by.get(p["author"], 0) + 1
+        if by[p["author"]] <= 4:
+            kept.append(p)
+    return kept
+
+
 def photos(d, name, extra=""):
     os.makedirs(d + "/t", exist_ok=True)
-    found = {}
-    # Two calls to Commons and one to iNaturalist a species: Commons refuses more than a few a minute.
-    if not extra:
-        for p in info(
-            generator="categorymembers", gcmtitle="Category:" + name, gcmtype="file", gcmlimit="30"
-        ):
-            found.setdefault(p["title"], p)
-    for p in info(generator="search", gsrsearch=f'"{name}" {extra}'.strip(), gsrnamespace="6", gsrlimit="40"):
-        found.setdefault(p["title"], p)
-    for p in naturalist(name):
-        found.setdefault(p["title"], p)
+    path = d + "/candidates.json"
+    keep = json.load(open(path)) if os.path.exists(path) else []
+    held = {p["title"] for p in keep}
     bad = re.compile(
-        r"herbari|specimen|illustration|köhler|seed|map|distribution|stamp|painting|drawing|microscop", re.I
+        r"herbari|specimen|illustration|köhler|seed|map|distribution|stamp|painting|drawing|microscop"
+        r"|catalogue|annual report",
+        re.I,
     )
-    keep = [p for p in found.values() if not bad.search(p["title"])][:60]
-    keep = [p for p in keep if "wikimedia" in p["thumb"]][:32] + [
-        p for p in keep if "wikimedia" not in p["thumb"]
-    ][:16]
+    q = {"generator": "search", "gsrnamespace": "6", "gsrlimit": "50"}
+    found = [] if extra else filed(name)
+    found += files(api(**q, gsrsearch=f'"{name}" {extra}'.strip(), **ABOUT))
+    new = {p["title"]: p for p in found if p["title"] not in held and not bad.search(p["title"])}
+    keep += likely(new.values())[:48]
+    if not extra:
+        keep += naturalist(name)[:12]
 
     def small(n):
         path = f"{d}/t/{n:02d}.jpg"
+        if os.path.exists(path):
+            return ["-label", str(n), path]
         try:
             body = get(keep[n]["thumb"])[0]
             if body[:2] == b"\xff\xd8" or body[:4] == b"\x89PNG":
@@ -165,13 +210,14 @@ def photos(d, name, extra=""):
 
     with ThreadPoolExecutor(4) as pool:
         tiles = sum(pool.map(small, range(len(keep))), [])
-    json.dump(keep, open(d + "/candidates.json", "w"), indent=1)
+    with open(path, "w") as f:
+        json.dump(keep, f, indent=1)
     subprocess.run(
         ["magick", "montage", *tiles, "-geometry", "180x180+3+3", "-tile", "10x", d + "/candidates.jpg"],
         check=True,
     )
     for n, p in enumerate(keep):
-        said = SIZED.search(p["text"])
+        said = SIZED.search(p["text"]) or PEOPLE.search(p["text"])
         start = max(0, said.start() - 60) if said else 0
         words = p["text"][start : start + (160 if said else 70)].replace("\n", " ")
         print(n, "*" if said else "", p["title"][5:85], "|", p["licence"], "|", words)

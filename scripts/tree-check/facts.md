@@ -19,11 +19,11 @@ Write `<run>/packs/<item>/pack.json`:
 ## 2. Photographs whose size is known
 Our tree will stand beside these photographs, so each must show a plant whose size or age is known. Take four: `whole1` and `whole2` (one plant standing free, all of it and its foot in the picture), `trunk` (from the ground to the first fork) and `leaves`.
 
-`python3 -I refs.py photos <run>/packs/<item> "<scientific name>"` lists free photographs, writes `candidates.json`, and makes the numbered sheet `candidates.jpg`: open it. A * marks a caption that may give a size. Search again with extra words where few do: "planted", "years old", "champion", "person". Each search numbers the photographs anew, so take what you want before the next one: `refs.py take <run>/packs/<item> <number> <slot>`. Open each picture you took.
+`python3 -I refs.py photos <run>/packs/<item> "<scientific name>"` lists free photographs with those first whose caption, marked *, may give a size, an age or a person. It takes a few minutes: run it in the background while you gather facts, one species at a time. Read the captions in `candidates.json` and open the numbered sheet `candidates.jpg`. If nothing serves, search again with ONE extra word (all words must match); new photographs are added and the numbers stay. `refs.py take <run>/packs/<item> <number> <slot>` fetches one. Open each picture you took, and take another when it does not show what its slot asks for.
 
 For each slot write under `"photographs"` in `pack.json` how the size of the plant IN THE PICTURE is known, one of:
 - `{"what": "height_m", "value": 14, "quote": "words of its caption"}`; also `trunk_girth_m`, `trunk_diameter_m`, `age_years`. If another page tells it of this very plant, add `"url"`.
-- `{"what": "planted", "value": 1932, "quote": "..."}`: the check counts the years to the day the photograph was taken.
+- `{"what": "planted", "value": 1932, "quote": "..."}`: the check counts the years to the day the photograph was taken. The year a garden accessioned the plant counts too.
 - `{"what": "person", "tree": [top, foot], "person": [top, foot]}`: pixel rows in the picture you took, counted from its top, for somebody who stands upright beside the plant, not nearer or farther.
 - `{"unknown": "what you looked at"}`.
 

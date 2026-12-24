@@ -56,6 +56,17 @@ class Sizes(unittest.TestCase):
                 stage(what="person", tree=tree, person=person)
 
 
+class Candidates(unittest.TestCase):
+    def test_a_size_comes_first_and_no_series_fills_the_list(self):
+        def by(author, text):
+            return photo(text=text) | {"author": author}
+
+        series = [by("survey", f"Plot {n}, a man standing") for n in range(9)]
+        found = [by("a", "A tree"), *series, by("b", "Champion, 50.6 m tall"), by("c", "Naturdenkmal PL-124")]
+        got = [p["author"] for p in refs.likely(found)]
+        self.assertEqual(got, ["b", "c", *["survey"] * 4, "a"])
+
+
 class Pack(unittest.TestCase):
     def test_every_photograph_ends_with_a_stage(self):
         with tempfile.TemporaryDirectory() as d:
