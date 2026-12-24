@@ -51,6 +51,13 @@ Measured from `~/.local/state/telperion-heavy/log.jsonl` on 24 Dec 2026, 12:09:
 - The gate's 7 GB dates from before the parts were split and measured.
 - `AGENTS.md`, "One queue for memory and the card" (owner, 23 Dec 2026) stays: there is one queue, and it still decides alone.
 
+- Two pull requests (host, 24 Dec 2026): R1 to R4 first, the rest after it.
+- Measured, `.flow/evidence/jobs-share-the-graphics-card-and-survive-a-restart/RESULT.md`: a gate part takes at most 2.4 GB of video memory, a still or a page 1.2. Parts ask for 3 GB, the default is 2.
+- R3, how the loan ends (builder, 24 Dec 2026): the oldest job lends its memory only while the card is all it lacks. When a loan leaves it short of memory too, memory that comes free is kept for it again. It cannot be promised a moment, because jobs without the card have no time limit.
+- R4, the time budget (builder, 24 Dec 2026): it counts the processor seconds of the parts, not the clock. A part used the same alone and beside a second run, to within 2 s of 40.
+- R4, tests of time (review, 24 Dec 2026): two tests in `timing` check more when their frame times are undisturbed. They are a part of their own, alone on the card.
+- R4, "pass": three drawing tests fail on master, with the card alone and shared alike. #357 owns `thinning` and `prefix_lod`; `element_steps` has a fix on `needle-steps-take-the-same-light`.
+
 ## Open Questions
 
-- The video memory one part of the gate, one still and one browser page take: unknown, to be measured first.
+None.
