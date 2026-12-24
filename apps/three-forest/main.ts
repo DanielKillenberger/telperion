@@ -6,7 +6,7 @@
  * Hold W or S, or drag and scroll, to move. */
 import {
   Color, DirectionalLight, HemisphereLight, MathUtils, Matrix4, Mesh, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry,
-  Quaternion, Scene, UnsignedByteType, Vector3, WebGLRenderer,
+  Quaternion, Scene, Vector3, WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TreeEngine, presetById } from "telperion";
@@ -56,7 +56,7 @@ async function start() {
   const antialias = asked.get("antialias") !== "0", crownLight = asked.get("light") !== "0";
   const webgpu = asked.get("api") === "webgpu", shadows = asked.get("shadows") !== "0";
   const tsl = webgpu ? await import("three/tsl") : undefined;
-  const renderer = webgpu ? new (await import("three/webgpu")).WebGPURenderer({ antialias, ...(asked.get("bytes") && { outputBufferType: UnsignedByteType }) }) : new WebGLRenderer({ antialias });
+  const renderer = webgpu ? new (await import("three/webgpu")).WebGPURenderer({ antialias }) : new WebGLRenderer({ antialias });
   if ("init" in renderer) await renderer.init();
   renderer.shadowMap.enabled = shadows;
   renderer.shadowMap.type = PCFShadowMap;
