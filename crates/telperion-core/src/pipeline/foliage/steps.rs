@@ -16,6 +16,8 @@
 //! drawn a pixel wider than it is, nor a long needle half of one. Every
 //! step's width is then set so the element hides as much sky as its finest
 //! level, seen from six sides.
+//! A gap that still stands, before or after a level of the element's own,
+//! gets a step of spindles: parts of two triangles, so twice as many.
 use super::levels::distance_to_triangle;
 use super::{Element, Level};
 use crate::math::{ranked, Transcendental, Vec3};
