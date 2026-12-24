@@ -18,9 +18,8 @@ use telperion_core::{
 pub const CARD_PIXELS: f64 = 4.0;
 
 /// The element with its card in front of its levels, or the element as it
-/// is where the card would not be the coarsest level, where its ladder has
-/// no room for one more (selection holds `MAX_LEVELS`), or where there is
-/// nothing to stand for.
+/// is where its ladder has no room for one more (selection holds
+/// `MAX_LEVELS`) or where there is nothing to stand for.
 pub fn carded(element: &Element) -> Cow<'_, Element> {
     // A petal-coloured card cannot represent a closed fruit.
     if element.coords.chunks_exact(2).any(|c| c[0] == 2.) {
@@ -37,15 +36,18 @@ pub fn carded(element: &Element) -> Cow<'_, Element> {
     // A flower's rachis levels stand in front of its florets' (fn-253);
     // the card goes in front of the florets'.
     let front = rachis_levels(element);
-    if element.levels.len() >= crate::MAX_LEVELS
-        || element
-            .levels
-            .get(front)
-            .is_none_or(|l| l.deviation >= deviation)
-    {
+    // A level no nearer the floret than the card is never worth its cost.
+    let florets = &element.levels[front..];
+    let past = florets
+        .iter()
+        .take_while(|l| l.deviation >= deviation)
+        .count();
+    let left = element.levels.len() - past;
+    if past == florets.len() || left >= crate::MAX_LEVELS {
         return Cow::Borrowed(element);
     }
     let mut out = element.clone();
+    out.levels.drain(front..front + past);
     let base = out.positions.len() as u32;
     out.positions.extend(card.corners);
     if !out.coords.is_empty() {
@@ -219,11 +221,29 @@ mod tests {
         assert!(n.z.abs() > 0.95, "{n:?}");
     }
 
+    /// The card's size is the flower's, not that of a coarser level's wider
+    /// petals.
     #[test]
-    fn a_card_that_would_not_be_coarsest_or_has_no_room_is_left_out() {
+    fn a_wider_level_does_not_bring_the_card_nearer() {
+        let card = |e: &Element| carded(e).levels[0].deviation;
+        let floret = floret();
+        let mut wide = floret.clone();
+        for i in 0..3 {
+            wide.positions.push(floret.positions[i] * 2.0);
+            wide.level_indices[i] = 5 + i as u32;
+        }
+        wide.coords.extend([0.0; 6]);
+        assert_eq!(card(&wide), card(&floret));
+    }
+
+    #[test]
+    fn the_card_replaces_a_level_farther_off_and_is_left_out_where_it_has_no_room() {
         let mut element = floret();
         element.levels[0].deviation = 1.0;
-        assert!(matches!(carded(&element), Cow::Borrowed(_)));
+        let kept = carded(&element);
+        assert_eq!(kept.levels.len(), 2);
+        assert!(kept.levels[0].deviation < 1.0);
+        assert_eq!(kept.levels[1], element.levels[1]);
         let mut full = floret();
         full.levels = (0..crate::MAX_LEVELS)
             .map(|i| Level {

@@ -1,5 +1,5 @@
 //! The ovary and corolla share a floret's lineage, pedicel and placement.
-use super::{presence, smooth, unit, BloomParams, Element, Vec3, OPENING};
+use super::{cover, presence, smooth, unit, BloomParams, Element, Vec3, OPENING};
 use crate::{math::Transcendental, support::lineage_keys::FRUIT_SET};
 use std::f64::consts::{PI, TAU};
 
@@ -72,7 +72,6 @@ pub(super) fn sag(direction: Vec3, moment: f64, key: u64) -> Vec3 {
 /// basins without a seam or degenerate fans.
 pub(super) struct Skin {
     base: u32,
-    radius: f64,
 }
 
 const RINGS: u32 = 12;
@@ -84,7 +83,6 @@ impl Skin {
         let a = r * p.axial_expansion;
         let skin = Self {
             base: e.positions.len() as u32,
-            radius: r.max(a),
         };
         // Radial growth fills the shoulders. Axial growth stretches a
         // narrow neck until lateral expansion fills out the carpel ribs.
@@ -166,11 +164,18 @@ impl Skin {
         }
     }
 
-    /// The skin with every ring and meridian halved `halved` times over, and
-    /// how far that stands off the whole one.
-    pub fn level(&self, indices: &mut Vec<u32>, halved: usize) -> f64 {
-        let (step, error) = [(1, 0.), (2, 0.26), (4, 0.68)][halved];
-        self.triangles(indices, step);
-        self.radius * error
+    /// The skin with only every so many of its rings and meridians, coarser
+    /// the more it is `halved`, down to eight faces, and how far that stands
+    /// off the whole one.
+    pub fn level(&self, e: &mut Element, indices: &mut Vec<u32>, halved: usize) -> f64 {
+        self.triangles(indices, [1, 2, 4, 6][halved]);
+        if halved == 0 {
+            return 0.;
+        }
+        let mut whole = Vec::new();
+        self.triangles(&mut whole, 1);
+        let [low, high] = [0, RINGS].map(|j| e.positions[self.vertex(j, 0) as usize]);
+        cover::over(e, indices, &whole, (low + high) * 0.5);
+        cover::off(e, indices, &whole)
     }
 }

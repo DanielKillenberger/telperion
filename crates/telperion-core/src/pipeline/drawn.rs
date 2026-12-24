@@ -76,6 +76,8 @@ pub(super) fn outputs(
                 ..request
             };
             let mut prepared = stage::prepare(tree, &inputs.plan, prepare, prepare.leaves)?;
+            // Here the element is drawn; the taper before it only measures.
+            prepared.element = prepared.element.map(super::foliage::complete);
             let seat = match (seats, request.wood) {
                 (false, _) => Ok(Seat::Free),
                 (true, false) => Ok(Seat::Own),

@@ -1,7 +1,7 @@
 /* Written by `cargo run -p telperion-materials --features three --example emit_three` from
  * the reference renderer's own maths (`crates/telperion-materials/src/shaders/three.wgsl`):
  * change that, never this. */
-export const LIGHT_GLSL = `struct Taa{float ab;float ac;float ad;float ae;};struct Taf{vec3 ag;vec3 ah;float ai;};vec3 t_aj(vec3 ak,float al){vec3 ao=vec3(.5773503);float ap=al*6.2831855;return((ak*cos(ap))+(cross(ao,ak)*sin(ap)))+((ao*dot(ao,ak))*(1.0-cos(ap)));}
+export const LIGHT_GLSL = `struct Taa{float ab;float ac;float ad;float ae;};struct Taf{vec3 ag;vec3 ah;float ai;};const float LEAF_BLADE=1040.0;const float LEAF_BLADE_UNDER=-1048.0;const float LEAF_ROUND=.8;vec3 t_aj(vec3 ak,float al){vec3 ao=vec3(.5773503);float ap=al*6.2831855;return((ak*cos(ap))+(cross(ao,ak)*sin(ap)))+((ao*dot(ao,ak))*(1.0-cos(ap)));}
 float t_aq(float ar,float as){if(as<=.0){return max(ar,.0);}
 return max(ar+as,.0)/(1.0+as);}
 vec3 t_av(vec4 aw,float ax,float ay,bool az,float ba){float bg=ax/max(1.0-ax,.001);float bh=az?1.0:smoothstep(.0,.02,ay);float bi=max(aw.x,max(aw.y,aw.z));float bj=.12*(1.0-bi);vec3 bk=aw.xyz*inversesqrt((bi*bi)+(bj*bj));float bl=clamp((aw.x-max(aw.y,aw.z))/max(.06,aw.x),.0,1.0);vec3 bm=bk*vec3(1.0,1.0-(.8*bl),1.0);return bm*(((aw.w*exp(-(bg)))*bh)*(1.0-(.75*clamp(ba,.0,1.0))));}
@@ -40,7 +40,7 @@ struct Taf{ag:vec3f,
 ah:vec3f,
 ai:f32,
 }
-fn t_aj(ak:vec3f,al:f32)->vec3f{let ao=vec3(.5773503f);let ap=al*6.2831855f;return((ak*cos(ap))+(cross(ao,ak)*sin(ap)))+((ao*dot(ao,ak))*(1f-cos(ap)));}
+const LEAF_BLADE:f32=1040f;const LEAF_BLADE_UNDER:f32=-1048f;const LEAF_ROUND:f32=.8f;fn t_aj(ak:vec3f,al:f32)->vec3f{let ao=vec3(.5773503f);let ap=al*6.2831855f;return((ak*cos(ap))+(cross(ao,ak)*sin(ap)))+((ao*dot(ao,ak))*(1f-cos(ap)));}
 fn t_aq(ar:f32,as_:f32)->f32{if(as_<=0f){return max(ar,0f);}
 return max(ar+as_,0f)/(1f+as_);}
 fn t_av(aw:vec4f,ax:f32,ay:f32,az:bool,ba:f32)->vec3f{let bg=ax/max(1f-ax,.001f);let bh=select(smoothstep(0f,.02f,ay),1f,az);let bi=max(aw.x,max(aw.y,aw.z));let bj=.12f*(1f-bi);let bk=aw.xyz*inverseSqrt((bi*bi)+(bj*bj));let bl=saturate((aw.x-max(aw.y,aw.z))/max(.06f,aw.x));let bm=bk*vec3f(1f,1f-(.8f*bl),1f);return bm*(((aw.w*exp(-(bg)))*bh)*(1f-(.75f*saturate(ba))));}

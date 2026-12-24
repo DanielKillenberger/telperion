@@ -448,17 +448,17 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "norway-spruce",
         0x0220dde21284f567,
         0x46730214082db5ff,
-        0xdaa35e9731cbf302,
+        0x828fdbbb487ead5e,
         0x0000000000000000,
-        0x92f662336199efd9,
+        0x7026b17067bbea77,
     ),
     (
         "scots-pine",
         0xf7b4df2a3bee9cd2,
         0x129c626876952bbb,
-        0xc4db4d269c191c50,
+        0x1ebbe64a7ba51531,
         0x0000000000000000,
-        0x808cc71a3e0d7ec6,
+        0x5df2a07e49b5a4c1,
     ),
     (
         "japanese-maple",
@@ -510,7 +510,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x86ca2c2ac7213cd0,
         0x0da080dadea6e234,
         0x912595d34303d549,
-        0xbf845f192d86d435,
+        0x3d76c62ea781196e,
         0x164ca04471e24b0d,
     ),
     (
@@ -518,7 +518,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x6007f10b307e8258,
         0xca185c4ad2a920a8,
         0xac9361338d0a36f8,
-        0xcaf444a6bd6508be,
+        0x35cf3e266e8d73fc,
         0xed3cd4728c014826,
     ),
     (
@@ -526,7 +526,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0xbfda68e9c46e0d77,
         0xa452f594bc8ae3f6,
         0xcd58524a4e1b24ee,
-        0xf95966bb8fb036ea,
+        0xbebdece47cd70317,
         0x707422658215f047,
     ),
 ];

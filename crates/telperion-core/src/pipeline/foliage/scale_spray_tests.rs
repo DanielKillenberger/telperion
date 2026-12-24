@@ -8,7 +8,9 @@ use crate::{
     math::Vec3,
     pipeline::{
         self,
-        foliage::{build_element, place, CanopyParams, Element, ElementParams, Reference},
+        foliage::{
+            build_element, place, steps::sky::Sky, CanopyParams, Element, ElementParams, Reference,
+        },
         grow::spray::element_optical_area,
         Request,
     },
@@ -526,26 +528,15 @@ fn spray_flatten_conserves_optical_area_and_mid_lod_at_nonzero_scale_appress() {
                 rel < tol,
                 "scale_appress={scale_appress} sf={sf}: optical area drifted {area0:.8} -> {area1:.8} (rel={rel:.2e}, tol={tol})"
             );
-            // Mid LOD (two before the finest) must keep radial area parity.
-            if e1.levels.len() >= 4 {
-                let slice_area = |lvl_idx: usize| -> f64 {
-                    let lvl = &e1.levels[lvl_idx];
-                    let ix =
-                        &e1.level_indices[lvl.indices.start as usize..lvl.indices.end as usize];
-                    let mut sum = 0.0;
-                    for tri in ix.chunks_exact(3) {
-                        let [p0, p1, p2] =
-                            [tri[0], tri[1], tri[2]].map(|i| e1.positions[i as usize]);
-                        sum += 0.5 * (p1 - p0).cross(p2 - p0).length();
-                    }
-                    sum
-                };
-                let fine_a = slice_area(e1.levels.len() - 1);
-                let mid_a = slice_area(e1.levels.len() - 3);
-                let ratio = mid_a / fine_a;
+            // Every level hides the sky the finest does.
+            let sky = Sky::over(&e1.positions, &e1.indices);
+            let finest = sky.hidden(&e1.positions, &e1.indices);
+            for l in &e1.levels {
+                let drawn = &e1.level_indices[l.indices.start as usize..l.indices.end as usize];
+                let hidden = sky.hidden(&e1.positions, drawn) / finest;
                 assert!(
-                    (0.75..=1.25).contains(&ratio),
-                    "scale_appress={scale_appress} sf={sf}: mid/fine LOD area ratio {ratio:.3} out of bounds"
+                    (0.9..=1.1).contains(&hidden),
+                    "scale_appress={scale_appress} sf={sf}: {hidden:.3} of the sky at {l:?}"
                 );
             }
         }
