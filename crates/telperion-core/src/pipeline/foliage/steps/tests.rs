@@ -40,8 +40,10 @@ fn a_step_hides_the_sky_of_the_finest_and_wears_its_surface() {
         let coords = e.coords.as_chunks::<2>().0;
         let finest = along(&e.positions, coords, &e.indices);
         let counts = [32, 64, 128, 256].map(|n| n.min(shoot.parts.len()));
-        let steps = counts.into_iter().map(|n| shoot.step(n));
-        for (k, step) in steps.chain(shoot.outlined()).enumerate() {
+        let steps = counts.into_iter().map(|n| shoot.step(n, &BLADE));
+        let spindles = [16, 32, 64].map(|n| shoot.step(n, &SPINDLE));
+        let all = steps.chain(shoot.outlined()).chain(spindles);
+        for (k, step) in all.enumerate() {
             let points: Vec<Vec3> = step
                 .blades
                 .iter()
@@ -78,7 +80,7 @@ fn a_ladder_of_parts_has_no_gap_below_its_finest() {
         let steps = &counts[..counts.len() - 1];
         assert!(steps[0] <= START, "{id}: {counts:?}");
         assert!(
-            steps.windows(2).all(|w| w[1] <= 2 * JUMP * w[0].max(8)),
+            steps.windows(2).all(|w| w[1] <= JUMP * w[0].max(8)),
             "{id}: {counts:?}"
         );
     }
@@ -90,7 +92,7 @@ fn a_ladder_of_parts_has_no_gap_below_its_finest() {
 fn a_step_stands_as_near_as_it_says() {
     for (id, e) in elements() {
         let shoot = Shoot::of(&e).unwrap();
-        let step = shoot.step(shoot.parts.len());
+        let step = shoot.step(shoot.parts.len(), &BLADE);
         let each = shoot.parts.iter().zip(&step.blades);
         let beyond = each.filter(|(p, b)| p.off(&e, b) > step.error);
         let beyond: f64 = beyond.map(|(p, _)| p.sheet).sum();
@@ -138,7 +140,7 @@ fn a_blade_faces_as_its_part_does() {
             if part.length() < 0.5 * each.map(|t| face(t).length()).sum::<f64>() {
                 continue;
             }
-            for blade in [Some(p.plain(p.sheet)), p.traced(&e, 1.)]
+            for blade in [Some(p.plain(p.sheet, p.side, &BLADE)), p.traced(&e, 1.)]
                 .into_iter()
                 .flatten()
             {

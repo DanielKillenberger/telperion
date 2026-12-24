@@ -12,12 +12,12 @@ pub(super) struct Part {
     base: Vec3,
     tip: Vec3,
     /// Unit direction across.
-    side: Vec3,
+    pub side: Vec3,
     /// Half the part's own width.
     half: f64,
-    /// How far its midline stands off the chord from base to tip where a
-    /// plain blade's edges are.
-    bend: [Vec3; 2],
+    /// How far its midline stands off the chord from base to tip at each of
+    /// `ROWS`.
+    bend: [Vec3; 3],
     /// Whether it is a shaft with no face of its own.
     round: bool,
     /// The sheet that hides, over all directions, as much as the part.
@@ -44,10 +44,32 @@ pub(super) fn strip(rows: u32) -> Vec<[u32; 3]> {
     out
 }
 
-/// How far up a plain blade its widest stretch starts and ends.
-const ROWS: [f64; 2] = [0.25, 0.75];
-/// The sheet of a blade one metre long and one from midline to edge.
-const FILL: f64 = 1.5;
+/// How far up a plain blade its edges may stand.
+const ROWS: [f64; 3] = [0.25, 0.5, 0.75];
+
+/// How a plain blade is cut.
+pub(super) struct Cut {
+    /// Which of `ROWS` its edges stand at.
+    rows: &'static [usize],
+    /// The sheet of one a metre long and a metre from midline to edge.
+    fill: f64,
+    /// How often each is turned to what the others leave open; at none it
+    /// lies as its part does.
+    pub turns: usize,
+}
+/// Six corners, whose widest stretch is half the blade.
+pub(super) const BLADE: Cut = Cut {
+    rows: &[0, 2],
+    fill: 1.5,
+    turns: 0,
+};
+/// Four corners, widest in the middle. The coarsest steps are cut so, and of
+/// few blades the last cannot make up for how the first were turned.
+pub(super) const SPINDLE: Cut = Cut {
+    rows: &[1],
+    fill: 1.,
+    turns: 4,
+};
 /// A blade's half width against its length, at most.
 const STOUT: f64 = 0.6;
 /// How many times its width a blade is long that shows its width as a line
@@ -62,20 +84,29 @@ const TURN: f64 = (std::f64::consts::SQRT_2 - 1.) * std::f64::consts::TAU;
 const TRACED: u32 = 5;
 
 impl Part {
-    /// The part as a blade of `sheet` square metres. One stouter than a leaf
-    /// grows along its axis too.
-    pub fn plain(&self, sheet: f64) -> Blade {
+    /// The direction of a shaft, whose blade may lie any way round it.
+    pub fn shaft(&self) -> Option<Vec3> {
+        let along = || (self.tip - self.base).normalized();
+        self.round.then(along)
+    }
+
+    /// The part as a blade of `sheet` square metres whose edges lie along
+    /// `side`. One stouter than a leaf grows along its axis too.
+    pub fn plain(&self, sheet: f64, side: Vec3, cut: &Cut) -> Blade {
         let along = self.tip - self.base;
         let length = along.length();
-        let longer = (sheet / (FILL * STOUT * length * length)).sqrt().max(1.);
-        let across = self.side * (sheet / (FILL * length * longer));
+        let longer = (sheet / (cut.fill * STOUT * length * length))
+            .sqrt()
+            .max(1.);
+        let across = side * (sheet / (cut.fill * length * longer));
         let base = self.base - along * (0.5 * (longer - 1.));
         let tip = base + along * longer;
         let row = |k: usize| {
             let middle = base.lerp(tip, ROWS[k]) + self.bend[k];
             (ROWS[k], [middle - across, middle + across])
         };
-        self.blade(base, tip, &[row(0), row(1)])
+        let rows: Vec<_> = cut.rows.iter().map(|&k| row(k)).collect();
+        self.blade(base, tip, &rows)
     }
 
     /// The part between its own edges, drawn in from or out past them to

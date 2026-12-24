@@ -19,12 +19,13 @@
 use super::levels::distance_to_triangle;
 use super::{Element, Level};
 use crate::math::{ranked, Transcendental, Vec3};
-use part::{parts, strip, Blade, Part};
+use part::{parts, strip, Blade, Cut, Part, BLADE, SPINDLE};
 use sky::Sky;
 
 mod gain;
 mod part;
 pub(super) mod sky;
+mod turn;
 
 /// A ladder is whole while each level has at most this many times the
 /// triangles of the one before; the elements' own doubling ladders are.
@@ -53,14 +54,15 @@ pub(crate) fn complete(mut e: Element) -> Element {
     if whole(&e) {
         return e;
     }
-    let Some(shoot) = Shoot::of(&e) else {
+    let grown = e.clone();
+    let Some(shoot) = Shoot::of(&grown) else {
         return e;
     };
     let count = shoot.parts.len();
     let doubling = std::iter::successors(Some(FEWEST), |n| Some(2 * n));
     let mut steps: Vec<Step> = doubling
         .take_while(|n| *n < 2 * count)
-        .map(|n| shoot.step(n.min(count)))
+        .map(|n| shoot.step(n.min(count), &BLADE))
         .collect();
     steps.extend(shoot.outlined());
     // The far card stays: a tree's far view and its thinning are fitted to it.
@@ -68,6 +70,8 @@ pub(crate) fn complete(mut e: Element) -> Element {
     let own = own.filter(|(i, l)| *i == 0 || shoot.covers(l));
     e.levels = own.map(|(_, l)| l.clone()).collect();
     merge(&mut e, steps);
+    fill(&mut e, &shoot);
+    sweep(&mut e);
     e
 }
 
@@ -118,9 +122,10 @@ impl<'a> Shoot<'a> {
         (hidden / self.finest - 1.).abs() < COVER || l.deviation == 0.
     }
 
-    /// The step of `n` blades: the parts at the middles of `n` equal shares
-    /// of what is seen, each as wide as its shares ask or as it is by itself.
-    fn step(&self, n: usize) -> Step {
+    /// The step of `n` blades of one cut: the parts at the middles of `n` equal
+    /// shares of what is seen, each as wide as its shares ask or as it is by
+    /// itself.
+    fn step(&self, n: usize, cut: &Cut) -> Step {
         let parts = &self.parts;
         let mut picked: Vec<(&Part, f64)> = Vec::with_capacity(n);
         if n == parts.len() {
@@ -139,11 +144,12 @@ impl<'a> Shoot<'a> {
                 }
             }
         }
+        let sides = turn::sides(parts, &picked, cut.turns);
         let lay = |gain: f64| {
-            let one = |&(part, share): &(&Part, f64)| {
-                part.plain((gain * share).max(gain.min(1.) * part.sheet))
+            let one = |(&(part, share), &side): (&(&Part, f64), &Vec3)| {
+                part.plain((gain * share).max(gain.min(1.) * part.sheet), side, cut)
             };
-            picked.iter().map(one).collect()
+            picked.iter().zip(&sides).map(one).collect()
         };
         let blades = self.covering(&lay);
         let each = picked.iter().zip(&blades);
@@ -169,7 +175,7 @@ impl<'a> Shoot<'a> {
         }
         let blades = self.covering(&|gain| {
             let each = self.parts.iter().zip(traced(gain));
-            each.map(|(p, b)| b.unwrap_or_else(|| p.plain(p.sheet)))
+            each.map(|(p, b)| b.unwrap_or_else(|| p.plain(p.sheet, p.side, &BLADE)))
                 .collect()
         });
         let each = self.parts.iter().zip(&blades);
@@ -229,21 +235,7 @@ fn indices(blades: &[Blade], mut first: u32) -> Vec<u32> {
 /// the finest than every cheaper one.
 fn merge(e: &mut Element, steps: Vec<Step>) {
     let mut ladder: Vec<Level> = std::mem::take(&mut e.levels);
-    for s in steps {
-        let start = e.level_indices.len() as u32;
-        let first = e.positions.len() as u32;
-        e.level_indices.extend(indices(&s.blades, first));
-        for Blade { points, coords } in &s.blades {
-            e.positions.extend(points);
-            if !e.coords.is_empty() {
-                e.coords.extend(coords.as_flattened());
-            }
-        }
-        ladder.push(Level {
-            indices: start..e.level_indices.len() as u32,
-            deviation: s.error,
-        });
-    }
+    ladder.extend(steps.iter().map(|s| lay(e, s)));
     let order = ranked(ladder.iter().zip(0..).map(|(l, i)| match l.deviation {
         0. => (f64::INFINITY, i),
         _ => (l.indices.len() as f64, i),
@@ -269,7 +261,63 @@ fn merge(e: &mut Element, steps: Vec<Step>) {
         };
     }
     e.levels = ladder;
-    sweep(e);
+}
+
+/// The blades of `step` behind the element's own triangles, as a level.
+fn lay(e: &mut Element, step: &Step) -> Level {
+    let start = e.level_indices.len() as u32;
+    let first = e.positions.len() as u32;
+    e.level_indices.extend(indices(&step.blades, first));
+    for Blade { points, coords } in &step.blades {
+        e.positions.extend(points);
+        if !e.coords.is_empty() {
+            e.coords.extend(coords.as_flattened());
+        }
+    }
+    Level {
+        indices: start..e.level_indices.len() as u32,
+        deviation: step.error,
+    }
+}
+
+/// Puts a step into each gap left below the finest level, nearest its middle.
+///
+/// A step's error is the width its blades gained, a level of the grower's is
+/// judged by its whole outline: a pod of 16 needles claims to stand nearer
+/// than 32 blades do, which then are left out. More parts than the pod has
+/// stand nearer than it, so a step in a gap takes an error between its
+/// neighbours', as far along as its triangles are. Spindles are two triangles
+/// each: twice as many parts as blades, which hide more evenly from all sides.
+fn fill(e: &mut Element, shoot: &Shoot) {
+    let mut i = 0;
+    while i + 2 < e.levels.len() && e.levels.len() < MOST {
+        let [low, high] = [i, i + 1].map(|i| e.levels[i].clone());
+        i += 1;
+        let apart = |a: usize, b: usize| b as f64 / a.max(1) as f64;
+        let [least, most] = [&low, &high].map(|l| l.indices.len() / 3);
+        if most <= JUMP * least {
+            continue;
+        }
+        let jumps = |n: usize| [apart(least, 2 * n), apart(2 * n, most)];
+        let jump = |n: &usize| f64::max(jumps(*n)[0], jumps(*n)[1]);
+        let doubling = std::iter::successors(Some(2 * FEWEST), |n| Some(2 * n));
+        let middle = doubling
+            .take_while(|n| *n < shoot.parts.len())
+            .min_by(|a, b| jump(a).total_cmp(&jump(b)));
+        let Some(mut step) = middle.map(|n| shoot.step(n, &SPINDLE)) else {
+            continue;
+        };
+        // One part may stand for several shares, so there may be fewer.
+        let count = indices(&step.blades, 0).len() / 3;
+        if apart(least, count).min(apart(count, most)) < APART {
+            continue;
+        }
+        let along = apart(least, count).ln() / apart(least, most).ln();
+        step.error = low.deviation * (high.deviation / low.deviation).powf(along);
+        let level = lay(e, &step);
+        e.levels.insert(i, level);
+        i -= 1;
+    }
 }
 
 /// Takes out the triangles and vertices of the levels that were left out,

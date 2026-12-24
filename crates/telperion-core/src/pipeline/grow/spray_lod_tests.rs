@@ -434,14 +434,16 @@ fn cpu_thin_radius(elem: &Element) -> f64 {
 }
 
 /// A coarser step hides what the finest does from every side, not only on
-/// average: blades that all lie one way thin the shoot seen edge on. The two
-/// cheapest levels are the grower's own.
+/// average: blades that all lie one way thin the shoot seen edge on. The card
+/// and the pod are the grower's own.
 #[test]
 fn a_shoots_steps_hide_as_much_from_every_side() {
     for preset in [Preset::NorwaySpruce, Preset::ScotsPine] {
-        let elem = crate::pipeline::foliage::complete(conifer_element(preset));
+        let grown = conifer_element(preset);
+        let pod = grown.levels[1].indices.len();
+        let elem = crate::pipeline::foliage::complete(grown);
         let finest = elem.levels.len() - 1;
-        for step in 2..finest {
+        for step in (1..finest).filter(|i| elem.levels[*i].indices.len() != pod) {
             for side in 0..12 {
                 let (z, x) = (15. * f64::from(side)).to_radians().sin_cos();
                 let seen = |level| {

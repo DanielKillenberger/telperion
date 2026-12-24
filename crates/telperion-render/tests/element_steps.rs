@@ -103,9 +103,9 @@ fn dark() -> SceneRow {
 }
 
 /// The trees: needles thin and broad, scales darker above than beneath, a leaf of leaflets, a flower of free
-/// petals and one whose petals are joined into a tube. Each with how many of
-/// its cheapest levels are the grower's own, which no step stands in for.
-fn families() -> [(&'static str, Family, usize); 6] {
+/// petals and one whose petals are joined into a tube. Each with those of its
+/// levels that are the grower's own, the far card and the pod of a few needles.
+fn families() -> [(&'static str, Family, &'static [usize]); 6] {
     let at = |preset: Preset, age| {
         let mut f = preset.parameters();
         f.age = age;
@@ -145,12 +145,12 @@ fn families() -> [(&'static str, Family, usize); 6] {
     tube.bloom.open = 39.0;
     (tube.bloom.petal_length, tube.bloom.petal_width) = (0.05, 0.025);
     [
-        ("pine", at(Preset::ScotsPine, 30.0), 2),
-        ("spruce", at(Preset::NorwaySpruce, 30.0), 2),
-        ("scales", scales, 2),
-        ("compound leaf", compound, 0),
-        ("cherry", at(Preset::YoshinoCherry, 20.0), 0),
-        ("tube", tube, 0),
+        ("pine", at(Preset::ScotsPine, 30.0), &[0, 2]),
+        ("spruce", at(Preset::NorwaySpruce, 30.0), &[0, 2]),
+        ("scales", scales, &[0, 2]),
+        ("compound leaf", compound, &[]),
+        ("cherry", at(Preset::YoshinoCherry, 20.0), &[]),
+        ("tube", tube, &[]),
     ]
 }
 
@@ -190,8 +190,8 @@ fn every_step_keeps_the_cover_and_colour_of_the_finest() {
         let plant = tree.organ.as_ref().unwrap_or(&tree.foliage);
         let element = plant.element.clone();
         let mut steps = 0;
-        for (own, level) in element.levels.iter().enumerate().skip(grown) {
-            if !(1e-9..1.0).contains(&level.deviation) {
+        for (own, level) in element.levels.iter().enumerate() {
+            if grown.contains(&own) || !(1e-9..1.0).contains(&level.deviation) {
                 continue;
             }
             let Some(drawn) = place(&element, own, flower) else {
