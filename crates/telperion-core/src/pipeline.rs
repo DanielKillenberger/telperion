@@ -56,6 +56,10 @@ pub struct Request {
     /// Whether to export the per-limb `MotionHierarchy` rig for consumer-driven
     /// GPU/engine wind animation (`fn-388`); zero cost when false.
     pub motion: bool,
+    /// The whole tree as plain meshes from coarse to fine. They are made from
+    /// the curve and the leaves, which a request for them builds and returns.
+    #[cfg(feature = "geometry")]
+    pub steps: Option<steps::StepsRequest>,
     pub schedule: Schedule,
     /// The time of year flowers are drawn at, as a share of the year; none
     /// uses the family’s display phase plus its season advance.
@@ -85,6 +89,8 @@ impl Default for Request {
             field: None,
             structure: false,
             motion: false,
+            #[cfg(feature = "geometry")]
+            steps: None,
             schedule: Schedule::default(),
             season: None,
             clock,
@@ -235,6 +241,7 @@ pub struct Stages {
     /// The cull and the retained leaves' bounds.
     pub cull_ms: f64,
     pub field_ms: f64,
+    pub steps_ms: f64,
     /// The whole request from the family on; zero from `outputs` alone.
     pub total_ms: f64,
 }
@@ -267,6 +274,10 @@ pub struct Outputs {
     /// Opt-in per-limb motion hierarchy (`Request::motion = true`, `fn-388`).
     #[cfg(feature = "geometry")]
     pub motion: Option<crate::motion::MotionHierarchy>,
+    /// The tree's steps of detail, coarsest first; empty where none were
+    /// asked for.
+    #[cfg(feature = "geometry")]
+    pub steps: Vec<steps::Step>,
     pub stages: Stages,
 }
 
@@ -378,6 +389,14 @@ pub(crate) fn from_tree_tracking(
     #[cfg(feature = "geometry")] growth: Option<&mut crate::mesh::GrowthMetadata>,
 ) -> Result<Outputs> {
     request.detail.validate()?;
+    // The steps are gathered from the drawn tree, so asking for them asks for
+    // it from here on: clothing already differs where leaves are wanted.
+    #[cfg(feature = "geometry")]
+    let request = Request {
+        curve: request.curve || request.steps.is_some(),
+        leaves: request.leaves || request.steps.is_some(),
+        ..request
+    };
     crate::memory::stage::at(crate::memory::stage::CLOTHE);
     let inputs = Inputs::grown(family, tree);
     clothe(tree, &inputs, request)?;
@@ -478,5 +497,7 @@ pub mod measures;
 #[cfg(not(feature = "geometry"))]
 mod planned;
 mod stage;
+#[cfg(feature = "geometry")]
+mod steps;
 #[cfg(all(test, feature = "geometry"))]
 mod tests;

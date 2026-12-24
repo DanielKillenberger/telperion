@@ -3,10 +3,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
-/* The Three.js tree alone, moving and lit: build the core wasm module, serve
- * the source with the workspace's own aliases, and run
- * tests/browser/three-motion.mjs, three-light.mjs and three-versions.mjs in a
- * headless Chromium. It needs WebGL 2, which the software renderer gives, and
+/* The Three.js trees alone, moving, lit and at each step of detail: build the
+ * core wasm module, serve the source with the workspace's own aliases, and run
+ * tests/browser/three-motion.mjs, three-light.mjs, three-versions.mjs and
+ * three-steps.mjs, or the one named, in a headless Chromium. It needs WebGL 2, which the software renderer gives, and
  * no WebGPU. BROWSER_URL can target an already-served tree instead.
  *
  * It runs on the installed three, the lowest the peer range allows. With
@@ -51,9 +51,8 @@ function fetchNewest() {
 const past = (a, b) => a.split('.').map(Number).reduce((order, n, i) => order || n - b.split('.').map(Number)[i], 0) >= 0;
 
 async function draw() {
-  await import('../tests/browser/three-motion.mjs');
-  await import('../tests/browser/three-light.mjs');
-  await import('../tests/browser/three-versions.mjs');
+  const named = process.argv.slice(2).filter(arg => !arg.startsWith('--'));
+  for (const name of named.length ? named : ['three-motion', 'three-light', 'three-versions', 'three-steps']) await import(`../tests/browser/${name}.mjs`);
 }
 
 /** Draws with the newest three, and says whose fault a red run is. */

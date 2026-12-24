@@ -25,9 +25,13 @@ export interface Outputs {
    * output, and `limbIds` on each wood chunk, the foliage and the flowers
    * that were asked for. Off by default; without it nothing changes. */
   motion?: boolean;
+  /** The whole tree as plain meshes from coarse to fine, for a game that
+   * draws many: groups of leaves and twigs down to 0.2 m, or down to
+   * `finest` metres. Coarser steps alone are quicker made and smaller. */
+  steps?: boolean | { finest: number };
 }
 export type { Bounds } from "../field/types";
-export interface Timings { growthMs: number; surfaceMs: number; planMs: number; foliageMs: number; fieldMs: number; coreMs: number; transferMs: number; buildMs: number }
+export interface Timings { growthMs: number; surfaceMs: number; planMs: number; foliageMs: number; fieldMs: number; stepsMs: number; coreMs: number; transferMs: number; buildMs: number }
 /** Which stages a build ran. `foliage` is the placement and the cull together;
  * `contacts` the wood's contact surface under placement; `plan` the leaf plan
  * a field request read. */
@@ -101,17 +105,35 @@ export interface SurfaceChunk {
    * of the limb's radius over `range`, and `range` itself over 1024 m. */
   barkChart: Uint16Array;
 }
+/** One whole tree in groups of `error` metres. Draw it where `error` times
+ * the pixels a metre spans there is under the size a group may have. */
+export interface TreeStep {
+  error: number;
+  /** The leaves, then from vertex `flowers` on the flowers. `placements`
+   * holds the leaf or flower each vertex stands for, which its colour varies
+   * by, and `coords` its place on that leaf, as `TreeOutput`'s own do.
+   * Normals are four snorm8, the last unused. */
+  foliage: { positions: Float32Array; normals: Int8Array; indices: Uint32Array; coords: Float32Array; placements: Uint32Array; skyVisibility: Uint8Array; flowers: number };
+  /** The wood, its thinnest twigs gathered into fewer; `barkAges` is a
+   * chunk's own, two unorm8 a vertex. */
+  wood: { positions: Float32Array; normals: Int8Array; indices: Uint32Array; barkAges: Uint8Array; skyVisibility: Uint8Array };
+}
+/** One level of a leaf's or a flower's mesh: triangles over the same
+ * vertices as its finest, no point of them farther than `error` metres from
+ * where that one has it. */
+export interface ElementLevel { indices: Uint32Array; error: number }
 export interface TreeOutput {
   /** The wood in chunks, each drawn on its own with 16-bit indices. */
   surface?: { chunks: SurfaceChunk[]; bounds: Bounds | null };
   /** Three u32 words a leaf, decoded against `reference` by `./leaf`. The
    * sixteen-float form is never built here: twelve bytes are the storage.
    * `mask` cuts the mesh to the leaf's outline: null where the mesh is the
-   * outline, as a plain blade's or a needle's is.
+   * outline, as a plain blade's or a needle's is. `levels` holds the mesh
+   * from coarse to fine; `indices` is the finest.
    * `limbIds` holds the limb each leaf rides on, the limb of the wood that
    * bears it, where the tree was built with `motion`; `skyVisibility` the
    * share of the sky each leaf sees past the crown, 255 for all of it. */
-  foliage?: { positions: Float32Array; coords: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference | null; mask: LeafMask | null; anatomy: FoliageAnatomy | null; bounds: Bounds | null; limbIds?: Uint32Array; skyVisibility: Uint8Array };
+  foliage?: { positions: Float32Array; coords: Float32Array; indices: Uint32Array; levels?: ElementLevel[]; leaves: Uint32Array; reference: LeafReference | null; mask: LeafMask | null; anatomy: FoliageAnatomy | null; bounds: Bounds | null; limbIds?: Uint32Array; skyVisibility: Uint8Array };
   /** The flowers, a second foliage beside the leaves: one flower mesh and
    * three Uint32 words a floret, decoded against `reference` by `./leaf`.
    * Present only where foliage was asked for and the tree flowers.
@@ -125,7 +147,7 @@ export interface TreeOutput {
    * scale, skin scale, ripeness and stalk emergence, each divided by 255.
    * `limbIds` holds the limb nearest each floret's seat, where the tree was
    * built with `motion`. */
-  organ?: { coords: Float32Array; development?: Uint32Array; positions: Float32Array; indices: Uint32Array; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array; skyVisibility: Uint8Array; stalks: Stalks | null };
+  organ?: { coords: Float32Array; development?: Uint32Array; positions: Float32Array; indices: Uint32Array; levels?: ElementLevel[]; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array; skyVisibility: Uint8Array; stalks: Stalks | null };
   /** Six f64 values per node: xyz, distal radius, proximal radius, base radius.
    * Three u32 values per node: parent (UINT32_MAX for root), branch, kind (0/1/2).
    * The roots lie outside the nodes, run after run: five f64 values a station
@@ -137,6 +159,9 @@ export interface TreeOutput {
   /** The tree's wind and contact solver, where `motion` was asked for. It
    * runs in the engine that built it and ends with that build. */
   motion?: TreeMotion;
+  /** The tree's steps, coarsest first, where they were asked for, and the
+   * mask that cuts their leaves (`foliage.mask`). */
+  steps?: { levels: TreeStep[]; mask: LeafMask | null };
   /** What `bakeMaps` draws the bark's maps from, and the leaf's where foliage
    * was asked for: the same for every specimen of a species at any age. */
   maps: MapInputs;
@@ -150,6 +175,7 @@ interface Exports extends WebAssembly.Exports {
   metadata_ptr(): number; metadata_len(): number; build(): number; release(): void;
   buffer_ptr(slot: number): number; buffer_len(slot: number): number;
   chunk_ptr(chunk: number, field: number): number; chunk_len(chunk: number, field: number): number;
+  step_ptr(step: number, field: number): number; step_len(step: number, field: number): number;
   /** The request the machine refused, read after a trap: four u32 words,
    * failed, bytes asked, bytes live and the stage's tag. */
   refusal_ptr(): number; stage_name_ptr(tag: number): number; stage_name_len(tag: number): number;
@@ -259,15 +285,21 @@ export class TreeEngine {
     new Uint8Array(e.memory.buffer, e.request_ptr() >>> 0, request.length).set(request);
     this.check(e.build());
     const transfer = performance.now();
-    const diagnostics = this.metadata() as Diagnostics;
+    type Range = [first: number, end: number, error: number];
+    const { steps, foliageLevels, organLevels, ...rest } = this.metadata() as Diagnostics & { steps: { error: number; flowers: number }[]; foliageLevels: Range[]; organLevels: Range[] };
+    const diagnostics: Diagnostics = rest;
     const f32 = (slot: number) => new Float32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const u8 = (slot: number) => new Uint8Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const u32 = (slot: number) => new Uint32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const f64 = (slot: number) => new Float64Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
+    const levels = (slot: number, of: Range[]) => {
+      const all = u32(slot);
+      return of.map(([first, end, error]) => ({ indices: all.slice(first, end), error }));
+    };
     const result: TreeOutput = { maps: diagnostics.maps, diagnostics };
     if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics, outputs.motion), bounds: diagnostics.surfaceBounds };
-    if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), leaves: u32(5), reference: diagnostics.foliageReference, mask: this.mask(f32(15)), anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds, skyVisibility: u8(40) };
-    if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), leaves: u32(29), reference: diagnostics.organReference, coords: f32(35), skyVisibility: u8(41), stalks: diagnostics.organStalks };
+    if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), levels: levels(42, foliageLevels), leaves: u32(5), reference: diagnostics.foliageReference, mask: this.mask(f32(15)), anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds, skyVisibility: u8(40) };
+    if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), levels: levels(43, organLevels), leaves: u32(29), reference: diagnostics.organReference, coords: f32(35), skyVisibility: u8(41), stalks: diagnostics.organStalks };
     // Bytes are petal scale, skin scale, ripeness, stalk growth.
     if (result.organ && e.buffer_len(36)) result.organ.development = u32(36);
     if (outputs.motion) {
@@ -275,6 +307,7 @@ export class TreeEngine {
       if (result.organ) result.organ.limbIds = u32(32);
       result.motion = new TreeMotion(this.moving(diagnostics.revision), f32(33), u32(34));
     }
+    if (outputs.steps) result.steps = { levels: steps.map((s, k) => this.step(k, s.error, s.flowers)), mask: this.mask() };
     if (outputs.structure) result.structure = { values: f64(6), topology: u32(7), roots: { stations: f64(38), ends: u32(39) } };
     if (diagnostics.field) result.field = {
       ...structuredClone(diagnostics.field),
@@ -286,12 +319,24 @@ export class TreeEngine {
   }
   /** The mask of the leaf last built, or null where nothing cuts it. Its
    * `coords` run along the blade, and across it from -1 to 1. */
-  private mask(coords: Float32Array): LeafMask | null {
+  private mask(coords = new Float32Array()): LeafMask | null {
     const e = this.e, alpha = new Uint8Array(e.memory.buffer, e.buffer_ptr(37) >>> 0, e.buffer_len(37));
     if (!alpha.length) return null;
     const texels = new Uint8Array(4 * alpha.length).fill(255);
     alpha.forEach((a, i) => { texels[4 * i + 3] = a; });
     return { edge: Math.sqrt(alpha.length), texels, uv: coords.map((c, i) => i % 2 ? 0.5 + 0.5 * c : c) };
+  }
+  /** Step `k` copied out of the core. */
+  private step(k: number, error: number, flowers: number): TreeStep {
+    const e = this.e;
+    const own = <T extends { slice(): T }>(type: new (b: ArrayBuffer, at: number, n: number) => T, field: number) =>
+      new type(e.memory.buffer, e.step_ptr(k, field) >>> 0, e.step_len(k, field)).slice();
+    const mesh = (at: number) => ({ positions: own(Float32Array, at), normals: own(Int8Array, at + 1), indices: own(Uint32Array, at + 2) });
+    return {
+      error,
+      foliage: { ...mesh(0), coords: own(Float32Array, 3), placements: own(Uint32Array, 4), skyVisibility: own(Uint8Array, 5), flowers },
+      wood: { ...mesh(6), barkAges: own(Uint8Array, 9), skyVisibility: own(Uint8Array, 10) },
+    };
   }
   /** Each wood chunk copied out of the core, chunk by chunk, with the limb
    * of each vertex where the tree was built with motion. */
