@@ -35,9 +35,10 @@ const START: usize = 64;
 const FEWEST: usize = 8;
 /// Two levels nearer than this in triangles are not worth a draw each.
 const APART: f64 = 1.5;
-/// The share of the cheaper level's error a level stands under: one hardly
-/// nearer is hardly ever chosen.
-pub(super) const NEARER: f64 = 0.9;
+/// The share of the cheaper level's error a level stands under. One hardly
+/// nearer is hardly ever chosen, and few broad blades do not take the light
+/// as many needles do: a pine's 32 for its 630 parts drew a tenth too bright.
+const NEARER: f64 = 0.75;
 /// The most levels left on an element: `select.wgsl` tallies sixteen, and
 /// the forest puts one of its own in front.
 const MOST: usize = 14;

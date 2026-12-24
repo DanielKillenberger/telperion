@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from refs import least, supported
 
+ALIKE = ("height_m", "crown_width_m", "crown_base_m", "leaf_area_m2", "leaves")
 RARE = re.compile(r"record|maximum|rare|exception|old-growth|largest|ancient|upper", re.I)
 
 
@@ -57,6 +58,51 @@ def month(phase):
     return int((phase * 365.25 - 10.5) % 365.25 // 30.44) + 1
 
 
+def beyond(letter, what, value, unit, span, over, under, check_low=True):
+    """A value outside its range by a ratio is a fault when two sites give the range or
+    when it is outside by twice as much; else it is a question. A short tree may only be young.
+    workers/mcp/src/rules.ts holds the same rule; cases.json is run against both."""
+    low, high, top, sites = span
+    k, out = 100 if unit == "cm" else 1, []
+    if value and top and value > over * top:
+        out.append(
+            (
+                letter,
+                "major" if sites > 1 or value > 2 * over * top else "unsure",
+                f"{what} {value * k:.3g} {unit}, no source above {top * k:.3g} {unit}",
+            )
+        )
+    elif value and high and value > (1 + over) / 2 * high:
+        out.append((letter, "unsure", f"{what} {value * k:.3g} {unit}, usually up to {high * k:.3g} {unit}"))
+    if value and low and check_low and value < under * low:
+        out.append(
+            (
+                letter,
+                "major" if value < 0.7 * under * low else "unsure",
+                f"{what} {value * k:.3g} {unit}, sources give {low * k:.3g} {unit} and more",
+            )
+        )
+    return out
+
+
+def specimens(seeds):
+    """Whether the specimens are three trees of one kind; shared with rules.ts as `beyond` is."""
+    if any(s["height_m"] is None for s in seeds):
+        out = [("V", "unsure", "the measuring tool refuses this tree")]
+    elif len({tuple(s[k] for k in ALIKE) for s in seeds}) < len(seeds):
+        out = [("V", "fatal", "two seeds grow one and the same tree")]
+    else:
+        out = []
+    for k in ("height_m", "crown_width_m"):
+        v = [s[k] or 0 for s in seeds]
+        middle = statistics.median(v)
+        if middle and any(x < 0.55 * middle or x > 1.8 * middle for x in v):
+            out.append(
+                ("V", "major", f"one seed is far from the others: {k} " + ", ".join(f"{x:.1f}" for x in v))
+            )
+    return out
+
+
 def judge(pack, n, age, phase):
     r, out = ranges(pack), []
     facts = [f for f in pack["facts"] if f.get("quote_found") is not False]
@@ -66,32 +112,12 @@ def judge(pack, n, age, phase):
     none = (None, None, None, 0)
     grown = age >= 40 or (r.get("height_m", none)[1] or 99) < 6 and age >= 8
 
-    def beyond(letter, what, value, unit, key, over, under, check_low=True):
-        """A value outside its range by a ratio is a fault when two sites give the range or
-        when it is outside by twice as much; else it is a question. A short tree may only be young."""
-        low, high, top, sites = r.get(key, none)
-        k = 100 if unit == "cm" else 1
-        if value and top and value > over * top:
-            add(
-                letter,
-                "major" if sites > 1 or value > 2 * over * top else "unsure",
-                f"{what} {value * k:.3g} {unit}, no source above {top * k:.3g} {unit}",
-            )
-        elif value and high and value > (1 + over) / 2 * high:
-            add(letter, "unsure", f"{what} {value * k:.3g} {unit}, usually up to {high * k:.3g} {unit}")
-        if value and low and check_low and value < under * low:
-            add(
-                letter,
-                "major" if value < 0.7 * under * low else "unsure",
-                f"{what} {value * k:.3g} {unit}, sources give {low * k:.3g} {unit} and more",
-            )
-
-    beyond("S", "height", h, "m", "height_m", 1.25, 0.5, grown)
-    beyond("H", "spread", w, "m", "spread_m", 1.6, 0.4, grown)
-    beyond("S", "trunk", d, "m", "trunk_diameter_m", 1.5, 0, False)
+    out += beyond("S", "height", h, "m", r.get("height_m", none), 1.25, 0.5, grown)
+    out += beyond("H", "spread", w, "m", r.get("spread_m", none), 1.6, 0.4, grown)
+    out += beyond("S", "trunk", d, "m", r.get("trunk_diameter_m", none), 1.5, 0, False)
     # The length measured is one blade or one leaflet; leaves just out of the bud are small.
     key = "leaflet_length_m" if n["leaflets"] > 1 else "leaf_length_m"
-    beyond("Z", "leaf", mid("leaf_length_m"), "cm", key, 1.5, 0.5, 0.42 < phase < 0.85)
+    out += beyond("Z", "leaf", mid("leaf_length_m"), "cm", r.get(key, none), 1.5, 0.5, 0.42 < phase < 0.85)
     form = " ".join(f"{f.get('value', '')} {f['quote']}" for f in facts if f["what"] == "leaf_form").lower()
     parted = bool(re.search(r"pinnate(?!ly (?:lobed|veined|cut))|compound|leaflet", form)) and not re.search(
         r"\bsimple\b", form
@@ -117,19 +143,7 @@ def judge(pack, n, age, phase):
     apart = abs(phase - n["display_phase"]) % 1
     if min(apart, 1 - apart) > 0.06:
         add("F", "major", "the date shown is not the date claimed")
-    sizes = [
-        tuple(s[k] for k in ("height_m", "crown_width_m", "crown_base_m", "leaf_area_m2", "leaves"))
-        for s in n["seeds"]
-    ]
-    if any(s["height_m"] is None for s in n["seeds"]):
-        add("V", "unsure", "the measuring tool refuses this tree")
-    elif len(set(sizes)) < len(sizes):
-        add("V", "fatal", "two seeds grow one and the same tree")
-    for k in ("height_m", "crown_width_m"):
-        v = [s[k] or 0 for s in n["seeds"]]
-        m3 = statistics.median(v)
-        if m3 and any(x < 0.55 * m3 or x > 1.8 * m3 for x in v):
-            add("V", "major", f"one seed is far from the others: {k} " + ", ".join(f"{x:.1f}" for x in v))
+    out += specimens(n["seeds"])
     return out
 
 

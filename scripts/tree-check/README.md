@@ -8,6 +8,8 @@ Says whether a drawn tree is good enough to be published under a species' name, 
 | The one rubric | `rubric.md` |
 | The rule over the answers | `verdict.py`; numbers against the sources: `rules.py` |
 | Causes, and the engine's part | `sorting.md`, `gap.py`, `tries.py` |
+| The same check for a tree in Studio, real or imaginary | `check_tree` and `file_engine_gap` of the MCP server (`docs/remote-mcp-deploy.md`), with one judge |
+| Cases that hold the Python rules and the server's together | `cases.json` |
 
 ## A run
 
@@ -24,9 +26,66 @@ Never tell a judge how many trees are expected to pass, and never lower the rubr
 
 A number that is only in doubt does not stop a tree by itself: the judge reads the same measurements and sources in the sheet and settles it. On the 31 sound trees of the first trial, asking the owner about each such doubt would have sent 6 to them. A tree the measuring tool refuses does go to the owner.
 
+## One species, start to end, without a person
+
+For the session that conducts: give it this section, the species' name and, where there is one, its family file. It starts the others, passes files between them and judges nothing itself.
+
+| Role | Does | Measured with |
+|---|---|---|
+| Helper | facts, by `facts.md` | Haiku 5.5 |
+| Maker | fits and repairs with `tune`, finds the photographs of `pairs.json` | Opus 5.6 |
+| First judge, second judge | look at the pictures; new sessions every round, of two model families | Astra 6.3, Opus 5.6 |
+| Sorter | names causes by `sorting.md`; neither the maker nor a judge | Opus 5.6 |
+
+1. **Fit.** `tune init <species> --brief FILE`, with the nearest preset as `base` and the age it is sold at. A species that already has a family file enters as the first patch: set every row that differs from `iter/0/family.json`, leave out what is refused as `dead-row`, and pass on the sources of its `/traits/wood` rows. Then patch until the sheet matches the facts and photographs, one group of rows at a time: stems and fork, trunk line, crown, height, bark, leaves, flowers.
+2. **Check.** Put HEAD's `family.json` into `trees.json` with three seeds the maker has not used, then steps 1 to 5 of "A run". Facts are made once and kept.
+3. **Act on the outcome.**
+   - *publish*: done.
+   - *fix the card*: draw another card and judge again. The tree stays as it is.
+   - *not judged*: supply what `check.py` names, once. Still not judged: ask the owner.
+   - *ask the owner*: put the pictures and both answers on the owner's list and go on with the next species.
+   - *fix*: the sorter takes every severe fault.
+4. **Repair, or stop at the engine.**
+   - *Repairable*: the maker gets the faults and the rows named, nothing else of the judges' answers. Back to 2 with new seeds and new judges.
+   - *Not known yet*: the maker makes the one try that settles it, and the sorter looks again.
+   - *Engine change*: `gap.py file`. The species waits for that spec. Repair its other faults meanwhile.
+   - *Defect*: a bug report with its picture. The species waits for the fix.
+5. **Stop after three repairs** (a proposal). A fault that outlives its repair goes back to the sorter as a possible engine gap. After the third refusal the species goes on the owner's list with what was tried. Never change the rubric, the seeds or a judge to get a species through.
+
+Each species ends in one line: done, waits for an engine change (which spec), waits for a defect (which report), or ask the owner (why). The loop publishes nothing. Publishing the species that are done is one step for the whole list, after the owner's yes.
+
+For many species, steps 1 and 4 run one by one, and step 2 runs on one folder for all: a judge takes about ten trees at a time.
+
+### What it costs
+
+Measured on 23 Dec 2026 (`.flow/evidence/the-tree-check-knows-an-engine-gap-and-writes-its-spec/COST.md`). "New" tokens are read for the first time or written; "cached" ones are read again.
+
+| Per species | Time | New tokens | Cached |
+|---|---|---|---|
+| Facts, once | 53 s | 26,000 | 0.8 M |
+| Measuring and drawing | 11 to 18 s, up to 106 s when the card is shared | none | none |
+| First judge | 6 s | 9,000 | 0.06 M |
+| Second judge, if asked | 7 s | 9,000, or 13,000 with photographs | 0.02 M |
+| One repair, photographs of the same stage included | 17 min | 250,000 | 6.8 M |
+
+| 190 species, estimated | Time | New tokens |
+|---|---|---|
+| Checked once, every tree seen by both judges | about 1.5 h | 9 M |
+| and half of them repaired once and checked again | about 29 h | 35 M |
+| and all of them repaired once and checked again | about 57 h | 60 M |
+
+The hours are for one maker at a time with the card free. Four makers side by side would take about a quarter of the repair time, which nobody has tried. Proving an engine gap adds about 5 minutes of growing and drawing for each gap, not for each species.
+
+So checking is cheap, and repair is over nine tenths of the time. How many species need it is not known before the owner has judged the pilot species.
+
+### What still stands in the way
+
+- The loop has never run from start to end. Each step has run on its own, the judges on an earlier form of the prompt.
+- Photographs of the same stage are searched by hand, which is a large part of a repair. A size or age for every photograph in the facts pack would move that to the helper.
+- `tune init` takes a preset and no family file. Step 1's patch does it, but a `--family` would make it one command.
+
 ## What it cannot say yet
 
 - How many minor faults refuse a tree is a proposal until the owner has judged the pilot species.
-- Imaginary trees, and trees made through the MCP server: the second half of the spec `the-tree-check-says-when-the-engine-must-change-and-files-it`.
 
 `python3 -m unittest discover -s scripts/tree-check` tests the rules, the layout of a run and the filing, without a model, a tree or the network.

@@ -123,15 +123,21 @@ def tried(gap, root, entry, row):
             ]
         if value in (low, high) and not os.path.exists(folder + "/sheet.png"):
             lacks.append(f"{name}: the try at {value:g} has no picture")
+    defect, missing = proven(name, row, entry, shape(base), grown, refused)
+    return (None, lacks + missing) if lacks else (defect, missing)
+
+
+def proven(name, row, entry, start, grown, refused):
+    """(defect or none, what is missing) from the shape at the start and at each value tried.
+    workers/mcp/src/rules.ts holds the same rule; cases.json is run against both."""
     if not grown:
         return None, [f"{name}: no try that grew"]
+    low, high = row["bounds"]
     known = grown.keys() | refused
-    lacks += [f"{name}: no try at {v:g}" for v in (low, high) if v not in known]
+    lacks = [f"{name}: no try at {v:g}" for v in (low, high) if v not in known]
     if len([v for v in known if low < v < high]) < len(points(row)) - 2:
         lacks.append(f"{name}: fewer than two tries between its ends")
-    if lacks:
-        return None, lacks
-    return effect(name, row, entry, shape(base), grown)
+    return (None, lacks) if lacks else effect(name, row, entry, start, grown)
 
 
 def effect(name, row, entry, start, grown):

@@ -35,7 +35,7 @@ No skeleton changes: the node count is the same in all 188 trees, and the wood o
 | telperion | 3.01 | 6,910 | 1 | 127 | 126,571 | 5.57 | 1.65 |
 | date-palm | 1.61 | 875 | 1 frond | 14 | 14,364 | 0.92 | 0.19 |
 
-- One number means unchanged. Leaves per shoot are the same before and after for every preset; on Norway spruce and Scots pine they are needles. The last five are byte-identical, and so are their pictures.
+- One number means unchanged. Leaves per shoot are the same before and after for every preset; on Norway spruce they are needles, on Scots pine pairs of needles. The last five are byte-identical, and so are their pictures.
 - Birch and willow read low because the measure takes the first leaf of a shoot, and in their shoots of five that is a smaller end leaf. A typical leaf is at about 0.98 and 0.95.
 - Laurelin and telperion carry enlarged leaves by design, and the date palm carries fronds.
 
@@ -190,7 +190,11 @@ Each blade is now turned to the side the blades before it have covered least (`f
 | Norway spruce | 0.945 | 0.953 |
 | Scots pine | 0.815 | 0.999 |
 
-`needle-steps.jpg` shows spruce, Scots pine and juniper close and at 15 m, master left and this branch right.
+**That step of 32 blades is left out now.** The gate's drawing tests found it up to 0.119 too bright with the sun behind the eye (`every_step_keeps_the_cover_and_colour_of_the_finest`, limit 0.08): 32 broad blades stand for the shoot's 630 parts, needles and twig, and take the light differently. Turning the blades another way hardly helped (0.105). The step was only 21 % nearer to the finest shape than the cheaper one below it; now a step must be 25 % nearer to be kept (`NEARER` in `foliage/steps.rs`, 0.9 before, 0.75 now; flowers keep 0.9). Pine then has as many steps as on master, and no other preset changes. A library species whose steps lie further apart can still keep such a coarse step; I did not check them for light.
+
+**One failure of that test is on master too.** The pine's step just below the finest is 0.090 too bright with the sun ahead, on master at bdf004276 and here alike. The cause is not traced.
+
+`needle-steps.jpg` shows spruce, Scots pine and juniper close and at 15 m, master left and this branch right. It was drawn at 9d3c540c2, before the 32-blade step was left out. By the step's error that step was drawn from about 27 m on, so I did not draw the pine again.
 
 ## Checks
 
@@ -205,7 +209,7 @@ Each blade is now turned to the side the blades before it have covered least (`f
 | `presets-unchanged.jpg` | the other five |
 | `library-shrubs.jpg` | seven shrubs with small leaves |
 | `spruce-distance.jpg` | a Norway spruce and a stand at 12, 15, 16.5 and 20 m |
-| `needle-steps.jpg` | spruce, Scots pine and juniper close and at 15 m, on the last code |
+| `needle-steps.jpg` | spruce, Scots pine and juniper close and at 15 m, drawn at 9d3c540c2 |
 | `library-conifers-and-compound.jpg` | needle trees with short and long needles, and a compound leaf |
 
 ## Hashes

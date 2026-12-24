@@ -60,7 +60,7 @@ import { changed, controls } from "@telperion/render/panel";
 import { humanCheck } from "./HumanCheck";
 import { unchanged } from "./add-tree";
 import { LibraryCard, LibraryDialog, type Hold, type LibraryMode } from "./Library";
-import { libraryTree, sourceTree } from "./trees";
+import { libraryTree, sameEntry, sourceTree } from "./trees";
 import { focusCarving, plantedTree, portraitFor, remoteKey, showCarving, type RemoteTree } from "./planted-tree";
 import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
 import {
@@ -289,7 +289,7 @@ export function GrowerDev() {
   const fit = useFit(initialLink.params, {
     working, stats, canvas:canvasRef.current,
     capture: stageRef.current ? read => stageRef.current!.capture(read) : undefined,
-    error:buildError, busy:!ready || !!growing || two.asked !== null,
+    error:buildError, busy:!ready || !!growing || two.asked !== null, other:tab === "Blend" || two.asked !== null,
   }, setSeedText);
   const { params: edited, setParams, restoreParams } = fit;
   // Preview submissions also update working. Only promote a successful
@@ -889,6 +889,10 @@ export function GrowerDev() {
       return;
     }
     if (waitingForBaseline) return;
+    if (fit.away) {
+      navIntentRef.current = "replace";
+      return;
+    }
     if (seedEditingRef.current && navIntentRef.current !== "push") {
       return;
     }
@@ -896,7 +900,7 @@ export function GrowerDev() {
     const mode = navIntentRef.current;
     navIntentRef.current = "replace";
     historySyncRef.current?.commit(currentRouteUrl, mode);
-  }, [currentRouteUrl, routeTitle, popstateSeq, waitingForBaseline]);
+  }, [currentRouteUrl, routeTitle, popstateSeq, waitingForBaseline, fit.away]);
 
   useEffect(() => () => historySyncRef.current?.cancel(), []);
 
@@ -1070,7 +1074,8 @@ export function GrowerDev() {
     applyLook(next);
     setLinkError(null);
   };
-  const origin = remoteId && edited.library ? new URL("/?tree=" + remoteId, window.location.origin).href : "";
+  // AI Fit may have put another library tree in its place, whose address this is not.
+  const origin = remote && sameEntry(remote.params, edited) ? new URL("/?tree=" + remoteId, window.location.origin).href : "";
   const sculpt = () => { setLibrary(null); selectTab("Sculpt"); setOpen(true); };
   /* The library keeps the tree its parameters grow at its age under the open
      sky, so any other tree on the canvas is not offered as if it were that one. */
