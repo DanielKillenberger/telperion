@@ -160,7 +160,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
     bool bUseStaticMeshWood = true;
 
-    /** Generate automatic multi-LOD wood meshes (LOD0 full, LOD1 branches >= 8 mm, LOD2 boughs >= 22 mm). */
+    /** Draw far wood with fewer sides and rings. Every level keeps each twig that carries a leaf. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
     bool bEnableMultiLodWood = true;
 
@@ -174,9 +174,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
     bool bEvaluateWpoInRayTracing = false;
 
-    /** Screen-space pixel error budget at 1080p used to map Element::levels deviation_m to ISM LOD ScreenSize. */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0.25", ClampMax = "8.0"))
-    float FoliageLodPixelError = 4.8f;
+    /** How many pixels at 1080p a coarser level of a broad leaf may bend off its finest one. Needles, scales and
+     *  flowers keep to a pixel or two of their own, however high this is. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0.25", ClampMax = "16.0"))
+    float FoliageLodPixelError = 6.4f;
 
     /** Merge the coarse canopy into StaticMesh BLASes for Hardware Ray Tracing when HWRT is active: one for an
      *  evergreen, at most eight for a tree that sheds, instead of 10k-30k individual leaf TLAS instances. */
@@ -418,6 +419,8 @@ private:
     int32 GrowthBarkIndex = INDEX_NONE;
     void RebuildLimbCapsules();
     void ApplySeasonalMaterialState();
+    /** Leaves farther than this many centimetres stand still and at their built size; 0 moves all of them. */
+    int32 LeafMotionDistance() const;
     void ApplyWpoDistanceSettings();
 
     void UpdateBodyMotion(float DeltaTime);

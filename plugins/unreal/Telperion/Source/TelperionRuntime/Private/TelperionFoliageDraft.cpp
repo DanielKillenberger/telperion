@@ -210,7 +210,8 @@ bool FTelperionTreeDraft::FillFoliage(const TelperionMesh* Mesh, const FTelperio
     }
     const FTelperionElementSource Leaf = LeafSource(Mesh, Settings.LodPixelError, LeafAlphaCoverage);
     const FTelperionElementSource Organ = OrganSource(Mesh, Settings.LodPixelError);
-    const TArray<float> FallClocks = FillLeaves(Source, Settings, ElementReachCm(Leaf.View), Transition);
+    const double LeafReachCm = Settings.OwnLeafMesh ? Settings.OwnLeafReachCm : ElementReachCm(Leaf.View);
+    const TArray<float> FallClocks = FillLeaves(Source, Settings, LeafReachCm, Transition);
     float ThickestSeatM = 0.0f, StalkReachCm = 0.0f;
     FillOrgans(Source, Settings, ElementReachCm(Organ.View), ThickestSeatM, StalkReachCm);
 

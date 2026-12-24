@@ -25,8 +25,10 @@ New since 0.5.0. Until 1.0 you build it from this repository; 1.0 brings a Linux
 - **Cherries in bloom at a distance (#336).** Flowers far away are drawn with fewer triangles and the crown keeps its density. A forest view with a cherry in full bloom went from 71 to 43 ms a frame at 1080p on an RTX 3080.
 - **Growth on screen (#312, #315).** `StepGrowthYearAsync` builds the next year on a worker thread. `SetGrowthProgress` moves leaves and shoots through the year. The largest frame at a year change fell from 213–219 ms to 37–53 ms. `GrowthYearsAhead` builds several years before they are shown, so a fast time-lapse does not wait for a big tree.
 - **Autumn and motion (#315).** Leaves write motion vectors, fall one by one with their shadow, and take their autumn colour against the light. Blossoms hang on stalks.
-- **Known limit: some leaves hang in the air.** Once a whole tree is in view, the plugin leaves out thin twigs but still draws their leaves. You see it where a few leaves stand apart from the crown, such as low on a trunk. To draw every twig, turn off **Enable Multi Lod Wood** on the tree component. A 30-year-old oak then draws about 452,000 wood triangles where it drew 11,000.
-- **Known limit: conifer shoots turn into plain spikes early.** From the middle distance on, a pine or spruce shoot is a simple spike without needles, and the edge of the crown shows it. Close up, every needle is drawn.
+- **Far trees keep their twigs.** Each coarser level of the wood draws the branches and twigs with fewer sides and rings, so no leaf hangs in the air. A 30-year-old oak has about 452,000 wood triangles up close and 38,000 from 40 m away. In the C interface `telperion_mesh_wood_level_count` and `telperion_mesh_wood_level` give these levels.
+- **Needles keep their shape.** A pine or spruce shoot is drawn with its needles until they are about a pixel wide, where it used to turn into a plain stick from about 3 m. A conifer a few metres away costs 2 to 5 ms more a frame.
+- **No hitch when leaves open.** A tree no longer rebuilds all its leaves when they start or stop opening. In a forest of 31 trees that took 90 ms.
+- **`FoliageLodPixelError` is about broad leaves only**, and the same picture now needs a number a third higher: the default went from 4.8 to 6.4. If you set your own value, about 4/3 of it looks the same. The number is now in real pixels. Needles, scales and flowers keep to a pixel or two of their own.
 
 ### npm package
 

@@ -5,10 +5,10 @@ use super::*;
 use std::{ffi::CString, ptr};
 
 /// A session grown to `age`, freed with it.
-struct Grown(*mut TelperionSession, u32);
+pub(crate) struct Grown(*mut TelperionSession, u32);
 
 impl Grown {
-    fn new(species: &str, changes: &[(&str, f32)], age: u32) -> Self {
+    pub(crate) fn new(species: &str, changes: &[(&str, f32)], age: u32) -> Self {
         let mut row = vec![0.0; telperion_param_count() as usize];
         let id = CString::new(species).unwrap();
         let mut session = ptr::null_mut();
@@ -34,7 +34,7 @@ impl Grown {
         f64::from(self.1 - 1) + fraction
     }
 
-    fn seasonal(&self) -> Box<TelperionMesh> {
+    pub(crate) fn seasonal(&self) -> Box<TelperionMesh> {
         let mut mesh = ptr::null_mut();
         unsafe {
             let built = telperion_session_build_seasonal_mesh(self.0, 0.0, 0.0, 1.0, 0, &mut mesh);
