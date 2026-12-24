@@ -145,7 +145,7 @@ Trees drawn on a spring day (dogwood, *Jacaranda*, cherries, apples) are in this
 
 The host changed this on 23 and 24 Dec 2026. `forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres` asked for 60 % green on a Norway spruce shoot under 30 m. That floor is gone. In its place, the simpler shapes drawn at a distance must keep at least 0.75 of the green the full-detail shoot has from there ("cover"), at 47 distances from 5 to 200 m instead of 6, as the mean over eight sides of the shoot.
 
-**0.75 is what master holds today, not what is right.** The forest fades from one shape to the next. Halfway through a fade both shapes are drawn smaller and overlap, which costs up to a quarter of the cover. Between fades it is about 0.95. The work on branch `distant-crowns-keep-their-cover` mends the fade and raises the floor to 0.95.
+**0.75 is what master holds today, not what is right.** The forest fades from one shape to the next. Halfway through a fade both shapes are drawn smaller and overlap, which costs up to a quarter of the cover. Between fades it is about 0.95. The work on branch `the-forest-s-fade-keeps-the-cover` mends the fade and raises the floor to 0.95.
 
 **Why the 60 % went:** it leaves no room. The full-detail shoot itself has 59.6 to 60.3 % green from 13 to 15 m once its needles have the right length. This branch falls to 58.0 % at 15.6 m, in the middle of a fade; master's lowest is 63.5 %. The other three checks (70 % green from 30 m, 45 % of a set area, the simplest shape from 30 m) are untouched.
 
@@ -164,6 +164,8 @@ The host changed this on 23 and 24 Dec 2026. `forest_conifer_distance_coverage_s
 | 30 m | 0.96 | 87 % | 87 % | 0.97 | 85 % | 85 % |
 | 100 m | 0.97 | 78 % | 80 % | 0.96 | 76 % | 78 % |
 | Lowest cover | 0.76 at 17.1 m | | | 0.77 at 16.5 m | | |
+
+**With #357 merged in (24 Dec 2026).** The coarse shapes now hide as much sky as the finest, and a thinned crown's leaves grow by the crown's measured overlap; the test reads both from the tree, and ends a fade where the next finer shape's begins, as the shader does. The table and the figures below are from before that. Now the lowest cover is 0.79 at 17 m and 0.82 at 11 m, both halfway through a fade, and away from fades it is 0.96 to 1.07. Green share from 30 m on is at least 73.5 %, against the floor of 70 %.
 
 **Open, for the owner: mean or single side?** The test judges the mean over eight sides, because the shoots of a crown stand every way. The stricter way judges one side alone. Lowest cover between 5 and 200 m, each way:
 

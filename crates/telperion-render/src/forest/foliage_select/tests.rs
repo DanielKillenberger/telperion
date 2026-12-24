@@ -1825,7 +1825,8 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
     let total = built.foliage.instances.leaves.len();
     let resident_count = ((total as f32 * 0.30).ceil() as usize).clamp(1, total);
     let resident_share = resident_count as f32 / total as f32;
-    let comp_scale = 1.0 / resident_share.sqrt();
+    let overlap = built.foliage.instances.overlap;
+    let comp_scale = telperion_core::foliage::enlarged(resident_share, overlap);
 
     let mut resident = built.foliage.instances.leaves[..resident_count].to_vec();
     let mut clusters = Vec::new();
@@ -2055,8 +2056,10 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
         }
         let morph = if bucket_lvl > 0 {
             let err_prev = devs[bucket_lvl - 1] * scale_px;
-            let u =
-                ((err_prev - GEOMORPH_LO_PX) / (GEOMORPH_HI_PX - GEOMORPH_LO_PX)).clamp(0.0, 1.0);
+            // A band ends where the next finer level's own begins.
+            let ratio = devs[bucket_lvl - 1] / devs[bucket_lvl];
+            let band_hi = GEOMORPH_HI_PX.min(GEOMORPH_LO_PX * ratio);
+            let u = ((err_prev - GEOMORPH_LO_PX) / (band_hi - GEOMORPH_LO_PX)).clamp(0.0, 1.0);
             1.0 - u * u * (3.0 - 2.0 * u)
         } else {
             0.0
