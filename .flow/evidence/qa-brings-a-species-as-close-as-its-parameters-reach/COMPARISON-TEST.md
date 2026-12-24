@@ -27,3 +27,38 @@
 Each judge alone and the lines for the single points are written down and do not count. If it misses, the work stops and the host is told. The prompt is not reworded.
 
 **What it cannot show.** In every counted pair the newer drawing is the right answer, and there are only five. A judge who always liked, say, the fuller crown could pass.
+
+## Result: it misses, on both conditions
+
+Run once on 24 December 2026, after the protocol was pushed (`1d292db73`). Four sessions, 16 items for each judge, all marks right, nothing sent back. The session logs show each judge opening only its own prompt and pictures.
+
+1. Both judges together pick the newer version in **2 of 5** counted pairs. Needed: 4.
+2. Both judges together pick one of two seeds in **2 of 10** pairs. Allowed: 1.
+
+| Two versions | Astra | Opus | Together |
+|---|---|---|---|
+| Rubber tree | newer | newer | newer |
+| Acacia | newer | newer | newer |
+| Lime | newer | equal | no pick |
+| Crape myrtle | equal | newer | no pick |
+| Frangipani | newer | older | no pick |
+| Ghost gum (not counted) | newer | newer | newer |
+
+| Two seeds, one version | Astra | Opus | Together |
+|---|---|---|---|
+| Ghost gum | second | second | **second** |
+| Lime | first | first | **first** |
+| Teak | second | first | no pick |
+| Acacia | first | equal | no pick |
+| Hawthorn | first | equal | no pick |
+| Windmill palm | second | equal | no pick |
+| Rubber tree, crape myrtle, frangipani, witch hazel | equal | equal | no pick |
+
+Alone, Astra names the newer version in 4 of 5 pairs, but also prefers one of two seeds in 6 of 10. Opus names the newer in 3 of 5 and prefers a seed in 3 of 10.
+
+**What the answers show.** These are observations after the fact and prove nothing for a next try.
+
+- The two judges never agreed on an older version. The misses are disagreements and `equal`, which would send a real improvement back.
+- In the two pairs of seeds they agreed on, both gave the same visible reason: one ghost gum keeps a single leader and the other divides low; one lime is squat and the other tall. So one drawing of each version compares two individuals as well as two versions. The owner's page does not say whether the older and the newer drawing share a seed.
+
+The comparison is not relied on. The prompt was not reworded and nothing of R1 to R3 was built on it.
