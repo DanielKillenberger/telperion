@@ -114,3 +114,19 @@ The shipped trees, measured the same way before that change, green light over th
 | European beech, farthest | -11.5 % | -12.5 % |
 | European beech, next | -1.1 % | -8.2 % |
 | Oregon white oak, farthest | -4.6 % | -4.6 % |
+
+## A share of a crown
+
+A tree may be built with a share of its leaves (export, Unreal, and the streamed forest at 0.3). The overlap below this branch assumes that each leaf stays or goes by itself. A broad shoot's leaves stayed or went together, so a share looked more crowded than it was and drew too little leaf area. Each leaf now decides by its own key. Leaf area drawn against what the full crown calls for:
+
+| Tree at 30 years | Share | Before | After |
+|---|--:|--:|--:|
+| silver birch | 0.3 / 0.1 / 0.03 | -4.9 / -22.2 / -52.2 % | 0.0 / -0.4 / -1.0 % |
+| weeping willow | 0.3 / 0.1 / 0.03 | -4.8 / -21.3 / -50.4 % | -0.3 / -0.9 / -1.5 % |
+| Yoshino cherry | 0.3 / 0.1 / 0.03 | -6.4 / -27.5 / -55.4 % | -0.3 / -3.1 / -9.8 % |
+| European beech | 0.3 / 0.1 / 0.03 | -1.9 / -11.6 / -34.2 % | 0.0 / +0.5 / +4.0 % |
+| Japanese maple | 0.3 / 0.1 / 0.03 | -1.3 / -8.7 / -28.9 % | -0.3 / -1.6 / -5.4 % |
+
+Oak, spruce and pine stay within about 3 percent, as before. The cherry at 0.03 is about 116 leaves. A full crown is unchanged. Building the birch at 0.3 took 50 ms and takes 52 (median of nine, load 12).
+
+The count sorts leaves on a grid of 1,024 to a side. The finest grid a shipped tree asks for is 380 (Yoshino cherry, 2 to the power 8.56), so the case of leaves finer than that grid does not arise.

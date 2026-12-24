@@ -23,7 +23,10 @@ fn trees() -> Vec<(&'static str, Family)> {
     flattened.canopy.spray_flatten = 1.;
     let mut paired = flattened.clone();
     (paired.canopy.leaf_splay, paired.canopy.opposite_leaves) = (0., 1.);
+    let mut combed = grown("silver-birch", 10.).1;
+    combed.canopy.spray_flatten = 1.;
     vec![
+        ("broad and combed flat", combed),
         ("splayed", splayed),
         ("splayed and flattened", flattened),
         ("flattened pairs", paired),
@@ -89,6 +92,9 @@ fn holds(clause: &str, f: &Family, built: &Built) -> bool {
         }
         "needles combed flat (`sprayFlatten` one and `oppositeLeaves` zero)" => {
             needles(e) && flat >= 1. && pressed <= 0.
+        }
+        "broad leaves combed flat (`sprayFlatten` one and `oppositeLeaves` zero)" => {
+            !needles(e) && flat >= 1.
         }
         "round needles (`sectionRoundness` one) and no fronds" => {
             needles(e) && e.section_roundness >= 1. && p.rosette_fronds <= 0.

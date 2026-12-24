@@ -363,6 +363,16 @@ fn needle_size(rel_sc: f64) -> f64 {
     }
 }
 
+/// The key of leaf `i` of the shoot with key `shoot`; the first takes the
+/// shoot's own.
+#[cfg(feature = "geometry")]
+fn leaf_key(shoot: u64, i: usize) -> u64 {
+    match i {
+        0 => shoot,
+        _ => key_mix(shoot, TAG_LEAF, i as u64, 1),
+    }
+}
+
 /// Crown-wide RMS normalization factor for `raw_shade_allometry` so total modeled
 /// optical leaf area (`sum(sc^2)`) stays conserved and invariant to `prefix` thinning.
 #[cfg(feature = "geometry")]
@@ -736,7 +746,11 @@ pub fn place_carried_sprays(
             if shed && !budding {
                 continue;
             }
-            let omit = shed || (thinning && unit_f64(key_mix(k, 53, 59, 61)) >= prefix);
+            // A share keeps the leaves of a shoot one by one: kept or dropped
+            // together they would crowd more than the full crown's do.
+            let kept =
+                |i: usize| !thinning || unit_f64(key_mix(leaf_key(k, i), 53, 59, 61)) < prefix;
+            let omit = shed || !(0..leaves).any(kept);
             let early = thinning && tile <= 0.0 && zone == 0. && canopy.cauline >= 1.;
             if early {
                 placed.full += leaves * usize::from(!shed);
@@ -1019,10 +1033,11 @@ pub fn place_carried_sprays(
             for (i, seat) in shoot.seats().enumerate() {
                 let at = p + tangent * (seat.along * axis_length * sc);
                 let side = x_ax * seat.side.x + tangent * seat.side.y + z_ax * seat.side.z;
-                let key = match i {
-                    0 => k,
-                    _ => key_mix(k, TAG_LEAF, i as u64, 1),
-                };
+                let omit = shed || !kept(i);
+                if omit && !resolve_cohort {
+                    continue;
+                }
+                let key = leaf_key(k, i);
                 let frame = twig.leaf(at, side, key, canopy);
                 let size = sc * seat.size;
                 placed.put(at, frame, size, key, sp.node, sky_vis, (shed, omit));

@@ -307,7 +307,7 @@ section still controls roll. Single leaves retain their separate pairing rule.
 
 At expansions of at least `f32::EPSILON` (below this the float mesh cannot resolve the blades), station placement, reservation and the field plan
 count three extra blades per retained station. Each uses the station's
-distal motion owner and ground contact solver. Carried crowns count sprays.
-They allocate sites from the original element and draw a seeded fan within
+distal motion owner and ground contact solver. Carried crowns count each leaf
+of a broad shoot, and a needle shoot as one. They allocate sites from the original element and draw a seeded fan within
 the shared leaf geometry, so the entire tuft moves with its primary. The
 parameter stays dormant on crowns with rosette fronds and defaults to zero.

@@ -57,7 +57,8 @@ crate::catalogue::rows! {
             wire: 27,
             check: input(Site::Canopy, 4, "outward"),
             applies: "`cauline` zero, or every shoot ends in fronds, or needles fully splayed, \
-                neither flattened nor pressed to their shoot (`leafSplay` one)",
+                neither flattened nor pressed to their shoot (`leafSplay` one), or broad leaves \
+                combed flat (`sprayFlatten` one and `oppositeLeaves` zero)",
             note: "Rosette fronds ignore it.",
             dial: bounded("leaf_outward", "how far a leaf turns away from the trunk", [0.25, 0.5]),
         },
@@ -67,7 +68,8 @@ crate::catalogue::rows! {
             wire: 28,
             check: input(Site::Canopy, 5, "upward"),
             applies: "`cauline` zero, or every shoot ends in fronds, or needles fully splayed, \
-                neither flattened nor pressed to their shoot (`leafSplay` one)",
+                neither flattened nor pressed to their shoot (`leafSplay` one), or broad leaves \
+                combed flat (`sprayFlatten` one and `oppositeLeaves` zero)",
             note: "Rosette fronds ignore it.",
             dial: bounded("leaf_upward", "how far a leaf turns toward the sky", [0.25, 0.5]),
         },
@@ -77,7 +79,8 @@ crate::catalogue::rows! {
             wire: 29,
             check: input(Site::Canopy, 6, "forward lean"),
             applies: "`cauline` zero, or every shoot ends in fronds, or needles fully splayed, \
-                neither flattened nor pressed to their shoot (`leafSplay` one)",
+                neither flattened nor pressed to their shoot (`leafSplay` one), or broad leaves \
+                combed flat (`sprayFlatten` one and `oppositeLeaves` zero)",
             dial: bounded("leaf_forward_lean", "how far a leaf leans along its shoot", [0.25, 0.5]),
         },
         /// Further lean along the shoot on radials that face upward.
@@ -87,6 +90,7 @@ crate::catalogue::rows! {
             check: input(Site::Canopy, 7, "lean rise"),
             applies: "`cauline` zero, or every shoot ends in fronds, or needles fully splayed, \
                 neither flattened nor pressed to their shoot (`leafSplay` one), or needles combed flat \
+                (`sprayFlatten` one and `oppositeLeaves` zero), or broad leaves combed flat \
                 (`sprayFlatten` one and `oppositeLeaves` zero)",
             dial: bounded("leaf_lean_rise", "further lean along the shoot for leaves whose \
                 radial faces up", [0.5, 1.0]),

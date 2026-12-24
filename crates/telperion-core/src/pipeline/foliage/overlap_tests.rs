@@ -67,9 +67,14 @@ fn leaves_apart_keep_their_area_and_crowded_ones_need_less() {
 
 #[test]
 fn a_share_of_a_crown_knows_the_full_crowns_overlap() {
-    for preset in [Preset::OregonWhiteOak, Preset::NorwaySpruce] {
+    // The birch bears five leaves to a shoot, and a share keeps them one by one.
+    for (preset, part) in [
+        (Preset::OregonWhiteOak, 0.3),
+        (Preset::NorwaySpruce, 0.3),
+        (Preset::SilverBirch, 0.1),
+    ] {
         let full = crown(preset, 30.0, 1.0).overlap;
-        let share = crown(preset, 30.0, 0.3).overlap;
+        let share = crown(preset, 30.0, part).overlap;
         println!("{preset:?}: {full} of the full crown, {share} of a share");
         assert!((0.03..0.4).contains(&full), "{preset:?} {full}");
         assert!((share - full).abs() < 0.02, "{preset:?} {share} {full}");
