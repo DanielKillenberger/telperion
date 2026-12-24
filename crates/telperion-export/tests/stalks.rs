@@ -50,6 +50,13 @@ fn legendary() -> Family {
     family
 }
 
+/// Axes longer than their seats are high.
+fn grounded() -> Family {
+    let mut family = forked();
+    (family.bloom.rachis, family.bloom.droop) = (1.0, 1.0);
+    family
+}
+
 /// Old enough for limbs of its own, with stalks that reach past them.
 fn older() -> Family {
     let mut family = forked();
@@ -144,14 +151,15 @@ fn exported(family: &Family, skin: bool) -> Glb {
 }
 
 /// What `organ.wgsl` lays for each of the drawn tree's organs: whether it is
-/// an axis and whether a fruit bends it, then its stalk's points with their
+/// an axis, whether a fruit bends it and how high its ground is (the tree's,
+/// drawn toward its seat while it still grows), then its stalk's points with their
 /// half widths, the last one under the flower. The cluster's axis, which
 /// stands behind every run of its flowers, is laid once.
 fn studio(
     organs: &Instances,
     p: &BloomParams,
     name: &str,
-) -> Vec<((bool, bool), Vec<(Vec3, f64)>)> {
+) -> Vec<((bool, bool, f64), Vec<(Vec3, f64)>)> {
     let scene = "struct Scene { stalk: vec4<f32>, eye: vec4<f32> }\nvar<private> u: Scene;\n";
     let module =
         naga::front::wgsl::parse_str(&format!("{scene}{RACHIS}\n{STALK}\n{ORGAN}")).unwrap();
@@ -209,7 +217,8 @@ fn studio(
         let scale = (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]).sqrt();
         let state = organs.development.get(i).map_or([255, 0, 0, 255], |d| *d);
         let [share, fruit] = [state[3], state[1]].map(|v| f32::from(v) / 255.);
-        kinds.push((rachis, fruit * p.fruit_load() > 0.));
+        let ground = f64::from(m[13]) * f64::from(1. - share);
+        kinds.push((rachis, fruit * p.fruit_load() > 0., ground));
         asked += &format!("{} {scale} {share} {fruit}", u8::from(rachis));
         asked += &format!(" {} {} {}", m[12], m[13], m[14]);
         for c in [0, 4, 8] {
@@ -235,27 +244,41 @@ fn studio(
         let v: Vec<f64> = line.split(' ').map(|v| v.parse().unwrap()).collect();
         (Vec3::new(v[0], v[1], v[2]), v[3])
     });
-    let of = |kind: (bool, bool)| {
+    let of = |kind: (bool, bool, f64)| {
         let rings = if kind.0 { 9 } else { 6 };
         (kind, points.by_ref().take(rings).collect())
     };
     kinds.into_iter().map(of).collect()
 }
 
-/// The farthest any exported piece ends from Studio's points, all matched.
-fn against_studio(family: &Family, name: &str) -> (usize, usize) {
+/// How far `at` is from Studio's point, whose tube is `wide` in half width.
+/// Studio flattens a tube on the ground, and the file lays it there whole, so
+/// near the ground up to its own width of height does not count.
+fn off(at: Vec3, (point, wide): (Vec3, f64), ground: f64) -> f64 {
+    let mut off = at - point;
+    if point.y - ground <= wide {
+        assert!(at.y >= 0., "{} m under the ground", -at.y);
+        off.y = (off.y.abs() - wide).max(0.);
+    }
+    off.length()
+}
+
+/// Every exported piece against Studio's points, all matched: how many axes,
+/// flowers and points on the ground there are.
+fn against_studio(family: &Family, name: &str) -> (usize, usize, usize) {
     let g = exported(family, false);
     let organs = mesh::drawn(family).unwrap().organ.unwrap().instances;
     let mut stems = whole(&g, "flower.stalk").into_iter();
     let mut cups = whole(&g, "flower.cup").into_iter();
-    let (mut axes, mut flowers) = (0, 0);
-    for ((rachis, bent), line) in studio(&organs, &family.applied().bloom, name) {
+    let (mut axes, mut flowers, mut low) = (0, 0, 0);
+    for ((rachis, bent, ground), line) in studio(&organs, &family.applied().bloom, name) {
         let hold = |piece: Option<Piece>, a: (Vec3, f64), b: (Vec3, f64), wide: f64| {
             let piece = piece.expect("a piece for each of Studio's");
-            let off = (piece.from - a.0).length().max((piece.to - b.0).length());
+            let off = off(piece.from, a, ground).max(off(piece.to, b, ground));
             assert!(off < 5e-6, "{name}: {off} m off Studio's");
+            let flat = a.0.y.min(b.0.y) - ground <= a.1.max(b.1);
             assert!(
-                (piece.wide - wide).abs() < 2e-6,
+                flat || (piece.wide - wide).abs() < 2e-6,
                 "{} m wide, not {wide}",
                 piece.wide
             );
@@ -279,6 +302,10 @@ fn against_studio(family: &Family, name: &str) -> (usize, usize) {
         }
         if rachis {
             axes += usize::from((stalk[8].0 - stalk[0].0).length() > 1e-6);
+            low += stalk
+                .iter()
+                .filter(|(at, wide)| at.y - ground <= *wide)
+                .count();
         } else {
             flowers += 1;
             hold(cups.next(), line[4], line[5], line[4].1);
@@ -288,17 +315,19 @@ fn against_studio(family: &Family, name: &str) -> (usize, usize) {
         stems.next().is_none() && cups.next().is_none(),
         "no stalk Studio does not draw"
     );
-    (axes, flowers)
+    (axes, flowers, low)
 }
 
 #[test]
 fn stalks_stand_where_studio_lays_them() {
     assert!(against_studio(&forked(), "forked").1 > 500);
-    let (axes, flowers) = against_studio(&hanging(), "hanging");
+    let (axes, flowers, _) = against_studio(&hanging(), "hanging");
     assert!(axes > 20 && flowers > 500, "{axes} axes, {flowers} flowers");
     assert!(against_studio(&fruiting(), "fruiting").1 > 500);
-    let (axes, _) = against_studio(&legendary(), "legendary");
+    let (axes, ..) = against_studio(&legendary(), "legendary");
     assert!(axes > 20, "{axes} axes of the supernatural rows");
+    let low = against_studio(&grounded(), "grounded").2;
+    assert!(low > 20, "{low} points on the ground");
 }
 
 /// Every stalk's foot stands at its cluster's seat or on another stalk or the

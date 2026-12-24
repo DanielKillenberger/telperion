@@ -63,7 +63,11 @@ pub(crate) fn stalks(organs: &Instances, p: &BloomParams) -> Result<Stalks> {
             // A large cluster's axis stands behind every run of its flowers.
             if rachis.replace(organs.leaves[i]) != Some(organs.leaves[i]) {
                 let line = rachis_line(p, at, along / scale, scale);
-                let grown = line.map(|(point, wide)| (at.lerp(point, share), wide * share));
+                // A low axis lies on the ground, where the renderers flatten it.
+                let grown = line.map(|(point, wide)| {
+                    let point = Vec3::new(point.x, point.y.max(wide), point.z);
+                    (at.lerp(point, share), wide * share)
+                });
                 pieces(&mut out.stems, i, &grown)?;
             }
             continue;
