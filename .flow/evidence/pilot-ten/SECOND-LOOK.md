@@ -129,9 +129,10 @@ the stems), `twigForkProb` 0.35 with `fineShootLeafM2` 0.09 (fewer, leafier twig
 By values only, at most 8 tries a species, on branch `species/pilot-ten-four`. Large stills: `target/m7/large5/<index>/` of the main checkout (not in git).
 
 | Species | Better now | Still misses |
+|---|---|---|
 | 22 Hawthorn | each short shoot now ends in a dense, domed, upright cluster of about 30 flowers, about 7 cm wide, and side buds along the wood do the same, so clusters touch along a branch; the outer limbs arch over and sink as in the photograph; a closed, darker green crown; 7.0 to 8.2 m tall at 58 years (photograph about 6.7 m) | at a distance the crown is still evenly white: the rolls merge, because outer branches stand closer together than a roll is wide; flowers also under the branch and in the low crown; some white tufts hang near the foot (seeds 4, 5, 12); trunk 42 to 55 cm, 86 on seeds 5 and 6 |
 | 71 Ghost gum | leaves stand in separate billows at the ends of the limbs with bare white limb and sky between; much more leaf inside each billow (1,280 to 2,110 m² on the three trees drawn at 150 years, last round 860 on seed 1); grey olive leaf, no longer fresh green; pale young twigs | the branching changed with it: more and lower limbs, a wider crown (33 to 44 m; last round 29 to 40); 19 to 28 m tall at 150 years for 27; billows less round and less sharply parted than the real ones, on seeds 4 and 5 thin; straight twig ends stand out at 60 years |
-|---|---|---|
+| 9 Witch hazel | fewer and crooked stems: 14 to 15 at 49 years on the three seeds drawn (5 to 19 on twelve seeds; last round 24), the long parallel whips are gone, each stem forks sparingly; leaf in layers, 28 to 39 m² on those three seeds (last round 19); 5.2 to 5.7 m tall | the stems join in a short thick foot, in the photograph they stand apart from the ground up; the inside is still easier to see than in the photograph; seed 7 is nearly a small tree on one stem; seed 6 has 22 stems at 18 years |
 
 Hawthorn, what the engine lacks. `22-rolls.jpg` is the test: with the same flower rows, a tree with a third of the outer branches (`branchReadiness` 0.9, `twigReachM` 0.3) shows the rolls clearly, and its crown is far too open; one between the two
 shows them half. So the flower rows can make the roll, and the leaf and branch rows cannot give a closed crown whose branches stand apart: twigs fill the space evenly between limbs. Two causes have no row:
@@ -141,3 +142,5 @@ a side bud flowers all round the wood, by its place in the leaf spiral and one s
 Ghost gum, what did it: leaf fades out on wood by its thickness, at a rate fixed in the engine (`d_bark_m`, 6 cm), so on long shoots it is strewn along the limb. Shorter fine shoots (`fineShootLenM` 0.05), twigs that reach further out from the trunk (`twigRadialScale` 1, `twigReachM` 1.6), no leaf on the stems
 themselves (`caulineStemShare` 0) and more side buds with a weaker next order (`branchReadiness` 2.2, `paStepBranch` 0.3) gather it at the ends. `limbClumping`, whose text promises a rounded leaf mass for each limb, changes nothing in a drawn tree (tried at 0.6; the parameter list says so too).
 Drawn at 150 instead of 180 years, because the trunk then has the photograph's 1.41 m (113 to 172 cm on twelve seeds).
+
+Witch hazel: 7 tries. Seen at 18 and 49 years on twelve seeds (`9-12.jpg`), none broken. A lower `basalBudRelease` (0.05 to 0.08) did not mend seed 7 and was not taken.
