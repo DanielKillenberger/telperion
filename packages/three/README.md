@@ -131,7 +131,9 @@ At that distance a step keeps the tree's height to 1.5 % or two pixels, its outl
 
 Limits:
 
-- A step does not move in wind, nor does a forest. A step's fruit is drawn in the petals' colour.
+- Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
+- A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
+- A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.
 
