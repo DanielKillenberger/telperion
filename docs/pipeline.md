@@ -226,7 +226,7 @@ A step has one length, its `error`: the size of its groups in metres, 0.1 m doub
 
 Two rules give a piece the light of its leaves, both found by measuring. It is turned as one leaf of the group is and not as their mean, because a mean of many leaves lies flatter than the leaves a viewer sees. And it is never folded deeper than the leaf itself, or its smooth normals would point where no face does.
 
-`steps/tests.rs` holds height, outline and cover from eight sides that were not solved on, for five species, a sapling and all of them bare. `tests/browser/three-steps.mjs` holds the same and the brightness in pictures.
+`steps/tests.rs` holds height, outline and cover from eight sides that were not solved on, for five species and four young trees; bare ones it holds in height and cover, and prints their outline, since a twig is thinner than its samples. `tests/browser/three-steps.mjs` holds the same in pictures, a bare tree's outline too, and the brightness of trees with leaves.
 
 ## Why not a resolver
 

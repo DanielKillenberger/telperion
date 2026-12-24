@@ -98,7 +98,7 @@ A step gathers leaves, flowers and thin twigs into groups of `error` metres. Eac
 
 At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
 
-`steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. The geometries carry the attributes of the table above, on every vertex, and `output.steps` holds the plain arrays. `dispose()` frees them all.
+`steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. A crown with flowers also has `aAlong`, one number a vertex: how far along the petal it stands, 0 on leaves. A lobed or toothed leaf has a `uv` for its outline. There is no `aBark`. `output.steps` holds the plain arrays. `dispose()` frees them all.
 
 Limits:
 

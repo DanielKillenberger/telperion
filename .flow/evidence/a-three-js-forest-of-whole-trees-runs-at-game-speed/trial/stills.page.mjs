@@ -3,6 +3,7 @@
  * a game would draw there. The sun is behind the camera in the first three
  * columns and before it in the last three. One row a view. */
 import { Color, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from "three";
+import { LEAF_WORDS, leafScale, leafWords } from "telperion";
 import { read, stage } from "/tests/browser/three-steps.page.mjs";
 
 /** `heights`: the tree's height in pixels, one row each, drawn with the step
@@ -51,14 +52,24 @@ function sheet(rows) {
   return { rows: rows.map(({ pictures, ...r }) => r), png: canvas.toDataURL("image/png") };
 }
 
+/** The levels of the leaf's mesh, each with what the tree's largest leaf
+ * strays on it, a hair over so that a level is picked by its own number. */
+function strays({ foliage: { leaves, levels } }) {
+  let largest = 0;
+  for (let i = 0; i < leaves.length / LEAF_WORDS; i++) largest = Math.max(largest, leafScale(leafWords(leaves, i)));
+  return levels.map(({ indices, error }) => ({ indices, error: error * largest * (1 + 1e-9) }));
+}
+
 /** The nearest views: a row for each level of the leaf's own mesh, seen where
  * it strays exactly `pixels`, on a window into the crown. */
 export async function shoots({ pixels = 1, fine = 8, largest = 420, ...tree }) {
   const { output, extent, whole, near, look, draw, dispose } = await stage(tree), rows = [];
-  const ladder = output.foliage.levels.filter(l => l.error > 0 && l.error < 1);
+  const ladder = strays(output).filter(l => l.error > 0 && l.error < 1);
   for (const { error, indices } of ladder) {
     const metre = pixels / error, half = Math.min(extent, largest / 2 / metre);
     const size = look(0, 8, 1, metre, half), level = near(error);
+    if (level.getObjectByName("foliage").geometry.index.count !== indices.length) throw Error(`the level of ${error} m is not the one drawn`);
+    await level.ready;
     const row = { size, error, triangles: indices.length / 3, away: 1500 / metre, cover: [], light: [], full: [], pictures: [] };
     for (const side of [1, -1]) {
       look(0, 8, side, metre, half);
@@ -79,7 +90,7 @@ export async function shoots({ pixels = 1, fine = 8, largest = 420, ...tree }) {
  * changes, both are drawn from the same place and compared. */
 export async function walk({ frames = 240, wide = 960, high = 720, from = 160, to = 6, group = 6, leaf = 1, ...tree }, keep) {
   const { height, extent, output, scene, camera, renderer, sun, steps, near, dispose } = await stage(tree);
-  const ladder = output.foliage.levels.filter(l => l.error < 1), fov = 40, sky = new Color(0.485, 0.578, 0.672);
+  const ladder = strays(output).filter(l => l.error < 1), fov = 40, sky = new Color(0.485, 0.578, 0.672);
   const ground = new Mesh(new PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0x59633f, roughness: 1 }));
   ground.receiveShadow = true;
   scene.background = sky;
@@ -90,7 +101,7 @@ export async function walk({ frames = 240, wide = 960, high = 720, from = 160, t
   const held = new Map(), changes = [];
   /** What is drawn where a metre spans `metre` pixels: a step while its
    * groups are small enough, then the tree at a level of its leaf. */
-  const drawn = metre => {
+  const drawn = async metre => {
     const step = steps.find(s => s.error * metre <= group);
     if (step) return { name: `groups ${step.error} m`, parts: step.parts };
     const level = levels.find(l => l.error * metre <= leaf) ?? levels.at(-1);
@@ -98,6 +109,7 @@ export async function walk({ frames = 240, wide = 960, high = 720, from = 160, t
       // The one before stays for the comparison.
       while (held.size > 1) { const [old, t] = held.entries().next().value; t.dispose(); held.delete(old); }
       held.set(level, near(level.error));
+      await held.get(level).ready;
     }
     return { name: level.name, parts: [held.get(level)] };
   };
@@ -117,7 +129,7 @@ export async function walk({ frames = 240, wide = 960, high = 720, from = 160, t
     Object.assign(camera, { fov, aspect: wide / high, near: 0.1, far: 1000 }).updateProjectionMatrix();
     camera.position.set(away, 1.7, 0.3 * away).multiply(new Vector3(0.958, 1, 0.958));
     camera.lookAt(0, Math.min(height / 2, 1.7 + 0.3 * away), 0);
-    const now = drawn(metre);
+    const now = await drawn(metre);
     if (last && last.name !== now.name) {
       const [a, b] = [last.parts, now.parts].map(p => picture(p).slice());
       let off = 0, tree = 0, sum = [0, 0];
