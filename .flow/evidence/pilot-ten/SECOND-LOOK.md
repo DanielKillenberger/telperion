@@ -9,7 +9,7 @@ Drawn on PR #356's branch. "Today" and "last round" are the stills sent earlier;
 | 66 Acacia | at 60 years 11 of 11 seeds divide below half their height, most near the ground, two to four stems, umbrella crown | at 150 years only 5 of 11 still show two equal stems below half height; crown far thinner than the photograph; 60-year tree 6 m, was 9 m |
 | 22 Hawthorn | first limbs at about 1 m instead of 1.5 to 2 m; fuller, rounder crown | trunk 46 to 50 cm, photograph 34; one leader still runs through the old tree; two or three bare, curling low limbs; no wind |
 | 111 Lime | leaves hang, twigs hang from the limbs, limbs rise first and then arch | single side twigs stick out of the outline, the real crown is closed; trunk still too thick (66 cm at 13 m, photograph 47 cm at 12.5 m) |
-| 86 Crape myrtle | closed crown, dark leaves inside, the photograph's fan shape | the top is thin and shows twigs; too many flower clusters, too low; bare in winter at 40 years it has far too many twigs |
+| 86 Crape myrtle (second try) | leaves up to the top, no bare tips; about half the flower clusters, each wider at its foot and standing up; in March at 40 years the smooth, bent stems show and most of the haze of twigs is gone | some clusters still sit low and inside the crown; the lower middle is a little more open than last time, the real one is closed there; clusters are narrower than the real ones; in March the twigs still stand in brooms |
 | 196 Rubber | leaves hang along every branch, outer twigs sink | real crown is closed, ours shows sky between the limbs; trunk smooth, not flaky |
 | 90 Frangipani | leaves spread level to hanging; bark dark at the foot, pale from about 2 m up | the real crown reaches lower and has more, thinner stems; the pale patches of lichen are weaker |
 | 9 Witch hazel (second try) | drawn on the photograph's day, 23 April: fresh small leaves up to the tips, stems grey-brown, 23 to 28 stems (library 40), limbs rise like a fan | at 18 years 34 m² of leaf, the library had 19 and the last round 23, so against "too many leaves" only the order is better, not the amount; a middle stem is still visible as the tallest; the foot is a narrow basket of stems; in December too many fine twigs |
@@ -66,3 +66,9 @@ The straight limb with leaves along it is not only the ghost gum's fault: it is 
 limbs in tiers, reads as a conifer) and on the acacia at 150 years. Both wait for the same cause, the two findings above on the ghost gum's
 leaves and limbs. The hawthorn waits too: its leader runs through the old tree and a low limb curls. None of them is tuned further before
 that work is done, and none is shown to the owner yet.
+
+## Crape myrtle: why some flowers stay low
+
+A shoot flowers here when it gets 30 % of the light of the best lit shoots (`grow/bloom_light.rs`, constants `NONE` 0.1 and `FULL` 0.3, taken
+from apple). A crape myrtle flowers on the strong shoots of this summer, nearly all at the outside and top. No row says that, so a
+low shoot in a gap flowers as often as one at the top. `florets` stops at 64; a real cluster has more.
