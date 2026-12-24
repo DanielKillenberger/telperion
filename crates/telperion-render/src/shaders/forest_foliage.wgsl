@@ -434,7 +434,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let alpha = leaf_alpha(cut_field, wcoord, false);
     let width = max(pixel.x, pixel.y);
     let margin = leaf_margin_seen(leaf_margin(cut_field, mat.margin.w), mat.leaf_colour_detail.y, width);
-    if (single_sample && alpha < 0.5) { discard; }
+    if (single_sample && !leaf_takes(alpha, leaf_of(in))) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     // Under 4x MSAA, alpha <= 0 covers 0 samples: skip
     // screen-space occlusion, 14-tap PCSS shadows, IBL, and PBR shading.
@@ -565,9 +565,12 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), alpha);
 }
 
+fn leaf_of(in: Varying) -> u32 {
+    return bitcast<u32>(in.edge_meta.x) ^ (bitcast<u32>(in.edge_meta.y) >> 3u);
+}
+
 fn leaf_pixel(in: Varying, colour: vec4f) -> LeafPixel {
-    let leaf = bitcast<u32>(in.edge_meta.x) ^ (bitcast<u32>(in.edge_meta.y) >> 3u);
-    return LeafPixel(colour, select(leaf_samples(colour.a, leaf), 1u, single_sample));
+    return LeafPixel(colour, select(leaf_samples(colour.a, leaf_of(in)), 1u, single_sample));
 }
 
 @fragment

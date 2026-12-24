@@ -206,7 +206,7 @@ impl Shadow {
         gpu: &Gpu,
         light: &Light,
         stride: u32,
-        prefix_share: f32,
+        enlarged: f32,
         shape: [f32; 4],
         reference: telperion_core::foliage::Reference,
         wind: [[f32; 4]; 4],
@@ -221,7 +221,7 @@ impl Shadow {
             &self.light,
             light,
             stride,
-            prefix_share,
+            enlarged,
             shape,
             reference,
             wind,
@@ -358,7 +358,7 @@ const LIGHT_FLOATS: usize = 52 + 4 + 96;
 pub(crate) fn light_uniform(
     light: &Light,
     stride: u32,
-    prefix_share: f32,
+    enlarged: f32,
     shape: [f32; 4],
     reference: telperion_core::foliage::Reference,
     wind: [[f32; 4]; 4],
@@ -372,8 +372,7 @@ pub(crate) fn light_uniform(
     let mut uniform = [0.0f32; LIGHT_FLOATS];
     uniform[..16].copy_from_slice(&light.view_projection);
     uniform[16] = stride as f32;
-    uniform[17] =
-        (stride as f32 / prefix_share.clamp(crate::select::prefix::MIN_PREFIX_SHARE, 1.0)).sqrt();
+    uniform[17] = enlarged;
     uniform[18] = wind_blend.clamp(0.0, 1.0);
     uniform[19] = f32::from(u8::from(contact_posed));
     uniform[20..24].copy_from_slice(&shape);
@@ -407,7 +406,7 @@ pub(crate) fn write_light(
     buffer: &wgpu::Buffer,
     light: &Light,
     stride: u32,
-    prefix_share: f32,
+    enlarged: f32,
     shape: [f32; 4],
     reference: telperion_core::foliage::Reference,
     wind: [[f32; 4]; 4],
@@ -421,7 +420,7 @@ pub(crate) fn write_light(
     let uniform = light_uniform(
         light,
         stride,
-        prefix_share,
+        enlarged,
         shape,
         reference,
         wind,

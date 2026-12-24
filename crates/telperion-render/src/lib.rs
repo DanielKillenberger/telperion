@@ -1037,11 +1037,16 @@ impl Renderer {
             .set_frame(&self.gpu, camera, viewport, &light, self.view);
         let (shadow_active, shadow_prefix) = self.foliage.shadow_prefix();
         let effective_stride = self.foliage.effective_caster_stride(stride);
+        let casting = shadow_prefix.clamp(select::prefix::MIN_PREFIX_SHARE, 1.0);
+        let enlarged = telperion_core::foliage::enlarged(
+            casting / effective_stride as f32,
+            self.scene.leaf_overlap(),
+        );
         self.shadow.set_light(
             &self.gpu,
             &light,
             effective_stride,
-            shadow_prefix,
+            enlarged,
             self.foliage.caster_shape,
             self.scene.leaf_reference(),
             wind,

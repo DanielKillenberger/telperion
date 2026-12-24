@@ -1747,3 +1747,62 @@ fn a_coarser_blade_turns_its_edges_out() {
         );
     }
 }
+
+/// A quarter of the crown's leaves are drawn larger, by the core's rule, and
+/// stand where they stood.
+#[test]
+fn a_share_of_the_leaves_covers_what_all_of_them_do() {
+    unsafe {
+        let n = telperion_param_count();
+        let mut p = vec![0.0f32; n as usize];
+        let name = CString::new("oregon-white-oak").unwrap();
+        assert_eq!(
+            telperion_preset_params_by_id(name.as_ptr(), p.as_mut_ptr(), n),
+            TelperionStatus::Ok
+        );
+        let mut session: *mut TelperionSession = ptr::null_mut();
+        assert_eq!(
+            telperion_session_create(p.as_ptr(), n, 7, 12, &mut session),
+            TelperionStatus::Ok
+        );
+        let mut grew = 0u32;
+        assert_eq!(
+            telperion_session_grow_to(session, 12.0, &mut grew),
+            TelperionStatus::Ok
+        );
+        let leaves = |share: f32| {
+            let mut mesh: *mut TelperionMesh = ptr::null_mut();
+            assert_eq!(
+                telperion_session_build_mesh(session, 12.0, 0.0, share, 0, &mut mesh),
+                TelperionStatus::Ok
+            );
+            let mut view = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();
+            assert_eq!(
+                telperion_mesh_foliage(mesh, view.as_mut_ptr()),
+                TelperionStatus::Ok
+            );
+            let view = view.assume_init();
+            let all = std::slice::from_raw_parts(view.instances, view.leaf_count as usize);
+            let transforms: Vec<[f32; 16]> = all.iter().map(|i| i.transform).collect();
+            telperion_mesh_free(mesh);
+            transforms
+        };
+        let (full, quarter) = (leaves(1.0), leaves(0.25));
+        telperion_session_free(session);
+        let size = |m: &[f32; 16]| m[4].hypot(m[5]).hypot(m[6]);
+        let away = |a: &[f32; 16], b: &[f32; 16]| {
+            let [x, y, z] = [12, 13, 14].map(|axis| a[axis] - b[axis]);
+            x.hypot(y).hypot(z)
+        };
+        // A leaf's size varies with what else is placed, so the mean speaks.
+        let mut larger = 0.0;
+        for few in &quarter {
+            let near = |a: &&[f32; 16], b: &&[f32; 16]| away(few, a).total_cmp(&away(few, b));
+            let all = full.iter().min_by(near).unwrap();
+            assert!(away(few, all) < 1e-3, "a kept leaf moved");
+            larger += size(few) / size(all) / quarter.len() as f32;
+        }
+        println!("{} of {} leaves, {larger} times", quarter.len(), full.len());
+        assert!((1.6..1.95).contains(&larger), "{larger}");
+    }
+}

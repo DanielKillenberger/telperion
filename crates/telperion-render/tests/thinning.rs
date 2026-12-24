@@ -94,6 +94,27 @@ fn a_crown_of_small_leaves_draws_fewer_and_covers_the_same() {
     );
 }
 
+/// A device without multisampling, and the water's mirror, see one sample a
+/// pixel. A far cut leaf covers as much there: its lobes are not filled in.
+#[test]
+fn one_sample_a_pixel_covers_what_four_do() {
+    let Some(gpu) = common::gpu() else { return };
+    let mut family = telperion_core::presets::Preset::OregonWhiteOak.parameters();
+    family.age = 30.0;
+    let tree = mesh::build(&family).expect("the tree grew");
+    let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
+    let [one, four] = [1, 4].map(|samples| {
+        let mut renderer = Renderer::with_samples(gpu.clone(), STILL_FORMAT, samples);
+        common::mask_leaves(&mut renderer, &tree, &family);
+        common::masked_share(&render(&mut renderer, &camera, 160, 160).unwrap())
+    });
+    eprintln!("one sample covers {one:.4}, four {four:.4}");
+    assert!(
+        (one - four).abs() <= 0.05 * four,
+        "{one:.4} against {four:.4}"
+    );
+}
+
 /// A beech whose outer ages flower with the cherry's blossom (fn-216's
 /// overlay, as `organ_coverage.rs` draws it), at 40: enough florets at its
 /// shoots' tips that the card's figure no longer turns on which of them

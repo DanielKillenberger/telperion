@@ -733,6 +733,11 @@ impl Scene {
         self.leaf_reference
     }
 
+    /// How much the crown's leaves lie over one another.
+    pub(crate) fn leaf_overlap(&self) -> f32 {
+        self.leaf_overlap
+    }
+
     /// The background the frame is cleared to: the room's cool neutral, or the
     /// sky at the horizon outdoors, where the sky's own triangle covers it
     /// everywhere the frame draws one.

@@ -247,7 +247,6 @@ fn validate_foliage(f: &telperion_core::mesh::Foliage) -> Result<()> {
     if !vec3_finite(inst.reference.min)
         || !vec3_finite(inst.reference.extent)
         || !inst.source_prefix.is_finite()
-        || !inst.overlap.is_finite()
     {
         return Err(RenderError::InvalidInput(
             "non-finite foliage reference in studio packet".into(),

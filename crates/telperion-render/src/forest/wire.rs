@@ -228,6 +228,11 @@ fn read_foliage(r: &mut Reader<'_>) -> Result<Foliage> {
     let thinned = r.u32()? as usize;
     let source_prefix = r.f32()?;
     let overlap = r.f32()?;
+    if !(0.0..=1.0).contains(&overlap) {
+        return Err(RenderError::InvalidInput(
+            "tree mesh leaf overlap outside 0 to 1".into(),
+        ));
+    }
     let n_leaves = r.count(12)?;
     let mut leaves = Vec::with_capacity(n_leaves);
     for _ in 0..n_leaves {

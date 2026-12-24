@@ -411,11 +411,12 @@ fn vertex(
     return out;
 }
 
+fn leaf_of(in: Varying) -> u32 { return in.unit.x * 31u + in.unit.y; }
+
 /// What the pixel is given: a lone sample takes the whole of what is left
 /// after the cut.
 fn leaf_pixel(in: Varying, colour: vec4f) -> LeafPixel {
-    let leaf = in.unit.x * 31u + in.unit.y;
-    return LeafPixel(colour, select(leaf_samples(colour.a, leaf), 1u, single_sample));
+    return LeafPixel(colour, select(leaf_samples(colour.a, leaf_of(in)), 1u, single_sample));
 }
 
 @fragment
@@ -428,7 +429,7 @@ fn depth_coverage(in: Varying) -> LeafPixel {
     let raw_field = textureSample(leaf_atlas_b, leaf_clamp, uv, i32(u.atlas_layers.y)).z;
     let field = leaf_edge_cut(wcoord, raw_field, unit.seed_edge, unit.ragged, u.phenology.x);
     let alpha = leaf_alpha(field, wcoord, u.crown_shade.z > 0.0);
-    if (single_sample && alpha < 0.5) { discard; }
+    if (single_sample && !leaf_takes(alpha, leaf_of(in))) { discard; }
     return leaf_pixel(in, vec4f(0,0,0,alpha));
 }
 
@@ -516,7 +517,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     }
     let cut_field = leaf_edge_cut(wcoord, surface.z, unit.seed_edge, unit.ragged, u.phenology.x);
     let alpha = leaf_alpha(cut_field, wcoord, flower);
-    if (single_sample && alpha < 0.5) { discard; }
+    if (single_sample && !leaf_takes(alpha, leaf_of(in))) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     if (u.clay.w < 0.0) { return vec4f(vec3f(0.5), alpha); }
     if (is_clay()) {

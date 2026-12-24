@@ -22,6 +22,10 @@ One of the twelve misses the aim of 10 %: the spruce at 80 px, by 0.2.
 - **The far edge of a cut leaf.** The far mask was a guess, 1.3 times the blurred outline. The coarse steps of the leaf's map now hold the share of the mesh the leaf covers, so the far view needs no factor (`a_far_leaf_covers_as_much_of_its_mesh_as_a_near_one`).
 - **Every cut leaf missed the same spot.** Alpha to coverage opens the same quarter of a pixel for each of them, so leaves over one another never filled it. Each leaf now starts from a sample of its own.
 
+- **One sample a pixel.** The water's mirror, and a device without multisampling, drew a far cut leaf whole or not at all. Each leaf now has its own threshold there: a 30-year oak at 160 px covers 0.0854 of the frame with one sample and 0.0840 with four.
+
+The Studio's shadows, the forest and its shadows, and a share of the leaves asked for through the Unreal library all follow the one rule of size.
+
 ## The tests that failed on this card
 
 - `thinning` and `prefix_lod` now measure cover directly. Every limit is as it was. Both pass.

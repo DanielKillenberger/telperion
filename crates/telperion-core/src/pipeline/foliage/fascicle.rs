@@ -54,6 +54,23 @@ fn carried_axillary_flush_preserves_spray_allocation_and_levels() {
                             .any(|&v| v as usize / per == i));
                     }
                 }
+                // The delivered levels keep each blade up to its tip.
+                let all = &tuft.element.positions;
+                let far = |p: &Vec3| p.length();
+                for blade in full.positions.chunks(full.positions.len() / 4) {
+                    let tip = blade
+                        .iter()
+                        .max_by(|a, b| far(a).total_cmp(&far(b)))
+                        .unwrap();
+                    for level in &tuft.element.levels {
+                        let span = level.indices.start as usize..level.indices.end as usize;
+                        assert!(tuft.element.level_indices[span].iter().any(|&v| (all
+                            [v as usize]
+                            - *tip)
+                            .length()
+                            < 1e-3 * far(tip)));
+                    }
+                }
             }
         }
     }

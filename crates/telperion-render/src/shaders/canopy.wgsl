@@ -42,6 +42,12 @@ fn leaf_samples(alpha: f32, leaf: u32) -> u32 {
     return ((few << turn) | (few >> (4u - turn))) & 15u;
 }
 
+/// Whether a leaf that covers `alpha` of a pixel is drawn where it has one
+/// sample alone: every leaf holds its own bar, so far leaves keep their cover.
+fn leaf_takes(alpha: f32, leaf: u32) -> bool {
+    return (leaf_samples(alpha, leaf) & 1u) != 0u;
+}
+
 /// A lit leaf and the samples of the pixel it covers.
 struct LeafPixel {
     @location(0) colour: vec4f,
