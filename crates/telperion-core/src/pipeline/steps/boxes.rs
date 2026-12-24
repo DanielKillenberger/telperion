@@ -4,11 +4,22 @@
 use crate::math::Vec3;
 use std::ops::Range;
 
+/// How many times wider a group may be whose best lit member sees the share
+/// `sky` of the sky: that share is also how often a view reaches it, so deep
+/// in a crown twice as wide a group is seen no more than one at its outside.
+pub(super) fn deep(sky: impl Iterator<Item = f64>) -> f64 {
+    (0.5 / sky.fold(0.125, f64::max)).sqrt().max(1.0)
+}
+
 /// The places `at` parted into groups whose box is at most `size` across,
-/// corner to corner: every index, group after group and rising in each, and
-/// each group's range.
+/// corner to corner, and wider where `sky` says they are `deep`: every index,
+/// group after group and rising in each, and each group's range.
 /// A group is halved across its longest side.
-pub(super) fn boxes(at: &[Vec3], size: f64) -> (Vec<u32>, Vec<Range<usize>>) {
+pub(super) fn boxes(
+    at: &[Vec3],
+    sky: impl Fn(u32) -> f64,
+    size: f64,
+) -> (Vec<u32>, Vec<Range<usize>>) {
     let mut order: Vec<u32> = (0..at.len() as u32).collect();
     let (mut groups, mut open) = (Vec::new(), Vec::new());
     if !at.is_empty() {
@@ -17,7 +28,8 @@ pub(super) fn boxes(at: &[Vec3], size: f64) -> (Vec<u32>, Vec<Range<usize>>) {
     while let Some(range) = open.pop() {
         let (low, high) = extent(order[range.clone()].iter().map(|&i| at[i as usize]));
         let sides = high - low;
-        if range.len() == 1 || sides.length() <= size {
+        let wide = || deep(order[range.clone()].iter().map(|&i| sky(i)));
+        if range.len() == 1 || sides.length() <= size || sides.length() <= size * wide() {
             groups.push(range);
             continue;
         }
@@ -88,7 +100,7 @@ mod tests {
             })
             .collect();
         at.push(Vec3::new(0.5, 3.0, 0.5));
-        let (order, groups) = boxes(&at, 0.4);
+        let (order, groups) = boxes(&at, |_| 1.0, 0.4);
         assert!(groups.iter().all(|g| order[g.clone()].is_sorted()));
         let mut held = order.clone();
         held.sort_unstable();
@@ -98,6 +110,10 @@ mod tests {
             assert!((high - low).length() <= 0.4);
         }
         assert!(groups.iter().any(|g| order[g.clone()] == [500]));
-        assert!(boxes(&[], 1.0).1.is_empty() && boxes(&at, 9.0).1.len() == 1);
+        // Out of the light the groups are up to twice as wide.
+        let dark = boxes(&at, |_| 0.1, 0.2);
+        assert_eq!(dark, (order, groups));
+        assert!(boxes(&[], |_| 1.0, 1.0).1.is_empty());
+        assert!(boxes(&at, |_| 1.0, 9.0).1.len() == 1);
     }
 }

@@ -1037,7 +1037,7 @@ impl ForestRenderer {
             let shadow_meta = footprint.metadata(tree);
             let prefix_changed = (row.box_ext_prefix[3] - next_prefix).abs() > 1e-6;
             let ref_changed =
-                row.box_min_radius[0..3] != ref_min || row.box_ext_prefix[0..3] != ref_ext;
+                row.box_min_overlap[0..3] != ref_min || row.box_ext_prefix[0..3] != ref_ext;
             // Keep the low crown flags. The inspection pipeline reads the
             // final tier after residency and budget decisions from bits 2–3.
             let tier_changed = self.scene.diagnostic == crate::DiagnosticMode::LodTier
@@ -1069,9 +1069,9 @@ impl ForestRenderer {
                     let flags = row.crown_min_valid[3] as u32 & 3;
                     row.crown_min_valid[3] = (flags | ((*tier as u32) << 2)) as f32;
                 }
-                row.box_min_radius[0] = active_ref.min.x as f32;
-                row.box_min_radius[1] = active_ref.min.y as f32;
-                row.box_min_radius[2] = active_ref.min.z as f32;
+                row.box_min_overlap[0] = active_ref.min.x as f32;
+                row.box_min_overlap[1] = active_ref.min.y as f32;
+                row.box_min_overlap[2] = active_ref.min.z as f32;
                 row.box_ext_prefix[0] = active_ref.extent.x as f32;
                 row.box_ext_prefix[1] = active_ref.extent.y as f32;
                 row.box_ext_prefix[2] = active_ref.extent.z as f32;

@@ -827,9 +827,9 @@ impl Foliage {
         self.drawn_crown(laid + self.draw_levels(pass, &program.pipeline, |_| true))
     }
 
-    /// Direct-to-output Clay draw, bypassing `Rgba16Float` so alpha-to-coverage
-    /// stays byte-identical to `master` across every GPU. Clay is cheap to
-    /// shade, so a dense level is drawn once.
+    /// Direct-to-output Clay draw, bypassing `Rgba16Float`: the clay room has no
+    /// light to keep a float picture for. Clay is cheap to shade, so a dense
+    /// level is drawn once.
     pub(crate) fn draw_clay(
         &self,
         pass: &mut wgpu::RenderPass<'_>,

@@ -4,9 +4,10 @@
     "rootDir": "packages/three",
     "outDir": "dist/three",
     "paths": {
-      "telperion": ["./dist/index.d.ts"]
+      "telperion": ["./dist/index.d.ts"],
+      "telperion/three": ["./packages/three/three.ts"]
     }
   },
-  "include": ["packages/three/three.ts"],
+  "include": ["packages/three/three.ts", "packages/three/forest.ts"],
   "exclude": ["**/*.test.ts"]
 }

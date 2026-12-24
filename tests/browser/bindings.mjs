@@ -251,7 +251,7 @@ try {
     check(raw(JSON.stringify({ family, outputs: { foliage: true, steps: true } })) === 0, 'native steps build');
     const told = JSON.parse(new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.metadata_ptr(), e.metadata_len())));
     const last = told.steps.length - 1;
-    check(last >= 0 && told.steps.every((s, k) => !k || s.error * 2 === told.steps[k - 1].error), 'each step halves the one before');
+    check(last >= 0 && told.steps.every((s, k) => !k || Math.abs(told.steps[k - 1].error / s.error - Math.SQRT2) < 1e-12), 'every second step halves the groups');
     check([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].every(f => e.step_len(last, f) > 0) && e.step_len(last, 1) * 3 === e.step_len(last, 0) * 4, 'every field of a step crosses');
     check(e.step_len(last + 1, 0) === 0 && e.step_ptr(last + 1, 0) === 0 && e.step_len(0, 11) === 0, 'nothing past the last step or field');
     check(told.foliageLevels.length > 0 && told.foliageLevels.at(-1)[1] === e.buffer_len(42) && told.foliageLevels.at(-1)[2] === 0, 'the levels of the leaf end at its finest');

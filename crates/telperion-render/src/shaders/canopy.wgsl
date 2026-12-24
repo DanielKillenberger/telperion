@@ -30,6 +30,30 @@ fn leaf_alpha(field: f32, coord: vec2f, organ: bool) -> f32 {
     return leaf_alpha_eval(field, fwidth(field), coord, fwidth(coord), organ);
 }
 
+/// Which of a pixel's four samples a leaf that covers `alpha` of it draws.
+/// Each leaf starts from a sample of its own: started from the same one, as
+/// alpha to coverage does, leaves over one another would all leave the same
+/// sample open, and a crown of cut leaves would thin with distance.
+fn leaf_samples(alpha: f32, leaf: u32) -> u32 {
+    let own = (leaf ^ (leaf >> 15u)) * 2654435769u;
+    let rest = f32((own >> 14u) & 0xFFFFu) / 65536.0;
+    let few = (1u << u32(clamp(4.0 * alpha + rest, 0.0, 4.0))) - 1u;
+    let turn = own >> 30u;
+    return ((few << turn) | (few >> (4u - turn))) & 15u;
+}
+
+/// Whether a leaf that covers `alpha` of a pixel is drawn where it has one
+/// sample alone: every leaf holds its own bar, so far leaves keep their cover.
+fn leaf_takes(alpha: f32, leaf: u32) -> bool {
+    return (leaf_samples(alpha, leaf) & 1u) != 0u;
+}
+
+/// A lit leaf and the samples of the pixel it covers.
+struct LeafPixel {
+    @location(0) colour: vec4f,
+    @builtin(sample_mask) samples: u32,
+}
+
 fn leaf_margin(field: f32, width: f32) -> f32 {
     return leaf_margin_eval(field, fwidth(field), width);
 }

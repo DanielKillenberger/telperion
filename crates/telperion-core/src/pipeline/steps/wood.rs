@@ -2,12 +2,22 @@
 //! too thin for that are drawn as fewer, thicker ones: in each group's box
 //! the longest stays where it is and takes the width of all of them, so a
 //! bare crown keeps its haze of twigs.
-use super::{boxes::boxes, cover::Cover, StepWood};
+use super::{
+    boxes::{boxes, deep},
+    cover::Cover,
+    StepWood,
+};
 use crate::{
     math::{Transcendental, Vec3},
     surface::{BarkAges, Curve, CurvePoint},
 };
-use std::f64::consts::PI;
+use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI};
+
+/// Fewer twigs than this are drawn round, since so few flat ones do not look
+/// the same from every side. The leader always is: nothing hides it.
+const FEW: usize = 512;
+/// The angle in radians whose multiples lie evenly round a circle.
+const GOLDEN: f64 = 2.399963;
 
 /// The stretch of a run between two of its points.
 struct Stretch {
@@ -31,6 +41,8 @@ struct Stick {
     /// The mean radius those twigs had, which their bark's age is read by.
     radius: f64,
     sky: f64,
+    /// Whether it ends in the tree's highest twig.
+    leader: bool,
 }
 
 /// The wood of one step, before its twigs are given their width.
@@ -73,7 +85,7 @@ impl<'a> Wood<'a> {
         let top = top.map_or(0, |i| i as u32);
         let middle = |s: &Stretch| s.ends[0].lerp(s.ends[1], 0.5);
         let middles: Vec<Vec3> = twigs.iter().map(middle).collect();
-        let (order, groups) = boxes(&middles, size);
+        let (order, groups) = boxes(&middles, |i| twigs[i as usize].sky, size);
         let mut sticks = Vec::with_capacity(groups.len());
         for g in groups {
             gathered(&twigs, &order[g], top, size, thin, &mut sticks);
@@ -124,15 +136,24 @@ impl<'a> Wood<'a> {
             }
             strip(&mut out, first, sides);
         }
-        for s in &self.sticks {
-            let side = (s.ends[1] - s.ends[0]).normalized().perpendicular();
-            let other = (s.ends[1] - s.ends[0]).normalized().cross(side);
+        for (k, s) in self.sticks.iter().enumerate() {
             let first = out.sky_visibility.len();
-            for end in s.ends {
-                ring(&mut out, end, [side, other], s.half * wide, 3);
-                shade(&mut out, ages.codes(s.radius, end.y), s.sky, 3);
+            if self.sticks.len() < FEW || s.leader {
+                let side = (s.ends[1] - s.ends[0]).normalized().perpendicular();
+                let other = (s.ends[1] - s.ends[0]).normalized().cross(side);
+                for end in s.ends {
+                    ring(&mut out, end, [side, other], s.half * wide, 3);
+                    shade(&mut out, ages.codes(s.radius, end.y), s.sky, 3);
+                }
+                strip(&mut out, first, 3);
+                continue;
             }
-            strip(&mut out, first, 3);
+            ribbon(&mut out, s, s.half * wide, GOLDEN * k as f64);
+            for end in s.ends {
+                shade(&mut out, ages.codes(s.radius, end.y), s.sky, 2);
+            }
+            out.indices
+                .extend([0, 2, 1, 1, 2, 3].map(|corner| (first + corner) as u32));
         }
         out
     }
@@ -157,13 +178,18 @@ fn strokes(points: &[CurvePoint], cover: &mut Cover) {
 /// The sticks for one box: one, or where that would be thicker than wood this
 /// step draws as it is, those of the smaller boxes in it.
 fn gathered(all: &[Stretch], group: &[u32], top: u32, size: f64, thin: f64, out: &mut Vec<Stick>) {
-    let one = stick(all, group, top, size);
-    if one.half <= thin || group.len() == 1 {
+    let wide = deep(group.iter().map(|&i| all[i as usize].sky));
+    let one = stick(all, group, top, size * wide);
+    if one.half <= thin * wide || group.len() == 1 {
         return out.push(one);
     }
     let middle = |&i: &u32| all[i as usize].ends[0].lerp(all[i as usize].ends[1], 0.5);
     let middles: Vec<Vec3> = group.iter().map(middle).collect();
-    let (order, parts) = boxes(&middles, size / 2.0);
+    let (order, parts) = boxes(
+        &middles,
+        |i| all[group[i as usize] as usize].sky,
+        size / 2.0,
+    );
     for part in parts {
         let part: Vec<u32> = order[part].iter().map(|&i| group[i as usize]).collect();
         gathered(all, &part, top, size / 2.0, thin, out);
@@ -205,6 +231,7 @@ fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64) -> Stick {
         half: area / ends[0].distance(ends[1]).max(size / 2.0),
         radius: area / length,
         sky: sky / length,
+        leader: group.contains(&top),
     }
 }
 
@@ -256,7 +283,23 @@ fn ring(out: &mut StepWood, centre: Vec3, across: [Vec3; 2], radius: f64, sides:
         let (sin, cos) = (2.0 * part * k as f64).sin_cos_fixed();
         let outward = across[0] * cos + across[1] * sin;
         super::push(&mut out.positions, centre + outward * radius);
-        super::push_normal(&mut out.normals, outward);
+        super::push_normal(&mut out.normals, outward, 1.0);
+    }
+}
+
+/// A twig as one flat strip, lit as if it were round. It is as wide as a round
+/// one `half` wide is on average over a turn, and each is turned another way,
+/// so that many together look the same from any side.
+fn ribbon(out: &mut StepWood, stick: &Stick, half: f64, turn: f64) {
+    let along = (stick.ends[1] - stick.ends[0]).normalized();
+    let (sin, cos) = turn.sin_cos_fixed();
+    let side = along.perpendicular() * cos + along.cross(along.perpendicular()) * sin;
+    let face = along.cross(side);
+    for end in stick.ends {
+        for edge in [-side, side] {
+            super::push(&mut out.positions, end + edge * (half * FRAC_PI_2));
+            super::push_normal(&mut out.normals, (edge + face) * FRAC_1_SQRT_2, 1.0);
+        }
     }
 }
 

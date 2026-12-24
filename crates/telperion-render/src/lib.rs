@@ -461,7 +461,7 @@ impl Renderer {
         self.scene.set_volumetric_sky(volumetric_sky);
         self.scene
             .set_leaf_reference(mesh.foliage.instances.reference);
-        self.scene.set_leaf(&mesh.foliage.element);
+        self.scene.set_leaf(&mesh.foliage);
         self.blade = blade;
         self.atlas.hero(&self.gpu, &self.scene.material, self.blade);
         self.scene.set_foliage_prefix(1.0);
@@ -1010,7 +1010,7 @@ impl Renderer {
         self.atlas.bake(&self.gpu);
         let direct_clay = self.view == View::Clay && matches!(layer, Layer::Solo);
         // The clay room draws straight into the caller's target (no float
-        // roundtrip or alpha-to-coverage format shift); every lit frame leaves
+        // roundtrip); every lit frame leaves
         // through the float picture and tone curve. The second of a pair draws
         // into the first's picture, which the first stood up.
         if !direct_clay && !matches!(layer, Layer::Last(..)) {
@@ -1089,11 +1089,16 @@ impl Renderer {
             .set_frame(&self.gpu, camera, viewport, &light, self.view);
         let (shadow_active, shadow_prefix) = self.foliage.shadow_prefix();
         let effective_stride = self.foliage.effective_caster_stride(stride);
+        let casting = shadow_prefix.clamp(select::prefix::MIN_PREFIX_SHARE, 1.0);
+        let enlarged = telperion_core::foliage::enlarged(
+            casting / effective_stride as f32,
+            self.scene.leaf_overlap(),
+        );
         self.shadow.set_light(
             &self.gpu,
             &light,
             effective_stride,
-            shadow_prefix,
+            enlarged,
             self.foliage.caster_shape,
             self.scene.leaf_reference(),
             wind,

@@ -133,8 +133,9 @@ pub(crate) fn validate(p: &CanopyParams) -> Result<()> {
     crate::catalogue::check(CanopyParams::CHECKS, p, crate::catalogue::Site::Rosette)
 }
 
-/// Bearing apices in identity order. Branch tips come from living buds
-/// recorded before twig placement. Neither twigs nor clothing are candidates.
+/// Every stem end, living or not, and every living branch tip, in identity
+/// order: where leaf bases hang. Branch tips come from living buds recorded
+/// before twig placement. Neither twigs nor clothing are candidates.
 pub fn rosettes(tree: &Tree) -> Vec<Rosette> {
     let mut tips = tree.stem_apices();
     if !tree.branch_crowns.is_empty() {
@@ -159,10 +160,11 @@ pub fn rosettes(tree: &Tree) -> Vec<Rosette> {
         .collect()
 }
 
-/// The apexes that bear a crown: every one but a stump a cut left (fn-16).
+/// The apexes that bear a crown, living fronds and skirt: every one that
+/// still grows. A dead or cut stem keeps only its leaf bases, which are wood.
 pub(super) fn crowns(tree: &Tree) -> Vec<Rosette> {
     let mut all = rosettes(tree);
-    all.retain(|rosette| !tree.severed.contains(&(rosette.apex as u32)));
+    all.retain(|rosette| !tree.ended.contains(&(rosette.apex as u32)));
     all
 }
 

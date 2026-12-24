@@ -5,31 +5,8 @@ mod controls;
 
 use telperion_core::{mesh, presets::Preset};
 use telperion_render::{
-    hero_pose, render, Camera, Renderer, SceneRow, Still, View, GROUND_REACH, STILL_FORMAT,
+    hero_pose, render, Camera, Renderer, SceneRow, View, GROUND_REACH, STILL_FORMAT,
 };
-
-fn linear(v: u8) -> f64 {
-    let c = f64::from(v) / 255.0;
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
-/// Mean linear-light difference between the whole and bare views, measuring
-/// how much of the frame the crown covers.
-fn covered(whole: &Still, bare: &Still) -> f64 {
-    let pixels = (whole.width * whole.height) as usize;
-    let mut diff = 0.0;
-    for i in 0..pixels {
-        let base = i * 4;
-        for c in 0..3 {
-            diff += (linear(whole.rgba[base + c]) - linear(bare.rgba[base + c])).abs();
-        }
-    }
-    diff / pixels as f64
-}
 
 #[test]
 fn explicit_prefix_slices_dispatch_and_preserves_total_counts() {
@@ -119,23 +96,18 @@ fn crown_coverage_is_preserved_across_prefixes() {
     ] {
         let family = controls::family(preset);
         let tree = mesh::build(&family).expect("the tree grew");
-        renderer.submit(&tree).expect("the tree fits the device");
-        renderer.set_family(&family);
         let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
+        common::mask_leaves(&mut renderer, &tree, &family);
 
-        renderer.set_view(View::Bare);
-        let bare = render(&mut renderer, &camera, 256, 256).expect("bare frame");
-
-        renderer.set_view(View::Whole);
         renderer.set_foliage_prefix(Some(1.0));
         let full = render(&mut renderer, &camera, 256, 256).expect("full frame");
-        let full_cov = covered(&full, &bare);
+        let full_cov = common::masked_share(&full);
         assert!(full_cov > 0.0, "{preset:?}: full crown covered nothing");
 
         for (share, max_rel_err) in [(0.25_f32, 0.30_f64), (0.06_f32, 0.50_f64)] {
             renderer.set_foliage_prefix(Some(share));
             let sliced = render(&mut renderer, &camera, 256, 256).expect("prefix frame");
-            let cov = covered(&sliced, &bare);
+            let cov = common::masked_share(&sliced);
             let ratio = cov / full_cov;
             eprintln!(
                 "{preset:?} prefix={share:.2}: coverage={cov:.5} vs full={full_cov:.5} (ratio={ratio:.3})"
