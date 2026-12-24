@@ -163,7 +163,7 @@ namespace
 void AppendBladeQuads(const FTelperionElementSource& Source, float CoarsestDeviationM, TArray<FTelperionMeshLod>& Lods)
 {
     // A blade whose outline fills its card carries its shape in vertices, not in the atlas.
-    if (!Source.Frames || Source.AlphaCoverage >= 0.92f || Lods.Num() >= MAX_STATIC_MESH_LODS ||
+    if (!Source.bMasked() || Lods.Num() >= MAX_STATIC_MESH_LODS ||
         Lods.Last().Triangles() <= 8)
     {
         return;
@@ -183,9 +183,9 @@ void AppendBladeQuads(const FTelperionElementSource& Source, float CoarsestDevia
     {
         return;
     }
-    const float PixelError = FMath::Clamp(Source.LodPixelError, 0.25f, 8.0f);
+    const float PixelError = FMath::Clamp(Source.LodPixelError, 0.25f, 16.0f);
     const float DeviationM = FMath::Max(CoarsestDeviationM * 1.75f, 0.015f);
-    Quads.ScreenSize = FMath::Clamp(ScreenSizeAt(Source.RadiusM(), DeviationM, PixelError),
+    Quads.ScreenSize = FMath::Clamp(ScreenSizeAt(Source.MeasuredRadiusM(), DeviationM, PixelError),
         0.005f, FMath::Min(Base.ScreenSize * 0.80f, 0.20f));
     const bool bManyBlades = Quads.Vertices.Num() > 16;
     Lods.Add(MoveTemp(Quads));

@@ -46,6 +46,8 @@ pub(super) struct Crown<'a> {
     element: &'a Element,
     instances: &'a Instances,
     matrices: Vec<[f32; 16]>,
+    /// The placements that draw the element: a rachis bears no flower.
+    drawn: Vec<u32>,
     /// The element at its coarsest.
     mesh: Mesh,
     /// A ball round the element: its middle and radius.
@@ -117,12 +119,18 @@ impl Fit {
 }
 
 impl<'a> Crown<'a> {
-    pub(super) fn new(element: &'a Element, instances: &'a Instances) -> Option<Self> {
+    /// `bare` marks, in a placement's third word, those that do not draw it.
+    pub(super) fn new(element: &'a Element, instances: &'a Instances, bare: u32) -> Option<Self> {
         let (low, high) = extent(element.corners().into_iter());
         let reach = (high - low).length() / 2.0;
         // A level that strays past the element itself has no shape left.
         let coarsest = element.levels.iter().find(|l| l.deviation < reach)?;
-        if instances.is_empty() {
+        let leaves = (0..).zip(&instances.leaves);
+        let drawn: Vec<u32> = leaves
+            .filter(|(_, leaf)| leaf[2] & bare == 0)
+            .map(|(i, _)| i)
+            .collect();
+        if drawn.is_empty() {
             return None;
         }
         let matrices: Vec<_> = instances.matrices().collect();
@@ -130,6 +138,7 @@ impl<'a> Crown<'a> {
             element,
             instances,
             matrices,
+            drawn,
             mesh: Mesh::of(element, coarsest),
             ball: (low.lerp(high, 0.5), reach),
             spreads: Vec::new(),
@@ -152,12 +161,12 @@ impl<'a> Crown<'a> {
     }
 
     pub(super) fn len(&self) -> usize {
-        self.matrices.len()
+        self.drawn.len()
     }
 
     /// The box round every one's middle.
     pub(super) fn middles(&self) -> impl Iterator<Item = Vec3> + '_ {
-        self.spreads.iter().map(|s| s.middle)
+        self.drawn.iter().map(|&i| self.spreads[i as usize].middle)
     }
 
     /// How far a flower's petals and its fruit's skin have grown.
@@ -181,7 +190,9 @@ impl<'a> Crown<'a> {
     /// Covers what all of them cover, each drawn in full.
     pub(super) fn cover(&self, cover: &mut Cover) {
         let mut solids: Vec<([u8; 2], Solid)> = Vec::new();
-        for (i, m) in self.matrices.iter().enumerate() {
+        for &i in &self.drawn {
+            let i = i as usize;
+            let m = &self.matrices[i];
             let stage = self.stage(i);
             let held = solids.binary_search_by_key(&stage, |s| s.0);
             let held = held.unwrap_or_else(|at| {
@@ -210,7 +221,10 @@ impl<'a> Crown<'a> {
     /// Its groups at most `size` metres across.
     pub(super) fn pieces(&self, size: f64) -> Pieces {
         let at: Vec<Vec3> = self.middles().collect();
-        let (order, groups) = boxes(&at, size);
+        let (mut order, groups) = boxes(&at, size);
+        for i in &mut order {
+            *i = self.drawn[*i as usize];
+        }
         Pieces { order, groups }
     }
 

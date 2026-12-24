@@ -40,6 +40,7 @@ mod steps;
 #[cfg(test)]
 use crate::envelope::{distance_to_profile, Envelope};
 use crate::{math::Vec3, Error, Result};
+pub(super) use bloom::RACHIS;
 #[cfg(feature = "geometry")]
 pub(crate) use bloom::{
     axil, element as bloom_element, place as place_blooms,
@@ -47,7 +48,7 @@ pub(crate) use bloom::{
     place_in_full_phenology as place_blooms_in_full_phenology, Axil,
 };
 #[cfg(feature = "geometry")]
-pub use bloom::{packing_box as bloom_box, rachis_low};
+pub use bloom::{packing_box as bloom_box, rachis_low, rachis_triangles};
 pub(crate) use bloom_params::recruited;
 pub use bloom_params::BloomParams;
 /// Every canopy rail `place` judges, with no tree to place against.

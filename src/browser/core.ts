@@ -50,8 +50,15 @@ export interface FoliageAnatomy {
  * levels, and drop every fragment whose alpha is below one half. */
 export interface LeafMask { edge: number; texels: Uint8Array; uv: Float32Array }
 /** What `bakeMaps` draws a bark's maps from and a leaf's, null without
- * foliage; and the share of a leaf its coloured margin covers. */
-export interface MapInputs { bark: number[]; leaf: number[] | null; margin: number }
+ * foliage; the share of a leaf its coloured margin covers; and sixteen
+ * numbers for the marks a bark carries over its relief, its pores and what it
+ * sheds, null on a bark without any. The marks alone are the specimen's own. */
+export interface MapInputs { bark: number[]; leaf: number[] | null; margin: number; marks: number[] | null }
+/** What a flower's stalks are laid from: the metres of the rachis an
+ * inflorescence hangs from, how far it droops, half the stalks' width and the
+ * metres of a floret's own stalk in `rows`; how heavily a fruit bends its
+ * stalk; and the linear colours of the stalk and of the cup under the petals. */
+export interface Stalks { rows: [number, number, number, number]; load: number; colours: [[number, number, number], [number, number, number]] }
 export interface Diagnostics {
   biologicalUnits: number | null; foliageAnatomy: FoliageAnatomy | null;
   nodes: number; crossover: number; capped: boolean; levelCapped: boolean;
@@ -73,6 +80,8 @@ export interface Diagnostics {
   /** The box every packed floret position is quantised against; null where
    * the tree grew no flowers. */
   organReference: LeafReference | null;
+  /** What the flowers' stalks are laid from; null where the tree grew none. */
+  organStalks: Stalks | null;
   /** The grid a field request was read out to; null without one. */
   field: Grid | null;
   revision: number; timings: Timings;
@@ -129,13 +138,16 @@ export interface TreeOutput {
    * three Uint32 words a floret, decoded against `reference` by `./leaf`.
    * Present only where foliage was asked for and the tree flowers.
    * `coords` pairs each vertex with its place on the flower: x runs from a
-   * petal's base to its tip, 2 marks a fruit's skin and a negative one a
-   * stalk, which is not laid out here. Developing organs add one word per
+   * petal's base to its tip, 2 marks a fruit's skin, -1 a floret's own stalk
+   * with the cup that ends it and -2 the rachis, whose places `stalks`
+   * describes and a shader lays: here their vertices stand together at the
+   * flower's base. A rachis is a placement of its own, marked by the top bit
+   * of its third word, that draws nothing else. Developing organs add one word per
    * placement. From low to high byte, normalized petal
    * scale, skin scale, ripeness and stalk emergence, each divided by 255.
    * `limbIds` holds the limb nearest each floret's seat, where the tree was
    * built with `motion`. */
-  organ?: { coords: Float32Array; development?: Uint32Array; positions: Float32Array; indices: Uint32Array; levels?: ElementLevel[]; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array; skyVisibility: Uint8Array };
+  organ?: { coords: Float32Array; development?: Uint32Array; positions: Float32Array; indices: Uint32Array; levels?: ElementLevel[]; leaves: Uint32Array; reference: LeafReference; limbIds?: Uint32Array; skyVisibility: Uint8Array; stalks: Stalks | null };
   /** Six f64 values per node: xyz, distal radius, proximal radius, base radius.
    * Three u32 values per node: parent (UINT32_MAX for root), branch, kind (0/1/2).
    * The roots lie outside the nodes, run after run: five f64 values a station
@@ -287,7 +299,7 @@ export class TreeEngine {
     const result: TreeOutput = { maps: diagnostics.maps, diagnostics };
     if (outputs.surface) result.surface = { chunks: this.chunks(diagnostics, outputs.motion), bounds: diagnostics.surfaceBounds };
     if (outputs.foliage) result.foliage = { positions: f32(3), coords: f32(15), indices: u32(4), levels: levels(42, foliageLevels), leaves: u32(5), reference: diagnostics.foliageReference, mask: this.mask(f32(15)), anatomy: diagnostics.foliageAnatomy, bounds: diagnostics.foliageBounds, skyVisibility: u8(40) };
-    if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), levels: levels(43, organLevels), leaves: u32(29), reference: diagnostics.organReference, coords: f32(35), skyVisibility: u8(41) };
+    if (outputs.foliage && diagnostics.organReference) result.organ = { positions: f32(27), indices: u32(28), levels: levels(43, organLevels), leaves: u32(29), reference: diagnostics.organReference, coords: f32(35), skyVisibility: u8(41), stalks: diagnostics.organStalks };
     // Bytes are petal scale, skin scale, ripeness, stalk growth.
     if (result.organ && e.buffer_len(36)) result.organ.development = u32(36);
     if (outputs.motion) {

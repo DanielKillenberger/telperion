@@ -98,10 +98,18 @@ const THIN: f64 = 1.0 / 12.0;
 /// such a pixel.
 const STRAY: f64 = 1.0 / 24.0;
 
+type Placed<'a> = (&'a crate::foliage::Element, &'a crate::foliage::Instances);
+
+fn crowns<'a>(leaves: Option<Placed<'a>>, flowers: Option<Placed<'a>>) -> [Option<Crown<'a>>; 2] {
+    let leaves = leaves.and_then(|(e, i)| Crown::new(e, i, 0));
+    let flowers = flowers.and_then(|(e, i)| Crown::new(e, i, super::foliage::RACHIS));
+    [leaves, flowers]
+}
+
 /// The steps of a grown tree, coarsest first.
 pub(super) fn build(
     curve: &Curve,
-    leaves: Option<(&crate::foliage::Element, &crate::foliage::Instances)>,
+    leaves: Option<Placed>,
     organ: Option<&mesh::Foliage>,
     ages: BarkAges,
     request: StepsRequest,
@@ -110,7 +118,7 @@ pub(super) fn build(
         return Err(Error::InvalidInput("steps finest size"));
     }
     let flowers = organ.map(|o| (&o.element, &o.instances));
-    let crowns = [leaves, flowers].map(|c| c.and_then(|(e, i)| Crown::new(e, i)));
+    let crowns = crowns(leaves, flowers);
     let tree = Tree::new(curve, crowns, ages)?;
     let mut size = SIZE;
     while size * 2.0 <= tree.across * COARSEST {

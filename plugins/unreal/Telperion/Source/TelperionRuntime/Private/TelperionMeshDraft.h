@@ -48,10 +48,3 @@ private:
     FTelperionMeshOptions Options;
     TArray<float, TInlineAllocator<MAX_STATIC_MESH_LODS>> ScreenSizes;
 };
-
-/** Keeps the vertices the triangles name, renumbered in the order they are met. */
-bool CompactLod(
-    const TArray<FStaticMeshBuildVertex>& Vertices,
-    const TArray<uint32>& Indices,
-    float ScreenSize,
-    FTelperionMeshLod& OutLod);

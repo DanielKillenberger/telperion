@@ -75,6 +75,40 @@ fn coarse_wood_is_closed_tubes_of_the_thick_runs() {
 }
 
 #[test]
+fn a_wood_level_leaves_out_only_what_stands_within_its_error() {
+    assert!(Curve::default().wood_level(0.0).is_err());
+    for preset in [Preset::OregonWhiteOak, Preset::NorwaySpruce] {
+        let curve = curve(preset);
+        let mut finer = usize::MAX;
+        for error in [0.01, 0.03, 0.09] {
+            let level = curve.wood_level(error).unwrap();
+            let closed = curve.coarse_prefix(0.0, error).unwrap().mesh.indices.len();
+            let mut drawn = vec![false; curve.runs.len()];
+            for &run in &level.vertex_runs {
+                drawn[run as usize] = true;
+            }
+            for (run, _) in curve.runs.iter().zip(&drawn).filter(|(_, d)| !**d) {
+                let points = &curve.points[run.first as usize..(run.first + run.count) as usize];
+                assert!(run.parent != u32::MAX && run.largest_radius < error);
+                for p in points {
+                    assert!(p.centre.distance(points[0].centre) < 2.0 * error);
+                }
+            }
+            let indices = level.mesh.indices.len();
+            assert!(
+                drawn.contains(&false),
+                "{preset:?} {error}: nothing left out"
+            );
+            assert!(
+                indices < finer && indices < closed,
+                "{preset:?} {error}: {indices}"
+            );
+            finer = indices;
+        }
+    }
+}
+
+#[test]
 fn coarse_prefix_refuses_error_below_tessellation_precision() {
     let curve = curve(Preset::OregonWhiteOak);
     assert!(matches!(
