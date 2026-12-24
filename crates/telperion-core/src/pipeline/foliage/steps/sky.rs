@@ -34,19 +34,24 @@ impl Sky {
 
     /// Square metres hidden, the mean of the six views.
     pub(in super::super) fn hidden(&self, positions: &[Vec3], indices: &[u32]) -> f64 {
-        let seen = |view: &[f64; 3]| {
+        let each = self.hidden_from_each(positions, indices);
+        each.iter().sum::<f64>() / each.len() as f64
+    }
+
+    /// Square metres hidden from each of the six views.
+    pub(super) fn hidden_from_each(&self, positions: &[Vec3], indices: &[u32]) -> [f64; 6] {
+        VIEWS.map(|view| {
             let mut hit = [0_u128; GRID];
-            let screen = self.screen(*view);
+            let screen = self.screen(view);
             for t in indices.as_chunks::<3>().0 {
                 let p = t.map(|i| screen.place(positions[i as usize]));
                 scan(p, |row, from, to| {
                     hit[row] |= (u128::MAX >> (GRID - (to - from))) << from;
                 });
             }
-            hit.iter().map(|row| row.count_ones()).sum::<u32>()
-        };
-        let cells: u32 = VIEWS.iter().map(seen).sum();
-        cells as f64 * self.cell().powi(2) / VIEWS.len() as f64
+            let cells: u32 = hit.iter().map(|row| row.count_ones()).sum();
+            f64::from(cells) * self.cell().powi(2)
+        })
     }
 
     /// Sets how much of each part stands in front, from both ends of every

@@ -65,7 +65,7 @@ pub(crate) fn complete(mut e: Element) -> Element {
     steps.extend(shoot.outlined());
     // The far card stays: a tree's far view and its thinning are fitted to it.
     let own = e.levels.iter().enumerate();
-    let own = own.filter(|(i, l)| *i == 0 || shoot.covers(l));
+    let own = own.filter(|(i, l)| *i == 0 || shoot.covers(l) && !shoot.thins(l));
     e.levels = own.map(|(_, l)| l.clone()).collect();
     merge(&mut e, steps);
     e
@@ -116,6 +116,19 @@ impl<'a> Shoot<'a> {
         let drawn = &self.e.level_indices[l.indices.start as usize..l.indices.end as usize];
         let hidden = self.sky.hidden(&self.e.positions, drawn);
         (hidden / self.finest - 1.).abs() < COVER || l.deviation == 0.
+    }
+
+    /// Whether one of the element's own levels hides less from some side. One
+    /// plain enough to start a ladder may: it is drawn where a shoot is a
+    /// pixel or two, and a crown's shoots stand every way.
+    fn thins(&self, l: &Level) -> bool {
+        let sides = |drawn| self.sky.hidden_from_each(&self.e.positions, drawn);
+        let drawn = &self.e.level_indices[l.indices.start as usize..l.indices.end as usize];
+        let less = |(own, finest): (f64, f64)| own < (1. - COVER) * finest;
+        drawn.len() / 3 > START && {
+            let mut each = sides(drawn).into_iter().zip(sides(&self.e.indices));
+            each.any(less)
+        }
     }
 
     /// The step of `n` blades: the parts at the middles of `n` equal shares
