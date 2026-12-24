@@ -89,6 +89,7 @@ const HELD: &[&str] = &[
     "/bloom/oldWoodFlowering",
     // The cherry flowers from its side buds, on stalks that leave one point.
     "/bloom/axillaryShare",
+    "/bloom/stalkBranching",
     "/bloom/rachis",
     "/bloom/fruitSet",
     "/bloom/ovaryExpansion",

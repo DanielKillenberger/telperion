@@ -666,6 +666,12 @@
     "reason": "No side bud opens at a share of zero, where the window it grows in has no width."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom_params.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "The axis of a forking cluster that has no length still marks the cluster as one unit for the renderer."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
     "site": "const ALONG : usize = 8 ;",
     "classification": "algorithm",
@@ -6774,6 +6780,18 @@
     "reason": "Eases a petal's blunt end in over the first twentieth of notch depth; a share, never a count."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": "const RUN : usize = 64 ;",
+    "classification": "algorithm",
+    "reason": "How often a cluster's rachis instance is repeated for the shader's search; the florets themselves have no highest count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": "for run in ( 1 . . ( out . len ( ) - first ) . div_ceil ( RUN ) ) . rev ( ) {",
+    "classification": "algorithm",
+    "reason": "One rachis instance behind each whole run of florets, for as many runs as the cluster has."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
@@ -6802,6 +6820,36 @@
     "site": "for _ in 0 . . 9 {",
     "classification": "algorithm",
     "reason": "Bisects the size at which a coarser flower hides the sky its finest level hides; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "A joint's place along its bearer, never before the bearer's foot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": ". max ( 1e - 4 )",
+    "classification": "numeric",
+    "reason": "The same guard as the shader's for the arch of an upright fruit stalk."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": "if cross . length_squared ( ) < 1e - 24 {",
+    "classification": "numeric",
+    "reason": "No turn where a bearer kept its direction."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": "if s . load < = 0 . | | s . long < = 0 . {",
+    "classification": "algorithm",
+    "reason": "A stalk without fruit or length does not arch."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": "if sin < = 1e - 9 {",
+    "classification": "numeric",
+    "reason": "At a `spread` of zero the fork angle is zero and no joint can be found."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",

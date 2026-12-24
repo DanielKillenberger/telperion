@@ -527,3 +527,32 @@ fn aerial_wood_rides_its_bearer_and_pins_its_foot() {
     assert_eq!(solver.poses()[foot].bend[3], 0.);
     assert!(moving);
 }
+
+/// The stalks of one inflorescence are joined, so its flowers move with one
+/// limb, however near another twig one of them hangs.
+#[test]
+fn an_inflorescence_moves_with_the_limb_at_its_seat() {
+    let mut family = Preset::YoshinoCherry.parameters();
+    family.age = 9.0;
+    (family.bloom.stalk_branching, family.bloom.florets) = (0.8, 30.0);
+    let built = mesh::drawn(&family).unwrap();
+    let organs = &built.organ.as_ref().unwrap().instances;
+    let mut solver = WindSolver::default();
+    solver.set_tree(&built.curve, built.motion, built.bounds, None, Some(organs));
+    let grid = SpatialGrid::build(&solver.samples, built.bounds);
+    let limbs = solver.take_lazy_maps().1.unwrap();
+    let (mut first, mut nearer, mut clusters) = (0, 0, 0);
+    for i in 0..organs.len() {
+        let p = organs.position(i);
+        let nearest = grid.nearest([p.x as f32, p.y as f32, p.z as f32]);
+        nearer += usize::from(nearest != limbs[i]);
+        if withered(organs.leaves[i]) {
+            assert_eq!(nearest, limbs[i]);
+            assert!(limbs[first..=i].iter().all(|l| *l == nearest));
+            first = i + 1;
+            clusters += 1;
+        }
+    }
+    assert_eq!(first, organs.len());
+    assert!(clusters > 20 && nearer > 0, "{nearer} of {clusters}");
+}

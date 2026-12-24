@@ -19,6 +19,7 @@ pub struct TelperionStalkParams {
     pub pedicel_m: f32,
     pub stalk_rgb: [f32; 3],
     pub cup_rgb: [f32; 3],
+    pub forked: f32,
 }
 
 #[repr(C)]
@@ -50,6 +51,7 @@ impl Stalks {
             pedicel_m: bloom.pedicel as f32,
             stalk_rgb,
             cup_rgb,
+            forked: f32::from(u8::from(bloom.forks())),
         };
         let seats = organs.map_or_else(Vec::new, |o| seats(o, bloom));
         let limb_ids = seat_limbs(&seats, curve, bounds, run_to_limb);

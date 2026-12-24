@@ -133,6 +133,10 @@ void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, cons
         const float Draw = Source.OpeningDraws ? Source.OpeningDraws[o] : -2.0f;
         if (Draw >= -1.5f && Draw < -0.5f)
         {
+            if (Source.Stalks.rachis_m <= 0.0f)
+            {
+                continue; // It only marks where a forked cluster is seated.
+            }
             // The core scales a rachis's placement by the wood's radius at its seat.
             const float RadiusM = static_cast<float>(Rest.GetMaximumAxisScale());
             OutThickestSeatM = FMath::Max(OutThickestSeatM, RadiusM);
@@ -145,7 +149,7 @@ void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, cons
         OutStalkReachCm = FMath::Max(OutStalkReachCm, Source.Stalks.pedicel_m * TelperionCoords::MetersToCm *
             Source.Seats.seats[4 * o + 3] / FMath::Max(static_cast<float>(Rest.GetMinimumAxisScale()), 1e-4f));
         Flowers.Transforms.Add(Rest);
-        PackOrgan(Flowers.CustomData, Source, o, Source.Sky(i), Draw, 0.0f);
+        PackOrgan(Flowers.CustomData, Source, o, Source.Sky(i), Draw, Source.Stalks.forked);
         if (Settings.bCpuPose)
         {
             FTelperionFoliageItem& Item = RestFlowers.Add_GetRef(RestItem(Inst, Rest));

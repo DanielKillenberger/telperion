@@ -2512,7 +2512,7 @@ Advance from the display phase around the annual cycle.
 
 Florets on one inflorescence. The fractional part is the last floret's size, so a walk across counts grows one in by degree.
 
-- real, florets, [1, 64], default 1
+- real, florets, [1, ∞], default 1
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 0, as invalid input `bloom florets`
 - dormant: no flowering
@@ -2586,6 +2586,16 @@ How far each stalk of a cluster takes an angle of its own. At zero all leave at 
 - read by expand; removed growth path: as the direct build
 - checked: Bloom site, rank 39, as invalid input `bloom spread variation`
 - dormant: no flowering
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/stalkBranching`
+
+How readily a side stalk of a flower cluster forks into smaller stalks before it flowers: a bud of little vigour grows from its stronger neighbour's stalk instead of from the axis, as in rowan, elder and mango. The cluster keeps its number of flowers; those on one stalk draw together.
+
+- real, share, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 40, as invalid input `bloom stalk branching`
+- dormant: no flowering, or `pedicel` or `spread` zero
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/taper`
@@ -3112,7 +3122,7 @@ Concentrate flower emission in the throat, shading the petal tips.
 
 `/bloom/florets` while the group is on; unset, the natural row.
 
-- optional real, florets, [1, 64], default unset
+- optional real, florets, [1, ∞], default unset
 - read by expand; removed growth path: as the direct build
 - checked: Supernatural site, rank 0, as invalid input `supernatural bloom florets`
 - dormant: `/supernatural/enabled` off
