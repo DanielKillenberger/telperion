@@ -2028,5 +2028,20 @@
   "/traits/form/basitony": 0.6,
   "/traits/form/paStepBranch": 0.2,
   "/traits/form/shootOrthotropy": 0.1
+ },
+ "9": {
+  "/canopy/outward": 0.8,
+  "/canopy/scatter": 20,
+  "/canopy/upward": -1.5,
+  "/material/barkBlue": 0.155,
+  "/material/barkGreen": 0.2,
+  "/material/barkRed": 0.24,
+  "/material/matureBlue": 0.135,
+  "/material/matureFurrowStrength": 0.4,
+  "/material/matureGreen": 0.18,
+  "/material/matureRed": 0.22,
+  "/traits/form/fineShootLeafM2": 0.03,
+  "/traits/form/twigForkProb": 0.3,
+  "/traits/form/twigReachM": 0.8
  }
 }
