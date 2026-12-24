@@ -1,4 +1,3 @@
-import { expect, vi } from "vitest";
 import { route } from "./src/index";
 import type { Created } from "./src/protocol";
 import { Quota } from "./src/quota";
@@ -100,9 +99,13 @@ export const state = (result: { content: { type: string; text?: string }[] }) =>
 
 export async function live(w: ReturnType<typeof world>, tab = studio()) {
   const created: Created = await (await w.fetch("/api/mcp/sessions", { method: "POST" })).json();
-  const statuses: Status[] = [];
-  const link = connect(created, tab.host, s => statuses.push(s), w.open);
-  // The upgrade hashes the token on WebCrypto, which can take several turns.
-  await vi.waitFor(() => expect(statuses).toContainEqual({ kind: "waiting" }));
-  return { created, statuses, link, ...tab };
+  return { created, ...await joined(w, created, tab), ...tab };
+}
+
+/** A tab once its socket stands: the upgrade hashes the token on WebCrypto, which can take several turns. */
+export async function joined(w: ReturnType<typeof world>, created: Created, tab = studio()) {
+  const statuses: Status[] = [], stands = Promise.withResolvers<void>();
+  const link = connect(created, tab.host, s => { statuses.push(s); if (s.kind === "waiting") stands.resolve(); }, w.open);
+  await stands.promise;
+  return { statuses, link };
 }

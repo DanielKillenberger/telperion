@@ -9,6 +9,7 @@ use telperion_core::{
     tree::{BudFate, NodeKind, Tree},
     Family,
 };
+mod form;
 fn scalar(value: impl Into<Value>, status: &str) -> Value {
     json!({"status":status,"value":value.into()})
 }
@@ -215,6 +216,10 @@ pub fn measure(
             lengths[axis[i]] += (tree.nodes[i].position - tree.nodes[p].position).length();
         }
     }
+    m["equal_stems"] = match m["height_m"]["value"].as_f64().filter(|h| *h > 0.) {
+        Some(height) => form::equal_stems(tree, &axis, ground, height),
+        None => missing("no height"),
+    };
     m["branch_count"] = scalar(lengths.len().saturating_sub(1), "estimated");
     m["branch_order"] = scalar(json!(histogram), "estimated");
     m["branch_lengths_m"] = scalar(json!(&lengths[1..]), "estimated");
@@ -252,6 +257,7 @@ pub fn measure(
     let mut projection_available = true;
     let mut lengths = Vec::new();
     let mut widths = Vec::new();
+    let mut hangs = Vec::new();
     let extent = |component: fn(&telperion_core::math::Vec3) -> f64| {
         let lo = element
             .positions
@@ -311,6 +317,7 @@ pub fn measure(
             let lo = along().reduce(f64::min).unwrap();
             let hi = along().reduce(f64::max).unwrap();
             lengths.push(hi - lo);
+            hangs.push(form::hang(blade));
             let mut width: f64 = 0.;
             for row in &anatomy.sections {
                 let row = &transformed
@@ -329,6 +336,7 @@ pub fn measure(
         } else {
             lengths.push(extent(|p| p.y) * scale(4));
             widths.push(extent(|p| p.x) * scale(0));
+            hangs.push(form::hang(column(4).normalized()));
             &element.indices[..]
         };
         for tri in triangles.as_chunks::<3>().0.iter() {
@@ -361,6 +369,11 @@ pub fn measure(
         missing("empty foliage geometry")
     };
     m["foliage_length_m"] = distribution(lengths, status);
+    m["leaf_hang_deg"] = match distribution(hangs, status)["median"].as_f64() {
+        Some(middle) => scalar(middle, status),
+        None => missing("no retained foliage"),
+    };
+    m["crown_open_share"] = form::open_share(kept);
     m["foliage_width_m"] = distribution(widths, status);
     m["foliage_unit"] = json!(if element
         .anatomy

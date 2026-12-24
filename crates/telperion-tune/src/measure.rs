@@ -10,6 +10,9 @@ use telperion_core::{foliage::Instances, Family};
 #[allow(dead_code)]
 #[path = "../../telperion-core/examples/species_metrics/mod.rs"]
 mod species_metrics;
+#[path = "../../telperion-core/examples/species_search/mod.rs"]
+pub mod species_search;
+use species_search::distance;
 
 /// The generator this build measures with (`build.rs`).
 pub const GENERATOR: &str = env!("TUNE_GENERATOR");
@@ -51,21 +54,33 @@ fn profile(leaves: &Instances, ground: f64, height: f64) -> Vec<f64> {
         .collect()
 }
 
+/// The share of the height the crown is widest at: the middle of its widest
+/// band, the lowest of equals.
+fn widest(bands: &[f64]) -> Value {
+    let most = bands.iter().copied().fold(0.0, f64::max);
+    match bands.iter().position(|b| *b == most && most > 0.0) {
+        Some(at) => json!({"value": (at as f64 + 0.5) / BANDS as f64, "status": "measured"}),
+        None => json!({"status": "unavailable"}),
+    }
+}
+
 /// One specimen of `family` built through the pipeline and measured, with
 /// its crown's profile and the time it took.
 pub fn specimen(family: &Family) -> Result<Value, String> {
     let built = species_metrics::specimen(family)?;
     let mut m = built.metrics;
     if let Some(height) = m["height_m"]["value"].as_f64().filter(|h| *h > 0.0) {
-        m["crown_profile"] = json!(profile(&built.leaves, built.ground, height));
+        let bands = profile(&built.leaves, built.ground, height);
+        m["crown_widest_share"] = widest(&bands);
+        m["crown_profile"] = json!(bands);
     }
     m["build_ms"] = json!(built.build_ms);
     Ok(m)
 }
 
 /// A specimen's metrics by name: a stated number under its key, a
-/// distribution as its `.min`, `.median` and `.max`, the stem count beside
-/// the diameter, and each band of the crown's profile.
+/// distribution as its `.min`, `.median` and `.max`, what is told beside a
+/// number (the stems beside the diameter) under both names, and each band of the crown's profile.
 pub fn flat(metrics: &Value) -> Flat {
     let mut out = Flat::new();
     for (key, entry) in metrics.as_object().into_iter().flatten() {
@@ -84,7 +99,7 @@ pub fn flat(metrics: &Value) -> Flat {
         if let Some(value) = entry["value"].as_f64() {
             out.insert(key.clone(), Some(value));
         }
-        for part in ["min", "median", "max", "stems"] {
+        for part in ["min", "median", "max", "stems", "foot", "from", "lean_deg"] {
             if let Some(value) = entry[part].as_f64() {
                 out.insert(format!("{key}.{part}"), Some(value));
             }
@@ -147,15 +162,6 @@ fn across(seeds: &BTreeMap<u32, Value>) -> (Flat, BTreeMap<String, [f64; 2]>) {
         })
         .collect();
     (mean, spread)
-}
-
-/// How far `value` lies outside `[low, high]`, in widths of the range;
-/// zero inside. Where the range is a point the gap is told in the point's
-/// own magnitude, and as it stands where that point is zero.
-fn distance(value: f64, [low, high]: [f64; 2]) -> f64 {
-    let gap = (low - value).max(value - high).max(0.0);
-    let scale = [high - low, low.abs()].into_iter().find(|s| *s > 0.0);
-    gap / scale.unwrap_or(1.0)
 }
 
 /// Each target judged against the seeds' mean: where the mean stands and
