@@ -173,7 +173,7 @@ fn read(bytes: &[u8]) -> Seen {
 
 /// Every material has the colour and roughness of the rows the renderers draw.
 fn materials(family: &Family, g: &Glb) {
-    let m = family.drawn_material();
+    let m = family.applied().material;
     let [stalk, cup] = m.stalk_colours();
     let rows = [
         ("bark", [m.bark_red, m.bark_green, m.bark_blue]),
@@ -300,6 +300,15 @@ fn young_oak() -> Family {
     let mut family = Preset::OregonWhiteOak.parameters();
     family.age = 15.0;
     family
+}
+
+/// The renderer scales the bark's lengths past what a family may state.
+#[test]
+fn a_large_legendary_tree_with_a_wide_young_shoot_is_exported() {
+    let mut family = young_oak();
+    (family.supernatural.enabled, family.supernatural.scale) = (true, 2.0);
+    family.material.shoot_radius = 2.0;
+    export(&family, Options::default()).unwrap();
 }
 
 /// A forked cluster places a stalk whose own flower is shut, at the size of
