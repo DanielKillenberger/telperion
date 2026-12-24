@@ -25,11 +25,11 @@ have not changed.
 ## One tree (R4)
 
 `scripts/ue-visual-qa.sh --distances`, in front of the crown with a 90 degree lens, before and after in turns, load
-4 to 15. Median of 120 frames, with the triangles of the wood level drawn.
+3 to 9. Median of 120 frames, with the triangles of the wood level drawn.
 
 | Tree | 5 m before | after | 15 m before | after | 40 m before | after | Wood in memory |
 |---|---|---|---|---|---|---|---|
-| Oregon white oak, 30 | 5.7 ms, 44 k | 6.0 ms, 218 k | 5.1 ms, 11 k | 5.3 ms, 99 k | 5.2 ms, 11 k | 5.5 ms, 38 k | 35 to 62 MiB |
+| Oregon white oak, 30 | 6.2 ms, 44 k | 6.2 ms, 218 k | 5.8 ms, 11 k | 6.0 ms, 99 k | 5.4 ms, 11 k | 5.4 ms, 38 k | 35 to 62 MiB |
 | Scots pine, 40 | 5.7 ms, 39 k | 10.8 ms, 140 k | 5.0 ms, 9 k | 5.7 ms, 69 k | 5.1 ms, 9 k | 5.2 ms, 39 k | 32 to 56 MiB |
 | Norway spruce, 30 | 7.3 ms, 100 k | 9.3 ms, 573 k | 5.8 ms, 36 k | 5.9 ms, 573 k | 5.3 ms, 36 k | 5.9 ms, 301 k | 121 to 212 MiB |
 
