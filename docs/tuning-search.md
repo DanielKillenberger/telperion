@@ -1,6 +1,6 @@
 # Bring one species closer: code searches, you pick
 
-For one short session on one species. Read this page and nothing else; `tune` is `target/ci/tune`. Never open `family.json`, `metrics.json` or `search.json`: the replies hold what you need.
+For one short session on one species. Read this page and nothing else; `tune` is `target/ci/tune`. Never open or `grep` a family file, `metrics.json` or `search.json`, each one long line: the replies hold what you need.
 
 **The budget is 10 model calls and 5 pictures beside the photographs.** Put several searches in one command line and look at their sheets together. A picture is worth opening only when a pick rests on it.
 
@@ -18,7 +18,7 @@ Look at each photograph once and write one file:
 - A target is a range the photograph or a named source supports, wide enough for one plant beside another. What a photograph does not show gets no target.
 - The habit always has a target, from the photographs, or a search trades it away; `search` refuses a brief without all five: `equal_stems` (how many stems lead), `equal_stems.lean_deg` (how steep they are), `equal_stems.from` (height of the first fork), `crown_widest_share`, `crown_width_height_ratio`. What today's tree already has right is a target too.
 - A fault is what is still wrong, seen in the photograph beside today's tree, in one sentence. A judge's list may be handed to you; the photograph decides.
-- Photographs are PNG (`sips -Z 1000 -s format png a.jpg --out a.png`). Crop a close view to the part the fault is about.
+- `references` are paths relative to the brief's own file. Photographs are PNG (`sips -Z 1000 -s format png a.jpg --out a.png`). Crop a close view to the part the fault is about.
 
 `tune init NAME --family FILE --brief BRIEF --short` starts the session and draws the photographs beside today's tree at every seed as `sheet`. To correct a brief later, `tune brief NAME --brief FILE` takes a file with only the `targets`, `seen` and `faults` that change; naming a photograph there again shows it twice.
 
@@ -45,7 +45,7 @@ In every reply `targets` heads the columns and `is` holds a tree's values in tha
 tune search NAME --aim --row /traits/form/insertionRad=0.2:0.8 --row /traits/form/apicalControl --fault "..."
 ```
 
-`--aim` tries 200 points at every seed and offers those nearest all targets of the brief, the nearest as number 1. Name the rows that could act on the targets not yet met, two to eight of them, together. A range left out is the span of the shipped presets; one beyond a row's bounds is refused, and `admits` states them.
+`--aim` tries 200 points at every seed and offers those nearest all targets of the brief, the nearest as number 1. Name the rows that could act on the targets not yet met, two to eight of them, together; rows that move forks change the height too, so add `heightScale`. A range left out is the span of the shipped presets; one beyond a row's bounds is refused, and `admits` states them.
 
 A search grows every try at every seed. Give the command a timeout of 10 minutes, and `--tries 60` for a tree over 20 m or 100 years.
 
