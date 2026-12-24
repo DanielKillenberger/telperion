@@ -432,17 +432,13 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let unit = unit_of(in.unit.x, in.unit.y);
     let world = seen_at(in.clip);
     let toward = front_raw != (unit.chirality < 0.0);
-    var geometric = normalize(select(-in.normal, in.normal, toward));
+    let geometric = normalize(select(-in.normal, in.normal, toward));
     let eye = normalize(u.eye.xyz - world);
     let dpdx_w = dpdx(world);
     let dpdy_w = dpdy(world);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
-    // Petals face as their flower lays them: a flat part for some faces so too.
     let flower = u.crown_shade.z > 0.0;
-    if (leaf_is_flat(unit.sheet) && !flower) {
-        geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
-    }
     let front = leaf_front(unit.sheet, toward);
 
     // A leaf is paler underneath, and the eye is shown whichever face it is

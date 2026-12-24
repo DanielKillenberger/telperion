@@ -405,7 +405,7 @@ fn depth_fade(in: Varying) {
 
 fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let toward = front_raw != (in.color_meta.w < 0.0);
-    var geometric = normalize(select(-in.normal, in.normal, toward));
+    let geometric = normalize(select(-in.normal, in.normal, toward));
     let mark = in.edge_meta.z;
     let front = leaf_front(mark, toward);
     let pixel = fwidth(in.coord);
@@ -416,9 +416,6 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let dpdy_m = dpdy(in.mesh_pos.xyz);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
-    if (leaf_is_flat(mark)) {
-        geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
-    }
     let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
     let mat_id = in.mat_id & 0x7FFFFFFFu;
     let has_volumetric = (in.mat_id & 0x80000000u) != 0u;

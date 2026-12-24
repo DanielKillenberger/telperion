@@ -65,10 +65,10 @@ fn endpoint(end: &mut Option<(f32, Vec3, usize)>, s: f32, p: Vec3) {
 /// none of them, whose parts are never nought. Below nought where it has an
 /// underside, and `UNDER` where it shows nothing else.
 ///
-/// Such a blade stands for several parts turned every way, and is shaded round
-/// for it. A flat leaflet shows as much of its underside as of its upper face,
-/// a closed needle none, and a trough its outside from most directions, which
-/// is the one or the other: so many of the blades show one side alone.
+/// Such a blade is shaded as the parts it stands for (`turns`). A flat leaflet
+/// shows as much of its underside as of its upper face, a closed needle none,
+/// and a trough its outside from most directions, which is the one or the
+/// other: so many of the blades show one side alone.
 const BLADE: f32 = 1040.;
 const UNDER: f32 = -1048.;
 
@@ -222,6 +222,15 @@ fn openness(sheets: &[Sheet]) -> f64 {
     facing / f64::max(sided().map(|s| s.primary_area).sum(), 1e-30)
 }
 
+/// The surface a part of the finest level shows on average.
+fn shown(sheets: &[Sheet]) -> f64 {
+    let sided = || sheets.iter().filter(|s| s.sided && s.primary_area > 0.);
+    let surface: f64 = sided()
+        .map(|s| 0.5 * (s.primary_area + s.primary_face.length()))
+        .sum();
+    (surface / sided().count().max(1) as f64).max(1e-30)
+}
+
 /// The connected pieces of an element, each at its first vertex's place, and
 /// that place for every vertex.
 fn pieces(
@@ -281,18 +290,26 @@ fn pieces(
     (sheets, of)
 }
 
+/// How much farther a blade's edges turn each time it stands for e times as
+/// many parts, in radians: parts side by side do not all face as one does.
+/// By measure, against the finest level of needles, scales and leaflets.
+const SPREAD: f64 = 0.24;
+/// The farthest any edge turns.
+const STEEPEST: f64 = 1.4;
+
 /// How far out the unit normals of the blades that coarser levels alone draw
 /// turn toward their edges: as far as the finest level's own faces turn round
-/// their parts. A flat blade would take more of a low sun than the round
-/// needle or the cupped leaflet it stands for. Zero at every other vertex.
+/// their parts, and farther where one blade stands for several parts. A flat
+/// blade would take more of a low sun than the round needle or the cupped
+/// leaflet it stands for. Zero at every other vertex.
 pub fn turns(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> Vec<Vec3> {
     if uv.len() != points.len() * 2 {
         return vec![Vec3::ZERO; points.len()];
     }
     let (sheets, of) = pieces(points, uv, triangles, levels);
-    // A closed part shows half of itself, whose faces keep this much.
-    let kept = openness(&sheets).clamp(std::f64::consts::FRAC_2_PI, 1.);
-    let turn = (1. - kept * kept).sqrt() / kept;
+    // Over all directions a closed part's outline is half the surface it shows.
+    let own = openness(&sheets).max(0.5).acos();
+    let part = shown(&sheets);
 
     let turned = |(i, p): (usize, &Vec3)| {
         let sheet = &sheets[of[i]];
@@ -307,7 +324,9 @@ pub fn turns(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> 
         if uv[2 * i + 1] == 0. || side.length_squared() < 1e-30 {
             return Vec3::ZERO;
         }
-        side.normalized() * turn.copysign(across)
+        let stands_for = (sheet.area / part).max(1.);
+        let angle = (own + SPREAD * stands_for.ln()).min(STEEPEST);
+        side.normalized() * angle.tan().copysign(across)
     };
     points.iter().enumerate().map(turned).collect()
 }
@@ -428,6 +447,34 @@ fn a_coarser_blade_turns_as_far_as_the_finest_faces_do() {
         trough[5]
     );
     assert!((trough[6] - Vec3::new(1., 0., 0.)).length() < 1e-6);
+}
+
+#[test]
+fn a_blade_turns_farther_the_more_parts_it_stands_for() {
+    // Parts of one width side by side, and one blade `wide` times as wide.
+    let leaf = |x: f64, half: f64| {
+        [(0., 0.), (-half, 0.05), (half, 0.05), (0., 0.1)].map(|(a, y)| Vec3::new(x + a, y, 0.))
+    };
+    let turn = |closed: bool, wide: f64| {
+        let points = [leaf(0., 0.01), leaf(0.05, 0.01), leaf(0., 0.01 * wide)].concat();
+        let uv = [0., 0., 0.5, -1., 0.5, 1., 1., 0.].repeat(3);
+        let sheet = |i: u32| [i, i + 2, i + 1, i + 1, i + 2, i + 3];
+        let back = |i: u32| [i, i + 1, i + 2, i + 1, i + 3, i + 2];
+        let mut finest = [sheet(0), sheet(4)].concat();
+        if closed {
+            finest.extend([back(0), back(4)].concat());
+        }
+        turns(&points, &uv, &finest, &sheet(8))[10].x.atan()
+    };
+    // A sheet is flat, and one round shaft turns its edges by sixty degrees.
+    assert!(turn(false, 1.).abs() < 1e-6);
+    assert!((turn(true, 1.) - std::f64::consts::FRAC_PI_3).abs() < 1e-6);
+    for closed in [false, true] {
+        let [two, four] = [2., 4.].map(|wide| turn(closed, wide) - turn(closed, 1.));
+        assert!((two - SPREAD * 2_f64.ln()).abs() < 1e-6, "{two}");
+        assert!((four - 2. * two).abs() < 1e-6, "{four}");
+    }
+    assert!((turn(true, 1e3) - STEEPEST).abs() < 1e-6);
 }
 
 #[test]
