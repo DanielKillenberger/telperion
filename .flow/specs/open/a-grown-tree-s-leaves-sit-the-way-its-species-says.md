@@ -19,7 +19,7 @@ Repro: silver birch, seed 1, with `/canopy/upward` 1 and -1 gives the same file.
 - **R4:** A test walks every `/canopy` row on a grown tree and fails when a row that is not marked dormant for that tree changes nothing, so this cannot return unseen.
 - **R5:** The twelve shipped presets and a sample of twenty library species are drawn before and after, close and whole. Where the species' stored value now looks wrong against its photographs, its rows are fitted again and the reason is written down. The willow's and the ghost gum's leaves hang.
 - **R6:** Leaves stay attached to the twig: petiole bases are where they were, and needle shoots stay on their twig.
-- **R7:** Leaf count, growth time and memory do not change by more than 2 percent at unchanged `cauline`.
+- **R7:** Leaf count does not change by more than 2 percent at unchanged `cauline`. Peak memory grows by at most 5 percent, because the leaves of a broad shoot need places of their own (host, 24 Dec 2026; it was 2 percent). Opening in the browser and the native build take at most 10 percent longer, and so does a frame close up and at 40 m, in the Studio and in three.js.
 - **R8:** `species_measure` counts stems that began as side shoots at the ground. On a tree with many stems from the ground, the thickest stem at breast height is the one reported (crape myrtle: 21 cm, where it reads 9 cm today).
 
 ## Boundaries
@@ -36,6 +36,14 @@ Repro: silver birch, seed 1, with `/canopy/upward` 1 and -1 gives the same file.
 - It changes the look of many species on purpose; the bytes follow AGENTS.md, "Generator evolution".
 - Whatever the placement does for paired, planar and needle shoots decides where the leaf leaves the twig. These rows decide how it then stands.
 
-## Open Questions
+## Decisions
 
-- `divergence`, `leafSplay` and `size`: see R3.
+- **R3, `divergence` (host, 24 Dec 2026):** removed, with its migration. `/traits/form/phyllotaxisRad` already turns every leaf of a grown tree. Saved families lose the row when they are opened, and the engine refuses it by name.
+- **R3, `leafSplay` (host):** kept. It acts on shoots of needles and is marked dormant on broad leaves.
+- **R3, `size` (host):** goes in a pull request of its own after this one, the supernatural row included. That migration must open a stored palm and a leafless tree unchanged. Until then the row is marked dormant without fronds.
+- **Broad leaves (host):** each leaf is placed on its own, at the seat and size its shoot gives it. All shoots used to share one mesh in whatever direction they grew, so a leaf in it could not hang. The trial on birch, willow and beech decided it, on the lines in R7.
+- **Needles (host):** the pose is built into the mesh the needle shoots share, for a level shoot that heads away from the trunk. A shoot of 144 needles placed one by one would cost far too much.
+- **The spruce's rows:** the fixed numbers held its needles 30 to 57 degrees off the twig, and its own rows were never read. They now state that angle: `forwardLean` 0.67, `leanRise` 1, `upward` 0.05.
+- **Detail steps:** a step that hides less than nine tenths of the finest level's sky from any one side is dropped (`foliage/steps.rs`, `thins`). The new needle angles showed that the grower's middle level could thin a shoot from one side.
+- **R4 found four more rows** that no grown tree reads: `shootRadius`, `limbClumping`, `clumpSystemOrder` and `clumpNeighbours`. They are marked dormant on every grown tree. Removing them is a later decision for the host.
+- **Species whose stored values now look wrong (host):** before and after pictures and fitted values are in the evidence. The choice is the owner's.

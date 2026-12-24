@@ -274,6 +274,15 @@ primary leaf station. Its three progressively smaller blades fan from the
 same seat. They reach 75%, 62% and 48% of primary size at full expansion.
 The primary spacing and azimuth follow the existing phyllotaxis parameters.
 
+A leaf stands by one law (`foliage/station.rs`, `axis`): it points straight
+off its twig, plus `forwardLean` along the twig, plus `leanRise` along it on
+the upper side alone, plus `outward` away from the trunk, plus `upward`. A
+broad shoot's leaves each have a place of their own, so each follows the law
+where it stands. The needles of all shoots share one mesh, so they follow it
+on a level shoot that heads away from the trunk (`spray.rs`, `needle_axis`).
+`cauline` is the share of the leafy twigs that bear leaves, drawn per twig
+from its key. Turning a leaf never moves the base of its petiole.
+
 On needle-scale composite shoots, `oppositeLeaves` blends the spiral toward
 pairs spaced about 9 mm apart. Each node turns a quarter turn and carries
 the same small azimuth offset for both leaves. The first pair straddles
