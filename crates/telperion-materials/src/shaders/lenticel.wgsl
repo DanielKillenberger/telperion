@@ -1,6 +1,22 @@
 // Lichen lives in the shared atlas. Hero adds pores and peeling.
 const SMOOTH_RIM = 0.15;
 
+// Whether one of a scattered set - a lichen patch, a lenticel, a peeled
+// strip - is present, as a ramp on its own hash rather than a step, so a walk
+// between two shares fades it in rather than popping it. At a share of
+// nought none is present and at one every one is.
+fn smooth_presence(share: f32, own: f32) -> f32 {
+    return clamp((1.1 * share - own) / 0.1, 0.0, 1.0);
+}
+
+// The ramp's mean over every spot: the share, less half the ramp at each end.
+fn smooth_share(share: f32) -> f32 {
+    let x = 1.1 * share;
+    if (x < 0.1) { return 5.0 * x * x; }
+    let over = max(x - 1.0, 0.0);
+    return x - 0.05 - 5.0 * over * over;
+}
+
 // Lenticels are short dashes across the wood. A dash's site stands anywhere
 // across the arc of its cell - a site held near its cell's middle would thin
 // the dashes wherever the trunk's circle runs along a cell edge - so the nine

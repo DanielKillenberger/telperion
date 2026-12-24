@@ -54,6 +54,7 @@ pub(crate) struct RingChunk {
     pub(super) coords: Vec<u16>,
     pub(super) sky_visibility: Vec<u8>,
     pub(super) ages: Vec<u8>,
+    pub(super) girths: Vec<u16>,
     pub(super) distances: Vec<f32>,
 }
 
@@ -82,6 +83,7 @@ impl Rings {
                     coords: rings.coords,
                     sky_visibility: rings.sky_visibility,
                     ages: rings.ages,
+                    girths: rings.girths,
                     indices: faces.indices,
                 })
                 .collect(),
@@ -321,6 +323,7 @@ pub(super) fn written(
                     coords: reserved(per(vertices))?,
                     sky_visibility: reserved(sky_cap)?,
                     ages: reserved(ages.map_or(0, |_| sky_cap * 2))?,
+                    girths: reserved(ages.map_or(0, |_| sky_cap))?,
                     distances: reserved(rings.get(piece.chunk).copied().unwrap_or(0))?,
                 });
             }
@@ -365,6 +368,7 @@ pub(super) fn written(
                             .extend_from_slice(&from.sky_visibility[at(1)]);
                         if ages.is_some() {
                             to.ages.extend_from_slice(&from.ages[at(2)]);
+                            to.girths.extend_from_slice(&from.girths[at(1)]);
                         }
                     }
                     let holds = run.len() == 1
@@ -392,6 +396,7 @@ pub(super) fn written(
                                     let own = if v == ring { 0 } else { v / sides };
                                     let radius = samples[own.min(samples.len() - 1)].r;
                                     chunk.ages.extend(ages.codes(radius, f64::from(xyz[1])));
+                                    chunk.girths.push(encode::girth(radius, along));
                                 }
                             }
                             Coords::Distances if v < ring && v % sides == 0 => {
