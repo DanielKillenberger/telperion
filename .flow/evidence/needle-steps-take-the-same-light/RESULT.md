@@ -83,4 +83,4 @@ The tree as drawn did not change. The full needles it is compared with became 1 
 
 ## Gate
 
-@GATE@
+Both halves are reported in the pull request, with the commit they ran on.
