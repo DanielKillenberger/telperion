@@ -36,7 +36,10 @@ A crown is as bright from far away as the same crown at full detail, also where 
 - 24 Dec 2026, host: a pull request of its own before #356, not a repair inside it, because it touches the light of every tree and of the bark.
 - First try, proposed by the #356 worker: the leaf shader takes less of this darkening the smaller a leaf is on the screen, by the measure it already has (`subpixel`, from `leaf_filter`). It needs no new number. It leaves the wood seen between small leaves as it is, so R4 and R3 decide whether it is enough.
 - If that does not meet R2 and R3 in one try, the worker stops and sends the numbers.
+- 24 Dec 2026, worker: the first try meets every criterion, and it is what was built.
+- **The cause named under Background is refuted by a run (R1).** With the guessed direction replaced by one that always faces the eye, the errors barely move (12 to 10 % on the farthest step). It is the search itself: it takes the leaves a few texels away for walls, and a far step's few broad blades for more of them than the many small ones they stand for. With a search that finds nothing, they are gone.
+- `element_steps` now also draws the European beech as it ships. Its farthest step was 6.3 % too dark on the branch below, and no limit changed.
 
 ## Open Questions
 
-- Whether the wood between small leaves is darkened wrongly by the same guess.
+- Whether the wood between small leaves is darkened wrongly by the same search. Not measured; the wood is left as it was.

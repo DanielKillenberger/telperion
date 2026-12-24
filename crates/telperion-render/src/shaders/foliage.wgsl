@@ -458,10 +458,8 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let sun = u.sun_direction.xyz;
     // A transmitting sheet receives sunlight on the sunward side, even
     // when the eye sees the other face. Bias into light, never into itself.
-    let ss = screen_occlusion(in.clip.xy, world);
     let sun_dot = dot(geometric, sun);
     let receiver = select(-geometric, geometric, sun_dot >= 0.0) * max(abs(sun_dot), 0.35);
-    let incident = u.sun.rgb * min(sunlight_at(world, receiver, in.clip.xy), ss.y);
     let pixel = fwidth(in.coord);
     // A floret's eye (fn-217 F1): its petals turn toward the eye's colour
     // from their base up the row's share of their length, and the stamens,
@@ -504,6 +502,8 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     }
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
+    let ss = leaf_occlusion(in.clip.xy, world, subpixel);
+    let incident = u.sun.rgb * min(sunlight_at(world, receiver, in.clip.xy), ss.y);
     let nv_geom = saturate(abs(dot(geometric, eye)));
     let atlas_blur = leaf_pleat_blur(subpixel, nv_geom);
     let dpdx_m = dpdx(in.mesh_pos);
