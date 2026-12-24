@@ -446,6 +446,11 @@ describe('the gate reruns only what a change can affect', () => {
       expect(gate().ran, 'another driver').toEqual(DEVICE);
       commitChange('crates/telperion-render/file');
       expect(gate().ran, 'a changed crate').toEqual(['package', 'rust-tune', 'node', ...DEVICE]);
+      write('crates/telperion-render/file', 'std::env::var_os("LARGE"); std::env::var("RAYON_NUM_THREADS")');
+      git('commit', '-qam', 'a setting');
+      expect(half({}, '--device').ran).toEqual(DEVICE);
+      expect(half({ LARGE: '1' }, '--device').ran, 'a setting a test reads').toEqual(DEVICE);
+      expect(half({ RAYON_NUM_THREADS: '4' }, '--device').ran, 'the queue sets the threads').toEqual([]);
     } finally {
       rmSync(repo, { recursive: true, force: true });
       repo = first;

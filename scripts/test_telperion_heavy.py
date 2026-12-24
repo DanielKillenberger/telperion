@@ -531,6 +531,10 @@ class Reports(OwnState):
         old = [{"command": "draw", "peak_gb": None} for _ in runs]  # from before video memory was kept
         self.assertEqual(heavy.advice(old, asks), "")
 
+    def test_a_spoiled_line_of_the_log_stops_no_job(self):
+        self.files.log.write_bytes(b'{"command": "a"}\n\0\0\0\n{"command": "b"}\n')
+        self.assertEqual([line["command"] for line in heavy.log_lines(self.files)[0]], ["a", "b"])
+
     def test_today_sums_each_worktree(self):
         desk = FakeDesk()
         for more in ({}, {"waited": 60}, {"worktree": "/w/two", "waited": 6000},

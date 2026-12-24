@@ -8,7 +8,7 @@ python3 scripts/gate.py --device  # not inside the queue: it queues each part th
 telperion-heavy 3 --share -- python3 draw-a-still.py           # memory and the card, together with other shared jobs
 telperion-heavy 6 --card -- npm run test:landscape             # memory and the card alone, 10 minutes at most
 telperion-heavy 8 --card --minutes 25 -- scripts/ue-visual-qa.sh --skip-cargo
-telperion-heavy 8 --detach -- cargo test  # goes on when the shell or the session ends; prints its unit
+telperion-heavy 8 --detach -- cargo test -p telperion-core  # goes on when the shell or the session ends; prints its unit
 telperion-heavy wait <unit>       # waits for it and gives its exit code
 telperion-heavy cancel <number>   # ends that one job, waiting or running; `status` shows the number
 telperion-heavy status            # who holds what, who waits, how long and for what

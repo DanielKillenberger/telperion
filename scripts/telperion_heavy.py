@@ -414,6 +414,9 @@ class Run:
             if self.child:
                 self.child.terminate()
                 end_scope(self.job["unit"])
+        except SystemExit as refused:
+            code = refused.code
+            raise
         finally:
             self.close(code)
         return code
@@ -653,7 +656,13 @@ def log_lines(files, start=0):
     except OSError:
         return [], start
     text = text[:text.rfind(b"\n") + 1]
-    return [json.loads(line) for line in text.splitlines()], start + len(text)
+    lines = []
+    for line in text.splitlines():
+        try:
+            lines.append(json.loads(line))
+        except ValueError:
+            pass  # a crash of the desk spoiled it, and no job may fail for that
+    return lines, start + len(text)
 
 
 def status(desk, files):

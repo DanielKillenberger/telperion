@@ -258,7 +258,7 @@ RECEIPTS = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("
 FAILED_RUN = os.path.join(ROOT, "target", "gate", "failed-run")
 JUNIT = os.path.join(ROOT, "target", "nextest", "gate", "junit.xml")
 USER_CONFIG = os.path.join(ROOT, ".config", "nextest-user.toml")
-LOCAL_INPUTS = (BUDGETS, "scripts/gate_test.py")
+LOCAL_INPUTS = (BUDGETS, "scripts/gate_test.py", "scripts/gate.py")
 # nextest's exit code for a run with failing tests. Any other code from a rerun
 # of the failed set (a pruned recording, no such test) falls through to the
 # suites; from the suites themselves it means no report to trust, so no receipt.
@@ -372,18 +372,14 @@ def receipt(suite: str, key: str) -> list[str]:
     return [] if suite in DEVICE and len(lines) < 3 else lines
 
 
-def has_receipt(suite: str, key: str) -> bool:
-    return bool(receipt(suite, key))
-
-
 def remove_receipt(suite: str, key: str) -> None:
     with contextlib.suppress(FileNotFoundError):
         os.remove(receipt_path(suite, key))
 
 
-def device_seconds(keys: dict[str, str], line: int) -> float:
+def device_seconds(kept: dict[str, list[str]], line: int) -> float:
     """What the device parts with a receipt took together, over however many runs."""
-    return sum(float(lines[line]) for part in DEVICE if (lines := receipt(part, keys[part])))
+    return sum(float(lines[line]) for part in DEVICE if (lines := kept[part]))
 
 
 @cache
@@ -535,17 +531,22 @@ def run_device(parts: list[str], keys: dict[str, str], budgets: str) -> list[str
     return failed
 
 
-# The settings that change what cargo builds or how a test runs and draws. Not
-# the thread counts the queue sets, nor a cache's place: they change its speed.
+# The settings that change what cargo builds or how a test runs and draws, beside
+# those the crates read by name. Not a cache's place, nor the thread counts, which
+# the queue sets for one half and not for the other: they change its speed.
 SETTINGS = re.compile(r"RUSTC|RUSTFLAGS|RUSTUP_TOOLCHAIN|CARGO_(BUILD_(?!JOBS)|ENCODED|PROFILE|TARGET|UNSTABLE)"
-                      r"|CC$|CXX$|CFLAGS|CXXFLAGS|WGPU_|VK_|GLIBC_TUNABLES|MALLOC_")
+                      r"|CC$|CFLAGS|CXXFLAGS|WGPU_|VK_|GLIBC_TUNABLES|MALLOC_")
+THREADS = {"RAYON_NUM_THREADS", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS"}
 
 
 @cache
 def surroundings() -> str:
-    """What two checkouts of one commit can differ in: the settings above, cargo's
-    own configuration files, which it reads from every folder above, and nextest."""
-    found = [NEXTEST] + sorted(f"{k}={v}" for k, v in os.environ.items() if v and SETTINGS.match(k))
+    """What two checkouts of one commit can differ in: the settings, and cargo's
+    own configuration files, which it reads from every folder above."""
+    source = subprocess.run(["git", "grep", "-h", "env::var", "HEAD", "--", "crates"],
+                            cwd=ROOT, capture_output=True, text=True).stdout
+    named = set(re.findall(r'env::var(?:_os)?\("(\w+)"', source)) - THREADS
+    found = sorted(f"{k}={v}" for k, v in os.environ.items() if v and (k in named or SETTINGS.match(k)))
     home = os.environ.get("CARGO_HOME") or os.path.expanduser("~/.cargo")
     above = [os.path.join(folder, ".cargo") for folder in (ROOT, *map(str, Path(ROOT).parents))]
     for folder in dict.fromkeys([*above, home]):  # home is often one of the folders above
@@ -563,12 +564,31 @@ def card_and_driver() -> str:
         return ""
 
 
-def local_key(key: str, *more: object) -> str:
-    """A Rust suite's key for this machine: CI's key, the budgets and runner CI
-    does not read, the surroundings, and `more`: which tests the suite names, and
-    for a device part the card and its driver."""
+def local_key(key: str, card: str = "") -> str:
+    """A Rust suite's key for this machine: CI's key; the budgets, the runner and
+    this script, which CI does not read; the surroundings; and for a device part
+    the card and its driver."""
     objects = git("rev-parse", *[f"HEAD:{path}" for path in LOCAL_INPUTS])
-    return f"{key}-{hashlib.sha256(repr((objects, surroundings(), more)).encode()).hexdigest()[:12]}"
+    return f"{key}-{hashlib.sha256(repr((objects, surroundings(), card)).encode()).hexdigest()[:12]}"
+
+
+def own_unit() -> str:
+    try:
+        with open("/proc/self/cgroup") as f:
+            return os.path.basename(f.read().strip())
+    except OSError:  # a Mac has no units
+        return "none"
+
+
+def stand_aside() -> None:
+    """As a job of the queue the device half only waits for its parts, jobs of
+    their own. scripts/gpu-row.mjs, which times frames once no other job runs,
+    knows by this mark not to wait for it."""
+    unit = own_unit()
+    if unit.startswith("telperion-heavy-"):
+        mark = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), f"{unit}.row-waiting")
+        mark.touch()
+        atexit.register(mark.unlink, missing_ok=True)
 
 
 def only_run(half: str):
@@ -582,13 +602,8 @@ def only_run(half: str):
     except BlockingIOError:
         held.seek(0)
         return None, held.read().strip()
-    try:
-        with open("/proc/self/cgroup") as f:
-            unit = os.path.basename(f.read().strip())
-    except OSError:  # a Mac has no units
-        unit = "none"
     held.truncate(0)
-    print(f"pid {os.getpid()}, unit {unit}, started {time.strftime('%F %T')}", file=held, flush=True)
+    print(f"pid {os.getpid()}, unit {own_unit()}, started {time.strftime('%F %T')}", file=held, flush=True)
     return held, ""
 
 
@@ -615,15 +630,20 @@ def main() -> int:
     if not held:
         print(f"gate: this checkout's {half} half already runs: {other}", file=sys.stderr)
         return 1
+    if args.device:
+        stand_aside()
     found = dirty()
     if found:
         print("gate: the keys read the commit; commit or remove first:\n  " + "\n  ".join(found), file=sys.stderr)
         return 1
     started_on()
-    keys = {suite: local_key(node("scripts/ci-key.mjs", suite), RUST[suite]) for suite in RUST}
+    keys = {suite: local_key(node("scripts/ci-key.mjs", suite)) for suite in RUST}
     keys["node"] = keys["package"] = node("scripts/ci-key.mjs", "node")
-    drawn, card = {suite: node("scripts/ci-key.mjs", suite) for suite, _ in DEVICE.values()}, card_and_driver()
-    keys |= {part: local_key(drawn[suite], tests, card) for part, (suite, tests) in DEVICE.items()}
+    card = card_and_driver()
+    drawn = {suite: local_key(node("scripts/ci-key.mjs", suite), card) for suite, _ in DEVICE.values()}
+    keys |= {part: drawn[suite] for part, (suite, _) in DEVICE.items()}
+    # Read once: another checkout may write or remove a receipt at any time.
+    kept = {suite: receipt(suite, key) for suite, key in keys.items()}
     running = []
     for suite, key in keys.items():
         if args.device != (suite in DEVICE):
@@ -631,8 +651,9 @@ def main() -> int:
         if args.full:
             # A run that fails must not leave an earlier green receipt behind it.
             remove_receipt(suite, key)
-        if has_receipt(suite, key):
-            print(f"gate: {suite} skipped, green receipt {key} from {receipt(suite, key)[0]}")
+            kept[suite] = []
+        if kept[suite]:
+            print(f"gate: {suite} skipped, green receipt {key} from {kept[suite][0]}")
         else:
             print(f"gate: {suite} runs, key {key}")
             running.append(suite)
@@ -686,13 +707,15 @@ def main() -> int:
             write_receipt("node", keys["node"])
     if parts:
         failed = run_device(parts, keys, timeouts(listed))
-    drawn_for = device_seconds(keys, 2)
+    # What had no receipt at the start may have one now, from this run or another.
+    kept = {suite: kept[suite] or receipt(suite, key) for suite, key in keys.items()}
+    drawn_for = device_seconds(kept, 2)
     if args.device:
-        print(f"gate: the device parts {device_seconds(keys, 1):.0f} s, {drawn_for:.0f} processor seconds "
+        print(f"gate: the device parts {device_seconds(kept, 1):.0f} s, {drawn_for:.0f} processor seconds "
               f"against {DEVICE_TOTAL}")
     if drawn_for > DEVICE_TOTAL:
         failed.append("the device parts' budget; --device --full measures it again")
-    without = [suite for suite, key in keys.items() if suite not in failed and not has_receipt(suite, key)]
+    without = [suite for suite in keys if suite not in failed and not kept[suite]]
     if without:
         print("gate: did not run: " + ", ".join(without), file=sys.stderr)
     if failed:
