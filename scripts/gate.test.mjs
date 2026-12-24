@@ -468,6 +468,23 @@ describe('the gate reruns only what a change can affect', () => {
     expect(half({}, '--device').ran).toEqual(DEVICE);
   });
 
+  it('holds the test run to its processor seconds, not to the clock', () => {
+    const limit = readFileSync(join(repo, 'scripts/gate.py'), 'utf8').replace(/^TOTAL = \d+$/m, 'TOTAL = 2');
+    write('scripts/gate.py', limit);
+    git('commit', '-qam', 'a small budget');
+    const fake = join(repo, 'fake', 'cargo-nextest');
+    const during = command => writeFileSync(fake, FAKE.replace('"$2" = run ]; then\n', `$&  ${command}\n`));
+    during('sleep 4');
+    const slow = half();
+    expect(slow.status, slow.stderr).toBe(2);
+    during("python3 -c 'import time\nwhile time.process_time() < 3: pass'");
+    const heavy = half({}, '--full');
+    writeFileSync(fake, FAKE);
+    expect(heavy.status).toBe(1);
+    expect(heavy.stderr).toMatch(/processor seconds over its budget of 2/);
+    expect(half().ran, 'no Rust receipt').toEqual(['rust-tune', 'rust-wasm', 'rust-core']);
+  });
+
   it('ends its log with its exit code, also when an error stops it early', () => {
     for (const [flag, env] of [['--base=nowhere', {}], ['--base=HEAD', { CARGO_NEXTEST: '/nowhere' }]]) {
       const log = join(repo, 'target', 'all.log');
