@@ -69,9 +69,9 @@ All 990 pictures at native 1080p, none written to disk, card otherwise idle, mac
 
 | State | Median | 95 % under | 99 % under | Longest | Within 33.3 ms |
 |---|---|---|---|---|---|
-| As the film is set today | 40.9 ms | 43.0 ms | 47.1 ms | 128 ms | 11.5 % |
-| Instance occlusion culling on, run 1 | 32.7 ms | 36.8 ms | 38.7 ms | 68 ms | 59.4 % |
-| the same, run 2 | 32.5 ms | 36.3 ms | 38.0 ms | 78 ms | 60.6 % |
+| As the film is set today | 40.9 ms | 43.0 ms | 47.1 ms | 128 ms | 11.4 % |
+| Instance occlusion culling on, run 1 | 32.7 ms | 36.8 ms | 38.7 ms | 68 ms | 58.9 % |
+| the same, run 2 | 32.5 ms | 36.3 ms | 38.0 ms | 78 ms | 60.1 % |
 | the same and Lumen's probes 24 pixels apart | 30.7 ms | 34.2 ms | 36.3 ms | 66 ms | 92.0 % |
 
 The first row was measured before the last two changes (year swaps and opening leaves); they concern single

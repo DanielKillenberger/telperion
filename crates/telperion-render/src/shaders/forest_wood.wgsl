@@ -119,7 +119,7 @@ fn chart_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32, mat: ForestMa
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     let taken = bark_mesh_share(chart.z, ridge, furrow * tree.bark_relief_b.z)
         * bark_relief_metres(chart.z, ridge, furrow, mat.bark_extra.w);
-    let flow = bark_relief(chart.z, ridge) * smoothstep(0.012, 0.032, ridge);
+    let flow = bark_relief(chart.z, ridge) * bark_flow(ridge);
     return bark_mesh_lift(chart, ridge, taken, flow, i32(mat.atlas_layers.x), spacing, skirt);
 }
 
@@ -435,7 +435,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let ny = dpdy(n);
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     let ridge_flow = bark_relief(radius, mat.bark_profile.x)
-        * smoothstep(0.012, 0.032, mat.bark_profile.x)
+        * bark_flow(mat.bark_profile.x)
         * smoothstep(0.02, 0.14, furrow);
     let frame = bark_frame_collar(in.world, in.surface, radius, mat.bark_profile.x, ridge_flow);
     let w = in.radius_depth_height.w;
@@ -443,7 +443,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     var flow = 0.0;
     if (w > 0.001) {
         let pa = bark_age_eval(pr, above, mat.bark_mature.w, mat.bark_detail.x, mat.bark_height.x, mat.bark_height.y);
-        flow = bark_relief(pr, mat.bark_profile.x)*smoothstep(0.012, 0.032, mat.bark_profile.x)
+        flow = bark_relief(pr, mat.bark_profile.x)*bark_flow(mat.bark_profile.x)
             * smoothstep(0.02, 0.14, mix(mat.bark_detail.w, mat.bark_profile.z, pa));
     }
     let parent = parent_frame(in.world, in.parent, w, mat.bark_profile.x, flow);
@@ -497,7 +497,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let lit = max(dot(n, u.sun_direction.xyz), 0.0) * map_shadow;
     let amb = wood_ambient_ibl(n_lit, crown_occ, mat.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n_lit))
         + bark_bounce(finish.pigment, n_lit, n, bark.visibility, lit, carried);
-    let occlusion = min(1.0, recess * (2.1 - 1.45 * cosine));
+    let occlusion = bark_recess_loss(recess, cosine);
     let sun = u.sun.rgb * cosine * sun_seen * (1.0 - mat.bark_tint.w * occlusion);
     let reflected = ibl_specular(reflect(-to_eye, n_lit), finish.rough);
     let ibl_w = bark_ibl_ggx_weights(dot(n_lit, to_eye), finish.rough, finish.specular);

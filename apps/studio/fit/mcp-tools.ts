@@ -6,12 +6,13 @@
 import type { SceneRow, Submitted, View } from "@telperion/render";
 import type { Orbit } from "@telperion/render/orbit";
 import { normalizeAge, SEED_MAX, type GrowerParams } from "@telperion/render/params";
-import type { LiveTool } from "../../../workers/mcp/src/protocol";
+import type { Image, LiveTool } from "../../../workers/mcp/src/protocol";
 import { listPresets } from "../../../workers/mcp/src/catalogue";
 import { origin, remember, unchanged } from "../add-tree";
 import { payload, type Fields } from "../publish";
 import { sourceTree } from "../trees";
 import { aim, pose } from "./camera";
+import type { Bench } from "./check";
 import { addResearch, checkCitations, fields, missing, removeResearch, setMetadata, type Draft } from "./draft";
 import { searchParameters } from "./parameter-search";
 import { applyPatch, changes, execute, FILTER_MAX, getParameters, groupCounts, type Patch, type Step, type Tools } from "./tools";
@@ -54,14 +55,16 @@ export interface Host {
   visible(): boolean;
   /** Whether the Two Trees hold the canvas, where the tree being fitted is neither drawn nor changed. */
   occupied(): boolean;
+  /** The tree check, where the host offers it. */
+  check?: Bench;
 }
 
 /** The tools that add a timeline step. */
 export const STEPS: readonly LiveTool[] = ["select_preset", "set_tree_basics", "apply_patch", "revert_to_step"];
 /** The tools that only read. */
-export const READS: readonly LiveTool[] = ["get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline", "capture_view", "get_publish_payload"];
+export const READS: readonly LiveTool[] = ["get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline", "capture_view", "get_publish_payload", "try_parameters", "check_tree"];
 /** The tools that need the page drawing. */
-const DRAWS: readonly LiveTool[] = [...STEPS, "set_view", "capture_view"];
+const DRAWS: readonly LiveTool[] = [...STEPS, "set_view", "capture_view", "check_tree"];
 
 const VIEWS: View[] = ["whole", "bare", "leaf"];
 const PAGE = 60;
@@ -295,9 +298,10 @@ async function publish(host: Host, args: Record<string, unknown>) {
   const { steps, head, stats } = host.live();
   if (params !== steps[head].params || !stats) throw Error("pending · Wait for the tree to finish growing");
   try {
-    const published = await host.send(filled);
+    const sent = host.tools.params(), published = await host.send(filled);
     remember(filled);
     host.setDraft({ ...host.draft(), published });
+    host.check?.checks.published(sent, published.url);
     return { status: "published", ...published };
   } catch (error) {
     const message = (error as Error).message;
@@ -306,13 +310,21 @@ async function publish(host: Host, args: Record<string, unknown>) {
   }
 }
 
-/** One tool call: its result, and whether a screenshot goes with it. */
-export async function run(host: Host, tool: LiveTool, args: Record<string, unknown>): Promise<{ result: object; image?: boolean }> {
+function bench({ check }: Host): Bench {
+  if (!check) throw Error("unavailable · This page has no tree check");
+  return check;
+}
+
+/** One tool call: its result, and whether a screenshot goes with it, or the picture it made itself. */
+export async function run(host: Host, tool: LiveTool, args: Record<string, unknown>): Promise<{ result: object; image?: boolean; picture?: Image }> {
   if (host.prepare) args = host.prepare(tool, args);
   const { tools } = host;
   if (host.live().paired) throw Error("paired · Studio is paired with the local CLI bridge; ask the user to disconnect it");
   if (host.occupied()) throw Error("two-trees");
   if (DRAWS.includes(tool) && !host.visible()) throw Error("studio-hidden");
+  // While the tree check draws, the page shows another tree.
+  const busy = host.check?.checks.drawing();
+  if (busy && tool !== busy) throw Error("pending · The tree check is drawing its pictures");
   const step = () => ({ step: tools.head(), metrics: metrics(host) });
   switch (tool) {
     case "get_studio_state": return { result: state(host) };
@@ -381,6 +393,9 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
       return { result: { ...readiness(host), payload: preview, note: "The portrait and buildMs are made when the tree is published." } };
     }
     case "publish_to_library": return { result: await publish(host, args) };
+    case "try_parameters": return bench(host).checks.tryParameters(host, bench(host), args);
+    case "check_tree": return { result: await bench(host).checks.checkTree(host, bench(host), args) };
+    case "file_engine_gap": return { result: await bench(host).checks.fileGap(host, bench(host), args) };
     default: throw Error("unknown-tool");
   }
 }

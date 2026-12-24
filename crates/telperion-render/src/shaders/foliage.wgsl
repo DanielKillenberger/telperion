@@ -443,7 +443,7 @@ fn crown_sky(world: vec3<f32>, depth: f32) -> f32 {
         return 1.0;
     }
     if (u.crown_shade.w > 0.5) {
-        return volumetric_sky_occlusion(1.0 - depth, u.crown_shade.x, 1.65, 0.12);
+        return crown_sky_occlusion(1.0 - depth, u.crown_shade.x);
     }
     let chord = crown_chord(world, vec3<f32>(0.0, 1.0, 0.0), u.crown_centre.xyz, u.crown_radii.xyz);
     return through_crown(chord, u.crown_shade.x);
@@ -520,9 +520,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
     let nv_geom = saturate(abs(dot(geometric, eye)));
-    // Horizon-mask high-frequency atlas vein pleats at grazing view angles so
-    // pleated facets do not flip across the grazing sky Fresnel rim.
-    let atlas_blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv_geom);
+    let atlas_blur = leaf_pleat_blur(subpixel, nv_geom);
     let dpdx_m = dpdx(in.mesh_pos);
     let dpdy_m = dpdy(in.mesh_pos);
     let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
@@ -555,12 +553,12 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         select(-1.0, 1.0, toward),
         atlas_blur,
     );
-    let margin = mix(leaf_margin(cut_field, u.margin.w), select(u.leaf_colour_detail.w, 0.0, flower), smoothstep(0.5, 2.0, width));
+    let margin = leaf_margin_seen(leaf_margin(cut_field, u.margin.w), select(u.leaf_colour_detail.w, 0.0, flower), width);
     let fields = leaf_detail_fields(surface);
-    let modulation = 1.0 + 0.36 * shape.z + 0.60 * fields.x + u.leaf_colour_detail.y * fields.y * 1.48;
+    let modulation = leaf_modulation(shape.z, fields, u.leaf_colour_detail.y);
     let seed_col = unit.seed_col;
     let seed_flush = leaf_flush_seed(seed_col, unit.seed_edge);
-    let age = (seed_col.x - 0.5) * (u.leaf_variation.w - u.leaf_variation.z);
+    let age = leaf_age(seed_col.x, u.leaf_variation.zw);
     let chroma_active = select(u.lichen_detail.w, 0.0, flower || unit.stalk > 0.5 || u.crown_centre.w < 0.5);
     var pigment = select(leaf_pigment(front, face, shape.z, age, modulation - 1.0), face, flower);
     pigment = leaf_flush(pigment, in.coord, seed_flush, 1.0 - unit.crown_depth, chroma_active * (1.0 - unit.withered));
@@ -603,7 +601,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         chroma_active,
         unit.withered,
     );
-    let colour = clamp(varied * modulation + margin * u.margin.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let colour = leaf_colour(varied, modulation, margin * u.margin.rgb);
     var lit = n;
     if (u.canopy.x > 0.0 && u.crown_centre.w > 0.5) {
         lit = canopy_normal(
@@ -622,7 +620,11 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let direct = incident * wrapped(dot(lit,sun), u.canopy.y);
     let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb) * shade.ambient;
     let sun_ground = u.sun.rgb * max(sun.y, 0.0);
-    let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y);
+    // A petal returns its own colour, not a leaf's green. A flower's stalk,
+    // and its fruit, which starts at 2 on the coordinate, are not petals.
+    let petal_tissue = flower && unit.stalk < 0.5 && in.coord.x < 1.5;
+    let bounce_tint = leaf_bounce(u.leaf_front.rgb, u.canopy.y,
+        select(LEAF_TISSUE, u.leaf_front.rgb, petal_tissue));
     let light = leaf_light(sky_mean, u.ground_colour.rgb, bounce_tint, shade.interior, exposed, sun_ground);
     let shaded = leaf_open_light(shade, light, ibl_diffuse(lit), u.sky_horizon.rgb, lit.y, u.canopy.y, shape.w) * ss.x
         + leaf_neighbours(shade, sky_mean, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x)
@@ -647,7 +649,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     }
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
-    let diffuse = leaf_fill(sky_mean, sun_ground, u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
+    let diffuse = leaf_fill(sky_mean, own, sun_ground, u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
     // A flower's stalk and its cup: their colour under the light the face
