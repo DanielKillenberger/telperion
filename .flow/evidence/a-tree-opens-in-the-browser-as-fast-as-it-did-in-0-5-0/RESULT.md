@@ -49,6 +49,8 @@ Now each is compiled when it is needed. A test counts them over the twelve prese
 
 First picture, ms, Metal's cache emptied before each load, two loads each: spruce 3310 and 3323 (master 18,018 and 18,734; 0.5.0 4456 and 4648), cherry 3356 and 3417 (master 20,260 and 20,434; #227 4868 and 4693). Screenshots during the compile show nothing broken and the note "Preparing the picture…", where master claimed a count of leaves over an empty scene.
 
+Growing in waits for each step's picture, so no year or uncut tree passes unseen while a program compiles. A grow-in of 120 steps takes 12.0 to 12.3 s for the cherry and 12.0 for the spruce; master took 19.4 and 12.4, and without the wait it was 11.4.
+
 ## The landscape test (R5)
 
 Growth p95 on this Mac, two runs each: #227 50 to 83 ms, before #299 100, before #340 150, master 133 to 217. The page's own thread is idle; the graphics card is the limit, and one program costs it: the forest's leaves, 99 of the vegetation pass's 103 ms.

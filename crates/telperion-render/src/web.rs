@@ -583,6 +583,21 @@ impl WebRenderer {
         if let Some(lost) = live.renderer.gpu().lost() {
             return Err(js_error(lost));
         }
+        // Every tree takes the frame's time before its programs are asked
+        // for: dew falls, or not, by the instant. Light the page holds moves
+        // when the page says so (`setTime`), which asks for its own frame;
+        // only a clock that runs asks for one here.
+        let light_active = live.clock.runs() && live.trees().any(|tree| tree.light_moves());
+        if light_active {
+            live.redraw.ask();
+        }
+        if let Some(seconds) = live.clock.seconds(light_active.then(page_ms)) {
+            for tree in live.trees() {
+                tree.set_time(seconds);
+            }
+        }
+        // A refused program leaves it so: no picture is there.
+        live.preparing = true;
         live.preparing = !live.programs_ready()?;
         if live.preparing {
             return Ok(true);
@@ -600,12 +615,6 @@ impl WebRenderer {
             && (tree.scene().wind_strength > 0.0
                 || tree.wind_touched()
                 || tree.shadow.grid.running(tree.scene(), tree.scene.wind_time));
-        // Light the page holds moves when the page says so (`setTime`), which
-        // asks for its own frame; only a clock that runs asks for one here.
-        let light_active = live.clock.runs() && live.trees().any(|tree| tree.light_moves());
-        if light_active {
-            live.redraw.ask();
-        }
         if wind_active {
             live.redraw.ask();
         } else if let Some(seconds) = live.wind_clock.stop() {
@@ -617,27 +626,13 @@ impl WebRenderer {
         if !live.redraw.due(in_flight, failed) {
             return Ok(wind_active || live.redraw.pending() || failed || in_flight);
         }
-        // Advance wind strictly when a frame is actually being drawn, using
-        // the monotonic high-resolution performance clock to prevent jitter.
-        let now = (wind_active || light_active).then(|| {
-            web_sys::window()
-                .and_then(|w| w.performance())
-                .map(|p| p.now())
-                .unwrap_or_else(js_sys::Date::now)
-        });
-        // Every tree takes the frame's time before any of them is drawn, and
-        // wind's clock is its own: it never moves an instant the page holds.
-        if let Some(seconds) = live.clock.seconds(now) {
-            for tree in live.trees() {
-                tree.set_time(seconds);
-            }
-        }
         // Trees in motion are drawn where their last step left them and take
         // the next one once the device has the picture: a step before it holds
         // the device up, and a tree that nearly fills a frame then misses every
         // second one. A tree at rest or just set steps first, so its first
         // picture is its own.
-        let wind = now.filter(|_| wind_active);
+        // Wind's clock is its own, and advances only when a frame is drawn.
+        let wind = wind_active.then(page_ms);
         let running = live.trees().all(|tree| tree.wind_running());
         if let (false, Some(now)) = (running, wind) {
             live.step_wind(now);
@@ -791,6 +786,13 @@ fn unpack_contacts(packed: &[f32]) -> Result<Vec<crate::Contact>> {
         }
         other => other.into(),
     })
+}
+
+/// The page's own monotonic clock, in milliseconds.
+fn page_ms() -> f64 {
+    web_sys::window()
+        .and_then(|w| w.performance())
+        .map_or_else(js_sys::Date::now, |p| p.now())
 }
 
 fn js_error(error: RenderError) -> JsError {

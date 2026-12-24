@@ -581,7 +581,7 @@ impl Foliage {
             .iter()
             .any(|state| state[1] != 0)
         {
-            fruit::Fruit::new(gpu, &element, self.program().fruit_shadow.as_ref().unwrap())
+            fruit::Fruit::new(gpu, &element)
         } else {
             None
         };

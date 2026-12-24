@@ -322,6 +322,43 @@ it("says when a new picture waits for its programs, and when it is there", async
   stage.dispose();
 });
 
+it("tells who waits for a picture when it is drawn, given up, failed or put away", async () => {
+  const { canvas } = listeningCanvas();
+  const said: boolean[] = [];
+  const stage = await createStage(canvas, { onError: () => undefined, onPreparing: (yes) => said.push(yes) });
+  const heard: string[] = [];
+  const watch = (name: string, current = () => true) =>
+    stage.shown(current).then(() => heard.push(name), (error) => heard.push(`${name}: ${error.message}`));
+  const frame = async () => { flushRaf(); await new Promise((resolve) => setTimeout(resolve, 0)); };
+  await frame();
+  let wanted = true;
+  state.preparing = state.inFlight = true;
+  stage.setTree(OREGON_WHITE_OAK);
+  void watch("drawn");
+  void watch("given up", () => wanted);
+  await frame();
+  expect(heard).toEqual([]);
+  wanted = false;
+  await frame();
+  expect(heard).toEqual(["given up"]);
+  state.preparing = state.inFlight = false;
+  await frame();
+  expect(heard).toEqual(["given up", "drawn"]);
+
+  state.preparing = state.inFlight = true;
+  stage.setTree(OREGON_WHITE_OAK);
+  await frame();
+  void watch("failed");
+  state.throwOnFrame = true;
+  await frame();
+  expect(heard.at(-1)).toBe("failed: surface lost");
+  expect(said).toEqual([true, false, true, false]);
+  void watch("put away");
+  stage.dispose();
+  await frame();
+  expect(heard.at(-1)).toBe("put away: the stage was put away");
+});
+
 it("plays, holds and seeks a pair's light inside the one frame callback and builds nothing", async () => {
   const { canvas } = listeningCanvas();
   const heard: number[] = [];

@@ -4,7 +4,7 @@ import type { Stage as RenderStage } from "@telperion/render/rust-stage";
 import { PARAMETERS } from "telperion/internal/parameters";
 import { wire } from "telperion/internal/wire";
 import { isOpen, type CutEvent, type CutOutcome, type Environment } from "@telperion/render/environment";
-import { drawWithWorker, type WorkerRunner } from "./grow-worker-run";
+import { drawWithWorker, type WorkerRunner, type WorkerSubmitStage } from "./grow-worker-run";
 
 /* ------------------------------------------------------------------ *
  * THE TREE GROWS IN (fn-270 R6; host rulings, 2026-10-14)
@@ -288,10 +288,7 @@ export interface Hooks {
 }
 
 /** The stage, as a run asks it. */
-export interface Stage extends Grower, Pick<RenderStage, "waiting" | "frame" | "orbit"> {
-  expect(family: Family): void;
-  submitStudio(family: Family, packet: Uint8Array): Submitted;
-}
+export interface Stage extends Grower, Pick<RenderStage, "waiting" | "frame" | "orbit">, WorkerSubmitStage {}
 
 /** The stage's run of one request (`latestBuild`'s): `encode` makes the
  *  params the family the renderer takes. A run a newer request abandoned rejects,

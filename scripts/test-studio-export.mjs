@@ -544,14 +544,18 @@ export async function createStage(canvas, options) {
     ctx.fillText(label, canvas.width * 0.5, canvas.height * 0.46);
   };
   let scene = { windStrength: 0, sunAzimuth: 0.7, sunElevation: 0.6 };
+  const show = (family) => {
+    drawBackdrop('Tree preview · age ' + family.age + 'y (mock stage)');
+    return { foliageInstances: 28400, floretInstances: 0, bounds: { min: [-3, 0, -3], max: [3, 12, 3] } };
+  };
   window.__mockStageColliders = [];
   drawBackdrop('Studio preview (headless mock stage — no WebGPU adapter)');
   return {
     enablePush() {},
-    setTree(family) {
-      drawBackdrop('Tree preview · age ' + family.age + 'y (mock stage)');
-      return { foliageInstances: 28400, floretInstances: 0, bounds: { min: [-3, 0, -3], max: [3, 12, 3] } };
-    },
+    setTree: show,
+    expect() {},
+    submitStudio: show,
+    shown() { return Promise.resolve(); },
     setPair() {
       const s = { foliageInstances: 28400, floretInstances: 0, bounds: { min: [-3, 0, -3], max: [3, 12, 3] } };
       return { first: s, second: s };

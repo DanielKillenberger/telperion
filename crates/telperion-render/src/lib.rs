@@ -944,6 +944,7 @@ impl Renderer {
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn expected(&self, family: &telperion_core::Family) -> later::Needs<'_> {
         let mut needs = later::Needs::new();
+        needs.extend(self.atlas.programs());
         self.wood.expected(&family.drawn_material(), &mut needs);
         self.foliage.expected(&self.gpu, false, &mut needs);
         if let Some(developing) = family.applied().bloom.flowers() {
@@ -1006,6 +1007,7 @@ impl Renderer {
             return FrameStats::default();
         }
         let scopes = self.gpu.scopes();
+        self.atlas.bake(&self.gpu);
         let direct_clay = self.view == View::Clay && matches!(layer, Layer::Solo);
         // The clay room draws straight into the caller's target (no float
         // roundtrip or alpha-to-coverage format shift); every lit frame leaves

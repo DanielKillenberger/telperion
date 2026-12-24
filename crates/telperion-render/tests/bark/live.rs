@@ -45,6 +45,7 @@ fn sample(x: f32, y: f32, radius: f32) -> f32 {{
     let gpu = &super::super::test_gpu()?;
     let mut atlas = MaterialAtlas::new(gpu);
     atlas.hero(gpu, &material, Anatomy::default());
+    atlas.bake(gpu);
     let shader = shaders::module(gpu, "live bark", src);
     let pipeline = gpu
         .device

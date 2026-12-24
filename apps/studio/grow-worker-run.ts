@@ -36,6 +36,7 @@ const NOTE_MS = 32;
 export interface WorkerSubmitStage {
   expect(family: Family): void;
   submitStudio(family: Family, packet: Uint8Array): Submitted;
+  shown(current: () => boolean): Promise<void>;
 }
 
 /** Where a grown tree goes up, once it is there. */
@@ -268,6 +269,8 @@ async function drawSceneWithWorker(
         last = stage.submitStudio(family, new Uint8Array(uncut.buffer));
         handle.setCommitted(uncut.committed);
         pace.drawn(at, last, true);
+        await stage.shown(pace.current);
+        if (!pace.current()) return null;
         await pace.wait(WOUND_MS);
         if (!pace.current()) return null;
       }
@@ -307,12 +310,13 @@ async function drawSceneWithWorker(
       if (packet.pickBuffer !== undefined) {
         handle.setPicker(makePicker(new Uint8Array(packet.pickBuffer)));
       }
-      const shownAt = performance.now();
       pace.drawn(at, last);
 
       if (nextAt !== undefined) {
-        const remaining = stepMs - (performance.now() - shownAt);
-        if (remaining > 0) await pace.wait(remaining);
+        // A step's time on screen starts with its picture, which the first of
+        // a visit's trees waits for while the browser compiles its programs.
+        await stage.shown(pace.current);
+        if (pace.current()) await pace.wait(stepMs);
         if (!pace.current()) {
           swallow(inFlight);
           inFlight = null;

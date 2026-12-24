@@ -289,11 +289,11 @@ export interface Renderer {
   dispose(): void;
 }
 
-/** Loads the module once per page and puts a renderer on this canvas, its
- *  wood's programs compiled, so it can draw a tree once it resolves.
- *  Rejects with the renderer's own words when there is no WebGPU, only a
- *  software adapter, the device is refused, the browser refuses a program,
- *  or the device is lost while they compile. */
+/** Loads the module once per page and puts a renderer on this canvas. The
+ *  browser compiles what a picture is drawn through once `frame` asks for
+ *  it; `preparing` says that one still waits, and `frame` throws a refused
+ *  program or a lost device by name. Rejects with the renderer's own words
+ *  when there is no WebGPU, only a software adapter, or no device. */
 export async function createRenderer(
   canvas: HTMLCanvasElement,
   onResize?: () => void,
