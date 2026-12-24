@@ -1,5 +1,5 @@
 //! One needle, scale or leaflet of an element, and the blades drawn for it.
-use super::{distance_to_triangle, Element, Transcendental, Vec3};
+use super::{distance_to_triangle, Element, Vec3};
 
 /// One connected piece of the finest level.
 pub(super) struct Part {
@@ -12,7 +12,7 @@ pub(super) struct Part {
     base: Vec3,
     tip: Vec3,
     /// Unit direction across.
-    side: Vec3,
+    pub side: Vec3,
     /// Half the part's own width.
     half: f64,
     /// How far its midline stands off the chord from base to tip where a
@@ -54,10 +54,6 @@ const STOUT: f64 = 0.6;
 /// does. A scale widened by half a pixel on either side looks as it did; a
 /// pine needle is visibly broad (krummholz and Scots pine, by eye).
 const LONG: f64 = 7.;
-/// How far each shaft's blade is turned past the one before it: a circle's
-/// share by the root of two. Needles stand round their twig by the golden
-/// angle, and blades turned by that too all lay flat to the same side.
-const TURN: f64 = (std::f64::consts::SQRT_2 - 1.) * std::f64::consts::TAU;
 /// The rows of a blade that follows its part's own outline.
 const TRACED: u32 = 5;
 
@@ -65,10 +61,21 @@ impl Part {
     /// The part as a blade of `sheet` square metres. One stouter than a leaf
     /// grows along its axis too.
     pub fn plain(&self, sheet: f64) -> Blade {
+        self.turned(sheet, self.side)
+    }
+
+    /// The direction of a shaft, whose blade may lie any way round it.
+    pub fn shaft(&self) -> Option<Vec3> {
+        let along = || (self.tip - self.base).normalized();
+        self.round.then(along)
+    }
+
+    /// The part as a plain blade that lies along `side`.
+    pub fn turned(&self, sheet: f64, side: Vec3) -> Blade {
         let along = self.tip - self.base;
         let length = along.length();
         let longer = (sheet / (FILL * STOUT * length * length)).sqrt().max(1.);
-        let across = self.side * (sheet / (FILL * length * longer));
+        let across = side * (sheet / (FILL * length * longer));
         let base = self.base - along * (0.5 * (longer - 1.));
         let tip = base + along * longer;
         let row = |k: usize| {
@@ -224,7 +231,7 @@ pub(super) fn parts(e: &Element) -> (Vec<Part>, Vec<usize>) {
     let mut parts = Vec::with_capacity(pieces.len());
     let mut place = vec![usize::MAX; pieces.len()];
     for (k, t) in pieces.into_iter().enumerate() {
-        if let Some(part) = part(e, k, t) {
+        if let Some(part) = part(e, t) {
             place[k] = parts.len();
             parts.push(part);
         }
@@ -234,7 +241,7 @@ pub(super) fn parts(e: &Element) -> (Vec<Part>, Vec<usize>) {
     (parts, owner)
 }
 
-fn part(e: &Element, k: usize, triangles: Vec<[u32; 3]>) -> Option<Part> {
+fn part(e: &Element, triangles: Vec<[u32; 3]>) -> Option<Part> {
     let at = |i: u32| e.positions[i as usize];
     let corners = || triangles.as_flattened().iter().copied();
     let farthest = |from: Vec3| {
@@ -292,20 +299,12 @@ fn part(e: &Element, k: usize, triangles: Vec<[u32; 3]>) -> Option<Part> {
         high - low
     };
     let (half, thick) = (0.5 * spread(wide), spread(axis.cross(wide)));
-    // A shaft as thick as it is wide has no face of its own: each turns its
-    // blade another way, so together they are seen from every side.
+    // A shaft as thick as it is wide has no face of its own.
     let round = thick > half;
-    let side = match round {
-        true => {
-            let (s, c) = (k as f64 * TURN).sin_cos_fixed();
-            wide * c + axis.cross(wide) * s
-        }
-        false => wide,
-    };
     // The blade faces as the part does.
-    let (side, left, right) = match axis.cross(side).dot(facing) > 0. {
-        true => (-side, right, left),
-        false => (side, left, right),
+    let (side, left, right) = match axis.cross(wide).dot(facing) > 0. {
+        true => (-wide, right, left),
+        false => (wide, left, right),
     };
     let ends = [base, tip].map(along);
     let face = axis.cross(side);

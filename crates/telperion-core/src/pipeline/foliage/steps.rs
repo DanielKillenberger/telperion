@@ -18,12 +18,13 @@
 //! level, seen from six sides.
 use super::levels::distance_to_triangle;
 use super::{Element, Level};
-use crate::math::{ranked, Transcendental, Vec3};
+use crate::math::{ranked, Vec3};
 use part::{parts, strip, Blade, Part};
 use sky::Sky;
 
 mod part;
 pub(super) mod sky;
+mod turn;
 
 /// A ladder is whole while each level has at most this many times the
 /// triangles of the one before; the elements' own doubling ladders are.
@@ -138,11 +139,12 @@ impl<'a> Shoot<'a> {
                 }
             }
         }
+        let sides = turn::sides(parts, &picked);
         let lay = |gain: f64| {
-            let one = |&(part, share): &(&Part, f64)| {
-                part.plain((gain * share).max(gain.min(1.) * part.sheet))
+            let one = |(&(part, share), &side): (&(&Part, f64), &Vec3)| {
+                part.turned((gain * share).max(gain.min(1.) * part.sheet), side)
             };
-            picked.iter().map(one).collect()
+            picked.iter().zip(&sides).map(one).collect()
         };
         let blades = self.covering(&lay);
         let each = picked.iter().zip(&blades);
@@ -166,9 +168,11 @@ impl<'a> Shoot<'a> {
         if !cheaper || sheet(false) > STRAY * sheet(true) {
             return None;
         }
+        let all: Vec<_> = self.parts.iter().map(|p| (p, p.sheet)).collect();
+        let sides = turn::sides(&self.parts, &all);
         let blades = self.covering(&|gain| {
-            let each = self.parts.iter().zip(traced(gain));
-            each.map(|(p, b)| b.unwrap_or_else(|| p.plain(p.sheet)))
+            let each = self.parts.iter().zip(&sides).zip(traced(gain));
+            each.map(|((p, &side), b)| b.unwrap_or_else(|| p.turned(p.sheet, side)))
                 .collect()
         });
         let each = self.parts.iter().zip(&blades);
