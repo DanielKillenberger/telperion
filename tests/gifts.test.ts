@@ -397,7 +397,10 @@ describe("planting", () => {
   it("refuses a concurrent design based on a stale revision", async () => {
     const lib = local();
     const gift = await minted(lib);
-    const [oak, willow] = await Promise.all([designs(lib, gift.token, "an oak"), designs(lib, gift.token, "a weeping willow")]);
+    // Both start from one reading: a window that reads after the other saved is not stale.
+    const current = await (await lib.call("gifts/" + gift.token)).json();
+    const [oak, willow] = await Promise.all(["an oak", "a weeping willow"].map(words =>
+      draft(lib, gift.token, { ...offline(current, words), revision: current.revision })));
     expect([oak.status, willow.status].sort()).toEqual([200, 409]);
     expect((await plants(lib, gift.token, { ...details, revision: 1 })).status).toBe(201);
   });

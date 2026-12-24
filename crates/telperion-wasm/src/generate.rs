@@ -5,7 +5,9 @@
 use crate::{clock, motion::Motion};
 use serde_json::{json, Value};
 use std::cell::RefCell;
-use telperion_core::{field::Grid, foliage, math::Vec3, params, pipeline, surface, Error, Result};
+use telperion_core::{
+    field::Grid, foliage, math::Vec3, params, pipeline, steps, surface, Error, Result,
+};
 use telperion_materials::{
     inputs::{bark_marks, peel_inputs},
     outline::leaf_mask,
@@ -18,6 +20,9 @@ pub(crate) struct Output {
     pub(crate) element_positions: Vec<f32>,
     pub(crate) element_indices: Vec<u32>,
     pub(crate) element_coords: Vec<f32>,
+    /// The indices of the element's own levels, coarsest first; the metadata
+    /// says where each starts and ends and how far it strays.
+    pub(crate) element_levels: Vec<u32>,
     /// The leaf's outline (`leaf_mask`); empty where nothing cuts it.
     pub(crate) mask: Vec<u8>,
     pub(crate) instances: foliage::Instances,
@@ -27,12 +32,15 @@ pub(crate) struct Output {
     pub(crate) organ_positions: Vec<f32>,
     pub(crate) organ_indices: Vec<u32>,
     pub(crate) organ_coords: Vec<f32>,
+    pub(crate) organ_levels: Vec<u32>,
     pub(crate) organ: Option<foliage::Instances>,
     pub(crate) structure: Vec<f64>,
     pub(crate) topology: Vec<u32>,
     pub(crate) roots: Vec<f64>,
     pub(crate) root_ends: Vec<u32>,
     pub(crate) field: FieldCells,
+    /// The whole tree from coarse to fine, where steps were asked for.
+    pub(crate) steps: Vec<steps::Step>,
     /// The tree's wind solver and limb ids, where motion was asked for.
     pub(crate) motion: Option<Motion>,
 }
@@ -78,6 +86,12 @@ thread_local! {
     /// again, a year older or with another seed, draws the same leaf.
     static MASK: RefCell<([f32; 9], Vec<u8>)> = const { RefCell::new(([0.0; 9], Vec::new())) };
 }
+/// An element's levels as the metadata names them.
+fn ladder(element: &foliage::Element) -> Value {
+    let level = |l: &foliage::Level| json!([l.indices.start, l.indices.end, l.deviation]);
+    element.levels.iter().map(level).collect()
+}
+
 fn mask(outline: &[f32; 8], roundness: f32) -> Vec<u8> {
     let mut leaf = [roundness; 9];
     leaf[..8].copy_from_slice(outline);
@@ -150,6 +164,22 @@ fn detail_request(v: Option<&Value>) -> Result<pipeline::Detail> {
     detail.validate()?;
     Ok(detail)
 }
+/// The steps of detail: absent or `false` asks for none, `true` for the
+/// usual ones and `{"finest": metres}` for groups down to that size.
+fn steps_request(v: Option<&Value>) -> Result<Option<steps::StepsRequest>> {
+    let refused = Error::InvalidInput("steps request");
+    match v {
+        None | Some(Value::Bool(false)) => Ok(None),
+        Some(Value::Bool(true)) => Ok(Some(steps::StepsRequest::default())),
+        Some(Value::Object(o)) if o.len() == 1 => {
+            let finest = o.get("finest").and_then(Value::as_f64);
+            Ok(Some(steps::StepsRequest {
+                finest: finest.ok_or(refused)?,
+            }))
+        }
+        _ => Err(refused),
+    }
+}
 pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     let object = v
         .as_object()
@@ -171,7 +201,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     for (k, v) in flags {
         match k.as_str() {
             "surface" | "foliage" | "mask" | "structure" | "motion" if v.is_boolean() => {}
-            "field" => {}
+            "field" | "steps" => {}
             "motion" => {
                 return Err(Error::InvalidInput(
                     "output selection: motion takes true or false",
@@ -181,6 +211,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         }
     }
     let field = field_request(flags.get("field"))?;
+    let steps = steps_request(flags.get("steps"))?;
     let detail = detail_request(v.get("detail"))?;
     let wants = |key: &str| flags.get(key).and_then(Value::as_bool).unwrap_or(false);
     // Motion reads the wood's curve and the run each leaf hangs on.
@@ -194,6 +225,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             structure: wants("structure"),
             curve: moves,
             motion: moves,
+            steps,
             clock,
             detail,
             bark_ages: true,
@@ -208,6 +240,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     }
     let mut out = Output {
         surface: o.wood,
+        steps: o.steps,
         field: o
             .field
             .as_ref()
@@ -222,12 +255,22 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     });
     let mut anatomy = Value::Null;
     let mut leaf_bounds = Value::Null;
+    let (mut levels, mut organ_levels) = (json!([]), json!([]));
     let (mut placed_count, mut retained_count) = (0, 0);
     let places = o.leaves.is_some();
     if let Some(leaves) = o.leaves {
         (placed_count, retained_count) = (leaves.placed, leaves.retained);
         leaf_bounds = leaves.bounds.map_or(Value::Null, |b| bounds(b.min, b.max));
         out.instances = leaves.instances;
+    }
+    let masked = flags.get("mask").and_then(Value::as_bool).unwrap_or(true);
+    let drawn = o
+        .element
+        .as_ref()
+        .filter(|_| wants("foliage") || steps.is_some());
+    if let Some(a) = drawn.and_then(|b| b.anatomy.as_ref()).filter(|_| masked) {
+        let roundness = drawn.map_or(0.0, |b| b.section_roundness);
+        out.mask = mask(&a.outline, roundness as f32);
     }
     if let Some(blade) = o.element.as_ref().filter(|_| wants("foliage")) {
         anatomy = blade.anatomy.as_ref().map_or(Value::Null, |a| json!({
@@ -244,10 +287,8 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .collect();
         out.element_indices = blade.indices.clone();
         out.element_coords = blade.coords.clone();
-        let masked = flags.get("mask").and_then(Value::as_bool).unwrap_or(true);
-        if let Some(a) = blade.anatomy.as_ref().filter(|_| masked) {
-            out.mask = mask(&a.outline, blade.section_roundness as f32);
-        }
+        out.element_levels = blade.level_indices.clone();
+        levels = ladder(blade);
     }
     // A window of no length flowers never: its organ has no floret and
     // crosses as none, not as an empty one.
@@ -258,12 +299,14 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .iter()
             .flat_map(|p| [p.x as f32, p.y as f32, p.z as f32])
             .collect();
+        organ_levels = ladder(&organ.element);
         // A species without a rachis has none to draw.
         let rachis = match f.applied().bloom.rachis > 0.0 {
             true => foliage::rachis_triangles(&organ.element),
             false => &[],
         };
         out.organ_indices = [&organ.element.indices, rachis].concat();
+        out.organ_levels = organ.element.level_indices;
         out.organ_coords = organ.element.coords;
         out.organ = Some(organ.instances);
     }
@@ -325,6 +368,9 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         // The wood's chunks, each read field by field through `chunk_ptr`.
         "surfaceAlong":out.surface.as_ref().map_or(0.,|s|s.along),
         "surfaceChunks":out.surface.as_ref().map_or(0,|s|s.chunks.len()),
+        // Each step's size and the first of its vertices that is a flower's;
+        // its buffers are read field by field through `step_ptr`.
+        "steps":out.steps.iter().map(|s| json!({"error":s.error,"flowers":s.foliage.flowers})).collect::<Vec<_>>(),
         // What `bake` draws the bark's and the leaf's maps from.
         "maps":{"bark":BarkBakeInputs::from_material(&material).values,"leaf":leaf_maps.map(|m|m.values),"margin":margin,"marks":marks},
         "foliageBounds":leaf_bounds,
@@ -335,6 +381,10 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             "extent":[reference.extent.x, reference.extent.y, reference.extent.z]
         },
         "foliageAnatomy":anatomy,
+        // Of each level of the leaf's mesh and of the flower's: its first
+        // index, the one past its last and its error in metres.
+        "foliageLevels":levels,
+        "organLevels":organ_levels,
         // The share of the full-detail crown the placement buffer holds, each
         // leaf at its natural size; 1 at full detail.
         "foliageSourcePrefix":out.instances.source_prefix,
@@ -348,7 +398,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         // The field's grid: its side, its cell and its least corner.
         "field":grid,
         "timings":{"growthMs":t.skeleton_ms,"surfaceMs":wood_rings+t.wood_ms,"planMs":t.plan_ms,
-            "foliageMs":leaf_rings+t.placement_ms+t.cull_ms,"fieldMs":t.field_ms,"coreMs":t.total_ms},
+            "foliageMs":leaf_rings+t.placement_ms+t.cull_ms,"fieldMs":t.field_ms,"stepsMs":t.steps_ms,"coreMs":t.total_ms},
         // Which stages ran: placement and the cull run together, the contact
         // surface only under placement with surface contact, the plan for a
         // field request.

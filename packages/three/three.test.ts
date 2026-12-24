@@ -179,6 +179,29 @@ describe("buildThreeTree refuses what it cannot draw", () => {
     diagnostics: {} as TreeOutput["diagnostics"],
   });
 
+  it("draws the coarsest level of a leaf that strays no farther than asked", () => {
+    const output = leaves({ min: [0, 0, 0], extent: [1, 1, 1] });
+    output.foliage!.levels = [0.1, 0.01, 0].map((error, k) => ({ error, indices: new Uint32Array([k, 1, 2]) }));
+    // One leaf at its own size and one at twice it, which strays twice as far.
+    output.foliage!.leaves.set([0, 0, 0x3c00 << 16, 0, 0, 0x4000 << 16]);
+    const first = (error?: number) => {
+      const tree = buildThreeTree(output, family, { error }), index = (tree.children[0] as InstancedMesh).geometry.index!.array[0];
+      tree.dispose();
+      return index;
+    };
+    expect([undefined, 0.019, 0.02, 0.1, 0.2].map(first)).toEqual([0, 2, 1, 1, 0]);
+  });
+
+  it("keeps the rachis of a flower's finest mesh beside a coarser level", () => {
+    const family = { ...TWO_TREES.find(p => p.id === "laurelin")!, age: 14 }, output = engine.build(family, { foliage: true });
+    const { indices, levels } = output.organ!, coarse = levels!.find(l => l.error < 1)!, finest = levels!.at(-1)!;
+    const rachis = [...indices.subarray(finest.indices.length)];
+    expect(rachis.length).toBeGreaterThan(0);
+    const tree = buildThreeTree(output, family, { error: 1 });
+    expect([...parts(tree).flowers!.geometry.index!.array]).toEqual([...coarse.indices, ...rachis]);
+    tree.dispose();
+  });
+
   it("builds the smallest valid inputs", () => {
     buildThreeTree(wood(), family).dispose();
     buildThreeTree(leaves({ min: [0, 0, 0], extent: [1, 1, 1] }), family).dispose();
