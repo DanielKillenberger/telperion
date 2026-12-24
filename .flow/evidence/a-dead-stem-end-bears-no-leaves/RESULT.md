@@ -10,7 +10,7 @@ Unchanged code, red frangipani at 10 and 31 years, seeds 3, 103, 303 and 903, wi
 
 ## R2: one rule
 
-`convert.rs` asks one question of every tip: does its bud live, or is its shoot still opening, and was it not cut away? A branch tip that says yes joins `branch_crowns`; a stem tip that says no joins `ended`, and `crowns` drops it. No parameter was added and nothing stored changed. A cut leading stem already lost its tuft and is unchanged. A cut cane beside it used to keep one and now loses it too, which departs from the letter of R3 ("a cut stem … unchanged").
+`convert.rs` asks one question of every tip: does its bud live, or is its shoot still opening, and was it not cut away? A branch tip that says yes joins `branch_crowns`; a stem tip that says no joins `ended`, and `crowns` drops it. No parameter was added and nothing stored changed. A cut leading stem already lost its tuft and is unchanged. A cut cane beside it used to keep one and now loses it too, like any cut branch tip.
 
 ## R3 and the survey
 
