@@ -104,8 +104,8 @@ fn one_sweep_and_one_element_serve_a_request() {
     assert_eq!((t.sweeps, t.elements), (1, 1));
 }
 
-/// Asking for the bark's ages adds two bytes a vertex and moves nothing else:
-/// thin wood is young and the foot is old.
+/// Asking for the bark's ages adds them and the wood's radius to each vertex
+/// and moves nothing else: thin wood is young and the foot is old.
 #[test]
 fn bark_ages_come_beside_the_same_wood() {
     let mut family = ordinary();
@@ -125,7 +125,24 @@ fn bark_ages_come_beside_the_same_wood() {
         .iter_mut()
         .map(|c| std::mem::take(&mut c.ages))
         .collect();
+    let girths: Vec<Vec<u16>> = aged
+        .chunks
+        .iter_mut()
+        .map(|c| std::mem::take(&mut c.girths))
+        .collect();
     assert_eq!(aged, plain);
+    // The foot flares out past its girth.
+    let foot = &plain.chunks[0].positions;
+    let from_axis = f64::from(foot[0]).hypot(f64::from(foot[2]));
+    let girth = (f64::from(girths[0][0]) / 65535.0).powi(2) * plain.along;
+    assert!(
+        (0.75..=1.0).contains(&(girth / from_axis)),
+        "{girth} m against {from_axis} m"
+    );
+    for (chunk, girths) in plain.chunks.iter().zip(&girths) {
+        assert_eq!(girths.len(), chunk.positions.len() / 3);
+        assert!(girths.iter().all(|&g| g > 0));
+    }
     for (chunk, ages) in plain.chunks.iter().zip(&ages) {
         assert_eq!(ages.len(), chunk.positions.len() / 3 * 2);
     }
