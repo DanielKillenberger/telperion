@@ -43,6 +43,7 @@ export function buildThreeSteps(output: TreeOutput, family: Family, { tsl, crown
   const steps = levels.map(({ error, foliage: f, wood: w }) => {
     const count = f.placements.length, isLeaf = (v: number) => v < f.flowers;
     const leaves = plain(f, unorm(count, 3, v => placementColour(f.placements[v], isLeaf(v) ? leaf : petal, variation)));
+    leaves.setAttribute("aWithin", leaves.getAttribute("normal"));
     leaves.setAttribute("aShade", new BufferAttribute(shades(f), 4, true));
     if (f.flowers < count) leaves.setAttribute("aAlong", new BufferAttribute(Float32Array.from({ length: count }, (_, v) => isLeaf(v) ? 0 : f.coords[2 * v]), 1));
     // A flower has no outline to be cut to: it reads the leaf's opaque middle.

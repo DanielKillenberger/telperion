@@ -1238,19 +1238,14 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
             TelperionStatus::Ok
         );
         let mut lod0 = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
-        let mut coarse = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
-        let mut coarse_attrs = std::mem::MaybeUninit::<TelperionWoodAttributesView>::uninit();
+        let mut level = std::mem::MaybeUninit::<TelperionWoodLevel>::uninit();
         let mut inner = [9.0f32; 4];
         assert_eq!(
             telperion_mesh_wood(oak_mesh, lod0.as_mut_ptr()),
             TelperionStatus::Ok
         );
         assert_eq!(
-            telperion_mesh_wood_coarse(oak_mesh, coarse.as_mut_ptr()),
-            TelperionStatus::Ok
-        );
-        assert_eq!(
-            telperion_mesh_wood_coarse_attributes(oak_mesh, coarse_attrs.as_mut_ptr()),
+            telperion_mesh_wood_level(oak_mesh, 0, level.as_mut_ptr()),
             TelperionStatus::Ok
         );
         assert_eq!(
@@ -1258,23 +1253,23 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
             TelperionStatus::Ok
         );
         let lod0 = lod0.assume_init();
-        let coarse = coarse.assume_init();
-        for (coarse_view, count) in [(false, lod0.vertex_count), (true, coarse.vertex_count)] {
-            let mut growth = std::mem::MaybeUninit::uninit();
-            let query = if coarse_view {
-                telperion_mesh_wood_coarse_growth
-            } else {
-                telperion_mesh_wood_growth
-            };
-            assert_eq!(query(oak_mesh, growth.as_mut_ptr()), TelperionStatus::Ok);
-            let growth = growth.assume_init();
+        let level = level.assume_init();
+        let (coarse, coarse_attrs) = (level.wood, level.attributes);
+        let mut growth = std::mem::MaybeUninit::uninit();
+        assert_eq!(
+            telperion_mesh_wood_growth(oak_mesh, growth.as_mut_ptr()),
+            TelperionStatus::Ok
+        );
+        for (growth, count) in [
+            (growth.assume_init(), lod0.vertex_count),
+            (level.growth, coarse.vertex_count),
+        ] {
             assert_eq!(growth.vertex_count, count);
             let deltas = std::slice::from_raw_parts(growth.collapse_deltas, count as usize * 3);
             assert!(deltas.iter().all(|v| v.is_finite()));
             assert!(deltas.iter().any(|&v| v != 0.));
             assert!(deltas.chunks_exact(3).any(|d| d == [0.; 3]));
         }
-        let coarse_attrs = coarse_attrs.assume_init();
         assert!(
             coarse.vertex_count > 0 && lod0.vertex_count > coarse.vertex_count,
             "thick furrowed oak must expose subdivided LOD0 ({}) > coarse LOD ({})",
@@ -1353,16 +1348,6 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
             assert_eq!(
                 telperion_session_build_mesh(sess, f64::from(age), 0.0, 1.0, 0, &mut mesh),
                 TelperionStatus::Ok
-            );
-            let mut c = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
-            assert_eq!(
-                telperion_mesh_wood_coarse(mesh, c.as_mut_ptr()),
-                TelperionStatus::Ok
-            );
-            let c = c.assume_init();
-            assert_eq!(
-                c.vertex_count, 0,
-                "{preset_name} age {age} must not trigger LOD0 relief subdivision"
             );
             let mut fine = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
             assert_eq!(

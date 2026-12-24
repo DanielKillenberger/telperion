@@ -30,10 +30,33 @@ namespace
             : HashCombine64(Seed, 0u);
     }
 
+    /**
+     * How many pixels a level may stand off the finest. A masked blade keeps its outline in every level and is off
+     * in its bend alone. A needle, a scale or a petal has its outline in the vertices, where a pixel is seen.
+     */
     float PixelBudget(const FTelperionElementSource& Source)
     {
-        const float Error = FMath::Clamp(Source.LodPixelError, 0.25f, 8.0f);
-        return Source.Frames ? Error : FMath::Min(Error, 1.25f);
+        if (Source.bMasked())
+        {
+            return FMath::Clamp(Source.LodPixelError, 0.25f, 16.0f);
+        }
+        return Source.Frames ? 1.0f : 2.5f;
+    }
+
+    FVector ExtentCm(const TelperionElementView& View)
+    {
+        FBox Box(ForceInit);
+        for (uint32 i = 0u; i < View.vertex_count; ++i)
+        {
+            Box += TelperionCoords::PositionToUE(View.positions + 3u * i);
+        }
+        return Box.GetExtent();
+    }
+
+    /** The room a leaf's or shoot's bounds leave for its movement in the wind. */
+    float WindRoomCm(const FVector& Extent)
+    {
+        return FMath::Max(static_cast<float>(Extent.Size()) * 0.35f, 1.0f);
     }
 
     /** The element's vertices in Unreal's axes, shared by all its levels. */
@@ -316,12 +339,18 @@ uint64 FTelperionElementSource::Key() const
 
 float FTelperionElementSource::RadiusM() const
 {
-    FBox Box(ForceInit);
-    for (uint32 i = 0u; i < View.vertex_count; ++i)
+    return FMath::Max(static_cast<float>(ExtentCm(View).Size()) * TelperionCoords::CmToMeters, 0.02f);
+}
+
+float FTelperionElementSource::MeasuredRadiusM() const
+{
+    // A flower's bounds are allowed for where its mesh is drafted (`PadScale`).
+    if (!Frames)
     {
-        Box += TelperionCoords::PositionToUE(View.positions + 3u * i);
+        return RadiusM();
     }
-    return FMath::Max(static_cast<float>(Box.GetExtent().Size()) * TelperionCoords::CmToMeters, 0.02f);
+    const FVector Extent = ExtentCm(View);
+    return static_cast<float>((Extent + FVector(WindRoomCm(Extent))).Size()) * TelperionCoords::CmToMeters;
 }
 
 TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source)
@@ -333,7 +362,7 @@ TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source
     }
     const FElementVertices Verts(Source);
     const TelperionElementLodView& Levels = Source.Levels;
-    const float RadiusM = Source.RadiusM();
+    const float RadiusM = Source.RadiusM(), MeasuredM = Source.MeasuredRadiusM();
     float CoarsestDeviationM = 0.008f;
     float PrevScreenSize = 100.0f, Area = 0.0f;
     const float ReachM = static_cast<float>(ElementReachCm(Source.View)) * TelperionCoords::CmToMeters;
@@ -356,7 +385,7 @@ TArray<FTelperionMeshLod> BuildElementLods(const FTelperionElementSource& Source
         if (bCoarser)
         {
             CoarsestDeviationM = FMath::Max3(Level.deviation_m, FMath::Abs(Grown - 1.0f) * ReachM, 1e-4f);
-            ScreenSize = FMath::Clamp(ScreenSizeAt(RadiusM, CoarsestDeviationM, PixelBudget(Source)),
+            ScreenSize = FMath::Clamp(ScreenSizeAt(MeasuredM, CoarsestDeviationM, PixelBudget(Source)),
                 0.005f, FMath::Min(PrevScreenSize * 0.85f, 2.0f));
         }
         FTelperionMeshLod Lod;
@@ -393,7 +422,7 @@ FTelperionMeshDraft DraftElement(const FTelperionElementSource& Source, const TA
         const FVector Extent = BoxOf(Lods[0]).GetExtent();
         if (Source.Frames)
         {
-            Options.BoundsPadCm = FMath::Max(static_cast<float>(Extent.Size()) * 0.35f, 1.0f);
+            Options.BoundsPadCm = WindRoomCm(Extent);
         }
         else
         {
@@ -425,9 +454,9 @@ FTelperionMeshDraft DraftRachis(
     const float LengthM = Stalks.rachis_m;
     const float Due[] = {
         100.0f,
-        ScreenSizeAt(LengthM, FMath::Max(2.0f * ThickestSeatM, 1e-6f), 3.0f),
-        ScreenSizeAt(LengthM, 0.057f * Chord, 0.5f),
-        ScreenSizeAt(LengthM, 0.17f * Chord, 0.5f),
+        ScreenSizeAt(LengthM, FMath::Max(2.0f * ThickestSeatM, 1e-6f), 6.0f),
+        ScreenSizeAt(LengthM, 0.057f * Chord, 1.0f),
+        ScreenSizeAt(LengthM, 0.17f * Chord, 1.0f),
     };
     TArray<FTelperionMeshLod> Lods;
     float ScreenSize = 100.0f;

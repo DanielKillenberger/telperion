@@ -216,17 +216,23 @@ export class ThreeForest extends Group {
     if (k >= 0) this.list(model, `wood ${k}`, -k, steps[k].wood, model.steps.wood).add(tree.matrix, model.trees);
     else model.wood.forEach(({ geometry, material }, i) => this.list(model, `own wood ${i}`, -NEAREST, geometry, material as Material).add(tree.matrix, model.trees));
     if (k >= 0 && k < model.whole) return this.list(model, `leaves ${k}`, -k, steps[k].foliage, model.steps.foliage).add(tree.matrix, model.trees);
-    for (const cell of model.cells) {
-      this.ball.copy(cell.ball).applyMatrix4(tree.matrix);
-      if (!this.view.intersectsSphere(this.ball)) continue;
-      const pixels = focal ? focal / Math.max(0.1, this.ball.center.distanceTo(this.eye) - this.ball.radius) : metre;
-      const mesh = cell.drawn((this.options.leaf ?? 1) / pixels, tree.matrix);
-      if (mesh.parent) continue;
-      mesh.receiveShadow = true;
-      mesh.renderOrder = -NEAREST;
-      mesh.castShadow = this.options.shadowLayer === undefined;
-      this.add(mesh);
-    }
+    for (const cell of model.cells) this.near(cell, tree, metre, focal);
+  }
+
+  /** Draws a cell of a tree, or its halves where one of them needs less
+   * detail than the other. */
+  private near(cell: Cell, tree: Placed, metre: number, focal: number): void {
+    const { center, radius } = this.ball.copy(cell.ball).applyMatrix4(tree.matrix), leaf = this.options.leaf ?? 1;
+    if (!this.view.intersectsSphere(this.ball)) return;
+    const away = center.distanceTo(this.eye), stray = (metres: number) => leaf * (focal ? Math.max(0.1, metres) / focal : 1 / metre);
+    const halves = cell.halves(stray(away - radius), stray(away + radius));
+    if (halves.length) return halves.forEach(part => this.near(part, tree, metre, focal));
+    const mesh = cell.drawn(stray(away - radius), tree.matrix);
+    if (mesh.parent) return;
+    mesh.receiveShadow = true;
+    mesh.renderOrder = -NEAREST;
+    mesh.castShadow = this.options.shadowLayer === undefined;
+    this.add(mesh);
   }
 
   /** In groups four times as wide as the tree is drawn in, for the sun alone. */

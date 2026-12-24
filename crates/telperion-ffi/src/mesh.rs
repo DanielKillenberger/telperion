@@ -321,11 +321,9 @@ pub struct TelperionMesh {
     wood_sky_visibility: Vec<f32>,
     wood_parent_contacts: Vec<f32>,
     wood_relief_shares: Vec<f32>,
-    has_wood_volumetric_sky: bool,
+    pub(crate) has_wood_volumetric_sky: bool,
     wood_indices: Vec<u32>,
-    // Optional un-subdivided coarse wood buffers for LOD1/LOD2 when LOD0 carries
-    // rest-pose baked macro bark relief (None for smooth bark / young / thin trees).
-    wood_coarse: Option<crate::relief::OwnedWoodBuffers>,
+    pub(crate) wood_levels: Vec<crate::wood_levels::WoodLevel>,
     // Foliage & flower meshes + unified per-instance array.
     leaf_element: OwnedElement,
     leaf_frames: Vec<[f32; 4]>,
@@ -413,27 +411,34 @@ impl TelperionMesh {
             along_max,
             growth.as_ref(),
         );
-        let coarse_buffers = crate::relief::finalize_wood_buffers(
-            flat.positions,
-            flat.normals,
-            flat.coords,
-            run_ids_raw,
-            limb_ids_raw,
-            wood_sky_raw,
-            None,
-            None,
-            None,
-            flat.indices,
+        let plain = || {
+            crate::relief::finalize_wood_buffers(
+                flat.positions,
+                flat.normals,
+                flat.coords,
+                run_ids_raw,
+                limb_ids_raw,
+                wood_sky_raw,
+                None,
+                None,
+                None,
+                flat.indices,
+                &built.curve,
+                along_max,
+                mat,
+                growth.as_ref(),
+                &|_, _, _| 0.0,
+            )
+        };
+        let primary_wood = lod0_relief.unwrap_or_else(plain);
+        let wood_levels = crate::wood_levels::cut_wood_levels(
             &built.curve,
+            primary_wood.indices.len(),
             along_max,
             mat,
             growth.as_ref(),
-            &|_, _, _| 0.0,
-        );
-        let (primary_wood, wood_coarse) = match lod0_relief {
-            Some(lod0) => (lod0, Some(coarse_buffers)),
-            None => (coarse_buffers, None),
-        };
+            &limb_of,
+        )?;
         let bark_rgb = [
             mat.bark_red as f32,
             mat.bark_green as f32,
@@ -654,7 +659,7 @@ impl TelperionMesh {
             wood_relief_shares: primary_wood.relief_shares,
             has_wood_volumetric_sky,
             wood_indices: primary_wood.indices,
-            wood_coarse,
+            wood_levels,
             leaf_element,
             leaf_frames: sheets.frames,
             leaf_pivots: sheets.pivots,
@@ -1215,62 +1220,6 @@ pub unsafe extern "C" fn telperion_mesh_procedural_pbr(
     })
 }
 
-/// Returns the un-subdivided coarse wood mesh for LOD1/LOD2 when LOD0 carries rest-pose
-/// macro bark relief (`vertex_count == 0` when LOD0 was not subdivided).
-///
-/// # Safety
-/// `mesh` must be null or a valid `TelperionMesh` handle; `out_wood` must be null or writable.
-#[no_mangle]
-pub unsafe extern "C" fn telperion_mesh_wood_coarse(
-    mesh: *const TelperionMesh,
-    out_wood: *mut TelperionWoodView,
-) -> TelperionStatus {
-    ffi_guard(|| {
-        if mesh.is_null() || out_wood.is_null() {
-            return Err((
-                TelperionStatus::ErrNullPtr,
-                "mesh or out_wood is null".into(),
-            ));
-        }
-        let m = unsafe { &*mesh };
-        let b = m.bounds;
-        unsafe {
-            *out_wood = if let Some(c) = &m.wood_coarse {
-                TelperionWoodView {
-                    vertex_count: (c.positions.len() / 3) as u32,
-                    index_count: c.indices.len() as u32,
-                    positions: ptr_or_null(&c.positions),
-                    normals: ptr_or_null(&c.normals),
-                    tangents: ptr_or_null(&c.tangents),
-                    uvs: ptr_or_null(&c.uvs),
-                    colors: ptr_or_null(&c.colors),
-                    limb_ids: ptr_or_null(&c.limb_ids),
-                    bark_maturation: ptr_or_null(&c.bark_maturation),
-                    indices: ptr_or_null(&c.indices),
-                    bounds_min: [b.min.x as f32, b.min.y as f32, b.min.z as f32],
-                    bounds_max: [b.max.x as f32, b.max.y as f32, b.max.z as f32],
-                }
-            } else {
-                TelperionWoodView {
-                    vertex_count: 0,
-                    index_count: 0,
-                    positions: std::ptr::null(),
-                    normals: std::ptr::null(),
-                    tangents: std::ptr::null(),
-                    uvs: std::ptr::null(),
-                    colors: std::ptr::null(),
-                    limb_ids: std::ptr::null(),
-                    bark_maturation: std::ptr::null(),
-                    indices: std::ptr::null(),
-                    bounds_min: [b.min.x as f32, b.min.y as f32, b.min.z as f32],
-                    bounds_max: [b.max.x as f32, b.max.y as f32, b.max.z as f32],
-                }
-            };
-        }
-        Ok(())
-    })
-}
-
 /// Returns per-vertex dual-chart parent collar contacts for `telperion_mesh_wood`
 /// (`4 * vertex_count` floats: `[parent_along, parent_angle_rad, parent_radius, parent_share]`).
 ///
@@ -1299,8 +1248,8 @@ pub unsafe extern "C" fn telperion_mesh_wood_contacts(
 }
 
 /// Returns, per vertex of `telperion_mesh_wood`, the share 0 to 1 of the bark's relief that
-/// stands in the positions: a material traces only the rest. `telperion_mesh_wood_coarse`
-/// carries none.
+/// stands in the positions: a material traces only the rest. The coarser levels
+/// carry none.
 ///
 /// # Safety
 /// `mesh` must be null or a valid `TelperionMesh` handle; `out_ptr` and `out_count` must be writable.
@@ -1321,44 +1270,6 @@ pub unsafe extern "C" fn telperion_mesh_wood_relief_shares(
         unsafe {
             *out_ptr = ptr_or_null(&m.wood_relief_shares);
             *out_count = m.wood_relief_shares.len() as u32;
-        }
-        Ok(())
-    })
-}
-
-/// Returns per-vertex attributes for `telperion_mesh_wood_coarse` (`vertex_count == 0` when none).
-///
-/// # Safety
-/// `mesh` must be null or a valid `TelperionMesh` handle; `out_attrs` must be null or writable.
-#[no_mangle]
-pub unsafe extern "C" fn telperion_mesh_wood_coarse_attributes(
-    mesh: *const TelperionMesh,
-    out_attrs: *mut TelperionWoodAttributesView,
-) -> TelperionStatus {
-    ffi_guard(|| {
-        if mesh.is_null() || out_attrs.is_null() {
-            return Err((
-                TelperionStatus::ErrNullPtr,
-                "mesh or out_attrs is null".into(),
-            ));
-        }
-        let m = unsafe { &*mesh };
-        unsafe {
-            *out_attrs = if let Some(c) = &m.wood_coarse {
-                TelperionWoodAttributesView {
-                    vertex_count: c.radii.len() as u32,
-                    radii: ptr_or_null(&c.radii),
-                    sky_visibility: ptr_or_null(&c.sky_visibility),
-                    has_volumetric_sky: u32::from(m.has_wood_volumetric_sky),
-                }
-            } else {
-                TelperionWoodAttributesView {
-                    vertex_count: 0,
-                    radii: std::ptr::null(),
-                    sky_visibility: std::ptr::null(),
-                    has_volumetric_sky: u32::from(m.has_wood_volumetric_sky),
-                }
-            };
         }
         Ok(())
     })
@@ -1557,10 +1468,12 @@ pub unsafe extern "C" fn telperion_mesh_foliage_growth(
     })
 }
 
-unsafe fn wood_growth(
+/// # Safety
+/// Mesh must be valid and out writable, or null. Borrowed until mesh free.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_wood_growth(
     mesh: *const TelperionMesh,
     out: *mut TelperionWoodGrowthView,
-    coarse: bool,
 ) -> TelperionStatus {
     ffi_guard(|| {
         let (Some(m), Some(view)) = (unsafe { mesh.as_ref() }, unsafe { out.as_mut() }) else {
@@ -1569,37 +1482,10 @@ unsafe fn wood_growth(
                 "null wood growth argument".into(),
             ));
         };
-        let deltas = if coarse {
-            m.wood_coarse
-                .as_ref()
-                .map_or(&[][..], |c| c.collapse_deltas.as_slice())
-        } else {
-            &m.collapse_deltas
-        };
         *view = TelperionWoodGrowthView {
-            vertex_count: deltas.len() as u32,
-            collapse_deltas: ptr_or_null(deltas).cast(),
+            vertex_count: m.collapse_deltas.len() as u32,
+            collapse_deltas: ptr_or_null(&m.collapse_deltas).cast(),
         };
         Ok(())
     })
-}
-
-/// # Safety
-/// Mesh must be valid and out writable, or null. Borrowed until mesh free.
-#[no_mangle]
-pub unsafe extern "C" fn telperion_mesh_wood_growth(
-    mesh: *const TelperionMesh,
-    out: *mut TelperionWoodGrowthView,
-) -> TelperionStatus {
-    unsafe { wood_growth(mesh, out, false) }
-}
-
-/// # Safety
-/// Mesh must be valid and out writable, or null. Borrowed until mesh free.
-#[no_mangle]
-pub unsafe extern "C" fn telperion_mesh_wood_coarse_growth(
-    mesh: *const TelperionMesh,
-    out: *mut TelperionWoodGrowthView,
-) -> TelperionStatus {
-    unsafe { wood_growth(mesh, out, true) }
 }

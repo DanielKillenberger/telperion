@@ -1,15 +1,20 @@
 /* A tree's own leaves and flowers in cells of a few metres, for a tree close
  * by: each cell is drawn at the level of the leaf's mesh its distance asks
- * for, and not at all outside the view. */
+ * for, and not at all outside the view. A cell the camera is close to is
+ * drawn in halves, and halves of those, so that only the leaves right before
+ * it are drawn at their finest. */
 import { Box3, BufferAttribute, BufferGeometry, InstancedBufferAttribute, InstancedMesh, Sphere, Vector3, type Matrix4 } from "three";
-import type { ElementLevel, TreeOutput } from "telperion";
+import type { TreeOutput } from "telperion";
+import { withStalk } from "./leaf";
 
-/** A cell's longest side in metres. */
+/** The longest side in metres of a cell nobody is close to. */
 const WIDE = 4;
+/** The triangles two halves of a cell must save to be worth one draw more. */
+const WORTH = 50_000;
 
 /** One level of the mesh of a leaf or a flower: what the largest in the tree
  * strays on it, in metres, and its geometry without any placement. */
-interface Level { error: number; geometry: BufferGeometry }
+interface Level { error: number; triangles: number; geometry: BufferGeometry }
 
 /** The leaves, or the flowers, of one stretch of a crown. */
 export class Cell {
@@ -22,8 +27,9 @@ export class Cell {
   private readonly matrices: InstancedBufferAttribute;
   private readonly colours: InstancedBufferAttribute | null;
   readonly ball: Sphere;
+  private parted?: readonly Cell[];
 
-  constructor(private readonly part: InstancedMesh, private readonly levels: readonly Level[], placements: readonly number[]) {
+  constructor(private readonly part: InstancedMesh, private readonly levels: readonly Level[], private readonly placements: readonly number[]) {
     const kept = ({ array, itemSize, normalized }: BufferAttribute) => {
       const own = new (array.constructor as new (n: number) => Float32Array)(placements.length * itemSize);
       placements.forEach((from, to) => own.set(array.subarray(from * itemSize, (from + 1) * itemSize) as Float32Array, to * itemSize));
@@ -59,9 +65,22 @@ export class Cell {
     return mesh;
   }
 
+  private level(error: number): number {
+    const fits = this.levels.findIndex(l => l.error <= error);
+    return fits < 0 ? this.levels.length - 1 : fits;
+  }
+
+  /** The halves to draw in the cell's place where a leaf may stray `near`
+   * metres at its nearest point and `far` at its farthest, or none. */
+  halves(near: number, far: number): readonly Cell[] {
+    const saved = (this.levels[this.level(near)].triangles - this.levels[this.level(far)].triangles) * this.placements.length;
+    if (saved < WORTH) return [];
+    return this.parted ??= half(this.part, this.placements)?.map(own => new Cell(this.part, this.levels, own)) ?? [];
+  }
+
   /** The cell's mesh for one more tree whose leaves may stray `error` metres. */
   drawn(error: number, matrix: Matrix4): InstancedMesh {
-    const fits = this.levels.findIndex(l => l.error <= error), level = fits < 0 ? this.levels.length - 1 : fits;
+    const level = this.level(error);
     const mesh = this.meshes[level][this.used[level]++] ?? this.made(level);
     mesh.matrix.copy(matrix);
     mesh.matrixWorldNeedsUpdate = mesh.visible = true;
@@ -70,6 +89,7 @@ export class Cell {
 
   /** Between two frames: nobody draws the cell. */
   clear(): void {
+    this.parted?.forEach(cell => cell.clear());
     this.meshes.forEach((meshes, level) => {
       for (const mesh of meshes) mesh.visible = false;
       this.used[level] = 0;
@@ -77,6 +97,7 @@ export class Cell {
   }
 
   dispose(): void {
+    this.parted?.forEach(cell => cell.dispose());
     for (const mesh of this.meshes.flat()) { mesh.removeFromParent(); mesh.dispose(); }
     for (const geometry of this.geometries) geometry?.dispose();
   }
@@ -88,26 +109,32 @@ export function cellsOf(part: InstancedMesh, { indices, levels = [{ indices, err
   const at = new Vector3(), all = part.instanceMatrix.array, count = part.instanceMatrix.count;
   let largest = 0;
   for (let i = 0; i < count; i++) largest = Math.max(largest, at.fromArray(all, 16 * i).length());
-  const ladder = levels.map(level => bare(part.geometry, level, largest)), cells: Cell[] = [];
-  const open = [Array.from({ length: count }, (_, i) => i)], box = new Box3(), size = new Vector3();
+  const ladder = levels.map(level => bare(part.geometry, withStalk(level.indices, indices, levels), level.error * largest)), cells: Cell[] = [];
+  const open = [Array.from({ length: count }, (_, i) => i)];
   while (open.length) {
-    const group = open.pop()!;
-    if (!group.length) continue;
-    box.makeEmpty();
-    for (const i of group) box.expandByPoint(at.fromArray(all, 16 * i + 12));
-    const sides = box.getSize(size).toArray(), side = sides.indexOf(Math.max(...sides));
-    if (sides[side] <= WIDE) { cells.push(new Cell(part, ladder, group)); continue; }
-    const middle = (box.min.getComponent(side) + box.max.getComponent(side)) / 2, low = (i: number) => all[16 * i + 12 + side] <= middle;
-    open.push(group.filter(low), group.filter(i => !low(i)));
+    const group = open.pop()!, halves = half(part, group, WIDE);
+    if (halves) open.push(...halves);
+    else if (group.length) cells.push(new Cell(part, ladder, group));
   }
   return cells;
 }
 
+/** `placements` parted across the longest side of the box they stand in, or
+ * nothing where that side is at most `wide` metres. */
+function half(part: InstancedMesh, placements: readonly number[], wide = 0): number[][] | undefined {
+  const all = part.instanceMatrix.array, at = new Vector3(), box = new Box3();
+  for (const i of placements) box.expandByPoint(at.fromArray(all, 16 * i + 12));
+  const sides = box.getSize(new Vector3()).toArray(), side = sides.indexOf(Math.max(...sides));
+  if (!(sides[side] > wide)) return undefined;
+  const middle = (box.min.getComponent(side) + box.max.getComponent(side)) / 2, low = (i: number) => all[16 * i + 12 + side] <= middle;
+  return [placements.filter(low), placements.filter(i => !low(i))];
+}
+
 /** `whole` with the triangles of one level, and the normals they give. */
-function bare(whole: BufferGeometry, { indices, error }: ElementLevel, largest: number): Level {
+function bare(whole: BufferGeometry, indices: Uint32Array, error: number): Level {
   const geometry = new BufferGeometry();
   for (const [name, a] of Object.entries(whole.attributes)) if (name !== "normal" && !(a instanceof InstancedBufferAttribute)) geometry.setAttribute(name, a);
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.computeVertexNormals();
-  return { error: error * largest, geometry };
+  return { error, triangles: indices.length / 3, geometry };
 }

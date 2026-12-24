@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     foliage::{transform_point, Element, Instances, Level},
-    math::Vec3,
+    math::{Transcendental, Vec3},
 };
 use std::ops::Range;
 
@@ -23,6 +23,8 @@ struct Mesh {
     indices: Vec<u32>,
     /// Where each part ends in the two.
     ends: Vec<[usize; 2]>,
+    /// What the parts cover up to the end of each, face on.
+    areas: Vec<f64>,
 }
 
 impl Mesh {
@@ -33,7 +35,11 @@ impl Mesh {
         let mut sources = Vec::new();
         let mut indices = Vec::new();
         let mut ends = Vec::with_capacity(drawn.len());
-        for part in drawn {
+        let mut areas = Vec::with_capacity(drawn.len());
+        let mut area = 0.0;
+        for (own_area, part) in drawn {
+            area += own_area;
+            areas.push(area);
             for v in part {
                 let at = &mut own[v as usize];
                 if *at == u32::MAX {
@@ -48,6 +54,7 @@ impl Mesh {
             sources,
             indices,
             ends,
+            areas,
         }
     }
 
@@ -64,9 +71,9 @@ impl Mesh {
     }
 }
 
-/// The triangles of a mesh by the parts that share no vertex, the largest
-/// first.
-fn parts(positions: &[Vec3], indices: &[u32]) -> Vec<Vec<u32>> {
+/// The triangles of a mesh by the parts that share no vertex, each with its
+/// area, the largest first.
+fn parts(positions: &[Vec3], indices: &[u32]) -> Vec<(f64, Vec<u32>)> {
     let triangles = indices.as_chunks::<3>().0;
     let mut part: Vec<usize> = (0..positions.len()).collect();
     let mut joined = true;
@@ -83,12 +90,12 @@ fn parts(positions: &[Vec3], indices: &[u32]) -> Vec<Vec<u32>> {
     for t in triangles {
         let [a, b, c] = t.map(|v| positions[v as usize]);
         let (area, held) = &mut of[part[t[0] as usize]];
-        *area += (b - a).cross(c - a).length();
+        *area += (b - a).cross(c - a).length() / 2.0;
         held.extend(t);
     }
     of.retain(|(_, held)| !held.is_empty());
     of.sort_by(|a, b| b.0.total_cmp(&a.0));
-    of.into_iter().map(|(_, held)| held).collect()
+    of
 }
 
 /// Every leaf of a tree, or every flower.
@@ -96,6 +103,8 @@ pub(super) struct Crown<'a> {
     element: &'a Element,
     instances: &'a Instances,
     matrices: Vec<[f32; 16]>,
+    /// The placements that draw the element: a rachis bears no flower.
+    drawn: Vec<u32>,
     /// The element at its coarsest.
     mesh: Mesh,
     /// A ball round the element: its middle and radius.
@@ -150,6 +159,8 @@ struct Fit {
     own: [Vec3; 3],
     to: [Vec3; 3],
     by: [f64; 3],
+    /// What its leaves cover, each alone, over what it covers.
+    layers: f64,
 }
 
 impl Fit {
@@ -167,12 +178,18 @@ impl Fit {
 }
 
 impl<'a> Crown<'a> {
-    pub(super) fn new(element: &'a Element, instances: &'a Instances) -> Option<Self> {
+    /// `bare` marks, in a placement's third word, those that do not draw it.
+    pub(super) fn new(element: &'a Element, instances: &'a Instances, bare: u32) -> Option<Self> {
         let (low, high) = extent(element.corners().into_iter());
         let reach = (high - low).length() / 2.0;
         // A level that strays past the element itself has no shape left.
         let coarsest = element.levels.iter().find(|l| l.deviation < reach)?;
-        if instances.is_empty() {
+        let leaves = (0..).zip(&instances.leaves);
+        let drawn: Vec<u32> = leaves
+            .filter(|(_, leaf)| leaf[2] & bare == 0)
+            .map(|(i, _)| i)
+            .collect();
+        if drawn.is_empty() {
             return None;
         }
         let matrices: Vec<_> = instances.matrices().collect();
@@ -180,6 +197,7 @@ impl<'a> Crown<'a> {
             element,
             instances,
             matrices,
+            drawn,
             mesh: Mesh::of(element, coarsest),
             ball: (low.lerp(high, 0.5), reach),
             spreads: Vec::new(),
@@ -203,12 +221,12 @@ impl<'a> Crown<'a> {
     }
 
     pub(super) fn len(&self) -> usize {
-        self.matrices.len()
+        self.drawn.len()
     }
 
     /// The box round every one's middle.
     pub(super) fn middles(&self) -> impl Iterator<Item = Vec3> + '_ {
-        self.spreads.iter().map(|s| s.middle)
+        self.drawn.iter().map(|&i| self.spreads[i as usize].middle)
     }
 
     /// How far a flower's petals and its fruit's skin have grown.
@@ -232,7 +250,9 @@ impl<'a> Crown<'a> {
     /// Covers what all of them cover, each drawn in full.
     pub(super) fn cover(&self, cover: &mut Cover) {
         let mut solids: Vec<([u8; 2], Solid)> = Vec::new();
-        for (i, m) in self.matrices.iter().enumerate() {
+        for &i in &self.drawn {
+            let i = i as usize;
+            let m = &self.matrices[i];
             let stage = self.stage(i);
             let held = solids.binary_search_by_key(&stage, |s| s.0);
             let held = held.unwrap_or_else(|at| {
@@ -262,8 +282,14 @@ impl<'a> Crown<'a> {
     pub(super) fn pieces(&self, size: f64) -> Pieces {
         let at: Vec<Vec3> = self.middles().collect();
         let sky = &self.instances.sky_visibility;
-        let sky = |i: u32| f64::from(sky.get(i as usize).copied().unwrap_or(255)) / 255.0;
-        let (order, groups) = boxes(&at, sky, size);
+        let sky = |k: u32| {
+            let i = self.drawn[k as usize] as usize;
+            f64::from(sky.get(i).copied().unwrap_or(255)) / 255.0
+        };
+        let (mut order, groups) = boxes(&at, sky, size);
+        for i in &mut order {
+            *i = self.drawn[*i as usize];
+        }
         Pieces { order, groups }
     }
 
@@ -318,12 +344,15 @@ impl<'a> Crown<'a> {
         // A few leaves far apart cover little of the group they span, and the
         // piece no more: it is as wide as their area makes it.
         let wide = wide * (whole.amount / (long * by(1)).max(1e-12)).min(1.0);
+        let areas = &self.mesh.areas;
+        let share = areas[self.mesh.parts(group.len()).max(1) - 1] / areas[areas.len() - 1];
         Fit {
             from: own.spread.middle,
             middle: whole.middle + to[0] * (low - own.ends[0] * long),
             own: axes,
             to,
             by: [long, wide * by(1), wide * by(2).min(by(1))],
+            layers: whole.amount / (share * long * wide * by(1)).max(1e-12),
         }
     }
 
@@ -366,9 +395,14 @@ impl<'a> Crown<'a> {
                 .iter()
                 .map(|&i| u32::from(sky.get(i as usize).copied().unwrap_or(255)))
                 .sum();
+            let lit = if group.len() > 1 {
+                lit(fit.layers)
+            } else {
+                1.0
+            };
             for (p, n) in own.iter().zip(normals(own, indices)) {
                 super::push(&mut out.positions, fit.point(*p));
-                super::push_normal(&mut out.normals, fit.normal(n));
+                super::push_normal(&mut out.normals, fit.normal(n), lit);
             }
             for &v in sources {
                 let at = 2 * v as usize;
@@ -383,6 +417,24 @@ impl<'a> Crown<'a> {
     }
 }
 
+/// Of the leaves an eye sees of a group, the share the sun behind it still
+/// reaches. Leaves strewn over a place cover `1 - e^-d` of it where they are
+/// `d` thick, and so stand `d / (1 - e^-d)` deep on what they cover. An eye
+/// and a sun on opposite sides both reach a leaf through all the others,
+/// `d e^-d` of them, which is `layers - d` of what is seen.
+fn lit(layers: f64) -> f64 {
+    if layers <= 1.0 {
+        return 1.0;
+    }
+    // Newton's steps down to the only depth above none.
+    let mut d = layers;
+    for _ in 0..12 {
+        let past = (-d).exp_fixed();
+        d -= (d - layers * (1.0 - past)) / (1.0 - layers * past).max(1e-9);
+    }
+    (layers - d).clamp(0.0, 1.0)
+}
+
 /// Smooth normals, each triangle counting by its area.
 fn normals(points: &[Vec3], indices: &[u32]) -> Vec<Vec3> {
     let mut out = vec![Vec3::ZERO; points.len()];
@@ -392,4 +444,19 @@ fn normals(points: &[Vec3], indices: &[u32]) -> Vec<Vec3> {
         t.iter().for_each(|&i| out[i as usize] += face);
     }
     out.into_iter().map(Vec3::normalized).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_deeper_group_lets_less_sun_through() {
+        for depth in [0.01, 0.5, 1.5, 4.0f64] {
+            let past = (-depth).exp_fixed();
+            let layers = depth / (1.0 - past);
+            assert!((lit(layers) - layers * past).abs() < 1e-6, "{depth} deep");
+        }
+        assert_eq!([lit(0.4), lit(1.0)], [1.0, 1.0]);
+    }
 }

@@ -58,7 +58,8 @@ pub struct Step {
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct StepFoliage {
     pub positions: Vec<f32>,
-    /// Four snorm8 a vertex, the last unused.
+    /// Four snorm8 a vertex. The last is the share of the sun that comes
+    /// through the group its piece stands for, met from behind.
     pub normals: Vec<i8>,
     pub indices: Vec<u32>,
     /// Two floats a vertex, its place on the leaf or the flower
@@ -75,7 +76,7 @@ pub struct StepFoliage {
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct StepWood {
     pub positions: Vec<f32>,
-    /// Four snorm8 a vertex, the last unused.
+    /// Four snorm8 a vertex, the last always 1.
     pub normals: Vec<i8>,
     pub indices: Vec<u32>,
     /// Two unorm8 a vertex, its shares of mature bark and of young shoot,
@@ -88,9 +89,9 @@ fn push(out: &mut Vec<f32>, p: Vec3) {
     out.extend([p.x as f32, p.y as f32, p.z as f32]);
 }
 
-fn push_normal(out: &mut Vec<i8>, n: Vec3) {
+fn push_normal(out: &mut Vec<i8>, n: Vec3, lit: f64) {
     let code = |v: f64| (v * 127.0).round() as i8;
-    out.extend([code(n.x), code(n.y), code(n.z), 0]);
+    out.extend([code(n.x), code(n.y), code(n.z), code(lit)]);
 }
 
 /// Sizes are this many metres, and each half as wide as the second before it:
@@ -109,10 +110,18 @@ const THIN: f64 = 1.0 / 12.0;
 /// such a pixel.
 const STRAY: f64 = 1.0 / 24.0;
 
+type Placed<'a> = (&'a crate::foliage::Element, &'a crate::foliage::Instances);
+
+fn crowns<'a>(leaves: Option<Placed<'a>>, flowers: Option<Placed<'a>>) -> [Option<Crown<'a>>; 2] {
+    let leaves = leaves.and_then(|(e, i)| Crown::new(e, i, 0));
+    let flowers = flowers.and_then(|(e, i)| Crown::new(e, i, super::foliage::RACHIS));
+    [leaves, flowers]
+}
+
 /// The steps of a grown tree, coarsest first.
 pub(super) fn build(
     curve: &Curve,
-    leaves: Option<(&crate::foliage::Element, &crate::foliage::Instances)>,
+    leaves: Option<Placed>,
     organ: Option<&mesh::Foliage>,
     ages: BarkAges,
     request: StepsRequest,
@@ -122,7 +131,7 @@ pub(super) fn build(
         return Err(Error::InvalidInput("steps finest size"));
     }
     let flowers = organ.map(|o| (&o.element, &o.instances));
-    let crowns = [leaves, flowers].map(|c| c.and_then(|(e, i)| Crown::new(e, i)));
+    let crowns = crowns(leaves, flowers);
     let tree = Tree::new(curve, crowns, ages)?;
     let mut rung = 0;
     while size(rung + 1) <= tree.across * COARSEST {

@@ -280,7 +280,7 @@ fn ring(out: &mut StepWood, centre: Vec3, across: [Vec3; 2], radius: f64, sides:
         let (sin, cos) = (2.0 * part * k as f64).sin_cos_fixed();
         let outward = across[0] * cos + across[1] * sin;
         super::push(&mut out.positions, centre + outward * radius);
-        super::push_normal(&mut out.normals, outward);
+        super::push_normal(&mut out.normals, outward, 1.0);
     }
 }
 
@@ -295,7 +295,7 @@ fn ribbon(out: &mut StepWood, stick: &Stick, half: f64, turn: f64) {
     for end in stick.ends {
         for edge in [-side, side] {
             super::push(&mut out.positions, end + edge * (half * FRAC_PI_2));
-            super::push_normal(&mut out.normals, (edge + face) * FRAC_1_SQRT_2);
+            super::push_normal(&mut out.normals, (edge + face) * FRAC_1_SQRT_2, 1.0);
         }
     }
 }

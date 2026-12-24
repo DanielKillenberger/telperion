@@ -28,7 +28,7 @@ pub mod foliage {
         Reference, Rosette, TwigPlacement, Wedge, MAX_FRONDS, MAX_LEAFLETS, WITHERED, WORDS,
     };
     #[cfg(feature = "geometry")]
-    pub use crate::pipeline::foliage::{bloom_box, rachis_low};
+    pub use crate::pipeline::foliage::{bloom_box, rachis_low, rachis_triangles};
     pub mod plan {
         #[cfg(test)]
         pub use crate::pipeline::foliage::plan::*;

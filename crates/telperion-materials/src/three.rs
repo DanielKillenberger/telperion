@@ -2,50 +2,107 @@
 //! and the bark (`shaders/three_bark.wgsl`) with what each reads of the shared
 //! shaders, written by naga as GLSL for `WebGLRenderer` and as WGSL for
 //! `WebGPURenderer`, into checked-in TypeScript files.
-use crate::wgsl::{BARK, CROWN_LIGHT, LENTICEL, MATERIAL_MATH, PLATES, SKIN, SMOOTH};
+use crate::wgsl::{
+    BARK, CROWN_LIGHT, LENTICEL, MATERIAL_MATH, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK,
+};
 use naga::{
     back::{glsl, wgsl},
     compact::{compact, KeepUnused},
     valid::{Capabilities, ValidationFlags, Validator},
 };
+use std::collections::HashMap;
 
-/// Relative paths from workspace root to the checked-in TypeScript files.
-pub const THREE_LIGHT_RELPATH: &str = "packages/three/light.generated.ts";
-/// The bark in either language: a page loads the one its renderer reads.
-pub const THREE_BARK_RELPATHS: [&str; 2] = [
-    "packages/three/bark-glsl.generated.ts",
-    "packages/three/bark-wgsl.generated.ts",
-];
 const ENTRIES: &str = include_str!("shaders/three.wgsl");
 const BARK_ENTRY: &str = include_str!("shaders/three_bark.wgsl");
+const STALK_ENTRY: &str = include_str!("shaders/three_stalk.wgsl");
 /// A stage that asks every question, so that nothing else is kept.
 const STAGE: &str = "
 @fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
     let tissue = tree_tissue(a.x, a, b, a.y);
     let leaf = tree_leaf(a.x > b.x, a.xy, a, b, a.xyz, b.xyz, a.yzw, a.xyz, b.xyz, a.xy, b, a, b, a.y, a.zw, a.x);
-    return leaf[0] + leaf[1] + leaf[2] + vec4f(tree_round(a.xyz, b.xyz, a.yzw, b.xy), a.x) + vec4f(tree_pigment(a.x, a.y > b.y, a.xyz, b.xyz, tissue, a.yzw, b, a.x, a.y, a.xy, b, a.z, a.w) + tissue + tree_through(a.x, a.xyz, tissue, a.xyz, b.xyz, b.xyz, a.x, a.y)
+    return leaf[0] + leaf[1] + leaf[2] + vec4f(tree_round(a.xyz, b.xyz, a.yzw, b.xy), a.x) + vec4f(tree_pigment(a.x, a.y > b.y, a.xyz, b.xyz, tissue, a.yzw, b, a.x, a.y, a.xy, b, a.z, a.w) + tissue + tree_through(a.x, a.xyz, tissue, a.xyz, b.xyz, b.xyz, a.x, a.y) * tree_within(a.x, a.xyz, b.xyz)
         + tree_ambient(a.x, a.y, a.z, a.xyz, tissue, b.xyz, a, a.x, a.y, a.xyz, b.xyz, a.xyz, b.xyz, a.y),
         tree_reflected(a.x, a.y, b, a.z));
 }";
 const BARK_STAGE: &str = "
 @fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
     let rows = mat4x4f(a, b, a, b);
-    let bark = tree_bark(a.xyz, b, a.yzw, b.yzw, a.xyw, rows, rows, rows, rows, rows);
+    let bark = tree_bark(a.xyz, b, a.yzw, b.yzw, a.xyw, rows, rows, rows, rows, rows
+        , rows // PEEL
+    );
     return bark[0] + bark[1] + bark[2];
 }";
 
-/// The text of the light's file.
-pub fn light_module() -> Result<String, String> {
+const STALK_STAGE: &str = "
+@fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
+    let stalk = tree_stalk(a.xy, mat4x4f(a, b, a, b), b.xy, a, b.z);
+    return stalk[0] + stalk[1] + stalk[2];
+}";
+
+/// Every generated file: its path from the workspace root and its text. The
+/// bark is one file a language, since a page loads the one its renderer
+/// reads, and the marks of some barks, pores and peeling, are one more.
+pub fn files() -> Result<[(&'static str, String); 6], String> {
     let source = format!("{MATERIAL_MATH}\n{CROWN_LIGHT}\n{ENTRIES}\n{STAGE}");
-    let [glsl, wgsl] = written(&source, 't')?;
-    let text =
+    let [glsl, wgsl] = written(&source, 't', &mut Names::default())?;
+    let light =
         format!("export const LIGHT_GLSL = `{glsl}`;\nexport const LIGHT_WGSL = `{wgsl}`;\n");
-    Ok(headed("three.wgsl", &text))
+    let source = format!("{RACHIS}\n{STALK}\n{ORGAN}\n{STALK_ENTRY}\n{STALK_STAGE}");
+    let [glsl, wgsl] = written(&source, 's', &mut Names::default())?;
+    let stalk =
+        format!("export const STALK_GLSL = `{glsl}`;\nexport const STALK_WGSL = `{wgsl}`;\n");
+    let mut names = Names::default();
+    let plain = written(&bark_source(false), 'b', &mut names)?;
+    let marked = written(&bark_source(true), 'b', &mut names)?;
+    let bark = |text: &str| {
+        headed(
+            "three_bark.wgsl",
+            &format!("export const BARK = `{text}`;\n"),
+        )
+    };
+    let marks = |k: usize| headed("three_bark.wgsl", &marks(&plain[k], &marked[k]));
+    Ok([
+        (
+            "packages/three/light.generated.ts",
+            headed("three.wgsl", &light),
+        ),
+        (
+            "packages/three/stalk.generated.ts",
+            headed("three_stalk.wgsl", &stalk),
+        ),
+        ("packages/three/bark-glsl.generated.ts", bark(&plain[0])),
+        ("packages/three/bark-wgsl.generated.ts", bark(&plain[1])),
+        ("packages/three/marks-glsl.generated.ts", marks(0)),
+        ("packages/three/marks-wgsl.generated.ts", marks(1)),
+    ])
 }
 
-/// The texts of the bark's two files: the Studio's skin without the marks that only
-/// some barks carry.
-pub fn bark_modules() -> Result<[String; 2], String> {
+/// `marked` told from `plain`: the lines the two share by the first and one
+/// past the last of each run in `plain`, and between them its own lines.
+fn marks(plain: &str, marked: &str) -> String {
+    let lines: Vec<&str> = plain.split('\n').collect();
+    let mut parts: Vec<Result<(usize, usize), String>> = Vec::new();
+    for line in marked.split('\n') {
+        let next = match parts.last() {
+            Some(&Ok((_, end))) if lines.get(end) == Some(&line) => Some(end),
+            _ => lines.iter().position(|l| *l == line),
+        };
+        match (parts.last_mut(), next) {
+            (Some(Ok((_, end))), Some(at)) if *end == at => *end += 1,
+            (_, Some(at)) => parts.push(Ok((at, at + 1))),
+            (Some(Err(own)), None) => *own += &format!("\n{line}"),
+            (_, None) => parts.push(Err(line.into())),
+        }
+    }
+    let parts = parts.iter().map(|part| match part {
+        Ok((from, to)) => format!("[{from}, {to}]"),
+        Err(own) => format!("`{own}`"),
+    });
+    let parts = parts.collect::<Vec<_>>().join(",\n");
+    format!("export const MARKS: readonly (string | [number, number])[] = [{parts}];\n")
+}
+
+fn bark_source(marks: bool) -> String {
     let source = format!(
         "{MATERIAL_MATH}\n{CROWN_LIGHT}\n{BARK_ENTRY}\n{LENTICEL}\n{BARK}\n{PLATES}\n{SMOOTH}\n{SKIN}\n{BARK_STAGE}"
     );
@@ -59,21 +116,14 @@ pub fn bark_modules() -> Result<[String; 2], String> {
     let source = put(
         source,
         "const SMOOTH_BARK: bool = true;",
-        "const SMOOTH_BARK: bool = false;",
+        &format!("const SMOOTH_BARK: bool = {marks};"),
     );
     let dropped = |line: &str| {
-        ["// PEEL", "// BURL"]
-            .iter()
-            .any(|mark| line.trim_end().ends_with(mark))
+        let line = line.trim_end();
+        line.ends_with("// BURL") || !marks && line.ends_with("// PEEL")
     };
     let kept = source.split_inclusive('\n').filter(|line| !dropped(line));
-    let texts = written(&kept.collect::<String>(), 'b')?;
-    Ok(texts.map(|text| {
-        headed(
-            "three_bark.wgsl",
-            &format!("export const BARK = `{text}`;\n"),
-        )
-    }))
+    kept.collect()
 }
 
 /// The source with `new` for `old`, which it must hold.
@@ -92,7 +142,7 @@ fn headed(from: &str, text: &str) -> String {
 
 /// A WGSL source's functions as GLSL and as WGSL. One shader holds the light
 /// and the bark, so each names what is its own by a `letter` of its own.
-fn written(source: &str, letter: char) -> Result<[String; 2], String> {
+fn written(source: &str, letter: char, names: &mut Names) -> Result<[String; 2], String> {
     let mut module = naga::front::wgsl::parse_str(source).map_err(|e| e.emit_to_string(source))?;
     let valid = |module: &naga::Module| {
         Validator::new(ValidationFlags::all(), Capabilities::empty())
@@ -102,7 +152,7 @@ fn written(source: &str, letter: char) -> Result<[String; 2], String> {
     valid(&module)?;
     compact(&mut module, KeepUnused::No);
     flatten(&mut module);
-    shorten(&mut module, letter);
+    shorten(&mut module, letter, names);
     let info = valid(&module)?;
     let mut glsl = String::new();
     let options = glsl::Options {
@@ -168,15 +218,27 @@ fn flatten(module: &mut naga::Module) {
     }
 }
 
-/// Gives everything but the questions themselves a name of two or three letters, since the
+/// The short names given so far, by what each names, so that what two shaders
+/// share is written alike in both.
+#[derive(Default)]
+struct Names(HashMap<String, String>);
+
+impl Names {
+    /// A name of two or three letters, `thing`'s alone.
+    fn of(&mut self, thing: String) -> String {
+        let letter = |k: usize| char::from(b'a' + (k % 26) as u8);
+        let k = self.0.len();
+        let name = match k.checked_sub(26 * 26) {
+            None => [k / 26, k].map(letter).iter().collect(),
+            Some(k) => [k / 676, k / 26, k].map(letter).iter().collect(),
+        };
+        self.0.entry(thing).or_insert(name).clone()
+    }
+}
+
+/// Gives everything but the questions themselves a short name, since the
 /// file ships and no one reads it: `three.wgsl` is where the maths is read.
-fn shorten(module: &mut naga::Module, own: char) {
-    let letter = |k: usize| char::from(b'a' + (k % 26) as u8);
-    let two = (0..26 * 26).map(|k| format!("{}{}", letter(k / 26), letter(k)));
-    let three =
-        (0..26 * 26 * 26).map(|k| format!("{}{}{}", letter(k / 676), letter(k / 26), letter(k)));
-    let mut names = two.chain(three).map(Some);
-    let mut next = || names.next().expect("the maths has fewer than 18,252 names");
+fn shorten(module: &mut naga::Module, own: char, names: &mut Names) {
     let types: Vec<_> = module
         .types
         .iter()
@@ -184,29 +246,40 @@ fn shorten(module: &mut naga::Module, own: char) {
         .collect();
     for (handle, mut ty) in types {
         if let naga::TypeInner::Struct { members, .. } = &mut ty.inner {
-            ty.name = next().map(|name| format!("{}{name}", own.to_ascii_uppercase()));
-            members.iter_mut().for_each(|member| member.name = next());
+            let named = ty.name.unwrap_or_default();
+            for member in members {
+                let field = member.name.take().unwrap_or_default();
+                member.name = Some(names.of(format!("{named}.{field}")));
+            }
+            let short = names.of(format!("struct {named}"));
+            ty.name = Some(format!("{}{short}", own.to_ascii_uppercase()));
             module.types.replace(handle, ty);
         }
     }
-    for (_, constant) in module.constants.iter_mut() {
-        constant.name = next().map(|name| format!("{own}_{name}"));
+    for (handle, constant) in module.constants.iter_mut() {
+        let named = constant.name.take();
+        let named = named.unwrap_or_else(|| handle.index().to_string());
+        constant.name = Some(format!("{own}_{}", names.of(format!("const {named}"))));
     }
     for (_, function) in module.functions.iter_mut() {
-        if !function
-            .name
-            .as_ref()
-            .is_some_and(|name| name.starts_with("tree_") && name != "tree_flushed")
-        {
-            function.name = next().map(|name| format!("{own}_{name}"));
+        let named = function.name.take().unwrap_or_default();
+        let asked = named.starts_with("tree_") && named != "tree_flushed";
+        let mut inside = |kind: &str, k: usize| names.of(format!("{named} {kind} {k}"));
+        for (k, argument) in function.arguments.iter_mut().enumerate() {
+            argument.name = Some(inside("takes", k));
         }
-        function
-            .arguments
-            .iter_mut()
-            .for_each(|argument| argument.name = next());
-        for (_, name) in function.named_expressions.iter_mut() {
-            *name = next().unwrap_or_default();
+        for (k, (_, name)) in function.named_expressions.iter_mut().enumerate() {
+            *name = inside("lets", k);
         }
+        for (k, (_, local)) in function.local_variables.iter_mut().enumerate() {
+            local.name = Some(inside("holds", k));
+        }
+        let short = names.of(format!("fn {named}"));
+        function.name = Some(if asked {
+            named
+        } else {
+            format!("{own}_{short}")
+        });
     }
 }
 

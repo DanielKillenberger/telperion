@@ -14,18 +14,16 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   const skin = new Float32Array(count);
   for (let i = 0; i < count; i++) skin[i] = Number(coords[2 * i] === 2);
   // One buffer for the stage and the seat: WebGPU gives a mesh eight.
-  const stage = new Float32Array(mesh.count * 6);
+  const stage = new Float32Array(mesh.count * 7);
   for (let i = 0; i < mesh.count; i++) {
     const word = development[i];
-    for (let k = 0; k < 3; k++) {
-      stage[i * 6 + k] = ((word >>> (8 * k)) & 255) / 255;
-      stage[i * 6 + 3 + k] = mesh.instanceMatrix.array[16 * i + 12 + k];
-    }
+    for (let k = 0; k < 4; k++) stage[i * 7 + k] = ((word >>> (8 * k)) & 255) / 255;
+    for (let k = 0; k < 3; k++) stage[i * 7 + 4 + k] = mesh.instanceMatrix.array[16 * i + 12 + k];
   }
-  const g = mesh.geometry, stages = new InstancedInterleavedBuffer(stage, 6);
+  const g = mesh.geometry, stages = new InstancedInterleavedBuffer(stage, 7);
   g.setAttribute("aFruitSkin", new BufferAttribute(skin, 1));
-  g.setAttribute("aStage", new InterleavedBufferAttribute(stages, 3, 0));
-  g.setAttribute("aOrigin", new InterleavedBufferAttribute(stages, 3, 3));
+  g.setAttribute("aStage", new InterleavedBufferAttribute(stages, 4, 0));
+  g.setAttribute("aOrigin", new InterleavedBufferAttribute(stages, 3, 4));
   g.setAttribute("aPetal", mesh.instanceColor!);
   mesh.instanceColor = null;
   const surface = mesh.material as Material;
@@ -34,7 +32,7 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   if (tsl) {
     const { attribute, mix, positionLocal, vec3 } = tsl;
     const mask = attribute("aFruitSkin", "float");
-    const origin = attribute("aOrigin", "vec3"), state = attribute("aStage", "vec3");
+    const origin = attribute("aOrigin", "vec3"), state = attribute("aStage", "vec4");
     const grown = positionLocal.sub(origin).mul(mix(state.x, state.y, mask)).add(origin);
     const pigment = mix(vec3(0.10, 0.24, 0.028), vec3(...ripe), state.z);
     Object.assign(surface, {
@@ -55,7 +53,7 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
     material.customProgramCacheKey = () => key;
     material.onBeforeCompile = (shader, renderer) => {
       prior(shader, renderer);
-      shader.vertexShader = "attribute float aFruitSkin; attribute vec3 aStage;\n" +
+      shader.vertexShader = "attribute float aFruitSkin; attribute vec4 aStage;\n" +
         shader.vertexShader.replace("#include <begin_vertex>",
           "#include <begin_vertex>\ntransformed *= mix(aStage.x, aStage.y, aFruitSkin);");
       if (material !== surface) return;

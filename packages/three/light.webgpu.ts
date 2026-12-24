@@ -10,7 +10,8 @@ import type * as TSL from "three/tsl";
 import { LIGHT_GLSL, LIGHT_WGSL } from "./light.generated";
 import { BLADE_STEP, type Blade } from "./leaf";
 import type { LightRows } from "./light";
-import type { Surface } from "./surface";
+import type { Bark } from "./bark";
+import type { Stalk } from "./stalk";
 import { closeNodes } from "./surface.webgpu";
 
 type Tsl = typeof TSL;
@@ -63,17 +64,21 @@ function level(tsl: Tsl, lights: Light[]) {
 
 /** Lights `material` as `./light`'s `lightTree` does, in node form. */
 export function lightNodes(
-  material: MeshStandardMaterial, rows: LightRows, tsl: Tsl, maps: { bark?: Surface & { rows: Matrix4[] }; leaf?: Blade } = {},
+  material: MeshStandardMaterial, rows: LightRows, tsl: Tsl, maps: { bark?: Bark & { rows: Matrix4[] }; leaf?: Blade; stalk?: Stalk } = {},
 ): void {
   const t = tsl as unknown as Record<string, Node>;
   const row = Object.fromEntries(Object.entries(rows).map(([name, { value }]) => [name, t.uniform(value)]));
   const shade = t.attribute("aShade", "vec4"), hidden = shade.x, { normalWorld, normalWorldGeometry } = t;
   const place = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aAlong") ? t.attribute("aAlong", "vec3") : t.vec3(0))(), along = place.x;
+  const within = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aWithin") ? t.attribute("aWithin", "vec4").w : t.float(1))();
   // A fruit's skin stands past every petal and is lit as wood, as in `./light`.
   const kind = t.select(along.greaterThan(1), 0, shade.y);
   const draws = t.varying(shade.zw.add(place.z.floor().mul(t.vec2(...BLADE_STEP))).fract());
   // A coarser level's flat blade is lit as the round needles it stands for, as in `./light`.
   const flat = place.z.fract().mul(4).round(), front = flat.equal(1).or(flat.notEqual(2).and(t.frontFacing));
+  // Which stalk the point is on, as `./stalk` laid it: none, the stalk or its cup.
+  const which = t.Fn(() => maps.stalk?.laid ? t.varyingProperty("float", "vStalk") : t.float(0))(), stem = which.greaterThan(0.5);
+  const stalkColours = maps.stalk?.colours.map(colour => t.uniform(colour));
   const made = new Map<boolean, Record<string, Node>>();
   const asked = (wgpu: boolean) => {
     const own = made.get(wgpu) ?? functions(tsl, wgpu);
@@ -113,7 +118,11 @@ export function lightNodes(
           t.roughness.assign(t.roughness.add(close.rough.sub(t.materialRoughness).mul(close.shown)).clamp(0.0525, 1));
           for (const mirrored of [t.specularColor, t.specularColorBlended]) mirrored.assign(t.vec3(close.mirror));
         }
-        passed = ask.tree_tissue(kind, row.treeLeafThrough, row.treePetalThrough, close?.thick ?? row.treeTissue.x).toVar();
+        if (stalkColours) {
+          colour.assign(t.select(stem, t.select(which.greaterThan(1.0001), stalkColours[1], stalkColours[0]).mul(t.materialColor.xyz), colour));
+          for (const mirrored of [t.specularColor, t.specularColorBlended]) mirrored.assign(t.select(stem, t.vec3(1e-4), mirrored));
+        }
+        passed = ask.tree_tissue(kind, row.treeLeafThrough, row.treePetalThrough, close?.thick ?? row.treeTissue.x).mul(t.select(stem, 0, 1)).toVar();
         sunlit = t.vec3(0).toVar();
         start.call(model, b);
       };
@@ -121,7 +130,8 @@ export function lightNodes(
       model.direct = (input, b) => {
         const { lightDirection, reflectedLight } = input;
         const share = close && (input.lightNode?.light === first ? close.open.mul(close.self) : close.open);
-        const lightColor = share ? input.lightColor.mul(share).toVar() : input.lightColor;
+        const inside = ask.tree_within(within, eye, lightDirection);
+        const lightColor = input.lightColor.mul(share ? share.mul(inside) : inside).toVar();
         direct.call(model, { ...input, lightColor }, b);
         const through = ask.tree_through(kind, colour, passed, normalView, eye, lightDirection, row.treeRows.w, row.treeTissue.y);
         reflectedLight.directDiffuse.addAssign(through.mul(lightColor).mul(1 / Math.PI));
@@ -131,13 +141,14 @@ export function lightNodes(
         const { radiance, irradiance, iblIrradiance, reflectedLight } = b.context;
         const { above, below, sun } = level(tsl, b.lightsNode.getLights());
         const environment = around(t, b);
-        const taken = ask.tree_ambient(kind, hidden, normalWorld.y, colour, passed,
+        // A stalk is lit as green tissue among its flowers, not as a petal.
+        const taken = ask.tree_ambient(t.select(stem, 1, kind), hidden, normalWorld.y, colour, passed,
           t.select(kind.greaterThan(0.25).and(kind.lessThan(0.75)), row.treePetalThrough.xyz, row.treeLeaf), row.treeRows, row.treeTissue.y, row.treeTissue.z,
           irradiance.add(iblIrradiance), environment(1).add(above), environment(-1).add(below), sun, sunlit.y.div(sun.y.max(1e-6)).clamp()).toVar();
         irradiance.assign(t.vec3(0));
         iblIrradiance.assign(t.vec3(0));
         const reflected = ask.tree_reflected(kind, hidden, row.treeRows, close ? close.sheen.mul(0.04).div(close.mirror) : row.treeTissue.w);
-        radiance.mulAssign(close ? reflected.mul(close.open) : reflected);
+        radiance.mulAssign((close ? reflected.mul(close.open) : reflected).mul(t.select(stem, 0, 1)));
         reflectedLight.indirectDiffuse.addAssign((close ? taken.mul(close.open) : taken).mul(1 / Math.PI));
         indirect.call(model, b);
       };

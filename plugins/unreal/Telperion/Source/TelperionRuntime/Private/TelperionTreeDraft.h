@@ -45,6 +45,8 @@ struct FTelperionDraftSettings
     /** The override meshes that stand in for the elements. Compared, never followed: a worker holds them too. */
     const UStaticMesh* OwnLeafMesh = nullptr;
     const UStaticMesh* OwnFlowerMesh = nullptr;
+    /** How far the override leaf reaches from its own origin. */
+    double OwnLeafReachCm = 0.0;
     /** The meshes the component already holds: an element of the same key is not built again. */
     uint64 LeafKey = 0u;
     uint64 FlowerKey = 0u;

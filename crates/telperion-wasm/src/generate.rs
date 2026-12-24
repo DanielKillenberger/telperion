@@ -8,7 +8,11 @@ use std::cell::RefCell;
 use telperion_core::{
     field::Grid, foliage, math::Vec3, params, pipeline, steps, surface, Error, Result,
 };
-use telperion_materials::{outline::leaf_mask, BandShares, BarkBakeInputs, LeafBakeInputs};
+use telperion_materials::{
+    inputs::{bark_marks, peel_inputs},
+    outline::leaf_mask,
+    BandShares, BarkBakeInputs, LeafBakeInputs,
+};
 
 #[derive(Default)]
 pub(crate) struct Output {
@@ -306,8 +310,13 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .flat_map(|p| [p.x as f32, p.y as f32, p.z as f32])
             .collect();
         organ_levels = ladder(&organ.element);
+        // A species without a rachis has none to draw.
+        let rachis = match f.applied().bloom.rachis > 0.0 {
+            true => foliage::rachis_triangles(&organ.element),
+            false => &[],
+        };
+        out.organ_indices = [&organ.element.indices, rachis].concat();
         out.organ_levels = organ.element.level_indices;
-        out.organ_indices = organ.element.indices;
         out.organ_coords = organ.element.coords;
         out.organ = Some(organ.instances);
     }
@@ -324,6 +333,14 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         let r = o.reference;
         json!({"min": [r.min.x, r.min.y, r.min.z], "extent": [r.extent.x, r.extent.y, r.extent.z]})
     });
+    let (bloom, material) = (&f.applied().bloom, f.drawn_material());
+    let stalks = out.organ.as_ref().map(|_| {
+        json!({
+            "rows": [bloom.rachis, bloom.droop, 0.5 * bloom.pedicel_width, bloom.pedicel],
+            "load": bloom.fruit_load(),
+            "colours": material.stalk_colours(),
+        })
+    });
     if let Some(s) = o.structure {
         (out.structure, out.topology) = (s.nodes, s.topology);
         (out.roots, out.root_ends) = (s.roots, s.root_ends);
@@ -336,7 +353,6 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         (0.0, t.rings_ms)
     };
     let leaf_plan = o.plan.as_ref();
-    let material = f.drawn_material();
     let leaf_maps = o
         .element
         .as_ref()
@@ -349,6 +365,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         .as_ref()
         .filter(|_| leaf_maps.is_some())
         .map_or(0., |leaf| BandShares::of(leaf).at(material.margin_width));
+    let marks = bark_marks(&material).then(|| peel_inputs(&material, f.skeleton.seed).concat());
     let meta = json!({
         "nodes":tree.nodes.len(),"crossover":tree.crossover,
         "capped":tree.diagnostics.node_capped,"levelCapped":tree.diagnostics.level_capped,
@@ -365,7 +382,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         // its buffers are read field by field through `step_ptr`.
         "steps":out.steps.iter().map(|s| json!({"error":s.error,"flowers":s.foliage.flowers})).collect::<Vec<_>>(),
         // What `bake` draws the bark's and the leaf's maps from.
-        "maps":{"bark":BarkBakeInputs::from_material(&material).values,"leaf":leaf_maps.map(|m|m.values),"margin":margin},
+        "maps":{"bark":BarkBakeInputs::from_material(&material).values,"leaf":leaf_maps.map(|m|m.values),"margin":margin,"marks":marks},
         "foliageBounds":leaf_bounds,
         // The box every leaf position is quantised against. A reader of the
         // placement buffer decodes its three words with nothing else.
@@ -384,6 +401,9 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         // The box the flowers' florets are quantised against; null where
         // the tree grew none.
         "organReference":organ_reference,
+        // What the flowers' stalks are laid from (`stalk.wgsl`), and the
+        // colours of the stalk and of the cup that ends it.
+        "organStalks":stalks,
         "biologicalUnits": if places && o.element.as_ref().is_some_and(|e| e.anatomy.is_some()) { Some(retained_count) } else { None },
         // The field's grid: its side, its cell and its least corner.
         "field":grid,

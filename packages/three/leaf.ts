@@ -2,6 +2,7 @@
  * from the two maps `./surface` bakes and the reference renderer's own maths
  * (`tree_leaf` of `./light.generated`). A leaf's place on its blade is its
  * `aAlong`; a leaf without one takes the maps' means, so its colour holds. */
+import type { ElementLevel } from "telperion";
 import type { Surface } from "./surface";
 
 /** The leaves' maps, and the share of a blade its coloured margin covers. */
@@ -51,4 +52,13 @@ export function bladed(coords: Float32Array, indices: ArrayLike<number>, flat?: 
     along.set([coords[2 * v], coords[2 * v + 1], blade + (flat?.[v] ?? 0) / 4], 3 * v);
   }
   return along;
+}
+
+/** A coarser level's triangles, and those of the stalk that stand behind the
+ * finest level in `indices`: a stalk has no coarser level of its own. */
+export function withStalk(level: Uint32Array, indices: Uint32Array, levels: readonly ElementLevel[]): Uint32Array {
+  const stalk = indices.subarray(levels.at(-1)!.indices.length), all = new Uint32Array(level.length + stalk.length);
+  all.set(level);
+  all.set(stalk, level.length);
+  return all;
 }

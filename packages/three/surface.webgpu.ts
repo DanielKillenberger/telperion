@@ -4,6 +4,7 @@
  * `./light.webgpu` reads the rest of it from there. */
 import { DynamicDrawUsage, InterleavedBufferAttribute, type BufferGeometry, type DirectionalLight, type InstancedMesh, type Light, type Matrix4 } from "three";
 import type * as TSL from "three/tsl";
+import { drawable, type Bark } from "./bark";
 import { BARK as BARK_GLSL } from "./bark-glsl.generated";
 import { BARK as BARK_WGSL } from "./bark-wgsl.generated";
 import type { Blade } from "./leaf";
@@ -19,14 +20,21 @@ interface Builder { geometry: BufferGeometry; object: InstancedMesh; lightsNode?
 export interface Close { shown: Node; colour: Node; rough: Node; mirror: Node; sheen: Node; thick: Node; open: Node; self: Node }
 
 /** `tree_bark` as a callable node that takes its two maps before the rest. */
-function barkFunction(t: Record<string, Node>, wgpu: boolean): Node {
+function barkFunction(t: Record<string, Node>, wgpu: boolean, { marks }: Bark): Node {
   const [entry, handed] = wgpu
     ? ["fn tree_bark(", "barkA:texture_2d<f32>,barkB:texture_2d<f32>,barkS:sampler,"] : ["mat4 tree_bark(", "sampler2D barkA,sampler2D barkB,"];
   // Three.js declares the maps and names a map's sampler after it.
-  const source = wgpu ? BARK_WGSL.replace(/@group\(0\)\s*@binding\(\d\)\s*var bark_\w+:[^;]+;/g, "").replaceAll("bark_repeat", "bark_atlas_a_sampler")
-    : BARK_GLSL.replace(/uniform[^;]*sampler2D[^;]+;/g, "");
+  const source = wgpu ? (marks?.shader?.wgsl ?? BARK_WGSL).replace(/@group\(0\)\s*@binding\(\d\)\s*var bark_\w+:[^;]+;/g, "").replaceAll("bark_repeat", "bark_atlas_a_sampler")
+    : (marks?.shader?.glsl ?? BARK_GLSL).replace(/uniform[^;]*sampler2D[^;]+;/g, "");
   const at = source.indexOf(entry);
   return (wgpu ? t.wgslFn : t.glslFn)(entry + handed + source.slice(at + entry.length), [(wgpu ? t.wgsl : t.glsl)(source.slice(0, at))]);
+}
+
+/** The columns of an instance's matrix: views of the matrices, as Three.js
+ * makes them, so that all share one buffer. */
+export function placedColumns(t: Record<string, Node>, { instanceMatrix }: InstancedMesh): Node[] {
+  const attribute = instanceMatrix.usage === DynamicDrawUsage ? t.instancedDynamicBufferAttribute : t.instancedBufferAttribute;
+  return [0, 4, 8, 12].map(at => attribute(new InterleavedBufferAttribute(instanceMatrix as never, 4, at)));
 }
 
 /** Where the tree stands and its size, which its bark is measured from. */
@@ -34,18 +42,16 @@ function stand(t: Record<string, Node>, { object }: Builder): Node {
   const { modelWorldMatrix: world } = t;
   let turned = world.mul(t.vec4(1, 0, 0, 0)).xyz, foot = world.mul(t.vec4(0, 0, 0, 1)).xyz;
   if (object.isInstancedMesh) {
-    // Views of the matrices, as Three.js makes them, so the columns share one buffer.
-    const attribute = object.instanceMatrix.usage === DynamicDrawUsage ? t.instancedDynamicBufferAttribute : t.instancedBufferAttribute;
-    const column = (at: number) => attribute(new InterleavedBufferAttribute(object.instanceMatrix as never, 4, at));
-    turned = world.mul(t.vec4(column(0).xyz, 0)).xyz;
-    foot = world.mul(t.vec4(column(12).xyz, 1)).xyz;
+    const placed = placedColumns(t, object);
+    turned = world.mul(t.vec4(placed[0].xyz, 0)).xyz;
+    foot = world.mul(t.vec4(placed[3].xyz, 1)).xyz;
   }
   return t.varying(t.vec4(foot, turned.length()));
 }
 
 /** Sets `material`'s normal from its maps and returns what else they hold. */
 export function closeNodes(
-  tsl: typeof TSL, { bark, leaf }: { bark?: Surface & { rows: Matrix4[] }; leaf?: Blade },
+  tsl: typeof TSL, { bark, leaf }: { bark?: Bark & { rows: Matrix4[] }; leaf?: Blade },
   row: Record<string, Node>, kind: Node, draws: Node, hidden: Node, ask: (wgpu: boolean) => Record<string, Node>, front: Node, seen: (wgpu: boolean) => Node,
 ): { normalNode: Node; close: Close } {
   const t = tsl as unknown as Record<string, Node>;
@@ -57,7 +63,7 @@ export function closeNodes(
   const map = (surface: Surface, k: 0 | 1, name: string) => t.texture(surface.maps[k].value).setName(name).onRenderUpdate(() => surface.maps[k].value);
   const shown = (surface: Surface) => t.uniform(0).onRenderUpdate(() => surface.shown.value);
   const barkMaps = bark && [map(bark, 0, "bark_atlas_a"), map(bark, 1, "bark_atlas_b")], barkShown = bark && shown(bark);
-  const barkRows = bark?.rows.map(rows => t.uniform(rows)) ?? [];
+  const barkRows = bark ? [...bark.rows, ...bark.marks ? [bark.marks.rows] : []].map(rows => t.uniform(rows)) : [];
   const leafMaps = leaf && [map(leaf, 0, "leaf_atlas_a"), map(leaf, 1, "leaf_atlas_b")], leafShown = leaf && shown(leaf);
   const asked = new Map<boolean, Node>();
 
@@ -72,8 +78,8 @@ export function closeNodes(
     close.thick.assign(row.treeTissue.x);
     close.open.assign(1);
     close.self.assign(1);
-    if (barkMaps && geometry.hasAttribute("aBark")) {
-      if (!asked.has(wgpu)) asked.set(wgpu, barkFunction(t, wgpu));
+    if (barkMaps && drawable(bark) && geometry.hasAttribute("aBark")) {
+      if (!asked.has(wgpu)) asked.set(wgpu, barkFunction(t, wgpu, bark));
       const at = t.attribute("aBark", "vec4"), range = at.w.mul(1024), turn = at.y.mul(2 * Math.PI);
       const chart = t.varying(t.vec4(at.x.mul(range), turn.cos(), turn.sin(), at.z.mul(at.z).mul(range)));
       const tree = stand(t, builder), view = t.cameraViewMatrix;

@@ -24,7 +24,7 @@
 |  | 0.4 m, 100 m | 20,952 + 20,656 | 103.4 / 102.8 % | 1 px | 1.3 of 140 px | 108.6 / **116.1** % |
 |  | 0.2 m, 50 m | 48,840 + 49,566 | 103.4 / 103.1 % | 1 px | 1.7 of 286 px | 107.1 / **114.0** % |
 
-The bar: top within 2 pixels or 1.5 %, outline within 2 pixels or 2.5 % on every side, cover 95 to 105 % on average and 90 % on each side, light within 10 %. Shape and cover are read from 8 sides, light from 2, with the sun behind the camera and before it. Every step holds height, outline and cover. **Seven light numbers on four trees are over 110 %:** the spruce's two finest steps with the sun, and against it the pine's 0.8 m, the birch's 1.6 m and all three of the oak. The host accepted the spruce, the pine and the oak as measured on 24 Dec 2026, the oak then at 117 %, and the bar stays: the second pull request brings the trees under it.
+The bar: top within 2 pixels or 1.5 %, outline within 2 pixels or 2.5 % on every side, cover 95 to 105 % on average and 90 % on each side, light within 10 %. Shape and cover are read from 8 sides, light from 2, with the sun behind the camera and before it. Every step holds height, outline and cover. **Seven light numbers on four trees are over 110 %:** the spruce's two finest steps with the sun, and against it the pine's 0.8 m, the birch's 1.6 m and all three of the oak. The host accepted them on 24 Dec 2026 for the first pull request only, the oak up to 120 % and the birch's 1.6 m step up to 112 %. The bar stays: the second pull request has to bring oak, birch, spruce and pine under it.
 
 `still-<tree>.jpg` has one row a step at 6 pixels a group: the full tree, the same drawn sharply, the step, then the three against the sun. `still-spruce-heights.jpg` and `still-oak-heights.jpg` show the trees 80, 160 and 320 pixels high.
 
@@ -66,7 +66,22 @@ The grown trees without their leaves, 6 pixels a group:
 |  | 0.4 m | 100.0 / 99.5 % | **3** px | 2.5 of 138 px |
 |  | 0.2 m | 100.5 / 99.7 % | 3 px | 4.2 of 284 px |
 
-Cover holds everywhere. The top misses its 2 pixels on the birch, the cherry and the oak, and the outline misses by up to half a pixel on the cherry's two coarser steps. The top is off one way or the other: a twig's tip is a fraction of a pixel wide there, so which pixel first shows it is chance. Read four times as finely, the birch and the oak hold, the birch's top at most 1.5 of these pixels off and the oak's 1.
+Cover holds everywhere. The top misses its 2 pixels on the birch, the cherry and the oak, and the outline misses by up to half a pixel on the cherry's two coarser steps. The top is off one way or the other: a twig's tip is a fraction of a pixel wide there, so which pixel first shows it is chance. Read four times as finely, from the same distances and in the same pixels as above:
+
+| Tree, bare | Step | Top off | Outline off |
+|---|---|---|---|
+| Yoshino cherry | 0.8 m | 0.8 px | 1.3 of 53 px |
+|  | 0.4 m | 0.5 px | 1.8 of 109 px |
+|  | 0.2 m | 0.3 px | 1.6 of 234 px |
+| Silver birch | 1.6 m | 1.0 px | 1.5 of 57 px |
+|  | 0.8 m | 1.3 px | 2.0 of 115 px |
+|  | 0.4 m | 1.5 px | 2.5 of 237 px |
+|  | 0.2 m | 0 px | 2.4 of 491 px |
+| Oregon white oak | 0.8 m | 1.0 px | 1.4 of 71 px |
+|  | 0.4 m | 0.5 px | 1.4 of 150 px |
+|  | 0.2 m | 0.3 px | 1.1 of 333 px |
+
+All three are inside the bar there, the cherry too, so the error is the sampling of thin twigs and not the shape. The host set the limits for a bare tree on that condition: top within 5 pixels, outline within 3.5 pixels or 2.5 %.
 
 ## WebGPU
 

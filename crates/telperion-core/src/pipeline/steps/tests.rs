@@ -47,8 +47,8 @@ struct Strays {
 fn strays(g: &Grown) -> Vec<Strays> {
     let flowers = g.organ.as_ref().map(|o| (&o.element, &o.instances));
     let leaves = g.leaves.as_ref().map(|(e, i)| (e, i));
-    let crowns = || [leaves, flowers].map(|c| c.and_then(|(e, i)| Crown::new(e, i)));
-    let tree = Tree::new(&g.curve, crowns(), BarkAges::default()).unwrap();
+    let crowns = crowns(leaves, flowers);
+    let tree = Tree::new(&g.curve, crowns, BarkAges::default()).unwrap();
     let sides = [0.0, 0.5].map(|turn| {
         let mut full = tree.empty.turned(turn);
         let empty = full.clone();
@@ -253,6 +253,18 @@ fn a_step_is_whole_and_says_what_each_vertex_is() {
             };
             assert!((f.placements[v] as usize) < of.len());
         }
+    }
+}
+
+#[test]
+fn a_rachis_is_no_flower() {
+    let g = grown(&aged(Preset::Laurelin, Some(14.0), 0));
+    let placed = &g.organ.as_ref().unwrap().instances.leaves;
+    let rachis = |i: u32| placed[i as usize][2] & crate::pipeline::foliage::RACHIS != 0;
+    assert!((0..placed.len() as u32).any(rachis));
+    for Step { foliage: f, .. } in &g.steps {
+        let flowers = &f.placements[f.flowers..];
+        assert!(!flowers.is_empty() && !flowers.iter().any(|&i| rachis(i)));
     }
 }
 
