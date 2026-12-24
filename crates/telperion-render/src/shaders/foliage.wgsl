@@ -502,7 +502,8 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     }
     let width = max(pixel.x,pixel.y);
     let subpixel = leaf_filter(width, surface.w);
-    let ss = leaf_occlusion(in.clip.xy, world, subpixel);
+    // The coordinates of a stalk and a fruit do not tell its size.
+    let ss = leaf_occlusion(in.clip.xy, world, select(subpixel, 0.0, flower));
     let incident = u.sun.rgb * min(sunlight_at(world, receiver, in.clip.xy), ss.y);
     let nv_geom = saturate(abs(dot(geometric, eye)));
     let atlas_blur = leaf_pleat_blur(subpixel, nv_geom);
