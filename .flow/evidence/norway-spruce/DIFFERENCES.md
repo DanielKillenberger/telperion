@@ -1,5 +1,50 @@
 # Norway spruce: straight sticks round a pole
 
+24 December 2026, builder. **Second round, five tries: this part is the current state.** The first round below is kept as the record. The shipped preset is not changed, and no physiology row was moved.
+
+## Second round
+
+Two versions, all rows in `versions.json`. **`last` is the one I recommend.** `richer` is fuller and taller, and costs more. `before-after.jpg` shows seed 1 of shipped, last and richer beside the photographs.
+
+They share every row but two: `/traits/form/fineShootLeafM2` 0.0135 in last, 0.0085 in richer; `/traits/form/twigReachM` 0.46 and 0.42.
+
+| Mean of seeds 1 to 3 | aim | shipped | last | richer |
+|---|---|---|---|---|
+| branches, 25 years | 11,949 | 11,949 | **8,379** | 13,271 |
+| needle sprays, 25 years | 21,419 (1.3 times) | 16,476 | **21,098** | 35,436 |
+| branches, 60 years | 103,696 | 103,696 | **51,712** | 84,091 |
+| needle sprays, 60 years | 213,754 (1.3 times) | 164,426 | **144,703** | 247,485 |
+| height, 25 and 60 years, m | | 8.2, 23.1 | 7.5, 20.0 | 8.1, 22.3 |
+| time, 25 and 60 years, s | | 0.19, 1.22 | 0.19, 1.25 | 0.24, 1.84 |
+| peak memory, 25 and 60 years, MB | | 70, 487 | 71, 398 | 80, 547 |
+
+`last` meets the aim at both ages. `richer` misses it on sprays at both ages and on branches at 25 years. On all twelve seeds `last` has 1.22 times the shipped sprays at 25 years.
+
+Time and memory: `species_measure`, whole process, so with the measuring, seed 1, mean of three runs, `ci` profile, M3 Max, `RAYON_NUM_THREADS` 4. One run of richer at 60 years took 6.4 s by the clock with 2.0 s of processor time, so the machine was busy; I left its clock time out. Drawing speed was not measured.
+
+**The three faults of the first round**
+
+| Fault | Ending |
+|---|---|
+| young tree one shaggy mass, no spire | **mended**: `F/twigForkProb` 0 takes away the bare forked twigs, `F/twigReachM` 0.46 tightens the branches, `F/lateralPlanarity` 0.66. Branches read one by one with sky between, the tip is pointed, on all twelve seeds |
+| needles grey and pale | **mended**: `M/leafSheen` 0 and `M/leafReflectance` 0.02 take off the blue sky light that greyed them; front and back of the needle are warmer. Drawn with the sun on the side of the camera, as in the photographs, the hue is 80 to 83 degrees; S1 has 87 to 99, S2 56 to 58, shipped 99 to 106. In the shade the needles are more saturated than in S1 |
+| tall tree ends in a flat hem on the ground | **mended**: `F/lateralAngleTarget` -0.5 with `F/boughUpturn` 1.2 lifts the ends of the low limbs; they end at different heights |
+
+**Still different**
+
+| Difference | Ending |
+|---|---|
+| tall tree: limbs in level tiers, with sky at the trunk between them | **still reachable in part**: `richer` closes some of it for its price; `F/lateralPlanarity` 0.45 to 0.55 closes more, but the young tree gets shaggy again |
+| side shoots do not hang in even curtains as in S3 | **not settled**: `F/twigDroopLo` 3 and 4 with short twigs hang a little; no value I tried gives S3's curtains. Not swept on this version, so I do not call it an engine gap |
+| 60-year tree 3 m shorter than shipped | **still reachable**: `F/apicalControl` 0.72 instead of 0.71 gave 21.2 m on the try before; richer is 22.3 m |
+| slim on seeds 2, 4, 5, 6 and 8 at 60 years | **not settled**: `F/apicalControl` 0.68 to 0.7 broadens but shortens |
+| limb wood shows dark through the needles | **not settled** |
+| one low limb much longer than the rest on young seeds 1 and 3; bare trunk foot on some young trees | **not settled**; the shipped tree has both |
+
+Both versions on seeds 1 to 12, same cameras as before: `target/m7/large5/norway-spruce/round-2/` of the main checkout. Not looked at in the forest, the film, the browser or at the coarser steps. No tests or gate were run.
+
+# First round
+
 24 December 2026, builder. For the owner's look and the sorter. **The shipped preset is not changed.**
 
 **Outcome.** The side shoots fill in with values. The sticks with sky between them are not an engine gap. The tall tree (60 years) now reads as a dense cone down to the ground. The young tree (25 years) is dense too but still too shaggy; the rows that mend most of that are found (first two rows under "Still different") but not joined into a version, because the eight tries were used.
