@@ -1229,3 +1229,36 @@ W2: F/boughUpturn=.8,F/lateralAngleTarget=1.4,F/lateralPitchHi=.8,F/tropism=1,F/
 W3: F/boughUpturn=.7,F/lateralAngleTarget=1.35,F/lateralPitchHi=.8,F/insertionRad=.5,F/basalDecumbency=0,F/tropism=1.5,F/tropismHi=.6
 W4: F/boughUpturn=1.2,F/lateralAngleTarget=1.2,F/lateralPitchHi=.4,F/insertionRad=.6,F/tropism=2,F/tropismHi=.4,F/basalStoolSpread=.6
 W5: F/boughUpturn=1.2,F/lateralAngleTarget=1.5,F/lateralPitchHi=1,F/tropism=1.8,F/tropismHi=.7,F/shootOrthotropy=.4,F/wanderRadPerM=1.2,F/wanderHi=1
+
+## 24 December, after the verdict of 15:35: teak, all over the version the owner saw
+T1: F/branchReadiness=0.75,F/shootOrthotropy=0.2,F/paAgingRate=0.006,F/apicalControl=0.05,F/crownArrest=0.3
+T2: F/branchReadiness=0.6,F/shootOrthotropy=0.35,F/paAgingRate=0.006,F/apicalControl=0.05,F/crownArrest=0.5,F/oppositeBranching=0.3,F/sympodialAbort=0.45,F/sympodialOrderDecay=0.4
+T3: F/branchReadiness=0.75,F/shootOrthotropy=0.1,F/paAgingRate=0.0055,F/apicalControl=0.05,F/crownArrest=0.2,F/wanderRadPerM=0.8
+T4: F/branchReadiness=0.8,F/shootOrthotropy=0.2,F/paAgingRate=0.0055,F/apicalControl=0.05,F/crownArrest=0.3,F/wanderRadPerM=0.65,F/sympodialAbort=0.45,F/sympodialOrderDecay=0.5,F/oppositeBranching=0.4
+T5: F/branchReadiness=0.75,F/shootOrthotropy=0.15,F/paAgingRate=0.006,F/apicalControl=0.05,F/crownArrest=0.25,F/wanderRadPerM=0.8,F/oppositeBranching=0.4
+U1: F/apicalControl=.1,F/sympodialOrderDecay=.4
+U2: F/apicalControl=.1,F/sympodialOrderDecay=.4,F/insertionRad=.3,F/whorlStrength=0,F/acrotonyStart=.2,F/paStepBranch=.2,F/crownClearStrength=7
+sweep on U1, 140 years, seeds 1 and 2:
+U1: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4
+clear.35: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/crownClearFrac=.35
+clearS4: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/crownClearStrength=4
+acro.2: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/acrotonyStart=.2
+acro.9: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/acrotonyStart=.9
+ready1.6: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/branchReadiness=1.6
+ready2.2: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/branchReadiness=2.2
+step.15: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/paStepBranch=.15
+step.6: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/paStepBranch=.6
+abort.15: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/sympodialAbort=.15
+abort.7: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/sympodialAbort=.7
+ins.3: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/insertionRad=.3
+opp0: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/oppositeBranching=0
+opp1: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/oppositeBranching=1
+height80: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/heightScale=80
+smax2.6: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/shootMaxM=2.6
+smax1.3: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/shootMaxM=1.3
+stock2: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/budStockPerM=2
+arrest.4: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/crownArrest=.4
+ortho.1: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/shootOrthotropy=.1
+whorl0: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/whorlStrength=0
+pslope: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/insertionPaSlope=-.8
+decay.15: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/sympodialOrderDecay=.15

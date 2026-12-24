@@ -99,7 +99,30 @@
 
 ## 185 Teak (140 and 60 years, photographs 185i and 185ks)
 
-**Last round, five more tries.** This is the current state; it replaces the list from the round before. Rows: `last` in `versions-185.json`, the round before is kept there as `round before`. Twelve seeds at both ages, all tries: `target/m7/large5/185/round-3/`; tries in `sweeps-24-dec/tries.txt`.
+**After the verdict of 24 December, 15:35.** The owner: "Not yet (doesn't fork it's branches and has too many to regular branches directly off the trunk)". Seven tries, each on seeds 1 to 3 at 60 and 140 years. **The version the owner saw stays the recommended one** (`last` in `versions-185.json`): none is plainly better at the whole tree. The best, U2, is kept beside it as `tried 24 Dec, limbs that fork (U2)`; `185-forks.jpg` shows both beside the photographs. No physiology row moved.
+
+Counts at 140 years, mean of seeds 1 to 3. A main limb leaves the trunk and is at least a quarter as thick as it; a limb is at least an eighth as thick. Forks are the median over the five thickest limbs. The photograph is counted by eye from one side, so its numbers are rough.
+
+| | photograph 185i | seen by the owner | U1 | U2 |
+|---|---|---|---|---|
+| main limbs | 3 to 4, two of them steep leaders | 3.7 | 5.3 | 4.7 |
+| limbs | 7 to 9 | 15.7 | 12.7 | 12.3 |
+| forks per limb | 3 to 5 seen | 7.3 | 10.0 | 10.3 |
+| thickest limb over trunk | not measured; two leaders of about equal thickness | 0.33 | 0.40 | 0.46 |
+| share of leaf on the five thickest | not measured | 0.40 | 0.55 | 0.66 |
+| height and width, m | over 16 | 21.3, 17.2 | 19.2, 20.3 | 22.0, 22.6 |
+| trunk drawn, seeds 1, 2, 3, cm | about 106 | 114, 99, 104 | 123, 107, 122 | 113, 99, 117 |
+
+| The owner's point | Ending |
+|---|---|
+| limbs do not fork | **reachable by rows**: U2 has fewer, thicker, crooked limbs that visibly fork, clearest on seeds 1 and 2. `F/apicalControl` 0.35 to 0.1, `F/sympodialOrderDecay` 0.6 to 0.4, `F/insertionRad` 0.5 to 0.3, `F/whorlStrength` 0, `F/acrotonyStart` 0.2, `F/paStepBranch` 0.35 to 0.2, `F/crownClearStrength` 12 to 7. **Its price**: the middle of the crown is open at 140 years on seeds 1 and 2, and seed 1 is 25.8 m wide |
+| too many regular limbs directly off the trunk | **a cause is missing**. In U2, seed 1, the four thick limbs leave between 3.9 and 4.8 m, in one bundle; on the version the owner saw, 18 limbs follow each other from 4.1 to 12.3 m. Of more than 40 single and joined changes this day none gave few limbs at uneven heights, or the trunk of the photograph, which parts at about 4 m into two equal leaders |
+
+The missing cause: **the trunk's end gives way, and two shoots go on as equals.** The parked `a-forked-trunk-keeps-two-equal-stems` describes it, and asks to be taken up again when a species shows a fork that no rows reach; the teak is one. Whether its parameter would mend this has not been tried on these rows.
+
+Tries T1 to T5 went the wrong way: `F/branchReadiness` 0.6 to 0.8 takes the forks away. T5 on twelve seeds, medians at 140 years: 3 forks per limb against 8.5, 25 limbs against 15, no main limb on half the seeds. The count was made only after the five tries were over.
+
+**The round before the verdict of 15:35, five tries.** These rows are still the recommended ones. Rows: `last` in `versions-185.json`, the round before is kept there as `round before`. Twelve seeds at both ages, all tries: `target/m7/large5/185/round-3/`; tries in `sweeps-24-dec/tries.txt`.
 
 | Difference | Ending |
 |---|---|
