@@ -30,3 +30,15 @@ Given on the round of the afternoon, one large photograph beside large drawings.
 | 185 Teak | "Not yet" | T12, commit 9299a70ab, not in `changes.json` |
 
 The rows of lime and acacia were found on local branch `species/lime-acacia-teak`; its `VALUES.md` tells how. `111-70.jpg` and `66-115.jpg` show twelve seeds of each.
+
+## The owner's verdict, 24 Dec 2026, 15:07
+
+Given on the page of five species (`pages/five-species`, `e62bb7019`): one photograph, the version judged before and the last one. The words are quoted unchanged.
+
+| Species | Verdict | Rows judged |
+|---|---|---|
+| 71 Ghost gum | **good enough**: "Good enough" | commit 53e0df772, now on `species/pilot-ten-approved` |
+| 22 Hawthorn | not yet: "too many flowers don't see leaves. No visible structure to the flowers" | commit 53e0df772 |
+| 9 Witch hazel | not yet: "branching more parallel, less outward bend" | commit 53e0df772 |
+| 185 Teak | "Not yet (seems completely unnatural twig and leave structure)" | commit a31f33900 |
+| Norway spruce | "Not yet (ours is much smaller and we have no drooping. old one (today) kinda looks better? but also not there)" | third round, branch `species/norway-spruce`, 7ad595978 |
