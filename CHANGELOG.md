@@ -60,6 +60,8 @@ New since 0.5.0. Until 1.0 you build it from this repository; 1.0 brings a Linux
 - **Aerial roots (#278).** `adventitiousRooting`, `aerialPersistence` and `rootGravitropism` under `/traits/roots` grow hanging roots that become props once they reach the soil. Palm stems no longer fold into a cuff at the ground.
 - **Leaf and branch arrangement (#244, #245, #246, #273, #277, #298).** New parameters grow opposite pairs, flat conifer sprays and scales, palmate leaves and fan palms, twice-divided leaves, rosettes on branch tips, and needles that open with age.
 - **Fan leaves that split part of the way.** `/canopy/leafletJoin` keeps neighbouring segments of a divided leaf joined for a share of their length, so a fan palm's leaf is one pleated blade with fingers.
+- **Flower stalks that fork.** With `/bloom/stalkBranching` above 0 the stalks of a cluster bear smaller stalks, as in rowan, elder and mango, and the head breaks up into groups. A cluster holds any number of flowers; `/bloom/florets` used to stop at 64. No shipped preset forks yet.
+- **A cluster moves as one in the wind.** In Studio and `telperion/three` each flower used to follow the limb nearest to itself and could pull off its cluster's axis. All of them now follow the limb the cluster sits on. This changes how Telperion and Laurelin move; at rest they are the same.
 - **Leaf edges (#232, #289).** `palmate`, `serrationDepth`, `serrationCount` and `marginRoll` under `/element` shape rays, teeth and rolled edges.
 - **Tubular and two-lipped flowers (#281).** `corollaFusion`, `bilateralSymmetry` and `lowerLipScale` under `/bloom`.
 - **Joined forks and roots (#266, #270, #275, #283, #311).** Limbs, fine shoots and main roots meet the wood they grow from without a seam.

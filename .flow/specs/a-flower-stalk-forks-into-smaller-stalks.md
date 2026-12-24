@@ -12,7 +12,7 @@ Found by the tree check on 23 Dec 2026 while it was being built. Parameters cann
 ## Acceptance Criteria
 
 - **R1:** On a tree with 60 flowers a cluster, a test counts the points at which its stalks fork. It is 0 today at every value, and rises by degree with the new parameter.
-- **R2:** `/bloom/stalkBranching` (share, 0 to 1) acts by degree on every tree: how readily a side stalk of a flower cluster forks into smaller stalks before it flowers. At 0 every shipped preset's tree is as before.
+- **R2:** `/bloom/stalkBranching` (share, 0 to 1) acts by degree on every tree: how readily a side stalk of a flower cluster forks into smaller stalks before it flowers. At 0 every shipped preset's tree is as before; this means the tree at rest. In wind every flower on a shared axis now moves with the limb at its cluster's seat, so 373 of Telperion's 9,472 flowers and axes and 3,170 of Laurelin's 15,963 follow another limb than before (host, 24 Dec 2026).
 - **R3:** Rowan-like flowers on the evidence's tree are drawn again beside a photograph, and the clusters read as heads of small groups on forking stalks.
 - **R4:** Stalks stay joined at every fork, close up and at every detail step, in the Studio, three.js and Unreal, with the cost of a tree in full bloom measured before and after. Exported models have no flower stalks at all yet; that is a spec of its own (host, 24 Dec 2026).
 - **R5:** The number of flowers a cluster may hold has no limit of its own (AGENTS.md, "No artificial limits"). Today `/bloom/florets` stops at 64, and a rowan holds about 250. If that limit rests on a real one of the format, the spec's result says which.
@@ -32,7 +32,9 @@ Found by the tree check on 23 Dec 2026 while it was being built. Parameters cann
 - 1.0 does not wait for this; species that need it wait or are replaced (host, 24 Dec 2026).
 - A bud takes a bearer only where its own stalk then keeps heading outwards and is shorter than the rest of the bearer; otherwise the next neighbour, or it stays on the axis, so a few stalks stay there at 1 too (host, 24 Dec 2026).
 - The smaller stalks leave at half of `/bloom/spread`, without a row of their own (host, 24 Dec 2026).
-- The flowers of one stalk draw together, by a fixed share fitted beside a rowan. With every flower kept in its place the forks stood right but the head still read as one ball from the front.
+- The flowers of one stalk draw together, by a fixed share fitted beside a rowan, without a parameter of its own (host, 24 Dec 2026). With every flower kept in its place the forks stood right but the head still read as one ball from the front.
+- A flower that leaves its own axis in the wind is a fault, so the new motion holds for every cluster with a shared axis, not only for forking ones (host, 24 Dec 2026).
+- The C interface keeps its version although `TelperionStalkParams` grew by one number: header and library ship together (host, 24 Dec 2026).
 - Thickness was left out (host, 24 Dec 2026).
 - The 64 flowers rested on the shader's search for a cluster's axis, not on the format. The axis is repeated every 64 flowers instead (host, 24 Dec 2026).
 - The result, with counts, pictures and times: `.flow/evidence/a-flower-stalk-forks-into-smaller-stalks/RESULT.md`.

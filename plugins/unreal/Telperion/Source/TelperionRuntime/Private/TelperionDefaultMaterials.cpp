@@ -1248,7 +1248,8 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     //   [4]    = Volumetric 3D sky_visibility in [0, 1]
     //   [5]    = Axis seed [0,1] or -1 for withered; on a flower its opening draw, -1 for a rachis
     //   [6]    = signed cohort; on a flower the share its stalks have grown out
-    //   [7..9] = pivot shift in cm; on a rachis [7] is its radius at the seat in metres
+    //   [7..9] = pivot shift in cm; on a rachis [7] is its radius at the seat in metres,
+    //              on a flower 1 where stalks fork, else 0
     auto* GrowthCohort = AddExpr<UMaterialExpressionPerInstanceCustomData>(Mat);
     GrowthCohort->DataIndex = 6u;
     GrowthCohort->ConstDefaultValue = 0.0f;

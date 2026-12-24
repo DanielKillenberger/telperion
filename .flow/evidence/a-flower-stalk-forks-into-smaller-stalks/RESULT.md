@@ -17,6 +17,8 @@
 
 No stalk's foot is farther than 0.2 mm from what bears it, and none turns more than 17° from its way outwards. With 250 flowers a cluster, 27 stalks leave the axis at 0.85 and 21 at 1, on average. No library species sets the row.
 
+At 0 a tree at rest is as before. In wind it is not, on purpose: every flower on a shared axis now follows the limb at its cluster's seat, forked or not, so that it stays on its axis. This moves 373 of Telperion's 9,472 flowers and axes and 3,170 of Laurelin's 15,963 to another limb.
+
 ## R3: pictures
 
 - `cluster-close.jpg`: a cluster beside a rowan, then the same cluster from behind before and after.
@@ -30,7 +32,7 @@ Thickness was left out as agreed: a stalk that bears others is as thin as one th
 
 - Studio and the core: tests hold the joints at rest, under fruit, in wind and where a bearer's own flower is still shut. A cluster is kept or dropped whole at every detail step.
 - three.js: forks drawn at rest and in full wind, looked at live.
-- Unreal: the code is changed and its packed stalk rows are tested; it has not been drawn. `M_TelperionDefaultFoliage` must be recooked.
+- Unreal: the code is changed and its packed stalk rows are tested; it has not been drawn. `M_TelperionDefaultFoliage` must be recooked: `UNREAL-RECOOK.md` says how and what to look at.
 - GLB: exported flowers have never had stalks, forked or not. `flower-stalks-in-exported-models.md` is the draft spec.
 
 Studio in Chrome on an M3 Max, 262,000 flowers, forking 0 against 0.85. All cases ran at 60 fps without console errors.
