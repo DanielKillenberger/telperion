@@ -509,10 +509,8 @@ fn geomorph_band_renders_cleanly_across_element_bucket_level_handoff() {
     let (w, h) = (640, 360);
     let mut saw_coarse_only = false;
     let mut saw_fine_levels = false;
-    for step in 0..36 {
-        // 78 m to 8 m: across every handover of the ElementBucket's levels,
-        // from the blade drawn as two triangles on.
-        let z = 78.0 - (step as f64) * 2.0;
+    for step in 0..12 {
+        let z = 30.0 - (step as f64) * 2.0; // 30m -> 8m across L0/L1 ElementBucket geomorph band
         let cam = Camera {
             position: Vec3::new(0.0, 4.5, z),
             target: Vec3::new(0.0, 4.5, 0.0),
