@@ -255,6 +255,9 @@ fn a_colour_moves_from_dark_to_light_in_its_own_hue() {
     assert!((reds[0] - 0.5).abs() < 1e-9 && (reds[1] - 1.25).abs() < 1e-9);
     root.tune(&[&line[..], &["/material/bark=0.5:900"]].concat())
         .refused("out-of-bounds");
+    let red = "/material/barkRed=0.1:0.2";
+    root.tune(&[&line[..], &[bark, "--row", red]].concat())
+        .refused("row-twice");
     root.tune(&[&line[..], &[bark, "--gap"]].concat())
         .refused("gap-range");
 }

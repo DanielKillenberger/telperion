@@ -2,6 +2,7 @@
 //! search itself is the core example's (`species_search`): this file gives it the
 //! session, the threads, the pictures and the record. What a caller reads is
 //! short; every try is in `search/<k>/search.json`.
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use serde_json::{json, Map, Value};
@@ -242,6 +243,13 @@ pub fn search(root: &Path, args: &Args) -> Done {
         })?),
         None => references(&s)?.into_iter().next(),
     };
+    let mut taken = BTreeSet::new();
+    for (entry, ..) in rows.iter().flat_map(|r| &r.parts) {
+        if !taken.insert(entry.path()) {
+            let why = format!("two --row move {}", entry.path());
+            return Err(Refusal::new("row-twice", why).at(entry.path()).into());
+        }
+    }
     let outside =
         |r: &&Moved| r.parts.len() > 1 || r.span.today < r.span.low || r.span.today > r.span.high;
     if let Some(r) = rows.iter().find(outside).filter(|_| args.has("--gap")) {
