@@ -593,7 +593,8 @@ fn batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low() {
             + mem.post
     );
 
-    // Pure batched Mid draw calls stay tiny (sky + ground + 1 wood page + <= 4 element buckets * 2).
+    // Pure batched Mid draw calls stay tiny (sky + ground + 1 wood page + <= 4 element buckets * 2 levels,
+    // each drawn for its depth and then for its light).
     forest.set_tier_policy(TierPolicy {
         forced: Some(telperion_render::ForestTier::Mid),
         ..TierPolicy::default()
@@ -602,8 +603,8 @@ fn batched_forest_enforces_max_heroes_reports_memory_and_keeps_draws_low() {
     assert!(forest.frame_error().is_none());
     assert_eq!(mid_stats.mid_trees, 12);
     assert!(
-        mid_stats.draw_calls <= 14,
-        "12 batched Mid trees across 4 species should take <= 14 draw calls, got {}",
+        mid_stats.draw_calls <= 22,
+        "12 batched Mid trees across 4 species should take <= 22 draw calls, got {}",
         mid_stats.draw_calls
     );
 
