@@ -39,6 +39,19 @@ The accepted Norway spruce, 30 years, forest renderer, 1920 x 1080, normal lens.
 ## Decision Context
 
 - Host, 25 Dec 2026: the fault is on master too, so the leaf stack need not wait for it. It matters for our own renderer inside three.js, the landscape page and the film.
+- **One rule, the core's (builder, 25 Dec 2026).** The trial for R1 showed that #354's groups close the crown at 100 m with about as many pieces. The core now hands out one crown's groups at doubling sizes (`crown_levels`), each lying in one of the next, and the forest stores them. Its own 30 % sample, joining and enlargement are deleted.
+- **Groups stand for the twigs that are not drawn.** A far tree draws no wood under 14 mm in radius. On a birch that is 7 % of the cover, so each size is solved to the crown with all its wood.
+- **A tree is packed off the render thread.** Solving takes 0.05 to 0.25 s a tree. The Landscape workers pack a year after its growth steps, so no tree waits for another's pack, and a year that the next soon replaces is solved on fewer samples.
+- **What it costs.** The flight is 8.7 % faster on average and holds 4.7 % more memory, but its two lightest views take 26 and 33 % longer. The Landscape valley grows in 61 s instead of 49 s.
+- **Result.** `.flow/evidence/a-distant-spruce-in-the-forest-is-as-full-as-the-tree-it-is/RESULT.md`.
+
+## Friction
+
+- Waiting for the card, about two hours: nothing to change, timing needs the card alone.
+- A background job ended at its time limit (20 minutes): the builder's own setting.
+- The leaf stack was squashed into master under this branch (30 minutes): a branch on a stack goes onto master as one commit of its own.
+- Uncommitted work lost to `git checkout <file>` (15 minutes): the builder's own slip.
+- The Landscape valley's growing time was measured last (two hours): proposed as a line in `docs/gpu-tests.md`, for the host to decide.
 
 ## Open Questions
 
