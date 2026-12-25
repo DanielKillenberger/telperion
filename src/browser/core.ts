@@ -75,9 +75,9 @@ export interface Diagnostics {
   surfaceChunks: number;
   /** The longest way along the wood from its foot, in metres. */
   surfaceAlong: number;
-  /** The box every packed leaf position is quantised against. */
   /** What the bark's and the leaf's maps are baked from (`TreeOutput.maps`). */
   maps: MapInputs;
+  /** The box every packed leaf position is quantised against. */
   foliageReference: LeafReference | null;
   /** The box every packed floret position is quantised against; null where
    * the tree grew no flowers. */

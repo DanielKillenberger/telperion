@@ -15,7 +15,7 @@ import { buildThreeSteps, buildThreeTree, type TelperionThreeTree, type ThreeTre
 import { cellsOf, type Cell } from "./cells";
 
 /** One grown tree the forest repeats, built with `{ surface: true,
- * foliage: true, steps: { finest: 0.2, wood: 0.025 } }`: `wood` gives the
+ * foliage: true, steps: { finest: 0.07, wood: 0.025 } }`: `wood` gives the
  * trees whose own leaves are drawn a lighter wood than their own. */
 export interface ForestModel { output: TreeOutput; family: Family }
 

@@ -6,8 +6,10 @@ Developing flowers use per-instance attributes for petal scale, skin scale and r
 
 ```ts
 import * as tsl from "three/tsl";
-const tree = buildThreeTree(output, family, { tsl });
+const tree = buildThreeTree(output, family, { tsl }); // `output` is what engine.build returned
 ```
+
+**Install `three@0.188` or `three@0.187`.** TypeScript also needs `@types/three` of the same version. A complete page to start from is in the [main README](https://github.com/DanielKillenberger/telperion/blob/master/README.md#your-first-tree).
 
 ```ts
 import { TreeEngine, presetById } from "telperion";
@@ -17,7 +19,7 @@ const engine = await TreeEngine.create();
 const family = presetById("silver-birch");
 const tree = buildThreeTree(engine.build(family, { surface: true, foliage: true }), family);
 engine.dispose(); // the output's arrays are owned copies
-scene.add(tree); // any THREE.Scene, drawn by WebGLRenderer or WebGPURenderer
+scene.add(tree); // any THREE.Scene, drawn by WebGLRenderer or WebGPURenderer; without a light the tree is black
 // later: scene.remove(tree); tree.dispose();
 ```
 
@@ -73,7 +75,8 @@ You can also give any mesh a material of your own. A tree looks a little greyer 
 ```ts
 import { ThreeForest } from "telperion/forest";
 
-// A few grown trees are the models; each planted tree is one of them somewhere.
+// A few grown trees are the models; each planted tree is one of them somewhere. A model is a preset with an age and a
+// seed: const family = presetById("norway-spruce"); family.age = 25; family.skeleton.seed = 3;
 const models = families.map(family => ({ family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.07, wood: 0.025 } }) }));
 const forest = new ThreeForest(models, { shadowLayer: 1 }); // { tsl } for WebGPURenderer
 scene.add(forest);
@@ -89,6 +92,7 @@ forest.update(camera, renderer.domElement.height, sun);
 
 - **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. A tree up to `shadowReach` metres (15) outside the view still casts one.
 - **Models.** `finest: 0.07` gives a tree steps down to groups of 7 cm, so few trees ever draw their own leaves. `wood: 0.025` adds wood alone down to 2.5 cm for those that do.
+@@MODELS@@
 - **Freeing it.** `dispose()` frees all it made. `ready` settles when the models wear their bark's and leaves' maps.
 
 [`apps/three-forest`](../../apps/three-forest/main.ts) is a page with 4,000 trees and 450 seedlings; `npm run dev` serves it at `/three-forest.html`.
@@ -129,8 +133,37 @@ At that distance a step keeps the tree's height to 1.5 % or two pixels, its outl
 
 `steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. A crown with flowers also has `aAlong`, one number a vertex: how far along the petal it stands, 0 on leaves. A lobed or toothed leaf has a `uv` for its outline. There is no `aBark`. The fourth number of `normal`, also there as `aWithin`, is the share of the sun that comes through the group a leaf stands for; the material darkens the leaf by it as you look toward the sun. `output.steps` holds the plain arrays. `dispose()` frees them all.
 
+### Your own snow and wind
+
+The materials of `buildThreeSteps` and `buildThreeTree` light themselves in `onBeforeCompile`, so call what is there before you add to it. Bend after `#include <begin_vertex>`, and colour after `#include <roughnessmap_fragment>`: what you write at `#include <color_fragment>` shows on the wood alone, because the leaf's own colour comes after it. For `WebGLRenderer`, with `foliage` and `wood` from the example above:
+
+```ts
+import type { Material } from "three";
+
+const seconds = { value: 0 }, snow = { value: 0.8 }; // set seconds.value every frame
+function weather(material: Material) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    Object.assign(shader.uniforms, { seconds, snow });
+    shader.vertexShader = "uniform float seconds;\nvarying vec3 vUp;\n" + shader.vertexShader
+      .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nvUp = mat3(instanceMatrix) * objectNormal;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += 0.0003 * position.y * position.y * sin(1.7 * seconds + 0.05 * instanceMatrix[3].x);");
+    shader.fragmentShader = "uniform float snow;\nvarying vec3 vUp;\n" + shader.fragmentShader
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9), snow * smoothstep(0.1, 0.8, normalize(vUp).y));");
+  };
+  material.customProgramCacheKey = () => key + ":weather";
+}
+weather(foliage);
+weather(wood);
+```
+
+Three.js draws shadows with a material of its own, so the shadow stands still. To move it too, give each mesh a `customDepthMaterial` with the same bend. `ThreeForest` has no place for a material of yours: a forest with its own snow or wind is instanced with `buildThreeSteps`.
+
 Limits:
 
+- A forest repeats its models: two trees of one model are the same tree, turned and scaled.
+- The models of a `ThreeForest` are fixed when it is made. A new age or species later needs a new forest.
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
@@ -166,12 +199,13 @@ Let the device make the mip levels. The alpha outside a narrow leaf is a little 
 An output built with `motion: true` makes a tree that moves, by the core's own wind and contact solver:
 
 ```ts
-const tree = buildThreeTree(engine.build(family, { surface: true, foliage: true, motion: true }), family);
+const output = engine.build(family, { surface: true, foliage: true, motion: true });
+const tree = buildThreeTree(output, family);
 tree.setWind(0.6, 45, 0.35); // strength 0..1, direction in degrees, gust 0..1
 tree.setContacts([{ centre: [1.2, 3, 0], radius: 0.4, push: [0, -1, 0] }]); // in the tree's own space
 renderer.setAnimationLoop(ms => {
   tree.updateMotion(ms / 1000); // true while a limb is off rest
-  marker.position.fromArray(tree.deformPoint(7, tipOfLimb7)); // an anchor on a branch, also in the tree's space
+  const tip = tree.deformPoint(7, output.motion!.limbs[7].tipRest); // where limb 7's tip stands now, in the tree's space
   renderer.render(scene, camera);
 });
 ```
