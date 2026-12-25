@@ -6,6 +6,8 @@
 
 An empty project outside the repository, the packed file, the README alone: 4,450 spruces of 3 to 60 years from 11 models, trees planted, moved and felled while it runs, 32 lines of sight a tick and a 4 m grid of what one viewer sees. Written twice, on `ThreeForest` and on `buildThreeSteps` with its own snow and wind. Both type-check strictly, build for production and draw, under `WebGLRenderer` and `WebGPURenderer`; pictures were looked at. The README's two pages were taken out of it word for word and drawn. MergeFoundry's browser could not draw them (`TARGET_CHANGED`), so a headless Chromium on the card did.
 
+**The forest was changed after this table.** What 0.6.0 ships, with its times and memory, is in [the next spec's figures](../a-three-js-forest-holds-less-and-draws-less-close-by/RESULT.md). The option `wood` below was removed before the release.
+
 The time of a picture at 2560×1440 until the card is done (chosen, submitted, then waited for), median of 40, with antialiasing and one 4096² shadow map, nothing else on the card. Views: 90 m up looking down, 60 m up looking across (the view of `apps/three-forest`), and 1.7 m above the ground.
 
 | | down | across | ground | triangles down, ground |
