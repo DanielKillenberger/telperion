@@ -22,7 +22,7 @@ struct Varying {
     @location(3) lateral: f32,
     /// The blade: its leaf's place in `packed`, one vertex of its own in
     /// `sheets`, and the bits of its edge's seed. The seed says which samples
-    /// of a pixel it takes, so it is worked out here once for both passes.
+    /// of a pixel it takes; worked out again at the pixel it could round apart.
     @location(4) @interpolate(flat) unit: vec4<u32>,
 };
 

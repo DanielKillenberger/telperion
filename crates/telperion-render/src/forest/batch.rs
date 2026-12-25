@@ -1,7 +1,7 @@
 //! Compiled batched forest compute, vegetation, and shadow pipelines plus
 //! bind group builders.
 
-pub(crate) mod draw;
+mod draw;
 mod mirror;
 mod pack;
 pub(crate) use mirror::MirrorPipelines;
