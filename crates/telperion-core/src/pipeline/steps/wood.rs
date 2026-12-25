@@ -119,14 +119,18 @@ impl<'a> Wood<'a> {
         }
     }
 
-    pub(super) fn mesh(&self, wide: f64, ages: BarkAges) -> StepWood {
+    /// Its sticks `wide` times their width, and its tubes from the last point
+    /// of each run that is at least `limb` in radius, or from its foot.
+    pub(super) fn mesh(&self, wide: f64, ages: BarkAges, limb: f64) -> StepWood {
         let mut out = StepWood::default();
         for (run, r) in self.curve.runs.iter().enumerate() {
-            let points = &self.curve.run_points(r)[..thick(self.curve, run, self.thin)];
+            let from = thick(self.curve, run, limb).saturating_sub(1);
+            let points =
+                &self.curve.run_points(r)[from..thick(self.curve, run, self.thin).max(from)];
             if points.len() < 2 {
                 continue;
             }
-            let sides = sides(r.largest_radius, self.stray);
+            let sides = sides(r.largest_radius.min(limb), self.stray);
             let first = out.sky_visibility.len();
             for k in simpler(points, self.stray) {
                 let p = &points[k];

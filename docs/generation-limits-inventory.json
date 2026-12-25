@@ -3787,13 +3787,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/steps.rs",
-    "site": "if finest . iter ( ) . any ( | f | ! f . is_finite ( ) | | * f < 0 . 0 ) {",
-    "classification": "algorithm",
-    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/steps.rs",
-    "site": "while ! fine & & size ( rung ) > = finest [ 1 ] {",
+    "site": "if ! request . finest . is_finite ( ) | | request . finest < 0 . 0 {",
     "classification": "algorithm",
     "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
   },
@@ -7617,7 +7611,7 @@
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
     "site": "for value in & mut m [ . . 12 ] {",
     "classification": "numeric",
-    "reason": "Scale the three basis columns of a 4\u00d74 leaf transform, leaving its translation untouched."
+    "reason": "Scale the three basis columns of a 4×4 leaf transform, leaving its translation untouched."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray/broad.rs",

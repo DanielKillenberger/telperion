@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Group, InstancedMesh, Matrix4, PerspectiveCamera } from "three";
+import { type BufferAttribute, Group, InstancedMesh, Matrix4, PerspectiveCamera } from "three";
 import { TreeEngine, presetById } from "telperion";
 import { buildThreeTree } from "telperion/three";
 import { ThreeForest, type ForestModel, type ForestOptions } from "telperion/forest";
@@ -12,7 +12,7 @@ beforeAll(async () => {
   models = ([["norway-spruce", 12], ["yoshino-cherry", 10]] as const).map(([id, age]) => {
     const family = structuredClone(presetById(id)!);
     family.age = age;
-    return { family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.2, wood: 0.025 } }) };
+    return { family, output: engine.build(family, { surface: true, foliage: true, steps: true }) };
   });
 });
 afterAll(() => engine.dispose());
@@ -44,6 +44,41 @@ describe("a forest", () => {
     expect(shown(forest).some(isCell)).toBe(false);
     forest.dispose();
     expect(forest.children).toHaveLength(0);
+  });
+
+  it("draws a near tree's own limbs and the rest of its wood as gathered twigs", () => {
+    const forest = made(), { surface, steps } = models[0].output, { under, wood } = steps!.twigs!;
+    forest.plant(0, at(0, -8));
+    forest.update(camera, HEIGHT);
+    const [limbs, twigs, ...more] = shown(forest).filter(m => !isCell(m)).map(m => m.geometry);
+    expect(more).toEqual([]);
+    expect(twigs.index!.count).toBe(wood.indices.length);
+    let thick = 0, all = 0;
+    for (const { indices, barkChart } of surface!.chunks) for (let i = 0; i < indices.length; i += 3) {
+      const range = barkChart[3] / 65535 * 1024, radius = (v: number) => (barkChart[4 * v + 2] / 65535) ** 2 * range;
+      all++;
+      if ([0, 1, 2].every(k => radius(indices[i + k]) >= under)) thick++;
+    }
+    expect(limbs.index!.count).toBe(3 * thick);
+    expect(limbs.index!.count + twigs.index!.count).toBeLessThan(1.5 * all);
+    forest.dispose();
+  });
+
+  it("lets its copy of a mesh go once the card has it", () => {
+    const forest = made();
+    forest.plant(0, at(0, -300));
+    forest.update(camera, HEIGHT);
+    for (const { geometry } of shown(forest)) {
+      const all = [...Object.values(geometry.attributes) as BufferAttribute[], geometry.index!], counts = all.map(a => a.count);
+      expect(Math.min(...all.map(a => a.array.length))).toBeGreaterThan(0);
+      for (const a of all) a.onUploadCallback();
+      expect(all.map(a => a.array.length)).toEqual(all.map(() => 0));
+      expect(all.map(a => a.count)).toEqual(counts);
+      expect(geometry.boundingSphere!.radius).toBeGreaterThan(0);
+    }
+    forest.update(camera, HEIGHT);
+    expect(placed(forest)).toBe(2);
+    forest.dispose();
   });
 
   it("holds a group to the pixels it may be wide", () => {

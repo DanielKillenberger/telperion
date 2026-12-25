@@ -212,6 +212,40 @@ fn a_longer_side_twig_does_not_take_the_leaders_place() {
 }
 
 #[test]
+fn the_twigs_beside_the_limbs_leave_no_wood_out() {
+    for preset in [Preset::NorwaySpruce, Preset::OregonWhiteOak] {
+        let family = aged(preset, Some(10.0), 0);
+        let request = Request {
+            wood: true,
+            steps: Some(StepsRequest::default()),
+            ..Request::default()
+        };
+        let o = pipeline::build(&family, request).unwrap().outputs;
+        let (curve, twigs) = (o.curve.unwrap(), o.twigs.unwrap());
+        let at = |p: &[f32]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
+        let drawn: Vec<Vec3> = twigs.wood.positions.chunks_exact(3).map(at).collect();
+        assert_eq!(drawn.len(), twigs.wood.sky_visibility.len());
+        for run in &curve.runs {
+            for p in curve.run_points(run).iter().step_by(7) {
+                if p.radius < twigs.under && p.centre.y > 0.0 {
+                    let near = drawn.iter().map(|d| d.distance(p.centre));
+                    let away = near.fold(f64::INFINITY, f64::min);
+                    // As far as the end of the twig that stands for it.
+                    assert!(away < 6.0 * twigs.error, "{preset:?}: {away} m");
+                }
+            }
+        }
+    }
+    let bare = Request {
+        steps: Some(StepsRequest::default()),
+        ..Request::default()
+    };
+    let family = aged(Preset::NorwaySpruce, Some(6.0), 0);
+    let o = pipeline::build(&family, bare).unwrap().outputs;
+    assert!(o.twigs.is_none());
+}
+
+#[test]
 fn steps_alone_are_the_steps_asked_for_beside_the_whole_tree() {
     let mut beech = aged(Preset::EuropeanBeech, Some(8.0), 0);
     beech.canopy.apical_tuft = 1.0;
@@ -324,7 +358,7 @@ fn a_finer_step_only_adds_to_the_coarser_ones() {
     let family = aged(Preset::OregonWhiteOak, Some(20.0), 0);
     let asked = |finest| {
         let request = Request {
-            steps: Some(StepsRequest { finest, wood: None }),
+            steps: Some(StepsRequest { finest }),
             ..Request::default()
         };
         pipeline::build(&family, request).map(|b| b.outputs.steps)

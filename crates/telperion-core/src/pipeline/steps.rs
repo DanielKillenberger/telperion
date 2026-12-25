@@ -30,18 +30,12 @@ use wood::Wood;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StepsRequest {
     pub finest: f64,
-    /// Where it is said, steps of the wood alone follow down to groups of
-    /// this size, for a tree so near that its leaves are drawn one by one.
-    pub wood: Option<f64>,
 }
 
 impl Default for StepsRequest {
     /// Groups of 0.2 m, six pixels wide some 50 m away in a usual view.
     fn default() -> Self {
-        Self {
-            finest: 0.2,
-            wood: None,
-        }
+        Self { finest: 0.2 }
     }
 }
 
@@ -86,6 +80,17 @@ pub struct StepWood {
     pub sky_visibility: Vec<u8>,
 }
 
+/// The wood of a tree so near that its leaves are drawn one by one, but for
+/// its limbs: those are drawn from its own surface, which wears the bark.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Twigs {
+    /// The size of its groups in metres.
+    pub error: f64,
+    /// The radius in metres below which wood is a twig's.
+    pub under: f64,
+    pub wood: StepWood,
+}
+
 fn push(out: &mut Vec<f32>, p: Vec3) {
     out.extend([p.x as f32, p.y as f32, p.z as f32]);
 }
@@ -110,6 +115,10 @@ const THIN: f64 = 1.0 / 12.0;
 /// How far thicker wood may stray, as a share of a group: a quarter of
 /// such a pixel.
 const STRAY: f64 = 1.0 / 24.0;
+/// The groups of twigs beside a tree's own leaves, in metres.
+const NEAR: f64 = 0.025;
+/// The radius in metres below which the bark's relief is too small to miss.
+const LIMB: f64 = 0.01;
 
 type Placed<'a> = (&'a crate::foliage::Element, &'a crate::foliage::Instances);
 
@@ -127,8 +136,7 @@ pub(super) fn build(
     ages: BarkAges,
     request: StepsRequest,
 ) -> Result<Vec<Step>> {
-    let finest = [request.finest, request.wood.unwrap_or(0.0)];
-    if finest.iter().any(|f| !f.is_finite() || *f < 0.0) {
+    if !request.finest.is_finite() || request.finest < 0.0 {
         return Err(Error::InvalidInput("steps finest size"));
     }
     let flowers = organ.map(|o| (&o.element, &o.instances));
@@ -146,18 +154,18 @@ pub(super) fn build(
         steps.push(step);
         rung -= 1;
     }
-    fine = request.wood.is_none();
-    while !fine && size(rung) >= finest[1] {
-        let (wood, _, twigs) = tree.wood(size(rung));
-        fine = wood.kept() * 2 >= curve.runs.len();
-        steps.push(Step {
-            error: size(rung),
-            foliage: StepFoliage::default(),
-            wood: wood.mesh(twigs, ages),
-        });
-        rung -= 1;
-    }
     Ok(steps)
+}
+
+/// The twigs of a grown tree for a view from close by.
+pub(super) fn twigs(curve: &Curve, ages: BarkAges) -> Result<Twigs> {
+    let tree = Tree::new(curve, [None, None], ages)?;
+    let (wood, _, wide) = tree.wood(NEAR);
+    Ok(Twigs {
+        error: NEAR,
+        under: LIMB,
+        wood: wood.mesh(wide, ages, LIMB),
+    })
 }
 
 /// The grown tree and what it covers, which every step is held to.
@@ -241,7 +249,7 @@ impl<'a> Tree<'a> {
         let step = Step {
             error: size,
             foliage,
-            wood: wood.mesh(twigs, self.ages),
+            wood: wood.mesh(twigs, self.ages, f64::INFINITY),
         };
         (step, fine)
     }

@@ -369,16 +369,20 @@ pub extern "C" fn chunk_len(chunk: u32, field: u32) -> usize {
 /// vertex, 1 the normals, four i8, 2 the indices, u32, 3 the coords, two f32,
 /// 4 the placement each vertex stands for, u32, and 5 the share of the sky it
 /// sees, u8; of its wood 6 to 8 as 0 to 2, 9 the bark's ages, two u8 a
-/// vertex, and 10 as 5. The metadata's `steps` counts the steps; any other step
-/// or field is empty.
+/// vertex, and 10 as 5. The metadata's `steps` counts the steps; past them
+/// come the twigs for a view from close by, wood alone. Any other step or
+/// field is empty.
 fn step_field(o: &Output, step: u32, field: u32) -> (*const u8, usize) {
     fn of<T>(v: &[T]) -> (*const u8, usize) {
         (v.as_ptr().cast(), v.len())
     }
-    let Some(step) = o.steps.get(step as usize) else {
+    let (step, near) = (o.steps.get(step as usize), step as usize == o.steps.len());
+    let twigs = o.twigs.as_ref().filter(|_| near).map(|t| &t.wood);
+    let Some(w) = step.map(|s| &s.wood).or(twigs) else {
         return EMPTY;
     };
-    let (f, w) = (&step.foliage, &step.wood);
+    let none = Default::default();
+    let f = step.map_or(&none, |s| &s.foliage);
     match field {
         0 => of(&f.positions),
         1 => of(&f.normals),

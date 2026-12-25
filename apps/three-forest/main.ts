@@ -33,7 +33,7 @@ async function grown(): Promise<{ models: ForestModel[]; took: { preset: string;
     const family = structuredClone(presetById(preset));
     family.age = age;
     family.skeleton.seed += seed;
-    const output = engine.build(family, { surface: true, foliage: true, steps: { finest: number("finest", 0.07), wood: 0.025 } });
+    const output = engine.build(family, { surface: true, foliage: true, steps: { finest: number("finest", 0.07) } });
     took.push({ preset, age, growMs: output.diagnostics.timings.coreMs, stepsMs: output.diagnostics.timings.stepsMs });
     models.push({ output, family });
   }
