@@ -7339,6 +7339,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": "if ( picked . len ( ) as f64 ) < ( 1 . - STRAY ) * n as f64 {",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
     "site": "if parts . len ( ) < FEWEST | | largest > 0 . 4 * sheet {",
     "classification": "algorithm",
     "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."

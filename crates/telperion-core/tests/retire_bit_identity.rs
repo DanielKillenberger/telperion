@@ -432,6 +432,8 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 /// `curve` and `wood`, and the other five rows, are untouched.
 /// The same seven `foliage` hashes hold `distant-crowns-keep-their-cover` too,
 /// whose simpler shapes are wider and whose crowding is counted on these leaves.
+/// `scots-pine` `foliage` updated by `needle-steps-take-the-same-light`: a shoot
+/// has one step fewer, the one just under its finest.
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
@@ -461,7 +463,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "scots-pine",
         0xf7b4df2a3bee9cd2,
         0x129c626876952bbb,
-        0x07212b45619be0de,
+        0xb3c0595754be84e1,
         0x0000000000000000,
         0xdf2ea6d7efc22fe3,
     ),

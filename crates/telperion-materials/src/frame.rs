@@ -65,10 +65,10 @@ fn endpoint(end: &mut Option<(f32, Vec3, usize)>, s: f32, p: Vec3) {
 /// none of them, whose parts are never nought. Below nought where it has an
 /// underside, and `UNDER` where it shows nothing else.
 ///
-/// Such a blade stands for several parts turned every way, and is shaded round
-/// for it. A flat leaflet shows as much of its underside as of its upper face,
-/// a closed needle none, and a trough its outside from most directions, which
-/// is the one or the other: so many of the blades show one side alone.
+/// Such a blade is shaded as the parts it stands for (`turns`). A flat leaflet
+/// shows as much of its underside as of its upper face, a closed needle none,
+/// and a trough its outside from most directions, which is the one or the
+/// other: so many of the blades show one side alone.
 const BLADE: f32 = 1040.;
 const UNDER: f32 = -1048.;
 
@@ -300,9 +300,9 @@ pub fn turns(points: &[Vec3], uv: &[f32], triangles: &[u32], levels: &[u32]) -> 
         return vec![Vec3::ZERO; points.len()];
     }
     let (sheets, of) = pieces(points, uv, triangles, levels);
-    // A closed part shows half of itself, whose faces keep this much.
-    let kept = openness(&sheets).clamp(std::f64::consts::FRAC_2_PI, 1.);
-    let turn = (1. - kept * kept).sqrt() / kept;
+    // Over all directions a closed part's outline is half the surface it shows.
+    // A flat one may come out a rounding error more open than one.
+    let turn = openness(&sheets).clamp(0.5, 1.).acos().tan();
 
     let turned = |(i, p): (usize, &Vec3)| {
         let sheet = &sheets[of[i]];
@@ -438,6 +438,29 @@ fn a_coarser_blade_turns_as_far_as_the_finest_faces_do() {
         trough[5]
     );
     assert!((trough[6] - Vec3::new(1., 0., 0.)).length() < 1e-6);
+    // One closed round shows twice its outline, and its edges turn by sixty.
+    let closed = turned(&[0, 3, 1, 0, 2, 3, 0, 1, 3, 0, 3, 2]);
+    assert!((closed[6] - Vec3::new(3_f64.sqrt(), 0., 0.)).length() < 1e-6);
+}
+
+#[test]
+fn a_blade_over_flat_parts_does_not_turn() {
+    // Some of these tilts sum to more than their own surface by a rounding error.
+    let uv = [0., 0., 0.5, -1., 0.5, 1., 1., 0.].repeat(2);
+    for k in 0..100 {
+        let (sin, cos) = (0.03 * f64::from(k)).sin_cos();
+        let across = Vec3::new(cos, 0., sin) * 0.01;
+        let sheet = [
+            Vec3::ZERO,
+            Vec3::Y * 0.05 - across,
+            Vec3::Y * 0.05 + across * 3.,
+            Vec3::Y * 0.1,
+        ];
+        let points = [sheet, sheet].concat();
+        for t in turns(&points, &uv, &[0, 3, 1, 0, 2, 3], &[4, 6, 5, 5, 6, 7]) {
+            assert!(t.length() < 1e-6, "tilt {k}: {t:?}");
+        }
+    }
 }
 
 #[test]
