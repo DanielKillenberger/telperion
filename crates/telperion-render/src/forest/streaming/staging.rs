@@ -32,9 +32,10 @@ const PENDING_GRACE_FRAMES: u64 = 90;
 impl ForestRenderer {
     /// Bytes of near trees' detail a frame may write to the card: a detail
     /// larger than that is written over several frames, and drawn from the
-    /// one that finished it. `None`, as a renderer starts, writes each whole.
+    /// one that finished it. The card takes whole words, so four bytes is the
+    /// least. `None`, as a renderer starts, writes each whole.
     pub fn set_upload_budget(&mut self, bytes: Option<usize>) {
-        self.upload_budget = bytes;
+        self.upload_budget = bytes.map(|bytes| bytes.max(4));
     }
 
     /// Queues the full Hero `mesh` refined for streamed tree `tree_id`,

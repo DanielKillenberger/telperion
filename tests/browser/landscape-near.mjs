@@ -92,6 +92,8 @@ try {
   await page.waitForFunction(() => document.querySelector('.ls-error') || window.__landscapeBench?.frames.length > 10, null, { timeout: 150_000 });
   const stopped = await page.locator('.ls-error').textContent({ timeout: 100 }).catch(() => null);
   if (stopped) throw Error(`the page stopped: ${stopped}`);
+  const drawn = await page.evaluate(() => window.__landscapeBench.density);
+  if (drawn !== +DENSITY) throw Error(`the page has no density ${DENSITY}; it drew ${drawn}`);
   await page.keyboard.press('Space'); // the tour stops; the scenario holds the camera
   await page.evaluate(async () => {
     const { WebForestRenderer } = await import('/packages/render/render/telperion_render.js');
