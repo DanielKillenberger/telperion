@@ -1,0 +1,45 @@
+---
+id: a-spruce-s-trunk-stays-straight-among-its-neighbours
+title: "A spruce's trunk stays straight among its neighbours"
+---
+
+## Goal
+
+A Norway spruce has one nearly straight trunk to its tip, alone or in a stand. Today one in the landscape page's valley zigzags in its upper half: straight pieces about a year's growth long, meeting at sharp corners. Owner, 25 Dec 2026, with a screenshot: "i saw this in the landscape scene. Looks broken?"
+
+## What is known, and how
+
+- The screenshot shows turns of far more than 30 degrees between one piece and the next, by eye. The page plants the shipped preset with its own seeds and ages and grows it beside its neighbours' crowns (`apps/landscape/landscape-growth.ts`).
+- Measured by the host on 25 Dec 2026 with npm 0.6.0: spruces standing alone, the path from the root to the highest node, sampled every 0.4 m. Largest turn between two pieces, mean over the seeds:
+
+| Age | Seeds | Shipped | wanderRadPerM .095 and wanderHi .22 (the values before 0.6.0) | no wander | whorlStrength 1 (before 0.6.0) |
+|---|---|---|---|---|---|
+| 15 | 8 | 8.0 | 2.5 | 0.3 | 4.5 |
+| 30 | 10 | 17.5 | 13.6 | 13.0 | 10.5 |
+| 50 | 8 | 23.8, worst seed 33 | 19.6 | 19.9 | 14.6 |
+| 80 | 8 | 24.9, worst seed 33 | 22.7 | 21.1 | 15.5 |
+
+- So even alone some trunks bend visibly, the 0.6.0 values made it worse, and something other than the wander bends old ones.
+- Unknown: why it is so much worse in the valley. Two guesses, neither tried: the leader turns towards the light its neighbours leave, or it dies in shade and a side branch that grows by the branches' rules takes over. Also unknown: whether pine, birch and beech do the same there.
+
+## Acceptance Criteria
+
+- **R1:** The owner's tree is found: every spruce of the valley is grown with its neighbours as the page grows it, natively or in the page, and its trunk measured as above. The table names the worst trees, and the cause is named from runs that switch one thing off at a time.
+- **R2:** A test grows a small stand of spruces, red on master, and fails when a trunk turns more than a bar the builder proposes from photographs or a published figure for Norway spruce. Proposed by the host until then: no turn over 12 degrees below the top metre, and no lean over 8.
+- **R3:** All spruces of the valley, and ten seeds alone at 15, 30, 50 and 80 years, are inside the bar.
+- **R4:** The cure is a botanical cause in the grower, such as a conifer's leader righting itself every year through compression wood, or a taken-over leader straightening, and it acts by degree on every species. No smoothing of the finished trunk and no species branch. A preset value may change only together with that.
+- **R5:** The accepted spruce (seed 42, 28 to 30 years) still looks like the accepted pictures: fullness, drooping branches, soft outline. The other ten accepted species are drawn before and after, and keep their looks; birch, oak, beech and pine keep the bends that suit them.
+- **R6:** Large pictures for the owner: the found tree before and after from the same place in the valley, and the accepted spruce before and after. The landscape page passes its live check.
+
+## Boundaries
+
+- A trunk that is perfectly straight on every seed is not the aim; a tree that looks too regular fails too.
+- Our renderers are untouched.
+
+## Decision Context
+
+- 25 Dec 2026, host: started at once and before other 1.0 work on looks, because the fault is on the live page and in 0.6.0. Whether it goes out as 0.6.1 is decided when the fix stands.
+
+## Open Questions
+
+None.
