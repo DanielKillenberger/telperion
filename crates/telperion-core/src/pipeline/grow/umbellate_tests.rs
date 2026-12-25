@@ -15,19 +15,20 @@ use crate::presets::{Family, Preset};
 use std::f64::consts::PI;
 
 const ALL_PRESETS: [(Preset, u64); 12] = [
-    // Exact FNV-1a digests measured on the unified shoot law at seed=7, age=15.
-    (Preset::Ordinary, 2_582_344_939_083_694_229),
-    (Preset::OregonWhiteOak, 5_237_712_066_953_957_423),
-    (Preset::NorwaySpruce, 11_660_423_648_250_272_444),
-    (Preset::ScotsPine, 16_860_125_526_353_235_546),
-    (Preset::JapaneseMaple, 11_460_270_652_617_291_442),
-    (Preset::EuropeanBeech, 10_560_960_530_627_999_326),
-    (Preset::SilverBirch, 10_904_954_585_538_315_335),
-    (Preset::WeepingWillow, 12_320_769_963_581_985_802),
-    (Preset::DatePalm, 3_696_602_410_146_036_396),
-    (Preset::YoshinoCherry, 4_577_123_248_905_686_425),
-    (Preset::Telperion, 15_086_997_941_229_410_520),
-    (Preset::Laurelin, 12_713_755_711_950_232_140),
+    // Exact FNV-1a digests measured at seed=7, age=15, since a shoot
+    // follows the exact course of its pull.
+    (Preset::Ordinary, 5_752_442_629_842_933_657),
+    (Preset::OregonWhiteOak, 16_541_654_516_591_524_419),
+    (Preset::NorwaySpruce, 2_279_979_878_969_496_657),
+    (Preset::ScotsPine, 11_507_538_318_418_457_507),
+    (Preset::JapaneseMaple, 11_732_678_644_383_550_144),
+    (Preset::EuropeanBeech, 9_839_315_742_988_974_669),
+    (Preset::SilverBirch, 4_623_929_373_301_250_011),
+    (Preset::WeepingWillow, 4_582_967_888_349_011_384),
+    (Preset::DatePalm, 10_665_278_715_633_444_620),
+    (Preset::YoshinoCherry, 17_101_688_493_779_247_234),
+    (Preset::Telperion, 3_187_694_235_517_697_564),
+    (Preset::Laurelin, 16_987_642_942_479_322_748),
 ];
 
 pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {

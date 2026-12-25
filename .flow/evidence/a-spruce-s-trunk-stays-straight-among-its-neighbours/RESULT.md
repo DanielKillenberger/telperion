@@ -45,6 +45,39 @@ Means of eight seeds, standing alone. The ± is the standard error of the change
 | witch hazel 60 | 5.6 → 5.5 | -1.0 (±1.1) | 6.0 → 6.1 | +0.9 (±0.8) | 21,762 → 22,418 | +3.0 (±5.3) |
 | hawthorn 60 | 7.5 → 7.6 | +0.7 (±0.4) | 13.8 → 14.1 | +1.9 (±0.6) | 492,645 → 501,437 | +1.8 (±0.4) |
 
-Over 5 %: the crape myrtle is 6 % wider with 5 % more leaves, and the teak 5 % wider with 5 % more leaves. The likely cause, not tested by a switch: their steep shoots no longer swing past the upright, so they lean out more. Five more seeds of each, and of the witch hazel, whose seed 42 now has a barer middle, keep their character. One witch hazel in six had a bare middle before too.
+Over 5 %: the crape myrtle is 6 % wider with 5 % more leaves, and the teak 5 % wider with 5 % more leaves. The likely cause, not tested by a switch: their steep shoots no longer swing past the upright, so they lean out more. Five more seeds of each, and of the witch hazel, whose seed 42 now has a barer middle, keep their character.
+
+The bare stems in the middle of witch hazel seed 42 are a fault of its own, older than this change: their end buds died at about 35 years and no dormant buds are left, and later all their leaves come and go in alternate years. The first bare year seen is 55 on the old grower (51 and 53 not looked at) and 50 on the new one. At 60 years the old grower shows the leafy year and the new one the bare year; at 61 it is the other way round. Shade is not the cause: the bare tips at the top get 50 to 70 % of the light.
 
 `found-tree-188.jpg` is the default valley's worst tree and the best fit to the owner's screenshot, from the same place before and after. `accepted-spruce.jpg` is seed 42 at 30 years.
+
+## The tests that changed
+
+Of 1,107 core tests, 18 failed on the new trees.
+
+One was a crash. Where a stem goes on only into a codominant fork, a packed leaf base at that joint took over the stem's run, and the run then had more rings than a leaf base has. The oak and date palm blend reached it. `a_packed_boot_never_takes_the_run_of_its_stem` fails without the fix.
+
+Five pinned hashes moved because a shoot follows the exact course of its pull. One line was rewritten so the limit guard reads it as no limit.
+
+These tests check a property on chosen trees, and the chosen tree changed. The property was then counted on many seeds. No row of the branch is clearly worse than master: the largest falls, 4 in 60 and 4 in 96, are within chance.
+
+| Test | Property | Old seed | New seed | Holds on master | Holds on the branch |
+|---|---|---|---|---|---|
+| `branch_rosettes`, four tests | the tree has rosette tips on its branches | 1 | 2 | 57 of 60 seeds | 53 of 60 |
+| `a_dead_stem_end_bears_no_tuft` | a dead stem end below 0.6 m | 3 | 1 | 51 of 60 seeds | 47 of 60 |
+| `every_step_keeps_the_height_the_outline_and_the_cover` | the oak's steps keep its height | 42 | 44 | 28 of 30 seeds | 27 of 30 |
+| `high_focus_swollen_scaffold_tapers_without_folding_including_relief` | no ring folds past the next | 13 | 14 | 45 of 60 seeds | 47 of 60 |
+| `amphora_scaffolds_taper_without_folding_including_relief` | the same, on the amphora | 13 | 14 | 58 of 60 seeds | 57 of 60 |
+| `synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole` | the belly is as wide as the middle or wider | 42 | 1 | 44 of 60 seeds | 47 of 60 |
+| `a_cut_leaves_nothing_drawn_inside_it` | a cut spruce has no wood past the cut | 42 | 5 | 87 of 96 cuts | 83 of 96 |
+| `a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole` | a limb without leaves keeps no bare stub | cherry 42, oak 42 | cherry 1, oak 5 | 109 of 142 limbs | 128 of 141 |
+| the same test | a twig outside the cut does not move | the same | the same | cherry 20 and oak 14 of 24 seeds | cherry 20 and oak 14 of 24 |
+
+One number was lowered, with the host's word (26 Dec 2026): the median bow of the control birch's twigs in `organic_twig_curvature_and_smoothness_across_species`, from 0.100 to 0.090. On master 15 of seeds 35 to 50 already missed 0.100, with a mean of 0.0964; on the branch all 16 do, with a mean of 0.0962 and a least of 0.0931. A rod's is 0.02. The shipped birch stays at 0.100.
+
+### Two older faults, for a later spec
+
+Both are on master too.
+
+- **A twig's foot past the cut face.** A side twig at the very end of a cut limb is footed half the limb's radius out along itself, up to 1 cm past the face (`surface/samples.rs`). To see it: spruce at 30 years, seed 7 cut at 0.3 of its height (9.5 mm), seed 9 at 0.6 (6.4 mm), seed 42 with the test's box (1.3 mm); oak at 40 years, seed 2 at 0.6 (5.0 mm).
+- **A bare stub after a cut.** A limb that lost every leaf to a cut can keep a bare twig. To see it, cut at 0.6 of the height: cherry at 26 years, seed 23 (0.18 m) and seed 42 (0.04 m); oak at 40 years, seed 4 (0.44 m) and seed 3 (0.24 m). On master, spruce at 30 years, seed 5 (0.53 m), with the older rising spruce of the tests.

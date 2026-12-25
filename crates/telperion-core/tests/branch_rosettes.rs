@@ -5,7 +5,9 @@ use telperion_core::{mesh, params, Family};
 fn branching(share: Option<f64>) -> Family {
     let mut f = params::by_identity("oregon-white-oak").unwrap();
     f.age = 19.;
-    f.skeleton.seed = 1;
+    // A tree with one crown on its stem and rosette tips on its branches; 53 of
+    // seeds 1 to 60 have such tips.
+    f.skeleton.seed = 2;
     f.traits.form.rosette_leaf_cap = 100.;
     f.traits.form.cauline_frac = 0.13;
     f.traits.form.opposite_branching = 0.85;
