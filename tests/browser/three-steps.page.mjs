@@ -95,9 +95,9 @@ export function read(raw, size) {
 }
 
 /** `presetId` at `age` in full and in its steps, in a scene with a sun. */
-export async function stage({ presetId, age, seed, bare = false, shadows = true, api = "webgl" }) {
+export async function stage({ presetId, age, seed, bare = false, shadows = true, api = "webgl", maps }) {
   engine ??= await TreeEngine.create();
-  const renderer = await rendererOf(api), options = api === "webgl" ? {} : { tsl };
+  const renderer = await rendererOf(api), options = { maps, ...(api !== "webgl" && { tsl }) };
   const family = structuredClone(presetById(presetId));
   if (age) family.age = age;
   if (seed) family.skeleton.seed += seed;

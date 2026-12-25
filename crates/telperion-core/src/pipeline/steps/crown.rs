@@ -5,6 +5,7 @@
 use super::{
     boxes::{boxes, extent},
     cover::Cover,
+    facing::{lit, normals, Facing},
     parts::{skin, Mesh},
     solid::Solid,
     spread::Spread,
@@ -12,9 +13,12 @@ use super::{
 };
 use crate::{
     foliage::{transform_point, Element, Instances},
-    math::{Transcendental, Vec3},
+    math::Vec3,
 };
 use std::ops::Range;
+
+/// The share whose multiples lie evenly between nought and one.
+const GOLDEN: f64 = 0.618_033_988_749_894_9;
 
 /// Every leaf of a tree, or every flower.
 pub(super) struct Crown<'a> {
@@ -26,6 +30,8 @@ pub(super) struct Crown<'a> {
     /// The element at its coarsest, petals first and, where it bears fruit,
     /// skin first.
     meshes: Vec<Mesh>,
+    /// How a leaf's coarsest mesh leans. A flower's petals lie as they are.
+    facing: Option<Facing>,
     /// A ball round the element: its middle and radius.
     ball: (Vec3, f64),
     /// Where each one's coarsest mesh lies, weighted by its area.
@@ -94,6 +100,11 @@ impl Fit {
         let turned = |at, k: usize| at + self.to[k] * (self.own[k].dot(n) / self.by[k].max(1e-9));
         (0..3).fold(Vec3::ZERO, turned).normalized()
     }
+
+    /// The face `n` of a leaf turned as the piece is, not stretched with it.
+    fn face(&self, n: Vec3) -> Vec3 {
+        (0..3).fold(Vec3::ZERO, |at, k| at + self.to[k] * self.own[k].dot(n))
+    }
 }
 
 impl<'a> Crown<'a> {
@@ -121,11 +132,18 @@ impl<'a> Crown<'a> {
             matrices,
             drawn,
             meshes: orders.iter().map(mesh).collect(),
+            facing: None,
             ball: (low.lerp(high, 0.5), reach),
             spreads: Vec::new(),
         };
         let all = crown.meshes[0].len();
-        let grown = Spread::of(&crown.piece([255, 255], all));
+        let whole = crown.piece([255, 255], all);
+        let grown = Spread::of(&whole);
+        if bare == 0 {
+            let along = grown.axes(Vec3::Y, Vec3::Z).0[0];
+            let looks = crown.meshes[0].looks(&whole);
+            crown.facing = Some(Facing::of(element, along, looks));
+        }
         crown.spreads = (0..crown.matrices.len())
             .map(|i| {
                 let m = &crown.matrices[i];
@@ -201,8 +219,8 @@ impl<'a> Crown<'a> {
                 Vec3::new(x, y, z)
             };
             let reach = self.ball.1 * squared.sqrt();
-            cover.sights(transform_point(m, self.ball.0), reach, |from, to| {
-                solid.meets(own(from - at), own(to))
+            cover.sights(transform_point(m, self.ball.0), reach, |from, to, past| {
+                solid.meets(own(from - at), own(to), past)
             });
         }
     }
@@ -321,6 +339,7 @@ impl<'a> Crown<'a> {
     /// Writes the pieces after what `out` holds.
     pub(super) fn write(&self, pieces: &Pieces, wide: f64, out: &mut StepFoliage) {
         let sky = &self.instances.sky_visibility;
+        let mut blades = 0u32;
         self.fitted(pieces, wide, |group, (sources, indices), own, fit| {
             let first = out.placements.len() as u32;
             let largest = self.largest(group);
@@ -333,10 +352,19 @@ impl<'a> Crown<'a> {
             } else {
                 1.0
             };
-            for (p, n) in own.iter().zip(normals(own, indices)) {
+            let parts = self.meshes[0].part(own.len() - 1) as u32 + 1;
+            for (v, (p, n)) in own.iter().zip(normals(own, indices)).enumerate() {
                 super::push(&mut out.positions, fit.point(*p));
-                super::push_normal(&mut out.normals, fit.normal(n), lit);
+                // One blade after another takes its next face, evenly spread.
+                let part = self.meshes[0].part(v);
+                let next = (f64::from(blades + part as u32) * GOLDEN).fract();
+                let n = match &self.facing {
+                    Some(f) => fit.face(f.at(part, next)),
+                    None => fit.normal(n),
+                };
+                super::push_normal(&mut out.normals, n, lit);
             }
+            blades += parts;
             for &v in sources {
                 let at = 2 * v as usize;
                 let coords = self.element.coords.get(at..at + 2);
@@ -347,49 +375,5 @@ impl<'a> Crown<'a> {
             out.sky_visibility.extend(sources.iter().map(|_| seen));
             out.indices.extend(indices.iter().map(|i| first + i));
         });
-    }
-}
-
-/// Of the leaves an eye sees of a group, the share the sun behind it still
-/// reaches. Leaves strewn over a place cover `1 - e^-d` of it where they are
-/// `d` thick, and so stand `d / (1 - e^-d)` deep on what they cover. An eye
-/// and a sun on opposite sides both reach a leaf through all the others,
-/// `d e^-d` of them, which is `layers - d` of what is seen.
-fn lit(layers: f64) -> f64 {
-    if layers <= 1.0 {
-        return 1.0;
-    }
-    // Newton's steps down to the only depth above none.
-    let mut d = layers;
-    for _ in 0..12 {
-        let past = (-d).exp_fixed();
-        d -= (d - layers * (1.0 - past)) / (1.0 - layers * past).max(1e-9);
-    }
-    (layers - d).clamp(0.0, 1.0)
-}
-
-/// Smooth normals, each triangle counting by its area.
-fn normals(points: &[Vec3], indices: &[u32]) -> Vec<Vec3> {
-    let mut out = vec![Vec3::ZERO; points.len()];
-    for t in indices.as_chunks::<3>().0 {
-        let [a, b, c] = t.map(|i| points[i as usize]);
-        let face = (b - a).cross(c - a);
-        t.iter().for_each(|&i| out[i as usize] += face);
-    }
-    out.into_iter().map(Vec3::normalized).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_deeper_group_lets_less_sun_through() {
-        for depth in [0.01, 0.5, 1.5, 4.0f64] {
-            let past = (-depth).exp_fixed();
-            let layers = depth / (1.0 - past);
-            assert!((lit(layers) - layers * past).abs() < 1e-6, "{depth} deep");
-        }
-        assert_eq!([lit(0.4), lit(1.0)], [1.0, 1.0]);
     }
 }

@@ -11,7 +11,7 @@ use crate::{
     math::{Transcendental, Vec3},
     surface::{BarkAges, Curve, CurvePoint},
 };
-use std::f64::consts::{FRAC_1_SQRT_2, FRAC_PI_2, PI};
+use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
 /// Fewer twigs than this are drawn round, since so few flat ones do not look
 /// the same from every side. The leader always is: nothing hides it.
@@ -137,23 +137,24 @@ impl<'a> Wood<'a> {
             strip(&mut out, first, sides);
         }
         for (k, s) in self.sticks.iter().enumerate() {
-            let first = out.sky_visibility.len();
             if self.sticks.len() < FEW || s.leader {
-                let side = (s.ends[1] - s.ends[0]).normalized().perpendicular();
-                let other = (s.ends[1] - s.ends[0]).normalized().cross(side);
-                for end in s.ends {
-                    ring(&mut out, end, [side, other], s.half * wide, 3);
-                    shade(&mut out, ages.codes(s.radius, end.y), s.sky, 3);
+                // Three flat sides, as far from the middle as makes them as
+                // wide as a round twig on average over a turn.
+                let half = s.half * wide * PI / 3.0;
+                let out_by = half / 3.0f64.sqrt();
+                for side in 0..3 {
+                    ribbon(
+                        &mut out,
+                        s,
+                        [half, out_by],
+                        TAU / 3.0 * f64::from(side) + FRAC_PI_2,
+                        ages,
+                    );
                 }
-                strip(&mut out, first, 3);
                 continue;
             }
-            ribbon(&mut out, s, s.half * wide, GOLDEN * k as f64);
-            for end in s.ends {
-                shade(&mut out, ages.codes(s.radius, end.y), s.sky, 2);
-            }
-            out.indices
-                .extend([0, 2, 1, 1, 2, 3].map(|corner| (first + corner) as u32));
+            let half = s.half * wide * FRAC_PI_2;
+            ribbon(&mut out, s, [half, 0.0], GOLDEN * k as f64, ages);
         }
         out
     }
@@ -287,20 +288,25 @@ fn ring(out: &mut StepWood, centre: Vec3, across: [Vec3; 2], radius: f64, sides:
     }
 }
 
-/// A twig as one flat strip, lit as if it were round. It is as wide as a round
-/// one `half` wide is on average over a turn, and each is turned another way,
-/// so that many together look the same from any side.
-fn ribbon(out: &mut StepWood, stick: &Stick, half: f64, turn: f64) {
+/// A flat strip along a twig, `half` as wide as it is and `out_by` off its
+/// middle the way it faces. A strip as wide as a round twig is on average over
+/// a turn stands for one: each is turned another way, so that many together
+/// look the same from any side, and face together every way round ones do.
+fn ribbon(out: &mut StepWood, stick: &Stick, [half, out_by]: [f64; 2], turn: f64, ages: BarkAges) {
+    let first = out.sky_visibility.len();
     let along = (stick.ends[1] - stick.ends[0]).normalized();
     let (sin, cos) = turn.sin_cos_fixed();
     let side = along.perpendicular() * cos + along.cross(along.perpendicular()) * sin;
     let face = along.cross(side);
     for end in stick.ends {
         for edge in [-side, side] {
-            super::push(&mut out.positions, end + edge * (half * FRAC_PI_2));
-            super::push_normal(&mut out.normals, (edge + face) * FRAC_1_SQRT_2, 1.0);
+            super::push(&mut out.positions, end + edge * half + face * out_by);
+            super::push_normal(&mut out.normals, face, 1.0);
         }
+        shade(out, ages.codes(stick.radius, end.y), stick.sky, 2);
     }
+    let corners = [0, 2, 1, 1, 2, 3].map(|corner| (first + corner) as u32);
+    out.indices.extend(corners);
 }
 
 fn shade(out: &mut StepWood, ages: [u8; 2], sky: f64, count: usize) {
