@@ -1,8 +1,24 @@
 import { assignChannel, draft, giftSession, giftAsset, giftState, landscapeGifts, mint, plant, plantedGift, removeGift, TOKEN } from "../../library/gifts";
 import { admin, loopback, publish, trusted, type Env } from "../../library/publish";
 import { Refusal } from "../../library/schema";
+import { CORE_VERSION, PARAMETERS_REVISION } from "../../src/browser/parameters.generated";
+import { CATALOGUE } from "../../src/browser/presets.generated";
 
 const missing = () => Response.json({ error: "Tree unavailable" }, { status: 404 });
+
+/** What a stored row shows. An official tree is the preset this build ships: its
+ *  row gives it only its place in the Library, never its values or its names. */
+function shown<Row extends Record<string, unknown>>(row: Row): Row {
+  const preset = row.tier === "official" && CATALOGUE.find(({ id }) => id === row.id);
+  if (!preset) return row;
+  const { name, note, family } = preset;
+  const current: Record<string, unknown> = {
+    common_name: name, summary: note, family_json: JSON.stringify(family), seed: family.skeleton.seed, age: family.age,
+    core_version: CORE_VERSION, params_revision: PARAMETERS_REVISION,
+  };
+  // Only the columns that were read, so a page of cards stays without families.
+  return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, current[key] ?? value])) as Row;
+}
 
 async function browse(url: URL, { DB }: Env) {
   const params = url.searchParams;
@@ -34,7 +50,7 @@ async function browse(url: URL, { DB }: Env) {
   const { results } = await DB.prepare(`SELECT id,tier,common_name,scientific_name,author,tags_json,
     thumb_key,created_at${families ? ",family_json" : ""} FROM trees WHERE ${conditions.join(" AND ")}
     ORDER BY created_at DESC,id DESC LIMIT ?`).bind(...args, limit + 1).all();
-  const cards = results.slice(0, limit).map(({ tags_json, family_json, ...row }) => ({
+  const cards = results.slice(0, limit).map(shown).map(({ tags_json, family_json, ...row }) => ({
     ...row, tags: JSON.parse(String(tags_json)), ...(families && { family_json: JSON.parse(String(family_json)) }),
   }));
   const last = results[limit - 1];
@@ -109,9 +125,10 @@ async function route(request: Request, env: Env) {
   if (path === "/api/trees/summary") return summary(env);
   const detail = path.match(/^\/api\/trees\/([\w-]+)$/);
   if (detail) {
-    const row = await env.DB.prepare("SELECT * FROM trees WHERE id=? AND status IN ('published','stale')")
+    const stored = await env.DB.prepare("SELECT * FROM trees WHERE id=? AND status IN ('published','stale')")
       .bind(detail[1]).first();
-    if (!row) return missing();
+    if (!stored) return missing();
+    const row = shown(stored);
     for (const key of ["family_json", "tags_json", "metrics_json", "provenance_json"]) row[key] = JSON.parse(String(row[key]));
     return Response.json(row);
   }

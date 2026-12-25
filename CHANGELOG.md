@@ -45,6 +45,7 @@ You build it from this repository. The plugin is off by default: switch it on un
 
 ### Studio, library and gift apps
 
+- **The library's official trees are the current ones (#385).** They were copies made once and kept old values: the Yoshino cherry had 1.5 cm leaves that were yellow by midsummer. An official tree now always opens as the preset Studio ships. Trees people published stay as they were made.
 - **Every library tree opens and turns in the browser.** A shoot of thousands of needles had nothing to draw between its finest mesh and a card, so four species took the graphics processor away and about thirty turned at a few frames a second. Shoots, compound leaves and flowers now have steps in between, each hiding as much sky as the finest and wearing its colour. A crown is drawn as before at rest and turns in the Studio at rates listed in the pull request. When a machine still cannot draw a tree, the page says so in plain words, and **Retry build** or another tree starts afresh.
 - **Studio on a phone (#317).** The tree has the screen. One bar at the bottom holds the age and opens one sheet at a time, and the tree moves into the space that is left. **Hide** clears it all. On a phone of 390×844 the resting controls cover 16% of the screen, down from 62%.
 - **Export and collision shapes (#222).** Studio exports a `.glb` and shows the fitted collision capsules.
