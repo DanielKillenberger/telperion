@@ -150,11 +150,9 @@ fn frustum_and_containment_helpers_distinguish_interior_edge_and_far_trees() {
     assert!(!intersects_near_frustum(far, &near) && !contained_in_near_cascade(far, &near));
 }
 
-#[test]
-fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
-    let Ok(gpu) = pollster::block_on(crate::device::Gpu::request(None)) else {
-        return;
-    };
+/// A windy valley of four oaks, wide enough (400 m) for both cascades.
+fn valley() -> Option<crate::ForestRenderer> {
+    let gpu = pollster::block_on(crate::device::Gpu::request(None)).ok()?;
     let mut family = telperion_core::presets::Preset::OregonWhiteOak.parameters();
     family.skeleton.seed = 42;
     family.age = 14.0;
@@ -167,7 +165,6 @@ fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
         wind_gust: 0.35,
         ..Default::default()
     });
-    // Wide valley spread (>= 400 m) guarantees wide_shadow == true (CSM active).
     for (x, z) in [(-200.0, -200.0), (200.0, 200.0), (0.0, 0.0), (14.0, -12.0)] {
         forest
             .add_tree_with_recipe(
@@ -177,6 +174,40 @@ fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
             )
             .expect("add valley tree");
     }
+    Some(forest)
+}
+
+#[test]
+fn the_far_map_stands_while_a_near_tree_trades_its_crown() {
+    let Some(mut forest) = valley() else {
+        return;
+    };
+    let viewport = (640, 360);
+    let frame = forest.frame("far map at rest", viewport);
+    let mut trading = 0;
+    let mut detail = 0.0;
+    for step in 0..60 {
+        let z = 60.0 - f64::from(step) * 0.8;
+        let camera = cam(Vec3::new(0.0, 6.0, z), Vec3::new(0.0, 5.0, 0.0));
+        let _ = forest.draw(&camera, viewport, frame.target());
+        let now = forest.trees[2].detail_blend;
+        if step > 0 && now != detail {
+            trading += 1;
+            assert!(
+                forest.shadow_state.cached(),
+                "the far map was drawn again at step {step}, detail {now}"
+            );
+        }
+        detail = now;
+    }
+    assert!(trading > 5, "the walk must cross the trade: {trading}");
+}
+
+#[test]
+fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
+    let Some(mut forest) = valley() else {
+        return;
+    };
     let viewport = (640, 360);
     let frame = forest.frame("wide shadow invariance", viewport);
     let poses = [

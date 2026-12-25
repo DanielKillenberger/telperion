@@ -221,7 +221,13 @@ impl ShadowState {
                     } else {
                         r.wind_meta[2]
                     },
-                    [r.base_min_scale[3], r.base_ext_scale[3]],
+                    // The wide map holds every tree's base crown, whole: a near
+                    // tree trading it for its detail page changes nothing here.
+                    if wide {
+                        [1.0, 0.0]
+                    } else {
+                        [r.base_min_scale[3], r.base_ext_scale[3]]
+                    },
                 )
             })
             .collect();
@@ -266,6 +272,7 @@ impl ShadowState {
     ) -> Result<()> {
         let plan = self.key.as_ref().expect("shadow plan before packs");
         let motion = caster_motion(plan.wind);
+        let map = f32::from(near) - f32::from(wide);
         let uniform = ForestLightUniform {
             matrix: plan.light.view_projection,
             caster: [0.0, motion, 0.0, 0.0],
@@ -307,7 +314,7 @@ impl ShadowState {
                     &lights[b].0,
                     &ForestLightUniform {
                         matrix: plan.light.view_projection,
-                        caster: [near as u8 as f32, motion, 16.0, detail as u8 as f32],
+                        caster: [map, motion, 16.0, detail as u8 as f32],
                         centre: bucket.caster_shape,
                     },
                 );
@@ -318,7 +325,7 @@ impl ShadowState {
 
         let key = PackKey {
             revision: plan.revision,
-            detail_revision: hero_pool.detail_revision(),
+            detail_revision: if wide { 0 } else { hero_pool.detail_revision() },
             counts: plan
                 .casters
                 .iter()
