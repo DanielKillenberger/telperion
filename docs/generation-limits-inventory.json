@@ -5821,12 +5821,6 @@
   },
   {
     "path": "crates/telperion-core/src/wind/carry.rs",
-    "site": ". min ( MEMORY )",
-    "classification": "algorithm",
-    "reason": "The longest time one late frame of sway steps through: past four seconds a tree's sway no longer tells of what it was. It shapes how a built tree moves and limits nothing that grows."
-  },
-  {
-    "path": "crates/telperion-core/src/wind/carry.rs",
     "site": "const HEAD : usize = 14 ;",
     "classification": "algorithm",
     "reason": "How many words a carried solver's header takes on the wire: a layout, not a limit."

@@ -120,7 +120,7 @@ impl WebForestRenderer {
     ) -> std::result::Result<(), JsValue> {
         self.borrow()?
             .forest
-            .update_packed_tree(tree_id as usize, packed)
+            .update_packed_tree(tree_id as usize, packed, None)
             .map_err(js_val)
     }
 

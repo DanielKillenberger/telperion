@@ -99,17 +99,29 @@ fn a_near_tree_stays_near_through_the_years_it_grows() {
             waited += 1;
         }
         assert!(waited > 1, "written over {waited} pictures");
-        forest.update_packed_tree(0, &next).unwrap();
+        forest.update_packed_tree(0, &next, None).unwrap();
         image(&mut forest);
         assert_eq!(forest.last_stats().hero_trees, 1, "year {year}");
         assert!(!forest.has_pending_heroes());
     }
+    // A year whose detail no buffer holds is refused by name at once.
+    session.grow_to(16.0).unwrap();
+    forest.hero_pool.set_storage_limit_for_test(Some(1_024));
+    let refused = forest.stage_next(0, packet(&session, 16.0));
+    assert!(matches!(refused, Err(RenderError::Oversize { .. })));
+    forest.hero_pool.set_storage_limit_for_test(None);
+    // A caller with the full mesh at hand gives both in one call.
+    let full = session.drawn(16.0).unwrap();
+    let next = pack(&session, 16.0);
+    forest.update_packed_tree(0, &next, Some(&full)).unwrap();
+    image(&mut forest);
+    assert_eq!(forest.last_stats().hero_trees, 1);
     // A year that comes without its detail draws as `Mid`.
-    let last = pack(&session, 15.0);
-    forest.update_packed_tree(0, &last).unwrap();
+    let last = pack(&session, 16.0);
+    forest.update_packed_tree(0, &last, None).unwrap();
     image(&mut forest);
     assert_eq!(forest.last_stats().mid_trees, 1);
-    assert!(forest.stage_next(0, packet(&session, 15.0)).unwrap());
+    assert!(forest.stage_next(0, packet(&session, 16.0)).unwrap());
 }
 
 #[test]

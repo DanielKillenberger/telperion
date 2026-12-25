@@ -12,7 +12,7 @@ use crate::{
     buffer::{self, Held, Region},
     device::Gpu,
     later::{Later, Module},
-    select::{Level, Select, SelectPipelines},
+    select::{CrownHead, Level, Select, SelectPipelines},
     view::View,
     Camera, FrameStats,
 };
@@ -558,6 +558,7 @@ impl Foliage {
         self.select.shadow_prefix()
     }
 
+    #[cfg(test)]
     pub fn submit(&mut self, gpu: &Gpu, foliage: &mesh::Foliage, level: Level) -> Option<Bounds> {
         self.submit_with_prepared(gpu, foliage, level, None, None)
     }
@@ -570,26 +571,44 @@ impl Foliage {
         masses: Option<&[f32]>,
         limbs: Option<&[u32]>,
     ) -> Option<Bounds> {
-        self.developing = !foliage.instances.development.is_empty();
-        if self.developing {
-            self.programs.developing(gpu);
-        }
         let element = self.drawn(&foliage.element);
-        self.fruit = if foliage
-            .instances
-            .development
-            .iter()
-            .any(|state| state[1] != 0)
-        {
-            fruit::Fruit::new(gpu, &element)
-        } else {
-            None
-        };
+        self.develop(gpu, &element, &CrownHead::of(&foliage.instances));
         let crown = self
             .select
             .submit_with_prepared(gpu, foliage, &element, level, masses, limbs);
         self.submit_element(gpu, &element);
         crown
+    }
+
+    /// `submit` for a crown whose arrays follow piece by piece into
+    /// `crown_buffers` (`Select::reserve_crown`).
+    pub(crate) fn reserve_crown(
+        &mut self,
+        gpu: &Gpu,
+        element: &Element,
+        crown: &CrownHead,
+        sizes: [u64; 4],
+    ) {
+        let element = self.drawn(element);
+        self.develop(gpu, &element, crown);
+        self.select
+            .reserve_crown(gpu, &element, crown, sizes, Level::Chosen);
+        self.submit_element(gpu, &element);
+    }
+
+    pub(crate) fn crown_buffers(&self) -> [Option<&wgpu::Buffer>; 4] {
+        self.select.crown_buffers()
+    }
+
+    fn develop(&mut self, gpu: &Gpu, element: &Element, crown: &CrownHead) {
+        self.developing = crown.developing;
+        if self.developing {
+            self.programs.developing(gpu);
+        }
+        self.fruit = crown
+            .fruiting
+            .then(|| fruit::Fruit::new(gpu, element))
+            .flatten();
     }
 
     /// The element as this foliage draws it: the flowers' with their card.

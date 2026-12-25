@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use telperion_core::{
-    foliage::Reference,
+    foliage::{Element, Reference},
     mesh::{self, TreeMesh},
     Family,
 };
@@ -12,15 +12,14 @@ use telperion_core::{
 use crate::{
     buffer::Owned,
     device::{Gpu, RenderError, Result},
-    foliage::{Foliage, FoliagePipelines},
+    foliage::Foliage,
     forest::{
         arena::{ClusterSpan, FoliageSpan},
         curve_arena::CurveSpan,
         near_wind::SlotWind,
-        wire::{DetailOrgan, DetailPacket},
+        wire::{encode_detail, DetailOrgan, DetailPacket, PacketBytes},
     },
     scene::Scene,
-    select::Level,
 };
 
 /// Backing source for detail promotion: a retained `Arc<TreeMesh>`, a
@@ -79,8 +78,12 @@ pub(crate) struct NearDetail {
     pub(crate) next: bool,
     /// The frame it was handed in, or for a next year last asked about.
     pub(crate) asked: u64,
-    /// Bytes of its arrays the spare pages hold.
+    /// The leaf element with its sections, where the mesh is of this side.
+    pub(crate) element: Option<Element>,
+    /// Bytes of its arrays the spare pages and `organ` hold.
     pub(super) sent: usize,
+    /// Its flowers or fruit, on their way to the card.
+    pub(super) organ: Option<Foliage>,
 }
 
 impl NearDetail {
@@ -91,11 +94,23 @@ impl NearDetail {
             detail,
             next,
             asked,
+            element: None,
             sent: 0,
+            organ: None,
         }
     }
 
-    /// Whether the spare pages hold all of it.
+    /// The detail of a `mesh` at hand, whose first `base` leaves the tree
+    /// also draws as `Mid`.
+    pub(crate) fn of(tree_id: usize, mesh: &TreeMesh, base: usize) -> Result<Self> {
+        let bytes = PacketBytes::Here(encode_detail(mesh, base)?.into());
+        Ok(Self {
+            element: Some(mesh.foliage.element.clone()),
+            ..Self::new(tree_id, DetailPacket::read(bytes)?, false, 0)
+        })
+    }
+
+    /// Whether the card holds all of it.
     pub(crate) fn whole(&self) -> bool {
         self.sent == self.detail.size()
     }
@@ -125,11 +140,11 @@ pub(crate) struct HeroSlot {
 
 impl HeroSlot {
     /// A slot for tree `tree_id`, whose pages are in place, and where it
-    /// bears one its `organ` on the card.
+    /// bears one its `organ`, on the card.
     pub(super) fn new(
-        (gpu, scene, pipelines): (&Gpu, &Scene, &FoliagePipelines),
+        (gpu, scene): (&Gpu, &Scene),
         (tree_id, stalk): (usize, [f32; 4]),
-        organ: Option<&DetailOrgan>,
+        organ: Option<(Foliage, DetailOrgan)>,
         wind: SlotWind,
         last_used_frame: u64,
     ) -> Self {
@@ -145,21 +160,15 @@ impl HeroSlot {
             organ_uniform: None,
             organ_group: None,
         };
-        let Some(DetailOrgan { foliage, limbs }) = organ else {
+        let Some((mut organ, DetailOrgan { element, head })) = organ else {
             return slot;
         };
-        let mut organ = Foliage::with_pipelines(gpu, pipelines, true);
-        organ.inspect(gpu, pipelines.inspecting);
         organ.set_emerge_coeff(crate::forest::tree::HERO_EMERGE_BAND_COEFF);
         organ.set_stalk(stalk[0], stalk[3], stalk[1]);
-        organ.submit(gpu, foliage, Level::Chosen);
-        if let Some(limbs) = limbs {
-            organ.set_limbs(gpu, limbs);
-        }
-        let radius = crate::select::frame::sphere(&crate::card::carded(&foliage.element))[3];
+        let radius = crate::select::frame::sphere(&crate::card::carded(&element))[3];
         let (uniform, group) = scene.create_uniform_buffer(gpu, "hero organ uniforms");
         slot.organ = Some(organ);
-        slot.organ_reference = Some((foliage.instances.reference, radius));
+        slot.organ_reference = Some((head.reference, radius));
         slot.organ_uniform = Some(uniform);
         slot.organ_group = Some(group);
         slot

@@ -50,7 +50,7 @@ test("settle waits past a late answer for the pose of the exact time", async () 
   wind.ask();
   renderer.time = 5;
   let done = false;
-  const settled = wind.settle().then(() => { done = true; });
+  const settled = Promise.all([wind.settle(), wind.settle()]).then(() => { done = true; });
   worker.onmessage({ data: Uint8Array.of(1) });
   await Promise.resolve();
   await Promise.resolve();
@@ -61,10 +61,13 @@ test("settle waits past a late answer for the pose of the exact time", async () 
   expect(renderer.nearWindSettled()).toBe(true);
 });
 
-test("a worker that cannot answer stops the page with its reason", () => {
-  const { failed, worker } = start();
+test("a worker that cannot answer stops the page, and who waits, with its reason", async () => {
+  const { renderer, failed, wind, worker } = start();
+  renderer.time = 1;
+  const settled = expect(wind.settle()).rejects.toThrow("no solver");
   worker.onmessage({ data: { error: "no solver" } });
   worker.onerror({ message: "" });
   expect(failed.mock.calls.map(([err]) => (err as Error).message))
     .toEqual(["no solver", "Near wind worker crashed"]);
+  await settled;
 });

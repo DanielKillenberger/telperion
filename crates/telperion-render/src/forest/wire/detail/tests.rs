@@ -20,13 +20,19 @@ fn a_packet_hands_over_the_arrays_and_the_sway_it_was_made_of() {
     let base = mesh.foliage.instances.len() / 3;
     let detail = HeroDetail::of(&mesh, base);
     let mut packet = read(encode_detail(&mesh, base).expect("packed")).expect("whole");
-    let arrays: [&[u8]; 6] = [
+    let sent = mesh.organ.as_ref().expect("in flower");
+    let organ = detail.organ.as_ref().expect("in flower");
+    let arrays: [&[u8]; ARRAY_COUNT] = [
         bytemuck::cast_slice(&detail.points),
         bytemuck::cast_slice(&detail.segments),
         bytemuck::cast_slice(&detail.placements),
         bytemuck::cast_slice(&detail.leaf_limbs),
         &detail.sky_vis,
         bytemuck::cast_slice(&detail.clusters),
+        bytemuck::cast_slice(&sent.instances.leaves),
+        &organ.states,
+        bytemuck::cast_slice(&organ.limbs),
+        bytemuck::cast_slice(&organ.masses),
     ];
     let mut scratch = Vec::new();
     for (range, sent) in packet.arrays().zip(arrays) {
@@ -43,10 +49,9 @@ fn a_packet_hands_over_the_arrays_and_the_sway_it_was_made_of() {
     assert_eq!(element.indices, mesh.foliage.element.indices);
     assert_eq!(element.levels, mesh.foliage.element.levels);
 
-    let organ = packet.organ.as_ref().expect("in flower");
-    let sent = mesh.organ.as_ref().expect("in flower");
-    assert_eq!(organ.foliage.instances, sent.instances);
-    assert_eq!(organ.limbs, detail.organ_limbs);
+    let read = packet.organ.as_ref().expect("in flower");
+    assert_eq!(read.head, organ.head);
+    assert_eq!(read.element.level_indices, sent.element.level_indices);
 
     let mut wind = detail.wind;
     for seconds in [1.0, 1.05, 1.1] {
@@ -87,7 +92,7 @@ fn a_packet_cut_short_or_miscounted_is_refused() {
     more[PREFACE + 8] ^= 1;
     assert!(read(more).is_err());
     let mut base = whole;
-    base[PREFACE + 24..PREFACE + 28].copy_from_slice(&u32::MAX.to_le_bytes());
+    base[PREFACE + 4 * ARRAY_COUNT..][..4].copy_from_slice(&u32::MAX.to_le_bytes());
     assert!(read(base).is_err());
 }
 

@@ -27,10 +27,9 @@ impl WebForestRenderer {
     /// Takes the answer; the next picture draws it.
     #[wasm_bindgen(js_name = nearWindReply)]
     pub fn near_wind_reply(&self, answer: Box<[u8]>) -> Result<(), JsValue> {
-        let answer = answer.into_vec();
         self.borrow()?
             .forest
-            .near_wind_reply(answer)
+            .near_wind_reply(&answer)
             .map_err(js_val)
     }
 

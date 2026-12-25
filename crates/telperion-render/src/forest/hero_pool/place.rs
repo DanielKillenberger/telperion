@@ -3,12 +3,11 @@
 
 use crate::{
     device::{Gpu, Result},
-    foliage::FoliagePipelines,
+    foliage::{Foliage, FoliagePipelines},
     forest::{
         arena::{FoliageArena, FoliageSpan},
         curve_arena::{CurvePage, CurveSpan},
         hero_pool::{DetailFoliageMeta, HeroPool, HeroSlot, HeroSource, NearDetail},
-        wire::{encode_detail, DetailPacket, PacketBytes},
     },
     scene::Scene,
 };
@@ -44,34 +43,57 @@ impl HeroPool {
     }
 
     /// Takes `item` as the one detail being written into the spare pages, in
-    /// place of any before it. One no buffer holds is refused by name.
-    pub(crate) fn stage(&mut self, gpu: &Gpu, item: NearDetail) -> Result<()> {
-        item.detail.validate(self.hard_limit(gpu))?;
+    /// place of any before it.
+    pub(crate) fn stage(&mut self, item: NearDetail) {
         self.staged = Some(NearDetail { sent: 0, ..item });
-        Ok(())
+    }
+
+    /// Refuses, by name, a detail no buffer holds.
+    pub(crate) fn fits(&self, gpu: &Gpu, item: &NearDetail) -> Result<()> {
+        item.detail.validate(self.hard_limit(gpu))
     }
 
     /// Writes on at the staged detail, at most `budget` bytes, which it takes
     /// off. Whether the spare pages now hold all of it.
-    pub(crate) fn send_staged(&mut self, gpu: &Gpu, budget: &mut usize) -> bool {
+    pub(crate) fn send_staged(
+        &mut self,
+        gpu: &Gpu,
+        pipelines: &FoliagePipelines,
+        budget: &mut usize,
+    ) -> bool {
         let Some(mut item) = self.staged.take() else {
             return false;
         };
-        self.send(gpu, &mut item, budget);
+        self.send((gpu, pipelines), &mut item, budget);
         let whole = item.whole();
         self.staged = Some(item);
         whole
     }
 
-    fn send(&mut self, gpu: &Gpu, item: &mut NearDetail, budget: &mut usize) {
+    fn send(
+        &mut self,
+        (gpu, pipelines): (&Gpu, &FoliagePipelines),
+        item: &mut NearDetail,
+        budget: &mut usize,
+    ) {
         let limit = self.hard_limit(gpu);
         let detail = &item.detail;
-        let [points, segments, leaves, _, _, nodes] = detail.counts().map(|n| n as u64);
+        let [points, segments, leaves, _, _, nodes, ..] = detail.counts().map(|n| n as u64);
         let (curve, foliage) = &mut self.spare;
         if item.sent == 0 {
             curve.reserve(gpu, points, segments, limit);
             foliage.reserve(gpu, leaves, nodes, limit);
+            item.organ = detail.organ.as_ref().map(|organ| {
+                let mut sizes = detail.arrays().skip(6).map(|a| a.len() as u64);
+                let sizes = std::array::from_fn(|_| sizes.next().unwrap_or(0));
+                let mut on_card = Foliage::with_pipelines(gpu, pipelines, true);
+                on_card.inspect(gpu, pipelines.inspecting);
+                on_card.reserve_crown(gpu, &organ.element, &organ.head, sizes);
+                on_card
+            });
         }
+        let organ = item.organ.as_ref().map(Foliage::crown_buffers);
+        let [flowers, states, limbs, masses] = organ.unwrap_or_default();
         let buffers = [
             curve.points_buffer(),
             curve.segments_buffer(),
@@ -79,6 +101,10 @@ impl HeroPool {
             foliage.limbs_buffer(),
             foliage.sky_vis_buffer(),
             foliage.clusters_buffer(),
+            flowers,
+            states,
+            limbs,
+            masses,
         ];
         for (array, buffer) in detail.arrays().zip(buffers) {
             let from = item.sent.max(array.start);
@@ -107,11 +133,12 @@ impl HeroPool {
         stalk: [f32; 4],
         index: usize,
     ) -> Result<()> {
-        item.detail.validate(self.hard_limit(with.gpu))?;
+        self.fits(with.gpu, &item)?;
         let leaves = item.detail.leaf_count();
-        let bucket = match leaves {
-            0 => 0,
-            _ => item.detail.element.bucket(with.arena)?,
+        let bucket = match &item.element {
+            _ if leaves == 0 => 0,
+            Some(element) => with.arena.intern_element(element)?,
+            None => item.detail.element.bucket(with.arena)?,
         };
         if !item.whole() {
             // The spare pages are this one's now; another starts over.
@@ -120,18 +147,19 @@ impl HeroPool {
             }
             item.sent = 0;
             let mut budget = usize::MAX;
-            self.send(with.gpu, &mut item, &mut budget);
+            self.send((with.gpu, with.pipelines), &mut item, &mut budget);
         }
         let NearDetail {
             tree_id,
-            detail,
+            mut detail,
             wind,
+            organ,
             ..
         } = item;
         let mut slot = HeroSlot::new(
-            (with.gpu, with.scene, with.pipelines),
+            (with.gpu, with.scene),
             (tree_id, stalk),
-            detail.organ.as_ref(),
+            organ.zip(detail.organ.take()),
             wind,
             self.frame.wrapping_add(1),
         );
@@ -211,8 +239,7 @@ impl HeroPool {
                 || with.arena.resident_count_for_full(leaves),
                 |count| count as usize,
             );
-            let bytes = PacketBytes::Here(encode_detail(&mesh, base)?.into());
-            let item = NearDetail::new(tree_id, DetailPacket::read(bytes)?, false, 0);
+            let item = NearDetail::of(tree_id, &mesh, base)?;
             self.place(with, item, stalk, index)?;
             promoted.push(tree_id);
         }

@@ -44,7 +44,15 @@ async function watch({ view, seconds, plant }) {
       decodesOver4: frames.filter(f => f.decodeMs > 4).length,
     };
   };
-  const record = async during => { bench.frames.length = 0; await during(); return sum(bench.frames.slice()); };
+  // Script outside the page's tick counts in the picture that follows it.
+  const planted = [];
+  const record = async during => {
+    bench.frames.length = 0;
+    await during();
+    const frames = bench.frames.slice();
+    for (const [i, ms] of planted) if (frames[i]) frames[i] = { ...frames[i], jsTotalMs: frames[i].jsTotalMs + ms };
+    return { ...sum(frames), plantedMs: planted.map(([, ms]) => +ms.toFixed(1)) };
+  };
   const rows = {};
   if (!plant) rows.turning = await record(() => wait(seconds * 1000));
   else {
@@ -57,7 +65,9 @@ async function watch({ view, seconds, plant }) {
         const id = 100000 + i, json = wire(family), far = 10 + i, a = facing + ((i % 7) - 3) * 0.16;
         const { age, packed } = await pool.stepTree(id, json, family.age, undefined, { foliagePrefix: 0.3, minWoodRadius: 0.014, fullWood: false, hero: false });
         const [x, z] = [ex + far * Math.cos(a), ez + far * Math.sin(a)];
+        const next = bench.frames.length, begun = performance.now();
         placed.set(renderer.addPackedTree(packed, json, x, ey - 1.7, z, i), { id, age });
+        planted.push([next, performance.now() - begun]);
         await wait(300);
       }
       await wait(1500);

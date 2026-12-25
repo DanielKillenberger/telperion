@@ -236,6 +236,16 @@ impl HeroPool {
         resident.chain(coming).filter(|(_, wind)| wind.away())
     }
 
+    /// Marks every sway that steps here, and stepped for wind `before`, as
+    /// stepped for `now`, which changed only the others.
+    pub(crate) fn keep_stepped(&mut self, before: u64, now: u64) {
+        for slot in self.slots.iter_mut().flatten() {
+            if !slot.wind.away() && slot.wind_revision == before {
+                slot.wind_revision = now;
+            }
+        }
+    }
+
     /// The least recently used slot whose tree `may_go`.
     fn victim(&self, may_go: impl Fn(usize) -> bool) -> Option<usize> {
         self.slots

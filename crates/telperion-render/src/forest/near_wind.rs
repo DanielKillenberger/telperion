@@ -39,6 +39,8 @@ struct Away {
     since: Option<u32>,
     /// The last request that named this sway: its twin is kept only so long.
     last: u32,
+    /// That request's answer is still out.
+    awaited: bool,
     posed: Option<Posed>,
 }
 
@@ -64,6 +66,7 @@ impl SlotWind {
             generation,
             since: None,
             last: 0,
+            awaited: false,
             posed: None,
         });
     }
@@ -108,14 +111,14 @@ impl SlotWind {
             .map_or(self.solver.contact_moved(), |p| p.moved)
     }
 
-    /// Back to rest, unless a contact still moves the limbs. Whether that
-    /// changed the poses.
+    /// Back to rest, unless a contact still moves the limbs, or may have in
+    /// the answer still out. Whether that changed the poses.
     pub(crate) fn calm(&mut self) -> bool {
         let moved = self.contact_moved();
         let Some(away) = &mut self.away else {
             return self.solver.calm();
         };
-        if moved {
+        if moved || away.awaited {
             return false;
         }
         away.since = None;
@@ -153,8 +156,6 @@ pub(crate) struct NearWind {
     /// The clock the last request was of.
     asked: Option<f32>,
     under_way: bool,
-    /// An answer waiting for the next picture.
-    answer: Option<Vec<u8>>,
 }
 
 impl ForestRenderer {
@@ -216,7 +217,7 @@ impl ForestRenderer {
             }
             let limbs = away.since.is_none().then(|| solver.rig());
             away.since.get_or_insert(near.serial);
-            away.last = near.serial;
+            (away.last, away.awaited) = (near.serial, true);
             let now = Drive {
                 contacts: &contacts,
                 ..tree.hero_drive(&row, self.wind_time)
@@ -242,16 +243,33 @@ impl ForestRenderer {
         })
     }
 
-    /// Takes the answer to the request under way; the next picture draws it.
-    pub fn near_wind_reply(&mut self, answer: Vec<u8>) -> Result<()> {
+    /// Puts the answer to the request under way onto the near trees, for the
+    /// next picture on.
+    pub fn near_wind_reply(&mut self, answer: &[u8]) -> Result<()> {
         let Some(near) = &mut self.near_wind else {
             return Err(wire::refused("no near wind was sent away"));
         };
-        let serial = wire::serial_of(&answer)?;
+        let (serial, sways) = wire::read_answer(answer)?;
         if !near.under_way || serial != near.serial {
             return Err(wire::refused("an answer to no request under way"));
         }
-        (near.under_way, near.answer) = (false, Some(answer));
+        near.under_way = false;
+        let windy = self.scene.row().wind_strength > 0.0;
+        for sway in sways {
+            let mut winds = self.hero_pool.away_winds();
+            let twin = winds.find(|(_, wind)| wind.takes(sway.generation, serial));
+            // A tree gone since takes no late answer.
+            let Some((id, wind)) = twin else { continue };
+            sway.pose(wind)?;
+            let pressed = !self.felling.pressing(id, &self.contacts).is_empty();
+            if !windy && !pressed && !wind.touched() {
+                wind.calm();
+            }
+        }
+        // Shadows follow the new poses; what steps here has its own already.
+        let before = self.wind_revision;
+        self.wind_revision = before.wrapping_add(1);
+        self.hero_pool.keep_stepped(before, self.wind_revision);
         Ok(())
     }
 
@@ -260,35 +278,6 @@ impl ForestRenderer {
     /// answers until it does.
     pub fn near_wind_settled(&mut self) -> bool {
         self.near_wind.as_ref().is_none_or(|near| !near.under_way) && !self.near_wind_due()
-    }
-
-    /// Puts the waiting answer onto the near trees, at the start of a picture.
-    pub(super) fn pose_near_trees(&mut self) -> Result<()> {
-        let Some(near) = &mut self.near_wind else {
-            return Ok(());
-        };
-        let Some(answer) = near.answer.take() else {
-            return Ok(());
-        };
-        let serial = wire::serial_of(&answer)?;
-        let windy = self.scene.row().wind_strength > 0.0;
-        let mut changed = false;
-        for sway in wire::read_answer(&answer)? {
-            let mut winds = self.hero_pool.away_winds();
-            let twin = winds.find(|(_, wind)| wind.takes(sway.generation, serial));
-            // A tree gone since, or one at rest since, takes no late answer.
-            let Some((id, wind)) = twin else { continue };
-            sway.pose(wind)?;
-            let pressed = !self.felling.pressing(id, &self.contacts).is_empty();
-            if !windy && !pressed && !wind.touched() {
-                wind.calm();
-            }
-            changed = true;
-        }
-        if changed {
-            self.wind_revision = self.wind_revision.wrapping_add(1);
-        }
-        Ok(())
     }
 }
 

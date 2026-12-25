@@ -15,7 +15,7 @@ use crate::{
         renderer::{arenas, union_bounds, ForestRenderer},
         streaming::staging::shares_leaves,
         tree::{Dressing, ForestTree, PackedTree},
-        wire::{decode_packed_tree, encode_detail, encode_packed_tree, DetailPacket, PacketBytes},
+        wire::{decode_packed_tree, encode_packed_tree},
         ForestTier, TreePlacement,
     },
     material_atlas::{anatomy, Anatomy, Assignment},
@@ -89,9 +89,7 @@ impl ForestRenderer {
             false => &shown.foliage.instances,
         };
         let base = resident_leaves(self.foliage_arena.resident_prefix(), shown);
-        let bytes = PacketBytes::Here(encode_detail(full, base)?.into());
-        let detail = DetailPacket::read(bytes)?;
-        Ok(NearDetail::new(tree_id, detail, true, self.frame_index))
+        NearDetail::of(tree_id, full, base)
     }
 
     /// The bytes a worker sends for `mesh` in place of the mesh: the tree
@@ -137,9 +135,15 @@ impl ForestRenderer {
     }
 
     /// Replaces streamed tree `tree_id` by its next packed state, where it
-    /// stands and dressed as it was. A near tree stays near where the detail
-    /// of that state is ready (`stage_next`), and draws as `Mid` where not.
-    pub fn update_packed_tree(&mut self, tree_id: usize, packed: &[u8]) -> Result<()> {
+    /// stands and dressed as it was. A near tree stays near where `hero` is
+    /// the same state's full mesh, or its detail is ready (`stage_next`), and
+    /// draws as `Mid` where neither is.
+    pub fn update_packed_tree(
+        &mut self,
+        tree_id: usize,
+        packed: &[u8],
+        hero: Option<&TreeMesh>,
+    ) -> Result<()> {
         let old = self.streamed(tree_id)?;
         let (dressing, placement, layers) = (old.dressing(), old.placement, old.atlas_layers);
         let wire = decode_packed_tree(packed)?;
@@ -149,7 +153,22 @@ impl ForestRenderer {
             .atlas
             .assign(&self.gpu, &dressing.material, blade, Some(layers))?;
         let refresh = self.needs_hero_refresh(tree_id);
-        let next = self.take_next(tree_id).filter(|_| refresh);
+        let staged = self.take_next(tree_id);
+        let next = match hero {
+            _ if !refresh => None,
+            Some(full) => {
+                crate::submit::fits(&self.gpu.device.limits(), full)?;
+                let base = match wire.tree.foliage.leaves.len() {
+                    0 => resident_leaves(
+                        self.foliage_arena.resident_prefix(),
+                        &full.foliage.instances,
+                    ),
+                    shown => shown,
+                };
+                Some(NearDetail::of(tree_id, full, base)?)
+            }
+            None => staged,
+        };
         self.replace(
             tree_id, &wire.tree, bucket, dressing, placement, assignment, next,
         )

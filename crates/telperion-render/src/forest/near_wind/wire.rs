@@ -107,8 +107,7 @@ pub(super) fn write_sway(
     write_array(w, solver.twigs())
 }
 
-/// The serial a message begins with: a request's own, or that of the request
-/// an answer is to.
+/// The serial a request begins with.
 pub(super) fn serial_of(message: &[u8]) -> Result<u32> {
     Reader::new(message).u32()
 }
@@ -130,15 +129,17 @@ impl Answered {
         }
         wind.time = self.time;
         if let Some(away) = &mut wind.away {
+            away.awaited = false;
             away.posed = Some(self.posed);
         }
         Ok(())
     }
 }
 
-pub(super) fn read_answer(answer: &[u8]) -> Result<Vec<Answered>> {
+/// The serial of the request `answer` is to, and each tree's sway.
+pub(super) fn read_answer(answer: &[u8]) -> Result<(u32, Vec<Answered>)> {
     let mut r = Reader::new(answer);
-    r.u32()?;
+    let serial = r.u32()?;
     let mut trees = Vec::new();
     while r.remaining() > 0 {
         let (generation, time, flags) = (r.u32()?, r.f32()?, r.u32()?);
@@ -153,5 +154,5 @@ pub(super) fn read_answer(answer: &[u8]) -> Result<Vec<Answered>> {
             },
         });
     }
-    Ok(trees)
+    Ok((serial, trees))
 }

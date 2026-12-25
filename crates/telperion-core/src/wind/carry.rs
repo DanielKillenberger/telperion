@@ -12,8 +12,6 @@ use crate::{math::Vec3, surface::Bounds, Error, Result};
 
 /// The longest gap one `advance` closes, in seconds.
 const STEP: f32 = 0.1;
-/// Past this gap, in seconds, a tree's sway no longer tells of what it was.
-const MEMORY: f32 = 4.0;
 /// Words the header takes (the limbs' count, the twig ring's rate, the
 /// tree's box), then each limb.
 const HEAD: usize = 14;
@@ -57,7 +55,6 @@ impl WindSolver {
             self.drive(now);
             return;
         }
-        let gap = gap.min(MEMORY);
         let steps = (gap / STEP).ceil() as u32;
         for left in (0..steps).rev() {
             let seconds = now.seconds - gap * left as f32 / steps as f32;
@@ -257,10 +254,10 @@ mod tests {
         let mut late = WindSolver::from_rig(&steady.rig()).unwrap();
         steady.drive(drive(5.0, &[]));
         late.drive(drive(5.0, &[]));
-        for frame in 1..=10 {
+        for frame in 1..=70 {
             steady.drive(drive(5.0 + frame as f32 * 0.1, &[]));
         }
-        late.catch_up(5.0, drive(6.0, &[]));
+        late.catch_up(5.0, drive(12.0, &[]));
         let far = steady
             .poses()
             .iter()
@@ -269,7 +266,7 @@ mod tests {
             .fold(0.0, f32::max);
         assert!(far < 1e-3, "{far}");
         let stood = late.poses().to_vec();
-        late.catch_up(6.0, drive(6.0, &[]));
+        late.catch_up(12.0, drive(12.0, &[]));
         assert_eq!(stood, late.poses());
     }
 

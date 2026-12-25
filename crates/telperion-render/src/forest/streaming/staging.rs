@@ -17,7 +17,7 @@ use crate::{
         hero_pool::{NearDetail, Placing},
         renderer::ForestRenderer,
         tree::ForestTree,
-        wire::{encode_detail, DetailPacket, PacketBytes},
+        wire::{DetailPacket, PacketBytes},
         ForestStats, ForestTier,
     },
 };
@@ -48,18 +48,28 @@ impl ForestRenderer {
             || resident_leaves(prefix, &mesh.foliage.instances),
             |count| count as usize,
         );
-        let bytes = PacketBytes::Here(encode_detail(&mesh, base)?.into());
-        self.submit_hero_packet(tree_id, bytes)
+        self.queue_detail(NearDetail::of(tree_id, &mesh, base)?)
     }
 
     /// `submit_hero_mesh` for a mesh a worker already made into a packet
     /// (`wire::refine_hero`): only the packet's head is read on this thread.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(crate) fn submit_hero_packet(&mut self, tree_id: usize, bytes: PacketBytes) -> Result<()> {
-        let shown = self.refinable(tree_id)?.foliage.map(|s| s.resident_count);
-        let detail = DetailPacket::read(bytes)?;
-        shares_leaves(&detail, shown)?;
-        self.forget_detail(tree_id);
-        let item = NearDetail::new(tree_id, detail, false, self.frame_index);
+        self.refinable(tree_id)?;
+        self.queue_detail(NearDetail::new(
+            tree_id,
+            DetailPacket::read(bytes)?,
+            false,
+            0,
+        ))
+    }
+
+    fn queue_detail(&mut self, mut item: NearDetail) -> Result<()> {
+        let shown = self.trees[item.tree_id].foliage.map(|s| s.resident_count);
+        shares_leaves(&item.detail, shown)?;
+        self.hero_pool.fits(&self.gpu, &item)?;
+        self.forget_detail(item.tree_id);
+        item.asked = self.frame_index;
         self.pending_heroes.push(item);
         let most = self.policy.max_heroes.saturating_add(PREWARM_LEAD).max(2);
         while self.pending_heroes.iter().filter(|p| !p.next).count() > most {
@@ -103,9 +113,9 @@ impl ForestRenderer {
             item.asked = now;
             return Ok(ready);
         }
-        let detail = DetailPacket::read(bytes)?;
+        let item = NearDetail::new(tree_id, DetailPacket::read(bytes)?, true, now);
+        self.hero_pool.fits(&self.gpu, &item)?;
         self.forget_detail(tree_id);
-        let item = NearDetail::new(tree_id, detail, true, now);
         self.pending_heroes.push(item);
         Ok(false)
     }
@@ -191,21 +201,16 @@ impl ForestRenderer {
                 return false;
             };
             let item = self.pending_heroes.remove(at);
-            match self.hero_pool.stage(&self.gpu, item) {
-                Ok(()) => self.part_staged_wind(),
-                Err(err) => self.refuse_detail(err),
-            }
+            self.hero_pool.stage(item);
+            self.part_staged_wind();
         }
-        let before = *bytes;
-        let whole = self.hero_pool.send_staged(&self.gpu, bytes);
+        let (gpu, pipelines) = (&self.gpu, &self.foliage_pipelines);
+        let whole = self.hero_pool.send_staged(gpu, pipelines, bytes);
         let posed = self.staged_is_posed();
         let Some(item) = &self.hero_pool.staged else {
             return false;
         };
-        // Organs go up with the slot: under a budget, in a picture of theirs.
-        let budgeted = self.upload_budget.is_some();
-        let crowded = budgeted && *bytes < before && item.detail.organ.is_some();
-        if !whole || !posed || item.next || crowded {
+        if !whole || !posed || item.next {
             return false;
         }
         let tree_id = item.tree_id;

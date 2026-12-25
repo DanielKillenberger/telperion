@@ -15,7 +15,7 @@ use crate::{
         arena::{build_morton_clusters, element_mean_normal, f16_abs, ClusterNodeGpu, ClusterSpan},
         curve_arena::{pack_detail_tree_curve, CurveSegmentGpu},
     },
-    select::frame::cull_sphere,
+    select::{frame::cull_sphere, states, CrownHead},
 };
 
 pub(super) const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
@@ -38,8 +38,27 @@ pub(super) struct HeroDetail {
     pub reference: Reference,
     pub max_leaf_scale: f32,
     pub wind: WindSolver,
-    /// The limb each organ of the mesh rides.
-    pub organ_limbs: Option<Vec<u32>>,
+    pub organ: Option<OrganDetail>,
+}
+
+/// The flowers or fruit of the mesh, beside their placements.
+pub(super) struct OrganDetail {
+    pub head: CrownHead,
+    pub states: Vec<u8>,
+    /// The limb each rides, where any moves.
+    pub limbs: Vec<u32>,
+    pub masses: Vec<f32>,
+}
+
+impl OrganDetail {
+    fn of(foliage: &mesh::Foliage, limbs: Option<Vec<u32>>) -> Self {
+        Self {
+            head: CrownHead::of(&foliage.instances),
+            states: states(&foliage.instances),
+            limbs: limbs.unwrap_or_default(),
+            masses: crate::mass::grid(&foliage.instances, crate::submit::crown_of(foliage)),
+        }
+    }
 }
 
 impl HeroDetail {
@@ -55,12 +74,13 @@ impl HeroDetail {
             mesh.organ.as_ref().map(|o| &o.instances),
         );
         let (leaf_limbs, organ_limbs) = wind.take_lazy_maps();
+        let bearing = mesh.organ.as_ref().filter(|o| !o.instances.is_empty());
         let (points, segments) = pack_detail_tree_curve(&mesh.curve, wind.run_to_limb());
         let mut detail = Self {
             points,
             segments,
             wind,
-            organ_limbs,
+            organ: bearing.map(|organ| OrganDetail::of(organ, organ_limbs)),
             ..Self::default()
         };
         if detail.points.is_empty() || detail.segments.is_empty() {

@@ -338,9 +338,6 @@ impl ForestRenderer {
         };
 
         let world_row = *self.scene.row();
-        if let Err(err) = self.pose_near_trees() {
-            self.refuse_detail(err);
-        }
 
         let (lod, size) = self.lod.frame(camera, viewport);
         // 1. Classify all trees once with shared frustum planes & ppm, capping Hero count.

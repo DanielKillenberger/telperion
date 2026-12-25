@@ -68,7 +68,7 @@ fn carry(forest: &mut ForestRenderer, solvers: &mut NearWindSolvers) -> bool {
         return false;
     };
     let answer = solvers.answer(&request).expect("answered");
-    forest.near_wind_reply(answer).expect("taken");
+    forest.near_wind_reply(&answer).expect("taken");
     true
 }
 
@@ -109,8 +109,6 @@ fn a_sway_stepped_away_draws_the_picture_of_one_stepped_here() {
         assert!(away.near_wind_settled(), "one exchange settles a still");
         if k % 10 == 0 {
             assert!(picture(&mut here) == picture(&mut away), "picture {k}");
-        } else {
-            away.pose_near_trees().expect("posed");
         }
         for id in 0..2 {
             assert!(poses(&here, id) == poses(&away, id), "tree {id} at {k}");
@@ -146,9 +144,9 @@ fn a_late_answer_covers_the_whole_time_and_one_is_under_way_at_most() {
     }
     assert!(poses(&forest, 0) == before, "it holds the pose it had");
     let answer = solvers.answer(&request).expect("answered");
-    forest.near_wind_reply(answer.clone()).expect("taken");
+    forest.near_wind_reply(&answer).expect("taken");
     assert!(
-        forest.near_wind_reply(answer).is_err(),
+        forest.near_wind_reply(&answer).is_err(),
         "an answer counts once"
     );
     picture(&mut forest);
@@ -179,7 +177,7 @@ fn an_answer_for_a_tree_that_left_poses_no_other() {
     forest.submit_hero_mesh(0, built.clone()).expect("queued");
     picture(&mut forest);
     let answer = solvers.answer(&request).expect("answered");
-    forest.near_wind_reply(answer).expect("taken");
+    forest.near_wind_reply(&answer).expect("taken");
     picture(&mut forest);
     assert!(
         forest.hero_pool.get(0).is_none(),
@@ -195,7 +193,7 @@ fn an_answer_for_a_tree_that_left_poses_no_other() {
     let request = forest.near_wind_request().expect("written").expect("due");
     forest.clear();
     let answer = solvers.answer(&request).expect("answered");
-    forest.near_wind_reply(answer).expect("taken");
+    forest.near_wind_reply(&answer).expect("taken");
     picture(&mut forest);
     assert!(forest.near_wind_settled() && forest.frame_error().is_none());
 }
@@ -220,9 +218,7 @@ fn in_calm_only_a_contact_asks_for_a_pose() {
         clock += FRAME;
         forest.set_contacts(&[trunk][..usize::from(pressed)]);
         forest.set_wind_time(clock);
-        let carried = carry(forest, &mut solvers);
-        forest.pose_near_trees().expect("posed");
-        carried
+        carry(forest, &mut solvers)
     };
     for _ in 0..30 {
         assert!(step(&mut forest, true));
@@ -232,4 +228,61 @@ fn in_calm_only_a_contact_asks_for_a_pose() {
     let spent = (0..6_000).position(|_| !step(&mut forest, false));
     assert!(spent.is_some(), "it never came to rest");
     assert!(poses(&forest, 0) == rest && !touches(&forest));
+}
+
+#[test]
+fn a_brief_press_bends_the_tree_though_its_answer_comes_after() {
+    let Some(mut forest) = forest(0.0) else {
+        return;
+    };
+    let mut solvers = NearWindSolvers::default();
+    forest.send_near_wind_away();
+    forest.set_wind_time(1.0);
+    picture(&mut forest);
+    let rest = poses(&forest, 0);
+    let trunk = Contact::from_parts([-3.0, 2.0, 0.0, 1.5, 0.0, 0.0, 0.0]).expect("a sphere");
+    forest.set_contacts(&[trunk]);
+    forest.set_wind_time(1.0 + FRAME);
+    let request = forest.near_wind_request().expect("written").expect("due");
+    forest.set_contacts(&[]);
+    forest.set_wind_time(1.0 + 2.0 * FRAME);
+    picture(&mut forest);
+    let answer = solvers.answer(&request).expect("answered");
+    forest.near_wind_reply(&answer).expect("taken");
+    assert!(poses(&forest, 0) != rest, "the press shows");
+    assert!(!forest.near_wind_settled(), "it is of an earlier time");
+    let spent = (3..6_000).position(|k| {
+        forest.set_wind_time(1.0 + k as f32 * FRAME);
+        !carry(&mut forest, &mut solvers)
+    });
+    assert!(spent.is_some() && poses(&forest, 0) == rest, "it recovers");
+}
+
+#[test]
+fn an_answer_does_not_step_a_tree_that_sways_here() {
+    let (Some(mut alone), Some(mut beside)) = (forest(0.6), forest(0.6)) else {
+        return;
+    };
+    // Both trees near before the wind goes away: they go on swaying here.
+    let mut solvers = NearWindSolvers::default();
+    for forest in [&mut alone, &mut beside] {
+        forest.set_wind_time(1.0);
+        for _ in 0..3 {
+            picture(forest);
+        }
+    }
+    beside.send_near_wind_away();
+    beside.hero_pool.remove(1);
+    let (_, built) = tree();
+    beside.submit_hero_mesh(1, built.clone()).expect("queued");
+    for k in 1..=5 {
+        for forest in [&mut alone, &mut beside] {
+            forest.set_wind_time(1.0 + k as f32 * FRAME);
+            picture(forest);
+        }
+        carry(&mut beside, &mut solvers);
+        picture(&mut beside);
+    }
+    assert!(solvers.len() == 1 && beside.hero_pool.len() == 2);
+    assert!(poses(&alone, 0) == poses(&beside, 0));
 }

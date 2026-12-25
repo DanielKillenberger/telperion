@@ -16,7 +16,8 @@ export class NearWind {
   });
   /** Milliseconds this thread spent on answers since `takeMs`. */
   private ms = 0;
-  private waiting: (() => void) | null = null;
+  /** Told of the next answer, or of why none comes. */
+  private waiting: { resolve(): void; reject(err: Error): void }[] = [];
 
   constructor(private readonly renderer: Renderer, private readonly failed: (err: Error) => void) {
     renderer.sendNearWindAway();
@@ -29,13 +30,15 @@ export class NearWind {
         this.fail(err);
       }
       this.ms += performance.now() - begin;
-      this.waiting?.();
+      for (const { resolve } of this.waiting.splice(0)) resolve();
     };
     this.worker.onerror = (ev) => this.fail(new Error(ev.message || "Near wind worker crashed"));
   }
 
   private fail(reason: unknown): void {
-    this.failed(reason instanceof Error ? reason : new Error(String(reason)));
+    const err = reason instanceof Error ? reason : new Error(String(reason));
+    for (const { reject } of this.waiting.splice(0)) reject(err);
+    this.failed(err);
   }
 
   /** Asks for the wind clock's new time. Call after `setWindTime`, before
@@ -49,11 +52,9 @@ export class NearWind {
    * wind clock's time, so a still repeats. */
   async settle(): Promise<void> {
     while (!this.renderer.nearWindSettled()) {
-      const answered = new Promise<void>((resolve) => { this.waiting = resolve; });
       this.ask();
-      await answered;
+      await new Promise<void>((resolve, reject) => this.waiting.push({ resolve, reject }));
     }
-    this.waiting = null;
   }
 
   takeMs(): number {

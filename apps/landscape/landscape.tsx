@@ -404,7 +404,8 @@ function LandscapeViewer() {
               active.setWindTime(windTimeRef.current);
             }
             nearWind.ask();
-            const windMs = performance.now() - tWind0 + nearWind.takeMs();
+            const answersMs = nearWind.takeMs();
+            const windMs = performance.now() - tWind0 + answersMs;
 
             // Only the head of a refined mesh is read here; the renderer
             // hands the rest to the card within its frame budget.
@@ -551,7 +552,7 @@ function LandscapeViewer() {
               if (tourPlayingRef.current) setTourTime(tourTimeRef.current);
               hudMs = performance.now() - tHud0;
             }
-            const jsTotalMs = performance.now() - tickStartMs;
+            const jsTotalMs = performance.now() - tickStartMs + answersMs;
             if (benchEnabled && !loadingRef.current) {
               benchFrames.push({
                 t: tourTimeRef.current,

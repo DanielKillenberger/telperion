@@ -1,36 +1,38 @@
 //! The wire form of a near tree's detail (`HeroDetail`): what a worker sends
 //! in place of its full mesh. A head carries what the page keeps on its own
-//! side (counts, clusters' spans, leaf element, the limbs at rest, organs);
+//! side (counts, clusters' spans, the elements, the limbs at rest);
 //! the arrays follow as the bytes the card reads, so the page hands them over
 //! piece by piece and never decodes them.
 use std::ops::Range;
 
 use telperion_core::{
-    foliage::Reference,
-    mesh::{Foliage, TreeMesh},
+    foliage::{Element, Reference},
+    mesh::TreeMesh,
     wind::WindSolver,
 };
 
 use super::{
     packed::{invalid, read_array, read_clusters, write_array, write_clusters, WireElement},
-    read_foliage, write_foliage, Reader, Writer,
+    read_element, write_element, Reader, Writer,
 };
 use crate::{
     device::{RenderError, Result},
     forest::{
         arena::{ClusterSpan, CLUSTER_NODE_BYTES},
         curve_arena::{PAGE_SEGMENT_CEILING, POINT_BYTES, SEGMENT_BYTES},
-        hero_detail::{HeroDetail, LEAF_BYTES},
+        hero_detail::{HeroDetail, OrganDetail, LEAF_BYTES},
     },
+    select::CrownHead,
 };
 
 const MAGIC: &[u8; 4] = b"TND1";
 const VERSION: u32 = 1;
+const ARRAY_COUNT: usize = 10;
 /// Magic, version and the head's length.
 const PREFACE: usize = 12;
 /// The arrays in the order they stand in: what each is called on the card,
 /// the bytes of one item, and the most a page takes.
-const ARRAYS: [(&str, u64, u64); 6] = [
+const ARRAYS: [(&str, u64, u64); ARRAY_COUNT] = [
     ("forest detail curve points", POINT_BYTES, u32::MAX as u64),
     (
         "forest detail curve segments",
@@ -45,6 +47,10 @@ const ARRAYS: [(&str, u64, u64); 6] = [
         CLUSTER_NODE_BYTES,
         u32::MAX as u64,
     ),
+    ("detail organ placements", LEAF_BYTES, u32::MAX as u64),
+    ("detail organ states", 1, u32::MAX as u64),
+    ("detail organ limbs", 4, u32::MAX as u64),
+    ("detail organ masses", 4, u32::MAX as u64),
 ];
 
 /// A packet's bytes where they lie: this module's memory, or on a page the
@@ -108,10 +114,10 @@ pub(crate) struct DetailLeaves {
     pub extra_clusters: ClusterSpan,
 }
 
-/// The flowers or fruit a detail bears, and the limb each rides.
+/// The flowers or fruit a detail bears, without their arrays.
 pub(crate) struct DetailOrgan {
-    pub foliage: Foliage,
-    pub limbs: Option<Vec<u32>>,
+    pub element: Element,
+    pub head: CrownHead,
 }
 
 /// A detail as the page holds it: its head read, its arrays still bytes.
@@ -132,17 +138,24 @@ pub(crate) struct DetailPacket {
 /// leaves are also drawn as `Mid`.
 pub(crate) fn encode_detail(mesh: &TreeMesh, base_count: usize) -> Result<Vec<u8>> {
     let detail = HeroDetail::of(mesh, base_count);
+    let bearing = mesh.organ.as_ref().zip(detail.organ.as_ref());
     let mut head = Writer::new(4096);
-    let sky = detail.sky_vis.len();
-    for count in [
-        detail.points.len(),
-        detail.segments.len(),
-        detail.placements.len(),
-        detail.leaf_limbs.len(),
-        sky,
-        detail.clusters.len(),
-    ] {
-        head.len(count)?;
+    let arrays: [&[u8]; ARRAY_COUNT] = [
+        bytemuck::cast_slice(&detail.points),
+        bytemuck::cast_slice(&detail.segments),
+        bytemuck::cast_slice(&detail.placements),
+        bytemuck::cast_slice(&detail.leaf_limbs),
+        &detail.sky_vis,
+        bytemuck::cast_slice(&detail.clusters),
+        bearing.map_or(&[], |(mesh, _)| {
+            bytemuck::cast_slice(&mesh.instances.leaves)
+        }),
+        bearing.map_or(&[], |(_, organ)| &organ.states),
+        bearing.map_or(&[], |(_, organ)| bytemuck::cast_slice(&organ.limbs)),
+        bearing.map_or(&[], |(_, organ)| bytemuck::cast_slice(&organ.masses)),
+    ];
+    for (array, (_, width, _)) in arrays.iter().zip(ARRAYS) {
+        head.len(array.len() / width as usize)?;
     }
     head.u32(detail.base_count);
     head.vec3(detail.reference.min);
@@ -152,28 +165,18 @@ pub(crate) fn encode_detail(mesh: &TreeMesh, base_count: usize) -> Result<Vec<u8
     write_clusters(&mut head, &detail.extra_clusters);
     WireElement::write(&mut head, &mesh.foliage.element)?;
     write_array(&mut head, &detail.wind.rig())?;
-    match mesh.organ.as_ref().filter(|o| !o.instances.is_empty()) {
-        Some(organ) => {
-            head.u8(1 + u8::from(detail.organ_limbs.is_some()));
-            write_foliage(&mut head, organ)?;
-            write_array(&mut head, &organ.instances.development)?;
-            if let Some(limbs) = &detail.organ_limbs {
-                write_array(&mut head, limbs)?;
-            }
-        }
-        None => head.u8(0),
+    if let Some((organ, OrganDetail { head: crown, .. })) = bearing {
+        write_element(&mut head, &organ.element)?;
+        head.vec3(crown.reference.min);
+        head.vec3(crown.reference.extent);
+        head.f32(crown.overlap);
+        head.f32(crown.max_leaf_scale);
+        head.u8(u8::from(crown.developing));
+        head.u8(u8::from(crown.fruiting));
     }
     // The card takes writes of whole words, from whole words.
     head.out.resize(head.out.len().div_ceil(4) * 4, 0);
 
-    let arrays: [&[u8]; ARRAYS.len()] = [
-        bytemuck::cast_slice(&detail.points),
-        bytemuck::cast_slice(&detail.segments),
-        bytemuck::cast_slice(&detail.placements),
-        bytemuck::cast_slice(&detail.leaf_limbs),
-        &detail.sky_vis,
-        bytemuck::cast_slice(&detail.clusters),
-    ];
     let size = arrays.iter().map(|a| a.len()).sum::<usize>();
     let mut w = Writer::new(PREFACE + head.out.len() + size);
     w.out.extend_from_slice(MAGIC);
@@ -220,12 +223,14 @@ impl DetailPacket {
         for count in &mut counts {
             *count = r.u32()? as usize;
         }
-        let [points, segments, leaves, limbs, sky, _] = counts;
+        let [points, segments, leaves, limbs, sky, _, organs, states, organ_limbs, _] = counts;
         let base_count = r.u32()?;
         if limbs != leaves
             || sky != leaves.div_ceil(4) * 4
             || base_count as usize > leaves
             || (points == 0) != (segments == 0)
+            || (organ_limbs != 0 && organ_limbs != organs)
+            || states % 4 != 0
         {
             return Err(invalid("tree detail counts disagree"));
         }
@@ -241,22 +246,23 @@ impl DetailPacket {
         };
         let element = WireElement::read(r)?.owned();
         let wind = WindSolver::from_rig(&read_array::<u8>(r)?)?;
-        let organ = match r.u8()? {
-            0 => None,
-            with => {
-                let mut foliage = read_foliage(r)?;
-                foliage.instances.development = read_array(r)?;
-                let limbs = (with == 2).then(|| read_array(r)).transpose()?;
-                let count = foliage.instances.len();
-                let whole = |n: usize| n == 0 || n == count;
-                if !whole(foliage.instances.development.len())
-                    || !whole(limbs.as_ref().map_or(0, Vec::len))
-                {
-                    return Err(invalid("tree detail organ lengths disagree"));
-                }
-                Some(DetailOrgan { foliage, limbs })
-            }
-        };
+        let organ = (organs > 0).then(|| -> Result<_> {
+            Ok(DetailOrgan {
+                element: read_element(r)?,
+                head: CrownHead {
+                    reference: Reference {
+                        min: r.vec3()?,
+                        extent: r.vec3()?,
+                    },
+                    count: organs as u32,
+                    overlap: r.f32()?,
+                    max_leaf_scale: r.f32()?,
+                    developing: r.u8()? != 0,
+                    fruiting: r.u8()? != 0,
+                },
+            })
+        });
+        let organ = organ.transpose()?;
         Ok(Self {
             bytes: PacketBytes::Here(std::sync::Arc::from([])),
             counts,

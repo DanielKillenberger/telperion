@@ -68,6 +68,14 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
         .expect("promote 0,1");
     assert_eq!(n.len(), 2);
     assert_eq!(pool.len(), 2);
+    // A mesh at hand keeps its leaf's sections: Hero and Mid share a bucket.
+    for id in [0, 1] {
+        let element = &sources[id].resolve().expect("at hand").foliage.element;
+        assert!(element.anatomy.is_some());
+        let mid = with.arena.intern_element(element).expect("interned");
+        let hero = pool.get(id).and_then(|s| s.detail_foliage.as_ref());
+        assert_eq!(hero.expect("in leaf").span.bucket, mid);
+    }
     let upload_slot1 = pool.last_upload_bytes();
     assert!(
         upload_slot1 > 0,
@@ -142,12 +150,12 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     let detail = DetailPacket::read(PacketBytes::Here(bytes.into())).expect("whole");
     let size = detail.size();
     let item = NearDetail::new(7, detail, false, 0);
-    pool.stage(&gpu, item).expect("fits");
+    pool.stage(item);
 
     // Written a share at a time, it is in no slot until all of it is there.
     let share = 64 * 1024;
     let mut pictures = 1;
-    while !pool.send_staged(&gpu, &mut share.clone()) {
+    while !pool.send_staged(&gpu, with.pipelines, &mut share.clone()) {
         assert!(pool.get(7).is_none() && pool.get(2).is_some());
         pictures += 1;
     }
