@@ -101,25 +101,25 @@ forest.quality = "low"; // "ultra", "high" (the default), "medium" or "low"
 
 | `quality` | `finest` | 90 m up, looking down | 60 m up, looking across | from the ground | page memory | loaded after |
 | --- | --- | --- | --- | --- | --- | --- |
-| `"ultra"` | 0.07 | 17 ms | 20 ms | 41 ms | 589 MB | 13 s |
-| `"high"` | 0.07 | 13 ms | 15 ms | 33 ms | 589 MB | 13 s |
-| `"medium"` | 0.07 | 10 ms | 12 ms | 20 ms | 589 MB | 13 s |
-| `"low"` | 0.07 | 9 ms | 10 ms | 15 ms | 589 MB | 13 s |
-| `"low"` | 0.2 | 9 ms | 10 ms | 20 ms | 321 MB | 11 s |
+| `"ultra"` | 0.07 | 18 ms | 23 ms | 40 ms | 549 MB | 13 s |
+| `"high"` | 0.07 | 12 ms | 15 ms | 31 ms | 549 MB | 13 s |
+| `"medium"` | 0.07 | 10 ms | 12 ms | 20 ms | 549 MB | 13 s |
+| `"low"` | 0.07 | 8 ms | 10 ms | 15 ms | 549 MB | 13 s |
+| `"low"` | 0.2 | 9 ms | 11 ms | 20 ms | 297 MB | 11 s |
 
 `"high"` looks like `"ultra"` to somebody playing. At `"medium"` you find coarser foliage if you look for it. `"low"` is visibly simpler: beyond about 14 m an oak's leaves lose their lobes, but the trees are the same and the crowns have no gaps.
 
-How this was measured: 4,450 spruces of 3 to 60 years from 11 models, grown in four workers, `WebGLRenderer`, 2560×1440, antialiasing, one shadow map of 4096², an RTX 3080, a headless browser, and no snow or wind of a game's own. A time runs until the card is done. What a visible window adds was not measured. `WebGPURenderer` took 18, 21 and 48 ms at `"ultra"`.
+How this was measured: 4,450 spruces of 3 to 60 years from 11 models, grown in four workers, `WebGLRenderer`, 2560×1440, antialiasing, one shadow map of 4096², an RTX 3080, a headless browser, and no snow or wind of a game's own. A time runs until the card is done. What a visible window adds was not measured. `WebGPURenderer` took 15, 18 and 37 ms at `"high"`.
 
 A quality is two limits in pixels, in the middle of the picture: `group`, the most a group of leaves may be wide, and `leaf`, the most a leaf of the tree's own may stray from its finest shape. They are 6 and 1, 9 and 1, 12 and 2, 16 and 3. Give `group` or `leaf` yourself and it stays, whatever the quality.
 
 ### Building the models, shadows and memory
 
 - **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. A tree up to `shadowReach` metres (15) outside the view still casts one.
-- **Models.** `steps: { finest: 0.07 }` suits every quality. `finest` is the width in metres asked of the smallest group of leaves. A tree too close for its finest step draws its own leaves, which is the most work of all. With a field of view of 45° in a picture 1,440 pixels high, that is closer than 20, 14, 10 and 8 m from `"ultra"` to `"low"`; at 0.2 it is 58, 39, 29 and 22 m. So 0.2 saves memory for a forest at `"low"`, or for a camera that stays above the trees. Switched to `"ultra"`, such a forest looks no worse, but it is slower than one built at 0.07: 27 instead of 20 ms looking across, and 70 instead of 41 ms from the ground. A young tree may have no step as fine as you asked, and then draws its own leaves from farther away.
-- **How many models.** Few models repeat visibly. Many take memory and loading time, and little a frame. Old trees weigh most: a spruce of 25, 40 and 60 years takes 20, 83 and 189 MB of the page's memory at 0.07, and 13, 42 and 96 MB at 0.2. 31 models took 1.25 GB and 29 s to load, against 589 MB and 13 s for 11.
-- **What the page lets go of.** Under `WebGLRenderer` the page drops its copy of a mesh once the card has it: after all three views the 11 models held 158 MB. `WebGPURenderer` does not say when that is, so there the page keeps its copy, about 600 MB.
-- **Letting go of the outputs.** The forest keeps what it draws. Once the forest, and the [sights](#line-of-sight) if you ask for any, are made, drop your own references to the outputs, or the rest of them stays in memory too: a spruce of 60 years then takes 408 instead of 189 MB.
+- **Models.** `steps: { finest: 0.07 }` suits every quality. `finest` is the width in metres asked of the smallest group of leaves. A tree too close for its finest step draws its own leaves, which is the most work of all. With a field of view of 45° in a picture 1,440 pixels high, that is closer than 20, 14, 10 and 8 m from `"ultra"` to `"low"`; at 0.2 it is 58, 39, 29 and 22 m. So 0.2 saves memory for a forest at `"low"`, or for a camera that stays above the trees. Switched to `"ultra"`, such a forest looks no worse, but it is slower than one built at 0.07: 30 instead of 23 ms looking across, and 65 instead of 40 ms from the ground. A young tree may have no step as fine as you asked, and then draws its own leaves from farther away.
+- **How many models.** Few models repeat visibly. Many take memory and loading time, and little a frame. Old trees weigh most: a spruce of 25, 40 and 60 years takes 23, 93 and 190 MB of the page's memory at 0.07, and 15, 45 and 93 MB at 0.2. 31 models took 1.46 GB, against 549 MB for 11, and twice as long to load.
+- **What the page lets go of.** Under `WebGLRenderer` the page drops its copy of a mesh once the card has it: after all three views the 11 models held 208 MB. `WebGPURenderer` does not say when that is, so there the page keeps its copy, about 580 MB.
+- **Letting go of the outputs.** The forest keeps what it draws. Once the forest, and the [sights](#line-of-sight) if you ask for any, are made, drop your own references to the outputs, or the rest of them stays in memory too: a spruce of 60 years then takes 400 instead of 190 MB.
 - **Loading, and new models later.** The models of a forest are fixed when it is made, and making it holds the page: half a second to a second for a spruce of 60 years. So make one `ThreeForest` a model, one after another, and let the page draw between them. That costs nothing to draw: 11 forests of one model took as long a frame as one forest of 11. A new age or species later is one more forest.
 
   ```ts

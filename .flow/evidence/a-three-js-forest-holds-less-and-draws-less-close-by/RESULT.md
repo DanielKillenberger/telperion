@@ -75,6 +75,28 @@ One run of 9 and 1 from the ground read 54.6 ms while other jobs shared the card
 
 A walk from 34 m to 6 m towards a 40-year spruce and oak, 6 and 1 beside 16 and 3: the picture in which a tree changes step differs 1.1 to 1.9 times as much as its neighbours, at both. The bark of the trunk, which steps do not have, appears 27.0, 20.2, 16.8 and 14.2 m from the trunk at the four qualities; at `"low"` the oak's picture darkens by 1 of 255 in that moment, at `"ultra"` by less than 0.1. The two between were not looked at for this.
 
+## With the new Norway spruce
+
+The spruce of #380 and the coarse steps' new wood and light changed the models, so everything the README names was measured again on b60b7a078, the card to itself. These are the figures the README, the changelog and the migration guide carry.
+
+| `quality`, `finest` | down | across | ground | M |
+| --- | --- | --- | --- | --- |
+| `"ultra"`, 0.07 | 18.2 | 22.9 | 40.2 | 37, 48, 109 |
+| `"high"`, 0.07 | 11.7, 12.5, 12.2 | 14.7, 15.7, 15.4 | 31.7, 30.9, 30.6 | 20, 26, 80 |
+| `"medium"`, 0.07 | 9.6 | 11.7 | 19.7 | 13, 18, 42 |
+| `"low"`, 0.07 | 8.4 | 10.1 | 14.5 | 9, 14, 26 |
+| `"ultra"`, 0.2 | 17.9 | 30.2 | 65.3 | |
+| `"low"`, 0.2 | 8.5 | 10.5 | 19.9 | |
+| `"high"`, 0.07, `WebGPURenderer` | 15.1 | 18.2 | 36.7 | |
+| `"high"`, 0.07, 11 forests of one model | 12.1 | 14.5 | 29.8 | |
+| `"high"`, 0.07, 31 models | 12.4 | 16.2 | 31.2 | |
+
+- Page memory after a collection, 11 models at 0.07: 549 MB when the forest is ready, 538 after the views from above, 208 after the ground; `WebGPURenderer` 552, 558 and 576. At 0.2: 297 MB. 31 models: 1,457, 1,420 and 901 MB.
+- Loaded after 11.3 to 14.4 s at 0.07 over five runs and 11.1 s at 0.2; 31 models 22.8 s, beside 11.3 s for 11 in the same run.
+- One spruce of 25, 40 and 60 years, outputs let go and kept: 23 and 51, 93 and 191, 190 and 400 MB at 0.07; 15 and 40, 45 and 128, 93 and 273 MB at 0.2.
+- 0.5.0 beside this head, preset's own age and seed: the spruce 12.5 and 19.2 m high, 272 and 753 ms to grow; the oak 10.3 and 9.0 m, 78 and 148 ms; Laurelin 22.8 and 29.7 m.
+- Stands of spruce, pine and oak from above at `"high"`, with and against the sun, show no gaps and no steps in brightness.
+
 ## A lost WebGL context
 
 A page of 12 trees, context lost and restored with `WEBGL_lose_context`. Without help the trees stay away and WebGL reports `INVALID_OPERATION`. With the README's lines the picture after is the picture before, byte for byte, and WebGL reports no error.
