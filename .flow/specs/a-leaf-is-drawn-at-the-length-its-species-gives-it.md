@@ -54,6 +54,7 @@ title: A leaf is drawn at the length its species gives it
 - 23 Dec 2026, quality check: also Atlas cedar (60): set to 25 mm, drawn at 4.8 mm. Teak (185) does not belong here: set 18.9 cm, drawn 18.6 cm. Evidence: ENGINE-GAPS.md on qa/a-gate-decides-when-a-tree-is-good-enough.
 - 23 Dec 2026, builder, on the line above: the repaired measure reads Atlas cedar at 1.11 of its set length before this change and 0.97 after. The 4.8 mm does not come from these runs.
 - 23 Dec 2026, owner: has seen the before and after pictures and agrees to the merge once every check passes.
+- 25 Dec 2026, owner: approved the merge on pictures of the spruce at 15 to 100 m ("lgtm!"), with the thin crowns at 100 m left to a fix of their own, `a-distant-spruce-in-the-forest-is-as-full-as-the-tree-it-is`. The rule for the spruce's cover stays the mean of eight sides, as the test has it.
 
 ## Open Questions
 

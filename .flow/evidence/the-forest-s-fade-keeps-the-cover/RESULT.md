@@ -33,3 +33,5 @@ The same test, 24 Dec 2026, on top of #357, #350 and the needle light. The dista
 | Worst single side | 0.873 | 0.903 at 14 m |
 
 From 25 m on the simplest shape covers 1.03 as the mean and 0.94 from its worst side.
+
+**What these figures are not.** They are the cover of one shoot's simpler shapes beside the same shoot in full detail, not of a tree in a forest. At 100 m the forest leaves most shoots out and draws a 30-year-old Norway spruce at about 0.77 of its full detail with this stack, 0.81 to 0.82 on master (estimated from pictures, 25 Dec 2026). The open spec `a-distant-spruce-in-the-forest-is-as-full-as-the-tree-it-is` is there to cure that. The owner approved the merge on those pictures on 25 Dec 2026; the test keeps judging by the mean of eight sides.
