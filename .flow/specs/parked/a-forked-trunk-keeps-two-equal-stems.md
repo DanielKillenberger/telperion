@@ -7,15 +7,9 @@ title: A forked trunk keeps two equal stems
 
 When a trunk's leading bud gives way and a second shoot takes over beside it, a species can say how far that second shoot repeats the trunk, so a tree can carry a few strong, steep, nearly equal stems while its ordinary side branches stay weak.
 
-**Parked on 24 Dec 2026 (host).** R1 was run and the parameter was not needed for the ghost gum: existing rows bring its limbs near the photograph, and adding the parameter on top changed nothing reliably. The condition to take it up again was a species that shows, in pictures, a fork that no rows reach.
+**Parked on 24 Dec 2026 (host).** R1 was run and the parameter was not needed for the ghost gum: existing rows bring its limbs near the photograph, and adding the parameter on top changed nothing reliably. Take it up again only if a species shows, in pictures, a fork above the ground that no rows reach.
 
-**That condition is now met by the teak (24 Dec 2026, evening).** It stays parked until the owner has judged the newest teak and said whether 1.0 waits for it.
-
-## The teak
-
-- Owner, 24 Dec 2026, 15:35: "doesn't fork it's branches and has too many to regular branches directly off the trunk".
-- `species/pilot-ten-four` 48d3ef6f8, `.flow/evidence/pilot-ten/DIFFERENCES.md`, "185 Teak", and `185-forks.jpg`: rows can make the limbs fork (try U2: 10 forks a limb for 7, 12 limbs for 16). More than 40 single and joined changes gave neither few limbs at uneven heights nor the photograph's trunk, which parts at about 4 m into two nearly equal leaders. In U2 the thick limbs of seed 1 leave in one bundle between 3.9 and 4.8 m.
-- What speaks against a quick answer: R1 below already tried this parameter on an older teak. The numbers passed (2 stems on most seeds) and the picture showed "a bundle of them behind leaves, not a clear fork of two bare stems". So the next step is a trial on the U2 rows, judged by pictures, before anything is built.
+**The teak is not such a species (25 Dec 2026).** For some hours this spec said it was, because the photographed trunk was read as parting at about 4 m into two equal leaders. Enlarged, a seam runs between two stems down to the ground: it is a tree of two stems from one foot. The owner pointed out that stems were built before, and they were: `basitony` (`basitony-multistem`) and its companions (`multi-stem-shrub-root-crown-and-basal-renewal`). No version or sweep of the teak had used them. They are being tried on the teak now.
 
 ## What the trial found
 
@@ -27,8 +21,7 @@ Branch `a-forked-trunk-keeps-two-equal-stems` (c84be0ba6), `.flow/evidence/a-for
 
 ## Acceptance Criteria
 
-- **R1:** Done on the ghost gum and the older teak, see above.
-- **R1b:** The same trial on the teak's U2 rows, 140 and 60 years, seeds 1 to 3, beside the photograph: two bare leaders parting low, few other limbs. If the pictures do not show that, the spec is closed with the finding.
+- **R1:** Done, see above.
 - **R2:** One new form parameter, 0 to 1, default 0: how far a shoot that takes over beside a lost leader repeats the axis it came from. The sister's identity is the parameter times the parent's own trunk identity (1 on the trunk, its own degree on a stem that repeats it); side branches never gain an identity.
 - **R3:** At 0 every shipped preset is the same to the byte.
 - **R4:** It acts by degree, tested on the sister's birth and first years, where steps can be told from the grower's own sensitivity. A tree that bears no sister does not change at any value.
@@ -48,4 +41,4 @@ Branch `a-forked-trunk-keeps-two-equal-stems` (c84be0ba6), `.flow/evidence/a-for
 
 ## Open Questions
 
-- Should 1.0 wait for this (owner)?
+None while parked.
