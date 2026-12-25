@@ -10,7 +10,7 @@ use telperion_core::{mesh::GrowthSession, CrownSummary, Detail, ExternalCanopy};
 use wasm_bindgen::prelude::*;
 
 use super::{js_val, parsed};
-use crate::forest::wire::{encode_tree_mesh, pack_session, refine_hero};
+use crate::forest::wire::{encode_tree_mesh, pack_session, refine_hero, PackedAs};
 
 // Each world placement packs x, y, z and yaw. Crowns stay in growth
 // coordinates until the receiving tree is known.
@@ -41,6 +41,7 @@ fn crown_json(session: &GrowthSession) -> String {
 pub struct WebTreeWorker {
     sessions: HashMap<u32, GrowthSession>,
     crown: Option<String>,
+    hero: Option<Vec<u8>>,
 }
 
 impl Default for WebTreeWorker {
@@ -88,6 +89,7 @@ impl WebTreeWorker {
         Self {
             sessions: HashMap::new(),
             crown: None,
+            hero: None,
         }
     }
 
@@ -107,46 +109,45 @@ impl WebTreeWorker {
             .map(crown_json)
     }
 
-    /// The year tree `spec_id` stands at, drawn at the given detail and
-    /// packed for the forest's arenas: the bytes `addPackedTree` and
-    /// `updatePackedTree` copy in. `full_wood` packs every twig, for a
-    /// young tree whose whole wood is still its far wood.
+    /// The year tree `spec_id` stands at, packed for the forest's arenas: the
+    /// bytes `addPackedTree` and `updatePackedTree` copy in. `full_wood`
+    /// packs every twig, for a young tree whose whole wood is still its far
+    /// wood. A `passing` year, which another soon takes the place of, is
+    /// packed from a share of its leaves. With `hero` what `refineHero` makes
+    /// of the year waits in `takeHero`.
     #[wasm_bindgen(js_name = packTree)]
     pub fn pack_tree(
-        &self,
+        &mut self,
         spec_id: u32,
-        foliage_prefix: f64,
-        min_wood_radius: f64,
         full_wood: bool,
+        passing: bool,
+        hero: bool,
     ) -> Result<Box<[u8]>, JsValue> {
-        let detail = Detail {
-            min_wood_radius,
-            foliage_prefix,
+        let how = PackedAs {
+            full_wood,
+            passing,
+            hero,
         };
-        pack_session(self.session(spec_id)?, detail, full_wood)
-            .map(Vec::into_boxed_slice)
-            .map_err(js_val)
+        let (packed, hero) = pack_session(self.session(spec_id)?, how).map_err(js_val)?;
+        self.hero = hero;
+        Ok(packed.into_boxed_slice())
+    }
+
+    /// Read synchronously with the preceding `packTree`, before the next job.
+    #[wasm_bindgen(js_name = takeHero)]
+    pub fn take_hero(&mut self) -> Option<Vec<u8>> {
+        self.hero.take()
     }
 
     /// Grows tree `spec_id` from `family_json` once, retains its `GrowthSession`
-    /// for later Hero refinement, and returns the binary-encoded coarse `TreeMesh`.
-    #[wasm_bindgen(js_name = growCoarse)]
-    pub fn grow_coarse(
-        &mut self,
-        spec_id: u32,
-        family_json: &str,
-        foliage_prefix: f64,
-        min_wood_radius: f64,
-    ) -> Result<Box<[u8]>, JsValue> {
+    /// for later Hero refinement, and returns it packed as `packTree`
+    /// does.
+    #[wasm_bindgen(js_name = growPacked)]
+    pub fn grow_packed(&mut self, spec_id: u32, family_json: &str) -> Result<Box<[u8]>, JsValue> {
         self.sessions.remove(&spec_id);
-        self.advance_tree_coarse(
-            spec_id,
-            family_json,
-            u32::MAX,
-            foliage_prefix,
-            min_wood_radius,
-            None,
-        )
+        self.crown = None;
+        self.grown(spec_id, family_json, u32::MAX, None)?;
+        self.pack_tree(spec_id, false, false, false)
     }
 
     /// A step and its coarse `TreeMesh` in one call, for a caller that
@@ -169,9 +170,7 @@ impl WebTreeWorker {
         let coarse = session
             .drawn_with_detail(f64::from(session.committed()), detail)
             .map_err(|e| js_val(e.into()))?;
-        // The one-shot benchmark path needs no exchange between years.
-        let crown = (target_age != u32::MAX).then(|| crown_json(session));
-        self.crown = crown;
+        self.crown = Some(crown_json(session));
         Ok(encode_tree_mesh(&coarse)
             .map_err(js_val)?
             .into_boxed_slice())
@@ -202,5 +201,6 @@ impl WebTreeWorker {
     pub fn clear(&mut self) {
         self.sessions.clear();
         self.crown = None;
+        self.hero = None;
     }
 }

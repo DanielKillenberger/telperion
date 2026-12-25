@@ -1,5 +1,5 @@
 //! Compact tree-local ownership shared by Mid curves, static shadow wood
-//! and Morton-ordered leaves. Curve runs are radius-ordered, so a child's
+//! and the crown's leaves. Curve runs are radius-ordered, so a child's
 //! source run can precede its parent.
 use telperion_core::{
     motion::{hierarchy_from_curve, MotionLimb, MotionRig},
@@ -8,24 +8,34 @@ use telperion_core::{
 
 use crate::device::{RenderError, Result};
 
-pub(super) fn mid_ownership(curve: &Curve, rig: MotionRig) -> Result<(Vec<MotionLimb>, Vec<u32>)> {
-    // Mesh wire runs are consumed here before the curve GPU packer.
-    for run in &curve.runs {
-        if run.count == 0
-            || run
-                .first
-                .checked_add(run.count)
-                .is_none_or(|end| end as usize > curve.points.len())
-            || (run.parent != u32::MAX && run.parent as usize >= curve.runs.len())
-        {
-            return Err(RenderError::InvalidInput("invalid motion run".into()));
-        }
-    }
+/// `owners` without the runs thinner than `thin`: each goes to the owner of
+/// the first run below it that is not. A root keeps itself.
+fn borne(curve: &Curve, owners: Vec<u32>, thin: f64) -> Vec<u32> {
+    let bearer = |at: u32| {
+        let run = &curve.runs[at as usize];
+        let borne = run.largest_radius < thin && run.parent != u32::MAX;
+        borne.then(|| owners[run.parent as usize])
+    };
+    // No path is longer than there are runs, unless it is a circle.
+    let last = |&owner: &u32| {
+        let path = std::iter::successors(Some(owner), |&at| bearer(at));
+        path.take(owners.len()).last().unwrap_or(owner)
+    };
+    owners.iter().map(last).collect()
+}
+
+/// The limbs a far tree sways by, and each run's among them. A run thinner
+/// than `thin` metres is not drawn far off, so it moves with what bears it.
+pub(super) fn mid_ownership(
+    curve: &Curve,
+    rig: MotionRig,
+    thin: f64,
+) -> Result<(Vec<MotionLimb>, Vec<u32>)> {
     // TreeMesh carries the rig only. Invert MotionRig::compute's bounded
     // branch frequency to recover its effective modulus.
     let moe = (f64::from(rig.branch_freq) / 1.10).powi(2);
     let hierarchy = hierarchy_from_curve(curve, None, &[], rig, moe)?;
-    let mut owners = hierarchy.mapping_for_error(0.005 * rig.height);
+    let mut owners = borne(curve, hierarchy.mapping_for_error(0.005 * rig.height), thin);
 
     // Wood vertex word 10 and cluster limb_geom each dedicate 16 bits to
     // the local owner. Merge further by the same schedule if necessary.
@@ -37,7 +47,7 @@ pub(super) fn mid_ownership(curve: &Curve, rig: MotionRig) -> Result<(Vec<Motion
             .filter(|(i, id)| *i == **id as usize)
             .count();
         if survivors > ADDRESSES {
-            owners = hierarchy.mapping_for_count(ADDRESSES);
+            owners = borne(curve, hierarchy.mapping_for_count(ADDRESSES), thin);
         }
     }
 

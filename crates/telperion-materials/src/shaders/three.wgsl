@@ -90,15 +90,6 @@ fn tree_through(kind: f32, colour: vec3f, tissue: vec3f, n: vec3f, eye: vec3f, s
         + leaf_scatter(n, eye, sun, vec3f(1.0), vec3f(0.0), tissue, diffuse);
 }
 
-// The share of a light that reaches what is seen of a group of leaves drawn as
-// one piece, which cannot shade itself. `behind` is that share with the eye and
-// the light on opposite sides of it. An eye right before the light sees all it
-// reaches, and less from the first step aside: a leaf's shadow is no wider than
-// the leaf, and shows at once.
-fn tree_within(behind: f32, eye: vec3f, sun: vec3f) -> f32 {
-    return mix(1.0, behind, 0.5 * distance(eye, sun));
-}
-
 fn tree_shade(hidden: f32, rows: vec4f) -> LeafShade {
     let sky = 1.0 - hidden;
     return leaf_shade(sky, crown_sky_occlusion(sky, rows.z), rows.xy, rows.z);

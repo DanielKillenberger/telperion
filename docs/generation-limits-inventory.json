@@ -3865,37 +3865,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
-    "site": ". min ( SIDE as f64 - 1 . 0 )",
-    "classification": "algorithm",
-    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
     "site": ". min ( w * 64 + 63 )",
-    "classification": "algorithm",
-    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
-    "site": "const VIEWS : usize = 4 ;",
-    "classification": "algorithm",
-    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
-    "site": "for view in 0 . . VIEWS {",
-    "classification": "algorithm",
-    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
-    "site": "for view in 0 . . VIEWS {",
-    "classification": "algorithm",
-    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
-    "site": "for view in 0 . . VIEWS {",
     "classification": "algorithm",
     "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
   },
@@ -3938,18 +3908,6 @@
   {
     "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
     "site": ". max ( 1e - 30 )",
-    "classification": "algorithm",
-    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
-    "site": ". max ( 1e - 9 )",
-    "classification": "algorithm",
-    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
-    "site": ". max ( 1e - 9 )",
     "classification": "algorithm",
     "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
   },
@@ -7738,6 +7696,60 @@
     "site": "if share > = 1 . {",
     "classification": "algorithm",
     "reason": "A whole shoot is seated as it is, without the arithmetic that seats the leaves of a cut one."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": ". min ( side as f64 - 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/fit.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/fit.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/fit.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/levels.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Finds the size at which a grown crown parts into the groups a renderer asks for; every leaf is in a group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/levels.rs",
+    "site": "const TRIES : usize = 8 ;",
+    "classification": "algorithm",
+    "reason": "Finds the size at which a grown crown parts into the groups a renderer asks for; every leaf is in a group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/levels.rs",
+    "site": "for _ in 0 . . TRIES {",
+    "classification": "algorithm",
+    "reason": "Finds the size at which a grown crown parts into the groups a renderer asks for; every leaf is in a group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/levels.rs",
+    "site": "if held . 1 . len ( ) as f64 > ( 2 . 0 * NEAR - 1 . 0 ) * most as f64 {",
+    "classification": "algorithm",
+    "reason": "Finds the size at which a grown crown parts into the groups a renderer asks for; every leaf is in a group, so it limits no generated population."
   },
   {
     "path": "crates/telperion-wasm/src/lib.rs",

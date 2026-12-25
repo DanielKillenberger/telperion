@@ -108,7 +108,7 @@ impl<'a> Wood<'a> {
     pub(super) fn cover_tubes(&self, cover: &mut Cover) {
         for run in 0..self.curve.runs.len() {
             let points = self.curve.run_points(&self.curve.runs[run]);
-            strokes(&points[..thick(self.curve, run, self.thin)], cover);
+            strokes(&points[..thick(self.curve, run, self.thin)], 0.0, cover);
         }
     }
 
@@ -166,16 +166,23 @@ impl<'a> Wood<'a> {
 
 /// Covers all the wood of a tree, at its own width.
 pub(super) fn cover_whole(curve: &Curve, cover: &mut Cover) {
-    for run in &curve.runs {
-        strokes(curve.run_points(run), cover);
+    cover_runs(curve, |_| true, 0.0, cover);
+}
+
+/// Covers the runs whose largest radius is `of` those asked for, no part of
+/// them thinner than the radius `least`.
+pub(super) fn cover_runs(curve: &Curve, of: impl Fn(f64) -> bool, least: f64, cover: &mut Cover) {
+    for run in curve.runs.iter().filter(|r| of(r.largest_radius)) {
+        strokes(curve.run_points(run), least, cover);
     }
 }
 
-fn strokes(points: &[CurvePoint], cover: &mut Cover) {
+fn strokes(points: &[CurvePoint], least: f64, cover: &mut Cover) {
     for pair in points.windows(2) {
         let [a, b] = [pair[0], pair[1]];
         if a.centre.y.max(b.centre.y) > 0.0 {
-            cover.stroke(a.centre, b.centre, [a.radius, b.radius]);
+            let radii = [a.radius, b.radius].map(|r| r.max(least));
+            cover.stroke(a.centre, b.centre, radii);
         }
     }
 }

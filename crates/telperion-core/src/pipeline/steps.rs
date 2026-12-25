@@ -19,6 +19,8 @@ mod boxes;
 mod cover;
 mod crown;
 mod facing;
+mod fit;
+mod levels;
 mod parts;
 mod solid;
 mod spread;
@@ -26,6 +28,7 @@ mod wood;
 
 use cover::Cover;
 use crown::{Crown, Pieces};
+pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest};
 use wood::Wood;
 
 /// The finest groups wanted, in metres; zero for all the steps there are.
@@ -199,7 +202,7 @@ impl<'a> Tree<'a> {
         // From any side, and a little over for the leaves at the edge.
         let round = (sides.x * sides.x + sides.z * sides.z).sqrt();
         // Off the axes, in case the tree stands in rows along them.
-        let empty = Cover::new(middle, 0.55 * round.max(sides.y), 0.25);
+        let empty = Cover::new(middle, 0.55 * round.max(sides.y), 0.25, cover::CLOSE);
         let mut cover = empty.clone();
         wood::cover_whole(curve, &mut cover);
         let bare = cover.area();
@@ -227,7 +230,7 @@ impl<'a> Tree<'a> {
     /// How much wider than their own the twigs of `wood` are to be, for it to
     /// cover beside its `tubes` what the tree's own wood does.
     fn twigs(&self, wood: &Wood, tubes: &Cover) -> f64 {
-        solved(self.bare, tubes, &|wide, cover| {
+        solved(self.bare, tubes, 1.0, &|wide, cover| {
             wood.cover_sticks(wide, cover);
         })
     }
@@ -277,11 +280,12 @@ impl<'a> Tree<'a> {
 }
 
 /// The width at which `draw` over `under` covers `area` samples. Wider pieces
-/// cover more, though ever less than in step, so each try leads to the next.
-fn solved(area: f64, under: &Cover, draw: &dyn Fn(f64, &mut Cover)) -> f64 {
+/// cover more, though ever less than in step, so each try leads to the next,
+/// the first of them at `from`.
+fn solved(area: f64, under: &Cover, from: f64, draw: &dyn Fn(f64, &mut Cover)) -> f64 {
     let held = under.area();
     let wanted = (area - held).max(1.0).ln_fixed();
-    let (mut wide, mut gain) = (0.0f64, 0.7);
+    let (mut wide, mut gain) = (from.ln_fixed(), 0.7);
     let mut last: Option<(f64, f64)> = None;
     for _ in 0..8 {
         let mut cover = under.clone();

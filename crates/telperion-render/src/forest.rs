@@ -5,6 +5,8 @@ mod carving;
 mod contact;
 mod csm;
 mod curve_arena;
+#[cfg(test)]
+mod far_cover;
 mod felling;
 mod foliage_select;
 mod gpu_table;
@@ -32,6 +34,7 @@ pub use felling::{
     FellCut, FellSphere, FellState, FellingSummary, GroundHeight, TreeFell, TreePick,
     DEFAULT_CUT_HEIGHT_M,
 };
+pub use hero_pool::HeroMesh;
 pub use placement::TreePlacement;
 pub use renderer::{ForestMemory, ForestRenderer, ForestStats};
 pub use terrain::TerrainMesh;

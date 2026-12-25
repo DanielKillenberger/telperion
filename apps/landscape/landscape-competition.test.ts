@@ -48,9 +48,9 @@ test("one-shot benchmark growth is deterministic after a shaded session", async 
   await loadModule();
   const worker = new WebTreeWorker();
   try {
-    const reference = worker.growCoarse(0, json, 0.3, 0.014);
+    const reference = worker.growPacked(0, json);
     growBirch(worker, json, true);
-    const replay = worker.growCoarse(0, json, 0.3, 0.014);
+    const replay = worker.growPacked(0, json);
     expect(Buffer.from(reference).equals(replay)).toBe(true);
     expect(worker.takeCrownJson()).toBeUndefined();
   } finally {
@@ -70,14 +70,14 @@ test("simulation-only years grow the same tree and pack the same bytes as years 
       expect(stepped.stepTreeYear(0, json, age, neighbors)).toBe(crown);
       expect(packed.stepTreeYear(0, json, age, neighbors)).toBe(crown);
       expect(stepped.currentAge(0)).toBe(age);
-      if (age % 3 === 0) packed.packTree(0, 1, 0, true);
+      if (age % 3 === 0) packed.packTree(0, true, true, false);
       // From the eighth summer on, the same sapling shades it from uphill.
       if (age === 8) neighbors = JSON.stringify([[0, 0, 0, 0], [[[1, 1, 0, 0.5], JSON.parse(crown)]]]);
     }
-    const bytes = stepped.packTree(0, 0.3, 0.014, false);
+    const bytes = stepped.packTree(0, false, false, false);
     expect(bytes.length).toBeGreaterThan(1000);
-    expect(Buffer.from(bytes).equals(packed.packTree(0, 0.3, 0.014, false))).toBe(true);
-    expect(Buffer.from(bytes).equals(drawn.packTree(0, 0.3, 0.014, false))).toBe(true);
+    expect(Buffer.from(bytes).equals(packed.packTree(0, false, false, false))).toBe(true);
+    expect(Buffer.from(bytes).equals(drawn.packTree(0, false, false, false))).toBe(true);
     expect(Buffer.from(stepped.refineHero(0)).equals(drawn.refineHero(0))).toBe(true);
   } finally {
     for (const worker of [drawn, stepped, packed]) worker.free();
@@ -88,19 +88,25 @@ test("simulation-only years grow the same tree and pack the same bytes as years 
  * frames, so with two the forest is seen growing as a browser shows it,
  * and starts once `gate` lets it. */
 function fakePool(frames = 0, gate: (age: number) => unknown = () => {}) {
-  const log: { id: number; age: number; near?: Neighborhood; pack?: PackRequest }[] = [];
+  const log: { id: number; age: number; near?: Neighborhood; pack?: PackRequest; stepped: Promise<void> }[] = [];
   const ages = new Map<number, number>();
   return {
     log, size: 2, heroSource: null, clear() {}, assign() {}, growFloor: async () => new Uint8Array(),
-    stepTree: async (id: number, _family: string, age: number, near?: Neighborhood, pack?: PackRequest) => {
-      log.push({ id, age, near, pack });
+    stepTree: async (id: number, _family: string, age: number, near?: Neighborhood) => {
+      const step = Promise.withResolvers<void>();
+      log.push({ id, age, near, stepped: step.promise });
       await gate(age);
       for (let i = 0; i < frames; i++) await new Promise(setImmediate);
       ages.set(id, age);
-      return {
-        crown: { leaf_area: id * 100 + age } as CrownSummary, age,
-        packed: pack && Uint8Array.of(age), hero: pack?.hero ? Uint8Array.of(age, 1) : undefined,
-      };
+      step.resolve();
+      return { crown: { leaf_area: id * 100 + age } as CrownSummary, age };
+    },
+    packYear: async (id: number, pack: PackRequest) => {
+      const year = log.findLast(step => step.id === id)!;
+      year.pack = pack;
+      await year.stepped;
+      const { age } = year;
+      return { age, packed: Uint8Array.of(age), hero: pack.hero ? Uint8Array.of(age, 1) : undefined };
     },
     refineNow: async (id: number) => ({ bytes: Uint8Array.of(ages.get(id)!, 1), age: ages.get(id)! }),
   };
@@ -320,6 +326,7 @@ test("felling a dominant tree gives its neighbour more leaf and a crown leaning 
         crowns[id] = JSON.parse(worker.stepTreeYear(id, family, age, near && JSON.stringify(near))) as CrownSummary;
         return { crown: crowns[id], age };
       },
+      packYear: async () => ({ age: 0, packed: new Uint8Array() }),
     };
     const grown = async (steps: number) => {
       while (metrics.growthStepsSimulated < steps) await new Promise(setImmediate);
@@ -398,7 +405,8 @@ test("the retained worker refines the current year, including before maturity", 
     const horizon = wire({ ...family, age: 60 });
     for (const age of [1, 8, 13, 60]) {
       const expected = worker.advanceTreeCoarse(0, horizon, age, 1, 0);
-      expect(Buffer.from(worker.refineHero(0)).equals(expected)).toBe(true);
+      // The mesh, after its length; the packed crown follows it.
+      expect(Buffer.from(worker.refineHero(0)).subarray(4, 4 + expected.length).equals(expected)).toBe(true);
       expect(worker.currentAge(0)).toBe(age);
     }
   } finally {
@@ -450,7 +458,7 @@ test("resident updates share the upload clock, carry their year's Hero and retir
     expect(fake.log.length).toBe(25);
     for (const { id, age, pack } of fake.log) {
       if (pack) expect(pack.fullWood).toBe(age <= 12 && age < specs[id].age);
-      if (age === specs[id].age) expect(pack).toMatchObject({ foliagePrefix: age <= 12 ? 1 : 0.3 });
+      if (age === specs[id].age) expect(pack).toBeDefined();
     }
   } finally {
     vi.unstubAllGlobals();

@@ -3,16 +3,18 @@
 //! takes the middle, the directions and the spread of the group it stands
 //! for, so it lies where those leaves lie; one alone is that leaf itself.
 use super::{
-    boxes::{boxes, extent},
+    boxes::{extent, Boxes},
     cover::Cover,
-    facing::{lit, normals, Facing},
+    facing::{normals, Facing},
+    fit::{Fit, Own},
+    levels::{CrownPiece, Stamp},
     parts::{skin, Mesh},
     solid::Solid,
     spread::Spread,
     StepFoliage,
 };
 use crate::{
-    foliage::{transform_point, Element, Instances},
+    foliage::{enlarged, transform_point, Element, Instances},
     math::Vec3,
 };
 use std::ops::Range;
@@ -32,78 +34,30 @@ pub(super) struct Crown<'a> {
     meshes: Vec<Mesh>,
     /// How a leaf's coarsest mesh leans. A flower's petals lie as they are.
     facing: Option<Facing>,
-    /// A ball round the element: its middle and radius.
-    ball: (Vec3, f64),
+    /// The box round the element: its middle and half its sides.
+    held: (Vec3, Vec3),
     /// Where each one's coarsest mesh lies, weighted by its area.
     spreads: Vec<Spread>,
 }
 
+/// The leaves of a group together.
+#[derive(Clone, Copy)]
+pub(super) struct Sum {
+    whole: Spread,
+    /// Where their own long axes point, added up.
+    along: Vec3,
+    largest: u32,
+}
+
 /// The pieces of one step: the placements each stands for.
 pub(super) struct Pieces {
-    order: Vec<u32>,
-    groups: Vec<Range<usize>>,
+    pub(super) order: Vec<u32>,
+    pub(super) groups: Vec<Range<usize>>,
 }
 
 impl Pieces {
     pub(super) fn len(&self) -> usize {
         self.groups.len()
-    }
-}
-
-/// A piece before it is placed.
-struct Own {
-    points: Vec<Vec3>,
-    spread: Spread,
-    axes: [Vec3; 3],
-    reach: [f64; 3],
-    /// Where it ends along its first axis, from its middle.
-    ends: [f64; 2],
-}
-
-impl Own {
-    fn of(points: Vec<Vec3>) -> Self {
-        let spread = Spread::of(&points);
-        let (axes, reach) = spread.axes(Vec3::Y, Vec3::Z);
-        let along = |p: &Vec3| (*p - spread.middle).dot(axes[0]);
-        let low = points.iter().map(along).fold(-1e-9, f64::min);
-        let high = points.iter().map(along).fold(1e-9, f64::max);
-        Self {
-            spread,
-            axes,
-            reach: [reach[0].max(1e-9), reach[1], reach[2]],
-            ends: [low, high],
-            points,
-        }
-    }
-}
-
-/// A piece in its place: `p` goes to `middle + Σ turn[k] · (own[k] · (p − from))`.
-struct Fit {
-    from: Vec3,
-    middle: Vec3,
-    own: [Vec3; 3],
-    to: [Vec3; 3],
-    by: [f64; 3],
-    /// What its leaves cover, each alone, over what it covers.
-    layers: f64,
-}
-
-impl Fit {
-    fn point(&self, p: Vec3) -> Vec3 {
-        let p = p - self.from;
-        (0..3).fold(self.middle, |at, k| {
-            at + self.to[k] * (self.by[k] * self.own[k].dot(p))
-        })
-    }
-
-    fn normal(&self, n: Vec3) -> Vec3 {
-        let turned = |at, k: usize| at + self.to[k] * (self.own[k].dot(n) / self.by[k].max(1e-9));
-        (0..3).fold(Vec3::ZERO, turned).normalized()
-    }
-
-    /// The face `n` of a leaf turned as the piece is, not stretched with it.
-    fn face(&self, n: Vec3) -> Vec3 {
-        (0..3).fold(Vec3::ZERO, |at, k| at + self.to[k] * self.own[k].dot(n))
     }
 }
 
@@ -122,7 +76,12 @@ impl<'a> Crown<'a> {
         if drawn.is_empty() {
             return None;
         }
-        let matrices: Vec<_> = instances.matrices().collect();
+        // A share of a crown stands for all of it, each leaf the larger.
+        let grown = enlarged(instances.source_prefix, instances.overlap);
+        let mut matrices: Vec<_> = instances.matrices().collect();
+        for m in &mut matrices {
+            m[..12].iter_mut().for_each(|v| *v *= grown);
+        }
         let fruit = element.level_indices.iter().any(|&v| skin(element, v));
         let orders = if fruit { &[false, true][..] } else { &[false] };
         let mesh = |&ripe: &bool| Mesh::of(element, coarsest, ripe);
@@ -133,14 +92,14 @@ impl<'a> Crown<'a> {
             drawn,
             meshes: orders.iter().map(mesh).collect(),
             facing: None,
-            ball: (low.lerp(high, 0.5), reach),
+            held: (low.lerp(high, 0.5), (high - low) * 0.5),
             spreads: Vec::new(),
         };
         let all = crown.meshes[0].len();
         let whole = crown.piece([255, 255], all);
-        let grown = Spread::of(&whole);
+        let open = Spread::of(&whole);
         if bare == 0 {
-            let along = grown.axes(Vec3::Y, Vec3::Z).0[0];
+            let along = open.axes(Vec3::Y, Vec3::Z).0[0];
             let looks = crown.meshes[0].looks(&whole);
             crown.facing = Facing::of(element, along, looks);
         }
@@ -148,10 +107,10 @@ impl<'a> Crown<'a> {
             .map(|i| {
                 let m = &crown.matrices[i];
                 let own = match crown.instances.development.is_empty() {
-                    true => grown,
+                    true => open,
                     false => Spread::of(&crown.piece(crown.stage(i), all)),
                 };
-                let scale = instances.reference.scale(instances.leaves[i]);
+                let scale = instances.reference.scale(instances.leaves[i]) * f64::from(grown);
                 let mut spread = own.carried(m);
                 spread.amount = scale * scale;
                 spread
@@ -218,26 +177,64 @@ impl<'a> Crown<'a> {
                 let [x, y, z] = sides.map(|s| s.dot(v) / squared);
                 Vec3::new(x, y, z)
             };
-            let reach = self.ball.1 * squared.sqrt();
-            cover.sights(transform_point(m, self.ball.0), reach, |from, to, past| {
+            let (middle, half) = self.held;
+            let half = [sides[0] * half.x, sides[1] * half.y, sides[2] * half.z];
+            cover.sights(transform_point(m, middle), half, |from, to, past| {
                 solid.meets(own(from - at), own(to), past)
             });
         }
     }
 
-    /// Its groups at most `size` metres across, or wider where they are `deep`.
-    pub(super) fn pieces(&self, size: f64) -> Pieces {
+    /// Its places parted down to groups of `finest` metres, which are wider
+    /// where they are `deep`.
+    pub(super) fn boxes(&self, finest: f64) -> Boxes {
         let at: Vec<Vec3> = self.middles().collect();
         let sky = &self.instances.sky_visibility;
         let sky = |k: u32| {
             let i = self.drawn[k as usize] as usize;
             f64::from(sky.get(i).copied().unwrap_or(255)) / 255.0
         };
-        let (mut order, groups) = boxes(&at, sky, size);
-        for i in &mut order {
+        let mut boxes = Boxes::new(&at, sky, finest);
+        for i in &mut boxes.order {
             *i = self.drawn[*i as usize];
         }
-        Pieces { order, groups }
+        boxes
+    }
+
+    /// Its groups at most `size` metres across.
+    pub(super) fn pieces(&self, size: f64) -> Pieces {
+        let boxes = self.boxes(size);
+        Pieces {
+            groups: boxes.groups(size),
+            order: boxes.order,
+        }
+    }
+
+    /// All of a group's leaves together, whose own first axis is `long`.
+    fn sum(&self, group: &[u32], long: Vec3) -> Sum {
+        let one = |&i: &u32| {
+            let m = &self.matrices[i as usize];
+            Sum {
+                whole: self.spreads[i as usize],
+                along: transform_point(m, long) - transform_point(m, Vec3::ZERO),
+                largest: i,
+            }
+        };
+        let all = group.iter().map(one).reduce(|a, b| self.both(a, b));
+        all.expect("a group holds a leaf")
+    }
+
+    fn both(&self, a: Sum, b: Sum) -> Sum {
+        let amount = |s: &Sum| self.spreads[s.largest as usize].amount;
+        Sum {
+            whole: a.whole.with(&b.whole),
+            along: a.along + b.along,
+            largest: if amount(&b) > amount(&a) {
+                b.largest
+            } else {
+                a.largest
+            },
+        }
     }
 
     /// The largest of a group, which the piece takes its colour from.
@@ -254,18 +251,11 @@ impl<'a> Crown<'a> {
     /// The piece that stands for `group`: as long as the group from end to
     /// end, so a tip keeps its height, and `wide` times as wide as the leaves
     /// of it cover, at most as the group is. It has `share` of a leaf's area.
-    fn fit(&self, group: &[u32], own: &Own, share: f64, wide: f64) -> Fit {
+    fn fit(&self, group: &[u32], sum: &Sum, own: &Own, share: f64, wide: f64) -> Fit {
         let (axes, reach) = (own.axes, own.reach);
-        let mut whole = Spread::default();
-        let (mut along, mut facing) = (Vec3::ZERO, Vec3::ZERO);
-        for &i in group {
-            whole = whole.with(&self.spreads[i as usize]);
-            let m = &self.matrices[i as usize];
-            let turned = |v| transform_point(m, v) - transform_point(m, Vec3::ZERO);
-            along += turned(axes[0]);
-        }
-        let m = &self.matrices[self.largest(group) as usize];
-        facing += transform_point(m, axes[2]) - transform_point(m, Vec3::ZERO);
+        let Sum { whole, along, .. } = *sum;
+        let m = &self.matrices[sum.largest as usize];
+        let facing = transform_point(m, axes[2]) - transform_point(m, Vec3::ZERO);
         let (mut to, mut spread) = whole.axes(along, facing);
         // It lies as its leaves lie: the light falls on it as it does on them.
         let across = facing - to[0] * facing.dot(to[0]);
@@ -322,8 +312,65 @@ impl<'a> Crown<'a> {
                 developed = Own::of(self.piece(stage, parts));
                 &developed
             };
-            let fit = self.fit(group, own, mesh.share(stage, parts), wide);
+            let sum = self.sum(group, own.axes[0]);
+            let fit = self.fit(group, &sum, own, mesh.share(stage, parts), wide);
             each(group, mesh.first(parts), &own.points, &fit);
+        }
+    }
+
+    /// How far the largest element reaches from its middle.
+    pub(super) fn reach(&self) -> f64 {
+        let most = self.spreads.iter().map(|s| s.amount).fold(0.0, f64::max);
+        self.held.1.length() * most.sqrt()
+    }
+
+    /// Each of `groups` of `order` together. They hold those of `finer`.
+    pub(super) fn sums(
+        &self,
+        order: &[u32],
+        groups: &[Range<usize>],
+        finer: &[(Range<usize>, Sum)],
+        stamp: &Stamp,
+    ) -> Vec<(Range<usize>, Sum)> {
+        let mut finer = finer.iter().peekable();
+        let mut of = |g: &Range<usize>| {
+            let held = std::iter::from_fn(|| finer.next_if(|f| f.0.start < g.end));
+            let all = held.map(|f| f.1).reduce(|a, b| self.both(a, b));
+            all.unwrap_or_else(|| self.sum(&order[g.clone()], stamp.own.axes[0]))
+        };
+        groups.iter().map(|g| (g.clone(), of(g))).collect()
+    }
+
+    /// Where a piece drawn with `stamp` stands for the `group` of that `sum`.
+    pub(super) fn stood(&self, group: &[u32], sum: &Sum, stamp: &Stamp) -> Fit {
+        self.fit(group, sum, &stamp.own, 1.0, 1.0)
+    }
+
+    /// The piece for `group`, which lies at `leaves` in the crown's order.
+    pub(super) fn stamped(
+        &self,
+        group: &[u32],
+        (leaves, sum): &(Range<usize>, Sum),
+        fit: &Fit,
+    ) -> CrownPiece {
+        let own = [Vec3::X, Vec3::Y, Vec3::Z];
+        let by = |v: Vec3| (0..3).map(|k| fit.by[k] * fit.own[k].dot(v).abs()).sum();
+        let sky = |&i: &u32| {
+            self.instances
+                .sky_visibility
+                .get(i as usize)
+                .map_or(255, |&s| u64::from(s))
+        };
+        let count = group.len().max(1);
+        CrownPiece {
+            leaves: leaves.clone(),
+            largest: sum.largest,
+            at: fit.point(Vec3::ZERO),
+            turn: own.map(|v| fit.face(v)),
+            by: own.map(by),
+            leaf: (sum.whole.amount / count as f64).sqrt(),
+            sky: (group.iter().map(sky).sum::<u64>() / count as u64) as u8,
+            lit: fit.lit(count),
         }
     }
 
@@ -347,11 +394,7 @@ impl<'a> Crown<'a> {
                 .iter()
                 .map(|&i| u32::from(sky.get(i as usize).copied().unwrap_or(255)))
                 .sum();
-            let lit = if group.len() > 1 {
-                lit(fit.layers)
-            } else {
-                1.0
-            };
+            let lit = fit.lit(group.len());
             let parts = self.meshes[0].part(own.len() - 1) as u32 + 1;
             let smooth = match self.facing {
                 Some(_) => Vec::new(),
