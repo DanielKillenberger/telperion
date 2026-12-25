@@ -1,0 +1,73 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Box3, type BufferGeometry, type Material } from "three";
+import { TreeEngine, presetById, type Family, type TreeOutput } from "telperion";
+import { buildThreeSteps } from "./three";
+
+/* The steps of a grown tree as the public engine gives them and as Three.js
+ * takes them. What they look like is tests/browser/three-steps.mjs's. */
+let engine: TreeEngine;
+beforeAll(async () => { engine = await TreeEngine.create(); });
+afterAll(() => engine.dispose());
+
+function grown(id: string, age: number, steps: boolean | { finest: number } = true): { family: Family; output: TreeOutput } {
+  const family = structuredClone(presetById(id)!);
+  family.age = age;
+  return { family, output: engine.build(family, { surface: true, foliage: true, steps }) };
+}
+const triangles = (geometry: BufferGeometry) => geometry.index!.count / 3;
+
+describe("the steps of a tree", () => {
+  it.each([["norway-spruce", 12], ["silver-birch", 10], ["yoshino-cherry", 10]] as const)("%s stands whole at every step", (id, age) => {
+    const { family, output } = grown(id, age);
+    const made = buildThreeSteps(output, family);
+    const { max } = output.diagnostics.surfaceBounds!;
+    expect(made.steps.length).toBeGreaterThan(1);
+    made.steps.forEach((step, k) => {
+      const box = new Box3();
+      for (const part of [step.foliage, step.wood]) {
+        const count = part.getAttribute("position").count;
+        for (const name of ["normal", "color"]) expect(part.getAttribute(name).count).toBe(count);
+        expect(Math.max(...part.index!.array.slice(0, 3000))).toBeLessThan(count);
+        part.computeBoundingBox();
+        box.union(part.boundingBox!);
+      }
+      // The leader stays: no step is lower than the tree by a group.
+      expect(Math.abs(box.max.y - max[1])).toBeLessThan(step.error);
+      if (!k) return;
+      expect(step.error).toBeCloseTo(made.steps[k - 1].error * Math.SQRT1_2, 12);
+      expect(triangles(step.foliage)).toBeGreaterThan(triangles(made.steps[k - 1].foliage));
+    });
+    made.dispose();
+  });
+
+  it("cuts a lobed leaf to its outline and leaves a needle whole", () => {
+    const birch = grown("silver-birch", 6), spruce = grown("norway-spruce", 6);
+    const [cut, whole] = [birch, spruce].map(({ output, family }) => buildThreeSteps(output, family));
+    expect(cut.foliage.map).not.toBeNull();
+    expect(cut.foliage.alphaTest).toBe(0.5);
+    expect(cut.steps[0].foliage.hasAttribute("uv")).toBe(true);
+    expect(whole.foliage.map).toBeNull();
+    expect(whole.steps[0].foliage.hasAttribute("uv")).toBe(false);
+  });
+
+  it("gives only the coarser steps to a game that never comes close", () => {
+    const all = grown("norway-spruce", 12).output.steps!.levels, few = grown("norway-spruce", 12, { finest: 0.4 }).output.steps!.levels;
+    expect(few.map(s => s.error)).toEqual(all.map(s => s.error).filter(e => e >= 0.4));
+    expect(few[0].foliage.positions).toEqual(all[0].foliage.positions);
+    expect(() => grown("norway-spruce", 6, { finest: -1 })).toThrow(/steps/);
+  });
+
+  it("asks for a build that has them, and frees all it made", () => {
+    const family = structuredClone(presetById("norway-spruce")!);
+    family.age = 6;
+    const plain = engine.build(family, { surface: true, foliage: true });
+    expect(plain.steps).toBeUndefined();
+    expect(() => buildThreeSteps(plain, family)).toThrow(/steps: true/);
+    const { output } = grown("silver-birch", 6), made = buildThreeSteps(output, structuredClone(presetById("silver-birch")!));
+    let freed = 0;
+    const owned: { addEventListener(type: "dispose", fn: () => void): void }[] = [made.foliage as Material, made.wood, made.foliage.map!, ...made.steps.flatMap(s => [s.foliage, s.wood])];
+    owned.forEach(o => o.addEventListener("dispose", () => freed++));
+    made.dispose();
+    expect(freed).toBe(owned.length);
+  });
+});

@@ -5,18 +5,21 @@
 mod args;
 mod brief;
 mod dials;
+mod eval;
 mod explore;
 mod fit;
 mod history;
 mod iterate;
 mod look;
 mod measure;
+mod pick;
 mod pictures;
 mod probe;
 mod promote;
 mod reply;
 mod rows;
 mod schema;
+mod search;
 mod session;
 mod sheet;
 mod stage;
@@ -34,7 +37,7 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   schema
   dials [--group G] [--session S]
   check --set PATH=V... [--session S] [--source S]
-  init <session> --brief FILE [--metrics-only]
+  init <session> [--brief FILE] [--family FILE] [--metrics-only] [--short]
   brief <session> [--brief FILE] [--note T] [--reply T]
   export <session> [--iter N]
   patch <session> --set PATH=V... [--from N] [--note T] [--source S] [--metrics-only]
@@ -44,6 +47,8 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   diff <session> A B [--metrics-only]
   probe <session> [--rows GLOB]
   sweep <session> --row PATH --steps K [--range LOW:HIGH] [--source S] [--metrics-only]
+  search <session> --row PATH[=LOW:HIGH]... [--fault T] [--view V] [--shot JSON] [--photo PNG] [--aim] [--gap] [--tries N] [--show K | --offer N,N...] [--seed N] [--metrics-only]
+  pick <session> CANDIDATE [--search K] [--note T] [--metrics-only]
   look <session>
   promote <session> [--dry-run]";
 
@@ -121,12 +126,14 @@ fn run(words: impl Iterator<Item = String>) -> Done {
         "brief" => fit::amend(&root, &args),
         "export" => fit::export(&root, &args),
         "patch" => iterate::patch(&root, &args),
-        "eval" => iterate::eval(&root, &args),
+        "eval" => eval::eval(&root, &args),
         "log" => history::log(&root, &args),
         "checkout" => history::checkout(&root, &args),
         "diff" => history::diff(&root, &args),
         "probe" => probe::probe(&root, &args),
         "sweep" => explore::sweep(&root, &args),
+        "search" => search::search(&root, &args),
+        "pick" => pick::pick(&root, &args),
         "look" => look::look(&root, &args),
         "promote" => promote::promote(&root, &args),
         unknown => Err(Stop::Usage(format!("there is no command {unknown}"))),

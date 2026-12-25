@@ -45,11 +45,16 @@ struct FTelperionDraftSettings
     /** The override meshes that stand in for the elements. Compared, never followed: a worker holds them too. */
     const UStaticMesh* OwnLeafMesh = nullptr;
     const UStaticMesh* OwnFlowerMesh = nullptr;
+    /** How far the override leaf reaches from its own origin. */
+    double OwnLeafReachCm = 0.0;
     /** The meshes the component already holds: an element of the same key is not built again. */
     uint64 LeafKey = 0u;
     uint64 FlowerKey = 0u;
     uint64 RachisKey = 0u;
     TSharedPtr<const FTelperionLeafCard, ESPMode::ThreadSafe> LeafCard;
+
+    /** The component will hold the meshes of `Before` once that draft is committed. */
+    void HoldMeshesOf(const struct FTelperionTreeDraft& Before);
 
     /** Whether a draft made for `Other` still fits a component that now asks for these. */
     bool Fits(const FTelperionDraftSettings& Other) const
@@ -170,10 +175,10 @@ private:
     TArray<float> FillLeaves(const FTelperionFoliageSource& Source, const FTelperionDraftSettings& Settings,
         double ReachCm, FTelperionGrowthTransition* Transition);
     void FillOrgans(const FTelperionFoliageSource& Source, const FTelperionDraftSettings& Settings,
-        double ReachCm, float& OutThickestSeatM, float& OutSmallestFlower);
+        double ReachCm, float& OutThickestSeatM, float& OutStalkReachCm);
     void FillLeafElement(const FTelperionElementSource& Leaf, const FTelperionDraftSettings& Settings);
     void FillOrganElements(FTelperionElementSource Organ, const TelperionStalkParams& Stalks,
-        const FTelperionDraftSettings& Settings, float ThickestSeatM, float SmallestFlower);
+        const FTelperionDraftSettings& Settings, float ThickestSeatM, float StalkReachCm);
 };
 
 /** A flower's custom data floats; a leaf's are FTelperionGrowthTransition::Pack's. */

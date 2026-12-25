@@ -6,6 +6,8 @@ use crate::math::{smoothstep, Transcendental};
 
 pub(super) const REVERSE: u32 = 1 << 30;
 pub(super) const TIP: u32 = 1 << 31;
+/// An end a cut left: a flat face. No free end is also a reversal.
+pub(super) const FACE: u32 = TIP | REVERSE;
 impl Curve {
     /// A parent span and end status per run, before view simplification.
     pub fn shoot_links(&self) -> Vec<u32> {
@@ -56,14 +58,15 @@ impl Curve {
         for ((link, connected), run) in links.iter_mut().zip(continues).zip(&self.runs) {
             // A thick leader can end in a fine bud. Standalone
             // reference curves have no biological termination to infer.
-            if !connected
+            // A cut shows its face beside a shoot that stands on it.
+            if (run.cut || !connected)
                 && !run.root
                 && run.section.is_none()
                 && run.count >= 2
                 && (run.trunk || run.parent != u32::MAX || run.independent_stem())
                 && self.run_points(run).last().unwrap().radius <= 0.025
             {
-                *link |= TIP
+                *link |= if run.cut { FACE } else { TIP };
             }
         }
         links

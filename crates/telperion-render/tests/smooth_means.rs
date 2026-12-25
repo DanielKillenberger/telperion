@@ -34,17 +34,18 @@ fn read(id: u32, footprint: vec2<f32>) -> vec4<f32> {
 
 fn sample(share: f32) -> Option<(Vec<[f32; 4]>, [f32; 4])> {
     let source = format!(
-        "{}\n{}",
+        "{}\n{}\n{}",
         telperion_materials::wgsl::MATERIAL_MATH,
+        telperion_materials::wgsl::CROWN_LIGHT,
         include_str!("../src/shaders/common.wgsl").replace(
             "@group(0) @binding(0) var<uniform> u: Uniforms;",
             "var<private> u: Uniforms;",
         )
     ) + include_str!("../src/shaders/chart.wgsl")
-        + include_str!("../src/shaders/bark.wgsl")
-        + include_str!("../src/shaders/plates.wgsl")
-        + include_str!("../src/shaders/lenticel.wgsl")
-        + include_str!("../src/shaders/smooth.wgsl")
+        + telperion_materials::wgsl::BARK
+        + telperion_materials::wgsl::PLATES
+        + telperion_materials::wgsl::LENTICEL
+        + telperion_materials::wgsl::SMOOTH
         + &PROBE.replace("SHARE", &format!("{share:?}"));
     let module = wgpu::naga::front::wgsl::parse_str(&source)
         .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));

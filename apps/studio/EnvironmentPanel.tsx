@@ -35,7 +35,9 @@ const cutText = (cut: CutEvent) => {
 };
 
 const took = ({ severed, removedSegments }: CutOutcome) =>
-  `Severs ${severed.toLocaleString()} ${severed === 1 ? "axis" : "axes"}, removes ${removedSegments.toLocaleString()} segment${removedSegments === 1 ? "" : "s"}`;
+  severed === 0 && removedSegments === 0
+    ? "Removes twigs and leaves"
+    : `Severs ${severed.toLocaleString()} ${severed === 1 ? "axis" : "axes"}, removes ${removedSegments.toLocaleString()} segment${removedSegments === 1 ? "" : "s"}`;
 
 function Field({ name, unit, value, change, invalid }: {
   name: string; unit: string; value: number; change(value: number): boolean; invalid?: string;

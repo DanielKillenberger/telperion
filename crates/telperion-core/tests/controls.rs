@@ -55,7 +55,10 @@ fn build(family: &Family) -> Result<Digests, String> {
         .leaves
         .as_ref()
         .map(|l| (&l.instances, l.placed, l.retained));
-    let structure = out.structure.as_ref().map(|s| (&s.nodes, &s.topology));
+    let structure = out
+        .structure
+        .as_ref()
+        .map(|s| (&s.nodes, &s.topology, &s.roots));
     let bloom = family.applied().bloom;
     let stalk = (
         bloom.rachis,

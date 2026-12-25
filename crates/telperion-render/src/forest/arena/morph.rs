@@ -11,6 +11,8 @@
 //!   same diagonals, same normals).
 //! - A hand-built component without `sections` collapses dropped transverse
 //!   sections coherently so quad diagonals never invert.
+//! - A sheet with several tips, a leaf whose segments stay joined part of the
+//!   way, collapses along each segment's own columns (`forked`).
 //! - A newly appearing component in a nested transition collapses to a single
 //!   point on the nearest kept vertex of `levels[l - 1]`.
 //! - When `levels[l]` and `levels[l - 1]` use completely disjoint vertex sets
@@ -20,7 +22,9 @@
 //!   so `forest_foliage.wgsl` performs an area-conserving `cos`/`sin` partner
 //!   transition (`cos^2 + sin^2 == 1`) whose surviving triangle sets match
 //!   `levels[l]` identically at `lod_morph = 0.0` and `levels[l - 1]`
-//!   identically at `lod_morph = 1.0`.
+//!   identically at `lod_morph = 1.0`. Where only some components of the two
+//!   levels are disjoint (a joined leaf's sheet beside the petiole both levels
+//!   share), those alone are packed so and the rest collapse as nested.
 
 use std::ops::Range;
 
@@ -29,6 +33,10 @@ use bytemuck::{Pod, Zeroable};
 use telperion_core::foliage::Element;
 
 use super::BucketLevel;
+
+mod forked;
+mod twins;
+use twins::Twins;
 
 /// Screen-error band (pixels) over which a finer `ElementBucket` level morphs
 /// continuously from its coarser neighbour (`lod_morph = 1.0` at `GEOMORPH_LO_PX`)
@@ -104,6 +112,10 @@ pub(crate) fn build_morph_bundle(
         .then(|| sections.iter().map(|r| r.end).max().unwrap_or(0))
         .unwrap_or(0);
 
+    let whole = levels.last().map_or(0..0, |l| {
+        (l.indices.start as usize).min(indices.len())..(l.indices.end as usize).min(indices.len())
+    });
+    let whole = &indices[whole];
     let mut is_kept = vec![false; v_count];
     let mut kept_all = Vec::with_capacity(v_count);
 
@@ -114,8 +126,16 @@ pub(crate) fn build_morph_bundle(
         let prev = &levels[l - 1].indices;
         let p_start = (prev.start as usize).min(indices.len());
         let p_end = (prev.end as usize).min(indices.len());
+        let cur = &levels[l].indices;
+        let c_start = (cur.start as usize).min(indices.len());
+        let c_end = (cur.end as usize).min(indices.len());
+        let cur_slice = &indices[c_start..c_end];
+
         let prev_slice = &indices[p_start..p_end];
-        for &idx in prev_slice {
+        // A leaf on corners of its own is nested by the ones they stand for.
+        let coarse = Twins::of(positions, coords, prev_slice, whole);
+        let fine = Twins::of(positions, coords, cur_slice, whole);
+        for &idx in &coarse.indices {
             let vi = idx as usize;
             if vi < v_count && !is_kept[vi] {
                 is_kept[vi] = true;
@@ -123,12 +143,8 @@ pub(crate) fn build_morph_bundle(
             }
         }
 
-        let cur = &levels[l].indices;
-        let c_start = (cur.start as usize).min(indices.len());
-        let c_end = (cur.end as usize).min(indices.len());
-        let cur_slice = &indices[c_start..c_end];
-
-        let cur_has_kept = cur_slice
+        let cur_has_kept = fine
+            .indices
             .iter()
             .any(|&idx| (idx as usize) < v_count && is_kept[idx as usize]);
 
@@ -152,7 +168,7 @@ pub(crate) fn build_morph_bundle(
                 .map(|v| target_of(positions, normals, v))
                 .collect();
             for comp in connected_components(v_count, cur_slice) {
-                let c = component_centroid(positions, &comp);
+                let c = pivot(positions, coords, &comp);
                 for &v in &comp {
                     let mut t = target_of(positions, normals, v);
                     t.pos = [c[0], c[1], c[2], -1.0];
@@ -160,7 +176,7 @@ pub(crate) fn build_morph_bundle(
                 }
             }
             for comp in connected_components(v_count, prev_slice) {
-                let c = component_centroid(positions, &comp);
+                let c = pivot(positions, coords, &comp);
                 for &v in &comp {
                     let mut t = target_of(positions, normals, v);
                     t.pos = [c[0], c[1], c[2], 1.0];
@@ -173,7 +189,39 @@ pub(crate) fn build_morph_bundle(
 
         // Nested level transition: copy raw index range verbatim and build
         // exact section-coherent vertex collapse targets (`pos[3] = 0.0`).
+        // Coarse components the fine level draws no vertex of come along as
+        // disjoint partners of the fine ones it alone draws.
         out_indices.extend_from_slice(cur_slice);
+        let mut in_cur = vec![false; v_count];
+        for &idx in &fine.indices {
+            if let Some(used) = in_cur.get_mut(idx as usize) {
+                *used = true;
+            }
+        }
+        let mut replaced = connected_components(v_count, &coarse.indices);
+        replaced.retain(|comp| !comp.iter().any(|&v| in_cur[v]));
+        let mut coarse_only = vec![false; v_count];
+        for &v in replaced.iter().flatten() {
+            coarse_only[v] = true;
+        }
+        let partners = prev_slice
+            .chunks_exact(3)
+            .zip(coarse.indices.chunks_exact(3));
+        out_indices.extend(
+            partners
+                .filter(|(_, t)| coarse_only.get(t[0] as usize) == Some(&true))
+                .flat_map(|(own, _)| own),
+        );
+        if !replaced.is_empty() && l < 32 {
+            disjoint_mask |= 1u32 << l;
+        }
+        let mut partner = vec![None; v_count];
+        for comp in &replaced {
+            let c = pivot(positions, coords, comp);
+            for &v in comp {
+                partner[coarse.own(v)] = Some([c[0], c[1], c[2], 1.0]);
+            }
+        }
         out_levels.push(BucketLevel {
             indices: idx_start..out_indices.len() as u32,
             deviation: levels[l].deviation,
@@ -181,11 +229,18 @@ pub(crate) fn build_morph_bundle(
 
         let mut map: Vec<usize> = (0..v_count).collect();
         if !kept_all.is_empty() {
-            let components = connected_components(v_count, cur_slice);
+            let components = connected_components(v_count, &fine.indices);
             for comp in components {
                 let comp_kept: Vec<usize> = comp.iter().copied().filter(|&v| is_kept[v]).collect();
                 if comp_kept.is_empty() {
                     let c = component_centroid(positions, &comp);
+                    if !replaced.is_empty() {
+                        let c = pivot(positions, coords, &comp);
+                        for &v in &comp {
+                            partner[fine.own(v)] = Some([c[0], c[1], c[2], -1.0]);
+                        }
+                        continue;
+                    }
                     let anchor = nearest_point(
                         positions,
                         &kept_all,
@@ -196,6 +251,10 @@ pub(crate) fn build_morph_bundle(
                     for &v in &comp {
                         map[v] = anchor;
                     }
+                    continue;
+                }
+
+                if forked::collapse(positions, coords, &fine.indices, &comp, &is_kept, &mut map) {
                     continue;
                 }
 
@@ -230,13 +289,23 @@ pub(crate) fn build_morph_bundle(
                     );
                 } else {
                     collapse_component_inferred_sections(
-                        positions, normals, coords, cur_slice, &comp, &is_kept, &mut map,
+                        positions,
+                        normals,
+                        coords,
+                        &fine.indices,
+                        &comp,
+                        &is_kept,
+                        &mut map,
                     );
                 }
             }
         }
-        for (v, &dst) in map.iter().enumerate() {
-            let mut t = target_of(positions, normals, dst);
+        for v in 0..v_count {
+            let dst = map[fine.stands_for(v)];
+            let mut t = target_of(positions, normals, coarse.own(dst));
+            if let Some(pos) = partner[v] {
+                t.pos = pos;
+            }
             // When a dropped interior vertex collapses laterally onto a kept
             // vertex of the same transverse section (`u` unchanged), carry the
             // template `v` delta in `nrm[3]` so UV/alpha interpolation matches
@@ -256,6 +325,16 @@ pub(crate) fn build_morph_bundle(
         levels: out_levels,
         indices: out_indices,
         disjoint_mask,
+    }
+}
+
+/// The point a component handed over whole shrinks to and grows from: where a
+/// sheet with several tips is attached, so it never leaves its petiole, and
+/// the centroid of any other.
+fn pivot(positions: &[f32], coords: &[f32], comp: &[usize]) -> [f32; 3] {
+    match forked::rows(coords, positions.len() / 3, comp) {
+        Some(rows) => component_centroid(positions, &rows[0]),
+        None => component_centroid(positions, comp),
     }
 }
 
@@ -686,6 +765,13 @@ mod tests {
             .collect()
     }
 
+    fn tri_set_area(set: &HashSet<[[i32; 3]; 3]>) -> f32 {
+        let at = |p: [i32; 3]| p.map(|k| k as f32 / 100_000.0);
+        set.iter()
+            .map(|&[a, b, c]| tri_area(at(a), at(b), at(c)))
+            .sum()
+    }
+
     fn morphed_tri_set_and_area(
         positions: &[f32],
         indices: &[u32],
@@ -837,6 +923,97 @@ mod tests {
             saw_disjoint_spruce,
             "NorwaySpruce must exercise disjoint envelope/needle partner transitions"
         );
+    }
+
+    /// A joined fan leaf, a rosette's own and a shoot's with its petiole: every
+    /// level hands over to the next with no finger folded back to its fork.
+    #[test]
+    fn a_joined_leaf_morphs_onto_each_coarser_level() {
+        for (preset, cross, spread) in [
+            (Preset::DatePalm, 2, 1.0),
+            (Preset::DatePalm, 6, 1.0),
+            (Preset::DatePalm, 2, 0.7),
+            (Preset::DatePalm, 2, 0.3),
+            (Preset::Ordinary, 2, 1.0),
+        ] {
+            let mut family = preset.parameters();
+            family.age = 10.0;
+            let c = &mut family.canopy;
+            (c.leaflet_count, c.leaflet_join, c.acanthophylls) = (28.0, 0.5, 0.0);
+            (c.leaflet_fan_spread, c.leaflet_fan_arc) = (spread, 220.0);
+            c.rachis_length = c.rachis_length.max(0.05);
+            (family.element.width, family.element.cup) = (0.1 * family.element.length, 0.36);
+            family.element.axial_segments = 13;
+            family.element.cross_segments = cross;
+            let element = mesh::drawn(&family).unwrap().foliage.element;
+            let raw: Vec<_> = element
+                .levels
+                .iter()
+                .map(|l| BucketLevel {
+                    indices: l.indices.clone(),
+                    deviation: l.deviation as f32,
+                })
+                .collect();
+            assert!(raw.len() >= 3, "{preset:?}: {} levels", raw.len());
+            let bundle = build_morph_bundle_for_element(&element, &raw, &element.level_indices);
+            assert_ne!(
+                bundle.disjoint_mask, 0,
+                "{preset:?} hands no level over whole"
+            );
+            let positions = crate::foliage::positions(&element);
+            let count = element.positions.len();
+            // The petiole's own collapse is every compound leaf's, not judged
+            // here. Its corners all have the base's coordinates.
+            let blade = |v: u32| element.coords[2 * v as usize..][..2] != [0.0; 2];
+            let slice = |all: &[u32], l: &BucketLevel| {
+                let own = &all[l.indices.start as usize..l.indices.end as usize];
+                let sheet = |t: &&[u32]| t.iter().any(|&v| blade(v));
+                own.chunks_exact(3)
+                    .filter(sheet)
+                    .flatten()
+                    .copied()
+                    .collect::<Vec<_>>()
+            };
+            for l in 1..raw.len() {
+                let what = format!("{preset:?}, {cross} across, spread {spread}, level {l}");
+                let out = slice(&bundle.indices, &bundle.levels[l]);
+                let at = |t: f32| {
+                    morphed_tri_set_and_area(&positions, &out, &bundle.targets, l * count, t)
+                };
+                let level =
+                    |k: usize| raw_tri_set(&positions, &slice(&element.level_indices, &raw[k]));
+                assert_eq!(at(0.0).0, level(l), "{what} at 0");
+                // Along a costa two segments part from bases of their own and
+                // their seam folds back to one of them, a base's spacing off.
+                let (last, coarse) = (at(1.0), level(l - 1));
+                if spread == 1.0 {
+                    assert_eq!(last.0, coarse, "{what} at 1");
+                } else {
+                    let own = tri_set_area(&coarse);
+                    let more = last.1 / own - 1.0;
+                    println!("{what}: {more:.4} more area at 1");
+                    assert!(more.abs() < 0.02, "{what}: {} {own}", last.1);
+                }
+                // Half way over, both sheets still stand on the petiole, and
+                // the bases along a costa about a pixel from where they were
+                // at the distance the hand-over is seen from.
+                let pixels = 0.5 * (GEOMORPH_LO_PX + GEOMORPH_HI_PX) / raw[l - 1].deviation;
+                let base = |v: &&u32| element.coords[2 * **v as usize] == 0.0;
+                let moved = out.iter().filter(base).map(|&v| {
+                    let v = v as usize;
+                    let own = [0, 1, 2].map(|k| positions[3 * v + k]);
+                    let half = eval_gpu_morph_pos(own, bundle.targets[l * count + v], 0.5);
+                    let apart = (0..3).map(|k| (half[k] - own[k]).powi(2));
+                    apart.sum::<f32>().sqrt() * pixels
+                });
+                let moved = moved.fold(0.0, f32::max);
+                println!("{what}: a base moves {moved:.3} pixels");
+                let most = if spread == 1.0 { 1e-4 } else { 1.25 };
+                assert!(moved < most, "{what}: a base moves {moved} pixels");
+                let (from, half, to) = (at(0.0).1, at(0.5).1, at(1.0).1);
+                assert!(half > 0.85 * from.min(to), "{what}: {from} {half} {to}");
+            }
+        }
     }
 
     #[test]

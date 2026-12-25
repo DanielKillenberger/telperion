@@ -53,6 +53,8 @@ pub struct CurveRun {
     pub aerial: bool,
     /// Set for both collar roots and aerial roots.
     pub root: bool,
+    /// A cut ended it: its end is a face, and no bud.
+    pub cut: bool,
     /// Topological parent run index in `Curve::runs`, or `u32::MAX` for a root run.
     pub parent: u32,
     /// The cell this run is drawn as, an index into `Curve::sections`.
@@ -332,6 +334,8 @@ pub(crate) fn traced_with_extra(
             trunk: at.is_trunk(path_id),
             aerial: bearer.is_some(),
             root: is_root,
+            cut: path_id < paths.runs.len()
+                && tree.nodes[paths.nodes[paths.runs[path_id].end - 1]].cut,
             parent,
             section,
             largest_radius,
@@ -664,6 +668,7 @@ impl Curve {
             seed: self.flute_seed,
             min_sides: 0,
             max_sides: None,
+            ages: None,
         }
     }
 
@@ -695,26 +700,14 @@ impl Curve {
         if radius <= 0.025 || (yf <= 0.14 && mf <= 0.14) {
             return 0.0;
         }
-        let r_age = if mr > 0.0 {
-            crate::math::smoothstep(mr, mr + ms.max(1e-6), radius)
-        } else {
-            0.0
+        let ages = BarkAges {
+            mature_radius: mr,
+            mature_span: ms,
+            upper_height: uh,
+            upper_span: us,
+            shoot_radius: 0.0,
         };
-        let age = if uh > 0.0 {
-            let h_age = 1.0 - crate::math::smoothstep(uh, uh + us.max(1e-6), y.max(0.0));
-            if mr > 0.0 {
-                r_age * h_age
-            } else {
-                h_age
-            }
-        } else {
-            r_age
-        };
-        let furrow = if mr > 0.0 || uh > 0.0 {
-            yf + age * (mf - yf)
-        } else {
-            yf
-        };
+        let furrow = yf + ages.mature(radius, y) * (mf - yf);
         crate::math::smoothstep(0.14, 0.24, furrow)
     }
 

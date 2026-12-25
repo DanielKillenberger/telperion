@@ -5,10 +5,10 @@ use super::*;
 use std::{ffi::CString, ptr};
 
 /// A session grown to `age`, freed with it.
-struct Grown(*mut TelperionSession, u32);
+pub(crate) struct Grown(*mut TelperionSession, u32);
 
 impl Grown {
-    fn new(species: &str, changes: &[(&str, f32)], age: u32) -> Self {
+    pub(crate) fn new(species: &str, changes: &[(&str, f32)], age: u32) -> Self {
         let mut row = vec![0.0; telperion_param_count() as usize];
         let id = CString::new(species).unwrap();
         let mut session = ptr::null_mut();
@@ -34,7 +34,7 @@ impl Grown {
         f64::from(self.1 - 1) + fraction
     }
 
-    fn seasonal(&self) -> Box<TelperionMesh> {
+    pub(crate) fn seasonal(&self) -> Box<TelperionMesh> {
         let mut mesh = ptr::null_mut();
         unsafe {
             let built = telperion_session_build_seasonal_mesh(self.0, 0.0, 0.0, 1.0, 0, &mut mesh);
@@ -97,10 +97,18 @@ fn off_the_wood(mesh: &TelperionMesh, p: [f32; 3]) -> f64 {
 
 #[test]
 fn every_flowers_stalks_reach_the_wood_its_petals_do_not() {
-    for (rachis, name) in [(0.035, "on a rachis"), (0.0, "on its own pedicel")] {
+    for (rachis, forks, name) in [
+        (0.035, 0., "on a rachis"),
+        (0.0, 0., "on its own pedicel"),
+        (0.0, 0.8, "on forking stalks"),
+    ] {
         // The curve's rings leave out the buttresses, whose bark stands proud
         // of them and bears flowers too, so this foot has none.
-        let rows = [("/bloom/rachis", rachis), ("/traits/roots/plate", 0.)];
+        let rows = [
+            ("/bloom/rachis", rachis),
+            ("/bloom/stalkBranching", forks),
+            ("/traits/roots/plate", 0.),
+        ];
         let mesh = Grown::new("yoshino-cherry", &rows, 9).seasonal();
         let mut params = TelperionStalkParams::default();
         let mut view = std::mem::MaybeUninit::uninit();
@@ -112,6 +120,7 @@ fn every_flowers_stalks_reach_the_wood_its_petals_do_not() {
             view.assume_init()
         };
         assert_eq!(params.rachis_m, rachis);
+        assert_eq!(params.forked, if forks > 0. { 1. } else { 0. });
         assert!(params.pedicel_m > 0. && params.radius_m > 0. && params.stalk_rgb[0] > 0.);
         let count = view.organ_count as usize;
         assert!(count > 40, "{name}: {count} organs");

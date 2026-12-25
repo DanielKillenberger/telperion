@@ -1,16 +1,19 @@
 //! The generator digest: one number over everything a measurement depends
-//! on, the core crate's sources, its preset value files and the metrics
-//! module, so an iteration says which generator measured it and `eval` knows
-//! a measurement that this build would not repeat.
+//! on, the core crate's sources, its preset value files, the metrics module
+//! and what this crate keeps of them, so an iteration says which generator
+//! measured it and `eval` knows a measurement that this build would not
+//! repeat.
 use std::path::{Path, PathBuf};
 
 /// What a measurement reads, under `crates/telperion-core`.
-const READ: [&str; 5] = [
+const READ: [&str; 7] = [
     "src",
     "presets",
     "examples/species_metrics",
+    "examples/species_search",
     "build.rs",
     "Cargo.toml",
+    "../telperion-tune/src/measure.rs",
 ];
 
 fn main() {

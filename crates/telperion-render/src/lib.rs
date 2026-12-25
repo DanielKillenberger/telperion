@@ -8,6 +8,8 @@
 mod buffer;
 mod camera;
 mod card;
+#[doc(hidden)] // the ladder a flower is drawn by, for the tests that force a level
+pub use card::carded;
 mod carving;
 pub use carving::{TrunkCarving, CARVING_SIDE, MAX_CARVINGS};
 mod collider_overlay;
@@ -31,6 +33,7 @@ mod hdr;
 #[cfg(not(target_arch = "wasm32"))]
 mod headless;
 mod ibl;
+mod later;
 mod light;
 mod mass;
 mod material_atlas;
@@ -159,7 +162,6 @@ pub struct Timed<'a> {
 /// A device with the room built on it, holding at most one tree.
 pub struct Renderer {
     lod: crate::inspect::LodCamera,
-    gpu: Gpu,
     scene: scene::Scene,
     shadow: shadow::Shadow,
     atlas: material_atlas::MaterialAtlas,
@@ -211,12 +213,24 @@ pub struct Renderer {
     /// Studio's scene guides, while its editor has something to show.
     #[cfg(target_arch = "wasm32")]
     guides: Option<guides::Guides>,
+    /// Declared last: what is above holds the device too, and the device's
+    /// last hold is the one that closes it in turn (`device::Closing`).
+    gpu: Gpu,
 }
 
 enum Layer<'a> {
     Solo,
     First(light::Emitter),
     Last(&'a Renderer, light::Emitter),
+}
+
+/// Which layer of the next frame a tree is, as its list of programs reads it.
+#[cfg(any(test, target_arch = "wasm32"))]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Place {
+    Solo,
+    First,
+    Last,
 }
 
 impl Renderer {
@@ -447,7 +461,7 @@ impl Renderer {
         self.scene.set_volumetric_sky(volumetric_sky);
         self.scene
             .set_leaf_reference(mesh.foliage.instances.reference);
-        self.scene.set_leaf(&mesh.foliage.element);
+        self.scene.set_leaf(&mesh.foliage);
         self.blade = blade;
         self.atlas.hero(&self.gpu, &self.scene.material, self.blade);
         self.scene.set_foliage_prefix(1.0);
@@ -561,7 +575,9 @@ impl Renderer {
     /// The organ mask (fn-217 M0), an instrument for measuring coverage:
     /// in the clay view the flowers draw white and every other surface and
     /// the room black, unlit, so a still's resolved mean is the share of the
-    /// frame the florets cover as the frame draws them. Off by default.
+    /// frame the florets cover as the frame draws them. In every other view
+    /// leaves and flowers alike draw one flat grey where they would be lit,
+    /// deformed and cut as they are there. Off by default.
     pub fn set_organ_mask(&mut self, on: bool) {
         self.scene.set_mask(on);
     }
@@ -649,7 +665,7 @@ impl Renderer {
         // The flowers' stalks (fn-253): the rachis and its droop, the
         // pedicel's half width and its length.
         let p = &family.applied().bloom;
-        let stalk = [p.rachis, p.droop, 0.5 * p.pedicel_width, p.pedicel].map(|v| v as f32);
+        let stalk = [p.axis(), p.droop, 0.5 * p.pedicel_width, p.pedicel].map(|v| v as f32);
         self.scene.set_stalk(stalk, p.fruit_load());
         self.organ.set_stalk(stalk[0], stalk[3], stalk[1]);
         self.last_selection = None;
@@ -896,6 +912,47 @@ impl Renderer {
         self.draw_with(camera, viewport, target, None, Layer::Solo)
     }
 
+    /// The programs the next frame draws this tree through, and the room
+    /// where this tree brings it. One it leaves out is made while it draws.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn needs(&self, place: Place) -> later::Needs<'_> {
+        let mut needs = later::Needs::new();
+        let figure = self.figure && self.view != View::Leaf;
+        needs.extend(self.atlas.programs());
+        self.scene.needs(self.view, figure, place, &mut needs);
+        if place == Place::First || (place == Place::Solo && self.view != View::Clay) {
+            needs.extend(self.hdr.programs());
+        }
+        if self.view != View::Leaf
+            && self
+                .shadow
+                .grid
+                .running(self.scene.row(), self.scene.wind_time)
+        {
+            needs.push(&self.shadow.grid.pipeline);
+        }
+        let dew = self.view == View::Whole && self.bloom.frame(Default::default()).dew[3] > 0.0;
+        self.wood.needs(self.view, &mut needs);
+        self.foliage.needs(self.view, false, &mut needs);
+        if self.view != View::Leaf {
+            self.organ.needs(self.view, dew, &mut needs);
+        }
+        needs
+    }
+
+    /// The programs `family`'s tree, still growing, will be drawn through.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn expected(&self, family: &telperion_core::Family) -> later::Needs<'_> {
+        let mut needs = later::Needs::new();
+        needs.extend(self.atlas.programs());
+        self.wood.expected(&family.drawn_material(), &mut needs);
+        self.foliage.expected(&self.gpu, false, &mut needs);
+        if let Some(developing) = family.applied().bloom.flowers() {
+            self.organ.expected(&self.gpu, developing, &mut needs);
+        }
+        needs
+    }
+
     /// The same frame with a pair around each of the passes the tree costs:
     /// selection, sun shadow, camera surfacing, and the vegetation span (which
     /// opens on the depth prepass on lit solo frames — covering depth prepass,
@@ -950,9 +1007,10 @@ impl Renderer {
             return FrameStats::default();
         }
         let scopes = self.gpu.scopes();
+        self.atlas.bake(&self.gpu);
         let direct_clay = self.view == View::Clay && matches!(layer, Layer::Solo);
         // The clay room draws straight into the caller's target (no float
-        // roundtrip or alpha-to-coverage format shift); every lit frame leaves
+        // roundtrip); every lit frame leaves
         // through the float picture and tone curve. The second of a pair draws
         // into the first's picture, which the first stood up.
         if !direct_clay && !matches!(layer, Layer::Last(..)) {
@@ -1031,11 +1089,16 @@ impl Renderer {
             .set_frame(&self.gpu, camera, viewport, &light, self.view);
         let (shadow_active, shadow_prefix) = self.foliage.shadow_prefix();
         let effective_stride = self.foliage.effective_caster_stride(stride);
+        let casting = shadow_prefix.clamp(select::prefix::MIN_PREFIX_SHARE, 1.0);
+        let enlarged = telperion_core::foliage::enlarged(
+            casting / effective_stride as f32,
+            self.scene.leaf_overlap(),
+        );
         self.shadow.set_light(
             &self.gpu,
             &light,
             effective_stride,
-            shadow_prefix,
+            enlarged,
             self.foliage.caster_shape,
             self.scene.leaf_reference(),
             wind,

@@ -27,8 +27,8 @@ pub(crate) struct ForestTreeGpu {
     pub pos_yaw: [f32; 4],
     /// Rotation, material index, and height: `(sin_yaw, cos_yaw, material_id, height)`.
     pub sin_cos_mat_h: [f32; 4],
-    /// Leaf quantization box min and element radius: `(min.x, min.y, min.z, leaf_radius)`.
-    pub box_min_radius: [f32; 4],
+    /// Leaf quantization box min and the crown's `Instances::overlap`: `(min.x, min.y, min.z, overlap)`.
+    pub box_min_overlap: [f32; 4],
     /// Leaf quantization box extent and active prefix share: `(ext.x, ext.y, ext.z, prefix)`.
     pub box_ext_prefix: [f32; 4],
     /// Tree-local crown AABB min and validity flag: `(min.x, min.y, min.z, valid)`.
@@ -64,7 +64,7 @@ impl ForestTreeGpu {
         material_id: u32,
         local_bounds: Bounds,
         leaf_reference: Reference,
-        leaf_radius: f32,
+        leaf_overlap: f32,
         prefix_share: f32,
         crown: Option<Bounds>,
         volumetric_sky: bool,
@@ -96,11 +96,11 @@ impl ForestTreeGpu {
                 0.0,
             ],
             sin_cos_mat_h: [sin_y as f32, cos_y as f32, material_id as f32, height],
-            box_min_radius: [
+            box_min_overlap: [
                 leaf_reference.min.x as f32,
                 leaf_reference.min.y as f32,
                 leaf_reference.min.z as f32,
-                leaf_radius,
+                leaf_overlap,
             ],
             box_ext_prefix: [
                 leaf_reference.extent.x as f32,
@@ -283,7 +283,7 @@ impl ForestMaterialGpu {
             crown_shade: v4(
                 m.crown_shade,
                 m.lobe_shade,
-                m.orientation_strength,
+                m.bark_moss,
                 m.weathering_strength,
             ),
             phenology: [0.; 4],

@@ -1,0 +1,335 @@
+//! What the steps keep of a tree, measured from eight sides they were not
+//! solved on: its height, its outline and the area it covers.
+use super::*;
+use crate::{
+    foliage::Element,
+    pipeline::{self, Request},
+    presets::{Family, Preset},
+    surface::CurvePoint,
+};
+
+struct Grown {
+    curve: Curve,
+    leaves: Option<(Element, crate::foliage::Instances)>,
+    organ: Option<mesh::Foliage>,
+    steps: Vec<Step>,
+    ms: f64,
+}
+
+fn grown(family: &Family) -> Grown {
+    let request = Request {
+        steps: Some(StepsRequest::default()),
+        ..Request::default()
+    };
+    let o = pipeline::build(family, request).unwrap().outputs;
+    Grown {
+        curve: o.curve.unwrap(),
+        leaves: o.element.zip(o.leaves.map(|l| l.instances)),
+        organ: o.organ,
+        steps: o.steps,
+        ms: o.stages.steps_ms,
+    }
+}
+
+/// How far a step strays from the tree: its height and mean outline in
+/// metres, and the share of the area it covers, on the worst side and on
+/// average.
+#[derive(Debug, Default)]
+struct Strays {
+    top: f64,
+    outline: f64,
+    least: f64,
+    mean: f64,
+    height: f64,
+}
+
+/// Seen from eight sides, each off the ones the steps are solved on.
+fn strays(g: &Grown) -> Vec<Strays> {
+    let flowers = g.organ.as_ref().map(|o| (&o.element, &o.instances));
+    let leaves = g.leaves.as_ref().map(|(e, i)| (e, i));
+    let crowns = crowns(leaves, flowers);
+    let tree = Tree::new(&g.curve, crowns, BarkAges::default()).unwrap();
+    let sides = [0.0, 0.5].map(|turn| {
+        let mut full = tree.empty.turned(turn);
+        let empty = full.clone();
+        wood::cover_whole(&g.curve, &mut full);
+        tree.crowns
+            .iter()
+            .flatten()
+            .for_each(|c| c.cover(&mut full));
+        (empty, full.outlines())
+    });
+    let points = |p: &[f32]| -> Vec<Vec3> {
+        let point = |p: &[f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
+        p.as_chunks::<3>().0.iter().map(point).collect()
+    };
+    let spacing = tree.empty.spacing();
+    let stray = |step: &Step| {
+        let mut out = Strays {
+            least: f64::MAX,
+            ..Strays::default()
+        };
+        for (empty, full) in &sides {
+            let mut cover = empty.clone();
+            cover.triangles(&points(&step.wood.positions), &step.wood.indices);
+            cover.triangles(&points(&step.foliage.positions), &step.foliage.indices);
+            for ((area, rows), (all, own)) in cover.outlines().iter().zip(full) {
+                let top = |rows: &[Option<_>]| rows.iter().rposition(Option::is_some).unwrap();
+                let apart = |a: usize, b: usize| a.abs_diff(b) as f64 * spacing;
+                out.top = out.top.max(apart(top(rows), top(own)));
+                out.height =
+                    (top(own) - own.iter().position(Option::is_some).unwrap()) as f64 * spacing;
+                let both = rows.iter().zip(own).filter_map(|(a, b)| a.zip(*b));
+                let (sum, n) = both.fold((0.0, 0.0), |(sum, n), (a, b)| {
+                    (sum + apart(a.0, b.0) + apart(a.1, b.1), n + 2.0)
+                });
+                out.outline = out.outline.max(sum / n);
+                out.least = out.least.min(area / all);
+                out.mean += area / all / 8.0;
+            }
+        }
+        out
+    };
+    g.steps.iter().map(stray).collect()
+}
+
+fn aged(preset: Preset, age: Option<f64>, seed: u32) -> Family {
+    let mut f = preset.parameters();
+    f.age = age.unwrap_or(f.age);
+    f.skeleton.seed += seed;
+    f
+}
+
+/// The host's bar of 23 Dec 2026 for a step seen from as near as it is drawn,
+/// its groups six pixels across: height, here held to one pixel, and outline
+/// within two, or a small share of the tree, and the covered area kept.
+fn holds(name: &str, g: &Grown) {
+    let start = pipeline::clock();
+    let table = strays(g);
+    let measured = pipeline::clock() - start;
+    println!("{name}: made in {:.0} ms, measured in {measured:.0}", g.ms);
+    for (s, t) in g.steps.iter().zip(table) {
+        let pixel = s.error / 6.0;
+        let triangles = |i: &[u32]| i.len() / 3;
+        println!(
+            "  {:4.2} m, {:6} + {:6} triangles, top {:.1} %, outline {:.1} %, cover {:.3}, least {:.3}",
+            s.error,
+            triangles(&s.foliage.indices),
+            triangles(&s.wood.indices),
+            100.0 * t.top / t.height,
+            100.0 * t.outline / t.height,
+            t.mean,
+            t.least,
+        );
+        // Bare twigs are thinner than a sample, so where a row of samples
+        // first meets one is chance: their outline is printed, not held, and
+        // their height is held more loosely.
+        let bare = s.foliage.indices.is_empty();
+        let share = if bare { 0.035 } else { 0.015 };
+        assert!(t.top <= pixel.max(share * t.height), "{name}: {t:?}");
+        assert!(
+            bare || t.outline <= (2.0 * pixel).max(0.025 * t.height),
+            "{name}: {t:?}"
+        );
+        assert!((0.95..=1.05).contains(&t.mean), "{name}: {t:?}");
+        assert!(t.least >= 0.9, "{name}: {t:?}");
+    }
+}
+
+#[test]
+fn every_step_keeps_the_height_the_outline_and_the_cover() {
+    use Preset::*;
+    for (name, family) in [
+        ("sapling", aged(NorwaySpruce, Some(9.0), 2)),
+        ("young cherry", aged(YoshinoCherry, Some(8.0), 0)),
+        ("young birch", aged(SilverBirch, Some(8.0), 0)),
+        ("young oak", aged(OregonWhiteOak, Some(12.0), 0)),
+        ("spruce", aged(NorwaySpruce, None, 0)),
+        ("pine", aged(ScotsPine, None, 0)),
+        ("birch", aged(SilverBirch, None, 0)),
+        ("oak", aged(OregonWhiteOak, None, 0)),
+        ("cherry", aged(YoshinoCherry, None, 0)),
+    ] {
+        let mut g = grown(&family);
+        assert!(!g.steps.is_empty());
+        holds(name, &g);
+        // The same crown without its leaves and flowers: its twigs alone.
+        (g.leaves, g.organ) = (None, None);
+        g.steps = build(
+            &g.curve,
+            None,
+            None,
+            BarkAges::default(),
+            StepsRequest::default(),
+        )
+        .unwrap();
+        holds(&format!("{name}, bare"), &g);
+    }
+}
+
+/// The highest twig of a crown whose side twigs are the longer ones.
+#[test]
+fn a_longer_side_twig_does_not_take_the_leaders_place() {
+    let mut curve = grown(&aged(Preset::OregonWhiteOak, Some(12.0), 0)).curve;
+    let (mut run, point) = (curve.runs[0], curve.points[0]);
+    let highest = |c: &Curve| c.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
+    (curve.runs, curve.points) = (Vec::new(), Vec::new());
+    // A bare pole, a shoot of 0.1 m on its top and one of 0.16 m to its side.
+    let top = Vec3::new(0.0, 4.0, 0.0);
+    for (foot, to, radius) in [
+        (Vec3::default(), top, 0.05),
+        (top, top + Vec3::new(0.0, 0.1, 0.0), 0.002),
+        (top, top + Vec3::new(0.16, 0.01, 0.0), 0.002),
+    ] {
+        (run.first, run.count) = (curve.points.len() as u32, 2);
+        curve.runs.push(run);
+        for centre in [foot, to] {
+            curve.points.push(CurvePoint {
+                centre,
+                radius,
+                ..point
+            });
+        }
+    }
+    let steps = build(
+        &curve,
+        None,
+        None,
+        BarkAges::default(),
+        StepsRequest::default(),
+    )
+    .unwrap();
+    for step in &steps {
+        let rows = step.wood.positions.iter().skip(1).step_by(3);
+        let top = rows.fold(0.0f64, |top, &y| top.max(y.into()));
+        assert!(
+            (top - highest(&curve)).abs() <= step.error / 12.0,
+            "{} m: {top} of {}",
+            step.error,
+            highest(&curve)
+        );
+    }
+}
+
+#[test]
+fn steps_alone_are_the_steps_asked_for_beside_the_whole_tree() {
+    let mut beech = aged(Preset::EuropeanBeech, Some(8.0), 0);
+    beech.canopy.apical_tuft = 1.0;
+    for family in [beech, aged(Preset::YoshinoCherry, Some(12.0), 0)] {
+        let whole = Request {
+            wood: true,
+            leaves: true,
+            steps: Some(StepsRequest::default()),
+            ..Request::default()
+        };
+        let whole = pipeline::build(&family, whole).unwrap().outputs.steps;
+        assert!(grown(&family).steps == whole);
+    }
+}
+
+#[test]
+fn a_step_is_whole_and_says_what_each_vertex_is() {
+    let g = grown(&aged(Preset::YoshinoCherry, Some(12.0), 0));
+    let (_, placed) = g.leaves.as_ref().unwrap();
+    let organ = g.organ.as_ref().unwrap();
+    for pair in g.steps.windows(2) {
+        assert!((pair[0].error / pair[1].error - SQRT_2).abs() < 1e-12);
+        assert!(pair[0].foliage.indices.len() < pair[1].foliage.indices.len());
+    }
+    for step in &g.steps {
+        let (f, w) = (&step.foliage, &step.wood);
+        let (n, m) = (f.placements.len(), w.sky_visibility.len());
+        assert_eq!([f.positions.len(), f.normals.len()], [3 * n, 4 * n]);
+        assert_eq!([f.coords.len(), f.sky_visibility.len()], [2 * n, n]);
+        assert_eq!([w.positions.len(), w.normals.len()], [3 * m, 4 * m]);
+        assert_eq!(w.bark_ages.len(), 2 * m);
+        assert!(f.indices.iter().all(|&i| (i as usize) < n));
+        assert!(w.indices.iter().all(|&i| (i as usize) < m));
+        for v in 0..n {
+            let of = if v < f.flowers {
+                placed
+            } else {
+                &organ.instances
+            };
+            assert!((f.placements[v] as usize) < of.len());
+        }
+    }
+}
+
+/// A fruit's skin is the largest part of its flower, and has no size until the
+/// petals fall, which have none after.
+#[test]
+fn a_piece_of_flowers_shows_what_has_grown_of_them() {
+    for season_advance in [0.0, 0.55] {
+        let mut family = aged(Preset::YoshinoCherry, Some(12.0), 0);
+        family.bloom.fruit_set = 1.0;
+        family.bloom.ovary_expansion = 3.0;
+        family.bloom.season_advance = season_advance;
+        let g = grown(&family);
+        let f = &g.steps[0].foliage;
+        let point = |v: u32| {
+            f.positions[3 * v as usize..][..3]
+                .iter()
+                .map(|&x| f64::from(x))
+        };
+        let mut size = 0.0f64;
+        let mut flowers = 0;
+        for t in f.indices.as_chunks::<3>().0 {
+            if (t[0] as usize) < f.flowers {
+                continue;
+            }
+            let apart = |a, b| {
+                point(a)
+                    .zip(point(b))
+                    .map(|(a, b)| (a - b).abs())
+                    .fold(0.0, f64::max)
+            };
+            flowers += 1;
+            size += apart(t[0], t[1]).max(apart(t[0], t[2]));
+        }
+        let mean = size / f64::from(flowers);
+        assert!(mean > 0.05 * g.steps[0].error, "{season_advance}: {mean} m");
+    }
+}
+
+/// A flat leader would vanish from the sides it is seen edge on.
+#[test]
+fn the_leader_is_round_however_many_twigs_there_are() {
+    let g = grown(&aged(Preset::NorwaySpruce, None, 0));
+    let ends = g.curve.points.iter().map(|p| p.centre);
+    let tip = ends.reduce(|a, b| if b.y > a.y { b } else { a }).unwrap();
+    let step = g.steps.last().unwrap();
+    let points = step.wood.positions.as_chunks::<3>().0.iter();
+    let points = points.map(|p| Vec3::new(p[0].into(), p[1].into(), p[2].into()));
+    let round = points
+        .filter(|p| p.distance(tip) < 0.1 * step.error)
+        .count();
+    assert!(round >= 3, "{round} corners at the tip");
+}
+
+#[test]
+fn a_rachis_is_no_flower() {
+    let g = grown(&aged(Preset::Laurelin, Some(14.0), 0));
+    let placed = &g.organ.as_ref().unwrap().instances.leaves;
+    let rachis = |i: u32| placed[i as usize][2] & crate::pipeline::foliage::RACHIS != 0;
+    assert!((0..placed.len() as u32).any(rachis));
+    for Step { foliage: f, .. } in &g.steps {
+        let flowers = &f.placements[f.flowers..];
+        assert!(!flowers.is_empty() && !flowers.iter().any(|&i| rachis(i)));
+    }
+}
+
+#[test]
+fn a_finer_step_only_adds_to_the_coarser_ones() {
+    let family = aged(Preset::OregonWhiteOak, Some(20.0), 0);
+    let asked = |finest| {
+        let request = Request {
+            steps: Some(StepsRequest { finest, wood: None }),
+            ..Request::default()
+        };
+        pipeline::build(&family, request).map(|b| b.outputs.steps)
+    };
+    let (few, more) = (asked(0.4).unwrap(), asked(0.2).unwrap());
+    assert!(few.len() < more.len() && more[..few.len()] == few[..]);
+    assert!(asked(f64::NAN).is_err() && asked(-1.0).is_err());
+}

@@ -52,6 +52,8 @@ pub(super) struct Plan {
     pub(super) aerial: bool,
     /// `Curve::carries_relief`.
     pub(super) relief: bool,
+    /// A tube's end thinner than this in radius, in metres, takes no cap.
+    pub(super) open_under: f64,
 }
 
 impl Curve {
@@ -188,6 +190,7 @@ impl Curve {
                 root: run.root,
                 aerial: run.aerial,
                 relief: false,
+                open_under: 0.0,
             }));
         }
         // Standalone calibration curves have no botanical termination.
@@ -224,7 +227,8 @@ impl Curve {
         super::reserve_exact(&mut stretch_pieces, stretches, "coarse wood rings")?;
         let mut total_rings = 1usize;
         let mut tip_len = 0.;
-        let reverse = link & shoot::REVERSE != 0;
+        let face = link & shoot::FACE == shoot::FACE;
+        let reverse = !face && link & shoot::REVERSE != 0;
         let link = link & !shoot::REVERSE;
         let bud = link & shoot::TIP != 0;
         for pair in kept.windows(2) {
@@ -303,6 +307,7 @@ impl Curve {
             let rho1 = b.radius * viewer.pixels_at(b.centre) * (0.5 / error);
             if gb + 1 == (run.first + run.count) as usize
                 && axis
+                && !face
                 && b.radius <= 0.025
                 && rho1 > 2.
                 && b.radius * viewer.pixels_at(b.centre) >= RIBBON
@@ -385,6 +390,7 @@ impl Curve {
             root: run.root,
             aerial: run.aerial,
             relief: self.carries_relief(run),
+            open_under: 0.0,
         }))
     }
 

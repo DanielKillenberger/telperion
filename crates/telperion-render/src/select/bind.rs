@@ -2,7 +2,11 @@
 //! compute pass reads and writes every selection buffer; the foliage pass sees
 //! only the placements, the lists and the start word of the level it is
 //! drawing, read-only, that word at the level's own offset.
-use crate::{buffer::Held, device::Gpu};
+use crate::{
+    buffer::Held,
+    device::Gpu,
+    later::{Later, Module},
+};
 
 /// Column-major, the transform the leaf view's single placement carries. It
 /// is packed through the core's own encoder, so the one leaf on stage is read
@@ -29,23 +33,28 @@ pub fn compute_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
         })
 }
 
+/// What the draws read a level through. A blade's fragments look its values
+/// up by its placement, so all but the lists are theirs to read too.
 pub fn draw_layout(gpu: &Gpu) -> wgpu::BindGroupLayout {
     let vertex = wgpu::ShaderStages::VERTEX;
+    let both = wgpu::ShaderStages::VERTEX_FRAGMENT;
     gpu.device
         .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("foliage selection"),
             entries: &[
-                storage(0, vertex, true, false),
+                storage(0, both, true, false),
                 storage(1, vertex, true, false),
                 // How deep each cell of the crown stands in its own mass.
-                storage(2, vertex, true, false),
+                storage(2, both, true, false),
                 // The level being drawn arrives as a dynamic offset to its
                 // start word in the lists, read as a uniform.
-                uniform(3, vertex, true),
+                uniform(3, both, true),
                 // Per-placement limb index for hierarchical wind (dummy [0] when calm).
-                storage(4, vertex, true, false),
+                storage(4, both, true, false),
                 // Per-placement quantized volumetric sky_visibility (4 u8 per u32).
-                storage(5, vertex, true, false),
+                storage(5, both, true, false),
+                // The element's surface coordinates, sheets and pivots, by vertex.
+                storage(6, wgpu::ShaderStages::FRAGMENT, true, false),
             ],
         })
 }
@@ -86,8 +95,7 @@ pub fn draw_group(
     layout: &wgpu::BindGroupLayout,
     [placements, lists, masses]: [&Held; 3],
     starts: &Held,
-    limbs: &wgpu::Buffer,
-    sky_vis: &wgpu::Buffer,
+    [limbs, sky_vis, sheets]: [&wgpu::Buffer; 3],
 ) -> wgpu::BindGroup {
     let whole = [placements, lists, masses].map(|held| held.buffer().as_entire_binding());
     group(
@@ -96,22 +104,21 @@ pub fn draw_group(
         "foliage selection",
         whole,
         starts.buffer(),
-        limbs,
-        sky_vis,
+        [limbs, sky_vis, sheets],
     )
 }
 
 /// A draw group: the three whole buffers, then a start word's window at
-/// offset zero (which the dynamic offset moves), per-placement limb IDs,
-/// and per-placement quantized volumetric `sky_visibility`.
+/// offset zero (which the dynamic offset moves), then per-placement limb IDs,
+/// per-placement quantized volumetric `sky_visibility` and the element's
+/// sheets.
 fn group(
     gpu: &Gpu,
     layout: &wgpu::BindGroupLayout,
     label: &'static str,
     whole: [wgpu::BindingResource<'_>; 3],
     starts: &wgpu::Buffer,
-    limbs: &wgpu::Buffer,
-    sky_vis: &wgpu::Buffer,
+    beside: [&wgpu::Buffer; 3],
 ) -> wgpu::BindGroup {
     let start = wgpu::BindingResource::Buffer(wgpu::BufferBinding {
         buffer: starts,
@@ -120,11 +127,8 @@ fn group(
     });
     let entries: Vec<wgpu::BindGroupEntry<'_>> = whole
         .into_iter()
-        .chain([
-            start,
-            limbs.as_entire_binding(),
-            sky_vis.as_entire_binding(),
-        ])
+        .chain([start])
+        .chain(beside.map(|b| b.as_entire_binding()))
         .enumerate()
         .map(|(binding, resource)| wgpu::BindGroupEntry {
             binding: binding as u32,
@@ -139,9 +143,12 @@ fn group(
 }
 
 /// The leaf view's own placements and list: one matrix at identity, a list
-/// naming it, and its start at zero. It never changes, so it is built once
-/// with the device.
-pub fn leaf_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout) -> wgpu::BindGroup {
+/// naming it, and its start at zero, beside the element's `sheets`.
+pub fn leaf_group(
+    gpu: &Gpu,
+    layout: &wgpu::BindGroupLayout,
+    sheets: &wgpu::Buffer,
+) -> wgpu::BindGroup {
     let held = |label: &'static str, bytes: &[u8]| {
         let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some(label),
@@ -168,8 +175,7 @@ pub fn leaf_group(gpu: &Gpu, layout: &wgpu::BindGroupLayout) -> wgpu::BindGroup 
         "leaf selection",
         whole,
         &start,
-        &limbs,
-        &sky_vis,
+        [&limbs, &sky_vis, sheets],
     )
 }
 
@@ -210,8 +216,8 @@ fn storage(
 
 /// Dispatch boundaries make classification, prefixing and scattering visible
 /// to one another without a device-wide spin barrier.
-pub fn pipelines(gpu: &Gpu, bind: &wgpu::BindGroupLayout) -> [wgpu::ComputePipeline; 3] {
-    let shader = crate::shaders::module(gpu, "select", crate::shaders::select());
+pub fn pipelines(gpu: &Gpu, bind: &wgpu::BindGroupLayout) -> [Later<wgpu::ComputePipeline>; 3] {
+    let shader = Module::new(gpu, "select", crate::shaders::select);
     let layout = gpu
         .device
         .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -220,14 +226,20 @@ pub fn pipelines(gpu: &Gpu, bind: &wgpu::BindGroupLayout) -> [wgpu::ComputePipel
             immediate_size: 0,
         });
     ["select", "prefix", "scatter"].map(|entry| {
-        gpu.device
-            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some(entry),
-                layout: Some(&layout),
-                module: &shader,
-                entry_point: Some(entry),
-                compilation_options: Default::default(),
-                cache: None,
-            })
+        let (layout, shader) = (layout.clone(), shader.clone());
+        Later::compute(
+            gpu,
+            entry,
+            Box::new(move |told| {
+                told(&wgpu::ComputePipelineDescriptor {
+                    label: Some(entry),
+                    layout: Some(&layout),
+                    module: &shader,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    cache: None,
+                })
+            }),
+        )
     })
 }

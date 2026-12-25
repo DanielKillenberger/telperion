@@ -133,8 +133,12 @@ fn paired_buds_grow_in_place_and_clear_the_ground() {
     assert_eq!(rested.len(), 2);
     for ((m, _), state) in rested.iter().zip(data) {
         assert!(state[3] > 0 && state[3] < 255);
-        for v in &e.positions {
-            assert!(super::super::transform_point(m, *v).y >= 0.);
+        for l in &e.levels {
+            // A coarser level stands off the finest by less than it says.
+            for i in &e.level_indices[l.indices.start as usize..l.indices.end as usize] {
+                let v = e.positions[*i as usize];
+                assert!(super::super::transform_point(m, v).y >= -l.deviation);
+            }
         }
     }
 }

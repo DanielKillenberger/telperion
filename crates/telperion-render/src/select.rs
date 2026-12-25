@@ -21,6 +21,7 @@ use telperion_core::mesh;
 use crate::{
     buffer::{self, Held, Region},
     device::Gpu,
+    later::Later,
     Camera,
 };
 
@@ -95,10 +96,9 @@ pub fn sizes(instances: usize, levels: usize, alignment: u64) -> Sizes {
 /// multiple crowns so adding trees compiles zero new pipelines.
 #[derive(Clone)]
 pub(crate) struct SelectPipelines {
-    pub(crate) pipelines: [wgpu::ComputePipeline; 3],
+    pub(crate) pipelines: [Later<wgpu::ComputePipeline>; 3],
     pub(crate) compute_layout: wgpu::BindGroupLayout,
     pub(crate) draw_layout: wgpu::BindGroupLayout,
-    pub(crate) leaf: wgpu::BindGroup,
 }
 
 impl SelectPipelines {
@@ -106,12 +106,10 @@ impl SelectPipelines {
         let compute_layout = bind::compute_layout(gpu);
         let draw_layout = bind::draw_layout(gpu);
         let pipelines = bind::pipelines(gpu, &compute_layout);
-        let leaf = bind::leaf_group(gpu, &draw_layout);
         Self {
             pipelines,
             compute_layout,
             draw_layout,
-            leaf,
         }
     }
 }
@@ -119,13 +117,15 @@ impl SelectPipelines {
 /// The compute pipeline, the buffers it fills, and the bind groups the foliage
 /// pass reads them back through.
 pub struct Select {
-    pipelines: [wgpu::ComputePipeline; 3],
+    pipelines: [Later<wgpu::ComputePipeline>; 3],
     compute_layout: wgpu::BindGroupLayout,
     draw_layout: wgpu::BindGroupLayout,
     uniforms: crate::buffer::Owned,
     /// The leaf view: one placement at identity and a list of one, bound
-    /// through the same layout as the crown and never rewritten.
-    leaf: wgpu::BindGroup,
+    /// through the same layout as the crown.
+    leaf: Option<wgpu::BindGroup>,
+    /// The element's vertices' sheets, which the crown's fragments read.
+    sheets: Option<wgpu::Buffer>,
     /// Dummy `[0u32]` limb map bound while calm (zero allocation until wind turns on).
     dummy_limbs: crate::buffer::Owned,
     /// Dummy `[0xFFFF_FFFFu32]` sky-visibility buffer bound when no volumetric sky_visibility is present.
@@ -218,7 +218,8 @@ impl Select {
                     mapped_at_creation: false,
                 },
             ),
-            leaf: shared.leaf.clone(),
+            leaf: None,
+            sheets: None,
             dummy_limbs,
             dummy_sky_vis,
             limbs: None,
@@ -298,6 +299,7 @@ impl Select {
         self.has_limbs = false;
         self.has_sky_vis = false;
         (self.compute, self.draw) = (None, None);
+        (self.leaf, self.sheets) = (None, None);
         (self.reset, self.levels, self.instances) = (Vec::new(), Vec::new(), 0);
         self.prefix.release();
     }
@@ -504,6 +506,14 @@ impl Select {
         self.rebind(gpu);
     }
 
+    /// The buffer the element's surface coordinates, sheets and pivots were
+    /// just written to.
+    pub(crate) fn set_sheets(&mut self, gpu: &Gpu, sheets: &wgpu::Buffer) {
+        self.leaf = Some(bind::leaf_group(gpu, &self.draw_layout, sheets));
+        self.sheets = Some(sheets.clone());
+        self.rebind(gpu);
+    }
+
     /// The bind groups the buffers were just allocated for. Every submit
     /// builds them again: a buffer that outgrew its headroom is a new buffer,
     /// and a group holding the old one would bind what is no longer there.
@@ -554,8 +564,11 @@ impl Select {
             &self.draw_layout,
             [placements, lists, masses],
             starts,
-            limbs_buf,
-            sky_vis_buf,
+            [
+                limbs_buf,
+                sky_vis_buf,
+                self.sheets.as_ref().unwrap_or(&self.dummy_limbs),
+            ],
         ));
     }
 
@@ -625,6 +638,12 @@ impl Select {
     }
 
     /// Records the three selection compute dispatches into an already-open pass.
+    /// The programs a crown's levels are chosen by.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn programs(&self) -> impl Iterator<Item = &dyn crate::later::Needed> {
+        self.pipelines.iter().map(|p| p as _)
+    }
+
     pub(crate) fn dispatch_into_pass(
         &self,
         gpu: &Gpu,
@@ -712,7 +731,7 @@ impl Select {
                 } else {
                     0.0
                 },
-                0.0,
+                self.prefix.overlap,
                 0.0,
             ],
         }
@@ -730,7 +749,7 @@ impl Select {
 
     /// Binds the leaf view's single placement at identity.
     pub fn bind_leaf(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_bind_group(1, &self.leaf, &[0]);
+        pass.set_bind_group(1, self.leaf.as_ref(), &[0]);
     }
 
     /// The indirect block one level's draw reads its instance count from.

@@ -14,8 +14,8 @@ use crate::{
 
 /// The two one-sample pipelines the mirror draws the packed trees through.
 pub(crate) struct MirrorPipelines {
-    wood: wgpu::RenderPipeline,
-    peeling: crate::wood::OnDemand<wgpu::RenderPipeline>,
+    wood: crate::later::Later<wgpu::RenderPipeline>,
+    peeling: crate::later::OnDemand<crate::later::Later<wgpu::RenderPipeline>>,
     foliage: super::Blades<1>,
 }
 
@@ -39,7 +39,7 @@ impl ForestBatch {
         };
         let pipeline = move |gpu: &Gpu,
                              groups: &[Option<&wgpu::BindGroupLayout>],
-                             module: &wgpu::ShaderModule| {
+                             module: &crate::later::Module| {
             lit_pipeline(
                 gpu,
                 groups,
@@ -60,7 +60,7 @@ impl ForestBatch {
         let peeling = {
             let gpu = gpu.clone();
             let module = self.peeling_module.clone();
-            crate::wood::OnDemand::new(Box::new(move || {
+            crate::later::OnDemand::new(Box::new(move || {
                 pipeline(&gpu, &layouts.each_ref().map(Some), &module)
             }))
         };
@@ -75,7 +75,7 @@ impl ForestBatch {
             surface,
             &self.foliage_module,
             Some(self.felt_module.clone()),
-            [Stage::LIT],
+            [(Stage::LIT, Depth::Surface)],
         );
         MirrorPipelines {
             wood,

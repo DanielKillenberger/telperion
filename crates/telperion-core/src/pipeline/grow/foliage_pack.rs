@@ -10,7 +10,7 @@ use super::rng::{add, any_perp, cross, key_mix, scale, unit_f64, unit_or};
 use super::spray::element_optical_area;
 use super::traits::Traits;
 #[cfg(feature = "geometry")]
-use crate::math::{Transcendental, Vec3};
+use crate::math::{ranked, Transcendental, Vec3};
 #[cfg(feature = "geometry")]
 use crate::pipeline::foliage::{Element, Instances, Reference};
 #[cfg(feature = "geometry")]
@@ -106,8 +106,7 @@ fn allocate_counts(
         return (counts, eff);
     }
     if n > budget {
-        let mut order: Vec<usize> = (0..n).collect();
-        order.sort_by(|&a, &b| eff[b].total_cmp(&eff[a]).then_with(|| a.cmp(&b)));
+        let order = ranked((0..n).map(|i| (-eff[i], i)));
         for &idx in &order[..budget] {
             counts[idx] = 1;
         }
@@ -131,12 +130,11 @@ fn allocate_counts(
         let fl = extra.floor() as usize;
         counts[idx] = 1 + fl;
         assigned += fl;
-        fracs.push((extra - (fl as f64), idx));
+        fracs.push(((fl as f64) - extra, idx));
     }
     let leftover = rem_budget.saturating_sub(assigned);
     if leftover > 0 {
-        fracs.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-        for &(_, idx) in fracs.iter().take(leftover) {
+        for idx in ranked(fracs).into_iter().take(leftover) {
             counts[idx] += 1;
         }
     }
@@ -201,11 +199,7 @@ fn allocate_conifer_spans(
     }
     // Bearers with lowest cap/weight ratio saturate first; fixing them in order
     // leaves every remaining bearer strictly below its cap in one pass.
-    order.sort_by(|&a, &b| {
-        let ra = (caps[a] as f64) / weights[a];
-        let rb = (caps[b] as f64) / weights[b];
-        ra.total_cmp(&rb).then_with(|| a.cmp(&b))
-    });
+    let order = ranked(order.into_iter().map(|b| (caps[b] as f64 / weights[b], b)));
     let mut counts = vec![0usize; n];
     let mut b_rem = budget;
     let mut fracs: Vec<(f64, usize)> = Vec::with_capacity(order.len());
@@ -235,13 +229,12 @@ fn allocate_conifer_spans(
         counts[bi] = add_n;
         used += add_n;
         if add_n < caps[bi] {
-            fracs.push((want - (fl as f64), bi));
+            fracs.push(((fl as f64) - want, bi));
         }
     }
     let left = b_rem.saturating_sub(used);
     if left > 0 {
-        fracs.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-        for &(_, bi) in fracs.iter().take(left) {
+        for bi in ranked(fracs).into_iter().take(left) {
             counts[bi] += 1;
         }
     }
@@ -516,7 +509,7 @@ pub fn place_carried_sprays(
     };
     let tile = round + tile_share * (1. - round);
     let mut elem_y_max = 0.0_f64;
-    for p in &element.positions {
+    for p in element.finest() {
         if p.y > elem_y_max {
             elem_y_max = p.y;
         }

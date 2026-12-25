@@ -2,7 +2,10 @@
 use std::{fs, path::Path};
 
 use serde_json::{json, Value};
-use telperion_core::{params, Family};
+use telperion_core::{
+    catalogue::{self, Entry},
+    params, Family,
+};
 
 use crate::args::Args;
 use crate::brief::Brief;
@@ -18,6 +21,30 @@ pub fn wire(s: &Session, family: &Family) -> Value {
         specimen.canopy.max_instances = u32::MAX as usize;
     }
     params::metadata(&specimen)
+}
+
+/// The family in the wire file at `path`, as `wire` writes it. A row the
+/// file does not state is refused by name: the parser would take the
+/// baseline's value for it, and the session would start from another tree.
+pub fn unwire(path: &Path) -> Result<Family, Refusal> {
+    let at = path.display().to_string();
+    let bad = |why: String| Refusal::new("bad-family", format!("{at}: {why}")).at(at.as_str());
+    let text = fs::read_to_string(path).map_err(|e| bad(e.to_string()))?;
+    let value: Value = serde_json::from_str(&text).map_err(|e| bad(format!("is not JSON: {e}")))?;
+    let mut family = params::parse(&value).map_err(|e| bad(e.to_string()))?;
+    let unstated: Vec<&str> = (catalogue::entries().map(Entry::path))
+        .filter(|row| value.pointer(row).is_none())
+        .collect();
+    if let Some(first) = unstated.first() {
+        let why = format!("states no {first}, one of {} rows missing", unstated.len());
+        return Err(bad(why).admits(json!({"rows": unstated})));
+    }
+    if family.canopy.max_instances == u32::MAX as usize {
+        family.canopy.max_instances = usize::MAX;
+    }
+    // A specimen's seed is not its species': the brief states the seeds.
+    family.skeleton.seed = Family::default().skeleton.seed;
+    Ok(family)
 }
 
 pub fn amend(root: &Path, args: &Args) -> Done {
@@ -43,16 +70,29 @@ pub fn amend(root: &Path, args: &Args) -> Done {
             .as_object()
             .ok_or_else(|| refuse("bad-brief", "expected an object"))?;
         for key in fields.keys() {
-            if !matches!(key.as_str(), "targets" | "references" | "sourced") {
+            if !matches!(
+                key.as_str(),
+                "targets" | "references" | "sourced" | "seen" | "faults"
+            ) {
                 return Err(Refusal::new(
                     "bad-brief",
-                    "only targets, references and sourced may change",
+                    "only targets, references, sourced, seen and faults may change",
                 )
                 .at(key)
                 .into());
             }
         }
-        let delta = Brief::read(name, &changes)?;
+        // Read beside the targets the brief has, so `seen` may name one.
+        let mut whole = changes.clone();
+        if whole.get("targets").is_none() {
+            whole["targets"] = json!({});
+        }
+        if let Some(targets) = whole["targets"].as_object_mut() {
+            for (key, range) in kept["targets"].as_object().into_iter().flatten() {
+                targets.entry(key).or_insert_with(|| range.clone());
+            }
+        }
+        let delta = Brief::read(name, &whole)?;
         let known = measure::names(&s.metrics(head)?);
         for (key, range) in delta.targets {
             if !known.contains(&key) {
@@ -65,6 +105,12 @@ pub fn amend(root: &Path, args: &Args) -> Done {
         for (key, source) in delta.sourced {
             kept["sourced"][key] = json!(source);
         }
+        for (key, from) in delta.seen {
+            kept["seen"][key] = json!(from);
+        }
+        if !changes["faults"].is_null() {
+            kept["faults"] = json!(delta.faults);
+        }
         let refs = kept["references"].as_array_mut().expect("kept references");
         for reference in delta.references {
             let image = sheet::read(&path.with_file_name(reference))
@@ -76,6 +122,7 @@ pub fn amend(root: &Path, args: &Args) -> Done {
         event["references"] = json!(images.iter().map(|(to, _)| to).collect::<Vec<_>>());
         event["targets"] = changes["targets"].clone();
         event["sourced"] = changes["sourced"].clone();
+        event["faults"] = changes["faults"].clone();
     } else if note.is_none() && reply.is_none() {
         return Err(Stop::Usage("brief needs --brief, --note or --reply".into()));
     }

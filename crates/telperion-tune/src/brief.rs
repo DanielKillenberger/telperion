@@ -10,7 +10,7 @@ use telperion_core::{blend, catalogue, params, presets::Preset, Family};
 use crate::reply::Refusal;
 
 /// The brief's fields, as a refusal offers them.
-pub const FIELDS: [&str; 9] = [
+pub const FIELDS: [&str; 11] = [
     "id",
     "names",
     "base",
@@ -20,6 +20,8 @@ pub const FIELDS: [&str; 9] = [
     "targets",
     "references",
     "sourced",
+    "seen",
+    "faults",
 ];
 
 #[derive(Debug, Clone)]
@@ -28,8 +30,9 @@ pub struct Brief {
     pub id: String,
     /// The common and scientific names a new id registers under.
     pub names: Option<[String; 2]>,
-    /// The presets the session starts between, each with its weight.
-    pub base: Vec<(String, f64)>,
+    /// The presets the session starts between, each with its weight, where
+    /// the brief states them.
+    pub base: Option<Vec<(String, f64)>>,
     pub seeds: Vec<u32>,
     /// The age every iteration is measured at; the base's own where unstated.
     pub age: Option<f64>,
@@ -41,6 +44,10 @@ pub struct Brief {
     pub references: Vec<PathBuf>,
     /// The physiology rows that carry a source, each with its citation.
     pub sourced: BTreeMap<String, String>,
+    /// The photograph or source each target was read from.
+    pub seen: BTreeMap<String, String>,
+    /// What is still wrong, in words: the questions a sheet is asked.
+    pub faults: Vec<String>,
 }
 
 /// The preset a session starts from where its brief names none, and a row
@@ -141,10 +148,10 @@ impl Brief {
                     })?,
             ),
         };
-        let mut base = Vec::new();
-        match &value["base"] {
-            Value::Null => base.push((baseline().to_string(), 1.0)),
+        let base = match &value["base"] {
+            Value::Null => None,
             v => {
+                let mut base = Vec::new();
                 let stated = v.as_object().filter(|o| !o.is_empty());
                 for (preset, weight) in
                     stated.ok_or_else(|| bad("base", "maps a preset to its weight"))?
@@ -154,8 +161,9 @@ impl Brief {
                         .ok_or_else(|| bad("base", "weights are numbers"))?;
                     base.push((preset.clone(), weight));
                 }
+                Some(base)
             }
-        }
+        };
         let whole = |v: &Value| v.as_u64().and_then(|n| u32::try_from(n).ok());
         let seeds = match &value["seeds"] {
             Value::Null => vec![1, 2, 3],
@@ -194,6 +202,22 @@ impl Brief {
             let source = source.ok_or_else(|| bad("sourced", "gives each row its citation"))?;
             sourced.insert(row.clone(), source.to_string());
         }
+        let mut seen = BTreeMap::new();
+        for (metric, from) in table(value, "seen", "maps a target to where it was read")? {
+            let from = from.as_str().filter(|s| !s.trim().is_empty());
+            let from = from.ok_or_else(|| bad("seen", "says in words where each was read"))?;
+            if !targets.contains_key(metric) {
+                let why = format!("has {metric}, which has no target");
+                return Err(bad("seen", &why).admits(json!(targets.keys().collect::<Vec<_>>())));
+            }
+            seen.insert(metric.clone(), from.to_string());
+        }
+        let faults = match &value["faults"] {
+            Value::Null => Vec::new(),
+            v => (v.as_array())
+                .and_then(|a| a.iter().map(|f| f.as_str().map(str::to_string)).collect())
+                .ok_or_else(|| bad("faults", "is a list of sentences"))?,
+        };
         let brief = Self {
             id,
             names,
@@ -204,47 +228,77 @@ impl Brief {
             targets,
             references,
             sourced,
+            seen,
+            faults,
         };
         brief.start()?;
         Ok(brief)
+    }
+
+    /// The presets the brief states as its base, or the baseline.
+    pub fn base(&self) -> Vec<(String, f64)> {
+        let unstated = || vec![(baseline().to_string(), 1.0)];
+        self.base.clone().unwrap_or_else(unstated)
     }
 
     /// The family the session starts from: the base presets' weighted
     /// centroid at the brief's age. An unknown preset is refused by name.
     pub fn start(&self) -> Result<Family, Refusal> {
         let mut families = Vec::new();
-        for (id, weight) in &self.base {
-            let preset = Preset::from_id(id).ok_or_else(|| {
+        for (id, weight) in self.base() {
+            let preset = Preset::from_id(&id).ok_or_else(|| {
                 Refusal::new("unknown-preset", format!("{id} is not a preset")).at(id.as_str())
             })?;
-            families.push((preset.parameters(), *weight));
+            families.push((preset.parameters(), weight));
         }
         let points: Vec<(&Family, f64)> = families.iter().map(|(f, w)| (f, *w)).collect();
-        let mut family =
-            blend::centroid(&points).map_err(|e| bad("base", &format!("is refused: {e}")))?;
-        if let Some(age) = self.age {
-            family.age = age;
+        blend::centroid(&points)
+            .map(|family| self.aged(family))
+            .map_err(|e| bad("base", &format!("is refused: {e}")))
+    }
+
+    /// `family` at the brief's age, its own where the brief states none.
+    fn aged(&self, family: Family) -> Family {
+        Family {
+            age: self.age.unwrap_or(family.age),
+            ..family
         }
-        Ok(family)
+    }
+
+    /// The family the session starts from where a family file is named: the
+    /// file's, in place of a base, so a brief that states one is refused.
+    pub fn start_at(&self, family: Family) -> Result<Family, Refusal> {
+        match &self.base {
+            Some(_) => Err(bad(
+                "base",
+                "and --family are two starts; a session has one",
+            )),
+            None => Ok(self.aged(family)),
+        }
     }
 
     /// The brief as the session keeps it, its references named as `kept`:
     /// a brief again, with no field it did not state an answer for.
     pub fn kept(&self, kept: &[String]) -> Value {
-        let base: serde_json::Map<String, Value> = self
-            .base
-            .iter()
-            .map(|(id, w)| (id.clone(), json!(w)))
-            .collect();
         let mut brief = json!({
-            "id": self.id, "base": base, "seeds": self.seeds, "targets": self.targets,
+            "id": self.id, "seeds": self.seeds, "targets": self.targets,
             "references": kept, "sourced": self.sourced,
         });
+        if let Some(base) = &self.base {
+            let weights = base.iter().map(|(id, w)| (id.clone(), json!(w)));
+            brief["base"] = Value::Object(weights.collect());
+        }
         if let Some([common, scientific]) = &self.names {
             brief["names"] = json!({"common": common, "scientific": scientific});
         }
         if let Some(age) = self.age {
             brief["age"] = json!(age);
+        }
+        if !self.seen.is_empty() {
+            brief["seen"] = json!(self.seen);
+        }
+        if !self.faults.is_empty() {
+            brief["faults"] = json!(self.faults);
         }
         if !self.ages.is_empty() {
             brief["ages"] = json!(self.ages);

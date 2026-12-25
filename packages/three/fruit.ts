@@ -1,6 +1,6 @@
 /** Active development uses per-placement attributes, without the single
  * texture-height limit of Three's instanced morph targets. */
-import { BufferAttribute, InstancedBufferAttribute, Vector3, type Material, type InstancedMesh } from "three";
+import { BufferAttribute, InstancedInterleavedBuffer, InterleavedBufferAttribute, Vector3, type Material, type InstancedMesh } from "three";
 import type { Family, TreeOutput } from "telperion";
 
 export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["organ"]>,
@@ -11,20 +11,19 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
     throw Error("Organ development and coordinates must match the flower placements and vertices");
   const ripe = [m.fruitRed, m.fruitGreen, m.fruitBlue] as const;
   if (![...ripe, m.fruitRoughness].every(Number.isFinite)) throw Error("The fruit material must be finite");
-  const skin = new Float32Array(count), origins = new Float32Array(mesh.count * 3);
+  const skin = new Float32Array(count);
   for (let i = 0; i < count; i++) skin[i] = Number(coords[2 * i] === 2);
-  const stage = new Float32Array(mesh.count * 3);
+  // One buffer for the stage and the seat: WebGPU gives a mesh eight.
+  const stage = new Float32Array(mesh.count * 7);
   for (let i = 0; i < mesh.count; i++) {
     const word = development[i];
-    for (let k = 0; k < 3; k++) {
-      origins[i * 3 + k] = mesh.instanceMatrix.array[16 * i + 12 + k];
-      stage[i * 3 + k] = ((word >>> (8 * k)) & 255) / 255;
-    }
+    for (let k = 0; k < 4; k++) stage[i * 7 + k] = ((word >>> (8 * k)) & 255) / 255;
+    for (let k = 0; k < 3; k++) stage[i * 7 + 4 + k] = mesh.instanceMatrix.array[16 * i + 12 + k];
   }
-  const g = mesh.geometry;
+  const g = mesh.geometry, stages = new InstancedInterleavedBuffer(stage, 7);
   g.setAttribute("aFruitSkin", new BufferAttribute(skin, 1));
-  g.setAttribute("aStage", new InstancedBufferAttribute(stage, 3));
-  g.setAttribute("aOrigin", new InstancedBufferAttribute(origins, 3));
+  g.setAttribute("aStage", new InterleavedBufferAttribute(stages, 4, 0));
+  g.setAttribute("aOrigin", new InterleavedBufferAttribute(stages, 3, 4));
   g.setAttribute("aPetal", mesh.instanceColor!);
   mesh.instanceColor = null;
   const surface = mesh.material as Material;
@@ -33,7 +32,7 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   if (tsl) {
     const { attribute, mix, positionLocal, vec3 } = tsl;
     const mask = attribute("aFruitSkin", "float");
-    const origin = attribute("aOrigin", "vec3"), state = attribute("aStage", "vec3");
+    const origin = attribute("aOrigin", "vec3"), state = attribute("aStage", "vec4");
     const grown = positionLocal.sub(origin).mul(mix(state.x, state.y, mask)).add(origin);
     const pigment = mix(vec3(0.10, 0.24, 0.028), vec3(...ripe), state.z);
     Object.assign(surface, {
@@ -44,7 +43,7 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
   } else {
     mesh.onBeforeRender = renderer => {
       if ("isWebGPURenderer" in renderer)
-        throw Error("WebGPURenderer fruit requires passing three/tsl as the third argument to buildThreeTree");
+        throw Error("This tree's flowers become fruit, which WebGPURenderer draws only with three/tsl: import * as tsl from \"three/tsl\" and build the tree with buildThreeTree(output, family, { tsl })");
     };
   }
   // WebGLRenderer scales before the existing limb bend, in all passes.
@@ -54,7 +53,7 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
     material.customProgramCacheKey = () => key;
     material.onBeforeCompile = (shader, renderer) => {
       prior(shader, renderer);
-      shader.vertexShader = "attribute float aFruitSkin; attribute vec3 aStage;\n" +
+      shader.vertexShader = "attribute float aFruitSkin; attribute vec4 aStage;\n" +
         shader.vertexShader.replace("#include <begin_vertex>",
           "#include <begin_vertex>\ntransformed *= mix(aStage.x, aStage.y, aFruitSkin);");
       if (material !== surface) return;
@@ -67,7 +66,7 @@ export function develop(mesh: InstancedMesh, organ: NonNullable<TreeOutput["orga
           "fruitColour = mix(aPetal, mix(vec3(0.10,0.24,0.028), fruitRgb, aStage.z), aFruitSkin);",
         ].join("\n"));
       shader.fragmentShader = varying + "uniform float fruitRoughness;\n" + shader.fragmentShader
-        .replace("#include <color_fragment>", "diffuseColor.rgb *= fruitColour;")
+        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb *= fruitColour;")
         .replace("#include <roughnessmap_fragment>",
           "#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, fruitRoughness, skinShare);");
     };

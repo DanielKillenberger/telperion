@@ -10,6 +10,7 @@ import type { Submitted, View } from "@telperion/render";
 import { WebRenderer, type WebGrowth } from "@telperion/render/bindings";
 import { loadModule } from "@telperion/render/module";
 import { eyeOf, orbitOf, push, scale, turn, type Orbit, type Point } from "@telperion/render/orbit";
+import { deviceLost } from "@telperion/render/webgpu";
 import type { Family } from "telperion";
 import { wire } from "telperion/internal/wire";
 import type { Carving } from "./gift-api";
@@ -43,6 +44,10 @@ export class Stage {
   private run = 0;
   private growth: WebGrowth | null = null;
   private looping = true;
+  /** Why the last frame failed, or null when it did not. */
+  private fault: unknown = null;
+  /** Told once, when nothing draws any more. */
+  onLost?: (error: string) => void;
   private pending?: { draw(): void; fail(): void };
   private readonly input = new AbortController();
   private readonly resize = new ResizeObserver(() => {
@@ -56,8 +61,13 @@ export class Stage {
       try {
         if (this.pending) this.renderer.requestRedraw();
         this.renderer.frame();
+        this.fault = null;
         if (this.pending && this.renderer.drewFrame()) this.pending.draw();
-      } catch { this.pending?.fail(); }
+      } catch (error) {
+        this.fault = error;
+        this.pending?.fail();
+        if (deviceLost(String(error))) return this.onLost?.(String(error));
+      }
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -105,10 +115,20 @@ export class Stage {
         this.stats = JSON.parse(this.renderer.drawUnfolding(growth, at));
         if (!this.moved && (year < 8 || year % 3 === 0 || year === age)) this.frameTree();
         onYear?.(year);
-        await nextFrame();
+        await this.shown(run);
       }
     }
     return run === this.run;
+  }
+
+  /** Waits for a year's picture, so that none grows past unseen while the
+   *  browser compiles what it is drawn through. Throws when it never comes. */
+  private async shown(run: number): Promise<void> {
+    do {
+      await nextFrame();
+      if (run !== this.run) return;
+      if (this.fault !== null && (this.renderer.preparing() || deviceLost(String(this.fault)))) throw this.fault;
+    } while (this.renderer.preparing());
   }
 
   /** Shows `family` at its age at once: a returning visitor's tree. */

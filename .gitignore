@@ -3,6 +3,9 @@ dist
 /dist-site/
 *.tsbuildinfo
 
+# A build output on its way into place (scripts/place.mjs).
+*.tmp
+
 # reference art, kept local: third-party concept art used only to
 # art-direct against. Never committed, never published.
 .refs/

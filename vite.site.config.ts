@@ -1,5 +1,6 @@
+import { place } from "./scripts/place.mjs";
 import { studioBridge } from "./apps/studio/bridge";
-import { copyFileSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
@@ -7,7 +8,7 @@ import { presetById } from "./src/browser/presets";
 import { alias } from "./vite.workspace";
 
 const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/grove/grove.html", "apps/gift/gift.html"];
-const probe = "apps/field-probe/field-probe.html";
+const probe = "apps/field-probe/field-probe.html", threeForest = "apps/three-forest/three-forest.html";
 
 const SPA_ROUTE = /^\/(tree(\/|$)|blend(\/|$)|two-trees(\/|$))/;
 const ASSET_EXT = /\.[a-z0-9]{1,8}$/i;
@@ -32,6 +33,7 @@ function rewriteSitePath(pathname: string, probeOnly: boolean, built: boolean): 
   if (!built && clean === "/field-probe.html") {
     return "/" + probe;
   }
+  if (!built && !probeOnly && clean === "/three-forest.html") return "/" + threeForest;
   if (!probeOnly && SPA_ROUTE.test(clean) && !ASSET_EXT.test(clean)) {
     return built ? "/index.html" : "/apps/studio/index.html";
   }
@@ -44,8 +46,13 @@ function rootPages(probeOnly: boolean): Plugin {
     name: "telperion:root-pages",
     enforce: "post",
     configureServer(server) {
-      server.middlewares.use((req, _, next) => {
+      server.middlewares.use((req, res, next) => {
         const url = new URL(req.url!, "http://localhost");
+        // The hosted site's list of planted gifts: none stand in a local valley.
+        if (url.pathname === "/api/landscape/gifts") {
+          res.setHeader("Content-Type", "application/json");
+          return res.end('{"gifts":[]}');
+        }
         const rewritten = rewriteSitePath(url.pathname, probeOnly, false);
         if (rewritten) req.url = rewritten + url.search;
         // Git cannot move local, ignored looks when an existing checkout upgrades.
@@ -81,8 +88,8 @@ export default defineConfig(({ command, mode }) => {
   // binding here. Vite fingerprints both Wasm URLs, including in workers.
   if (command === "build") {
     const target = resolve(process.env.CARGO_TARGET_DIR ?? "target");
-    copyFileSync(resolve(target, "wasm32-unknown-unknown/release/telperion_wasm.wasm"),
-      "src/browser/telperion.wasm");
+    place("src/browser/telperion.wasm",
+      readFileSync(resolve(target, "wasm32-unknown-unknown/release/telperion_wasm.wasm")));
   }
   return {
     plugins: [studioBridge(process.env.TUNE_SESSION), !probeOnly && react(), rootPages(probeOnly)],
@@ -92,7 +99,7 @@ export default defineConfig(({ command, mode }) => {
     },
     resolve: { alias },
     publicDir: "apps/site-assets",
-    optimizeDeps: { entries: probeOnly ? [probe] : pages },
+    optimizeDeps: { entries: probeOnly ? [probe] : [...pages, threeForest] },
     // The probe takes four sample families as input without bundling the catalogue.
     define: {
       __FIT_CORE__: JSON.stringify(readFileSync("crates/telperion-core/Cargo.toml","utf8").match(/^version = "([^"]+)"/m)![1]),

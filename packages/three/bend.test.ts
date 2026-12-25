@@ -3,7 +3,7 @@ import {
   BufferAttribute, DataTexture, FloatType, InstancedBufferAttribute, InstancedMesh, Material, MeshDepthMaterial, MeshDistanceMaterial,
   MeshStandardMaterial, NearestFilter, RGBADepthPacking, RGBAFormat, ShaderLib, type IUniform, type Mesh,
 } from "three";
-import { OREGON_WHITE_OAK, POSE_FLOATS, TELPERION, TreeEngine, deformPoint, type Family, type TreeOutput } from "telperion";
+import { OREGON_WHITE_OAK, POSE_FLOATS, PRESETS, TELPERION, TreeEngine, deformPoint, type Family, type TreeOutput } from "telperion";
 import { bendVertexShader } from "./bend";
 import { buildThreeTree, type TelperionThreeTree } from "./three";
 
@@ -206,11 +206,38 @@ describe("flowers on a moving tree", () => {
     expect(material(flowers).onBeforeCompile).not.toBe(Material.prototype.onBeforeCompile);
     tree.dispose();
   });
+
+  it("move about the seat of their inflorescence, so that forking stalks stay joined", () => {
+    const cherry: Family = { ...PRESETS.find(p => p.id === "yoshino-cherry")!, age: 9 };
+    const family = structuredClone(cherry);
+    Object.assign(family.bloom, { florets: 70, stalkBranching: 0.8 });
+    const output = engine.build(family, ALL), { leaves, limbIds } = output.organ!;
+    const tree = buildThreeTree(output, family);
+    const flowers = meshes(tree).find(m => m.name === "flowers") as InstancedMesh;
+    const seats = flowers.geometry.getAttribute("aSeat"), placed = flowers.instanceMatrix.array;
+    let from = 0, clusters = 0;
+    for (let i = 0; i < flowers.count; i++) if (leaves[3 * i + 2] >>> 31) {
+      for (let k = from; k <= i; k++) {
+        expect([seats.getX(k), seats.getY(k), seats.getZ(k)]).toEqual([...placed.slice(16 * i + 12, 16 * i + 15)]);
+        expect(limbIds![k]).toBe(limbIds![i]);
+      }
+      from = i + 1;
+      clusters++;
+    }
+    expect([from, clusters > 20]).toEqual([flowers.count, true]);
+    tree.dispose();
+
+    // Flowers without a rachis or a fork keep moving about their own feet.
+    const plain = buildThreeTree(engine.build(cherry, ALL), cherry);
+    expect(meshes(plain).find(m => m.name === "flowers")!.geometry.hasAttribute("aSeat")).toBe(false);
+    plain.dispose();
+  });
 });
 
 describe("a tree built without motion", () => {
   it("is the still tree it was: no limb attribute, no bent material, no pose texture, and it says how to move", () => {
-    const tree = buildThreeTree(engine.build(oak, { surface: true, foliage: true }), oak);
+    // Without the crown's light, which has a hook of its own, no material carries any.
+    const tree = buildThreeTree(engine.build(oak, { surface: true, foliage: true }), oak, { crownLight: false });
     for (const mesh of meshes(tree)) {
       expect(mesh.geometry.hasAttribute("aLimbId")).toBe(false);
       expect(material(mesh).onBeforeCompile).toBe(Material.prototype.onBeforeCompile);

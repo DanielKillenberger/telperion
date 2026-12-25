@@ -194,6 +194,8 @@ impl AttachmentSurface<'static> {
             positions: rings,
             coords: Vec::new(),
             sky_visibility: Vec::new(),
+            ages: Vec::new(),
+            girths: Vec::new(),
             distances: Vec::new(),
         }];
         Self::bounded(Cow::Owned(rings), (ONE, count), Cow::Owned(edges), segments)

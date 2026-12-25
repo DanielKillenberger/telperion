@@ -33,6 +33,7 @@ mod tests {
     fn probe(gpu: &Gpu, pair: &Pair) -> Vec<[f32; 12]> {
         let source = telperion_materials::wgsl::MATERIAL_MATH.to_owned()
             + "\n"
+            + telperion_materials::wgsl::CROWN_LIGHT
             + include_str!("../shaders/canopy.wgsl")
             + r#"
 @group(0) @binding(0) var a: texture_2d_array<f32>;
@@ -133,7 +134,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let Some(gpu) = super::super::test_gpu() else {
             return;
         };
-        let cache = Cache::<20>::new(&gpu, shaders::leaf_bake(), wgpu::AddressMode::ClampToEdge);
+        let cache = Cache::<20>::new(&gpu, shaders::leaf_bake, wgpu::AddressMode::ClampToEdge);
         let pair = Pair::new(&gpu, 26);
         let base = [
             7., 0.55, 0.6, 0.25, 90., 0.32, 0.05, 5., 0.12, 0.034, 0.016, 0.12, 0., 0., 0., 0., 0.,
@@ -196,7 +197,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         let Some(gpu) = super::super::test_gpu() else {
             return;
         };
-        let cache = Cache::<20>::new(&gpu, shaders::leaf_bake(), wgpu::AddressMode::ClampToEdge);
+        let cache = Cache::<20>::new(&gpu, shaders::leaf_bake, wgpu::AddressMode::ClampToEdge);
         let pair = Pair::new(&gpu, 4);
         assert_eq!(pair.layer_bytes(), 11_184_808);
         for (layer, id) in [

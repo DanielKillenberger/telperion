@@ -16,6 +16,11 @@ export type GrowthWorkerRequest =
       readonly includeWindMaps: boolean;
     }
   | {
+      readonly type: "measure";
+      readonly requestId: number;
+      readonly familyWire: string;
+    }
+  | {
       readonly type: "beginGrowth";
       readonly requestId: number;
       readonly familyWire: string;
@@ -53,6 +58,11 @@ export type GrowthWorkerResponse =
       readonly committed?: number;
       readonly horizon?: number;
       readonly pickBuffer?: ArrayBuffer;
+    }
+  | {
+      readonly type: "measured";
+      readonly requestId: number;
+      readonly metricsJson: string;
     }
   | {
       readonly type: "begun";
@@ -117,6 +127,9 @@ export function validateGrowthRequest(raw: unknown): GrowthWorkerRequest | null 
         familyWire: raw.familyWire,
         includeWindMaps: raw.includeWindMaps,
       };
+    case "measure":
+      if (typeof raw.familyWire !== "string") return null;
+      return { type: "measure", requestId, familyWire: raw.familyWire };
     case "beginGrowth":
       if (typeof raw.familyWire !== "string") return null;
       return { type: "beginGrowth", requestId, familyWire: raw.familyWire };
@@ -171,6 +184,9 @@ export function validateGrowthResponse(raw: unknown): GrowthWorkerResponse | nul
         ...(raw.horizon !== undefined && { horizon: raw.horizon }),
         ...(raw.pickBuffer !== undefined && { pickBuffer: raw.pickBuffer }),
       };
+    case "measured":
+      if (typeof raw.metricsJson !== "string") return null;
+      return { type: "measured", requestId, metricsJson: raw.metricsJson };
     case "begun":
       if (!isNonNegativeInt(raw.horizon)) return null;
       return { type: "begun", requestId, horizon: raw.horizon };

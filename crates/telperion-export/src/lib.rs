@@ -1,5 +1,5 @@
 //! A grown tree as glTF 2.0 binary (`.glb`): the wood's CPU surface, the
-//! leaves and flowers instanced (`EXT_mesh_gpu_instancing`), a lobed or
+//! leaves, flowers and flower stalks instanced (`EXT_mesh_gpu_instancing`), a lobed or
 //! toothed leaf cut to its outline by an alpha texture, an optional
 //! skin whose joints are the motion hierarchy's scaffold limbs, and the
 //! fitted collision capsules as nodes with `extras`. Tree-local Y-up metres
@@ -15,6 +15,7 @@ mod capsules;
 mod doc;
 mod foliage;
 mod rig;
+mod stalk;
 mod wood;
 
 use doc::{align4, Doc};
@@ -23,7 +24,7 @@ use serde_json::json;
 pub use telperion_core::colliders::Fit;
 use telperion_core::{
     colliders::{self, Capsule},
-    foliage::withered,
+    foliage::BloomParams,
     material::MaterialParams,
     mesh::{self, TreeMesh},
     motion::MotionHierarchy,
@@ -146,10 +147,11 @@ impl From<Options> for ExportOptions {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ExportSummary {
     pub wood_triangles: u64,
-    /// Rendered instanced foliage triangles (leaves + exported florets, excluding rachises).
+    /// Rendered instanced foliage triangles (leaves, flowers and their stalks).
     pub foliage_triangles: u64,
     /// Stored element triangles before instancing.
     pub foliage_element_triangles: u64,
+    /// Leaves and flowers, and the pieces their stalks are written in.
     pub foliage_instances: u64,
     pub capsule_count: usize,
     pub max_fit_error: Option<f64>,
@@ -166,6 +168,7 @@ pub struct ExportSummary {
 pub struct Prepared {
     mesh: TreeMesh,
     material: MaterialParams,
+    bloom: BloomParams,
     rig: Option<MotionHierarchy>,
     capsules: Vec<Capsule>,
     max_fit_error: Option<f64>,
@@ -212,8 +215,10 @@ impl Prepared {
             true => foliage::mask(&mesh.foliage.element)?,
             false => None,
         };
+        let applied = family.applied();
         let summary = summarize(
             &mesh,
+            &applied.bloom,
             options.foliage,
             mask.as_deref(),
             rig.is_some(),
@@ -223,7 +228,8 @@ impl Prepared {
         )?;
         Ok(Self {
             mesh,
-            material: family.material,
+            material: applied.material,
+            bloom: applied.bloom,
             rig,
             capsules,
             max_fit_error,
@@ -252,6 +258,7 @@ impl Prepared {
             &Scene {
                 mesh: &self.mesh,
                 material: &self.material,
+                bloom: &self.bloom,
                 rig: self.rig.as_ref(),
                 colliders: &self.capsules,
                 scaffold: self.scaffold,
@@ -267,7 +274,11 @@ impl Prepared {
 /// its CPU wood, and what to hang on it.
 pub struct Scene<'a> {
     pub mesh: &'a TreeMesh,
+    /// The colours as the renderers draw them (`family.applied().material`).
     pub material: &'a MaterialParams,
+    /// The flowers' rows as the mesh was grown with them
+    /// (`family.applied().bloom`), which their stalks are laid from.
+    pub bloom: &'a BloomParams,
     /// The mesh's own motion hierarchy (`mesh::rigged`), to skin it by.
     pub rig: Option<&'a MotionHierarchy>,
     pub colliders: &'a [Capsule],
@@ -315,7 +326,11 @@ fn write_scene(
     if let Some(hint) = bin_hint {
         doc.reserve_bin(hint)?;
     }
-    doc.materials = materials(scene.material, include_foliage);
+    let stalks = match mesh.organ.as_ref().filter(|_| include_foliage) {
+        Some(organ) => stalk::stalks(&organ.instances, scene.bloom)?,
+        None => stalk::Stalks::default(),
+    };
+    doc.materials = materials(scene.material, include_foliage, !stalks.is_empty());
     let root = doc.node(json!({ "name": "tree" }));
     let joints = match scene.rig {
         Some(rig) => Some(rig::joints(&mut doc, root, mesh, rig, scene.scaffold)?),
@@ -334,7 +349,15 @@ fn write_scene(
         }
     }
     if include_foliage {
-        foliage::foliage(&mut doc, root, mesh, scene.rig, joints.as_ref(), mask)?;
+        foliage::foliage(
+            &mut doc,
+            root,
+            mesh,
+            scene.rig,
+            joints.as_ref(),
+            mask,
+            &stalks,
+        )?;
     }
     capsules::capsules(&mut doc, root, scene.colliders, joints.as_ref());
     doc.finish(&roots)
@@ -342,6 +365,7 @@ fn write_scene(
 
 fn summarize(
     mesh: &TreeMesh,
+    bloom: &BloomParams,
     include_foliage: bool,
     mask: Option<&[u8]>,
     skinned: bool,
@@ -425,13 +449,12 @@ fn summarize(
             bin_bytes = add(bin_bytes, align4(mul(inst, 40)?)?)?;
         }
         if let Some(organ) = &mesh.organ {
-            if !organ.element.indices.is_empty() {
-                let elem_tris = (organ.element.indices.len() / 3) as u64;
-                let florets = organ
-                    .instances
-                    .leaves
-                    .iter()
-                    .filter(|&&l| !withered(l))
+            let stalks = stalk::stalks(&organ.instances, bloom)?;
+            let flower = foliage::flower_triangles(&organ.element, &stalks).len() as u64;
+            if flower > 0 {
+                let elem_tris = flower / 3;
+                let florets = (0..organ.instances.len())
+                    .filter(|&i| foliage::flower(&organ.instances, i))
                     .count() as u64;
                 if florets > 0 {
                     foliage_element_triangles = add(foliage_element_triangles, elem_tris)?;
@@ -450,11 +473,27 @@ fn summarize(
                     bin_bytes,
                     align4(mul(organ.element.positions.len() as u64, 12)?)?,
                 )?;
-                bin_bytes = add(
-                    bin_bytes,
-                    align4(mul(organ.element.indices.len() as u64, 4)?)?,
-                )?;
+                bin_bytes = add(bin_bytes, align4(mul(flower, 4)?)?)?;
                 bin_bytes = add(bin_bytes, align4(mul(florets, 40)?)?)?;
+            }
+            for ((points, indices), pieces) in
+                [(stalk::stem(), &stalks.stems), (stalk::cup(), &stalks.cups)]
+            {
+                if pieces.is_empty() {
+                    continue;
+                }
+                let (tris, n) = ((indices.len() / 3) as u64, pieces.len() as u64);
+                foliage_element_triangles = add(foliage_element_triangles, tris)?;
+                foliage_instances = add(foliage_instances, n)?;
+                foliage_triangles = add(foliage_triangles, mul(tris, n)?)?;
+                let groups = if skinned {
+                    (joint_count as u64).max(1)
+                } else {
+                    1
+                };
+                foliage_groups_est = add(foliage_groups_est, groups)?;
+                let mesh = 12 * points.len() as u64 + 4 * indices.len() as u64;
+                bin_bytes = add(bin_bytes, add(mesh, mul(n, 40)?)?)?;
             }
         }
     }
@@ -486,10 +525,11 @@ fn summarize(
     })
 }
 
-/// Bark, leaf, dead leaf and bloom, from the family's colour rows. Every
+/// Bark, leaf, dead leaf and bloom, then a stalk and its cup where there are
+/// stalks, from the family's colour rows. Every
 /// one is drawn from both sides, as the renderer draws them: the wood
 /// keeps small folds at its forks whose faces turn inward.
-fn materials(m: &MaterialParams, include_foliage: bool) -> Vec<serde_json::Value> {
+fn materials(m: &MaterialParams, include_foliage: bool, stalks: bool) -> Vec<serde_json::Value> {
     let pbr = |name: &str, rgb: [f64; 3], roughness: Option<f64>, two_sided: bool| {
         let mut pbr =
             json!({ "baseColorFactor": [rgb[0], rgb[1], rgb[2], 1.0], "metallicFactor": 0.0 });
@@ -507,7 +547,7 @@ fn materials(m: &MaterialParams, include_foliage: bool) -> Vec<serde_json::Value
     if !include_foliage {
         return vec![bark];
     }
-    vec![
+    let mut all = vec![
         bark,
         pbr(
             "leaf",
@@ -527,7 +567,13 @@ fn materials(m: &MaterialParams, include_foliage: bool) -> Vec<serde_json::Value
             None,
             true,
         ),
-    ]
+    ];
+    if stalks {
+        let [stalk, cup] = m.stalk_colours();
+        all.push(pbr("stalk", stalk, None, true));
+        all.push(pbr("cup", cup, None, true));
+    }
+    all
 }
 
 /// The materials' places in `materials`.
@@ -535,3 +581,5 @@ pub(crate) const BARK: usize = 0;
 pub(crate) const LEAF: usize = 1;
 pub(crate) const DEAD: usize = 2;
 pub(crate) const BLOOM: usize = 3;
+pub(crate) const STALK: usize = 4;
+pub(crate) const CUP: usize = 5;

@@ -41,6 +41,13 @@ pub(super) fn leaf_element(
         let divided = pinna::divide(raw, &input.element, &input.canopy, 1)?;
         return Ok((divided, SprayAxis::default(), None));
     }
+    // The plan has read the segments one by one, as light does; only the
+    // drawing joins them.
+    if input.canopy.rosette_fronds > 0. && input.canopy.leaflet_join > 0. {
+        foliage::canopy_rows(input.canopy, None)?;
+        let sheet = foliage::joined::frond(raw, &input.canopy)?;
+        return Ok((sheet, SprayAxis::default(), None));
+    }
     #[cfg(feature = "geometry")]
     if let Some(carried) = tree.carried.as_ref() {
         use super::grow::{build_composite_spray, SHOOTLET_TARGET_AREA};
@@ -308,6 +315,18 @@ pub(super) fn structure(tree: &Tree) -> Result<Structure> {
                 NodeKind::Twig => 2,
             },
         ]);
+    }
+    let stations = tree.roots.iter().map(|r| r.samples.len()).sum::<usize>();
+    let short = |_| Error::ResourceLimit("root transfer");
+    out.roots.try_reserve(stations * 5).map_err(short)?;
+    out.root_ends.try_reserve(tree.roots.len()).map_err(short)?;
+    for run in &tree.roots {
+        for s in &run.samples {
+            let p = s.position;
+            out.roots
+                .extend([p.x, p.y, p.z, s.radius, run.half_width(s, p.y)]);
+        }
+        out.root_ends.push((out.roots.len() / 5) as u32);
     }
     Ok(out)
 }

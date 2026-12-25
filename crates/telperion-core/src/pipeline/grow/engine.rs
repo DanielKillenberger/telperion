@@ -4,8 +4,10 @@ use super::arena::{
     compute_arena_stocks, merge_year_cohort, Arena, ArenaStocks, Cohort, Segment, FLAG_ALIVE,
     FLAG_TERMINAL_ALIVE,
 };
-use super::damage::{sever, CutOutcome};
+use super::convert::summer_limbs;
+use super::damage::{sever, CutOutcome, Ended};
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
+use super::lean_year::shed_costliest;
 use super::light::{sky_directions_tilted, LightField, LightScratch};
 use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapshot};
 use super::pass2::{collect_light_deposits, run_pass2a_summer_with_reach, run_pass2b_turnover};
@@ -17,8 +19,10 @@ use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
 use super::trait_curves::smoothstep;
 use super::traits::{ModelConstants, Traits};
+use super::trim::trim;
 use super::{CrownSummary, ExternalCanopy, Occluder, Solid};
 use crate::math::Transcendental;
+use crate::pipeline::foliage::CanopyParams;
 use std::sync::Arc;
 
 /// Fraction of the remaining distance to equilibrium taken in one year.
@@ -288,6 +292,8 @@ impl GrowthSession {
             scars: Vec::new(),
             root_frames: Vec::new(),
             reiter: Vec::new(),
+            trims: Vec::new(),
+            twig_ends: Vec::new(),
         };
 
         let init_snap = AnnualSnapshot::zero_aging(1);
@@ -359,27 +365,42 @@ impl GrowthSession {
         &self.committed_occluders
     }
 
-    /// Removes every part of the tree inside `region`, tested against the
-    /// summer pose it is drawn in. Wood springs back as its load goes, so the
-    /// passes repeat until nothing is left inside. The stocks are restated
-    /// after each pass, and a failed pass leaves the passes before it whole.
-    pub fn cut(&mut self, region: &Solid) -> crate::Result<CutOutcome> {
+    /// Removes every part of the tree inside `region`, tested against its
+    /// limbs and then its twigs as `canopy` draws them in summer. Wood springs
+    /// back as its load goes, so the passes repeat until nothing is left
+    /// inside. The stocks are restated after each pass, and a failed pass
+    /// leaves the passes before it whole.
+    pub fn cut(&mut self, region: &Solid, canopy: &CanopyParams) -> crate::Result<CutOutcome> {
         region.validate("cut region")?;
         let mut total = CutOutcome::default();
         let c_res_before = self.c_res;
-        let mut ended = std::collections::BTreeSet::new();
+        let mut ended = Ended::default();
         loop {
             let pose = self.try_sag()?;
-            let pass = sever(
+            let limbs = summer_limbs(&self.arena, &pose, self.age, &self.traits, canopy)?;
+            let mut pass = sever(
                 &mut self.arena,
-                &pose,
+                &limbs.spans,
                 region,
                 &mut self.c_res,
                 &self.traits,
                 &mut ended,
             )?;
+            if pass.is_none() {
+                pass = trim(
+                    &mut self.arena,
+                    &pose,
+                    limbs,
+                    &self.last_light,
+                    self.age,
+                    canopy.cauline_stem_share,
+                    region,
+                    &mut self.c_res,
+                    &self.traits,
+                )?;
+            }
             let Some(pass) = pass else {
-                if total.severed > 0 {
+                if total.removed_reserve > 0.0 {
                     // Reconcile multi-pass reserve accounting under one subtraction
                     // so `self.c_res == c_res_before - total.removed_reserve` holds
                     // bit-for-bit across multi-pass cuts.
@@ -537,7 +558,7 @@ impl GrowthSession {
         let v_f = traits.fine_shoot_wood_vol(r_ls);
         let c_shoot = traits.fine_shoot_build_cost(r_ls);
 
-        let summer = run_pass2a_summer_with_reach(
+        let mut summer = run_pass2a_summer_with_reach(
             &mut self.arena,
             &light,
             h_tree,
@@ -549,9 +570,8 @@ impl GrowthSession {
             traits,
             mc,
         );
-        let c_in = summer.c_gross + self.c_res;
-
-        if c_in < summer.r_maint_due {
+        let short = summer.c_gross + self.c_res < summer.r_maint_due;
+        if short && !shed_costliest(&self.arena, &mut summer, self.c_res, traits) {
             let n = self.arena.segs.len();
             let mut l_litter = 0.0f64;
             let mut empty_cohorts = vec![Vec::new(); n];
@@ -585,6 +605,7 @@ impl GrowthSession {
             return Ok(());
         }
 
+        let c_in = summer.c_gross + self.c_res;
         let r_maint_paid = summer.r_maint_due;
         let c_pool = c_in - r_maint_paid;
         let p2b = run_pass2b_turnover(

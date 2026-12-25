@@ -4,22 +4,26 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { CHECKS, buildArgs, checkArgs, cleanEnv, formatSummary, runChecks } from './check-pins.mjs';
+import { CHECKS, buildCommand, cleanEnv, formatSummary, runChecks } from './check-pins.mjs';
 
 describe('check-pins', () => {
-  it('names all four parameter pin locations', () => {
+  it('names every place a parameter row is pinned', () => {
     const targets = CHECKS.map(c => c.target).join('\n');
     expect(targets).toContain('docs/generation-limits-inventory.json');
     expect(targets).toContain('docs/parameters.md');
     expect(targets).toContain('src/browser/parameters.generated.ts');
     expect(targets).toContain('catalogue_identity');
     expect(targets).toContain('retire_bit_identity');
+    expect(targets).toContain('src/browser/presets.generated.ts');
+    expect(CHECKS.map(c => c.run.join(' '))).toContain('cargo test --profile ci -p telperion-core --lib catalogue::tests');
+    expect(buildCommand().join(' ')).toBe('cargo test --profile ci -p telperion-core --no-run --lib --test generation_limit_guard ' +
+      '--test parameter_reference --test catalogue_identity --test retire_bit_identity');
   });
 
   it('strips TELPERION_WRITE_REFERENCE so it never re-pins by itself', () => {
     const seen = [];
-    const outcome = runChecks((args, env) => {
-      seen.push({ args, writeRef: env.TELPERION_WRITE_REFERENCE });
+    const outcome = runChecks((command, env) => {
+      seen.push({ command, writeRef: env.TELPERION_WRITE_REFERENCE });
       return { status: 0, stdout: '', stderr: '' };
     }, { PATH: '/usr/bin', TELPERION_WRITE_REFERENCE: '1' });
 
@@ -41,14 +45,15 @@ describe('check-pins', () => {
     });
 
     expect(outcome.ok).toBe(false);
-    expect(calls).toEqual([buildArgs(), ...CHECKS.map(checkArgs)]);
+    expect(calls).toEqual([buildCommand(), ...CHECKS.map(c => c.run)]);
     const summary = formatSummary(outcome);
-    expect(summary).toContain('pins: 2 of 4 stale:');
+    expect(summary).toContain('pins: 2 of 6 stale:');
     expect(summary).toContain('docs/generation-limits-inventory.json');
     expect(summary).toContain('crates/telperion-core/tests/retire_bit_identity.rs');
     expect(summary).toContain('renew:');
     expect(summary).not.toContain('docs/parameters.md');
     expect(summary).not.toContain('catalogue_identity');
+    expect(summary).not.toContain('presets.generated.ts');
   });
 
   it('stops cleanly when compilation fails without claiming pins are stale', () => {
@@ -75,6 +80,9 @@ describe('check-pins', () => {
           'exit 101\n',
       );
       chmodSync(fakeCargo, 0o755);
+      // The script's own `node` is this process's; the one it starts is a stand-in too.
+      writeFileSync(join(dir, 'node'), `#!/bin/sh\ncase "$1" in *build-wasm.mjs) exit 1 ;; esac\nexec "${process.execPath}" "$@"\n`);
+      chmodSync(join(dir, 'node'), 0o755);
       const script = fileURLToPath(new URL('./check-pins.mjs', import.meta.url));
       const run = spawnSync(process.execPath, [script], {
         encoding: 'utf8',
@@ -82,7 +90,7 @@ describe('check-pins', () => {
         env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
       });
       expect(run.status).toBe(1);
-      expect(run.stderr).toContain('pins: 4 of 4 stale:');
+      expect(run.stderr).toContain('pins: 6 of 6 stale:');
       for (const check of CHECKS) {
         expect(run.stderr).toContain(`STALE  ${check.target}`);
         expect(run.stderr).toContain(`- ${check.target}`);

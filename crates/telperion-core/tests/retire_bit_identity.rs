@@ -117,6 +117,7 @@ fn hash_curve(c: &Curve) -> u64 {
         trunk,
         root,
         aerial,
+        cut,
         parent,
         section,
         largest_radius,
@@ -127,6 +128,7 @@ fn hash_curve(c: &Curve) -> u64 {
         h.bool(trunk);
         h.bool(root);
         assert!(!aerial, "dormant fixture grew aerial roots");
+        assert!(!cut, "the fixture was never cut");
         h.u32(parent);
         match section {
             Some(idx) => {
@@ -235,9 +237,13 @@ fn hash_wood(w: &SurfaceMesh) -> u64 {
         normals,
         coords,
         sky_visibility,
+        ages,
+        girths,
         indices,
     } in chunks
     {
+        // Only a request for them fills the ages and the girths, and none here asks.
+        assert!(ages.is_empty() && girths.is_empty());
         h.usize(positions.len());
         for &v in positions {
             h.f32(v);
@@ -356,6 +362,7 @@ fn hash_foliage(f: &Foliage) -> u64 {
         source_prefix,
         sky_visibility,
         development,
+        overlap,
     } = instances;
     let mut h = Hasher::new();
     h.usize(development.len());
@@ -367,6 +374,7 @@ fn hash_foliage(f: &Foliage) -> u64 {
     h.vec3(*extent);
     h.usize(*thinned);
     h.f32(*source_prefix);
+    h.f32(*overlap);
     h.usize(leaves.len());
     for leaf in leaves {
         for &w in leaf {
@@ -423,7 +431,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "ordinary",
         0x22963e24fa5cb7dd,
         0x189175373285fb8b,
-        0xfede1c4c4afb503c,
+        0x215a95a6efd88efd,
         0x0000000000000000,
         0x0ae3fdd755511435,
     ),
@@ -431,39 +439,39 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "oregon-white-oak",
         0x1f6986864d17ddf5,
         0xc589bda4b5886506,
-        0xd93bc74dd89d56c2,
+        0x39b9d53879b33aef,
         0x0000000000000000,
-        0xb17797d1aeea1e1e,
+        0x06f9e1402394e6d1,
     ),
     (
         "norway-spruce",
         0x0220dde21284f567,
         0x46730214082db5ff,
-        0xc3e5ad19cec2b5df,
+        0x3f7240c2e53adab5,
         0x0000000000000000,
-        0x2df29eb3213807ab,
+        0x37e3834399656e5f,
     ),
     (
         "scots-pine",
         0xf7b4df2a3bee9cd2,
         0x129c626876952bbb,
-        0x94a25cd22d01fcad,
+        0x17d51e8669247d91,
         0x0000000000000000,
-        0x851607d84d33575d,
+        0x0421bc2f9e5ddf69,
     ),
     (
         "japanese-maple",
         0x1d503ff4908a5668,
         0xa14337a360630d80,
-        0x75836bf286bfe4fa,
+        0x7086ddd4e294b2eb,
         0x0000000000000000,
-        0x8a63ca04eba4de02,
+        0x3b49aebc7ead7e28,
     ),
     (
         "european-beech",
         0x87dab934d810d482,
         0xfaf60b72dce0bce3,
-        0xb6024eb25cf456aa,
+        0x42614bc3e3358edd,
         0x0000000000000000,
         0x8137358c6be29f19,
     ),
@@ -471,7 +479,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "silver-birch",
         0x6b96981fe61ccec1,
         0x60503174e8178bfc,
-        0x82a00595911c4f82,
+        0x91fd2547e9aa8c59,
         0x0000000000000000,
         0x3d122cde89cf1af0,
     ),
@@ -479,7 +487,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "weeping-willow",
         0x1a164c7ad279e4b6,
         0x5187d453c43dfac1,
-        0x875a9009bca83a79,
+        0x374b10888951d96d,
         0x0000000000000000,
         0x65ec25de6635b797,
     ),
@@ -488,7 +496,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "date-palm",
         0x07abbfbfc5008531,
         0xe5120ec0be9a07ec,
-        0x5b1d536ac880e182,
+        0x1257eacecf1f225d,
         0x0000000000000000,
         0x584f8c3f7baed8de,
     ),
@@ -500,24 +508,24 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "yoshino-cherry",
         0x86ca2c2ac7213cd0,
         0x0da080dadea6e234,
-        0xb5f126356db42d87,
-        0x10efec9ec409f994,
+        0x9ac127d2dcc552e5,
+        0x777bf82d84f8588c,
         0x164ca04471e24b0d,
     ),
     (
         "telperion",
         0x6007f10b307e8258,
         0xca185c4ad2a920a8,
-        0xac9361338d0a36f8,
-        0x83c7dbe370f9e217,
-        0xed3cd4728c014826,
+        0xa603f0dc8a21bbab,
+        0xffe948917d3a4ddd,
+        0x50cac46e447653fa,
     ),
     (
         "laurelin",
         0xbfda68e9c46e0d77,
         0xa452f594bc8ae3f6,
-        0x8d20bee297522e5e,
-        0x0e5228c78e4fd767,
+        0x5a36c026e4a2da73,
+        0xa78df8d692e1e155,
         0x707422658215f047,
     ),
 ];

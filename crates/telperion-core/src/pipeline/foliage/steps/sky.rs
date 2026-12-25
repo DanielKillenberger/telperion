@@ -1,0 +1,148 @@
+//! What an element hides of the sky behind it, seen from all around.
+use super::{part::Part, Element, Vec3};
+
+/// The sky an element hides, seen from the six axes of an icosahedron.
+pub(in super::super) struct Sky {
+    low: Vec3,
+    high: Vec3,
+}
+
+/// Samples across the box, a side.
+const GRID: usize = 128;
+
+impl Sky {
+    pub(in super::super) fn over(positions: &[Vec3], indices: &[u32]) -> Self {
+        let mut own = indices.iter().map(|&i| positions[i as usize]);
+        let first = own.next().unwrap_or(Vec3::ZERO);
+        let (low, high) = own.fold((first, first), |(l, h), p| {
+            (
+                Vec3::new(l.x.min(p.x), l.y.min(p.y), l.z.min(p.z)),
+                Vec3::new(h.x.max(p.x), h.y.max(p.y), h.z.max(p.z)),
+            )
+        });
+        Self { low, high }
+    }
+
+    /// No step leaves the box the element is placed and culled by.
+    pub(super) fn within(&self, p: Vec3) -> Vec3 {
+        Vec3::new(
+            p.x.clamp(self.low.x, self.high.x),
+            p.y.clamp(self.low.y, self.high.y),
+            p.z.clamp(self.low.z, self.high.z),
+        )
+    }
+
+    /// Square metres hidden, the mean of the six views.
+    pub(in super::super) fn hidden(&self, positions: &[Vec3], indices: &[u32]) -> f64 {
+        let mut placed = Vec::with_capacity(positions.len());
+        let seen = |view: &[f64; 3]| {
+            let mut hit = [0_u128; GRID];
+            let screen = self.screen(*view);
+            placed.clear();
+            placed.extend(positions.iter().map(|&p| screen.place(p)));
+            for t in indices.as_chunks::<3>().0 {
+                scan(t.map(|i| placed[i as usize]), |row, from, to| {
+                    hit[row] |= (u128::MAX >> (GRID - (to - from))) << from;
+                });
+            }
+            hit.iter().map(|row| row.count_ones()).sum::<u32>()
+        };
+        let cells: u32 = VIEWS.iter().map(seen).sum();
+        cells as f64 * self.cell().powi(2) / VIEWS.len() as f64
+    }
+
+    /// Sets how much of each part stands in front, from both ends of every
+    /// view. A sheet shows half its surface on average, so a part's share is
+    /// twice what is seen of it.
+    pub(super) fn expose(&self, e: &Element, parts: &mut [Part], owner: &[usize]) {
+        let worth = 2. * self.cell().powi(2) / (2 * VIEWS.len()) as f64;
+        for view in VIEWS {
+            let mut front = vec![[(f64::NEG_INFINITY, usize::MAX); 2]; GRID * GRID];
+            let screen = self.screen(view);
+            for (t, &part) in e.indices.as_chunks::<3>().0.iter().zip(owner) {
+                let corners = t.map(|i| e.positions[i as usize]);
+                let depth = (corners[0] + corners[1] + corners[2]).dot(screen.toward) / 3.;
+                scan(corners.map(|p| screen.place(p)), |row, from, to| {
+                    for cell in &mut front[row * GRID + from..row * GRID + to] {
+                        for (side, depth) in cell.iter_mut().zip([depth, -depth]) {
+                            if depth > side.0 {
+                                *side = (depth, part);
+                            }
+                        }
+                    }
+                });
+            }
+            for (_, part) in front.into_iter().flatten() {
+                if let Some(part) = parts.get_mut(part) {
+                    part.seen += worth;
+                }
+            }
+        }
+    }
+
+    fn cell(&self) -> f64 {
+        (self.high - self.low).length() / GRID as f64
+    }
+
+    fn screen(&self, view: [f64; 3]) -> Screen {
+        let toward = Vec3::new(view[0], view[1], view[2]).normalized();
+        let right = toward.perpendicular();
+        Screen {
+            toward,
+            right,
+            up: toward.cross(right),
+            centre: (self.low + self.high) * 0.5,
+            cell: self.cell(),
+        }
+    }
+}
+
+/// One view of the box: which way it is seen from, and its grid.
+struct Screen {
+    toward: Vec3,
+    right: Vec3,
+    up: Vec3,
+    centre: Vec3,
+    cell: f64,
+}
+
+impl Screen {
+    /// Where a point falls, in cells.
+    fn place(&self, p: Vec3) -> (f64, f64) {
+        let p = (p - self.centre) / self.cell;
+        let middle = 0.5 * GRID as f64;
+        (p.dot(self.right) + middle, p.dot(self.up) + middle)
+    }
+}
+
+const PHI: f64 = 1.618033988749895;
+const VIEWS: [[f64; 3]; 6] = [
+    [0., 1., PHI],
+    [0., -1., PHI],
+    [1., PHI, 0.],
+    [-1., PHI, 0.],
+    [PHI, 0., 1.],
+    [-PHI, 0., 1.],
+];
+
+/// The cells whose centres a triangle covers, a row and its span at a time.
+fn scan(p: [(f64, f64); 3], mut row_of: impl FnMut(usize, usize, usize)) {
+    let first = |x: f64| (x - 0.5).ceil().clamp(0., GRID as f64) as usize;
+    let low = p.iter().fold(f64::INFINITY, |m, q| m.min(q.1));
+    let high = p.iter().fold(f64::NEG_INFINITY, |m, q| m.max(q.1));
+    for row in first(low)..first(high) {
+        let y = row as f64 + 0.5;
+        let (mut from, mut to) = (f64::INFINITY, f64::NEG_INFINITY);
+        for k in 0..3 {
+            let (a, b) = (p[k], p[(k + 1) % 3]);
+            if (a.1 <= y) != (b.1 <= y) {
+                let x = a.0 + (b.0 - a.0) * (y - a.1) / (b.1 - a.1);
+                (from, to) = (from.min(x), to.max(x));
+            }
+        }
+        let (from, to) = (first(from), first(to));
+        if from < to {
+            row_of(row, from, to);
+        }
+    }
+}

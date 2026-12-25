@@ -1,0 +1,90 @@
+{
+ "title": "A petal's edge can be crinkled",
+ "tree": "Crape myrtle (86), 23 years, seeds 3, 103 and 203",
+ "fault": "F:major:smooth flat petals in solid clumps; should be crinkled, frilly, loose panicles",
+ "session": "six-myrtle",
+ "from": 0,
+ "view": "crown.png",
+ "rows": [
+  {
+   "row": "/bloom/petalCurl",
+   "why": "bends the whole petal once along its length; negative values open the cluster, and each petal stays smooth",
+   "tries": [
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "row": "/bloom/petalCup",
+   "why": "lifts both margins evenly; the edge stays a clean line",
+   "tries": [
+    5,
+    6,
+    7,
+    8
+   ]
+  },
+  {
+   "row": "/bloom/petalNotch",
+   "why": "one cleft at the tip",
+   "tries": [
+    9,
+    10,
+    11,
+    12
+   ]
+  },
+  {
+   "row": "/bloom/petalWidest",
+   "why": "moves the widest place along a smooth outline",
+   "tries": [
+    13,
+    14,
+    15,
+    16
+   ]
+  },
+  {
+   "row": "/bloom/petalWidth",
+   "why": "wider petals close the ball further, narrow ones show the stalks",
+   "tries": [
+    17,
+    18,
+    19,
+    20
+   ]
+  },
+  {
+   "row": "/bloom/scatter",
+   "why": "varies the size of a floret, not the form of a petal",
+   "tries": [
+    21,
+    22,
+    23,
+    24
+   ]
+  }
+ ],
+ "picture": 2,
+ "missing": "In some flowers the edge of a petal keeps growing after its middle has stopped. The surplus edge has no room in a flat sheet and buckles into ruffles, as in crape myrtle, some cherries, hibiscus and carnation. Today a petal is one smooth sheet with one bend and one cup.",
+ "proposal": {
+  "row": "/bloom/petalRuffle",
+  "meaning": "How much longer the edge of a petal grows than its middle. The surplus buckles the edge out of the petal's plane, in finer waves the narrower the edge is.",
+  "unit": "share of the edge's length",
+  "low": 0,
+  "high": 2
+ },
+ "cause": "Unequal growth of edge and middle, which is how a real petal ruffles; the waves follow from the surplus and are not counted by a parameter.",
+ "organ": "The petal exists and is drawn as a bent strip with a cup. Its rows bend the whole sheet and cannot lengthen the edge alone.",
+ "seeds": "Yes: the waves start at another place on each petal.",
+ "acceptance": "On the crape myrtle at 23 years, seeds 3, 103 and 203, petals show a ruffled edge close up beside the owner's page photograph 137, and at 0 every flower is as today.",
+ "known": {
+  "cherry-flowers-that-hold-up-close": "it made the petal a smooth curved sheet; a ruffled edge is not in it",
+  "organic-per-blade-leaf-orientation-shape-and-color-variation": "about leaf blades, their angle, form and colour",
+  "trees-grow-where-they-belong-on-the-planet": "about places, not flowers",
+  "smooth-organic-twigs": "about wood",
+  "species-yoshino-cherry": "one species' values; its petals are smooth"
+ }
+}

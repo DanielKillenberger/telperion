@@ -18,6 +18,8 @@
       "telperion/presets": ["./src/browser/presets.ts"],
       "telperion/field": ["./src/field/index.ts"],
       "telperion/sight": ["./src/sight/index.ts"],
+      "telperion/three": ["./packages/three/three.ts"],
+      "telperion/forest": ["./packages/three/forest.ts"],
       "telperion/internal/wire": ["./src/browser/wire.ts"],
       "telperion/internal/parameters": ["./src/browser/parameters.generated.ts"],
       "telperion/internal/wasm-source": ["./src/wasm-source.ts"]

@@ -129,8 +129,13 @@ impl Segment {
     }
 
     #[inline]
+    pub fn is_cane(&self) -> bool {
+        self.flags & FLAG_STOOL != 0
+    }
+
+    #[inline]
     pub fn bearer_share(&self, traits: &Traits) -> f64 {
-        if self.flags & FLAG_STOOL != 0 {
+        if self.is_cane() {
             1. - traits.basal_stool_spread
         } else {
             1.
@@ -220,6 +225,10 @@ pub struct Arena {
     /// Endpoints before annual creep. Only trees that can form aerial
     /// roots need the original wood frame to anchor them through time.
     pub root_frames: Vec<[[f32; 3]; 2]>,
+    /// What cuts left of the limbs' twigs, by segment and then by run; both
+    /// empty on a tree never cut.
+    pub trims: Vec<super::trim::Trim>,
+    pub twig_ends: Vec<super::trim::TwigEnd>,
 }
 
 impl Arena {
@@ -372,6 +381,14 @@ impl Arena {
         self.scars.retain_mut(|scar| {
             scar.parent = remap[scar.parent as usize];
             scar.parent != u32::MAX
+        });
+        self.trims.retain_mut(|trim| {
+            trim.seg = remap[trim.seg as usize];
+            trim.seg != u32::MAX
+        });
+        self.twig_ends.retain_mut(|end| {
+            end.seg = remap[end.seg as usize];
+            end.seg != u32::MAX
         });
         self.segs = new_segs;
         self.cohorts = new_cohorts;

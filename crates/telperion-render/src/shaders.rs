@@ -3,8 +3,12 @@
 //! source. WGSL has no include of its own: a lit shader is the prelude, the
 //! transmission and canopy terms, then its own stages.
 use crate::device::Gpu;
+use telperion_materials::wgsl::{BARK, LENTICEL, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK};
 
 const MATERIAL_MATH: &str = telperion_materials::wgsl::SURFACE_MATH;
+const CROWN_LIGHT: &str = telperion_materials::wgsl::CROWN_LIGHT;
+/// How a wood vertex carries its place on the bark.
+const CHART: &str = include_str!("shaders/chart.wgsl");
 const PRELUDE: &str = include_str!("shaders/common.wgsl");
 const WIND: &str = include_str!("shaders/wind.wgsl");
 /// The limbs the Studio passes read and what each draws, in the including
@@ -13,8 +17,8 @@ const LIMBS: &str = include_str!("shaders/limbs.wgsl");
 const CANOPY: &str = include_str!("shaders/canopy.wgsl");
 const CASTER: &str = include_str!("shaders/caster.wgsl");
 const LEAF: &str = include_str!("shaders/leaf.wgsl");
-/// An organ's inflorescence as one unit and its rachis's axis (fn-253),
-/// which selection and the organ's draw both read.
+/// An organ's inflorescence as one unit (fn-253), which selection and the
+/// organ's draw both read, over its rachis's axis.
 const UNIT: &str = include_str!("shaders/unit.wgsl");
 /// A felled tree's hinge, which every forest pass placing a tree reads.
 const FELL: &str = include_str!("shaders/forest_fell.wgsl");
@@ -44,7 +48,7 @@ pub(crate) fn inspection(source: String, enabled: bool) -> String {
 }
 
 fn lit(stages: &str) -> String {
-    format!("{MATERIAL_MATH}\n{PRELUDE}\n{WIND}\n{CANOPY}\n{stages}")
+    format!("{MATERIAL_MATH}\n{CROWN_LIGHT}\n{PRELUDE}\n{WIND}\n{CANOPY}\n{stages}")
 }
 
 // The batched Forest only needs the plate network with an active peel.
@@ -56,7 +60,7 @@ fn wood_lit(stages: &str, hero: bool, peeling: bool) -> String {
     } else {
         MATERIAL_MATH
     };
-    let mut source = format!("{math}\n{PRELUDE}\n{WIND}\n{CANOPY}\n");
+    let mut source = format!("{math}\n{CROWN_LIGHT}\n{PRELUDE}\n{WIND}\n{CANOPY}\n");
     source.extend(
         stages
             .split_inclusive('\n')
@@ -95,9 +99,8 @@ pub(crate) fn foliage() -> String {
 }
 
 pub(crate) fn foliage_variant(developing: bool) -> String {
-    let stalk = include_str!("shaders/stalk.wgsl");
     let source = lit(&format!(
-        "{LEAF}\n{UNIT}\n{stalk}\n{LIMBS}\n{}",
+        "{LEAF}\n{RACHIS}\n{UNIT}\n{STALK}\n{ORGAN}\n{LIMBS}\n{}",
         concat!(
             include_str!("shaders/ribbon.wgsl"),
             include_str!("shaders/forest_wind.wgsl"),
@@ -128,6 +131,7 @@ fn specialize(source: String, burls: bool) -> String {
         .collect()
 }
 
+#[cfg(test)]
 pub(crate) fn wood(smooth: bool) -> String {
     wood_variant(smooth, false)
 }
@@ -143,16 +147,11 @@ pub(crate) fn peeling_wood(burls: bool) -> String {
 
 fn wood_finish(smooth: bool, burls: bool, peeling: bool) -> String {
     let stages = format!(
-        "{LIMBS}\n{}\n{}\n{}\n{}",
+        "{LIMBS}\n{CHART}\n{LENTICEL}\n{BARK}\n{}\n{PLATES}\n{SMOOTH}\n{SKIN}\n{}",
         concat!(
-            include_str!("shaders/chart.wgsl"),
-            include_str!("shaders/lenticel.wgsl"),
-            include_str!("shaders/bark.wgsl"),
             include_str!("shaders/carving_geometry.wgsl"),
             include_str!("shaders/carving.wgsl")
         ),
-        include_str!("shaders/plates.wgsl"),
-        include_str!("shaders/smooth.wgsl"),
         include_str!("shaders/wood.wgsl")
     );
     assert!(
@@ -189,7 +188,10 @@ pub(crate) fn shadow() -> String {
 }
 
 pub(crate) fn select() -> String {
-    format!("{LEAF}\n{UNIT}\n{}", include_str!("shaders/select.wgsl"))
+    format!(
+        "{LEAF}\n{RACHIS}\n{UNIT}\n{}",
+        include_str!("shaders/select.wgsl")
+    )
 }
 
 pub(crate) fn curve(sites: bool, burls: bool) -> String {
@@ -243,16 +245,11 @@ pub(crate) fn forest_wood() -> String {
 pub(crate) fn forest_finish(peeling: bool) -> String {
     wood_lit(
         &format!(
-            "{}\n{}",
+            "{}\n{CHART}\n{LENTICEL}\n{BARK}\n{}",
             telperion_materials::wgsl::CAMBIAL_SKIN,
             concat!(
-                concat!(
-                    include_str!("shaders/chart.wgsl"),
-                    include_str!("shaders/lenticel.wgsl"),
-                    include_str!("shaders/bark.wgsl"),
-                    include_str!("shaders/carving_geometry.wgsl"),
-                    include_str!("shaders/carving.wgsl")
-                ),
+                include_str!("shaders/carving_geometry.wgsl"),
+                include_str!("shaders/carving.wgsl"),
                 include_str!("shaders/forest_fell.wgsl"),
                 include_str!("shaders/bark_storage.wgsl"),
                 include_str!("shaders/forest_sunlight.wgsl"),

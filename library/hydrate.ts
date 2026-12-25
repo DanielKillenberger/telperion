@@ -111,6 +111,7 @@ export function hydrate<T extends Family>(family: T): T {
   bloom.pedicelWidth ??= (enabled ? glow?.stamenWidth : undefined) ?? bloom.stamenWidth ?? 0.0004;
   bloom.pedicelVariation ??= 0;
   bloom.spreadVariation ??= 0;
+  bloom.stalkBranching ??= 0;
   if (bloom.fruitSet === undefined) bloom.fruitSet = 0;
   if (bloom.ovaryExpansion === undefined) bloom.ovaryExpansion = 1;
   if (bloom.axialExpansion === undefined) bloom.axialExpansion = 1;
@@ -133,6 +134,8 @@ export function hydrate<T extends Family>(family: T): T {
     ["stalkRed", 0.24], ["stalkGreen", 0.27], ["stalkBlue", 0.09],
     ["cupRed", 0.26], ["cupGreen", 0.07], ["cupBlue", 0.05], ["stalkShare", 0],
   ] as const) if (material[row] === undefined) material[row] = value;
+  // An older family's bark carries the moss every bark was drawn with.
+  if (material.barkMoss === undefined) material.barkMoss = 0.5;
   if (surface.cambialFluting === undefined) surface.cambialFluting = 0;
   if (surface.spiralGrain === undefined) surface.spiralGrain = 0;
   if (material.leafFormVariation === undefined) material.leafFormVariation = 0;
@@ -162,6 +165,7 @@ export function hydrate<T extends Family>(family: T): T {
   if (canopy.leafletFanArc === undefined) canopy.leafletFanArc = 180;
   if (canopy.pinnaContinuation === undefined) canopy.pinnaContinuation = 0;
   if (canopy.leafletTaper === undefined) canopy.leafletTaper = 0;
+  if (canopy.leafletJoin === undefined) canopy.leafletJoin = 0;
   if (light.lustre === undefined) light.lustre = 0;
   if (light.throat === undefined) light.throat = 0;
   if (element.marginRoll === undefined) element.marginRoll = 0;

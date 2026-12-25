@@ -5,8 +5,14 @@
 use crate::{clock, motion::Motion};
 use serde_json::{json, Value};
 use std::cell::RefCell;
-use telperion_core::{field::Grid, foliage, math::Vec3, params, pipeline, surface, Error, Result};
-use telperion_materials::outline::leaf_mask;
+use telperion_core::{
+    field::Grid, foliage, math::Vec3, params, pipeline, steps, surface, Error, Result,
+};
+use telperion_materials::{
+    inputs::{bark_marks, peel_inputs},
+    outline::leaf_mask,
+    BandShares, BarkBakeInputs, LeafBakeInputs,
+};
 
 #[derive(Default)]
 pub(crate) struct Output {
@@ -14,6 +20,11 @@ pub(crate) struct Output {
     pub(crate) element_positions: Vec<f32>,
     pub(crate) element_indices: Vec<u32>,
     pub(crate) element_coords: Vec<f32>,
+    /// The indices of the element's own levels, coarsest first; the metadata
+    /// says where each starts and ends and how far it strays.
+    pub(crate) element_levels: Vec<u32>,
+    /// How the blades its coarser levels alone draw show (`frame::flat`).
+    pub(crate) element_blades: Vec<u8>,
     /// The leaf's outline (`leaf_mask`); empty where nothing cuts it.
     pub(crate) mask: Vec<u8>,
     pub(crate) instances: foliage::Instances,
@@ -23,10 +34,15 @@ pub(crate) struct Output {
     pub(crate) organ_positions: Vec<f32>,
     pub(crate) organ_indices: Vec<u32>,
     pub(crate) organ_coords: Vec<f32>,
+    pub(crate) organ_levels: Vec<u32>,
     pub(crate) organ: Option<foliage::Instances>,
     pub(crate) structure: Vec<f64>,
     pub(crate) topology: Vec<u32>,
+    pub(crate) roots: Vec<f64>,
+    pub(crate) root_ends: Vec<u32>,
     pub(crate) field: FieldCells,
+    /// The whole tree from coarse to fine, where steps were asked for.
+    pub(crate) steps: Vec<steps::Step>,
     /// The tree's wind solver and limb ids, where motion was asked for.
     pub(crate) motion: Option<Motion>,
 }
@@ -72,6 +88,12 @@ thread_local! {
     /// again, a year older or with another seed, draws the same leaf.
     static MASK: RefCell<([f32; 9], Vec<u8>)> = const { RefCell::new(([0.0; 9], Vec::new())) };
 }
+/// An element's levels as the metadata names them.
+fn ladder(element: &foliage::Element) -> Value {
+    let level = |l: &foliage::Level| json!([l.indices.start, l.indices.end, l.deviation]);
+    element.levels.iter().map(level).collect()
+}
+
 fn mask(outline: &[f32; 8], roundness: f32) -> Vec<u8> {
     let mut leaf = [roundness; 9];
     leaf[..8].copy_from_slice(outline);
@@ -144,6 +166,24 @@ fn detail_request(v: Option<&Value>) -> Result<pipeline::Detail> {
     detail.validate()?;
     Ok(detail)
 }
+/// The steps of detail: absent or `false` asks for none, `true` for the
+/// usual ones and `{"finest": metres}` for groups down to that size, with
+/// `"wood": metres` for the wood alone down to that one.
+fn steps_request(v: Option<&Value>) -> Result<Option<steps::StepsRequest>> {
+    let refused = || Error::InvalidInput("steps request");
+    match v {
+        None | Some(Value::Bool(false)) => Ok(None),
+        Some(Value::Bool(true)) => Ok(Some(steps::StepsRequest::default())),
+        Some(Value::Object(o)) if o.keys().all(|k| k == "finest" || k == "wood") => {
+            let size = |v: &Value| v.as_f64().ok_or_else(refused);
+            Ok(Some(steps::StepsRequest {
+                finest: o.get("finest").ok_or_else(refused).and_then(size)?,
+                wood: o.get("wood").map(size).transpose()?,
+            }))
+        }
+        _ => Err(refused()),
+    }
+}
 pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     let object = v
         .as_object()
@@ -165,7 +205,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     for (k, v) in flags {
         match k.as_str() {
             "surface" | "foliage" | "mask" | "structure" | "motion" if v.is_boolean() => {}
-            "field" => {}
+            "field" | "steps" => {}
             "motion" => {
                 return Err(Error::InvalidInput(
                     "output selection: motion takes true or false",
@@ -175,6 +215,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         }
     }
     let field = field_request(flags.get("field"))?;
+    let steps = steps_request(flags.get("steps"))?;
     let detail = detail_request(v.get("detail"))?;
     let wants = |key: &str| flags.get(key).and_then(Value::as_bool).unwrap_or(false);
     // Motion reads the wood's curve and the run each leaf hangs on.
@@ -188,8 +229,10 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             structure: wants("structure"),
             curve: moves,
             motion: moves,
+            steps,
             clock,
             detail,
+            bark_ages: true,
             ..Default::default()
         },
     )?;
@@ -201,6 +244,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     }
     let mut out = Output {
         surface: o.wood,
+        steps: o.steps,
         field: o
             .field
             .as_ref()
@@ -215,12 +259,22 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     });
     let mut anatomy = Value::Null;
     let mut leaf_bounds = Value::Null;
+    let (mut levels, mut organ_levels) = (json!([]), json!([]));
     let (mut placed_count, mut retained_count) = (0, 0);
     let places = o.leaves.is_some();
     if let Some(leaves) = o.leaves {
         (placed_count, retained_count) = (leaves.placed, leaves.retained);
         leaf_bounds = leaves.bounds.map_or(Value::Null, |b| bounds(b.min, b.max));
         out.instances = leaves.instances;
+    }
+    let masked = flags.get("mask").and_then(Value::as_bool).unwrap_or(true);
+    let drawn = o
+        .element
+        .as_ref()
+        .filter(|_| wants("foliage") || steps.is_some());
+    if let Some(a) = drawn.and_then(|b| b.anatomy.as_ref()).filter(|_| masked) {
+        let roundness = drawn.map_or(0.0, |b| b.section_roundness);
+        out.mask = mask(&a.outline, roundness as f32);
     }
     if let Some(blade) = o.element.as_ref().filter(|_| wants("foliage")) {
         anatomy = blade.anatomy.as_ref().map_or(Value::Null, |a| json!({
@@ -237,10 +291,14 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .collect();
         out.element_indices = blade.indices.clone();
         out.element_coords = blade.coords.clone();
-        let masked = flags.get("mask").and_then(Value::as_bool).unwrap_or(true);
-        if let Some(a) = blade.anatomy.as_ref().filter(|_| masked) {
-            out.mask = mask(&a.outline, blade.section_roundness as f32);
-        }
+        out.element_levels = blade.level_indices.clone();
+        out.element_blades = telperion_materials::frame::flat(
+            &blade.positions,
+            &blade.coords,
+            &blade.indices,
+            &blade.level_indices,
+        );
+        levels = ladder(blade);
     }
     // A window of no length flowers never: its organ has no floret and
     // crosses as none, not as an empty one.
@@ -251,10 +309,15 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             .iter()
             .flat_map(|p| [p.x as f32, p.y as f32, p.z as f32])
             .collect();
-        out.organ_indices = organ.element.indices;
-        if !organ.instances.development.is_empty() {
-            out.organ_coords = organ.element.coords;
-        }
+        organ_levels = ladder(&organ.element);
+        // A species without a rachis has none to draw.
+        let rachis = match f.applied().bloom.rachis > 0.0 {
+            true => foliage::rachis_triangles(&organ.element),
+            false => &[],
+        };
+        out.organ_indices = [&organ.element.indices, rachis].concat();
+        out.organ_levels = organ.element.level_indices;
+        out.organ_coords = organ.element.coords;
         out.organ = Some(organ.instances);
     }
     if moves {
@@ -270,8 +333,17 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         let r = o.reference;
         json!({"min": [r.min.x, r.min.y, r.min.z], "extent": [r.extent.x, r.extent.y, r.extent.z]})
     });
+    let (bloom, material) = (&f.applied().bloom, f.drawn_material());
+    let stalks = out.organ.as_ref().map(|_| {
+        json!({
+            "rows": [bloom.rachis, bloom.droop, 0.5 * bloom.pedicel_width, bloom.pedicel],
+            "load": bloom.fruit_load(),
+            "colours": material.stalk_colours(),
+        })
+    });
     if let Some(s) = o.structure {
         (out.structure, out.topology) = (s.nodes, s.topology);
+        (out.roots, out.root_ends) = (s.roots, s.root_ends);
     }
     let t = o.stages;
     // The rings are the wood's where it is drawn, else the seated leaves'.
@@ -281,6 +353,19 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         (0.0, t.rings_ms)
     };
     let leaf_plan = o.plan.as_ref();
+    let leaf_maps = o
+        .element
+        .as_ref()
+        .filter(|_| wants("foliage"))
+        .map(|leaf| LeafBakeInputs::from_material_and_element(&material, leaf))
+        .transpose()
+        .map_err(Error::InvalidInput)?;
+    let margin = o
+        .element
+        .as_ref()
+        .filter(|_| leaf_maps.is_some())
+        .map_or(0., |leaf| BandShares::of(leaf).at(material.margin_width));
+    let marks = bark_marks(&material).then(|| peel_inputs(&material, f.skeleton.seed).concat());
     let meta = json!({
         "nodes":tree.nodes.len(),"crossover":tree.crossover,
         "capped":tree.diagnostics.node_capped,"levelCapped":tree.diagnostics.level_capped,
@@ -291,7 +376,13 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         "leavesPlanned":leaf_plan.map_or(0,|p|p.total),
         "surfaceBounds":out.surface.as_ref().and_then(|s|s.bounds).map(|b|bounds(b.min,b.max)),
         // The wood's chunks, each read field by field through `chunk_ptr`.
+        "surfaceAlong":out.surface.as_ref().map_or(0.,|s|s.along),
         "surfaceChunks":out.surface.as_ref().map_or(0,|s|s.chunks.len()),
+        // Each step's size and the first of its vertices that is a flower's;
+        // its buffers are read field by field through `step_ptr`.
+        "steps":out.steps.iter().map(|s| json!({"error":s.error,"flowers":s.foliage.flowers})).collect::<Vec<_>>(),
+        // What `bake` draws the bark's and the leaf's maps from.
+        "maps":{"bark":BarkBakeInputs::from_material(&material).values,"leaf":leaf_maps.map(|m|m.values),"margin":margin,"marks":marks},
         "foliageBounds":leaf_bounds,
         // The box every leaf position is quantised against. A reader of the
         // placement buffer decodes its three words with nothing else.
@@ -300,17 +391,24 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             "extent":[reference.extent.x, reference.extent.y, reference.extent.z]
         },
         "foliageAnatomy":anatomy,
+        // Of each level of the leaf's mesh and of the flower's: its first
+        // index, the one past its last and its error in metres.
+        "foliageLevels":levels,
+        "organLevels":organ_levels,
         // The share of the full-detail crown the placement buffer holds, each
         // leaf at its natural size; 1 at full detail.
         "foliageSourcePrefix":out.instances.source_prefix,
         // The box the flowers' florets are quantised against; null where
         // the tree grew none.
         "organReference":organ_reference,
+        // What the flowers' stalks are laid from (`stalk.wgsl`), and the
+        // colours of the stalk and of the cup that ends it.
+        "organStalks":stalks,
         "biologicalUnits": if places && o.element.as_ref().is_some_and(|e| e.anatomy.is_some()) { Some(retained_count) } else { None },
         // The field's grid: its side, its cell and its least corner.
         "field":grid,
         "timings":{"growthMs":t.skeleton_ms,"surfaceMs":wood_rings+t.wood_ms,"planMs":t.plan_ms,
-            "foliageMs":leaf_rings+t.placement_ms+t.cull_ms,"fieldMs":t.field_ms,"coreMs":t.total_ms},
+            "foliageMs":leaf_rings+t.placement_ms+t.cull_ms,"fieldMs":t.field_ms,"stepsMs":t.steps_ms,"coreMs":t.total_ms},
         // Which stages ran: placement and the cull run together, the contact
         // surface only under placement with surface contact, the plan for a
         // field request.

@@ -207,9 +207,12 @@ export interface Renderer {
   /** One tree on the canvas. Over a pair it lets the second tree go and
    *  hands the light's time back to the page's clock. */
   setTree(family: Family): Submitted;
+  /** Compiles in the background what this family's tree will be drawn
+   *  through, while it still grows. Changes nothing on the canvas. */
+  expect(family: Family): void;
   /** Uploads a pre-packed `STP1` Studio worker packet without running CPU
    *  growth, mass grid binning, or wind spatial mapping on the render thread. */
-  submitStudio?(family: Family, packet: Uint8Array): Submitted;
+  submitStudio(family: Family, packet: Uint8Array): Submitted;
   setTrunkCarving: WebRenderer["setTrunkCarving"];
   clearTrunkCarving(): void;
   trunkAt(height: number): { x: number; z: number; radius: number } | null;
@@ -271,6 +274,9 @@ export interface Renderer {
   requestRedraw(): void;
   /** Whether the last `frame()` call drew a complete frame into the canvas. */
   drewFrame(): boolean;
+  /** Whether the last `frame()` call still waited for the programs its picture
+   *  is drawn through; until they are there the canvas keeps the last one. */
+  preparing(): boolean;
   /** Draws when needed and returns true if another animation frame should be
    *  scheduled (active wind or a pending redraw), or false once settled. */
   frame(): boolean;
@@ -283,11 +289,11 @@ export interface Renderer {
   dispose(): void;
 }
 
-/** Loads the module once per page and puts a renderer on this canvas, its
- *  wood's programs compiled, so it can draw a tree once it resolves.
- *  Rejects with the renderer's own words when there is no WebGPU, only a
- *  software adapter, the device is refused, the browser refuses a program,
- *  or the device is lost while they compile. */
+/** Loads the module once per page and puts a renderer on this canvas. The
+ *  browser compiles what a picture is drawn through once `frame` asks for
+ *  it; `preparing` says that one still waits, and `frame` throws a refused
+ *  program or a lost device by name. Rejects with the renderer's own words
+ *  when there is no WebGPU, only a software adapter, or no device. */
 export async function createRenderer(
   canvas: HTMLCanvasElement,
   onResize?: () => void,
@@ -320,6 +326,7 @@ export async function createRenderer(
 
   return {
     setTree: (family) => JSON.parse(renderer.setTree(wire(family))) as Submitted,
+    expect: (family) => renderer.expect(wire(family)),
     submitStudio: (family, packet) =>
       JSON.parse(renderer.submitStudio(wire(family), packet)) as Submitted,
     setTrunkCarving: (...args) => renderer.setTrunkCarving(...args),
@@ -372,6 +379,7 @@ export async function createRenderer(
       renderer.setCamera(position[0], position[1], position[2], target[0], target[1], target[2]),
     requestRedraw: () => renderer.requestRedraw(),
     drewFrame: () => Boolean(renderer.drewFrame()),
+    preparing: () => Boolean(renderer.preparing()),
     frame: () => Boolean(renderer.frame()),
     stats: () => JSON.parse(renderer.stats()) as FrameStats,
     timing: async () => JSON.parse((await renderer.timing()) as string) as TimingReport,

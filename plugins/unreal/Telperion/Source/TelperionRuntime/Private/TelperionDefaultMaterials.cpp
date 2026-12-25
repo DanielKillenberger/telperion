@@ -59,8 +59,8 @@ namespace
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.7f;
-    constexpr float CurrentPathBFoliageMaterialGraphVersion = 5.7f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.8f;
+    constexpr float CurrentPathBFoliageMaterialGraphVersion = 6.0f;
 
 #if WITH_EDITOR
     // The core drops a leaf when its senescence reaches 1 (foliage_pack.rs), and
@@ -71,6 +71,8 @@ namespace
 
     // A floret's opening: 0 outside its own span of the bloom. A rachis (-1)
     // stands through the whole bloom; -2 is a flower with no draw of its own.
+    // So does the stalk of a flower in a forked cluster (StalkSeat.x above 0),
+    // since it may bear a flower that opens before its own.
     const TCHAR* FlowerOpenHlsl = TEXT(
         "float fScale = 1.0;\n"
         "if (SeasonFlowerParams.z > 1e-5 && AxisSeed >= -1.5) {\n"
@@ -83,7 +85,9 @@ namespace
         "        float x = frac(SeasonFlowerParams.x - SeasonFlowerParams.y - offset + 2.0) / life;\n"
         "        fScale = (x >= 1.0) ? 0.0 : min(smoothstep(0.0, 0.25, x), smoothstep(0.0, 0.25, 1.0 - x));\n"
         "    }\n"
-        "}\n");
+        "}\n"
+        "bool stalkStands = fScale > 0.001 || (StalkSeat.x > 0.0 &&\n"
+        "    frac(SeasonFlowerParams.x - SeasonFlowerParams.y + 2.0) < SeasonFlowerParams.z);\n");
 
     // An inflorescence moves with the wood at its seat (LeafPivot). A floret
     // opens about its own base; a stalk vertex, folded on that base in the mesh,
@@ -96,7 +100,7 @@ namespace
         "if (LeafUV0.x > -0.5) {\n"
         "    anchor = bladeOff - fromBase;\n"
         "    bladeOff = anchor + fromBase * fScale;\n"
-        "} else if (fScale > 0.001) {\n"
+        "} else if (stalkStands) {\n"
         "    FTelperionStalk stalk = TelperionStalkVertex(LeafUV0, TelperionStalkFromUE(LocalPos - fromBase) * 0.01,\n"
         "        normalize(TelperionStalkFromUE(-instToLocal[1])), normalize(TelperionStalkFromUE(instToLocal[2])),\n"
         "        normalize(TelperionStalkFromUE(instToLocal[0])), StalkSeat.x, StalkShare, FlowerStalkParams,\n"
@@ -568,7 +572,7 @@ namespace
                     "            float2 seedShape = blade_seed(frame, pivot, vary_ch(instId, 0u), 0u);\n"
                     "            float fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);\n"
                     "            expT += leaf_offset(frame, nT, LeafUV0.x, seedShape, LeafExtra.z);\n"
-                    "            float3 curl = leaf_surface_curl(LeafUV0, seedShape, LeafOpticsParams.x, LeafExtra.z, length(frame.xyz), fold);\n"
+                    "            float3 curl = leaf_surface_curl(LeafUV0, seedShape, LeafOpticsParams.x, LeafExtra.z, length(frame.xyz), fold, float2(leaf_half_width(frame, LeafUV0.y), 0.0));\n"
                     "            if (frame.w < 1024.0) {\n"
                     "                float3 upInst = normalize(mul(instToWorld, float3(0.0, 0.0, 1.0)));\n"
                     "                float3 sprayUp = float3(-upInst.y, upInst.z, upInst.x);\n"
@@ -812,6 +816,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     auto* PeelLate = AddVecParam(Mat, TEXT("PeelLate"), FLinearColor::Transparent);
     auto* PeelZones = AddVecParam(Mat, TEXT("PeelZones"), FLinearColor::Transparent);
     auto* BarkInnerPeriderm = AddVecParam(Mat, TEXT("BarkInnerPeriderm"), FLinearColor::Transparent);
+    auto* BarkMossStrength = AddScalarParam(Mat, TEXT("BarkMossStrength"), 0.5f);
     auto* BarkGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBBarkMaterialGraphVersion);
 
     // Unified Path B Bark PBR shader consuming canonical WGSL->HLSL math from TelperionMaterialMath.ush
@@ -1058,7 +1063,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "// Canonical geometry-driven biological weathering (velvet moss overcoat, runoff & humus).\n"
         "BarkWeatherOut weather = bark_weathering_eval(aboveM, radiusM, nWS.z, sunCos, mottle, recessH, sampleCavity, 0.0, baseRough, cover, ValleyConcavity, arc, alongM, footprint);\n"
         "float damp = weather.damp;\n"
-        "float mossMask = weather.moss_mask;\n"
+        "float mossMask = bark_moss_cover(weather.moss_mask, BarkMossStrength);\n"
         "float grainMod = 1.0 + detailZ + 0.6 * mottleStrength * smoothstep(0.0, 0.02, BarkMicroParams.z) * detailW;\n"
         "float3 bareCol = saturate(albedo * mottle * grainMod * weather.stain) * (1.0 - 0.16 * damp);\n"
         "float3 col = lerp(bareCol, weather.moss_albedo, mossMask);\n"
@@ -1142,6 +1147,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     AddCustomIn(BarkPbr, TEXT("PeelZones"), PeelZones, 5);
     AddCustomIn(BarkPbr, TEXT("BarkInnerPeriderm"), BarkInnerPeriderm, 5);
     AddCustomIn(BarkPbr, TEXT("BarkOrientationTint"), BarkOrientationTint, 5);
+    AddCustomIn(BarkPbr, TEXT("BarkMossStrength"), BarkMossStrength, 0);
     AddCustomIn(BarkPbr, TEXT("GraphVersion"), BarkGraphVersion, 0);
 
     BarkPbr->AdditionalOutputs.Reset();
@@ -1242,7 +1248,8 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     //   [4]    = Volumetric 3D sky_visibility in [0, 1]
     //   [5]    = Axis seed [0,1] or -1 for withered; on a flower its opening draw, -1 for a rachis
     //   [6]    = signed cohort; on a flower the share its stalks have grown out
-    //   [7..9] = pivot shift in cm; on a rachis [7] is its radius at the seat in metres
+    //   [7..9] = pivot shift in cm; on a rachis [7] is its radius at the seat in metres,
+    //              on a flower 1 where stalks fork, else 0
     auto* GrowthCohort = AddExpr<UMaterialExpressionPerInstanceCustomData>(Mat);
     GrowthCohort->DataIndex = 6u;
     GrowthCohort->ConstDefaultValue = 0.0f;
@@ -1314,7 +1321,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "if (IsFlowerOrgan > 0.5) {\n"))
         + FlowerOpenHlsl
         + FString(TEXT(
-        "    return fScale > 0.001 ? 1.0 : 0.0;\n"
+        "    return (UV0.x > -0.5 ? fScale > 0.001 : stalkStands) ? 1.0 : 0.0;\n"
         "}\n"))
         + LeafShedHlsl
         + FString(TEXT(
@@ -1353,6 +1360,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(LeafMaskExpr, TEXT("SeasonFlowerParams"), SeasonFlowerParams, 5);
     AddCustomIn(LeafMaskExpr, TEXT("AxisSeed"), CustomWithered, 0);
     AddCustomIn(LeafMaskExpr, TEXT("Sky"), CustomSkyVis, 0);
+    AddCustomIn(LeafMaskExpr, TEXT("StalkSeat"), GrowthDelta, 0);
 
     // Single-pass vertex-stage blade pose + limb WPO: WpoExpr computes WPO (output 0),
     // OutExpandedMeshLocalPos (output 1), and OutPosedNormalWS (output 2) once per BasePass vertex.
@@ -1382,6 +1390,9 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
 
     auto* LeafWorldPosExpr = AddExpr<UMaterialExpressionWorldPosition>(Mat);
     LeafWorldPosExpr->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
+    // Where the posed blade stands, for a normal made from its own axis.
+    auto* PosedWorldPosExpr = AddExpr<UMaterialExpressionWorldPosition>(Mat);
+    PosedWorldPosExpr->WorldPositionShaderOffset = WPT_CameraRelative;
 
     auto* FoliagePbr = AddExpr<UMaterialExpressionCustom>(Mat);
     FoliagePbr->Description = TEXT("TelperionUnifiedPathBFoliagePBR");
@@ -1395,8 +1406,14 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "bool isLeaf = !flower;\n"
         "bool nearTree = (TreeDistCm < 1250.0);\n"
         "bool mirrored = isLeaf && nearTree && (leaf_chirality(vary_ch(instId, 5u).x, LeafOpticalExtra.z) < 0.0);\n"
-        "bool front = (TwoSidedSign >= 0.0) != mirrored;\n"
-        "float3 geomN = normalize(front ? PosedNormalWS : -PosedNormalWS);\n"
+        "bool toward = (TwoSidedSign >= 0.0) != mirrored;\n"
+        "float3 geomN = normalize(toward ? PosedNormalWS : -PosedNormalWS);\n"
+        "// A closed shaft has no underside, and a coarser level's blade may stand for one side alone.\n"
+        "bool front = isLeaf ? leaf_front(frame.w, toward) : toward;\n"
+        "// Such a blade is shaded as the round parts it stands for.\n"
+        "if (isLeaf && leaf_is_flat(frame.w)) {\n"
+        "    geomN = leaf_round_normal(geomN, LeafView, UV0.y, ddx(PosedWorldPos), ddy(PosedWorldPos), ddx(UV0), ddy(UV0));\n"
+        "}\n"
         "float WitheredFlag = AxisSeed < 0 ? 1.0 : 0.0;\n"
         "float tint = flower || AxisSeed < 0 ? 0 : leaf_tint(Phase, SkyVisibility, 2*AxisSeed-1);\n"
         "float sen = max(tint, 0.0);\n"
@@ -1469,8 +1486,9 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
         "float width = max(coordFw.x, coordFw.y);\n"
         "float subpixel = leaf_filter(width, surface.w);\n"
         "float fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, sen);\n"
-        "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_surface_curl_slopes(UV0, seedShape, LeafOpticsParams.x, LeafOpticalExtra.z, length(frame.xyz), fold, dpdxM, dpdyM, dpdxUV, dpdyUV) * (1.0 - 0.5 * subpixel);\n"
-        "OutNormal = leaf_surface_normal(geomN, ddx(worldPosM), ddy(worldPosM), dpdxUV, dpdyUV, shape.xy, curlSlope, front ? 1.0 : -1.0, subpixel);\n"
+        "float lateral = leaf_lateral(frame, UV0.y);\n"
+        "float2 curlSlope = (flower || UV0.x <= 0.0) ? float2(0.0, 0.0) : leaf_surface_curl_slopes(UV0, seedShape, LeafOpticsParams.x, LeafOpticalExtra.z, length(frame.xyz), fold, dpdxM, dpdyM, dpdxUV, dpdyUV, float2(ddx(lateral), ddy(lateral))) * (1.0 - 0.5 * subpixel);\n"
+        "OutNormal = leaf_surface_normal(geomN, ddx(worldPosM), ddy(worldPosM), dpdxUV, dpdyUV, shape.xy, curlSlope, toward ? 1.0 : -1.0, subpixel);\n"
         "\n"
         "// Canonical front/back albedo, withered blend, margin, pigment, cohort & per-blade color.\n"
         "float3 face = leaf_face(LeafFrontColor.rgb, LeafBackColor.rgb, LeafDeadColor, front, WitheredFlag);\n"
@@ -1525,6 +1543,7 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageMaterial(
     AddCustomIn(FoliagePbr, TEXT("MeshLocalPos"), FoliageMeshLocalPosInterp, 0);
     AddCustomIn(FoliagePbr, TEXT("PosedNormalWS"), PosedNormalInterp, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafWorldPos"), LeafWorldPosExpr, 0);
+    AddCustomIn(FoliagePbr, TEXT("PosedWorldPos"), PosedWorldPosExpr, 0);
     AddCustomIn(FoliagePbr, TEXT("LimbId"), CustomLimbId, 0);
     AddCustomIn(FoliagePbr, TEXT("LeafPivot"), CustomLeafPivot, 0);
     AddCustomIn(FoliagePbr, TEXT("InstRand"), InstRand, 0);

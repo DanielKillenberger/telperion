@@ -32,6 +32,8 @@ pub use pipeline::Detail;
 // The stages' data contracts, at the paths consumers name them by.
 #[cfg(all(test, feature = "geometry"))]
 pub use pipeline::contract::footprint;
+#[cfg(feature = "geometry")]
+pub use pipeline::contract::steps;
 pub use pipeline::contract::{bias, branching, field, foliage, radius, surface, twigs};
 // The crate's own tests name it as its consumers do.
 #[cfg(test)]

@@ -4,12 +4,14 @@
 # Usage:
 #   scripts/ue-visual-qa.sh                     # Build FFI (if needed), build QA project, capture 5 PNGs + metrics.json, run pixel verifier
 #   scripts/ue-visual-qa.sh --recook-defaults   # Re-cook plugins/unreal/Telperion/Content/Materials/*.uasset in UE 5.9
+#   scripts/ue-visual-qa.sh --distances         # The tree at 1080p from 5, 15 and 40 m before its crown: a picture and a frame time each
 #   scripts/ue-visual-qa.sh --tree-checks       # Count what a picture cannot settle: loose blossoms, standing leaves, async years
 #
 # GPU & Desktop Safety:
 #   - NEVER opens a visible desktop window (-AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound).
-#   - Serializes GPU access via flock /tmp/telperion-gpu.lock with VK_LOADER_LAYERS_DISABLE=~implicit~.
-#   - Operates strictly inside ephemeral /tmp/telperion-ue-qa-project/ (never touches user sandbox projects).
+#   - Run it as `telperion-heavy 8 --card -- scripts/ue-visual-qa.sh ...` (docs/heavy-queue.md); alone it takes
+#     /tmp/telperion-gpu.lock itself. Both run with VK_LOADER_LAYERS_DISABLE=~implicit~.
+#   - Operates strictly inside ephemeral /var/tmp/telperion-ue-qa-project/ (never touches user sandbox projects).
 
 set -euo pipefail
 
@@ -18,8 +20,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 UE_ROOT="${UE_ROOT:-/home/daniel/UnrealEngine/UE_5.9}"
 # Fixed ephemeral staging path and mandatory GPU lock (never overridable so user projects
 # like ~/Projects/TelperionUE5Demo can never be touched and GPU locking can never be bypassed).
-readonly QA_PROJECT_DIR="/tmp/telperion-ue-qa-project"
-readonly QA_STAGE_LOCK="/tmp/telperion-ue-qa-stage.lock"
+readonly QA_PROJECT_DIR="/var/tmp/telperion-ue-qa-project"
+readonly QA_STAGE_LOCK="/var/tmp/telperion-ue-qa-stage.lock"
 readonly GPU_LOCK="/tmp/telperion-gpu.lock"
 OUT_DIR="${OUT_DIR:-/tmp/telperion-gallery/ue-visual-qa}"
 PRESET_ID="${PRESET_ID:-oregon-white-oak}"
@@ -28,6 +30,7 @@ SEED="${SEED:-42}"
 
 RECOOK_DEFAULTS=0
 TREE_CHECKS=()
+ONLY=(Blossoms Autumn Picture Levels Pose Years)
 SKIP_CARGO=0
 OPTICS=()
 for arg in "$@"; do
@@ -35,7 +38,8 @@ for arg in "$@"; do
     --recook-defaults) RECOOK_DEFAULTS=1 ;;
     --tree-checks) TREE_CHECKS+=(-TreeChecks) ;;
     --family=*) TREE_CHECKS+=("-Family=$(realpath -e -- "${arg#*=}")") ;;
-    --only=*) TREE_CHECKS+=("-Only=${arg#*=}") ;;
+    --only=*) ONLY=("${arg#*=}") ;;
+    --distances) OPTICS=(-Distances) ;;
     --leaf-optics) OPTICS=(-LeafOptics) ;;
     --leaf-tip) OPTICS=(-LeafOptics -LeafDetail -LeafTip) ;;
     --leaf-gallery) OPTICS=(-LeafOptics -LeafDetail -LeafGallery) ;;
@@ -46,7 +50,7 @@ for arg in "$@"; do
     --age=*) AGE_YEARS="${arg#*=}" ;;
     --seed=*) SEED="${arg#*=}" ;;
     -h|--help)
-      echo "Usage: $0 [--recook-defaults] [--tree-checks [--family=FILE] [--only=NAME]] [--skip-cargo] [--leaf-optics|--leaf-detail|--leaf-gallery|--leaf-tip] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
+      echo "Usage: $0 [--recook-defaults] [--tree-checks [--family=FILE] [--only=NAME]] [--skip-cargo] [--distances|--leaf-optics|--leaf-detail|--leaf-gallery|--leaf-tip] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
       exit 0
       ;;
     *)
@@ -72,10 +76,28 @@ if [[ ! -f "$REPO_ROOT/target/release/libtelperion_ffi.so" ]]; then
 fi
 
 # Serialize concurrent Visual QA invocations across staging, compilation, and capture so
-# parallel runs never clobber /tmp/telperion-ue-qa-project while keeping /tmp/telperion-gpu.lock
+# parallel runs never clobber /var/tmp/telperion-ue-qa-project while keeping /tmp/telperion-gpu.lock
 # scoped tightly around Vulkan execution.
 exec 9>"$QA_STAGE_LOCK"
-flock 9
+if [[ -n "${TELPERION_CARD:-}" ]]; then
+  # A run without the queue may hold the stage while it waits for the card this job has.
+  flock -n 9 || { echo "ERROR: another visual QA run is staging; not waiting with the card held" >&2; exit 1; }
+else
+  flock 9
+fi
+
+# Runs with the card: `telperion-heavy --card` holds it already, else its lock is taken here, for at most
+# ten minutes. Neither lock reaches the helpers Unreal leaves behind (zenserver, UnrealTraceServer).
+on_card() {
+  if [[ -n "${TELPERION_CARD:-}" ]]; then "$@" 9>&-; else flock -o "$GPU_LOCK" timeout -k 10 590 "$@" 9>&-; fi
+}
+
+# The editor with the QA project, offscreen.
+editor() {
+  on_card env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
+    "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" "$QA_PROJECT_DIR/TelperionVisualQA.uproject" "$@" \
+    -AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound -NoShaderDistrib
+}
 
 echo "[2/4] Staging ephemeral UE 5.9 QA project in $QA_PROJECT_DIR..."
 mkdir -p "$QA_PROJECT_DIR/Config" \
@@ -102,7 +124,8 @@ if [[ "$RECOOK_DEFAULTS" -eq 1 ]]; then
 else
   cp -a "$REPO_ROOT/plugins/unreal/Telperion/Content" "$QA_PROJECT_DIR/Plugins/Telperion/"
 fi
-cp -a "$REPO_ROOT/plugins/unreal/Telperion/Source" "$QA_PROJECT_DIR/Plugins/Telperion/"
+# Without -a: with their old times, a source compiled here for another checkout would count as up to date.
+cp -r "$REPO_ROOT/plugins/unreal/Telperion/Source" "$QA_PROJECT_DIR/Plugins/Telperion/"
 cp -f "$REPO_ROOT/crates/telperion-ffi/include/telperion.h" \
       "$QA_PROJECT_DIR/Plugins/Telperion/ThirdParty/Telperion/include/telperion.h"
 cp -f "$REPO_ROOT/target/release/libtelperion_ffi.so" \
@@ -200,13 +223,7 @@ env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH \
 
 if [[ "$RECOOK_DEFAULTS" -eq 1 ]]; then
   echo "[4/4] Re-cooking Path B default .uasset files in UE 5.9 (offscreen Vulkan)..."
-  flock "$GPU_LOCK" env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
-    "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" \
-    "$QA_PROJECT_DIR/TelperionVisualQA.uproject" \
-    -run=TelperionVisualQA \
-    -RecookDefaults="$REPO_ROOT/plugins/unreal/Telperion/Content/Materials" \
-    -AllowCommandletRendering -RenderOffScreen -vulkan \
-    -unattended -nop4 -nosplash -nosound -NoShaderDistrib
+  editor -run=TelperionVisualQA -RecookDefaults="$REPO_ROOT/plugins/unreal/Telperion/Content/Materials"
   echo "Re-cooked assets in $REPO_ROOT/plugins/unreal/Telperion/Content/Materials:"
   ls -lh "$REPO_ROOT/plugins/unreal/Telperion/Content/Materials"
   exit 0
@@ -215,28 +232,22 @@ fi
 if (( ${#TREE_CHECKS[@]} )); then
   # Ray tracing on, so the crown's shadow pieces are built and counted too.
   echo "[4/4] Counting what the plugin draws..."
-  flock "$GPU_LOCK" env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
-    "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" \
-    "$QA_PROJECT_DIR/TelperionVisualQA.uproject" \
-    -run=TelperionTreeChecks "${TREE_CHECKS[@]}" \
-    -ini:Engine:[/Script/Engine.RendererSettings]:r.RayTracing=1,[/Script/Engine.RendererSettings]:r.SkinCache.CompileShaders=True \
-    -AllowCommandletRendering -RenderOffScreen -vulkan \
-    -unattended -nop4 -nosplash -nosound -NoShaderDistrib
+  FAILED=()
+  for name in "${ONLY[@]}"; do  # each has its own turn on the card
+    editor -run=TelperionTreeChecks "${TREE_CHECKS[@]}" "-Only=$name" \
+      -ini:Engine:[/Script/Engine.RendererSettings]:r.RayTracing=1,[/Script/Engine.RendererSettings]:r.SkinCache.CompileShaders=True \
+      || FAILED+=("$name")
+  done
+  if (( ${#FAILED[@]} )); then
+    echo "ERROR: failed or cut off: ${FAILED[*]}" >&2
+    exit 1
+  fi
   exit 0
 fi
 
 mkdir -p "$OUT_DIR"
 echo "[4/4] Running offscreen UE 5.9 Vulkan Visual QA capture into $OUT_DIR..."
-flock "$GPU_LOCK" env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
-  "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" \
-  "$QA_PROJECT_DIR/TelperionVisualQA.uproject" \
-  -run=TelperionVisualQA \
-  -OutDir="$OUT_DIR" \
-  -Preset="$PRESET_ID" \
-  -Age="$AGE_YEARS" \
-  -Seed="$SEED" "${OPTICS[@]}" \
-  -AllowCommandletRendering -RenderOffScreen -vulkan \
-  -unattended -nop4 -nosplash -nosound -NoShaderDistrib
+editor -run=TelperionVisualQA -OutDir="$OUT_DIR" -Preset="$PRESET_ID" -Age="$AGE_YEARS" -Seed="$SEED" "${OPTICS[@]}"
 
 if (( ${#OPTICS[@]} )); then exit 0; fi
 echo "Running deterministic pixel & metric verifier..."

@@ -6,7 +6,7 @@
  * with optional valley planting - and then its certificate. Hidden: nothing on
  * the site links here and robots are asked to stay away.
  * ------------------------------------------------------------------ */
-import { WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
+import { plainError, WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { decodeMap } from "./face";
@@ -119,6 +119,7 @@ function GiftPage({ token }: { token: string }) {
       const opening = missing ? null : Stage.open(canvasRef.current!).then(stage => {
         if (gone) { stage.dispose(); return null; }
         stageRef.current = stage;
+        stage.onLost = setGpu;
         return stage;
       }).catch(e => {
         if (!gone) setGpu(String(e));
@@ -141,7 +142,7 @@ function GiftPage({ token }: { token: string }) {
       }
       const stage = await opening;
       if (gone || !stage) return;
-      setGpu(null);
+      setGpu(lost => lost ?? null);
       if (state.family) stage.show(state.family);
       const c = state.carving;
       if (state.status === "planted" && c && state.faceUrl) {
@@ -213,6 +214,7 @@ function GiftPage({ token }: { token: string }) {
         stageRef.current = null;
         try {
           const empty = await Stage.open(stage.canvas);
+          empty.onLost = setGpu;
           if (canvasRef.current) stageRef.current = empty;
           else empty.dispose();
         } catch (error) { setGpu(String(error)); }
@@ -244,7 +246,7 @@ function GiftPage({ token }: { token: string }) {
     <canvas ref={canvasRef} className="gift-canvas" aria-label="Your tree, live" />
     {!gift && <div className="gift-busy gift-opening" role="status">Opening your gift…</div>}
     {gift && gpu && (issue ? <WebGpuCard issue={issue} /> : <main className="gift-message">
-      <h1>Your tree can’t be drawn here</h1><p>{gpu}</p></main>)}
+      <h1>Your tree can’t be drawn here</h1><p>{plainError(gpu)}</p></main>)}
     {gift && !gpu && <>
       {!planted && <nav className="gift-steps" aria-label="Steps">
         {(["design", "face", "plant"] as Step[]).map((s, i) =>

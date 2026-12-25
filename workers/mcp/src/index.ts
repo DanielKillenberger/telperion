@@ -2,12 +2,15 @@
  * the Studio tab. Served from its own workers.dev host, or reached through
  * the Pages site's forwarding functions (docs/remote-mcp-deploy.md). */
 
+import { fileGap, type Gap, type Proof } from "./gap";
+import { judge, type Case } from "./judge";
 import { handle } from "./mcp";
-import { byteLength, JSON_MAX, newCode, type Created } from "./protocol";
+import { ASK_MAX, byteLength, JSON_MAX, newCode, type Created } from "./protocol";
+import { Quota } from "./quota";
 import { sha256, StudioSession } from "./session";
 import type { Env } from "./types";
 
-export { StudioSession };
+export { Quota, StudioSession };
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -72,12 +75,39 @@ async function create(request: Request, env: Env) {
   return json({ error: "Could not allocate a session code" }, 503);
 }
 
+/** What only this server may do for a tab: ask the judge, or file a gap. The
+ *  tab shows its host token, which no AI client ever sees. */
+async function ask(request: Request, env: Env, code: string, what: "judge" | "gap") {
+  if (request.method !== "POST") return json({ error: "Use POST" }, 405);
+  const token = request.headers.get("Authorization")?.replace(/^Bearer /, "") ?? "";
+  const session = env.SESSIONS.get(env.SESSIONS.idFromName(code));
+  const { allowed } = await (await session.fetch(new Request("https://session/allow", {
+    method: "POST", body: JSON.stringify({ token }),
+  }))).json() as { allowed: boolean };
+  if (!allowed) return json({ error: "Wrong host token" }, 403);
+  const address = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  if (!(await env.CREATE_LIMIT?.limit({ key: "ask " + address }))?.success) return json({ error: "Too many requests. Wait a minute and try again." }, 429);
+  if (Number(request.headers.get("Content-Length") ?? 0) > ASK_MAX) return json({ error: "Request body over 2 MiB" }, 413);
+  const text = await request.text();
+  if (byteLength(text) > ASK_MAX) return json({ error: "Request body over 2 MiB" }, 413);
+  const who = await sha256(address);
+  try {
+    const body = JSON.parse(text);
+    return json(what === "judge" ? await judge(env, body as Case, who)
+      : await fileGap(env, (body as { gap: Gap }).gap, (body as { proof: Proof }).proof, who), 200);
+  } catch (error) {
+    console.error(error);
+    return json({ error: "The request could not be read" }, 400);
+  }
+}
+
 export async function route(request: Request, env: Env): Promise<Response> {
   const path = new URL(request.url).pathname.replace(/\/$/, "");
   const socket = path.match(/^\/api\/mcp\/sessions\/([0-9A-Z]{4}-[0-9A-Z]{4})\/ws$/);
   if (socket) return env.SESSIONS.get(env.SESSIONS.idFromName(socket[1])).fetch(request);
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-  const response = path === "/mcp" ? await mcp(request, env)
+  const asked = path.match(/^\/api\/mcp\/sessions\/([0-9A-Z]{4}-[0-9A-Z]{4})\/(judge|gap)$/);
+  const response = asked ? await ask(request, env, asked[1], asked[2] as "judge" | "gap") : path === "/mcp" ? await mcp(request, env)
     : path === "/api/mcp/sessions" ? await create(request, env)
     : json({ error: "Not found" }, 404);
   const headers = new Headers(response.headers);

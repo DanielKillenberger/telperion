@@ -34,6 +34,7 @@ pub struct Uniforms {
     /// by `leaf_kept` while `sphere.w` stays the true bounding sphere radius;
     /// `.y` carries the conservative frustum-only cull radius when form
     /// variation is active (`0.0` when dormant); `.zw` reserved.
+    /// `.z` is `Instances::overlap`.
     pub thin: [f32; 4],
 }
 
@@ -50,25 +51,29 @@ pub fn pixels_per_metre(height: f64, field_of_view: f64) -> f64 {
     (height / 2.0) / (field_of_view.to_radians() / 2.0).tan()
 }
 
-/// The element's bounding sphere at the origin: the centre of its extent, and
-/// the furthest vertex from that centre.
+/// The element's bounding sphere at the origin: the centre of its finest
+/// level's extent, and that level's furthest vertex from it. It says how large
+/// the element is, so a coarser level's wider parts do not count.
 pub fn sphere(element: &Element) -> [f32; 4] {
-    let Some((min, max)) = element
-        .positions
-        .iter()
-        .fold(None, |bounds, &p| match bounds {
-            None => Some((p, p)),
-            Some((min, max)) => Some((
-                Vec3::new(min.x.min(p.x), min.y.min(p.y), min.z.min(p.z)),
-                Vec3::new(max.x.max(p.x), max.y.max(p.y), max.z.max(p.z)),
-            )),
-        })
-    else {
+    let finest: std::collections::BTreeSet<u32> = element.indices.iter().copied().collect();
+    let corners: Vec<Vec3> = match finest.is_empty() {
+        true => element.positions.clone(),
+        false => finest
+            .iter()
+            .map(|&i| element.positions[i as usize])
+            .collect(),
+    };
+    let Some((min, max)) = corners.iter().fold(None, |bounds, &p| match bounds {
+        None => Some((p, p)),
+        Some((min, max)) => Some((
+            Vec3::new(min.x.min(p.x), min.y.min(p.y), min.z.min(p.z)),
+            Vec3::new(max.x.max(p.x), max.y.max(p.y), max.z.max(p.z)),
+        )),
+    }) else {
         return [0.0; 4];
     };
     let centre = (min + max) * 0.5;
-    let radius = element
-        .positions
+    let radius = corners
         .iter()
         .fold(0.0_f64, |far, p| far.max(p.distance_squared(centre)))
         .sqrt();
@@ -128,31 +133,27 @@ pub fn cull_sphere(element: &Element) -> [f32; 4] {
 /// `levels[0]` has positive deviation `d0` so thinning enlargement never
 /// bounces a coarsest-level shoot back to a finer LOD.
 pub fn thin_radius(element: &Element) -> f32 {
-    let Some((min, max)) = element
-        .positions
-        .iter()
-        .fold(None, |bounds, &p| match bounds {
-            None => Some((p, p)),
-            Some((min, max)) => Some((
-                Vec3::new(min.x.min(p.x), min.y.min(p.y), min.z.min(p.z)),
-                Vec3::new(max.x.max(p.x), max.y.max(p.y), max.z.max(p.z)),
-            )),
-        })
-    else {
+    let round = element.section_roundness.clamp(0.0, 1.0);
+    if round <= 0.0 || !has_disjoint_far_envelope(element) {
+        return sphere(element)[3];
+    }
+    let corners = element.corners();
+    let Some((min, max)) = corners.iter().fold(None, |bounds, &p| match bounds {
+        None => Some((p, p)),
+        Some((min, max)) => Some((
+            Vec3::new(min.x.min(p.x), min.y.min(p.y), min.z.min(p.z)),
+            Vec3::new(max.x.max(p.x), max.y.max(p.y), max.z.max(p.z)),
+        )),
+    }) else {
         return 0.0;
     };
     let centre = (min + max) * 0.5;
-    let r = element
-        .positions
+    let r = corners
         .iter()
         .fold(0.0_f64, |far, p| far.max(p.distance_squared(centre)))
         .sqrt();
     if r <= 0.0 {
         return 0.0;
-    }
-    let round = element.section_roundness.clamp(0.0, 1.0);
-    if round <= 0.0 || !has_disjoint_far_envelope(element) {
-        return r as f32;
     }
     let e1 = coarsest_minor_extent(element).unwrap_or_else(|| {
         let mut exts = [max.x - min.x, max.y - min.y, max.z - min.z];
@@ -173,8 +174,12 @@ pub fn thin_radius(element: &Element) -> f32 {
     tr as f32
 }
 
-/// True iff `levels[0]` is a non-empty far envelope whose vertex indices are
-/// completely disjoint from the finest level `element.indices`.
+/// The indices of a composite shoot's far card, its three quads.
+const FAR_CARD: usize = 18;
+
+/// True iff `levels[0]` is a far card whose vertex indices are completely
+/// disjoint from the finest level `element.indices`. A level of the shoot's
+/// parts is no such envelope: they are thinned as the finest is.
 fn has_disjoint_far_envelope(element: &Element) -> bool {
     if element.levels.len() < 2 || element.indices.is_empty() {
         return false;
@@ -186,7 +191,7 @@ fn has_disjoint_far_envelope(element: &Element) -> bool {
     else {
         return false;
     };
-    if l0.is_empty() {
+    if l0.is_empty() || l0.len() > FAR_CARD {
         return false;
     }
     let mut fine_used = vec![false; element.positions.len()];
@@ -716,19 +721,26 @@ mod tests {
                 Preset::YoshinoCherry,
                 "yoshino-cherry",
                 1.08,
-                &[(26, 7.1), (36, 4.8), (58, 2.4), (188, 0.95), (698, 0.0)],
+                &[
+                    (18, 8.9),
+                    (28, 7.1),
+                    (38, 4.8),
+                    (60, 2.4),
+                    (188, 0.95),
+                    (698, 0.0),
+                ],
             ),
             (
                 Preset::Telperion,
                 "telperion",
                 1.21,
-                &[(26, 87.0), (36, 42.0), (58, 21.2), (186, 10.8), (696, 0.0)],
+                &[(18, 184.0), (38, 42.0), (60, 21.2), (186, 10.8), (696, 0.0)],
             ),
             (
                 Preset::Laurelin,
                 "laurelin",
                 1.43,
-                &[(30, 187.0), (42, 95.0), (66, 49.0), (180, 28.0), (802, 0.0)],
+                &[(20, 187.0), (44, 95.0), (68, 49.0), (190, 28.0), (802, 0.0)],
             ),
         ];
 

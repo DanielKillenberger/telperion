@@ -3,6 +3,8 @@
  * in the user's tab, which validates with Studio's own rules. */
 
 import { SHOTS } from "../../../apps/studio/fit/camera";
+import { ROWS_MAX } from "./gap";
+import { PHOTOGRAPHS_MAX, SIZES } from "./judge";
 
 export const INSTRUCTIONS = `Telperion grows trees botanically in the user's browser. The user opens Tree Studio, starts a live session in the AI Fit tab and gives you a code like K7M4-Q2P9; pass it as session_code to every tool.
 
@@ -15,7 +17,8 @@ Once the user asks to fit or inspect a tree:
 4. Record sources with add_research (notes, http(s) URLs, per-row citations). Rows under /traits/wood/ need a citation from a real source the user gave; never invent one.
 5. Raise /bloom/flowering to flower naturally and /bloom/axillaryShare to develop clusters in distal leaf axils. When /supernatural/enabled is true, explicit /supernatural/flowering/age0..age14 overrides take precedence even at zero. /bloom/lateralFlowering flowers the side buds along young shoots (cherries), and /bloom/oldWoodFlowering recruits older buds; both act independently of the tips. Check metrics.floret_instances and metrics.flowering, and inspect blossoms with capture_view({ camera: "closeup_crown" }).
 6. set_tree_metadata sets the specimen's Public Library draft metadata (it does not create an official built-in preset); name the specimen as soon as its species is known (step 2). When the user wants to publish, look at get_studio_state's metadata: author and licence are already there when the user has published from this browser before, and the licence is CC BY 4.0 (anyone may use the tree if they name its maker) unless they choose another. A preset or library tree whose shape nobody changed is refused; change it first. Ask only for what publish.missing_fields names, then call publish_to_library. Where Studio has a human check, the tree is NOT published by that call: tell the user to go to the Studio tab in their browser, do the human check in the open form and press Add to library.
-7. Engine gaps: if a requested species or tree form genuinely cannot be reached by any parameter combination, do not silently settle for a poor approximation or file an unsubstantiated complaint. Follow the report-engine-gap MCP prompt (fetch it with prompts/get; it is a prompt, not a tool: audit search_parameters and get_parameters, run at least one concrete boundary experiment with apply_patch + capture_view + get_studio_state, prove why it is structurally unreachable, and propose a continuous dormant-at-0 tree-space capability), then call the draft_engine_gap_issue tool with tools/call (passing session_code when live), show the full draft to the user, and require explicit confirmation before filing.`;
+7. When a tree seems finished, and before publishing, offer check_tree: a judge that has not seen this conversation looks at three specimens and lists where they differ. For a real species pass photographs and published sizes with their source; for an imaginary tree pass the user's description. For each severe fault the reply names parameter moves worth trying, or a gap in the engine. Tell the user the faults as they are, try the moves, keep one only when capture_view shows the tree closer to the photograph or the description, and check again. It says nothing on whether the tree is good enough: the user decides that, and whether to publish.
+8. If parameters cannot reach what is asked, or check_tree suspects a gap, do not settle for a poor likeness and do not claim a gap without proof. Pick the parameters that could plausibly do it, grow them with try_parameters, and look at both ends of the nearest with draw. Then call file_engine_gap: it says whether the engine must change, a parameter is broken, or proof is missing. It shows the text first; the user must agree before you call it with the code that came with it, because the issue is public.`;
 
 const code = { type: "string", description: "The live session code shown in Studio's AI Fit tab, e.g. K7M4-Q2P9." };
 const citations = { type: "object", additionalProperties: { type: "string" },
@@ -118,60 +121,40 @@ export const TOOLS = [
       notes: text("Research notes to append."), sources: { type: "array", items: { type: "string" }, description: "Reference URLs to add." },
       confirm: { type: "boolean", description: "Publish now where no human check is configured." } },
     [], { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }),
-  { name: "draft_engine_gap_issue", title: "Draft an engine-gap GitHub issue",
-    description: "Zero-side-effect proof-enforcing drafter for a missing Telperion engine capability: the callable tool that follows the report-engine-gap MCP prompt (prompts/get). Refuses unproven drafts; validates audited parameters, concrete boundary experiments, structural proof, and a continuous dormant-at-0 tree-space proposal, optionally enriches with live get_studio_state when session_code is provided, and returns standardized Markdown, a 1-click GitHub new-issue URL, and a shell-safe gh CLI command. Never posts an issue; always show the full draft and get explicit user approval before filing.",
-    inputSchema: {
-      type: "object",
-      required: ["target_species", "missing_capability", "dials_checked", "boundary_attempts", "why_unreachable", "proposed_continuous_fix"],
-      properties: {
-        target_species: text("Target species or tree form that could not be reached, e.g. 'Weeping willow (Salix babylonica)'."),
-        missing_capability: text("Short summary of the missing core engine capability."),
-        dials_checked: {
-          type: "array", minItems: 1,
-          description: "Non-empty audit of relevant get_parameters rows checked before claiming a gap.",
-          items: {
-            type: "object",
-            required: ["path", "bounds_or_behavior", "why_insufficient"],
-            properties: {
-              path: text("Parameter path from get_parameters."),
-              bounds_or_behavior: text("Observed bounds, unit, or dormancy behaviour."),
-              why_insufficient: text("Why this parameter cannot reach the requested species or form."),
-            },
-          },
-        },
-        boundary_attempts: {
-          type: "array", minItems: 1,
-          description: "Non-empty record of concrete boundary/extreme experiments run in live Studio (apply_patch + capture_view + get_studio_state).",
-          items: {
-            type: "object",
-            required: ["preset", "age", "seed", "patch", "observed_result"],
-            properties: {
-              preset: text("Starting preset slug or tree name."),
-              age: { type: "integer", minimum: 1, description: "Tested age in whole years." },
-              seed: { type: "integer", minimum: 0, maximum: 4294967295, description: "Tested specimen seed." },
-              patch: { type: "object", additionalProperties: { type: ["number", "boolean", "null"] },
-                description: "Non-empty map of tested parameter paths to extreme/boundary values." },
-              observed_result: text("Measured metrics (height, bounds, foliage/floret counts) and visual observations."),
-            },
-          },
-        },
-        why_unreachable: text("Concrete structural, geometric, or botanical proof of why no valid parameter combination can reach the target."),
-        proposed_continuous_fix: text("Proposed continuous tree-space mechanism (dormant at 0, zero species switches/fallbacks) and verifiable acceptance check."),
-        references: {
-          type: "array",
-          description: "Optional botanical or architectural references supporting the gap and proposed fix.",
-          items: {
-            type: "object",
-            required: ["title"],
-            properties: {
-              title: text("Reference title or citation."),
-              url: text("Optional http(s) reference URL."),
-              excerpt: text("Optional brief relevant excerpt or measurement."),
-            },
-          },
-        },
-        session_code: { type: "string", description: "Optional live Studio session code (e.g. K7M4-Q2P9) to attach a live get_studio_state snapshot; falls back gracefully if offline." },
-      },
-    },
-    annotations: read },
+  tool("try_parameters", "Try parameters at their ends",
+    "Grow the live tree, off the page, with each named parameter alone at both its ends and at two values between, and report what each changed: whether the shape differs, height, spread, trunk, leaves. With draw it also returns one picture of the tree as it is and with that parameter at each end, in the current view and camera, which takes the page for a moment. Adds no timeline step. Takes a while: it answers with status running and how far it is; call it again with the same paths until status is done.",
+    { paths: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 12, description: "Row paths from search_parameters." },
+      draw: text("One of the paths, to see both its ends: the one that comes nearest.") }, ["paths"], read),
+  tool("check_tree", "Find what differs and what to try",
+    "An independent judge looks at three specimens of the live tree, whole and close, with their measurements, and names where they differ from the real plant or the description. Each severe fault comes with parameter moves worth trying (row, value now, value to try; none of them tried yet), or with the gap the engine seems to have and the open issue for it if there is one, or with neither when it is not known. A fault marked measured comes from the numbers and has moves only. It gives no verdict: the user decides whether a tree is good enough. The judge sees nothing of this conversation. Studio must stay visible while the pictures are drawn. Takes a few minutes: call it again with the same input until status is done. Needs a judge on the server; without one it returns the numbers and says so.",
+    { kind: { type: "string", enum: ["real", "imaginary"], description: "A real species, or a tree somebody imagined." },
+      description: text("For an imaginary tree: what it should be, in the user's words. Up to 2000 characters."),
+      sizes: { type: "object", additionalProperties: false, description: "For a real species: sizes published sources give, in metres.",
+        properties: Object.fromEntries(SIZES.map(key => [key, { type: "object", additionalProperties: false, required: ["source"], properties: {
+          low: { type: "number", exclusiveMinimum: 0 }, high: { type: "number", exclusiveMinimum: 0 },
+          source: text("Where it is published, with the words it uses. Never invented.") } }])) },
+      photographs: { type: "array", maxItems: PHOTOGRAPHS_MAX, description: "Photographs of the real plant, best at the age shown: the whole plant, its leaves or flowers, its trunk.",
+        items: { type: "object", additionalProperties: false, required: ["url", "shows"], properties: {
+          url: text("The picture file itself, on upload.wikimedia.org or iNaturalist's open data."), shows: text("The part, and the plant's age or size if known.") } } } },
+    ["kind"], { ...read, openWorldHint: true }),
+  tool("file_engine_gap", "Report what the engine cannot do",
+    "For a fault no parameter mends. Checks the proof from try_parameters on the tree as it stands and answers engine_change, defect (a parameter that should act and does not) or not_known with what is missing. With an engine change it returns the text of a public GitHub issue and a code; after the user agreed to that text, the same input with confirm: that code files it, or adds this tree to the issue that has the gap already. The issue holds the tree and its values, never the session code or anything about the user.",
+    { title: text("The missing ability in a few words, without the species."),
+      fault: text("What is wrong with the tree, as one sees it beside the real plant or the description."),
+      severity: { type: "string", enum: ["fatal", "major"], description: "How bad the fault is. A minor one is not filed." },
+      rows: { type: "array", minItems: 1, maxItems: ROWS_MAX, description: "Every parameter that could plausibly do it, each tried with try_parameters, and at least the nearest one drawn.",
+        items: { type: "object", additionalProperties: false, required: ["path", "why"], properties: { path: text("Row path."), why: text("Why no value of it reaches the tree."),
+          awake: text("If it changes nothing and may be asleep: why it is awake here."), flat: text("If several values give one tree: why that is right."),
+          seen: text("If it changes looks and not shape: what changed in the pictures.") } } },
+      missing: text("What the engine lacks: the growth or the organ, not the look."),
+      proposal: { type: "object", additionalProperties: false, required: ["row", "meaning", "unit", "low", "high"], description: "One continuous parameter that would do it, for every tree.",
+        properties: { row: text("A new path, e.g. /canopy/petioleTwist."), meaning: text("What it does, naming no species."), unit: text("Its unit."),
+          low: { type: "number", maximum: 0 }, high: { type: "number", exclusiveMinimum: 0, description: "At 0 every tree is as today." } } },
+      cause: text("The cause in the plant's development."), organ: text("Which organ the engine has comes nearest, and why it does not do."),
+      seeds: text("How trees of different seeds would differ."), acceptance: text("A test that fails today and passes once it is built."),
+      values: { type: "boolean", description: "false leaves the tree's values and link out of the issue." },
+      same_as: { type: "integer", minimum: 0, description: "The number of the open issue that is the same gap, or 0 for none of them, when asked." },
+      confirm: text("The code returned with the text, once the user has read it and wants it filed.") },
+    ["title", "fault", "severity", "rows", "missing", "proposal", "cause", "organ", "seeds", "acceptance"],
+    { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true }),
 ];

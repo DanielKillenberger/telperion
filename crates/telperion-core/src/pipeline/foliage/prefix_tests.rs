@@ -1,7 +1,7 @@
 //! The prefix order (fn-389 R2): the same leaves, in step with their owners,
 //! the same every run, and every prefix spread over the whole crown.
 use super::{morton3d, order_prefix, stride};
-use crate::pipeline::foliage::{Instances, Leaf, Reference, RECORD_UNQUANTISED};
+use crate::pipeline::foliage::{Element, Instances, Leaf, Reference, RECORD_UNQUANTISED};
 use crate::pipeline::{self, Request};
 use crate::presets::Preset;
 use crate::Family;
@@ -66,7 +66,7 @@ fn a_crown_of_two_or_fewer_keeps_its_order() {
     let mut i = Instances::new(Reference::default());
     i.leaves = vec![[1, 2, 3], [0, 0, 0]];
     let mut owners = vec![7, 9];
-    order_prefix(&mut i, Some(&mut owners)).unwrap();
+    order_prefix(&mut i, &Element::default(), Some(&mut owners)).unwrap();
     assert_eq!((i.leaves, owners), (vec![[1, 2, 3], [0, 0, 0]], vec![7, 9]));
 }
 
@@ -74,7 +74,7 @@ fn a_crown_of_two_or_fewer_keeps_its_order() {
 fn owners_out_of_step_are_refused() {
     let mut i = Instances::new(Reference::default());
     i.leaves = vec![[0, 1, 2], [0, 3, 4], [0, 5, 6]];
-    let refused = order_prefix(&mut i, Some(&mut vec![0, 1]));
+    let refused = order_prefix(&mut i, &Element::default(), Some(&mut vec![0, 1]));
     assert!(matches!(refused, Err(crate::Error::InvalidInput(_))));
 }
 
@@ -88,7 +88,7 @@ fn the_order_keeps_every_leaf_and_its_owner_in_step() {
         assert_eq!(first.leaves, placed(&f, false).leaves, "{preset:?}");
         let mut again = first.clone();
         let mut owners: Vec<u32> = (0..again.leaves.len() as u32).collect();
-        order_prefix(&mut again, Some(&mut owners)).unwrap();
+        order_prefix(&mut again, &Element::default(), Some(&mut owners)).unwrap();
         for (j, &o) in owners.iter().enumerate() {
             assert_eq!(again.leaves[j], first.leaves[o as usize], "{preset:?}");
             assert_eq!(again.unquantised[j], first.unquantised[o as usize]);
@@ -97,7 +97,7 @@ fn the_order_keeps_every_leaf_and_its_owner_in_step() {
         sorted.sort_unstable();
         assert!(sorted.iter().enumerate().all(|(i, &o)| i as u32 == o));
         let mut twice = first.clone();
-        order_prefix(&mut twice, None).unwrap();
+        order_prefix(&mut twice, &Element::default(), None).unwrap();
         assert_eq!(twice.leaves, again.leaves, "{preset:?}");
     }
 }

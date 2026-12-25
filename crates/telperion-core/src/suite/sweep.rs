@@ -89,6 +89,7 @@ const HELD: &[&str] = &[
     "/bloom/oldWoodFlowering",
     // The cherry flowers from its side buds, on stalks that leave one point.
     "/bloom/axillaryShare",
+    "/bloom/stalkBranching",
     "/bloom/rachis",
     "/bloom/fruitSet",
     "/bloom/ovaryExpansion",
@@ -113,6 +114,7 @@ const HELD: &[&str] = &[
     "/canopy/leafletFanSpread",
     "/canopy/leafletFanArc",
     "/canopy/leafletTaper",
+    "/canopy/leafletJoin",
     "/canopy/pinnaContinuation",
     "/canopy/rachisArch",
     "/canopy/terminalLeaflet",
@@ -240,6 +242,8 @@ const HELD: &[&str] = &[
     "/canopy/branchRosette",
     "/canopy/apicalTuft",
     "/canopy/basalShedding",
+    // Only the date palm moves the moss, and it is not in this walk.
+    "/material/barkMoss",
 ];
 
 fn family(id: &str) -> Family {

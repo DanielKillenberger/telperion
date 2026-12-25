@@ -69,8 +69,8 @@ FTelperionMeshDraft::FTelperionMeshDraft(const TArray<FTelperionMeshLod>& Lods, 
     for (int32 LodIdx = 0; LodIdx < NumLods; ++LodIdx)
     {
         FillLevel(RenderData->LODResources[LodIdx], Lods[LodIdx], Options);
-        RenderData->ScreenSize[LodIdx].Default = Lods[LodIdx].ScreenSize;
-        ScreenSizes.Add(Lods[LodIdx].ScreenSize);
+        ScreenSizes.Add(Lods[LodIdx].ScreenSize * Options.PadScale);
+        RenderData->ScreenSize[LodIdx].Default = ScreenSizes.Last();
     }
 
     if (Options.UnfoldedRadiusCm > 0.0f)
@@ -142,6 +142,8 @@ UStaticMesh* FTelperionMeshDraft::Commit(UObject* Outer, const TCHAR* Name)
     Mesh->bSupportRayTracing = true;
 
     FStaticMaterial Slot(nullptr, Options.SlotName);
+    // Cooked games never fill this in, and texture streaming reports an unset one as an error.
+    Slot.UVChannelData.bInitialized = true;
 #if WITH_EDITORONLY_DATA
     Slot.ImportedMaterialSlotName = Options.SlotName;
     for (int32 LodIdx = 0; LodIdx < ScreenSizes.Num(); ++LodIdx)
@@ -180,31 +182,4 @@ UStaticMesh* FTelperionMeshDraft::Commit(UObject* Outer, const TCHAR* Name)
         BodySetup->InvalidatePhysicsData();
     }
     return Mesh;
-}
-
-bool CompactLod(
-    const TArray<FStaticMeshBuildVertex>& Vertices,
-    const TArray<uint32>& Indices,
-    float ScreenSize,
-    FTelperionMeshLod& OutLod)
-{
-    TArray<int32> Remap;
-    Remap.Init(INDEX_NONE, Vertices.Num());
-    OutLod.Vertices.Reset();
-    OutLod.Indices.Reset(Indices.Num());
-    OutLod.ScreenSize = ScreenSize;
-    for (uint32 Old : Indices)
-    {
-        if (Old >= static_cast<uint32>(Vertices.Num()))
-        {
-            return false;
-        }
-        int32& New = Remap[Old];
-        if (New == INDEX_NONE)
-        {
-            New = OutLod.Vertices.Add(Vertices[Old]);
-        }
-        OutLod.Indices.Add(static_cast<uint32>(New));
-    }
-    return OutLod.Indices.Num() >= 3;
 }

@@ -21,17 +21,11 @@ pub fn look(root: &Path, args: &Args) -> Done {
     let s = Session::open(root, args.at(0, "<session>")?)?;
     let n = s.head()?;
     let point = s.built(n)?;
-    let leading =
-        s.brief.base.iter().fold(
-            &s.brief.base[0],
-            |best, next| {
-                if next.1 > best.1 {
-                    next
-                } else {
-                    best
-                }
-            },
-        );
+    let base = s.brief.base();
+    let leading = base.iter().fold(
+        &base[0],
+        |best, next| if next.1 > best.1 { next } else { best },
+    );
     let preset = Preset::from_id(&leading.0)
         .ok_or_else(|| refuse("unknown-preset", format!("{} is not a preset", leading.0)))?
         .parameters();

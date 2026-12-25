@@ -125,10 +125,10 @@ pub(crate) fn check_limits(
 /// The pipelines the ground is drawn through, compiled once: lit into the
 /// frame, lit at one sample into the creek's mirror, and into the sun's map.
 pub(crate) struct TerrainPipelines {
-    depth: wgpu::RenderPipeline,
-    lit: wgpu::RenderPipeline,
-    mirror: wgpu::RenderPipeline,
-    caster: wgpu::RenderPipeline,
+    depth: crate::later::Later<wgpu::RenderPipeline>,
+    lit: crate::later::Later<wgpu::RenderPipeline>,
+    mirror: crate::later::Later<wgpu::RenderPipeline>,
+    caster: crate::later::Later<wgpu::RenderPipeline>,
 }
 
 impl TerrainPipelines {
@@ -140,7 +140,7 @@ impl TerrainPipelines {
         batch: &ForestBatch,
         surface: Surface,
     ) -> Self {
-        let module = shaders::module(gpu, "forest terrain", shaders::forest_terrain());
+        let module = crate::later::Module::new(gpu, "forest terrain", shaders::forest_terrain);
         let buffer = |attributes| {
             Some(wgpu::VertexBufferLayout {
                 array_stride: VERTEX_BYTES,

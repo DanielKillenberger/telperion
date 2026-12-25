@@ -1,6 +1,17 @@
 # telperion
 
-A procedural tree generator with seeded specimens and named species presets. One Rust core grows every tree botanically, year by year, on the CPU; consumers choose surface meshes, instanced foliage, structural data or spatial fields. See the [changelog](CHANGELOG.md) for release notes.
+A procedural tree generator with seeded specimens and named species presets. One Rust core grows every tree botanically, year by year, on the CPU; consumers choose surface meshes, instanced foliage, structural data or spatial fields. See the [changelog](https://github.com/DanielKillenberger/telperion/blob/master/CHANGELOG.md) for release notes.
+
+## Get it
+
+| | Install | What it draws |
+|---|---|---|
+| **JavaScript** | `npm install telperion` gives you 0.5.0. This page describes `master`, which becomes 1.0. | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or 0.188) with the bark relief, leaf veins and crown light of Tree Studio. It draws peeling bark, the pores of smooth bark and flower stalks too. |
+| **Unreal Engine 5.9**, beta, Linux only | Not in 0.5.0. [Build it from this repository](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md) for now; 1.0 brings a ready-made zip. | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
+
+Coming from 0.5.0? Saved families will need a small change, and seeds grow different trees: [move to 1.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-1.0.md).
+
+## What the trees can do
 
 In Tree Studio, choose **Backlight** or **Low sun** and look toward the sun through the crown. Under **Scene → Volumetric sunlight**, adjust fog density, height and forward scattering. Daylight and Overcast skip the volume pass. In Landscape, compare Golden Hour and Morning Mist with Clear Noon. Both views spread bright highlights through four levels of bloom before tone mapping.
 
@@ -18,7 +29,9 @@ For low shrubs, `/traits/form/heightScale` accepts values down to 0.25 m. This c
 
 On a branching tree with `/canopy/rosetteFronds`, raise `/canopy/branchRosette` from zero toward one to let vigorous branch tips bear crowns and dead-leaf skirts. Retained leaf bases follow the same tips even when living fronds are absent. The branches grow as before.
 
-To grow a twice-divided leaf, set `/canopy/leafletCount` to at least 2 and `/canopy/rachisLength` above zero. Raise `/canopy/pinnaContinuation` from 0 to 1. Each leaflet narrows along its midrib and carries two ranks of smaller blades called pinnules. Try the [compound leaf settings](docs/pipeline.md#compound-leaves) in Tree Studio.
+To grow a twice-divided leaf, set `/canopy/leafletCount` to at least 2 and `/canopy/rachisLength` above zero. Raise `/canopy/pinnaContinuation` from 0 to 1. Each leaflet narrows along its midrib and carries two ranks of smaller blades called pinnules. Try the [compound leaf settings](https://github.com/DanielKillenberger/telperion/blob/master/docs/pipeline.md#compound-leaves) in Tree Studio.
+
+To grow a fan palm's leaf, one pleated blade split into fingers toward its edge, gather the leaflets with `/canopy/leafletFanSpread` and raise `/canopy/leafletJoin` from 0: at 0.5 the segments stay joined for half their length ([joined segments](https://github.com/DanielKillenberger/telperion/blob/master/docs/pipeline.md#joined-segments)).
 
 Increase `/traits/roots/adventitiousRooting` from zero to let roots start on trunks and branches. Higher `aerialPersistence` lets them emerge farther above the soil and on spreading limbs. Raise `rootGravitropism` for hanging curtains or lower it for outward arches. Young roots stay thin until they reach the ground, then thicken into props. The three settings work even when the surface root plate is zero.
 
@@ -26,7 +39,7 @@ In Tree Studio, start with Yoshino Cherry, raise **Fruit set** and move **Season
 
 On thick wood, `/surface/cambialFluting` raises ridges that follow the tree’s own scaffold branches. Look near the root collar for strands that share a buttress, then separate and fade above different forks. `/surface/spiralGrain` bends those routes between their endpoints.
 
-Water-storing trees use `/traits/wood/storageParenchyma` to swell the bole and raise shoulders where branches emerge. `/traits/wood/storageFocus` carries that response into the boughs. Shed branches leave callus on the surviving stem. Along each hydraulic path, the stored tissue builds an amphora profile: a broad lower bole that narrows below the primary arms. Where an old bough loses terminal vigour, it turns at a blunt knuckle and puts out a tuft of fine subterminal shoots. Mature storage boles also grow burls of different sizes, and folds form under heavily loaded limbs. At zero storage, every shipped preset grows byte for byte as before. See the [wood sweep](docs/pipeline.md) for how the geometry reaches each renderer.
+Water-storing trees use `/traits/wood/storageParenchyma` to swell the bole and raise shoulders where branches emerge. `/traits/wood/storageFocus` carries that response into the boughs. Shed branches leave callus on the surviving stem. Along each hydraulic path, the stored tissue builds an amphora profile: a broad lower bole that narrows below the primary arms. Where an old bough loses terminal vigour, it turns at a blunt knuckle and puts out a tuft of fine subterminal shoots. Mature storage boles also grow burls of different sizes, and folds form under heavily loaded limbs. At zero storage, every shipped preset grows byte for byte as before. See the [wood sweep](https://github.com/DanielKillenberger/telperion/blob/master/docs/pipeline.md) for how the geometry reaches each renderer.
 
 [Try Tree Studio and Valley Landscape](https://telperion.killenberger.com) in a WebGPU browser. Studio grows the tree in a Web Worker, so the page keeps drawing while the tree grows. Step one year either way beside **Age** or choose **Grow from here** and pause on a later year. **Grow In** replays from year 1. **Play Year** shows the seasons. Age, seed and parameter edits keep your camera in place until you choose **Reframe** or open another species.
 
@@ -34,9 +47,9 @@ On a phone the tree fills the screen. One bar at the bottom holds the age and op
 
 Use **Inspect LOD** in Valley Landscape or under **Scene → Lighting** in Studio. Press **L** to hold the last frame’s camera for detail selection, then move closer to inspect the wood and leaves. Press **L** again to resume. **LOD tier** colors Hero trees mint, Mid amber and Far violet, with alternating brightness across the wood’s rings and sides. **Foliage level** colors leaf mesh levels from blue to gold and Morton clusters violet, pink and red. **Wind activity** shows displacement from rest in blue through cyan and yellow to red (about 51 cm). **Off** restores normal shading. Wind and ongoing growth continue while selection is frozen.
 
-Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. Trees added in earlier releases still open and look as they did.
+Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. The library also opens trees from earlier releases, unless they used the retired trunk lobes or twist.
 
-An AI client connected through Studio's MCP session calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning.
+An AI client connected through Studio's MCP session calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning. `check_tree` has a model that did not make the tree, real or imaginary, say where it differs, and names the parameters worth moving or what the engine cannot do yet.
 
 https://github.com/user-attachments/assets/47c668ef-1174-4dfc-9d89-cf11f4834613
 
@@ -83,7 +96,7 @@ answer.flags[0]; // wood = 1, foliage = 2, flowers = 4; zero is a valid empty ce
 engine.dispose();
 ```
 
-The grid is `telperion/field/voxelize`'s `grid` over the tree's own box, the one definition the field package reads too; `n` is a whole number from 3 to 256, and `{ n, limbOrder }` names limbs at that lateral order instead of the family's own. Each answer carries the cell's flags, its thickest wood radius, its leaf estimate, its owning limb and its florets (`flowers`, those whose seat lies in the cell, fn-316), as owned copies that outlive the next build, release and disposal. The field reads the leaf plan and resolves spray stations for active axils without returning leaves. A family the plan cannot describe is refused by name. `{ structure: true }` returns six f64 values per node (xyz, distal/proximal/base radius) and three u32 values (parent, branch, kind). The root parent is `0xffffffff`; kinds are structural 0, branch 1 and twig 2. An empty output selection still generates structure for diagnostics. Invalid inputs throw, and cap diagnostics distinguish incomplete growth from a finished tree.
+The grid is `telperion/field/voxelize`'s `grid` over the tree's own box, the one definition the field package reads too; `n` is a whole number from 3 to 256, and `{ n, limbOrder }` names limbs at that lateral order instead of the family's own. Each answer carries the cell's flags, its thickest wood radius, its leaf estimate, its owning limb and its florets (`flowers`, those whose seat lies in the cell, fn-316), as owned copies that outlive the next build, release and disposal. The field reads the leaf plan and resolves spray stations for active axils without returning leaves. A family the plan cannot describe is refused by name. `{ structure: true }` returns six f64 values per node (xyz, distal/proximal/base radius) and three u32 values (parent, branch, kind), and the roots in `roots`: five f64 values a station (xyz, half-height, half-width), run after run, with one past each run's last station in `ends`. The root parent is `0xffffffff`; kinds are structural 0, branch 1 and twig 2. An empty output selection still generates structure for diagnostics. Invalid inputs throw, and cap diagnostics distinguish incomplete growth from a finished tree.
 
 For a tree that moves, ask for `motion` beside the meshes. The output then carries the core's wind and contact solver for that tree, the one the reference renderer draws with, and the limb every wood vertex, leaf and floret rides on:
 
@@ -98,20 +111,22 @@ const tip = motion.deformPoint(7, motion.limbs[7].tipRest); // where limb 7's ti
 
 A pose is five `vec4`: the limb's rest pivot and inverse length, its moved pivot, the rotation its ancestors hand it, its rest axis, and its own bend as a rotation vector. `deformPoint(poses, limbId, restPoint)` is the cantilever those stand for, on the CPU, so a renderer, a collider and gameplay read one answer; `motion.limbs` gives each limb's rest chord, parent and order. `setWind(0)` is calm: the limbs stand at their exact rest poses and `motion.settled()` is true, unless a contact is still moving them. In Tree Studio a side branch also gets a pose of its own while a hand presses it; here it moves with the limb that bears it. A value outside its range is refused by name (`contact.radius = -1`). The solver lives in the engine that built the tree: building again on that engine, or releasing or disposing it, ends the motion and every call then throws, so a second moving tree takes a second engine. A build without `motion` is byte for byte the build it was.
 
-For Three.js, `telperion/three` draws the tree and moves it ([packages/three](packages/three/README.md)). Three.js 0.187 or later is its optional peer: a consumer who never imports `telperion/three` needs no `three` installed.
+For Three.js, `telperion/three` draws the tree and moves it ([packages/three](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md)). Three.js 0.187 or 0.188, the versions it is tested on, is its optional peer: a consumer who imports neither `telperion/three` nor `telperion/forest` needs no `three` installed.
 
 ```ts
 import { buildThreeTree } from "telperion/three";
 
 const group = buildThreeTree(tree, family); // a THREE.Group: bark meshes, instanced leaves and flowers
-scene.add(group);
+scene.add(group); // in plain colours; bark and leaf patterns follow in two to three seconds (group.ready)
 group.setWind(0.6);
 renderer.setAnimationLoop(ms => { group.updateMotion(ms / 1000); renderer.render(scene, camera); });
 ```
 
+For many trees at once, `ThreeForest` from `telperion/forest` draws thousands and chooses each one's detail every frame. To instance them yourself, build with `steps: true` and take plain meshes from coarse to fine from `buildThreeSteps` ([how](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#many-trees)).
+
 Migrating from 0.1.4 (for a consumer of the published 0.1.4 package, fn-257 R8b): `{ field: true }` is `{ field: { n } }`, and the field is the grid with its answers. The cube query (`tree.field.query(cells)`), the field's `bounds` and `snapshot()` are gone, and nothing replaces them: a page that queried a regular grid asks for its side, and one that queried its own cubes reads the cells of a grid fine enough for them.
 
-In Studio, **Play Year** takes a grown tree through budburst, flowering, leaf expansion, autumn colour and leaf fall. Whole ages show the preset’s display phase. Yoshino cherry opens in spring and most trees open in summer. Advance `/bloom/seasonAdvance` by a fraction of a year to sample another phase. Sunny leaves turn first and dry before dropping. See [the parameter reference](docs/parameters.md) for timing and anthocyanin controls.
+In Studio, **Play Year** takes a grown tree through budburst, flowering, leaf expansion, autumn colour and leaf fall. Whole ages show the preset’s display phase. Yoshino cherry opens in spring and most trees open in summer. Advance `/bloom/seasonAdvance` by a fraction of a year to sample another phase. Sunny leaves turn first and dry before dropping. See [the parameter reference](https://github.com/DanielKillenberger/telperion/blob/master/docs/parameters.md) for timing and anthocyanin controls.
 
 ## The field package
 
@@ -124,7 +139,7 @@ tree grows on the CPU, through `telperion.wasm`, as
 worker or Node, with or without WebGPU. `telperion/presets` holds
 the shipped presets as plain data with no Wasm: `presetById(id)` gives a
 preset's parameters to pass to either entry, which take parameters only, never
-an id ([docs/migration-0.2-parameters.md](docs/migration-0.2-parameters.md)). Both are built by
+an id ([docs/migration-0.2-parameters.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.2-parameters.md)). Both are built by
 `npm run build` into `dist`; both the main entry `telperion.js` (via
 `core.js`) and `field.js` load `telperion.wasm` from beside themselves, so
 a site serves that one Wasm file next to the JavaScript. Each
@@ -132,7 +147,7 @@ a site serves that one Wasm file next to the JavaScript. Each
 Vite, webpack and Rollup read as an asset and emit into a site's own build;
 the core binary is also exported as `telperion/telperion.wasm` for a
 bundler's `?url` import, passed as `source`. In Node each entry reads its
-file from disk. [docs/field-package.md](docs/field-package.md)
+file from disk. [docs/field-package.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/field-package.md)
 describes the entry point, the voxelizer's parameters, and the Node smoke.
 
 ## Line of sight
@@ -170,14 +185,14 @@ With leaves of ours, build with `foliage: true` and call `createSight(oak)`; for
 
 ## Architecture
 
-Every tree is grown year by year from its seed through one cycle, on one grower, on the CPU, and the tree at any year on the way to a later age is the tree asked for at that year ([docs/pipeline.md](docs/pipeline.md), fn-355). The core uses pinned
+Every tree is grown year by year from its seed through one cycle, on one grower, on the CPU, and the tree at any year on the way to a later age is the tree asked for at that year ([docs/pipeline.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/pipeline.md), fn-355). The core uses pinned
 pure-Rust `libm` for transcendental functions. Run
 `npm run wasm:build && npx vitest run tests/parity.test.ts` to compare the
 preset node buffers byte for byte across native and wasm targets. An earlier,
-separate growth path was removed on 2026-10-02 (fn-181); [docs/growth-path.md](docs/growth-path.md)
+separate growth path was removed on 2026-10-02 (fn-181); [docs/growth-path.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/growth-path.md)
 keeps its design and why it did not hold.
 
-The native entry is `mesh::{build, drawn, GrowthSession}` and `pipeline::build` in `telperion-core` ([docs/native-entry.md](docs/native-entry.md)); the pipeline's stages are private to it, so no stage is called on its own. The Wasm binding builds through the same pipeline; `src/browser` loads it and copies output arrays, the wood chunk by chunk. There is no TypeScript generator and no TypeScript renderer.
+The native entry is `mesh::{build, drawn, GrowthSession}` and `pipeline::build` in `telperion-core` ([docs/native-entry.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/native-entry.md)); the pipeline's stages are private to it, so no stage is called on its own. The Wasm binding builds through the same pipeline; `src/browser` loads it and copies output arrays, the wood chunk by chunk. There is no TypeScript generator and no TypeScript renderer.
 
 | Owner | Responsibility |
 |---|---|
@@ -190,19 +205,19 @@ The native entry is `mesh::{build, drawn, GrowthSession}` and `pipeline::build` 
 
 Paths below `pipeline/` are in `crates/telperion-core/src`.
 
-`crates/telperion-export` writes a grown tree as glTF 2.0 binary for game engines and DCC tools: the wood's CPU surface, the leaves and flowers instanced with `EXT_mesh_gpu_instancing`, a lobed or toothed leaf cut to its outline by an alpha texture, a skin whose joints are the scaffold limbs of `MotionHierarchy`, and the fitted capsules as nodes with `extras` (the layout is in the crate's documentation). `telperion.wasm` does not link it; Tree Studio loads it lazily on demand through its own browser Wasm worker (`crates/telperion-studio-export`). `cargo run --release -p telperion-export -- <preset-id> <out.glb>` writes a preset's tree.
+`crates/telperion-export` writes a grown tree as glTF 2.0 binary for game engines and DCC tools: the wood's CPU surface, the leaves, flowers and flower stalks instanced with `EXT_mesh_gpu_instancing`, a lobed or toothed leaf cut to its outline by an alpha texture, a skin whose joints are the scaffold limbs of `MotionHierarchy`, and the fitted capsules as nodes with `extras` (the layout is in the crate's documentation). `telperion.wasm` does not link it; Tree Studio loads it lazily on demand through its own browser Wasm worker (`crates/telperion-studio-export`). `cargo run --release -p telperion-export -- <preset-id> <out.glb>` writes a preset's tree.
 
 To flower a natural tree, set `/bloom/flowering` between 0 and 1. Cherries flower along their young shoots instead of at the tips: raise `/bloom/lateralFlowering` to open the side buds there, as Yoshino cherry does. With supernatural effects enabled, an explicit flowering age value takes precedence, even at zero. Raise `/bloom/axillaryShare` to move flowering from the tips into distal leaf axils. The stalks rise above the leaf blade and paired flowers fan apart. For rosemary-like clusters, raise `/canopy/oppositeLeaves`, keep the rachis short and use two or three florets per cluster. All of these flowering parameters default to zero.
 
-A flower's stalk has a thickness of its own, `/bloom/pedicelWidth`, and widens under the petals into the cup they stand on. Stalk and cup have colours of their own under `/material/stalk*` and `/material/cup*`; `/material/stalkShare` moves them there from the shoot's colour, and both keep it while the fruit hangs. Raise `/bloom/pedicelVariation` for stalks of different lengths in one cluster, and `/bloom/spreadVariation` to turn a flat wheel of flowers into a loose umbel whose blossoms lean clear of one another. Each petal is one smooth curved surface, drawn with more triangles the closer the camera comes.
+A flower's stalk has a thickness of its own, `/bloom/pedicelWidth`, and widens under the petals into the cup they stand on. Stalk and cup have colours of their own under `/material/stalk*` and `/material/cup*`; `/material/stalkShare` moves them there from the shoot's colour, and both keep it while the fruit hangs. Raise `/bloom/pedicelVariation` for stalks of different lengths in one cluster, and `/bloom/spreadVariation` to turn a flat wheel of flowers into a loose umbel whose blossoms lean clear of one another. Raise `/bloom/stalkBranching` to fork the stalks into smaller ones, as rowan, elder and mango do; the cluster keeps its number of flowers, and those on one stalk draw together. Each petal is one smooth curved surface, drawn with more triangles the closer the camera comes.
 
 Under `/bloom`, increase `corollaFusion` to grow a common tube beneath the lobes. Raise `bilateralSymmetry` to lift the upper petals and spread the lower ones. `lowerLipScale` emphasises or shortens the lower lip as symmetry increases. All three default to zero.
 
-Studio and close Forest views shade petals with fine radiating veins, a softer wash of colour around the flower’s eye and a velvety sheen. The shader uses each floret’s seed and the petal’s direction, fading fine detail as the blossom recedes. [Flower output and shading](docs/migration-0.2-flowers.md) describes the data these views share.
+Studio and close Forest views shade petals with fine radiating veins, a softer wash of colour around the flower’s eye and a velvety sheen. The shader uses each floret’s seed and the petal’s direction, fading fine detail as the blossom recedes. [Flower output and shading](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.2-flowers.md) describes the data these views share.
 
 Studio, the WebGPU forest and Unreal foliage share two seeded material controls. `leafFormVariation` varies blade proportions, sweep and folding. `leafChromaVariation` varies pigments with maturation and exposure to open sky. Both range from 0 to 1. Set both to zero to keep the original form and pigment laws. They reuse the existing instance seed and add no instance data or draw calls. Each shared template vertex carries one four-component local frame. A needle’s axis distinguishes its growth and colour from its neighbours on the same shoot.
 
-`crates/telperion-render` draws that output on wgpu, and is the repository's reference WebGPU renderer and demo suite (not shipped in the npm package). It compiles to two targets from one code path: a Wasm module the apps load through `packages/render/render.ts`, which takes a family's parameters as every other entry does and generates and uploads inside its own linear memory, and a native offscreen target whose `headless` example writes a PNG at the hero pose and, on request, a GPU timing record. The renderer owns the whole scene - ground, sky, one sun and the single depth map it casts its shadow through, a 1.75 m person for scale, camera, physical hierarchical spring-damper wind (`windStrength`, `windDirection`, `windGust` on `SceneRow`) driven from the core's `MotionRig`, and the whole, bare, single-leaf and clay views - and it never names a species: only the headless entry point resolves a preset id. `beginGrowth(family)` advances a tree incrementally year by year and renders either full seasonal phenology (`draw(age)`) or smooth multi-year unfolding (`drawUnfolding(age)`). The same handle takes what stands in the tree's light and what is cut from it: `setObstacles` installs solid light occluders from germination, `cut` removes the wood inside a region from the last year grown and returns what went, and `pickWood` maps a ray on the drawn tree to the wood the grower holds; Tree Studio's Scene tab edits both under **Obstacles & Pruning** and draws them as guides that are no part of the tree. Appearance is numbers, not textures: a material row on the family carries the bark and leaf colours, the bark's roughness, the hue and brightness ranges each leaf varies inside and how far the crown's interior is darkened, while a separate scene row carries the sun, the sky, the ground, wind, and the shadow controls; both reach the shaders as uniforms and no shader path branches on a species. Every lit pass, the forest's included, draws linear radiance into one float picture (`Rgba16Float`, at four samples a pixel where the adapter offers them for the colour, the float picture and the depth alike, and at one otherwise), lit by the sun and by the sky: the scene row's sky and ground baked into a 64-texel cube whose levels run from a mirror's view to diffuse light, rebaked only when the row's sky, ground or sun changes (`ibl.rs`). Ground, terrain, water, undergrowth, bark, leaves, and specular reflections all read the cube; a shared half-resolution depth prepass feeds Ground-Truth Ambient Occlusion (GTAO, applied strictly to indirect/IBL light) and short screen-space sun-ray contact shadows (`ssao.rs`). One post pass closes every lit frame (`hdr.rs`): a soft glow from whatever outshines a lit white surface and a neutral photographic daylight AgX tone curve, written as linear light the sRGB target encodes. The clay view draws the neutral room this renderer started as - no material, no sun, no SSAO, no tone map - so geometry can still be judged with nothing over it. The crown is not one draw: a compute pass reads every placement, projects the leaf element's extent to a pixel size and gives that leaf the coarsest level whose outline deviation projects under half a pixel, or the unseen bucket if it is outside the frustum; the renderer caches that selection when the camera holds the whole tree and issues one indexed indirect draw per level. A level is a subset of the element's own sections, so a coarse leaf's vertices are a fine leaf's and no placement, count or bound changes with the level drawn.
+`crates/telperion-render` draws that output on wgpu, and is the repository's reference WebGPU renderer and demo suite (not shipped in the npm package). It compiles to two targets from one code path: a Wasm module the apps load through `packages/render/render.ts`, which takes a family's parameters as every other entry does and generates and uploads inside its own linear memory, and a native offscreen target whose `headless` example writes a PNG at the hero pose and, on request, a GPU timing record. The renderer owns the whole scene - ground, sky, one sun and the single depth map it casts its shadow through, a 1.75 m person for scale, camera, physical hierarchical spring-damper wind (`windStrength`, `windDirection`, `windGust` on `SceneRow`) driven from the core's `MotionRig`, and the whole, bare, single-leaf and clay views - and it never names a species: only the headless entry point resolves a preset id. `beginGrowth(family)` advances a tree incrementally year by year and renders either full seasonal phenology (`draw(age)`) or smooth multi-year unfolding (`drawUnfolding(age)`). The same handle takes what stands in the tree's light and what is cut from it: `setObstacles` installs solid light occluders from germination, `cut` removes everything inside a region from the last year grown, limbs, twigs and leaves, and returns what went, and `pickWood` maps a ray on the drawn tree to the wood the grower holds; Tree Studio's Scene tab edits both under **Obstacles & Pruning** and draws them as guides that are no part of the tree. Appearance is numbers, not textures: a material row on the family carries the bark and leaf colours, the bark's roughness, the hue and brightness ranges each leaf varies inside and how far the crown's interior is darkened, while a separate scene row carries the sun, the sky, the ground, wind, and the shadow controls; both reach the shaders as uniforms and no shader path branches on a species. Every lit pass, the forest's included, draws linear radiance into one float picture (`Rgba16Float`, at four samples a pixel where the adapter offers them for the colour, the float picture and the depth alike, and at one otherwise), lit by the sun and by the sky: the scene row's sky and ground baked into a 64-texel cube whose levels run from a mirror's view to diffuse light, rebaked only when the row's sky, ground or sun changes (`ibl.rs`). Ground, terrain, water, undergrowth, bark, leaves, and specular reflections all read the cube; a shared half-resolution depth prepass feeds Ground-Truth Ambient Occlusion (GTAO, applied strictly to indirect/IBL light) and short screen-space sun-ray contact shadows (`ssao.rs`). One post pass closes every lit frame (`hdr.rs`): a soft glow from whatever outshines a lit white surface and a neutral photographic daylight AgX tone curve, written as linear light the sRGB target encodes. The clay view draws the neutral room this renderer started as - no material, no sun, no SSAO, no tone map - so geometry can still be judged with nothing over it. The crown is not one draw: a compute pass reads every placement, projects the leaf element's extent to a pixel size and gives that leaf the coarsest level whose outline deviation projects under half a pixel, or the unseen bucket if it is outside the frustum; the renderer caches that selection when the camera holds the whole tree and issues one indexed indirect draw per level. A level is a subset of the element's own sections, so a coarse leaf's vertices are a fine leaf's and no placement, count or bound changes with the level drawn.
 
 Studio and Landscape share a world-space wind field. Choose **Send gust** in Studio’s Wind section or beside Landscape’s wind slider to launch a three-second pulse, even in calm weather. **Wind field** toggles the travelling fronts while retaining the mechanical wind and contact response. Both WebGPU renderers expose `setWindField(enabled)` and `addWindEmitter(x, z, radius, strength)` in world metres. Advance `WebForestRenderer.setWindTime(seconds)` through the pulse. Studio’s `WebRenderer.frame()` advances time automatically. The reference renderer samples one 128×128 velocity texture in the colour and shadow passes and on the creek. In Rust, `MotionHierarchy::merge_schedule()` orders joints by cumulative tip travel. Use `mapping_for_error(metres)` or `mapping_for_count(k)` for the surviving ancestor of each run.
 
@@ -210,7 +225,7 @@ The sun writes one 2,048-square depth map with contact-hardening PCSS filtering 
 
 The tree grows; no authored envelope shapes it. Each bud carries a continuous physiological age governed by `/traits` wood and form parameters, light read through the tree and a carbon balance decide which shoots live, and the crown's outline is the grown tree's. No species has a rule or a stage the others lack: an oak and a spruce are two sets of rows of the same table, and a walk between them changes the tree by degree. The leaf is a row too - lobe count, lobe depth and section roundness draw the outline, forward lean, lean rise and surface contact place it on its shoot - so there is no anatomy to switch between. A branch's section is the sapwood its leaf needs plus the heartwood it has kept.
 
-Botanical and output changes have separate owners. A representative development exercise and the retained test mapping are in [the migration guide](tests/migration/README.md#changing-a-rule-or-an-output). Native mesh-free examples are exercised in `crates/telperion-core/src/suite/field.rs`; browser binding ownership and failure recovery are checked in `tests/browser/bindings.mjs`, and the page on a real GPU in `tests/browser/render.mjs`.
+Botanical and output changes have separate owners. A representative development exercise and the retained test mapping are in [the migration guide](https://github.com/DanielKillenberger/telperion/blob/master/tests/migration/README.md#changing-a-rule-or-an-output). Native mesh-free examples are exercised in `crates/telperion-core/src/suite/field.rs`; browser binding ownership and failure recovery are checked in `tests/browser/bindings.mjs`, and the page on a real GPU in `tests/browser/render.mjs`.
 
 ## Build and develop
 
@@ -252,7 +267,7 @@ The repository pins Rust in `rust-toolchain.toml`. The renderer build checks the
 - `npm run dev` builds both Wasm modules, checks the preset metadata and starts Vite for all four apps. `npm test` does the same preparation before running the tests. `npm run typecheck` builds the renderer bindings before checking TypeScript.
 - `npm run build` writes the npm package files to `dist/`. The generator loads `telperion.wasm` beside `telperion.js` or `field.js`. Consumers need neither Rust nor the reference renderer. `npm run test:dist` checks the built package.
 - `npm run site:build` writes Tree Studio, Valley Landscape and Grove to `dist-site/` for static hosting on Cloudflare Pages. The field probe is development-only.
-- [Deploy the public library](docs/public-library-deploy.md) for instant publishing with Pages Functions, D1 and R2.
+- [Deploy the public library](https://github.com/DanielKillenberger/telperion/blob/master/docs/public-library-deploy.md) for instant publishing with Pages Functions, D1 and R2.
 
 Flowering families can emit light through the numeric rows under `/supernatural/light`.
 The studio supplies presentation seconds independently of season. Native callers use
@@ -342,16 +357,16 @@ zero width disables the margin. A needle stays matte and uniform through its row
 To fill out a leafy shoot, raise `/canopy/axillaryFlush` from 0 to 1.
 A tuft of smaller blades opens in each primary leaf axil. Try it with
 `/canopy/oppositeLeaves` at 1 for paired Rosemary sprigs or at 0 for spiral
-needle clusters. [How the grower places fascicles](docs/pipeline.md#axillary-leaf-fascicles).
+needle clusters. [How the grower places fascicles](https://github.com/DanielKillenberger/telperion/blob/master/docs/pipeline.md#axillary-leaf-fascicles).
 
 Branches and fine shoots share their response to light, gravity and bud
 release. Set `/traits/form/shootMaxM` for potential extension and
 `branchReadiness` for lateral buds. A slender shoot bends more under the
 same load than a thick bough. `twigDroopLo` and `twigDroopHi` set the
 signed response as the shoot ages. Existing recipes keep their four
-[fine-shoot modifiers](docs/parameters.md#traitsformtwigreachm).
+[fine-shoot modifiers](https://github.com/DanielKillenberger/telperion/blob/master/docs/parameters.md#traitsformtwigreachm).
 
-For upright leafy wands, raise `/canopy/caulineStemShare` to move foliage from side twigs onto young stems. Raise `/traits/form/shootOrthotropy` to turn lateral shoots toward the sky. On needle shoots, `/canopy/leafSplay` opens mature blades while the tip stays cupped. All three start at zero. Try `/element/tipSharpness` at 0.02 for rounded ends. See the [rosemary study](crates/telperion-core/tests/rosemary.json).
+For upright leafy wands, raise `/canopy/caulineStemShare` to move foliage from side twigs onto young stems. Raise `/traits/form/shootOrthotropy` to turn lateral shoots toward the sky. On needle shoots, `/canopy/leafSplay` opens mature blades while the tip stays cupped. All three start at zero. Try `/element/tipSharpness` at 0.02 for rounded ends. See the [rosemary study](https://github.com/DanielKillenberger/telperion/blob/master/crates/telperion-core/tests/rosemary.json).
 
 For active evergreen shoots, raise `/canopy/apicalTuft` toward 1. The youngest wood tapers where retained leaves shelter the growing tip. Bare ends stay rounded, including bends beyond the last spray. On a shrub, try `/canopy/basalShedding` at 0.35. The bottom 7% of the plant sheds its shoot leaves and shoots gradually regain full foliage by 35% of the plant’s height. Both parameters start at zero.
 
@@ -425,6 +440,12 @@ maturity, so the old wood at the base peels and the young stem does not. All
 fourteen default to zero and are footprint-faded to their means, and at zero
 a document renders exactly as it did before they existed.
 
+`barkMoss` (0-1) is how readily moss grows on this bark where the plant lives: 0
+is none (a dry, sunny site, or bark that sheds), 0.5 a light green foot, 1 a
+thick cover (a damp, shaded site). A family that does not state it has 0.5. Moss
+keeps to the lower trunk and thickens on its shaded side, on upward faces and in
+the valleys between roots.
+
 Foliage selection compacts each level in placement-index order. Equal-depth
 leaf samples therefore resolve consistently when the same frame is redrawn.
 
@@ -446,15 +467,15 @@ node scripts/scenic-cut.mjs --out .flow/evidence/fn25/scenic.mp4
 
 `scripts/scenic-cut.mjs` cuts a whole-tree sequence and a leaf sequence, both already on disk, into the one clip: a half-second crossfade from the first into the second, a light grade of contrast, warmth and a soft vignette, and one ffmpeg encode to 1920 by 1080 H.264 at 24 frames a second. It writes `scenic.json` beside the clip naming every input, the grade and the exact invocation, and it re-reads the finished file rather than assuming it. It renders nothing itself, refuses a sequence it cannot find by naming the path, and on a machine with no `ffmpeg` says so in one line and leaves the sequences standing.
 
-`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run test:three` draws a moving tree through `@telperion/three` in the same Chromium, on its software WebGL 2, and holds the GPU's bend to `deformPoint` (`tests/browser/three-motion.mjs`); the same job runs it. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter.
+`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run test:three` draws a moving tree through `@telperion/three` in the same Chromium, on its software WebGL 2, and holds the GPU's bend to `deformPoint` (`tests/browser/three-motion.mjs`), then checks that a tree merged into one mesh is lit like the tree it came from (`tests/browser/three-light.mjs`), and that each step of detail looks like the tree it stands for (`tests/browser/three-steps.mjs`); the same job runs it. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter.
 
 ## Measurements and limits
 
-Rendering is measured by the renderer's own GPU timing session - conditioning frames, warmup and measured samples, with a verdict that is `valid`, `unavailable`, `disjoint` or `contended`, and no millisecond figure at all unless the verdict is valid. A record carries `p50_ms` and `p95_ms` for the vegetation span (depth prepass, half-res SSAO, room, vegetation shading and HDR tone/composite on lit frames), `selection_p50_ms` and `selection_p95_ms` for the compute pass that chose the levels, `shadow_p50_ms` and `shadow_p95_ms` for the depth pass the sun writes its map in, `total_p50_ms` and `total_p95_ms` for the three added frame by frame and then ranked, `multisample`, the samples a pixel the frame was actually drawn at, `caster_triangles` and `caster_instances`, the wood triangles and foliage placements submitted to the sun, and `levels`, one entry per level with its tolerance in metres and the median instance count it drew, the last being the leaves no level drew. An orbit session adds `wall_p50_ms`, `wall_p95_ms`, `wall_max_ms` and `wall_frames`, the frame-to-frame wall clock of the loop that drew them. An invalid GPU record omits GPU percentiles and level medians; multisample and caster counts remain, and a valid wall series is reported independently. The adapter line identifies the comparison sampling mode (WebGPU reports the requested mode; native adapters are checked for linear filtering). The [FN22 report](.flow/evidence/fn22/REPORT.md) records the native and browser sessions for oak and spruce before level selection, the [FN23 report](.flow/evidence/fn23/REPORT.md) the same sessions after it, and the [FN14 report](.flow/evidence/fn14/REPORT.md) the same sessions again with the sun, its shadow map and four samples a pixel in the frame, each beside the stills they were measured on. The [FN27 report](.flow/evidence/fn27/REPORT.md) adds the coarse casters and filtered comparison: it closes fn-14's coarse-caster, browser-type and stale-view-documentation follow-ups, returns the native oak under 3.8 ms, and records the spruce with needle aggregation as its next performance step. Its visual verdicts remain with the owner. That is the rendering path, and it is unrelated to the rejected GPU query backend below, which was about generation and occupancy rather than drawing.
+Rendering is measured by the renderer's own GPU timing session - conditioning frames, warmup and measured samples, with a verdict that is `valid`, `unavailable`, `disjoint` or `contended`, and no millisecond figure at all unless the verdict is valid. A record carries `p50_ms` and `p95_ms` for the vegetation span (depth prepass, half-res SSAO, room, vegetation shading and HDR tone/composite on lit frames), `selection_p50_ms` and `selection_p95_ms` for the compute pass that chose the levels, `shadow_p50_ms` and `shadow_p95_ms` for the depth pass the sun writes its map in, `total_p50_ms` and `total_p95_ms` for the three added frame by frame and then ranked, `multisample`, the samples a pixel the frame was actually drawn at, `caster_triangles` and `caster_instances`, the wood triangles and foliage placements submitted to the sun, and `levels`, one entry per level with its tolerance in metres and the median instance count it drew, the last being the leaves no level drew. An orbit session adds `wall_p50_ms`, `wall_p95_ms`, `wall_max_ms` and `wall_frames`, the frame-to-frame wall clock of the loop that drew them. An invalid GPU record omits GPU percentiles and level medians; multisample and caster counts remain, and a valid wall series is reported independently. The adapter line identifies the comparison sampling mode (WebGPU reports the requested mode; native adapters are checked for linear filtering). The [FN22 report](https://github.com/DanielKillenberger/telperion/blob/74410f7ad9adb86a3739c7e40de3bf84c5bf8eec/.flow/evidence/fn22/REPORT.md) records the native and browser sessions for oak and spruce before level selection, the [FN23 report](https://github.com/DanielKillenberger/telperion/blob/74410f7ad9adb86a3739c7e40de3bf84c5bf8eec/.flow/evidence/fn23/REPORT.md) the same sessions after it, and the [FN14 report](https://github.com/DanielKillenberger/telperion/blob/74410f7ad9adb86a3739c7e40de3bf84c5bf8eec/.flow/evidence/fn14/REPORT.md) the same sessions again with the sun, its shadow map and four samples a pixel in the frame, each beside the stills they were measured on. The [FN27 report](https://github.com/DanielKillenberger/telperion/blob/74410f7ad9adb86a3739c7e40de3bf84c5bf8eec/.flow/evidence/fn27/REPORT.md) adds the coarse casters and filtered comparison: it closes fn-14's coarse-caster, browser-type and stale-view-documentation follow-ups, returns the native oak under 3.8 ms, and records the spruce with needle aggregation as its next performance step. Its visual verdicts remain with the owner. That is the rendering path, and it is unrelated to the rejected GPU query backend below, which was about generation and occupancy rather than drawing.
 
-The [FN8 report](.flow/evidence/fn8/REPORT.md) owns the matched full-build measurements, binding costs, native observations, memory-domain limits and GPU results. CPU generation latency and GPU frame time are separate measurements. Wasm linear-memory capacity is a high-water allocation, not live heap or total browser memory; release allows allocator reuse and dispose allows host reclamation once references are gone. Scene replacement retains the previous tree until the new build succeeds, so transient coexistence matters.
+The [FN8 report](https://github.com/DanielKillenberger/telperion/blob/74410f7ad9adb86a3739c7e40de3bf84c5bf8eec/.flow/evidence/fn8/REPORT.md) owns the matched full-build measurements, binding costs, native observations, memory-domain limits and GPU results. CPU generation latency and GPU frame time are separate measurements. Wasm linear-memory capacity is a high-water allocation, not live heap or total browser memory; release allows allocator reuse and dispose allows host reclamation once references are gone. Scene replacement retains the previous tree until the new build succeeds, so transient coexistence matters.
 
-The [FN12 generation report](.flow/evidence/fn12/REPORT.md) records a **rejected
+The [FN12 generation report](https://github.com/DanielKillenberger/telperion/blob/74410f7ad9adb86a3739c7e40de3bf84c5bf8eec/.flow/evidence/fn12/REPORT.md) records a **rejected
 production GPU query candidate**. All cold workloads were slower and f32 contact
 results differed from the f64 CPU reference. A giant 64³ resident query improved
 locally, but did not qualify a complete lifecycle or the general precision contract.
@@ -463,14 +484,14 @@ CPU stages and code dependencies were examined. That experiment introduced no
 production GPU query entry point. The rejected WebGPU implementation, runner and dedicated tests have
 been removed. The report retains final timing and correctness evidence from Linux
 Chromium 151 and an RTX 3080. The field snapshot and cube query its
-[CPU reproduction tools](scripts/benchmarks/generation.md) read were removed in
+[CPU reproduction tools](https://github.com/DanielKillenberger/telperion/blob/master/scripts/benchmarks/generation.md) read were removed in
 0.2.0 (fn-257: the field is read out to a grid), so those tools are the report's
 record and no longer run against the package.
 
 Every tree grows on one grower, on the CPU (`mesh::build`, the main entry's
 `TreeEngine.build`, the repo renderer's `setTree`); the device draws the built tree.
 
-The archived [FN7 surface experiment](experiments/rust-surface-benchmark/REPORT.md) measured a narrower and older workload. Its numbers are historical, not a full-engine migration result. Further botanical realism and species visual QA remain future work. Bark and foliage are now judged lit - colour, sun, shadow and the crown's own depth, beside the reference photographs - and the clay view remains for judging geometry alone; procedural bark relief, leaf veins and two-sided leaf transmission are implemented, with owner judgments at the close-up scales still pending. Full lifecycle simulation is not implemented.
+The archived [FN7 surface experiment](https://github.com/DanielKillenberger/telperion/blob/master/experiments/rust-surface-benchmark/REPORT.md) measured a narrower and older workload. Its numbers are historical, not a full-engine migration result. Further botanical realism and species visual QA remain future work. Bark and foliage are now judged lit - colour, sun, shadow and the crown's own depth, beside the reference photographs - and the clay view remains for judging geometry alone; procedural bark relief, leaf veins and two-sided leaf transmission are implemented, with owner judgments at the close-up scales still pending. Full lifecycle simulation is not implemented.
 
 ## License
 
@@ -514,17 +535,17 @@ it explicitly. Botanical lean and gravitropism remain independent.
 
 Leaf and needle placement is a stage of the pipeline and private to it; a
 native consumer takes the placed leaves from `pipeline::build`'s `leaves`
-output ([docs/native-entry.md](docs/native-entry.md)).
+output ([docs/native-entry.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/native-entry.md)).
 
-The [frozen botanical profiles](.flow/evidence/fn9/profiles.json) define mature
+The [frozen botanical profiles](https://github.com/DanielKillenberger/telperion/blob/master/.flow/evidence/fn9/profiles.json) define mature
 open-grown contexts, source-backed dimensional gates, contextual estimates and
-unknown quantities. [References](.flow/evidence/fn9/REFERENCES.md) attribute the
-photographs and research; [cross-seed QA](.flow/evidence/fn9/REPORT.md) records
+unknown quantities. [References](https://github.com/DanielKillenberger/telperion/blob/74410f7ad9adb86a3739c7e40de3bf84c5bf8eec/.flow/evidence/fn9/REFERENCES.md) attribute the
+photographs and research; [cross-seed QA](https://github.com/DanielKillenberger/telperion/blob/74410f7ad9adb86a3739c7e40de3bf84c5bf8eec/.flow/evidence/fn9/REPORT.md) records
 remaining fidelity failures. A numeric pass alone is not botanical approval.
 
-The [comparative botanical benchmark](.flow/evidence/fn19/REPORT.md) freezes twelve
+The [comparative botanical benchmark](https://github.com/DanielKillenberger/telperion/blob/master/.flow/evidence/fn19/REPORT.md) freezes twelve
 mature oak/spruce specimens, structural distributions and matched anatomy views.
-Its [record](tests/migration/README.md#comparative-botanical-benchmark-fn19)
+Its [record](https://github.com/DanielKillenberger/telperion/blob/master/tests/migration/README.md#comparative-botanical-benchmark-fn19)
 separates collection failures, engineering inspection and pending independent
 botanical assessment; the rig itself measured the Three.js renderer and is
 retired with that renderer.

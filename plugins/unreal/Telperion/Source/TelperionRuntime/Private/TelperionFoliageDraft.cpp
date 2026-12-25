@@ -32,16 +32,6 @@ namespace
         return Out;
     }
 
-    double ElementReachCm(const TelperionElementView& View)
-    {
-        double MaxSq = 0.0;
-        for (uint32 v = 0u; v < View.vertex_count; ++v)
-        {
-            MaxSq = FMath::Max(MaxSq, TelperionCoords::PositionToUE(View.positions + 3 * v).SizeSquared());
-        }
-        return FMath::Sqrt(MaxSq);
-    }
-
     FTelperionFoliageItem RestItem(const TelperionFoliageInstance& Inst, const FTransform& Transform)
     {
         FTelperionFoliageItem Item;
@@ -129,7 +119,7 @@ TArray<float> FTelperionTreeDraft::FillLeaves(const FTelperionFoliageSource& Sou
 }
 
 void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, const FTelperionDraftSettings& Settings,
-    double ReachCm, float& OutThickestSeatM, float& OutSmallestFlower)
+    double ReachCm, float& OutThickestSeatM, float& OutStalkReachCm)
 {
     for (uint32 o = 0u; o < Source.View.organ_count; ++o)
     {
@@ -143,6 +133,10 @@ void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, cons
         const float Draw = Source.OpeningDraws ? Source.OpeningDraws[o] : -2.0f;
         if (Draw >= -1.5f && Draw < -0.5f)
         {
+            if (Source.Stalks.rachis_m <= 0.0f)
+            {
+                continue; // It only marks where a forked cluster is seated.
+            }
             // The core scales a rachis's placement by the wood's radius at its seat.
             const float RadiusM = static_cast<float>(Rest.GetMaximumAxisScale());
             OutThickestSeatM = FMath::Max(OutThickestSeatM, RadiusM);
@@ -151,15 +145,28 @@ void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, cons
             continue;
         }
         BladeReachCm = FMath::Max(BladeReachCm, static_cast<float>(ReachCm * Rest.GetMaximumAxisScale()));
-        OutSmallestFlower = FMath::Min(OutSmallestFlower, static_cast<float>(Rest.GetMinimumAxisScale()));
+        // The material draws a stalk at its own length, however small the flower on it.
+        OutStalkReachCm = FMath::Max(OutStalkReachCm, Source.Stalks.pedicel_m * TelperionCoords::MetersToCm *
+            Source.Seats.seats[4 * o + 3] / FMath::Max(static_cast<float>(Rest.GetMinimumAxisScale()), 1e-4f));
         Flowers.Transforms.Add(Rest);
-        PackOrgan(Flowers.CustomData, Source, o, Source.Sky(i), Draw, 0.0f);
+        PackOrgan(Flowers.CustomData, Source, o, Source.Sky(i), Draw, Source.Stalks.forked);
         if (Settings.bCpuPose)
         {
             FTelperionFoliageItem& Item = RestFlowers.Add_GetRef(RestItem(Inst, Rest));
             Item.SeasonDraw = Draw;
             Item.bIsFlower = true;
         }
+    }
+}
+
+void FTelperionDraftSettings::HoldMeshesOf(const FTelperionTreeDraft& Before)
+{
+    LeafKey = Before.LeafElement.Key;
+    FlowerKey = Before.FlowerElement.Key;
+    RachisKey = Before.RachisElement.Key;
+    if (!OwnLeafMesh)
+    {
+        LeafCard = Before.LeafCard;
     }
 }
 
@@ -176,9 +183,11 @@ void FTelperionTreeDraft::FillLeafElement(const FTelperionElementSource& Leaf, c
 }
 
 void FTelperionTreeDraft::FillOrganElements(FTelperionElementSource Organ, const TelperionStalkParams& Stalks,
-    const FTelperionDraftSettings& Settings, float ThickestSeatM, float SmallestFlower)
+    const FTelperionDraftSettings& Settings, float ThickestSeatM, float StalkReachCm)
 {
-    Organ.StalkReachCm = Stalks.pedicel_m * TelperionCoords::MetersToCm / FMath::Max(SmallestFlower, 1e-3f);
+    Organ.PedicelCm = Stalks.pedicel_m * TelperionCoords::MetersToCm;
+    // To the next whole centimetre, so trees of one species share a mesh.
+    Organ.StalkReachCm = FMath::CeilToFloat(StalkReachCm);
     FlowerElement.Key = Settings.OwnFlowerMesh || Organ.View.vertex_count == 0u ? 0u : Organ.Key();
     if (FlowerElement.Key != 0u && FlowerElement.Key != Settings.FlowerKey)
     {
@@ -205,12 +214,13 @@ bool FTelperionTreeDraft::FillFoliage(const TelperionMesh* Mesh, const FTelperio
     }
     const FTelperionElementSource Leaf = LeafSource(Mesh, Settings.LodPixelError, LeafAlphaCoverage);
     const FTelperionElementSource Organ = OrganSource(Mesh, Settings.LodPixelError);
-    const TArray<float> FallClocks = FillLeaves(Source, Settings, ElementReachCm(Leaf.View), Transition);
-    float ThickestSeatM = 0.0f, SmallestFlower = 1.0f;
-    FillOrgans(Source, Settings, ElementReachCm(Organ.View), ThickestSeatM, SmallestFlower);
+    const double LeafReachCm = Settings.OwnLeafMesh ? Settings.OwnLeafReachCm : ElementReachCm(Leaf.View);
+    const TArray<float> FallClocks = FillLeaves(Source, Settings, LeafReachCm, Transition);
+    float ThickestSeatM = 0.0f, StalkReachCm = 0.0f;
+    FillOrgans(Source, Settings, ElementReachCm(Organ.View), ThickestSeatM, StalkReachCm);
 
     FillLeafElement(Leaf, Settings);
-    FillOrganElements(Organ, Source.Stalks, Settings, ThickestSeatM, SmallestFlower);
+    FillOrganElements(Organ, Source.Stalks, Settings, ThickestSeatM, StalkReachCm);
     if (Settings.bShadowPieces && LeafCard && Leaves.Transforms.Num() > 64)
     {
         ShadowPieces = BuildShadowPieces(*LeafCard, Leaves.Transforms, FallClocks, LeafAlphaCoverage);

@@ -41,7 +41,7 @@ mod packed;
 pub(crate) use packed::{decode_packed_tree, encode_packed_tree, PackedWire};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 11;
+const VERSION: u32 = 12;
 
 struct Writer {
     out: Vec<u8>,
@@ -207,6 +207,7 @@ fn write_instances(w: &mut Writer, f: &Foliage) -> Result<()> {
     w.vec3(inst.reference.extent);
     w.len(inst.thinned)?;
     w.f32(inst.source_prefix);
+    w.f32(inst.overlap);
     w.len(inst.leaves.len())?;
     for leaf in &inst.leaves {
         w.u32(leaf[0]);
@@ -226,6 +227,12 @@ fn read_foliage(r: &mut Reader<'_>) -> Result<Foliage> {
     };
     let thinned = r.u32()? as usize;
     let source_prefix = r.f32()?;
+    let overlap = r.f32()?;
+    if !(0.0..=1.0).contains(&overlap) {
+        return Err(RenderError::InvalidInput(
+            "tree mesh leaf overlap outside 0 to 1".into(),
+        ));
+    }
     let n_leaves = r.count(12)?;
     let mut leaves = Vec::with_capacity(n_leaves);
     for _ in 0..n_leaves {
@@ -243,6 +250,7 @@ fn read_foliage(r: &mut Reader<'_>) -> Result<Foliage> {
     instances.sky_visibility = sky_visibility;
     instances.thinned = thinned;
     instances.source_prefix = source_prefix;
+    instances.overlap = overlap;
 
     Ok(Foliage { element, instances })
 }
@@ -376,7 +384,10 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
     for run in &c.runs {
         w.u32(run.first);
         w.u32(run.count);
-        w.u8(u8::from(run.trunk) | (u8::from(run.root) << 1) | (u8::from(run.aerial) << 2));
+        w.u8(u8::from(run.trunk)
+            | (u8::from(run.root) << 1)
+            | (u8::from(run.aerial) << 2)
+            | (u8::from(run.cut) << 3));
         w.u32(run.parent);
         w.u32(run.section.unwrap_or(u32::MAX));
         w.f64(run.largest_radius);
@@ -544,6 +555,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
             trunk,
             root,
             aerial: root && run_flags & 4 != 0,
+            cut: run_flags & 8 != 0,
             parent,
             section: (sec != u32::MAX).then_some(sec),
             largest_radius,
@@ -775,7 +787,14 @@ mod tests {
         )
         .expect("coarse drawn");
 
-        for original in [&full, &coarse] {
+        let mut cut = full.clone();
+        cut.curve
+            .runs
+            .iter_mut()
+            .step_by(3)
+            .for_each(|r| r.cut = true);
+
+        for original in [&full, &coarse, &cut] {
             let bytes = encode_tree_mesh(original).expect("encode");
             let (decoded, blade) = decode_tree_mesh(&bytes).expect("decode");
             assert_eq!(blade, anatomy(&original.foliage.element).unwrap());

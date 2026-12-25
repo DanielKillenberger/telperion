@@ -192,7 +192,9 @@ fn measured_species_subsets_exclude_connectors_and_use_transformed_geometry() {
         let e = build_element(p).unwrap();
         let m = measure(&t, &[0., 4., 0.], &e, 3, &instances).unwrap();
         assert_eq!(m["foliage_length_m"]["status"], "measured");
-        assert!((m["foliage_length_m"]["max"].as_f64().unwrap() - 0.06).abs() < 1e-8);
+        // Straight from base to tip: the curl lifts the tip a hundredth of the length.
+        let length = 0.06_f64.hypot(0.01 * 0.06);
+        assert!((m["foliage_length_m"]["max"].as_f64().unwrap() - length).abs() < 1e-8);
         // The blade is measured across its face, the shaft across its section.
         let expected_width = 0.006;
         assert!((m["foliage_width_m"]["max"].as_f64().unwrap() - expected_width).abs() < 1e-8);
@@ -224,6 +226,55 @@ fn measured_species_subsets_exclude_connectors_and_use_transformed_geometry() {
             assert_eq!(m["foliage_unit"], "needle");
         }
     }
+}
+/// The first blade of a leafy shoot or of a compound leaf leans away from the
+/// axis it stands on; it is as long as it is, however far it leans, and with a
+/// side blade following it as a divided pinna's does.
+#[test]
+fn a_leaning_blade_is_measured_along_itself() {
+    use telperion_core::foliage::{build_element, ElementParams};
+    let (t, _, instances) = fixture();
+    let leaning = |lean: f64, side_blade: bool| {
+        let mut e = build_element(ElementParams::default()).unwrap();
+        if side_blade {
+            let a = e.anatomy.as_mut().unwrap();
+            let (end, middle) = (a.vertices.end, a.sections[a.sections.len() / 2].start);
+            a.vertices.end += 1;
+            let side = e.positions[middle] + Vec3::X * 0.01;
+            e.positions.insert(end, side);
+            for i in e.indices.iter_mut().chain(&mut e.level_indices) {
+                *i += u32::from(*i as usize >= end);
+            }
+            if !e.coords.is_empty() {
+                e.coords.splice(2 * end..2 * end, [0., 0.]);
+            }
+        }
+        let (sin, cos) = lean.to_radians().sin_cos();
+        for v in &mut e.positions {
+            *v = Vec3::new(cos * v.x + sin * v.y, cos * v.y - sin * v.x, v.z);
+        }
+        e
+    };
+    let length = |e: &Element| {
+        let m = measure(&t, &[0., 4., 0.], e, 1, &instances).unwrap();
+        m["foliage_length_m"]["max"].as_f64().unwrap()
+    };
+    let upright = length(&leaning(0., false));
+    for lean in [60., 125.] {
+        for side_blade in [false, true] {
+            let measured = length(&leaning(lean, side_blade));
+            assert!((measured - upright).abs() < 1e-6 * upright);
+        }
+    }
+    // A blade folded back onto its own base has no axis to be measured along.
+    let mut folded = leaning(0., false);
+    let sections = &folded.anatomy.as_ref().unwrap().sections;
+    let (base, tip) = (sections[0].start, sections[sections.len() - 1].start);
+    folded.positions[tip] = folded.positions[base];
+    assert_eq!(
+        measure(&t, &[0., 4., 0.], &folded, 1, &instances).unwrap_err(),
+        "degenerate: foliage base and tip coincide"
+    );
 }
 /// A trunk that parts into two runs at `fork` metres, the second of them
 /// ending at `end` metres up: a codominant sibling if `second` and a limb if
@@ -273,4 +324,64 @@ fn breast_height_counts_every_continuation_system_crossing_it() {
     assert_eq!(stems(&forked(2.0, 1.0, true)), 2);
     // And a lateral crossing the plane is no system: it is read by none.
     assert_eq!(stems(&forked(1.0, 4.0, false)), 1);
+}
+#[test]
+fn nearly_equal_stems_are_counted_at_half_height_and_at_the_foot() {
+    let (_, e, _) = fixture();
+    let stems = |t: &Tree| {
+        measure(t, &[0., 4., 0.], &e, 0, &Instances::default()).unwrap()["equal_stems"].clone()
+    };
+    // Parted at one metre of four: two stems at two metres, one at the foot.
+    let parted = stems(&forked(1.0, 4.0, true));
+    assert_eq!((&parted["value"], &parted["foot"]), (&json!(2), &json!(1)));
+    assert_eq!(parted["from"], 0.25, "the fork's own height");
+    // One stands upright, the other leans one metre in three.
+    let lean = (1. / 3_f64).atan().to_degrees() / 2.;
+    assert!((parted["lean_deg"].as_f64().unwrap() - lean).abs() < 1e-9);
+    // Parted over half the height, there is one; and a limb counts by its
+    // thickness, whatever bud it grew from.
+    assert_eq!(stems(&forked(2.5, 4.0, true))["value"], 1);
+    assert_eq!(stems(&forked(1.0, 4.0, false))["value"], 2);
+    // A thin one does not.
+    let mut thin = forked(1.0, 4.0, false);
+    thin.nodes[3].radius = 0.05;
+    thin.nodes[3].start_radius = 0.05;
+    thin.nodes[3].base_radius = 0.05;
+    assert_eq!(stems(&thin)["value"], 1);
+    assert_eq!(stems(&thin)["from"], 1.0);
+}
+#[test]
+fn leaves_are_read_for_their_hang_and_the_gaps_between_them() {
+    let (t, e, _) = fixture();
+    // A leaf at each point, its axis turned `down` degrees below level.
+    let crown = |points: &[(f64, f64, f64)], down: f64| {
+        let (sin, cos) = down.to_radians().sin_cos();
+        let mut leaves = Instances::new(Reference::spanning(
+            Vec3::new(-20., 0., -20.),
+            Vec3::new(20., 20., 20.),
+        ));
+        for &(x, y, z) in points {
+            let (s, c) = (sin as f32, cos as f32);
+            leaves.push(&[
+                s, c, 0., 0., c, -s, 0., 0., 0., 0., -1., 0., x as f32, y as f32, z as f32, 1.,
+            ]);
+        }
+        measure(&t, &[0., 4., 0.], &e, points.len(), &leaves).unwrap()
+    };
+    let block = |keep: fn(i32) -> bool| -> Vec<(f64, f64, f64)> {
+        let cells = |n: i32| (0..n).map(|v| f64::from(v) / 2.);
+        let layers = (0..32).filter(|y| keep(*y)).map(|y| f64::from(y) / 2.);
+        let at = layers.flat_map(|y| cells(32).flat_map(move |x| [(x, y, x), (x, y, 15.5 - x)]));
+        at.collect()
+    };
+    let closed = crown(&block(|_| true), 30.);
+    let hang = closed["leaf_hang_deg"]["value"].as_f64().unwrap();
+    assert!((hang - 30.).abs() < 0.5, "{hang}");
+    let standing = crown(&block(|_| true), -60.)["leaf_hang_deg"]["value"].as_f64();
+    assert!((standing.unwrap() + 60.).abs() < 0.5);
+    // Whole, it has no gap; in tiers, every second pair of layers is empty.
+    let share = |m: &serde_json::Value| m["crown_open_share"]["value"].as_f64().unwrap();
+    assert!(share(&closed) < 0.05, "{}", share(&closed));
+    let tiers = share(&crown(&block(|y| y % 4 < 2), 30.));
+    assert!((0.4..0.55).contains(&tiers), "{tiers}");
 }

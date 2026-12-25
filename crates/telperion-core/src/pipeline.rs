@@ -56,6 +56,10 @@ pub struct Request {
     /// Whether to export the per-limb `MotionHierarchy` rig for consumer-driven
     /// GPU/engine wind animation (`fn-388`); zero cost when false.
     pub motion: bool,
+    /// The whole tree as plain meshes from coarse to fine. They are made from
+    /// the curve and the leaves, which a request for them builds and returns.
+    #[cfg(feature = "geometry")]
+    pub steps: Option<steps::StepsRequest>,
     pub schedule: Schedule,
     /// The time of year flowers are drawn at, as a share of the year; none
     /// uses the family’s display phase plus its season advance.
@@ -68,6 +72,9 @@ pub struct Request {
     /// Optional upper bound on CPU wood radial tessellation (`radial_segments`)
     /// applied after curve tracing so the scaffold and colliders stay exact.
     pub wood_radial_cap: Option<u32>,
+    /// Each wood vertex's shares of mature bark and young shoot
+    /// (`SurfaceChunk::ages`), for a consumer that colours the wood itself.
+    pub bark_ages: bool,
     /// Emit every floret at full unscaled vigour alongside its canonical opening
     /// draw (`Instances::opening_draws`) so a GPU shader can evaluate the seasonal
     /// bloom window once without dropping staggered florets or double-scaling.
@@ -82,11 +89,14 @@ impl Default for Request {
             field: None,
             structure: false,
             motion: false,
+            #[cfg(feature = "geometry")]
+            steps: None,
             schedule: Schedule::default(),
             season: None,
             clock,
             detail: Detail::FULL,
             wood_radial_cap: None,
+            bark_ages: false,
             full_bloom_phenology: false,
         }
     }
@@ -203,11 +213,16 @@ pub struct Leaves {
 
 /// Node records for a consumer that reads the skeleton itself: six floats a
 /// node (position, radius, start radius, base radius) and three words (parent
-/// or `u32::MAX`, branch, kind as structural 0, branch 1, twig 2).
+/// or `u32::MAX`, branch, kind as structural 0, branch 1, twig 2). The roots
+/// lie outside the nodes, as in the tree: five floats a station (position,
+/// half-height, half-width), run after run.
 #[derive(Debug, Default)]
 pub struct Structure {
     pub nodes: Vec<f64>,
     pub topology: Vec<u32>,
+    pub roots: Vec<f64>,
+    /// One past each run's last station.
+    pub root_ends: Vec<u32>,
 }
 
 /// What each stage cost. A stage that did not run reads zero; under
@@ -226,6 +241,7 @@ pub struct Stages {
     /// The cull and the retained leaves' bounds.
     pub cull_ms: f64,
     pub field_ms: f64,
+    pub steps_ms: f64,
     /// The whole request from the family on; zero from `outputs` alone.
     pub total_ms: f64,
 }
@@ -258,6 +274,10 @@ pub struct Outputs {
     /// Opt-in per-limb motion hierarchy (`Request::motion = true`, `fn-388`).
     #[cfg(feature = "geometry")]
     pub motion: Option<crate::motion::MotionHierarchy>,
+    /// The tree's steps of detail, coarsest first; empty where none were
+    /// asked for.
+    #[cfg(feature = "geometry")]
+    pub steps: Vec<steps::Step>,
     pub stages: Stages,
 }
 
@@ -369,6 +389,14 @@ pub(crate) fn from_tree_tracking(
     #[cfg(feature = "geometry")] growth: Option<&mut crate::mesh::GrowthMetadata>,
 ) -> Result<Outputs> {
     request.detail.validate()?;
+    // The steps are gathered from the drawn tree, so asking for them asks for
+    // it from here on: clothing already differs where leaves are wanted.
+    #[cfg(feature = "geometry")]
+    let request = Request {
+        curve: request.curve || request.steps.is_some(),
+        leaves: request.leaves || request.steps.is_some(),
+        ..request
+    };
     crate::memory::stage::at(crate::memory::stage::CLOTHE);
     let inputs = Inputs::grown(family, tree);
     clothe(tree, &inputs, request)?;
@@ -469,5 +497,7 @@ pub mod measures;
 #[cfg(not(feature = "geometry"))]
 mod planned;
 mod stage;
+#[cfg(feature = "geometry")]
+mod steps;
 #[cfg(all(test, feature = "geometry"))]
 mod tests;

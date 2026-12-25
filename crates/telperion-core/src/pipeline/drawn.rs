@@ -76,6 +76,8 @@ pub(super) fn outputs(
                 ..request
             };
             let mut prepared = stage::prepare(tree, &inputs.plan, prepare, prepare.leaves)?;
+            // Here the element is drawn; the taper before it only measures.
+            prepared.element = prepared.element.map(super::foliage::complete);
             let seat = match (seats, request.wood) {
                 (false, _) => Ok(Seat::Free),
                 (true, false) => Ok(Seat::Own),
@@ -217,7 +219,18 @@ pub(super) fn outputs(
     } else {
         None
     };
+    let start = (request.clock)();
+    let steps = match (request.steps, &curve) {
+        (Some(asked), Some(curve)) => {
+            let placed = leaves.as_ref().map(|(l, ..)| &l.instances);
+            let crown = prepared.element.as_ref().zip(placed);
+            super::steps::build(curve, crown, organ.as_ref(), surface.ages, asked)?
+        }
+        _ => Vec::new(),
+    };
+    stages.steps_ms = (request.clock)() - start;
     Ok(Outputs {
+        steps,
         element: prepared.element,
         plan: prepared.leaf_plan,
         wood,
@@ -272,17 +285,18 @@ pub(super) fn both<A: Send, B>(
 #[cfg(not(target_arch = "wasm32"))]
 const STACK: usize = 8 << 20;
 
+/// The rows the drawn wood is swept with: the tree's own under the caller's
+/// radial cap, with its bark ages where they are asked for.
 fn wood_surface_params(
-    params: &crate::surface::SurfaceParams,
-    extra: crate::pipeline::surface::fluting::SurfaceExtra,
-    cap: Option<u32>,
+    input: &SurfaceInput,
+    request: Request,
 ) -> (
     crate::surface::SurfaceParams,
     crate::pipeline::surface::fluting::SurfaceExtra,
 ) {
-    let mut out = *params;
-    let mut out_extra = extra;
-    if let Some(limit) = cap {
+    let (mut out, mut out_extra) = (input.params, input.extra);
+    out_extra.ages = request.bark_ages.then_some(input.ages);
+    if let Some(limit) = request.wood_radial_cap {
         out.radial_segments = out.radial_segments.min(limit);
         out_extra.max_sides = Some(limit);
     }
@@ -302,7 +316,7 @@ pub(super) fn rings(
     let start = (request.clock)();
     tag::at(tag::RINGS);
     let (height, params, extra) = (input.height, &input.params, input.extra);
-    let (wood_params, wood_extra) = wood_surface_params(params, extra, request.wood_radial_cap);
+    let (wood_params, wood_extra) = wood_surface_params(input, request);
     let (rings, curve) = if request.wood && (request.curve || request.motion) {
         // The CPU surface is drawn from every run, so a curve shared with it
         // is traced in full at authored params whatever the wood tessellation cap.
@@ -338,9 +352,8 @@ pub(super) fn wood(
 ) -> Result<(Faces, f64)> {
     let start = (request.clock)();
     tag::at(tag::FACES);
-    let (height, params, extra) = (input.height, &input.params, input.extra);
-    let (wood_params, wood_extra) = wood_surface_params(params, extra, request.wood_radial_cap);
-    let faces = surface::faces_with_extra(rings, tree, height, &wood_params, wood_extra)?;
+    let (wood_params, wood_extra) = wood_surface_params(input, request);
+    let faces = surface::faces_with_extra(rings, tree, input.height, &wood_params, wood_extra)?;
     Ok((faces, (request.clock)() - start))
 }
 
@@ -495,7 +508,7 @@ fn leaves(
             )?;
             if prefix < 1.0 {
                 let ros_owned = record_owners.then_some(&mut ros_owners);
-                foliage::order_prefix(&mut rosette, ros_owned)?;
+                foliage::order_prefix(&mut rosette, element, ros_owned)?;
                 let ros_owned = record_owners.then_some(&mut ros_owners);
                 foliage::truncate_prefix(&mut rosette, ros_owned, prefix);
             }
@@ -534,7 +547,12 @@ fn leaves(
     if let Some(k) = keys.as_mut() {
         crate::mesh::GrowthMetadata::extend_keys(tree, k, &owners);
     }
-    foliage::order_with_keys(&mut placed, record_owners.then_some(&mut owners), keys)?;
+    foliage::order_with_keys(
+        &mut placed,
+        element,
+        record_owners.then_some(&mut owners),
+        keys,
+    )?;
     // A crown with no carried sprays keeps its detail's prefix of that order.
     if tree.carried.is_none() {
         foliage::truncate_prefix(&mut placed, record_owners.then_some(&mut owners), prefix);

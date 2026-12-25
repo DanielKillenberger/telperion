@@ -94,20 +94,42 @@ impl From<telperion_core::Error> for RenderError {
 
 pub type Result<T> = std::result::Result<T, RenderError>;
 
-/// Held while an instance is made. The platform's Vulkan loader does not
-/// survive two threads of one process doing that at once; a second request
-/// waits here instead.
-#[cfg(not(target_arch = "wasm32"))]
-static MAKING_INSTANCE: Mutex<()> = Mutex::new(());
-
-/// The platform's instance, made by one thread at a time on a native target.
-/// A request that panicked under the lock has not harmed the next one.
+/// The platform's instance. A native process makes one and keeps it, and
+/// opens no OpenGL beside it unless `WGPU_BACKEND` asks: NVIDIA's driver
+/// (620.85.02) locks up, or offers no card, when threads each make and close
+/// their own (`.flow/evidence/two-devices-closing-at-once-hang-the-driver/`).
 fn instance() -> wgpu::Instance {
+    let descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+    #[cfg(target_arch = "wasm32")]
+    return wgpu::Instance::new(descriptor);
     #[cfg(not(target_arch = "wasm32"))]
-    let _making = MAKING_INSTANCE
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env())
+    {
+        static INSTANCE: std::sync::OnceLock<wgpu::Instance> = std::sync::OnceLock::new();
+        let backends = wgpu::Backends::from_env().unwrap_or(wgpu::Backends::PRIMARY);
+        INSTANCE
+            .get_or_init(|| {
+                wgpu::Instance::new(wgpu::InstanceDescriptor {
+                    backends,
+                    ..descriptor
+                })
+            })
+            .clone()
+    }
+}
+
+/// The last hold on a native device, let go by one thread at a time. Two
+/// threads closing their devices at once lock NVIDIA's driver up for good:
+/// each waits on a lock the other's ending thread holds.
+#[cfg(not(target_arch = "wasm32"))]
+struct Closing(Option<(wgpu::Device, wgpu::Queue)>);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Drop for Closing {
+    fn drop(&mut self) {
+        static TURN: Mutex<()> = Mutex::new(());
+        let _turn = TURN.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        drop(self.0.take());
+    }
 }
 
 /// A live GPU device with the adapter it came from. One per canvas, one per
@@ -130,9 +152,19 @@ pub struct Gpu {
     pub(crate) ledger: Arc<crate::buffer::Ledger>,
     /// The wood surfacing passes' programs, one lazy cache per site specialization.
     pub(crate) curve: Arc<[std::sync::OnceLock<Vec<crate::programs::Program>>; 3]>,
+    /// Whether programs are made where they are stated rather than when a
+    /// frame first needs them (`later.rs`): the forest's, whose trees come
+    /// into view between two frames.
+    pub(crate) up_front: bool,
+    /// The programs made so far, each by its name and its place (`later.rs`).
+    #[cfg(test)]
+    pub(crate) made: Arc<Mutex<std::collections::BTreeSet<(&'static str, usize)>>>,
     /// The programs the browser is compiling, until `programs::ready`.
     #[cfg(target_arch = "wasm32")]
     pub(crate) programs: std::rc::Rc<crate::programs::Pending>,
+    /// Declared last, so every hold above is let go before the turn is taken.
+    #[cfg(not(target_arch = "wasm32"))]
+    _closing: Arc<Closing>,
 }
 
 /// The canvas keeps its preferred storage format. Its view encodes the
@@ -269,6 +301,8 @@ impl Gpu {
 
         let ledger = Arc::new(crate::buffer::Ledger::default());
         Ok(Self {
+            #[cfg(not(target_arch = "wasm32"))]
+            _closing: Arc::new(Closing(Some((device.clone(), queue.clone())))),
             device,
             queue,
             adapter: info,
@@ -278,6 +312,9 @@ impl Gpu {
             lost,
             ledger,
             curve: Arc::default(),
+            up_front: false,
+            #[cfg(test)]
+            made: Arc::default(),
             #[cfg(target_arch = "wasm32")]
             programs: Default::default(),
         })

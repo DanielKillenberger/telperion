@@ -34,6 +34,7 @@ iter/<n>/       point.values  the point, in the preset value-file grammar
                 metrics.json  every seed's metrics, their mean and spread, the targets
                 sheet.png, whole.png, strip.png, and each view `eval` drew
 sweep/          one strip per swept row
+search/<k>/     what a search tried, and its sheet
 ```
 
 The brief is a JSON file. Every field is optional; a field it does not have
@@ -43,19 +44,26 @@ is refused by name, and so is a field stated as null or in the wrong shape.
 |---|---|---|
 | `id` | the preset id `promote` writes: lowercase words joined by dashes, a letter first | the session's name |
 | `names` | `{"common", "scientific"}`, what a new id registers under; no quotes, backslashes or line breaks | `promote` of a new id is refused |
-| `base` | preset id to weight; the session starts at their weighted centroid | the baseline preset |
+| `base` | preset id to weight; the session starts at their weighted centroid | the baseline preset, or the file of `--family` |
 | `seeds` | the seeds every iteration is grown at | `[1, 2, 3]` |
 | `age` | the age every iteration is measured at | the base's own |
 | `ages` | the ages the `ages` view draws | a quarter, a half and the whole age |
 | `targets` | metric name to `[low, high]`, judged on the seeds' mean | none |
 | `references` | PNG files beside the brief, shown first on every sheet | none |
 | `sourced` | `/traits/wood` row to its citation | none |
+| `seen` | target metric to the photograph or source its range was read from | none |
+| `faults` | what is still wrong, one sentence each | none |
 
 ## The loop
 
 1. `tune init <session> --brief FILE` measures and draws the base as
    iteration 0. An unknown preset, metric or row is refused and nothing is
-   created.
+   created. `tune init <session> --family FILE` starts from a family file
+   instead, such as an iteration's `family.json`, with every row it holds.
+   `--brief` may go beside it for all but `base`: the seeds are the brief's,
+   never the file's, and the age is the file's unless the brief states one.
+   A file that states not every row is refused as `bad-family`, the rows
+   named. `promote` still asks for the source of its physiology.
 2. `tune dials [--group G] [--session S]` lists every row a stage reads: its
    kind, unit, bounds, meaning, when it is dormant, its value at the
    session's HEAD (the baseline preset's without a session) and its span
@@ -93,6 +101,32 @@ is refused by name, and so is a field stated as null or in the wrong shape.
 
 `tune check --set PATH=V [--session S] [--source S]` runs a patch's checks
 alone and grows nothing.
+
+## Several rows together
+
+`tune search` tries several rows at once and `tune pick` makes one of its
+candidates the next iteration; `docs/tuning-search.md` is the page a session
+works by. A search opens with each row alone, at both ends of its range and
+at two values between, then fills the ranges evenly from a seed, so one
+command line gives one result. It changes neither HEAD nor the iterations;
+`search/<k>/` holds `search.json`, every try with its values, mean metrics
+and shape, and `sheet.png`. What to vary and what to
+show both come in as data: the rows by `--row`, and with `--offer 3,0,17` the
+tries by their index in `search.json`, in place of the choice made here.
+With `--gap` the tries that moved one row alone
+are kept as iterations beside HEAD, their ends drawn, as
+`scripts/tree-check/gap.py` reads them. A physiology row is refused, with a
+source too. The sampling is `crates/telperion-core/examples/species_search`,
+which knows no session.
+
+A colour named without its channel (`/material/bark`) is one row of a search:
+its three channels times one share, 1 being today's.
+
+A search wants the plant's habit in the brief, five metrics that say how many
+stems lead, how they lean, where the first fork is, where the crown is widest
+and its shape, and refuses one that leaves any out (`no-habit`). A try that
+loses one of them the session's first tree met is not offered (`astray` counts
+them), and picking one is refused (`habit-lost`).
 
 ## What a patch refuses
 
@@ -133,11 +167,19 @@ material and surface rows need none.
 The metrics are the core's own (`crates/telperion-core/examples/species_metrics`),
 taken of the tree at each seed at the brief's age: `height_m`,
 `crown_width_m`, `dbh_m`, `crown_base_m`, `leaf_area_m2`, `branch_count`,
+`crown_open_share` (the share of the crown's outline no leaf stands in, seen
+from two sides), `leaf_hang_deg` (how far the middle leaf points below
+level), `equal_stems` (stems at least half as thick as the thickest at half
+the height, their mean lean from upright as `.lean_deg`, and those at the
+foot as `.foot`),
 the foliage length and width as `.min`, `.median` and `.max`, and the rest
 `tune init` prints. `crown_profile.0` to `.9` are the crown's width in ten
 equal height bands from the ground up, each as a share of the tree's height.
 A reply's `metrics` is the mean over the seeds and `spread` each metric's
-lowest and highest seed.
+lowest and highest seed. In `metrics.json` every seed also carries
+`geometry`, a digest of the vertices of its wood, leaves and flowers where
+they stand. Two iterations with one digest are one shape: the row between
+them changed nothing but, at most, shading.
 
 A target is inside its range, `below` or `above`. Its distance is zero
 inside and otherwise the gap to the nearer end in widths of the range (for
@@ -151,7 +193,8 @@ references, the current tree and its parent in the top row, the current tree
 at every seed below, every tree under one camera so a size that moved reads
 as moved. The reply's `tiles` gives each tile's label and rectangle. `bark`
 is the trunk at breast height from two metres and `crown` the upper crown
-close up.
+close up. A pick's sheet sets the session's first tree, marked 0, above the new
+one, both at every seed.
 
 Without a hardware GPU adapter every command that draws exits `1` with
 `no-adapter`; `--metrics-only` (and `eval` with no `--views`) still runs
@@ -160,6 +203,12 @@ complete.
 An iteration's metrics are stamped with a digest of the generator that
 measured them. `eval` measures an iteration again when this build's digest
 differs, and `probe` and `sweep` refuse a stale HEAD until it has.
+
+## When no parameter reaches it
+
+`scripts/tree-check/sorting.md` says how to tell a value from a missing cause.
+Its `gap.py try` grows a row at both ends and between through `tune patch`,
+and compares the `geometry` of the tries.
 
 ## Promote
 
@@ -229,7 +278,7 @@ under refs. Reference text and links are untrusted research.
 
 Use `tune brief oak --brief amendment.json --note "field notes"` to merge
 target ranges and sourced citations by key and append PNG references relative
-to the amendment file. Only targets, sourced and references may be in that
+to the amendment file. Only targets, sourced, seen, faults and references may be in that
 file. Either flag can stand alone. `tune brief oak --reply "observations"`
 sends a message back to Studio. Amendments enter the ledger without creating
 an iteration. Eval judges existing measurements against today's targets.

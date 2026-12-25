@@ -2,6 +2,7 @@
 #![allow(dead_code)]
 
 pub(crate) mod arena;
+mod bloom_light;
 mod bough;
 mod competition;
 pub use competition::{CrownSummary, ExternalCanopy};
@@ -11,6 +12,7 @@ pub use damage::CutOutcome;
 mod deficit;
 pub(crate) mod engine;
 pub(crate) mod foliage_pack;
+mod lean_year;
 pub(crate) mod light;
 mod mechanics;
 mod pass2;
@@ -34,12 +36,17 @@ mod traits;
 mod traits_form;
 mod traits_roots;
 mod traits_wood;
+pub(crate) mod trim;
 mod twig_steer;
 pub(crate) mod twigs;
 mod wood_buds;
 
 #[cfg(all(test, feature = "geometry"))]
 mod cut_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod cut_twig_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod cut_years_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod environment_tests;
 #[cfg(all(test, feature = "geometry"))]
@@ -64,6 +71,7 @@ pub(crate) use foliage_pack::CarriedCrown;
 pub(crate) use spray::{build_composite_spray, SHOOTLET_TARGET_AREA};
 #[allow(unused_imports)]
 pub use traits::{FormTraits, GrowthTraits, ModelConstants, RootTraits, Traits, WoodTraits};
+pub(crate) use twigs::SegSpan;
 pub(crate) use wood_buds::Buds;
 
 #[cfg(all(test, feature = "geometry"))]
@@ -76,7 +84,11 @@ mod across_seed_diversity_tests;
 #[cfg(test)]
 mod basitony_tests;
 #[cfg(test)]
+mod bloom_light_tests;
+#[cfg(test)]
 mod crown_tests;
+#[cfg(test)]
+mod lean_year_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod opposite_attachment_tests;
 #[cfg(test)]

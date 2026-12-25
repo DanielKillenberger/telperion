@@ -93,6 +93,12 @@ fn bark_age_eval(
     return select(0.0, r_age, mature_radius > 0.0);
 }
 
+// The share of young shoot: one up to the family's shoot radius, zero from
+// twice it, and none where the family tells no shoot from its bark.
+fn bark_youth(radius: f32, shoot_radius: f32) -> f32 {
+    return select(0.0, 1.0 - smoothstep(shoot_radius, max(2.0 * shoot_radius, 1e-6), radius), shoot_radius > 0.0);
+}
+
 // Physical bark atlas tile dimensions (metres): anchored at 0.36 x 0.48 m for
 // fine/medium bark (ridge <= 0.03 m) and scaling linearly up to 1.44 x 1.92 m
 // for coarse old-growth bark (ridge = 0.12 m) so primary ridges reach 5-15 cm
@@ -467,6 +473,13 @@ fn bark_weathering_eval(
     return BarkWeatherOut(bleach_tint * soil_tint * runoff_tint, moss_albedo, moss_mask, damp, runoff);
 }
 
+// Moss lies in layers: what bare bark shows through one part of the cover shows
+// through it again for every further part. `moss` 0 leaves none, 0.5 the cover
+// as `bark_weathering_eval` lays it, and 1 four times that.
+fn bark_moss_cover(mask: f32, moss: f32) -> f32 {
+    return 1.0 - pow(1.0 - mask, 4.0 * moss * moss);
+}
+
 // Canonical close-up inner-periderm / cork stratification, weathered ash-grey outer
 // ridge crests, crest roughness, and mm-scale pigment flecking shared identically by
 // WebGPU Studio/Forest and Unreal Engine 5.9. Returns vec4f(pigment.rgb, out_rough).
@@ -696,6 +709,35 @@ fn leaf_detail_fields(surface: vec4f) -> vec2f {
     return (surface.xy - 128.0 / 255.0) / 0.49;
 }
 
+// What the relief, the fine veins and the mottle of a leaf do to its colour,
+// as a factor; `fields` is `leaf_detail_fields`.
+fn leaf_modulation(relief: f32, fields: vec2f, mottle: f32) -> f32 {
+    return 1.0 + 0.36 * relief + 0.60 * fields.x + mottle * fields.y * 1.48;
+}
+
+// How far a leaf's drawn hue ages it: `draw` about its middle, over the span
+// of the family's brightness row.
+fn leaf_age(draw: f32, brightness: vec2f) -> f32 {
+    return (draw - 0.5) * (brightness.y - brightness.x);
+}
+
+// The margin where the eye can tell it from the blade, and its `share` of the
+// blade where the leaf is too small on the screen (`width`, its footprint).
+fn leaf_margin_seen(margin: f32, share: f32, width: f32) -> f32 {
+    return mix(margin, share, smoothstep(0.5, 2.0, width));
+}
+
+// The varied pigment under the blade's modulation, and what the margin adds.
+fn leaf_colour(varied: vec3f, modulation: f32, margin: vec3f) -> vec3f {
+    return clamp(varied * modulation + margin, vec3f(0.0), vec3f(1.0));
+}
+
+// Horizon-mask high-frequency atlas vein pleats at grazing view angles so
+// pleated facets do not flip across the grazing sky Fresnel rim.
+fn leaf_pleat_blur(subpixel: f32, nv: f32) -> f32 {
+    return 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv);
+}
+
 fn leaf_filter(width: f32, variance: f32) -> f32 {
     return smoothstep(0.06, 0.6, width * (1.0 + variance));
 }
@@ -707,7 +749,7 @@ fn leaf_alpha_eval(field: f32, field_fw: f32, coord: vec2f, coord_fw: vec2f, org
     }
     return mix(
         saturate(0.5 + (field - 0.5) / aa),
-        saturate(1.30 * field),
+        field,
         smoothstep(0.012, 0.05, max(coord_fw.x, 0.5 * coord_fw.y)),
     );
 }
@@ -1024,6 +1066,12 @@ fn leaf_edge_cut(coord: vec2f, field: f32, seed_edge: vec2f, strength: f32, seas
     return max(0.0, field - 0.34 * bite * bite * strength);
 }
 
+// W of a sheet that a coarser level draws as a flat blade for several parts
+// (`frame.rs`): one that shows its upper face alone, and below nought one that
+// shows both, or its underside alone.
+const LEAF_BLADE: f32 = 1040.0;
+const LEAF_BLADE_UNDER: f32 = -1048.0;
+
 // Reconstruct a vector in the local frame of this sheet, independent of
 // its translation and rotation on a composite spray.
 fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) -> vec3f {
@@ -1035,7 +1083,8 @@ fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) ->
         let reference_axis = select(vec3f(1,0,0), vec3f(0,0,1), abs(n.z) < 0.9);
         let x = normalize(cross(n, reference_axis));
         let y = cross(n, x);
-        let pair = frame.w - 1024.0;
+        // A flat blade has no radial pair.
+        let pair = select(frame.w - 1024.0, 528.0, frame.w == LEAF_BLADE);
         let hi = floor(pair / 32.0);
         let radial = ((pair - 32.0 * hi - 16.0) * x + (hi - 16.0) * y) * (span / 128.0);
         let local = shaft_seed(frame, seed);
@@ -1046,8 +1095,33 @@ fn leaf_offset(frame: vec4f, normal: vec3f, s: f32, seed: vec2f, amount: f32) ->
     let side = cross(axis, normal);
     let side_len = length(side);
     if (span < 1e-7 || side_len < 1e-7) { return vec3f(0.0); }
-    let d = leaf_expansion(vec2f(frame.w, span * s), s, seed, amount);
+    let d = leaf_expansion(vec2f(select(frame.w, 0.0, frame.w <= -1024.0), span * s), s, seed, amount);
     return side * (d.x / side_len) + axis * (d.y / span);
+}
+
+// How far across its blade a vertex at `v` stands off the midrib in metres: the
+// offset its frame holds, or on a shaft the packed radius's share.
+// A blade a coarser level draws holds none and is not cupped, twisted or waved.
+fn leaf_lateral(frame: vec4f, v: f32) -> f32 {
+    if (leaf_is_flat(frame.w)) { return 0.0; }
+    if (frame.w < 1024.0) { return frame.w; }
+    let pair = frame.w - 1024.0;
+    let hi = floor(pair / 32.0);
+    let radius = length(vec2f(pair - 32.0 * hi - 16.0, hi - 16.0)) * length(frame.xyz) / 128.0;
+    return radius * v;
+}
+
+// The blade's half width there. Zero on the midrib, where nothing that follows
+// the width has any height.
+fn leaf_half_width(frame: vec4f, v: f32) -> f32 {
+    return select(0.0, abs(leaf_lateral(frame, v) / v), abs(v) > 1e-3);
+}
+
+// The direction a whole blade bends in: the way its open sheet faces, since the
+// cup leans each margin's own normal outward and would spread a narrow tip. A
+// closed needle has no one face and keeps the vertex's normal.
+fn sheet_face(face: vec3f, normal: vec3f) -> vec3f {
+    return select(normalize(normal), face, dot(face, face) > 0.0);
 }
 
 // A single per-blade stiffness factor multiplies the existing analytical
@@ -1102,9 +1176,20 @@ fn leaf_season(rgb: vec3f, dead: vec3f, sky: f32, red: f32, progress: f32, young
 // and Unreal Engine 5.9.
 // Strictly C1-clamped to 0 at the petiole junction (`s == 0`) so zero leaf-petiole
 // detachment can ever occur, and vanishes continuously on thick rigid needles.
+// `half` is the blade's half width here in metres and its change over s: the
+// cup, twist and wave never stand further off the midrib than the blade is wide,
+// so a narrow blade runs out to its own tip.
 // Returns vec3f(z_m, dz_ds, dz_dv). Pair with `leaf_surface_curl_slopes` to divide
 // `(dz_ds, dz_dv)` by each element's actual physical length & half-width `(L, W)`.
-fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32, amount: f32, span: f32, fold: f32) -> vec3f {
+fn leaf_surface_curl(
+    coord: vec2f,
+    seed: vec2f,
+    thickness: f32,
+    amount: f32,
+    span: f32,
+    fold: f32,
+    half: vec2f,
+) -> vec3f {
     let flex = 1.0 - smoothstep(1.15, 2.20, thickness);
     if (coord.x <= 0.0 || flex <= 0.001) {
         return vec3f(0.0);
@@ -1112,7 +1197,14 @@ fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32, amount: f32, spa
     let s = clamp(coord.x, 0.0, 1.0);
     let v = clamp(coord.y, -1.0, 1.0);
     let amp_long = 0.068 * (min(span, 0.12) / 0.12);
-    let amp_trans = 0.030 * (min(span, 0.12) / 0.12);
+    // A smooth minimum of the full height and the half width.
+    let amp_full = 0.030 * (min(span, 0.12) / 0.12);
+    let share = min(half.x / max(amp_full, 1e-9), 8.0);
+    let share2 = share * share;
+    let share8 = share2 * share2 * share2 * share2;
+    let limit = pow(1.0 + share8, -0.125);
+    let amp_trans = amp_full * share * limit;
+    let taper = half.y * limit / (1.0 + share8);
 
     let r1 = clamp(seed.x, 0.0, 1.0);
     let r2 = clamp(seed.y, 0.0, 1.0);
@@ -1156,7 +1248,8 @@ fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32, amount: f32, spa
     let dz_wave_dv = amp_trans * wave_amp * s2 * (2.0 * v * sw + 0.85 * v2 * cw);
 
     let z_m = z_long + z_cup + z_twist + z_wave;
-    let dz_ds = dz_long_ds + dz_cup_ds + dz_twist_ds + dz_wave_ds;
+    let rise = cup * env * f_cup + twist * s2 * v + wave_amp * s2 * v2 * sw;
+    let dz_ds = dz_long_ds + dz_cup_ds + dz_twist_ds + dz_wave_ds + taper * rise;
     let dz_dv = dz_cup_dv + dz_twist_dv + dz_wave_dv;
     return vec3f(z_m, dz_ds, dz_dv) * blade_flex(seed, amount);
 }
@@ -1165,6 +1258,7 @@ fn leaf_surface_curl(coord: vec2f, seed: vec2f, thickness: f32, amount: f32, spa
 // into exact dimensionless physical surface slopes `(dz/dL, dz/dW)` along each
 // blade's actual midrib (`s`) and cross-blade (`v`) tangent axes using the 2x2
 // inverse Jacobian of the unscaled, undisplaced element mesh position `P_mesh(s, v)`.
+// `d_lateral` is the screen derivative pair of `leaf_lateral`.
 // Invariant to uniform per-instance scaling and shared identically across WebGPU
 // Studio, Forest, and Unreal Engine 5.9.
 fn leaf_surface_curl_slopes(
@@ -1178,11 +1272,8 @@ fn leaf_surface_curl_slopes(
     dpdy_p: vec3f,
     dpdx_uv: vec2f,
     dpdy_uv: vec2f,
+    d_lateral: vec2f,
 ) -> vec2f {
-    let curl = leaf_surface_curl(coord, seed, thickness, amount, span, fold);
-    if (abs(curl.y) + abs(curl.z) <= 1e-9) {
-        return vec2f(0.0);
-    }
     let det = dpdx_uv.x * dpdy_uv.y - dpdy_uv.x * dpdx_uv.y;
     if (abs(det) <= 1e-12) {
         return vec2f(0.0);
@@ -1192,6 +1283,12 @@ fn leaf_surface_curl_slopes(
     let dp_dv = (dpdy_p * dpdx_uv.x - dpdx_p * dpdy_uv.x) * inv_det;
     let raw_len = length(dp_ds);
     let raw_hw = length(dp_dv);
+    // The half width the vertices were lifted by, which no cup lengthens, and
+    // its change along s: at one v the offset moves by v times that.
+    let half = (d_lateral.y * dpdx_uv.x - d_lateral.x * dpdy_uv.x) * inv_det;
+    let widen = (d_lateral.x * dpdy_uv.y - d_lateral.y * dpdx_uv.y) * inv_det;
+    let taper = select(0.0, sign(half) * widen / coord.y, abs(coord.y) > 1e-3);
+    let curl = leaf_surface_curl(coord, seed, thickness, amount, span, fold, vec2f(abs(half), taper));
     let slope_s = select(0.0, curl.y / raw_len, raw_len > 1e-7);
     let slope_v = select(0.0, curl.z / raw_hw, raw_hw > 1e-7);
     return vec2f(slope_s, slope_v);
@@ -1230,6 +1327,45 @@ fn leaf_surface_normal(
     let t = along * inverseSqrt(max(dot(along, along), 1e-24));
     let b = across * inverseSqrt(max(dot(across, across), 1e-24));
     return normalize(n + total_tilt.x * t + total_tilt.y * b);
+}
+
+// How far out a blade that stands for round needles turns at its edges, of a
+// true circle: the needles are prisms, and turn a little less far. By measure,
+// against the finest level under a low, a high and a facing sun.
+const LEAF_ROUND: f32 = 0.8;
+
+// The normal of a flat blade a coarser level draws for several parts turned
+// every way: toward the eye down its middle and out at its edges, however the
+// blade itself is rolled. `v` runs across it from -1 to 1.
+fn leaf_round_normal(
+    n: vec3f,
+    eye: vec3f,
+    v: f32,
+    dpdx_w: vec3f,
+    dpdy_w: vec3f,
+    dpdx_c: vec2f,
+    dpdy_c: vec2f,
+) -> vec3f {
+    let det = dpdx_c.x * dpdy_c.y - dpdy_c.x * dpdx_c.y;
+    let along = (dpdx_w * dpdy_c.y - dpdy_w * dpdx_c.y) * sign(det);
+    let across = (dpdy_w * dpdx_c.x - dpdx_w * dpdy_c.x) * sign(det);
+    let side = cross(along, eye);
+    let ahead = cross(side, along);
+    if (dot(side, side) <= 1e-24 || dot(ahead, ahead) <= 1e-30) {
+        return n;
+    }
+    let out = clamp(LEAF_ROUND * v, -1.0, 1.0) * select(-1.0, 1.0, dot(side, across) >= 0.0);
+    return normalize(side) * out + normalize(ahead) * sqrt(1.0 - out * out);
+}
+
+fn leaf_is_flat(mark: f32) -> bool {
+    return mark <= -1024.0 || abs(mark - LEAF_BLADE) < 0.5;
+}
+
+// Whether the eye sees the upper surface of a sheet, by its W, whose face is `toward` it.
+// A closed shaft has no underside, and a blade may stand for one side alone.
+fn leaf_front(mark: f32, toward: bool) -> bool {
+    return mark >= 1024.0 || (toward && mark > LEAF_BLADE_UNDER + 4.0);
 }
 
 // Volumetric canopy interior chlorophyll/pigment-filtered bounce light (PR #235 Option 2).

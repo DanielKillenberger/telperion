@@ -23,7 +23,7 @@ struct TELPERIONRUNTIME_API FTelperionPresetMetadata
 };
 
 /**
- * Game-instance subsystem providing preset discovery, 460-float continuous
+ * Game-instance subsystem providing preset discovery, 463-float continuous
  * parameter blending, and shared global wind state across all Telperion trees.
  */
 UCLASS()

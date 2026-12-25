@@ -291,6 +291,29 @@ pub struct Element {
     pub stalk: f64,
 }
 impl Element {
+    /// The corners the finest level draws, by which a leaf is placed: a
+    /// simpler one's own say only how it looks from afar.
+    pub(crate) fn finest(&self) -> &[Vec3] {
+        let last = self.indices.iter().max().map(|&i| i as usize + 1);
+        let last = last.unwrap_or(self.positions.len());
+        &self.positions[..last.min(self.positions.len())]
+    }
+
+    /// The corners some level draws, which say how large the element is.
+    pub fn corners(&self) -> Vec<Vec3> {
+        let mut used = vec![self.indices.is_empty(); self.positions.len()];
+        let levels = self.levels.iter();
+        let drawn = levels.filter_map(|l| {
+            let span = l.indices.start as usize..l.indices.end as usize;
+            self.level_indices.get(span)
+        });
+        for &i in self.indices.iter().chain(drawn.flatten()) {
+            used[i as usize] = true;
+        }
+        let each = self.positions.iter().zip(used);
+        each.filter(|(_, used)| *used).map(|(p, _)| *p).collect()
+    }
+
     pub fn validate(&self) -> Result<()> {
         if self
             .positions

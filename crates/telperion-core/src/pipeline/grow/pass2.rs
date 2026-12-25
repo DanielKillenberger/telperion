@@ -133,6 +133,8 @@ pub struct SummerAssimilate {
     clear_extra: f64,
     pub c_gross: f64,
     pub r_maint_due: f64,
+    /// Shoots a lean year drops with all they carry; empty in any other year.
+    pub lean_shed: Vec<bool>,
 }
 
 impl SummerAssimilate {
@@ -312,8 +314,6 @@ pub fn run_pass2a_summer_with_reach(
 ) -> SummerAssimilate {
     let n = arena.segs.len();
     let inv_pipe = 1.0 / (r_ls * 1e4);
-    let rho_c = traits.rho_c();
-    let rho_st = traits.rho_storage_c();
     let is_main = mark_main_stem(&arena.segs);
 
     // The highest shoot can leave a section before its end. Record where
@@ -477,13 +477,11 @@ pub fn run_pass2a_summer_with_reach(
         c_be_mid[i] = c_be_i;
 
         let a_i = arena.seg_leaf_area(i);
-        let fv_i = arena.seg_fine_vol(i);
         p_mid[i] = p_mid_i;
         c_gross += a_i * p_mid_i;
-        r_maint_due += (s.sapwood * s.length + fv_i) * rho_c * traits.sapwood_resp
-            + a_i * traits.leaf_maint_m2();
-        // Storage parenchyma is living tissue and respires as sapwood does.
-        r_maint_due += arena.seg_storage(i) * s.length * rho_st * traits.sapwood_resp;
+        for due in upkeep(arena, i, traits) {
+            r_maint_due += due;
+        }
     }
 
     // Leaders pay full renewal, including where a side shoot takes over.
@@ -508,7 +506,21 @@ pub fn run_pass2a_summer_with_reach(
         clear_extra,
         c_gross,
         r_maint_due,
+        lean_shed: Vec::new(),
     }
+}
+
+/// What segment `i`'s living tissue respires in a year: its wood and leaves,
+/// and its storage parenchyma, which is alive as sapwood is.
+pub(super) fn upkeep(arena: &Arena, i: usize, traits: &Traits) -> [f64; 2] {
+    let s = &arena.segs[i];
+    let wood = (s.sapwood * s.length + arena.seg_fine_vol(i)) * traits.rho_c();
+    let leaves = arena.seg_leaf_area(i) * traits.leaf_maint_m2();
+    let storage = arena.seg_storage(i) * s.length * traits.rho_storage_c();
+    [
+        wood * traits.sapwood_resp + leaves,
+        storage * traits.sapwood_resp,
+    ]
 }
 
 pub struct Pass2bState {
@@ -568,6 +580,7 @@ pub fn run_pass2b_turnover(
             is_stem_apex,
             mc,
         );
+        n_cap_by_seg[i] = arena.trimmed_shoots(i, n_cap_by_seg[i]);
         let protection = if i == 0 {
             traits.basitony * traits.basal_stool_spread
         } else {
@@ -663,6 +676,11 @@ pub fn run_pass2b_turnover(
         let parent_dead =
             arena.segs[i].parent != u32::MAX && !arena.segs[arena.segs[i].parent as usize].alive();
         if parent_dead {
+            arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
+        } else if summer.lean_shed.get(i) == Some(&true) {
+            if traits.storage_parenchyma > 0.0 {
+                super::storage::shed(arena, i, year);
+            }
             arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
         } else if !is_main[i] && summer.a_above_summer[i] <= 0.0 && !has_live_apex[i] {
             arena.segs[i].bare_years = arena.segs[i].bare_years.saturating_add(1);

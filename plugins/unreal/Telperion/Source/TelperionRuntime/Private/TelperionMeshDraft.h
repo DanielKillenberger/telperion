@@ -23,6 +23,8 @@ struct FTelperionMeshOptions
     int32 RayTracingMaxTriangles = 0;
     /** How far the material may carry a vertex past the mesh's own box, in the mesh's cm. */
     float BoundsPadCm = 0.0f;
+    /** How much larger the padded bounds are than the element whose detail the levels' screen sizes are meant for. */
+    float PadScale = 1.0f;
     /** The sphere the level choice measures by, for a mesh the material unfolds from its origin. */
     float UnfoldedRadiusCm = 0.0f;
 };
@@ -46,10 +48,3 @@ private:
     FTelperionMeshOptions Options;
     TArray<float, TInlineAllocator<MAX_STATIC_MESH_LODS>> ScreenSizes;
 };
-
-/** Keeps the vertices the triangles name, renumbered in the order they are met. */
-bool CompactLod(
-    const TArray<FStaticMeshBuildVertex>& Vertices,
-    const TArray<uint32>& Indices,
-    float ScreenSize,
-    FTelperionMeshLod& OutLod);

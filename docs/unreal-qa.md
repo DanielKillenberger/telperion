@@ -8,8 +8,8 @@ Native FFI tests (`ffi_smoke.cpp`) and `RunUAT.sh BuildPlugin` prove ABI math an
 
 - Unreal Engine 5.9 installed at `/home/daniel/UnrealEngine/UE_5.9` (override with `UE_ROOT=...`).
 - **Headless / Offscreen Only:** Every Unreal Engine run uses `-AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound` so no desktop window ever opens or steals focus.
-- **GPU Serialization:** All Vulkan runs execute under `flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~` so UE 5.9 safely shares the GPU with concurrent `telperion-render` jobs.
-- **Zero Sandbox Mutation:** The harness builds inside ephemeral `/tmp/telperion-ue-qa-project/` and writes captures to `/tmp/telperion-gallery/ue-visual-qa/` — it never touches user projects (e.g. `~/Projects/TelperionUE5Demo`) or repo-tracked files during QA runs.
+- **GPU Serialization:** Run the harness as `telperion-heavy 8 --card -- scripts/ue-visual-qa.sh ...` ([heavy-queue.md](heavy-queue.md)): it waits for memory and the card together, and ends after 10 minutes unless `--minutes N` (at most 30) asks for more. It compiles with the card held, so build the FFI library first and pass `--skip-cargo`. Alone, the script takes `/tmp/telperion-gpu.lock` itself for its Vulkan runs. Both set `VK_LOADER_LAYERS_DISABLE=~implicit~`.
+- **Zero Sandbox Mutation:** The harness builds inside ephemeral `/var/tmp/telperion-ue-qa-project/` and writes captures to `/tmp/telperion-gallery/ue-visual-qa/` — it never touches user projects (e.g. `~/Projects/TelperionUE5Demo`) or repo-tracked files during QA runs.
 - **Rebuild Copied Projects Before Running:** A copied Unreal project must be rebuilt before it runs; its compiled module embeds the first project's absolute library path (`libtelperion_ffi.so` / plugin path) and otherwise loads the plugin twice.
 
 ## 2. Commands
@@ -17,14 +17,14 @@ Native FFI tests (`ffi_smoke.cpp`) and `RunUAT.sh BuildPlugin` prove ABI math an
 ### Run Full Offscreen Visual QA (Capture + Pixel Verification)
 
 ```bash
-scripts/ue-visual-qa.sh
+telperion-heavy 8 --card -- scripts/ue-visual-qa.sh
 ```
 
 What this does:
 1. Builds release `libtelperion_ffi.so` (`cargo build --release -p telperion-ffi`; pass `--skip-cargo` if already current).
-2. Stages `plugins/unreal/Telperion/` and the `TelperionVisualQA` commandlet (`scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp`) into `/tmp/telperion-ue-qa-project/`.
+2. Stages `plugins/unreal/Telperion/` and the `TelperionVisualQA` commandlet (`scripts/ue_visual_qa/TelperionVisualQACommandlet.cpp`) into `/var/tmp/telperion-ue-qa-project/`.
 3. Compiles `TelperionVisualQAEditor Linux Development` against UE 5.9.
-4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan under `flock /tmp/telperion-gpu.lock`, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check and an Age-20 `japanese-maple` pass verifying crisp 1024² SDF `BLEND_Masked` 7-ray palmate leaves, smooth maple bark, and shadows).
+4. Launches `UnrealEditor-Cmd -run=TelperionVisualQA` offscreen on Vulkan with the card to itself, spawning an unconfigured Age-40 `oregon-white-oak` (`Seed = 42`, `SeasonFraction = 1.0`, full summer leaf) on a matte neutral sunlit ground plane with a calibrated 30°-elevation `DirectionalLight` (VSM/dynamic shadows), `SkyLight`, `SkyAtmosphere`, and locked exposure (plus a secondary blooming `yoshino-cherry` blossom slot check and an Age-20 `japanese-maple` pass verifying crisp 1024² SDF `BLEND_Masked` 7-ray palmate leaves, smooth maple bark, and shadows).
 5. Captures 14 deterministic `1280x720` PNGs and `metrics.json` into `/tmp/telperion-gallery/ue-visual-qa/`.
 6. Runs the pure-stdlib Python verifier `scripts/check-ue-visual-qa.py`, exiting non-zero if any gate fails.
 
@@ -38,6 +38,8 @@ scripts/ue-visual-qa.sh --recook-defaults
 
 This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, `M_TelperionDefaultFoliageRt`, and `T_TelperionIdentityLimbPose` on UE 5.9 (zero static bitmap textures), fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
 
+Forgetting it leaves Unreal's leaves in the engine's plain material. `cargo test -p telperion-ffi --test cooked_materials`, which CI runs, fails when a cooked material calls a function of the `.ush` files that is gone or takes another number of arguments. It does not see a changed argument type or formula.
+
 ### Count what the plugin draws
 
 ```bash
@@ -47,7 +49,10 @@ scripts/ue-visual-qa.sh --tree-checks --only=Years          # one of the checks 
 ```
 
 Some faults are easier to count than to see. This run (`ue_visual_qa/TelperionTreeChecksCommandlet.cpp`)
-prints one `CHECK pass` or `CHECK FAIL` line per question and exits non-zero on a failure. What the
+prints one `CHECK pass` or `CHECK FAIL` line per question and exits non-zero on a failure. Run by
+itself, each check takes its own turn on the graphics card, of ten minutes at most. Under `telperion-heavy --card`
+compiling and all checks share that job's time, so ask for `--minutes 30` or run one check at a time. A check that is
+cut off has failed. What the
 machine cannot check, such as the ray-traced shadow without ray tracing, is a `CHECK SKIP` and is
 counted apart:
 
@@ -56,7 +61,7 @@ counted apart:
 | `Blossoms` | Does every flower reach the drawn wood through its stalk, within 2 mm, at every flower level? The petals alone must fail the same audit. |
 | `Autumn` | Does the shedding rule, run on the GPU with what the component gave the material, leave as many leaves standing at each autumn phase as the core counts, and does the crown's ray-traced shadow follow? The rule runs in a compute shader of its own (`TelperionShedTest.usf`), not in the material. |
 | `Picture` | Does the default foliage material itself draw that? Every leaf of the tree is laid in a cell of its own on a sheet and photographed at each autumn phase: a leaf must be seen until its clock and never after. |
-| `Levels` | Does the leaf mesh carry every level the core gives it? |
+| `Levels` | Does the leaf mesh carry every level the core gives it, and do the flowers' bounds hold every stalk without the smallest bud changing the detail of the others? |
 | `Pose` | Does a motion vector start at last frame's pose, also over a still frame, two uploads in one frame, a crowd of colliders that widens the textures, and a year swap? |
 | `Years` | Is a year built on a worker the same tree as one built at once, whatever happens to the component meanwhile? |
 
@@ -98,7 +103,7 @@ All 12 shots are rendered at `1280x720` into a 16-bit float render target (`RTF_
 | **Bark Texture & Relief** | On strict central interior trunk bark mask of `03`: coverage `>= 15%`, normalized luminance std `>= 0.14`, normalized Sobel gradient energy `>= 0.10` (calibrated to WebGPU Studio's `0.127` at daylight `mean_luma ~ 0.44`), `p90 - p10 >= 0.06` | Flat, smooth, untextured bark or missing normal mapping. |
 | **Bark Parity & Shadow Floor** | On strict central trunk masks of `03`, `03b`, `08`, and lower Oak trunk of `01`: `03` median `>= 0.25`, `< 0.10 <= 20%`, `< 0.03 <= 8%`, `p10 >= 0.04`; `03b` median `>= 0.20`; `01` trunk median `>= 0.20`, `< 0.10 <= 35%`; `08` median in `[0.38, 0.62]`, `< 0.03 <= 8%` | Triple-darkened crevices, overhead self-shadowing, charred black Oak trunk, or obsidian-crushed shadows. |
 | **Shadow Floor & Neutral Daylight Cast** | On newly shadowed neutral ground pixels of `02`/`02b` (Oak) and `07`/`07b` (Maple): `mean_shadow_luma >= 0.14`, `p10_shadow_luma >= 0.06`, `mean_blue_excess <= 0.085`, `mean_B / mean_R <= 1.55` | Uninitialized near-black SkyLight (pitch-black / deep-navy ink shadows) or uncalibrated electric-blue ground shadows. |
-| **Foliage Daylight Parity & No Metallic Wash** | Reference-calibrated lower AND upper bounds: Oak `01` (`median` in `[0.32, 0.52]`, channel spread `<= 72`, green `> 175 <= 2.5%`), Oak `04` (`median` in `[0.32, 0.50]`, spread `<= 65`, green `> 175 <= 2.0%`), Maple `05` (`median` in `[0.20, 0.42]`, spread `<= 85`, orange-red clip `<= 2.0%`), Maple `06` (`median` in `[0.22, 0.42]`, `< 0.10 <= 15%`, orange-red clip `<= 2.0%`). On foreground foliage pixels of `04`, `06`, and grazing `06b` (sky/ground exclusion guarded by `±2px` local smoothness `<= 6` so metallic glare on textured leaves cannot hide): blue-cyan foil `<= 1.5%`, Maple purple foil `<= 2.0%` | Both under-lit dark-burgundy/shadowed foliage AND over-boosted fluorescent-lime Oak / orange-clipped Maple SSS, plus double-Fresnel sheen or glossy `0.24` lacquer turning grazing leaves into metallic foil. |
+| **Foliage Daylight Parity & No Metallic Wash** | Reference-calibrated lower AND upper bounds: Oak `01` (`median` in `[0.32, 0.52]`, channel spread `<= 72`, green `> 175 <= 2.5%`), Oak `04` (`median` in `[0.32, 0.50]`, spread `<= 65`, green `> 175 <= 2.0%`), Maple `05` (`median` in `[0.193, 0.42]`, spread `<= 85`, orange-red clip `<= 2.0%`), Maple `06` (`median` in `[0.22, 0.42]`, `< 0.10 <= 15%`, orange-red clip `<= 2.0%`). On foreground foliage pixels of `04`, `06`, and grazing `06b` (sky/ground exclusion guarded by `±2px` local smoothness `<= 6` so metallic glare on textured leaves cannot hide): blue-cyan foil `<= 1.5%`, Maple purple foil `<= 2.0%` | Both under-lit dark-burgundy/shadowed foliage AND over-boosted fluorescent-lime Oak / orange-clipped Maple SSS, plus double-Fresnel sheen or glossy `0.24` lacquer turning grazing leaves into metallic foil. |
 | **Bark Directional Response** | Comparing `03` vs `03b` (+95° sun yaw at constant `-30°` pitch) strictly on the eroded central trunk intersection (zero background leakage): `trunk_px >= 50,000`, `mean_abs_luma_diff >= 0.04` | Static/unlit bark ignoring directional sunlight/normal changes across azimuth rotation. |
 | **Canopy Outward Shading** | On living leaf pixels of `04`: coverage `>= 12%`, `mean_luma >= 0.08`, `p90 - p10 >= 0.10` | Inverted winding / dark inside-out leaves or flat unshaded foliage. |
 | **Japanese Maple SDF, Bark & Shadows** | On Age-20 Maple (`06`, `07`/`07b`, `08`): leaf coverage `>= 8%`, background gaps `>= 8%`, `p90 - p10 >= 0.08`, shadow ground darkening `>= 3%` (`drop >= 18%`), maple bark coverage `>= 12%` (`std_norm >= 0.08`, `grad_norm >= 0.05`), and `maple_gpu_fps >= 60.0` | Broken 1024² SDF palmate masking, missing masked leaf shadows, or flat maple bark. |
@@ -112,6 +117,19 @@ Passing `scripts/check-ue-visual-qa.py` is **necessary but never sufficient**. E
 - Unmistakable, crisp 3D fissured procedural oak bark relief, directional light/horizon response, and smooth grey-brown maple bark (`03`, `03b`, `08`).
 - Natural leaf venation, crisp 1024² SDF lobed & 7-ray palmate cutouts, per-leaf color variation, dual-lobe cuticle sheen, backlit subsurface scattering, and solid branch attachment (`04`, `06`).
 - Zero visual defects (inverted faces, washed-out lighting, UV seams, or floating geometry).
+
+## One tree at three distances
+
+`--distances` shows how a tree's wood and shoots get simpler with distance. It
+draws one tree at 1080p with a 90° lens from 5, 15 and 40 m in front of its
+crown, writes `distance_05_m.png`, `distance_15_m.png` and
+`distance_40_m.png`, and logs a `DISTANCE` line each with the wood level drawn,
+its triangles and memory, and the median of 120 frames. Look for leaves with no wood
+beneath them. Compare the times only with runs on an equally quiet machine.
+
+```bash
+scripts/ue-visual-qa.sh --skip-cargo --distances --preset=scots-pine --age=40 --out=DIR
+```
 
 ## Matched leaf optics gallery
 
@@ -130,7 +148,7 @@ for id in oregon-white-oak japanese-maple silver-birch norway-spruce; do
   if [[ $id == japanese-maple ]]; then age=20; mode=--leaf-tip; fi
   scripts/ue-visual-qa.sh --skip-cargo "$mode" --preset="$id" --age="$age" --out="$gallery/ue/$id" || break
 done
-flock /tmp/telperion-gpu.lock env VK_LOADER_LAYERS_DISABLE=~implicit~ \
+telperion-heavy 8 --card -- env VK_LOADER_LAYERS_DISABLE=~implicit~ \
   cargo run --profile ci -p telperion-render --example leaf_optics -- "$gallery"
 ```
 

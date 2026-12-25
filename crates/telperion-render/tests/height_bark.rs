@@ -2,16 +2,12 @@
 //! yields smoothly to upper bark over `[upperBarkHeight, upperBarkHeight + upperBarkSpan]`,
 //! independently of branch radius, in both standalone hero and batched forest wood.
 //! When `upperBarkHeight == 0`, rendered wood is byte-identical to base.
+#[path = "common/bole.rs"]
+mod bole;
 mod common;
+use bole::{vertical_trunk, TRUNK_HEIGHT};
 
-use telperion_core::{
-    foliage::{Element, Instances},
-    material::MaterialParams,
-    math::Vec3,
-    mesh::{self, Foliage, TreeMesh},
-    surface::{Bounds, Curve, CurvePoint, CurveRun},
-    Family,
-};
+use telperion_core::{material::MaterialParams, math::Vec3, mesh, Family};
 use telperion_render::{
     render, Camera, ForestRenderer, ForestTier, Renderer, Still, TierPolicy, TreePlacement, View,
     STILL_FORMAT,
@@ -19,56 +15,12 @@ use telperion_render::{
 
 const TRUNK_W: u32 = 160;
 const TRUNK_H: u32 = 320;
-const TRUNK_HEIGHT: f64 = 6.0;
 const TRUNK_RADIUS: f64 = 0.20;
 const H_LOW: f64 = 2.0;
 const H_HIGH: f64 = 4.0;
 
 fn near(a: [i32; 3], b: [i32; 3]) -> bool {
     (0..3).all(|c| (a[c] - b[c]).abs() <= 1)
-}
-
-/// A vertical constant-radius trunk from `y = 0` to `TRUNK_HEIGHT`, so only
-/// height along the bole varies across rows of the image.
-fn vertical_trunk(radius: f64) -> TreeMesh {
-    let rings = 151_u32;
-    let points = (0..rings)
-        .map(|ring| {
-            let y = TRUNK_HEIGHT * f64::from(ring) / f64::from(rings - 1);
-            CurvePoint {
-                centre: Vec3::new(0.0, y, 0.0),
-                radius,
-                along: y,
-                normal: Vec3::new(1.0, 0.0, 0.0),
-                binormal: Vec3::new(0.0, 0.0, 1.0),
-                sky_visibility: 1.0,
-            }
-        })
-        .collect();
-    let run = CurveRun {
-        first: 0,
-        count: rings,
-        trunk: true,
-        aerial: false,
-        root: false,
-        parent: u32::MAX,
-        section: None,
-        largest_radius: radius,
-    };
-    TreeMesh {
-        wood: None,
-        curve: Curve::of_runs(points, vec![run]),
-        foliage: Foliage {
-            element: Element::default(),
-            instances: Instances::default(),
-        },
-        organ: None,
-        bounds: Bounds {
-            min: Vec3::new(-radius, 0.0, -radius),
-            max: Vec3::new(radius, TRUNK_HEIGHT, radius),
-        },
-        motion: Default::default(),
-    }
 }
 
 fn trunk_camera(base_y: f64) -> Camera {

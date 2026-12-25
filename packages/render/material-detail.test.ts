@@ -20,7 +20,7 @@ it("carries every surface-detail control from the generated row through the pane
     "orientationStrength", "orientationRed", "orientationGreen", "orientationBlue",
     "directionalOcclusion", "depthStrength",
     "canopyNormal", "lightWrap", "diffuseTransmission", "leafSheen", "crownShade",
-    "lichenScale", "lichenCoverage", "lichenRed", "lichenGreen", "lichenBlue", "lichenStrength",
+    "lichenScale", "lichenCoverage", "lichenRed", "lichenGreen", "lichenBlue", "lichenStrength", "barkMoss",
     "lenticelDensity", "lenticelLength", "lenticelStrength", "lenticelTint",
     "peelCurl", "peelRed", "peelGreen", "peelBlue",
     "exfoliation", "peelEarlyRed", "peelEarlyGreen", "peelEarlyBlue", "peelLateRed", "peelLateGreen", "peelLateBlue",

@@ -160,7 +160,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
     bool bUseStaticMeshWood = true;
 
-    /** Generate automatic multi-LOD wood meshes (LOD0 full, LOD1 branches >= 8 mm, LOD2 boughs >= 22 mm). */
+    /** Draw far wood with fewer sides and rings. Every level keeps each twig that carries a leaf. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
     bool bEnableMultiLodWood = true;
 
@@ -174,9 +174,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering")
     bool bEvaluateWpoInRayTracing = false;
 
-    /** Screen-space pixel error budget at 1080p used to map Element::levels deviation_m to ISM LOD ScreenSize. */
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0.25", ClampMax = "8.0"))
-    float FoliageLodPixelError = 4.8f;
+    /** How many pixels at 1080p a coarser level of a broad leaf may bend off its finest one. Needles, scales and
+     *  flowers keep to a pixel or two of their own, however high this is. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Rendering", meta = (ClampMin = "0.25", ClampMax = "16.0"))
+    float FoliageLodPixelError = 6.4f;
 
     /** Merge the coarse canopy into StaticMesh BLASes for Hardware Ray Tracing when HWRT is active: one for an
      *  evergreen, at most eight for a tree that sheds, instead of 10k-30k individual leaf TLAS instances. */
@@ -291,21 +292,31 @@ public:
      * Grows Years and builds the tree on a worker thread, while the current tree stays drawn, moving and
      * cuttable. Years 0 builds the session's own year, as FinalizeGrowthMesh does. TickComponent commits the
      * tree when it is ready; a component that does not tick calls CommitGrowthBuild itself. One build runs at
-     * a time: false while one does, or without a session. docs/unreal-plugin.md lists what each call does meanwhile.
+     * a time: false while one does, while GrowthYearsAhead builds wait to be shown, or without a session.
+     * docs/unreal-plugin.md lists what each call does meanwhile.
      */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Growth")
     bool StepGrowthYearAsync(int32 Years = 1, bool bFastGrowthStep = false);
 
+    /**
+     * How many StepGrowthYearAsync builds may be in work or waiting to be shown, however many years each
+     * grows. More than 1 lets a component that commits on its own beat start the next year as soon as the
+     * last one is built, so a year that takes longer than the beat is ready in time. Every build waiting
+     * holds its whole tree in memory.
+     */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Growth", meta = (ClampMin = "1"))
+    int32 GrowthYearsAhead = 1;
+
     /** Whether a StepGrowthYearAsync tree is still to be committed. */
     UFUNCTION(BlueprintPure, Category = "Telperion|Growth")
-    bool IsGrowthBuildRunning() const { return YearBuild.IsValid(); }
+    bool IsGrowthBuildRunning() const { return !YearBuilds.IsEmpty(); }
 
     /** Shows the tree StepGrowthYearAsync built, if it is ready, or once it is when bWait is set. True when one was shown. */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Growth")
     bool CommitGrowthBuild(bool bWait = false);
 
     /** Queries the current tree crown summary in local Telperion coordinates (meters).
-     *  While StepGrowthYearAsync builds, the summary of the tree it started from. */
+     *  While StepGrowthYearAsync builds, the summary of the year before the next one to show. */
     bool GetCrownSummary(TelperionCrownSummary& OutSummary) const;
 
     /** Rebuilds render geometry and wind solver from the current growth session.
@@ -377,12 +388,16 @@ private:
     void CommitYear(FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep);
     void AbandonGrowthBuild();
     bool ReadSeasonState();
-    TSharedPtr<FTelperionYearBuild> YearBuild;
+    /** The years being built, the next one to show first. The last one holds the session. */
+    TArray<TSharedPtr<FTelperionYearBuild>> YearBuilds;
+    bool CommitGrowthBuilds(int32 Count, bool bWait);
+    /** Shows the newest year asked for, whatever comes before it, and takes the session back. */
+    bool CommitNewestGrowthBuild();
+    void PlaceHeldObstacles(const FTelperionSession& On);
     /** The same parameters one year old: answers for the session while the build holds it. */
     const FTelperionSession& Seedling();
     FTelperionSession SeedlingSession;
     TOptional<TArray<TelperionObstacle>> HeldObstacles;
-    TOptional<TelperionCrownSummary> CrownAtLaunch;
 
     // Putting a drafted tree on screen (TelperionTreeComponentCommit.cpp).
     FTelperionDraftSettings DraftSettings(bool bFastGrowthStep) const;
@@ -404,6 +419,8 @@ private:
     int32 GrowthBarkIndex = INDEX_NONE;
     void RebuildLimbCapsules();
     void ApplySeasonalMaterialState();
+    /** Leaves farther than this many centimetres stand still and at their built size; 0 moves all of them. */
+    int32 LeafMotionDistance() const;
     void ApplyWpoDistanceSettings();
 
     void UpdateBodyMotion(float DeltaTime);

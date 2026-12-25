@@ -1,25 +1,30 @@
-//! Leaves and flowers: each element once as a mesh, drawn by instancing
+//! Leaves, flowers and their stalks: each element once as a mesh, drawn by instancing
 //! nodes (`EXT_mesh_gpu_instancing`), one a joint and kind where the wood is
 //! skinned so a limb's leaves move with it, else one a kind under the root.
 use crate::{
+    capsules::up_to,
     doc::{
         checked_bytes, reserve_additional, Doc, Layout, ARRAY_BUFFER, ELEMENT_ARRAY_BUFFER,
         INSTANCING, UNSIGNED_INT, VEC2, VEC3, VEC4,
     },
     rig::Joints,
-    BLOOM, DEAD, LEAF,
+    stalk::{cup, stem, Piece, Stalks},
+    BLOOM, CUP, DEAD, LEAF, STALK,
 };
 use serde_json::json;
 use std::collections::BTreeMap;
 use telperion_core::{
     colliders::off_segment,
-    foliage::{withered, Element},
+    foliage::{withered, Element, Instances},
     math::Vec3,
     mesh::{Foliage, TreeMesh},
     motion::MotionHierarchy,
     Error, Result,
 };
 use telperion_materials::outline::{leaf_mask, MASK_EDGE};
+
+/// Where an instance stands, how it is turned and how large.
+type Placement = ([f32; 3], [f32; 4], [f32; 3]);
 
 pub(crate) fn foliage(
     doc: &mut Doc,
@@ -28,6 +33,7 @@ pub(crate) fn foliage(
     rig: Option<&MotionHierarchy>,
     joints: Option<&Joints>,
     mask: Option<&[u8]>,
+    stalks: &Stalks,
 ) -> Result<()> {
     let leaves = &mesh.foliage;
     let owners = match (rig, joints) {
@@ -62,20 +68,63 @@ pub(crate) fn foliage(
             material["pbrMetallicRoughness"]["baseColorTexture"] = json!({ "index": 0 });
         }
     }
-    if let Some(meshes) = element(doc, &leaves.element, "leaf", &[LEAF, DEAD], mask.is_some())? {
-        let kind = |i: usize| Some(usize::from(withered(leaves.instances.leaves[i])));
-        place(doc, root, leaves, &meshes, kind, &owners, joints)?;
+    let e = &leaves.element;
+    if !e.indices.is_empty() {
+        let uv = mask.map(|_| {
+            // Along the blade, and across it from the left margin.
+            (e.coords.chunks_exact(2))
+                .flat_map(|c| [c[0], 0.5 + 0.5 * c[1]])
+                .collect::<Vec<f32>>()
+        });
+        let materials = [LEAF, DEAD];
+        let meshes = element(
+            doc,
+            &e.positions,
+            &e.indices,
+            uv.as_deref(),
+            "leaf",
+            &materials,
+        )?;
+        let of = |i: usize| {
+            let kind = usize::from(withered(leaves.instances.leaves[i]));
+            Some((kind, owners.get(i).copied()))
+        };
+        let at = |i| instance(&leaves.instances, i);
+        place(doc, root, leaves.instances.len(), &meshes, of, at, joints)?;
     }
     if let Some(organ) = &mesh.organ {
-        if let Some(meshes) = element(doc, &organ.element, "flower", &[BLOOM], false)? {
-            let nearest = match (rig, joints) {
-                (Some(rig), Some(j)) => nearest_joints(organ, rig, j)?,
-                _ => Vec::new(),
-            };
-            // A flagged organ instance is a rachis, which the renderer draws as a
-            // stalk alone (`foliage.wgsl`); stalks are not exported.
-            let floret = |i| (!withered(organ.instances.leaves[i])).then_some(0);
-            place(doc, root, organ, &meshes, floret, &nearest, joints)?;
+        let nearest = match (rig, joints) {
+            (Some(rig), Some(j)) => nearest_joints(organ, rig, j)?,
+            _ => Vec::new(),
+        };
+        let owner = |i: usize| nearest.get(i).copied();
+        let e = &organ.element;
+        let indices = flower_triangles(e, stalks);
+        if !indices.is_empty() {
+            let meshes = element(doc, &e.positions, &indices, None, "flower", &[BLOOM])?;
+            // A flagged organ instance is a rachis: a stalk alone.
+            let floret = |i| flower(&organ.instances, i).then(|| (0, owner(i)));
+            let at = |i| instance(&organ.instances, i);
+            place(
+                doc,
+                root,
+                organ.instances.len(),
+                &meshes,
+                floret,
+                at,
+                joints,
+            )?;
+        }
+        for ((points, indices), pieces, material) in
+            [(stem(), &stalks.stems, STALK), (cup(), &stalks.cups, CUP)]
+        {
+            if pieces.is_empty() {
+                continue;
+            }
+            let meshes = element(doc, &points, &indices, None, "flower", &[material])?;
+            let of = |i: usize| Some((0, owner(pieces[i].organ)));
+            let at = |i: usize| laid(&pieces[i]);
+            place(doc, root, pieces.len(), &meshes, of, at, joints)?;
         }
     }
     Ok(())
@@ -105,37 +154,38 @@ pub(crate) fn mask(e: &Element) -> Result<Option<Vec<u8>>> {
     Ok(Some(png))
 }
 
-/// The element's mesh once per material, sharing its accessors, with its
-/// texture coordinates where `textured`; none for an element with no
-/// triangles.
+/// The flower's triangles. The element also names its stalk's, which hold no
+/// place until a shader lays them: left out where `stalks` stand for them.
+pub(crate) fn flower_triangles(e: &Element, stalks: &Stalks) -> Vec<u32> {
+    let own = |t: &&[u32]| stalks.is_empty() || e.coords[2 * t[0] as usize] > -0.5;
+    let triangles = e.indices.chunks_exact(3).filter(own);
+    triangles.flatten().copied().collect()
+}
+
+/// A mesh once per material, sharing its accessors, with its texture
+/// coordinates where `uv` holds them.
 fn element(
     doc: &mut Doc,
-    e: &Element,
+    positions: &[Vec3],
+    triangles: &[u32],
+    uv: Option<&[f32]>,
     name: &str,
     materials: &[usize],
-    textured: bool,
-) -> Result<Option<Vec<usize>>> {
-    if e.indices.is_empty() {
-        return Ok(None);
-    }
+) -> Result<Vec<usize>> {
     let mut xyz = Vec::new();
     reserve_additional(
         &mut xyz,
-        checked_bytes(e.positions.len(), 3)?,
+        checked_bytes(positions.len(), 3)?,
         "glb foliage element",
     )?;
-    for p in &e.positions {
+    for p in positions {
         xyz.extend_from_slice(&[p.x as f32, p.y as f32, p.z as f32]);
     }
     let mut attributes = json!({ "POSITION": doc.positions(&xyz)? });
-    if textured {
-        // Along the blade, and across it from the left margin.
-        let uv: Vec<f32> = (e.coords.chunks_exact(2))
-            .flat_map(|c| [c[0], 0.5 + 0.5 * c[1]])
-            .collect();
-        attributes["TEXCOORD_0"] = json!(doc.floats(&uv, VEC2, Some(ARRAY_BUFFER))?);
+    if let Some(uv) = uv {
+        attributes["TEXCOORD_0"] = json!(doc.floats(uv, VEC2, Some(ARRAY_BUFFER))?);
     }
-    let idx_bytes = checked_bytes(e.indices.len(), 4)?;
+    let idx_bytes = checked_bytes(triangles.len(), 4)?;
     let scalar = Layout {
         component: UNSIGNED_INT,
         kind: "SCALAR",
@@ -143,12 +193,12 @@ fn element(
     };
     let indices = doc.accessor_with(
         idx_bytes,
-        e.indices.len(),
+        triangles.len(),
         scalar,
         Some(ELEMENT_ARRAY_BUFFER),
         "glb foliage indices",
         |bin| {
-            for &i in &e.indices {
+            for &i in triangles {
                 bin.extend_from_slice(&i.to_le_bytes());
             }
         },
@@ -160,25 +210,25 @@ fn element(
         }));
         doc.meshes.len() - 1
     });
-    Ok(Some(meshes.collect()))
+    Ok(meshes.collect())
 }
 
-/// One instancing node a (joint, kind) group, an instance `kind` names no
-/// mesh for left out, under the joint's node where
-/// `owners` names one for each instance, else under the root.
+/// One instancing node a (joint, kind) group of `n` instances: `of` names the
+/// mesh and the joint of each, or leaves it out. The node hangs under the
+/// joint's, or under the root where there is none.
 fn place(
     doc: &mut Doc,
     root: usize,
-    foliage: &Foliage,
+    n: usize,
     meshes: &[usize],
-    kind: impl Fn(usize) -> Option<usize>,
-    owners: &[u16],
+    of: impl Fn(usize) -> Option<(usize, Option<u16>)>,
+    placement: impl Fn(usize) -> Placement,
     joints: Option<&Joints>,
 ) -> Result<()> {
     let mut groups: BTreeMap<(Option<u16>, usize), Vec<usize>> = BTreeMap::new();
-    for i in 0..foliage.instances.len() {
-        let joint = owners.get(i).copied().filter(|_| joints.is_some());
-        if let Some(kind) = kind(i) {
+    for i in 0..n {
+        if let Some((kind, owner)) = of(i) {
+            let joint = owner.filter(|_| joints.is_some());
             groups.entry((joint, kind)).or_default().push(i);
         }
     }
@@ -191,16 +241,14 @@ fn place(
         reserve_additional(&mut r, checked_bytes(n, 4)?, "glb foliage rotations")?;
         reserve_additional(&mut s, checked_bytes(n, 3)?, "glb foliage scales")?;
         for &i in &members {
-            let m = foliage.instances.matrix(i);
-            let at = [m[12], m[13], m[14]];
+            let (at, rotation, scale) = placement(i);
             let at = match (joint, joints) {
                 (Some(j), Some(joints)) => joints.local(j, at),
                 _ => at,
             };
-            let (rotation, scale) = decompose(&m);
             t.extend_from_slice(&at);
             r.extend_from_slice(&rotation);
-            s.extend_from_slice(&[scale; 3]);
+            s.extend_from_slice(&scale);
         }
         let attributes = json!({
             "TRANSLATION": doc.floats(&t, VEC3, None)?,
@@ -222,6 +270,38 @@ fn place(
         doc.instanced = true;
     }
     Ok(())
+}
+
+/// Where a leaf or flower stands.
+fn instance(placed: &Instances, i: usize) -> Placement {
+    let m = placed.matrix(i);
+    let (rotation, scale) = decompose(&m);
+    (
+        [m[12], m[13], m[14]],
+        rotation,
+        [scale * grown(placed, i); 3],
+    )
+}
+
+/// Where a stalk's piece stands: from its foot along +Y.
+fn laid(piece: &Piece) -> Placement {
+    let (from, along) = (piece.from, piece.to - piece.from);
+    let wide = piece.wide as f32;
+    let at = [from.x as f32, from.y as f32, from.z as f32];
+    (at, up_to(along), [wide, along.length() as f32, wide])
+}
+
+/// Whether organ `i` is a flower or fruit: not a rachis, nor a stalk that
+/// bears others while its own flower is shut.
+pub(crate) fn flower(organs: &Instances, i: usize) -> bool {
+    !withered(organs.leaves[i]) && grown(organs, i) > 0.
+}
+
+/// How large placement `i` stands of the size it is placed at: a flower
+/// placed at the size of the largest one its stalk bears can be smaller.
+fn grown(placed: &Instances, i: usize) -> f32 {
+    let state = placed.development.get(i);
+    state.map_or(1., |d| f32::from(d[0].max(d[1])) / 255.)
 }
 
 /// The unit quaternion (x, y, z, w) and uniform scale of a stored leaf's
@@ -252,8 +332,9 @@ fn decompose(m: &[f32; 16]) -> ([f32; 4], f32) {
     (q.map(|v| (v / n) as f32), scale as f32)
 }
 
-/// Each flower's joint: the kept limb whose pivot-to-tip segment stands
-/// nearest it. Flowers keep no limb of their own (`foliage_limbs` is the
+/// Each organ's joint: the kept limb whose pivot-to-tip segment stands
+/// nearest its cluster's seat, so that a cluster moves as one and its stalks
+/// stay joined. Flowers keep no limb of their own (`foliage_limbs` is the
 /// leaves'), so the nearest scaffold carries them.
 fn nearest_joints(organ: &Foliage, rig: &MotionHierarchy, joints: &Joints) -> Result<Vec<u16>> {
     let v = |p: [f32; 3]| Vec3::new(p[0] as f64, p[1] as f64, p[2] as f64);
@@ -265,8 +346,13 @@ fn nearest_joints(organ: &Foliage, rig: &MotionHierarchy, joints: &Joints) -> Re
     }
     let mut out = Vec::new();
     reserve_additional(&mut out, organ.instances.len(), "glb flower owners")?;
-    for i in 0..organ.instances.len() {
-        let p = organ.instances.position(i);
+    let mut seat = None;
+    // A cluster's axis stands behind its flowers, at the seat.
+    for i in (0..organ.instances.len()).rev() {
+        if withered(organ.instances.leaves[i]) {
+            seat = Some(organ.instances.position(i));
+        }
+        let p = seat.unwrap_or_else(|| organ.instances.position(i));
         let d = |&(_, a, b): &(u16, Vec3, Vec3)| off_segment(p, a, b);
         let nearest = limbs
             .iter()
@@ -274,6 +360,7 @@ fn nearest_joints(organ: &Foliage, rig: &MotionHierarchy, joints: &Joints) -> Re
             .map_or(0, |l| l.0);
         out.push(nearest);
     }
+    out.reverse();
     Ok(out)
 }
 

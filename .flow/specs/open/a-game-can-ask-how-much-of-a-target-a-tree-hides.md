@@ -1,6 +1,7 @@
 ---
 id: a-game-can-ask-how-much-of-a-target-a-tree-hides
 title: A game can ask how much of a target a tree hides
+after: [a-three-js-forest-of-whole-trees-runs-at-game-speed]
 ---
 
 ## Goal

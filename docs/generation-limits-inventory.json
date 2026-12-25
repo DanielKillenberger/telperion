@@ -558,6 +558,36 @@
     "reason": "Omit an unresolved margin within packed position precision."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". max ( gap [ 0 ] . min ( gap [ 1 ] ) )",
+    "classification": "algorithm",
+    "reason": "The coarser grids of one petal and their measured distance to the finest one; it sets how far off a level may be drawn, never how many flowers a tree bears."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". max ( thinned ( & e , grid , 1 , across , & mut petals ) )",
+    "classification": "algorithm",
+    "reason": "The coarser grids of one petal and their measured distance to the finest one; it sets how far off a level may be drawn, never how many flowers a tree bears."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": ". min ( gap [ 1 ] )",
+    "classification": "algorithm",
+    "reason": "The coarser grids of one petal and their measured distance to the finest one; it sets how far off a level may be drawn, never how many flowers a tree bears."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "for k in ( 0 . . SIDES ) . step_by ( across ) {",
+    "classification": "algorithm",
+    "reason": "The coarser grids of one petal and their measured distance to the finest one; it sets how far off a level may be drawn, never how many flowers a tree bears."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/corolla.rs",
+    "site": "for row in ( 0 . . grid . len ( ) - 1 ) . step_by ( along ) {",
+    "classification": "algorithm",
+    "reason": "The coarser grids of one petal and their measured distance to the finest one; it sets how far off a level may be drawn, never how many flowers a tree bears."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
     "site": "const RINGS : u32 = 12 ;",
     "classification": "algorithm",
@@ -634,6 +664,12 @@
     "site": "if share < = 0 . {",
     "classification": "numeric",
     "reason": "No side bud opens at a share of zero, where the window it grows in has no width."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom_params.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "The axis of a forking cluster that has no length still marks the cluster as one unit for the renderer."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
@@ -1405,6 +1441,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a joined frond's costa starts no lower on its petiole than the petiole's own base; a place along one leaf, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
     "site": ". max ( 1 . )",
     "classification": "algorithm",
     "reason": "The living crown's frond spacing divides its depth by the oldest frond's place on the spiral; a crown of one frond has no spacing of its own, so the skirt below it steps one full depth a frond. It does not limit generated populations."
@@ -1537,7 +1579,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": "if canopy . branch_rosette > 0 . & & has_rosette_or_bases & & ! nodes [ par_node as usize ] . stem & & ( s . terminal_alive ( ) | | pending ( i ) ) & & s . flags & FLAG_SEVERED = = 0 & & traits . shoot_max_m > 0 . {",
+    "site": "if canopy . branch_rosette > 0 . & & has_rosette_or_bases & & ! stem & & grows & & traits . shoot_max_m > 0 . {",
     "classification": "algorithm",
     "reason": "A living non-stem bud can recruit a rosette only with positive extension potential and drawable organs."
   },
@@ -2013,7 +2055,7 @@
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": "for value in & mut m [ . . 12 ] {",
     "classification": "numeric",
-    "reason": "Scale the three basis columns of a 4\u00d74 leaf transform, leaving its translation untouched."
+    "reason": "Scale the three basis columns of a 4×4 leaf transform, leaving its translation untouched."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
@@ -3654,10 +3696,370 @@
     "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) in emitted_aspect."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": ". clamp ( s . radius / 32 . 0 , s . radius )",
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": ". clamp ( - 3 . 0 , 3 . 0 )",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": ". clamp ( 0 . 3 , 1 . 5 )",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": "const COARSEST : f64 = 1 . 0 / 8 . 0 ;",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": "for _ in 0 . . 8 {",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": "if ( wanted - added ) . abs ( ) < 2e - 3 {",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": "if finest . iter ( ) . any ( | f | ! f . is_finite ( ) | | * f < 0 . 0 ) {",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": "while ! fine & & size ( rung ) > = finest [ 1 ] {",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": "while size ( rung + 1 ) < = tree . across * COARSEST {",
+    "classification": "algorithm",
+    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/boxes.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Sizes the boxes a coarse step gathers grown leaves and twigs in; every one is counted into a box, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": ". max ( w * 64 )",
+    "classification": "algorithm",
+    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": ". min ( SIDE as f64 - 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": ". min ( w * 64 + 63 )",
+    "classification": "algorithm",
+    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": ". take ( x1 / 64 + 1 )",
+    "classification": "algorithm",
+    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": ". take ( y1 + 1 )",
+    "classification": "algorithm",
+    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": "const VIEWS : usize = 4 ;",
+    "classification": "algorithm",
+    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": "for view in 0 . . VIEWS {",
+    "classification": "algorithm",
+    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": "for view in 0 . . VIEWS {",
+    "classification": "algorithm",
+    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": "for view in 0 . . VIEWS {",
+    "classification": "algorithm",
+    "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". max ( 1e - 30 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". max ( at + own . ends [ 1 ] * size )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". min ( at + own . ends [ 0 ] * size )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": ". min ( by ( 1 ) )",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": "for _ in 0 . . 12 {",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown.rs",
+    "site": "if layers < = 1 . 0 {",
+    "classification": "algorithm",
+    "reason": "Fits one piece to the group of leaves it stands for in a coarse step and keeps divisions finite; every leaf is still grown and counted into its group, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/parts.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Parts the coarsest mesh of a leaf or flower for a coarse step and keeps its divisions finite; the element itself is handed out whole, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/parts.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Parts the coarsest mesh of a leaf or flower for a coarse step and keeps its divisions finite; the element itself is handed out whole, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/parts.rs",
+    "site": ". max ( 1e - 30 )",
+    "classification": "algorithm",
+    "reason": "Parts the coarsest mesh of a leaf or flower for a coarse step and keeps its divisions finite; the element itself is handed out whole, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/spread.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Finds the directions a group of leaves spreads along, over three axes and to rounding error; it reads grown leaves and limits none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/spread.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Finds the directions a group of leaves spreads along, over three axes and to rounding error; it reads grown leaves and limits none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/spread.rs",
+    "site": ". take ( 24 )",
+    "classification": "algorithm",
+    "reason": "Finds the directions a group of leaves spreads along, over three axes and to rounding error; it reads grown leaves and limits none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/spread.rs",
+    "site": "for c in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "Finds the directions a group of leaves spreads along, over three axes and to rounding error; it reads grown leaves and limits none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/spread.rs",
+    "site": "for c in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "Finds the directions a group of leaves spreads along, over three axes and to rounding error; it reads grown leaves and limits none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/spread.rs",
+    "site": "for k in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "Finds the directions a group of leaves spreads along, over three axes and to rounding error; it reads grown leaves and limits none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/spread.rs",
+    "site": "for r in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "Finds the directions a group of leaves spreads along, over three axes and to rounding error; it reads grown leaves and limits none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/spread.rs",
+    "site": "for r in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "Finds the directions a group of leaves spreads along, over three axes and to rounding error; it reads grown leaves and limits none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/spread.rs",
+    "site": "if amount < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Finds the directions a group of leaves spreads along, over three axes and to rounding error; it reads grown leaves and limits none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": ". max ( ( s . ends [ 1 ] - ends [ 1 ] ) . dot ( out ) )",
+    "classification": "algorithm",
+    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": ". max ( 0 . 05 )",
+    "classification": "algorithm",
+    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": ". max ( 1e - 18 )",
+    "classification": "algorithm",
+    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": ". max ( 3 . 0 )",
+    "classification": "algorithm",
+    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": ". max ( ends [ 1 ] . y )",
+    "classification": "algorithm",
+    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": ". max ( size / 2 . 0 )",
+    "classification": "algorithm",
+    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": ". take ( 2 * count )",
+    "classification": "algorithm",
+    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": "for pair in curve . run_points ( r ) [ from . . ] . windows ( 2 ) {",
+    "classification": "algorithm",
+    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
+    "site": "if one . half < = thin * wide | | group . len ( ) = = 1 {",
+    "classification": "algorithm",
+    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/tree/roots.rs",
+    "site": ". clamp ( at . radius / 32 . 0 , at . radius )",
     "classification": "numeric",
-    "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) when integrating drawn root volume."
+    "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) where a root's half-width is read."
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
@@ -4254,6 +4656,24 @@
     "reason": "Addresses the first ring a split run's last piece repeats; it selects a vertex's place in its chunk and limits nothing generated."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/ages.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Reads the bark's height from the ground, so a root below it counts as standing on it, as the shader's `bark_age_eval` does; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/ages.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "numeric",
+    "reason": "Positive smoothstep span guard for the bark's age by radius and by height; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/rings.rs",
+    "site": ". min ( samples . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "The two cap vertices follow the run's last ring, and take that ring's radius for the age of their bark; it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -4453,7 +4873,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
-    "site": "if eval ( lo ) . 0 . residual > = 0 . {",
+    "site": "if inside > = 0 . {",
     "classification": "algorithm",
     "reason": "An outward crossing must start inside the parent."
   },
@@ -4483,9 +4903,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet.rs",
-    "site": "while hi - lo > 0 . 00005 * r {",
+    "site": ". max ( 0 . )",
     "classification": "numeric",
-    "reason": "Stop contact bisection at the positional tolerance."
+    "reason": "Keep the contact search's guess between its two ends when rounding leaves it no room."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/fillet/projection.rs",
@@ -4588,6 +5008,12 @@
     "site": "if plan . rings . len ( ) < 2 {",
     "classification": "algorithm",
     "reason": "A closed tube requires at least two rings to form a stretch; fewer rings emit zero vertices and indices when precomputing coarse wood buffer sizes (fn-389)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/level.rs",
+    "site": "if ! ( error_m . is_finite ( ) & & error_m > 0 . 0 ) {",
+    "classification": "numeric",
+    "reason": "Wood level input domain: a finite positive error, refused by name otherwise. It chooses how finely grown wood is drawn, never the tree."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/tessellate/plan.rs",
@@ -4720,6 +5146,12 @@
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "A bark coord's fraction of its reference range (the wood's longest distance along, or a turn) lies in [0, 1]; the clamp only guards rounding before it is quantised to 16 bits. It does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/encode.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A wood vertex's radius over the wood's longest distance along lies in [0, 1] on any wood longer than it is thick; the clamp guards the range before it is quantised to 16 bits for a renderer's bark. The positions keep the true girth. It does not limit generated populations."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/parallel.rs",
@@ -5061,7 +5493,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "const SECTOR : [ ( f64 , f64 ) ;",
     "classification": "algorithm",
-    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0\u00b0, \u00b118\u00b0, \u00b134\u00b0`) for buttress rib clearance (basitony-multistem)."
+    "reason": "Fixed 5-angle quadrature stencil across the stem's front sector (`0°, ±18°, ±34°`) for buttress rib clearance (basitony-multistem)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
@@ -5157,7 +5589,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
-    "reason": "A child carries at most its bearer\u2019s share."
+    "reason": "A child carries at most its bearer’s share."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/vascular.rs",
@@ -6637,24 +7069,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Non-negative ground elevation floor when evaluating height-graded bark relief gate."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
-    "site": ". max ( 1e - 6 )",
-    "classification": "numeric",
-    "reason": "Positive smoothstep transition span guard for bark maturation radius in relief_gate_at."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
-    "site": ". max ( 1e - 6 )",
-    "classification": "numeric",
-    "reason": "Positive smoothstep transition span guard for upper bark height in relief_gate_at."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/curve.rs",
     "site": "if radius < = 0 . 025 | | ( yf < = 0 . 14 & & mf < = 0 . 14 ) {",
     "classification": "algorithm",
     "reason": "The mesh carries no bark relief on a twig that may bear leaves, nor where neither young nor mature bark furrows: they keep the shaded relief. Drawing resolution only."
@@ -6702,12 +7116,6 @@
     "reason": "Positive squared-length denominator guard for a stretch of no length."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
-    "site": ". min ( THIN * p . stamen_width )",
-    "classification": "algorithm",
-    "reason": "A level leaves the stamens out once its error passes four of their widths; it chooses what a level draws, not what grows."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
     "site": "const ACROSS : usize = 8 ;",
     "classification": "algorithm",
@@ -6732,6 +7140,18 @@
     "reason": "Eases a petal's blunt end in over the first twentieth of notch depth; a share, never a count."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": "const RUN : usize = 64 ;",
+    "classification": "algorithm",
+    "reason": "How often a cluster's rachis instance is repeated for the shader's search; the florets themselves have no highest count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
+    "site": "for run in ( 1 . . ( out . len ( ) - first ) . div_ceil ( RUN ) ) . rev ( ) {",
+    "classification": "algorithm",
+    "reason": "One rachis instance behind each whole run of florets, for as many runs as the cluster has."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/petal.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
@@ -6742,5 +7162,371 @@
     "site": "if p . pedicel < = 0 . {",
     "classification": "algorithm",
     "reason": "A flower with no stalk has no calyx to end it, so its levels draw the bare stalk; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/stalk.rs",
+    "site": ". max ( ARCH * p . pedicel )",
+    "classification": "algorithm",
+    "reason": "The error of a stalk's coarser tube; it sets how far off a level may be drawn, never how many flowers a tree bears."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Bisects the size at which a coarser flower or leaf hides the sky its finest level hides; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
+    "site": "for _ in 0 . . 9 {",
+    "classification": "algorithm",
+    "reason": "Bisects the size at which a coarser flower or leaf hides the sky its finest level hides; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". clamp ( 0 . 0 , f64 : : from ( BITS - 1 ) )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": "if ! ( box_edge > 0 . 0 & & cell > 0 . 0 ) {",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "A joint's place along its bearer, never before the bearer's foot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/line.rs",
+    "site": ". max ( 1e - 4 )",
+    "classification": "numeric",
+    "reason": "The same guard as the shader's for the arch of an upright fruit stalk."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/line.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "The shader's: a stalk is at full width from a tenth of the longest on."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/line.rs",
+    "site": "if long < = 0 . {",
+    "classification": "algorithm",
+    "reason": "A flower without a stalk has no line to lay."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": "if cross . length_squared ( ) < 1e - 24 {",
+    "classification": "numeric",
+    "reason": "No turn where a bearer kept its direction."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": "if s . load < = 0 . | | s . long < = 0 . {",
+    "classification": "algorithm",
+    "reason": "A stalk without fruit or length does not arch."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fork.rs",
+    "site": "if sin < = 1e - 9 {",
+    "classification": "numeric",
+    "reason": "At a `spread` of zero the fork angle is zero and no joint can be found."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". truncate ( 2 * n )",
+    "classification": "algorithm",
+    "reason": "Closes the gap where vertices no level draws were taken out of a shoot's buffers; every part is still grown and drawn, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". max ( gain . min ( 1 . ) * part . sheet )",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": "if parts . len ( ) < FEWEST | | largest > 0 . 4 * sheet {",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": "while k < n & & ( k as f64 + 0 . 5 ) * share < = passed {",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": "while ladder . len ( ) > 2 {",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/gain.rs",
+    "site": ". clamp ( low . 0 + 1 , high . 0 - 1 )",
+    "classification": "algorithm",
+    "reason": "Finds the width at which a shoot's coarser level hides the sky its finest hides, within fixed ends of the search; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/gain.rs",
+    "site": "while high . 0 - low . 0 > 1 {",
+    "classification": "algorithm",
+    "reason": "Finds the width at which a shoot's coarser level hides the sky its finest hides, within fixed ends of the search; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "How much the width a blade gained counts by how long it is; it sets how far off a level may be drawn, never what grows."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": ". max ( ( points [ points . len ( ) - 1 ] - self . tip ) . length ( ) )",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": ". max ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": "for l in ( 1 . . tip - 2 ) . step_by ( 2 ) {",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": "if length < 1e - 9 {",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/part.rs",
+    "site": "if self . round | | self . across [ 0 ] * self . across [ 1 ] > = 0 . {",
+    "classification": "algorithm",
+    "reason": "Measures one needle, scale or leaflet and lays its blade; numeric tolerances and one part's own corners, limiting no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": ". clamp ( 0 . , GRID as f64 )",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": ". max ( q . 1 )",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": ". min ( q . 1 )",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": "const GRID : usize = 128 ;",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": "const VIEWS : [ [ f64 ;",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": "for cell in & mut front [ row * GRID + from . . row * GRID + to ] {",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps/sky.rs",
+    "site": "for k in 0 . . 3 {",
+    "classification": "algorithm",
+    "reason": "The raster that counts how much sky one element hides, seen from six sides; its cells bound a measurement, never the element or the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/compound.rs",
+    "site": "if p . leaflet_join > 0 . {",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the default of zero draws each leaflet's own blade as before; the row's dormant state, not a limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the margin's teeth fade to nothing over the first tenth of the join and stay there; it shapes a margin, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a row below the fork has eased none of the way to its free outline; it shapes a blade, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a row past the easing's reach is wholly its segment's own outline; it shapes a blade, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". min ( 1 . - self . join )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a segment eases to its own outline over the join's length or what is left past it, the shorter; a length, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". min ( s . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the base and tip sections hold one vertex, which stands at every column of the grid; an index, not a limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": "for cut in & mut anatomy . outline [ 4 . . 7 ] {",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the three rows of the outline that cut its margin, a fixed record; no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": "if out < = 0 . {",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the joined part hangs as one, so a finger's own bend starts at the fork; no limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: ribs that stand farther apart than the least pleat add none to the section's own fold; a depth, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a leaf whose every segment is a spine still names its sections by its first; an index, not a limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: two segments that point opposite ways have no shared run to divide by; a tolerance."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined.rs",
+    "site": "for i in ( self . end . . blades ) . chain ( 0 . . self . end ) {",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: every joined segment once, from the one that ends the petiole round to the one before it; no population is cut."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a sector whose joined part already covers its segments' area adds none past the fork; an area, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a level's deviation stays positive so the ladder orders strictly; a nanometre."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
+    "site": ". max ( finer * 1 . 001 )",
+    "classification": "numeric",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: a coarser level's deviation stays above the finer one's so the ladder orders strictly; a thousandth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/joined/levels.rs",
+    "site": "const SECTORS : [ usize ;",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: how many flat sectors the two farthest detail levels draw a leaf as; the leaf's own segments are uncounted by it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/stage.rs",
+    "site": "if input . canopy . rosette_fronds > 0 . & & input . canopy . leaflet_join > 0 . {",
+    "classification": "algorithm",
+    "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the default of zero draws the segments' own blade as before; the row's dormant state, not a limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/lean_year.rs",
+    "site": "while earned [ 0 ] + reserve < due [ 0 ] {",
+    "classification": "algorithm",
+    "reason": "Sheds one losing shoot a pass until the year's income and reserve cover the upkeep; it ends there or when no loser is left, not at a count."
+  },
+  {
+    "path": "crates/telperion-wasm/src/lib.rs",
+    "site": "if ! edge . is_power_of_two ( ) | | edge < 4 {",
+    "classification": "algorithm",
+    "reason": "A baked map's mips halve down to one texel, so its edge is a power of two; it is a drawing size, asked for by the renderer, and limits no tree."
   }
 ]

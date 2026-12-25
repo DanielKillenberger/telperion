@@ -1,12 +1,12 @@
 # telperion/three
 
-A grown Telperion tree as a Three.js `Group`, built from `telperion`'s public output alone: one mesh per wood chunk on a bark `MeshStandardMaterial`, and one `InstancedMesh` each for the leaves and, where the tree flowers, the flowers. Colours, roughness and the per-leaf hue and brightness variation come from the family's material rows; nothing is species-specific. A lobed or toothed leaf is cut to its outline, in the picture and in its shadow ([below](#the-leafs-outline)). Only standard materials and instancing are used, so the group draws under `WebGLRenderer` and `WebGPURenderer` (`three/webgpu`) alike. `three` is a peer dependency (0.187 or later).
+A grown Telperion tree as a Three.js `Group`, built from `telperion`'s public output alone: one mesh per wood chunk on a bark `MeshStandardMaterial`, and one `InstancedMesh` each for the leaves and, where the tree flowers, the flowers. Colours, roughness, each leaf's own hue and brightness, and the way the crown shades and lights itself ([below](#light-in-the-crown)) come from the family's material rows; nothing is species-specific. A lobed or toothed leaf is cut to its outline, in the picture and in its shadow ([below](#the-leafs-outline)). Every material is a `MeshStandardMaterial`, lit by your scene's own lights, shadows, environment, fog and tone mapping, under `WebGLRenderer` and `WebGPURenderer` (`three/webgpu`) alike. `three` is a peer dependency: 0.187 or 0.188, the versions every change is drawn on ([below](#versions-of-threejs)).
 
-Developing flowers use per-instance attributes for petal scale, skin scale and ripeness, with separate cuticle roughness. The same mesh carries the developed shape into shadow passes. WebGL needs no extra setup. To draw developing fruit with WebGPURenderer, pass the shader helpers as the optional third argument. A missing module raises an error at draw time.
+Developing flowers use per-instance attributes for petal scale, skin scale and ripeness, with separate cuticle roughness. The same mesh carries the developed shape into shadow passes. WebGL needs no extra setup. `WebGPURenderer` needs the `three/tsl` module, for the light in the crown as well as for fruit, so pass it as an option. Without it a tree with developing fruit raises an error that names the option when it is first drawn, or earlier if you call `await renderer.compileAsync(scene, camera)` before the first picture, and any other tree is lit as Three.js lights a plain material.
 
 ```ts
 import * as tsl from "three/tsl";
-const tree = buildThreeTree(output, family, tsl);
+const tree = buildThreeTree(output, family, { tsl });
 ```
 
 ```ts
@@ -22,6 +22,121 @@ scene.add(tree); // any THREE.Scene, drawn by WebGLRenderer or WebGPURenderer
 ```
 
 `buildThreeTree(output, family)` takes the output and the family it was built from. It throws, naming the fault, on an output with neither `surface` nor `foliage`, a malformed chunk or element buffer, placements without a reference box, or a material row that is not a finite number. `tree.dispose()` frees every geometry, material and instance buffer it allocated and empties the group; calling it again does nothing.
+
+## Light in the crown
+
+A plain material lights every leaf as if it stood alone. These materials add what the reference renderer adds, with its own maths:
+
+- the wood's colour by its age, from young shoot to old bark;
+- the share of the sky the crown hides from each piece of wood, leaf and flower;
+- the light that shines through a leaf or a petal, the paler back of a leaf, and the light its neighbours and the ground send into the shade;
+- the coloured eye at the base of a petal;
+- the stalks of flowers and fruit, the cups they end in and the rachis a cluster hangs from, in their own two colours.
+
+They read your lights: ambient and hemisphere lights and an environment map are the sky, and so is a `LightProbe` on Three.js 0.187 (0.188 no longer lights anything with one), and directional lights are the sun. Point and spot lights shine through a leaf too. One limit under `WebGPURenderer`: where more than one light casts a shadow, a leaf turned from a light may shade itself a little, as it does in plain Three.js. The shader code for both renderers is written from one source, the reference renderer's WGSL, into `light.generated.ts`.
+
+## Bark and leaves up close
+
+The bark's ridges, furrows, grain and moss, the pores of a smooth bark, bark that curls or is shed, and a leaf's veins, mottle, coloured margin, wax and felt, are drawn by the Studio's own shaders from two small maps each. The maps are baked for the species when the tree is built, in a worker, so the page does not wait: the tree stands in its plain colours until they are ready, about two to three seconds on a desktop, and then turns to them within a quarter of a second.
+
+```ts
+const tree = buildThreeTree(output, family, { maps: 512 }); // texels a side, a power of two from 4; false for none
+await tree.ready; // only if you want to show the tree once it is complete
+```
+
+- Trees of one species share one set of maps, which is freed with the last of them.
+- `tree.ready` refuses, naming the reason, where the maps could not be baked. The tree then keeps its plain colours. With `maps: false` or `crownLight: false`, and where no `Worker` exists, only the stalks of flowers are waited for.
+- Far away the detail fades to the colour the tree has without it, so a distant tree does not flicker or change its colour.
+- A bark with pores or peeling fetches `three-marks.js`, and a tree with flowers `three-stalk.js`. Your bundler finds both.
+- Bark follows the tree's own size, also when you scale the tree. Under `WebGPURenderer` a tree drawn through a `BatchedMesh` measures its bark from the batch instead of from each tree.
+
+`crownLight: false` leaves the materials as Three.js lights them. Leaves and flowers then show their front colour on both sides, each varied as before, and petals have no coloured eye.
+
+A material of your own receives this from each geometry, with the light on or off:
+
+| Attribute | On | Holds |
+|---|---|---|
+| `color` | wood, each vertex | the bark's colour at its age, three normalised 16-bit numbers |
+| `instanceColor` | leaves and flowers, each placement | the front colour, varied. On flowers that develop into fruit it is the geometry's `aPetal` |
+| `aShade` | wood, each vertex; leaves and flowers, each placement | four normalised bytes: the share of the sky the crown hides; what it is (wood 0, rachis 0.38, flower 0.5, leaf 1); and the two random numbers behind its hue and brightness |
+| `aAlong` | leaves and flowers, each vertex | how far along the blade or the petal the vertex stands, from 0 at the base to 1 at the tip (2 on a fruit's skin, -1 on a flower's stalk and -2 on a rachis), and how far across it, from -1 to 1 (on a stalk and a rachis instead its ring times six plus its side, a whole number from 0 up); on leaves also which blade of the placement it is on, so that the needles of a spray differ in hue |
+| `aBark` | wood, each vertex | where it stands on the bark, four normalised 16-bit numbers: metres along the limb over a range, the turn round the limb, the square root of its radius over the range, and the range over 1,024 m |
+
+If you merge the meshes into one, build the tree with `merged: true`. All its parts then share one double-sided material, and each has a `color` and, where the leaf has an outline, a `uv`. Merge onto that material: multiply each placement's `instanceColor` into its `color`, copy its `aShade` to its vertices, and keep `uv`, `aAlong` (0 on wood) and `aBark` (0 on leaves and flowers). Flowers that develop into fruit keep a material of their own. A merged tree's flowers have no stalks, because a stalk is laid for each placement as it is drawn. With `maps: false`, the bark of a merged tree takes the leaf's gloss.
+
+You can also give any mesh a material of your own. A tree looks a little greyer under Three.js's `AgXToneMapping` than in the Studio, whose AgX keeps more colour. That comes from the tone mapping, not from the material.
+
+## Many trees
+
+`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 170 million triangles. A game with many trees draws the far ones coarser. `telperion/forest` does that for you:
+
+```ts
+import { ThreeForest } from "telperion/forest";
+
+// A few grown trees are the models; each planted tree is one of them somewhere.
+const models = families.map(family => ({ family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.07, wood: 0.025 } }) }));
+const forest = new ThreeForest(models, { shadowLayer: 1 }); // { tsl } for WebGPURenderer
+scene.add(forest);
+sun.shadow.camera.layers.enable(1);
+
+const tree = forest.plant(0, matrix); // forest.move(tree, matrix), forest.fell(tree)
+
+// Once a frame, before it is rendered:
+forest.update(camera, renderer.domElement.height, sun);
+```
+
+`update` draws each tree in view at the coarsest detail that keeps two limits: a group of leaves spans at most `group` pixels (6), and a leaf of its own mesh strays at most `leaf` pixels (1) from its finest. Both go by the distance to the tree, so turning the camera changes no tree; they hold in the middle of the picture, and perspective stretches things towards its corners. A tree close by draws its own leaves, finest right before the camera. Trees of one model share its data, so one more tree costs a matrix. A `matrix` must scale evenly, and the forest itself must stand unmoved in the scene.
+
+- **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. A tree up to `shadowReach` metres (15) outside the view still casts one.
+- **Models.** `finest: 0.07` gives a tree steps down to groups of 7 cm, so few trees ever draw their own leaves. `wood: 0.025` adds wood alone down to 2.5 cm for those that do.
+- **Freeing it.** `dispose()` frees all it made. `ready` settles when the models wear their bark's and leaves' maps.
+
+[`apps/three-forest`](../../apps/three-forest/main.ts) is a page with 4,000 trees and 450 seedlings; `npm run dev` serves it at `/three-forest.html`.
+
+### Your own instancing
+
+To instance the trees yourself, build with `steps: true`, and `buildThreeSteps` gives the whole tree as plain meshes from coarse to fine, for you to instance:
+
+```ts
+import { InstancedMesh, MathUtils, type Matrix4, type PerspectiveCamera } from "three";
+import { buildThreeSteps } from "telperion/three";
+
+const output = engine.build(family, { surface: true, foliage: true, steps: true });
+const { steps, foliage, wood } = buildThreeSteps(output, family); // coarsest first; { tsl } for WebGPURenderer
+
+// Two meshes a step. Every tree of this model is one instance of one step.
+const MOST = 4000;
+const drawn = steps.map(step => [new InstancedMesh(step.foliage, foliage, MOST), new InstancedMesh(step.wood, wood, MOST)]);
+for (const mesh of drawn.flat()) { mesh.frustumCulled = false; scene.add(mesh); }
+
+function update(trees: { matrix: Matrix4; distance: number }[], camera: PerspectiveCamera, height: number) {
+  for (const mesh of drawn.flat()) mesh.count = 0;
+  const near: Matrix4[] = [];
+  const pixels = height / (2 * Math.tan(MathUtils.degToRad(camera.fov / 2))); // what a metre spans, one metre away
+  for (const { matrix, distance } of trees) {
+    const k = steps.findIndex(step => step.error * pixels / distance <= 6);
+    if (k < 0) near.push(matrix); // too close for any step
+    else for (const mesh of drawn[k]) mesh.setMatrixAt(mesh.count++, matrix);
+  }
+  for (const mesh of drawn.flat()) mesh.instanceMatrix.needsUpdate = true;
+  return near; // draw the group of buildThreeTree at each of these
+}
+```
+
+A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Deep in the crown, where the leaves around it hide it, a group may be up to twice as wide; on a bare tree none is. Draw a step where `error` spans at most 6 pixels, as above; multiply `error` by the tree's scale if you scale it. A smaller number looks finer and costs more. A tree too close even for the finest step, from about 30 pixels a metre on, is drawn as `buildThreeTree`'s group. `buildThreeTree(output, family, { error: 0.02 })` draws each leaf, shoot and flower at the coarsest of its own levels that strays at most 0.02 m from the finest, so a spruce's shoot is 6 triangles there and not 2,336. `output.foliage.levels` holds those levels.
+
+At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3.5 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
+
+`steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. A crown with flowers also has `aAlong`, one number a vertex: how far along the petal it stands, 0 on leaves. A lobed or toothed leaf has a `uv` for its outline. There is no `aBark`. The fourth number of `normal`, also there as `aWithin`, is the share of the sun that comes through the group a leaf stands for; the material darkens the leaf by it as you look toward the sun. `output.steps` holds the plain arrays. `dispose()` frees them all.
+
+Limits:
+
+- Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
+- A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
+- A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
+- A step should be within 10 % of the brightness of the tree it stands for, and some are not yet: the spruce reads up to 14 % darker and the pine up to 16 % darker against the sun, the oak from 280 m on up to 12 % brighter.
+- A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
+- A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.
 
 ## The leaf's outline
 
@@ -61,7 +176,7 @@ renderer.setAnimationLoop(ms => {
 });
 ```
 
-Keep the engine alive while the tree moves: the solver runs in it, and one engine moves the one tree it built last. Each mesh carries an `aLimbId` attribute (per vertex on the wood, per instance on the leaves and flowers), and the limbs' poses live in one float `DataTexture`, five texels a limb, that `updateMotion` uploads only while a limb is off rest. The materials stay `MeshStandardMaterial`; `onBeforeCompile` writes the reference renderer's cantilever into their vertex shader, moving each wood vertex and its normal, and each leaf and floret whole about its seat. Each mesh also carries a bent `customDepthMaterial` and `customDistanceMaterial`, so a tree with `castShadow` set casts the shadow of the pose it is drawn in. At rest the shader takes the still tree's path, and `tree.dispose()` frees the pose texture with the rest.
+Keep the engine alive while the tree moves: the solver runs in it, and one engine moves the one tree it built last. Each mesh carries an `aLimbId` attribute (per vertex on the wood, per instance on the leaves and flowers), and the limbs' poses live in one float `DataTexture`, five texels a limb, that `updateMotion` uploads only while a limb is off rest. The materials stay `MeshStandardMaterial`; `onBeforeCompile` writes the reference renderer's cantilever into their vertex shader, moving each wood vertex and its normal, and each leaf and floret whole about its seat. On a cluster with a rachis or forking stalks that is the one seat of them all, in an `aSeat` attribute, so that the stalks stay joined. Each mesh also carries a bent `customDepthMaterial` and `customDistanceMaterial`, so a tree with `castShadow` set casts the shadow of the pose it is drawn in. At rest the shader takes the still tree's path, and `tree.dispose()` frees the pose texture with the rest.
 
 `tree.applyPoses(poses)` draws poses a consumer computed itself, for instance from a worker stepping `TreeMotion`. Every method throws on a tree built without `motion`.
 
@@ -85,10 +200,14 @@ const seen = placed.visible(guard.position, player.position, 0.4); // 0 hidden, 
 
 It answers for the tree at rest: wind is not included, and a tree that is cut or built again needs a new sight object. [docs/sight.md](../../docs/sight.md) shows our branching structure with an `InstancedMesh` of your own leaves, and `SightForest` for a whole stand.
 
+## Versions of Three.js
+
+The tree is lit inside Three.js's own shaders, whose inner names change between releases. So the peer range names the versions it is tested on, 0.187 and 0.188, and leaves a later one out until the tree is known to draw there. Under an environment map the two versions draw one picture. Under a sky or a level light 0.188 looks a little glossier, since it mirrors those lights in every material, the ground beside the tree too. `WebGPURenderer` draws the tree in a browser without WebGPU as well, on WebGL 2.
+
 ## Packaging
 
-This directory is the adapter's one source. The `telperion` package builds `three.ts` into `dist/three.js` and exports it as `telperion/three`, with its declarations in `dist/three/`; `three` and `telperion` stay imports there, so the entry carries no Three.js and none of the core (under its own ceiling in `scripts/artifact-budgets.json`). `three` 0.187 or later is an optional peer dependency of `telperion`: only a consumer who imports `telperion/three` installs it. Inside this repository the same files are the private workspace package `@telperion/three`, which nothing publishes: the `@telperion` npm scope belongs to someone else, and the owner chose the subpath over a package of its own (13 Dec 2026).
+This directory is the adapter's one source. The `telperion` package builds `three.ts` into `dist/three.js`, with the light in the crown beside it in `dist/three-light.js` and the bark in `dist/three-bark.js`, the marks of some barks in `dist/three-marks.js` and the stalks of flowers in `dist/three-stalk.js`, and exports it as `telperion/three`. `forest.ts` becomes `dist/forest.js`, exported as `telperion/forest`. Both have their declarations in `dist/three/`; `three` and `telperion` stay imports there, so no file carries Three.js or any of the core (each under its own ceiling in `scripts/artifact-budgets.json`). `three` 0.187 or 0.188 is an optional peer dependency of `telperion`: only a consumer who imports `telperion/three` or `telperion/forest` installs it. Inside this repository the same files are the private workspace package `@telperion/three`, which nothing publishes: the `@telperion` npm scope belongs to someone else, and the owner chose the subpath over a package of its own (13 Dec 2026).
 
 ## Colour
 
-The colour rows are linear reflectances and go into Three.js's linear working colour space unconverted. A leaf's colour is its front colour turned about the grey axis by a hue offset between `hueRangeLow` and `hueRangeHigh` and scaled by one plus a brightness offset between `brightnessRangeLow` and `brightnessRangeHigh`, drawn from the placement's index by the same hash the reference renderer uses; flowers vary the same way from the bloom front colour. Leaves and flowers are double-sided, with roughness `1 − cuticleGloss`. The reference renderer's further shading (bark relief and plates, lichen, veins, backlit transmission, withered leaves, crown shade) is not mapped.
+The colour rows are linear reflectances and go into Three.js's linear working colour space unconverted. A leaf's colour is its front colour turned about the grey axis by a hue offset between `hueRangeLow` and `hueRangeHigh` and scaled by one plus a brightness offset between `brightnessRangeLow` and `brightnessRangeHigh`, drawn from the placement's index by the same hash the reference renderer uses; flowers vary the same way from the bloom front colour. The wood's `color` attribute holds the bark colour turned toward the mature bark's and the shoot's by each vertex's `barkAges`. Leaves and flowers are double-sided, with roughness `1 − cuticleGloss`. Of the reference renderer's further shading these are not mapped: burls, the outline a deep bark gives a trunk against the sky, a silvered leaf back, each leaf's own bend, withered leaves, the grain of a fruit's stalk, the shadow a stalk casts, and the glow of Telperion and Laurelin.

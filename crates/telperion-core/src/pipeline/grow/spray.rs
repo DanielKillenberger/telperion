@@ -8,7 +8,7 @@ use super::rng::{key_mix, unit_f64};
 use super::spray_lod::{build_conifer_levels, ShootNeedle, FAR};
 use super::spray_sparse::SPARSE;
 use super::traits::Traits;
-use crate::math::{Transcendental, Vec3};
+use crate::math::{ranked, Transcendental, Vec3};
 use crate::memory::reserve;
 use crate::pipeline::foliage::{AnatomyGeometry, Element, ElementParams, Level};
 use crate::Result;
@@ -272,11 +272,10 @@ fn build_fan_segments(
         let fl = raw.floor() as usize;
         counts[idx] = fl;
         assigned += fl;
-        fracs[idx] = (raw - fl as f64, idx);
+        fracs[idx] = (fl as f64 - raw, idx);
     }
     let rem = n_needles.saturating_sub(assigned);
-    fracs.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-    for &(_, idx) in fracs.iter().take(rem) {
+    for idx in ranked(fracs).into_iter().take(rem) {
         counts[idx] += 1;
     }
     // Guarantee segment 0 (main rachis) always owns needle 0 for anatomy.

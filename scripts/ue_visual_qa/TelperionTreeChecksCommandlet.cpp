@@ -93,6 +93,12 @@ void FTelperionCheckStage::Clear()
         It->Destroy();
     }
     CollectGarbage(RF_NoFlags, true);
+    // The renderer gives back what the trees held, and what they were uploaded with, only as its frames end.
+    for (int32 Ended = 0; Ended < 4; ++Ended)
+    {
+        ENQUEUE_RENDER_COMMAND(TelperionEndFrame)([](FRHICommandListImmediate& Cmd) { Cmd.EndFrame(); });
+        FlushRenderingCommands();
+    }
 }
 
 int32 FTelperionCheckStage::TreeCount() const
@@ -132,11 +138,12 @@ namespace
         const UTelperionTreeComponent* Tree = Stage.Plant(Specimen);
         // The petals alone hang loose, as they were drawn before the stalks: the audit can fail. (Phase 0 of the
         // launch film counted fewer: it worked in metres, where the engine calls a twig's triangles degenerate.)
-        const FTelperionBlossomCount Petals = AuditBlossoms(*Tree, 0, false, 0.4f);
+        const UStaticMesh* Flower = Tree->GetFlowerInstancesComponent()->GetStaticMesh();
+        const int32 Levels = Flower ? Flower->GetNumLODs() : 0;
+        const FTelperionBlossomCount Petals = AuditBlossoms(*Tree, FMath::Max(Levels - 1, 0), false, 0.4f);
         Stage.Check(Petals.Loose > 0, FString::Printf(TEXT("%s seed %d age %d: petals alone, %d of %d flowers loose (4 mm)"),
             *Specimen.Species, Tree->Seed, Tree->InitialAgeYears, Petals.Loose, Petals.Flowers));
-        const UStaticMesh* Flower = Tree->GetFlowerInstancesComponent()->GetStaticMesh();
-        for (int32 Lod = 0; Flower && Lod < Flower->GetNumLODs(); ++Lod)
+        for (int32 Lod = 0; Lod < Levels; ++Lod)
         {
             // A bough is drawn as a prism, whose sides lie up to 1.5 mm inside its round.
             const FTelperionBlossomCount Count = AuditBlossoms(*Tree, Lod, true, 0.2f);
@@ -338,6 +345,9 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
     if (Wanted(TEXT("Levels")))
     {
         CheckConiferLevels(Stage);
+        CheckShootLevels(Stage);
+        CheckWoodLevels(Stage);
+        CheckFlowerBounds(Stage, Cherry);
     }
     if (Wanted(TEXT("Pose")))
     {

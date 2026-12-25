@@ -27,7 +27,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 9;
+const VERSION: u32 = 10;
 const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
@@ -147,6 +147,7 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     w.u32(foliage.total_count);
     w.f32(foliage.resident_share);
     w.f32(foliage.max_leaf_scale);
+    w.f32(foliage.overlap);
     let c = &foliage.clusters;
     for value in [
         c.l1_base, c.l1_count, c.l2_base, c.l2_count, c.l3_base, c.l3_count,
@@ -252,6 +253,10 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     let total_count = r.u32()?;
     let resident_share = r.f32()?;
     let max_leaf_scale = r.f32()?;
+    let overlap = r.f32()?;
+    if !(0.0..=1.0).contains(&overlap) {
+        return Err(invalid("packed tree leaf overlap outside 0 to 1"));
+    }
     let mut clusters = ClusterSpan {
         l1_base: r.u32()?,
         l1_count: r.u32()?,
@@ -369,6 +374,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
                 total_count,
                 resident_share,
                 max_leaf_scale,
+                overlap,
             },
         },
         element_key,

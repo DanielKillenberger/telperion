@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Box3, InstancedMesh, Mesh, Scene, type BufferGeometry, type Material, type MeshStandardMaterial } from "three";
+import { Box3, DoubleSide, InstancedMesh, Mesh, Scene, ShaderLib, type BufferGeometry, type Material, type MeshStandardMaterial, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { LEAF_WORDS, PRESETS, TreeEngine, TWO_TREES, decodeNormals, type Bounds, type Family, type TreeOutput, type TreePreset } from "telperion";
+import { vary, woodColours } from "./colour";
+import { bladed } from "./leaf";
+import { KIND } from "./light";
 import { buildThreeTree, TelperionThreeTree } from "./three";
 
 /* Every shipped preset through the public engine and the adapter: the wood,
@@ -74,22 +77,30 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
       expect(worst).toBeLessThan(1e-4);
       const bark = mesh.material as MeshStandardMaterial;
       expect(bark).toBe(wood[0].material);
-      expect([bark.color.r, bark.color.g, bark.color.b]).toEqual([m.barkRed, m.barkGreen, m.barkBlue]);
+      expect(bark.vertexColors).toBe(true);
+      const shade = geometry.getAttribute("aShade"), last = vertices - 1;
+      expect([shade.count, shade.array[1], shade.array[4 * last + 1]]).toEqual([vertices, KIND.wood, KIND.wood]);
+      expect(shade.array[4 * last]).toBe(255 - chunk.skyVisibility[last]);
+      expect(geometry.getAttribute("color").array).toEqual(woodColours(chunk.barkAges,
+        [m.barkRed, m.barkGreen, m.barkBlue], [m.matureRed, m.matureGreen, m.matureBlue], [m.shootRed, m.shootGreen, m.shootBlue]));
       expect(bark.roughness).toBe(m.barkRoughness);
+      expect(geometry.getAttribute("aBark").array).toBe(chunk.barkChart);
     });
 
     expect(foliage).toBeDefined();
     expect(foliage!.count).toBe(output.foliage!.leaves.length / LEAF_WORDS);
     expect(foliage!.count).toBeGreaterThan(0);
-    checkPlacements(foliage!, 1 - m.cuticleGloss);
+    checkPlacements(foliage!, 1 - m.cuticleGloss, KIND.leaf, output.foliage!.skyVisibility);
     checkOutline(foliage!, output.foliage!, CUT.has(id));
+    expect(foliage!.geometry.getAttribute("aAlong").array).toEqual(bladed(output.foliage!.coords, output.foliage!.indices, output.foliage!.blades));
 
     expect(Boolean(output.organ)).toBe(FLOWERING.has(id));
     expect(Boolean(flowers)).toBe(Boolean(output.organ));
     if (flowers) {
       expect(flowers.count).toBe(output.organ!.leaves.length / LEAF_WORDS);
       expect(flowers.count).toBeGreaterThan(0);
-      checkPlacements(flowers, 1 - m.cuticleGloss);
+      checkPlacements(flowers, 1 - m.cuticleGloss, KIND.flower, output.organ!.skyVisibility);
+      expect(flowers.geometry.getAttribute("aAlong").array).toEqual(output.organ!.coords);
     }
 
     const box = new Box3().setFromObject(tree);
@@ -124,7 +135,11 @@ function checkOutline(mesh: InstancedMesh, foliage: NonNullable<TreeOutput["foli
   expect(kept).toBeLessThan(0.95);
 }
 
-function checkPlacements(mesh: InstancedMesh, roughness: number): void {
+function checkPlacements(mesh: InstancedMesh, roughness: number, kind: number, sky: Uint8Array): void {
+  const shade = mesh.geometry.getAttribute("aShade");
+  expect(shade).toMatchObject({ count: mesh.count, itemSize: 4, normalized: true, isInstancedBufferAttribute: true });
+  const drawn = (i: number) => vary(i).map(draw => Math.round(255 * draw));
+  expect([...shade.array.slice(0, 8)]).toEqual([255 - sky[0], kind, ...drawn(0), 255 - sky[1], kind, ...drawn(1)]);
   const material = mesh.material as MeshStandardMaterial;
   expect(material.side).toBe(2); // THREE.DoubleSide
   expect(material.roughness).toBeCloseTo(roughness, 12);
@@ -139,20 +154,52 @@ function checkPlacements(mesh: InstancedMesh, roughness: number): void {
   expect(mesh.boundingBox!.isEmpty()).toBe(false);
 }
 
+it("numbers the blades of a placement by the vertices they share", () => {
+  const along = bladed(new Float32Array(14).fill(0.5), [0, 1, 2, 2, 1, 3, 5, 4, 6]);
+  expect(Array.from({ length: 7 }, (_, v) => along[3 * v + 2])).toEqual([0, 0, 0, 0, 1, 1, 1]);
+});
+
 describe("buildThreeTree refuses what it cannot draw", () => {
   const family = PRESETS[0] as Family;
   const chunk = () => ({
     positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
     normals: new Int16Array(6),
     indices: new Uint16Array([0, 1, 2]),
+    skyVisibility: new Uint8Array(3),
+    barkAges: new Uint8Array(6),
+    barkChart: new Uint16Array(12),
   });
-  const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, diagnostics: {} as TreeOutput["diagnostics"] });
+  const wood = (c = chunk()): TreeOutput => ({ surface: { chunks: [c], bounds: null }, maps: { bark: [], leaf: null, margin: 0, marks: null }, diagnostics: {} as TreeOutput["diagnostics"] });
   const leaves = (reference: { min: [number, number, number]; extent: [number, number, number] } | null): TreeOutput => ({
     foliage: {
-      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2]),
-      leaves: new Uint32Array(LEAF_WORDS * 2), reference, mask: null, anatomy: null, bounds: null,
+      positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), coords: new Float32Array(6), indices: new Uint32Array([0, 1, 2]),
+      leaves: new Uint32Array(LEAF_WORDS * 2), reference, mask: null, anatomy: null, bounds: null, skyVisibility: new Uint8Array(2),
     },
+    maps: { bark: [], leaf: null, margin: 0, marks: null },
     diagnostics: {} as TreeOutput["diagnostics"],
+  });
+
+  it("draws the coarsest level of a leaf that strays no farther than asked", () => {
+    const output = leaves({ min: [0, 0, 0], extent: [1, 1, 1] });
+    output.foliage!.levels = [0.1, 0.01, 0].map((error, k) => ({ error, indices: new Uint32Array([k, 1, 2]) }));
+    // One leaf at its own size and one at twice it, which strays twice as far.
+    output.foliage!.leaves.set([0, 0, 0x3c00 << 16, 0, 0, 0x4000 << 16]);
+    const first = (error?: number) => {
+      const tree = buildThreeTree(output, family, { error }), index = (tree.children[0] as InstancedMesh).geometry.index!.array[0];
+      tree.dispose();
+      return index;
+    };
+    expect([undefined, 0.019, 0.02, 0.1, 0.2].map(first)).toEqual([0, 2, 1, 1, 0]);
+  });
+
+  it("keeps the rachis of a flower's finest mesh beside a coarser level", () => {
+    const family = { ...TWO_TREES.find(p => p.id === "laurelin")!, age: 14 }, output = engine.build(family, { foliage: true });
+    const { indices, levels } = output.organ!, coarse = levels!.find(l => l.error < 1)!, finest = levels!.at(-1)!;
+    const rachis = [...indices.subarray(finest.indices.length)];
+    expect(rachis.length).toBeGreaterThan(0);
+    const tree = buildThreeTree(output, family, { error: 1 });
+    expect([...parts(tree).flowers!.geometry.index!.array]).toEqual([...coarse.indices, ...rachis]);
+    tree.dispose();
   });
 
   it("builds the smallest valid inputs", () => {
@@ -162,7 +209,7 @@ describe("buildThreeTree refuses what it cannot draw", () => {
 
   it("keeps a chunk's last vertex drawable where its index is WebGL2's restart value", () => {
     const vertices = 65536;
-    const big = { positions: new Float32Array(vertices * 3), normals: new Int16Array(vertices * 2), indices: new Uint16Array([0, 1, 0xffff]) };
+    const big = { positions: new Float32Array(vertices * 3), normals: new Int16Array(vertices * 2), indices: new Uint16Array([0, 1, 0xffff]), skyVisibility: new Uint8Array(vertices), barkAges: new Uint8Array(vertices * 2), barkChart: new Uint16Array(vertices * 4) };
     const tree = buildThreeTree(wood(big), family);
     const index = (tree.children[0] as Mesh).geometry.index!.array;
     expect(index).toBeInstanceOf(Uint32Array);
@@ -210,10 +257,31 @@ describe("buildThreeTree refuses what it cannot draw", () => {
   });
 
   it("names a chunk whose buffers disagree or whose index runs past its vertices", () => {
-    expect(() => buildThreeTree(wood({ ...chunk(), normals: new Int16Array(4) }), family)).toThrow("Wood chunk 0 is malformed: 9 position floats and 4 normal codes");
+    expect(() => buildThreeTree(wood({ ...chunk(), normals: new Int16Array(4) }), family)).toThrow("Wood chunk 0 is malformed: 9 position floats, 4 normal codes, 6 bark ages and 12 places on the bark");
+    expect(() => buildThreeTree(wood({ ...chunk(), barkAges: new Uint8Array(2) }), family)).toThrow("2 bark ages");
     expect(() => buildThreeTree(wood({ ...chunk(), positions: new Float32Array(8), normals: new Int16Array(6) }), family)).toThrow("Wood chunk 0 is malformed");
     expect(() => buildThreeTree(wood({ ...chunk(), indices: new Uint16Array([0, 1, 3]) }), family)).toThrow("index 3 is past its 3 vertices");
     expect(() => buildThreeTree(wood({ ...chunk(), indices: new Uint16Array([0, 1]) }), family)).toThrow("not whole triangles");
+  });
+
+  it("draws every part of a tree meant to be merged with one material that finds what it reads on each", () => {
+    const foliage = leaves({ min: [0, 0, 0], extent: [1, 1, 1] }).foliage!;
+    foliage.mask = { edge: 2, texels: new Uint8Array(16), uv: new Float32Array([0, 0, 1, 0, 0, 1]) };
+    foliage.mask.texels[11] = 255;
+    const tree = buildThreeTree({ ...wood(), foliage }, family, { merged: true }), [bark, leaf] = tree.children as Mesh[];
+    expect(bark.material).toBe(leaf.material);
+    expect(bark.material).toMatchObject({ side: DoubleSide, vertexColors: true, alphaTest: 0.5 });
+    // The wood stands on the outline's one opaque texel, so it is never cut.
+    expect([...bark.geometry.getAttribute("uv").array]).toEqual([0.25, 0.75, 0.25, 0.75, 0.25, 0.75]);
+    expect(leaf.geometry.getAttribute("uv").array).toBe(foliage.mask.uv);
+    expect([...leaf.geometry.getAttribute("color").array]).toEqual(Array(9).fill(65535));
+    tree.dispose();
+  });
+
+  it("names leaves whose places on the blade are of another mesh", () => {
+    const output = leaves({ min: [0, 0, 0], extent: [1, 1, 1] });
+    output.foliage!.coords = new Float32Array(4);
+    expect(() => buildThreeTree(output, family)).toThrow("The leaves' mesh is malformed: 4 coordinates for 9 position floats");
   });
 
   it("names leaves with no reference box", () => {
@@ -257,6 +325,45 @@ it("gives a moving tree's cut leaves shadow materials of their own", () => {
   tree.dispose();
 });
 
+/** What `material` makes of Three.js's own standard shader. */
+function compiled(material: Material): WebGLProgramParametersWithUniforms {
+  const { vertexShader, fragmentShader } = ShaderLib.physical;
+  const shader = { uniforms: {}, vertexShader, fragmentShader } as WebGLProgramParametersWithUniforms;
+  material.onBeforeCompile(shader, {} as WebGLRenderer);
+  return shader;
+}
+
+it("lays the stalks of flowers once their file has come, on every flower but a merged tree's", async () => {
+  const laurelin = { ...TWO_TREES.find(p => p.id === "laurelin")!, age: 14 }, output = engine.build(laurelin, { foliage: true });
+  const { leaves, stalks } = output.organ!, count = leaves.length / LEAF_WORDS;
+  const hangs = Array.from({ length: count }, (_, i) => leaves[LEAF_WORDS * i + 2] >>> 31 === 1);
+  expect(hangs).toContain(true);
+  const tree = buildThreeTree(output, laurelin), { flowers } = parts(tree), skin = flowers!.material as MeshStandardMaterial;
+  const { aShade } = flowers!.geometry.attributes;
+  expect(hangs.map((_, i) => aShade.array[4 * i + 1])).toEqual(hangs.map(own => own ? KIND.rachis : KIND.flower));
+  expect(compiled(skin).vertexShader).not.toContain("tree_stalk(");
+  const [plain, version] = [skin.customProgramCacheKey(), skin.version];
+  await tree.ready;
+  expect(skin.version).toBeGreaterThan(version);
+  expect(skin.customProgramCacheKey()).not.toBe(plain);
+  const { vertexShader, fragmentShader, uniforms } = compiled(skin);
+  expect(vertexShader).toContain("stalkLaid = tree_stalk(aAlong.xy, instanceMatrix, vec2(0.0, 1.0), stalkRows, stalkLoad);");
+  expect(fragmentShader).toContain("stalkCup : stalkColour");
+  // A stalk returns a leaf's green among its flowers, not a petal's colour.
+  expect(fragmentShader).toContain("treeKind = 1.0;");
+  expect(fragmentShader).toContain("tree_ambient(treeKind,");
+  expect(uniforms.stalkRows.value.toArray()).toEqual(stalks!.rows);
+  expect(uniforms.stalkColour.value.toArray()).toEqual(stalks!.colours[0]);
+  tree.dispose();
+  // Nothing lays a stalk here, so a rachis draws nothing: not a flower either.
+  for (const options of [{ merged: true }, { crownLight: false }]) {
+    const other = buildThreeTree(output, laurelin, options), { array } = parts(other).flowers!.instanceMatrix;
+    await other.ready;
+    expect(hangs.map((_, i) => array[16 * i] ** 2 + array[16 * i + 1] ** 2 + array[16 * i + 2] ** 2 > 0)).toEqual(hangs.map(own => !own));
+    other.dispose();
+  }
+});
+
 it("develops ripe skin in the same Three.js instanced flower and shadow draw", async () => {
   const family = structuredClone(PRESETS.find(p => p.id === "yoshino-cherry")!);
   family.age = 12;
@@ -268,14 +375,28 @@ it("develops ripe skin in the same Three.js instanced flower and shadow draw", a
   const stage = flowers!.geometry.getAttribute("aStage");
   expect([stage.getX(0), stage.getY(0)]).toEqual([0, 1]);
   expect(stage.getZ(0)).toBeCloseTo(((output.organ!.development![0] >>> 16) & 255) / 255);
+  expect(stage.getW(0)).toBeCloseTo((output.organ!.development![0] >>> 24) / 255);
+  // A program Three.js compiled before the stalks' file came must not serve after it.
+  const early = (flowers!.material as Material).customProgramCacheKey();
+  await tree.ready;
+  expect((flowers!.material as Material).customProgramCacheKey()).not.toBe(early);
+  expect(compiled(flowers!.material as Material).vertexShader).toContain("tree_stalk(aAlong.xy, instanceMatrix, aStage.yw,");
   expect(flowers!.morphTexture).toBeNull();
   const draw = flowers!.onBeforeRender as unknown as (renderer: object) => void;
-  expect(() => draw({ isWebGPURenderer: true })).toThrow("three/tsl");
+  expect(() => draw({ isWebGPURenderer: true })).toThrow("buildThreeTree(output, family, { tsl })");
   expect(() => draw({ isWebGLRenderer: true })).not.toThrow();
+  // A moving tree's programs are its own, in the picture and in the shadow, before and after.
+  const still = buildThreeTree({ ...output, motion: undefined }, family), resting = parts(still).flowers!;
+  const keys = (mesh: InstancedMesh) => [mesh.material as Material, mesh.customDepthMaterial!, mesh.customDistanceMaterial!].map(m => m.customProgramCacheKey());
+  const apart = () => keys(flowers!).forEach((key, i) => expect(key).not.toBe(keys(resting)[i]));
+  apart();
+  await still.ready;
+  apart();
+  still.dispose();
   const clone = tree.clone();
   expect(parts(clone).flowers!.onBeforeRender).toBe(draw);
   clone.dispose();
-  const webgpu = buildThreeTree(output, family, await import("three/tsl"));
+  const webgpu = buildThreeTree(output, family, { tsl: await import("three/tsl") });
   expect(parts(webgpu).flowers!.material).toHaveProperty("positionNode");
   webgpu.dispose();
   expect(flowers!.customDepthMaterial).toBeDefined();

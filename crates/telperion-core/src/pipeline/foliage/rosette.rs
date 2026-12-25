@@ -20,7 +20,9 @@
 //! alternating sides, so the element stays one blade and a leaflet stays one
 //! instance. That grouping is the placement's, not the rosette's, so every
 //! source expands through [`fan`] and a family that states leaflets without a
-//! rosette draws compound leaves on the wood it already clothed.
+//! rosette draws compound leaves on the wood it already clothed. Leaflets that
+//! stay joined (`leafletJoin`) are the one exception: such a frond is one
+//! element, drawn once ([`joined`](super::joined)).
 //!
 //! Below the living crown a rosette may keep its dead: the skirt continues the
 //! same spiral down the stem, each dead frond hung at the skirt's own pitch
@@ -131,8 +133,9 @@ pub(crate) fn validate(p: &CanopyParams) -> Result<()> {
     crate::catalogue::check(CanopyParams::CHECKS, p, crate::catalogue::Site::Rosette)
 }
 
-/// Bearing apices in identity order. Branch tips come from living buds
-/// recorded before twig placement. Neither twigs nor clothing are candidates.
+/// Every stem end, living or not, and every living branch tip, in identity
+/// order: where leaf bases hang. Branch tips come from living buds recorded
+/// before twig placement. Neither twigs nor clothing are candidates.
 pub fn rosettes(tree: &Tree) -> Vec<Rosette> {
     let mut tips = tree.stem_apices();
     if !tree.branch_crowns.is_empty() {
@@ -157,10 +160,11 @@ pub fn rosettes(tree: &Tree) -> Vec<Rosette> {
         .collect()
 }
 
-/// The apexes that bear a crown: every one but a stump a cut left (fn-16).
+/// The apexes that bear a crown, living fronds and skirt: every one that
+/// still grows. A dead or cut stem keeps only its leaf bases, which are wood.
 pub(super) fn crowns(tree: &Tree) -> Vec<Rosette> {
     let mut all = rosettes(tree);
-    all.retain(|rosette| !tree.severed.contains(&(rosette.apex as u32)));
+    all.retain(|rosette| !tree.ended.contains(&(rosette.apex as u32)));
     all
 }
 
@@ -182,7 +186,13 @@ pub(super) fn count(tree: &Tree, p: &CanopyParams) -> Result<usize> {
         }
         let crown = Crown::of(tree, &p);
         for serial in crown.serials() {
-            let leaves = frond_leaflets(&p, crown.leaflets(serial as f64), frond_key(stem, serial));
+            let leaves = match p.leaflet_join > 0. {
+                true => 1,
+                false => {
+                    let key = frond_key(stem, serial);
+                    frond_leaflets(&p, crown.leaflets(serial as f64), key)
+                }
+            };
             total = total
                 .checked_add(leaves)
                 .filter(|t| *t <= p.max_instances)
@@ -376,6 +386,8 @@ pub(super) fn clothe(
     out: &mut Instances,
     mut owners: Option<&mut Vec<u32>>,
 ) -> Result<()> {
+    // The segments of the one sheet every joined frond draws.
+    let sheet = super::joined::whole(p).0;
     for Placed {
         rosette,
         stem,
@@ -388,21 +400,23 @@ pub(super) fn clothe(
         let from = out.leaves.len();
         let mut rng = stream(seed, stem, &frond);
         let (at, heading, radial) = (frond.at, frond.heading, frond.radial);
-        reserve(out, count, apex)?;
-        fan(
-            at,
-            heading,
-            radial,
-            rosette.axis,
-            (
-                table,
-                count,
-                frond.split,
-                Some(super::rachis::girth(&table, &apex)),
-            ),
-            (&mut rng, None),
-            (wedge, out),
-        )?;
+        let girth = super::rachis::girth(&table, &apex);
+        if p.leaflet_join > 0. {
+            reserve(out, 1, apex)?;
+            let leaf = (table, count, frond.split, girth);
+            joined(at, heading, leaf, sheet, &mut rng, (wedge, out))?;
+        } else {
+            reserve(out, count, apex)?;
+            fan(
+                at,
+                heading,
+                radial,
+                rosette.axis,
+                (table, count, frond.split, Some(girth)),
+                (&mut rng, None),
+                (wedge, out),
+            )?;
+        }
         if frond.dead {
             out.wither(from);
         }
@@ -474,6 +488,61 @@ pub(super) fn fan(
         }
         out.push(&rest(placed));
     }
+    Ok(())
+}
+
+#[cfg(feature = "geometry")]
+/// One frond whose segments stay joined (`joined::frond`), hung at the end
+/// of its petiole: where and on what heading its last segment stands. Its
+/// size varies as a leaf's does, and its scatter rolls it about the petiole
+/// and bends it there, never turning it aside. A leaf with a costa draws each
+/// from the range that keeps its bases within the costa's bark. A frond made
+/// young is the same blade at its strip's length (`Split::segment`).
+fn joined(
+    point: Vec3,
+    heading: Vec3,
+    (p, count, split, girth): (CanopyParams, usize, Option<Split>, f64),
+    sheet: usize,
+    rng: &mut Rng,
+    (wedge, out): (&super::rest::Wedge, &mut Instances),
+) -> Result<()> {
+    use super::leaflet::{leaflets, station};
+    let rows = leaflets(point, heading, (p, Some(girth)), count, split);
+    let end = rows.last().expect("a frond has a segment");
+    let (last, length) = station(count - 1, count, &p, split);
+    // The costa as the shared sheet draws it, `sheet` segments of a mature
+    // frond at this one's length, and the share of the rachis it starts at.
+    let run = 1. - station(0, sheet, &p, None).0;
+    let costa = p.rachis_length * run * length;
+    let first = (last - run * length).max(0.);
+    // What carries a point `off` the hinge a third of the costa's bark: the
+    // roll, the bend and the size together stay within it.
+    let bark = super::leaflet::radius(girth, first) / 3.;
+    let most = |off: f64| match off > 0. {
+        true => bark / off,
+        false => f64::INFINITY,
+    };
+    let below = match costa > 0. {
+        true => p.rachis_length * first / costa,
+        false => f64::INFINITY,
+    };
+    let rise = costa * p.rachis_arch.abs() * run;
+    let mut turn = |most: f64| p.scatter.to_radians().min(most) * rng.range(-1., 1.);
+    let (roll, bend) = (turn(most(rise)), turn(most(costa)));
+    let surface = end.surface.rotate(end.run, roll);
+    let side = end.run.cross(surface);
+    let hung = CanopyParams {
+        size: p.size * length,
+        scatter: 0.,
+        // A larger blade draws the costa out by as much: its arch no farther
+        // than the bark, its length no farther than the petiole below it.
+        size_variation: p.size_variation.min(most(rise)).min(below),
+        ..p
+    };
+    let axis = end.run.rotate(side, bend);
+    let placed = matrix(end.at, axis, [surface, end.run, side], hung, rng)?;
+    let step = out.reference.step().y;
+    out.push(&super::rest::leaf(placed, wedge, step));
     Ok(())
 }
 

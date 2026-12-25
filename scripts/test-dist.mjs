@@ -166,7 +166,7 @@ if (args[0] === '--refused') {
   }
 } else {
   const present = new Set(await readdir(dist));
-  for (const file of ['telperion.js', 'telperion.wasm', 'field.js', 'presets.js', 'voxelize.js', 'sight.js', 'three.js']) {
+  for (const file of ['telperion.js', 'telperion.wasm', 'field.js', 'presets.js', 'voxelize.js', 'sight.js', 'three.js', 'three-light.js', 'three-bark.js', 'three-marks.js', 'three-stalk.js', 'forest.js', 'bake.js']) {
     if (!present.has(file)) throw Error(`dist/${file} is missing; run npm run build first`);
   }
   // Every file the export map names is in dist, the declarations among them.
@@ -176,8 +176,15 @@ if (args[0] === '--refused') {
   }
   // The adapter carries neither Three.js nor the package: it imports both
   // by name, so a consumer without Three.js pays nothing for it.
-  const imported = [...readFileSync(new URL('three.js', dist), 'utf8').matchAll(/^import\b[^"']*["']([^"']+)["']/gm)].map(m => m[1]).sort();
-  if (imported.join() !== 'telperion,three') throw Error(`dist/three.js imports ${imported.join(', ') || 'nothing'}; it reads three and telperion by name and nothing else`);
+  for (const [file, reads] of [['three.js', './three-bark.js,./three-light.js,telperion,three'], ['three-light.js', './three-bark.js,three'], ['three-bark.js', 'telperion,three'], ['three-marks.js', './three-bark.js'], ['three-stalk.js', './three-bark.js'], ['forest.js', './three-light.js,telperion/three,three']]) {
+    const imported = [...readFileSync(new URL(file, dist), 'utf8').matchAll(/(?:^|;)import\b[^"']*["']([^"']+)["']/gm)].map(m => m[1]).sort();
+    if (imported.join() !== reads) throw Error(`dist/${file} imports ${imported.join(', ') || 'nothing'}; it reads ${reads} and nothing else`);
+  }
+  // The marks of some barks and the stalks of flowers are fetched when a tree has them.
+  const adapter = readFileSync(new URL('three.js', dist), 'utf8');
+  for (const late of ['three-marks', 'three-stalk']) {
+    if (!new RegExp(`import\\(["'\`]\\./${late}\\.js["'\`]\\)`).test(adapter)) throw Error(`dist/three.js does not fetch ${late}.js when a tree needs it`);
+  }
   for (const absent of ['telperion-render.wasm', 'telperion-studio-export.wasm', 'telperion_studio_export.js', 'module.js', 'browser/render.d.ts', 'browser/module.d.ts']) {
     if (existsSync(new URL(absent, dist))) throw Error(`dist/${absent} must not ship in the npm package`);
   }

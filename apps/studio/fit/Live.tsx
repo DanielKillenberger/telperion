@@ -4,9 +4,11 @@ import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
 import type { Created } from "../../../workers/mcp/src/protocol";
 import { publish, publishing } from "../publish";
-import { libraryTree } from "../trees";
+import { GrowthWorkerClient } from "../growth-client";
+import { libraryTree, sourceTree } from "../trees";
 import type { DraftState } from "./draft";
-import { connect, mcpUrl, prompt, startSession, type Host, type Open, type Status } from "./mcp-client";
+import { contactSheet, createChecks, type Meter } from "./check";
+import { ask, connect, mcpUrl, prompt, startSession, type Host, type Open, type Status } from "./mcp-client";
 import { READS } from "./mcp-tools";
 import type { FitSession } from "./session";
 
@@ -47,8 +49,8 @@ export interface Studio {
   openPublish(): void;
   /** Says whether an AI client's session is open. */
   live(open: boolean): void;
-  /** The library address of the tree this one started from, or nothing. */
-  link: string;
+  /** The agent has asked for this tree, which is about to grow. */
+  choose(tree: GrowerParams): void;
 }
 
 const frames = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
@@ -97,6 +99,15 @@ export function createPublishLifecycle() {
   };
 }
 
+/** Builds for the tree check in a worker of their own, beside the one that grows the page's tree. */
+function meter(): Meter {
+  let client: GrowthWorkerClient | null = null;
+  return {
+    measure: wire => (client ??= new GrowthWorkerClient()).measure(wire),
+    rest() { client?.dispose(); client = null; },
+  };
+}
+
 /** The hosted MCP session card: start, share the code, watch the AI work. */
 export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const url = mcpUrl(import.meta.env.VITE_TELPERION_MCP_URL, location.origin, location.hostname);
@@ -108,6 +119,8 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const link = useRef<ReturnType<typeof connect> | null>(null);
   const lifecycle = useRef<ReturnType<typeof createPublishLifecycle> | null>(null);
   if (lifecycle.current === null) lifecycle.current = createPublishLifecycle();
+  const tab = useRef<Created | null>(null);
+  tab.current = created;
   // The socket outlives renders, so the host reads the latest props.
   const props = useRef({ fit, studio });
   props.current = { fit, studio };
@@ -125,19 +138,33 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       settle: frames,
       scene: () => props.current.studio.scene(),
       setScene: patch => props.current.studio.setScene(patch),
-      open: async id => (await libraryTree("?tree=" + id, new AbortController().signal)).params,
+      async open(id) {
+        const { params } = await libraryTree("?tree=" + id, new AbortController().signal);
+        props.current.studio.choose(params);
+        return params;
+      },
       community,
       draft: () => props.current.studio.draft.current(),
       setDraft: draft => props.current.studio.draft.set(draft),
       get human() { return props.current.studio.human; },
       openPublish: () => props.current.studio.openPublish(),
-      link: () => props.current.studio.link,
       send: fields => lifecycle.current!.run(signal =>
         publish(props.current.fit.tools.params(), fields, "", signal),
       ),
       busy: publishing,
       visible: () => document.visibilityState !== "hidden",
       occupied: () => props.current.studio.occupied,
+      check: {
+        checks: createChecks(meter()),
+        base: () => sourceTree(props.current.fit.tools.params())?.id ?? null,
+        page: () => location.pathname.startsWith("/tree/gift/") ? null : location.pathname + location.search,
+        aside: (...given) => props.current.fit.tools.aside!(...given),
+        sheet: contactSheet,
+        async ask(what, body) {
+          if (!tab.current) throw Error("The live session has ended");
+          return ask(url, tab.current, what, body);
+        },
+      },
     };
   });
   const { live } = studio, session = !!created;
@@ -145,7 +172,8 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   useEffect(() => () => {
     lifecycle.current?.cancel();
     link.current?.close();
-  }, []);
+    host.check?.checks.stop();
+  }, [host]);
 
   const open = (session: Created) => {
     link.current?.close();
@@ -161,6 +189,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     setError("");
     try {
       const session = await startSession(url);
+      host.check?.checks.stop();
       setCreated(session);
       open(session);
     } catch (e) {
@@ -172,6 +201,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const stop = () => {
     lifecycle.current?.cancel();
     link.current?.close();
+    host.check?.checks.stop();
     link.current = null;
     setJoined(false);
     setCreated(null);

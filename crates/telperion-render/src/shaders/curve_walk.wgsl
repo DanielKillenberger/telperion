@@ -17,6 +17,7 @@ struct Cluster {
     count: u32,
     grounded: bool,
     relief: bool,
+    cut: bool,
     run_first: u32,
     run_count: u32,
     flags: u32,
@@ -73,7 +74,8 @@ fn cluster(i: u32) -> Cluster {
     let b = i * CLUSTER_WORDS;
     var c: Cluster;
     c.first = clusters[b];
-    c.count = clusters[b + 1u] & 0x3fffffffu;
+    c.count = clusters[b + 1u] & 0x1fffffffu;
+    c.cut = (clusters[b + 1u] & 0x20000000u) != 0u;
     c.relief = (clusters[b + 1u] & 0x40000000u) != 0u;
     c.grounded = (clusters[b + 1u] & 0x80000000u) != 0u;
     c.run_first = clusters[b + 2u];
@@ -578,7 +580,8 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
             if (ladder(i, k - 1u) * pixels <= half) { level = k - 1u; break; }
         }
         let link_word=clusters[i*CLUSTER_WORDS+10u];
-        let link=select(link_word,link_word&0x80000000u,(c.flags&128u)!=0u);
+        let link=select(link_word,link_word&0x80000000u,(c.flags&128u)!=0u)
+            | select(0u,0x40000000u,c.cut && (link_word&0x80000000u)!=0u);
         let reverse=(link&0x40000000u)!=0u;
         let axis=!w.root && (c.run_first!=0u || w.trunk || (link&0x80000000u)!=0u);
         let fine=axis && !w.trunk && (c.flags&128u)==0u;

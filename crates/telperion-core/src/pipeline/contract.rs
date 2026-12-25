@@ -28,7 +28,9 @@ pub mod foliage {
         Reference, Rosette, TwigPlacement, Wedge, MAX_FRONDS, MAX_LEAFLETS, WITHERED, WORDS,
     };
     #[cfg(feature = "geometry")]
-    pub use crate::pipeline::foliage::{bloom_box, rachis_low};
+    pub use crate::pipeline::foliage::{
+        bloom_box, enlarged, pedicel_line, rachis_line, rachis_low, rachis_triangles, Section,
+    };
     pub mod plan {
         #[cfg(test)]
         pub use crate::pipeline::foliage::plan::*;
@@ -51,18 +53,23 @@ pub mod radius {
     pub use crate::pipeline::radius::RadiusParams;
 }
 
+#[cfg(feature = "geometry")]
+pub mod steps {
+    pub use crate::pipeline::steps::{Step, StepFoliage, StepWood, StepsRequest};
+}
+
 pub mod surface {
     #[cfg(all(test, feature = "geometry"))]
     pub use crate::pipeline::surface::*;
+    #[cfg(feature = "geometry")]
+    pub use crate::pipeline::surface::{
+        BarkAges, Budget, CambialSite, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun,
+        Demand, Fillet, PackedPoint, Tessellation, TrunkCollar, Viewer, CLUSTER, CLUSTER_WORDS,
+        LEVELS, MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
+    };
     pub use crate::pipeline::surface::{
         Bounds, FlatWood, SurfaceChunk, SurfaceMesh, SurfaceParams, SurfaceRun, WoodExtent,
         WoodRun, CHUNK_VERTICES,
-    };
-    #[cfg(feature = "geometry")]
-    pub use crate::pipeline::surface::{
-        Budget, CambialSite, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, Demand, Fillet,
-        PackedPoint, Tessellation, TrunkCollar, Viewer, CLUSTER, CLUSTER_WORDS, LEVELS,
-        MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
     };
     #[cfg(feature = "geometry")]
     pub mod prepared {

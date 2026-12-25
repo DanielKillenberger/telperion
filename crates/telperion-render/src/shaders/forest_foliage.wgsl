@@ -6,7 +6,7 @@
 struct ForestTreeGpu {
     pos_yaw: vec4<f32>,
     sin_cos_mat_h: vec4<f32>,
-    box_min_radius: vec4<f32>,
+    box_min_overlap: vec4<f32>,
     box_ext_prefix: vec4<f32>,
     crown_min_valid: vec4<f32>,
     crown_max_phase: vec4<f32>,
@@ -120,6 +120,8 @@ struct Varying {
     @location(7) @interpolate(flat) color_meta: vec4<f32>,
     // Undisplaced unscaled element-mesh position (metres) + curl LOD weight (`1 - lod_morph`).
     @location(8) mesh_pos: vec4<f32>,
+    /// Offset from the midrib, `leaf_lateral`.
+    @location(13) lateral: f32,
     @location(12) @interpolate(flat) edge_meta: vec4<f32>,
 };
 
@@ -140,6 +142,7 @@ fn vertex(
     @location(2) template_uv: vec2<f32>,
     @location(3) sheet: vec4f,
     @location(4) pivot: vec4f,
+    @location(5) face: vec3f,
 ) -> Varying {
     let item = packed[draw_slot.x + instance];
     let detail = (item.tree_id & 0x80000000u) != 0u;
@@ -196,7 +199,7 @@ fn vertex(
         chir_bit = select(0u, 1u, vary_ch(leaf_key, 5u).x < 0.5);
     }
 
-    let box_min = select(tree.base_min_scale.xyz, tree.box_min_radius.xyz, detail);
+    let box_min = select(tree.base_min_scale.xyz, tree.box_min_overlap.xyz, detail);
     let box_ext = select(tree.base_ext_scale.xyz, tree.box_ext_prefix.xyz, detail);
     let own_seat = leaf_position(words, box_min, box_ext);
     let own_quat = leaf_quat(words.x);
@@ -273,8 +276,9 @@ fn vertex(
         let delta = leaf_offset(sheet, curl_nrm, coord.x, seed_shape, mat.bark_height.z) * lod_keep;
         expanded += delta;
         curl_pos = expanded;
-        let curl = leaf_surface_curl(coord, seed_shape, mat.leaf_detail.x, mat.bark_height.z, length(sheet.xyz), fold);
-        curl_pos += normalize(curl_nrm) * (curl.x * lod_keep);
+        let curl = leaf_surface_curl(coord, seed_shape, mat.leaf_detail.x, mat.bark_height.z, length(sheet.xyz), fold,
+            vec2f(leaf_half_width(sheet, coord.y), 0.0));
+        curl_pos += sheet_face(face, curl_nrm) * (curl.x * lod_keep);
         if (sheet.w < 1024.0) {
             let spray_up = vec3f(rot[0].y, rot[1].y, rot[2].y);
             var q = leaf_blade_pose(
@@ -353,7 +357,7 @@ fn vertex(
     if (has_volumetric) {
         crown_depth = 1.0 - own_sky_vis;
         if (mat.crown_shade.x > 0.0) {
-            overhead = volumetric_sky_occlusion(own_sky_vis, mat.crown_shade.x, 1.65, 0.12);
+            overhead = crown_sky_occlusion(own_sky_vis, mat.crown_shade.x);
         }
     } else if (has_crown) {
         crown_depth = 1.0 - clamp(length((local_seat - centre) / radii), 0.0, 1.0);
@@ -379,51 +383,78 @@ fn vertex(
     let var_span = abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z);
     let cohort = leaf_cohort_shift(item.limb_morph & 0xFFFFu, tree.wind_meta.y > 0.0, local_seat, var_span, mat.bark_height.w);
     out.color_meta = vec4<f32>(cohort, pivot.w, chir);
-    out.edge_meta = vec4<f32>(seed_edge, select(0.0, mat.bark_height.z, !is_clay() && sheet.w < 1024.0), mat.phenology.x);
+    // Of a shaft, and of a blade a coarser level draws, its marker.
+    out.edge_meta = vec4<f32>(seed_edge, select(0.0, sheet.w, abs(sheet.w) >= 1024.0), mat.phenology.x);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
+    out.lateral = leaf_lateral(sheet, coord.y);
     // INSPECT var cluster = 0u;
     // INSPECT if (is_cluster) { cluster = (clusters[raw_id].sky_vis >> 8u) & 0xFFu; }
     // INSPECT out.inspection = inspect_leaf(u32(tree.crown_min_valid.w) >> 2u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
     return out;
 }
 
-@fragment
-fn depth_only() {}
+/// Where a blade's outline cuts this pixel, and how much of it that leaves.
+struct Cut {
+    uv: vec2f,
+    layer: i32,
+    surface: vec4f,
+    field: f32,
+    alpha: f32,
+}
 
+fn leaf_cut(in: Varying, mat: ForestMaterialGpu) -> Cut {
+    // How much the margin varies: not a shaft's, and not in clay.
+    let ragged = select(mat.bark_height.z, 0.0, in.edge_meta.z >= 1024.0 || is_clay());
+    let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, ragged);
+    let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
+    let layer = i32(mat.atlas_layers.y);
+    let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
+    let field = leaf_edge_cut(wcoord, surface.z, in.edge_meta.xy, ragged, in.edge_meta.w);
+    return Cut(uv, layer, surface, field, leaf_alpha(field, wcoord, false));
+}
+
+fn leaf_material(in: Varying) -> ForestMaterialGpu {
+    return materials[min(in.mat_id & 0x7FFFFFFFu, arrayLength(&materials) - 1u)];
+}
+
+/// The same coverage as the lit stage, and no colour.
 @fragment
-fn depth_fade(in: Varying) {
-    if (mid_fade_discard(in.clip, in.fade_warmth.x)) {
-        discard;
-    }
+fn depth_only(in: Varying) -> LeafPixel {
+    let alpha = leaf_cut(in, leaf_material(in)).alpha;
+    if (single_sample && !leaf_takes(alpha, leaf_of(in))) { discard; }
+    return leaf_pixel(in, vec4f(0.0, 0.0, 0.0, alpha));
 }
 
 fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
-    let front = front_raw != (in.color_meta.w < 0.0);
-    let geometric = normalize(select(-in.normal, in.normal, front));
+    let toward = front_raw != (in.color_meta.w < 0.0);
+    var geometric = normalize(select(-in.normal, in.normal, toward));
+    let mark = in.edge_meta.z;
+    let front = leaf_front(mark, toward);
     let pixel = fwidth(in.coord);
+    let eye = normalize(u.eye.xyz - in.world);
     let dpdx_w = dpdx(in.world);
     let dpdy_w = dpdy(in.world);
     let dpdx_m = dpdx(in.mesh_pos.xyz);
     let dpdy_m = dpdy(in.mesh_pos.xyz);
     let dpdx_c = dpdx(in.coord);
     let dpdy_c = dpdy(in.coord);
-    let mat_id = in.mat_id & 0x7FFFFFFFu;
+    if (leaf_is_flat(mark)) {
+        geometric = leaf_round_normal(geometric, eye, in.coord.y, dpdx_w, dpdy_w, dpdx_c, dpdy_c);
+    }
+    let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
     let has_volumetric = (in.mat_id & 0x80000000u) != 0u;
-    let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
-    let wcoord = leaf_sdf_warp_coord(in.coord, in.edge_meta.xy, in.edge_meta.z);
-    let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
-    let layer = i32(mat.atlas_layers.y);
-    let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
-    let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
-    let cut_field = leaf_edge_cut(wcoord, surface.z, in.edge_meta.xy, in.edge_meta.z, in.edge_meta.w);
-    let alpha = leaf_alpha(cut_field, wcoord, false);
+    let mat = leaf_material(in);
+    let cut = leaf_cut(in, mat);
+    let shape = textureSample(leaf_atlas_a, leaf_clamp, cut.uv, cut.layer);
+    let surface = cut.surface;
+    let alpha = cut.alpha;
     let width = max(pixel.x, pixel.y);
-    let margin = mix(leaf_margin(cut_field, mat.margin.w), mat.leaf_colour_detail.y, smoothstep(0.5, 2.0, width));
-    if (single_sample && alpha < 0.5) { discard; }
+    let margin = leaf_margin_seen(leaf_margin(cut.field, mat.margin.w), mat.leaf_colour_detail.y, width);
+    if (single_sample && !leaf_takes(alpha, leaf_of(in))) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
-    // Under 4x MSAA alpha-to-coverage, alpha <= 0 covers 0 samples: skip
+    // Under 4x MSAA, a leaf that takes none of the pixel's samples: skip
     // screen-space occlusion, 14-tap PCSS shadows, IBL, and PBR shading.
-    if (!single_sample && alpha <= 0.0) { return vec4<f32>(0.0); }
+    if (!single_sample && leaf_samples(alpha, leaf_of(in)) == 0u) { return vec4<f32>(0.0); }
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(geometric),alpha);
     }
@@ -439,9 +470,8 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     // The anchor inherits the parent's colour continuously during a split.
     let face = leaf_face(mat.leaf_front.rgb, mat.leaf_back.rgb, mat.leaf_dead, front, in.outward_withered.w);
     let subpixel = leaf_filter(width, surface.w);
-    let eye = normalize(u.eye.xyz - in.world);
     let nv_geom = saturate(abs(dot(geometric, eye)));
-    let atlas_blur = 1.0 - (1.0 - subpixel) * smoothstep(0.06, 0.42, nv_geom);
+    let atlas_blur = leaf_pleat_blur(subpixel, nv_geom);
     let progress = max(in.flush_seed.w, 0.0);
     let young = max(-in.flush_seed.w, 0.0);
     let dry = smoothstep(0.42, 0.92, progress);
@@ -457,6 +487,7 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
             dpdy_m,
             dpdx_c,
             dpdy_c,
+            d_lateral,
         ) * ((1.0 - 0.5 * subpixel) * in.mesh_pos.w);
     }
     let n = leaf_surface_normal(
@@ -467,15 +498,15 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         dpdy_c,
         shape.xy,
         curl_slope,
-        select(-1.0, 1.0, front),
+        select(-1.0, 1.0, toward),
         atlas_blur,
     );
     let fields = leaf_detail_fields(surface);
-    let modulation = 1.0 + 0.36 * shape.z + 0.60 * fields.x + mat.leaf_colour_detail.x * fields.y * 1.48;
+    let modulation = leaf_modulation(shape.z, fields, mat.leaf_colour_detail.x);
     let seed_col = in.flush_seed.xy;
     let seed_flush = leaf_flush_seed(seed_col, in.edge_meta.xy);
     let vitality = vec3<f32>(1.0) + vec3<f32>(1.55, 0.42, -0.85) * in.fade_warmth.y;
-    let age = (seed_col.x - 0.5) * (mat.leaf_variation.w - mat.leaf_variation.z);
+    let age = leaf_age(seed_col.x, mat.leaf_variation.zw);
     var pigment = leaf_pigment(front, face, shape.z, age, modulation - 1.0);
     pigment = leaf_flush(pigment, in.coord, seed_flush, 1.0 - in.leaf.z, mat.bark_height.w * (1.0 - in.outward_withered.w));
     pigment = leaf_season(pigment, mat.leaf_dead.rgb, 1.0 - in.leaf.z, mat.phenology.z, progress, young);
@@ -511,30 +542,19 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
         mat.bark_height.w,
         in.outward_withered.w,
     );
-    let colour = clamp(varied * modulation * vitality + margin * mat.margin.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+    let colour = leaf_colour(varied * vitality, modulation, margin * mat.margin.rgb);
 
-    let interior = 1.0 - mat.leaf_front.w * in.leaf.z;
     let lit = canopy_normal(n, in.outward_withered.xyz, canopy_normal_weight(mat.canopy.x, subpixel));
-    let exposed = (1.0 - mat.bark_extra.y*in.leaf.z)*interior*in.leaf.w;
-    let sky_vis = 1.0 - in.leaf.z;
-    let vol_strength = select(0.0, clamp(mat.crown_shade.x * 2.4, 0.0, 1.0), has_volumetric);
-    let vol_t = smoothstep(0.04, 0.86, sky_vis);
-    let vol_ambient = mix(1.0, mix(0.48, 1.0, vol_t), vol_strength);
+    let shade = leaf_shade(1.0 - in.leaf.z, in.leaf.w, vec2f(mat.bark_extra.y, mat.leaf_front.w),
+        select(0.0, mat.crown_shade.x, has_volumetric));
+    let exposed = shade.exposed;
     let direct = incident * wrapped(dot(lit,sun), mat.canopy.y);
-    let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb);
-    let bounce_tint = leaf_bounce(mat.leaf_front.rgb, mat.canopy.y);
-    let light = leaf_light(sky_mean * vol_ambient, u.ground_colour.rgb,
-        bounce_tint, interior, exposed, u.sun.rgb * max(sun.y, 0.0));
-    let sky_ibl = ibl_diffuse(lit);
-    let deep_core = (1.0 - sky_vis) * (1.0 - sky_vis);
-    let leaf_indirect = sky_mean * vol_ambient * (
-        canopy_interior_bounce(sky_vis, exposed, bounce_tint, transmission.rgb)
-        + (1.0 - exposed) * deep_core * (0.066 + 0.68 * bounce_tint)
-    );
-    let shade_floor = light.below * (1.0 - exposed) * (0.5 - 0.5 * lit.y) * (0.76 + 0.24 * sky_vis);
-    let wrap_fill = u.sky_horizon.rgb * (mat.canopy.y * (0.28 + 1.10 * shape.w) * (1.0 - 0.5 * lit.y) * exposed);
-    let shaded = ((sky_ibl * exposed + wrap_fill) * vol_ambient + shade_floor) * ss.x
-        + leaf_indirect * mix(0.55, 1.0, ss.x);
+    let sky_mean = 0.5*(u.sky_zenith.rgb + u.sky_horizon.rgb) * shade.ambient;
+    let sun_ground = u.sun.rgb * max(sun.y, 0.0);
+    let bounce_tint = leaf_bounce(mat.leaf_front.rgb, mat.canopy.y, LEAF_TISSUE);
+    let light = leaf_light(sky_mean, u.ground_colour.rgb, bounce_tint, shade.interior, exposed, sun_ground);
+    let shaded = leaf_open_light(shade, light, ibl_diffuse(lit), u.sky_horizon.rgb, lit.y, mat.canopy.y, shape.w) * ss.x
+        + leaf_neighbours(shade, sky_mean, bounce_tint, transmission.rgb) * mix(0.55, 1.0, ss.x);
     let behind = mix(light.above,light.below,0.5 + 0.5*lit.y);
     let transmittance = leaf_optical_transmittance(transmission, shape.w, in.coord.x, false, in.outward_withered.w) * (1.0 - 0.72 * dry) * surf_var.y;
     let through = leaf_scatter(n,eye,sun,incident,behind,transmittance,mat.canopy.z);
@@ -548,28 +568,35 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     // attenuated cleanly at grazing angles on rough surfaces to prevent blue sky striping.
     let env_g = 1.0 - saturate(abs(dot(n, eye)));
     let env_atten = 1.0 - 0.80 * rough * env_g * env_g;
-    let environment = ibl_specular(mirror, rough) * (mix(0.28 * interior, 1.0, light.exposed) * ss.x * env_atten);
+    let environment = ibl_specular(mirror, rough) * (leaf_reflected_share(shade) * ss.x * env_atten);
     var underside = vec3f(0.0);
     if (!front && mirrors.back.w > 0.0) {
         underside = valley_env_radiance(mirror,mirrors.polish)*light.exposed;
     }
     let grazing_geom = 1.0 - nv_geom;
     let refl_filter = clamp(max(subpixel, 0.78 * rough * grazing_geom * grazing_geom), 0.0, 1.0);
-    let diffuse = leaf_fill(sky_mean * vol_ambient, u.sun.rgb * max(sun.y, 0.0),
-        u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
+    let diffuse = leaf_fill(sky_mean, 1.0, sun_ground, u.ground_colour.rgb, bounce_tint, exposed, colour, coat.x);
     var radiance = leaf_reflected(n,eye,sun,incident,direct,colour,shaded,through,
         environment,underside,mirrors,front,margin,rough,refl_filter) + diffuse;
     return vec4<f32>(tone(forest_haze(in.world, max(radiance, vec3<f32>(0.0)))), alpha);
 }
 
-@fragment
-fn fragment(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    return shade_forest_foliage(in, front);
+fn leaf_of(in: Varying) -> u32 {
+    return bitcast<u32>(in.edge_meta.x) ^ (bitcast<u32>(in.edge_meta.y) >> 3u);
+}
+
+fn leaf_pixel(in: Varying, colour: vec4f) -> LeafPixel {
+    return LeafPixel(colour, select(leaf_samples(colour.a, leaf_of(in)), 1u, single_sample));
 }
 
 @fragment
-fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    let out = shade_forest_foliage(in, front);
+fn fragment(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
+    return leaf_pixel(in, shade_forest_foliage(in, front));
+}
+
+@fragment
+fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
+    let out = leaf_pixel(in, shade_forest_foliage(in, front));
     if (mid_fade_discard(in.clip, in.fade_warmth.x)) {
         discard;
     }

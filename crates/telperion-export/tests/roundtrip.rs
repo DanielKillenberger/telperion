@@ -3,11 +3,11 @@
 //! range, the wood's winding, the node tree, the skin and the capsules.
 mod glb;
 use glb::{parse, Glb};
-use serde_json::Value;
+use serde_json::{json, Value};
 use telperion_core::{
     foliage::withered,
     mesh,
-    presets::{Preset, CATALOGUE},
+    presets::{Family, Preset, CATALOGUE},
     Error,
 };
 use telperion_export::{export, write, Fit, Options, Scene};
@@ -126,7 +126,13 @@ fn nodes(g: &Glb, seen: &mut Seen) {
             .floats(index(&inst["SCALE"]))
             .iter()
             .all(|s| *s > 0.0 && s.is_finite()));
-        seen.instances += count;
+        // A stalk is written in pieces (`tests/stalks.rs`).
+        if !["flower.stalk", "flower.cup"]
+            .iter()
+            .any(|n| node["name"] == *n)
+        {
+            seen.instances += count;
+        }
     }
     for skin in g.array("skins") {
         let joints: Vec<usize> = skin["joints"]
@@ -165,9 +171,44 @@ fn read(bytes: &[u8]) -> Seen {
     seen
 }
 
+/// Every material has the colour and roughness of the rows the renderers draw.
+fn materials(family: &Family, g: &Glb) {
+    let m = family.applied().material;
+    let [stalk, cup] = m.stalk_colours();
+    let rows = [
+        ("bark", [m.bark_red, m.bark_green, m.bark_blue]),
+        (
+            "leaf",
+            [m.leaf_front_red, m.leaf_front_green, m.leaf_front_blue],
+        ),
+        (
+            "leaf.dead",
+            [m.leaf_dead_red, m.leaf_dead_green, m.leaf_dead_blue],
+        ),
+        (
+            "bloom",
+            [m.bloom_front_red, m.bloom_front_green, m.bloom_front_blue],
+        ),
+        ("stalk", stalk),
+        ("cup", cup),
+    ];
+    let written = g.array("materials");
+    assert!(written.len() == 4 || written.len() == 6);
+    for (material, (name, rgb)) in written.iter().zip(rows) {
+        assert_eq!(material["name"], name);
+        let pbr = &material["pbrMetallicRoughness"];
+        let colour = json!([rgb[0], rgb[1], rgb[2], 1.0]);
+        assert_eq!(pbr["baseColorFactor"], colour, "{name}");
+        let rough = (name == "bark").then_some(m.bark_roughness);
+        assert_eq!(pbr["roughnessFactor"].as_f64(), rough, "{name}");
+    }
+}
+
 fn preset(p: Preset) {
     let family = p.parameters();
-    let seen = read(&export(&family, Options::default()).unwrap());
+    let bytes = export(&family, Options::default()).unwrap();
+    let seen = read(&bytes);
+    materials(&family, &parse(&bytes));
     let built = mesh::build(&family).unwrap();
     let wood = built.wood.as_ref().unwrap();
     assert_eq!(
@@ -255,10 +296,50 @@ fn laurelin() {
     preset(Preset::Laurelin);
 }
 
-fn young_oak() -> telperion_core::presets::Family {
+fn young_oak() -> Family {
     let mut family = Preset::OregonWhiteOak.parameters();
     family.age = 15.0;
     family
+}
+
+/// The renderer scales the bark's lengths past what a family may state.
+#[test]
+fn a_large_legendary_tree_with_a_wide_young_shoot_is_exported() {
+    let mut family = young_oak();
+    (family.supernatural.enabled, family.supernatural.scale) = (true, 2.0);
+    family.material.shoot_radius = 2.0;
+    export(&family, Options::default()).unwrap();
+}
+
+/// A forked cluster places a stalk whose own flower is shut, at the size of
+/// the flowers it bears. Its stalk is exported, and no flower with it.
+#[test]
+fn a_shut_flower_is_not_exported() {
+    let mut family = Preset::YoshinoCherry.parameters();
+    family.age = 6.0;
+    (family.bloom.florets, family.bloom.stalk_branching) = (20.0, 0.9);
+    (family.bloom.lasts, family.bloom.opens) = (0.1, 0.45);
+    (family.bloom.stagger, family.bloom.display_phase) = (1.0, 0.47);
+    let organs = mesh::drawn(&family).unwrap().organ.unwrap().instances;
+    let placed = (0..organs.len()).filter(|&i| !withered(organs.leaves[i]));
+    let (shut, open): (Vec<_>, Vec<_>) = placed.partition(|&i| organs.development[i][0] == 0);
+    assert!(shut.len() > 20 && open.len() > 20);
+    let options = Options {
+        skin: false,
+        ..Options::default()
+    };
+    let g = parse(&export(&family, options).unwrap());
+    let flowers = g
+        .array("nodes")
+        .iter()
+        .filter(|n| n["name"] == "flower.bloom");
+    let instanced = &flowers.map(|n| &n["extensions"]["EXT_mesh_gpu_instancing"]["attributes"]);
+    let scales: Vec<f32> = instanced
+        .clone()
+        .flat_map(|a| g.floats(index(&a["SCALE"])))
+        .collect();
+    assert_eq!(scales.len(), 3 * open.len());
+    assert!(scales.iter().all(|s| *s > 0.0));
 }
 
 #[test]
@@ -349,6 +430,7 @@ fn what_the_writer_cannot_draw_is_refused_by_name() {
     let scene = Scene {
         mesh: &drawn,
         material: &family.material,
+        bloom: &family.bloom,
         rig: None,
         colliders: &[],
         scaffold: Fit::default(),

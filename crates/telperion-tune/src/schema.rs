@@ -21,7 +21,7 @@ fn brief() -> Value {
                 "description": "What a new preset id registers under."},
             "base": {"type": "object", "minProperties": 1,
                 "additionalProperties": {"type": "number", "minimum": 0},
-                "description": "Preset id to weight: the session starts at their weighted centroid. The baseline preset where unstated."},
+                "description": "Preset id to weight: the session starts at their weighted centroid. The baseline preset where unstated. Not beside `init --family`."},
             "seeds": {"type": "array", "minItems": 1, "items": {"type": "integer", "minimum": 0},
                 "description": "The seeds every iteration is measured at; [1, 2, 3] where unstated."},
             "age": years.clone(),
@@ -33,6 +33,10 @@ fn brief() -> Value {
                 "description": "PNG images beside the brief, shown first on every contact sheet."},
             "sourced": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1},
                 "description": "Row path to its citation: the /traits/wood rows a patch may move."},
+            "seen": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1},
+                "description": "Target metric to the photograph or source its range was read from."},
+            "faults": {"type": "array", "items": {"type": "string"},
+                "description": "What is still wrong, in words, one sentence each."},
         },
     })
 }
@@ -59,7 +63,7 @@ fn ledger() -> Value {
         "$schema": DRAFT, "title": "ledger entry", "type": "object", "required": ["event", "iter", "at"],
         "description": "One line of ledger.jsonl.",
         "properties": {
-            "event": {"enum": ["iter", "measured", "checkout", "promote", "brief"]},
+            "event": {"enum": ["iter", "measured", "checkout", "promote", "brief", "search"]},
             "iter": {"type": "integer"},
             "at": {"type": "integer", "description": "Seconds since the Unix epoch."},
             "parent": {"type": ["integer", "null"]},
@@ -93,7 +97,7 @@ fn metrics() -> Value {
             "mean": {"type": "object", "additionalProperties": {"type": ["number", "null"]},
                 "description": "Each metric's mean over the seeds; crown_profile.0 to .9 are the crown's width in ten height bands as shares of the tree's height."},
             "spread": {"type": "object", "description": "Each metric's lowest and highest seed."},
-            "seeds": {"type": "object", "description": "Seed to the species metrics of that specimen."},
+            "seeds": {"type": "object", "description": "Seed to the species metrics of that specimen, and `geometry`, a digest of its shape."},
             "targets": {"type": "object", "additionalProperties": target},
             "distance": {"type": "number", "description": "The largest target distance."},
             "met": {"type": "boolean", "description": "Whether every target is inside its range."},

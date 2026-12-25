@@ -9,14 +9,18 @@ pub(super) mod clumping;
 mod cluster;
 #[cfg(feature = "geometry")]
 mod compound;
+mod cover;
 mod crown;
 mod element;
 #[cfg(feature = "geometry")]
 pub(crate) mod fascicle;
+pub(crate) mod joined;
 mod leaflet;
 mod levels;
 mod organs;
 pub(super) mod outline;
+#[cfg(feature = "geometry")]
+mod overlap;
 pub(crate) mod packed;
 pub(crate) mod pinna;
 #[cfg(feature = "geometry")]
@@ -35,9 +39,14 @@ mod scale_spray_tests;
 pub(crate) mod shoot;
 #[cfg(feature = "geometry")]
 mod station;
+#[cfg(all(test, feature = "geometry"))]
+mod stem_end_tests;
+mod steps;
 #[cfg(test)]
 use crate::envelope::{distance_to_profile, Envelope};
 use crate::{math::Vec3, Error, Result};
+#[cfg(feature = "geometry")]
+pub(super) use bloom::RACHIS;
 #[cfg(feature = "geometry")]
 pub(crate) use bloom::{
     axil, element as bloom_element, place as place_blooms,
@@ -45,7 +54,9 @@ pub(crate) use bloom::{
     place_in_full_phenology as place_blooms_in_full_phenology, Axil,
 };
 #[cfg(feature = "geometry")]
-pub use bloom::{packing_box as bloom_box, rachis_low};
+pub use bloom::{
+    packing_box as bloom_box, pedicel_line, rachis_line, rachis_low, rachis_triangles, Section,
+};
 pub(crate) use bloom_params::recruited;
 pub use bloom_params::BloomParams;
 /// Every canopy rail `place` judges, with no tree to place against.
@@ -65,6 +76,8 @@ pub use levels::Level;
 pub(crate) use organs::apex;
 #[cfg(feature = "geometry")]
 pub(crate) use organs::flush;
+#[cfg(feature = "geometry")]
+pub use overlap::enlarged;
 pub use packed::{withered, Leaf, Reference, WITHERED, WORDS};
 #[cfg(all(test, feature = "geometry"))]
 pub(crate) use placement::leaf_count;
@@ -84,6 +97,7 @@ pub use rest::Wedge;
 pub(crate) use rosette::validate as validate_canopy;
 pub(crate) use rosette::{branch_fit, stem_node};
 pub use rosette::{frame, rosettes, Rosette, MAX_FRONDS, MAX_LEAFLETS};
+pub(crate) use steps::complete;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Bounds {
@@ -154,6 +168,9 @@ pub struct Instances {
     /// natural size (`Detail::foliage_prefix`); `1.0` for a full crown. A
     /// renderer drawing a prefix of them reads its keep against this.
     pub source_prefix: f32,
+    /// How much the full crown's leaves lie over one another: `0` where none
+    /// does. `enlarged` reads it.
+    pub overlap: f32,
     /// Per-instance volumetric sky visibility quantized to `0..=255`
     /// (`0` = deep sheltered interior, `255` = open sky), in lockstep with
     /// `leaves`. Empty when no volumetric light field was built (treated as `255`).
@@ -194,6 +211,7 @@ impl Instances {
             reference,
             thinned: 0,
             source_prefix: 1.0,
+            overlap: 0.0,
             sky_visibility: Vec::new(),
             development: Vec::new(),
             #[cfg(test)]
@@ -299,22 +317,23 @@ impl Instances {
 
     /// Bounds assuming `self.validate()` and `element.validate()` already passed.
     pub(crate) fn bounds_validated(&self, element: &Element) -> Result<Option<Bounds>> {
-        let Some(&first) = element.positions.first() else {
-            return Ok(None);
-        };
         if self.leaves.is_empty() {
             return Ok(None);
         }
+        let corners = element.corners();
+        let Some(&first) = corners.first() else {
+            return Ok(None);
+        };
         let mut local = Bounds {
             min: first,
             max: first,
         };
-        for &p in &element.positions[1..] {
+        for &p in &corners[1..] {
             local.include(p);
         }
         let mut bounds: Option<Bounds> = None;
         let include_instance = |m: &[f32; 16], bounds: &mut Option<Bounds>| -> Result<()> {
-            for v in &element.positions {
+            for v in &corners {
                 let p = transform_point(m, *v);
                 if !p.is_finite() || [p.x, p.y, p.z].iter().any(|v| !(*v as f32).is_finite()) {
                     return Err(Error::ResourceLimit("foliage bounds overflow"));

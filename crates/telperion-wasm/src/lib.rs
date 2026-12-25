@@ -9,6 +9,7 @@ use generate::{generate, Output};
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use telperion_core::{params, Error, Result};
+use telperion_materials::{cpu, BarkBakeInputs, LeafBakeInputs};
 
 #[cfg(all(target_arch = "wasm32", not(feature = "measure-ceiling")))]
 #[global_allocator]
@@ -37,6 +38,8 @@ struct Engine {
     input: Vec<u8>,
     output: Output,
     metadata: Vec<u8>,
+    /// The two maps last baked (`bake`).
+    maps: [Vec<u8>; 2],
     revision: u32,
 }
 thread_local! { static ENGINE: RefCell<Engine> = RefCell::new(Engine::default()); }
@@ -179,6 +182,61 @@ pub extern "C" fn build() -> u32 {
         status(&mut e, result)
     })
 }
+/// Bakes the two maps of a bark or a leaf `edge` texels a side, from the f32
+/// inputs in the request buffer: twelve are a bark's, twenty a leaf's (the
+/// build metadata's `maps`). Each map is RGBA8 and holds its mips one after
+/// the other, down to one texel. The last tree built stays as it is.
+#[no_mangle]
+pub extern "C" fn bake(edge: u32) -> u32 {
+    ENGINE.with(|e| {
+        let mut e = e.borrow_mut();
+        let baked = maps(&e.input, edge);
+        let result = baked.map(|maps| {
+            e.maps = maps;
+            json!(null)
+        });
+        status(&mut e, result)
+    })
+}
+fn maps(input: &[u8], edge: u32) -> Result<[Vec<u8>; 2]> {
+    if !edge.is_power_of_two() || edge < 4 {
+        return Err(Error::InvalidInput("a map's edge is a power of two from 4"));
+    }
+    let values: Vec<f32> = input
+        .as_chunks()
+        .0
+        .iter()
+        .map(|&b| f32::from_le_bytes(b))
+        .collect();
+    if values.iter().any(|v| !v.is_finite()) {
+        return Err(Error::InvalidInput("a map's inputs are finite"));
+    }
+    let baked = if let Ok(values) = values[..].try_into() {
+        cpu::bake_bark_maps(&BarkBakeInputs { values }, edge, true)
+    } else if let Ok(values) = values[..].try_into() {
+        let geometry = 0;
+        cpu::bake_leaf_maps(&LeafBakeInputs { values, geometry }, edge, true)
+    } else {
+        return Err(Error::InvalidInput(
+            "a bark's maps take twelve inputs and a leaf's twenty",
+        ));
+    };
+    Ok([baked.atlas_a, baked.atlas_b])
+}
+/// One of the two maps last baked, and its length in bytes.
+#[no_mangle]
+pub extern "C" fn map_ptr(n: usize) -> *const u8 {
+    ENGINE.with(|e| {
+        e.borrow()
+            .maps
+            .get(n)
+            .map_or(std::ptr::null(), |m| m.as_ptr())
+    })
+}
+#[no_mangle]
+pub extern "C" fn map_len(n: usize) -> usize {
+    ENGINE.with(|e| e.borrow().maps.get(n).map_or(0, Vec::len))
+}
 const EMPTY: (*const u8, usize) = (std::ptr::null(), 0);
 /// One output buffer by slot, as bytes and its length in elements; any
 /// other slot is empty.
@@ -235,12 +293,29 @@ fn slot(o: &Output, slot: u32) -> (*const u8, usize) {
             (poses.as_ptr().cast(), poses.len() * motion::POSE_FLOATS)
         }),
         34 => o.motion.as_ref().map_or(EMPTY, |m| of(&m.links)),
-        // Per-vertex organ kinds and one RGBA8 development word per placement.
+        // Two f32 a vertex of the flowers' element, its coords; and one RGBA8
+        // development word per placement.
         35 => of(&o.organ_coords),
         36 => o.organ.as_ref().map_or(EMPTY, |i| of(&i.development)),
         // Beside slot 15: the leaf's outline, one byte of alpha a texel of a
         // square; empty where nothing cuts the leaf or `mask` was declined.
         37 => of(&o.mask),
+        // Beside slots 6 and 7: five f64 a root station, position, half-height
+        // and half-width, and one u32 a run, one past its last station.
+        38 => of(&o.roots),
+        39 => of(&o.root_ends),
+        // The share of the sky each leaf and each floret sees, one byte a
+        // placement; empty where the tree's light was not kept.
+        40 => of(&o.instances.sky_visibility),
+        41 => o.organ.as_ref().map_or(EMPTY, |i| of(&i.sky_visibility)),
+        // The levels of the leaf's mesh and of the flower's, over the vertices
+        // of slots 3 and 27; the metadata's `foliageLevels` and `organLevels`
+        // hold each one's first index, the one past its last and its error.
+        42 => of(&o.element_levels),
+        43 => of(&o.organ_levels),
+        // Beside slot 15: how each vertex's blade shows, one byte
+        // (`frame::flat`).
+        44 => of(&o.element_blades),
         _ => EMPTY,
     }
 }
@@ -256,7 +331,10 @@ pub extern "C" fn buffer_len(n: u32) -> usize {
 /// One field of wood chunk `chunk`, as bytes: 0 its positions, three f32 a
 /// vertex; 1 its normals, two i16 a vertex, octahedral; 2 its indices, u16
 /// local to the chunk; 3 the limb of each vertex, one u32, where the tree was
-/// built with motion. The metadata's `surfaceChunks` counts the chunks; any
+/// built with motion; 4 the share of the sky each vertex sees, one u8; 5 its
+/// shares of mature bark and of young shoot, two u8; 6 its place on the bark,
+/// two unorm16 (`encode::coord`); 7 the wood's radius there, one unorm16
+/// (`encode::girth`), both over the metadata's `surfaceAlong`. The metadata's `surfaceChunks` counts the chunks; any
 /// other chunk or field is empty.
 fn chunk_field(o: &Output, chunk: u32, field: u32) -> (*const u8, usize) {
     if field == 3 {
@@ -271,6 +349,10 @@ fn chunk_field(o: &Output, chunk: u32, field: u32) -> (*const u8, usize) {
         (Some(c), 0) => (c.positions.as_ptr().cast(), c.positions.len()),
         (Some(c), 1) => (c.normals.as_ptr().cast(), c.normals.len()),
         (Some(c), 2) => (c.indices.as_ptr().cast(), c.indices.len()),
+        (Some(c), 4) => (c.sky_visibility.as_ptr(), c.sky_visibility.len()),
+        (Some(c), 5) => (c.ages.as_ptr(), c.ages.len()),
+        (Some(c), 6) => (c.coords.as_ptr().cast(), c.coords.len()),
+        (Some(c), 7) => (c.girths.as_ptr().cast(), c.girths.len()),
         _ => (std::ptr::null(), 0),
     }
 }
@@ -282,6 +364,44 @@ pub extern "C" fn chunk_ptr(chunk: u32, field: u32) -> *const u8 {
 #[no_mangle]
 pub extern "C" fn chunk_len(chunk: u32, field: u32) -> usize {
     ENGINE.with(|e| chunk_field(&e.borrow().output, chunk, field).1)
+}
+/// One field of step `step`: of its foliage 0 the positions, three f32 a
+/// vertex, 1 the normals, four i8, 2 the indices, u32, 3 the coords, two f32,
+/// 4 the placement each vertex stands for, u32, and 5 the share of the sky it
+/// sees, u8; of its wood 6 to 8 as 0 to 2, 9 the bark's ages, two u8 a
+/// vertex, and 10 as 5. The metadata's `steps` counts the steps; any other step
+/// or field is empty.
+fn step_field(o: &Output, step: u32, field: u32) -> (*const u8, usize) {
+    fn of<T>(v: &[T]) -> (*const u8, usize) {
+        (v.as_ptr().cast(), v.len())
+    }
+    let Some(step) = o.steps.get(step as usize) else {
+        return EMPTY;
+    };
+    let (f, w) = (&step.foliage, &step.wood);
+    match field {
+        0 => of(&f.positions),
+        1 => of(&f.normals),
+        2 => of(&f.indices),
+        3 => of(&f.coords),
+        4 => of(&f.placements),
+        5 => of(&f.sky_visibility),
+        6 => of(&w.positions),
+        7 => of(&w.normals),
+        8 => of(&w.indices),
+        9 => of(&w.bark_ages),
+        10 => of(&w.sky_visibility),
+        _ => EMPTY,
+    }
+}
+#[no_mangle]
+pub extern "C" fn step_ptr(step: u32, field: u32) -> *const u8 {
+    ENGINE.with(|e| step_field(&e.borrow().output, step, field).0)
+}
+/// Elements, not bytes, in one field of one step (`step_ptr`).
+#[no_mangle]
+pub extern "C" fn step_len(step: u32, field: u32) -> usize {
+    ENGINE.with(|e| step_field(&e.borrow().output, step, field).1)
 }
 /// Runs `act` on the motion of build `revision` with the bytes last written
 /// to the request buffer. A handle whose build the engine no longer holds,

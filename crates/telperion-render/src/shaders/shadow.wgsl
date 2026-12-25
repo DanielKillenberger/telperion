@@ -4,7 +4,7 @@
 
 struct Light {
     matrix: mat4x4<f32>,
-    caster: vec4<f32>, // stride, square-root scale, wind_blend, contact posed
+    caster: vec4<f32>, // stride, how much larger a caster is drawn, wind_blend, contact posed
     centre: vec4<f32>, // surface centre, first connector vertex
     box_min: vec4<f32>,    // the box the core quantised leaf positions against
     box_extent: vec4<f32>,
@@ -105,6 +105,7 @@ fn foliage(
     @location(2) template_uv: vec2f,
     @location(3) sheet: vec4f,
     @location(4) pivot: vec4f,
+    @location(5) face: vec3f,
 ) -> Caster {
     let id = instance * u32(light.caster.x);
     let base = id * LEAF_WORDS;
@@ -121,6 +122,7 @@ fn foliage(
     let p = caster_position(
         position,
         normal,
+        face,
         coord,
         sheet,
         pivot,

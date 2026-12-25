@@ -1,10 +1,15 @@
-//! Native tooling only. Dimensions use metres and Y-up geometry, never field occupancy.
+//! Tooling and Studio's check, never the generator. Dimensions use metres and Y-up geometry, never field occupancy.
+// Each tool that includes this module uses a part of it.
+#![allow(dead_code)]
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use telperion_core::{
     foliage::{transform_point, Element, FoliageUnit, Instances},
+    pipeline::{self, Request},
     tree::{BudFate, NodeKind, Tree},
+    Family,
 };
+mod form;
 fn scalar(value: impl Into<Value>, status: &str) -> Value {
     json!({"status":status,"value":value.into()})
 }
@@ -211,6 +216,10 @@ pub fn measure(
             lengths[axis[i]] += (tree.nodes[i].position - tree.nodes[p].position).length();
         }
     }
+    m["equal_stems"] = match m["height_m"]["value"].as_f64().filter(|h| *h > 0.) {
+        Some(height) => form::equal_stems(tree, &axis, ground, height),
+        None => missing("no height"),
+    };
     m["branch_count"] = scalar(lengths.len().saturating_sub(1), "estimated");
     m["branch_order"] = scalar(json!(histogram), "estimated");
     m["branch_lengths_m"] = scalar(json!(&lengths[1..]), "estimated");
@@ -248,6 +257,7 @@ pub fn measure(
     let mut projection_available = true;
     let mut lengths = Vec::new();
     let mut widths = Vec::new();
+    let mut hangs = Vec::new();
     let extent = |component: fn(&telperion_core::math::Vec3) -> f64| {
         let lo = element
             .positions
@@ -284,18 +294,30 @@ pub fn measure(
                 .iter()
                 .map(|v| transform_point(&mat, *v))
                 .collect();
-            let origin = transformed[0];
-            let lo = transformed
-                .iter()
-                .map(|v| (*v - origin).dot(axis))
-                .reduce(f64::min)
-                .unwrap();
-            let hi = transformed
-                .iter()
-                .map(|v| (*v - origin).dot(axis))
-                .reduce(f64::max)
-                .unwrap();
+            // Those the leaf itself draws, not a far level's own.
+            let mut drawn = vec![false; transformed.len()];
+            for i in &element.indices[anatomy.indices.clone()] {
+                drawn[*i as usize - anatomy.vertices.start] = true;
+            }
+            // The blade's own axis, not the instance's: in a spray or a compound
+            // leaf the first blade leans away from the axis it stands on. Its
+            // end sections are its base and tip; a divided pinna's side blades
+            // follow them in the same vertices.
+            let end = |s: &std::ops::Range<usize>| transformed[s.start - anatomy.vertices.start];
+            let sections = &anatomy.sections;
+            let origin = end(&sections[0]);
+            let blade = (end(&sections[sections.len() - 1]) - origin).normalized();
+            if blade.length_squared() == 0. {
+                return Err("degenerate: foliage base and tip coincide".into());
+            }
+            let along = || {
+                let each = transformed.iter().zip(&drawn).filter(|(_, d)| **d);
+                each.map(|(v, _)| (*v - origin).dot(blade))
+            };
+            let lo = along().reduce(f64::min).unwrap();
+            let hi = along().reduce(f64::max).unwrap();
             lengths.push(hi - lo);
+            hangs.push(form::hang(blade));
             let mut width: f64 = 0.;
             for row in &anatomy.sections {
                 let row = &transformed
@@ -314,6 +336,7 @@ pub fn measure(
         } else {
             lengths.push(extent(|p| p.y) * scale(4));
             widths.push(extent(|p| p.x) * scale(0));
+            hangs.push(form::hang(column(4).normalized()));
             &element.indices[..]
         };
         for tri in triangles.as_chunks::<3>().0.iter() {
@@ -346,6 +369,11 @@ pub fn measure(
         missing("empty foliage geometry")
     };
     m["foliage_length_m"] = distribution(lengths, status);
+    m["leaf_hang_deg"] = match distribution(hangs, status)["median"].as_f64() {
+        Some(middle) => scalar(middle, status),
+        None => missing("no retained foliage"),
+    };
+    m["crown_open_share"] = form::open_share(kept);
     m["foliage_width_m"] = distribution(widths, status);
     m["foliage_unit"] = json!(if element
         .anatomy
@@ -453,4 +481,57 @@ pub fn compare(profile: &Value, metrics: &Value) -> Result<(bool, Value), String
         return Err("profile has no gating metrics".into());
     }
     Ok((pass, checks))
+}
+
+/// A specimen as `specimen` leaves it: its metrics with the shape's digest
+/// under `geometry`, and what a caller measures further.
+pub struct Specimen {
+    pub metrics: Value,
+    pub leaves: Instances,
+    pub ground: f64,
+    pub build_ms: f64,
+}
+
+/// `family` built through the pipeline as a mesh, and measured.
+pub fn specimen(family: &Family) -> Result<Specimen, String> {
+    let built = pipeline::build(family, Request::mesh()).map_err(|e| e.to_string())?;
+    let (tree, o) = (built.skeleton.tree, built.outputs);
+    let (Some(wood), Some(leaves), Some(element)) = (o.wood, o.leaves, o.element) else {
+        return Err("the mesh request left an output out".into());
+    };
+    let wood = wood.flattened().positions;
+    let mut metrics = measure(&tree, &wood, &element, leaves.placed, &leaves.instances)?;
+    let mut organs = vec![(&element, &leaves.instances)];
+    organs.extend(o.organ.iter().map(|f| (&f.element, &f.instances)));
+    metrics["geometry"] = json!(geometry(&wood, &organs));
+    Ok(Specimen {
+        metrics,
+        ground: tree.nodes.first().map_or(0.0, |n| n.position.y),
+        leaves: leaves.instances,
+        build_ms: o.stages.total_ms,
+    })
+}
+
+/// FNV-1a over the vertices of the wood and of every leaf and flower where it
+/// is placed: two trees of one shape give one string. A row whose extremes
+/// give the same string changes nothing here but, at most, shading.
+fn geometry(wood: &[f32], organs: &[(&Element, &Instances)]) -> String {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    let mut add = |bits: u32| {
+        for byte in bits.to_le_bytes() {
+            hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+    };
+    wood.iter().for_each(|v| add(v.to_bits()));
+    for (element, placed) in organs {
+        for at in &element.positions {
+            for v in [at.x, at.y, at.z] {
+                add((v as f32).to_bits());
+            }
+        }
+        placed.matrices().flatten().for_each(|v| add(v.to_bits()));
+        let grown = &placed.development;
+        grown.iter().for_each(|d| add(u32::from_le_bytes(*d)));
+    }
+    format!("{hash:016x}")
 }

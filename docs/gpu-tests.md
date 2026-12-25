@@ -1,5 +1,9 @@
 # GPU tests beside the harness
 
+On the owner's desk a card test, a still or a page looked at once runs under
+`telperion-heavy <GB> --share`, beside others; anything that measures time
+runs under `--card`, alone ([heavy-queue.md](heavy-queue.md), "Which form").
+
 The render crate's GPU tests share the card with whatever else is open on
 it, the harness included. A test run that takes the driver's address
 space can leave an open page's WebGPU device lost, and in Chrome a lost
@@ -86,7 +90,23 @@ GPU process can take WebGPU away until a reboot (fn-235).
   `npm run test:three` (`scripts/test-three.mjs`), in a headless Chromium on
   its software renderer (SwiftShader), beside the binding suite in CI's
   `bindings` job. With no WebGL 2 context the run is `inconclusive` and
-  fails.
+  fails. `three-light.mjs` measures the light in the crown, and
+  `three-versions.mjs` draws an oak and a cherry with both renderers.
+- **A tree's steps of detail need the same.**
+  `tests/browser/three-steps.mjs`, run by the same command, draws young trees
+  leaf by leaf and at each step of `buildThreeSteps`, and holds the pictures'
+  height, outline, cover and brightness together. The light is held to the
+  tree drawn many times as sharp: a needle narrower than a pixel is lit
+  wrongly by any card. Grown trees need a graphics card: name them in
+  `STEPS_TREES`, the browser's flags in `STEPS_ARGS`, and queue with `--card`.
+- **It runs on two versions of three.** The installed three is the lowest the
+  peer range allows. `npm run test:three -- --newest`, CI's `three-newest`
+  job, fetches the one npm's `latest` tag names at that moment, runs the same
+  checks and holds its pictures against the lowest one's. It is red when the
+  newest three draws the tree wrong, or right but outside the peer range; the
+  message names the version, when it was published and that the change under
+  test is not at fault. `THREE_GPU=1` draws `WebGPURenderer`'s half on WebGPU
+  itself and needs an adapter, so no CI job does it.
 - **The field suite needs WebGPU.** `tests/browser/field.mjs` grows its
   trees on a WebGPU device in a worker. `npm run rust:test:wasm`
   (`scripts/test-wasm.mjs`) runs it, only in a browser that has WebGPU,
@@ -97,6 +117,10 @@ GPU process can take WebGPU away until a reboot (fn-235).
   keyboard, the notch and the free part the stage is told. `PHONE_GPU=1` draws
   the tree and adds the Two Trees and the export; `PHONE_SHOTS=<dir>` saves the
   pictures and `PHONE_ONLY=390` keeps a run to one screen. No CI job runs it.
+- **The Studio's address needs no GPU.** `npm run test:studio-address` walks
+  the page with an agent paired and reads its address and history. The stage
+  is `tests/browser/mock-stage.mjs`; the library and the relay are stand-ins.
+  CI runs it after the export check, in `npm run studio:export:verify`.
 
 ## Live harness proof
 
@@ -122,7 +146,7 @@ before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
     a visible desktop window) at default density `256` (small-before-large; no
     1,024-tree capture burn). It needs more than 5 GB of memory (killed silently
     under a 5 GB cap on 22 Dec 2026); give `telperion-heavy` at least 6 GB
-    (e.g. `telperion-heavy 6 --threads 2 -- npm run test:landscape`). It verifies zero page/console errors, non-blank
+    (e.g. `telperion-heavy 6 --card --threads 2 -- npm run test:landscape`). It verifies zero page/console errors, non-blank
     WebGPU output, active streaming Hero promotions *during* camera motion,
     bounded main-thread `rAF` frame pacing (catching multi-hundred-MB GPU
     upload stalls), and calm post-stop pixel deltas (catching delayed pop-in

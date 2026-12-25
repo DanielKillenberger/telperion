@@ -9,6 +9,15 @@ use crate::{
     FrameStats,
 };
 
+/// What a draw of the forest's leaves is for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Leaves {
+    /// The depth of steady leaves, so only the nearest are shaded after it.
+    Depth,
+    Lit,
+    Fading,
+}
+
 impl ForestBatch {
     /// Draws one GPU-tessellated wood page depth-only for the SSAO prepass.
     #[allow(clippy::too_many_arguments)]
@@ -82,7 +91,7 @@ impl ForestBatch {
         bucket: &ElementBucket,
         slot: &FoliageSelectSlot,
         felt: bool,
-        crossfade: bool,
+        leaves: Leaves,
     ) -> FrameStats {
         if !slot.active() || bucket.levels.is_empty() {
             return FrameStats::default();
@@ -98,7 +107,11 @@ impl ForestBatch {
         pass.set_vertex_buffer(1, nrm.slice(..));
         pass.set_vertex_buffer(2, uv.slice(..));
         pass.set_index_buffer(idx.slice(..), wgpu::IndexFormat::Uint32);
-        pass.set_pipeline(&self.plain.blades.select(felt)[crossfade as usize]);
+        pass.set_pipeline(match leaves {
+            Leaves::Depth => &self.foliage_depth,
+            Leaves::Lit => &self.plain.blades.select(felt)[0],
+            Leaves::Fading => &self.plain.blades.select(felt)[1],
+        });
         let levels = (slot.max_draw_level() as usize + 1).min(bucket.levels.len());
         let align = slot.slot_align();
         let args = slot.draw_args();

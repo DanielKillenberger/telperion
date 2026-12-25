@@ -38,6 +38,10 @@ pub(crate) fn margin(step: f64, reach: f64) -> f64 {
 pub struct Wedge {
     pub corners: [Vec3; 8],
     pub depth: f64,
+    /// How far below the attachment plane the stalk may reach (`leaf`):
+    /// `depth`, but none on a leaf that spreads back past its attachment,
+    /// whose base row is blade.
+    pub seat: f64,
     /// The farthest corner from the attachment, at a size of one.
     pub reach: f64,
 }
@@ -47,11 +51,12 @@ impl Wedge {
     /// `k` takes its side from bit 0, its end from bit 1 (base, tip) and its
     /// face from bit 2 (bottom, top).
     pub fn of(element: &Element) -> Self {
-        let p = &element.positions;
+        let p = element.finest();
         let Some(&first) = p.first() else {
             return Self {
                 corners: [Vec3::ZERO; 8],
                 depth: 0.0,
+                seat: 0.0,
                 reach: 0.0,
             };
         };
@@ -80,6 +85,7 @@ impl Wedge {
         Self {
             corners,
             depth,
+            seat: if lo.y < 0.0 { 0.0 } else { depth },
             reach,
         }
     }
@@ -113,7 +119,7 @@ pub(crate) fn leaf(m: [f32; 16], wedge: &Wedge, step: f64) -> [f32; 16] {
     let reach = v.iter().map(|v| v.length()).fold(0.0, f64::max);
     let h = f64::from(m[13]).max(0.0);
     let clear = h - margin(step, reach);
-    let stalk = clear.max(wedge.depth * scale);
+    let stalk = clear.max(wedge.seat * scale);
     // Corner `k`'s end is bit 1: its base is the stalk's.
     let t: [f64; 8] = std::array::from_fn(|k| if k & 2 == 0 { stalk } else { clear });
     if v.iter().zip(&t).all(|(v, t)| v.y >= -t) {

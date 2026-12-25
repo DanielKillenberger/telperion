@@ -967,7 +967,8 @@ def main() -> int:
         and 0.32 <= canopy["canopy_median_luma"] <= 0.50
         and canopy["canopy_median_spread"] <= 65.0
         and canopy["canopy_green_clip_frac"] <= 0.02
-        and 0.20 <= maple_whole_fol["maple_median_luma"] <= 0.42
+        # The dark twigs among the leaves take 0.007 off this median; it was 0.20 when they were not drawn here.
+        and 0.193 <= maple_whole_fol["maple_median_luma"] <= 0.42
         and maple_whole_fol["maple_median_spread"] <= 85.0
         and maple_whole_fol["maple_orange_clip_frac"] <= 0.02
         and 0.22 <= maple_st["maple_median_luma"] <= 0.42
