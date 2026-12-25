@@ -44,7 +44,7 @@ mod worker;
 /// preventing unbounded GPU queue backlog.
 const MAX_IN_FLIGHT_FRAMES: u32 = 2;
 /// Bytes of near trees' detail one frame hands to the card.
-const NEAR_BYTES_PER_FRAME: usize = 1024 * 1024;
+const NEAR_BYTES_PER_FRAME: usize = 2 * 1024 * 1024;
 
 /// Everything one forest canvas owns. Held behind a cell so disposal drops the
 /// device and surface cleanly with the page lifecycle.
