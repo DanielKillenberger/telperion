@@ -2,7 +2,10 @@
 //! as the forest draws it, then with every leaf by itself in its finest mesh
 //! and every twig, from the same place at the same size. It is about as
 //! bright too.
-use super::{foliage_select::NEARER, ForestRenderer, TierPolicy, TreePlacement};
+use super::{
+    foliage_select::{drawn_pages, NEARER},
+    ForestRenderer, TierPolicy, TreePlacement,
+};
 use crate::{Camera, DiagnosticMode, Gpu, SceneRow, Still, FIELD_OF_VIEW, STILL_FORMAT};
 use telperion_core::{
     math::Vec3,
@@ -233,6 +236,10 @@ fn a_tree_whose_detail_glides_in_stays_as_full() {
                 forest.trees[0].detail_blend = blend;
                 let seen = drawn(&mut forest, subject.tall(), distance);
                 assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
+                // The near page's leaves know which twigs they move with.
+                let (tree, row) = (&forest.trees[0], &forest.gpu_table.trees()[0]);
+                let pages = drawn_pages(0, tree, &forest.hero_pool, row, 50.0);
+                assert_eq!(pages.map(|page| page.3), [0.0, 1.0]);
                 let [cover, _] = hidden(&bare, &whole, &seen);
                 println!("{preset:?} {distance} m, {blend} in: cover {cover:.3}");
                 if !full.contains(&cover) {

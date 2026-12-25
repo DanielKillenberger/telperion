@@ -173,7 +173,7 @@ fn push_levels(
 /// of it takes. Where the pages hold the same crown one of them draws it all:
 /// each group opens in its place as the tree's detail glides in. Two crowns
 /// that differ give way to each other by scale (`crown_scales`).
-fn drawn_pages(
+pub(crate) fn drawn_pages(
     i: usize,
     tree: &ForestTree,
     hero_pool: &HeroPool,
@@ -188,18 +188,19 @@ fn drawn_pages(
         return given_way;
     };
     let [fine, coarse] = [near_span.clusters, far.clusters];
-    if near_span.resident_count == far.resident_count {
-        return far_alone; // Both hold every leaf.
-    }
-    if fine.counts[0] != far.resident_count || 2.0 * fine.size != coarse.size {
+    // Both hold every leaf, and only the near one knows which twig each is on.
+    let twins = near_span.resident_count == far.resident_count;
+    let same = fine.counts[0] == far.resident_count && 2.0 * fine.size == coarse.size;
+    if !twins && !same {
         return given_way;
     }
     // Only the far page holds the widest groups. It draws until they have long
     // split, which is long before the first leaf comes out of its group.
     let widest = coarse.size * (1 << (CLUSTER_LEVELS - 1)) as f32;
-    let split = widest * metre * thinned(tree) > 2.0 * CLUSTER_SPLIT_HI_PX;
+    let split = twins || widest * metre * thinned(tree) > 2.0 * CLUSTER_SPLIT_HI_PX;
+    let leaves = if twins { 1.0 } else { tree.detail_blend };
     match split && tree.detail_blend > 0.0 {
-        true => [(i, None, 1.0, 0.0), (i, near, tree.detail_blend, 1.0)],
+        true => [(i, None, 1.0, 0.0), (i, near, leaves, 1.0)],
         false => far_alone,
     }
 }
