@@ -1,5 +1,5 @@
 //! Compact tree-local ownership shared by Mid curves, static shadow wood
-//! and Morton-ordered leaves. Curve runs are radius-ordered, so a child's
+//! and the crown's leaves. Curve runs are radius-ordered, so a child's
 //! source run can precede its parent.
 use telperion_core::{
     motion::{hierarchy_from_curve, MotionLimb, MotionRig},
