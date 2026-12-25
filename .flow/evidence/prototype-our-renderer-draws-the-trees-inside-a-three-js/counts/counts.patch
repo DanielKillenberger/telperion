@@ -1,0 +1,657 @@
+diff --git i/crates/telperion-render/examples/grove_counts.rs w/crates/telperion-render/examples/grove_counts.rs
+new file mode 100644
+index 000000000..958f0b3e5
+--- /dev/null
++++ w/crates/telperion-render/examples/grove_counts.rs
+@@ -0,0 +1,329 @@
++//! Scratch: the prototype page's wood, natively, counted part by part.
++use std::sync::{mpsc, Condvar, Mutex};
++use telperion_core::{mesh::{self, GrowthSession}, presets::Preset, Detail, Family};
++use telperion_render::{probe, write_png, Camera, ForestRenderer, Gpu, Session, TierPolicy, TreePlacement, STILL_FORMAT};
++#[path = "forest_flythrough/refiner.rs"]
++mod refiner;
++use refiner::Refiner;
++type V3 = telperion_core::math::Vec3;
++
++const COARSE: Detail = Detail { min_wood_radius: 0.014, foliage_prefix: 0.30 };
++const SETTLE_FRAMES: usize = 40;
++
++fn chance(seed: i32, question: i32) -> f64 {
++    let mut h = (seed ^ 0x9e3779b9u32 as i32).wrapping_mul(0x85ebca6bu32 as i32) ^ (question + 1).wrapping_mul(0xc2b2ae35u32 as i32);
++    let shr = |h: i32, n: u32| ((h as u32) >> n) as i32;
++    h = (h ^ shr(h, 15)).wrapping_mul(0x2c1b3c6d);
++    h = (h ^ shr(h, 12)).wrapping_mul(0x297a2d39);
++    f64::from((h ^ shr(h, 15)) as u32) / 4294967296.0
++}
++
++#[derive(Clone, Copy)]
++struct Seedling { preset: Preset, seed: u32, age: f64, x: f64, z: f64, yaw: f64 }
++
++fn wood(count: usize) -> Vec<Seedling> {
++    let half = ((count as f64).sqrt() / 2.0).ceil() as i32 + 3;
++    let mut places = Vec::new();
++    for i in -half..=half { for k in -half..=half { places.push((f64::from(i) * 7.0, f64::from(k) * 7.0)); } }
++    places.retain(|(x, z)| x.hypot(*z) > 16.0);
++    places.sort_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)));
++    const SPECIES: [Preset; 4] = [Preset::SilverBirch, Preset::EuropeanBeech, Preset::NorwaySpruce, Preset::OregonWhiteOak];
++    places.into_iter().take(count).enumerate().map(|(i, (x, z))| {
++        let (n, s) = (i as i32, i as i32 + 1);
++        Seedling {
++            preset: SPECIES[(chance(s, 3) * 4.0) as usize], seed: s as u32,
++            age: 12.0 + (chance(s, 4) * 44.0).floor(), yaw: chance(s, 5) * std::f64::consts::TAU,
++            x: x + 4.0 * (chance(n, 1) - 0.5), z: z + 4.0 * (chance(n, 2) - 0.5),
++        }
++    }).collect()
++}
++
++type Grown = (Seedling, Family, GrowthSession, mesh::TreeMesh);
++fn grow_one(tree: Seedling) -> Result<Grown, String> {
++    let mut family = tree.preset.parameters();
++    family.skeleton.seed = tree.seed.into();
++    family.age = tree.age;
++    let mut session = GrowthSession::begin(family.clone()).map_err(|e| e.to_string())?;
++    session.grow_to(tree.age).map_err(|e| e.to_string())?;
++    let coarse = session.drawn_with_detail(tree.age, COARSE).map_err(|e| e.to_string())?;
++    Ok((tree, family, session, coarse))
++}
++/// Returns physical core count where detectable (Linux sysfs SMT topology),
++/// falling back to logical parallelism on other platforms. Each growing tree
++/// carries a multi-MB working set, so 1 worker per physical core avoids SMT
++/// L2/L3 cache thrashing (~1.5x faster than 2x SMT oversubscription).
++fn physical_cores() -> usize {
++    let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
++    #[cfg(target_os = "linux")]
++    if let Ok(siblings) =
++        std::fs::read_to_string("/sys/devices/system/cpu/cpu0/topology/thread_siblings_list")
++    {
++        let threads_per_core = siblings
++            .trim()
++            .split(',')
++            .map(|part| match part.split_once('-') {
++                Some((a, b)) => match (a.parse::<usize>(), b.parse::<usize>()) {
++                    (Ok(lo), Ok(hi)) if hi >= lo => hi - lo + 1,
++                    _ => 1,
++                },
++                None => usize::from(!part.is_empty()),
++            })
++            .sum::<usize>()
++            .max(1);
++        if threads_per_core > 1 && logical >= threads_per_core {
++            return (logical / threads_per_core).max(1);
++        }
++    }
++    logical
++}
++
++struct DispatchState {
++    next: usize,
++    committed: usize,
++    failed: bool,
++}
++
++/// Unwind-safe cancellation guard that wakes all condvar waiters on drop.
++struct CancelOnDrop<'a>(&'a (Mutex<DispatchState>, Condvar));
++
++impl Drop for CancelOnDrop<'_> {
++    fn drop(&mut self) {
++        let (lock, cvar) = self.0;
++        lock.lock().unwrap_or_else(|e| e.into_inner()).failed = true;
++        cvar.notify_all();
++    }
++}
++
++/// Runs `produce(idx)` dynamically across `workers` threads while bounding
++/// outstanding work to `window` slots ahead of `committed`, delivering every
++/// result to `commit(idx, item)` on the caller thread in deterministic `0..total`
++/// order so a slow early item cannot cause unbounded in-flight RAM growth.
++fn run_windowed<T, P, C>(
++    total: usize,
++    workers: usize,
++    window: usize,
++    produce: P,
++    mut commit: C,
++) -> Result<(), String>
++where
++    T: Send,
++    P: Fn(usize) -> Result<T, String> + Sync,
++    C: FnMut(usize, T) -> Result<(), String>,
++{
++    if total == 0 {
++        return Ok(());
++    }
++    let workers = workers.min(total).max(1);
++    let window = window.max(workers);
++    let gate = (
++        Mutex::new(DispatchState {
++            next: 0,
++            committed: 0,
++            failed: false,
++        }),
++        Condvar::new(),
++    );
++    let (tx, rx) = mpsc::sync_channel::<Result<(usize, T), String>>(window);
++    let mut pending: Vec<Option<T>> = (0..total).map(|_| None).collect();
++    let mut next_commit = 0usize;
++    let mut first_err: Option<String> = None;
++
++    std::thread::scope(|scope| {
++        let mut handles = Vec::with_capacity(workers);
++        for _ in 0..workers {
++            let tx = tx.clone();
++            let gate = &gate;
++            let produce = &produce;
++            handles.push(scope.spawn(move || loop {
++                let idx = {
++                    let (lock, cvar) = gate;
++                    let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
++                    loop {
++                        if st.failed || st.next >= total {
++                            return;
++                        }
++                        if st.next < st.committed.saturating_add(window) {
++                            let i = st.next;
++                            st.next += 1;
++                            break i;
++                        }
++                        st = cvar.wait(st).unwrap_or_else(|e| e.into_inner());
++                    }
++                };
++                // Cancel waiters if `produce` unwinds so no worker or caller deadlocks.
++                let cancel_on_panic = CancelOnDrop(gate);
++                let msg = produce(idx).map(|item| (idx, item));
++                std::mem::forget(cancel_on_panic);
++                let is_err = msg.is_err();
++                if is_err {
++                    let (lock, cvar) = gate;
++                    lock.lock().unwrap_or_else(|e| e.into_inner()).failed = true;
++                    cvar.notify_all();
++                }
++                if tx.send(msg).is_err() || is_err {
++                    break;
++                }
++            }));
++        }
++        drop(tx);
++
++        // On normal exit, early error, or `commit` panic, drop `rx` (unblocking
++        // `tx.send`) and run `CancelOnDrop` (waking condvar waiters) before join.
++        {
++            let _cancel = CancelOnDrop(&gate);
++            for msg in rx {
++                match msg {
++                    Ok((idx, item)) => {
++                        pending[idx] = Some(item);
++                        let mut advanced = false;
++                        while let Some(ready) = pending.get_mut(next_commit).and_then(Option::take)
++                        {
++                            match commit(next_commit, ready) {
++                                Ok(()) => {
++                                    next_commit += 1;
++                                    advanced = true;
++                                }
++                                Err(e) => {
++                                    first_err = Some(e);
++                                    break;
++                                }
++                            }
++                        }
++                        if first_err.is_some() {
++                            break;
++                        }
++                        if advanced {
++                            let (lock, cvar) = &gate;
++                            lock.lock().unwrap_or_else(|e| e.into_inner()).committed = next_commit;
++                            cvar.notify_all();
++                        }
++                    }
++                    Err(e) => {
++                        first_err = Some(e);
++                        break;
++                    }
++                }
++            }
++        }
++        for handle in handles {
++            if handle.join().is_err() && first_err.is_none() {
++                first_err = Some("a grower panicked".to_string());
++            }
++        }
++    });
++
++    if let Some(err) = first_err {
++        return Err(err);
++    }
++    debug_assert_eq!(next_commit, total);
++    Ok(())
++}
++
++/// Asks for the Hero meshes `camera` wants, waits for them, and draws
++/// `SETTLE_FRAMES` frames so their uploads and glides finish: the frame
++/// after this one opens with its Heroes crisp.
++fn settle(
++    forest: &mut ForestRenderer,
++    refiner: &mut Refiner,
++    cameras: &[Camera],
++    frame: &telperion_render::Frame,
++    size: (u32, u32),
++) -> Result<(), String> {
++    for camera in cameras {
++        refiner.ask(forest.wanted_heroes(camera, size));
++    }
++    refiner.settle(forest)?;
++    for _ in 0..SETTLE_FRAMES {
++        forest.draw(&cameras[0], size, frame.target());
++    }
++    Ok(())
++}
++
++
++fn policy(heroes: usize, mid: f32, far: f32) -> TierPolicy {
++    TierPolicy { max_heroes: heroes, hero_px: 220.0, mid_px: 150.0, mid_prefix: mid, far_prefix: far, horizon_prefix: 0.015,
++        hero_hold: 0.80, mid_hold: 0.85, hero_ramp: 0.25, hero_ramp_rate: 0.06, prewarm: 0.50, ..Default::default() }
++}
++
++fn main() -> Result<(), String> {
++    let samples: u32 = std::env::args().nth(1).and_then(|v| v.parse().ok()).unwrap_or(4);
++    let out = std::env::args().nth(2).unwrap_or_else(|| "/var/tmp/ntt-count-tree/target".into());
++    let gpu = pollster::block_on(Gpu::request(None)).map_err(|e| e.to_string())?;
++    let mut forest = ForestRenderer::with_samples(gpu, STILL_FORMAT, samples);
++    let row = telperion_render::SceneRow { sun_azimuth: 53.13, sun_elevation: 45.0, wind_strength: 0.5, wind_direction: 45.0, wind_gust: 0.35,
++        haze_distance: 0.0, sky_glow: 0.0, ground_variation: 0.0, ..Default::default() };
++    forest.set_scene(row);
++    forest.set_tier_policy(policy(16, 0.3, 0.08));
++    let specs = wood(1000);
++    let workers = 6;
++    let mut sessions = Vec::new();
++    run_windowed(specs.len(), workers, workers * 2, |i| grow_one(specs[i]), |_, (tree, family, session, coarse)| {
++        forest.add_tree_streaming(&coarse, &family, TreePlacement::new(V3::new(tree.x, 0.0, tree.z), tree.yaw)).map_err(|e| e.to_string())?;
++        sessions.push((session, tree.age));
++        Ok(())
++    })?;
++    let mut refiner = Refiner::spawn(sessions, 4);
++    let eye = |p: [f64; 3], t: [f64; 3]| Camera { position: V3::new(p[0], p[1], p[2]), target: V3::new(t[0], t[1], t[2]), field_of_view: 50.0, near: 0.1, far: 2000.0 };
++    let views = [("high", eye([0.0, 95.0, 150.0], [0.0; 3])), ("ground", eye([1.0, 1.7, 13.0], [-4.0, 4.0, -40.0]))];
++    let session = Session::new(forest.gpu())?;
++    probe::start(forest.gpu());
++    type Try = (&'static str, usize, f32, f32, [f32; 2], &'static [&'static str]);
++    let tries: &[Try] = &[
++        ("as is", 16, 0.3, 0.08, [1.0, 1.0], &[]),
++        ("shape x2", 16, 0.3, 0.08, [2.0, 1.0], &[]), ("shape x4", 16, 0.3, 0.08, [4.0, 1.0], &[]),
++        ("groups x2", 16, 0.3, 0.08, [1.0, 2.0], &[]), ("groups x4", 16, 0.3, 0.08, [1.0, 4.0], &[]),
++        ("both x2", 16, 0.3, 0.08, [2.0, 2.0], &[]), ("both x4", 16, 0.3, 0.08, [4.0, 4.0], &[]),
++        ("both x2 no leaf depth", 16, 0.3, 0.08, [2.0, 2.0], &["leaf depth"]),
++        ("both x4 no leaf depth", 16, 0.3, 0.08, [4.0, 4.0], &["leaf depth"]),
++        ("no heroes both x2", 0, 0.3, 0.08, [2.0, 2.0], &[]),
++    ];
++    for (view, camera) in &views {
++        for (sw, sh) in [(2560u32, 1440u32)] {
++            let frame = forest.frame("count", (sw, sh));
++            for (name, heroes, mid, far, coarse, off) in tries {
++                if sw != 2560 && *name != "as is" { continue; }
++                forest.set_tier_policy(policy(*heroes, *mid, *far));
++                probe::set_coarser(*coarse); probe::leave_out(off);
++                let mut aside = *camera; aside.position.x += 1.0; forest.draw_hosted(&aside, (sw, sh)); probe::read(forest.gpu());
++                forest.set_wind_time(3.0);
++                refiner.ask(forest.wanted_heroes(camera, (sw, sh)));
++                refiner.settle(&mut forest)?;
++                for _ in 0..SETTLE_FRAMES { forest.draw_hosted(camera, (sw, sh)); probe::read(forest.gpu()); }
++                let mut parts = Vec::new();
++                let mut rows: Vec<Vec<probe::Row>> = Vec::new();
++                let mut stats = Default::default();
++                for i in 0..30 {
++                    forest.set_wind_time(3.0 + i as f32 / 60.0);
++                    stats = forest.draw_hosted_timed(camera, (sw, sh), session.timed());
++                    session.resolve(forest.gpu());
++                    parts.push(session.read_ms(forest.gpu()).map_err(|e| e.to_string())?);
++                    rows.push(probe::read(forest.gpu()));
++                }
++                if let Some(e) = forest.frame_error() { return Err(e); }
++                let median = |mut v: Vec<f64>| { v.sort_by(f64::total_cmp); v[v.len() / 2] };
++                let p: Vec<f64> = (0..4).map(|k| median(parts.iter().map(|x| x[k]).collect())).collect();
++                println!("\n== {view} {sw}x{sh} x{samples} | {name} | veg {:.2} sel {:.2} shd {:.2} tess {:.2} sum {:.2} | H/M/F/C {}/{}/{}/{} draws {}",
++                    p[0], p[1], p[2], p[3], p.iter().sum::<f64>(), stats.hero_trees, stats.mid_trees, stats.far_trees, stats.culled_trees, stats.draw_calls);
++                let still = forest.render(camera, sw, sh).map_err(|e| e.to_string())?;
++                probe::read(forest.gpu());
++                write_png(std::path::Path::new(&format!("{out}/{view}-{}.png", name.replace([' ', ','], "-"))), &still).map_err(|e| e.to_string())?;
++                let last = rows.last().unwrap();
++                for k in 0..last.len() {
++                    let r = &last[k];
++                    if r.counts[1] == 0 { continue; }
++                    println!("  {:<18} {:>7.2} ms | vertices {:>7.2} M | triangles {:>7.2} M | after clip {:>7.2} M | fragments {:>8.2} M", r.label,
++                        median(rows.iter().filter_map(|v| v.get(k).map(|r| r.ms)).collect()), r.counts[0] as f64 / 1e6, r.counts[1] as f64 / 1e6, r.counts[2] as f64 / 1e6, r.counts[3] as f64 / 1e6);
++                }
++            }
++            if sw == 2560 {
++                forest.set_tier_policy(policy(16, 0.3, 0.08));
++                probe::set_coarser([1.0; 2]);
++                let _ = &frame;
++                let still = forest.render(camera, sw, sh).map_err(|e| e.to_string())?;
++                probe::read(forest.gpu());
++                write_png(std::path::Path::new(&format!("{out}/count-{view}.png")), &still).map_err(|e| e.to_string())?;
++            }
++        }
++    }
++    Ok(())
++}
+diff --git i/crates/telperion-render/src/device.rs w/crates/telperion-render/src/device.rs
+index d3f72b922..edb96ced3 100644
+--- i/crates/telperion-render/src/device.rs
++++ w/crates/telperion-render/src/device.rs
+@@ -246,7 +246,7 @@ impl Gpu {
+         limits: impl FnOnce(&wgpu::Limits) -> wgpu::Limits,
+     ) -> Result<Self> {
+         Self::request_with(compatible_surface, limits, |offered| {
+-            offered & wgpu::Features::TIMESTAMP_QUERY
++            offered & (wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS | wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES | wgpu::Features::PIPELINE_STATISTICS_QUERY)
+         })
+         .await
+     }
+diff --git i/crates/telperion-render/src/forest/foliage_select.rs w/crates/telperion-render/src/forest/foliage_select.rs
+index 73730b9bc..19972bba3 100644
+--- i/crates/telperion-render/src/forest/foliage_select.rs
++++ w/crates/telperion-render/src/forest/foliage_select.rs
+@@ -251,10 +251,10 @@ fn frame_config(
+         counts_a: [0; 4],
+         counts_b: [0, 1, 0, flags],
+         morph_split: [
+-            GEOMORPH_LO_PX,
+-            GEOMORPH_HI_PX,
+-            CLUSTER_SPLIT_LO_PX,
+-            CLUSTER_SPLIT_HI_PX,
++            (GEOMORPH_LO_PX * crate::probe::coarser()[0]),
++            (GEOMORPH_HI_PX * crate::probe::coarser()[0]),
++            (CLUSTER_SPLIT_LO_PX * crate::probe::coarser()[1]),
++            (CLUSTER_SPLIT_HI_PX * crate::probe::coarser()[1]),
+         ],
+         counts_c: [0; 4],
+     }
+@@ -277,7 +277,7 @@ fn max_reachable_level(
+     let mut finest = 0usize;
+     for (l, level) in bucket.levels.iter().enumerate() {
+         finest = l;
+-        if level.deviation * max_scale_px < GEOMORPH_LO_PX {
++        if level.deviation * max_scale_px < (GEOMORPH_LO_PX * crate::probe::coarser()[0]) {
+             break;
+         }
+     }
+diff --git i/crates/telperion-render/src/forest/foliage_select/pass.rs w/crates/telperion-render/src/forest/foliage_select/pass.rs
+index a70e22281..f657aa0aa 100644
+--- i/crates/telperion-render/src/forest/foliage_select/pass.rs
++++ w/crates/telperion-render/src/forest/foliage_select/pass.rs
+@@ -446,7 +446,7 @@ impl FoliagePassState {
+             let has_l2 = cs.l2_count > 0;
+             let has_l3 = cs.l3_count > 0;
+             let base_flags = (prefix_u16 << 16) | (u32::from(has_l1) * JOB_FLAG_HAS_L1);
+-            let band_w = (CLUSTER_SPLIT_HI_PX - CLUSTER_SPLIT_LO_PX).max(1e-4);
++            let band_w = ((CLUSTER_SPLIT_HI_PX * crate::probe::coarser()[1]) - (CLUSTER_SPLIT_LO_PX * crate::probe::coarser()[1])).max(1e-4);
+             let max_err_l3 = if has_l3 {
+                 cs.max_l3_radius * max_pixels * prefix_mod
+             } else {
+@@ -462,9 +462,9 @@ impl FoliagePassState {
+             } else {
+                 max_err_l2
+             };
+-            let l3_can_split = !has_l3 || max_err_l3 > CLUSTER_SPLIT_LO_PX * 0.90;
+-            let l2_can_split = !has_l2 || max_err_l2 > CLUSTER_SPLIT_LO_PX * 0.90;
+-            let l1_can_split = !has_l1 || max_err_l1 > CLUSTER_SPLIT_LO_PX * 0.90;
++            let l3_can_split = !has_l3 || max_err_l3 > (CLUSTER_SPLIT_LO_PX * crate::probe::coarser()[1]) * 0.90;
++            let l2_can_split = !has_l2 || max_err_l2 > (CLUSTER_SPLIT_LO_PX * crate::probe::coarser()[1]) * 0.90;
++            let l1_can_split = !has_l1 || max_err_l1 > (CLUSTER_SPLIT_LO_PX * crate::probe::coarser()[1]) * 0.90;
+ 
+             if has_l3 {
+                 entry.0.push(FoliageSelectJob {
+@@ -537,9 +537,9 @@ impl FoliagePassState {
+             let denom = max_pixels * q_prefix;
+             let (r_cut_0, r_cut_1, r_cut_2) = if denom > 1e-6 {
+                 (
+-                    (CLUSTER_SPLIT_LO_PX * 0.99) / denom,
+-                    ((CLUSTER_SPLIT_LO_PX + band_w) * 0.99) / denom,
+-                    ((CLUSTER_SPLIT_LO_PX + 2.0 * band_w) * 0.99) / denom,
++                    ((CLUSTER_SPLIT_LO_PX * crate::probe::coarser()[1]) * 0.99) / denom,
++                    (((CLUSTER_SPLIT_LO_PX * crate::probe::coarser()[1]) + band_w) * 0.99) / denom,
++                    (((CLUSTER_SPLIT_LO_PX * crate::probe::coarser()[1]) + 2.0 * band_w) * 0.99) / denom,
+                 )
+             } else {
+                 (f32::INFINITY, f32::INFINITY, f32::INFINITY)
+diff --git i/crates/telperion-render/src/forest/hosted.rs w/crates/telperion-render/src/forest/hosted.rs
+index 2ac3bd4da..90439e8bf 100644
+--- i/crates/telperion-render/src/forest/hosted.rs
++++ w/crates/telperion-render/src/forest/hosted.rs
+@@ -21,6 +21,10 @@ impl ForestRenderer {
+         self.draw_core(camera, viewport, None, None).0
+     }
+ 
++    pub fn draw_hosted_timed(&mut self, camera: &Camera, viewport: (u32, u32), timed: crate::Timed<'_>) -> ForestStats {
++        self.draw_core(camera, viewport, None, Some(timed)).0
++    }
++
+     /// The colour (`Rgba16Float`) and depth (`Depth32Float`) of the last
+     /// frame, both at `samples` samples; new textures after a resize.
+     pub fn picture(&self) -> Option<[&wgpu::Texture; 2]> {
+diff --git i/crates/telperion-render/src/forest/passes/record.rs w/crates/telperion-render/src/forest/passes/record.rs
+index b7b6c48a8..52524ba18 100644
+--- i/crates/telperion-render/src/forest/passes/record.rs
++++ w/crates/telperion-render/src/forest/passes/record.rs
+@@ -203,7 +203,9 @@ impl ForestRenderer {
+             }
+             if let Some(table_group) = self.batch_state.table_group() {
+                 let shadow_group = self.csm.group();
++                crate::probe::begin(&mut depth_p, "wood depth");
+                 for crossfade in [false, true] {
++                    if crate::probe::off("wood") { break; }
+                     for (verts, indices, indirect_args, _) in
+                         self.curve_arena.draw_targets(crossfade)
+                     {
+@@ -220,9 +222,10 @@ impl ForestRenderer {
+                         stats.draw_calls += 1;
+                     }
+                 }
++                crate::probe::end(&mut depth_p);
+             }
+         }
+-        self.scene.record_ssao(encoder);
++        if !crate::probe::off("ssao") { self.scene.record_ssao(encoder); }
+ 
+         let timestamps = timestamps.filter(|w| {
+             w.beginning_of_pass_write_index.is_some() || w.end_of_pass_write_index.is_some()
+@@ -290,6 +293,9 @@ impl ForestRenderer {
+                 // placing it, so only the nearest one is shaded.
+                 let mut fallback_tris = 0u32;
+                 for &leaves in draws {
++                    let part = match leaves { Leaves::Depth => "leaf depth", Leaves::Lit => "leaf lit", Leaves::Fading => "leaf fading" };
++                    if crate::probe::off("leaves") || crate::probe::off(part) { continue; }
++                    crate::probe::begin(&mut pass, part);
+                     for (&(bucket_id, _), slot) in &fol_pass.slots {
+                         if !slot.active() {
+                             continue;
+@@ -312,10 +318,13 @@ impl ForestRenderer {
+                             fallback_tris = fallback_tris.saturating_add(drawn.triangles);
+                         }
+                     }
++                    crate::probe::end(&mut pass);
+                 }
++                crate::probe::begin(&mut pass, "wood lit");
+                 for (verts, indices, indirect_args, tris) in
+                     self.curve_arena.draw_targets(crossfade)
+                 {
++                    if crate::probe::off("wood") { continue; }
+                     let drawn = self.batch.draw_wood_indirect(
+                         &mut pass,
+                         scene_group,
+@@ -332,6 +341,7 @@ impl ForestRenderer {
+                     stats.triangles = stats.triangles.saturating_add(drawn.triangles);
+                     curve_tris = curve_tris.saturating_add(drawn.triangles);
+                 }
++                crate::probe::end(&mut pass);
+                 let (emitted_inst, emitted_tris) = fol_pass.reported_counts(fallback_tris);
+                 stats.foliage_instances = stats.foliage_instances.saturating_add(emitted_inst);
+                 stats.triangles = stats.triangles.saturating_add(emitted_tris);
+diff --git i/crates/telperion-render/src/forest/passes/shadow.rs w/crates/telperion-render/src/forest/passes/shadow.rs
+index b6819960c..12888d2e9 100644
+--- i/crates/telperion-render/src/forest/passes/shadow.rs
++++ w/crates/telperion-render/src/forest/passes/shadow.rs
+@@ -97,6 +97,7 @@ impl ForestRenderer {
+         }
+         if let Some(table_group) = self.batch_state.table_group() {
+             pass.set_bind_group(2, &self.atlas.carvings.caster, &[]);
++            crate::probe::begin(pass, if draw_stones { "near shadow wood" } else { "wide shadow wood" });
+             if let Some((_, detail)) = &state.detail_light {
+                 for (verts, indices, args) in self.curve_arena.detail_draw_targets() {
+                     self.batch.draw_shadow_wood_indirect(
+@@ -111,7 +112,7 @@ impl ForestRenderer {
+             }
+             for (p, pack) in state.wood_packs.iter().enumerate() {
+                 let count = pack.index_count();
+-                if count == 0 {
++                if count == 0 || crate::probe::off("shadow wood") {
+                     continue;
+                 }
+                 if let (Some(verts), Some(indices)) = (
+@@ -126,9 +127,11 @@ impl ForestRenderer {
+                         .draw_shadow_wood(pass, light, table_group, verts, indices, pack);
+                 }
+             }
++            crate::probe::end(pass);
++            crate::probe::begin(pass, if draw_stones { "near shadow leaf" } else { "wide shadow leaf" });
+             for (&(bucket_id, page_key), slot) in &state.foliage_packs {
+                 let count = slot.pack.instance_count();
+-                if count == 0 {
++                if count == 0 || crate::probe::off("shadow leaves") {
+                     continue;
+                 }
+                 let lights = if (page_key & DETAIL_PAGE_FLAG) != 0 {
+@@ -152,6 +155,7 @@ impl ForestRenderer {
+                     );
+                 }
+             }
++            crate::probe::end(pass);
+         }
+     }
+ }
+diff --git i/crates/telperion-render/src/lib.rs w/crates/telperion-render/src/lib.rs
+index 3d5af1cec..c49fe1dee 100644
+--- i/crates/telperion-render/src/lib.rs
++++ w/crates/telperion-render/src/lib.rs
+@@ -5,6 +5,7 @@
+ //! room it used to be is one of the four views it offers, kept for judging
+ //! geometry with nothing over it. It knows nothing about which tree it is or
+ //! where the parameters came from.
++pub mod probe;
+ mod buffer;
+ mod camera;
+ mod card;
+diff --git i/crates/telperion-render/src/probe.rs w/crates/telperion-render/src/probe.rs
+new file mode 100644
+index 000000000..644e4fd5c
+--- /dev/null
++++ w/crates/telperion-render/src/probe.rs
+@@ -0,0 +1,109 @@
++//! Scratch: what each part of a frame draws and costs. Never merged.
++use std::collections::BTreeSet;
++use std::sync::Mutex;
++
++use crate::device::Gpu;
++
++const MANY: u32 = 256;
++pub struct Probe {
++    stats: wgpu::QuerySet,
++    times: wgpu::QuerySet,
++    out: wgpu::Buffer,
++    back: wgpu::Buffer,
++    labels: Vec<String>,
++}
++static PROBE: Mutex<Option<Probe>> = Mutex::new(None);
++static OFF: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
++
++static COARSER: Mutex<[f32; 2]> = Mutex::new([1.0; 2]);
++/// How many times the leaf-shape and the leaf-group limits are raised.
++pub fn coarser() -> [f32; 2] { *COARSER.lock().unwrap() }
++pub fn set_coarser(to: [f32; 2]) { *COARSER.lock().unwrap() = to; }
++
++pub fn off(part: &str) -> bool {
++    OFF.lock().unwrap().contains(part)
++}
++pub fn leave_out(parts: &[&'static str]) {
++    *OFF.lock().unwrap() = parts.iter().copied().collect();
++}
++
++pub fn start(gpu: &Gpu) {
++    let device = &gpu.device;
++    let kinds = wgpu::PipelineStatisticsTypes::VERTEX_SHADER_INVOCATIONS
++        | wgpu::PipelineStatisticsTypes::CLIPPER_INVOCATIONS
++        | wgpu::PipelineStatisticsTypes::CLIPPER_PRIMITIVES_OUT
++        | wgpu::PipelineStatisticsTypes::FRAGMENT_SHADER_INVOCATIONS;
++    let make = |usage| {
++        device.create_buffer(&wgpu::BufferDescriptor {
++            label: None,
++            size: 1 << 16,
++            usage,
++            mapped_at_creation: false,
++        })
++    };
++    let set = |ty, count| {
++        device.create_query_set(&wgpu::QuerySetDescriptor { label: None, ty, count })
++    };
++    *PROBE.lock().unwrap() = Some(Probe {
++        stats: set(wgpu::QueryType::PipelineStatistics(kinds), MANY),
++        times: set(wgpu::QueryType::Timestamp, 2 * MANY),
++        out: make(wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC),
++        back: make(wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ),
++        labels: Vec::new(),
++    });
++}
++
++pub fn begin(pass: &mut wgpu::RenderPass<'_>, label: &str) {
++    if let Some(p) = PROBE.lock().unwrap().as_mut() {
++        let i = p.labels.len() as u32;
++        p.labels.push(label.to_string());
++        pass.write_timestamp(&p.times, 2 * i);
++        pass.begin_pipeline_statistics_query(&p.stats, i);
++    }
++}
++
++pub fn end(pass: &mut wgpu::RenderPass<'_>) {
++    if let Some(p) = PROBE.lock().unwrap().as_mut() {
++        pass.end_pipeline_statistics_query();
++        pass.write_timestamp(&p.times, 2 * (p.labels.len() as u32 - 1) + 1);
++    }
++}
++
++pub struct Row {
++    pub label: String,
++    pub ms: f64,
++    /// Vertex runs, triangles in, triangles left after clipping, fragment runs.
++    pub counts: [u64; 4],
++}
++
++/// Reads the frame just submitted and empties the probe for the next one.
++pub fn read(gpu: &Gpu) -> Vec<Row> {
++    let mut held = PROBE.lock().unwrap();
++    let p = held.as_mut().expect("started");
++    let n = p.labels.len() as u32;
++    if n == 0 {
++        return Vec::new();
++    }
++    let mut e = gpu.device.create_command_encoder(&Default::default());
++    e.resolve_query_set(&p.stats, 0..n, &p.out, 0);
++    e.resolve_query_set(&p.times, 0..2 * n, &p.out, 32768);
++    e.copy_buffer_to_buffer(&p.out, 0, &p.back, 0, 1 << 16);
++    gpu.queue.submit([e.finish()]);
++    p.back.slice(..).map_async(wgpu::MapMode::Read, |r| r.unwrap());
++    gpu.device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
++    let words: Vec<u64> = {
++        let view = p.back.slice(..).get_mapped_range().unwrap();
++        view.chunks_exact(8).map(|c| u64::from_le_bytes(c.try_into().unwrap())).collect()
++    };
++    p.back.unmap();
++    let period = f64::from(gpu.queue.get_timestamp_period());
++    p.labels
++        .drain(..)
++        .enumerate()
++        .map(|(i, label)| Row {
++            label,
++            ms: words[4096 + 2 * i + 1].wrapping_sub(words[4096 + 2 * i]) as f64 * period / 1e6,
++            counts: std::array::from_fn(|k| words[4 * i + k]),
++        })
++        .collect()
++}

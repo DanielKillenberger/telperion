@@ -9,6 +9,7 @@ export default async ({ page }) => {
   const before = card(), load = execSync('cut -d" " -f1-3 /proc/loadavg').toString().trim();
   await page.waitForFunction(() => globalThis.nativeState, null, { timeout: 120000 });
   const grown = await page.evaluate(async () => { const p = await nativePage; await p.grown; return p.state.grownMs; });
+  if (process.env.HEROES) await page.evaluate(async n => { const f = (await nativePage).trees.forest; f.setTierPolicy(n, 220, 150, 0.3, 0.08); f.enableSmoothTransitions(); }, Number(process.env.HEROES));
   const grownMB = memory(), rows = [];
   for (const size of (process.env.SIZES ?? '1920x1080,2560x1440').split(',')) {
     const [width, height] = size.split('x').map(Number);

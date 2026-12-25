@@ -1,0 +1,108 @@
+--- crates/telperion-render/src/shaders/forest_foliage.wgsl	2026-12-25 03:52:56.365287568 +0100
++++ /tmp/thin.wgsl	2026-12-25 03:52:56.353287366 +0100
+@@ -105,25 +105,43 @@
+ override single_sample: bool = false;
+ 
+ struct Varying {
+-    // INSPECT @location(11) inspection: vec3f,
+-    @builtin(position) @invariant clip: vec4<f32>,
++    // INSPECT inspection: vec3f,
++    clip: vec4<f32>,
+     // Only dormant materials retain the historical planar caster.
+-    @location(9) caster: vec3f,
+-    @location(10) @interpolate(flat) flush_seed: vec4f,
++    caster: vec3f,
++    flush_seed: vec4f,
++    normal: vec3<f32>,
++    world: vec3<f32>,
++    leaf: vec4<f32>,
++    coord: vec2<f32>,
++    outward_withered: vec4<f32>,
++    mat_id: u32,
++    fade_warmth: vec2<f32>,
++    color_meta: vec4<f32>,
++    // Undisplaced unscaled element-mesh position (metres) + curl LOD weight (`1 - lod_morph`).
++    mesh_pos: vec4<f32>,
++    /// Offset from the midrib, `leaf_lateral`.
++    lateral: f32,
++    edge_meta: vec4<f32>,
++};
++struct Thin {
++    @builtin(position) @invariant clip: vec4<f32>,
+     @location(0) normal: vec3<f32>,
+     @location(1) world: vec3<f32>,
+-    @location(2) @interpolate(flat) leaf: vec4<f32>,
+-    @location(3) coord: vec2<f32>,
+-    @location(4) @interpolate(flat) outward_withered: vec4<f32>,
++    @location(2) coord: vec2<f32>,
++    @location(3) mesh_pos: vec4<f32>,
++    @location(4) lateral: f32,
+     @location(5) @interpolate(flat) mat_id: u32,
+-    @location(6) @interpolate(flat) fade_warmth: vec2<f32>,
+-    @location(7) @interpolate(flat) color_meta: vec4<f32>,
+-    // Undisplaced unscaled element-mesh position (metres) + curl LOD weight (`1 - lod_morph`).
+-    @location(8) mesh_pos: vec4<f32>,
+-    /// Offset from the midrib, `leaf_lateral`.
+-    @location(13) lateral: f32,
+-    @location(12) @interpolate(flat) edge_meta: vec4<f32>,
+ };
++fn widen(t: Thin) -> Varying {
++    var v: Varying;
++    v.clip = t.clip; v.normal = t.normal; v.world = t.world; v.coord = t.coord; v.mesh_pos = t.mesh_pos; v.lateral = t.lateral;
++    v.mat_id = t.mat_id; v.caster = t.world; v.flush_seed = vec4f(0.4, 0.6, 0.06, 0.1); v.leaf = vec4f(0.4, 0.6, 0.4, 0.7);
++    v.outward_withered = vec4f(0.0, 1.0, 0.0, 0.0); v.fade_warmth = vec2f(1.0, 0.0); v.color_meta = vec4f(0.1, 0.1, 0.0, 1.0);
++    v.edge_meta = vec4f(0.3, 0.7, 0.0, 0.0);
++    return v;
++}
++
+ 
+ fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
+     return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+@@ -143,6 +161,20 @@
+     @location(3) sheet: vec4f,
+     @location(4) pivot: vec4f,
+     @location(5) face: vec3f,
++) -> Thin {
++    let v = vertex_whole(instance, vertex_idx, position, normal, template_uv, sheet, pivot, face);
++    return Thin(v.clip, v.normal, v.world, v.coord, v.mesh_pos, v.lateral, v.mat_id);
++}
++
++fn vertex_whole(
++    instance: u32,
++    vertex_idx: u32,
++    position: vec3<f32>,
++    normal: vec3<f32>,
++    template_uv: vec2<f32>,
++    sheet: vec4f,
++    pivot: vec4f,
++    face: vec3f,
+ ) -> Varying {
+     let item = packed[draw_slot.x + instance];
+     let detail = (item.tree_id & 0x80000000u) != 0u;
+@@ -419,7 +451,8 @@
+ 
+ /// The same coverage as the lit stage, and no colour.
+ @fragment
+-fn depth_only(in: Varying) -> LeafPixel {
++fn depth_only(thin: Thin) -> LeafPixel {
++    let in = widen(thin);
+     let alpha = leaf_cut(in, leaf_material(in)).alpha;
+     if (single_sample && !leaf_takes(alpha, leaf_of(in))) { discard; }
+     return leaf_pixel(in, vec4f(0.0, 0.0, 0.0, alpha));
+@@ -590,12 +623,14 @@
+ }
+ 
+ @fragment
+-fn fragment(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
++fn fragment(thin: Thin, @builtin(front_facing) front: bool) -> LeafPixel {
++    let in = widen(thin);
+     return leaf_pixel(in, shade_forest_foliage(in, front));
+ }
+ 
+ @fragment
+-fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
++fn fragment_fade(thin: Thin, @builtin(front_facing) front: bool) -> LeafPixel {
++    let in = widen(thin);
+     let out = leaf_pixel(in, shade_forest_foliage(in, front));
+     if (mid_fade_discard(in.clip, in.fade_warmth.x)) {
+         discard;
