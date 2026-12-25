@@ -31,6 +31,8 @@ use super::{canvas_format, canvas_view, compile_programs, frame_of, growing::par
 mod carving;
 /// Picking, cutting and felling trees.
 mod felling;
+/// The trees drawn for the page's own renderer, on one device with it.
+mod hosted;
 /// Streamed trees and their Hero meshes (R3, R5).
 mod streaming;
 /// The Web Worker side: sessions, simulation steps and display packs.
@@ -42,13 +44,33 @@ mod worker;
 /// preventing unbounded GPU queue backlog.
 const MAX_IN_FLIGHT_FRAMES: u32 = 2;
 
+/// Where the frames go.
+enum Output {
+    /// The page's canvas, and the attachments its frames resolve out of.
+    Canvas {
+        surface: wgpu::Surface<'static>,
+        config: Box<wgpu::SurfaceConfiguration>,
+        colour: Option<wgpu::TextureView>,
+        depth: wgpu::TextureView,
+    },
+    /// The page's own renderer, which takes the trees' colour and depth at
+    /// this size (`hosted.rs`).
+    Host { size: (u32, u32) },
+}
+
+impl Output {
+    fn size(&self) -> (u32, u32) {
+        match self {
+            Self::Canvas { config, .. } => (config.width, config.height),
+            Self::Host { size } => *size,
+        }
+    }
+}
+
 /// Everything one forest canvas owns. Held behind a cell so disposal drops the
 /// device and surface cleanly with the page lifecycle.
 struct LiveForest {
-    surface: wgpu::Surface<'static>,
-    config: wgpu::SurfaceConfiguration,
-    colour: Option<wgpu::TextureView>,
-    depth: wgpu::TextureView,
+    output: Output,
     forest: ForestRenderer,
     camera: Camera,
     stats: crate::ForestStats,
@@ -65,68 +87,97 @@ impl LiveForest {
         surface.configure(&gpu.device, &config);
         let forest = ForestRenderer::new(gpu, canvas_format(&config));
         let (colour, depth) = forest_attachments(&forest, width, height);
-        let camera = Camera {
-            position: Vec3::new(3.0, 5.5, 42.0),
-            target: Vec3::new(-2.0, 9.0, -35.0),
-            field_of_view: FIELD_OF_VIEW,
-            near: 0.5,
-            far: 2500.0,
-        };
-        Ok(Self {
+        let output = Output::Canvas {
             surface,
-            config,
+            config: Box::new(config),
             colour,
             depth,
+        };
+        Ok(Self::with_output(forest, output))
+    }
+
+    fn with_output(forest: ForestRenderer, output: Output) -> Self {
+        Self {
+            output,
             forest,
-            camera,
+            camera: Camera {
+                position: Vec3::new(3.0, 5.5, 42.0),
+                target: Vec3::new(-2.0, 9.0, -35.0),
+                field_of_view: FIELD_OF_VIEW,
+                near: 0.5,
+                far: 2500.0,
+            },
             stats: crate::ForestStats::default(),
             in_flight: Arc::new(AtomicU32::new(0)),
-        })
+        }
     }
 
     fn resize(&mut self, width: u32, height: u32) {
         let limit = self.forest.gpu().device.limits().max_texture_dimension_2d;
         let (width, height) = (width.clamp(1, limit), height.clamp(1, limit));
-        if (width, height) == (self.config.width, self.config.height) {
+        if (width, height) == self.output.size() {
             return;
         }
-        (self.config.width, self.config.height) = (width, height);
-        self.surface
-            .configure(&self.forest.gpu().device, &self.config);
-        (self.colour, self.depth) = forest_attachments(&self.forest, width, height);
-    }
-
-    fn texture(&mut self) -> Result<wgpu::SurfaceTexture> {
-        use wgpu::CurrentSurfaceTexture as Acquired;
-        match self.surface.get_current_texture() {
-            Acquired::Outdated | Acquired::Lost => {
-                self.surface
-                    .configure(&self.forest.gpu().device, &self.config);
-                frame_of(self.surface.get_current_texture())
+        match &mut self.output {
+            Output::Canvas {
+                surface,
+                config,
+                colour,
+                depth,
+            } => {
+                (config.width, config.height) = (width, height);
+                surface.configure(&self.forest.gpu().device, config);
+                (*colour, *depth) = forest_attachments(&self.forest, width, height);
             }
-            acquired => frame_of(acquired),
+            Output::Host { size } => *size = (width, height),
         }
     }
 
     fn draw(&mut self) -> Result<crate::ForestStats> {
-        let frame = self.texture()?;
+        let size = self.output.size();
+        let Output::Canvas {
+            surface,
+            config,
+            colour,
+            depth,
+        } = &self.output
+        else {
+            return Ok(self.forest.draw_hosted(&self.camera, size));
+        };
+        let frame = acquire(surface, &self.forest.gpu().device, config)?;
         let canvas = canvas_view(&frame, self.forest.surface().format);
-        let target = match &self.colour {
+        let target = match colour {
             Some(colour) => Target {
                 colour,
-                depth: &self.depth,
+                depth,
                 resolve: Some(&canvas),
             },
             None => Target {
                 colour: &canvas,
-                depth: &self.depth,
+                depth,
                 resolve: None,
             },
         };
-        let size = (self.config.width, self.config.height);
         let stats = self.forest.draw(&self.camera, size, target);
         self.forest.gpu().queue.present(frame);
         Ok(stats)
+    }
+}
+
+/// The canvas's next texture; a surface the page has outgrown is configured
+/// once more and asked again.
+fn acquire(
+    surface: &wgpu::Surface<'_>,
+    device: &wgpu::Device,
+    config: &wgpu::SurfaceConfiguration,
+) -> Result<wgpu::SurfaceTexture> {
+    use wgpu::CurrentSurfaceTexture as Acquired;
+    match surface.get_current_texture() {
+        Acquired::Outdated | Acquired::Lost => {
+            surface.configure(device, config);
+            frame_of(surface.get_current_texture())
+        }
+        acquired => frame_of(acquired),
     }
 }
 

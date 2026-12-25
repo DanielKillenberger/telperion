@@ -311,6 +311,13 @@ impl Hdr {
         (&targets.depth, self.depth_generation)
     }
 
+    /// The colour and depth `scene` draws into, for a host to read.
+    pub(crate) fn picture(&self) -> Option<[&wgpu::Texture; 2]> {
+        let targets = self.targets.as_ref()?;
+        let colour = targets.samples.as_ref().unwrap_or(&targets.picture);
+        Some([colour.texture(), targets.depth.texture()])
+    }
+
     /// Where the scene's passes draw, over the HDR pipeline's own sampleable
     /// depth: the float picture, or its samples where the frame has several.
     /// No pass resolves them; `present` reads them as they are.

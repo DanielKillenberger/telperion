@@ -9,6 +9,7 @@ mod felling;
 mod foliage_select;
 mod gpu_table;
 mod hero_pool;
+mod hosted;
 pub mod landscape;
 mod near_pack;
 mod pack_cache;

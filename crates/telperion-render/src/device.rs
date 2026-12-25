@@ -229,18 +229,32 @@ impl Gpu {
         // and its storage binding size with it: the crown's placements are
         // read by the selection pass and the vertex shader out of one storage
         // buffer, and a spruce's needles are half a gigabyte of them.
-        Self::request_within(compatible_surface, |available| wgpu::Limits {
-            max_buffer_size: available.max_buffer_size,
-            max_storage_buffer_binding_size: available.max_storage_buffer_binding_size,
-            ..wgpu::Limits::default()
-        })
-        .await
+        Self::request_within(compatible_surface, whole_trees).await
+    }
+
+    /// A device another renderer on the page draws with too: what `request`
+    /// asks for, and every feature the adapter offers, because the other one
+    /// can only use what the device was made with.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) async fn request_shared() -> Result<Self> {
+        Self::request_with(None, whole_trees, |offered| offered).await
     }
 
     /// A device held to `limits`, given what the adapter offers.
     pub(crate) async fn request_within(
         compatible_surface: Option<&wgpu::Surface<'_>>,
         limits: impl FnOnce(&wgpu::Limits) -> wgpu::Limits,
+    ) -> Result<Self> {
+        Self::request_with(compatible_surface, limits, |offered| {
+            offered & wgpu::Features::TIMESTAMP_QUERY
+        })
+        .await
+    }
+
+    async fn request_with(
+        compatible_surface: Option<&wgpu::Surface<'_>>,
+        limits: impl FnOnce(&wgpu::Limits) -> wgpu::Limits,
+        features: impl FnOnce(wgpu::Features) -> wgpu::Features,
     ) -> Result<Self> {
         let instance = instance();
         let adapter = instance
@@ -273,15 +287,12 @@ impl Gpu {
             });
         }
 
-        let timestamps = adapter.features().contains(wgpu::Features::TIMESTAMP_QUERY);
+        let required_features = features(adapter.features());
+        let timestamps = required_features.contains(wgpu::Features::TIMESTAMP_QUERY);
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("telperion"),
-                required_features: if timestamps {
-                    wgpu::Features::TIMESTAMP_QUERY
-                } else {
-                    wgpu::Features::empty()
-                },
+                required_features,
                 required_limits: limits,
                 ..Default::default()
             })
@@ -450,6 +461,16 @@ mod tests {
         let error = RenderError::from(telperion_core::Error::InvalidInput("surface parameters"));
         assert!(error.to_string().contains("surface parameters"));
         assert!(std::error::Error::source(&error).is_some());
+    }
+}
+
+/// The adapter's own maximum buffer and storage binding, so a full-detail tree
+/// fits; WebGPU's defaults for the rest.
+fn whole_trees(available: &wgpu::Limits) -> wgpu::Limits {
+    wgpu::Limits {
+        max_buffer_size: available.max_buffer_size,
+        max_storage_buffer_binding_size: available.max_storage_buffer_binding_size,
+        ..wgpu::Limits::default()
     }
 }
 

@@ -197,7 +197,7 @@ impl ForestRenderer {
                 depth_p.set_bind_group(3, mirror.group(), &[]);
                 terrain.draw_depth(pipelines, &mut depth_p);
                 stats.draw_calls += 1;
-            } else {
+            } else if !ctx.hosted {
                 let pre_floor = self.scene.draw_depth_only(&mut depth_p, false);
                 stats.draw_calls += pre_floor.draw_calls;
             }
@@ -231,7 +231,11 @@ impl ForestRenderer {
             encoder,
             "forest vegetation",
             target,
-            Some(self.scene.background(View::Whole)),
+            Some(if ctx.hosted {
+                wgpu::Color::TRANSPARENT
+            } else {
+                self.scene.background(View::Whole)
+            }),
             timestamps,
         );
         self.scene.bind(&mut pass);
@@ -239,12 +243,14 @@ impl ForestRenderer {
         // Sculpted ground replaces the flat disc under the valley's clouded
         // sky; it is drawn after the trees so the depth they wrote keeps it
         // from shading what they cover.
-        let room = match valley {
-            Some((_, _, mirror)) => mirror.sky().draw(&mut pass, false),
-            None => self.scene.draw(&mut pass, View::Whole, false),
-        };
-        stats.draw_calls += room.draw_calls;
-        stats.triangles = stats.triangles.saturating_add(room.triangles);
+        if !ctx.hosted {
+            let room = match valley {
+                Some((_, _, mirror)) => mirror.sky().draw(&mut pass, false),
+                None => self.scene.draw(&mut pass, View::Whole, false),
+            };
+            stats.draw_calls += room.draw_calls;
+            stats.triangles = stats.triangles.saturating_add(room.triangles);
+        }
 
         // Optional flowering organs on promoted detail trees (wood and leaves
         // draw through the unified ForestCurveArena + ForestFoliageSelector passes).

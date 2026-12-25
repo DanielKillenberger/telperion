@@ -164,7 +164,7 @@ impl WebForestRenderer {
     #[wasm_bindgen(js_name = viewScales)]
     pub fn view_scales(&self) -> std::result::Result<Box<[f32]>, JsValue> {
         let live = self.borrow()?;
-        let size = (live.config.width, live.config.height);
+        let size = live.output.size();
         Ok(live.forest.view_scales(&live.camera, size).into())
     }
 
@@ -197,7 +197,7 @@ impl WebForestRenderer {
     #[wasm_bindgen(js_name = wantedHeroes)]
     pub fn wanted_heroes(&self) -> std::result::Result<Box<[u32]>, JsValue> {
         let live = self.borrow()?;
-        let size = (live.config.width, live.config.height);
+        let size = live.output.size();
         let wanted = live.forest.wanted_heroes(&live.camera, size);
         Ok(wanted.into_iter().map(|id| id as u32).collect())
     }
@@ -215,7 +215,7 @@ impl WebForestRenderer {
         tz: f64,
     ) -> std::result::Result<Box<[u32]>, JsValue> {
         let live = self.borrow()?;
-        let size = (live.config.width, live.config.height);
+        let size = live.output.size();
         let cam = crate::Camera {
             position: Vec3::new(px, py, pz),
             target: Vec3::new(tx, ty, tz),

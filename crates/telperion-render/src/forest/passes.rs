@@ -28,10 +28,13 @@ pub(super) struct FrameContext<'a> {
     pub(super) near_light: Option<Light>,
     pub(super) wide_shadow: bool,
     pub(super) heroes: &'a [usize],
+    /// The picture is a host's (`hosted.rs`): the trees alone are drawn, and
+    /// the room and the ground around them are the host's own.
+    pub(super) hosted: bool,
 }
 
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-struct RetrySnapshot {
+pub(super) struct RetrySnapshot {
     tiers: Vec<ForestTier>,
     fading: Vec<usize>,
     row: SceneRow,
@@ -50,7 +53,7 @@ impl ForestRenderer {
         target: Target<'_>,
         timed: Option<Timed<'_>>,
     ) -> ForestStats {
-        self.draw_core(camera, viewport, target, timed).0
+        self.draw_core(camera, viewport, Some(target), timed).0
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -60,7 +63,7 @@ impl ForestRenderer {
         viewport: (u32, u32),
         target: Target<'_>,
     ) -> Result<(ForestStats, u32)> {
-        let (mut stats, snap) = self.draw_core(camera, viewport, target, None);
+        let (mut stats, snap) = self.draw_core(camera, viewport, Some(target), None);
         self.check_draw_errors()?;
         let (curve_tris, curve_redraw) =
             self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
@@ -225,6 +228,7 @@ impl ForestRenderer {
             near_light: snap.near_light,
             wide_shadow: snap.wide_shadow,
             heroes: &snap.heroes,
+            hosted: false,
         };
         self.record_shadow(
             &mut encoder,
@@ -234,7 +238,7 @@ impl ForestRenderer {
             None,
         );
         let (curve_drawn, fol_est_inst, fol_est_tris, mirror_est_tris) =
-            self.record_present(&mut encoder, &ctx, target, None, stats);
+            self.record_present(&mut encoder, &ctx, Some(target), None, stats);
         self.last_drawn_curve_tris = curve_drawn;
         self.last_drawn_foliage = (fol_est_inst, fol_est_tris);
         self.last_drawn_mirror_tris = mirror_est_tris;
@@ -282,15 +286,19 @@ impl ForestRenderer {
 
     /// The vegetation into the float picture, then the picture out through
     /// the post pass into `target`; a timed frame's vegetation pair opens
-    /// on the first pass and closes on the composite.
+    /// on the first pass and closes on the composite. A hosted frame has no
+    /// target: its trees stay in the float picture for the host to take.
     fn record_present(
         &self,
         encoder: &mut wgpu::CommandEncoder,
         ctx: &FrameContext<'_>,
-        target: Target<'_>,
+        target: Option<Target<'_>>,
         mut veg_w: Option<wgpu::RenderPassTimestampWrites<'_>>,
         stats: &mut ForestStats,
     ) -> (u32, u32, u32, u32) {
+        let Some(target) = target else {
+            return self.record_vegetation(encoder, ctx, self.hdr.scene(), veg_w, stats);
+        };
         let veg_start = veg_w.as_mut().map(|w| wgpu::RenderPassTimestampWrites {
             query_set: w.query_set,
             beginning_of_pass_write_index: w.beginning_of_pass_write_index.take(),
@@ -309,11 +317,11 @@ impl ForestRenderer {
         drawn
     }
 
-    fn draw_core(
+    pub(super) fn draw_core(
         &mut self,
         camera: &Camera,
         viewport: (u32, u32),
-        target: Target<'_>,
+        target: Option<Target<'_>>,
         timed: Option<Timed<'_>>,
     ) -> (ForestStats, RetrySnapshot) {
         self.recover_from_error();
@@ -516,6 +524,7 @@ impl ForestRenderer {
             near_light,
             wide_shadow,
             heroes: &heroes,
+            hosted: target.is_none(),
         };
 
         let mut encoder = self.gpu.encoder(&wgpu::CommandEncoderDescriptor {
