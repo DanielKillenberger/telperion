@@ -67,6 +67,8 @@ interface BenchFrameSample {
   readonly presentedDtMs: number;
   readonly jsTotalMs: number;
   readonly windMs: number;
+  /** Of it, the near trees' sway: asking for poses and taking them. */
+  readonly nearWindMs: number;
   readonly decodeMs: number;
   readonly wantedMs: number;
   readonly drawCpuMs: number;
@@ -405,9 +407,11 @@ function LandscapeViewer() {
               windTimeRef.current += dtSec;
               active.setWindTime(windTimeRef.current);
             }
+            const tAsk0 = performance.now();
             if (!askedWind) askedWind = nearWind.ask();
-            const answersMs = nearWind.takeMs();
-            const windMs = performance.now() - tWind0 + answersMs;
+            const askedAt = performance.now(), answersMs = nearWind.takeMs();
+            const nearWindMs = askedAt - tAsk0 + answersMs;
+            const windMs = askedAt - tWind0 + answersMs;
 
             // Only the head of a refined mesh is read here; the renderer
             // hands the rest to the card within its frame budget.
@@ -563,6 +567,7 @@ function LandscapeViewer() {
                 presentedDtMs,
                 jsTotalMs,
                 windMs,
+                nearWindMs,
                 decodeMs,
                 wantedMs,
                 drawCpuMs,

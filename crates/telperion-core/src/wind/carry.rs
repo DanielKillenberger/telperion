@@ -275,6 +275,43 @@ mod tests {
     }
 
     #[test]
+    fn a_step_leaves_a_limbs_own_measures_as_they_rest() {
+        let mut family = Preset::OregonWhiteOak.parameters();
+        family.age = 28.0;
+        family.traits.roots.adventitious_rooting = 1.0;
+        family.traits.roots.aerial_persistence = 1.0;
+        let mesh::TreeMesh {
+            mut curve,
+            motion,
+            bounds,
+            ..
+        } = mesh::drawn(&family).unwrap();
+        // Roots rank by width: a prop on the trunk comes before thinner ones
+        // of the trunk's own.
+        let first = |aerial| (curve.runs.iter()).position(|r| r.root && r.aerial == aerial);
+        let (own, prop) = (first(false).unwrap(), first(true).unwrap());
+        curve.runs[prop].parent = 0;
+        curve.runs.swap(own, prop);
+        let mut solver = WindSolver::default();
+        solver.set_tree(&curve, motion, bounds, None, None);
+        let measures = |solver: &WindSolver| -> Vec<_> {
+            let limbs = solver.poses().iter().zip(solver.twigs());
+            limbs
+                .map(|(p, t)| (p.base_rest, p.dir, p.bend[3], [t.core, t.reach, t.root]))
+                .collect()
+        };
+        let rest = measures(&solver);
+        let passive =
+            |&&(_, _, anchor, twig): &&(_, _, f32, [f32; 3])| anchor > 0.0 && twig[2] > 0.0;
+        assert!(
+            rest.iter().filter(passive).count() > 0,
+            "a prop on a rooted limb"
+        );
+        solver.drive(drive(5.0, &[]));
+        assert!(rest == measures(&solver));
+    }
+
+    #[test]
     fn a_contact_goes_across_whole() {
         let push = Contact::new([0.1, 2.0, -0.3], 0.7, [3.0, 0.0, 1.0]).unwrap();
         assert_eq!(Contact::from_parts(push.parts()).unwrap(), push);
