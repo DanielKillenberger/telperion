@@ -32,3 +32,4 @@ The desk's queue (`scripts/telperion_heavy.py`, `docs/heavy-queue.md`) starts th
 - The 10 minutes of R5 count from when the first job was queued, as for the oldest job today. Until then a job that fits may pass it, as today.
 - The rank file lies beside the ticket folder and not in it, because the script installed before this one reads every `.json` in that folder as a job.
 - The worktrees a part of a path can fit are those `git worktree list` gives where the command is called, those with a job in the queue and those with a rank. A part that a fresh scratch folder alone would fit is refused; its path works.
+- A ticket says whether its script knows ranks. A job on the older script gives way to every older job, so the new script places it behind all of them. Otherwise a younger old-script job in a `first` worktree and an older new-script job would each wait for the other until the rank ended (review, round 1).

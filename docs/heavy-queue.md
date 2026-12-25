@@ -50,12 +50,12 @@ telperion-heavy normal <worktree>             # takes either back
 telperion-heavy first <number>                # the same three for one waiting job, by its number in `status`
 ```
 
-- **Names.** A worktree is named by its path, by a folder inside it, or by any part of its path that fits one worktree only. The worktrees known by a part are those of the repository you call from, those with a job in the queue and those with a rank; any other is named by its path. A scratch folder outside a checkout works the same way. When none or several fit, nothing is set and the ones that fit are listed. A name of digits only is a job's number.
+- **Names.** A worktree is named by its path, by a folder inside it, or by any part of its path that fits one worktree only. The worktrees known by a part are those of the repository you call from, those with a job in the queue and those with a rank; any other is named by its path. An existing folder's path means that folder, or the checkout it is in, never a job's folder below it. A scratch folder outside a checkout works the same way. When none or several fit, nothing is set and the ones that fit are listed. A name of digits only is a job's number.
 - **Order.** `first`, then the rest, then `last`; the oldest goes first within each. A job's own rank goes before its worktree's, and `normal <number>` takes back only the job's own.
 - **End.** A rank ends after 4 hours, or `--hours N`, at most 24. Setting it again starts the time anew. `status` lists the ranks in force and the time each has left.
 - **What it leaves alone.** No running job is stopped. A `first` job that has waited under 10 minutes can still be passed by a job that fits while it does not.
 
-Waiting jobs read a changed rank within about 2 seconds. A job that waits on the script from before ranks keeps to the order by age until it has run, also when `status` shows it with a rank.
+Waiting jobs read a changed rank within about 2 seconds. A job that waits on the script from before ranks takes none: it goes after every older job, whatever their ranks, and `status` shows it there.
 
 A command whose last five runs used under half of the memory or video memory it asks for is told so in one line, with the figure to ask for.
 

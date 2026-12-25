@@ -210,7 +210,7 @@ class Ranks(OwnState):
         self.children.append(subprocess.Popen(["sleep", "60"]))
         pid = self.children[-1].pid
         heavy.save(self.files, {**job(pid, self.desk.clock + since, 8), "born": heavy.born(pid), "state": state,
-                                "worktree": place, "command": "x", "minutes": None, **more})
+                                "worktree": place, "command": "x", "minutes": None, "ranked": True, **more})
         return pid
 
     def call(self, *argv):
@@ -260,7 +260,9 @@ class Ranks(OwnState):
     def test_a_missing_or_damaged_file_holds_no_ranks(self):
         a, b = self.ticket("/w/aa", 0), self.ticket("/w/bb", 1)
         for text in (None, "", "{", "[1]", "3", '{"/w/bb": 1}', '{"/w/bb": ["first"]}',
-                     '{"/w/bb": ["first", "x"]}', '{"/w/bb": [[], 9e9]}', "\0\0"):
+                     '{"/w/bb": ["first", "x"]}', '{"/w/bb": ["first", 1e999]}',
+                     f'{{"/w/bb": ["first", {self.desk.clock + 60}], "/w/aa": ["2nd", 1]}}',
+                     '{"/w/bb": [[], 9e9]}', "\0\0"):
             with self.subTest(text):
                 if text is not None:
                     self.files.ranks.write_text(text)
@@ -289,15 +291,34 @@ class Ranks(OwnState):
         for folder in (tree / ".git", tree / "src", scratch):
             folder.mkdir(parents=True)
         self.ticket(f"{scratch}-two", 0)
-        self.ticket(f"/var{scratch}/one", 0)
+        self.ticket(f"{scratch}/child", 0)
         self.assertIn(f"{tree}\n", self.call("first", tree / "src")[1])
-        self.assertIn(f"{scratch}\n", self.call("first", f"{scratch}/")[1])
+        with mock.patch.dict(os.environ, {"PATH": ""}):  # git is asked only where there is one
+            self.assertIn(f"{scratch}\n", self.call("first", f"{scratch}/")[1])
         late = self.ticket(str(scratch), 5)
         self.assertEqual(self.order()[0], late)
 
     def test_a_worktree_of_this_checkout_is_known_before_its_first_job(self):
         self.git = "worktree /w/new-one\nHEAD 1\n\nworktree /w/other\n"
         self.assertIn("/w/new-one\n", self.call("first", "new-")[1])
+
+    def test_jobs_of_the_script_before_ranks_keep_their_order(self):
+        a, b = (self.ticket(f"/w/{name}", since, ranked=None) for since, name in enumerate(("aa", "bb")))
+        self.call("first", "bb")
+        self.assertEqual(self.order(), [a, b], "the younger one will not go first")
+        self.assertIn("keeps its turn", self.call("first", b)[1])
+
+    def test_a_job_never_waits_for_a_younger_one_that_knows_no_ranks(self):
+        """That one waits for every older job, so each would wait for the other."""
+        new, old = self.ticket("/w/aa", 0, card=True), self.ticket("/w/bb", 1, card=True, ranked=None)
+        for call in (("first", "bb"), ("last", "aa")):
+            self.call(*call)
+            self.assertEqual(self.order(), [new, old], call)
+            jobs = heavy.in_order(heavy.tickets(self.files, {}), heavy.ranks_in_force(self.files, self.desk.clock))
+            self.assertIsNone(heavy.refusal(jobs, new, 20, QUIET, None, self.desk.clock))
+        ranked = self.ticket("/w/cc", 2)
+        self.call("first", ranked)
+        self.assertEqual(self.order(), [ranked, new, old])
 
     def test_a_first_job_that_arrives_late_gets_the_kept_room(self):
         """5 GB free: neither 8 GB job fits, and a 4 GB one does."""

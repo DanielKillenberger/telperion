@@ -11,11 +11,12 @@
   telperion-heavy normal <worktree or number>
 
 A job starts when its memory and, with --card, the graphics card are free at
-the same moment; while it waits it holds neither. The oldest job goes first: a
-younger one may pass only until the oldest has waited 10 minutes. The job runs
-in a systemd scope capped at <GB> without swap, at low CPU and disk weight. A
-card job ends after 10 minutes, or --minutes N (at most 30), with every helper
-it started. --gpu GB asks for the card with that much video memory free.
+the same moment; while it waits it holds neither. The oldest job goes first
+within its rank (`first`, below): a later one may pass only until the first in
+line has waited 10 minutes. The job runs in a systemd scope capped at <GB>
+without swap, at low CPU and disk weight. A card job ends after 10
+minutes, or --minutes N (at most 30), with every helper it started. --gpu
+GB asks for the card with that much video memory free.
 --card alone has the card to itself, as a job that measures time must. With
 --share, jobs that only draw or test hold it together while their video memory
 fits: each asks for --gpu GB, or gets {SHARED_GPU}.
@@ -214,11 +215,13 @@ def tickets(files, scopes):
 
 def ranks_in_force(files, now):
     """{worktree or job_key: (rank, when it ends)}; a missing or damaged file holds none."""
+    latest = now + MOST_HOURS * 60 * MINUTE
     try:
-        found = json.loads(files.ranks.read_text())
-        return {name: (rank, end) for name, (rank, end) in found.items() if rank in RANKS and end > now}
+        found = {name: (rank, end) for name, (rank, end) in json.loads(files.ranks.read_text()).items()}
+        whole = all(rank in RANKS and end <= latest for rank, end in found.values())
     except (OSError, ValueError, TypeError, AttributeError):
         return {}
+    return {name: (rank, end) for name, (rank, end) in found.items() if end > now} if whole else {}
 
 
 def job_key(job):
@@ -226,15 +229,23 @@ def job_key(job):
 
 
 def rank_of(job, ranks):
-    """A job's own rank, else its worktree's. One without a ticket does not queue here."""
-    if "pid" not in job:
+    """A job's own rank, else its worktree's; none for a job whose script knows no ranks."""
+    if not job.get("ranked"):
         return "normal"
     return (ranks.get(job_key(job)) or ranks.get(job["worktree"]) or ("normal",))[0]
 
 
 def in_order(jobs, ranks):
-    """Jobs given oldest first, as they are served: by rank, the oldest first within one."""
-    return sorted(jobs, key=lambda job: RANKS.index(rank_of(job, ranks)))
+    """Jobs given oldest first, as they are served: by rank, the oldest first within one.
+
+    A job on the script from before ranks gives way to every older job. So it
+    stands behind them all here: else two jobs could each wait for the other.
+    """
+    line = sorted((job for job in jobs if job.get("ranked")), key=lambda job: RANKS.index(rank_of(job, ranks)))
+    for at, job in enumerate(jobs):
+        if not job.get("ranked"):
+            line.insert(max((line.index(older) + 1 for older in jobs[:at]), default=0), job)
+    return line
 
 
 def direct_locks(files):
@@ -425,6 +436,7 @@ class Run:
             "command": " ".join(command), "mem": options.mem, "card": options.card,
             "share": options.share, "vram": options.gpu,
             "minutes": options.minutes if options.card else None,
+            "ranked": True,  # this script serves by rank; the one before it did not
             "detached": os.environ.pop("TELPERION_DETACHED", None),  # not for the jobs it starts
         }
 
@@ -676,20 +688,14 @@ def cancel(desk, files, number):
 
 def find_worktree(name, known):
     """The worktree a path or a part of one names, and else None with those that fit."""
-    part, folder = name.rstrip("/"), None
+    part = name.rstrip("/")
     if part in known:
         return part, []
     # `scripts` is a part of a path, `./scripts` a folder.
-    if name.split("/")[0] in ("", ".", "..") and name and Path(name).is_dir():
-        folder = worktree(Path(name).resolve())
-        if folder in known or (Path(folder) / ".git").exists():
-            return folder, []
-        fits = sorted(place for place in known if place.startswith(folder.rstrip("/") + "/"))
-    else:
-        fits = sorted(place for place in known if part and part in place)
-    if len(fits) == 1:
-        return fits[0], []
-    return (None, fits) if fits else (folder, [])
+    if name and name.split("/")[0] in ("", ".", "..") and Path(name).is_dir():
+        return worktree(Path(name).resolve()), []
+    fits = sorted(place for place in known if part and part in place)
+    return (fits[0], []) if len(fits) == 1 else (None, fits)
 
 
 def set_rank(desk, files, rank, name, hours):
@@ -700,10 +706,14 @@ def set_rank(desk, files, rank, name, hours):
         if not job:
             say(f"no waiting job {name}; `telperion-heavy status` lists them")
             return 1
+        if not job.get("ranked"):
+            say(f"job {name} waits on the script from before ranks and keeps its turn")
+            return 1
         key, shown = job_key(job), f"{name}: {short(job)}"
     else:
-        listed = (output("git", "worktree", "list", "--porcelain") or "").splitlines()
-        known = {line.removeprefix("worktree ") for line in listed if line.startswith("worktree ")}
+        listed = shutil.which("git") and output("git", "worktree", "list", "--porcelain") or ""
+        known = {line.removeprefix("worktree ") for line in listed.splitlines()
+                 if line.startswith("worktree ")}
         known |= {job["worktree"] for job in jobs}
         known |= {key for key in ranks_in_force(files, now) if key.startswith("/")}
         key, fits = find_worktree(name, known)
