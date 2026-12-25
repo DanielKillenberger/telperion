@@ -5,6 +5,8 @@ mod carving;
 mod contact;
 mod csm;
 mod curve_arena;
+#[cfg(test)]
+mod far_cover;
 mod felling;
 mod foliage_select;
 mod gpu_table;
