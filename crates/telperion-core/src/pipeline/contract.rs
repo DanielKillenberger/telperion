@@ -57,7 +57,7 @@ pub mod radius {
 pub mod steps {
     pub use crate::pipeline::steps::{
         crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest, Step, StepFoliage,
-        StepWood, StepsRequest,
+        StepWood, StepsRequest, Twigs,
     };
 }
 

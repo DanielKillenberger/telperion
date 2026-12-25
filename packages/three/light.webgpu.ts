@@ -19,7 +19,7 @@ type Tsl = typeof TSL;
  * here only the calls between them matter. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Node = any;
-interface Builder { geometry: BufferGeometry; renderer: { backend: { isWebGPUBackend?: boolean } }; lightsNode: { getLights(): Light[] }; environmentNode?: Node; material: { envNode?: Node }; context: Record<string, Node> }
+interface Builder { geometry: BufferGeometry; renderer: { backend: { isWebGPUBackend?: boolean } }; lightsNode: { getLights(): Light[] }; environmentNode?: Node; material: { envNode?: Node; flatShading?: boolean }; context: Record<string, Node> }
 interface LightingModel { start(b: Builder): void; direct(input: Record<string, Node>, b: Builder): void; indirect(b: Builder): void }
 
 /** The generated functions as callable nodes, the shared ones included. */
@@ -72,7 +72,7 @@ export function lightNodes(
 ): void {
   const t = tsl as unknown as Record<string, Node>;
   const row = Object.fromEntries(Object.entries(rows).map(([name, { value }]) => [name, t.uniform(value)]));
-  const shade = t.attribute("aShade", "vec4"), hidden = shade.x, { normalWorld, normalWorldGeometry } = t;
+  const shade = t.attribute("aShade", "vec4"), hidden = shade.x, { normalWorld } = t;
   const place = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aAlong") ? t.attribute("aAlong", "vec3") : t.vec3(0))(), along = place.x;
   const within = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aWithin") ? t.attribute("aWithin", "vec4").w : t.float(1))();
   // A fruit's skin stands past every petal and is lit as wood, as in `./light`.
@@ -89,7 +89,9 @@ export function lightNodes(
     made.set(wgpu, own);
     return own;
   };
-  const seen: Node = t.normalViewGeometry.mul(t.faceDirection);
+  // Read inside the triangle, as `inside` of `./light` says.
+  const inside = t.varying(t.transformNormalToView(t.normalLocal)).setInterpolation("perspective", "centroid").normalize();
+  const seen: Node = t.Fn(({ material: { flatShading } }: Builder) => flatShading ? t.normalViewGeometry : inside)().mul(t.faceDirection);
   const normal = (wgpu: boolean) => t.select(flat.greaterThan(0), asked(wgpu).tree_round(seen, t.positionView, t.positionViewDirection, place.xy), seen);
   const { normalNode, close } = maps.bark || maps.leaf ? closeNodes(tsl, maps, row, kind, draws, hidden, asked, front, normal)
     : { normalNode: t.Fn((b: Builder) => normal(b.renderer.backend.isWebGPUBackend === true))(), close: undefined };
@@ -102,8 +104,8 @@ export function lightNodes(
     receivedShadowPositionNode: t.Fn((builder: Builder) => {
       const [light, other] = builder.lightsNode.getLights().filter(l => l.castShadow) as DirectionalLight[];
       if (other || !light?.isDirectionalLight) return t.positionWorld;
-      const away = kind.greaterThan(0.25).and(t.normalViewGeometry.mul(t.faceDirection).dot(t.lightTargetDirection(light)).lessThan(0));
-      return t.positionWorld.sub(normalWorldGeometry.mul(t.faceDirection).mul(t.select(away, t.reference("normalBias", "float", light.shadow).mul(2), 0)));
+      const away = kind.greaterThan(0.25).and(seen.dot(t.lightTargetDirection(light)).lessThan(0));
+      return t.positionWorld.sub(t.vec4(seen, 0).mul(t.cameraViewMatrix).xyz.mul(t.select(away, t.reference("normalBias", "float", light.shadow).mul(2), 0)));
     })(),
     setupLightingModel(this: object, builder: Builder): LightingModel {
       const model: LightingModel = Object.getPrototypeOf(this).setupLightingModel.call(this, builder);

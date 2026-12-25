@@ -43,6 +43,7 @@ pub(crate) struct Output {
     pub(crate) field: FieldCells,
     /// The whole tree from coarse to fine, where steps were asked for.
     pub(crate) steps: Vec<steps::Step>,
+    pub(crate) twigs: Option<steps::Twigs>,
     /// The tree's wind solver and limb ids, where motion was asked for.
     pub(crate) motion: Option<Motion>,
 }
@@ -174,12 +175,10 @@ fn steps_request(v: Option<&Value>) -> Result<Option<steps::StepsRequest>> {
     match v {
         None | Some(Value::Bool(false)) => Ok(None),
         Some(Value::Bool(true)) => Ok(Some(steps::StepsRequest::default())),
-        Some(Value::Object(o)) if o.keys().all(|k| k == "finest" || k == "wood") => {
-            let size = |v: &Value| v.as_f64().ok_or_else(refused);
-            Ok(Some(steps::StepsRequest {
-                finest: o.get("finest").ok_or_else(refused).and_then(size)?,
-                wood: o.get("wood").map(size).transpose()?,
-            }))
+        Some(Value::Object(o)) if o.keys().all(|k| k == "finest") => {
+            let finest = o.get("finest").and_then(Value::as_f64);
+            let finest = finest.ok_or_else(refused)?;
+            Ok(Some(steps::StepsRequest { finest }))
         }
         _ => Err(refused()),
     }
@@ -245,6 +244,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     let mut out = Output {
         surface: o.wood,
         steps: o.steps,
+        twigs: o.twigs,
         field: o
             .field
             .as_ref()
@@ -380,6 +380,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         "surfaceChunks":out.surface.as_ref().map_or(0,|s|s.chunks.len()),
         // Each step's size and the first of its vertices that is a flower's;
         // its buffers are read field by field through `step_ptr`.
+        "twigs":out.twigs.as_ref().map(|t| json!({"error":t.error,"under":t.under})),
         "steps":out.steps.iter().map(|s| json!({"error":s.error,"flowers":s.foliage.flowers})).collect::<Vec<_>>(),
         // What `bake` draws the bark's and the leaf's maps from.
         "maps":{"bark":BarkBakeInputs::from_material(&material).values,"leaf":leaf_maps.map(|m|m.values),"margin":margin,"marks":marks},

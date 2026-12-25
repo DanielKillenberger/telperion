@@ -58,21 +58,26 @@ impl Solid {
         self.part(first + half, count - half);
     }
 
-    /// Whether the endless line through `from` along `to` meets a triangle.
-    pub(super) fn meets(&self, from: Vec3, to: Vec3) -> bool {
-        self.within(0, from, to)
+    /// Whether the line through `from` along `to` meets a triangle more than
+    /// `past` times `to` along it.
+    pub(super) fn meets(&self, from: Vec3, to: Vec3, past: f64) -> bool {
+        self.within(0, from, to, past)
     }
 
-    fn within(&self, at: usize, from: Vec3, to: Vec3) -> bool {
+    fn within(&self, at: usize, from: Vec3, to: Vec3, past: f64) -> bool {
         let b = &self.branches[at];
         if !crosses(b, from, to) {
             return false;
         }
         if b.count == 0 && !self.triangles.is_empty() {
-            return self.within(at + 1, from, to) || self.within(b.first as usize, from, to);
+            return self.within(at + 1, from, to, past)
+                || self.within(b.first as usize, from, to, past);
         }
         let held = b.first as usize..(b.first + b.count) as usize;
-        self.triangles[held].iter().any(|t| pierces(t, from, to))
+        self.triangles[held].iter().any(|t| {
+            let met = pierces(t, from, to);
+            met.is_some_and(|at| at > past)
+        })
     }
 }
 
@@ -90,13 +95,15 @@ fn crosses(b: &Branch, from: Vec3, to: Vec3) -> bool {
         && (d.x * to.y - d.y * to.x).abs() <= h.x * a.y + h.y * a.x
 }
 
-/// Whether the line passes through the triangle, on either face: it runs on
-/// the same side of all three edges. One shrunk to a point or a line, or seen
-/// edge on, shows nothing.
-fn pierces(t: &[Vec3; 3], from: Vec3, to: Vec3) -> bool {
+/// How many times `to` along the line passes through the triangle, on either
+/// face: it runs on the same side of all three edges. One shrunk to a point or
+/// a line, or seen edge on, shows nothing.
+fn pierces(t: &[Vec3; 3], from: Vec3, to: Vec3) -> Option<f64> {
     let [a, b, c] = t.map(|p| p - from);
     let (u, v, w) = (c.cross(b).dot(to), a.cross(c).dot(to), b.cross(a).dot(to));
-    u + v + w != 0.0 && (u.min(v).min(w) >= 0.0 || u.max(v).max(w) <= 0.0)
+    let all = u + v + w;
+    let within = all != 0.0 && (u.min(v).min(w) >= 0.0 || u.max(v).max(w) <= 0.0);
+    within.then(|| (a * u + b * v + c * w).dot(to) / (all * to.length_squared()))
 }
 
 #[cfg(test)]
@@ -118,9 +125,14 @@ mod tests {
         for i in 0..400 {
             let from = Vec3::new(at(i, 0.271), at(i, 0.577), 0.0);
             let to = Vec3::new(at(i, 0.319), 0.2, 1.0);
-            let any = solid.triangles.iter().any(|t| pierces(t, from, to));
-            assert_eq!(solid.meets(from, to), any);
-            met += u32::from(any);
+            let met_at = |t| pierces(t, from, to);
+            let last = solid.triangles.iter().filter_map(met_at).reduce(f64::max);
+            assert_eq!(solid.meets(from, to, f64::NEG_INFINITY), last.is_some());
+            if let Some(last) = last {
+                assert!(solid.meets(from, to, last - 1e-9));
+                assert!(!solid.meets(from, to, last + 1e-9));
+                met += 1;
+            }
         }
         assert!(met > 40 && met < 360, "{met}");
     }

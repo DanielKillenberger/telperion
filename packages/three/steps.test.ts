@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Box3, type BufferGeometry, type Material } from "three";
 import { TreeEngine, presetById, type Family, type TreeOutput } from "telperion";
+import { vary } from "./colour";
+import { KIND } from "./light";
 import { buildThreeSteps } from "./three";
 
 /* The steps of a grown tree as the public engine gives them and as Three.js
@@ -48,6 +50,17 @@ describe("the steps of a tree", () => {
     expect(cut.steps[0].foliage.hasAttribute("uv")).toBe(true);
     expect(whole.foliage.map).toBeNull();
     expect(whole.steps[0].foliage.hasAttribute("uv")).toBe(false);
+  });
+
+  it("writes a leaf vertex's shade and its place on the leaf as whole shares", () => {
+    const { output, family } = grown("silver-birch", 6), made = buildThreeSteps(output, family), { placements, skyVisibility, coords, flowers } = output.steps!.levels[0].foliage;
+    const [shade, uv] = ["aShade", "uv"].map(name => made.steps[0].foliage.getAttribute(name).array), last = placements.length - 1;
+    for (const v of [0, last >> 1, last]) {
+      const [hue, brightness] = vary(placements[v]).map(share => Math.round(255 * share)), leaf = v < flowers;
+      expect([...shade.slice(4 * v, 4 * v + 4)]).toEqual([255 - skyVisibility[v], leaf ? KIND.leaf : KIND.flower, hue, brightness]);
+      expect([...uv.slice(2 * v, 2 * v + 2)]).toEqual((leaf ? [coords[2 * v], 0.5 + 0.5 * coords[2 * v + 1]] : [0.5, 0.5]).map(share => Math.round(65535 * share)));
+    }
+    made.dispose();
   });
 
   it("gives only the coarser steps to a game that never comes close", () => {

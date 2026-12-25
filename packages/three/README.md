@@ -6,8 +6,10 @@ Developing flowers use per-instance attributes for petal scale, skin scale and r
 
 ```ts
 import * as tsl from "three/tsl";
-const tree = buildThreeTree(output, family, { tsl });
+const tree = buildThreeTree(output, family, { tsl }); // `output` is what engine.build returned
 ```
+
+**Install `three@0.188` or `three@0.187`.** TypeScript also needs `@types/three` of the same version. A complete page to start from is in the [main README](https://github.com/DanielKillenberger/telperion/blob/master/README.md#your-first-tree).
 
 ```ts
 import { TreeEngine, presetById } from "telperion";
@@ -17,7 +19,7 @@ const engine = await TreeEngine.create();
 const family = presetById("silver-birch");
 const tree = buildThreeTree(engine.build(family, { surface: true, foliage: true }), family);
 engine.dispose(); // the output's arrays are owned copies
-scene.add(tree); // any THREE.Scene, drawn by WebGLRenderer or WebGPURenderer
+scene.add(tree); // any THREE.Scene, drawn by WebGLRenderer or WebGPURenderer; without a light the tree is black
 // later: scene.remove(tree); tree.dispose();
 ```
 
@@ -68,13 +70,14 @@ You can also give any mesh a material of your own. A tree looks a little greyer 
 
 ## Many trees
 
-`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 170 million triangles. A game with many trees draws the far ones coarser. `telperion/forest` does that for you:
+`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 187 million triangles. A game with many trees draws the far ones coarser. `telperion/forest` does that for you. It is made for a camera above the trees; between the trunks a frame takes about two and a half times as long ([the times](#quality)):
 
 ```ts
 import { ThreeForest } from "telperion/forest";
 
-// A few grown trees are the models; each planted tree is one of them somewhere.
-const models = families.map(family => ({ family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.07, wood: 0.025 } }) }));
+// A few grown trees are the models; each planted tree is one of them somewhere. A model is a preset with an age and a
+// seed: const family = presetById("norway-spruce"); family.age = 25; family.skeleton.seed = 3;
+const models = families.map(family => ({ family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.07 } }) }));
 const forest = new ThreeForest(models, { shadowLayer: 1 }); // { tsl } for WebGPURenderer
 scene.add(forest);
 sun.shadow.camera.layers.enable(1);
@@ -85,10 +88,83 @@ const tree = forest.plant(0, matrix); // forest.move(tree, matrix), forest.fell(
 forest.update(camera, renderer.domElement.height, sun);
 ```
 
-`update` draws each tree in view at the coarsest detail that keeps two limits: a group of leaves spans at most `group` pixels (6), and a leaf of its own mesh strays at most `leaf` pixels (1) from its finest. Both go by the distance to the tree, so turning the camera changes no tree; they hold in the middle of the picture, and perspective stretches things towards its corners. A tree close by draws its own leaves, finest right before the camera. Trees of one model share its data, so one more tree costs a matrix. A `matrix` must scale evenly, and the forest itself must stand unmoved in the scene.
+`update` draws each tree in view as coarsely as the forest's quality allows. A tree close by draws its own limbs and leaves, finest right before the camera. Detail goes by the distance to the tree, so turning the camera changes no tree. Trees of one model share its data, so one more tree costs a matrix. A `matrix` must scale evenly, and the forest itself must stand unmoved in the scene.
+
+### Quality
+
+`quality` says how early the trees get simpler. You can change it at any time, for example from your game's settings; the next `update` draws at the new one, and nothing is made again:
+
+```ts
+const forest = new ThreeForest(models, { quality: "medium", shadowLayer: 1 });
+forest.quality = "low"; // "ultra", "high" (the default), "medium" or "low"
+```
+
+| `quality` | `finest` | 90 m up, looking down | 60 m up, looking across | from the ground | page memory | loaded after |
+| --- | --- | --- | --- | --- | --- | --- |
+| `"ultra"` | 0.07 | 18 ms | 23 ms | 40 ms | 549 MB | 13 s |
+| `"high"` | 0.07 | 12 ms | 15 ms | 31 ms | 549 MB | 13 s |
+| `"medium"` | 0.07 | 10 ms | 12 ms | 20 ms | 549 MB | 13 s |
+| `"low"` | 0.07 | 8 ms | 10 ms | 15 ms | 549 MB | 13 s |
+| `"low"` | 0.2 | 9 ms | 11 ms | 20 ms | 297 MB | 11 s |
+
+`"high"` looks like `"ultra"` to somebody playing. At `"medium"` you find coarser foliage if you look for it. `"low"` is visibly simpler: beyond about 14 m an oak's leaves lose their lobes, but the trees are the same and the crowns have no gaps.
+
+How this was measured: 4,450 spruces of 3 to 60 years from 11 models, grown in four workers, `WebGLRenderer`, 2560×1440, antialiasing, one shadow map of 4096², an RTX 3080, a headless browser, and no snow or wind of a game's own. A time runs until the card is done. What a visible window adds was not measured. `WebGPURenderer` took 12, 14 and 34 ms at `"high"`.
+
+A quality is two limits in pixels, in the middle of the picture: `group`, the most a group of leaves may be wide, and `leaf`, the most a leaf of the tree's own may stray from its finest shape. They are 6 and 1, 9 and 1, 12 and 2, 16 and 3. Give `group` or `leaf` yourself and it stays, whatever the quality.
+
+### Building the models, shadows and memory
 
 - **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. A tree up to `shadowReach` metres (15) outside the view still casts one.
-- **Models.** `finest: 0.07` gives a tree steps down to groups of 7 cm, so few trees ever draw their own leaves. `wood: 0.025` adds wood alone down to 2.5 cm for those that do.
+- **The edge of the shadow map.** Trees beyond the light's shadow map have no shadow in their crowns and look paler, so from a high camera the edge shows as a line across the forest. Where that matters, let the shadow camera hold what is in view, each frame before `update`:
+
+  ```ts
+  const reach = 70 + 3 * camera.position.y, look = camera.getWorldDirection(new Vector3());
+  sun.target.position.copy(camera.position).addScaledVector(look, reach - 10).setY(0);
+  sun.position.set(60, 90, 40).setLength(2 * reach).add(sun.target.position);
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 4 * reach });
+  sun.shadow.camera.updateProjectionMatrix();
+  ```
+
+  In the example page's forest, 330 m wide, seen from 60 m up, no edge shows then with one map of 4096², and a frame takes 2 ms more.
+- **Models.** `steps: { finest: 0.07 }` suits every quality. `finest` is the width in metres asked of the smallest group of leaves. A tree too close for its finest step draws its own leaves, which is the most work of all. With a field of view of 45° in a picture 1,440 pixels high, that is closer than 20, 14, 10 and 8 m from `"ultra"` to `"low"`; at 0.2 it is 58, 39, 29 and 22 m. So 0.2 saves memory for a forest at `"low"`, or for a camera that stays above the trees. Switched to `"ultra"`, such a forest looks no worse, but it is slower than one built at 0.07: 30 instead of 23 ms looking across, and 65 instead of 40 ms from the ground. A young tree may have no step as fine as you asked, and then draws its own leaves from farther away.
+- **How many models.** Few models repeat visibly. Many take memory and loading time, and little a frame. Old trees weigh most: a spruce of 25, 40 and 60 years takes 23, 93 and 190 MB of the page's memory at 0.07, and 15, 45 and 93 MB at 0.2. 31 models took 1.46 GB, against 549 MB for 11, and twice as long to load.
+- **What the page lets go of.** Under `WebGLRenderer` the page drops its copy of a mesh once the card has it: after all three views the 11 models held 208 MB. `WebGPURenderer` does not say when that is, so there the page keeps its copy, about 580 MB.
+- **Letting go of the outputs.** The forest keeps what it draws. Once the forest, and the [sights](#line-of-sight) if you ask for any, are made, drop your own references to the outputs, or the rest of them stays in memory too: a spruce of 60 years then takes 400 instead of 190 MB.
+- **Loading, and new models later.** The models of a forest are fixed when it is made, and making it holds the page: half a second to a second for a spruce of 60 years. So make one `ThreeForest` a model, one after another, and let the page draw between them. That costs nothing to draw: 11 forests of one model took as long a frame as one forest of 11. A new age or species later is one more forest.
+
+  ```ts
+  const forests: ThreeForest[] = [];
+  for (const model of models) {
+    const forest = new ThreeForest([model], { shadowLayer: 1 });
+    forests.push(forest);
+    scene.add(forest);
+    await new Promise(done => requestAnimationFrame(() => setTimeout(done))); // the page draws once
+  }
+  // Once a frame: for (const forest of forests) forest.update(camera, renderer.domElement.height, sun);
+
+  // A model no tree needs any more. Its memory is free once nothing of yours holds the forest or its output:
+  const [old] = forests.splice(0, 1);
+  scene.remove(old);
+  old.dispose();
+  ```
+- **A lost WebGL context.** A browser may take the card away from a page, for example when a computer wakes up, and give it back later. Three.js then uploads its meshes again, but the forest has let its copies go, so its trees do not come back by themselves. Make the forest again:
+
+  ```ts
+  function makeForest() {
+    const made = new ThreeForest(models, { shadowLayer: 1 });
+    for (const { model, matrix } of places) made.plant(model, matrix); // your own list of where trees stand
+    scene.add(made);
+    return made;
+  }
+  let forest = makeForest(); // in place of the `const` above
+  const canvas = renderer.domElement;
+  canvas.addEventListener("webglcontextlost", () => { scene.remove(forest); forest.dispose(); });
+  canvas.addEventListener("webglcontextrestored", () => { forest = makeForest(); });
+  ```
+
+  That needs the models' outputs. Keep them, which costs the memory above, or build them again.
+- **What you can see.** A tree drawn as steps has a smooth trunk without bark or moss. On a bare trunk you may notice the bark appear as you walk up: a 40-year-old oak changes 27, 20, 17 and 14 m from its trunk, from `"ultra"` to `"low"`, in a picture 1,440 pixels high. The twigs of a tree right before the camera, 30 to 40 cm away, are flat strips with small breaks.
 - **Freeing it.** `dispose()` frees all it made. `ready` settles when the models wear their bark's and leaves' maps.
 
 [`apps/three-forest`](../../apps/three-forest/main.ts) is a page with 4,000 trees and 450 seedlings; `npm run dev` serves it at `/three-forest.html`.
@@ -129,12 +205,50 @@ At that distance a step keeps the tree's height to 1.5 % or two pixels, its outl
 
 `steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. A crown with flowers also has `aAlong`, one number a vertex: how far along the petal it stands, 0 on leaves. A lobed or toothed leaf has a `uv` for its outline. There is no `aBark`. The fourth number of `normal`, also there as `aWithin`, is the share of the sun that comes through the group a leaf stands for; the material darkens the leaf by it as you look toward the sun. `output.steps` holds the plain arrays. `dispose()` frees them all.
 
-Limits:
+### Your own snow and wind
 
+The materials of `buildThreeSteps` and `buildThreeTree` light themselves in `onBeforeCompile`, so call what is there before you add to it. Bend after `#include <begin_vertex>`, and colour after `#include <emissivemap_fragment>`: what you write at `#include <color_fragment>` shows on the wood alone, because the leaf's own colour comes after it, and its veins later still. For `WebGLRenderer`, with `foliage` and `wood` from the example above:
+
+```ts
+import type { Material } from "three";
+
+const seconds = { value: 0 }, snow = { value: 0.8 }; // set seconds.value every frame
+function weather(material: Material, sways = true) {
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    Object.assign(shader.uniforms, { seconds, snow });
+    shader.vertexShader = "uniform float seconds;\nvarying vec3 vUp;\n" + shader.vertexShader
+      .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nvUp = objectNormal;\n#ifdef USE_INSTANCING\nvUp = mat3(instanceMatrix) * vUp;\n#endif\nvUp = mat3(modelMatrix) * vUp;");
+    if (sways) shader.vertexShader = shader.vertexShader
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.x += 0.0003 * position.y * position.y * sin(1.7 * seconds + 0.05 * instanceMatrix[3].x);");
+    shader.fragmentShader = "uniform float snow;\nvarying vec3 vUp;\n" + shader.fragmentShader
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9), snow * smoothstep(0.1, 0.8, normalize(vUp).y));");
+  };
+  material.customProgramCacheKey = () => key() + ":weather" + sways; // asked anew: the bark joins later
+}
+weather(foliage);
+weather(wood);
+// A tree drawn close by, from buildThreeTree: the same snow. Its leaves are placed one by one, so not this bend.
+// Its pieces of wood share one material, so take each once:
+// for (const material of new Set((tree.children as Mesh[]).map(part => part.material as Material))) weather(material, false);
+```
+
+All steps of a tree wear these two materials, so its snow stays when its detail changes. `buildThreeTree` makes materials of its own: without the same snow, a tree turns green as you come close. A conifer close by stays greener even so, because its needles point every way: the same snow lightened a spruce half as much as it did the spruce's steps, and a birch the same. Where that shows, build `steps: { finest: 0.07 }`, so that the steps reach closer to the camera.
+
+Three.js draws shadows with a material of its own, so the shadow stands still. To move it too, give each mesh a `customDepthMaterial` with the same bend. `ThreeForest` has no place for a material of yours: a forest with its own snow or wind is instanced with `buildThreeSteps`.
+
+### Limits of distant trees
+
+- A forest repeats its models: two trees of one model are the same tree, turned and scaled.
+- The models of a `ThreeForest` are fixed when it is made. A new age or species later is one more forest beside it.
+- A forest costs more from the ground than from above, and most when it is built with a coarse `finest` and drawn at a high quality ([the times](#quality)).
+- A `Raycaster` passes through a `ThreeForest`, because the page no longer holds its triangles. To pick a tree with the mouse, test the ray against a shape of your own at each tree's `matrix`, such as a cylinder.
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
-- A step should be within 10 % of the brightness of the tree it stands for, and some are not yet: the spruce reads up to 14 % darker and the pine up to 16 % darker against the sun, the oak from 280 m on up to 12 % brighter.
+- A step is within 10 % of the brightness of the tree it stands for, with these exceptions. A pine of 40 years is 11 to 13 % darker with the sun behind you, seen from 50 to 100 m. A spruce of 9 years is up to 13 % darker against the sun from about 70 m. An oak of 40 years is 11 % brighter from 280 m on. A spruce's finest steps, of 0.1 m and less, are 10 to 13 % brighter with the sun, seen from 25 m and nearer. Under `WebGPURenderer` a spruce of 25 years is 10 to 12 % darker against the sun, seen from 140 to 200 m.
+- For a leafless tree, build the family in winter (`family.bloom.displayPhase = 0`). If you hide the leaves of a summer step instead, its bare wood covers up to 15 % less than the tree's.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.
 
@@ -166,12 +280,13 @@ Let the device make the mip levels. The alpha outside a narrow leaf is a little 
 An output built with `motion: true` makes a tree that moves, by the core's own wind and contact solver:
 
 ```ts
-const tree = buildThreeTree(engine.build(family, { surface: true, foliage: true, motion: true }), family);
+const output = engine.build(family, { surface: true, foliage: true, motion: true });
+const tree = buildThreeTree(output, family);
 tree.setWind(0.6, 45, 0.35); // strength 0..1, direction in degrees, gust 0..1
 tree.setContacts([{ centre: [1.2, 3, 0], radius: 0.4, push: [0, -1, 0] }]); // in the tree's own space
 renderer.setAnimationLoop(ms => {
   tree.updateMotion(ms / 1000); // true while a limb is off rest
-  marker.position.fromArray(tree.deformPoint(7, tipOfLimb7)); // an anchor on a branch, also in the tree's space
+  const tip = tree.deformPoint(7, output.motion!.limbs[7].tipRest); // where limb 7's tip stands now, in the tree's space
   renderer.render(scene, camera);
 });
 ```

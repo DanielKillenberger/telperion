@@ -230,9 +230,16 @@ pub(super) fn outputs(
         }
         _ => Vec::new(),
     };
+    let near = curve
+        .as_ref()
+        .filter(|_| request.steps.is_some() && request.wood);
+    let twigs = near
+        .map(|c| super::steps::twigs(c, surface.ages))
+        .transpose()?;
     stages.steps_ms = (request.clock)() - start;
     Ok(Outputs {
         steps,
+        twigs,
         element: prepared.element,
         plan: prepared.leaf_plan,
         wood,

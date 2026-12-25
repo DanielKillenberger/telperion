@@ -5,7 +5,8 @@
 use super::{
     boxes::{extent, Boxes},
     cover::Cover,
-    fit::{normals, Fit, Own},
+    facing::{normals, Facing},
+    fit::{Fit, Own},
     levels::{CrownPiece, Stamp},
     parts::{skin, Mesh},
     solid::Solid,
@@ -18,6 +19,9 @@ use crate::{
 };
 use std::ops::Range;
 
+/// The share whose multiples lie evenly between nought and one.
+const GOLDEN: f64 = 0.618_033_988_749_894_9;
+
 /// Every leaf of a tree, or every flower.
 pub(super) struct Crown<'a> {
     element: &'a Element,
@@ -28,6 +32,8 @@ pub(super) struct Crown<'a> {
     /// The element at its coarsest, petals first and, where it bears fruit,
     /// skin first.
     meshes: Vec<Mesh>,
+    /// How a leaf's coarsest mesh leans. A flower's petals lie as they are.
+    facing: Option<Facing>,
     /// The box round the element: its middle and half its sides.
     held: (Vec3, Vec3),
     /// Where each one's coarsest mesh lies, weighted by its area.
@@ -85,11 +91,18 @@ impl<'a> Crown<'a> {
             matrices,
             drawn,
             meshes: orders.iter().map(mesh).collect(),
+            facing: None,
             held: (low.lerp(high, 0.5), (high - low) * 0.5),
             spreads: Vec::new(),
         };
         let all = crown.meshes[0].len();
-        let open = Spread::of(&crown.piece([255, 255], all));
+        let whole = crown.piece([255, 255], all);
+        let open = Spread::of(&whole);
+        if bare == 0 {
+            let along = open.axes(Vec3::Y, Vec3::Z).0[0];
+            let looks = crown.meshes[0].looks(&whole);
+            crown.facing = Facing::of(element, along, looks);
+        }
         crown.spreads = (0..crown.matrices.len())
             .map(|i| {
                 let m = &crown.matrices[i];
@@ -166,8 +179,8 @@ impl<'a> Crown<'a> {
             };
             let (middle, half) = self.held;
             let half = [sides[0] * half.x, sides[1] * half.y, sides[2] * half.z];
-            cover.sights(transform_point(m, middle), half, |from, to| {
-                solid.meets(own(from - at), own(to))
+            cover.sights(transform_point(m, middle), half, |from, to, past| {
+                solid.meets(own(from - at), own(to), past)
             });
         }
     }
@@ -341,7 +354,6 @@ impl<'a> Crown<'a> {
         fit: &Fit,
     ) -> CrownPiece {
         let own = [Vec3::X, Vec3::Y, Vec3::Z];
-        let turned = |v: Vec3| (0..3).fold(Vec3::ZERO, |at, k| at + fit.to[k] * fit.own[k].dot(v));
         let by = |v: Vec3| (0..3).map(|k| fit.by[k] * fit.own[k].dot(v).abs()).sum();
         let sky = |&i: &u32| {
             self.instances
@@ -354,7 +366,7 @@ impl<'a> Crown<'a> {
             leaves: leaves.clone(),
             largest: sum.largest,
             at: fit.point(Vec3::ZERO),
-            turn: own.map(turned),
+            turn: own.map(|v| fit.face(v)),
             by: own.map(by),
             leaf: (sum.whole.amount / count as f64).sqrt(),
             sky: (group.iter().map(sky).sum::<u64>() / count as u64) as u8,
@@ -374,6 +386,7 @@ impl<'a> Crown<'a> {
     /// Writes the pieces after what `out` holds.
     pub(super) fn write(&self, pieces: &Pieces, wide: f64, out: &mut StepFoliage) {
         let sky = &self.instances.sky_visibility;
+        let mut blades = 0u32;
         self.fitted(pieces, wide, |group, (sources, indices), own, fit| {
             let first = out.placements.len() as u32;
             let largest = self.largest(group);
@@ -382,10 +395,23 @@ impl<'a> Crown<'a> {
                 .map(|&i| u32::from(sky.get(i as usize).copied().unwrap_or(255)))
                 .sum();
             let lit = fit.lit(group.len());
-            for (p, n) in own.iter().zip(normals(own, indices)) {
+            let parts = self.meshes[0].part(own.len() - 1) as u32 + 1;
+            let smooth = match self.facing {
+                Some(_) => Vec::new(),
+                None => normals(own, indices),
+            };
+            for (v, p) in own.iter().enumerate() {
                 super::push(&mut out.positions, fit.point(*p));
-                super::push_normal(&mut out.normals, fit.normal(n), lit);
+                // One blade after another takes its next face, evenly spread.
+                let part = self.meshes[0].part(v);
+                let next = (f64::from(blades + part as u32) * GOLDEN).fract();
+                let n = match &self.facing {
+                    Some(f) => fit.face(f.at(part, next)),
+                    None => fit.normal(smooth[v]),
+                };
+                super::push_normal(&mut out.normals, n, lit);
             }
+            blades += parts;
             for &v in sources {
                 let at = 2 * v as usize;
                 let coords = self.element.coords.get(at..at + 2);

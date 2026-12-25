@@ -1,6 +1,6 @@
 //! A leaf's own shape, and where one that stands for a group is placed.
-use super::{cover::Cover, solid::Solid, spread::Spread};
-use crate::math::{Transcendental, Vec3};
+use super::{cover::Cover, facing::lit, solid::Solid, spread::Spread};
+use crate::math::Vec3;
 
 /// A piece before it is placed.
 pub(super) struct Own {
@@ -97,8 +97,8 @@ impl Fit {
             let part = |k: usize| self.own[k] * (self.to[k].dot(v) / self.by[k].max(1e-9));
             part(0) + part(1) + part(2)
         };
-        cover.sights(self.point(low.lerp(high, 0.5)), sides, |from, to| {
-            solid.meets(back(from - self.middle) + self.from, back(to))
+        cover.sights(self.point(low.lerp(high, 0.5)), sides, |from, to, past| {
+            solid.meets(back(from - self.middle) + self.from, back(to), past)
         });
     }
 
@@ -115,48 +115,9 @@ impl Fit {
         let turned = |at, k: usize| at + self.to[k] * (self.own[k].dot(n) / self.by[k].max(1e-9));
         (0..3).fold(Vec3::ZERO, turned).normalized()
     }
-}
 
-/// Of the leaves an eye sees of a group, the share the sun behind it still
-/// reaches. Leaves strewn over a place cover `1 - e^-d` of it where they are
-/// `d` thick, and so stand `d / (1 - e^-d)` deep on what they cover. An eye
-/// and a sun on opposite sides both reach a leaf through all the others,
-/// `d e^-d` of them, which is `layers - d` of what is seen.
-fn lit(layers: f64) -> f64 {
-    if layers <= 1.0 {
-        return 1.0;
-    }
-    // Newton's steps down to the only depth above none.
-    let mut d = layers;
-    for _ in 0..12 {
-        let past = (-d).exp_fixed();
-        d -= (d - layers * (1.0 - past)) / (1.0 - layers * past).max(1e-9);
-    }
-    (layers - d).clamp(0.0, 1.0)
-}
-
-/// Smooth normals, each triangle counting by its area.
-pub(super) fn normals(points: &[Vec3], indices: &[u32]) -> Vec<Vec3> {
-    let mut out = vec![Vec3::ZERO; points.len()];
-    for t in indices.as_chunks::<3>().0 {
-        let [a, b, c] = t.map(|i| points[i as usize]);
-        let face = (b - a).cross(c - a);
-        t.iter().for_each(|&i| out[i as usize] += face);
-    }
-    out.into_iter().map(Vec3::normalized).collect()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_deeper_group_lets_less_sun_through() {
-        for depth in [0.01, 0.5, 1.5, 4.0f64] {
-            let past = (-depth).exp_fixed();
-            let layers = depth / (1.0 - past);
-            assert!((lit(layers) - layers * past).abs() < 1e-6, "{depth} deep");
-        }
-        assert_eq!([lit(0.4), lit(1.0)], [1.0, 1.0]);
+    /// The face `n` of a leaf turned as the piece is, not stretched with it.
+    pub(super) fn face(&self, n: Vec3) -> Vec3 {
+        (0..3).fold(Vec3::ZERO, |at, k| at + self.to[k] * self.own[k].dot(n))
     }
 }

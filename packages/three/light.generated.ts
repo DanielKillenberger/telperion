@@ -43,7 +43,7 @@ vec3 t_nz(Tae nq,vec3 nr,vec3 ns,vec3 nt){float ny=(1.0-nq.aa)*(1.0-nq.aa);vec3 
 vec3 t_ot(vec3 oa,vec3 ob,float oc,vec3 od,vec3 oe,float of,vec3 og,float oh){vec3 oq=ob*of;vec3 or=oe*(oq+(.5*od));float os=oh+(((1.0-oh)*smoothstep(.0,.04,oh))/21.0);return mix(og*(oa+or),oa+(.5*((ob*oc)+oq)),os);}
 float t_ow(Tae ou){return mix(.28*ou.ab,1.0,ou.ac);}
 float t_pb(float ox,float oy){float _e4=t_kw(ox,oy,1.72,.1);return 1.0-_e4;}
-float tree_within(float pc,vec3 pd,vec3 pe){return mix(1.0,pc,.5-(.5*dot(pd,pe)));}
+float tree_within(float pc,vec3 pd,vec3 pe){return mix(1.0,pc,.5*distance(pd,pe));}
 float t_pn(float pj,float pk){float _e4=t_kw(pj,pk,1.65,.12);return _e4;}
 vec3 t_qf(float po,float pp,vec3 pq,vec3 pr,vec3 ps,float pt){float qa=.5+(.5*po);float qb=1.0-(pp*mix(.45,1.0,qa));vec3 qc=mix(pr,ps,.35+(.48*qa));float qd=1.0-(.5*pp);vec3 qe=((qc*vec3(.24,.17,.12))*(1.0-pt))*qd;return(pq*(.72*qb))+qe;}
 float t_qr(float qg,float qh,float qi,float qj){float qo=.5*max(max(qj,qi*min(.21,qh)),1e-6);float qp=max(qg-qo,.0);float qq=min(qg+qo,1.0);return max(min(qq,qh)-qp,.0)/max(qq-qp,1e-12);}
@@ -114,7 +114,7 @@ fn t_nz(nq:Tae,nr:vec3f,ns:vec3f,nt:vec3f)->vec3f{let ny=(1f-nq.aa)*(1f-nq.aa);l
 fn t_ot(oa:vec3f,ob:vec3f,oc:f32,od:vec3f,oe:vec3f,of_:f32,og:vec3f,oh:f32)->vec3f{let oq=ob*of_;let or=oe*(oq+(.5f*od));let os=oh+(((1f-oh)*smoothstep(0f,.04f,oh))/21f);return mix(og*(oa+or),oa+(.5f*((ob*oc)+oq)),os);}
 fn t_ow(ou:Tae)->f32{return mix(.28f*ou.ab,1f,ou.ac);}
 fn t_pb(ox:f32,oy:f32)->f32{let _e4=t_kw(ox,oy,1.72f,.1f);return 1f-_e4;}
-fn tree_within(pc:f32,pd:vec3f,pe:vec3f)->f32{return mix(1f,pc,.5f-(.5f*dot(pd,pe)));}
+fn tree_within(pc:f32,pd:vec3f,pe:vec3f)->f32{return mix(1f,pc,.5f*distance(pd,pe));}
 fn t_pn(pj:f32,pk:f32)->f32{let _e4=t_kw(pj,pk,1.65f,.12f);return _e4;}
 fn t_qf(po:f32,pp:f32,pq:vec3f,pr:vec3f,ps:vec3f,pt:f32)->vec3f{let qa=.5f+(.5f*po);let qb=1f-(pp*mix(.45f,1f,qa));let qc=mix(pr,ps,.35f+(.48f*qa));let qd=1f-(.5f*pp);let qe=((qc*vec3f(.24f,.17f,.12f))*(1f-pt))*qd;return(pq*(.72f*qb))+qe;}
 fn t_qr(qg:f32,qh:f32,qi:f32,qj:f32)->f32{let qo=.5f*max(max(qj,qi*min(.21f,qh)),.000001f);let qp=max(qg-qo,0f);let qq=min(qg+qo,1f);return max(min(qq,qh)-qp,0f)/max(qq-qp,.000000000001f);}
