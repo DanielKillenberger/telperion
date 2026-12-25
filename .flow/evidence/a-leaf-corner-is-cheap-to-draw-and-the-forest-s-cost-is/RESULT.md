@@ -1,6 +1,8 @@
 # A leaf corner is cheap to draw and the forest's cost is checked
 
-RTX 3080, 25 Dec 2026, against master `4321d20e1`. Card times are medians in ms.
+RTX 3080, 25 Dec 2026. Card times are medians in ms. R1, R3 and R4 were measured against master `4321d20e1`,
+before distant crowns became the core's groups (#384). The pictures, the check's counts, the flight and the
+page were taken again after merging master `6dbf4d1c3`, which has #384.
 
 ## What a corner hands over (R1)
 
@@ -20,11 +22,11 @@ The single tree and the forest still share the functions that shade a leaf.
 ## The picture (R2)
 
 `before-after-sun-a.jpg` and `before-after-sun-b.jpg`: spruce, pine, birch, oak and the film's Sargent
-cherry, in blossom and in summer leaf, at 5, 25, 50 and 100 m (50 and 100 m enlarged twice), 96 stills
-at 1920x1080 compared pixel by pixel. Drawing master twice gives the same bytes.
+cherry, in blossom and in summer leaf, at 5, 25, 50 and 100 m (50 and 100 m enlarged twice), 48 views at
+1920x1080, each drawn by master and by this change and compared pixel by pixel.
 
-Every difference is rounding: at most 11 pixels of a still differ by more than 2 of 255, no pixel by
-more than 18, and the mean colour of no still moves by 0.0001.
+Every difference is rounding: at most 16 pixels of a view differ by more than 2 of 255, no pixel by more than
+12, and the mean colour of no view moves by 0.0001. The cherry's blossom is missing from 25 m on in both.
 
 ## Card time of the shaded leaf pass (R3): missed
 
@@ -91,46 +93,43 @@ the 48 stills are then the same bytes as with the pass.
 ## The check (R5)
 
 `crates/telperion-render/src/forest/cost_tests.rs`, in the drawing half of the gate. Eight trees of four
-kinds, two views, 1280x720. Counts of two runs are equal. Seen red: with the lit leaf pass drawn twice
+kinds, two views, 1280x720. Counts of two runs are equal. Seen red before #384: with the lit leaf pass drawn twice
 the trees' pass goes to 93 of 66 thousand vertices from above and 10,608 of 5,700 on the ground; with one
 more value of four numbers the corner hands over 6 values and 17 numbers, over 5 and 13. A pass recorded
 twice in a frame fails by name.
 
 | Pass | High: vertices, triangles (thousand) | Ceiling | Ground | Ceiling |
 |---|--:|--:|--:|--:|
-| Wide shadow | 260, 233 | 275, 245 | 662, 467 | 695, 490 |
-| Depth of wood and ground | 31, 21 | 33, 22 | 240, 168 | 252, 177 |
-| Trees | 62, 37 | 66, 39 | 5,424, 4,061 | 5,700, 4,270 |
+| Wide shadow | 147, 82 | 155, 87 | 555, 323 | 585, 340 |
+| Depth of wood and ground | 32, 21 | 33, 22 | 254, 175 | 267, 185 |
+| Trees | 131, 73 | 138, 77 | 6,465, 4,826 | 6,800, 5,080 |
 
 The card's time of the same frames is printed with it and not judged. The gate runs the check in the part
 that has the card alone.
 
 ## The native flight (R6)
 
-`forest_flythrough --keyframes`, 1,024 trees, 1920x1080, master and this branch in turns, twice, the card
-alone. Mean of the eight poses, card time in ms:
+`forest_flythrough --keyframes`, 1,024 trees, 1920x1080, the card alone, once each. Card time of a frame, ms:
 
-| | Master | This change |
+| | Master | This change | |
+|---|--:|--:|--:|
+| Mean of the eight poses | 35.78 | 27.30 | -24 % |
+| Lightest, 4.0 s | 21.40 | 17.06 | -20 % |
+| Heaviest, 20.5 s | 49.18 | 37.09 | -25 % |
+| Trees' pass, mean | 28.42 | 19.94 | -30 % |
+
+Both hold 2,714.52 MiB on the card. The pictures of the eight poses differ by more than 2 of 255 in at most
+63 pixels, by more than 32 in one. Before #384, two runs each gave 35.2 against 24.7 and 25.1.
+
+## The landscape page, live
+
+`npm run test:landscape`, headless Chrome, because MergeFoundry's own browser has no WebGPU adapter. Four
+loads each in turns, no other heavy job on the desk. All eight pass, without a page error:
+
+| | First tree, ms (limit 5,000) | Growth p95, ms (limit 55) |
 |---|--:|--:|
-| Whole frame | 35.23, 35.21 | 24.69, 25.12 |
-| Trees' pass | 30.25, 30.25 | 19.64, 19.65 |
+| Master | 2,247, 2,188, 2,175, 2,179 | 33.2 to 33.3 |
+| This change | 2,231, 2,316, 2,202, 2,217 | 33.2 to 33.3 |
 
-The frame takes 29 to 30 % less. The two builds' pictures of the eight poses differ by more than 2 of 255 in
-at most 94 pixels, by more than 32 in one.
-
-## The landscape page, live: open
-
-`npm run test:landscape`, headless Chrome, because MergeFoundry's own browser has no WebGPU adapter. The desk
-was busy with other builds (load 5 to 11). No run had a page error; the limits on growth failed on both sides:
-
-| Run | First tree, ms (limit 5,000) | Growth p95, ms (limit 55) | |
-|---|--:|--:|---|
-| This change, 1 | 8,508 | 66.6 | fail |
-| Master, 1 | 2,164 | 33.4 | pass |
-| This change, 2 | 3,375 | 50.0 | pass |
-| Master, 2 | 2,383 | 66.6 | fail |
-| This change, 3 | 3,309 | 66.7 | fail |
-
-The first tree came later with this change in all three runs, and why is not known. Making the forest's
-programs from cold is no slower: a first forest frame with the driver's cache off takes a median of 8.9 s
-against master's 9.1 over five turns each. To be run again in turns with master at the final head.
+Earlier the same day, on a busy desk and before #384, the first tree had come 1 to 6 s later with this change.
+That does not repeat. The test now needs more than 6 GB of memory; it was killed there and ran with 10.

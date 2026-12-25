@@ -9,3 +9,6 @@
   checkouts built beside it, so one run says nothing. Telling the change from the desk took five runs and
   about 35 minutes with the queue. Holding the processor as well as the card for this test, or having it
   run master beside the change, would remove the doubt.
+- 2026-12-25, after merging #384: the flight was killed at 8 GB and the landscape test at the 6 GB its doc
+  named, seven runs in all, without a word in the filtered output. About 12 minutes. The doc now says 10 GB;
+  the flight ran with 14.
