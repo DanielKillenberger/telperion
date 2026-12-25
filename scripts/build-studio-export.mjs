@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { place } from './place.mjs';
 
 /* Lazy Studio-only GLB exporter and collider fitter Wasm module + web glue.
  * Generated into apps/studio/export-wasm/ and apps/studio/telperion-studio-export.wasm
@@ -32,22 +33,23 @@ execFileSync(
   ['build', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'telperion-studio-export'],
   { cwd: root, stdio: 'inherit', timeout: 900_000 },
 );
+const made = await mkdtemp(`${TARGET}/bindgen-`);
 execFileSync(
   'wasm-bindgen',
   [
     '--target', 'web',
     '--omit-default-module-path',
-    '--out-dir', OUT,
+    '--out-dir', made,
     `${TARGET}/wasm32-unknown-unknown/release/telperion_studio_export.wasm`,
   ],
   { cwd: root, stdio: 'inherit', timeout: 300_000 },
 );
-const glueUrl = new URL(`${OUT}/telperion_studio_export.js`, root);
-const glue = await readFile(glueUrl, 'utf8');
-await writeFile(glueUrl, glue.replace(/^[ \t]*\/\*\*[\s\S]*?\*\/\r?\n/gm, ''));
+for (const name of await readdir(made)) {
+  const bytes = await readFile(`${made}/${name}`);
+  place(new URL(`${OUT}/${name}`, root),
+    name.endsWith('.js') ? bytes.toString().replace(/^[ \t]*\/\*\*[\s\S]*?\*\/\r?\n/gm, '') : bytes);
+}
 const WASM = 'telperion-studio-export.wasm';
-await copyFile(
-  new URL(`${OUT}/telperion_studio_export_bg.wasm`, root),
-  new URL(`apps/studio/${WASM}`, root),
-);
+place(new URL(`apps/studio/${WASM}`, root), await readFile(`${made}/telperion_studio_export_bg.wasm`));
+await rm(made, { recursive: true });
 console.log(`Built the Studio exporter module and its glue into ${OUT}/, the module beside apps/studio/export-worker.ts as ${WASM}.`);

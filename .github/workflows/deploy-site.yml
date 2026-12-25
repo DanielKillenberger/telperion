@@ -1,7 +1,8 @@
 name: Deploy site
 
-# A green Tests run on a master push deploys the commit it tested (the run's
-# head_sha, never master's tip) to the production branch of the Cloudflare
+# A green Tests run on a master push deploys the newest commit with a green run
+# (never master's untested tip; runs can finish out of order, and an older one
+# must not replace a newer site) to the production branch of the Cloudflare
 # Pages project telperion, which serves telperion.killenberger.com. A dispatch
 # (gh workflow run deploy-site.yml -r <ref>) redeploys the dispatched commit
 # to production the same way.
@@ -25,6 +26,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   deploy:
@@ -38,8 +40,8 @@ jobs:
           github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     # A deploy in flight is never interrupted. A later one waits for it, and a
-    # newer pending deploy replaces an older pending one, whose commit it
-    # contains. The group is on the job, after its if, so a run that deploys
+    # newer pending deploy replaces an older pending one; whichever runs deploys
+    # the newest green commit. The group is on the job, after its if, so a run that deploys
     # nothing (a failed Tests run) never replaces a pending deploy.
     concurrency:
       group: deploy-site
@@ -60,9 +62,22 @@ jobs:
             exit 1
           fi
 
+      - id: commit
+        name: Choose the newest green master commit, or the dispatched one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$GITHUB_SHA
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/tests.yml/runs?branch=master&event=push&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha')
+          fi
+          echo "deploys $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ steps.commit.outputs.sha }}
 
       # The same setup as the Tests node job: the pinned toolchain from
       # rust-toolchain.toml, the prebuilt wasm-bindgen at Cargo.lock's pin,

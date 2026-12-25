@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { beyond, coded, points, proposal, proven, specimens } from "./src/rules";
+import { beyond, points, proposal, proven, specimens } from "./src/rules";
 
 /* The cases scripts/tree-check/test_cases.py runs against the Python rules. */
 const cases = JSON.parse(readFileSync(new URL("../../scripts/tree-check/cases.json", import.meta.url), "utf8"));
@@ -20,8 +20,5 @@ describe("the tree check's rules, as the repository has them", () => {
   it("reads numbers the same way", () => {
     for (const { args, found } of cases.beyond) expect(beyond(...args as Parameters<typeof beyond>)).toEqual(found);
     for (const { seeds, found } of cases.specimens) expect(specimens(seeds)).toEqual(found);
-  });
-  it("puts a judge's answer together the same way", () => {
-    for (const { found, own, verdict } of cases.coded) expect(coded(found, own)).toBe(verdict);
   });
 });

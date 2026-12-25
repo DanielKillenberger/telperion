@@ -33,8 +33,11 @@ on:
       - 'docs/parameters.md'
       - 'scripts/tree-check/rubric.md'
 
+# A newer push cancels a pull request's run. Each master run is a group of its
+# own, so none is cancelled or dropped while it waits: its package is the size
+# base of the pull requests merged onto it (scripts/artifact-budgets.mjs).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/master' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -391,7 +394,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
       - id: pack
         name: Pack the tarball
