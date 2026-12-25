@@ -17,6 +17,9 @@ export function listPresets({ query }: { query?: unknown } = {}) {
 
 const ROWS = new Map(PARAMETERS.filter(p => p.reach === "mature").map(p => [p.path, p]));
 
+/** Every row a grown tree reads. */
+export const PATHS: readonly string[] = [...ROWS.keys()];
+
 /** A catalogue row as the rules read it; none for a switch, which has no bounds to try. */
 export function row(path: string): Row | null {
   const p = ROWS.get(path);
