@@ -88,7 +88,11 @@ impl WindSolver {
                 .chain(twigs);
             words.extend(floats.map(f32::to_bits));
         }
-        words.into_iter().flat_map(u32::to_le_bytes).collect()
+        let mut bytes = Vec::with_capacity(4 * words.len());
+        for word in words {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        bytes
     }
 
     /// The solver `rig` was taken from, at rest.

@@ -47,6 +47,7 @@ async function watch({ view, seconds, plant }) {
       script: of(f => f.jsTotalMs), wind: of(f => f.windMs), decode: of(f => f.decodeMs), wanted: of(f => f.wantedMs), draw: of(f => f.drawCpuMs),
       gap: of(f => f.presentedDtMs), gapsOver33: shown.filter(f => f.presentedDtMs > 33).length,
       scriptOver4: shown.filter(f => f.jsTotalMs > 4).length, scriptOver8: shown.filter(f => f.jsTotalMs > 8).length, scriptOver33: shown.filter(f => f.jsTotalMs > 33).length,
+      windOver1: shown.filter(f => f.windMs > 1).length,
       ticksOver4: frames.filter(f => f.jsTotalMs > 4).length, decodesOver4: frames.filter(f => f.decodeMs > 4).length,
     };
   };

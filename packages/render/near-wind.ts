@@ -41,11 +41,12 @@ export class NearWind {
     this.failed(err);
   }
 
-  /** Asks for the wind clock's new time. Call after `setWindTime`, before
-   * each picture; it asks nothing while an answer is out. */
-  ask(): void {
+  /** Asks for the wind clock's new time, once a picture is enough: call after
+   * `setWindTime`. Whether it asked; it does not while an answer is out. */
+  ask(): boolean {
     const request = this.renderer.nearWindRequest();
     if (request) this.worker.postMessage(request, [request.buffer as ArrayBuffer]);
+    return request !== undefined;
   }
 
   /** Resolves once the next picture draws every near tree at exactly the

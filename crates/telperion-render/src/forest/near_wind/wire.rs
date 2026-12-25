@@ -1,5 +1,7 @@
 //! The two messages between a page and the thread its near trees sway on.
 
+use bytemuck::{Pod, Zeroable};
+
 use crate::{
     device::{RenderError, Result},
     forest::wire::{read_array, write_array, Reader, Writer},
@@ -92,6 +94,35 @@ pub(super) fn read_request(
     Ok(())
 }
 
+/// What a step moves of one limb and its twigs. The rest of a pose is the
+/// limb at rest, which the page holds already.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct Moved {
+    base_world: [f32; 4],
+    base_quat: [f32; 4],
+    bend: [f32; 3],
+    whip: [f32; 3],
+}
+
+impl Moved {
+    fn of((pose, twig): (&LimbPose, &TwigPose)) -> Self {
+        let [x, y, z, _] = pose.bend;
+        Self {
+            base_world: pose.base_world,
+            base_quat: pose.base_quat,
+            bend: [x, y, z],
+            whip: twig.whip,
+        }
+    }
+
+    fn pose(self, pose: &mut LimbPose, twig: &mut TwigPose) {
+        (pose.base_world, pose.base_quat) = (self.base_world, self.base_quat);
+        pose.bend[..3].copy_from_slice(&self.bend);
+        twig.whip = self.whip;
+    }
+}
+
 /// Writes the sway of one tree after `now` into an answer, which begins with
 /// its request's serial.
 pub(super) fn write_sway(
@@ -103,8 +134,11 @@ pub(super) fn write_sway(
     w.u32(generation);
     w.f32(pose_time(now));
     w.u32(u32::from(solver.touched()) * TOUCHED | u32::from(solver.contact_moved()) * MOVED);
-    write_array(w, solver.poses())?;
-    write_array(w, solver.twigs())
+    w.len(solver.poses().len())?;
+    for limb in solver.poses().iter().zip(solver.twigs()) {
+        w.out.extend_from_slice(bytemuck::bytes_of(&Moved::of(limb)));
+    }
+    Ok(())
 }
 
 /// The serial a request begins with.
@@ -113,45 +147,53 @@ pub(super) fn serial_of(message: &[u8]) -> Result<u32> {
 }
 
 /// One tree of an answer.
-pub(super) struct Answered {
+pub(super) struct Answered<'a> {
     pub(super) generation: u32,
     time: f32,
-    posed: Posed,
+    flags: u32,
+    /// A `Moved` for each limb.
+    limbs: &'a [u8],
 }
 
-impl Answered {
+impl Answered<'_> {
     /// Poses `wind`, whose twin this is of.
     pub(super) fn pose(self, wind: &mut SlotWind) -> Result<()> {
-        if self.posed.poses.len() != wind.solver.poses().len()
-            || self.posed.twigs.len() != wind.solver.twigs().len()
-        {
+        let Some(away) = &mut wind.away else {
+            return Ok(());
+        };
+        let limbs = self.limbs.chunks_exact(size_of::<Moved>());
+        if limbs.len() != wind.solver.poses().len() {
             return Err(refused("an answer of another tree's limbs"));
         }
-        wind.time = self.time;
-        if let Some(away) = &mut wind.away {
-            away.awaited = false;
-            away.posed = Some(self.posed);
+        let posed = away.posed.get_or_insert_with(|| Posed {
+            poses: wind.solver.poses().to_vec(),
+            twigs: wind.solver.twigs().to_vec(),
+            ..Posed::default()
+        });
+        for ((pose, twig), limb) in posed.poses.iter_mut().zip(&mut posed.twigs).zip(limbs) {
+            bytemuck::pod_read_unaligned::<Moved>(limb).pose(pose, twig);
         }
+        posed.touched = self.flags & TOUCHED != 0;
+        posed.moved = self.flags & MOVED != 0;
+        away.awaited = false;
+        wind.time = self.time;
         Ok(())
     }
 }
 
 /// The serial of the request `answer` is to, and each tree's sway.
-pub(super) fn read_answer(answer: &[u8]) -> Result<(u32, Vec<Answered>)> {
+pub(super) fn read_answer(answer: &[u8]) -> Result<(u32, Vec<Answered<'_>>)> {
     let mut r = Reader::new(answer);
     let serial = r.u32()?;
     let mut trees = Vec::new();
     while r.remaining() > 0 {
         let (generation, time, flags) = (r.u32()?, r.f32()?, r.u32()?);
+        let count = r.count(size_of::<Moved>())?;
         trees.push(Answered {
             generation,
             time,
-            posed: Posed {
-                poses: read_array::<LimbPose>(&mut r)?,
-                twigs: read_array::<TwigPose>(&mut r)?,
-                touched: flags & TOUCHED != 0,
-                moved: flags & MOVED != 0,
-            },
+            flags,
+            limbs: r.take(count * size_of::<Moved>())?,
         });
     }
     Ok((serial, trees))

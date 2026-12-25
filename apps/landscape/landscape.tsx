@@ -354,6 +354,8 @@ function LandscapeViewer() {
         let smoothVel: [number, number, number] = [0, 0, 0];
         let totalFrames = 0;
         let skippedFrames = 0;
+        // One pose of the near trees a picture, not one a tick.
+        let askedWind = false;
         let heroUploads = 0;
         const recentRafMs: number[] = [];
 
@@ -403,7 +405,7 @@ function LandscapeViewer() {
               windTimeRef.current += dtSec;
               active.setWindTime(windTimeRef.current);
             }
-            nearWind.ask();
+            if (!askedWind) askedWind = nearWind.ask();
             const answersMs = nearWind.takeMs();
             const windMs = performance.now() - tWind0 + answersMs;
 
@@ -535,6 +537,7 @@ function LandscapeViewer() {
             if (stats.skipped) {
               skippedFrames += 1;
             } else {
+              askedWind = false;
               growthRef.current.growthStepsPresented = growthRef.current.growthStepsApplied;
               presentedDtMs = Math.max(0.1, now - lastPresentedMs);
               lastPresentedMs = now;
