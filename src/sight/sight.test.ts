@@ -91,6 +91,8 @@ describe("a query", () => {
     const values = birch.structure!.values.slice();
     values[7] = Number.NaN;
     expect(() => createSight({ ...birch, structure: { ...birch.structure!, values } })).toThrow("sight: the tree's structure has a point that is not finite");
+    const reference = { ...birch.foliage!.reference!, min: [Number.NaN, 0, 0] as [number, number, number] };
+    expect(() => createSight({ ...birch, foliage: { ...birch.foliage!, reference } })).toThrow("sight: the tree's foliage has a point that is not finite");
     expect(() => createSight(birch, 2)).toThrow("sight: cells");
     const forest: Seen = new SightForest([new PlacedSight(sight)]);
     for (const asked of [sight, new PlacedSight(sight), forest]) {
@@ -176,6 +178,14 @@ describe("a forest", () => {
     let visits = 0;
     new SightForest([tree]).each(at(x, top + 20, z), at(x + reach + 40, foot, z), 0.4, () => { visits++; });
     expect(visits).toBe(0);
+  });
+  it("meets a tree an upright line only touches, up or down", () => {
+    const tree = new PlacedSight(sight), [x, z, foot, top, reach] = tree.bounds(), beside = x + reach + 0.4 - 1e-12;
+    for (const [from, to] of [[top + 4, foot + 1], [foot + 1, top + 4]]) {
+      let visits = 0;
+      new SightForest([tree]).each(at(beside, from, z), at(beside, to, z), 0.4, () => { visits++; });
+      expect(visits).toBe(1);
+    }
   });
   it("stops visiting when told to", () => {
     let visits = 0;

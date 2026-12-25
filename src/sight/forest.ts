@@ -58,7 +58,7 @@ export class SightForest implements Seen {
     const ox = eye.x, oy = eye.y, oz = eye.z, dx = target.x - ox, dy = target.y - oy, dz = target.z - oz;
     if (!Number.isFinite(ox + oy + oz + dx * dx + dy * dy + dz * dz)) throw RangeError("sight: eye and target are finite points");
     if (!(radius >= 0 && radius < Infinity)) throw RangeError("sight: radius is a length in metres");
-    const { bounds: B, start, cell, wide, deep } = this, inverse = 1 / (dx * dx + dz * dz || 1e-24), reach = this.reach + radius;
+    const { bounds: B, start, cell, wide, deep } = this, level = dx * dx + dz * dz, upright = level === 0, inverse = upright ? 1 : 1 / level, reach = this.reach + radius;
     const low = Math.min(oy, oy + dy) - radius, high = Math.max(oy, oy + dy) + radius;
     // The grid's own space: every row the line passes within `reach` of, and
     // of each the cells beside the part of the line that does.
@@ -78,8 +78,9 @@ export class SightForest implements Seen {
         const x = B[k] - ox, z = B[k + 1] - oz, u = (x * dx + z * dz) * inverse;
         const nx = x - dx * u, nz = z - dz * u, near = B[k + 4] + radius, apart = near * near - nx * nx - nz * nz;
         if (apart < 0 || B[k + 2] > high || B[k + 3] < low) continue;
-        // The part of the line over the tree's circle, and its two heights.
-        const half = Math.sqrt(apart * inverse), enters = Math.max(0, u - half), leaves = Math.min(1, u + half);
+        // The part of the line over the tree's circle, all of an upright one,
+        // and its two heights.
+        const half = upright ? 1 : Math.sqrt(apart * inverse), enters = Math.max(0, u - half), leaves = Math.min(1, u + half);
         if (enters > leaves) continue;
         const one = oy + dy * enters, two = oy + dy * leaves;
         if (Math.max(one, two) + radius < B[k + 2] || Math.min(one, two) - radius > B[k + 3]) continue;

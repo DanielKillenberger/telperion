@@ -20,6 +20,7 @@ export function crown(structure: Structure, leaves: readonly Pieces[], cells: nu
     }
   }
   const long = Math.max(...hi.map((h, a) => h - lo[a]));
+  if (!(long < Infinity)) throw RangeError("sight: the tree's foliage has a point that is not finite");
   // No leaf and no thin wood: an empty grid no line meets.
   if (!(long >= 0)) return { cell: 1, origin: new Float64Array(3), side: new Int32Array(3), bytes: new Uint8Array(0), density: new Float64Array(256) };
   // As many cells as a cube of `cells` a side holds, over the crown's own box;
