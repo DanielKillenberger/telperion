@@ -5,6 +5,7 @@
 //! room it used to be is one of the four views it offers, kept for judging
 //! geometry with nothing over it. It knows nothing about which tree it is or
 //! where the parameters came from.
+pub mod probe;
 mod buffer;
 mod camera;
 mod card;

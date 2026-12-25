@@ -203,7 +203,9 @@ impl ForestRenderer {
             }
             if let Some(table_group) = self.batch_state.table_group() {
                 let shadow_group = self.csm.group();
+                crate::probe::begin(&mut depth_p, "wood depth");
                 for crossfade in [false, true] {
+                    if crate::probe::off("wood") { break; }
                     for (verts, indices, indirect_args, _) in
                         self.curve_arena.draw_targets(crossfade)
                     {
@@ -220,9 +222,10 @@ impl ForestRenderer {
                         stats.draw_calls += 1;
                     }
                 }
+                crate::probe::end(&mut depth_p);
             }
         }
-        self.scene.record_ssao(encoder);
+        if !crate::probe::off("ssao") { self.scene.record_ssao(encoder); }
 
         let timestamps = timestamps.filter(|w| {
             w.beginning_of_pass_write_index.is_some() || w.end_of_pass_write_index.is_some()
@@ -284,6 +287,9 @@ impl ForestRenderer {
                 // placing it, so only the nearest one is shaded.
                 let mut fallback_tris = 0u32;
                 for &leaves in draws {
+                    let part = match leaves { Leaves::Depth => "leaf depth", Leaves::Lit => "leaf lit", Leaves::Fading => "leaf fading" };
+                    if crate::probe::off("leaves") || crate::probe::off(part) { continue; }
+                    crate::probe::begin(&mut pass, part);
                     for (&(bucket_id, _), slot) in &fol_pass.slots {
                         if !slot.active() {
                             continue;
@@ -306,10 +312,13 @@ impl ForestRenderer {
                             fallback_tris = fallback_tris.saturating_add(drawn.triangles);
                         }
                     }
+                    crate::probe::end(&mut pass);
                 }
+                crate::probe::begin(&mut pass, "wood lit");
                 for (verts, indices, indirect_args, tris) in
                     self.curve_arena.draw_targets(crossfade)
                 {
+                    if crate::probe::off("wood") { continue; }
                     let drawn = self.batch.draw_wood_indirect(
                         &mut pass,
                         scene_group,
@@ -326,6 +335,7 @@ impl ForestRenderer {
                     stats.triangles = stats.triangles.saturating_add(drawn.triangles);
                     curve_tris = curve_tris.saturating_add(drawn.triangles);
                 }
+                crate::probe::end(&mut pass);
                 let (emitted_inst, emitted_tris) = fol_pass.reported_counts(fallback_tris);
                 stats.foliage_instances = stats.foliage_instances.saturating_add(emitted_inst);
                 stats.triangles = stats.triangles.saturating_add(emitted_tris);

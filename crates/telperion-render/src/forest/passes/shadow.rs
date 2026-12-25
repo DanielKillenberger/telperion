@@ -97,6 +97,7 @@ impl ForestRenderer {
         }
         if let Some(table_group) = self.batch_state.table_group() {
             pass.set_bind_group(2, &self.atlas.carvings.caster, &[]);
+            crate::probe::begin(pass, if draw_stones { "near shadow wood" } else { "wide shadow wood" });
             if let Some((_, detail)) = &state.detail_light {
                 for (verts, indices, args) in self.curve_arena.detail_draw_targets() {
                     self.batch.draw_shadow_wood_indirect(
@@ -111,7 +112,7 @@ impl ForestRenderer {
             }
             for (p, pack) in state.wood_packs.iter().enumerate() {
                 let count = pack.index_count();
-                if count == 0 {
+                if count == 0 || crate::probe::off("shadow wood") {
                     continue;
                 }
                 if let (Some(verts), Some(indices)) = (
@@ -126,9 +127,11 @@ impl ForestRenderer {
                         .draw_shadow_wood(pass, light, table_group, verts, indices, pack);
                 }
             }
+            crate::probe::end(pass);
+            crate::probe::begin(pass, if draw_stones { "near shadow leaf" } else { "wide shadow leaf" });
             for (&(bucket_id, page_key), slot) in &state.foliage_packs {
                 let count = slot.pack.instance_count();
-                if count == 0 {
+                if count == 0 || crate::probe::off("shadow leaves") {
                     continue;
                 }
                 let lights = if (page_key & DETAIL_PAGE_FLAG) != 0 {
@@ -152,6 +155,7 @@ impl ForestRenderer {
                     );
                 }
             }
+            crate::probe::end(pass);
         }
     }
 }

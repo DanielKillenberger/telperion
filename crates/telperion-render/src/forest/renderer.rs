@@ -168,6 +168,9 @@ impl ForestRenderer {
         self.foliage_pipelines.inspecting = enabled;
     }
 
+    /// Scratch: swap leaf shader variant `i` in, or back out.
+    pub fn swap_variant(&mut self, i: usize) { self.batch.swap_variant(i); }
+
     /// Change the batched vegetation's shading without changing selection.
     pub fn set_diagnostic_mode(&mut self, mode: crate::DiagnosticMode) {
         use crate::DiagnosticMode::Off;

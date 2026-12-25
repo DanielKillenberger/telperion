@@ -36,6 +36,7 @@ pub(crate) struct ForestBatch {
     foliage_depth: crate::later::Later<wgpu::RenderPipeline>,
     plain: Plain,
     alternate: Option<Box<Plain>>,
+    variants: Vec<(crate::later::Later<wgpu::RenderPipeline>, Plain)>,
     pub(super) shadow_wood: crate::later::Later<wgpu::RenderPipeline>,
     pub(super) shadow_foliage: crate::later::Later<wgpu::RenderPipeline>,
     /// The depth-only module, kept so sculpted ground builds its caster
@@ -50,6 +51,10 @@ pub(crate) struct ForestBatch {
 }
 
 impl ForestBatch {
+    pub(super) fn swap_variant(&mut self, i: usize) {
+        std::mem::swap(&mut self.foliage_depth, &mut self.variants[i].0);
+        std::mem::swap(&mut self.plain, &mut self.variants[i].1);
+    }
     pub(super) fn swap_inspection(
         &mut self,
         gpu: &Gpu,
@@ -253,6 +258,28 @@ impl ForestBatch {
             "forest foliage depth",
         );
 
+        let variants = std::env::var("LEAF_VARIANTS").unwrap_or_default().split(',').filter(|s| !s.is_empty()).map(|dir| {
+            let read = |felt: bool| {
+                let (gpu, dir) = (gpu.clone(), dir.to_string());
+                crate::later::Module::from(move || {
+                    let end = if felt { "forest-foliage-with-felt.wgsl" } else { "forest-foliage.wgsl" };
+                    let file = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path())
+                        .find(|p| { let n = p.file_name().unwrap().to_str().unwrap().to_string(); n.ends_with(end) && !n.contains("inspect") }).unwrap();
+                    shaders::module(&gpu, "variant", std::fs::read_to_string(file).unwrap())
+                })
+            };
+            let (own, felt) = (read(false), read(true));
+            let depth = crate::pass::prepass_pipeline(gpu,
+                &[Some(scene_layout), Some(&table_layout), Some(shadow_layout), Some(&foliage_draw_layout)],
+                &own, surface, &crate::foliage::vertex_layout(),
+                Stage { vertex: "vertex", fragment: "depth_only" }, "variant depth");
+            let mut plain = Plain::new(gpu, scene_layout, shadow_layout, &table_layout, &foliage_draw_layout, surface,
+                &wood_mod, &own, Some(felt.clone()), Some(peeling_module.clone()));
+            plain.unlaid = Some(Blades::new(gpu, [scene_layout, &table_layout, shadow_layout, &foliage_draw_layout], surface, &own, Some(felt),
+                [(Stage::LIT, Depth::Surface), (Stage { vertex: "vertex", fragment: "fragment_fade" }, Depth::Surface)]));
+            (depth, plain)
+        }).collect::<Vec<_>>();
+
         let shadow_wood = depth_pipeline(
             gpu,
             &[
@@ -292,6 +319,7 @@ impl ForestBatch {
             foliage_depth,
             plain,
             alternate: None,
+            variants,
             shadow_wood,
             shadow_foliage,
             shadow_module: shadow_mod,
@@ -509,6 +537,7 @@ struct Plain {
     wood_plain: [crate::later::Later<wgpu::RenderPipeline>; 2],
     wood_peeling: crate::later::OnDemand<[crate::later::Later<wgpu::RenderPipeline>; 2]>,
     blades: Blades<2>,
+    unlaid: Option<Blades<2>>,
 }
 
 impl Plain {
@@ -597,6 +626,7 @@ impl Plain {
             wood_plain,
             wood_peeling,
             blades,
+            unlaid: None,
         }
     }
 }

@@ -109,6 +109,7 @@ impl ForestBatch {
         pass.set_index_buffer(idx.slice(..), wgpu::IndexFormat::Uint32);
         pass.set_pipeline(match leaves {
             Leaves::Depth => &self.foliage_depth,
+            Leaves::Lit if crate::probe::off("leaf depth") => &self.plain.unlaid.as_ref().unwrap().select(felt)[0],
             Leaves::Lit => &self.plain.blades.select(felt)[0],
             Leaves::Fading => &self.plain.blades.select(felt)[1],
         });
