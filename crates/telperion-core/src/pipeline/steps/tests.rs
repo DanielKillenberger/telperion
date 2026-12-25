@@ -93,6 +93,10 @@ fn strays(g: &Grown) -> Vec<Strays> {
     g.steps.iter().map(stray).collect()
 }
 
+fn highest(c: &Curve) -> f64 {
+    c.points.iter().map(|p| p.centre.y).fold(0.0, f64::max)
+}
+
 fn aged(preset: Preset, age: Option<f64>, seed: u32) -> Family {
     let mut f = preset.parameters();
     f.age = age.unwrap_or(f.age);
@@ -123,10 +127,16 @@ fn holds(name: &str, g: &Grown) {
         );
         // Bare twigs are thinner than a sample, so where a row of samples
         // first meets one is chance: their outline is printed, not held, and
-        // their height is held more loosely.
+        // their height is read off the wood itself.
         let bare = s.foliage.indices.is_empty();
-        let share = if bare { 0.035 } else { 0.015 };
-        assert!(t.top <= pixel.max(share * t.height), "{name}: {t:?}");
+        let ys = s.wood.positions.iter().skip(1).step_by(3);
+        let off = (ys.fold(0.0f64, |top, &y| top.max(y.into())) - highest(&g.curve)).abs();
+        let (top, bar) = if bare {
+            (off, pixel)
+        } else {
+            (t.top, pixel.max(0.015 * t.height))
+        };
+        assert!(top <= bar, "{name}: {top} m off, {t:?}");
         assert!(
             bare || t.outline <= (2.0 * pixel).max(0.025 * t.height),
             "{name}: {t:?}"
@@ -140,9 +150,7 @@ fn holds(name: &str, g: &Grown) {
 fn every_step_keeps_the_height_the_outline_and_the_cover() {
     use Preset::*;
     for (name, family) in [
-        // Its bare top is chance: with either set of rows one tree
-        // in twelve leaves the bar, and none does under its needles.
-        ("sapling", aged(NorwaySpruce, Some(9.0), 3)),
+        ("sapling", aged(NorwaySpruce, Some(9.0), 2)),
         ("young cherry", aged(YoshinoCherry, Some(8.0), 0)),
         ("young birch", aged(SilverBirch, Some(8.0), 0)),
         ("young oak", aged(OregonWhiteOak, Some(12.0), 0)),
@@ -174,7 +182,6 @@ fn every_step_keeps_the_height_the_outline_and_the_cover() {
 fn a_longer_side_twig_does_not_take_the_leaders_place() {
     let mut curve = grown(&aged(Preset::OregonWhiteOak, Some(12.0), 0)).curve;
     let (mut run, point) = (curve.runs[0], curve.points[0]);
-    let highest = |c: &Curve| c.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
     (curve.runs, curve.points) = (Vec::new(), Vec::new());
     // A bare pole, a shoot of 0.1 m on its top and one of 0.16 m to its side.
     let top = Vec3::new(0.0, 4.0, 0.0);
