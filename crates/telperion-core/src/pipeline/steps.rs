@@ -4,8 +4,9 @@
 //! A step draws leaves, flowers and thin twigs in groups of one size. Each
 //! group is this tree's own: one leaf stands in the group's place with its
 //! directions and spread, and one of its twigs with the width of them all.
-//! What a step covers is then solved to what the tree itself covers, so a far
-//! crown is neither thinner nor lower than a near one.
+//! What a step covers, and how much of that is wood no leaf hides, are then
+//! solved to what the tree itself shows, so a far crown is neither thinner nor
+//! lower nor darker than a near one.
 use crate::{
     math::{Transcendental, Vec3},
     mesh,
@@ -17,6 +18,7 @@ use std::f64::consts::SQRT_2;
 mod boxes;
 mod cover;
 mod crown;
+mod facing;
 mod parts;
 mod solid;
 mod spread;
@@ -148,9 +150,10 @@ pub(super) fn build(
     }
     let mut steps = Vec::new();
     let mut fine = false;
+    let mut widths = [1.0; 2];
     while !fine && (steps.is_empty() || size(rung) >= request.finest) {
         let step;
-        (step, fine) = tree.step(size(rung));
+        (step, fine) = tree.step(size(rung), &mut widths);
         steps.push(step);
         rung -= 1;
     }
@@ -160,7 +163,8 @@ pub(super) fn build(
 /// The twigs of a grown tree for a view from close by.
 pub(super) fn twigs(curve: &Curve, ages: BarkAges) -> Result<Twigs> {
     let tree = Tree::new(curve, [None, None], ages)?;
-    let (wood, _, wide) = tree.wood(NEAR);
+    let (wood, tubes) = tree.wood(NEAR);
+    let wide = tree.twigs(&wood, &tubes);
     Ok(Twigs {
         error: NEAR,
         under: LIMB,
@@ -176,9 +180,11 @@ struct Tree<'a> {
     /// Its longest side in metres.
     across: f64,
     empty: Cover,
-    /// The samples its wood alone covers, and all of it.
+    /// The samples its wood alone covers, all of it covers, and those at
+    /// which its wood is seen between the leaves.
     bare: f64,
     whole: f64,
+    seen: f64,
 }
 
 impl<'a> Tree<'a> {
@@ -206,35 +212,50 @@ impl<'a> Tree<'a> {
             empty,
             bare,
             whole: cover.area(),
+            seen: cover.bare(),
         })
     }
 
-    /// Its wood in groups of `size`, what that covers and how much wider than
-    /// their own its twigs are to be.
-    fn wood(&self, size: f64) -> (Wood<'_>, Cover, f64) {
+    /// Its wood in groups of `size`, and what the tubes of it cover.
+    fn wood(&self, size: f64) -> (Wood<'_>, Cover) {
         let wood = Wood::new(self.curve, size * THIN, size * STRAY, size);
         let mut cover = self.empty.clone();
         wood.cover_tubes(&mut cover);
-        let twigs = solved(self.bare, &cover, &|wide, c| wood.cover_sticks(wide, c));
-        wood.cover_sticks(twigs, &mut cover);
-        (wood, cover, twigs)
+        (wood, cover)
+    }
+
+    /// How much wider than their own the twigs of `wood` are to be, for it to
+    /// cover beside its `tubes` what the tree's own wood does.
+    fn twigs(&self, wood: &Wood, tubes: &Cover) -> f64 {
+        solved(self.bare, tubes, &|wide, cover| {
+            wood.cover_sticks(wide, cover);
+        })
     }
 
     /// The tree in groups of `size`, and whether a finer step would only draw
-    /// it one by one.
-    fn step(&self, size: f64) -> (Step, bool) {
+    /// it one by one. `widths` are those of the twigs and the leaves of the
+    /// step before, and become its own.
+    fn step(&self, size: f64, widths: &mut [f64; 2]) -> (Step, bool) {
         // Twigs are gathered wider the more of the tree its leaves make up,
         // which hide them: up to twice as wide, and no wider on a bare one.
         let leafy = 1.0 - self.bare / self.whole.max(self.bare).max(1.0);
-        let (wood, cover, twigs) = self.wood(size * (1.0 + leafy));
+        let (wood, tubes) = self.wood(size * (1.0 + leafy));
         let crowns: [Option<(&Crown, Pieces)>; 2] = self
             .crowns
             .each_ref()
             .map(|c| c.as_ref().map(|c| (c, c.pieces(size))));
         let held = || crowns.iter().flatten();
-        let wide = solved(self.whole, &cover, &|wide, cover| {
-            held().for_each(|(c, p)| c.cover_pieces(p, wide, cover));
-        });
+        let shown = |[twigs, wide]: [f64; 2]| {
+            let mut cover = tubes.clone();
+            wood.cover_sticks(twigs, &mut cover);
+            held().for_each(|(c, p)| c.cover_pieces(p, wide, &mut cover));
+            [cover.area(), cover.bare()]
+        };
+        *widths = match held().next() {
+            None => [self.twigs(&wood, &tubes), 1.0],
+            Some(_) => both([self.whole, self.seen], *widths, &shown),
+        };
+        let [twigs, wide] = *widths;
         let mut foliage = StepFoliage::default();
         for crown in &crowns {
             foliage.flowers = foliage.placements.len();
@@ -277,6 +298,43 @@ fn solved(area: f64, under: &Cover, draw: &dyn Fn(f64, &mut Cover)) -> f64 {
         wide = (wide + (wanted - added) / gain).clamp(-3.0, 3.0);
     }
     wide.exp_fixed()
+}
+
+/// The widths of the twigs and of the leaves, tried first at `widths`, at which
+/// `shown` is `wanted`: the area covered, and the wood seen in it.
+fn both(wanted: [f64; 2], widths: [f64; 2], shown: &dyn Fn([f64; 2]) -> [f64; 2]) -> [f64; 2] {
+    let mut at = widths.map(f64::ln_fixed);
+    // How each width answers what is short of each, first as most trees do.
+    let mut by = [[1.0, 1.4], [2.3, 0.0]];
+    let mut last: Option<[[f64; 2]; 2]> = None;
+    for _ in 0..8 {
+        let got = shown(at.map(f64::exp_fixed));
+        let short = [0, 1].map(|k| (wanted[k].max(1.0) / got[k].max(1.0)).ln_fixed());
+        if short[0].abs() < 4e-3 && short[1].abs() < 2e-2 {
+            break;
+        }
+        if let Some([moved, before]) = last {
+            // Broyden's step: the least change of `by` that fits the last try.
+            let gone = [before[0] - short[0], before[1] - short[1]];
+            let said = by.map(|b| b[0] * gone[0] + b[1] * gone[1]);
+            let back = [0, 1].map(|k| moved[0] * by[0][k] + moved[1] * by[1][k]);
+            let scale = moved[0] * said[0] + moved[1] * said[1];
+            if scale.abs() > 1e-9 {
+                for i in 0..2 {
+                    for k in 0..2 {
+                        by[i][k] += (moved[i] - said[i]) * back[k] / scale;
+                    }
+                }
+            }
+        }
+        let to = [0, 1].map(|i| {
+            let step: f64 = by[i][0] * short[0] + by[i][1] * short[1];
+            (at[i] + step.clamp(-1.0, 1.0)).clamp(-3.0, 3.0)
+        });
+        last = Some([[to[0] - at[0], to[1] - at[1]], short]);
+        at = to;
+    }
+    at.map(f64::exp_fixed)
 }
 
 #[cfg(test)]
