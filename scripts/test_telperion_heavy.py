@@ -193,6 +193,130 @@ class Turns(unittest.TestCase):
         self.assertIsNone(heavy.refusal(waiting, 1, 9, None, None, 0), "a desk without a card")
 
 
+class Ranks(OwnState):
+    """Which rank a job gets, and what the queue and `status` make of it."""
+
+    def setUp(self):
+        super().setUp()
+        self.desk, self.children = FakeDesk(), []
+        self.addCleanup(lambda: [(child.kill(), child.wait()) for child in self.children])
+        self.git = ""  # what `git worktree list` prints
+        output = mock.patch.object(heavy, "output", lambda *_: self.git)
+        output.start()
+        self.addCleanup(output.stop)
+
+    def ticket(self, place, since, state="waiting", **more):
+        """A ticket held by a process of its own; its number."""
+        self.children.append(subprocess.Popen(["sleep", "60"]))
+        pid = self.children[-1].pid
+        heavy.save(self.files, {**job(pid, self.desk.clock + since, 8), "born": heavy.born(pid), "state": state,
+                                "worktree": place, "command": "x", "minutes": None, **more})
+        return pid
+
+    def call(self, *argv):
+        out, told = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(told):
+            code = heavy.main([str(word) for word in argv], self.desk, self.files)
+        return code or 0, out.getvalue() + told.getvalue()
+
+    def order(self):
+        """The waiting jobs' numbers as `status` lists them."""
+        lines = self.call("status")[1].split("Waiting:")[1].split("Ranks:")[0].splitlines()[1:]
+        return [int(line.split(":")[0]) for line in lines]
+
+    def test_first_and_last_worktrees_and_jobs_and_back(self):
+        a, b, c = (self.ticket(f"/w/{name}", since) for since, name in enumerate(("aa", "bb", "cc")))
+        self.assertEqual(self.order(), [a, b, c])
+        self.assertEqual(self.call("first", "/w/cc")[0], 0)
+        self.assertEqual(self.call("last", "aa")[0], 0)
+        self.assertEqual(self.order(), [c, b, a])
+        late = self.ticket("/w/cc", 9)
+        self.assertEqual(self.order(), [c, late, b, a], "one queued later has the rank too")
+        self.call("last", c)
+        self.assertEqual(self.order(), [late, b, a, c], "a job's own rank goes before its worktree's")
+        self.assertIn("first, as its worktree", self.call("normal", c)[1])
+        self.assertEqual(self.order(), [c, late, b, a])
+        self.call("normal", "cc")
+        self.call("normal", "aa")
+        self.assertEqual(self.order(), [a, b, c, late])
+
+    def test_a_rank_ends_by_itself_and_starts_anew_when_set_again(self):
+        a, b = self.ticket("/w/aa", 0), self.ticket("/w/bb", 1)
+        self.call("first", "bb")
+        self.desk.clock += 3 * 3600
+        self.assertIn("first, 60 min left  /w/bb", self.call("status")[1])
+        self.call("first", "bb")
+        self.desk.clock += 4 * 3600 - 1
+        self.assertEqual(self.order(), [b, a])
+        self.desk.clock += 1
+        self.assertEqual(self.order(), [a, b])
+        self.assertIn("Ranks: none", self.call("status")[1])
+        self.call("first", b, "--hours", "24")
+        self.assertIn(f"first, 1440 min left  job {b}", self.call("status")[1])
+        for hours in ("0", "25"):
+            with self.assertRaises(SystemExit):
+                self.call("first", "bb", "--hours", hours)
+
+    def test_a_missing_or_damaged_file_holds_no_ranks(self):
+        a, b = self.ticket("/w/aa", 0), self.ticket("/w/bb", 1)
+        for text in (None, "", "{", "[1]", "3", '{"/w/bb": 1}', '{"/w/bb": ["first"]}',
+                     '{"/w/bb": ["first", "x"]}', '{"/w/bb": [[], 9e9]}', "\0\0"):
+            with self.subTest(text):
+                if text is not None:
+                    self.files.ranks.write_text(text)
+                self.assertEqual(self.order(), [a, b])
+        self.call("first", "bb")
+        self.assertEqual(self.order(), [b, a], "and a new rank replaces it")
+
+    def test_a_name_must_fit_one_worktree(self):
+        self.ticket("/w/pine-one", 0)
+        running = self.ticket("/w/pine-two", 1, state="running")
+        code, told = self.call("first", "pine-")
+        self.assertEqual(code, 1)
+        self.assertIn("'pine-' fits 2 worktrees\n  /w/pine-one\n  /w/pine-two", told)
+        for name in ("no-such-tree", "", running, 1):
+            with self.subTest(name):
+                code, told = self.call("first", name)
+                self.assertEqual(code, 1)
+                self.assertIn(f"no waiting job {name}" if name in (running, 1) else f"{name!r} fits no worktrees",
+                              told)
+        self.assertFalse(self.files.ranks.exists())
+        self.ticket("/w/pine", 2)
+        self.assertIn("/w/pine\n", self.call("first", "/w/pine")[1], "a whole path is never ambiguous")
+
+    def test_a_folder_is_named_by_its_path_before_any_job_is_queued(self):
+        tree, scratch = self.at / "tree", self.at / "scratch"
+        for folder in (tree / ".git", tree / "src", scratch):
+            folder.mkdir(parents=True)
+        self.ticket(f"{scratch}-two", 0)
+        self.ticket(f"/var{scratch}/one", 0)
+        self.assertIn(f"{tree}\n", self.call("first", tree / "src")[1])
+        self.assertIn(f"{scratch}\n", self.call("first", f"{scratch}/")[1])
+        late = self.ticket(str(scratch), 5)
+        self.assertEqual(self.order()[0], late)
+
+    def test_a_worktree_of_this_checkout_is_known_before_its_first_job(self):
+        self.git = "worktree /w/new-one\nHEAD 1\n\nworktree /w/other\n"
+        self.assertIn("/w/new-one\n", self.call("first", "new-")[1])
+
+    def test_a_first_job_that_arrives_late_gets_the_kept_room(self):
+        """5 GB free: neither 8 GB job fits, and a 4 GB one does."""
+        old, late = self.ticket("/w/aa", 0), self.ticket("/w/bb", 1200, card=True)
+        small = self.ticket("/w/cc", 1300, mem=4)
+        self.call("first", "bb")
+        jobs = heavy.in_order(heavy.tickets(self.files, {}),
+                              heavy.ranks_in_force(self.files, self.desk.clock))
+        self.assertEqual([one["pid"] for one in jobs], [late, old, small])
+
+        def why(pid, free, minute, held=None):
+            return heavy.refusal(jobs, pid, free, QUIET, held, self.desk.clock + minute * 60)
+        self.assertIsNone(why(small, 5, 29), "the oldest is overdue, but it is not the head")
+        self.assertIn("memory", why(small, 5, 30), "now the head is")
+        self.assertIsNone(why(old, 9, 30, heavy.ALONE), "the head lacks only the card, which this one does not take")
+        self.assertIsNone(why(late, 8, 22))
+        self.assertIn("memory", why(old, 8, 22), "what the head can start with is left to it")
+
+
 class Card(unittest.TestCase):
     def test_each_scope_s_memory_counts_whatever_kind_of_process_took_it(self):
         apps = "".join(f"<process_info><pid>{pid}</pid><type>{kind}</type><used_memory>{taken}</used_memory>"
@@ -349,6 +473,18 @@ class Whole(OwnState):
         self.assertTrue(self.ran("stays"), "the one left gets the card")
         self.assertFalse((self.at / "waits").exists())
         self.assertEqual(self.heavy("cancel", "1").wait(10), 1)
+
+    def test_a_rank_reaches_the_jobs_that_already_wait(self):
+        self.heavy("1", "--card", *self.running("holds"))
+        self.assertTrue(self.ran("holds"))
+        older = self.heavy("1", "--card", "--", *self.marks("older"))
+        self.assertTrue(eventually((self.files.jobs / f"{older.pid}.json").exists))
+        younger = self.heavy("1", "--card", "--", *self.marks("younger"))
+        self.assertTrue(eventually((self.files.jobs / f"{younger.pid}.json").exists))
+        self.assertEqual(self.heavy("first", str(younger.pid)).wait(10), 0)
+        (self.at / "done").touch()
+        self.assertTrue(self.ran("younger"))
+        self.assertFalse((self.at / "older").exists())
 
     def test_a_queue_process_told_to_end_ends_its_job(self):
         child = self.heavy("1", "--card", "--", *self.marks("up", "exec sleep 60"))
