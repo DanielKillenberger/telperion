@@ -47,6 +47,7 @@ New since 0.5.0. Until 1.0 you build it from this repository; 1.0 brings a Linux
 
 - **Four new trees (#227).** Yoshino cherry, Scots pine, weeping willow and Japanese maple. With them, 11 species and the Ordinary baseline ship.
 - **Oregon white oak (#241).** The crown is upright, broad and lobed at ages 40 and 80, where it used to be sparse around a few poles.
+- **Norway spruce.** The tree droops as a real one does: its limbs fall from the stem, its side shoots hang from them, and its tiers are uneven. It grows taller, 25 m where it was 21 m at 60 years with seed 1, and young trees have a fuller crown.
 - **Cherry flowers (#316).** The Yoshino cherry carries flowers of their real size on their own stalks. The median width went from 41 to 32 mm, petals of one cluster almost never cut through each other, and side buds of young wood flower too.
 
 ### Growth and geometry
