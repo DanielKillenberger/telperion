@@ -5820,6 +5820,42 @@
     "reason": "Only grounded props blend out their bearer motion below the attachment."
   },
   {
+    "path": "crates/telperion-core/src/wind/carry.rs",
+    "site": ". min ( MEMORY )",
+    "classification": "algorithm",
+    "reason": "The longest time one late frame of sway steps through: past four seconds a tree's sway no longer tells of what it was. It shapes how a built tree moves and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/carry.rs",
+    "site": "const HEAD : usize = 14 ;",
+    "classification": "algorithm",
+    "reason": "How many words a carried solver's header takes on the wire: a layout, not a limit."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/carry.rs",
+    "site": "const LIMB : usize = 41 ;",
+    "classification": "algorithm",
+    "reason": "How many words one carried limb takes on the wire: a layout, not a limit."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/carry.rs",
+    "site": "for limb in words [ HEAD . . ] . chunks_exact ( LIMB ) {",
+    "classification": "algorithm",
+    "reason": "Reads every limb a carried solver holds, one layout's width at a time."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/carry.rs",
+    "site": "if ! ( 4 . . LIMB ) . all ( | k | f ( k ) . is_finite ( ) ) | | f ( 10 ) < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "A carried limb with a measure that is not finite, or no length, is refused by name; it caps no count."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/carry.rs",
+    "site": "if ! self . running ( ) | | gap < 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "A sway that has not begun, or whose clock runs backwards, steps one frame like any other; it limits nothing that grows."
+  },
+  {
     "path": "crates/telperion-core/src/wind/body.rs",
     "site": "if ! qn . is_finite ( ) | | qn < = 1e - 8 {",
     "classification": "numeric",
