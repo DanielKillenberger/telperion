@@ -18,7 +18,7 @@ Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` wi
 
 Our own trees and published trees follow different rules:
 
-- **Official trees** are the presets the deployed site ships. The API answers their names, summary, family, seed, age and revisions from `src/browser/presets.generated.ts`, and a card's picture is drawn from the same table, so a changed preset is in the library with the deploy that carries it. Nothing is run by hand. The stored row holds only the tree's place in the library: that it is listed, its tags and its date. Search still reads the stored name, and a new preset is listed once the seed below has added its row.
+- **Official trees** are the presets the deployed site ships. The API answers their names, summary, family, seed and age from `src/browser/presets.generated.ts` with the build's own core version and parameter revision, and a card's picture is drawn from the same presets, so a changed preset is in the library with the deploy that carries it. Nothing is run by hand. The stored row holds only the tree's place in the library: that it is listed, its tags and its date. Search still reads the stored name, and a new preset is listed once the seed below has added its row.
 - **Published trees** are never rewritten. They are stored and returned as their maker sent them.
 
 Every reader completes an older family through `library/hydrate.ts`. A release that adds a parameter row gives it an answer there: the value that draws an older tree as it was. `apps/studio/hydrate.test.ts` opens families stored by an earlier release and names a row without one.
@@ -97,7 +97,7 @@ node scripts/library-seed.mjs > /tmp/telperion-seed.sql
 npx wrangler@4 d1 execute telperion-library --remote --file /tmp/telperion-seed.sql
 ```
 
-The seed leaves existing IDs alone, which is enough: the values in an official row are not read (above). It makes one exception: it deletes an official `ordinary` row an earlier seed added, since Ordinary is the engine's baseline and not a listed species. Create a Turnstile widget restricted to the public hostname. Protect /api/admin/* on every serving hostname with Cloudflare Access, allowing only moderators. Restrict or redirect alternative Pages domains. The function additionally requires an Authorization bearer token. At the prompts supply the widget secret and independent random values for the salt and admin token. Never put secrets in Vite variables, Git or Wrangler config.
+The seed leaves existing IDs alone, which is enough: the library shows the shipped preset, not the values in an official row (above). It makes one exception: it deletes an official `ordinary` row an earlier seed added, since Ordinary is the engine's baseline and not a listed species. Create a Turnstile widget restricted to the public hostname. Protect /api/admin/* on every serving hostname with Cloudflare Access, allowing only moderators. Restrict or redirect alternative Pages domains. The function additionally requires an Authorization bearer token. At the prompts supply the widget secret and independent random values for the salt and admin token. Never put secrets in Vite variables, Git or Wrangler config.
 
 ```sh
 npx wrangler@4 pages secret put TURNSTILE_SECRET --project-name telperion
