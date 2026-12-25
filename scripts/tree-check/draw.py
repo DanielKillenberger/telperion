@@ -7,8 +7,9 @@ Per tree of <run>/trees.json it writes in <run>/drawn/<item>/:
   close.jpg     specimen 1: middle of the crown, shoots, one foliage unit, foot of the trunk
   numbers.json  the metrics of every specimen and what the family's rows say
 Needs ImageMagick and target/ci/examples/{headless,species_measure}
-(`cargo build --profile ci --examples`). It queues itself where telperion-heavy is
-installed; another machine, such as a MacBook, draws directly. card.mjs draws the library card.
+(`cargo build --profile ci --examples`). It queues each tree where telperion-heavy is
+installed; for many trees wait once, with `telperion-heavy 4 --share --minutes 30 -- python3 -I draw.py <run>`.
+Another machine, such as a MacBook, draws directly. card.mjs draws the library card.
 """
 
 import json
@@ -20,7 +21,8 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BIN = REPO + "/target/ci/examples/"
-QUEUE = shutil.which("telperion-heavy")
+# Inside a job of the queue, which sets TELPERION_CARD, nothing queues again.
+QUEUE = None if os.environ.get("TELPERION_CARD") else shutil.which("telperion-heavy")
 CROWN = {"fill": 2.6, "targetHeight": 0.7, "elevation": 4}
 
 
@@ -83,35 +85,28 @@ def shots(metrics):
     ]
 
 
-def stills(raw, seeds, metrics):
-    """Draws the eight stills and returns specimen 1's count of florets."""
-    script = " && ".join(
-        shlex.join(
-            [
-                BIN + "headless",
-                "--preset",
-                "ordinary",
-                "--seed",
-                str(seeds[n]),
-                "--family",
-                f"{raw}/f{n}.json",
-                "--out",
-                f"{raw}/t{k}.png",
-                "--size",
-                "760x760",
-                "--camera",
-                json.dumps(camera),
-                *more,
-            ]
-        )
-        for k, (n, camera, more) in enumerate(shots(metrics))
-    )
-    ran = queued(script, "3", "--share")
+def still(raw, n, seed, name, camera, more=()):
+    """The command that draws specimen `n` of the families in `raw` to <raw>/<name>.png."""
+    command = [BIN + "headless", "--preset", "ordinary", "--seed", str(seed), "--family", f"{raw}/f{n}.json"]
+    command += ["--out", f"{raw}/{name}.png", "--size", "760x760", "--camera", json.dumps(camera), *more]
+    return shlex.join(command)
+
+
+def drawn(commands):
+    """Runs the commands as one job on the shared card and returns what they print."""
+    ran = queued(" && ".join(commands), "3", "--share")
     if ran.returncode:
         raise RuntimeError(ran.stderr.strip()[-300:])
-    return int(
-        next(line for line in ran.stdout.split("\n") if " florets" in line).split(" florets")[0].split()[-1]
+    return ran.stdout
+
+
+def stills(raw, seeds, metrics):
+    """Draws the eight stills and returns specimen 1's count of florets."""
+    said = drawn(
+        still(raw, n, seeds[n], f"t{k}", camera, more) for k, (n, camera, more) in enumerate(shots(metrics))
     )
+    line = next(line for line in said.split("\n") if " florets" in line)
+    return int(line.split(" florets")[0].split()[-1])
 
 
 def value(metrics, key, part="value"):

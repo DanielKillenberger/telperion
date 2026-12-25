@@ -1,18 +1,28 @@
-# Sorting the faults: parameters, engine, or not known yet
+# Sorting the faults: an ending for each
 
-This step runs after both judges have answered. The judges look at pictures only and never read this file. Whoever sorts is neither the maker of the tree nor one of its judges, never changes a fault or its weight, and says nothing on whether the species passes.
+This step runs after both judges have answered. The judges look at pictures only and never read this file. Whoever sorts is neither the maker of the tree nor one of its judges, never changes a fault or its weight, and says nothing on whether the tree is good enough.
 
-Take every fatal or major fault in `to_sort` of `<run>/result.json`. Two judges on the same fault count once. Leave minor faults out. Give each fault one answer.
+Take every fault in `<run>/faults.json` that has no `ending`. Where a judge or an earlier round has named the same fault already, write `"same_as": <its id>` and no ending. A mended fault that a later round names again is open again: its new entry takes `same_as` and, once it is settled, an ending of its own. Notes need nothing. Give each fault one answer.
 
-1. **Repairable.** Name the parameters, today's values, the bounds and the direction. Say whether a picture has shown it or it is still to be tried. Check first that a parameter which looks useless is not merely asleep: `docs/parameters.md` says under "dormant" what wakes it.
-2. **Needs an engine change.** Only when `gap.py check` says so. It asks for the proof below.
-3. **Not known yet.** Name the one try that would settle it. Files nothing.
+| `ending` | When | Write beside it |
+|---|---|---|
+| `mended` | a change was kept, and the new picture shows the fault gone | `rows`: `{"/a/row": [from, to]}`. For a misleading card (P), `card`: what the new one shows |
+| `engine gap` | `gap.py check` says "engine change", or an open or parked spec has it | `spec`: its name |
+| `defect` | what is already built does not work, or a parameter that should act changes nothing | `report`: where it is reported, with its picture |
+| `not a fault` | the photograph contradicts the judge | `photograph`: its file, from the run folder; `shows`: what it shows instead |
+| none: the fault is open | repairable, or not known yet | `next`: the move or the one try that would settle it |
 
-When in doubt between 2 and 3, it is 3. A parameter nobody has tried never proves that parameters cannot do it.
+A fault whose target is a number may also carry `target` and `measured`.
 
-A plain defect in what is already built is none of the three: it goes out as an ordinary bug report with its picture. A parameter that should act and changes nothing is such a defect. It looks like an engine gap, because the extreme is tried and the tree does not move, but the missing cause is there and only unread.
+**Repairable.** Name the parameters, today's values, the bounds and the direction. Say whether a picture has shown it or it is still to be tried. Check first that a parameter which looks useless is not merely asleep: `docs/parameters.md` says under "dormant" what wakes it.
 
-## Proof for an engine change
+**The photograph comes before the judge.** Both judges can ask for the same wrong thing: for the teak they ask for spreading limbs although the photographs show steep ones.
+
+When in doubt whether it is a gap, it stays open. A parameter nobody has tried never proves that parameters cannot do it.
+
+A parameter that should act and changes nothing looks like an engine gap, because the extreme is tried and the tree does not move, but the missing cause is there and only unread.
+
+## Proof for an engine gap
 
 Start a `tune` session of the species (`docs/tuning-harness.md`), write `gap.json`, let `telperion-heavy 4 --share -- python3 -I scripts/tree-check/gap.py try gap.json` grow the tries, look at the pictures, then fill in the rest:
 
@@ -25,6 +35,7 @@ Start a `tune` session of the species (`docs/tuning-harness.md`), write `gap.jso
 | `rows` | every parameter that could plausibly do it: `row`, `why` it does not reach the tree, `source` for a `/traits/wood` row; `try` adds `tries` |
 | `rows[].awake`, `rows[].flat`, `rows[].seen` | only when asked: why a row that did nothing is not asleep; why two values may give one tree; what a row of colour or shading changed in the pictures |
 | `picture`, `view` | the iteration that comes nearest, and the picture in its folder that shows the fault, if not `sheet.png` |
+| `against` | only where two needs pull against each other: `fault`, the one that gets worse as the first is mended, and `picture`, the iteration that mends it instead. One gap, with both tries as its proof |
 | `missing` | what the plant lacks in its own terms: a growth cause, an organ or a material rule |
 | `proposal` | `row`, `meaning`, `unit`, `low`, `high`: continuous, asleep at 0, for every tree, never a species |
 | `cause`, `organ`, `seeds` | the three botanical questions of `AGENTS.md`: a cause and not a shape or a count; could an existing organ do it if a restriction were lifted; do different seeds still differ |
@@ -37,7 +48,7 @@ Every row is tried at both ends and at two values between, one row at a time. A 
 
 `gap.py file` writes on the branch at hand and publishes nothing.
 
-- **An open or parked spec has it**: one dated line in its Decision Context with the tree, the fault and where the evidence is. The spec's cause must explain this fault; if that is only likely, the answer is "not known yet". If its criteria would leave this species out, add that by hand.
+- **An open or parked spec has it**: one dated line in its Decision Context with the tree, the fault and where the evidence is. The spec's cause must explain this fault; if that is only likely, the fault stays open. If its criteria would leave this species out, add that by hand.
 - **No spec has it**: one new spec in `.flow/specs/open/`, however many species show it. The next species with the gap joins it by naming it `same`.
 
 A gap whose spec exists already may be sorted by naming the spec, without new tries. This step builds nothing.

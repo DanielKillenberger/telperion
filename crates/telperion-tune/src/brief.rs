@@ -10,7 +10,7 @@ use telperion_core::{blend, catalogue, params, presets::Preset, Family};
 use crate::reply::Refusal;
 
 /// The brief's fields, as a refusal offers them.
-pub const FIELDS: [&str; 9] = [
+pub const FIELDS: [&str; 11] = [
     "id",
     "names",
     "base",
@@ -20,6 +20,8 @@ pub const FIELDS: [&str; 9] = [
     "targets",
     "references",
     "sourced",
+    "seen",
+    "faults",
 ];
 
 #[derive(Debug, Clone)]
@@ -42,6 +44,10 @@ pub struct Brief {
     pub references: Vec<PathBuf>,
     /// The physiology rows that carry a source, each with its citation.
     pub sourced: BTreeMap<String, String>,
+    /// The photograph or source each target was read from.
+    pub seen: BTreeMap<String, String>,
+    /// What is still wrong, in words: the questions a sheet is asked.
+    pub faults: Vec<String>,
 }
 
 /// The preset a session starts from where its brief names none, and a row
@@ -196,6 +202,22 @@ impl Brief {
             let source = source.ok_or_else(|| bad("sourced", "gives each row its citation"))?;
             sourced.insert(row.clone(), source.to_string());
         }
+        let mut seen = BTreeMap::new();
+        for (metric, from) in table(value, "seen", "maps a target to where it was read")? {
+            let from = from.as_str().filter(|s| !s.trim().is_empty());
+            let from = from.ok_or_else(|| bad("seen", "says in words where each was read"))?;
+            if !targets.contains_key(metric) {
+                let why = format!("has {metric}, which has no target");
+                return Err(bad("seen", &why).admits(json!(targets.keys().collect::<Vec<_>>())));
+            }
+            seen.insert(metric.clone(), from.to_string());
+        }
+        let faults = match &value["faults"] {
+            Value::Null => Vec::new(),
+            v => (v.as_array())
+                .and_then(|a| a.iter().map(|f| f.as_str().map(str::to_string)).collect())
+                .ok_or_else(|| bad("faults", "is a list of sentences"))?,
+        };
         let brief = Self {
             id,
             names,
@@ -206,6 +228,8 @@ impl Brief {
             targets,
             references,
             sourced,
+            seen,
+            faults,
         };
         brief.start()?;
         Ok(brief)
@@ -269,6 +293,12 @@ impl Brief {
         }
         if let Some(age) = self.age {
             brief["age"] = json!(age);
+        }
+        if !self.seen.is_empty() {
+            brief["seen"] = json!(self.seen);
+        }
+        if !self.faults.is_empty() {
+            brief["faults"] = json!(self.faults);
         }
         if !self.ages.is_empty() {
             brief["ages"] = json!(self.ages);

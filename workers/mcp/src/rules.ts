@@ -1,5 +1,5 @@
 /* The tree check's plain rules, as scripts/tree-check has them in Python
- * (tries.py, gap.py, rules.py, verdict.py). scripts/tree-check/cases.json is
+ * (tries.py, gap.py, rules.py, answers.py). scripts/tree-check/cases.json is
  * run against both, so neither can move alone. No model is asked here. */
 
 export interface Bounds { bounds: [number, number | null]; count: boolean }
@@ -113,12 +113,4 @@ export function specimens(seeds: readonly Specimen[]): Finding[] {
     }
   }
   return out;
-}
-
-export type Verdict = "PASS" | "REFUSE" | "DOUBT";
-
-/** The plain rule over a judge's findings and that judge's own verdict. */
-export function coded(found: readonly Finding[], own: Verdict): Verdict {
-  if (own === "REFUSE" || found.some(([, s]) => s === "fatal" || s === "major")) return "REFUSE";
-  return own === "DOUBT" || found.some(([, s]) => s === "unsure") ? "DOUBT" : "PASS";
 }

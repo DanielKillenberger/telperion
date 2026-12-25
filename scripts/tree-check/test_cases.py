@@ -11,7 +11,6 @@ sys.path.insert(0, HERE)
 import gap
 import rules
 import tries
-import verdict
 
 
 def row(case):
@@ -49,10 +48,6 @@ class Cases(unittest.TestCase):
             self.assertEqual([list(f) for f in rules.beyond(*case["args"])], case["found"])
         for case in self.each("specimens"):
             self.assertEqual([list(f) for f in rules.specimens(case["seeds"])], case["found"])
-
-    def test_coded(self):
-        for case in self.each("coded"):
-            self.assertEqual(verdict.coded(case["found"], case["own"]), case["verdict"])
 
 
 if __name__ == "__main__":

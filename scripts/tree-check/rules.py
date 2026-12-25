@@ -147,13 +147,6 @@ def judge(pack, n, age, phase):
     return out
 
 
-def verdict(findings):
-    s = {f[1] for f in findings}
-    return "REFUSE" if s & {"fatal", "major"} else "DOUBT" if "unsure" in s else "PASS"
-
-
 if __name__ == "__main__":
-    found = judge(
-        json.load(open(sys.argv[1])), json.load(open(sys.argv[2])), float(sys.argv[3]), float(sys.argv[4])
-    )
-    print(verdict(found), json.dumps(found))
+    pack, measured = (json.load(open(path)) for path in sys.argv[1:3])
+    print(json.dumps(judge(pack, measured, float(sys.argv[3]), float(sys.argv[4]))))
