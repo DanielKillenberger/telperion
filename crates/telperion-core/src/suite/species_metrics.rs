@@ -427,7 +427,7 @@ fn nearly_equal_stems_are_counted_at_half_height_and_at_the_foot() {
 fn leaves_are_read_for_their_hang_and_the_gaps_between_them() {
     let (t, e, _) = fixture();
     // A leaf at each point, its axis turned `down` degrees below level.
-    let crown = |points: &[(f64, f64, f64)], down: f64| {
+    let placed = |points: &[(f64, f64, f64)], down: f64| {
         let (sin, cos) = down.to_radians().sin_cos();
         let mut leaves = Instances::new(Reference::spanning(
             Vec3::new(-20., 0., -20.),
@@ -439,8 +439,10 @@ fn leaves_are_read_for_their_hang_and_the_gaps_between_them() {
                 s, c, 0., 0., c, -s, 0., 0., 0., 0., -1., 0., x as f32, y as f32, z as f32, 1.,
             ]);
         }
-        measure(&t, &[0., 4., 0.], &e, points.len(), &leaves).unwrap()
+        leaves
     };
+    let read = |leaves: &Instances| measure(&t, &[0., 4., 0.], &e, leaves.len(), leaves).unwrap();
+    let crown = |points: &[(f64, f64, f64)], down: f64| read(&placed(points, down));
     let block = |keep: fn(i32) -> bool| -> Vec<(f64, f64, f64)> {
         let cells = |n: i32| (0..n).map(|v| f64::from(v) / 2.);
         let layers = (0..32).filter(|y| keep(*y)).map(|y| f64::from(y) / 2.);
@@ -455,6 +457,12 @@ fn leaves_are_read_for_their_hang_and_the_gaps_between_them() {
     // Whole, it has no gap; in tiers, every second pair of layers is empty.
     let share = |m: &serde_json::Value| m["crown_open_share"]["value"].as_f64().unwrap();
     assert!(share(&closed) < 0.05, "{}", share(&closed));
-    let tiers = share(&crown(&block(|y| y % 4 < 2), 30.));
+    let mut tiered = placed(&block(|y| y % 4 < 2), 30.);
+    let tiers = share(&read(&tiered));
     assert!((0.4..0.55).contains(&tiers), "{tiers}");
+    // Leaves shrunk to nothing close none of the gaps they stand in.
+    let gone = placed(&block(|y| y % 4 >= 2), 30.).leaves;
+    let no_size = |[a, b, c]: [u32; 3]| [a, b, c & 0xffff];
+    tiered.leaves.extend(gone.into_iter().map(no_size));
+    assert_eq!(share(&read(&tiered)), tiers);
 }
