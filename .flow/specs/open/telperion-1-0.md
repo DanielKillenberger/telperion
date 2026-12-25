@@ -8,9 +8,9 @@ after: [a-three-js-forest-of-whole-trees-runs-at-game-speed, three-js-trees-look
 
 ## Goal
 
-The next release is 1.0, for npm and the Linux Unreal plugin, and it is stunning: a developer who tries it in three.js or Unreal gets a beautiful tree within minutes and a fast forest after that, and finds 200 audited species in the library.
+1.0, for npm and the Linux Unreal plugin, is stunning: a developer who tries it in three.js or Unreal gets a beautiful tree within minutes and a fast forest after that, and finds 200 audited species in the library.
 
-Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunning 1.0 release", and "1.0 should ship with 200 species after being audited with the QA flow". It replaces 0.6.0, which is never published.
+Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunning 1.0 release", and "1.0 should ship with 200 species after being audited with the QA flow". On 25 Dec 2026 the owner put a 0.6.0 for npm before it, with the tree fixes and line of sight (`release-0-6-0-with-the-tree-fixes-and-line-of-sight`), and asked for unique trees drawn by our own renderer inside three.js.
 
 ## Acceptance Criteria
 
@@ -42,15 +42,18 @@ Finished:
 - `release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip` (tooling only, nothing published)
 - `qa-brings-a-species-as-close-as-its-parameters-reach`
 
-Open, in the order they land:
+Open:
 
-1. The leaf stack: `a-leaf-is-drawn-at-the-length-its-species-gives-it` (#350), the needle light (#376), the forest's fade (#352), `small-leaves-are-not-darkened-by-their-own-depth-steps` (#377), `a-grown-tree-s-leaves-sit-the-way-its-species-says` (#356). Built, reviewed and green; waits for the owner's look at the distant spruces, then for master to be merged in.
-2. Unreal's conifer steps (#372), then `the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p`.
-3. `the-library-opens-with-over-two-hundred-species`. After 1, because the species are judged on the code that ships.
-4. `a-game-can-ask-how-much-of-a-target-a-tree-hides`. Built, on hold by the owner's word. Independent of 1 to 3.
-5. The release itself: R1, R2, R4, R5, R6 and R8 on one release candidate, with the texts of #365, then R7. It gets its own spec when 1 to 4 have landed.
+1. The leaf stack: `a-leaf-is-drawn-at-the-length-its-species-gives-it` (#350), the needle light (#376), the forest's fade (#352), `small-leaves-are-not-darkened-by-their-own-depth-steps` (#377), `a-grown-tree-s-leaves-sit-the-way-its-species-says` (#356). Waits for the owner's look at the distant spruces.
+2. `a-game-can-ask-how-much-of-a-target-a-tree-hides`. Taken up again on 25 Dec 2026.
+3. `release-0-6-0-with-the-tree-fixes-and-line-of-sight`. After 1 and 2.
+4. `prototype-our-renderer-draws-the-trees-inside-a-three-js`. Runs beside 1 to 3.
+5. `our-renderer-draws-unique-trees-inside-a-three-js-game`. After 4, at once if the prototype shows it is feasible.
+6. Unreal's conifer steps (#372), then `the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p`. After 1.
+7. `the-library-opens-with-over-two-hundred-species`. After 1, because the species are judged on the code that ships.
+8. The release itself: R1, R2, R4, R5, R6 and R8 on one release candidate, with the texts of #365, then R7. It gets its own spec when 1 to 7 have landed.
 
-Not decided whether 1.0 waits for it: `a-three-js-forest-is-fast-from-the-ground-and-as-bright-as`.
+Not decided whether 1.0 waits for it: `a-three-js-forest-is-fast-from-the-ground-and-as-bright-as`. If 5 lands, that forest is the way for WebGL only, and the host would not wait.
 
 ## Decision Context
 
@@ -59,18 +62,18 @@ Not decided whether 1.0 waits for it: `a-three-js-forest-is-fast-from-the-ground
 - 23 Dec 2026: the host had proposed to ship with every species that passes instead of waiting for 200; the owner chose 200. In the first 36 judged, 11 would be published, 15 repaired, 9 shown to the owner and 1 has a bad card. R9 supersedes the boundary "no new species" in `the-library-opens-with-over-two-hundred-species` where a replacement is needed.
 - 23 Dec 2026, merging: the owner lets the host merge each pull request once the gates, checks and review pass ("you can merge as things pass our gates and quality checks"). R7 and the publishing in R9 stay separate questions.
 - 24 Dec 2026, R9: the owner set what QA is for: "makes sure that within the tree space that we currently expose with our parameters we're as close as we can get. And then it lists the gaps that the generator cannot bridge." This replaces the pass or refuse bar, and in `the-library-opens-with-over-two-hundred-species` the sentence of R3 that leaves out whatever cannot be made good.
+- 25 Dec 2026, going on: the owner said "yes and just go right into developing fully fledged 1.0 once prototypes confirms feasibility". The host goes from 4 to 5 and on through the list without asking again. Still the owner's: looks, publishing to npm, and anything going live in the library.
 
 ## Open Questions
 
 For the owner, asked on 25 Dec 2026:
 
 - Are the distant spruces good enough to merge the leaf stack? Pictures are being drawn.
-- May the QA check run on the other 190 or so species now, without repairs? Repairs are decided from what it finds and what they cost.
-- Is line of sight taken up again, or left out of 1.0?
-- Does 1.0 wait for a three.js forest that is fast from the ground? The host recommends no, as a named limit.
+- May the QA check run on the other 190 or so species once 1 has landed, without repairs? Repairs are decided from what it finds and what they cost.
 
 ## Goal log
 
 - 25 Dec 2026: the ten pilot species are all accepted by the owner, the Norway spruce and the teak last.
 - 25 Dec 2026: the QA process (#373, #378), the parameter search (#374) and the gate's fixes (#375) are merged.
 - 25 Dec 2026: children listed in landing order and this log started; criteria and boundaries unchanged.
+- 25 Dec 2026: line of sight taken up again; a 0.6.0 put before 1.0; the prototype of our renderer inside three.js started, with the full version to follow if it holds.
