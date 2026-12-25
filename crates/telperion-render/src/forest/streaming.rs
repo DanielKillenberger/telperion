@@ -363,6 +363,7 @@ fn step_toward(current: f32, target: f32, max_delta: f32) -> f32 {
 }
 
 mod growth;
+mod planting;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "streaming/growth_tests.rs"]

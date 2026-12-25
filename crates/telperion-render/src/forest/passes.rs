@@ -363,31 +363,9 @@ impl ForestRenderer {
         // 3. Fit shared world light + optional texel-snapped near cascade, classify
         // the creek's mirror against the mirrored eye, finalize active prefixes,
         // and sync arenas & GPU table.
-        let light = crate::shadow::light(&world_row, &casters);
+        casters.extend(self.host.field);
+        let (light, near, forest_bounds) = self.fit_lights(&world_row, camera, &casters);
         let wide_shadow = light.texel_size >= WIDE_SHADOW_TEXEL_M;
-        let has_stones = self
-            .undergrowth
-            .as_ref()
-            .is_some_and(|growth| growth.has_stones());
-        let forest_bounds = match (self.bounds, self.terrain.as_ref().map(|t| t.bounds)) {
-            (Some(tb), Some(gb)) => union_bounds(tb, gb),
-            (Some(tb), None) => tb,
-            (None, Some(gb)) => gb,
-            (None, None) => Bounds {
-                min: telperion_core::math::Vec3::ZERO,
-                max: telperion_core::math::Vec3::new(1.0, 1.0, 1.0),
-            },
-        };
-        let near = if wide_shadow && (!self.trees.is_empty() || has_stones) {
-            Some(fit_near_light(
-                &world_row,
-                camera,
-                forest_bounds,
-                NEAR_HALF_EXTENT_M,
-            ))
-        } else {
-            None
-        };
         let mirror_plan = self.classify_mirror(camera, viewport);
         let fading = self.sync_prefixes_and_gpu(
             &tiers,
@@ -555,6 +533,10 @@ impl ForestRenderer {
         // 6. Shadow phase: 2-cascade depth passes.
         self.record_shadow(&mut encoder, &ctx, map, near_map, shd_w);
 
+        if let Some(joined) = &self.host.joined {
+            joined.record(&mut encoder, 1 + usize::from(near_light.is_some()));
+        }
+
         // 7. Vegetation pass (ONE multisampled pass: sky+ground, unified wood & foliage,
         // optional flowering organs, undergrowth).
         let pre_veg_stats = stats;
@@ -583,6 +565,28 @@ impl ForestRenderer {
             pre_veg_stats,
         };
         (stats, snapshot)
+    }
+
+    /// The sun over `casters`: the wide map's light, the near one's with the
+    /// box it holds where the wide map is coarse, and the forest's bounds.
+    pub(super) fn fit_lights(
+        &self,
+        row: &SceneRow,
+        camera: &Camera,
+        casters: &[Bounds],
+    ) -> (Light, Option<(Light, Bounds)>, Bounds) {
+        let light = crate::shadow::light(row, casters);
+        let has_stones = self.undergrowth.as_ref().is_some_and(|g| g.has_stones());
+        let ground = self.terrain.as_ref().map(|t| t.bounds);
+        let bounds = self.bounds.into_iter().chain(ground);
+        let bounds = bounds.reduce(union_bounds).unwrap_or(Bounds {
+            min: telperion_core::math::Vec3::ZERO,
+            max: telperion_core::math::Vec3::new(1.0, 1.0, 1.0),
+        });
+        let near = (light.texel_size >= WIDE_SHADOW_TEXEL_M
+            && (!self.trees.is_empty() || has_stones))
+            .then(|| fit_near_light(row, camera, bounds, NEAR_HALF_EXTENT_M));
+        (light, near, bounds)
     }
 
     #[allow(clippy::type_complexity)]

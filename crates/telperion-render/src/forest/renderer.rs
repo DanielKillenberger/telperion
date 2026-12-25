@@ -110,6 +110,10 @@ pub struct ForestRenderer {
     pub(super) last_drawn_mirror_tris: u32,
     pub(super) last_stats: ForestStats,
     pub(super) trees: Vec<ForestTree>,
+    /// Places removed trees left, for the next ones planted (`planting`).
+    pub(super) vacant: Vec<usize>,
+    /// What a host adds to the sun (`shade`).
+    pub(super) host: super::shade::HostShade,
     pub(super) bounds: Option<Bounds>,
     pub(super) policy: TierPolicy,
     pub(super) wind_time: f32,
@@ -250,6 +254,8 @@ impl ForestRenderer {
             last_drawn_mirror_tris: 0,
             last_stats: ForestStats::default(),
             trees: Vec::new(),
+            vacant: Vec::new(),
+            host: Default::default(),
             bounds: None,
             policy,
             wind_time: 0.0,
@@ -509,6 +515,7 @@ impl ForestRenderer {
         self.live_bytes = 0;
         self.compactions = 0;
         self.trees.clear();
+        self.vacant.clear();
         self.clear_felling();
         self.atlas.clear(&self.gpu);
         self.csm.rebind(&self.gpu, &mut self.shadow, &self.atlas);

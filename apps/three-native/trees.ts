@@ -1,11 +1,12 @@
 /* Telperion's own renderer as a part of a Three.js scene: it makes the device,
  * Three.js draws on it, and every tree is grown from its own seed. */
-import { MathUtils, type DirectionalLight, type HemisphereLight, type PerspectiveCamera, Vector3 } from "three";
+import { MathUtils, type DirectionalLight, type HemisphereLight, type PerspectiveCamera, type Scene, Vector3 } from "three";
 import type { WebGPURenderer } from "three/webgpu";
 import { loadModule } from "@telperion/render/module";
 import { WebForestRenderer } from "@telperion/render/bindings";
 import type { GPUDevice, GPUTexture } from "./gpu";
 import { TreePicture } from "./picture";
+import { SharedSun } from "./shade";
 
 export interface Wind { strength: number; direction: number; gust: number }
 
@@ -14,6 +15,7 @@ const LAMBERT = 1 / Math.PI;
 export class NativeTrees {
   picture: TreePicture | undefined;
   wind: Wind = { strength: 0, direction: 45, gust: 0.35 };
+  private shade: SharedSun | undefined;
   private row = "";
   private readonly look = new Vector3();
   private readonly from = new Vector3();
@@ -33,6 +35,18 @@ export class NativeTrees {
   }
 
   resize(width: number, height: number): void { this.forest.resize(width, height); }
+
+  /** One sun over trees and game: what casts a shadow in `scene` stays in
+   * the box `field`, and `sun` lights the game's materials through both. */
+  shareSun(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, sun: DirectionalLight, field: readonly number[]): void {
+    this.forest.setHostField(new Float64Array(field));
+    this.aim(camera);
+    this.shade = new SharedSun(renderer, this.forest);
+    this.shade.cast(scene);
+    renderer.shadowMap.enabled = true;
+    sun.castShadow = true;
+    Object.assign(sun.shadow, { shadowNode: this.shade.shadowNode });
+  }
 
   /** The game's sun and sky as our scene row. Three.js divides a diffuse
    * surface's light by pi and our shaders do not, so the division is here. */
@@ -54,15 +68,20 @@ export class NativeTrees {
   }
 
   /** Draws the trees for `camera`; call it right before `renderer.render`. */
-  draw(camera: PerspectiveCamera, seconds: number) {
+  draw(scene: Scene, camera: PerspectiveCamera, seconds: number) {
+    this.aim(camera);
+    if (this.wind.strength > 0) this.forest.setWindTime(seconds);
+    this.shade?.cast(scene);
+    const stats = JSON.parse(this.forest.draw());
+    this.picture?.show(this.forest.picture() as GPUTexture[]);
+    return stats;
+  }
+
+  private aim(camera: PerspectiveCamera): void {
     camera.updateMatrixWorld();
     camera.getWorldPosition(this.from);
     camera.getWorldDirection(this.look).add(this.from);
     this.forest.setLens(new Float64Array(this.from.toArray()), new Float64Array(this.look.toArray()),
       camera.getEffectiveFOV(), camera.near, camera.far);
-    if (this.wind.strength > 0) this.forest.setWindTime(seconds);
-    const stats = JSON.parse(this.forest.draw());
-    this.picture?.show(this.forest.picture() as GPUTexture[]);
-    return stats;
   }
 }

@@ -18,6 +18,8 @@ mod placement;
 mod post;
 mod reflection;
 mod renderer;
+/// The trees' sun shared with a host.
+pub(crate) mod shade;
 mod shadow_pack;
 mod sky;
 mod streaming;

@@ -1,42 +1,37 @@
-import {
-  AgXToneMapping, BoxGeometry, Color, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3,
-} from "three";
+import { AgXToneMapping, PerspectiveCamera, Vector3 } from "three";
 import { WebGPURenderer } from "three/webgpu";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { presetById } from "telperion/presets";
-import { wire } from "telperion/internal/wire";
 import type { GPUErrorEvent } from "./gpu";
+import { Grove, seedling, wood } from "./grove";
+import { stage } from "./stage";
 import { NativeTrees } from "./trees";
 
 const asked = new URLSearchParams(location.search), number = (name: string, or: number) => Number(asked.get(name) ?? or);
 const say = (text: string) => { document.querySelector("#status")!.textContent = text; };
 
+/** Two views a game has: over the wood, and a player's between the trunks. */
+const VIEWS = { high: [[0, 95, 150], [0, 0, 0]], ground: [[1, 1.7, 13], [-4, 4, -40]] } as const;
+
 async function start() {
-  const trees = await NativeTrees.create(asked.get("antialias") === "0" ? 1 : 4);
+  const antialias = asked.get("antialias") !== "0", count = number("trees", 1000);
+  const trees = await NativeTrees.create(antialias ? 4 : 1);
   const errors: string[] = [];
-  const renderer = new WebGPURenderer({ antialias: asked.get("antialias") !== "0", device: trees.device });
+  const renderer = new WebGPURenderer({ antialias, device: trees.device });
   await renderer.init();
   trees.device.addEventListener("uncapturederror", e => { errors.push((e as GPUErrorEvent).error.message); });
   renderer.toneMapping = AgXToneMapping;
   document.body.append(renderer.domElement);
 
-  const scene = new Scene();
-  scene.background = new Color(0.62, 0.72, 0.84);
-  const sun = new DirectionalLight(0xfff2dd, 9), sky = new HemisphereLight(0xcfe0ff, 0x4a4433, 2);
-  sun.position.set(60, 90, 40);
-  const ground = new Mesh(new PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0x4d5a33, roughness: 1 }));
-  const box = new Mesh(new BoxGeometry(1.5, 1.5, 1.5), new MeshStandardMaterial({ color: 0xc8402a, roughness: 0.6 }));
-  box.position.set(1.4, 3, 0);
-  scene.add(ground, box, sun, sun.target, sky, trees.attach(renderer));
-
-  const family = presetById(asked.get("preset") ?? "silver-birch");
-  family.age = number("age", 25);
-  say(trees.forest.addTree(wire(family), 0, 0, 0, 0));
-
+  const reach = Math.max(12, 2.8 * Math.sqrt(count)), { scene, sun, sky, boxes, move } = stage(number("boxes", 24), reach);
+  scene.add(trees.attach(renderer));
   const camera = new PerspectiveCamera(50, 1, 0.1, 2000), controls = new OrbitControls(camera, renderer.domElement);
-  camera.position.set(0, 5, 16);
-  controls.target.set(0, 5, 0);
-  controls.update();
+  const look = (view: keyof typeof VIEWS) => {
+    camera.position.fromArray(VIEWS[view][0]);
+    controls.target.fromArray(VIEWS[view][1]);
+    controls.update();
+  };
+  look(asked.get("view") === "ground" ? "ground" : "high");
+
   const fit = () => {
     renderer.setPixelRatio(devicePixelRatio);
     renderer.setSize(innerWidth, innerHeight);
@@ -46,16 +41,30 @@ async function start() {
   };
   window.addEventListener("resize", fit);
   fit();
-  const state = { frames: 0, stats: {}, move: true };
-  Object.assign(globalThis, { nativeState: state });
-  renderer.setAnimationLoop(now => {
-    if (state.move) box.position.x = 3 * Math.sin(now / 1500);
+
+  trees.wind = { strength: number("wind", 0.5), direction: 45, gust: 0.35 };
+  trees.light(sun, sky);
+  if (asked.get("shadows") !== "0") trees.shareSun(renderer, scene, camera, sun, [-reach, 0, -reach, reach, 9, reach]);
+
+  const grove = new Grove(trees.forest), started = performance.now();
+  const state = { frames: 0, stats: {}, move: true, grownMs: 0 };
+  const grown = grove.plantAll(wood(count, number("clearing", 16))).then(() => { state.grownMs = performance.now() - started; });
+  grown.catch(error => { errors.push(String(error)); });
+
+  /** One whole picture: the game's casters, the trees, then the game. */
+  const picture = (now: number) => {
+    if (!trees.forest.ready()) return;
+    if (state.move) move(now / 1000);
     trees.light(sun, sky);
-    state.stats = trees.draw(camera, now / 1000);
+    grove.tend(false);
+    state.stats = trees.draw(scene, camera, now / 1000);
     renderer.render(scene, camera);
     state.frames++;
-  });
-  return { trees, renderer, scene, camera, controls, box, sun, sky, state, errors, Vector3 };
+  };
+  renderer.setAnimationLoop(picture);
+  setInterval(() => { say(`${grove.size} of ${count} trees, each from its own seed`); }, 250);
+  Object.assign(globalThis, { nativeState: state });
+  return { trees, renderer, scene, camera, controls, boxes, sun, sky, state, errors, grove, grown, seedling, look, picture, Vector3 };
 }
 
 const page = start();

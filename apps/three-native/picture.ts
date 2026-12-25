@@ -2,7 +2,7 @@
  * leaves its trees' colour and depth in two textures, a sample at a time; this
  * lays them over the scene's own opaque things, each sample by its depth, so
  * the game's boxes and the trees hide each other as if one renderer drew both. */
-import { BufferGeometry, DepthTexture, ExternalTexture, Float32BufferAttribute, HalfFloatType, Mesh, Texture } from "three";
+import { BufferGeometry, DepthTexture, ExternalTexture, Float32BufferAttribute, FloatType, HalfFloatType, Mesh, Texture } from "three";
 import { MeshBasicNodeMaterial, Node, type NodeBuilder, type WebGPURenderer } from "three/webgpu";
 import type { GPUTexture } from "./gpu";
 import { Discard, Fn, ivec2, positionGeometry, screenCoordinate, textureLoad, vec4 } from "three/tsl";
@@ -16,16 +16,16 @@ class SampleIndex extends Node<"int"> {
 }
 
 /** Three.js counts a texture's samples from its render target, and an external
- * colour texture has none: it is taken for single-sampled and its binding
- * refused. A depth texture without a render target is already asked for its
- * own count. This gives colour the same answer. */
-function countSamples(renderer: WebGPURenderer): void {
+ * texture has none: a colour one is taken for single-sampled, a depth one for
+ * the canvas's count until it is first bound. The texture knows its own. */
+export function countSamples(renderer: WebGPURenderer): void {
   const { utils } = renderer.backend as unknown as { utils: { getTextureSampleData(texture: Texture): object } };
   const own = utils.getTextureSampleData.bind(utils);
   utils.getTextureSampleData = texture => {
-    const samples = (texture as Partial<ExternalTexture>).isExternalTexture
-      ? (texture as unknown as { sourceTexture: GPUTexture | null }).sourceTexture?.sampleCount ?? 1 : 1;
-    return samples > 1 ? { samples, primarySamples: samples, isMSAA: false } : own(texture);
+    const { isExternalTexture, sourceTexture } = texture as unknown as { isExternalTexture?: boolean; sourceTexture?: GPUTexture };
+    if (!isExternalTexture || !sourceTexture) return own(texture);
+    const samples = sourceTexture.sampleCount;
+    return { samples, primarySamples: samples, isMSAA: false };
   };
 }
 
@@ -37,7 +37,7 @@ export function external(source: GPUTexture): Texture {
 }
 
 export function externalDepth(source: GPUTexture): DepthTexture {
-  const texture = new DepthTexture(source.width, source.height);
+  const texture = new DepthTexture(source.width, source.height, FloatType);
   return Object.assign(texture, { isExternalTexture: true, sourceTexture: source });
 }
 

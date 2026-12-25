@@ -28,6 +28,9 @@ pub const RESOLUTION: u32 = 2_048;
 pub struct Shadow {
     pub(crate) grid: crate::wind::grid::Grid,
     view: wgpu::TextureView,
+    /// The map lit passes read in place of this one, joined with a host's
+    /// (`forest::shade`).
+    joined: Option<wgpu::TextureView>,
     sampler: wgpu::Sampler,
     /// The map itself, which only a host-side readback has any use for: the
     /// view keeps the texture alive for a frame on its own.
@@ -146,6 +149,7 @@ impl Shadow {
         Self {
             grid,
             view,
+            joined: None,
             sampler,
             #[cfg(not(target_arch = "wasm32"))]
             map,
@@ -182,7 +186,7 @@ impl Shadow {
     }
     pub(crate) fn rebind(&mut self, gpu: &Gpu, atlas: &MaterialAtlas) {
         self.sampled =
-            Self::sampled_group(gpu, &self.sampled_layout, &self.view, &self.sampler, atlas);
+            Self::sampled_group(gpu, &self.sampled_layout, self.view(), &self.sampler, atlas);
     }
     /// The layout a lit pipeline samples the map through, and the one a
     /// depth-only pipeline is drawn under.
@@ -274,8 +278,19 @@ impl Shadow {
         pass.set_bind_group(2, &self.sampled, &[]);
     }
 
+    /// The map a lit pass reads.
     pub(crate) fn view(&self) -> &wgpu::TextureView {
+        self.joined.as_ref().unwrap_or(&self.view)
+    }
+
+    /// The map this sun's own casters are drawn into.
+    pub(crate) fn drawn(&self) -> &wgpu::TextureView {
         &self.view
+    }
+
+    /// Lights every later pass through `joined`, once `rebind` has run.
+    pub(crate) fn read_through(&mut self, joined: wgpu::TextureView) {
+        self.joined = Some(joined);
     }
 
     pub(crate) fn sampler(&self) -> &wgpu::Sampler {

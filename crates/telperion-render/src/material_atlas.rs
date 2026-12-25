@@ -266,6 +266,16 @@ impl MaterialAtlas {
         })
     }
 
+    /// The assignment that leaves a tree on the `layers` it already holds.
+    pub(crate) fn keep(&self, layers: Layers) -> Assignment {
+        Assignment {
+            layers,
+            old: Some(layers),
+            bark: self.bark.slots[layers[0] as usize].inputs,
+            leaf: self.leaf.slots[layers[1] as usize].inputs,
+        }
+    }
+
     /// True if the sampled bind groups must be rebuilt.
     pub fn commit(&mut self, gpu: &Gpu, a: Assignment) -> bool {
         let bark = self

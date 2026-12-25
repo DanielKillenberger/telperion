@@ -41,7 +41,7 @@ impl ForestRenderer {
         )
     }
 
-    fn streamed(&self, tree_id: usize) -> Result<&ForestTree> {
+    pub(super) fn streamed(&self, tree_id: usize) -> Result<&ForestTree> {
         self.trees
             .get(tree_id)
             .filter(|t| t.hero_source.is_streaming())
@@ -83,7 +83,7 @@ impl ForestRenderer {
     }
 
     /// The element bucket of a packed tree, verified and interned on first sight.
-    fn bucket_of(&mut self, wire: &PackedWire<'_>) -> Result<u32> {
+    pub(super) fn bucket_of(&mut self, wire: &PackedWire<'_>) -> Result<u32> {
         let wire_hash = wire.element_wire_hash();
         if let Some(bucket) = self
             .foliage_arena
@@ -157,7 +157,7 @@ impl ForestRenderer {
     /// Puts a packed state in tree `tree_id`'s place. Only that tree changes
     /// spans and GPU row; the spans it leaves are free for the next tree.
     #[allow(clippy::too_many_arguments)]
-    fn replace(
+    pub(super) fn replace(
         &mut self,
         tree_id: usize,
         packed: &PackedTree,
