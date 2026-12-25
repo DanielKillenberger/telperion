@@ -257,6 +257,19 @@ class Ranks(OwnState):
             with self.assertRaises(SystemExit):
                 self.call("first", "bb", "--hours", hours)
 
+    def test_a_rank_set_while_another_call_looks_for_its_worktree_is_kept(self):
+        a, b, c = (self.ticket(f"/w/{name}", since) for since, name in enumerate(("aa", "bb", "cc")))
+        find = heavy.find_worktree
+
+        def slowly(name, known):
+            if name == "bb":
+                self.desk.clock += 120
+                self.call("first", "cc", "--hours", "24")
+            return find(name, known)
+        with mock.patch.object(heavy, "find_worktree", slowly):
+            self.call("first", "bb")
+        self.assertEqual(self.order(), [b, c, a])
+
     def test_a_missing_or_damaged_file_holds_no_ranks(self):
         a, b = self.ticket("/w/aa", 0), self.ticket("/w/bb", 1)
         for text in (None, "", "{", "[1]", "3", '{"/w/bb": 1}', '{"/w/bb": ["first"]}',

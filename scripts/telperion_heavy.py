@@ -215,7 +215,7 @@ def tickets(files, scopes):
 
 def ranks_in_force(files, now):
     """{worktree or job_key: (rank, when it ends)}; a missing or damaged file holds none."""
-    latest = now + MOST_HOURS * 60 * MINUTE
+    latest = now + (MOST_HOURS * 60 + 1) * MINUTE  # a rank may be set just after `now` was read
     try:
         found = {name: (rank, end) for name, (rank, end) in json.loads(files.ranks.read_text()).items()}
         whole = all(rank in RANKS and end <= latest for rank, end in found.values())
@@ -700,7 +700,7 @@ def find_worktree(name, known):
 
 def set_rank(desk, files, rank, name, hours):
     """Ranks the waiting job with that number, or the worktree of that name."""
-    jobs, now = tickets(files, desk.scopes() or {}), desk.now()
+    jobs = tickets(files, desk.scopes() or {})
     if name.isdigit():
         job = next((job for job in jobs if job["pid"] == int(name) and job["state"] == "waiting"), None)
         if not job:
@@ -715,7 +715,7 @@ def set_rank(desk, files, rank, name, hours):
         known = {line.removeprefix("worktree ") for line in listed.splitlines()
                  if line.startswith("worktree ")}
         known |= {job["worktree"] for job in jobs}
-        known |= {key for key in ranks_in_force(files, now) if key.startswith("/")}
+        known |= {key for key in ranks_in_force(files, desk.now()) if key.startswith("/")}
         key, fits = find_worktree(name, known)
         if not key:
             say(f"{name!r} fits {len(fits) or 'no'} worktrees" + "".join(f"\n  {fit}" for fit in fits))
@@ -723,6 +723,7 @@ def set_rank(desk, files, rank, name, hours):
         job, shown = None, tilde(key)
     with open(files.ranks.with_suffix(".lock"), "a") as held:  # two calls at once both count
         fcntl.flock(held, fcntl.LOCK_EX)
+        now = desk.now()
         ranks = ranks_in_force(files, now)
         ranks.pop(key, None)
         if rank != "normal":
