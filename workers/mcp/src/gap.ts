@@ -80,6 +80,13 @@ const gapMark = (path: string) => `<!-- engine-gap ${path} -->`;
 const treeMark = (subject: Subject) => `<!-- tree ${subject.shape} -->`;
 const markOf = (issue: Issue) => issue.body?.match(/^<!-- engine-gap (\/[\w/]+) -->$/m)?.[1];
 
+export interface OpenGap { number: number; title: string; parameter: string; url: string }
+/** The gaps reported so far, one an issue. */
+export const openGaps = async (env: Env): Promise<OpenGap[]> => (await github(env).open()).flatMap(i => {
+  const parameter = markOf(i);
+  return parameter ? [{ number: i.number, title: i.title, parameter, url: i.html_url }] : [];
+});
+
 /** The tree and its tries, which a new issue and a comment both hold. */
 function evidence(gap: Gap, { subject, tries, judged }: Proof): string {
   const { page } = subject;

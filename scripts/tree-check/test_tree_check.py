@@ -11,10 +11,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import bundle
 import check
+import faults
 import rules
-from verdict import coded, findings, outcome, read, together
-
-judge = lambda text, verdict="PASS": {"findings": findings(text), "verdict": verdict}
+from answers import findings, read
 
 
 class Findings(unittest.TestCase):
@@ -46,7 +45,7 @@ class Findings(unittest.TestCase):
             found = findings(text)
             self.assertEqual([f[:2] for f in found], [("?", "unsure")], text)
             self.assertIn(text, found[0][2])
-            self.assertEqual(coded(found), "DOUBT")
+            self.assertTrue(faults.severe("first judge", *found[0][:2]))
         self.assertEqual(len(findings("T:minor:a ; Q:major:b ; B:minor:c")), 3)
 
     def test_a_semicolon_in_the_words_loses_nothing(self):
@@ -56,36 +55,11 @@ class Findings(unittest.TestCase):
 
 
 class Later(unittest.TestCase):
-    def test_later_is_kept_and_never_counts(self):
-        found = findings("X:later:no strips")
-        self.assertEqual(found, [("X", "later", "no strips")])
-        self.assertEqual(coded(found), "PASS")
-
-    def test_later_belongs_to_x_alone(self):
-        self.assertEqual(coded(findings("B:later:smooth")), "DOUBT")
-        self.assertEqual(coded(findings("X:major:no strips")), "DOUBT")
-
-
-class TwoJudges(unittest.TestCase):
-    def test_a_shared_fault_is_major_if_either_says_so(self):
-        for c in "TKW":
-            for a, b in (("major", "minor"), ("minor", "major"), ("unsure", "fatal")):
-                one, two = together(findings(f"{c}:{a}:x"), findings(f"{c}:{b}:y"))
-                self.assertEqual((coded(one), coded(two)), ("REFUSE", "REFUSE"), (c, a, b))
-
-    def test_nothing_else_is_raised(self):
-        for a, b in (("T:minor:x", "T:minor:y"), ("T:major:x", "K:minor:y"), ("B:major:x", "B:minor:y")):
-            self.assertEqual(together(findings(a), findings(b)), (findings(a), findings(b)))
-
-    def test_outcome(self):
-        self.assertEqual(outcome(judge("none")), "PASS")
-        self.assertEqual(outcome(judge("P:major:dark")), "CARD")
-        self.assertEqual(outcome(judge("T:major:pole", "REFUSE")), "SECOND")
-        self.assertEqual(outcome(judge("T:major:pole", "REFUSE"), judge("T:minor:a bit straight")), "REFUSE")
-        self.assertEqual(outcome(judge("B:major:smooth", "REFUSE"), judge("B:minor:smooth")), "DOUBT")
-        self.assertEqual(outcome(judge("B:major:smooth", "REFUSE"), judge("P:major:dark", "REFUSE")), "DOUBT")
-        self.assertEqual(outcome(judge("none"), refused=True), "SECOND")
-        self.assertEqual(outcome(judge("none"), judge("none"), refused=True), "DOUBT")
+    def test_later_belongs_to_x_and_never_needs_an_ending(self):
+        self.assertEqual(findings("X:later:no strips"), [("X", "later", "no strips")])
+        self.assertFalse(faults.severe("first judge", "X", "later"))
+        self.assertEqual(findings("B:later:smooth"), [("B", "unsure", "smooth")])
+        self.assertEqual(findings("X:major:no strips"), [("X", "unsure", "no strips")])
 
 
 def write(path, value):
@@ -169,79 +143,83 @@ class Run(unittest.TestCase):
         )
 
     def answer(self, step, said):
+        """`said` holds the findings by item; an item that is not in it was not opened."""
         with open(f"{self.run_dir}/{step}.json") as f:
             held = json.load(f)
         lines = [
-            f"{name} | {' '.join(h['marks']) if said[h['item']] else 'none'} | {said[h['item']] or 'PASS | none'}\n"
+            f"{name} | {' '.join(h['marks']) if h['item'] in said else 'none'} | {said.get(h['item'], 'none')}\n"
             for name, h in held.items()
         ]
         write(f"{self.run_dir}/answers/{step}.0.txt", "".join(lines))
         return {h["item"] for h in held.values()}
 
+    def entries(self):
+        with open(self.run_dir + "/faults.json") as f:
+            return {e["item"]: e for e in json.load(f)}
+
     def test_from_pictures_to_result(self):
-        check.main("first", self.run_dir)
+        check.main("judge", self.run_dir)
         with open(self.run_dir + "/first/0.md") as f:
             prompt = f.read()
         self.assertTrue(prompt.startswith("You examine"))
         self.assertNotIn("{", prompt.split("Your last message")[0])
-        for word in ("good", "torn"):
-            self.assertNotIn(f"/{word}", prompt)
-        self.answer(
-            "first",
-            {
-                "good": "PASS | none",
-                "bad": "REFUSE | T:major:a pole",
-                "blank": None,
-                "torn": "REFUSE | B:major:smooth",
-            },
-        )
-        check.main("second", self.run_dir)
-        self.assertEqual(
-            self.answer("second", {"bad": "PASS | T:minor:stiff", "torn": "PASS | none"}), {"bad", "torn"}
-        )
+        for word in ("/good", "/torn", "PASS", "REFUSE"):
+            self.assertNotIn(word, prompt)
+        self.answer("first", {"good": "C:minor:pale", "bad": "T:major:a pole", "torn": "none"})
+        second = {"good": "none", "bad": "T:fatal:a post ; K:major:one leader", "blank": "none"}
+        self.assertEqual(self.answer("second", second), {"good", "bad", "torn", "blank"})
+        check.main("faults", self.run_dir)
+        entries = self.entries()
+        self.assertEqual({i for i, e in entries.items() if e["judged"]}, {"good", "bad"})
+        self.assertEqual(entries["good"]["notes"], ["first judge: C:minor:pale"])
+        self.assertEqual([f["text"] for f in entries["bad"]["faults"]], ["a pole", "a post", "one leader"])
+        with self.assertRaises(SystemExit):  # it never writes over the sorter's work
+            check.main("faults", self.run_dir)
         check.main("result", self.run_dir)
-        with open(self.run_dir + "/result.json") as f:
-            rows = {r["item"]: r for r in json.load(f)}
-        self.assertEqual(
-            {i: r["outcome"] for i, r in rows.items()},
-            {
-                "good": "publish",
-                "bad": "fix",
-                "torn": "ask the owner",
-                "blank": "not judged",
-                "bare": "not judged",
-            },
-        )
-        self.assertEqual(rows["bad"]["to_sort"], [["first judge", "T", "major", "a pole"]])
+        with open(self.run_dir + "/RESULT.md") as f:
+            text = f.read()
+        for words in ("at reach: 1", "not finished: 1", "not judged: 3", "**open** T, major: a pole"):
+            self.assertIn(words, text)
 
-    def test_a_tree_that_cannot_be_measured_goes_to_the_owner(self):
+    def test_the_next_round_keeps_the_endings_of_the_last(self):
+        old = {"id": 4, "round": 2, "by": "second judge", "letter": "B", "severity": "major", "text": "smooth"}
+        old |= {"ending": "defect", "report": "issue 9"}
+        before = {"item": "9", "scientific": "Arbor bad", "common": "bad", "judged": True, "notes": ["pale"]}
+        write(self.run_dir + "/last/faults.json", [before | {"faults": [old]}])
+        check.main("judge", self.run_dir)
+        self.answer("first", {"bad": "T:major:a pole"})
+        self.answer("second", {"bad": "none"})
+        check.main("faults", self.run_dir, self.run_dir + "/last")
+        self.assertEqual(self.entries()["bad"]["notes"], ["pale"])
+        held, new = self.entries()["bad"]["faults"]
+        self.assertEqual((held, new["id"], new["round"]), (old, 5, 3))
+
+    def test_a_tree_that_cannot_be_measured_is_never_at_reach(self):
         unmeasured = numbers()
         unmeasured["seeds"] = [dict.fromkeys(seed) for seed in unmeasured["seeds"]]
         write(self.run_dir + "/drawn/good/numbers.json", unmeasured)
-        write(self.run_dir + "/packs/torn/checked.json", PACK)
-        check.main("first", self.run_dir)
-        judged = self.answer("first", {"good": "PASS | none", "bad": "PASS | none", "blank": "PASS | none"})
-        self.assertNotIn("torn", judged)  # its pack is of another species
-        write(self.run_dir + "/packs/torn/checked.json", PACK | {"scientific": "Arbor torn"})
-        check.main("second", self.run_dir)  # mended too late for this round, so it stays unjudged
-        check.main("result", self.run_dir)
-        with open(self.run_dir + "/result.json") as f:
-            rows = {r["item"]: r["outcome"] for r in json.load(f)}
+        write(self.run_dir + "/packs/torn/checked.json", PACK)  # of another species
+        check.main("judge", self.run_dir)
+        none = {"good": "none", "bad": "none", "blank": "none"}
+        self.assertNotIn("torn", self.answer("first", none))
+        self.answer("second", none)
+        check.main("faults", self.run_dir)
+        words = {i: faults.word(e, {}, self.run_dir) for i, e in self.entries().items()}
         self.assertEqual(
-            (rows["good"], rows["bad"], rows["torn"]), ("ask the owner", "publish", "not judged")
+            (words["good"], words["bad"], words["torn"]), ("not finished", "at reach", "not judged")
         )
 
     def test_a_judge_who_did_not_open_the_pictures_is_not_read(self):
         write(self.run_dir + "/first.json", {"i1": {"item": "a", "marks": ["K4", "T9", "B2", "R7"]}})
         for marks, unread in (("K4 T9 B2 R7", False), ("K4 T9 B2 A2", False), ("K4 T9", True)):
             write(
-                self.run_dir + "/answers/first.0.txt", f"i1 | {marks} | PASS | X:later:no strips ; Z9:odd\n"
+                self.run_dir + "/answers/first.0.txt", f"i1 | {marks} | X:later:no strips ; Z9:odd\n"
             )
             got = read(self.run_dir, "first")["a"]
-            self.assertEqual(got.get("unread", False), unread)
-        write(self.run_dir + "/answers/first.0.txt", "i1 | K4 T9 B2 R7 | PASS | X:later:no strips ; Z9:odd\n")
+            self.assertEqual(got is None, unread)
+        write(self.run_dir + "/answers/first.0.txt", "i1 | K4 T9 B2 R7 | X:later:no strips ; Z9:odd\n")
         self.assertEqual(
-            read(self.run_dir, "first")["a"]["findings"],
+            read(self.run_dir, "first")["a"],
             [("X", "later", "no strips"), ("?", "unsure", "Z9:odd")],
         )
 

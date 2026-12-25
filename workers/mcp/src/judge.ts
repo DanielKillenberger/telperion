@@ -1,11 +1,15 @@
 /* The judge of `check_tree`: one fixed model that sees the pictures, the
  * numbers, the sources and the tree check's rubric, and nothing of the
- * conversation that made the tree. Its key is the site's, never the maker's. */
+ * conversation that made the tree. It names differences and passes or refuses
+ * nothing; `moves.ts` then says what to do about the severe ones. Its key is
+ * the site's, never the maker's. */
 
 import rubric from "../../../scripts/tree-check/rubric.md";
+import { ask, question } from "./model";
+import { sort, type Values } from "./moves";
 import { oneLine } from "./plain";
 import { spend } from "./quota";
-import { beyond, coded, median, specimens, type Finding, type Specimen, type Verdict } from "./rules";
+import { beyond, median, specimens, type Finding, type Specimen } from "./rules";
 import type { Image } from "./protocol";
 import type { Env } from "./types";
 
@@ -26,6 +30,8 @@ export interface Case {
   photographs?: Photograph[];
   display_phase: number; leaflets: number; florets: number; basal_shoots: number;
   specimens: Specimen[];
+  /** What every parameter stands at, for the moves; the judge does not see it. A page opened before this was asked for sends none. */
+  values?: Values;
   pictures: { whole: Image; close: Image };
 }
 
@@ -36,7 +42,6 @@ const PARTS: Record<string, string> = {
   T: "trunk", K: "forking", H: "crown", S: "size", L: "leaf form", Z: "leaf size", C: "colour", F: "flowers and fruit",
   W: "a part in the wrong place", D: "how leaves hang and lie", N: "amount of leaves and twigs", B: "bark", X: "peeling bark", R: "too regular", A: "attachment", I: "another species", V: "the three specimens",
 };
-const ANSWERS: Record<Verdict, string> = { PASS: "good", REFUSE: "not_yet", DOUBT: "in_doubt" };
 
 const part = (from: string, to: string) => rubric.slice(rubric.indexOf(from) + from.length, rubric.indexOf(to, rubric.indexOf(from)));
 const SHARED = part("<!-- shared -->\n", "<!-- /shared -->");
@@ -108,12 +113,12 @@ export function sheet(c: Case): string {
   return lines.join("\n");
 }
 
-const INTRO = `You examine one computer-drawn tree before somebody publishes it in a public library. Decide whether it is good enough.
+const INTRO = `You examine one computer-drawn tree before somebody publishes it in a public library. Say where it differs from the real plant, or from what its maker describes. You pass or refuse nothing.
 
 You have two pictures of ours, a text, and perhaps photographs of the real plant:
 - Whole trees at one scale. Top left and top right: specimen 1 from two sides. Bottom left: specimen 2. Bottom right: specimen 3.
 - Specimen 1 close up. Top left: the crown. Top right: shoots at arm's length. Bottom left: one leaf or foliage unit seen by itself (no scale). Bottom right: the foot of the trunk.
-There is no library card to judge, so P does not occur. Where no photograph of a part is given, compare with what you know of the species, and say \`unsure\` where the verdict would hang on a photograph.
+There is no library card to judge, so P does not occur. Where no photograph of a part is given, compare with what you know of the species, and say \`unsure\` where a severe fault would hang on a photograph. If a photograph or a fact contradicts what you know of the species and a severe fault hangs on it, say \`unsure\` and name the conflict.
 
 `;
 const OUTRO = `
@@ -126,7 +131,7 @@ const QUESTIONS = ["trunk", "forking", "crown", "bark", "leaves", "flowers_and_f
 const SIDES = { type: "object", additionalProperties: false, required: ["photograph", "ours"], properties: { photograph: { type: "string" }, ours: { type: "string" } } };
 
 const SCHEMA = {
-  type: "object", additionalProperties: false, required: ["compared", "findings", "verdict"],
+  type: "object", additionalProperties: false, required: ["compared", "findings"],
   properties: {
     // First in the answer, so the judge looks at both before it finds a fault.
     compared: { type: "object", additionalProperties: false, required: QUESTIONS, properties: Object.fromEntries(QUESTIONS.map(q => [q, SIDES])) },
@@ -135,62 +140,53 @@ const SCHEMA = {
       severity: { type: "string", enum: ["fatal", "major", "minor", "unsure", "later"] },
       text: { type: "string" },
     } } },
-    verdict: { type: "string", enum: ["PASS", "REFUSE", "DOUBT"] },
   },
 };
 
 export function request(c: Case, model: string) {
   const words = (text: string) => ({ type: "text", text });
   const ours = ({ mimeType, data }: Image) => ({ type: "image", source: { type: "base64", media_type: mimeType, data } });
-  return {
-    model, max_tokens: 16_000, thinking: { type: "adaptive" },
-    output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA } },
-    system: INTRO + SHARED + (c.kind === "imaginary" ? "\n" + IMAGINARY : "") + OUTRO,
-    messages: [{ role: "user", content: [
-      words("Ours, whole:"), ours(c.pictures.whole), words("Ours, close:"), ours(c.pictures.close),
-      ...(c.photographs ?? []).flatMap(({ url, shows }) => [
-        words(`Photograph. The maker says it shows: <maker>${oneLine(String(shows)).replace(/[<>]/g, "").slice(0, 200)}</maker>`),
-        { type: "image", source: { type: "url", url } }]),
-      words(sheet(c)),
-    ] }],
-  };
+  return question(model, INTRO + SHARED + (c.kind === "imaginary" ? "\n" + IMAGINARY : "") + OUTRO, [
+    words("Ours, whole:"), ours(c.pictures.whole), words("Ours, close:"), ours(c.pictures.close),
+    ...(c.photographs ?? []).flatMap(({ url, shows }) => [
+      words(`Photograph. The maker says it shows: <maker>${oneLine(String(shows)).replace(/[<>]/g, "").slice(0, 200)}</maker>`),
+      { type: "image", source: { type: "url", url } }]),
+    words(sheet(c)),
+  ], SCHEMA);
 }
 
-type Said = { compared: Record<typeof QUESTIONS[number], { photograph: string; ours: string }>; findings: { letter: string; severity: string; text: string }[]; verdict: Verdict };
-/** The judge's answer, or nothing where it is not in the shape asked for. */
-function said(reply: { stop_reason?: string; content?: { type: string; text?: string }[] }): Pick<Said, "findings" | "verdict"> | null {
-  if (reply.stop_reason !== "end_turn") return null;
+type Said = { compared: Record<typeof QUESTIONS[number], { photograph: string; ours: string }>; findings: { letter: string; severity: string; text: string }[] };
+/** The judge's findings, or nothing where the answer is not in the shape asked for. */
+function read(said: unknown): Said["findings"] | null {
   try {
-    const { compared, findings, verdict } = JSON.parse(reply.content!.filter(b => b.type === "text").map(b => b.text).join("")) as Said;
+    const { compared, findings } = said as Said;
     const { letter, severity } = SCHEMA.properties.findings.items.properties;
     const both = QUESTIONS.every(q => compared[q].photograph.trim() && compared[q].ours.trim());
-    const whole = both && SCHEMA.properties.verdict.enum.includes(verdict) && findings.every(f => letter.enum.includes(f.letter) && severity.enum.includes(f.severity) && typeof f.text === "string");
-    return whole ? { findings, verdict } : null;
+    const whole = both && findings.every(f => letter.enum.includes(f.letter) && severity.enum.includes(f.severity) && typeof f.text === "string");
+    return whole ? findings : null;
   } catch { return null; }
 }
 
 const told = ([letter, severity, text]: Finding) => ({ about: PARTS[letter] ?? letter, severity, text });
+const severe = ([, severity]: Finding) => severity === "fatal" || severity === "major";
+const MEANS = "A list of differences and what to try. It does not say whether the tree is good enough: that is for the user to decide. No move has been tried, and a gap is a guess until try_parameters and file_engine_gap prove it.";
 
 export async function judge(env: Env, c: Case, who: string): Promise<object> {
   const refused = wrong(c);
   if (refused) return { answer: "not_judged", why: refused };
   const counted = numbers(c);
   const rest = { measured: c.specimens, numbers: counted.map(told), ...(severalStems(c) && { trunk_thickness: "not proven: this plant may stand on several stems" }) };
-  const none = (why: string) => ({ answer: coded(counted, "PASS") === "REFUSE" ? "not_yet" : "not_judged", why, ...rest });
-  if (!env.JUDGE_KEY || !env.JUDGE_MODEL) return none("This server has no judge configured. The numbers alone cannot say that a tree is good.");
+  const none = (why: string) => ({ answer: "not_judged", why, ...rest });
+  if (!env.JUDGE_KEY || !env.JUDGE_MODEL) return none("This server has no judge configured, so nobody looked at the tree. Here are the numbers alone.");
   if (!await spend(env, "judge", who)) return none("Today's number of judgements is used up.");
-  const model = env.JUDGE_MODEL;
-  const response = await fetch((env.JUDGE_API ?? "https://api.anthropic.com") + "/v1/messages", {
-    method: "POST", body: JSON.stringify(request(c, model)), signal: AbortSignal.timeout(300_000),
-    headers: { "Content-Type": "application/json", "anthropic-version": "2023-06-01", "x-api-key": env.JUDGE_KEY },
-  }).catch(() => null);
-  if (!response?.ok) return none(`The judge could not be asked (${response?.status ?? "no answer"})${response?.status === 400 && c.photographs?.length ? "; a photograph may not be readable" : ""}.`);
-  const answer = said(await response.json().catch(() => ({})));
-  if (!answer) return none("The judge gave no answer that can be read.");
+  const answer = await ask(env, request(c, env.JUDGE_MODEL));
+  if ("failed" in answer) return none(`The judge ${answer.failed}${answer.status === 400 && c.photographs?.length ? "; a photograph may not be readable" : ""}.`);
+  const findings = read(answer.said);
+  if (!findings) return none("The judge gave no answer that can be read.");
   // `later` belongs to peeling bark and peeling bark to `later`; another pairing is a slip.
-  const seen = answer.findings.map(({ letter, severity, text }): Finding =>
+  const seen = findings.map(({ letter, severity, text }): Finding =>
     [letter, (letter === "X") === (severity === "later") ? severity : "unsure", text]);
-  // A number that is only a question does not stop a tree: the judge read the same numbers.
-  const severe = counted.filter(([, s]) => s === "fatal" || s === "major");
-  return { answer: ANSWERS[coded([...seen, ...severe], answer.verdict)], judge: model, findings: seen.map(told), ...rest };
+  const severest = [...seen.filter(severe).map(told), ...counted.filter(severe).map(f => ({ ...told(f), measured: true as const }))];
+  const { faults, notes } = await sort(env, c.kind, severest, sheet(c), c.values);
+  return { answer: "judged", means: MEANS, judge: env.JUDGE_MODEL, faults, ...(notes.length && { notes }), findings: seen.map(told), ...rest };
 }
