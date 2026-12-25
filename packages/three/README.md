@@ -99,9 +99,11 @@ forest.update(camera, renderer.domElement.height, sun);
   | `{ finest: 0.07 }` | 40, 155, 363 MB | 17 ms | 20 ms | 54 ms |
   | `{ finest: 0.07, wood: 0.025 }` | 58, 207, 486 MB | 17 ms | 19 ms | 44 ms |
 
-  The times are for 4,450 spruces of 3 to 60 years from 11 models, with `WebGLRenderer` at 2560×1440, antialiasing and one shadow map of 4096² on an RTX 3080. They run until the card is done; showing the picture is not counted. `WebGPURenderer` took 17 ms from above and 62 ms from the ground with `{ finest: 0.07 }`. Without antialiasing a picture took 4 ms less.
+  How this was timed: 4,450 spruces of 3 to 60 years from 11 models, `WebGLRenderer`, 2560×1440, antialiasing, one shadow map of 4096², an RTX 3080, a headless browser, and no snow or wind of a game's own. A time runs until the card is done. What a visible window adds was not measured. `WebGPURenderer` took 17 ms from above and 62 ms from the ground with `{ finest: 0.07 }`.
 
-  `finest` is the width in metres asked of the smallest group of leaves. A tree too close for its finest step is drawn with all its own leaves and all its own wood, which is millions of triangles for an old spruce: with a field of view of 45° in a picture 1,440 pixels high, closer than about 20 m at 0.07 and 58 m at 0.2. So use 0.2 only where the camera never comes closer than that. `wood` adds a lighter wood for those near trees. A young tree may have no step as fine as you asked; `output.steps.levels.at(-1).error` is the width it got.
+  The cheapest ways to a faster picture are younger trees, no antialiasing and fewer models: from 90 m up, 4,000 spruces of up to 40 years from 3 models took 10 ms, leaving antialiasing off saved 4 ms, and 11 models took 2 ms less than 31.
+
+  `finest` is the width in metres asked of the smallest group of leaves. A tree too close for its finest step is drawn with all its own leaves and all its own wood, which is millions of triangles for an old spruce: with a field of view of 45° in a picture 1,440 pixels high, closer than about 20 m at 0.07 and 58 m at 0.2. So use 0.2 only where the camera never comes closer than that. `wood` adds a lighter wood for those near trees. A young tree may have no step as fine as you asked; `output.steps!.levels.filter(step => step.foliage.indices.length).at(-1)!.error` is the width it got.
 - **How many models.** Few models repeat visibly. Many take memory and loading time, and little a frame: with `{ finest: 0.07 }`, 11 spruce models took 1.2 GB and 13 s to load with four workers, and 31 models 3.4 GB and 28 s, at 17 and 19 ms from above. Old trees weigh most.
 - **Letting go of the outputs.** The forest keeps what it draws. Once the forest, and the [sights](#line-of-sight) if you ask for any, are made, drop your own references to the outputs, or the rest of them stays in memory too: about a quarter more.
 - **Loading, and new models later.** The models of a forest are fixed when it is made, and making it holds the page: half a second to a second for a spruce of 60 years. So make one `ThreeForest` a model, one after another, and let the page draw between them. That costs nothing to draw: 11 forests of one model took as long a frame as one forest of 11. A new age or species later is one more forest.
@@ -198,7 +200,7 @@ Limits:
 
 - A forest repeats its models: two trees of one model are the same tree, turned and scaled.
 - The models of a `ThreeForest` are fixed when it is made. A new age or species later is one more forest beside it.
-- A forest costs two to three times as much from the ground as from above, as the table shows.
+- A forest costs more from the ground than from above: about three times as much with `{ finest: 0.07 }`, and more than five times with `{ finest: 0.2 }`.
 - Shadows end where the light's shadow map ends, and from a high camera that edge shows as a line across the forest. Fit `sun.shadow.camera` to what the camera sees, or fade the shadow out there.
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
