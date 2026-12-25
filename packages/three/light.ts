@@ -31,9 +31,14 @@ export const KIND = { wood: 0, rachis: 96, flower: 128, leaf: 255 } as const;
 export function shadeOf(count: number, kind: number, sky: Uint8Array | undefined, Attribute: typeof BufferAttribute | typeof InstancedBufferAttribute): BufferAttribute {
   if (sky?.length && sky.length !== count) throw Error(`${count} vertices or placements and ${sky.length} sky visibilities are not of one build`);
   const shade = new Uint8Array(4 * count);
-  for (let i = 0; i < count; i++) {
-    const [hue, brightness] = kind ? vary(i) : [0, 0];
-    shade.set([sky?.length ? 255 - sky[i] : 0, kind, 255 * hue + 0.5, 255 * brightness + 0.5], 4 * i);
+  // Written number by number: a tree has millions of vertices, and an array for each costs a second.
+  for (let i = 0, at = 0; i < count; i++, at += 4) {
+    if (sky?.length) shade[at] = 255 - sky[i];
+    shade[at + 1] = kind;
+    if (!kind) continue;
+    const [hue, brightness] = vary(i);
+    shade[at + 2] = 255 * hue + 0.5;
+    shade[at + 3] = 255 * brightness + 0.5;
   }
   return new Attribute(shade, 4, true);
 }
