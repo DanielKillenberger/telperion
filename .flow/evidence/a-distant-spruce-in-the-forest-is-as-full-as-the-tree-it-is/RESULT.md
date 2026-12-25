@@ -56,7 +56,7 @@ What is still too bright is in part twigs, and this is what is known:
 
 - **Groups stand for twigs, in leaf colour.** A far tree draws no wood under 14 mm in radius, and its groups are solved to cover for it. Against the sun such a twig is dark, a leaf is not.
 - **A probe, not built.** The twigs' share of what is seen was taken as the mean of two covers of the thin wood: what it adds before the leaves are drawn, and what it adds after them. Taking the sun behind from that share of each group gave, at 50 / 100 / 200 m: birch 1.11 / 1.11 / 1.09, oak 1.00 / 1.10 / 1.07, beech .86 / .87 / 1.01, spruce .83 / .91 / .96, pine 1.07 / .95 / .96. It cost one more cover pass over the thin wood and some ten lines in `steps/levels.rs`. It treats the sun behind only, so a cure draws that share of a group in the twigs' colour under both suns.
-- **25 m without a near place.** Birch and spruce have twice the light of full detail against the sun and 1.5 to 1.6 times with it, on master as here. Full detail draws every twig a pixel wide at least there; the far tree draws none. That twigs are the cause is likely and not tested.
+- **25 m without a near place.** Against the sun the birch has 2.1 times the light of full detail and the spruce 1.8 times, with the sun 1.5 and 1.3 times, on master nearly the same. Full detail draws every twig a pixel wide at least there; the far tree draws none. That twigs are the cause is likely and not tested.
 - **Fine detail is not the cause.** Shading a group's surface as blurred as the leaves it stands for changed the light against the sun by a point at most. With the sun it took the oak from 1.09 to 1.04 at 100 m.
 - **What the three.js steps could share.** `a-distant-spruce-in-three-js-is-as-bright-as-the-tree-itself` found that its steps show too much wood between the leaves, and holds the share of wood seen in the core. The forest has the opposite case, thin wood that is not drawn at all, but needs the same number: the share of what is seen that is wood. That measure could be one function in the core for both. Its other cure, a strip taking the normal of a needle it stands for, bears on the spruce alone, which is too dark here against the sun at 50 m (.84), and was not tried in the forest.
 
@@ -111,6 +111,8 @@ The Landscape page grows 256 trees live. Three runs of the new code and three of
 | Growing the valley | 48 to 49 s | 61 s |
 | Card memory once grown | 894 to 925 MB | 960 to 1,001 MB |
 | Longest frame on the tour | 217 ms | 50 ms |
+
+On 0.6.0 with the new spruce the valley takes 54 s on master (one run) and 66 s here (two runs), 12 s more as before; the other two figures hold (905 and 989 MB, 217 and 50 ms).
 
 The groups are solved from every leaf, twigs included, so a tree costs its worker more: 0.06 s for the oak and 0.31 s for a birch of 192,000 leaves (natively, one thread), 85 to 95 % of packing a tree. The page's tree workers do it side by side. No one loop takes most of it: for the birch joining and fitting the leaves at four sizes takes some 120 ms, parting them into boxes 60 and the two searches for a width 60 to 90. The worst frame is shorter because the render thread no longer packs crowns.
 
