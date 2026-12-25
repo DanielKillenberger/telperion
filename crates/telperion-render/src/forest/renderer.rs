@@ -16,7 +16,7 @@ use crate::{
         curve_arena::ForestCurveArena,
         foliage_select::ForestFoliageSelector,
         gpu_table::{step_far_wind, ForestGpuTable},
-        hero_pool::{HeroPool, HeroSource},
+        hero_pool::{HeroMesh, HeroPool, HeroSource},
         near_pack::NearShadowState,
         pack_cache::BatchState,
         reflection::PlanarReflection,
@@ -144,7 +144,7 @@ pub struct ForestRenderer {
     /// Full Hero meshes refined off the render thread for streamed trees,
     /// waiting for their budgeted upload (R3).
     pub(super) replaced_hero: bool,
-    pub(super) pending_heroes: Vec<(usize, Arc<TreeMesh>, u64)>,
+    pub(super) pending_heroes: Vec<(usize, HeroMesh, u64)>,
     /// Declared last, as in `Renderer`: what is above holds the device too
     /// (`device::Closing`).
     pub(super) gpu: Gpu,

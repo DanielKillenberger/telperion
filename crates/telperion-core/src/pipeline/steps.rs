@@ -17,6 +17,8 @@ use std::f64::consts::SQRT_2;
 mod boxes;
 mod cover;
 mod crown;
+mod fit;
+mod levels;
 mod parts;
 mod solid;
 mod spread;
@@ -24,6 +26,7 @@ mod wood;
 
 use cover::Cover;
 use crown::{Crown, Pieces};
+pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest};
 use wood::Wood;
 
 /// The finest groups wanted, in metres; zero for all the steps there are.
@@ -185,7 +188,7 @@ impl<'a> Tree<'a> {
         // From any side, and a little over for the leaves at the edge.
         let round = (sides.x * sides.x + sides.z * sides.z).sqrt();
         // Off the axes, in case the tree stands in rows along them.
-        let empty = Cover::new(middle, 0.55 * round.max(sides.y), 0.25);
+        let empty = Cover::new(middle, 0.55 * round.max(sides.y), 0.25, cover::CLOSE);
         let mut cover = empty.clone();
         wood::cover_whole(curve, &mut cover);
         let bare = cover.area();
@@ -207,7 +210,9 @@ impl<'a> Tree<'a> {
         let wood = Wood::new(self.curve, size * THIN, size * STRAY, size);
         let mut cover = self.empty.clone();
         wood.cover_tubes(&mut cover);
-        let twigs = solved(self.bare, &cover, &|wide, c| wood.cover_sticks(wide, c));
+        let twigs = solved(self.bare, &cover, 1.0, &|wide, c| {
+            wood.cover_sticks(wide, c)
+        });
         wood.cover_sticks(twigs, &mut cover);
         (wood, cover, twigs)
     }
@@ -224,7 +229,7 @@ impl<'a> Tree<'a> {
             .each_ref()
             .map(|c| c.as_ref().map(|c| (c, c.pieces(size))));
         let held = || crowns.iter().flatten();
-        let wide = solved(self.whole, &cover, &|wide, cover| {
+        let wide = solved(self.whole, &cover, 1.0, &|wide, cover| {
             held().for_each(|(c, p)| c.cover_pieces(p, wide, cover));
         });
         let mut foliage = StepFoliage::default();
@@ -248,11 +253,12 @@ impl<'a> Tree<'a> {
 }
 
 /// The width at which `draw` over `under` covers `area` samples. Wider pieces
-/// cover more, though ever less than in step, so each try leads to the next.
-fn solved(area: f64, under: &Cover, draw: &dyn Fn(f64, &mut Cover)) -> f64 {
+/// cover more, though ever less than in step, so each try leads to the next,
+/// the first of them at `from`.
+fn solved(area: f64, under: &Cover, from: f64, draw: &dyn Fn(f64, &mut Cover)) -> f64 {
     let held = under.area();
     let wanted = (area - held).max(1.0).ln_fixed();
-    let (mut wide, mut gain) = (0.0f64, 0.7);
+    let (mut wide, mut gain) = (from.ln_fixed(), 0.7);
     let mut last: Option<(f64, f64)> = None;
     for _ in 0..8 {
         let mut cover = under.clone();

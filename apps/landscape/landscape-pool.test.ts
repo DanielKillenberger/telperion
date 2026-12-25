@@ -15,7 +15,8 @@ class TestWorker {
     const { jobId } = job;
     this.onmessage({
       data: job.type === "step"
-        ? { type: "grown", jobId, crown, age: job.targetAge, packed: job.pack && new ArrayBuffer(2) }
+        ? { type: "grown", jobId, crown, age: job.targetAge }
+        : job.type === "pack" ? { type: "packed", jobId, age: 1, packed: new ArrayBuffer(2) }
         : { type: "mesh", jobId, buffer: new ArrayBuffer(1), age: 8 },
     });
   }
@@ -30,8 +31,8 @@ it("sends mature refinements before queued growth on the owning worker, in order
   vi.stubGlobal("Worker", TestWorker);
   const pool = new LandscapeWorkerPool(2);
   const jobs = [
-    pool.growCoarse(0, "{}", 1, 0), pool.growCoarse(2, "{}", 1, 0),
-    pool.refineHero(4), pool.refineHero(6), pool.growCoarse(1, "{}", 1, 0),
+    pool.growPacked(0, "{}"), pool.growPacked(2, "{}"),
+    pool.refineHero(4), pool.refineHero(6), pool.growPacked(1, "{}"),
   ];
   const [first, second] = workers;
   second.finish(0);
@@ -45,30 +46,31 @@ it("sends mature refinements before queued growth on the owning worker, in order
   await Promise.all(jobs);
 });
 
-it("steps a year with or without its pack, sending a family once and a Hero past other trees' years", async () => {
+it("packs a year before its tree's next, sending a family once and a Hero past other trees' years", async () => {
   vi.stubGlobal("Worker", TestWorker);
   const pool = new LandscapeWorkerPool(1);
-  const pack = { foliagePrefix: 1, minWoodRadius: 0, fullWood: true, hero: false };
-  const first = pool.stepTree(3, "{birch}", 1, undefined, pack);
+  const pack = { fullWood: true, passing: true, hero: false };
+  const first = pool.stepTree(3, "{birch}", 1);
+  const packed = pool.packYear(3, pack);
   const second = pool.stepTree(3, "{birch}", 2, [[0, 0, 0, 0], [[[1, 0, 0, 0], crown]]]);
   const other = pool.stepTree(5, "{oak}", 2);
   const hero = pool.refineNow(3);
   const [worker] = workers;
-  for (let i = 0; i < 4; i++) worker.finish(i);
-  expect(await first).toMatchObject({ age: 1, crown, packed: new Uint8Array(2) });
-  expect((await second).packed).toBeUndefined();
-  await Promise.all([other, hero]);
+  for (let i = 0; i < 5; i++) worker.finish(i);
+  expect(await first).toEqual({ age: 1, crown });
+  expect(await packed).toEqual({ age: 1, packed: new Uint8Array(2), hero: undefined });
+  await Promise.all([second, other, hero]);
   // The Hero waits for its own tree's year, never for another tree's.
   expect(worker.messages.map(m => m.type === "clear" ? m.type : [m.type, m.specId])).toEqual(
-    [["step", 3], ["step", 3], ["refine", 3], ["step", 5]],
+    [["step", 3], ["pack", 3], ["step", 3], ["refine", 3], ["step", 5]],
   );
   expect(worker.messages.map(m => m.type === "step" && m.familyJson)).toEqual(
-    ["{birch}", "", false, "{oak}"],
+    ["{birch}", false, "", false, "{oak}"],
   );
-  expect(worker.messages[1]).toMatchObject({
-    pack: undefined, neighborJson: JSON.stringify([[0, 0, 0, 0], [[[1, 0, 0, 0], crown]]]),
+  expect(worker.messages[2]).toMatchObject({
+    neighborJson: JSON.stringify([[0, 0, 0, 0], [[[1, 0, 0, 0], crown]]]),
   });
-  expect(worker.messages[0]).toMatchObject({ pack });
+  expect(worker.messages[1]).toMatchObject({ pack });
   // A reset drops the sessions, so the family travels again.
   pool.clear();
   void pool.stepTree(3, "{birch}", 1);
@@ -113,7 +115,7 @@ it("discards queued work at reset and ignores the old in-flight result", async (
   const old = [pool.growFloor(64), pool.refineHero(1)];
   pool.clear();
   for (const job of old) await expect(job).rejects.toThrow("Valley reset");
-  const fresh = pool.growCoarse(1, "{}", 1, 0);
+  const fresh = pool.growPacked(1, "{}");
   const [worker] = workers;
   worker.finish(0);
   expect(worker.messages.map(m => m.type)).toEqual(["floor", "clear", "grow"]);

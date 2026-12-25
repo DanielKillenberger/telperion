@@ -11,6 +11,15 @@ const WORDS: usize = SIDE / 64;
 /// Sides the tree is seen from. The opposite four have the same outline.
 const VIEWS: usize = 4;
 
+/// How finely a tree is looked at: samples a side, `SIDE` at most, and views.
+pub(super) type Look = [usize; 2];
+pub(super) const CLOSE: Look = [SIDE, VIEWS];
+/// An eighth of the samples, whose area strays from the close look's by about
+/// a percent.
+pub(super) const QUICK: Look = [SIDE / 2, VIEWS / 2];
+/// A quarter of those, for a crown whose next year soon takes its place.
+pub(super) const PASSING: Look = [SIDE / 4, VIEWS / 2];
+
 type Point = [f64; 2];
 
 /// One view's samples, a row of bits after another.
@@ -27,33 +36,42 @@ pub(super) struct Cover {
     centre: Vec3,
     /// Samples a metre.
     scale: f64,
+    /// Samples a side.
+    side: usize,
 }
 
 impl Cover {
     /// Empty views that hold every point within `reach` of the vertical axis
     /// through `centre` and as far above and below it, the first of them
     /// `turn` of the way to the second.
-    pub(super) fn new(centre: Vec3, reach: f64, turn: f64) -> Self {
-        let views = (0..VIEWS)
+    pub(super) fn new(centre: Vec3, reach: f64, turn: f64, [side, views]: Look) -> Self {
+        let views = (0..views)
             .map(|k| {
-                let turn = std::f64::consts::PI * (k as f64 + turn) / VIEWS as f64;
+                let turn = std::f64::consts::PI * (k as f64 + turn) / views as f64;
                 View {
                     across: Vec3::new(turn.cos_fixed(), 0.0, turn.sin_fixed()),
-                    rows: vec![[0; WORDS]; SIDE],
+                    rows: vec![[0; WORDS]; side],
                 }
             })
             .collect();
         Self {
             views,
             centre,
-            scale: SIDE as f64 / (2.0 * reach),
+            scale: side as f64 / (2.0 * reach),
+            side,
         }
     }
 
     /// The same views, empty, from other sides.
     #[cfg(test)]
     pub(super) fn turned(&self, turn: f64) -> Self {
-        Self::new(self.centre, SIDE as f64 / (2.0 * self.scale), turn)
+        let look = [self.side, self.views.len()];
+        Self::new(
+            self.centre,
+            self.side as f64 / (2.0 * self.scale),
+            turn,
+            look,
+        )
     }
 
     /// Metres between two samples.
@@ -81,7 +99,7 @@ impl Cover {
     }
 
     fn seen(&self, view: usize, p: Vec3) -> Point {
-        let (p, half) = (p - self.centre, SIDE as f64 / 2.0);
+        let (p, half) = (p - self.centre, self.side as f64 / 2.0);
         [
             p.dot(self.views[view].across) * self.scale + half,
             p.y * self.scale + half,
@@ -90,17 +108,19 @@ impl Cover {
 
     /// Covers the triangles of `indices` over `points`.
     pub(super) fn triangles(&mut self, points: &[Vec3], indices: &[u32]) {
-        for view in 0..VIEWS {
+        let mut seen = Vec::with_capacity(points.len());
+        for view in 0..self.views.len() {
+            seen.clear();
+            seen.extend(points.iter().map(|&p| self.seen(view, p)));
             for t in indices.as_chunks::<3>().0 {
-                let corners = t.map(|i| self.seen(view, points[i as usize]));
-                fill(&mut self.views[view].rows, &corners);
+                fill(&mut self.views[view].rows, &t.map(|i| seen[i as usize]));
             }
         }
     }
 
     /// Covers round wood from `a` to `b`, as wide as it is from every side.
     pub(super) fn stroke(&mut self, a: Vec3, b: Vec3, radii: [f64; 2]) {
-        for view in 0..VIEWS {
+        for view in 0..self.views.len() {
             let (p, q) = (self.seen(view, a), self.seen(view, b));
             let (x, y) = (q[0] - p[0], q[1] - p[1]);
             let length = (x * x + y * y).sqrt();
@@ -120,16 +140,26 @@ impl Cover {
         }
     }
 
-    /// Covers every sample within `reach` of `centre` whose line of sight,
-    /// a point on it and its direction, `meets` something.
-    pub(super) fn sights(&mut self, centre: Vec3, reach: f64, meets: impl Fn(Vec3, Vec3) -> bool) {
-        let (r, half) = (reach * self.scale, SIDE as f64 / 2.0);
-        for view in 0..VIEWS {
+    /// Covers every sample before the box round `centre`, whose half `sides`
+    /// are given, whose line of sight, a point on it and its direction,
+    /// `meets` something.
+    pub(super) fn sights(
+        &mut self,
+        centre: Vec3,
+        sides: [Vec3; 3],
+        meets: impl Fn(Vec3, Vec3) -> bool,
+    ) {
+        let half = self.side as f64 / 2.0;
+        for view in 0..self.views.len() {
+            let across = self.views[view].across;
+            let ends = |at: f64, along: Vec3| {
+                let r = sides.map(|s| s.dot(along).abs()).iter().sum::<f64>() * self.scale;
+                span(at - r, at + r, self.side)
+            };
             let [x, y] = self.seen(view, centre);
-            let (Some((x0, x1)), Some((y0, y1))) = (span(x - r, x + r), span(y - r, y + r)) else {
+            let (Some((x0, x1)), Some((y0, y1))) = (ends(x, across), ends(y, Vec3::Y)) else {
                 continue;
             };
-            let across = self.views[view].across;
             let away = across.cross(Vec3::Y);
             for y in y0..=y1 {
                 for x in x0..=x1 {
@@ -148,9 +178,9 @@ impl Cover {
 
 /// The samples whose centres lie from `a` to `b`, on the grid; none where no
 /// centre does.
-fn span(a: f64, b: f64) -> Option<(usize, usize)> {
+fn span(a: f64, b: f64, side: usize) -> Option<(usize, usize)> {
     let first = (a - 0.5).ceil().max(0.0);
-    let last = (b - 0.5).floor().min(SIDE as f64 - 1.0);
+    let last = (b - 0.5).floor().min(side as f64 - 1.0);
     (first <= last).then_some((first as usize, last as usize))
 }
 
@@ -162,8 +192,15 @@ fn bits(w: usize, x0: usize, x1: usize) -> u64 {
 
 /// Covers the samples whose centres lie in the convex polygon `corners`.
 fn fill(rows: &mut [[u64; WORDS]], corners: &[Point]) {
-    let edge = |f: fn(f64, f64) -> f64, from| corners.iter().map(|c| c[1]).fold(from, f);
-    let Some((y0, y1)) = span(edge(f64::min, f64::MAX), edge(f64::max, f64::MIN)) else {
+    let side = rows.len();
+    let ends = |k: usize| {
+        let along = corners.iter().map(|c| c[k]);
+        along.fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)))
+    };
+    // Most of a far crown's triangles lie between two samples.
+    let (left, right) = ends(0);
+    let (low, high) = ends(1);
+    let (Some(_), Some((y0, y1))) = (span(left, right, side), span(low, high, side)) else {
         return;
     };
     for (y, row) in rows.iter_mut().enumerate().take(y1 + 1).skip(y0) {
@@ -176,7 +213,7 @@ fn fill(rows: &mut [[u64; WORDS]], corners: &[Point]) {
                 (left, right) = (left.min(x), right.max(x));
             }
         }
-        if let Some((x0, x1)) = span(left, right) {
+        if let Some((x0, x1)) = span(left, right, side) {
             for (w, word) in row.iter_mut().enumerate().take(x1 / 64 + 1).skip(x0 / 64) {
                 *word |= bits(w, x0, x1);
             }
@@ -190,7 +227,7 @@ mod tests {
 
     #[test]
     fn a_square_covers_its_own_area() {
-        let mut cover = Cover::new(Vec3::ZERO, 1.0, 0.25);
+        let mut cover = Cover::new(Vec3::ZERO, 1.0, 0.25, CLOSE);
         let across = cover.views[0].across;
         let at = |x: f64, y: f64| across * x + Vec3::Y * y;
         let points = [at(-0.5, -0.5), at(0.5, -0.5), at(0.5, 0.5), at(-0.5, 0.5)];
@@ -204,15 +241,19 @@ mod tests {
         let square = (0.5 * SIDE as f64).powi(2);
         assert!((f64::from(seen) / square - 1.0).abs() < 0.02, "{seen}");
         // Asked line by line, the same square covers the same samples.
-        let mut asked = Cover::new(Vec3::ZERO, 1.0, 0.25);
+        let mut asked = Cover::new(Vec3::ZERO, 1.0, 0.25, CLOSE);
         let solid = super::super::solid::Solid::new(&points, &[0, 1, 2, 0, 2, 3]);
-        asked.sights(Vec3::ZERO, 0.8, |from, to| solid.meets(from, to));
+        asked.sights(
+            Vec3::ZERO,
+            [across * 0.8, Vec3::Y * 0.8, Vec3::ZERO],
+            |from, to| solid.meets(from, to),
+        );
         assert!((asked.area() / cover.area() - 1.0).abs() < 0.01);
     }
 
     #[test]
     fn thin_wood_counts_for_its_width_on_average() {
-        let mut cover = Cover::new(Vec3::ZERO, 1.0, 0.25);
+        let mut cover = Cover::new(Vec3::ZERO, 1.0, 0.25, CLOSE);
         // 200 strokes a tenth of a sample wide, none crossing another.
         let r = 0.05 * cover.spacing();
         for k in 0..200 {

@@ -8,17 +8,15 @@ use super::{
     feedback::{FoliageFeedback, CURSOR_BYTES},
     frame_config, max_reachable_level,
     pipeline::FoliageSelectPipelines,
-    slot::{
-        FoliageSelectJob, FoliageSelectSlot, JOB_FLAG_HAS_L1, NO_PARENT_CLUSTER, PACKED_LEAF_BYTES,
-    },
+    slot::{FoliageSelectJob, FoliageSelectSlot, JOB_FLAG_FINEST, PACKED_LEAF_BYTES},
 };
 use crate::{
     buffer::{self, Held, Owned},
     device::{Gpu, Result},
     forest::{
         arena::{
-            count_bins_above, ClusterSpan, FoliageArena, CLUSTER_FANOUT, CLUSTER_SPLIT_HI_PX,
-            CLUSTER_SPLIT_LO_PX, DETAIL_PAGE_FLAG,
+            FoliageArena, FoliageSpan, CLUSTER_LEVELS, CLUSTER_SPLIT_LO_PX, DETAIL_PAGE_FLAG,
+            NO_PARENT_CLUSTER, RESIDENT_SHARE,
         },
         batch::ForestBatch,
         gpu_table::ForestGpuTable,
@@ -29,6 +27,11 @@ use crate::{
     select::{slot_alignment, MAX_LEVELS},
     Camera,
 };
+
+/// How the share of its leaves a far crown keeps enters the width of its
+/// groups: as a power of it, by which the groups grow. Leaves over a square
+/// would ask for the root; a crown is deep, and hides most of its own.
+const THINNED_TO_WIDTH: f32 = 0.25;
 
 /// Compute scratch buffers owned by a pass state (`leaf_meta` and per-group
 /// level counts) so concurrent passes never destroy each other's bound scratch.
@@ -97,6 +100,64 @@ impl FoliageScratch {
         self.meta.as_ref().map_or(0, |h| h.buffer().size())
             + self.groups.as_ref().map_or(0, |h| h.buffer().size())
     }
+}
+
+/// One slot's jobs, how many candidates they hold and the finest level of the
+/// element any of them can need.
+type SlotJobs = (Vec<FoliageSelectJob>, u32, u32);
+
+/// Adds the levels of one tree's page that a view can draw, the widest
+/// groups first and none finer than `floor`, and returns the most of its
+/// nodes that can be drawn at once. The groups of a level nest in the next
+/// and one level covers the crown, so that is the count of the finest.
+fn push_levels(
+    entry: &mut SlotJobs,
+    tree_id: u32,
+    span: &FoliageSpan,
+    floor: usize,
+    scale: f32,
+    thinned: f32,
+    max_pixels: f32,
+) -> u32 {
+    let clusters = &span.clusters;
+    let top = (1..=CLUSTER_LEVELS)
+        .rev()
+        .find(|&l| clusters.counts[l - 1] > 0)
+        .unwrap_or(0);
+    let floor = floor.min(top);
+    let prefix_mod = (thinned.clamp(0.0, 1.0) * 65535.0).round() as u32;
+    let mut drawn = 0;
+    for level in (floor..=top).rev() {
+        let size = clusters.size * 0.5 * (1 << level) as f32;
+        // The shader clamps a group below those it lies in; a level is reached
+        // only where the groups above it can split.
+        let split = 2.0 * size * max_pixels * thinned > CLUSTER_SPLIT_LO_PX * 0.9;
+        if level < top && !split {
+            break;
+        }
+        let (node_base, count) = match level {
+            0 => (span.first_placement, span.resident_count),
+            _ => clusters.level(level),
+        };
+        entry.0.push(FoliageSelectJob {
+            node_base,
+            out_offset: entry.1,
+            count,
+            tree_id,
+            parent_base: match top {
+                0 => NO_PARENT_CLUSTER,
+                _ => clusters.base,
+            },
+            size,
+            level_flags: level as u32
+                | u32::from(level == floor) * JOB_FLAG_FINEST
+                | prefix_mod << 16,
+            comp_scale_bits: scale.to_bits(),
+        });
+        entry.1 = entry.1.saturating_add(count);
+        drawn = count;
+    }
+    drawn
 }
 
 #[derive(Clone, PartialEq)]
@@ -422,220 +483,30 @@ impl FoliagePassState {
         }
 
         let base_cfg = frame_config(camera, viewport, culling, force_coarsest);
-        let mut jobs_map: BTreeMap<(u32, u32), (Vec<FoliageSelectJob>, u32, u32)> = BTreeMap::new();
+        let mut jobs_map: BTreeMap<(u32, u32), SlotJobs> = BTreeMap::new();
         let mut total_candidates = 0u64;
         let mut max_surviving_out = 0u64;
         let mut max_slot_candidates = 0u32;
         let mut max_slot_levels = 1u32;
 
-        let push_hierarchy = |entry: &mut (Vec<FoliageSelectJob>, u32, u32),
-                              tree_id: u32,
-                              first_placement: u32,
-                              count: u32,
-                              cs: ClusterSpan,
-                              comp_scale: f32,
-                              prefix_mod: f32,
-                              max_pixels: f32|
-         -> u64 {
-            if count == 0 || comp_scale <= 1e-5 {
-                return 0;
-            }
-            let comp_scale_bits = comp_scale.to_bits();
-            let prefix_u16 = (prefix_mod.clamp(0.0, 1.0) * 65535.0).round() as u32;
-            let has_l1 = cs.l1_count > 0;
-            let has_l2 = cs.l2_count > 0;
-            let has_l3 = cs.l3_count > 0;
-            let base_flags = (prefix_u16 << 16) | (u32::from(has_l1) * JOB_FLAG_HAS_L1);
-            let band_w = (CLUSTER_SPLIT_HI_PX - CLUSTER_SPLIT_LO_PX).max(1e-4);
-            let max_err_l3 = if has_l3 {
-                cs.max_l3_radius * max_pixels * prefix_mod
-            } else {
-                f32::INFINITY
-            };
-            let max_err_l2 = if has_l2 {
-                (cs.max_l2_radius * max_pixels * prefix_mod).min(max_err_l3 - band_w)
-            } else {
-                max_err_l3
-            };
-            let max_err_l1 = if has_l1 {
-                (cs.max_l1_radius * max_pixels * prefix_mod).min(max_err_l2 - band_w)
-            } else {
-                max_err_l2
-            };
-            let l3_can_split = !has_l3 || max_err_l3 > CLUSTER_SPLIT_LO_PX * 0.90;
-            let l2_can_split = !has_l2 || max_err_l2 > CLUSTER_SPLIT_LO_PX * 0.90;
-            let l1_can_split = !has_l1 || max_err_l1 > CLUSTER_SPLIT_LO_PX * 0.90;
-
-            if has_l3 {
-                entry.0.push(FoliageSelectJob {
-                    node_base: cs.l3_base,
-                    out_offset: entry.1,
-                    count: cs.l3_count,
-                    tree_id,
-                    parent_base: NO_PARENT_CLUSTER,
-                    _pad: 0,
-                    level_flags: 3 | base_flags,
-                    comp_scale_bits,
-                });
-                entry.1 = entry.1.saturating_add(cs.l3_count);
-            }
-            if has_l2 && l3_can_split {
-                entry.0.push(FoliageSelectJob {
-                    node_base: cs.l2_base,
-                    out_offset: entry.1,
-                    count: cs.l2_count,
-                    tree_id,
-                    parent_base: NO_PARENT_CLUSTER,
-                    _pad: 0,
-                    level_flags: 2 | base_flags,
-                    comp_scale_bits,
-                });
-                entry.1 = entry.1.saturating_add(cs.l2_count);
-            }
-            if has_l1 && l2_can_split {
-                entry.0.push(FoliageSelectJob {
-                    node_base: cs.l1_base,
-                    out_offset: entry.1,
-                    count: cs.l1_count,
-                    tree_id,
-                    parent_base: NO_PARENT_CLUSTER,
-                    _pad: 0,
-                    level_flags: 1 | base_flags,
-                    comp_scale_bits,
-                });
-                entry.1 = entry.1.saturating_add(cs.l1_count);
-            }
-            if l1_can_split {
-                entry.0.push(FoliageSelectJob {
-                    node_base: first_placement,
-                    out_offset: entry.1,
-                    count,
-                    tree_id,
-                    parent_base: if has_l1 {
-                        cs.l1_base
-                    } else {
-                        NO_PARENT_CLUSTER
-                    },
-                    _pad: 0,
-                    level_flags: base_flags,
-                    comp_scale_bits,
-                });
-                entry.1 = entry.1.saturating_add(count);
-            }
-            // Proven conservative upper bound on surviving instances for this
-            // tree (no frustum or centre-depth underestimation): at closest
-            // `min_depth` (`max_pixels`), `eff_err(node) <= raw_err(node)` AND
-            // `eff_err(child) <= raw_err(ancestor) - hop * band_w`, so:
-            // - L3 splits iff `raw_L3 > LO`;
-            // - L2 splits only if `raw_L2 > LO` AND its L3 parent has `raw_L3 > LO + band_w`;
-            // - L1 splits only if `raw_L1 > LO`, its L2 parent has `raw_L2 > LO + band_w`,
-            //   AND its L3 grandparent has `raw_L3 > LO + 2*band_w`.
-            // Guarantees zero frame-0 clipping even when a tree's crown lies
-            // inside the view and its trunk straddles a frustum plane, while
-            // staying tight on distant valley stands.
-            let q_prefix = prefix_u16 as f32 * (1.0 / 65535.0);
-            let denom = max_pixels * q_prefix;
-            let (r_cut_0, r_cut_1, r_cut_2) = if denom > 1e-6 {
-                (
-                    (CLUSTER_SPLIT_LO_PX * 0.99) / denom,
-                    ((CLUSTER_SPLIT_LO_PX + band_w) * 0.99) / denom,
-                    ((CLUSTER_SPLIT_LO_PX + 2.0 * band_w) * 0.99) / denom,
-                )
-            } else {
-                (f32::INFINITY, f32::INFINITY, f32::INFINITY)
-            };
-            let fanout = CLUSTER_FANOUT as u32;
-            let (unsplit_l3, active_l2, l3_allows_l2_split, l3_allows_l1_split) = if has_l3 {
-                let split = if l3_can_split {
-                    count_bins_above(&cs.l3_bins, r_cut_0).min(cs.l3_count)
-                } else {
-                    0
-                };
-                let allow_l2 = if l2_can_split {
-                    count_bins_above(&cs.l3_bins, r_cut_1).min(split)
-                } else {
-                    0
-                };
-                let allow_l1 = if l1_can_split {
-                    count_bins_above(&cs.l3_bins, r_cut_2).min(allow_l2)
-                } else {
-                    0
-                };
-                (
-                    cs.l3_count - split,
-                    split.saturating_mul(fanout).min(cs.l2_count),
-                    allow_l2.saturating_mul(fanout).min(cs.l2_count),
-                    allow_l1
-                        .saturating_mul(fanout)
-                        .saturating_mul(fanout)
-                        .min(cs.l1_count),
-                )
-            } else {
-                (0, cs.l2_count, cs.l2_count, cs.l1_count)
-            };
-            let (unsplit_l2, active_l1, l2_allows_l1_split) = if has_l2 {
-                let split = if l2_can_split {
-                    count_bins_above(&cs.l2_bins, r_cut_0)
-                        .min(l3_allows_l2_split)
-                        .min(active_l2)
-                } else {
-                    0
-                };
-                let allow_l1 = if l1_can_split {
-                    count_bins_above(&cs.l2_bins, r_cut_1).min(split)
-                } else {
-                    0
-                };
-                (
-                    active_l2 - split,
-                    split.saturating_mul(fanout).min(cs.l1_count),
-                    allow_l1
-                        .saturating_mul(fanout)
-                        .min(l3_allows_l1_split)
-                        .min(cs.l1_count),
-                )
-            } else {
-                (0, cs.l1_count, l3_allows_l1_split.min(cs.l1_count))
-            };
-            let (unsplit_l1, active_l0) = if has_l1 {
-                let split = if l1_can_split {
-                    count_bins_above(&cs.l1_bins, r_cut_0)
-                        .min(l2_allows_l1_split)
-                        .min(active_l1)
-                } else {
-                    0
-                };
-                (active_l1 - split, split.saturating_mul(fanout).min(count))
-            } else {
-                (0, count)
-            };
-            u64::from(
-                unsplit_l3
-                    .saturating_add(unsplit_l2)
-                    .saturating_add(unsplit_l1)
-                    .saturating_add(active_l0)
-                    .min(count),
-            )
-        };
-
-        // Coarse and full sprays are sampled independently. Keep each
-        // page's seats, owners and quantization box through the glide.
+        // The two pages of a tree hold the same groups, and one takes over from
+        // the other by scale (`crown_scales`).
         let pages = visible.iter().flat_map(|&(i, _)| {
             let row = &gpu_table.trees()[i];
             [
                 (i, None, row.base_min_scale[3]),
-                (i, hero_pool.detail_foliage_meta(i), row.base_ext_scale[3]),
+                (i, hero_pool.detail_foliage_span(i), row.base_ext_scale[3]),
             ]
         });
-        for (i, detail_meta, scale) in pages {
+        for (i, detail, scale) in pages {
             if scale <= 0. {
                 continue;
             }
             let tree = &trees[i];
-            let (span, page_key) = if let Some(meta) = detail_meta {
-                (meta.span, meta.span.page | DETAIL_PAGE_FLAG)
-            } else if let Some(bspan) = tree.foliage {
-                (bspan, bspan.page)
+            let (span, leaf_ref, page_key) = if let Some((span, reference)) = detail {
+                (span, reference, span.page | DETAIL_PAGE_FLAG)
+            } else if let Some(span) = tree.foliage {
+                (span, tree.leaf_reference, span.page)
             } else {
                 continue;
             };
@@ -645,12 +516,8 @@ impl FoliagePassState {
             let Some(bucket) = foliage_arena.bucket(span.bucket) else {
                 continue;
             };
-            // Conservative closest-depth upper bound on projected cluster error
-            // using the selected page's foliage bounding box (`meta.reference`
-            // for `DetailFoliagePage`, `tree.leaf_reference` for `FoliageArena`),
-            // which strictly contains every leaf and cluster rest position
-            // without bare lower-trunk inflation.
-            let leaf_ref = detail_meta.map_or(tree.leaf_reference, |meta| meta.reference);
+            // The page's box holds the seat of every leaf and group, so its
+            // nearest depth bounds how wide any of them is on screen.
             let leaf_box = telperion_core::surface::Bounds {
                 min: leaf_ref.min,
                 max: leaf_ref.min + leaf_ref.extent,
@@ -667,20 +534,12 @@ impl FoliagePassState {
                     + leaf_box.max.z.abs().max(leaf_box.min.z.abs()).powi(2))
                 .sqrt() as f32;
                 let max_sway = 0.30 * max_local_y + 0.50 * max_local_xz + 0.25;
-                let max_comp = if let Some(meta) = detail_meta {
-                    let total = meta.span.resident_count.max(1);
-                    let base_count = meta.base_count.min(total).max(1);
-                    (total as f32 / base_count as f32).sqrt()
-                } else {
-                    1.0 / span.resident_share.clamp(1e-4, 1.0).sqrt()
-                };
-                // Worst-case cluster scale is `<= 8 * max_leaf_scale * max_comp`.
                 let sphere_reach = (bucket.sphere[0] * bucket.sphere[0]
                     + bucket.sphere[1] * bucket.sphere[1]
                     + bucket.sphere[2] * bucket.sphere[2])
                     .sqrt()
                     + bucket.sphere[3];
-                let leaf_pad = sphere_reach * span.max_leaf_scale * max_comp * 8.0;
+                let leaf_pad = sphere_reach * span.clusters.reach;
                 let pad = max_sway + leaf_pad;
                 let mut outside = false;
                 for p in &base_cfg.planes {
@@ -773,82 +632,13 @@ impl FoliagePassState {
             // A storage buffer cannot hold 2^31 tree rows. Carry the page
             // bit through the job into the packed leaf for vertex decoding.
             let tree_id = i as u32 | (page_key & DETAIL_PAGE_FLAG);
-            if let Some(meta) = detail_meta {
-                let total = meta.span.resident_count;
-                let base_count = meta.base_count.min(total);
-                if base_count < total {
-                    // Within the incoming page, its prefix and extra leaves
-                    // go from the area a prefix needs to cover the crown
-                    // (`foliage::enlarged`) to every leaf at its own size.
-                    let base_share = (base_count as f32 / total as f32).clamp(1e-4, 1.0);
-                    let raw_t =
-                        ((tree.active_prefix - base_share) / (1.0 - base_share)).clamp(0.0, 1.0);
-                    // In coarsest reflection passes (`force_coarsest == true`),
-                    // keep Base (30%) on `DetailFoliagePage` so every reflected
-                    // Hero leaf retains its exact per-limb wind ID without
-                    // expanding `Extra (70%)` into the mirror selector buffer.
-                    let t_hero = if force_coarsest {
-                        0.0
-                    } else {
-                        raw_t.min(tree.detail_blend.clamp(0.0, 1.0))
-                    };
-                    let prefix_mod = (tree.active_prefix / base_share).clamp(1e-4, 1.0).sqrt();
-                    let t2 = t_hero * t_hero;
-                    let whole = base_share.powf(tree.leaf_overlap);
-                    let whole = whole + (1.0 - whole) * t2;
-                    let comp_base =
-                        ((whole - (1.0 - base_share) * t2).max(0.0) / base_share).sqrt();
-                    max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
-                        entry,
-                        tree_id,
-                        meta.span.first_placement,
-                        base_count,
-                        meta.base_clusters,
-                        comp_base * scale,
-                        prefix_mod,
-                        max_pixels,
-                    ));
-                    if t_hero > 1e-4 {
-                        max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
-                            entry,
-                            tree_id,
-                            meta.span.first_placement + base_count,
-                            total - base_count,
-                            meta.extra_clusters,
-                            t_hero * scale,
-                            prefix_mod,
-                            max_pixels,
-                        ));
-                    }
-                } else {
-                    let prefix_mod = tree.active_prefix.clamp(1e-4, 1.0).sqrt();
-                    max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
-                        entry,
-                        tree_id,
-                        meta.span.first_placement,
-                        total,
-                        meta.base_clusters,
-                        scale,
-                        prefix_mod,
-                        max_pixels,
-                    ));
-                }
-            } else {
-                let res_share = span.resident_share.clamp(1e-4, 1.0);
-                let comp_scale =
-                    scale * telperion_core::foliage::enlarged(res_share, tree.leaf_overlap);
-                let prefix_mod = (tree.active_prefix / res_share).clamp(1e-4, 1.0).sqrt();
-                max_surviving_out = max_surviving_out.saturating_add(push_hierarchy(
-                    entry,
-                    tree_id,
-                    span.first_placement,
-                    span.resident_count,
-                    span.clusters,
-                    comp_scale,
-                    prefix_mod,
-                    max_pixels,
-                ));
-            }
+            // A crown thinned for its distance is thinned by wider groups.
+            let thinned = (tree.active_prefix / RESIDENT_SHARE)
+                .clamp(1e-4, 1.0)
+                .powf(THINNED_TO_WIDTH);
+            let floor = usize::from(detail.is_some() && force_coarsest);
+            let drawn = push_levels(entry, tree_id, &span, floor, scale, thinned, max_pixels);
+            max_surviving_out = max_surviving_out.saturating_add(u64::from(drawn));
             entry.2 = entry.2.max(level);
         }
 
@@ -869,9 +659,8 @@ impl FoliagePassState {
         }
 
         let max_out_limit = (hard_limit / PACKED_LEAF_BYTES).min(u64::from(u32::MAX));
-        // Exact per-tree hierarchy surviving bound guarantees fresh close views
-        // never clip visible foliage before readback, while distant L3/L2 trees
-        // contribute only their collapsed cluster counts.
+        // The bound holds for every tree, so a fresh close view is never
+        // clipped before its readback.
         let est_out = max_surviving_out.max(1);
         #[cfg(test)]
         let est_out = self.test_speculative_cap.take().unwrap_or(est_out);
@@ -929,32 +718,23 @@ impl FoliagePassState {
             };
             let is_detail = (bp.1 & DETAIL_PAGE_FLAG) != 0;
             let raw_page = bp.1 & !DETAIL_PAGE_FLAG;
-            let (page_buf, clusters_buf, sky_vis_buf, limbs_buf, page_gen) = if is_detail {
+            let (page_buf, clusters_buf, page_gen) = if is_detail {
                 let Some(dpage) = hero_pool.detail_foliage_page(raw_page) else {
                     continue;
                 };
-                let (Some(pb), Some(cb), Some(svb), Some(lb)) = (
-                    dpage.placements_buffer(),
-                    dpage.clusters_buffer(),
-                    dpage.sky_vis_buffer(),
-                    dpage.limbs_buffer(),
-                ) else {
+                let (Some(pb), Some(cb)) = (dpage.placements_buffer(), dpage.clusters_buffer())
+                else {
                     continue;
                 };
-                (pb, cb, svb, lb, dpage.generation())
+                (pb, cb, dpage.generation())
             } else {
                 let Some(bpage) = foliage_arena.page(raw_page) else {
                     continue;
                 };
-                let (Some(pb), Some(cb), Some(svb), Some(lb)) = (
-                    bpage.buffer(),
-                    bpage.clusters_buffer(),
-                    bpage.sky_vis_buffer(),
-                    bpage.limbs.buffer(),
-                ) else {
+                let (Some(pb), Some(cb)) = (bpage.buffer(), bpage.clusters_buffer()) else {
                     continue;
                 };
-                (pb, cb, svb, lb, bpage.generation())
+                (pb, cb, bpage.generation())
             };
             let slot_align = self.slot_align;
             let slot = self
@@ -968,8 +748,6 @@ impl FoliagePassState {
                 bucket,
                 page_buf,
                 clusters_buf,
-                sky_vis_buf,
-                limbs_buf,
                 page_gen,
                 trees_buf,
                 trees_gen,

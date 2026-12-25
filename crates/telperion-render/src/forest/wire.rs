@@ -4,6 +4,7 @@
 //! Keeps zero extra crate dependencies and validates every length against the
 //! remaining input bytes so malformed buffers return `RenderError::InvalidInput`
 //! without panicking or over-allocating.
+use std::sync::Arc;
 use telperion_core::{
     foliage::{Element, Instances, Level, Reference},
     math::Vec3,
@@ -11,31 +12,106 @@ use telperion_core::{
     motion::MotionRig,
     surface::{Bounds, Curve, CurveCluster, CurvePoint, CurveRun, TrunkCollar, LEVELS},
     tree::{Section, SectionRing},
+    Detail,
 };
 
 use crate::{
     device::{RenderError, Result},
+    forest::{
+        arena::Groups,
+        hero_pool::{far_wood, HeroMesh},
+        tree::PackedTree,
+    },
     material_atlas::{anatomy, Anatomy},
 };
 
 /// Use the committed summer, even while the session is still growing.
 pub(crate) fn refine_hero(session: &telperion_core::mesh::GrowthSession) -> Result<Vec<u8>> {
     let age = session.committed().clamp(1, session.horizon());
-    let full = session.drawn_with_detail(f64::from(age), telperion_core::Detail::default())?;
-    encode_tree_mesh(&full)
+    let full = session.drawn_with_detail(f64::from(age), Detail::FULL)?;
+    encode_hero(&HeroMesh::packed(Arc::new(full))?)
 }
 
-/// The committed summer drawn at `detail` and packed for the forest's
-/// arenas: what a worker sends in place of the mesh.
+/// The mesh, its length before it, and the packed crown.
+fn encode_hero(hero: &HeroMesh) -> Result<Vec<u8>> {
+    let crown = hero.crown.as_ref().map_or(0, |c| c.packed_bytes());
+    let mut w = Writer::new(tree_mesh_bytes(&hero.mesh) + crown + 64);
+    w.u32(0);
+    write_tree_mesh(&mut w, &hero.mesh)?;
+    let length = u32::try_from(w.out.len() - 4)
+        .map_err(|_| RenderError::InvalidInput("hero mesh too large for its wire".into()))?;
+    w.out[..4].copy_from_slice(&length.to_le_bytes());
+    if let Some(crown) = &hero.crown {
+        packed::write_crown(&mut w, crown)?;
+    }
+    Ok(w.out)
+}
+
+/// Decodes what `refine_hero` made.
+pub(crate) fn decode_hero(bytes: &[u8]) -> Result<HeroMesh> {
+    let mut r = Reader::new(bytes);
+    let length = r.count(1)?;
+    let (mesh, _) = decode_tree_mesh(r.take(length)?)?;
+    let crown = packed::read_crown(&mut r)?;
+    if r.remaining() != 0 {
+        return Err(RenderError::InvalidInput(
+            "trailing bytes in hero mesh wire payload".into(),
+        ));
+    }
+    Ok(HeroMesh {
+        mesh: Arc::new(mesh),
+        crown: Some(Arc::new(crown)),
+    })
+}
+
+/// How a grown summer is packed.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct PackedAs {
+    /// Every twig is far wood, as a sapling's is.
+    pub(crate) full_wood: bool,
+    /// Another summer soon takes its place: a share of its leaves stands for
+    /// all, and its twigs for none.
+    pub(crate) passing: bool,
+    /// What `refine_hero` makes of the same summer comes with it.
+    pub(crate) hero: bool,
+}
+
+/// The committed summer packed for the forest's arenas: what a worker sends
+/// in place of the mesh. It is drawn with every leaf and twig, for the groups
+/// its far crown is drawn in stand for them all.
 pub(crate) fn pack_session(
     session: &telperion_core::mesh::GrowthSession,
-    detail: telperion_core::Detail,
-    full_wood: bool,
-) -> Result<Vec<u8>> {
-    let age = session.committed().clamp(1, session.horizon());
-    let mesh = session.drawn_with_detail(f64::from(age), detail)?;
-    crate::forest::ForestRenderer::pack_tree(&mesh, full_wood)
+    how: PackedAs,
+) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
+    let age = f64::from(session.committed().clamp(1, session.horizon()));
+    let detail = match how.passing && !how.full_wood && !how.hero {
+        true => PASSING,
+        false => Detail::FULL,
+    };
+    let mesh = Arc::new(session.drawn_with_detail(age, detail)?);
+    let blade = anatomy(&mesh.foliage.element)?;
+    let groups = Groups::of(
+        &mesh.foliage,
+        far_wood(&mesh.curve, how.full_wood),
+        how.passing,
+    )?;
+    let packed = PackedTree::grouped(&mesh, blade, how.full_wood, &groups)?;
+    let packed = encode_packed_tree(&packed, &mesh.foliage.element)?;
+    let hero = match (how.hero, how.full_wood) {
+        (false, _) => None,
+        (true, false) => Some(HeroMesh::grouped(mesh, &groups)),
+        // A near tree fades its twigs in, however young it is.
+        (true, true) => Some(HeroMesh::packed(mesh)?),
+    };
+    let hero = hero.map(|hero| encode_hero(&hero)).transpose()?;
+    Ok((packed, hero))
 }
+
+/// What a passing summer is drawn with.
+const PASSING: Detail = Detail {
+    min_wood_radius: 0.014,
+    foliage_prefix: 0.3,
+};
 
 mod packed;
 pub(crate) use packed::{decode_packed_tree, encode_packed_tree, PackedWire};
@@ -333,12 +409,20 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
 /// Encodes a drawn `TreeMesh` (curve + foliage + optional organ + bounds + motion)
 /// into a compact little-endian byte buffer for worker hand-off.
 pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
-    let approx = 256
-        + mesh.curve.points.len() * 92
+    let mut w = Writer::new(tree_mesh_bytes(mesh));
+    write_tree_mesh(&mut w, mesh)?;
+    Ok(w.out)
+}
+
+/// About how many bytes `write_tree_mesh` writes.
+fn tree_mesh_bytes(mesh: &TreeMesh) -> usize {
+    256 + mesh.curve.points.len() * 92
         + mesh.curve.runs.len() * 25
         + mesh.curve.clusters.len() * 132
-        + mesh.foliage.instances.leaves.len() * 13;
-    let mut w = Writer::new(approx);
+        + mesh.foliage.instances.leaves.len() * 13
+}
+
+fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
     w.out.extend_from_slice(MAGIC);
     w.u32(VERSION);
     // The worker mesh omits section metadata for morphing. Carry only
@@ -449,7 +533,7 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
             w.u32(word);
         }
     }
-    write_foliage(&mut w, &mesh.foliage)?;
+    write_foliage(w, &mesh.foliage)?;
     match &mesh.organ {
         Some(organ) => {
             let data = &organ.instances.development;
@@ -459,13 +543,13 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
                 ));
             }
             w.u8(if data.is_empty() { 1 } else { 2 });
-            write_foliage(&mut w, organ)?;
+            write_foliage(w, organ)?;
             w.out.extend_from_slice(bytemuck::cast_slice(data));
         }
         None => w.u8(0),
     }
 
-    Ok(w.out)
+    Ok(())
 }
 
 /// Decodes a `TreeMesh` previously encoded by `encode_tree_mesh`.
@@ -756,7 +840,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use telperion_core::{mesh, Detail, Family};
+    use telperion_core::{mesh, Family};
 
     #[test]
     fn refine_hero_uses_grown_summer_with_sub_threshold_twigs() {
@@ -764,7 +848,10 @@ mod tests {
         family.age = 60.0;
         let mut session = mesh::GrowthSession::begin(family).unwrap();
         session.grow_to(8.0).unwrap();
-        let (full, _) = decode_tree_mesh(&refine_hero(&session).unwrap()).unwrap();
+        let hero = decode_hero(&refine_hero(&session).unwrap()).unwrap();
+        let packed = HeroMesh::packed(Arc::new(session.drawn(8.0).unwrap())).unwrap();
+        assert_eq!(hero.crown, packed.crown);
+        let full = &hero.mesh;
         assert_eq!(full.curve, session.drawn(8.0).unwrap().curve);
         assert!(full
             .curve

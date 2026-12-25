@@ -17,8 +17,7 @@ use crate::{
     device::{RenderError, Result},
     forest::{
         arena::{
-            element_hash, ClusterNodeGpu, ClusterSpan, PackedFoliage, CLUSTER_FANOUT,
-            NO_PARENT_CLUSTER,
+            element_hash, ClusterNodeGpu, ClusterSpan, CrownLeaf, PackedFoliage, NO_PARENT_CLUSTER,
         },
         curve_arena::{CurvePointGpu, CurveSegmentGpu, FLAG_TRUNK_COLLARS},
         tree::PackedTree,
@@ -27,7 +26,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 10;
+const VERSION: u32 = 11;
 const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
@@ -108,9 +107,8 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
             + 44 * tree.wood_vertices.len()
             + 4 * tree.wood_indices.len()
             + LIMB_BYTES * tree.mid_limbs.len()
-            + 16 * foliage.leaves.len()
-            + foliage.sky_vis.len()
-            + 28 * foliage.nodes.len(),
+            + 20 * foliage.leaves.len()
+            + 24 * foliage.nodes.len(),
     );
     w.out.extend_from_slice(MAGIC);
     w.u32(VERSION);
@@ -139,26 +137,8 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
         w.f32(value);
     }
     w.f64(tree.section_roundness);
-    w.vec3(tree.leaf_reference.min);
-    w.vec3(tree.leaf_reference.extent);
     if let Some(crown) = tree.crown {
         w.bounds(crown);
-    }
-    w.u32(foliage.total_count);
-    w.f32(foliage.resident_share);
-    w.f32(foliage.max_leaf_scale);
-    w.f32(foliage.overlap);
-    let c = &foliage.clusters;
-    for value in [
-        c.l1_base, c.l1_count, c.l2_base, c.l2_count, c.l3_base, c.l3_count,
-    ] {
-        w.u32(value);
-    }
-    for value in [c.max_l1_radius, c.max_l2_radius, c.max_l3_radius] {
-        w.f32(value);
-    }
-    for value in c.l1_bins.iter().chain(&c.l2_bins).chain(&c.l3_bins) {
-        w.u32(*value);
     }
 
     // The receiving forest interns the element as it decodes it, so the
@@ -192,11 +172,55 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     write_array(&mut w, &tree.segments)?;
     write_array(&mut w, &tree.wood_vertices)?;
     write_array(&mut w, &tree.wood_indices)?;
-    write_array(&mut w, &foliage.leaves)?;
-    write_array(&mut w, &foliage.limbs)?;
-    write_array(&mut w, &foliage.sky_vis)?;
-    write_array(&mut w, &foliage.nodes)?;
+    write_crown(&mut w, foliage)?;
     Ok(w.out)
+}
+
+pub(super) fn write_crown(w: &mut Writer, foliage: &PackedFoliage) -> Result<()> {
+    w.vec3(foliage.reference.min);
+    w.vec3(foliage.reference.extent);
+    w.u32(foliage.total_count);
+    w.f32(foliage.max_leaf_scale);
+    w.f32(foliage.overlap);
+    for count in foliage.clusters.counts {
+        w.u32(count);
+    }
+    w.f32(foliage.clusters.size);
+    w.f32(foliage.clusters.reach);
+    write_array(w, &foliage.leaves)?;
+    write_array(w, &foliage.nodes)
+}
+
+/// Reads and checks what `write_crown` wrote.
+pub(super) fn read_crown(r: &mut Reader<'_>) -> Result<PackedFoliage> {
+    let crown = PackedFoliage {
+        reference: Reference {
+            min: r.vec3()?,
+            extent: r.vec3()?,
+        },
+        total_count: r.u32()?,
+        max_leaf_scale: r.f32()?,
+        overlap: r.f32()?,
+        clusters: ClusterSpan {
+            base: 0,
+            counts: [r.u32()?, r.u32()?, r.u32()?],
+            size: r.f32()?,
+            reach: r.f32()?,
+        },
+        leaves: read_array(r)?,
+        nodes: read_array(r)?,
+    };
+    if !(0.0..=1.0).contains(&crown.overlap) {
+        return Err(invalid("packed tree leaf overlap outside 0 to 1"));
+    }
+    validate_foliage(
+        &crown.clusters,
+        &crown.leaves,
+        &crown.nodes,
+        crown.total_count,
+        crown.max_leaf_scale,
+    )?;
+    Ok(crown)
 }
 
 /// Decodes a tree encoded by `encode_packed_tree`. Every length is checked
@@ -243,41 +267,9 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     };
     let curve_shape = [r.f32()?, r.f32()?, r.f32()?, r.f32()?];
     let section_roundness = r.f64()?;
-    let leaf_reference = Reference {
-        min: r.vec3()?,
-        extent: r.vec3()?,
-    };
     let crown: Option<Bounds> = (flags & HAS_CROWN != 0)
         .then(|| r.bounds().and_then(spanned))
         .transpose()?;
-    let total_count = r.u32()?;
-    let resident_share = r.f32()?;
-    let max_leaf_scale = r.f32()?;
-    let overlap = r.f32()?;
-    if !(0.0..=1.0).contains(&overlap) {
-        return Err(invalid("packed tree leaf overlap outside 0 to 1"));
-    }
-    let mut clusters = ClusterSpan {
-        l1_base: r.u32()?,
-        l1_count: r.u32()?,
-        l2_base: r.u32()?,
-        l2_count: r.u32()?,
-        l3_base: r.u32()?,
-        l3_count: r.u32()?,
-        max_l1_radius: r.f32()?,
-        max_l2_radius: r.f32()?,
-        max_l3_radius: r.f32()?,
-        ..ClusterSpan::default()
-    };
-    for bins in [
-        &mut clusters.l1_bins,
-        &mut clusters.l2_bins,
-        &mut clusters.l3_bins,
-    ] {
-        for bin in bins {
-            *bin = r.u32()?;
-        }
-    }
     let element_key = (r.u64()?, r.u64()?);
     let element_bytes = r.count(1)?;
     let element = r.take(element_bytes)?;
@@ -314,22 +306,16 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     let segments: Vec<CurveSegmentGpu> = read_array(&mut r)?;
     let wood_vertices: Vec<crate::forest::arena::WoodVertex> = read_array(&mut r)?;
     let wood_indices: Vec<u32> = read_array(&mut r)?;
-    let leaves = read_array(&mut r)?;
-    let limbs: Vec<u32> = read_array(&mut r)?;
-    let sky_vis: Vec<u8> = read_array(&mut r)?;
-    let nodes: Vec<ClusterNodeGpu> = read_array(&mut r)?;
+    let foliage = read_crown(&mut r)?;
     if r.remaining() != 0 {
         return Err(invalid("trailing bytes in packed tree wire payload"));
     }
-    if !sky_vis.is_empty() && sky_vis.len() != leaves.len() {
-        return Err(invalid("packed tree sky_vis length mismatches leaves"));
-    }
     // Trees without any runs use identity (ID 0) for leaf placements.
-    if limbs.len() != leaves.len()
-        || limbs.iter().any(|&id| id as usize >= count.max(1))
-        || nodes
-            .iter()
-            .any(|n| (n.limb_geom & 0xffff) as usize >= count.max(1))
+    let leaves = foliage.leaves.iter().map(|l| l.shape);
+    let shapes = leaves.chain(foliage.nodes.iter().map(|n| n.shape));
+    if shapes
+        .into_iter()
+        .any(|s| (s & 0xffff) as usize >= count.max(1))
         || segments
             .iter()
             .any(|s| ((s.flags >> 8) & 0xffff) as usize >= count || (s.flags & 0x7f00_0000) != 0)
@@ -341,14 +327,6 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     }
     validate_curve(&points, &segments)?;
     validate_wood(wood_vertices.len(), &wood_indices)?;
-    validate_foliage(
-        &clusters,
-        leaves.len(),
-        &nodes,
-        total_count,
-        resident_share,
-        max_leaf_scale,
-    )?;
     Ok(PackedWire {
         tree: PackedTree {
             bounds,
@@ -356,7 +334,6 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
             mid_limbs,
             curve_shape,
             section_roundness,
-            leaf_reference,
             crown,
             blade,
             full_wood: flags & FULL_WOOD != 0,
@@ -365,17 +342,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
             segments,
             wood_vertices,
             wood_indices,
-            foliage: PackedFoliage {
-                leaves,
-                limbs,
-                sky_vis,
-                nodes,
-                clusters,
-                total_count,
-                resident_share,
-                max_leaf_scale,
-                overlap,
-            },
+            foliage,
         },
         element_key,
         element,
@@ -442,69 +409,49 @@ fn validate_wood(vertex_count: usize, indices: &[u32]) -> Result<()> {
 
 fn validate_foliage(
     clusters: &ClusterSpan,
-    leaves_len: usize,
+    leaves: &[CrownLeaf],
     nodes: &[ClusterNodeGpu],
     total_count: u32,
-    resident_share: f32,
     max_leaf_scale: f32,
 ) -> Result<()> {
-    if !resident_share.is_finite() || !(0.0..=1.0).contains(&resident_share) {
-        return Err(invalid("packed tree resident share outside 0 to 1"));
-    }
     if !max_leaf_scale.is_finite() || max_leaf_scale < 0.0 {
         return Err(invalid(
             "packed tree max leaf scale must be finite and non-negative",
         ));
     }
-    if leaves_len > total_count as usize {
+    if leaves.len() > total_count as usize {
         return Err(invalid("packed tree resident leaves exceed total count"));
     }
-    let expected_l1 = if leaves_len <= 1 {
-        0
-    } else {
-        leaves_len.div_ceil(CLUSTER_FANOUT)
-    };
-    let expected_l2 = if expected_l1 <= 1 {
-        0
-    } else {
-        expected_l1.div_ceil(CLUSTER_FANOUT)
-    };
-    let expected_l3 = if expected_l2 <= 1 {
-        0
-    } else {
-        expected_l2.div_ceil(CLUSTER_FANOUT)
-    };
-    if clusters.l1_count as usize != expected_l1
-        || clusters.l2_count as usize != expected_l2
-        || clusters.l3_count as usize != expected_l3
+    if ![clusters.size, clusters.reach]
+        .iter()
+        .all(|v| v.is_finite() && *v >= 0.0)
     {
-        return Err(invalid("packed tree cluster level counts mismatch leaves"));
+        return Err(invalid(
+            "packed tree cluster sizes must be finite and non-negative",
+        ));
     }
-    let l2_base = clusters.l1_count;
-    let l3_base = l2_base
-        .checked_add(clusters.l2_count)
-        .ok_or_else(|| invalid("packed tree cluster base overflow"))?;
-    let total_nodes = u64::from(l3_base) + u64::from(clusters.l3_count);
-    let l2_ok = clusters.l2_count == 0 || clusters.l2_base == l2_base;
-    let l3_ok = clusters.l3_count == 0 || clusters.l3_base == l3_base;
-    if clusters.l1_base != 0 || !l2_ok || !l3_ok || total_nodes != nodes.len() as u64 {
+    let held: u64 = clusters.counts.iter().map(|&c| u64::from(c)).sum();
+    if held != nodes.len() as u64 {
         return Err(invalid("packed tree clusters do not span their nodes"));
     }
-    for node in nodes {
-        let parent = node.parent_anchor & NO_PARENT_CLUSTER;
-        if parent != NO_PARENT_CLUSTER && (parent as usize) >= nodes.len() {
+    // A leaf lies in a group of the first level, a group in one of the next.
+    let first = clusters.counts[0];
+    if first > 0 && leaves.iter().any(|l| l.parent() >= first) {
+        return Err(invalid("packed tree leaf parent index out of bounds"));
+    }
+    let mut from = 0u64;
+    for (level, &count) in clusters.counts.iter().enumerate() {
+        let to = from + u64::from(count);
+        let next = clusters.counts.get(level + 1).map_or(0, |&c| u64::from(c));
+        let above = to..to + next;
+        let lost = |n: &ClusterNodeGpu| match n.parent_anchor & NO_PARENT_CLUSTER {
+            NO_PARENT_CLUSTER => next > 0,
+            parent => !above.contains(&u64::from(parent)),
+        };
+        if nodes[from as usize..to as usize].iter().any(lost) {
             return Err(invalid("packed tree cluster parent index out of bounds"));
         }
-    }
-    for (bins, count) in [
-        (&clusters.l1_bins, clusters.l1_count),
-        (&clusters.l2_bins, clusters.l2_count),
-        (&clusters.l3_bins, clusters.l3_count),
-    ] {
-        let sum: u64 = bins.iter().map(|&b| u64::from(b)).sum();
-        if sum != u64::from(count) {
-            return Err(invalid("packed tree cluster bin counts do not match level"));
-        }
+        from = to;
     }
     Ok(())
 }
@@ -512,7 +459,7 @@ fn validate_foliage(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{forest::arena::DEFAULT_RESIDENT_PREFIX, material_atlas::anatomy};
+    use crate::material_atlas::anatomy;
     use telperion_core::{mesh, Detail, Family};
 
     fn packed(age: f64, detail: Detail, full_wood: bool) -> (PackedTree, Element) {
@@ -520,7 +467,7 @@ mod tests {
         family.age = age;
         let built = mesh::drawn_with_detail(&family, detail).expect("drawn");
         let blade = anatomy(&built.foliage.element).unwrap();
-        let tree = PackedTree::of(&built, blade, full_wood, DEFAULT_RESIDENT_PREFIX).unwrap();
+        let tree = PackedTree::of(&built, blade, full_wood).unwrap();
         (tree, built.foliage.element)
     }
 
@@ -534,7 +481,7 @@ mod tests {
         let built = mesh::drawn(&f).unwrap();
         for full in [false, true] {
             let blade = anatomy(&built.foliage.element).unwrap();
-            let mut tree = PackedTree::of(&built, blade, full, DEFAULT_RESIDENT_PREFIX).unwrap();
+            let mut tree = PackedTree::of(&built, blade, full).unwrap();
             let bytes = encode_packed_tree(&tree, &built.foliage.element).unwrap();
             let decoded = decode_packed_tree(&bytes).unwrap().tree;
             assert_eq!(decoded, tree);
@@ -554,9 +501,11 @@ mod tests {
                 .iter()
                 .any(|s| ((s.flags >> 8) & 0xffff) != 0));
             let f = &decoded.foliage;
-            assert!(f.limbs.iter().any(|&id| id != 0));
-            for (i, node) in f.nodes[..f.clusters.l1_count as usize].iter().enumerate() {
-                assert_eq!(node.limb_geom & 0xffff, f.limbs[i * CLUSTER_FANOUT]);
+            assert!(f.leaves.iter().any(|l| l.shape & 0xffff != 0));
+            let anchors = f.leaves.iter().filter(|l| l.anchor());
+            for leaf in anchors {
+                let group = f.nodes[leaf.parent() as usize];
+                assert_eq!(group.shape & 0xffff, leaf.shape & 0xffff);
             }
 
             let tail = tree.segments.last().unwrap().p0 as usize + 2;
@@ -634,10 +583,8 @@ mod tests {
         let mut cyclic = tree.clone();
         cyclic.mid_limbs[0].parent = 0;
         let mut bad_leaf = tree.clone();
-        bad_leaf.foliage.limbs[0] = bad_leaf.mid_limbs.len() as u32;
-        let mut orphaned = tree.clone();
-        orphaned.foliage.limbs.pop();
-        for odd in [cyclic, bad_leaf, orphaned] {
+        bad_leaf.foliage.leaves[0].shape = bad_leaf.mid_limbs.len() as u32;
+        for odd in [cyclic, bad_leaf] {
             let bytes = encode_packed_tree(&odd, &element).unwrap();
             assert!(decode_packed_tree(&bytes).is_err());
         }
@@ -675,23 +622,6 @@ mod tests {
         let late_collar_bytes = encode_packed_tree(&late_collar, &element).unwrap();
         assert!(decode_packed_tree(&late_collar_bytes).is_err());
 
-        // Cluster level count undersized for resident leaf count (e.g. 8 leaves, 1 L1 node).
-        let mut undersized = tree.clone();
-        if undersized.foliage.leaves.len() >= 8 && !undersized.foliage.nodes.is_empty() {
-            undersized.foliage.leaves.truncate(8);
-            undersized.foliage.limbs.truncate(8);
-            undersized.foliage.nodes.truncate(1);
-            undersized.foliage.nodes[0].parent_anchor = NO_PARENT_CLUSTER;
-            undersized.foliage.clusters = ClusterSpan {
-                l1_base: 0,
-                l1_count: 1,
-                l1_bins: [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-                ..ClusterSpan::default()
-            };
-            let undersized_bytes = encode_packed_tree(&undersized, &element).unwrap();
-            assert!(decode_packed_tree(&undersized_bytes).is_err());
-        }
-
         // Forged last segment p0 extending beyond points span.
         let mut bad_last = tree.clone();
         bad_last.segments.last_mut().unwrap().p0 = bad_last.points.len() as u32;
@@ -704,18 +634,17 @@ mod tests {
         let bad_wood_bytes = encode_packed_tree(&bad_wood, &element).unwrap();
         assert!(decode_packed_tree(&bad_wood_bytes).is_err());
 
-        // Out-of-bounds cluster parent pointer and mismatched bin counts.
-        let mut bad_cluster = tree.clone();
-        bad_cluster.foliage.clusters.l1_bins[0] = bad_cluster.foliage.clusters.l1_count + 1;
-        let bad_cluster_bytes = encode_packed_tree(&bad_cluster, &element).unwrap();
-        assert!(decode_packed_tree(&bad_cluster_bytes).is_err());
-
-        let mut bad_parent = tree.clone();
-        let n_nodes = bad_parent.foliage.nodes.len() as u32;
-        if let Some(first) = bad_parent.foliage.nodes.first_mut() {
-            first.parent_anchor = n_nodes;
-            let bad_parent_bytes = encode_packed_tree(&bad_parent, &element).unwrap();
-            assert!(decode_packed_tree(&bad_parent_bytes).is_err());
+        // Groups that are not all there, and leaves and groups in none.
+        let (wide, wide_element) = packed(20., Detail::default(), true);
+        assert!(wide.foliage.clusters.counts[1] > 0);
+        let mut lost = [wide.clone(), wide.clone(), wide.clone(), wide.clone()];
+        lost[0].foliage.clusters.counts[0] += 1;
+        lost[1].foliage.leaves[0].meta = u32::MAX;
+        lost[2].foliage.nodes[0].parent_anchor = wide.foliage.nodes.len() as u32;
+        lost[3].foliage.nodes[0].parent_anchor = NO_PARENT_CLUSTER;
+        for odd in lost {
+            let bytes = encode_packed_tree(&odd, &wide_element).unwrap();
+            assert!(decode_packed_tree(&bytes).is_err());
         }
 
         // Reversed element LOD level range is refused before morphing.
@@ -752,7 +681,7 @@ mod tests {
         assert!(crate::forest::wire::decode_tree_mesh(&bytes).is_err());
         // A count past the payload is refused before anything is allocated.
         let mut count = bytes;
-        let at = count.len() - 4 - 28 * tree.foliage.nodes.len();
+        let at = count.len() - 4 - 24 * tree.foliage.nodes.len();
         count[at..at + 4].copy_from_slice(&u32::MAX.to_le_bytes());
         assert!(decode_packed_tree(&count).is_err());
     }

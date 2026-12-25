@@ -6,13 +6,10 @@ use std::collections::HashSet;
 use std::sync::{mpsc, Arc};
 use std::thread::JoinHandle;
 
-use telperion_core::{
-    mesh::{GrowthSession, TreeMesh},
-    Detail,
-};
-use telperion_render::ForestRenderer;
+use telperion_core::{mesh::GrowthSession, Detail};
+use telperion_render::{ForestRenderer, HeroMesh};
 
-type Refined = (usize, Result<Arc<TreeMesh>, String>);
+type Refined = (usize, Result<HeroMesh, String>);
 
 pub struct Refiner {
     requests: Vec<mpsc::Sender<usize>>,
@@ -44,7 +41,8 @@ impl Refiner {
                     };
                     let refined = session
                         .drawn_with_detail(*age, Detail::FULL)
-                        .map(Arc::new)
+                        .map_err(|e| e.to_string())
+                        .and_then(|m| HeroMesh::packed(Arc::new(m)).map_err(|e| e.to_string()))
                         .map_err(|e| format!("tree {id} did not refine: {e}"));
                     if sender.send((id, refined)).is_err() {
                         break;

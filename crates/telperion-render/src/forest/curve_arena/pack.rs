@@ -4,7 +4,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use bytemuck::{Pod, Zeroable};
-use telperion_core::surface::{Curve, CurvePoint, MAX_TRUNK_COLLARS, POINT_WORDS};
+use telperion_core::surface::{Curve, CurvePoint, CurveRun, MAX_TRUNK_COLLARS, POINT_WORDS};
 
 use crate::{
     device::Gpu,
@@ -281,6 +281,16 @@ pub(crate) fn trunk_line(points: &[CurvePointGpu], segments: &[CurveSegmentGpu])
         .collect()
 }
 
+/// The radius in metres of the thinnest runs a far tree is drawn with: zero
+/// for a sapling, whose `full_wood` is kept, or a tree with none stouter.
+pub(crate) fn thinnest_far(curve: &Curve, full_wood: bool) -> f64 {
+    let stout = |r: &CurveRun| r.count >= 2 && r.largest_radius >= WOOD_CURVE_MIN_RADIUS;
+    match !full_wood && curve.runs.iter().any(stout) {
+        true => WOOD_CURVE_MIN_RADIUS,
+        false => 0.0,
+    }
+}
+
 pub(crate) fn pack_tree_curve(
     curve: &Curve,
     full_wood: bool,
@@ -290,21 +300,13 @@ pub(crate) fn pack_tree_curve(
         // The incoming Hero mesh supplies its private detail links.
         return pack_full_curve(curve, run_to_limb, &[]);
     }
-    let keep_all = !curve
-        .runs
-        .iter()
-        .any(|r| r.count >= 2 && r.largest_radius >= WOOD_CURVE_MIN_RADIUS);
-    let kept_runs =
-        curve.runs.iter().enumerate().filter(|(_, r)| {
-            r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS)
-        });
+    let thin = thinnest_far(curve, false);
+    let kept = |r: &CurveRun| r.count >= 2 && r.largest_radius >= thin;
+    let kept_runs = curve.runs.iter().enumerate().filter(|(_, r)| kept(r));
     let mut points = Vec::new();
     let mut segments = Vec::new();
     let mut directory = super::sites::Directory::default();
-    let keep_first = curve
-        .runs
-        .first()
-        .is_some_and(|r| r.count >= 2 && (keep_all || r.largest_radius >= WOOD_CURVE_MIN_RADIUS));
+    let keep_first = curve.runs.first().is_some_and(kept);
     let collar_rise = pack_collars(curve, &mut points, keep_first);
     for (run_idx, run) in kept_runs {
         let start = run.first as usize;

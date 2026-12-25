@@ -76,31 +76,11 @@ struct MorphTarget {
     nrm: vec4<f32>,
 };
 
-struct ClusterNodeGpu {
-    w0: u32,
-    w1: u32,
-    w2: u32,
-    radius: f32,
-    parent_anchor: u32,
-    limb_geom: u32,
-    sky_vis: u32,
-};
-
 @group(3) @binding(0) var<storage, read> placements: array<u32>;
 @group(3) @binding(1) var<storage, read> packed: array<PackedLeaf>;
 @group(3) @binding(2) var<uniform> draw_slot: vec4<u32>; // x = start, y = level, z = vertex_count
 @group(3) @binding(3) var<storage, read> morph_targets: array<MorphTarget>;
 @group(3) @binding(4) var<storage, read> clusters: array<ClusterNodeGpu>;
-@group(3) @binding(5) var<storage, read> sky_vis_buf: array<u32>;
-
-fn forest_leaf_sky_vis(id: u32) -> f32 {
-    let word_idx = id >> 2u;
-    if (word_idx >= arrayLength(&sky_vis_buf)) {
-        return 1.0;
-    }
-    let shift = (id & 3u) * 8u;
-    return f32((sky_vis_buf[word_idx] >> shift) & 0xFFu) * (1.0 / 255.0);
-}
 
 override single_sample: bool = false;
 
@@ -196,17 +176,20 @@ fn vertex(
     var own_scale = 0.0;
     var own_sky_vis = 1.0;
     var chir_bit = 0u;
+    var shape = 0u;
     if (is_cluster) {
         let c = clusters[min(raw_id, arrayLength(&clusters) - 1u)];
-        words = vec3<u32>(c.w0, c.w1, c.w2);
+        words = cluster_words(c);
+        shape = c.shape;
         own_scale = leaf_scale(words);
-        own_sky_vis = f32(c.sky_vis & 0xFFu) * (1.0 / 255.0);
+        own_sky_vis = crown_sky(c.sky_vis);
         chir_bit = (c.sky_vis >> 16u) & 1u;
     } else {
-        let base = raw_id * LEAF_WORDS;
+        let base = raw_id * CROWN_WORDS;
         words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
+        shape = placements[base + 3u];
         own_scale = leaf_scale(words);
-        own_sky_vis = forest_leaf_sky_vis(raw_id);
+        own_sky_vis = crown_sky(placements[base + 4u]);
         let leaf_key = words.x ^ words.y ^ words.z;
         chir_bit = select(0u, 1u, vary_ch(leaf_key, 5u).x < 0.5);
     }
@@ -227,6 +210,7 @@ fn vertex(
     var local_seat = own_seat;
     var rot = leaf_quat_mat(own_quat);
     var eff_scale = own_s;
+    var stretch = crown_stretch(shape);
     let own_seed = forest_leaf_seed(words, tree_id);
     var p_seed_val = own_seed;
     var morph_hinge = false;
@@ -238,7 +222,7 @@ fn vertex(
 
     if (has_parent && split_t < 1.0) {
         let p_node = clusters[min(parent_idx, arrayLength(&clusters) - 1u)];
-        let p_words = vec3<u32>(p_node.w0, p_node.w1, p_node.w2);
+        let p_words = cluster_words(p_node);
         let p_seat = leaf_position(p_words, box_min, box_ext);
         local_seat = mix(p_seat, own_seat, split_t);
 
@@ -251,6 +235,7 @@ fn vertex(
         if (is_anchor) {
             let p_s = leaf_scale(p_words) * item.comp_scale;
             eff_scale = sqrt(max(mix(p_s * p_s, own_s * own_s, split_t * split_t), 0.0));
+            stretch = mix(crown_stretch(p_node.shape), stretch, split_t);
             let p_seed = forest_leaf_seed(p_words, tree_id);
             p_seed_val = p_seed;
             morph_hinge = true;
@@ -261,7 +246,7 @@ fn vertex(
             ch4 = mix(vary_ch(p_seed, 4u), ch4, split_t);
             let p_withered = select(0.0, 1.0, leaf_withered(p_words));
             own_withered = mix(p_withered, own_withered, split_t);
-            let p_sky = f32(p_node.sky_vis & 0xFFu) * (1.0 / 255.0);
+            let p_sky = crown_sky(p_node.sky_vis);
             own_sky_vis = mix(p_sky, own_sky_vis, split_t);
         } else {
             eff_scale = own_s * split_t;
@@ -316,6 +301,8 @@ fn vertex(
     curl_pos.x *= chir;
     expanded.x *= chir;
     curl_nrm.x *= chir;
+    curl_pos *= stretch;
+    curl_nrm = normalize(curl_nrm / stretch);
 
     var local_pos = local_seat + rot * (curl_pos * eff_scale);
     var local_nrm = rot * curl_nrm;

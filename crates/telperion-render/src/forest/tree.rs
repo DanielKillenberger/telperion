@@ -72,8 +72,6 @@ pub(crate) struct ForestTree {
     pub(crate) leaf_pose: [f32; 4],
     pub(crate) section_roundness: f64,
     pub(crate) band_shares: BandShares,
-    /// `Instances::overlap` of the tree's full crown.
-    pub(crate) leaf_overlap: f32,
     pub(crate) crown: Option<Bounds>,
     pub(crate) volumetric_sky: bool,
     /// The heights the trunk's last span runs between, which no cut crosses.
@@ -153,8 +151,7 @@ impl ForestTree {
     ) -> Result<Self> {
         crate::submit::fits(&gpu.device.limits(), mesh)?;
         let bucket = arenas.foliage.intern_element(&mesh.foliage.element)?;
-        let prefix = arenas.foliage.resident_prefix();
-        let packed = PackedTree::of(mesh, blade, hero_source.full_wood(), prefix)?;
+        let packed = PackedTree::of(mesh, blade, hero_source.full_wood())?;
         Self::place(
             tree_id,
             &packed,
@@ -252,9 +249,8 @@ impl ForestTree {
             placement,
             material_id,
             local_bounds,
-            packed.leaf_reference,
+            packed.foliage.reference,
             leaf_overlap,
-            active_prefix,
             packed.crown,
             packed.volumetric_sky,
             phase,
@@ -283,12 +279,11 @@ impl ForestTree {
             leaf_pose,
             section_roundness: packed.section_roundness,
             band_shares,
-            leaf_overlap,
             crown: packed.crown,
             volumetric_sky: packed.volumetric_sky,
             trunk_top: trunk_top(&packed.points, &packed.segments),
             trunk_line: trunk_line(&packed.points, &packed.segments),
-            leaf_reference: packed.leaf_reference,
+            leaf_reference: packed.foliage.reference,
             motion: packed.motion,
             joint_map: Default::default(),
             mid_limbs: packed.mid_limbs.clone(),

@@ -161,7 +161,12 @@ impl<'a> Wood<'a> {
 
 /// Covers all the wood of a tree, at its own width.
 pub(super) fn cover_whole(curve: &Curve, cover: &mut Cover) {
-    for run in &curve.runs {
+    cover_runs(curve, |_| true, cover);
+}
+
+/// Covers the runs whose largest radius is `of` those asked for.
+pub(super) fn cover_runs(curve: &Curve, of: impl Fn(f64) -> bool, cover: &mut Cover) {
+    for run in curve.runs.iter().filter(|r| of(r.largest_radius)) {
         strokes(curve.run_points(run), cover);
     }
 }

@@ -1,5 +1,5 @@
 //! Bounded LRU `HeroPool` holding compact streamed detail slots (`< 14 mm`
-//! twigs, `100%` foliage placements + per-leaf limb indices, `WindSolver`,
+//! twigs, every leaf of the crown, `WindSolver`,
 //! and optional flowering `organ`).
 //!
 //! Each resident slot owns one recyclable `(CurvePage, DetailFoliagePage)` GPU
@@ -8,12 +8,12 @@
 //! evicts. All slots still evaluate through the single shared `ForestCurveArena`
 //! transient output pair, `ForestFoliageSelector`, and `ForestWindPool`.
 
-use std::sync::Arc;
+use std::{borrow::Cow, sync::Arc};
 
 use telperion_core::{
-    foliage::{Leaf, Reference},
+    foliage::Reference,
     mesh::TreeMesh,
-    surface::POINT_WORDS,
+    surface::{Curve, POINT_WORDS},
     Family,
 };
 
@@ -23,12 +23,12 @@ use crate::{
     foliage::{Foliage, FoliagePipelines},
     forest::{
         arena::{
-            build_morton_clusters, f16_abs, ClusterNodeGpu, ClusterSpan, DetailFoliagePage,
-            FoliageArena, FoliageSpan, CLUSTER_NODE_BYTES,
+            DetailFoliagePage, FoliageArena, FoliageSpan, Groups, PackedFoliage,
+            CLUSTER_NODE_BYTES, CROWN_LEAF_BYTES,
         },
         curve_arena::{
-            pack_detail_tree_curve, CurvePage, CurveSegmentGpu, CurveSpan, PAGE_SEGMENT_CEILING,
-            POINT_BYTES, SEGMENT_BYTES,
+            pack_detail_tree_curve, thinnest_far, CurvePage, CurveSegmentGpu, CurveSpan,
+            PAGE_SEGMENT_CEILING, POINT_BYTES, SEGMENT_BYTES,
         },
     },
     scene::Scene,
@@ -36,8 +36,6 @@ use crate::{
     shadow::Shadow,
     wind::{WindGpu, WindSolver},
 };
-
-const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
 
 /// Default maximum number of concurrently resident full-detail tree slots.
 pub(crate) const DEFAULT_HERO_CAPACITY: usize = 16;
@@ -90,30 +88,50 @@ impl HeroSource {
     }
 }
 
+/// The wood its groups stand beside: the twigs are drawn only up close, where
+/// the leaves are drawn one by one, unless `full_wood` is far wood.
+pub(crate) fn far_wood(curve: &Curve, full_wood: bool) -> (&Curve, f64) {
+    (curve, thinnest_far(curve, full_wood))
+}
+
+/// A tree's full mesh, and the crown in it packed for the forest's arenas.
+/// Packing takes many times as long as a frame: `packed` belongs off the
+/// render thread, and a mesh that comes without waits for it as it uploads.
+#[derive(Clone)]
+pub struct HeroMesh {
+    pub(crate) mesh: Arc<TreeMesh>,
+    pub(crate) crown: Option<Arc<PackedFoliage>>,
+}
+
+impl HeroMesh {
+    pub fn packed(mesh: Arc<TreeMesh>) -> Result<Self> {
+        let groups = Groups::of(&mesh.foliage, far_wood(&mesh.curve, false), false)?;
+        Ok(Self::grouped(mesh, &groups))
+    }
+
+    /// The same, where the crown's `groups` are known.
+    pub(crate) fn grouped(mesh: Arc<TreeMesh>, groups: &Groups) -> Self {
+        let mut wind = WindSolver::default();
+        let leaves = &mesh.foliage.instances;
+        wind.set_tree(&mesh.curve, mesh.motion, mesh.bounds, Some(leaves), None);
+        let limbs = wind.take_lazy_maps().0.unwrap_or_default();
+        let crown = PackedFoliage::of(&mesh.foliage, groups, true, &limbs);
+        Self {
+            mesh,
+            crown: Some(Arc::new(crown)),
+        }
+    }
+}
+
+impl From<Arc<TreeMesh>> for HeroMesh {
+    fn from(mesh: Arc<TreeMesh>) -> Self {
+        Self { mesh, crown: None }
+    }
+}
+
 struct DetailCurvePayload {
     points: Vec<[u32; POINT_WORDS]>,
     segments: Vec<CurveSegmentGpu>,
-}
-
-struct DetailFoliagePayload {
-    bucket: u32,
-    placements: Vec<Leaf>,
-    leaf_limbs: Vec<u32>,
-    sky_vis: Vec<u8>,
-    clusters: Vec<ClusterNodeGpu>,
-    base_count: u32,
-    base_clusters: ClusterSpan,
-    extra_clusters: ClusterSpan,
-    reference: Reference,
-    max_leaf_scale: f32,
-}
-
-pub(crate) struct DetailFoliageMeta {
-    pub(crate) reference: Reference,
-    pub(crate) span: FoliageSpan,
-    pub(crate) base_count: u32,
-    pub(crate) base_clusters: ClusterSpan,
-    pub(crate) extra_clusters: ClusterSpan,
 }
 
 /// Compact full-detail GPU/CPU state for one promoted forest tree.
@@ -121,7 +139,8 @@ pub(crate) struct HeroSlot {
     pub(crate) tree_id: usize,
     pub(crate) last_used_frame: u64,
     pub(crate) detail_curve: Option<CurveSpan>,
-    pub(crate) detail_foliage: Option<DetailFoliageMeta>,
+    /// Its crown leaf by leaf, and the box that is stored against.
+    pub(crate) detail_foliage: Option<(FoliageSpan, Reference)>,
     pub(crate) organ: Option<Foliage>,
     pub(crate) organ_reference: Option<(Reference, f32)>,
     pub(crate) wind: WindSolver,
@@ -134,7 +153,7 @@ pub(crate) struct HeroSlot {
 
 impl HeroSlot {
     #[allow(clippy::too_many_arguments)]
-    fn build(
+    fn build<'a>(
         gpu: &Gpu,
         scene: &Scene,
         _shadow: &Shadow,
@@ -144,13 +163,13 @@ impl HeroSlot {
         tree_id: usize,
         last_used_frame: u64,
         mesh: &TreeMesh,
+        crown: Option<&'a PackedFoliage>,
         stalk: [f32; 4],
-        base_resident_count: Option<u32>,
         hard_limit: u64,
     ) -> Result<(
         Self,
         Option<DetailCurvePayload>,
-        Option<DetailFoliagePayload>,
+        Option<(u32, Cow<'a, PackedFoliage>)>,
     )> {
         crate::submit::fits(&gpu.device.limits(), mesh)?;
 
@@ -159,7 +178,7 @@ impl HeroSlot {
             &mesh.curve,
             mesh.motion,
             mesh.bounds,
-            Some(&mesh.foliage.instances),
+            crown.is_none().then_some(&mesh.foliage.instances),
             mesh.organ.as_ref().map(|o| &o.instances),
         );
         let run_to_limb = wind.run_to_limb().to_vec();
@@ -175,71 +194,20 @@ impl HeroSlot {
 
         let foliage_payload = if !mesh.foliage.instances.is_empty() {
             let bucket = foliage_arena.intern_element(&mesh.foliage.element)?;
-            let (elem_sphere, elem_normal) = foliage_arena
-                .bucket(bucket)
-                .map_or(([0.0, 0.0, 0.0, 0.05], [0.0; 3]), |b| {
-                    (b.sphere, b.elem_normal)
-                });
-            let mut placements = mesh.foliage.instances.leaves.clone();
-            let mut leaf_limbs = foliage_map.unwrap_or_default();
-            let total = placements.len();
-            let mut sky_vis = if mesh.foliage.instances.sky_visibility.len() == total {
-                mesh.foliage.instances.sky_visibility.clone()
-            } else {
-                Vec::new()
+            let limbs = foliage_map.unwrap_or_default();
+            let crown = match crown {
+                Some(packed) => Cow::Borrowed(packed),
+                None => {
+                    let groups = Groups::of(&mesh.foliage, far_wood(&mesh.curve, false), false)?;
+                    Cow::Owned(PackedFoliage::of(&mesh.foliage, &groups, true, &limbs))
+                }
             };
-            let max_leaf_scale = placements
-                .iter()
-                .map(|w| f16_abs((w[2] >> 16) as u16))
-                .filter(|s| s.is_finite())
-                .fold(0.0_f32, f32::max);
-            let base_count = base_resident_count
-                .map_or_else(
-                    || foliage_arena.resident_count_for_full(total),
-                    |c| c as usize,
-                )
-                .min(total);
-            let mut clusters = Vec::new();
-            let has_limbs = leaf_limbs.len() == total;
-            let has_sky = sky_vis.len() == total;
-            let base_clusters = build_morton_clusters(
-                &mut placements[..base_count],
-                has_limbs.then(|| &mut leaf_limbs[..base_count]),
-                has_sky.then(|| &mut sky_vis[..base_count]),
-                mesh.foliage.instances.reference,
-                elem_sphere,
-                elem_normal,
-                &mut clusters,
-            );
-            let extra_clusters = if base_count < total {
-                build_morton_clusters(
-                    &mut placements[base_count..],
-                    has_limbs.then(|| &mut leaf_limbs[base_count..]),
-                    has_sky.then(|| &mut sky_vis[base_count..]),
-                    mesh.foliage.instances.reference,
-                    elem_sphere,
-                    elem_normal,
-                    &mut clusters,
-                )
-            } else {
-                ClusterSpan::default()
-            };
-            Some(DetailFoliagePayload {
-                bucket,
-                placements,
-                leaf_limbs,
-                sky_vis,
-                clusters,
-                base_count: base_count as u32,
-                base_clusters,
-                extra_clusters,
-                reference: mesh.foliage.instances.reference,
-                max_leaf_scale,
-            })
+            Some((bucket, crown))
         } else {
             None
         };
-        validate_detail_payload(curve_payload.as_ref(), foliage_payload.as_ref(), hard_limit)?;
+        let crown = foliage_payload.as_ref().map(|(_, crown)| crown.as_ref());
+        validate_detail_payload(curve_payload.as_ref(), crown, hard_limit)?;
 
         let (organ, organ_reference, organ_uniform, organ_group) =
             match mesh.organ.as_ref().filter(|o| !o.instances.is_empty()) {
@@ -382,7 +350,7 @@ impl HeroPool {
                             span.page = dst as u32;
                         }
                         if let Some(fol) = slot.detail_foliage.as_mut() {
-                            fol.span.page = dst as u32;
+                            fol.0.page = dst as u32;
                         }
                     }
                 }
@@ -467,13 +435,7 @@ impl HeroPool {
     }
 
     pub(crate) fn detail_foliage_span(&self, tree_id: usize) -> Option<(FoliageSpan, Reference)> {
-        self.get(tree_id)
-            .and_then(|s| s.detail_foliage.as_ref())
-            .map(|f| (f.span, f.reference))
-    }
-
-    pub(crate) fn detail_foliage_meta(&self, tree_id: usize) -> Option<&DetailFoliageMeta> {
-        self.get(tree_id).and_then(|s| s.detail_foliage.as_ref())
+        self.get(tree_id).and_then(|s| s.detail_foliage)
     }
 
     pub(crate) fn bytes(&self) -> u64 {
@@ -499,7 +461,7 @@ impl HeroPool {
         slot_idx: usize,
         mut slot: HeroSlot,
         curve: Option<DetailCurvePayload>,
-        foliage: Option<DetailFoliagePayload>,
+        foliage: Option<(u32, Cow<'_, PackedFoliage>)>,
         hard_limit: u64,
     ) {
         while self.slots.len() <= slot_idx {
@@ -524,42 +486,19 @@ impl HeroPool {
                 segment_count,
             });
         }
-        if let Some(fol) = foliage {
-            let page = &mut self.detail_foliage_pages[slot_idx];
-            page.clear_cpu();
-            let (first_placement, first_cluster) = page.push_slice(
-                &fol.placements,
-                &fol.leaf_limbs,
-                &fol.sky_vis,
-                &fol.clusters,
-            );
-            debug_assert_eq!(first_cluster, 0);
-            let total_count = fol.placements.len() as u32;
-            let base_clusters = fol.base_clusters.offset_by(first_cluster);
-            let extra_clusters = fol.extra_clusters.offset_by(first_cluster);
-            uploaded = uploaded
-                .saturating_add(u64::from(total_count) * LEAF_BYTES)
-                .saturating_add(u64::from(total_count) * 4)
-                .saturating_add(u64::from(total_count))
-                .saturating_add((fol.clusters.len() as u64) * CLUSTER_NODE_BYTES);
-            page.upload(gpu, hard_limit);
-            page.clear_cpu();
-            slot.detail_foliage = Some(DetailFoliageMeta {
-                reference: fol.reference,
-                span: FoliageSpan {
-                    bucket: fol.bucket,
-                    page: slot_idx as u32,
-                    first_placement,
-                    resident_count: total_count,
-                    total_count,
-                    resident_share: 1.0,
-                    max_leaf_scale: fol.max_leaf_scale,
-                    clusters: base_clusters,
-                },
-                base_count: fol.base_count,
-                base_clusters,
-                extra_clusters,
-            });
+        if let Some((bucket, crown)) = foliage {
+            self.detail_foliage_pages[slot_idx].upload(gpu, &crown, hard_limit);
+            let span = FoliageSpan {
+                bucket,
+                page: slot_idx as u32,
+                first_placement: 0,
+                resident_count: crown.leaves.len() as u32,
+                total_count: crown.total_count,
+                max_leaf_scale: crown.max_leaf_scale,
+                clusters: crown.clusters,
+            };
+            uploaded = uploaded.saturating_add(span.packed_bytes());
+            slot.detail_foliage = Some((span, crown.reference));
         }
         self.slots[slot_idx] = Some(slot);
         self.last_upload_bytes = uploaded;
@@ -582,7 +521,7 @@ impl HeroPool {
         lookup: F,
     ) -> Result<Vec<usize>>
     where
-        F: Fn(usize) -> Option<(&'a HeroSource, [f32; 4], Option<u32>)>,
+        F: Fn(usize) -> Option<(&'a HeroSource, [f32; 4])>,
     {
         self.frame = self.frame.wrapping_add(1);
         let now = self.frame;
@@ -601,7 +540,7 @@ impl HeroPool {
             if self.capacity == 0 {
                 break;
             }
-            let Some((source, stalk, base_resident)) = lookup(tree_id) else {
+            let Some((source, stalk)) = lookup(tree_id) else {
                 continue;
             };
             let (slot_idx, evicted) =
@@ -627,8 +566,8 @@ impl HeroPool {
                 tree_id,
                 now,
                 &resolved,
+                None,
                 stalk,
-                base_resident,
                 hard_limit,
             )?;
             if evicted {
@@ -653,7 +592,7 @@ impl HeroPool {
         foliage_pipelines: &FoliagePipelines,
         foliage_arena: &mut FoliageArena,
         wind_layout: &wgpu::BindGroupLayout,
-        (tree_id, mesh, stalk, base_resident): (usize, &TreeMesh, [f32; 4], Option<u32>),
+        (tree_id, hero, stalk): (usize, &HeroMesh, [f32; 4]),
         protected: &[usize],
         may_evict: impl Fn(usize) -> bool,
     ) -> Result<bool> {
@@ -695,9 +634,9 @@ impl HeroPool {
             wind_layout,
             tree_id,
             stamp,
-            mesh,
+            &hero.mesh,
+            hero.crown.as_deref(),
             stalk,
-            base_resident,
             hard_limit,
         )?;
         if evicted {
@@ -732,7 +671,7 @@ impl HeroPool {
                 foliage_arena,
                 wind_layout,
                 wanted,
-                |id| lookup(id).map(|(s, st)| (s, st, None)),
+                lookup,
             )?
             .len())
     }
@@ -740,7 +679,7 @@ impl HeroPool {
 
 fn validate_detail_payload(
     curve: Option<&DetailCurvePayload>,
-    foliage: Option<&DetailFoliagePayload>,
+    foliage: Option<&PackedFoliage>,
     hard_limit: u64,
 ) -> Result<()> {
     if let Some(curve) = curve {
@@ -766,8 +705,8 @@ fn validate_detail_payload(
         }
     }
     if let Some(fol) = foliage {
-        let count = fol.placements.len() as u64;
-        let p_bytes = count.checked_mul(LEAF_BYTES).unwrap_or(u64::MAX);
+        let count = fol.leaves.len() as u64;
+        let p_bytes = count.checked_mul(CROWN_LEAF_BYTES).unwrap_or(u64::MAX);
         if count > u64::from(u32::MAX) || p_bytes > hard_limit {
             return Err(RenderError::Oversize {
                 buffer: "detail foliage placements",
@@ -775,15 +714,7 @@ fn validate_detail_payload(
                 limit: hard_limit,
             });
         }
-        let l_bytes = count.checked_mul(4).unwrap_or(u64::MAX);
-        if l_bytes > hard_limit {
-            return Err(RenderError::Oversize {
-                buffer: "detail foliage limbs",
-                bytes: l_bytes,
-                limit: hard_limit,
-            });
-        }
-        let c_bytes = (fol.clusters.len() as u64)
+        let c_bytes = (fol.nodes.len() as u64)
             .checked_mul(CLUSTER_NODE_BYTES)
             .unwrap_or(u64::MAX);
         if c_bytes > hard_limit {

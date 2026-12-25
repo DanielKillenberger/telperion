@@ -71,10 +71,14 @@ fn test_gpu() -> Option<Gpu> {
 }
 
 fn single_oak_forest() -> Option<ForestRenderer> {
+    oak_forest(22.0)
+}
+
+fn oak_forest(age: f64) -> Option<ForestRenderer> {
     let gpu = test_gpu()?;
     let mut family = Preset::OregonWhiteOak.parameters();
     family.skeleton.seed = 42;
-    family.age = 22.0;
+    family.age = age;
     let built = mesh::drawn(&family).expect("oak grew");
     let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
     forest
@@ -407,7 +411,7 @@ fn foliage_selector_refuses_demand_beyond_device_storage_limit_with_oversize() {
 
 #[test]
 fn detail_slot_streams_full_crown_with_limbs_through_shared_selector() {
-    let Some(mut forest) = single_oak_forest() else {
+    let Some(mut forest) = oak_forest(40.0) else {
         return;
     };
     let cam = Camera {
@@ -417,13 +421,13 @@ fn detail_slot_streams_full_crown_with_limbs_through_shared_selector() {
         near: 0.2,
         far: 400.0,
     };
-    // 1. Mid draws capped 30% resident prefix through the shared selector.
+    // 1. Mid draws the resident groups, three for ten leaves at most.
     forest.set_tier_policy(TierPolicy {
         forced: Some(ForestTier::Mid),
         mid_prefix: 0.30,
         ..Default::default()
     });
-    let mid_still = forest.render(&cam, 320, 180).expect("mid render");
+    let mid_still = forest.render(&cam, 1920, 1080).expect("mid render");
     let mid_leaves = mid_still.stats.instances;
     assert!(mid_leaves > 0);
 
@@ -440,7 +444,7 @@ fn detail_slot_streams_full_crown_with_limbs_through_shared_selector() {
     row.wind_gust = 0.4;
     forest.set_scene(row);
     forest.set_wind_time(1.5);
-    let hero_still = forest.render(&cam, 320, 180).expect("hero render");
+    let hero_still = forest.render(&cam, 1920, 1080).expect("hero render");
     assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
     assert!(hero_still.has_subject());
     assert!(
@@ -680,7 +684,7 @@ fn prewarm_detail_install_at_zero_blend_is_pixel_identical_for_nonzero_page_offs
         .render(&cam, 320, 180)
         .expect("before detail install");
     assert!(before.has_subject());
-    assert!(forest.hero_pool.detail_foliage_meta(1).is_none());
+    assert!(forest.hero_pool.detail_foliage_span(1).is_none());
     let before_lvls = forest
         .foliage_selector
         .steady
@@ -699,7 +703,7 @@ fn prewarm_detail_install_at_zero_blend_is_pixel_identical_for_nonzero_page_offs
     let after = forest.render(&cam, 320, 180).expect("after detail install");
     assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
     assert!(
-        forest.hero_pool.detail_foliage_meta(1).is_some(),
+        forest.hero_pool.detail_foliage_span(1).is_some(),
         "prewarmed tree 1 should now have a resident DetailFoliagePage"
     );
     assert_eq!(forest.trees[1].detail_blend, 0.0);
@@ -725,8 +729,7 @@ fn prewarm_detail_install_at_zero_blend_is_pixel_identical_for_nonzero_page_offs
     );
 
     // Coarse-to-full streaming with unequal resident counts (20% coarse mesh
-    // uploaded to FoliageArena -> 100% full mesh submitted to HeroPool): the
-    // detail page must preserve the exact 20% resident base hierarchy so
+    // uploaded to FoliageArena -> 100% full mesh submitted to HeroPool):
     // installation at detail_blend=0 is also exact 0-pixel identical.
     let Some(gpu2) = test_gpu() else {
         return;
@@ -765,10 +768,6 @@ fn prewarm_detail_install_at_zero_blend_is_pixel_identical_for_nonzero_page_offs
         .foliage_selector
         .steady
         .read_level_counts(forest2.gpu());
-    let before2_share = forest2.trees[1]
-        .foliage
-        .expect("coarse foliage")
-        .resident_share;
     let mut hero_full = built;
     hero_full.curve.runs.clear();
     hero_full.curve.clusters.clear();
@@ -781,14 +780,7 @@ fn prewarm_detail_install_at_zero_blend_is_pixel_identical_for_nonzero_page_offs
         "{:?}",
         forest2.frame_error()
     );
-    let detail_meta = forest2
-        .hero_pool
-        .detail_foliage_meta(1)
-        .expect("detail meta installed");
-    assert_eq!(
-        detail_meta.base_count as usize, coarse_count,
-        "detail page base_count must match tree's 20% resident count ({coarse_count}), not 30% default"
-    );
+    assert!(forest2.hero_pool.detail_foliage_span(1).is_some());
     let after2_lvls = forest2
         .foliage_selector
         .steady
@@ -806,10 +798,9 @@ fn prewarm_detail_install_at_zero_blend_is_pixel_identical_for_nonzero_page_offs
             max2_ch = max2_ch.max(d);
         }
     }
-    let after2_share = detail_meta.base_count as f32 / detail_meta.span.resident_count as f32;
     assert_eq!(
         diff2_px, 0,
-        "20%-coarse -> 100%-full DetailFoliagePage install at detail_blend=0 changed {diff2_px} pixels (max_ch={max2_ch}, inst={}->{}, lvls={before2_lvls:?}->{after2_lvls:?}, share={before2_share}->{after2_share}, total_full={full_total}, span_total={})",
+        "20%-coarse -> 100%-full DetailFoliagePage install at detail_blend=0 changed {diff2_px} pixels (max_ch={max2_ch}, inst={}->{}, lvls={before2_lvls:?}->{after2_lvls:?}, total_full={full_total}, span_total={})",
         before2.stats.instances, after2.stats.instances, forest2.trees[1].foliage.unwrap().total_count
     );
 }
@@ -1409,6 +1400,18 @@ fn closely_spaced_disjoint_levels_finish_morph_before_switch() {
     );
 }
 
+/// A leaf as it is, at a place.
+fn upright(x: f32, y: f32, z: f32) -> [f32; 16] {
+    [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, y, z, 1.0,
+    ]
+}
+
+/// Four leaves at the corners of a square of 2 cm facing along x.
+fn corners(x: f32) -> [[f32; 16]; 4] {
+    [(-0.01, -0.01), (-0.01, 0.01), (0.01, -0.01), (0.01, 0.01)].map(|(y, z)| upright(x, y, z))
+}
+
 #[test]
 fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
     use std::sync::Arc;
@@ -1432,14 +1435,14 @@ fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
         ],
         coords: vec![0.0; 6],
         indices: vec![0, 1, 2],
+        level_indices: vec![0, 1, 2],
+        levels: vec![telperion_core::foliage::Level {
+            indices: 0..3,
+            deviation: 0.0,
+        }],
         ..Element::default()
     };
-    let make_leaf = |reference: &Reference, x: f32| {
-        let m = [
-            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, 0.0, 0.0, 1.0,
-        ];
-        reference.pack(&m)
-    };
+    let leaves = |reference: &Reference, x: f32| corners(x).map(|m| reference.pack(&m)).to_vec();
     let base_ref = Reference::spanning(Vec3::new(9.99, -0.01, -0.01), Vec3::new(10.01, 0.01, 0.01));
     let mut base_built = mesh::drawn(&Preset::OregonWhiteOak.parameters()).expect("template oak");
     base_built.curve.runs.clear();
@@ -1449,7 +1452,7 @@ fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
         instances: Instances {
             development: Vec::new(),
             reference: base_ref,
-            leaves: vec![make_leaf(&base_ref, 10.0); 4],
+            leaves: leaves(&base_ref, 10.0),
             thinned: 0,
             source_prefix: 1.0,
             overlap: 0.0,
@@ -1459,8 +1462,8 @@ fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
     let detail_ref =
         Reference::spanning(Vec3::new(0.99, -0.01, -0.01), Vec3::new(10.01, 0.01, 0.01));
     let mut detail_built = base_built.clone();
-    let mut detail_leaves = vec![make_leaf(&detail_ref, 10.0); 4];
-    detail_leaves.extend(std::iter::repeat_n(make_leaf(&detail_ref, 1.0), 4));
+    let mut detail_leaves = leaves(&detail_ref, 10.0);
+    detail_leaves.extend(leaves(&detail_ref, 1.0));
     detail_built.foliage = mesh::Foliage {
         element,
         instances: Instances {
@@ -1507,12 +1510,8 @@ fn detail_page_extending_closer_than_base_bounds_retains_clusters() {
         .read_level_counts(forest.gpu())
         .into_iter()
         .sum();
-    // Base cluster at x = 10 m emits 1 L1 cluster; Extra cluster at x = 1 m
-    // splits into all 4 L0 leaves -> total 5 surviving instances.
-    assert_eq!(
-        drawn, 5,
-        "detail cluster at x=1 m must emit all 4 L0 leaves alongside 1 distant L1 cluster (total 5), got {drawn}"
-    );
+    // Two groups 9 m apart are metres wide to the selection: both split.
+    assert_eq!(drawn, 8, "every leaf of both clusters must survive");
 }
 
 #[test]
@@ -1537,13 +1536,15 @@ fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
         ],
         coords: vec![0.0; 6],
         indices: vec![0, 1, 2],
+        level_indices: vec![0, 1, 2],
+        levels: vec![telperion_core::foliage::Level {
+            indices: 0..3,
+            deviation: 0.0,
+        }],
         ..Element::default()
     };
     let reference =
         Reference::spanning(Vec3::new(-0.01, -0.01, -0.01), Vec3::new(0.01, 0.01, 0.01));
-    let m = [
-        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
-    ];
     let mut built = mesh::drawn(&Preset::OregonWhiteOak.parameters()).expect("template oak");
     built.curve.runs.clear();
     built.curve.clusters.clear();
@@ -1552,7 +1553,7 @@ fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
         instances: Instances {
             development: Vec::new(),
             reference,
-            leaves: vec![reference.pack(&m); 4],
+            leaves: corners(0.0).map(|m| reference.pack(&m)).to_vec(),
             thinned: 0,
             source_prefix: 1.0,
             overlap: 0.0,
@@ -1641,7 +1642,7 @@ fn large_world_coordinate_tree_retains_child_instances_without_pruning_drop() {
         instances: Instances {
             development: Vec::new(),
             reference: tight,
-            leaves: vec![tight.pack(&m)],
+            leaves: vec![tight.pack(&upright(0.0, 0.0, 0.0))],
             thinned: 0,
             source_prefix: 1.0,
             overlap: 0.0,
@@ -1729,7 +1730,7 @@ fn reflected_hero_preserves_per_limb_wind_ids() {
     // Render once to promote the Hero slot and populate `DetailFoliagePage` + `WindPool`.
     let _ = forest.render(&cam, 320, 180).expect("hero promote render");
     assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
-    assert!(forest.hero_pool.detail_foliage_meta(0).is_some());
+    assert!(forest.hero_pool.detail_foliage_span(0).is_some());
 
     // Run a coarsest reflection pass (`force_coarsest = true`, matching `prepare_mirror`)
     // and verify the emitted reflected foliage preserves multiple distinct per-limb IDs
@@ -1783,13 +1784,11 @@ fn reflected_hero_preserves_per_limb_wind_ids() {
 }
 
 #[test]
-fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
-    use super::slot::NO_PARENT_CLUSTER;
+fn a_conifer_shoot_keeps_its_cover_at_every_step_and_between_them() {
     use crate::forest::arena::{
-        build_morph_bundle, build_morton_clusters, f16_abs, handed_over, BucketLevel,
-        CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX, GEOMORPH_HI_PX, GEOMORPH_LO_PX,
+        build_morph_bundle, f16_abs, handed_over, BucketLevel, GEOMORPH_HI_PX, GEOMORPH_LO_PX,
     };
-    use crate::select::frame::{pixels_per_metre, sphere};
+    use crate::select::frame::pixels_per_metre;
 
     let mut family = crate::controls::family(Preset::NorwaySpruce);
     family.age = 20.0;
@@ -1821,219 +1820,123 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
     );
     let v_count = elem.positions.len();
 
-    let elem_sphere = sphere(elem);
-    let total = built.foliage.instances.leaves.len();
-    let resident_count = ((total as f32 * 0.30).ceil() as usize).clamp(1, total);
-    let resident_share = resident_count as f32 / total as f32;
-    let overlap = built.foliage.instances.overlap;
-    let comp_scale = telperion_core::foliage::enlarged(resident_share, overlap);
-
-    let mut resident = built.foliage.instances.leaves[..resident_count].to_vec();
-    let mut clusters = Vec::new();
-    let span = build_morton_clusters(
-        &mut resident,
-        None,
-        None,
-        built.foliage.instances.reference,
-        elem_sphere,
-        [0.0; 3],
-        &mut clusters,
-    );
-    assert!(span.l1_count > 0 && span.l2_count > 0);
-
     // Exact CPU mirror of `forest_foliage_select.wgsl` + `forest_foliage.wgsl`
-    // (morphed vertex positions + active cluster scale & retention share).
+    // (morphed vertex positions).
     let ppm = pixels_per_metre(1080.0, 45.0) as f32;
     let devs: Vec<f32> = elem.levels.iter().map(|l| l.deviation as f32).collect();
-    let l0_mean_scale: f32 = resident
-        .iter()
-        .map(|w| f16_abs((w[2] >> 16) as u16))
-        .sum::<f32>()
-        / resident.len() as f32;
+    let leaves = &built.foliage.instances.leaves;
+    let sizes = leaves.iter().map(|w| f16_abs((w[2] >> 16) as u16));
+    let scale = sizes.sum::<f32>() / leaves.len() as f32;
 
-    let mean_cluster_scale_and_radius = |base: u32, count: u32| -> (f32, f32) {
-        if count == 0 {
-            return (l0_mean_scale, 0.0);
-        }
-        let slice = &clusters[base as usize..(base + count) as usize];
-        let s: f32 = slice
-            .iter()
-            .map(|c| f16_abs((c.leaf_words[2] >> 16) as u16))
-            .sum::<f32>()
-            / count as f32;
-        let r: f32 = slice.iter().map(|c| c.radius).sum::<f32>() / count as f32;
-        (s, r)
-    };
-    let (s1, r1) = mean_cluster_scale_and_radius(span.l1_base, span.l1_count);
-    let (s2, r2) = mean_cluster_scale_and_radius(span.l2_base, span.l2_count);
-    let (s3, r3) = mean_cluster_scale_and_radius(span.l3_base, span.l3_count);
-    assert!(clusters
-        .iter()
-        .any(|c| (c.parent_anchor & NO_PARENT_CLUSTER) == NO_PARENT_CLUSTER));
-
-    // True fine-shoot Y span for the central woody twig ribbon.
-    let (twig_y0_m, twig_y1_m) =
-        elem.indices
-            .iter()
-            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), &idx| {
-                let y = elem.positions[idx as usize].y;
-                (lo.min(y), hi.max(y))
-            });
-
-    // Mirror `forest_foliage.wgsl:192-207` morphing and rasterize the actual selected
-    // & morphed triangles against the woody twig ribbon, seen from `side`,
-    // integrating exposed wood continuously over the unscaled twig ribbon so
-    // discarded shoots (`scale == 0`) and subpixel ribbons are never missed.
-    let raster_morphed_green_and_wood =
-        |lvl: usize, morph: f32, depth: f32, scale: f32, side: f64| -> (f64, f64) {
-            let px_per_m = f64::from(ppm / depth);
-            // Exact forest `ribbon.wgsl` half-width (`fine = false`, `smoothstep(45, 105)`).
-            let near = {
-                let t = ((px_per_m - 45.0) / 60.0).clamp(0.0, 1.0);
-                t * t * (3.0 - 2.0 * t)
-            };
-            let w_rad = {
-                let t = ((0.0012 * px_per_m - 0.02) / 0.028).clamp(0.0, 1.0);
-                t * t * (3.0 - 2.0 * t)
-            };
-            let weight = near * w_rad;
-            let twig_half_px =
-                (0.0012 + (0.0012_f64.max(0.46 / px_per_m) - 0.0012) * weight) * px_per_m;
-            let y0_wood = twig_y0_m * px_per_m;
-            let y1_wood = twig_y1_m * px_per_m;
-            let full_wood = (2.0 * twig_half_px) * (y1_wood - y0_wood).max(0.0);
-            if scale <= 0.0 {
-                return (0.0, full_wood);
-            }
-
-            let range = &bundle.levels[lvl].indices;
-            let slice = &bundle.indices[range.start as usize..range.end as usize];
-            let disjoint = (bundle.disjoint_mask & (1u32 << lvl)) != 0;
-            let (sin, cos) = side.sin_cos();
-            let morphed_pt = |vi: usize| -> (f64, f64) {
-                let mut p = [
-                    positions[vi * 3],
-                    positions[vi * 3 + 1],
-                    positions[vi * 3 + 2],
-                ];
-                if lvl > 0 && (morph > 0.0 || disjoint) {
-                    let mt = bundle.targets[lvl * v_count + vi];
-                    if mt.pos[3] > 0.5 {
-                        let s = handed_over(morph)[1];
-                        for k in 0..3 {
-                            p[k] = mt.pos[k] + (p[k] - mt.pos[k]) * s;
-                        }
-                    } else if mt.pos[3] < -0.5 {
-                        let s = handed_over(morph)[0];
-                        for k in 0..3 {
-                            p[k] = mt.pos[k] + (p[k] - mt.pos[k]) * s;
-                        }
-                    } else if morph > 0.0 {
-                        for k in 0..3 {
-                            p[k] = p[k] + (mt.pos[k] - p[k]) * morph;
-                        }
+    // Rasterizes the selected and morphed triangles, seen from `side`.
+    let green = |lvl: usize, morph: f32, depth: f32, side: f64| -> f64 {
+        let px_per_m = f64::from(ppm / depth);
+        let range = &bundle.levels[lvl].indices;
+        let slice = &bundle.indices[range.start as usize..range.end as usize];
+        let disjoint = (bundle.disjoint_mask & (1u32 << lvl)) != 0;
+        let (sin, cos) = side.sin_cos();
+        let morphed_pt = |vi: usize| -> (f64, f64) {
+            let mut p = [
+                positions[vi * 3],
+                positions[vi * 3 + 1],
+                positions[vi * 3 + 2],
+            ];
+            if lvl > 0 && (morph > 0.0 || disjoint) {
+                let mt = bundle.targets[lvl * v_count + vi];
+                if mt.pos[3] > 0.5 {
+                    let s = handed_over(morph)[1];
+                    for k in 0..3 {
+                        p[k] = mt.pos[k] + (p[k] - mt.pos[k]) * s;
                     }
-                }
-                let across = f64::from(p[0]) * cos + f64::from(p[2]) * sin;
-                let u = across * f64::from(scale) * px_per_m;
-                let y = f64::from(p[1]) * f64::from(scale) * px_per_m;
-                (u, y)
-            };
-
-            let mut u_min = f64::INFINITY;
-            let mut u_max = f64::NEG_INFINITY;
-            let mut y_min = f64::INFINITY;
-            let mut y_max = f64::NEG_INFINITY;
-            let tris: Vec<[(f64, f64); 3]> = slice
-                .chunks_exact(3)
-                .map(|tri| {
-                    [tri[0], tri[1], tri[2]].map(|idx| {
-                        let (u, y) = morphed_pt(idx as usize);
-                        u_min = u_min.min(u);
-                        u_max = u_max.max(u);
-                        y_min = y_min.min(y);
-                        y_max = y_max.max(y);
-                        (u, y)
-                    })
-                })
-                .collect();
-            // The triangles a row of samples can meet.
-            let row = |py: f64| -> Vec<[(f64, f64); 3]> {
-                let meets = |&&[(_, ay), (_, by), (_, cy)]: &&[(f64, f64); 3]| {
-                    py >= ay.min(by).min(cy) && py <= ay.max(by).max(cy)
-                };
-                tris.iter().filter(meets).copied().collect()
-            };
-            let hit_tri = |row: &[[(f64, f64); 3]], pu: f64, py: f64| -> bool {
-                for &[(ax, ay), (bx, by), (cx, cy)] in row {
-                    if pu < ax.min(bx).min(cx) || pu > ax.max(bx).max(cx) {
-                        continue;
+                } else if mt.pos[3] < -0.5 {
+                    let s = handed_over(morph)[0];
+                    for k in 0..3 {
+                        p[k] = mt.pos[k] + (p[k] - mt.pos[k]) * s;
                     }
-                    let a2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-                    if a2.abs() < 1e-12 {
-                        continue;
-                    }
-                    let inv = 1.0 / a2;
-                    let w0 = ((bx - pu) * (cy - py) - (by - py) * (cx - pu)) * inv;
-                    let w1 = ((cx - pu) * (ay - py) - (cy - py) * (ax - pu)) * inv;
-                    if w0 >= -1e-9 && w1 >= -1e-9 && (1.0 - w0 - w1) >= -1e-9 {
-                        return true;
-                    }
-                }
-                false
-            };
-
-            let iu0 = (u_min - 1.0).floor() as i32;
-            let iu1 = (u_max + 1.0).ceil() as i32;
-            let iy0 = (y_min - 1.0).floor() as i32;
-            let iy1 = (y_max + 1.0).ceil() as i32;
-            // Six samples across a pixel read thin needles up to 9 % wrong, and
-            // far off a needle is thinner still: 3,000 to a metre of the shoot.
-            let phases = (3000.0 / (px_per_m * f64::from(scale)))
-                .ceil()
-                .clamp(12.0, 200.0) as i32;
-            let mut g_hits = 0.0_f64;
-            for py_p in 0..phases {
-                let oy = (py_p as f64 + 0.5) / phases as f64;
-                for iy in iy0..=iy1 {
-                    let py = iy as f64 + oy;
-                    let row = row(py);
-                    for pu_p in 0..phases {
-                        let ou = (pu_p as f64 + 0.5) / phases as f64;
-                        for iu in iu0..=iu1 {
-                            let pu = iu as f64 + ou;
-                            if hit_tri(&row, pu, py) {
-                                g_hits += 1.0;
-                            }
-                        }
+                } else if morph > 0.0 {
+                    for k in 0..3 {
+                        p[k] = p[k] + (mt.pos[k] - p[k]) * morph;
                     }
                 }
             }
-            let g_px = g_hits / (phases * phases) as f64;
-
-            let (wu, wy) = (16usize, 32usize);
-            let mut uncovered = 0usize;
-            for iy in 0..wy {
-                let py = y0_wood + (iy as f64 + 0.5) / wy as f64 * (y1_wood - y0_wood);
-                let row = row(py);
-                for iu in 0..wu {
-                    let pu = -twig_half_px + (iu as f64 + 0.5) / wu as f64 * (2.0 * twig_half_px);
-                    if !hit_tri(&row, pu, py) {
-                        uncovered += 1;
-                    }
-                }
-            }
-            let w_px = full_wood * (uncovered as f64 / (wu * wy) as f64);
-            (g_px, w_px)
+            let across = f64::from(p[0]) * cos + f64::from(p[2]) * sin;
+            let u = across * f64::from(scale) * px_per_m;
+            let y = f64::from(p[1]) * f64::from(scale) * px_per_m;
+            (u, y)
         };
 
-    let policy = TierPolicy::default();
-    let curve_bounds = built.curve.bounds().expect("spruce curve bounds");
-    let tree_height = (curve_bounds.max.y - curve_bounds.min.y).max(1.0);
-    let band_w = CLUSTER_SPLIT_HI_PX - CLUSTER_SPLIT_LO_PX;
-    println!(
-        "--- Forest NorwaySpruce multi-distance morphed raster coverage (1080p, 45 deg FOV, h={tree_height:.1} m, comp_scale={comp_scale:.2}x) ---"
-    );
+        let mut u_min = f64::INFINITY;
+        let mut u_max = f64::NEG_INFINITY;
+        let mut y_min = f64::INFINITY;
+        let mut y_max = f64::NEG_INFINITY;
+        let tris: Vec<[(f64, f64); 3]> = slice
+            .chunks_exact(3)
+            .map(|tri| {
+                [tri[0], tri[1], tri[2]].map(|idx| {
+                    let (u, y) = morphed_pt(idx as usize);
+                    u_min = u_min.min(u);
+                    u_max = u_max.max(u);
+                    y_min = y_min.min(y);
+                    y_max = y_max.max(y);
+                    (u, y)
+                })
+            })
+            .collect();
+        // The triangles a row of samples can meet.
+        let row = |py: f64| -> Vec<[(f64, f64); 3]> {
+            let meets = |&&[(_, ay), (_, by), (_, cy)]: &&[(f64, f64); 3]| {
+                py >= ay.min(by).min(cy) && py <= ay.max(by).max(cy)
+            };
+            tris.iter().filter(meets).copied().collect()
+        };
+        let hit_tri = |row: &[[(f64, f64); 3]], pu: f64, py: f64| -> bool {
+            for &[(ax, ay), (bx, by), (cx, cy)] in row {
+                if pu < ax.min(bx).min(cx) || pu > ax.max(bx).max(cx) {
+                    continue;
+                }
+                let a2 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+                if a2.abs() < 1e-12 {
+                    continue;
+                }
+                let inv = 1.0 / a2;
+                let w0 = ((bx - pu) * (cy - py) - (by - py) * (cx - pu)) * inv;
+                let w1 = ((cx - pu) * (ay - py) - (cy - py) * (ax - pu)) * inv;
+                if w0 >= -1e-9 && w1 >= -1e-9 && (1.0 - w0 - w1) >= -1e-9 {
+                    return true;
+                }
+            }
+            false
+        };
+
+        let iu0 = (u_min - 1.0).floor() as i32;
+        let iu1 = (u_max + 1.0).ceil() as i32;
+        let iy0 = (y_min - 1.0).floor() as i32;
+        let iy1 = (y_max + 1.0).ceil() as i32;
+        // Six samples across a pixel read thin needles up to 9 % wrong, and
+        // far off a needle is thinner still: 3,000 to a metre of the shoot.
+        let phases = (3000.0 / (px_per_m * f64::from(scale)))
+            .ceil()
+            .clamp(12.0, 200.0) as i32;
+        let mut g_hits = 0.0_f64;
+        for py_p in 0..phases {
+            let oy = (py_p as f64 + 0.5) / phases as f64;
+            for iy in iy0..=iy1 {
+                let py = iy as f64 + oy;
+                let row = row(py);
+                for pu_p in 0..phases {
+                    let ou = (pu_p as f64 + 0.5) / phases as f64;
+                    for iu in iu0..=iu1 {
+                        let pu = iu as f64 + ou;
+                        if hit_tri(&row, pu, py) {
+                            g_hits += 1.0;
+                        }
+                    }
+                }
+            }
+        }
+        g_hits / (phases * phases) as f64
+    };
+
     // Sides of a half turn; from behind, a shoot covers the same.
     const SIDES: usize = 8;
     // Forty distances in even steps of scale, and seven round ones.
@@ -2041,7 +1944,7 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
     let round = [5.0_f32, 15.0, 16.5, 30.0, 50.0, 100.0, 200.0];
     for depth in swept.chain(round) {
         let px = ppm / depth;
-        let scale_px = l0_mean_scale * px;
+        let scale_px = scale * px;
         let mut bucket_lvl = devs.len() - 1;
         for (l, &d) in devs.iter().enumerate() {
             if d * scale_px < GEOMORPH_LO_PX {
@@ -2060,79 +1963,32 @@ fn forest_conifer_distance_coverage_stays_continuous_across_5_to_200_metres() {
             0.0
         };
 
-        let norm_px = tree_height * f64::from(px);
-        let active_prefix = if norm_px >= policy.hero_px {
-            resident_share
-        } else {
-            policy.coarse_prefix_at(norm_px).min(resident_share)
-        };
-        let prefix_mod = (active_prefix / resident_share).clamp(1e-4, 1.0).sqrt();
-
-        let err3 = r3 * px * prefix_mod;
-        let err2 = (r2 * px * prefix_mod).min(err3 - band_w);
-        let err1 = (r1 * px * prefix_mod).min(err2 - band_w);
-        let (cluster_tier, drawn_scale, fanout) =
-            if span.l3_count > 0 && err3 <= CLUSTER_SPLIT_LO_PX {
-                ("L3(64)", s3 * comp_scale, 64.0_f64)
-            } else if err2 <= CLUSTER_SPLIT_LO_PX {
-                ("L2(16)", s2 * comp_scale, 16.0_f64)
-            } else if err1 <= CLUSTER_SPLIT_LO_PX {
-                ("L1(4) ", s1 * comp_scale, 4.0_f64)
-            } else {
-                ("L0(1) ", l0_mean_scale * comp_scale, 1.0_f64)
-            };
-
-        let retention = f64::from(resident_share) / fanout;
-        let seen = |lvl, morph, side: usize| {
-            let side = side as f64 / SIDES as f64 * std::f64::consts::PI;
-            raster_morphed_green_and_wood(lvl, morph, depth, drawn_scale, side)
-        };
-        let (g_kept, w_kept) = seen(bucket_lvl, morph, SIDES / 4);
-        let (_, w_drop) = raster_morphed_green_and_wood(bucket_lvl, morph, depth, 0.0, 0.0);
-        let exp_green = retention * g_kept;
-        let exp_wood = retention * w_kept + (1.0 - retention) * w_drop;
         // What it covers of the shoot drawn in full from here, over all sides:
         // the shoots of a crown stand every way, so no one side is what a
         // crown hides.
-        let sides = |lvl, morph| std::array::from_fn::<_, SIDES, _>(|i| seen(lvl, morph, i).0);
+        let sides = |lvl, morph| {
+            std::array::from_fn::<_, SIDES, _>(|i| {
+                green(
+                    lvl,
+                    morph,
+                    depth,
+                    i as f64 / SIDES as f64 * std::f64::consts::PI,
+                )
+            })
+        };
         let (drawn, full) = (sides(bucket_lvl, morph), sides(devs.len() - 1, 0.0));
         let cover = drawn.iter().sum::<f64>() / full.iter().sum::<f64>();
-        let from = drawn.iter().zip(&full).map(|(drawn, full)| drawn / full);
-        let least = from.fold(f64::INFINITY, f64::min);
-        let green_share = if exp_green + exp_wood > 0.0 {
-            exp_green / (exp_green + exp_wood)
-        } else {
-            0.0
-        };
-        let ideal_px = 0.001568 * f64::from(l0_mean_scale * px).powi(2);
-        println!(
-            "  d={depth:5.0} m: bucket=L{bucket_lvl} (morph={morph:.2}), cluster={cluster_tier}, eff_scale={drawn_scale:.2}x, exp_green={exp_green:.4}px (ideal={ideal_px:.4}px), exp_wood={exp_wood:.4}px, green_share={:.1}%, cover={cover:.3}, least={least:.3}",
-            green_share * 100.0
-        );
         if depth >= 30.0 {
             assert_eq!(
                 bucket_lvl, 0,
                 "Forest NorwaySpruce at {depth} m must use bucket L0 (got L{bucket_lvl})"
             );
         }
-        assert!(
-            exp_green >= ideal_px * 0.45,
-            "Forest NorwaySpruce at {depth} m ({cluster_tier}, L{bucket_lvl} morph={morph:.2}): expected green {exp_green:.4} px < 45% of ideal ({ideal_px:.4} px)"
-        );
         // The simpler shapes keep the full shoot's cover, as the mean over all
-        // sides, and so does the fade from one to the next. It took the place
-        // of a floor of 60 % green under 30 m, which leaves no room: the full
-        // shoot itself has 59.6 to 60.3 % from 13 to 15 m.
+        // sides, and so does the fade from one to the next.
         assert!(
             cover >= 0.95,
-            "Forest NorwaySpruce at {depth} m ({cluster_tier}, L{bucket_lvl} morph={morph:.2}): {cover:.3} of the full shoot's green"
-        );
-        // From 30 m on the crown stays strongly green, even with the wood of
-        // discarded shoots counted in full.
-        assert!(
-            depth < 30.0 || green_share >= 0.70,
-            "Forest NorwaySpruce at {depth} m ({cluster_tier}): green share {:.1}% < 70% (exp_green={exp_green:.4}, exp_wood={exp_wood:.4})",
-            green_share * 100.0
+            "Forest NorwaySpruce at {depth} m (L{bucket_lvl} morph={morph:.2}): {cover:.3} of the full shoot's green"
         );
     }
 }

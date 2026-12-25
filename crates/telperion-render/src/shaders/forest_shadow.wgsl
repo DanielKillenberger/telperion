@@ -12,13 +12,13 @@ struct ForestTreeGpu {
     pos_yaw: vec4<f32>,
     sin_cos_mat_h: vec4<f32>,
     box_min_overlap: vec4<f32>,
-    box_ext_prefix: vec4<f32>,
+    box_ext_prefix: vec4<f32>, // w = the detail page's leaves
     crown_min_valid: vec4<f32>,
     crown_max_phase: vec4<f32>,
     wind_sway: vec4<f32>,
     curve_shape: vec4<f32>,
     wind_meta: vec4<f32>,
-    shadow_meta: vec4<f32>, // overlay edge fade, full leaf count, world and near counts
+    shadow_meta: vec4<f32>, // overlay edge fade, base page's leaves, world and near counts
     fell: vec4<f32>,
     base_min_scale: vec4f,
     base_ext_scale: vec4f,
@@ -45,14 +45,6 @@ struct CasterMaterial { rows: array<vec4f,23>, layers: vec4u, shedding: array<ve
 
 @group(2) @binding(0) var<storage, read> placements: array<u32>;
 @group(2) @binding(1) var<storage, read> packed: array<vec2<u32>>;
-@group(2) @binding(2) var<storage, read> leaf_limbs: array<u32>;
-@group(2) @binding(3) var<storage, read> sky_vis_buf: array<u32>;
-
-fn forest_shadow_sky_vis(id: u32) -> f32 {
-    let w = id >> 2u;
-    if (w >= arrayLength(&sky_vis_buf)) { return 1.0; }
-    return f32((sky_vis_buf[w] >> ((id & 3u) * 8u)) & 0xFFu) * (1.0 / 255.0);
-}
 
 fn shadow_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
     return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
@@ -156,12 +148,14 @@ fn foliage(
     let count = select(tree.shadow_meta.z, tree.shadow_meta.w, light.caster.x > 0.5);
     let tail_area = count - (ceil(count) - 1.0);
     let weight = select(1.0, tail_area, (pair.x & 0x80000000u) != 0u);
-    let enlarged = leaf_enlarged(count / tree.shadow_meta.y, tree.box_min_overlap.w);
+    let detail = light.caster.w > 0.5;
+    let held = select(tree.shadow_meta.y, tree.box_ext_prefix.w, detail);
+    let enlarged = leaf_enlarged(count / held, tree.box_min_overlap.w);
     let expand_scale = min(sqrt(weight) * enlarged, light.caster.z);
 
-    let base = placement_id * LEAF_WORDS;
+    let base = placement_id * CROWN_WORDS;
     let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
-    let detail = light.caster.w > 0.5;
+    let shape = placements[base + 3u];
     let box_min = select(tree.base_min_scale.xyz, tree.box_min_overlap.xyz, detail);
     let box_ext = select(tree.base_ext_scale.xyz, tree.box_ext_prefix.xyz, detail);
     let scale = select(tree.base_min_scale.w, tree.base_ext_scale.w, detail);
@@ -171,7 +165,7 @@ fn foliage(
     let m = caster_materials[u32(tree.sin_cos_mat_h.z + 0.5)];
     let form_var = m.rows[21].z;
     let seed_id = forest_leaf_seed(words, tree_id);
-    let sky = forest_shadow_sky_vis(placement_id);
+    let sky = crown_sky(placements[base + 4u]);
     let tint = leaf_tint(m.rows[22], sky, frame[0].x) * select(1.0, 0.0, leaf_withered(words));
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
     let leaf_key = words.x ^ words.y ^ words.z;
@@ -196,16 +190,15 @@ fn foliage(
     );
     let c = vec3f(light.centre.x * chir, light.centre.yz);
     let expanded = c + (p - c) * expand_scale;
-    let local = scale * select(p * sqrt(weight), expanded, vertex_idx < u32(light.centre.w));
+    let local = scale * crown_stretch(shape) * select(p * sqrt(weight), expanded, vertex_idx < u32(light.centre.w));
     let local_seat = placement[3].xyz;
     var local_pos = (placement * vec4<f32>(local, 1.0)).xyz;
     if (fell_cut(tree.fell)) {
         local_pos = fell_point(local_pos, tree.fell);
     } else if (moving_caster(tree)) {
-        let owner = leaf_limbs[min(placement_id, arrayLength(&leaf_limbs) - 1u)];
         let xform = forest_wind(local_seat, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
             tree.sin_cos_mat_h.w, tree.wind_sway.xyw, caster_meta(tree),
-            owner, select(BASE_OWNER, DETAIL_OWNER, detail), true);
+            shape & 0xFFFFu, select(BASE_OWNER, DETAIL_OWNER, detail), true);
         local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)

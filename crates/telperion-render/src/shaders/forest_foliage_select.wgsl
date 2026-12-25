@@ -1,8 +1,7 @@
 // Shared GPU view-evaluated forest foliage selection & compaction pass:
-// evaluates the 4-level Morton spatial foliage cluster hierarchy
-// (`L3 (64) -> L2 (16) -> L1 (4) -> L0 (1)`) continuously from projected
-// cluster screen error, culls off-screen and zero-scale nodes before
-// rasterization, selects each surviving node's `ElementBucket` level with
+// goes from a crown's widest groups to those in them, down to its leaves,
+// by how wide a group is on screen, culls off-screen and zero-scale nodes
+// before rasterization, selects each surviving node's `ElementBucket` level with
 // continuous vertex geomorph factor `lod_morph` over `[0.35 px, 0.70 px]`,
 // and compacts `PackedLeaf` records into one shared output buffer with
 // per-level indirect draw arguments and `atomicMin` clamping.
@@ -44,20 +43,10 @@ struct FoliageSelectJob {
     out_offset: u32,
     count: u32,
     tree_id: u32,
-    parent_base: u32,
-    _pad: u32,
-    level_flags: u32,       // bits 0..1: node_level (0..3), bit 2: has_l1, bits 16..31: prefix_mod
+    parent_base: u32,       // the first group of level 1, or NO_PARENT
+    size: f32,              // how wide the level's groups are, in metres
+    level_flags: u32,       // bits 0..1: node_level (0..3), bit 3: finest, bits 16..31: prefix_mod
     comp_scale_bits: u32,   // bitcast<f32> = area compensation scale
-};
-
-struct ClusterNodeGpu {
-    w0: u32,
-    w1: u32,
-    w2: u32,
-    radius: f32,
-    parent_anchor: u32, // low 31: parent cluster idx (0x7FFFFFFF = none), bit 31: anchor flag
-    limb_geom: u32,     // low 16: local_limb, high 16: geom_scale f16
-    sky_vis: u32,       // low 8: area-weighted volumetric sky_visibility (0..=255)
 };
 
 struct PackedLeaf {
@@ -80,7 +69,6 @@ struct PackedLeaf {
 @group(0) @binding(8) var<storage, read_write> starts: array<u32>;
 @group(0) @binding(9) var<storage, read_write> draw_args: array<atomic<u32>>;
 @group(0) @binding(10) var<storage, read_write> out_packed: array<PackedLeaf>;
-@group(0) @binding(11) var<storage, read> leaf_limbs: array<u32>;
 @group(0) @binding(12) var<storage, read> clusters: array<ClusterNodeGpu>;
 
 const WORKGROUP: u32 = 256u;
@@ -88,10 +76,9 @@ const MAX_LEVELS: u32 = 16u;
 const WORDS: u32 = WORKGROUP / 32u;
 const FLAG_CULLING: u32 = 1u;
 const FLAG_FORCE_COARSEST: u32 = 2u;
-const FLAG_HAS_LIMBS: u32 = 4u;
 const CLUSTER_BIT: u32 = 0x80000000u;
-const ANCHOR_BIT: u32 = 0x80000000u;
-const NO_PARENT: u32 = 0x7FFFFFFFu;
+/// Its level is the finest this pass draws: none of its groups split.
+const JOB_FINEST: u32 = 8u;
 
 var<workgroup> members: array<atomic<u32>, (MAX_LEVELS + 1u) * WORDS>;
 var<workgroup> sums: array<u32, WORKGROUP>;
@@ -133,20 +120,14 @@ fn find_job(tid: u32) -> u32 {
     return lo;
 }
 
-fn cluster_words(c: ClusterNodeGpu) -> vec3<u32> {
-    return vec3<u32>(c.w0, c.w1, c.w2);
-}
-
 fn cluster_pos(c: ClusterNodeGpu, tree: ForestTreeGpu) -> vec3<f32> {
     return leaf_position(cluster_words(c), tree.box_min_overlap.xyz, tree.box_ext_prefix.xyz);
 }
 
-fn cluster_scale(c: ClusterNodeGpu) -> f32 {
-    return leaf_scale(cluster_words(c));
-}
-
-fn cluster_geom_scale(c: ClusterNodeGpu) -> f32 {
-    return max(abs(unpack2x16float(c.limb_geom).y), 1e-4);
+fn crown_leaf(id: u32) -> CrownLeaf {
+    let i = id * CROWN_WORDS;
+    return CrownLeaf(vec3u(placements[i], placements[i + 1u], placements[i + 2u]),
+        placements[i + 3u], placements[i + 4u]);
 }
 
 // Where a rest seat of `tree` is in the world: a felled tree's whole crown
@@ -159,13 +140,14 @@ fn forest_world_seat(local_p: vec3<f32>, tree: ForestTreeGpu) -> vec3<f32> {
     return forest_rotate_y(p, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y) + tree.pos_yaw.xyz;
 }
 
-fn cluster_screen_err(c: ClusterNodeGpu, tree: ForestTreeGpu, prefix_mod: f32) -> f32 {
+/// How wide on screen a group of `size` metres is, in pixels.
+fn cluster_screen_err(c: ClusterNodeGpu, size: f32, tree: ForestTreeGpu, prefix_mod: f32) -> f32 {
     let world_p = forest_world_seat(cluster_pos(c, tree), tree);
     let d = max(dot(world_p - cfg.eye.xyz, cfg.forward.xyz), cfg.eye.w);
-    return c.radius * (cfg.forward.w / d) * prefix_mod;
+    return size * (cfg.forward.w / d) * prefix_mod;
 }
 
-/// Effective projected screen error of cluster `node_idx`, clamped below each
+/// Effective width on screen of cluster `node_idx`, clamped below each
 /// ancestor by `band_w = split_hi - split_lo` per hierarchy level:
 ///   eff_err(root)  = raw_err(root)
 ///   eff_err(child) = min(raw_err(child), eff_err(parent) - band_w)
@@ -174,19 +156,21 @@ fn cluster_screen_err(c: ClusterNodeGpu, tree: ForestTreeGpu, prefix_mod: f32) -
 /// so no descendant can split while any ancestor is still morphing, AND every
 /// level handoff starts continuously at `split_t = 0.0` with zero jump even
 /// when a child lies closer to the camera than its parent.
-fn cluster_eff_err(node_idx: u32, tree: ForestTreeGpu, prefix_mod: f32, band_w: f32) -> f32 {
+fn cluster_eff_err(node_idx: u32, size: f32, tree: ForestTreeGpu, prefix_mod: f32, band_w: f32) -> f32 {
     let n0 = clusters[node_idx];
-    var err = cluster_screen_err(n0, tree, prefix_mod);
+    var err = cluster_screen_err(n0, size, tree, prefix_mod);
     var p = n0.parent_anchor & NO_PARENT;
     var shift = band_w;
+    var wide = 2.0 * size;
     for (var hop = 0u; hop < 3u; hop = hop + 1u) {
         if (p == NO_PARENT) {
             break;
         }
         let anc = clusters[p];
-        err = min(err, cluster_screen_err(anc, tree, prefix_mod) - shift);
+        err = min(err, cluster_screen_err(anc, wide, tree, prefix_mod) - shift);
         p = anc.parent_anchor & NO_PARENT;
         shift = shift + band_w;
+        wide = 2.0 * wide;
     }
     return err;
 }
@@ -223,7 +207,6 @@ fn classify(
             tree.box_ext_prefix = vec4f(tree.base_ext_scale.xyz, tree.box_ext_prefix.w);
         }
         let node_level = job.level_flags & 3u;
-        let has_l1 = (job.level_flags & 4u) != 0u;
         let comp_scale = bitcast<f32>(job.comp_scale_bits);
         let prefix_mod = f32((job.level_flags >> 16u) & 0xFFFFu) * (1.0 / 65535.0);
 
@@ -233,94 +216,57 @@ fn classify(
         let split_hi = cfg.morph_split.w;
         let band_w = max(split_hi - split_lo, 1e-4);
 
-        var emit_node = false;
-        var local_seat = vec3<f32>(0.0);
-        var eff_scale = 0.0;
-        var geom_scale = 1.0;
-
+        // The node, its shape and the group it lies in.
+        let id = job.node_base + local_idx;
+        var words = vec3u(0u);
+        var shape = 0u;
+        var parent = NO_PARENT;
         if (node_level > 0u) {
-            // Cluster node (L1, L2, or L3): exact single-level partition via
-            // monotonic effective error `eff_err(child) <= eff_err(parent) - band_w`.
-            let c_node = clusters[job.node_base + local_idx];
-            let raw_self = cluster_screen_err(c_node, tree, prefix_mod);
-            let p_idx = c_node.parent_anchor & NO_PARENT;
-            let own_s = cluster_scale(c_node);
-            geom_scale = cluster_geom_scale(c_node);
-            if (p_idx == NO_PARENT) {
-                if (raw_self <= split_lo) {
-                    emit_node = true;
-                    split_t = 1.0;
-                    local_seat = cluster_pos(c_node, tree);
-                    eff_scale = own_s * comp_scale;
-                }
-            } else {
-                let p_node = clusters[p_idx];
-                let eff_p = cluster_eff_err(p_idx, tree, prefix_mod, band_w);
-                let eff_self = min(raw_self, eff_p - band_w);
-                if (eff_p > split_lo && eff_self <= split_lo) {
-                    split_t = smoothstep(split_lo, split_hi, eff_p);
-                    let is_anchor = (c_node.parent_anchor & ANCHOR_BIT) != 0u;
-                    if (is_anchor || split_t > 1e-5) {
-                        emit_node = true;
-                        let own_pos = cluster_pos(c_node, tree);
-                        let p_pos = cluster_pos(p_node, tree);
-                        local_seat = mix(p_pos, own_pos, split_t);
-                        if (is_anchor) {
-                            let p_s = cluster_scale(p_node);
-                            eff_scale = comp_scale * sqrt(max(mix(p_s * p_s, own_s * own_s, split_t * split_t), 0.0));
-                            geom_scale = mix(cluster_geom_scale(p_node), geom_scale, split_t);
-                        } else {
-                            eff_scale = own_s * comp_scale * split_t;
-                        }
-                    }
-                }
-            }
+            let own = clusters[id];
+            words = cluster_words(own);
+            shape = own.shape;
+            parent = own.parent_anchor;
         } else {
-            // L0 leaf placement: emit iff L1 parent's effective error exceeds `split_lo`.
-            var allow_l0 = true;
-            var p_pos = vec3<f32>(0.0);
-            var p_scale = 0.0;
-            var p_geom = 1.0;
-            var is_anchor = false;
-            if (has_l1) {
-                let p_idx = job.parent_base + (local_idx >> 2u);
-                let p_node = clusters[p_idx];
-                let eff_p = cluster_eff_err(p_idx, tree, prefix_mod, band_w);
-                if (eff_p <= split_lo) {
-                    allow_l0 = false;
-                } else {
-                    split_t = smoothstep(split_lo, split_hi, eff_p);
-                    is_anchor = (local_idx & 3u) == 0u;
-                    if (!is_anchor && split_t <= 1e-5) {
-                        allow_l0 = false;
-                    } else {
-                        p_pos = cluster_pos(p_node, tree);
-                        p_scale = cluster_scale(p_node);
-                        p_geom = cluster_geom_scale(p_node);
-                    }
-                }
-            } else {
-                split_t = 1.0;
+            let own = crown_leaf(id);
+            words = own.words;
+            shape = own.shape;
+            if (job.parent_base != NO_PARENT) {
+                parent = crown_parent(own.info, job.parent_base);
             }
-            if (allow_l0) {
-                let base = (job.node_base + local_idx) * LEAF_WORDS;
-                let words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
-                let own_scale = leaf_scale(words);
-                let own_pos = leaf_position(words, tree.box_min_overlap.xyz, tree.box_ext_prefix.xyz);
-                geom_scale = own_scale;
-                if (has_l1 && split_t < 1.0) {
-                    local_seat = mix(p_pos, own_pos, split_t);
-                    if (is_anchor) {
-                        eff_scale = comp_scale * sqrt(max(mix(p_scale * p_scale, own_scale * own_scale, split_t * split_t), 0.0));
-                        geom_scale = mix(p_geom, own_scale, split_t);
-                    } else {
-                        eff_scale = own_scale * comp_scale * split_t;
-                    }
-                } else {
-                    local_seat = own_pos;
-                    eff_scale = own_scale * comp_scale;
-                }
-                emit_node = true;
+        }
+        let p_idx = parent & NO_PARENT;
+        let is_anchor = (parent & ANCHOR_BIT) != 0u;
+
+        // It is drawn iff the group it lies in splits and it does not: `eff_err`
+        // falls by at least `band_w` from a group to those in it, so exactly one
+        // level is drawn, and two while one turns into the next.
+        var own_err = 0.0;
+        if (node_level > 0u && (job.level_flags & JOB_FINEST) == 0u) {
+            own_err = cluster_screen_err(clusters[id], job.size, tree, prefix_mod);
+        }
+        var emit_node = own_err <= split_lo;
+        if (p_idx != NO_PARENT) {
+            let eff_p = cluster_eff_err(p_idx, 2.0 * job.size, tree, prefix_mod, band_w);
+            split_t = smoothstep(split_lo, split_hi, eff_p);
+            emit_node = eff_p > split_lo && min(own_err, eff_p - band_w) <= split_lo
+                && (is_anchor || split_t > 1e-5);
+        }
+
+        var local_seat = leaf_position(words, tree.box_min_overlap.xyz, tree.box_ext_prefix.xyz);
+        let own_scale = leaf_scale(words);
+        var eff_scale = own_scale * comp_scale;
+        var geom_scale = own_scale * crown_leaf_share(shape);
+        var stretch = crown_stretch(shape);
+        if (p_idx != NO_PARENT && split_t < 1.0) {
+            let p_node = clusters[p_idx];
+            local_seat = mix(cluster_pos(p_node, tree), local_seat, split_t);
+            if (is_anchor) {
+                let p_scale = leaf_scale(cluster_words(p_node));
+                eff_scale = comp_scale * sqrt(max(mix(p_scale * p_scale, own_scale * own_scale, split_t * split_t), 0.0));
+                geom_scale = mix(p_scale * crown_leaf_share(p_node.shape), geom_scale, split_t);
+                stretch = mix(crown_stretch(p_node.shape), stretch, split_t);
+            } else {
+                eff_scale *= split_t;
             }
         }
 
@@ -331,7 +277,8 @@ fn classify(
             if ((cfg.counts_b.w & FLAG_CULLING) != 0u) {
                 let s_height = clamp(local_seat.y * tree.wind_sway.w, 0.0, 1.0);
                 let sway_pad = (0.30 * abs(local_seat.y) + 0.50 * length(local_seat.xz)) * s_height + 0.25;
-                let cull_radius = (length(cfg.sphere.xyz) + cfg.sphere.w) * eff_scale + sway_pad;
+                let reach = eff_scale * max(1.0, max(stretch.x, stretch.z));
+                let cull_radius = (length(cfg.sphere.xyz) + cfg.sphere.w) * reach + sway_pad;
                 for (var pl = 0u; pl < 6u; pl = pl + 1u) {
                     let plane = cfg.planes[pl];
                     if (dot(plane.xyz, world_seat_rest) + plane.w < -cull_radius) {
@@ -515,37 +462,27 @@ fn scatter(
     let job = jobs[find_job(tid)];
     let local_idx = tid - job.out_offset;
     let node_level = job.level_flags & 3u;
-    let has_l1 = (job.level_flags & 4u) != 0u;
-    let has_limbs = (cfg.counts_b.w & FLAG_HAS_LIMBS) != 0u;
 
-    var node_id = 0u;
+    let id = job.node_base + local_idx;
+    var node_id = id;
     var parent_id = NO_PARENT;
     var limb_id = 0u;
-
     if (node_level > 0u) {
-        let idx = job.node_base + local_idx;
-        let c = clusters[idx];
-        node_id = idx | CLUSTER_BIT;
+        let c = clusters[id];
+        node_id = id | CLUSTER_BIT;
         parent_id = c.parent_anchor;
-        if (has_limbs) {
-            limb_id = c.limb_geom & 0xFFFFu;
-        }
+        limb_id = c.shape & 0xFFFFu;
     } else {
-        let placement_id = job.node_base + local_idx;
-        node_id = placement_id;
-        if (has_l1) {
-            let p = job.parent_base + (local_idx >> 2u);
-            let is_anchor = (local_idx & 3u) == 0u;
-            parent_id = p | select(0u, ANCHOR_BIT, is_anchor);
-        }
-        if (has_limbs) {
-            limb_id = leaf_limbs[min(placement_id, arrayLength(&leaf_limbs) - 1u)];
+        let own = crown_leaf(id);
+        limb_id = own.shape & 0xFFFFu;
+        if (job.parent_base != NO_PARENT) {
+            parent_id = crown_parent(own.info, job.parent_base);
         }
     }
 
     let morph_q = (packed_meta >> 13u) & 0x1FFu;
     let morph_u16 = (morph_q * 65535u + 255u) / 511u;
-    let limb_morph = (limb_id & 0xFFFFu) | (morph_u16 << 16u);
+    let limb_morph = limb_id | (morph_u16 << 16u);
     let split_t = f32((packed_meta >> 22u) & 0x3FFu) * (1.0 / 1023.0);
     out_packed[dst] = PackedLeaf(
         node_id,
