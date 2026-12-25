@@ -37,7 +37,7 @@ const POSES: [Pose; 2] = [
         ceilings: &[
             ("wide shadow", 275, 245),
             ("depth", 33, 22),
-            ("lit", 99, 56),
+            ("lit", 66, 39),
         ],
     },
     Pose {
@@ -47,7 +47,7 @@ const POSES: [Pose; 2] = [
         ceilings: &[
             ("wide shadow", 695, 490),
             ("depth", 252, 177),
-            ("lit", 11_100, 8_350),
+            ("lit", 5_700, 4_270),
         ],
     },
 ];

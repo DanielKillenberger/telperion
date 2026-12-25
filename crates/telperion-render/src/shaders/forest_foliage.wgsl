@@ -183,35 +183,6 @@ fn vertex(
     return out;
 }
 
-/// Where a blade's outline cuts this pixel, and how much of it that leaves.
-struct Cut {
-    uv: vec2f,
-    layer: i32,
-    surface: vec4f,
-    field: f32,
-    alpha: f32,
-}
-
-fn leaf_cut(coord: vec2f, blade: Blade, mat: ForestMaterialGpu) -> Cut {
-    // How much the margin varies: not a shaft's, and not in clay.
-    let ragged = select(mat.bark_height.z, 0.0, blade.mark >= 1024.0 || is_clay());
-    let wcoord = leaf_sdf_warp_coord(coord, blade.seed_edge, ragged);
-    let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
-    let layer = i32(mat.atlas_layers.y);
-    let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
-    let field = leaf_edge_cut(wcoord, surface.z, blade.seed_edge, ragged, mat.phenology.x);
-    return Cut(uv, layer, surface, field, leaf_alpha(field, wcoord, false));
-}
-
-/// The same coverage as the lit stage, and no colour.
-@fragment
-fn depth_only(in: Varying) -> LeafPixel {
-    let blade = blade_of(in.unit);
-    let alpha = leaf_cut(in.coord, blade, forest_material(blade.mat_id)).alpha;
-    if (single_sample && !leaf_takes(alpha, blade.key)) { discard; }
-    return leaf_pixel(blade, vec4f(0.0, 0.0, 0.0, alpha));
-}
-
 fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32> {
     let world = seen_at(in.clip);
     let pixel = fwidth(in.coord);
@@ -224,12 +195,17 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let dpdy_c = dpdy(in.coord);
     let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
     let mat = forest_material(blade.mat_id);
-    let cut = leaf_cut(in.coord, blade, mat);
-    let shape = textureSample(leaf_atlas_a, leaf_clamp, cut.uv, cut.layer);
-    let surface = cut.surface;
-    let alpha = cut.alpha;
+    // How much the margin varies: not a shaft's, and not in clay.
+    let ragged = select(mat.bark_height.z, 0.0, blade.mark >= 1024.0 || is_clay());
+    let wcoord = leaf_sdf_warp_coord(in.coord, blade.seed_edge, ragged);
+    let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
+    let layer = i32(mat.atlas_layers.y);
+    let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
+    let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
+    let field = leaf_edge_cut(wcoord, surface.z, blade.seed_edge, ragged, mat.phenology.x);
+    let alpha = leaf_alpha(field, wcoord, false);
     let width = max(pixel.x, pixel.y);
-    let margin = leaf_margin_seen(leaf_margin(cut.field, mat.margin.w), mat.leaf_colour_detail.y, width);
+    let margin = leaf_margin_seen(leaf_margin(field, mat.margin.w), mat.leaf_colour_detail.y, width);
     if (single_sample && !leaf_takes(alpha, blade.key)) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     // Under 4x MSAA, a leaf that takes none of the pixel's samples: skip

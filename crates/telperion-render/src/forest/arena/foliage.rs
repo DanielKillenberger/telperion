@@ -1316,7 +1316,7 @@ mod tests {
     fn a_leaf_too_large_for_its_pixels_to_look_up_is_refused_by_name() {
         let element = executor::element(ElementParams::default()).expect("an element");
         let bytes = (element.positions.len() * 52) as u64;
-        let mut arena = |limit| {
+        let arena = |limit| {
             FoliageArena::new(&wgpu::Limits {
                 max_storage_buffer_binding_size: limit,
                 ..wgpu::Limits::default()
