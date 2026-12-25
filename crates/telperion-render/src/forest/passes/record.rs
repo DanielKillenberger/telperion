@@ -189,6 +189,8 @@ impl ForestRenderer {
         {
             let mut depth_p =
                 pass_depth_only(encoder, "forest depth prepass", target.depth, take_open());
+            #[cfg(test)]
+            self.count(&mut depth_p, "depth");
             let scene_white = self.scene.bind_group_white();
             depth_p.set_bind_group(0, scene_white, &[]);
             self.shadow.bind(&mut depth_p);
@@ -221,6 +223,8 @@ impl ForestRenderer {
                     }
                 }
             }
+            #[cfg(test)]
+            self.counted(&mut depth_p);
         }
         self.scene.record_ssao(encoder);
 
@@ -234,6 +238,8 @@ impl ForestRenderer {
             Some(self.scene.background(View::Whole)),
             timestamps,
         );
+        #[cfg(test)]
+        self.count(&mut pass, "lit");
         self.scene.bind(&mut pass);
         self.shadow.bind(&mut pass);
         // Sculpted ground replaces the flat disc under the valley's clouded
@@ -354,6 +360,8 @@ impl ForestRenderer {
             stats.draw_calls += 1;
             stats.triangles = stats.triangles.saturating_add(terrain.triangles());
         }
+        #[cfg(test)]
+        self.counted(&mut pass);
         (curve_tris, foliage_inst, foliage_tris, mirror_tris)
     }
 }

@@ -101,6 +101,7 @@ fn forest_leaf_sky_vis(id: u32) -> f32 {
     let shift = (id & 3u) * 8u;
     return f32((sky_vis_buf[word_idx] >> shift) & 0xFFu) * (1.0 / 255.0);
 }
+
 /// The element's vertices as `foliage.rs`'s `coordinates` lays them: the
 /// surface coordinate, the sheet, the pivot and the face, thirteen floats a
 /// vertex. The vertex stage is fed the same buffer.
@@ -175,6 +176,16 @@ fn forest_leaf(item: PackedLeaf, tree: ForestTreeGpu, tree_id: u32) -> ForestLea
         mix(p_sky, sky, split),
         mix(select(0.0, 1.0, leaf_withered(p_words)), withered, split),
         seed, forest_leaf_seed(p_words, tree_id), split, true, mirrored);
+}
+
+/// Which samples of a pixel a blade takes first (`leaf_samples`). The depth
+/// and the lit pass are two programs and must agree on it to the bit, so it
+/// is taken from stored bits alone: a computed seed may round apart.
+fn forest_blade_key(leaf: ForestLeaf, sheet: vec4f, pivot: vec4f) -> u32 {
+    let own = select(leaf.seed, leaf.parent_seed, leaf.split < 0.5);
+    let s = bitcast<vec3<u32>>(sheet.xyz) * vec3<u32>(73856093u, 19349663u, 83492791u);
+    let p = bitcast<vec3<u32>>(pivot.xyz) * vec3<u32>(1664525u, 1013904223u, 2654435761u);
+    return own ^ s.x ^ s.y ^ s.z ^ p.x ^ p.y ^ p.z;
 }
 
 /// Channel `ch` of the seed of the blade that `sheet` and `pivot` describe.
@@ -271,11 +282,10 @@ fn unit_of(at: vec2<u32>) -> Unit {
     let hue = mat.leaf_variation;
     let cohort = leaf_cohort_shift(item.limb_morph & 0xFFFFu, tree.wind_meta.y > 0.0, leaf.seat,
         abs(hue.y - hue.x) + abs(hue.w - hue.z), mat.bark_height.w);
-    let seed_edge = forest_seed(leaf, sheet, pivot, 4u);
     var unit: Unit;
     unit.seed_shape = forest_seed(leaf, sheet, pivot, 0u);
     unit.seed_col = forest_seed(leaf, sheet, pivot, 3u);
-    unit.seed_edge = seed_edge;
+    unit.seed_edge = forest_seed(leaf, sheet, pivot, 4u);
     unit.cohort = cohort;
     unit.outward = outward;
     unit.crown_depth = crown_depth;
@@ -291,6 +301,6 @@ fn unit_of(at: vec2<u32>) -> Unit {
     unit.fade = tree.pos_yaw.w;
     unit.warmth = (tree.crown_max_phase.w - 0.5) * min(0.32, hue.w - hue.z) * (1.0 - leaf.withered);
     unit.mat_id = mat_id;
-    unit.key = bitcast<u32>(seed_edge.x) ^ (bitcast<u32>(seed_edge.y) >> 3u);
+    unit.key = forest_blade_key(leaf, sheet, pivot);
     return unit;
 }

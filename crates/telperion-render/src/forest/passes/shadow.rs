@@ -26,6 +26,8 @@ impl ForestRenderer {
         };
         if map || wide_timestamps.is_some() {
             let mut pass = self.shadow.begin(encoder, map, wide_timestamps);
+            #[cfg(test)]
+            self.count(&mut pass, "wide shadow");
             if map {
                 self.draw_casters(
                     &mut pass,
@@ -35,9 +37,13 @@ impl ForestRenderer {
                 );
                 self.draw_fruit(&mut pass, ctx.heroes, &ctx.light, false, ctx.wide_shadow);
             }
+            #[cfg(test)]
+            self.counted(&mut pass);
         }
         if near_map {
             let mut pass = self.csm.begin_near(encoder, true, timestamps);
+            #[cfg(test)]
+            self.count(&mut pass, "near shadow");
             self.draw_casters(
                 &mut pass,
                 &self.near_shadow_state,
@@ -47,6 +53,8 @@ impl ForestRenderer {
             if let Some(light) = &ctx.near_light {
                 self.draw_fruit(&mut pass, ctx.heroes, light, true, false);
             }
+            #[cfg(test)]
+            self.counted(&mut pass);
         }
     }
 

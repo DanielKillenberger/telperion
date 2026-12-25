@@ -88,14 +88,10 @@ fn vertex(
 
     // 2. The leaf or cluster, part-way from its parent while a group splits.
     let leaf = forest_leaf(item, tree, tree_id);
-    let own_sky_vis = leaf.sky;
-    let local_seat = leaf.seat;
-    let rot = leaf.rot;
-    let eff_scale = leaf.scale;
 
     let sin_y = tree.sin_cos_mat_h.x;
     let cos_y = tree.sin_cos_mat_h.y;
-    let mat = materials[min(mat_id, arrayLength(&materials) - 1u)];
+    let mat = forest_material(mat_id);
 
     let tint = forest_leaf_tint(leaf, mat);
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
@@ -114,12 +110,12 @@ fn vertex(
             vec2f(leaf_half_width(sheet, coord.y), 0.0));
         curl_pos += sheet_face(face, curl_nrm) * (curl.x * lod_keep);
         if (sheet.w < 1024.0) {
-            let spray_up = vec3f(rot[0].y, rot[1].y, rot[2].y);
+            let spray_up = vec3f(leaf.rot[0].y, leaf.rot[1].y, leaf.rot[2].y);
             var q = leaf_blade_pose(
                 sheet,
                 forest_seed(leaf, sheet, pivot, 1u),
                 forest_seed(leaf, sheet, pivot, 2u),
-                own_sky_vis,
+                leaf.sky,
                 mat.leaf_detail.x,
                 mat.bark_height.z,
                 mat.leaf_pose.x,
@@ -139,8 +135,8 @@ fn vertex(
     expanded.x *= chir;
     curl_nrm.x *= chir;
 
-    var local_pos = local_seat + rot * (curl_pos * eff_scale);
-    var local_nrm = rot * curl_nrm;
+    var local_pos = leaf.seat + leaf.rot * (curl_pos * leaf.scale);
+    var local_nrm = leaf.rot * curl_nrm;
 
     // INSPECT let rest = local_pos;
     // Every leaf of a felled tree turns with it and sways no more.
@@ -149,22 +145,22 @@ fn vertex(
         local_pos = fell_point(local_pos, tree.fell);
         local_nrm = fell_direction(local_nrm, tree.fell);
     } else if (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0 || u.wind.z > 0.0) {
-        let xform = forest_wind(local_seat, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
+        let xform = forest_wind(leaf.seat, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
             tree.sin_cos_mat_h.w, tree.wind_sway.xyw, tree.wind_meta.xyz,
             item.limb_morph & 0xFFFFu, select(BASE_OWNER, DETAIL_OWNER, detail), true);
-        var q_hinge = leaf_hinge_quat(local_seat, leaf.seed, u.wind.w, xform.gust, 0.35);
+        var q_hinge = leaf_hinge_quat(leaf.seat, leaf.seed, u.wind.w, xform.gust, 0.35);
         if (leaf.anchored) {
-            let q_hp = leaf_hinge_quat(local_seat, leaf.parent_seed, u.wind.w, xform.gust, 0.35);
+            let q_hp = leaf_hinge_quat(leaf.seat, leaf.parent_seed, u.wind.w, xform.gust, 0.35);
             let q_ha = select(q_hinge, -q_hinge, dot(q_hp, q_hinge) < 0.0);
             let q_hm = mix(q_hp, q_ha, leaf.split);
             let q_hl = length(q_hm);
             q_hinge = select(q_hinge, q_hm / q_hl, q_hl > 1e-6);
         }
-        let h_pos = qrot(q_hinge, curl_pos * eff_scale);
+        let h_pos = qrot(q_hinge, curl_pos * leaf.scale);
         let h_nrm = qrot(q_hinge, curl_nrm);
-        local_pos = local_seat + rot * h_pos;
-        local_nrm = rot * h_nrm;
-        local_pos = xform.pos + qrot(xform.rot, local_pos - local_seat);
+        local_pos = leaf.seat + leaf.rot * h_pos;
+        local_nrm = leaf.rot * h_nrm;
+        local_pos = xform.pos + qrot(xform.rot, local_pos - leaf.seat);
         local_nrm = qrot(xform.rot, local_nrm);
     }
 
