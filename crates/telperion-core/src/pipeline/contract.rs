@@ -55,7 +55,7 @@ pub mod radius {
 
 #[cfg(feature = "geometry")]
 pub mod steps {
-    pub use crate::pipeline::steps::{Step, StepFoliage, StepWood, StepsRequest};
+    pub use crate::pipeline::steps::{Step, StepFoliage, StepWood, StepsRequest, Twigs};
 }
 
 pub mod surface {

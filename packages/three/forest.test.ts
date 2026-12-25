@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Group, InstancedMesh, Matrix4, PerspectiveCamera } from "three";
+import { Box3, type BufferAttribute, Group, InstancedMesh, Matrix4, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { TreeEngine, presetById } from "telperion";
 import { buildThreeTree } from "telperion/three";
-import { ThreeForest, type ForestModel, type ForestOptions } from "telperion/forest";
+import { ThreeForest, type ForestModel, type ForestOptions, type ForestQuality } from "telperion/forest";
 
 /* What the forest chooses to draw. Its speed and look are measured on its
  * example page (apps/three-forest). */
@@ -12,7 +12,7 @@ beforeAll(async () => {
   models = ([["norway-spruce", 12], ["yoshino-cherry", 10]] as const).map(([id, age]) => {
     const family = structuredClone(presetById(id)!);
     family.age = age;
-    return { family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.2, wood: 0.025 } }) };
+    return { family, output: engine.build(family, { surface: true, foliage: true, steps: true }) };
   });
 });
 afterAll(() => engine.dispose());
@@ -46,6 +46,51 @@ describe("a forest", () => {
     expect(forest.children).toHaveLength(0);
   });
 
+  it("draws a near tree's own limbs and the rest of its wood as gathered twigs", () => {
+    const forest = made(), { surface, steps } = models[0].output, { under, wood } = steps!.twigs!;
+    forest.plant(0, at(0, -8));
+    forest.update(camera, HEIGHT);
+    const [limbs, twigs, ...more] = shown(forest).filter(m => !isCell(m)).map(m => m.geometry);
+    expect(more).toEqual([]);
+    expect(twigs.index!.count).toBe(wood.indices.length);
+    let thick = 0, all = 0;
+    for (const { indices, barkChart } of surface!.chunks) for (let i = 0; i < indices.length; i += 3) {
+      const range = barkChart[3] / 65535 * 1024, radius = (v: number) => (barkChart[4 * v + 2] / 65535) ** 2 * range;
+      all++;
+      if ([0, 1, 2].every(k => radius(indices[i + k]) >= under)) thick++;
+    }
+    expect(limbs.index!.count).toBe(3 * thick);
+    expect(limbs.index!.count + twigs.index!.count).toBeLessThan(1.5 * all);
+    forest.dispose();
+  });
+
+  it("lets its copy of a mesh go once the card has it", () => {
+    const forest = made({ shadowLayer: 3 });
+    forest.plant(0, at(0, -300));
+    forest.update(camera, HEIGHT);
+    for (const geometry of new Set([...shown(forest), ...shown(forest, 3)].map(m => m.geometry))) {
+      const all = [...Object.values(geometry.attributes) as BufferAttribute[], geometry.index!], counts = all.map(a => a.count);
+      expect(Math.min(...all.map(a => a.array.length))).toBeGreaterThan(0);
+      for (const a of all) a.onUploadCallback();
+      expect(all.map(a => a.array.length)).toEqual(all.map(() => 0));
+      expect(all.map(a => a.count)).toEqual(counts);
+      expect(geometry.boundingSphere!.radius).toBeGreaterThan(0);
+    }
+    forest.update(camera, HEIGHT);
+    expect(placed(forest)).toBe(2);
+    const { min, max } = new Box3().setFromObject(forest), { bounds } = models[0].output.surface!;
+    expect(max.y - min.y).toBeGreaterThan(0.9 * (bounds!.max[1] - bounds!.min[1]));
+    expect(max.z).toBeLessThan(-290);
+    const near = forest.plant(0, at(0, -8)), ray = new Raycaster(new Vector3(0, 1, 0), new Vector3(0, 0, -1));
+    forest.update(camera, HEIGHT);
+    for (const layer of [0, 3]) {
+      ray.layers.set(layer);
+      expect(ray.intersectObject(forest)).toEqual([]);
+    }
+    forest.fell(near);
+    forest.dispose();
+  });
+
   it("holds a group to the pixels it may be wide", () => {
     const forest = made(), steps = models[0].output.steps!.levels;
     const crowns = new Map(steps.map(s => [s.foliage.indices.length, s.error]));
@@ -54,10 +99,37 @@ describe("a forest", () => {
       const tree = forest.plant(0, at(0, -away, 1.5));
       forest.update(camera, HEIGHT);
       const error = Math.max(...shown(forest).map(m => crowns.get(m.geometry.index!.count) ?? 0));
-      if (error) expect(1.5 * error * METRE / (away + 1.5 * reach)).toBeLessThanOrEqual(6);
+      if (error) expect(1.5 * error * METRE / (away + 1.5 * reach)).toBeLessThanOrEqual(9);
       else expect(away).toBeLessThan(80);
       forest.fell(tree);
     }
+    forest.dispose();
+  });
+
+  it("draws at the limits its quality stands for, and at another's from the next update", () => {
+    const forest = made(), limits = { ultra: [6, 1], high: [9, 1], medium: [12, 2], low: [16, 3] } as const;
+    const drawn = (f: ThreeForest) => { f.update(camera, HEIGHT); return shown(f).map(m => `${m.geometry.index!.count} x ${m.count}`).sort(); };
+    const plant = (f: ThreeForest) => { for (const z of [-8, -25, -60, -110, -200]) f.plant(0, at(0, z)); return f; };
+    expect(plant(forest).quality).toBe("high");
+    const seen = new Set<string>();
+    for (const [name, [group, leaf]] of Object.entries(limits) as [ForestQuality, readonly [number, number]][]) {
+      const same = plant(made({ group, leaf })), begun = plant(made({ quality: name }));
+      forest.quality = name;
+      const now = drawn(forest);
+      expect(now).toEqual(drawn(same));
+      expect(now).toEqual(drawn(begun));
+      seen.add(now.join());
+      same.dispose();
+      begun.dispose();
+    }
+    expect(seen.size).toBe(4);
+    const own = plant(made({ quality: "low", group: 6, leaf: 1 }));
+    forest.quality = "ultra";
+    expect(drawn(own)).toEqual(drawn(forest));
+    expect(() => { forest.quality = "best" as ForestQuality; }).toThrow('no quality "best"');
+    expect(() => made({ quality: "toString" as ForestQuality })).toThrow('no quality "toString"');
+    expect(forest.quality).toBe("ultra");
+    own.dispose();
     forest.dispose();
   });
 

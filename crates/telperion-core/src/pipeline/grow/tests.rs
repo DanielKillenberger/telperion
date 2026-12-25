@@ -685,9 +685,11 @@ fn incremental_growth_session_and_within_year_unfolding() {
         ev_counts[1], ev_counts[0],
         "evergreen activation near zero (1.0 -> 1.0+1e-9) must have zero discrete jump, got {ev_counts:?}"
     );
+    // A year's leaf feeds another tree, whose shoots differ by a few whatever
+    // the retention, so the step is held against the evergreen crown.
     let step_at_ev = ev_counts[2].abs_diff(ev_counts[0]);
     assert!(
-        (step_at_ev as f64) / (ev_counts[0].max(1) as f64) < 0.05,
+        (step_at_ev as f64) / (ev_counts[5].max(1) as f64) < 0.05,
         "leaf_years 1.0->1.05 must be smooth without step jump, got {ev_counts:?}"
     );
 

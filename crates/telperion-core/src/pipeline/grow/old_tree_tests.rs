@@ -76,9 +76,9 @@ fn spruce(seed: u64) {
         let (h, crown, pitch, steep, count, pooled, low) = measure(&g);
         eprintln!("spruce {seed}@{y} H {h:.3} crown {crown:.3} pitch {pitch:.2} steep {steep}/{count} pooled {pooled} min {low:.4}");
         if y == 80 {
-            // Seed 42 re-measured after `across-seed-botanical-diversity` decoupled seed 42
-            // from its old 1D drive = -0.849 outlier (N=16 NorwaySpruce@80 mean is 31.12 m).
-            let reference = if seed == 1 { 28.543 } else { 31.910 };
+            // Measured on the rows the owner accepted on 25 Dec 2026; the
+            // preset before them stood 28.5 and 31.9 m tall.
+            let reference = if seed == 1 { 35.082 } else { 40.913 };
             assert!((h / reference - 1.).abs() < 0.1);
         } else {
             let pose = g.try_sag().unwrap();
@@ -253,7 +253,7 @@ fn differentiation_and_annual_state_survive_blends_and_pauses() {
         let leader = tr.differentiation(0, &mc);
         let lateral = tr.differentiation(1, &mc);
         assert_eq!(tr.planarity_at(leader), 0.);
-        assert!((tr.whorl_at(leader) - t).abs() < 1e-9);
+        assert!((tr.whorl_at(leader) - t * b.traits.form.whorl_strength).abs() < 1e-9);
         assert!(tr.whorl_at(lateral) < 1e-9);
         let mut one = GrowthSession::begin(tr, mc, 42);
         one.grow_to(24);

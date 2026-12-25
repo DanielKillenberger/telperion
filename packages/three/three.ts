@@ -407,7 +407,7 @@ function placements(
 /** Whole triangles, every index inside the mesh's vertices. */
 function triangles(name: string, indices: Uint16Array | Uint32Array, vertices: number): void {
   if (indices.length % 3) throw Error(`${name} is malformed: ${indices.length} indices are not whole triangles`);
-  for (const i of indices) {
-    if (i >= vertices) throw Error(`${name} is malformed: index ${i} is past its ${vertices} vertices`);
+  for (let k = 0; k < indices.length; k++) {
+    if (indices[k] >= vertices) throw Error(`${name} is malformed: index ${indices[k]} is past its ${vertices} vertices`);
   }
 }

@@ -54,6 +54,26 @@ impl Mesh {
         }
     }
 
+    /// The way each part looks: what its triangles face, together, as a share
+    /// of what they would if all faced one way. A closed one looks nowhere.
+    pub(super) fn looks<'a>(&'a self, points: &'a [Vec3]) -> impl Iterator<Item = Vec3> + 'a {
+        let from = std::iter::once(0).chain(self.ends.iter().map(|e| e[1]));
+        from.zip(&self.ends).map(|(from, &[_, to])| {
+            let faces = self.indices[from..to].as_chunks::<3>().0.iter();
+            let (look, all) = faces.fold((Vec3::ZERO, 0.0), |(look, all), t| {
+                let [a, b, c] = t.map(|i| points[i as usize]);
+                let face = (b - a).cross(c - a);
+                (look + face, all + face.length())
+            });
+            look * (1.0 / all.max(1e-30))
+        })
+    }
+
+    /// The part a vertex is of.
+    pub(super) fn part(&self, vertex: usize) -> usize {
+        self.ends.partition_point(|e| e[0] <= vertex)
+    }
+
     /// How many parts it has.
     pub(super) fn len(&self) -> usize {
         self.ends.len()
