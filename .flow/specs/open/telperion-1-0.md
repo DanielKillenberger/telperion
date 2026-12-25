@@ -41,19 +41,21 @@ Finished:
 - `unreal-keeps-the-twig-under-every-leaf-it-draws`
 - `release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip` (tooling only, nothing published)
 - `qa-brings-a-species-as-close-as-its-parameters-reach`
+- The leaf stack: #350, #376, #352, #377 and #356
+- `a-game-can-ask-how-much-of-a-target-a-tree-hides` (#379)
+- `prototype-our-renderer-draws-the-trees-inside-a-three-js`: joining works, speed does not hold yet
 
 Open:
 
-1. The leaf stack: `a-leaf-is-drawn-at-the-length-its-species-gives-it` (#350), the needle light (#376), the forest's fade (#352), `small-leaves-are-not-darkened-by-their-own-depth-steps` (#377), `a-grown-tree-s-leaves-sit-the-way-its-species-says` (#356). Waits for the owner's look at the distant spruces.
-2. `a-game-can-ask-how-much-of-a-target-a-tree-hides`. Taken up again on 25 Dec 2026.
-3. `release-0-6-0-with-the-tree-fixes-and-line-of-sight`. After 1 and 2.
-4. `prototype-our-renderer-draws-the-trees-inside-a-three-js`. Runs beside 1 to 3.
-5. `our-renderer-draws-unique-trees-inside-a-three-js-game`. After 4, at once if the prototype shows it is feasible.
-6. Unreal's conifer steps (#372), then `the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p`. After 1.
-7. `the-library-opens-with-over-two-hundred-species`. After 1, because the species are judged on the code that ships.
-8. The release itself: R1, R2, R4, R5, R6 and R8 on one release candidate, with the texts of #365, then R7. It gets its own spec when 1 to 7 have landed.
+1. For 0.6.0: `the-norway-spruce-preset-is-the-one-the-owner-accepted` and `a-distant-spruce-in-three-js-is-as-bright-as-the-tree-itself`, then `release-0-6-0-with-the-tree-fixes-and-line-of-sight`.
+2. Our renderer's speed and distant crowns: `a-distant-spruce-in-the-forest-is-as-full-as-the-tree-it-is`, `a-leaf-corner-is-cheap-to-draw-and-the-forest-s-cost-is` and `near-trees-are-made-ready-off-the-page-s-thread` run beside each other; then `the-forest-does-no-work-twice-while-nothing-changed` and `leaf-detail-in-the-forest-goes-only-as-fine-as-the-eye-sees`.
+3. `our-renderer-draws-unique-trees-inside-a-three-js-game`. After 2, once its start condition is measured.
+4. Unreal's conifer steps (#372), to be judged again because the leaf stack left out steps it adds, then `the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p`.
+5. `the-library-opens-with-over-two-hundred-species`. The leaf stack it waited for is in.
+6. `the-size-row-acts-on-every-grown-tree-or-goes-away`, before the public surface of R4 is written down.
+7. The release itself: R1, R2, R4, R5, R6 and R8 on one release candidate, with the texts of #365, then R7. It gets its own spec when 1 to 6 have landed.
 
-Not decided whether 1.0 waits for it: `a-three-js-forest-is-fast-from-the-ground-and-as-bright-as`. If 5 lands, that forest is the way for WebGL only, and the host would not wait.
+Not decided whether 1.0 waits for it: `a-three-js-forest-is-fast-from-the-ground-and-as-bright-as`. If 3 lands, that forest is the way for WebGL only, and the host would not wait.
 
 ## Decision Context
 
@@ -62,14 +64,13 @@ Not decided whether 1.0 waits for it: `a-three-js-forest-is-fast-from-the-ground
 - 23 Dec 2026: the host had proposed to ship with every species that passes instead of waiting for 200; the owner chose 200. In the first 36 judged, 11 would be published, 15 repaired, 9 shown to the owner and 1 has a bad card. R9 supersedes the boundary "no new species" in `the-library-opens-with-over-two-hundred-species` where a replacement is needed.
 - 23 Dec 2026, merging: the owner lets the host merge each pull request once the gates, checks and review pass ("you can merge as things pass our gates and quality checks"). R7 and the publishing in R9 stay separate questions.
 - 24 Dec 2026, R9: the owner set what QA is for: "makes sure that within the tree space that we currently expose with our parameters we're as close as we can get. And then it lists the gaps that the generator cannot bridge." This replaces the pass or refuse bar, and in `the-library-opens-with-over-two-hundred-species` the sentence of R3 that leaves out whatever cannot be made good.
-- 25 Dec 2026, going on: the owner said "yes and just go right into developing fully fledged 1.0 once prototypes confirms feasibility". The host goes from 4 to 5 and on through the list without asking again. Still the owner's: looks, publishing to npm, and anything going live in the library.
+- 25 Dec 2026, going on: the owner said "yes and just go right into developing fully fledged 1.0 once prototypes confirms feasibility". The host works through the open children without asking again. Still the owner's: looks, publishing 1.0 to npm ("i'll review that before publishing"), and anything going live in the library. Publishing 0.6.0 has the owner's word ("yes publish 0.6.0").
 
 ## Open Questions
 
 For the owner, asked on 25 Dec 2026:
 
-- Are the distant spruces good enough to merge the leaf stack? Pictures are being drawn.
-- May the QA check run on the other 190 or so species once 1 has landed, without repairs? Repairs are decided from what it finds and what they cost.
+- May the QA check run on the other 190 or so species now that the leaf stack has landed, without repairs? Repairs are decided from what it finds and what they cost.
 
 ## Goal log
 
@@ -77,3 +78,5 @@ For the owner, asked on 25 Dec 2026:
 - 25 Dec 2026: the QA process (#373, #378), the parameter search (#374) and the gate's fixes (#375) are merged.
 - 25 Dec 2026: children listed in landing order and this log started; criteria and boundaries unchanged.
 - 25 Dec 2026: line of sight taken up again; a 0.6.0 put before 1.0; the prototype of our renderer inside three.js started, with the full version to follow if it holds.
+- 25 Dec 2026: the owner approved the distant spruces ("lgtm!", with more foliage at 100 m as a follow-up). The leaf stack and line of sight are merged.
+- 25 Dec 2026: prototype done. Our renderer and three.js draw one picture on one device, but 1,000 trees take 66 ms at 1440p, because our forest became 3.4 times slower since 11 Dec. Four speed specs come before the three.js entry; criteria and boundaries unchanged.
