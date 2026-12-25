@@ -55,3 +55,14 @@ Given on the page of five species (`pages/five-species`, `273634be5`). The words
 | 185 Teak | "Not yet (doesn't fork it's branches and has too many to regular branches directly off the trunk)" | commit 9ec6f58f3 |
 
 **Open follow-up, not worked on:** the young witch hazel (18 years) has too many leaves, most of all low down on the bush.
+
+## The owner's verdict, 25 Dec 2026, about 01:00
+
+The words are quoted unchanged, as handed on by the conducting session.
+
+| Species | Verdict | Rows judged |
+|---|---|---|
+| Norway spruce | **good enough**: "norway spruces doesn't have the volume and size of the reference but i'd call it good enough" (about 01:05) | fifth round, branch `species/norway-spruce`, b17676652, now on `species/pilot-ten-approved` |
+| 185 Teak | "Not yet" (01:00) | the tried version U2, commit 48d3ef6f8 |
+
+**Open follow-up, not worked on:** the Norway spruce's volume and size are below the reference.
