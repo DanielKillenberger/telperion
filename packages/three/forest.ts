@@ -21,13 +21,25 @@ import { limbsOf } from "./limbs";
  * that stays away. */
 export interface ForestModel { output: TreeOutput; family: Family }
 
+/** The two limits each quality stands for. */
+const QUALITIES = {
+  ultra: { group: 6, leaf: 1 },
+  high: { group: 9, leaf: 1 },
+  medium: { group: 12, leaf: 2 },
+  low: { group: 16, leaf: 3 },
+};
+export type ForestQuality = keyof typeof QUALITIES;
+
 export interface ForestOptions extends Pick<ThreeTreeOptions, "tsl" | "crownLight" | "maps"> {
+  /** How fine the trees are drawn: a value for `group` and one for `leaf`;
+   * "high" unless said. `ThreeForest.quality` changes it while the game runs. */
+  quality?: ForestQuality;
   /** The most pixels a group of leaves may be wide in the middle of the
-   * picture; 6 unless said. It goes by the distance to the tree, so turning the
+   * picture, in place of the quality's. It goes by the distance to the tree, so turning the
    * camera changes no tree, and perspective stretches it towards the corners. */
   group?: number;
   /** The most pixels a leaf may stray from its finest mesh, measured the same
-   * way; 1 unless said. */
+   * way, in place of the quality's. */
   leaf?: number;
   /** A layer of the scene the forest may use for its shadows. It then draws
    * them from meshes in groups four times as wide, once the light's shadow camera sees
@@ -131,11 +143,14 @@ export class ThreeForest extends Group {
   private readonly eye = new Vector3();
   private readonly at = new Vector3();
   private readonly ball = new Sphere();
+  private chosen!: ForestQuality;
+  private limits!: { group: number; leaf: number };
   /** Settles when every model wears its bark's and its leaves' maps. */
   readonly ready: Promise<void>;
 
   constructor(models: readonly ForestModel[], private readonly options: ForestOptions = {}) {
     super();
+    this.quality = options.quality ?? "high";
     models.forEach(({ output }, k) => {
       if (!output.surface || !output.foliage || !output.steps?.twigs) throw Error(`Model ${k} of the forest lacks a part: build it with { surface: true, foliage: true, steps: true }`);
     });
@@ -150,6 +165,17 @@ export class ThreeForest extends Group {
       return { tree, steps, limbs, twigs, cells, box, lists: new Map(), trees: 0 };
     });
     this.ready = Promise.all(this.models.map(m => m.tree.ready)).then(() => {});
+  }
+
+  get quality(): ForestQuality { return this.chosen; }
+
+  /** The next `update` draws at the new quality; nothing is made again. A
+   * `group` or `leaf` the forest was made with stays. */
+  set quality(name: ForestQuality) {
+    if (!Object.hasOwn(QUALITIES, name)) throw Error(`The forest knows no quality "${name}", only ${Object.keys(QUALITIES).join(", ")}`);
+    const { group, leaf } = QUALITIES[name];
+    this.chosen = name;
+    this.limits = { group: this.options.group ?? group, leaf: this.options.leaf ?? leaf };
   }
 
   /** Places a tree of model `model`; `matrix` must scale it evenly. */
@@ -224,7 +250,7 @@ export class ThreeForest extends Group {
   }
 
   /** The first step whose groups are at most `pixels` wide, or none. */
-  private step(model: Shared, metre: number, pixels = this.options.group ?? 6): number {
+  private step(model: Shared, metre: number, pixels = this.limits.group): number {
     return model.steps.steps.findIndex(s => s.error * metre <= pixels);
   }
 
@@ -242,7 +268,7 @@ export class ThreeForest extends Group {
   /** Draws a cell of a tree, or its halves where one of them needs less
    * detail than the other. */
   private near(cell: Cell, tree: Placed, metre: number, focal: number): void {
-    const { center, radius } = this.ball.copy(cell.ball).applyMatrix4(tree.matrix), { leaf = 1, shadowLayer, shadowReach = 15 } = this.options;
+    const { center, radius } = this.ball.copy(cell.ball).applyMatrix4(tree.matrix), { leaf } = this.limits, { shadowLayer, shadowReach = 15 } = this.options;
     // The mesh that is seen casts the shadow too, so it is drawn as far out as a shadow may fall in view.
     if (shadowLayer === undefined) this.ball.radius += shadowReach;
     if (!this.view.intersectsSphere(this.ball)) return;
@@ -259,7 +285,7 @@ export class ThreeForest extends Group {
 
   /** In groups four times as wide as the tree is drawn in, for the sun alone. */
   private shade(tree: Placed, metre: number, layer: number): void {
-    const model = this.models[tree.model], { steps, foliage, wood } = model.steps, k = this.step(model, metre, 4 * (this.options.group ?? 6));
+    const model = this.models[tree.model], { steps, foliage, wood } = model.steps, k = this.step(model, metre, 4 * this.limits.group);
     const s = k < 0 ? steps.length - 1 : k;
     this.list(model, `shade of leaves ${s}`, 0, steps[s].foliage, foliage, layer).add(tree.matrix, model.trees);
     this.list(model, `shade of wood ${s}`, 0, steps[s].wood, wood, layer).add(tree.matrix, model.trees);

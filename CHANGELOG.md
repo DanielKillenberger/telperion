@@ -80,8 +80,10 @@ You build it from this repository. The plugin is off by default: switch it on un
 
 ### Known limits
 
-- **A forest repeats its models.** Two trees of one model are the same tree, turned and scaled. More models cost memory and loading time, and little a frame: 11 spruce models took 1.2 GB and 13 s to load, 31 took 3.4 GB and 28 s ([how to choose](packages/three/README.md#many-trees)).
-- **A forest is slower from the ground.** 4,450 spruces took 17 ms a picture from 90 m up and 54 ms from the ground, with `WebGLRenderer` at 2560×1440 on an RTX 3080, until the card was done. A tree close to the camera is drawn in full, so how you build the models matters most there ([the table](packages/three/README.md#many-trees)).
+- **A forest repeats its models.** Two trees of one model are the same tree, turned and scaled. More models cost memory and loading time, and little a frame: 11 spruce models took 589 MB of the page's memory and 13 s to load, 31 took 1.25 GB and 29 s ([how to choose](packages/three/README.md#building-the-models-shadows-and-memory)).
+- **A forest is made for a camera above the trees.** Between the trunks it is slower. At the default quality 4,450 spruces took 13 ms a picture from 90 m up, 15 ms from 60 m up looking across and 33 ms from the ground, with `WebGLRenderer` at 2560×1440 on an RTX 3080, until the card was done. `quality` trades fine foliage for speed ([the table](packages/three/README.md#quality)).
+- **A trunk far away is smooth.** Trees drawn as steps have no bark or moss. On a bare trunk you may notice the bark appear as you walk up, about 20 m away at the default quality. The twigs of a tree 30 to 40 cm from the camera are flat strips with small breaks.
+- **A lost WebGL context takes the forest's trees with it.** The page drops its copy of what the card holds, so the game makes the forest again ([a few lines](packages/three/README.md#building-the-models-shadows-and-memory)). `WebGPURenderer` keeps the copy.
 - **Brightness changes with the detail.** Far trees should be within 10 % of the tree itself. The spruce reads up to 14 % darker and the pine up to 16 % darker against the sun, and the oak up to 12 % brighter from 280 m on.
 - **No wind in a forest.** `ThreeForest` stands still and takes no material of yours. For snow or wind of your own, instance `buildThreeSteps` ([with code](packages/three/README.md#your-own-snow-and-wind)).
 - **The shadow has an edge.** Shadows end where the light's shadow map ends, and from a high camera that shows as a line across the forest.
@@ -90,7 +92,7 @@ You build it from this repository. The plugin is off by default: switch it on un
 
 ### three.js
 
-- **A forest in one object.** `ThreeForest`, from the new entry `telperion/forest`, draws thousands of whole trees from a few grown models. It chooses each tree's detail every frame from its size in the picture. Trees can be planted, moved and felled one at a time. See [many trees](packages/three/README.md#many-trees) (#371).
+- **A forest in one object.** `ThreeForest`, from the new entry `telperion/forest`, draws thousands of whole trees from a few grown models. It chooses each tree's detail every frame from its size in the picture. `quality` is `"ultra"`, `"high"`, `"medium"` or `"low"` and can change while the game runs. Trees can be planted, moved and felled one at a time. See [many trees](packages/three/README.md#many-trees) (#371).
 - **Whole trees at a distance.** Build with `steps: true`, and `buildThreeSteps` gives the tree as plain meshes from coarse to fine, for a game that instances them itself. A 40-year-old spruce seen from 400 m is 3,300 triangles where it was 170 million, and keeps its height, outline and density (#354).
 - **Light in the crown.** Light shines through leaves and petals, the inside of the crown is darker, and wood takes its colour from its age. It uses your scene's own lights, shadows and fog. `crownLight: false` turns it off (#338).
 - **Bark and leaves up close.** Bark has ridges, furrows and moss; leaves have veins, mottle, margins, wax and felt. A worker bakes two small maps for each species after the tree is built. The tree stands in plain colours until then, and `tree.ready` says when it is complete. `maps` sets their size or turns them off, and `merged: true` prepares a tree for merging into one mesh (#343).

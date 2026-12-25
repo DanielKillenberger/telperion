@@ -217,4 +217,4 @@ If you read poses yourself: the last of a limb's 20 numbers was unused and now h
 
 ## Many trees
 
-If you wrote your own levels of detail for `telperion/three`, or kept your forest small because of its cost, look at [many trees](../packages/three/README.md#many-trees). `ThreeForest` draws thousands of whole trees, and `buildThreeSteps` gives you the coarser meshes to instance yourself. Both are new, and nothing in your code has to change for them.
+If you wrote your own levels of detail for `telperion/three`, or kept your forest small because of its cost, look at [many trees](../packages/three/README.md#many-trees). `ThreeForest` draws thousands of whole trees for a camera above them, and `buildThreeSteps` gives you the coarser meshes to instance yourself. Both are new, and nothing in your code has to change for them.

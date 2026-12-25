@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type BufferAttribute, Group, InstancedMesh, Matrix4, PerspectiveCamera } from "three";
 import { TreeEngine, presetById } from "telperion";
 import { buildThreeTree } from "telperion/three";
-import { ThreeForest, type ForestModel, type ForestOptions } from "telperion/forest";
+import { ThreeForest, type ForestModel, type ForestOptions, type ForestQuality } from "telperion/forest";
 
 /* What the forest chooses to draw. Its speed and look are measured on its
  * example page (apps/three-forest). */
@@ -89,10 +89,37 @@ describe("a forest", () => {
       const tree = forest.plant(0, at(0, -away, 1.5));
       forest.update(camera, HEIGHT);
       const error = Math.max(...shown(forest).map(m => crowns.get(m.geometry.index!.count) ?? 0));
-      if (error) expect(1.5 * error * METRE / (away + 1.5 * reach)).toBeLessThanOrEqual(6);
+      if (error) expect(1.5 * error * METRE / (away + 1.5 * reach)).toBeLessThanOrEqual(9);
       else expect(away).toBeLessThan(80);
       forest.fell(tree);
     }
+    forest.dispose();
+  });
+
+  it("draws at the limits its quality stands for, and at another's from the next update", () => {
+    const forest = made(), limits = { ultra: [6, 1], high: [9, 1], medium: [12, 2], low: [16, 3] } as const;
+    const drawn = (f: ThreeForest) => { f.update(camera, HEIGHT); return shown(f).map(m => `${m.geometry.index!.count} x ${m.count}`).sort(); };
+    const plant = (f: ThreeForest) => { for (const z of [-8, -25, -60, -110, -200]) f.plant(0, at(0, z)); return f; };
+    expect(plant(forest).quality).toBe("high");
+    const seen = new Set<string>();
+    for (const [name, [group, leaf]] of Object.entries(limits) as [ForestQuality, readonly [number, number]][]) {
+      const same = plant(made({ group, leaf })), begun = plant(made({ quality: name }));
+      forest.quality = name;
+      const now = drawn(forest);
+      expect(now).toEqual(drawn(same));
+      expect(now).toEqual(drawn(begun));
+      seen.add(now.join());
+      same.dispose();
+      begun.dispose();
+    }
+    expect(seen.size).toBe(4);
+    const own = plant(made({ quality: "low", group: 6, leaf: 1 }));
+    forest.quality = "ultra";
+    expect(drawn(own)).toEqual(drawn(forest));
+    expect(() => { forest.quality = "best" as ForestQuality; }).toThrow('no quality "best"');
+    expect(() => made({ quality: "toString" as ForestQuality })).toThrow('no quality "toString"');
+    expect(forest.quality).toBe("ultra");
+    own.dispose();
     forest.dispose();
   });
 

@@ -80,7 +80,7 @@ renderer.setAnimationLoop(() => {
 
 Run `npx vite` and open the address it prints. An oak stands on a meadow; drag to walk round it. Its bark and leaf patterns follow about two seconds after the tree.
 
-**A small forest.** `ThreeForest` draws many trees and gives the far ones less detail. Add this import at the top:
+**A small forest.** `ThreeForest` draws many trees and gives the far ones less detail. It is made for a camera above the trees. Add this import at the top:
 
 ```js
 import { ThreeForest } from "telperion/forest";
@@ -111,7 +111,7 @@ and this line before `renderer.render(scene, camera);`:
 
 Raise the camera with `camera.position.set(0, 30, 35)` to look down on the trees.
 
-The page stands still for a few seconds while the models grow. A game grows them in a worker, or before it starts. How to build the models for less memory, or for a camera that walks among the trees: [packages/three](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#many-trees).
+The page stands still for a few seconds while the models grow. A game grows them in a worker, or before it starts. A faster picture at four levels of quality, and models that take less memory: [packages/three](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#many-trees).
 
 - Other trees: `PRESETS.map(tree => tree.id)` lists them (`import { PRESETS } from "telperion"`), and `family.age` sets the age in years.
 - TypeScript also needs `npm install --save-dev @types/three@0.188`.
