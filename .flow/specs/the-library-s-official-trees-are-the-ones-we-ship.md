@@ -42,3 +42,7 @@ Unknown: whether any reader outside the Studio relies on an official entry stayi
 - 25 Dec 2026, host: lands after 0.6.0 is on npm, since master stands still until then. It carries the accepted Norway spruce (#380) into the library too, which would otherwise keep the old one.
 - 25 Dec 2026, owner, asked whether all eleven official trees may switch to the shipped versions: "Yes, always show the current versions". That covers all eleven and closes the spec's one open question.
 - 25 Dec 2026, builder: the stored row stays and lists the tree (its id, tags and date), and the API answers its names, family, seed, age and revisions from the shipped presets. Search, tags, paging and counts keep their SQL, and the live database needs no step. The card's picture is drawn from the presets in the page instead of a second request. Two things still follow the row: search reads the stored name (all eleven equal the shipped names today), and a new preset is listed once the seed has added it.
+
+## Evidence
+
+- `.flow/evidence/the-library-s-official-trees-are-the-ones-we-ship/RESULT.md`, with the pictures of R5. R6 is open until the deploy.
