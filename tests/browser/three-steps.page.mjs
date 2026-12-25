@@ -101,9 +101,10 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
   const family = structuredClone(presetById(presetId));
   if (age) family.age = age;
   if (seed) family.skeleton.seed += seed;
-  const output = engine.build(family, { surface: true, foliage: !bare, steps: true });
+  if (bare) family.bloom.displayPhase = 0; // midwinter
+  const output = engine.build(family, { surface: true, foliage: true, steps: true });
   engine.release();
-  if (bare) for (const s of output.steps.levels) s.foliage.indices = new Uint32Array();
+  if (bare && output.steps.levels.some(s => s.foliage.indices.length)) throw Error(`${presetId} has leaves in winter`);
   const whole = buildThreeTree(output, family, options), made = buildThreeSteps(output, family, options);
   // The tree as it stands once its bark and its leaves have their maps.
   await whole.ready;

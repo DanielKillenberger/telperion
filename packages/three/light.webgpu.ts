@@ -72,7 +72,7 @@ export function lightNodes(
 ): void {
   const t = tsl as unknown as Record<string, Node>;
   const row = Object.fromEntries(Object.entries(rows).map(([name, { value }]) => [name, t.uniform(value)]));
-  const shade = t.attribute("aShade", "vec4"), hidden = shade.x, { normalWorld, normalWorldGeometry } = t;
+  const shade = t.attribute("aShade", "vec4"), hidden = shade.x, { normalWorld } = t;
   const place = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aAlong") ? t.attribute("aAlong", "vec3") : t.vec3(0))(), along = place.x;
   const within = t.Fn(({ geometry }: Builder) => geometry.hasAttribute("aWithin") ? t.attribute("aWithin", "vec4").w : t.float(1))();
   // A fruit's skin stands past every petal and is lit as wood, as in `./light`.
@@ -103,8 +103,8 @@ export function lightNodes(
     receivedShadowPositionNode: t.Fn((builder: Builder) => {
       const [light, other] = builder.lightsNode.getLights().filter(l => l.castShadow) as DirectionalLight[];
       if (other || !light?.isDirectionalLight) return t.positionWorld;
-      const away = kind.greaterThan(0.25).and(t.normalViewGeometry.mul(t.faceDirection).dot(t.lightTargetDirection(light)).lessThan(0));
-      return t.positionWorld.sub(normalWorldGeometry.mul(t.faceDirection).mul(t.select(away, t.reference("normalBias", "float", light.shadow).mul(2), 0)));
+      const away = kind.greaterThan(0.25).and(seen.dot(t.lightTargetDirection(light)).lessThan(0));
+      return t.positionWorld.sub(t.vec4(seen, 0).mul(t.cameraViewMatrix).xyz.mul(t.select(away, t.reference("normalBias", "float", light.shadow).mul(2), 0)));
     })(),
     setupLightingModel(this: object, builder: Builder): LightingModel {
       const model: LightingModel = Object.getPrototypeOf(this).setupLightingModel.call(this, builder);
