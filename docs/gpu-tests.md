@@ -20,6 +20,12 @@ GPU process can take WebGPU away until a reboot (fn-235).
   the heaviest default test's device peaks at 2.6 GiB of owned buffers,
   and whole-tree tests take the device one at a time in a process
   (`whole_tree`).
+- **The forest's cost has a ceiling.** `forest/cost_tests.rs` holds two
+  counts: the values a leaf's corner hands to its pixels, and the vertices
+  and triangles each pass draws for eight trees from two views. They are the
+  same on a busy card. The gate prints the card's time beside them, to be
+  compared by hand. A change that must draw more raises the ceiling and says
+  why; the vertex counts are an RTX 3080's, and another card's may differ.
 - **A cold driver cache is part of the picture.** The NVIDIA driver caches
   compiled pipelines on disk; a fresh browser profile does not have them.
 - **Release checks run only when asked, on a quiet machine.** A test whose
