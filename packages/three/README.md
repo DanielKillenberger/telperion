@@ -89,7 +89,17 @@ forest.update(camera, renderer.domElement.height, sun);
 
 - **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. A tree up to `shadowReach` metres (15) outside the view still casts one.
 - **Models.** `finest: 0.07` gives a tree steps down to groups of 7 cm, so few trees ever draw their own leaves. `wood: 0.025` adds wood alone down to 2.5 cm for those that do.
-- **The edge of the shadow map.** Trees beyond the light's shadow map have no shadow in their crowns and look paler, so from a high camera the edge shows as a line across the forest. Let the shadow camera hold what is in view. The example page sets its half-width to 70 m at eye height and adds 3 m for each metre of height, and moves the light away by twice that. From 60 m up, one map of 4096² then holds the whole forest, no edge shows, and a frame takes 2 ms more.
+- **The edge of the shadow map.** Trees beyond the light's shadow map have no shadow in their crowns and look paler, so from a high camera the edge shows as a line across the forest. Where that matters, let the shadow camera hold what is in view, each frame before `update`:
+
+  ```ts
+  const reach = 70 + 3 * camera.position.y, look = camera.getWorldDirection(new Vector3());
+  sun.target.position.copy(camera.position).addScaledVector(look, reach - 10).setY(0);
+  sun.position.set(60, 90, 40).setLength(2 * reach).add(sun.target.position);
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 4 * reach });
+  sun.shadow.camera.updateProjectionMatrix();
+  ```
+
+  In the example page's forest, 330 m wide, seen from 60 m up, no edge shows then with one map of 4096², and a frame takes 2 ms more.
 - **Freeing it.** `dispose()` frees all it made. `ready` settles when the models wear their bark's and leaves' maps.
 
 [`apps/three-forest`](../../apps/three-forest/main.ts) is a page with 4,000 trees and 450 seedlings; `npm run dev` serves it at `/three-forest.html`.
@@ -135,7 +145,7 @@ Limits:
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
-- A step is within 10 % of the brightness of the tree it stands for, with four exceptions. A pine of 40 years is 11 to 13 % darker with the sun behind you, seen from 50 to 100 m. A spruce of 9 years is up to 13 % darker against the sun from about 70 m. An oak of 40 years is 11 % brighter from 280 m on. Under `WebGPURenderer` a spruce of 25 years is 11 % darker against the sun from about 200 m.
+- A step is within 10 % of the brightness of the tree it stands for, with these exceptions. A pine of 40 years is 11 to 13 % darker with the sun behind you, seen from 50 to 100 m. A spruce of 9 years is up to 13 % darker against the sun from about 70 m. An oak of 40 years is 11 % brighter from 280 m on. A spruce's finest steps, below 0.2 m, are 10 to 15 % brighter with the sun, seen from 25 to 35 m, and 23 % at 0.07 m. Under `WebGPURenderer` a spruce of 25 years is 11 % darker against the sun from about 200 m.
 - For a leafless tree, build the family in winter (`family.bloom.displayPhase = 0`). If you hide the leaves of a summer step instead, its bare wood covers up to 15 % less than the tree's.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.

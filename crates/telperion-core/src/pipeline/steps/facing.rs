@@ -22,9 +22,18 @@ pub(super) struct Facing {
 }
 
 impl Facing {
-    /// Of `element`, which lies `along`, for the blades that look along `looks`.
-    pub(super) fn of(element: &Element, along: Vec3, looks: impl Iterator<Item = Vec3>) -> Self {
+    /// Of `element`, which lies `along`, for the blades that look along `looks`;
+    /// none where one of them has no side to look from, as a round needle has.
+    pub(super) fn of(
+        element: &Element,
+        along: Vec3,
+        looks: impl Iterator<Item = Vec3>,
+    ) -> Option<Self> {
         let square = |v: Vec3| v - along * v.dot(along);
+        let looks: Vec<_> = looks.map(square).collect();
+        if looks.iter().any(|look| look.length() < 0.1) {
+            return None;
+        }
         // As a consumer lights the element: smoothly over its faces.
         let smooth = normals(&element.positions, &element.indices);
         let (mut leans, mut shown, mut sum) = (Vec::new(), Vec::new(), 0.0);
@@ -40,12 +49,12 @@ impl Facing {
             });
             shown.push(sum);
         }
-        Self {
+        Some(Self {
             along,
-            looks: looks.map(|look| square(look).normalized()).collect(),
+            looks: looks.into_iter().map(Vec3::normalized).collect(),
             leans,
             shown,
-        }
+        })
     }
 
     /// The way `blade` looks when it leans as the face a share `at` of the way

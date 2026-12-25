@@ -77,6 +77,7 @@ async function start() {
   sun.castShadow = shadows;
   sun.shadow.mapSize.set(4096, 4096);
   sun.shadow.bias = -5e-4;
+  Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 260 });
   sun.shadow.camera.layers.enable(SHADOW_LAYER);
   const ground = new Mesh(new PlaneGeometry(900, 900).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0x4d5a33, roughness: 1 }));
   ground.receiveShadow = true;
@@ -107,12 +108,8 @@ async function start() {
       camera.position.add(step);
       controls.target.add(step);
     }
-    // The map holds 70 m each way from the ground, and all in view from high up: no edge of it shows.
-    const reach = number("reach", 70 + 3 * Math.max(0, camera.position.y - 2));
-    sun.target.position.copy(camera.position).addScaledVector(look, reach - 10).setY(0);
-    sun.position.set(60, 90, 40).setLength(2 * reach).add(sun.target.position);
-    Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 4 * reach });
-    sun.shadow.camera.updateProjectionMatrix();
+    sun.target.position.copy(camera.position).addScaledVector(look, 60).setY(0);
+    sun.position.copy(sun.target.position).add(new Vector3(60, 90, 40));
     const from = performance.now();
     forest.update(camera, number("rows", renderer.domElement.height), shadows ? sun : undefined);
     const updateMs = performance.now() - from;
