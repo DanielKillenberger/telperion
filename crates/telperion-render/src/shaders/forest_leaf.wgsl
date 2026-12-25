@@ -178,16 +178,6 @@ fn forest_leaf(item: PackedLeaf, tree: ForestTreeGpu, tree_id: u32) -> ForestLea
         seed, forest_leaf_seed(p_words, tree_id), split, true, mirrored);
 }
 
-/// Which samples of a pixel a blade takes first (`leaf_samples`). The depth
-/// and the lit pass are two programs and must agree on it to the bit, so it
-/// is taken from stored bits alone: a computed seed may round apart.
-fn forest_blade_key(leaf: ForestLeaf, sheet: vec4f, pivot: vec4f) -> u32 {
-    let own = select(leaf.seed, leaf.parent_seed, leaf.split < 0.5);
-    let s = bitcast<vec3<u32>>(sheet.xyz) * vec3<u32>(73856093u, 19349663u, 83492791u);
-    let p = bitcast<vec3<u32>>(pivot.xyz) * vec3<u32>(1664525u, 1013904223u, 2654435761u);
-    return own ^ s.x ^ s.y ^ s.z ^ p.x ^ p.y ^ p.z;
-}
-
 /// Channel `ch` of the seed of the blade that `sheet` and `pivot` describe.
 fn forest_seed(leaf: ForestLeaf, sheet: vec4f, pivot: vec4f, ch: u32) -> vec2f {
     var own = vary_ch(leaf.seed, ch);
@@ -252,21 +242,16 @@ fn pivot_of(vertex: u32) -> vec4f {
     return vec4f(sheets[row], sheets[row + 1u], sheets[row + 2u], sheets[row + 3u]);
 }
 
-/// The blade that `at` names: its leaf's place in `packed`, and the vertex
-/// whose sheet it stands on.
-fn blade_of(at: vec2<u32>) -> Blade {
-    let item = packed[at.x];
-    let tree_id = item.tree_id & 0x7fffffffu;
-    let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
-    let leaf = forest_leaf(item, tree, tree_id);
-    let sheet = sheet_of(at.y);
-    let pivot = pivot_of(at.y);
-    return Blade(forest_seed(leaf, sheet, pivot, 4u), select(0.0, sheet.w, abs(sheet.w) >= 1024.0),
-        u32(tree.sin_cos_mat_h.z + 0.5), forest_blade_key(leaf, sheet, pivot));
+/// The blade that a fragment's `unit` names.
+fn blade_of(at: vec4<u32>) -> Blade {
+    let tree = trees[min(packed[at.x].tree_id & 0x7fffffffu, arrayLength(&trees) - 1u)];
+    let mark = sheets[at.y * 13u + 5u];
+    return Blade(bitcast<vec2f>(at.zw), select(0.0, mark, abs(mark) >= 1024.0),
+        u32(tree.sin_cos_mat_h.z + 0.5), at.z ^ (at.w >> 3u));
 }
 
 /// The rest, for a blade that is seen.
-fn unit_of(at: vec2<u32>) -> Unit {
+fn unit_of(at: vec4<u32>) -> Unit {
     let item = packed[at.x];
     let tree_id = item.tree_id & 0x7fffffffu;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];

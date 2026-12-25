@@ -20,8 +20,10 @@ struct Varying {
     @location(2) coord: vec2<f32>,
     /// Offset from the midrib, `leaf_lateral`.
     @location(3) lateral: f32,
-    /// Its place in `packed`, and one vertex of its own in `sheets`.
-    @location(4) @interpolate(flat) unit: vec2<u32>,
+    /// The blade: its leaf's place in `packed`, one vertex of its own in
+    /// `sheets`, and the bits of its edge's seed. The seed says which samples
+    /// of a pixel it takes, so it is worked out here once for both passes.
+    @location(4) @interpolate(flat) unit: vec4<u32>,
 };
 
 fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
@@ -173,7 +175,8 @@ fn vertex(
     out.mesh_pos = expanded;
     out.coord = coord;
     out.lateral = leaf_lateral(sheet, coord.y);
-    out.unit = vec2<u32>(draw_slot.x + instance, vertex_idx);
+    let seed_edge = bitcast<vec2<u32>>(forest_seed(leaf, sheet, pivot, 4u));
+    out.unit = vec4<u32>(draw_slot.x + instance, vertex_idx, seed_edge);
     // INSPECT var cluster = 0u;
     // INSPECT if ((item.node_id & 0x80000000u) != 0u) { cluster = (clusters[item.node_id & 0x7FFFFFFFu].sky_vis >> 8u) & 0xFFu; }
     // INSPECT out.inspection = inspect_leaf(u32(tree.crown_min_valid.w) >> 2u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));

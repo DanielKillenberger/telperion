@@ -5,6 +5,8 @@
 //!
 //! A change that goes over a ceiling either draws something twice, or draws
 //! more on purpose; then the ceiling moves with it, and the change says why.
+use std::collections::BTreeSet;
+
 use telperion_core::{math::Vec3, mesh, presets::Preset};
 
 use super::{
@@ -14,7 +16,7 @@ use super::{
 use crate::{whole_tree::whole_tree, Camera, Gpu, SceneRow, Session, STILL_FORMAT};
 
 /// What a leaf's corner may hand over, in values and in the numbers they hold.
-const HANDED_OVER: (usize, u32) = (5, 11);
+const HANDED_OVER: (usize, u32) = (5, 13);
 
 const SIZE: (u32, u32) = (1280, 720);
 
@@ -91,6 +93,8 @@ fn card_ms(forest: &mut ForestRenderer, camera: &Camera) -> Option<f64> {
     let frame = forest.frame("cost", SIZE);
     let mut took: Vec<f64> = (0..TIMED)
         .map(|_| {
+            // The same work as is counted: shadows and selection too.
+            forest.revision += 1;
             forest.draw_timed(camera, SIZE, frame.target(), session.timed());
             session.resolve(forest.gpu());
             let parts = session.read_ms(forest.gpu()).expect("the times arrive");
@@ -134,6 +138,12 @@ fn a_small_wood_has_the_card_draw_no_more_than_its_ceilings() {
         let drawn = count();
         assert_eq!(drawn, count(), "{}: the count does not repeat", pose.name);
         assert_eq!(forest.frame_error(), None);
+        let passes: BTreeSet<_> = drawn.iter().map(|d| d.pass).collect();
+        assert_eq!(
+            passes.len(),
+            drawn.len(),
+            "a pass is drawn twice: {drawn:?}"
+        );
         for &Drawn {
             pass,
             vertices,
