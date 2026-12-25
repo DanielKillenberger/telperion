@@ -713,7 +713,8 @@ impl FoliageArena {
             return Ok(id);
         }
         // The leaves' pixels read the coordinates as storage.
-        let bytes = (element.positions.len() * foliage::COORD_FLOATS * size_of::<f32>()) as u64;
+        let bytes =
+            element.positions.len() as u64 * (foliage::COORD_FLOATS * size_of::<f32>()) as u64;
         if bytes > self.hard_limit {
             return Err(RenderError::Oversize {
                 buffer: "foliage bucket coords",
