@@ -5,3 +5,7 @@
   second over 10 minutes for a compile and a few seconds of tests. A narrow test that has to compile
   asks for the card and 4 GB during the compile, which needs neither. Building first in a job without
   the card and only then asking for it would shorten both queues.
+- 2026-12-25, live check of the landscape page: its growth limit of 55 ms failed on master too while other
+  checkouts built beside it, so one run says nothing. Telling the change from the desk took five runs and
+  about 35 minutes with the queue. Holding the processor as well as the card for this test, or having it
+  run master beside the change, would remove the doubt.

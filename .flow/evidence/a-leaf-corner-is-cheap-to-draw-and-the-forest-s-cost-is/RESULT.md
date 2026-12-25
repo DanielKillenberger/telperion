@@ -117,3 +117,20 @@ alone. Mean of the eight poses, card time in ms:
 
 The frame takes 29 to 30 % less. The two builds' pictures of the eight poses differ by more than 2 of 255 in
 at most 94 pixels, by more than 32 in one.
+
+## The landscape page, live: open
+
+`npm run test:landscape`, headless Chrome, because MergeFoundry's own browser has no WebGPU adapter. The desk
+was busy with other builds (load 5 to 11). No run had a page error; the limits on growth failed on both sides:
+
+| Run | First tree, ms (limit 5,000) | Growth p95, ms (limit 55) | |
+|---|--:|--:|---|
+| This change, 1 | 8,508 | 66.6 | fail |
+| Master, 1 | 2,164 | 33.4 | pass |
+| This change, 2 | 3,375 | 50.0 | pass |
+| Master, 2 | 2,383 | 66.6 | fail |
+| This change, 3 | 3,309 | 66.7 | fail |
+
+The first tree came later with this change in all three runs, and why is not known. Making the forest's
+programs from cold is no slower: a first forest frame with the driver's cache off takes a median of 8.9 s
+against master's 9.1 over five turns each. To be run again in turns with master at the final head.
