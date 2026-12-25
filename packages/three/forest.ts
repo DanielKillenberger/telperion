@@ -59,6 +59,10 @@ interface Placed extends ForestTree { scale: number; slot: number; ball: Sphere;
  * it hides: a finer step before a coarser one, and a tree's own leaves first. */
 const NEAREST = 100;
 
+/** What a ray does at a mesh of the forest, whose triangles the page may no
+ * longer hold: it passes. */
+const pass = () => {};
+
 /** Every tree drawn with one geometry, an instance each. */
 class List {
   private mesh?: InstancedMesh;
@@ -89,6 +93,7 @@ class List {
     mesh.frustumCulled = false;
     mesh.castShadow = this.cast;
     mesh.renderOrder = this.turn;
+    mesh.raycast = pass;
     mesh.receiveShadow = this.layer === undefined;
     if (this.layer !== undefined) mesh.layers.set(this.layer);
     this.forest.add(mesh);
@@ -213,10 +218,6 @@ export class ThreeForest extends Group {
     return placed;
   }
 
-  /** No ray hits the forest or looks at its meshes, whose triangles the page
-   * may no longer hold. */
-  override raycast(): false { return false; }
-
   /** Chooses what is drawn for `camera`, whose picture is `height` pixels
    * high. Call it once a frame, before the frame is rendered. The forest
    * itself must stand unmoved in the scene. With `shadowLayer`, `sun` is the
@@ -284,6 +285,7 @@ export class ThreeForest extends Group {
     if (mesh.parent) return;
     mesh.receiveShadow = true;
     mesh.renderOrder = -NEAREST;
+    mesh.raycast = pass;
     mesh.castShadow = shadowLayer === undefined;
     this.add(mesh);
   }

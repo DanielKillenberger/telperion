@@ -65,10 +65,10 @@ describe("a forest", () => {
   });
 
   it("lets its copy of a mesh go once the card has it", () => {
-    const forest = made();
+    const forest = made({ shadowLayer: 3 });
     forest.plant(0, at(0, -300));
     forest.update(camera, HEIGHT);
-    for (const { geometry } of shown(forest)) {
+    for (const geometry of new Set([...shown(forest), ...shown(forest, 3)].map(m => m.geometry))) {
       const all = [...Object.values(geometry.attributes) as BufferAttribute[], geometry.index!], counts = all.map(a => a.count);
       expect(Math.min(...all.map(a => a.array.length))).toBeGreaterThan(0);
       for (const a of all) a.onUploadCallback();
@@ -81,7 +81,13 @@ describe("a forest", () => {
     const { min, max } = new Box3().setFromObject(forest), { bounds } = models[0].output.surface!;
     expect(max.y - min.y).toBeGreaterThan(0.9 * (bounds!.max[1] - bounds!.min[1]));
     expect(max.z).toBeLessThan(-290);
-    expect(new Raycaster(new Vector3(0, 1, 0), new Vector3(0, 0, -1)).intersectObject(forest)).toEqual([]);
+    const near = forest.plant(0, at(0, -8)), ray = new Raycaster(new Vector3(0, 1, 0), new Vector3(0, 0, -1));
+    forest.update(camera, HEIGHT);
+    for (const layer of [0, 3]) {
+      ray.layers.set(layer);
+      expect(ray.intersectObject(forest)).toEqual([]);
+    }
+    forest.fell(near);
     forest.dispose();
   });
 
