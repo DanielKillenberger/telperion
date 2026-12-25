@@ -102,6 +102,15 @@ impl Fit {
         });
     }
 
+    /// The share of the sun behind it that reaches what is seen of `leaves`
+    /// leaves in its place. One alone is that leaf.
+    pub(super) fn lit(&self, leaves: usize) -> f64 {
+        match leaves {
+            0 | 1 => 1.0,
+            _ => lit(self.layers),
+        }
+    }
+
     pub(super) fn normal(&self, n: Vec3) -> Vec3 {
         let turned = |at, k: usize| at + self.to[k] * (self.own[k].dot(n) / self.by[k].max(1e-9));
         (0..3).fold(Vec3::ZERO, turned).normalized()
@@ -113,7 +122,7 @@ impl Fit {
 /// `d` thick, and so stand `d / (1 - e^-d)` deep on what they cover. An eye
 /// and a sun on opposite sides both reach a leaf through all the others,
 /// `d e^-d` of them, which is `layers - d` of what is seen.
-pub(super) fn lit(layers: f64) -> f64 {
+fn lit(layers: f64) -> f64 {
     if layers <= 1.0 {
         return 1.0;
     }

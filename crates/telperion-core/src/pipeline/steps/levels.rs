@@ -34,6 +34,8 @@ pub struct CrownPiece {
     pub leaf: f64,
     /// The mean of the group's sky visibility.
     pub sky: u8,
+    /// Of what an eye sees of the group, the share the sun behind it reaches.
+    pub lit: f64,
 }
 
 /// The groups of one size.

@@ -13,13 +13,13 @@ struct ClusterNodeGpu {
     w2: u32,
     shape: u32,         // low 16: limb, high 16: stretch
     parent_anchor: u32, // low 31: its parent or NO_PARENT, bit 31: anchor
-    sky_vis: u32,       // 0..8 sky visibility, 8..10 level, 16 chirality
+    sky_vis: u32,       // 0..6 sky visibility, 6..9 lit, 9..11 level, 16 chirality
 };
 
 struct CrownLeaf {
     words: vec3u,
     shape: u32,         // as a ClusterNodeGpu's
-    info: u32,          // 0..8 sky visibility, 8 anchor, 9 chirality, 10.. parent
+    info: u32,          // 0..6 sky visibility, 6..9 lit, 9 anchor, 10 chirality, 11.. parent
 };
 
 fn cluster_words(c: ClusterNodeGpu) -> vec3u {
@@ -51,10 +51,15 @@ fn crown_leaf_share(shape: u32) -> f32 {
 }
 
 fn crown_sky(info: u32) -> f32 {
-    return f32(info & 0xFFu) / 255.0;
+    return f32(info & 63u) / 63.0;
+}
+
+/// Of what is seen of it, the share the sun behind it reaches (`tree_within`).
+fn crown_lit(info: u32) -> f32 {
+    return f32((info >> 6u) & 7u) / 7.0;
 }
 
 /// Its parent among the groups that begin at `base`, with ANCHOR_BIT.
 fn crown_parent(info: u32, base: u32) -> u32 {
-    return (base + (info >> 10u)) | ((info & 256u) << 23u);
+    return (base + (info >> 11u)) | ((info & 512u) << 22u);
 }

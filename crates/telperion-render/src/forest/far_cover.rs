@@ -1,6 +1,7 @@
 //! A far tree hides as much of the sky as the tree it is: every tree is drawn
 //! as the forest draws it, then with every leaf by itself in its finest mesh
-//! and every twig, from the same place at the same size.
+//! and every twig, from the same place at the same size. It is about as
+//! bright too.
 use super::{foliage_select::NEARER, ForestRenderer, TierPolicy, TreePlacement};
 use crate::{Camera, DiagnosticMode, Gpu, SceneRow, Still, FIELD_OF_VIEW, STILL_FORMAT};
 use telperion_core::{
@@ -151,9 +152,57 @@ fn a_far_tree_is_as_full(preset: Preset, age: f64) {
                 let at = format!("{preset:?} {distance} m {} {way}", sun.0);
                 println!("{at}: cover {cover:.3}, light {light:.2}");
                 if !(0.95..=1.05).contains(&cover) {
-                    wrong.push((at, cover));
+                    wrong.push((at.clone(), cover));
+                }
+                // Closer, a full tree's twigs darken it, which its groups do not.
+                if distance > 25.0 && !(0.8..=1.2).contains(&light) {
+                    wrong.push((at, light));
                 }
             }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// Every tree near, its detail wherever a test puts it.
+fn gliding() -> TierPolicy {
+    TierPolicy {
+        hero_px: 1.0,
+        hero_ramp: 0.25,
+        hero_ramp_rate: 1e-9,
+        ..TierPolicy::default()
+    }
+}
+
+/// So small that only the far page holds the groups it is drawn by.
+#[test]
+fn a_tree_whose_detail_begins_far_away_stays_as_it_is() {
+    let Some(subject) = Subject::grown(Preset::NorwaySpruce, 30.0) else {
+        return;
+    };
+    let scene = under(SUNS[0]);
+    let alone = TierPolicy {
+        max_heroes: 0,
+        ..gliding()
+    };
+    let mut forest = subject.stood(0.0, gliding(), scene);
+    let mut far = subject.stood(0.0, alone, scene);
+    let apart = |a: &Seen, b: &Seen| -> f64 {
+        let pairs = a.black.iter().zip(&b.black);
+        pairs.map(|(a, b)| (a[1] - b[1]).abs()).sum()
+    };
+    let mut wrong = Vec::new();
+    for distance in [600.0, 800.0] {
+        let [bare, _] = subject.bounds(scene, distance);
+        let before = drawn(&mut far, subject.tall(), distance);
+        drawn(&mut forest, subject.tall(), distance);
+        forest.trees[0].detail_blend = 0.01;
+        let after = drawn(&mut forest, subject.tall(), distance);
+        assert!((forest.trees[0].detail_blend - 0.01).abs() < 1e-6);
+        let step = apart(&before, &after) / apart(&before, &bare);
+        println!("{distance} m: a step of {step:.4} of the cover");
+        if step > 0.01 {
+            wrong.push((distance, step));
         }
     }
     assert!(wrong.is_empty(), "{wrong:?}");
@@ -163,14 +212,15 @@ fn a_far_tree_is_as_full(preset: Preset, age: f64) {
 /// may two crowns stand in the same place, or neither whole.
 #[test]
 fn a_tree_whose_detail_glides_in_stays_as_full() {
-    let policy = TierPolicy {
-        hero_px: 100.0,
-        hero_ramp: 0.25,
-        hero_ramp_rate: 1e-9,
-        ..TierPolicy::default()
-    };
+    let policy = gliding();
     let mut wrong = Vec::new();
-    for (preset, age) in [(Preset::NorwaySpruce, 30.0), (Preset::SilverBirch, 40.0)] {
+    // The last holds every leaf on both its pages, and few of them.
+    let trees = [
+        (Preset::NorwaySpruce, 30.0, 0.95..=1.05),
+        (Preset::SilverBirch, 40.0, 0.95..=1.05),
+        (Preset::SilverBirch, 5.0, 0.85..=1.1),
+    ];
+    for (preset, age, full) in trees {
         let Some(subject) = Subject::grown(preset, age) else {
             return;
         };
@@ -185,7 +235,7 @@ fn a_tree_whose_detail_glides_in_stays_as_full() {
                 assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
                 let [cover, _] = hidden(&bare, &whole, &seen);
                 println!("{preset:?} {distance} m, {blend} in: cover {cover:.3}");
-                if !(0.95..=1.05).contains(&cover) {
+                if !full.contains(&cover) {
                     wrong.push((preset, distance, blend, cover));
                 }
             }

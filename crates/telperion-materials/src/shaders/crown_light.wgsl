@@ -116,6 +116,14 @@ fn wood_occlusion(sky: f32, strength: f32) -> f32 {
     return 1.0 - volumetric_sky_occlusion(sky, strength, 1.72, 0.10);
 }
 
+// The share of a light that reaches what is seen of a group of leaves drawn as
+// one piece, which cannot shade itself. `behind` is that share with the eye and
+// the light on opposite sides of it; from the light's own side all it reaches
+// is seen.
+fn tree_within(behind: f32, eye: vec3f, sun: vec3f) -> f32 {
+    return mix(1.0, behind, 0.5 - 0.5 * dot(eye, sun));
+}
+
 // The share of the sky the crown leaves a leaf, by the family's `strength`.
 fn crown_sky_occlusion(sky: f32, strength: f32) -> f32 {
     return volumetric_sky_occlusion(sky, strength, 1.65, 0.12);

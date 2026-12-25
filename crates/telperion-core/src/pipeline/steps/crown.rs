@@ -5,7 +5,7 @@
 use super::{
     boxes::{extent, Boxes},
     cover::Cover,
-    fit::{lit, normals, Fit, Own},
+    fit::{normals, Fit, Own},
     levels::{CrownPiece, Stamp},
     parts::{skin, Mesh},
     solid::Solid,
@@ -358,6 +358,7 @@ impl<'a> Crown<'a> {
             by: own.map(by),
             leaf: (sum.whole.amount / count as f64).sqrt(),
             sky: (group.iter().map(sky).sum::<u64>() / count as u64) as u8,
+            lit: fit.lit(count),
         }
     }
 
@@ -380,11 +381,7 @@ impl<'a> Crown<'a> {
                 .iter()
                 .map(|&i| u32::from(sky.get(i as usize).copied().unwrap_or(255)))
                 .sum();
-            let lit = if group.len() > 1 {
-                lit(fit.layers)
-            } else {
-                1.0
-            };
+            let lit = fit.lit(group.len());
             for (p, n) in own.iter().zip(normals(own, indices)) {
                 super::push(&mut out.positions, fit.point(*p));
                 super::push_normal(&mut out.normals, fit.normal(n), lit);

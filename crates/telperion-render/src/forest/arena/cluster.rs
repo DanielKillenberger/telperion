@@ -25,10 +25,10 @@ pub(crate) const NO_PARENT_CLUSTER: u32 = 0x7FFF_FFFF;
 pub(crate) const CLUSTER_ANCHOR_BIT: u32 = 0x8000_0000;
 
 /// The same bit in [`CrownLeaf::meta`], and where its parent begins.
-const LEAF_ANCHOR_BIT: u32 = 1 << 8;
+const LEAF_ANCHOR_BIT: u32 = 1 << 9;
 /// `CLUSTER_CHIRALITY_BIT` there.
-const LEAF_CHIRALITY_BIT: u32 = 1 << 9;
-const LEAF_PARENT_SHIFT: u32 = 10;
+const LEAF_CHIRALITY_BIT: u32 = 1 << 10;
+const LEAF_PARENT_SHIFT: u32 = 11;
 /// Groups a leaf's parent can be told apart in; a larger crown starts at
 /// wider groups.
 pub(crate) const MOST_PARENTS: usize = (1 << (32 - LEAF_PARENT_SHIFT)) - 1;
@@ -53,8 +53,9 @@ pub(crate) struct CrownLeaf {
     pub words: Leaf,
     /// Low 16 bits: the limb it moves with. High 16: `stretch`.
     pub shape: u32,
-    /// Bits 0..8 its sky visibility, bit 8 whether it is its parent's anchor,
-    /// bit 9 which way it is turned, the rest its parent's place among the tree's first level of groups.
+    /// Bits 0..9 its `light`, bit 9 whether it is its parent's anchor, bit 10
+    /// which way it is turned, the rest its parent's place among the tree's
+    /// first level of groups.
     pub meta: u32,
 }
 
@@ -80,8 +81,8 @@ pub(crate) struct ClusterNodeGpu {
     /// Low 31 bits: its parent in this page, or `NO_PARENT_CLUSTER`; bit 31
     /// `CLUSTER_ANCHOR_BIT`.
     pub parent_anchor: u32,
-    /// Low 8 bits: mean sky visibility. Bits 8..10: its level, for the
-    /// diagnostic draw. Bit 16: `CLUSTER_CHIRALITY_BIT`.
+    /// Bits 0..9 its `light`, bits 9..11 its level, for the diagnostic draw,
+    /// and bit 16 `CLUSTER_CHIRALITY_BIT`.
     pub sky_vis: u32,
 }
 
@@ -142,6 +143,12 @@ fn stretch(by: [f64; 3], leaf: f64) -> u32 {
     code(by[0] / y, 8.0, -32.0, 31.0) & 63
         | (code(by[2] / y, 8.0, -32.0, 31.0) & 63) << 6
         | code(y / leaf.max(1e-9), 4.0, 0.0, 15.0) << 12
+}
+
+/// The sky a leaf or a group sees in bits 0..6 and, of what is seen of it, the
+/// share the sun behind it reaches in bits 6..9.
+fn light(sky: u8, lit: f64) -> u32 {
+    (u32::from(sky) * 63 + 127) / 255 | ((lit * 7.0).round() as u32) << 6
 }
 
 /// The leaves and the groups of a crown, and the box they are stored against.
@@ -209,7 +216,7 @@ pub(super) fn pack(
             let leaf = |p: &CrownPiece| CrownLeaf {
                 words: words(p),
                 shape: shape(p),
-                meta: u32::from(p.sky) | turned(p.largest),
+                meta: light(p.sky, p.lit) | turned(p.largest),
             };
             level.pieces.iter().map(leaf).collect()
         }
@@ -219,7 +226,7 @@ pub(super) fn pack(
                 CrownLeaf {
                     words: alone(i),
                     shape: limb(i),
-                    meta: u32::from(sky.copied().unwrap_or(255)) | turned(i),
+                    meta: light(sky.copied().unwrap_or(255), 1.0) | turned(i),
                 }
             };
             crown.order.iter().map(leaf).collect()
@@ -261,8 +268,8 @@ pub(super) fn pack(
                 words: words(p),
                 shape: shape(p),
                 parent_anchor: parent,
-                sky_vis: u32::from(p.sky)
-                    | (k as u32 + 1) << 8
+                sky_vis: light(p.sky, p.lit)
+                    | (k as u32 + 1) << 9
                     | u32::from(turns[i]) * CLUSTER_CHIRALITY_BIT,
             }
         }));
@@ -376,6 +383,7 @@ mod tests {
         assert_eq!(groups.len(), far.leaves.len());
         for (group, leaf) in groups.iter().zip(&far.leaves) {
             assert_eq!((group.words, group.shape), (leaf.words, leaf.shape));
+            assert_eq!(group.sky_vis & 0x1FF, leaf.meta & 0x1FF);
             let turned = leaf.meta & LEAF_CHIRALITY_BIT != 0;
             assert_eq!(group.sky_vis & CLUSTER_CHIRALITY_BIT != 0, turned);
         }

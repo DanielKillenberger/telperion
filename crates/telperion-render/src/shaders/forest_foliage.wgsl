@@ -175,6 +175,7 @@ fn vertex(
     var words = vec3<u32>(0u);
     var own_scale = 0.0;
     var own_sky_vis = 1.0;
+    var lit = 1.0;
     var chir_bit = 0u;
     var shape = 0u;
     if (is_cluster) {
@@ -184,13 +185,15 @@ fn vertex(
         own_scale = leaf_scale(words);
         own_sky_vis = crown_sky(c.sky_vis);
         chir_bit = (c.sky_vis >> 16u) & 1u;
+        lit = crown_lit(c.sky_vis);
     } else {
         let base = raw_id * CROWN_WORDS;
         words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
         shape = placements[base + 3u];
         own_scale = leaf_scale(words);
         own_sky_vis = crown_sky(placements[base + 4u]);
-        chir_bit = (placements[base + 4u] >> 9u) & 1u;
+        chir_bit = (placements[base + 4u] >> 10u) & 1u;
+        lit = crown_lit(placements[base + 4u]);
     }
 
     let box_min = select(tree.base_min_scale.xyz, tree.box_min_overlap.xyz, detail);
@@ -247,6 +250,7 @@ fn vertex(
             own_withered = mix(p_withered, own_withered, split_t);
             let p_sky = crown_sky(p_node.sky_vis);
             own_sky_vis = mix(p_sky, own_sky_vis, split_t);
+            lit = mix(crown_lit(p_node.sky_vis), lit, split_t);
         } else {
             eff_scale = own_s * split_t;
         }
@@ -380,13 +384,14 @@ fn vertex(
     out.fade_warmth = vec2<f32>(tree.pos_yaw.w, tree_warmth);
     let var_span = abs(mat.leaf_variation.y - mat.leaf_variation.x) + abs(mat.leaf_variation.w - mat.leaf_variation.z);
     let cohort = leaf_cohort_shift(item.limb_morph & 0xFFFFu, tree.wind_meta.y > 0.0, local_seat, var_span, mat.bark_height.w);
-    out.color_meta = vec4<f32>(cohort, pivot.w, chir);
+    // Its sign is the leaf's turn, its size `crown_lit`, which none is without.
+    out.color_meta = vec4<f32>(cohort, pivot.w, chir * max(lit, 1e-3));
     // Of a shaft, and of a blade a coarser level draws, its marker.
     out.edge_meta = vec4<f32>(seed_edge, select(0.0, sheet.w, abs(sheet.w) >= 1024.0), mat.phenology.x);
     out.mesh_pos = vec4<f32>(expanded, lod_keep);
     out.lateral = leaf_lateral(sheet, coord.y);
     // INSPECT var cluster = 0u;
-    // INSPECT if (is_cluster) { cluster = (clusters[raw_id].sky_vis >> 8u) & 0xFFu; }
+    // INSPECT if (is_cluster) { cluster = (clusters[raw_id].sky_vis >> 9u) & 3u; }
     // INSPECT out.inspection = inspect_leaf(u32(tree.crown_min_valid.w) >> 2u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
     return out;
 }
@@ -461,7 +466,8 @@ fn shade_forest_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let ss = leaf_occlusion(in.clip.xy, in.world, subpixel);
     let sun_dot = dot(geometric, sun);
     let receiver = select(-geometric, geometric, sun_dot >= 0.0) * max(abs(sun_dot), 0.35);
-    let incident = u.sun.rgb * min(forest_sunlight(in.caster, receiver, in.clip.xy), ss.y);
+    let incident = u.sun.rgb * (min(forest_sunlight(in.caster, receiver, in.clip.xy), ss.y)
+        * tree_within(abs(in.color_meta.w), eye, sun));
 
     // The anchor inherits the parent's colour continuously during a split.
     let face = leaf_face(mat.leaf_front.rgb, mat.leaf_back.rgb, mat.leaf_dead, front, in.outward_withered.w);

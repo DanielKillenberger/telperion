@@ -18,8 +18,8 @@ use crate::{
     device::{Gpu, Result},
     forest::{
         arena::{
-            FoliageArena, FoliageSpan, CLUSTER_LEVELS, CLUSTER_SPLIT_LO_PX, DETAIL_PAGE_FLAG,
-            NO_PARENT_CLUSTER, RESIDENT_SHARE,
+            FoliageArena, FoliageSpan, CLUSTER_LEVELS, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX,
+            DETAIL_PAGE_FLAG, NO_PARENT_CLUSTER, RESIDENT_SHARE,
         },
         batch::ForestBatch,
         gpu_table::{ForestGpuTable, ForestTreeGpu},
@@ -169,27 +169,47 @@ fn push_levels(
 }
 
 /// The pages tree `i` is drawn from: which, how far its leaves come out of
-/// their groups, and how large it is drawn. Where the far page's groups are
-/// the near page's too, the near one draws the whole crown and each group
-/// opens in its place as the tree's detail glides in. Two crowns that differ
-/// give way to each other by scale (`crown_scales`).
+/// their groups, and how large it is drawn. `metre` is how many pixels a metre
+/// of it takes. Where the pages hold the same crown one of them draws it all:
+/// each group opens in its place as the tree's detail glides in. Two crowns
+/// that differ give way to each other by scale (`crown_scales`).
 fn drawn_pages(
     i: usize,
     tree: &ForestTree,
     hero_pool: &HeroPool,
     row: &ForestTreeGpu,
+    metre: f32,
 ) -> [(usize, Option<(FoliageSpan, Reference)>, f32, f32); 2] {
     let near = hero_pool.detail_foliage_span(i);
-    let same = near.zip(tree.foliage).is_some_and(|((near, _), far)| {
-        near.clusters.counts[0] == far.resident_count
-            && 2.0 * near.clusters.size == far.clusters.size
-    });
-    let [far, close] = match same && tree.detail_blend > 0.0 {
-        true => [0.0, 1.0],
-        false => [row.base_min_scale[3], row.base_ext_scale[3]],
+    let far_alone = [(i, None, 1.0, 1.0), (i, near, 1.0, 0.0)];
+    let given_way = [row.base_min_scale[3], row.base_ext_scale[3]];
+    let given_way = [(i, None, 1.0, given_way[0]), (i, near, 1.0, given_way[1])];
+    let Some(((near_span, _), far)) = near.zip(tree.foliage) else {
+        return given_way;
     };
-    let leaves = if same { tree.detail_blend } else { 1.0 };
-    [(i, None, 1.0, far), (i, near, leaves, close)]
+    let [fine, coarse] = [near_span.clusters, far.clusters];
+    if near_span.resident_count == far.resident_count {
+        return far_alone; // Both hold every leaf.
+    }
+    if fine.counts[0] != far.resident_count || 2.0 * fine.size != coarse.size {
+        return given_way;
+    }
+    // Only the far page holds the widest groups. It draws until they have long
+    // split, which is long before the first leaf comes out of its group.
+    let widest = coarse.size * (1 << (CLUSTER_LEVELS - 1)) as f32;
+    let split = widest * metre * thinned(tree) > 2.0 * CLUSTER_SPLIT_HI_PX;
+    match split && tree.detail_blend > 0.0 {
+        true => [(i, None, 1.0, 0.0), (i, near, tree.detail_blend, 1.0)],
+        false => far_alone,
+    }
+}
+
+/// How much smaller a tree's groups count for being split: a crown thinned
+/// for its distance is thinned by wider groups.
+fn thinned(tree: &ForestTree) -> f32 {
+    (tree.active_prefix / RESIDENT_SHARE)
+        .clamp(1e-4, 1.0)
+        .powf(THINNED_TO_WIDTH)
 }
 
 #[derive(Clone, PartialEq)]
@@ -521,9 +541,17 @@ impl FoliagePassState {
         let mut max_slot_candidates = 0u32;
         let mut max_slot_levels = 1u32;
 
-        let pages = visible
-            .iter()
-            .flat_map(|&(i, _)| drawn_pages(i, &trees[i], hero_pool, &gpu_table.trees()[i]));
+        let [eye, forward] = [base_cfg.eye, base_cfg.forward];
+        let metre = |tree: &ForestTree| {
+            let at = tree.placement.position;
+            let at = [at.x as f32, at.y as f32, at.z as f32];
+            let depth = (0..3).map(|k| (at[k] - eye[k]) * forward[k]).sum::<f32>();
+            forward[3] / depth.max(eye[3])
+        };
+        let pages = visible.iter().flat_map(|&(i, _)| {
+            let (tree, row) = (&trees[i], &gpu_table.trees()[i]);
+            drawn_pages(i, tree, hero_pool, row, metre(tree))
+        });
         for (i, detail, leaves, scale) in pages {
             if scale <= 0. {
                 continue;
@@ -669,13 +697,16 @@ impl FoliagePassState {
             // A storage buffer cannot hold 2^31 tree rows. Carry the page
             // bit through the job into the packed leaf for vertex decoding.
             let tree_id = i as u32 | (page_key & DETAIL_PAGE_FLAG);
-            // A crown thinned for its distance is thinned by wider groups.
-            let thinned = (tree.active_prefix / RESIDENT_SHARE)
-                .clamp(1e-4, 1.0)
-                .powf(THINNED_TO_WIDTH);
             let floor = usize::from(detail.is_some() && force_coarsest);
             let drawn = push_levels(
-                entry, tree_id, &span, floor, leaves, scale, thinned, max_pixels,
+                entry,
+                tree_id,
+                &span,
+                floor,
+                leaves,
+                scale,
+                thinned(tree),
+                max_pixels,
             );
             max_surviving_out = max_surviving_out.saturating_add(u64::from(drawn));
             entry.2 = entry.2.max(level);
