@@ -87,26 +87,14 @@ impl WoodOutput {
         }
         if total_demand_v > 0 || total_demand_i > 0 {
             if let Err(err) = shared.note_demand(total_demand_v, total_demand_i, limit) {
-                for (steady, fade) in &mut self.slots {
-                    steady.mark_idle();
-                    fade.mark_idle();
-                }
-                for slot in &mut self.detail_slots {
-                    slot.mark_idle();
-                }
+                self.idle();
                 return Err(err);
             }
             any_growth |= shared.take_pending_growth();
         }
 
         let Some(trees_buf) = gpu_table.trees_buffer() else {
-            for (steady, fade) in &mut self.slots {
-                steady.mark_idle();
-                fade.mark_idle();
-            }
-            for slot in &mut self.detail_slots {
-                slot.mark_idle();
-            }
+            self.idle();
             return Ok(());
         };
 
@@ -152,13 +140,7 @@ impl WoodOutput {
             .map(|(_, segs)| u64::from(*segs))
             .sum();
         if total_active_segments == 0 {
-            for (steady, fade) in &mut self.slots {
-                steady.mark_idle();
-                fade.mark_idle();
-            }
-            for slot in &mut self.detail_slots {
-                slot.mark_idle();
-            }
+            self.idle();
             return Ok(());
         }
 
@@ -272,11 +254,22 @@ impl WoodOutput {
         Ok(())
     }
 
+    fn each(&self) -> impl Iterator<Item = &TessellateSlot> {
+        let slots = self.slots.iter().flat_map(|(steady, fade)| [steady, fade]);
+        slots.chain(&self.detail_slots)
+    }
+
+    fn each_mut(&mut self) -> impl Iterator<Item = &mut TessellateSlot> {
+        let slots = (self.slots.iter_mut()).flat_map(|(steady, fade)| [steady, fade]);
+        slots.chain(&mut self.detail_slots)
+    }
+
+    fn idle(&mut self) {
+        self.each_mut().for_each(TessellateSlot::mark_idle);
+    }
+
     pub(super) fn dirty(&self) -> bool {
-        self.slots
-            .iter()
-            .any(|(steady, fade)| steady.dirty() || fade.dirty())
-            || self.detail_slots.iter().any(TessellateSlot::dirty)
+        self.each().any(TessellateSlot::dirty)
     }
 
     pub(super) fn clear_cursor(&self, encoder: &mut wgpu::CommandEncoder) {
@@ -286,33 +279,15 @@ impl WoodOutput {
     }
 
     pub(super) fn dispatch(&self, pipelines: &CurvePipelines, pass: &mut wgpu::ComputePass<'_>) {
-        for (steady, fade) in &self.slots {
-            steady.dispatch(pipelines, pass);
-            fade.dispatch(pipelines, pass);
-        }
-        for slot in &self.detail_slots {
-            slot.dispatch(pipelines, pass);
-        }
+        self.each().for_each(|slot| slot.dispatch(pipelines, pass));
     }
 
     pub(super) fn finish(&mut self, encoder: &mut wgpu::CommandEncoder) {
-        for (steady, fade) in &mut self.slots {
-            steady.finish(encoder);
-            fade.finish(encoder);
-        }
-        for slot in &mut self.detail_slots {
-            slot.finish(encoder);
-        }
+        self.each_mut().for_each(|slot| slot.finish(encoder));
     }
 
     pub(super) fn submitted(&mut self) {
-        for (steady, fade) in &mut self.slots {
-            steady.submitted();
-            fade.submitted();
-        }
-        for slot in &mut self.detail_slots {
-            slot.submitted();
-        }
+        self.each_mut().for_each(|slot| slot.submitted());
     }
 
     pub(super) fn draw_targets(
@@ -381,13 +356,7 @@ impl WoodOutput {
             {
                 Ok(overflowed) => needs_redraw |= overflowed,
                 Err(err) => {
-                    for (steady, fade) in &mut self.slots {
-                        steady.mark_idle();
-                        fade.mark_idle();
-                    }
-                    for slot in &mut self.detail_slots {
-                        slot.mark_idle();
-                    }
+                    self.idle();
                     return Err(err);
                 }
             }
@@ -396,13 +365,7 @@ impl WoodOutput {
     }
 
     pub(super) fn invalidate(&mut self) {
-        for (steady, fade) in &mut self.slots {
-            steady.invalidate();
-            fade.invalidate();
-        }
-        for slot in &mut self.detail_slots {
-            slot.invalidate();
-        }
+        self.each_mut().for_each(|slot| slot.invalidate());
     }
 
     pub(super) fn clear(&mut self) {
@@ -412,8 +375,6 @@ impl WoodOutput {
     }
 
     pub(super) fn bytes(&self) -> u64 {
-        let slots = self.slots.iter().flat_map(|(steady, fade)| [steady, fade]);
-        let slots = slots.chain(&self.detail_slots).map(TessellateSlot::bytes);
-        self.shared.bytes() + slots.sum::<u64>()
+        self.shared.bytes() + self.each().map(TessellateSlot::bytes).sum::<u64>()
     }
 }
