@@ -1,8 +1,7 @@
 /* How much of a target a tree hides from an eye, for a game that asks
  * thousands of times a frame: 0 is hidden, 1 is in the open.
  *
- * A sight object is made once from a built tree's structure and what hides on
- * it: the leaves and flowers the build drew, or a game's own. It holds two
+ * A sight object is made once from a built tree's own output and holds two
  * things. What is small (leaves, flowers, fruit, thin wood) is a grid of how
  * much it hides a metre (./crown), and the light left along a line is
  * exp(-sum of density times length). Limbs of 5 cm radius and up are segments
@@ -19,29 +18,16 @@ import { crown, dim, type Crown } from "./crown";
 import { drawnPieces } from "./drawn";
 import { HIDDEN } from "./forest";
 import { LIGHT, limbs, shade, type Limbs, type Line } from "./limbs";
-import type { Pieces } from "./silhouette";
 
 export { SightForest } from "./forest";
-export { leafPieces, measureLeaf } from "./silhouette";
-export type { LeafAlpha, LeafMeasure, LeafMesh, Pieces } from "./silhouette";
 
 /** A point: a Three.js `Vector3` is one. */
 export interface Point { readonly x: number; readonly y: number; readonly z: number }
 /** A rotation as a unit quaternion: a Three.js `Quaternion` is one. */
 export interface Rotation extends Point { readonly w: number }
 /** What a sight object is made from: the output of a build that asked for
- * `structure`, and for `foliage` where our own leaves are drawn. They are
- * plain arrays that a worker can be sent. */
+ * `structure` and `foliage`. They are plain arrays that a worker can be sent. */
 export type SightTree = Pick<TreeOutput, "structure" | "foliage" | "organ">;
-export interface SightOptions {
-  /** What hides besides the wood: a game's own leaves (`leafPieces`, or arrays
-   * it fills itself), or "none" for the wood alone. Left out, the leaves,
-   * flowers and fruit the tree was built with. */
-  leaves?: Pieces | readonly Pieces[] | "none";
-  /** How fine the leaf grid is: as many cells as a cube of `cells` a side
-   * holds, a byte each. 64 by default. */
-  cells?: number;
-}
 /** Anything that answers for a line: a tree, a placed one, or a forest. */
 export interface Seen {
   /** The share, 0 to 1, of a ball of `radius` metres at `target` that is left
@@ -100,17 +86,17 @@ function around({ cell, origin, side, bytes }: Crown, { nodes, next }: Limbs): F
   return Float64Array.of(x, z, lo[1], hi[1], balls.reduce((r, b) => Math.max(r, Math.hypot(b[0] - x, b[2] - z) + b[3]), 0));
 }
 
-/** The sight object of a tree built with `{ structure: true }` and either
- * `foliage: true` or leaves of the game's own. The answer is for the season
- * and the leaves it is given. */
-export function createSight(tree: SightTree, { leaves, cells = 64 }: SightOptions = {}): Sight {
-  const { structure, foliage, organ } = tree;
-  if (!structure) throw Error("sight: the tree has no structure; build it with { structure: true }");
-  if (!leaves && !foliage) throw Error('sight: the tree has no foliage; build it with { foliage: true }, or pass { leaves } of your own, or { leaves: "none" } for the wood alone');
+/** The sight object of a tree built with `{ structure: true, foliage: true }`.
+ * It counts the leaves, flowers and fruit the build returned, so the answer is
+ * for the season the tree was built in. `cells` is how fine the leaf grid is:
+ * as many cells as a cube of `cells` a side holds, a byte each. */
+export function createSight(tree: SightTree, cells = 64): Sight {
+  const { structure, foliage } = tree;
+  if (!structure) throw Error("sight: the tree has no structure; build it with { structure: true, foliage: true }");
+  if (!foliage) throw Error("sight: the tree has no foliage; build it with { structure: true, foliage: true }");
   if (!Number.isInteger(cells) || cells < 3 || cells > 256) throw RangeError("sight: cells is a whole number from 3 to 256");
   if (!structure.values.every(Number.isFinite)) throw RangeError("sight: the tree's structure has a point that is not finite");
-  const pieces = leaves === "none" ? [] : leaves ? [leaves].flat() as Pieces[] : [foliage, organ].flatMap(drawn => drawn ? drawnPieces(drawn) : []);
-  return new Sight(crown(structure, pieces, cells), limbs(structure));
+  return new Sight(crown(structure, drawnPieces(tree), cells), limbs(structure));
 }
 
 const ORIGIN: Point = { x: 0, y: 0, z: 0 };

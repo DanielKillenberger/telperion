@@ -1,86 +1,91 @@
 # Line of sight: what was measured
 
-## Where it stands: on hold
+25 Dec 2026, Node 26.13.1, the owner's desktop, one thread, on the branch merged with master `4d6ed4ed3`. Other builds held the load average at 4 to 7, so the times are upper figures. Reproduce with `npm run build`, then `node scripts/sight-truth.mjs`, with `--stand`, `--phase 0.97`, or `--load` under `node --expose-gc`.
 
-The owner put this on hold on 23 Dec 2026 ("let's hold los until we have that clean"), until the Three.js package has detail steps and leaf swapping. The sight function should then read the tree's own leaves, `tree.visible(eye, target)`, instead of being handed foliage. No pull request is open.
-
-**Works, with every figure below measured on this code:** the query, placed trees, the forest grid, our own leaves, flowers and fruit, own foliage through `leafPieces`, and wood only. The 23 narrow tests pass.
-
-**Half done or not done:**
-
-- Own foliage takes a helper and hand-picked arrays, which the owner called "overly complicated". What was asked for before the hold: one call that takes a mesh shaped like an `InstancedMesh`, with optional alpha pixels and cutoff, and works out the rest itself; about three lines in the example; the plain arrays stay as the low-level input. Not started.
-- Review round 1 (gpt-6.3-astra, on `89c977041`) asked for three fixes: a NaN target answered silently, the forest visitor met trees the line passes over, and a short line with a wide radius asked every limb. All three are fixed here and have not been reviewed again. Own foliage has had no review.
-- `scripts/gate.py`, `npm run typecheck`, `npm run test:dist` and CI have not run on this code.
-- The branch is behind master, whose cut change (#326) it has not been tested with.
-- `sight.js` grew past its first ceiling of 20,000 bytes; 24,000 is the builder's proposal, for the owner to confirm.
-
-## Test load for later
-
-From the first user's running game:
-
-- 3,786 spruces and saplings and 447 seedlings on the largest map.
-- Folded, double-sided, alpha-masked needle sprays: median 1.15 x 0.78 m, side shoots about 0.54 x 0.30 m, a mature tree's main spray about 1.8 x 1.2 m. Pieces of 2 to 3 m are to be tested too.
-- Combat sight checks a simulation tick (30 ticks a second, 128 vehicles): 6 at the median, 14 at p95, 19 at the peak.
-- Fog of war as a cached 4 m grid, refreshed 6 times a second.
-- Suggested first test: 4,000 trees and 20 to 32 line segments a tick, with spatial culling.
-
-Not measured yet: folded sprays, and this load. The cards below are flat, single or crossed, on an oak.
-
-## Measured
-
-23 Dec 2026, Node 26.13.1, the owner's desktop, one thread. **The machine was loaded**: other builds held the load average at 8 to 28 (at 24 and 28 for the beech and the willow), so the times are upper figures, not quiet ones. Reproduce with `npm run build`, then `node scripts/sight-truth.mjs`, with `--stand`, `--cards` or `--phase 0.97`. The generator is master at `8e1de3738`.
+## Against true rays
 
 600 sight lines, a 0.4 m target, 192 true rays a line, 64 cells:
 
 | Species | Agrees (bar) | Error (bar) | Time, median / least (bar) | A miss | Made in | Holds |
 |---|---|---|---|---|---|---|
-| Silver birch | 96.5 % (96) | 0.044 (0.05) | 0.26 / 0.25 us (1.5) | 0.04 us | 107 ms | 287 KB |
-| Oregon white oak | 95.2 % (94) | 0.043 (0.08) | 0.29 / 0.28 us (1.5) | 0.04 us | 84 ms | 284 KB |
-| Norway spruce | 94.7 % (92) | 0.081 (0.10) | 0.47 / 0.44 us (3.5) | 0.04 us | 163 ms | 305 KB |
-| Scots pine | 96.0 % (93) | 0.047 (0.07) | 0.43 / 0.40 us | 0.03 us | 109 ms | 300 KB |
-| Yoshino cherry in bloom | 94.3 % (92) | 0.046 (0.06) | 0.36 / 0.32 us | 0.03 us | 130 ms | 283 KB |
-| European beech, untuned | 99.2 % | 0.028 | 0.55 / 0.46 us | 0.04 us | 175 ms | 302 KB |
-| Weeping willow, untuned | 98.7 % | 0.031 | 0.38 / 0.32 us | 0.04 us | 145 ms | 287 KB |
+| Silver birch | 96.5 % (96) | 0.044 (0.05) | 0.26 / 0.23 us (1.5) | 0.05 us | 82 ms | 287 KB |
+| Oregon white oak | 95.2 % (94) | 0.044 (0.08) | 0.26 / 0.25 us (1.5) | 0.04 us | 82 ms | 284 KB |
+| Norway spruce | 94.7 % (92) | 0.081 (0.10) | 0.46 / 0.41 us (3.5) | 0.03 us | 161 ms | 305 KB |
+| Scots pine | 95.3 % (93) | 0.047 (0.07) | 0.42 / 0.39 us | 0.04 us | 82 ms | 300 KB |
+| Yoshino cherry in bloom | 94.3 % (92) | 0.046 (0.06) | 0.35 / 0.29 us | 0.03 us | 130 ms | 283 KB |
+| European beech, untuned | 99.2 % | 0.028 | 0.45 / 0.40 us | 0.03 us | 134 ms | 302 KB |
+| Weeping willow, untuned | 98.7 % | 0.031 | 0.29 / 0.29 us | 0.03 us | 63 ms | 287 KB |
+| Date palm, untuned | 98.3 % | 0.012 | 1.74 / 1.69 us | 0.04 us | 356 ms | 1,651 KB |
 
-Pine's and the cherry's bars were set from a first measurement before any tuning on them. A cherry in fruit (petals gone, 136,240 fruits on every flower) scored 93.2 % / 0.066.
+The bars of pine and cherry were set from a first measurement before any tuning on them.
 
-An oak's wood with a game's own alpha-masked cards, together hiding the 59 m2 its own leaves do (bar: 94 % and 0.05), 0.25 to 0.36 us a query:
+By display phase:
 
-| Card | Crossed pairs | Single |
+| Phase | Birch | Oak |
 |---|---|---|
-| 0.1 m | 97.0 % / 0.044 | 97.0 % / 0.043 |
-| 0.3 m | 97.7 % / 0.031 | 97.7 % / 0.027 |
-| 0.5 m | 98.2 % / 0.026 | 98.0 % / 0.023 |
-| 0.75 m | 97.2 % / 0.027 | 97.0 % / 0.029 |
-| 1 m | 97.8 % / 0.030 | 97.3 % / 0.033 |
-| 1.5 m | 97.3 % / 0.031 | 97.7 % / 0.033 |
-| 2 m | 96.7 % / 0.037 | 97.5 % / 0.038 |
-| 3 m | 96.0 % / 0.050 | 95.7 % / **0.071** |
+| 0.3 | 92.7 % / 0.044 | 93.8 % / 0.043 |
+| 0.8 | 95.2 % / 0.055 | 95.7 % / 0.048 |
+| 0.97, bare | 93.8 % / 0.039 | 93.8 % / 0.043 |
 
-Good to 2 m; at 3 m single cards miss the bar on error.
+Two trees with trunks 5 m apart, crowns overlapping, their answers multiplied: birch and oak 97.0 % / 0.043, two pines 96.8 % / 0.036, spruce and birch 95.5 % / 0.055.
 
-Seasons, by display phase:
+## On the leaf stack
 
-| Phase | Birch, leaves drawn | Birch | Oak |
+The same `sight.js`, byte for byte, beside the package CI built for `a-grown-tree-s-leaves-sit-the-way-its-species-says` at `02b7319c3`. Nothing had to change; every bar is met.
+
+| Species | Agrees | Error | Time, median |
 |---|---|---|---|
-| 0.3 | 13,423 | 92.7 % / 0.044 | 93.8 % / 0.044 |
-| 0.8 | 6,990 | 95.2 % / 0.055 | 95.8 % / 0.048 |
-| 0.97, bare | 0 | 93.8 % / 0.039 | 93.8 % / 0.043 |
+| Silver birch | 96.2 % | 0.043 | 0.25 us |
+| Oregon white oak | 96.7 % | 0.039 | 0.29 us |
+| Norway spruce | 95.0 % | 0.080 | 0.42 us |
+| Scots pine | 95.2 % | 0.046 | 0.38 us |
+| Yoshino cherry | 93.7 % | 0.052 | 0.33 us |
+| European beech | 99.0 % | 0.025 | 0.45 us |
+| Weeping willow | 98.8 % | 0.030 | 0.36 us |
+| Date palm | 98.3 % | 0.012 | 1.77 us |
 
-Two trees with trunks 5 m apart, crowns overlapping, their answers multiplied: birch and oak 96.0 % / 0.044, two pines 96.3 % / 0.037, spruce and birch 95.5 % / 0.055. Multiplying costs no accuracy.
+Birch stands 0.2 points over its bar there, one line in 600, so another change of its leaves may take it below.
 
-A stand of birch, oak, spruce and pine, one to 64 m2, scales 0.6 to 1.4:
+## A strategy game's load
+
+4,000 trees of six models (spruce and pine at 40, 25 and 9 years, scaled 0.6 to 1.4). 1,000 questions a round, none asked twice, the median of 30 rounds; load average 5.
+
+| Ground a tree | Line | Trees met | Asked before it is hidden | Finding them | One question | 1,000 questions | Looking at all 4,000 |
+|---|---|---|---|---|---|---|---|
+| 27 m2 | 30 m | 7.9 | 6.6 | 0.77 us | 3.73 us | 3.7 ms | 80 us |
+| 27 m2 | 100 m | 20.1 | 10.4 | 1.46 us | 5.11 us | 5.1 ms | 85 us |
+| 27 m2 | 200 m | 31.3 | 10.3 | 2.08 us | 5.75 us | 5.7 ms | 82 us |
+| 64 m2 | 30 m | 3.4 | 3.2 | 0.47 us | 2.30 us | 2.3 ms | 80 us |
+| 64 m2 | 100 m | 9.1 | 7.0 | 0.84 us | 4.27 us | 4.3 ms | 86 us |
+| 64 m2 | 200 m | 15.5 | 8.9 | 1.26 us | 5.51 us | 5.5 ms | 93 us |
+
+| Trees met | Asked | One question |
+|---|---|---|
+| 0 | 0 | 0.34 us |
+| 1 | 1 | 1.17 us |
+| 2.5 | 2.4 | 1.60 us |
+| 5.5 | 4.9 | 2.41 us |
+| 10.9 | 8.1 | 3.50 us |
+| 28.4 | 11.7 | 4.64 us |
+
+A question never looks at all 4,000 trees: `SightForest` keeps them in a ground grid and visits those near the line. A model holds 263 to 305 KB, a placed tree with its place in the forest 428 bytes (1.7 MB for 4,000), and the forest of 4,000 is made in 2.5 ms.
+
+A stand of birch, oak, spruce and pine, one to 64 m2, the same 500 lines asked again and again:
 
 | Trees | Line | Trees met | Finding them (bar 2.5 us) | The whole answer | Forest made in |
 |---|---|---|---|---|---|
-| 1,000 | 30 m | 6.4 | 0.47 us | 1.72 us | 2 ms |
-| 1,000 | 100 m | 14.6 | 0.89 us | 3.31 us | 1 ms |
-| 10,000 | 30 m | 6.8 | 0.52 us | 2.00 us | 10 ms |
-| 10,000 | 100 m | 17.7 | 1.07 us | 5.44 us | 12 ms |
+| 1,000 | 30 m | 6.4 | 0.43 us | 1.55 us | 2 ms |
+| 1,000 | 100 m | 14.6 | 0.86 us | 2.92 us | 1 ms |
+| 10,000 | 30 m | 6.8 | 0.48 us | 1.91 us | 9 ms |
+| 10,000 | 100 m | 17.7 | 1.03 us | 4.11 us | 9 ms |
 
-Entry: `sight.js` is 20,076 bytes (7.4 KB gzipped) and shares `leaf.js`, 1,494 bytes, which moved out of `telperion.js` (2,544 to 1,192). `three.js` and the Wasm are unchanged.
+## Size
 
-What made it fast, each measured interleaved against the version before it on the same cached lines:
+`sight.js` is 18,360 bytes against its ceiling of 24,000; with a game's own leaves it was 20,076. It shares `leaf.js`, 1,494 bytes, which moved out of `telperion.js` (3,362 to 2,005). `three.js` is byte for byte master's, and the Wasm's source is not touched.
+
+## What made it fast
+
+Each measured on 23 Dec 2026, interleaved against the version before it on the same cached lines:
 
 - One layer of cells a step along the line's main axis instead of cell by cell, and limbs under a hierarchy of spheres: together 0.36 us on birch against the prototype's 1.1.
 - Testing a sphere against the narrow cone, not a tube of the target's radius: 12 to 26 % less.

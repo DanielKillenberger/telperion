@@ -2,9 +2,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 import * as leaf from "../browser/leaf";
 import { TreeEngine, type TreeOutput } from "../browser/core";
 import { presetById } from "../browser/presets";
-import { cards, score, stand, truth } from "../../scripts/sight-truth.mjs";
-import { createSight, leafPieces, measureLeaf, PlacedSight, SightForest, visibleThrough, type Point, type Seen, type Sight } from "./index";
+import { score, stand, truth } from "../../scripts/sight-truth.mjs";
+import { createSight, PlacedSight, SightForest, visibleThrough, type Point, type Seen, type Sight } from "./index";
 import * as entry from "./index";
+import { drawnPieces } from "./drawn";
+import { measureLeaf } from "./silhouette";
 
 const grow = (id: string, phase?: number): TreeOutput => {
   const family = structuredClone(presetById(id));
@@ -21,8 +23,8 @@ beforeAll(async () => { engine = await TreeEngine.create(); birch = grow("silver
 /* A short run of scripts/sight-truth.mjs, whose full run holds the spec's
  * bars; these leave room for a quarter of its lines and of its rays. */
 describe("the answer against true rays", () => {
-  const holds = (tree: Parameters<typeof truth>[0], agree: number, error: number, s = createSight(tree as TreeOutput)) => {
-    const got = score(truth(tree, leaf, { lines: 150, rays: 48 }), (eye, target, radius) => s.visible(eye, target, radius));
+  const holds = (tree: TreeOutput, agree: number, error: number) => {
+    const s = createSight(tree), got = score(truth(tree, leaf, { lines: 150, rays: 48 }), (eye, target, radius) => s.visible(eye, target, radius));
     expect(got.agree).toBeGreaterThanOrEqual(agree);
     expect(got.error).toBeLessThanOrEqual(error);
   };
@@ -33,23 +35,23 @@ describe("the answer against true rays", () => {
     expect(s.visible(eye, crown, 0.4)).toBeGreaterThan(2 * sight.visible(eye, crown, 0.4));
     holds(bare, 0.9, 0.06);
   });
+  it("holds for a date palm, whose leaves are longer than a cell", () => holds(grow("date-palm"), 0.95, 0.035));
   it("holds for a cherry in bloom, which hides with its flowers", () => {
     const cherry = grow("yoshino-cherry"), eye = at(-8, 1.7, 0), crown = at(5, 5, 0);
     expect(createSight(cherry).visible(eye, crown, 0.4)).toBeLessThan(createSight({ ...cherry, organ: undefined }).visible(eye, crown, 0.4));
     holds(cherry, 0.9, 0.07);
   });
-  it("holds for our wood under a game's own leaf cards, with none of our leaves built", () => {
-    const tree = engine.build(presetById("oregon-white-oak"), { surface: true, structure: true });
-    expect(tree.foliage).toBeUndefined();
-    for (const [size, crossed] of [[0.5, true], [1, true], [0.3, false]] as const) {
-      const own = cards(tree, entry, { size, area: 60, crossed }), sight = createSight(tree, { leaves: leafPieces(own.mesh, own.matrices) });
-      holds([{ tree, cards: own }], 0.92, 0.055, sight);
-    }
+  it("counts no flower at the stalk a cluster hangs from", () => {
+    const family = structuredClone(presetById("yoshino-cherry"));
+    Object.assign(family, { age: 8 });
+    family.bloom.rachis = 0.1;
+    const { organ } = engine.build(family, { foliage: true }), stalks = Array.from({ length: organ!.leaves.length / 3 }, (_, i) => organ!.leaves[3 * i + 2] >>> 31 === 1);
+    expect(stalks.filter(Boolean).length).toBeGreaterThan(0);
+    for (const { areas } of drawnPieces({ organ })) stalks.forEach((stalk, i) => { if (stalk) expect(areas[i]).toBe(0); });
   });
 });
 
 describe("a leaf's mean silhouette", () => {
-  const still = Float32Array.of(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
   const square = { positions: Float32Array.of(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0), indices: Uint32Array.of(0, 1, 2, 0, 2, 3) };
   it("is half a flat leaf's area, and a quarter of a cube's surface", () => {
     expect(measureLeaf(square).area).toBeCloseTo(0.5, 1);
@@ -58,55 +60,8 @@ describe("a leaf's mean silhouette", () => {
     expect(measureLeaf({ positions, indices }).area).toBeCloseTo(1.5, 1);
   });
   it("leaves out what the outline cuts away", () => {
-    const uv = Float32Array.of(0, 0, 1, 0, 1, 1, 0, 1), data = Uint8Array.from({ length: 16 }, (_, i) => [0, 200, 0, i < 8 ? 100 : 0][i % 4]);
-    const area = (alpha: object) => measureLeaf({ ...square, uv, alpha: { width: 2, height: 2, data, ...alpha } }).area;
-    expect(area({})).toBe(0);
-    expect(area({ cutoff: 0.3 })).toBeCloseTo(0.25, 1);
-    expect(area({ channel: 1 })).toBeCloseTo(0.5, 1);
-  });
-  it("reads an image from its top row where the texture is flipped", () => {
-    // Only the lower half of the texture is drawn, and only its first row is filled.
-    const data = Uint8Array.from({ length: 16 }, (_, i) => i < 8 ? 255 : 0), uv = Float32Array.of(0, 0, 1, 0, 1, 0.4, 0, 0.4);
-    const area = (flipY: boolean) => measureLeaf({ ...square, uv, alpha: { width: 2, height: 2, data, flipY } }).area;
-    expect(area(false)).toBeCloseTo(0.5, 1);
-    expect(area(true)).toBe(0);
-  });
-  it("follows each placement's matrix, stretched ones too", () => {
-    const m = [...still, ...still.map((v, i) => i === 0 ? 3 : i === 5 ? 2 : i === 10 ? 7 : i === 12 ? 9 : v)];
-    const { positions, areas, radii } = leafPieces(square, m), { area, radius } = measureLeaf(square);
-    expect([...positions]).toEqual([0.5, 0.5, 0, 10.5, 1, 0]);
-    expect(areas[0]).toBeCloseTo(area, 5);
-    expect(areas[1]).toBeCloseTo(6 * area, 5); // a square in x and y grows by those two
-    expect(radii[0]).toBeCloseTo(radius, 5);
-  });
-  it("refuses a malformed mesh or placement by name", () => {
-    expect(() => measureLeaf({ positions: [0, 0, 0, 1, 0, Number.NaN, 1, 1, 0] })).toThrow("sight: a leaf's mesh");
-    expect(() => measureLeaf({ ...square, indices: [0, 1, 4] })).toThrow("sight: a leaf's mesh");
-    expect(() => measureLeaf({ ...square, alpha: { width: 1, height: 1, data: [0, 0, 0, 255] } })).toThrow("sight: a leaf with an alpha");
-    expect(() => leafPieces(square, [1, 2, 3])).toThrow("sight: leaf matrices");
-  });
-});
-
-describe("leaves of the game's own", () => {
-  const one = (radius: number, area = 1) => createSight(birch, { leaves: { positions: [30, 5, 0], areas: [area], radii: [radius] } });
-  it("hide where they are put, and nothing is hidden twice by our own", () => {
-    const eye = at(30, 5, -9), target = at(30, 5, 9);
-    expect(sight.visible(eye, target, 0.1)).toBe(1);
-    expect(one(0.1).visible(eye, target, 0.1)).toBeLessThan(0.5);
-    const wood = createSight(birch, { leaves: "none" }), through = [at(-12, 1.7, 3), at(8, 9, -2)] as const;
-    expect(wood.visible(...through, 0.4)).toBeGreaterThan(2 * sight.visible(...through, 0.4));
-    expect(createSight(birch, { leaves: [] }).visible(...through, 0.4)).toBe(wood.visible(...through, 0.4));
-  });
-  it("spread over the cells a large one covers", () => {
-    const beside = [at(31.5, 5, -9), at(31.5, 5, 9)] as const, large = one(3, 9);
-    expect(large.visible(...beside, 0.1)).toBeLessThan(0.98);
-    expect(large.visible(...beside, 0.1)).toBeGreaterThan(large.visible(at(30, 5, -9), at(30, 5, 9), 0.1));
-    expect(large.visible(at(33.5, 5, -9), at(33.5, 5, 9), 0.1)).toBe(1);
-  });
-  it("are refused by name where they are malformed", () => {
-    expect(() => createSight(birch, { leaves: { positions: [0, 1], areas: [1], radii: [1] } })).toThrow("sight: leaves have");
-    for (const leaves of [{ positions: [0, Number.NaN, 0], areas: [1], radii: [1] }, { positions: [0, 1, 0], areas: [-1], radii: [1] }, { positions: [0, 1, 0], areas: [1], radii: [Infinity] }])
-      expect(() => createSight(birch, { leaves })).toThrow("sight: a leaf's position, area and radius");
+    const half = { edge: 2, uv: Float32Array.of(0, 0, 1, 0, 1, 1, 0, 1), texels: Uint8Array.from({ length: 16 }, (_, i) => i % 8 === 3 ? 255 : 0) };
+    expect(measureLeaf({ ...square, mask: half }).area).toBeCloseTo(0.25, 1);
   });
 });
 
@@ -136,7 +91,7 @@ describe("a query", () => {
     const values = birch.structure!.values.slice();
     values[7] = Number.NaN;
     expect(() => createSight({ ...birch, structure: { ...birch.structure!, values } })).toThrow("sight: the tree's structure has a point that is not finite");
-    expect(() => createSight(birch, { cells: 2 })).toThrow("sight: cells");
+    expect(() => createSight(birch, 2)).toThrow("sight: cells");
     const forest: Seen = new SightForest([new PlacedSight(sight)]);
     for (const asked of [sight, new PlacedSight(sight), forest]) {
       expect(() => asked.visible(at(0, Number.NaN, 0), at(1, 1, 1), 0.4)).toThrow("sight: eye and target");

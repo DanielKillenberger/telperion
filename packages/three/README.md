@@ -193,12 +193,12 @@ What it does not do, by measurement or by design:
 ```ts
 import { createSight, PlacedSight } from "telperion/sight";
 
-const sight = createSight(output); // output built with { foliage: true, structure: true }, once a model; or your own leaves
+const sight = createSight(output); // output built with { foliage: true, structure: true }, once a model
 const placed = new PlacedSight(sight, tree.position, tree.quaternion, tree.scale); // once an instance, for a tree added to the scene itself
 const seen = placed.visible(guard.position, player.position, 0.4); // 0 hidden, 1 in the open
 ```
 
-It answers for the tree at rest: wind is not included, and a tree that is cut or built again needs a new sight object. [docs/sight.md](../../docs/sight.md) shows our branching structure with an `InstancedMesh` of your own leaves, and `SightForest` for a whole stand.
+It answers for the tree at rest: wind is not included, and a tree that is cut or built again needs a new sight object. For the trees of a `ThreeForest`, and any other stand, [docs/sight.md](../../docs/sight.md) shows how to ask them all at once with `SightForest`.
 
 ## Versions of Three.js
 

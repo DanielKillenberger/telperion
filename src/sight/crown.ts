@@ -2,7 +2,7 @@
  * wood: a grid of how much they hide a metre of the way, one byte a cell. */
 import type { TreeOutput } from "../browser/core";
 import { LIGHT, LIMB, segments, type Line } from "./limbs";
-import type { Pieces } from "./silhouette";
+import type { Pieces } from "./drawn";
 
 type Structure = NonNullable<TreeOutput["structure"]>;
 /** `side` cells of `cell` metres from `origin`; cell (i, j, k) is at `i +
@@ -14,13 +14,9 @@ export function crown(structure: Structure, leaves: readonly Pieces[], cells: nu
   const held = [thinWood(structure), ...leaves];
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const { positions: P, areas, radii } of held) {
-    if (P.length !== 3 * areas.length || radii.length !== areas.length) throw RangeError("sight: leaves have a position, an area and a radius a piece");
-    for (let i = 0; i < areas.length; i++) {
-      if (!(areas[i] >= 0 && radii[i] >= 0 && Number.isFinite(P[3 * i] + P[3 * i + 1] + P[3 * i + 2] + areas[i] + radii[i]))) throw RangeError("sight: a leaf's position, area and radius are finite, and no area or radius is below zero");
-      if (areas[i]) for (let a = 0; a < 3; a++) {
-        lo[a] = Math.min(lo[a], P[3 * i + a] - radii[i]);
-        hi[a] = Math.max(hi[a], P[3 * i + a] + radii[i]);
-      }
+    for (let i = 0; i < areas.length; i++) if (areas[i]) for (let a = 0; a < 3; a++) {
+      lo[a] = Math.min(lo[a], P[3 * i + a] - radii[i]);
+      hi[a] = Math.max(hi[a], P[3 * i + a] + radii[i]);
     }
   }
   const long = Math.max(...hi.map((h, a) => h - lo[a]));
@@ -75,7 +71,7 @@ function thinWood(structure: Structure): Pieces {
     areas.push(Math.PI / 4 * (r0 + r1) * long);
     radii.push(long / 2);
   });
-  return { positions, areas, radii };
+  return { positions: Float32Array.from(positions), areas: Float32Array.from(areas), radii: Float32Array.from(radii) };
 }
 
 /** Takes from the light left on `line` what the crown hides, read once in
