@@ -99,6 +99,8 @@
 
 ## 185 Teak (140 and 60 years, photographs 185i and 185ks)
 
+**Accepted by the owner, 25 December 2026, 01:37: "Teak: Good enough".** The rows are on `species/pilot-ten-approved`. Open follow-ups: unequal stems; thin seeds 6 and 7; the fold of bark on seed 2 and the lumpy branch on seed 7.
+
 **25 December: stems from one foot. This is the current state.** The owner on U2, 01:00: "Not yet".
 
 **Correction.** The photograph was read wrongly until now, below and in the rounds before. Enlarged at the foot, a seam runs between two stems down to the ground: 185i is a tree of **two stems standing side by side, grown together in the lowest metres**, not one trunk that parts at 4 m. So the cause called missing below is in the engine: `F/basitony` with `F/basalBudRelease`, `F/basalStoolSpread` and `F/basalDecumbency`. No version of the teak had `basitony` above 0, and no sweep contained it. The parked `a-forked-trunk-keeps-two-equal-stems` is not needed for the teak.

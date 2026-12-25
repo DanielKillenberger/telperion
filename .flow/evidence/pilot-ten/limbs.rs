@@ -97,6 +97,8 @@ fn main() {
         .map(|k| (w.along(k, 0.03 * height), k))
         .collect();
     limbs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    // Every limb's thickness 3 % of the height out and the height it leaves the trunk at.
+    let every: Vec<Value> = limbs.iter().filter(|l| l.0 > 0.).map(|l| json!([l.0 * 200., n[n[l.1].parent.unwrap() as usize].position.y])).collect();
     limbs.truncate(5);
     let kept = built.outputs.leaves.unwrap().instances;
     let leaves: Vec<Vec3> = (0..kept.len())
@@ -168,6 +170,13 @@ fn main() {
     let low = limbs.iter().map(|l| n[n[l.1].parent.unwrap() as usize].position.y).fold(f64::MAX, f64::min);
     let foot = trunk.iter().map(|i| n[*i].position).find(|p| p.y >= low).unwrap_or(Vec3::ZERO);
     let wide = |k: fn(Vec3) -> f64| leaves.iter().map(|p| k(*p)).fold(f64::MIN, f64::max) - leaves.iter().map(|p| k(*p)).fold(f64::MAX, f64::min);
-    println!("{}", json!({"height": height, "width": wide(|p| p.x).max(wide(|p| p.z)), "trunk_cm": n[*trunk.iter().find(|i| n[**i].position.y > 1.3).unwrap()].radius * 200.,
-        "leaves": leaves.len(), "outer": outer(&leaves, foot), "limbs": read}));
+    // Every axis that crosses a height, as [thickness in cm, x, z], the thickest first.
+    let cross: Vec<Value> = [0.5, 1.3, 3., 5., 8.].iter().map(|y| {
+        let mut c: Vec<(f64, f64, f64)> = (1..n.len()).filter(|i| { let a = n[n[*i].parent.unwrap() as usize].position.y; a < *y && n[*i].position.y >= *y })
+            .map(|i| (n[i].radius * 200., n[i].position.x, n[i].position.z)).collect();
+        c.sort_by(|a, b| b.0.total_cmp(&a.0));
+        json!(c.iter().take(12).collect::<Vec<_>>())
+    }).collect();
+    println!("{}", json!({"cross": cross, "height": height, "width": wide(|p| p.x).max(wide(|p| p.z)), "trunk_cm": n[*trunk.iter().find(|i| n[**i].position.y > 1.3).unwrap()].radius * 200.,
+        "every": every, "leaves": leaves.len(), "outer": outer(&leaves, foot), "limbs": read}));
 }
