@@ -95,14 +95,14 @@ export function read(raw, size) {
 }
 
 /** `presetId` at `age` in full and in its steps, in a scene with a sun. */
-export async function stage({ presetId, age, seed, bare = false, shadows = true, api = "webgl", maps }) {
+export async function stage({ presetId, age, seed, bare = false, shadows = true, api = "webgl", maps, finest }) {
   engine ??= await TreeEngine.create();
   const renderer = await rendererOf(api), options = { maps, ...(api !== "webgl" && { tsl }) };
   const family = structuredClone(presetById(presetId));
   if (age) family.age = age;
   if (seed) family.skeleton.seed += seed;
-  if (bare) family.bloom.displayPhase = 0; // midwinter
-  const output = engine.build(family, { surface: true, foliage: true, steps: true });
+  if (bare) family.bloom.displayPhase = 0; // Midwinter: the steps always carry the leaves of their season, so no game gets a summer tree's without them.
+  const output = engine.build(family, { surface: true, foliage: true, steps: finest ? { finest } : true });
   engine.release();
   if (bare && output.steps.levels.some(s => s.foliage.indices.length)) throw Error(`${presetId} has leaves in winter`);
   const whole = buildThreeTree(output, family, options), made = buildThreeSteps(output, family, options);
@@ -155,8 +155,11 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
  * camera and before it; a bare tree's is not. */
 export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, largest = TILE, ...tree }) {
   const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [];
+  // The tree's own light, by the sun's side: it is read once, sharply, and holds from any distance.
+  const own = {};
   for (const { error, parts } of steps) {
-    const metre = pixels / error, fine = Math.max(1, Math.round(dense / metre)), half = Math.ceil(fine / 2), size = look(0, sides, 1, metre);
+    // An area needs a less sharp picture than the light.
+    const metre = pixels / error, fine = Math.max(1, Math.round(dense / metre)), half = Math.max(1, Math.round(120 / metre)), size = look(0, sides, 1, metre);
     if (size > largest) break;
     const [crown, wood] = parts.map(p => p.geometry.index.count / 3);
     const row = { error, away: 1500 / metre, crown, wood, cover: 0, least: 9, height: 0, top: 0, outline: 0, light: [], full: [] };
@@ -172,14 +175,17 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
       row.outline = Math.max(row.outline, ends.reduce((sum, off) => sum + off, 0) / ends.length);
     }
     for (const side of tree.bare ? [] : [1, -1]) {
-      const light = [0, 0, 0];
-      for (let k = 0; k < sides; k += sides / lit) {
-        look(k, sides, side, metre);
-        const seen = [await draw(whole, size, fine), await draw(parts, size), await draw(whole, size)].map(raw => read(raw, size));
-        seen.forEach((s, i) => { light[i] += s.light; });
-      }
-      row.light.push(light[1] / light[0]);
-      row.full.push(light[2] / light[0]);
+      const light = async (drawn, sharper) => {
+        let sum = 0;
+        for (let k = 0; k < sides; k += sides / lit) {
+          look(k, sides, side, metre);
+          sum += read(await draw(drawn, size, sharper), size).light;
+        }
+        return sum;
+      };
+      own[side] ??= await light(whole, fine);
+      row.light.push(await light(parts) / own[side]);
+      row.full.push(await light(whole) / own[side]);
     }
     report.push(row);
   }

@@ -142,7 +142,7 @@ impl<'a> Crown<'a> {
         if bare == 0 {
             let along = grown.axes(Vec3::Y, Vec3::Z).0[0];
             let looks = crown.meshes[0].looks(&whole);
-            crown.facing = Some(Facing::of(element, along, looks));
+            crown.facing = Facing::of(element, along, looks);
         }
         crown.spreads = (0..crown.matrices.len())
             .map(|i| {
@@ -353,14 +353,18 @@ impl<'a> Crown<'a> {
                 1.0
             };
             let parts = self.meshes[0].part(own.len() - 1) as u32 + 1;
-            for (v, (p, n)) in own.iter().zip(normals(own, indices)).enumerate() {
+            let smooth = match self.facing {
+                Some(_) => Vec::new(),
+                None => normals(own, indices),
+            };
+            for (v, p) in own.iter().enumerate() {
                 super::push(&mut out.positions, fit.point(*p));
                 // One blade after another takes its next face, evenly spread.
                 let part = self.meshes[0].part(v);
                 let next = (f64::from(blades + part as u32) * GOLDEN).fract();
                 let n = match &self.facing {
                     Some(f) => fit.face(f.at(part, next)),
-                    None => fit.normal(n),
+                    None => fit.normal(smooth[v]),
                 };
                 super::push_normal(&mut out.normals, n, lit);
             }

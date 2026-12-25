@@ -19,7 +19,7 @@ type Tsl = typeof TSL;
  * here only the calls between them matter. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Node = any;
-interface Builder { geometry: BufferGeometry; renderer: { backend: { isWebGPUBackend?: boolean } }; lightsNode: { getLights(): Light[] }; environmentNode?: Node; material: { envNode?: Node }; context: Record<string, Node> }
+interface Builder { geometry: BufferGeometry; renderer: { backend: { isWebGPUBackend?: boolean } }; lightsNode: { getLights(): Light[] }; environmentNode?: Node; material: { envNode?: Node; flatShading?: boolean }; context: Record<string, Node> }
 interface LightingModel { start(b: Builder): void; direct(input: Record<string, Node>, b: Builder): void; indirect(b: Builder): void }
 
 /** The generated functions as callable nodes, the shared ones included. */
@@ -90,7 +90,8 @@ export function lightNodes(
     return own;
   };
   // Read inside the triangle, as `inside` of `./light` says.
-  const seen: Node = t.varying(t.transformNormalToView(t.normalLocal)).setInterpolation("perspective", "centroid").normalize().mul(t.faceDirection);
+  const inside = t.varying(t.transformNormalToView(t.normalLocal)).setInterpolation("perspective", "centroid").normalize();
+  const seen: Node = t.Fn(({ material: { flatShading } }: Builder) => flatShading ? t.normalViewGeometry : inside)().mul(t.faceDirection);
   const normal = (wgpu: boolean) => t.select(flat.greaterThan(0), asked(wgpu).tree_round(seen, t.positionView, t.positionViewDirection, place.xy), seen);
   const { normalNode, close } = maps.bark || maps.leaf ? closeNodes(tsl, maps, row, kind, draws, hidden, asked, front, normal)
     : { normalNode: t.Fn((b: Builder) => normal(b.renderer.backend.isWebGPUBackend === true))(), close: undefined };

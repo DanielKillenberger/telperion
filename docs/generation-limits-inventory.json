@@ -4008,6 +4008,12 @@
     "reason": "Gives a coarse step's pieces the lean of the grown leaves they stand for; it samples the drawn leaves and limits no generated population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/steps/facing.rs",
+    "site": "if looks . iter ( ) . any ( | look | look . length ( ) < 0 . 1 ) {",
+    "classification": "algorithm",
+    "reason": "Gives a coarse step's pieces the lean of the grown leaves they stand for; it samples the drawn leaves and limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/steps/parts.rs",
     "site": ". max ( 1 )",
     "classification": "algorithm",
@@ -4016,6 +4022,12 @@
   {
     "path": "crates/telperion-core/src/pipeline/steps/parts.rs",
     "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Parts the coarsest mesh of a leaf or flower for a coarse step and keeps its divisions finite; the element itself is handed out whole, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/parts.rs",
+    "site": ". max ( 1e - 30 )",
     "classification": "algorithm",
     "reason": "Parts the coarsest mesh of a leaf or flower for a coarse step and keeps its divisions finite; the element itself is handed out whole, so it limits no generated population."
   },

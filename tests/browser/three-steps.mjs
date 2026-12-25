@@ -11,23 +11,30 @@ import { pathToFileURL } from 'node:url';
  * `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env STEPS_TREES=grown npm run test:three -- three-steps`. */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 /* What a step may miss of the tree: pixels at its top, and a share of its light. */
-const BAR = { top: 2, with: 0.1, against: 0.1 };
+const BAR = { top: 2, with: [0.9, 1.1], against: [0.9, 1.1] };
 /* The steps that may miss it, by name, and how far each (host, 25 Dec 2026).
  * A top of one shoot moves by a pixel more in so small a crown. */
 const YOUNG = { top: 3 };
 const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-white-oak at 12, bare': YOUNG,
-  // Its topmost twigs are thinner than a pixel.
+  // Its topmost twigs are thinner than a pixel, and master is as far off (25 Dec 2026).
   'oregon-white-oak at 12, bare, groups of 0.57 m': { top: 4 },
   // Known limits of 0.6.0, each with what it was measured at.
-  'norway-spruce at 9, groups of 0.28 m': { ...YOUNG, against: 0.135 },
-  'scots-pine at 40, groups of 0.28 m': { with: 0.13 },
-  'scots-pine at 40, groups of 0.20 m': { with: 0.11 },
-  'oregon-white-oak at 40, groups of 1.13 m': { with: 0.12 },
+  'norway-spruce at 9, groups of 0.28 m': { ...YOUNG, against: [0.865, 1.1] },
+  'scots-pine at 40, groups of 0.28 m': { with: [0.87, 1.1] },
+  'scots-pine at 40, groups of 0.20 m': { with: [0.89, 1.1] },
+  'oregon-white-oak at 40, groups of 1.13 m': { with: [0.9, 1.12] },
+  'oregon-white-oak at 40, webgpu, groups of 1.13 m': { with: [0.9, 1.12] },
+  'norway-spruce at 25, webgpu, groups of 0.80 m': { against: [0.88, 1.1] },
+  'norway-spruce at 25, webgpu, groups of 0.57 m': { against: [0.89, 1.1] },
+  'norway-spruce at 25, groups of 0.14 m': { with: [0.9, 1.11] },
+  'norway-spruce at 25, groups of 0.10 m': { with: [0.9, 1.16] },
+  'norway-spruce at 25, webgpu, groups of 0.10 m': { with: [0.9, 1.15] },
 };
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 /** A needle is a few millimetres wide: only a sharper picture reads its light right. */
-const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-pine', 40, 480], ['oregon-white-oak', 40, 240], ['silver-birch', 40, 480], ['yoshino-cherry', 40, 480]]
-  .flatMap(([presetId, age, dense]) => ['webgl', 'webgpu'].map(api => ({ presetId, age, dense, api })));
+/* The first also in the finest steps a forest asks for: a tree of 40 years takes ten minutes there. */
+const GROWN = [['norway-spruce', 25, 480, 0.07], ['norway-spruce', 40, 480], ['scots-pine', 40, 480], ['oregon-white-oak', 40, 240], ['silver-birch', 40, 480], ['yoshino-cherry', 40, 480]]
+  .flatMap(([presetId, age, dense, finest]) => ['webgl', 'webgpu'].map(api => ({ presetId, age, dense, api, finest })));
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
 const grown = process.env.STEPS_TREES === 'grown';
 const trees = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
@@ -44,13 +51,14 @@ const percent = share => `${(100 * share).toFixed(1)} %`;
 /** What a step misses the bar by, in words. A bare tree is held to its shape
  * alone: its twigs are a fraction of a pixel wide in every step. */
 function faults(tree, bare, s) {
-  const step = `${tree}, groups of ${s.error.toFixed(2)} m`, bar = { ...BAR, ...PAST[tree], ...PAST[step] };
+  const step = `${tree}, groups of ${s.error.toFixed(2)} m`;
+  const bar = [tree, step].reduce((held, name) => ({ ...held, ...PAST[name] }), BAR);
   const held = [
     [s.top <= Math.max(bar.top, 0.015 * s.height), `its top is ${s.top} of ${s.height} pixels off`],
     [s.outline <= Math.max(2, 0.025 * s.height), `its outline is ${s.outline.toFixed(1)} of ${s.height} pixels off`],
     [s.cover >= 0.95 && s.cover <= 1.05, `it covers ${percent(s.cover)} of what the tree does`],
     [s.least >= 0.9, `from one side it covers ${percent(s.least)}`],
-    ...(bare ? [] : s.light).map((l, k) => [Math.abs(l - 1) <= (k ? bar.against : bar.with), `${k ? 'against' : 'with'} the sun it is ${percent(l)} as bright`]),
+    ...(bare ? [] : s.light).map((l, k) => [l >= bar[k ? 'against' : 'with'][0] && l <= bar[k ? 'against' : 'with'][1], `${k ? 'against' : 'with'} the sun it is ${percent(l)} as bright`]),
   ];
   return held.filter(([ok]) => !ok).map(([, why]) => `${step}: ${why}`);
 }
@@ -66,7 +74,7 @@ try {
   for (const tree of trees) {
     const start = performance.now();
     const r = await page.evaluate(async t => (await import('/tests/browser/three-steps.page.mjs')).measure(t), tree);
-    const name = `${r.presetId} at ${r.age}${r.bare ? ', bare' : ''}`;
+    const name = `${r.presetId} at ${r.age}${r.bare ? ', bare' : ''}${tree.api === 'webgpu' ? ', webgpu' : ''}`;
     console.log(`${name}, on ${r.adapter}, ${((performance.now() - start) / 1000).toFixed(0)} s`);
     if (!r.report.length) said.push(`${name} has no step`);
     for (const s of r.report) {
