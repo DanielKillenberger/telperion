@@ -66,3 +66,17 @@ The words are quoted unchanged, as handed on by the conducting session.
 | 185 Teak | "Not yet" (01:00) | the tried version U2, commit 48d3ef6f8 |
 
 **Open follow-up, not worked on:** the Norway spruce's volume and size are below the reference.
+
+## The owner's verdict, 25 Dec 2026, 01:37
+
+The words are quoted unchanged, as handed on by the conducting session. No remark came with them.
+
+| Species | Verdict | Rows judged |
+|---|---|---|
+| 185 Teak | **good enough**: "Teak: Good enough" | D5, commit e5fa05ac1, now on `species/pilot-ten-approved` |
+
+**Open follow-ups, not worked on:**
+
+- The teak's stems are unequal: the thickest is about twice as thick as the second; in the photograph they are nearly equal.
+- Teak seeds 6 and 7 are thin, with open crowns.
+- Teak seed 2 has a fold of bark at about 3 m; on seed 7 a lumpy, winding branch leaves the trunk at about 2 m.
