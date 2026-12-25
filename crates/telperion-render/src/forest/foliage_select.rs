@@ -9,9 +9,9 @@ mod slot;
 #[cfg(test)]
 mod tests;
 
-#[cfg(test)]
-pub(super) use pass::drawn_pages;
 pub(crate) use pass::FoliagePassState;
+#[cfg(test)]
+pub(super) use pass::{coarsest, drawn_pages};
 pub(crate) use pipeline::FoliageSelectPipelines;
 use slot::{FoliageSelectConfig, PACKED_LEAF_BYTES};
 pub(crate) use slot::{FoliageSelectSlot, DRAW_ARG_STRIDE};

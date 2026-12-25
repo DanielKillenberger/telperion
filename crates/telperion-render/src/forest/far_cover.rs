@@ -3,7 +3,7 @@
 //! and every twig, from the same place at the same size. It is about as
 //! bright too.
 use super::{
-    foliage_select::{drawn_pages, NEARER},
+    foliage_select::{coarsest, drawn_pages, NEARER},
     ForestRenderer, TierPolicy, TreePlacement,
 };
 use crate::{Camera, DiagnosticMode, Gpu, SceneRow, Still, FIELD_OF_VIEW, STILL_FORMAT};
@@ -240,6 +240,12 @@ fn a_tree_whose_detail_glides_in_stays_as_full() {
                 let (tree, row) = (&forest.trees[0], &forest.gpu_table.trees()[0]);
                 let pages = drawn_pages(0, tree, &forest.hero_pool, row, 50.0);
                 assert_eq!(pages.map(|page| page.3), [0.0, 1.0]);
+                // In water it stays as coarse as the far page was.
+                let [far, near] = [tree.foliage, pages[1].1.map(|(span, _)| span)];
+                let [far, near] = [far, near].map(Option::unwrap);
+                let more = usize::from(near.resident_count > far.resident_count);
+                assert_eq!([&far, &near].map(|page| coarsest(tree, page)), [0, more]);
+                assert_eq!(more == 0, age < 10.0);
                 let [cover, _] = hidden(&bare, &whole, &seen);
                 println!("{preset:?} {distance} m, {blend} in: cover {cover:.3}");
                 if !full.contains(&cover) {

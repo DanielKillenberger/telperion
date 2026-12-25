@@ -205,6 +205,13 @@ pub(crate) fn drawn_pages(
     }
 }
 
+/// The finest level a view that asks for the coarsest draws of a page of
+/// `tree`: the finest the far page has, so none changes as detail comes.
+pub(crate) fn coarsest(tree: &ForestTree, page: &FoliageSpan) -> usize {
+    let more = |far: FoliageSpan| page.resident_count > far.resident_count;
+    usize::from(tree.foliage.is_none_or(more))
+}
+
 /// How much smaller a tree's groups count for being split: a crown thinned
 /// for its distance is thinned by wider groups.
 fn thinned(tree: &ForestTree) -> f32 {
@@ -698,7 +705,7 @@ impl FoliagePassState {
             // A storage buffer cannot hold 2^31 tree rows. Carry the page
             // bit through the job into the packed leaf for vertex decoding.
             let tree_id = i as u32 | (page_key & DETAIL_PAGE_FLAG);
-            let floor = usize::from(detail.is_some() && force_coarsest);
+            let floor = usize::from(force_coarsest) * coarsest(tree, &span);
             let drawn = push_levels(
                 entry,
                 tree_id,
