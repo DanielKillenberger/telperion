@@ -10,33 +10,57 @@
  * spruce drawn needle by needle comes out well over half too bright at 200 m,
  * and settles only as the pixels get smaller than the needles. */
 import {
-  DataUtils, DirectionalLight, HalfFloatType, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer, WebGLRenderTarget,
+  DataUtils, DirectionalLight, HalfFloatType, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, RenderTarget, Scene, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
+import * as tsl from "three/tsl";
+import { WebGPURenderer } from "three/webgpu";
 import { TreeEngine, presetById } from "telperion";
 import { buildThreeSteps, buildThreeTree } from "../../packages/three/three.ts";
 
 const TILE = 2048;
-let engine, renderer;
+const renderers = {};
+let engine;
+
+/** Who draws: `webgl` is WebGLRenderer, `webgpu` is WebGPURenderer, and `nodes`
+ * the latter on the WebGL 2 it falls back to. */
+async function rendererOf(api) {
+  if (renderers[api]) return renderers[api];
+  const made = api === "webgl" ? new WebGLRenderer({ alpha: true, antialias: false }) : new WebGPURenderer({ alpha: true, antialias: false, forceWebGL: api === "nodes" });
+  await made.init?.();
+  if (api === "webgpu" && !made.backend.isWebGPUBackend) throw Error("inconclusive: this browser gave no WebGPU adapter");
+  made.shadowMap.enabled = true;
+  made.shadowMap.type = PCFShadowMap;
+  made.setClearColor(0, 0);
+  return renderers[api] = made;
+}
 
 /** A picture `size` pixels a side, or the tile of a larger one the camera is
- * set to, as linear half floats over nothing. */
-function shoot(scene, camera, size) {
-  const target = new WebGLRenderTarget(size, size, { samples: 4, type: HalfFloatType }), raw = new Uint16Array(4 * size * size);
+ * set to, as linear half floats over nothing, its rows running up. */
+async function shoot(renderer, scene, camera, size) {
+  const target = new (renderer.isWebGPURenderer ? RenderTarget : WebGLRenderTarget)(size, size, { samples: 4, type: HalfFloatType });
+  let raw = new Uint16Array(4 * size * size);
   renderer.setRenderTarget(target);
-  renderer.clear();
   renderer.render(scene, camera);
-  renderer.readRenderTargetPixels(target, 0, 0, size, size, raw);
+  if (renderer.isWebGPURenderer) raw = await renderer.readRenderTargetPixelsAsync(target, 0, 0, size, size);
+  else renderer.readRenderTargetPixels(target, 0, 0, size, size, raw);
   renderer.setRenderTarget(null);
   target.dispose();
-  return Float32Array.from(raw, v => DataUtils.fromHalfFloat(v));
+  const out = Float32Array.from(raw, v => DataUtils.fromHalfFloat(v));
+  // WebGPU's rows run down.
+  if (renderer.backend?.isWebGPUBackend) for (let y = 0, row = 4 * size; y < size >> 1; y++) {
+    const from = y * row, to = (size - 1 - y) * row, kept = out.slice(from, from + row);
+    out.copyWithin(from, to, to + row);
+    out.set(kept, to);
+  }
+  return out;
 }
 
 /** The same picture drawn `fine` times as sharp and averaged back. */
-function sharp(scene, camera, size, fine) {
+async function sharp(renderer, scene, camera, size, fine) {
   const whole = size * fine, tile = Math.min(whole, Math.floor(TILE / fine) * fine), out = new Float32Array(4 * size * size);
   for (let top = 0; top < whole; top += tile) for (let left = 0; left < whole; left += tile) {
     camera.setViewOffset(whole, whole, left, top, tile, tile);
-    const raw = shoot(scene, camera, tile);
+    const raw = await shoot(renderer, scene, camera, tile);
     for (let y = 0; y < tile; y++) for (let x = 0; x < tile; x++) {
       const from = 4 * (y * tile + x);
       if (!raw[from + 3]) continue;
@@ -71,19 +95,16 @@ export function read(raw, size) {
 }
 
 /** `presetId` at `age` in full and in its steps, in a scene with a sun. */
-export async function stage({ presetId, age, seed, bare = false, shadows = true }) {
+export async function stage({ presetId, age, seed, bare = false, shadows = true, api = "webgl" }) {
   engine ??= await TreeEngine.create();
-  renderer ??= new WebGLRenderer({ alpha: true, antialias: false });
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
-  renderer.setClearColor(0, 0);
+  const renderer = await rendererOf(api), options = api === "webgl" ? {} : { tsl };
   const family = structuredClone(presetById(presetId));
   if (age) family.age = age;
   if (seed) family.skeleton.seed += seed;
   const output = engine.build(family, { surface: true, foliage: !bare, steps: true });
   engine.release();
   if (bare) for (const s of output.steps.levels) s.foliage.indices = new Uint32Array();
-  const whole = buildThreeTree(output, family), made = buildThreeSteps(output, family);
+  const whole = buildThreeTree(output, family, options), made = buildThreeSteps(output, family, options);
   // The tree as it stands once its bark and its leaves have their maps.
   await whole.ready;
   const box = output.diagnostics.surfaceBounds, height = box.max[1], reach = Math.max(...[0, 2].flatMap(k => [-box.min[k], box.max[k]]));
@@ -108,21 +129,24 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true 
     sun.position.copy(middle).addScaledVector(toward, side * 3 * extent).add(new Vector3(0, 2.4 * extent, 0));
     return Math.ceil(2 * half * metre);
   };
-  const draw = (drawn, size, fine = 1) => {
+  const draw = async (drawn, size, fine = 1) => {
     scene.add(...drawn);
-    const raw = fine > 1 ? sharp(scene, camera, size, fine) : shoot(scene, camera, size);
+    // One view's shadows are drawn once, however many tiles it has:
+    // WebGPURenderer draws them again only after a frame of the page.
+    if (renderer.isWebGPURenderer) for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
+    else Object.assign(renderer.shadowMap, { autoUpdate: false, needsUpdate: true });
+    const raw = fine > 1 ? await sharp(renderer, scene, camera, size, fine) : await shoot(renderer, scene, camera, size);
     scene.remove(...drawn);
     return raw;
   };
   /** The tree itself, each leaf straying at most `error` metres. */
   const near = error => {
-    const tree = buildThreeTree(output, family, { error });
+    const tree = buildThreeTree(output, family, { ...options, error });
     tree.traverse(o => { o.castShadow = o.receiveShadow = true; });
     return tree;
   };
   const dispose = () => { whole.dispose(); made.dispose(); sun.shadow.map?.dispose(); };
-  const gl = renderer.getContext();
-  return { family, height, extent, output, scene, camera, renderer, sun, near, steps, whole: [whole], look, draw, dispose, timings: output.diagnostics.timings, adapter: gl.getParameter(gl.RENDERER) };
+  return { family, height, extent, output, scene, camera, renderer, sun, near, steps, whole: [whole], look, draw, dispose, timings: output.diagnostics.timings, adapter: api === "webgl" ? renderer.getContext().getParameter(renderer.getContext().RENDERER) : api };
 }
 
 /** How far each step strays from the whole tree when a group is `pixels`
@@ -137,8 +161,8 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
     const row = { error, away: 1500 / metre, crown, wood, cover: 0, least: 9, height: 0, top: 0, outline: 0, light: [], full: [] };
     for (let k = 0; k < sides; k++) {
       look(k, sides, 1, metre);
-      const [a, b] = [whole, parts].map(drawn => read(draw(drawn, size), size));
-      const share = b.area / read(draw(whole, size, half), size).area;
+      const [a, b] = [read(await draw(whole, size), size), read(await draw(parts, size), size)];
+      const share = b.area / read(await draw(whole, size, half), size).area;
       row.cover += share / sides;
       row.least = Math.min(row.least, share);
       row.height = Math.max(row.height, a.height);
@@ -150,7 +174,7 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
       const light = [0, 0, 0];
       for (let k = 0; k < sides; k += sides / lit) {
         look(k, sides, side, metre);
-        const seen = [draw(whole, size, fine), draw(parts, size), draw(whole, size)].map(raw => read(raw, size));
+        const seen = [await draw(whole, size, fine), await draw(parts, size), await draw(whole, size)].map(raw => read(raw, size));
         seen.forEach((s, i) => { light[i] += s.light; });
       }
       row.light.push(light[1] / light[0]);

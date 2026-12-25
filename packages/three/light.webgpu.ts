@@ -89,7 +89,8 @@ export function lightNodes(
     made.set(wgpu, own);
     return own;
   };
-  const seen: Node = t.normalViewGeometry.mul(t.faceDirection);
+  // Read inside the triangle, as `inside` of `./light` says.
+  const seen: Node = t.varying(t.transformNormalToView(t.normalLocal)).setInterpolation("perspective", "centroid").normalize().mul(t.faceDirection);
   const normal = (wgpu: boolean) => t.select(flat.greaterThan(0), asked(wgpu).tree_round(seen, t.positionView, t.positionViewDirection, place.xy), seen);
   const { normalNode, close } = maps.bark || maps.leaf ? closeNodes(tsl, maps, row, kind, draws, hidden, asked, front, normal)
     : { normalNode: t.Fn((b: Builder) => normal(b.renderer.backend.isWebGPUBackend === true))(), close: undefined };
