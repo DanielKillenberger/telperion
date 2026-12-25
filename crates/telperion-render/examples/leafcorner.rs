@@ -1,7 +1,7 @@
 //! Scratch: the prototype page's wood, natively, counted part by part.
 use std::sync::{mpsc, Condvar, Mutex};
 use telperion_core::{mesh::{self, GrowthSession}, presets::Preset, Detail, Family};
-use telperion_render::{probe, write_png, Camera, ForestRenderer, Gpu, Session, TierPolicy, TreePlacement, STILL_FORMAT};
+use telperion_render::{landscape, probe, write_png, Camera, ForestRenderer, Gpu, Session, TierPolicy, TreePlacement, STILL_FORMAT};
 #[path = "forest_flythrough/refiner.rs"]
 mod refiner;
 use refiner::Refiner;
@@ -292,19 +292,19 @@ fn stills(out: &str, names: &[String]) -> Result<(), String> {
 
 /// Whole frames only, for a card that counts nothing inside a pass: each shader
 /// with its leaves' depth laid first and without, in turns. Writes `out`.
-fn whole(forest: &mut ForestRenderer, specs: &[Seedling], names: &[String], out: &str, rounds: usize) -> Result<(), String> {
+type Full<'a> = &'a dyn Fn(usize) -> Result<mesh::TreeMesh, String>;
+type View = (&'static str, Camera, [(u32, u32); 2]);
+fn whole(forest: &mut ForestRenderer, full: Full, views: &[View], names: &[String], out: &str, rounds: usize) -> Result<(), String> {
     let session = Session::new(forest.gpu()).map_err(|e| println!("no times from the card: {e}")).ok();
     let mut table = format!("# {} {:?}, {} trees, {rounds} rounds of 12 frames, medians in ms; lowest and highest median of a round\n\
         view,size,shader,leaf depth,frame until the card is done,lowest,highest,card in all,card trees pass\n",
-        forest.gpu().adapter.name, forest.gpu().adapter.backend, specs.len());
-    for (view, camera) in [("high", eye([0.0, 95.0, 150.0], [0.0; 3])), ("ground", eye([1.0, 1.7, 13.0], [-4.0, 4.0, -40.0]))] {
+        forest.gpu().adapter.name, forest.gpu().adapter.backend, forest.len());
+    for &(view, camera, sizes) in views {
         forest.set_wind_time(3.0);
-        for size in [(2560u32, 1440u32), (1920, 1080)] {
+        for size in sizes {
             let frame = forest.frame("whole", size);
             for id in forest.wanted_heroes(&camera, size) {
-                let (tree, _, grown, _) = grow_one(specs[id])?;
-                let full = grown.drawn_with_detail(tree.age, Detail::FULL).map_err(|e| e.to_string())?;
-                forest.submit_hero_mesh(id, std::sync::Arc::new(full)).map_err(|e| e.to_string())?;
+                forest.submit_hero_mesh(id, std::sync::Arc::new(full(id)?)).map_err(|e| e.to_string())?;
             }
             let mut draw = |forest: &mut ForestRenderer| -> Result<[f64; 3], String> {
                 let begun = std::time::Instant::now();
@@ -348,6 +348,23 @@ fn whole(forest: &mut ForestRenderer, specs: &[Seedling], names: &[String], out:
     std::fs::write(out, table).map_err(|e| e.to_string())
 }
 
+fn forest_policy() -> TierPolicy { TierPolicy::default() }
+fn grow_valley(tree: landscape::LandscapeTree) -> Result<(Family, GrowthSession, mesh::TreeMesh), String> {
+    let mut family = match tree.stand {
+        landscape::Stand::Knoll => Preset::OregonWhiteOak,
+        landscape::Stand::Glade => Preset::SilverBirch,
+        landscape::Stand::Shade => Preset::EuropeanBeech,
+        landscape::Stand::Ridge => Preset::NorwaySpruce,
+    }.parameters();
+    family.skeleton.seed = tree.seed;
+    family.age = tree.age;
+    tree.apply_slope_root_retraction(&mut family);
+    let mut session = GrowthSession::begin(family.clone()).map_err(|e| e.to_string())?;
+    session.grow_to(tree.age).map_err(|e| e.to_string())?;
+    let coarse = session.drawn_with_detail(tree.age, COARSE).map_err(|e| e.to_string())?;
+    Ok((family, session, coarse))
+}
+
 fn main() -> Result<(), String> {
     let mode = std::env::args().nth(1).unwrap();
     let out = std::env::args().nth(2).unwrap();
@@ -357,28 +374,48 @@ fn main() -> Result<(), String> {
     let rounds: usize = std::env::args().nth(4).and_then(|v| v.parse().ok()).unwrap_or(4);
     let gpu = pollster::block_on(Gpu::request(None)).map_err(|e| e.to_string())?;
     let mut forest = ForestRenderer::with_samples(gpu, STILL_FORMAT, 4);
-    forest.set_scene(telperion_render::SceneRow { sun_azimuth: 53.13, sun_elevation: 45.0, wind_strength: 0.5, wind_direction: 45.0, wind_gust: 0.35,
-        haze_distance: 0.0, sky_glow: 0.0, ground_variation: 0.0, ..Default::default() });
-    forest.set_tier_policy(policy(16, 0.3, 0.08));
-    let specs = wood(count);
-    run_windowed(specs.len(), 6, 12, |i| grow_one(specs[i]), |_, (tree, family, _, coarse)| {
-        forest.add_tree_streaming(&coarse, &family, TreePlacement::new(V3::new(tree.x, 0.0, tree.z), tree.yaw)).map_err(|e| e.to_string())?;
-        Ok(())
-    })?;
-    if mode == "whole" { return whole(&mut forest, &specs, &names, &out, rounds); }
+    let views: Vec<View>;
+    let creek = mode == "creek" || mode == "creek-count";
+    let valley = if creek { landscape::landscape_specs(count) } else { Vec::new() };
+    let specs = if creek { Vec::new() } else { wood(count) };
+    if creek {
+        // The landscape page at its chapter "Creekside", in the browser test's window.
+        forest.set_scene(landscape::landscape_scene_row());
+        forest.set_tier_policy(TierPolicy { max_heroes: 16, hero_px: 220.0, mid_px: 150.0, mid_prefix: 0.3, far_prefix: 0.08, ..forest_policy() });
+        forest.set_terrain(Some(&landscape::landscape_terrain(&valley))).map_err(|e| e.to_string())?;
+        forest.set_undergrowth(Some(&landscape::landscape_undergrowth(&valley))).map_err(|e| e.to_string())?;
+        views = vec![("creekside", landscape::landscape_camera_at(16.0), [(1280, 720), (2560, 1440)])];
+        run_windowed(valley.len(), physical_cores().min(6), 12, |i| grow_valley(valley[i]), |i, (family, _, coarse)| {
+            forest.add_tree_streaming(&coarse, &family, TreePlacement::new(valley[i].position, valley[i].yaw)).map_err(|e| e.to_string())?;
+            Ok(())
+        })?;
+    } else {
+        forest.set_scene(telperion_render::SceneRow { sun_azimuth: 53.13, sun_elevation: 45.0, wind_strength: 0.5, wind_direction: 45.0, wind_gust: 0.35,
+            haze_distance: 0.0, sky_glow: 0.0, ground_variation: 0.0, ..Default::default() });
+        forest.set_tier_policy(policy(16, 0.3, 0.08));
+        let sizes = [(2560, 1440), (1920, 1080)];
+        views = vec![("high", eye([0.0, 95.0, 150.0], [0.0; 3]), sizes), ("ground", eye([1.0, 1.7, 13.0], [-4.0, 4.0, -40.0]), sizes)];
+        run_windowed(specs.len(), 6, 12, |i| grow_one(specs[i]), |_, (tree, family, _, coarse)| {
+            forest.add_tree_streaming(&coarse, &family, TreePlacement::new(V3::new(tree.x, 0.0, tree.z), tree.yaw)).map_err(|e| e.to_string())?;
+            Ok(())
+        })?;
+    }
+    let full = |id: usize| -> Result<mesh::TreeMesh, String> {
+        let (age, grown) = if creek { (valley[id].age, grow_valley(valley[id])?.1) } else { (specs[id].age, grow_one(specs[id])?.2) };
+        grown.drawn_with_detail(age, Detail::FULL).map_err(|e| e.to_string())
+    };
+    if mode == "whole" || mode == "creek" { return whole(&mut forest, &full, &views, &names, &out, rounds); }
     let session = Session::new(forest.gpu())?;
     probe::start(forest.gpu());
     println!("view,size,depth,shader,leaf depth ms,leaf lit ms,sum,veg,frags lit M,verts lit M,tris lit M");
-    for (view, camera) in [("high", eye([0.0, 95.0, 150.0], [0.0; 3])), ("ground", eye([1.0, 1.7, 13.0], [-4.0, 4.0, -40.0]))] {
+    for &(view, camera, sizes) in &views {
         forest.set_wind_time(3.0);
-        for size in [(2560u32, 1440u32), (1920, 1080)] {
+        for size in sizes {
             let frame = forest.frame("count", size);
             let heroes = forest.wanted_heroes(&camera, size);
             eprintln!("{view} {size:?}: {} trees asked in full, {heroes:?}", heroes.len());
             for id in heroes {
-                let (tree, _, session, _) = grow_one(specs[id])?;
-                let full = session.drawn_with_detail(tree.age, Detail::FULL).map_err(|e| e.to_string())?;
-                forest.submit_hero_mesh(id, std::sync::Arc::new(full)).map_err(|e| e.to_string())?;
+                forest.submit_hero_mesh(id, std::sync::Arc::new(full(id)?)).map_err(|e| e.to_string())?;
             }
             for _ in 0..SETTLE_FRAMES { forest.draw(&camera, size, frame.target()); probe::read(forest.gpu()); }
             let cases: Vec<(usize, bool)> = (0..names.len()).flat_map(|i| [(i, true), (i, false)]).collect();

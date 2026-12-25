@@ -3498,20 +3498,16 @@ fn pivot_of(vertex: u32) -> vec4f {
     return vec4f(sheets[row], sheets[row + 1u], sheets[row + 2u], sheets[row + 3u]);
 }
 
-/// The blade that `at` names: its leaf's place in `packed`, and the vertex
-/// whose sheet it stands on.
-fn blade_of(at: vec2<u32>) -> Blade {
-    let item = packed[at.x];
-    let tree_id = item.tree_id & 0x7fffffffu;
-    let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
-    let leaf = forest_leaf(item, tree, tree_id);
-    let sheet = sheet_of(at.y);
-    let pivot = pivot_of(at.y);
-    return Blade(forest_seed(leaf, sheet, pivot, 4u), select(0.0, sheet.w, abs(sheet.w) >= 1024.0),
-        u32(tree.sin_cos_mat_h.z + 0.5), forest_blade_key(leaf, sheet, pivot));
+/// The blade that a fragment's `unit` names: its leaf's place in `packed`, the
+/// vertex whose sheet it stands on, and the bits of its edge's seed.
+fn blade_of(at: vec4<u32>) -> Blade {
+    let tree = trees[min(packed[at.x].tree_id & 0x7fffffffu, arrayLength(&trees) - 1u)];
+    let mark = sheets[at.y * 13u + 5u];
+    return Blade(bitcast<vec2f>(at.zw), select(0.0, mark, abs(mark) >= 1024.0),
+        u32(tree.sin_cos_mat_h.z + 0.5), at.z ^ (at.w >> 3u));
 }
 
-fn unit_of(at: vec2<u32>) -> Unit {
+fn unit_of(at: vec4<u32>) -> Unit {
     let item = packed[at.x];
     let tree_id = item.tree_id & 0x7fffffffu;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
@@ -3591,7 +3587,7 @@ struct Varying {
     /// Offset from the midrib, `leaf_lateral`.
     @location(3) lateral: f32,
     /// Its place in `packed`, and one vertex of its own in `sheets`.
-    @location(4) @interpolate(flat) unit: vec2<u32>,
+    @location(4) @interpolate(flat) unit: vec4<u32>,
 };
 
 fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
@@ -3747,7 +3743,7 @@ fn vertex(
     out.mesh_pos = expanded;
     out.coord = coord;
     out.lateral = leaf_lateral(sheet, coord.y);
-    out.unit = vec2<u32>(draw_slot.x + instance, vertex_idx);
+    out.unit = vec4<u32>(draw_slot.x + instance, vertex_idx, bitcast<vec2<u32>>(forest_seed(leaf, sheet, pivot, 4u)));
     // INSPECT var cluster = 0u;
     // INSPECT if ((item.node_id & 0x80000000u) != 0u) { cluster = (clusters[item.node_id & 0x7FFFFFFFu].sky_vis >> 8u) & 0xFFu; }
     // INSPECT out.inspection = inspect_leaf(u32(tree.crown_min_valid.w) >> 2u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
@@ -3957,10 +3953,4 @@ fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
     return out;
 }
 
-fn forest_blade_key(leaf: ForestLeaf, sheet: vec4f, pivot: vec4f) -> u32 {
-    let own = select(leaf.seed, leaf.parent_seed, leaf.split < 0.5);
-    let s = bitcast<vec3<u32>>(sheet.xyz) * vec3<u32>(73856093u, 19349663u, 83492791u);
-    let p = bitcast<vec3<u32>>(pivot.xyz) * vec3<u32>(1664525u, 1013904223u, 2654435761u);
-    return own ^ s.x ^ s.y ^ s.z ^ p.x ^ p.y ^ p.z;
-}
 
