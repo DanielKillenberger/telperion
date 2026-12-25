@@ -168,8 +168,7 @@ fn foliage(
     let sky = crown_sky(placements[base + 4u]);
     let tint = leaf_tint(m.rows[22], sky, frame[0].x) * select(1.0, 0.0, leaf_withered(words));
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
-    let leaf_key = words.x ^ words.y ^ words.z;
-    let chir_bit = select(0u, 1u, vary_ch(leaf_key, 5u).x < 0.5);
+    let chir_bit = (placements[base + 4u] >> 9u) & 1u;
     let chir_u = select(0.75, 0.25, ((chir_bit ^ (tree_id & 1u)) != 0u));
     let chir = leaf_chirality(chir_u, form_var);
     let coord = sheet_coord(template_uv, sheet, form_var);

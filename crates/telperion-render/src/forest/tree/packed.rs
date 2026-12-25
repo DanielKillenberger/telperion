@@ -402,6 +402,19 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_curve_run_outside_its_points_is_refused_by_name() {
+        let mut family = Family::default();
+        family.age = 8.0;
+        let mut mesh = telperion_core::mesh::drawn(&family).unwrap();
+        let blade = anatomy(&mesh.foliage.element).unwrap();
+        mesh.curve.runs.last_mut().unwrap().first = u32::MAX - 9;
+        let refused = |e| matches!(e, crate::RenderError::InvalidInput(_));
+        assert!(PackedTree::of(&mesh, blade, false).is_err_and(refused));
+        let hero = crate::forest::HeroMesh::packed(std::sync::Arc::new(mesh));
+        assert!(hero.is_err_and(refused));
+    }
+
     /// A far tree draws no twig, so it keeps neither its wood nor its sway.
     #[test]
     fn a_twig_not_drawn_far_off_costs_a_far_tree_nothing() {

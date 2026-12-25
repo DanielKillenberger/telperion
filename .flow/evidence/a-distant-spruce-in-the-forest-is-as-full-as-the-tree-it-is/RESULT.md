@@ -14,34 +14,53 @@ The trial of the core's rule for coarse steps (#354) closed the crown at 100 m w
 
 ## Cover and brightness (R2, R6)
 
-Cover of the sky against full detail, sun behind the eye / ahead, today → **new**. `light` is the new brightness against full detail. "A near place" is one of the few trees that hold their full mesh. All 5 tests of `far_cover` fail on master and pass here.
+Cover of the sky against full detail, sun behind the eye / ahead, today → **new**. `light` is the brightness of closed foliage against full detail. "A near place" is one of the few trees that hold their full mesh. Each view is drawn at the full 1920 x 1080 and normal lens, once as it looks and once with every leaf and twig all but black, so a bright leaf does not count as sky. All 6 tests of `far_cover` fail on master and pass here.
 
 | With a near place | 25 m | 50 m | 100 m | 200 m |
 |---|---|---|---|---|
-| Norway spruce 30 y | 0.98 / 0.99 → **0.98 / 0.99**; light 1.17 / 1.32 | 1.01 / 1.01 → **1.01 / 1.01**; light 1.01 / 0.81 | 0.99 / 1.00 → **1.03 / 1.04**; light 1.02 / 0.91 | 0.86 / 0.86 → **1.03 / 1.03**; light 1.01 / 0.97 |
-| Scots pine | 1.00 / 1.00 → **1.00 / 1.00**; light 1.01 / 0.96 | 0.98 / 0.98 → **0.98 / 0.98**; light 1.00 / 1.07 | 0.96 / 0.97 → **1.01 / 1.02**; light 0.99 / 0.97 | 0.85 / 0.86 → **1.02 / 1.03**; light 0.99 / 0.98 |
-| silver birch | 0.99 / 0.99 → **1.00 / 1.00**; light 1.03 / 1.07 | 0.88 / 0.88 → **1.02 / 1.01**; light 1.01 / 1.09 | 0.69 / 0.70 → **1.01 / 0.98**; light 1.01 / 1.13 | 0.54 / 0.55 → **1.00 / 0.97**; light 1.02 / 1.09 |
-| European beech | 1.00 / 1.00 → **1.00 / 1.00**; light 1.00 / 1.00 | 1.00 / 1.00 → **1.01 / 1.01**; light 1.02 / 1.04 | 0.95 / 0.94 → **1.01 / 1.01**; light 1.00 / 1.03 | 0.80 / 0.79 → **1.00 / 0.99**; light 1.02 / 1.07 |
-| Oregon white oak | 0.99 / 0.99 → **0.99 / 0.99**; light 0.99 / 0.97 | 1.00 / 1.01 → **1.02 / 1.02**; light 0.99 / 1.04 | 0.91 / 0.91 → **1.02 / 1.01**; light 1.03 / 1.08 | 0.72 / 0.72 → **0.98 / 0.97**; light 1.07 / 1.13 |
+| Norway spruce 30 y | 0.99 / 0.99 → **0.99 / 0.99**; light 1.20 / 1.32 (was 1.20 / 1.32) | 0.92 / 0.93 → **1.04 / 1.04**; light 0.99 / 0.84 (was 1.04 / 0.84) | 0.81 / 0.81 → **1.04 / 1.04**; light 0.95 / 0.92 (was 1.00 / 0.91) | 0.67 / 0.67 → **0.99 / 0.99**; light 0.97 / 0.97 (was 1.00 / 0.96) |
+| Scots pine | 0.98 / 0.98 → **0.99 / 0.99**; light 1.14 / 1.20 (was 1.16 / 1.20) | 0.97 / 0.97 → **1.02 / 1.02**; light 1.04 / 1.09 (was 1.05 / 1.10) | 0.81 / 0.81 → **1.02 / 1.02**; light 1.00 / 0.97 (was 1.08 / 1.01) | 0.68 / 0.69 → **1.05 / 1.05**; light 1.04 / 0.97 (was 1.09 / 1.02) |
+| silver birch | 0.99 / 0.99 → **1.01 / 1.01**; light 1.06 / 1.15 (was 0.99 / 0.98) | 0.72 / 0.73 → **1.04 / 1.04**; light 1.03 / 1.26 (was 1.08 / 1.09) | 0.56 / 0.56 → **1.03 / 1.03**; light 1.00 / 1.27 (was 1.11 / 1.04) | 0.47 / 0.47 → **1.02 / 1.02**; light 0.99 / 1.20 (was 1.17 / 1.08) |
+| European beech | 1.00 / 1.00 → **1.00 / 1.00**; light 1.01 / 1.00 (was 1.01 / 1.00) | 0.95 / 0.95 → **1.01 / 1.01**; light 1.04 / 1.04 (was 1.03 / 1.10) | 0.76 / 0.76 → **1.01 / 1.01**; light 0.99 / 1.04 (was 0.97 / 1.09) | 0.58 / 0.58 → **1.01 / 1.01**; light 1.04 / 1.15 (was 1.00 / 1.13) |
+| Oregon white oak | 0.91 / 0.91 → **0.97 / 0.97**; light 1.17 / 1.51 (was 1.15 / 1.44) | 0.92 / 0.92 → **1.03 / 1.03**; light 1.10 / 1.25 (was 1.08 / 1.18) | 0.69 / 0.69 → **1.00 / 1.00**; light 1.10 / 1.37 (was 1.05 / 1.06) | 0.53 / 0.54 → **0.98 / 0.98**; light 1.05 / 1.35 (was 1.11 / 1.02) |
 
 | Without a near place | 25 m | 50 m | 100 m | 200 m |
 |---|---|---|---|---|
-| Norway spruce 30 y | — | 0.95 / 0.96 → **1.03 / 1.03**; light 0.96 / 0.83 | 0.91 / 0.91 → **1.04 / 1.04**; light 0.94 / 0.91 | 0.80 / 0.80 → **1.04 / 1.03**; light 0.96 / 0.96 |
-| Scots pine | — | 1.00 / 1.01 → **1.00 / 1.01**; light 1.00 / 1.07 | 0.94 / 0.96 → **1.02 / 1.03**; light 0.97 / 0.97 | 0.82 / 0.83 → **1.02 / 1.04**; light 1.01 / 0.99 |
-| silver birch | — | 0.73 / 0.75 → **0.99 / 0.97**; light 1.04 / 1.11 | 0.62 / 0.63 → **1.03 / 0.99**; light 0.99 / 1.10 | 0.49 / 0.50 → **1.00 / 0.96**; light 1.01 / 1.11 |
-| European beech | — | 0.98 / 0.98 → **0.99 / 1.00**; light 1.03 / 1.05 | 0.89 / 0.89 → **1.00 / 1.00**; light 0.99 / 1.01 | 0.73 / 0.72 → **0.98 / 0.98**; light 1.01 / 1.06 |
-| Oregon white oak | — | 0.97 / 0.97 → **1.01 / 1.01**; light 1.03 / 1.13 | 0.87 / 0.87 → **1.03 / 1.02**; light 1.03 / 1.09 | 0.65 / 0.65 → **0.98 / 0.97**; light 1.06 / 1.10 |
+| Norway spruce 30 y | 0.84 / 0.84 → **1.02 / 1.02**; light 1.60 / 2.18 (was 1.56 / 1.97) | 0.93 / 0.93 → **1.04 / 1.04**; light 0.99 / 0.84 (was 1.04 / 0.84) | 0.81 / 0.81 → **1.04 / 1.04**; light 0.95 / 0.91 (was 1.00 / 0.91) | 0.67 / 0.67 → **0.99 / 0.99**; light 0.97 / 0.97 (was 1.00 / 0.96) |
+| Scots pine | 0.98 / 0.98 → **0.99 / 0.99**; light 1.14 / 1.20 (was 1.16 / 1.20) | 0.97 / 0.97 → **1.02 / 1.02**; light 1.04 / 1.09 (was 1.05 / 1.10) | 0.81 / 0.81 → **1.02 / 1.02**; light 1.00 / 0.97 (was 1.08 / 1.01) | 0.68 / 0.69 → **1.05 / 1.05**; light 1.04 / 0.97 (was 1.09 / 1.02) |
+| silver birch | 0.72 / 0.72 → **1.00 / 1.00**; light 1.53 / 2.19 (was 1.51 / 2.05) | 0.73 / 0.73 → **1.04 / 1.04**; light 1.03 / 1.26 (was 1.08 / 1.09) | 0.56 / 0.56 → **1.03 / 1.03**; light 1.00 / 1.27 (was 1.11 / 1.04) | 0.47 / 0.47 → **1.02 / 1.02**; light 0.99 / 1.20 (was 1.17 / 1.08) |
+| European beech | 0.96 / 0.96 → **1.00 / 1.00**; light 1.13 / 1.28 (was 1.12 / 1.31) | 0.95 / 0.95 → **1.01 / 1.01**; light 1.04 / 1.04 (was 1.03 / 1.10) | 0.76 / 0.76 → **1.01 / 1.01**; light 0.99 / 1.04 (was 0.97 / 1.09) | 0.58 / 0.58 → **1.01 / 1.01**; light 1.04 / 1.15 (was 1.00 / 1.12) |
+| Oregon white oak | 0.91 / 0.91 → **0.97 / 0.97**; light 1.17 / 1.51 (was 1.15 / 1.44) | 0.92 / 0.92 → **1.03 / 1.03**; light 1.10 / 1.25 (was 1.08 / 1.18) | 0.69 / 0.69 → **1.00 / 1.00**; light 1.10 / 1.37 (was 1.05 / 1.06) | 0.53 / 0.54 → **0.98 / 0.98**; light 1.05 / 1.35 (was 1.11 / 1.02) |
 
 
-At 25 m a tree without a near place is not held by the test: its leaves are drawn one by one, but not its twigs, as on master. Measured once before the last cleanup, sun behind: beech 0.97, spruce 0.89, oak 0.90, pine 0.95, birch 0.72.
+A first version of the test drew a crop at a narrow lens. That changed which trees the renderer takes for near, and it left out 25 m, so it passed while a birch without a near place covered 0.72 at 25 m. Two causes were found once it measured the real view:
+
+- **Twigs near by.** From 25 to 65 pixels a metre a tree with a near place comes to draw its twigs a pixel wide at least, wider than they are. A tree without one draws none. Its groups are now that much larger there, by a number the core solves per tree.
+- **A group opening into the next.** A long piece on its way to a wide one was both at once, up to 10 % too large. It now goes by ratio.
+
+A tree whose full mesh glides in used to draw both crowns in the same place, each smaller: half way it covered 0.72 to 0.89. Now one crown is drawn, and its groups open into their leaves: 0.95 to 1.05 all the way.
+
+### With coarser limits
+
+Asked for by the host, for a later spec; nothing here changes a limit. Every limit in pixels, of the groups and of the leaf's own mesh, doubled and taken four times. A tree without a near place, cover (the same for both suns) and light behind / ahead:
+
+| | As built | Twice | Four times |
+|---|---|---|---|
+| Norway spruce, 50 m | 1.04; 0.99 / 0.84 | 1.05; 0.97 / 0.86 | 1.05; 0.99 / 0.87 |
+| Norway spruce, 100 m | 1.04; 0.95 / 0.91 | 1.04; 0.96 / 0.92 | 1.04; 0.98 / 0.94 |
+| Oregon white oak, 50 m | 1.03; 1.10 / 1.25 | 1.06; 1.02 / 1.34 | 1.06; 1.06 / 1.40 |
+| Oregon white oak, 100 m | 1.00; 1.10 / 1.37 | 0.97; 1.12 / 1.39 | 1.01; 1.04 / 1.41 |
+
+The cover stays within 6 % at four times the limits. How the pieces then look was not judged.
 
 ## Pictures (R3)
 
-Today, new, full detail, left to right: `spruce-`, `pine-`, `birch-`, `beech-`, `oak-` with `behind.jpg` and `ahead.jpg` (50, 100 and 200 m), and `near25.jpg`. The builder looked at all of them. The bare tips, the strokes and the sky inside the crown are gone; outline, tiers and gaps follow full detail. What still differs:
+Today, new, full detail, left to right: `spruce-`, `pine-`, `birch-`, `beech-`, `oak-` with `behind.jpg` and `ahead.jpg` (50, 100 and 200 m), and `near25.jpg` and `near25a.jpg` (25 m, sun behind and ahead). The builder looked at all of them. The bare tips, the strokes and the sky inside the crown are gone; outline, tiers and gaps follow full detail. What still differs:
 
 - Groups are a little coarser than single leaves, most visible on the birch at 100 m and on the oak and beech at 50 to 100 m.
 - The pine keeps a few stroke-like pieces at the crown's edge at 100 to 200 m.
-- The birch is about a tenth brighter than full detail against the sun.
+- At 25 m a tree without a near place has larger leaves and no fine twigs, so it looks brighter and less drawn than full detail, as on master. Oak shows it most.
+- Against the sun the birch and the oak are 20 to 37 % brighter than full detail at 50 to 200 m, on master 2 to 18 %: a group lets the light through as one leaf does. Curing it is not part of this spec, only reporting it (R6).
 
 ## Cost (R4)
 
@@ -49,21 +68,21 @@ The 1,024-tree flight, eight views timed one after the other with the card alone
 
 | | Master | New | |
 |---|--:|--:|--:|
-| Mean of the eight views | 33.1 ms | 30.2 ms | −8.7 % |
-| Opening views, 0.5 s and 4 s | 12.1, 13.5 ms | 15.3, 18.0 ms | +26 %, +33 % |
-| The five heaviest, 8 to 20.5 s | 31.9 to 48.3 ms | 27.5 to 43.9 ms | −9 to −22 % |
-| Last view, 24.5 s | 18.6 ms | 20.1 ms | +8 % |
-| Card memory | 2,561 MiB | 2,683 MiB | +4.7 % |
-| Growing and adding the valley | 38 s | 57 s | +50 % |
+| Mean of the eight views | 33.0 ms | 28.8 ms | −12.7 % |
+| Opening views, 0.5 s and 4 s | 12.2, 13.7 ms | 14.8, 18.1 ms | +21 %, +32 % |
+| The five heaviest, 8 to 20.5 s | 31.9 to 48.1 ms | 26.0 to 41.1 ms | −14 to −28 % |
+| Last view, 24.5 s | 18.6 ms | 19.8 ms | +6 % |
+| Card memory | 2,561 MiB | 2,661 MiB | +3.9 % |
+| Growing and adding the valley | 42 s | 65 s | +55 % |
 
-2.1 ms of the 4 s view's rise is a shadow map that this run redrew in that view and master did not. The light views rise because they show mostly far trees, which now have the leaves they lacked.
+2.2 ms of the 4 s view's rise is a shadow map that this run redrew in that view and master did not. The light views rise because they show mostly far trees, which now have the leaves they lacked.
 
-The Landscape page grows 256 trees live. Two runs of the new code and three of master, card alone:
+The Landscape page grows 256 trees live. Three runs of the new code and three of master, card alone:
 
 | | Master | New |
 |---|--:|--:|
 | Growing the valley | 48 to 49 s | 61 s |
-| Card memory once grown | 894 to 925 MB | 960 to 984 MB |
+| Card memory once grown | 894 to 925 MB | 960 to 1,001 MB |
 | Longest frame on the tour | 217 ms | 50 ms |
 
 The groups are solved from every leaf, twigs included, so a tree costs its worker more. The worst frame is shorter because the render thread no longer packs crowns.

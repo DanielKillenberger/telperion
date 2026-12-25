@@ -187,6 +187,7 @@ pub(super) fn write_crown(w: &mut Writer, foliage: &PackedFoliage) -> Result<()>
     }
     w.f32(foliage.clusters.size);
     w.f32(foliage.clusters.reach);
+    w.f32(foliage.clusters.twigs);
     write_array(w, &foliage.leaves)?;
     write_array(w, &foliage.nodes)
 }
@@ -206,6 +207,7 @@ pub(super) fn read_crown(r: &mut Reader<'_>) -> Result<PackedFoliage> {
             counts: [r.u32()?, r.u32()?, r.u32()?],
             size: r.f32()?,
             reach: r.f32()?,
+            twigs: r.f32()?,
         },
         leaves: read_array(r)?,
         nodes: read_array(r)?,
@@ -422,7 +424,7 @@ fn validate_foliage(
     if leaves.len() > total_count as usize {
         return Err(invalid("packed tree resident leaves exceed total count"));
     }
-    if ![clusters.size, clusters.reach]
+    if ![clusters.size, clusters.reach, clusters.twigs]
         .iter()
         .all(|v| v.is_finite() && *v >= 0.0)
     {
@@ -433,6 +435,10 @@ fn validate_foliage(
     let held: u64 = clusters.counts.iter().map(|&c| u64::from(c)).sum();
     if held != nodes.len() as u64 {
         return Err(invalid("packed tree clusters do not span their nodes"));
+    }
+    // A size with none ends them.
+    if clusters.counts.windows(2).any(|c| c[0] == 0 && c[1] > 0) {
+        return Err(invalid("packed tree clusters skip a level"));
     }
     // A leaf lies in a group of the first level, a group in one of the next.
     let first = clusters.counts[0];
@@ -637,11 +643,15 @@ mod tests {
         // Groups that are not all there, and leaves and groups in none.
         let (wide, wide_element) = packed(20., Detail::default(), true);
         assert!(wide.foliage.clusters.counts[1] > 0);
-        let mut lost = [wide.clone(), wide.clone(), wide.clone(), wide.clone()];
+        let mut lost = [0; 5].map(|_| wide.clone());
         lost[0].foliage.clusters.counts[0] += 1;
         lost[1].foliage.leaves[0].meta = u32::MAX;
         lost[2].foliage.nodes[0].parent_anchor = wide.foliage.nodes.len() as u32;
         lost[3].foliage.nodes[0].parent_anchor = NO_PARENT_CLUSTER;
+        let gap = &mut lost[4].foliage;
+        gap.clusters.counts = [0, 1, 0];
+        gap.nodes.truncate(1);
+        gap.nodes[0].parent_anchor = NO_PARENT_CLUSTER;
         for odd in lost {
             let bytes = encode_packed_tree(&odd, &wide_element).unwrap();
             assert!(decode_packed_tree(&bytes).is_err());

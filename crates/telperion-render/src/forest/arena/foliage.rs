@@ -255,6 +255,7 @@ impl Groups {
         (curve, thin): (&Curve, f64),
         passing: bool,
     ) -> Result<Self> {
+        joined(curve)?;
         let instances = &foliage.instances;
         let held = instances.len();
         if held == 0 {
@@ -276,6 +277,7 @@ impl Groups {
                 // A far page draws the first in the place of leaves.
                 levels: CLUSTER_LEVELS + usize::from(!few),
                 thin,
+                stroke: cluster::TWIG,
                 passing,
             },
         );
@@ -289,6 +291,21 @@ impl Groups {
     fn alone(foliage: &mesh::Foliage) -> Result<Self> {
         Self::of(foliage, (&Curve::default(), 0.0), false)
     }
+}
+
+/// Refuses a curve with a run outside its points or its runs, which a mesh
+/// from the wire may have: this is where a tree is packed from first.
+fn joined(curve: &Curve) -> Result<()> {
+    let (points, runs) = (curve.points.len(), curve.runs.len());
+    let sound = curve.runs.iter().all(|run| {
+        let end = run.first.checked_add(run.count);
+        run.count > 0
+            && end.is_some_and(|end| end as usize <= points)
+            && (run.parent == u32::MAX || (run.parent as usize) < runs)
+    });
+    sound
+        .then_some(())
+        .ok_or_else(|| RenderError::InvalidInput("invalid motion run".into()))
 }
 
 impl PackedFoliage {

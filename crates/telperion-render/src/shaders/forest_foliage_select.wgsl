@@ -45,7 +45,7 @@ struct FoliageSelectJob {
     tree_id: u32,
     parent_base: u32,       // the first group of level 1, or NO_PARENT
     size: f32,              // how wide the level's groups are, in metres
-    level_flags: u32,       // bits 0..1: node_level (0..3), bit 3: finest, bits 16..31: prefix_mod
+    level_flags: u32,       // bits 0..1: node_level (0..3), bit 3: finest, bits 4..15: how far leaves leave their groups, bits 16..31: prefix_mod
     comp_scale_bits: u32,   // bitcast<f32> = area compensation scale
 };
 
@@ -215,6 +215,9 @@ fn classify(
         let split_lo = cfg.morph_split.z;
         let split_hi = cfg.morph_split.w;
         let band_w = max(split_hi - split_lo, 1e-4);
+        // The finest groups open no further than the tree's detail is in.
+        let leaves = f32((job.level_flags >> 4u) & 0xFFFu) * (1.0 / 4095.0);
+        let opens = select(split_lo + leaves * band_w, 1e9, leaves >= 1.0);
 
         // The node, its shape and the group it lies in.
         let id = job.node_base + local_idx;
@@ -243,10 +246,16 @@ fn classify(
         var own_err = 0.0;
         if (node_level > 0u && (job.level_flags & JOB_FINEST) == 0u) {
             own_err = cluster_screen_err(clusters[id], job.size, tree, prefix_mod);
+            if (node_level == 1u) {
+                own_err = min(own_err, opens);
+            }
         }
         var emit_node = own_err <= split_lo;
         if (p_idx != NO_PARENT) {
-            let eff_p = cluster_eff_err(p_idx, 2.0 * job.size, tree, prefix_mod, band_w);
+            var eff_p = cluster_eff_err(p_idx, 2.0 * job.size, tree, prefix_mod, band_w);
+            if (node_level == 0u) {
+                eff_p = min(eff_p, opens);
+            }
             split_t = smoothstep(split_lo, split_hi, eff_p);
             emit_node = eff_p > split_lo && min(own_err, eff_p - band_w) <= split_lo
                 && (is_anchor || split_t > 1e-5);
@@ -264,7 +273,7 @@ fn classify(
                 let p_scale = leaf_scale(cluster_words(p_node));
                 eff_scale = comp_scale * sqrt(max(mix(p_scale * p_scale, own_scale * own_scale, split_t * split_t), 0.0));
                 geom_scale = mix(p_scale * crown_leaf_share(p_node.shape), geom_scale, split_t);
-                stretch = mix(crown_stretch(p_node.shape), stretch, split_t);
+                stretch = crown_stretch_between(p_node.shape, shape, split_t);
             } else {
                 eff_scale *= split_t;
             }

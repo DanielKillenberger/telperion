@@ -8,7 +8,10 @@ use super::{
     feedback::{FoliageFeedback, CURSOR_BYTES},
     frame_config, max_reachable_level,
     pipeline::FoliageSelectPipelines,
-    slot::{FoliageSelectJob, FoliageSelectSlot, JOB_FLAG_FINEST, PACKED_LEAF_BYTES},
+    slot::{
+        FoliageSelectJob, FoliageSelectSlot, JOB_FLAG_FINEST, JOB_LEAVES_SHIFT, JOB_LEAVES_STEPS,
+        PACKED_LEAF_BYTES,
+    },
 };
 use crate::{
     buffer::{self, Held, Owned},
@@ -19,7 +22,7 @@ use crate::{
             NO_PARENT_CLUSTER, RESIDENT_SHARE,
         },
         batch::ForestBatch,
-        gpu_table::ForestGpuTable,
+        gpu_table::{ForestGpuTable, ForestTreeGpu},
         hero_pool::HeroPool,
         tree::ForestTree,
         TierPolicy,
@@ -27,6 +30,7 @@ use crate::{
     select::{slot_alignment, MAX_LEVELS},
     Camera,
 };
+use telperion_core::foliage::Reference;
 
 /// How the share of its leaves a far crown keeps enters the width of its
 /// groups: as a power of it, by which the groups grow. Leaves over a square
@@ -110,11 +114,13 @@ type SlotJobs = (Vec<FoliageSelectJob>, u32, u32);
 /// groups first and none finer than `floor`, and returns the most of its
 /// nodes that can be drawn at once. The groups of a level nest in the next
 /// and one level covers the crown, so that is the count of the finest.
+/// The leaves come out of their groups only as far as `leaves`.
 fn push_levels(
     entry: &mut SlotJobs,
     tree_id: u32,
     span: &FoliageSpan,
     floor: usize,
+    leaves: f32,
     scale: f32,
     thinned: f32,
     max_pixels: f32,
@@ -126,6 +132,7 @@ fn push_levels(
         .unwrap_or(0);
     let floor = floor.min(top);
     let prefix_mod = (thinned.clamp(0.0, 1.0) * 65535.0).round() as u32;
+    let leaves = (leaves.clamp(0.0, 1.0) * JOB_LEAVES_STEPS).round() as u32;
     let mut drawn = 0;
     for level in (floor..=top).rev() {
         let size = clusters.size * 0.5 * (1 << level) as f32;
@@ -151,6 +158,7 @@ fn push_levels(
             size,
             level_flags: level as u32
                 | u32::from(level == floor) * JOB_FLAG_FINEST
+                | leaves << JOB_LEAVES_SHIFT
                 | prefix_mod << 16,
             comp_scale_bits: scale.to_bits(),
         });
@@ -158,6 +166,30 @@ fn push_levels(
         drawn = count;
     }
     drawn
+}
+
+/// The pages tree `i` is drawn from: which, how far its leaves come out of
+/// their groups, and how large it is drawn. Where the far page's groups are
+/// the near page's too, the near one draws the whole crown and each group
+/// opens in its place as the tree's detail glides in. Two crowns that differ
+/// give way to each other by scale (`crown_scales`).
+fn drawn_pages(
+    i: usize,
+    tree: &ForestTree,
+    hero_pool: &HeroPool,
+    row: &ForestTreeGpu,
+) -> [(usize, Option<(FoliageSpan, Reference)>, f32, f32); 2] {
+    let near = hero_pool.detail_foliage_span(i);
+    let same = near.zip(tree.foliage).is_some_and(|((near, _), far)| {
+        near.clusters.counts[0] == far.resident_count
+            && 2.0 * near.clusters.size == far.clusters.size
+    });
+    let [far, close] = match same && tree.detail_blend > 0.0 {
+        true => [0.0, 1.0],
+        false => [row.base_min_scale[3], row.base_ext_scale[3]],
+    };
+    let leaves = if same { tree.detail_blend } else { 1.0 };
+    [(i, None, 1.0, far), (i, near, leaves, close)]
 }
 
 #[derive(Clone, PartialEq)]
@@ -489,16 +521,10 @@ impl FoliagePassState {
         let mut max_slot_candidates = 0u32;
         let mut max_slot_levels = 1u32;
 
-        // The two pages of a tree hold the same groups, and one takes over from
-        // the other by scale (`crown_scales`).
-        let pages = visible.iter().flat_map(|&(i, _)| {
-            let row = &gpu_table.trees()[i];
-            [
-                (i, None, row.base_min_scale[3]),
-                (i, hero_pool.detail_foliage_span(i), row.base_ext_scale[3]),
-            ]
-        });
-        for (i, detail, scale) in pages {
+        let pages = visible
+            .iter()
+            .flat_map(|&(i, _)| drawn_pages(i, &trees[i], hero_pool, &gpu_table.trees()[i]));
+        for (i, detail, leaves, scale) in pages {
             if scale <= 0. {
                 continue;
             }
@@ -539,7 +565,7 @@ impl FoliagePassState {
                     + bucket.sphere[2] * bucket.sphere[2])
                     .sqrt()
                     + bucket.sphere[3];
-                let leaf_pad = sphere_reach * span.clusters.reach;
+                let leaf_pad = sphere_reach * span.clusters.reach * span.clusters.twigs.max(1.0);
                 let pad = max_sway + leaf_pad;
                 let mut outside = false;
                 for p in &base_cfg.planes {
@@ -625,6 +651,17 @@ impl FoliagePassState {
             let level =
                 max_reachable_level(bucket, span.max_leaf_scale, max_pixels, force_coarsest);
 
+            // A tree draws its twigs as its detail glides in, and until then
+            // its leaves stand for them.
+            let scale = match tree.hero_source.full_wood() {
+                true => scale,
+                false => {
+                    let depth = cen_depth.max(base_cfg.eye[3]);
+                    let twigs = span.clusters.for_twigs(base_cfg.forward[3] / depth);
+                    scale * (1.0 + (twigs - 1.0) * (1.0 - tree.detail_blend))
+                }
+            };
+
             let entry = jobs_map
                 .entry((span.bucket, page_key))
                 .or_insert_with(|| (Vec::new(), 0, 0));
@@ -637,7 +674,9 @@ impl FoliagePassState {
                 .clamp(1e-4, 1.0)
                 .powf(THINNED_TO_WIDTH);
             let floor = usize::from(detail.is_some() && force_coarsest);
-            let drawn = push_levels(entry, tree_id, &span, floor, scale, thinned, max_pixels);
+            let drawn = push_levels(
+                entry, tree_id, &span, floor, leaves, scale, thinned, max_pixels,
+            );
             max_surviving_out = max_surviving_out.saturating_add(u64::from(drawn));
             entry.2 = entry.2.max(level);
         }

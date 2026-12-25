@@ -2,14 +2,19 @@
 //! as the forest draws it, then with every leaf by itself in its finest mesh
 //! and every twig, from the same place at the same size.
 use super::{foliage_select::NEARER, ForestRenderer, TierPolicy, TreePlacement};
-use crate::{Camera, Gpu, SceneRow, Still, FIELD_OF_VIEW, STILL_FORMAT};
-use telperion_core::{math::Vec3, mesh, presets::Preset};
+use crate::{Camera, DiagnosticMode, Gpu, SceneRow, Still, FIELD_OF_VIEW, STILL_FORMAT};
+use telperion_core::{
+    math::Vec3,
+    mesh::{self, TreeMesh},
+    presets::Preset,
+    Family,
+};
 
 const DISTANCES: [f64; 4] = [25.0, 50.0, 100.0, 200.0];
 /// The sun behind the eye and ahead of it: azimuth and elevation in degrees.
 const SUNS: [(&str, f64, f64); 2] = [("behind", 25.0, 35.0), ("ahead", 165.0, 14.0)];
-/// Pixels a screen's height has, for the size of the tree on it.
-const SCREEN: f64 = 1080.0;
+/// The whole screen: which trees are drawn how hangs on their share of it.
+const SCREEN: [u32; 2] = [1920, 1080];
 
 type Picture = Vec<[f64; 3]>;
 
@@ -22,25 +27,24 @@ fn linear(still: &Still) -> Picture {
     pixels.map(|p| [one(p[0]), one(p[1]), one(p[2])]).collect()
 }
 
+/// What a forest looks like, and the same in black: where nothing sways,
+/// `WindActivity` paints every leaf and twig all but black.
+struct Seen {
+    lit: Picture,
+    black: Picture,
+}
+
 /// How much of the sky behind the tree `seen` hides for what `full` hides, and
-/// how bright what hides it is. Leaves give back next to no blue, so blue
-/// tells how much of a pixel is sky, against the full tree's own insides.
-fn hidden(empty: &Picture, full: &Picture, seen: &Picture) -> [f64; 2] {
-    let sky = (0..empty.len()).filter(|&i| empty[i][2] > empty[i][1]);
+/// how bright what hides it is.
+fn hidden(empty: &Seen, full: &Seen, seen: &Seen) -> [f64; 2] {
+    let sky = (0..empty.lit.len()).filter(|&i| empty.lit[i][2] > empty.lit[i][1]);
     let sky: Vec<usize> = sky.collect();
-    let lost = |of: &Picture, i: usize| 1.0 - of[i][2] / empty[i][2];
-    let mut inner: Vec<f64> = sky.iter().map(|&i| lost(full, i)).collect();
-    inner.retain(|&v| v > 0.3);
-    inner.sort_by(f64::total_cmp);
-    let whole = inner[inner.len() * 4 / 5];
-    let share = |of: &Picture| -> f64 {
-        let part = |&i: &usize| (lost(of, i) / whole).clamp(0.0, 1.0);
-        sky.iter().map(part).sum()
-    };
-    let light = |of: &Picture| {
-        let inside = sky.iter().filter(|&&i| lost(of, i) > 0.8 * whole);
+    let lost = |of: &Seen, i: usize| (1.0 - of.black[i][1] / empty.black[i][1]).max(0.0);
+    let share = |of: &Seen| sky.iter().map(|&i| lost(of, i)).sum::<f64>();
+    let light = |of: &Seen| {
+        let inside = sky.iter().filter(|&&i| lost(of, i) > 0.8);
         let (sum, n) = inside.fold((0.0, 0), |(s, n), &i| {
-            (s + of[i].iter().sum::<f64>(), n + 1)
+            (s + of.lit[i].iter().sum::<f64>(), n + 1)
         });
         sum / f64::from(n.max(1))
     };
@@ -48,88 +52,146 @@ fn hidden(empty: &Picture, full: &Picture, seen: &Picture) -> [f64; 2] {
 }
 
 /// The forest of one tree, `tall` metres, seen from `distance` metres.
-fn drawn(forest: &mut ForestRenderer, tall: f64, distance: f64) -> Picture {
-    let screen = SCREEN / (2.0 * (FIELD_OF_VIEW.to_radians() / 2.0).tan());
-    let side = (1.3 * tall / distance * screen).round();
+fn drawn(forest: &mut ForestRenderer, tall: f64, distance: f64) -> Seen {
     let camera = Camera {
         position: Vec3::new(0.0, 1.7, distance),
         target: Vec3::new(0.0, 0.5 * tall, 0.0),
-        field_of_view: 2.0 * (side / (2.0 * screen)).atan().to_degrees(),
+        field_of_view: FIELD_OF_VIEW,
         near: 0.1,
         far: 1200.0,
     };
-    let mut frame = || forest.render(&camera, side as u32, side as u32).unwrap();
-    for _ in 0..6 {
-        frame();
+    let mut picture = |mode| {
+        forest.set_diagnostic_mode(mode);
+        let mut frame = || forest.render(&camera, SCREEN[0], SCREEN[1]).unwrap();
+        for _ in 0..6 {
+            frame();
+        }
+        let still = frame();
+        assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
+        linear(&still)
+    };
+    Seen {
+        lit: picture(DiagnosticMode::Off),
+        black: picture(DiagnosticMode::WindActivity),
     }
-    let still = frame();
-    assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
-    linear(&still)
+}
+
+/// One tree of `preset`, and how to stand it somewhere.
+struct Subject {
+    gpu: Gpu,
+    family: Family,
+    tree: TreeMesh,
+}
+
+impl Subject {
+    fn grown(preset: Preset, age: f64) -> Option<Self> {
+        let gpu = pollster::block_on(Gpu::request(None)).ok()?;
+        let mut family = preset.parameters();
+        family.age = age;
+        let tree = mesh::drawn(&family).unwrap();
+        Some(Self { gpu, family, tree })
+    }
+
+    fn stood(&self, away: f64, policy: TierPolicy, scene: SceneRow) -> ForestRenderer {
+        let mut forest = ForestRenderer::new(self.gpu.clone(), STILL_FORMAT);
+        let at = TreePlacement::new(Vec3::new(0.0, 0.0, away), 0.4);
+        forest.add_tree(&self.tree, &self.family, at).unwrap();
+        forest.set_tier_policy(policy);
+        forest.set_scene(scene);
+        forest
+    }
+
+    /// The view without the tree, and with every leaf and twig of it.
+    fn bounds(&self, scene: SceneRow, distance: f64) -> [Seen; 2] {
+        let every = TierPolicy {
+            hero_px: 0.0,
+            ..TierPolicy::default()
+        };
+        let bare = drawn(&mut self.stood(900.0, every, scene), self.tall(), distance);
+        NEARER.set(1e4);
+        let whole = drawn(&mut self.stood(0.0, every, scene), self.tall(), distance);
+        NEARER.set(1.0);
+        [bare, whole]
+    }
+
+    fn tall(&self) -> f64 {
+        self.tree.bounds.max.y
+    }
+}
+
+fn under((_, sun_azimuth, sun_elevation): (&str, f64, f64)) -> SceneRow {
+    SceneRow {
+        sun_azimuth,
+        sun_elevation,
+        wind_strength: 0.0,
+        ..SceneRow::default()
+    }
 }
 
 fn a_far_tree_is_as_full(preset: Preset, age: f64) {
-    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+    let Some(subject) = Subject::grown(preset, age) else {
         return;
     };
-    let mut family = preset.parameters();
-    family.age = age;
-    let tree = mesh::drawn(&family).unwrap();
-    let tall = tree.bounds.max.y;
-    let forest = |away: f64, policy: TierPolicy| {
-        let mut forest = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
-        let at = TreePlacement::new(Vec3::new(0.0, 0.0, away), 0.4);
-        forest.add_tree(&tree, &family, at).unwrap();
-        forest.set_tier_policy(policy);
-        forest
-    };
+    // Among many others a tree has no place among the near ones.
     let policy = TierPolicy::default();
-    let every = TierPolicy {
-        hero_px: 0.0,
-        ..policy
-    };
     let alone = TierPolicy {
         max_heroes: 0,
         ..policy
     };
-    let mut empty = forest(900.0, policy);
-    let mut full = forest(0.0, every);
-    // Among many others a tree has no place among the near ones. Up close its
-    // leaves are then drawn one by one, and no group stands for the twigs that
-    // only the near ones draw.
-    let mut ways = [
-        ("near", 0.0, forest(0.0, policy)),
-        ("far", 50.0, forest(0.0, alone)),
-    ];
     let mut wrong = Vec::new();
-    for (sun, sun_azimuth, sun_elevation) in SUNS {
-        let scene = SceneRow {
-            sun_azimuth,
-            sun_elevation,
-            wind_strength: 0.0,
-            ..SceneRow::default()
-        };
-        empty.set_scene(scene);
-        full.set_scene(scene);
-        ways.iter_mut().for_each(|w| w.2.set_scene(scene));
+    for sun in SUNS {
+        let scene = under(sun);
+        let mut ways = [("near", policy), ("far", alone)]
+            .map(|(way, policy)| (way, subject.stood(0.0, policy, scene)));
         for distance in DISTANCES {
-            let bare = drawn(&mut empty, tall, distance);
-            NEARER.set(1e4);
-            let whole = drawn(&mut full, tall, distance);
-            NEARER.set(1.0);
-            for (way, from, forest) in &mut ways {
-                if distance < *from {
-                    continue;
-                }
-                let seen = drawn(forest, tall, distance);
+            let [bare, whole] = subject.bounds(scene, distance);
+            for (way, forest) in &mut ways {
+                let seen = drawn(forest, subject.tall(), distance);
                 let [cover, light] = hidden(&bare, &whole, &seen);
-                println!("{preset:?} {distance} m {sun} {way}: cover {cover:.3}, light {light:.2}");
+                let at = format!("{preset:?} {distance} m {} {way}", sun.0);
+                println!("{at}: cover {cover:.3}, light {light:.2}");
                 if !(0.95..=1.05).contains(&cover) {
-                    wrong.push((distance, sun, *way, cover));
+                    wrong.push((at, cover));
                 }
             }
         }
     }
-    assert!(wrong.is_empty(), "{preset:?}: {wrong:?}");
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// Its leaves come out of their groups and its twigs in: nowhere on the way
+/// may two crowns stand in the same place, or neither whole.
+#[test]
+fn a_tree_whose_detail_glides_in_stays_as_full() {
+    let policy = TierPolicy {
+        hero_px: 100.0,
+        hero_ramp: 0.25,
+        hero_ramp_rate: 1e-9,
+        ..TierPolicy::default()
+    };
+    let mut wrong = Vec::new();
+    for (preset, age) in [(Preset::NorwaySpruce, 30.0), (Preset::SilverBirch, 40.0)] {
+        let Some(subject) = Subject::grown(preset, age) else {
+            return;
+        };
+        let scene = under(SUNS[0]);
+        let mut forest = subject.stood(0.0, policy, scene);
+        for distance in [30.0, 60.0] {
+            let [bare, whole] = subject.bounds(scene, distance);
+            for blend in [0.0, 0.25, 0.5, 0.75, 1.0] {
+                drawn(&mut forest, subject.tall(), distance);
+                forest.trees[0].detail_blend = blend;
+                let seen = drawn(&mut forest, subject.tall(), distance);
+                assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
+                let [cover, _] = hidden(&bare, &whole, &seen);
+                println!("{preset:?} {distance} m, {blend} in: cover {cover:.3}");
+                if !(0.95..=1.05).contains(&cover) {
+                    wrong.push((preset, distance, blend, cover));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
 }
 
 #[test]

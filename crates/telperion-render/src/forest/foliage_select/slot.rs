@@ -34,6 +34,10 @@ pub(super) struct FoliageSelectConfig {
 
 /// Job `level_flags` bit: the finest level its pass draws of the tree.
 pub(super) const JOB_FLAG_FINEST: u32 = 8;
+/// Where in `level_flags`, and in how many steps, lies how far the finest
+/// groups may split into their leaves.
+pub(super) const JOB_LEAVES_SHIFT: u32 = 4;
+pub(super) const JOB_LEAVES_STEPS: f32 = 4095.0;
 
 /// One tree hierarchy level's candidate range inside a `(bucket, page)` slot (`32` bytes).
 #[repr(C)]

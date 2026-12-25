@@ -58,9 +58,18 @@ impl Fit {
     /// The same piece, `wide` times as wide about the leaf's own origin.
     pub(super) fn widened(&self, wide: f64) -> Self {
         let [long, across, deep] = self.by;
+        self.sized([long, wide * across, wide * deep], self.layers / wide)
+    }
+
+    /// The same piece, `large` times as large about the leaf's own origin.
+    pub(super) fn scaled(&self, large: f64) -> Self {
+        self.sized(self.by.map(|v| v * large), self.layers / (large * large))
+    }
+
+    fn sized(&self, by: [f64; 3], layers: f64) -> Self {
         let mut out = Self {
-            by: [long, wide * across, wide * deep],
-            layers: self.layers / wide,
+            by,
+            layers,
             ..*self
         };
         out.middle += self.point(Vec3::ZERO) - out.point(Vec3::ZERO);

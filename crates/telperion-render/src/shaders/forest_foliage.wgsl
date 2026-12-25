@@ -190,8 +190,7 @@ fn vertex(
         shape = placements[base + 3u];
         own_scale = leaf_scale(words);
         own_sky_vis = crown_sky(placements[base + 4u]);
-        let leaf_key = words.x ^ words.y ^ words.z;
-        chir_bit = select(0u, 1u, vary_ch(leaf_key, 5u).x < 0.5);
+        chir_bit = (placements[base + 4u] >> 9u) & 1u;
     }
 
     let box_min = select(tree.base_min_scale.xyz, tree.box_min_overlap.xyz, detail);
@@ -235,7 +234,7 @@ fn vertex(
         if (is_anchor) {
             let p_s = leaf_scale(p_words) * item.comp_scale;
             eff_scale = sqrt(max(mix(p_s * p_s, own_s * own_s, split_t * split_t), 0.0));
-            stretch = mix(crown_stretch(p_node.shape), stretch, split_t);
+            stretch = crown_stretch_between(p_node.shape, shape, split_t);
             let p_seed = forest_leaf_seed(p_words, tree_id);
             p_seed_val = p_seed;
             morph_hinge = true;

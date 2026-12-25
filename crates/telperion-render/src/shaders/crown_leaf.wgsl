@@ -19,7 +19,7 @@ struct ClusterNodeGpu {
 struct CrownLeaf {
     words: vec3u,
     shape: u32,         // as a ClusterNodeGpu's
-    info: u32,          // 0..8 sky visibility, 8 anchor, 9.. parent
+    info: u32,          // 0..8 sky visibility, 8 anchor, 9 chirality, 10.. parent
 };
 
 fn cluster_words(c: ClusterNodeGpu) -> vec3u {
@@ -28,9 +28,20 @@ fn cluster_words(c: ClusterNodeGpu) -> vec3u {
 
 /// Its x, y and z over the scale its words carry, that along its y.
 fn crown_stretch(shape: u32) -> vec3f {
-    let x = bitcast<i32>(shape << 10u) >> 26u;
-    let z = bitcast<i32>(shape << 4u) >> 26u;
-    return exp2(vec3f(f32(x), 0.0, f32(z)) / 8.0);
+    return crown_stretch_between(shape, shape, 1.0);
+}
+
+/// That of a group `t` of the way from shape `p` to shape `q`: by ratios, for
+/// half way from long to wide would else be both and larger than either, and
+/// by the square, as the area its scale gives it goes.
+fn crown_stretch_between(p: u32, q: u32, t: f32) -> vec3f {
+    let x = mix(crown_code(p, 10u), crown_code(q, 10u), t * t);
+    let z = mix(crown_code(p, 4u), crown_code(q, 4u), t * t);
+    return exp2(vec3f(x, 0.0, z) / 8.0);
+}
+
+fn crown_code(shape: u32, up: u32) -> f32 {
+    return f32(bitcast<i32>(shape << up) >> 26u);
 }
 
 /// The size of the leaves it stands for over the scale its words carry: what
@@ -45,5 +56,5 @@ fn crown_sky(info: u32) -> f32 {
 
 /// Its parent among the groups that begin at `base`, with ANCHOR_BIT.
 fn crown_parent(info: u32, base: u32) -> u32 {
-    return (base + (info >> 9u)) | ((info & 256u) << 23u);
+    return (base + (info >> 10u)) | ((info & 256u) << 23u);
 }

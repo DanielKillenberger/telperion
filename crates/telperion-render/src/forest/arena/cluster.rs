@@ -9,6 +9,7 @@ use telperion_core::{
     foliage::{enlarged, Instances, Leaf, Reference, WITHERED},
     math::Vec3,
     steps::{CrownLevels, CrownPiece},
+    surface::STROKE,
 };
 
 use super::f16_abs;
@@ -25,7 +26,9 @@ pub(crate) const CLUSTER_ANCHOR_BIT: u32 = 0x8000_0000;
 
 /// The same bit in [`CrownLeaf::meta`], and where its parent begins.
 const LEAF_ANCHOR_BIT: u32 = 1 << 8;
-const LEAF_PARENT_SHIFT: u32 = 9;
+/// `CLUSTER_CHIRALITY_BIT` there.
+const LEAF_CHIRALITY_BIT: u32 = 1 << 9;
+const LEAF_PARENT_SHIFT: u32 = 10;
 /// Groups a leaf's parent can be told apart in; a larger crown starts at
 /// wider groups.
 pub(crate) const MOST_PARENTS: usize = (1 << (32 - LEAF_PARENT_SHIFT)) - 1;
@@ -51,7 +54,7 @@ pub(crate) struct CrownLeaf {
     /// Low 16 bits: the limb it moves with. High 16: `stretch`.
     pub shape: u32,
     /// Bits 0..8 its sky visibility, bit 8 whether it is its parent's anchor,
-    /// the rest its parent's place among the tree's first level of groups.
+    /// bit 9 which way it is turned, the rest its parent's place among the tree's first level of groups.
     pub meta: u32,
 }
 
@@ -93,9 +96,28 @@ pub(crate) struct ClusterSpan {
     /// The largest any leaf or group is drawn along any of its axes, as a
     /// multiple of the element.
     pub reach: f32,
+    /// How many times as large the finest groups stand for the twigs too that
+    /// a near tree draws, at `TWIGS[1]` pixels a metre.
+    pub twigs: f32,
 }
 
+/// The scales of view, in pixels a metre, between which a tree's twigs come
+/// to be drawn no thinner than a stroke (`ribbon_weight` in ribbon.wgsl).
+const TWIGS: [f64; 2] = [25.0, STROKE[2]];
+/// The radius of a stroke at the second, in metres.
+pub(super) const TWIG: f64 = STROKE[0] / TWIGS[1];
+
 impl ClusterSpan {
+    /// How many times as large its groups are drawn at `scale` pixels a metre
+    /// where the tree's twigs are not drawn. A near tree's are `STROKE[0]`
+    /// pixels wide at least, so they take less of the view the closer it is.
+    pub(crate) fn for_twigs(&self, scale: f32) -> f32 {
+        let [from, at] = TWIGS.map(|v| v as f32);
+        let t = ((scale - from) / (at - from)).clamp(0.0, 1.0);
+        let wider = t * t * (3.0 - 2.0 * t) * at / scale.max(at * 0.25);
+        1.0 + (self.twigs - 1.0) * wider
+    }
+
     pub(crate) fn node_count(&self) -> u32 {
         self.counts.iter().sum()
     }
@@ -176,24 +198,28 @@ pub(super) fn pack(
             .collect()
         };
 
+    let grown = enlarged(instances.source_prefix, instances.overlap).into();
+    let alone = |i: u32| {
+        let own = instances.leaves[i as usize];
+        instances.reference.moved(own, &reference, grown)
+    };
+    let turned = |i: u32| u32::from(mirrored(alone(i))) * LEAF_CHIRALITY_BIT;
     let mut leaves: Vec<CrownLeaf> = match own {
         Some(level) => {
-            let leaf = |p| CrownLeaf {
+            let leaf = |p: &CrownPiece| CrownLeaf {
                 words: words(p),
                 shape: shape(p),
-                meta: u32::from(p.sky),
+                meta: u32::from(p.sky) | turned(p.largest),
             };
             level.pieces.iter().map(leaf).collect()
         }
         None => {
-            let grown = enlarged(instances.source_prefix, instances.overlap).into();
             let leaf = |&i: &u32| {
-                let own = instances.leaves[i as usize];
                 let sky = instances.sky_visibility.get(i as usize);
                 CrownLeaf {
-                    words: instances.reference.moved(own, &reference, grown),
+                    words: alone(i),
                     shape: limb(i),
-                    meta: u32::from(sky.copied().unwrap_or(255)),
+                    meta: u32::from(sky.copied().unwrap_or(255)) | turned(i),
                 }
             };
             crown.order.iter().map(leaf).collect()
@@ -206,7 +232,10 @@ pub(super) fn pack(
         ),
         None => parents(0, &mut crown.order.iter().copied().enumerate()),
     };
-    let mut turned: Vec<bool> = leaves.iter().map(|l| mirrored(l.words)).collect();
+    let mut turned: Vec<bool> = leaves
+        .iter()
+        .map(|l| l.meta & LEAF_CHIRALITY_BIT != 0)
+        .collect();
     for (leaf, (parent, anchor)) in leaves.iter_mut().zip(&above) {
         leaf.meta |= parent << LEAF_PARENT_SHIFT | u32::from(*anchor) * LEAF_ANCHOR_BIT;
     }
@@ -252,6 +281,7 @@ pub(super) fn pack(
                 .chain(singles)
                 .filter(|r| r.is_finite())
                 .fold(0.0, f32::max),
+            twigs: crown.near as f32,
         },
         leaves,
         nodes,
@@ -346,6 +376,8 @@ mod tests {
         assert_eq!(groups.len(), far.leaves.len());
         for (group, leaf) in groups.iter().zip(&far.leaves) {
             assert_eq!((group.words, group.shape), (leaf.words, leaf.shape));
+            let turned = leaf.meta & LEAF_CHIRALITY_BIT != 0;
+            assert_eq!(group.sky_vis & CLUSTER_CHIRALITY_BIT != 0, turned);
         }
     }
 

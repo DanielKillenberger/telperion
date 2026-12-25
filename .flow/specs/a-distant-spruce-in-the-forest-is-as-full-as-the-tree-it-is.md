@@ -40,9 +40,11 @@ The accepted Norway spruce, 30 years, forest renderer, 1920 x 1080, normal lens.
 
 - Host, 25 Dec 2026: the fault is on master too, so the leaf stack need not wait for it. It matters for our own renderer inside three.js, the landscape page and the film.
 - **One rule, the core's (builder, 25 Dec 2026).** The trial for R1 showed that #354's groups close the crown at 100 m with about as many pieces. The core now hands out one crown's groups at doubling sizes (`crown_levels`), each lying in one of the next, and the forest stores them. Its own 30 % sample, joining and enlargement are deleted.
-- **Groups stand for the twigs that are not drawn.** A far tree draws no wood under 14 mm in radius. On a birch that is 7 % of the cover, so each size is solved to the crown with all its wood.
+- **Groups stand for the twigs that are not drawn.** A far tree draws no wood under 14 mm in radius. On a birch that is 7 % of the cover, so each size is solved to the crown with all its wood. Near by, where a full tree draws its twigs a pixel wide at least, a tree without its full mesh has its groups that much larger, by a number the core solves per tree.
+- **One crown while detail glides in.** The full mesh holds the same groups as the far crown, so they open into their leaves in place. Drawing both crowns at smaller scale, as before, covered 0.72 to 0.89 half way.
+- **Cover is measured on black trees at the full screen.** The first test's crop changed which trees count as near, and a bright leaf counted as part sky (review round 1).
 - **A tree is packed off the render thread.** Solving takes 0.05 to 0.25 s a tree. The Landscape workers pack a year after its growth steps, so no tree waits for another's pack, and a year that the next soon replaces is solved on fewer samples.
-- **What it costs.** The flight is 8.7 % faster on average and holds 4.7 % more memory, but its two lightest views take 26 and 33 % longer. The Landscape valley grows in 61 s instead of 49 s.
+- **What it costs.** The flight is 12.7 % faster on average and holds 3.9 % more memory, but its two lightest views take 21 and 32 % longer. The Landscape valley grows in 61 s instead of 49 s.
 - **Result.** `.flow/evidence/a-distant-spruce-in-the-forest-is-as-full-as-the-tree-it-is/RESULT.md`.
 
 ## Friction
@@ -52,6 +54,7 @@ The accepted Norway spruce, 30 years, forest renderer, 1920 x 1080, normal lens.
 - The leaf stack was squashed into master under this branch (30 minutes): a branch on a stack goes onto master as one commit of its own.
 - Uncommitted work lost to `git checkout <file>` (15 minutes): the builder's own slip.
 - The Landscape valley's growing time was measured last (two hours): proposed as a line in `docs/gpu-tests.md`, for the host to decide.
+- The first cover test measured another view than the forest draws (three hours): the builder's own error, cured by drawing the real screen.
 
 ## Open Questions
 

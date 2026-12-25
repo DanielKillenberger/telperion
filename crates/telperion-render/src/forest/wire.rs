@@ -53,6 +53,11 @@ pub(crate) fn decode_hero(bytes: &[u8]) -> Result<HeroMesh> {
     let length = r.count(1)?;
     let (mesh, _) = decode_tree_mesh(r.take(length)?)?;
     let crown = packed::read_crown(&mut r)?;
+    if crown.leaves.len() != mesh.foliage.instances.len() {
+        return Err(RenderError::InvalidInput(
+            "hero mesh crown does not hold its leaves".into(),
+        ));
+    }
     if r.remaining() != 0 {
         return Err(RenderError::InvalidInput(
             "trailing bytes in hero mesh wire payload".into(),
@@ -851,6 +856,11 @@ mod tests {
         let hero = decode_hero(&refine_hero(&session).unwrap()).unwrap();
         let packed = HeroMesh::packed(Arc::new(session.drawn(8.0).unwrap())).unwrap();
         assert_eq!(hero.crown, packed.crown);
+        let bare = HeroMesh {
+            crown: Some(Arc::default()),
+            ..packed
+        };
+        assert!(decode_hero(&encode_hero(&bare).unwrap()).is_err());
         let full = &hero.mesh;
         assert_eq!(full.curve, session.drawn(8.0).unwrap().curve);
         assert!(full

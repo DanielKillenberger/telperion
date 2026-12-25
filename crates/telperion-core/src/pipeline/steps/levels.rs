@@ -46,11 +46,31 @@ pub struct CrownLevel {
 
 /// Groups at doubling sizes, the finest first. A level's groups lie in the
 /// next level's, in the same order.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CrownLevels {
     /// Every leaf, group after group at each level.
     pub order: Vec<u32>,
     pub levels: Vec<CrownLevel>,
+    /// How many times as large the finest pieces cover what the crown does
+    /// with its thin wood as wide as `CrownRequest::stroke`.
+    pub near: f64,
+}
+
+impl CrownLevels {
+    /// Every leaf by itself.
+    fn alone(leaves: usize) -> Self {
+        Self {
+            order: (0..leaves as u32).collect(),
+            levels: Vec::new(),
+            near: 1.0,
+        }
+    }
+}
+
+impl Default for CrownLevels {
+    fn default() -> Self {
+        Self::alone(0)
+    }
 }
 
 /// The share of the groups allowed that is aimed at, and the guesses it takes.
@@ -90,6 +110,8 @@ pub struct CrownRequest {
     pub levels: usize,
     /// Wood under this radius in metres is not drawn beside the groups.
     pub thin: f64,
+    /// The least radius in metres a tree near by draws that wood with.
+    pub stroke: f64,
     /// Another year soon takes this one's place: a rougher look will do.
     pub passing: bool,
 }
@@ -108,10 +130,7 @@ pub fn crown_levels(
     let crown = Crown::new(element, instances, 0).filter(|_| !drawn.is_empty());
     let Some(crown) = crown else {
         // No coarse mesh to stand for a group: every leaf by itself.
-        return CrownLevels {
-            order: (0..instances.len() as u32).collect(),
-            levels: Vec::new(),
-        };
+        return CrownLevels::alone(instances.len());
     };
     let stamp = Stamp::new(element, drawn);
     let (low, high) = extent(crown.middles());
@@ -124,15 +143,17 @@ pub fn crown_levels(
         false => QUICK,
     };
     let mut under = Cover::new(middle, reach, 0.25, look);
-    cover_runs(curve, |r| r >= request.thin, &mut under);
+    cover_runs(curve, |r| r >= request.thin, 0.0, &mut under);
     let mut cover = under.clone();
-    cover_runs(curve, |r| r < request.thin, &mut cover);
+    cover_runs(curve, |r| r < request.thin, 0.0, &mut cover);
     crown.cover(&mut cover);
     let whole = cover.area();
+    cover_runs(curve, |r| r < request.thin, request.stroke, &mut cover);
+    let bold = cover.area();
     let boxes = crown.boxes(0.0);
     let (mut size, mut groups) = finest(&boxes, sides.length(), request.most.max(1));
     let (mut wide, mut sums) = (1.0, Vec::new());
-    let mut levels = Vec::new();
+    let (mut levels, mut near) = (Vec::new(), 1.0);
     while levels.len() < request.levels {
         sums = crown.sums(&boxes.order, &groups, &sums, &stamp);
         let of = |leaves: &Range<usize>| &boxes.order[leaves.clone()];
@@ -142,6 +163,13 @@ pub fn crown_levels(
             fits.iter()
                 .for_each(|fit| fit.widened(wide).cover(&stamp.solid, stamp.held, cover));
         });
+        if levels.is_empty() && bold > whole {
+            near = solved(bold, &under, 1.0, &|near, cover| {
+                let larger = |fit: &Fit| fit.widened(wide).scaled(near);
+                fits.iter()
+                    .for_each(|fit| larger(fit).cover(&stamp.solid, stamp.held, cover));
+            });
+        }
         let piece =
             |(group, fit): (&(_, _), &Fit)| crown.stamped(of(&group.0), group, &fit.widened(wide));
         levels.push(CrownLevel {
@@ -157,6 +185,7 @@ pub fn crown_levels(
     CrownLevels {
         order: boxes.order,
         levels,
+        near,
     }
 }
 
@@ -202,6 +231,7 @@ mod tests {
             most,
             levels,
             thin,
+            stroke: 0.0,
             passing: false,
         }
     }
@@ -253,6 +283,22 @@ mod tests {
         for (all, few) in widths(0.0).into_iter().zip(widths(0.014)) {
             assert!((1.01..1.5).contains(&(few / all)), "{}", few / all);
         }
+    }
+
+    #[test]
+    fn near_groups_grow_for_twigs_drawn_wider_than_they_are() {
+        let tree = spruce();
+        let (element, leaves) = (&tree.foliage.element, &tree.foliage.instances);
+        let near = |stroke: f64| {
+            let asked = CrownRequest {
+                stroke,
+                ..asked(leaves.len() / 4, 1, 0.014)
+            };
+            crown_levels(element, coarsest(element), leaves, &tree.curve, asked).near
+        };
+        let [none, thin, wide] = [0.0, 0.004, 0.008].map(near);
+        assert_eq!(none, 1.0);
+        assert!(1.0 < thin && thin < wide && wide < 1.5, "{thin} {wide}");
     }
 
     #[test]

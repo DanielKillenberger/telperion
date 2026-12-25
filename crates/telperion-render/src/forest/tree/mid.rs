@@ -31,18 +31,6 @@ pub(super) fn mid_ownership(
     rig: MotionRig,
     thin: f64,
 ) -> Result<(Vec<MotionLimb>, Vec<u32>)> {
-    // Mesh wire runs are consumed here before the curve GPU packer.
-    for run in &curve.runs {
-        if run.count == 0
-            || run
-                .first
-                .checked_add(run.count)
-                .is_none_or(|end| end as usize > curve.points.len())
-            || (run.parent != u32::MAX && run.parent as usize >= curve.runs.len())
-        {
-            return Err(RenderError::InvalidInput("invalid motion run".into()));
-        }
-    }
     // TreeMesh carries the rig only. Invert MotionRig::compute's bounded
     // branch frequency to recover its effective modulus.
     let moe = (f64::from(rig.branch_freq) / 1.10).powi(2);
