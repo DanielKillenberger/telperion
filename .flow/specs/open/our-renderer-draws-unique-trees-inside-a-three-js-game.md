@@ -26,10 +26,11 @@ When the four specs have landed, the host measures the prototype's page again. T
 - **R5** Wind and seasons.
 - **R6** Speed, whole pictures with shadows and wind, camera turning, RTX 3080, 2560x1440: 1,000 trees from the high camera at 60 pictures a second with 99 % under 16.7 ms. The bars for 4,000 trees and for the ground view are set by the host from the measurement in the start condition, before the builder begins, and `telperion/forest` on the same wood is measured beside it.
 - **R7** Memory: what 1,000 and 4,000 trees take on the card and in the browser is measured, lowered where it is waste, and written in the README. The prototype took 2.2 GB on the card and about 5 GB of browser memory for 1,000.
-- **R8** Line of sight, `telperion/sight`, answers for these trees too.
-- **R9** No private part of three.js is used without a test that fails when it changes. The prototype needs two: `countSamples`, and the game's shadow maps through `renderer.backend.get`. A public way, or a fix sent to three.js with the owner's word, is preferred.
-- **R10** Our Studio, landscape page and Unreal plugin draw as before.
-- **R11** The README's first forest example uses it, it is tried in an empty project, and the package's size ceilings are set from the measured size. The prototype's renderer module was 1.13 MB with brotli.
+- **R8** Line of sight, `telperion/sight`, answers for these trees too, with the same calls. Today a sight object is made per model, 60 to 180 ms and about 300 KB each, which for 4,000 unique trees would be over 1 GB and minutes of work. The builder proposes to the host how unique trees get theirs, such as made in the growing worker, coarser, or only for trees a line can reach, and what it costs in time, memory and agreement with the drawn tree.
+- **R9** One list of trees serves both renderers. A game that keeps place, turn, size, species, age and seed for each tree can give the same list to `telperion/forest` on WebGL and to this entry on WebGPU, and a tree of the same species, age and seed is the same tree in both. The README shows it, and says that the WebGL forest repeats a few models while this one grows each.
+- **R10** No private part of three.js is used without a test that fails when it changes. The prototype needs two: `countSamples`, and the game's shadow maps through `renderer.backend.get`. A public way, or a fix sent to three.js with the owner's word, is preferred.
+- **R11** Our Studio, landscape page and Unreal plugin draw as before.
+- **R12** The README's first forest example uses it, it is tried in an empty project, and the package's size ceilings are set from the measured size. The prototype's renderer module was 1.13 MB with brotli.
 
 ## Boundaries
 
@@ -42,6 +43,7 @@ When the four specs have landed, the host measures the prototype's page again. T
 
 - The renderer's Wasm is loaded only by games that use this entry.
 - 25 Dec 2026, host's verdict on the prototype: joining feasible, speed not yet. The owner's word was to go into the full version once feasibility is confirmed. The host therefore goes at once into the speed work the full version needs, and not yet into the entry. That work helps the landscape page and the film in any case.
+- 25 Dec 2026: the first user draws with WebGL 2 and would try this entry in a separate WebGPU scene, with the same placements and the same sight checks. Hence R9 and the wording of R8.
 
 ## Open Questions
 
