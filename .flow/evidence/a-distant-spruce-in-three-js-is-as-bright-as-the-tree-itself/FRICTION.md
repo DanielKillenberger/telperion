@@ -10,3 +10,9 @@ Every change of a step's normals or widths was judged on seven trees, which is
 minutes before most of them. Six rounds cost about two hours. A core-only
 measure of how a step's blades face, against how the finest mesh does, would
 have told three of the six apart in seconds without the card.
+
+## 25 Dec 2026, 17:10: reading a picture back in JavaScript was most of a grown tree's time
+
+`Float32Array.from(raw, fn)` over half floats made a grown oak 82 s and all
+grown trees more than the queue's 30 minutes, so they had been checked in part
+only. A plain loop makes the oak 22 s and all of them fit one run. Fixed here.
