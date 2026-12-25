@@ -291,7 +291,8 @@ fn unit_of(at: vec4<u32>) -> Unit {
     unit.outward = outward;
     unit.crown_depth = crown_depth;
     unit.overhead = overhead;
-    unit.lit = leaf.lit;
+    // Its few steps end at none, and no leaf is without.
+    unit.lit = max(leaf.lit, 1e-3);
     unit.volumetric = volumetric;
     unit.tint = forest_leaf_tint(leaf, mat);
     unit.withered = leaf.withered;
