@@ -136,7 +136,8 @@ pub(super) fn write_sway(
     w.u32(u32::from(solver.touched()) * TOUCHED | u32::from(solver.contact_moved()) * MOVED);
     w.len(solver.poses().len())?;
     for limb in solver.poses().iter().zip(solver.twigs()) {
-        w.out.extend_from_slice(bytemuck::bytes_of(&Moved::of(limb)));
+        w.out
+            .extend_from_slice(bytemuck::bytes_of(&Moved::of(limb)));
     }
     Ok(())
 }
