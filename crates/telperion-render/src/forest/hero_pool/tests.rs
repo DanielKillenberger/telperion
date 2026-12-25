@@ -1,9 +1,9 @@
 //! LRU promotion and eviction of mesh, recipe and streamed Hero sources.
 use super::*;
-use crate::{pass::Surface, STILL_FORMAT};
+use crate::{pass::Surface, shadow::Shadow, wind::WindGpu, STILL_FORMAT};
 use telperion_core::{mesh, presets::Preset};
 
-fn make_context(gpu: &Gpu) -> (Scene, Shadow, FoliagePipelines, wgpu::BindGroupLayout) {
+fn make_context(gpu: &Gpu) -> (Scene, FoliagePipelines) {
     let surface = Surface {
         format: STILL_FORMAT,
         samples: 1,
@@ -14,7 +14,7 @@ fn make_context(gpu: &Gpu) -> (Scene, Shadow, FoliagePipelines, wgpu::BindGroupL
     let wind_layout = WindGpu::make_layout(gpu);
     let foliage_pipelines =
         FoliagePipelines::new(gpu, scene.layout(), &shadow, &wind_layout, surface, surface);
-    (scene, shadow, foliage_pipelines, wind_layout)
+    (scene, foliage_pipelines)
 }
 
 #[test]
@@ -22,7 +22,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         return;
     };
-    let (scene, shadow, pipelines, wind_layout) = make_context(&gpu);
+    let (scene, pipelines) = make_context(&gpu);
     let mut f0 = Preset::OregonWhiteOak.parameters();
     f0.age = 10.0;
     let m0 = Arc::new(mesh::drawn(&f0).expect("tree 0"));
@@ -48,10 +48,8 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
         .promote(
             &gpu,
             &scene,
-            &shadow,
             &pipelines,
             &mut foliage_arena,
-            &wind_layout,
             &[0, 1],
             lookup,
         )
@@ -72,10 +70,8 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
         .promote(
             &gpu,
             &scene,
-            &shadow,
             &pipelines,
             &mut foliage_arena,
-            &wind_layout,
             &[0],
             inc_lookup,
         )
@@ -85,10 +81,8 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
         .promote(
             &gpu,
             &scene,
-            &shadow,
             &pipelines,
             &mut foliage_arena,
-            &wind_layout,
             &[0, 1, 2, 3],
             inc_lookup,
         )
@@ -115,16 +109,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
 
     // Frame 2: touch slot 0 so slot 1 becomes the LRU victim.
     let n = pool
-        .promote(
-            &gpu,
-            &scene,
-            &shadow,
-            &pipelines,
-            &mut foliage_arena,
-            &wind_layout,
-            &[0],
-            lookup,
-        )
+        .promote(&gpu, &scene, &pipelines, &mut foliage_arena, &[0], lookup)
         .expect("touch 0");
     assert_eq!(n, 0);
 
@@ -133,10 +118,8 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
         .promote(
             &gpu,
             &scene,
-            &shadow,
             &pipelines,
             &mut foliage_arena,
-            &wind_layout,
             &[0, 2],
             lookup,
         )
@@ -155,10 +138,8 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
         .promote(
             &gpu,
             &scene,
-            &shadow,
             &pipelines,
             &mut foliage_arena,
-            &wind_layout,
             &[0, 2, 1],
             lookup,
         )
@@ -176,10 +157,8 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
         .promote_mesh(
             &gpu,
             &scene,
-            &shadow,
             &pipelines,
             &mut foliage_arena,
-            &wind_layout,
             (7, &mesh::drawn(&f1).expect("tree 7"), [0.0; 4], None),
             &[0, 2],
             |_| true,
@@ -190,10 +169,8 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
         .promote_mesh(
             &gpu,
             &scene,
-            &shadow,
             &pipelines,
             &mut foliage_arena,
-            &wind_layout,
             (7, &mesh::drawn(&f1).expect("tree 7"), [0.0; 4], None),
             &[0],
             |_| true,

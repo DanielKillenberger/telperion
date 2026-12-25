@@ -350,10 +350,10 @@ impl ForestTree {
         self.hero_wind_blend.clamp(0.0, 1.0)
     }
 
+    /// Steps `slot`'s solver to `seconds`; whether its poses may have changed.
     pub(crate) fn update_hero_wind(
         &self,
         slot: &mut HeroSlot,
-        gpu: &Gpu,
         world_row: &SceneRow,
         seconds: f32,
         wind_revision: u64,
@@ -377,19 +377,17 @@ impl ForestTree {
                 local_dir_rad,
                 world_row.wind_gust as f32,
             );
-            slot.wind_gpu.upload(gpu, &mut slot.wind);
             slot.wind_revision = wind_revision;
             true
         } else if slot.wind.touched() {
             slot.wind_time = seconds;
             slot.wind.advance_lagged(seconds, 0.0, 0.0, 0.0, 0.0);
-            slot.wind_gpu.upload(gpu, &mut slot.wind);
             slot.wind_revision = wind_revision;
             true
         } else {
             slot.wind_time = seconds;
             slot.wind_revision = wind_revision;
-            reset_hero_wind(slot, gpu)
+            slot.wind.calm()
         }
     }
 
@@ -473,15 +471,6 @@ impl ForestTree {
             &local_light,
             View::Whole,
         );
-    }
-}
-
-pub(crate) fn reset_hero_wind(slot: &mut HeroSlot, gpu: &Gpu) -> bool {
-    if slot.wind.calm() {
-        slot.wind_gpu.upload(gpu, &mut slot.wind);
-        true
-    } else {
-        false
     }
 }
 

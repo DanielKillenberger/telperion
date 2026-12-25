@@ -163,14 +163,6 @@ impl WindGpu {
         &self.group
     }
 
-    pub(crate) fn bytes(&self) -> u64 {
-        [&self.limbs, &self.rides]
-            .into_iter()
-            .flatten()
-            .map(|h| h.buffer().size())
-            .sum()
-    }
-
     /// Writes the solver's limbs, each pose beside its twigs, and the rides
     /// of a waking solver when they changed.
     pub fn upload(&mut self, gpu: &Gpu, solver: &mut WindSolver) {

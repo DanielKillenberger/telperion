@@ -22,7 +22,7 @@ use crate::{
         reflection::PlanarReflection,
         shadow_pack::ShadowState,
         terrain::{TerrainGpu, TerrainPipelines},
-        tree::{reset_hero_wind, ForestTree},
+        tree::ForestTree,
         undergrowth::{UndergrowthGpu, UndergrowthPipelines},
         wind_pool::ForestWindPool,
         TierPolicy, TreePlacement,
@@ -90,7 +90,6 @@ pub struct ForestRenderer {
     pub(super) atlas: crate::material_atlas::MaterialAtlas,
     pub(super) csm: ForestShadow,
     pub(super) foliage_pipelines: FoliagePipelines,
-    pub(super) wind_layout: wgpu::BindGroupLayout,
     pub(super) wood_arena: WoodArena,
     pub(super) curve_arena: ForestCurveArena,
     pub(super) foliage_arena: FoliageArena,
@@ -230,7 +229,6 @@ impl ForestRenderer {
             csm,
             atlas,
             foliage_pipelines,
-            wind_layout,
             wood_arena,
             curve_arena,
             foliage_arena,
@@ -567,7 +565,7 @@ impl ForestRenderer {
                 self.wind_active = false;
             }
             for slot in self.hero_pool.slots_mut() {
-                if reset_hero_wind(slot, &self.gpu) {
+                if slot.wind.calm() {
                     reset = true;
                 }
             }
@@ -641,7 +639,7 @@ impl ForestRenderer {
         for slot in self.hero_pool.slots_mut() {
             if let Some(tree) = self.trees.get(slot.tree_id) {
                 let contacts = self.felling.pressing(slot.tree_id, &self.contacts);
-                if tree.update_hero_wind(slot, &self.gpu, &world_row, seconds, next_rev, contacts) {
+                if tree.update_hero_wind(slot, &world_row, seconds, next_rev, contacts) {
                     hero_updated = true;
                 }
             }

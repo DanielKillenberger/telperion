@@ -239,10 +239,8 @@ impl ForestRenderer {
         let placed = self.hero_pool.promote_mesh(
             &self.gpu,
             &self.scene,
-            &self.shadow,
             &self.foliage_pipelines,
             &mut self.foliage_arena,
-            &self.wind_layout,
             (
                 id,
                 mesh.as_ref(),

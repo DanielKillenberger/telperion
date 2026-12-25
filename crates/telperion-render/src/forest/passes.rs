@@ -12,7 +12,7 @@ use crate::{
         csm::{bounds_overlap, fit_near_light, intersects_near_frustum, NEAR_HALF_EXTENT_M},
         renderer::{union_bounds, ForestRenderer, ForestStats},
         shadow_pack::ShadowFootprint,
-        tree::{active_foliage_count_for, reset_hero_wind, WIDE_SHADOW_TEXEL_M},
+        tree::{active_foliage_count_for, WIDE_SHADOW_TEXEL_M},
         ForestTier,
     },
     pass::Target,
@@ -785,10 +785,8 @@ impl ForestRenderer {
             let promoted = self.hero_pool.ensure_heroes(
                 &self.gpu,
                 &self.scene,
-                &self.shadow,
                 &self.foliage_pipelines,
                 &mut self.foliage_arena,
-                &self.wind_layout,
                 heroes,
                 // A streamed tree is never resolved here: its slot was
                 // built from a submitted mesh in `stage_streaming_heroes`.
@@ -824,7 +822,6 @@ impl ForestRenderer {
                     {
                         self.trees[id].update_hero_wind(
                             slot,
-                            &self.gpu,
                             world_row,
                             self.wind_time,
                             self.wind_revision,
@@ -832,7 +829,7 @@ impl ForestRenderer {
                         );
                     }
                 } else {
-                    reset_hero_wind(slot, &self.gpu);
+                    slot.wind.calm();
                 }
             }
         }

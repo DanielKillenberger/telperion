@@ -8,6 +8,7 @@ mod curve_arena;
 mod felling;
 mod foliage_select;
 mod gpu_table;
+mod hero_detail;
 mod hero_pool;
 pub mod landscape;
 mod near_pack;

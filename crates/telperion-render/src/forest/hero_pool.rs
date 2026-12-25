@@ -11,9 +11,8 @@
 use std::sync::Arc;
 
 use telperion_core::{
-    foliage::{Leaf, Reference},
-    mesh::TreeMesh,
-    surface::POINT_WORDS,
+    foliage::Reference,
+    mesh::{self, TreeMesh},
     Family,
 };
 
@@ -22,22 +21,14 @@ use crate::{
     device::{Gpu, RenderError, Result},
     foliage::{Foliage, FoliagePipelines},
     forest::{
-        arena::{
-            build_morton_clusters, f16_abs, ClusterNodeGpu, ClusterSpan, DetailFoliagePage,
-            FoliageArena, FoliageSpan, CLUSTER_NODE_BYTES,
-        },
-        curve_arena::{
-            pack_detail_tree_curve, CurvePage, CurveSegmentGpu, CurveSpan, PAGE_SEGMENT_CEILING,
-            POINT_BYTES, SEGMENT_BYTES,
-        },
+        arena::{ClusterSpan, DetailFoliagePage, FoliageArena, FoliageSpan, CLUSTER_NODE_BYTES},
+        curve_arena::{CurvePage, CurveSpan, POINT_BYTES, SEGMENT_BYTES},
+        hero_detail::{DetailCurve, DetailFoliage, HeroDetail, LEAF_BYTES},
     },
     scene::Scene,
     select::Level,
-    shadow::Shadow,
-    wind::{WindGpu, WindSolver},
+    wind::WindSolver,
 };
-
-const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
 
 /// Default maximum number of concurrently resident full-detail tree slots.
 pub(crate) const DEFAULT_HERO_CAPACITY: usize = 16;
@@ -90,24 +81,6 @@ impl HeroSource {
     }
 }
 
-struct DetailCurvePayload {
-    points: Vec<[u32; POINT_WORDS]>,
-    segments: Vec<CurveSegmentGpu>,
-}
-
-struct DetailFoliagePayload {
-    bucket: u32,
-    placements: Vec<Leaf>,
-    leaf_limbs: Vec<u32>,
-    sky_vis: Vec<u8>,
-    clusters: Vec<ClusterNodeGpu>,
-    base_count: u32,
-    base_clusters: ClusterSpan,
-    extra_clusters: ClusterSpan,
-    reference: Reference,
-    max_leaf_scale: f32,
-}
-
 pub(crate) struct DetailFoliageMeta {
     pub(crate) reference: Reference,
     pub(crate) span: FoliageSpan,
@@ -125,7 +98,6 @@ pub(crate) struct HeroSlot {
     pub(crate) organ: Option<Foliage>,
     pub(crate) organ_reference: Option<(Reference, f32)>,
     pub(crate) wind: WindSolver,
-    pub(crate) wind_gpu: WindGpu,
     pub(crate) wind_time: f32,
     pub(crate) wind_revision: u64,
     pub(crate) organ_uniform: Option<Owned>,
@@ -133,123 +105,29 @@ pub(crate) struct HeroSlot {
 }
 
 impl HeroSlot {
+    /// A slot around `detail`, whose pages are not written yet: the tree's
+    /// solver and, where it bears one, its organ on the card.
     #[allow(clippy::too_many_arguments)]
-    fn build(
+    fn new(
         gpu: &Gpu,
         scene: &Scene,
-        _shadow: &Shadow,
         foliage_pipelines: &FoliagePipelines,
-        foliage_arena: &mut FoliageArena,
-        wind_layout: &wgpu::BindGroupLayout,
         tree_id: usize,
         last_used_frame: u64,
-        mesh: &TreeMesh,
+        organ_mesh: Option<&mesh::Foliage>,
+        organ_limbs: Option<Vec<u32>>,
+        wind: WindSolver,
         stalk: [f32; 4],
-        base_resident_count: Option<u32>,
-        hard_limit: u64,
-    ) -> Result<(
-        Self,
-        Option<DetailCurvePayload>,
-        Option<DetailFoliagePayload>,
-    )> {
-        crate::submit::fits(&gpu.device.limits(), mesh)?;
-
-        let mut wind = WindSolver::default();
-        wind.set_tree(
-            &mesh.curve,
-            mesh.motion,
-            mesh.bounds,
-            Some(&mesh.foliage.instances),
-            mesh.organ.as_ref().map(|o| &o.instances),
-        );
-        let run_to_limb = wind.run_to_limb().to_vec();
-        let (foliage_map, organ_map) = wind.take_lazy_maps();
-
-        let curve_payload = if !mesh.curve.runs.is_empty() {
-            let (points, segments) = pack_detail_tree_curve(&mesh.curve, &run_to_limb);
-            (!points.is_empty() && !segments.is_empty())
-                .then_some(DetailCurvePayload { points, segments })
-        } else {
-            None
-        };
-
-        let foliage_payload = if !mesh.foliage.instances.is_empty() {
-            let bucket = foliage_arena.intern_element(&mesh.foliage.element)?;
-            let (elem_sphere, elem_normal) = foliage_arena
-                .bucket(bucket)
-                .map_or(([0.0, 0.0, 0.0, 0.05], [0.0; 3]), |b| {
-                    (b.sphere, b.elem_normal)
-                });
-            let mut placements = mesh.foliage.instances.leaves.clone();
-            let mut leaf_limbs = foliage_map.unwrap_or_default();
-            let total = placements.len();
-            let mut sky_vis = if mesh.foliage.instances.sky_visibility.len() == total {
-                mesh.foliage.instances.sky_visibility.clone()
-            } else {
-                Vec::new()
-            };
-            let max_leaf_scale = placements
-                .iter()
-                .map(|w| f16_abs((w[2] >> 16) as u16))
-                .filter(|s| s.is_finite())
-                .fold(0.0_f32, f32::max);
-            let base_count = base_resident_count
-                .map_or_else(
-                    || foliage_arena.resident_count_for_full(total),
-                    |c| c as usize,
-                )
-                .min(total);
-            let mut clusters = Vec::new();
-            let has_limbs = leaf_limbs.len() == total;
-            let has_sky = sky_vis.len() == total;
-            let base_clusters = build_morton_clusters(
-                &mut placements[..base_count],
-                has_limbs.then(|| &mut leaf_limbs[..base_count]),
-                has_sky.then(|| &mut sky_vis[..base_count]),
-                mesh.foliage.instances.reference,
-                elem_sphere,
-                elem_normal,
-                &mut clusters,
-            );
-            let extra_clusters = if base_count < total {
-                build_morton_clusters(
-                    &mut placements[base_count..],
-                    has_limbs.then(|| &mut leaf_limbs[base_count..]),
-                    has_sky.then(|| &mut sky_vis[base_count..]),
-                    mesh.foliage.instances.reference,
-                    elem_sphere,
-                    elem_normal,
-                    &mut clusters,
-                )
-            } else {
-                ClusterSpan::default()
-            };
-            Some(DetailFoliagePayload {
-                bucket,
-                placements,
-                leaf_limbs,
-                sky_vis,
-                clusters,
-                base_count: base_count as u32,
-                base_clusters,
-                extra_clusters,
-                reference: mesh.foliage.instances.reference,
-                max_leaf_scale,
-            })
-        } else {
-            None
-        };
-        validate_detail_payload(curve_payload.as_ref(), foliage_payload.as_ref(), hard_limit)?;
-
+    ) -> Self {
         let (organ, organ_reference, organ_uniform, organ_group) =
-            match mesh.organ.as_ref().filter(|o| !o.instances.is_empty()) {
+            match organ_mesh.filter(|o| !o.instances.is_empty()) {
                 Some(organ_mesh) => {
                     let mut organ = Foliage::with_pipelines(gpu, foliage_pipelines, true);
                     organ.inspect(gpu, foliage_pipelines.inspecting);
                     organ.set_emerge_coeff(super::tree::HERO_EMERGE_BAND_COEFF);
                     organ.set_stalk(stalk[0], stalk[3], stalk[1]);
                     organ.submit(gpu, organ_mesh, Level::Chosen);
-                    if let Some(limbs) = organ_map {
+                    if let Some(limbs) = organ_limbs {
                         organ.set_limbs(gpu, &limbs);
                     }
                     let radius =
@@ -265,8 +143,7 @@ impl HeroSlot {
                 None => (None, None, None, None),
             };
 
-        let wind_gpu = WindGpu::with_layout(gpu, wind_layout.clone());
-        let slot = Self {
+        Self {
             tree_id,
             last_used_frame,
             detail_curve: None,
@@ -274,18 +151,15 @@ impl HeroSlot {
             organ,
             organ_reference,
             wind,
-            wind_gpu,
             wind_time: 0.0,
             wind_revision: 0,
             organ_uniform,
             organ_group,
-        };
-        Ok((slot, curve_payload, foliage_payload))
+        }
     }
 
     pub(crate) fn bytes(&self) -> u64 {
         self.organ.as_ref().map_or(0, Foliage::bytes)
-            + self.wind_gpu.bytes()
             + self.organ_uniform.as_ref().map_or(0, |b| b.size())
     }
 }
@@ -491,6 +365,45 @@ impl HeroPool {
         curve_bytes + foliage_bytes + slot_bytes
     }
 
+    /// Makes `mesh` ready and puts it into slot `slot_idx`. A mesh refused
+    /// leaves the slot and its pages as they were.
+    fn build_slot(
+        &mut self,
+        gpu: &Gpu,
+        scene: &Scene,
+        foliage_pipelines: &FoliagePipelines,
+        foliage_arena: &mut FoliageArena,
+        (tree_id, mesh, stalk, base_resident): (usize, &TreeMesh, [f32; 4], Option<u32>),
+        (slot_idx, stamp): (usize, u64),
+    ) -> Result<()> {
+        crate::submit::fits(&gpu.device.limits(), mesh)?;
+        let base_count = base_resident.map_or_else(
+            || foliage_arena.resident_count_for_full(mesh.foliage.instances.len()),
+            |count| count as usize,
+        );
+        let detail = HeroDetail::of(mesh, base_count);
+        let hard_limit = self.hard_limit(gpu);
+        detail.validate(hard_limit)?;
+        let bucket = match detail.foliage {
+            Some(_) => foliage_arena.intern_element(&mesh.foliage.element)?,
+            None => 0,
+        };
+        let slot = HeroSlot::new(
+            gpu,
+            scene,
+            foliage_pipelines,
+            tree_id,
+            stamp,
+            mesh.organ.as_ref(),
+            detail.organ_limbs,
+            detail.wind,
+            stalk,
+        );
+        let pages = (detail.curve, detail.foliage);
+        self.install_slot(gpu, slot_idx, slot, pages, bucket, hard_limit);
+        Ok(())
+    }
+
     /// Uploads one newly built slot into its dedicated recyclable page index
     /// (`O(1 slot)` upload bandwidth) and releases its CPU staging vectors.
     fn install_slot(
@@ -498,8 +411,8 @@ impl HeroPool {
         gpu: &Gpu,
         slot_idx: usize,
         mut slot: HeroSlot,
-        curve: Option<DetailCurvePayload>,
-        foliage: Option<DetailFoliagePayload>,
+        (curve, foliage): (Option<DetailCurve>, Option<DetailFoliage>),
+        bucket: u32,
         hard_limit: u64,
     ) {
         while self.slots.len() <= slot_idx {
@@ -547,7 +460,7 @@ impl HeroPool {
             slot.detail_foliage = Some(DetailFoliageMeta {
                 reference: fol.reference,
                 span: FoliageSpan {
-                    bucket: fol.bucket,
+                    bucket,
                     page: slot_idx as u32,
                     first_placement,
                     resident_count: total_count,
@@ -574,10 +487,8 @@ impl HeroPool {
         &mut self,
         gpu: &Gpu,
         scene: &Scene,
-        shadow: &Shadow,
         foliage_pipelines: &FoliagePipelines,
         foliage_arena: &mut FoliageArena,
-        wind_layout: &wgpu::BindGroupLayout,
         wanted: &[usize],
         lookup: F,
     ) -> Result<Vec<usize>>
@@ -616,25 +527,17 @@ impl HeroPool {
                     (victim, true)
                 };
             let resolved = source.resolve()?;
-            let hard_limit = self.hard_limit(gpu);
-            let (slot, curve, foliage) = HeroSlot::build(
+            self.build_slot(
                 gpu,
                 scene,
-                shadow,
                 foliage_pipelines,
                 foliage_arena,
-                wind_layout,
-                tree_id,
-                now,
-                &resolved,
-                stalk,
-                base_resident,
-                hard_limit,
+                (tree_id, &resolved, stalk, base_resident),
+                (slot_idx, now),
             )?;
             if evicted {
                 self.evictions = self.evictions.saturating_add(1);
             }
-            self.install_slot(gpu, slot_idx, slot, curve, foliage, hard_limit);
             promoted.push(tree_id);
         }
         Ok(promoted)
@@ -649,10 +552,8 @@ impl HeroPool {
         &mut self,
         gpu: &Gpu,
         scene: &Scene,
-        shadow: &Shadow,
         foliage_pipelines: &FoliagePipelines,
         foliage_arena: &mut FoliageArena,
-        wind_layout: &wgpu::BindGroupLayout,
         (tree_id, mesh, stalk, base_resident): (usize, &TreeMesh, [f32; 4], Option<u32>),
         protected: &[usize],
         may_evict: impl Fn(usize) -> bool,
@@ -685,25 +586,17 @@ impl HeroPool {
                 (victim, true)
             };
         let stamp = self.frame.wrapping_add(1);
-        let hard_limit = self.hard_limit(gpu);
-        let (slot, curve, foliage) = HeroSlot::build(
+        self.build_slot(
             gpu,
             scene,
-            shadow,
             foliage_pipelines,
             foliage_arena,
-            wind_layout,
-            tree_id,
-            stamp,
-            mesh,
-            stalk,
-            base_resident,
-            hard_limit,
+            (tree_id, mesh, stalk, base_resident),
+            (slot_idx, stamp),
         )?;
         if evicted {
             self.evictions = self.evictions.saturating_add(1);
         }
-        self.install_slot(gpu, slot_idx, slot, curve, foliage, hard_limit);
         Ok(true)
     }
 
@@ -713,10 +606,8 @@ impl HeroPool {
         &mut self,
         gpu: &Gpu,
         scene: &Scene,
-        shadow: &Shadow,
         foliage_pipelines: &FoliagePipelines,
         foliage_arena: &mut FoliageArena,
-        wind_layout: &wgpu::BindGroupLayout,
         wanted: &[usize],
         lookup: F,
     ) -> Result<usize>
@@ -724,77 +615,11 @@ impl HeroPool {
         F: Fn(usize) -> Option<(&'a HeroSource, [f32; 4])>,
     {
         Ok(self
-            .ensure_heroes(
-                gpu,
-                scene,
-                shadow,
-                foliage_pipelines,
-                foliage_arena,
-                wind_layout,
-                wanted,
-                |id| lookup(id).map(|(s, st)| (s, st, None)),
-            )?
+            .ensure_heroes(gpu, scene, foliage_pipelines, foliage_arena, wanted, |id| {
+                lookup(id).map(|(s, st)| (s, st, None))
+            })?
             .len())
     }
-}
-
-fn validate_detail_payload(
-    curve: Option<&DetailCurvePayload>,
-    foliage: Option<&DetailFoliagePayload>,
-    hard_limit: u64,
-) -> Result<()> {
-    if let Some(curve) = curve {
-        let p_bytes = (curve.points.len() as u64)
-            .checked_mul(POINT_BYTES)
-            .unwrap_or(u64::MAX);
-        if curve.points.len() > u32::MAX as usize || p_bytes > hard_limit {
-            return Err(RenderError::Oversize {
-                buffer: "forest detail curve points",
-                bytes: p_bytes,
-                limit: hard_limit,
-            });
-        }
-        let s_bytes = (curve.segments.len() as u64)
-            .checked_mul(SEGMENT_BYTES)
-            .unwrap_or(u64::MAX);
-        if curve.segments.len() as u64 > PAGE_SEGMENT_CEILING || s_bytes > hard_limit {
-            return Err(RenderError::Oversize {
-                buffer: "forest detail curve segments",
-                bytes: s_bytes,
-                limit: hard_limit.min(PAGE_SEGMENT_CEILING * SEGMENT_BYTES),
-            });
-        }
-    }
-    if let Some(fol) = foliage {
-        let count = fol.placements.len() as u64;
-        let p_bytes = count.checked_mul(LEAF_BYTES).unwrap_or(u64::MAX);
-        if count > u64::from(u32::MAX) || p_bytes > hard_limit {
-            return Err(RenderError::Oversize {
-                buffer: "detail foliage placements",
-                bytes: p_bytes,
-                limit: hard_limit,
-            });
-        }
-        let l_bytes = count.checked_mul(4).unwrap_or(u64::MAX);
-        if l_bytes > hard_limit {
-            return Err(RenderError::Oversize {
-                buffer: "detail foliage limbs",
-                bytes: l_bytes,
-                limit: hard_limit,
-            });
-        }
-        let c_bytes = (fol.clusters.len() as u64)
-            .checked_mul(CLUSTER_NODE_BYTES)
-            .unwrap_or(u64::MAX);
-        if c_bytes > hard_limit {
-            return Err(RenderError::Oversize {
-                buffer: "detail foliage clusters",
-                bytes: c_bytes,
-                limit: hard_limit,
-            });
-        }
-    }
-    Ok(())
 }
 
 /// Returns the index of the least-recently-used slot whose `tree_id` is not in `wanted`.
