@@ -240,7 +240,7 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
     );
     let (cap_v, cap_i) = arena.shared_caps();
     assert!(cap_v > 0 && cap_i >= u64::from(close_tris) * 3);
-    assert!(arena.slots()[0].0.active_segments() > 0);
+    assert!(arena.active_segments().0 > 0);
 
     // Repeating exact same pose uses cache cleanly (zero compute dispatch).
     arena
@@ -295,7 +295,7 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
     assert!(arena.transient_bytes() > 0);
 
     arena.clear();
-    assert!(arena.resident_bytes() == 0 && arena.slots().is_empty());
+    assert!(arena.resident_bytes() == 0 && arena.active_segments() == (0, 0));
     let _ = Held::buffer;
 }
 
@@ -529,7 +529,7 @@ fn render_freezes_fade_transition_during_capacity_retry() {
         "fade slot feedback capacity must have grown above initial 64 vertices"
     );
     assert_eq!(
-        grown.curve_arena.slots()[0].0.active_segments(),
+        grown.curve_arena.active_segments().0,
         0,
         "steady slot must remain idle while spawn_blend is frozen at 0.98"
     );
@@ -660,8 +660,8 @@ fn render_freezes_automatic_tier_promotion_during_capacity_retry() {
         grown.curve_arena.shared_caps().0 > 64,
         "steady slot feedback capacity must grow above initial 64 vertices"
     );
-    assert!(grown.curve_arena.slots()[0].0.active_segments() > 0);
-    assert_eq!(grown.curve_arena.slots()[0].1.active_segments(), 0);
+    assert!(grown.curve_arena.active_segments().0 > 0);
+    assert_eq!(grown.curve_arena.active_segments().1, 0);
     assert_eq!(
         still.stats.triangles, expected.stats.triangles,
         "retried render() must match unconstrained reference triangle count"

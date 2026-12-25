@@ -14,7 +14,7 @@ struct CurveFrameConfig {
     max_vertices: u32,
     max_indices: u32,
     max_trees: u32,
-    culling: u32,
+    slack: f32, // how far past the view wood is kept, a share of its distance; below zero all is
     bands: array<vec4f,16>,
 };
 
@@ -142,12 +142,17 @@ fn forest_relief_gate(radius: f32, y: f32, tree: ForestTreeGpu) -> f32 {
     let furrow = select(yf, mix(yf, mf, age), mr > 0.0 || uh > 0.0);
     return smoothstep(0.14, 0.24, furrow);
 }
+// How far past the view's edge wood at `at` is kept (`standing.rs`).
+fn view_slack(at: vec3<f32>) -> f32 {
+    return cfg.slack * (distance(at, cfg.eye.xyz) + 8.0);
+}
 // Whether anything within `reach` of `centre` stands inside the frustum,
 // half a metre let to the wind.
 fn in_view(centre: vec3<f32>, reach: f32) -> bool {
-    if (cfg.culling == 0u) { return true; }
+    if (cfg.slack < 0.0) { return true; }
+    let past = reach + 0.5 + view_slack(centre);
     for (var k = 0u; k < 6u; k++) {
-        if (dot(cfg.planes[k].xyz, centre) + cfg.planes[k].w < -reach - 0.5) { return false; }
+        if (dot(cfg.planes[k].xyz, centre) + cfg.planes[k].w < -past) { return false; }
     }
     return true;
 }
@@ -497,9 +502,9 @@ fn count_segments(
     }
     let max_r = max(p0.radius * detail_scale + br0, p1.radius * detail_scale + br1);
 
-    if (cfg.culling != 0u) {
+    if (cfg.slack >= 0.0) {
         // Pad bounding sphere by 2.5 m so trunk/branch wind sway never clips at screen edges.
-        let sphere_r = half_len + max_r + 2.5;
+        let sphere_r = half_len + max_r + 2.5 + view_slack(world_mid);
         for (var k = 0u; k < 6u; k++) {
             let pl = cfg.planes[k];
             if (dot(pl.xyz, world_mid) + pl.w < -sphere_r) {

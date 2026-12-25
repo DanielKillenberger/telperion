@@ -52,7 +52,7 @@ impl ForestRenderer {
         target: Target<'_>,
         timed: Option<Timed<'_>>,
     ) -> ForestStats {
-        self.draw_core(camera, viewport, target, timed).0
+        self.draw_core(camera, viewport, target, timed, false).0
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -62,7 +62,7 @@ impl ForestRenderer {
         viewport: (u32, u32),
         target: Target<'_>,
     ) -> Result<(ForestStats, u32)> {
-        let (mut stats, snap) = self.draw_core(camera, viewport, target, None);
+        let (mut stats, snap) = self.draw_core(camera, viewport, target, None, true);
         self.check_draw_errors()?;
         let (curve_tris, curve_redraw) =
             self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
@@ -317,6 +317,7 @@ impl ForestRenderer {
         viewport: (u32, u32),
         target: Target<'_>,
         timed: Option<Timed<'_>>,
+        still: bool,
     ) -> (ForestStats, RetrySnapshot) {
         self.recover_from_error();
         self.last_curve_error = None;
@@ -511,7 +512,7 @@ impl ForestRenderer {
             self.revision,
             &lod,
             size,
-            true,
+            still,
             wide_shadow,
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());

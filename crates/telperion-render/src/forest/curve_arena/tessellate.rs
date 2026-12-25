@@ -43,7 +43,7 @@ pub(super) struct CurveFrameConfig {
     pub max_vertices: u32,
     pub max_indices: u32,
     pub max_trees: u32,
-    pub culling: u32,
+    pub slack: f32,
     pub bands: [[f32; 4]; crate::carving::MAX_CARVINGS],
 }
 
@@ -56,7 +56,7 @@ pub(super) struct SlotCacheKey {
     pub detail_hash: u64,
     pub camera: Camera,
     pub viewport: (u32, u32),
-    pub culling: u32,
+    pub slack: f32,
     pub jobs: Vec<CurveJobGpu>,
 }
 
