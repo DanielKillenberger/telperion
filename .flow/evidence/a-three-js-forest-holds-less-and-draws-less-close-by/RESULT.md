@@ -121,6 +121,15 @@ The spruce of #380 and the coarse steps' new wood and light changed the models, 
 - 0.5.0 beside this head, preset's own age and seed: the spruce 12.5 and 19.2 m high, 272 and 753 ms to grow; the oak 10.3 and 9.0 m, 78 and 148 ms; Laurelin 22.8 and 29.7 m.
 - Stands of spruce, pine and oak from above at `"high"`, with and against the sun, show no gaps and no steps in brightness.
 
+Walking from 40 m to 6 m towards a spruce of 25 and one of 40 years at `"high"`, `finest: 0.07`, on 5424090fd: the mean brightness of the tree in the picture where it changes step, in % of the moment before.
+
+| | sun behind | sun ahead |
+| --- | --- | --- |
+| 25 years, at 31.7 and 23.7 m | 101.4, 105.7 | 101.2, 103.4 |
+| 40 years, at 32.5, 24.5 and 18.9 m | 101.9, 101.2, 98.1 | 101.5, 100.8, 100.8 |
+
+The two largest changes were looked at as picture pairs: no jump in brightness is plain to see, only the foliage gets finer.
+
 ## A lost WebGL context
 
 A page of 12 trees, context lost and restored with `WEBGL_lose_context`. Without help the trees stay away and WebGL reports `INVALID_OPERATION`. With the README's lines the picture after is the picture before, byte for byte, and WebGL reports no error.
