@@ -43,7 +43,7 @@
       "path": "dist/sight.js",
       "ceilingBytes": 24000,
       "reason": "a-game-can-ask-how-much-of-a-target-a-tree-hides, 23 Dec 2026: line of sight with no Wasm; the ceiling is the builder's",
-      "baselineBytes": 18360,
+      "baselineBytes": 18484,
       "baselineOn": "a-game-can-ask-how-much-of-a-target-a-tree-hides, npm run build"
     },
     {

@@ -137,6 +137,10 @@ describe("placed trees", () => {
     expect(visibleThrough([a, b], eye, target, 0.4)).toBeCloseTo(both, 12);
     expect(new SightForest([a, b]).visible(eye, target, 0.4)).toBeCloseTo(both, 12);
     expect(new SightForest([]).visible(eye, target, 0.4)).toBe(1);
+    // A felled tree left out while asking, as docs/sight.md shows.
+    let left = 1;
+    new SightForest([a, b]).each(eye, target, 0.4, tree => { if (tree !== a) left *= tree.visible(eye, target, 0.4); });
+    expect(left).toBeCloseTo(b.visible(eye, target, 0.4), 12);
   });
 });
 

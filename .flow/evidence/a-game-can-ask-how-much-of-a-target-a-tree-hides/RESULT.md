@@ -48,27 +48,47 @@ Birch stands 0.2 points over its bar there, one line in 600, so another change o
 
 ## A strategy game's load
 
-4,000 trees of six models (spruce and pine at 40, 25 and 9 years, scaled 0.6 to 1.4). 1,000 questions a round, none asked twice, the median of 30 rounds; load average 5.
+4,000 spruces, one in nine a seedling of 4 years, the rest 40, 25 and 9 years old, scaled 0.6 to 1.4. The first game's map has about 3,800 spruces and saplings and 450 seedlings. No line is asked twice. The load average was 11 to 12, so these are upper figures.
+
+**The bar (parent chat, 25 Dec 2026): 32 lines a tick take under 1 ms at the 99th percentile. Met, at 0.30 to 0.51 ms.** 3,000 ticks; between two of them 64 MB of other memory is walked, so that no tree is still in the processor's cache. A fight of that game asks 6 lines a tick at the median, 14 at the 95th percentile and 19 at most.
+
+| Ground a tree | A tick asks | Median | 95th percentile | 99th | Longest |
+|---|---|---|---|---|---|
+| 27 m2 | 32 lines of 100 m | 0.218 ms | 0.290 ms | 0.365 ms | 0.739 ms |
+| 27 m2 | 32 lines of 200 m | 0.199 ms | 0.249 ms | 0.297 ms | 0.567 ms |
+| 64 m2 | 32 lines of 100 m | 0.209 ms | 0.275 ms | 0.332 ms | 0.478 ms |
+| 64 m2 | 32 lines of 200 m | 0.204 ms | 0.276 ms | 0.507 ms | 1.280 ms |
+
+A visibility grid of 4 m cells, all 709 within 60 m of a viewer whose eye is at 2 m, 600 viewers:
+
+| Ground a tree | Median | 95th percentile | 99th | Longest | A cell |
+|---|---|---|---|---|---|
+| 27 m2 | 1.453 ms | 1.763 ms | 2.321 ms | 3.434 ms | 2.0 us |
+| 64 m2 | 1.033 ms | 1.696 ms | 2.107 ms | 2.639 ms | 1.5 us |
+
+Six refreshes a second cost 6 to 9 ms of each second a viewer. Ten viewers refreshed in one tick would take 10 to 15 ms, so a game spreads them over ticks.
+
+1,000 questions a round, the median of 30 rounds:
 
 | Ground a tree | Line | Trees met | Asked before it is hidden | Finding them | One question | 1,000 questions | Looking at all 4,000 |
 |---|---|---|---|---|---|---|---|
-| 27 m2 | 30 m | 7.9 | 6.6 | 0.77 us | 3.73 us | 3.7 ms | 80 us |
-| 27 m2 | 100 m | 20.1 | 10.4 | 1.46 us | 5.11 us | 5.1 ms | 85 us |
-| 27 m2 | 200 m | 31.3 | 10.3 | 2.08 us | 5.75 us | 5.7 ms | 82 us |
-| 64 m2 | 30 m | 3.4 | 3.2 | 0.47 us | 2.30 us | 2.3 ms | 80 us |
-| 64 m2 | 100 m | 9.1 | 7.0 | 0.84 us | 4.27 us | 4.3 ms | 86 us |
-| 64 m2 | 200 m | 15.5 | 8.9 | 1.26 us | 5.51 us | 5.5 ms | 93 us |
+| 27 m2 | 30 m | 9.8 | 6.8 | 0.80 us | 3.28 us | 3.3 ms | 76 us |
+| 27 m2 | 100 m | 24.4 | 8.3 | 1.54 us | 3.78 us | 3.8 ms | 84 us |
+| 27 m2 | 200 m | 37.8 | 7.8 | 2.15 us | 3.51 us | 3.5 ms | 80 us |
+| 64 m2 | 30 m | 4.2 | 3.6 | 0.54 us | 2.25 us | 2.2 ms | 87 us |
+| 64 m2 | 100 m | 11.1 | 6.6 | 0.90 us | 3.31 us | 3.3 ms | 82 us |
+| 64 m2 | 200 m | 18.7 | 7.2 | 1.36 us | 3.12 us | 3.1 ms | 84 us |
 
 | Trees met | Asked | One question |
 |---|---|---|
-| 0 | 0 | 0.34 us |
-| 1 | 1 | 1.17 us |
-| 2.5 | 2.4 | 1.60 us |
-| 5.5 | 4.9 | 2.41 us |
-| 10.9 | 8.1 | 3.50 us |
-| 28.4 | 11.7 | 4.64 us |
+| 0 | 0 | 0.37 us |
+| 1 | 1 | 0.76 us |
+| 2.6 | 2.4 | 1.48 us |
+| 5.4 | 4.5 | 1.89 us |
+| 11.2 | 7.0 | 2.56 us |
+| 31.6 | 8.8 | 2.98 us |
 
-A question never looks at all 4,000 trees: `SightForest` keeps them in a ground grid and visits those near the line. A model holds 263 to 305 KB, a placed tree with its place in the forest 428 bytes (1.7 MB for 4,000), and the forest of 4,000 is made in 2.5 ms.
+A question never looks at all 4,000 trees: `SightForest` keeps them in a ground grid and visits those near the line, so no helper was added. A model holds 262 to 305 KB, a placed tree with its place in the forest 418 bytes (1.7 MB for 4,000). Planting, moving or felling a tree takes a new forest, 2.2 ms for 4,000, which alone is over the bar of a tick; `docs/sight.md` shows how to leave a felled tree out until then.
 
 A stand of birch, oak, spruce and pine, one to 64 m2, the same 500 lines asked again and again:
 
@@ -81,7 +101,7 @@ A stand of birch, oak, spruce and pine, one to 64 m2, the same 500 lines asked a
 
 ## Size
 
-`sight.js` is 18,360 bytes against its ceiling of 24,000; with a game's own leaves it was 20,076. It shares `leaf.js`, 1,494 bytes, which moved out of `telperion.js` (3,362 to 2,005). `three.js` is byte for byte master's, and the Wasm's source is not touched.
+`sight.js` is 18,484 bytes against its ceiling of 24,000; with a game's own leaves it was 20,076. It shares `leaf.js`, 1,494 bytes, which moved out of `telperion.js` (3,362 to 2,005). `three.js` is byte for byte master's, and the Wasm's source is not touched.
 
 ## What made it fast
 

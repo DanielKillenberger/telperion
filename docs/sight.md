@@ -64,17 +64,26 @@ Measured in Node on a desktop that was also running other builds, 64 cells, a 0.
 | | |
 |---|---|
 | One query, one tree | 0.25 to 0.5 us by species, 1.8 us for a date palm; 0.04 us when the line misses the tree |
-| One question among 4,000 trees, a line of 30 / 100 / 200 m | 2.3 / 4.3 / 5.5 us with 8 m from tree to tree; 3.7 / 5.1 / 5.7 us with 5 m |
-| 1,000 such questions | 2.3 to 5.7 ms |
+| One question among 4,000 spruces, a line of 30 to 200 m | 2.2 to 3.3 us with 8 m from tree to tree, 3.3 to 3.8 us with 5 m |
+| 32 lines of 100 or 200 m in one tick, the same trees | 0.2 ms; 0.3 to 0.5 ms at the 99th percentile |
+| What one viewer sees within 60 m, 709 cells of 4 m | 1.0 to 1.5 ms, about 2 us a cell |
 | Making a sight object | 60 to 180 ms, once a model, about 300 KB; 0.35 s and 1.7 MB for a date palm |
 | A placed tree in a `SightForest` | about 430 bytes |
-| Making a `SightForest` | 2.5 ms for 4,000 trees, 10 ms for 10,000 |
+| Making a `SightForest` | 2.2 ms for 4,000 trees, 10 ms for 10,000 |
 
-What counts is how many trees stand near the line, not how many there are: about 1.2 us with one, 2.4 us with 5, 3.5 us with 11 and 4.6 us with 28, since the forest stops once the target is as good as hidden.
+What counts is how many trees stand near the line, not how many there are: about 0.8 us with one, 1.9 us with 5, 2.6 us with 11 and 3 us with 32, since the forest stops once the target is as good as hidden.
 
 A query allocates no object. `createSight` takes long enough to belong in a loading step or a worker, which needs only the tree's `structure`, `foliage` and `organ`.
 
-Trees in a `SightForest` stand still. When one is planted, moved or felled, make a new forest from the placed trees, once for all the changes of a frame.
+Trees in a `SightForest` stand still. When one is planted, moved or felled, make a new forest from the placed trees, once for all the changes of a frame. If that is too dear in the middle of a fight, leave the felled trees out as you ask, and make the forest later:
+
+```ts
+let seen = 1; // `felled` is your own Set of placed trees
+stand.each(guard, player, 0.4, tree => {
+  if (!felled.has(tree)) seen *= tree.visible(guard, player, 0.4);
+  return seen > 0.001; // false ends it: as good as hidden
+});
+```
 
 ## How right it is
 

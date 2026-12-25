@@ -23,7 +23,7 @@ The first user has a three.js game that already draws Telperion trees and needs 
 - **R8** The entry has its own size ceiling in `scripts/artifact-budgets.json`; `three.js` and the Wasm do not grow for it. If something must be added to the Wasm to meet R4 or R5, the builder stops and asks.
 - **R9** The README, `docs/field-package.md` and the landing or details page show it with a short three.js example that a test runs. They say plainly that wind is not included and that a cut tree needs a new sight object.
 - **R10** Withdrawn. It let a game hang its own leaves on our wood. Owner, 24 Dec 2026: "i don't think we need games to bring their own foliage". Its input, helpers, tests and docs are gone; the sight object reads the leaves, flowers and fruit the build drew.
-- **R11** (parent chat, 25 Dec 2026.) The tested Three.js example asks for line of sight among the trees of a `ThreeForest`. A strategy game's load is measured: 4,000 placed trees and many eye and target pairs a frame, with the time of one question and of 1,000, how it depends on the trees near the line, and the memory of a model.
+- **R11** (parent chat, 25 Dec 2026.) The tested Three.js example asks for line of sight among the trees of a `ThreeForest`. The first game's load is measured among 4,000 placed trees: 32 lines a tick take under 1 ms in total at the 99th percentile on the owner's desktop, by looking only at the trees near a line. One refresh of a grid of 4 m cells about a viewer is reported as a cost a cell, with the time of one question and of 1,000, how it depends on the trees near the line, and the memory of a model.
 
 ## Boundaries
 

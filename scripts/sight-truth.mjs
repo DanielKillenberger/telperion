@@ -211,8 +211,33 @@ export function stand({ PlacedSight, SightForest }, models, count, seed = 7, gro
   return { trees, forest, lines, made: performance.now() - from };
 }
 
-/** A strategy game's questions among 4,000 trees of six models, of which none
- * is asked twice: each round's 1,000 lines are new, as a frame's are.
+/** A game's ticks: `asks` holds what each one asks, and `other` is the work
+ * between two of them, which leaves none of the trees in the processor's
+ * cache. The milliseconds of a tick at the median, the 95th and the 99th
+ * percentile and the longest. */
+function ticks(forest, asks) {
+  const other = new Float64Array(8 << 20), took = [];
+  let sum = 0;
+  for (const lines of asks) {
+    for (let i = 0; i < other.length; i += 8) sum += other[i]++;
+    const from = performance.now();
+    for (const { eye, target } of lines) forest.visible(eye, target, RADIUS);
+    took.push(performance.now() - from);
+  }
+  took.splice(0, 100);
+  took.sort((a, b) => a - b);
+  return [0.5, 0.95, 0.99, 1].map(p => took[Math.ceil(p * took.length) - 1]);
+}
+
+/** The middles of the 4 m cells within 60 m of a viewer. */
+function around({ x, y, z }) {
+  const cells = [];
+  for (let i = -15; i <= 15; i++) for (let k = -15; k <= 15; k++) if (Math.hypot(i, k) <= 15) cells.push({ eye: { x, y, z }, target: { x: x + 4 * i, y: 1.2, z: z + 4 * k } });
+  return cells;
+}
+
+/** A strategy game's questions among 4,000 trees, of which none is asked
+ * twice: each round's 1,000 lines are new, as a frame's are.
  * @param {typeof import('../src/sight/index')} entry
  * @param {import('../src/sight/index').Sight[]} models */
 async function load(entry, models) {
@@ -228,7 +253,7 @@ async function load(entry, models) {
     new entry.SightForest(alone.trees);
     return performance.now() - from;
   });
-  console.log(`A model holds ${models.map(held).join(', ')} KB; a placed tree and its place in the forest ${((placed - before) / 4000).toFixed(0)} bytes${globalThis.gc ? '' : ' (roughly: run node with --expose-gc)'}. The forest of ${alone.trees.length} is made in ${middle(again).toFixed(1)} ms.\n`);
+  console.log(`A model holds ${[...new Set(models)].map(held).join(', ')} KB; a placed tree and its place in the forest ${((placed - before) / 4000).toFixed(0)} bytes${globalThis.gc ? '' : ' (roughly: run node with --expose-gc)'}. The forest of ${alone.trees.length} is made in ${middle(again).toFixed(1)} ms.\n`);
   console.log('| Ground a tree | Line | Trees met | Asked before it is hidden | Finding them | One question | 1,000 questions | Looking at all 4,000 | Load |\n|---|---|---|---|---|---|---|---|---|');
   for (const ground of [27, 64]) for (const long of [30, 100, 200]) {
     const { trees, forest, lines } = stand(entry, models, 4000, 7, ground), bounds = trees.map(tree => tree.bounds());
@@ -257,6 +282,14 @@ async function load(entry, models) {
     }
     const n = sets.length * ask;
     console.log(`| ${ground} m2 | ${long} m | ${(met / n).toFixed(1)} | ${(asked / n).toFixed(1)} | ${middle(find).toFixed(2)} us | ${middle(whole).toFixed(2)} us | ${middle(whole).toFixed(1)} ms | ${middle(flat).toFixed(0)} us | ${loadavg()[0].toFixed(0)} |`);
+  }
+  const row = took => took.map(ms => `${ms.toFixed(3)} ms`).join(' | ');
+  console.log('\n| Ground a tree | A tick asks | Median | 95th percentile | 99th | Longest | Load |\n|---|---|---|---|---|---|---|');
+  for (const ground of [27, 64]) {
+    const { forest, lines } = stand(entry, models, 4000, 7, ground), at = loadavg()[0].toFixed(0);
+    for (const long of [100, 200]) console.log(`| ${ground} m2 | 32 lines of ${long} m | ${row(ticks(forest, Array.from({ length: 3100 }, () => lines(long, 32))))} | ${at} |`);
+    const views = Array.from({ length: 700 }, () => around({ ...lines(1, 1)[0].eye, y: 2 }));
+    console.log(`| ${ground} m2 | ${views[0].length} cells of 4 m, 60 m about a viewer | ${row(ticks(forest, views))} | ${at} |`);
   }
   console.log('\n| Trees met | Lines | On average | Asked | One question |\n|---|---|---|---|---|');
   for (const [group, all] of [...groups].sort(([a], [b]) => a - b)) {
@@ -289,8 +322,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     return tree;
   };
   if (args[0] === '--load') {
-    const models = await Promise.all(['norway-spruce', 'scots-pine'].flatMap(id => [40, 25, 9].map(age => grow(id, age))));
-    await load(entry, models.map(tree => entry.createSight(tree)));
+    const [old, grown, sapling, seedling] = (await Promise.all([40, 25, 9, 4].map(age => grow('norway-spruce', age)))).map(tree => entry.createSight(tree));
+    await load(entry, [old, grown, sapling, old, grown, sapling, old, grown, seedling]);
   } else if (args[0] === '--stand') {
     const trees = await Promise.all(['silver-birch', 'oregon-white-oak', 'norway-spruce', 'scots-pine'].map(id => grow(id))), sights = trees.map(t => entry.createSight(t));
     console.log('| Two trees, trunks 5 m apart | Agrees | Error | Bias | Seen |\n|---|---|---|---|---|');
