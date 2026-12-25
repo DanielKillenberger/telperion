@@ -195,7 +195,7 @@ const at = place(flower, vertex.map(x => x * size));
 
 ## Pushes
 
-A `push` in `setContacts` is now a force, 400 newtons a unit, and a bough resists it by its length, thickness and wood. The same push moves the tip of a bough a little under half as far as in 0.5.0, and a thick one less than a thin one. Raise it and judge by eye. Doubling it does not double the movement: on a silver birch a push of 1 moved a bough's tip 12 cm, 2 moved it 16 and 4 moved it 20.
+A `push` in `setContacts` is now a force, 400 newtons a unit, and a bough resists it by its length, thickness and wood. The same push moves the tip of a bough a little under half as far as in 0.5.0, and a thick one less than a thin one. Raise it and judge by eye. Doubling it does not double the movement: on a silver birch a push of 1 moved a bough's tip 14 cm, 2 moved it 18 and 4 moved it 23.
 
 ```ts
 // before

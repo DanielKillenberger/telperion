@@ -15,8 +15,10 @@ import { buildThreeSteps, buildThreeTree, type TelperionThreeTree, type ThreeTre
 import { cellsOf, type Cell } from "./cells";
 
 /** One grown tree the forest repeats, built with `{ surface: true,
- * foliage: true, steps: { finest: 0.07, wood: 0.025 } }`: `wood` gives the
- * trees whose own leaves are drawn a lighter wood than their own. */
+ * foliage: true, steps: { finest: 0.2 } }`. For a camera among the trees
+ * build it with `steps: { finest: 0.07, wood: 0.025 }`: more memory, and half
+ * the time a frame there. `wood` gives the trees whose own leaves are drawn a
+ * lighter wood than their own. */
 export interface ForestModel { output: TreeOutput; family: Family }
 
 export interface ForestOptions extends Pick<ThreeTreeOptions, "tsl" | "crownLight" | "maps"> {

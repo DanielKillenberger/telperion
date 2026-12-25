@@ -79,7 +79,13 @@ You build it from this repository. The plugin is off by default: switch it on un
 
 ### Known limits
 
-@@LIMITS@@
+- **A forest repeats its models.** Two trees of one model are the same tree, turned and scaled. More models cost memory and loading time, and little a frame: 11 spruce models took 1.1 GB and 10 s to load, 31 took 3.0 GB and 24 s, at 32 and 35 ms a frame ([how to choose](packages/three/README.md#many-trees)).
+- **A forest is slower from the ground.** 4,450 spruces took 30 ms a frame from above and 59 ms from the ground, at 2560×1440 on an RTX 3080 under `WebGLRenderer`. Models built for a camera above (`finest: 0.2`) took 120 ms from the ground.
+- **Brightness changes with the detail.** Far trees should be within 10 % of the tree itself. The spruce reads up to 14 % darker and the pine up to 16 % darker against the sun, and the oak up to 12 % brighter from 280 m on.
+- **No wind in a forest.** `ThreeForest` stands still and takes no material of yours. For snow or wind of your own, instance `buildThreeSteps` ([with code](packages/three/README.md#your-own-snow-and-wind)).
+- **The shadow has an edge.** Shadows end where the light's shadow map ends, and from a high camera that shows as a line across the forest.
+- **Line of sight needs a sight for each model.** Each takes about 0.1 s to make. A `SightForest` is made again after a tree is planted, moved or felled: 2 to 3 ms for 4,450 trees.
+- **Growing takes longer than in 0.5.0,** 1.6 to 2.6 times for most trees, and their wood has 1.7 to 2.7 times as many triangles.
 
 ### three.js
 
