@@ -11,6 +11,7 @@ telperion-heavy 8 --card --minutes 25 -- scripts/ue-visual-qa.sh --skip-cargo
 telperion-heavy 8 --detach -- cargo test -p telperion-core  # goes on when the shell or the session ends; prints its unit
 telperion-heavy wait <unit>       # waits for it and gives its exit code
 telperion-heavy cancel <number>   # ends that one job, waiting or running; `status` shows the number
+telperion-heavy first <worktree>  # its jobs go before all others, for 4 hours; `last` and `normal` likewise
 telperion-heavy status            # who holds what, who waits, how long and for what
 telperion-heavy status --today    # waiting and running time of each worktree's finished jobs
 telperion-heavy watch             # a line only when something needs a person
@@ -34,15 +35,33 @@ Video memory measured on 24 Dec 2026, of 10 GB with about 1.8 taken by the deskt
 
 - **Memory.** `<GB>` is the job's cap, without swap; past it the job is killed. A job starts when the available memory, less what running jobs may still claim and 2 GB for the desktop (`TELPERION_HEAVY_RESERVE`), covers it.
 - **The card.** A `--card` job has it alone. `--share` jobs hold it together: one starts when its video memory and 1 GB are free, less what the running ones have asked for and not yet taken. `--gpu <GB>` names the video memory, in either form. The queue steps back while other programs hold half of the card's memory.
-- **Order.** Oldest first. A younger job may pass while the oldest has waited under 10 minutes; after that, what the oldest needs is kept free for it. So no new shared job starts before an overdue one that needs the card alone. While the card is all the oldest lacks, its memory goes to jobs without the card; once the card is free, or its memory is short, it is kept again.
+- **Order.** Oldest first, within a rank ("Ranks" below). A later job may pass while the first in line has waited under 10 minutes; after that, what the first in line needs is kept free for it. So no new shared job starts before an overdue one that needs the card alone. While the card is all the first in line lacks, its memory goes to jobs without the card; once the card is free, or its memory is short, it is kept again.
 - **Time.** A card job ends after 10 minutes, or `--minutes N`, at most 30. Everything it started ends with it, first by TERM and 10 seconds later by KILL, and the exit code is 124. When a card job finishes earlier, helpers it left behind are ended too, and when the queue's own process is killed, its card job ends with it. A job without the card has no time limit.
 - **The older form.** `flock [-o] /tmp/telperion-gpu.lock` after `--` is read as `--card`. Only a leading `flock` counts, or one right after `env NAME=value`. A process that takes that lock itself still excludes card jobs, and they exclude it; shared jobs hold it shared (`flock -s`). A lock taken deeper inside a `--card` job, in a script or a `bash -c` string, waits for its own job until the time limit: such a script checks `TELPERION_CARD`, which the queue sets, as `scripts/ue-visual-qa.sh` does.
+
+## Ranks
+
+The orchestrating chat sets ranks; a builder does not raise its own.
+
+```bash
+telperion-heavy first <worktree> [--hours N]  # its jobs, waiting now or queued later, before all others
+telperion-heavy last <worktree> [--hours N]   # after all others
+telperion-heavy normal <worktree>             # takes either back
+telperion-heavy first <number>                # the same three for one waiting job, by its number in `status`
+```
+
+- **Names.** A worktree is named by its path, by a folder inside it, or by any part of its path that fits one worktree only. The worktrees known by a part are those of the repository you call from, those with a job in the queue and those with a rank; any other is named by its path. An existing folder's path means that folder, or the checkout it is in, never a job's folder below it. A scratch folder outside a checkout works the same way. When none or several fit, nothing is set and the ones that fit are listed. A name of digits only is a job's number.
+- **Order.** `first`, then the rest, then `last`; the oldest goes first within each. A job's own rank goes before its worktree's, and `normal <number>` takes back only the job's own.
+- **End.** A rank ends after 4 hours, or `--hours N`, at most 24. Setting it again starts the time anew. `status` lists the ranks in force and the time each has left.
+- **What it leaves alone.** No running job is stopped. A `first` job that has waited under 10 minutes can still be passed by a job that fits while it does not.
+
+Waiting jobs read a changed rank within about 2 seconds. A job that waits on the script from before ranks takes none: it goes after every older job, whatever their ranks, and `status` shows it there.
 
 A command whose last five runs used under half of the memory or video memory it asks for is told so in one line, with the figure to ask for.
 
 `watch` speaks when a job has waited over 10 minutes, when a job that has the card alone kept it under 10 % use for 3 minutes, and when a job was ended by its time limit. Low use is reported and never ends a job, because loading and shader compiling use the processor first.
 
-Tickets live in `$XDG_RUNTIME_DIR/telperion-heavy/`. Each finished job adds a line to `~/.local/state/telperion-heavy/log.jsonl`: worktree, command, seconds waited and run, memory asked and peak, video memory asked and peak, mean card use, exit code. The peak is read four times a second, so a rise in a job's last quarter second is missed; video memory is read every 2 seconds, so a short peak can be missed. A detached job's output and exit code are in `detached/` beside the log.
+Tickets live in `$XDG_RUNTIME_DIR/telperion-heavy/`, and ranks beside that folder in `telperion-heavy.ranks.json`; a missing or damaged one means no ranks. Each finished job adds a line to `~/.local/state/telperion-heavy/log.jsonl`: worktree, command, seconds waited and run, memory asked and peak, video memory asked and peak, mean card use, exit code. The peak is read four times a second, so a rise in a job's last quarter second is missed; video memory is read every 2 seconds, so a short peak can be missed. A detached job's output and exit code are in `detached/` beside the log.
 
 ## The drawing half, detached
 
@@ -72,4 +91,4 @@ The rename leaves running jobs on the file they started with. Jobs of the script
 
 ## Tests
 
-`python3 -m unittest scripts/test_telperion_heavy.py` takes about 30 seconds and needs no card. The local gate does not run it; the Queue workflow does, for a change to these files. To try a change beside the live queue, set `TELPERION_HEAVY_STATE` to an empty folder: tickets, both locks and the log then live there.
+`python3 -m unittest scripts/test_telperion_heavy.py` takes about 30 seconds and needs no card. The local gate does not run it; the Queue workflow does, for a change to these files. To try a change beside the live queue, set `TELPERION_HEAVY_STATE` to an empty folder: tickets, ranks, the locks and the log then live there.
