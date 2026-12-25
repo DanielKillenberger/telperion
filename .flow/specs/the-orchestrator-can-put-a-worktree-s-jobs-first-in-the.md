@@ -28,3 +28,7 @@ The desk's queue (`scripts/telperion_heavy.py`, `docs/heavy-queue.md`) starts th
 
 - Ranks go by worktree because each builder has one, so the host sets it once for a piece of work and not for each job.
 - The queue's own waiting processes work out the order together from the tickets, so ranks belong in the state folder beside them.
+- `normal <number>` takes back the job's own rank only. A job whose worktree has a rank then has that one, and the command says so.
+- The 10 minutes of R5 count from when the first job was queued, as for the oldest job today. Until then a job that fits may pass it, as today.
+- The rank file lies beside the ticket folder and not in it, because the script installed before this one reads every `.json` in that folder as a job.
+- The worktrees a part of a path can fit are those `git worktree list` gives where the command is called, those with a job in the queue and those with a rank. A part that a fresh scratch folder alone would fit is refused; its path works.
