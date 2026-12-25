@@ -154,6 +154,16 @@
      "changes": "none",
      "note": "Keanae, Maui, 2003. Age unknown, trunk about 42 cm. A row of trees.",
      "age_view": 60
+    },
+    {
+     "file": "teak/photograph-foot.jpg",
+     "author": "Steve Fitzgerald",
+     "licence": "CC BY-SA 4.0",
+     "title": "Cairns Botanic Gardens SF19",
+     "source": "https://commons.wikimedia.org/wiki/File:Cairns_Botanic_Gardens_SF19.jpg",
+     "changes": "cropped",
+     "note": "The foot of the same tree: two stems from the ground, with a seam between them.",
+     "age_view": 140
     }
    ],
    "pictures": [
@@ -174,7 +184,7 @@
     },
     {
      "file": "teak/tried.jpg",
-     "version": "tried, not recommended",
+     "version": "last seen by the owner, 25 December 01:00",
      "age_years": 140,
      "seed": 1,
      "height_m": 22.3
@@ -189,15 +199,61 @@
     },
     {
      "file": "teak/tried-60-years.jpg",
-     "version": "tried, not recommended",
+     "version": "last seen by the owner, 25 December 01:00",
      "age_years": 60,
      "seed": 1,
      "height_m": 10.2
+    },
+    {
+     "file": "teak/now.jpg",
+     "version": "now",
+     "age_years": 140,
+     "seed": 1,
+     "height_m": 29.9
+    },
+    {
+     "file": "teak/now-60-years.jpg",
+     "version": "now",
+     "age_years": 60,
+     "seed": 1,
+     "height_m": 18.8
+    },
+    {
+     "file": "teak/now-seed-8.jpg",
+     "version": "now",
+     "age_years": 140,
+     "seed": 8,
+     "height_m": 30.3,
+     "note": "Two stems."
+    },
+    {
+     "file": "teak/tried-foot.jpg",
+     "version": "last seen by the owner, 25 December 01:00",
+     "age_years": 140,
+     "seed": 1,
+     "height_m": 22.3,
+     "note": "The foot, close."
+    },
+    {
+     "file": "teak/now-foot.jpg",
+     "version": "now",
+     "age_years": 140,
+     "seed": 1,
+     "height_m": 29.9,
+     "note": "The foot, close: three stems."
+    },
+    {
+     "file": "teak/now-foot-seed-8.jpg",
+     "version": "now",
+     "age_years": 140,
+     "seed": 8,
+     "height_m": 30.3,
+     "note": "The foot, close: two stems."
     }
    ],
-   "text": "No new version is recommended. The tried one has fewer, thicker, crooked limbs that fork, but they leave the trunk in one bundle and the middle of the old crown is open. Missing in both: a trunk that parts into two equal leaders, with a few side limbs at uneven heights.",
-   "beats_photograph_and_preferred": "The tried version forks better and has the worse crown; neither reaches the photograph.",
-   "owner": "Not yet (doesn't fork it's branches and has too many to regular branches directly off the trunk)"
+   "text": "The photographed teak has two stems from the ground, grown together low down; earlier versions took it for one trunk. The new version grows one to three stems from one foot. They go on upwards, carry a few forking limbs at uneven heights, and the crown is closed. Still different: one stem is thicker than the others, where the real two are nearly equal, and on this seed they part lower.",
+   "beats_photograph_and_preferred": "Beats the version judged on 25 December, 01:00, in stems, limbs and crown; does not reach the photograph.",
+   "owner": "Not yet"
   },
   {
    "name": "Norway spruce",
@@ -294,7 +350,8 @@
    "text": "The tiers can no longer be counted, and limbs differ in length and slope. The drooping shows at the whole tree: limbs fall from the stem and side shoots hang from them. Still missing: a limb ends in a broad tuft where the real one ends in a slim point, and its end does not turn up again. The young tree is shaggier than before.",
    "beats_photograph_and_preferred": "Beats the version judged on 24 December, 15:35, in tiers and drooping; does not reach the photograph.",
    "framing": "Each version of an age is framed on its own height by the same rule, 1.66 heights away, same angle and light. The new trees are taller (25.4 against 23.9 m, 12.1 against 10.4 m) and so drawn a little smaller.",
-   "owner": "Not yet (big one is too regular and drooping isn't there and it needs to be thinner towards the end of the branch like tips.)"
+   "owner": "Not yet (big one is too regular and drooping isn't there and it needs to be thinner towards the end of the branch like tips.)",
+   "accepted": "25 December 2026, about 01:05: \"norway spruces doesn't have the volume and size of the reference but i'd call it good enough\""
   }
  ]
 }
