@@ -140,9 +140,16 @@ A quality is two limits in pixels, in the middle of the picture: `group`, the mo
 - **A lost WebGL context.** A browser may take the card away from a page, for example when a computer wakes up, and give it back later. Three.js then uploads its meshes again, but the forest has let its copies go, so its trees do not come back by themselves. Make the forest again:
 
   ```ts
+  function makeForest() {
+    const made = new ThreeForest(models, { shadowLayer: 1 });
+    for (const { model, matrix } of places) made.plant(model, matrix); // your own list of where trees stand
+    scene.add(made);
+    return made;
+  }
+  let forest = makeForest(); // in place of the `const` above
   const canvas = renderer.domElement;
   canvas.addEventListener("webglcontextlost", () => { scene.remove(forest); forest.dispose(); });
-  canvas.addEventListener("webglcontextrestored", () => { forest = makeForest(); }); // your code from above: new ThreeForest, plant, scene.add
+  canvas.addEventListener("webglcontextrestored", () => { forest = makeForest(); });
   ```
 
   That needs the models' outputs. Keep them, which costs the memory above, or build them again.
@@ -224,7 +231,8 @@ Limits:
 
 - A forest repeats its models: two trees of one model are the same tree, turned and scaled.
 - The models of a `ThreeForest` are fixed when it is made. A new age or species later is one more forest beside it.
-- A forest costs more from the ground than from above: about three times as much with `{ finest: 0.07 }`, and more than five times with `{ finest: 0.2 }`.
+- A forest costs more from the ground than from above, and most when it is built with a coarse `finest` and drawn at a high quality ([the times](#quality)).
+- A `Raycaster` passes through a `ThreeForest`, because the page no longer holds its triangles. To pick a tree with the mouse, test the ray against a shape of your own at each tree's `matrix`, such as a cylinder.
 - Shadows end where the light's shadow map ends, and from a high camera that edge shows as a line across the forest. Fit `sun.shadow.camera` to what the camera sees, or fade the shadow out there.
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.

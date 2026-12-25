@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type BufferAttribute, Group, InstancedMesh, Matrix4, PerspectiveCamera } from "three";
+import { Box3, type BufferAttribute, Group, InstancedMesh, Matrix4, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { TreeEngine, presetById } from "telperion";
 import { buildThreeTree } from "telperion/three";
 import { ThreeForest, type ForestModel, type ForestOptions, type ForestQuality } from "telperion/forest";
@@ -78,6 +78,10 @@ describe("a forest", () => {
     }
     forest.update(camera, HEIGHT);
     expect(placed(forest)).toBe(2);
+    const { min, max } = new Box3().setFromObject(forest), { bounds } = models[0].output.surface!;
+    expect(max.y - min.y).toBeGreaterThan(0.9 * (bounds!.max[1] - bounds!.min[1]));
+    expect(max.z).toBeLessThan(-290);
+    expect(new Raycaster(new Vector3(0, 1, 0), new Vector3(0, 0, -1)).intersectObject(forest)).toEqual([]);
     forest.dispose();
   });
 

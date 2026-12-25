@@ -2,15 +2,36 @@
 
 25 Dec 2026. 4,450 spruces of 3 to 60 years from 11 models built with `finest: 0.07`, `WebGLRenderer`, 2560×1440, antialiasing, one 4096² shadow map, RTX 3080, headless Chromium, three.js 0.188. A time is the median of 40 pictures, each until the card is done, with the card alone. "Before" is commit 13684640c, "after" f3641ed66. M is a million triangles, MB a million bytes.
 
-## Where the bytes were (R1), one spruce
+## Where the bytes were (R1), one tree
 
-| age | own wood | own leaves | steps | after: limbs | after: twigs | after: steps |
-| --- | --- | --- | --- | --- | --- | --- |
-| 25 | 25.4 MB, 0.89 M | 4, held twice | 8 to 11 | 1.7 MB, 0.06 M | 5.4 MB, 0.11 M | 10.8 MB |
-| 40 | 89.4 MB, 3.10 M | 12, held twice | 40 to 53 | 5.2 MB, 0.19 M | 18.7 MB, 0.36 M | 53.1 MB |
-| 60 | 218.3 MB, 7.59 M | 26, held twice | 118 | 12.8 MB, 0.46 M | 44.5 MB, 0.83 M | 118.4 MB |
+MB, every buffer counted once, with all its parts drawn. The card holds one buffer for each array of the page, so a part takes the same on both until the page lets it go. "Beside" is what only the page holds.
 
-An oak of 40 years: own wood 24.9 MB and 0.90 M before; limbs 2.1 MB, twigs 7.8 MB, steps 15.5 MB after. Before, the page and the card each held all of it. Shadows are drawn from the steps and hold nothing of their own.
+| | spruce 25 y | spruce 40 y | spruce 60 y | oak 40 y |
+| --- | --- | --- | --- | --- |
+| own wood, before | 25.4 | 89.4 | 218.3 | 24.9 |
+| limbs and gathered twigs, after | 1.7 + 5.4 | 5.2 + 18.7 | 12.8 + 44.5 | 2.1 + 7.8 |
+| own leaves, before / after | 2.0 / 2.1 | 6.0 / 6.3 | 12.5 / 13.2 | 2.0 / 2.1 |
+| beside, before / after | 1.6 / 0.1 | 5.8 / 0.1 | 12.7 / 0.1 | 2.1 / 0.0 |
+| **card**, before / after | 38.1 / 19.9 | 148.5 / 83.2 | 349.2 / 188.8 | 42.4 / 27.5 |
+| **page** before anything is drawn, before / after | 39.8 / 20.0 | 154.3 / 83.3 | 361.9 / 188.9 | 44.4 / 27.5 |
+
+The page kept all of it before; now it lets a part go once the card has it. Each step, the same before and after, leaves + wood:
+
+| step | spruce 25 y | spruce 40 y | spruce 60 y | oak 40 y |
+| --- | --- | --- | --- | --- |
+| 2.26 m | | | 0.1 + 0.1 | |
+| 1.60 | | 0.1 + 0.1 | 0.2 + 0.1 | |
+| 1.13 | | 0.2 + 0.1 | 0.3 + 0.2 | 0.1 + 0.0 |
+| 0.80 | 0.1 + 0.1 | 0.3 + 0.2 | 0.6 + 0.4 | 0.1 + 0.1 |
+| 0.57 | 0.2 + 0.1 | 0.6 + 0.3 | 1.2 + 0.7 | 0.3 + 0.1 |
+| 0.40 | 0.4 + 0.2 | 1.1 + 0.6 | 2.2 + 1.4 | 0.5 + 0.2 |
+| 0.28 | 0.7 + 0.3 | 2.0 + 1.1 | 4.1 + 2.6 | 0.7 + 0.3 |
+| 0.20 | 1.2 + 0.6 | 3.4 + 1.9 | 7.3 + 4.4 | 1.1 + 0.5 |
+| 0.14 | 1.8 + 0.9 | 5.6 + 3.0 | 12.0 + 7.2 | 1.7 + 0.8 |
+| 0.10 | 2.8 + 1.4 | 8.6 + 4.7 | 18.5 + 11.2 | 2.5 + 1.2 |
+| 0.07 | | 12.4 + 6.9 | 27.0 + 16.7 | 3.7 + 1.8 |
+
+Shadows are drawn from the steps and hold no mesh of their own. Not counted: a matrix a tree, the maps, and the cells a camera close by parts in two, which copy their leaves' placements. The own wood was 0.89, 3.10, 7.59 and 0.90 million triangles; limbs and twigs are 0.17, 0.55, 1.29 million for the spruces. With the Norway spruce of #380 the card holds 22.6, 92.9 and 190.3 MB for the three ages.
 
 ## Before and after
 

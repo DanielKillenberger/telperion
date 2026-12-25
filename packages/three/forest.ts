@@ -129,6 +129,7 @@ interface Shared {
 /** Lets the page's copy of a mesh go once the card has it. `WebGPURenderer`
  * never says when that is, so under it the page keeps the copy. */
 function handOver(geometry: BufferGeometry): void {
+  geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   for (const a of [...Object.values(geometry.attributes) as BufferAttribute[], geometry.index!]) a.onUpload(() => letGo(a));
 }
@@ -211,6 +212,10 @@ export class ThreeForest extends Group {
     if (this.trees[placed.slot] !== placed) throw Error("The tree does not stand in this forest");
     return placed;
   }
+
+  /** No ray hits the forest or looks at its meshes, whose triangles the page
+   * may no longer hold. */
+  override raycast(): false { return false; }
 
   /** Chooses what is drawn for `camera`, whose picture is `height` pixels
    * high. Call it once a frame, before the frame is rendered. The forest
