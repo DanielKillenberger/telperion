@@ -39,7 +39,10 @@ impl Tree {
 
     /// `preset` in the year everything above `share` of its height was cut.
     fn cut(preset: Preset, share: f64) -> Self {
-        let family = preset.parameters();
+        let family = match preset {
+            Preset::NorwaySpruce => crate::controls::rising_spruce(),
+            _ => preset.parameters(),
+        };
         let age = family.age;
         let mut session = GrowthSession::begin(family).unwrap();
         session.grow_to(age).unwrap();

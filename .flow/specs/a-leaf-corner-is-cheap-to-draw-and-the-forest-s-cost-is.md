@@ -27,3 +27,9 @@ Evidence: `RESULT.md` on branch `prototype/native-trees-in-three`, under `.flow/
 ## Decision Context
 
 - Written by the host on 25 Dec 2026 from the prototype's measurements. It is the first of the steps that decide whether our renderer inside three.js holds the speed bar, and it helps the landscape page, the native flight and the film whatever comes of that.
+- Builder, 25 Dec 2026: what a leaf has all over itself is looked up at the pixel, not worked out in the vertex stage and handed over flat. On the same wood with 120 trees the lookup took the shaded pass from 31.4 to 16.1 ms on the ground at 1440p, handing over twelve flat words took it to 22.3 (R1).
+- Builder, 25 Dec 2026: the corner hands over the seed of a blade's edge with its name. The seed says which samples of a pixel the blade takes; worked out again at the pixel it could round apart and redraw edge pixels (review, round 1). With it at hand, the pixel looks up the rest only for a blade that is seen (R1, R2).
+- Host, 25 Dec 2026: the leaves' depth pass of #353 is removed, with what only served it. It costs time in nearly every view on an RTX 3080 and an M3 Max, #353's own view included (R4). This replaces the decision of the same day to keep it for now.
+- Builder, 25 Dec 2026: the cost check has a ceiling for each pass, because the shadows' vertices would hide a leaf pass drawn twice inside one sum. It counts with a feature only test builds ask for, and skips by name where a card has none (R5).
+- Host, 25 Dec 2026: R3 is missed and 0.67 is accepted instead of 0.6, because a cheaper key changes edge pixels and further machinery is not worth it. The remaining cost goes to `leaf-detail-in-the-forest-goes-only-as-fine-as-the-eye-sees` (R3).
+- Builder, 25 Dec 2026: of two leaves equally near, the later one is still seen, as with the depth pass, so that removing it does not change the picture (R2, R4).

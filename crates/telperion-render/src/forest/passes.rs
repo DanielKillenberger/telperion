@@ -797,7 +797,7 @@ impl ForestRenderer {
                     trees
                         .get(id)
                         .filter(|t| !t.hero_source.is_streaming())
-                        .map(|t| (&t.hero_source, t.stalk, t.foliage.map(|s| s.resident_count)))
+                        .map(|t| (&t.hero_source, t.stalk))
                 },
             );
             if let Err(err) = promoted {
@@ -984,15 +984,13 @@ impl ForestRenderer {
                         if wide_shadow && !in_near {
                             self.policy.horizon_prefix
                         } else {
-                            detail_fol
-                                .map(|(s, _)| s.resident_share)
-                                .or_else(|| tree.foliage.map(|s| s.resident_share))
-                                .unwrap_or(1.0)
+                            1.0
                         }
                     };
                     active_count(target)
                 }
             };
+            let prefix_changed = (tree.active_prefix - next_prefix).abs() > 1e-6;
             tree.active_prefix = next_prefix;
             let fade = if tier != ForestTier::Culled && tree.spawn_blend < 0.999 {
                 fading.push(i);
@@ -1029,9 +1027,10 @@ impl ForestRenderer {
                 active_ref.extent.z as f32,
             ];
             let shadow_meta = footprint.metadata(tree);
-            let prefix_changed = (row.box_ext_prefix[3] - next_prefix).abs() > 1e-6;
-            let ref_changed =
-                row.box_min_overlap[0..3] != ref_min || row.box_ext_prefix[0..3] != ref_ext;
+            let detail_leaves = detail_fol.map_or(1.0, |(s, _)| s.resident_count as f32);
+            let ref_changed = row.box_min_overlap[0..3] != ref_min
+                || row.box_ext_prefix[0..3] != ref_ext
+                || row.box_ext_prefix[3] != detail_leaves;
             // Keep the low crown flags. The inspection pipeline reads the
             // final tier after residency and budget decisions from bits 2–3.
             let tier_changed = self.scene.diagnostic == crate::DiagnosticMode::LodTier
@@ -1042,22 +1041,24 @@ impl ForestRenderer {
                 || row.base_ext_scale[3] != scales[1]
                 || (row.pos_yaw[3] - fade).abs() > 1e-6
                 || row.shadow_meta != shadow_meta;
-            if prefix_changed {
-                any_prefix_changed = true;
-                any_row_changed = true;
-            } else if ref_changed || meta_changed {
-                any_row_changed = true;
-            }
-            next_rows.push((fade, active_ref, wind_meta, shadow_meta, scales));
+            any_prefix_changed |= prefix_changed;
+            any_row_changed |= ref_changed || meta_changed;
+            next_rows.push((
+                fade,
+                active_ref,
+                detail_leaves,
+                wind_meta,
+                shadow_meta,
+                scales,
+            ));
         }
         if any_row_changed {
             let gpu_trees_mut = self.gpu_table.trees_mut();
-            for (((tree, (fade, active_ref, wind_meta, shadow_meta, scales)), row), tier) in self
-                .trees
-                .iter()
-                .zip(next_rows)
-                .zip(gpu_trees_mut.iter_mut())
-                .zip(tiers)
+            for (((fade, active_ref, leaves, wind_meta, shadow_meta, scales), row), tier) in
+                next_rows
+                    .into_iter()
+                    .zip(gpu_trees_mut.iter_mut())
+                    .zip(tiers)
             {
                 if self.scene.diagnostic == crate::DiagnosticMode::LodTier {
                     let flags = row.crown_min_valid[3] as u32 & 3;
@@ -1069,7 +1070,7 @@ impl ForestRenderer {
                 row.box_ext_prefix[0] = active_ref.extent.x as f32;
                 row.box_ext_prefix[1] = active_ref.extent.y as f32;
                 row.box_ext_prefix[2] = active_ref.extent.z as f32;
-                row.box_ext_prefix[3] = tree.active_prefix;
+                row.box_ext_prefix[3] = leaves;
                 row.pos_yaw[3] = fade;
                 row.wind_meta = wind_meta;
                 row.shadow_meta = shadow_meta;

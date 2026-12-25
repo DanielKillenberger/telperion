@@ -7,7 +7,7 @@ use crate::{
     forest::{
         arena::{FoliageArena, FoliageSpan},
         curve_arena::{CurvePage, CurveSpan},
-        hero_pool::{DetailFoliageMeta, HeroPool, HeroSlot, HeroSource, NearDetail},
+        hero_pool::{HeroPool, HeroSlot, HeroSource, NearDetail},
     },
     scene::Scene,
 };
@@ -79,13 +79,13 @@ impl HeroPool {
     ) {
         let limit = self.hard_limit(gpu);
         let detail = &item.detail;
-        let [points, segments, leaves, _, _, nodes, ..] = detail.counts().map(|n| n as u64);
+        let [points, segments, leaves, nodes, ..] = detail.counts().map(|n| n as u64);
         let (curve, foliage) = &mut self.spare;
         if item.sent == 0 {
             curve.reserve(gpu, points, segments, limit);
             foliage.reserve(gpu, leaves, nodes, limit);
             item.organ = detail.organ.as_ref().map(|organ| {
-                let mut sizes = detail.arrays().skip(6).map(|a| a.len() as u64);
+                let mut sizes = detail.arrays().skip(4).map(|a| a.len() as u64);
                 let sizes = std::array::from_fn(|_| sizes.next().unwrap_or(0));
                 let mut on_card = Foliage::with_pipelines(gpu, pipelines, true);
                 on_card.inspect(gpu, pipelines.inspecting);
@@ -99,8 +99,6 @@ impl HeroPool {
             curve.points_buffer(),
             curve.segments_buffer(),
             foliage.placements_buffer(),
-            foliage.limbs_buffer(),
-            foliage.sky_vis_buffer(),
             foliage.clusters_buffer(),
             flowers,
             states,
@@ -171,23 +169,17 @@ impl HeroPool {
             first_segment: 0,
             segment_count: detail.segment_count(),
         });
-        let of = detail.leaves;
-        slot.detail_foliage = (leaves > 0).then_some(DetailFoliageMeta {
-            reference: of.reference,
-            span: FoliageSpan {
-                bucket,
-                page,
-                first_placement: 0,
-                resident_count: leaves,
-                total_count: leaves,
-                resident_share: 1.0,
-                max_leaf_scale: of.max_leaf_scale,
-                clusters: of.base_clusters,
-            },
-            base_count: detail.base_count,
-            base_clusters: of.base_clusters,
-            extra_clusters: of.extra_clusters,
-        });
+        let crown = &detail.crown;
+        let span = FoliageSpan {
+            bucket,
+            page,
+            first_placement: 0,
+            resident_count: leaves,
+            total_count: crown.total_count,
+            max_leaf_scale: crown.max_leaf_scale,
+            clusters: crown.clusters,
+        };
+        slot.detail_foliage = (leaves > 0).then_some((span, crown.reference));
         while self.slots.len() <= index {
             self.slots.push(None);
             self.detail_curve_pages.push(CurvePage::new());
@@ -214,7 +206,7 @@ impl HeroPool {
         lookup: F,
     ) -> Result<Vec<usize>>
     where
-        F: Fn(usize) -> Option<(&'a HeroSource, [f32; 4], Option<u32>)>,
+        F: Fn(usize) -> Option<(&'a HeroSource, [f32; 4])>,
     {
         self.frame = self.frame.wrapping_add(1);
         for slot in self.slots.iter_mut().flatten() {
@@ -227,7 +219,7 @@ impl HeroPool {
             if self.get(tree_id).is_some() {
                 continue;
             }
-            let Some((source, stalk, resident)) = lookup(tree_id) else {
+            let Some((source, stalk)) = lookup(tree_id) else {
                 continue;
             };
             let Some(index) = self.slot_for(tree_id, wanted, |_| true) else {
@@ -235,12 +227,7 @@ impl HeroPool {
             };
             let mesh = source.resolve()?;
             crate::submit::fits(&with.gpu.device.limits(), &mesh)?;
-            let leaves = mesh.foliage.instances.len();
-            let base = resident.map_or_else(
-                || with.arena.resident_count_for_full(leaves),
-                |count| count as usize,
-            );
-            let item = NearDetail::of(tree_id, &mesh, base)?;
+            let item = NearDetail::of(tree_id, &mesh.into())?;
             self.place(with, item, stalk, index)?;
             promoted.push(tree_id);
         }

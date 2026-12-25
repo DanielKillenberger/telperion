@@ -54,36 +54,28 @@ impl WebForestRenderer {
         .to_string())
     }
 
-    /// Places a coarse `TreeMesh` encoded by `WebTreeWorker::growCoarse` without
-    /// running generation or meshing on the main thread.
-    #[wasm_bindgen(js_name = addTreeMeshBytes)]
+    /// Puts the next year of tree `tree_id`, as `advanceTreeCoarse` drew it,
+    /// in its place, packing it on this thread.
+    #[wasm_bindgen(js_name = updateTreeMeshBytes)]
     #[allow(clippy::too_many_arguments)]
-    pub fn add_tree_mesh_bytes(
+    pub fn update_tree_mesh_bytes(
         &self,
+        tree_id: usize,
         mesh_bytes: &[u8],
         family_json: &str,
         x: f64,
         y: f64,
         z: f64,
-        yaw_rad: f64,
+        yaw: f64,
         full_wood: bool,
-    ) -> std::result::Result<String, JsValue> {
+    ) -> std::result::Result<(), JsValue> {
         let family = parsed(family_json).map_err(JsValue::from)?;
         let (built, blade) = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
-        let leaves = built.foliage.instances.len();
-        let wood_points = built.curve.points.len();
-        let placement = TreePlacement::new(Vec3::new(x, y, z), yaw_rad);
-        let mut live = self.borrow()?;
-        let index = live
+        let placement = TreePlacement::new(Vec3::new(x, y, z), yaw);
+        self.borrow()?
             .forest
-            .add_streamed(&built, &family, placement, blade, full_wood)
-            .map_err(js_val)?;
-        Ok(json!({
-            "index": index,
-            "leaves": leaves,
-            "woodPoints": wood_points,
-        })
-        .to_string())
+            .update_streamed(tree_id, &built, &family, placement, blade, full_wood, None)
+            .map_err(js_val)
     }
 
     /// Places a tree packed by `WebTreeWorker::packTree`: its bytes are

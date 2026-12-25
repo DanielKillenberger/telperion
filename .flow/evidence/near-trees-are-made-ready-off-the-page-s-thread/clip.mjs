@@ -42,7 +42,7 @@ try {
       family.skeleton.seed = i + 1;
       const json = wire(family);
       worker.stepTreeYear(i, json, family.age);
-      const packed = worker.packTree(i, 0.4, 0.005, false), detail = worker.refineHero(i);
+      const packed = worker.packTree(i, false, false, false), detail = worker.refineHero(i);
       for (const forest of sides) {
         forest.setTierMode('hero');
         forest.submitHeroMeshBytes(forest.addPackedTree(packed, json, 3.6 * (i - 1), 0, -2 * (i % 2), i), detail);

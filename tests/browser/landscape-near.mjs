@@ -1,6 +1,7 @@
 /* What near trees cost the page's thread on the landscape page: script time
  * of every picture with the camera turning, high and on the ground, and while
- * trees are planted. A measurement, run by hand on a card nothing else uses:
+ * trees are planted; and how long a tree takes to come near where the camera
+ * jumps to. A measurement, run by hand on a card nothing else uses:
  * 1,024 trees take 10 GB.
  * `BROWSER_URL=<npm run dev> node tests/browser/landscape-near.mjs`. */
 import { writeFile } from 'node:fs/promises';
@@ -24,15 +25,25 @@ async function watch({ view, seconds, plant }) {
   const spline = JSON.parse(JSON.stringify(window.nearPoses));
   const [ex, ey, ez, tx, ty, tz] = spline[view === 'high' ? 'high' : 'ground'];
   const reach = Math.hypot(tx - ex, tz - ez), facing = Math.atan2(tz - ez, tx - ex);
-  let turning = true; const begin = performance.now();
+  let turning = true, begin = Infinity;
+  // Each tree the still camera wants near: when it did, and when it had it.
+  const jumped = performance.now(), wanted = new Map(), arrived = [];
   const turn = now => {
     if (!turning) return;
-    const a = facing + (plant ? 0 : 0.9 * Math.sin((now - begin) / 4000));
+    const a = facing + (plant || now < begin ? 0 : 0.9 * Math.sin((now - begin) / 4000));
     renderer.setCamera(ex, ey, ez, ex + reach * Math.cos(a), ty, ez + reach * Math.sin(a));
+    if (begin === Infinity) {
+      for (const id of renderer.wantedHeroes()) if (!wanted.has(id)) wanted.set(id, now);
+      for (const [id, since] of wanted) if (since && renderer.needsHeroRefresh(id)) {
+        arrived.push([now - since, now - jumped]);
+        wanted.set(id, 0);
+      }
+    }
     requestAnimationFrame(turn);
   };
   requestAnimationFrame(turn);
-  await wait(8000);
+  await wait(12000);
+  begin = performance.now();
   const sum = (frames) => {
     // A tick that drew nothing counts towards the picture it held up.
     const none = { jsTotalMs: 0, windMs: 0, nearWindMs: 0 };
@@ -63,7 +74,9 @@ async function watch({ view, seconds, plant }) {
     for (const [i, ms] of planted) if (frames[i]) frames[i] = { ...frames[i], jsTotalMs: frames[i].jsTotalMs + ms };
     return { ...sum(frames), plantedMs: planted.map(([, ms]) => +ms.toFixed(1)) };
   };
-  const rows = {};
+  const ms = i => arrived.map(row => Math.round(row[i])).sort((a, b) => a - b);
+  const waits = ms(0), after = ms(1), late = [...wanted.values()].filter(Boolean).length;
+  const rows = { near: { arrived: arrived.length, notYet: late, waitMs: { median: waits[waits.length >> 1], worst: waits.at(-1) }, afterJumpMs: { half: after[after.length >> 1], all: after.at(-1) } } };
   if (!plant) rows.turning = await record(() => wait(seconds * 1000));
   else {
     rows.nothing = await record(() => wait(seconds * 1000));
@@ -73,7 +86,8 @@ async function watch({ view, seconds, plant }) {
         const family = presetById(['oregon-white-oak', 'silver-birch', 'european-beech', 'norway-spruce'][i % 4]);
         family.skeleton.seed = 8000 + i; family.age = 30 + i;
         const id = 100000 + i, json = wire(family), far = 10 + i, a = facing + ((i % 7) - 3) * 0.16;
-        const { age, packed } = await pool.stepTree(id, json, family.age, undefined, { foliagePrefix: 0.3, minWoodRadius: 0.014, fullWood: false, hero: false });
+        await pool.stepTree(id, json, family.age);
+        const { age, packed } = await pool.packYear(id, { fullWood: false, passing: false, hero: false });
         const [x, z] = [ex + far * Math.cos(a), ez + far * Math.sin(a)];
         const next = bench.frames.length, begun = performance.now();
         placed.set(renderer.addPackedTree(packed, json, x, ey - 1.7, z, i), { id, age });

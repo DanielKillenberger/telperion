@@ -7,7 +7,6 @@
 //! so a worker that grew the tree packs it too and sends this instead of the
 //! mesh; the render thread only copies it into its arenas (`ForestTree::place`).
 use telperion_core::{
-    foliage::Reference,
     material::MaterialParams,
     mesh::TreeMesh,
     motion::{MotionLimb, MotionRig},
@@ -19,8 +18,9 @@ use telperion_core::{
 use crate::{
     device::Result,
     forest::{
-        arena::{element_mean_normal, pack_far_wood, PackedFoliage, WoodVertex},
+        arena::{pack_far_wood, Groups, PackedFoliage, WoodVertex},
         curve_arena::{pack_tree_curve, CurvePointGpu, CurveSegmentGpu},
+        hero_pool::far_wood,
     },
     material_atlas::Anatomy,
 };
@@ -34,7 +34,6 @@ pub(crate) struct PackedTree {
     /// Cambial fluting, spiral grain, furrow depth, and `1 / height`.
     pub(crate) curve_shape: [f32; 4],
     pub(crate) section_roundness: f64,
-    pub(crate) leaf_reference: Reference,
     pub(crate) crown: Option<Bounds>,
     pub(crate) blade: Anatomy,
     /// Whether the curve keeps every twig, as a sapling's does.
@@ -50,33 +49,36 @@ pub(crate) struct PackedTree {
 }
 
 impl PackedTree {
-    /// Packs `mesh`, keeping `resident_prefix` of a large crown resident.
-    pub(crate) fn of(
+    pub(crate) fn of(mesh: &TreeMesh, blade: Anatomy, full_wood: bool) -> Result<Self> {
+        let wood = far_wood(&mesh.curve, full_wood);
+        Self::grouped(
+            mesh,
+            blade,
+            full_wood,
+            &Groups::of(&mesh.foliage, wood, false)?,
+        )
+    }
+
+    /// The same, where the crown's `groups` are known.
+    pub(crate) fn grouped(
         mesh: &TreeMesh,
         blade: Anatomy,
         full_wood: bool,
-        resident_prefix: f32,
+        groups: &Groups,
     ) -> Result<Self> {
-        let curve = &mesh.curve;
+        let (curve, thin) = far_wood(&mesh.curve, full_wood);
         let element = &mesh.foliage.element;
-        let (mid_limbs, owners) = super::mid::mid_ownership(curve, mesh.motion)?;
+        let (mid_limbs, owners) = super::mid::mid_ownership(curve, mesh.motion, thin)?;
         let (points, segments) = pack_tree_curve(curve, full_wood, &owners);
-        let (wood_vertices, wood_indices) = pack_far_wood(curve, &owners)?;
-        let foliage = PackedFoliage::of(
+        let (wood_vertices, wood_indices) = pack_far_wood(curve, thin, &owners)?;
+        let limbs = crate::wind::WindSolver::leaf_limb_map(
+            curve,
+            mesh.bounds,
             &mesh.foliage.instances,
-            crate::select::frame::cull_sphere(element),
-            element_mean_normal(element),
-            resident_prefix,
-            |resident| {
-                crate::wind::WindSolver::leaf_limb_map(
-                    curve,
-                    mesh.bounds,
-                    &mesh.foliage.instances,
-                    resident,
-                    &owners,
-                )
-            },
+            mesh.foliage.instances.len(),
+            &owners,
         );
+        let foliage = PackedFoliage::of(&mesh.foliage, groups, false, &limbs);
         let inverse_height = if curve.height > 1e-4 {
             1.0 / curve.height
         } else {
@@ -103,7 +105,6 @@ impl PackedTree {
                 inverse_height as f32,
             ],
             section_roundness: element.section_roundness,
-            leaf_reference: mesh.foliage.instances.reference,
             crown: crate::submit::crown_of(&mesh.foliage),
             blade,
             full_wood,
@@ -202,8 +203,7 @@ mod tests {
         fn put(&mut self, id: usize, mesh: &TreeMesh, family: &Family, full_wood: bool) {
             let blade = anatomy(&mesh.foliage.element).unwrap();
             let bucket = self.foliage.intern_element(&mesh.foliage.element).unwrap();
-            let prefix = self.foliage.resident_prefix();
-            let packed = PackedTree::of(mesh, blade, full_wood, prefix).unwrap();
+            let packed = PackedTree::of(mesh, blade, full_wood).unwrap();
             let tree = ForestTree::place(
                 id as u32,
                 &packed,
@@ -262,7 +262,6 @@ mod tests {
             }
             for page in self.foliage.pages() {
                 out.push(words(bytemuck::cast_slice(&page.placements.cpu)));
-                out.push(page.limbs.cpu.clone());
                 out.push(words(bytemuck::cast_slice(&page.clusters.cpu)));
             }
             out
@@ -364,7 +363,7 @@ mod tests {
         oak.age = 15.0;
         let mesh = telperion_core::mesh::drawn(&oak).unwrap();
         let blade = crate::material_atlas::Anatomy::from_element(&mesh.foliage.element).unwrap();
-        let packed = PackedTree::of(&mesh, blade, true, 1.0).unwrap();
+        let packed = PackedTree::of(&mesh, blade, true).unwrap();
         assert_eq!(packed.curve_shape[0], 0.0);
         assert_eq!(packed.curve_shape[1], 0.0);
         // Dormant trees store full-precision f32 furrow_depth with zero quantization.
@@ -380,7 +379,7 @@ mod tests {
             active.skeleton.seed = seed;
             active.surface.cambial_fluting = 0.65;
             let m = telperion_core::mesh::drawn(&active).unwrap();
-            let p = PackedTree::of(&m, blade, true, 1.).unwrap();
+            let p = PackedTree::of(&m, blade, true).unwrap();
             assert_eq!(
                 p.curve_shape[2].to_bits(),
                 (m.curve.furrow_depth as f32).to_bits()
@@ -393,7 +392,7 @@ mod tests {
             sub.skeleton.seed = 8192;
             sub.surface.cambial_fluting = tiny;
             let m = telperion_core::mesh::drawn(&sub).unwrap();
-            let p = PackedTree::of(&m, blade, true, 1.0).unwrap();
+            let p = PackedTree::of(&m, blade, true).unwrap();
             assert_eq!(p.curve_shape[0], 0.0, "tiny={tiny} must flush to 0.0");
             assert_eq!(
                 p.curve_shape[2].to_bits(),
@@ -401,5 +400,36 @@ mod tests {
                 "tiny={tiny} must store raw f32 furrow_depth, never packed seed"
             );
         }
+    }
+
+    #[test]
+    fn a_curve_run_outside_its_points_is_refused_by_name() {
+        let mut family = Family::default();
+        family.age = 8.0;
+        let mut mesh = telperion_core::mesh::drawn(&family).unwrap();
+        let blade = anatomy(&mesh.foliage.element).unwrap();
+        mesh.curve.runs.last_mut().unwrap().first = u32::MAX - 9;
+        let refused = |e| matches!(e, crate::RenderError::InvalidInput(_));
+        assert!(PackedTree::of(&mesh, blade, false).is_err_and(refused));
+        let hero = crate::forest::HeroMesh::packed(std::sync::Arc::new(mesh));
+        assert!(hero.is_err_and(refused));
+    }
+
+    /// A far tree draws no twig, so it keeps neither its wood nor its sway.
+    #[test]
+    fn a_twig_not_drawn_far_off_costs_a_far_tree_nothing() {
+        let mut birch = telperion_core::presets::Preset::SilverBirch.parameters();
+        birch.age = 12.0;
+        let mesh = telperion_core::mesh::drawn(&birch).unwrap();
+        let blade = anatomy(&mesh.foliage.element).unwrap();
+        let [far, all] = [false, true].map(|full| PackedTree::of(&mesh, blade, full).unwrap());
+        assert!(2 * far.mid_limbs.len() < all.mid_limbs.len());
+        assert!(2 * far.wood_vertices.len() < all.wood_vertices.len());
+        let radius = |limb: &MotionLimb| mesh.curve.runs[limb.run as usize].largest_radius;
+        let twigs = far.mid_limbs.iter().filter(|l| radius(l) < 0.014);
+        assert_eq!(twigs.count(), 0);
+        let limbs = far.mid_limbs.len() as u32;
+        let held = |leaf: &crate::forest::arena::CrownLeaf| leaf.shape & 0xffff < limbs;
+        assert!(far.foliage.leaves.iter().all(held));
     }
 }

@@ -113,7 +113,8 @@ fn every_preset_is_the_family_it_was() {
         // A forking flower stalk appends /bloom/stalkBranching at wire 465, zero in every preset.
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
-        14_197_884_668_192_556_917,
+        // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
+        12_728_839_051_332_481_233,
         "{}",
         digest(&text)
     );
@@ -221,7 +222,8 @@ fn every_walk_is_the_walk_it_was() {
         // A forking flower stalk appends /bloom/stalkBranching at wire 465, zero in every preset.
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
-        4_618_528_721_196_731_995,
+        // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
+        11_959_938_378_787_297_288,
         "{}",
         digest(&text)
     );
@@ -293,7 +295,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // A forking flower stalk appends /bloom/stalkBranching at wire 465, zero in every preset.
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
-        12_277_864_348_109_709_295,
+        // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
+        3_029_105_847_856_247_739,
         "{}",
         digest(&text)
     );

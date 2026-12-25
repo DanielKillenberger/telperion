@@ -1,13 +1,19 @@
 //! A near tree's detail over the wire: what arrives is what was made ready.
-use telperion_core::{mesh, presets::Preset, wind::Drive};
+use std::sync::Arc;
+
+use telperion_core::{
+    mesh::{self, TreeMesh},
+    presets::Preset,
+    wind::Drive,
+};
 
 use super::*;
 
-fn cherry() -> TreeMesh {
+fn cherry() -> Arc<TreeMesh> {
     let mut family = Preset::YoshinoCherry.parameters();
     family.age = 9.0;
     family.bloom.old_wood_flowering = 1.0;
-    mesh::drawn(&family).expect("grown")
+    Arc::new(mesh::drawn(&family).expect("grown"))
 }
 
 fn read(bytes: Vec<u8>) -> Result<DetailPacket> {
@@ -17,18 +23,19 @@ fn read(bytes: Vec<u8>) -> Result<DetailPacket> {
 #[test]
 fn a_packet_hands_over_the_arrays_and_the_sway_it_was_made_of() {
     let mesh = cherry();
-    let base = mesh.foliage.instances.len() / 3;
-    let detail = HeroDetail::of(&mesh, base);
-    let mut packet = read(encode_detail(&mesh, base).expect("packed")).expect("whole");
+    let hero = HeroMesh::packed(Arc::clone(&mesh)).expect("packed");
+    let detail = HeroDetail::of(&hero).expect("ready");
+    let bytes = encode_detail(&hero).expect("packed");
+    // A mesh without its crown is packed on the way to the same bytes.
+    assert!(encode_detail(&Arc::clone(&mesh).into()).expect("packed") == bytes);
+    let mut packet = read(bytes).expect("whole");
     let sent = mesh.organ.as_ref().expect("in flower");
     let organ = detail.organ.as_ref().expect("in flower");
     let arrays: [&[u8]; ARRAY_COUNT] = [
         bytemuck::cast_slice(&detail.points),
         bytemuck::cast_slice(&detail.segments),
-        bytemuck::cast_slice(&detail.placements),
-        bytemuck::cast_slice(&detail.leaf_limbs),
-        &detail.sky_vis,
-        bytemuck::cast_slice(&detail.clusters),
+        bytemuck::cast_slice(&detail.crown.leaves),
+        bytemuck::cast_slice(&detail.crown.nodes),
         bytemuck::cast_slice(&sent.instances.leaves),
         &organ.states,
         bytemuck::cast_slice(&organ.limbs),
@@ -40,11 +47,13 @@ fn a_packet_hands_over_the_arrays_and_the_sway_it_was_made_of() {
         packet.with(range, &mut scratch, |got| assert!(got == sent));
     }
     assert_eq!(packet.size(), arrays.iter().map(|a| a.len()).sum::<usize>());
-    assert_eq!(packet.base_count as usize, base);
-    assert_eq!(packet.leaves.base_clusters, detail.base_clusters);
-    assert_eq!(packet.leaves.extra_clusters, detail.extra_clusters);
-    assert_eq!(packet.leaves.reference, detail.reference);
-    assert_eq!(packet.leaves.max_leaf_scale, detail.max_leaf_scale);
+    assert_eq!(packet.leaf_count() as usize, mesh.foliage.instances.len());
+    let head = PackedFoliage {
+        leaves: Vec::new(),
+        nodes: Vec::new(),
+        ..Arc::unwrap_or_clone(detail.crown)
+    };
+    assert_eq!(packet.crown, head);
     let element = packet.element.decode().expect("an element");
     assert_eq!(element.indices, mesh.foliage.element.indices);
     assert_eq!(element.levels, mesh.foliage.element.levels);
@@ -73,7 +82,7 @@ fn a_packet_hands_over_the_arrays_and_the_sway_it_was_made_of() {
 #[test]
 fn a_packet_cut_short_or_miscounted_is_refused() {
     let mesh = cherry();
-    let whole = encode_detail(&mesh, 10).expect("packed");
+    let whole = encode_detail(&mesh.into()).expect("packed");
     for keep in [
         0,
         7,
@@ -87,18 +96,18 @@ fn a_packet_cut_short_or_miscounted_is_refused() {
     let mut longer = whole.clone();
     longer.push(0);
     assert!(read(longer).is_err());
-    // One leaf more than its limbs, then one more for the base than there are.
-    let mut more = whole.clone();
-    more[PREFACE + 8] ^= 1;
-    assert!(read(more).is_err());
-    let mut base = whole;
-    base[PREFACE + 4 * ARRAY_COUNT..][..4].copy_from_slice(&u32::MAX.to_le_bytes());
-    assert!(read(base).is_err());
+    // One leaf more than the crown has, then one group.
+    for count in [PREFACE + 8, PREFACE + 12] {
+        let mut more = whole.clone();
+        let one = u32::from_le_bytes(more[count..][..4].try_into().unwrap()) + 1;
+        more[count..][..4].copy_from_slice(&one.to_le_bytes());
+        assert!(read(more).is_err());
+    }
 }
 
 #[test]
 fn a_detail_past_a_buffer_is_refused_by_name() {
-    let packet = read(encode_detail(&cherry(), 0).expect("packed")).expect("whole");
+    let packet = read(encode_detail(&cherry().into()).expect("packed")).expect("whole");
     assert!(packet.validate(u64::from(u32::MAX)).is_ok());
     let refused = packet.validate(1_024).expect_err("too small a buffer");
     assert!(matches!(refused, RenderError::Oversize { bytes, .. } if bytes > 1_024));

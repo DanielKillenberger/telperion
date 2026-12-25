@@ -6,6 +6,7 @@ use std::sync::Arc;
 use telperion_core::{
     foliage::{Element, Reference},
     mesh::{self, TreeMesh},
+    surface::Curve,
     Family,
 };
 
@@ -14,12 +15,13 @@ use crate::{
     device::{Gpu, RenderError, Result},
     foliage::Foliage,
     forest::{
-        arena::{ClusterSpan, FoliageSpan},
-        curve_arena::CurveSpan,
+        arena::{FoliageSpan, Groups, PackedFoliage},
+        curve_arena::{thinnest_far, CurveSpan},
         near_wind::SlotWind,
         wire::{encode_detail, DetailOrgan, DetailPacket, PacketBytes},
     },
     scene::Scene,
+    wind::WindSolver,
 };
 
 /// Backing source for detail promotion: a retained `Arc<TreeMesh>`, a
@@ -33,26 +35,11 @@ pub(crate) enum HeroSource {
     Streaming { full_wood: bool },
 }
 
-pub(super) enum ResolvedMesh<'a> {
-    Borrowed(&'a TreeMesh),
-    Owned(Box<TreeMesh>),
-}
-
-impl std::ops::Deref for ResolvedMesh<'_> {
-    type Target = TreeMesh;
-    fn deref(&self) -> &Self::Target {
-        match self {
-            Self::Borrowed(m) => m,
-            Self::Owned(m) => m,
-        }
-    }
-}
-
 impl HeroSource {
-    pub(super) fn resolve(&self) -> Result<ResolvedMesh<'_>> {
+    pub(super) fn resolve(&self) -> Result<Arc<TreeMesh>> {
         match self {
-            Self::Mesh(arc) => Ok(ResolvedMesh::Borrowed(arc.as_ref())),
-            Self::Recipe(family) => Ok(ResolvedMesh::Owned(Box::new(mesh::drawn(family)?))),
+            Self::Mesh(mesh) => Ok(Arc::clone(mesh)),
+            Self::Recipe(family) => Ok(Arc::new(mesh::drawn(family)?)),
             Self::Streaming { .. } => Err(RenderError::InvalidInput(
                 "a streamed tree is promoted only from a submitted Hero mesh".into(),
             )),
@@ -65,6 +52,48 @@ impl HeroSource {
 
     pub(crate) fn full_wood(&self) -> bool {
         matches!(self, Self::Streaming { full_wood: true })
+    }
+}
+
+/// The wood its groups stand beside: the twigs are drawn only up close, where
+/// the leaves are drawn one by one, unless `full_wood` is far wood.
+pub(crate) fn far_wood(curve: &Curve, full_wood: bool) -> (&Curve, f64) {
+    (curve, thinnest_far(curve, full_wood))
+}
+
+/// A tree's full mesh, and the crown in it packed for the forest's arenas.
+/// Packing takes many times as long as a frame: `packed` belongs off the
+/// render thread, and a mesh that comes without waits for it as it is handed
+/// in.
+#[derive(Clone)]
+pub struct HeroMesh {
+    pub(crate) mesh: Arc<TreeMesh>,
+    pub(crate) crown: Option<Arc<PackedFoliage>>,
+}
+
+impl HeroMesh {
+    pub fn packed(mesh: Arc<TreeMesh>) -> Result<Self> {
+        let groups = Groups::of(&mesh.foliage, far_wood(&mesh.curve, false), false)?;
+        Ok(Self::grouped(mesh, &groups))
+    }
+
+    /// The same, where the crown's `groups` are known.
+    pub(crate) fn grouped(mesh: Arc<TreeMesh>, groups: &Groups) -> Self {
+        let mut wind = WindSolver::default();
+        let leaves = &mesh.foliage.instances;
+        wind.set_tree(&mesh.curve, mesh.motion, mesh.bounds, Some(leaves), None);
+        let limbs = wind.take_lazy_maps().0.unwrap_or_default();
+        let crown = PackedFoliage::of(&mesh.foliage, groups, true, &limbs);
+        Self {
+            mesh,
+            crown: Some(Arc::new(crown)),
+        }
+    }
+}
+
+impl From<Arc<TreeMesh>> for HeroMesh {
+    fn from(mesh: Arc<TreeMesh>) -> Self {
+        Self { mesh, crown: None }
     }
 }
 
@@ -100,12 +129,11 @@ impl NearDetail {
         }
     }
 
-    /// The detail of a `mesh` at hand, whose first `base` leaves the tree
-    /// also draws as `Mid`.
-    pub(crate) fn of(tree_id: usize, mesh: &TreeMesh, base: usize) -> Result<Self> {
-        let bytes = PacketBytes::Here(encode_detail(mesh, base)?.into());
+    /// The detail of a mesh at hand.
+    pub(crate) fn of(tree_id: usize, hero: &HeroMesh) -> Result<Self> {
+        let bytes = PacketBytes::Here(encode_detail(hero)?.into());
         Ok(Self {
-            element: Some(mesh.foliage.element.clone()),
+            element: Some(hero.mesh.foliage.element.clone()),
             ..Self::new(tree_id, DetailPacket::read(bytes)?, false, 0)
         })
     }
@@ -121,20 +149,13 @@ impl NearDetail {
     }
 }
 
-pub(crate) struct DetailFoliageMeta {
-    pub(crate) reference: Reference,
-    pub(crate) span: FoliageSpan,
-    pub(crate) base_count: u32,
-    pub(crate) base_clusters: ClusterSpan,
-    pub(crate) extra_clusters: ClusterSpan,
-}
-
 /// Compact full-detail GPU/CPU state for one promoted forest tree.
 pub(crate) struct HeroSlot {
     pub(crate) tree_id: usize,
     pub(crate) last_used_frame: u64,
     pub(crate) detail_curve: Option<CurveSpan>,
-    pub(crate) detail_foliage: Option<DetailFoliageMeta>,
+    /// Its crown leaf by leaf, and the box that is stored against.
+    pub(crate) detail_foliage: Option<(FoliageSpan, Reference)>,
     pub(crate) organ: Option<Foliage>,
     pub(crate) organ_reference: Option<(Reference, f32)>,
     pub(crate) wind: SlotWind,

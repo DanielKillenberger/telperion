@@ -1,5 +1,5 @@
 //! Bounded LRU `HeroPool` holding compact streamed detail slots (`< 14 mm`
-//! twigs, `100%` foliage placements + per-leaf limb indices, `WindSolver`,
+//! twigs, every leaf of the crown, `WindSolver`,
 //! and optional flowering `organ`).
 //!
 //! Each resident slot owns one recyclable `(CurvePage, DetailFoliagePage)` GPU
@@ -25,7 +25,8 @@ use crate::{
 mod place;
 mod slot;
 pub(crate) use place::Placing;
-pub(crate) use slot::{DetailFoliageMeta, HeroSlot, HeroSource, NearDetail};
+pub use slot::HeroMesh;
+pub(crate) use slot::{far_wood, HeroSlot, HeroSource, NearDetail};
 
 /// Default maximum number of concurrently resident full-detail tree slots.
 pub(crate) const DEFAULT_HERO_CAPACITY: usize = 16;
@@ -131,7 +132,7 @@ impl HeroPool {
                             span.page = dst as u32;
                         }
                         if let Some(fol) = slot.detail_foliage.as_mut() {
-                            fol.span.page = dst as u32;
+                            fol.0.page = dst as u32;
                         }
                     }
                 }
@@ -218,13 +219,7 @@ impl HeroPool {
     }
 
     pub(crate) fn detail_foliage_span(&self, tree_id: usize) -> Option<(FoliageSpan, Reference)> {
-        self.get(tree_id)
-            .and_then(|s| s.detail_foliage.as_ref())
-            .map(|f| (f.span, f.reference))
-    }
-
-    pub(crate) fn detail_foliage_meta(&self, tree_id: usize) -> Option<&DetailFoliageMeta> {
-        self.get(tree_id).and_then(|s| s.detail_foliage.as_ref())
+        self.get(tree_id).and_then(|s| s.detail_foliage)
     }
 
     /// Every sway stepped in the wind worker, with the tree it is of: the

@@ -150,6 +150,8 @@ pub struct ForestRenderer {
     pub(super) upload_budget: Option<usize>,
     /// The near trees' sway, once it is stepped elsewhere.
     pub(super) near_wind: Option<NearWind>,
+    #[cfg(test)]
+    pub(super) tally: Option<super::tally::Tally>,
     /// Declared last, as in `Renderer`: what is above holds the device too
     /// (`device::Closing`).
     pub(super) gpu: Gpu,
@@ -280,6 +282,8 @@ impl ForestRenderer {
             pending_heroes: Vec::new(),
             upload_budget: None,
             near_wind: None,
+            #[cfg(test)]
+            tally: None,
         }
     }
 

@@ -68,3 +68,9 @@ test-group = 'one-at-a-time'
 [[profile.gate.overrides]]
 filter = 'package(telperion-render) | (package(telperion-tune) & binary(pictures))'
 test-group = 'device'
+
+# The forest's cost check prints the card's time beside its counts, to be
+# compared by hand.
+[[profile.gate.overrides]]
+filter = 'package(telperion-render) & test(/^forest::cost_tests::/)'
+success-output = "immediate"

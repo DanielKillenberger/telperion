@@ -5,15 +5,15 @@
 //! `update_packed_tree`). The spans a replaced year leaves are holes the
 //! next placement refills, so growth never repacks an arena; a pause in
 //! growth may settle them once (`compact_if_fragmented`).
+use std::sync::Arc;
+
 use telperion_core::{mesh::TreeMesh, Family};
 
 use crate::{
     device::{RenderError, Result},
     forest::{
-        arena::{resident_leaves, DEFAULT_RESIDENT_PREFIX},
-        hero_pool::{HeroSource, NearDetail, Placing},
+        hero_pool::{HeroMesh, HeroSource, NearDetail, Placing},
         renderer::{arenas, union_bounds, ForestRenderer},
-        streaming::staging::shares_leaves,
         tree::{Dressing, ForestTree, PackedTree},
         wire::{decode_packed_tree, encode_packed_tree},
         ForestTier, TreePlacement,
@@ -58,7 +58,7 @@ impl ForestRenderer {
         placement: TreePlacement,
         blade: Anatomy,
         full_wood: bool,
-        hero: Option<TreeMesh>,
+        hero: Option<HeroMesh>,
     ) -> Result<()> {
         let layers = self.streamed(tree_id)?.atlas_layers;
         let dressing = Dressing::of(family);
@@ -67,12 +67,12 @@ impl ForestRenderer {
             .assign(&self.gpu, &dressing.material, blade, Some(layers))?;
         crate::submit::fits(&self.gpu.device.limits(), mesh)?;
         let bucket = self.foliage_arena.intern_element(&mesh.foliage.element)?;
-        let prefix = self.foliage_arena.resident_prefix();
-        let packed = PackedTree::of(mesh, blade, full_wood, prefix)?;
+        let packed = PackedTree::of(mesh, blade, full_wood)?;
         let refresh = self.needs_hero_refresh(tree_id);
-        let detail = hero.as_ref().or_else(|| full_wood.then_some(mesh));
-        let detail = match detail.filter(|_| refresh) {
-            Some(full) => Some(self.next_detail(tree_id, mesh, full)?),
+        let whole = full_wood && refresh;
+        let hero = hero.or_else(|| whole.then(|| Arc::new(mesh.clone()).into()));
+        let detail = match hero.filter(|_| refresh) {
+            Some(hero) => Some(self.next_detail(tree_id, &hero)?),
             None => None,
         };
         self.replace(
@@ -80,23 +80,16 @@ impl ForestRenderer {
         )
     }
 
-    /// The detail `full` holds of streamed tree `tree_id`'s next year, which
-    /// the arenas will show as `shown`.
-    fn next_detail(&self, tree_id: usize, shown: &TreeMesh, full: &TreeMesh) -> Result<NearDetail> {
-        crate::submit::fits(&self.gpu.device.limits(), full)?;
-        let shown = match shown.foliage.instances.is_empty() {
-            true => &full.foliage.instances,
-            false => &shown.foliage.instances,
-        };
-        let base = resident_leaves(self.foliage_arena.resident_prefix(), shown);
-        NearDetail::of(tree_id, full, base)
+    fn next_detail(&self, tree_id: usize, hero: &HeroMesh) -> Result<NearDetail> {
+        crate::submit::fits(&self.gpu.device.limits(), &hero.mesh)?;
+        NearDetail::of(tree_id, hero)
     }
 
     /// The bytes a worker sends for `mesh` in place of the mesh: the tree
     /// packed for this renderer's arenas (`add_packed_tree`).
     pub fn pack_tree(mesh: &TreeMesh, full_wood: bool) -> Result<Vec<u8>> {
         let blade = anatomy(&mesh.foliage.element)?;
-        let packed = PackedTree::of(mesh, blade, full_wood, DEFAULT_RESIDENT_PREFIX)?;
+        let packed = PackedTree::of(mesh, blade, full_wood)?;
         encode_packed_tree(&packed, &mesh.foliage.element)
     }
 
@@ -142,7 +135,7 @@ impl ForestRenderer {
         &mut self,
         tree_id: usize,
         packed: &[u8],
-        hero: Option<&TreeMesh>,
+        hero: Option<&HeroMesh>,
     ) -> Result<()> {
         let old = self.streamed(tree_id)?;
         let (dressing, placement, layers) = (old.dressing(), old.placement, old.atlas_layers);
@@ -156,17 +149,7 @@ impl ForestRenderer {
         let staged = self.take_next(tree_id);
         let next = match hero {
             _ if !refresh => None,
-            Some(full) => {
-                crate::submit::fits(&self.gpu.device.limits(), full)?;
-                let base = match wire.tree.foliage.leaves.len() {
-                    0 => resident_leaves(
-                        self.foliage_arena.resident_prefix(),
-                        &full.foliage.instances,
-                    ),
-                    shown => shown,
-                };
-                Some(NearDetail::of(tree_id, full, base)?)
-            }
+            Some(hero) => Some(self.next_detail(tree_id, hero)?),
             None => staged,
         };
         self.replace(
@@ -203,18 +186,15 @@ impl ForestRenderer {
         )?;
         let old = &self.trees[tree_id];
         if let Some(detail) = detail {
-            let shown = tree.foliage.map(|s| s.resident_count);
             let slot = self.hero_pool.slot_for(tree_id, &[], |_| false);
-            let result = shares_leaves(&detail.detail, shown).and_then(|()| {
-                let mut with = Placing {
-                    gpu: &self.gpu,
-                    scene: &self.scene,
-                    pipelines: &self.foliage_pipelines,
-                    arena: &mut self.foliage_arena,
-                };
-                slot.map_or(Ok(()), |index| {
-                    self.hero_pool.place(&mut with, detail, tree.stalk, index)
-                })
+            let mut with = Placing {
+                gpu: &self.gpu,
+                scene: &self.scene,
+                pipelines: &self.foliage_pipelines,
+                arena: &mut self.foliage_arena,
+            };
+            let result = slot.map_or(Ok(()), |index| {
+                self.hero_pool.place(&mut with, detail, tree.stalk, index)
             });
             if let Err(err) = result {
                 let _ = self.gpu_table.set_tree(tree_id as u32, previous_row);

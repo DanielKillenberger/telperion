@@ -124,6 +124,27 @@ impl Reference {
         };
         let columns = [column(0), column(1), column(2)];
         let scale = (columns[0].length() + columns[1].length() + columns[2].length()) / 3.0;
+        let [xy, z] = self.stood(at);
+        [
+            rotation_word(&columns),
+            xy,
+            z | u32::from(half_bits(scale)) << 16,
+        ]
+    }
+
+    /// The words of the same leaf stored over `to`, `grown` times its size.
+    /// Its rotation, which every packing would round again, is kept.
+    pub fn moved(&self, leaf: Leaf, to: &Self, grown: f64) -> Leaf {
+        let [xy, z] = to.stood(self.position(leaf));
+        let scale = match grown == 1.0 {
+            true => leaf[2] >> 16,
+            false => u32::from(half_bits(self.scale(leaf) * grown)) | (leaf[2] & WITHERED) >> 16,
+        };
+        [leaf[0], xy, z | scale << 16]
+    }
+
+    /// Where `at` stands in the box: x and y in one word, z in another.
+    fn stood(&self, at: Vec3) -> [u32; 2] {
         let unorm = |v: f64, lo: f64, extent: f64| {
             if extent <= 0.0 {
                 return 0u32;
@@ -131,9 +152,8 @@ impl Reference {
             (((v - lo) / extent).clamp(0.0, 1.0) * 65535.0).round() as u32
         };
         [
-            rotation_word(&columns),
             unorm(at.x, self.min.x, self.extent.x) | unorm(at.y, self.min.y, self.extent.y) << 16,
-            unorm(at.z, self.min.z, self.extent.z) | u32::from(half_bits(scale)) << 16,
+            unorm(at.z, self.min.z, self.extent.z),
         ]
     }
 

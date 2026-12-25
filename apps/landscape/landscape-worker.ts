@@ -9,12 +9,13 @@ export interface CrownSummary {
   readonly extinction_k: number;
 }
 
-/** How a stepped year is packed for display, if it is. */
+/** How a tree's year is packed for display. */
 export interface PackRequest {
-  readonly foliagePrefix: number;
-  readonly minWoodRadius: number;
+  /** Every twig is far wood, as a sapling's is. */
   readonly fullWood: boolean;
-  /** Also refine the same year's full Hero mesh. */
+  /** Another year soon takes its place: a share of its leaves will do. */
+  readonly passing: boolean;
+  /** Also refine the year's full Hero mesh. */
   readonly hero: boolean;
 }
 
@@ -25,11 +26,9 @@ export type WorkerRequest =
       readonly jobId: number;
       readonly specId: number;
       readonly familyJson: string;
-      readonly foliagePrefix: number;
-      readonly minWoodRadius: number;
     }
   | {
-      /** One simulated year, and its display pack only when `pack` asks. */
+      /** One simulated year. */
       readonly type: "step";
       readonly jobId: number;
       readonly specId: number;
@@ -37,7 +36,13 @@ export type WorkerRequest =
       readonly familyJson: string;
       readonly targetAge: number;
       readonly neighborJson?: string;
-      readonly pack?: PackRequest;
+    }
+  | {
+      /** The year the tree's session stands at, packed for display. */
+      readonly type: "pack";
+      readonly jobId: number;
+      readonly specId: number;
+      readonly pack: PackRequest;
     }
   | {
       readonly type: "refine";
@@ -71,7 +76,12 @@ export type WorkerResponse =
       readonly jobId: number;
       readonly crown: CrownSummary;
       readonly age: number;
-      readonly packed?: ArrayBuffer;
+    }
+  | {
+      readonly type: "packed";
+      readonly jobId: number;
+      readonly age: number;
+      readonly packed: ArrayBuffer;
       readonly hero?: ArrayBuffer;
     }
   | {
@@ -107,24 +117,23 @@ function transferable(bytes: Uint8Array): ArrayBuffer {
     : bytes.slice().buffer;
 }
 
-type StepRequest = Extract<WorkerRequest, { type: "step" }>;
+type RequestOf<K extends WorkerRequest["type"]> = Extract<WorkerRequest, { type: K }>;
 
-/** A whole simulated year, and the pack of that same year if one is due:
- * one job, so no later step can move the session from under the pack. */
-function step(w: WebTreeWorker, msg: StepRequest): void {
+function step(w: WebTreeWorker, msg: RequestOf<"step">): void {
   const crown = JSON.parse(
     w.stepTreeYear(msg.specId, msg.familyJson, msg.targetAge, msg.neighborJson),
   ) as CrownSummary;
   const age = w.currentAge(msg.specId) ?? msg.targetAge;
-  const { pack } = msg;
-  const packed = pack && transferable(
-    w.packTree(msg.specId, pack.foliagePrefix, pack.minWoodRadius, pack.fullWood),
-  );
-  const hero = pack?.hero ? transferable(w.refineHero(msg.specId)) : undefined;
-  scope.postMessage(
-    { type: "grown", jobId: msg.jobId, crown, age, packed, hero },
-    [packed, hero].filter((buffer) => buffer !== undefined),
-  );
+  scope.postMessage({ type: "grown", jobId: msg.jobId, crown, age });
+}
+
+function pack(w: WebTreeWorker, { jobId, specId, pack }: RequestOf<"pack">): void {
+  const packed = transferable(w.packTree(specId, pack.fullWood, pack.passing, pack.hero));
+  const refined = w.takeHero();
+  const hero = refined && transferable(refined);
+  const age = w.currentAge(specId);
+  if (age === undefined) throw new Error(`Tree ${specId} was packed without a session`);
+  scope.postMessage({ type: "packed", jobId, age, packed, hero }, hero ? [packed, hero] : [packed]);
 }
 
 scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
@@ -137,6 +146,7 @@ scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
   void ensureWorker()
     .then((w) => {
       if (msg.type === "step") return step(w, msg);
+      if (msg.type === "pack") return pack(w, msg);
       if (msg.type === "release") {
         w.release(msg.specId);
         return scope.postMessage({ type: "released", jobId });
@@ -149,7 +159,7 @@ scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
         bytes = w.refineHero(msg.specId);
         age = w.currentAge(msg.specId);
       } else {
-        bytes = w.growCoarse(msg.specId, msg.familyJson, msg.foliagePrefix, msg.minWoodRadius);
+        bytes = w.growPacked(msg.specId, msg.familyJson);
       }
       const buffer = transferable(bytes);
       scope.postMessage({ type: "mesh", jobId, age, buffer }, [buffer]);

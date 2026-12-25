@@ -41,7 +41,8 @@ pub(crate) struct ForestTreeGpu {
     pub curve_shape: [f32; 4],
     /// Shared hierarchical wind & detail glide: `(limb_base, limb_count, wind_blend, detail_blend)`.
     pub wind_meta: [f32; 4],
-    /// Shadow-map metadata: `(shadow_prefix, 0, 0, 0)` decoupled from camera LOD.
+    /// Shadow-map metadata: how much of the wood overlay it casts, the base
+    /// page's leaves, and how many of them the wide and the near map draw.
     pub shadow_meta: [f32; 4],
     /// A felled tree's hinge in its own frame: `(axis.x, axis.z, tilt, cut)`.
     /// All zero while it stands; a negative tilt leaves only the stump
@@ -65,7 +66,6 @@ impl ForestTreeGpu {
         local_bounds: Bounds,
         leaf_reference: Reference,
         leaf_overlap: f32,
-        prefix_share: f32,
         crown: Option<Bounds>,
         volumetric_sky: bool,
         phase: f32,
@@ -106,14 +106,14 @@ impl ForestTreeGpu {
                 leaf_reference.extent.x as f32,
                 leaf_reference.extent.y as f32,
                 leaf_reference.extent.z as f32,
-                prefix_share.clamp(1e-4, 1.0),
+                1.0,
             ],
             crown_min_valid,
             crown_max_phase,
             wind_sway: [0.0, 0.0, 0.0, 1.0 / height],
             curve_shape,
             wind_meta: [0.0; 4],
-            shadow_meta: [prefix_share.clamp(1e-4, 1.0), 0.0, 0.0, 0.0],
+            shadow_meta: [0.0, 1.0, 0.0, 0.0],
             fell: [0.0; 4],
             base_min_scale: [
                 leaf_reference.min.x as f32,

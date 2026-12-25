@@ -50,7 +50,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
         HeroSource::Mesh(m1),
         HeroSource::Recipe(Box::new(f2)),
     ];
-    let lookup = |id: usize| sources.get(id).map(|s| (s, [0.0; 4], None));
+    let lookup = |id: usize| sources.get(id).map(|s| (s, [0.0; 4]));
 
     let mut arena = FoliageArena::new(&gpu.device.limits());
     let mut with = Placing {
@@ -73,8 +73,8 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
         let element = &sources[id].resolve().expect("at hand").foliage.element;
         assert!(element.anatomy.is_some());
         let mid = with.arena.intern_element(element).expect("interned");
-        let hero = pool.get(id).and_then(|s| s.detail_foliage.as_ref());
-        assert_eq!(hero.expect("in leaf").span.bucket, mid);
+        let hero = pool.detail_foliage_span(id).expect("in leaf");
+        assert_eq!(hero.0.bucket, mid);
     }
     let upload_slot1 = pool.last_upload_bytes();
     assert!(
@@ -85,7 +85,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     // upload ONLY that tree's bytes, never repacking all resident slots.
     let mut inc_pool = HeroPool::with_capacity(4);
     let identical: Vec<HeroSource> = (0..4).map(|_| sources[0].clone()).collect();
-    let inc_lookup = |id: usize| identical.get(id).map(|s| (s, [0.0; 4], None));
+    let inc_lookup = |id: usize| identical.get(id).map(|s| (s, [0.0; 4]));
     inc_pool
         .ensure_heroes(&mut with, &[0], inc_lookup)
         .expect("promote 0");
@@ -146,7 +146,8 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     // A full pool of protected slots evicts nothing for a submitted detail.
     assert_eq!(pool.slot_for(7, &[0, 2], |_| true), None);
     let index = pool.slot_for(7, &[0], |_| true).expect("2 goes for 7");
-    let bytes = encode_detail(&mesh::drawn(&f1).expect("tree 7"), 0).expect("packed");
+    let seven = Arc::new(mesh::drawn(&f1).expect("tree 7"));
+    let bytes = encode_detail(&seven.into()).expect("packed");
     let detail = DetailPacket::read(PacketBytes::Here(bytes.into())).expect("whole");
     let size = detail.size();
     let item = NearDetail::new(7, detail, false, 0);
@@ -169,8 +170,8 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     let mut cherry = Preset::YoshinoCherry.parameters();
     cherry.age = 9.0;
     cherry.bloom.old_wood_flowering = 1.0;
-    let mesh = mesh::drawn(&cherry).expect("in flower");
-    pool.stage(NearDetail::of(8, &mesh, 0).expect("packed"));
+    let mesh = Arc::new(mesh::drawn(&cherry).expect("in flower"));
+    pool.stage(NearDetail::of(8, &mesh.into()).expect("packed"));
     pool.send_staged(&gpu, with.pipelines, &mut share.clone());
     let with_organ = pool.spare_bytes();
     let mut item = pool.staged.take().expect("staged");

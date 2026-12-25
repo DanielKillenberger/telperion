@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { PRESETS, type TreePreset } from "telperion";
+import { PRESETS } from "telperion";
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
-import { hydrate } from "../../library/hydrate";
 import { AddTree, reads, type Typed } from "./AddTree";
 import { maker, origin } from "./add-tree";
 import { Icon } from "./Dock";
@@ -17,19 +16,9 @@ const builtins: Card[] = PRESETS.map(({ id, name }) => ({
   id, common_name: name, scientific_name: "", tags: [id], tier: "official", author: "Telperion",
 }));
 
-// The frozen seed may predate this Studio build.
-function OfficialPortrait({ card, offline }: { card: Card; offline: boolean }) {
-  const [sample, set] = useState<TreePreset>();
-  useEffect(() => {
-    if (offline) return;
-    const task = new AbortController();
-    fetch("/api/trees/" + card.id, { signal: task.signal })
-      .then(response => response.ok ? response.json() : Promise.reject())
-      .then(({ family_json }) => set({ ...hydrate(family_json), id: card.id, name: card.common_name, note: "" }))
-      .catch(() => set(undefined));
-    return () => task.abort();
-  }, [offline, card.id, card.common_name]);
-  const tree = offline ? PRESETS.find(t => t.id === card.id) : sample;
+/** An official card's picture is drawn from the preset this build ships. */
+export function OfficialPortrait({ id }: { id: string }) {
+  const tree = PRESETS.find(preset => preset.id === id);
   return tree ? <Portrait tree={tree}/> : <span className="portrait" aria-hidden="true">···</span>;
 }
 
@@ -172,7 +161,7 @@ function Browser({ select, mine, make }: {
       <div className="shelf">{cards.map(c => <button key={c.id} disabled={pending} className={c.id === mine ? "mine" : undefined} onClick={() => open(c)}>
         {c.id === mine && <em>New</em>}
         {c.thumb_key ? <img src={"/api/thumbs/" + c.thumb_key} alt="" loading="lazy" decoding="async"/> :
-          <OfficialPortrait card={c} offline={offline}/>}
+          <OfficialPortrait id={c.id}/>}
         <strong>{c.common_name}</strong>
         {c.scientific_name && <span>{c.scientific_name}</span>}
         <span>{c.tier === "official" ? "Official" : c.author}</span>

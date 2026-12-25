@@ -616,7 +616,7 @@ mod tests {
                     place(3),
                     anatomy(&mesh.foliage.element).unwrap(),
                     young,
-                    (!young).then(|| full.clone()),
+                    (!young).then(|| Arc::new(full.clone()).into()),
                 )
                 .unwrap();
             let span = forest.hero_pool.detail_curve_span(id).unwrap();
@@ -719,7 +719,7 @@ mod tests {
                         placement,
                         anatomy(&mesh.foliage.element).unwrap(),
                         age == 12,
-                        (age == 13).then(|| full.clone()),
+                        (age == 13).then(|| Arc::new(full.clone()).into()),
                     )
                     .unwrap();
             }
@@ -767,7 +767,6 @@ mod tests {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[test]
 fn prewarming_hero_keeps_mid_foliage_and_shadow_seats() {
-    use std::sync::Arc;
     use telperion_core::{math::Vec3, mesh::GrowthSession, presets::Preset, Detail};
 
     let Some(mut forest) = tests::forest() else {
@@ -822,7 +821,9 @@ fn prewarming_hero_keeps_mid_foliage_and_shadow_seats() {
     let before = forest.render(&camera, 500, 500).unwrap();
     assert!(before.has_subject() && before.stats.instances > 0);
     assert_eq!(forest.last_stats().mid_trees, 1);
-    forest.submit_hero_mesh(id, Arc::new(full)).unwrap();
+    forest
+        .submit_hero_mesh(id, std::sync::Arc::new(full))
+        .unwrap();
     let after = forest.render(&camera, 500, 500).unwrap();
     assert!(forest.hero_pool.get(id).is_some());
     assert_eq!(forest.last_stats().mid_trees, 1);

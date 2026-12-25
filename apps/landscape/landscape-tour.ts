@@ -122,8 +122,6 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
-const COARSE_FOLIAGE_PREFIX = 0.3;
-const COARSE_MIN_WOOD_RADIUS_M = 0.014;
 
 function nativeTree(spec: LandscapeTreeSpec) {
   const family = presetById(STAND_PRESET[spec.stand].presetId);
@@ -176,18 +174,11 @@ export async function loadValleyForest(
       const { familyJson, age, label } = tree;
       const [x, y, z, yaw] = tree.placement;
       try {
-        const bytes = await pool.growCoarse(
-          specId,
-          familyJson,
-          COARSE_FOLIAGE_PREFIX,
-          COARSE_MIN_WOOD_RADIUS_M,
-        );
+        const bytes = await pool.growPacked(specId, familyJson);
         if (!isCurrent() || failed) return;
-        const res = JSON.parse(
-          renderer.addTreeMeshBytes(bytes, familyJson, x, y, z, yaw, false),
-        ) as { index: number };
-        specIdsOut.set(res.index, { id: specId, age });
-        if (gift) void carveGift(renderer, res.index, gift.gift, isCurrent);
+        const index = renderer.addPackedTree(bytes, familyJson, x, y, z, yaw);
+        specIdsOut.set(index, { id: specId, age });
+        if (gift) void carveGift(renderer, index, gift.gift, isCurrent);
         completed += 1;
         onProgress({ current: completed, total, label });
       } catch (err) {

@@ -10,6 +10,8 @@ mod slot;
 mod tests;
 
 pub(crate) use pass::FoliagePassState;
+#[cfg(test)]
+pub(super) use pass::{coarsest, drawn_pages};
 pub(crate) use pipeline::FoliageSelectPipelines;
 use slot::{FoliageSelectConfig, PACKED_LEAF_BYTES};
 pub(crate) use slot::{FoliageSelectSlot, DRAW_ARG_STRIDE};
@@ -32,9 +34,14 @@ use crate::{
     Camera,
 };
 
+#[cfg(test)]
+thread_local! {
+    /// How many times nearer than it is a crown is chosen for, for a test that
+    /// asks for every leaf of it.
+    pub(crate) static NEARER: std::cell::Cell<f64> = const { std::cell::Cell::new(1.0) };
+}
 const FLAG_CULLING: u32 = 1;
 const FLAG_FORCE_COARSEST: u32 = 2;
-pub(super) const FLAG_HAS_LIMBS: u32 = 4;
 
 /// Top-level GPU foliage selector owned by `ForestRenderer`: holds compiled
 /// compute pipelines and steady + fading pass states.
@@ -229,6 +236,8 @@ fn frame_config(
         telperion_core::math::Vec3::new(0.0, 0.0, -1.0)
     };
     let ppm = pixels_per_metre(f64::from(viewport.1.max(1)), camera.field_of_view);
+    #[cfg(test)]
+    let ppm = ppm * NEARER.get();
     let flags = u32::from(culling) * FLAG_CULLING | u32::from(force_coarsest) * FLAG_FORCE_COARSEST;
     FoliageSelectConfig {
         eye: [

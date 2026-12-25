@@ -5,16 +5,11 @@
 //! into the pool's spare pages within what a frame may write
 //! (`set_upload_budget`), and goes resident in one exchange once all of it is
 //! there and the tree's sway is known. The tree draws as `Mid` until then.
-use std::sync::Arc;
-
-use telperion_core::mesh::TreeMesh;
-
 use super::{MAX_STREAMING_UPLOADS_PER_FRAME, PREWARM_LEAD, PREWARM_UPLOAD};
 use crate::{
     device::{RenderError, Result},
     forest::{
-        arena::resident_leaves,
-        hero_pool::{NearDetail, Placing},
+        hero_pool::{HeroMesh, NearDetail, Placing},
         renderer::ForestRenderer,
         tree::ForestTree,
         wire::{DetailPacket, PacketBytes},
@@ -40,16 +35,13 @@ impl ForestRenderer {
 
     /// Queues the full Hero `mesh` refined for streamed tree `tree_id`,
     /// replacing any already queued for it. Nothing touches the GPU here; the
-    /// next frames write it within their budget.
-    pub fn submit_hero_mesh(&mut self, tree_id: usize, mesh: Arc<TreeMesh>) -> Result<()> {
-        let shown = self.refinable(tree_id)?.foliage.map(|s| s.resident_count);
-        crate::submit::fits(&self.gpu.device.limits(), &mesh)?;
-        let prefix = self.foliage_arena.resident_prefix();
-        let base = shown.map_or_else(
-            || resident_leaves(prefix, &mesh.foliage.instances),
-            |count| count as usize,
-        );
-        self.queue_detail(NearDetail::of(tree_id, &mesh, base)?)
+    /// next frames write it within their budget. It returns at once only for
+    /// a mesh that came as `HeroMesh::packed`.
+    pub fn submit_hero_mesh(&mut self, tree_id: usize, mesh: impl Into<HeroMesh>) -> Result<()> {
+        self.refinable(tree_id)?;
+        let hero = mesh.into();
+        crate::submit::fits(&self.gpu.device.limits(), &hero.mesh)?;
+        self.queue_detail(NearDetail::of(tree_id, &hero)?)
     }
 
     /// `submit_hero_mesh` for a mesh a worker already made into a packet
@@ -66,8 +58,6 @@ impl ForestRenderer {
     }
 
     fn queue_detail(&mut self, mut item: NearDetail) -> Result<()> {
-        let shown = self.trees[item.tree_id].foliage.map(|s| s.resident_count);
-        shares_leaves(&item.detail, shown)?;
         self.hero_pool.fits(&self.gpu, &item)?;
         self.forget_detail(item.tree_id);
         item.asked = self.frame_index;
@@ -297,20 +287,5 @@ impl ForestRenderer {
         };
         self.pending_heroes.retain(keeps);
         self.hero_pool.staged.take_if(|p| !keeps(p));
-    }
-}
-
-/// Refuses a `detail` that takes another number of its leaves for those the
-/// tree also draws as `Mid` than the `shown` ones: through the glide they
-/// would draw twice, or not at all.
-pub(super) fn shares_leaves(detail: &DetailPacket, shown: Option<u32>) -> Result<()> {
-    match shown {
-        Some(shown) if shown.min(detail.leaf_count()) != detail.base_count => {
-            Err(RenderError::InvalidInput(format!(
-                "a detail sharing {} leaves with a tree that shows {shown}",
-                detail.base_count
-            )))
-        }
-        _ => Ok(()),
     }
 }

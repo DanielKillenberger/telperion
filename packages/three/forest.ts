@@ -7,25 +7,39 @@
  * tree costs a matrix. A tree close by draws its own leaves in cells, each at
  * the detail its own distance asks for. */
 import {
-  Box3, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Sphere, Vector3,
+  Box3, type BufferAttribute, DynamicDrawUsage, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Sphere, Vector3,
   type BufferGeometry, type DirectionalLight, type Material, type OrthographicCamera, type PerspectiveCamera,
 } from "three";
 import type { Family, TreeOutput } from "telperion";
 import { buildThreeSteps, buildThreeTree, type TelperionThreeTree, type ThreeTreeOptions, type ThreeTreeSteps } from "telperion/three";
-import { cellsOf, type Cell } from "./cells";
+import { cellsOf, letGo, type Cell } from "./cells";
+import { limbsOf } from "./limbs";
 
 /** One grown tree the forest repeats, built with `{ surface: true,
- * foliage: true, steps: { finest: 0.2, wood: 0.025 } }`: `wood` gives the
- * trees whose own leaves are drawn a lighter wood than their own. */
+ * foliage: true, steps: { finest: 0.07 } }`. A tree closer than its finest
+ * step draws its own leaves and limbs, so a coarser `finest` is for a camera
+ * that stays away. */
 export interface ForestModel { output: TreeOutput; family: Family }
 
+/** The two limits each quality stands for. */
+const QUALITIES = {
+  ultra: { group: 6, leaf: 1 },
+  high: { group: 9, leaf: 1 },
+  medium: { group: 12, leaf: 2 },
+  low: { group: 16, leaf: 3 },
+};
+export type ForestQuality = keyof typeof QUALITIES;
+
 export interface ForestOptions extends Pick<ThreeTreeOptions, "tsl" | "crownLight" | "maps"> {
+  /** How fine the trees are drawn: a value for `group` and one for `leaf`;
+   * "high" unless said. `ThreeForest.quality` changes it while the game runs. */
+  quality?: ForestQuality;
   /** The most pixels a group of leaves may be wide in the middle of the
-   * picture; 6 unless said. It goes by the distance to the tree, so turning the
+   * picture, in place of the quality's. It goes by the distance to the tree, so turning the
    * camera changes no tree, and perspective stretches it towards the corners. */
   group?: number;
   /** The most pixels a leaf may stray from its finest mesh, measured the same
-   * way; 1 unless said. */
+   * way, in place of the quality's. */
   leaf?: number;
   /** A layer of the scene the forest may use for its shadows. It then draws
    * them from meshes in groups four times as wide, once the light's shadow camera sees
@@ -44,6 +58,10 @@ interface Placed extends ForestTree { scale: number; slot: number; ball: Sphere;
 /** What stands nearest is drawn first, so that the card shades little of what
  * it hides: a finer step before a coarser one, and a tree's own leaves first. */
 const NEAREST = 100;
+
+/** What a ray does at a mesh of the forest, whose triangles the page may no
+ * longer hold: it passes. */
+const pass = () => {};
 
 /** Every tree drawn with one geometry, an instance each. */
 class List {
@@ -75,6 +93,7 @@ class List {
     mesh.frustumCulled = false;
     mesh.castShadow = this.cast;
     mesh.renderOrder = this.turn;
+    mesh.raycast = pass;
     mesh.receiveShadow = this.layer === undefined;
     if (this.layer !== undefined) mesh.layers.set(this.layer);
     this.forest.add(mesh);
@@ -101,15 +120,23 @@ class List {
 interface Shared {
   tree: TelperionThreeTree;
   steps: ThreeTreeSteps;
-  /** The tree's own wood, and its leaves and its flowers in cells. */
-  wood: Mesh[];
+  /** The tree's own limbs, all its thinner wood, and its leaves and its
+   * flowers in cells. */
+  limbs: Mesh[];
+  twigs: BufferGeometry;
   cells: Cell[];
-  /** How many of the steps have leaves; the rest are wood alone. */
-  whole: number;
   box: Box3;
   lists: Map<string, List>;
   /** How many trees of the model stand in the forest. */
   trees: number;
+}
+
+/** Lets the page's copy of a mesh go once the card has it. `WebGPURenderer`
+ * never says when that is, so under it the page keeps the copy. */
+function handOver(geometry: BufferGeometry): void {
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  for (const a of [...Object.values(geometry.attributes) as BufferAttribute[], geometry.index!]) a.onUpload(() => letGo(a));
 }
 
 export class ThreeForest extends Group {
@@ -122,22 +149,39 @@ export class ThreeForest extends Group {
   private readonly eye = new Vector3();
   private readonly at = new Vector3();
   private readonly ball = new Sphere();
+  private chosen!: ForestQuality;
+  private limits!: { group: number; leaf: number };
   /** Settles when every model wears its bark's and its leaves' maps. */
   readonly ready: Promise<void>;
 
   constructor(models: readonly ForestModel[], private readonly options: ForestOptions = {}) {
     super();
+    this.quality = options.quality ?? "high";
     models.forEach(({ output }, k) => {
-      if (!output.surface || !output.foliage || !output.steps) throw Error(`Model ${k} of the forest lacks a part: build it with { surface: true, foliage: true, steps: true }`);
+      if (!output.surface || !output.foliage || !output.steps?.twigs) throw Error(`Model ${k} of the forest lacks a part: build it with { surface: true, foliage: true, steps: true }`);
     });
     this.models = models.map(({ output, family }) => {
-      const tree = buildThreeTree(output, family, options), steps = buildThreeSteps(output, family, options);
-      const parts = tree.children as Mesh[], placed = parts.filter(part => part instanceof InstancedMesh);
-      const cells = placed.flatMap(part => cellsOf(part, part.name === "foliage" ? output.foliage! : output.organ!));
-      const whole = cells.length ? steps.steps.filter(s => s.foliage.index!.count).length : steps.steps.length;
-      return { tree, steps, whole, wood: parts.filter(part => !(part instanceof InstancedMesh)), cells, box: new Box3().setFromObject(tree), lists: new Map(), trees: 0 };
+      const { levels, mask, twigs: near } = output.steps!, surface = { bounds: null, chunks: limbsOf(output.surface!.chunks, near!.under) };
+      const tree = buildThreeTree({ ...output, surface }, family, options), steps = buildThreeSteps({ ...output, steps: { levels: [...levels, near!], mask } }, family, options);
+      const parts = tree.children as Mesh[], limbs = parts.filter(part => !(part instanceof InstancedMesh)), twigs = steps.steps.pop()!.wood;
+      twigs.computeBoundingBox();
+      const box = new Box3().setFromObject(tree).union(twigs.boundingBox!);
+      const cells = parts.filter(part => part instanceof InstancedMesh).flatMap(part => cellsOf(part, part.name === "foliage" ? output.foliage! : output.organ!));
+      for (const geometry of [...limbs.map(l => l.geometry), twigs, ...steps.steps.flatMap(s => [s.foliage, s.wood])]) handOver(geometry);
+      return { tree, steps, limbs, twigs, cells, box, lists: new Map(), trees: 0 };
     });
     this.ready = Promise.all(this.models.map(m => m.tree.ready)).then(() => {});
+  }
+
+  get quality(): ForestQuality { return this.chosen; }
+
+  /** The next `update` draws at the new quality; nothing is made again. A
+   * `group` or `leaf` the forest was made with stays. */
+  set quality(name: ForestQuality) {
+    if (!Object.hasOwn(QUALITIES, name)) throw Error(`The forest knows no quality "${name}", only ${Object.keys(QUALITIES).join(", ")}`);
+    const { group, leaf } = QUALITIES[name];
+    this.chosen = name;
+    this.limits = { group: this.options.group ?? group, leaf: this.options.leaf ?? leaf };
   }
 
   /** Places a tree of model `model`; `matrix` must scale it evenly. */
@@ -212,22 +256,25 @@ export class ThreeForest extends Group {
   }
 
   /** The first step whose groups are at most `pixels` wide, or none. */
-  private step(model: Shared, metre: number, pixels = this.options.group ?? 6): number {
+  private step(model: Shared, metre: number, pixels = this.limits.group): number {
     return model.steps.steps.findIndex(s => s.error * metre <= pixels);
   }
 
   private draw(tree: Placed, metre: number, focal: number): void {
     const model = this.models[tree.model], k = this.step(model, metre), { steps } = model.steps;
-    if (k >= 0) this.list(model, `wood ${k}`, -k, steps[k].wood, model.steps.wood).add(tree.matrix, model.trees);
-    else model.wood.forEach(({ geometry, material }, i) => this.list(model, `own wood ${i}`, -NEAREST, geometry, material as Material).add(tree.matrix, model.trees));
-    if (k >= 0 && k < model.whole) return this.list(model, `leaves ${k}`, -k, steps[k].foliage, model.steps.foliage).add(tree.matrix, model.trees);
+    if (k >= 0) {
+      this.list(model, `wood ${k}`, -k, steps[k].wood, model.steps.wood).add(tree.matrix, model.trees);
+      return this.list(model, `leaves ${k}`, -k, steps[k].foliage, model.steps.foliage).add(tree.matrix, model.trees);
+    }
+    model.limbs.forEach(({ geometry, material }, i) => this.list(model, `limbs ${i}`, -NEAREST, geometry, material as Material).add(tree.matrix, model.trees));
+    this.list(model, "twigs", -NEAREST, model.twigs, model.steps.wood).add(tree.matrix, model.trees);
     for (const cell of model.cells) this.near(cell, tree, metre, focal);
   }
 
   /** Draws a cell of a tree, or its halves where one of them needs less
    * detail than the other. */
   private near(cell: Cell, tree: Placed, metre: number, focal: number): void {
-    const { center, radius } = this.ball.copy(cell.ball).applyMatrix4(tree.matrix), { leaf = 1, shadowLayer, shadowReach = 15 } = this.options;
+    const { center, radius } = this.ball.copy(cell.ball).applyMatrix4(tree.matrix), { leaf } = this.limits, { shadowLayer, shadowReach = 15 } = this.options;
     // The mesh that is seen casts the shadow too, so it is drawn as far out as a shadow may fall in view.
     if (shadowLayer === undefined) this.ball.radius += shadowReach;
     if (!this.view.intersectsSphere(this.ball)) return;
@@ -238,14 +285,15 @@ export class ThreeForest extends Group {
     if (mesh.parent) return;
     mesh.receiveShadow = true;
     mesh.renderOrder = -NEAREST;
+    mesh.raycast = pass;
     mesh.castShadow = shadowLayer === undefined;
     this.add(mesh);
   }
 
   /** In groups four times as wide as the tree is drawn in, for the sun alone. */
   private shade(tree: Placed, metre: number, layer: number): void {
-    const model = this.models[tree.model], { steps, foliage, wood } = model.steps, k = this.step(model, metre, 4 * (this.options.group ?? 6));
-    const s = k < 0 ? model.whole - 1 : Math.min(k, model.whole - 1);
+    const model = this.models[tree.model], { steps, foliage, wood } = model.steps, k = this.step(model, metre, 4 * this.limits.group);
+    const s = k < 0 ? steps.length - 1 : k;
     this.list(model, `shade of leaves ${s}`, 0, steps[s].foliage, foliage, layer).add(tree.matrix, model.trees);
     this.list(model, `shade of wood ${s}`, 0, steps[s].wood, wood, layer).add(tree.matrix, model.trees);
   }

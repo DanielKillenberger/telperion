@@ -4,6 +4,7 @@
 //! Keeps zero extra crate dependencies and validates every length against the
 //! remaining input bytes so malformed buffers return `RenderError::InvalidInput`
 //! without panicking or over-allocating.
+use std::sync::Arc;
 use telperion_core::{
     foliage::{Element, Instances, Level, Reference},
     math::Vec3,
@@ -16,47 +17,74 @@ use telperion_core::{
 
 use crate::{
     device::{RenderError, Result},
-    forest::arena::{resident_leaves, DEFAULT_RESIDENT_PREFIX},
+    forest::{
+        arena::Groups,
+        hero_pool::{far_wood, HeroMesh},
+        tree::PackedTree,
+    },
     material_atlas::{anatomy, Anatomy},
 };
 
-/// The committed summer a session's trees are drawn from, even while it is
+/// The committed summer's full detail (`detail`), even while the session is
 /// still growing.
-fn summer(session: &GrowthSession, detail: Detail) -> Result<TreeMesh> {
+pub(crate) fn refine_hero(session: &GrowthSession) -> Result<Vec<u8>> {
     let age = session.committed().clamp(1, session.horizon());
-    Ok(session.drawn_with_detail(f64::from(age), detail)?)
-}
-
-/// The committed summer's full detail (`detail`), for a tree the page shows
-/// with `shown_leaves` leaves.
-pub(crate) fn refine_hero(session: &GrowthSession, shown_leaves: Option<usize>) -> Result<Vec<u8>> {
-    let mesh = summer(session, Detail::default())?;
-    let base = shown_leaves
-        .unwrap_or_else(|| resident_leaves(DEFAULT_RESIDENT_PREFIX, &mesh.foliage.instances));
-    encode_detail(&mesh, base)
-}
-
-/// The committed summer drawn at `detail` and packed for the forest's
-/// arenas: what a worker sends in place of the mesh. With it, how many leaves
-/// the tree shows, `None` for one without any.
-pub(crate) fn pack_session(
-    session: &GrowthSession,
-    detail: Detail,
-    full_wood: bool,
-) -> Result<(Vec<u8>, Option<usize>)> {
-    let mesh = summer(session, detail)?;
-    let bytes = crate::forest::ForestRenderer::pack_tree(&mesh, full_wood)?;
-    Ok((bytes, shown_leaves(&mesh)))
-}
-
-/// The leaves a forest shows of `mesh`, `None` for a tree without any.
-pub(crate) fn shown_leaves(mesh: &TreeMesh) -> Option<usize> {
-    let leaves = &mesh.foliage.instances;
-    (!leaves.is_empty()).then(|| resident_leaves(DEFAULT_RESIDENT_PREFIX, leaves))
+    let full = session.drawn_with_detail(f64::from(age), Detail::FULL)?;
+    encode_detail(&HeroMesh::packed(Arc::new(full))?)
 }
 
 mod detail;
 pub(crate) use detail::{encode_detail, DetailOrgan, DetailPacket, PacketBytes};
+
+/// How a grown summer is packed.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct PackedAs {
+    /// Every twig is far wood, as a sapling's is.
+    pub(crate) full_wood: bool,
+    /// Another summer soon takes its place: a share of its leaves stands for
+    /// all, and its twigs for none.
+    pub(crate) passing: bool,
+    /// What `refine_hero` makes of the same summer comes with it.
+    pub(crate) hero: bool,
+}
+
+/// The committed summer packed for the forest's arenas: what a worker sends
+/// in place of the mesh. It is drawn with every leaf and twig, for the groups
+/// its far crown is drawn in stand for them all.
+pub(crate) fn pack_session(
+    session: &GrowthSession,
+    how: PackedAs,
+) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
+    let age = f64::from(session.committed().clamp(1, session.horizon()));
+    let detail = match how.passing && !how.full_wood && !how.hero {
+        true => PASSING,
+        false => Detail::FULL,
+    };
+    let mesh = Arc::new(session.drawn_with_detail(age, detail)?);
+    let blade = anatomy(&mesh.foliage.element)?;
+    let groups = Groups::of(
+        &mesh.foliage,
+        far_wood(&mesh.curve, how.full_wood),
+        how.passing,
+    )?;
+    let packed = PackedTree::grouped(&mesh, blade, how.full_wood, &groups)?;
+    let packed = encode_packed_tree(&packed, &mesh.foliage.element)?;
+    let hero = match (how.hero, how.full_wood) {
+        (false, _) => None,
+        (true, false) => Some(HeroMesh::grouped(mesh, &groups)),
+        // A near tree fades its twigs in, however young it is.
+        (true, true) => Some(HeroMesh::packed(mesh)?),
+    };
+    let hero = hero.map(|hero| encode_detail(&hero)).transpose()?;
+    Ok((packed, hero))
+}
+
+/// What a passing summer is drawn with.
+const PASSING: Detail = Detail {
+    min_wood_radius: 0.014,
+    foliage_prefix: 0.3,
+};
+
 mod packed;
 pub(crate) use packed::{decode_packed_tree, encode_packed_tree};
 pub(super) use packed::{read_array, write_array};
@@ -354,12 +382,20 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
 /// Encodes a drawn `TreeMesh` (curve + foliage + optional organ + bounds + motion)
 /// into a compact little-endian byte buffer for worker hand-off.
 pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
-    let approx = 256
-        + mesh.curve.points.len() * 92
+    let mut w = Writer::new(tree_mesh_bytes(mesh));
+    write_tree_mesh(&mut w, mesh)?;
+    Ok(w.out)
+}
+
+/// About how many bytes `write_tree_mesh` writes.
+fn tree_mesh_bytes(mesh: &TreeMesh) -> usize {
+    256 + mesh.curve.points.len() * 92
         + mesh.curve.runs.len() * 25
         + mesh.curve.clusters.len() * 132
-        + mesh.foliage.instances.leaves.len() * 13;
-    let mut w = Writer::new(approx);
+        + mesh.foliage.instances.leaves.len() * 13
+}
+
+fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
     w.out.extend_from_slice(MAGIC);
     w.u32(VERSION);
     // The worker mesh omits section metadata for morphing. Carry only
@@ -470,7 +506,7 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
             w.u32(word);
         }
     }
-    write_foliage(&mut w, &mesh.foliage)?;
+    write_foliage(w, &mesh.foliage)?;
     match &mesh.organ {
         Some(organ) => {
             let data = &organ.instances.development;
@@ -480,13 +516,13 @@ pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
                 ));
             }
             w.u8(if data.is_empty() { 1 } else { 2 });
-            write_foliage(&mut w, organ)?;
+            write_foliage(w, organ)?;
             w.out.extend_from_slice(bytemuck::cast_slice(data));
         }
         None => w.u8(0),
     }
 
-    Ok(w.out)
+    Ok(())
 }
 
 /// Decodes a `TreeMesh` previously encoded by `encode_tree_mesh`.
@@ -791,11 +827,19 @@ mod tests {
             .runs
             .iter()
             .any(|run| !run.trunk && run.count >= 2 && run.largest_radius < 0.014));
-        let sent = refine_hero(&session, shown_leaves(&full)).unwrap();
-        assert_eq!(
-            sent,
-            encode_detail(&full, shown_leaves(&full).unwrap()).unwrap()
-        );
+        let packed = HeroMesh::packed(Arc::new(full)).unwrap();
+        let sent = refine_hero(&session).unwrap();
+        assert_eq!(sent, encode_detail(&packed).unwrap());
+        // A pack that brings its detail along brings the very same.
+        for full_wood in [false, true] {
+            let how = PackedAs {
+                full_wood,
+                hero: true,
+                ..PackedAs::default()
+            };
+            let (_, hero) = pack_session(&session, how).unwrap();
+            assert!(hero.is_some_and(|hero| hero == sent), "{full_wood}");
+        }
     }
 
     #[test]

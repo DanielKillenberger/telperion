@@ -202,7 +202,9 @@ fn spruce_leaf_retention_preserves_fixed_bearing_seats() {
         previous = Some(sites);
     }
     // Integer growth can change twig populations. Compare adjacent builds
-    // against the size of the complete evergreen cohort.
+    // against the size of the complete evergreen cohort, on the control's
+    // growth: which of a young crown's few shoots live turns on its rows.
+    f.traits = crate::controls::family(Preset::NorwaySpruce).traits;
     let mut count = |years| {
         f.traits.wood.leaf_years = years;
         crate::mesh::drawn(&f).unwrap().foliage.instances.len()

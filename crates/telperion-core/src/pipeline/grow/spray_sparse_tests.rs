@@ -250,11 +250,12 @@ fn drawn(e: &Element, whole: bool) -> u64 {
 /// two-leaf shoots are of both leaves at full size. The half-round
 /// spruce, sparse level and all, was recorded on the commit before that one.
 /// Every shoot was recorded again when the pose rows came to bend a shoot of
-/// needles and a broad shoot became one leaf placed several times.
+/// needles and a broad shoot became one leaf placed several times, and the three
+/// spruces' again when the accepted rows gave a shoot less leaf.
 const BEFORE: [(&str, u64); 19] = [
     ("ordinary", 0xd8f8_abb9_7fcd_defe),
     ("oregon-white-oak", 0xbbed_a792_6b32_cdc4),
-    ("norway-spruce", 0x3353_6dbf_93db_f5ab),
+    ("norway-spruce", 0x0fb9_b5dd_8c4d_482a),
     ("scots-pine", 0x9d6fdc3ebfa41ce3),
     ("japanese-maple", 0x9dee_f0d3_eb18_fa6b),
     ("european-beech", 0x79fe_1cfc_6312_7ce6),
@@ -264,9 +265,9 @@ const BEFORE: [(&str, u64); 19] = [
     ("yoshino-cherry", 0x0e0e_cb22_a385_285e),
     ("telperion", 0x2b36_7231_63be_7a76),
     ("laurelin", 0x8f6c_551e_9624_1229),
-    ("spruce of pressed scales", 0x94a8_2132_2049_9984),
+    ("spruce of pressed scales", 0xaf42_34bd_6502_ffd1),
     ("pine flattened to a comb", 0xd4f1df6f982d4cca),
-    ("half-round spruce of four columns", 0xbef0_2d8c_5113_18d2),
+    ("half-round spruce of four columns", 0x7e80_9cf3_c570_9471),
     ("card", 0x3754_cefd_8211_8abf),
     ("compound card", 0xc2e6_e320_5813_006b),
     ("blade", 0xed26_33b8_371a_81ef),

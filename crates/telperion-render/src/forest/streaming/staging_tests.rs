@@ -7,7 +7,7 @@ use super::tests::{forest, image, place};
 use crate::{
     device::RenderError,
     forest::{
-        wire::{encode_detail, shown_leaves, PacketBytes},
+        wire::{refine_hero, PacketBytes},
         ForestRenderer, ForestTier,
     },
 };
@@ -27,11 +27,8 @@ fn grown(age: f64) -> (Family, GrowthSession) {
 }
 
 /// The detail of the session's year as the page gets it from a worker.
-fn packet(session: &GrowthSession, age: f64) -> PacketBytes {
-    let coarse = session.drawn_with_detail(age, COARSE).unwrap();
-    let base = shown_leaves(&coarse).unwrap();
-    let bytes = encode_detail(&session.drawn(age).unwrap(), base).unwrap();
-    PacketBytes::Here(bytes.into())
+fn packet(session: &GrowthSession) -> PacketBytes {
+    PacketBytes::Here(refine_hero(session).unwrap().into())
 }
 
 #[test]
@@ -83,15 +80,13 @@ fn a_near_tree_stays_near_through_the_years_it_grows() {
     let first = pack(&session, 12.0);
     forest.add_packed_tree(&first, &family, place(3)).unwrap();
     forest.policy.forced = Some(ForestTier::Hero);
-    forest
-        .submit_hero_packet(0, packet(&session, 12.0))
-        .unwrap();
+    forest.submit_hero_packet(0, packet(&session)).unwrap();
     image(&mut forest);
     forest.set_upload_budget(Some(SHARE));
     for year in 13..=15 {
         let age = f64::from(year);
         session.grow_to(age).unwrap();
-        let (next, detail) = (pack(&session, age), packet(&session, age));
+        let (next, detail) = (pack(&session, age), packet(&session));
         let mut waited = 0;
         while !forest.stage_next(0, detail.clone()).unwrap() {
             image(&mut forest);
@@ -107,12 +102,13 @@ fn a_near_tree_stays_near_through_the_years_it_grows() {
     // A year whose detail no buffer holds is refused by name at once.
     session.grow_to(16.0).unwrap();
     forest.hero_pool.set_storage_limit_for_test(Some(1_024));
-    let refused = forest.stage_next(0, packet(&session, 16.0));
+    let refused = forest.stage_next(0, packet(&session));
     assert!(matches!(refused, Err(RenderError::Oversize { .. })));
     forest.hero_pool.set_storage_limit_for_test(None);
     // A caller with the full mesh at hand gives both in one call.
-    let full = session.drawn(16.0).unwrap();
+    let full = Arc::new(session.drawn(16.0).unwrap());
     let next = pack(&session, 16.0);
+    let full = full.into();
     forest.update_packed_tree(0, &next, Some(&full)).unwrap();
     image(&mut forest);
     assert_eq!(forest.last_stats().hero_trees, 1);
@@ -121,23 +117,18 @@ fn a_near_tree_stays_near_through_the_years_it_grows() {
     forest.update_packed_tree(0, &last, None).unwrap();
     image(&mut forest);
     assert_eq!(forest.last_stats().mid_trees, 1);
-    assert!(forest.stage_next(0, packet(&session, 16.0)).unwrap());
+    assert!(forest.stage_next(0, packet(&session)).unwrap());
 }
 
 #[test]
-fn a_detail_that_shares_other_leaves_than_the_tree_shows_is_refused() {
+fn a_detail_of_no_streamed_tree_is_refused() {
     let Some(mut forest) = forest() else { return };
     let (family, session) = grown(12.0);
-    let coarse = session.drawn_with_detail(12.0, COARSE).unwrap();
-    forest
-        .add_tree_streaming(&coarse, &family, place(3))
-        .unwrap();
-    let full = session.drawn(12.0).unwrap();
-    let base = shown_leaves(&coarse).unwrap() + 1;
-    let bytes = encode_detail(&full, base).unwrap();
-    let refused = forest.submit_hero_packet(0, PacketBytes::Here(bytes.into()));
-    assert!(matches!(refused, Err(RenderError::InvalidInput(_))));
-    assert!(!forest.has_pending_heroes());
-    let nobody = forest.submit_hero_packet(1, packet(&session, 12.0));
-    assert!(matches!(nobody, Err(RenderError::InvalidInput(_))));
+    let mesh = session.drawn(12.0).unwrap();
+    forest.add_tree(&mesh, &family, place(3)).unwrap();
+    for nobody in [0, 1] {
+        let refused = forest.submit_hero_packet(nobody, packet(&session));
+        assert!(matches!(refused, Err(RenderError::InvalidInput(_))));
+        assert!(!forest.has_pending_heroes());
+    }
 }

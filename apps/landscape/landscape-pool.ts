@@ -4,11 +4,16 @@ export type Placement = [x: number, y: number, z: number, yaw: number];
 /** A tree's own placement, then each neighbour's placement and latest crown. */
 export type Neighborhood = [Placement, [Placement, CrownSummary][]];
 
-/** One simulated year of a tree, with its display pack when one was asked. */
+/** One simulated year of a tree. */
 export interface GrownYear {
   readonly crown: CrownSummary;
   readonly age: number;
-  readonly packed?: Uint8Array;
+}
+
+/** A tree's year packed for display, and its Hero mesh when it was asked. */
+export interface PackedYear {
+  readonly age: number;
+  readonly packed: Uint8Array;
   readonly hero?: Uint8Array;
 }
 
@@ -99,37 +104,33 @@ export class LandscapeWorkerPool {
     });
   }
 
-  growCoarse(
-    specId: number,
-    familyJson: string,
-    foliagePrefix: number,
-    minWoodRadius: number,
-  ): Promise<Uint8Array> {
-    return this.request<"mesh">({ type: "grow", specId, familyJson, foliagePrefix, minWoodRadius })
+  growPacked(specId: number, familyJson: string): Promise<Uint8Array> {
+    return this.request<"mesh">({ type: "grow", specId, familyJson })
       .then(({ buffer }) => new Uint8Array(buffer));
   }
 
-  /** Grows tree `specId` to `targetAge` under its neighbours' crowns. The
-   * year is simulated whole whether or not `pack` asks to see it. */
+  /** Grows tree `specId` to `targetAge` under its neighbours' crowns. */
   async stepTree(
     specId: number,
     familyJson: string,
     targetAge: number,
     neighborhood?: Neighborhood,
-    pack?: PackRequest,
   ): Promise<GrownYear> {
     const known = this.begun.has(specId);
     this.begun.add(specId);
-    const { crown, age, packed, hero } = await this.request<"grown">({
-      type: "step", specId, targetAge, pack,
+    const { crown, age } = await this.request<"grown">({
+      type: "step", specId, targetAge,
       familyJson: known ? "" : familyJson,
       neighborJson: neighborhood && JSON.stringify(neighborhood),
     });
-    return {
-      crown, age,
-      packed: packed && new Uint8Array(packed),
-      hero: hero && new Uint8Array(hero),
-    };
+    return { crown, age };
+  }
+
+  /** Packs the year tree `specId` stands at once the steps already asked of
+   * it are done. A step asked later waits for the pack. */
+  async packYear(specId: number, pack: PackRequest): Promise<PackedYear> {
+    const { age, packed, hero } = await this.request<"packed">({ type: "pack", specId, pack });
+    return { age, packed: new Uint8Array(packed), hero: hero && new Uint8Array(hero) };
   }
 
   /** The full mesh of the year tree `specId` shows. */
@@ -168,8 +169,8 @@ export class LandscapeWorkerPool {
       if (job.type === "refine") {
         while (at > 1) {
           const before = queue[at - 1].request;
-          const grows = before.type === "grow" || before.type === "step";
-          if (!grows || before.specId === id) break;
+          const passes = before.type !== "floor" && before.type !== "refine";
+          if (!passes || before.specId === id) break;
           at--;
         }
       }

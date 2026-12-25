@@ -3,8 +3,12 @@ mod arena;
 mod batch;
 mod carving;
 mod contact;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod cost_tests;
 mod csm;
 mod curve_arena;
+#[cfg(test)]
+mod far_cover;
 mod felling;
 mod foliage_select;
 mod gpu_table;
@@ -22,6 +26,8 @@ mod renderer;
 mod shadow_pack;
 mod sky;
 mod streaming;
+#[cfg(test)]
+mod tally;
 mod terrain;
 mod tier;
 mod tree;
@@ -34,6 +40,7 @@ pub use felling::{
     FellCut, FellSphere, FellState, FellingSummary, GroundHeight, TreeFell, TreePick,
     DEFAULT_CUT_HEIGHT_M,
 };
+pub use hero_pool::HeroMesh;
 pub use near_wind::NearWindSolvers;
 pub use placement::TreePlacement;
 pub use renderer::{ForestMemory, ForestRenderer, ForestStats};

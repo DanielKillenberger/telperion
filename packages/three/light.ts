@@ -31,9 +31,14 @@ export const KIND = { wood: 0, rachis: 96, flower: 128, leaf: 255 } as const;
 export function shadeOf(count: number, kind: number, sky: Uint8Array | undefined, Attribute: typeof BufferAttribute | typeof InstancedBufferAttribute): BufferAttribute {
   if (sky?.length && sky.length !== count) throw Error(`${count} vertices or placements and ${sky.length} sky visibilities are not of one build`);
   const shade = new Uint8Array(4 * count);
-  for (let i = 0; i < count; i++) {
-    const [hue, brightness] = kind ? vary(i) : [0, 0];
-    shade.set([sky?.length ? 255 - sky[i] : 0, kind, 255 * hue + 0.5, 255 * brightness + 0.5], 4 * i);
+  // Written number by number: a tree has millions of vertices, and an array for each costs a second.
+  for (let i = 0, at = 0; i < count; i++, at += 4) {
+    if (sky?.length) shade[at] = 255 - sky[i];
+    shade[at + 1] = kind;
+    if (!kind) continue;
+    const [hue, brightness] = vary(i);
+    shade[at + 2] = 255 * hue + 0.5;
+    shade[at + 3] = 255 * brightness + 0.5;
   }
   return new Attribute(shade, 4, true);
 }
@@ -171,6 +176,10 @@ function at(source: string, anchor: string, code: string, keep = true): string {
   return source.replace(anchor, () => keep ? `${anchor}\n${code}` : code);
 }
 const chunk = (name: string) => `#include <${name}>`;
+/** Reads the normal inside the triangle. At the centre of a pixel a needle
+ * only touches it would point past the needle's edge, and light it wrongly. */
+const VARYING = "varying vec3 vNormal;";
+const inside = (source: string, name: "normal_pars_vertex" | "normal_pars_fragment") => at(source, chunk(name), at(ShaderChunk[name], VARYING, `centroid ${VARYING}`, false), false);
 
 /** Lights every mesh `material` draws as `family`'s tree: under
  * `WebGLRenderer`, and under `WebGPURenderer` too where `tsl`, the three/tsl
@@ -192,8 +201,8 @@ export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: 
       vertex = laid.STALK_DECLARED + at(at(vertex, chunk("beginnormal_vertex"), laid.stalkNormal(stalk)), chunk("begin_vertex"), laid.STALK_POSITION);
     }
     shader.vertexShader = `attribute vec4 aShade;\nattribute vec3 aAlong;\nattribute vec4 aWithin;\nvarying float vWithin;\nvarying vec4 vShade;\nvarying vec3 vAlong;\n${TOWARD}` +
-      at(vertex, chunk("shadowmap_vertex"), at(ShaderChunk.shadowmap_vertex, SUN_STEP, SUN_STEP.replace("shadowWorldNormal", "treeToward( shadowWorldNormal, directionalShadowMatrix[ i ] )"), false), false);
-    let f = at(shader.fragmentShader, chunk("lights_physical_pars_fragment"), DECLARED + (drawn ? barkDeclared(bark) : "") + (leaf ? LEAF_DECLARED : ""));
+      inside(at(vertex, chunk("shadowmap_vertex"), at(ShaderChunk.shadowmap_vertex, SUN_STEP, SUN_STEP.replace("shadowWorldNormal", "treeToward( shadowWorldNormal, directionalShadowMatrix[ i ] )"), false), false), "normal_pars_vertex");
+    let f = at(inside(shader.fragmentShader, "normal_pars_fragment"), chunk("lights_physical_pars_fragment"), DECLARED + (drawn ? barkDeclared(bark) : "") + (leaf ? LEAF_DECLARED : ""));
     f = at(f, chunk("normal_fragment_maps"), ROUND + (drawn ? barkFragment(bark) : "") + (leaf ? LEAF_FRAGMENT : ""));
     f = at(f, chunk("color_fragment"), PIGMENT, false);
     f = at(f, chunk("lights_physical_fragment"), TISSUE);

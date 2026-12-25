@@ -14,11 +14,7 @@ use std::process::{Command, Stdio};
 use std::sync::{mpsc, Condvar, Mutex};
 use std::time::Instant;
 
-use telperion_core::{
-    mesh::{self, GrowthSession},
-    presets::Preset,
-    Detail, Family,
-};
+use telperion_core::{mesh::GrowthSession, presets::Preset, Family};
 use telperion_render::{
     landscape::{
         landscape_camera_at, landscape_scene_row, landscape_specs, landscape_terrain,
@@ -38,12 +34,6 @@ const TREES: usize = 1024;
 const KEYFRAMES: [f64; 8] = [0.5, 4.0, 8.0, 11.5, 14.5, 17.5, 20.5, 24.5];
 const DEFAULT_DIR: &str =
     ".flow/evidence/fn-392-forest-landscape-demo-app-and-real-time/raw/keyframes";
-/// The coarse mesh every tree is placed from: twigs under 14 mm left
-/// unrealized and the leading 30 % of its leaves, the share `Mid` draws.
-const COARSE: Detail = Detail {
-    min_wood_radius: 0.014,
-    foliage_prefix: 0.30,
-};
 /// How far ahead along the flight the capture asks for Hero meshes, so a
 /// fast swoop finds its trees refined before it reaches them.
 const LOOK_AHEAD_S: f64 = 0.8;
@@ -61,7 +51,8 @@ fn family_of(stand: Stand) -> Preset {
     }
 }
 
-type Grown = (LandscapeTree, Family, GrowthSession, mesh::TreeMesh);
+/// A grown tree, its leaves and its coarse mesh packed for the forest.
+type Grown = (LandscapeTree, Family, GrowthSession, usize, Vec<u8>);
 
 /// Grows each tree once and reads its coarse mesh off the grown session,
 /// which is kept for the Hero refinement.
@@ -72,10 +63,10 @@ fn grow_one(tree: LandscapeTree) -> Result<Grown, String> {
     tree.apply_slope_root_retraction(&mut family);
     let mut session = GrowthSession::begin(family.clone()).map_err(|e| e.to_string())?;
     session.grow_to(tree.age).map_err(|e| e.to_string())?;
-    let coarse = session
-        .drawn_with_detail(tree.age, COARSE)
-        .map_err(|e| e.to_string())?;
-    Ok((tree, family, session, coarse))
+    let coarse = session.drawn(tree.age).map_err(|e| e.to_string())?;
+    let packed = ForestRenderer::pack_tree(&coarse, false).map_err(|e| e.to_string())?;
+    let leaves = coarse.foliage.instances.len();
+    Ok((tree, family, session, leaves, packed))
 }
 
 /// Returns physical core count where detectable (Linux sysfs SMT topology),
@@ -250,7 +241,7 @@ where
 }
 
 /// Grows all `specs` dynamically across worker threads with bounded in-flight
-/// windowing, pipelining completed trees into `forest.add_tree_streaming` on
+/// windowing, pipelining packed trees into `forest.add_packed_tree` on
 /// the main thread in deterministic `0..specs.len()` order.
 fn grow_and_add(
     specs: &[LandscapeTree],
@@ -264,11 +255,11 @@ fn grow_and_add(
         workers,
         workers * 2,
         |idx| grow_one(specs[idx]),
-        |_idx, (tree, family, session, coarse)| {
-            leaves += coarse.foliage.instances.len();
+        |_idx, (tree, family, session, held, packed)| {
+            leaves += held;
             let placement = TreePlacement::new(tree.position, tree.yaw);
             let id = forest
-                .add_tree_streaming(&coarse, &family, placement)
+                .add_packed_tree(&packed, &family, placement)
                 .map_err(|e| e.to_string())?;
             debug_assert_eq!(id, sessions.len());
             sessions.push((session, tree.age));

@@ -131,13 +131,6 @@ fn leaf_tissue(kind: f32) -> bool {
     return !is_clay() && u.stalk.x <= 0.0 && u.crown_shade.z <= 0.0 && kind >= -0.5;
 }
 
-/// Where a fragment stands: as deep along its pixel's ray as its `w` says.
-fn seen_at(clip: vec4f) -> vec3f {
-    let ndc = 2.0 * clip.xy * u.shadow_offset.yz - 1.0;
-    let ray = u.ray_forward.xyz + ndc.x * u.ray_right.xyz - ndc.y * u.ray_up.xyz;
-    return u.eye.xyz + ray / clip.w;
-}
-
 /// Where selection measures a placement from.
 fn lod_eye() -> vec4f {
     // INSPECT if (draw_slot.eye.w > 0.0) { return draw_slot.eye; }

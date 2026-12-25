@@ -35,7 +35,8 @@ const FULL_DETAIL_YEARS = 12;
 const APPLY_BUDGET_MS = 3;
 /** Packed years of one tree that may wait to be shown. The workers do not
  * wait for a frame, so one is always on its way to the screen; past two
- * the tree's later years go unpacked until the screen catches up. */
+ * the tree's later years go unpacked until the screen catches up. Heroes go
+ * up one at a time on one clock, so a tree with a Hero has one waiting. */
 const MAX_WAITING = 2;
 
 /** Years between display packs of a tree whose metre spans `pxPerMetre`
@@ -66,7 +67,7 @@ export type GrowthRenderer = Pick<
   WebForestRenderer,
   "addPackedTree" | "updatePackedTree" | "stageHero" | "needsHeroRefresh" | "viewScales"
 >;
-type GrowthPool = Pick<LandscapeWorkerPool, "assign" | "stepTree" | "refineNow" | "heroSource">;
+type GrowthPool = Pick<LandscapeWorkerPool, "assign" | "stepTree" | "packYear" | "refineNow" | "heroSource">;
 
 interface Pack {
   age: number;
@@ -87,8 +88,9 @@ interface Waiter {
  * every year's whole simulation step, under the crowns its neighbours had
  * the year before, so the forest that grows does not depend on how often it
  * is shown or on worker timing. What is shown is decided apart from that:
- * a step carries a display pack only when the tree is due one, and the
- * render thread places the packs it gets, most visible first.
+ * a year is packed only when the tree is due one, after the year's steps so
+ * that no tree waits for another's pack, and the render thread places the
+ * packs it gets, most visible first.
  */
 export class ForestGrowth {
   private renderer: GrowthRenderer | null = null;
@@ -97,6 +99,8 @@ export class ForestGrowth {
   /** `growthStepsApplied` when the tree was last shown: it is on screen
    * once that many steps were presented. */
   private readonly shownStep: Uint32Array;
+  /** Packs asked for that the workers still make. */
+  private readonly packing: Uint32Array;
   /** The last year a pack was asked for. */
   private readonly packedAge: Uint32Array;
   private readonly disturbedUntil: Uint32Array;
@@ -132,6 +136,7 @@ export class ForestGrowth {
     this.simAge = new Uint32Array(trees.length);
     this.shownAge = new Uint32Array(trees.length);
     this.shownStep = new Uint32Array(trees.length);
+    this.packing = new Uint32Array(trees.length);
     this.packedAge = new Uint32Array(trees.length);
     this.disturbedUntil = new Uint32Array(trees.length);
     pool.heroSource = this.heroSource;
@@ -204,11 +209,19 @@ export class ForestGrowth {
       this.heroWaiters.delete(id);
       return;
     }
-    // No year is grown: the session is at `last` when this job reaches it.
-    this.pool.stepTree(id, this.trees[id].family, last, undefined, this.packFor(id, last))
-      .then(({ age, packed, hero }) => {
-        if (this.live && packed) this.waiting(id).push({ age, packed, hero });
-      }).catch((reason: unknown) => { this.error ??= reason; });
+    this.pack(id, last, () => true);
+  }
+
+  /** Has tree `id` packed at age `year` if it is due, to wait for its frame
+   * unless it is no longer `wanted`. */
+  private pack(id: number, year: number, wanted: () => boolean): void {
+    const request = this.packFor(id, year);
+    if (!request) return;
+    this.packing[id]++;
+    this.pool.packYear(id, request).then((pack) => {
+      this.packing[id]--;
+      if (this.live && wanted()) this.waiting(id).push({ ...pack });
+    }).catch((reason: unknown) => { this.error ??= reason; });
   }
 
   /** Ends the growth of a valley that was reset under it. */
@@ -266,7 +279,7 @@ export class ForestGrowth {
     const hero = resident || this.heroWaiters.has(id) || this.heroHold.has(id);
     if (year < this.goal(id)) {
       if (this.mode === "jump") return undefined;
-      const waiting = (this.ready.get(id)?.length ?? 0) >= MAX_WAITING;
+      const waiting = this.packing[id] + (this.ready.get(id)?.length ?? 0) >= (hero ? 1 : MAX_WAITING);
       // A Hero the page waits for comes with the next year; a resident one
       // is refreshed at its tree's own cadence, since its mesh is the
       // costliest thing a worker builds.
@@ -275,10 +288,9 @@ export class ForestGrowth {
       if (waiting || year - this.packedAge[id] < every) return undefined;
     }
     this.packedAge[id] = year;
-    const full = year <= FULL_DETAIL_YEARS;
     return {
-      foliagePrefix: full ? 1 : 0.3, minWoodRadius: full ? 0 : 0.014,
-      fullWood: full && year < horizon, hero,
+      fullWood: year <= FULL_DETAIL_YEARS && year < horizon,
+      passing: year < this.goal(id), hero,
     };
   }
 
@@ -291,7 +303,8 @@ export class ForestGrowth {
         !this.felled.has(id) && this.ageIn(id, this.year) > this.ageIn(id, before) ? [id] : []);
       // The whole year is sent before any of it returns, so every tree
       // grows under the crowns its neighbours had the year before.
-      for (const id of this.byPriority(growing)) {
+      const ranked = this.byPriority(growing);
+      for (const id of ranked) {
         const { family, placement } = this.trees[id];
         const age = this.ageIn(id, this.year);
         const nearby = this.neighbors[id].filter((j) => this.crowns[j]);
@@ -301,19 +314,16 @@ export class ForestGrowth {
           nearby.length
             ? [placement, nearby.map((j) => [this.trees[j].placement, this.crowns[j]!])]
             : undefined,
-          this.packFor(id, age),
-        ).then(({ crown, packed, hero }) => {
+        ).then(({ crown }) => {
           if (!this.live) return;
           this.simAge[id] = age;
           this.metrics.growthStepsSimulated++;
           // A tree felled while its year was out keeps neither crown nor pack.
-          if (!this.felled.has(id)) {
-            this.crowns[id] = crown;
-            if (packed) this.waiting(id).push({ age, packed, hero });
-          }
+          if (!this.felled.has(id)) this.crowns[id] = crown;
           if (--this.inFlight === 0) this.pump();
         }).catch((reason: unknown) => { this.error ??= reason; });
       }
+      for (const id of ranked) this.pack(id, this.ageIn(id, this.year), () => !this.felled.has(id));
     }
   }
 
