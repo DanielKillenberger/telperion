@@ -20,7 +20,9 @@ A Norway spruce has one nearly straight trunk to its tip, alone or in a stand. T
 | 80 | 8 | 24.9, worst seed 33 | 22.7 | 21.1 | 15.5 |
 
 - So even alone some trunks bend visibly, the 0.6.0 values made it worse, and something other than the wander bends old ones.
-- Unknown: why it is so much worse in the valley. Two guesses, neither tried: the leader turns towards the light its neighbours leave, or it dies in shade and a side branch that grows by the branches' rules takes over. Also unknown: whether pine, birch and beech do the same there.
+- The cause, found 25 Dec 2026 (`.flow/evidence/a-spruce-s-trunk-stays-straight-among-its-neighbours/CAUSE.md`): the grower turned a year's shoot in one step, turning rate times length. For a vigorous spruce leader that product is over 2, so it swung past the vertical and back every year.
+- The host's two guesses were both wrong. The leader does not turn towards the light its neighbours leave: without neighbours the mean turn is the same 16.4 degrees. It does not die in shade either: the trunk is the first axis to its last shoot. So the valley is no worse on average; neighbours only raise its worst tree from 34 to 57 degrees.
+- Pine, birch, oak and beech do not do this: their product stays under about 1. They bend through forks and wander.
 
 ## Acceptance Criteria
 
@@ -39,6 +41,9 @@ A Norway spruce has one nearly straight trunk to its tip, alone or in a stand. T
 ## Decision Context
 
 - 25 Dec 2026, host: started at once and before other 1.0 work on looks, because the fault is on the live page and in 0.6.0. Whether it goes out as 0.6.1 is decided when the fix stands.
+
+- 25 Dec 2026, host, on the builder's measurements: the shoot follows the exact course of a steady pull (righting, light, weight and wander together), on every axis of every species, and a hesitating bud's crook is where that course begins. No preset value changes.
+- 25 Dec 2026, host: the bar is 8 degrees of turn between 0.4 m pieces, 8 degrees of lean and 3 cm/m of bow on any 4 m, below the top metre. The bow is class D of the German roundwood agreement; the two eights are judgment, since no published lean could be read.
 
 ## Open Questions
 

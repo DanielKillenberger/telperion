@@ -90,7 +90,13 @@ The field reads the drawn tree (`pipeline/field.rs`): each solved node's tapered
 During annual growth, the carbon solver prices extensions and stores the
 fine shoots as counts. `grow/shoot.rs` supplies extension, expected lateral
 buds, the launch frame and steering to both the structural proposal and the
-final realization. The gravity response falls to half at 40% of the primary diameter
+final realization. Righting, light, the shoot's own weight and its wander add
+up to one steady pull, per metre of new wood. The heading follows the exact
+course of a shoot under that pull all along its length (`shoot::course`): it
+nears the pull's direction and never swings past it, however long the year's
+shoot, and a short or weakly pulled shoot turns by pull times length. A
+terminal bud that hesitates sets out aside, and its shoot rights itself from
+there. The gravity response falls to half at 40% of the primary diameter
 and approaches zero on thick wood. Positive values bend a shoot down.
 
 Conversion inserts a parent station at the bud, independent of the launch

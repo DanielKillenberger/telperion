@@ -63,6 +63,13 @@ You build it from this repository. The plugin is off by default: switch it on un
 - **Gift trees (#300 to #304).** A private link lets someone design a tree in words, carve a face into its trunk and plant it in the valley.
 - **Deployment (#272).** CI deploys the site with its library database and the MCP relay from the same commit.
 
+## 0.6.1 (unreleased)
+
+The npm package.
+
+- **A spruce's trunk stays straight.** Vigorous Norway spruces grew a zigzag: each year's shoot righted itself past the vertical, and the next one swung back, up to 57° between two pieces of trunk in the Landscape valley. A shoot now rights itself all along its length and never passes the vertical. Of 1,033 spruces measured in four valleys, none turns or leans more than about 7°.
+- **The same seed grows a slightly different tree again**, in every species. The mean height, width and leaf count of each shipped species stay within about 2 %. No parameter changed.
+
 ## 0.6.0
 
 25 Dec 2026 · Against 0.5.0. The npm package.
