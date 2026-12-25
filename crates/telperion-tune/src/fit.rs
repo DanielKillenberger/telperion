@@ -70,16 +70,29 @@ pub fn amend(root: &Path, args: &Args) -> Done {
             .as_object()
             .ok_or_else(|| refuse("bad-brief", "expected an object"))?;
         for key in fields.keys() {
-            if !matches!(key.as_str(), "targets" | "references" | "sourced") {
+            if !matches!(
+                key.as_str(),
+                "targets" | "references" | "sourced" | "seen" | "faults"
+            ) {
                 return Err(Refusal::new(
                     "bad-brief",
-                    "only targets, references and sourced may change",
+                    "only targets, references, sourced, seen and faults may change",
                 )
                 .at(key)
                 .into());
             }
         }
-        let delta = Brief::read(name, &changes)?;
+        // Read beside the targets the brief has, so `seen` may name one.
+        let mut whole = changes.clone();
+        if whole.get("targets").is_none() {
+            whole["targets"] = json!({});
+        }
+        if let Some(targets) = whole["targets"].as_object_mut() {
+            for (key, range) in kept["targets"].as_object().into_iter().flatten() {
+                targets.entry(key).or_insert_with(|| range.clone());
+            }
+        }
+        let delta = Brief::read(name, &whole)?;
         let known = measure::names(&s.metrics(head)?);
         for (key, range) in delta.targets {
             if !known.contains(&key) {
@@ -92,6 +105,12 @@ pub fn amend(root: &Path, args: &Args) -> Done {
         for (key, source) in delta.sourced {
             kept["sourced"][key] = json!(source);
         }
+        for (key, from) in delta.seen {
+            kept["seen"][key] = json!(from);
+        }
+        if !changes["faults"].is_null() {
+            kept["faults"] = json!(delta.faults);
+        }
         let refs = kept["references"].as_array_mut().expect("kept references");
         for reference in delta.references {
             let image = sheet::read(&path.with_file_name(reference))
@@ -103,6 +122,7 @@ pub fn amend(root: &Path, args: &Args) -> Done {
         event["references"] = json!(images.iter().map(|(to, _)| to).collect::<Vec<_>>());
         event["targets"] = changes["targets"].clone();
         event["sourced"] = changes["sourced"].clone();
+        event["faults"] = changes["faults"].clone();
     } else if note.is_none() && reply.is_none() {
         return Err(Stop::Usage("brief needs --brief, --note or --reply".into()));
     }

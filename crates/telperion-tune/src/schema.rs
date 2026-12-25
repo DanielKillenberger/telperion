@@ -33,6 +33,10 @@ fn brief() -> Value {
                 "description": "PNG images beside the brief, shown first on every contact sheet."},
             "sourced": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1},
                 "description": "Row path to its citation: the /traits/wood rows a patch may move."},
+            "seen": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1},
+                "description": "Target metric to the photograph or source its range was read from."},
+            "faults": {"type": "array", "items": {"type": "string"},
+                "description": "What is still wrong, in words, one sentence each."},
         },
     })
 }
@@ -59,7 +63,7 @@ fn ledger() -> Value {
         "$schema": DRAFT, "title": "ledger entry", "type": "object", "required": ["event", "iter", "at"],
         "description": "One line of ledger.jsonl.",
         "properties": {
-            "event": {"enum": ["iter", "measured", "checkout", "promote", "brief"]},
+            "event": {"enum": ["iter", "measured", "checkout", "promote", "brief", "search"]},
             "iter": {"type": "integer"},
             "at": {"type": "integer", "description": "Seconds since the Unix epoch."},
             "parent": {"type": ["integer", "null"]},

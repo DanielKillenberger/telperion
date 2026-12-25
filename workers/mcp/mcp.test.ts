@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PRESETS } from "../../src/browser/presets";
 import { CALL_TIMEOUT_MS, SESSION_TTL_MS } from "./src/protocol";
-import { connect, type Status } from "../../apps/studio/fit/mcp-client";
-import { live, state, studio, text, world } from "./testing";
+import { joined, live, state, studio, text, world } from "./testing";
 
 afterEach(() => vi.useRealTimers());
 
@@ -214,9 +213,7 @@ describe("Live round trip", () => {
     expect(unknown.status).toBe(404);
     expect(statuses.at(-1)).toEqual({ kind: "waiting" });
 
-    const second: Status[] = [];
-    connect(created, studio().host, s => second.push(s), w.open);
-    await vi.waitFor(() => expect(second.at(-1)).toEqual({ kind: "waiting" }));
+    expect((await joined(w, created)).statuses.at(-1)).toEqual({ kind: "waiting" });
     expect(statuses.at(-1)).toEqual({ kind: "offline", reason: "replaced" });
 
     w.at(created.sessionCode).state.getWebSockets().forEach(s => s.close(1000));
