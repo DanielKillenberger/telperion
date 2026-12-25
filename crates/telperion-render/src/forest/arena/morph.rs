@@ -19,8 +19,8 @@
 //!   (e.g., coarse conifer spray envelopes vs mid/coarse needle sprays in
 //!   `spray_lod.rs`), `levels[l]` packs both disjoint index slices and tags
 //!   them in `MorphTarget::pos[3]` (`-1.0` fine partner, `+1.0` coarse partner)
-//!   so `forest_foliage.wgsl` performs an area-conserving `cos`/`sin` partner
-//!   transition (`cos^2 + sin^2 == 1`) whose surviving triangle sets match
+//!   so `forest_foliage.wgsl` shrinks the one as the other grows
+//!   (`handed_over`), so that the cover stays, and the surviving triangles match
 //!   `levels[l]` identically at `lod_morph = 0.0` and `levels[l - 1]`
 //!   identically at `lod_morph = 1.0`. Where only some components of the two
 //!   levels are disjoint (a joined leaf's sheet beside the petiole both levels
@@ -43,6 +43,17 @@ use twins::Twins;
 /// to its own unmorphed vertices (`lod_morph = 0.0` at `GEOMORPH_HI_PX`).
 pub(crate) const GEOMORPH_LO_PX: f32 = 0.35;
 pub(crate) const GEOMORPH_HI_PX: f32 = 0.70;
+
+/// How large the finer shape and the coarser one that takes its place are
+/// drawn, `t` of the way over: `handed_over` in `forest_foliage.wgsl`.
+#[cfg(test)]
+pub(crate) fn handed_over(t: f32) -> [f32; 2] {
+    if t >= 1.0 - 1e-6 {
+        return [0.0, 1.0];
+    }
+    let (sin, cos) = (t * std::f32::consts::FRAC_PI_2).sin_cos();
+    [cos.sqrt(), sin.sqrt()]
+}
 
 /// One `(level, vertex)` collapse target uploaded for `forest_foliage.wgsl`
 /// (`32` bytes, 16-byte aligned).
@@ -152,7 +163,7 @@ pub(crate) fn build_morph_bundle(
         if !kept_all.is_empty() && !cur_slice.is_empty() && !cur_has_kept {
             // Disjoint vertex sets between `levels[l - 1]` and `levels[l]`
             // (e.g., coarse conifer envelope vs needle spray): include both
-            // slices and perform an area-conserving cos/sin partner transition
+            // slices and shrink the one as the other grows (`handed_over`),
             // with exact discrete endpoints at lod_morph = 0 and lod_morph = 1.
             if l < 32 {
                 disjoint_mask |= 1u32 << l;
@@ -705,18 +716,10 @@ mod tests {
             |a: [f32; 3], b: [f32; 3], s: f32| std::array::from_fn(|i| a[i] * (1.0 - s) + b[i] * s);
         let mt_p = [mt.pos[0], mt.pos[1], mt.pos[2]];
         if mt.pos[3] > 0.5 {
-            let s = if t >= 1.0 - 1e-6 {
-                1.0
-            } else {
-                (t * std::f32::consts::FRAC_PI_2).sin()
-            };
+            let s = handed_over(t)[1];
             mix3(mt_p, p, s)
         } else if mt.pos[3] < -0.5 {
-            let s = if t >= 1.0 - 1e-6 {
-                0.0
-            } else {
-                (t * std::f32::consts::FRAC_PI_2).cos()
-            };
+            let s = handed_over(t)[0];
             mix3(mt_p, p, s)
         } else {
             mix3(p, mt_p, t)
@@ -910,8 +913,9 @@ mod tests {
                 );
                 if preset == Preset::NorwaySpruce && (bundle.disjoint_mask & (1u32 << l)) != 0 {
                     saw_disjoint_spruce = true;
-                    // Exact cos^2(pi/4) + sin^2(pi/4) = 0.5 + 0.5 area conservation at t=0.5.
-                    let expected_mid = 0.5 * (area_t0 + area_t1);
+                    // Half way over each shape keeps cos(45 degrees) of its
+                    // area, so the two cover what one does.
+                    let expected_mid = std::f32::consts::FRAC_1_SQRT_2 * (area_t0 + area_t1);
                     assert!(
                         (area_mid - expected_mid).abs() <= 1e-4 * expected_mid.max(1e-6),
                         "spruce disjoint L{l} midpoint area drifted: {area_mid} vs {expected_mid}"

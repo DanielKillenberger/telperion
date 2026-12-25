@@ -135,6 +135,16 @@ fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
     return aerial_haze(world, radiance);
 }
 
+/// How large the finer shape and the coarser one that takes its place are
+/// drawn, `t` of the way over. Both stand in the same place and hide each
+/// other, so each stays larger than half the area would make it; together
+/// they cover what either does alone. `handed_over` in morph.rs is the same.
+fn handed_over(t: f32) -> vec2f {
+    if (t >= 1.0 - 1e-6) { return vec2f(0.0, 1.0); }
+    let turn = t * 1.57079632679;
+    return sqrt(max(vec2f(cos(turn), sin(turn)), vec2f(0.0)));
+}
+
 @vertex
 fn vertex(
     @builtin(instance_index) instance: u32,
@@ -155,7 +165,7 @@ fn vertex(
     // 1. Continuous ElementBucket vertex geomorphing (`lod_morph in [0, 1]`):
     //    - Nested levels (`mt.pos.w == 0`): linear collapse onto coarse section vertices.
     //    - Disjoint levels (`draw_slot.w != 0`, e.g. coarse envelope vs needle spray):
-    //      area-conserving sin/cos partner transition (`sin^2 + cos^2 == 1`) with
+    //      one shrinks as the other grows (`handed_over`), with
     //      exact discrete triangle sets at both `lod_morph = 0` and `lod_morph = 1`.
     let lod_morph = f32((item.limb_morph >> 16u) & 0xFFFFu) * (1.0 / 65535.0);
     var mesh_pos = position;
@@ -165,10 +175,10 @@ fn vertex(
         let m_idx = min(draw_slot.y * draw_slot.z + vertex_idx, arrayLength(&morph_targets) - 1u);
         let mt = morph_targets[m_idx];
         if (mt.pos.w > 0.5) {
-            let s = select(sin(lod_morph * 1.57079632679), 1.0, lod_morph >= 1.0 - 1e-6);
+            let s = handed_over(lod_morph).y;
             mesh_pos = mix(mt.pos.xyz, position, s);
         } else if (mt.pos.w < -0.5) {
-            let s = select(cos(lod_morph * 1.57079632679), 0.0, lod_morph >= 1.0 - 1e-6);
+            let s = handed_over(lod_morph).x;
             mesh_pos = mix(mt.pos.xyz, position, s);
         } else if (lod_morph > 0.0) {
             mesh_pos = mix(position, mt.pos.xyz, lod_morph);
