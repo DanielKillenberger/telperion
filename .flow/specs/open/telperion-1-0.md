@@ -10,7 +10,7 @@ after: [a-three-js-forest-of-whole-trees-runs-at-game-speed, three-js-trees-look
 
 1.0, for npm and the Linux Unreal plugin, is stunning: a developer who tries it in three.js or Unreal gets a beautiful tree within minutes and a fast forest after that, and finds 200 audited species in the library.
 
-Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunning 1.0 release", and "1.0 should ship with 200 species after being audited with the QA flow". On 25 Dec 2026 the owner put a 0.6.0 for npm before it, with the tree fixes and line of sight (`release-0-6-0-with-the-tree-fixes-and-line-of-sight`), and asked for unique trees drawn by our own renderer inside three.js.
+Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunning 1.0 release", and "1.0 should ship with 200 species after being audited with the QA flow". On 25 Dec 2026 the owner put a 0.6.0 for npm before it, with the tree fixes and line of sight (`release-0-6-0-with-the-tree-fixes-and-line-of-sight`), and asked for unique trees drawn by our own renderer inside three.js. 0.6.0 was published on 25 Dec 2026.
 
 ## Acceptance Criteria
 
@@ -19,7 +19,7 @@ Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunnin
 - **R3 Speed.** The bars of the three.js forest, the browser library and the Unreal film scene are met in one run on the release commit, on named machines.
 - **R4 A promise worth 1.0.** The public surface is written down: entries, functions, options, output layouts and family format. Names a user would find odd are changed before the release, not after. What may still change, such as the exact shape a seed grows into, is said plainly. From 1.0 on, a breaking change means 2.0.
 - **R5 Known faults.** Every known visible fault is fixed or listed in the notes in plain words. The open issues and the friction reports of the merged specs have been read for this.
-- **R6 Files.** `package.json`, lockfile and plugin say 1.0.0. The changelog and one migration guide from 0.5.0 cover every user-facing change. The Unreal zip and its checksum come from the release commit through the checked-in script, and both packages are tried in empty projects again.
+- **R6 Files.** `package.json`, lockfile and plugin say 1.0.0. The changelog and one migration guide from the last published version cover every user-facing change. The Unreal zip and its checksum come from the release commit through the checked-in script, and both packages are tried in empty projects again.
 - **R7 Publishing.** Merging the version change publishes to npm by itself and cannot be cleanly undone. It happens only on the owner's word for that pull request. Afterwards npm shows 1.0.0 as latest, the tag names the merged commit, and the GitHub release carries the notes, the zip and its checksum, downloaded again and compared.
 - **R8** Docs, README and the site describe 1.0 and claim nothing that was not measured.
 - **R9 Two hundred audited species.** The live library shows at least 200 species, built-in ones included, and every one went through `qa-brings-a-species-as-close-as-its-parameters-reach` on the code that ships: it is "at reach", with no severe fault open, and what the engine cannot reach yet is filed as a gap. A gap does not hold a species back by itself. One that reads as another plant is shown to the owner, or replaced by another species. The owner sees the pictures before anything goes live; publishing needs the owner's word.
@@ -29,6 +29,7 @@ Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunnin
 - Windows and macOS builds of the plugin stay parked.
 - No announcement or post without the owner's word for that text. The launch film is made beside this and is not part of it.
 - Games do not bring their own leaves (owner, 24 Dec 2026); foliage is shaped with our own parameters.
+- Speed work goes into our own renderer, not into `telperion/forest` (owner, 25 Dec 2026).
 
 ## Children
 
@@ -44,18 +45,22 @@ Finished:
 - The leaf stack: #350, #376, #352, #377 and #356
 - `a-game-can-ask-how-much-of-a-target-a-tree-hides` (#379)
 - `prototype-our-renderer-draws-the-trees-inside-a-three-js`: joining works, speed does not hold yet
+- 0.6.0 with `the-norway-spruce-preset-is-the-one-the-owner-accepted`, `a-distant-spruce-in-three-js-is-as-bright-as-the-tree-itself` and `a-three-js-forest-holds-less-and-draws-less-close-by` (#381), published
+- `the-library-s-official-trees-are-the-ones-we-ship` (#385)
+- `a-distant-spruce-in-the-forest-is-as-full-as-the-tree-it-is` (#384)
+- `a-leaf-corner-is-cheap-to-draw-and-the-forest-s-cost-is` (#383)
 
 Open:
 
-1. For 0.6.0: `the-norway-spruce-preset-is-the-one-the-owner-accepted` and `a-distant-spruce-in-three-js-is-as-bright-as-the-tree-itself`, then `release-0-6-0-with-the-tree-fixes-and-line-of-sight`.
-2. Our renderer's speed and distant crowns: `a-distant-spruce-in-the-forest-is-as-full-as-the-tree-it-is`, `a-leaf-corner-is-cheap-to-draw-and-the-forest-s-cost-is` and `near-trees-are-made-ready-off-the-page-s-thread` run beside each other; then `the-forest-does-no-work-twice-while-nothing-changed` and `leaf-detail-in-the-forest-goes-only-as-fine-as-the-eye-sees`.
-3. `our-renderer-draws-unique-trees-inside-a-three-js-game`. After 2, once its start condition is measured.
+1. Our renderer's speed: `near-trees-are-made-ready-off-the-page-s-thread` (#386), `the-forest-does-no-work-twice-while-nothing-changed` and `leaf-detail-in-the-forest-goes-only-as-fine-as-the-eye-sees`; then `a-growing-forest-never-copies-itself-whole`.
+2. Our renderer's looks: `a-tree-in-blossom-blossoms-at-every-distance-in-our-forest` after #386, and `a-distant-tree-in-the-forest-has-the-light-of-the-tree` after the leaf detail.
+3. `our-renderer-draws-unique-trees-inside-a-three-js-game`. After 1, once its start condition is measured.
 4. Unreal's conifer steps (#372), to be judged again because the leaf stack left out steps it adds, then `the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p`.
 5. `the-library-opens-with-over-two-hundred-species`. The leaf stack it waited for is in.
 6. `the-size-row-acts-on-every-grown-tree-or-goes-away`, before the public surface of R4 is written down.
 7. The release itself: R1, R2, R4, R5, R6 and R8 on one release candidate, with the texts of #365, then R7. It gets its own spec when 1 to 6 have landed.
 
-Not decided whether 1.0 waits for it: `a-three-js-forest-is-fast-from-the-ground-and-as-bright-as`. If 3 lands, that forest is the way for WebGL only, and the host would not wait.
+Not part of 1.0 unless a game shows the need: `a-three-js-forest-is-fast-from-the-ground-and-as-bright-as` and `every-step-of-a-tree-is-as-bright-as-the-tree`. If 3 lands, the three.js forest is the way for WebGL only.
 
 ## Decision Context
 
@@ -64,7 +69,8 @@ Not decided whether 1.0 waits for it: `a-three-js-forest-is-fast-from-the-ground
 - 23 Dec 2026: the host had proposed to ship with every species that passes instead of waiting for 200; the owner chose 200. In the first 36 judged, 11 would be published, 15 repaired, 9 shown to the owner and 1 has a bad card. R9 supersedes the boundary "no new species" in `the-library-opens-with-over-two-hundred-species` where a replacement is needed.
 - 23 Dec 2026, merging: the owner lets the host merge each pull request once the gates, checks and review pass ("you can merge as things pass our gates and quality checks"). R7 and the publishing in R9 stay separate questions.
 - 24 Dec 2026, R9: the owner set what QA is for: "makes sure that within the tree space that we currently expose with our parameters we're as close as we can get. And then it lists the gaps that the generator cannot bridge." This replaces the pass or refuse bar, and in `the-library-opens-with-over-two-hundred-species` the sentence of R3 that leaves out whatever cannot be made good.
-- 25 Dec 2026, going on: the owner said "yes and just go right into developing fully fledged 1.0 once prototypes confirms feasibility". The host works through the open children without asking again. Still the owner's: looks, publishing 1.0 to npm ("i'll review that before publishing"), and anything going live in the library. Publishing 0.6.0 has the owner's word ("yes publish 0.6.0").
+- 25 Dec 2026, going on: the owner said "yes and just go right into developing fully fledged 1.0 once prototypes confirms feasibility". The host works through the open children without asking again. Still the owner's: looks, publishing 1.0 to npm ("i'll review that before publishing"), and anything going live in the library.
+- 25 Dec 2026: the library's eleven official trees always show the versions we ship (owner: "Yes, always show the current versions").
 
 ## Open Questions
 
@@ -80,3 +86,5 @@ For the owner, asked on 25 Dec 2026:
 - 25 Dec 2026: line of sight taken up again; a 0.6.0 put before 1.0; the prototype of our renderer inside three.js started, with the full version to follow if it holds.
 - 25 Dec 2026: the owner approved the distant spruces ("lgtm!", with more foliage at 100 m as a follow-up). The leaf stack and line of sight are merged.
 - 25 Dec 2026: prototype done. Our renderer and three.js draw one picture on one device, but 1,000 trees take 66 ms at 1440p, because our forest became 3.4 times slower since 11 Dec. Four speed specs come before the three.js entry; criteria and boundaries unchanged.
+- 25 Dec 2026: 0.6.0 published to npm and tried from the registry in an empty project: first tree, small forest and line of sight work.
+- 25 Dec 2026: #385, #384 and #383 merged. The 1,024-tree flight at 1080p went from 35.8 to 27.3 ms with #383. Found on the way: flowers are drawn only on near trees, so a distant cherry in blossom is bare; it has its own spec under 2.
