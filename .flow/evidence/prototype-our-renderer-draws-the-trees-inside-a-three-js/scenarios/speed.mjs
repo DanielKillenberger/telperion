@@ -3,11 +3,13 @@
  * wind blows and the boxes move. SIZES, FRAMES, VIEWS in the environment. */
 import { execSync } from 'node:child_process';
 const card = () => execSync('nvidia-smi --query-gpu=memory.used,utilization.gpu --format=csv,noheader,nounits').toString().trim();
+/** Megabytes the browser and its workers hold in this job's scope. */
+const memory = () => Math.round(Number(execSync('cat /sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup)/memory.current').toString()) / 1e6);
 export default async ({ page }) => {
   const before = card(), load = execSync('cut -d" " -f1-3 /proc/loadavg').toString().trim();
   await page.waitForFunction(() => globalThis.nativeState, null, { timeout: 120000 });
   const grown = await page.evaluate(async () => { const p = await nativePage; await p.grown; return p.state.grownMs; });
-  const rows = [];
+  const grownMB = memory(), rows = [];
   for (const size of (process.env.SIZES ?? '1920x1080,2560x1440').split(',')) {
     const [width, height] = size.split('x').map(Number);
     await page.setViewportSize({ width, height });
@@ -42,5 +44,5 @@ export default async ({ page }) => {
     }
   }
   const end = await page.evaluate(async () => { const p = await nativePage; return { trees: p.grove.size, forestBytes: p.trees.forest.gpuBytes(), planting: p.grove.plantingMs.length && Math.max(...p.grove.plantingMs), pageHeap: performance.memory?.usedJSHeapSize, errors: p.errors }; });
-  return { load, loadAfter: execSync('cut -d" " -f1-3 /proc/loadavg').toString().trim(), before, grownMs: grown, rows, ...end };
+  return { load, browserMB: memory(), loadAfter: execSync('cut -d" " -f1-3 /proc/loadavg').toString().trim(), before, grownMs: grown, grownMB, rows, ...end };
 };

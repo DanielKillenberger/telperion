@@ -5,7 +5,9 @@
 import { BufferGeometry, DepthTexture, ExternalTexture, Float32BufferAttribute, FloatType, HalfFloatType, Mesh, Texture } from "three";
 import { MeshBasicNodeMaterial, Node, type NodeBuilder, type WebGPURenderer } from "three/webgpu";
 import type { GPUTexture } from "./gpu";
-import { Discard, Fn, ivec2, positionGeometry, screenCoordinate, textureLoad, vec4 } from "three/tsl";
+import {
+  cameraFar, cameraNear, Discard, Fn, ivec2, perspectiveDepthToViewZ, positionGeometry, screenCoordinate, textureLoad, vec4, viewZToLogarithmicDepth,
+} from "three/tsl";
 
 /** WebGPU's own `sample_index`: reading it shades each sample apart. */
 class SampleIndex extends Node<"int"> {
@@ -44,7 +46,7 @@ export function externalDepth(source: GPUTexture): DepthTexture {
 export class TreePicture extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
   private shown: GPUTexture | undefined;
 
-  constructor(renderer: WebGPURenderer) {
+  constructor(private readonly renderer: WebGPURenderer) {
     const triangle = new BufferGeometry();
     triangle.setAttribute("position", new Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     super(triangle, new MeshBasicNodeMaterial());
@@ -65,11 +67,18 @@ export class TreePicture extends Mesh<BufferGeometry, MeshBasicNodeMaterial> {
     this.shown = colour;
     const at = ivec2(screenCoordinate.xy), sample = new SampleIndex() as never;
     const [colours, depths] = [external(colour), externalDepth(depth)];
-    this.material.depthNode = textureLoad(depths, at, sample).x;
+    this.material.depthNode = this.depthAsTheirs(textureLoad(depths, at, sample).x);
     this.material.colorNode = Fn(() => {
       Discard(textureLoad(depths, at, sample).x.greaterThanEqual(1));
       return vec4(textureLoad(colours, at, sample).rgb, 1);
     })();
     this.material.needsUpdate = true;
+  }
+
+  /** Our depth, 0 near and 1 far, as the page's own depth buffer keeps it. */
+  private depthAsTheirs(depth: Node<"float">) {
+    if (this.renderer.reversedDepthBuffer) return depth.oneMinus();
+    if (this.renderer.logarithmicDepthBuffer) return viewZToLogarithmicDepth(perspectiveDepthToViewZ(depth, cameraNear, cameraFar), cameraNear, cameraFar);
+    return depth;
   }
 }

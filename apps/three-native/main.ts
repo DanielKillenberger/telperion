@@ -16,7 +16,9 @@ async function start() {
   const antialias = asked.get("antialias") !== "0", count = number("trees", 1000);
   const trees = await NativeTrees.create(antialias ? 4 : 1);
   const errors: string[] = [];
-  const renderer = new WebGPURenderer({ antialias, device: trees.device });
+  const renderer = new WebGPURenderer({
+    antialias, device: trees.device, reversedDepthBuffer: asked.get("depth") === "reversed", logarithmicDepthBuffer: asked.get("depth") === "log",
+  });
   await renderer.init();
   trees.device.addEventListener("uncapturederror", e => { errors.push((e as GPUErrorEvent).error.message); });
   renderer.toneMapping = AgXToneMapping;
