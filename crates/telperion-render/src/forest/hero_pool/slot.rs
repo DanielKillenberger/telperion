@@ -110,6 +110,11 @@ impl NearDetail {
         })
     }
 
+    /// Lets go of what the card holds of it: it is written anew.
+    pub(crate) fn restart(&mut self) {
+        (self.sent, self.organ) = (0, None);
+    }
+
     /// Whether the card holds all of it.
     pub(crate) fn whole(&self) -> bool {
         self.sent == self.detail.size()

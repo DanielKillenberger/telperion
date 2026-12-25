@@ -75,6 +75,14 @@ impl SlotWind {
         self.away.is_some()
     }
 
+    /// Whether it may be drawn: its pose is there, or it is at rest and none
+    /// is on its way.
+    fn ready(&self, sways: bool) -> bool {
+        self.away
+            .as_ref()
+            .is_none_or(|away| away.posed.is_some() || !(sways || away.awaited))
+    }
+
     fn posed(&self) -> Option<&Posed> {
         self.away.as_ref()?.posed.as_ref()
     }
@@ -183,9 +191,8 @@ impl ForestRenderer {
 
     /// The staged tree's pose is there, or it needs none yet.
     pub(super) fn staged_is_posed(&self) -> bool {
-        self.hero_pool.staged.as_ref().is_some_and(|item| {
-            !item.wind.away() || item.wind.posed().is_some() || !self.sways(item.tree_id)
-        })
+        let staged = self.hero_pool.staged.as_ref();
+        staged.is_some_and(|item| item.wind.ready(self.sways(item.tree_id)))
     }
 
     /// What the solvers' thread must answer for the wind clock's new time, or

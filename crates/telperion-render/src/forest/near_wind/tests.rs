@@ -286,3 +286,36 @@ fn an_answer_does_not_step_a_tree_that_sways_here() {
     assert!(solvers.len() == 1 && beside.hero_pool.len() == 2);
     assert!(poses(&alone, 0) == poses(&beside, 0));
 }
+
+#[test]
+fn a_tree_pressed_on_its_way_in_waits_for_its_pose_past_the_release() {
+    let Some(mut forest) = forest(0.0) else {
+        return;
+    };
+    let mut solvers = NearWindSolvers::default();
+    forest.send_near_wind_away();
+    forest.set_wind_time(1.0);
+    let press = |x| Contact::from_parts([x, 2.0, 0.0, 1.5, 0.0, 0.0, 0.0]).expect("a sphere");
+    forest.set_contacts(&[press(-3.0), press(3.0)]);
+    picture(&mut forest);
+    let first = forest
+        .hero_pool
+        .staged
+        .as_ref()
+        .expect("on its way")
+        .tree_id;
+    let request = forest.near_wind_request().expect("written").expect("due");
+    forest.set_contacts(&[]);
+    forest.set_wind_time(1.0 + FRAME);
+    picture(&mut forest);
+    assert!(
+        forest.hero_pool.get(first).is_none(),
+        "its pose is on its way"
+    );
+    let answer = solvers.answer(&request).expect("answered");
+    forest.near_wind_reply(&answer).expect("taken");
+    picture(&mut forest);
+    let near = &forest.hero_pool.get(first).expect("near").wind;
+    let rest: &[u8] = bytemuck::cast_slice(near.limbs().poses());
+    assert!(near.touched() && poses(&forest, first)[..rest.len()] != *rest);
+}

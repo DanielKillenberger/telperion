@@ -215,11 +215,12 @@ impl ForestRenderer {
         }
         let tree_id = item.tree_id;
         let slot = self.slot_near(tree_id, heroes);
-        let Some(item) = self.hero_pool.staged.take() else {
+        let Some(mut item) = self.hero_pool.staged.take() else {
             return false;
         };
         let Some(index) = slot else {
             // Its slot went to another while it was written.
+            item.restart();
             self.pending_heroes.push(item);
             return false;
         };

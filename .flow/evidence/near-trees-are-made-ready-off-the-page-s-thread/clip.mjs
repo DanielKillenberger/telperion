@@ -36,7 +36,7 @@ try {
       sides.push(forest);
     }
     const near = new NearWind(sides[1], err => { throw err; });
-    ['silver-birch', 'oregon-white-oak', 'silver-birch'].forEach((id, i) => {
+    ['silver-birch', 'yoshino-cherry', 'oregon-white-oak'].forEach((id, i) => {
       const family = presetById(id);
       family.age = 16 + 4 * i;
       family.skeleton.seed = i + 1;

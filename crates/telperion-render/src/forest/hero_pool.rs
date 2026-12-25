@@ -14,6 +14,7 @@ use telperion_core::foliage::Reference;
 
 use crate::{
     device::Gpu,
+    foliage::Foliage,
     forest::{
         arena::{DetailFoliagePage, FoliageSpan},
         curve_arena::{CurvePage, CurveSpan},
@@ -257,9 +258,11 @@ impl HeroPool {
             .map(|(index, _)| index)
     }
 
-    /// The bytes of the pages a detail is written into before it is drawn.
+    /// The bytes a detail is written into before it is drawn: the spare
+    /// pages, and the organs of the one on its way.
     pub(crate) fn spare_bytes(&self) -> u64 {
-        self.spare.0.resident_bytes() + self.spare.1.bytes()
+        let organ = self.staged.as_ref().and_then(|item| item.organ.as_ref());
+        self.spare.0.resident_bytes() + self.spare.1.bytes() + organ.map_or(0, Foliage::bytes)
     }
 
     pub(crate) fn bytes(&self) -> u64 {

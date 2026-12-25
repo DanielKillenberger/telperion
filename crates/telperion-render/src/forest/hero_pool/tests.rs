@@ -165,6 +165,19 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
         .expect("placed");
     assert!(pool.get(7).is_some() && pool.get(2).is_none());
 
+    // Flowers on their way count beside the pages, and go with a restart.
+    let mut cherry = Preset::YoshinoCherry.parameters();
+    cherry.age = 9.0;
+    cherry.bloom.old_wood_flowering = 1.0;
+    let mesh = mesh::drawn(&cherry).expect("in flower");
+    pool.stage(NearDetail::of(8, &mesh, 0).expect("packed"));
+    pool.send_staged(&gpu, with.pipelines, &mut share.clone());
+    let with_organ = pool.spare_bytes();
+    let mut item = pool.staged.take().expect("staged");
+    assert!(item.organ.is_some() && pool.spare_bytes() < with_organ);
+    item.restart();
+    assert!(item.organ.is_none());
+
     pool.clear();
     assert!(pool.is_empty());
     assert_eq!(pool.bytes(), 0);

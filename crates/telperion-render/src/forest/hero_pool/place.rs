@@ -44,8 +44,9 @@ impl HeroPool {
 
     /// Takes `item` as the one detail being written into the spare pages, in
     /// place of any before it.
-    pub(crate) fn stage(&mut self, item: NearDetail) {
-        self.staged = Some(NearDetail { sent: 0, ..item });
+    pub(crate) fn stage(&mut self, mut item: NearDetail) {
+        item.restart();
+        self.staged = Some(item);
     }
 
     /// Refuses, by name, a detail no buffer holds.
@@ -143,9 +144,9 @@ impl HeroPool {
         if !item.whole() {
             // The spare pages are this one's now; another starts over.
             if let Some(other) = &mut self.staged {
-                other.sent = 0;
+                other.restart();
             }
-            item.sent = 0;
+            item.restart();
             let mut budget = usize::MAX;
             self.send((with.gpu, with.pipelines), &mut item, &mut budget);
         }

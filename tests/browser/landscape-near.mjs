@@ -34,14 +34,20 @@ async function watch({ view, seconds, plant }) {
   requestAnimationFrame(turn);
   await wait(8000);
   const sum = (frames) => {
-    const shown = frames.filter(f => !f.skipped);
+    // A tick that drew nothing counts towards the picture it held up.
+    let held = { jsTotalMs: 0, windMs: 0 };
+    const shown = frames.flatMap(f => {
+      const all = { ...f, jsTotalMs: f.jsTotalMs + held.jsTotalMs, windMs: f.windMs + held.windMs };
+      held = f.skipped ? all : { jsTotalMs: 0, windMs: 0 };
+      return f.skipped ? [] : [all];
+    });
     const of = pick => { const v = shown.map(pick).sort((a, b) => a - b); const q = s => +(v[Math.min(v.length - 1, Math.floor(s * v.length))] ?? 0).toFixed(2); return { median: q(0.5), p99: q(0.99), worst: q(1) }; };
     return {
       pictures: shown.length, heroes: of(f => f.heroTrees), uploads: frames.filter(f => f.uploaded).length,
       script: of(f => f.jsTotalMs), wind: of(f => f.windMs), decode: of(f => f.decodeMs), wanted: of(f => f.wantedMs), draw: of(f => f.drawCpuMs),
       gap: of(f => f.presentedDtMs), gapsOver33: shown.filter(f => f.presentedDtMs > 33).length,
       scriptOver4: shown.filter(f => f.jsTotalMs > 4).length, scriptOver8: shown.filter(f => f.jsTotalMs > 8).length, scriptOver33: shown.filter(f => f.jsTotalMs > 33).length,
-      decodesOver4: frames.filter(f => f.decodeMs > 4).length,
+      ticksOver4: frames.filter(f => f.jsTotalMs > 4).length, decodesOver4: frames.filter(f => f.decodeMs > 4).length,
     };
   };
   // Script outside the page's tick counts in the picture that follows it.
