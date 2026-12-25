@@ -1,6 +1,7 @@
 ---
 id: a-three-js-forest-is-fast-from-the-ground-and-as-bright-as
 title: A three.js forest is fast from the ground and as bright as its trees
+after: [a-three-js-forest-holds-less-and-draws-less-close-by, release-0-6-0-with-the-tree-fixes-and-line-of-sight]
 ---
 
 ## Goal
