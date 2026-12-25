@@ -4,7 +4,7 @@
 //! A short little-endian header carries the tree's measures and its leaf
 //! element; the arrays the arenas store follow as the bytes the GPU reads,
 //! so placing the tree is a copy. The element travels with every tree and
-//! is decoded only by a forest that has not met it (`PackedWire::element`).
+//! is decoded only by a forest that has not met it (`WireElement`).
 use bytemuck::Pod;
 use telperion_core::{
     foliage::{Element, Reference},
@@ -17,7 +17,7 @@ use crate::{
     device::{RenderError, Result},
     forest::{
         arena::{
-            element_hash, ClusterNodeGpu, ClusterSpan, PackedFoliage, CLUSTER_FANOUT,
+            element_hash, ClusterNodeGpu, ClusterSpan, FoliageArena, PackedFoliage, CLUSTER_FANOUT,
             NO_PARENT_CLUSTER,
         },
         curve_arena::{CurvePointGpu, CurveSegmentGpu, FLAG_TRUNK_COLLARS},
@@ -36,44 +36,96 @@ const HAS_VOLUMETRIC_SKY: u8 = 4;
 /// A decoded packed tree, its element still in wire form.
 pub(crate) struct PackedWire<'a> {
     pub(crate) tree: PackedTree,
-    /// `element_hash` of the element as `element` decodes it.
-    pub(crate) element_key: (u64, u64),
-    element: &'a [u8],
+    pub(crate) element: WireElement<&'a [u8]>,
 }
 
-impl PackedWire<'_> {
+/// A leaf element still in wire form, decoded only by a forest that has not
+/// met it.
+pub(crate) struct WireElement<B> {
+    /// `element_hash` of the element as `decode` reads it.
+    pub(crate) key: (u64, u64),
+    bytes: B,
+}
+
+impl<'a> WireElement<&'a [u8]> {
+    pub(super) fn read(r: &mut Reader<'a>) -> Result<Self> {
+        let key = (r.u64()?, r.u64()?);
+        let count = r.count(1)?;
+        Ok(Self {
+            key,
+            bytes: r.take(count)?,
+        })
+    }
+
+    pub(super) fn owned(self) -> WireElement<Vec<u8>> {
+        WireElement {
+            key: self.key,
+            bytes: self.bytes.to_vec(),
+        }
+    }
+}
+
+impl WireElement<()> {
+    /// The receiving forest interns the element as it decodes it, so the
+    /// key is that of the element without its section metadata.
+    pub(super) fn write(w: &mut Writer, element: &Element) -> Result<()> {
+        let bare = Element {
+            anatomy: None,
+            ..element.clone()
+        };
+        let (h1, h2) = element_hash(&bare);
+        w.out.extend_from_slice(&h1.to_le_bytes());
+        w.out.extend_from_slice(&h2.to_le_bytes());
+        let mut e = Writer::new(256 + 24 * bare.positions.len() + 8 * bare.indices.len());
+        write_element(&mut e, &bare)?;
+        write_array(w, &e.out)
+    }
+}
+
+impl<B: AsRef<[u8]>> WireElement<B> {
     /// Deterministic 128-bit hash of the raw wire element slice, computed on
     /// the receiver so cached lookups never trust an unverified header hash.
-    pub(crate) fn element_wire_hash(&self) -> (u64, u64) {
+    fn wire_hash(&self) -> (u64, u64) {
+        let bytes = self.bytes.as_ref();
         let mut h1: u64 = 0xcbf2_9ce4_8422_2325;
         let mut h2: u64 = 0x8422_2325_cbf2_9ce4;
-        for chunk in self.element.chunks(8) {
+        for chunk in bytes.chunks(8) {
             let mut buf = [0u8; 8];
             buf[..chunk.len()].copy_from_slice(chunk);
             let word = u64::from_le_bytes(buf);
             h1 = (h1 ^ word).wrapping_mul(0x0100_0000_01b3);
             h2 = (h2 ^ word.rotate_left(23)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
         }
-        (h1 ^ (self.element.len() as u64), h2)
+        (h1 ^ (bytes.len() as u64), h2)
     }
 
-    /// The tree's leaf element, without the section metadata a worker's
-    /// mesh never carried. Verifies that the decoded element matches the
-    /// header's `element_key`.
-    pub(crate) fn element(&self) -> Result<Element> {
-        let mut r = Reader::new(self.element);
+    /// The element, without the section metadata a worker's mesh never
+    /// carried. Verifies that it is the one its key names.
+    pub(crate) fn decode(&self) -> Result<Element> {
+        let mut r = Reader::new(self.bytes.as_ref());
         let element = read_element(&mut r)?;
         if r.remaining() != 0 {
             return Err(invalid("trailing bytes in packed tree element"));
         }
-        if element_hash(&element) != self.element_key {
+        if element_hash(&element) != self.key {
             return Err(invalid("packed tree element hash mismatch"));
         }
         Ok(element)
     }
+
+    /// The element's bucket in `arena`, verified and interned on first sight.
+    pub(crate) fn bucket(&self, arena: &mut FoliageArena) -> Result<u32> {
+        let hash = self.wire_hash();
+        if let Some(bucket) = arena.bucket_of_wire(hash, self.key) {
+            return Ok(bucket);
+        }
+        let bucket = arena.intern_element(&self.decode()?)?;
+        arena.cache_wire_bucket(hash, self.key, bucket);
+        Ok(bucket)
+    }
 }
 
-fn invalid(what: &str) -> RenderError {
+pub(super) fn invalid(what: &str) -> RenderError {
     RenderError::InvalidInput(what.into())
 }
 
@@ -86,17 +138,56 @@ fn spanned(b: Bounds) -> Result<Bounds> {
         .ok_or_else(|| invalid("packed tree bounds are not a finite box"))
 }
 
-fn write_array<T: Pod>(w: &mut Writer, items: &[T]) -> Result<()> {
+pub(in crate::forest) fn write_array<T: Pod>(w: &mut Writer, items: &[T]) -> Result<()> {
     w.len(items.len())?;
     w.out.extend_from_slice(bytemuck::cast_slice(items));
     Ok(())
 }
 
-fn read_array<T: Pod>(r: &mut Reader<'_>) -> Result<Vec<T>> {
+pub(in crate::forest) fn read_array<T: Pod>(r: &mut Reader<'_>) -> Result<Vec<T>> {
     let count = r.count(size_of::<T>())?;
     let mut items = vec![T::zeroed(); count];
     bytemuck::cast_slice_mut::<T, u8>(&mut items).copy_from_slice(r.take(count * size_of::<T>())?);
     Ok(items)
+}
+
+pub(super) fn write_clusters(w: &mut Writer, c: &ClusterSpan) {
+    for value in [
+        c.l1_base, c.l1_count, c.l2_base, c.l2_count, c.l3_base, c.l3_count,
+    ] {
+        w.u32(value);
+    }
+    for value in [c.max_l1_radius, c.max_l2_radius, c.max_l3_radius] {
+        w.f32(value);
+    }
+    for value in c.l1_bins.iter().chain(&c.l2_bins).chain(&c.l3_bins) {
+        w.u32(*value);
+    }
+}
+
+pub(super) fn read_clusters(r: &mut Reader<'_>) -> Result<ClusterSpan> {
+    let mut clusters = ClusterSpan {
+        l1_base: r.u32()?,
+        l1_count: r.u32()?,
+        l2_base: r.u32()?,
+        l2_count: r.u32()?,
+        l3_base: r.u32()?,
+        l3_count: r.u32()?,
+        max_l1_radius: r.f32()?,
+        max_l2_radius: r.f32()?,
+        max_l3_radius: r.f32()?,
+        ..ClusterSpan::default()
+    };
+    for bins in [
+        &mut clusters.l1_bins,
+        &mut clusters.l2_bins,
+        &mut clusters.l3_bins,
+    ] {
+        for bin in bins {
+            *bin = r.u32()?;
+        }
+    }
+    Ok(clusters)
 }
 
 /// Encodes `tree` and the `element` its foliage instances draw.
@@ -148,32 +239,8 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     w.f32(foliage.resident_share);
     w.f32(foliage.max_leaf_scale);
     w.f32(foliage.overlap);
-    let c = &foliage.clusters;
-    for value in [
-        c.l1_base, c.l1_count, c.l2_base, c.l2_count, c.l3_base, c.l3_count,
-    ] {
-        w.u32(value);
-    }
-    for value in [c.max_l1_radius, c.max_l2_radius, c.max_l3_radius] {
-        w.f32(value);
-    }
-    for value in c.l1_bins.iter().chain(&c.l2_bins).chain(&c.l3_bins) {
-        w.u32(*value);
-    }
-
-    // The receiving forest interns the element as it decodes it, so the
-    // key is that of the element without its section metadata.
-    let bare = Element {
-        anatomy: None,
-        ..element.clone()
-    };
-    let (h1, h2) = element_hash(&bare);
-    w.out.extend_from_slice(&h1.to_le_bytes());
-    w.out.extend_from_slice(&h2.to_le_bytes());
-    let mut e = Writer::new(256 + 24 * bare.positions.len() + 8 * bare.indices.len());
-    write_element(&mut e, &bare)?;
-    w.len(e.out.len())?;
-    w.out.extend_from_slice(&e.out);
+    write_clusters(&mut w, &foliage.clusters);
+    WireElement::write(&mut w, element)?;
 
     w.len(tree.mid_limbs.len())?;
     for limb in &tree.mid_limbs {
@@ -257,30 +324,8 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     if !(0.0..=1.0).contains(&overlap) {
         return Err(invalid("packed tree leaf overlap outside 0 to 1"));
     }
-    let mut clusters = ClusterSpan {
-        l1_base: r.u32()?,
-        l1_count: r.u32()?,
-        l2_base: r.u32()?,
-        l2_count: r.u32()?,
-        l3_base: r.u32()?,
-        l3_count: r.u32()?,
-        max_l1_radius: r.f32()?,
-        max_l2_radius: r.f32()?,
-        max_l3_radius: r.f32()?,
-        ..ClusterSpan::default()
-    };
-    for bins in [
-        &mut clusters.l1_bins,
-        &mut clusters.l2_bins,
-        &mut clusters.l3_bins,
-    ] {
-        for bin in bins {
-            *bin = r.u32()?;
-        }
-    }
-    let element_key = (r.u64()?, r.u64()?);
-    let element_bytes = r.count(1)?;
-    let element = r.take(element_bytes)?;
+    let clusters = read_clusters(&mut r)?;
+    let element = WireElement::read(&mut r)?;
 
     let count = r.count(LIMB_BYTES)?;
     if count > u16::MAX as usize + 1 {
@@ -377,7 +422,6 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
                 overlap,
             },
         },
-        element_key,
         element,
     })
 }
@@ -610,8 +654,8 @@ mod tests {
                 anatomy: None,
                 ..element
             };
-            assert_eq!(wire.element().unwrap(), bare);
-            assert_eq!(wire.element_key, element_hash(&bare));
+            assert_eq!(wire.element.decode().unwrap(), bare);
+            assert_eq!(wire.element.key, element_hash(&bare));
             // The same tree encodes to the same bytes, whoever packs it.
             let again = encode_packed_tree(&wire.tree, &bare).expect("encode");
             assert_eq!(again, bytes);
@@ -726,7 +770,7 @@ mod tests {
         }];
         let bad_elem_bytes = encode_packed_tree(&tree, &bad_elem).unwrap();
         let bad_wire = decode_packed_tree(&bad_elem_bytes).unwrap();
-        assert!(bad_wire.element().is_err());
+        assert!(bad_wire.element.decode().is_err());
 
         // Forged element_key mismatching the supplied element bytes is refused.
         let mut forged = bytes.clone();
@@ -742,7 +786,7 @@ mod tests {
             .expect("element hash in wire");
         forged[pos] ^= 0xff;
         let forged_wire = decode_packed_tree(&forged).unwrap();
-        assert!(forged_wire.element().is_err());
+        assert!(forged_wire.element.decode().is_err());
         // Previous packed version (v3, retired lobe layout) is rejected by name.
         let mut v3 = bytes.clone();
         v3[4..8].copy_from_slice(&3u32.to_le_bytes());

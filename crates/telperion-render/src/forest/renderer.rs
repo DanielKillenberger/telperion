@@ -16,8 +16,9 @@ use crate::{
         curve_arena::ForestCurveArena,
         foliage_select::ForestFoliageSelector,
         gpu_table::{step_far_wind, ForestGpuTable},
-        hero_pool::{HeroPool, HeroSource},
+        hero_pool::{HeroPool, HeroSource, NearDetail},
         near_pack::NearShadowState,
+        near_wind::NearWind,
         pack_cache::BatchState,
         reflection::PlanarReflection,
         shadow_pack::ShadowState,
@@ -140,10 +141,15 @@ pub struct ForestRenderer {
     pub(super) cinema_grade: bool,
     pub(super) live_bytes: u64,
     pub(super) compactions: u32,
-    /// Full Hero meshes refined off the render thread for streamed trees,
-    /// waiting for their budgeted upload (R3).
+    /// Whether a growth update already put a detail in a slot this frame.
     pub(super) replaced_hero: bool,
-    pub(super) pending_heroes: Vec<(usize, Arc<TreeMesh>, u64)>,
+    /// Details made ready off the render thread for streamed trees, waiting
+    /// for their turn in the spare pages (R3).
+    pub(super) pending_heroes: Vec<NearDetail>,
+    /// Bytes of them a frame may write; `None` writes each whole at once.
+    pub(super) upload_budget: Option<usize>,
+    /// The near trees' sway, once it is stepped elsewhere.
+    pub(super) near_wind: Option<NearWind>,
     /// Declared last, as in `Renderer`: what is above holds the device too
     /// (`device::Closing`).
     pub(super) gpu: Gpu,
@@ -272,6 +278,8 @@ impl ForestRenderer {
             compactions: 0,
             replaced_hero: false,
             pending_heroes: Vec::new(),
+            upload_budget: None,
+            near_wind: None,
         }
     }
 

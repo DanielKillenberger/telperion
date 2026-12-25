@@ -1,6 +1,19 @@
 //! LRU promotion and eviction of mesh, recipe and streamed Hero sources.
+use std::sync::Arc;
+
 use super::*;
-use crate::{pass::Surface, shadow::Shadow, wind::WindGpu, STILL_FORMAT};
+use crate::{
+    foliage::FoliagePipelines,
+    forest::{
+        arena::FoliageArena,
+        wire::{encode_detail, DetailPacket, PacketBytes},
+    },
+    pass::Surface,
+    scene::Scene,
+    shadow::Shadow,
+    wind::WindGpu,
+    STILL_FORMAT,
+};
 use telperion_core::{mesh, presets::Preset};
 
 fn make_context(gpu: &Gpu) -> (Scene, FoliagePipelines) {
@@ -37,24 +50,23 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
         HeroSource::Mesh(m1),
         HeroSource::Recipe(Box::new(f2)),
     ];
-    let lookup = |id: usize| sources.get(id).map(|s| (s, [0.0; 4]));
+    let lookup = |id: usize| sources.get(id).map(|s| (s, [0.0; 4], None));
 
-    let mut foliage_arena = FoliageArena::new(&gpu.device.limits());
+    let mut arena = FoliageArena::new(&gpu.device.limits());
+    let mut with = Placing {
+        gpu: &gpu,
+        scene: &scene,
+        pipelines: &pipelines,
+        arena: &mut arena,
+    };
     let mut pool = HeroPool::with_capacity(2);
     assert!(pool.is_empty());
 
     // Frame 1: promote 0 and 1 from Arc<TreeMesh>.
     let n = pool
-        .promote(
-            &gpu,
-            &scene,
-            &pipelines,
-            &mut foliage_arena,
-            &[0, 1],
-            lookup,
-        )
+        .ensure_heroes(&mut with, &[0, 1], lookup)
         .expect("promote 0,1");
-    assert_eq!(n, 2);
+    assert_eq!(n.len(), 2);
     assert_eq!(pool.len(), 2);
     let upload_slot1 = pool.last_upload_bytes();
     assert!(
@@ -65,27 +77,13 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     // upload ONLY that tree's bytes, never repacking all resident slots.
     let mut inc_pool = HeroPool::with_capacity(4);
     let identical: Vec<HeroSource> = (0..4).map(|_| sources[0].clone()).collect();
-    let inc_lookup = |id: usize| identical.get(id).map(|s| (s, [0.0; 4]));
+    let inc_lookup = |id: usize| identical.get(id).map(|s| (s, [0.0; 4], None));
     inc_pool
-        .promote(
-            &gpu,
-            &scene,
-            &pipelines,
-            &mut foliage_arena,
-            &[0],
-            inc_lookup,
-        )
+        .ensure_heroes(&mut with, &[0], inc_lookup)
         .expect("promote 0");
     let single_slot_bytes = inc_pool.last_upload_bytes();
     inc_pool
-        .promote(
-            &gpu,
-            &scene,
-            &pipelines,
-            &mut foliage_arena,
-            &[0, 1, 2, 3],
-            inc_lookup,
-        )
+        .ensure_heroes(&mut with, &[0, 1, 2, 3], inc_lookup)
         .expect("promote 1..3");
     assert_eq!(
         inc_pool.last_upload_bytes(),
@@ -109,22 +107,15 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
 
     // Frame 2: touch slot 0 so slot 1 becomes the LRU victim.
     let n = pool
-        .promote(&gpu, &scene, &pipelines, &mut foliage_arena, &[0], lookup)
+        .ensure_heroes(&mut with, &[0], lookup)
         .expect("touch 0");
-    assert_eq!(n, 0);
+    assert_eq!(n.len(), 0);
 
     // Frame 3: promote 2 (Recipe) while wanting [0, 2]; slot 1 must be evicted, 0 retained.
     let n = pool
-        .promote(
-            &gpu,
-            &scene,
-            &pipelines,
-            &mut foliage_arena,
-            &[0, 2],
-            lookup,
-        )
+        .ensure_heroes(&mut with, &[0, 2], lookup)
         .expect("promote 2");
-    assert_eq!(n, 1);
+    assert_eq!(n.len(), 1);
     assert_eq!(pool.len(), 2);
     assert!(pool.get(0).is_some(), "wanted slot 0 must stay resident");
     assert!(pool.get(2).is_some(), "recipe slot 2 must be promoted");
@@ -135,48 +126,36 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
 
     // Frame 4: requesting more wanted slots than capacity never evicts another wanted slot.
     let n = pool
-        .promote(
-            &gpu,
-            &scene,
-            &pipelines,
-            &mut foliage_arena,
-            &[0, 2, 1],
-            lookup,
-        )
+        .ensure_heroes(&mut with, &[0, 2, 1], lookup)
         .expect("over-capacity wanted");
-    assert_eq!(n, 0);
+    assert_eq!(n.len(), 0);
     assert_eq!(pool.len(), 2);
 
-    // A streamed tree is promoted only from a mesh handed to `promote_mesh`;
-    // looked up as a source it refuses rather than generating anything.
+    // A streamed tree is never made ready from its source: looked up as one
+    // it refuses rather than generating anything.
     let streaming = HeroSource::Streaming { full_wood: false };
     assert!(streaming.resolve().is_err());
-    let full = pool.get(0).is_some() && pool.get(2).is_some();
-    assert!(full);
-    let refused = pool
-        .promote_mesh(
-            &gpu,
-            &scene,
-            &pipelines,
-            &mut foliage_arena,
-            (7, &mesh::drawn(&f1).expect("tree 7"), [0.0; 4], None),
-            &[0, 2],
-            |_| true,
-        )
-        .expect("protected pool");
-    assert!(!refused, "a full pool of protected slots evicts nothing");
-    let placed = pool
-        .promote_mesh(
-            &gpu,
-            &scene,
-            &pipelines,
-            &mut foliage_arena,
-            (7, &mesh::drawn(&f1).expect("tree 7"), [0.0; 4], None),
-            &[0],
-            |_| true,
-        )
-        .expect("evict 2 for 7");
-    assert!(placed && pool.get(7).is_some() && pool.get(2).is_none());
+    // A full pool of protected slots evicts nothing for a submitted detail.
+    assert_eq!(pool.slot_for(7, &[0, 2], |_| true), None);
+    let index = pool.slot_for(7, &[0], |_| true).expect("2 goes for 7");
+    let bytes = encode_detail(&mesh::drawn(&f1).expect("tree 7"), 0).expect("packed");
+    let detail = DetailPacket::read(PacketBytes::Here(bytes.into())).expect("whole");
+    let size = detail.size();
+    let item = NearDetail::new(7, detail, false, 0);
+    pool.stage(&gpu, item).expect("fits");
+
+    // Written a share at a time, it is in no slot until all of it is there.
+    let share = 64 * 1024;
+    let mut pictures = 1;
+    while !pool.send_staged(&gpu, &mut share.clone()) {
+        assert!(pool.get(7).is_none() && pool.get(2).is_some());
+        pictures += 1;
+    }
+    assert_eq!(pictures, size.div_ceil(share), "{size} bytes");
+    let item = pool.staged.take().expect("staged");
+    pool.place(&mut with, item, [0.0; 4], index)
+        .expect("placed");
+    assert!(pool.get(7).is_some() && pool.get(2).is_none());
 
     pool.clear();
     assert!(pool.is_empty());

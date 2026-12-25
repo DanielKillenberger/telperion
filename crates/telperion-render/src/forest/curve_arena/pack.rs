@@ -83,11 +83,23 @@ impl CurvePage {
         }
     }
 
-    pub(crate) fn clear_cpu(&mut self) {
-        self.points.clear();
-        self.segments.clear();
+    /// Makes room for a near tree's `points` and `segments`, whose bytes the
+    /// caller writes into the buffers after.
+    pub(crate) fn reserve(&mut self, gpu: &Gpu, points: u64, segments: u64, limit: u64) {
+        if points == 0 || segments == 0 {
+            return;
+        }
+        let (label, bytes) = ("forest detail curve points", points * POINT_BYTES);
+        if self.points.reserve(gpu, label, bytes, limit) {
+            self.points_gen = next_curve_page_gen();
+        }
+        let (label, bytes) = ("forest detail curve segments", segments * SEGMENT_BYTES);
+        if self.segments.reserve(gpu, label, bytes, limit) {
+            self.segments_gen = next_curve_page_gen();
+        }
     }
 
+    #[cfg(test)]
     pub(crate) fn push_packed(
         &mut self,
         pts: &[CurvePointGpu],
@@ -115,23 +127,11 @@ impl CurvePage {
         (first, segs.len() as u32)
     }
 
-    pub(crate) fn upload_full(&mut self, gpu: &Gpu, limit: u64) {
-        if self.points.cpu.is_empty() || self.segments.cpu.is_empty() {
-            return;
-        }
-        self.upload(
-            gpu,
-            limit,
-            "forest detail curve points",
-            "forest detail curve segments",
-        );
-    }
-
-    pub(super) fn points_buffer(&self) -> Option<&wgpu::Buffer> {
+    pub(crate) fn points_buffer(&self) -> Option<&wgpu::Buffer> {
         self.points.buffer()
     }
 
-    pub(super) fn segments_buffer(&self) -> Option<&wgpu::Buffer> {
+    pub(crate) fn segments_buffer(&self) -> Option<&wgpu::Buffer> {
         self.segments.buffer()
     }
 
@@ -140,15 +140,12 @@ impl CurvePage {
     }
 
     pub(super) fn sync(&mut self, gpu: &Gpu, limit: u64) {
-        self.upload(gpu, limit, "forest curve points", "forest curve segments");
-    }
-
-    fn upload(&mut self, gpu: &Gpu, limit: u64, points: &'static str, segments: &'static str) {
         let usage = wgpu::BufferUsages::STORAGE;
-        if self.points.sync(gpu, points, usage, limit) {
+        if self.points.sync(gpu, "forest curve points", usage, limit) {
             self.points_gen = next_curve_page_gen();
         }
-        if self.segments.sync(gpu, segments, usage, limit) {
+        let label = "forest curve segments";
+        if self.segments.sync(gpu, label, usage, limit) {
             self.segments_gen = next_curve_page_gen();
         }
     }

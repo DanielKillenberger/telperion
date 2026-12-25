@@ -19,8 +19,8 @@ use telperion_core::{
 };
 
 use super::{
-    build_morph_bundle, build_morton_clusters, fit, sync_slice, ClusterNodeGpu, ClusterSpan,
-    MorphTarget, Slot, Stream, CLUSTER_NODE_BYTES, DEFAULT_PAGE_BYTES,
+    build_morph_bundle, build_morton_clusters, fit, reserve, sync_slice, ClusterNodeGpu,
+    ClusterSpan, MorphTarget, Slot, Stream, CLUSTER_NODE_BYTES, DEFAULT_PAGE_BYTES,
 };
 use crate::{
     buffer::{self, Owned},
@@ -350,6 +350,19 @@ impl PackedFoliage {
     }
 }
 
+/// The leaves of `instances` a forest at `resident_prefix` keeps resident.
+pub(crate) fn resident_leaves(
+    resident_prefix: f32,
+    instances: &telperion_core::foliage::Instances,
+) -> usize {
+    resident_of(
+        resident_prefix,
+        instances.leaves.len(),
+        instances.source_prefix,
+    )
+    .0
+}
+
 /// How many of a tree's `total` leaves stay resident, and how many leaves
 /// its full crown holds. Leaves generated at a `source_prefix` below one
 /// are already a prefix of that full crown, so the resident share is
@@ -530,11 +543,8 @@ pub(crate) const DETAIL_PAGE_FLAG: u32 = 0x8000_0000;
 /// One paged GPU storage tuple for streamed close-up `100%` foliage placements
 /// (`3 × u32` per leaf), their parallel per-leaf `local_limb_id` (`u32`),
 /// quantized `sky_visibility` (`u8`), and bottom-up `ClusterNodeGpu` hierarchy.
+#[derive(Default)]
 pub(crate) struct DetailFoliagePage {
-    placements_cpu: Vec<Leaf>,
-    limbs_cpu: Vec<u32>,
-    sky_vis_cpu: Vec<u8>,
-    clusters_cpu: Vec<ClusterNodeGpu>,
     placements: Option<Owned>,
     limbs: Option<Owned>,
     sky_vis: Option<Owned>,
@@ -543,107 +553,25 @@ pub(crate) struct DetailFoliagePage {
 }
 
 impl DetailFoliagePage {
-    pub(crate) fn new() -> Self {
-        Self {
-            placements_cpu: Vec::new(),
-            limbs_cpu: Vec::new(),
-            sky_vis_cpu: Vec::new(),
-            clusters_cpu: Vec::new(),
-            placements: None,
-            limbs: None,
-            sky_vis: None,
-            clusters: None,
-            generation: 0,
-        }
-    }
-
-    pub(crate) fn clear_cpu(&mut self) {
-        self.placements_cpu.clear();
-        self.limbs_cpu.clear();
-        self.sky_vis_cpu.clear();
-        self.clusters_cpu.clear();
-    }
-
-    pub(crate) fn push_slice(
-        &mut self,
-        leaves: &[Leaf],
-        limbs: &[u32],
-        sky_vis: &[u8],
-        clusters: &[ClusterNodeGpu],
-    ) -> (u32, u32) {
-        let first = self.placements_cpu.len() as u32;
-        let first_cluster = self.clusters_cpu.len() as u32;
-        self.placements_cpu.extend_from_slice(leaves);
-        if limbs.len() == leaves.len() {
-            self.limbs_cpu.extend_from_slice(limbs);
-        } else {
-            self.limbs_cpu
-                .extend((0..leaves.len()).map(|i| limbs.get(i).copied().unwrap_or(0)));
-        }
-        if sky_vis.len() == leaves.len() {
-            self.sky_vis_cpu.extend_from_slice(sky_vis);
-        } else {
-            self.sky_vis_cpu
-                .extend((0..leaves.len()).map(|i| sky_vis.get(i).copied().unwrap_or(255)));
-        }
-        self.clusters_cpu.extend_from_slice(clusters);
-        (first, first_cluster)
-    }
-
-    pub(crate) fn upload(&mut self, gpu: &Gpu, max_bytes: u64) {
-        if self.placements_cpu.is_empty() {
+    /// Makes room for `leaves` leaves under `nodes` clusters, whose bytes the
+    /// caller writes into the buffers after.
+    pub(crate) fn reserve(&mut self, gpu: &Gpu, leaves: u64, nodes: u64, limit: u64) {
+        if leaves == 0 {
             return;
         }
         let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
-        let p_changed = sync_slice(
-            gpu,
-            &mut self.placements,
-            "detail foliage placements",
-            usage,
-            bytemuck::cast_slice(&self.placements_cpu),
-            0,
-            max_bytes,
-        );
-        let l_changed = sync_slice(
-            gpu,
-            &mut self.limbs,
-            "detail foliage limbs",
-            usage,
-            bytemuck::cast_slice(&self.limbs_cpu),
-            0,
-            max_bytes,
-        );
-        let raw_sky = self.sky_vis_cpu.len();
-        let padded_sky = raw_sky.max(4).div_ceil(4) * 4;
-        self.sky_vis_cpu.resize(padded_sky, 255);
-        let s_changed = sync_slice(
-            gpu,
-            &mut self.sky_vis,
-            "detail foliage sky_vis",
-            usage,
-            &self.sky_vis_cpu,
-            0,
-            max_bytes,
-        );
-        self.sky_vis_cpu.truncate(raw_sky);
-        let dummy = [ClusterNodeGpu::default()];
-        let c_slice = if self.clusters_cpu.is_empty() {
-            &dummy[..]
-        } else {
-            &self.clusters_cpu[..]
+        let mut hold = |slot: &mut Option<Owned>, label, bytes| {
+            if reserve(gpu, slot, label, usage, bytes, limit) {
+                self.generation = next_foliage_page_gen();
+            }
         };
-        let c_changed = sync_slice(
-            gpu,
-            &mut self.clusters,
-            "detail foliage clusters",
-            usage,
-            bytemuck::cast_slice(c_slice),
-            0,
-            max_bytes,
-        );
-        if p_changed || l_changed || s_changed || c_changed {
-            self.generation = next_foliage_page_gen();
-        }
+        let bytes = leaves * LEAF_BYTES;
+        hold(&mut self.placements, "detail foliage placements", bytes);
+        hold(&mut self.limbs, "detail foliage limbs", leaves * 4);
+        hold(&mut self.sky_vis, "detail foliage sky_vis", leaves);
+        // A lone leaf has no cluster, and its binding still one node.
+        let bytes = nodes.max(1) * CLUSTER_NODE_BYTES;
+        hold(&mut self.clusters, "detail foliage clusters", bytes);
     }
 
     pub(crate) fn placements_buffer(&self) -> Option<&wgpu::Buffer> {

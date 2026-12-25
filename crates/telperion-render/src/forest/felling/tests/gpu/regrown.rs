@@ -61,7 +61,7 @@ fn a_fall_takes_the_envelope_of_the_year_that_arrives_after_the_cut() {
     assert!(short < low + 1.0, "{short} m of a {low} m tree");
 
     forest
-        .update_packed_tree(0, &pack(&last), None)
+        .update_packed_tree(0, &pack(&last))
         .expect("its last year");
     let after = forest.felling_states()[0];
     let own = |s: &crate::forest::felling::TreeFell| {

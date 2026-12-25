@@ -45,6 +45,12 @@ export type WorkerRequest =
       readonly specId: number;
     }
   | {
+      /** The tree left the forest: its session goes. */
+      readonly type: "release";
+      readonly jobId: number;
+      readonly specId: number;
+    }
+  | {
       readonly type: "floor";
       readonly jobId: number;
       readonly count: number;
@@ -67,6 +73,10 @@ export type WorkerResponse =
       readonly age: number;
       readonly packed?: ArrayBuffer;
       readonly hero?: ArrayBuffer;
+    }
+  | {
+      readonly type: "released";
+      readonly jobId: number;
     }
   | {
       readonly type: "error";
@@ -127,6 +137,10 @@ scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
   void ensureWorker()
     .then((w) => {
       if (msg.type === "step") return step(w, msg);
+      if (msg.type === "release") {
+        w.release(msg.specId);
+        return scope.postMessage({ type: "released", jobId });
+      }
       let bytes: Uint8Array;
       let age: number | undefined;
       if (msg.type === "floor") {

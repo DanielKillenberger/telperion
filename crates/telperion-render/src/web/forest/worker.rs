@@ -10,7 +10,7 @@ use telperion_core::{mesh::GrowthSession, CrownSummary, Detail, ExternalCanopy};
 use wasm_bindgen::prelude::*;
 
 use super::{js_val, parsed};
-use crate::forest::wire::{encode_tree_mesh, pack_session, refine_hero};
+use crate::forest::wire::{encode_tree_mesh, pack_session, refine_hero, shown_leaves};
 
 // Each world placement packs x, y, z and yaw. Crowns stay in growth
 // coordinates until the receiving tree is known.
@@ -34,12 +34,19 @@ fn crown_json(session: &GrowthSession) -> String {
     serde_json::to_string(&session.crown_summary()).expect("numeric crown summary")
 }
 
+/// A tree as its worker holds it.
+struct Grown {
+    session: GrowthSession,
+    /// The leaves its last pack shows, which its detail shares.
+    shown: Option<usize>,
+}
+
 /// Per-Web-Worker session holder: grows each tree once off the main thread,
 /// year by year, and draws, packs or refines the year it stands at without
 /// repeating `grow_to`.
 #[wasm_bindgen]
 pub struct WebTreeWorker {
-    sessions: HashMap<u32, GrowthSession>,
+    trees: HashMap<u32, Grown>,
     crown: Option<String>,
 }
 
@@ -50,8 +57,8 @@ impl Default for WebTreeWorker {
 }
 
 impl WebTreeWorker {
-    fn session(&self, spec_id: u32) -> Result<&GrowthSession, JsValue> {
-        self.sessions.get(&spec_id).ok_or_else(|| {
+    fn tree(&mut self, spec_id: u32) -> Result<&mut Grown, JsValue> {
+        self.trees.get_mut(&spec_id).ok_or_else(|| {
             JsValue::from_str(&format!(
                 "tree spec {spec_id} is not retained in this worker"
             ))
@@ -59,25 +66,31 @@ impl WebTreeWorker {
     }
 
     /// Grows `spec_id` to `target_age` under its neighbours' crowns. The
-    /// session begins lazily: a spec id owns one family until `clear`.
+    /// session begins lazily: a spec id owns one family until `release` or
+    /// `clear`.
     fn grown(
         &mut self,
         spec_id: u32,
         family_json: &str,
         target_age: u32,
         neighbor_json: Option<String>,
-    ) -> Result<&GrowthSession, JsValue> {
-        let session = match self.sessions.entry(spec_id) {
+    ) -> Result<&mut Grown, JsValue> {
+        let tree = match self.trees.entry(spec_id) {
             Entry::Occupied(slot) => slot.into_mut(),
             Entry::Vacant(slot) => {
                 let family = parsed(family_json).map_err(JsValue::from)?;
-                slot.insert(GrowthSession::begin(family).map_err(|e| js_val(e.into()))?)
+                let session = GrowthSession::begin(family).map_err(|e| js_val(e.into()))?;
+                slot.insert(Grown {
+                    session,
+                    shown: None,
+                })
             }
         };
+        let session = &mut tree.session;
         let age = f64::from(target_age.min(session.horizon()));
         session.set_external_canopies(external_canopies(neighbor_json)?);
         session.grow_to(age).map_err(|e| js_val(e.into()))?;
-        Ok(session)
+        Ok(tree)
     }
 }
 
@@ -86,7 +99,7 @@ impl WebTreeWorker {
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
         Self {
-            sessions: HashMap::new(),
+            trees: HashMap::new(),
             crown: None,
         }
     }
@@ -104,7 +117,7 @@ impl WebTreeWorker {
         neighbor_json: Option<String>,
     ) -> Result<String, JsValue> {
         self.grown(spec_id, family_json, target_age, neighbor_json)
-            .map(crown_json)
+            .map(|tree| crown_json(&tree.session))
     }
 
     /// The year tree `spec_id` stands at, drawn at the given detail and
@@ -113,7 +126,7 @@ impl WebTreeWorker {
     /// young tree whose whole wood is still its far wood.
     #[wasm_bindgen(js_name = packTree)]
     pub fn pack_tree(
-        &self,
+        &mut self,
         spec_id: u32,
         foliage_prefix: f64,
         min_wood_radius: f64,
@@ -123,9 +136,10 @@ impl WebTreeWorker {
             min_wood_radius,
             foliage_prefix,
         };
-        pack_session(self.session(spec_id)?, detail, full_wood)
-            .map(Vec::into_boxed_slice)
-            .map_err(js_val)
+        let tree = self.tree(spec_id)?;
+        let (packed, shown) = pack_session(&tree.session, detail, full_wood).map_err(js_val)?;
+        tree.shown = shown;
+        Ok(packed.into_boxed_slice())
     }
 
     /// Grows tree `spec_id` from `family_json` once, retains its `GrowthSession`
@@ -138,7 +152,7 @@ impl WebTreeWorker {
         foliage_prefix: f64,
         min_wood_radius: f64,
     ) -> Result<Box<[u8]>, JsValue> {
-        self.sessions.remove(&spec_id);
+        self.trees.remove(&spec_id);
         self.advance_tree_coarse(
             spec_id,
             family_json,
@@ -161,7 +175,8 @@ impl WebTreeWorker {
         min_wood_radius: f64,
         neighbor_json: Option<String>,
     ) -> Result<Box<[u8]>, JsValue> {
-        let session = self.grown(spec_id, family_json, target_age, neighbor_json)?;
+        let Grown { session, shown } =
+            self.grown(spec_id, family_json, target_age, neighbor_json)?;
         let detail = Detail {
             min_wood_radius,
             foliage_prefix,
@@ -169,6 +184,7 @@ impl WebTreeWorker {
         let coarse = session
             .drawn_with_detail(f64::from(session.committed()), detail)
             .map_err(|e| js_val(e.into()))?;
+        *shown = shown_leaves(&coarse);
         // The one-shot benchmark path needs no exchange between years.
         let crown = (target_age != u32::MAX).then(|| crown_json(session));
         self.crown = crown;
@@ -183,11 +199,14 @@ impl WebTreeWorker {
         self.crown.take()
     }
 
-    /// Refines tree `spec_id` to full Hero detail directly from its retained
-    /// `GrowthSession` without re-running `grow_to(age)`.
+    /// The full detail of the year tree `spec_id` stands at, from its
+    /// retained `GrowthSession` without re-running `grow_to(age)`, made ready
+    /// for the card (`submitHeroMeshBytes`, `stageHero`) beside the tree as
+    /// it was last packed.
     #[wasm_bindgen(js_name = refineHero)]
     pub fn refine_hero(&mut self, spec_id: u32) -> Result<Box<[u8]>, JsValue> {
-        refine_hero(self.session(spec_id)?)
+        let tree = self.tree(spec_id)?;
+        refine_hero(&tree.session, tree.shown)
             .map(Vec::into_boxed_slice)
             .map_err(js_val)
     }
@@ -195,12 +214,19 @@ impl WebTreeWorker {
     /// Read synchronously with refinement before processing another job.
     #[wasm_bindgen(js_name = currentAge)]
     pub fn current_age(&self, spec_id: u32) -> Option<u32> {
-        self.sessions.get(&spec_id).map(GrowthSession::committed)
+        let tree = self.trees.get(&spec_id);
+        tree.map(|tree| tree.session.committed())
+    }
+
+    /// Drops all this worker holds of tree `spec_id`, once it left the
+    /// forest. A later step of that id begins a new tree.
+    pub fn release(&mut self, spec_id: u32) {
+        self.trees.remove(&spec_id);
     }
 
     /// Drops all retained `GrowthSession`s (for instance on valley reset).
     pub fn clear(&mut self) {
-        self.sessions.clear();
+        self.trees.clear();
         self.crown = None;
     }
 }

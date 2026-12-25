@@ -14,8 +14,9 @@ pub(crate) use cluster::{
     CLUSTER_NODE_BYTES, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX, NO_PARENT_CLUSTER,
 };
 pub(crate) use foliage::{
-    element_hash, element_mean_normal, f16_abs, BucketLevel, DetailFoliagePage, ElementBucket,
-    FoliageArena, FoliageSpan, PackedFoliage, DEFAULT_RESIDENT_PREFIX, DETAIL_PAGE_FLAG,
+    element_hash, element_mean_normal, f16_abs, resident_leaves, BucketLevel, DetailFoliagePage,
+    ElementBucket, FoliageArena, FoliageSpan, PackedFoliage, DEFAULT_RESIDENT_PREFIX,
+    DETAIL_PAGE_FLAG,
 };
 #[cfg(test)]
 pub(crate) use morph::handed_over;
@@ -317,9 +318,35 @@ pub(crate) fn clamped_alloc_size(needed: u64, hard_limit: u64, with_headroom: bo
     desired.min(aligned_limit).max(aligned_needed)
 }
 
-/// Uploads `all_bytes` into `slot`, doing an incremental `write_buffer` when the
-/// existing GPU buffer has room or reallocating with headroom clamped to `hard_limit`.
-/// Returns `true` when the underlying `wgpu::Buffer` was newly allocated.
+/// Makes `slot` hold a buffer of `needed` bytes or more: a new one, with
+/// headroom clamped to `hard_limit`, where the one it has is too small.
+/// Returns whether the buffer is new.
+pub(in crate::forest) fn reserve(
+    gpu: &Gpu,
+    slot: &mut Option<Owned>,
+    label: &'static str,
+    usage: wgpu::BufferUsages,
+    needed: u64,
+    hard_limit: u64,
+) -> bool {
+    let needed = needed.max(4);
+    if slot.as_ref().is_some_and(|buffer| needed <= buffer.size()) {
+        return false;
+    }
+    *slot = Some(Owned::create(
+        gpu,
+        &wgpu::BufferDescriptor {
+            label: Some(label),
+            size: clamped_alloc_size(needed, hard_limit, slot.is_some()),
+            usage,
+            mapped_at_creation: false,
+        },
+    ));
+    true
+}
+
+/// Uploads `all_bytes` into `slot`: those past `uploaded_bytes` where its buffer
+/// has room (`reserve`), the whole of them into a new one otherwise. Returns `true` when the underlying `wgpu::Buffer` was newly allocated.
 pub(in crate::forest) fn sync_slice(
     gpu: &Gpu,
     slot: &mut Option<Owned>,
@@ -329,32 +356,14 @@ pub(in crate::forest) fn sync_slice(
     uploaded_bytes: u64,
     hard_limit: u64,
 ) -> bool {
-    let needed = (all_bytes.len() as u64).max(4);
-    if let Some(buf) = slot.as_ref() {
-        if needed <= buf.size() {
-            let start = uploaded_bytes as usize;
-            if start < all_bytes.len() {
-                gpu.queue
-                    .write_buffer(buf, uploaded_bytes, &all_bytes[start..]);
-            }
-            return false;
-        }
+    let needed = all_bytes.len() as u64;
+    let fresh = reserve(gpu, slot, label, usage, needed, hard_limit);
+    let start = if fresh { 0 } else { uploaded_bytes };
+    let rest = all_bytes.get(start as usize..).unwrap_or_default();
+    if let Some(buffer) = slot.as_ref().filter(|_| !rest.is_empty()) {
+        gpu.queue.write_buffer(buffer, start, rest);
     }
-    let alloc = clamped_alloc_size(needed, hard_limit, slot.is_some());
-    let buf = Owned::create(
-        gpu,
-        &wgpu::BufferDescriptor {
-            label: Some(label),
-            size: alloc,
-            usage,
-            mapped_at_creation: false,
-        },
-    );
-    if !all_bytes.is_empty() {
-        gpu.queue.write_buffer(&buf, 0, all_bytes);
-    }
-    *slot = Some(buf);
-    true
+    fresh
 }
 
 #[cfg(test)]

@@ -23,7 +23,7 @@ use crate::{
     scene::{BandShares, FrameInput, SceneRow},
     shadow::Light,
     view::View,
-    wind::Contact,
+    wind::{Contact, Drive},
     Camera,
 };
 
@@ -350,7 +350,24 @@ impl ForestTree {
         self.hero_wind_blend.clamp(0.0, 1.0)
     }
 
-    /// Steps `slot`'s solver to `seconds`; whether its poses may have changed.
+    /// The ambient wind on this tree at `seconds`, in its own frame.
+    pub(crate) fn hero_drive(&self, world_row: &SceneRow, seconds: f32) -> Drive<'static> {
+        let world_rad = world_row.wind_direction.to_radians();
+        let at = self.placement.position;
+        let lag = (at.x * world_rad.cos() + at.z * world_rad.sin()) / GUST_WAVE_SPEED;
+        let local_row = self.placement.local_scene_row(world_row);
+        Drive {
+            seconds,
+            lag: lag as f32,
+            strength: world_row.wind_strength as f32,
+            direction_rad: local_row.wind_direction.to_radians() as f32,
+            gust: world_row.wind_gust as f32,
+            contacts: &[],
+        }
+    }
+
+    /// Steps `slot`'s solver to `seconds`, where it steps here; whether its
+    /// poses may have changed.
     pub(crate) fn update_hero_wind(
         &self,
         slot: &mut HeroSlot,
@@ -359,36 +376,11 @@ impl ForestTree {
         wind_revision: u64,
         contacts: &[Contact],
     ) -> bool {
-        slot.wind
-            .set_contacts(&local_contacts(&self.placement, contacts));
-        let strength = world_row.wind_strength as f32;
-        if strength > 0.0 {
-            let world_rad = world_row.wind_direction.to_radians();
-            let lag = ((self.placement.position.x * world_rad.cos()
-                + self.placement.position.z * world_rad.sin())
-                / GUST_WAVE_SPEED) as f32;
-            let local_row = self.placement.local_scene_row(world_row);
-            let local_dir_rad = local_row.wind_direction.to_radians() as f32;
-            slot.wind_time = seconds - lag;
-            slot.wind.advance_lagged(
-                seconds,
-                lag,
-                strength,
-                local_dir_rad,
-                world_row.wind_gust as f32,
-            );
-            slot.wind_revision = wind_revision;
-            true
-        } else if slot.wind.touched() {
-            slot.wind_time = seconds;
-            slot.wind.advance_lagged(seconds, 0.0, 0.0, 0.0, 0.0);
-            slot.wind_revision = wind_revision;
-            true
-        } else {
-            slot.wind_time = seconds;
-            slot.wind_revision = wind_revision;
-            slot.wind.calm()
-        }
+        slot.wind_revision = wind_revision;
+        slot.wind.drive(Drive {
+            contacts: &local_contacts(&self.placement, contacts),
+            ..self.hero_drive(world_row, seconds)
+        })
     }
 
     /// Writes uniforms for optional flowering `organ` geometry on a detail slot.
@@ -435,7 +427,7 @@ impl ForestTree {
             crown: self.crown,
             leaf_reference: reference,
             motion: self.motion,
-            wind_time: slot.wind_time,
+            wind_time: slot.wind.time,
             contact_posed: slot.wind.contact_moved(),
             forest_range: [desc.wind_meta[0], desc.wind_meta[1]],
             wind_frame: [

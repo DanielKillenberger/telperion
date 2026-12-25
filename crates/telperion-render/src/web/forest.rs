@@ -31,6 +31,8 @@ use super::{canvas_format, canvas_view, compile_programs, frame_of, growing::par
 mod carving;
 /// Picking, cutting and felling trees.
 mod felling;
+/// The near trees' sway, stepped in a worker.
+mod near_wind;
 /// Streamed trees and their Hero meshes (R3, R5).
 mod streaming;
 /// The Web Worker side: sessions, simulation steps and display packs.
@@ -41,6 +43,8 @@ mod worker;
 /// IPC latency from straddling a 16.7 ms vsync and dropping frames, while still
 /// preventing unbounded GPU queue backlog.
 const MAX_IN_FLIGHT_FRAMES: u32 = 2;
+/// Bytes of near trees' detail one frame hands to the card.
+const NEAR_BYTES_PER_FRAME: usize = 1024 * 1024;
 
 /// Everything one forest canvas owns. Held behind a cell so disposal drops the
 /// device and surface cleanly with the page lifecycle.
@@ -63,7 +67,8 @@ impl LiveForest {
         let surface = gpu.create_surface(wgpu::SurfaceTarget::Canvas(canvas))?;
         let config = gpu.surface_config(&surface, width, height)?;
         surface.configure(&gpu.device, &config);
-        let forest = ForestRenderer::new(gpu, canvas_format(&config));
+        let mut forest = ForestRenderer::new(gpu, canvas_format(&config));
+        forest.set_upload_budget(Some(NEAR_BYTES_PER_FRAME));
         let (colour, depth) = forest_attachments(&forest, width, height);
         let camera = Camera {
             position: Vec3::new(3.0, 5.5, 42.0),

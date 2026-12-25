@@ -10,6 +10,7 @@ use crate::device::{RenderError, Result};
 use crate::{
     forest::{
         csm::{bounds_overlap, fit_near_light, intersects_near_frustum, NEAR_HALF_EXTENT_M},
+        hero_pool::Placing,
         renderer::{union_bounds, ForestRenderer, ForestStats},
         shadow_pack::ShadowFootprint,
         tree::{active_foliage_count_for, WIDE_SHADOW_TEXEL_M},
@@ -337,6 +338,9 @@ impl ForestRenderer {
         };
 
         let world_row = *self.scene.row();
+        if let Err(err) = self.pose_near_trees() {
+            self.refuse_detail(err);
+        }
 
         let (lod, size) = self.lod.frame(camera, viewport);
         // 1. Classify all trees once with shared frustum planes & ppm, capping Hero count.
@@ -346,7 +350,7 @@ impl ForestRenderer {
             casters.push(terrain.caster_bounds());
         }
 
-        // 2. Upload streamed Hero meshes within the frame's budget (drawing the
+        // 2. Write streamed Hero details within the frame's budget (drawing the
         // rest as Mid), promote active Hero trees into the LRU HeroPool, and
         // sync Hero wind state.
         self.stage_streaming_heroes(&mut tiers, &mut prefixes, &mut heroes, &mut stats);
@@ -637,8 +641,7 @@ impl ForestRenderer {
                 && self.policy.forced.is_none()
                 && tree.spawn_blend >= 0.999
                 && tree.hero_source.is_streaming()
-                && (self.hero_pool.get(i).is_some()
-                    || self.pending_heroes.iter().any(|(p, _, _)| *p == i))
+                && (self.hero_pool.get(i).is_some() || self.awaits_detail(i))
             {
                 let prewarm_enter = self.policy.hero_px * super::streaming::PREWARM_UPLOAD;
                 let threshold = if tree.last_tier == ForestTier::Hero {
@@ -782,14 +785,17 @@ impl ForestRenderer {
     ) {
         if !heroes.is_empty() {
             let trees = &self.trees;
+            let mut with = Placing {
+                gpu: &self.gpu,
+                scene: &self.scene,
+                pipelines: &self.foliage_pipelines,
+                arena: &mut self.foliage_arena,
+            };
             let promoted = self.hero_pool.ensure_heroes(
-                &self.gpu,
-                &self.scene,
-                &self.foliage_pipelines,
-                &mut self.foliage_arena,
+                &mut with,
                 heroes,
                 // A streamed tree is never resolved here: its slot was
-                // built from a submitted mesh in `stage_streaming_heroes`.
+                // placed from a submitted detail in `stage_streaming_heroes`.
                 |id| {
                     trees
                         .get(id)
@@ -798,9 +804,7 @@ impl ForestRenderer {
                 },
             );
             if let Err(err) = promoted {
-                *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some(err.to_string());
-                self.last_detail_error = Some(err);
+                self.refuse_detail(err);
                 for &id in heroes.iter() {
                     if self.hero_pool.get(id).is_none() {
                         tiers[id] = ForestTier::Mid;
@@ -818,7 +822,7 @@ impl ForestRenderer {
             if let Some(slot) = self.hero_pool.get_mut(id) {
                 if windy || slot.wind.touched() || !self.contacts.is_empty() {
                     if slot.wind_revision != self.wind_revision
-                        || (slot.wind_time == 0.0 && self.wind_time != 0.0)
+                        || (slot.wind.time == 0.0 && self.wind_time != 0.0)
                     {
                         self.trees[id].update_hero_wind(
                             slot,
@@ -873,9 +877,9 @@ impl ForestRenderer {
                     poses: slot.wind.poses(),
                     twigs: slot.wind.twigs(),
                     compact,
-                    map: tree
-                        .joint_map
-                        .get_or_init(|| super::wind_pool::JointMap::new(compact, &slot.wind)),
+                    map: tree.joint_map.get_or_init(|| {
+                        super::wind_pool::JointMap::new(compact, slot.wind.limbs())
+                    }),
                     weight,
                     base_curve: tree.spawn_blend + 0.08 < 0.999
                         || (tree.hero_source.is_streaming()
@@ -917,11 +921,7 @@ impl ForestRenderer {
                     }
                 }
             }
-            Err(err) => {
-                *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some(err.to_string());
-                self.last_detail_error = Some(err);
-            }
+            Err(err) => self.refuse_detail(err),
         }
 
         let mut any_row_changed = false;

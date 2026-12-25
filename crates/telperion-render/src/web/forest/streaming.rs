@@ -2,14 +2,16 @@
 //! in a Web Worker (`WebTreeWorker`, in `worker.rs`) and arrives here as
 //! bytes the render thread only copies. Its full Hero mesh is refined on
 //! demand, also off this thread.
-use std::sync::Arc;
-
+use js_sys::Uint8Array;
 use serde_json::json;
 use telperion_core::{math::Vec3, mesh, Detail};
 use wasm_bindgen::prelude::*;
 
 use super::{js_val, parsed, WebForestRenderer};
-use crate::forest::{wire::decode_tree_mesh, TreePlacement};
+use crate::forest::{
+    wire::{decode_tree_mesh, PacketBytes},
+    TreePlacement,
+};
 
 #[wasm_bindgen]
 impl WebForestRenderer {
@@ -84,35 +86,6 @@ impl WebForestRenderer {
         .to_string())
     }
 
-    #[wasm_bindgen(js_name = updateTreeMeshBytes)]
-    #[allow(clippy::too_many_arguments)]
-    pub fn update_tree_mesh_bytes(
-        &self,
-        tree_id: usize,
-        mesh_bytes: &[u8],
-        family_json: &str,
-        x: f64,
-        y: f64,
-        z: f64,
-        yaw: f64,
-        full_wood: bool,
-        hero_bytes: Option<Box<[u8]>>,
-    ) -> std::result::Result<(), JsValue> {
-        let family = parsed(family_json).map_err(JsValue::from)?;
-        let (built, blade) = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
-        let placement = TreePlacement::new(Vec3::new(x, y, z), yaw);
-        let hero = hero_bytes
-            .as_deref()
-            .map(decode_tree_mesh)
-            .transpose()
-            .map_err(js_val)?
-            .map(|(mesh, _)| mesh);
-        self.borrow()?
-            .forest
-            .update_streamed(tree_id, &built, &family, placement, blade, full_wood, hero)
-            .map_err(js_val)
-    }
-
     /// Places a tree packed by `WebTreeWorker::packTree`: its bytes are
     /// copied into the arenas and nothing is meshed, simplified or clustered
     /// on this thread. Returns the tree's index.
@@ -137,24 +110,32 @@ impl WebForestRenderer {
     }
 
     /// Puts the next packed year of tree `tree_id` in its place, where it
-    /// stands and dressed as it was. `hero_bytes` is the same year's full
-    /// mesh from `refineHero`, for a tree `needsHeroRefresh` names.
+    /// stands and dressed as it was. A tree `needsHeroRefresh` names stays
+    /// near where `stageHero` said its detail is ready.
     #[wasm_bindgen(js_name = updatePackedTree)]
     pub fn update_packed_tree(
         &self,
         tree_id: u32,
         packed: &[u8],
-        hero_bytes: Option<Box<[u8]>>,
     ) -> std::result::Result<(), JsValue> {
-        let hero = hero_bytes
-            .as_deref()
-            .map(decode_tree_mesh)
-            .transpose()
-            .map_err(js_val)?
-            .map(|(mesh, _)| mesh);
         self.borrow()?
             .forest
-            .update_packed_tree(tree_id as usize, packed, hero.as_ref())
+            .update_packed_tree(tree_id as usize, packed)
+            .map_err(js_val)
+    }
+
+    /// Readies the detail of tree `tree_id`'s next year, from `refineHero`,
+    /// ahead of `updatePackedTree`: call with the same `detail` once a frame
+    /// until it says yes. A tree that is not near needs none, and says so.
+    #[wasm_bindgen(js_name = stageHero)]
+    pub fn stage_hero(
+        &self,
+        tree_id: u32,
+        detail: Uint8Array,
+    ) -> std::result::Result<bool, JsValue> {
+        self.borrow()?
+            .forest
+            .stage_next(tree_id as usize, PacketBytes::Page(detail))
             .map_err(js_val)
     }
 
@@ -225,19 +206,18 @@ impl WebForestRenderer {
         Ok(wanted.into_iter().map(|id| id as u32).collect())
     }
 
-    /// Queues a full Hero `TreeMesh` encoded by `WebTreeWorker::refineHero`;
-    /// never runs generation or meshing on the render thread. The next frames
-    /// upload it within the per-frame GPU budget.
+    /// Queues the detail `WebTreeWorker::refineHero` made of tree `tree_id`.
+    /// Its bytes stay where the worker's message brought them; the next
+    /// frames hand them to the card, each within the per-frame budget.
     #[wasm_bindgen(js_name = submitHeroMeshBytes)]
     pub fn submit_hero_mesh_bytes(
         &self,
         tree_id: u32,
-        mesh_bytes: &[u8],
+        detail: Uint8Array,
     ) -> std::result::Result<(), JsValue> {
-        let (built, _) = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
-        let mut live = self.borrow()?;
-        live.forest
-            .submit_hero_mesh(tree_id as usize, Arc::new(built))
+        self.borrow()?
+            .forest
+            .submit_hero_packet(tree_id as usize, PacketBytes::Page(detail))
             .map_err(js_val)
     }
 

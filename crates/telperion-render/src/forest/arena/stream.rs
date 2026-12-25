@@ -11,7 +11,7 @@ use std::ops::Range;
 
 use bytemuck::Pod;
 
-use super::clamped_alloc_size;
+use super::{reserve, sync_slice};
 use crate::{buffer::Owned, device::Gpu};
 
 /// Past this many separate dirty ranges one upload of their hull is cheaper
@@ -41,13 +41,6 @@ impl<T: Pod> Stream<T> {
             dirty: Vec::new(),
             gpu: None,
         }
-    }
-
-    /// Forgets everything held, keeping the GPU buffer for what comes next.
-    pub(crate) fn clear(&mut self) {
-        self.cpu.clear();
-        self.holes.clear();
-        self.dirty.clear();
     }
 
     /// The tightest hole holding `count` items, else the end while the array
@@ -169,20 +162,22 @@ impl<T: Pod> Stream<T> {
             }
             return false;
         }
-        let size = clamped_alloc_size(needed, hard_limit, self.gpu.is_some());
-        let buffer = Owned::create(
-            gpu,
-            &wgpu::BufferDescriptor {
-                label: Some(label),
-                size,
-                usage: usage | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            },
-        );
-        gpu.queue.write_buffer(&buffer, 0, bytes);
-        self.gpu = Some(buffer);
+        let usage = usage | wgpu::BufferUsages::COPY_DST;
         self.dirty.clear();
-        true
+        sync_slice(gpu, &mut self.gpu, label, usage, bytes, 0, hard_limit)
+    }
+
+    /// Makes room for `needed` bytes the caller writes itself. Returns whether
+    /// the buffer is new.
+    pub(crate) fn reserve(
+        &mut self,
+        gpu: &Gpu,
+        label: &'static str,
+        needed: u64,
+        hard_limit: u64,
+    ) -> bool {
+        let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
+        reserve(gpu, &mut self.gpu, label, usage, needed, hard_limit)
     }
 
     pub(crate) fn buffer(&self) -> Option<&wgpu::Buffer> {

@@ -4,7 +4,7 @@ import { WebForestRenderer } from "@telperion/render/bindings";
 import { carveGift, giftNeighbors, placeGifts, type ValleyGift } from "./landscape-gifts";
 import type { LandscapeDensity, LandscapeProgress } from "./landscape-hud";
 import {
-  HERO_LOOKAHEAD_S, HERO_SPACING_MS,
+  HERO_LOOKAHEAD_S,
   type HeroMesh, type LandscapeWorkerPool, type PlacedTrees, type Placement,
 } from "./landscape-pool";
 import { applySlopeRootRetraction, STAND_PRESET, type LandscapeTreeSpec } from "./landscape-tour";
@@ -13,7 +13,7 @@ import type { CrownSummary, PackRequest } from "./landscape-worker";
 export function growthMetrics() {
   return {
     growthStepsApplied: 0, growthStepsPresented: 0, treesSprouted: 0, treesMature: 0, meanTreeAge: 0,
-    lastHeroMs: 0, heroCostMs: 0, heroRefreshes: 0,
+    heroRefreshes: 0,
     maxTreeAge: 0, firstTreeMs: 0, compactions: 0, growthMs: 0, packMs: 0,
     growthStepsSimulated: 0, packsApplied: 0,
   };
@@ -63,11 +63,19 @@ export interface GrowingTree {
 export type GrowthMode = "play" | "jump";
 
 export type GrowthRenderer = Pick<
-  WebForestRenderer, "addPackedTree" | "updatePackedTree" | "needsHeroRefresh" | "viewScales"
+  WebForestRenderer,
+  "addPackedTree" | "updatePackedTree" | "stageHero" | "needsHeroRefresh" | "viewScales"
 >;
 type GrowthPool = Pick<LandscapeWorkerPool, "assign" | "stepTree" | "refineNow" | "heroSource">;
 
-interface Pack { age: number; packed: Uint8Array; hero?: Uint8Array; refining?: boolean }
+interface Pack {
+  age: number;
+  packed: Uint8Array;
+  hero?: Uint8Array;
+  refining?: boolean;
+  /** Its Hero is on its way to the card (`stageHero`). */
+  staging?: boolean;
+}
 interface Waiter {
   readonly promise: Promise<HeroMesh>;
   resolve(hero: HeroMesh | Promise<HeroMesh>): void;
@@ -356,7 +364,6 @@ export class ForestGrowth {
       // The year it shows now must reach the screen before the next.
       if (this.shownStep[id] > this.metrics.growthStepsPresented) return;
       if (this.heroHold.has(id)) return;
-      const now = performance.now();
       const resident = renderer.needsHeroRefresh(treeId);
       if (resident && !pack.hero) {
         // A resident Hero is replaced together with its far tree. The
@@ -366,14 +373,14 @@ export class ForestGrowth {
         else if (!pack.refining) this.refine(id, pack);
         return;
       }
-      // Hero uploads share one clock with the page's own promotions.
-      if (resident && (now - this.metrics.lastHeroMs < HERO_SPACING_MS || this.heroHold.size)) return;
-      renderer.updatePackedTree(treeId, pack.packed, resident ? pack.hero : undefined);
-      if (resident) {
-        this.metrics.lastHeroMs = now;
-        this.metrics.heroCostMs = performance.now() - now;
-        this.metrics.heroRefreshes++;
+      if (resident && pack.hero) {
+        // A Hero the page is bringing in goes first.
+        if (!pack.staging && this.heroHold.size) return;
+        pack.staging = true;
+        if (!renderer.stageHero(treeId, pack.hero)) return;
       }
+      renderer.updatePackedTree(treeId, pack.packed);
+      if (resident) this.metrics.heroRefreshes++;
     }
     taken();
     this.shown(id, treeId, pack.age);

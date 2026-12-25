@@ -106,22 +106,6 @@ pub(crate) fn count_bins_above(bins: &[u32; 16], r_cut: f32) -> u32 {
     sum
 }
 
-impl ClusterSpan {
-    /// Shifts all non-empty cluster bases by `offset` (used when appending into a page).
-    pub(crate) fn offset_by(mut self, offset: u32) -> Self {
-        if self.l1_count > 0 {
-            self.l1_base = self.l1_base.saturating_add(offset);
-        }
-        if self.l2_count > 0 {
-            self.l2_base = self.l2_base.saturating_add(offset);
-        }
-        if self.l3_count > 0 {
-            self.l3_base = self.l3_base.saturating_add(offset);
-        }
-        self
-    }
-}
-
 /// Conservative number of cluster nodes (`L1 + L2 + L3`) built for `leaf_count` leaves.
 pub(crate) fn estimated_cluster_count(leaf_count: usize) -> u64 {
     if leaf_count <= 1 {

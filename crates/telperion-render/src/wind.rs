@@ -5,7 +5,7 @@
 //! stand the rides of `limbs.wgsl`, which limb draws each branch.
 
 use telperion_core::wind::TWIG_SLOTS;
-pub use telperion_core::wind::{Contact, LimbPose, TwigImpulseSlot, TwigPose, WindSolver};
+pub use telperion_core::wind::{Contact, Drive, LimbPose, TwigImpulseSlot, TwigPose, WindSolver};
 
 use crate::{
     buffer::{self, Held},
