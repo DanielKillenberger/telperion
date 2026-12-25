@@ -206,11 +206,21 @@ fn forest_chirality(leaf: ForestLeaf, tree_id: u32, mat: ForestMaterialGpu) -> f
     return select(1.0, leaf_chirality(side, mat.bark_height.z), !is_clay());
 }
 
-/// The values one blade has over all its fragments.
+/// What says which samples of a pixel a blade takes. Looked up first: where it
+/// takes none, the rest is not needed.
+struct Blade {
+    seed_edge: vec2f,
+    // Of a shaft, and of a blade a coarser level draws, its marker.
+    mark: f32,
+    mat_id: u32,
+    // Which samples of a pixel it takes first.
+    key: u32,
+};
+
+/// The rest of what one blade has over all its fragments.
 struct Unit {
     seed_shape: vec2f,
     seed_col: vec2f,
-    seed_edge: vec2f,
     // The colour its bough shares.
     cohort: vec2f,
     // Away from the crown's middle, in the world.
@@ -226,30 +236,44 @@ struct Unit {
     span: f32,
     // Minus one where the leaf is mirrored.
     chirality: f32,
-    // Of a shaft, and of a blade a coarser level draws, its marker.
-    mark: f32,
     // How much of its own form is left on the way to a coarser level.
     keep: f32,
-    // Its tree's: the crossfade between tiers, and how warm its green is.
-    fade: f32,
+    // How warm its tree's green is.
     warmth: f32,
-    mat_id: u32,
-    // Which samples of a pixel it takes first.
-    key: u32,
 };
 
-/// The values of the leaf that `at` names: its place in `packed`, and the
-/// vertex whose sheet it stands on.
+fn sheet_of(vertex: u32) -> vec4f {
+    let row = vertex * 13u + 2u;
+    return vec4f(sheets[row], sheets[row + 1u], sheets[row + 2u], sheets[row + 3u]);
+}
+
+fn pivot_of(vertex: u32) -> vec4f {
+    let row = vertex * 13u + 6u;
+    return vec4f(sheets[row], sheets[row + 1u], sheets[row + 2u], sheets[row + 3u]);
+}
+
+/// The blade that `at` names: its leaf's place in `packed`, and the vertex
+/// whose sheet it stands on.
+fn blade_of(at: vec2<u32>) -> Blade {
+    let item = packed[at.x];
+    let tree_id = item.tree_id & 0x7fffffffu;
+    let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
+    let leaf = forest_leaf(item, tree, tree_id);
+    let sheet = sheet_of(at.y);
+    let pivot = pivot_of(at.y);
+    return Blade(forest_seed(leaf, sheet, pivot, 4u), select(0.0, sheet.w, abs(sheet.w) >= 1024.0),
+        u32(tree.sin_cos_mat_h.z + 0.5), forest_blade_key(leaf, sheet, pivot));
+}
+
+/// The rest, for a blade that is seen.
 fn unit_of(at: vec2<u32>) -> Unit {
     let item = packed[at.x];
     let tree_id = item.tree_id & 0x7fffffffu;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
-    let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
-    let mat = forest_material(mat_id);
+    let mat = forest_material(u32(tree.sin_cos_mat_h.z + 0.5));
     let leaf = forest_leaf(item, tree, tree_id);
-    let row = at.y * 13u;
-    let sheet = vec4f(sheets[row + 2u], sheets[row + 3u], sheets[row + 4u], sheets[row + 5u]);
-    let pivot = vec4f(sheets[row + 6u], sheets[row + 7u], sheets[row + 8u], sheets[row + 9u]);
+    let sheet = sheet_of(at.y);
+    let pivot = pivot_of(at.y);
 
     var crown_depth = 0.0;
     var outward = vec3f(0.0);
@@ -285,7 +309,6 @@ fn unit_of(at: vec2<u32>) -> Unit {
     var unit: Unit;
     unit.seed_shape = forest_seed(leaf, sheet, pivot, 0u);
     unit.seed_col = forest_seed(leaf, sheet, pivot, 3u);
-    unit.seed_edge = forest_seed(leaf, sheet, pivot, 4u);
     unit.cohort = cohort;
     unit.outward = outward;
     unit.crown_depth = crown_depth;
@@ -296,11 +319,7 @@ fn unit_of(at: vec2<u32>) -> Unit {
     unit.along = pivot.w;
     unit.span = length(sheet.xyz);
     unit.chirality = forest_chirality(leaf, tree_id, mat);
-    unit.mark = select(0.0, sheet.w, abs(sheet.w) >= 1024.0);
     unit.keep = 1.0 - f32(item.limb_morph >> 16u) * (1.0 / 65535.0);
-    unit.fade = tree.pos_yaw.w;
     unit.warmth = (tree.crown_max_phase.w - 0.5) * min(0.32, hue.w - hue.z) * (1.0 - leaf.withered);
-    unit.mat_id = mat_id;
-    unit.key = forest_blade_key(leaf, sheet, pivot);
     return unit;
 }
