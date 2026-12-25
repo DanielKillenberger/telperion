@@ -650,6 +650,13 @@ fn haze_scatter(view_dir: vec3<f32>) -> vec3<f32> {
     return u.sun.rgb * (0.22 * forward * u.atmosphere.w);
 }
 
+/// Where a fragment stands: as deep along its pixel's ray as its `w` says.
+fn seen_at(clip: vec4f) -> vec3f {
+    let ndc = 2.0 * clip.xy * u.shadow_offset.yz - 1.0;
+    let ray = u.ray_forward.xyz + ndc.x * u.ray_right.xyz - ndc.y * u.ray_up.xyz;
+    return u.eye.xyz + ray / clip.w;
+}
+
 /// Aerial haze over a lit forest surface, shared by its wood, leaves and
 /// ground so a ridge and the trees on it fade alike. Without a sculpted
 /// valley (`atmosphere.w` nought) it is the skyline's colour over distance

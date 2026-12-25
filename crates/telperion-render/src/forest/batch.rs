@@ -131,7 +131,7 @@ impl ForestBatch {
         let table_layout = layout(
             "forest tables",
             &[
-                storage_entry(0, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
                 storage_entry(1, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
                 storage_entry(2, wgpu::ShaderStages::VERTEX, true),
             ],
@@ -139,8 +139,8 @@ impl ForestBatch {
         let foliage_draw_layout = layout(
             "forest foliage draw",
             &[
-                storage_entry(0, wgpu::ShaderStages::VERTEX, true),
-                storage_entry(1, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
+                storage_entry(1, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
                 wgpu::BindGroupLayoutEntry {
                     binding: 2,
                     visibility: wgpu::ShaderStages::VERTEX,
@@ -152,8 +152,9 @@ impl ForestBatch {
                     count: None,
                 },
                 storage_entry(3, wgpu::ShaderStages::VERTEX, true),
-                storage_entry(4, wgpu::ShaderStages::VERTEX, true),
-                storage_entry(5, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(4, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
+                storage_entry(5, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
+                storage_entry(6, wgpu::ShaderStages::FRAGMENT, true),
             ],
         );
         let shadow_foliage_batch_layout = layout(
@@ -376,6 +377,7 @@ impl ForestBatch {
         morph_targets: &wgpu::Buffer,
         clusters: &wgpu::Buffer,
         sky_vis: &wgpu::Buffer,
+        sheets: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forest foliage draw"),
@@ -408,6 +410,10 @@ impl ForestBatch {
                 wgpu::BindGroupEntry {
                     binding: 5,
                     resource: sky_vis.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: sheets.as_entire_binding(),
                 },
             ],
         })

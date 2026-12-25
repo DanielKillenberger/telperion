@@ -198,7 +198,9 @@ impl FoliageSelectSlot {
         mut cfg: FoliageSelectConfig,
         storage_hard_limit: u64,
     ) -> Result<()> {
-        let Some(morph_buf) = bucket.morph_buffer() else {
+        let (Some(morph_buf), Some((_, _, sheets_buf, _))) =
+            (bucket.morph_buffer(), bucket.buffers())
+        else {
             self.mark_idle();
             return Ok(());
         };
@@ -289,6 +291,7 @@ impl FoliageSelectSlot {
                 morph_buf,
                 clusters_buf,
                 sky_vis_buf,
+                sheets_buf,
             );
             self.draw_group = Some((page_gen, out_gen, group));
         }

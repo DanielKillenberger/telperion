@@ -208,7 +208,7 @@ impl ElementBucket {
             ),
             coords: make(
                 "foliage bucket coords",
-                wgpu::BufferUsages::VERTEX,
+                wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE,
                 bytemuck::cast_slice(&s.coords),
             ),
             indices: make(
