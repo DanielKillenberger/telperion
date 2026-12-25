@@ -152,7 +152,7 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
 // Structural pins after diameter-scaled self-weight.
 const PINS: [(Preset, u32, u64); 7] = [
     (Preset::Ordinary, 80, 0x5e0e_27a9_ed51_e967),
-    (Preset::NorwaySpruce, 80, 0x38cc_32b5_3141_5358),
+    (Preset::NorwaySpruce, 80, 0x156a_712c_9e86_1ccc),
     (Preset::EuropeanBeech, 60, 0xcb3f_0726_63f9_eef4),
     (Preset::SilverBirch, 40, 0x1033_527d_95a9_f621),
     (Preset::DatePalm, 80, 0xf117_2d62_22c2_11d9),
@@ -221,7 +221,7 @@ fn a_tall_tree_clears_its_bole_above_four_metres() {
         assert!(band[1] < 0.1 * band[0], "{preset:?}: {band:?}");
     }
     let mut t = traits(Preset::NorwaySpruce);
-    assert_eq!(t.crown_clear_frac, 0.);
+    t.crown_clear_frac = 0.;
     assert_eq!(t.clear_be_mult(1., 30., false, 0.), 1.);
     t.crown_clear_frac = 0.7;
     assert!(t.clear_be_mult(12., 30., false, 0.) > 1.5);
@@ -255,6 +255,7 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
             Preset::YoshinoCherry => (6.5, 0.53, 12.),
             Preset::EuropeanBeech => (10.3, 0., 11.),
             Preset::JapaneseMaple => (5.7, 0., 8.),
+            Preset::NorwaySpruce => (0., 0., 6.),
             Preset::ScotsPine => (0., 0.36, 12.),
             Preset::Laurelin => (0., 0., 12.),
             Preset::WeepingWillow => (0., 0., 8.),

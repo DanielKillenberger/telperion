@@ -70,7 +70,7 @@ You can also give any mesh a material of your own. A tree looks a little greyer 
 
 ## Many trees
 
-`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 170 million triangles. A game with many trees draws the far ones coarser. `telperion/forest` does that for you. It is made for a camera above the trees; between the trunks a frame takes about two and a half times as long ([the times](#quality)):
+`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 187 million triangles. A game with many trees draws the far ones coarser. `telperion/forest` does that for you. It is made for a camera above the trees; between the trunks a frame takes about two and a half times as long ([the times](#quality)):
 
 ```ts
 import { ThreeForest } from "telperion/forest";

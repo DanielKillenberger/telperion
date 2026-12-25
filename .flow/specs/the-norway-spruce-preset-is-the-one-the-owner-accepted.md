@@ -22,6 +22,8 @@ Whoever plants a Norway spruce from the package gets the tree the owner accepted
 ## Decision Context
 
 - The rows were tuned on an engine with #356 merged, so it lands after it.
+- 25 Dec 2026, host: the preset ships as accepted although a forest of 4,000 spruces misses R3's 10 % in some views (up to 16 % from the ground in WebGL, 12 % from the ground and 18 % walking in WebGPU). The cause is the accepted look itself: taller, with limbs that hang to eye height. No accepted row changes; the miss is recorded in the pull request, the evidence and the README of `telperion/three`.
+- 25 Dec 2026, host: `a-distant-spruce-in-three-js-is-as-bright-as-the-tree-itself` lands first and makes `npm run test:three` pass with these rows. Neither the step code nor the test's bar changes here.
 
 ## Open Questions
 

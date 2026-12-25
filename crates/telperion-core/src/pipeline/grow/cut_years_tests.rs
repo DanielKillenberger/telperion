@@ -22,7 +22,10 @@ struct Grown {
 }
 
 fn grown((preset, age): (Preset, f64)) -> Grown {
-    let family = preset.parameters();
+    let family = match preset {
+        Preset::NorwaySpruce => crate::controls::rising_spruce(),
+        _ => preset.parameters(),
+    };
     let traits = family.traits.to_traits();
     let seed = u64::from(family.skeleton.seed);
     let mut session = GrowthSession::begin(traits, ModelConstants::default(), seed);

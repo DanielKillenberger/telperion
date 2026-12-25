@@ -93,7 +93,7 @@ You build it from this repository. The plugin is off by default: switch it on un
 ### three.js
 
 - **A forest in one object.** `ThreeForest`, from the new entry `telperion/forest`, draws thousands of whole trees from a few grown models. It chooses each tree's detail every frame from its size in the picture. `quality` is `"ultra"`, `"high"`, `"medium"` or `"low"` and can change while the game runs. Trees can be planted, moved and felled one at a time. See [many trees](packages/three/README.md#many-trees) (#371).
-- **Whole trees at a distance.** Build with `steps: true`, and `buildThreeSteps` gives the tree as plain meshes from coarse to fine, for a game that instances them itself. A 40-year-old spruce seen from 400 m is 3,300 triangles where it was 170 million, and keeps its height, outline and density (#354).
+- **Whole trees at a distance.** Build with `steps: true`, and `buildThreeSteps` gives the tree as plain meshes from coarse to fine, for a game that instances them itself. A 40-year-old spruce seen from 400 m is 3,300 triangles where it was 187 million, and keeps its height, outline and density (#354).
 - **Light in the crown.** Light shines through leaves and petals, the inside of the crown is darker, and wood takes its colour from its age. It uses your scene's own lights, shadows and fog. `crownLight: false` turns it off (#338).
 - **Bark and leaves up close.** Bark has ridges, furrows and moss; leaves have veins, mottle, margins, wax and felt. A worker bakes two small maps for each species after the tree is built. The tree stands in plain colours until then, and `tree.ready` says when it is complete. `maps` sets their size or turns them off, and `merged: true` prepares a tree for merging into one mesh (#343).
 - **Peeling bark, pores and flower stalks.** Their shaders are two files of their own, fetched only for a tree that has them (#348).
@@ -108,6 +108,7 @@ You build it from this repository. The plugin is off by default: switch it on un
 ### Species
 
 - **New trees.** Yoshino cherry, Scots pine, weeping willow and Japanese maple (#227).
+- **Norway spruce (#380).** The tree droops as a real one does: its limbs fall from the stem, its side shoots hang from them, and its tiers are uneven. Young trees have a fuller crown.
 - **Oregon white oak (#241).** The crown is upright, broad and lobed at ages 40 and 80, where it used to be sparse around a few poles.
 - **Cherry flowers (#316).** The Yoshino cherry carries flowers of their real size on their own stalks. The median width went from 41 to 32 mm, petals of one cluster almost never cut through each other, and side buds of young wood flower too.
 
