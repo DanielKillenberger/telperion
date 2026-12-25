@@ -273,6 +273,7 @@ pub(crate) fn forest_blades(felt: bool) -> String {
         concat!(
             include_str!("shaders/forest_sunlight.wgsl"),
             include_str!("shaders/forest_wind.wgsl"),
+            include_str!("shaders/forest_leaf.wgsl"),
             include_str!("shaders/forest_foliage.wgsl")
         )
     ))

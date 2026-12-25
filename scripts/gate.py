@@ -245,11 +245,12 @@ RUST = {
 # nextest arguments.
 PARTS = 12
 TIMED = "rust-render-timing"
+TIMES_FRAMES = "binary(timing) | test(/^forest::cost_tests::/)"
 PICTURES = "package(telperion-tune) & binary(pictures)"
 DEVICE = {
-    **{f"rust-render-{n}-of-{PARTS}": ("rust-render", ["-E", "package(telperion-render) & not binary(timing)", "--partition", f"slice:{n}/{PARTS}"])
+    **{f"rust-render-{n}-of-{PARTS}": ("rust-render", ["-E", f"package(telperion-render) & not ({TIMES_FRAMES})", "--partition", f"slice:{n}/{PARTS}"])
        for n in range(1, PARTS + 1)},
-    TIMED: ("rust-render", ["-E", "package(telperion-render) & binary(timing)"]),
+    TIMED: ("rust-render", ["-E", f"package(telperion-render) & ({TIMES_FRAMES})"]),
     "rust-tune-pictures": ("rust-tune", ["-E", PICTURES]),
 }
 # The desk's queue (docs/heavy-queue.md). A device part waits in it for memory

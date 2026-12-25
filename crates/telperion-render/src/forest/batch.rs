@@ -1,7 +1,7 @@
 //! Compiled batched forest compute, vegetation, and shadow pipelines plus
 //! bind group builders.
 
-pub(crate) mod draw;
+mod draw;
 mod mirror;
 mod pack;
 pub(crate) use mirror::MirrorPipelines;
@@ -32,8 +32,6 @@ pub(crate) struct ForestBatch {
     shadow_light_layout: wgpu::BindGroupLayout,
     pub(super) wood_depth: crate::later::Later<wgpu::RenderPipeline>,
     pub(super) wood_depth_fade: crate::later::Later<wgpu::RenderPipeline>,
-    /// Lays the depth of steady leaves, so only the nearest are shaded.
-    foliage_depth: crate::later::Later<wgpu::RenderPipeline>,
     plain: Plain,
     alternate: Option<Box<Plain>>,
     pub(super) shadow_wood: crate::later::Later<wgpu::RenderPipeline>,
@@ -131,7 +129,7 @@ impl ForestBatch {
         let table_layout = layout(
             "forest tables",
             &[
-                storage_entry(0, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
                 storage_entry(1, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
                 storage_entry(2, wgpu::ShaderStages::VERTEX, true),
             ],
@@ -139,8 +137,8 @@ impl ForestBatch {
         let foliage_draw_layout = layout(
             "forest foliage draw",
             &[
-                storage_entry(0, wgpu::ShaderStages::VERTEX, true),
-                storage_entry(1, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
+                storage_entry(1, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
                 wgpu::BindGroupLayoutEntry {
                     binding: 2,
                     visibility: wgpu::ShaderStages::VERTEX,
@@ -152,7 +150,8 @@ impl ForestBatch {
                     count: None,
                 },
                 storage_entry(3, wgpu::ShaderStages::VERTEX, true),
-                storage_entry(4, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(4, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
+                storage_entry(5, wgpu::ShaderStages::FRAGMENT, true),
             ],
         );
         let shadow_foliage_batch_layout = layout(
@@ -231,24 +230,6 @@ impl ForestBatch {
             Some(peeling_module.clone()),
         );
 
-        let foliage_depth = crate::pass::prepass_pipeline(
-            gpu,
-            &[
-                Some(scene_layout),
-                Some(&table_layout),
-                Some(shadow_layout),
-                Some(&foliage_draw_layout),
-            ],
-            &foliage_mod,
-            surface,
-            &crate::foliage::vertex_layout(),
-            Stage {
-                vertex: "vertex",
-                fragment: "depth_only",
-            },
-            "forest foliage depth",
-        );
-
         let shadow_wood = depth_pipeline(
             gpu,
             &[
@@ -285,7 +266,6 @@ impl ForestBatch {
             shadow_light_layout,
             wood_depth,
             wood_depth_fade,
-            foliage_depth,
             plain,
             alternate: None,
             shadow_wood,
@@ -362,6 +342,7 @@ impl ForestBatch {
         starts: &wgpu::Buffer,
         morph_targets: &wgpu::Buffer,
         clusters: &wgpu::Buffer,
+        sheets: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forest foliage draw"),
@@ -390,6 +371,10 @@ impl ForestBatch {
                 wgpu::BindGroupEntry {
                     binding: 4,
                     resource: clusters.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: sheets.as_entire_binding(),
                 },
             ],
         })
@@ -563,9 +548,9 @@ impl Plain {
             surface,
             foliage_mod,
             felt_module,
-            // Steady leaves find their depth laid; the few that fade lay their own.
+            // Of two leaves equally near, the later one is seen.
             [
-                (Stage::LIT, Depth::Prepassed),
+                (Stage::LIT, Depth::SurfaceLe),
                 (lit_fade_stage, Depth::Surface),
             ],
         );

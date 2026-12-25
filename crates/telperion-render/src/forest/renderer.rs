@@ -145,6 +145,8 @@ pub struct ForestRenderer {
     /// waiting for their budgeted upload (R3).
     pub(super) replaced_hero: bool,
     pub(super) pending_heroes: Vec<(usize, HeroMesh, u64)>,
+    #[cfg(test)]
+    pub(super) tally: Option<super::tally::Tally>,
     /// Declared last, as in `Renderer`: what is above holds the device too
     /// (`device::Closing`).
     pub(super) gpu: Gpu,
@@ -274,6 +276,8 @@ impl ForestRenderer {
             compactions: 0,
             replaced_hero: false,
             pending_heroes: Vec::new(),
+            #[cfg(test)]
+            tally: None,
         }
     }
 

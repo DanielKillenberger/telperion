@@ -20,6 +20,12 @@ GPU process can take WebGPU away until a reboot (fn-235).
   the heaviest default test's device peaks at 2.6 GiB of owned buffers,
   and whole-tree tests take the device one at a time in a process
   (`whole_tree`).
+- **The forest's cost has a ceiling.** `forest/cost_tests.rs` holds two
+  counts: the values a leaf's corner hands to its pixels, and the vertices
+  and triangles each pass draws for eight trees from two views. They are the
+  same on a busy card. The gate prints the card's time beside them, to be
+  compared by hand. A change that must draw more raises the ceiling and says
+  why; the vertex counts are an RTX 3080's, and another card's may differ.
 - **A cold driver cache is part of the picture.** The NVIDIA driver caches
   compiled pipelines on disk; a fresh browser profile does not have them.
 - **Release checks run only when asked, on a quiet machine.** A test whose
@@ -146,9 +152,9 @@ before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
     (`scripts/test-landscape.mjs` -> `tests/browser/landscape.mjs`), launched
     strictly headless (`--headless=new` with Vulkan WebGPU flags, never opening
     a visible desktop window) at default density `256` (small-before-large; no
-    1,024-tree capture burn). It needs more than 5 GB of memory (killed silently
-    under a 5 GB cap on 22 Dec 2026); give `telperion-heavy` at least 6 GB
-    (e.g. `telperion-heavy 6 --card --threads 2 -- npm run test:landscape`). It verifies zero page/console errors, non-blank
+    1,024-tree capture burn). It needs more than 6 GB of memory (killed silently
+    under a 6 GB cap on 25 Dec 2026); give `telperion-heavy` 10 GB
+    (e.g. `telperion-heavy 10 --card --threads 2 -- npm run test:landscape`). It verifies zero page/console errors, non-blank
     WebGPU output, active streaming Hero promotions *during* camera motion,
     bounded main-thread `rAF` frame pacing (catching multi-hundred-MB GPU
     upload stalls), and calm post-stop pixel deltas (catching delayed pop-in

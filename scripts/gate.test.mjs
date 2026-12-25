@@ -326,8 +326,8 @@ describe('the gate reruns only what a change can affect', () => {
     expect(queue).toEqual(['queued 6 --threads 4', 'queued 2 --share --gpu 1 --threads 4',
       ...Array(12).fill('queued 4 --share --gpu 3 --threads 4'), 'queued 4 --card --threads 4',
       'queued 4 --share --gpu 3 --threads 4']);
-    expect(lines.filter(l => l.includes('package(telperion-render) & binary(timing)'))).toHaveLength(1);
-    expect(lines.filter(l => l.includes('package(telperion-render) & not binary(timing) --partition'))).toHaveLength(12);
+    expect(lines.filter(l => l.includes('package(telperion-render) & (binary(timing) | test(/^forest::cost_tests::/))'))).toHaveLength(1);
+    expect(lines.filter(l => l.includes('package(telperion-render) & not (binary(timing) | test(/^forest::cost_tests::/)) --partition'))).toHaveLength(12);
     // Each part asks the card again inside its own turn.
     expect(lines.filter(l => l.includes('a_graphics_card_answers'))).toHaveLength(15);
     expect(gate().ran).toEqual(REST);

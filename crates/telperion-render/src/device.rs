@@ -274,14 +274,15 @@ impl Gpu {
         }
 
         let timestamps = adapter.features().contains(wgpu::Features::TIMESTAMP_QUERY);
+        let mut wanted = wgpu::Features::TIMESTAMP_QUERY;
+        if cfg!(test) {
+            // The forest's cost check counts with it (`forest/tally.rs`).
+            wanted |= wgpu::Features::PIPELINE_STATISTICS_QUERY;
+        }
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("telperion"),
-                required_features: if timestamps {
-                    wgpu::Features::TIMESTAMP_QUERY
-                } else {
-                    wgpu::Features::empty()
-                },
+                required_features: adapter.features() & wanted,
                 required_limits: limits,
                 ..Default::default()
             })

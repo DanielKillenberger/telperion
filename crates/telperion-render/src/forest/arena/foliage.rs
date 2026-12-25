@@ -161,7 +161,7 @@ impl ElementBucket {
             ),
             coords: make(
                 "foliage bucket coords",
-                wgpu::BufferUsages::VERTEX,
+                wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE,
                 bytemuck::cast_slice(&s.coords),
             ),
             indices: make(
@@ -544,6 +544,16 @@ impl FoliageArena {
         let key = element_hash(element);
         if let Some(&id) = self.bucket_map.get(&key) {
             return Ok(id);
+        }
+        // The leaves' pixels read the coordinates as storage.
+        let bytes =
+            element.positions.len() as u64 * (foliage::COORD_FLOATS * size_of::<f32>()) as u64;
+        if bytes > self.hard_limit {
+            return Err(RenderError::Oversize {
+                buffer: "foliage bucket coords",
+                bytes,
+                limit: self.hard_limit,
+            });
         }
         let bucket = ElementBucket::from_element(element)?;
         let id = self.buckets.len() as u32;
@@ -1132,6 +1142,27 @@ mod tests {
             ]);
         }
         mesh::Foliage { element, instances }
+    }
+
+    #[test]
+    fn a_leaf_too_large_for_its_pixels_to_look_up_is_refused_by_name() {
+        let element = executor::element(ElementParams::default()).expect("an element");
+        let bytes = (element.positions.len() * 52) as u64;
+        let arena = |limit| {
+            FoliageArena::new(&wgpu::Limits {
+                max_storage_buffer_binding_size: limit,
+                ..wgpu::Limits::default()
+            })
+            .intern_element(&element)
+        };
+        assert!(arena(bytes).is_ok());
+        assert!(matches!(
+            arena(bytes - 4),
+            Err(RenderError::Oversize {
+                buffer: "foliage bucket coords",
+                ..
+            })
+        ));
     }
 
     #[test]
