@@ -325,6 +325,42 @@ fn breast_height_counts_every_continuation_system_crossing_it() {
     // And a lateral crossing the plane is no system: it is read by none.
     assert_eq!(stems(&forked(1.0, 4.0, false)), 1);
 }
+
+/// A shrub whose twigs are shorter than a leafy shoot draws its leaves at the
+/// length its parameters set. Its shoots were shrunk to the twig, and the
+/// median leaf of this sagebrush came out at 0.06 of that length.
+#[test]
+fn a_short_twig_carries_leaves_of_the_set_length() {
+    use telperion_core::{
+        params,
+        pipeline::{build, Request},
+        presets::Preset,
+    };
+    let recipe = serde_json::from_str(include_str!("../../tests/sagebrush.json")).unwrap();
+    let mut f = params::overlay(&Preset::EuropeanBeech.parameters(), &recipe).unwrap();
+    // The smaller leaves at free tips are asked for.
+    f.canopy.apical_tuft = 0.;
+    for seed in [1, 7] {
+        f.skeleton.seed = seed;
+        let built = build(&f, Request::mesh()).unwrap();
+        let (wood, leaves, element) = (
+            built.outputs.wood.unwrap(),
+            built.outputs.leaves.unwrap(),
+            built.outputs.element.unwrap(),
+        );
+        let m = measure(
+            &built.skeleton.tree,
+            &wood.flattened().positions,
+            &element,
+            leaves.placed,
+            &leaves.instances,
+        )
+        .unwrap();
+        let drawn = m["foliage_length_m"]["median"].as_f64().unwrap() / f.element.length;
+        assert!((0.8..1.2).contains(&drawn), "seed {seed}: {drawn} of it");
+    }
+}
+
 #[test]
 fn nearly_equal_stems_are_counted_at_half_height_and_at_the_foot() {
     let (_, e, _) = fixture();

@@ -2749,9 +2749,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". max ( 1 . )",
+    "site": ". max ( 1 . + opp )",
     "classification": "algorithm",
-    "reason": "A positive shoot retains one basal needle even when no complete needle interval fits."
+    "reason": "A positive shoot retains one basal needle, or pair of them, even when no complete needle interval fits."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
@@ -2809,9 +2809,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". min ( 1 . )",
+    "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
-    "reason": "A fractional last blade grows to full length as its share reaches one."
+    "reason": "A fractional last needle grows to full length as its share reaches one."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
@@ -2857,9 +2857,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". min ( 1 . )",
-    "classification": "algorithm",
-    "reason": "Fit the shared shootlet to short internodes without stretching it on longer wood, which carries multiple shootlets."
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The next needle, or pair of them, grows in from nothing to its full size over a quarter of its spacing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The second pair of needles moves out from the first as it grows in."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
@@ -2878,6 +2884,42 @@
     "site": ". min ( traits . terminal_reach ( 0 . ) * 0 . 25 * traits . leaf_years )",
     "classification": "algorithm",
     "reason": "Fits the rigid spray to its retained shoot length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The last leaf of a cut shoot grows in from nothing to its full size over a quarter of its spacing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". max ( 0 . 001 )",
+    "classification": "numeric",
+    "reason": "A shoot of one leaf keeps a positive axis to be seated by. It limits no leaf and no twig."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "A fractional last pair of needles grows to full length as its share reaches one."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Where twigs have room for more than a whole shoot, the shoot is whole; longer wood carries several."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": "if share > = 1 . {",
+    "classification": "algorithm",
+    "reason": "A whole shoot is copied as it is, without the arithmetic that seats the leaves of a cut one."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The smaller end leaves of a shoot set in by degree between its second and its third leaf."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
@@ -3292,6 +3334,12 @@
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "Normalize the positive load fraction by its positive magnitude."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twig_steer.rs",
+    "site": ". max ( 0 . 012 )",
+    "classification": "numeric",
+    "reason": "The shortest piece of twig that seats one leaf, a length a shoot is sized to. It limits no growth."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",

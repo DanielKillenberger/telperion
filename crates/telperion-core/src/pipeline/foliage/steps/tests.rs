@@ -163,7 +163,7 @@ fn a_blade_faces_as_its_part_does() {
             if part.length() < 0.5 * each.map(|t| face(t).length()).sum::<f64>() {
                 continue;
             }
-            for blade in [Some(p.plain(p.sheet)), p.traced(&e, 1.)]
+            for blade in [Some(p.plain(p.sheet, p.side)), p.traced(&e, 1.)]
                 .into_iter()
                 .flatten()
             {

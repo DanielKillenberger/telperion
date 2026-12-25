@@ -258,7 +258,10 @@ fn tiny_flat_broad_leaves_keep_five_copies_without_needle_tiling() {
     spray.validate().unwrap();
     assert_eq!(spray.indices.len(), 5 * indices);
     assert!(run > 0.);
-    assert_eq!(SprayAxis::new(run, ratio, 1., &blade).tile_share, 0.);
+    assert_eq!(
+        SprayAxis::new(run, ratio, 1., &blade, &traits).tile_share,
+        0.
+    );
     assert_eq!(
         plan_spray_metrics(blade, 1, 0.),
         (0.002, 0.032 * 5. + blade.length * 1.15)

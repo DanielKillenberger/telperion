@@ -18,13 +18,14 @@
 //! level, seen from six sides.
 use super::levels::distance_to_triangle;
 use super::{Element, Level};
-use crate::math::{ranked, Transcendental, Vec3};
+use crate::math::{ranked, Vec3};
 use part::{parts, strip, Blade, Part};
 use sky::Sky;
 
 mod gain;
 mod part;
 pub(super) mod sky;
+mod turn;
 
 /// A ladder is whole while each level has at most this many times the
 /// triangles of the one before; the elements' own doubling ladders are.
@@ -35,9 +36,10 @@ const START: usize = 64;
 const FEWEST: usize = 8;
 /// Two levels nearer than this in triangles are not worth a draw each.
 const APART: f64 = 1.5;
-/// The share of the cheaper level's error a level stands under: one hardly
-/// nearer is hardly ever chosen.
-pub(super) const NEARER: f64 = 0.9;
+/// The share of the cheaper level's error a level stands under. One hardly
+/// nearer is hardly ever chosen, and few broad blades do not take the light
+/// as many needles do: a pine's 32 for its 630 parts drew a tenth too bright.
+const NEARER: f64 = 0.75;
 /// The most levels left on an element: `select.wgsl` tallies sixteen, and
 /// the forest puts one of its own in front.
 const MOST: usize = 14;
@@ -146,11 +148,12 @@ impl<'a> Shoot<'a> {
                 }
             }
         }
+        let sides = turn::sides(parts, &picked);
         let lay = |gain: f64| {
-            let one = |&(part, share): &(&Part, f64)| {
-                part.plain((gain * share).max(gain.min(1.) * part.sheet))
+            let one = |(&(part, share), &side): (&(&Part, f64), &Vec3)| {
+                part.plain((gain * share).max(gain.min(1.) * part.sheet), side)
             };
-            picked.iter().map(one).collect()
+            picked.iter().zip(&sides).map(one).collect()
         };
         let blades = self.covering(&lay);
         let each = picked.iter().zip(&blades);
@@ -174,9 +177,11 @@ impl<'a> Shoot<'a> {
         if !cheaper || sheet(false) > STRAY * sheet(true) {
             return None;
         }
+        let all: Vec<_> = self.parts.iter().map(|p| (p, p.sheet)).collect();
+        let sides = turn::sides(&self.parts, &all);
         let blades = self.covering(&|gain| {
-            let each = self.parts.iter().zip(traced(gain));
-            each.map(|(p, b)| b.unwrap_or_else(|| p.plain(p.sheet)))
+            let each = self.parts.iter().zip(&sides).zip(traced(gain));
+            each.map(|((p, &side), b)| b.unwrap_or_else(|| p.plain(p.sheet, side)))
                 .collect()
         });
         let each = self.parts.iter().zip(&blades);

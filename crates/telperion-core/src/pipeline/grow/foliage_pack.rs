@@ -20,25 +20,45 @@ const TAG_LEAF: u64 = 0x4C45_4146;
 
 /// Placement follows the grouping ratio of the undivided blade, even when
 /// a fascicle or divided leaf changes the area of the drawn element.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 pub(crate) struct SprayAxis {
     pub length: f64,
     pub tile_share: f64,
+    /// The share of a whole shoot the species' twigs have room for, and so
+    /// of the modelled leaf area they carry: short twigs have fewer leaves,
+    /// never smaller ones.
+    pub share: f64,
 }
 
+impl Default for SprayAxis {
+    fn default() -> Self {
+        Self {
+            length: 0.,
+            tile_share: 0.,
+            share: 1.,
+        }
+    }
+}
+
+#[cfg(feature = "geometry")]
 impl SprayAxis {
     pub(crate) fn new(
         length: f64,
         ratio: f64,
         opposite: f64,
         element: &crate::pipeline::foliage::ElementParams,
+        traits: &Traits,
     ) -> Self {
         let tile_share = if length > 0. && element.uses_frond(ratio) {
             opposite.clamp(0., 1.) * ((ratio - 7.5) / 4.5).clamp(0., 1.)
         } else {
             0.
         };
-        Self { length, tile_share }
+        Self {
+            length,
+            tile_share,
+            share: super::spray::shoot_share(traits, element, ratio),
+        }
     }
 }
 
@@ -315,6 +335,18 @@ fn fitted_scale(
     (fitted * shade).min(slot_cap)
 }
 
+/// A needle shoot's size at a scale of one, from the leaf area its bearer
+/// has over what its shoots draw. A little about one: a needle keeps its
+/// species' length however much leaf there is (OSU-SPRUCE, 12 to 25 mm).
+#[cfg(feature = "geometry")]
+fn needle_size(rel_sc: f64) -> f64 {
+    if rel_sc > 1.0 {
+        1.04 + 0.06 * (rel_sc - 1.0).sqrt()
+    } else {
+        1.00 + 0.04 * rel_sc
+    }
+}
+
 /// Crown-wide RMS normalization factor for `raw_shade_allometry` so total modeled
 /// optical leaf area (`sum(sc^2)`) stays conserved and invariant to `prefix` thinning.
 #[cfg(feature = "geometry")]
@@ -348,12 +380,7 @@ fn compute_allometry_norm(
             .sqrt()
             .clamp(0.25, 32.0);
         let raw_sc = sc_unit * rel_sc;
-        let needle_sc = sc_unit
-            * if rel_sc > 1.0 {
-                1.14 + 0.06 * (rel_sc - 1.0).sqrt()
-            } else {
-                1.10 + 0.04 * rel_sc
-            };
+        let needle_sc = sc_unit * needle_size(rel_sc);
         let base_sc = raw_sc * (1.0 - tile) + needle_sc * tile;
         let sum_w = span_weights(
             tree,
@@ -449,6 +476,7 @@ pub fn place_carried_sprays(
     SprayAxis {
         length: axis_length,
         tile_share,
+        share,
     }: SprayAxis,
     scale_appress: f64,
     spray_flatten: f64,
@@ -476,7 +504,7 @@ pub fn place_carried_sprays(
     } else {
         1.0
     };
-    let raw_elem_area = element_optical_area(element) * overlap_exposure;
+    let raw_elem_area = element_optical_area(element) * overlap_exposure / share;
     let elem_area = if raw_elem_area > 1e-6 {
         raw_elem_area
     } else {
@@ -674,14 +702,7 @@ pub fn place_carried_sprays(
             .sqrt()
             .clamp(0.25, 32.0);
         let raw_sc = sc_unit * rel_sc;
-        // Keep cylindrical conifer needles strictly inside real botanical length
-        // (OSU-SPRUCE 12-25 mm: ~1.0-1.15x * crown.scale, never 2.7x giant blades).
-        let needle_sc = sc_unit
-            * if rel_sc > 1.0 {
-                1.14 + 0.06 * (rel_sc - 1.0).sqrt()
-            } else {
-                1.10 + 0.04 * rel_sc
-            };
+        let needle_sc = sc_unit * needle_size(rel_sc);
         let base_sc = raw_sc * (1.0 - tile) + needle_sc * tile;
         let n_sp = b.spans.len();
         let use_inst = n_inst;
