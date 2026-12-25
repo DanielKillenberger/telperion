@@ -1,6 +1,6 @@
 # The accepted Norway spruce as the shipped preset
 
-Work in progress: two questions are with the host, the frame time and the light of the detail steps (below).
+The host decided on 25 Dec 2026 that the preset ships as accepted despite the missed frame time, and that the brightness of the three.js steps is mended first, in `a-distant-spruce-in-three-js-is-as-bright-as-the-tree-itself`. Until that is merged, `npm run test:three` is red.
 
 ## Rows
 

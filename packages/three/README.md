@@ -135,6 +135,7 @@ Limits:
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
 - A step should be within 10 % of the brightness of the tree it stands for, and some are not yet: the spruce reads up to 14 % darker and the pine up to 16 % darker against the sun, the oak from 280 m on up to 12 % brighter.
+- A forest of only Norway spruces costs more than it did with the earlier spruce, because the new one is taller and its limbs hang to eye height. With 4,000 trees at 2560x1440 on an RTX 3080, a frame from the ground takes 8 % longer on average over seven spots with `WebGLRenderer` (32.9 to 35.6 ms), and up to 16 % at one spot in one run. With `WebGPURenderer` it is 12 % from the ground (17.6 to 19.9 ms) and 18 % walking (20.9 to 24.6 ms, times that scatter widely). From above it is 3 to 5 %.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.
 
