@@ -1,0 +1,4 @@
+# Friction
+
+- **2026-12-25, baseline measurement.** The baseline checkout borrowed `node_modules` by one symlink, so its `@telperion/*` workspace links led back to the branch's checkout and Vite refused the Wasm as outside its root. The page never started and the job held the card for about 3 minutes with nothing drawn. Cost: 3 minutes of card, 10 of work. A baseline checkout needs its own `node_modules/@telperion` links; the driver also had no early stop on a page error.
+- **2026-12-25, baseline at 1,024 trees.** The page with 1,024 trees and 13 Wasm workers was killed inside a 7 GB scope; the live check's own 10 GB is what it takes. Cost: 2 minutes of card and another turn in the queue (waits of 5 to 10 minutes each, five builders sharing the desk). The driver now takes the size it needs from its header.
