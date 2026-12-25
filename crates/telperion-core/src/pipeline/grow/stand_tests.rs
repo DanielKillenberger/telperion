@@ -49,7 +49,10 @@ fn straightness(trunk: &[V3]) -> [f64; 3] {
         .map(|w| unit_or(sub(w[1], w[0]), up))
         .collect();
     let apart = |a: V3, b: V3| dot(a, b).clamp(-1., 1.).acos().to_degrees();
-    let turn = ways.windows(2).map(|w| apart(w[0], w[1])).fold(0., f64::max);
+    let turn = ways
+        .windows(2)
+        .map(|w| apart(w[0], w[1]))
+        .fold(0., f64::max);
     let lean = ways.iter().map(|&w| apart(w, up)).fold(0., f64::max);
     let mut bow = 0_f64;
     for (a, &foot) in trunk.iter().enumerate() {

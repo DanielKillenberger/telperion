@@ -85,11 +85,11 @@ pub enum CandPlan {
         side: V3,
         key: u64,
     },
-    /// The apex's frame and the turn each metre of new shoot steers it by.
+    /// The frame the apex sets out in and the pull on each metre it grows.
     Apex {
         heading: V3,
         side: V3,
-        steer: V3,
+        pull: V3,
     },
 }
 
@@ -233,25 +233,41 @@ pub fn plan_proposals_with_reiter(
                     key: key_mix(s.key, u64::from(year), TAG_EPI_KEY, 0),
                 }
             }
-            SinkKind::Apex => CandPlan::Apex {
-                heading: s.heading_v3(),
-                side: s.side_v3(),
-                steer: steer_dir(s, segs[0].key, cand.grad_light, cand_reit, year, traits, mc),
-            },
+            SinkKind::Apex => {
+                let (heading, side) = departure(s, segs[0].key, cand, cand_reit, year, traits);
+                CandPlan::Apex {
+                    heading,
+                    side,
+                    pull: apex_pull(s, segs[0].key, cand.grad_light, cand_reit, year, traits, mc),
+                }
+            }
         }
     }));
 }
 
-/// The apex's new heading and side after `l_new` metres of steering.
-#[inline]
-fn steered(h: V3, sd: V3, steer: V3, l_new: f64) -> (V3, V3) {
-    let h_new = unit_or(add(h, scale(steer, l_new)), h);
-    (h_new, parallel_transport(sd, h, h_new))
+/// The frame an apex sets out in. A terminal bud that hesitates
+/// (`term_check < 1`) breaks aside, and the shoot it grows rights itself from
+/// there as it would from any lean.
+fn departure(
+    s: &Segment,
+    root: u64,
+    cand: &SinkCandidate,
+    reit: f64,
+    year: u32,
+    traits: &Traits,
+) -> (V3, V3) {
+    let (h, sd) = (s.heading_v3(), s.side_v3());
+    if cand.term_check >= 1.0 || traits.bough_arrest(s) * (1.0 - reit) > 0.0 {
+        return (h, sd);
+    }
+    let phi = unit_f64(key_mix(root, u64::from(year), TAG_CONT_KEY, 7)) * std::f64::consts::TAU;
+    let most = 0.85 - 0.45 * traits.whorl_strength;
+    tilt_from_frame(h, sd, phi, most * (1.0 - cand.term_check))
 }
 
-/// The turn one metre of new shoot steers an apex by: tropism, light seeking
-/// and wander, which the shoot's length only scales.
-fn steer_dir(
+/// The pull on each metre an apex grows: tropism, light seeking, its weight
+/// and its wander.
+fn apex_pull(
     s: &Segment,
     root: u64,
     grad_light: V3,
@@ -434,8 +450,7 @@ fn steer_dir(
         0.
     };
     let radius = (s.section / std::f64::consts::PI).sqrt();
-    let turn = super::shoot::steer(
-        h,
+    let pull = super::shoot::pull(
         u_trop,
         tau,
         ortho,
@@ -443,7 +458,7 @@ fn steer_dir(
         traits.light_seek(s.order),
         traits.droop(s.pa, radius),
     );
-    add(turn, drift_term)
+    add(pull, drift_term)
 }
 
 fn tilt_from_frame(h: V3, sd: V3, phi: f64, angle: f64) -> (V3, V3) {
@@ -600,28 +615,21 @@ pub fn build_proposal_with_reiter(
             CandPlan::Apex {
                 heading,
                 side,
-                steer,
+                pull,
             } => {
                 let l_new = (s_scale * cand.ref_share * cand.l_cap).min(cand.l_cap);
                 if l_new < mc.min_flush_m {
                     continue;
                 }
                 let base = s.tip_v3();
-                let (h_steered, s_steered) = steered(heading, side, steer, l_new);
-                // Smooth bayonet-crook deflection when a terminal bud hesitates (`term_check < 1.0`).
+                let h_grown = super::shoot::course(heading, pull, l_new);
+                let s_grown = parallel_transport(side, heading, h_grown);
                 let arrest = traits.bough_arrest(s) * (1.0 - cand_reit);
                 let (h_prime, s_prime) = if arrest > 0.0 {
                     let phi = unit_f64(key_mix(s.key, 0, TAG_CONT_KEY, 7)) * std::f64::consts::TAU;
-                    tilt_from_frame(h_steered, s_steered, phi, 0.78 * arrest)
-                } else if cand.term_check < 1.0 {
-                    let phi_crook =
-                        unit_f64(key_mix(segs[0].key, u64::from(year), TAG_CONT_KEY, 7))
-                            * std::f64::consts::TAU;
-                    let crook_scale = 0.85 - 0.45 * traits.whorl_strength;
-                    let crook_ang = crook_scale * (1.0 - cand.term_check);
-                    tilt_from_frame(h_steered, s_steered, phi_crook, crook_ang)
+                    tilt_from_frame(h_grown, s_grown, phi, 0.78 * arrest)
                 } else {
-                    (h_steered, s_steered)
+                    (h_grown, s_grown)
                 };
                 if record {
                     cont_parents.push(cand.seg_idx);

@@ -1,7 +1,7 @@
 //! Shared shoot development in grower metres. The carbon solver supplies
 //! annual vigour, while counted cohorts supply the stock of terminal buds.
 use super::rng::{
-    add, any_perp, cross, dot, parallel_transport, rodrigues, scale, sub, unit_or, V3,
+    add, any_perp, cross, dot, norm, parallel_transport, rodrigues, scale, unit_or, V3,
 };
 use super::traits::Traits;
 use crate::math::Transcendental;
@@ -55,19 +55,33 @@ impl Traits {
     }
 }
 
-pub(super) fn steer(
-    h: V3,
-    target: V3,
-    tau: f64,
-    ortho: f64,
-    gradient: V3,
-    seek: f64,
-    droop: f64,
-) -> V3 {
-    let up = sub([0., 0., 1.], scale(h, h[2]));
-    let pull = scale(sub(target, scale(h, dot(target, h))), tau);
-    let turn = add(pull, scale(sub(scale(up, 8.), pull), ortho));
-    add(add(turn, scale(gradient, seek)), scale(up, -droop))
+/// The pull on a growing shoot, per metre of new wood: its righting toward
+/// `target`, the light it seeks and its own weight. `course` follows it.
+pub(super) fn pull(target: V3, tau: f64, ortho: f64, gradient: V3, seek: f64, droop: f64) -> V3 {
+    let righting = scale(target, tau * (1. - ortho));
+    let upright = [0., 0., 8. * ortho - droop];
+    add(add(righting, upright), scale(gradient, seek))
+}
+
+/// Where a shoot of heading `h` points after `length` metres of growth under
+/// a steady `pull`. The shoot rights itself all along its length, so the
+/// heading obeys `h' = pull - (pull . h) h`, and this is that equation's exact
+/// course: it nears the pull's own direction and never swings past it, however
+/// long the year's shoot. A short or weakly pulled shoot turns by
+/// `pull * length`.
+pub(super) fn course(h: V3, pull: V3, length: f64) -> V3 {
+    let k = norm(pull);
+    let x = k * length;
+    let left = (-x).exp_fixed();
+    // The length the pull acts over, (1 - e^-kl) / k, which is `length` at
+    // k = 0; the series holds where the quotient would lose its digits.
+    let reach = if x < 1e-4 {
+        length * (1. - x / 2. + x * x / 6.)
+    } else {
+        (1. - left) / k
+    };
+    let along = reach * (1. + left + dot(pull, h) * reach);
+    unit_or(add(scale(h, 2. * left), scale(pull, along)), h)
 }
 
 pub(super) fn lateral_frame(h: V3, sd: V3, phi: f64, angle: f64, orthotropy: f64) -> (V3, V3) {
@@ -94,7 +108,47 @@ pub(super) fn lateral_frame(h: V3, sd: V3, phi: f64, angle: f64, orthotropy: f64
 
 #[cfg(test)]
 mod tests {
+    use super::*;
     use crate::presets::Preset;
+
+    fn apart(a: V3, b: V3) -> f64 {
+        norm(cross(a, b)).atan2(dot(a, b))
+    }
+
+    #[test]
+    fn a_shoot_nears_its_pull_and_never_passes_it() {
+        let up = [0., 0., 1.];
+        for lean in [0.01_f64, 0.5, 1.5, 3.] {
+            let h = [lean.sin(), 0., lean.cos()];
+            let mut last = lean;
+            for rate in [0.1, 1., 4.8, 40., 4000.] {
+                let to = course(h, scale(up, rate), 0.9);
+                // The angle's own exact law: tan(a / 2) falls as e^-kl.
+                let exact = 2. * ((lean / 2.).tan() * (-0.9 * rate).exp()).atan();
+                assert!((apart(to, up) - exact).abs() < 1e-7, "{lean} {rate}");
+                assert!(to[0] >= 0. && apart(to, up) < last, "{lean} {rate}");
+                last = apart(to, up);
+            }
+        }
+    }
+
+    #[test]
+    fn a_shoot_grown_in_two_parts_points_where_one_grown_whole_does() {
+        let (h, pull) = (unit_or([1., 0.2, 0.3], [1., 0., 0.]), [0.4, -1.3, 2.9]);
+        let whole = course(h, pull, 0.8);
+        let parts = course(course(h, pull, 0.3), pull, 0.5);
+        assert!(apart(whole, parts) < 1e-7);
+    }
+
+    #[test]
+    fn a_weak_pull_turns_a_shoot_by_its_length() {
+        let h = [1., 0., 0.];
+        assert_eq!(course(h, [0.; 3], 0.9), h);
+        for rate in [1e-12, 1e-6, 0.9e-4 / 0.9, 1.1e-4 / 0.9, 1e-3] {
+            let turned = course(h, [0., 0., rate], 0.9)[2] / rate;
+            assert!((turned - 0.9).abs() < 1e-6, "{rate}: {turned}");
+        }
+    }
 
     #[test]
     fn self_weight_follows_diameter_through_the_reference_radius() {
