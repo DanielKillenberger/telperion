@@ -21,6 +21,8 @@ function to100(saved: any): Family {
   family.radii = { trunkRadius: family.radii.trunkRadius };
   const { lobes, lobeDepth, twistRate, ...surface } = family.surface;
   family.surface = surface;
+  const { divergence, ...canopy } = family.canopy;
+  family.canopy = canopy;
 
   // 0.5.0 drew the tree in full leaf with its flowers open. This keeps that day.
   const { bloom } = family, glow = family.supernatural.bloom, shift = bloom.seasonAdvance ?? 0;
@@ -52,6 +54,7 @@ Convert the flowering date too, as above. In 0.5.0 a tree always stood in full l
 | `/skeleton/*` except `seed`, `bias/supernatural` and `twigs/twig/diameter`, `internodeLength` and `stationsPerInternode` | Nothing read them. `/traits/form` shapes the crown. |
 | `/radii/*` except `trunkRadius` | Nothing read them. `/traits/wood` sizes the wood. |
 | `/shellDepth` | Nothing read it. |
+| `/canopy/divergence` | No grown tree read it. `/traits/form/phyllotaxisRad`, in radians, turns each leaf from the one before. |
 | `/surface/lobes`, `/surface/lobeDepth` | `/surface/cambialFluting`, 0 to 1. The ridges follow the tree's own roots and branches. Start near 0.3 and judge by eye. |
 | `/surface/twistRate` | `/surface/spiralGrain`, -1 to 1. A value of 1 is two full turns over the tree's height. |
 

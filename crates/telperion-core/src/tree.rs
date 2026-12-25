@@ -337,7 +337,7 @@ impl Tree {
     /// Whether `node` is the first node of a basal reiteration birth (`basitony > 0`).
     /// O(1) `false` on every dormant (`basitony == 0.0`) or hand-built tree.
     #[inline]
-    pub(crate) fn is_basal_reiter(&self, node: usize) -> bool {
+    pub fn is_basal_reiter(&self, node: usize) -> bool {
         !self.basal_reiters.is_empty()
             && u32::try_from(node).is_ok_and(|id| self.basal_reiters.binary_search(&id).is_ok())
     }

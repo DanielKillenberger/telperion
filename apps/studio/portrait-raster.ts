@@ -275,8 +275,8 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
       const [x, y, z] = turn(leafPosition(words, batch.reference));
       const [side, axis, face] = leafRotation(words).map(turn);
       // Height stands in for the sky a leaf sees; the card has no shade to read.
-      // The rule reads the leaf's own axis, from before the portrait's turn.
-      const across = cos * axis[0] - sin * axis[2];
+      // The rule reads the leaf's own side, from before the portrait's turn.
+      const across = cos * side[0] - sin * side[2];
       const turning = clock > 0 && kept < 1 && (1 + across) / 2 >= kept;
       const tint = bloom ? palette.bloom : marked ? palette.withered
         : turning ? palette.autumn(clock, (y - bottom) / (top - bottom || 1), across) : palette.leaf;

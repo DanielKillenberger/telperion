@@ -87,7 +87,7 @@ PACK = {
 }
 
 
-def numbers(dbh=0.25, stems=1, shoots=0):
+def numbers(dbh=0.25, stems=1):
     seeds = [
         {
             "height_m": h,
@@ -101,18 +101,14 @@ def numbers(dbh=0.25, stems=1, shoots=0):
         }
         for h in (9, 10, 11)
     ]
-    return {"seeds": seeds, "florets": 0, "leaflets": 1, "display_phase": 0.5, "basal_shoots": shoots}
+    return {"seeds": seeds, "florets": 0, "leaflets": 1, "display_phase": 0.5}
 
 
 class Numbers(unittest.TestCase):
-    def test_a_trunk_among_several_stems_is_not_proven(self):
-        thick = [f[:2] for f in rules.judge(PACK, numbers(dbh=0.9), 50, 0.5)]
-        self.assertEqual(thick, [("S", "major")])
-        for several in ({"stems": 3}, {"shoots": 0.4}):
-            self.assertEqual(rules.judge(PACK, numbers(dbh=0.9, **several), 50, 0.5), [])
-        tree = {"families": [{"age": 50, "bloom": {"displayPhase": 0.5}}]}
-        self.assertIn("not proven", bundle.sheet(PACK, tree, "x", numbers(stems=3)))
-        self.assertNotIn("not proven", bundle.sheet(PACK, tree, "x", numbers()))
+    def test_a_trunk_too_thick_is_a_fault_whatever_the_stems(self):
+        for stems in ({}, {"stems": 3}):
+            thick = [f[:2] for f in rules.judge(PACK, numbers(dbh=0.9, **stems), 50, 0.5)]
+            self.assertEqual(thick, [("S", "major")])
 
 
 class Run(unittest.TestCase):

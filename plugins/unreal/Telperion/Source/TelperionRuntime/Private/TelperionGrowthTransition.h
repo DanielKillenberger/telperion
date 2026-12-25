@@ -21,7 +21,8 @@ struct FTelperionGrowthTransition
     static float AxisOf(const TelperionFoliageInstance& Inst)
     {
         if ((Inst.organ_flag & TELPERION_ORGAN_WITHERED_BIT) != 0) return -1.f;
-        const FVector3f Axis(Inst.transform[4], Inst.transform[5], Inst.transform[6]);
+        // The leaf's side, as `leaf_turn` in the core reads it.
+        const FVector3f Axis(Inst.transform[0], Inst.transform[1], Inst.transform[2]);
         return FMath::Clamp(0.5f + 0.5f * Axis.GetSafeNormal().X, 0.f, 1.f);
     }
 

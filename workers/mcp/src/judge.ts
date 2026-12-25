@@ -28,7 +28,7 @@ export interface Case {
   sizes?: Partial<Record<typeof SIZES[number], Size>>;
   notes?: string;
   photographs?: Photograph[];
-  display_phase: number; leaflets: number; florets: number; basal_shoots: number;
+  display_phase: number; leaflets: number; florets: number;
   specimens: Specimen[];
   /** What every parameter stands at, for the moves; the judge does not see it. A page opened before this was asked for sends none. */
   values?: Values;
@@ -61,10 +61,6 @@ export function wrong(input: Case): string | null {
   return null;
 }
 
-/** A trunk's thickness is not proven where a plant may stand on several stems:
- *  the measuring function leaves out stems that began as side shoots at the ground. */
-const severalStems = (c: Case) => c.basal_shoots > 0 || c.specimens.some(s => (s.stems ?? 1) !== 1);
-
 /** The numbers against the sizes given and against each other. */
 export function numbers(c: Case): Finding[] {
   const out = specimens(c.specimens);
@@ -81,8 +77,8 @@ export function numbers(c: Case): Finding[] {
   const grown = c.age >= 40 || ((c.sizes?.height_m?.high ?? 99) < 6 && c.age >= 8);
   out.push(...beyond("S", "height", middle("height_m"), "m", span("height_m"), 1.25, 0.5, grown),
     ...beyond("H", "spread", middle("crown_width_m"), "m", span("spread_m"), 1.6, 0.4, grown));
-  if (!severalStems(c)) out.push(...beyond("S", "trunk", middle("dbh_m"), "m", span("trunk_diameter_m"), 1.5, 0, false));
-  out.push(...beyond("Z", "leaf", middle("leaf_length_m"), "cm", span(c.leaflets > 1 ? "leaflet_length_m" : "leaf_length_m"),
+  out.push(...beyond("S", "trunk", middle("dbh_m"), "m", span("trunk_diameter_m"), 1.5, 0, false),
+    ...beyond("Z", "leaf", middle("leaf_length_m"), "cm", span(c.leaflets > 1 ? "leaflet_length_m" : "leaf_length_m"),
     1.5, 0.5, c.display_phase > 0.42 && c.display_phase < 0.85));
   return out;
 }
@@ -108,7 +104,7 @@ export function sheet(c: Case): string {
     lines.push("What the maker says sources give. Nobody has checked it:", "<maker>", ...sizes, ...(c.notes ? [given(c.notes, 4000)] : []), "</maker>", "");
   }
   lines.push("Measured on specimens 1, 2, 3:", measured("height", "height_m", 1, "m"), measured("spread", "crown_width_m", 1, "m"),
-    measured("trunk thickness at 1.3 m", "dbh_m", 100, "cm") + (severalStems(c) ? " (not proven: it may stand on several stems)" : ""),
+    measured("trunk thickness at 1.3 m, of the thickest stem", "dbh_m", 100, "cm"),
     measured("typical blade or leaflet length", "leaf_length_m", 100, "cm"), `- flowers or fruits drawn: ${c.florets}`);
   return lines.join("\n");
 }
@@ -175,7 +171,7 @@ export async function judge(env: Env, c: Case, who: string): Promise<object> {
   const refused = wrong(c);
   if (refused) return { answer: "not_judged", why: refused };
   const counted = numbers(c);
-  const rest = { measured: c.specimens, numbers: counted.map(told), ...(severalStems(c) && { trunk_thickness: "not proven: this plant may stand on several stems" }) };
+  const rest = { measured: c.specimens, numbers: counted.map(told) };
   const none = (why: string) => ({ answer: "not_judged", why, ...rest });
   if (!env.JUDGE_KEY || !env.JUDGE_MODEL) return none("This server has no judge configured, so nobody looked at the tree. Here are the numbers alone.");
   if (!await spend(env, "judge", who)) return none("Today's number of judgements is used up.");

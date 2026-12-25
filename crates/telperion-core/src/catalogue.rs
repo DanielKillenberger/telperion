@@ -154,6 +154,11 @@ const RETIRED: &[(&str, &str)] = &[
         "/skeleton/twigs/divergence is retired: use /traits/form/phyllotaxisRad",
     ),
     (
+        "/canopy/divergence",
+        "/canopy/divergence is retired: no grown tree read it; use \
+         /traits/form/phyllotaxisRad, in radians",
+    ),
+    (
         "/skeleton/twigs/hang",
         "/skeleton/twigs/hang is retired: use /traits/form/twigDroopLo and \
          /traits/form/twigDroopHi",

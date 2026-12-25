@@ -58,13 +58,6 @@ def month(phase):
     return int((phase * 365.25 - 10.5) % 365.25 // 30.44) + 1
 
 
-def several_stems(n):
-    """Whether a plant may stand on more than one stem. Its trunk thickness is then
-    not proven: `species_measure` leaves out stems that began as side shoots at the
-    ground (R8 of the spec "A grown tree's leaves sit the way its species says")."""
-    return bool(n["basal_shoots"]) or any((s.get("stems") or 1) != 1 for s in n["seeds"])
-
-
 def beyond(letter, what, value, unit, span, over, under, check_low=True):
     """A value outside its range by a ratio is a fault when two sites give the range or
     when it is outside by twice as much; else it is a question. A short tree may only be young.
@@ -121,8 +114,7 @@ def judge(pack, n, age, phase):
 
     out += beyond("S", "height", h, "m", r.get("height_m", none), 1.25, 0.5, grown)
     out += beyond("H", "spread", w, "m", r.get("spread_m", none), 1.6, 0.4, grown)
-    if not several_stems(n):
-        out += beyond("S", "trunk", d, "m", r.get("trunk_diameter_m", none), 1.5, 0, False)
+    out += beyond("S", "trunk", d, "m", r.get("trunk_diameter_m", none), 1.5, 0, False)
     # The length measured is one blade or one leaflet; leaves just out of the bud are small.
     key = "leaflet_length_m" if n["leaflets"] > 1 else "leaf_length_m"
     out += beyond("Z", "leaf", mid("leaf_length_m"), "cm", r.get(key, none), 1.5, 0.5, 0.42 < phase < 0.85)

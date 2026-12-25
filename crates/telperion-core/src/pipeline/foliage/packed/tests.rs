@@ -257,6 +257,7 @@ fn every_preset_placement_round_trips_inside_r2() {
             Some(super::super::TwigPlacement {
                 internode_length: twig.internode_length,
                 stations_per_internode: twig.stations_per_internode,
+                ..super::super::TwigPlacement::default()
             }),
             Reference::grown(tree, super::super::Reach::of(&family).unwrap()),
         )

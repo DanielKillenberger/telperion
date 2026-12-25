@@ -1146,7 +1146,8 @@ fn leaf_flush(rgb: vec3f, uv: vec2f, seed: vec2f, sky: f32, amount: f32) -> vec3
     return saturate(rgb + amount * (rgb * gain + saturation));
 }
 
-// Shared with foliage::leaf_senescence. The packed blade axis survives compaction.
+// Shared with foliage::leaf_senescence. `axis_x` is the x of the leaf's side,
+// which no pose row turns; the packed rotation survives compaction.
 fn leaf_senescence(clock: f32, sky: f32, axis_x: f32) -> f32 {
     let delay = 0.38 * (1.0 - sky) + 0.08 * (1.0 + axis_x);
     return saturate((clock - delay) / 0.46);

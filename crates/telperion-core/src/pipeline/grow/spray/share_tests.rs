@@ -7,9 +7,9 @@ fn sagebrush() -> Family {
     params::overlay(&Preset::EuropeanBeech.parameters(), &recipe).unwrap()
 }
 
-/// The shoot of `f` in a year `reach` as good for its shoots as its own, its
-/// length and the share of a whole one it is.
-fn shoot(f: &Family, blade: &Element, reach: f64, opposite: f64) -> (Element, f64, f64) {
+/// The shoot of `f` in a year `reach` as good for its shoots as its own, and
+/// the share of a whole one it is.
+fn shoot(f: &Family, blade: &Element, reach: f64, opposite: f64) -> (Element, Shoot, f64) {
     let mut traits = f.traits.to_traits();
     traits.shoot_max_m *= reach;
     let area = element_optical_area(blade);
@@ -18,15 +18,24 @@ fn shoot(f: &Family, blade: &Element, reach: f64, opposite: f64) -> (Element, f6
         SHOOTLET_TARGET_AREA,
         &traits,
         &f.element,
-        f.canopy.spray_flatten,
+        &CanopyParams {
+            spray_flatten: f.canopy.spray_flatten,
+            opposite_leaves: opposite,
+            ..Default::default()
+        },
         None,
-        opposite,
-        0.,
     )
     .unwrap();
     drawn.validate().unwrap();
     let share = shoot_share(&traits, &f.element, SHOOTLET_TARGET_AREA / area);
     (drawn, run, share)
+}
+
+/// The leaf area a shoot carries, in leaves.
+fn carried((drawn, shoot): (&Element, &Shoot), blade: &Element) -> f64 {
+    let seats = shoot.seats().map(|s| s.size * s.size);
+    let copies = seats.reduce(|a, b| a + b).unwrap_or(1.);
+    copies * element_optical_area(drawn) / element_optical_area(blade)
 }
 
 #[test]
@@ -70,7 +79,6 @@ fn a_shoot_gains_leaves_and_length_by_degree_as_twigs_lengthen() {
         (scaled(6., 0.15), 1e-3),
     ] {
         let blade = crate::pipeline::foliage::build_element(f.element).unwrap();
-        let leaf = element_optical_area(&blade);
         // Where a leaf sits: its vertex nearest the point it turns about.
         let foot = (0..blade.positions.len())
             .min_by(|&a, &b| {
@@ -86,7 +94,8 @@ fn a_shoot_gains_leaves_and_length_by_degree_as_twigs_lengthen() {
             for step in 0.. {
                 let reach = pace * f64::from(step);
                 let (drawn, run, share) = shoot(&f, &blade, reach, opposite);
-                let area = element_optical_area(&drawn) / leaf;
+                let area = carried((&drawn, &run), &blade);
+                let run = run.length;
                 let first = drawn.positions[foot].y;
                 // A fan of scales starts at its seat, 3 mm up the twig.
                 let end = run.max(0.003) + 1e-3;
@@ -142,9 +151,8 @@ fn a_shoot_of_needles_carries_the_share_it_is_placed_by() {
     let f = needled(15., 1.32);
     let blade = crate::pipeline::foliage::build_element(f.element).unwrap();
     let needles = |reach| {
-        let (drawn, _, share) = shoot(&f, &blade, reach, 0.);
-        let count = element_optical_area(&drawn) / element_optical_area(&blade);
-        (count, share)
+        let (drawn, run, share) = shoot(&f, &blade, reach, 0.);
+        (carried((&drawn, &run), &blade), share)
     };
     let (whole, _) = needles(40.);
     let mut cut_short = 0;

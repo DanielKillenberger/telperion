@@ -111,7 +111,9 @@ fn every_preset_is_the_family_it_was() {
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
         // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
         // A forking flower stalk appends /bloom/stalkBranching at wire 465, zero in every preset.
-        4_027_671_642_737_329_439,
+        // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
+        // the spruce's lean.
+        14_197_884_668_192_556_917,
         "{}",
         digest(&text)
     );
@@ -217,7 +219,9 @@ fn every_walk_is_the_walk_it_was() {
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
         // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
         // A forking flower stalk appends /bloom/stalkBranching at wire 465, zero in every preset.
-        9_520_464_360_417_011_979,
+        // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
+        // the spruce's lean.
+        4_618_528_721_196_731_995,
         "{}",
         digest(&text)
     );
@@ -287,7 +291,9 @@ fn every_override_reads_and_writes_as_it_did() {
         // a-fan-palm-s-leaf-is-one-blade adds /canopy/leafletJoin at wire 463.
         // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
         // A forking flower stalk appends /bloom/stalkBranching at wire 465, zero in every preset.
-        7_628_173_344_495_773_275,
+        // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
+        // the spruce's lean.
+        12_277_864_348_109_709_295,
         "{}",
         digest(&text)
     );
@@ -390,7 +396,9 @@ fn every_refusal_is_the_refusal_it_was() {
         // Moss on bark appends /material/barkMoss at wire 464, and the date palm sets it to 0.
         // A forking flower stalk appends /bloom/stalkBranching at wire 465, zero in every preset,
         // and the florets a cluster have no highest count.
-        14_317_846_000_210_029_744,
+        // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
+        // the spruce's lean.
+        11_375_999_044_080_767_258,
         "{}",
         digest(&text)
     );

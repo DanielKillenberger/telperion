@@ -15,7 +15,7 @@ const CELL: f64 = 4.0;
 const PER_CROWDING: f64 = 0.10;
 
 /// Bits an axis of the Morton codes holds.
-const BITS: u32 = 16;
+const BITS: u32 = 10;
 
 /// How many times its size a leaf is drawn at where a `share` of the full
 /// crown stands for all of it, so the crown keeps its cover. `leaf_enlarged`
@@ -36,10 +36,12 @@ pub(super) fn overlap(
     if !(box_edge > 0.0 && cell > 0.0) {
         return 0.0;
     }
-    // Cells halve an axis at a time, so the size asked for lies between two.
-    let depth = (box_edge / cell).log2().clamp(0.0, f64::from(BITS - 1));
-    let [wide, narrow] = [0, 1].map(|k| sharing(codes.clone(), depth as u32 + k).ln());
-    let crowding = (wide + (narrow - wide) * depth.fract()).exp();
+    // Cells halve an axis at a time, so the size asked for lies between two,
+    // or past the narrowest the codes can tell, where the trend goes on.
+    let depth = (box_edge / cell).log2().max(0.0);
+    let from = depth.min(f64::from(BITS - 1)).floor();
+    let [wide, narrow] = [0, 1].map(|k| sharing(codes.clone(), from as u32 + k).ln());
+    let crowding = (wide + (narrow - wide) * (depth - from)).exp().max(1.0);
     // A share of a crown shows that share of each leaf's neighbours.
     let whole = 1.0 + (crowding - 1.0) / f64::from(instances.source_prefix);
     (PER_CROWDING * whole.ln()).clamp(0.0, 1.0) as f32

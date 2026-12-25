@@ -77,7 +77,9 @@ pub(super) fn outputs(
             };
             let mut prepared = stage::prepare(tree, &inputs.plan, prepare, prepare.leaves)?;
             // Here the element is drawn; the taper before it only measures.
-            prepared.element = prepared.element.map(super::foliage::complete);
+            let mates = prepared.axis.mates();
+            let drawn = |e| super::foliage::complete(e, mates);
+            prepared.element = prepared.element.map(drawn);
             let seat = match (seats, request.wood) {
                 (false, _) => Ok(Seat::Free),
                 (true, false) => Ok(Seat::Own),
@@ -405,7 +407,6 @@ pub(super) fn carried_sprays(
     axils: Option<&mut Vec<crate::pipeline::foliage::Axil>>,
     keys: Option<&mut Vec<u64>>,
 ) -> Result<Instances> {
-    let p = &input.canopy;
     super::grow::place_carried_sprays(
         tree,
         carried,
@@ -420,13 +421,9 @@ pub(super) fn carried_sprays(
         } else {
             input.element.scale_appress
         },
-        p.spray_flatten,
+        (&input.canopy, input.envelope.height),
         prepared.reference.unwrap_or_default(),
-        p.max_instances,
         prefix,
-        p.opposite_leaves,
-        (p.apical_tuft, p.basal_shedding * input.envelope.height),
-        (p.scatter, p.size_variation),
         owners,
         coverage,
         axils,

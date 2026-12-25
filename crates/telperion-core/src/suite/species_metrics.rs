@@ -325,6 +325,43 @@ fn breast_height_counts_every_continuation_system_crossing_it() {
     // And a lateral crossing the plane is no system: it is read by none.
     assert_eq!(stems(&forked(1.0, 4.0, false)), 1);
 }
+/// A shrub's stems begin as side shoots at the ground; the thickest of them at
+/// breast height is the one reported, and a limb on one of them is not.
+#[test]
+fn breast_height_reads_the_thickest_stem_that_began_at_the_ground() {
+    let (_, e, _) = fixture();
+    let mut t = forked(0.05, 4.0, false);
+    (t.nodes[3].radius, t.nodes[3].start_radius) = (0.35, 0.35);
+    t.nodes[3].stem = true;
+    t.basal_reiters = vec![3];
+    let mut limb = t.nodes[3].clone();
+    limb.parent = Some(3);
+    limb.position = Vec3::new(2., 1., 0.);
+    (limb.radius, limb.start_radius) = (0.4, 0.4);
+    t.nodes.push(limb);
+    let m = measure(&t, &[], &e, 0, &Instances::default()).unwrap();
+    assert_eq!(m["dbh_m"]["stems"], 2);
+    assert!((m["dbh_m"]["value"].as_f64().unwrap() - 0.7).abs() < 1e-9);
+}
+/// A leaf of a tuft can shrink to nothing. It draws nothing, and the others
+/// are measured as they are.
+#[test]
+fn a_leaf_of_no_size_is_left_out_of_the_measure() {
+    use telperion_core::foliage::{build_element, ElementParams};
+    let (t, _, instances) = fixture();
+    let e = build_element(ElementParams::default()).unwrap();
+    let one = measure(&t, &[0., 4., 0.], &e, 1, &instances).unwrap();
+    let mut with = instances.clone();
+    with.leaves.push([
+        with.leaves[0][0],
+        with.leaves[0][1],
+        with.leaves[0][2] & 0xffff,
+    ]);
+    let two = measure(&t, &[0., 4., 0.], &e, 2, &with).unwrap();
+    for key in ["foliage_length_m", "leaf_area_m2"] {
+        assert_eq!(two[key], one[key]);
+    }
+}
 
 /// A shrub whose twigs are shorter than a leafy shoot draws its leaves at the
 /// length its parameters set. Its shoots were shrunk to the twig, and the
@@ -390,7 +427,7 @@ fn nearly_equal_stems_are_counted_at_half_height_and_at_the_foot() {
 fn leaves_are_read_for_their_hang_and_the_gaps_between_them() {
     let (t, e, _) = fixture();
     // A leaf at each point, its axis turned `down` degrees below level.
-    let crown = |points: &[(f64, f64, f64)], down: f64| {
+    let placed = |points: &[(f64, f64, f64)], down: f64| {
         let (sin, cos) = down.to_radians().sin_cos();
         let mut leaves = Instances::new(Reference::spanning(
             Vec3::new(-20., 0., -20.),
@@ -402,8 +439,10 @@ fn leaves_are_read_for_their_hang_and_the_gaps_between_them() {
                 s, c, 0., 0., c, -s, 0., 0., 0., 0., -1., 0., x as f32, y as f32, z as f32, 1.,
             ]);
         }
-        measure(&t, &[0., 4., 0.], &e, points.len(), &leaves).unwrap()
+        leaves
     };
+    let read = |leaves: &Instances| measure(&t, &[0., 4., 0.], &e, leaves.len(), leaves).unwrap();
+    let crown = |points: &[(f64, f64, f64)], down: f64| read(&placed(points, down));
     let block = |keep: fn(i32) -> bool| -> Vec<(f64, f64, f64)> {
         let cells = |n: i32| (0..n).map(|v| f64::from(v) / 2.);
         let layers = (0..32).filter(|y| keep(*y)).map(|y| f64::from(y) / 2.);
@@ -418,6 +457,12 @@ fn leaves_are_read_for_their_hang_and_the_gaps_between_them() {
     // Whole, it has no gap; in tiers, every second pair of layers is empty.
     let share = |m: &serde_json::Value| m["crown_open_share"]["value"].as_f64().unwrap();
     assert!(share(&closed) < 0.05, "{}", share(&closed));
-    let tiers = share(&crown(&block(|y| y % 4 < 2), 30.));
+    let mut tiered = placed(&block(|y| y % 4 < 2), 30.);
+    let tiers = share(&read(&tiered));
     assert!((0.4..0.55).contains(&tiers), "{tiers}");
+    // Leaves shrunk to nothing close none of the gaps they stand in.
+    let gone = placed(&block(|y| y % 4 >= 2), 30.).leaves;
+    let no_size = |[a, b, c]: [u32; 3]| [a, b, c & 0xffff];
+    tiered.leaves.extend(gone.into_iter().map(no_size));
+    assert_eq!(share(&read(&tiered)), tiers);
 }

@@ -93,6 +93,5 @@ So judging is cheap, and repair is over nine tenths of the time. Close the gaps 
 ## What it cannot say yet
 
 - Whether a tree is good enough. On ten trees the owner had judged, the check refused five of the six good ones, though its main findings were real (`.flow/evidence/the-check-learns-from-the-owner/TEN.md`). So the findings stay and the grade is gone.
-- The trunk thickness of a plant with several stems: the measuring function leaves out stems that began as side shoots at the ground. Such a trunk is marked "not proven" and is no fault. The fix is R8 of the open spec `a-grown-tree-s-leaves-sit-the-way-its-species-says`.
 
 `python3 -m unittest discover -s scripts/tree-check` tests the rules, the endings, the layout of a run and the filing, without a model, a tree or the network.

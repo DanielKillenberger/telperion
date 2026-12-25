@@ -83,7 +83,6 @@
 # A 9 cm blade scaled by 1.03 with less spread, so the largest leaf stays inside
 # the sourced 4 to 10 cm.
 /canopy/size = 1.03
-/canopy/divergence = 180.0
 /canopy/axillaryFlush = 1.0
 /canopy/scatter = 82.0
 /canopy/sizeVariation = 0.075

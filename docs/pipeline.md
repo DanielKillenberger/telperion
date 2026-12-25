@@ -284,6 +284,15 @@ primary leaf station. Its three progressively smaller blades fan from the
 same seat. They reach 75%, 62% and 48% of primary size at full expansion.
 The primary spacing and azimuth follow the existing phyllotaxis parameters.
 
+A leaf stands by one law (`foliage/station.rs`, `axis`): it points straight
+off its twig, plus `forwardLean` along the twig, plus `leanRise` along it on
+the upper side alone, plus `outward` away from the trunk, plus `upward`. A
+broad shoot's leaves each have a place of their own, so each follows the law
+where it stands. The needles of all shoots share one mesh, so they follow it
+on a level shoot that heads away from the trunk (`spray.rs`, `needle_axis`).
+`cauline` is the share of the leafy twigs that bear leaves, drawn per twig
+from its key. Turning a leaf never moves the base of its petiole.
+
 On needle-scale composite shoots, `oppositeLeaves` blends the spiral toward
 pairs spaced about 9 mm apart. Each node turns a quarter turn and carries
 the same small azimuth offset for both leaves. The first pair straddles
@@ -298,7 +307,7 @@ section still controls roll. Single leaves retain their separate pairing rule.
 
 At expansions of at least `f32::EPSILON` (below this the float mesh cannot resolve the blades), station placement, reservation and the field plan
 count three extra blades per retained station. Each uses the station's
-distal motion owner and ground contact solver. Carried crowns count sprays.
-They allocate sites from the original element and draw a seeded fan within
+distal motion owner and ground contact solver. Carried crowns count each leaf
+of a broad shoot, and a needle shoot as one. They allocate sites from the original element and draw a seeded fan within
 the shared leaf geometry, so the entire tuft moves with its primary. The
 parameter stays dormant on crowns with rosette fronds and defaults to zero.

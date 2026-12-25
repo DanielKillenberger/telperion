@@ -219,11 +219,10 @@ export function createChecks(meter: Meter, patience = PATIENCE_MS) {
       const { pictures, florets } = await draw(host, bench, seeds.map(seed => ({ ...params, seed })), measured, signal);
       signal.throwIfAborted();
       job.stage = "asking the judge";
-      const { form } = params.family.traits;
       const given = args as Pick<Case, "kind" | "description" | "sizes" | "photographs">;
       const said: Judged = await bench.ask("judge", { ...given, common: draft.common_name.trim() || "unnamed", scientific: draft.scientific_name.trim(),
         age: params.family.age, notes: draft.notes, display_phase: params.family.bloom.displayPhase, leaflets: params.family.canopy.leafletCount,
-        florets, basal_shoots: Math.max(form.basalBudRelease, form.basitony), specimens: measured, pictures,
+        florets, specimens: measured, pictures,
         values: Object.fromEntries(PATHS.map(path => [path, readRow(params.family, path)])) } satisfies Case);
       if (said.findings && !signal.aborted) faults.set(family, said.findings.filter(f => f.severity === "fatal" || f.severity === "major").map(f => f.text));
       return said;

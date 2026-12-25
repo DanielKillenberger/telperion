@@ -217,10 +217,7 @@ fn rotation_word(columns: &[Vec3; 3]) -> u32 {
             codes[slot] = code;
             word |= (code as u32) << (slot * 10);
         }
-        let v: Vec<f64> = codes
-            .iter()
-            .map(|c| c / CODES * (2.0 * RANGE) - RANGE)
-            .collect();
+        let v = codes.map(|c| c / CODES * (2.0 * RANGE) - RANGE);
         let dropped = (1.0 - v[0] * v[0] - v[1] * v[1] - v[2] * v[2])
             .max(0.0)
             .sqrt();
@@ -246,6 +243,13 @@ pub(crate) fn rotation_columns(word: u32) -> [Vec3; 3] {
         _ => [a, b, c, dropped],
     };
     columns(&q)
+}
+
+/// The draw, from -1 to 1, that says which leaves turn first and which last
+/// the winter: the x of the leaf's side. A leaf tips about its side, so one
+/// that hangs keeps the draw it had standing.
+pub(crate) fn leaf_turn(word: u32) -> f32 {
+    rotation_columns(word)[0].x as f32
 }
 
 /// The quaternion (w, x, y, z) of a rotation whose columns are these, each

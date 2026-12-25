@@ -28,10 +28,17 @@ fn splayed(opp: f64, appress: f64, flatten: f64, splay: f64) -> Vec<[Vec3; 3]> {
             scale_appress: appress,
             ..Default::default()
         },
-        flatten,
+        &CanopyParams {
+            spray_flatten: flatten,
+            opposite_leaves: opp,
+            leaf_splay: splay,
+            // Needles lean along the shoot, and neither up nor outward.
+            forward_lean: 0.9,
+            upward: 0.,
+            outward: 0.,
+            ..Default::default()
+        },
         None,
-        opp,
-        splay,
     )
     .unwrap();
     spray
@@ -171,17 +178,19 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
     let mut traits = f.traits.to_traits();
     // Twigs with room for a whole shoot.
     traits.shoot_max_m *= 1.4;
-    let (spray, axis) = build_composite_spray(
+    let (spray, shoot) = build_composite_spray(
         build_element(f.element).unwrap(),
         SHOOTLET_TARGET_AREA,
         &traits,
         &f.element,
-        0.,
+        &CanopyParams {
+            opposite_leaves: 1.,
+            ..Default::default()
+        },
         None,
-        1.,
-        0.,
     )
     .unwrap();
+    let axis = shoot.length;
     let len = axis * 4.;
     let tip = len + 0.72 * axis;
     let tree = Tree {
@@ -200,7 +209,7 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         ],
         ..Default::default()
     };
-    let support = SprayAxis::new(axis, 12., 1., &f.element, &traits);
+    let support = SprayAxis::new(shoot, 12., 1., &f.element, &traits);
     assert_eq!(support.share, 1.);
     let area = 12. * element_optical_area(&spray);
     let crown = CarriedCrown {
@@ -238,13 +247,19 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         &spray,
         support,
         0.,
-        0.,
+        (
+            &CanopyParams {
+                spray_flatten: 0.,
+                opposite_leaves: 1.,
+                scatter: 0.,
+                size_variation: 0.15,
+                max_instances: 64,
+                ..Default::default()
+            },
+            1.,
+        ),
         rf,
-        64,
         1.,
-        1.,
-        (0., 0.),
-        (0., 0.15),
         Some(&mut owners),
         None,
         None,
@@ -290,10 +305,12 @@ fn fractional_needles_below_float_resolution_leave_valid_sprays() {
                     scale_appress: sa,
                     ..f.element
                 },
-                sf,
+                &CanopyParams {
+                    spray_flatten: sf,
+                    opposite_leaves: opp,
+                    ..Default::default()
+                },
                 None,
-                opp,
-                0.,
             )
             .unwrap();
             spray.validate().unwrap();
@@ -311,7 +328,8 @@ fn tiling_share_starts_at_the_needle_boundary_and_tracks_opposite_leaves() {
     use super::super::foliage_pack::SprayAxis;
     let needle = Preset::NorwaySpruce.parameters().element;
     let traits = Preset::NorwaySpruce.parameters().traits.to_traits();
-    let tile = |run, ratio, opp| SprayAxis::new(run, ratio, opp, &needle, &traits).tile_share;
+    let tile =
+        |run, ratio, opp| SprayAxis::new(Shoot::mesh(run), ratio, opp, &needle, &traits).tile_share;
     let share = |ratio, opposite| tile(0.023, ratio, opposite);
     for ratio in [0., 5., 7.5, 9.75, 12., 65.] {
         assert_eq!(share(ratio, 0.).to_bits(), 0_f64.to_bits());
@@ -359,7 +377,7 @@ fn rosemary_highest_shoot_coverage() {
     )
     .unwrap();
     assert_eq!(plan.axis.tile_share, 1.);
-    let cutoff = 0.4 * plan.axis.length;
+    let cutoff = 0.4 * plan.axis.shoot.length;
     let mut bare = 0.;
     let mut total = 0.;
     let mut short = 0.;

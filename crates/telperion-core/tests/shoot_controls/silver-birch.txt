@@ -16,7 +16,6 @@
 /canopy/clumpSpan = 0.5
 /canopy/outward = 0.0
 /canopy/upward = -0.35
-/canopy/divergence = 180.0
 /canopy/sizeVariation = 0.3
 /material/barkRed = 0.78
 /material/barkGreen = 0.76

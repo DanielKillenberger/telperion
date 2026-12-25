@@ -137,7 +137,7 @@ How many leaf stations sit at each joint, each turned its own share of a full tu
 - read by plan, expand; removed growth path: as the direct build
 - checked: Twig site, rank 2, as invalid value `twig stationsPerInternode`
 - dormant: a crown of fronds (`rosetteFronds` above zero)
-- note: Conflicting bounds: the canopy check admits 1 to 64 (`twig stations`), and this check's 1 to 32 answers first. With `canopy.divergence` it sets the phyllotaxis.
+- note: Conflicting bounds: the canopy check admits 1 to 64 (`twig stations`), and this check's 1 to 32 answers first. With `/traits/form/phyllotaxisRad` it sets the phyllotaxis.
 - blend: rounded to the nearest; tuning: `twig_stations_per_internode` (leaf stations at each joint, spread around the shoot), window its bounds (validated bound), steps 1 and 2, presets span [1, 4]
 
 ## `/radii`
@@ -254,7 +254,7 @@ Wood at or below this fraction of the root radius bears foliage of its own, besi
 - real, share of root radius, [0, 1], default 0
 - read by plan, expand; removed growth path: measured against the root node, and capped by `twig.bearingDiameter`
 - checked: Canopy site, rank 0, as invalid input `shoot radius`
-- dormant: a crown of fronds (`rosetteFronds` above zero)
+- dormant: every grown tree: only leaves set along bare wood read it
 - note: Above zero the leaf box uses the trunk radius.
 - blend: linear; tuning: `canopy_shoot_radius` (the share of the root radius at or below which wood bears foliage of its own; at zero no wood beyond the twig layer bears foliage of its own, and any rise starts clothing it), window its bounds (validated bound), steps 0.005 and 0.01, presets span [0, 0.0375]
 
@@ -267,17 +267,6 @@ Metres between leaves along a shoot, as a share of the tree's height. Raising it
 - checked: Canopy site, rank 1, as invalid input `foliage spacing`
 - dormant: only a placement with no twig table reads it, which no production caller passes
 - blend: linear; tuning: none
-
-### `/canopy/divergence`
-
-The degrees each successive leaf is turned around its shoot. Raising it turns the next leaf further round, so the leaves spiral differently.
-
-- real, degrees, [-1000000000, 1000000000], default 137.508
-- read by expand; removed growth path: as the direct build
-- checked: Canopy site, rank 2, as invalid input `divergence`
-- dormant: a crown of fronds (`rosetteFronds` above zero)
-- note: Past a phase-error bound, station preparation leaves the GPU for the CPU.
-- blend: degrees along the shorter arc; tuning: `foliage_divergence` (the degrees each successive leaf is turned around its shoot), window its bounds (validated bound), steps 15 and 30, presets span [116.262, 201.246]
 
 ### `/canopy/clump` (deprecated)
 
@@ -306,18 +295,18 @@ How far a leaf turns away from the trunk. Raising it points the leaves outward, 
 - real, -, [-1, 1], default 0.6
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 4, as invalid input `outward`
-- dormant: a crown of fronds (`rosetteFronds` above zero)
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one), or broad leaves combed flat (`sprayFlatten` one and `oppositeLeaves` zero)
 - note: Rosette fronds ignore it.
 - blend: linear; tuning: `leaf_outward` (how far a leaf turns away from the trunk), window its bounds (validated bound), steps 0.25 and 0.5
 
 ### `/canopy/upward`
 
-How far a leaf turns toward the sky. Raising it tips the leaves up.
+How far a leaf turns toward the sky, against a radial of length 1. Raising it tips the leaves up; at -1 a level leaf points half down, at -4 it hangs.
 
-- real, -, [-1, 1], default 0.35
+- real, -, [-4, 1], default 0.35
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 5, as invalid input `upward`
-- dormant: a crown of fronds (`rosetteFronds` above zero)
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one), or broad leaves combed flat (`sprayFlatten` one and `oppositeLeaves` zero)
 - note: Rosette fronds ignore it.
 - blend: linear; tuning: `leaf_upward` (how far a leaf turns toward the sky), window its bounds (validated bound), steps 0.25 and 0.5
 
@@ -328,7 +317,7 @@ Lean along the shoot, as a fraction of the radial off the wood.
 - real, share of the radial, [-1, 1], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 6, as invalid input `forward lean`
-- dormant: a crown of fronds (`rosetteFronds` above zero)
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one), or broad leaves combed flat (`sprayFlatten` one and `oppositeLeaves` zero)
 - blend: linear; tuning: `leaf_forward_lean` (how far a leaf leans along its shoot), window its bounds (validated bound), steps 0.25 and 0.5
 
 ### `/canopy/leanRise`
@@ -338,7 +327,7 @@ Further lean along the shoot on radials that face upward.
 - real, share of the radial, [-2, 2], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Canopy site, rank 7, as invalid input `lean rise`
-- dormant: a crown of fronds (`rosetteFronds` above zero)
+- dormant: `cauline` zero, or every shoot ends in fronds, or needles fully splayed, neither flattened nor pressed to their shoot (`leafSplay` one), or needles combed flat (`sprayFlatten` one and `oppositeLeaves` zero), or broad leaves combed flat (`sprayFlatten` one and `oppositeLeaves` zero)
 - blend: linear; tuning: `leaf_lean_rise` (further lean along the shoot for leaves whose radial faces up), window its bounds (validated bound), steps 0.5 and 1
 
 ### `/canopy/surfaceContact`
@@ -358,6 +347,7 @@ The degrees a leaf may be turned at random from where it was placed. Raising it 
 - real, degrees, [0, 90], default 18
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 9, as invalid input `scatter`
+- dormant: round needles (`sectionRoundness` one) and no fronds
 - note: Above zero a leaf draws four numbers instead of one, which moves every later leaf on the stream.
 - blend: degrees along the shorter arc; tuning: `leaf_scatter` (the degrees a leaf may be turned at random from where it was placed), window [0, 90] (validated bound), steps 15 and 30, presets span [0, 90]
 
@@ -368,7 +358,8 @@ The size every leaf is drawn at, as a multiple of the element's own dimensions. 
 - real, multiple of the element, [0, 1000], default 1
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 10, as invalid input `foliage size`
-- note: At zero no leaf is placed.
+- dormant: `rosetteFronds` zero
+- note: At zero no leaf is placed, on a shoot or a frond. Above zero it sizes fronds alone: a shoot's leaf is as long as `/element/length`.
 - blend: linear; tuning: `leaf_size` (the size every leaf is drawn at, as a multiple of the element's own), window its bounds (validated bound), steps 0.15 and 0.3, presets span [0.525, 1.575]
 
 ### `/canopy/sizeVariation`
@@ -387,7 +378,8 @@ How far into each limb system the gap between it and its neighbours reaches, as 
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 12, as invalid input `limb clumping`
-- note: Above zero there is no leaf plan and leaves are thinned per limb system.
+- dormant: every tree as drawn: read by a field and by leaves set along bare wood
+- note: Above zero there is no leaf plan, so a field is refused.
 - blend: linear; tuning: `limb_clumping` (how far the gap between neighbouring limb systems reaches into each), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/canopy/clumpSystemOrder`
@@ -397,7 +389,7 @@ How deep a lateral may be and still start a limb system of its own. Raising it p
 - count (u32), order, [0, ∞], default 2
 - read by plan, expand; removed growth path: as the direct build
 - checked: by a named check or not at all (see note)
-- dormant: `limbClumping` zero, but for the limb tally of a requested leaf field
+- dormant: every tree as drawn: read by a field and by leaves set along bare wood
 - note: No upper bound is checked. The planned field assigns limb systems by it even at `limbClumping` zero.
 - blend: rounded to the nearest; tuning: `clump_system_order` (how deep a lateral may be and still start a limb system of its own), window [1, 5] (capped: capped both ways: the generator validates no closed range here (an unchecked whole number); the row stays at the preset span until the generator authors one), steps 1 and 2, presets span [1, 5]
 
@@ -408,7 +400,7 @@ Nearest neighbours and cell crossings in the clumping approximation.
 - count (u32), neighbours, [1, 4294967295], default 12
 - read by expand; removed growth path: as the direct build
 - checked: Clumping site, rank 0, as invalid value `clumpNeighbours`
-- dormant: `limbClumping` zero
+- dormant: every grown tree: only leaves set along bare wood read it
 - blend: rounded to the nearest; tuning: none: An approximation budget: neighbours and cell crossings the clumping search may spend (crates/telperion-core/src/foliage/placement.rs:85).
 
 ### `/canopy/branchRosette`
@@ -418,7 +410,7 @@ Propensity for vigorous living branch tips to retain a rosette, its dead fronds 
 - real, share, [0, 1], default 0
 - read by grow, plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 30, as invalid input `branch rosette`
-- dormant: no living branch tips or neither fronds nor retained bases
+- dormant: `rosetteFronds` and `leafBases` both zero, or every shoot ends in fronds
 - note: Scales placement with shoot vigour without changing branching or leaf-area allocation.
 - blend: linear; tuning: `branch_rosette` (how readily vigorous branch tips retain rosettes and leaf bases), window its bounds (validated bound), steps 0.05 and 0.2
 
@@ -439,7 +431,7 @@ The share of leaf-bearing wood that bears its leaves along it, cauline foliage a
 - real, share of leaf-bearing wood, [0, 1], default 1
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 15, as invalid input `cauline share`
-- dormant: a crown of fronds (`rosetteFronds` above zero)
+- dormant: every shoot ends in fronds
 - blend: linear; tuning: `cauline` (the share of leaf-bearing wood that bears its leaves along it; at zero only a crown bears leaves), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/rosetteDivergence`
@@ -572,7 +564,7 @@ How strongly a compound leaflet continues to bear smaller blades along its midri
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 31, as invalid input `pinna continuation`
-- dormant: cards, fewer than two whole leaflets, no rachis, spines, mixed crowns or juvenile strips
+- dormant: a card, or `leafletCount` below two, or `rachisLength` zero, or spines (`acanthophylls` above zero), or a rosette beside `cauline` leaves, or a frond still establishing
 - blend: linear; tuning: `pinna_continuation` (how strongly each leaflet continues as a secondary rachis bearing pinnules), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafletJoin`
@@ -582,7 +574,7 @@ How far neighbouring segments of a divided leaf stay joined, as a share of their
 - real, share, [0, 0.95], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 32, as invalid input `leaflet join`
-- dormant: cards, no leaflet grouping (`leafletCount` below two or `rachisLength` zero), mixed crowns (a rosette beside `cauline` leaves), or `pinnaContinuation` dividing the leaflets
+- dormant: a card, or `leafletCount` below two, or `rachisLength` zero, or a rosette beside `cauline` leaves, or `pinnaContinuation` dividing the leaflets
 - blend: linear; tuning: `leaflet_join` (how far neighbouring segments of a divided leaf stay joined from the base; at zero each is its own blade), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/rachisWidth`
@@ -592,7 +584,7 @@ Metres across a frond's rachis where it leaves the stem (fn-283): each frond who
 - real, m, [0, 10], default 0
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 26, as invalid input `rachis width`
-- dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - blend: linear; tuning: `rachis_width` (metres across a frond's rachis where it leaves the stem; at zero no rachis is drawn), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafBases`
@@ -767,7 +759,7 @@ Flattens shoot foliage orientation and placement from 3D radial scatter (0, dorm
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 16, as invalid input `spray flatten`
-- dormant: a crown of fronds (`rosetteFronds` above zero)
+- dormant: `cauline` zero, or every shoot ends in fronds
 - blend: linear; tuning: `canopy_spray_flatten` (flattens shoot foliage from 3D radial scatter into planar, overlapping, forward-imbricated conifer branchlet sprays), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/canopy/oppositeLeaves`
@@ -777,6 +769,7 @@ Opposite-decussate leaf pairing share along leaf-bearing shoots (0 alternate/spi
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 17, as invalid input `opposite leaves`
+- dormant: `cauline` zero, or every shoot ends in fronds
 - blend: linear; tuning: `opposite_leaves` (how far leaves pair opposite at each station with a quarter-turn decussate twist between stations; dormant at zero), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/canopy/axillaryFlush`
@@ -786,7 +779,7 @@ Expansion of short leafy shoots in the axils of primary leaves.
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 18, as invalid input `axillary flush`
-- dormant: no shoot leaves or a crown with rosette fronds
+- dormant: `cauline` zero, or a crown of fronds
 - blend: linear; tuning: `axillary_flush` (how strongly secondary blades expand in each leaf axil), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/canopy/apicalTuft`
@@ -796,6 +789,7 @@ Share of active shoot growth at free leafy tips. Rising values taper fine termin
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 19, as invalid input `apical tuft`
+- dormant: `cauline` zero, or every shoot ends in fronds
 - blend: linear; tuning: `apical_tuft` (how strongly free leafy shoots taper into emerging foliage), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/canopy/basalShedding`
@@ -805,6 +799,7 @@ Fraction of grown height over which shoots shed basal foliage. The lowest fifth 
 - real, share of height, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Canopy site, rank 20, as invalid input `basal shedding`
+- dormant: `cauline` zero, or every shoot ends in fronds
 - blend: linear; tuning: `basal_shedding` (how far above the soil shoots shed their lower leaves), window its bounds (validated bound), steps 0.05 and 0.15
 
 ### `/canopy/caulineStemShare`
@@ -814,6 +809,7 @@ Share of foliage retained directly on young stems as lateral twigs recede.
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Canopy site, rank 21, as invalid input `cauline stem share`
+- dormant: every shoot ends in fronds
 - blend: linear; tuning: `cauline_stem_share` (how much foliage grows directly on young stems), window its bounds (validated bound), steps 0.3 and 0.7
 
 ### `/canopy/leafSplay`
@@ -822,7 +818,8 @@ Outward opening of mature needles while new needles cup the shoot tip.
 
 - real, share, [0, 1], default 0
 - read by plan; removed growth path: as the direct build
-- checked: Canopy site, rank 22, as invalid input `leaf splay`
+- checked: Canopy site, rank 2, as invalid input `leaf splay`
+- dormant: broad leaves, or `cauline` zero, or every shoot ends in fronds
 - blend: linear; tuning: `leaf_splay` (how far mature needles spread from the shoot), window its bounds (validated bound), steps 0.3 and 0.7
 
 ### `/canopy/maxInstances`

@@ -254,9 +254,11 @@ impl Inputs {
                 furrow_depth,
                 seed: skeleton.seed,
                 #[cfg(feature = "geometry")]
-                twig: twigs.as_ref().map(placement).map_err(Clone::clone),
+                twig: (twigs.as_ref())
+                    .map(|twigs| placement(twigs, family.traits.form.phyllotaxis_rad))
+                    .map_err(Clone::clone),
                 #[cfg(not(feature = "geometry"))]
-                twig: twigs.map(|twigs| placement(&twigs)),
+                twig: twigs.map(|twigs| placement(&twigs, family.traits.form.phyllotaxis_rad)),
                 #[cfg(feature = "geometry")]
                 reach: twigs.map(|twigs| {
                     let radii = family.radii;
@@ -299,10 +301,12 @@ impl Inputs {
     }
 }
 
-/// The stations a family's resolved twig rows place.
-fn placement(twigs: &TwigParams) -> TwigPlacement {
+/// The stations a family's resolved twig rows place, each joint turned by
+/// the family's phyllotaxis.
+fn placement(twigs: &TwigParams, turn: f64) -> TwigPlacement {
     TwigPlacement {
         internode_length: twigs.twig.internode_length,
         stations_per_internode: twigs.twig.stations_per_internode,
+        turn,
     }
 }

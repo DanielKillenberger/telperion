@@ -38,6 +38,7 @@ fn descriptors_carry_counts_systems_and_reach() {
     let twig = Some(TwigPlacement {
         internode_length: 0.5,
         stations_per_internode: 2,
+        ..TwigPlacement::default()
     });
     let element = crate::pipeline::foliage::build_element(Default::default()).unwrap();
     let p = CanopyParams {
@@ -150,6 +151,7 @@ fn a_rosette_is_planned_by_fronds_and_leaflets_multiply_the_counts() {
     let twig = Some(TwigPlacement {
         internode_length: 0.5,
         stations_per_internode: 2,
+        ..TwigPlacement::default()
     });
     let at = |p: CanopyParams| {
         plan(
@@ -255,6 +257,7 @@ fn axillary_flush_keeps_primary_seats_and_distal_owners() {
     let twig = Some(TwigPlacement {
         internode_length: 0.5,
         stations_per_internode: 2,
+        ..TwigPlacement::default()
     });
     let env = Envelope::default();
     let element = build_element(Default::default()).unwrap();
@@ -363,6 +366,7 @@ fn axillary_flush_has_its_own_frame_and_size_on_a_tapered_compound_leaf() {
     let twig = Some(TwigPlacement {
         internode_length: 0.5,
         stations_per_internode: 2,
+        ..TwigPlacement::default()
     });
     let reference = Reference::spanning(Vec3::new(-3., 0., -1.), Vec3::new(3., 4., 1.));
     let p = CanopyParams {
@@ -400,6 +404,7 @@ fn evergreen_stations_agree_without_annual_retention() {
     let twig = Some(TwigPlacement {
         internode_length: 0.01,
         stations_per_internode: 2,
+        ..TwigPlacement::default()
     });
     let reference = Reference::spanning(Vec3::new(-5., -5., -5.), Vec3::new(5., 5., 5.));
     let mut previous = usize::MAX;

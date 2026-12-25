@@ -176,10 +176,7 @@ fn prepare_inner<C>(
         // Eight f64 rounding units cover the original multiply/divide angle
         // chain. Keep periodic tile reconstruction below 0.00025 radians of
         // extra uncertainty; larger valid requests use the reference CPU path.
-        let phase_error = f64::from(run.internodes) * p.divergence.abs() * std::f64::consts::PI
-            / 180.0
-            * f64::EPSILON
-            * 8.0;
+        let phase_error = f64::from(run.internodes) * twig.turn.abs() * f64::EPSILON * 8.0;
         if phase_error > 0.00025 {
             return Ok(None);
         }
@@ -222,10 +219,7 @@ fn prepare_inner<C>(
                     tile_first += tile_count;
                     continue;
                 }
-                let turn = (tile_first / twig.stations_per_internode) as f64
-                    * p.divergence
-                    * std::f64::consts::PI
-                    / 180.0;
+                let turn = (tile_first / twig.stations_per_internode) as f64 * twig.turn;
                 let (sin, cos) = turn.sin_cos_fixed();
                 segments.push(StationSegment {
                     first: total_count + before,

@@ -170,6 +170,7 @@ fn two_limbs(order: Option<u32>) -> (Tree, plan::Plan) {
         Some(TwigPlacement {
             internode_length: 0.5,
             stations_per_internode: 2,
+            ..TwigPlacement::default()
         }),
         &SurfaceParams::default(),
         &element,

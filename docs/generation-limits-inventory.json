@@ -342,6 +342,12 @@
     "reason": "Three spatial rows of the leaf transform, not a leaf-count bound."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage.rs",
+    "site": "if far + 65504 . * ( extent . x + extent . y + extent . z ) < = f32 : : MAX as f64 {",
+    "classification": "numeric",
+    "reason": "A box whose leaves all stay inside a 32-bit float needs no leaf looked at; a larger one is checked leaf by leaf. It refuses nothing by itself."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
@@ -1921,6 +1927,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Counts the placements that stand for one shoot, one where the shoot is a single mesh; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
     "reason": "Normalize opposite phyllotaxis as a fraction in the span blend."
@@ -2053,12 +2065,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
-    "site": "for value in & mut m [ . . 12 ] {",
-    "classification": "numeric",
-    "reason": "Scale the three basis columns of a 4×4 leaf transform, leaving its translation untouched."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": "if ! raw_budget . is_finite ( ) | | raw_budget < 0 . 0 | | raw_budget > usize : : MAX as f64 {",
     "classification": "numeric",
     "reason": "Refuses by name a spray count that is not finite or not addressable; the uncapped count itself is the natural crown's (fn-389)."
@@ -2072,6 +2078,30 @@
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
     "site": "if n = = 0 | | total_leaf < = 0 . 0 {",
+    "classification": "numeric",
+    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "Normalize opposite phyllotaxis as a share of the shoot."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". max ( 1 )",
+    "classification": "numeric",
+    "reason": "A shoot of no seats is one leaf; a floor for a division, never a ceiling."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "The room set aside for the leaves a prefix keeps; the store still grows past it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack.rs",
+    "site": "if sum_w < = 1e - 12 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
@@ -2773,18 +2803,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". clamp ( 1 . 0 , 5 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
     "site": ". max ( 0 . )",
     "classification": "numeric",
     "reason": "Fractional leaf coverage fades at a rolled section or absent teeth and lobes."
@@ -2818,12 +2836,6 @@
     "site": ". min ( 1 . )",
     "classification": "numeric",
     "reason": "A developing pair shares a position within the shoot."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". max ( 1 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
@@ -2875,12 +2887,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": "if k < = 1 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
     "site": ". min ( traits . terminal_reach ( 0 . ) * 0 . 25 * traits . leaf_years )",
     "classification": "algorithm",
     "reason": "Fits the rigid spray to its retained shoot length."
@@ -2890,12 +2896,6 @@
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "numeric",
     "reason": "The last leaf of a cut shoot grows in from nothing to its full size over a quarter of its spacing."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". max ( 0 . 001 )",
-    "classification": "numeric",
-    "reason": "A shoot of one leaf keeps a positive axis to be seated by. It limits no leaf and no twig."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
@@ -2911,15 +2911,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": "if share > = 1 . {",
-    "classification": "algorithm",
-    "reason": "A whole shoot is copied as it is, without the arithmetic that seats the leaves of a cut one."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". clamp ( 0 . , 1 . )",
+    "site": ". max ( 0 . )",
     "classification": "numeric",
-    "reason": "The smaller end leaves of a shoot set in by degree between its second and its third leaf."
+    "reason": "The rise on the lean counts for a needle on the upper side of its shoot and not for one below."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
@@ -7243,7 +7237,19 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
-    "site": ". clamp ( 0 . 0 , f64 : : from ( BITS - 1 ) )",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/overlap.rs",
+    "site": ". min ( f64 : : from ( BITS - 1 ) )",
     "classification": "algorithm",
     "reason": "Measures how much a grown crown's leaves lie over one another, which sizes the share of them a far view draws; it limits no generated population."
   },
@@ -7327,6 +7333,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
     "site": ". max ( gain . min ( 1 . ) * part . sheet )",
     "classification": "algorithm",
     "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
@@ -7345,7 +7357,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/steps.rs",
-    "site": "if parts . len ( ) < FEWEST | | largest > 0 . 4 * sheet {",
+    "site": "if parts . len ( ) * mates < FEWEST | | largest > 0 . 4 * sheet * mates as f64 {",
     "classification": "algorithm",
     "reason": "Fits the width of a shoot's coarser levels to the sky its finest level hides and orders the ladder; every part is still grown and the finest level draws them all, so it limits no generated population."
   },
@@ -7576,6 +7588,84 @@
     "site": "while earned [ 0 ] + reserve < due [ 0 ] {",
     "classification": "algorithm",
     "reason": "Sheds one losing shoot a pass until the year's income and reserve cover the upkeep; it ends there or when no loser is left, not at a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "At least one thread places the leaves; how many share the work never changes a leaf."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
+    "site": ". min ( PART . 1 )",
+    "classification": "algorithm",
+    "reason": "How many threads share the placing of the leaves; never which leaves are placed."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
+    "site": "const ROUNDS : usize = 8 ;",
+    "classification": "algorithm",
+    "reason": "In how many shares the threads place a crown; every leaf is placed whatever it is."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
+    "site": "for r in 1 . . ROUNDS {",
+    "classification": "algorithm",
+    "reason": "The shares of a crown after the first, joined in their order; together they are all of it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
+    "site": "for value in & mut m [ . . 12 ] {",
+    "classification": "numeric",
+    "reason": "Scale the three basis columns of a 4\u00d74 leaf transform, leaving its translation untouched."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/broad.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Normalize a share of the shoot: its end leaves, its opposite pairs or its planarity."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/broad.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Normalize a share of the shoot: its end leaves, its opposite pairs or its planarity."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/broad.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Normalize a share of the shoot: its end leaves, its opposite pairs or its planarity."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/broad.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "numeric",
+    "reason": "Normalize a share of the shoot: its end leaves, its opposite pairs or its planarity."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/broad.rs",
+    "site": ". clamp ( 1 . 0 , MOST as f64 )",
+    "classification": "numeric",
+    "reason": "How many leaves one broad shoot groups, one to five, from its area over a leaf's. The crown's leaf area sets how many shoots there are, so it limits no leaf count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/broad.rs",
+    "site": ". max ( 0 . 001 )",
+    "classification": "numeric",
+    "reason": "A shoot of one leaf keeps a positive axis to be seated by. It limits no leaf and no twig."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/broad.rs",
+    "site": "if k < = 1 {",
+    "classification": "algorithm",
+    "reason": "A lone leaf needs no shoot to seat it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray/broad.rs",
+    "site": "if share > = 1 . {",
+    "classification": "algorithm",
+    "reason": "A whole shoot is seated as it is, without the arithmetic that seats the leaves of a cut one."
   },
   {
     "path": "crates/telperion-wasm/src/lib.rs",

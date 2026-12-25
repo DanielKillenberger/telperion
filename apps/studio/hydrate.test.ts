@@ -7,9 +7,10 @@ import saved from "../../tests/fixtures/library-50684d316464c391.json";
 import { hydrate } from "../../library/hydrate";
 
 describe("hydrate", () => {
-  it("clones and strips all 75 known retired keys without mutating the input", () => {
+  it("clones and strips all 76 known retired keys without mutating the input", () => {
     const legacy = structuredClone(family) as unknown as Record<string, unknown>;
     legacy.shellDepth = 0.2;
+    (legacy.canopy as Record<string, unknown>).divergence = 180;
     const sk = legacy.skeleton as Record<string, unknown>;
     sk.attractors = 400;
     sk.samplingAttemptsPerAttractor = 20;
@@ -67,6 +68,7 @@ describe("hydrate", () => {
     expect(hydrated.radii.trunkRadius).toBe(family.radii.trunkRadius);
     expect(hydrated.surface.cambialFluting).toBe(0);
     expect(hydrated.surface.spiralGrain).toBe(0);
+    expect(hydrated.canopy).toEqual(family.canopy);
   });
 
   it("gives an older family the stalk its stamens drew", () => {
@@ -131,7 +133,9 @@ describe("hydrate", () => {
     const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
     const florets = (tree: typeof family) => engine.build(tree, { foliage: true }).organ?.leaves.length ?? 0;
     const stored = saved.rosemary as unknown as typeof family;
-    expect(florets(stored), "the row's own default leaves it bare").toBe(0);
+    const { divergence: _, ...canopy } = saved.rosemary.canopy;
+    const bare = { ...stored, canopy: canopy as unknown as typeof family.canopy };
+    expect(florets(bare), "the row's own default leaves it bare").toBe(0);
     expect(florets(hydrate(stored))).toBeGreaterThan(0);
     engine.dispose();
   });

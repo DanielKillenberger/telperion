@@ -14,7 +14,6 @@
 /canopy/outward = 0.0
 /canopy/upward = 0.3
 /canopy/size = 1.1
-/canopy/divergence = 180.0
 /canopy/scatter = 80.0
 /canopy/sizeVariation = 0.12
 /material/barkRed = 0.135

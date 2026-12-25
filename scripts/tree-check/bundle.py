@@ -147,16 +147,14 @@ def sheet(pack, tree, name, numbers):
     if pack.get("conflicts"):
         out += ["", f"Where sources disagree: {pack['conflicts']}"]
     out += ["", "Measured on the drawn trees, specimens 1, 2, 3:"]
-    several = rules.several_stems(numbers)
     for label, key, k, unit in (
         ("height", "height_m", 1, "m"),
         ("spread", "crown_width_m", 1, "m"),
-        ("trunk thickness at 1.3 m", "dbh_m", 100, "cm"),
+        ("trunk thickness at 1.3 m, of the thickest stem", "dbh_m", 100, "cm"),
         ("typical blade or leaflet length", "leaf_length_m", 100, "cm"),
     ):
         got = [f"{s[key] * k:.3g}" if s.get(key) else "not measured" for s in numbers["seeds"]]
-        note = " (not proven: several stems from the ground)" if key == "dbh_m" and several else ""
-        out.append(f"- {label}: {', '.join(got)} {unit}{note}")
+        out.append(f"- {label}: {', '.join(got)} {unit}")
     return "\n".join(out) + "\n"
 
 

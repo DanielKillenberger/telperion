@@ -23,7 +23,12 @@ pub fn hang(axis: Vec3) -> f64 {
 /// A cell belongs to the outline when leaves stand on both sides of it, or
 /// both above and below it.
 pub fn open_share(leaves: &Instances) -> Value {
-    let at: Vec<Vec3> = (0..leaves.len()).map(|i| leaves.position(i)).collect();
+    // A leaf shrunk to nothing closes no gap.
+    let drawn = |i: &usize| leaves.reference.scale(leaves.leaves[*i]) > 0.;
+    let at: Vec<Vec3> = (0..leaves.len())
+        .filter(drawn)
+        .map(|i| leaves.position(i))
+        .collect();
     let sides = [|p: &Vec3| p.x, |p: &Vec3| p.z];
     let seen: Vec<f64> = sides.iter().filter_map(|side| open(&at, *side)).collect();
     if seen.is_empty() {

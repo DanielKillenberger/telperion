@@ -44,6 +44,7 @@ fn needle_origins_touch_rendered_facets_across_bends_and_sockets() {
     let twig = Some(TwigPlacement {
         internode_length: 0.0025,
         stations_per_internode: 1,
+        ..TwigPlacement::default()
     });
     // The twig run stands between these corners; a station's own code is
     // half this box's step on each axis from where it was computed. Each

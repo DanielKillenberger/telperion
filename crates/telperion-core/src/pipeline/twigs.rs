@@ -39,8 +39,8 @@ crate::catalogue::rows! {
             check: value(Site::Twig, 2, "twig stationsPerInternode"),
             applies: "a crown of fronds (`rosetteFronds` above zero)",
             note: "Conflicting bounds: the canopy check admits 1 to 64 (`twig stations`), and \
-                this check's 1 to 32 answers first. With `canopy.divergence` it sets the \
-                phyllotaxis.",
+                this check's 1 to 32 answers first. With `/traits/form/phyllotaxisRad` it \
+                sets the phyllotaxis.",
             blend: Blend::Count,
             dial: bounded("twig_stations_per_internode", "leaf stations at each joint, spread \
                 around the shoot", [1.0, 2.0]).span([1.0, 4.0]),

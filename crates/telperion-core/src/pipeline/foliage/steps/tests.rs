@@ -16,7 +16,7 @@ fn elements() -> Vec<(&'static str, Element)> {
         f.age = f.age.min(8.);
         (*id, own_element(&f))
     });
-    each.filter(|(_, e)| !whole(e)).collect()
+    each.filter(|(_, e)| !whole(e, 1)).collect()
 }
 
 /// How far up its part the mean of what is drawn stands.
@@ -35,7 +35,7 @@ fn along(points: &[Vec3], coords: &[[f32; 2]], triangles: &[u32]) -> f64 {
 fn a_step_hides_the_sky_of_the_finest_and_wears_its_surface() {
     let mut found = 0;
     for (id, e) in elements() {
-        let shoot = Shoot::of(&e).unwrap();
+        let shoot = Shoot::of(&e, 1).unwrap();
         found += 1;
         let coords = e.coords.as_chunks::<2>().0;
         let finest = along(&e.positions, coords, &e.indices);
@@ -67,10 +67,10 @@ fn a_step_hides_the_sky_of_the_finest_and_wears_its_surface() {
 #[test]
 fn a_ladder_of_parts_has_no_gap_below_its_finest() {
     for (id, e) in elements() {
-        let e = complete(e);
+        let e = complete(e, 1);
         e.validate().unwrap();
         assert!(e.levels.len() <= MOST, "{id}");
-        let shoot = Shoot::of(&e).unwrap();
+        let shoot = Shoot::of(&e, 1).unwrap();
         assert!(e.levels[1..].iter().all(|l| shoot.covers(l)), "{id}");
         let counts: Vec<_> = e.levels.iter().map(|l| l.indices.len() / 3).collect();
         // A part of six corners is the least there is: past that the finest.
@@ -89,7 +89,7 @@ fn a_ladder_of_parts_has_no_gap_below_its_finest() {
 #[test]
 fn a_step_stands_as_near_as_it_says() {
     for (id, e) in elements() {
-        let shoot = Shoot::of(&e).unwrap();
+        let shoot = Shoot::of(&e, 1).unwrap();
         let step = shoot.step(shoot.parts.len()).unwrap();
         let each = shoot.parts.iter().zip(&step.blades);
         let beyond = each.filter(|(p, b)| p.off(&e, b) > step.error);
@@ -110,16 +110,19 @@ fn a_leaf_hides_as_much_sky_at_every_level() {
     for (_, id, ..) in CATALOGUE {
         let mut f = Preset::from_id(id).unwrap().parameters();
         f.age = f.age.min(8.);
-        let e = complete(own_element(&f));
-        e.validate().unwrap();
-        let sky = Sky::over(&e.positions, &e.indices);
-        let finest = sky.hidden(&e.positions, &e.indices);
-        for l in &e.levels {
-            let hidden = sky.hidden(&e.positions, drawn(&e, l)) / finest;
-            println!("{id} {:.5}: {hidden:.3}", l.deviation);
-            assert!((0.95..1.05).contains(&hidden), "{id}: {hidden} at {l:?}");
-            let longer = length(&e, drawn(&e, l)) - length(&e, &e.indices);
-            assert!(longer <= l.deviation, "{id}: {longer} at {l:?}");
+        // As a shoot, and as one of the leaves placed one by one.
+        for mates in [1, 5] {
+            let e = complete(own_element(&f), mates);
+            e.validate().unwrap();
+            let sky = Sky::over(&e.positions, &e.indices);
+            let finest = sky.hidden(&e.positions, &e.indices);
+            for l in &e.levels {
+                let hidden = sky.hidden(&e.positions, drawn(&e, l)) / finest;
+                println!("{id} {:.5}: {hidden:.3}", l.deviation);
+                assert!((0.95..1.05).contains(&hidden), "{id}: {hidden} at {l:?}");
+                let longer = length(&e, drawn(&e, l)) - length(&e, &e.indices);
+                assert!(longer <= l.deviation, "{id}: {longer} at {l:?}");
+            }
         }
     }
 }
@@ -153,7 +156,7 @@ fn a_blade_faces_as_its_part_does() {
     let face = |t: [Vec3; 3]| (t[1] - t[0]).cross(t[2] - t[0]);
     let mut open = 0;
     for (id, e) in elements() {
-        for p in Shoot::of(&e).unwrap().parts {
+        for p in Shoot::of(&e, 1).unwrap().parts {
             let each = p
                 .triangles
                 .iter()
@@ -184,7 +187,7 @@ fn a_blade_faces_as_its_part_does() {
 #[test]
 fn no_buffer_carries_what_is_never_drawn() {
     for (id, raw) in elements() {
-        let e = complete(raw.clone());
+        let e = complete(raw.clone(), 1);
         let finest = 1 + *raw.indices.iter().max().unwrap() as usize;
         assert_eq!(e.indices, raw.indices, "{id}");
         assert_eq!(e.positions[..finest], raw.positions[..finest], "{id}");
@@ -200,4 +203,22 @@ fn no_buffer_carries_what_is_never_drawn() {
         let spans: usize = e.levels.iter().map(|l| l.indices.len()).sum();
         assert_eq!(spans, e.level_indices.len(), "{id}");
     }
+}
+
+/// Five leaves placed one by one cost no more far away than the shoot they
+/// make, however finely a leaf is drawn close by.
+#[test]
+fn a_leaf_alone_starts_at_its_share_of_a_shoot() {
+    let mut f = Preset::EuropeanBeech.parameters();
+    f.age = 8.;
+    (f.element.length, f.element.width) = (0.03, 0.008);
+    let own = own_element(&f);
+    let counts = |mates| -> Vec<_> {
+        let e = complete(own.clone(), mates);
+        e.levels.iter().map(|l| l.indices.len() / 3).collect()
+    };
+    let (alone, mate) = (counts(1), counts(5));
+    assert!(5 * alone[0] > START, "{alone:?}");
+    assert!(5 * mate[0] <= START, "{mate:?}");
+    assert_eq!(alone.last(), mate.last());
 }

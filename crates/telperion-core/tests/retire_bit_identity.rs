@@ -434,77 +434,85 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 /// whose simpler shapes are wider and whose crowding is counted on these leaves.
 /// `scots-pine` `foliage` updated by `needle-steps-take-the-same-light`: a shoot
 /// has one step fewer, the one just under its finest.
+/// `foliage` of every row, and `bounds+motion` of all but the palm, the cherry
+/// and Laurelin, updated by `a-grown-tree-s-leaves-sit-the-way-its-species-says`
+/// (each broad leaf is placed on its own and turned by the pose rows, the
+/// shoot of needles is bent by them, and the leaf order reads a leaf's place
+/// to a thousandth of the crown: the palm's leaves are the same in another
+/// order); every `curve` and `wood` is untouched.
+/// On these leaves the three changes above are counted anew: the wider simple
+/// shapes, the crowding, the needles' set length and the pine's missing step.
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
         0x22963e24fa5cb7dd,
         0x189175373285fb8b,
-        0x1b6128db2c783eb2,
+        0x2c02372f53d3b0d6,
         0x0000000000000000,
-        0x893b510977820177,
+        0x21482fcce68cfb65,
     ),
     (
         "oregon-white-oak",
         0x1f6986864d17ddf5,
         0xc589bda4b5886506,
-        0x39b9d53879b33aef,
+        0x95c96cf0ac99acbc,
         0x0000000000000000,
-        0x06f9e1402394e6d1,
+        0x6ba4c19aa8e47a1e,
     ),
     (
         "norway-spruce",
         0x0220dde21284f567,
         0x46730214082db5ff,
-        0xe6fe0d2ca5cafd3d,
+        0xdcf225ce909cb5ef,
         0x0000000000000000,
-        0x6c6e29166cea04da,
+        0xd741341d480c0724,
     ),
     (
         "scots-pine",
         0xf7b4df2a3bee9cd2,
         0x129c626876952bbb,
-        0xb3c0595754be84e1,
+        0x69f98b67e9c5cdb9,
         0x0000000000000000,
-        0xdf2ea6d7efc22fe3,
+        0xfdc4ad7fc3a4ba99,
     ),
     (
         "japanese-maple",
         0x1d503ff4908a5668,
         0xa14337a360630d80,
-        0xcb780c65c8468c71,
+        0xaa09f8dbabd6e21e,
         0x0000000000000000,
-        0xa352305ae058b005,
+        0x40fdad383dbe46b8,
     ),
     (
         "european-beech",
         0x87dab934d810d482,
         0xfaf60b72dce0bce3,
-        0xaa1cb4461df83dbe,
+        0x952df35c6afc518c,
         0x0000000000000000,
-        0xc1222ef451766370,
+        0x648af9420458c875,
     ),
     (
         "silver-birch",
         0x6b96981fe61ccec1,
         0x60503174e8178bfc,
-        0x91fd2547e9aa8c59,
+        0x20e0ede894995c96,
         0x0000000000000000,
-        0x3d122cde89cf1af0,
+        0x306ad471a09a9623,
     ),
     (
         "weeping-willow",
         0x1a164c7ad279e4b6,
         0x5187d453c43dfac1,
-        0x374b10888951d96d,
+        0xe468b0f0dfac9d7a,
         0x0000000000000000,
-        0x65ec25de6635b797,
+        0xe7701d77837721c0,
     ),
     // rosette-collar-sweep: unfolded stem rings, aerial roots absent.
     (
         "date-palm",
         0x07abbfbfc5008531,
         0xe5120ec0be9a07ec,
-        0x1257eacecf1f225d,
+        0x6ae271a9725a400f,
         0x0000000000000000,
         0x584f8c3f7baed8de,
     ),
@@ -516,7 +524,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "yoshino-cherry",
         0x86ca2c2ac7213cd0,
         0x0da080dadea6e234,
-        0x99e6a6af6228ff73,
+        0x13b65343dd8fba6f,
         0x777bf82d84f8588c,
         0x164ca04471e24b0d,
     ),
@@ -524,15 +532,15 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "telperion",
         0x6007f10b307e8258,
         0xca185c4ad2a920a8,
-        0xa603f0dc8a21bbab,
+        0xaedd97d141192230,
         0xffe948917d3a4ddd,
-        0x50cac46e447653fa,
+        0x8fd6f95f69d1739e,
     ),
     (
         "laurelin",
         0xbfda68e9c46e0d77,
         0xa452f594bc8ae3f6,
-        0xfb8dc8b51089de23,
+        0x09f7b7efac1c53b8,
         0xa78df8d692e1e155,
         0x707422658215f047,
     ),

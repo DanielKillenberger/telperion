@@ -120,16 +120,18 @@ pub fn measure(
         }
     }
     // Every node's continuation system, read from the roles the scaffold
-    // recorded: a stem leaving the root, or a codominant sibling leaving a
-    // fork on one, opens its own; a lateral opens none, and neither it nor
-    // anything it bears is read at breast height; every other node carries
-    // its parent's on. Parents always precede their children, so one forward
-    // pass names them.
+    // recorded: a stem leaving the root, one that began as a side shoot at the
+    // ground, or a codominant sibling leaving a fork on one, opens its own; any
+    // other lateral opens none, and neither it nor anything it bears is read at
+    // breast height; every other node carries its parent's on. Parents always
+    // precede their children, so one forward pass names them.
     let mut stem = vec![None; tree.nodes.len()];
     for i in 1..tree.nodes.len() {
         let n = &tree.nodes[i];
         let parent = n.parent.unwrap() as usize;
-        stem[i] = if n.shoot.bud_fate == BudFate::Lateral {
+        stem[i] = if tree.is_basal_reiter(i) {
+            Some(i)
+        } else if n.shoot.bud_fate == BudFate::Lateral {
             None
         } else if parent == 0 || (n.codominant.is_some() && stem[parent].is_some()) {
             Some(i)
@@ -273,7 +275,11 @@ pub fn measure(
             .unwrap_or(0.);
         hi - lo
     };
-    for mat in kept.matrices() {
+    for (mat, &leaf) in kept.matrices().zip(&kept.leaves) {
+        // A leaf shrunk to nothing draws nothing, so it has no size to measure.
+        if kept.reference.scale(leaf) == 0. {
+            continue;
+        }
         let scale = |c: usize| {
             ((mat[c] as f64).powi(2) + (mat[c + 1] as f64).powi(2) + (mat[c + 2] as f64).powi(2))
                 .sqrt()

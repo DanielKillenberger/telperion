@@ -76,17 +76,23 @@ fn specimen(
         &crown,
         &spray,
         SprayAxis {
-            length: axis,
+            shoot: Shoot::mesh(axis),
             ..Default::default()
         },
         appress,
-        flat,
+        (
+            &CanopyParams {
+                spray_flatten: flat,
+                opposite_leaves: 0.,
+                scatter: 0.,
+                size_variation: 0.15,
+                max_instances: 64,
+                ..Default::default()
+            },
+            1.,
+        ),
         Reference::spanning(-Vec3::Y, Vec3::Y),
-        64,
         prefix,
-        0.,
-        (0., 0.),
-        (0., 0.15),
         Some(&mut owners),
         None,
         None,

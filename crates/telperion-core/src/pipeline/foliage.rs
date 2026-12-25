@@ -66,6 +66,8 @@ pub use canopy::{CanopyParams, TwigPlacement};
 pub(crate) use compound::{compound, hand};
 pub use crown::{blade, establishment, waited, Crown};
 pub use element::{build_element, AnatomyGeometry, Element, ElementParams, FoliageUnit};
+#[cfg(feature = "geometry")]
+pub(crate) use leaflet::drawn;
 /// A frond's leaflets before any draw, for the suite's gap check (fn-275 R2c).
 #[cfg(all(test, feature = "geometry"))]
 pub(crate) use leaflet::leaflets;
@@ -97,6 +99,8 @@ pub use rest::Wedge;
 pub(crate) use rosette::validate as validate_canopy;
 pub(crate) use rosette::{branch_fit, stem_node};
 pub use rosette::{frame, rosettes, Rosette, MAX_FRONDS, MAX_LEAFLETS};
+#[cfg(feature = "geometry")]
+pub(crate) use station::axis;
 pub(crate) use steps::complete;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -384,7 +388,23 @@ impl Instances {
                 include_instance(&self.matrix(idx), &mut bounds)?;
             }
         }
-        for m in self.matrices() {
+        let reach = corners.iter().fold(0f64, |r, c| r.max(c.length())) * 1.001;
+        for i in 0..self.leaves.len() {
+            // Most leaves stand deeper in the crown than they are long.
+            if let Some(exact) = bounds {
+                let (at, reach) = (
+                    self.position(i),
+                    self.reference.scale(self.leaves[i]) * reach,
+                );
+                let pad = Vec3::new(reach, reach, reach);
+                if exact.strictly_contains(Bounds {
+                    min: at - pad,
+                    max: at + pad,
+                }) {
+                    continue;
+                }
+            }
+            let m = self.matrix(i);
             if let Some(exact) = bounds {
                 // Signed endpoints and transform_point's sum order enclose every
                 // vertex. Strict interior containment preserves extrema, including
@@ -434,6 +454,13 @@ pub fn admit(instances: &Instances, element: &Element) -> Result<()> {
         Vec3::new(a.x.max(p.x.abs()), a.y.max(p.y.abs()), a.z.max(p.z.abs()))
     });
     let reference = instances.reference;
+    // No half float reaches past this, so nor does any leaf of a small box.
+    let (min, max) = (reference.min, reference.max());
+    let far = [min.x, min.y, min.z, max.x, max.y, max.z];
+    let far = far.into_iter().fold(0f64, |a, v| a.max(v.abs()));
+    if far + 65504. * (extent.x + extent.y + extent.z) <= f32::MAX as f64 {
+        return Ok(());
+    }
     for &leaf in &instances.leaves {
         let m = reference.unpack(leaf);
         for row in 0..3 {
@@ -545,7 +572,7 @@ pub(crate) fn range(v: f64, lo: f64, hi: f64, name: &'static str) -> Result<()> 
 #[cfg(test)]
 mod bounds_tests;
 
-/// The blade's lateral orientation is a stable signed seed even after neighbours shed.
+/// `axis_x` is `packed::leaf_turn`, a stable signed seed even after neighbours shed.
 /// Keep this law in sync with material_math.wgsl. Autumn uses mature sky and sag.
 pub fn leaf_senescence(clock: f32, sky: f32, axis_x: f32, retained: f32) -> f32 {
     if persistent(axis_x, retained) {
@@ -555,7 +582,7 @@ pub fn leaf_senescence(clock: f32, sky: f32, axis_x: f32, retained: f32) -> f32 
     ((clock - delay) / 0.46).clamp(0., 1.)
 }
 
-// Use the same normalized rotation component in Rust, WGSL and the UE material.
+// Use the same normalized rotation component (`leaf_turn`) in Rust, WGSL and the UE material.
 pub(super) fn persistent(axis_x: f32, retained: f32) -> bool {
     retained >= 1. || (0.5 + 0.5 * axis_x).clamp(0., 1.) < retained
 }

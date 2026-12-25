@@ -44,26 +44,50 @@ pub(crate) fn order_with_keys(
     if !instances.unquantised.is_empty() && instances.unquantised.len() != n {
         return Err(Error::InvalidInput("recorded leaf transforms out of step"));
     }
-    let order = curve_order(&instances.leaves)?;
-    instances.overlap = overlap(instances, element, order.iter().map(|o| o.0));
-    let step = stride(n);
-    let source = |j: usize| order[((j as u128 * step as u128) % n as u128) as usize].1;
-    instances.leaves = permuted(&instances.leaves, source, "foliage prefix order")?;
-    if !instances.sky_visibility.is_empty() {
-        instances.sky_visibility =
-            permuted(&instances.sky_visibility, source, "foliage sky visibility")?;
-    }
-    #[cfg(test)]
-    if !instances.unquantised.is_empty() {
-        instances.unquantised = permuted(&instances.unquantised, source, "foliage prefix order")?;
-    }
-    if let Some(k) = keys {
-        *k = permuted(k, source, "foliage growth keys")?;
-    }
-    if let Some(v) = owners {
-        *v = permuted(v, source, "foliage motion owners")?;
-    }
+    let mut order = curve_order(&instances.leaves)?;
+    instances.overlap = overlap(instances, element, order.iter().map(|o| o >> 32));
+    let step = stride(n) as u64;
+    let (mut keys, mut owners) = (keys, owners);
+    in_place(&mut order, step, |a, b| {
+        instances.leaves.swap(a, b);
+        if !instances.sky_visibility.is_empty() {
+            instances.sky_visibility.swap(a, b);
+        }
+        #[cfg(test)]
+        if !instances.unquantised.is_empty() {
+            instances.unquantised.swap(a, b);
+        }
+        if let Some(k) = &mut keys {
+            k.swap(a, b);
+        }
+        if let Some(v) = &mut owners {
+            v.swap(a, b);
+        }
+    });
     Ok(())
+}
+
+/// Swaps the leaves until each place `j` holds the leaf at rank `j * step`
+/// of `order`, a cycle at a time, so a crown needs no second store.
+fn in_place(order: &mut [u64], step: u64, mut swap: impl FnMut(usize, usize)) {
+    const DONE: u64 = u64::MAX;
+    let n = order.len() as u64;
+    let mut take = |j: usize| {
+        let rank = (j as u64 * step % n) as usize;
+        std::mem::replace(&mut order[rank], DONE)
+    };
+    for start in 0..n as usize {
+        let mut at = start;
+        loop {
+            let from = take(at);
+            let next = from as u32 as usize;
+            if from == DONE || next == start {
+                break;
+            }
+            swap(at, next);
+            at = next;
+        }
+    }
 }
 
 /// Keeps the first `prefix` share of `instances`, already in prefix order,
@@ -92,14 +116,16 @@ pub(crate) fn truncate_prefix(
     instances.source_prefix = (instances.source_prefix * kept).clamp(1e-4, 1.0);
 }
 
-/// Every leaf's Morton code and index, sorted.
-fn curve_order(leaves: &[super::Leaf]) -> Result<Vec<(u64, usize)>> {
+/// Every leaf's index in the low half of a word, sorted by the Morton code of
+/// its place to a thousandth of the crown in the high half.
+fn curve_order(leaves: &[super::Leaf]) -> Result<Vec<u64>> {
+    if u32::try_from(leaves.len()).is_err() {
+        return Err(Error::ResourceLimit("foliage prefix order"));
+    }
     let mut order = reserve(leaves.len(), "foliage prefix order")?;
     order.extend(leaves.iter().enumerate().map(|(i, leaf)| {
-        let x = u64::from(leaf[1] & 0xffff);
-        let y = u64::from((leaf[1] >> 16) & 0xffff);
-        let z = u64::from(leaf[2] & 0xffff);
-        (morton3d(x, y, z), i)
+        let of = |word: u32| u64::from((word & 0xffff) >> 6);
+        morton3d(of(leaf[1]), of(leaf[1] >> 16), of(leaf[2])) << 32 | i as u64
     }));
     order.sort_unstable();
     Ok(order)
@@ -144,16 +170,6 @@ fn reserve<T>(n: usize, store: &'static str) -> Result<Vec<T>> {
         needed: (n as u64).saturating_mul(std::mem::size_of::<T>() as u64),
     })?;
     Ok(v)
-}
-
-fn permuted<T: Copy>(
-    from: &[T],
-    source: impl Fn(usize) -> usize,
-    store: &'static str,
-) -> Result<Vec<T>> {
-    let mut out = reserve(from.len(), store)?;
-    out.extend((0..from.len()).map(|j| from[source(j)]));
-    Ok(out)
 }
 
 #[cfg(test)]

@@ -51,23 +51,25 @@ const STRAY: f64 = 0.1;
 /// finest level's: past it, a tree would lighten where the level is drawn.
 const COVER: f64 = 0.1;
 
-/// `e` with the steps its ladder misses; one that misses none as it came.
-pub(crate) fn complete(e: Element) -> Element {
-    let mut e = stepped(e);
+/// `e` with the steps its ladder misses; one that misses none as it came. A
+/// leaf placed by itself is one of the `mates` that make a shoot, and is judged
+/// as its share of one: every bound here is a shoot's.
+pub(crate) fn complete(e: Element, mates: usize) -> Element {
+    let mut e = stepped(e, mates);
     super::cover::keep(&mut e);
     sweep(&mut e);
     e
 }
 
-fn stepped(mut e: Element) -> Element {
-    if whole(&e) {
+fn stepped(mut e: Element, mates: usize) -> Element {
+    if whole(&e, mates) {
         return e;
     }
-    let Some(shoot) = Shoot::of(&e) else {
+    let Some(shoot) = Shoot::of(&e, mates) else {
         return e;
     };
     let count = shoot.parts.len();
-    let doubling = std::iter::successors(Some(FEWEST), |n| Some(2 * n));
+    let doubling = std::iter::successors(Some((FEWEST / mates).max(1)), |n| Some(2 * n));
     let mut steps: Vec<Step> = doubling
         .take_while(|n| *n < 2 * count)
         .filter_map(|n| shoot.step(n.min(count)))
@@ -75,21 +77,22 @@ fn stepped(mut e: Element) -> Element {
     steps.extend(shoot.outlined());
     // The far card stays: a tree's far view and its thinning are fitted to it.
     let own = e.levels.iter().enumerate();
-    let own = own.filter(|(i, l)| *i == 0 || shoot.covers(l));
+    let own = own.filter(|(i, l)| *i == 0 || shoot.covers(l) && !shoot.thins(l));
     e.levels = own.map(|(_, l)| l.clone()).collect();
     merge(&mut e, steps);
     e
 }
 
-fn whole(e: &Element) -> bool {
+fn whole(e: &Element, mates: usize) -> bool {
     let counts: Vec<usize> = e.levels.iter().map(|l| l.indices.len() / 3).collect();
     let doubling = |w: &[usize]| w[1] <= JUMP * w[0].max(1);
-    counts.first().is_none_or(|&n| n <= START) && counts.windows(2).all(doubling)
+    counts.first().is_none_or(|&n| n * mates <= START) && counts.windows(2).all(doubling)
 }
 
 /// The parts of an element and the sky they hide together.
 struct Shoot<'a> {
     e: &'a Element,
+    mates: usize,
     parts: Vec<Part>,
     sky: Sky,
     finest: f64,
@@ -103,11 +106,11 @@ struct Step {
 
 impl<'a> Shoot<'a> {
     /// The parts of `e`; none where it is one surface with trimmings.
-    fn of(e: &'a Element) -> Option<Self> {
+    fn of(e: &'a Element, mates: usize) -> Option<Self> {
         let (mut parts, owner) = parts(e);
         let sheet: f64 = parts.iter().map(|p| p.sheet).sum();
         let largest = parts.iter().map(|p| p.sheet).fold(0., f64::max);
-        if parts.len() < FEWEST || largest > 0.4 * sheet {
+        if parts.len() * mates < FEWEST || largest > 0.4 * sheet * mates as f64 {
             return None;
         }
         let sky = Sky::over(&e.positions, &e.indices);
@@ -115,6 +118,7 @@ impl<'a> Shoot<'a> {
         let finest = sky.hidden(&e.positions, &e.indices);
         Some(Self {
             e,
+            mates,
             parts,
             sky,
             finest,
@@ -126,6 +130,19 @@ impl<'a> Shoot<'a> {
         let drawn = &self.e.level_indices[l.indices.start as usize..l.indices.end as usize];
         let hidden = self.sky.hidden(&self.e.positions, drawn);
         (hidden / self.finest - 1.).abs() < COVER || l.deviation == 0.
+    }
+
+    /// Whether one of the element's own levels hides less from some side. One
+    /// plain enough to start a ladder may: it is drawn where a shoot is a
+    /// pixel or two, and a crown's shoots stand every way.
+    fn thins(&self, l: &Level) -> bool {
+        let sides = |drawn| self.sky.hidden_from_each(&self.e.positions, drawn);
+        let drawn = &self.e.level_indices[l.indices.start as usize..l.indices.end as usize];
+        let less = |(own, finest): (f64, f64)| own < (1. - COVER) * finest;
+        drawn.len() / 3 * self.mates > START && {
+            let mut each = sides(drawn).into_iter().zip(sides(&self.e.indices));
+            each.any(less)
+        }
     }
 
     /// The step of `n` blades: the parts at the middles of `n` equal shares
