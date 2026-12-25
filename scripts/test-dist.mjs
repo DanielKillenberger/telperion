@@ -166,7 +166,7 @@ if (args[0] === '--refused') {
   }
 } else {
   const present = new Set(await readdir(dist));
-  for (const file of ['telperion.js', 'telperion.wasm', 'field.js', 'presets.js', 'voxelize.js', 'three.js', 'three-light.js', 'three-bark.js', 'three-marks.js', 'three-stalk.js', 'forest.js', 'bake.js']) {
+  for (const file of ['telperion.js', 'telperion.wasm', 'field.js', 'presets.js', 'voxelize.js', 'sight.js', 'three.js', 'three-light.js', 'three-bark.js', 'three-marks.js', 'three-stalk.js', 'forest.js', 'bake.js']) {
     if (!present.has(file)) throw Error(`dist/${file} is missing; run npm run build first`);
   }
   // Every file the export map names is in dist, the declarations among them.
@@ -253,6 +253,13 @@ if (args[0] === '--refused') {
   const grid = await growField(birch, 36);
   const built = (await TreeEngine.create()).build(birch, { field: { n: 36 } }).field;
   if (grid.n !== 36 || !grid.answer.flags.some(f => f & 1) || JSON.stringify(grid) !== JSON.stringify(built)) throw Error('field.js in Node: the grid is not the main entry\'s');
+  // Line of sight reads a built tree's arrays and loads no Wasm: neither the
+  // entry nor the leaf reader it shares names the engine or the module.
+  for (const file of ['sight.js', 'leaf.js']) if (/core\.js|\.wasm/.test(readFileSync(new URL(file, dist), 'utf8'))) throw Error(`${file} names the engine or its Wasm`);
+  const { createSight } = await import('telperion/sight');
+  const sight = createSight((await TreeEngine.create()).build(birch, { structure: true, foliage: true }));
+  const [through, past] = [0, 40].map(x => sight.visible({ x: x - 20, y: 7, z: 0 }, { x: x + 20, y: 7, z: 0 }, 0.4));
+  if (!(through < 0.2) || past !== 1) throw Error(`sight.js in Node: ${through} through the birch's crown, ${past} beside it`);
   // The presets are plain data (fn-317 R3): their entry imports nothing,
   // so loading it fetches no Wasm.
   const presets = readFileSync(new URL('presets.js', dist), 'utf8');
