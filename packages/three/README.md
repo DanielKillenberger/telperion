@@ -77,7 +77,7 @@ import { ThreeForest } from "telperion/forest";
 
 // A few grown trees are the models; each planted tree is one of them somewhere. A model is a preset with an age and a
 // seed: const family = presetById("norway-spruce"); family.age = 25; family.skeleton.seed = 3;
-const models = families.map(family => ({ family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.2 } }) }));
+const models = families.map(family => ({ family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.07 } }) }));
 const forest = new ThreeForest(models, { shadowLayer: 1 }); // { tsl } for WebGPURenderer
 scene.add(forest);
 sun.shadow.camera.layers.enable(1);
@@ -91,17 +91,20 @@ forest.update(camera, renderer.domElement.height, sun);
 `update` draws each tree in view at the coarsest detail that keeps two limits: a group of leaves spans at most `group` pixels (6), and a leaf of its own mesh strays at most `leaf` pixels (1) from its finest. Both go by the distance to the tree, so turning the camera changes no tree; they hold in the middle of the picture, and perspective stretches things towards its corners. A tree close by draws its own leaves, finest right before the camera. Trees of one model share its data, so one more tree costs a matrix. A `matrix` must scale evenly, and the forest itself must stand unmoved in the scene.
 
 - **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. A tree up to `shadowReach` metres (15) outside the view still casts one.
-- **Models.** How the models are built decides memory, loading and the speed near a tree:
+- **Models.** How the models are built decides memory, loading and the speed near a tree. `{ finest: 0.07 }` suits most games:
 
-  | `steps` | for a camera | memory of a spruce of 25, 40, 60 years | from above | from the ground |
+  | `steps` | memory of a spruce of 25, 40, 60 years | from 90 m up, looking down | from 60 m up, looking across | from the ground |
   | --- | --- | --- | --- | --- |
-  | `{ finest: 0.2 }` | that looks down on the trees | 33, 113, 270 MB | 32 ms | 120 ms |
-  | `{ finest: 0.07, wood: 0.025 }` | that walks among them | 58, 207, 486 MB | 30 ms | 59 ms |
+  | `{ finest: 0.2 }` | 33, 113, 270 MB | 19 ms | 39 ms | 107 ms |
+  | `{ finest: 0.07 }` | 40, 155, 363 MB | 17 ms | 20 ms | 54 ms |
+  | `{ finest: 0.07, wood: 0.025 }` | 58, 207, 486 MB | 17 ms | 19 ms | 44 ms |
 
-  `finest` is the width in metres of the smallest group of leaves, and `wood` adds wood alone down to 2.5 cm for the trees that draw their own leaves. A tree draws its own leaves once 6 pixels span less than `finest`: with a field of view of 45° in a picture 1,440 pixels high, closer than 58 m at 0.2 and closer than 20 m at 0.07. The times are medians a frame for 4,450 spruces of 3 to 60 years from 11 models, at 2560×1440 on an RTX 3080 with `WebGLRenderer` and one shadow map of 4096². `WebGPURenderer` drew the view from above in 13 ms, not 30.
-- **How many models.** Few models repeat visibly, many take memory and loading time, and neither changes the frame much. With `{ finest: 0.2 }`, 11 spruce models took 1.1 GB and 10 s to load with four workers, and 31 models 3.0 GB and 24 s, at 32 and 35 ms a frame. Old trees weigh most: leave out the oldest first.
-- **Letting go of the outputs.** The forest keeps what it draws, about 80 % of an output with its own data. Once the forest, and the [sights](#line-of-sight) if you ask for any, are made, drop your own references to the outputs, or the rest stays in memory too.
-- **Loading, and new models later.** The models of a forest are fixed when it is made, and making it holds the page: up to half a second for a spruce of 60 years. So make one `ThreeForest` a model, one after another, and let the page draw between them. That costs nothing to draw: 11 forests of one model took as long a frame as one forest of 11. A new age or species later is one more forest, and `dispose()` on one frees its model.
+  The times are for 4,450 spruces of 3 to 60 years from 11 models, with `WebGLRenderer` at 2560×1440, antialiasing and one shadow map of 4096² on an RTX 3080. They run until the card is done; showing the picture is not counted. `WebGPURenderer` took 17 ms from above and 62 ms from the ground with `{ finest: 0.07 }`. Without antialiasing a picture took 4 ms less.
+
+  `finest` is the width in metres asked of the smallest group of leaves. A tree too close for its finest step is drawn with all its own leaves and all its own wood, which is millions of triangles for an old spruce: with a field of view of 45° in a picture 1,440 pixels high, closer than about 20 m at 0.07 and 58 m at 0.2. So use 0.2 only where the camera never comes closer than that. `wood` adds a lighter wood for those near trees. A young tree may have no step as fine as you asked; `output.steps.levels.at(-1).error` is the width it got.
+- **How many models.** Few models repeat visibly. Many take memory and loading time, and little a frame: with `{ finest: 0.07 }`, 11 spruce models took 1.2 GB and 13 s to load with four workers, and 31 models 3.4 GB and 28 s, at 17 and 19 ms from above. Old trees weigh most.
+- **Letting go of the outputs.** The forest keeps what it draws. Once the forest, and the [sights](#line-of-sight) if you ask for any, are made, drop your own references to the outputs, or the rest of them stays in memory too: about a quarter more.
+- **Loading, and new models later.** The models of a forest are fixed when it is made, and making it holds the page: half a second to a second for a spruce of 60 years. So make one `ThreeForest` a model, one after another, and let the page draw between them. That costs nothing to draw: 11 forests of one model took as long a frame as one forest of 11. A new age or species later is one more forest.
 
   ```ts
   const forests: ThreeForest[] = [];
@@ -112,6 +115,11 @@ forest.update(camera, renderer.domElement.height, sun);
     await new Promise(done => requestAnimationFrame(() => setTimeout(done))); // the page draws once
   }
   // Once a frame: for (const forest of forests) forest.update(camera, renderer.domElement.height, sun);
+
+  // A model no tree needs any more. Its memory is free once nothing of yours holds the forest or its output:
+  const [old] = forests.splice(0, 1);
+  scene.remove(old);
+  old.dispose();
   ```
 - **Freeing it.** `dispose()` frees all it made. `ready` settles when the models wear their bark's and leaves' maps.
 
@@ -162,7 +170,7 @@ import type { Material } from "three";
 
 const seconds = { value: 0 }, snow = { value: 0.8 }; // set seconds.value every frame
 function weather(material: Material, sways = true) {
-  const before = material.onBeforeCompile, key = material.customProgramCacheKey();
+  const before = material.onBeforeCompile, key = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
     Object.assign(shader.uniforms, { seconds, snow });
@@ -173,7 +181,7 @@ function weather(material: Material, sways = true) {
     shader.fragmentShader = "uniform float snow;\nvarying vec3 vUp;\n" + shader.fragmentShader
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9), snow * smoothstep(0.1, 0.8, normalize(vUp).y));");
   };
-  material.customProgramCacheKey = () => key + ":weather" + sways;
+  material.customProgramCacheKey = () => key() + ":weather" + sways; // asked anew: the bark joins later
 }
 weather(foliage);
 weather(wood);
@@ -182,7 +190,7 @@ weather(wood);
 // for (const material of new Set((tree.children as Mesh[]).map(part => part.material as Material))) weather(material, false);
 ```
 
-All steps of a tree wear these two materials, so its snow stays when its detail changes. `buildThreeTree` makes materials of its own: without the same snow, a tree turns green as you come close. A conifer close by stays greener even so, because its needles point every way: the same snow lightened a spruce half as much as it did the spruce's steps, and a birch the same. Where that shows, build `steps: { finest: 0.07 }` and draw the steps closer.
+All steps of a tree wear these two materials, so its snow stays when its detail changes. `buildThreeTree` makes materials of its own: without the same snow, a tree turns green as you come close. A conifer close by stays greener even so, because its needles point every way: the same snow lightened a spruce half as much as it did the spruce's steps, and a birch the same. Where that shows, build `steps: { finest: 0.07 }`, so that the steps reach closer to the camera.
 
 Three.js draws shadows with a material of its own, so the shadow stands still. To move it too, give each mesh a `customDepthMaterial` with the same bend. `ThreeForest` has no place for a material of yours: a forest with its own snow or wind is instanced with `buildThreeSteps`.
 
@@ -190,7 +198,7 @@ Limits:
 
 - A forest repeats its models: two trees of one model are the same tree, turned and scaled.
 - The models of a `ThreeForest` are fixed when it is made. A new age or species later is one more forest beside it.
-- A forest costs about twice as much from the ground as from above, as the table shows.
+- A forest costs two to three times as much from the ground as from above, as the table shows.
 - Shadows end where the light's shadow map ends, and from a high camera that edge shows as a line across the forest. Fit `sun.shadow.camera` to what the camera sees, or fade the shadow out there.
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.

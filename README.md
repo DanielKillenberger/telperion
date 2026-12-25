@@ -93,7 +93,7 @@ Put this in place of the line `plant("oregon-white-oak", 7, 0, 0);`:
 const models = [12, 25, 40].map(age => {
   const family = presetById("norway-spruce");
   family.age = age; // in years
-  return { family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.2 } }) };
+  return { family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.07 } }) };
 });
 const forest = new ThreeForest(models);
 scene.add(forest);
@@ -111,7 +111,7 @@ and this line before `renderer.render(scene, camera);`:
 
 Raise the camera with `camera.position.set(0, 30, 35)` to look down on the trees.
 
-The page stands still for a few seconds while the models grow. A game grows them in a worker, or before it starts. `finest: 0.2` suits a camera that looks down on the trees. One that walks among them needs [finer models](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#many-trees), which take more memory.
+The page stands still for a few seconds while the models grow. A game grows them in a worker, or before it starts. How to build the models for less memory, or for a camera that walks among the trees: [packages/three](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#many-trees).
 
 - Other trees: `PRESETS.map(tree => tree.id)` lists them (`import { PRESETS } from "telperion"`), and `family.age` sets the age in years.
 - TypeScript also needs `npm install --save-dev @types/three@0.188`.

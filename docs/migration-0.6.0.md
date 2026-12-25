@@ -189,9 +189,13 @@ const size = stage === undefined ? 1 : ((stage >>> (isFruit ? 8 : 0)) & 255) / 2
 const at = place(flower, vertex.map(x => x * size));
 ```
 
+Some placements are the axis of a cluster and bear no flower. Skip every `flower` with `tree.organ.leaves[3 * flower + 2] >>> 31`, or petals stand where there are none.
+
 `tree.organ.stalks` has what a shader needs to draw the stalks, which the mesh leaves out as it did in 0.5.0.
 
-**New beside the old.** These are additions, and code that ignores them works on: `skyVisibility` on wood chunks, leaves and flowers; `barkAges` and `barkChart` on wood chunks; `tree.structure.roots`; `tree.maps`. 0.5.0 refuses an output it does not know, so pass `mask` only to 0.6.0.
+**Build again what you stored.** `telperion/three` of 0.6.0 cannot draw a `TreeOutput` of 0.5.0, which lacks what the light and the bark need. If your game keeps built trees on disk or in a cache, empty it and build them again from converted families.
+
+**New beside the old.** For a renderer of your own these are additions, and code that ignores them works on: `skyVisibility` on wood chunks, leaves and flowers; `barkAges` and `barkChart` on wood chunks; `tree.structure.roots`; `tree.maps`. 0.5.0 refuses an output it does not know, so pass `mask` only to 0.6.0.
 
 ## Pushes
 
@@ -205,7 +209,7 @@ motion.setContacts([{ centre: [1.2, 3, 0], radius: 0.4, push: [0, -1, 0] }]);
 motion.setContacts([{ centre: [1.2, 3, 0], radius: 0.4, push: [0, -3, 0] }]);
 ```
 
-If you read poses yourself: the last of a limb's 20 numbers was unused and now holds the height below which an aerial root stays planted. `deformPoint` reads it for you.
+If you read poses yourself: the last of a limb's 20 numbers was unused and now holds a height for aerial roots, and is 0 on every other limb. A root stands still at the ground and moves with its limb fully only from that height on: multiply a point's displacement by `smoothstep(0, height, y)`, where `y` is the point's own height at rest. `deformPoint` does it for you.
 
 ## The field
 
