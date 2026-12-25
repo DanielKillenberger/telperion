@@ -20,7 +20,7 @@ export async function stills({ heights, group = 6, fine = 16, largest = 900, ...
     const row = { size, step: step.error, pictures: [] };
     for (const side of [1, -1]) {
       look(0, 8, side, metre);
-      row.pictures.push(draw(whole, size), draw(whole, size, fine), draw(step.parts, size));
+      row.pictures.push(await draw(whole, size), await draw(whole, size, fine), await draw(step.parts, size));
     }
     rows.push(row);
   }
@@ -73,7 +73,7 @@ export async function shoots({ pixels = 1, fine = 8, largest = 420, ...tree }) {
     const row = { size, error, triangles: indices.length / 3, away: 1500 / metre, cover: [], light: [], full: [], pictures: [] };
     for (const side of [1, -1]) {
       look(0, 8, side, metre, half);
-      const seen = [draw(whole, size), draw(whole, size, fine), draw([level], size)], [full, sharp, own] = seen.map(raw => read(raw, size));
+      const seen = [await draw(whole, size), await draw(whole, size, fine), await draw([level], size)], [full, sharp, own] = seen.map(raw => read(raw, size));
       row.pictures.push(...seen);
       row.cover.push(own.area / sharp.area); row.light.push(own.light / sharp.light); row.full.push(full.light / sharp.light);
     }

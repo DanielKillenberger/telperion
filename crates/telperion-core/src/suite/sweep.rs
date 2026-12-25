@@ -148,7 +148,6 @@ const HELD: &[&str] = &[
     "/material/fruitGreen",
     "/material/fruitBlue",
     "/material/fruitRoughness",
-    "/material/leafReflectance",
     "/material/exfoliation",
     "/material/peelEarlyRed",
     "/material/peelEarlyGreen",
