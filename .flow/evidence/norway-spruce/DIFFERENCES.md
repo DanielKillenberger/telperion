@@ -2,6 +2,8 @@
 
 24 December 2026, builder. **Fifth round: this part is the current state.** The rounds below are kept as the record; `versions.json` names each round's version. The shipped preset is not changed, and no physiology row was moved.
 
+**Accepted by the owner, 25 December 2026, about 01:05:** "norway spruces doesn't have the volume and size of the reference but i'd call it good enough". The rows are on `species/pilot-ten-approved`, in `changes.json` under `norway-spruce`. On that branch's engine the tree has the same branches and sprays; the needles sit slightly differently and their area is 14 % smaller. **Open follow-up:** volume and size below the reference.
+
 ## Fifth round: uneven tiers, drooping at the whole tree
 
 The owner on the fourth round, 24 December, 15:35: "Not yet (big one is too regular and drooping isn't there and it needs to be thinner towards the end of the branch like tips.)"
