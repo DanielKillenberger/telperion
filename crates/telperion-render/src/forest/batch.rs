@@ -151,8 +151,7 @@ impl ForestBatch {
                 },
                 storage_entry(3, wgpu::ShaderStages::VERTEX, true),
                 storage_entry(4, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
-                storage_entry(5, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
-                storage_entry(6, wgpu::ShaderStages::FRAGMENT, true),
+                storage_entry(5, wgpu::ShaderStages::FRAGMENT, true),
             ],
         );
         let shadow_foliage_batch_layout = layout(
@@ -160,8 +159,6 @@ impl ForestBatch {
             &[
                 storage_entry(0, wgpu::ShaderStages::VERTEX, true),
                 storage_entry(1, wgpu::ShaderStages::VERTEX, true),
-                storage_entry(2, wgpu::ShaderStages::VERTEX, true),
-                storage_entry(3, wgpu::ShaderStages::VERTEX, true),
             ],
         );
         let [domain, field, linear] = crate::wind::grid::Bindings::layout();
@@ -319,8 +316,6 @@ impl ForestBatch {
         gpu: &Gpu,
         placements: &wgpu::Buffer,
         packed: &wgpu::Buffer,
-        leaf_limbs: &wgpu::Buffer,
-        sky_vis: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forest shadow foliage batch"),
@@ -333,14 +328,6 @@ impl ForestBatch {
                 wgpu::BindGroupEntry {
                     binding: 1,
                     resource: packed.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: leaf_limbs.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: sky_vis.as_entire_binding(),
                 },
             ],
         })
@@ -355,7 +342,6 @@ impl ForestBatch {
         starts: &wgpu::Buffer,
         morph_targets: &wgpu::Buffer,
         clusters: &wgpu::Buffer,
-        sky_vis: &wgpu::Buffer,
         sheets: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -388,10 +374,6 @@ impl ForestBatch {
                 },
                 wgpu::BindGroupEntry {
                     binding: 5,
-                    resource: sky_vis.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 6,
                     resource: sheets.as_entire_binding(),
                 },
             ],

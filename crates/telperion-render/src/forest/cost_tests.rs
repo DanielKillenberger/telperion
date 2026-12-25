@@ -35,9 +35,9 @@ const POSES: [Pose; 2] = [
         eye: [0.0, 30.0, 45.0],
         target: [0.0, 3.0, 0.0],
         ceilings: &[
-            ("wide shadow", 275, 245),
+            ("wide shadow", 155, 87),
             ("depth", 33, 22),
-            ("lit", 66, 39),
+            ("lit", 138, 77),
         ],
     },
     Pose {
@@ -45,9 +45,9 @@ const POSES: [Pose; 2] = [
         eye: [1.0, 1.7, 13.0],
         target: [-1.0, 4.0, -10.0],
         ceilings: &[
-            ("wide shadow", 695, 490),
-            ("depth", 252, 177),
-            ("lit", 5_700, 4_270),
+            ("wide shadow", 585, 340),
+            ("depth", 267, 185),
+            ("lit", 6_800, 5_080),
         ],
     },
 ];

@@ -242,18 +242,28 @@ describe("blending anywhere on the map", () => {
       return row;
     };
     // Three drags, corner to corner and across. A species entering or leaving
-    // the nearest three does so with next to no share, so no step jumps.
+    // the nearest three does so with next to no share, so no step jumps. Beside
+    // a point equally far from four species the shares are steep, not broken:
+    // there a step is halved, and a true jump stays as large however short it is.
     const steps = 40_000;
     let jump = 0, changes = 0;
     for (const [x0, y0, x1, y1] of [[.02, .03, .97, .96], [.05, .9, .93, .08], [0, .47, 1, .52]]) {
-      let before = shares(x0, y0);
-      for (let k = 1; k <= steps; k++) {
-        const t = k / steps;
-        const now = shares(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
-        for (let i = 0; i < now.length; i++) {
-          if ((now[i] > 0) !== (before[i] > 0)) changes++;
-          jump = Math.max(jump, Math.abs(now[i] - before[i]));
+      const at = (t: number) => shares(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+      const walk = (t0: number, from: Float64Array, t1: number, to: Float64Array, halvings: number) => {
+        const moved = to.reduce((most, share, i) => Math.max(most, Math.abs(share - from[i])), 0);
+        if (moved < .05 || halvings === 0) {
+          jump = Math.max(jump, moved);
+          return;
         }
+        const t = (t0 + t1) / 2, mid = at(t);
+        walk(t0, from, t, mid, halvings - 1);
+        walk(t, mid, t1, to, halvings - 1);
+      };
+      let before = at(0);
+      for (let k = 1; k <= steps; k++) {
+        const now = at(k / steps);
+        for (let i = 0; i < now.length; i++) if ((now[i] > 0) !== (before[i] > 0)) changes++;
+        walk((k - 1) / steps, before, k / steps, now, 10);
         before = now;
       }
     }

@@ -103,8 +103,10 @@ GPU process can take WebGPU away until a reboot (fn-235).
   leaf by leaf and at each step of `buildThreeSteps`, and holds the pictures'
   height, outline, cover and brightness together. The light is held to the
   tree drawn many times as sharp: a needle narrower than a pixel is lit
-  wrongly by any card. Grown trees need a graphics card: name them in
-  `STEPS_TREES`, the browser's flags in `STEPS_ARGS`, and queue with `--card`.
+  wrongly by any card. The steps that may miss a bar are listed there by name,
+  each with its own bound. Grown trees need a graphics card, and are held with
+  both renderers: `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env
+  STEPS_TREES=grown npm run test:three -- three-steps`.
 - **It runs on two versions of three.** The installed three is the lowest the
   peer range allows. `npm run test:three -- --newest`, CI's `three-newest`
   job, fetches the one npm's `latest` tag names at that moment, runs the same

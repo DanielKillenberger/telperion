@@ -27,10 +27,10 @@ export interface Outputs {
   motion?: boolean;
   /** The whole tree as plain meshes from coarse to fine, for a game that
    * draws many: groups of leaves and twigs down to 0.2 m, or down to
-   * `finest` metres. Coarser steps alone are quicker made and smaller. With
-   * `wood`, steps of the wood alone follow down to that size, their foliage
-   * empty: for a tree so near that its leaves are drawn one by one. */
-  steps?: boolean | { finest: number; wood?: number };
+   * `finest` metres. Coarser steps alone are quicker made and smaller.
+   * Beside `surface`, the tree's twigs come gathered too, for a tree so near
+   * that its leaves are drawn one by one. */
+  steps?: boolean | { finest: number };
 }
 export type { Bounds } from "../field/types";
 export interface Timings { growthMs: number; surfaceMs: number; planMs: number; foliageMs: number; fieldMs: number; stepsMs: number; coreMs: number; transferMs: number; buildMs: number }
@@ -75,9 +75,9 @@ export interface Diagnostics {
   surfaceChunks: number;
   /** The longest way along the wood from its foot, in metres. */
   surfaceAlong: number;
-  /** The box every packed leaf position is quantised against. */
   /** What the bark's and the leaf's maps are baked from (`TreeOutput.maps`). */
   maps: MapInputs;
+  /** The box every packed leaf position is quantised against. */
   foliageReference: LeafReference | null;
   /** The box every packed floret position is quantised against; null where
    * the tree grew no flowers. */
@@ -166,8 +166,11 @@ export interface TreeOutput {
    * runs in the engine that built it and ends with that build. */
   motion?: TreeMotion;
   /** The tree's steps, coarsest first, where they were asked for, and the
-   * mask that cuts their leaves (`foliage.mask`). */
-  steps?: { levels: TreeStep[]; mask: LeafMask | null };
+   * mask that cuts their leaves (`foliage.mask`). `twigs`, where the surface
+   * was asked for too, is a step of all wood under `under` metres in radius
+   * and nothing else, for a view from close by: beside it only the thicker
+   * wood of `surface` need be drawn. */
+  steps?: { levels: TreeStep[]; mask: LeafMask | null; twigs?: TreeStep & { under: number } };
   /** What `bakeMaps` draws the bark's maps from, and the leaf's where foliage
    * was asked for: the same for every specimen of a species at any age. */
   maps: MapInputs;
@@ -292,7 +295,7 @@ export class TreeEngine {
     this.check(e.build());
     const transfer = performance.now();
     type Range = [first: number, end: number, error: number];
-    const { steps, foliageLevels, organLevels, ...rest } = this.metadata() as Diagnostics & { steps: { error: number; flowers: number }[]; foliageLevels: Range[]; organLevels: Range[] };
+    const { steps, twigs, foliageLevels, organLevels, ...rest } = this.metadata() as Diagnostics & { steps: { error: number; flowers: number }[]; twigs: { error: number; under: number } | null; foliageLevels: Range[]; organLevels: Range[] };
     const diagnostics: Diagnostics = rest;
     const f32 = (slot: number) => new Float32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const u8 = (slot: number) => new Uint8Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
@@ -313,7 +316,7 @@ export class TreeEngine {
       if (result.organ) result.organ.limbIds = u32(32);
       result.motion = new TreeMotion(this.moving(diagnostics.revision), f32(33), u32(34));
     }
-    if (outputs.steps) result.steps = { levels: steps.map((s, k) => this.step(k, s.error, s.flowers)), mask: this.mask() };
+    if (outputs.steps) result.steps = { levels: steps.map((s, k) => this.step(k, s.error, s.flowers)), mask: this.mask(), ...(twigs && { twigs: { ...this.step(steps.length, twigs.error, 0), under: twigs.under } }) };
     if (outputs.structure) result.structure = { values: f64(6), topology: u32(7), roots: { stations: f64(38), ends: u32(39) } };
     if (diagnostics.field) result.field = {
       ...structuredClone(diagnostics.field),

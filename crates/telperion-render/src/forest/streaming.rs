@@ -6,15 +6,16 @@
 //! thread and hands it in through `submit_hero_mesh`, and the frame uploads at
 //! most one such mesh before the tree draws as Hero. Until its slot is ready
 //! the tree draws as `Mid`, so `draw` never generates a tree and never waits.
-use std::sync::Arc;
 
 use telperion_core::{mesh::TreeMesh, Family};
 
 use crate::{
     device::{RenderError, Result},
     forest::{
-        hero_pool::HeroSource, renderer::ForestRenderer, tree::ForestTree, ForestStats, ForestTier,
-        TreePlacement,
+        hero_pool::{HeroMesh, HeroSource},
+        renderer::ForestRenderer,
+        tree::ForestTree,
+        ForestStats, ForestTier, TreePlacement,
     },
     material_atlas::{anatomy, Anatomy},
     Camera,
@@ -144,8 +145,9 @@ impl ForestRenderer {
 
     /// Queues the full Hero `mesh` refined for streamed tree `tree_id`,
     /// replacing any mesh already queued for it. Nothing touches the GPU
-    /// here; the next frames upload it within their budget.
-    pub fn submit_hero_mesh(&mut self, tree_id: usize, mesh: Arc<TreeMesh>) -> Result<()> {
+    /// here; the next frames upload it within their budget, and without a
+    /// long frame only where it came as `HeroMesh::packed`.
+    pub fn submit_hero_mesh(&mut self, tree_id: usize, mesh: impl Into<HeroMesh>) -> Result<()> {
         let Some(tree) = self.trees.get(tree_id) else {
             return Err(RenderError::InvalidInput(format!(
                 "tree {tree_id} is not placed; the forest holds {}",
@@ -158,7 +160,8 @@ impl ForestRenderer {
             )));
         }
         self.pending_heroes.retain(|(id, _, _)| *id != tree_id);
-        self.pending_heroes.push((tree_id, mesh, self.frame_index));
+        self.pending_heroes
+            .push((tree_id, mesh.into(), self.frame_index));
         let max_pending = self.policy.max_heroes.saturating_add(PREWARM_LEAD).max(2);
         while self.pending_heroes.len() > max_pending {
             self.pending_heroes.remove(0);
@@ -234,7 +237,7 @@ impl ForestRenderer {
         let Some(at) = self.pending_heroes.iter().position(|(p, _, _)| *p == id) else {
             return false;
         };
-        let mesh = Arc::clone(&self.pending_heroes[at].1);
+        let hero = self.pending_heroes[at].1.clone();
         let trees = &self.trees;
         let placed = self.hero_pool.promote_mesh(
             &self.gpu,
@@ -243,12 +246,7 @@ impl ForestRenderer {
             &self.foliage_pipelines,
             &mut self.foliage_arena,
             &self.wind_layout,
-            (
-                id,
-                mesh.as_ref(),
-                trees[id].stalk,
-                trees[id].foliage.map(|s| s.resident_count),
-            ),
+            (id, &hero, trees[id].stalk),
             protected,
             |victim| {
                 // A visible prewarm can still own the tail of a twig glide.
@@ -372,6 +370,7 @@ mod growth_tests;
 mod tests {
     use super::*;
     use crate::{device::Gpu, STILL_FORMAT};
+    use std::sync::Arc;
     use telperion_core::{
         math::Vec3,
         mesh::{self, GrowthSession},
@@ -764,7 +763,7 @@ mod tests {
                     place(3),
                     anatomy(&mesh.foliage.element).unwrap(),
                     young,
-                    (!young).then(|| full.clone()),
+                    (!young).then(|| Arc::new(full.clone()).into()),
                 )
                 .unwrap();
             let span = forest.hero_pool.detail_curve_span(id).unwrap();
@@ -867,7 +866,7 @@ mod tests {
                         placement,
                         anatomy(&mesh.foliage.element).unwrap(),
                         age == 12,
-                        (age == 13).then(|| full.clone()),
+                        (age == 13).then(|| Arc::new(full.clone()).into()),
                     )
                     .unwrap();
             }
@@ -969,7 +968,9 @@ fn prewarming_hero_keeps_mid_foliage_and_shadow_seats() {
     let before = forest.render(&camera, 500, 500).unwrap();
     assert!(before.has_subject() && before.stats.instances > 0);
     assert_eq!(forest.last_stats().mid_trees, 1);
-    forest.submit_hero_mesh(id, Arc::new(full)).unwrap();
+    forest
+        .submit_hero_mesh(id, std::sync::Arc::new(full))
+        .unwrap();
     let after = forest.render(&camera, 500, 500).unwrap();
     assert!(forest.hero_pool.get(id).is_some());
     assert_eq!(forest.last_stats().mid_trees, 1);

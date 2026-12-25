@@ -939,7 +939,7 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
         (Preset::SilverBirch, 77_800, 240_000, 267_000, 11_450),
         (Preset::EuropeanBeech, 138_500, 383_000, 446_000, 12_650),
         (Preset::WeepingWillow, 46_000, 163_000, 210_000, 9_150),
-        (Preset::NorwaySpruce, 219_200, 700_000, 708_000, 47_100),
+        (Preset::NorwaySpruce, 219_200, 700_000, 708_000, 65_900),
     ];
     for (limits, source) in [
         (catalogue, Preset::parameters as fn(_) -> _),

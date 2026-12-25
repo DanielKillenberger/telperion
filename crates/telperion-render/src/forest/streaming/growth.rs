@@ -5,13 +5,14 @@
 //! `update_packed_tree`). The spans a replaced year leaves are holes the
 //! next placement refills, so growth never repacks an arena; a pause in
 //! growth may settle them once (`compact_if_fragmented`).
+use std::sync::Arc;
+
 use telperion_core::{mesh::TreeMesh, Family};
 
 use crate::{
     device::{RenderError, Result},
     forest::{
-        arena::DEFAULT_RESIDENT_PREFIX,
-        hero_pool::HeroSource,
+        hero_pool::{HeroMesh, HeroSource},
         renderer::{arenas, union_bounds, ForestRenderer},
         tree::{Dressing, ForestTree, PackedTree},
         wire::{decode_packed_tree, encode_packed_tree, PackedWire},
@@ -57,7 +58,7 @@ impl ForestRenderer {
         placement: TreePlacement,
         blade: Anatomy,
         full_wood: bool,
-        hero: Option<TreeMesh>,
+        hero: Option<HeroMesh>,
     ) -> Result<()> {
         let layers = self.streamed(tree_id)?.atlas_layers;
         let dressing = Dressing::of(family);
@@ -66,11 +67,17 @@ impl ForestRenderer {
             .assign(&self.gpu, &dressing.material, blade, Some(layers))?;
         crate::submit::fits(&self.gpu.device.limits(), mesh)?;
         let bucket = self.foliage_arena.intern_element(&mesh.foliage.element)?;
-        let prefix = self.foliage_arena.resident_prefix();
-        let packed = PackedTree::of(mesh, blade, full_wood, prefix)?;
-        let detail = hero.as_ref().or_else(|| full_wood.then_some(mesh));
+        let packed = PackedTree::of(mesh, blade, full_wood)?;
+        let whole = full_wood && self.needs_hero_refresh(tree_id);
+        let detail = hero.or_else(|| whole.then(|| Arc::new(mesh.clone()).into()));
         self.replace(
-            tree_id, &packed, bucket, dressing, placement, assignment, detail,
+            tree_id,
+            &packed,
+            bucket,
+            dressing,
+            placement,
+            assignment,
+            detail.as_ref(),
         )
     }
 
@@ -78,7 +85,7 @@ impl ForestRenderer {
     /// packed for this renderer's arenas (`add_packed_tree`).
     pub fn pack_tree(mesh: &TreeMesh, full_wood: bool) -> Result<Vec<u8>> {
         let blade = anatomy(&mesh.foliage.element)?;
-        let packed = PackedTree::of(mesh, blade, full_wood, DEFAULT_RESIDENT_PREFIX)?;
+        let packed = PackedTree::of(mesh, blade, full_wood)?;
         encode_packed_tree(&packed, &mesh.foliage.element)
     }
 
@@ -139,7 +146,7 @@ impl ForestRenderer {
         &mut self,
         tree_id: usize,
         packed: &[u8],
-        hero: Option<&TreeMesh>,
+        hero: Option<&HeroMesh>,
     ) -> Result<()> {
         let old = self.streamed(tree_id)?;
         let (dressing, placement, layers) = (old.dressing(), old.placement, old.atlas_layers);
@@ -165,7 +172,7 @@ impl ForestRenderer {
         dressing: Dressing,
         placement: TreePlacement,
         assignment: Assignment,
-        detail: Option<&TreeMesh>,
+        detail: Option<&HeroMesh>,
     ) -> Result<()> {
         let full_wood = packed.full_wood;
         let retired = self.packed_bytes(&self.trees[tree_id]);
@@ -190,12 +197,7 @@ impl ForestRenderer {
                 &self.foliage_pipelines,
                 &mut self.foliage_arena,
                 &self.wind_layout,
-                (
-                    tree_id,
-                    detail,
-                    tree.stalk,
-                    tree.foliage.map(|s| s.resident_count),
-                ),
+                (tree_id, detail, tree.stalk),
                 &[],
                 |_| false,
             );

@@ -32,21 +32,24 @@ pub(super) struct FoliageSelectConfig {
     pub counts_c: [u32; 4], // vertex_count, disjoint_mask, total_levels, 0
 }
 
-/// Sentinel indicating no parent cluster node (`0x7FFF_FFFF`, keeping bit 31 free for anchor).
-pub(super) const NO_PARENT_CLUSTER: u32 = 0x7FFF_FFFF;
-/// Job `level_flags` bit: tree has `L1` fine clusters.
-pub(super) const JOB_FLAG_HAS_L1: u32 = 4;
+/// Job `level_flags` bit: the finest level its pass draws of the tree.
+pub(super) const JOB_FLAG_FINEST: u32 = 8;
+/// Where in `level_flags`, and in how many steps, lies how far the finest
+/// groups may split into their leaves.
+pub(super) const JOB_LEAVES_SHIFT: u32 = 4;
+pub(super) const JOB_LEAVES_STEPS: f32 = 4095.0;
 
 /// One tree hierarchy level's candidate range inside a `(bucket, page)` slot (`32` bytes).
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(super) struct FoliageSelectJob {
     pub node_base: u32,
     pub out_offset: u32,
     pub count: u32,
     pub tree_id: u32,
     pub parent_base: u32,
-    pub _pad: u32,
+    /// How wide the level's groups are, in metres.
+    pub size: f32,
     pub level_flags: u32,
     pub comp_scale_bits: u32,
 }
@@ -181,8 +184,6 @@ impl FoliageSelectSlot {
         bucket: &ElementBucket,
         page_buf: &wgpu::Buffer,
         clusters_buf: &wgpu::Buffer,
-        sky_vis_buf: &wgpu::Buffer,
-        leaf_limbs_buf: &wgpu::Buffer,
         page_gen: u64,
         trees_buf: &wgpu::Buffer,
         trees_gen: u64,
@@ -243,7 +244,6 @@ impl FoliageSelectSlot {
             row_groups,
         ];
         cfg.counts_b[2] = self.slot_align / 4;
-        cfg.counts_b[3] |= super::FLAG_HAS_LIMBS;
         cfg.counts_c = [
             bucket.vertex_count,
             bucket.disjoint_mask,
@@ -275,7 +275,6 @@ impl FoliageSelectSlot {
                 &self.starts,
                 &self.draw_args,
                 out_packed,
-                leaf_limbs_buf,
             ));
         }
         if self
@@ -290,7 +289,6 @@ impl FoliageSelectSlot {
                 &self.starts,
                 morph_buf,
                 clusters_buf,
-                sky_vis_buf,
                 sheets_buf,
             );
             self.draw_group = Some((page_gen, out_gen, group));

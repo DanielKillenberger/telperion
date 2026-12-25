@@ -18,7 +18,7 @@ const ALL_PRESETS: [(Preset, u64); 12] = [
     // Exact FNV-1a digests measured on the unified shoot law at seed=7, age=15.
     (Preset::Ordinary, 2_582_344_939_083_694_229),
     (Preset::OregonWhiteOak, 5_237_712_066_953_957_423),
-    (Preset::NorwaySpruce, 450_327_641_418_632_729),
+    (Preset::NorwaySpruce, 11_660_423_648_250_272_444),
     (Preset::ScotsPine, 16_860_125_526_353_235_546),
     (Preset::JapaneseMaple, 11_460_270_652_617_291_442),
     (Preset::EuropeanBeech, 10_560_960_530_627_999_326),

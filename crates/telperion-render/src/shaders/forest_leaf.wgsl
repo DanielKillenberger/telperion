@@ -76,36 +76,16 @@ struct MorphTarget {
     nrm: vec4<f32>,
 };
 
-struct ClusterNodeGpu {
-    w0: u32,
-    w1: u32,
-    w2: u32,
-    radius: f32,
-    parent_anchor: u32,
-    limb_geom: u32,
-    sky_vis: u32,
-};
-
 @group(3) @binding(0) var<storage, read> placements: array<u32>;
 @group(3) @binding(1) var<storage, read> packed: array<PackedLeaf>;
 @group(3) @binding(2) var<uniform> draw_slot: vec4<u32>; // x = start, y = level, z = vertex_count
 @group(3) @binding(3) var<storage, read> morph_targets: array<MorphTarget>;
 @group(3) @binding(4) var<storage, read> clusters: array<ClusterNodeGpu>;
-@group(3) @binding(5) var<storage, read> sky_vis_buf: array<u32>;
-
-fn forest_leaf_sky_vis(id: u32) -> f32 {
-    let word_idx = id >> 2u;
-    if (word_idx >= arrayLength(&sky_vis_buf)) {
-        return 1.0;
-    }
-    let shift = (id & 3u) * 8u;
-    return f32((sky_vis_buf[word_idx] >> shift) & 0xFFu) * (1.0 / 255.0);
-}
 
 /// The element's vertices as `foliage.rs`'s `coordinates` lays them: the
 /// surface coordinate, the sheet, the pivot and the face, thirteen floats a
 /// vertex. The vertex stage is fed the same buffer.
-@group(3) @binding(6) var<storage, read> sheets: array<f32>;
+@group(3) @binding(5) var<storage, read> sheets: array<f32>;
 
 fn forest_material(id: u32) -> ForestMaterialGpu {
     return materials[min(id, arrayLength(&materials) - 1u)];
@@ -118,7 +98,11 @@ struct ForestLeaf {
     seat: vec3f,
     rot: mat3x3f,
     scale: f32,
+    // Along its own axes, on top of its scale (`crown_stretch`).
+    stretch: vec3f,
     sky: f32,
+    // The share the sun behind it reaches (`crown_lit`).
+    lit: f32,
     withered: f32,
     seed: u32,
     parent_seed: u32,
@@ -132,19 +116,25 @@ struct ForestLeaf {
 fn forest_leaf(item: PackedLeaf, tree: ForestTreeGpu, tree_id: u32) -> ForestLeaf {
     let id = item.node_id & 0x7FFFFFFFu;
     var words: vec3<u32>;
-    var sky: f32;
+    var shape: u32;
+    var info: u32;
     var mirrored: u32;
     if ((item.node_id & 0x80000000u) != 0u) {
         let c = clusters[min(id, arrayLength(&clusters) - 1u)];
-        words = vec3<u32>(c.w0, c.w1, c.w2);
-        sky = f32(c.sky_vis & 0xFFu) * (1.0 / 255.0);
-        mirrored = (c.sky_vis >> 16u) & 1u;
+        words = cluster_words(c);
+        shape = c.shape;
+        info = c.sky_vis;
+        mirrored = (info >> 16u) & 1u;
     } else {
-        let base = id * LEAF_WORDS;
+        let base = id * CROWN_WORDS;
         words = vec3<u32>(placements[base], placements[base + 1u], placements[base + 2u]);
-        sky = forest_leaf_sky_vis(id);
-        mirrored = select(0u, 1u, vary_ch(words.x ^ words.y ^ words.z, 5u).x < 0.5);
+        shape = placements[base + 3u];
+        info = placements[base + 4u];
+        mirrored = (info >> 10u) & 1u;
     }
+    let stretch = crown_stretch(shape);
+    let sky = crown_sky(info);
+    let lit = crown_lit(info);
     let detail = (item.tree_id & 0x80000000u) != 0u;
     let box_min = select(tree.base_min_scale.xyz, tree.box_min_overlap.xyz, detail);
     let box_ext = select(tree.base_ext_scale.xyz, tree.box_ext_prefix.xyz, detail);
@@ -156,24 +146,25 @@ fn forest_leaf(item: PackedLeaf, tree: ForestTreeGpu, tree_id: u32) -> ForestLea
     let split = clamp(item.split_t, 0.0, 1.0);
     let parent_id = item.parent_id & 0x7FFFFFFFu;
     if (parent_id == 0x7FFFFFFFu || split >= 1.0) {
-        return ForestLeaf(seat, leaf_quat_mat(quat), scale, sky, withered, seed, seed, split, false, mirrored);
+        return ForestLeaf(seat, leaf_quat_mat(quat), scale, stretch, sky, lit, withered, seed, seed, split, false, mirrored);
     }
 
     let parent = clusters[min(parent_id, arrayLength(&clusters) - 1u)];
-    let p_words = vec3<u32>(parent.w0, parent.w1, parent.w2);
+    let p_words = cluster_words(parent);
     let p_quat = leaf_quat(p_words.x);
     let q_mix = mix(p_quat, select(quat, -quat, dot(p_quat, quat) < 0.0), split);
     let q_len = length(q_mix);
     let rot = leaf_quat_mat(select(quat, q_mix / q_len, q_len > 1e-6));
     let at = mix(leaf_position(p_words, box_min, box_ext), seat, split);
     if ((item.parent_id & 0x80000000u) == 0u) {
-        return ForestLeaf(at, rot, scale * split, sky, withered, seed, seed, split, false, mirrored);
+        return ForestLeaf(at, rot, scale * split, stretch, sky, lit, withered, seed, seed, split, false, mirrored);
     }
     let p_scale = leaf_scale(p_words) * item.comp_scale;
-    let p_sky = f32(parent.sky_vis & 0xFFu) * (1.0 / 255.0);
     return ForestLeaf(at, rot,
         sqrt(max(mix(p_scale * p_scale, scale * scale, split * split), 0.0)),
-        mix(p_sky, sky, split),
+        crown_stretch_between(parent.shape, shape, split),
+        mix(crown_sky(parent.sky_vis), sky, split),
+        mix(crown_lit(parent.sky_vis), lit, split),
         mix(select(0.0, 1.0, leaf_withered(p_words)), withered, split),
         seed, forest_leaf_seed(p_words, tree_id), split, true, mirrored);
 }
@@ -218,6 +209,8 @@ struct Unit {
     crown_depth: f32,
     // The share of the sky the crown over it lets through.
     overhead: f32,
+    // The share the sun behind it reaches.
+    lit: f32,
     volumetric: bool,
     tint: f32,
     withered: f32,
@@ -298,6 +291,7 @@ fn unit_of(at: vec4<u32>) -> Unit {
     unit.outward = outward;
     unit.crown_depth = crown_depth;
     unit.overhead = overhead;
+    unit.lit = leaf.lit;
     unit.volumetric = volumetric;
     unit.tint = forest_leaf_tint(leaf, mat);
     unit.withered = leaf.withered;

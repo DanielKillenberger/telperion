@@ -1,7 +1,8 @@
 /* The forest of the package's README: 4,000 whole trees grown from six models
  * and 450 seedlings, drawn by `telperion/forest`. `?api=webgpu` draws it with
  * WebGPURenderer, `?view=ground` starts at a walker's eye, `?shadows=0` leaves
- * the shadows out, `?trees=0.1` plants a tenth, `?finest=` sets the finest step, `?group=` and `?leaf=` set the two limits in pixels.
+ * the shadows out, `?trees=0.1` plants a tenth, `?finest=` sets the finest step, `?quality=low` a quality, `?group=`
+ * and `?leaf=` one limit each in its place.
  * `?preset=silver-birch` plants 4,000 trees of that one kind.
  * `?rows=1440` chooses detail for a picture that high whatever its size.
  * Hold W or S, or drag and scroll, to move. */
@@ -11,9 +12,10 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { TreeEngine, presetById } from "telperion";
-import { ThreeForest, type ForestModel } from "telperion/forest";
+import { ThreeForest, type ForestModel, type ForestQuality } from "telperion/forest";
 
 const asked = new URLSearchParams(location.search), number = (name: string, or: number) => Number(asked.get(name) ?? or);
+const limit = (name: string) => asked.has(name) ? Number(asked.get(name)) : undefined;
 /** Preset, age, seed after the preset's own, and how many stand in the forest. */
 const MIX: [string, number, number, number][] = asked.has("preset") ? [
   [asked.get("preset")!, 40, 0, 1100], [asked.get("preset")!, 25, 1, 1500], [asked.get("preset")!, 9, 2, 1400],
@@ -33,7 +35,7 @@ async function grown(): Promise<{ models: ForestModel[]; took: { preset: string;
     const family = structuredClone(presetById(preset));
     family.age = age;
     family.skeleton.seed += seed;
-    const output = engine.build(family, { surface: true, foliage: true, steps: { finest: number("finest", 0.07), wood: 0.025 } });
+    const output = engine.build(family, { surface: true, foliage: true, steps: { finest: number("finest", 0.07) } });
     took.push({ preset, age, growMs: output.diagnostics.timings.coreMs, stepsMs: output.diagnostics.timings.stepsMs });
     models.push({ output, family });
   }
@@ -68,7 +70,7 @@ async function start() {
   const { models, took } = await grown();
   say("Preparing the forest");
   const before = performance.now();
-  const forest = new ThreeForest(models, { tsl, crownLight, group: number("group", 6), leaf: number("leaf", 1), shadowLayer: shadows ? SHADOW_LAYER : undefined });
+  const forest = new ThreeForest(models, { tsl, crownLight, quality: (asked.get("quality") ?? undefined) as ForestQuality | undefined, group: limit("group"), leaf: limit("leaf"), shadowLayer: shadows ? SHADOW_LAYER : undefined });
   planted(forest);
   const prepareMs = performance.now() - before;
 

@@ -85,7 +85,7 @@ pub use device::{Gpu, RenderError, Result};
 pub use encoder::{Encoder, Recorded};
 pub use forest::{
     landscape, FellCut, FellSphere, FellState, FellingSummary, ForestMemory, ForestRenderer,
-    ForestStats, ForestTier, GroundHeight, TerrainMesh, TierPolicy, TreeFell, TreePick,
+    ForestStats, ForestTier, GroundHeight, HeroMesh, TerrainMesh, TierPolicy, TreeFell, TreePick,
     TreePlacement, UndergrowthData, UndergrowthInstance, DEFAULT_CUT_HEIGHT_M,
 };
 pub use pair::{pair_offset, pair_pose};

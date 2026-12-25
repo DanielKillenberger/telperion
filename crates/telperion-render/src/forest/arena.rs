@@ -10,12 +10,12 @@ mod foliage;
 mod morph;
 mod stream;
 pub(crate) use cluster::{
-    build_morton_clusters, count_bins_above, ClusterNodeGpu, ClusterSpan, CLUSTER_FANOUT,
-    CLUSTER_NODE_BYTES, CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX, NO_PARENT_CLUSTER,
+    ClusterNodeGpu, ClusterSpan, CrownLeaf, CLUSTER_LEVELS, CLUSTER_NODE_BYTES,
+    CLUSTER_SPLIT_HI_PX, CLUSTER_SPLIT_LO_PX, CROWN_LEAF_BYTES, NO_PARENT_CLUSTER,
 };
 pub(crate) use foliage::{
-    element_hash, element_mean_normal, f16_abs, BucketLevel, DetailFoliagePage, ElementBucket,
-    FoliageArena, FoliageSpan, PackedFoliage, DEFAULT_RESIDENT_PREFIX, DETAIL_PAGE_FLAG,
+    element_hash, f16_abs, BucketLevel, DetailFoliagePage, ElementBucket, FoliageArena,
+    FoliageSpan, Groups, PackedFoliage, DETAIL_PAGE_FLAG, RESIDENT_SHARE,
 };
 #[cfg(test)]
 pub(crate) use morph::handed_over;
@@ -90,10 +90,11 @@ impl WoodPage {
 }
 
 /// A tree's compact static Far (`0.085 m / 0.11 m`) wood as arena vertices
-/// and indices, at full radius when no limb reaches `0.085 m`. The tree id
+/// and indices, down to `thin` metres where no limb reaches `0.085 m`. The tree id
 /// is written when the arena places it.
 pub(crate) fn pack_far_wood(
     curve: &Curve,
+    thin: f64,
     run_to_limb: &[u32],
 ) -> Result<(Vec<WoodVertex>, Vec<u32>)> {
     if curve.clusters.is_empty() {
@@ -101,7 +102,7 @@ pub(crate) fn pack_far_wood(
     }
     let mut coarse = curve.coarse_prefix(WOOD_FAR_MIN_RADIUS, WOOD_FAR_ERROR_M)?;
     if coarse.mesh.radii.is_empty() || coarse.mesh.indices.is_empty() {
-        coarse = curve.coarse_prefix(0.0, WOOD_FAR_ERROR_M)?;
+        coarse = curve.coarse_prefix(thin, WOOD_FAR_ERROR_M)?;
     }
     Ok((wood_vertices(&coarse, run_to_limb), coarse.mesh.indices))
 }
@@ -276,7 +277,7 @@ impl WoodArena {
     /// Generates and packs compact static Far wood spans for `tree_id`.
     #[cfg(test)]
     pub(crate) fn push_tree(&mut self, tree_id: u32, curve: &Curve) -> Result<Option<WoodSpan>> {
-        let (vertices, indices) = pack_far_wood(curve, &[])?;
+        let (vertices, indices) = pack_far_wood(curve, 0.0, &[])?;
         self.push_packed(tree_id, &vertices, &indices)
     }
 

@@ -11,33 +11,90 @@ pub(super) fn deep(sky: impl Iterator<Item = f64>) -> f64 {
     (0.5 / sky.fold(0.125, f64::max)).sqrt().max(1.0)
 }
 
+/// A box and those it was halved into, which lie after it up to `past`.
+struct Held {
+    places: Range<usize>,
+    /// The size of group it is small enough for.
+    fits: f64,
+    past: usize,
+}
+
+/// Places halved across the longest side of their box, and each half again.
+pub(super) struct Boxes {
+    /// Every place, box after box.
+    pub(super) order: Vec<u32>,
+    held: Vec<Held>,
+}
+
+impl Boxes {
+    /// The places `at`, parted until each box serves groups of `finest`.
+    pub(super) fn new(at: &[Vec3], sky: impl Fn(u32) -> f64, finest: f64) -> Self {
+        let mut things: Vec<(Vec3, u32)> = at.iter().copied().zip(0..).collect();
+        let mut held = Vec::new();
+        if !at.is_empty() {
+            halves(&mut things, 0, &sky, finest, &mut held);
+        }
+        Self {
+            order: things.into_iter().map(|(_, i)| i).collect(),
+            held,
+        }
+    }
+
+    /// The widest boxes that fit groups of `size`, or the finest there are.
+    pub(super) fn groups(&self, size: f64) -> Vec<Range<usize>> {
+        let (mut groups, mut at) = (Vec::new(), 0);
+        while let Some(held) = self.held.get(at) {
+            let whole = held.fits <= size || held.past == at + 1;
+            at = if whole { held.past } else { at + 1 };
+            if whole {
+                groups.push(held.places.clone());
+            }
+        }
+        groups
+    }
+}
+
+/// Parts the box round `things`, which lie at `from`, and what it is parted
+/// into until each serves groups of `finest`.
+fn halves(
+    things: &mut [(Vec3, u32)],
+    from: usize,
+    sky: &impl Fn(u32) -> f64,
+    finest: f64,
+    held: &mut Vec<Held>,
+) {
+    let (low, high) = extent(things.iter().map(|t| t.0));
+    let sides = high - low;
+    let fits = match things.len() {
+        1 => 0.0,
+        _ => sides.length() / deep(things.iter().map(|t| sky(t.1))),
+    };
+    let at = held.len();
+    held.push(Held {
+        places: from..from + things.len(),
+        fits,
+        past: at + 1,
+    });
+    if fits > finest {
+        let first = halved(things, (low, sides), |t| t.0);
+        let (one, other) = things.split_at_mut(first);
+        halves(one, from, sky, finest, held);
+        halves(other, from + first, sky, finest, held);
+        held[at].past = held.len();
+    }
+}
+
 /// The places `at` parted into groups whose box is at most `size` across,
 /// corner to corner, and wider where `sky` says they are `deep`: every index,
 /// group after group and rising in each, and each group's range.
-/// A group is halved across its longest side.
 pub(super) fn boxes(
     at: &[Vec3],
     sky: impl Fn(u32) -> f64,
     size: f64,
 ) -> (Vec<u32>, Vec<Range<usize>>) {
-    let mut order: Vec<u32> = (0..at.len() as u32).collect();
-    let (mut groups, mut open) = (Vec::new(), Vec::new());
-    if !at.is_empty() {
-        open.push(0..at.len());
-    }
-    while let Some(range) = open.pop() {
-        let (low, high) = extent(order[range.clone()].iter().map(|&i| at[i as usize]));
-        let sides = high - low;
-        let wide = || deep(order[range.clone()].iter().map(|&i| sky(i)));
-        if range.len() == 1 || sides.length() <= size || sides.length() <= size * wide() {
-            groups.push(range);
-            continue;
-        }
-        let first = halved(&mut order[range.clone()], (low, sides), |i| at[*i as usize]);
-        let cut = range.start + first;
-        open.extend([cut..range.end, range.start..cut]);
-    }
-    (order, groups)
+    let boxes = Boxes::new(at, sky, size);
+    let groups = boxes.groups(size);
+    (boxes.order, groups)
 }
 
 /// Parts `things` across the longest side of their box, its corner and its
@@ -110,6 +167,25 @@ mod tests {
             assert!((high - low).length() <= 0.4);
         }
         assert!(groups.iter().any(|g| order[g.clone()] == [500]));
+        // Parted once, the finest boxes hold those of every size.
+        let all = Boxes::new(&at, |_| 1.0, 0.0);
+        for size in [0.4, 0.8] {
+            let known = boxes(&at, |_| 1.0, size);
+            let sorted = |order: &[u32], groups: Vec<Range<usize>>| {
+                groups
+                    .into_iter()
+                    .map(|g| {
+                        let mut held = order[g].to_vec();
+                        held.sort_unstable();
+                        held
+                    })
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(
+                sorted(&all.order, all.groups(size)),
+                sorted(&known.0, known.1)
+            );
+        }
         // Out of the light the groups are up to twice as wide.
         let dark = boxes(&at, |_| 0.1, 0.2);
         assert_eq!(dark, (order, groups));

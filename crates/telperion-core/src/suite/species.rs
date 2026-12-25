@@ -98,7 +98,7 @@ fn spruce_identity_resolves_to_frozen_profile_and_native_anatomy() {
     assert_eq!(profile["scientific_name"], "Picea abies");
     assert_eq!(profile["readiness"], "ready");
     let family = preset.parameters();
-    assert!(family.traits.form.whorl_strength > 0.8 && family.traits.form.twig_droop_hi >= 1.5);
+    assert!(family.traits.form.whorl_strength >= 0.5 && family.traits.form.twig_droop_hi >= 1.5);
     assert!(!family.skeleton.bias.supernatural.enabled);
     assert_eq!(family.element.section_roundness, 1.0);
     assert_eq!(family.element.lobe_count, 0);

@@ -58,6 +58,7 @@ pub struct Request {
     pub motion: bool,
     /// The whole tree as plain meshes from coarse to fine. They are made from
     /// the curve and the leaves, which a request for them builds and returns.
+    /// Beside the wood, its twigs come gathered too (`Outputs::twigs`).
     #[cfg(feature = "geometry")]
     pub steps: Option<steps::StepsRequest>,
     pub schedule: Schedule,
@@ -278,6 +279,10 @@ pub struct Outputs {
     /// asked for.
     #[cfg(feature = "geometry")]
     pub steps: Vec<steps::Step>,
+    /// The tree's twigs for a view from close by, where both its steps and
+    /// its wood were asked for.
+    #[cfg(feature = "geometry")]
+    pub twigs: Option<steps::Twigs>,
     pub stages: Stages,
 }
 

@@ -1,4 +1,4 @@
-//! Both orthographic cascades sample the same resident Morton ordering.
+//! Both orthographic cascades sample the same leaves of a crown.
 //! Only the texel footprint and the near map's caster volume differ.
 use std::collections::BTreeMap;
 use telperion_core::surface::Bounds;
@@ -87,7 +87,7 @@ impl ShadowFootprint<'_> {
         };
         [
             edge,
-            span.total_count as f32,
+            span.resident_count as f32,
             count(world),
             self.near_texel.map_or(0.0, |texel| count(texel.max(pixel))),
         ]
@@ -342,7 +342,7 @@ impl ShadowState {
             let Some(base) = trees[i].foliage else {
                 continue;
             };
-            let detail = hero_pool.detail_foliage_meta(i);
+            let detail = hero_pool.detail_foliage_span(i);
             let mut add = |span: super::arena::FoliageSpan, page, seats| {
                 let (jobs, offset) = fol_jobs.entry((span.bucket, page)).or_default();
                 jobs.push(PackFoliageJob {
@@ -360,8 +360,8 @@ impl ShadowState {
             if draw_base {
                 add(base, base.page, base.resident_count);
             }
-            if let Some(d) = detail.filter(|_| draw_detail) {
-                add(d.span, d.span.page | DETAIL_PAGE_FLAG, d.base_count);
+            if let Some((span, _)) = detail.filter(|_| draw_detail) {
+                add(span, span.page | DETAIL_PAGE_FLAG, span.resident_count);
             }
         }
         for (&bp, slot) in &mut self.foliage_packs {
@@ -379,19 +379,13 @@ impl ShadowState {
             let raw_page = bp.1 & !DETAIL_PAGE_FLAG;
             if is_detail {
                 if let Some(dpage) = hero_pool.detail_foliage_page(raw_page) {
-                    if let (Some(pb), Some(lb), Some(svb)) = (
-                        dpage.placements_buffer(),
-                        dpage.limbs_buffer(),
-                        dpage.sky_vis_buffer(),
-                    ) {
-                        slot.sync_group(gpu, batch, pb, dpage.generation(), lb, svb);
+                    if let Some(pb) = dpage.placements_buffer() {
+                        slot.sync_group(gpu, batch, pb, dpage.generation());
                     }
                 }
             } else if let Some(page) = foliage_arena.page(raw_page) {
-                if let (Some(pb), Some(lb), Some(svb)) =
-                    (page.buffer(), page.limbs.buffer(), page.sky_vis_buffer())
-                {
-                    slot.sync_group(gpu, batch, pb, page.generation(), lb, svb);
+                if let Some(pb) = page.buffer() {
+                    slot.sync_group(gpu, batch, pb, page.generation());
                 }
             }
         }

@@ -136,6 +136,8 @@ fn vertex(
     curl_pos.x *= chir;
     expanded.x *= chir;
     curl_nrm.x *= chir;
+    curl_pos *= leaf.stretch;
+    curl_nrm = normalize(curl_nrm / leaf.stretch);
 
     var local_pos = leaf.seat + leaf.rot * (curl_pos * leaf.scale);
     var local_nrm = leaf.rot * curl_nrm;
@@ -178,7 +180,7 @@ fn vertex(
     let seed_edge = bitcast<vec2<u32>>(forest_seed(leaf, sheet, pivot, 4u));
     out.unit = vec4<u32>(draw_slot.x + instance, vertex_idx, seed_edge);
     // INSPECT var cluster = 0u;
-    // INSPECT if ((item.node_id & 0x80000000u) != 0u) { cluster = (clusters[item.node_id & 0x7FFFFFFFu].sky_vis >> 8u) & 0xFFu; }
+    // INSPECT if ((item.node_id & 0x80000000u) != 0u) { cluster = (clusters[item.node_id & 0x7FFFFFFFu].sky_vis >> 9u) & 3u; }
     // INSPECT out.inspection = inspect_leaf(u32(tree.crown_min_valid.w) >> 2u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
     return out;
 }
@@ -226,7 +228,8 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let ss = leaf_occlusion(in.clip.xy, world, subpixel);
     let sun_dot = dot(geometric, sun);
     let receiver = select(-geometric, geometric, sun_dot >= 0.0) * max(abs(sun_dot), 0.35);
-    let incident = u.sun.rgb * min(forest_sunlight(world, receiver, in.clip.xy), ss.y);
+    let incident = u.sun.rgb * (min(forest_sunlight(world, receiver, in.clip.xy), ss.y)
+        * tree_within(unit.lit, eye, sun));
 
     // The anchor inherits the parent's colour continuously during a split.
     let face = leaf_face(mat.leaf_front.rgb, mat.leaf_back.rgb, mat.leaf_dead, front, unit.withered);

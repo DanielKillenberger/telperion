@@ -62,7 +62,10 @@ function shades({ placements, flowers, skyVisibility }: TreeStep["foliage"]): Ui
   const out = new Uint8Array(4 * placements.length);
   placements.forEach((of, v) => {
     const [hue, brightness] = vary(of);
-    out.set([255 - skyVisibility[v], v < flowers ? KIND.leaf : KIND.flower, 255 * hue + 0.5, 255 * brightness + 0.5], 4 * v);
+    out[4 * v] = 255 - skyVisibility[v];
+    out[4 * v + 1] = v < flowers ? KIND.leaf : KIND.flower;
+    out[4 * v + 2] = 255 * hue + 0.5;
+    out[4 * v + 3] = 255 * brightness + 0.5;
   });
   return out;
 }
@@ -70,7 +73,10 @@ function shades({ placements, flowers, skyVisibility }: TreeStep["foliage"]): Ui
 /** `count` vertices of `size` shares each, two bytes a share. */
 function unorm(count: number, size: number, of: (vertex: number) => readonly number[]): BufferAttribute {
   const out = new Uint16Array(count * size);
-  for (let v = 0; v < count; v++) out.set(of(v).map(share => 65535 * share + 0.5), v * size);
+  for (let v = 0; v < count; v++) {
+    const shares = of(v);
+    for (let k = 0; k < size; k++) out[v * size + k] = 65535 * shares[k] + 0.5;
+  }
   return new BufferAttribute(out, size, true);
 }
 
