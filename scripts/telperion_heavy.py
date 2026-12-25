@@ -7,13 +7,16 @@
   telperion-heavy watch
   telperion-heavy wait <unit>
   telperion-heavy cancel <number>
+  telperion-heavy first|last <worktree or number> [--hours N]
+  telperion-heavy normal <worktree or number>
 
 A job starts when its memory and, with --card, the graphics card are free at
-the same moment; while it waits it holds neither. The oldest job goes first: a
-younger one may pass only until the oldest has waited 10 minutes. The job runs
-in a systemd scope capped at <GB> without swap, at low CPU and disk weight. A
-card job ends after 10 minutes, or --minutes N (at most 30), with every helper
-it started. --gpu GB asks for the card with that much video memory free.
+the same moment; while it waits it holds neither. The oldest job goes first
+within its rank (`first`, below): a later one may pass only until the first in
+line has waited 10 minutes. The job runs in a systemd scope capped at <GB>
+without swap, at low CPU and disk weight. A card job ends after 10
+minutes, or --minutes N (at most 30), with every helper it started. --gpu
+GB asks for the card with that much video memory free.
 --card alone has the card to itself, as a job that measures time must. With
 --share, jobs that only draw or test hold it together while their video memory
 fits: each asks for --gpu GB, or gets {SHARED_GPU}.
@@ -22,6 +25,12 @@ fits: each asks for --gpu GB, or gets {SHARED_GPU}.
 --detach starts the job as a unit of the user's service manager, prints the
 unit and returns: the job outlives the shell and the session. `wait` waits for
 it and gives its exit code. `cancel` ends the job with that number in `status`.
+
+`first` serves a worktree's jobs, waiting now or queued later, before all
+others, `last` after all others, and `normal` takes either back. A worktree is
+named by its path or a part of it that fits only one; a number is one waiting
+job. A rank ends after {RANK_HOURS} hours, or --hours N (at most {MOST_HOURS}). The orchestrating
+chat sets ranks; a builder does not raise its own.
 
 There is no service: each waiting job is a process with a ticket in the state
 folder. docs/heavy-queue.md has the install command and the details.
@@ -47,6 +56,8 @@ MINUTE = 60
 PATIENCE = 10  # minutes the oldest job lets younger ones pass
 CARD_MINUTES, MOST_MINUTES = 10, 30
 IDLE_USE, IDLE_MINUTES = 10, 3  # a card holder under 10 % for 3 minutes is reported
+RANKS = ("first", "normal", "last")  # in the order they are served
+RANK_HOURS, MOST_HOURS = 4, 24
 POLL = 2  # seconds between two looks of a waiting job
 SHARED, ALONE = "shared", "alone"  # how the card is held
 SHARED_GPU = 2  # GB a --share job gets when it names none: stills and pages took 1.2
@@ -67,6 +78,8 @@ class Files:
         self.jobs = Path(own) / "jobs" if own else runtime / "telperion-heavy"
         # scripts/gpu-row.mjs holds this lock to keep new jobs out while it measures.
         self.queue = Path(own) / "queue.lock" if own else runtime / "telperion-heavy.lock"
+        # Not among the tickets: the script before this one reads every .json there as a job.
+        self.ranks = Path(own) / "ranks.json" if own else runtime / "telperion-heavy.ranks.json"
         self.card = Path(own) / "gpu.lock" if own else Path("/tmp/telperion-gpu.lock")
         self.log = Path(own) / "log.jsonl" if own else home / "telperion-heavy/log.jsonl"
         self.detached = self.log.parent / "detached"  # each unit's log and exit code
@@ -200,6 +213,41 @@ def tickets(files, scopes):
     return sorted(jobs, key=lambda job: (job["since"], job["pid"]))
 
 
+def ranks_in_force(files, now):
+    """{worktree or job_key: (rank, when it ends)}; a missing or damaged file holds none."""
+    latest = now + (MOST_HOURS * 60 + 1) * MINUTE  # a rank may be set just after `now` was read
+    try:
+        found = {name: (rank, end) for name, (rank, end) in json.loads(files.ranks.read_text()).items()}
+        whole = all(rank in RANKS and end <= latest for rank, end in found.values())
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+    return {name: (rank, end) for name, (rank, end) in found.items() if end > now} if whole else {}
+
+
+def job_key(job):
+    return f"{job['pid']} {job['born']}"  # a later process with this pid is another job
+
+
+def rank_of(job, ranks):
+    """A job's own rank, else its worktree's; none for a job whose script knows no ranks."""
+    if not job.get("ranked"):
+        return "normal"
+    return (ranks.get(job_key(job)) or ranks.get(job["worktree"]) or ("normal",))[0]
+
+
+def in_order(jobs, ranks):
+    """Jobs given oldest first, as they are served: by rank, the oldest first within one.
+
+    A job on the script from before ranks gives way to every older job. So it
+    stands behind them all here: else two jobs could each wait for the other.
+    """
+    line = sorted((job for job in jobs if job.get("ranked")), key=lambda job: RANKS.index(rank_of(job, ranks)))
+    for at, job in enumerate(jobs):
+        if not job.get("ranked"):
+            line.insert(max((line.index(older) + 1 for older in jobs[:at]), default=0), job)
+    return line
+
+
 def direct_locks(files):
     """Processes that took the card's lock themselves, as (pid, waits)."""
     try:
@@ -269,10 +317,10 @@ def card_refusal(job, card, held):
 def refusal(waiting, me, free, card, held, now):
     """Why the job with pid `me` cannot start yet; None when it can.
 
-    `waiting` is oldest first; `held` says how others hold the card: None,
-    SHARED or ALONE. What an older job can start with now is left to it, and so
-    is all the oldest needs once it has waited PATIENCE minutes, except that
-    its memory goes to others while the card is all it lacks.
+    `waiting` is in the order of serving; `held` says how others hold the card:
+    None, SHARED or ALONE. What an earlier job can start with now is left to it,
+    and so is all the first in line needs once it has waited PATIENCE minutes,
+    except that its memory goes to others while the card is all it lacks.
     """
     for place, job in enumerate(waiting):
         short = free < job["mem"]
@@ -388,6 +436,7 @@ class Run:
             "command": " ".join(command), "mem": options.mem, "card": options.card,
             "share": options.share, "vram": options.gpu,
             "minutes": options.minutes if options.card else None,
+            "ranked": True,  # this script serves by rank; the one before it did not
             "detached": os.environ.pop("TELPERION_DETACHED", None),  # not for the jobs it starts
         }
 
@@ -448,7 +497,8 @@ class Run:
         if scopes is None:
             return "systemd: it does not say what is running"
         jobs = tickets(self.files, scopes)
-        waiting = [job for job in jobs if job["state"] == "waiting"]
+        waiting = in_order([job for job in jobs if job["state"] == "waiting"],
+                           ranks_in_force(self.files, self.desk.now()))
         running = [job for job in jobs if job["state"] == "running" and job["card"]]
         card, held = None, None
         if any(job["card"] for job in waiting):
@@ -634,17 +684,71 @@ def cancel(desk, files, number):
     return 0
 
 
+# Ranks
+
+def find_worktree(name, known):
+    """The worktree a path or a part of one names, and else None with those that fit."""
+    part = name.rstrip("/")
+    if part in known:
+        return part, []
+    # `scripts` is a part of a path, `./scripts` a folder.
+    if name and name.split("/")[0] in ("", ".", "..") and Path(name).is_dir():
+        return worktree(Path(name).resolve()), []
+    fits = sorted(place for place in known if part and part in place)
+    return (fits[0], []) if len(fits) == 1 else (None, fits)
+
+
+def set_rank(desk, files, rank, name, hours):
+    """Ranks the waiting job with that number, or the worktree of that name."""
+    jobs = tickets(files, desk.scopes() or {})
+    if name.isdigit():
+        job = next((job for job in jobs if job["pid"] == int(name) and job["state"] == "waiting"), None)
+        if not job:
+            say(f"no waiting job {name}; `telperion-heavy status` lists them")
+            return 1
+        if not job.get("ranked"):
+            say(f"job {name} waits on the script from before ranks and keeps its turn")
+            return 1
+        key, shown = job_key(job), f"{name}: {short(job)}"
+    else:
+        listed = shutil.which("git") and output("git", "worktree", "list", "--porcelain") or ""
+        known = {line.removeprefix("worktree ") for line in listed.splitlines()
+                 if line.startswith("worktree ")}
+        known |= {job["worktree"] for job in jobs}
+        known |= {key for key in ranks_in_force(files, desk.now()) if key.startswith("/")}
+        key, fits = find_worktree(name, known)
+        if not key:
+            say(f"{name!r} fits {len(fits) or 'no'} worktrees" + "".join(f"\n  {fit}" for fit in fits))
+            return 1
+        job, shown = None, tilde(key)
+    with open(files.ranks.with_suffix(".lock"), "a") as held:  # two calls at once both count
+        fcntl.flock(held, fcntl.LOCK_EX)
+        now = desk.now()
+        ranks = ranks_in_force(files, now)
+        ranks.pop(key, None)
+        if rank != "normal":
+            ranks[key] = rank, now + hours * 60 * MINUTE
+        save_as(files.ranks, json.dumps(ranks))
+    left = rank_of(job, ranks) if job else rank  # a job without its own has its worktree's
+    print(f"{left}{f' for {hours} h' if rank != 'normal' else ''}"
+          f"{', as its worktree' if left != rank else ''}  {shown}")
+    return 0
+
+
 # Reports
 
 def minutes(seconds):
     return f"{seconds / MINUTE:.0f} min"
 
 
-def short(job, width=90):
+def tilde(path):
     home = str(Path.home())
-    place = "~" + job["worktree"][len(home):] if job["worktree"].startswith(home) else job["worktree"]
+    return "~" + path[len(home):] if path.startswith(home) else path
+
+
+def short(job, width=90):
     command = " ".join(job["command"].split())
-    return f"{place}: {command if len(command) <= width else command[:width - 1] + '…'}"
+    return f"{tilde(job['worktree'])}: {command if len(command) <= width else command[:width - 1] + '…'}"
 
 
 def log_lines(files, start=0):
@@ -667,6 +771,7 @@ def log_lines(files, start=0):
 
 def status(desk, files):
     scopes, card, now = desk.scopes() or {}, desk.card(), desk.now()
+    ranks = ranks_in_force(files, now)
     jobs = everyone(files, scopes)
     use = f"{card['use']} % in use" if card and card["use"] is not None else "use unknown"
     print(f"Memory: {max(0, room(desk, scopes)):.0f} GB free for new jobs")
@@ -675,9 +780,13 @@ def status(desk, files):
     print(f"Card: {f'shared by {len(holders)}' if shared else 'held' if holders else 'free'}, {use}")
     for state, title in (("running", "Running"), ("waiting", "Waiting")):
         some = [job for job in jobs if job["state"] == state]
+        if state == "waiting":
+            some = in_order(some, ranks)
         print(f"{title}: {len(some) or 'none'}")
         for job in some:
-            wants = f"{job['mem']:.0f} GB" + (" + card" if job["card"] else "")
+            rank = rank_of(job, ranks) if state == "waiting" else "normal"
+            wants = f"{rank}, " if rank != "normal" else ""
+            wants += f"{job['mem']:.0f} GB" + (" + card" if job["card"] else "")
             if job.get("share"):
                 wants += f" shared, {job['vram']} GB of it"
             took = minutes(now - job.get("started", job["since"]))
@@ -686,6 +795,12 @@ def status(desk, files):
             why = f", for {job['why']}" if job.get("why") else ""
             unit = f" [{job['detached']}]" if job.get("detached") else ""
             print(f"  {job.get('pid', '-')}: {wants}, {took}{why}  {short(job)}{unit}")
+    waiting = {job_key(job): job for job in jobs if job["state"] == "waiting" and "pid" in job}
+    in_force = [(rank, end, tilde(key) if key.startswith("/") else f"job {waiting[key]['pid']}")
+                for key, (rank, end) in ranks.items() if key.startswith("/") or key in waiting]
+    print(f"Ranks: {len(in_force) or 'none'}")
+    for rank, end, name in in_force:
+        print(f"  {rank}, {minutes(end - now)} left  {name}")
 
 
 def today(desk, files):
@@ -766,10 +881,19 @@ def whole(least, most=None):
     return read
 
 
+def parse_rank(argv):
+    parser = argparse.ArgumentParser(prog=f"telperion-heavy {argv[0]}", allow_abbrev=False)
+    parser.add_argument("name", help="a worktree's path or a part of it, or a waiting job's number")
+    if argv[0] != "normal":
+        parser.add_argument("--hours", type=whole(1, MOST_HOURS), help="when the rank ends")
+    options = parser.parse_args(argv[1:])
+    return argv[0], options.name, getattr(options, "hours", None) or RANK_HOURS
+
+
 def parse(argv, files):
     parser = argparse.ArgumentParser(
         prog="telperion-heavy", allow_abbrev=False, usage="see telperion-heavy --help",
-        description=__doc__.format(SHARED_GPU=SHARED_GPU),
+        description=__doc__.format(SHARED_GPU=SHARED_GPU, RANK_HOURS=RANK_HOURS, MOST_HOURS=MOST_HOURS),
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("mem", type=whole(1), help="GB of memory, the job's cap")
     parser.add_argument("--card", action="store_true", help="the job needs the graphics card")
@@ -802,6 +926,8 @@ def main(argv, desk=None, files=None):
         return wait(files, argv[1])
     if len(argv) == 2 and argv[0] == "cancel" and argv[1].isdigit():
         return cancel(desk, files, int(argv[1]))
+    if argv and argv[0] in RANKS:
+        return set_rank(desk, files, *parse_rank(argv))
     parser, options, command = parse(argv, files)
     # It would wait for ever, and hold the others up once it is the oldest.
     most = desk.memory()[0] / GB - RESERVE
