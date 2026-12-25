@@ -19,6 +19,9 @@ const SCENE_MAX: SceneRow = { sunElevation: 90, sunAzimuth: 360, windStrength: 1
   skyZenithRed: 10, skyZenithGreen: 10, skyZenithBlue: 10, skyHorizonRed: 10, skyHorizonGreen: 10, skyHorizonBlue: 10,
   groundRed: 1, groundGreen: 1, groundBlue: 1 };
 
+/** The longest a timer can wait, 24 days. */
+const TIMER_MAX = 2 ** 31 - 1;
+
 export interface Options {
   image?: string;
   capture?: () => Promise<string>;
@@ -34,7 +37,7 @@ export interface Options {
   measure?: Meter["measure"];
   /** The server behind `ask`. */
   ask?: (what: "judge" | "gap", body: object) => Promise<object>;
-  /** Milliseconds a check waits before it says "running". */
+  /** Milliseconds a check waits before it says "running". Without it none runs out: a busy desk is no answer. */
   patience?: number;
 }
 
@@ -45,7 +48,7 @@ export const measures = (shape: string, height = 12) => ({ geometry: shape, heig
 
 export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000), capture, delay = 0,
   visible = true, paired = false, occupied = false, human = false, offline = false, floretInstances,
-  measure = async wire => measures(wire), ask = async () => ({ answer: "good" }), patience = 50 }: Options = {}) {
+  measure = async wire => measures(wire), ask = async () => ({ answer: "good" }), patience = TIMER_MAX }: Options = {}) {
   let head = 0;
   let view: View = "whole";
   let orbit: Orbit | null = FRAMED;

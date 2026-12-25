@@ -22,6 +22,7 @@ from tries import REPO, catalogue, grow, iteration, load, session, tried, view
 
 SPECS = ".flow/specs"
 WRITTEN = ("title", "tree", "fault", "missing", "cause", "organ", "seeds", "acceptance")
+FAULT = re.compile(r"[A-Z]:(fatal|major):\S")
 NEAREST = 5  # specs that have to be answered by name before a new one is written
 
 
@@ -82,7 +83,7 @@ def answer(gap, root=REPO):
     """(answer, what is missing or found, slug of the spec that has the gap already)."""
     rows, lacks, defects, open_tries = catalogue(root), [], [], []
     lacks += [f"{k} is missing" for k in WRITTEN if not gap.get(k)]
-    if not re.match(r"[A-Z]:(fatal|major):\S", gap.get("fault", "")):
+    if not FAULT.match(gap.get("fault", "")):
         lacks.append("fault: only a fatal or major fault, in the judge's words, as `T:major:...`")
     if not gap.get("rows"):
         lacks.append("rows: the parameters that could plausibly do it")
@@ -105,13 +106,30 @@ def answer(gap, root=REPO):
     if defects:
         return "defect", defects + open_tries, None
     lacks += open_tries
-    shown = iteration(gap, root, gap.get("picture"))
-    if not shown or not os.path.exists(f"{shown[2]}/{view(gap)}"):
+    if not pictured(gap, root, gap.get("picture")):
         lacks.append(f"picture: the iteration that comes nearest, with its {view(gap)}")
+    lacks += pull(gap, root)
     lacks += proposal(gap, rows)
     if lacks:
         return "not known", lacks, None
     return destination(gap, specs(root))
+
+
+def pictured(gap, root, n):
+    found = iteration(gap, root, n)
+    return bool(found) and os.path.exists(f"{found[2]}/{view(gap)}")
+
+
+def pull(gap, root):
+    """What is missing where two needs pull against each other: `against` holds the fault that
+    gets worse as the first is mended, and the try that mends it instead."""
+    other = gap.get("against")
+    if not other:
+        return []
+    out = [] if FAULT.match(other.get("fault", "")) else ["against: the other fault, as `K:major:...`"]
+    if str(other.get("picture")) == str(gap.get("picture")) or not pictured(gap, root, other.get("picture")):
+        out.append(f"against: another iteration, which mends the other fault, with its {view(gap)}")
+    return out
 
 
 def destination(gap, held):
@@ -165,15 +183,25 @@ def table(gap, root):
     return "\n".join(out)
 
 
-def still(gap):
-    return f"try-{gap['session']}-{gap['picture']}.jpg"
+def still(gap, n):
+    return f"try-{gap['session']}-{n}.jpg"
+
+
+def shown(gap):
+    """The iterations whose pictures are kept as proof."""
+    return [gap["picture"], *([gap["against"]["picture"]] if gap.get("against") else [])]
 
 
 def line(gap, slug, today):
-    return (
-        f"- {today}, {gap['tree']}: {gap['fault']} The try that comes nearest: "
-        f"`.flow/evidence/{slug}/{still(gap)}`, tune session {gap['session']}."
-    )
+    at = [f"`.flow/evidence/{slug}/{still(gap, n)}`" for n in shown(gap)]
+    if gap.get("against"):
+        what = (
+            f"{gap['fault']} Mending it ({at[0]}) makes another fault worse, "
+            f"{gap['against']['fault']} Mending that ({at[1]}) brings the first back"
+        )
+    else:
+        what = f"{gap['fault']} The try that comes nearest: {at[0]}"
+    return f"- {today}, {gap['tree']}: {what}, tune session {gap['session']}."
 
 
 def spec(gap, slug, root, today):
@@ -250,8 +278,8 @@ def file(gap, root=REPO):
     os.makedirs(evidence, exist_ok=True)
     with open(f"{evidence}/gap-{gap['session']}.json", "w") as f:
         json.dump(gap, f, indent=1)
-    sheet = f"{session(gap, root)}/iter/{gap['picture']}/{view(gap)}"
-    picture(sheet, f"{evidence}/{still(gap)}")
+    for n in shown(gap):
+        picture(f"{session(gap, root)}/iter/{n}/{view(gap)}", f"{evidence}/{still(gap, n)}")
     os.makedirs(f"{root}/{SPECS}/open", exist_ok=True)
     with open(f"{root}/{path}", "w") as f:
         f.write(text)

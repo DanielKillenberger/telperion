@@ -30,6 +30,28 @@ Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunnin
 - No announcement or post without the owner's word for that text. The launch film is made beside this and is not part of it.
 - Games do not bring their own leaves (owner, 24 Dec 2026); foliage is shaped with our own parameters.
 
+## Children
+
+Finished:
+
+- `a-three-js-forest-of-whole-trees-runs-at-game-speed`
+- `three-js-trees-look-as-good-as-the-studio-s`
+- `every-library-tree-opens-and-turns-smoothly-in-the-browser`
+- `a-tree-opens-in-the-browser-as-fast-as-it-did-in-0-5-0`
+- `unreal-keeps-the-twig-under-every-leaf-it-draws`
+- `release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip` (tooling only, nothing published)
+- `qa-brings-a-species-as-close-as-its-parameters-reach`
+
+Open, in the order they land:
+
+1. The leaf stack: `a-leaf-is-drawn-at-the-length-its-species-gives-it` (#350), the needle light (#376), the forest's fade (#352), `small-leaves-are-not-darkened-by-their-own-depth-steps` (#377), `a-grown-tree-s-leaves-sit-the-way-its-species-says` (#356). Built, reviewed and green; waits for the owner's look at the distant spruces, then for master to be merged in.
+2. Unreal's conifer steps (#372), then `the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p`.
+3. `the-library-opens-with-over-two-hundred-species`. After 1, because the species are judged on the code that ships.
+4. `a-game-can-ask-how-much-of-a-target-a-tree-hides`. Built, on hold by the owner's word. Independent of 1 to 3.
+5. The release itself: R1, R2, R4, R5, R6 and R8 on one release candidate, with the texts of #365, then R7. It gets its own spec when 1 to 4 have landed.
+
+Not decided whether 1.0 waits for it: `a-three-js-forest-is-fast-from-the-ground-and-as-bright-as`.
+
 ## Decision Context
 
 - The release tooling, plugin packaging fixes and docs prepared for 0.6.0 land first through `release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip`, without a version change.
@@ -40,4 +62,15 @@ Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunnin
 
 ## Open Questions
 
-None.
+For the owner, asked on 25 Dec 2026:
+
+- Are the distant spruces good enough to merge the leaf stack? Pictures are being drawn.
+- May the QA check run on the other 190 or so species now, without repairs? Repairs are decided from what it finds and what they cost.
+- Is line of sight taken up again, or left out of 1.0?
+- Does 1.0 wait for a three.js forest that is fast from the ground? The host recommends no, as a named limit.
+
+## Goal log
+
+- 25 Dec 2026: the ten pilot species are all accepted by the owner, the Norway spruce and the teak last.
+- 25 Dec 2026: the QA process (#373, #378), the parameter search (#374) and the gate's fixes (#375) are merged.
+- 25 Dec 2026: children listed in landing order and this log started; criteria and boundaries unchanged.

@@ -1,7 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { place } from './place.mjs';
 
 /* The renderer, as the page loads it: a wasm module and the glue that calls
  * into it. The glue is generated here and gitignored, so nothing in the repo
@@ -40,17 +41,21 @@ execFileSync('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown
 // No default module path in the glue: its `new URL('..._bg.wasm',
 // import.meta.url)` is a string literal a bundler inlines as base64 text, and
 // the entry names the module's path itself on every init.
-execFileSync('wasm-bindgen', ['--target', 'web', '--omit-default-module-path', '--out-dir', OUT,
+const made = await mkdtemp(`${TARGET}/bindgen-`);
+execFileSync('wasm-bindgen', ['--target', 'web', '--omit-default-module-path', '--out-dir', made,
   `${TARGET}/wasm32-unknown-unknown/release/telperion_render.wasm`],
   { cwd: root, stdio: 'inherit', timeout: 300_000 });
 // Strip duplicate JSDoc blocks from the generated JS glue: telperion_render.d.ts
 // already ships every type and doc comment. Line-leading `/** ... */` leaves
 // line 1's `/* @ts-self-types=... */` intact.
-const glueUrl = new URL(`${OUT}/telperion_render.js`, root);
-const glue = await readFile(glueUrl, 'utf8');
-await writeFile(glueUrl, glue.replace(/^[ \t]*\/\*\*[\s\S]*?\*\/\r?\n/gm, ''));
+for (const name of await readdir(made)) {
+  const bytes = await readFile(`${made}/${name}`);
+  place(new URL(`${OUT}/${name}`, root),
+    name.endsWith('.js') ? bytes.toString().replace(/^[ \t]*\/\*\*[\s\S]*?\*\/\r?\n/gm, '') : bytes);
+}
 // The module itself sits beside packages/render/render.ts for the dev server and
 // tests; it stays out of dist/ and the published npm package.
 const WASM = 'telperion-render.wasm';
-await copyFile(new URL(`${OUT}/telperion_render_bg.wasm`, root), new URL(`packages/render/${WASM}`, root));
+place(new URL(`packages/render/${WASM}`, root), await readFile(`${made}/telperion_render_bg.wasm`));
+await rm(made, { recursive: true });
 console.log(`Built the renderer module and its glue into ${OUT}/, the module beside packages/render/render.ts as ${WASM}.`);

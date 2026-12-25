@@ -23,7 +23,7 @@ Studio tab ──POST /api/mcp/sessions, then GET …/ws──┘
   its SHA-256.
 - `POST /api/mcp/sessions/:code/judge` and `…/gap`: what only the Worker may do
   for a tab, with the host token as bearer, 2 MiB at most. `judge` asks the
-  model for `check_tree`, `gap` files an issue for `file_engine_gap`. The
+  model for `check_tree`, once or twice, `gap` files an issue for `file_engine_gap`. The
   `Quota` object counts them: 10 judgements and 2 issues a day an address, 200
   and 20 in all.
 - Limits: 64 KiB request body and tab reply, 256 KiB screenshot (dropped with a
@@ -55,9 +55,14 @@ session, row table and library validation as the page's own controls.
   sends pictures, numbers and sources to one fixed model in a request of its
   own. That model never sees the conversation that made the tree. An
   imaginary tree is held to its description and to whether it could have
-  grown. The answer is `good`, `not_yet` or `in_doubt`, and advice only:
-  nothing stops a tree from being published. `not_judged` says why nobody
-  judged it.
+  grown. A second request, without pictures, then sorts the severe faults: for
+  each the parameter moves worth trying, or the gap the engine seems to have,
+  with the open issue that `file_engine_gap` filed for it (read when
+  `GITHUB_TOKEN` is set). The server drops a move whose row does not exist or
+  whose value is outside the bounds. Moves are untried and gaps unproven, and
+  the reply says so. There is no verdict: `answer` is `judged`, or
+  `not_judged` with the reason. It knows the gaps filed as issues, not the
+  specs in the repository.
 - `file_engine_gap` files only with tries the tab itself grew on the tree as it
   stands, the nearest of them drawn at both ends. A parameter that should act and changes nothing is answered as a
   `defect`. One proposed parameter is one issue; another tree with the gap is

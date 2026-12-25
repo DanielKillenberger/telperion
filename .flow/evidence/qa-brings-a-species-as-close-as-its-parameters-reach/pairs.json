@@ -1,0 +1,276 @@
+{
+ "diro": {
+  "species": "Ghost gum",
+  "batch": 1,
+  "marks": [
+   "T6",
+   "E7",
+   "A7"
+  ],
+  "first": {
+   "A": "New 1",
+   "B": "New 2"
+  },
+  "second": {
+   "B": "New 1",
+   "A": "New 2"
+  }
+ },
+ "bepu": {
+  "species": "Acacia",
+  "batch": 1,
+  "marks": [
+   "G6",
+   "P8",
+   "B3"
+  ],
+  "first": {
+   "A": "New 1",
+   "B": "New 2"
+  },
+  "second": {
+   "B": "New 1",
+   "A": "New 2"
+  }
+ },
+ "hepa": {
+  "species": "Rubber tree",
+  "batch": 1,
+  "marks": [
+   "Y5",
+   "E3",
+   "N9"
+  ],
+  "first": {
+   "A": "New 1",
+   "B": "New 2"
+  },
+  "second": {
+   "B": "New 1",
+   "A": "New 2"
+  }
+ },
+ "feli": {
+  "species": "Crape myrtle",
+  "batch": 1,
+  "marks": [
+   "C6",
+   "X3",
+   "V5"
+  ],
+  "first": {
+   "A": "New 1",
+   "B": "Last time"
+  },
+  "second": {
+   "B": "New 1",
+   "A": "Last time"
+  }
+ },
+ "giso": {
+  "species": "Frangipani",
+  "batch": 1,
+  "marks": [
+   "P2",
+   "Z2",
+   "F2"
+  ],
+  "first": {
+   "A": "Last time",
+   "B": "New 1"
+  },
+  "second": {
+   "B": "Last time",
+   "A": "New 1"
+  }
+ },
+ "deri": {
+  "species": "Hawthorn",
+  "batch": 1,
+  "marks": [
+   "Y2",
+   "W5",
+   "W5"
+  ],
+  "first": {
+   "A": "New 2",
+   "B": "New 1"
+  },
+  "second": {
+   "B": "New 2",
+   "A": "New 1"
+  }
+ },
+ "hini": {
+  "species": "Lime",
+  "batch": 1,
+  "marks": [
+   "C2",
+   "K9",
+   "D4",
+   "E5"
+  ],
+  "first": {
+   "A": "New 1",
+   "B": "Last time"
+  },
+  "second": {
+   "B": "New 1",
+   "A": "Last time"
+  }
+ },
+ "hiso": {
+  "species": "Teak",
+  "batch": 1,
+  "marks": [
+   "W6",
+   "T6",
+   "C7"
+  ],
+  "first": {
+   "A": "New 2",
+   "B": "New 1"
+  },
+  "second": {
+   "B": "New 2",
+   "A": "New 1"
+  }
+ },
+ "hati": {
+  "species": "Frangipani",
+  "batch": 2,
+  "marks": [
+   "D9",
+   "W9",
+   "P4"
+  ],
+  "first": {
+   "A": "New 2",
+   "B": "New 1"
+  },
+  "second": {
+   "B": "New 2",
+   "A": "New 1"
+  }
+ },
+ "fumu": {
+  "species": "Acacia",
+  "batch": 2,
+  "marks": [
+   "U8",
+   "D6",
+   "Y5"
+  ],
+  "first": {
+   "A": "New 1",
+   "B": "Last time"
+  },
+  "second": {
+   "B": "New 1",
+   "A": "Last time"
+  }
+ },
+ "gula": {
+  "species": "Ghost gum",
+  "batch": 2,
+  "marks": [
+   "V2",
+   "D4",
+   "Z5",
+   "D5"
+  ],
+  "first": {
+   "A": "New 1",
+   "B": "Last time"
+  },
+  "second": {
+   "B": "New 1",
+   "A": "Last time"
+  }
+ },
+ "kami": {
+  "species": "Windmill palm",
+  "batch": 2,
+  "marks": [
+   "H8",
+   "N8"
+  ],
+  "first": {
+   "A": "New 2",
+   "B": "New 1"
+  },
+  "second": {
+   "B": "New 2",
+   "A": "New 1"
+  }
+ },
+ "gopi": {
+  "species": "Rubber tree",
+  "batch": 2,
+  "marks": [
+   "A2",
+   "D8",
+   "U2"
+  ],
+  "first": {
+   "A": "Last time",
+   "B": "New 1"
+  },
+  "second": {
+   "B": "Last time",
+   "A": "New 1"
+  }
+ },
+ "hole": {
+  "species": "Crape myrtle",
+  "batch": 2,
+  "marks": [
+   "Z8",
+   "H8",
+   "G7"
+  ],
+  "first": {
+   "A": "New 1",
+   "B": "New 2"
+  },
+  "second": {
+   "B": "New 1",
+   "A": "New 2"
+  }
+ },
+ "fopu": {
+  "species": "Witch hazel",
+  "batch": 2,
+  "marks": [
+   "U2",
+   "C3",
+   "F7"
+  ],
+  "first": {
+   "A": "New 2",
+   "B": "New 1"
+  },
+  "second": {
+   "B": "New 2",
+   "A": "New 1"
+  }
+ },
+ "bumi": {
+  "species": "Lime",
+  "batch": 2,
+  "marks": [
+   "F6",
+   "V5",
+   "U3",
+   "A9"
+  ],
+  "first": {
+   "A": "New 2",
+   "B": "New 1"
+  },
+  "second": {
+   "B": "New 2",
+   "A": "New 1"
+  }
+ }
+}

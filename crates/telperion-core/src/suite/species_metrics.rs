@@ -360,3 +360,64 @@ fn a_short_twig_carries_leaves_of_the_set_length() {
         assert!((0.8..1.2).contains(&drawn), "seed {seed}: {drawn} of it");
     }
 }
+
+#[test]
+fn nearly_equal_stems_are_counted_at_half_height_and_at_the_foot() {
+    let (_, e, _) = fixture();
+    let stems = |t: &Tree| {
+        measure(t, &[0., 4., 0.], &e, 0, &Instances::default()).unwrap()["equal_stems"].clone()
+    };
+    // Parted at one metre of four: two stems at two metres, one at the foot.
+    let parted = stems(&forked(1.0, 4.0, true));
+    assert_eq!((&parted["value"], &parted["foot"]), (&json!(2), &json!(1)));
+    assert_eq!(parted["from"], 0.25, "the fork's own height");
+    // One stands upright, the other leans one metre in three.
+    let lean = (1. / 3_f64).atan().to_degrees() / 2.;
+    assert!((parted["lean_deg"].as_f64().unwrap() - lean).abs() < 1e-9);
+    // Parted over half the height, there is one; and a limb counts by its
+    // thickness, whatever bud it grew from.
+    assert_eq!(stems(&forked(2.5, 4.0, true))["value"], 1);
+    assert_eq!(stems(&forked(1.0, 4.0, false))["value"], 2);
+    // A thin one does not.
+    let mut thin = forked(1.0, 4.0, false);
+    thin.nodes[3].radius = 0.05;
+    thin.nodes[3].start_radius = 0.05;
+    thin.nodes[3].base_radius = 0.05;
+    assert_eq!(stems(&thin)["value"], 1);
+    assert_eq!(stems(&thin)["from"], 1.0);
+}
+#[test]
+fn leaves_are_read_for_their_hang_and_the_gaps_between_them() {
+    let (t, e, _) = fixture();
+    // A leaf at each point, its axis turned `down` degrees below level.
+    let crown = |points: &[(f64, f64, f64)], down: f64| {
+        let (sin, cos) = down.to_radians().sin_cos();
+        let mut leaves = Instances::new(Reference::spanning(
+            Vec3::new(-20., 0., -20.),
+            Vec3::new(20., 20., 20.),
+        ));
+        for &(x, y, z) in points {
+            let (s, c) = (sin as f32, cos as f32);
+            leaves.push(&[
+                s, c, 0., 0., c, -s, 0., 0., 0., 0., -1., 0., x as f32, y as f32, z as f32, 1.,
+            ]);
+        }
+        measure(&t, &[0., 4., 0.], &e, points.len(), &leaves).unwrap()
+    };
+    let block = |keep: fn(i32) -> bool| -> Vec<(f64, f64, f64)> {
+        let cells = |n: i32| (0..n).map(|v| f64::from(v) / 2.);
+        let layers = (0..32).filter(|y| keep(*y)).map(|y| f64::from(y) / 2.);
+        let at = layers.flat_map(|y| cells(32).flat_map(move |x| [(x, y, x), (x, y, 15.5 - x)]));
+        at.collect()
+    };
+    let closed = crown(&block(|_| true), 30.);
+    let hang = closed["leaf_hang_deg"]["value"].as_f64().unwrap();
+    assert!((hang - 30.).abs() < 0.5, "{hang}");
+    let standing = crown(&block(|_| true), -60.)["leaf_hang_deg"]["value"].as_f64();
+    assert!((standing.unwrap() + 60.).abs() < 0.5);
+    // Whole, it has no gap; in tiers, every second pair of layers is empty.
+    let share = |m: &serde_json::Value| m["crown_open_share"]["value"].as_f64().unwrap();
+    assert!(share(&closed) < 0.05, "{}", share(&closed));
+    let tiers = share(&crown(&block(|y| y % 4 < 2), 30.));
+    assert!((0.4..0.55).contains(&tiers), "{tiers}");
+}

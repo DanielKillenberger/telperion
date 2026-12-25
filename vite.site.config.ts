@@ -1,5 +1,6 @@
+import { place } from "./scripts/place.mjs";
 import { studioBridge } from "./apps/studio/bridge";
-import { copyFileSync, existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
@@ -87,8 +88,8 @@ export default defineConfig(({ command, mode }) => {
   // binding here. Vite fingerprints both Wasm URLs, including in workers.
   if (command === "build") {
     const target = resolve(process.env.CARGO_TARGET_DIR ?? "target");
-    copyFileSync(resolve(target, "wasm32-unknown-unknown/release/telperion_wasm.wasm"),
-      "src/browser/telperion.wasm");
+    place("src/browser/telperion.wasm",
+      readFileSync(resolve(target, "wasm32-unknown-unknown/release/telperion_wasm.wasm")));
   }
   return {
     plugins: [studioBridge(process.env.TUNE_SESSION), !probeOnly && react(), rootPages(probeOnly)],
