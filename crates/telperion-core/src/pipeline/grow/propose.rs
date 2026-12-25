@@ -257,7 +257,9 @@ fn departure(
     traits: &Traits,
 ) -> (V3, V3) {
     let (h, sd) = (s.heading_v3(), s.side_v3());
-    if cand.term_check >= 1.0 || traits.bough_arrest(s) * (1.0 - reit) > 0.0 {
+    let hesitates = cand.term_check < 1.0;
+    let arrested = traits.bough_arrest(s) * (1.0 - reit) > 0.0;
+    if !hesitates || arrested {
         return (h, sd);
     }
     let phi = unit_f64(key_mix(root, u64::from(year), TAG_CONT_KEY, 7)) * std::f64::consts::TAU;

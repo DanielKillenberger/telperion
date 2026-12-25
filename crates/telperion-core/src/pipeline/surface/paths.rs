@@ -114,9 +114,11 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             }
             last[at] = i;
             // A terminal arm ends at its apex even when its only child
-            // is a boot or rachis. In particular, a packed boot has its
-            // own two or three rings and cannot continue a longer run.
-            if tree.in_clothing(i) && !tree.in_clothing(at) && !nodes[at].stem {
+            // is a boot or rachis. A packed boot has its own two or three
+            // rings and continues no run, a stem's neither: where the stem
+            // goes on only into a codominant sibling, the boot is no leader.
+            let boot = || tree.section(i + 1).is_some();
+            if tree.in_clothing(i) && !tree.in_clothing(at) && (!nodes[at].stem || boot()) {
                 continue;
             }
             if !result.straight.is_empty() {
@@ -280,6 +282,61 @@ fn adjacent_structural_spray_seats_have_independent_tangents() {
     let buried = paths.straight_edges(0, 4);
     assert!(!buried(2) && buried(3));
     assert!(paths.straight_edges(1, 2)(1));
+}
+
+/// A stem that goes on only into a codominant sibling still carries its run
+/// into that sibling, and the packed boot at the same joint keeps its own.
+#[cfg(test)]
+#[test]
+fn a_packed_boot_never_takes_the_run_of_its_stem() {
+    use crate::{
+        math::Vec3,
+        tree::{Node, Section, SectionRing},
+    };
+    let mut tree = Tree::default();
+    let up = |y: f64| Vec3::Y * y;
+    for (parent, position, radius, stem) in [
+        (None, Vec3::ZERO, 0.1, true),
+        (Some(0), up(1.), 0.1, true),
+        (Some(1), up(2.), 0.05, true),
+        (Some(1), up(1.), 0.08, false),
+        (Some(3), up(1.) + Vec3::X * 0.2, 0.08, false),
+    ] {
+        tree.nodes.push(Node {
+            parent,
+            position,
+            radius,
+            start_radius: radius,
+            stem,
+            ..Node::root()
+        });
+    }
+    tree.nodes[2].codominant = Some(0.);
+    // The boot leaves the axis a little above the joint it hangs on.
+    tree.nodes[3].position.y += 0.1;
+    tree.clothing = Some(3);
+    let ring = SectionRing {
+        reach: 0.1,
+        rise: 0.,
+        scale: 1.,
+    };
+    tree.sections.push(Section {
+        node: 4,
+        origin: up(1.1),
+        axis: Vec3::Y,
+        radial: Vec3::X,
+        across: Vec3::Z,
+        corners: [[0.1, 0.], [0., 0.1]],
+        flatness: 1.,
+        rings: [ring; 3],
+    });
+    let paths = paths_with(&tree, false).unwrap();
+    let runs: Vec<_> = paths
+        .runs
+        .iter()
+        .map(|run| &paths.nodes[run.start..run.end])
+        .collect();
+    assert_eq!(runs, [&[0, 1, 2][..], &[1, 3, 4]]);
 }
 
 /// A limb is one run for as far as its wood goes: none stops at a leftover
