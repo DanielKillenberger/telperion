@@ -20,21 +20,24 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   'oregon-white-oak at 12, bare, groups of 0.57 m': { top: 4 },
   // Known limits of 0.6.0, each with what it was measured at.
   'norway-spruce at 9, groups of 0.28 m': { ...YOUNG, against: [0.865, 1.1] },
+  'scots-pine at 40, groups of 0.80 m': { against: [0.89, 1.1] },
   'scots-pine at 40, groups of 0.28 m': { with: [0.87, 1.1] },
   'scots-pine at 40, groups of 0.20 m': { with: [0.89, 1.1] },
   'oregon-white-oak at 40, groups of 1.13 m': { with: [0.9, 1.12] },
   'oregon-white-oak at 40, webgpu, groups of 1.13 m': { with: [0.9, 1.12] },
+  'norway-spruce at 25, groups of 0.10 m': { with: [0.9, 1.11] },
   'norway-spruce at 25, webgpu, groups of 0.80 m': { against: [0.88, 1.1] },
   'norway-spruce at 25, webgpu, groups of 0.57 m': { against: [0.89, 1.1] },
-  'norway-spruce at 25, groups of 0.14 m': { with: [0.9, 1.11] },
-  'norway-spruce at 25, groups of 0.10 m': { with: [0.9, 1.16] },
-  'norway-spruce at 25, webgpu, groups of 0.10 m': { with: [0.9, 1.15] },
+  'norway-spruce at 40, groups of 0.10 m': { with: [0.9, 1.11] },
+  'norway-spruce at 40, groups of 0.07 m': { with: [0.9, 1.13] },
+  'norway-spruce at 40, webgpu, groups of 1.60 m': { against: [0.89, 1.1] },
+  'norway-spruce at 40, webgpu, groups of 0.07 m': { with: [0.9, 1.12] },
 };
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 /** A needle is a few millimetres wide: only a sharper picture reads its light right. */
-/* The first also in the finest steps a forest asks for: a tree of 40 years takes ten minutes there. */
-const GROWN = [['norway-spruce', 25, 480, 0.07], ['norway-spruce', 40, 480], ['scots-pine', 40, 480], ['oregon-white-oak', 40, 240], ['silver-birch', 40, 480], ['yoshino-cherry', 40, 480]]
-  .flatMap(([presetId, age, dense, finest]) => ['webgl', 'webgpu'].map(api => ({ presetId, age, dense, api, finest })));
+/* In every step a forest asks for, down to groups of 7 cm. */
+const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-pine', 40, 480], ['oregon-white-oak', 40, 240], ['silver-birch', 40, 480], ['yoshino-cherry', 40, 480]]
+  .flatMap(([presetId, age, dense]) => ['webgl', 'webgpu'].map(api => ({ presetId, age, dense, api, finest: 0.07 })));
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
 const grown = process.env.STEPS_TREES === 'grown';
 const trees = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([

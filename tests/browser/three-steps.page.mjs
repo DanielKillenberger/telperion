@@ -45,7 +45,8 @@ async function shoot(renderer, scene, camera, size) {
   else renderer.readRenderTargetPixels(target, 0, 0, size, size, raw);
   renderer.setRenderTarget(null);
   target.dispose();
-  const out = Float32Array.from(raw, v => DataUtils.fromHalfFloat(v));
+  const out = new Float32Array(raw.length);
+  for (let i = 0; i < raw.length; i++) if (raw[i]) out[i] = DataUtils.fromHalfFloat(raw[i]);
   // WebGPU's rows run down.
   if (renderer.backend?.isWebGPUBackend) for (let y = 0, row = 4 * size; y < size >> 1; y++) {
     const from = y * row, to = (size - 1 - y) * row, kept = out.slice(from, from + row);
@@ -102,7 +103,7 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
   if (age) family.age = age;
   if (seed) family.skeleton.seed += seed;
   if (bare) family.bloom.displayPhase = 0; // Midwinter: the steps always carry the leaves of their season, so no game gets a summer tree's without them.
-  const output = engine.build(family, { surface: true, foliage: true, steps: finest ? { finest } : true });
+  const output = engine.build(family, { surface: true, foliage: true, steps: finest === undefined ? true : { finest } });
   engine.release();
   if (bare && output.steps.levels.some(s => s.foliage.indices.length)) throw Error(`${presetId} has leaves in winter`);
   const whole = buildThreeTree(output, family, options), made = buildThreeSteps(output, family, options);
@@ -155,8 +156,6 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
  * camera and before it; a bare tree's is not. */
 export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, largest = TILE, ...tree }) {
   const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [];
-  // The tree's own light, by the sun's side: it is read once, sharply, and holds from any distance.
-  const own = {};
   for (const { error, parts } of steps) {
     // An area needs a less sharp picture than the light.
     const metre = pixels / error, fine = Math.max(1, Math.round(dense / metre)), half = Math.max(1, Math.round(120 / metre)), size = look(0, sides, 1, metre);
@@ -183,9 +182,9 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
         }
         return sum;
       };
-      own[side] ??= await light(whole, fine);
-      row.light.push(await light(parts) / own[side]);
-      row.full.push(await light(whole) / own[side]);
+      const own = await light(whole, fine);
+      row.light.push(await light(parts) / own);
+      row.full.push(await light(whole) / own);
     }
     report.push(row);
   }
