@@ -4,7 +4,7 @@ With 1,024 trees and the camera turning, the page's script takes 7.8 ms at 99 % 
 
 ## How it works now
 
-- A tree worker makes a near tree's finer mesh into arrays the card takes as they are. The page reads only its head and writes at most 1 MiB of it a picture into one spare slot. The tree shows its coarser state until the finer one is whole and has its pose; then both change in one picture.
+- A tree worker makes a near tree's finer mesh into arrays the card takes as they are. The page reads only its head and writes at most 2 MiB of it a picture into one spare slot (1 MiB until the merge of `588ef0a47`; the tables below say which). The tree shows its coarser state until the finer one is whole and has its pose; then both change in one picture.
 - One wind worker steps the sway of all near trees. The page asks it for one pose a picture and draws the answer one picture late. At most one request is under way, and a late one covers the whole time passed.
 - `docs/pipeline.md`, "Near trees off the page's thread", has the details. No `SharedArrayBuffer` is used.
 

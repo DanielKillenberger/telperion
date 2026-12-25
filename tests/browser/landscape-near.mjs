@@ -26,18 +26,17 @@ async function watch({ view, seconds, plant }) {
   const [ex, ey, ez, tx, ty, tz] = spline[view === 'high' ? 'high' : 'ground'];
   const reach = Math.hypot(tx - ex, tz - ez), facing = Math.atan2(tz - ez, tx - ex);
   let turning = true, begin = Infinity;
-  // Each tree the still camera wants near: when it did, and when it had it.
-  const jumped = performance.now(), wanted = new Map(), arrived = [];
+  // The trees that belong in the near slots where the camera jumped to: the
+  // nearest ones it asks for. The page asks for two more to have them ready;
+  // they are not waited for. Each: when it was wanted, and how long it took.
+  const SLOTS = 16, jumped = performance.now(), wanted = new Map(), came = new Map();
   const turn = now => {
     if (!turning) return;
     const a = facing + (plant || now < begin ? 0 : 0.9 * Math.sin((now - begin) / 4000));
     renderer.setCamera(ex, ey, ez, ex + reach * Math.cos(a), ty, ez + reach * Math.sin(a));
     if (begin === Infinity) {
-      for (const id of renderer.wantedHeroes()) if (!wanted.has(id)) wanted.set(id, now);
-      for (const [id, since] of wanted) if (since && renderer.needsHeroRefresh(id)) {
-        arrived.push([now - since, now - jumped]);
-        wanted.set(id, 0);
-      }
+      for (const id of renderer.wantedHeroes()) if (!wanted.has(id) && wanted.size < SLOTS) wanted.set(id, now);
+      for (const [id, since] of wanted) if (!came.has(id) && renderer.needsHeroRefresh(id)) came.set(id, [now - since, now - jumped]);
     }
     requestAnimationFrame(turn);
   };
@@ -74,9 +73,10 @@ async function watch({ view, seconds, plant }) {
     for (const [i, ms] of planted) if (frames[i]) frames[i] = { ...frames[i], jsTotalMs: frames[i].jsTotalMs + ms };
     return { ...sum(frames), plantedMs: planted.map(([, ms]) => +ms.toFixed(1)) };
   };
-  const ms = i => arrived.map(row => Math.round(row[i])).sort((a, b) => a - b);
-  const waits = ms(0), after = ms(1), late = [...wanted.values()].filter(Boolean).length;
-  const rows = { near: { arrived: arrived.length, notYet: late, waitMs: { median: waits[waits.length >> 1], worst: waits.at(-1) }, afterJumpMs: { half: after[after.length >> 1], all: after.at(-1) } } };
+  // The n-th of a sorted list of times, or null while fewer trees came.
+  const nth = (which, n) => { const ms = [...came.values()].map(row => row[which]).sort((a, b) => a - b)[n - 1]; return ms === undefined ? null : Math.round(ms); };
+  const all = wanted.size, half = Math.ceil(all / 2);
+  const rows = plant ? {} : { near: { wanted: all, came: came.size, waitMs: { half: nth(0, half), all: nth(0, all) }, afterJumpMs: { half: nth(1, half), all: nth(1, all) } } };
   if (!plant) rows.turning = await record(() => wait(seconds * 1000));
   else {
     rows.nothing = await record(() => wait(seconds * 1000));
