@@ -82,7 +82,7 @@ engine.release(); // returned arrays are owned copies and remain usable
 engine.dispose();
 ```
 
-`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains the eleven species a person chooses from; `ORDINARY` is the engine's neutral baseline, which `presetById("ordinary")` still resolves but no species list shows. `TWO_TREES` contains Telperion and Laurelin. The npm package ships this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`) with no runtime dependencies, and beside it one optional adapter, `telperion/three`, whose only dependency is Three.js as an optional peer. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
+`ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains the eleven species a person chooses from; `ORDINARY` is the engine's neutral baseline, which `presetById("ordinary")` still resolves but no species list shows. `TWO_TREES` contains Telperion and Laurelin. The npm package ships this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`, `telperion/sight`) with no runtime dependencies, and beside it one optional adapter, `telperion/three`, whose only dependency is Three.js as an optional peer. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
 
 For a block-based consumer, request occupancy read out to a grid, without constructing a wood surface or transferring render buffers:
 
@@ -149,6 +149,40 @@ the core binary is also exported as `telperion/telperion.wasm` for a
 bundler's `?url` import, passed as `source`. In Node each entry reads its
 file from disk. [docs/field-package.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/field-package.md)
 describes the entry point, the voxelizer's parameters, and the Node smoke.
+
+## Line of sight
+
+A guard looks for a player across a stand of birches. `telperion/sight` says how much of the player the trees hide: 0 is hidden, 1 is in the open. It counts the drawn wood, leaves, flowers and fruit, loads no Wasm, and a query costs about half a microsecond a tree, so a game can ask thousands of times a frame.
+
+```ts
+import { Matrix4, Quaternion, Vector3 } from "three";
+import { TreeEngine, presetById } from "telperion";
+import { ThreeForest } from "telperion/forest";
+import { createSight, PlacedSight, SightForest } from "telperion/sight";
+
+const engine = await TreeEngine.create();
+const family = presetById("silver-birch");
+const output = engine.build(family, { surface: true, foliage: true, steps: true, structure: true }); // `structure` is for the sight
+engine.dispose();
+
+// The forest you draw: scene.add(forest), and forest.update(...) every frame.
+const forest = new ThreeForest([{ family, output }]);
+const trees = [[0, 0], [9, 4]].map(([x, z]) => forest.plant(0, new Matrix4().makeRotationY(x).setPosition(x, 0, z)));
+
+// The same trees to ask: one sight a model, one placed sight a tree.
+const sights = [createSight(output)];
+const placed = trees.map(({ model, matrix }) => {
+  const position = new Vector3(), turn = new Quaternion(), size = new Vector3();
+  matrix.decompose(position, turn, size);
+  return new PlacedSight(sights[model], position, turn, size);
+});
+const stand = new SightForest(placed); // make it again when a tree is planted, moved or felled
+
+const guard = new Vector3(-15, 6, 0), player = new Vector3(15, 1.2, 1);
+const seen = stand.visible(guard, player, 0.4); // 0 to 1, for a ball of 0.4 m
+```
+
+A `SightForest` asks only the trees the line meets. Wind is not included, and a tree that is cut or built again needs a new sight object. [docs/sight.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/sight.md) has the calls, the accuracy and the costs.
 
 ## Architecture
 
