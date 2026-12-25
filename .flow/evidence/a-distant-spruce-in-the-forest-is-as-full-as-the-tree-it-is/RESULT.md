@@ -46,7 +46,7 @@ One leaf in the place of a group cannot shade itself, so before the cure birch a
 
 No species' worst value from 50 to 200 m, over both suns, is further off than master's, but for the spruce (below). Single distances are: the birch at all three, the oak at 100 and 200 m, the beech at 100 m by a point. The host accepted these, before the new spruce.
 
-**The new spruce is the exception, by a point.** At 50 m it is 16.0 % too dark against the sun (.840); master's worst is 14.9 % too bright with the sun behind (1.149), where the new crown is at 1.078. Against the sun master stands at .888. The old spruce had .84 on both. The share of the sun makes 2 of the 5 points between the two; the pieces themselves make the rest, cause not known.
+**The new spruce is the exception, by a point.** At 50 m it is 16.0 % too dark against the sun (.840); master's worst is 14.9 % too bright with the sun behind (1.149), where the new crown is at 1.078. Against the sun master stands at .888. The old spruce had .84 on both. The share of the sun makes 2 of the 5 points between the two; the cause of the rest is not known. A candidate, not tried in the forest: a needle strip that takes the lean of its needles, as three.js draws it since 0.6.0 (`steps/facing.rs`). The host accepted this exception (25 Dec 2026).
 
 0.6.0 also changed how fast a group's light falls as the eye leaves the sun's side (`tree_within`). The forest takes that from the shared shader: with the sun behind, the light of the other four species fell by 1 to 3 points.
 
