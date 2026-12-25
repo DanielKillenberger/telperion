@@ -186,6 +186,20 @@ What it does not do, by measurement or by design:
 - A leaf moves with its limb and does not flutter on its own hinge, as the reference renderer's leaves do.
 - A moving mesh is never frustum-culled, because a bend carries it out of its rest bounds.
 
+## Line of sight
+
+`telperion/sight` tells a game how much of a target a tree hides, and takes Three.js vectors and quaternions as they are:
+
+```ts
+import { createSight, PlacedSight } from "telperion/sight";
+
+const sight = createSight(output); // output built with { foliage: true, structure: true }, once a model
+const placed = new PlacedSight(sight, tree.position, tree.quaternion, tree.scale); // once an instance, for a tree added to the scene itself
+const seen = placed.visible(guard.position, player.position, 0.4); // 0 hidden, 1 in the open
+```
+
+It answers for the tree at rest: wind is not included, and a tree that is cut or built again needs a new sight object. For the trees of a `ThreeForest`, and any other stand, [docs/sight.md](../../docs/sight.md) shows how to ask them all at once with `SightForest`.
+
 ## Versions of Three.js
 
 The tree is lit inside Three.js's own shaders, whose inner names change between releases. So the peer range names the versions it is tested on, 0.187 and 0.188, and leaves a later one out until the tree is known to draw there. Under an environment map the two versions draw one picture. Under a sky or a level light 0.188 looks a little glossier, since it mirrors those lights in every material, the ground beside the tree too. `WebGPURenderer` draws the tree in a browser without WebGPU as well, on WebGL 2.

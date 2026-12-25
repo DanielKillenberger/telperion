@@ -22,7 +22,7 @@ Owner, 25 Dec 2026: "can we not just do a intermittent release now with fixed tr
 ## Boundaries
 
 - No new species in the library and no count of species claimed; that is 1.0.
-- The Unreal zip is not part of it unless the owner asks: its leaf material must be cooked again and #372 is not merged.
+- npm only. The Unreal zip is not part of it: its leaf material must be cooked again and #372 is not merged.
 - No announcement or message to anybody without the owner's word for that text.
 - No new features. What is not finished when R1 is met waits for 1.0.
 
@@ -30,8 +30,9 @@ Owner, 25 Dec 2026: "can we not just do a intermittent release now with fixed tr
 
 - npm has 0.5.0. A game that wants the forest today has to build master itself, which needs Rust.
 - The tooling, packaging fixes and package tests were made in `release-0-6-0-for-npm-and-a-linux-unreal-plugin-zip`, which is finished and changed no version.
-- Leaving out the Unreal zip is the host's proposal of 25 Dec 2026.
+- Owner, 25 Dec 2026, about 02:00, for R6: "yes publish 0.6.0 and work towards 1.0,0 i'll review that before publishing". The host may merge the 0.6.0 version pull request once R1 to R5 are met, review and CI are green. 1.0 is published only after the owner's own review. npm only was the host's proposal in the same conversation, and the owner did not object.
+- Owner, the same night: the leaf stack may be merged ("lgtm!"), and the thin crowns at 100 m are improved as a follow-up.
 
 ## Open Questions
 
-- Does 0.6.0 also carry the Linux Unreal zip? The host proposes no.
+None.
