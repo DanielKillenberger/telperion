@@ -1262,3 +1262,67 @@ ortho.1: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/shootOrthotropy=.1
 whorl0: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/whorlStrength=0
 pslope: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/insertionPaSlope=-.8
 decay.15: =last,F/apicalControl=.1,F/sympodialOrderDecay=.4,F/sympodialOrderDecay=.15
+
+## 25 December, teak: stems from one foot (U2 and 15:35 name the version each line starts from)
+L0: 15:35
+L.2: 15:35,F/basitony=.2
+L.4: 15:35,F/basitony=.4
+L.6: 15:35,F/basitony=.6
+L.8: 15:35,F/basitony=.8
+L1: 15:35,F/basitony=1
+U0: U2,F/basitony=0
+U.2: U2,F/basitony=.2
+U.4: U2,F/basitony=.4
+U.6: U2,F/basitony=.6
+U.8: U2,F/basitony=.8
+U1: U2,F/basitony=1
+Udec0: U2,F/basitony=1,F/basalDecumbency=0
+Uspr.1: U2,F/basitony=1,F/basalStoolSpread=.1
+Uspr.3: U2,F/basitony=1,F/basalStoolSpread=.3
+Urel.3: U2,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=.3
+Urel.6: U2,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=.6
+Urel1: U2,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=1
+Urelspr: U2,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=.6,F/basalStoolSpread=.1
+Uclr: U2,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=.6,F/crownClearStrength=20
+U.5rel: U2,F/basitony=.5,F/basalDecumbency=0,F/basalBudRelease=.6
+Uready: U2,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=.6,F/branchReadiness=.8
+Ulight: U2,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=.6,F/budStockPerM=2
+Ldec0: 15:35,F/basitony=1,F/basalDecumbency=0
+Lspr.1: 15:35,F/basitony=1,F/basalStoolSpread=.1
+Lspr.3: 15:35,F/basitony=1,F/basalStoolSpread=.3
+Lrel.3: 15:35,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=.3
+Lrel.6: 15:35,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=.6
+Lrel1: 15:35,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=1
+Lrelspr: 15:35,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=.6,F/basalStoolSpread=.1
+Lclr: 15:35,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=.6,F/crownClearStrength=20
+L.5rel: 15:35,F/basitony=.5,F/basalDecumbency=0,F/basalBudRelease=.6
+Lready: 15:35,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=.6,F/branchReadiness=.8
+Llight: 15:35,F/basitony=1,F/basalDecumbency=0,F/basalBudRelease=.6,F/budStockPerM=2
+sweep on U.5rel, one row each:
+base
+apicalControl_.25
+apicalControl_.4
+sympodialAbort_.1
+sympodialAbort_.2
+sympodialOrderDecay_0
+tropism_3
+tropism_6
+shootOrthotropy_.8
+wanderRadPerM_.4
+whorlStrength_.6
+acrotonyStart_.6
+branchReadiness_.8
+insertionRad_.6
+insertionRad_.9
+crownClearStrength_12
+crownClearFrac_.35
+apicalRelax_.3
+shootMaxM_1.3
+tropismHi_1
+phototropism_.1
+tries:
+D1:U2,F/basitony=.5,F/basalDecumbency=0,F/basalBudRelease=.6,F/sympodialAbort=.1,F/sympodialOrderDecay=.15,F/crownClearFrac=.35
+D2:U2,F/basitony=.5,F/basalDecumbency=0,F/basalBudRelease=.6,F/sympodialAbort=.1,F/sympodialOrderDecay=.15,F/crownClearFrac=.35,F/basitony=.8,F/basalStoolSpread=.2,F/branchReadiness=1.4
+D3:U2,F/basitony=.5,F/basalDecumbency=0,F/basalBudRelease=.6,F/sympodialAbort=.1,F/sympodialOrderDecay=.15,F/crownClearFrac=.35,F/basitony=.6,F/basalStoolSpread=.25,F/basalBudRelease=.4,F/branchReadiness=1.1
+D4:U2,F/basitony=.5,F/basalDecumbency=0,F/basalBudRelease=.6,F/sympodialAbort=.1,F/sympodialOrderDecay=.15,F/crownClearFrac=.35,F/basitony=.6,F/basalStoolSpread=.25,F/basalBudRelease=.4,F/branchReadiness=1.1,F/wanderRadPerM=.5,F/insertionRad=.5,F/shootOrthotropy=.25
+D5:U2,F/basitony=.5,F/basalDecumbency=0,F/basalBudRelease=.6,F/sympodialAbort=.1,F/sympodialOrderDecay=.15,F/crownClearFrac=.35,F/basitony=.6,F/basalStoolSpread=.25,F/basalBudRelease=.4,F/branchReadiness=1.1,F/wanderRadPerM=.5,F/insertionRad=.5,F/shootOrthotropy=.25,F/basitony=.5,F/basalStoolSpread=.2,F/crownClearFrac=.45,F/branchReadiness=1

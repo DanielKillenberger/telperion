@@ -99,7 +99,56 @@
 
 ## 185 Teak (140 and 60 years, photographs 185i and 185ks)
 
-**After the verdict of 24 December, 15:35.** The owner: "Not yet (doesn't fork it's branches and has too many to regular branches directly off the trunk)". Seven tries, each on seeds 1 to 3 at 60 and 140 years. **The version the owner saw stays the recommended one** (`last` in `versions-185.json`): none is plainly better at the whole tree. The best, U2, is kept beside it as `tried 24 Dec, limbs that fork (U2)`; `185-forks.jpg` shows both beside the photographs. No physiology row moved.
+**25 December: stems from one foot. This is the current state.** The owner on U2, 01:00: "Not yet".
+
+**Correction.** The photograph was read wrongly until now, below and in the rounds before. Enlarged at the foot, a seam runs between two stems down to the ground: 185i is a tree of **two stems standing side by side, grown together in the lowest metres**, not one trunk that parts at 4 m. So the cause called missing below is in the engine: `F/basitony` with `F/basalBudRelease`, `F/basalStoolSpread` and `F/basalDecumbency`. No version of the teak had `basitony` above 0, and no sweep contained it. The parked `a-forked-trunk-keeps-two-equal-stems` is not needed for the teak.
+
+What each row does, 140 years, seeds 1 to 3, from U2 and from the version judged at 15:35; the numbers here are from U2 (rows in `sweeps-24-dec/tries.txt`):
+
+| Row | What it does to the teak |
+|---|---|
+| `F/basitony` 0.2 to 1 | brings strong stems from low on the first shoot; how much of a trunk each becomes follows the value too. Alone it parts the tree at 1 to 3 m, not at the ground, makes the trunk 11 to 27 % thicker on average and ends in a bundle of limbs at every value |
+| `F/basalDecumbency` 0.07 to 0 | stems more upright; a small change |
+| `F/basalBudRelease` 0.3 to 1 | **a shorter first shoot, so the stems part at the ground**; with `basitony` 1 up to nine stems on one seed, with 0.5 one or two |
+| `F/basalStoolSpread` 0.1 to 0.3 | separate feet close together, with a seam; more stems, nearer in thickness; with `basitony` 0.8 and `basalBudRelease` 0.6 up to six |
+| `F/sympodialAbort` 0.35 to 0.1 | **the stems go on as leaders** instead of breaking up at 4 to 6 m, and limbs leave at uneven heights; forks per limb fall from about 8 to 5 |
+| `F/crownClearFrac` 0.52 to 0.35 | a fuller crown and a thicker trunk |
+| `F/insertionRad` 0.3 to 0.5 with `F/shootOrthotropy` 0.45 to 0.25 | the upright plumes at the crown's edge go, the crown closes |
+| `F/wanderRadPerM` 1 to 0.5 | most of the corkscrew in the stems goes |
+
+Five tries, D1 to D5; the last is kept. Over U2: `F/basitony` 0.5, `F/basalStoolSpread` 0.2, `F/basalBudRelease` 0.4, `F/basalDecumbency` 0, `F/sympodialAbort` 0.1, `F/sympodialOrderDecay` 0.15, `F/crownClearFrac` 0.45, `F/branchReadiness` 1, `F/wanderRadPerM` 0.5, `F/insertionRad` 0.5, `F/shootOrthotropy` 0.25. No physiology row moved. Pictures: `185-stems.jpg` (photograph, U2, now, whole and foot), `185-twelve.jpg` (twelve seeds, whole at 140, near at 140 and at 60 years).
+
+Twelve seeds. A stem counts from a quarter of the thickest one's thickness. "Together" is one trunk of the same cross-section.
+
+| Seed | stems at 1.3 m, 140 years, cm | together, cm | stems and limbs at 3 m, cm | height, m | forks per limb | 60 years: stems, cm | height, m |
+|---|---|---|---|---|---|---|---|
+| 1 | 85, 42, 37 | 102 | 69, 45, 42, 37, 25 | 29.9 | 6 | 36, 19, 17 | 18.8 |
+| 2 | 117 | 117 | 95, 51, 36, 26 | 23.6 | 11 | 47 | 13.8 |
+| 3 | 101, 43, 33 | 115 | 92, 43, 42, 32 | 27.5 | 9 | 38, 17, 16 | 15.6 |
+| 4 | 83, 30 | 89 | 83, 30 | 20.8 | 9 | 30, 14 | 14.7 |
+| 5 | 89, 39, 36 | 104 | 89, 37, 35 | 29.1 | 6 | 35, 18, 18 | 15.7 |
+| 6 | 71 | 71 | 71 | 27.4 | 3 | 31 | 17.0 |
+| 7 | 69 | 69 | 63, 30 | 28.6 | 5 | 31 | 20.3 |
+| 8 | 88, 48 | 100 | 88, 48 | 30.3 | 7 | 35, 22 | 17.7 |
+| 9 | 96 | 96 | 96 | 21.6 | 10 | 34 | 12.6 |
+| 10 | 94, 46 | 104 | 89, 46, 30 | 27.7 | 6 | 38, 20 | 15.7 |
+| 11 | 99 | 99 | 99 | 27.2 | 6 | 39 | 15.1 |
+| 12 | 103 | 103 | 103 | 20.3 | 12 | 38 | 13.5 |
+
+| Still different | Ending |
+|---|---|
+| the stems are not equal: the thickest is about twice the second, in the photograph they are nearly equal | **still reachable in part**: D2 (`F/basitony` 0.8) gives 79 and 59 cm on seed 1, but six stems on seed 3 and a trunk of up to 133 cm |
+| six of twelve seeds have one stem at 1.3 m | right for the species; no seed is a bush |
+| 20 to 30 m tall, photograph over 16 m | not measured closer in the photograph |
+| trunk 69 to 117 cm together, mean 97 (photograph about 106) | seeds 6 and 7 are thin, 71 and 69 cm, with an open, thin crown |
+| **join of the stems** | **sound at the ground on all twelve seeds**, seen close from one side: no gap, no notch, a seam between the stems. The weak places are higher: on seed 2 a fold of bark where a stem leaves at about 3 m, on seed 7 a winding branch that comes out of the trunk in lumps from about 2 m. The parked `root-trunk-anastomosis-wood-fusion` is about wood that grows together; it was not needed for the foot |
+| by eye the stems part at about 2 to 4 m, in the photograph at about 4 m | not tried by itself |
+
+---
+
+*The record of 24 December follows. Its reading of the photograph and its "missing cause" are wrong, see the correction above.*
+
+**After the verdict of 24 December, 15:35.** The owner: "Not yet (doesn't fork it's branches and has too many to regular branches directly off the trunk)". Seven tries, each on seeds 1 to 3 at 60 and 140 years. **The version the owner saw stayed the recommended one that day** (`judged 24 Dec 15:35` in `versions-185.json`): none is plainly better at the whole tree. The best, U2, is kept beside it as `tried 24 Dec, limbs that fork (U2)`; `185-forks.jpg` shows both beside the photographs. No physiology row moved.
 
 Counts at 140 years, mean of seeds 1 to 3. A main limb leaves the trunk and is at least a quarter as thick as it; a limb is at least an eighth as thick. Forks are the median over the five thickest limbs. The photograph is counted by eye from one side, so its numbers are rough.
 
@@ -116,13 +165,13 @@ Counts at 140 years, mean of seeds 1 to 3. A main limb leaves the trunk and is a
 | The owner's point | Ending |
 |---|---|
 | limbs do not fork | **reachable by rows**: U2 has fewer, thicker, crooked limbs that visibly fork, clearest on seeds 1 and 2. `F/apicalControl` 0.35 to 0.1, `F/sympodialOrderDecay` 0.6 to 0.4, `F/insertionRad` 0.5 to 0.3, `F/whorlStrength` 0, `F/acrotonyStart` 0.2, `F/paStepBranch` 0.35 to 0.2, `F/crownClearStrength` 12 to 7. **Its price**: the middle of the crown is open at 140 years on seeds 1 and 2, and seed 1 is 25.8 m wide |
-| too many regular limbs directly off the trunk | **a cause is missing**. In U2, seed 1, the four thick limbs leave between 3.9 and 4.8 m, in one bundle; on the version the owner saw, 18 limbs follow each other from 4.1 to 12.3 m. Of more than 40 single and joined changes this day none gave few limbs at uneven heights, or the trunk of the photograph, which parts at about 4 m into two equal leaders |
+| too many regular limbs directly off the trunk | ~~a cause is missing~~ (wrong, see the correction). In U2, seed 1, the four thick limbs leave between 3.9 and 4.8 m, in one bundle; on the version the owner saw, 18 limbs follow each other from 4.1 to 12.3 m. Of more than 40 single and joined changes this day none gave few limbs at uneven heights, or the trunk of the photograph, which parts at about 4 m into two equal leaders |
 
-The missing cause: **the trunk's end gives way, and two shoots go on as equals.** The parked `a-forked-trunk-keeps-two-equal-stems` describes it, and asks to be taken up again when a species shows a fork that no rows reach; the teak is one. Whether its parameter would mend this has not been tried on these rows.
+Withdrawn on 25 December. The missing cause: **the trunk's end gives way, and two shoots go on as equals.** The parked `a-forked-trunk-keeps-two-equal-stems` describes it, and asks to be taken up again when a species shows a fork that no rows reach; the teak is one. Whether its parameter would mend this has not been tried on these rows.
 
 Tries T1 to T5 went the wrong way: `F/branchReadiness` 0.6 to 0.8 takes the forks away. T5 on twelve seeds, medians at 140 years: 3 forks per limb against 8.5, 25 limbs against 15, no main limb on half the seeds. The count was made only after the five tries were over.
 
-**The round before the verdict of 15:35, five tries.** These rows are still the recommended ones. Rows: `last` in `versions-185.json`, the round before is kept there as `round before`. Twelve seeds at both ages, all tries: `target/m7/large5/185/round-3/`; tries in `sweeps-24-dec/tries.txt`.
+**The round before the verdict of 15:35, five tries.**  Rows: `last` in `versions-185.json`, the round before is kept there as `round before`. Twelve seeds at both ages, all tries: `target/m7/large5/185/round-3/`; tries in `sweeps-24-dec/tries.txt`.
 
 | Difference | Ending |
 |---|---|

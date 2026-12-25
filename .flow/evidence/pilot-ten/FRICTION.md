@@ -18,3 +18,7 @@ The brief asked for limbs and forks to be counted. Five tries were made before a
 ## 24 December 2026: `telperion-heavy` does not hand on standard input
 
 A script that reads its rows from a pipe gets nothing inside the queue. Cost: about 2 minutes. A line in `docs/heavy-queue.md`, or handing it on, would remove it.
+
+## 25 December 2026, teak: the photograph was never enlarged at the foot
+
+Every round took 185i for one trunk that parts at 4 m. One crop at full size shows two stems from the ground. Cost: all teak rounds up to U2, which looked for a cause that was there under another name; the first sweep with `basitony` found it in minutes. What would have removed it: a crop of the foot at full size beside the first brief, and stems at 1.3 m in `species_measure`.
