@@ -167,7 +167,7 @@ The host changed this on 23 and 24 Dec 2026. `forest_conifer_distance_coverage_s
 
 **With #357 merged in (24 Dec 2026).** The coarse shapes now hide as much sky as the finest, and a thinned crown's leaves grow by the crown's measured overlap; the test reads both from the tree, and ends a fade where the next finer shape's begins, as the shader does. The table and the figures below are from before that. Now the lowest cover is 0.79 at 17 m and 0.82 at 11 m, both halfway through a fade, and away from fades it is 0.96 to 1.07. Green share from 30 m on is at least 73.5 %, against the floor of 70 %.
 
-**Open, for the owner: mean or single side?** The test judges the mean over eight sides, because the shoots of a crown stand every way. The stricter way judges one side alone. Lowest cover between 5 and 200 m, each way:
+**Decided on 25 Dec 2026: the mean of eight sides stays.** The owner approved the merge after looking at spruces at 15 to 100 m in the forest. The test judges the mean over eight sides, because the shoots of a crown stand every way. The stricter way judges one side alone. Lowest cover between 5 and 200 m, each way:
 
 | How it is judged | Master with #339 | This branch |
 |---|--:|--:|
@@ -175,7 +175,9 @@ The host changed this on 23 and 24 Dec 2026. `forest_conifer_distance_coverage_s
 | One side, 45 degrees, where the test looked before | 0.733 at 17.1 m | 0.729 at 17.1 m |
 | The worst of the eight sides | 0.718 at 17.1 m | 0.722 at 16.5 m |
 
-Judged by one side, neither master nor this branch holds 0.75; a floor of 0.70 would hold on both. Either answer changes a few lines in this one test.
+Judged by one side, neither master nor this branch holds 0.75; a floor of 0.70 would hold on both.
+
+**What this cover is not.** It compares one shoot's simpler shapes with the same shoot in full detail. It does not say how full a tree in a forest is. At 100 m the forest leaves most shoots out and draws a 30-year-old Norway spruce at about 0.77 of its full detail with this stack, 0.81 to 0.82 on master (estimated from pictures, 25 Dec 2026). With every shoot kept it is 0.97 to 0.99. The open spec `a-distant-spruce-in-the-forest-is-as-full-as-the-tree-it-is` is there to cure that.
 
 The columns of green are seen from 45 degrees, as the test always did. The fades sit 1 to 2 m nearer here because the needles are shorter.
 
