@@ -180,10 +180,10 @@ describe("a forest", () => {
     expect(visits).toBe(0);
   });
   it("meets a tree an upright line only touches, up or down", () => {
-    const tree = new PlacedSight(sight), [x, z, foot, top, reach] = tree.bounds(), beside = x + reach + 0.4 - 1e-12;
-    for (const [from, to] of [[top + 4, foot + 1], [foot + 1, top + 4]]) {
+    const tree = { bounds: () => Float64Array.of(0, 0, 0, 8, 3) } as unknown as PlacedSight;
+    for (const [from, to] of [[12, 4], [4, 12]]) {
       let visits = 0;
-      new SightForest([tree]).each(at(beside, from, z), at(beside, to, z), 0.4, () => { visits++; });
+      new SightForest([tree]).each(at(3.4, from, 0), at(3.4, to, 0), 0.4, () => { visits++; });
       expect(visits).toBe(1);
     }
   });
