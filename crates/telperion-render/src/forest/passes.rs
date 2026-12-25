@@ -9,7 +9,9 @@ use telperion_core::surface::Bounds;
 use crate::device::{RenderError, Result};
 use crate::{
     forest::{
-        csm::{bounds_overlap, fit_near_light, intersects_near_frustum, NEAR_HALF_EXTENT_M},
+        csm::{
+            bounds_overlap, fit_near_light, intersects_near_frustum, NearViews, NEAR_HALF_EXTENT_M,
+        },
         renderer::{union_bounds, ForestRenderer, ForestStats},
         shadow_pack::ShadowFootprint,
         tree::{active_foliage_count_for, reset_hero_wind, WIDE_SHADOW_TEXEL_M},
@@ -381,6 +383,16 @@ impl ForestRenderer {
             None
         };
         let mirror_plan = self.classify_mirror(camera, viewport);
+        let view = |camera: &Camera, size| {
+            crate::select::frame::planes(&camera.view_projection(crate::pass::aspect_of(size)))
+        };
+        let seen = view(camera, viewport);
+        let near_views = NearViews {
+            planes: std::iter::once(seen)
+                .chain(mirror_plan.as_ref().map(|m| view(&m.camera, m.size)))
+                .collect(),
+            low: forest_bounds.min.y,
+        };
         let fading = self.sync_prefixes_and_gpu(
             &tiers,
             &prefixes,
@@ -391,9 +403,7 @@ impl ForestRenderer {
             near,
             ShadowFootprint {
                 camera,
-                planes: crate::select::frame::planes(
-                    &camera.view_projection(crate::pass::aspect_of(viewport)),
-                ),
+                planes: seen,
                 ppm: crate::select::frame::pixels_per_metre(1080.0, camera.field_of_view),
                 world_texel: light.texel_size,
                 near_texel: near.map(|(nl, _)| nl.texel_size),
@@ -433,7 +443,7 @@ impl ForestRenderer {
                 grid_pulsing,
                 light,
                 wide,
-                is_near,
+                is_near.then_some(&near_views),
             );
             if map {
                 if let Err(err) = state.prepare_packs(

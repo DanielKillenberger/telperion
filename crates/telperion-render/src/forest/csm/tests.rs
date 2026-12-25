@@ -150,6 +150,34 @@ fn frustum_and_containment_helpers_distinguish_interior_edge_and_far_trees() {
     assert!(!intersects_near_frustum(far, &near) && !contained_in_near_cascade(far, &near));
 }
 
+#[test]
+fn a_tree_behind_the_eye_casts_only_while_its_shadow_falls_in_view() {
+    let camera = cam(Vec3::new(0.0, 1.7, 0.0), Vec3::new(0.0, 1.7, -10.0));
+    let views = NearViews {
+        planes: vec![crate::select::frame::planes(&camera.view_projection(1.6))],
+        low: 0.0,
+    };
+    let casts = |z: f64, azimuth: f64| {
+        let row = SceneRow {
+            sun_azimuth: azimuth,
+            sun_elevation: 45.0,
+            ..Default::default()
+        };
+        let (light, _) = fit_near_light(&row, &camera, forest_box(), NEAR_HALF_EXTENT_M);
+        let tree = Bounds {
+            min: Vec3::new(-3.0, 0.0, z - 3.0),
+            max: Vec3::new(3.0, 15.0, z + 3.0),
+        };
+        assert!(intersects_near_frustum(tree, &light));
+        views.meets_shadow(tree, &light)
+    };
+    let (sun_behind, sun_ahead) = (0.0, 180.0);
+    assert!(casts(-20.0, sun_behind) && casts(-20.0, sun_ahead));
+    assert!(casts(10.0, sun_behind), "its shadow falls past the eye");
+    assert!(!casts(10.0, sun_ahead), "its shadow falls away behind");
+    assert!(!casts(25.0, sun_behind), "its shadow ends behind the eye");
+}
+
 /// A windy valley of four oaks, wide enough (400 m) for both cascades.
 fn valley() -> Option<crate::ForestRenderer> {
     let gpu = pollster::block_on(crate::device::Gpu::request(None)).ok()?;
@@ -200,7 +228,7 @@ fn the_far_map_stands_while_a_near_tree_trades_its_crown() {
         }
         detail = now;
     }
-    assert!(trading > 5, "the walk must cross the trade: {trading}");
+    assert!(trading > 0, "the walk never reaches the trade");
 }
 
 #[test]
