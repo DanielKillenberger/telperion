@@ -109,7 +109,7 @@ forest.quality = "low"; // "ultra", "high" (the default), "medium" or "low"
 
 `"high"` looks like `"ultra"` to somebody playing. At `"medium"` you find coarser foliage if you look for it. `"low"` is visibly simpler: beyond about 14 m an oak's leaves lose their lobes, but the trees are the same and the crowns have no gaps.
 
-How this was measured: 4,450 spruces of 3 to 60 years from 11 models, grown in four workers, `WebGLRenderer`, 2560×1440, antialiasing, one shadow map of 4096², an RTX 3080, a headless browser, and no snow or wind of a game's own. A time runs until the card is done. What a visible window adds was not measured. `WebGPURenderer` took 15, 18 and 37 ms at `"high"`.
+How this was measured: 4,450 spruces of 3 to 60 years from 11 models, grown in four workers, `WebGLRenderer`, 2560×1440, antialiasing, one shadow map of 4096², an RTX 3080, a headless browser, and no snow or wind of a game's own. A time runs until the card is done. What a visible window adds was not measured. `WebGPURenderer` took 12, 14 and 34 ms at `"high"`.
 
 A quality is two limits in pixels, in the middle of the picture: `group`, the most a group of leaves may be wide, and `leaf`, the most a leaf of the tree's own may stray from its finest shape. They are 6 and 1, 9 and 1, 12 and 2, 16 and 3. Give `group` or `leaf` yourself and it stays, whatever the quality.
 

@@ -109,9 +109,12 @@ The spruce of #380 and the coarse steps' new wood and light changed the models, 
 | `"ultra"`, 0.2 | 17.9 | 30.2 | 65.3 | |
 | `"low"`, 0.2 | 8.5 | 10.5 | 19.9 | |
 | `"high"`, 0.07, `WebGPURenderer` | 15.1 | 18.2 | 36.7 | |
+| the same on f11cf4d1e, twice | 12.1, 11.9 | 14.4, 14.1 | 34.9, 32.7 | |
+| `"high"`, 0.07, WebGL on f11cf4d1e | 11.6 | 13.6 | 29.2 | 20, 27, 81 |
 | `"high"`, 0.07, 11 forests of one model | 12.1 | 14.5 | 29.8 | |
 | `"high"`, 0.07, 31 models | 12.4 | 16.2 | 31.2 | |
 
+- f11cf4d1e reads one normal a leaf under `WebGPURenderer` and changes nothing else a forest draws. The README carries its WebGPU times and keeps the WebGL ones, which it repeats.
 - Page memory after a collection, 11 models at 0.07: 549 MB when the forest is ready, 538 after the views from above, 208 after the ground; `WebGPURenderer` 552, 558 and 576. At 0.2: 297 MB. 31 models: 1,457, 1,420 and 901 MB.
 - Loaded after 11.3 to 14.4 s at 0.07 over five runs and 11.1 s at 0.2; 31 models 22.8 s, beside 11.3 s for 11 in the same run.
 - One spruce of 25, 40 and 60 years, outputs let go and kept: 23 and 51, 93 and 191, 190 and 400 MB at 0.07; 15 and 40, 45 and 128, 93 and 273 MB at 0.2.
