@@ -136,21 +136,26 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
     let mut forest = subject.stood(0.0, gliding(), scene);
     let [bare, whole] = subject.bounds(scene, 30.0);
     let (mut wrong, mut before) = (Vec::new(), None);
-    for step in 0..=16 {
+    let steps = [1.0, COARSER].map(|c| (0..=16).map(move |step| (c, step)));
+    for (coarser, step) in steps.into_iter().flatten() {
         let blend = step as f32 / 16.0;
+        forest.coarser = coarser;
+        if step == 0 {
+            before = None;
+        }
         drawn(&mut forest, subject.tall(), 30.0);
         forest.trees[0].detail_blend = blend;
         let seen = drawn(&mut forest, subject.tall(), 30.0);
         assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
         let [cover, _] = hidden(&bare, &whole, &seen);
         let hue = colour(&bare, &whole, &seen);
-        println!("{blend} in at 30 m : cover {cover:.3}, colour {hue:.2?}");
+        println!("{blend} in at 30 m x{coarser}: cover {cover:.3}, colour {hue:.2?}");
         let jump = before.is_some_and(|before: [f64; 3]| {
             let mut moved = hue.iter().zip(before);
             moved.any(|(now, then)| (now / then - 1.0).abs() > 0.12)
         });
         if jump || !(0.95..=1.05).contains(&cover) {
-            wrong.push((blend, cover, hue));
+            wrong.push((coarser, blend, cover, hue));
         }
         before = Some(hue);
     }
@@ -177,15 +182,18 @@ fn a_cherry_that_waits_for_its_near_place_keeps_its_flowers() {
     drawn(&mut forest, subject.tall(), 30.0);
     assert_eq!(forest.trees[id].last_tier, ForestTier::Hero);
     forest.policy.max_heroes = 0;
-    forest.trees[id].detail_blend = 0.94;
-    let seen = drawn(&mut forest, subject.tall(), 30.0);
-    assert_ne!(forest.trees[id].last_tier, ForestTier::Hero);
-    assert!(forest.hero_pool.get(id).is_some() && forest.trees[id].detail_blend > 0.9);
     let [bare, whole] = subject.bounds(scene, 30.0);
-    let [cover, _] = hidden(&bare, &whole, &seen);
-    println!("waiting at 30 m: cover {cover:.3}");
-    // Its twigs are in already, and its groups stand for them still.
-    assert!((0.95..=1.08).contains(&cover), "{cover}");
+    for coarser in [1.0, COARSER] {
+        forest.coarser = coarser;
+        forest.trees[id].detail_blend = 0.94;
+        let seen = drawn(&mut forest, subject.tall(), 30.0);
+        assert_ne!(forest.trees[id].last_tier, ForestTier::Hero);
+        assert!(forest.hero_pool.get(id).is_some() && forest.trees[id].detail_blend > 0.9);
+        let [cover, _] = hidden(&bare, &whole, &seen);
+        println!("waiting at 30 m x{coarser}: cover {cover:.3}");
+        // Its twigs are in already, and its groups stand for them still.
+        assert!((0.95..=1.08).contains(&cover), "x{coarser}: {cover}");
+    }
 }
 
 /// Fruit of one ripeness make one crown; the green and the red of a tree that

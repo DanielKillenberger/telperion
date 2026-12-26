@@ -1994,9 +1994,9 @@ fn a_conifer_shoot_keeps_its_cover_at_every_step_and_between_them() {
     }
 }
 
-/// At a detail factor of 1 a far tree is drawn by its own size and nothing
-/// else; at 2 half as finely, unless its crown has few leaves or it is a near
-/// tree grown large.
+/// At a detail factor of 1 every tree is drawn as before there was one, by its
+/// own size and its thinning alone; at 2 half as finely, unless its crown has
+/// few leaves or it is a near tree grown large.
 #[test]
 fn the_detail_factor_spares_crowns_of_few_leaves_and_near_trees() {
     use super::pass::{seen, THINNED_TO_WIDTH};
@@ -2006,12 +2006,21 @@ fn the_detail_factor_spares_crowns_of_few_leaves_and_near_trees() {
     };
     let policy = TierPolicy::default();
     let tree = &mut forest.trees[0];
-    // The most its far page holds.
-    let most = tree.active_foliage_count(1.0).1;
-    for prefix in [0.05, 0.15, most] {
+    // The far page holds 0.3 of its leaves at the most, a near tree draws all.
+    for prefix in [0.0, 0.05, 0.15, 0.2, 0.29, 0.3, 0.7, 1.0] {
+        let thinned = (prefix / RESIDENT_SHARE).clamp(1e-4, 1.0);
+        let alone = [thinned.powf(THINNED_TO_WIDTH), 1.0];
         tree.active_prefix = prefix;
-        let thinned = (prefix / RESIDENT_SHARE).powf(THINNED_TO_WIDTH);
-        assert_eq!(seen(tree, 900_000, (&policy, 1.0)), [thinned, 1.0]);
+        for (blend, height) in [0.0, 0.3, 1.0]
+            .map(|b| [0.5, 1.0, 1.4, 3.0].map(|h| (b, h)))
+            .concat()
+        {
+            tree.detail_blend = blend;
+            tree.norm_px = height * policy.hero_px;
+            for leaves in [0, 500, 6_000, 900_000] {
+                assert_eq!(seen(tree, leaves, (&policy, 1.0)), alone);
+            }
+        }
     }
     let mut share = |leaves: u32, blend: f32, height: f64| {
         tree.detail_blend = blend;

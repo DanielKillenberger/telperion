@@ -339,7 +339,9 @@ fn a_tree_whose_detail_begins_far_away_stays_as_it_is() {
         pairs.map(|(a, b)| (a[1] - b[1]).abs()).sum()
     };
     let mut wrong = Vec::new();
-    for distance in [600.0, 800.0] {
+    let ways = [600.0, 800.0].map(|d| [1.0, COARSER].map(|c| (d, c)));
+    for (distance, coarser) in ways.into_iter().flatten() {
+        (forest.coarser, far.coarser) = (coarser, coarser);
         let [bare, _] = subject.bounds(scene, distance);
         let before = drawn(&mut far, subject.tall(), distance);
         drawn(&mut forest, subject.tall(), distance);
@@ -347,9 +349,9 @@ fn a_tree_whose_detail_begins_far_away_stays_as_it_is() {
         let after = drawn(&mut forest, subject.tall(), distance);
         assert!((forest.trees[0].detail_blend - 0.01).abs() < 1e-6);
         let step = apart(&before, &after) / apart(&before, &bare);
-        println!("{distance} m: a step of {step:.4} of the cover");
+        println!("{distance} m x{coarser}: a step of {step:.4} of the cover");
         if step > 0.01 {
-            wrong.push((distance, step));
+            wrong.push((distance, coarser, step));
         }
     }
     assert!(wrong.is_empty(), "{wrong:?}");

@@ -10,7 +10,7 @@ use super::{
     pipeline::FoliageSelectPipelines,
     slot::{
         FoliageSelectJob, FoliageSelectSlot, JOB_FLAG_FINEST, JOB_LEAVES_SHIFT, JOB_LEAVES_STEPS,
-        JOB_SHAPE_SHIFT, JOB_SHAPE_STEPS, PACKED_LEAF_BYTES,
+        PACKED_LEAF_BYTES,
     },
 };
 use crate::{
@@ -118,8 +118,8 @@ type SlotJobs = (Vec<FoliageSelectJob>, u32, u32);
 /// groups first and none finer than `floor`, and returns the most of its
 /// nodes that can be drawn at once. The groups of a level nest in the next
 /// and one level covers the crown, so that is the count of the finest.
-/// The leaves come out of their groups only as far as `leaves`. `groups` and
-/// `shape` are the shares of their size on screen they are chosen for (`seen`).
+/// The leaves come out of their groups only as far as `leaves`. `thinned` and
+/// `share` say how much smaller they count (`seen`).
 fn push_levels(
     entry: &mut SlotJobs,
     tree_id: u32,
@@ -127,7 +127,7 @@ fn push_levels(
     floor: usize,
     leaves: f32,
     scale: f32,
-    [groups, shape]: [f32; 2],
+    [thinned, share]: [f32; 2],
     max_pixels: f32,
 ) -> u32 {
     let clusters = &span.clusters;
@@ -136,14 +136,14 @@ fn push_levels(
         .find(|&l| clusters.counts[l - 1] > 0)
         .unwrap_or(0);
     let floor = floor.min(top);
-    let shape = (shape.clamp(0.0, 1.0) * JOB_SHAPE_STEPS).round() as u32;
+    let prefix_mod = (thinned.clamp(0.0, 1.0) * 65535.0).round() as u32;
     let leaves = (leaves.clamp(0.0, 1.0) * JOB_LEAVES_STEPS).round() as u32;
     let mut drawn = 0;
     for level in (floor..=top).rev() {
-        let size = clusters.size * 0.5 * (1 << level) as f32 * groups;
+        let size = clusters.size * 0.5 * (1 << level) as f32 * share;
         // The shader clamps a group below those it lies in; a level is reached
         // only where the groups above it can split.
-        let split = 2.0 * size * max_pixels > CLUSTER_SPLIT_LO_PX * 0.9;
+        let split = 2.0 * size * max_pixels * thinned > CLUSTER_SPLIT_LO_PX * 0.9;
         if level < top && !split {
             break;
         }
@@ -164,8 +164,9 @@ fn push_levels(
             level_flags: level as u32
                 | u32::from(level == floor) * JOB_FLAG_FINEST
                 | leaves << JOB_LEAVES_SHIFT
-                | shape << JOB_SHAPE_SHIFT,
+                | prefix_mod << 16,
             comp_scale_bits: scale.to_bits(),
+            share,
         });
         entry.1 = entry.1.saturating_add(count);
         drawn = count;
@@ -203,8 +204,8 @@ pub(crate) fn drawn_pages(
     // Only the far page holds the widest groups. It draws until they have long
     // split, which is long before the first leaf comes out of its group.
     let widest = coarse.size * (1 << (CLUSTER_LEVELS - 1)) as f32;
-    let split = twins
-        || widest * metre * seen(tree, leaves_of(tree), factor)[0] > 2.0 * CLUSTER_SPLIT_HI_PX;
+    let [thinned, share] = seen(tree, leaves_of(tree), factor);
+    let split = twins || widest * metre * thinned * share > 2.0 * CLUSTER_SPLIT_HI_PX;
     let leaves = if twins { 1.0 } else { tree.detail_blend };
     match split && tree.detail_blend > 0.0 {
         true => [(i, None, 1.0, 0.0), (i, near, leaves, 1.0)],
@@ -250,11 +251,11 @@ struct Page {
     coarsest: usize,
 }
 
-/// For what share of their size on screen the groups of a crown, and the
-/// shapes of its leaves or flowers, are chosen: `coarser` times as coarse as at
-/// 1, but less so the fewer the crown `holds`, and the less the larger a near
-/// tree has grown on screen, from the least height it is near at to twice that.
-/// A crown thinned for its distance is thinned by wider groups.
+/// How much smaller a crown's groups count for being split, as it is thinned for
+/// its distance by wider groups; and how much smaller they and the shapes of its
+/// leaves or flowers count besides: `coarser` times, but less so the fewer the
+/// crown `holds`, and the less the larger a near tree has grown on screen, from
+/// the least height it is near at to twice that.
 pub(super) fn seen(
     tree: &ForestTree,
     holds: u32,
@@ -270,11 +271,13 @@ pub(super) fn seen(
     let share = 1.0 / (1.0 + (coarser - 1.0) * full * (1.0 - near));
 
     // The far page may hold fewer than `RESIDENT_SHARE`. What the near page
-    // holds beyond that comes in as the tree grows, not all as it arrives.
+    // holds beyond that comes in as the tree grows, not all as it arrives: at
+    // 1 it does arrive at once, where groups are half as wide.
     let far = tree.active_prefix.min(tree.active_foliage_count(1.0).1);
-    let prefix = far + (tree.active_prefix - far) * near;
+    let late = (coarser - 1.0).clamp(0.0, 1.0) * (1.0 - near);
+    let prefix = tree.active_prefix - (tree.active_prefix - far) * late;
     let thinned = (prefix / RESIDENT_SHARE).clamp(1e-4, 1.0);
-    [share * thinned.powf(THINNED_TO_WIDTH), share]
+    [thinned.powf(THINNED_TO_WIDTH), share]
 }
 
 #[derive(Clone, PartialEq)]
