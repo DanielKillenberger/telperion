@@ -67,7 +67,7 @@ impl ForestRenderer {
             .assign(&self.gpu, &dressing.material, blade, Some(layers))?;
         crate::submit::fits(&self.gpu.device.limits(), mesh)?;
         let bucket = self.foliage_arena.intern_element(&mesh.foliage.element)?;
-        let packed = PackedTree::of(mesh, blade, full_wood)?;
+        let mut packed = PackedTree::of(mesh, blade, full_wood)?;
         let refresh = self.needs_hero_refresh(tree_id);
         let whole = full_wood && refresh;
         let hero = hero.or_else(|| whole.then(|| Arc::new(mesh.clone()).into()));
@@ -75,9 +75,17 @@ impl ForestRenderer {
             Some(hero) => Some(self.next_detail(tree_id, &hero)?),
             None => None,
         };
-        self.replace(
-            tree_id, &packed, bucket, dressing, placement, assignment, detail,
-        )
+        self.arrange(|forest| {
+            forest.replace(
+                tree_id,
+                &mut packed,
+                bucket,
+                dressing,
+                placement,
+                assignment,
+                detail,
+            )
+        })
     }
 
     fn next_detail(&self, tree_id: usize, hero: &HeroMesh) -> Result<NearDetail> {
@@ -103,27 +111,27 @@ impl ForestRenderer {
         family: &Family,
         placement: TreePlacement,
     ) -> Result<usize> {
-        let wire = decode_packed_tree(packed)?;
+        let mut wire = decode_packed_tree(packed)?;
         let bucket = wire.element.bucket(&mut self.foliage_arena)?;
         let tree_id = self.next_tree_id()?;
         let dressing = Dressing::of(family);
-        let blade = wire.tree.blade;
+        let (blade, full_wood) = (wire.tree.blade, wire.tree.full_wood);
         let assignment = self
             .atlas
             .assign(&self.gpu, &dressing.material, blade, None)?;
-        let tree = ForestTree::place(
-            tree_id,
-            &wire.tree,
-            bucket,
-            dressing,
-            placement,
-            self.policy.mid_prefix,
-            HeroSource::Streaming {
-                full_wood: wire.tree.full_wood,
-            },
-            arenas!(self),
-            assignment.layers,
-        )?;
+        let tree = self.arrange(|forest| {
+            ForestTree::place(
+                tree_id,
+                &mut wire.tree,
+                bucket,
+                dressing,
+                placement,
+                forest.policy.mid_prefix,
+                HeroSource::Streaming { full_wood },
+                arenas!(forest),
+                assignment.layers,
+            )
+        })?;
         Ok(self.admit(tree, assignment))
     }
 
@@ -139,7 +147,7 @@ impl ForestRenderer {
     ) -> Result<()> {
         let old = self.streamed(tree_id)?;
         let (dressing, placement, layers) = (old.dressing(), old.placement, old.atlas_layers);
-        let wire = decode_packed_tree(packed)?;
+        let mut wire = decode_packed_tree(packed)?;
         let bucket = wire.element.bucket(&mut self.foliage_arena)?;
         let blade = wire.tree.blade;
         let assignment = self
@@ -152,9 +160,17 @@ impl ForestRenderer {
             Some(hero) => Some(self.next_detail(tree_id, hero)?),
             None => staged,
         };
-        self.replace(
-            tree_id, &wire.tree, bucket, dressing, placement, assignment, next,
-        )
+        self.arrange(|forest| {
+            forest.replace(
+                tree_id,
+                &mut wire.tree,
+                bucket,
+                dressing,
+                placement,
+                assignment,
+                next,
+            )
+        })
     }
 
     /// Puts a packed state in tree `tree_id`'s place. Only that tree changes
@@ -163,7 +179,7 @@ impl ForestRenderer {
     fn replace(
         &mut self,
         tree_id: usize,
-        packed: &PackedTree,
+        packed: &mut PackedTree,
         bucket: u32,
         dressing: Dressing,
         placement: TreePlacement,
@@ -224,7 +240,7 @@ impl ForestRenderer {
         self.trees[tree_id].release(arenas!(self));
         self.trees[tree_id] = tree;
         self.forget_detail(tree_id);
-        self.wind_pool.invalidate_mid();
+        self.wind_pool.forget_mid(tree_id);
         // A carving stays on the trunk as it grows: its axis is the new state's.
         let trunk = &self.trees[tree_id].trunk_line;
         self.atlas
@@ -249,7 +265,6 @@ impl ForestRenderer {
         } else {
             Some(union_bounds(bounds, next))
         };
-        self.invalidate_growth();
         Ok(())
     }
 
@@ -284,12 +299,15 @@ impl ForestRenderer {
     /// holds them, holes or none. Keep the pipelines, material and element
     /// tables, wind states, and tree identities intact.
     pub fn compact_growth_arenas(&mut self) {
-        self.wood_arena
-            .compact(self.trees.iter_mut().filter_map(|t| t.wood_far.as_mut()));
-        self.curve_arena
-            .compact(self.trees.iter_mut().filter_map(|t| t.curve_span.as_mut()));
-        self.foliage_arena
-            .compact(self.trees.iter_mut().flat_map(ForestTree::crowns_mut));
+        self.arrange(|forest| {
+            let (gpu, trees) = (Some(&forest.gpu), &mut forest.trees);
+            let wood = trees.iter_mut().filter_map(|t| t.wood_far.as_mut());
+            forest.wood_arena.compact(gpu, wood);
+            let curves = trees.iter_mut().filter_map(|t| t.curve_span.as_mut());
+            forest.curve_arena.compact(gpu, curves);
+            let crowns = trees.iter_mut().flat_map(ForestTree::crowns_mut);
+            forest.foliage_arena.compact(gpu, crowns);
+        });
         self.bounds = self
             .trees
             .iter()
@@ -303,7 +321,6 @@ impl ForestRenderer {
         if let Some(mirror) = self.reflection.as_mut() {
             mirror.clear_packs();
         }
-        self.invalidate_growth();
     }
 
     pub fn growth_compactions(&self) -> u32 {

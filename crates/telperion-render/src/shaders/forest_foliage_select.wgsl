@@ -148,6 +148,13 @@ fn cluster_screen_err(c: ClusterNodeGpu, size: f32, tree: ForestTreeGpu, prefix_
     return size * (cfg.forward.w / d) * prefix_mod;
 }
 
+/// The place in the page of the group `c` lies in, or NO_PARENT, under its
+/// anchor bit. `base` is where the tree's groups start.
+fn group_parent(c: ClusterNodeGpu, base: u32) -> u32 {
+    let none = (c.parent_anchor & NO_PARENT) == NO_PARENT;
+    return c.parent_anchor + select(base, 0u, none);
+}
+
 /// Effective width on screen of cluster `node_idx`, clamped below each
 /// ancestor by `band_w = split_hi - split_lo` per hierarchy level:
 ///   eff_err(root)  = raw_err(root)
@@ -157,10 +164,10 @@ fn cluster_screen_err(c: ClusterNodeGpu, size: f32, tree: ForestTreeGpu, prefix_
 /// so no descendant can split while any ancestor is still morphing, AND every
 /// level handoff starts continuously at `split_t = 0.0` with zero jump even
 /// when a child lies closer to the camera than its parent.
-fn cluster_eff_err(node_idx: u32, size: f32, tree: ForestTreeGpu, prefix_mod: f32, band_w: f32) -> f32 {
+fn cluster_eff_err(node_idx: u32, base: u32, size: f32, tree: ForestTreeGpu, prefix_mod: f32, band_w: f32) -> f32 {
     let n0 = clusters[node_idx];
     var err = cluster_screen_err(n0, size, tree, prefix_mod);
-    var p = n0.parent_anchor & NO_PARENT;
+    var p = group_parent(n0, base) & NO_PARENT;
     var shift = band_w;
     var wide = 2.0 * size;
     for (var hop = 0u; hop < 3u; hop = hop + 1u) {
@@ -169,7 +176,7 @@ fn cluster_eff_err(node_idx: u32, size: f32, tree: ForestTreeGpu, prefix_mod: f3
         }
         let anc = clusters[p];
         err = min(err, cluster_screen_err(anc, wide, tree, prefix_mod) - shift);
-        p = anc.parent_anchor & NO_PARENT;
+        p = group_parent(anc, base) & NO_PARENT;
         shift = shift + band_w;
         wide = 2.0 * wide;
     }
@@ -229,7 +236,7 @@ fn classify(
             let own = clusters[id];
             words = cluster_words(own);
             shape = own.shape;
-            parent = own.parent_anchor;
+            parent = group_parent(own, job.parent_base);
         } else {
             let own = crown_leaf(id);
             words = own.words;
@@ -253,7 +260,7 @@ fn classify(
         }
         var emit_node = own_err <= split_lo;
         if (p_idx != NO_PARENT) {
-            var eff_p = cluster_eff_err(p_idx, 2.0 * job.size, tree, prefix_mod, band_w);
+            var eff_p = cluster_eff_err(p_idx, job.parent_base, 2.0 * job.size, tree, prefix_mod, band_w);
             if (node_level == 0u) {
                 eff_p = min(eff_p, opens);
             }
@@ -480,7 +487,7 @@ fn scatter(
     if (node_level > 0u) {
         let c = clusters[id];
         node_id = id | CLUSTER_BIT;
-        parent_id = c.parent_anchor;
+        parent_id = group_parent(c, job.parent_base);
         limb_id = c.shape & 0xFFFFu;
     } else {
         let own = crown_leaf(id);
