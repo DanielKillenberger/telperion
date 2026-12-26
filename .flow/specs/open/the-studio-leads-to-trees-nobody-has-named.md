@@ -6,9 +6,9 @@ after: [the-studio-blends-trees-by-the-core-s-rule]
 
 ## Goal
 
-The Studio opens on trees nobody has named. A visitor sees many at once, goes on from one they like in any direction, as far as they want, and keeps, names or publishes what they find.
+The Studio opens on trees nobody has named. A visitor sees many at once, goes on from one they like in any direction, as far as they want, and claims what they find: they give it a name and put it into the library under their own.
 
-Owner, 26 Dec 2026: "what i value most is that we have the continuous tree space to be explored", "we should invite people to add their own findings and species", "really cool suggestions", and "yes i do want to make it clear that you can explore anywhere". On odd trees: having ugly trees in there is totally fine. On 27 Dec 2026 the owner accepted the screens of the mockup.
+Owner, 26 Dec 2026: "what i value most is that we have the continuous tree space to be explored", "we should invite people to add their own findings and species", "really cool suggestions", and "yes i do want to make it clear that you can explore anywhere". On odd trees: having ugly trees in there is totally fine. On 27 Dec 2026 the owner accepted the screens of the mockup and added: "Make sure that for the exploration that people can claim their tree, name it, and put it into the library. That should be also on the webpage."
 
 What was measured on 26 Dec 2026 (points drawn by rules written down first, judged by one pair of eyes):
 
@@ -30,28 +30,33 @@ What was measured on 26 Dec 2026 (points drawn by rules written down first, judg
 - **R7** One place decides "cannot be grown, or is no tree", from the grown tree and its recipe, no picture: refused, a number that breaks, a bare pole or stub. Its bounds are set on points judged by eye beforehand and tested on 60 new ones; at least 54 agree, and every disagreement on a tree that stands is named. Being odd, thin, sparse or strangely coloured is never a reason. A second rule, separate from it, chooses which trees a sheet leads with, by looks and difference from each other. It chooses, it never forbids. Both are shared with the AI client's tools.
 - **R8** The open tree says which known species its shape is nearest to and where its leaves come from. The sheet carries no such labels. "Not in our library" is said only after comparing with the library. No count of kinds is shown.
 - **R9** Several ages and several siblings of the open tree can be seen side by side, for any tree.
-- **R10** A find can be named, kept on the device without being published, opened again later, and published to a shelf of finds of its own beside the species. Its recipe grows the same tree again.
-- **R11** A visitor on a phone (390 x 844 and 375 x 812) can do all of it with a thumb. Pictures of both sizes and of 1280 x 900 are looked at, and the owner sees the result before the merge.
-- **R12** The same steps are open to an AI client through the Studio's tools: a new point, more like this, further out, keep a part.
-- **R13** Growing never blocks the page. A sheet that is left stops its growing, and memory after 20 sheets is no higher than after 3, within the measured noise.
+- **R10 Claim it.** On every open tree one clear action, "Claim this tree": the visitor names it, says who found it, and it stands in the library, through the way of publishing the library already has. A few taps, no menu of parameters. Its card shows the name, the finder, the day, and that it is a find and not a species. Its recipe grows the same tree again. A tree somebody has already claimed says so and by whom, and offers to go on from it; what counts as the same tree is written down. The visitor gets a link to their tree to share.
+- **R11** A find can also be kept on the device without being published, and opened again later.
+- **R12** The landing page says and shows it: explore anywhere, find a tree nobody has named, claim it, name it, put it into the library. It leads into the explorer, and shows real finds once there are some. The README says the same.
+- **R13** A visitor on a phone (390 x 844 and 375 x 812) can do all of it with a thumb. Pictures of both sizes and of 1280 x 900 are looked at, and the owner sees the result before the merge.
+- **R14** The same steps are open to an AI client through the Studio's tools: a new point, more like this, further out, keep a part, claim.
+- **R15** Growing never blocks the page. A sheet that is left stops its growing, and memory after 20 sheets is no higher than after 3, within the measured noise.
 
 ## Boundaries
 
-- Nothing enters the library by itself; publishing stays the visitor's act, and a find is published as what it is, not as a species.
+- Nothing enters the library by itself; claiming is the visitor's act.
+- Finds have a shelf of their own beside the species, so that a search for a real species does not end at an invented one.
+- Only the owner deletes library trees.
 - No learned model.
 - No species branch in the generator or the renderer. Which rows form a part is a table.
 - No generator parameter is narrowed to avoid odd trees (owner, 26 Dec 2026).
 - A real passage from palm to branching tree is not part of this. Until it exists, a palm goes on only among palms.
-- The words never say "first", nor how many kinds there are.
+- The words never say "first", nor how many kinds there are, and claiming never sounds like a legal right.
 
 ## Decision Context
 
 - 26 Dec 2026, owner: layout A, the sheet, then the tree.
-- 27 Dec 2026, owner: build the explorer as shown in the mockup.
+- 27 Dec 2026, owner: build the explorer as shown in the mockup, and claiming a tree is part of it, on the web page too.
 - 26 Dec 2026, replaced: an earlier version of this spec failed trees for being thin, narrow, sparse or oddly coloured. The owner found that harsh; only a broken tree counts as one.
-- Two pull requests: R1, R2, R4, R7, R8, R10 without publishing to a shelf, R11 and R13 first; then the rest. The first shows only controls that work.
+- Two pull requests: R1, R2, R4, R7, R8, R10, R11, R12, R13 and R15 first; then the rest. The first shows only controls that work.
 - `anyone-can-say-which-tree-cannot-be-grown-yet` takes the visitor whose tree is not in the space at all.
 
 ## Open Questions
 
 - How long a grown sheet takes on a phone is unknown. Measured first; it decides whether a phone starts with fewer.
+- How names and finders' names are guarded against abuse: the builder looks at what the library does today and proposes the smallest thing that is missing.
