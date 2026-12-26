@@ -12,8 +12,13 @@
 
 A job starts when its memory and, with --card, the graphics card are free at
 the same moment; while it waits it holds neither. The oldest job goes first
-within its rank (`first`, below): a later one may pass only until the first in
-line has waited 10 minutes. The job runs in a systemd scope capped at <GB>
+within its rank (`first`, below): a later one may pass while the first in line
+has waited under 10 minutes, except that a non-card job does not take memory
+needed by a card-ready job until the non-card job itself has waited 10 minutes.
+While a running job keeps the card shared and an overdue --card job waits to
+drain it, a --share job with history may still pass if it is expected to end
+before the running one does, and after 10 minutes higher-rank --share jobs yield
+to that --card job as well. The job runs in a systemd scope capped at <GB>
 without swap, at low CPU and disk weight. A card job ends after 10
 minutes, or --minutes N (at most 30), with every helper it started. --gpu
 GB asks for the card with that much video memory free.
@@ -297,25 +302,31 @@ def in_order(jobs, ranks):
 def serve_order(jobs, ranks, held=None, now=None):
     """Waiting jobs in serving order.
 
-    Once an alone card job has waited RANK_PATIENCE minutes, it moves ahead of
-    higher-rank sharing jobs so ranked sharing jobs cannot keep it out forever.
-    When the card is free and the head is not overdue, exclusive card jobs go
-    ahead of sharing jobs of the same rank. Groups containing an old-script
-    ticket keep a common order so old and new queue processes never deadlock.
+    Once an alone card job has waited RANK_PATIENCE minutes, sharing jobs that
+    only sit ahead of it by higher rank or inherited origin defer behind it
+    without changing the relative order of exclusive or CPU jobs. When the card
+    is free and the head is not overdue, exclusive card jobs go ahead of sharing
+    jobs of the same rank. Spans containing an old-script card ticket keep a
+    common order so old and new queue processes never deadlock.
     """
     line = in_order(jobs, ranks)
     if now is not None:
-        for idx_a in range(len(line)):
-            alone_job = line[idx_a]
-            if not (alone_job.get("ranked") and alone_job["card"] and not alone_job.get("share")
-                    and "need_ran" in alone_job and now - turn_of(alone_job) >= RANK_PATIENCE * MINUTE):
+        for idx_s in range(len(line) - 1, -1, -1):
+            sharing = line[idx_s]
+            if not (sharing.get("ranked") and sharing.get("share")):
                 continue
-            alone_rank = RANKS.index(rank_of(alone_job, ranks))
-            target = next((k for k in range(idx_a)
-                           if line[k].get("ranked") and line[k].get("share")
-                           and RANKS.index(rank_of(line[k], ranks)) < alone_rank), None)
-            if target is not None and all(one.get("ranked") for one in line[target:idx_a]):
-                line.insert(target, line.pop(idx_a))
+            s_rank = RANKS.index(rank_of(sharing, ranks))
+            last_a = None
+            for idx_a in range(idx_s + 1, len(line)):
+                alone_job = line[idx_a]
+                if (alone_job.get("ranked") and alone_job["card"] and not alone_job.get("share")
+                        and "need_ran" in alone_job
+                        and now - turn_of(alone_job) >= RANK_PATIENCE * MINUTE):
+                    a_rank = RANKS.index(rank_of(alone_job, ranks))
+                    if s_rank < a_rank or sharing["since"] > alone_job["since"]:
+                        last_a = idx_a
+            if last_a is not None and all("need_ran" in one for one in line[idx_s:last_a + 1] if one["card"]):
+                line.insert(last_a, line.pop(idx_s))
     if held is not None or not line or now is None or now - turn_of(line[0]) >= PATIENCE * MINUTE:
         return line
     out, i = [], 0
@@ -595,16 +606,14 @@ def card_waiting_for_mem(waiting, place, free, mem, card, held, now, drain_at, d
         return prior
     h, dl = held, drain_limit
     for other in waiting[place + 1:]:
+        if "need_ran" not in other:
+            return None  # do not defer across an old-script ticket that does not know R8
         if not other["card"]:
             continue
-        if ("need_ran" in other and card_ready(other, card, h, now, dl)
-                and free - mem < need_mem(other)):
+        if card_ready(other, card, h, now, dl) and free - mem < need_mem(other):
             return other
         if not other.get("share") and h == SHARED and now - turn_of(other) >= RANK_PATIENCE * MINUTE:
-            if drain_at is not None and drain_at > now:
-                dl = drain_at
-            else:
-                h = ALONE
+            dl = drain_at if drain_at is not None and drain_at > now else 0.0
     return None
 
 
@@ -622,6 +631,10 @@ def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=()):
     """
     real_held = held
     mem_behind = card_behind = drain_limit = drain_behind = card_for_mem = None
+    drain_seen = False
+    capped_alone = [j for j in waiting
+                    if j["card"] and not j.get("share")
+                    and now - turn_of(j) >= RANK_PATIENCE * MINUTE] if held == SHARED else []
     for place, job in enumerate(waiting):
         mem, vram = need_mem(job), need_vram(job)
         short = free < mem
@@ -631,13 +644,18 @@ def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=()):
             why.append(f"memory: {max(0, free):.0f} GB free of {mem:g}{tail}")
         c_why = None
         if job["card"]:
-            if drain_limit is not None and job.get("share") and held == SHARED:
+            blocker = drain_behind
+            if blocker is None and job.get("share") and capped_alone:
+                blocker = next((a for a in capped_alone if job["since"] > a["since"]), None)
+            if blocker is not None and job.get("share") and held == SHARED:
+                lim = drain_limit if drain_limit is not None else (
+                    drain_at if drain_at is not None and drain_at > now else 0.0)
                 dur = job.get("need_ran")
-                if dur is not None and now + dur <= drain_limit:
+                if lim > now and dur is not None and now + dur <= lim:
                     c_why = card_refusal(job, card, SHARED, holders, card_behind, real_held)
                 else:
-                    c_why = card_refusal(job, card, ALONE, holders, drain_behind, real_held)
-            elif drain_behind is not None and not job.get("share"):
+                    c_why = card_refusal(job, card, ALONE, holders, blocker, real_held)
+            elif drain_seen and not job.get("share"):
                 c_why = card_refusal(job, card, ALONE, holders, drain_behind, real_held)
             else:
                 c_why = card_refusal(job, card, held, holders, card_behind, real_held)
@@ -667,12 +685,9 @@ def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=()):
             if not job.get("share") and (overdue or draining) and held == SHARED:
                 if drain_behind is None:
                     drain_behind = job
-                if drain_at is not None and drain_at > now:
-                    drain_limit = drain_at
-                else:
-                    held = ALONE
-                    if card_behind is None:
-                        card_behind = job
+                drain_seen = True
+                if drain_limit is None:
+                    drain_limit = drain_at if drain_at is not None and drain_at > now else 0.0
             elif drain_limit is not None and job.get("share") and held == SHARED:
                 card = card and {**card, "free": card["free"] - vram * 1024}
                 if card_behind is None:
@@ -1242,7 +1257,7 @@ def status(desk, files):
             if "started" in job and job["minutes"]:
                 took += f" of {job['minutes']}"
             reason = job.get("why")
-            if state == "waiting" and "pid" in job and reason in (None, "the card: in use"):
+            if state == "waiting" and "pid" in job and (reason is None or "the card: in use" in reason):
                 reason = refusal(queued, job["pid"], free, card_left, held, now, holders=holders) or reason
             why = f", for {reason}" if reason else ""
             unit = f" [{job['detached']}]" if job.get("detached") else ""
@@ -1256,9 +1271,16 @@ def status(desk, files):
 
 
 def under50_card_wait(lines, start_at=None):
-    """(under50_s, unknown_s): seconds in which a card job waited while running card
-    holders together used under 50 % of the card (or could not be proved >= 50 %
-    because a holder had no recorded `card_use`)."""
+    """(under50_s, unknown_s): seconds in which a job waited for the card while
+    running card holders used under 50 % of it (or could not be established).
+
+    Each logged row records device-wide `gpu_util` as `card_use`, so overlapping
+    holders are compared as device-wide readings rather than summed: all < 50 is
+    under 50 %, all >= 50 is at or above 50 %, and missing or conflicting readings
+    are unknown. Waiters whose split shows only memory wait (`wait_card == 0` and
+    `wait_order == 0`) are excluded; mixed or unsplit waits count as unknown when
+    no definite card waiter overlaps.
+    """
     card_rows = []
     points = set()
     for line in lines:
@@ -1267,13 +1289,22 @@ def under50_card_wait(lines, start_at=None):
         end = line["ended"]
         ran = max(0, line.get("ran") or 0)
         start = end - ran
-        arr = start - max(0, line.get("waited") or 0)
+        waited = max(0, line.get("waited") or 0)
+        arr = start - waited
         if start_at is not None:
             if end <= start_at:
                 continue
             arr = max(arr, start_at)
             start = max(start, start_at)
-        card_rows.append((arr, start, end, line.get("card_use")))
+        wait_kind = None
+        if arr < start:
+            if "wait_mem" in line:
+                card_part = (line.get("wait_card") or 0) + (line.get("wait_order") or 0)
+                if card_part > 0:
+                    wait_kind = "definite" if (line.get("wait_mem") or 0) == 0 else "ambiguous"
+            else:
+                wait_kind = "ambiguous"
+        card_rows.append((arr, start, end, line.get("card_use"), wait_kind))
         points.update((arr, start, end))
     ordered = sorted(points)
     under50 = unknown = 0.0
@@ -1281,17 +1312,22 @@ def under50_card_wait(lines, start_at=None):
         dt = t1 - t0
         if dt <= 0:
             continue
-        if not any(arr <= t0 < start for arr, start, _, _ in card_rows):
+        has_def = any(kind == "definite" and arr <= t0 < start for arr, start, _, _, kind in card_rows)
+        has_amb = any(kind == "ambiguous" and arr <= t0 < start for arr, start, _, _, kind in card_rows)
+        if not has_def and not has_amb:
             continue
-        holders = [use for _, start, end, use in card_rows if start <= t0 < end]
+        holders = [use for _, start, end, use, _ in card_rows if start <= t0 < end]
         if not holders:
             continue
-        known = sum(use for use in holders if use is not None)
-        if known < 50:
-            if any(use is None for use in holders):
-                unknown += dt
-            else:
+        if any(use is None for use in holders):
+            unknown += dt
+        elif max(holders) < 50:
+            if has_def:
                 under50 += dt
+            else:
+                unknown += dt
+        elif min(holders) < 50:
+            unknown += dt
     return under50, unknown
 
 

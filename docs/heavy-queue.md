@@ -91,7 +91,7 @@ From a checkout of `master`:
 install -m 755 scripts/telperion_heavy.py ~/.local/bin/.telperion-heavy.new && mv -f ~/.local/bin/.telperion-heavy.new ~/.local/bin/telperion-heavy
 ```
 
-The rename leaves running jobs on the file they started with. Jobs of the previous script read the same tickets: they count full requested memory and video memory, share the card where they asked for `--share`, and keep a common serving order with new jobs while both run.
+The rename leaves running jobs on the file they started with. Jobs of the previous script read the same tickets, share the card where they asked for `--share`, and never deadlock with new jobs: spans containing an older card or CPU ticket keep a common serving order and skip R2/R8 lookahead across it.
 
 ## Tests
 
