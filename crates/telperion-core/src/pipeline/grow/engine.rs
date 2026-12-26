@@ -586,7 +586,6 @@ impl GrowthSession {
                     empty_cohorts[i].push(Cohort {
                         birth_year: year_u16,
                         shoot_count: 0,
-                        orig_leaf_area: 0.0,
                         leaf_area: 0.0,
                         wood_vol: fv,
                     });

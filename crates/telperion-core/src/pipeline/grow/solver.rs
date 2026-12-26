@@ -352,20 +352,17 @@ pub fn apply_commit(
                     stay.push(c);
                 } else {
                     let frac = f64::from(n_mv) / f64::from(c.shoot_count);
-                    let mv_oa = c.orig_leaf_area * frac;
                     let mv_la = c.leaf_area * frac;
                     let mv_wv = c.wood_vol * frac;
                     init_list.push(Cohort {
                         birth_year: c.birth_year,
                         shoot_count: n_mv,
-                        orig_leaf_area: mv_oa,
                         leaf_area: mv_la,
                         wood_vol: mv_wv,
                     });
                     stay.push(Cohort {
                         birth_year: c.birth_year,
                         shoot_count: n_st,
-                        orig_leaf_area: c.orig_leaf_area - mv_oa,
                         leaf_area: c.leaf_area - mv_la,
                         wood_vol: c.wood_vol - mv_wv,
                     });

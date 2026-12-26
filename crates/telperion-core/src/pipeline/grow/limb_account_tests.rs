@@ -18,19 +18,19 @@ struct Beech {
 impl Beech {
     /// A beech of twenty years and its last summer.
     fn grown() -> Self {
-        Self::of_leaf_years(1.)
+        Self::of(1., 20)
     }
 
-    fn of_leaf_years(years: f64) -> Self {
+    fn of(leaf_years: f64, age: u32) -> Self {
         let mc = ModelConstants::default();
         let mut traits = Preset::EuropeanBeech.parameters().traits.to_traits();
-        traits.leaf_years = years;
+        traits.leaf_years = leaf_years;
         let mut s = GrowthSession::begin(traits, mc, 42);
-        s.grow_to(20);
+        s.grow_to(age);
         let mut arena = s.arena().clone();
         let light = s.snapshot().light;
         let h = arena.segs.iter().map(|s| s.tip_v3()[2]).fold(0., f64::max);
-        let (r_ls, n_sap) = (traits.r_ls(h, &mc), traits.n_sap(20, &mc));
+        let (r_ls, n_sap) = (traits.r_ls(h, &mc), traits.n_sap(age, &mc));
         let summer = run_pass2a_summer(&mut arena, &light, h, r_ls, n_sap, &traits, &mc);
         Self {
             arena,
@@ -40,6 +40,11 @@ impl Beech {
             r_ls,
             n_sap,
         }
+    }
+
+    fn height(&self) -> f64 {
+        let tips = self.arena.segs.iter().map(|s| s.tip_v3()[2]);
+        tips.fold(0., f64::max)
     }
 
     fn in_debt(&self) -> Vec<bool> {
@@ -180,46 +185,37 @@ fn a_limb_holds_leaves_it_would_not_build_again() {
     assert!(cut < whole && holds(&mut t, 0.5 * (cut + whole)));
 }
 
-/// A leaf life of part of a year drops part of a shoot. That part stays or
-/// falls whole and is renewed whole, so a bearer that pays loses none.
+/// Part of a leaf life's year is a part of the shoots, each whole: a bearer
+/// that pays has as many as before, year for year, with a whole shoot's leaf.
 #[test]
 fn a_bearer_that_pays_keeps_its_shoots_at_any_leaf_life() {
     for years in [1., 1.4, 1.5, 2.] {
-        let mut t = Beech::of_leaf_years(years);
-        let mc = ModelConstants::default();
-        let had: Vec<u32> = (0..t.arena.segs.len())
-            .map(|i| t.arena.seg_shoots(i))
-            .collect();
-        let h = t
-            .arena
-            .segs
-            .iter()
-            .map(|s| s.tip_v3()[2])
-            .fold(0., f64::max);
-        let (r, n) = (t.r_ls, t.n_sap);
-        let end = run_pass2b_turnover(
-            &mut t.arena,
-            &t.summer,
-            &t.light,
-            h,
-            r,
-            n,
-            21,
-            &t.traits,
-            &mc,
-        );
-        let pays = |i: &usize| t.summer.p_mid[*i] >= t.summer.c_be_mid[*i];
-        let bearers = (0..had.len()).filter(|&i| t.arena.segs[i].alive() && had[i] > 0);
-        let mut seen = 0;
-        for i in bearers.filter(pays) {
-            let has = end.surv_shoots[i] + end.n_rep[i];
-            assert_eq!(
-                has,
-                had[i].min(end.n_cap_by_seg[i]).max(end.surv_shoots[i]),
-                "{years}"
-            );
-            seen += 1;
+        let (mut stayed, mut fell) = (0, 0);
+        for age in 18..21 {
+            let mut t = Beech::of(years, age);
+            let had: Vec<_> = (0..t.arena.segs.len())
+                .map(|i| t.arena.seg_shoots(i))
+                .collect();
+            let (h, r, n) = (t.height(), t.r_ls, t.n_sap);
+            let (s, l, mc) = (&t.summer, &t.light, ModelConstants::default());
+            let end = run_pass2b_turnover(&mut t.arena, s, l, h, r, n, age + 1, &t.traits, &mc);
+            let pays = |i: &usize| had[*i] > 0 && s.p_mid[*i] >= s.c_be_mid[*i];
+            for i in (0..had.len())
+                .filter(|&i| t.arena.segs[i].alive())
+                .filter(pays)
+            {
+                let has = end.surv_shoots[i] + end.n_rep[i];
+                let room = end.n_cap_by_seg[i].max(end.surv_shoots[i]);
+                assert_eq!(has, had[i].min(room), "{years}");
+                let leaf = f64::from(has) * t.traits.fine_shoot_leaf_m2;
+                assert!((end.rep_leaf[i] - leaf).abs() <= 1e-9 * leaf, "{years}");
+                stayed += end.surv_shoots[i];
+                fell += end.n_rep[i];
+            }
         }
-        assert!(seen > 100, "{seen} at {years}");
+        assert!(
+            fell > 100 && (stayed > 100) == (years > 1.),
+            "{years}: {stayed}, {fell}"
+        );
     }
 }

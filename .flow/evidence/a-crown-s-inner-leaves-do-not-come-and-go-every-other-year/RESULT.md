@@ -143,7 +143,7 @@ The four over 5 % are faster; limbs in debt are shed, so fewer pieces are carrie
 
 ## A leaf life of part of a year
 
-A leaf life such as 1.5 years drops half a shoot of leaf at a time. The old rule rounded that to whole shoots before renewing it, so two spruces a billionth of a year apart in leaf life lost 2 shoots or 1, and drifted apart: the drawn crown jumped by up to 5.1 % of its evergreen leaf (median of 25 seeds). With renewal by share and the rounding kept, that grew to 7.9 %. A keyed draw now settles whether that part of a shoot stays or falls, and what falls is renewed whole, so a piece of branch that pays keeps its number of shoots. The jump is 0 on all 25 seeds.
+A leaf life such as 1.5 years drops half a shoot of leaf at a time. The old rule rounded that to whole shoots before renewing it, so two spruces a billionth of a year apart in leaf life lost 2 shoots or 1, and drifted apart: the drawn crown jumped by up to 5.1 % of its evergreen leaf (median of 25 seeds). With renewal by share and the rounding kept, that grew to 7.9 %. In a leaf life's last part of a year each shoot now stays or falls whole, by a keyed draw, with its leaf and its wood, and what falls is what may be renewed. A piece of branch that pays keeps its shoots and their leaf. The jump is 0 on all 25 seeds.
 
 Every shipped species keeps its leaves for whole years, so this moves none of them.
 
@@ -200,7 +200,7 @@ Leaves, height or width moved by more than 10 % in 25 species, one seed each, so
 |---|---|---|---|
 | Quercus ilex | -29.9 % | +4.2 % | -0.4 % |
 | Pandanus | -29.4 % | +0.3 % | -4.6 % |
-| Quercus suber | -22.5 % | -0.8 % | +0.2 % |
+| Quercus suber | -22.4 % | -0.8 % | +0.2 % |
 | Crataegus monogyna (owner-accepted pilot) | -22.0 % | 0 | +0.6 % |
 | Ceratonia | -21.0 % | -0.1 % | -2.4 % |
 | Philadelphus | -16.1 % | 0 | +0.5 % |

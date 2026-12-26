@@ -633,36 +633,26 @@ pub fn run_pass2b_turnover(
         let start = cohorts.items.len() as u32;
         for &c in arena.seg_cohorts(i) {
             let age_c = f64::from(year.saturating_sub(u32::from(c.birth_year)));
-            let old_surv = (c.leaf_area / c.orig_leaf_area.max(1e-12)).clamp(0.0, 1.0);
             let surv = (traits.leaf_years - age_c).clamp(0.0, 1.0);
-            let new_a = c.orig_leaf_area * surv;
-            let da = (c.leaf_area - new_a).max(0.0);
-            let kept = if surv <= 0.0 || old_surv <= 0.0 {
-                0.0
-            } else if (surv - old_surv).abs() <= 1e-12 {
-                1.0
-            } else {
-                surv / old_surv
-            };
-            let new_wv = c.wood_vol * kept;
-            let dwv = (c.wood_vol - new_wv).max(0.0);
-            l_litter += da * traits.lma_c * (1.0 + traits.fine_root_ratio)
-                + dwv * rho_c * (1.0 + traits.coarse_root_ratio);
-            // Part of a shoot stays or falls whole, and what falls is what may
-            // be renewed: a bearer that pays keeps its number of shoots.
+            // In a leaf life's last part of a year each shoot stays or falls
+            // whole. What falls is what may be renewed.
             let draw = key_mix(
                 arena.segs[i].key,
                 u64::from(year),
                 TAG_KEEP_DRAW,
                 u64::from(c.birth_year),
             );
-            let eff_shoots = whole_shoots(kept * f64::from(c.shoot_count), unit_f64(draw));
-            lost_shoots[i] += c.shoot_count - eff_shoots;
-            if surv > 0.0 {
+            let stay = whole_shoots(surv * f64::from(c.shoot_count), unit_f64(draw));
+            lost_shoots[i] += c.shoot_count - stay;
+            let share = f64::from(stay) / f64::from(c.shoot_count.max(1));
+            let (leaf_area, wood_vol) = (c.leaf_area * share, c.wood_vol * share);
+            l_litter += (c.leaf_area - leaf_area) * traits.lma_c * (1.0 + traits.fine_root_ratio)
+                + (c.wood_vol - wood_vol) * rho_c * (1.0 + traits.coarse_root_ratio);
+            if stay > 0 {
                 cohorts.items.push(Cohort {
-                    shoot_count: eff_shoots,
-                    leaf_area: new_a,
-                    wood_vol: new_wv,
+                    shoot_count: stay,
+                    leaf_area,
+                    wood_vol,
                     ..c
                 });
             }
