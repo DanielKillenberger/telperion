@@ -25,3 +25,16 @@ In the browser our forest's slowest pictures come from the page's own thread. Ta
 ## Decision Context
 
 - Written by the host on 25 Dec 2026 from the prototype's measurements. It is needed for our renderer inside three.js and helps the landscape page by itself.
+- 25 Dec 2026, host on the design: the wind of all near trees steps in one worker of its own and is drawn one picture late. A tree goes resident only with its own pose, a late answer never reaches another tree, a late request covers the whole time passed, and stills can wait for an exact time. R5 is shown in the worker; removing a tree from the picture belongs to the three.js spec.
+- 25 Dec 2026, host on R4: the picture that a growing forest array still costs ships as R4's open rest and gets its own spec, `a-growing-forest-never-copies-itself-whole`. Numbers: `.flow/evidence/near-trees-are-made-ready-off-the-page-s-thread/RESULT.md`.
+- 25 Dec 2026, builder: 1,024 trees stand for R3's 1,000, because the page offers 256 and 1,024.
+
+## Friction
+
+Five entries, in the evidence folder's `FRICTION.md`:
+
+- The base checkout with borrowed `node_modules`: no change; a second checkout installs its own, and the driver stops on a page error.
+- 1,024 trees need 10 GB (14 GB on master): the driver's header says so.
+- Waiting for the card alone: settled by the queue's ranks (#382).
+- The shell guard refusing scratch work: a setting of the owner's machine, reported and not specced.
+- A port another checkout's server held: proposed for the host, one line in a script that serves and measures: refuse a port that already answers.

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use telperion_core::{
     foliage::{Element, Instances, Level, Reference},
     math::Vec3,
-    mesh::{Foliage, TreeMesh},
+    mesh::{Foliage, GrowthSession, TreeMesh},
     motion::MotionRig,
     surface::{Bounds, Curve, CurveCluster, CurvePoint, CurveRun, TrunkCollar, LEVELS},
     tree::{Section, SectionRing},
@@ -25,49 +25,16 @@ use crate::{
     material_atlas::{anatomy, Anatomy},
 };
 
-/// Use the committed summer, even while the session is still growing.
-pub(crate) fn refine_hero(session: &telperion_core::mesh::GrowthSession) -> Result<Vec<u8>> {
+/// The committed summer's full detail (`detail`), even while the session is
+/// still growing.
+pub(crate) fn refine_hero(session: &GrowthSession) -> Result<Vec<u8>> {
     let age = session.committed().clamp(1, session.horizon());
     let full = session.drawn_with_detail(f64::from(age), Detail::FULL)?;
-    encode_hero(&HeroMesh::packed(Arc::new(full))?)
+    encode_detail(&HeroMesh::packed(Arc::new(full))?)
 }
 
-/// The mesh, its length before it, and the packed crown.
-fn encode_hero(hero: &HeroMesh) -> Result<Vec<u8>> {
-    let crown = hero.crown.as_ref().map_or(0, |c| c.packed_bytes());
-    let mut w = Writer::new(tree_mesh_bytes(&hero.mesh) + crown + 64);
-    w.u32(0);
-    write_tree_mesh(&mut w, &hero.mesh)?;
-    let length = u32::try_from(w.out.len() - 4)
-        .map_err(|_| RenderError::InvalidInput("hero mesh too large for its wire".into()))?;
-    w.out[..4].copy_from_slice(&length.to_le_bytes());
-    if let Some(crown) = &hero.crown {
-        packed::write_crown(&mut w, crown)?;
-    }
-    Ok(w.out)
-}
-
-/// Decodes what `refine_hero` made.
-pub(crate) fn decode_hero(bytes: &[u8]) -> Result<HeroMesh> {
-    let mut r = Reader::new(bytes);
-    let length = r.count(1)?;
-    let (mesh, _) = decode_tree_mesh(r.take(length)?)?;
-    let crown = packed::read_crown(&mut r)?;
-    if crown.leaves.len() != mesh.foliage.instances.len() {
-        return Err(RenderError::InvalidInput(
-            "hero mesh crown does not hold its leaves".into(),
-        ));
-    }
-    if r.remaining() != 0 {
-        return Err(RenderError::InvalidInput(
-            "trailing bytes in hero mesh wire payload".into(),
-        ));
-    }
-    Ok(HeroMesh {
-        mesh: Arc::new(mesh),
-        crown: Some(Arc::new(crown)),
-    })
-}
+mod detail;
+pub(crate) use detail::{encode_detail, DetailOrgan, DetailPacket, PacketBytes};
 
 /// How a grown summer is packed.
 #[derive(Clone, Copy, Default)]
@@ -85,7 +52,7 @@ pub(crate) struct PackedAs {
 /// in place of the mesh. It is drawn with every leaf and twig, for the groups
 /// its far crown is drawn in stand for them all.
 pub(crate) fn pack_session(
-    session: &telperion_core::mesh::GrowthSession,
+    session: &GrowthSession,
     how: PackedAs,
 ) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
     let age = f64::from(session.committed().clamp(1, session.horizon()));
@@ -108,7 +75,7 @@ pub(crate) fn pack_session(
         // A near tree fades its twigs in, however young it is.
         (true, true) => Some(HeroMesh::packed(mesh)?),
     };
-    let hero = hero.map(|hero| encode_hero(&hero)).transpose()?;
+    let hero = hero.map(|hero| encode_detail(&hero)).transpose()?;
     Ok((packed, hero))
 }
 
@@ -119,50 +86,51 @@ const PASSING: Detail = Detail {
 };
 
 mod packed;
-pub(crate) use packed::{decode_packed_tree, encode_packed_tree, PackedWire};
+pub(crate) use packed::{decode_packed_tree, encode_packed_tree};
+pub(super) use packed::{read_array, write_array};
 
 const MAGIC: &[u8; 4] = b"TMW1";
 const VERSION: u32 = 12;
 
-struct Writer {
-    out: Vec<u8>,
+pub(super) struct Writer {
+    pub(super) out: Vec<u8>,
 }
 
 impl Writer {
-    fn new(capacity: usize) -> Self {
+    pub(super) fn new(capacity: usize) -> Self {
         Self {
             out: Vec::with_capacity(capacity),
         }
     }
 
-    fn u8(&mut self, v: u8) {
+    pub(super) fn u8(&mut self, v: u8) {
         self.out.push(v);
     }
 
-    fn u32(&mut self, v: u32) {
+    pub(super) fn u32(&mut self, v: u32) {
         self.out.extend_from_slice(&v.to_le_bytes());
     }
 
-    fn f32(&mut self, v: f32) {
+    pub(super) fn f32(&mut self, v: f32) {
         self.out.extend_from_slice(&v.to_le_bytes());
     }
 
-    fn f64(&mut self, v: f64) {
+    pub(super) fn f64(&mut self, v: f64) {
         self.out.extend_from_slice(&v.to_le_bytes());
     }
 
-    fn vec3(&mut self, v: Vec3) {
+    pub(super) fn vec3(&mut self, v: Vec3) {
         self.f64(v.x);
         self.f64(v.y);
         self.f64(v.z);
     }
 
-    fn bounds(&mut self, b: Bounds) {
+    pub(super) fn bounds(&mut self, b: Bounds) {
         self.vec3(b.min);
         self.vec3(b.max);
     }
 
-    fn len(&mut self, n: usize) -> Result<()> {
+    pub(super) fn len(&mut self, n: usize) -> Result<()> {
         let len = u32::try_from(n).map_err(|_| {
             RenderError::InvalidInput("tree mesh vector length exceeds u32::MAX".into())
         })?;
@@ -171,21 +139,21 @@ impl Writer {
     }
 }
 
-struct Reader<'a> {
+pub(super) struct Reader<'a> {
     bytes: &'a [u8],
     pos: usize,
 }
 
 impl<'a> Reader<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
+    pub(super) fn new(bytes: &'a [u8]) -> Self {
         Self { bytes, pos: 0 }
     }
 
-    fn remaining(&self) -> usize {
+    pub(super) fn remaining(&self) -> usize {
         self.bytes.len().saturating_sub(self.pos)
     }
 
-    fn take(&mut self, n: usize) -> Result<&'a [u8]> {
+    pub(super) fn take(&mut self, n: usize) -> Result<&'a [u8]> {
         let end = self
             .pos
             .checked_add(n)
@@ -200,42 +168,42 @@ impl<'a> Reader<'a> {
         Ok(slice)
     }
 
-    fn u8(&mut self) -> Result<u8> {
+    pub(super) fn u8(&mut self) -> Result<u8> {
         Ok(self.take(1)?[0])
     }
 
-    fn u32(&mut self) -> Result<u32> {
+    pub(super) fn u32(&mut self) -> Result<u32> {
         let b: [u8; 4] = self.take(4)?.try_into().expect("4 bytes");
         Ok(u32::from_le_bytes(b))
     }
 
-    fn u64(&mut self) -> Result<u64> {
+    pub(super) fn u64(&mut self) -> Result<u64> {
         let b: [u8; 8] = self.take(8)?.try_into().expect("8 bytes");
         Ok(u64::from_le_bytes(b))
     }
 
-    fn f32(&mut self) -> Result<f32> {
+    pub(super) fn f32(&mut self) -> Result<f32> {
         let b: [u8; 4] = self.take(4)?.try_into().expect("4 bytes");
         Ok(f32::from_le_bytes(b))
     }
 
-    fn f64(&mut self) -> Result<f64> {
+    pub(super) fn f64(&mut self) -> Result<f64> {
         let b: [u8; 8] = self.take(8)?.try_into().expect("8 bytes");
         Ok(f64::from_le_bytes(b))
     }
 
-    fn vec3(&mut self) -> Result<Vec3> {
+    pub(super) fn vec3(&mut self) -> Result<Vec3> {
         Ok(Vec3::new(self.f64()?, self.f64()?, self.f64()?))
     }
 
-    fn bounds(&mut self) -> Result<Bounds> {
+    pub(super) fn bounds(&mut self) -> Result<Bounds> {
         Ok(Bounds {
             min: self.vec3()?,
             max: self.vec3()?,
         })
     }
 
-    fn count(&mut self, min_item_bytes: usize) -> Result<usize> {
+    pub(super) fn count(&mut self, min_item_bytes: usize) -> Result<usize> {
         let n = self.u32()? as usize;
         let needed = n
             .checked_mul(min_item_bytes)
@@ -853,21 +821,25 @@ mod tests {
         family.age = 60.0;
         let mut session = mesh::GrowthSession::begin(family).unwrap();
         session.grow_to(8.0).unwrap();
-        let hero = decode_hero(&refine_hero(&session).unwrap()).unwrap();
-        let packed = HeroMesh::packed(Arc::new(session.drawn(8.0).unwrap())).unwrap();
-        assert_eq!(hero.crown, packed.crown);
-        let bare = HeroMesh {
-            crown: Some(Arc::default()),
-            ..packed
-        };
-        assert!(decode_hero(&encode_hero(&bare).unwrap()).is_err());
-        let full = &hero.mesh;
-        assert_eq!(full.curve, session.drawn(8.0).unwrap().curve);
+        let full = session.drawn(8.0).unwrap();
         assert!(full
             .curve
             .runs
             .iter()
             .any(|run| !run.trunk && run.count >= 2 && run.largest_radius < 0.014));
+        let packed = HeroMesh::packed(Arc::new(full)).unwrap();
+        let sent = refine_hero(&session).unwrap();
+        assert_eq!(sent, encode_detail(&packed).unwrap());
+        // A pack that brings its detail along brings the very same.
+        for full_wood in [false, true] {
+            let how = PackedAs {
+                full_wood,
+                hero: true,
+                ..PackedAs::default()
+            };
+            let (_, hero) = pack_session(&session, how).unwrap();
+            assert!(hero.is_some_and(|hero| hero == sent), "{full_wood}");
+        }
     }
 
     #[test]

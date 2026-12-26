@@ -145,6 +145,13 @@ export class LandscapeWorkerPool {
     return { bytes: new Uint8Array(buffer), age };
   }
 
+  /** Lets go of all the worker holds of tree `specId`, which left the
+   * forest. Work queued for it before still runs. */
+  async release(specId: number): Promise<void> {
+    this.begun.delete(specId);
+    await this.request<"released">({ type: "release", specId });
+  }
+
   growFloor(count: number): Promise<Uint8Array> {
     return this.request<"mesh">({ type: "floor", count })
       .then(({ buffer }) => new Uint8Array(buffer));
@@ -194,26 +201,7 @@ export class LandscapeWorkerPool {
   }
 }
 
-export const HERO_SPACING_MS = 45;
 export const HERO_LOOKAHEAD_S = 0.8;
-
-// A prewarm may be too small to displace any resident indefinitely.
-// Let it hold the decoder only for the prediction window, then drain
-// one result even if the entire ready queue belongs to the old view.
-export function nextHeroIndex(
-  ready: readonly { treeId: number }[],
-  renderer: { hasPendingHeroes(): boolean; wantedHeroes(): Uint32Array },
-  elapsedMs: number,
-  movingUploadCostMs = 0,
-): number {
-  if (!ready.length || elapsedMs < HERO_SPACING_MS) return -1;
-  // During motion, budget a tenth of main-thread time for decoding and
-  // drawing new meshes. Always allow progress by the next prediction.
-  if (elapsedMs < HERO_LOOKAHEAD_S * 1000 &&
-      (elapsedMs < movingUploadCostMs * 10 || renderer.hasPendingHeroes())) return -1;
-  const nearest = renderer.wantedHeroes().find(id => ready.some(m => m.treeId === id));
-  return Math.max(0, ready.findIndex(m => m.treeId === nearest));
-}
 
 // The worker can be one summer ahead of the displayed tree, or the
 // displayed tree can advance while a result waits for upload budget.

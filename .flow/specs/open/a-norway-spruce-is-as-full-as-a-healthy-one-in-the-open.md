@@ -1,0 +1,41 @@
+---
+id: a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open
+title: A Norway spruce is as full as a healthy one in the open
+after: [a-spruce-s-trunk-stays-straight-among-its-neighbours]
+---
+
+## Goal
+
+Somebody who plants our Norway spruce sees a dense, healthy tree: tiers of foliage with depth, the trunk hidden for most of its height, at every age from sapling to 60 years and at every distance.
+
+## What is known
+
+- A game put 0.6.0's spruces in place of its own trees. The owner, 26 Dec 2026, on its pictures: "the biggest difference is how much fuller his trees look". Part of that was the game's: it squeezed our young crowns to between a half and two fifths of their width and used a snow shader made for its own trees. At their own width they look much fuller, and still thinner than the game's.
+- Seen by the host on ten seeds at 30 years with the straight-trunk fix, in our own renderer: the trunk shows through most of the crown, sky shows between the tiers, and the foliage reads as single hanging strands and not as layers. So the game's scaling and snow are not the whole cause.
+- The owner on this preset on 25 Dec 2026: "norway spruces doesn't have the volume and size of the reference but i'd call it good enough", and on distant spruces: "100m could use a bit more foliage but we can improve this as follow up". This is that follow-up.
+- The cause in the grower is unknown. Candidates to test, none preferred: how many years a shoot keeps its needles, how many side shoots a shoot makes and how many of them live, limbs between the whorls, how strongly shade kills inner shoots, the length and width of a needled shoot, how far the shoots hang.
+
+## Acceptance Criteria
+
+- **R1 Reference first.** At least six photographs of healthy Norway spruces standing in the open, two each at about 10 to 15, 25 to 35 and 50 to 70 years, with their sources, and published figures where there are any: needle age, shoots a year, crown width to height, leaf area. The share of sky seen through the crown, the share of the trunk's height that is hidden and the crown's width to height are read from the photographs the same way as from our pictures.
+- **R2 Cause.** The same three numbers for ten seeds of ours at 12, 30 and 60 years, and what each candidate cause does to them, one at a time. The builder sends the host the table and its proposal before changing the preset or the grower.
+- **R3** Ten seeds at each age are inside the range of the photographs on all three numbers, or as near as the engine reaches, with the gap named. They still differ from each other, with gaps, broken tiers and uneven limbs: a spruce that looks too regular and clean fails.
+- **R4** The fullness holds in the distance: in the steps a three.js game instances and in our own forest, at 25, 50, 100 and 200 m, cover within what those promise today.
+- **R5 Cost is stated.** Leaves, triangles of each step, memory and build time before and after. If fullness costs more than a quarter more triangles in the steps, the builder brings the choice to the host.
+- **R6** The owner sees it before it is merged: the ten seeds and a small stand, before and after beside the photographs, large, from the side and from a high camera 60 and 150 m away.
+- **R7** Physiology rows move only with a cited source; form, canopy and leaf rows are fitted by eye. Other species stay byte-identical unless the grower itself changes; then the shipped presets are shown before and after.
+
+## Boundaries
+
+- The aim is the living tree, not the game's stylised one.
+- No snow. No count or cap that sets fullness directly, and no species branch.
+- Only the Norway spruce is tuned here. If the cause lies in the grower, whether other conifers need it is reported, not built.
+
+## Decision Context
+
+- It waits for the straight-trunk fix, because that changes how every spruce shoot rights itself.
+- It changes how the preset the owner accepted on 25 Dec looks, so the owner's word decides (R6).
+
+## Open Questions
+
+- None.
