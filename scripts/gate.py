@@ -679,7 +679,11 @@ def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]
                         for part in [p for p in batch if p in active]:
                             proc, temps, out_path = active.pop(part)
                             junit_file, times_file = meta.pop(part)
-                            if part not in signalled or proc.returncode == 0:
+                            terminated = proc.returncode < 0 or proc.returncode in (
+                                128 + signal.SIGTERM,
+                                128 + signal.SIGKILL,
+                            )
+                            if part not in signalled or not terminated:
                                 finish(part, proc.returncode, temps, out_path, junit_file, times_file)
                             else:
                                 _cleanup_paths(temps)
