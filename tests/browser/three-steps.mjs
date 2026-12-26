@@ -98,7 +98,7 @@ try {
     console.log(`${name}, on ${r.adapter}, ${((performance.now() - start) / 1000).toFixed(0)} s`);
     if (!r.report.length) said.push(`${name} has no step`);
     for (const s of r.report) {
-      console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.far ? `, above ${percent(s.above)}` : ''}, top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px, light ${s.light.map(percent).join(' and ')} (the tree in the same pixels ${s.full.map(percent).join(' and ')})`);
+      console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.far ? `, above ${percent(s.above)}` : ''}, top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px, light ${s.light.map(percent).join(' and ')}${s.far ? '' : ` (the tree in the same pixels ${s.full.map(percent).join(' and ')})`}`);
       said.push(...faults(name, r.bare, s));
     }
   }

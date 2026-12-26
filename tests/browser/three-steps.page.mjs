@@ -197,7 +197,8 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
       const of = far ? `${side} ${above}` : `${error} ${side}`;
       own[of] ??= await light(whole, fine);
       row.light.push(await light(parts) / own[of]);
-      row.full.push(await light(whole) / own[of]);
+      // Said beside the figures alone, and each picture of a whole tree is seconds in software.
+      if (!far) row.full.push(await light(whole) / own[of]);
     }
     report.push(row);
   }
