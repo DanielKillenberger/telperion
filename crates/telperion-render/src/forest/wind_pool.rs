@@ -9,7 +9,7 @@ use crate::{
     wind::{grid::Grid, Limb, LimbPose, TwigPose},
 };
 
-const LIMB_BYTES: u64 = size_of::<Limb>() as u64;
+pub(super) const LIMB_BYTES: u64 = size_of::<Limb>() as u64;
 
 use crate::wind::WindSolver;
 use telperion_core::motion::MotionLimb;
@@ -227,6 +227,10 @@ impl ForestWindPool {
             });
         }
 
+        #[cfg(test)]
+        if next_static_len > self.static_limbs.capacity() {
+            crate::trace::moved(size_of_val(&self.static_limbs[..]));
+        }
         for (id, weight, joints) in new_mid {
             let base = self.static_limbs.len() as u32;
             let count = joints.len() as u32;
@@ -326,11 +330,15 @@ impl ForestWindPool {
         let static_wrote = reallocated || self.static_limbs.len() > prev_static_len;
         if reallocated {
             if !self.static_limbs.is_empty() {
+                #[cfg(test)]
+                crate::trace::moved(size_of_val(&self.static_limbs[..]));
                 gpu.queue
                     .write_buffer(&self.limbs, 0, bytemuck::cast_slice(&self.static_limbs));
             }
         } else if self.static_limbs.len() > prev_static_len {
             let offset = prev_static_len as u64 * LIMB_BYTES;
+            #[cfg(test)]
+            crate::trace::moved(size_of_val(&self.static_limbs[prev_static_len..]));
             gpu.queue.write_buffer(
                 &self.limbs,
                 offset,

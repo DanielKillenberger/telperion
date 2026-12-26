@@ -1,11 +1,15 @@
 //! A forest growing year by year from packed trees (fast-live-forest-growth).
 use telperion_core::{
+    math::Vec3,
     mesh::{GrowthSession, TreeMesh},
     Detail, Family,
 };
 
 use super::tests::{forest, image, place};
-use crate::forest::ForestRenderer;
+use crate::{
+    forest::{wind_pool::LIMB_BYTES, ForestRenderer, TreePlacement},
+    trace, SceneRow,
+};
 
 const TREES: usize = 8;
 
@@ -238,4 +242,61 @@ fn a_carving_follows_its_trunk_through_every_growth_update() {
         axes.last(),
         "the trunk never moved under its carving"
     );
+}
+
+/// What the page's thread copies and hands to the card for one more tree is
+/// that tree, however large the arrays it joins, also where one of them moves
+/// into a larger buffer.
+#[test]
+fn planting_a_tree_costs_that_tree_while_every_array_grows() {
+    /// Rounding, and what a frame's bookkeeping may add.
+    const MORE: u64 = 1024;
+    let Some(mut forest) = forest() else { return };
+    forest.set_scene(SceneRow {
+        wind_strength: 0.4,
+        ..Default::default()
+    });
+    let mut family = Family::default();
+    family.age = 9.;
+    let mesh = telperion_core::mesh::drawn(&family).unwrap();
+    let bytes = ForestRenderer::pack_tree(&mesh, true).unwrap();
+    let held = |forest: &ForestRenderer| -> [u64; 7] {
+        let wood = &forest.wood_arena.pages()[0];
+        let curve = &forest.curve_arena.pages()[0];
+        let foliage = &forest.foliage_arena.pages()[0];
+        [
+            wood.vertices.bytes(),
+            wood.indices.bytes(),
+            curve.points.bytes(),
+            curve.segments.bytes(),
+            foliage.placements.bytes(),
+            foliage.clusters.bytes(),
+            forest.wind_pool.bytes(),
+        ]
+    };
+    let mut grown = [0; 7];
+    let mut over = Vec::new();
+    let mut before = None;
+    for i in 0..24 {
+        let at = Vec3::new((i % 6) as f64 * 2. - 5., 0., -2. * (i / 6) as f64);
+        forest
+            .add_packed_tree(&bytes, &family, TreePlacement::new(at, 0.))
+            .unwrap();
+        forest.set_wind_time(1. + i as f32 / 60.);
+        image(&mut forest);
+        let moved = trace::take_moved();
+        let tree = &forest.trees[i];
+        let own = forest.packed_bytes(tree) + tree.mid_limbs.len() as u64 * LIMB_BYTES;
+        if moved > own + MORE {
+            over.push((i, moved, own));
+        }
+        let now = held(&forest);
+        if let Some(before) = before.replace(now) {
+            for (times, (now, before)) in grown.iter_mut().zip(now.iter().zip(before)) {
+                *times += u32::from(*now > before);
+            }
+        }
+    }
+    assert!(grown.iter().all(|&times| times >= 2), "{grown:?}");
+    assert!(over.is_empty(), "tree, bytes, its own: {over:?}");
 }

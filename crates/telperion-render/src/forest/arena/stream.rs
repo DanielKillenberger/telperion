@@ -68,6 +68,10 @@ impl<T: Pod> Stream<T> {
     pub(crate) fn place(&mut self, slot: Slot, items: &[T]) -> u32 {
         let start = match slot {
             Slot::End => {
+                #[cfg(test)]
+                if self.cpu.len() + items.len() > self.cpu.capacity() {
+                    crate::trace::moved(size_of_val(&self.cpu[..]));
+                }
                 self.cpu.extend_from_slice(items);
                 self.cpu.len() - items.len()
             }
@@ -157,6 +161,8 @@ impl<T: Pod> Stream<T> {
         if let Some(buffer) = self.gpu.as_ref().filter(|b| needed <= b.size()) {
             for range in self.dirty.drain(..) {
                 let (start, end) = (range.start as usize * width, range.end as usize * width);
+                #[cfg(test)]
+                crate::trace::moved(end - start);
                 gpu.queue
                     .write_buffer(buffer, start as u64, &bytes[start..end]);
             }
@@ -164,6 +170,8 @@ impl<T: Pod> Stream<T> {
         }
         let usage = usage | wgpu::BufferUsages::COPY_DST;
         self.dirty.clear();
+        #[cfg(test)]
+        crate::trace::moved(bytes.len());
         sync_slice(gpu, &mut self.gpu, label, usage, bytes, 0, hard_limit)
     }
 
