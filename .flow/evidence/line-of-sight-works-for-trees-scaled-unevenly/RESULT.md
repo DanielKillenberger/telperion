@@ -51,7 +51,7 @@ The first form read the ellipse as a circle of the same area. The second, which 
 | Oak, 0.5, 0.6 m | 84.0 % / 0.109 | 87.2 % / 0.102 | 88.0 % / 0.093 |
 | Birch, 0.5, 0.6 m | 0.116 | 0.115 | 0.113 |
 
-A known graze: a stretched ball wholly past a limb's tip, and beside it, can still be counted as touched. The most it takes is 0.010, at twice the height with a 1 m ball, 0.00005 on average over the places where it could; up to 1.4 times the height it takes nothing. Round balls do not have it. A third width per limb would remove it and is not worth its cost against a mean error of about 0.04.
+A known graze: a stretched ball wholly past a limb's tip, and beside it, can still be counted as touched. Swept on paper for limbs of 0.05 to 0.4 m radius that stand or lie square to the line, balls of 0.3 to 1 m and heights of 0.5, 0.7, 0.8, 1.25, 1.4 and 2: at most 0.010 for a standing limb at twice the height, 0.011 for a lying one at half, 0.0001 on average over the places where it could, and nothing at the four heights between. Limbs at a slant were not swept. Round balls do not have it. A third width per limb would remove it and is not worth its cost against a mean error of about 0.04.
 
 ## Open fault: a low crown is answered badly, at any scale
 
