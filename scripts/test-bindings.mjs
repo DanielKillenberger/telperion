@@ -3,7 +3,8 @@ import { createServer } from 'vite';
 
 /* The binding suite alone: build the core wasm module, serve the source, and
  * run tests/browser/bindings.mjs in a plain headless Chromium. Nothing here
- * draws, so nothing here needs WebGPU; CI runs this entry on every run.
+ * draws, so nothing here needs WebGPU; CI runs this entry
+ * when one of its inputs changed (scripts/ci-key.mjs).
  * tests/browser/field.mjs runs through scripts/test-wasm.mjs. BROWSER_URL
  * can target an already-served tree instead. */
 let server;
