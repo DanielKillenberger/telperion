@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Not in the npm package
+
+- **Tree Studio asks which tree you cannot get.** At the bottom of the panel, **Can’t get the tree you want? Tell us** asks two questions and opens a filled-in report on GitHub, which you read and send yourself.
+
 ## 0.6.2
 
 26 Dec 2026 · Against 0.6.1. The npm package.
