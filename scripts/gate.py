@@ -19,16 +19,17 @@ recording (`.config/nextest-user.toml`), and the suites only if those pass.
 
 The tests that open a graphics device run apart from the rest, in parts of a
 few minutes, each with a receipt of its own. `--device` runs them, and only
-them, and queues each part for memory and the card itself: it is started
-outside the queue, and other jobs get the card between two parts. The gate is
-green only when every suite and every part has its receipt: whatever has none
-is named, and the exit code is then 2 when nothing failed. A device test skips
-where no card answers, and passes: so the card is asked before the parts and,
-in the same turn of the queue, after each one. A part's receipt is written as
-soon as it passed and the card still answers, with the seconds it took, so a
-stopped run goes on where it stopped (without `--full`, which starts over).
-Where the card stops answering, the gate fails and runs no further part. The
-last line of every run is `gate: exit N`, so a log says how a detached run ended.
+them, and queues several shared parts at once for memory and the card while
+keeping the timing part alone: it is started outside the queue, and other jobs
+share the card with it. The gate is green only when every suite and every part
+has its receipt: whatever has none is named, and the exit code is then 2 when
+nothing failed. A device test skips where no card answers, and passes: so the
+card is asked before the parts and, in the same turn of the queue, after each
+one. A part's receipt is written as soon as it passed and the card still
+answers, with the seconds it took, so a stopped run goes on where it stopped
+(without `--full`, which starts over). Where the card stops answering, the gate
+stops active parts, fails, and runs no further part. The last line of every run
+is `gate: exit N`, so a log says how a detached run ended.
 
 Budgets (host, fn-304 R4, ruled 2026-10-22): a test's own wall time is cut
 off at 120 s (the profile's slow-timeout) and its peak memory at 4 GiB
@@ -67,6 +68,7 @@ import re
 import resource
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -321,14 +323,16 @@ def ci_check(name: str, commands: list[list[str]]) -> list[str]:
     return [error] if error else []
 
 
-def timeouts(listed: dict[str, dict]) -> str:
+def timeouts(listed: dict[str, dict], *, part: str = "") -> str:
     """The allowlisted tests' own slow-timeouts, as a nextest tool config."""
-    path = os.path.join(ROOT, "target", "gate", "budgets.toml")
+    name = f"budgets.{part}.toml" if part else "budgets.toml"
+    junit = f"junit.{part}.xml" if part else "junit.xml"
+    path = os.path.join(ROOT, "target", "gate", name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
-        f.write('[profile.gate.junit]\npath = "junit.xml"\n\n')
-        for name, t in listed.items():
-            binary, test = name.split(" ", 1)
+        f.write(f'[profile.gate.junit]\npath = "{junit}"\n\n')
+        for test_name, t in listed.items():
+            binary, test = test_name.split(" ", 1)
             f.write("[[profile.gate.overrides]]\n")
             f.write(f"filter = '''binary({binary}) & test(={test})'''\n")
             f.write(f'slow-timeout = {{ period = "{t["seconds"]}s", terminate-after = 1 }}\n\n')
@@ -507,6 +511,10 @@ CARD_GONE = 75
 PART_ASKS = ("4", "--share", "--gpu", "3")
 TIMED_ASKS = ("4", "--card")
 TIMES = os.path.join(ROOT, "target", "gate", "times")
+# Shared parts queued at once: enough for the queue to fill the card while
+# keeping the detached gate's 1 GB scope small (~37 MB per waiting wrapper)
+# and stopping further parts promptly if the card stops answering.
+DEVICE_JOBS = 6
 
 
 @cache
@@ -519,46 +527,205 @@ def queue_supports_quiet() -> bool:
     return "quiet --seconds" in (out.stdout + out.stderr)
 
 
-def processor_seconds() -> float:
+def junit_path(part: str = "") -> str:
+    return os.path.join(os.path.dirname(JUNIT), f"junit.{part}.xml") if part else JUNIT
+
+
+def times_path(part: str = "") -> str:
+    return os.path.join(os.path.dirname(TIMES), f"times.{part}") if part else TIMES
+
+
+def processor_seconds(path: str = TIMES) -> float:
     """What the commands of a part's shell used, from its `times`: user and system."""
-    with open(TIMES) as f:
+    with open(path) as f:
         found = re.findall(r"(\d+)m([\d.]+)s", f.read())
     if len(found) != 4:
-        sys.exit(f"gate: {TIMES} does not hold the four times of the part's shell")
+        raise ValueError(f"{path} does not hold the four times of the part's shell")
     return sum(int(m) * 60 + float(s) for m, s in found)
 
 
-def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]], budgets: str) -> list[str]:
-    """Runs each part as a card job of its own, with its receipt in `kept`; what failed. All name the whole
-    workspace, as the listing did, so none builds while it holds the card."""
-    ask = nextest("run", "--run-ignored", "only", "-E", "test(=a_graphics_card_answers)")
-    if subprocess.run(queued(ask, "2", "--share", "--gpu", "1"), cwd=ROOT, env=recorded_env()).returncode:
-        return ["the graphics card, which did not answer"]
-    failed = []
-    for part in parts:
-        if os.path.exists(JUNIT):
-            os.remove(JUNIT)
+def _stop_active(active: dict[str, tuple[subprocess.Popen, list[str], str | None]]) -> set[str]:
+    """Terminate running child process groups, wait for all, and return which were signalled."""
+    signalled: set[str] = set()
+    for part, (proc, _, _) in active.items():
+        if proc.poll() is None:
+            signalled.add(part)
+            with contextlib.suppress(ProcessLookupError, OSError):
+                os.killpg(proc.pid, signal.SIGTERM)
+    deadline = time.monotonic() + 5.0
+    for proc, _, _ in active.values():
+        remaining = max(0.0, deadline - time.monotonic())
+        try:
+            proc.wait(timeout=remaining)
+        except subprocess.TimeoutExpired:
+            with contextlib.suppress(ProcessLookupError, OSError):
+                os.killpg(proc.pid, signal.SIGKILL)
+            with contextlib.suppress(OSError):
+                proc.wait()
+    return signalled
+
+
+def _cleanup_paths(paths: list[str]) -> None:
+    for path in paths:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(path)
+
+
+def _flush_output(path: str | None) -> None:
+    if not path:
+        return
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            while chunk := f.read(65536):
+                sys.stdout.write(chunk)
+        sys.stdout.flush()
+    except FileNotFoundError:
+        pass
+
+
+def _start_part(part: str, ask: list[str], listed: dict[str, dict], *, capture: bool):
+    """Spawn one device part in its own process group. Returns (proc, temp_paths, out_path, junit, times)."""
+    env = recorded_env()
+    if part == TIMED:
+        budgets_file = timeouts(listed)
+        junit_file, times_file = JUNIT, TIMES
+        _cleanup_paths([junit_file])
         run = nextest("run", *DEVICE[part][1], "--no-fail-fast", "--user-config-file", USER_CONFIG,
-                      "--tool-config-file", f"gate:{budgets}")
-        use_quiet = part == TIMED and queue_supports_quiet()
-        asks = PART_ASKS if part != TIMED or use_quiet else TIMED_ASKS
-        env = recorded_env()
+                      "--tool-config-file", f"gate:{budgets_file}")
+        use_quiet = queue_supports_quiet()
+        asks = PART_ASKS if use_quiet else TIMED_ASKS
         if use_quiet:
             env["TELPERION_QUIET"] = "1"
         # One job, so the question does not wait in the queue again.
-        both = (f"{shlex.join(run)}; code=$?; LC_ALL=C; times > {shlex.quote(TIMES)}; "
+        both = (f"{shlex.join(run)}; code=$?; LC_ALL=C; times > {shlex.quote(times_file)}; "
                 f"{shlex.join(ask)} || exit {CARD_GONE}; exit $code")
-        code = subprocess.run(queued(["sh", "-c", both], *asks), cwd=ROOT, env=env).returncode
-        if code == CARD_GONE:
-            return failed + ["the graphics card, which stopped answering"]
-        if code:
-            failed.append(part)
-            continue
-        clock, work = float(ET.parse(JUNIT).getroot().get("time", "0")), processor_seconds()
-        kept[part] = write_receipt(part, keys[part], clock, work)
-        if kept[part]:
-            print(f"gate: {part} passed and kept, {clock:.0f} s, {work:.0f} processor seconds")
-    return failed
+        temps: list[str] = []
+    else:
+        budgets_file = timeouts(listed, part=part)
+        junit_file, times_file = junit_path(part), times_path(part)
+        _cleanup_paths([junit_file, times_file])
+        env["GATE_BUDGETS"] = budgets_file
+        env["GATE_TIMES"] = times_file
+        run = nextest("run", *DEVICE[part][1], "--no-fail-fast", "--user-config-file", USER_CONFIG)
+        asks = PART_ASKS
+        # Per-part paths travel in env so work_key() keeps slices pooled for RAM.
+        both = (f'{shlex.join(run)} --tool-config-file "gate:$GATE_BUDGETS"; '
+                f'code=$?; LC_ALL=C; times > "$GATE_TIMES"; '
+                f'{shlex.join(ask)} || exit {CARD_GONE}; exit $code')
+        temps = [budgets_file, junit_file, times_file]
+    out_path = os.path.join(os.path.dirname(TIMES), f"out.{part}") if capture else None
+    if out_path:
+        temps.append(out_path)
+        with open(out_path, "wb") as out_fh:
+            proc = subprocess.Popen(queued(["sh", "-c", both], *asks), cwd=ROOT, env=env,
+                                    stdout=out_fh, stderr=subprocess.STDOUT, start_new_session=True)
+    else:
+        proc = subprocess.Popen(queued(["sh", "-c", both], *asks), cwd=ROOT, env=env,
+                                start_new_session=True)
+    return proc, temps, out_path, junit_file, times_file
+
+
+def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]], listed: dict[str, dict]) -> list[str]:
+    """Runs device parts as card jobs of their own, queuing shared parts concurrently
+    while keeping `TIMED` alone, with each passing receipt in `kept`; what failed. All
+    name the whole workspace, as the listing did, so none builds while it holds the card."""
+    ask = nextest("run", "--run-ignored", "only", "-E", "test(=a_graphics_card_answers)")
+    if subprocess.run(queued(ask, "2", "--share", "--gpu", "1"), cwd=ROOT, env=recorded_env()).returncode:
+        return ["the graphics card, which did not answer"]
+    batches: list[list[str]] = []
+    for part in parts:
+        if part == TIMED:
+            batches.append([part])
+        elif batches and batches[-1][0] != TIMED:
+            batches[-1].append(part)
+        else:
+            batches.append([part])
+    failed: set[str] = set()
+    active: dict[str, tuple[subprocess.Popen, list[str], str | None]] = {}
+    meta: dict[str, tuple[str, str]] = {}
+    interrupted = [0]
+    prev_handlers = {}
+
+    def on_signal(signum, _frame):
+        interrupted[0] = signum
+
+    def finish(part: str, rc: int, temps: list[str], out_path: str | None, junit_file: str, times_file: str) -> bool:
+        try:
+            _flush_output(out_path)
+            if rc == CARD_GONE:
+                return True
+            if rc:
+                failed.add(part)
+                return False
+            try:
+                clock = float(ET.parse(junit_file).getroot().get("time", "0"))
+                work = processor_seconds(times_file)
+            except (OSError, ET.ParseError, ValueError) as e:
+                print(f"gate: {part}: {e}", file=sys.stderr)
+                failed.add(part)
+                return False
+            kept[part] = write_receipt(part, keys[part], clock, work)
+            if kept[part]:
+                print(f"gate: {part} passed and kept, {clock:.0f} s, {work:.0f} processor seconds")
+            return False
+        finally:
+            _cleanup_paths(temps)
+
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        prev_handlers[sig] = signal.signal(sig, on_signal)
+    try:
+        for batch in batches:
+            if interrupted[0]:
+                break
+            capture = len(batch) > 1
+            pending = list(batch)
+            while (pending or active) and not interrupted[0]:
+                done = [(part, rc) for part in batch
+                        if part in active and (rc := active[part][0].poll()) is not None]
+                if done:
+                    card_gone = False
+                    for part, rc in done:
+                        _, temps, out_path = active.pop(part)
+                        junit_file, times_file = meta.pop(part)
+                        if finish(part, rc, temps, out_path, junit_file, times_file):
+                            card_gone = True
+                    if card_gone:
+                        signalled = _stop_active(active)
+                        for part in [p for p in batch if p in active]:
+                            proc, temps, out_path = active.pop(part)
+                            junit_file, times_file = meta.pop(part)
+                            terminated = proc.returncode < 0 or proc.returncode in (
+                                128 + signal.SIGTERM,
+                                128 + signal.SIGKILL,
+                            )
+                            if part not in signalled or not terminated:
+                                finish(part, proc.returncode, temps, out_path, junit_file, times_file)
+                            else:
+                                _cleanup_paths(temps)
+                        return [p for p in parts if p in failed] + ["the graphics card, which stopped answering"]
+                    continue
+                if pending and len(active) < DEVICE_JOBS:
+                    part = pending.pop(0)
+                    proc, temps, out_path, junit_file, times_file = _start_part(
+                        part, ask, listed, capture=capture)
+                    active[part] = (proc, temps, out_path)
+                    meta[part] = (junit_file, times_file)
+                    continue
+                time.sleep(0.02)
+    finally:
+        if active:
+            _stop_active(active)
+            for _, temps, _ in active.values():
+                _cleanup_paths(temps)
+            active.clear()
+        for sig, handler in prev_handlers.items():
+            signal.signal(sig, handler)
+    if interrupted[0] == signal.SIGINT:
+        raise KeyboardInterrupt
+    if interrupted[0]:
+        signal.signal(interrupted[0], signal.SIG_DFL)
+        os.kill(os.getpid(), interrupted[0])
+    return [p for p in parts if p in failed]
 
 
 # The settings that change what cargo builds or how a test runs and draws, beside
@@ -737,7 +904,7 @@ def main() -> int:
         else:
             write_receipt("node", keys["node"])
     if parts:
-        failed = run_device(parts, keys, kept, timeouts(listed))
+        failed = run_device(parts, keys, kept, listed)
     # What has none yet may have one now, from the other half or another checkout.
     kept = {suite: kept[suite] or receipt(suite, key) for suite, key in keys.items()}
     drawn_for = device_seconds(kept, 2)
