@@ -42,6 +42,11 @@ describe("tree space", () => {
       expect(result.family).toEqual(presetToParams(tree).family);
       expect(toFamily(result).skeleton.seed).toBe(7);
     }
+    const own = presetToParams(tree).family;
+    for (const { id } of PRESETS) {
+      expect(blend(space([tree.id, id]), [1, 0], 7).family).toStrictEqual(own);
+      expect(blend(space([id, tree.id]), [0, 1], 7).family).toStrictEqual(own);
+    }
   });
 
   it("reads a height of zero as the tree's own, for two species and for three, in any order", () => {

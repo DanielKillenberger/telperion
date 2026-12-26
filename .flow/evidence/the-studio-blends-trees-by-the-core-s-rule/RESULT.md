@@ -47,7 +47,7 @@ Three rows were seen to move at once there: `/element/axialSegments` rounds up b
 
 ## R3: own dot and links
 
-- A species on its own dot is itself, byte for byte (`tree-space.test.ts`, from every corner of two and of three).
+- A species on its own dot is itself, every value to the last bit (`tree-space.test.ts`: either end of all ordered pairs, and every corner of three). Written out as text, Telperion and Laurelin reached as the second species list some fields in another order; no value differs.
 - A link to a saved tree carries the tree's own parameters and passes no blend: it opens the same tree.
 - **A `/blend` link carries species and weights, no tree.** It still opens, at the same species and weights, but the tree in between now follows the core's rule. Of 165 points (a quarter, half and three quarters of the 55 pairs) 152 differ in at least one row. Old and new height:
 
