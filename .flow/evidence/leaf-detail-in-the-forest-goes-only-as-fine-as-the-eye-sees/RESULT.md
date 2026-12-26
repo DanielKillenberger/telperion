@@ -78,7 +78,7 @@ visibly larger when enlarged.
 ## Card time of a single tree (R1)
 
 ms at 1440p for the lit pass and the choice of leaves, the card alone, median of 25 frames, mean of both suns (they differ by
-0.5 at the most): every leaf drawn whole / factor 1 / factor 2, as one among many. None takes less than 1.0.
+0.5 at the most at the factors, by 2.0 with every leaf): every leaf drawn whole / factor 1 / factor 2, as one among many. None takes less than 1.0.
 
 | Tree | 10 m | 25 m | 50 m | 100 m | 200 m |
 |---|--:|--:|--:|--:|--:|
