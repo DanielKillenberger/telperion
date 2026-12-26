@@ -9,6 +9,8 @@ import { pathToFileURL } from 'node:url';
  * never the working tree, so it is the same wherever the commit is checked out.
  *
  *   node scripts/ci-key.mjs rust-core
+ *   node scripts/ci-key.mjs three-newest 0.188.1   the newest three.js is an input too
+ *   node scripts/ci-key.mjs --paths bindings       the paths the key covers
  */
 const root = new URL('../', import.meta.url);
 
@@ -45,6 +47,16 @@ const THREE = ['light', 'stalk', 'bark-glsl', 'bark-wgsl', 'marks-glsl', 'marks-
   .map(name => `packages/three/${name}.generated.ts`);
 // environment/tests/scenarios.rs grows the Studio's four scenes.
 const SCENES = 'apps/studio/scenarios.json';
+// `npm run test:three`: the core's binding built and held to its ceiling, and
+// the trees drawn from the source.
+const DRAWN = [
+  CORE, MATERIALS, WASM, 'src', 'packages', 'package.json', 'package-lock.json', 'tsconfig.json', '.github/actions/browser/action.yml',
+  'scripts/test-three.mjs', 'scripts/build-wasm.mjs', 'scripts/place.mjs', 'scripts/artifact-budgets.json',
+  // Cargo and npm read the manifest of every member of their workspaces.
+  ...[RENDER, EXPORT, STUDIO_EXPORT, FFI, 'crates/telperion-tune'].map(crate => `${crate}/Cargo.toml`),
+  ...['field-probe', 'gift', 'grove', 'landscape', 'studio'].map(app => `apps/${app}/package.json`),
+  ...['motion', 'light', 'versions', 'steps'].flatMap(name => [`tests/browser/three-${name}.mjs`, `tests/browser/three-${name}.page.mjs`]),
+];
 
 export const SUITES = {
   'rust-core': { profile: 'ci', inputs: [CORE, ...CORE_TESTS] },
@@ -76,13 +88,34 @@ export const SUITES = {
       'tsconfig.json', 'tsconfig.build.json', 'tsconfig.three.json', 'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'vitest.config.ts',
     ],
   },
+  // CI's browser jobs, which keep only these paths of the checkout, so a file
+  // missing here fails the job that reads it (.github/actions/browser).
+  bindings: {
+    profile: 'release',
+    inputs: [
+      ...DRAWN, RENDER, EXPORT, STUDIO_EXPORT, 'apps', 'library', 'workers/mcp/src',
+      'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'scripts/studio-bridge.mjs',
+      'scripts/build-render.mjs', 'scripts/build-studio-export.mjs', 'scripts/test-bindings.mjs', 'scripts/test-studio-export.mjs',
+      'tests/browser/bindings.mjs', 'tests/browser/mock-stage.mjs', 'tests/browser/studio-address.mjs',
+    ],
+  },
+  // It draws with the newest three.js on npm, whose version the caller gives.
+  'three-newest': { profile: 'release', inputs: DRAWN, npm: 'three' },
 };
 
-/** A suite's key, each input path read as its git object by `object`. */
-export function key(suite, object) {
+/** Every path a suite's key covers. */
+export const paths = suite => [...SHARED, ...SUITES[suite].inputs].sort();
+
+/** A suite's key, each input path read as its git object by `object`, with
+ * the `version` of the npm package it fetches, where it fetches one. */
+export function key(suite, object, version) {
   const spec = SUITES[suite];
-  const lines = [...SHARED, ...spec.inputs].sort().map(path => `${path} ${object(path)}`);
+  const lines = paths(suite).map(path => `${path} ${object(path)}`);
   lines.push(`profile ${spec.profile}`);
+  if (spec.npm) {
+    if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version)) throw Error(`${suite} needs the version of ${spec.npm} it runs on, not ${version}`);
+    lines.push(`npm ${spec.npm} ${version}`);
+  }
   const hash = createHash('sha256').update(lines.join('\n')).digest('hex');
   return `receipt-${suite}-${spec.profile}-${hash}`;
 }
@@ -97,10 +130,11 @@ function head(path) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const suite = process.argv[2];
+  const listed = process.argv[2] === '--paths';
+  const [suite, version] = process.argv.slice(listed ? 3 : 2);
   if (SUITES[suite] === undefined) {
-    console.error(`usage: node scripts/ci-key.mjs <${Object.keys(SUITES).join('|')}>`);
+    console.error(`usage: node scripts/ci-key.mjs [--paths] <${Object.keys(SUITES).join('|')}> [version]`);
     process.exit(2);
   }
-  console.log(key(suite, head));
+  console.log(listed ? paths(suite).join('\n') : key(suite, head, version));
 }
