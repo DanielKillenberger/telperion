@@ -18,12 +18,11 @@ fn shoot_plan(job:CurveJob, local:u32, seg:CurveSegment, a:Point,b:Point,
     plan.pieces=1u;
     plan.stop=1.0;
     plan.bands=1u;
-    let i=job.first_seg+local;
-    let first=local==0u || segments[i-1u].p0+1u!=seg.p0;
-    let last=local+1u==job.seg_count || segments[i+1u].p0!=seg.p0+1u;
+    let first=local==0u || job_segment(job,local-1u).p0+1u!=seg.p0;
+    let last=local+1u==job.seg_count || job_segment(job,local+1u).p0!=seg.p0+1u;
     if ((first && rho0>2.0) || last) {
-        let base=segments[job.first_seg].p0;
-        let tail=(segments[job.first_seg+job.seg_count-1u].p0+2u)*POINT_WORDS;
+        let base=job_segment(job,0u).p0;
+        let tail=(job_segment(job,job.seg_count-1u).p0+2u)*POINT_WORDS;
         let links=tail+points[tail+2u]*POINT_WORDS;
         let link=points[links+(seg.p0-base-local)];
         if (first && (link&0x3fffffffu)!=0u && rho0>2.0 && scale>0.5) {

@@ -91,6 +91,8 @@ MARGIN = 1.25  # headroom over past peak
 SETTLE = 60  # seconds a running job runs before its counted memory may lower
 STEADY = 30  # seconds a running job's peak must hold steady before its count lowers
 RUN_MARGIN = 1.35  # headroom over a running job's steady peak
+GPU_SETTLE = 15  # seconds a running shared job runs before its counted video memory may lower
+GPU_STEADY = 10  # seconds a running shared job's video memory peak must hold steady first
 MIN_RAM = 0.5  # GB floor for counted memory
 MIN_VRAM = 0.25  # GB floor for counted shared video memory
 SHORT_FAIL = 30  # seconds: shorter non-zero runs are ignored when learning estimates
@@ -540,13 +542,14 @@ def everyone(files, scopes):
 
 # Admission
 
-def work_key(command, worktree_path=None):
+def work_key(command, worktree_path=None, *, keep_slice=False):
     """What names the same work across worktrees, slices, hashes and file arguments."""
     text = command
     if worktree_path and len(worktree_path) > 1:
         text = re.sub(re.escape(worktree_path) + r"(?=$|/|\s)", "<WT>", text)
     text = WORKTREE_RE.sub("<WT>", text)
-    text = SLICE_RE.sub(r"slice:*/\1", text)
+    if not keep_slice:
+        text = SLICE_RE.sub(r"slice:*/\1", text)
     text = HASH_RE.sub("-<HASH>", text)
     tokens = text.split()
     out, i = [], 0
@@ -585,7 +588,7 @@ def work_key(command, worktree_path=None):
 
 
 def add_history(history, lines):
-    """Records qualifying finished runs by their work key."""
+    """Records qualifying finished runs by their work key and per-slice key."""
     for line in lines:
         command = line.get("command")
         if not command:
@@ -594,6 +597,9 @@ def add_history(history, lines):
             continue
         key = work_key(command, line.get("worktree"))
         history.setdefault(key, deque(maxlen=HISTORY)).append(line)
+        part = work_key(command, line.get("worktree"), keep_slice=True)
+        if part != key:
+            history.setdefault(part, deque(maxlen=HISTORY)).append(line)
 
 
 def estimate(history, job):
@@ -603,7 +609,9 @@ def estimate(history, job):
     mem = min(job["mem"], max(MIN_RAM, max(ram_peaks) * MARGIN)) if ram_peaks else float(job["mem"])
     vram = float(job["vram"])
     if job.get("share"):
-        gpu_peaks = [run["peak_gpu_gb"] for run in runs if run.get("peak_gpu_gb") is not None]
+        part_runs = history.get(work_key(job["command"], job.get("worktree"), keep_slice=True), ())
+        gpu_peaks = ([run["peak_gpu_gb"] for run in part_runs if run.get("peak_gpu_gb") is not None]
+                     or [run["peak_gpu_gb"] for run in runs if run.get("peak_gpu_gb") is not None])
         if gpu_peaks:
             vram = min(vram, max(MIN_VRAM, max(gpu_peaks) * MARGIN))
     return round(mem, 3), round(vram, 3)
@@ -695,7 +703,10 @@ def counted_vram(job, now_mib, now, paused=0.0):
         return peak
     started, peak_at = job.get("started"), job.get("gpu_peak_at")
     if now is not None and started is not None and peak_at is not None and peak > 0:
-        if now - started - paused >= SETTLE and now - peak_at >= STEADY and peak <= (job.get("gpu_peak_gb") or 0.0) + 0.064:
+        paused_since_peak = max(0.0, paused - float(job.get("gpu_peak_paused") or 0.0))
+        if (now - started - paused >= GPU_SETTLE
+                and now - peak_at - paused_since_peak >= GPU_STEADY
+                and peak <= (job.get("gpu_peak_gb") or 0.0) + 0.064):
             return min(est, max(MIN_VRAM, peak * RUN_MARGIN))
     return est
 
@@ -951,7 +962,7 @@ class Run:
         self.threads = options.threads
         self.held = self.keeper = self.child = self.scope = self.peak = self.gpu_peak = None
         self.peak_at = self.gpu_peak_at = None
-        self.saved_peak = self.saved_gpu_peak = 0.0
+        self.saved_peak = self.saved_gpu_peak = self.gpu_peak_paused = 0.0
         self.history, self.log_pos = {}, 0
         self.wait_mem = self.wait_card = self.wait_order = 0.0
         self.starting, self.stopped = False, None
@@ -1189,12 +1200,14 @@ class Run:
                     self.gpu_peak = taken
                     if taken > 0:
                         self.gpu_peak_at = self.desk.now()
+                        self.gpu_peak_paused = own_paused(self.job, self.files, self.gpu_peak_at)
                 if self.gpu_peak and (
                         self.job.get("gpu_peak_at") != self.gpu_peak_at
                         or self.gpu_peak / 1024 - self.saved_gpu_peak >= 0.064):
                     self.saved_gpu_peak = self.gpu_peak / 1024
                     self.job.update(gpu_peak_gb=round(self.saved_gpu_peak, 3),
-                                    gpu_peak_at=self.gpu_peak_at)
+                                    gpu_peak_at=self.gpu_peak_at,
+                                    gpu_peak_paused=round(self.gpu_peak_paused, 3))
                     dirty = True
                 if card["use"] is not None:
                     self.uses.append(card["use"])

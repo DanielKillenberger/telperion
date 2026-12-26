@@ -1,6 +1,9 @@
 //! fn-235 R1: each submission on stderr before it goes to the queue, so a
 //! run killed on a hang names the submission that never completed. Test
-//! builds only, and only where `TELPERION_TRACE` is set.
+//! builds only, and only where `TELPERION_TRACE` is set. Beside it, the bytes
+//! the forest's arrays cost the page's thread.
+#[cfg(test)]
+use std::cell::Cell;
 use std::sync::Mutex;
 use std::time::Instant;
 
@@ -53,4 +56,22 @@ pub(crate) fn ran(device: &wgpu::Device) {
         let at = ms(log);
         eprintln!("[trace {at:.0} ms] submit {} ran {took:.1} ms", log.submits);
     });
+}
+
+#[cfg(test)]
+thread_local! {
+    static MOVED: Cell<u64> = const { Cell::new(0) };
+}
+
+/// Bytes of a forest array that this thread copied to make room, or handed to
+/// the card.
+#[cfg(test)]
+pub(crate) fn moved(bytes: usize) {
+    MOVED.with(|sum| sum.set(sum.get() + bytes as u64));
+}
+
+/// How many since it was last asked.
+#[cfg(test)]
+pub(crate) fn take_moved() -> u64 {
+    MOVED.with(Cell::take)
 }
