@@ -19,6 +19,8 @@ The growth laws changed, and most presets with them. The same preset, seed and a
 
 **From 0.6.0 to 0.6.1** you change nothing: saved families and code stay valid. The same seed grows a slightly different tree once more, because spruce trunks no longer zigzag.
 
+**From 0.6.1 to 0.6.2** saved families stay valid, and each seed grows a slightly different tree again, because a crown's inner leaves no longer come and go every other year. Your code stays as it is, with one exception: `buildThreeSteps(...).steps` has 3 or 4 coarser entries at its front. Code that picks a step by its place in the list, `steps[0]` for instance, must [pick it by `error`](../packages/three/README.md#your-own-instancing).
+
 Sizes moved too. At the preset's own age and seed, in metres of height: Oregon white oak 10.3 to 9.0, Norway spruce 12.5 to 19.2, Laurelin 22.8 to 29.7. Trees also have more wood triangles and take longer to grow; the [changelog](../CHANGELOG.md) has the numbers.
 
 ## Saved families
