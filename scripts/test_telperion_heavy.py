@@ -1288,6 +1288,582 @@ class WaitAccountingAndReplay(OwnState):
             self.assertEqual(after["vram_overshoots"], 0, (prof, after))
 
 
+class QuietDesk(FakeDesk):
+    """FakeDesk with freeze/thaw, guard and card_apps/card_busy tracking."""
+
+    def __init__(self):
+        super().__init__(free=20, card=QUIET)
+        self.frozen = set()
+        self.freeze_calls = []
+        self.thaw_calls = []
+        self.guards_started = []
+        self.guards_stopped = []
+        self.apps = {"total": 10240, "foreign": 1000, "pids": {}}
+        self.busy = {}
+
+    def freeze(self, unit):
+        self.frozen.add(unit)
+        self.freeze_calls.append(unit)
+        return True
+
+    def thaw(self, unit):
+        self.frozen.discard(unit)
+        self.thaw_calls.append(unit)
+        return True
+
+    def card_apps(self):
+        return self.apps
+
+    def card_busy(self):
+        return self.busy
+
+    def start_guard(self, files, pid, my_born, token, deadline):
+        unit = f"fake-guard-{pid}-{len(self.guards_started)}.service"
+        self.guards_started.append((unit, pid, token, deadline))
+        return unit
+
+    def stop_guard(self, unit):
+        if unit:
+            self.guards_stopped.append(unit)
+
+
+class QuietUnits(OwnState):
+    """Unit tests for R2, R4, R5 quiet-window rules using a fake Desk."""
+
+    def setUp(self):
+        super().setUp()
+        for each in heavy.SIGNALS:
+            self.addCleanup(signal.signal, each, signal.getsignal(each))
+        self.desk = QuietDesk()
+        self.children = []
+        self.addCleanup(lambda: [(c.kill(), c.wait()) for c in self.children])
+        for name, val in (("QUIET_DRAIN", 0.0), ("QUIET_POLL", 0.05), ("QUIET_GAP", 0.0)):
+            self.addCleanup(setattr, heavy, name, getattr(heavy, name))
+            setattr(heavy, name, val)
+
+    def running_ticket(self, card=True, share=True, pause_budget=300, minutes=10):
+        proc = subprocess.Popen(["sleep", "60"])
+        self.children.append(proc)
+        unit = f"telperion-heavy-{proc.pid}.scope"
+        t = {
+            **job(proc.pid, self.desk.clock - 5, 4, card=card, share=share, vram=2 if share else 0),
+            "born": heavy.born(proc.pid), "state": "running", "started": self.desk.clock - 5,
+            "unit": unit, "worktree": "/w/a", "command": "x",
+            "minutes": minutes if card else None, "ranked": True,
+        }
+        if pause_budget is not None:
+            t["pause_budget"] = pause_budget
+        heavy.save(self.files, t)
+        self.desk.running[unit] = {"max": 4 * GB, "now": 1 * GB, "peak": 1 * GB}
+        return t
+
+    def run_quiet(self, owner_unit, seconds, *, close_after=0.05, on_ready=None):
+        import threading
+        r_fd, w_fd = os.pipe()
+        out = io.StringIO()
+        err = io.StringIO()
+        ready_ev = threading.Event()
+        stop_ev = threading.Event()
+        orig_write = out.write
+
+        def hooked_write(s):
+            res = orig_write(s)
+            if "quiet\n" in s:
+                ready_ev.set()
+            return res
+        out.write = hooked_write
+
+        def driver():
+            try:
+                if close_after is not None:
+                    while not ready_ev.wait(timeout=0.05):
+                        if stop_ev.is_set():
+                            return
+                    if on_ready:
+                        on_ready()
+                    if close_after > 0:
+                        stop_ev.wait(timeout=close_after)
+            finally:
+                with contextlib.suppress(OSError):
+                    os.close(w_fd)
+
+        t = threading.Thread(target=driver, daemon=True)
+        t.start()
+        try:
+            with mock.patch.dict(os.environ, {"TELPERION_UNIT": owner_unit}), \
+                    mock.patch.object(heavy, "ancestor_scopes", return_value={owner_unit}), \
+                    contextlib.redirect_stderr(err):
+                code = heavy.quiet(self.desk, self.files, seconds, stdin_fd=r_fd, out=out)
+        finally:
+            stop_ev.set()
+            t.join(timeout=2.0)
+            with contextlib.suppress(OSError):
+                os.close(r_fd)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_quiet_refuses_bad_seconds_and_non_card_callers(self):
+        for bad in ("0", str(heavy.MAX_QUIET + 1), "-1"):
+            with self.subTest(bad), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as refused:
+                    heavy.parse_quiet(["quiet", "--seconds", bad])
+                self.assertEqual(refused.exception.code, 2)
+        with mock.patch.dict(os.environ, {"TELPERION_UNIT": ""}), \
+                mock.patch.object(heavy, "own_scope", return_value=None), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(heavy.quiet(self.desk, self.files, 5), 2)
+            self.assertIn("--card or --share", err.getvalue())
+        cpu = self.running_ticket(card=False, share=False)
+        with mock.patch.object(heavy, "own_scope", return_value=cpu["unit"]), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(heavy.quiet(self.desk, self.files, 5), 2)
+            self.assertIn("--card or --share", err.getvalue())
+
+    def test_quiet_freezes_only_other_ticketed_scopes_and_holds_queue_lock(self):
+        owner = self.running_ticket(card=True, share=True)
+        peer = self.running_ticket(card=True, share=True)
+        cpu = self.running_ticket(card=False, share=False)
+        row_wait = self.running_ticket(card=False, share=False)
+        (self.files.runtime / f"{row_wait['unit']}.row-waiting").touch()
+        # Unticketed scope (e.g. another checkout's private TELPERION_HEAVY_STATE) must never be frozen.
+        self.desk.running["telperion-heavy-999999.scope"] = {"max": 4 * GB, "now": 0, "peak": 0}
+        seen_during = {}
+
+        def check_while_quiet():
+            seen_during["frozen"] = set(self.desk.frozen)
+            seen_during["queue_locked"] = heavy.lock(self.files.queue) is None
+            seen_during["quiet_state"] = self.files.quiet_state.exists()
+            self.desk.clock += 3.0
+
+        code, out, _ = self.run_quiet(owner["unit"], 10, close_after=0.05, on_ready=check_while_quiet)
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "quiet\n")
+        self.assertEqual(seen_during["frozen"], {peer["unit"], cpu["unit"]})
+        self.assertTrue(seen_during["queue_locked"])
+        self.assertTrue(seen_during["quiet_state"])
+        self.assertEqual(self.desk.frozen, set(), "all scopes thawed on exit")
+        self.assertFalse(self.files.quiet_state.exists())
+        self.assertEqual(len(self.desk.guards_started), 1)
+        self.assertEqual(self.desk.guards_stopped, [self.desk.guards_started[0][0]])
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, peer["unit"], self.desk.clock), 3.0, places=2)
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, cpu["unit"], self.desk.clock), 3.0, places=2)
+        self.assertEqual(heavy.paused_seconds(self.files, owner["unit"], self.desk.clock), 0.0)
+
+    def test_quiet_serializes_concurrent_callers(self):
+        import threading
+        self.running_ticket(card=True, share=True)
+        b = self.running_ticket(card=True, share=True)
+        events = []
+        q_lock = heavy.lock(self.files.quiet)
+        self.assertIsNotNone(q_lock)
+
+        def release_later():
+            time.sleep(0.25)
+            events.append("first_released")
+            fcntl.flock(q_lock, fcntl.LOCK_UN)
+            q_lock.close()
+
+        tb = threading.Thread(target=release_later, daemon=True)
+        tb.start()
+        code, out, _ = self.run_quiet(b["unit"], 5, close_after=0.05,
+                                      on_ready=lambda: events.append("b_start"))
+        tb.join(timeout=3.0)
+        self.assertEqual((code, out), (0, "quiet\n"))
+        self.assertEqual(events, ["first_released", "b_start"])
+
+    def test_quiet_respects_pause_budget_and_old_script_card_jobs(self):
+        import threading
+        owner = self.running_ticket(card=True, share=True)
+        capped = self.running_ticket(card=True, share=True, pause_budget=10)
+        # Pre-seed 8 s already paused -> asking for 5 s exceeds budget (8 + 5 > 10).
+        heavy.save_as(self.files.pauses, json.dumps(
+            {capped["unit"]: {"total": 8.0, "token": "prev", "at": self.desk.clock - 10}}))
+        # Also test an old-script card job (no pause_budget field -> budget 0).
+        old_card = self.running_ticket(card=True, share=True, pause_budget=None)
+        released = threading.Event()
+
+        def finish_blockers():
+            time.sleep(0.25)
+            # Neither blocker should have been frozen while running.
+            self.assertEqual(self.desk.freeze_calls, [])
+            for blocker in (capped, old_card):
+                self.desk.running.pop(blocker["unit"], None)
+                (self.files.jobs / f"{blocker['pid']}.json").unlink(missing_ok=True)
+            released.set()
+
+        t = threading.Thread(target=finish_blockers, daemon=True)
+        t.start()
+        code, out, _ = self.run_quiet(owner["unit"], 5, close_after=0.05)
+        t.join(timeout=2.0)
+        self.assertTrue(released.is_set())
+        self.assertEqual(code, 0)
+        self.assertEqual(out, "quiet\n")
+        self.assertEqual(self.desk.freeze_calls, [])
+
+    def test_quiet_exits_124_when_cut_short_by_limit(self):
+        owner = self.running_ticket(card=True, share=True)
+        peer = self.running_ticket(card=True, share=True)
+
+        def advance_past_limit():
+            self.desk.clock += 2.0
+
+        code, out, err = self.run_quiet(owner["unit"], 1, close_after=0.5, on_ready=advance_past_limit)
+        self.assertEqual(code, heavy.LIMIT_EXIT)
+        self.assertEqual(out, "quiet\n")
+        self.assertIn("1 s limit", err)
+        self.assertEqual(self.desk.frozen, set())
+
+    def test_quiet_exits_75_when_disturbed_by_outside_gpu_job(self):
+        owner = self.running_ticket(card=True, share=True)
+        peer = self.running_ticket(card=True, share=True)
+        live_pid = os.getpid()
+
+        # 1. Foreign holds >= half VRAM at start -> refused before printing quiet.
+        self.desk.apps = {"total": 10240, "foreign": 6000, "pids": {}}
+        code, out, err = self.run_quiet(owner["unit"], 5, close_after=0.05)
+        self.assertEqual((code, out), (heavy.DISTURBED_EXIT, ""))
+        self.assertIn("half the card", err)
+        self.assertEqual(self.desk.frozen, set())
+
+        # 2. Unqueued telperion process at start -> refused.
+        self.desk.apps = {"total": 10240, "foreign": 500,
+                          "pids": {live_pid: ("user.slice", b"target/ci/examples/frames telperion", 400)}}
+        code, out, err = self.run_quiet(owner["unit"], 5, close_after=0.05)
+        self.assertEqual((code, out), (heavy.DISTURBED_EXIT, ""))
+        self.assertIn("unqueued telperion", err)
+
+        # 3. Quiet desktop client in baseline + own-scope child allowed; new foreign PID mid-window fails.
+        self.desk.apps = {"total": 10240, "foreign": 500,
+                          "pids": {live_pid: ("app.slice", b"Hyprland", 200)}}
+        self.desk.busy = {live_pid: 5}
+        code, out, _ = self.run_quiet(
+            owner["unit"], 5, close_after=0.1,
+            on_ready=lambda: self.desk.apps["pids"].__setitem__(
+                os.getppid(), (owner["unit"], b"frames", 300)))
+        self.assertEqual((code, out), (0, "quiet\n"))
+
+        # Now inject a NEW non-queue process mid-window -> exits 75.
+        self.desk.apps = {"total": 10240, "foreign": 500, "pids": {}}
+        self.desk.busy = {}
+        code, out, err = self.run_quiet(
+            owner["unit"], 5, close_after=0.3,
+            on_ready=lambda: self.desk.apps["pids"].__setitem__(live_pid, ("app.slice", b"blender", 500)))
+        self.assertEqual((code, out), (heavy.DISTURBED_EXIT, "quiet\n"))
+        self.assertIn("started on the card", err)
+        self.assertEqual(self.desk.frozen, set())
+
+        # 4. Existing baseline desktop process spikes SM >= FOREIGN_SM mid-window -> exits 75.
+        self.desk.apps = {"total": 10240, "foreign": 500,
+                          "pids": {live_pid: ("app.slice", b"chrome", 300)}}
+        self.desk.busy = {live_pid: 2}
+        code, out, err = self.run_quiet(
+            owner["unit"], 5, close_after=0.3,
+            on_ready=lambda: self.desk.busy.__setitem__(live_pid, heavy.FOREIGN_SM))
+        self.assertEqual((code, out), (heavy.DISTURBED_EXIT, "quiet\n"))
+        self.assertIn("active at", err)
+        self.assertEqual(self.desk.frozen, set())
+
+    def test_paused_seconds_no_gap_no_double_count_and_run_close_subtracts_it(self):
+        for each in heavy.SIGNALS:
+            self.addCleanup(signal.signal, each, signal.getsignal(each))
+        u = "telperion-heavy-42.scope"
+        heavy.save_as(self.files.quiet_state, json.dumps({
+            "token": "tok1", "pid": os.getpid(), "born": heavy.born(os.getpid()),
+            "owner": "owner.scope", "units": [u], "since": 1000.0, "deadline": 1020.0, "guard": None,
+        }))
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, u, 1007.0), 7.0)
+        # Commit while quiet_state still exists: same token must not double-count.
+        state = heavy.read_json(self.files.quiet_state)
+        heavy.commit_pause(self.files, state, 1007.0, {u})
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, u, 1007.0), 7.0)
+        self.files.quiet_state.unlink()
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, u, 1009.0), 7.0)
+        # Run.close() subtracts paused from ran and logs paused.
+        _, opts, cmd = heavy.parse(["4", "--share", "--", "echo", "hi"], self.files)
+        run = heavy.Run(self.desk, self.files, opts, cmd)
+        run.job.update(unit=u, state="running", started=self.desk.clock - 20)
+        run.child = object()
+        run.close(0)
+        logged = heavy.log_lines(self.files)[0][-1]
+        self.assertEqual((logged["ran"], logged["paused"]), (13, 7))
+
+    def test_reap_stale_quiet_and_thaw_guard_recover_and_ignore_old_tokens(self):
+        peer = self.running_ticket(card=True, share=True)
+        other = self.running_ticket(card=True, share=True)
+        # Other job had an older pause record (> 60 s ago) that must survive recovery pruning.
+        heavy.save_as(self.files.pauses, json.dumps(
+            {other["unit"]: {"total": 12.0, "token": "old", "at": self.desk.clock - 300}}))
+        dead = subprocess.Popen(["true"])
+        dead.wait()
+        self.desk.frozen.add(peer["unit"])
+        heavy.save_as(self.files.quiet_state, json.dumps({
+            "token": "dead-tok", "pid": dead.pid, "born": 0.1,
+            "owner": "owner.scope", "units": [peer["unit"]],
+            "since": self.desk.clock - 4.0, "deadline": self.desk.clock + 10.0,
+            "guard": "fake-guard-dead.service",
+        }))
+        self.assertTrue(heavy.reap_stale_quiet(self.desk, self.files))
+        self.assertEqual(self.desk.frozen, set())
+        self.assertFalse(self.files.quiet_state.exists())
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, peer["unit"], self.desk.clock), 4.0, places=2)
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, other["unit"], self.desk.clock), 12.0, places=2)
+        # Stale _thaw call with old token must never thaw a newer quiet window.
+        self.desk.frozen.add(peer["unit"])
+        heavy.save_as(self.files.quiet_state, json.dumps({
+            "token": "new-tok", "pid": os.getpid(), "born": heavy.born(os.getpid()),
+            "owner": "owner.scope", "units": [peer["unit"]],
+            "since": self.desk.clock, "deadline": self.desk.clock + 10.0, "guard": None,
+        }))
+        self.assertEqual(heavy._thaw(self.desk, self.files, dead.pid, 0.1, "dead-tok", self.desk.clock), 0)
+        self.assertIn(peer["unit"], self.desk.frozen, "old guard token must not thaw newer quiet window")
+
+
+class QuietRealScope(OwnState):
+    """End-to-end R2, R3, R4, R5, R7 tests on real systemd scopes and real freeze/thaw."""
+
+    def setUp(self):
+        super().setUp()
+        try:
+            subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "true"], check=True,
+                           stderr=subprocess.DEVNULL, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            self.skipTest("no systemd user manager")
+        (self.at / "bin").mkdir()
+        # Fake nvidia-smi with zero processes so live desk GPU jobs never disturb isolated tests.
+        smi = self.at / "bin" / "nvidia-smi"
+        smi.write_text(f"#!/bin/bash\nif [[ $1 == pmon ]]; then exit 0; fi\necho '{SMI.replace('APPS', '')}'\n")
+        smi.chmod(0o755)
+        self.env = {
+            **os.environ, **self.env, "TELPERION_HEAVY_RESERVE": "-1000",
+            "PATH": f"{self.at}/bin:{os.environ['PATH']}",
+        }
+        self.env.pop("TELPERION_CARD", None)
+        self.env.pop("TELPERION_UNIT", None)
+        self.procs = []
+        self.units = []
+        self.addCleanup(self._cleanup_all)
+
+    def _cleanup_all(self):
+        for u in self.units:
+            subprocess.run(["systemctl", "--user", "thaw", u], stderr=subprocess.DEVNULL)
+        for p in self.procs:
+            if p.poll() is None:
+                p.kill()
+            with contextlib.suppress(Exception):
+                p.wait(timeout=5)
+            for stream in (p.stdout, p.stderr):
+                if stream:
+                    stream.close()
+        for u in self.units:
+            subprocess.run(["systemctl", "--user", "stop", u], stderr=subprocess.DEVNULL)
+            subprocess.run(["systemctl", "--user", "reset-failed", u], stderr=subprocess.DEVNULL)
+
+    def spawn_job(self, *args):
+        p = subprocess.Popen(
+            [sys.executable, str(HERE / "telperion_heavy.py"), *args],
+            env=self.env, cwd=self.at, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        unit = f"telperion-heavy-{p.pid}.scope"
+        self.procs.append(p)
+        self.units.append(unit)
+        return p, unit
+
+    def freezer_state(self, unit):
+        r = subprocess.run(["systemctl", "--user", "show", unit, "-p", "FreezerState", "--value"],
+                           capture_output=True, text=True)
+        return r.stdout.strip()
+
+    def test_quiet_freezes_sibling_and_recovers_on_eof_crash_sigkill_cancel_and_timeout(self):
+        ticks = self.at / "ticks"
+        stop = self.at / "stop"
+        sib_cmd = f"while [ ! -e {stop} ]; do echo x >> {ticks}; sleep 0.05; done"
+        sib, sib_unit = self.spawn_job("1", "--share", "--", "bash", "-c", sib_cmd)
+        self.assertTrue(eventually(lambda: ticks.exists() and len(ticks.read_text().splitlines()) >= 3))
+
+        def assert_frozen_then_resumed(check_still_ticks_stopped=True):
+            self.assertTrue(eventually(lambda: self.freezer_state(sib_unit) == "frozen", 8))
+            if check_still_ticks_stopped:
+                n0 = len(ticks.read_text().splitlines())
+                time.sleep(0.25)
+                self.assertEqual(len(ticks.read_text().splitlines()), n0, "sibling stopped while frozen")
+
+        def assert_thawed_and_advancing():
+            self.assertTrue(eventually(lambda: self.freezer_state(sib_unit) == "running", 8))
+            n0 = len(ticks.read_text().splitlines())
+            self.assertTrue(eventually(lambda: len(ticks.read_text().splitlines()) >= n0 + 3, 5))
+
+        heavy_py = str(HERE / "telperion_heavy.py")
+
+        # 1. Normal EOF: asking job holds quiet pipe, closes stdin -> exits 0, sibling thaws.
+        mark1 = self.at / "m1"
+        go1 = self.at / "go1"
+        p1, _ = self.spawn_job(
+            "1", "--share", "--", sys.executable, "-c",
+            f"import subprocess, sys, time, pathlib\n"
+            f"q = subprocess.Popen([sys.executable, {heavy_py!r}, 'quiet', '--seconds', '8'], "
+            f"stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)\n"
+            f"assert q.stdout.readline().strip() == 'quiet'\n"
+            f"pathlib.Path({str(mark1)!r}).touch()\n"
+            f"while not pathlib.Path({str(go1)!r}).exists(): time.sleep(0.05)\n"
+            f"q.stdin.close(); sys.exit(q.wait())\n")
+        self.assertTrue(eventually(mark1.exists, 10))
+        assert_frozen_then_resumed()
+        go1.touch()
+        self.assertEqual(p1.wait(10), 0)
+        assert_thawed_and_advancing()
+
+        # 2. Harness crash (SIGKILL of harness holding pipe): quiet sees EOF and thaws sibling.
+        mark2 = self.at / "m2"
+        hpid2 = self.at / "hpid2"
+        p2, _ = self.spawn_job(
+            "1", "--share", "--", sys.executable, "-c",
+            f"import os, subprocess, sys, time, pathlib\n"
+            f"pathlib.Path({str(hpid2)!r}).write_text(str(os.getpid()))\n"
+            f"q = subprocess.Popen([sys.executable, {heavy_py!r}, 'quiet', '--seconds', '10'], "
+            f"stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)\n"
+            f"assert q.stdout.readline().strip() == 'quiet'\n"
+            f"pathlib.Path({str(mark2)!r}).touch()\n"
+            f"time.sleep(60)\n")
+        self.assertTrue(eventually(mark2.exists, 10))
+        assert_frozen_then_resumed(False)
+        os.kill(int(hpid2.read_text()), signal.SIGKILL)
+        p2.wait(10)
+        assert_thawed_and_advancing()
+
+        # 3. SIGKILL directly to `quiet`: external transient systemd guard wakes and thaws sibling!
+        mark3 = self.at / "m3"
+        qpid3 = self.at / "qpid3"
+        p3, _ = self.spawn_job(
+            "1", "--share", "--", sys.executable, "-c",
+            f"import subprocess, sys, time, pathlib\n"
+            f"q = subprocess.Popen([sys.executable, {heavy_py!r}, 'quiet', '--seconds', '15'], "
+            f"stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)\n"
+            f"pathlib.Path({str(qpid3)!r}).write_text(str(q.pid))\n"
+            f"assert q.stdout.readline().strip() == 'quiet'\n"
+            f"pathlib.Path({str(mark3)!r}).touch()\n"
+            f"q.wait()\n")
+        self.assertTrue(eventually(mark3.exists, 10))
+        assert_frozen_then_resumed(False)
+        os.kill(int(qpid3.read_text()), signal.SIGKILL)
+        p3.wait(10)
+        assert_thawed_and_advancing()
+        self.assertTrue(eventually(lambda: not self.files.quiet_state.exists(), 5))
+
+        # 4. Cancel asking job (`telperion-heavy cancel <pid>`): sibling thaws!
+        mark4 = self.at / "m4"
+        p4, _ = self.spawn_job(
+            "1", "--share", "--", sys.executable, "-c",
+            f"import subprocess, sys, time, pathlib\n"
+            f"q = subprocess.Popen([sys.executable, {heavy_py!r}, 'quiet', '--seconds', '15'], "
+            f"stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)\n"
+            f"assert q.stdout.readline().strip() == 'quiet'\n"
+            f"pathlib.Path({str(mark4)!r}).touch()\n"
+            f"time.sleep(60)\n")
+        self.assertTrue(eventually(mark4.exists, 10))
+        assert_frozen_then_resumed(False)
+        rc = subprocess.run([sys.executable, heavy_py, "cancel", str(p4.pid)],
+                            env=self.env, capture_output=True, text=True, timeout=10).returncode
+        self.assertEqual(rc, 0)
+        p4.wait(10)
+        assert_thawed_and_advancing()
+
+        # 5. Seconds expire (`--seconds 1` while stdin stays open): quiet exits 124 and sibling thaws!
+        p5, _ = self.spawn_job(
+            "1", "--share", "--", sys.executable, "-c",
+            f"import subprocess, sys\n"
+            f"q = subprocess.Popen([sys.executable, {heavy_py!r}, 'quiet', '--seconds', '1'], "
+            f"stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)\n"
+            f"assert q.stdout.readline().strip() == 'quiet'\n"
+            f"sys.exit(q.wait())\n")
+        self.assertEqual(p5.wait(15), heavy.LIMIT_EXIT)
+        assert_thawed_and_advancing()
+
+        # 6. Cancel a FROZEN sibling job (`end_scope` thaws before stop so it exits cleanly).
+        mark6 = self.at / "m6"
+        go6 = self.at / "go6"
+        p6, _ = self.spawn_job(
+            "1", "--share", "--", sys.executable, "-c",
+            f"import subprocess, sys, time, pathlib\n"
+            f"q = subprocess.Popen([sys.executable, {heavy_py!r}, 'quiet', '--seconds', '10'], "
+            f"stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)\n"
+            f"assert q.stdout.readline().strip() == 'quiet'\n"
+            f"pathlib.Path({str(mark6)!r}).touch()\n"
+            f"while not pathlib.Path({str(go6)!r}).exists(): time.sleep(0.05)\n"
+            f"q.stdin.close(); sys.exit(q.wait())\n")
+        self.assertTrue(eventually(mark6.exists, 10))
+        assert_frozen_then_resumed(False)
+        rc = subprocess.run([sys.executable, heavy_py, "cancel", str(sib.pid)],
+                            env=self.env, capture_output=True, text=True, timeout=10).returncode
+        self.assertEqual(rc, 0)
+        self.assertEqual(sib.wait(10), 128 + signal.SIGTERM)
+        go6.touch()
+        self.assertEqual(p6.wait(10), 0)
+
+    def test_real_scope_paused_time_excluded_from_limit_and_log(self):
+        """A 4 s active-limit job paused for 3 s survives past 4 s wall, ends at ~7 s wall,
+        and logs ran ~= 4 and paused >= 2."""
+        for each in heavy.SIGNALS:
+            self.addCleanup(signal.signal, each, signal.getsignal(each))
+        for name in ("MINUTE", "KILL_AFTER"):
+            self.addCleanup(setattr, heavy, name, getattr(heavy, name))
+        heavy.MINUTE = 4
+        heavy.KILL_AFTER = 1
+
+        desk = heavy.Desk()
+        desk.memory = lambda: (62 * GB, 1000 * GB)
+        desk.card = lambda: {**QUIET, "use": 40, "scopes": {}}
+
+        import threading
+        heavy_py = str(HERE / "telperion_heavy.py")
+        started_mark = self.at / "victim.started"
+        # Start a quiet caller in a sibling real scope once victim is running, holding for 3 s.
+        def pause_victim():
+            if not eventually(started_mark.exists, 10):
+                return
+            p, _ = self.spawn_job(
+                "1", "--share", "--", sys.executable, "-c",
+                f"import subprocess, sys, time\n"
+                f"q = subprocess.Popen([sys.executable, {heavy_py!r}, 'quiet', '--seconds', '4'], "
+                f"stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)\n"
+                f"assert q.stdout.readline().strip() == 'quiet'\n"
+                f"time.sleep(3.0)\n"
+                f"q.stdin.close(); sys.exit(q.wait())\n")
+            p.wait(15)
+
+        t = threading.Thread(target=pause_victim, daemon=True)
+        t.start()
+        t0 = time.monotonic()
+        with contextlib.redirect_stderr(io.StringIO()):
+            code = heavy.main(
+                ["1", "--share", "--minutes", "1", "--", "bash", "-c",
+                 f"touch {started_mark}; exec sleep 60"],
+                desk, self.files,
+            )
+        wall = time.monotonic() - t0
+        t.join(timeout=10)
+        self.assertEqual(code, heavy.LIMIT_EXIT)
+        self.assertGreaterEqual(wall, 6.0, f"should survive 3 s pause + 4 s active, wall={wall:.2f}s")
+        lines = [l for l in heavy.log_lines(self.files)[0] if "victim.started" in l["command"]]
+        self.assertEqual(len(lines), 1)
+        row = lines[0]
+        self.assertTrue(row["limit"])
+        self.assertGreaterEqual(row["paused"], 2)
+        self.assertLessEqual(row["ran"], 6, f"ran should exclude pause: {row}")
+
+    def test_card_without_share_still_holds_card_alone(self):
+        m_alone, m_share, done = self.at / "alone", self.at / "share", self.at / "done"
+        p_alone, _ = self.spawn_job(
+            "1", "--card", "--", "bash", "-c",
+            f"touch {m_alone}; while [ ! -e {done} ]; do sleep 0.05; done")
+        self.assertTrue(eventually(m_alone.exists, 10))
+        p_share, _ = self.spawn_job("1", "--share", "--", "bash", "-c", f"touch {m_share}")
+        time.sleep(1.5)
+        self.assertFalse(m_share.exists(), "--share must wait while --card alone runs")
+        done.touch()
+        self.assertEqual(p_alone.wait(10), 0)
+        self.assertTrue(eventually(m_share.exists, 10))
+        self.assertEqual(p_share.wait(10), 0)
+
+
 def _replay_cli(argv):
     import argparse
     parser = argparse.ArgumentParser(description="Replay a telperion-heavy log.jsonl before and after.")

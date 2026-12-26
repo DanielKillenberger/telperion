@@ -9,6 +9,7 @@
   telperion-heavy cancel <number>
   telperion-heavy first|last <worktree or number> [--hours N]
   telperion-heavy normal <worktree or number>
+  telperion-heavy quiet --seconds N
 
 A job starts when its memory and, with --card, the graphics card are free at
 the same moment; while it waits it holds neither. The oldest job goes first
@@ -17,9 +18,9 @@ line has waited 10 minutes. The job runs in a systemd scope capped at <GB>
 without swap, at low CPU and disk weight. A card job ends after 10
 minutes, or --minutes N (at most 30), with every helper it started. --gpu
 GB asks for the card with that much video memory free.
---card alone has the card to itself, as a job that measures time must. With
---share, jobs that only draw or test hold it together while their video memory
-fits: each asks for --gpu GB, or gets {SHARED_GPU}.
+--card alone has the card to itself (for Unreal and callers not yet using
+`quiet`). With --share, jobs hold it together while their video memory fits:
+each asks for --gpu GB, or gets {SHARED_GPU}.
 `flock [-o] /tmp/telperion-gpu.lock` in the command is read as --card.
 
 --detach starts the job as a unit of the user's service manager, prints the
@@ -32,6 +33,12 @@ named by its path or a part of it that fits only one; a number is one waiting
 job. A rank ends after {RANK_HOURS} hours, or --hours N (at most {MOST_HOURS}). The orchestrating
 chat sets ranks; a builder does not raise its own.
 
+`quiet` pauses the other running queue jobs for at most N seconds (at most
+{MAX_QUIET}) so a --share job can time frames with the card to itself. It
+prints `quiet` once they are paused, lets them go when standard input closes
+(or at the limit, or if killed), and exits 0 if the window held, 124 if the
+limit cut it short, or 75 if an outside GPU job disturbed it.
+
 There is no service: each waiting job is a process with a ticket in the state
 folder. docs/heavy-queue.md has the install command and the details.
 """
@@ -42,6 +49,7 @@ import json
 import math
 import os
 import re
+import select
 import shutil
 import signal
 import subprocess
@@ -64,6 +72,13 @@ SHARED_GPU = 2  # GB a --share job gets when it names none: stills and pages too
 SAMPLE = 5  # seconds between two readings of the card's use
 KILL_AFTER = 10  # seconds between TERM and KILL when a scope is ended
 LIMIT_EXIT = 124  # as timeout(1)
+DISTURBED_EXIT = 75  # EX_TEMPFAIL: quiet window disturbed by an outside GPU job
+MAX_QUIET = 20  # seconds a single quiet window may pause others (R1: 20 s passed 5/5; 60 s hit Playwright 30 s)
+PAUSE_BUDGET_MINUTES = 5  # max total paused minutes for any job
+QUIET_GAP = 2  # seconds a thawed job runs before another quiet window may freeze it again
+QUIET_DRAIN = 0.25  # seconds after freezing for in-flight GPU work to drain
+QUIET_POLL = 0.5  # seconds between disturbance checks during a quiet window
+FOREIGN_SM = 20  # % SM use of an outside GPU process that counts as disturbing
 RUNS = 5  # past runs of a command that say what to ask for in advice()
 HISTORY = 10  # qualifying past runs of the same work used to estimate memory and time
 MARGIN = 1.25  # headroom over past peak
@@ -94,6 +109,10 @@ class Files:
         self.queue = Path(own) / "queue.lock" if own else runtime / "telperion-heavy.lock"
         # Not among the tickets: the script before this one reads every .json there as a job.
         self.ranks = Path(own) / "ranks.json" if own else runtime / "telperion-heavy.ranks.json"
+        self.quiet = Path(own) / "quiet.lock" if own else runtime / "telperion-heavy.quiet.lock"
+        self.quiet_state = Path(own) / "quiet.json" if own else runtime / "telperion-heavy.quiet.json"
+        self.pauses = Path(own) / "pauses.json" if own else runtime / "telperion-heavy.pauses.json"
+        self.runtime = Path(own) if own else runtime
         self.card = Path(own) / "gpu.lock" if own else Path("/tmp/telperion-gpu.lock")
         self.log = Path(own) / "log.jsonl" if own else home / "telperion-heavy/log.jsonl"
         self.detached = self.log.parent / "detached"  # each unit's log and exit code
@@ -153,6 +172,71 @@ class Desk:
         use = card.findtext("utilization/gpu_util", "")
         return {"total": total, "free": free, "foreign": foreign, "scopes": scopes,
                 "use": int(use.split()[0]) if use[:1].isdigit() else None}
+
+    def freeze(self, unit):
+        return output("systemctl", "--user", "freeze", unit) is not None
+
+    def thaw(self, unit):
+        return output("systemctl", "--user", "thaw", unit) is not None
+
+    def card_apps(self):
+        """Card VRAM totals and GPU processes as {pid: (unit, cmd, mib)}.
+
+        None without a card; empty when nvidia-smi fails.
+        """
+        if not shutil.which("nvidia-smi"):
+            return None
+        try:
+            card = ElementTree.fromstring(output("nvidia-smi", "-q", "-x") or "").find("gpu")
+            total, foreign = (mib(card.findtext(f"fb_memory_usage/{name}"))
+                              for name in ("total", "used"))
+        except (AttributeError, ElementTree.ParseError, ValueError):
+            return {}
+        pids = {}
+        for app in card.iterfind("processes/process_info"):
+            raw_pid, taken = app.findtext("pid"), app.findtext("used_memory")
+            if not raw_pid or not raw_pid.isdigit():
+                continue
+            pid = int(raw_pid)
+            group = proc(pid, "cgroup")
+            cmd = proc(pid, "cmdline")
+            used = mib(taken) if taken and taken[0].isdigit() else 0
+            unit = os.path.basename(group.decode(errors="replace").strip())
+            if b"telperion" in cmd + group and used:
+                foreign -= used
+            pids[pid] = (unit, cmd, used)
+        return {"total": total, "foreign": foreign, "pids": pids}
+
+    def card_busy(self):
+        """Per-pid SM % from nvidia-smi pmon; empty when unavailable."""
+        if not shutil.which("nvidia-smi"):
+            return {}
+        text = output("nvidia-smi", "pmon", "-c", "1")
+        busy = {}
+        for line in (text or "").splitlines():
+            cols = line.split()
+            if len(cols) >= 4 and cols[0].isdigit() and cols[1].isdigit() and cols[3].isdigit():
+                busy[int(cols[1])] = int(cols[3])
+        return busy
+
+    def start_guard(self, files, pid, my_born, token, deadline):
+        """Transient unit outside the asking scope that thaws if `quiet` dies or expires."""
+        unit = f"telperion-quiet-guard-{pid}.service"
+        env_flags = [f"--setenv={k}={os.environ[k]}"
+                     for k in ("TELPERION_HEAVY_STATE", "XDG_RUNTIME_DIR", "XDG_STATE_HOME", "PATH")
+                     if k in os.environ]
+        done = subprocess.run(
+            ["systemd-run", "--user", "--collect", "--quiet", "--expand-environment=no",
+             f"--unit={unit}", *env_flags,
+             sys.executable, os.path.abspath(__file__),
+             "_thaw", str(pid), f"{my_born:.6f}", token, f"{deadline:.3f}"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return unit if done.returncode == 0 else None
+
+    def stop_guard(self, unit):
+        if unit:
+            output("systemctl", "--user", "stop", unit)
+            output("systemctl", "--user", "reset-failed", unit)
 
 
 def mib(text):
@@ -582,6 +666,8 @@ def keeper(unit):
 
 def end_scope(unit):
     """TERM to every process left in the scope, KILL after KILL_AFTER seconds."""
+    # systemd refuses to stop a frozen scope.
+    output("systemctl", "--user", "thaw", unit)
     output("systemctl", "--user", "stop", unit)
     output("systemctl", "--user", "reset-failed", unit)  # one ended by its limit stays listed
 
@@ -610,12 +696,15 @@ class Run:
         self.wait_mem = self.wait_card = self.wait_order = 0.0
         self.starting, self.stopped = False, None
         self.uses = []
+        pause_budget = (min(PAUSE_BUDGET_MINUTES * MINUTE, options.minutes * MINUTE)
+                        if options.card else PAUSE_BUDGET_MINUTES * MINUTE)
         self.job = {
             "pid": os.getpid(), "born": born(os.getpid()), "since": desk.now(), "state": "waiting",
             "unit": f"telperion-heavy-{os.getpid()}.scope", "worktree": worktree(Path.cwd()),
             "command": " ".join(command), "mem": options.mem, "card": options.card,
             "share": options.share, "vram": options.gpu,
             "minutes": options.minutes if options.card else None,
+            "pause_budget": pause_budget,
             "ranked": True,  # this script serves by rank; the one before it did not
             "detached": os.environ.pop("TELPERION_DETACHED", None),  # not for the jobs it starts
         }
@@ -771,11 +860,13 @@ class Run:
         save(self.files, job)
         rules = [f"MemoryMax={job['mem']}G", "MemorySwapMax=0", "CPUWeight=20", "IOWeight=20",
                  f"TimeoutStopSec={KILL_AFTER}"]
-        env = {k: v for k, v in os.environ.items() if k != "TELPERION_CARD"}
+        env = {k: v for k, v in os.environ.items() if k not in ("TELPERION_CARD", "TELPERION_UNIT")}
+        env["TELPERION_UNIT"] = job["unit"]
         for name in ("RAYON_NUM_THREADS", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS"):
             env[name] = str(self.threads)
         if job["card"]:
-            rules.append(f"RuntimeMaxSec={job['minutes'] * MINUTE}")
+            # Kernel backstop leaves room for pause_budget; follow() enforces the active limit.
+            rules.append(f"RuntimeMaxSec={job['minutes'] * MINUTE + job['pause_budget'] + KILL_AFTER}")
             env["TELPERION_CARD"] = "1"  # tells ue-visual-qa.sh not to take the lock again
             self.keeper = keeper(job["unit"])
         self.starting = True  # a signal now waits until the scope can be ended
@@ -828,7 +919,8 @@ class Run:
 
     def follow(self):
         """Waits for the command; its exit code, or LIMIT_EXIT at the time limit."""
-        begun, sample = time.monotonic(), 1
+        begun, sample, timed_out = time.monotonic(), 1, False
+        limit_s = self.job["minutes"] * MINUTE if self.job["card"] else None
         while True:
             self.read_peak()
             try:
@@ -836,11 +928,22 @@ class Run:
                 break
             except subprocess.TimeoutExpired:
                 pass
+            if limit_s is not None:
+                now = self.desk.now()
+                active = now - self.job["started"] - paused_seconds(self.files, self.job["unit"], now)
+                if active >= limit_s and self.child.poll() is None:
+                    timed_out = True
+                    end_scope(self.job["unit"])
+                    if self.child.poll() is None:
+                        self.child.terminate()
+                    code = self.child.wait()
+                    break
             if time.monotonic() - begun >= sample:
                 sample += POLL
-                self.sample_peaks()
+                if not is_paused(self.files, self.job["unit"]):
+                    self.sample_peaks()
         result = output("systemctl", "--user", "show", self.job["unit"], "-p", "Result")
-        self.job["limit"] = result == "Result=timeout\n"
+        self.job["limit"] = timed_out or result == "Result=timeout\n"
         code = code if code >= 0 else 128 - code
         if self.job["limit"]:
             minutes = self.job["minutes"]
@@ -876,11 +979,13 @@ class Run:
             if diff and waited > 0:
                 best = max(range(3), key=lambda idx: raw[idx])
                 splits[best] = max(0, splits[best] + diff)
+            paused = paused_seconds(self.files, job["unit"], now)
             line = {
                 "ended": round(now), "worktree": job["worktree"], "command": job["command"],
                 "waited": waited,
                 "wait_mem": splits[0], "wait_card": splits[1], "wait_order": splits[2],
-                "ran": round(now - job["started"]),
+                "ran": max(0, round(now - job["started"] - paused)),
+                "paused": round(paused),
                 "asked_gb": job["mem"], "peak_gb": self.peak and round(self.peak / GB, 3),
                 "card": job["card"], "share": job["share"], "asked_gpu_gb": job["vram"],
                 "peak_gpu_gb": None if self.gpu_peak is None else round(self.gpu_peak / 1024, 2),
@@ -1134,6 +1239,335 @@ def watch(desk, files):
         time.sleep(SAMPLE)
 
 
+# Quiet windows
+
+def read_json(path):
+    try:
+        data = json.loads(path.read_text())
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def paused_seconds(files, unit, now):
+    """Total seconds `unit` has spent paused: committed plus any live quiet window."""
+    entry = read_json(files.pauses).get(unit)
+    total = float(entry.get("total", 0.0)) if isinstance(entry, dict) else 0.0
+    last_token = entry.get("token") if isinstance(entry, dict) else None
+    state = read_json(files.quiet_state)
+    if (state and unit in state.get("units", ()) and state.get("token") != last_token
+            and isinstance(state.get("since"), (int, float))):
+        cap = state.get("deadline", now) + 1.0
+        total += max(0.0, min(now, cap) - state["since"])
+    return total
+
+
+def is_paused(files, unit):
+    return unit in read_json(files.quiet_state).get("units", ())
+
+
+def commit_pause(files, state, now, active_units=()):
+    """Adds this quiet window's paused seconds to pauses.json (idempotent per token)."""
+    pauses = read_json(files.pauses)
+    token = state.get("token")
+    cap = state.get("deadline", now) + 1.0
+    dur = max(0.0, min(now, cap) - state.get("since", now))
+    for unit in state.get("units", ()):
+        entry = pauses.get(unit) if isinstance(pauses.get(unit), dict) else {}
+        if entry.get("token") != token:
+            pauses[unit] = {"total": round(float(entry.get("total", 0.0)) + dur, 3),
+                            "token": token, "at": round(now, 3)}
+    keep = set(active_units)
+    pruned = {u: e for u, e in pauses.items()
+              if isinstance(e, dict) and (u in keep or now - float(e.get("at", 0)) <= 60)}
+    save_as(files.pauses, json.dumps(pruned))
+
+
+def finish_quiet(desk, files, token, active_units=None):
+    """Thaws units of `token`'s quiet window, commits paused time and clears quiet_state."""
+    state = read_json(files.quiet_state)
+    if not state or state.get("token") != token:
+        return False
+    for unit in state.get("units", ()):
+        desk.thaw(unit)
+    if active_units is None:
+        active_units = {j["unit"] for j in tickets(files, desk.scopes() or {})}
+    commit_pause(files, state, desk.now(), active_units)
+    files.quiet_state.unlink(missing_ok=True)
+    return True
+
+
+def reap_stale_quiet(desk, files, active_units=None):
+    """Thaws and clears a quiet window left behind by a killed or expired caller."""
+    state = read_json(files.quiet_state)
+    if not state:
+        return False
+    pid, expected = state.get("pid"), state.get("born")
+    alive = isinstance(pid, int) and born(pid) == expected
+    if not alive or desk.now() >= state.get("deadline", 0):
+        finish_quiet(desk, files, state.get("token"), active_units)
+        desk.stop_guard(state.get("guard"))
+        return True
+    return False
+
+
+def ancestor_scopes(pid=None):
+    """Every telperion-heavy-*.scope containing `pid` or any of its ancestor processes."""
+    found, seen = set(), set()
+    at = os.getpid() if pid is None else pid
+    while at > 1 and at not in seen:
+        seen.add(at)
+        unit = os.path.basename(proc(at, "cgroup").decode(errors="replace").strip())
+        if unit.startswith("telperion-heavy-") and unit.endswith(".scope"):
+            found.add(unit)
+        stat = proc(at, "stat")
+        if not stat or b")" not in stat:
+            break
+        fields = stat[stat.rindex(b")") + 2:].split()
+        if len(fields) < 2 or not fields[1].isdigit():
+            break
+        at = int(fields[1])
+    return found
+
+
+def own_scope():
+    """The queue scope this process runs in: cgroup first, TELPERION_UNIT fallback for tests."""
+    group = os.path.basename(proc(os.getpid(), "cgroup").decode(errors="replace").strip())
+    if group.startswith("telperion-heavy-") and group.endswith(".scope"):
+        return group
+    unit = os.environ.get("TELPERION_UNIT", "")
+    if unit.startswith("telperion-heavy-") and unit.endswith(".scope"):
+        return unit
+    return None
+
+
+def pause_budget_of(job):
+    """Total paused seconds a running job's limits allow (0 for an old-script card job)."""
+    if "pause_budget" in job:
+        return job["pause_budget"]
+    return 0 if job.get("card") else PAUSE_BUDGET_MINUTES * MINUTE
+
+
+def check_disturbance(desk, allowed_scopes, baseline_pids):
+    """Returns (reason, outside_pids) if an outside GPU job disturbs the quiet window."""
+    apps = desk.card_apps()
+    if apps is None:
+        return None, set()
+    if not apps:
+        return "nvidia-smi gave no reading", set()
+    if apps["foreign"] * 2 >= apps["total"]:
+        return "other programs use half the card", set()
+    outside = set()
+    for pid, (unit, cmd, _used) in apps["pids"].items():
+        if unit in allowed_scopes:
+            continue
+        if not unit and born(pid) is None:
+            continue
+        if b"telperion" in cmd:
+            return f"unqueued telperion process {pid} on the card", set()
+        if baseline_pids is not None and pid not in baseline_pids:
+            return f"outside GPU process {pid} started on the card", set()
+        outside.add(pid)
+    for pid, sm in desk.card_busy().items():
+        if sm < FOREIGN_SM:
+            continue
+        unit = (apps["pids"][pid][0] if pid in apps["pids"]
+                else os.path.basename(proc(pid, "cgroup").decode(errors="replace").strip()))
+        if unit in allowed_scopes or (not unit and born(pid) is None):
+            continue
+        return f"outside GPU process {pid} active at {sm} %", set()
+    return None, outside
+
+
+def stdin_eof(fd):
+    """Non-blocking EOF check on `fd`; drains any input written to it."""
+    ready, _, _ = select.select([fd], [], [], 0)
+    if not ready:
+        return False
+    return os.read(fd, 64) == b""
+
+
+def quiet(desk, files, seconds, stdin_fd=None, out=None):
+    """Pauses other running queue jobs for at most `seconds` until stdin closes."""
+    stdin_fd = sys.stdin.fileno() if stdin_fd is None else stdin_fd
+    out = sys.stdout if out is None else out
+    owner = own_scope()
+    scopes = desk.scopes()
+    if not owner or scopes is None:
+        say("quiet must run inside a --card or --share job")
+        return 2
+    mine = next((j for j in tickets(files, scopes)
+                 if j["unit"] == owner and j["state"] == "running" and j.get("card")), None)
+    if not mine:
+        say("quiet must run inside a --card or --share job")
+        return 2
+
+    def stop(number, _frame):
+        ignore_signals()
+        raise Stopped(number)
+
+    prev = {}
+    for each in SIGNALS:
+        prev[each] = signal.getsignal(each)
+        if prev[each] != signal.SIG_IGN:
+            signal.signal(each, stop)
+
+    q_lock = queue_lock = guard = None
+    units, token, active_units = [], None, ()
+    try:
+        while True:
+            if stdin_eof(stdin_fd):
+                return 0
+            q_lock = lock(files.quiet)
+            if not q_lock:
+                time.sleep(0.1)
+                continue
+            reap_stale_quiet(desk, files)
+            queue_lock = lock(files.queue, tries=10)
+            if not queue_lock:
+                fcntl.flock(q_lock, fcntl.LOCK_UN)
+                q_lock.close()
+                q_lock = None
+                time.sleep(0.1)
+                continue
+            scopes = desk.scopes()
+            if scopes is None:
+                for held in (queue_lock, q_lock):
+                    fcntl.flock(held, fcntl.LOCK_UN)
+                    held.close()
+                queue_lock = q_lock = None
+                time.sleep(0.25)
+                continue
+            jobs = tickets(files, scopes)
+            if not any(j["unit"] == owner and j["state"] == "running" and j.get("card") for j in jobs):
+                say("quiet must run inside a --card or --share job")
+                return 2
+            excluded = ancestor_scopes() | {owner}
+            targets = [j for j in jobs if j["state"] == "running" and j["unit"] in scopes
+                       and j["unit"] not in excluded
+                       and not (files.runtime / f"{j['unit']}.row-waiting").exists()]
+            now = desk.now()
+            pauses = read_json(files.pauses)
+            wait_s = 0.0
+            for one in targets:
+                if paused_seconds(files, one["unit"], now) + seconds > pause_budget_of(one):
+                    wait_s = max(wait_s, 0.5)
+                else:
+                    last = float((pauses.get(one["unit"]) or {}).get("at", 0))
+                    if now - last < QUIET_GAP:
+                        wait_s = max(wait_s, QUIET_GAP - (now - last))
+            if wait_s > 0:
+                for held in (queue_lock, q_lock):
+                    fcntl.flock(held, fcntl.LOCK_UN)
+                    held.close()
+                queue_lock = q_lock = None
+                ready, _, _ = select.select([stdin_fd], [], [], min(wait_s, 0.5))
+                if ready and os.read(stdin_fd, 64) == b"":
+                    return 0
+                continue
+            units = [j["unit"] for j in targets]
+            active_units = {j["unit"] for j in jobs}
+            deadline = now + seconds
+            token = f"{os.getpid()}-{time.time_ns()}"
+            my_born = born(os.getpid()) or 0.0
+            if units:
+                state = {"token": token, "pid": os.getpid(), "born": my_born, "owner": owner,
+                         "units": units, "since": now, "deadline": deadline, "guard": None}
+                save_as(files.quiet_state, json.dumps(state))
+                guard = desk.start_guard(files, os.getpid(), my_born, token, deadline)
+                if not guard:
+                    files.quiet_state.unlink(missing_ok=True)
+                    units = []
+                    say("error: could not start thaw guard")
+                    return 1
+                state["guard"] = guard
+                save_as(files.quiet_state, json.dumps(state))
+            for u in units:
+                desk.freeze(u)
+            if units and QUIET_DRAIN > 0:
+                time.sleep(QUIET_DRAIN)
+            allowed = {owner} | set(units)
+            why, baseline = check_disturbance(desk, allowed, None)
+            if why:
+                say(f"quiet window disturbed: {why}")
+                return DISTURBED_EXIT
+            out.write("quiet\n")
+            out.flush()
+            while True:
+                left = deadline - desk.now()
+                if left <= 0:
+                    say(f"quiet window ended at its {seconds} s limit before the caller finished")
+                    return LIMIT_EXIT
+                ready, _, _ = select.select([stdin_fd], [], [], min(left, QUIET_POLL))
+                if ready:
+                    if os.read(stdin_fd, 64) == b"":
+                        why, _ = check_disturbance(desk, allowed, baseline)
+                        if why:
+                            say(f"quiet window disturbed: {why}")
+                            return DISTURBED_EXIT
+                        return 0
+                else:
+                    why, _ = check_disturbance(desk, allowed, baseline)
+                    if why:
+                        say(f"quiet window disturbed: {why}")
+                        return DISTURBED_EXIT
+    except Stopped as stopped:
+        return 128 + stopped.args[0]
+    finally:
+        ignore_signals()
+        if units:
+            finish_quiet(desk, files, token, active_units)
+            desk.stop_guard(guard)
+        for held in (queue_lock, q_lock):
+            if held:
+                fcntl.flock(held, fcntl.LOCK_UN)
+                held.close()
+        for each, handler in prev.items():
+            signal.signal(each, handler)
+
+
+def _thaw(desk, files, pid, expected_born, token, deadline):
+    """External guard started in its own unit: thaws when `pid` exits or `deadline` passes."""
+    pidfd = None
+    try:
+        pidfd = os.pidfd_open(pid)
+        if abs((born(pid) or -1.0) - expected_born) > 0.05:
+            os.close(pidfd)
+            pidfd = None
+    except OSError:
+        pidfd = None
+    if pidfd is not None:
+        try:
+            while True:
+                left = deadline - desk.now()
+                if left <= 0:
+                    break
+                ready, _, _ = select.select([pidfd], [], [], min(left, 1.0))
+                if ready:
+                    break
+        finally:
+            os.close(pidfd)
+    prev = {each: signal.getsignal(each) for each in SIGNALS}
+    ignore_signals()
+    try:
+        held = lock(files.quiet, tries=20)
+        if held:
+            try:
+                finish_quiet(desk, files, token)
+            finally:
+                fcntl.flock(held, fcntl.LOCK_UN)
+                held.close()
+        else:
+            state = read_json(files.quiet_state)
+            if state.get("token") == token:
+                for unit in state.get("units", ()):
+                    desk.thaw(unit)
+    finally:
+        for each, handler in prev.items():
+            signal.signal(each, handler)
+    return 0
+
+
 # Command line
 
 def without_flock(command, card):
@@ -1169,10 +1603,18 @@ def parse_rank(argv):
     return argv[0], options.name, getattr(options, "hours", None) or RANK_HOURS
 
 
+def parse_quiet(argv):
+    parser = argparse.ArgumentParser(prog="telperion-heavy quiet", allow_abbrev=False)
+    parser.add_argument("--seconds", type=whole(1, MAX_QUIET), required=True,
+                        help=f"seconds to hold the card alone, 1 to {MAX_QUIET}")
+    return (parser.parse_args(argv[1:]).seconds,)
+
+
 def parse(argv, files):
     parser = argparse.ArgumentParser(
         prog="telperion-heavy", allow_abbrev=False, usage="see telperion-heavy --help",
-        description=__doc__.format(SHARED_GPU=SHARED_GPU, RANK_HOURS=RANK_HOURS, MOST_HOURS=MOST_HOURS),
+        description=__doc__.format(SHARED_GPU=SHARED_GPU, RANK_HOURS=RANK_HOURS,
+                                   MOST_HOURS=MOST_HOURS, MAX_QUIET=MAX_QUIET),
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("mem", type=whole(1), help="GB of memory, the job's cap")
     parser.add_argument("--card", action="store_true", help="the job needs the graphics card")
@@ -1207,6 +1649,10 @@ def main(argv, desk=None, files=None):
         return cancel(desk, files, int(argv[1]))
     if argv and argv[0] in RANKS:
         return set_rank(desk, files, *parse_rank(argv))
+    if argv and argv[0] == "quiet":
+        return quiet(desk, files, *parse_quiet(argv))
+    if len(argv) == 5 and argv[0] == "_thaw":
+        return _thaw(desk, files, int(argv[1]), float(argv[2]), argv[3], float(argv[4]))
     parser, options, command = parse(argv, files)
     # It would wait for ever, and hold the others up once it is the oldest.
     most = desk.memory()[0] / GB - RESERVE

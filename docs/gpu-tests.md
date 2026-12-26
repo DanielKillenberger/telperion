@@ -1,8 +1,13 @@
 # GPU tests beside the harness
 
 On the owner's desk a card test, a still or a page looked at once runs under
-`telperion-heavy <GB> --share`, beside others; anything that measures time
-runs under `--card`, alone ([heavy-queue.md](heavy-queue.md), "Which form").
+`telperion-heavy <GB> --share`, beside others ([heavy-queue.md](heavy-queue.md),
+"Which form"). To time frames without holding the card alone while growing or
+building, run under `--share` and spawn `telperion-heavy quiet --seconds N`
+(1 to 20 s) with an open stdin pipe around the timed loop: wait for its `quiet`
+line, measure, close stdin, and discard the result unless it exits `0` (`124`
+means the limit cut it short; `75` means an outside GPU job disturbed it).
+`--card` alone still works for Unreal and callers not yet changed.
 
 The render crate's GPU tests share the card with whatever else is open on
 it, the harness included. A test run that takes the driver's address
