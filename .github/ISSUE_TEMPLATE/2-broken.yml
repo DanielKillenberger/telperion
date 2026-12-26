@@ -17,7 +17,7 @@ body:
     id: address
     attributes:
       label: Where did it happen?
-      description: If it was on our website, copy the address from the top of your browser.
+      description: If it was on our website, copy the address from the top of your browser. Leave out the address of a gift or of any other private page, because everyone can read this report. Say "a gift" instead.
   - type: input
     id: device
     attributes:

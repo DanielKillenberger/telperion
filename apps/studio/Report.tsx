@@ -15,7 +15,7 @@ export function ReportDialog({ open, close, seen }: { open: boolean; close(): vo
     const at = dialog.current!;
     if (open && !at.open) at.showModal();
     if (!open && at.open) at.close();
-    if (open) { setOpened(false); setByHand(false); }
+    if (open) { setOpened(false); setByHand(false); setCopied(""); }
   }, [open]);
   const { url, paste, into } = open ? report({ tree: words.tree.trim(), wrong: words.wrong.trim() }, seen) : { url: "" };
   const field = (at: keyof Words) => ({
@@ -34,9 +34,10 @@ export function ReportDialog({ open, close, seen }: { open: boolean; close(): vo
     dialog.current?.querySelector<HTMLElement>("#add-" + at)?.focus();
     return false;
   };
-  const copy = () => {
+  const copy = async () => {
     if (!paste || !answered()) return;
-    navigator.clipboard.writeText(paste).then(() => setCopied(paste), () => setByHand(true));
+    // Without a clipboard the text is shown to be copied by hand.
+    try { await navigator.clipboard.writeText(paste); setCopied(paste); } catch { setByHand(true); }
   };
   const ready = !paste || copied === paste || byHand;
   return <dialog className="library" ref={dialog} aria-label="Can’t get the tree you want?" onClose={close}>
@@ -51,6 +52,7 @@ export function ReportDialog({ open, close, seen }: { open: boolean; close(): vo
       {paste && <div className="plain" role="status">
         {ready ? `${byHand ? "Select this text and copy it. " : "Copied. "}On GitHub, paste it into the box “${into}”.`
           : "This is too much for a link. Copy it first, then paste it on GitHub."}
+        {ready && !byHand && <button type="button" onClick={copy}>Copy again</button>}
         {byHand && <textarea aria-label="Text to copy" readOnly value={paste} onFocus={event => event.target.select()}/>}
       </div>}
       <p className="hint">{opened ? "Your report is open in a new tab. Read it there and send it yourself. It is not sent until you do."

@@ -37,6 +37,7 @@ Part of `telperion-1-0`.
 - GitHub's sign-in page carries the link percent-encoded once more. Measured on 26 Dec 2026 with made-up text: 6,802 characters in that form came through, 7,002 failed, and at 8,102 the words were lost without a message. The Studio stays under 6,000. Past that it first leaves the list of changed parameters to the address, then has the person copy the rest before GitHub opens (builder, 26 Dec 2026).
 - The address of a planted gift, and a look kept on one computer, never enter a report: the tree is written out in full instead. Obstacles and cuts are named, since no address holds them (builder, 26 Dec 2026).
 - The version is the release and the commit of the page, because two builds of one release can grow different trees (builder, 26 Dec 2026).
+- An address of a tree with every parameter changed is 19,469 characters long, and a blend of four species taken into the editor up to 11,113. The live site answered addresses of 60,000 characters, so they need no shorter form (builder, measured 26 Dec 2026).
 - Only one label is new, `cannot be grown yet`. The other two forms use `bug` and `enhancement`, which exist (builder, 26 Dec 2026).
 - GitHub reads issue forms from the default branch only. Until the merge the filled-in form is shown by a stand-in made from the same file and the real link (builder, 26 Dec 2026).
 

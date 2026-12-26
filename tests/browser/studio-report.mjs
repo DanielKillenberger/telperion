@@ -115,7 +115,20 @@ async function walk(kind, screen) {
   await shot("copied");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert(copied.startsWith(long) && copied.includes("Address: https://"));
+  // Something else was copied meanwhile, such as a code to sign in.
+  await page.evaluate(() => navigator.clipboard.writeText("123456"));
+  await button("Copy again").click();
+  await page.waitForFunction(async text => await navigator.clipboard.readText() === text, copied);
   await (await follow()).close();
+  await button("Close").click();
+
+  // Without a clipboard the text is there to be copied by hand.
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }));
+  await stuck.click();
+  await button("Copy the report").click();
+  assert.equal(await dialog.getByLabel("Text to copy").inputValue(), copied);
+  await sound();
+  await page.evaluate(() => delete navigator.clipboard);
   await button("Close").click();
 
   // The library's last tile leads there too.

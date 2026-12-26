@@ -39,5 +39,5 @@ body:
     id: details
     attributes:
       label: From Tree Studio
-      description: Tree Studio fills this in. If it asked you to copy something, paste it here. Otherwise leave it as it is.
+      description: Tree Studio fills this in. If it asked you to paste something into this box, do it here. Otherwise leave it as it is.
       render: text
