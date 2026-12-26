@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**A crown's inner leaves no longer come and go every other year.** You change no code and no saved family. The same seed grows a slightly different tree.
+
+- **A growing beech keeps its inner crown.** From about age 20 its shaded branches stood bare one year and full the next, up to 42 % of its leaves. Now at most 2 % come and go in any three years. Leaves in poor light are renewed by the share of their cost they earn, in every species.
+- **A limb that no longer pays for its wood is shed**, even with a tuft of leaves left on it.
+- **The same seed grows a slightly different tree, in every species but the date palm.** Mean leaf counts of the shipped species stay within 9 %, but for the Scots pine, which shows 19 % more needles. Heights and widths stay within about 5 %. No setting brings the old tree back.
+- **Saved families stay valid.** No parameter is new, changed or gone.
+
 ## 0.6.1
 
 26 Dec 2026 · Against 0.6.0. The npm package.

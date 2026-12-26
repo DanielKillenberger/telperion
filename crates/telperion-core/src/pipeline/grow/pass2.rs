@@ -726,7 +726,8 @@ pub fn run_pass2b_turnover(
                 r_ls,
                 n_sap,
             );
-            let shed = f64::from(round_half_up_u32(shed_area_by_seg[i] / a_f));
+            // Not rounded first: half a shoot would turn on the last digit.
+            let shed = shed_area_by_seg[i] / a_f;
             let draw = unit_f64(key_mix(
                 arena.segs[i].key,
                 u64::from(year),

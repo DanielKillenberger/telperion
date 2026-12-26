@@ -56,126 +56,153 @@ A part of a shoot is settled by a keyed draw, as the bearer sink does today. A l
 | opening by degree only | 6.49 / 2.62 / 5.62 % | 23 |
 | **both** | **0.54 / 0.51 / 1.59 %** | **0** |
 
-With both, no other shipped species rises by more than 0.3 points on its preset seed (ordinary, 0.23 to 0.53 %).
-
-Size at the preset age, change of the mean over seeds 1 to 8 (one age, leaves counted, not yet leaf area or build time):
-
-| Species | Leaves | Height | Width |
-|---|---|---|---|
-| European beech | -7.3 % | -1.3 % | -1.2 % |
-| Scots pine | **+18.9 %** | -1.1 % | -0.7 % |
-| Yoshino cherry | **+8.0 %** | -4.0 % | -1.2 % |
-| Laurelin | -5.1 % | -5.1 % | -4.9 % |
-| Japanese maple | -3.2 % | -3.1 % | -4.0 % |
-| Telperion | -0.4 % | -3.8 % | -4.5 % |
-| Weeping willow | -2.1 % | -1.5 % | -2.7 % |
-| silver birch, ordinary, oak, spruce, date palm | 0 to +1.8 % | -0.4 to +0.1 % | -0.3 to +0.7 % |
-
-The pine's gain holds on all eight seeds; its cause is below.
 
 Rejected: renewing in plain proportion to earnings over cost. It also cures the beech, but the leaves it keeps at a loss drain the tree: on the preset seeds the Japanese maple lost 40 % of its leaves and 18 % of its height, laurelin 33 % and 26 %.
 
-
 Other slopes also cure the beech: opening by the surplus over what was earned (0.87 / 0.40 / 1.73 %), and steeper renewal, which shrinks the trees more. None was fitted. Filling is full at twice the cost because each square metre's surplus then pays for a whole new one beside it.
 
-## A limb that no longer pays goes (`40a5639ab`; which costs count is open)
+## A limb that no longer pays goes (`8625418fa`)
 
-The figures further down this page were taken before this rule and will be replaced when it is settled.
+A limb used to be shed only with no leaf at all and no live tip, two years on end. Leaves now thin by degree, so that almost never came and long limbs hung on with one tuft. Each side limb is now judged with all it carries: what its leaves earn against the upkeep of those leaves and the wood that is there, over the same two years. Building a leaf is judged once, when it is renewed. No new parameter, leaf count or species branch.
 
-A limb used to be shed only with no leaf at all and no live tip, two years on end. Leaves now thin by degree, so that almost never came and long limbs hung on with one tuft ([pine 8 and 15, laurelin 15](thin-limbs-before-after.jpg)). Each side limb is now judged with all it carries: what its leaves earn against what they and the wood that is there cost, over the same two years.
+Three ways to charge for the leaves were measured. Limbs on the stem with under a tenth of their peak leaf, mean per tree over six seeds and the 11 years around the preset age:
 
-A first form (`e7e7f8846`) also shed shoots that had no leaf yet. It cost Chamaerops 93 % and Yucca brevifolia 88 % of their leaves, and lasted one commit.
-
-The rule bares the lower half of the test rosemary, an evergreen ([sheet](rosemary-rules.jpg)). Three readings of the cost of leaves, measured:
-
-| Limbs under a tenth of their peak leaf, per tree | Scots pine | Norway spruce | Laurelin | Beech |
+| Rule | Scots pine | Norway spruce | Laurelin | Beech |
 |---|---|---|---|---|
 | Old law | 5.5 of 73 | 6.8 | 1.9 | 3.3 |
 | New leaf law, old limb rule | 7.0 of 80 | 6.4 | 1.8 | 2.5 |
-| A: leaves at full cost (built) | 4.1 of 77 | 0.9 | 0.9 | 1.9 |
-| B: leaves at their upkeep | 5.7 of 78 | 4.1 | 1.3 | 2.1 |
+| A: leaves at full cost | 4.1 of 77 | 0.9 | 0.9 | 1.9 |
+| **B: leaves at their upkeep (built)** | 5.7 of 78 | 4.1 | 1.3 | 2.1 |
 | C: as A, after the leaves' own life | 6.3 of 79 | 4.0 | 0.9 | not measured |
 
-## The pine: more needles drawn, hardly more grown
+A clears most, but bares the lower half of an evergreen shrub ([rosemary](rosemary-rules.jpg)), so the host chose B (26 Dec 2026). With B the other shipped species go: Japanese maple 1.79 to 1.03, telperion 3.44 to 2.47, weeping willow 0.94 to 0.58, Yoshino cherry 1.52 to 1.02, silver birch 0.65 to 0.53, oak 0.20 to 0.15, ordinary 0.21 to 0.47.
 
-Its leaf area grows only 2.6 % (183.7 to 188.4 m², mean of seeds 1 to 8). A needle shoot is drawn only where a leafy twig has length for it, and the pine always has more needle area than its leafy twigs have room for. The old rule left many twigs bare. Now about 27 % more pieces of branch carry needles (seed 1: 10,111 to 12,840), so more of the same area is drawn.
+A first form (`e7e7f8846`) also shed shoots that had no leaf yet. It cost Chamaerops 93 % and Yucca brevifolia 88 % of their leaves, was caught by the library run, and lasted one commit.
 
-Leaf area of the other three, same seeds: cherry 89.0 to 95.0 m² (+6.7 %), beech 351.5 to 326.0 (-7.3 %), laurelin 708.1 to 672.0 (-5.1 %). The other species' leaf area and every build time are still to be measured.
+## R2: the beech, and the other shipped species
 
-## The four species over 5 %, before and after
+| Beech, ages 20 to 60 | Worst triple before | After | Triples over 2 %, before and after |
+|---|---|---|---|
+| seed 42 | 41.99 % | 0.52 % | 23 / 0 of 41 |
+| seed 8 | 30.96 % | 0.50 % | 22 / 0 |
+| seed 15 | 25.26 % | 1.52 % | 28 / 0 |
 
-Preset age, seeds 42, 8 and 15, before above, after below: [beech](european-beech-before-after.jpg), [pine](scots-pine-before-after.jpg), [cherry](yoshino-cherry-before-after.jpg), [laurelin](laurelin-before-after.jpg).
+Worst of the others after: date palm 0.71, weeping willow 0.62, ordinary 0.53 (0.23 before, the largest rise), silver birch 0.35, oak 0.18, laurelin 0.13, telperion 0.09, spruce 0.06, pine, maple and cherry 0.00 %.
 
-- Beech: same trees, slightly more open; the 7 % is hard to see.
-- Pine: same trees, crown a little denser. Seeds 8 and 15 show thin, nearly bare limbs under the crown that were not there before.
-- Cherry: blossom slightly denser, crown a little lower. Seed 8 changes its outline.
-- Laurelin: seed 8 loses part of its flat top and shows a gap; seed 15 gains one thin low limb with a single tuft.
+Kept test (R4): `crates/telperion-core/tests/leaves_stay.rs`.
 
-Because of those thin limbs, limbs on the stem with under a tenth of their peak leaf were counted, mean per tree over six seeds and the 11 years around the preset age:
+## R6: size, leaf area and build time
 
-| Species | Before | After |
-|---|---|---|
-| Scots pine | 5.45 of 72.7 limbs | **6.98 of 79.5** |
-| ordinary | 0.21 | 0.48 |
-| European beech | 3.32 | 2.53 |
-| Laurelin | 1.91 | 1.79 |
-| Yoshino cherry | 1.52 | 0.98 |
-| Japanese maple | 1.79 | 1.03 |
-| Norway spruce | 6.79 | 6.38 |
-| Telperion | 3.44 | 3.05 |
-| Weeping willow | 0.94 | 0.67 |
-| Oregon white oak | 0.20 | 0.15 |
-| silver birch | 0.65 | 0.65 |
+Mean over seeds 1 to 8 at the preset age.
 
-So such limbs are not new, and most species have fewer. The pine has more, and seed 15 most of all (6 before, 15 after at its preset age).
+| Species | Leaves drawn | Height | Width | Leaf area, m² |
+|---|---|---|---|---|
+| European beech | **-7.3 %** | -1.5 % | -1.0 % | 351.5 to 326.1 (**-7.2 %**) |
+| Scots pine | **+19.0 %** | -1.1 % | -0.6 % | 183.7 to 188.5 (+2.6 %) |
+| Yoshino cherry | **+8.2 %** | -4.0 % | -1.4 % | 89.0 to 95.0 (**+6.7 %**) |
+| Laurelin | **-5.1 %** | -5.0 % | **-5.1 %** | 708.1 to 671.8 (**-5.1 %**) |
+| Japanese maple | -3.2 % | -3.1 % | -4.2 % | 168.2 to 162.8 (-3.2 %) |
+| Telperion | -0.3 % | -3.8 % | -4.5 % | 666.1 to 663.9 (-0.3 %) |
+| Weeping willow | -2.1 % | -1.5 % | -2.7 % | 244.0 to 238.9 (-2.1 %) |
+| silver birch | +1.8 % | +0.1 % | 0 | 184.1 to 187.3 (+1.7 %) |
+| ordinary | +1.4 % | +0.1 % | +0.7 % | 132.7 to 134.5 (+1.4 %) |
+| Oregon white oak | +0.8 % | 0 | +0.1 % | 151.3 to 152.6 (+0.9 %) |
+| Norway spruce | +0.5 % | -0.4 % | -0.3 % | 481.7 to 482.6 (+0.2 %) |
+| date palm | 0 | 0 | 0 | 118.0 to 118.0 |
+
+Over 5 %, and why:
+
+- **Beech, laurelin:** the old rule refilled every room in a bright year. The mean year now holds what the light pays for.
+- **Cherry:** twigs just under break-even keep part of their leaf instead of none.
+- **Pine:** hardly more leaf, but drawn on more twigs. Needles are drawn only where a leafy twig has length for them, and the pine always has more needle area than room. About 27 % more pieces now carry needles (seed 1).
+
+The host saw these four on three seeds and moved no form row (26 Dec 2026): [beech](european-beech-before-after.jpg), [pine](scots-pine-before-after.jpg), [cherry](yoshino-cherry-before-after.jpg), [laurelin](laurelin-before-after.jpg). Some [thin limbs](thin-limbs-before-after.jpg) are still there: pine 15 has one low limb with a tuft that it did not have before.
+
+**Wood to draw.** The weeping willow's crown keeps more shaded shoots, so its wood curve has 7.4 % more points at age 40 (45,430 to 48,791, mean of 25 seeds). Its cap in `tests/organic_twigs.rs` went from 46,000 to 49,400. No other cap moved.
+
+BUILD_TIMES
+
+## A leaf life of part of a year
+
+A leaf life such as 1.5 years drops half a shoot of leaf at a time. The old rule rounded that to whole shoots before renewing it, so two spruces a billionth of a year apart in leaf life lost 2 shoots or 1, and drifted apart: the drawn crown jumped by up to 5.1 % of its evergreen leaf (median of 25 seeds). With renewal by share and the rounding kept, that grew to 7.9 %. The lost leaf now goes to the keyed draw unrounded, and the jump is 0 on all 25 seeds.
+
+Every shipped species keeps its leaves for whole years, so this line moves none of them. Six library species do not: cork oak loses 0.4 % more leaf and bramble 0.5 %, the other four under 0.1 %. The library table was taken before the line; the cork oak's row is corrected.
+
+## R7, R8: what the owner looks at
+
+- "Grow from here" on the built page, default settings, which is seed 1: [years 41 to 44](owner/beech-grow-from-here-41-to-44.jpg). Before, the trunk shows through in 41 and 43 and is covered in 42 and 44; after, the crown stays filled. On that seed 21 to 33 % of the leaves flipped before and at most 0.8 % do after. The film of 40 to 48 is in the ignored `raw/`. Recorded headless, because MergeFoundry's browser has no WebGPU adapter.
+- One photograph beside one render, before and after, in `owner/`: beech, hawthorn, pine.
+
+Photographs: beech by AnemoneProjectors, CC BY-SA 2.0 (`.flow/references/european-beech/README.md`); [hawthorn](https://commons.wikimedia.org/wiki/File:Crataegus_monogyna_in_flower_on_Smeardon_Down.jpg) by Nilfanion, CC BY-SA 3.0; [Scots pine](https://commons.wikimedia.org/wiki/File:Harilik_m%C3%A4nd_(pinus_sylvestris).JPG) by Janno Mikk, CC BY-SA 3.0. All cropped and resized.
 
 ## Old trees still shed their lower limbs
 
-Beech, oak and pine at 100 and 150 years, seeds 42, 8 and 15. The lowest living limb stays within 0.15 m of where it was, but for beech 42 (2.16 to 1.28 m, one limb kept that was shed before). Limbs shed from the stem by 150:
+Beech, oak and pine grown to 150 years, seeds 42 / 8 / 15:
 
-| | Before | After |
+| | Lowest living limb, m | Limbs shed from the stem |
 |---|---|---|
-| Beech | 15 / 20 / 22 | 15 / 22 / 18 |
-| Oak | 18 / 14 / 33 | 22 / 19 / 30 |
-| Pine | 202 / 227 / 239 | 166 / 190 / 219 |
+| Beech | 2.16 / 2.90 / 2.48 to 2.16 / 2.90 / 2.77 | 15 / 20 / 22 to 16 / 21 / 19 |
+| Oak | 2.89 / 2.53 / 1.40, unchanged | 18 / 14 / 33 to 21 / 19 / 29 |
+| Pine | 4.10 / 4.64 / 3.38 to 4.38 / 4.79 / 4.40 | 202 / 227 / 239 to 170 / 192 / 223 |
 
-Two things did change. The pine sheds 8 to 18 % fewer limbs. And more small twigs inside the crown stay alive nearly bare: at 150 the pine has 704 to 1,072 of them where it had 152 to 251, of 8,000 to 11,000 pieces; the oak 730 to 1,233 where it had 198 to 759, of 28,000 to 38,000. Heights at 150 are 0.7 to 4.5 % lower.
+More small twigs inside the old pine stay alive nearly bare: 354 / 436 / 400 where there were 152 / 251 / 250, of 7,500 to 9,800 pieces. They do not show in [the pictures](scots-pine-150-years-before-after.jpg). Its leaf area at 150 goes from 240.9 / 167.4 / 152.5 to 220.4 / 165.8 / 142.8 m².
 
 ## R5: the library species
 
-The live site publishes only the shipped presets. The wider set is the 190 species of `publish-set.json` on `origin/species/pilot-ten-approved`, each measured on its own seed from its age to four years on. Over 2 %: 70 before, 17 after.
+The live site publishes only the shipped presets. The wider set is the 190 species of `publish-set.json` on `origin/species/pilot-ten-approved`, each measured on its own seed from its age to four years on. Over 2 %: 70 before, 17 after. They get no further law work here.
 
-Bismarckia 32.3, Pandanus 29.4 (was 15.6), Syagrus 26.8, Roystonea 26.5, Cocos 25.7, Washingtonia filifera 23.7, Laurus nobilis 19.7 (was 15.6), Hibiscus 18.2 (was 31.2), Corylus 15.5 (was 23.4), Phoenix canariensis 14.6, Trachycarpus 14.5, Yucca brevifolia 12.0, Washingtonia robusta 11.5, Chamaerops 4.3, Rhus typhina 4.0, Plumeria 3.8 (was 1.1), Buxus 3.8 (was 3.2).
+| Species | Before | After |
+|---|---|---|
+| Bismarckia nobilis | 32.3 % | 32.3 % |
+| Pandanus tectorius | 15.6 % | **32.0 %** |
+| Syagrus romanzoffiana | 26.8 % | 26.8 % |
+| Roystonea regia | 26.5 % | 26.5 % |
+| Cocos nucifera | 25.7 % | 25.7 % |
+| Washingtonia filifera | 23.7 % | 23.7 % |
+| Hibiscus syriacus | 31.2 % | 18.2 % |
+| Corylus avellana | 23.4 % | 15.6 % |
+| Phoenix canariensis | 14.6 % | 14.6 % |
+| Trachycarpus fortunei | 14.5 % | 14.5 % |
+| Yucca brevifolia | 16.5 % | 12.0 % |
+| Laurus nobilis | 15.6 % | 11.7 % |
+| Washingtonia robusta | 11.5 % | 11.5 % |
+| Chamaerops humilis | 4.3 % | 4.3 % |
+| Rhus typhina | 8.5 % | 4.0 % |
+| Plumeria rubra | 1.1 % | **3.8 %** |
+| Buxus sempervirens | 3.2 % | 3.0 % |
 
-The palms' figures do not change at all. Cocos and Trachycarpus keep a nearly steady leaf count, so a small crown climbing through the cells is the likely reading, not proven. Hibiscus still rises in two-year steps and Laurus drops in single years, under both laws; the cause is not known.
+- **The nine palms** do not change at all. A small crown climbing through the cells is the likely reading, not proven.
+- **Pandanus** carries a few dozen heads at most, each of 1.15 m². Its heads were followed from year 33 to 41: each stays about three years, falls and does not come back, in all of the 89 read. One head more or less fills or empties a cell.
+- **The others'** cause is not known.
 
-Leaves, height or width moving by more than 10 % (one seed each, so part of this is one specimen's chance): 24 species.
+Leaves, height or width moved by more than 10 % in 25 species, one seed each, so part of this is one specimen's chance. The median change is 0, and 130 of 190 stay within 5 % on all three.
 
 | Species | Leaves | Height | Width |
 |---|---|---|---|
-| Quercus ilex | -29.0 % | +4.2 % | -0.3 % |
+| Quercus ilex | -29.9 % | +4.2 % | -0.4 % |
+| Pandanus | -29.4 % | +0.3 % | -4.6 % |
+| Quercus suber | -22.8 % | -0.8 % | +0.2 % |
 | Crataegus monogyna (owner-accepted pilot) | -22.0 % | 0 | +0.6 % |
-| Quercus suber | -21.6 % | -0.8 % | +0.4 % |
-| Ceratonia | -20.7 % | -0.1 % | -2.5 % |
+| Ceratonia | -21.0 % | -0.1 % | -2.4 % |
 | Philadelphus | -16.1 % | 0 | +0.5 % |
-| Metrosideros | -16.1 % | -2.5 % | -1.3 % |
+| Metrosideros | -14.8 % | 0 | -1.1 % |
+| Ficus macrophylla | -14.1 % | -1.0 % | +1.7 % |
 | Hibiscus | -13.5 % | 0 | +0.3 % |
-| Ficus macrophylla | -13.3 % | -0.9 % | +1.8 % |
-| Ilex aquifolium | -12.8 % | 0 | -0.1 % |
-| Artocarpus | -12.4 % | -0.9 % | +1.2 % |
-| Cedrus libani | -11.6 % | -0.3 % | -2.8 % |
+| Ilex aquifolium | -12.9 % | 0 | -0.2 % |
 | Ligustrum | -11.4 % | 0 | +0.7 % |
+| Cedrus libani | -11.3 % | -0.4 % | -3.9 % |
+| Artocarpus | -11.2 % | -1.7 % | +0.6 % |
 | Carya ovata | -0.5 % | -7.3 % | -17.4 % |
-| Pinus cembra | +9.6 % | +10.2 % | -0.9 % |
-| Fraxinus | +10.1 % | -5.1 % | -4.1 % |
-| Sequoia | +10.3 % | +2.1 % | +1.5 % |
-| Swietenia | +10.3 % | -0.6 % | -2.0 % |
-| Eucalyptus globulus | +12.2 % | +2.5 % | +4.6 % |
-| Agathis | +12.3 % | -0.5 % | +4.3 % |
-| Pinus mugo | +12.4 % | -6.5 % | +1.4 % |
-| Hesperocyparis | +13.4 % | -0.5 % | -1.5 % |
-| Eucalyptus deglupta | +15.4 % | +0.5 % | +1.0 % |
-| Aloidendron | +23.0 % | +29.3 % | -4.8 % |
-| Pandanus | +47.1 % | +13.3 % | +0.1 % |
+| Fraxinus | +10.0 % | -5.3 % | -3.9 % |
+| Sequoia | +10.2 % | +2.1 % | +1.6 % |
+| Picea pungens | +10.8 % | +2.7 % | +0.6 % |
+| Swietenia | +11.4 % | -0.3 % | +5.2 % |
+| Pinus mugo | +11.7 % | -6.3 % | +1.6 % |
+| Eucalyptus globulus | +12.2 % | +2.8 % | +4.6 % |
+| Hesperocyparis | +12.6 % | -0.4 % | -0.2 % |
+| Agathis | +13.0 % | -0.4 % | +4.6 % |
+| Eucalyptus deglupta | +15.3 % | +0.6 % | +1.1 % |
+| Araucaria araucana | +16.0 % | +3.8 % | +10.6 % |
+| Aloidendron | +26.1 % | +29.5 % | -6.2 % |
 
-The median change is 0, and 129 of 190 stay within 5 % on all three.
+The [hawthorn](hawthorn-before-after.jpg) keeps its outline and its flowering outside on three seeds; its lower inside is more open. [Quercus ilex, Pandanus and Aloidendron](library-before-after.jpg): Aloidendron grows a clear trunk where it had none.
