@@ -1,4 +1,4 @@
-# A crown's inner leaves: cause, and the law proposed
+# A crown's inner leaves: cause, law and what it changes
 
 Base `885b5089d` (after the straight spruce, #388). Measured with `crates/telperion-core/examples/leaf_years.rs`, which draws each year of one growing tree and counts its leaves in half-metre cells as the spec defines.
 
@@ -40,7 +40,7 @@ Over the whole tree, years 40 to 48: of 5,474 times a leafy piece fell below bre
 
 Making the question one of degree, and changing nothing else, removes the cycle (below), which confirms the cause.
 
-## The law proposed (probed, not built)
+## The law (built in `99f8bd8d5`)
 
 Both answers become shares, from quantities the grower already has. No new parameter, no memory, no species branch.
 
@@ -71,6 +71,93 @@ Size at the preset age, change of the mean over seeds 1 to 8 (one age, leaves co
 | Weeping willow | -2.1 % | -1.5 % | -2.7 % |
 | silver birch, ordinary, oak, spruce, date palm | 0 to +1.8 % | -0.4 to +0.1 % | -0.3 to +0.7 % |
 
-The pine's gain holds on all eight seeds. Why it is so much larger than the others' is not known yet.
+The pine's gain holds on all eight seeds; its cause is below.
 
 Rejected: renewing in plain proportion to earnings over cost. It also cures the beech, but the leaves it keeps at a loss drain the tree: on the preset seeds the Japanese maple lost 40 % of its leaves and 18 % of its height, laurelin 33 % and 26 %.
+
+
+Other slopes also cure the beech: opening by the surplus over what was earned (0.87 / 0.40 / 1.73 %), and steeper renewal, which shrinks the trees more. None was fitted. Filling is full at twice the cost because each square metre's surplus then pays for a whole new one beside it.
+
+## The pine: more needles drawn, hardly more grown
+
+Its leaf area grows only 2.6 % (183.7 to 188.4 m², mean of seeds 1 to 8). A needle shoot is drawn only where a leafy twig has length for it, and the pine always has more needle area than its leafy twigs have room for. The old rule left many twigs bare. Now about 27 % more pieces of branch carry needles (seed 1: 10,111 to 12,840), so more of the same area is drawn.
+
+Leaf area of the other three, same seeds: cherry 89.0 to 95.0 m² (+6.7 %), beech 351.5 to 326.0 (-7.3 %), laurelin 708.1 to 672.0 (-5.1 %). The other species' leaf area and every build time are still to be measured.
+
+## The four species over 5 %, before and after
+
+Preset age, seeds 42, 8 and 15, before above, after below: [beech](european-beech-before-after.jpg), [pine](scots-pine-before-after.jpg), [cherry](yoshino-cherry-before-after.jpg), [laurelin](laurelin-before-after.jpg).
+
+- Beech: same trees, slightly more open; the 7 % is hard to see.
+- Pine: same trees, crown a little denser. Seeds 8 and 15 show thin, nearly bare limbs under the crown that were not there before.
+- Cherry: blossom slightly denser, crown a little lower. Seed 8 changes its outline.
+- Laurelin: seed 8 loses part of its flat top and shows a gap; seed 15 gains one thin low limb with a single tuft.
+
+Because of those thin limbs, limbs on the stem with under a tenth of their peak leaf were counted, mean per tree over six seeds and the 11 years around the preset age:
+
+| Species | Before | After |
+|---|---|---|
+| Scots pine | 5.45 of 72.7 limbs | **6.98 of 79.5** |
+| ordinary | 0.21 | 0.48 |
+| European beech | 3.32 | 2.53 |
+| Laurelin | 1.91 | 1.79 |
+| Yoshino cherry | 1.52 | 0.98 |
+| Japanese maple | 1.79 | 1.03 |
+| Norway spruce | 6.79 | 6.38 |
+| Telperion | 3.44 | 3.05 |
+| Weeping willow | 0.94 | 0.67 |
+| Oregon white oak | 0.20 | 0.15 |
+| silver birch | 0.65 | 0.65 |
+
+So such limbs are not new, and most species have fewer. The pine has more, and seed 15 most of all (6 before, 15 after at its preset age).
+
+## Old trees still shed their lower limbs
+
+Beech, oak and pine at 100 and 150 years, seeds 42, 8 and 15. The lowest living limb stays within 0.15 m of where it was, but for beech 42 (2.16 to 1.28 m, one limb kept that was shed before). Limbs shed from the stem by 150:
+
+| | Before | After |
+|---|---|---|
+| Beech | 15 / 20 / 22 | 15 / 22 / 18 |
+| Oak | 18 / 14 / 33 | 22 / 19 / 30 |
+| Pine | 202 / 227 / 239 | 166 / 190 / 219 |
+
+Two things did change. The pine sheds 8 to 18 % fewer limbs. And more small twigs inside the crown stay alive nearly bare: at 150 the pine has 704 to 1,072 of them where it had 152 to 251, of 8,000 to 11,000 pieces; the oak 730 to 1,233 where it had 198 to 759, of 28,000 to 38,000. Heights at 150 are 0.7 to 4.5 % lower.
+
+## R5: the library species
+
+The live site publishes only the shipped presets. The wider set is the 190 species of `publish-set.json` on `origin/species/pilot-ten-approved`, each measured on its own seed from its age to four years on. Over 2 %: 70 before, 17 after.
+
+Bismarckia 32.3, Pandanus 29.4 (was 15.6), Syagrus 26.8, Roystonea 26.5, Cocos 25.7, Washingtonia filifera 23.7, Laurus nobilis 19.7 (was 15.6), Hibiscus 18.2 (was 31.2), Corylus 15.5 (was 23.4), Phoenix canariensis 14.6, Trachycarpus 14.5, Yucca brevifolia 12.0, Washingtonia robusta 11.5, Chamaerops 4.3, Rhus typhina 4.0, Plumeria 3.8 (was 1.1), Buxus 3.8 (was 3.2).
+
+The palms' figures do not change at all. Cocos and Trachycarpus keep a nearly steady leaf count, so a small crown climbing through the cells is the likely reading, not proven. Hibiscus still rises in two-year steps and Laurus drops in single years, under both laws; the cause is not known.
+
+Leaves, height or width moving by more than 10 % (one seed each, so part of this is one specimen's chance): 24 species.
+
+| Species | Leaves | Height | Width |
+|---|---|---|---|
+| Quercus ilex | -29.0 % | +4.2 % | -0.3 % |
+| Crataegus monogyna (owner-accepted pilot) | -22.0 % | 0 | +0.6 % |
+| Quercus suber | -21.6 % | -0.8 % | +0.4 % |
+| Ceratonia | -20.7 % | -0.1 % | -2.5 % |
+| Philadelphus | -16.1 % | 0 | +0.5 % |
+| Metrosideros | -16.1 % | -2.5 % | -1.3 % |
+| Hibiscus | -13.5 % | 0 | +0.3 % |
+| Ficus macrophylla | -13.3 % | -0.9 % | +1.8 % |
+| Ilex aquifolium | -12.8 % | 0 | -0.1 % |
+| Artocarpus | -12.4 % | -0.9 % | +1.2 % |
+| Cedrus libani | -11.6 % | -0.3 % | -2.8 % |
+| Ligustrum | -11.4 % | 0 | +0.7 % |
+| Carya ovata | -0.5 % | -7.3 % | -17.4 % |
+| Pinus cembra | +9.6 % | +10.2 % | -0.9 % |
+| Fraxinus | +10.1 % | -5.1 % | -4.1 % |
+| Sequoia | +10.3 % | +2.1 % | +1.5 % |
+| Swietenia | +10.3 % | -0.6 % | -2.0 % |
+| Eucalyptus globulus | +12.2 % | +2.5 % | +4.6 % |
+| Agathis | +12.3 % | -0.5 % | +4.3 % |
+| Pinus mugo | +12.4 % | -6.5 % | +1.4 % |
+| Hesperocyparis | +13.4 % | -0.5 % | -1.5 % |
+| Eucalyptus deglupta | +15.4 % | +0.5 % | +1.0 % |
+| Aloidendron | +23.0 % | +29.3 % | -4.8 % |
+| Pandanus | +47.1 % | +13.3 % | +0.1 % |
+
+The median change is 0, and 129 of 190 stay within 5 % on all three.
