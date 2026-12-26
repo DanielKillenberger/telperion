@@ -36,6 +36,10 @@ Somebody who plants our Norway spruce sees a dense, healthy tree: tiers of folia
 - It waits for the straight-trunk fix, because that changes how every spruce shoot rights itself.
 - It changes how the preset the owner accepted on 25 Dec looks, so the owner's word decides (R6).
 
+- **26 Dec 2026, the host, rows.** After R1 and R2 the first proposal was turned down as a third too short: 11 to 14 m at 30 years and 21 to 25 m at 60, width .50 or more at 60. The second was accepted, subject to the owner's look before the merge: `apicalControl` .70, `shootMaxM` 1.3, `basalBudRelease` .8, `whorlStrength` .8, `twigReachM` .42, `twigRadialScale` .6, `branchReadiness` 13. No physiology row moves. The record is `.flow/evidence/a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open/CAUSE.md`.
+- **26 Dec 2026, the host, cost at 12 years (R5).** All steps together go from 10k to between 15k and 18k triangles, more than the quarter this spec allows. Accepted: it is 5k to 8k triangles on the smallest tree, and that leaf is what clothes it.
+- **26 Dec 2026, the host, the mat at 12 years.** On some seeds the lowest limbs lie on the ground as a flat mat, because the leader nearly stands still from its second to its sixth year. That is in the grower and gets its own spec; here it is shown to the owner as it is, seed 1 included.
+
 ## Open Questions
 
 - None.

@@ -1209,15 +1209,15 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       "traits": {
         "form": {
           "acrotonyStart": 0.66,
-          "apicalControl": 0.75,
+          "apicalControl": 0.7,
           "apicalRelax": 0,
           "apicalRelaxHeightM": 0,
-          "basalBudRelease": 0,
+          "basalBudRelease": 0.8,
           "basalDecumbency": 0,
           "basalStoolSpread": 0,
           "basitony": 0,
           "boughUpturn": 1.1,
-          "branchReadiness": 10.5,
+          "branchReadiness": 13,
           "budDecayRate": 0.08,
           "budStockPerM": 45,
           "caulineFrac": 1,
@@ -1241,7 +1241,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "primaryRadiusM": 0.009,
           "rosetteLeafCap": 0,
           "secondaryGrowth": 1,
-          "shootMaxM": 1.02,
+          "shootMaxM": 1.3,
           "shootOrthotropy": 0.2,
           "sympodialAbort": 0,
           "sympodialOrderDecay": 0,
@@ -1252,12 +1252,12 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "twigForkProb": 0.82,
           "twigLightSeek": 0.55,
           "twigPlagiotropy": 0.42,
-          "twigRadialScale": 0.87,
-          "twigReachM": 0.62,
+          "twigRadialScale": 0.6,
+          "twigReachM": 0.42,
           "upturnHalfM": 2,
           "wanderHi": 2,
           "wanderRadPerM": 0.3,
-          "whorlStrength": 0.5
+          "whorlStrength": 0.8
         },
         "roots": {
           "adventitiousRooting": 0,
