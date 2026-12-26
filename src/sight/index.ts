@@ -34,6 +34,15 @@ export interface Seen {
    * in view of `eye`. */
   visible(eye: Point, target: Point, radius: number): number;
 }
+/** What a `SightForest` takes: a placed tree, or a rock or a wall of a game's
+ * own. */
+export interface SightBlocker extends Seen {
+  /** An upright cylinder in the world about all that hides, five finite
+   * numbers: its axis' x and z, its foot, its top and its radius. It is read
+   * once, when the forest is made, and `visible` is asked only for lines that
+   * meet it. */
+  bounds(): ArrayLike<number>;
+}
 
 /** The line a query is about, in the tree's own space. */
 const line: Line = new Float64Array(LIGHT + 1);
@@ -104,20 +113,24 @@ const UPRIGHT: Rotation = { x: 0, y: 0, z: 0, w: 1 };
 
 /** A tree where a scene places it, answering in the world's space. It holds
  * the instance's transform and shares the model's sight object. */
-export class PlacedSight implements Seen {
-  /** World to tree space: nine numbers of rotation over scale by rows, then
-   * the position and the scale. */
-  private readonly m = new Float64Array(13);
+export class PlacedSight implements SightBlocker {
+  /** World to tree space: nine numbers of rotation over scale by rows, the
+   * position, the scale of a ball of the same volume, and the scale along
+   * each of the tree's axes. */
+  private readonly m = new Float64Array(16);
   constructor(private readonly sight: Sight, position?: Point, rotation?: Rotation, scale?: number | Point) {
     this.set(position, rotation, scale);
   }
 
-  /** Moves the instance. `scale` is a number, or a vector whose three parts
-   * agree, as `Object3D.scale` is on a tree scaled evenly. */
+  /** Moves the instance. `scale` is a number, or a vector with a scale for
+   * each of the tree's own axes: as in an `Object3D`, the tree is scaled first
+   * and then turned. */
   set(position: Point = ORIGIN, rotation: Rotation = UPRIGHT, scale: number | Point = 1): this {
-    const size = typeof scale === "number" ? scale : scale.x;
-    if (typeof scale !== "number" && !(Math.abs(scale.y - size) <= 1e-6 * size && Math.abs(scale.z - size) <= 1e-6 * size)) throw RangeError("sight: an instance's scale is the same along every axis, and above zero");
-    if (!(size > 0 && size < Infinity)) throw RangeError("sight: an instance's scale is above zero and finite");
+    const sx = typeof scale === "number" ? scale : scale.x;
+    let sy = typeof scale === "number" ? scale : scale.y, sz = typeof scale === "number" ? scale : scale.z;
+    for (const size of [sx, sy, sz]) if (!(size > 0 && size < Infinity)) throw RangeError("sight: an instance's scale is above zero and finite");
+    // Parts that differ by a rounding are one scale.
+    if (Math.abs(sy - sx) <= 1e-6 * sx && Math.abs(sz - sx) <= 1e-6 * sx) sy = sz = sx;
     if (!Number.isFinite(position.x + position.y + position.z)) throw RangeError("sight: an instance's position is a finite point");
     const { x, y, z, w } = rotation, norm = x * x + y * y + z * z + w * w;
     if (!(Math.abs(norm - 1) < 1e-3)) throw RangeError("sight: an instance's rotation is a unit quaternion");
@@ -125,8 +138,10 @@ export class PlacedSight implements Seen {
     m[0] = 1 - s * (y * y + z * z); m[1] = s * (x * y + z * w); m[2] = s * (x * z - y * w);
     m[3] = s * (x * y - z * w); m[4] = 1 - s * (x * x + z * z); m[5] = s * (y * z + x * w);
     m[6] = s * (x * z + y * w); m[7] = s * (y * z - x * w); m[8] = 1 - s * (x * x + y * y);
-    for (let i = 0; i < 9; i++) m[i] /= size;
-    m[9] = position.x; m[10] = position.y; m[11] = position.z; m[12] = size;
+    for (let i = 0; i < 3; i++) { m[i] /= sx; m[3 + i] /= sy; m[6 + i] /= sz; }
+    m[9] = position.x; m[10] = position.y; m[11] = position.z;
+    m[12] = sy === sx && sz === sx ? sx : Math.cbrt(sx) * Math.cbrt(sy) * Math.cbrt(sz);
+    m[13] = sx; m[14] = sy; m[15] = sz;
     return this;
   }
 
@@ -136,17 +151,25 @@ export class PlacedSight implements Seen {
     line[0] = m[0] * x + m[1] * y + m[2] * z; line[1] = m[3] * x + m[4] * y + m[5] * z; line[2] = m[6] * x + m[7] * y + m[8] * z;
     line[3] = m[0] * dx + m[1] * dy + m[2] * dz; line[4] = m[3] * dx + m[4] * dy + m[5] * dz; line[5] = m[6] * dx + m[7] * dy + m[8] * dz;
     line[6] = radius / m[12];
+    if (m[14] !== m[13] || m[15] !== m[13]) {
+      // The ball is an ellipsoid here, and its outline along the line an
+      // ellipse: this is the radius of the circle of the same area. With the
+      // eye at the target there is no line, and the ball's volume decides.
+      const far = dx * dx + dy * dy + dz * dz, near = line[3] * line[3] + line[4] * line[4] + line[5] * line[5];
+      line[6] *= Math.sqrt(Math.sqrt(far / near) / m[12]) || 1;
+    }
     return this.sight.through();
   }
 
   /** An upright cylinder in the world about the placed tree, as
-   * `Sight.bounds`: exact for a tree that stands, wider for one that leans. */
+   * `Sight.bounds`: exact for a tree that stands and is as wide as it is deep,
+   * wider for any other. */
   bounds(): Float64Array {
-    const [ax, az, foot, top, reach] = this.sight.bounds, m = this.m, size = m[12], grow = size * size;
-    const mid = (foot + top) / 2, half = (top - foot) / 2 * grow;
-    const world = (a: number) => (m[a] * ax + m[a + 3] * mid + m[a + 6] * az) * grow + m[a + 9];
+    const [ax, az, foot, top, reach] = this.sight.bounds, m = this.m, sx = m[13], sy = m[14], sz = m[15], grow = sy * sy;
+    const mid = (foot + top) / 2, half = (top - foot) / 2 * grow, across = (sx / sy) ** 2 * ax, along = (sz / sy) ** 2 * az;
+    const world = (a: number) => (m[a] * across + m[a + 3] * mid + m[a + 6] * along) * grow + m[a + 9];
     // The axis, half its length, and how far the rim lifts where it leans.
-    const x = half * m[3], y = Math.abs(half * m[4]), z = half * m[5], rim = reach * size, lift = y + rim * Math.hypot(m[3], m[5]) * size;
+    const x = half * m[3], y = Math.abs(half * m[4]), z = half * m[5], rim = reach * Math.max(sx, sz), lift = y + rim * Math.hypot(m[3], m[5]) * sy;
     return Float64Array.of(world(0), world(2), world(1) - lift, world(1) + lift, rim + Math.hypot(x, z));
   }
 }

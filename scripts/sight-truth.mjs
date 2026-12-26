@@ -4,12 +4,13 @@ import { fileURLToPath } from 'node:url';
 /* How right and how fast `telperion/sight` is, against true rays through
  * every drawn wood triangle and the outline of every drawn leaf, flower and fruit.
  *
- *   npm run build && node --expose-gc scripts/sight-truth.mjs [--phase 0.9] [--rays 192] [id ... | --stand | --load]
+ *   npm run build && node --expose-gc scripts/sight-truth.mjs [--phase 0.9] [--rays 192] [id ... | --stand | --load | --uneven]
  *
  * One row a species: how often the answer and the truth agree on "at least
  * half visible", the mean error of the visible share, and the time of a query
  * over the same lines. `--stand` measures overlapping trees and whole
- * forests, `--load` a strategy game's questions among 4,000 trees.
+ * forests, `--load` a strategy game's questions among 4,000 trees, `--uneven`
+ * trees whose height and width are scaled apart.
  * `src/sight/sight.test.ts` holds a smaller run of the first.
  *
  * @typedef {import('../src/browser/core').TreeOutput} TreeOutput
@@ -86,6 +87,15 @@ function near(ox, oy, oz, dx, dy, dz, x, y, z, r) {
   return x * x + y * y + z * z <= r * r;
 }
 
+/** Whether a ball of `r` at a point, seen from the eye, meets the cone from
+ * the eye to a ball of `wide` at `l`: at some share s of the way it is no
+ * further than r + s * wide from the middle line. */
+function inCone(lx, ly, lz, x, y, z, r, wide) {
+  const a = lx * lx + ly * ly + lz * lz - wide * wide, b = x * lx + y * ly + z * lz + r * wide;
+  const s = a > 0 ? Math.max(0, Math.min(1, b / a)) : 1;
+  return s * (s * a - 2 * b) + x * x + y * y + z * z <= r * r || x * x + y * y + z * z <= r * r;
+}
+
 const hit = new Float64Array(2);
 /** Whether the segment crosses triangle `k` of `t`; `hit` holds where. */
 function crosses(t, k, ox, oy, oz, dx, dy, dz) {
@@ -111,33 +121,37 @@ function solid({ uv, mask }, k) {
 }
 
 /** Sight lines about one tree, or about trees placed round the origin, each
- * with the share of a target of `RADIUS` that is truly seen: half the targets
- * stand at chest height, half anywhere in the crown.
+ * with the share of a target of `radius` that is truly seen: half the targets
+ * stand at chest height, half anywhere in the crown. `scale` is what the
+ * whole stand is scaled by, along each axis.
  * @param {TreeOutput | Placed[]} stand
  * @param {typeof import('../src/browser/leaf')} leaf
  * @returns {Line[]} */
-export function truth(stand, leaf, { lines = 600, rays = 192, seed = 12345 } = {}) {
+export function truth(stand, leaf, { lines = 600, rays = 192, seed = 12345, radius = RADIUS, scale = { x: 1, y: 1, z: 1 } } = {}) {
   const trees = Array.isArray(stand) ? stand : [{ tree: stand }], T = drawn(trees, leaf), rnd = random(seed), out = [];
-  const box = trees.map(({ tree, x = 0, z = 0 }) => { const { min, max } = tree.foliage.bounds ?? tree.surface.bounds; return [min[0] + x, min[2] + z, max[0] + x, max[2] + z, max[1]]; });
+  const box = trees.map(({ tree, x = 0, z = 0 }) => { const { min, max } = tree.foliage.bounds ?? tree.surface.bounds; return [(min[0] + x) * scale.x, (min[2] + z) * scale.z, (max[0] + x) * scale.x, (max[2] + z) * scale.z, max[1] * scale.y]; });
   const least = a => Math.min(...box.map(b => b[a])), most = a => Math.max(...box.map(b => b[a]));
   const H = most(4), R = Math.max(most(2) - least(0), most(3) - least(1)) / 2;
   for (let k = 0; k < lines; k++) {
     const a = rnd() * 2 * Math.PI, d = R * (1.3 + rnd()), b = a + Math.PI + (rnd() - 0.5) * 1.2, e = R * (0.2 + 1.2 * rnd());
     const eye = { x: Math.cos(a) * d, y: 1.7, z: Math.sin(a) * d };
     const target = { x: Math.cos(b) * e, y: k % 2 ? 1.2 : 1 + rnd() * (H - 1), z: Math.sin(b) * e };
-    out.push({ eye, target, seen: seen(T, eye, target, rays, rnd) });
+    out.push({ eye, target, seen: seen(T, eye, target, radius, scale, rays, rnd) });
   }
   return out;
 }
 
-function seen({ wood, balls: B, meshes }, eye, target, rays, rnd) {
-  const { x: ox, y: oy, z: oz } = eye, lx = target.x - ox, ly = target.y - oy, lz = target.z - oz, woods = [];
-  for (let k = 0; k < B.length; k += 4) if (near(ox, oy, oz, lx, ly, lz, B[k], B[k + 1], B[k + 2], RADIUS + B[k + 3])) woods.push(k);
+/** The rays run in the unscaled tree's space, where a straight line is the
+ * same straight line and the ball is stretched by one over the scale. */
+function seen({ wood, balls: B, meshes }, eye, target, radius, scale, rays, rnd) {
+  const ox = eye.x / scale.x, oy = eye.y / scale.y, oz = eye.z / scale.z, woods = [];
+  const lx = target.x / scale.x - ox, ly = target.y / scale.y - oy, lz = target.z / scale.z - oz, wide = radius / Math.min(scale.x, scale.y, scale.z);
+  for (let k = 0; k < B.length; k += 4) if (inCone(lx, ly, lz, B[k] - ox, B[k + 1] - oy, B[k + 2] - oz, B[k + 3], wide)) woods.push(k);
   const beside = meshes.map(({ at: L, reach }) => {
     const out = [];
     for (let k = 0; k < L.length; k += 16) {
       const s = Math.hypot(L[k], L[k + 1], L[k + 2]);
-      if (s && near(ox, oy, oz, lx, ly, lz, L[k + 12], L[k + 13], L[k + 14], RADIUS + reach * s)) out.push(k);
+      if (s && inCone(lx, ly, lz, L[k + 12] - ox, L[k + 13] - oy, L[k + 14] - oz, reach * s, wide)) out.push(k);
     }
     return out;
   });
@@ -159,7 +173,7 @@ function seen({ wood, balls: B, meshes }, eye, target, rays, rnd) {
   for (let j = 0; j < rays; j++) {
     let x, y, z;
     do { x = rnd() * 2 - 1; y = rnd() * 2 - 1; z = rnd() * 2 - 1; } while (x * x + y * y + z * z > 1);
-    if (!blocked(lx + x * RADIUS, ly + y * RADIUS, lz + z * RADIUS)) open++;
+    if (!blocked(lx + x * radius / scale.x, ly + y * radius / scale.y, lz + z * radius / scale.z)) open++;
   }
   return open / rays;
 }
@@ -168,10 +182,10 @@ function seen({ wood, balls: B, meshes }, eye, target, rays, rnd) {
  * on "at least half visible", and the mean error.
  * @param {Line[]} lines
  * @param {(eye: Point, target: Point, radius: number) => number} visible */
-export function score(lines, visible) {
+export function score(lines, visible, radius = RADIUS) {
   let agree = 0, error = 0, bias = 0;
   for (const { eye, target, seen } of lines) {
-    const p = visible(eye, target, RADIUS);
+    const p = visible(eye, target, radius);
     agree += (p >= 0.5) === (seen >= 0.5) ? 1 : 0;
     error += Math.abs(p - seen);
     bias += p - seen;
@@ -194,14 +208,15 @@ export function time(lines, visible, rounds = 41) {
 }
 
 /** A stand of `count` trees of mixed sizes, one to `ground` square metres, and lines
- * of `long` metres across it at the height of a head.
+ * of `long` metres across it at the height of a head. Where `uneven`, each
+ * tree's height is a further 0.6 to 1.4 of its width.
  * @param {typeof import('../src/sight/index')} entry
  * @param {import('../src/sight/index').Sight[]} models */
-export function stand({ PlacedSight, SightForest }, models, count, seed = 7, ground = 64) {
+export function stand({ PlacedSight, SightForest }, models, count, seed = 7, ground = 64, uneven = false) {
   const rnd = random(seed), side = Math.sqrt(count * ground), trees = [];
   for (let i = 0; i < count; i++) {
-    const turn = rnd() * Math.PI;
-    trees.push(new PlacedSight(models[i % models.length], { x: rnd() * side, y: 0, z: rnd() * side }, { x: 0, y: Math.sin(turn), z: 0, w: Math.cos(turn) }, 0.6 + 0.8 * rnd()));
+    const turn = rnd() * Math.PI, at = { x: rnd() * side, y: 0, z: rnd() * side }, size = 0.6 + 0.8 * rnd();
+    trees.push(new PlacedSight(models[i % models.length], at, { x: 0, y: Math.sin(turn), z: 0, w: Math.cos(turn) }, uneven ? { x: size, y: size * (0.6 + 0.8 * rnd()), z: size } : size));
   }
   const lines = (long, many = 500) => Array.from({ length: many }, () => {
     const a = rnd() * 2 * Math.PI, x = rnd() * side, z = rnd() * side;
@@ -303,6 +318,36 @@ async function load(entry, models) {
   }
 }
 
+/** One tree at heights of 0.5 to 2 times its width, for targets from a point
+ * to a ball of 1 m. Below each row the same lines are asked of the unscaled
+ * tree, for the round ball the answer reads the stretched one as: what is left
+ * there is not the scale's doing.
+ * @param {typeof import('../src/sight/index')} entry
+ * @param {typeof import('../src/browser/leaf')} leaf
+ * @param {(id: string) => Promise<TreeOutput>} grow */
+async function uneven({ createSight, PlacedSight }, leaf, grow, ids, { lines = 600, rays = 192 }) {
+  const heights = [1, 0.5, 0.7, 1.4, 2], even = { x: 1, y: 1, z: 1 };
+  console.log(`| Species | Target | ${heights.map(y => `Height ${y}`).join(' | ')} |\n|---|---|${heights.map(() => '---|').join('')}`);
+  for (const id of ids) {
+    const tree = await grow(id), sight = createSight(tree), T = drawn([{ tree }], leaf);
+    for (const radius of [0, 0.3, 0.6, 1]) {
+      const rows = [[], []], shots = radius ? rays : 1, rnd = random(54321);
+      for (const y of heights) {
+        const scale = { x: 1, y, z: 1 }, placed = new PlacedSight(sight, undefined, undefined, scale), all = truth(tree, leaf, { lines, rays: shots, radius, scale });
+        const own = all.map(({ eye, target }) => {
+          const from = { ...eye, y: eye.y / y }, to = { ...target, y: target.y / y }, far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+          const round = radius * Math.sqrt(far(eye, target) / far(from, to) / y);
+          return { eye: from, target: to, round, seen: seen(T, from, to, round, even, shots, rnd) };
+        });
+        let at = 0;
+        const scores = [score(all, (eye, target, r) => placed.visible(eye, target, r), radius), score(own, (eye, target) => sight.visible(eye, target, own[at++].round))];
+        scores.forEach((s, i) => rows[i].push(`${share(s.agree)} / ${s.error.toFixed(3)} / ${s.bias.toFixed(3)}`));
+      }
+      console.log(`| ${id} | ${radius} m | ${rows[0].join(' | ')} |\n| | the same lines, unscaled | ${rows[1].join(' | ')} |`);
+    }
+  }
+}
+
 /** The kilobytes of a sight object's arrays. */
 const held = sight => Math.round([sight.crown, sight.limbs].flatMap(Object.values).reduce((n, a) => n + (a.byteLength ?? 0), 0) / 1024);
 
@@ -324,6 +369,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (args[0] === '--load') {
     const [old, grown, sapling, seedling] = (await Promise.all([40, 25, 9, 4].map(age => grow('norway-spruce', age)))).map(tree => entry.createSight(tree));
     await load(entry, [old, grown, sapling, old, grown, sapling, old, grown, seedling]);
+  } else if (args[0] === '--uneven') {
+    await uneven(entry, main, grow, args.length > 1 ? args.slice(1) : ['norway-spruce', 'silver-birch', 'oregon-white-oak'], { lines, rays });
   } else if (args[0] === '--stand') {
     const trees = await Promise.all(['silver-birch', 'oregon-white-oak', 'norway-spruce', 'scots-pine'].map(id => grow(id))), sights = trees.map(t => entry.createSight(t));
     console.log('| Two trees, trunks 5 m apart | Agrees | Error | Bias | Seen |\n|---|---|---|---|---|');

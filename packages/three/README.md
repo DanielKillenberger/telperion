@@ -313,7 +313,7 @@ const placed = new PlacedSight(sight, tree.position, tree.quaternion, tree.scale
 const seen = placed.visible(guard.position, player.position, 0.4); // 0 hidden, 1 in the open
 ```
 
-It answers for the tree at rest: wind is not included, and a tree that is cut or built again needs a new sight object. For the trees of a `ThreeForest`, and any other stand, [docs/sight.md](../../docs/sight.md) shows how to ask them all at once with `SightForest`.
+`tree.scale` may differ along its axes. It answers for the tree at rest: wind is not included, and a tree that is cut or built again needs a new sight object. For the trees of a `ThreeForest`, and any other stand, [docs/sight.md](../../docs/sight.md) shows how to ask them all at once with `SightForest`.
 
 ## Versions of Three.js
 

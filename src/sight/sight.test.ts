@@ -3,7 +3,7 @@ import * as leaf from "../browser/leaf";
 import { TreeEngine, type TreeOutput } from "../browser/core";
 import { presetById } from "../browser/presets";
 import { score, stand, truth } from "../../scripts/sight-truth.mjs";
-import { createSight, PlacedSight, SightForest, visibleThrough, type Point, type Seen, type Sight } from "./index";
+import { createSight, PlacedSight, SightForest, visibleThrough, type Point, type Seen, type Sight, type SightBlocker } from "./index";
 import * as entry from "./index";
 import { drawnPieces } from "./drawn";
 import { measureLeaf } from "./silhouette";
@@ -102,19 +102,21 @@ describe("a query", () => {
       expect(() => asked.visible(at(0, 0, 0), at(1, 1, 1), -1)).toThrow("sight: radius");
     }
     expect(() => new PlacedSight(sight, at(0, 0, Number.NaN))).toThrow("sight: an instance's position");
-    expect(() => new PlacedSight(sight, undefined, undefined, at(1, 2, 1))).toThrow("sight: an instance's scale");
-    expect(() => new PlacedSight(sight, undefined, undefined, 0)).toThrow("sight: an instance's scale");
+    for (const bad of [0, -1, Number.NaN, Infinity]) for (const scale of [bad, at(bad, 1, 1), at(1, bad, 1), at(1, 1, bad)]) {
+      expect(() => new PlacedSight(sight, undefined, undefined, scale)).toThrow("sight: an instance's scale is above zero and finite");
+    }
     expect(() => new PlacedSight(sight, undefined, { x: 0, y: 0, z: 0, w: 2 })).toThrow("sight: an instance's rotation");
   });
 });
 
-/** `p` of the tree in the world: turned by `q`, scaled, moved. */
-function world(p: Point, q: { x: number; y: number; z: number; w: number }, size: number, to: Point): Point {
+/** `own` of the tree in the world: scaled, turned by `q`, moved. */
+function world(own: Point, q: { x: number; y: number; z: number; w: number }, scale: number | Point, to: Point): Point {
+  const s = typeof scale === "number" ? at(scale, scale, scale) : scale, p = at(own.x * s.x, own.y * s.y, own.z * s.z);
   const tx = 2 * (q.y * p.z - q.z * p.y), ty = 2 * (q.z * p.x - q.x * p.z), tz = 2 * (q.x * p.y - q.y * p.x);
   return at(
-    to.x + size * (p.x + q.w * tx + q.y * tz - q.z * ty),
-    to.y + size * (p.y + q.w * ty + q.z * tx - q.x * tz),
-    to.z + size * (p.z + q.w * tz + q.x * ty - q.y * tx));
+    to.x + p.x + q.w * tx + q.y * tz - q.z * ty,
+    to.y + p.y + q.w * ty + q.z * tx - q.x * tz,
+    to.z + p.z + q.w * tz + q.x * ty - q.y * tx);
 }
 
 describe("placed trees", () => {
@@ -128,6 +130,52 @@ describe("placed trees", () => {
       if (own > 0.01 && own < 0.99) between++;
     }
     expect(between).toBeGreaterThan(20);
+  });
+  it("give an even scale one answer, as a number or as a vector", () => {
+    const rnd = random(4), half = new PlacedSight(sight, undefined, undefined, 0.5), three = new PlacedSight(sight, to, lean, at(size, size * (1 + 4e-7), size)), one = new PlacedSight(sight, to, lean, size);
+    for (let i = 0; i < 200; i++) {
+      const eye = at(-10, 1 + 4 * rnd(), 8 * rnd() - 4), target = at(8, 1 + 12 * rnd(), 8 * rnd() - 4);
+      // Halving is exact, so the answer is the tree's own to the last bit.
+      expect(half.visible(at(eye.x / 2, eye.y / 2, eye.z / 2), at(target.x / 2, target.y / 2, target.z / 2), 0.2)).toBe(sight.visible(eye, target, 0.4));
+      const from = world(eye, lean, size, to), there = world(target, lean, size, to);
+      expect(three.visible(from, there, 0.4)).toBe(one.visible(from, there, 0.4));
+    }
+    expect(three.bounds()).toEqual(one.bounds());
+  });
+  it("take a height and a width of their own: scaled first, then turned", () => {
+    const scale = at(0.8, 1.7, 1.2), placed = new PlacedSight(sight, to, lean, scale), rnd = random(5);
+    let between = 0;
+    for (let i = 0; i < 200; i++) {
+      const eye = at(-10, 1 + 4 * rnd(), 8 * rnd() - 4), target = at(8, 1 + 12 * rnd(), 8 * rnd() - 4), own = sight.visible(eye, target, 0);
+      expect(placed.visible(world(eye, lean, scale, to), world(target, lean, scale, to), 0)).toBeCloseTo(own, 6);
+      if (own > 0.01 && own < 0.99) between++;
+    }
+    expect(between).toBeGreaterThan(40);
+    const here = world(at(1, 6, 1), lean, scale, to);
+    for (const radius of [0, 0.4]) expect(placed.visible(here, here, radius)).toBeGreaterThanOrEqual(0);
+  });
+  it.each([0.5, 2])("hide a ball as true rays say at %s times the height", y => {
+    const scale = at(1, y, 1), placed = new PlacedSight(sight, undefined, undefined, scale);
+    const got = score(truth(birch, leaf, { lines: 150, rays: 48, radius: 0.6, scale }), (eye, target, radius) => placed.visible(eye, target, radius), 0.6);
+    expect(got.agree).toBeGreaterThanOrEqual(0.93);
+    expect(got.error).toBeLessThanOrEqual(0.06);
+  });
+  it("lie within their bounds, uneven and leaning too", () => {
+    const own = [...drawnPieces(birch)].flatMap(({ positions: P, areas }) => Array.from(areas, (_, i) => at(P[3 * i], P[3 * i + 1], P[3 * i + 2])));
+    const V = birch.structure!.values;
+    for (let i = 0; i < V.length; i += 6) for (const [x, y, z] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) own.push(at(V[i] + x * V[i + 3], V[i + 1] + y * V[i + 3], V[i + 2] + z * V[i + 3]));
+    for (const turn of [undefined, lean, { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }]) for (const scale of [at(1, 0.5, 1), at(1, 2, 1), at(0.4, 1, 2.5), at(3, 0.7, 0.6)]) {
+      const [x, z, foot, top, reach] = new PlacedSight(sight, to, turn, scale).bounds();
+      let out = -Infinity, tall = -Infinity;
+      for (const p of own) {
+        const w = world(p, turn ?? { x: 0, y: 0, z: 0, w: 1 }, scale, to);
+        out = Math.max(out, Math.hypot(w.x - x, w.z - z) - reach, foot - w.y, w.y - top);
+        tall = Math.max(tall, w.y);
+      }
+      expect(out).toBeLessThanOrEqual(1e-4);
+      // No looser than the tree is large.
+      if (!turn) expect(top - tall).toBeLessThan(0.5 * scale.y);
+    }
   });
   it("multiply along a line", () => {
     const a = new PlacedSight(sight), b = new PlacedSight(sight, at(14, 0, 1)), eye = at(-9, 8, 4.5), target = at(24, 8, 4.5);
@@ -148,7 +196,8 @@ describe("a forest", () => {
   it("finds exactly the trees a flat list finds, whatever their sizes", () => {
     for (const [count, seed] of [[1, 1], [40, 2], [700, 3]]) {
       const { trees, lines } = stand(entry, [sight], count, seed);
-      // One tree that leans and one far larger than the rest.
+      // One tree that leans, one far larger than the rest, and three uneven.
+      trees.push(new PlacedSight(sight, at(9, 0, 22), undefined, at(0.6, 2, 1.5)), new PlacedSight(sight, at(4, 0, 4), { x: 0.3, y: 0.4, z: 0, w: Math.sqrt(0.75) }, at(1, 0.5, 1)), new PlacedSight(sight, at(-6, 0, 14), undefined, at(1, 1.6, 1)));
       trees.push(new PlacedSight(sight, at(20, 0, 9), { x: 0.5, y: 0.1, z: 0, w: Math.sqrt(0.74) }), new PlacedSight(sight, at(-30, 2, 31), undefined, 6));
       const all = new SightForest(trees), bounds = trees.map(tree => tree.bounds());
       for (const { eye, target } of [...lines(100).slice(0, 60), ...lines(12).slice(0, 60), { eye: at(5, 40, 5), target: at(5, 1, 5) }]) {
@@ -184,11 +233,26 @@ describe("a forest", () => {
     expect(visits).toBe(0);
   });
   it("meets a tree an upright line only touches, up or down", () => {
-    const tree = { bounds: () => Float64Array.of(0, 0, 0, 8, 3) } as unknown as PlacedSight;
+    const tree: SightBlocker = { visible: () => 1, bounds: () => [0, 0, 0, 8, 3] };
     for (const [from, to] of [[12, 4], [4, 12]]) {
       let visits = 0;
       new SightForest([tree]).each(at(3.4, from, 0), at(3.4, to, 0), 0.4, () => { visits++; });
       expect(visits).toBe(1);
+    }
+  });
+  it("takes a rock of a game's own among the trees, and hands it back as it is", () => {
+    const rock = { name: "rock", bounds: () => [0, 0, 0, 2, 1.5], visible: () => 0.25 } satisfies SightBlocker & { name: string };
+    const tree = new PlacedSight(sight, at(6, 0, 0)), stand = new SightForest([tree, rock]), eye = at(-20, 1.5, 0), target = at(20, 1.5, 0.5), met: (PlacedSight | typeof rock)[] = [];
+    stand.each(eye, target, 0.4, thing => { met.push(thing); });
+    expect(new Set(met)).toEqual(new Set([tree, rock]));
+    expect(stand.visible(eye, target, 0.4)).toBeCloseTo(0.25 * tree.visible(eye, target, 0.4), 12);
+    const names: string[] = [];
+    new SightForest([rock]).each(eye, target, 0.4, thing => { names.push(thing.name); });
+    expect(names).toEqual(["rock"]);
+  });
+  it("refuses bounds that are not five finite numbers", () => {
+    for (const bounds of [[0, 0, 0, Infinity, 1], [Number.NaN, 0, 0, 1, 1], [0, 0, 0, 1]]) {
+      expect(() => new SightForest([{ visible: () => 0, bounds: () => bounds }])).toThrow("sight: the bounds");
     }
   });
   it("stops visiting when told to", () => {

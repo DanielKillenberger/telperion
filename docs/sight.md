@@ -32,16 +32,38 @@ const seen = stand.visible(guard, player, 0.4); // 0 to 1, for a ball of 0.4 m
 
 Build the tree with `structure` and `foliage`; the `surface` and the `steps` are only for drawing. A point is anything with `x`, `y` and `z`, a rotation anything with `w` too, so Three.js vectors and quaternions go in as they are. Without `ThreeForest`, give `PlacedSight` the position, the rotation and the scale of your own object.
 
+The scale is a number, or a vector when a tree's height and width are scaled apart. It is read as `Object3D` reads it: the tree is scaled along its own axes first, then turned.
+
 | Call | What it answers |
 |---|---|
 | `createSight(tree, cells = 64)` | One model's sight object. Every instance shares it. |
 | `sight.visible(eye, target, radius)` | The share in view, in the tree's own space. |
 | `new PlacedSight(sight, position, rotation, scale)` | The same, in the world's space. `set(...)` moves it. |
 | `visibleThrough(trees, eye, target, radius)` | A short list of placed trees, their answers multiplied. |
+| `placed.bounds()` | An upright cylinder about the placed tree: its axis' x and z, its foot, its top and its radius. |
 | `new SightForest(placed)` | A whole stand: `visible(...)` asks only the trees the line meets. |
 | `forest.each(eye, target, radius, visit)` | Calls `visit(tree)` for each tree the line meets, until it returns `false`. |
 
 If your engine already finds the trees near a line, skip `SightForest` and ask each `PlacedSight`.
+
+## Rocks and walls of your own
+
+A `SightForest` takes anything with `visible` and `bounds()`, the type `SightBlocker`. It asks a thing only about lines that meet its bounds, and `each` hands back what you put in, with its own type:
+
+```ts
+import { SightForest, type SightBlocker } from "telperion/sight";
+
+const rock = {
+  name: "rock",
+  bounds: () => [12, -4, 0, 2.5, 3], // axis x and z, foot, top, radius, in metres
+  visible: (eye, target, radius) => 0, // the share it leaves in view; here it hides all behind its bounds
+} satisfies SightBlocker & { name: string };
+
+const stand = new SightForest([...placed, rock]);
+stand.each(guard, player, 0.4, thing => { if ("name" in thing) console.log(thing.name); });
+```
+
+The bounds are read once, when the forest is made.
 
 ## What it counts
 
@@ -53,9 +75,9 @@ It does not count:
 - **Wind.** The answer is for the tree at rest, also while `telperion/three` moves it.
 - **Changes.** A tree that is cut, or built again at another age or season, needs a new sight object.
 - **Roots and the stalks of flowers.** Roots lie at the ground, and a stalk is a millimetre or two wide.
-- **The ground**, buildings, or anything else that is not a tree.
+- **The ground**, buildings, or anything else that is not a tree, unless you [add it](#rocks-and-walls-of-your-own).
 
-Bad input is refused by name: a tree without `structure` or `foliage`, a point that is not finite, a negative radius, a scale that is not the same along every axis.
+Bad input is refused by name: a tree without `structure` or `foliage`, a point that is not finite, a negative radius, a scale with a part that is zero, negative or not finite, bounds of your own that are not finite. A sheared tree cannot be placed: `Matrix4.decompose` drops the shear without a word.
 
 ## What it costs
 
@@ -68,7 +90,7 @@ Measured in Node on a desktop that was also running other builds, 64 cells, a 0.
 | 32 lines of 100 or 200 m in one tick, the same trees | 0.2 ms; 0.3 to 0.5 ms at the 99th percentile |
 | What one viewer sees within 60 m, 709 cells of 4 m | 1.0 to 1.5 ms, about 2 us a cell |
 | Making a sight object | 60 to 180 ms, once a model, about 300 KB; 0.35 s and 1.7 MB for a date palm |
-| A placed tree in a `SightForest` | about 430 bytes |
+| A placed tree in a `SightForest` | about 450 bytes |
 | Making a `SightForest` | 2.2 ms for 4,000 trees, 10 ms for 10,000 |
 
 What counts is how many trees stand near the line, not how many there are: about 0.8 us with one, 1.9 us with 5, 2.6 us with 11 and 3 us with 32, since the forest stops once the target is as good as hidden.

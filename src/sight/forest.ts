@@ -1,18 +1,20 @@
-/* A whole stand's answer (./index): the placed trees in a flat grid over the
- * ground, so a line looks only at the trees it passes. */
-import type { PlacedSight, Point, Seen } from "./index";
+/* A whole stand's answer (./index): the placed trees, and what else a game
+ * says hides, in a flat grid over the ground, so a line looks only at the
+ * trees it passes. */
+import type { PlacedSight, Point, Seen, SightBlocker } from "./index";
 
 /** The share below which a target is as good as hidden. */
 export const HIDDEN = 1e-3;
 
-/** Numbers a tree: `PlacedSight.bounds`. */
+/** Numbers a tree: `SightBlocker.bounds`. */
 const TREE = 5;
 
-/** Many placed trees as one. They are read once: a tree added, removed or
- * moved needs a new forest, which copies no tree and is quick to make. */
-export class SightForest implements Seen {
+/** Many placed trees as one, and anything else that answers as they do. They
+ * are read once: a tree added, removed or moved needs a new forest, which
+ * copies no tree and is quick to make. */
+export class SightForest<Tree extends SightBlocker = PlacedSight> implements Seen {
   /** The trees in the order of their cells, and each one's bounds. */
-  private readonly trees: PlacedSight[] = [];
+  private readonly trees: Tree[] = [];
   private readonly bounds: Float64Array;
   /** Where each cell's trees start; one more marks the end. */
   private readonly start: Uint32Array;
@@ -24,8 +26,9 @@ export class SightForest implements Seen {
   /** The widest tree's radius: how far from a line a tree's axis may stand. */
   private readonly reach: number;
 
-  constructor(trees: readonly PlacedSight[]) {
+  constructor(trees: readonly Tree[]) {
     const all = trees.map(tree => tree.bounds()), of = (a: number) => all.map(b => b[a]);
+    for (const b of all) for (let a = 0; a < TREE; a++) if (!Number.isFinite(b[a])) throw RangeError("sight: the bounds of what a forest holds are five finite numbers");
     const least = (v: number[]) => v.reduce((a, b) => Math.min(a, b), Infinity), most = (v: number[]) => v.reduce((a, b) => Math.max(a, b), 0);
     this.x = least(of(0)); this.z = least(of(1)); this.reach = most(of(4));
     const x = most(all.map(b => b[0] - this.x)), z = most(all.map(b => b[1] - this.z)), mean = of(4).reduce((a, b) => a + b, 0) / all.length;
@@ -50,11 +53,11 @@ export class SightForest implements Seen {
 
   /** Calls `visit` with each tree whose bounds the line meets, in no set
    * order, until it returns false. */
-  each(eye: Point, target: Point, radius: number, visit: (tree: PlacedSight) => boolean | void): void {
+  each(eye: Point, target: Point, radius: number, visit: (tree: Tree) => boolean | void): void {
     this.walk(eye, target, radius, visit);
   }
 
-  private walk(eye: Point, target: Point, radius: number, visit?: (tree: PlacedSight) => boolean | void): number {
+  private walk(eye: Point, target: Point, radius: number, visit?: (tree: Tree) => boolean | void): number {
     const ox = eye.x, oy = eye.y, oz = eye.z, dx = target.x - ox, dy = target.y - oy, dz = target.z - oz;
     if (!Number.isFinite(ox + oy + oz + dx * dx + dy * dy + dz * dz)) throw RangeError("sight: eye and target are finite points");
     if (!(radius >= 0 && radius < Infinity)) throw RangeError("sight: radius is a length in metres");
