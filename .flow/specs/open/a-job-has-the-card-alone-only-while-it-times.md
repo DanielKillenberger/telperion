@@ -41,6 +41,8 @@ Unknown, to be measured before anything is built on it: whether a frozen job tha
 ## Decision Context
 
 - 26 Dec 2026, host: pausing was chosen over draining. Draining makes every timing wait for the longest sharing job, up to 30 minutes, with the card emptying meanwhile; pausing costs the others only the seconds that are timed.
+- 26 Dec 2026, R1 probe: 5 s and 20 s passed 5/5 for native wgpu and headless Chrome WebGPU (freeze 5–17 ms, thaw 8–13 ms; `frames` timing beside 2 paused GPU neighbours matched warm alone within 0.001 ms). At 60 s, 1/5 browser trial hit Playwright's 30 s monotonic timeout (`devices=1`, WebGPU healthy). Single-pause limit set to `MAX_QUIET = 20` s with a 2 s gap between freezes (host accepted, 26 Dec 2026).
+- 26 Dec 2026, host: `bench-landscape.mjs`'s 26 s fly-through will be timed by chapter (each under 20 s, letting others go between chapters, with an untimed lead-in if first frames differ) in the follow-up harness PR, verified once both ways before switching. Script PR lands first, alone.
 - `short-jobs-use-the-card-while-a-long-one-holds-it` is built at the same time in the same file and lands first; this one merges it.
 - Built by Neon, reviewed by Astra, merged and installed by the host at once, on the owner's word for the queue.
 
