@@ -1,6 +1,6 @@
 //! A spruce's trunk among its neighbours, held to what foresters call straight.
 use super::environment_tests::{session, traits_of};
-use super::rng::{dot, norm, scale, sub, unit_or, V3};
+use super::rng::{add, dot, norm, scale, sub, unit_or, V3};
 use super::{ExternalCanopy, GrowthSession};
 use crate::presets::Preset;
 
@@ -14,9 +14,12 @@ const LEAN: f64 = 8.;
 /// roundwood agreement (RVR, Merkblatt Fichte/Tanne, 1 July 2023,
 /// rvr-deutschland.de; A 1.0, B 1.5, C 2.0, D 3.0).
 const SWEEP: f64 = 3.;
+/// The trunk is read in pieces this long, and its bow over logs of ten.
+const PIECE: f64 = 0.4;
+const LOG: usize = 10;
 
-/// The living trunk as it stands, root to a metre under its top, in pieces
-/// of 0.4 m.
+/// The living trunk as it stands, root to a metre under its top, at every
+/// `PIECE` along it.
 fn trunk(tree: &GrowthSession) -> Vec<V3> {
     let (segs, pose) = (&tree.arena().segs, tree.try_sag().unwrap());
     let living = (0..segs.len()).filter(|&i| segs[i].alive());
@@ -31,13 +34,18 @@ fn trunk(tree: &GrowthSession) -> Vec<V3> {
     .collect();
     path.push(pose.bases[0]);
     path.reverse();
-    let mut pieces = vec![path[0]];
-    for &p in path.iter().filter(|p| p[2] <= pose.tips[top][2] - 1.) {
-        if norm(sub(p, pieces[pieces.len() - 1])) >= 0.4 {
-            pieces.push(p);
+    let (mut marks, mut left) = (vec![path[0]], PIECE);
+    for shoot in path.windows(2) {
+        let way = sub(shoot[1], shoot[0]);
+        let length = norm(way);
+        while left <= length {
+            marks.push(add(shoot[0], scale(way, left / length)));
+            left += PIECE;
         }
+        left -= length;
     }
-    pieces
+    marks.retain(|p| p[2] <= pose.tips[top][2] - 1.);
+    marks
 }
 
 /// The trunk's sharpest turn and largest lean in degrees, and its largest
@@ -55,13 +63,10 @@ fn straightness(trunk: &[V3]) -> [f64; 3] {
         .fold(0., f64::max);
     let lean = ways.iter().map(|&w| apart(w, up)).fold(0., f64::max);
     let mut bow = 0_f64;
-    for (a, &foot) in trunk.iter().enumerate() {
-        let far = |p: &&V3| norm(sub(**p, foot)) >= 4.;
-        let Some(&head) = trunk[a..].iter().find(far) else {
-            break;
-        };
-        let (length, way) = (norm(sub(head, foot)), unit_or(sub(head, foot), up));
-        for &p in trunk[a..].iter().take_while(|p| p[2] < head[2]) {
+    for log in trunk.windows(LOG + 1) {
+        let (foot, chord) = (log[0], sub(log[LOG], log[0]));
+        let (length, way) = (norm(chord), unit_or(chord, up));
+        for &p in log {
             let from = sub(p, foot);
             let off = norm(sub(from, scale(way, dot(from, way))));
             bow = bow.max(100. * off / length);

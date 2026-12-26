@@ -6,14 +6,18 @@ The measure is the one in `CAUSE.md`. The bar: turn 8°, lean 8°, bow 3 cm/m on
 
 | Where | Trees | Turn, mean / worst | Lean, mean / worst | Bow, worst |
 |---|---|---|---|---|
-| Valley of 64 | 24 | 3.5 / 5.0 | 3.2 / 4.4 | 1.9 |
-| Valley of 256, the page's default | 130 | 3.5 / 7.0 (was 16.4 / 57.3) | 3.4 / 7.1 (was 10.0 / 31.9) | 2.2 (was 7.0) |
-| Valley of 512 | 277 | 3.5 / 6.9 | 3.3 / 6.5 | 2.2 |
-| Valley of 1,024 | 602 | 3.4 / 6.9 | 3.3 / 6.5 | 2.0 |
-| Alone, 15 years | 10 | 2.4 / 3.4 | 2.4 / 3.0 | 0.8 |
-| Alone, 30 years | 10 | 3.2 / 3.9 | 3.4 / 5.2 | 1.3 |
-| Alone, 50 years | 10 | 3.6 / 4.8 | 3.5 / 4.9 | 1.7 |
-| Alone, 80 years | 10 | 4.2 / 5.1 | 3.8 / 4.8 | 1.8 |
+| Valley of 64 | 24 | 4.1 / 6.0 | 3.6 / 5.0 | 2.1 |
+| Valley of 256, the page's default | 130 | 4.1 / 7.0 (was 26.7 / 62.2) | 3.6 / 7.2 (was 15.9 / 34.6) | 2.2 (was 12.0) |
+| Valley of 512 | 277 | 4.0 / 6.2 | 3.5 / 6.9 | 2.2 |
+| Valley of 1,024 | 602 | 3.9 / 8.1 | 3.5 / 7.3 | 2.1 |
+| Alone, 15 years | 10 | 2.6 / 4.0 (was 6.7 / 15.4) | 2.4 / 3.0 | 0.8 |
+| Alone, 30 years | 10 | 3.7 / 4.5 (was 28.7 / 48.1) | 3.8 / 5.1 | 1.4 |
+| Alone, 50 years | 10 | 4.4 / 5.4 (was 43.4 / 56.7) | 3.9 / 4.6 | 1.9 |
+| Alone, 80 years | 10 | 5.2 / 6.3 (was 45.3 / 56.6) | 4.2 / 5.0 | 1.8 |
+
+Every spruce of the page's valley and every one alone is inside the bar. In the valley of 1,024, which R3 does not ask for, one tree of 602 is a tenth of a degree past it: #378, seed 10370, turns 8.1° at 6.8 m.
+
+The trunk is read here at every 0.4 m along it, between the nodes too, and its bow over exactly 4 m of trunk. `CAUSE.md` read it at the first node past each 0.4 m, which hides part of a corner: by that reading the default valley went from 57.3° to 7.0°. The review asked for the exact reading (26 Dec 2026).
 
 The test's stand of six turns up to 60° on the old grower and is inside the bar on the new one.
 
@@ -73,6 +77,8 @@ These tests check a property on chosen trees, and the chosen tree changed. The p
 | `a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole` | a limb without leaves keeps no bare stub | cherry 42, oak 42 | cherry 1, oak 5 | 109 of 142 limbs | 128 of 141 |
 | the same test | a twig outside the cut does not move | the same | the same | cherry 20 and oak 14 of 24 seeds | cherry 20 and oak 14 of 24 |
 | `the_device_draws_a_brushed_twig_where_the_solver_puts_it` | the brush at the outermost twig moves more than 20 points | 42 | 43 | 16 of 20 seeds | 15 of 20 |
+| `three-steps.mjs`, cherry of 8 years | a step's top is at most 3 pixels off | 42 | 43 | 13 of 13 seeds | 9 of 10 |
+| `three-steps.mjs`, bare oak of 12 years | the same, and no side covers under 90 % | 42 | 43 | 12 of 13 seeds | 8 of 10 |
 
 Four bars were lowered, with the host's word (26 Dec 2026), because one tree alone had met them or a measured limit moved. The first three were counted on both sides.
 
@@ -123,3 +129,7 @@ Brightness of the steps against the tree, from `STEPS_TREES=grown npm run test:t
 | Oak 40, WebGPU | 1.13 m, 283 m | 112.4 % | |
 
 The first tree, the small forest and the line of sight of the README ran word for word from the pack with three@0.188 in an empty folder: both pictures are right, no page error, and the line of sight gives 0.527. All 11 families saved by 0.6.0 build in 0.6.1 and equal its presets.
+
+## The landscape page, live (R6)
+
+26 Dec 2026, with #386 merged in. MergeFoundry's browser has no WebGPU adapter ("WebGPU couldn't access your graphics processor"), so `npm run test:landscape` ran headless on the RTX 3080, alone on the card. It passed: 256 trees grew to maturity in 125 s, the first stood after 3.2 s, up to 16 trees near the camera were drawn in full while it moved, 95 % of the frames came within 16.8 ms in growth and in motion, no console or page error, 1,126 MB on the card. Its pictures were looked at: the ridge's spruces stand straight.

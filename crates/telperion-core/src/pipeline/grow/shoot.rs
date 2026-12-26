@@ -81,7 +81,16 @@ pub(super) fn course(h: V3, pull: V3, length: f64) -> V3 {
         (1. - left) / k
     };
     let along = reach * (1. + left + dot(pull, h) * reach);
-    unit_or(add(scale(h, 2. * left), scale(pull, along)), h)
+    let way = add(scale(h, 2. * left), scale(pull, along));
+    // Against a strong pull both parts nearly cancel, and what is left still
+    // points the right way down to here. Below it the shoot stood against its
+    // pull closer than a stored heading can say, and stays.
+    let size = norm(way);
+    if size > 1e-15 {
+        scale(way, 1. / size)
+    } else {
+        h
+    }
 }
 
 pub(super) fn lateral_frame(h: V3, sd: V3, phi: f64, angle: f64, orthotropy: f64) -> (V3, V3) {
@@ -130,6 +139,17 @@ mod tests {
                 last = apart(to, up);
             }
         }
+    }
+
+    #[test]
+    fn a_shoot_all_but_against_its_pull_still_turns() {
+        for (off, rate, length) in [(1e-6_f64, 8., 2.), (1e-6, 4., 4.), (1e-7, 4.8, 3.)] {
+            let to = course([off.sin(), 0., -off.cos()], [0., 0., rate], length);
+            let exact = 2. * ((-rate * length).exp() / (off / 2.).tan()).atan();
+            let lean = apart(to, [0., 0., 1.]);
+            assert!((lean - exact).abs() < 0.02, "{off}: {lean} {exact}");
+        }
+        assert_eq!(course([0., 0., -1.], [0., 0., 8.], 2.), [0., 0., -1.]);
     }
 
     #[test]

@@ -117,7 +117,9 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             // is a boot or rachis. A packed boot has its own two or three
             // rings and continues no run, a stem's neither: where the stem
             // goes on only into a codominant sibling, the boot is no leader.
-            let boot = || tree.section(i + 1).is_some();
+            // Its section stands at the end of its first piece of wood, which
+            // is this node where the base starts on the joint itself.
+            let boot = || tree.section(i).or(tree.section(i + 1)).is_some();
             if tree.in_clothing(i) && !tree.in_clothing(at) && (!nodes[at].stem || boot()) {
                 continue;
             }
@@ -289,6 +291,14 @@ fn adjacent_structural_spray_seats_have_independent_tangents() {
 #[cfg(test)]
 #[test]
 fn a_packed_boot_never_takes_the_run_of_its_stem() {
+    // The boot leaves the axis a little above the joint it hangs on, or on it.
+    for (above, own) in [(0.1, &[1, 3, 4][..]), (0., &[1, 4])] {
+        assert_eq!(runs_beside_a_boot(above), [&[0, 1, 2][..], own]);
+    }
+}
+
+#[cfg(test)]
+fn runs_beside_a_boot(above: f64) -> Vec<Vec<usize>> {
     use crate::{
         math::Vec3,
         tree::{Node, Section, SectionRing},
@@ -312,8 +322,7 @@ fn a_packed_boot_never_takes_the_run_of_its_stem() {
         });
     }
     tree.nodes[2].codominant = Some(0.);
-    // The boot leaves the axis a little above the joint it hangs on.
-    tree.nodes[3].position.y += 0.1;
+    tree.nodes[3].position.y += above;
     tree.clothing = Some(3);
     let ring = SectionRing {
         reach: 0.1,
@@ -322,7 +331,7 @@ fn a_packed_boot_never_takes_the_run_of_its_stem() {
     };
     tree.sections.push(Section {
         node: 4,
-        origin: up(1.1),
+        origin: up(1. + above),
         axis: Vec3::Y,
         radial: Vec3::X,
         across: Vec3::Z,
@@ -331,12 +340,8 @@ fn a_packed_boot_never_takes_the_run_of_its_stem() {
         rings: [ring; 3],
     });
     let paths = paths_with(&tree, false).unwrap();
-    let runs: Vec<_> = paths
-        .runs
-        .iter()
-        .map(|run| &paths.nodes[run.start..run.end])
-        .collect();
-    assert_eq!(runs, [&[0, 1, 2][..], &[1, 3, 4]]);
+    let nodes = |run: &Run| paths.nodes[run.start..run.end].to_vec();
+    paths.runs.iter().map(nodes).collect()
 }
 
 /// A limb is one run for as far as its wood goes: none stops at a leftover
