@@ -45,7 +45,9 @@ Not known: how much of the waiting was for memory, for video memory, or behind a
 
 - Built by Neon, reviewed by Astra, on the owner's word above. The host merges once review and CI are green and installs it at once.
 - Counting less than the cap is overcommitment. It is accepted because the log shows peaks at about a third of what is asked, and R4 bounds it.
+- **Same-work key (settled from log):** `work_key(command, worktree)` replaces worktree paths (`<WT>`), `cargo-nextest` `slice:N/M` (`slice:*/M`), 16-hex Rust dep hashes (`-<HASH>`), path/numeric `env VAR=...` values, and trailing path/data-file arguments to scripts (`<ARG>`), while preserving subcommands and `cargo test` test-name filters so light unit tests and heavy forest tests stay separate. Non-zero exits shorter than 30 s are ignored when learning estimates so fast crashes do not under-estimate; longer non-zero runs (e.g. a 20-minute test suite that failed an assertion) are kept because they still reflect real peak memory.
+- **Running-job count lowering (settled from replay):** A running job counts for its learned estimate (or full cap without history) until it has run >= 60 s and its peak has held steady for >= 30 s (and for VRAM, only after `gpu_peak > 0`), at which point it counts for `1.35 * peak` (floors 0.5 GB RAM, 0.25 GB VRAM). The 30 s steady requirement prevents mid-ramp overshoots (0 RAM and 0 VRAM overshoots across `const`, `ramp`, and `late60` replay profiles).
 
 ## Open Questions
 
-- Which part of the command names "the same work" across worktrees and changing temporary paths. To be settled from the log.
+None (settled from the log above).
