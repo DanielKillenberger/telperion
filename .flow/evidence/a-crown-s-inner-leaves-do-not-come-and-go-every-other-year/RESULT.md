@@ -78,6 +78,24 @@ Rejected: renewing in plain proportion to earnings over cost. It also cures the 
 
 Other slopes also cure the beech: opening by the surplus over what was earned (0.87 / 0.40 / 1.73 %), and steeper renewal, which shrinks the trees more. None was fitted. Filling is full at twice the cost because each square metre's surplus then pays for a whole new one beside it.
 
+## A limb that no longer pays goes (`40a5639ab`; which costs count is open)
+
+The figures further down this page were taken before this rule and will be replaced when it is settled.
+
+A limb used to be shed only with no leaf at all and no live tip, two years on end. Leaves now thin by degree, so that almost never came and long limbs hung on with one tuft ([pine 8 and 15, laurelin 15](thin-limbs-before-after.jpg)). Each side limb is now judged with all it carries: what its leaves earn against what they and the wood that is there cost, over the same two years.
+
+A first form (`e7e7f8846`) also shed shoots that had no leaf yet. It cost Chamaerops 93 % and Yucca brevifolia 88 % of their leaves, and lasted one commit.
+
+The rule bares the lower half of the test rosemary, an evergreen ([sheet](rosemary-rules.jpg)). Three readings of the cost of leaves, measured:
+
+| Limbs under a tenth of their peak leaf, per tree | Scots pine | Norway spruce | Laurelin | Beech |
+|---|---|---|---|---|
+| Old law | 5.5 of 73 | 6.8 | 1.9 | 3.3 |
+| New leaf law, old limb rule | 7.0 of 80 | 6.4 | 1.8 | 2.5 |
+| A: leaves at full cost (built) | 4.1 of 77 | 0.9 | 0.9 | 1.9 |
+| B: leaves at their upkeep | 5.7 of 78 | 4.1 | 1.3 | 2.1 |
+| C: as A, after the leaves' own life | 6.3 of 79 | 4.0 | 0.9 | not measured |
+
 ## The pine: more needles drawn, hardly more grown
 
 Its leaf area grows only 2.6 % (183.7 to 188.4 m², mean of seeds 1 to 8). A needle shoot is drawn only where a leafy twig has length for it, and the pine always has more needle area than its leafy twigs have room for. The old rule left many twigs bare. Now about 27 % more pieces of branch carry needles (seed 1: 10,111 to 12,840), so more of the same area is drawn.
