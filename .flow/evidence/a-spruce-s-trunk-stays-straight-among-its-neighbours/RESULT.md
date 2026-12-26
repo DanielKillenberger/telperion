@@ -141,7 +141,7 @@ The exact course has an unstable point: a shoot that stands exactly against its 
 | 8 | 0 | 4.7° | 2.2° | 0.004° |
 | 16 | 84° | 90° | 0.002° | 0 |
 
-No shipped tree is near it, and one that were would turn by another amount in that year only. A form that is exact there too would move the rounding of every shoot of every tree. So it stays (review finding S3, declined).
+No shipped tree is near it. A form that is exact there too would move the rounding of every shoot of every tree. So it stays (review finding S3, declined).
 
 ## The landscape page, live (R6)
 

@@ -44,7 +44,19 @@ A Norway spruce has one nearly straight trunk to its tip, alone or in a stand. T
 
 - 25 Dec 2026, host, on the builder's measurements: the shoot follows the exact course of a steady pull (righting, light, weight and wander together), on every axis of every species, and a hesitating bud's crook is where that course begins. No preset value changes.
 - 25 Dec 2026, host: the bar is 8 degrees of turn between 0.4 m pieces, 8 degrees of lean and 3 cm/m of bow on any 4 m, below the top metre. The bow is class D of the German roundwood agreement; the two eights are judgment, since no published lean could be read.
+- 26 Dec 2026, owner: the pictures are accepted, and this change goes out as 0.6.1 ("Yes, merge and publish 0.6.1").
+- 26 Dec 2026, host: a test that rests on one tree takes another seed where the property holds about as often as on master, and a lowered bar where one tree alone had met it. Both kinds are counted in `RESULT.md`.
 
 ## Open Questions
 
 None.
+
+## Friction
+
+Five entries, in the evidence folder's `FRICTION.md`:
+
+- `headless` was queued with arguments it does not take, and said so after 8 minutes of waiting: proposed, a `--check` that parses and exits.
+- No public call gives a `GrowthSession`'s skeleton, so measuring trunks took a temporary probe: proposed, one line in a spec that next measures form.
+- A shared picture job waited behind a job that held the card and did not use it: settled by the queue's ranks (#382) for the most part, no change.
+- A dozen tests check a property on one chosen seed, so each change of growth breaks some, about 2 hours here: proposed as its own spec, such tests count the property over a few seeds.
+- `telperion-heavy --minutes` without a card flag is refused in one line that a detached start hides: proposed, one line in `docs/heavy-queue.md`.
