@@ -21,14 +21,15 @@ What was measured on 26 Dec 2026 (core at 986d916be, points drawn by rules writt
 ## Acceptance Criteria
 
 - **R1** "Somewhere new" shows a sheet of about a dozen small grown trees, each with its parts from its own pair of species. The palm gives no shape. Every one is grown, not drawn from a store of pictures. The first tree of the sheet shows within 2 s on a desktop, the rest follow one by one.
-- **R2** Opening one makes it the Studio's tree: close up, by age, by seed, exported and published like any other.
-- **R3** "More like this" gives a sheet of small steps around the open tree. A part can be held (keep this crown) while the others change.
-- **R4** "Further out" is one control for how far the parts are pushed beyond their species. When a tree fails the check, the Studio walks back towards the known trees until it passes, and says so. Bark and leaf colour have their own limit.
+- **R2** Opening one makes it the Studio's tree: close up, by age, by seed, exported and published like any other. Back returns to the same place on the same sheet. On a desktop one can step to the next tree without going back.
+- **R3** "More like this" gives a sheet of small steps around the open tree. A part can be held (keep this crown) while the others change. A held part also stays put in "Further out".
+- **R4** "Further out" is one control for how far the parts are pushed beyond their species. When a tree fails the check, the Studio walks back towards the known trees until it passes, says so in plain words, and offers to show the failed tree anyway. Bark and leaf colour have their own limit.
 - **R5** The check reads the grown tree and its recipe, no picture: refused or under 2 m; over 90 times as tall as thick, or a crown narrower than 22 % of its height; under 900 leaves; palm in the shape; bark or leaves of a colour no bark or leaf has. It lives in one place, shared with the checks an AI client gets, warns and never forbids a visitor's own tree. It is run on 60 new points judged by eye beforehand; at least 54 agree.
-- **R6** Each tree says which known species is nearest and that nobody has named it. The number of kinds is not advertised as endless.
+- **R6** The open tree says which known species its shape is nearest to, and where its leaves come from. The sheet carries no such labels: a white blossoming tree labelled "near Norway spruce" reads as a mistake. "Not in our library" is said only after comparing with the library. The number of kinds is not advertised as endless.
 - **R7** Three seeds of the open tree can be seen side by side.
 - **R8** A visitor on a phone (390 x 844) can do all of it with a thumb. Pictures of both sizes are looked at, and the owner sees the screens before the build and the result before the merge.
 - **R9** The same steps are open to an AI client through the Studio's tools: a new point, more like this, further out.
+- **R10** A find can be kept on the device without being published, and opened again later.
 
 ## Boundaries
 
@@ -39,10 +40,12 @@ What was measured on 26 Dec 2026 (core at 986d916be, points drawn by rules writt
 
 ## Decision Context
 
-- The first step is a mockup of the sheet, the open tree and the phone view for the owner; code after that.
-- Two pull requests: R1, R2, R6 and R7 first, then the rest.
+- A mockup with two layouts was made on 26 Dec 2026 for the owner: (A) the sheet fills the screen, then the open tree does; (B) one tree is always open with the sheet beside it. The maker and the host recommend A. The owner's choice is written here before the build starts.
+- Two pull requests: R1, R2, R6, R7 and R10 first, then the rest.
 - `anyone-can-say-which-tree-cannot-be-grown-yet` takes the visitor whose tree is not in the space at all.
 
 ## Open Questions
 
-- How long a sheet of twelve takes on a phone is unknown.
+- Layout A or B: with the owner.
+- Whether published finds stand among the species of the library or on a shelf of their own: with the owner; recommended is a shelf of their own.
+- How long a sheet of twelve takes on a phone is unknown. Measured first; it decides whether a phone sheet starts with fewer.
