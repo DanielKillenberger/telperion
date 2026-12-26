@@ -68,7 +68,7 @@ const POSES: [Pose; 2] = [
         finest: &[
             ("wide shadow", 585, 340),
             ("depth", 267, 185),
-            ("leaf depth", 6_620, 4_950),
+            ("leaf depth", 1_990, 1_740),
             ("lit", 6_800, 5_080),
         ],
     },

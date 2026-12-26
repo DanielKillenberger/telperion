@@ -4,6 +4,7 @@
 mod draw;
 mod mirror;
 mod pack;
+pub(crate) use draw::Round;
 pub(crate) use mirror::MirrorPipelines;
 pub(crate) use pack::{
     coprime_golden_step, FoliagePackBuffer, ForestLightUniform, PackFoliageJob, WoodDraws,
@@ -451,13 +452,11 @@ struct Blades<const N: usize> {
     flower: crate::later::OnDemand<[crate::later::Later<wgpu::RenderPipeline>; N]>,
 }
 
-/// The stage that shades a flower where `leaves` shades a leaf. A flower is
-/// drawn in one round: few are, and most of what is drawn of one is seen.
+/// The stage that shades a flower where `leaves` shades a leaf.
 fn flowers((leaves, depth): (Stage, Depth)) -> (Stage, Depth) {
-    let (fragment, depth) = match (leaves.fragment, depth) {
-        ("fragment_fade", _) => ("flower_fade", depth),
-        (_, Depth::Seen) => ("flower", Depth::SurfaceLe),
-        _ => ("flower", depth),
+    let fragment = match leaves.fragment {
+        "fragment_fade" => "flower_fade",
+        _ => "flower",
     };
     (Stage { fragment, ..leaves }, depth)
 }
@@ -528,7 +527,8 @@ struct Plain {
     leaf_depth: crate::later::Later<wgpu::RenderPipeline>,
     wood_plain: [crate::later::Later<wgpu::RenderPipeline>; 2],
     wood_peeling: crate::later::OnDemand<[crate::later::Later<wgpu::RenderPipeline>; 2]>,
-    blades: Blades<2>,
+    /// By `Round`.
+    blades: Blades<3>,
 }
 
 impl Plain {
@@ -628,6 +628,7 @@ impl Plain {
             felt_module,
             // Of two leaves equally near, the later one is seen.
             [
+                (Stage::LIT, Depth::SurfaceLe),
                 (lit_seen_stage, Depth::Seen),
                 (lit_fade_stage, Depth::Surface),
             ],
