@@ -100,7 +100,7 @@ impl ForestBlossom {
         let bucket = arenas.foliage.intern_blossom(&packed.element)?;
         let material = arenas.table.intern_material(material)?;
         let foliage = &packed.foliage;
-        let span = arenas.foliage.push_packed(bucket, foliage)?;
+        let span = arenas.foliage.push_packed(arenas.gpu, bucket, foliage)?;
         let row = arenas.table.hold_blossom(BlossomRow {
             tree: tree_id,
             material,
@@ -191,6 +191,8 @@ impl AsMut<FarWindState> for ForestTree {
 
 /// The shared stores a tree is placed in.
 pub(crate) struct Arenas<'a> {
+    /// The card they hand a tree to; without one they only keep its place.
+    pub(crate) gpu: Option<&'a Gpu>,
     pub(crate) curve: &'a mut ForestCurveArena,
     pub(crate) wood: &'a mut WoodArena,
     pub(crate) foliage: &'a mut FoliageArena,
@@ -231,10 +233,10 @@ impl ForestTree {
     ) -> Result<Self> {
         crate::submit::fits(&gpu.device.limits(), mesh)?;
         let bucket = arenas.foliage.intern_element(&mesh.foliage.element)?;
-        let packed = PackedTree::of(mesh, blade, hero_source.full_wood())?;
+        let mut packed = PackedTree::of(mesh, blade, hero_source.full_wood())?;
         Self::place(
             tree_id,
-            &packed,
+            &mut packed,
             bucket,
             Dressing::of(family),
             placement,
@@ -251,7 +253,7 @@ impl ForestTree {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn place(
         tree_id: u32,
-        packed: &PackedTree,
+        packed: &mut PackedTree,
         bucket: u32,
         dressing: Dressing,
         placement: TreePlacement,
@@ -294,12 +296,16 @@ impl ForestTree {
         mat_gpu.leaf_pose = leaf_pose;
         mat_gpu.atlas_layers[..2].copy_from_slice(&atlas_layers);
         let material_id = arenas.table.intern_material(mat_gpu)?;
-        let curve_span = arenas
-            .curve
-            .push_packed(tree_id, &packed.points, &packed.segments)?;
-        let wood = arenas
-            .wood
-            .push_packed(tree_id, &packed.wood_vertices, &packed.wood_indices);
+        let curve_span =
+            arenas
+                .curve
+                .push_packed(arenas.gpu, tree_id, &packed.points, &packed.segments)?;
+        let wood = arenas.wood.push_packed(
+            arenas.gpu,
+            tree_id,
+            &mut packed.wood_vertices,
+            &packed.wood_indices,
+        );
         let wood_far = match wood {
             Ok(span) => span,
             Err(err) => {
@@ -307,7 +313,10 @@ impl ForestTree {
                 return Err(err);
             }
         };
-        let foliage_span = match arenas.foliage.push_packed(bucket, &packed.foliage) {
+        let foliage_span = match arenas
+            .foliage
+            .push_packed(arenas.gpu, bucket, &packed.foliage)
+        {
             Ok(span) => span,
             Err(err) => {
                 curve_span.map(|span| arenas.curve.release(span));

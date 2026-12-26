@@ -21,7 +21,7 @@ use telperion_core::{
 };
 
 use super::{
-    build_morph_bundle, cluster, fit, reserve, sync_slice, ClusterNodeGpu, ClusterSpan, CrownLeaf,
+    build_morph_bundle, cluster, fit, reserve, settle, ClusterNodeGpu, ClusterSpan, CrownLeaf,
     MorphTarget, Slot, Stream, CLUSTER_LEVELS, CLUSTER_NODE_BYTES, CROWN_LEAF_BYTES,
     DEFAULT_PAGE_BYTES,
 };
@@ -361,8 +361,8 @@ pub(crate) struct FoliagePage {
 impl FoliagePage {
     fn new() -> Self {
         Self {
-            placements: Stream::new(),
-            clusters: Stream::new(),
+            placements: Stream::new("foliage arena placements", wgpu::BufferUsages::STORAGE),
+            clusters: Stream::new("foliage arena clusters", wgpu::BufferUsages::STORAGE),
             no_clusters: None,
             generation: 0,
         }
@@ -386,55 +386,62 @@ impl FoliagePage {
             + self.no_clusters.as_ref().map_or(0, |b| b.size())
     }
 
-    /// Writes a tree's groups into `slot` and points their parents, and the
-    /// span, at where they went.
-    fn place_nodes(
+    /// Writes a crown's leaves and groups into their slots and returns where
+    /// each start. The groups name their parents from the first of them.
+    fn place(
         &mut self,
-        slot: Slot,
-        nodes: &[ClusterNodeGpu],
-        mut span: ClusterSpan,
-    ) -> ClusterSpan {
-        use super::cluster::{CLUSTER_ANCHOR_BIT, NO_PARENT_CLUSTER};
-        if nodes.is_empty() {
-            return span;
+        gpu: Option<&Gpu>,
+        limit: u64,
+        (leaves, groups): (Slot, Slot),
+        packed: &PackedFoliage,
+    ) -> (u32, u32) {
+        let (first, new_leaves) = self.placements.place(gpu, limit, leaves, &packed.leaves);
+        let (base, new_groups) = self.clusters.place(gpu, limit, groups, &packed.nodes);
+        if let Some(gpu) = gpu {
+            self.bind(gpu, limit, new_leaves || new_groups);
         }
-        let next = self.clusters.place(slot, nodes);
-        for node in &mut self.clusters.cpu[next as usize..next as usize + nodes.len()] {
-            let parent = node.parent_anchor & NO_PARENT_CLUSTER;
-            if parent != NO_PARENT_CLUSTER {
-                node.parent_anchor =
-                    (node.parent_anchor & CLUSTER_ANCHOR_BIT) | (parent - span.base + next);
-            }
-        }
-        span.base = next;
-        span
+        (first, base)
     }
 
-    fn sync(&mut self, gpu: &Gpu, max_bytes: u64) {
-        let usage = wgpu::BufferUsages::STORAGE;
-        let mut changed = self
+    /// Has the card copy a crown `from` the page `old` to where it is `now`.
+    fn copy(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        limit: u64,
+        old: &Self,
+        (from, now): (&FoliageSpan, &FoliageSpan),
+    ) {
+        let run = (
+            from.first_placement,
+            now.first_placement,
+            now.resident_count,
+        );
+        let leaves = self
             .placements
-            .sync(gpu, "foliage arena placements", usage, max_bytes);
-        changed |= self
+            .copy((gpu, encoder), limit, &old.placements, run);
+        let run = (
+            from.clusters.base,
+            now.clusters.base,
+            now.clusters.node_count(),
+        );
+        let groups = self
             .clusters
-            .sync(gpu, "foliage arena clusters", usage, max_bytes);
+            .copy((gpu, encoder), limit, &old.clusters, run);
+        self.bind(gpu, limit, leaves || groups);
+    }
+
+    /// Keeps something to bind for the groups, and names the page anew where
+    /// one of its buffers is.
+    fn bind(&mut self, gpu: &Gpu, limit: u64, mut fresh: bool) {
         if self.clusters.buffer().is_some() {
-            changed |= self.no_clusters.take().is_some();
-        } else if self.no_clusters.is_none() && !self.placements.cpu.is_empty() {
-            let mut slot = None;
-            sync_slice(
-                gpu,
-                &mut slot,
-                "foliage arena clusters",
-                usage | wgpu::BufferUsages::COPY_DST,
-                bytemuck::bytes_of(&ClusterNodeGpu::default()),
-                0,
-                max_bytes,
-            );
-            self.no_clusters = slot;
-            changed = true;
+            fresh |= self.no_clusters.take().is_some();
+        } else {
+            let (label, usage) = ("foliage arena no clusters", wgpu::BufferUsages::STORAGE);
+            let slot = &mut self.no_clusters;
+            fresh |= reserve(gpu, slot, label, usage, CLUSTER_NODE_BYTES, limit);
         }
-        if changed {
+        if fresh {
             self.generation = next_foliage_page_gen();
         }
     }
@@ -554,9 +561,14 @@ impl FoliageArena {
 
     /// Packs a tree's crown into a page and its element into a bucket.
     #[cfg(test)]
-    pub(crate) fn push_foliage(&mut self, foliage: &mesh::Foliage) -> Result<FoliageSpan> {
+    pub(crate) fn push_foliage(
+        &mut self,
+        gpu: Option<&Gpu>,
+        foliage: &mesh::Foliage,
+    ) -> Result<FoliageSpan> {
         let bucket = self.intern_element(&foliage.element)?;
         self.push_packed(
+            gpu,
             bucket,
             &PackedFoliage::of(foliage, &Groups::alone(foliage)?, false, &[]),
         )
@@ -588,6 +600,7 @@ impl FoliageArena {
     /// tree left, else at the end of a page with room, else on a new page.
     pub(crate) fn push_packed(
         &mut self,
+        gpu: Option<&Gpu>,
         bucket: u32,
         packed: &PackedFoliage,
     ) -> Result<FoliageSpan> {
@@ -621,27 +634,25 @@ impl FoliageArena {
             clusters: packed.clusters,
         };
         if !packed.leaves.is_empty() {
-            self.place(&mut span, &packed.leaves, &packed.nodes);
+            let (page, l, c) = self.room(packed.leaves.len(), packed.nodes.len());
+            span.page = page as u32;
+            (span.first_placement, span.clusters.base) =
+                self.pages[page].place(gpu, self.hard_limit, (l, c), packed);
         }
         Ok(span)
     }
 
-    /// Writes a span's leaves and groups into one page and points the span at
-    /// them.
-    fn place(&mut self, span: &mut FoliageSpan, leaves: &[CrownLeaf], nodes: &[ClusterNodeGpu]) {
+    /// The page and slots a crown's leaves and groups go to.
+    fn room(&mut self, leaves: usize, nodes: usize) -> (usize, Slot, Slot) {
         let cap = (
             (self.page_cap / CROWN_LEAF_BYTES).min(u64::from(u32::MAX / 3)),
             (self.page_cap / CLUSTER_NODE_BYTES).min(u64::from(u32::MAX)),
         );
         let pages = self.pages.iter().map(|p| (&p.placements, &p.clusters));
-        let (page, l, c) = fit(pages, (leaves.len(), nodes.len()), cap).unwrap_or_else(|| {
+        fit(pages, (leaves, nodes), cap).unwrap_or_else(|| {
             self.pages.push(FoliagePage::new());
             (self.pages.len() - 1, Slot::End, Slot::End)
-        });
-        let target = &mut self.pages[page];
-        span.page = page as u32;
-        span.first_placement = target.placements.place(l, leaves);
-        span.clusters = target.place_nodes(c, nodes, span.clusters);
+        })
     }
 
     /// Returns a replaced tree's foliage to its page for the next tree to reuse.
@@ -667,26 +678,37 @@ impl FoliageArena {
             .sum()
     }
 
-    pub(crate) fn compact<'a>(&mut self, spans: impl Iterator<Item = &'a mut FoliageSpan>) {
+    /// Moves `spans` to where a fresh forest would place them, one after the
+    /// other, and lets the rest go.
+    pub(crate) fn compact<'a>(
+        &mut self,
+        gpu: Option<&Gpu>,
+        spans: impl Iterator<Item = &'a mut FoliageSpan>,
+    ) {
         let old = std::mem::take(&mut self.pages);
+        let mut moves = Vec::new();
         for span in spans.filter(|span| span.resident_count > 0) {
-            let src = &old[span.page as usize];
-            let first = span.first_placement as usize;
-            let count = span.resident_count as usize;
-            let base = span.clusters.base as usize;
-            let leaves = &src.placements.cpu[first..first + count];
-            let nodes = &src.clusters.cpu[base..base + span.clusters.node_count() as usize];
-            self.place(span, leaves, nodes);
+            let from = *span;
+            let leaves = from.resident_count as usize;
+            let nodes = from.clusters.node_count() as usize;
+            let (page, l, c) = self.room(leaves, nodes);
+            span.page = page as u32;
+            span.first_placement = self.pages[page].placements.seat(l, leaves);
+            span.clusters.base = self.pages[page].clusters.seat(c, nodes);
+            moves.push((from, *span));
         }
+        let Some(gpu) = gpu else { return };
+        let limit = self.hard_limit;
+        let page = |span: &FoliageSpan| span.page;
+        settle(gpu, old, &moves, page, |encoder, old, from, to| {
+            self.pages[to.page as usize].copy(gpu, encoder, limit, old, (from, to));
+        });
     }
 
+    /// Hands the card the elements it has not seen yet.
     pub(crate) fn sync(&mut self, gpu: &Gpu) {
         for bucket in &mut self.buckets {
             bucket.sync(gpu);
-        }
-        let hard = self.hard_limit;
-        for page in &mut self.pages {
-            page.sync(gpu, hard);
         }
     }
 
@@ -1173,27 +1195,27 @@ mod tests {
             ..wgpu::Limits::default()
         };
         let mut arena = FoliageArena::new(&limits);
-        let small = arena.push_foliage(&make_foliage(e1, 500)).unwrap();
+        let small = arena.push_foliage(None, &make_foliage(e1, 500)).unwrap();
         assert_eq!(
             (small.bucket, small.resident_count, small.total_count),
             (0, 500, 500)
         );
 
-        let large = arena.push_foliage(&make_foliage(e2, 10_000)).unwrap();
+        let large = arena.push_foliage(None, &make_foliage(e2, 10_000)).unwrap();
         assert_eq!((large.bucket, large.total_count), (0, 10_000));
         assert!((2_000..=3_000).contains(&large.resident_count));
         assert_eq!((large.page, large.first_placement), (0, 500));
 
         // The first page has no 72,000 B left for the next tree's 3,000 or more.
         let other = arena
-            .push_foliage(&make_foliage(e3.clone(), 12_000))
+            .push_foliage(None, &make_foliage(e3.clone(), 12_000))
             .unwrap();
         assert_eq!((other.bucket, other.page, other.first_placement), (1, 1, 0));
         assert_eq!(arena.buckets().len(), 2);
         assert_eq!(arena.pages().len(), 2);
 
         let err = arena
-            .push_foliage(&make_foliage(e3, 30_000))
+            .push_foliage(None, &make_foliage(e3, 30_000))
             .expect_err("some 9_000 groups * 20 B > 72_000 B");
         assert!(matches!(
             err,
