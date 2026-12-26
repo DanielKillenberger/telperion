@@ -67,6 +67,16 @@ describe('suite keys', () => {
   ])('move for %s when a file outside its crates that it reads changes', (suite, files) => {
     for (const file of files) expect(key(suite, changed(file)), file).not.toBe(key(suite, () => 'a'));
   });
+
+  // GitHub's run is what a pull request rests on, so no input may start none.
+  it.each(['push', 'pull_request'])('hold no path a %s leaves out', event => {
+    const workflow = readFileSync(join(root, '.github/workflows/tests.yml'), 'utf8');
+    const listed = workflow.split(new RegExp(`^  ${event}:$`, 'm'))[1].split(/^  ?\w/m)[0];
+    const named = [...listed.matchAll(/^ +- '([^!].*?)(?:\/\*\*)?'$/gm)].map(([, path]) => path);
+    const left = Object.values(SUITES).flatMap(s => s.inputs).filter(path => /^(docs|\.flow)\/|\.md$/.test(path));
+    expect(left).toContain('docs/parameters.md');
+    expect(left.filter(path => !named.includes(path))).toEqual([]);
+  });
 });
 
 /* CI's browser jobs draw for half an hour, so a key that misses one of their

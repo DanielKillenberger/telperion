@@ -15,7 +15,7 @@ Eliminate remaining discrete tier jumps in forest shadow casting (cascade-wide `
   - Replace cascade-wide `ShadowState::compute_stride` / `batch_shadow_stride` and discrete `WoodCaster` tier switches (`HeroDetail` / `HeroMid` / `Far`) with continuous shadow-texel-scaled foliage selection and smooth wood shadow representation aligned with the unified forest arenas and `ForestWindPool`, preserving cached wide-cascade stability and texel-snapped near-cascade crispness with zero shadow-density pops.
 - **R2 (Goal-level continuity, performance, VRAM, & visual proof) [inferred]:**
   - Measure and record full before/after deltas against PR #176 (`1877f9725`) on `tests/forest_continuity.rs` (8-tree windy & calm flights) and 1,024-tree 1080p60 `forest_flythrough --keyframes` and `--video` (`<= 15.5 ms` mean GPU, total VRAM `< 1,200 MiB`, `npm run render:build` 0 warnings).
-  - Visually inspect close-up approach stills, ground/self-shadow transitions, and all 8 valley keyframes; pass Codex review and `scripts/gate.py`.
+  - Visually inspect close-up approach stills, ground/self-shadow transitions, and all 8 valley keyframes; pass Codex review, `python3 scripts/gate.py --device` and GitHub's Tests run.
 
 ## Boundaries
 
