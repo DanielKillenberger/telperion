@@ -85,3 +85,5 @@ Birch to oak and birch to spruce at 1280×900 and 390×844: itself, the slider's
 - [Birch to spruce, desktop](walk-birch-desktop-norway-spruce.jpg), [phone](walk-birch-phone-norway-spruce.jpg)
 
 MergeFoundry's browser has no WebGPU adapter, so headless Playwright walked it.
+
+Walked again on b8454e14b, after the first review, both ways at both sizes: at the first step the birch stands (203,905 leaves become 204,110 towards oak and 205,520 towards spruce), no page error. A `/blend` link opened cold shows no other tree before its own. `/blend?w=1e308,1e308` opens at half and half instead of taking the page down; that one was checked in MergeFoundry's browser, which draws no tree.
