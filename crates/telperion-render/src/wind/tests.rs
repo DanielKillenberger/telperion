@@ -185,7 +185,11 @@ fn the_device_draws_a_woken_branch_where_the_solver_puts_it() {
     the_device_draws_where_the_solver_puts_it(spruce, WindSolver::waking(), 1.5);
 }
 
-fn the_device_draws_where_the_solver_puts_it(mut tree: Family, mut solver: WindSolver, radius: f32) {
+fn the_device_draws_where_the_solver_puts_it(
+    mut tree: Family,
+    mut solver: WindSolver,
+    radius: f32,
+) {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         eprintln!("skipped: no device");
         return;
