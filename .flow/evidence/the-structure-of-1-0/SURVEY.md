@@ -9,7 +9,7 @@ How a fact was checked is marked where it matters: **run** means run against the
 - The heart is sound. One Rust core grows every tree, one pipeline shapes it, and everything else reads that. No second grower was found.
 - The outside has grown by addition. The same tree is described in different ways in npm, C, Unreal, the Studio, the library and the MCP server.
 - The largest fault is in saved trees: only the website knows how to open an old one. The published package refuses all four old library trees kept as test data, and fills a missing row differently from the website without saying so.
-- The C interface passes 462 numbers by position. That list changed its length twelve times in December 2026 while the interface version stayed 1.
+- The C interface passes 462 numbers by position. That list has changed its length 28 times since the interface was added on 14 Dec 2026, while the interface version stayed 1. Once it changed its meaning and kept its length.
 - Inside the repository, the website's folders import each other in circles.
 
 ## 2. The map
@@ -50,7 +50,7 @@ All eight crates say version 0.1.0, the package says 0.6.2, and the plugin's `.u
 | `workers/mcp` | `src/browser` (4), `apps/studio` (3, two of them in the test helper `testing.ts`), `scripts` (1) |
 | `apps/landscape` | `apps/gift` (2), `library` (1) |
 
-So `library` and `gift`, `studio` and `gift`, and `studio` and the MCP worker import one another. Examples: `library/gifts.ts:13` reads `apps/gift/chnl/url`; `workers/mcp/src/tools.ts:5` reads `apps/studio/fit/camera`; `apps/studio/fit/mcp-tools.ts:9-10` reads `workers/mcp/src`.
+So `library` and `gift`, `studio` and `gift`, and `studio` and the MCP worker import one another. These are circles between folders; whether any two modules load each other in a circle was not checked. Examples: `library/gifts.ts:13` reads `apps/gift/chnl/url`; `workers/mcp/src/tools.ts:5` reads `apps/studio/fit/camera`; `apps/studio/fit/mcp-tools.ts:9-10` reads `workers/mcp/src`.
 
 ## 3. The public surfaces
 
@@ -93,7 +93,7 @@ An actor, a component and a subsystem for Blueprint. A tree is a preset id or a 
 | library record | family, seed and age (both twice), names, sources | core version and parameter hash; neither is read when opening |
 | gift | family, seed, age, carving | not said |
 | Studio's Fit download, `tune` export | family, seed, age, sources | `schema_revision: 1` |
-| Studio "Look" | preset, changes, scene | a name, no number |
+| `tune`'s "Look" | preset, family, changes | `schema_version: 1` |
 | links | id, seed, age, changed rows | not said; old names still read |
 
 `CORE_VERSION` has always been `"0.1.0"` (`src/browser/parameters.generated.ts:1485`), so it tells nothing.
@@ -105,10 +105,10 @@ An actor, a component and a subsystem for Blueprint. A tree is a preset id or a 
 | **Parameters** | nested object by name, 64-bit | 462 32-bit numbers by position (`telperion.h:404-460`) | the same array (`SetParameters`, `GetCurrentParameters`), or a JSON file | rows by path |
 | **Reading a JSON tree** | bare family only (**run**) | bare, or inside `family` or `family_json` (`crates/telperion-ffi/src/params.rs:102`) | as C | through `library/hydrate.ts` first |
 | **An unknown row** | "unknown family parameter", without the name (**run**) | names the row | as C | names the row |
-| **Seed** | inside the family, `skeleton.seed` | an argument that overrides | a property, 42 by default | an argument, and inside |
-| **Age** | inside, `family.age`, whole years | a last age at the start, then years stepped | two properties | an argument, and inside |
+| **Seed** | inside the family, `skeleton.seed` | an argument that overrides | a property, 42 by default; negative means "take the file's" | an argument, and inside |
+| **Age** | inside, `family.age`, whole years | a last age at the start, rounded, at least 1 (npm refuses a fraction and 0); then years stepped | two properties | an argument, and inside |
 | **Wood** | `surface` in the output, `wood` in steps | `wood` | `wood` | both |
-| **Flowers** | `organ` in the output, `flowers` in steps and as the three.js child | `organ` | `organ` | bloom |
+| **Flowers and fruit** | `organ` in the output; in a step `flowers` is the vertex they start at; the three.js child is named `flowers` | `organ` | `organ` | bloom |
 | **Steps of detail** | coarse to fine, `error` in metres | fine to coarse, `error_m`, `deviation_m`; no step of a whole tree | as C | as npm |
 | **Wind** | degrees; strength and gust 0 to 1, others refused | radians; no upper limit | degrees; strength to 2 | degrees |
 | **Placement** | `Matrix4` in the forest; position, quaternion, scale in sight | none | the actor's transform | x, z, yaw |
@@ -124,10 +124,12 @@ Notes:
 
 ## 5. Old saved trees: the largest finding
 
-There are two readers with two policies.
+There are several readers with different policies.
 
 - The site's `library/hydrate.ts` (203 lines) removes rows that no longer exist and gives rows added later a value that leaves the old tree as it was. It refuses by name the three old fluting rows it cannot translate.
-- The core (`crates/telperion-core/src/params.rs:97`), and so npm, C, Unreal and `tune`, refuses every removed row and quietly fills a missing one from the neutral preset.
+- The core (`crates/telperion-core/src/params.rs:97`), and so npm, C and Unreal, refuses every removed row and fills a missing one from the neutral preset. For somebody who states only a few rows that is the intended meaning, and a C test holds it (`crates/telperion-ffi/src/tests.rs:1545`). For a saved tree it is wrong, and nothing tells the two apart.
+- C adds its own checks: envelopes, unknown fields, a seed or age that contradicts the family (`crates/telperion-ffi/src/params.rs:161-202`).
+- `tune` refuses any left-out row, because it resumes its own work and does not open old trees (`crates/telperion-tune/src/fit.rs:30`).
 
 What that does (**run**, package 0.6.2):
 
@@ -137,13 +139,15 @@ What that does (**run**, package 0.6.2):
 
 PR #365 (the texts of 1.0) asks users to copy a 40-line converter into their own code. The reasons for removed rows are written in three places: `crates/telperion-core/src/catalogue.rs:31`, `library/hydrate.ts`, `library/schema.ts`.
 
-A saved tree also carries no number, so a package cannot say "this comes from a newer Telperion".
+A bare family carries no number, so a package cannot say "this comes from a newer Telperion". The Fit download and `tune`'s export already have one, `schema_revision: 1`; it has not changed while the rows did.
 
-The site's reader also runs on the server, in one place: a gift's family (`library/gifts.ts:77`).
+A tree kept in the browser or in a link is something else: a species and the rows that differ from it (`apps/studio/trees.ts:22`). It follows the species as we improve it. One removed row in such a link makes the Studio drop all the other changes too, with a warning (`apps/studio/router.ts:262-272`).
+
+The site's reader also runs on the server: a gift's stored family is opened there both to show it and to apply the holder's next change to it (`library/gifts.ts:77,166-189`). The client may not send a whole family, so this cannot move to the page. Four scripts use it or the shared engine too: `scripts/library-check.mjs`, `scripts/tree-check/card.mjs`, `scripts/mcp-seed-library.mjs`, `scripts/gift-card.mjs`.
 
 ## 6. The C list of numbers
 
-`TELPERION_ABI_VERSION` is 1. The list's length from 14 Dec 2026 on: 463, 466, 404, 421, 427, 430, 445, 449, 453, 460, 462, 463, 462 (**run**, from history). The header still says 463 (`telperion.h:404`). Only the length is checked. Two versions with equal length and different rows would read each other's numbers without a word, and an Unreal project that kept such an array has no way to know. The plugin logs a wrong interface version and goes on (`TelperionRuntimeModule.cpp:52-57`).
+`TELPERION_ABI_VERSION` is 1. The list's length changed 28 times on the main line since 14 Dec 2026, between 401 and 476 (**run**, from the history of `crates/telperion-core/src/catalogue/tests.rs`). The header still says 463 (`telperion.h:404`). The length is checked, and each value against its own bounds; nothing says which list it is. That has already gone wrong once: `863421d26` of 23 Dec 2026 and today both have 462 rows and version 1, but the older one holds `/canopy/divergence` and today's holds `/bloom/stalkBranching` instead (**run**). Every number between those two places would be read as its neighbour. An Unreal project that kept such an array has no way to know. The plugin logs a wrong interface version and goes on (`TelperionRuntimeModule.cpp:52-57`).
 
 ## 7. Wind turns with the tree
 
@@ -153,25 +157,25 @@ The site's reader also runs on the server, in one place: a gift's family (`libra
 
 - The old-tree reader (section 5).
 - Blending: `apps/studio/tree-space.ts:59-85` and `crates/telperion-core/src/blend.rs`. The open spec `the-studio-blends-trees-by-the-core-s-rule` removes the first.
-- Applying changed rows to a family: `apps/studio/router.ts:204`, `apps/studio/trees.ts:43`, `apps/studio/fit/tools.ts:75`, `library/gift-rows.ts:83`, `packages/render/look.ts:55`.
-- `packContacts` in `packages/render/contact.ts` and `src/browser/motion.ts`.
+- Applying changed rows to a family: `apps/studio/router.ts:204` and `apps/studio/trees.ts:43` are the same work. `apps/studio/fit/tools.ts:75`, `library/gift-rows.ts:83` and `packages/render/look.ts:55` look alike and have rules of their own.
+- `packContacts` in `packages/render/contact.ts` (used by the page renderer) and, with checks, in `src/browser/motion.ts`.
 - The page's stage: `packages/render/rust-stage.ts` and a second one in `apps/gift/gift-stage.ts:39`.
 - Bark and leaf patterns on the CPU and on the card; choosing a step in three.js, in our renderer and in Unreal; small maths helpers. `DESIGN.md` says why these stay.
 
 ## 9. Exports nobody should need, and things missing
 
 - `initializeTreeCore` calls itself a harness convenience and is exported from the main entry.
-- `coin`, `side` and `centre` are the inside of `voxelize`.
-- The types `FieldAnswer`, `FieldGrid`, `Grid`, `MapInputs`, `Stalks` and `MotionCore` are reached from `TreeOutput` and not exported by the main entry.
+- `coin` and `side` are helpers of `voxelize` and `grid`. `centre` is documented for users (`docs/field-package.md:93`).
+- The types `MapInputs` and `Stalks` are reached from `TreeOutput` and exported nowhere. `FieldAnswer`, `FieldGrid` and `Grid` are exported by `telperion/field` only.
 - To share one compiled core between workers, `TreeEngine.create` points to `compileField` in `telperion/field` (`src/browser/core.ts:223`).
-- `growField(family, n)` is `engine.build(family, { field: { n } }).field`.
+- `growField(family, n)` is `engine.build(family, { field: { n } }).field`, with loading and releasing the engine around it.
 - npm has no blend at all, though goal R10 of `telperion-1-0` wants the tree space open to a game through the package.
-- Our renderer's page module exports 14 functions that no TypeScript or JavaScript file names, tests included (**run**, search): `setMaxHeroes`, `clearTerrain`, `memoryJson`, `addTreeStreaming`, `updateTreeMeshBytes`, `compactIfFragmented`, `clearTreeTrunkCarving`, `pickTree`, `terrainHeightAt`, `stepFelling`, `clearFallenLogs`, `setTreeStumpOnly`, `fellingContactsJson`, `fellingStatesJson`. The Rust methods behind them may still have native callers.
+- Our renderer's page module exports 14 functions that no TypeScript or JavaScript file outside `.flow/` names, tests included (**run**, search); at least one kept live check under `.flow/evidence/` calls some of them: `setMaxHeroes`, `clearTerrain`, `memoryJson`, `addTreeStreaming`, `updateTreeMeshBytes`, `compactIfFragmented`, `clearTreeTrunkCarving`, `pickTree`, `terrainHeightAt`, `stepFelling`, `clearFallenLogs`, `setTreeStumpOnly`, `fellingContactsJson`, `fellingStatesJson`. The Rust methods behind them may still have native callers.
 
 ## 10. What nobody reads
 
-- `experiments/` holds 376 tracked files, 108 MB. 367 of them are `fn9-iterations`, old pictures and runs that nothing outside `.flow/` reads. The README points at `experiments/rust-surface-benchmark`.
-- 16 example programs, 3,405 lines, are named nowhere but in their own file, the changelog and `.flow/` (**run**, search): core `generation_stages`, `limb_girth`, `node_budget`, `push_reach`, `radii_sweep`; render `bark_close`, `bark_score`, `environment_scenarios`, `forest_flythrough`, `forest_thousand`, `frond_probe`, `generation_digest`, `leaf_share`, `prefix_lod_verify`, `push_frames`, `r2b_parity`. Somebody may still start them by hand.
+- `experiments/` holds 376 tracked files, 108 MB. 367 of them are `fn9-iterations`, old pictures and runs. `tests/migration/README.md:168` links to them; no code reads them. The README points at `experiments/rust-surface-benchmark`.
+- 16 example programs, 3,405 lines, are named nowhere but in their own file, the changelog and `.flow/` (**run**, search): core `generation_stages`, `limb_girth`, `node_budget`, `push_reach`, `radii_sweep`; render `bark_close`, `bark_score`, `environment_scenarios`, `forest_flythrough`, `forest_thousand`, `frond_probe`, `generation_digest`, `leaf_share`, `prefix_lod_verify`, `push_frames`, `r2b_parity`. That does not make them useless: the open spec `continuous-shadow-and-valley-proof` measures with `forest_flythrough`.
 - `docs/pipeline.md` and `docs/native-entry.md` describe parts that are gone (`telperion-space`, `balance_one`, the public growth module). So does `docs/tree-space.md:54`. `AGENTS.md:3` and a keyword in `package.json` still say space colonization.
 - The Unreal zip script refuses unequal versions (`scripts/ue-release-zip.sh:36-38`), and they are unequal today, so it would stop (**read**). No CI check notices earlier.
 
@@ -196,3 +200,5 @@ Worth keeping and copying: the pipeline's private stages; the parameter table th
 ## 13. What this survey did not do
 
 Unreal was not started, no build or suite was run, no card was used. Whether anybody outside uses the C interface directly is unknown. How far the single-tree and forest shaders overlap was judged by name only. The Unreal wind finding was not seen in motion.
+
+Corrected on 26 Dec 2026 after the design review (`DESIGN.md`, last part).
