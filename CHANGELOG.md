@@ -6,7 +6,7 @@
 
 **Spruce trunks no longer zigzag.** You change no code and no saved family. The same seed grows a slightly different tree.
 
-- **A spruce has one straight trunk.** Vigorous Norway spruces grew a zigzag: each year's shoot righted itself past the vertical and the next one swung back, by up to 57° between two pieces of trunk. A shoot now rights itself all along its length and never passes the vertical. Of 1,033 spruces measured in four valleys, none turns or leans more than about 7°.
+- **A spruce has one straight trunk.** Vigorous Norway spruces grew a zigzag: each year's shoot righted itself past the vertical and the next one swung back, by up to 62° between two pieces of trunk. A shoot now rights itself all along its length and never passes the vertical. Of 1,033 spruces measured in four valleys, none turns or leans more than about 8°.
 - **The same seed grows a slightly different tree, in every species.** Trees you placed by seed stand where they stood, but their limbs fall a little differently. The mean height, width and leaf count of each shipped species stay within about 2 %. No setting brings the old tree back.
 - **Saved families stay valid.** No parameter is new, changed or gone, and the arrays you get are laid out as before.
 - **Some trees between a palm and a broadleaf no longer end in an error.** A trunk with packed leaf bases that went on only into a fork could stop the build with "index out of bounds".

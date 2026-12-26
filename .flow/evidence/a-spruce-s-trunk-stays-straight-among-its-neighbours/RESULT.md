@@ -130,6 +130,19 @@ Brightness of the steps against the tree, from `STEPS_TREES=grown npm run test:t
 
 The first tree, the small forest and the line of sight of the README ran word for word from the pack with three@0.188 in an empty folder: both pictures are right, no page error, and the line of sight gives 0.527. All 11 families saved by 0.6.0 build in 0.6.1 and equal its presets.
 
+## A shoot dead against its pull
+
+The exact course has an unstable point: a shoot that stands exactly against its pull. Headings are stored in 32 bits, so near that point rounding decides how far the shoot turns. Worst error over 4,000 headings each, for a pull straight up and a shoot this far off straight down:
+
+| k·l | 0.0001° to 0.0002° | 0.006° to 0.02° | 0.06° to 0.2° | 0.6° to 2° |
+|---|---|---|---|---|
+| 4.3, the spruce, the strongest shipped | 0 | 0 | 0.001° | 0.003° |
+| 6 | 0 | 0.014° | 0.09° | 0.02° |
+| 8 | 0 | 4.7° | 2.2° | 0.004° |
+| 16 | 84° | 90° | 0.002° | 0 |
+
+No shipped tree is near it, and one that were would turn by another amount in that year only. A form that is exact there too would move the rounding of every shoot of every tree. So it stays (review finding S3, declined).
+
 ## The landscape page, live (R6)
 
 26 Dec 2026, with #386 merged in. MergeFoundry's browser has no WebGPU adapter ("WebGPU couldn't access your graphics processor"), so `npm run test:landscape` ran headless on the RTX 3080, alone on the card. It passed: 256 trees grew to maturity in 125 s, the first stood after 3.2 s, up to 16 trees near the camera were drawn in full while it moved, 95 % of the frames came within 16.8 ms in growth and in motion, no console or page error, 1,126 MB on the card. Its pictures were looked at: the ridge's spruces stand straight.

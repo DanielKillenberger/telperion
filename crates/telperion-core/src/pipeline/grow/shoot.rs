@@ -83,8 +83,10 @@ pub(super) fn course(h: V3, pull: V3, length: f64) -> V3 {
     let along = reach * (1. + left + dot(pull, h) * reach);
     let way = add(scale(h, 2. * left), scale(pull, along));
     // Against a strong pull both parts nearly cancel, and what is left still
-    // points the right way down to here. Below it the shoot stood against its
-    // pull closer than a stored heading can say, and stays.
+    // points the right way down to here. A heading is stored in 32 bits, so
+    // within 0.2 degrees of dead against a pull of `k * length` over 8, nearly
+    // twice what a shipped species reaches, its rounding decides how far the
+    // shoot turns that year.
     let size = norm(way);
     if size > 1e-15 {
         scale(way, 1. / size)
