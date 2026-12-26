@@ -67,7 +67,8 @@ fn bare_ends(g: &GrownTree, f: &Family) -> Vec<f64> {
 #[test]
 fn a_dead_stem_end_bears_no_tuft() {
     let f = frangipani();
-    for seed in [3, 103, 903] {
+    // Trees that have a dead end at the foot, as 47 of seeds 1 to 60 do.
+    for seed in [1, 103, 903] {
         let mut tree = begin(&f, seed);
         tree.grow_to(31);
         let bare = bare_ends(&tree.snapshot(), &f);

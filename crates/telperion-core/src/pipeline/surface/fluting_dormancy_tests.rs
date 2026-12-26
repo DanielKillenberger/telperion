@@ -92,23 +92,24 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     // curves and `DatePalm` remain bit-identical across all ten presets.
     // The two conifers and the four of two-leaf shoots moved again, placements
     // alone, when their leaves were centred on the length their species sets.
+    // All ten moved when a shoot came to follow the exact course of its pull.
     let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0xa16698d97e0ff0ee),
-        (Preset::OregonWhiteOak, 0x083a611f4c6cff2d),
+        (Preset::Ordinary, 0xacd13835c5ff9140),
+        (Preset::OregonWhiteOak, 0x90f426741781bd7b),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0x16c6faecc158286f),
+        (Preset::NorwaySpruce, 0xc5ee220e2ab50825),
         // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
         // Its shoots hold a needle more or less since the needle stays open at two columns,
         // and each needle draws its place whatever the length of its shoot.
-        (Preset::ScotsPine, 0x63fedc8b1a4282c0),
-        (Preset::JapaneseMaple, 0x34024aba1f340dc3),
-        (Preset::EuropeanBeech, 0x6ecf3b9784d4ab24),
-        (Preset::SilverBirch, 0xeec8ee6c2a132eed),
-        (Preset::WeepingWillow, 0x1ce1d51116c17aa0),
+        (Preset::ScotsPine, 0x65c6322cbf04c33d),
+        (Preset::JapaneseMaple, 0x9dcb5658dec0afac),
+        (Preset::EuropeanBeech, 0xab3550b1428b0c74),
+        (Preset::SilverBirch, 0x5d0907705247f12d),
+        (Preset::WeepingWillow, 0x2ab203556995a5ab),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
-        (Preset::DatePalm, 0xa197a0bd10203c6e),
+        (Preset::DatePalm, 0x8d8224997aaca815),
         // Spring foliage and blossom placement contribute to the mesh digest.
-        (Preset::YoshinoCherry, 0x196487ddf553a26a),
+        (Preset::YoshinoCherry, 0xc902f70cb7194a95),
     ];
     let mut drifted = Vec::new();
     for (preset, expected_digest) in expected {

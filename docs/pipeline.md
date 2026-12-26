@@ -90,7 +90,13 @@ The field reads the drawn tree (`pipeline/field.rs`): each solved node's tapered
 During annual growth, the carbon solver prices extensions and stores the
 fine shoots as counts. `grow/shoot.rs` supplies extension, expected lateral
 buds, the launch frame and steering to both the structural proposal and the
-final realization. The gravity response falls to half at 40% of the primary diameter
+final realization. Righting, light, the shoot's own weight and its wander add
+up to one steady pull, per metre of new wood. The heading follows the exact
+course of a shoot under that pull all along its length (`shoot::course`): it
+nears the pull's direction and never swings past it, however long the year's
+shoot, and a short or weakly pulled shoot turns by pull times length. A
+terminal bud that hesitates sets out aside, and its shoot rights itself from
+there. The gravity response falls to half at 40% of the primary diameter
 and approaches zero on thick wood. Positive values bend a shoot down.
 
 Conversion inserts a parent station at the bud, independent of the launch
@@ -120,7 +126,7 @@ The flowers are a second foliage (`Outputs::organ`, `TreeMesh::organ`), none whe
 
 - It hides the same sky, seen from six sides. The width is fitted until it does.
 - Its `deviation` is how far a part's outline leaves its own, or the width it gained on either side if that is more, counted double on a long needle. `select.wgsl` draws the coarsest level that stays under half a pixel.
-- It keeps the finest level's mean colour. Each blade faces as its part does, its edges turned out as far as that plant's own needles, scales or leaflets are round (`turns` in `crates/telperion-materials/src/frame.rs`), and as many show their upper side alone, or their underside alone, as the finest parts do (`leaf_front`). `crates/telperion-render/tests/element_steps.rs` measures the plant alone, before black ground: within 6 % over three suns, and within 8 % under each.
+- It keeps the finest level's mean colour. Each blade faces as its part does, its edges turned out as far as that plant's own needles, scales or leaflets are round (`turns` in `crates/telperion-materials/src/frame.rs`), and as many show their upper side alone, or their underside alone, as the finest parts do (`leaf_front`). `crates/telperion-render/tests/element_steps.rs` measures the plant alone, before black ground: within 6 % over three suns, and within 8 % under each. The coarsest step of a leaf of 24 leaflets is further off, 7.5 % and 9 %.
 
 The coarser levels of a flower follow the same rule (`bloom/cover.rs`): its petals are sized to hide the finest petals' sky, and its stamens are fewer and wider, never left out. The finest level and the far card stay as grown. No species, parameter or tree size is named anywhere in it.
 
