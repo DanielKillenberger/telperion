@@ -8,9 +8,11 @@ type Structure = NonNullable<TreeOutput["structure"]>;
 export const LIMB = 0.05;
 /** A query in one buffer, so that no number passed between functions is boxed:
  * the eye, the way from it to the target, the target's radius, and at
- * `LIGHT` the share of the target left in view so far. */
+ * `LIGHT` the share of the target left in view so far. A ball that an uneven
+ * scale stretches has its longest half axis as the radius, and at `AXES` all
+ * three squared (./stretched). */
 export type Line = Float64Array;
-export const LIGHT = 7;
+export const LIGHT = 7, AXES = 8;
 const ROOT = 0xffffffff;
 
 /** Calls `each` with every wood segment: its two nodes and its radii there. */
@@ -20,7 +22,7 @@ export function segments({ values: V, topology: T }: Structure, each: (from: num
 
 /** Floats a node: its sphere, then a segment's start, way, squared length,
  * start radius and radius gained. */
-const NODE = 13;
+export const NODE = 13;
 /** The hierarchy, each node before what it holds. `next[i]` is the node after
  * everything under node `i`; a segment's own node holds nothing. */
 export interface Limbs { nodes: Float64Array; next: Int32Array }
@@ -59,7 +61,7 @@ function around(held: number[][]): { sphere: number[]; axis: number } {
 }
 
 /** The share of a uniform ball below `x`, in radii from its centre. */
-const below = (x: number): number => x <= -1 ? 0 : x >= 1 ? 1 : (2 + x * (3 - x * x)) / 4;
+export const below = (x: number): number => x <= -1 ? 0 : x >= 1 ? 1 : (2 + x * (3 - x * x)) / 4;
 
 /** Takes from the light left on `line` the share of the target that the worst
  * limb covers. */
