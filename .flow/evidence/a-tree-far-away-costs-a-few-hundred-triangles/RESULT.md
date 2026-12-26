@@ -111,7 +111,7 @@ Meshes 43.7 to 44.3 MB. The 60 m colour of "before" was reported as not settled.
 
 `ThreeForest`, the example forest at 2560x1440 and `"high"`, 12 alternating rounds (`forest-times.mjs`), after against before: looking down 98.6 % ± 2.0, across 90.5 % ± 1.2, from the ground 101.1 % ± 3.1, walking 100.2 % ± 2.3. The two above 100 % are inside their own scatter. Shadows draw the same steps as before.
 
-Building a tree with steps in WebAssembly, medians of 11 alternating: spruce 12 +0.6 %, 30 -1.8 %, 60 -9.0 %, birch -17 %, oak +4.5 %, pine -1.3 %. This is the whole build: part of the gain is in the steps that were there before.
+Building a tree with steps in WebAssembly, medians of 11 alternating: spruce 12 +1.3 %, 30 -0.1 %, 60 -6.3 %, birch -17.3 %, oak +2.5 %, pine +0.2 %. This is the whole build: part of the gain is in the steps that were there before.
 
 Today's steps are byte-identical: all 142 hashes of ten trees, with and without leaves, are among the new 208.
 
