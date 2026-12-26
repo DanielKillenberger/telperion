@@ -81,7 +81,23 @@ Every tree above is the shipped seed's. A hundred triangles are right on average
 | oregon-white-oak at 40, bare | 98-99 (96-102) | 91-96 (88-99) | 80-92 (67-97) | - | - | - |
 | norway-spruce at 60 | 100-100 (98-101) | 91-97 (87-99) | 95-99 (84-101) | 116-119 (110-126) | 84-90 (79-98) | 88-91 (80-96) |
 
-The test holds a far step to the mean of three fixed seeds in software and of ten on the card, with no single tree off by more than twice the bar. Four bounds had been set from one tree each and are now the ten's (host, 26 Dec 2026): spruce 25 with the sun 1.10 to 1.12, oak 40 with the sun 1.12 to 1.13, cherry 8 from above 1.11 to 1.15, bare oak 12 from the worst side 0.90 to 0.85. Three were wider than the ten need and are tighter: spruce 9 against the sun 0.74 to 0.82, birch 40 from above 1.17 to 1.11, cherry 40 from above 1.23 to 1.21.
+The bounds of the test follow one rule (host, 26 Dec 2026). On the card a far step is held by the mean of ten fixed seeds. In software it is the mean of three, held to the worst mean of any three of the ten and about a point. No single tree may be off by more than three times the bound. Moved by it, all of them bounds of steps that never shipped:
+
+| Tree | What | Before | After | Mean of ten | Worst three |
+|---|---|---|---|---|---|
+| spruce 25 | with the sun | 1.10 | 1.12 | 1.113 | |
+| spruce 40 | with the sun | 1.16 | 1.18 | 1.169 | |
+| spruce 40, WebGPU | against the sun | 0.85 | 0.84 | 0.846 (four trees have the step) | |
+| oak 40 | with the sun | 1.12 | 1.13 | 1.121 | |
+| birch 40 | cover from above | 0.95 | 0.93 | 0.936 | |
+| cherry 8 | cover from above | 0.95 | 0.91 | 0.974 | 0.922 |
+| cherry 8 | light from above | 1.11 | 1.21 | 1.141 | 1.201 |
+| bare oak 12 | worst side | 0.90 | 0.79 | 0.850 | 0.795 |
+| spruce 9 | against the sun | 0.74 | 0.82 | 0.886 | 0.834 |
+| birch 40 | light from above | 1.17 | 1.11 | 1.049 | 1.105 |
+| cherry 40 | light from above | 1.23 | 1.21 | 1.137 | 1.204 |
+
+The steps there were keep their bars. The shipped seed of the oak now misses one by a point: 1.107 with the sun at 0.80 m, and 1.112 and 1.104 at 0.80 and 0.57 m with WebGPU, bar 1.10. The ten trees' means are 1.093, 1.096 and 1.094, so on the card the steps down to 0.4 m are held by the mean of ten as well.
 
 Coarsest step of before, on 0.6.1's trees, for comparison (with / against / above, then cover from above): spruce 12 102/90/97, 107; spruce 30 105/90/96, 111; spruce 60 114/92/92, 108; birch 102/105/102, 98; oak 111/100/96, 94; pine 94/87/91, 109.
 

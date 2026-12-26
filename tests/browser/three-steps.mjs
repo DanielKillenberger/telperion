@@ -7,9 +7,9 @@ import { pathToFileURL } from 'node:url';
  * stands for, seen from as near as a game draws it, a group six pixels
  * wide. The bar is the host's of 23 Dec 2026. Young trees, so a software
  * renderer draws them needle by needle in a minute; the grown ones are
- * measured on a graphics card, by the same page, once with each renderer,
- * `webgl` and `webgpu`:
- * `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env STEPS_TREES=webgl npm run test:three -- three-steps`. */
+ * measured on a graphics card, by the same page, with each renderer, `webgl`
+ * and `webgpu`, all six in a job or the species named:
+ * `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`. */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 /* What a step may miss of the tree: pixels at its top, and a share of its light. */
 const BAR = { top: 2, cover: [0.95, 1.05], least: 0.9, above: [0.95, 1.05], with: [0.9, 1.1], against: [0.9, 1.1], overhead: [0.9, 1.1] };
@@ -45,7 +45,7 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   'silver-birch at 8, far': { cover: [0.95, 1.07], least: 0.86, above: [0.68, 1.05], against: [0.86, 1.1] },
   'oregon-white-oak at 12, bare, far': { least: 0.79, above: [0.55, 1.05] }, // From one side 0.85, any three 0.80.
   'norway-spruce at 25, far': { with: [0.9, 1.12], against: [0.83, 1.1], overhead: [0.87, 1.1] }, // With the sun 1.11.
-  'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.18], against: [0.85, 1.1], overhead: [0.86, 1.1] }, // With the sun 1.17.
+  'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.18], against: [0.84, 1.1], overhead: [0.86, 1.1] }, // With the sun 1.17, against it 0.85 with WebGPU.
   'scots-pine at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.14], against: [0.83, 1.1] },
   'oregon-white-oak at 40, far': { above: [0.95, 1.07], with: [0.9, 1.13] }, // With the sun 1.12.
   // From above it covers 0.94, and is 1.05 as bright, any three 1.10.

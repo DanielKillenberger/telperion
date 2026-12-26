@@ -107,9 +107,10 @@ GPU process can take WebGPU away until a reboot (fn-235).
   wrongly by any card. The steps that may miss a bar are listed there by name,
   each with its own bound. The steps of a hundred triangles or a few are held
   by the mean of three trees of fixed seeds, of ten on a graphics card. Grown
-  trees need that card, and are held with each renderer, `webgl` and `webgpu`:
-  `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env STEPS_TREES=webgl
-  npm run test:three -- three-steps`.
+  trees need that card, and are held with each renderer, `webgl` and `webgpu`,
+  a few species a job, so that others get the card in between: `telperion-heavy
+  8 --share --gpu 3 --minutes 30 -- env STEPS_TREES="webgl silver-birch" npm
+  run test:three -- three-steps`.
 - **What a game's map costs is measured by one command, and gates nothing.**
   `npm run bench:game` (`scripts/bench-game.mjs`) draws 3,788 spruces of six
   models as the README of `telperion/three` instances them, at 1920×1080, from
