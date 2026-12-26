@@ -31,6 +31,7 @@ From `log.jsonl`, 26 Dec 2026, 14:55 to 18:03, with the queue of #395:
 - **R5:** What #395 promised stays: alone is alone, no memory overshoot in the replay, cancel, limits, exit codes and existing tests.
 - **R6:** `status` says in plain words what a job waits for and behind whom, instead of "the card: in use".
 - **R7:** `docs/heavy-queue.md` tells callers to grow or build before they ask for the card alone.
+- **R8:** While the card is free, or shared with room left, and a waiting card job lacks only memory, a job that does not use the card does not start on that memory ahead of it. Keep the existing patience for CPU jobs so that they cannot starve, and show in the replay what the rule costs them.
 
 ## Boundaries
 
