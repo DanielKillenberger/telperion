@@ -113,12 +113,7 @@ impl WoodOutput {
                 &mut steady_jobs
             };
             if let Some((jobs, off)) = target.get_mut(span.page as usize) {
-                jobs.push(CurveJobGpu {
-                    first_seg: span.first_segment,
-                    seg_count: span.segment_count,
-                    out_offset: *off,
-                    tree_id: span.tree_id,
-                });
+                jobs.push(span.job(*off));
                 *off = off.saturating_add(span.segment_count);
             }
         }
@@ -126,12 +121,7 @@ impl WoodOutput {
             vec![(Vec::new(), 0); detail_pages.len()];
         for &(span, _) in detail_visible {
             if let Some((jobs, off)) = detail_jobs.get_mut(span.page as usize) {
-                jobs.push(CurveJobGpu {
-                    first_seg: span.first_segment,
-                    seg_count: span.segment_count,
-                    out_offset: *off,
-                    tree_id: span.tree_id,
-                });
+                jobs.push(span.job(*off));
                 *off = off.saturating_add(span.segment_count);
             }
         }

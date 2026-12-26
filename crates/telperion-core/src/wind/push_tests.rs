@@ -5,6 +5,7 @@ use super::{Contact, WindSolver};
 use crate::{
     math::Vec3,
     mesh::{self, GrowthSession, TreeMesh},
+    over_seeds::{over_seeds, worst_of, UNDER_ONE},
     presets::Preset,
     Solid,
 };
@@ -38,17 +39,12 @@ impl Tree {
     }
 
     /// `preset` in the year everything above `share` of its height was cut.
-    fn cut(preset: Preset, share: f64) -> Self {
+    fn cut(preset: Preset, share: f64, seed: u32) -> Self {
         let mut family = match preset {
             Preset::NorwaySpruce => crate::controls::rising_spruce(),
             _ => preset.parameters(),
         };
-        // A spruce whose every cut stub gives way to the hand. Of 25 (seeds 1 to
-        // 24 and 42) 19 did before a limb's keep was judged whole and 17 do
-        // since; on the others, 42 now among them, a stub or two hardly turns.
-        if preset == Preset::NorwaySpruce {
-            family.skeleton.seed = 1;
-        }
+        family.skeleton.seed = seed;
         let age = family.age;
         let mut session = GrowthSession::begin(family).unwrap();
         session.grow_to(age).unwrap();
@@ -349,31 +345,37 @@ fn a_stroke_bends_the_branches_of_the_birch() {
 /// the hand (`stroke`) or in a strong wind.
 #[test]
 fn what_a_cut_leaves_bends_and_stays_on() {
-    for preset in [
-        Preset::YoshinoCherry,
-        Preset::OregonWhiteOak,
-        Preset::NorwaySpruce,
-    ] {
-        let tree = Tree::cut(preset, 0.6);
-        let loosest = tree.loosest();
-        assert!(
-            loosest < 0.0,
-            "{preset:?}: a foot stands {loosest:.2} mm off"
-        );
-        // The median turn, for boughs and for twigs, was measured at 5 to 11
-        // degrees.
-        for (low, high) in [(5.0, 120.0), (0.0, 5.0)] {
-            let stubs = tree.stubs(low, high);
-            let turns: Vec<f64> = stubs.iter().map(|b| stroke(&tree, b).1).collect();
-            println!("{preset:?} {low} to {high} mm: {turns:.1?}");
-            assert!(!turns.is_empty() && turns.iter().all(|&t| t > 0.05));
-            assert!(median(turns) > 3.0);
-        }
-        let mut s = tree.solver();
-        (1..=180).for_each(|k| s.advance(k as f32 / 60.0, 0.8, 0.6, 0.6));
-        let (open, shared) = joints(&tree, &s);
-        assert!(shared > 0 && open < 1.0, "a joint stands {open:.2} mm open");
+    for preset in [Preset::YoshinoCherry, Preset::OregonWhiteOak] {
+        assert!(stiffest_stub(preset, 42) < 1.0);
     }
+    // On 7 of 24 spruces a stub or two hardly turns.
+    let spruce = |seed| stiffest_stub(Preset::NorwaySpruce, seed);
+    over_seeds("a cut spruce's stubs", 6, UNDER_ONE, spruce).holds(2, 9.2);
+}
+
+/// How little the stubs of `preset`, cut, give way to the hand, 1 at the bar:
+/// a twentieth of a degree for each and three for the median.
+fn stiffest_stub(preset: Preset, seed: u32) -> f64 {
+    let tree = Tree::cut(preset, 0.6, seed);
+    let loosest = tree.loosest();
+    assert!(
+        loosest < 0.0,
+        "{preset:?} {seed}: a foot stands {loosest:.2} mm off"
+    );
+    // The median turn, for boughs and for twigs, was measured at 5 to 11
+    // degrees.
+    let stiff = [(5.0, 120.0), (0.0, 5.0)].map(|(low, high)| {
+        let stubs = tree.stubs(low, high);
+        let turns: Vec<f64> = stubs.iter().map(|b| stroke(&tree, b).1).collect();
+        println!("{preset:?} {seed}, {low} to {high} mm: {turns:.2?}");
+        let each = turns.iter().map(|t| 0.05 / t);
+        worst_of(each.chain([3.0 / median(turns.clone())]))
+    });
+    let mut s = tree.solver();
+    (1..=180).for_each(|k| s.advance(k as f32 / 60.0, 0.8, 0.6, 0.6));
+    let (open, shared) = joints(&tree, &s);
+    assert!(shared > 0 && open < 1.0, "a joint stands {open:.2} mm open");
+    worst_of(stiff)
 }
 
 /// A branch wakes where it hangs: exactly there on a tree at rest, and in a

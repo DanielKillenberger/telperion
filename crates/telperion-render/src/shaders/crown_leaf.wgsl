@@ -16,7 +16,7 @@ struct ClusterNodeGpu {
     w1: u32,
     w2: u32,
     shape: u32,         // low 16: limb, high 16: stretch
-    parent_anchor: u32, // low 31: its parent or NO_PARENT, bit 31: anchor
+    parent_anchor: u32, // low 31: its parent from the tree's first group or NO_PARENT, bit 31: anchor
     sky_vis: u32,       // 0..6 sky visibility, 6..9 lit, 9..11 level, 16 chirality
 };
 

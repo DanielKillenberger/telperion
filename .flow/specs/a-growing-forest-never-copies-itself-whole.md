@@ -35,6 +35,11 @@ Unknown: what reads the page-side copy, and whether it is needed at all once the
 - 25 Dec 2026, host: kept out of the near trees' work, which has its review and whose cause it is not; master has this code unchanged.
 - 25 Dec 2026, host: serves the 1.0 bars of `our-renderer-draws-unique-trees-inside-a-three-js-game` (1.5 GB in the browser), so removing the copy is preferred to cutting it into pieces.
 - Start after the near trees' work, #383 and #384 have merged; they touch the same files.
+- **What read the page-side copy (R1).** Four things, all inside the renderer: the write of a whole array when the card's buffer was outgrown; the settle after growth; two span sizes asked again; and three values set after a tree was placed (a curve segment's first point, a leaf group's parent, a wood vertex's tree). None needs it, so it is gone. The card copies its own buffer into the larger one and settles by its own copies, spans keep their sizes, and the three values count from the tree's own start, which the shaders add.
+- **What counts for R2.** Bytes the page copies or writes to the card. The card's own copy into a larger buffer does not: it takes no time on the page, and an array that must stay in one buffer cannot grow without it.
+- **A device's refusal.** Arrays now get their buffers while a tree is placed, outside any picture. `ForestRenderer::arrange` catches what the device refuses there and the next picture fails by name, as before.
+- **The wind joints too.** They had the same copy. A tree that takes its next year now drops its own joints only, where it dropped every tree's.
+- **Not reached, and not promised here:** the 1.5 GB of `our-renderer-draws-unique-trees-inside-a-three-js-game`. What is left is almost all the tree workers' memory (evidence: `RESULT.md`). Proposed as its own spec: a worker lets go of a tree's growth once the tree stands, and a worker is replaced after its peak, because Wasm memory never shrinks.
 
 ## Open Questions
 

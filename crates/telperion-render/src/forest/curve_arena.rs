@@ -23,14 +23,14 @@ pub(crate) use pack::{
     CurvePointGpu, CurveSegmentGpu, CurveSpan, POINT_BYTES, SEGMENT_BYTES,
 };
 
+use telperion_core::surface::Bounds;
 #[cfg(test)]
 use telperion_core::surface::Curve;
-use telperion_core::surface::{Bounds, MAX_TRUNK_COLLARS};
 
 use crate::{
     device::{Gpu, RenderError, Result},
     forest::{
-        arena::{fit, Slot},
+        arena::{fit, settle, Slot},
         gpu_table::ForestGpuTable,
         hero_pool::HeroPool,
         tree::ForestTree,
@@ -100,12 +100,13 @@ impl ForestCurveArena {
     #[cfg(test)]
     pub(crate) fn push_curve(
         &mut self,
+        gpu: Option<&Gpu>,
         tree_id: u32,
         curve: &Curve,
         full_wood: bool,
     ) -> Result<Option<CurveSpan>> {
         let (points, segments) = pack_tree_curve(curve, full_wood, &[]);
-        self.push_packed(tree_id, &points, &segments)
+        self.push_packed(gpu, tree_id, &points, &segments)
     }
 
     /// Places a packed curve for `tree_id` in the tightest hole a replaced
@@ -114,6 +115,7 @@ impl ForestCurveArena {
     /// index their own points from zero.
     pub(crate) fn push_packed(
         &mut self,
+        gpu: Option<&Gpu>,
         tree_id: u32,
         points: &[CurvePointGpu],
         segments: &[CurveSegmentGpu],
@@ -144,72 +146,38 @@ impl ForestCurveArena {
                 limit: seg_limit,
             });
         }
-        Ok(Some(self.place(tree_id, points, segments, 0)))
+        let (page, p, s) = self.room(points.len(), segments.len());
+        let limit = self.storage_hard_limit;
+        let (first_point, first_segment) =
+            self.pages[page].place(gpu, limit, (p, s), points, segments);
+        Ok(Some(CurveSpan {
+            tree_id,
+            page: page as u32,
+            first_segment,
+            segment_count: segments.len() as u32,
+            first_point,
+            point_count: points.len() as u32,
+        }))
     }
 
-    fn place(
-        &mut self,
-        tree_id: u32,
-        points: &[CurvePointGpu],
-        segments: &[CurveSegmentGpu],
-        from: u32,
-    ) -> CurveSpan {
+    /// The page and slots a tree's points and segments go to.
+    fn room(&mut self, points: usize, segments: usize) -> (usize, Slot, Slot) {
         let cap = (
             (self.page_cap / POINT_BYTES).min(u64::from(u32::MAX)),
             (self.page_cap / SEGMENT_BYTES).min(PAGE_SEGMENT_CEILING),
         );
         let pages = self.pages.iter().map(|p| (&p.points, &p.segments));
-        let (page, p, s) = fit(pages, (points.len(), segments.len()), cap).unwrap_or_else(|| {
+        fit(pages, (points, segments), cap).unwrap_or_else(|| {
             self.pages.push(CurvePage::new());
             (self.pages.len() - 1, Slot::End, Slot::End)
-        });
-        let (first_segment, segment_count) = self.pages[page].place(p, s, points, segments, from);
-        CurveSpan {
-            tree_id,
-            page: page as u32,
-            first_segment,
-            segment_count,
-        }
-    }
-
-    fn span_segments(&self, span: CurveSpan) -> &[CurveSegmentGpu] {
-        let start = span.first_segment as usize;
-        &self.pages[span.page as usize].segments.cpu[start..start + span.segment_count as usize]
-    }
-
-    /// The points a span's segments run over. `pack_tree_curve` emits any
-    /// trunk collar prefix slots immediately before `segs[0].p0`, followed
-    /// by runs in point order without gaps.
-    fn span_points(page: &CurvePage, segs: &[CurveSegmentGpu]) -> std::ops::Range<u32> {
-        let first_p0 = segs[0].p0;
-        let base = if (segs[0].flags & FLAG_TRUNK_COLLARS) != 0 && first_p0 > 0 {
-            let count = page.points.cpu[(first_p0 - 1) as usize][0].min(MAX_TRUNK_COLLARS as u32);
-            let prefix = count + 1;
-            debug_assert!(first_p0 >= prefix);
-            first_p0.saturating_sub(prefix)
-        } else {
-            first_p0
-        };
-        let mut end = segs.last().unwrap().p0 + 2;
-        if segs[0].flags & sites::FLAG_DIRECTORY != 0 {
-            end += page.points.cpu[end as usize][0];
-        }
-        base..end
-    }
-
-    pub(crate) fn packed_bytes(&self, span: CurveSpan) -> u64 {
-        let page = &self.pages[span.page as usize];
-        let points = Self::span_points(page, self.span_segments(span));
-        u64::from(points.end - points.start) * POINT_BYTES
-            + u64::from(span.segment_count) * SEGMENT_BYTES
+        })
     }
 
     /// Returns a replaced tree's curve to its page for the next tree to reuse.
     pub(crate) fn release(&mut self, span: CurveSpan) {
-        let page = &self.pages[span.page as usize];
-        let points = Self::span_points(page, self.span_segments(span));
         let page = &mut self.pages[span.page as usize];
-        page.points.release(points);
+        page.points
+            .release(span.first_point..span.first_point + span.point_count);
         page.segments
             .release(span.first_segment..span.first_segment + span.segment_count);
     }
@@ -222,24 +190,31 @@ impl ForestCurveArena {
             .sum()
     }
 
-    pub(crate) fn compact<'a>(&mut self, spans: impl Iterator<Item = &'a mut CurveSpan>) {
+    /// Moves `spans` to where a fresh forest would place them, one after the
+    /// other, and lets the rest go.
+    pub(crate) fn compact<'a>(
+        &mut self,
+        gpu: Option<&Gpu>,
+        spans: impl Iterator<Item = &'a mut CurveSpan>,
+    ) {
         let old = std::mem::take(&mut self.pages);
         self.outputs_mut().for_each(|out| out.slots.clear());
+        let mut moves = Vec::new();
         for span in spans {
-            let src = &old[span.page as usize];
-            let start = span.first_segment as usize;
-            let segs = &src.segments.cpu[start..start + span.segment_count as usize];
-            let points = Self::span_points(src, segs);
-            let moved = &src.points.cpu[points.start as usize..points.end as usize];
-            *span = self.place(span.tree_id, moved, segs, points.start);
+            let from = *span;
+            let (points, segments) = (from.point_count as usize, from.segment_count as usize);
+            let (page, p, s) = self.room(points, segments);
+            span.page = page as u32;
+            span.first_point = self.pages[page].points.seat(p, points);
+            span.first_segment = self.pages[page].segments.seat(s, segments);
+            moves.push((from, *span));
         }
-    }
-
-    pub(crate) fn sync(&mut self, gpu: &Gpu) {
+        let Some(gpu) = gpu else { return };
         let limit = self.storage_hard_limit;
-        for page in &mut self.pages {
-            page.sync(gpu, limit);
-        }
+        let page = |span: &CurveSpan| span.page;
+        settle(gpu, old, &moves, page, |encoder, old, from, to| {
+            self.pages[to.page as usize].copy(gpu, encoder, limit, old, (from, to));
+        });
     }
 
     /// The frame's wood: near trees and those fading in as the eye sees them
@@ -382,7 +357,6 @@ impl ForestCurveArena {
         detail_culling: bool,
         carved_near: bool,
     ) -> Result<()> {
-        self.sync(gpu);
         let (Some(pipelines), Some(near)) = (self.pipelines.as_ref(), self.near.as_mut()) else {
             return Ok(());
         };

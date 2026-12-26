@@ -43,6 +43,7 @@ use crate::{Frame, FrameStats, Still};
 macro_rules! arenas {
     ($forest:expr) => {
         crate::forest::tree::Arenas {
+            gpu: Some(&$forest.gpu),
             curve: &mut $forest.curve_arena,
             wood: &mut $forest.wood_arena,
             foliage: &mut $forest.foliage_arena,
@@ -129,6 +130,9 @@ pub struct ForestRenderer {
     pub(super) revision: u64,
     surface: Surface,
     pub(super) frame_failed: Arc<Mutex<Option<String>>>,
+    /// What the device refused between two pictures (`arrange`), which the
+    /// next one reports as its own.
+    arrange_failed: Arc<Mutex<Option<String>>>,
     pub(super) last_curve_error: Option<RenderError>,
     pub(super) last_foliage_error: Option<RenderError>,
     pub(super) last_detail_error: Option<RenderError>,
@@ -275,6 +279,7 @@ impl ForestRenderer {
             revision: 0,
             surface: output,
             frame_failed: Arc::default(),
+            arrange_failed: Arc::default(),
             last_curve_error: None,
             last_foliage_error: None,
             last_detail_error: None,
@@ -452,18 +457,20 @@ impl ForestRenderer {
         let assignment = self
             .atlas
             .assign(&self.gpu, &family.drawn_material(), blade, None)?;
-        let tree = ForestTree::pack(
-            &self.gpu,
-            tree_id,
-            mesh,
-            family,
-            placement,
-            self.policy.mid_prefix,
-            hero_source,
-            arenas!(self),
-            assignment.layers,
-            blade,
-        )?;
+        let tree = self.arrange(|forest| {
+            ForestTree::pack(
+                &forest.gpu,
+                tree_id,
+                mesh,
+                family,
+                placement,
+                forest.policy.mid_prefix,
+                hero_source,
+                arenas!(forest),
+                assignment.layers,
+                blade,
+            )
+        })?;
         Ok(self.admit(tree, assignment))
     }
 
@@ -516,11 +523,19 @@ impl ForestRenderer {
             Some(existing) => union_bounds(existing, world_bounds),
             None => world_bounds,
         });
-        self.revision = self.revision.wrapping_add(1);
-        self.shadow_state.invalidate();
-        self.near_shadow_state.invalidate();
-        self.foliage_selector.invalidate();
         index
+    }
+
+    /// Runs `work`, which puts trees into the arenas or moves them there and
+    /// may give an array a new buffer, outside any picture. What the device
+    /// refuses of it fails the next picture by name, and no picture draws
+    /// from a buffer it let go, even where `work` itself was refused.
+    pub(super) fn arrange<T>(&mut self, work: impl FnOnce(&mut Self) -> T) -> T {
+        let scopes = self.gpu.scopes();
+        let done = work(self);
+        self.gpu.watch(scopes, self.arrange_failed.clone());
+        self.invalidate_growth();
+        done
     }
 
     /// Removes all placed trees, clears arenas and the Hero pool, and invalidates shadows.
@@ -723,6 +738,10 @@ impl ForestRenderer {
             if let Some(mirror) = self.reflection.as_mut() {
                 mirror.foliage.invalidate();
             }
+        }
+        let refused = self.arrange_failed.lock().ok().and_then(|mut e| e.take());
+        if refused.is_some() {
+            *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = refused;
         }
     }
 }

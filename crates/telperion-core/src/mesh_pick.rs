@@ -164,25 +164,21 @@ impl Wood {
             &input,
         )?;
         let mut pieces = Vec::new();
-        let mut k = 1;
-        while k < owners.len() {
-            let segment = owners[k];
-            let steps = owners[k..].iter().take_while(|&&o| o == segment).count();
-            for step in 0..steps {
-                let node = &tree.nodes[k + step];
-                let Some(parent) = node.parent else { continue };
-                pieces.push(Piece {
-                    a: tree
-                        .cane_foot(k + step)
-                        .unwrap_or(tree.nodes[parent as usize].position),
-                    b: node.position,
-                    radius: node.radius,
-                    segment,
-                    from: step as f64 / steps as f64,
-                    to: (step + 1) as f64 / steps as f64,
-                });
-            }
-            k += steps;
+        for (node, &(segment, to)) in owners.iter().enumerate().skip(1) {
+            let drawn = &tree.nodes[node];
+            let Some(parent) = drawn.parent else { continue };
+            // A segment's joints follow one another, from its foot on.
+            let (before, reached) = owners[node - 1];
+            pieces.push(Piece {
+                a: tree
+                    .cane_foot(node)
+                    .unwrap_or(tree.nodes[parent as usize].position),
+                b: drawn.position,
+                radius: drawn.radius,
+                segment,
+                from: if before == segment { reached } else { 0.0 },
+                to,
+            });
         }
         Ok(Self { pieces, held })
     }

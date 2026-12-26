@@ -1111,8 +1111,6 @@ impl ForestRenderer {
                 mirror.foliage.invalidate();
             }
         }
-        self.wood_arena.sync(&self.gpu);
-        self.curve_arena.sync(&self.gpu);
         self.foliage_arena.sync(&self.gpu);
         self.gpu_table.sync(&self.gpu);
         self.batch_state.sync_table_groups(

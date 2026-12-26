@@ -310,7 +310,7 @@ impl GrowthSession {
         &self,
         season: pipeline::grow::SeasonPose,
         detail: pipeline::Detail,
-        owners: Option<&mut Vec<u32>>,
+        owners: Option<&mut Vec<(u32, f64)>>,
     ) -> Result<(Family, crate::tree::Tree)> {
         let committed = self.inner.committed();
         let mut family_at = self.family.clone();
@@ -427,7 +427,7 @@ impl GrowthSession {
             let segs = &self.inner.arena().segs;
             g.new_nodes = owners
                 .iter()
-                .map(|&i| {
+                .map(|&(i, _)| {
                     segs.get(i as usize).is_some_and(|s| {
                         s.parent != u32::MAX && u32::from(s.birth_year) == self.committed()
                     })

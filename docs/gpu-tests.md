@@ -1,8 +1,14 @@
 # GPU tests beside the harness
 
 On the owner's desk a card test, a still or a page looked at once runs under
-`telperion-heavy <GB> --share`, beside others; anything that measures time
-runs under `--card`, alone ([heavy-queue.md](heavy-queue.md), "Which form").
+`telperion-heavy <GB> --share`, beside others ([heavy-queue.md](heavy-queue.md),
+"Which form"). To time frames without holding the card alone while growing or
+building, run under `--share` and spawn `telperion-heavy quiet --seconds N`
+(1 to 20 s) with an open stdin pipe around the timed loop: wait for its `quiet`
+line, measure, close stdin, and discard the result unless it exits `0` (`124`
+means the limit cut it short; `75` means the window was disturbed or
+unverifiable). `--card` alone still works for Unreal and callers not yet
+changed.
 
 The render crate's GPU tests share the card with whatever else is open on
 it, the harness included. A test run that takes the driver's address
@@ -101,12 +107,25 @@ GPU process can take WebGPU away until a reboot (fn-235).
 - **A tree's steps of detail need the same.**
   `tests/browser/three-steps.mjs`, run by the same command, draws young trees
   leaf by leaf and at each step of `buildThreeSteps`, and holds the pictures'
-  height, outline, cover and brightness together. The light is held to the
+  height, outline, cover and brightness together, the steps for a tree a few
+  pixels tall from overhead too. The light is held to the
   tree drawn many times as sharp: a needle narrower than a pixel is lit
   wrongly by any card. The steps that may miss a bar are listed there by name,
-  each with its own bound. Grown trees need a graphics card, and are held with
-  both renderers: `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env
-  STEPS_TREES=grown npm run test:three -- three-steps`.
+  each with its own bound. The steps of a hundred triangles or a few are held
+  by the mean of three trees of fixed seeds, of ten on a graphics card. Grown
+  trees need that card, and are held with each renderer, `webgl` and `webgpu`,
+  a few species a job, so that others get the card in between: `telperion-heavy
+  8 --share --gpu 3 --minutes 30 -- env STEPS_TREES="webgl silver-birch" npm
+  run test:three -- three-steps`.
+- **What a game's map costs is measured by one command, and gates nothing.**
+  `npm run bench:game` (`scripts/bench-game.mjs`) draws 3,788 spruces of six
+  models as the README of `telperion/three` instances them, at 1920×1080, from
+  60, 150 and 1,070 m, with two builds of the package: npm's 0.6.0, or a build
+  you name, and this checkout. It gives the card's time for colour and shadow
+  apart, the triangles, the memory and a picture a view, says when a build
+  differs from itself by more than 5 %, and gives no time where the card has
+  no timer: `npm run build`, then `telperion-heavy 6 --card -- npm run
+  bench:game`. `-- --counts` leaves the times out, and `--share` will do.
 - **It runs on two versions of three.** The installed three is the lowest the
   peer range allows. `npm run test:three -- --newest`, CI's `three-newest`
   job, fetches the one npm's `latest` tag names at that moment, runs the same
