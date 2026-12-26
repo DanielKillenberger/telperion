@@ -265,10 +265,10 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
 
   | Tree | Brightness, sun behind you | Against the sun | From above | Covers from above | From the side |
   | --- | --- | --- | --- | --- | --- |
-  | Spruce, 9 years | 100 to 103 % (97 to 112) | 89 to 91 % (76 to 97) | 89 to 93 % (84 to 97) | 97 to 99 % (91 to 107) | 94 to 97 % (90 to 98) |
-  | Spruce, 12 | 101 to 109 % (96 to 115) | 81 to 85 % (78 to 90) | 88 to 90 % (82 to 94) | 97 to 100 % (92 to 103) | 94 to 96 % (88 to 99) |
-  | Spruce, 30 | 112 % (103 to 125) | 88 to 89 % (82 to 96) | 91 to 97 % (87 to 108) | 99 to 100 % (97 to 103) | 91 to 97 % (88 to 99) |
-  | Spruce, 60 | 116 to 119 % (110 to 126) | 84 to 90 % (79 to 98) | 88 to 91 % (80 to 96) | 95 to 99 % (84 to 101) | 91 to 97 % (87 to 99) |
+  | Spruce, 9 years | 105 to 108 % (98 to 114) | 89 to 92 % (84 to 97) | 88 to 90 % (86 to 95) | 98 to 102 % (87 to 107) | 95 to 99 % (92 to 99) |
+  | Spruce, 12 | 105 to 111 % (101 to 117) | 91 % (84 to 98) | 89 to 91 % (78 to 96) | 99 to 101 % (97 to 102) | 95 to 99 % (92 to 100) |
+  | Spruce, 30 | 112 to 116 % (105 to 123) | 91 to 95 % (87 to 97) | 87 to 91 % (83 to 94) | 100 % (97 to 102) | 96 to 98 % (92 to 99) |
+  | Spruce, 60 | 118 to 124 % (115 to 130) | 92 to 94 % (86 to 99) | 89 to 90 % (85 to 94) | 99 to 100 % (93 to 102) | 97 to 98 % (93 to 99) |
   | Pine, 40 | 98 to 111 % (94 to 123) | 88 to 89 % (84 to 93) | 91 to 94 % (84 to 102) | 99 to 101 % (92 to 109) | 93 to 97 % (89 to 99) |
   | Birch, 40 | 101 to 106 % (94 to 119) | 101 to 108 % (96 to 124) | 103 to 105 % (93 to 117) | 94 to 99 % (80 to 108) | 92 to 94 % (86 to 97) |
   | Oak, 40 | 108 to 112 % (98 to 119) | 101 to 105 % (88 to 126) | 104 to 106 % (94 to 113) | 106 to 107 % (102 to 111) | 99 to 101 % (95 to 102) |
@@ -278,7 +278,7 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
   | Birch, 40, bare | – | – | – | 71 to 86 % (62 to 98) | 91 to 94 % (86 to 100) |
   | Oak, 40, bare | – | – | – | 80 to 92 % (67 to 97) | 91 to 96 % (88 to 99) |
 
-  - **A map seen from above.** The spruce of 60 years with the preset's own seed is 20 % darker than the tree from above in its coarsest step, more than its mean.
+  - **A map seen from above.** The spruce of 60 years with the preset's own seed is 17 % darker than the tree from above in its coarsest step, more than its mean.
   - A birch's trunk is a thicker stick there, with the dark bark of the twigs.
   - A Japanese maple's steps also cover 10 to 14 % less than the tree from the side on average. Its leaves have deep lobes, and a step's few large leaves lose more to them. Its finer steps cover 91 to 95 %.
   - The coarsest step of a birch of 8 years, some 56 triangles, covers 87 % of it from above, a single tree 67 %.
