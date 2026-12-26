@@ -157,7 +157,8 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
  * wide. Its light is read from `lit` of the `sides`, with the sun behind the
  * camera and before it; a bare tree's is not. A step whose groups are wider
  * than an eighth of the tree is looked at from overhead too. The tree's own
- * light is read once for all of those: it is as sharp for each. */
+ * light, and its cover from the sides, are read once for all of those: they
+ * are as sharp for each. */
 export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, largest = TILE, ...tree }) {
   const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [], own = {};
   for (const { error, far, parts } of steps) {
@@ -166,11 +167,13 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
     if (size > largest) break;
     const [crown, wood] = parts.map(p => p.geometry.index.count / 3);
     const row = { error, far, away: 1500 / metre, crown, wood, cover: 0, least: 9, height: 0, top: 0, outline: 0, light: [], full: [] };
-    const covered = async sharper => read(await draw(whole, size, sharper), size).area;
+    // The same share of the picture in every step, whose edges are as far from
+    // the tree. Not so from above, where the nearer camera sees the top larger.
+    const covered = async () => read(await draw(whole, size, half), size).area / size ** 2, seen = k => far ? `side ${k}` : `${error} side ${k}`;
     for (let k = 0; k < sides; k++) {
       look(k, sides, 1, metre);
       const [a, b] = [read(await draw(whole, size), size), read(await draw(parts, size), size)];
-      const share = b.area / await covered(half);
+      const share = b.area / size ** 2 / (own[seen(k)] ??= await covered());
       row.cover += share / sides;
       row.least = Math.min(row.least, share);
       row.height = Math.max(row.height, a.height);
@@ -180,7 +183,7 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
     }
     if (far) {
       look(0, sides, 1, metre, undefined, true);
-      row.above = read(await draw(parts, size), size).area / await covered(half);
+      row.above = read(await draw(parts, size), size).area / size ** 2 / await covered();
     }
     for (const [side, above] of tree.bare ? [] : [[1], [-1], ...far ? [[1, true]] : []]) {
       const light = async (drawn, sharper) => {
