@@ -120,7 +120,7 @@ describe.each(['bindings', 'three-newest'])('the key of the browser job %s', sui
   it.each([
     'crates/telperion-core/src/lib.rs', 'crates/telperion-core/presets/silver-birch.values', 'crates/telperion-materials/src/lib.rs',
     'crates/telperion-wasm/src/lib.rs', 'src/browser/core.ts', 'packages/three/three.ts', 'tests/browser/three-steps.mjs', 'tests/browser/three-steps.page.mjs',
-    'package.json', 'package-lock.json', 'Cargo.lock', 'rust-toolchain.toml', 'scripts/build-wasm.mjs', 'scripts/artifact-budgets.json',
+    'package.json', 'package-lock.json', 'Cargo.lock', 'rust-toolchain.toml', 'crates/telperion-tune/Cargo.toml', 'scripts/build-wasm.mjs', 'scripts/artifact-budgets.json',
     '.github/workflows/tests.yml', '.github/actions/wasm-bindgen/action.yml',
     ...suite === 'bindings' ? ['crates/telperion-render/src/lib.rs', 'crates/telperion-studio-export/src/lib.rs', 'apps/studio/main.tsx', 'library/schema.ts', 'tests/browser/bindings.mjs', 'vite.site.config.ts'] : [],
   ])('moves with %s', path => {

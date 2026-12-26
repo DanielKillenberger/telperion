@@ -52,6 +52,8 @@ const SCENES = 'apps/studio/scenarios.json';
 const DRAWN = [
   CORE, MATERIALS, WASM, 'src', 'packages', 'package.json', 'package-lock.json', 'tsconfig.json',
   'scripts/test-three.mjs', 'scripts/build-wasm.mjs', 'scripts/place.mjs', 'scripts/artifact-budgets.json',
+  // Cargo reads the manifest of every crate of the workspace.
+  ...[RENDER, EXPORT, STUDIO_EXPORT, FFI, 'crates/telperion-tune'].map(crate => `${crate}/Cargo.toml`),
   ...['motion', 'light', 'versions', 'steps'].flatMap(name => [`tests/browser/three-${name}.mjs`, `tests/browser/three-${name}.page.mjs`]),
 ];
 

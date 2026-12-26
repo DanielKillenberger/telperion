@@ -358,9 +358,9 @@ jobs:
 
       - run: npx playwright install --with-deps chromium
 
-      # The job keeps the paths its key covers and every crate, which Cargo
-      # wants of a workspace, so a test that reads any other file fails here
-      # rather than slip past the key.
+      # The job keeps the paths its key covers, so a test that reads any other
+      # file fails here rather than slip past the key. Every crate stays, since
+      # Cargo wants each member of a workspace to have its source.
       - name: Keep only what the key covers
         run: |
           { node scripts/ci-key.mjs --paths bindings; echo crates; } | sed 's|^|/|' | git sparse-checkout set --no-cone --stdin
@@ -406,9 +406,9 @@ jobs:
 
       - run: npx playwright install --with-deps chromium
 
-      # The job keeps the paths its key covers and every crate, which Cargo
-      # wants of a workspace, so a test that reads any other file fails here
-      # rather than slip past the key.
+      # The job keeps the paths its key covers, so a test that reads any other
+      # file fails here rather than slip past the key. Every crate stays, since
+      # Cargo wants each member of a workspace to have its source.
       - name: Keep only what the key covers
         run: |
           { node scripts/ci-key.mjs --paths three-newest; echo crates; } | sed 's|^|/|' | git sparse-checkout set --no-cone --stdin
