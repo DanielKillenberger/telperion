@@ -59,7 +59,7 @@ const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 const [api, ...only] = (process.env.STEPS_TREES ?? '').split(' '), grown = ['webgl', 'webgpu'].includes(api);
 const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-pine', 40, 480], ['oregon-white-oak', 40, 240], ['silver-birch', 40, 480], ['yoshino-cherry', 40, 480]]
   .filter(([presetId]) => !only.length || only.includes(presetId)).map(([presetId, age, dense]) => ({ presetId, age, dense, api, finest: 0.07 }));
-for (const name of only) if (!GROWN.some(tree => tree.presetId === name)) throw Error(`${name} is none of the grown trees`);
+for (const name of grown ? only : []) if (!GROWN.some(tree => tree.presetId === name)) throw Error(`${name} is none of the grown trees`);
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
 const trees = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
   { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480 },
@@ -122,8 +122,9 @@ try {
     console.log(`${name}, on ${r.adapter}, ${((performance.now() - start) / 1000).toFixed(0)} s`);
     if (!r.report.length) said.push(`${name} has no step`);
     // Every step that any of the trees has, each with all that have it.
-    const steps = Object.groupBy(reports.flat(), s => `${s.error} ${s.far}`);
-    for (const [s, ...more] of Object.values(steps)) {
+    const steps = new Map();
+    for (const s of reports.flat()) steps.set(`${s.error} ${s.far}`, [...steps.get(`${s.error} ${s.far}`) ?? [], s]);
+    for (const [s, ...more] of steps.values()) {
       s.trees = [s, ...more];
       console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.far ? `, above ${percent(s.above)}` : ''}, ${r.report.includes(s) ? `top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px` : 'not in the first tree'}, light ${s.light.map(percent).join(' and ')}${s.full.length ? ` (the tree in the same pixels ${s.full.map(percent).join(' and ')})` : ''}`);
       for (const t of more) console.log(`    another: cover ${percent(t.cover)}, least ${percent(t.least)}${t.far ? `, above ${percent(t.above)}` : ''}, light ${t.light.map(percent).join(' and ')}`);
