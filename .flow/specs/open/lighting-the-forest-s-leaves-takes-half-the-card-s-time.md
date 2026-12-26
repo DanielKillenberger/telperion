@@ -41,6 +41,10 @@ Not known: the same split at today's detail; how often a pixel is shaded by a le
 - 26 Dec 2026, host: the last speed work before `our-renderer-draws-unique-trees-inside-a-three-js-game`, whose start condition is 60 pictures a second from above.
 - Candidates to weigh in R1, none tested: shade each visible pixel once instead of every leaf that covers it; work out the wind once for a leaf, not at each of its corners, or fade it where it cannot be seen; a step between 64 and 488 triangles for a conifer shoot (#372 has steps of 32 and 128).
 
+- 26 Dec 2026, host, after R1: build A (a leaf's pose and looks worked out once a picture), B (depth first, then shade what is seen) and C (leave hidden leaves out of the second round). E, F and G change the picture and are not built.
+- 26 Dec 2026, host, after measuring: C is left out and D is not built. C's test keeps 95 % of the leaf triangles on the ground and 99 % from above, because a leaf is hidden by many others together and a bound around it shows through the gaps (`RESULT.md`, "What A, B and C brought").
+- Outcome of R2: from above the bar is met, 15.9 ms. On the ground it is not: 28.8 ms, from 35.0. What holds it is leaf geometry, first that of the 16 near trees.
+
 ## Open Questions
 
 None.

@@ -114,6 +114,12 @@ Same wood, card, size and turn; card alone, one run of the new program and one o
 
 R1 counted 27 % of the ground's leaf triangles in leaves that are seen at all. The computed 23.5 ms took it that the rest could be found. It cannot: a leaf is hidden by many others together, with gaps beside it, and a bound around the leaf shows through the gaps. The 552-triangle shoots, 18 of 37.6 million triangles on the ground, all stay.
 
+The host left C out on 26 Dec 2026; A + B is what is built.
+
+**D was not built either, from the same count.** Its first round would draw the leaves seen in the last picture. The others must then be tested against this picture's depth, with C's test, which keeps nearly all of them. It would save at most 7 % of one geometry round on the ground, about what the test costs.
+
+Neither is worth another try as long as a leaf is tested by a bound around it. What would change that is a way to know, in the same picture and without drawing it, that a leaf's own outline is hidden.
+
 **The picture.** Pixels of 3.7 million that differ by more than 8 of 255, wind still, camera moved 2 cm between pictures, seven views of three pictures; each variant repeats to the pixel:
 
 | | most, any view | largest group of pixels |
