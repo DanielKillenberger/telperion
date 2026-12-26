@@ -321,6 +321,9 @@ export function GrowerDev() {
   const exploring = tab === "Blend";
   // A blend with an unresolved corner is no tree: the one last open stays on stage.
   const params = exploring && explorer.params || edited;
+  // A blend whose species are here waits for the core alone: the tree last
+  // open is not built and framed ahead of it.
+  const waitingForCore = exploring && explorer.status === "ready" && !explorer.params;
   /* A look's tree onto the dials, its seed into the seed box. */
   const applyLook = useCallback((next: GrowerParams) => {
     const taken = setParams(next);
@@ -548,7 +551,7 @@ export function GrowerDev() {
 
   const askedRef = useRef({ subject: "", at: -Infinity });
   useEffect(() => {
-    if (!growable || waitingForGift) {
+    if (!growable || waitingForGift || waitingForCore) {
       morphRef.current?.cancel();
       return;
     }
@@ -623,7 +626,7 @@ export function GrowerDev() {
     /* Blend and AI Fit build under the open sky, which is what an empty
        scene at its own age builds too: crossing between them asks for no
        second build of the same tree. */
-  }, [params, growable, waitingForGift, submit, two.holding, isolated ? "" : env.grown]);
+  }, [params, growable, waitingForGift, waitingForCore, submit, two.holding, isolated ? "" : env.grown]);
 
   /* A pair is drawn whole, and the renderer puts the single tree's view
      back itself, so this follows the editor's view and never the pair. */

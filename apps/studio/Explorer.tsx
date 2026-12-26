@@ -155,7 +155,8 @@ function delta(value: Value, a: Value) {
 }
 
 function Track({ values, value }: { values: Value[]; value: Value }) {
-  const numbers = values.filter(v => typeof v === "number");
+  // A blend may leave its corners' range: a height of 0 stands for the tree's own.
+  const numbers = [...values, value].filter(v => typeof v === "number");
   const min = Math.min(...numbers), max = Math.max(...numbers);
   const start = values.includes(undefined) ? 25 : 0;
   const at = (v: Value) => {
