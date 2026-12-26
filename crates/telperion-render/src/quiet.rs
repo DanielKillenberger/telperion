@@ -233,15 +233,21 @@ fn heavy_scope_pid(cgroup: &str) -> Option<&str> {
     })
 }
 
-fn ticket_dir() -> PathBuf {
-    if let Some(state) = std::env::var_os("TELPERION_HEAVY_STATE").filter(|v| !v.is_empty()) {
-        return PathBuf::from(state);
+fn ticket_dir_from(state: Option<&str>, runtime: Option<&str>) -> PathBuf {
+    if let Some(state) = state.filter(|v| !v.is_empty()) {
+        return PathBuf::from(state).join("jobs");
     }
-    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
+    let runtime = runtime
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from("/tmp"));
     runtime.join("telperion-heavy")
+}
+
+fn ticket_dir() -> PathBuf {
+    let state = std::env::var("TELPERION_HEAVY_STATE").ok();
+    let runtime = std::env::var("XDG_RUNTIME_DIR").ok();
+    ticket_dir_from(state.as_deref(), runtime.as_deref())
 }
 
 fn ticket_is_running_shared(text: &str) -> bool {
@@ -438,6 +444,18 @@ mod tests {
         assert_eq!(
             heavy_scope_pid("0::/user.slice/user-1000.slice/session-2.scope\n"),
             None
+        );
+        assert_eq!(
+            ticket_dir_from(Some("/tmp/isolated"), Some("/run/user/1000")),
+            PathBuf::from("/tmp/isolated/jobs")
+        );
+        assert_eq!(
+            ticket_dir_from(None, Some("/run/user/1000")),
+            PathBuf::from("/run/user/1000/telperion-heavy")
+        );
+        assert_eq!(
+            ticket_dir_from(Some(""), None),
+            PathBuf::from("/tmp/telperion-heavy")
         );
         assert!(ticket_is_running_shared(
             r#"{"state":"running","card":true,"share":true}"#
