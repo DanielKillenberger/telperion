@@ -56,6 +56,8 @@ pub(crate) struct ElementBucket {
     pub(crate) sphere: [f32; 4],
     pub(crate) caster_shape: [f32; 4],
     pub(crate) band_shares: BandShares,
+    /// Whether it is of petals or a fruit's skin, and not of a leaf.
+    pub(crate) blossom: bool,
     staging: Option<BucketStaging>,
     gpu: Option<BucketGpu>,
 }
@@ -121,6 +123,7 @@ impl ElementBucket {
             sphere,
             caster_shape: foliage::caster_shape(element),
             band_shares: BandShares::of(element),
+            blossom: false,
             staging,
             gpu: None,
         })
@@ -515,7 +518,17 @@ impl FoliageArena {
 
     /// Deduplicates `element` by deterministic content hash and returns its bucket index.
     pub(crate) fn intern_element(&mut self, element: &Element) -> Result<u32> {
-        let key = element_hash(element);
+        self.intern(element, false)
+    }
+
+    /// The same for petals or a fruit's skin, which are drawn as such.
+    pub(crate) fn intern_blossom(&mut self, element: &Element) -> Result<u32> {
+        self.intern(element, true)
+    }
+
+    fn intern(&mut self, element: &Element, blossom: bool) -> Result<u32> {
+        let (one, other) = element_hash(element);
+        let key = (one ^ u64::from(blossom), other);
         if let Some(&id) = self.bucket_map.get(&key) {
             return Ok(id);
         }
@@ -529,7 +542,10 @@ impl FoliageArena {
                 limit: self.hard_limit,
             });
         }
-        let bucket = ElementBucket::from_element(element)?;
+        let bucket = ElementBucket {
+            blossom,
+            ..ElementBucket::from_element(element)?
+        };
         let id = self.buckets.len() as u32;
         self.buckets.push(bucket);
         self.bucket_map.insert(key, id);

@@ -181,7 +181,7 @@ fn vertex(
     out.unit = vec4<u32>(draw_slot.x + instance, vertex_idx, seed_edge);
     // INSPECT var cluster = 0u;
     // INSPECT if ((item.node_id & 0x80000000u) != 0u) { cluster = (clusters[item.node_id & 0x7FFFFFFFu].sky_vis >> 9u) & 3u; }
-    // INSPECT out.inspection = inspect_leaf(u32(tree.crown_min_valid.w) >> 2u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
+    // INSPECT out.inspection = inspect_leaf((u32(tree.crown_min_valid.w) >> 2u) & 3u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
     return out;
 }
 

@@ -13,7 +13,7 @@ use pack::{storage_entry, uniform_entry};
 use crate::{
     buffer::Owned,
     device::Gpu,
-    forest::arena::FOREST_WOOD_VERTEX_FLOATS,
+    forest::arena::{ElementBucket, FOREST_WOOD_VERTEX_FLOATS},
     pass::{depth_only_prepass_pipeline, depth_pipeline, lit_pipeline, Depth, Stage, Surface},
     shaders,
 };
@@ -45,6 +45,7 @@ pub(crate) struct ForestBatch {
     peeling_module: crate::later::Module,
     foliage_module: crate::later::Module,
     felt_module: crate::later::Module,
+    flower_module: crate::later::Module,
 }
 
 impl ForestBatch {
@@ -63,6 +64,9 @@ impl ForestBatch {
             let foliage = module(gpu, "forest foliage inspection", || {
                 shaders::inspection(shaders::forest_foliage(), true)
             });
+            let flower = module(gpu, "forest flower inspection", || {
+                shaders::inspection(shaders::forest_flower(), true)
+            });
             Box::new(Plain::new(
                 gpu,
                 scene,
@@ -72,6 +76,7 @@ impl ForestBatch {
                 surface,
                 &wood,
                 &foliage,
+                &flower,
                 None,
                 None,
             ))
@@ -217,6 +222,7 @@ impl ForestBatch {
                 shaders::module(&gpu, "forest felted foliage", shaders::forest_blades(true))
             })
         };
+        let flower_module = crate::later::Module::new(gpu, "forest flower", shaders::forest_flower);
         let plain = Plain::new(
             gpu,
             scene_layout,
@@ -226,6 +232,7 @@ impl ForestBatch {
             surface,
             &wood_mod,
             &foliage_mod,
+            &flower_module,
             Some(felt_module.clone()),
             Some(peeling_module.clone()),
         );
@@ -275,6 +282,7 @@ impl ForestBatch {
             peeling_module,
             foliage_module: foliage_mod,
             felt_module,
+            flower_module,
         }
     }
 
@@ -416,10 +424,21 @@ impl ForestBatch {
     }
 }
 
-// Main, fading and reflected leaves share one optional shader module.
+// Main, fading and reflected leaves share one optional shader module, and
+// flowers and fruit another.
 struct Blades<const N: usize> {
     plain: [crate::later::Later<wgpu::RenderPipeline>; N],
     felt: crate::later::OnDemand<[crate::later::Later<wgpu::RenderPipeline>; N]>,
+    flower: crate::later::OnDemand<[crate::later::Later<wgpu::RenderPipeline>; N]>,
+}
+
+/// The stage that shades a flower where `leaves` shades a leaf.
+fn flowers(leaves: Stage) -> Stage {
+    let fragment = match leaves.fragment {
+        "fragment_fade" => "flower_fade",
+        _ => "flower",
+    };
+    Stage { fragment, ..leaves }
 }
 
 impl<const N: usize> Blades<N> {
@@ -428,12 +447,13 @@ impl<const N: usize> Blades<N> {
         layouts: [&wgpu::BindGroupLayout; 4],
         surface: Surface,
         module: &crate::later::Module,
+        flower: &crate::later::Module,
         felt: Option<crate::later::Module>,
         stages: [(Stage, Depth); N],
     ) -> Self {
         let gpu = gpu.clone();
         let layouts = layouts.map(Clone::clone);
-        let build = move |shader: &crate::later::Module| {
+        let build = move |shader: &crate::later::Module, stages: [(Stage, Depth); N]| {
             stages.map(|(stage, depth)| {
                 lit_pipeline(
                     &gpu,
@@ -447,18 +467,34 @@ impl<const N: usize> Blades<N> {
                 )
             })
         };
-        let plain = build(module);
+        let plain = build(module, stages);
+        let flower = {
+            let (build, module) = (build.clone(), flower.clone());
+            let own = stages.map(|(stage, depth)| (flowers(stage), depth));
+            crate::later::OnDemand::new(Box::new(move || build(&module, own)))
+        };
         let felt: crate::later::OnDemand<_> = if let Some(module) = felt {
-            crate::later::OnDemand::new(Box::new(move || build(&module)))
+            crate::later::OnDemand::new(Box::new(move || build(&module, stages)))
         } else {
             let diagnostic = plain.clone();
             crate::later::OnDemand::new(Box::new(move || diagnostic))
         };
-        Self { plain, felt }
+        Self {
+            plain,
+            felt,
+            flower,
+        }
     }
 
-    fn select(&self, active: bool) -> &[crate::later::Later<wgpu::RenderPipeline>; N] {
-        if active {
+    /// Those that draw the elements of `bucket`, felted leaves or plain ones.
+    fn select(
+        &self,
+        bucket: &ElementBucket,
+        felt: bool,
+    ) -> &[crate::later::Later<wgpu::RenderPipeline>; N] {
+        if bucket.blossom {
+            &self.flower
+        } else if felt {
             &self.felt
         } else {
             &self.plain
@@ -483,6 +519,7 @@ impl Plain {
         surface: Surface,
         wood_mod: &crate::later::Module,
         foliage_mod: &crate::later::Module,
+        flower_mod: &crate::later::Module,
         felt_module: Option<crate::later::Module>,
         peeling_module: Option<crate::later::Module>,
     ) -> Self {
@@ -547,6 +584,7 @@ impl Plain {
             ],
             surface,
             foliage_mod,
+            flower_mod,
             felt_module,
             // Of two leaves equally near, the later one is seen.
             [

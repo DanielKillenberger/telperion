@@ -33,7 +33,19 @@ A cherry in full blossom looks like one from any distance in our own forest rend
 
 - 25 Dec 2026, host: a visible fault that 1.0 must not ship with (`telperion-1-0`, R5). The film's hero is a cherry.
 - 25 Dec 2026, host: starts after #386, which changes how the workers pack a tree.
+- 26 Dec 2026, host: the petals of a near tree cast real shadows too, though a near cherry is 10 to 13 % darker for it. The main stalk a flower hangs on is not drawn far off, and the core's groups stay as they are.
+- 26 Dec 2026, host, on R1: the 5 % is missed and the rule stays. The far tree covers up to 7 % more than full detail, by twigs that are there and that the full tree stops drawing once they are thinner than a pixel. The test holds 0.95 to 1.08 of full detail, and 0.93 to 1.02 of the tree on a picture four times larger.
+- 26 Dec 2026, host, on R2 and R3: the brightness at 25 m (1.8 to 2.1 of full detail) and the dimming of a tree that gets its near place at about 20 m have one cause, the twigs a far tree is drawn without. They belong to `a-distant-tree-in-the-forest-has-the-light-of-the-tree`; the numbers are in this spec's `RESULT.md`. The loss of a bare tree's twigs has its own spec, `a-bare-tree-keeps-its-twigs-in-the-distance`.
+- 26 Dec 2026, builder: near flowers are drawn without the forest's haze, on master too, so green misses R2 by 17 % at 200 m against the sun. Reported, not mended here.
+- 26 Dec 2026, builder, from the review: fruit that ripen more than a quarter apart make crowns of their own, up to four, each of its own ripeness. What a blossom looks like is seeded by the tree that bears it, since its row moves when a tree comes.
 
 ## Open Questions
 
 None.
+
+## Friction
+
+Two entries, in the evidence folder's `FRICTION.md`:
+
+- A narrow compile waited half an hour behind another checkout's jobs, while a 2 GB `cargo check` got through and found every error: proposed, one line in `docs/heavy-queue.md`.
+- A gate started beside a review was thrown away by its findings: no change, the builder starts it after the review.
