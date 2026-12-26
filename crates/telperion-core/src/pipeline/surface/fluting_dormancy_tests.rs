@@ -112,8 +112,7 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         // Spring foliage and blossom placement contribute to the mesh digest.
         (Preset::YoshinoCherry, 0x9c3cddb98f1cbfb0),
     ];
-    let mut drifted = Vec::new();
-    for (preset, expected_digest) in expected {
+    crate::pins::hold(expected.map(|(preset, was)| {
         let mut f = preset.parameters();
         if preset == Preset::WeepingWillow {
             assert_eq!(f.surface.cambial_fluting, 0.32);
@@ -122,14 +121,8 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         assert_eq!(f.surface.cambial_fluting, 0.0, "{preset:?} cambial_fluting");
         assert_eq!(f.surface.spiral_grain, 0.0, "{preset:?} spiral_grain");
         f.age = 20.0;
-        let actual = fnv_mesh(&f);
-        if actual != expected_digest {
-            drifted.push(format!(
-                "{preset:?} drifted from its dormant baseline: got {actual:#018x}, want {expected_digest:#018x}"
-            ));
-        }
-    }
-    assert!(drifted.is_empty(), "{}", drifted.join("\n"));
+        (format!("{preset:?}"), was, fnv_mesh(&f))
+    }));
 
     // Verify full CPU wood surface (`mesh::build`) builds cleanly with exact dormant
     // ring sides (`20`) and preserves internal material furrow relief on furrowed bark.

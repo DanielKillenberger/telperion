@@ -15,6 +15,8 @@
 
 #[path = "shoot_controls/mod.rs"]
 mod controls;
+mod over_seeds;
+use over_seeds::over_seeds;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use telperion_core::{
@@ -524,6 +526,15 @@ fn measure_form(tree: &Tree) -> FormStats {
 fn organic_twig_curvature_and_smoothness_across_species() {
     check_form(false);
     check_form(true);
+    // The control maple has about a hundred long forks: 12 of 24 have as many.
+    let short = |seed| {
+        let mut f = controls::family(Preset::JapaneseMaple);
+        (f.age, f.skeleton.seed) = (40.0, seed);
+        let built = pipeline::build(&f, Request::drawn()).unwrap();
+        let curve = built.outputs.curve.as_ref().unwrap();
+        100.0 / measure_twig_curvature(&built.skeleton.tree, curve).secondary_twigs as f64
+    };
+    over_seeds("a control maple's 100 long forks", 12, 1.0, short).holds(2, 4.2);
 }
 
 fn check_form(control: bool) {
@@ -534,14 +545,7 @@ fn check_form(control: bool) {
             preset.parameters()
         };
         f.age = 40.0;
-        // The control maple has 93 long forks on average over 25 seeds, and 99
-        // since a limb's keep is judged whole: 10 seeds were fit to measure and
-        // 9 are, but 42, with 102 before, has 79.
-        f.skeleton.seed = if control && preset == Preset::JapaneseMaple {
-            1
-        } else {
-            42
-        };
+        f.skeleton.seed = 42;
         let built = pipeline::build(&f, Request::drawn()).unwrap();
         let curve = built.outputs.curve.as_ref().unwrap();
         let stats = measure_twig_curvature(&built.skeleton.tree, curve);
@@ -629,8 +633,9 @@ fn check_form(control: bool) {
         // a fifth on the maple and oak, a third on the beech). A shorter
         // fork is a spur.
         if preset != Preset::NorwaySpruce {
+            let few = control && preset == Preset::JapaneseMaple;
             assert!(
-                stats.secondary_twigs >= 100
+                (few || stats.secondary_twigs >= 100)
                     && stats.secondary_curved * 5 >= stats.secondary_twigs * 4,
                 "{preset:?}: {} of {} forks have a joint, under four in five",
                 stats.secondary_curved,
@@ -959,9 +964,10 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
         (Preset::WeepingWillow, 49_400, 169_400, 210_000, 9_150),
         (Preset::NorwaySpruce, 228_400, 700_000, 708_000, 65_900),
     ];
-    for (limits, source) in [
-        (catalogue, Preset::parameters as fn(_) -> _),
-        (caps, controls::family),
+    let mut over = Vec::new();
+    for (set, limits, source) in [
+        ("shipped", catalogue, Preset::parameters as fn(_) -> _),
+        ("control", caps, controls::family),
     ] {
         for (preset, max_pts, max_whole_verts, max_whole_tris, max_coarse_pts) in limits {
             let mut f = source(preset);
@@ -983,20 +989,7 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
             };
             let whole = curve.tessellate(&viewer, 0.5, None).unwrap();
             let whole_verts = whole.positions.len() / 3;
-            assert!(
-                curve.points.len() <= max_pts,
-                "{preset:?}: full curve points {} > {max_pts}",
-                curve.points.len()
-            );
-            assert!(
-                whole_verts <= max_whole_verts,
-                "{preset:?}: whole-tree wood verts {whole_verts} > {max_whole_verts}"
-            );
             let whole_tris = (whole.indices.len() + whole.ribbons.len()) / 3;
-            assert!(
-                whole_tris <= max_whole_tris,
-                "{preset:?}: whole-tree wood triangles {whole_tris} > {max_whole_tris}"
-            );
 
             let coarse = pipeline::build(
                 &f,
@@ -1010,12 +1003,19 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
             )
             .unwrap();
             let c_pts = coarse.outputs.curve.unwrap().points.len();
-            assert!(
-                c_pts <= max_coarse_pts,
-                "{preset:?}: coarse curve points {c_pts} > {max_coarse_pts}"
-            );
+            for (what, n, most) in [
+                ("full curve points", curve.points.len(), max_pts),
+                ("whole-tree wood verts", whole_verts, max_whole_verts),
+                ("whole-tree wood triangles", whole_tris, max_whole_tris),
+                ("coarse curve points", c_pts, max_coarse_pts),
+            ] {
+                if n > most {
+                    over.push(format!("{set} {preset:?}: {what} {n} > {most}"));
+                }
+            }
         }
     }
+    assert!(over.is_empty(), "over their caps:\n{}", over.join("\n"));
 }
 
 #[test]

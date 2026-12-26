@@ -2,6 +2,7 @@
 //! every field of `TreeMesh` (`curve`, `wood`, `foliage`, `organ`, `bounds`,
 //! and `motion`) hashed byte-for-byte via exhaustive struct destructuring
 //! against the zero-fluting baseline, taken since a shoot follows the exact course of its pull.
+mod pins;
 use telperion_core::{
     foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, Level, Reference},
     math::Vec3,
@@ -552,7 +553,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
 #[test]
 fn all_12_presets_are_bit_identical_at_zero_fluting() {
     assert_eq!(telperion_core::presets::CATALOGUE.len(), BASELINES.len());
-    let mut diffs = Vec::new();
+    let mut pins = Vec::new();
     for &(id, exp_curve, exp_wood, exp_foliage, exp_organ, exp_meta) in BASELINES {
         let preset = Preset::from_id(id).expect(id);
         let mut family = preset.parameters();
@@ -574,27 +575,7 @@ fn all_12_presets_are_bit_identical_at_zero_fluting() {
             ("organ", organ.as_ref().map_or(0, hash_foliage), exp_organ),
             ("bounds/motion", hash_meta(*bounds, *motion), exp_meta),
         ];
-        let changed: Vec<_> = actual
-            .iter()
-            .filter(|(_, got, exp)| got != exp)
-            .map(|(name, got, exp)| format!("  {name}: was {exp:#018x}, got {got:#018x}"))
-            .collect();
-        if !changed.is_empty() {
-            diffs.push(format!(
-                "{id}:\n{}\n    (\n        \"{id}\",\n        {:#018x},\n        {:#018x},\n        {:#018x},\n        {:#018x},\n        {:#018x},\n    ),",
-                changed.join("\n"),
-                actual[0].1,
-                actual[1].1,
-                actual[2].1,
-                actual[3].1,
-                actual[4].1,
-            ));
-        }
+        pins.extend(actual.map(|(what, now, was)| (format!("{id} {what}"), was, now)));
     }
-    assert!(
-        diffs.is_empty(),
-        "retire_bit_identity baselines diverged ({} species):\n\n{}",
-        diffs.len(),
-        diffs.join("\n\n")
-    );
+    pins::hold(pins);
 }
