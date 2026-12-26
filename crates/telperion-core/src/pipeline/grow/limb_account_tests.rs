@@ -1,4 +1,4 @@
-use super::arena::Arena;
+use super::arena::{Arena, FLAG_TERMINAL_ALIVE};
 use super::engine::GrowthSession;
 use super::limb_account::in_debt;
 use super::pass2::{run_pass2a_summer, SummerAssimilate};
@@ -119,4 +119,55 @@ fn a_sound_limb_is_not_lost_with_a_poor_one_it_carries() {
     }
     let debt = t.in_debt();
     assert!(debt[poor] && !debt[base]);
+}
+
+/// A side shoot yet to bear its first leaf has earned nothing, and stays
+/// while its tip lives.
+#[test]
+fn a_leafless_shoot_is_kept_by_its_live_tip() {
+    let mut t = Beech::grown();
+    let borne: Vec<bool> = {
+        let mut b = vec![false; t.arena.segs.len()];
+        for s in t.arena.segs.iter().filter(|s| s.alive()) {
+            if s.parent != u32::MAX {
+                b[s.parent as usize] = true;
+            }
+        }
+        b
+    };
+    let end = (1..borne.len())
+        .find(|&i| {
+            let s = &t.arena.segs[i];
+            s.alive() && s.terminal_alive() && !borne[i] && !t.summer.is_main[i]
+        })
+        .unwrap();
+    t.strip(end);
+    t.summer.a_above_summer[end] = 0.;
+    assert!(!t.in_debt()[end]);
+    t.arena.segs[end].flags &= !FLAG_TERMINAL_ALIVE;
+    assert!(t.in_debt()[end]);
+}
+
+/// Leaves that would not be worth building are held while they pay their
+/// upkeep and the wood below them; under that, the limb is in debt.
+#[test]
+fn a_limb_holds_leaves_it_would_not_build_again() {
+    let mut t = Beech::grown();
+    let base = t.best_limb();
+    let build = t.traits.break_even_c(0., t.r_ls, t.n_sap);
+    let hold = t.traits.leaf_upkeep_c(t.r_ls);
+    let limb = t.limb(base);
+    let leaf: f64 = limb.iter().map(|&i| t.arena.seg_leaf_area(i)).sum();
+    let wood: f64 = limb
+        .iter()
+        .map(|&i| t.arena.segs[i].sapwood * t.arena.segs[i].length)
+        .sum();
+    let wood = wood * t.traits.path_unit_cost(t.n_sap) / leaf;
+    let mut earning = |each: f64| {
+        limb.iter().for_each(|&i| t.summer.p_mid[i] = each);
+        !t.in_debt()[base]
+    };
+    assert!(hold + 1.01 * wood < build);
+    assert!(earning(hold + 1.01 * wood));
+    assert!(!earning(hold));
 }
