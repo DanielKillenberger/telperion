@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { loadModule } from "@telperion/render/module";
 import { PRESETS, presetById } from "telperion";
 import { presetToParams } from "@telperion/render/family";
 import { OPENING_PARAMS } from "@telperion/render/params";
@@ -28,6 +29,9 @@ import {
   type TreeRoute,
   type TwoTreesRoute,
 } from "./router";
+
+// The core blends, in the renderer's module.
+beforeAll(loadModule);
 
 function parseEncoded(url: string) {
   const parsed = new URL(url, "https://telperion.test");

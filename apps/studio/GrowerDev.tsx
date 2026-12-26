@@ -316,6 +316,7 @@ export function GrowerDev() {
       ? { ids: initialLink.route.ids, weights: initialLink.route.weights }
       : undefined,
     markNav,
+    loadAttempt,
   );
   const exploring = tab === "Blend";
   // A blend with an unresolved corner is no tree: the one last open stays on stage.

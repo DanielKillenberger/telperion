@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadModule } from "@telperion/render/module";
 import { PRESETS } from "telperion";
 import { AgeDial, position, years } from "./Dock";
 import { Explorer } from "./Explorer";
@@ -19,6 +20,9 @@ import { presetToParams } from "@telperion/render/family";
 import { normalizeAge, OPENING_PARAMS } from "@telperion/render/params";
 import { shownRows, writeRow } from "@telperion/render/rows";
 import { fromRecipe, recipe, resetTree, savedTrees, updateTree } from "./trees";
+
+// The core blends, in the renderer's module.
+beforeAll(loadModule);
 
 describe("age on the dock and in links", () => {
   it("gives younger years more travel and every year its own position", () => {
