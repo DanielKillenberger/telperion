@@ -285,49 +285,24 @@ def inherited_since(now, env=os.environ):
     return value if math.isfinite(value) and 0 < value <= now else None
 
 
-def in_order(jobs, ranks):
+def in_order(jobs, ranks, *, use_origin=True):
     """Jobs given oldest first, as they are served: by rank, the oldest first within one.
 
     A job on the script from before ranks gives way to every older job. So it
     stands behind them all here: else two jobs could each wait for the other.
     """
+    turn = turn_of if use_origin else (lambda job: job["since"])
     line = sorted((job for job in jobs if job.get("ranked")),
-                  key=lambda job: (RANKS.index(rank_of(job, ranks)), turn_of(job), job["since"], job["pid"]))
+                  key=lambda job: (RANKS.index(rank_of(job, ranks)), turn(job), job["since"], job["pid"]))
     for at, job in enumerate(jobs):
         if not job.get("ranked"):
             line.insert(max((line.index(older) + 1 for older in jobs[:at]), default=0), job)
     return line
 
 
-def serve_order(jobs, ranks, held=None, now=None):
-    """Waiting jobs in serving order.
-
-    Once an alone card job has waited RANK_PATIENCE minutes, sharing jobs that
-    only sit ahead of it by higher rank or inherited origin defer behind it
-    without changing the relative order of exclusive or CPU jobs. When the card
-    is free and the head is not overdue, exclusive card jobs go ahead of sharing
-    jobs of the same rank. Spans at or ahead of an old-script ticket keep a
-    common order so old and new queue processes never deadlock.
-    """
-    line = in_order(jobs, ranks)
-    if now is not None:
-        for idx_s in range(len(line) - 1, -1, -1):
-            sharing = line[idx_s]
-            if not (sharing.get("ranked") and sharing.get("share")):
-                continue
-            s_rank = RANKS.index(rank_of(sharing, ranks))
-            last_a = None
-            for idx_a in range(idx_s + 1, len(line)):
-                alone_job = line[idx_a]
-                if (alone_job.get("ranked") and alone_job["card"] and not alone_job.get("share")
-                        and "need_ran" in alone_job
-                        and now - turn_of(alone_job) >= RANK_PATIENCE * MINUTE):
-                    a_rank = RANKS.index(rank_of(alone_job, ranks))
-                    if s_rank < a_rank or sharing["since"] > alone_job["since"]:
-                        last_a = idx_a
-            if last_a is not None and all("need_ran" in one for one in line[idx_s:]):
-                line.insert(last_a, line.pop(idx_s))
-    if held is not None or not line or now is None or now - turn_of(line[0]) >= PATIENCE * MINUTE:
+def _batch_free_card(line, ranks, held, now, *, use_origin=True):
+    turn = turn_of if use_origin else (lambda job: job["since"])
+    if held is not None or not line or now is None or now - turn(line[0]) >= PATIENCE * MINUTE:
         return line
     out, i = [], 0
     while i < len(line):
@@ -345,7 +320,7 @@ def serve_order(jobs, ranks, held=None, now=None):
         if (alone and any(one.get("share") for one in card_jobs)
                 and all("need_mem" in one for one in card_jobs)):
             first_share = next(k for k, one in enumerate(group) if one.get("share"))
-            if now - turn_of(group[first_share]) >= PATIENCE * MINUTE:
+            if now - turn(group[first_share]) >= PATIENCE * MINUTE:
                 out.extend(group)
                 i = j
                 continue
@@ -357,6 +332,78 @@ def serve_order(jobs, ranks, held=None, now=None):
             out.extend(group)
         i = j
     return out
+
+
+def _legacy_refusal(waiting, me, free, card, held, now):
+    """Admission as #395 (without origin, R1, R2, R8) computes it."""
+    for place, job in enumerate(waiting):
+        mem, vram = need_mem(job), need_vram(job)
+        short = free < mem
+        c_why = card_refusal(job, card, held) if job["card"] else None
+        if job.get("pid") == me:
+            return ("memory" if short else "") or c_why or None
+        overdue = place == 0 and now - job["since"] >= PATIENCE * MINUTE
+        if (short or c_why) and not overdue:
+            continue
+        if not (short or c_why) or (overdue and short):
+            free -= mem
+        if job["card"]:
+            held = SHARED if job.get("share") and held != ALONE else ALONE
+            card = card and {**card, "free": card["free"] - vram * 1024}
+    return None
+
+
+def _legacy_cut(waiting, free, card, held, now):
+    """Last index of an older-script ticket that can start solo yet #395 holds back; -1 if none."""
+    if now is None or not any("need_ran" not in j and "pid" in j for j in waiting):
+        return -1
+    cut = -1
+    for idx, job in enumerate(waiting):
+        if "need_ran" in job or "pid" not in job:
+            continue
+        solo = free >= need_mem(job) and (not job["card"] or card_refusal(job, card, held) is None)
+        if solo and _legacy_refusal(waiting, job["pid"], free, card, held, now) is not None:
+            cut = idx
+    return cut
+
+
+def serve_order(jobs, ranks, held=None, now=None, *, free=None, card=None):
+    """Waiting jobs in serving order.
+
+    Once an alone card job has waited RANK_PATIENCE minutes, sharing jobs that
+    only sit ahead of it by higher rank or inherited origin defer behind it
+    without changing the relative order of exclusive or CPU jobs. When the card
+    is free and the head is not overdue, exclusive card jobs go ahead of sharing
+    jobs of the same rank. When an older-script ticket can start solo on the
+    current desk yet #395 holds it back behind earlier jobs, that prefix keeps
+    #395's serving order so old and new queue processes never deadlock.
+    """
+    if free is not None and now is not None and any("need_ran" not in j and "pid" in j for j in jobs):
+        old_line = _batch_free_card(in_order(jobs, ranks, use_origin=False), ranks, held, now, use_origin=False)
+        cut = _legacy_cut(old_line, free, card, held, now)
+        if cut >= 0:
+            head, tail = old_line[:cut + 1], old_line[cut + 1:]
+            return head + (serve_order(tail, ranks, held, now) if tail else [])
+    line = in_order(jobs, ranks)
+    if now is not None:
+        for idx_s in range(len(line) - 1, -1, -1):
+            sharing = line[idx_s]
+            if not (sharing.get("ranked") and sharing.get("share")):
+                continue
+            s_rank = RANKS.index(rank_of(sharing, ranks))
+            last_a = None
+            for idx_a in range(idx_s + 1, len(line)):
+                alone_job = line[idx_a]
+                if (alone_job.get("ranked") and alone_job["card"] and not alone_job.get("share")
+                        and "need_ran" in alone_job
+                        and now - turn_of(alone_job) >= RANK_PATIENCE * MINUTE):
+                    a_rank = RANKS.index(rank_of(alone_job, ranks))
+                    if s_rank < a_rank or sharing["since"] > alone_job["since"]:
+                        last_a = idx_a
+            if last_a is not None and (
+                    free is not None or all("need_ran" in one for one in line[idx_s:last_a + 1])):
+                line.insert(last_a, line.pop(idx_s))
+    return _batch_free_card(line, ranks, held, now)
 
 
 def direct_locks(files):
@@ -606,9 +653,7 @@ def card_waiting_for_mem(waiting, place, free, mem, card, held, now, drain_at, d
         return prior
     h, dl = held, drain_limit
     for other in waiting[place + 1:]:
-        if "need_ran" not in other:
-            return None  # do not defer across an old-script ticket that does not know R8
-        if not other["card"]:
+        if "need_ran" not in other or not other["card"]:
             continue
         if card_ready(other, card, h, now, dl) and free - mem < need_mem(other):
             return other
@@ -632,12 +677,12 @@ def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=()):
     real_held = held
     mem_behind = card_behind = drain_limit = drain_behind = card_for_mem = None
     drain_seen = False
-    last_old = max((i for i, j in enumerate(waiting) if "need_ran" not in j), default=-1)
+    legacy_cut = _legacy_cut(waiting, free, card, held, now)
     capped_alone = [j for i, j in enumerate(waiting)
-                    if i > last_old and j["card"] and not j.get("share")
+                    if i > legacy_cut and "need_ran" in j and j["card"] and not j.get("share")
                     and now - turn_of(j) >= RANK_PATIENCE * MINUTE] if held == SHARED else []
     for place, job in enumerate(waiting):
-        compat = place > last_old
+        compat = place > legacy_cut and "need_ran" in job
         mem, vram = need_mem(job), need_vram(job)
         short = free < mem
         why = []
@@ -674,7 +719,8 @@ def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=()):
             return ", ".join(why) or None
         if job["card"] and short and not c_why and card_for_mem is None:
             card_for_mem = job
-        overdue = place == 0 and now - turn_of(job) >= PATIENCE * MINUTE
+        since = turn_of(job) if place > legacy_cut else job["since"]
+        overdue = place == 0 and now - since >= PATIENCE * MINUTE
         draining = (compat and job["card"] and not job.get("share") and held != ALONE
                     and now - turn_of(job) >= RANK_PATIENCE * MINUTE)
         if why and not overdue and not draining:
@@ -918,9 +964,9 @@ class Run:
                 raise SystemExit(2)
             if running_card and held != ALONE:
                 held = SHARED if all(job.get("share") for job in running_card) else ALONE
-        waiting = serve_order(waiting_raw, ranks, held, now)
         free = room(self.desk, scopes, running, now)
         card_left = unclaimed(card, running_card, now)
+        waiting = serve_order(waiting_raw, ranks, held, now, free=free, card=card_left)
         drain = drain_end(self.history, running_card, now) if held == SHARED else None
         why = refusal(waiting, self.job["pid"], free, card_left, held, now,
                       drain_at=drain, holders=running_card)
@@ -1246,7 +1292,7 @@ def status(desk, files):
     for state, title in (("running", "Running"), ("waiting", "Waiting")):
         some = [job for job in jobs if job["state"] == state]
         if state == "waiting":
-            some = serve_order(some, ranks, held, now)
+            some = serve_order(some, ranks, held, now, free=free, card=card_left)
             queued = [job for job in some if "pid" in job]
         print(f"{title}: {len(some) or 'none'}")
         for job in some:

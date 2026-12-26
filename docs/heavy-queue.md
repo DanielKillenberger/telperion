@@ -91,7 +91,7 @@ From a checkout of `master`:
 install -m 755 scripts/telperion_heavy.py ~/.local/bin/.telperion-heavy.new && mv -f ~/.local/bin/.telperion-heavy.new ~/.local/bin/telperion-heavy
 ```
 
-The rename leaves running jobs on the file they started with. Jobs of the previous script read the same tickets, share the card where they asked for `--share`, and never deadlock with new jobs: tickets at or ahead of an older ticket keep the previous script's serving order and skip R2/R8 deferral so old and new queue processes agree on who starts next.
+The rename leaves running jobs on the file they started with. Jobs of the previous script read the same tickets, share the card where they asked for `--share`, and never deadlock with new jobs: whenever an older ticket can start solo on the current desk yet the previous script holds it back behind earlier jobs, that prefix falls back to the previous script's order and admission until it clears.
 
 ## Tests
 

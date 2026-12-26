@@ -1799,7 +1799,7 @@ class ShortJobsAndDrain(OwnState):
         ranks = {"/w/f": ("first", 2000)}
         now = 700
 
-        def old_395_refusal(line_old, me, free, card, held):
+        def old_395_refusal(line_old, me, free, card, held, at=now):
             for place, j in enumerate(line_old):
                 mem = heavy.need_mem(j)
                 short = free < mem
@@ -1810,7 +1810,7 @@ class ShortJobsAndDrain(OwnState):
                     why.append("card")
                 if j["pid"] == me:
                     return ", ".join(why) or None
-                overdue = place == 0 and now - j["since"] >= heavy.PATIENCE * heavy.MINUTE
+                overdue = place == 0 and at - j["since"] >= heavy.PATIENCE * heavy.MINUTE
                 if why and not overdue:
                     continue
                 if not why or (overdue and short):
@@ -1821,13 +1821,29 @@ class ShortJobsAndDrain(OwnState):
 
         waiting = [old_cpu, overdue_alone, first_share]
         for held in (None, heavy.SHARED):
-            new_order = heavy.serve_order(waiting, ranks, held, now)
-            old_order = heavy.in_order(waiting, ranks)
+            new_order = heavy.serve_order(waiting, ranks, held, now, free=6, card=QUIET)
+            old_order = heavy.in_order(waiting, ranks, use_origin=False)
             # Both versions agree first_share stays ahead of old_cpu -> first_share starts (no deadlock).
             self.assertEqual([j["pid"] for j in new_order], [3, 1, 2])
             self.assertEqual([j["pid"] for j in old_order], [3, 1, 2])
             self.assertIsNone(heavy.refusal(new_order, 3, 6, QUIET, held, now))
             self.assertIsNotNone(old_395_refusal(old_order, 1, 6, QUIET, held))
+
+        # S1 inherited-origin repro: 6 GB free, shared holder, old CPU (6 GB), new first exclusive
+        # queued at 900 with origin 200 (overdue by origin, not by since), new first share at 995.
+        # At t=1000, #395 admits only share (blocking old_cpu); new script must also admit share.
+        inh_excl = {**job(20, 900, 6, card=True), "ranked": True, "born": 1, "worktree": "/w/f",
+                    "origin": 200, "need_mem": 6.0, "need_ran": None}
+        inh_share = {**job(21, 995, 6, share=True, vram=2), "ranked": True, "born": 1, "worktree": "/w/f",
+                     "need_mem": 6.0, "need_ran": None}
+        inh_waiting = [old_cpu, inh_excl, inh_share]
+        old_inh = heavy.in_order(inh_waiting, ranks, use_origin=False)
+        new_inh = heavy.serve_order(inh_waiting, ranks, heavy.SHARED, 1000, free=6, card=QUIET)
+        self.assertEqual([j["pid"] for j in old_inh], [20, 21, 1])
+        self.assertEqual([j["pid"] for j in new_inh], [20, 21, 1])
+        self.assertIsNotNone(old_395_refusal(old_inh, 1, 6, QUIET, heavy.SHARED, at=1000))
+        self.assertIsNone(old_395_refusal(old_inh, 21, 6, QUIET, heavy.SHARED, at=1000))
+        self.assertIsNone(heavy.refusal(new_inh, 21, 6, QUIET, heavy.SHARED, 1000))
 
         # R8 mixed-version 3-job case: [new_cpu 4GB, new_card 8GB, old_cpu 4GB] with 6 GB free.
         # new_cpu must not refuse itself while old_cpu sits behind it (old_cpu would assume new_cpu runs).
@@ -1835,6 +1851,31 @@ class ShortJobsAndDrain(OwnState):
         new_card = {**job(11, 110, 8, share=True, vram=2), "need_mem": 8.0, "need_ran": None}
         old_tail = {**job(12, 120, 4), "need_mem": 4.0}
         self.assertIsNone(heavy.refusal([new_cpu, new_card, old_tail], 10, 6, QUIET, None, 200))
+
+        # S10 repro: an unstartable installed-version `last` 12 GB CPU ticket on 6 GB free must NOT
+        # disable R2 or R8 for new jobs ahead of it.
+        old_last_big = {**job(30, 50, 12), "ranked": True, "born": 1, "worktree": "/w/l", "need_mem": 12.0}
+        ranks_s10 = {"/w/f": ("first", 2000), "/w/l": ("last", 2000)}
+        # S10 case 1 (R2): new first share without history must NOT start ahead of overdue new alone.
+        s10_share = {**job(31, 600, 2, share=True, vram=2), "ranked": True, "born": 1, "worktree": "/w/f",
+                     "need_mem": 2.0, "need_ran": None}
+        s10_alone = {**job(32, 0, 6, card=True), "ranked": True, "born": 1, "worktree": "/w/b",
+                     "need_mem": 6.0, "need_ran": None}
+        s10_r2_jobs = [s10_share, s10_alone, old_last_big]
+        s10_r2_order = heavy.serve_order(s10_r2_jobs, ranks_s10, heavy.SHARED, now, free=6, card=QUIET)
+        self.assertEqual([j["pid"] for j in s10_r2_order], [32, 31, 30])
+        self.assertIn("behind alone job 32", heavy.refusal(s10_r2_order, 31, 6, QUIET, heavy.SHARED, now))
+        self.assertIn("memory", old_395_refusal(heavy.in_order(s10_r2_jobs, ranks_s10, use_origin=False),
+                                                30, 6, QUIET, heavy.SHARED))
+        # S10 case 2 (R8): with the card free, new 4 GB CPU must keep memory for new 8 GB card job.
+        s10_cpu = {**job(33, 100, 4), "ranked": True, "born": 1, "worktree": "/w/a", "need_mem": 4.0, "need_ran": None}
+        s10_card = {**job(34, 110, 8, share=True, vram=2), "ranked": True, "born": 1, "worktree": "/w/b",
+                    "need_mem": 8.0, "need_ran": None}
+        s10_r8_jobs = [s10_cpu, s10_card, old_last_big]
+        s10_r8_order = heavy.serve_order(s10_r8_jobs, ranks_s10, None, 200, free=6, card=QUIET)
+        self.assertIn("kept for card job 34", heavy.refusal(s10_r8_order, 33, 6, QUIET, None, 200))
+        self.assertIn("memory", old_395_refusal(heavy.in_order(s10_r8_jobs, ranks_s10, use_origin=False),
+                                                30, 6, QUIET, None, at=200))
 
     def test_overdue_alone_behind_blocked_cpu_keeps_card_when_free(self):
         # S9 repro: 6 GB free, card just became free; first 2 GB share (no history), first 10 GB CPU,
