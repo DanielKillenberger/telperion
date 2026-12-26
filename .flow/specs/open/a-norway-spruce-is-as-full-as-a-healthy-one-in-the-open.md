@@ -41,6 +41,9 @@ Somebody who plants our Norway spruce sees a dense, healthy tree: tiers of folia
 - **26 Dec 2026, the host, the mat at 12 years.** On some seeds the lowest limbs lie on the ground as a flat mat, because the leader nearly stands still from its second to its sixth year. That is in the grower and gets its own spec; here it is shown to the owner as it is, seed 1 included.
 - **26 Dec 2026, the host, cost of the finer steps at 30 years (R5).** The preset's own seed takes 455k triangles in all steps down to 10 cm where the shipped one took 336k, 36 % more. Accepted: the shipped tree is cheaper because a quarter of its leaf is not drawn. The 7 cm step it now reaches is built only when asked for.
 - **26 Dec 2026, the host, one bright step at 60 years (R4).** Groups of 2.26 m, drawn from 566 m, are 111.3 % as bright as the tree with the sun behind the camera on WebGL, where 110 % is allowed and the shipped spruce read 104.8 %. It is named in `packages/three/README.md` and in `tests/browser/three-steps.mjs`. Coarser steps for games come on another branch; once that has merged, this step is measured again.
+- **26 Dec 2026, the host, cost at 20 to 25 years (R5).** All steps to 20 cm take 34 % more triangles at 20 years and 27 % more at 25, mean of ten seeds. Accepted for the same reason as at 30: the shipped tree leaves 23 to 29 % of its leaf undrawn there. The README names the 51 MB a 25-year spruce takes at `finest: 0.07`.
+- **26 Dec 2026, the host, a second bright step, at 40 years (R4).** Groups of 1.60 m, drawn from 400 m, are 113.4 % as bright on WebGL and 111.1 % on WebGPU. Named beside the one at 60 years. The 104.8 % above is one seed: over four seeds the shipped spruce reads 108.4 % at 60 years, up to 113.7 %, and the fuller one 110.3 %.
+- **26 Dec 2026, the host.** The README's table for the forest of 11 models is measured once, after the far steps have merged, with both steps above.
 
 ## Open Questions
 
