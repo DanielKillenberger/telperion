@@ -149,14 +149,56 @@ impl ForestWindPool {
         }
     }
 
-    /// Drops cached static Mid joints after an existing tree's skeleton changes.
-    pub(crate) fn invalidate_mid(&mut self) {
+    /// Drops every tree's joints.
+    fn invalidate_mid(&mut self) {
         self.static_len = 0;
         self.mid_slots.clear();
         self.uploaded_dynamic.clear();
         self.uploaded_dynamic_offset = u64::MAX;
         self.mid_jobs.clear();
         self.uploaded_jobs.clear();
+    }
+
+    /// Drops tree `id`'s joints, which its next state replaces.
+    pub(crate) fn forget_mid(&mut self, id: usize) {
+        if let Some(slot) = self.mid_slots.get_mut(id) {
+            *slot = None;
+        }
+    }
+
+    /// Where tree `id`'s `count` joints stand on the card, if they do.
+    fn resident(&self, id: usize, count: usize) -> Option<u32> {
+        let (base, held) = self.mid_slots.get(id).copied().flatten()?;
+        (held as usize == count).then_some(base)
+    }
+
+    fn seat_mid(&mut self, id: usize, slot: (u32, u32)) {
+        if self.mid_slots.len() <= id {
+            self.mid_slots.resize(id + 1, None);
+        }
+        self.mid_slots[id] = Some(slot);
+    }
+
+    /// Moves the joints of the trees `mid` names together and forgets all
+    /// others: the bytes to copy into the buffer that comes next.
+    fn close_up(&mut self, mid: &[(usize, f32, &[MotionLimb])]) -> Vec<(u64, u64, u64)> {
+        let staying: Vec<_> = mid
+            .iter()
+            .filter_map(|(id, _, joints)| {
+                let from = self.resident(*id, joints.len())?;
+                Some((*id, from, joints.len() as u32))
+            })
+            .collect();
+        self.mid_slots.clear();
+        self.static_len = 0;
+        let mut runs = Vec::with_capacity(staying.len());
+        for (id, from, count) in staying {
+            let to = self.static_len as u32;
+            self.seat_mid(id, (to, count));
+            self.static_len += count as usize;
+            runs.push([from, to, count].map(|n| u64::from(n) * LIMB_BYTES).into());
+        }
+        runs
     }
 
     /// Packs every active `(tree_id, poses, twigs)` entry and ensures every
@@ -166,60 +208,27 @@ impl ForestWindPool {
         &mut self,
         gpu: &Gpu,
         entries: &[HeroWind<'_>],
-        mid: impl Iterator<Item = (usize, f32, &'a [telperion_core::motion::MotionLimb])>,
+        mid: impl Iterator<Item = (usize, f32, &'a [MotionLimb])>,
     ) -> Result<Vec<(usize, u32, u32)>> {
-        let mut ranges = Vec::with_capacity(entries.len());
-        let mid_items: Vec<(usize, f32, &'a [telperion_core::motion::MotionLimb])> = mid.collect();
-        let active_static: usize = mid_items.iter().map(|(_, _, j)| j.len()).sum();
-        let mut prev_static_len = self.static_len;
-        let mut new_mid: Vec<(usize, f32, &'a [telperion_core::motion::MotionLimb])> = Vec::new();
-        let mut added_static: usize = 0;
-
-        self.mid_jobs.clear();
-        self.mid_jobs.push([0; 4]); // Header: [count, 0, 0, 0]
-
-        for &(id, weight, joints) in &mid_items {
-            if let Some((base, count)) = self.mid_slots.get(id).copied().flatten() {
-                if count as usize == joints.len() {
-                    ranges.push((id, base, count));
-                    if weight > 0.0 && count > 0 {
-                        self.mid_jobs
-                            .push([base, count, id as u32, weight.to_bits()]);
-                    }
-                    continue;
-                }
-            }
-            added_static = added_static.saturating_add(joints.len());
-            new_mid.push((id, weight, joints));
-        }
-
+        let mid: Vec<(usize, f32, &'a [MotionLimb])> = mid.collect();
+        let active: usize = mid.iter().map(|(_, _, joints)| joints.len()).sum();
+        let missing: usize = mid
+            .iter()
+            .filter(|(id, _, joints)| self.resident(*id, joints.len()).is_none())
+            .map(|(_, _, joints)| joints.len())
+            .sum();
         let dynamic_count: usize = entries
             .iter()
             .filter(|e| !e.poses.is_empty())
             .map(|e| e.poses.len() + e.compact.len())
             .sum();
 
-        // Compact away culled/inactive Mid trees before growing the GPU buffer
-        // so camera pans across a large valley never accumulate all trees forever.
-        let prospective_total = prev_static_len
-            .saturating_add(added_static)
-            .saturating_add(dynamic_count);
-        let prospective_bytes = (prospective_total as u64)
-            .checked_mul(LIMB_BYTES)
-            .unwrap_or(u64::MAX);
-        if prospective_bytes > self.limbs.size()
-            && active_static < prev_static_len.saturating_add(added_static)
-        {
-            self.static_len = 0;
-            self.mid_slots.clear();
-            ranges.clear();
-            self.mid_jobs.truncate(1);
-            new_mid = mid_items;
-            added_static = active_static;
-            prev_static_len = 0;
-        }
-
-        let next_static_len = prev_static_len.saturating_add(added_static);
+        // Culled trees' joints go before the buffer grows, so that camera pans
+        // across a large valley never accumulate all trees forever.
+        let appended = self.static_len.saturating_add(missing);
+        let room = self.limbs.size() / LIMB_BYTES;
+        let repack = appended.saturating_add(dynamic_count) as u64 > room && active < appended;
+        let next_static_len = if repack { active } else { appended };
         let total_limbs = next_static_len.saturating_add(dynamic_count);
         let total_bytes = (total_limbs as u64)
             .checked_mul(LIMB_BYTES)
@@ -231,16 +240,25 @@ impl ForestWindPool {
                 limit: self.hard_limit,
             });
         }
+        let runs = if repack {
+            self.close_up(&mid)
+        } else {
+            vec![(0, 0, self.static_len as u64 * LIMB_BYTES)]
+        };
+        let kept = self.static_len;
 
-        let mut added: Vec<Limb> = Vec::with_capacity(added_static);
-        for (id, weight, joints) in new_mid {
-            let base = (prev_static_len + added.len()) as u32;
+        let mut ranges = Vec::with_capacity(mid.len() + entries.len());
+        let mut added: Vec<Limb> = Vec::with_capacity(missing);
+        self.mid_jobs.clear();
+        self.mid_jobs.push([0; 4]); // Header: [count, 0, 0, 0]
+        for (id, weight, joints) in mid {
             let count = joints.len() as u32;
-            added.extend(joints.iter().map(|j| Limb::joint(j, joints.len())));
-            if self.mid_slots.len() <= id {
-                self.mid_slots.resize(id + 1, None);
-            }
-            self.mid_slots[id] = Some((base, count));
+            let base = self.resident(id, joints.len()).unwrap_or_else(|| {
+                let base = (kept + added.len()) as u32;
+                added.extend(joints.iter().map(|j| Limb::joint(j, joints.len())));
+                self.seat_mid(id, (base, count));
+                base
+            });
             ranges.push((id, base, count));
             if weight > 0.0 && count > 0 {
                 self.mid_jobs
@@ -304,14 +322,18 @@ impl ForestWindPool {
         }
 
         let needed = total_bytes.max(LIMB_BYTES).div_ceil(4) * 4;
-        let reallocated = needed > self.limbs.size();
+        let outgrown = needed > self.limbs.size();
+        let reallocated = outgrown || repack;
         if reallocated {
-            let alloc = Region::capacity_for(needed)
-                .min(self.hard_limit)
-                .max(needed);
-            let kept = prev_static_len as u64 * LIMB_BYTES;
+            let size = if outgrown {
+                Region::capacity_for(needed)
+                    .min(self.hard_limit)
+                    .max(needed)
+            } else {
+                self.limbs.size()
+            };
             let label = "forest wind limbs";
-            self.limbs = enlarged(gpu, &self.limbs, label, LIMBS_USAGE, alloc, kept);
+            self.limbs = enlarged(gpu, &self.limbs, label, LIMBS_USAGE, size, &runs);
             self.organ_group = organ_group(gpu, &self.limbs, &self.rides);
             self.generation = self.generation.wrapping_add(1);
         }
@@ -320,7 +342,7 @@ impl ForestWindPool {
         if !added.is_empty() {
             #[cfg(test)]
             crate::trace::moved(size_of_val(&added[..]));
-            let offset = prev_static_len as u64 * LIMB_BYTES;
+            let offset = kept as u64 * LIMB_BYTES;
             gpu.queue
                 .write_buffer(&self.limbs, offset, bytemuck::cast_slice(&added));
         }
@@ -605,6 +627,51 @@ mod tests {
             .sync_poses(&gpu, &hero, [(11, 0.5, mid_b.as_slice())].into_iter())
             .unwrap();
         assert_eq!(r3, vec![(11, 0, 3), (0, 3, 2)]);
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn closing_up_moves_the_joints_that_stay_on_the_card() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let mut pool = ForestWindPool::new(&gpu);
+        let tree = |id: usize, count: usize| -> Vec<MotionLimb> {
+            let joint = |i| MotionLimb {
+                pivot: [id as f32, i as f32, 0.0],
+                tip: [id as f32, i as f32 + 1.0, 0.0],
+                parent: u32::MAX,
+                run: 0,
+                radius: 0.2,
+                compliance: 0.1,
+                frequency: 1.0,
+                phase: 0.0,
+            };
+            (0..count).map(joint).collect()
+        };
+        let trees = [tree(0, 40), tree(1, 30), tree(2, 50)];
+        let of = |ids: &'static [usize]| ids.iter().map(|&i| (i, 0.5, &trees[i][..]));
+        pool.sync_poses(&gpu, &[], of(&[0, 1, 2])).unwrap();
+        let room = (pool.bytes() / LIMB_BYTES) as usize;
+        let next = tree(4, room - 80 + 1);
+
+        crate::trace::take_moved();
+        let mid = of(&[1, 2]).chain([(4, 0.5, &next[..])]);
+        let ranges = pool.sync_poses(&gpu, &[], mid).unwrap();
+        let count = next.len() as u32;
+        assert_eq!(ranges, [(1, 0, 30), (2, 30, 50), (4, 80, count)]);
+        assert_eq!(crate::trace::take_moved(), u64::from(count) * LIMB_BYTES);
+
+        let bytes = u64::from(80 + count) * LIMB_BYTES;
+        let read = buffer::read_first(&gpu, pool.limbs_buffer(), bytes).unwrap();
+        let rows = |joints: &[MotionLimb]| -> Vec<Limb> {
+            joints
+                .iter()
+                .map(|j| Limb::joint(j, joints.len()))
+                .collect()
+        };
+        let whole = [&trees[1][..], &trees[2], &next].map(rows).concat();
+        assert!(read == bytemuck::cast_slice::<_, u8>(&whole));
     }
 
     #[test]

@@ -245,15 +245,16 @@ mod tests {
         TreePlacement::new(Vec3::new((id as f64 - 3.5) * 4., 0., 0.), 0.)
     }
 
+    pub(super) const CAMERA: Camera = Camera {
+        position: Vec3::new(0., 4., 24.),
+        target: Vec3::new(0., 3., 0.),
+        field_of_view: 48.,
+        near: 0.1,
+        far: 200.,
+    };
+
     pub(super) fn image(forest: &mut ForestRenderer) -> Vec<u8> {
-        let camera = Camera {
-            position: Vec3::new(0., 4., 24.),
-            target: Vec3::new(0., 3., 0.),
-            field_of_view: 48.,
-            near: 0.1,
-            far: 200.,
-        };
-        let still = forest.render(&camera, 512, 288).unwrap();
+        let still = forest.render(&CAMERA, 512, 288).unwrap();
         assert!(still.has_subject());
         still.rgba
     }

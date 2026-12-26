@@ -57,9 +57,11 @@ try {
   })();
   await page.goto(`${BROWSER_URL}/landscape.html?density=${DENSITY}&bench=1`);
   if (!await page.evaluate(async () => !!await navigator.gpu?.requestAdapter())) throw Error('INCONCLUSIVE: no WebGPU adapter');
-  await page.waitForFunction(() => document.querySelector('.ls-error') || window.__landscapeBench?.frames.length > 10, null, { timeout: 240_000 });
-  const stopped = await page.locator('.ls-error').textContent({ timeout: 100 }).catch(() => null);
+  await page.waitForFunction(() => document.querySelector('.ls-error-body') || window.__landscapeBench?.frames.length > 10, null, { timeout: 240_000 });
+  const stopped = await page.locator('.ls-error-body').textContent({ timeout: 100 }).catch(() => null);
   if (stopped) throw Error(`the page stopped: ${stopped}`);
+  const drawn = await page.evaluate(() => window.__landscapeBench.density);
+  if (drawn !== +DENSITY) throw Error(`the page has no density ${DENSITY}; it drew ${drawn}`);
   watching = false;
   await watched;
   out.peakWhileGrowing = peak;

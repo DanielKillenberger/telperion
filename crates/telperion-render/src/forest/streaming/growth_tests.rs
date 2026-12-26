@@ -5,7 +5,7 @@ use telperion_core::{
     Detail, Family,
 };
 
-use super::tests::{forest, image, place};
+use super::tests::{forest, image, place, CAMERA};
 use crate::{
     forest::{wind_pool::LIMB_BYTES, ForestRenderer, TreePlacement},
     trace, SceneRow,
@@ -196,6 +196,63 @@ fn a_refused_packed_update_leaves_the_tree_and_the_arenas_as_they_were() {
     assert_eq!(forest.live_bytes, live);
     assert_eq!(forest.trees[0].curve_span, span);
     assert_eq!(forest.growth_spare_bytes(), 0);
+    assert!(image(&mut forest) == before);
+}
+
+/// The trees' table is full only once the arenas hold the tree, some of them
+/// in a new buffer: the pictures after go on without the ones let go.
+#[test]
+fn a_tree_refused_after_the_arenas_grew_leaves_the_picture_as_it_was() {
+    let Some(mut forest) = forest() else { return };
+    let row = 1024;
+    forest.gpu_table = crate::forest::gpu_table::ForestGpuTable::new(&wgpu::Limits {
+        max_buffer_size: row,
+        max_storage_buffer_binding_size: row,
+        ..wgpu::Limits::default()
+    });
+    let mut family = Family::default();
+    let packed = |family: &Family| {
+        let mesh = telperion_core::mesh::drawn(family).unwrap();
+        ForestRenderer::pack_tree(&mesh, false).unwrap()
+    };
+    family.age = 6.;
+    let small = packed(&family);
+    let held = (row / size_of::<crate::forest::gpu_table::ForestTreeGpu>() as u64) as usize;
+    for i in 0..held {
+        forest.add_packed_tree(&small, &family, place(i)).unwrap();
+    }
+    let before = image(&mut forest);
+    let bytes = |f: &ForestRenderer| f.wood_arena.bytes() + f.curve_arena.bytes();
+    let stood = bytes(&forest);
+    family.age = 14.;
+    let refused = forest.add_packed_tree(&packed(&family), &family, place(held));
+    let full =
+        |e| matches!(e, crate::RenderError::Oversize { buffer, .. } if buffer == "forest trees");
+    assert!(refused.is_err_and(full));
+    assert!(bytes(&forest) > stood, "no array grew");
+    assert!(image(&mut forest) == before);
+}
+
+/// What the device refuses while trees are placed fails the next picture by
+/// name, and only that one.
+#[test]
+fn a_buffer_refused_between_pictures_fails_the_next_one_by_name() {
+    let Some(mut forest) = forest() else { return };
+    let before = image(&mut forest);
+    drop(forest.arrange(|forest| {
+        let size = forest.gpu.device.limits().max_buffer_size + 4;
+        forest.gpu.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("more than there is"),
+            size,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        })
+    }));
+    let Err(crate::RenderError::DeviceRefused { detail, .. }) = forest.render(&CAMERA, 64, 64)
+    else {
+        panic!("the refusal was lost");
+    };
+    assert!(detail.contains("more than there is"), "{detail}");
     assert!(image(&mut forest) == before);
 }
 

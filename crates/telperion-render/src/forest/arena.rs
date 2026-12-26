@@ -357,15 +357,15 @@ pub(in crate::forest) fn reserve(
     true
 }
 
-/// A buffer of `size` bytes that begins with the first `kept` of `old`, which
-/// the card copies. `old` may be let go at once.
+/// A buffer of `size` bytes into which the card copies `runs` of `old`, each
+/// `(from, to, bytes)`. `old` may be let go at once.
 pub(in crate::forest) fn enlarged(
     gpu: &Gpu,
     old: &wgpu::Buffer,
     label: &'static str,
     usage: wgpu::BufferUsages,
     size: u64,
-    kept: u64,
+    runs: &[(u64, u64, u64)],
 ) -> Owned {
     let new = Owned::create(
         gpu,
@@ -376,11 +376,11 @@ pub(in crate::forest) fn enlarged(
             mapped_at_creation: false,
         },
     );
-    if kept > 0 {
-        let mut encoder = gpu.encoder(&Default::default());
-        encoder.copy_buffer_to_buffer(old, 0, &new, 0, kept);
-        gpu.submit([encoder.finish()]);
+    let mut encoder = gpu.encoder(&Default::default());
+    for &(from, to, bytes) in runs.iter().filter(|run| run.2 > 0) {
+        encoder.copy_buffer_to_buffer(old, from, &new, to, bytes);
     }
+    gpu.submit([encoder.finish()]);
     new
 }
 

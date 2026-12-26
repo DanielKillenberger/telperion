@@ -132,7 +132,7 @@ impl<T: Pod> Stream<T> {
             Some(old) if needed > old.size() => {
                 let size = clamped_alloc_size(needed, hard_limit, true);
                 let kept = u64::from(kept) * Self::WIDTH;
-                self.gpu = Some(enlarged(gpu, old, label, usage, size, kept));
+                self.gpu = Some(enlarged(gpu, old, label, usage, size, &[(0, 0, kept)]));
                 true
             }
             _ => reserve(gpu, &mut self.gpu, label, usage, needed, hard_limit),
