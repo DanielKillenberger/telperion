@@ -13,17 +13,21 @@ const scripts = dirname(fileURLToPath(import.meta.url));
 const SHARED = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.config/nextest.toml'];
 const FAKE = `#!/bin/sh
 root="$(git rev-parse --show-toplevel)"
-# Ends the gate above this call and no other process: only an ancestor that runs
-# scripts/gate.py in the repository this fake lies in. A computed parent is not
+# Ends the gate above this call and no other process: only an ancestor that is
+# Python running scripts/gate.py in the repository this fake lies in. A computed parent is not
 # enough: once the gate is gone, a part it left behind belongs to the desktop's
 # own service manager, and a signal to that ends the whole session.
 stop_gate() {
   own="$(cd "$(dirname "$0")/.." && pwd -P)" && [ -f "$own/scripts/gate.py" ] || exit 97
   pid="$PPID"
   while [ "\${pid:-0}" -gt 1 ]; do
-    if [ "$(readlink "/proc/$pid/cwd")" = "$own" ] && tr '\\0' '\\n' < "/proc/$pid/cmdline" | grep -qx scripts/gate.py; then
-      kill -TERM "$pid"; sleep 5; exit 1
-    fi
+    args="$(ps -o args= -p "$pid")" program="\${args%% *}"
+    case "\${program##*/} \${args#* } " in
+      [Pp]ython*" scripts/gate.py "*)
+        # A Mac has no /proc.
+        cwd="$(readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p')"
+        [ "$cwd" = "$own" ] && { kill -TERM "$pid"; sleep 5; exit 1; } ;;
+    esac
     pid="$(ps -o ppid= -p "$pid" | tr -d ' ')"
   done
   echo 'no gate of this repository above this call: nothing is signalled' >&2
@@ -457,11 +461,33 @@ $&`);
     expect(half({}, '--device').ran).toEqual(DEVICE);
   });
 
+  it('keeps no part that was still running when the card went, though it answers again', () => {
+    fakeNextest('# The steps a test adds go here.', `case "$*" in
+  *slice:2/*) while [ ! -f "$root/target/lost" ]; do sleep 0.05; done; sleep 1 ;;
+  *a_graphics_card_answers*) grep -q slice:1/ "$root/calls.log" && [ ! -f "$root/target/lost" ] && touch "$root/target/lost" && exit 100 ;;
+esac
+$&`);
+    const lost = half({}, '--device');
+    expect(lost.stderr).toMatch(/failed: the graphics card, which stopped answering/);
+    expect(parts(lost)).toEqual([1, 2]);
+    writeFileSync(join(repo, 'fake', 'cargo-nextest'), FAKE);
+    expect(parts(half({}, '--device'))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+
+  it('gives everything four threads, whatever the caller set', () => {
+    fakeNextest('# The steps a test adds go here.', 'echo "threads $RAYON_NUM_THREADS $CARGO_BUILD_JOBS $RUST_TEST_THREADS" >> "$root/target/threads"\n$&');
+    const wide = { RAYON_NUM_THREADS: '16', CARGO_BUILD_JOBS: '16', RUST_TEST_THREADS: '16' };
+    half(wide);
+    half(wide, '--device');
+    expect(new Set(readFileSync(join(repo, 'target', 'threads'), 'utf8').trim().split('\n'))).toEqual(new Set(['threads 4 4 4']));
+  });
+
   it('has a fake that signals nothing when no gate of its repository is above it', () => {
-    // Two shells stand above the fake, so even an unchecked grandparent is one of them.
+    // Two shells stand above the fake, so even an unchecked grandparent is one of
+    // them; the outer one names the gate's script without being the gate.
     for (const env of [{ KILL_ON: 'slice:3/', LOSE_CARD: '' }, { KILL_ON: '', LOSE_CARD: 'kill' }]) {
       write('calls.log', '--partition slice:1/\n');
-      const run = spawnSync('sh', ['-c', `sh -c '"$0" "$@"; echo "fake $?"' "$@"; echo "shell $?"`, 'sh',
+      const run = spawnSync('sh', ['-c', `sh -c '"$0" "$@"; echo "fake $?"' "$@"; echo "shell $?"`, 'scripts/gate.py',
         join(repo, 'fake', 'cargo-nextest'), 'nextest', 'slice:3/', 'a_graphics_card_answers'],
       { cwd: repo, encoding: 'utf8', env: { ...process.env, STOP_ON: '', FAIL_ON: '', ...env } });
       expect(run.stdout).toBe('fake 97\nshell 0\n');
@@ -472,7 +498,9 @@ $&`);
   it('is not green when the parts together did too much work, over however many runs', () => {
     half();
     const limit = Number(readFileSync(join(repo, 'scripts/gate.py'), 'utf8').match(/^DEVICE_TOTAL = (\d+)/m)[1]);
-    half({ WORK_EACH: `${limit / 2}`, FAIL_ON: 'slice:3/' }, '--device');
+    // The thirteen parts that pass stay just inside; the one run again goes over.
+    const inside = half({ WORK_EACH: `${Math.floor((limit - 1) / 13)}`, FAIL_ON: 'slice:3/' }, '--device');
+    expect(inside.stderr).not.toContain('budget');
     const slow = half({ WORK_EACH: '10' }, '--device');
     expect(parts(slow)).toEqual([3]);
     expect(slow.status).toBe(1);

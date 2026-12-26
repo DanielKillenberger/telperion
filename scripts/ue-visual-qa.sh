@@ -64,19 +64,19 @@ if [[ ! -x "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" ]]; then
   exit 1
 fi
 
+# One run at a time: a second would overwrite /var/tmp/telperion-ue-qa-project under the first.
+exec 9>"$QA_STAGE_LOCK"
+flock -n 9 || { echo "ERROR: another visual QA run uses $QA_PROJECT_DIR" >&2; exit 1; }
+
 if [[ "$SKIP_CARGO" -eq 0 ]]; then
   echo "[1/4] Building release libtelperion_ffi.so..."
-  (cd "$REPO_ROOT" && cargo build --release -p telperion-ffi)
+  (cd "$REPO_ROOT" && cargo build --release -p telperion-ffi) 9>&-
 fi
 
 if [[ ! -f "$REPO_ROOT/target/release/libtelperion_ffi.so" ]]; then
   echo "ERROR: $REPO_ROOT/target/release/libtelperion_ffi.so missing" >&2
   exit 1
 fi
-
-# One run at a time: a second would overwrite /var/tmp/telperion-ue-qa-project under the first.
-exec 9>"$QA_STAGE_LOCK"
-flock -n 9 || { echo "ERROR: another visual QA run uses $QA_PROJECT_DIR" >&2; exit 1; }
 
 # The editor with the QA project, offscreen, for at most ten minutes. The stage's lock does not
 # reach the helpers Unreal leaves behind (zenserver, UnrealTraceServer).

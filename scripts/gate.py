@@ -524,10 +524,12 @@ def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]
                 f"{shlex.join(ask)} || exit {CARD_GONE}; exit $code")
         ended = subprocess.run(["sh", "-c", both], cwd=ROOT, env=env, text=True, errors="replace",
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        sys.stdout.write(ended.stdout)
         if ended.returncode == CARD_GONE:
             gone.append("the graphics card, which stopped answering")
-        elif ended.returncode:
+        sys.stdout.write(ended.stdout)
+        if gone:  # also when it answered this part again: its tests may have skipped meanwhile
+            return
+        if ended.returncode:
             failed.append(part)
         else:
             clock, work = float(ET.parse(report).getroot().get("time", "0")), processor_seconds(times)
@@ -547,7 +549,7 @@ def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]
 # change its speed.
 SETTINGS = re.compile(r"RUSTC|RUSTFLAGS|RUSTUP_TOOLCHAIN|CARGO_(BUILD_(?!JOBS)|ENCODED|PROFILE|TARGET|UNSTABLE)"
                       r"|CC$|CFLAGS|CXXFLAGS|WGPU_|VK_|GLIBC_TUNABLES|MALLOC_")
-THREADS = {"RAYON_NUM_THREADS", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS"}  # four each, unless the caller says
+THREADS = {"RAYON_NUM_THREADS", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS"}  # four each, whatever the caller set
 
 
 @cache
@@ -619,8 +621,7 @@ def main() -> int:
     if not held:
         print(f"gate: this checkout's {half} half already runs: {other}", file=sys.stderr)
         return 1
-    for name in THREADS:
-        os.environ.setdefault(name, "4")
+    os.environ.update(dict.fromkeys(THREADS, "4"))
     found = dirty()
     if found:
         print("gate: the keys read the commit; commit or remove first:\n  " + "\n  ".join(found), file=sys.stderr)

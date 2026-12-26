@@ -61,7 +61,7 @@ GPU process can take WebGPU away until a reboot (fn-235).
 - **A scorecard row runs under `node scripts/gpu-row.mjs <rows.jsonl> --
   <probe command...>`** (fn-259 R4), with nothing else on the card. It stops
   at once, naming them, when processes with telperion in their command line
-  are on the card, and writes no row. It samples `nvidia-smi --query-compute-apps`
+  or programs cargo built are on the card, and writes no row. It samples `nvidia-smi --query-compute-apps`
   every 250 ms and appends the probe's JSON with the card's state at the
   start and the end. A process that appears during the row and is not the
   probe's makes the row `valid: false`, as a non-zero exit or no JSON

@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { appendFile, readFile } from 'node:fs/promises';
+import { appendFile, readFile, readlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -8,8 +8,9 @@ import { promisify } from 'node:util';
  *
  *   node scripts/gpu-row.mjs <rows.jsonl> -- <probe command...>
  *
- * It starts only when no process whose command line names telperion is on
- * the card; else it names them and stops, without a row. While the
+ * It starts only when no process whose command line names telperion, and no
+ * program cargo built, is on the card; else it names them and stops, without
+ * a row. While the
  * probe runs it samples `nvidia-smi --query-compute-apps` every 250 ms; a
  * process that appears on the card, was not there at the start and is not
  * in the probe's process tree is foreign, and makes the row `valid: false`,
@@ -44,6 +45,12 @@ async function apps() {
 async function commandOf(/** @type {number} */ pid) {
   const raw = await readFile(`/proc/${pid}/cmdline`, 'latin1').catch(() => '');
   return raw.replaceAll('\0', ' ').trim().slice(0, 160) || '(exited before read)';
+}
+
+/** Whether a process on the card is a Telperion one: a probe started as
+ * `target/ci/examples/frames` names it nowhere, but lies where cargo built it. */
+async function telperion(/** @type {App} */ { pid, command }) {
+  return command.includes('telperion') || (await readlink(`/proc/${pid}/exe`).catch(() => '')).includes('/target/');
 }
 
 /** The card's memory and use, and every process on it. */
@@ -121,7 +128,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(2);
   }
   const start = await gpuState();
-  const busy = start.apps.filter(a => a.command.includes('telperion'));
+  const ours = await Promise.all(start.apps.map(telperion));
+  const busy = start.apps.filter((_, i) => ours[i]);
   if (busy.length) {
     console.error(`gpu-row: not started, on the card: ${busy.map(a => `pid ${a.pid} ${a.command}`).join('; ')}`);
     process.exit(1);
