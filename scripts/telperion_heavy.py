@@ -1,48 +1,38 @@
 #!/usr/bin/python3
 """One queue hands out the desk's memory and its graphics card together.
 
-  telperion-heavy <GB> [--card [--share]] [--minutes N] [--gpu GB] [--threads N] -- <command...>
+  telperion-heavy <GB> [--share] [--gpu GB] [--minutes N] [--threads N] -- <command...>
   telperion-heavy <GB> --detach ... -- <command...>
   telperion-heavy status [--today]
   telperion-heavy watch
   telperion-heavy wait <unit>
   telperion-heavy cancel <number>
-  telperion-heavy first|last <worktree or number> [--hours N]
-  telperion-heavy normal <worktree or number>
+  telperion-heavy next <number|clear>
   telperion-heavy quiet --seconds N
 
-A job starts when its memory and, with --card, the graphics card are free at
-the same moment; while it waits it holds neither. The oldest job goes first
-within its rank (`first`, below): a later one may pass while the first in line
-has waited under 10 minutes, except that a non-card job does not take memory
-needed by a card-ready job until the non-card job itself has waited 10 minutes.
-While a running job keeps the card shared and an overdue --card job waits to
-drain it, a --share job with history may still pass if it is expected to end
-before the running one does, and after 10 minutes higher-rank --share jobs yield
-to that --card job as well. The job runs in a systemd scope capped at <GB>
-without swap, at low CPU and disk weight. A card job ends after 10
-minutes, or --minutes N (at most 30), with every helper it started. --gpu
-GB asks for the card with that much video memory free.
---card alone has the card to itself (for Unreal and callers not yet using
-`quiet`). With --share, jobs hold it together while their video memory fits:
-each asks for --gpu GB, or gets {SHARED_GPU}.
-`flock [-o] /tmp/telperion-gpu.lock` in the command is read as --card.
+A job starts when its memory and, with --share, its video memory are free at
+the same moment; while it waits it holds neither. Every card job shares the
+card: --share defaults to {SHARED_GPU} GB of video memory, or --gpu GB asks for
+another amount. (--card without --share is kept for older callers: it runs
+shared with --gpu or {CARD_GPU} GB and prints a notice naming `quiet`.)
+
+Oldest goes first; a later job that fits may pass a blocked earlier one.
+`next <number>` pins one waiting job to the front and holds what it needs free
+until it starts; `next clear` unpins it.
+
+The job runs in a systemd scope capped at <GB> without swap, at low CPU and
+disk weight. A card job ends after {CARD_MINUTES} minutes, or --minutes N (at
+most {MOST_MINUTES}), of active (unpaused) time with every helper it started.
 
 --detach starts the job as a unit of the user's service manager, prints the
 unit and returns: the job outlives the shell and the session. `wait` waits for
 it and gives its exit code. `cancel` ends the job with that number in `status`.
 
-`first` serves a worktree's jobs, waiting now or queued later, before all
-others, `last` after all others, and `normal` takes either back. A worktree is
-named by its path or a part of it that fits only one; a number is one waiting
-job. A rank ends after {RANK_HOURS} hours, or --hours N (at most {MOST_HOURS}). The orchestrating
-chat sets ranks; a builder does not raise its own.
-
 `quiet` pauses the other running queue jobs for at most N seconds (at most
-{MAX_QUIET}) so a --share job can time frames with the card to itself. It
-prints `quiet` once they are paused, lets them go when standard input closes
-(or at the limit, or if killed), and exits 0 if the window held, 124 if the
-limit cut it short, or 75 if an outside GPU job disturbed it.
+{MAX_QUIET}) so a card job can time frames with the card to itself. It prints
+`quiet` once they are paused, lets them go when standard input closes (or at
+the limit, or if killed), and exits 0 if the window held, 124 if the limit cut
+it short, or 75 if an outside GPU job disturbed it.
 
 There is no service: each waiting job is a process with a ticket in the state
 folder. docs/heavy-queue.md has the install command and the details.
@@ -66,35 +56,31 @@ from xml.etree import ElementTree
 
 GB = 1 << 30
 MINUTE = 60
-PATIENCE = 10  # minutes the oldest job lets younger ones pass
-RANK_PATIENCE = 10  # minutes an alone job waits before higher-rank sharing jobs yield to it
+WATCH_WAIT = 10  # minutes before `watch` reports a waiting job
 CARD_MINUTES, MOST_MINUTES = 10, 30
-IDLE_USE, IDLE_MINUTES = 10, 3  # a card holder under 10 % for 3 minutes is reported
-RANKS = ("first", "normal", "last")  # in the order they are served
-RANK_HOURS, MOST_HOURS = 4, 24
 POLL = 2  # seconds between two looks of a waiting job
-SHARED, ALONE = "shared", "alone"  # how the card is held
 SHARED_GPU = 2  # GB a --share job gets when it names none: stills and pages took 1.2
-SAMPLE = 5  # seconds between two readings of the card's use
+CARD_GPU = 3  # GB a legacy --card job gets when it names none: p90 of past alone jobs was 2.8
+SAMPLE = 5  # seconds between two polls of `watch`
 KILL_AFTER = 10  # seconds between TERM and KILL when a scope is ended
 LIMIT_EXIT = 124  # as timeout(1)
 DISTURBED_EXIT = 75  # EX_TEMPFAIL: quiet window disturbed by an outside GPU job
-MAX_QUIET = 20  # seconds a single quiet window may pause others (R1: 20 s passed 5/5; 60 s hit Playwright 30 s)
+MAX_QUIET = 20  # seconds a single quiet window may pause others
 PAUSE_BUDGET_MINUTES = 5  # max total paused minutes for any job
 QUIET_GAP = 2  # seconds a thawed job runs before another quiet window may freeze it again
 QUIET_DRAIN = 0.25  # seconds after freezing for in-flight GPU work to drain
 QUIET_POLL = 0.5  # seconds between disturbance checks during a quiet window
 FOREIGN_SM = 20  # % SM use of an outside GPU process that counts as disturbing
 RUNS = 5  # past runs of a command that say what to ask for in advice()
-HISTORY = 10  # qualifying past runs of the same work used to estimate memory and time
+HISTORY = 10  # qualifying past runs of the same work used to estimate memory
 MARGIN = 1.25  # headroom over past peak
 SETTLE = 60  # seconds a running job runs before its counted memory may lower
 STEADY = 30  # seconds a running job's peak must hold steady before its count lowers
 RUN_MARGIN = 1.35  # headroom over a running job's steady peak
-GPU_SETTLE = 15  # seconds a running shared job runs before its counted video memory may lower
-GPU_STEADY = 10  # seconds a running shared job's video memory peak must hold steady first
+GPU_SETTLE = 15  # seconds a running card job runs before its counted video memory may lower
+GPU_STEADY = 10  # seconds a running card job's video memory peak must hold steady first
 MIN_RAM = 0.5  # GB floor for counted memory
-MIN_VRAM = 0.25  # GB floor for counted shared video memory
+MIN_VRAM = 0.25  # GB floor for counted video memory
 SHORT_FAIL = 30  # seconds: shorter non-zero runs are ignored when learning estimates
 RESERVE = float(os.environ.get("TELPERION_HEAVY_RESERVE", 2))  # GB kept for the desktop
 
@@ -113,15 +99,13 @@ class Files:
         home = Path(env.get("XDG_STATE_HOME") or Path.home() / ".local/state")
         own = env.get("TELPERION_HEAVY_STATE")
         self.jobs = Path(own) / "jobs" if own else runtime / "telperion-heavy"
-        # scripts/gpu-row.mjs holds this lock to keep new jobs out while it measures.
+        # `quiet` and `scripts/gpu-row.mjs` hold this lock to keep new jobs out while measuring.
         self.queue = Path(own) / "queue.lock" if own else runtime / "telperion-heavy.lock"
-        # Not among the tickets: the script before this one reads every .json there as a job.
-        self.ranks = Path(own) / "ranks.json" if own else runtime / "telperion-heavy.ranks.json"
+        self.next = Path(own) / "next.json" if own else runtime / "telperion-heavy.next.json"
         self.quiet = Path(own) / "quiet.lock" if own else runtime / "telperion-heavy.quiet.lock"
         self.quiet_state = Path(own) / "quiet.json" if own else runtime / "telperion-heavy.quiet.json"
         self.pauses = Path(own) / "pauses.json" if own else runtime / "telperion-heavy.pauses.json"
         self.runtime = Path(own) if own else runtime
-        self.card = Path(own) / "gpu.lock" if own else Path("/tmp/telperion-gpu.lock")
         self.log = Path(own) / "log.jsonl" if own else home / "telperion-heavy/log.jsonl"
         self.detached = self.log.parent / "detached"  # each unit's log and exit code
         self.jobs.mkdir(parents=True, exist_ok=True)
@@ -139,7 +123,7 @@ class Desk:
         return int(row[1]), int(row[6])
 
     def scopes(self):
-        """The running jobs' scopes, the older script's included; None when systemd fails."""
+        """The running jobs' scopes; None when systemd fails."""
         found = {}
         text = output("systemctl", "--user", "show", "telperion-heavy-*", "-p",
                       "Id,MemoryMax,MemoryCurrent,ControlGroup")
@@ -162,7 +146,6 @@ class Desk:
         """
         if not shutil.which("nvidia-smi"):
             return None
-        # One call for all of it: between two, a job could take memory that neither shows.
         try:
             card = ElementTree.fromstring(output("nvidia-smi", "-q", "-x") or "").find("gpu")
             total, foreign, free = (mib(card.findtext(f"fb_memory_usage/{name}"))
@@ -300,17 +283,6 @@ def worktree(folder):
     return str(next((at for at in (folder, *folder.parents) if (at / ".git").exists()), folder))
 
 
-def described(pid):
-    """Worktree, command and start of a process that has no ticket."""
-    try:
-        folder = worktree(Path(os.readlink(f"/proc/{pid}/cwd")))
-    except OSError:
-        folder = "?"
-    age = time.clock_gettime(time.CLOCK_BOOTTIME) - (born(pid) or 0)
-    command = proc(pid, "cmdline").replace(b"\0", b" ").decode(errors="replace").strip()
-    return {"worktree": folder, "command": command, "since": time.time() - age}
-
-
 # Tickets
 
 def save_as(path, text):
@@ -339,35 +311,26 @@ def tickets(files, scopes):
     return sorted(jobs, key=lambda job: (job["since"], job["pid"]))
 
 
-def ranks_in_force(files, now):
-    """{worktree or job_key: (rank, when it ends)}; a missing or damaged file holds none."""
-    latest = now + (MOST_HOURS * 60 + 1) * MINUTE  # a rank may be set just after `now` was read
-    try:
-        found = {name: (rank, end) for name, (rank, end) in json.loads(files.ranks.read_text()).items()}
-        whole = all(rank in RANKS and end <= latest for rank, end in found.values())
-    except (OSError, ValueError, TypeError, AttributeError):
-        return {}
-    return {name: (rank, end) for name, (rank, end) in found.items() if end > now} if whole else {}
-
-
 def job_key(job):
     return f"{job['pid']} {job['born']}"  # a later process with this pid is another job
 
 
-def rank_of(job, ranks):
-    """A job's own rank, else its worktree's; none for a job whose script knows no ranks."""
-    if not job.get("ranked"):
-        return "normal"
-    return (ranks.get(job_key(job)) or ranks.get(job["worktree"]) or ("normal",))[0]
+def next_in_force(files, waiting=None):
+    """Job key pinned by `next`, if valid and (when given) still waiting."""
+    key = read_json(files.next).get("key")
+    if not isinstance(key, str) or not key:
+        return None
+    if waiting is not None and not any("born" in job and job_key(job) == key for job in waiting):
+        return None
+    return key
 
 
-def turn_of(job, files=None, now=None):
-    """When this job's wait counts from: its parent queued job's turn, else its own arrival,
-    counting out any seconds spent paused while waiting."""
+def turn_of(job):
+    """When this job's turn counts from: its parent queued job's turn, else its own arrival."""
     origin = job.get("origin")
-    base = (origin if isinstance(origin, (int, float)) and math.isfinite(origin) and 0 < origin <= job["since"]
-            else job["since"])
-    return base + wait_paused(job, files, now)
+    if isinstance(origin, (int, float)) and math.isfinite(origin) and 0 < origin <= job["since"]:
+        return origin
+    return job["since"]
 
 
 def inherited_since(now, env=os.environ):
@@ -382,162 +345,15 @@ def inherited_since(now, env=os.environ):
     return value if math.isfinite(value) and 0 < value <= now else None
 
 
-def in_order(jobs, ranks, *, use_origin=True, files=None, now=None):
-    """Jobs given oldest first, as they are served: by rank, the oldest first within one.
-
-    A job on the script from before ranks gives way to every older job. So it
-    stands behind them all here: else two jobs could each wait for the other.
-    """
-    turn = (lambda job: turn_of(job, files, now)) if use_origin else (lambda job: job["since"])
-    line = sorted((job for job in jobs if job.get("ranked")),
-                  key=lambda job: (RANKS.index(rank_of(job, ranks)), turn(job), job["since"], job["pid"]))
-    for at, job in enumerate(jobs):
-        if not job.get("ranked"):
-            line.insert(max((line.index(older) + 1 for older in jobs[:at]), default=0), job)
-    return line
-
-
-def _batch_free_card(line, ranks, held, now, *, use_origin=True, files=None):
-    turn = (lambda job: turn_of(job, files, now)) if use_origin else (lambda job: job["since"])
-    if held is not None or not line or now is None or now - turn(line[0]) >= PATIENCE * MINUTE:
-        return line
-    out, i = [], 0
-    while i < len(line):
-        if not line[i].get("ranked"):
-            out.append(line[i])
-            i += 1
-            continue
-        rank = rank_of(line[i], ranks)
-        j = i
-        while j < len(line) and line[j].get("ranked") and rank_of(line[j], ranks) == rank:
-            j += 1
-        group = line[i:j]
-        card_jobs = [one for one in group if one["card"]]
-        alone = [one for one in card_jobs if not one.get("share")]
-        if (alone and any(one.get("share") for one in card_jobs)
-                and all("need_mem" in one for one in card_jobs)):
-            first_share = next(k for k, one in enumerate(group) if one.get("share"))
-            if now - turn(group[first_share]) >= PATIENCE * MINUTE:
-                out.extend(group)
-                i = j
-                continue
-            alone_ids = {id(one) for one in alone}
-            late_alone = [one for one in group[first_share:] if id(one) in alone_ids]
-            after = [one for one in group[first_share:] if id(one) not in alone_ids]
-            out.extend(group[:first_share] + late_alone + after)
-        else:
-            out.extend(group)
-        i = j
-    return out
-
-
-def _legacy_refusal(waiting, me, free, card, held, now):
-    """Admission as #395 (without origin, R1, R2, R8) computes it."""
-    for place, job in enumerate(waiting):
-        mem, vram = need_mem(job), need_vram(job)
-        short = free < mem
-        c_why = card_refusal(job, card, held) if job["card"] else None
-        if job.get("pid") == me:
-            return ("memory" if short else "") or c_why or None
-        overdue = place == 0 and now - job["since"] >= PATIENCE * MINUTE
-        if (short or c_why) and not overdue:
-            continue
-        if not (short or c_why) or (overdue and short):
-            free -= mem
-        if job["card"]:
-            held = SHARED if job.get("share") and held != ALONE else ALONE
-            card = card and {**card, "free": card["free"] - vram * 1024}
-    return None
-
-
-def _legacy_cut(waiting, free, card, held, now):
-    """Last index of an older-script ticket that can start solo yet #395 holds back; -1 if none."""
-    if now is None or not any("need_ran" not in j and "pid" in j for j in waiting):
-        return -1
-    cut = -1
-    for idx, job in enumerate(waiting):
-        if "need_ran" in job or "pid" not in job:
-            continue
-        solo = free >= need_mem(job) and (not job["card"] or card_refusal(job, card, held) is None)
-        if solo and _legacy_refusal(waiting, job["pid"], free, card, held, now) is not None:
-            cut = idx
-    return cut
-
-
-def serve_order(jobs, ranks, held=None, now=None, *, free=None, card=None, files=None):
-    """Waiting jobs in serving order.
-
-    Once an alone card job has waited RANK_PATIENCE minutes, sharing jobs that
-    only sit ahead of it by higher rank or inherited origin defer behind it
-    without changing the relative order of exclusive or CPU jobs. When the card
-    is free and the head is not overdue, exclusive card jobs go ahead of sharing
-    jobs of the same rank. When an older-script ticket can start solo on the
-    current desk yet #395 holds it back behind earlier jobs, that prefix keeps
-    #395's serving order so old and new queue processes never deadlock.
-    """
-    # Mixed #399/#401 safety: #399 tickets have need_ran but not pause_budget and do not shift turn_of.
-    wait_files = None if any("pause_budget" not in j and "pid" in j for j in jobs) else files
-    if free is not None and now is not None and any("need_ran" not in j and "pid" in j for j in jobs):
-        old_line = _batch_free_card(in_order(jobs, ranks, use_origin=False), ranks, held, now, use_origin=False)
-        cut = _legacy_cut(old_line, free, card, held, now)
-        if cut >= 0:
-            head, tail = old_line[:cut + 1], old_line[cut + 1:]
-            return head + (serve_order(tail, ranks, held, now, files=wait_files) if tail else [])
-    line = in_order(jobs, ranks, files=wait_files, now=now)
-    if now is not None:
-        for idx_s in range(len(line) - 1, -1, -1):
-            sharing = line[idx_s]
-            if not (sharing.get("ranked") and sharing.get("share")):
-                continue
-            s_rank = RANKS.index(rank_of(sharing, ranks))
-            last_a = None
-            for idx_a in range(idx_s + 1, len(line)):
-                alone_job = line[idx_a]
-                if (alone_job.get("ranked") and alone_job["card"] and not alone_job.get("share")
-                        and "need_ran" in alone_job
-                        and now - turn_of(alone_job, wait_files, now) >= RANK_PATIENCE * MINUTE):
-                    a_rank = RANKS.index(rank_of(alone_job, ranks))
-                    if s_rank < a_rank or sharing["since"] > alone_job["since"]:
-                        last_a = idx_a
-            if last_a is not None and (
-                    free is not None or all("need_ran" in one for one in line[idx_s:last_a + 1])):
-                line.insert(last_a, line.pop(idx_s))
-    return _batch_free_card(line, ranks, held, now, files=wait_files)
-
-
-def direct_locks(files):
-    """Processes that took the card's lock themselves, as (pid, waits)."""
-    try:
-        at = files.card.stat()
-    except OSError:
-        return []
-    inode = f"{os.major(at.st_dev):02x}:{os.minor(at.st_dev):02x}:{at.st_ino}"
-    rows = [line.split() for line in Path("/proc/locks").read_text().splitlines() if inode in line]
-    return [(int(row[row.index(inode) - 1]), "->" in row) for row in rows]
-
-
-def everyone(files, scopes):
-    """Tickets, plus jobs without one: the older script's and direct users of the lock."""
-    jobs = tickets(files, scopes)
-    known = {job["unit"] for job in jobs}
-    others = {}
-    for unit in scopes.keys() - known:
-        try:
-            first = (scopes[unit]["group"] / "cgroup.procs").read_text().split()[0]
-        except (OSError, IndexError):
-            continue
-        others[unit] = {**described(first), "unit": unit, "mem": scopes[unit]["max"] / GB,
-                        "card": False, "state": "running"}
-    for pid, waits in direct_locks(files):
-        if any(job["pid"] == pid for job in jobs):
-            continue
-        group = proc(pid, "cgroup").decode()
-        unit = next((u for u in others if u in group), f"pid {pid}")
-        job = others.setdefault(unit, {**described(pid), "unit": unit, "mem": 0})
-        job.update(card=True, state="waiting" if waits else "running")
-        if waits:
-            job["why"] = "the card" + (", while it holds its memory" if job["mem"] else "")
-    return jobs + sorted(others.values(), key=lambda job: job["since"])
+def in_order(jobs, next_key=None):
+    """Waiting jobs in serving order: the pinned `next` job first, then oldest turn first."""
+    return sorted(
+        jobs,
+        key=lambda job: (
+            0 if next_key and "born" in job and job_key(job) == next_key else 1,
+            turn_of(job), job["since"], job["pid"],
+        ),
+    )
 
 
 # Admission
@@ -608,57 +424,13 @@ def estimate(history, job):
     ram_peaks = [run["peak_gb"] for run in runs if run.get("peak_gb") is not None]
     mem = min(job["mem"], max(MIN_RAM, max(ram_peaks) * MARGIN)) if ram_peaks else float(job["mem"])
     vram = float(job["vram"])
-    if job.get("share"):
+    if job.get("card"):
         part_runs = history.get(work_key(job["command"], job.get("worktree"), keep_slice=True), ())
         gpu_peaks = ([run["peak_gpu_gb"] for run in part_runs if run.get("peak_gpu_gb") is not None]
                      or [run["peak_gpu_gb"] for run in runs if run.get("peak_gpu_gb") is not None])
         if gpu_peaks:
             vram = min(vram, max(MIN_VRAM, max(gpu_peaks) * MARGIN))
     return round(mem, 3), round(vram, 3)
-
-
-def run_times(history, job):
-    """Qualifying past run times in seconds for this work; excludes signal kills."""
-    if not job.get("command"):
-        return []
-    runs = history.get(work_key(job["command"], job.get("worktree")), ())
-    return [run["ran"] for run in runs
-            if run.get("ran") is not None and (run.get("exit", 0) < 128 or run.get("limit"))]
-
-
-def estimate_ran(history, job):
-    """Conservative expected seconds for a waiting sharing job; None without history."""
-    rans = run_times(history, job)
-    return round(max(rans) * MARGIN, 1) if rans else None
-
-
-def drain_end(history, running_card, now, files=None):
-    """Expected unix time when running shared jobs finish; None without history.
-
-    Counts each running job's paused time out of elapsed run time (and never predicts
-    a currently paused job finishes before the active quiet window's deadline).
-    """
-    q_state = read_json(files.quiet_state) if files is not None else {}
-    paused_units = set(q_state.get("units", ())) if q_state else set()
-    q_deadline = q_state.get("deadline") if isinstance(q_state.get("deadline"), (int, float)) else None
-    ends = []
-    for job in running_card:
-        if not job.get("share") or "started" not in job:
-            continue
-        rans = run_times(history, job)
-        if not rans:
-            continue
-        ordered = sorted(rans)
-        mid = len(ordered) // 2
-        dur = ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2
-        if job.get("minutes"):
-            dur = min(dur, job["minutes"] * MINUTE)
-        end_at = job["started"] + dur + own_paused(job, files, now)
-        if job.get("unit") in paused_units and q_deadline is not None:
-            end_at = max(end_at, q_deadline)
-        ends.append(end_at)
-    end = max(ends, default=None)
-    return end if end is not None and end > now else None
 
 
 def need_mem(job):
@@ -680,7 +452,10 @@ def counted_mem(job, scope, now, paused=0.0):
         return min(cap, peak)
     started, peak_at = job.get("started"), job.get("peak_at")
     if now is not None and started is not None and peak_at is not None:
-        if now - started - paused >= SETTLE and now - peak_at >= STEADY and peak <= (job.get("peak_gb") or 0.0) + 0.064:
+        paused_since_peak = max(0.0, paused - float(job.get("peak_paused") or 0.0))
+        if (now - started - paused >= SETTLE
+                and now - peak_at - paused_since_peak >= STEADY
+                and peak <= (job.get("peak_gb") or 0.0) + 0.064):
             return min(est, max(MIN_RAM, peak * RUN_MARGIN))
     return est
 
@@ -696,7 +471,7 @@ def room(desk, scopes, running=(), now=None, files=None):
 
 
 def counted_vram(job, now_mib, now, paused=0.0):
-    """GB of video memory a running shared job is counted for."""
+    """GB of video memory a running card job is counted for."""
     est = need_vram(job)
     peak = max(job.get("gpu_peak_gb") or 0.0, now_mib / 1024)
     if peak > est:
@@ -712,13 +487,13 @@ def counted_vram(job, now_mib, now, paused=0.0):
 
 
 def unclaimed(card, running, now=None, files=None):
-    """The card's reading, its free memory less what running shared jobs may still take."""
+    """The card's reading, its free memory less what running card jobs may still take."""
     if not card:
         return card
     promised = sum(max(0.0, counted_vram(job, card["scopes"].get(job["unit"], 0), now,
                                          own_paused(job, files, now)) * 1024
                        - card["scopes"].get(job["unit"], 0))
-                   for job in running if job.get("share"))
+                   for job in running if job.get("card"))
     return {**card, "free": card["free"] - promised}
 
 
@@ -726,145 +501,56 @@ def job_label(job):
     return f"job {job['pid']}" if "pid" in job else job.get("unit", "another job")
 
 
-def holders_text(holders):
-    if not holders:
-        return "another process"
-    names = [job_label(job) for job in holders]
-    return ", ".join(names) if len(names) <= 3 else f"{', '.join(names[:2])} and {len(names) - 2} others"
-
-
-def card_refusal(job, card, held, holders=(), behind=None, real_held=None):
-    if held == ALONE or (held and not job.get("share")):
-        if behind is not None:
-            if real_held == SHARED and behind.get("card") and not behind.get("share"):
-                return f"the card behind alone {job_label(behind)} (draining {holders_text(holders)})"
-            if real_held == ALONE:
-                return f"the card behind {job_label(behind)} (held alone by {holders_text(holders)})"
-            return f"the card behind {job_label(behind)}"
-        if held == SHARED:
-            return f"the card to drain (shared by {holders_text(holders)})"
-        return f"the card, held alone by {holders_text(holders)}"
+def card_refusal(job, card, behind=None, orig_free=None):
     if card is None:
         return None
     if not card:
-        return "the card: nvidia-smi gives no reading"
+        return "card memory: nvidia-smi gives no reading"
     if card["foreign"] * 2 >= card["total"]:
-        return "the card: other programs use half of it"
-    vram = need_vram(job)
-    if card["free"] < (vram + 1) * 1024:
-        tail = (f", behind {job_label(behind)}" if behind is not None
-                else f" (shared by {holders_text(holders)})" if held == SHARED and holders else "")
-        return f"the card: {card['free'] / 1024:.1f} GB free of the {vram + 1:g} it needs{tail}"
+        return "card memory: other programs use half of it"
+    need = (need_vram(job) + 1) * 1024
+    if card["free"] < need:
+        if behind is not None and orig_free is not None and orig_free >= need:
+            return f"behind {job_label(behind)}"
+        return f"card memory: {max(0, card['free']) / 1024:.1f} GB free of {need / 1024:g}"
     return None
 
 
-def card_ready(job, card, held, now, drain_limit=None):
-    """Whether `job` can get the card right now (free, shared with room, or passing via R1)."""
-    if not job["card"]:
-        return False
-    if drain_limit is not None and job.get("share") and held == SHARED:
-        dur = job.get("need_ran")
-        return dur is not None and now + dur <= drain_limit and card_refusal(job, card, SHARED) is None
-    return card_refusal(job, card, held) is None
-
-
-def card_waiting_for_mem(waiting, place, free, mem, card, held, now, drain_at, drain_limit, prior, files=None):
-    """A waiting card job whose card is ready and that would lack memory if this CPU job starts."""
-    if prior is not None and free < need_mem(prior):
-        return prior
-    h, dl = held, drain_limit
-    for other in waiting[place + 1:]:
-        if "need_ran" not in other or not other["card"]:
-            continue
-        if card_ready(other, card, h, now, dl) and free - mem < need_mem(other):
-            return other
-        if not other.get("share") and h == SHARED and now - turn_of(other, files, now) >= RANK_PATIENCE * MINUTE:
-            dl = drain_at if drain_at is not None and drain_at > now else 0.0
-    return None
-
-
-def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=(), files=None):
+def refusal(waiting, me, free, card, now=None, *, next_key=None):
     """Why the job with pid `me` cannot start yet; None when it can.
 
-    `waiting` is in the order of serving; `held` says how others hold the card:
-    None, SHARED or ALONE. What an earlier job can start with now is left to it,
-    and so is all the first in line needs once it has waited PATIENCE minutes,
-    except that its memory goes to others while the card is all it lacks. While
-    the card is shared and an overdue alone job waits to drain it, a sharing job
-    with history may pass if it is expected to end before `drain_at`. While the
-    card is ready for a waiting card job that would lack memory, a non-card job
-    that has waited under PATIENCE minutes does not start on that memory.
+    `waiting` is in serving order. Earlier jobs that can start right now, and
+    the single job pinned by `next`, keep what they need from jobs behind them;
+    any other blocked job may be passed by a later job that fits.
     """
-    real_held = held
-    mem_behind = card_behind = drain_limit = drain_behind = card_for_mem = None
-    drain_seen = False
-    wait_files = None if any("pause_budget" not in j and "pid" in j for j in waiting) else files
-    legacy_cut = _legacy_cut(waiting, free, card, held, now)
-    capped_alone = [j for i, j in enumerate(waiting)
-                    if i > legacy_cut and "need_ran" in j and j["card"] and not j.get("share")
-                    and now - turn_of(j, wait_files, now) >= RANK_PATIENCE * MINUTE] if held == SHARED else []
-    for place, job in enumerate(waiting):
-        compat = place > legacy_cut and "need_ran" in job
+    orig_free = free
+    orig_card_free = card["free"] if card else None
+    mem_behind = card_behind = None
+    for job in waiting:
         mem, vram = need_mem(job), need_vram(job)
         short = free < mem
         why = []
         if short:
-            tail = f", behind {job_label(mem_behind)}" if mem_behind is not None else ""
-            why.append(f"memory: {max(0, free):.0f} GB free of {mem:g}{tail}")
-        c_why = None
-        if job["card"]:
-            blocker = drain_behind
-            if blocker is None and compat and job.get("share") and capped_alone:
-                blocker = next((a for a in capped_alone if job["since"] > a["since"]), None)
-            if blocker is not None and job.get("share") and held == SHARED:
-                lim = drain_limit if drain_limit is not None else (
-                    drain_at if drain_at is not None and drain_at > now else 0.0)
-                dur = job.get("need_ran")
-                if lim > now and dur is not None and now + dur <= lim:
-                    c_why = card_refusal(job, card, SHARED, holders, card_behind, real_held)
-                else:
-                    c_why = card_refusal(job, card, ALONE, holders, blocker, real_held)
-            elif drain_seen and not job.get("share"):
-                c_why = card_refusal(job, card, ALONE, holders, drain_behind, real_held)
+            if mem_behind is not None and orig_free >= mem:
+                why.append(f"behind {job_label(mem_behind)}")
             else:
-                c_why = card_refusal(job, card, held, holders, card_behind, real_held)
-            if c_why:
-                why.append(c_why)
-        elif compat and not short and now - turn_of(job, wait_files, now) < PATIENCE * MINUTE:
-            keeper_card = card_waiting_for_mem(
-                waiting, place, free, mem, card, held, now, drain_at, drain_limit, card_for_mem, files=wait_files)
-            if keeper_card is not None:
-                why.append(
-                    f"memory: kept for card {job_label(keeper_card)} "
-                    f"({max(0, free):.0f} GB free of {need_mem(keeper_card):g})")
+                why.append(f"memory: {max(0, free):.0f} GB free of {mem:g}")
+        c_why = card_refusal(job, card, card_behind, orig_card_free) if job["card"] else None
+        if c_why and c_why not in why:
+            why.append(c_why)
         if job["pid"] == me:
             return ", ".join(why) or None
-        if job["card"] and short and not c_why and card_for_mem is None:
-            card_for_mem = job
-        since = turn_of(job, wait_files, now) if place > legacy_cut else job["since"]
-        overdue = place == 0 and now - since >= PATIENCE * MINUTE
-        draining = (compat and job["card"] and not job.get("share") and held != ALONE
-                    and now - turn_of(job, wait_files, now) >= RANK_PATIENCE * MINUTE)
-        if why and not overdue and not draining:
+        pinned = next_key is not None and "born" in job and job_key(job) == next_key
+        if why and not pinned:
             continue
-        if not why or (overdue and short):
+        if not why or (pinned and short):
             free -= mem
             if mem_behind is None:
                 mem_behind = job
-        if job["card"]:
-            if not job.get("share") and (overdue or draining) and held == SHARED:
-                if drain_behind is None:
-                    drain_behind = job
-                drain_seen = True
-                if drain_limit is None:
-                    drain_limit = drain_at if drain_at is not None and drain_at > now else 0.0
-            elif drain_limit is not None and job.get("share") and held == SHARED:
-                card = card and {**card, "free": card["free"] - vram * 1024}
-                if card_behind is None:
-                    card_behind = job
-            else:
-                held = SHARED if job.get("share") and held != ALONE else ALONE
-                card = card and {**card, "free": card["free"] - vram * 1024}
+        if job["card"] and card:
+            vram_short = c_why is not None and card["free"] < (vram + 1) * 1024
+            if not why or (pinned and vram_short):
+                card = {**card, "free": card["free"] - vram * 1024}
                 if card_behind is None:
                     card_behind = job
     raise LookupError(f"job {me} has no ticket")
@@ -915,11 +601,7 @@ def ignore_signals():
 
 
 def keeper(unit):
-    """Ends a card job's scope when this process does, killed or not, and holds the lock till then.
-
-    A process of its own, forked while the lock is held. Returns its pid and the
-    pipe whose closing tells it to go on.
-    """
+    """Ends a card job's scope when this process does, killed or not."""
     told, end = os.pipe()
     pid = os.fork()
     if pid:
@@ -937,8 +619,7 @@ def keeper(unit):
 
 def end_scope(unit):
     """TERM to every process left in the scope, KILL after KILL_AFTER seconds."""
-    # systemd refuses to stop a frozen scope.
-    output("systemctl", "--user", "thaw", unit)
+    output("systemctl", "--user", "thaw", unit)  # systemd refuses to stop a frozen scope
     output("systemctl", "--user", "stop", unit)
     output("systemctl", "--user", "reset-failed", unit)  # one ended by its limit stays listed
 
@@ -960,53 +641,36 @@ class Run:
     def __init__(self, desk, files, options, command):
         self.desk, self.files, self.command = desk, files, command
         self.threads = options.threads
-        self.held = self.keeper = self.child = self.scope = self.peak = self.gpu_peak = None
+        self.keeper = self.child = self.scope = self.peak = self.gpu_peak = None
         self.peak_at = self.gpu_peak_at = None
-        self.saved_peak = self.saved_gpu_peak = self.gpu_peak_paused = 0.0
+        self.saved_peak = self.saved_gpu_peak = self.peak_paused = self.gpu_peak_paused = 0.0
         self.history, self.log_pos = {}, 0
         self.wait_mem = self.wait_card = self.wait_order = 0.0
         self.starting, self.stopped = False, None
         self.uses = []
-        # Exclusive --card jobs are never paused and keep their original systemd time limit (R7).
-        if options.share:
-            pause_budget = min(PAUSE_BUDGET_MINUTES * MINUTE, options.minutes * MINUTE)
-        elif options.card:
-            pause_budget = 0
-        else:
-            pause_budget = PAUSE_BUDGET_MINUTES * MINUTE
+        pause_budget = (min(PAUSE_BUDGET_MINUTES * MINUTE, options.minutes * MINUTE)
+                        if options.card else PAUSE_BUDGET_MINUTES * MINUTE)
         self.job = {
             "pid": os.getpid(), "born": born(os.getpid()), "since": desk.now(), "state": "waiting",
             "unit": f"telperion-heavy-{os.getpid()}.scope", "worktree": worktree(Path.cwd()),
             "command": " ".join(command), "mem": options.mem, "card": options.card,
-            "share": options.share, "vram": options.gpu,
+            "share": options.card, "vram": options.gpu,
             "minutes": options.minutes if options.card else None,
             "pause_budget": pause_budget,
-            "ranked": True,  # this script serves by rank; the one before it did not
             "detached": os.environ.pop("TELPERION_DETACHED", None),  # not for the jobs it starts
         }
         origin = inherited_since(self.job["since"])
         if origin is not None:
             self.job["origin"] = origin
-        outer_unit = own_scope()
-        if outer_unit:
-            outer = next((j for j in tickets(files, desk.scopes() or {}) if j["unit"] == outer_unit), None)
-            if outer and "pid" in outer and "born" in outer:
-                pkey = job_key(outer)
-                already = paused_seconds(files, pkey, self.job["since"])
-                self.job["parent_key"] = pkey
-                self.job["parent_paused"] = 0.0 if origin is not None else already
-                self.job["wait_parent_paused"] = already
 
     def refresh_history(self):
         lines, self.log_pos = log_lines(self.files, self.log_pos)
-        if not lines and "need_ran" in self.job:
+        if not lines and "need_mem" in self.job:
             return lines
         add_history(self.history, lines)
         mem, vram = estimate(self.history, self.job)
-        ran = estimate_ran(self.history, self.job) if self.job.get("share") else None
-        changed = (self.job.get("need_mem") != mem or self.job.get("need_vram") != vram
-                   or self.job.get("need_ran") != ran or "need_ran" not in self.job)
-        self.job.update(need_mem=mem, need_vram=vram, need_ran=ran)
+        changed = self.job.get("need_mem") != mem or self.job.get("need_vram") != vram
+        self.job.update(need_mem=mem, need_vram=vram)
         if changed and self.job["state"] == "waiting" and (self.files.jobs / f"{self.job['pid']}.json").exists():
             save(self.files, self.job)
         return lines
@@ -1092,58 +756,30 @@ class Run:
             return "systemd: it does not say what is running", "order"
         now = self.desk.now()
         jobs = tickets(self.files, scopes)
-        ranks = ranks_in_force(self.files, now)
         waiting_raw = [job for job in jobs if job["state"] == "waiting"]
         running = [job for job in jobs if job["state"] == "running"]
         running_card = [job for job in running if job["card"]]
-        card, held = None, None
+        card = None
         if any(job["card"] for job in waiting_raw):
-            card, held = self.desk.card(), self.try_card()
+            card = self.desk.card()
             if card and self.job["card"] and card["total"] < (self.job["vram"] + 1) * 1024:
-                # It would wait for ever, and hold the others up once it is the oldest.
                 say(f"error: {self.job['vram']} GB of video memory asked, more than the card can free")
                 raise SystemExit(2)
-            if running_card and held != ALONE:
-                held = SHARED if all(job.get("share") for job in running_card) else ALONE
         free = room(self.desk, scopes, running, now, files=self.files)
         card_left = unclaimed(card, running_card, now, files=self.files)
-        waiting = serve_order(waiting_raw, ranks, held, now, free=free, card=card_left, files=self.files)
-        drain = drain_end(self.history, running_card, now, files=self.files) if held == SHARED else None
-        why = refusal(waiting, self.job["pid"], free, card_left, held, now,
-                      drain_at=drain, holders=running_card, files=self.files)
+        next_key = next_in_force(self.files, waiting_raw)
+        waiting = in_order(waiting_raw, next_key)
+        why = refusal(waiting, self.job["pid"], free, card_left, now, next_key=next_key)
         kind = None
         if why is not None:
-            solo = refusal([self.job], self.job["pid"], free, card_left, held, now,
-                           holders=running_card, files=self.files)
+            solo = refusal([self.job], self.job["pid"], free, card_left, now)
             if solo is None:
                 kind = "order"
-            elif "memory" in solo and "card" in solo:
-                kind = "both"
-            elif "memory" in solo:
-                kind = "mem"
             else:
-                kind = "card"
-        if not why and self.job["share"]:
-            try:
-                fcntl.flock(self.held, fcntl.LOCK_SH | fcntl.LOCK_NB)
-            except BlockingIOError:  # a direct user came between
-                why, kind = "the card, held by another process", "card"
-        if self.held and (why or not self.job["card"]):
-            self.release()
+                has_mem = solo.startswith("memory:")
+                has_card = "card memory:" in solo
+                kind = "both" if has_mem and has_card else "mem" if has_mem else "card"
         return why, kind
-
-    def try_card(self):
-        """Takes the card's lock as far as it is free; how others hold the card."""
-        for how, others in ((fcntl.LOCK_EX, None), (fcntl.LOCK_SH, SHARED)):
-            self.held = lock(self.files.card, how=how)
-            if self.held:
-                return others
-        return ALONE
-
-    def release(self):
-        if self.held:
-            self.held.close()
-            self.held = None
 
     def start(self):
         job = self.job
@@ -1151,18 +787,18 @@ class Run:
             f", with the card for {job['minutes']} minutes at most" if job["card"] else ""))
         job.update(state="running", started=self.desk.now(), why=None)
         save(self.files, job)
+        if read_json(self.files.next).get("key") == job_key(job):
+            self.files.next.unlink(missing_ok=True)
         rules = [f"MemoryMax={job['mem']}G", "MemorySwapMax=0", "CPUWeight=20", "IOWeight=20",
                  f"TimeoutStopSec={KILL_AFTER}"]
         env = {k: v for k, v in os.environ.items() if k != "TELPERION_CARD"}
-        env["TELPERION_HEAVY_SINCE"] = str(turn_of(job, self.files, job["started"]))
+        env["TELPERION_HEAVY_SINCE"] = str(turn_of(job))
         for name in ("RAYON_NUM_THREADS", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS"):
             env[name] = str(self.threads)
         if job["card"]:
-            # Exclusive --card keeps the exact systemd RuntimeMaxSec; --share adds pause headroom
-            # while follow() enforces the active time limit.
-            extra = (job["pause_budget"] + KILL_AFTER) if job["share"] else 0
+            extra = job["pause_budget"] + KILL_AFTER
             rules.append(f"RuntimeMaxSec={job['minutes'] * MINUTE + extra}")
-            env["TELPERION_CARD"] = "1"  # tells ue-visual-qa.sh not to take the lock again
+            env["TELPERION_CARD"] = "1"  # tells ue-visual-qa.sh and quiet.rs it runs inside a card job
             self.keeper = keeper(job["unit"])
         self.starting = True  # a signal now waits until the scope can be ended
         # The command goes through as written: systemd-run would fill in ${X} and $$ itself.
@@ -1190,7 +826,8 @@ class Run:
                 self.job.get("peak_at") != self.peak_at
                 or self.peak / GB - self.saved_peak >= 0.064):
             self.saved_peak = self.peak / GB
-            self.job.update(peak_gb=round(self.saved_peak, 3), peak_at=self.peak_at)
+            self.job.update(peak_gb=round(self.saved_peak, 3), peak_at=self.peak_at,
+                            peak_paused=round(self.peak_paused, 3))
             dirty = True
         if self.job["card"]:
             card = self.desk.card()
@@ -1217,8 +854,7 @@ class Run:
     def follow(self):
         """Waits for the command; its exit code, or LIMIT_EXIT at the time limit."""
         begun, sample, timed_out = time.monotonic(), 1, False
-        # Exclusive --card uses systemd's RuntimeMaxSec directly (R7); --share excludes paused time.
-        limit_s = self.job["minutes"] * MINUTE if self.job["share"] else None
+        limit_s = self.job["minutes"] * MINUTE if self.job["card"] else None
         key = job_key(self.job)
         while True:
             self.read_peak()
@@ -1262,6 +898,7 @@ class Run:
         if self.peak is None or peak > self.peak:
             self.peak = peak
             self.peak_at = self.desk.now()
+            self.peak_paused = own_paused(self.job, self.files, self.peak_at)
 
     def close(self, code):
         ignore_signals()
@@ -1286,20 +923,19 @@ class Run:
                 "ran": max(0, round(now - job["started"] - paused)),
                 "paused": round(paused),
                 "asked_gb": job["mem"], "peak_gb": self.peak and round(self.peak / GB, 3),
-                "card": job["card"], "share": job["share"], "asked_gpu_gb": job["vram"],
+                "card": job["card"], "share": job["card"], "asked_gpu_gb": job["vram"],
                 "peak_gpu_gb": None if self.gpu_peak is None else round(self.gpu_peak / 1024, 2),
                 "exit": code, "limit": job.get("limit", False),
                 "card_use": round(sum(self.uses) / len(self.uses)) if self.uses else None,
             }
             with open(self.files.log, "a") as log:
                 log.write(json.dumps(line) + "\n")
-        self.release()
         if job["detached"]:
             save_as(self.files.detached / f"{job['detached']}.exit", str(code))
         (self.files.jobs / f"{job['pid']}.json").unlink(missing_ok=True)
 
 
-# Detached jobs
+# Detached jobs, cancel, next
 
 def detach(files, argv):
     """This same call without --detach, as a service of the user's manager."""
@@ -1354,54 +990,23 @@ def cancel(desk, files, number):
     return 0
 
 
-# Ranks
-
-def find_worktree(name, known):
-    """The worktree a path or a part of one names, and else None with those that fit."""
-    part = name.rstrip("/")
-    if part in known:
-        return part, []
-    # `scripts` is a part of a path, `./scripts` a folder.
-    if name and name.split("/")[0] in ("", ".", "..") and Path(name).is_dir():
-        return worktree(Path(name).resolve()), []
-    fits = sorted(place for place in known if part and part in place)
-    return (fits[0], []) if len(fits) == 1 else (None, fits)
-
-
-def set_rank(desk, files, rank, name, hours):
-    """Ranks the waiting job with that number, or the worktree of that name."""
+def set_next(desk, files, args):
+    """Pins one waiting job to go next, or clears the pin."""
+    if args == ["clear"]:
+        files.next.unlink(missing_ok=True)
+        print("next cleared")
+        return 0
+    if len(args) != 1 or not args[0].isdigit():
+        say("usage: telperion-heavy next <number|clear>")
+        return 2
+    number = int(args[0])
     jobs = tickets(files, desk.scopes() or {})
-    if name.isdigit():
-        job = next((job for job in jobs if job["pid"] == int(name) and job["state"] == "waiting"), None)
-        if not job:
-            say(f"no waiting job {name}; `telperion-heavy status` lists them")
-            return 1
-        if not job.get("ranked"):
-            say(f"job {name} waits on the script from before ranks and keeps its turn")
-            return 1
-        key, shown = job_key(job), f"{name}: {short(job)}"
-    else:
-        listed = shutil.which("git") and output("git", "worktree", "list", "--porcelain") or ""
-        known = {line.removeprefix("worktree ") for line in listed.splitlines()
-                 if line.startswith("worktree ")}
-        known |= {job["worktree"] for job in jobs}
-        known |= {key for key in ranks_in_force(files, desk.now()) if key.startswith("/")}
-        key, fits = find_worktree(name, known)
-        if not key:
-            say(f"{name!r} fits {len(fits) or 'no'} worktrees" + "".join(f"\n  {fit}" for fit in fits))
-            return 1
-        job, shown = None, tilde(key)
-    with open(files.ranks.with_suffix(".lock"), "a") as held:  # two calls at once both count
-        fcntl.flock(held, fcntl.LOCK_EX)
-        now = desk.now()
-        ranks = ranks_in_force(files, now)
-        ranks.pop(key, None)
-        if rank != "normal":
-            ranks[key] = rank, now + hours * 60 * MINUTE
-        save_as(files.ranks, json.dumps(ranks))
-    left = rank_of(job, ranks) if job else rank  # a job without its own has its worktree's
-    print(f"{left}{f' for {hours} h' if rank != 'normal' else ''}"
-          f"{', as its worktree' if left != rank else ''}  {shown}")
+    job = next((job for job in jobs if job["pid"] == number and job["state"] == "waiting"), None)
+    if not job:
+        say(f"no waiting job {number}; `telperion-heavy status` lists them")
+        return 1
+    save_as(files.next, json.dumps({"key": job_key(job)}))
+    print(f"next  {number}: {short(job)}")
     return 0
 
 
@@ -1409,6 +1014,12 @@ def set_rank(desk, files, rank, name, hours):
 
 def minutes(seconds):
     return f"{seconds / MINUTE:.0f} min"
+
+
+def ratio_text(waited, ran):
+    if ran > 0:
+        return f"{waited / ran:.2f}"
+    return "inf" if waited > 0 else "0.00"
 
 
 def tilde(path):
@@ -1441,9 +1052,10 @@ def log_lines(files, start=0):
 
 def status(desk, files):
     scopes, card, now = desk.scopes() or {}, desk.card(), desk.now()
-    ranks = ranks_in_force(files, now)
-    jobs = everyone(files, scopes)
+    jobs = tickets(files, scopes)
     running = [job for job in jobs if job["state"] == "running"]
+    waiting_raw = [job for job in jobs if job["state"] == "waiting"]
+    next_key = next_in_force(files, waiting_raw)
     q_state = read_json(files.quiet_state)
     paused_units = set(q_state.get("units", ())) if q_state else set()
     by_unit = {job["unit"]: job for job in jobs if "unit" in job}
@@ -1452,9 +1064,7 @@ def status(desk, files):
     use = f"{card['use']} % in use" if card and card["use"] is not None else "use unknown"
     free = room(desk, scopes, running, now, files=files)
     print(f"Memory: {max(0, free):.0f} GB free for new jobs")
-    holders = [job for job in jobs if job["state"] == "running" and job["card"]]
-    shared = holders and all(job.get("share") for job in holders)
-    held = None if not holders else (SHARED if shared else ALONE)
+    holders = [job for job in running if job["card"]]
     card_left = unclaimed(card, holders, now, files=files)
     running_units = {job["unit"] for job in running if "unit" in job}
     q_pid = q_state.get("pid") if q_state else None
@@ -1463,20 +1073,17 @@ def status(desk, files):
     quiet_note = (f" (quiet for {quiet_by})"
                   if quiet_by and (paused_units & running_units or (q_live and owner_unit in running_units))
                   else "")
-    card_who = f"shared by {len(holders)}" if shared else "held" if holders else "free"
+    card_who = f"shared by {len(holders)}" if holders else "free"
     print(f"Card: {card_who}{quiet_note}, {use}")
-    for state, title in (("running", "Running"), ("waiting", "Waiting")):
-        some = [job for job in jobs if job["state"] == state]
-        if state == "waiting":
-            some = serve_order(some, ranks, held, now, free=free, card=card_left, files=files)
-            queued = [job for job in some if "pid" in job]
+    ordered_wait = in_order(waiting_raw, next_key)
+    for state, title, some in (("running", "Running", running), ("waiting", "Waiting", ordered_wait)):
         print(f"{title}: {len(some) or 'none'}")
         for job in some:
-            rank = rank_of(job, ranks) if state == "waiting" else "normal"
-            wants = f"{rank}, " if rank != "normal" else ""
-            wants += f"{job['mem']:.0f} GB" + (" + card" if job["card"] else "")
-            if job.get("share"):
-                wants += f" shared, {job['vram']} GB of it"
+            pinned = state == "waiting" and next_key is not None and job_key(job) == next_key
+            wants = "next, " if pinned else ""
+            wants += f"{job['mem']:.0f} GB"
+            if job["card"]:
+                wants += f" + card, {job['vram']} GB of it"
             if "started" in job:
                 took = minutes(max(0.0, now - job["started"] - own_paused(job, files, now)))
                 if job.get("minutes"):
@@ -1487,140 +1094,69 @@ def status(desk, files):
             if state == "running" and job.get("unit") in paused_units:
                 paused_note = f", paused by {quiet_by}" if quiet_by else ", paused"
             reason = job.get("why")
-            if state == "waiting" and "pid" in job and (reason is None or "the card: in use" in reason):
-                reason = refusal(queued, job["pid"], free, card_left, held, now,
-                                 holders=holders, files=files) or reason
+            if state == "waiting" and reason is None:
+                reason = refusal(ordered_wait, job["pid"], free, card_left, now, next_key=next_key)
             why = f", for {reason}" if reason else ""
             unit = f" [{job['detached']}]" if job.get("detached") else ""
-            print(f"  {job.get('pid', '-')}: {wants}, {took}{paused_note}{why}  {short(job)}{unit}")
-    waiting = {job_key(job): job for job in jobs if job["state"] == "waiting" and "pid" in job}
-    in_force = [(rank, end, tilde(key) if key.startswith("/") else f"job {waiting[key]['pid']}")
-                for key, (rank, end) in ranks.items() if key.startswith("/") or key in waiting]
-    print(f"Ranks: {len(in_force) or 'none'}")
-    for rank, end, name in in_force:
-        print(f"  {rank}, {minutes(end - now)} left  {name}")
-
-
-def under50_card_wait(lines, start_at=None):
-    """(under50_s, unknown_s): seconds in which a job waited for the card while
-    running card holders used under 50 % of it (or could not be established).
-
-    Each logged row records device-wide `gpu_util` as `card_use`, so overlapping
-    holders are compared as device-wide readings rather than summed: all < 50 is
-    under 50 %, all >= 50 is at or above 50 %, and missing or conflicting readings
-    are unknown. Only pure card waits (`wait_card > 0` with `wait_mem == 0` and
-    `wait_order == 0`) count as definite card waiting; memory-only waits
-    (`wait_card == 0` and `wait_order == 0`) are excluded; mixed, order-only
-    (which can reflect a memory reservation), or unsplit waits count as unknown
-    when no definite card waiter overlaps.
-    """
-    card_rows = []
-    points = set()
-    for line in lines:
-        if not line.get("card"):
-            continue
-        end = line["ended"]
-        ran = max(0, line.get("ran") or 0)
-        start = end - ran - max(0, line.get("paused") or 0)
-        waited = max(0, line.get("waited") or 0)
-        arr = start - waited
-        if start_at is not None:
-            if end <= start_at:
-                continue
-            arr = max(arr, start_at)
-            start = max(start, start_at)
-        wait_kind = None
-        if arr < start:
-            if "wait_mem" in line:
-                w_card = line.get("wait_card") or 0
-                w_order = line.get("wait_order") or 0
-                w_mem = line.get("wait_mem") or 0
-                if w_card > 0 and w_mem == 0 and w_order == 0:
-                    wait_kind = "definite"
-                elif w_card > 0 or w_order > 0:
-                    wait_kind = "ambiguous"
-            else:
-                wait_kind = "ambiguous"
-        card_rows.append((arr, start, end, line.get("card_use"), wait_kind))
-        points.update((arr, start, end))
-    ordered = sorted(points)
-    under50 = unknown = 0.0
-    for t0, t1 in zip(ordered, ordered[1:]):
-        dt = t1 - t0
-        if dt <= 0:
-            continue
-        has_def = any(kind == "definite" and arr <= t0 < start for arr, start, _, _, kind in card_rows)
-        has_amb = any(kind == "ambiguous" and arr <= t0 < start for arr, start, _, _, kind in card_rows)
-        if not has_def and not has_amb:
-            continue
-        holders = [use for _, start, end, use, _ in card_rows if start <= t0 < end]
-        if not holders:
-            continue
-        if any(use is None for use in holders):
-            unknown += dt
-        elif max(holders) < 50:
-            if has_def:
-                under50 += dt
-            else:
-                unknown += dt
-        elif min(holders) < 50:
-            unknown += dt
-    return under50, unknown
+            print(f"  {job['pid']}: {wants}, {took}{paused_note}{why}  {short(job)}{unit}")
+    pinned_job = next((job for job in ordered_wait if next_key and job_key(job) == next_key), None)
+    print(f"Next: job {pinned_job['pid']}" if pinned_job else "Next: none")
 
 
 def today(desk, files):
     midnight = time.mktime((*time.localtime(desk.now())[:3], 0, 0, 0, 0, 0, -1))
-    all_lines = log_lines(files)[0]
-    sums = {}
-    tot_wait = wait_mem = wait_card = wait_order = unsplit = 0
-    for line in all_lines:
+    sums, by_hour = {}, {}
+    tot_wait = tot_ran = wait_mem = wait_card = wait_order = unsplit = 0
+    for line in log_lines(files)[0]:
         if line["ended"] >= midnight:
+            waited, ran = line["waited"], line["ran"]
             row = sums.setdefault(line["worktree"], [0, 0, 0])
-            for at, value in enumerate((line["waited"], line["ran"], 1)):
+            for at, value in enumerate((waited, ran, 1)):
                 row[at] += value
-            tot_wait += line["waited"]
+            hour = time.localtime(line["ended"]).tm_hour
+            hrow = by_hour.setdefault(hour, [0, 0, 0])
+            for at, value in enumerate((waited, ran, 1)):
+                hrow[at] += value
+            tot_wait += waited
+            tot_ran += ran
             if "wait_mem" in line:
                 wait_mem += line["wait_mem"]
                 wait_card += line.get("wait_card", 0)
                 wait_order += line.get("wait_order", 0)
             else:
-                unsplit += line["waited"]
-    under50, unknown = under50_card_wait(all_lines, start_at=midnight)
+                unsplit += waited
     print("Finished today, longest wait first")
     extra = f", older {minutes(unsplit)}" if unsplit else ""
     print(f"Total waited: {minutes(tot_wait)} "
           f"(memory {minutes(wait_mem)}, card {minutes(wait_card)}, order {minutes(wait_order)}{extra})")
-    unk = f" (unknown {minutes(unknown)})" if unknown else ""
-    print(f"Card waited under 50 % use: {minutes(under50)}{unk}")
-    for place, (waited, ran, count) in sorted(sums.items(), key=lambda item: -item[1][0]):
-        print(f"  waited {minutes(waited)}, ran {minutes(ran)}, {count} jobs  {place}")
+    print(f"Waited per minute run: {ratio_text(tot_wait, tot_ran)} "
+          f"({minutes(tot_wait)} waited / {minutes(tot_ran)} run)")
+    if by_hour:
+        print("By hour:")
+        for hour, (waited, ran, count) in sorted(by_hour.items()):
+            print(f"  {hour:02d}:00  {ratio_text(waited, ran)} min/min  "
+                  f"(waited {minutes(waited)}, ran {minutes(ran)}, {count} jobs)")
+    if sums:
+        print("By worktree:")
+        for place, (waited, ran, count) in sorted(sums.items(), key=lambda item: -item[1][0]):
+            print(f"  waited {minutes(waited)}, ran {minutes(ran)}, {count} jobs  {place}")
 
 
 class Watch:
     """Finds what needs a person; each thing is told once."""
 
     def __init__(self, files):
-        self.files, self.told, self.uses = files, set(), {}
+        self.files, self.told = files, set()
         self.read = log_lines(files)[1]
 
-    def step(self, jobs, card, now):
+    def step(self, jobs, now):
         for job in jobs:
             name = (job["unit"], job["state"])
-            waited = now - job["since"] - since_paused(job, self.files, now)
             if job["state"] == "waiting":
-                if waited > PATIENCE * MINUTE and name not in self.told:
+                waited = now - job["since"]
+                if waited > WATCH_WAIT * MINUTE and name not in self.told:
                     self.told.add(name)
                     yield f"waits {minutes(waited)} for {job.get('why')}: {short(job)}"
-            elif job["card"] and not job.get("share") and card and card["use"] is not None:
-                uses = self.uses.setdefault(name, deque())
-                uses.append((now, card["use"]))
-                while now - uses[0][0] > IDLE_MINUTES * MINUTE + SAMPLE:
-                    uses.popleft()
-                mean = sum(use for _, use in uses) / len(uses)
-                full = now - uses[0][0] >= IDLE_MINUTES * MINUTE
-                if full and mean < IDLE_USE and name not in self.told:
-                    self.told.add(name)
-                    yield f"holds the card at {mean:.0f} % use for {IDLE_MINUTES} min: {short(job)}"
         ended, self.read = log_lines(self.files, self.read)
         for line in ended:
             if line["limit"]:
@@ -1630,7 +1166,7 @@ class Watch:
 def watch(desk, files):
     watcher = Watch(files)
     while True:
-        for line in watcher.step(everyone(files, desk.scopes() or {}), desk.card(), desk.now()):
+        for line in watcher.step(tickets(files, desk.scopes() or {}), desk.now()):
             print(line, flush=True)
         time.sleep(SAMPLE)
 
@@ -1662,33 +1198,10 @@ def paused_seconds(files, key, now):
 
 
 def own_paused(job, files, now):
-    """Seconds `job` itself spent paused (for running time, drain, settlement and status)."""
+    """Seconds `job` itself spent paused (for running time, settlement and status)."""
     if files is None or now is None or "pid" not in job or "born" not in job:
         return 0.0
     return paused_seconds(files, job_key(job), now)
-
-
-def wait_paused(job, files, now):
-    """Paused seconds excluded from `turn_of` (waiting patience, including inherited parent pauses)."""
-    if files is None or now is None:
-        return 0.0
-    total = own_paused(job, files, now)
-    pkey = job.get("parent_key")
-    if pkey:
-        total += max(0.0, paused_seconds(files, pkey, now) - float(job.get("parent_paused", 0.0)))
-    return total
-
-
-def since_paused(job, files, now):
-    """Paused seconds since `job` itself arrived (for reporting its own wait in Watch)."""
-    if files is None or now is None:
-        return 0.0
-    total = own_paused(job, files, now)
-    pkey = job.get("parent_key")
-    if pkey:
-        base = float(job.get("wait_parent_paused", job.get("parent_paused", 0.0)))
-        total += max(0.0, paused_seconds(files, pkey, now) - base)
-    return total
 
 
 def is_paused(files, unit):
@@ -1790,7 +1303,7 @@ def own_scope():
 
 
 def pause_budget_of(job):
-    """Total paused seconds a running job's limits allow (0 for legacy or exclusive card tickets)."""
+    """Total paused seconds a running job's limits allow."""
     return job.get("pause_budget", 0)
 
 
@@ -2095,21 +1608,6 @@ def _thaw(desk, files, pid, expected_born, token, deadline):
 
 # Command line
 
-def without_flock(command, card):
-    """The command without a leading `flock [-o] <the card's lock>`, and whether it had one."""
-    at = 0
-    if command[:1] == ["env"]:
-        at = next((n for n, word in enumerate(command) if n and "=" not in word), 0)
-    end = at + 1
-    while command[end:end + 1] and command[end] in ("-o", "--close", "-x", "--exclusive"):
-        end += 1
-    rest = command[end + 1:]
-    if (os.path.basename("".join(command[at:at + 1])) == "flock" and command[end:end + 1] == [str(card)]
-            and rest and not rest[0].startswith("-")):
-        return command[:at] + rest, True
-    return command, False
-
-
 def whole(least, most=None):
     def read(text):
         value = int(text)
@@ -2119,15 +1617,6 @@ def whole(least, most=None):
     return read
 
 
-def parse_rank(argv):
-    parser = argparse.ArgumentParser(prog=f"telperion-heavy {argv[0]}", allow_abbrev=False)
-    parser.add_argument("name", help="a worktree's path or a part of it, or a waiting job's number")
-    if argv[0] != "normal":
-        parser.add_argument("--hours", type=whole(1, MOST_HOURS), help="when the rank ends")
-    options = parser.parse_args(argv[1:])
-    return argv[0], options.name, getattr(options, "hours", None) or RANK_HOURS
-
-
 def parse_quiet(argv):
     parser = argparse.ArgumentParser(prog="telperion-heavy quiet", allow_abbrev=False)
     parser.add_argument("--seconds", type=whole(1, MAX_QUIET), required=True,
@@ -2135,27 +1624,36 @@ def parse_quiet(argv):
     return (parser.parse_args(argv[1:]).seconds,)
 
 
-def parse(argv, files):
+def parse(argv, files=None):
     parser = argparse.ArgumentParser(
         prog="telperion-heavy", allow_abbrev=False, usage="see telperion-heavy --help",
-        description=__doc__.format(SHARED_GPU=SHARED_GPU, RANK_HOURS=RANK_HOURS,
-                                   MOST_HOURS=MOST_HOURS, MAX_QUIET=MAX_QUIET),
+        description=__doc__.format(SHARED_GPU=SHARED_GPU, CARD_GPU=CARD_GPU,
+                                   CARD_MINUTES=CARD_MINUTES, MOST_MINUTES=MOST_MINUTES,
+                                   MAX_QUIET=MAX_QUIET),
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("mem", type=whole(1), help="GB of memory, the job's cap")
-    parser.add_argument("--card", action="store_true", help="the job needs the graphics card")
-    parser.add_argument("--share", action="store_true", help="others may use the card too; implies --card")
+    parser.add_argument("--card", action="store_true",
+                        help="compatibility: shares the card; use --share and `quiet` for timing")
+    parser.add_argument("--share", action="store_true", help="the job uses the graphics card")
     parser.add_argument("--minutes", type=whole(1, MOST_MINUTES), help="a card job's time limit")
-    parser.add_argument("--gpu", type=whole(0), help="GB of video memory; implies --card")
+    parser.add_argument("--gpu", type=whole(0), default=None, help="GB of video memory; implies --share")
     parser.add_argument("--detach", action="store_true", help="run as a unit of the service manager")
     parser.add_argument("--threads", type=whole(1), default=12)
     split = argv.index("--") if "--" in argv else len(argv)
-    options, (command, flock) = parser.parse_args(argv[:split]), without_flock(argv[split + 1:], files.card)
+    options, command = parser.parse_args(argv[:split]), argv[split + 1:]
     if not command:
         parser.error("no command after --")
-    options.gpu = options.gpu or (SHARED_GPU if options.share else 0)
-    options.card = options.card or flock or options.gpu > 0
+    card_only = options.card and not options.share
+    options.card = options.card or options.share or (options.gpu is not None and options.gpu > 0)
+    options.share = options.card
+    options.legacy_card = card_only
+    if options.card:
+        options.gpu = options.gpu if (options.gpu is not None and options.gpu > 0) else (
+            CARD_GPU if card_only else SHARED_GPU)
+    else:
+        options.gpu = 0
     if options.minutes and not options.card:
-        parser.error("--minutes is the time limit of a --card job")
+        parser.error("--minutes is the time limit of a card job")
     options.minutes = options.minutes or CARD_MINUTES
     return parser, options, command
 
@@ -2172,19 +1670,21 @@ def main(argv, desk=None, files=None):
         return wait(files, argv[1])
     if len(argv) == 2 and argv[0] == "cancel" and argv[1].isdigit():
         return cancel(desk, files, int(argv[1]))
-    if argv and argv[0] in RANKS:
-        return set_rank(desk, files, *parse_rank(argv))
+    if argv and argv[0] == "next":
+        return set_next(desk, files, argv[1:])
     if argv and argv[0] == "quiet":
         return quiet(desk, files, *parse_quiet(argv))
     if len(argv) == 5 and argv[0] == "_thaw":
         return _thaw(desk, files, int(argv[1]), float(argv[2]), argv[3], float(argv[4]))
     parser, options, command = parse(argv, files)
-    # It would wait for ever, and hold the others up once it is the oldest.
     most = desk.memory()[0] / GB - RESERVE
     if options.mem > most:
         parser.error(f"{options.mem} GB asked; the desk has {most:.0f} for jobs")
     if options.card and os.environ.get("TELPERION_CARD"):
-        parser.error("this command already runs inside a --card job; run it directly")
+        parser.error("this command already runs inside a card job; run it directly")
+    if options.legacy_card and not os.environ.get("TELPERION_DETACHED"):
+        say(f"--card now shares the card ({options.gpu} GB video memory); "
+            "timings are not alone on the card — use `telperion-heavy quiet --seconds N` while timing")
     if options.detach:
         return detach(files, argv)
     return Run(desk, files, options, command)()
