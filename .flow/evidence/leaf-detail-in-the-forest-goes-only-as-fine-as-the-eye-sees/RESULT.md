@@ -1,58 +1,77 @@
-# Result (in work, paused 26 Dec 2026)
+# Result
 
-One detail factor of the renderer, changeable while it runs. 1 is today's picture, 2 is the default. The fewer leaves
-a crown has, the less coarser it is drawn: from 20,000 leaves down to 2,000 the factor goes evenly, by ratio, back to 1.
-A near tree glides to factor 1 between 220 and 440 px of height.
+One detail factor of the renderer, changeable while it runs. 1 is master's picture, 2 is the default. The fewer leaves a
+crown has, the less coarser it is drawn: from 20,000 leaves down to 2,000 the factor goes evenly, by ratio, back to 1. A
+tree's flowers and its fruit are counted by themselves. A near tree glides to factor 1 between the height at which it
+becomes near and twice that. "Before" is master 21041c759 in every number here, 26 Dec 2026.
 
-## Checked
+## The wood (R4)
 
-- Factor 1 against master 56d5fd79c, small wood of `cost_tests.rs`: every pass draws the same vertices and triangles, high
-  and ground. `far_cover` at factor 1 gives master's figures, but for six of the two-digit pairs that differ by one in the
-  last digit (the share of a thinned crown is no longer rounded to 16 bits; a near tree between 220 and 440 px).
-- Small wood at factor 2, lit pass, triangles: high 72,967 to 42,849, ground 4,825,671 to 1,247,241. Other passes unchanged.
-- Windmill palm and frangipani at 25 and 50 m: not a pixel differs between 1 and 2.
-- Walk from 200 to 15 m, largest step against its neighbours, factor 1 / 2: spruce 1.16 / 1.21, birch 1.20 / 1.30,
-  oak 1.26 / 1.37, pine 1.26 / 1.27.
+1,000 trees of the prototype `be2248fb7`, RTX 3080, the card alone, median of 40 frames, ms, mean of two rounds that agree
+within 0.8 ms. Beside it another builder's `test:three` ran on the processor (load 16 to 21), and at the end a core build.
 
-## Not checked
+| View | Before, still / turning | Now | Of it leaves and wood | Shadows | Tessellation |
+|---|--:|--:|--:|--:|--:|
+| High, 1440p | 26.0 / 36.3 | 18.3 / 28.6 | 15.7 | 6.8 | 5.5 |
+| Ground, 1440p | 61.2 / 70.5 | 36.9 / 46.3 | 30.7 | 11.3 | 3.5 |
+| High, 1080p | 16.9 / 26.2 | 13.3 / 22.4 | 10.8 | 6.7 | 4.3 |
+| Ground, 1080p | 33.5 / 41.5 | 22.0 / 30.4 | 15.2 | 11.1 | 3.2 |
 
-- The last form of the tests (own bars at factor 2, the glide at both factors, the rule's unit test) compiles but has not run.
-- Card time of the prototype's wood with the rule for few leaves. The last figures, without it, 1440p turning, ms, factor 1 to
-  2: high 34.7 to 26.8, ground 66.2 to 42.6. The bar is 16.7.
+The parts are of the turning picture. At 1440p the bar of 16.7 ms is missed by 11.9 ms from above and 29.6 ms from the
+ground. The largest pass is the one that draws leaves and wood.
 
-## Species, factor 2 against 1
+## Triangles (R3)
 
-Largest change in %, cover and light, at metres, sun ahead (a) or behind (b).
+Millions, 1440p, all passes:
 
-```
-far acacia     2/2: -1.9@50 +10.0@50a
-far beech      2/2: -0.7@10 +3.8@100a
-far birch      2/2: +0.0@200 +3.4@50a
-far frangipani 2/2: +0.0@10 +0.0@10b
-far ghostgum   2/2: +0.0@100 -5.4@25b
-far hawthorn   2/2: -3.1@25 -16.4@25b
-far lime       2/2: -1.1@10 -4.0@50b
-far myrtle     2/2: -0.3@50 -5.8@50b
-far oak        2/2: -3.4@100 -7.8@50b
-far pine       2/2: -2.4@200 +10.9@25a
-far rubber     2/2: -0.4@10 +2.7@50a
-far spruce     2/2: -1.8@200 -16.0@25a
-far teak       2/2: -0.3@10 +1.5@50a
-far windmill   2/2: +0.0@10 +0.0@10b
-far witchhazel 2/2: -0.3@100 -1.6@50a
-near acacia     2/2: -1.9@50 +10.0@50a
-near beech      2/2: +0.0@10 +3.8@100a
-near birch      2/2: -0.2@25 +3.4@50a
-near frangipani 2/2: +0.0@10 +0.0@10b
-near ghostgum   2/2: +0.0@10 -3.6@25b
-near hawthorn   2/2: -3.1@25 -16.4@25b
-near lime       2/2: +0.0@10 -3.2@50b
-near myrtle     2/2: -1.0@10 -5.7@50b
-near oak        2/2: -3.4@100 -7.8@50b
-near pine       2/2: -2.4@200 +10.9@25a
-near rubber     2/2: -0.3@200 +2.7@50a
-near spruce     2/2: -1.8@200 -30.2@25a
-near teak       2/2: -0.1@25 +1.5@50a
-near windmill   2/2: +0.0@10 +0.0@10b
-near witchhazel 2/2: -0.3@100 -1.6@50a
-```
+| | Before | Now | `telperion/forest` | Now, no near trees |
+|---|--:|--:|--:|--:|
+| High | 41.0 | 33.3 | 14.4 | 32.3 |
+| Ground | 108.3 | 62.5 | 28.2 | 36.1 |
+
+`telperion/forest`'s counts are the prototype's, from before #388. What is left of the factor, 2.3 and 2.2:
+
+- **From the ground, the near trees.** 16 trees are 23 of the 36 million lit triangles, because near trees keep their
+  detail. Without them the factor is 1.3.
+- **From above, the shadows and the depth pass.** The two shadow maps are 13.4 million and the depth pass 7.1, against 12.9
+  lit. This setting touches neither.
+
+What else would lower it: a coarser tree in the shadow maps (`a-tree-s-shadow-is-cast-by-a-coarser-tree`), no separate depth
+pass, and a step between a conifer shoot's 64 and 480 triangles, so that near conifers need not take the 480.
+
+`cost_tests.rs`, lit pass at factor 2: high 73,477 to 42,617 triangles, ground 4,876,937 to 1,267,847; the ceilings follow.
+At factor 1 every pass draws master's exact vertices and triangles.
+
+## Species, factor 2 against 1 (R1, R2)
+
+17 kinds at 10, 25, 50, 100 and 200 m, sun behind and ahead, as one of the near trees and as one among many. All others stay
+within R2's 3 % of cover and 5 % of light. These do not (light is against the full tree, before to now):
+
+| Tree | Where | Light | Cover |
+|---|---|--:|--:|
+| Spruce, near | 25 m, ahead | -30 % (1.27 to 0.90) | -1.6 % |
+| Spruce, near | 25 m, behind | -8 % (1.13 to 1.04) | -1.6 % |
+| Spruce, far | 25 m, ahead | -16 % (1.81 to 1.53) | -0.6 % |
+| Spruce, far | 10 m, behind / ahead | +8 / +6 % (1.09 to 1.18, 1.28 to 1.36) | +0.3 % |
+| Pine | 25 m, ahead | +12 % (1.17 to 1.30) | +3.4 % |
+| Acacia | 50 m, ahead | +12 % (1.13 to 1.27) | -1.0 % |
+| Oak | 100 m, ahead | -6.4 % (1.04 to 0.97) | -3.7 % |
+| Oak | 50 m, behind | -5.3 % (1.03 to 0.98) | +3.9 % |
+| Beech, near | 25 m, ahead | -5.6 % (1.00 to 0.95) | +1.0 % |
+| Ghost gum, far | 25 m, behind | -5.6 % (1.06 to 1.00) | +5.1 % |
+| Myrtle | 25 and 50 m, behind | -5.3 % (1.12 to 1.06, 0.96 to 0.91) | +1.8 % |
+
+At 5 and 10 m near trees do not change: spruce, birch, oak, cherry, lime, palm and frangipani are the same to the pixel, but
+for one rounding; the witch hazel, not yet large there, changes a little. The windmill palm is the same at every distance.
+Seen in the pictures: at 25 m the shoots at the spruce's tips are plain strokes; at 50 m the leaves of oak and witch hazel are
+visibly larger when enlarged.
+
+## A cherry in blossom that becomes near
+
+Default detail size (580 pixels), sun behind, linear red: 0.612 at 20.5 m and 0.357 at 20 m, at factor 1 and at 2. The
+setting moves neither the distance nor the step.
+
+## A slow walk
+
+200 to 15 m in steps of 0.1 m, the largest change between two pictures against its neighbours, factor 1 / 2: spruce 1.18 /
+1.22, Sargent cherry 1.14 / 1.14. Before the merge: birch 1.20 / 1.30, oak 1.26 / 1.37, pine 1.26 / 1.27.
