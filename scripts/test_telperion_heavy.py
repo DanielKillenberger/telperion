@@ -832,7 +832,7 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
     for idx, row in enumerate(rows):
         end = row["ended"]
         ran = max(0, row["ran"])
-        arr = end - ran - row["waited"]
+        arr = end - ran - row.get("paused", 0) - row["waited"]
         agpu = row.get("asked_gpu_gb") or 0
         card = bool(row.get("card"))
         share = bool(row["share"]) if "share" in row else (card and agpu > 0)
@@ -1226,6 +1226,21 @@ class WaitAccountingAndReplay(OwnState):
         logged2 = heavy.log_lines(self.files)[0][-1]
         self.assertEqual(logged2["waited"], logged2["wait_mem"] + logged2["wait_card"] + logged2["wait_order"])
 
+    def test_replay_accounts_for_paused_seconds_when_reconstructing_arrival(self):
+        # Job 1 ended at 120 with ran=100, paused=20, waited=0 -> arrived at 0 (not 20).
+        # Job 2 arrived at 10 (ended at 130, ran=10, waited=110) needing the same card alone ->
+        # must wait 90 s behind Job 1 (0..100), not 0 s!
+        rows = [
+            {"ended": 120, "worktree": "/w/a", "command": "a", "waited": 0, "ran": 100, "paused": 20,
+             "asked_gb": 2, "peak_gb": 1.0, "card": True, "share": False, "asked_gpu_gb": 0,
+             "peak_gpu_gb": None, "exit": 0, "limit": False},
+            {"ended": 130, "worktree": "/w/b", "command": "b", "waited": 110, "ran": 10, "paused": 0,
+             "asked_gb": 2, "peak_gb": 1.0, "card": True, "share": False, "asked_gpu_gb": 0,
+             "peak_gpu_gb": None, "exit": 0, "limit": False},
+        ]
+        res = replay(rows, module=heavy, avail_gb=26.0)
+        self.assertEqual(res["total_wait_s"], 90)
+
     def test_replay_rejects_unadmitted_jobs_and_does_not_clip_peaks(self):
         impossible = [{"ended": 1000, "worktree": "/w/a", "command": "big", "waited": 0, "ran": 60,
                        "asked_gb": 25, "peak_gb": 10.0, "card": False, "asked_gpu_gb": 0,
@@ -1296,20 +1311,29 @@ class QuietDesk(FakeDesk):
         self.frozen = set()
         self.freeze_calls = []
         self.thaw_calls = []
+        self.fail_freeze = set()
+        self.fail_thaw = set()
         self.guards_started = []
         self.guards_stopped = []
         self.apps = {"total": 10240, "foreign": 1000, "pids": {}}
         self.busy = {}
 
     def freeze(self, unit):
-        self.frozen.add(unit)
         self.freeze_calls.append(unit)
+        if unit in self.fail_freeze:
+            return False
+        self.frozen.add(unit)
         return True
 
     def thaw(self, unit):
-        self.frozen.discard(unit)
         self.thaw_calls.append(unit)
+        if unit in self.fail_thaw:
+            return False
+        self.frozen.discard(unit)
         return True
+
+    def freezer_state(self, unit):
+        return "frozen" if unit in self.frozen else "running"
 
     def card_apps(self):
         return self.apps
@@ -1390,7 +1414,7 @@ class QuietUnits(OwnState):
         t = threading.Thread(target=driver, daemon=True)
         t.start()
         try:
-            with mock.patch.dict(os.environ, {"TELPERION_UNIT": owner_unit}), \
+            with mock.patch.object(heavy, "own_scope", return_value=owner_unit), \
                     mock.patch.object(heavy, "ancestor_scopes", return_value={owner_unit}), \
                     contextlib.redirect_stderr(err):
                 code = heavy.quiet(self.desk, self.files, seconds, stdin_fd=r_fd, out=out)
@@ -1407,8 +1431,7 @@ class QuietUnits(OwnState):
                 with self.assertRaises(SystemExit) as refused:
                     heavy.parse_quiet(["quiet", "--seconds", bad])
                 self.assertEqual(refused.exception.code, 2)
-        with mock.patch.dict(os.environ, {"TELPERION_UNIT": ""}), \
-                mock.patch.object(heavy, "own_scope", return_value=None), \
+        with mock.patch.object(heavy, "own_scope", return_value=None), \
                 contextlib.redirect_stderr(io.StringIO()) as err:
             self.assertEqual(heavy.quiet(self.desk, self.files, 5), 2)
             self.assertIn("--card or --share", err.getvalue())
@@ -1444,9 +1467,9 @@ class QuietUnits(OwnState):
         self.assertFalse(self.files.quiet_state.exists())
         self.assertEqual(len(self.desk.guards_started), 1)
         self.assertEqual(self.desk.guards_stopped, [self.desk.guards_started[0][0]])
-        self.assertAlmostEqual(heavy.paused_seconds(self.files, peer["unit"], self.desk.clock), 3.0, places=2)
-        self.assertAlmostEqual(heavy.paused_seconds(self.files, cpu["unit"], self.desk.clock), 3.0, places=2)
-        self.assertEqual(heavy.paused_seconds(self.files, owner["unit"], self.desk.clock), 0.0)
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, heavy.job_key(peer), self.desk.clock), 3.0, places=2)
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, heavy.job_key(cpu), self.desk.clock), 3.0, places=2)
+        self.assertEqual(heavy.paused_seconds(self.files, heavy.job_key(owner), self.desk.clock), 0.0)
 
     def test_quiet_serializes_concurrent_callers(self):
         import threading
@@ -1476,16 +1499,17 @@ class QuietUnits(OwnState):
         capped = self.running_ticket(card=True, share=True, pause_budget=10)
         # Pre-seed 8 s already paused -> asking for 5 s exceeds budget (8 + 5 > 10).
         heavy.save_as(self.files.pauses, json.dumps(
-            {capped["unit"]: {"total": 8.0, "token": "prev", "at": self.desk.clock - 10}}))
-        # Also test an old-script card job (no pause_budget field -> budget 0).
+            {heavy.job_key(capped): {"total": 8.0, "token": "prev", "at": self.desk.clock - 10}}))
+        # Also test legacy card AND legacy non-card jobs (no pause_budget field -> budget 0).
         old_card = self.running_ticket(card=True, share=True, pause_budget=None)
+        old_cpu = self.running_ticket(card=False, share=False, pause_budget=None)
         released = threading.Event()
 
         def finish_blockers():
             time.sleep(0.25)
-            # Neither blocker should have been frozen while running.
+            # No blocker should have been frozen while running.
             self.assertEqual(self.desk.freeze_calls, [])
-            for blocker in (capped, old_card):
+            for blocker in (capped, old_card, old_cpu):
                 self.desk.running.pop(blocker["unit"], None)
                 (self.files.jobs / f"{blocker['pid']}.json").unlink(missing_ok=True)
             released.set()
@@ -1562,59 +1586,162 @@ class QuietUnits(OwnState):
         self.assertIn("active at", err)
         self.assertEqual(self.desk.frozen, set())
 
-    def test_paused_seconds_no_gap_no_double_count_and_run_close_subtracts_it(self):
+        # 5. Failed nvidia-smi pmon (busy is None) -> exits 75.
+        self.desk.apps = {"total": 10240, "foreign": 500, "pids": {}}
+        self.desk.busy = None
+        code, out, err = self.run_quiet(owner["unit"], 5, close_after=0.05)
+        self.assertEqual((code, out), (heavy.DISTURBED_EXIT, ""))
+        self.assertIn("pmon", err)
+
+        # 6. Exited newly observed GPU PID (empty cgroup, not in baseline) -> exits 75.
+        self.desk.apps = {"total": 10240, "foreign": 500, "pids": {}}
+        self.desk.busy = {}
+        code, out, err = self.run_quiet(
+            owner["unit"], 5, close_after=0.3,
+            on_ready=lambda: self.desk.apps["pids"].__setitem__(99999999, ("", b"", 200)))
+        self.assertEqual((code, out), (heavy.DISTURBED_EXIT, "quiet\n"))
+        self.assertIn("started on the card", err)
+
+        # 7. Paused sibling resumes early mid-window (e.g. cancelled) -> exits 75.
+        self.desk.apps = {"total": 10240, "foreign": 500, "pids": {}}
+        self.desk.busy = {}
+        code, out, err = self.run_quiet(
+            owner["unit"], 5, close_after=0.3,
+            on_ready=lambda: self.desk.frozen.discard(peer["unit"]))
+        self.assertEqual((code, out), (heavy.DISTURBED_EXIT, "quiet\n"))
+        self.assertIn("resumed early", err)
+
+    def test_failed_freeze_aborts_and_thaws_already_frozen_and_failed_thaw_keeps_guard(self):
+        owner = self.running_ticket(card=True, share=True)
+        peer1 = self.running_ticket(card=True, share=True)
+        peer2 = self.running_ticket(card=True, share=True)
+        # Failed freeze on peer2 must abort before printing quiet and thaw peer1.
+        self.desk.fail_freeze.add(peer2["unit"])
+        code, out, err = self.run_quiet(owner["unit"], 5, close_after=0.05)
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("could not freeze", err)
+        self.assertEqual(self.desk.frozen, set())
+        self.assertFalse(self.files.quiet_state.exists())
+        self.assertEqual(len(self.desk.guards_stopped), len(self.desk.guards_started))
+
+        # Failed thaw on peer1 must retain quiet_state and NOT stop the guard until retry succeeds.
+        self.desk.fail_freeze.clear()
+        self.desk.fail_thaw.add(peer1["unit"])
+        code, out, err = self.run_quiet(owner["unit"], 5, close_after=0.05)
+        self.assertEqual((code, out), (1, "quiet\n"))
+        self.assertIn("could not thaw", err)
+        self.assertIn(peer1["unit"], self.desk.frozen)
+        self.assertTrue(self.files.quiet_state.exists())
+        self.assertEqual(heavy.read_json(self.files.quiet_state)["units"], [peer1["unit"]])
+        self.assertLess(len(self.desk.guards_stopped), len(self.desk.guards_started))
+        # Once thaw works again, retry clears recovery state cleanly.
+        self.desk.fail_thaw.clear()
+        tok = heavy.read_json(self.files.quiet_state)["token"]
+        self.assertTrue(heavy.finish_quiet(self.desk, self.files, tok))
+        self.assertEqual(self.desk.frozen, set())
+        self.assertFalse(self.files.quiet_state.exists())
+
+    def test_deadline_checked_before_readiness_and_before_accepting_eof(self):
+        owner = self.running_ticket(card=True, share=True)
+        self.running_ticket(card=True, share=True)
+        # Case 1: clock already past deadline before readiness (e.g. slow drain).
+        orig_freeze = self.desk.freeze
+        def slow_freeze(u):
+            self.desk.clock += 5.0
+            return orig_freeze(u)
+        self.desk.freeze = slow_freeze
+        code, out, err = self.run_quiet(owner["unit"], 2, close_after=0.05)
+        self.assertEqual((code, out), (heavy.LIMIT_EXIT, ""))
+        self.assertIn("before readiness", err)
+        self.desk.freeze = orig_freeze
+
+        # Case 2: EOF pending, but clock moved past deadline while select was descheduled.
+        def expire_then_eof():
+            self.desk.clock += 5.0
+        code, out, err = self.run_quiet(owner["unit"], 2, close_after=0.0, on_ready=expire_then_eof)
+        self.assertEqual((code, out), (heavy.LIMIT_EXIT, "quiet\n"))
+        self.assertIn("2 s limit", err)
+
+    def test_paused_seconds_no_gap_no_double_count_pid_reuse_and_run_close(self):
         for each in heavy.SIGNALS:
             self.addCleanup(signal.signal, each, signal.getsignal(each))
         u = "telperion-heavy-42.scope"
+        key1 = "42 100.0"
+        key2 = "42 200.0"  # same PID reused later with different born time
         heavy.save_as(self.files.quiet_state, json.dumps({
             "token": "tok1", "pid": os.getpid(), "born": heavy.born(os.getpid()),
-            "owner": "owner.scope", "units": [u], "since": 1000.0, "deadline": 1020.0, "guard": None,
+            "owner": "owner.scope", "units": [u], "keys": {u: key1},
+            "since": 1000.0, "deadline": 1020.0, "guard": None,
         }))
-        self.assertAlmostEqual(heavy.paused_seconds(self.files, u, 1007.0), 7.0)
-        # Commit while quiet_state still exists: same token must not double-count.
-        state = heavy.read_json(self.files.quiet_state)
-        heavy.commit_pause(self.files, state, 1007.0, {u})
-        self.assertAlmostEqual(heavy.paused_seconds(self.files, u, 1007.0), 7.0)
-        self.files.quiet_state.unlink()
-        self.assertAlmostEqual(heavy.paused_seconds(self.files, u, 1009.0), 7.0)
-        # Run.close() subtracts paused from ran and logs paused.
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, key1, 1007.0), 7.0)
+        # Reversed read order: simulate finish_quiet committing + unlinking between the two reads.
+        orig_read = heavy.read_json
+        state_snap = orig_read(self.files.quiet_state)
+        def interleaved_read(path):
+            val = orig_read(path)
+            if path == self.files.quiet_state and self.files.quiet_state.exists():
+                heavy.commit_pause(self.files, state_snap, 1007.0, [u], {key1})
+                self.files.quiet_state.unlink(missing_ok=True)
+            return val
+        with mock.patch.object(heavy, "read_json", side_effect=interleaved_read):
+            self.assertAlmostEqual(heavy.paused_seconds(self.files, key1, 1007.0), 7.0)
+        # After unlink, committed total remains 7.0 and reused PID key2 sees 0.0!
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, key1, 1009.0), 7.0)
+        self.assertEqual(heavy.paused_seconds(self.files, key2, 1009.0), 0.0)
+        # Run.close() subtracts paused from ran and logs paused; exclusive --card has pause_budget=0.
         _, opts, cmd = heavy.parse(["4", "--share", "--", "echo", "hi"], self.files)
         run = heavy.Run(self.desk, self.files, opts, cmd)
-        run.job.update(unit=u, state="running", started=self.desk.clock - 20)
+        run.job.update(pid=42, born=100.0, unit=u, state="running", started=self.desk.clock - 20)
         run.child = object()
         run.close(0)
         logged = heavy.log_lines(self.files)[0][-1]
         self.assertEqual((logged["ran"], logged["paused"]), (13, 7))
+        _, excl_opts, _ = heavy.parse(["4", "--card", "--", "echo", "hi"], self.files)
+        self.assertEqual(heavy.Run(self.desk, self.files, excl_opts, cmd).job["pause_budget"], 0)
 
     def test_reap_stale_quiet_and_thaw_guard_recover_and_ignore_old_tokens(self):
         peer = self.running_ticket(card=True, share=True)
         other = self.running_ticket(card=True, share=True)
         # Other job had an older pause record (> 60 s ago) that must survive recovery pruning.
         heavy.save_as(self.files.pauses, json.dumps(
-            {other["unit"]: {"total": 12.0, "token": "old", "at": self.desk.clock - 300}}))
+            {heavy.job_key(other): {"total": 12.0, "token": "old", "at": self.desk.clock - 300}}))
         dead = subprocess.Popen(["true"])
         dead.wait()
         self.desk.frozen.add(peer["unit"])
         heavy.save_as(self.files.quiet_state, json.dumps({
             "token": "dead-tok", "pid": dead.pid, "born": 0.1,
             "owner": "owner.scope", "units": [peer["unit"]],
+            "keys": {peer["unit"]: heavy.job_key(peer)},
             "since": self.desk.clock - 4.0, "deadline": self.desk.clock + 10.0,
             "guard": "fake-guard-dead.service",
         }))
         self.assertTrue(heavy.reap_stale_quiet(self.desk, self.files))
         self.assertEqual(self.desk.frozen, set())
         self.assertFalse(self.files.quiet_state.exists())
-        self.assertAlmostEqual(heavy.paused_seconds(self.files, peer["unit"], self.desk.clock), 4.0, places=2)
-        self.assertAlmostEqual(heavy.paused_seconds(self.files, other["unit"], self.desk.clock), 12.0, places=2)
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, heavy.job_key(peer), self.desk.clock), 4.0, places=2)
+        self.assertAlmostEqual(heavy.paused_seconds(self.files, heavy.job_key(other), self.desk.clock), 12.0, places=2)
         # Stale _thaw call with old token must never thaw a newer quiet window.
         self.desk.frozen.add(peer["unit"])
         heavy.save_as(self.files.quiet_state, json.dumps({
             "token": "new-tok", "pid": os.getpid(), "born": heavy.born(os.getpid()),
             "owner": "owner.scope", "units": [peer["unit"]],
+            "keys": {peer["unit"]: heavy.job_key(peer)},
             "since": self.desk.clock, "deadline": self.desk.clock + 10.0, "guard": None,
         }))
         self.assertEqual(heavy._thaw(self.desk, self.files, dead.pid, 0.1, "dead-tok", self.desk.clock), 0)
         self.assertIn(peer["unit"], self.desk.frozen, "old guard token must not thaw newer quiet window")
+
+    def test_start_guard_resolves_relative_state_path(self):
+        captured = {}
+        def fake_run(argv, **_kw):
+            captured["argv"] = argv
+            return mock.Mock(returncode=0)
+        with mock.patch.dict(os.environ, {"TELPERION_HEAVY_STATE": "rel-state"}), \
+                mock.patch.object(heavy.subprocess, "run", side_effect=fake_run):
+            unit = heavy.Desk().start_guard(self.files, 123, 1.0, "tok", 999.0)
+        self.assertEqual(unit, "telperion-quiet-guard-123.service")
+        expected = f"--setenv=TELPERION_HEAVY_STATE={Path('rel-state').resolve()}"
+        self.assertIn(expected, captured["argv"])
 
 
 class QuietRealScope(OwnState):
@@ -1796,7 +1923,8 @@ class QuietRealScope(OwnState):
         self.assertEqual(rc, 0)
         self.assertEqual(sib.wait(10), 128 + signal.SIGTERM)
         go6.touch()
-        self.assertEqual(p6.wait(10), 0)
+        # Cancelling a frozen sibling thaws it briefly during stop; quiet exits 0 or 75 if observed.
+        self.assertIn(p6.wait(10), (0, heavy.DISTURBED_EXIT))
 
     def test_real_scope_paused_time_excluded_from_limit_and_log(self):
         """A 4 s active-limit job paused for 3 s survives past 4 s wall, ends at ~7 s wall,

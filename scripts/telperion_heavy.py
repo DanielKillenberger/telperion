@@ -179,6 +179,10 @@ class Desk:
     def thaw(self, unit):
         return output("systemctl", "--user", "thaw", unit) is not None
 
+    def freezer_state(self, unit):
+        text = output("systemctl", "--user", "show", unit, "-p", "FreezerState", "--value")
+        return None if text is None else text.strip()
+
     def card_apps(self):
         """Card VRAM totals and GPU processes as {pid: (unit, cmd, mib)}.
 
@@ -208,12 +212,14 @@ class Desk:
         return {"total": total, "foreign": foreign, "pids": pids}
 
     def card_busy(self):
-        """Per-pid SM % from nvidia-smi pmon; empty when unavailable."""
+        """Per-pid SM % from nvidia-smi pmon; {} without a card, None when pmon fails."""
         if not shutil.which("nvidia-smi"):
             return {}
         text = output("nvidia-smi", "pmon", "-c", "1")
+        if text is None:
+            return None
         busy = {}
-        for line in (text or "").splitlines():
+        for line in text.splitlines():
             cols = line.split()
             if len(cols) >= 4 and cols[0].isdigit() and cols[1].isdigit() and cols[3].isdigit():
                 busy[int(cols[1])] = int(cols[3])
@@ -222,9 +228,13 @@ class Desk:
     def start_guard(self, files, pid, my_born, token, deadline):
         """Transient unit outside the asking scope that thaws if `quiet` dies or expires."""
         unit = f"telperion-quiet-guard-{pid}.service"
-        env_flags = [f"--setenv={k}={os.environ[k]}"
-                     for k in ("TELPERION_HEAVY_STATE", "XDG_RUNTIME_DIR", "XDG_STATE_HOME", "PATH")
-                     if k in os.environ]
+        env_flags = []
+        for k in ("TELPERION_HEAVY_STATE", "XDG_RUNTIME_DIR", "XDG_STATE_HOME", "PATH"):
+            if k in os.environ:
+                val = os.environ[k]
+                if k != "PATH" and val:
+                    val = str(Path(val).resolve())
+                env_flags.append(f"--setenv={k}={val}")
         done = subprocess.run(
             ["systemd-run", "--user", "--collect", "--quiet", "--expand-environment=no",
              f"--unit={unit}", *env_flags,
@@ -696,8 +706,13 @@ class Run:
         self.wait_mem = self.wait_card = self.wait_order = 0.0
         self.starting, self.stopped = False, None
         self.uses = []
-        pause_budget = (min(PAUSE_BUDGET_MINUTES * MINUTE, options.minutes * MINUTE)
-                        if options.card else PAUSE_BUDGET_MINUTES * MINUTE)
+        # Exclusive --card jobs are never paused and keep their original systemd time limit (R7).
+        if options.share:
+            pause_budget = min(PAUSE_BUDGET_MINUTES * MINUTE, options.minutes * MINUTE)
+        elif options.card:
+            pause_budget = 0
+        else:
+            pause_budget = PAUSE_BUDGET_MINUTES * MINUTE
         self.job = {
             "pid": os.getpid(), "born": born(os.getpid()), "since": desk.now(), "state": "waiting",
             "unit": f"telperion-heavy-{os.getpid()}.scope", "worktree": worktree(Path.cwd()),
@@ -860,13 +875,14 @@ class Run:
         save(self.files, job)
         rules = [f"MemoryMax={job['mem']}G", "MemorySwapMax=0", "CPUWeight=20", "IOWeight=20",
                  f"TimeoutStopSec={KILL_AFTER}"]
-        env = {k: v for k, v in os.environ.items() if k not in ("TELPERION_CARD", "TELPERION_UNIT")}
-        env["TELPERION_UNIT"] = job["unit"]
+        env = {k: v for k, v in os.environ.items() if k != "TELPERION_CARD"}
         for name in ("RAYON_NUM_THREADS", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS"):
             env[name] = str(self.threads)
         if job["card"]:
-            # Kernel backstop leaves room for pause_budget; follow() enforces the active limit.
-            rules.append(f"RuntimeMaxSec={job['minutes'] * MINUTE + job['pause_budget'] + KILL_AFTER}")
+            # Exclusive --card keeps the exact systemd RuntimeMaxSec; --share adds pause headroom
+            # while follow() enforces the active time limit.
+            extra = (job["pause_budget"] + KILL_AFTER) if job["share"] else 0
+            rules.append(f"RuntimeMaxSec={job['minutes'] * MINUTE + extra}")
             env["TELPERION_CARD"] = "1"  # tells ue-visual-qa.sh not to take the lock again
             self.keeper = keeper(job["unit"])
         self.starting = True  # a signal now waits until the scope can be ended
@@ -920,7 +936,9 @@ class Run:
     def follow(self):
         """Waits for the command; its exit code, or LIMIT_EXIT at the time limit."""
         begun, sample, timed_out = time.monotonic(), 1, False
-        limit_s = self.job["minutes"] * MINUTE if self.job["card"] else None
+        # Exclusive --card uses systemd's RuntimeMaxSec directly (R7); --share excludes paused time.
+        limit_s = self.job["minutes"] * MINUTE if self.job["share"] else None
+        key = job_key(self.job)
         while True:
             self.read_peak()
             try:
@@ -930,7 +948,7 @@ class Run:
                 pass
             if limit_s is not None:
                 now = self.desk.now()
-                active = now - self.job["started"] - paused_seconds(self.files, self.job["unit"], now)
+                active = now - self.job["started"] - paused_seconds(self.files, key, now)
                 if active >= limit_s and self.child.poll() is None:
                     timed_out = True
                     end_scope(self.job["unit"])
@@ -979,7 +997,7 @@ class Run:
             if diff and waited > 0:
                 best = max(range(3), key=lambda idx: raw[idx])
                 splits[best] = max(0, splits[best] + diff)
-            paused = paused_seconds(self.files, job["unit"], now)
+            paused = paused_seconds(self.files, job_key(job), now)
             line = {
                 "ended": round(now), "worktree": job["worktree"], "command": job["command"],
                 "waited": waited,
@@ -1249,13 +1267,16 @@ def read_json(path):
         return {}
 
 
-def paused_seconds(files, unit, now):
-    """Total seconds `unit` has spent paused: committed plus any live quiet window."""
-    entry = read_json(files.pauses).get(unit)
+def paused_seconds(files, key, now):
+    """Total seconds job `key` has spent paused: live state read before committed totals
+    (reverse of commit order) so a concurrent transition never drops or double-counts a window."""
+    state = read_json(files.quiet_state)
+    entry = read_json(files.pauses).get(key)
     total = float(entry.get("total", 0.0)) if isinstance(entry, dict) else 0.0
     last_token = entry.get("token") if isinstance(entry, dict) else None
-    state = read_json(files.quiet_state)
-    if (state and unit in state.get("units", ()) and state.get("token") != last_token
+    keys = state.get("keys") if isinstance(state.get("keys"), dict) else {}
+    in_live = key in keys.values()
+    if (state and in_live and state.get("token") != last_token
             and isinstance(state.get("since"), (int, float))):
         cap = state.get("deadline", now) + 1.0
         total += max(0.0, min(now, cap) - state["since"])
@@ -1266,38 +1287,60 @@ def is_paused(files, unit):
     return unit in read_json(files.quiet_state).get("units", ())
 
 
-def commit_pause(files, state, now, active_units=()):
+def commit_pause(files, state, now, units_done, active_keys=()):
     """Adds this quiet window's paused seconds to pauses.json (idempotent per token)."""
     pauses = read_json(files.pauses)
     token = state.get("token")
+    keys = state.get("keys") if isinstance(state.get("keys"), dict) else {}
     cap = state.get("deadline", now) + 1.0
     dur = max(0.0, min(now, cap) - state.get("since", now))
-    for unit in state.get("units", ()):
-        entry = pauses.get(unit) if isinstance(pauses.get(unit), dict) else {}
+    for unit in units_done:
+        key = keys.get(unit)
+        if not key:
+            continue
+        entry = pauses.get(key) if isinstance(pauses.get(key), dict) else {}
         if entry.get("token") != token:
-            pauses[unit] = {"total": round(float(entry.get("total", 0.0)) + dur, 3),
-                            "token": token, "at": round(now, 3)}
-    keep = set(active_units)
-    pruned = {u: e for u, e in pauses.items()
-              if isinstance(e, dict) and (u in keep or now - float(e.get("at", 0)) <= 60)}
+            pauses[key] = {"total": round(float(entry.get("total", 0.0)) + dur, 3),
+                           "token": token, "at": round(now, 3)}
+    keep = set(active_keys)
+    pruned = {k: e for k, e in pauses.items()
+              if isinstance(e, dict) and (k in keep or now - float(e.get("at", 0)) <= 60)}
     save_as(files.pauses, json.dumps(pruned))
 
 
-def finish_quiet(desk, files, token, active_units=None):
-    """Thaws units of `token`'s quiet window, commits paused time and clears quiet_state."""
+def finish_quiet(desk, files, token, active_keys=None):
+    """Thaws units of `token`'s quiet window, commits paused time and clears quiet_state.
+
+    Returns True when every surviving target has resumed; keeps recovery state for any
+    live scope that failed to thaw so the guard or a later caller can retry.
+    """
     state = read_json(files.quiet_state)
     if not state or state.get("token") != token:
-        return False
+        return True
+    done, still_frozen = [], []
+    scopes = desk.scopes()
     for unit in state.get("units", ()):
-        desk.thaw(unit)
-    if active_units is None:
-        active_units = {j["unit"] for j in tickets(files, desk.scopes() or {})}
-    commit_pause(files, state, desk.now(), active_units)
+        if desk.thaw(unit):
+            done.append(unit)
+        else:
+            scopes = desk.scopes()
+            if scopes is not None and (unit not in scopes or desk.freezer_state(unit) != "frozen"):
+                done.append(unit)
+            else:
+                still_frozen.append(unit)
+    if active_keys is None:
+        active_keys = {job_key(j) for j in tickets(files, scopes or {})}
+    if done:
+        commit_pause(files, state, desk.now(), done, active_keys)
+    if still_frozen:
+        state["units"] = still_frozen
+        save_as(files.quiet_state, json.dumps(state))
+        return False
     files.quiet_state.unlink(missing_ok=True)
     return True
 
 
-def reap_stale_quiet(desk, files, active_units=None):
+def reap_stale_quiet(desk, files, active_keys=None):
     """Thaws and clears a quiet window left behind by a killed or expired caller."""
     state = read_json(files.quiet_state)
     if not state:
@@ -1305,8 +1348,8 @@ def reap_stale_quiet(desk, files, active_units=None):
     pid, expected = state.get("pid"), state.get("born")
     alive = isinstance(pid, int) and born(pid) == expected
     if not alive or desk.now() >= state.get("deadline", 0):
-        finish_quiet(desk, files, state.get("token"), active_units)
-        desk.stop_guard(state.get("guard"))
+        if finish_quiet(desk, files, state.get("token"), active_keys):
+            desk.stop_guard(state.get("guard"))
         return True
     return False
 
@@ -1331,25 +1374,25 @@ def ancestor_scopes(pid=None):
 
 
 def own_scope():
-    """The queue scope this process runs in: cgroup first, TELPERION_UNIT fallback for tests."""
+    """The queue scope this process actually runs in (kernel cgroup membership only)."""
     group = os.path.basename(proc(os.getpid(), "cgroup").decode(errors="replace").strip())
     if group.startswith("telperion-heavy-") and group.endswith(".scope"):
         return group
-    unit = os.environ.get("TELPERION_UNIT", "")
-    if unit.startswith("telperion-heavy-") and unit.endswith(".scope"):
-        return unit
     return None
 
 
 def pause_budget_of(job):
-    """Total paused seconds a running job's limits allow (0 for an old-script card job)."""
-    if "pause_budget" in job:
-        return job["pause_budget"]
-    return 0 if job.get("card") else PAUSE_BUDGET_MINUTES * MINUTE
+    """Total paused seconds a running job's limits allow (0 for legacy or exclusive card tickets)."""
+    return job.get("pause_budget", 0)
 
 
-def check_disturbance(desk, allowed_scopes, baseline_pids):
-    """Returns (reason, outside_pids) if an outside GPU job disturbs the quiet window."""
+def check_disturbance(desk, allowed_scopes, baseline_pids, frozen_units=()):
+    """Returns (reason, outside_pids) if an outside GPU job or an early-resumed sibling disturbs quiet."""
+    if frozen_units:
+        scopes = desk.scopes() or {}
+        for unit in frozen_units:
+            if unit in scopes and desk.freezer_state(unit) != "frozen":
+                return f"paused scope {unit} resumed early", set()
     apps = desk.card_apps()
     if apps is None:
         return None, set()
@@ -1361,19 +1404,22 @@ def check_disturbance(desk, allowed_scopes, baseline_pids):
     for pid, (unit, cmd, _used) in apps["pids"].items():
         if unit in allowed_scopes:
             continue
-        if not unit and born(pid) is None:
-            continue
         if b"telperion" in cmd:
             return f"unqueued telperion process {pid} on the card", set()
         if baseline_pids is not None and pid not in baseline_pids:
             return f"outside GPU process {pid} started on the card", set()
+        if baseline_pids is None and not unit and born(pid) is None:
+            continue
         outside.add(pid)
-    for pid, sm in desk.card_busy().items():
+    busy = desk.card_busy()
+    if busy is None:
+        return "nvidia-smi pmon gave no reading", set()
+    for pid, sm in busy.items():
         if sm < FOREIGN_SM:
             continue
         unit = (apps["pids"][pid][0] if pid in apps["pids"]
                 else os.path.basename(proc(pid, "cgroup").decode(errors="replace").strip()))
-        if unit in allowed_scopes or (not unit and born(pid) is None):
+        if unit in allowed_scopes:
             continue
         return f"outside GPU process {pid} active at {sm} %", set()
     return None, outside
@@ -1413,7 +1459,8 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
             signal.signal(each, stop)
 
     q_lock = queue_lock = guard = None
-    units, token, active_units = [], None, ()
+    units, token, active_keys = [], None, None
+    thaw_failed = False
     try:
         while True:
             if stdin_eof(stdin_fd):
@@ -1423,6 +1470,12 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
                 time.sleep(0.1)
                 continue
             reap_stale_quiet(desk, files)
+            if files.quiet_state.exists():
+                fcntl.flock(q_lock, fcntl.LOCK_UN)
+                q_lock.close()
+                q_lock = None
+                time.sleep(0.25)
+                continue
             queue_lock = lock(files.queue, tries=10)
             if not queue_lock:
                 fcntl.flock(q_lock, fcntl.LOCK_UN)
@@ -1450,10 +1503,11 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
             pauses = read_json(files.pauses)
             wait_s = 0.0
             for one in targets:
-                if paused_seconds(files, one["unit"], now) + seconds > pause_budget_of(one):
+                key = job_key(one)
+                if paused_seconds(files, key, now) + seconds > pause_budget_of(one):
                     wait_s = max(wait_s, 0.5)
                 else:
-                    last = float((pauses.get(one["unit"]) or {}).get("at", 0))
+                    last = float((pauses.get(key) or {}).get("at", 0))
                     if now - last < QUIET_GAP:
                         wait_s = max(wait_s, QUIET_GAP - (now - last))
             if wait_s > 0:
@@ -1466,13 +1520,14 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
                     return 0
                 continue
             units = [j["unit"] for j in targets]
-            active_units = {j["unit"] for j in jobs}
+            keys_map = {j["unit"]: job_key(j) for j in targets}
+            active_keys = {job_key(j) for j in jobs}
             deadline = now + seconds
             token = f"{os.getpid()}-{time.time_ns()}"
             my_born = born(os.getpid()) or 0.0
             if units:
                 state = {"token": token, "pid": os.getpid(), "born": my_born, "owner": owner,
-                         "units": units, "since": now, "deadline": deadline, "guard": None}
+                         "units": units, "keys": keys_map, "since": now, "deadline": deadline, "guard": None}
                 save_as(files.quiet_state, json.dumps(state))
                 guard = desk.start_guard(files, os.getpid(), my_born, token, deadline)
                 if not guard:
@@ -1482,12 +1537,36 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
                     return 1
                 state["guard"] = guard
                 save_as(files.quiet_state, json.dumps(state))
+            frozen = []
             for u in units:
-                desk.freeze(u)
+                if desk.freeze(u):
+                    frozen.append(u)
+                elif u in (desk.scopes() or {}):
+                    if frozen:
+                        state["units"] = frozen
+                        save_as(files.quiet_state, json.dumps(state))
+                    else:
+                        files.quiet_state.unlink(missing_ok=True)
+                        desk.stop_guard(guard)
+                        guard = None
+                    units = frozen
+                    say(f"quiet window aborted: could not freeze {u}")
+                    return 1
+            if units and not frozen:
+                files.quiet_state.unlink(missing_ok=True)
+                desk.stop_guard(guard)
+                guard = None
+            elif len(frozen) != len(units):
+                state["units"] = frozen
+                save_as(files.quiet_state, json.dumps(state))
+            units = frozen
             if units and QUIET_DRAIN > 0:
                 time.sleep(QUIET_DRAIN)
+            if desk.now() >= deadline:
+                say(f"quiet window ended at its {seconds} s limit before readiness")
+                return LIMIT_EXIT
             allowed = {owner} | set(units)
-            why, baseline = check_disturbance(desk, allowed, None)
+            why, baseline = check_disturbance(desk, allowed, None, units)
             if why:
                 say(f"quiet window disturbed: {why}")
                 return DISTURBED_EXIT
@@ -1501,23 +1580,37 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
                 ready, _, _ = select.select([stdin_fd], [], [], min(left, QUIET_POLL))
                 if ready:
                     if os.read(stdin_fd, 64) == b"":
-                        why, _ = check_disturbance(desk, allowed, baseline)
+                        if desk.now() >= deadline:
+                            say(f"quiet window ended at its {seconds} s limit before the caller finished")
+                            return LIMIT_EXIT
+                        why, _ = check_disturbance(desk, allowed, baseline, units)
                         if why:
                             say(f"quiet window disturbed: {why}")
                             return DISTURBED_EXIT
-                        return 0
+                        break
                 else:
-                    why, _ = check_disturbance(desk, allowed, baseline)
+                    why, _ = check_disturbance(desk, allowed, baseline, units)
                     if why:
                         say(f"quiet window disturbed: {why}")
                         return DISTURBED_EXIT
+            if units:
+                if finish_quiet(desk, files, token, active_keys):
+                    desk.stop_guard(guard)
+                    units = []
+                else:
+                    thaw_failed = True
+                    say("error: could not thaw all paused scopes; recovery guard kept active")
+                    return 1
+            return 0
     except Stopped as stopped:
         return 128 + stopped.args[0]
     finally:
         ignore_signals()
-        if units:
-            finish_quiet(desk, files, token, active_units)
-            desk.stop_guard(guard)
+        if units and not thaw_failed:
+            if finish_quiet(desk, files, token, active_keys):
+                desk.stop_guard(guard)
+            else:
+                say("error: could not thaw all paused scopes; recovery guard kept active")
         for held in (queue_lock, q_lock):
             if held:
                 fcntl.flock(held, fcntl.LOCK_UN)
@@ -1550,18 +1643,29 @@ def _thaw(desk, files, pid, expected_born, token, deadline):
     prev = {each: signal.getsignal(each) for each in SIGNALS}
     ignore_signals()
     try:
-        held = lock(files.quiet, tries=20)
-        if held:
-            try:
-                finish_quiet(desk, files, token)
-            finally:
-                fcntl.flock(held, fcntl.LOCK_UN)
-                held.close()
-        else:
-            state = read_json(files.quiet_state)
-            if state.get("token") == token:
+        for attempt in range(10):
+            held = lock(files.quiet, tries=20)
+            if held:
+                try:
+                    if finish_quiet(desk, files, token):
+                        return 0
+                finally:
+                    fcntl.flock(held, fcntl.LOCK_UN)
+                    held.close()
+            else:
+                state = read_json(files.quiet_state)
+                if state.get("token") != token:
+                    return 0
+                still = False
                 for unit in state.get("units", ()):
-                    desk.thaw(unit)
+                    if not desk.thaw(unit):
+                        scopes = desk.scopes() or {}
+                        if unit in scopes and desk.freezer_state(unit) == "frozen":
+                            still = True
+                if not still:
+                    return 0
+            if attempt < 9:
+                time.sleep(0.5)
     finally:
         for each, handler in prev.items():
             signal.signal(each, handler)
