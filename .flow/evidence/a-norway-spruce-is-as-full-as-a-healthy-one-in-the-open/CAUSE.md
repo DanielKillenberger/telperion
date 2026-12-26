@@ -70,6 +70,41 @@ Seeds 1 and 5, single runs beside other work. The full-tree triangles above are 
 
 At 12 years the steps carry half to four fifths more, above the spec's quarter: the choice is the host's.
 
+## In the distance (R4)
+
+On `e7e7f8846`'s leaf law with the new rows; to be repeated once the final law has merged.
+
+**Our own forest**, the preset's seed, cover against the tree with every leaf and twig drawn, near and far way, two suns (`far_cover.rs`'s test run at three ages; promise .95 to 1.05):
+
+| Age | 25 m | 50 m | 100 m | 200 m |
+| --- | --- | --- | --- | --- |
+| 12 | 1.00 | 1.02 | 1.00-1.01 | 1.00-1.01 |
+| 30 | .99-1.00 | 1.01 | .98 | 1.00 |
+| 60 | .99-1.00 | 1.01 | 1.01 | 1.00 |
+
+Light is inside the test's bar everywhere.
+
+**Three.js steps**, WebGL on an RTX 3080 (`three-steps.mjs`), the preset's seed at 12, 30 and 60 years, a second at 9: cover 98.8 to 100.2 %, from one side never under 96.3 %, outline within two pixels. With the sun behind the camera three steps are brighter than the 110 % allowed:
+
+| Step | Seen from | Proposed | Shipped |
+| --- | --- | --- | --- |
+| 30 years, groups of 7 cm | 18 m | 112.5 % | no such step |
+| 60 years, groups of 3.2 m | 800 m | 110.9 % | 108.9 % |
+| 60 years, groups of 2.3 m | 566 m | 110.8 % | 104.8 % |
+
+The shipped spruce passes the bar once as well: 111.0 % at 30 years in groups of 10 cm, where the proposed one reads 109.7 %.
+
+**Triangles of the preset's own seed**, all steps together. It costs more than seeds 1 and 5 above:
+
+| Age | Finest step | Shipped | Proposed | More |
+| --- | --- | --- | --- | --- |
+| 12 | 20 cm | 11.3k | 20.1k | 78 % |
+| 30 | 20 cm | 112k | 139k | 24 % |
+| 30 | 10 cm | 336k | 454k | 35 % |
+| 60 | 20 cm | 415k | 442k | 6 % |
+
+At 30 years one step costs 18 to 45 % more than the same step did, from the coarsest to 10 cm. Asked for 7 cm, the shipped tree stops at 10 cm; the proposed one makes the 7 cm step, 313k triangles more.
+
 ## The causes
 
 **1. Leaf the tree grew is never drawn.** The grower gives a 30-year spruce 250 to 290 m² of leaf and shades the crown with all of it. The packer then seats that leaf as needle shoots of one length, and a shoot goes only where a twig is long enough (`allocate_conifer_spans`). What finds no twig is dropped and nothing says so. Ten seeds, `e7e7f8846`:
