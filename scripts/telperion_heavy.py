@@ -76,6 +76,8 @@ MARGIN = 1.25  # headroom over past peak
 SETTLE = 60  # seconds a running job runs before its counted memory may lower
 STEADY = 30  # seconds a running job's peak must hold steady before its count lowers
 RUN_MARGIN = 1.35  # headroom over a running job's steady peak
+GPU_SETTLE = 15  # seconds a running shared job runs before its counted video memory may lower
+GPU_STEADY = 10  # seconds a running shared job's video memory peak must hold steady first
 MIN_RAM = 0.5  # GB floor for counted memory
 MIN_VRAM = 0.25  # GB floor for counted shared video memory
 SHORT_FAIL = 30  # seconds: shorter non-zero runs are ignored when learning estimates
@@ -444,12 +446,11 @@ def everyone(files, scopes):
 # Admission
 
 def work_key(command, worktree_path=None):
-    """What names the same work across worktrees, slices, hashes and file arguments."""
+    """What names the same work across worktrees, hashes and file arguments."""
     text = command
     if worktree_path and len(worktree_path) > 1:
         text = re.sub(re.escape(worktree_path) + r"(?=$|/|\s)", "<WT>", text)
     text = WORKTREE_RE.sub("<WT>", text)
-    text = SLICE_RE.sub(r"slice:*/\1", text)
     text = HASH_RE.sub("-<HASH>", text)
     tokens = text.split()
     out, i = [], 0
@@ -487,8 +488,14 @@ def work_key(command, worktree_path=None):
     return " ".join(out)
 
 
+def slice_fallback(key):
+    """Pooled key across nextest slices of the same gate, or None when `key` has no slice."""
+    pooled = SLICE_RE.sub(r"slice:*/\1", key)
+    return pooled if pooled != key else None
+
+
 def add_history(history, lines):
-    """Records qualifying finished runs by their work key."""
+    """Records qualifying finished runs by their work key and pooled slice fallback."""
     for line in lines:
         command = line.get("command")
         if not command:
@@ -497,16 +504,28 @@ def add_history(history, lines):
             continue
         key = work_key(command, line.get("worktree"))
         history.setdefault(key, deque(maxlen=HISTORY)).append(line)
+        pooled = slice_fallback(key)
+        if pooled:
+            history.setdefault(pooled, deque(maxlen=HISTORY)).append(line)
+
+
+def _history_values(history, job, extract):
+    """Values extracted from this work's own history, falling back to pooled slices when empty."""
+    key = work_key(job["command"], job.get("worktree"))
+    values = extract(history.get(key, ()))
+    if values:
+        return values
+    pooled = slice_fallback(key)
+    return extract(history.get(pooled, ())) if pooled else []
 
 
 def estimate(history, job):
     """Expected (mem_gb, vram_gb) from past runs of the same work."""
-    runs = history.get(work_key(job["command"], job.get("worktree")), ())
-    ram_peaks = [run["peak_gb"] for run in runs if run.get("peak_gb") is not None]
+    ram_peaks = _history_values(history, job, lambda runs: [run["peak_gb"] for run in runs if run.get("peak_gb") is not None])
     mem = min(job["mem"], max(MIN_RAM, max(ram_peaks) * MARGIN)) if ram_peaks else float(job["mem"])
     vram = float(job["vram"])
     if job.get("share"):
-        gpu_peaks = [run["peak_gpu_gb"] for run in runs if run.get("peak_gpu_gb") is not None]
+        gpu_peaks = _history_values(history, job, lambda runs: [run["peak_gpu_gb"] for run in runs if run.get("peak_gpu_gb") is not None])
         if gpu_peaks:
             vram = min(vram, max(MIN_VRAM, max(gpu_peaks) * MARGIN))
     return round(mem, 3), round(vram, 3)
@@ -516,9 +535,10 @@ def run_times(history, job):
     """Qualifying past run times in seconds for this work; excludes signal kills."""
     if not job.get("command"):
         return []
-    runs = history.get(work_key(job["command"], job.get("worktree")), ())
-    return [run["ran"] for run in runs
-            if run.get("ran") is not None and (run.get("exit", 0) < 128 or run.get("limit"))]
+    return _history_values(history, job, lambda runs: [
+        run["ran"] for run in runs
+        if run.get("ran") is not None and (run.get("exit", 0) < 128 or run.get("limit"))
+    ])
 
 
 def estimate_ran(history, job):
@@ -586,7 +606,8 @@ def counted_vram(job, now_mib, now):
         return peak
     started, peak_at = job.get("started"), job.get("gpu_peak_at")
     if now is not None and started is not None and peak_at is not None and peak > 0:
-        if now - started >= SETTLE and now - peak_at >= STEADY and peak <= (job.get("gpu_peak_gb") or 0.0) + 0.064:
+        if (now - started >= GPU_SETTLE and now - peak_at >= GPU_STEADY
+                and peak <= (job.get("gpu_peak_gb") or 0.0) + 0.064):
             return min(est, max(MIN_VRAM, peak * RUN_MARGIN))
     return est
 

@@ -1084,16 +1084,22 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
                     if due > t:
                         cands.append(due)
             if has_smart:
-                for start, end, _ in running.values():
+                gpu_settle = getattr(module, "GPU_SETTLE", module.SETTLE)
+                gpu_steady = getattr(module, "GPU_STEADY", module.STEADY)
+                for start, end, rj in running.values():
                     dur = max(1, end - start)
-                    if profile == "const":
-                        wake = start + max(module.SETTLE, module.STEADY)
-                    elif profile == "ramp":
-                        wake = max(start + module.SETTLE, start + dur * 0.5 + module.STEADY)
-                    else:
-                        wake = max(start + module.SETTLE, start + min(60, dur * 0.5) + module.STEADY)
-                    if t < wake < end:
-                        cands.append(wake)
+                    pairs = ((module.SETTLE, module.STEADY),)
+                    if rj.get("share") and (gpu_settle, gpu_steady) != (module.SETTLE, module.STEADY):
+                        pairs += ((gpu_settle, gpu_steady),)
+                    for settle_s, steady_s in pairs:
+                        if profile == "const":
+                            wake = start + max(settle_s, steady_s)
+                        elif profile == "ramp":
+                            wake = max(start + settle_s, start + dur * 0.5 + steady_s)
+                        else:
+                            wake = max(start + settle_s, start + min(60, dur * 0.5) + steady_s)
+                        if t < wake < end:
+                            cands.append(wake)
         if not cands:
             raise ValueError(f"replay could not admit {len(waiting)} job(s)")
         nt = min(cands)
@@ -1156,12 +1162,16 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
 
 
 class Counting(unittest.TestCase):
-    def test_work_key_groups_same_work_across_worktrees_slices_hashes_and_args(self):
+    def test_work_key_groups_same_work_across_worktrees_hashes_and_args_and_separates_slices(self):
         a = ("sh -c cargo-nextest nextest run -E 'package(telperion-render)' --partition slice:2/12 "
              "--user-config-file /home/daniel/.mergefoundry/delegation/worktrees/aaaa-1111/.config/nextest.toml")
+        a2 = ("sh -c cargo-nextest nextest run -E 'package(telperion-render)' --partition slice:2/12 "
+              "--user-config-file /home/daniel/.mergefoundry/delegation/worktrees/bbbb-2222/.config/nextest.toml")
         b = ("sh -c cargo-nextest nextest run -E 'package(telperion-render)' --partition slice:9/12 "
              "--user-config-file /home/daniel/.mergefoundry/delegation/worktrees/bbbb-2222/.config/nextest.toml")
-        self.assertEqual(heavy.work_key(a), heavy.work_key(b))
+        self.assertEqual(heavy.work_key(a), heavy.work_key(a2))
+        self.assertNotEqual(heavy.work_key(a), heavy.work_key(b))
+        self.assertEqual(heavy.slice_fallback(heavy.work_key(a)), heavy.slice_fallback(heavy.work_key(b)))
         self.assertEqual(
             heavy.work_key("target/sweep/species.sh target/sweep/teak.json target/sweep/oak.json"),
             heavy.work_key("target/sweep/species.sh target/sweep/lime.json target/sweep/birch.json"),
@@ -1209,20 +1219,51 @@ class Counting(unittest.TestCase):
         small_ask = {**asks, "mem": 2, "vram": 1}
         self.assertEqual(heavy.estimate(history, small_ask), (2.0, 1.0))
 
+    def test_gate_part_uses_own_slice_history_and_falls_back_when_absent(self):
+        history = {}
+        cmd = lambda n: f"sh -c cargo-nextest nextest run -E 'package(telperion-render)' --partition slice:{n}/12"
+        heavy.add_history(history, [
+            {"command": cmd(4), "worktree": "/w/one", "peak_gb": 0.6, "peak_gpu_gb": 0.96, "ran": 40, "exit": 0},
+            {"command": cmd(5), "worktree": "/w/two", "peak_gb": 2.4, "peak_gpu_gb": 2.0, "ran": 120, "exit": 0},
+        ])
+        part = lambda n: {**job(n, 0, 4, share=True, vram=3), "command": cmd(n), "worktree": "/w/three"}
+        # Part 4 is counted for its own past peak (0.6*1.25=0.75 RAM, 0.96*1.25=1.2 VRAM), not part 5's.
+        self.assertEqual(heavy.estimate(history, part(4)), (0.75, 1.2))
+        self.assertEqual(heavy.estimate_ran(history, part(4)), 50.0)
+        # Part 5 keeps its own larger peak.
+        self.assertEqual(heavy.estimate(history, part(5)), (3.0, 2.5))
+        self.assertEqual(heavy.estimate_ran(history, part(5)), 150.0)
+        # Part 7 has no history of its own and keeps today's pooled slice estimate (from parts 4 and 5).
+        self.assertEqual(heavy.estimate(history, part(7)), (3.0, 2.5))
+        self.assertEqual(heavy.estimate_ran(history, part(7)), 150.0)
+        # A brand-new slice family with no pooled history falls back to asked caps.
+        other = {**job(1, 0, 4, share=True, vram=3), "command": "cargo test --partition slice:1/6", "worktree": "/w/three"}
+        self.assertEqual(heavy.estimate(history, other), (4.0, 3.0))
+        self.assertIsNone(heavy.estimate_ran(history, other))
+
     def test_running_job_lowers_count_only_after_settle_and_steady_and_snaps_back_on_growth(self):
         desk = FakeDesk(free=12)
         running = {**job(1, 0, 8, share=True, vram=4), "started": 100, "need_mem": 8.0, "need_vram": 4.0,
-                   "peak_gb": 2.0, "peak_at": 110, "gpu_peak_gb": 1.0, "gpu_peak_at": 110}
+                   "peak_gb": 2.0, "peak_at": 110, "gpu_peak_gb": 1.0, "gpu_peak_at": 102}
         scopes = {"u1": {"max": 8 * GB, "now": 2 * GB, "peak": 2 * GB}}
         card = {**QUIET, "scopes": {"u1": 1024}}
-        # Before SETTLE (100 + 60): full 8 GB RAM and 4 GB VRAM counted -> promised = 6 GB RAM, 3 GB VRAM.
+        # Before GPU_SETTLE (100 + 15): full 4 GB VRAM counted -> promised = 3 GB VRAM.
+        self.assertAlmostEqual(heavy.unclaimed(card, [running], 114)["free"], 9000 - 3072, places=0)
+        # At GPU_SETTLE (115) with gpu_peak_at=102 (13s >= GPU_STEADY): VRAM lowers to 1.0*1.35=1.35 GB.
+        self.assertAlmostEqual(heavy.unclaimed(card, [running], 115)["free"], 9000 - 0.35 * 1024, places=0)
+        # If GPU peak is not yet steady (gpu_peak_at=110, only 5s < GPU_STEADY): stays at full 4 GB until 120.
+        gpu_rising = {**running, "gpu_peak_at": 110}
+        self.assertAlmostEqual(heavy.unclaimed(card, [gpu_rising], 119)["free"], 9000 - 3072, places=0)
+        self.assertAlmostEqual(heavy.unclaimed(card, [gpu_rising], 120)["free"], 9000 - 0.35 * 1024, places=0)
+        # If live VRAM jumps past recorded gpu_peak_gb + 64 MiB: immediately cancels VRAM discount.
+        gpu_spiked = {**QUIET, "scopes": {"u1": 1200}}
+        self.assertAlmostEqual(heavy.unclaimed(gpu_spiked, [running], 120)["free"], 9000 - (4096 - 1200), places=0)
+        # Before RAM SETTLE (100 + 60): full 8 GB RAM counted -> promised = 6 GB RAM.
         self.assertAlmostEqual(heavy.room(desk, scopes, [running], 159), 4.0, places=2)
-        self.assertAlmostEqual(heavy.unclaimed(card, [running], 159)["free"], 9000 - 3072, places=0)
-        # At SETTLE (160) with peak_at=110 (50s >= STEADY): RAM counts 2.0*1.35=2.7, VRAM counts 1.0*1.35=1.35.
+        # At RAM SETTLE (160) with peak_at=110 (50s >= STEADY): RAM counts 2.0*1.35=2.7.
         self.assertAlmostEqual(heavy.room(desk, scopes, [running], 160), 10.0 - 0.7, places=2)
-        self.assertAlmostEqual(heavy.unclaimed(card, [running], 160)["free"], 9000 - 0.35 * 1024, places=0)
-        # If peak is not yet steady (peak_at = 140, only 20s < STEADY): stays at full 8 GB.
-        rising = {**running, "peak_at": 140, "gpu_peak_at": 140}
+        # If RAM peak is not yet steady (peak_at = 140, only 20s < STEADY): stays at full 8 GB.
+        rising = {**running, "peak_at": 140}
         self.assertAlmostEqual(heavy.room(desk, scopes, [rising], 160), 4.0, places=2)
         # If live cgroup peak jumps past recorded peak + 64 MiB: immediately cancels discount.
         spiked = {"u1": {"max": 8 * GB, "now": 2 * GB, "peak": int(2.2 * GB)}}
@@ -1999,6 +2040,82 @@ class ShortJobsAndDrain(OwnState):
         self.assertLessEqual(after["max_alone_wait_s"], 910, after)
         self.assertLess(after["card_wait_s"], before["card_wait_s"] * 0.70, (before, after))
         self.assertLessEqual(after["card_under50_s"], before["card_under50_s"] - 180, (before, after))
+        self.assertEqual((after["ram_overshoots"], after["vram_overshoots"], after["alone_overlaps"]), (0, 0, 0))
+
+    def test_per_slice_history_and_faster_gpu_settle_cut_gate_burst_wait_without_overshoot(self):
+        # 6 gate slices arriving together: slice 5 peaked at 2.1 GB, the others at 0.9 GB.
+        # Under pooled history + 60 s GPU settle, each needs 2.1*1.25+1 = 3.625 GB and never settles
+        # during a 50 s run, so only 2 fit on 8.24 GB free. With R1+R2, light slices use their own
+        # history and running jobs release unused VRAM at 15 s (10 s steady), admitting more at once.
+        t0 = 1_000_000
+        cmd = lambda n: f"sh -c cargo-nextest nextest run -E 'package(telperion-render)' --partition slice:{n}/12"
+        pre = [
+            {"ended": t0 - 200, "worktree": "/w/base", "command": cmd(n),
+             "waited": 0, "ran": 50, "asked_gb": 4, "peak_gb": 0.6, "card": True, "share": True,
+             "asked_gpu_gb": 3, "peak_gpu_gb": 2.1 if n == 5 else 0.9, "card_use": 20, "exit": 0, "limit": False}
+            for n in range(1, 7)
+        ]
+        rows = [
+            {"ended": t0 + 50, "worktree": "/w/run", "command": cmd(n),
+             "waited": 0, "ran": 50, "asked_gb": 4, "peak_gb": 0.6, "card": True, "share": True,
+             "asked_gpu_gb": 3, "peak_gpu_gb": 2.1 if n == 5 else 0.9, "card_use": 20, "exit": 0, "limit": False}
+            for n in range(1, 7)
+        ]
+
+        class OldGpuSettle:
+            GB, MINUTE, PATIENCE, RESERVE = heavy.GB, heavy.MINUTE, heavy.PATIENCE, heavy.RESERVE
+            RANK_PATIENCE = heavy.RANK_PATIENCE
+            SHARED, ALONE, SETTLE, STEADY = heavy.SHARED, heavy.ALONE, heavy.SETTLE, heavy.STEADY
+            CARD_MINUTES, MOST_MINUTES = heavy.CARD_MINUTES, heavy.MOST_MINUTES
+            turn_of = staticmethod(heavy.turn_of)
+            room = staticmethod(heavy.room)
+            serve_order = staticmethod(heavy.serve_order)
+            refusal = staticmethod(heavy.refusal)
+            drain_end = staticmethod(heavy.drain_end)
+            estimate_ran = staticmethod(heavy.estimate_ran)
+
+            @staticmethod
+            def add_history(history, lines):
+                for line in lines:
+                    key = heavy.SLICE_RE.sub(r"slice:*/\1", heavy.work_key(line["command"], line.get("worktree")))
+                    history.setdefault(key, heavy.deque(maxlen=heavy.HISTORY)).append(line)
+
+            @staticmethod
+            def estimate(history, job_w):
+                key = heavy.SLICE_RE.sub(r"slice:*/\1", heavy.work_key(job_w["command"], job_w.get("worktree")))
+                runs = history.get(key, ())
+                rp = [r["peak_gb"] for r in runs if r.get("peak_gb") is not None]
+                gp = [r["peak_gpu_gb"] for r in runs if r.get("peak_gpu_gb") is not None]
+                mem = min(job_w["mem"], max(heavy.MIN_RAM, max(rp) * heavy.MARGIN)) if rp else float(job_w["mem"])
+                vram = min(job_w["vram"], max(heavy.MIN_VRAM, max(gp) * heavy.MARGIN)) if gp else float(job_w["vram"])
+                return round(mem, 3), round(vram, 3)
+
+            @staticmethod
+            def unclaimed(card, running, now=None):
+                if not card:
+                    return card
+                promised = 0.0
+                for j in running:
+                    if not j.get("share"):
+                        continue
+                    now_mib = card["scopes"].get(j["unit"], 0)
+                    est = heavy.need_vram(j)
+                    peak = max(j.get("gpu_peak_gb") or 0.0, now_mib / 1024)
+                    if peak > est:
+                        counted = peak
+                    elif (now is not None and j.get("started") is not None and j.get("gpu_peak_at") is not None
+                          and peak > 0 and now - j["started"] >= heavy.SETTLE
+                          and now - j["gpu_peak_at"] >= heavy.STEADY
+                          and peak <= (j.get("gpu_peak_gb") or 0.0) + 0.064):
+                        counted = min(est, max(heavy.MIN_VRAM, peak * heavy.RUN_MARGIN))
+                    else:
+                        counted = est
+                    promised += max(0.0, counted * 1024 - now_mib)
+                return {**card, "free": card["free"] - promised}
+
+        before = replay(rows, module=OldGpuSettle, pre_rows=pre, avail_gb=26.0, foreign_mib=1800, profile="const")
+        after = replay(rows, module=heavy, pre_rows=pre, avail_gb=26.0, foreign_mib=1800, profile="const")
+        self.assertLess(after["card_wait_s"], before["card_wait_s"] * 0.25, (before, after))
         self.assertEqual((after["ram_overshoots"], after["vram_overshoots"], after["alone_overlaps"]), (0, 0, 0))
 
 
