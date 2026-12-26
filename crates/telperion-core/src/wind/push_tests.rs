@@ -5,7 +5,7 @@ use super::{Contact, WindSolver};
 use crate::{
     math::Vec3,
     mesh::{self, GrowthSession, TreeMesh},
-    over_seeds::{over_seeds, worst_of},
+    over_seeds::{over_seeds, worst_of, UNDER_ONE},
     presets::Preset,
     Solid,
 };
@@ -350,7 +350,7 @@ fn what_a_cut_leaves_bends_and_stays_on() {
     }
     // On 7 of 24 spruces a stub or two hardly turns.
     let spruce = |seed| stiffest_stub(Preset::NorwaySpruce, seed);
-    over_seeds("a cut spruce's stubs", 6, 1.0, spruce).holds(2, 9.2);
+    over_seeds("a cut spruce's stubs", 6, UNDER_ONE, spruce).holds(2, 9.2);
 }
 
 /// How little the stubs of `preset`, cut, give way to the hand, 1 at the bar:

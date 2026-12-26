@@ -16,7 +16,7 @@
 #[path = "shoot_controls/mod.rs"]
 mod controls;
 mod over_seeds;
-use over_seeds::over_seeds;
+use over_seeds::{over_seeds, worst_of};
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use telperion_core::{
@@ -526,13 +526,19 @@ fn measure_form(tree: &Tree) -> FormStats {
 fn organic_twig_curvature_and_smoothness_across_species() {
     check_form(false);
     check_form(true);
-    // The control maple has about a hundred long forks: 12 of 24 have as many.
+    // The control maple has about a hundred long forks: 12 of 24 have as many,
+    // with a joint in four of five.
     let short = |seed| {
         let mut f = controls::family(Preset::JapaneseMaple);
         (f.age, f.skeleton.seed) = (40.0, seed);
         let built = pipeline::build(&f, Request::drawn()).unwrap();
         let curve = built.outputs.curve.as_ref().unwrap();
-        100.0 / measure_twig_curvature(&built.skeleton.tree, curve).secondary_twigs as f64
+        let stats = measure_twig_curvature(&built.skeleton.tree, curve);
+        let forks = stats.secondary_twigs as f64;
+        worst_of([
+            100.0 / forks,
+            4.0 * forks / (5.0 * stats.secondary_curved as f64),
+        ])
     };
     over_seeds("a control maple's 100 long forks", 12, 1.0, short).holds(2, 4.2);
 }

@@ -586,7 +586,7 @@ fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
             ("cap", 0.25 / cap),
             ("fan", mid / belly),
             ("spread", 0.20 / (foliage(&g, h * 2.0 / 3.0, h).1 / h)),
-            ("runs", within(450.0, 1_500.0, runs as f64)),
+            ("runs", within(450.0, 1_499.0, runs as f64)),
         ];
         eprintln!("decurrent oak {seed}: {h:.2} m, {off:.2?}");
         worst_of(off.map(|o| o.1))

@@ -16,7 +16,7 @@ Each tree has the bar the test had before. A test passes when at least `fewest` 
 | A bottle tree tapers without a neck | 1e-9 of rise | 18 | 0.71 % | 12 | 5, 1.5 % |
 | A rosemary has over 20 ends in deep shade to judge | 21 ends | 21 | 10 ends | 24 | 17, 5 ends |
 | A cut spruce's stubs give way to the hand | 0.05 degrees each, 3 for the median | 17 | 4.6 times | 6 | 2, 9.2 times |
-| The control maple has long forks to judge | 100 forks | 12 | 48 | 12 | 2, 24 |
+| The control maple has long forks to judge, and they are jointed | 100 forks, a joint in 4 of 5 | 12 | 48 | 12 | 2, 24 |
 
 The bottle tree kept the bar on 21 of 24 when #392 surveyed it and on 18 now: that survey was of an earlier draft of the law, and nothing told the builder to repeat it.
 
@@ -28,3 +28,13 @@ One digit was changed in each of the five files of digests (six pins, both numbe
 
 By hand still: a new limit's class and reason in `docs/generation-limits-inventory.json`, the counts in `catalogue/tests.rs`, and a digest that was zero (no flowers), which stands many times in its file.
 
+## The gate's first half
+
+Its test run, back to back on one desk, master and this branch in turn (`scripts/gate.py`'s own command, four threads):
+
+| | Master | This branch |
+|---|---|---|
+| Processor seconds | 863, 868 | 925, 900 |
+| Clock | 197, 198 s | 208, 202 s |
+
+About 47 processor seconds more, under the budget of 1,140. Beside other work the same runs read up to 25 % higher.

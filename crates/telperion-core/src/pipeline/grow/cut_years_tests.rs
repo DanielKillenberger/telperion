@@ -8,7 +8,7 @@ use super::rng::key_mix;
 use super::trim::Trim;
 use super::{GrowthSession, ModelConstants, Solid};
 use crate::math::Vec3;
-use crate::over_seeds::{over_seeds, worst_of};
+use crate::over_seeds::{over_seeds, worst_of, UNDER_ONE};
 use crate::pipeline::GrowInput;
 use crate::presets::{Family, Preset};
 use crate::tree::{NodeIdentity, NodeKind, Tree};
@@ -152,9 +152,9 @@ fn a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole() {
     // stub, and on some trees a twig is placed a few micrometres off. 17 of 24
     // cherries and 6 of 24 oaks show neither.
     let cherry = |seed| misplaced((Preset::YoshinoCherry, 26., seed));
-    over_seeds("a cut cherry's twigs", 24, 1., cherry).holds(12, 65.);
+    over_seeds("a cut cherry's twigs", 24, UNDER_ONE, cherry).holds(12, 65.);
     let oak = |seed| misplaced((Preset::OregonWhiteOak, 40., seed));
-    over_seeds("a cut oak's twigs", 24, 1., oak).holds(2, 21.);
+    over_seeds("a cut oak's twigs", 24, UNDER_ONE, oak).holds(2, 21.);
 }
 
 /// Every primary twig drawn, by its limb's key and its number: the share of

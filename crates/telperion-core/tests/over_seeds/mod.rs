@@ -16,6 +16,9 @@ pub struct Survey {
     report: String,
 }
 
+/// The bar of a measure that has to stay under 1.
+pub const UNDER_ONE: f64 = 1f64.next_down();
+
 /// The largest of `parts`. One that is no number is as bad as can be.
 pub fn worst_of(parts: impl IntoIterator<Item = f64>) -> f64 {
     let parts = parts.into_iter();
@@ -64,6 +67,8 @@ fn a_survey_counts_the_trees_that_keep_the_bar() {
     for (fewest, most) in [(3, 4.0), (2, 3.9)] {
         assert!(std::panic::catch_unwind(|| got.holds(fewest, most)).is_err());
     }
+    let strict = over_seeds("one at the bar", 2, UNDER_ONE, |seed| f64::from(seed - 1));
+    assert_eq!(strict.kept, 1);
     let none = over_seeds("no number", 2, 2.0, |_| f64::NAN);
     assert_eq!((none.worst, none.kept), (f64::INFINITY, 0));
 }
