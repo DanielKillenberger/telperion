@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 
 import { growValley, growthMetrics } from "./landscape-growth";
 import { loadModule } from "@telperion/render/module";
+import { NearWind } from "@telperion/render/near-wind";
 import { WebForestRenderer } from "@telperion/render/bindings";
 import {
   bindGroveInput,
@@ -25,7 +26,7 @@ import {
   type LandscapeProgress,
 } from "./landscape-hud";
 import {
-  discardMismatchedHeroes, HERO_LOOKAHEAD_S, LandscapeWorkerPool, nextHeroIndex,
+  discardMismatchedHeroes, HERO_LOOKAHEAD_S, LandscapeWorkerPool,
   type HeroMesh, type PlacedTrees,
 } from "./landscape-pool";
 import {
@@ -66,6 +67,8 @@ interface BenchFrameSample {
   readonly presentedDtMs: number;
   readonly jsTotalMs: number;
   readonly windMs: number;
+  /** Of it, the near trees' sway: asking for poses and taking them. */
+  readonly nearWindMs: number;
   readonly decodeMs: number;
   readonly wantedMs: number;
   readonly drawCpuMs: number;
@@ -114,6 +117,7 @@ function LandscapeViewer() {
   const readyMeshesRef = useRef<Array<HeroMesh & { treeId: number }>>([]);
   const failedHeroesRef = useRef<Set<number>>(new Set());
   const poolRef = useRef<LandscapeWorkerPool | null>(null);
+  const nearWindRef = useRef<NearWind | null>(null);
 
   const initialRef = useRef<ReturnType<typeof parseInitialParams> | null>(null);
   if (initialRef.current === null) {
@@ -168,6 +172,8 @@ function LandscapeViewer() {
       poolRef.current.dispose();
       poolRef.current = null;
     }
+    nearWindRef.current?.dispose();
+    nearWindRef.current = null;
     const active = rendererRef.current;
     if (active) {
       rendererRef.current = null;
@@ -319,6 +325,8 @@ function LandscapeViewer() {
           return;
         }
         rendererRef.current = created;
+        const nearWind = new NearWind(created, (err) => failFatal(err.message));
+        nearWindRef.current = nearWind;
         readyRef.current = true;
         setRendererReady(true);
         // Request at 110 normalized px, start the detail glide at 121, full at 275.
@@ -348,6 +356,8 @@ function LandscapeViewer() {
         let smoothVel: [number, number, number] = [0, 0, 0];
         let totalFrames = 0;
         let skippedFrames = 0;
+        // One pose of the near trees a picture, not one a tick.
+        let askedWind = false;
         let heroUploads = 0;
         const recentRafMs: number[] = [];
 
@@ -397,28 +407,26 @@ function LandscapeViewer() {
               windTimeRef.current += dtSec;
               active.setWindTime(windTimeRef.current);
             }
-            const windMs = performance.now() - tWind0;
+            const tAsk0 = performance.now();
+            if (!askedWind) askedWind = nearWind.ask();
+            const askedAt = performance.now(), answersMs = nearWind.takeMs();
+            const nearWindMs = askedAt - tAsk0 + answersMs;
+            const windMs = askedAt - tWind0 + answersMs;
 
-            // Decode at most once per frame, closest ready tree first.
+            // Only the head of a refined mesh is read here; the renderer
+            // hands the rest to the card within its frame budget.
             let decodeMs = 0;
             let uploadedThisFrame = false;
             const ready = readyMeshesRef.current;
             discardMismatchedHeroes(ready, specIdsRef.current);
             const speed = Math.hypot(...smoothVel);
-            const index = nextHeroIndex(
-              ready, active, performance.now() - growthRef.current.lastHeroMs,
-              tourPlayingRef.current || speed > 0.5 ? growthRef.current.heroCostMs : 0,
-            );
-            if (index >= 0) {
-              const [nextMesh] = ready.splice(index, 1);
-              if (nextMesh) {
-                const tDec0 = performance.now();
-                active.submitHeroMeshBytes(nextMesh.treeId, nextMesh.bytes);
-                decodeMs = performance.now() - tDec0;
-                heroUploads += 1;
-                growthRef.current.lastHeroMs = tDec0;
-                uploadedThisFrame = true;
-              }
+            const nextMesh = ready.shift();
+            if (nextMesh) {
+              const tDec0 = performance.now();
+              active.submitHeroMeshBytes(nextMesh.treeId, nextMesh.bytes);
+              decodeMs = performance.now() - tDec0;
+              heroUploads += 1;
+              uploadedThisFrame = true;
             }
 
             const tWanted0 = performance.now();
@@ -528,12 +536,12 @@ function LandscapeViewer() {
             const tDraw0 = performance.now();
             const stats = JSON.parse(active.draw()) as ForestFrameStats;
             const drawCpuMs = performance.now() - tDraw0;
-            if (uploadedThisFrame) growthRef.current.heroCostMs = decodeMs + drawCpuMs;
             totalFrames += 1;
             let presentedDtMs = 0;
             if (stats.skipped) {
               skippedFrames += 1;
             } else {
+              askedWind = false;
               growthRef.current.growthStepsPresented = growthRef.current.growthStepsApplied;
               presentedDtMs = Math.max(0.1, now - lastPresentedMs);
               lastPresentedMs = now;
@@ -551,7 +559,7 @@ function LandscapeViewer() {
               if (tourPlayingRef.current) setTourTime(tourTimeRef.current);
               hudMs = performance.now() - tHud0;
             }
-            const jsTotalMs = performance.now() - tickStartMs;
+            const jsTotalMs = performance.now() - tickStartMs + answersMs;
             if (benchEnabled && !loadingRef.current) {
               benchFrames.push({
                 t: tourTimeRef.current,
@@ -559,6 +567,7 @@ function LandscapeViewer() {
                 presentedDtMs,
                 jsTotalMs,
                 windMs,
+                nearWindMs,
                 decodeMs,
                 wantedMs,
                 drawCpuMs,
@@ -585,6 +594,8 @@ function LandscapeViewer() {
                 loadMs: loadDurationMs,
                 durationS: durationRef.current,
                 frames: benchFrames,
+                // For a scenario that turns the camera or plants by itself.
+                renderer: active, pool, placed: specIdsRef.current, nearWind,
               };
             }
             (window as unknown as { __landscapeMetrics?: Record<string, unknown> }).__landscapeMetrics =

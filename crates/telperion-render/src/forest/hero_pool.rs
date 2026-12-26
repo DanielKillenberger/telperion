@@ -3,260 +3,33 @@
 //! and optional flowering `organ`).
 //!
 //! Each resident slot owns one recyclable `(CurvePage, DetailFoliagePage)` GPU
-//! buffer pair uploaded **once** on promotion (`O(1 slot)` bytes), never
-//! repacking or re-uploading other resident slots when one tree promotes or
-//! evicts. All slots still evaluate through the single shared `ForestCurveArena`
+//! buffer pair. A tree's detail is written, whole or a picture's share at a
+//! time, into one spare pair that no tree draws from, and the slot takes the
+//! spare in exchange for its own once all of it is there (`place`): no other
+//! resident slot is repacked or re-uploaded, and none is ever half written.
+//! All slots still evaluate through the single shared `ForestCurveArena`
 //! transient output pair, `ForestFoliageSelector`, and `ForestWindPool`.
 
-use std::{borrow::Cow, sync::Arc};
-
-use telperion_core::{
-    foliage::Reference,
-    mesh::TreeMesh,
-    surface::{Curve, POINT_WORDS},
-    Family,
-};
+use telperion_core::foliage::Reference;
 
 use crate::{
-    buffer::Owned,
-    device::{Gpu, RenderError, Result},
-    foliage::{Foliage, FoliagePipelines},
+    device::Gpu,
+    foliage::Foliage,
     forest::{
-        arena::{
-            DetailFoliagePage, FoliageArena, FoliageSpan, Groups, PackedFoliage,
-            CLUSTER_NODE_BYTES, CROWN_LEAF_BYTES,
-        },
-        curve_arena::{
-            pack_detail_tree_curve, thinnest_far, CurvePage, CurveSegmentGpu, CurveSpan,
-            PAGE_SEGMENT_CEILING, POINT_BYTES, SEGMENT_BYTES,
-        },
+        arena::{DetailFoliagePage, FoliageSpan},
+        curve_arena::{CurvePage, CurveSpan},
+        near_wind::SlotWind,
     },
-    scene::Scene,
-    select::Level,
-    shadow::Shadow,
-    wind::{WindGpu, WindSolver},
 };
+
+mod place;
+mod slot;
+pub(crate) use place::Placing;
+pub use slot::HeroMesh;
+pub(crate) use slot::{far_wood, HeroSlot, HeroSource, NearDetail};
 
 /// Default maximum number of concurrently resident full-detail tree slots.
 pub(crate) const DEFAULT_HERO_CAPACITY: usize = 16;
-
-/// Backing source for detail promotion: a retained `Arc<TreeMesh>`, a
-/// lightweight `Family` recipe regenerated on demand via `mesh::drawn`, or
-/// nothing at all for a streamed tree, whose full mesh is refined off the
-/// render thread and handed in through `ForestRenderer::submit_hero_mesh`.
-#[derive(Clone)]
-pub(crate) enum HeroSource {
-    Mesh(Arc<TreeMesh>),
-    Recipe(Box<Family>),
-    Streaming { full_wood: bool },
-}
-
-enum ResolvedMesh<'a> {
-    Borrowed(&'a TreeMesh),
-    Owned(Box<TreeMesh>),
-}
-
-impl std::ops::Deref for ResolvedMesh<'_> {
-    type Target = TreeMesh;
-    fn deref(&self) -> &Self::Target {
-        match self {
-            Self::Borrowed(m) => m,
-            Self::Owned(m) => m,
-        }
-    }
-}
-
-impl HeroSource {
-    fn resolve(&self) -> Result<ResolvedMesh<'_>> {
-        match self {
-            Self::Mesh(arc) => Ok(ResolvedMesh::Borrowed(arc.as_ref())),
-            Self::Recipe(family) => Ok(ResolvedMesh::Owned(Box::new(telperion_core::mesh::drawn(
-                family,
-            )?))),
-            Self::Streaming { .. } => Err(RenderError::InvalidInput(
-                "a streamed tree is promoted only from a submitted Hero mesh".into(),
-            )),
-        }
-    }
-
-    pub(crate) fn is_streaming(&self) -> bool {
-        matches!(self, Self::Streaming { .. })
-    }
-
-    pub(crate) fn full_wood(&self) -> bool {
-        matches!(self, Self::Streaming { full_wood: true })
-    }
-}
-
-/// The wood its groups stand beside: the twigs are drawn only up close, where
-/// the leaves are drawn one by one, unless `full_wood` is far wood.
-pub(crate) fn far_wood(curve: &Curve, full_wood: bool) -> (&Curve, f64) {
-    (curve, thinnest_far(curve, full_wood))
-}
-
-/// A tree's full mesh, and the crown in it packed for the forest's arenas.
-/// Packing takes many times as long as a frame: `packed` belongs off the
-/// render thread, and a mesh that comes without waits for it as it uploads.
-#[derive(Clone)]
-pub struct HeroMesh {
-    pub(crate) mesh: Arc<TreeMesh>,
-    pub(crate) crown: Option<Arc<PackedFoliage>>,
-}
-
-impl HeroMesh {
-    pub fn packed(mesh: Arc<TreeMesh>) -> Result<Self> {
-        let groups = Groups::of(&mesh.foliage, far_wood(&mesh.curve, false), false)?;
-        Ok(Self::grouped(mesh, &groups))
-    }
-
-    /// The same, where the crown's `groups` are known.
-    pub(crate) fn grouped(mesh: Arc<TreeMesh>, groups: &Groups) -> Self {
-        let mut wind = WindSolver::default();
-        let leaves = &mesh.foliage.instances;
-        wind.set_tree(&mesh.curve, mesh.motion, mesh.bounds, Some(leaves), None);
-        let limbs = wind.take_lazy_maps().0.unwrap_or_default();
-        let crown = PackedFoliage::of(&mesh.foliage, groups, true, &limbs);
-        Self {
-            mesh,
-            crown: Some(Arc::new(crown)),
-        }
-    }
-}
-
-impl From<Arc<TreeMesh>> for HeroMesh {
-    fn from(mesh: Arc<TreeMesh>) -> Self {
-        Self { mesh, crown: None }
-    }
-}
-
-struct DetailCurvePayload {
-    points: Vec<[u32; POINT_WORDS]>,
-    segments: Vec<CurveSegmentGpu>,
-}
-
-/// Compact full-detail GPU/CPU state for one promoted forest tree.
-pub(crate) struct HeroSlot {
-    pub(crate) tree_id: usize,
-    pub(crate) last_used_frame: u64,
-    pub(crate) detail_curve: Option<CurveSpan>,
-    /// Its crown leaf by leaf, and the box that is stored against.
-    pub(crate) detail_foliage: Option<(FoliageSpan, Reference)>,
-    pub(crate) organ: Option<Foliage>,
-    pub(crate) organ_reference: Option<(Reference, f32)>,
-    pub(crate) wind: WindSolver,
-    pub(crate) wind_gpu: WindGpu,
-    pub(crate) wind_time: f32,
-    pub(crate) wind_revision: u64,
-    pub(crate) organ_uniform: Option<Owned>,
-    pub(crate) organ_group: Option<wgpu::BindGroup>,
-}
-
-impl HeroSlot {
-    #[allow(clippy::too_many_arguments)]
-    fn build<'a>(
-        gpu: &Gpu,
-        scene: &Scene,
-        _shadow: &Shadow,
-        foliage_pipelines: &FoliagePipelines,
-        foliage_arena: &mut FoliageArena,
-        wind_layout: &wgpu::BindGroupLayout,
-        tree_id: usize,
-        last_used_frame: u64,
-        mesh: &TreeMesh,
-        crown: Option<&'a PackedFoliage>,
-        stalk: [f32; 4],
-        hard_limit: u64,
-    ) -> Result<(
-        Self,
-        Option<DetailCurvePayload>,
-        Option<(u32, Cow<'a, PackedFoliage>)>,
-    )> {
-        crate::submit::fits(&gpu.device.limits(), mesh)?;
-
-        let mut wind = WindSolver::default();
-        wind.set_tree(
-            &mesh.curve,
-            mesh.motion,
-            mesh.bounds,
-            crown.is_none().then_some(&mesh.foliage.instances),
-            mesh.organ.as_ref().map(|o| &o.instances),
-        );
-        let run_to_limb = wind.run_to_limb().to_vec();
-        let (foliage_map, organ_map) = wind.take_lazy_maps();
-
-        let curve_payload = if !mesh.curve.runs.is_empty() {
-            let (points, segments) = pack_detail_tree_curve(&mesh.curve, &run_to_limb);
-            (!points.is_empty() && !segments.is_empty())
-                .then_some(DetailCurvePayload { points, segments })
-        } else {
-            None
-        };
-
-        let foliage_payload = if !mesh.foliage.instances.is_empty() {
-            let bucket = foliage_arena.intern_element(&mesh.foliage.element)?;
-            let limbs = foliage_map.unwrap_or_default();
-            let crown = match crown {
-                Some(packed) => Cow::Borrowed(packed),
-                None => {
-                    let groups = Groups::of(&mesh.foliage, far_wood(&mesh.curve, false), false)?;
-                    Cow::Owned(PackedFoliage::of(&mesh.foliage, &groups, true, &limbs))
-                }
-            };
-            Some((bucket, crown))
-        } else {
-            None
-        };
-        let crown = foliage_payload.as_ref().map(|(_, crown)| crown.as_ref());
-        validate_detail_payload(curve_payload.as_ref(), crown, hard_limit)?;
-
-        let (organ, organ_reference, organ_uniform, organ_group) =
-            match mesh.organ.as_ref().filter(|o| !o.instances.is_empty()) {
-                Some(organ_mesh) => {
-                    let mut organ = Foliage::with_pipelines(gpu, foliage_pipelines, true);
-                    organ.inspect(gpu, foliage_pipelines.inspecting);
-                    organ.set_emerge_coeff(super::tree::HERO_EMERGE_BAND_COEFF);
-                    organ.set_stalk(stalk[0], stalk[3], stalk[1]);
-                    organ.submit(gpu, organ_mesh, Level::Chosen);
-                    if let Some(limbs) = organ_map {
-                        organ.set_limbs(gpu, &limbs);
-                    }
-                    let radius =
-                        crate::select::frame::sphere(&crate::card::carded(&organ_mesh.element))[3];
-                    let (buf, group) = scene.create_uniform_buffer(gpu, "hero organ uniforms");
-                    (
-                        Some(organ),
-                        Some((organ_mesh.instances.reference, radius)),
-                        Some(buf),
-                        Some(group),
-                    )
-                }
-                None => (None, None, None, None),
-            };
-
-        let wind_gpu = WindGpu::with_layout(gpu, wind_layout.clone());
-        let slot = Self {
-            tree_id,
-            last_used_frame,
-            detail_curve: None,
-            detail_foliage: None,
-            organ,
-            organ_reference,
-            wind,
-            wind_gpu,
-            wind_time: 0.0,
-            wind_revision: 0,
-            organ_uniform,
-            organ_group,
-        };
-        Ok((slot, curve_payload, foliage_payload))
-    }
-
-    pub(crate) fn bytes(&self) -> u64 {
-        self.organ.as_ref().map_or(0, Foliage::bytes)
-            + self.wind_gpu.bytes()
-            + self.organ_uniform.as_ref().map_or(0, |b| b.size())
-    }
-}
 
 /// LRU cache of compact full-detail `HeroSlot`s with O(1)-slot incremental GPU
 /// uploads into recyclable per-slot curve and foliage pages.
@@ -266,6 +39,12 @@ pub(crate) struct HeroPool {
     slots: Vec<Option<HeroSlot>>,
     detail_curve_pages: Vec<CurvePage>,
     detail_foliage_pages: Vec<DetailFoliagePage>,
+    /// The pages the staged detail is written into; no tree draws from them.
+    spare: (CurvePage, DetailFoliagePage),
+    /// The one detail on its way into the spare pages.
+    pub(crate) staged: Option<NearDetail>,
+    /// Where a page's bytes pass on their way to the card.
+    scratch: Vec<u8>,
     evictions: u64,
     detail_revision: u64,
     last_upload_bytes: u64,
@@ -287,6 +66,9 @@ impl HeroPool {
             slots: Vec::with_capacity(capacity),
             detail_curve_pages: Vec::with_capacity(capacity),
             detail_foliage_pages: Vec::with_capacity(capacity),
+            spare: (CurvePage::new(), DetailFoliagePage::default()),
+            staged: None,
+            scratch: Vec::new(),
             evictions: 0,
             detail_revision: 0,
             last_upload_bytes: 0,
@@ -327,7 +109,7 @@ impl HeroPool {
         self.capacity = capacity;
         let mut changed = false;
         while self.active_count() > self.capacity {
-            if let Some(idx) = select_eviction_victim(&self.slots, &[]) {
+            if let Some(idx) = self.victim(|_| true) {
                 self.slots[idx] = None;
                 changed = true;
             } else {
@@ -379,6 +161,8 @@ impl HeroPool {
         self.slots.clear();
         self.detail_curve_pages.clear();
         self.detail_foliage_pages.clear();
+        self.spare = (CurvePage::new(), DetailFoliagePage::default());
+        self.staged = None;
         self.evictions = 0;
         self.last_upload_bytes = 0;
         self.detail_revision = self.detail_revision.wrapping_add(1);
@@ -438,305 +222,52 @@ impl HeroPool {
         self.get(tree_id).and_then(|s| s.detail_foliage)
     }
 
-    pub(crate) fn bytes(&self) -> u64 {
-        let curve_bytes: u64 = self
-            .detail_curve_pages
-            .iter()
-            .map(CurvePage::resident_bytes)
-            .sum();
-        let foliage_bytes: u64 = self
-            .detail_foliage_pages
-            .iter()
-            .map(DetailFoliagePage::bytes)
-            .sum();
-        let slot_bytes: u64 = self.slots().map(HeroSlot::bytes).sum();
-        curve_bytes + foliage_bytes + slot_bytes
+    /// Every sway stepped in the wind worker, with the tree it is of: the
+    /// resident trees' and the one's on its way in.
+    pub(crate) fn away_winds(&mut self) -> impl Iterator<Item = (usize, &mut SlotWind)> {
+        let resident = self.slots.iter_mut().flatten();
+        let resident = resident.map(|slot| (slot.tree_id, &mut slot.wind));
+        let coming = self.staged.iter_mut();
+        let coming = coming.map(|item| (item.tree_id, &mut item.wind));
+        resident.chain(coming).filter(|(_, wind)| wind.away())
     }
 
-    /// Uploads one newly built slot into its dedicated recyclable page index
-    /// (`O(1 slot)` upload bandwidth) and releases its CPU staging vectors.
-    fn install_slot(
-        &mut self,
-        gpu: &Gpu,
-        slot_idx: usize,
-        mut slot: HeroSlot,
-        curve: Option<DetailCurvePayload>,
-        foliage: Option<(u32, Cow<'_, PackedFoliage>)>,
-        hard_limit: u64,
-    ) {
-        while self.slots.len() <= slot_idx {
-            self.slots.push(None);
-            self.detail_curve_pages.push(CurvePage::new());
-            self.detail_foliage_pages.push(DetailFoliagePage::new());
-        }
-        let mut uploaded = 0u64;
-        if let Some(curve) = curve {
-            let page = &mut self.detail_curve_pages[slot_idx];
-            page.clear_cpu();
-            let (first_segment, segment_count) = page.push_packed(&curve.points, &curve.segments);
-            uploaded = uploaded
-                .saturating_add((curve.points.len() as u64) * POINT_BYTES)
-                .saturating_add((curve.segments.len() as u64) * SEGMENT_BYTES);
-            page.upload_full(gpu, hard_limit);
-            page.clear_cpu();
-            slot.detail_curve = Some(CurveSpan {
-                tree_id: slot.tree_id as u32,
-                page: slot_idx as u32,
-                first_segment,
-                segment_count,
-            });
-        }
-        if let Some((bucket, crown)) = foliage {
-            self.detail_foliage_pages[slot_idx].upload(gpu, &crown, hard_limit);
-            let span = FoliageSpan {
-                bucket,
-                page: slot_idx as u32,
-                first_placement: 0,
-                resident_count: crown.leaves.len() as u32,
-                total_count: crown.total_count,
-                max_leaf_scale: crown.max_leaf_scale,
-                clusters: crown.clusters,
-            };
-            uploaded = uploaded.saturating_add(span.packed_bytes());
-            slot.detail_foliage = Some((span, crown.reference));
-        }
-        self.slots[slot_idx] = Some(slot);
-        self.last_upload_bytes = uploaded;
-        self.detail_revision = self.detail_revision.wrapping_add(1);
-    }
-
-    /// Promotes all `wanted` Hero `tree_id`s up to `capacity`, touching already
-    /// resident slots and evicting least-recently-used non-wanted slots when full.
-    /// Returns the list of newly promoted `tree_id`s.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn ensure_heroes<'a, F>(
-        &mut self,
-        gpu: &Gpu,
-        scene: &Scene,
-        shadow: &Shadow,
-        foliage_pipelines: &FoliagePipelines,
-        foliage_arena: &mut FoliageArena,
-        wind_layout: &wgpu::BindGroupLayout,
-        wanted: &[usize],
-        lookup: F,
-    ) -> Result<Vec<usize>>
-    where
-        F: Fn(usize) -> Option<(&'a HeroSource, [f32; 4])>,
-    {
-        self.frame = self.frame.wrapping_add(1);
-        let now = self.frame;
-
+    /// Marks every sway that steps here, and stepped for wind `before`, as
+    /// stepped for `now`, which changed only the others.
+    pub(crate) fn keep_stepped(&mut self, before: u64, now: u64) {
         for slot in self.slots.iter_mut().flatten() {
-            if wanted.contains(&slot.tree_id) {
-                slot.last_used_frame = now;
+            if !slot.wind.away() && slot.wind_revision == before {
+                slot.wind_revision = now;
             }
         }
-
-        let mut promoted = Vec::new();
-        for &tree_id in wanted {
-            if self.get(tree_id).is_some() {
-                continue;
-            }
-            if self.capacity == 0 {
-                break;
-            }
-            let Some((source, stalk)) = lookup(tree_id) else {
-                continue;
-            };
-            let (slot_idx, evicted) =
-                if let Some(empty) = self.slots.iter().position(Option::is_none) {
-                    (empty, false)
-                } else if self.slots.len() < self.capacity {
-                    (self.slots.len(), false)
-                } else {
-                    let Some(victim) = select_eviction_victim(&self.slots, wanted) else {
-                        break;
-                    };
-                    (victim, true)
-                };
-            let resolved = source.resolve()?;
-            let hard_limit = self.hard_limit(gpu);
-            let (slot, curve, foliage) = HeroSlot::build(
-                gpu,
-                scene,
-                shadow,
-                foliage_pipelines,
-                foliage_arena,
-                wind_layout,
-                tree_id,
-                now,
-                &resolved,
-                None,
-                stalk,
-                hard_limit,
-            )?;
-            if evicted {
-                self.evictions = self.evictions.saturating_add(1);
-            }
-            self.install_slot(gpu, slot_idx, slot, curve, foliage, hard_limit);
-            promoted.push(tree_id);
-        }
-        Ok(promoted)
     }
 
-    /// Builds a slot for `tree_id` from a full mesh refined off the render
-    /// thread. A full pool first evicts its least recently used slot outside
-    /// `protected` that `may_evict` lets go; when none may go, nothing is
-    /// built and `false` is returned.
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn promote_mesh(
-        &mut self,
-        gpu: &Gpu,
-        scene: &Scene,
-        shadow: &Shadow,
-        foliage_pipelines: &FoliagePipelines,
-        foliage_arena: &mut FoliageArena,
-        wind_layout: &wgpu::BindGroupLayout,
-        (tree_id, hero, stalk): (usize, &HeroMesh, [f32; 4]),
-        protected: &[usize],
-        may_evict: impl Fn(usize) -> bool,
-    ) -> Result<bool> {
-        if self.capacity == 0 {
-            return Ok(false);
-        }
-        // Build a replacement before touching the old slot or its pages.
-        let existing = self
-            .slots
+    /// The least recently used slot whose tree `may_go`.
+    fn victim(&self, may_go: impl Fn(usize) -> bool) -> Option<usize> {
+        self.slots
             .iter()
-            .position(|s| s.as_ref().is_some_and(|s| s.tree_id == tree_id));
-        let (slot_idx, evicted) =
-            if let Some(index) = existing.or_else(|| self.slots.iter().position(Option::is_none)) {
-                (index, false)
-            } else if self.slots.len() < self.capacity {
-                (self.slots.len(), false)
-            } else {
-                let victim = self
-                    .slots
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(idx, s)| s.as_ref().map(|slot| (idx, slot)))
-                    .filter(|(_, s)| !protected.contains(&s.tree_id) && may_evict(s.tree_id))
-                    .min_by_key(|(_, s)| s.last_used_frame)
-                    .map(|(idx, _)| idx);
-                let Some(victim) = victim else {
-                    return Ok(false);
-                };
-                (victim, true)
-            };
-        let stamp = self.frame.wrapping_add(1);
-        let hard_limit = self.hard_limit(gpu);
-        let (slot, curve, foliage) = HeroSlot::build(
-            gpu,
-            scene,
-            shadow,
-            foliage_pipelines,
-            foliage_arena,
-            wind_layout,
-            tree_id,
-            stamp,
-            &hero.mesh,
-            hero.crown.as_deref(),
-            stalk,
-            hard_limit,
-        )?;
-        if evicted {
-            self.evictions = self.evictions.saturating_add(1);
-        }
-        self.install_slot(gpu, slot_idx, slot, curve, foliage, hard_limit);
-        Ok(true)
+            .enumerate()
+            .filter_map(|(index, slot)| slot.as_ref().map(|slot| (index, slot)))
+            .filter(|(_, slot)| may_go(slot.tree_id))
+            .min_by_key(|(_, slot)| slot.last_used_frame)
+            .map(|(index, _)| index)
     }
 
-    #[cfg(test)]
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn promote<'a, F>(
-        &mut self,
-        gpu: &Gpu,
-        scene: &Scene,
-        shadow: &Shadow,
-        foliage_pipelines: &FoliagePipelines,
-        foliage_arena: &mut FoliageArena,
-        wind_layout: &wgpu::BindGroupLayout,
-        wanted: &[usize],
-        lookup: F,
-    ) -> Result<usize>
-    where
-        F: Fn(usize) -> Option<(&'a HeroSource, [f32; 4])>,
-    {
-        Ok(self
-            .ensure_heroes(
-                gpu,
-                scene,
-                shadow,
-                foliage_pipelines,
-                foliage_arena,
-                wind_layout,
-                wanted,
-                lookup,
-            )?
-            .len())
+    /// The bytes a detail is written into before it is drawn: the spare
+    /// pages, and the organs of the one on its way.
+    pub(crate) fn spare_bytes(&self) -> u64 {
+        let organ = self.staged.as_ref().and_then(|item| item.organ.as_ref());
+        self.spare.0.resident_bytes() + self.spare.1.bytes() + organ.map_or(0, Foliage::bytes)
     }
-}
 
-fn validate_detail_payload(
-    curve: Option<&DetailCurvePayload>,
-    foliage: Option<&PackedFoliage>,
-    hard_limit: u64,
-) -> Result<()> {
-    if let Some(curve) = curve {
-        let p_bytes = (curve.points.len() as u64)
-            .checked_mul(POINT_BYTES)
-            .unwrap_or(u64::MAX);
-        if curve.points.len() > u32::MAX as usize || p_bytes > hard_limit {
-            return Err(RenderError::Oversize {
-                buffer: "forest detail curve points",
-                bytes: p_bytes,
-                limit: hard_limit,
-            });
-        }
-        let s_bytes = (curve.segments.len() as u64)
-            .checked_mul(SEGMENT_BYTES)
-            .unwrap_or(u64::MAX);
-        if curve.segments.len() as u64 > PAGE_SEGMENT_CEILING || s_bytes > hard_limit {
-            return Err(RenderError::Oversize {
-                buffer: "forest detail curve segments",
-                bytes: s_bytes,
-                limit: hard_limit.min(PAGE_SEGMENT_CEILING * SEGMENT_BYTES),
-            });
-        }
+    pub(crate) fn bytes(&self) -> u64 {
+        let curves = self.detail_curve_pages.iter();
+        let leaves = self.detail_foliage_pages.iter();
+        curves.map(CurvePage::resident_bytes).sum::<u64>()
+            + leaves.map(DetailFoliagePage::bytes).sum::<u64>()
+            + self.slots().map(HeroSlot::bytes).sum::<u64>()
+            + self.spare_bytes()
     }
-    if let Some(fol) = foliage {
-        let count = fol.leaves.len() as u64;
-        let p_bytes = count.checked_mul(CROWN_LEAF_BYTES).unwrap_or(u64::MAX);
-        if count > u64::from(u32::MAX) || p_bytes > hard_limit {
-            return Err(RenderError::Oversize {
-                buffer: "detail foliage placements",
-                bytes: p_bytes,
-                limit: hard_limit,
-            });
-        }
-        let c_bytes = (fol.nodes.len() as u64)
-            .checked_mul(CLUSTER_NODE_BYTES)
-            .unwrap_or(u64::MAX);
-        if c_bytes > hard_limit {
-            return Err(RenderError::Oversize {
-                buffer: "detail foliage clusters",
-                bytes: c_bytes,
-                limit: hard_limit,
-            });
-        }
-    }
-    Ok(())
-}
-
-/// Returns the index of the least-recently-used slot whose `tree_id` is not in `wanted`.
-fn select_eviction_victim(slots: &[Option<HeroSlot>], wanted: &[usize]) -> Option<usize> {
-    slots
-        .iter()
-        .enumerate()
-        .filter_map(|(idx, s)| s.as_ref().map(|slot| (idx, slot)))
-        .filter(|(_, s)| !wanted.contains(&s.tree_id))
-        .min_by_key(|(_, s)| s.last_used_frame)
-        .map(|(idx, _)| idx)
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]

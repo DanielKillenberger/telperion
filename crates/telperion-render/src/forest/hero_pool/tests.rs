@@ -1,9 +1,22 @@
 //! LRU promotion and eviction of mesh, recipe and streamed Hero sources.
+use std::sync::Arc;
+
 use super::*;
-use crate::{pass::Surface, STILL_FORMAT};
+use crate::{
+    foliage::FoliagePipelines,
+    forest::{
+        arena::FoliageArena,
+        wire::{encode_detail, DetailPacket, PacketBytes},
+    },
+    pass::Surface,
+    scene::Scene,
+    shadow::Shadow,
+    wind::WindGpu,
+    STILL_FORMAT,
+};
 use telperion_core::{mesh, presets::Preset};
 
-fn make_context(gpu: &Gpu) -> (Scene, Shadow, FoliagePipelines, wgpu::BindGroupLayout) {
+fn make_context(gpu: &Gpu) -> (Scene, FoliagePipelines) {
     let surface = Surface {
         format: STILL_FORMAT,
         samples: 1,
@@ -14,7 +27,7 @@ fn make_context(gpu: &Gpu) -> (Scene, Shadow, FoliagePipelines, wgpu::BindGroupL
     let wind_layout = WindGpu::make_layout(gpu);
     let foliage_pipelines =
         FoliagePipelines::new(gpu, scene.layout(), &shadow, &wind_layout, surface, surface);
-    (scene, shadow, foliage_pipelines, wind_layout)
+    (scene, foliage_pipelines)
 }
 
 #[test]
@@ -22,7 +35,7 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         return;
     };
-    let (scene, shadow, pipelines, wind_layout) = make_context(&gpu);
+    let (scene, pipelines) = make_context(&gpu);
     let mut f0 = Preset::OregonWhiteOak.parameters();
     f0.age = 10.0;
     let m0 = Arc::new(mesh::drawn(&f0).expect("tree 0"));
@@ -39,25 +52,30 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     ];
     let lookup = |id: usize| sources.get(id).map(|s| (s, [0.0; 4]));
 
-    let mut foliage_arena = FoliageArena::new(&gpu.device.limits());
+    let mut arena = FoliageArena::new(&gpu.device.limits());
+    let mut with = Placing {
+        gpu: &gpu,
+        scene: &scene,
+        pipelines: &pipelines,
+        arena: &mut arena,
+    };
     let mut pool = HeroPool::with_capacity(2);
     assert!(pool.is_empty());
 
     // Frame 1: promote 0 and 1 from Arc<TreeMesh>.
     let n = pool
-        .promote(
-            &gpu,
-            &scene,
-            &shadow,
-            &pipelines,
-            &mut foliage_arena,
-            &wind_layout,
-            &[0, 1],
-            lookup,
-        )
+        .ensure_heroes(&mut with, &[0, 1], lookup)
         .expect("promote 0,1");
-    assert_eq!(n, 2);
+    assert_eq!(n.len(), 2);
     assert_eq!(pool.len(), 2);
+    // A mesh at hand keeps its leaf's sections: Hero and Mid share a bucket.
+    for id in [0, 1] {
+        let element = &sources[id].resolve().expect("at hand").foliage.element;
+        assert!(element.anatomy.is_some());
+        let mid = with.arena.intern_element(element).expect("interned");
+        let hero = pool.detail_foliage_span(id).expect("in leaf");
+        assert_eq!(hero.0.bucket, mid);
+    }
     let upload_slot1 = pool.last_upload_bytes();
     assert!(
         upload_slot1 > 0,
@@ -69,29 +87,11 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
     let identical: Vec<HeroSource> = (0..4).map(|_| sources[0].clone()).collect();
     let inc_lookup = |id: usize| identical.get(id).map(|s| (s, [0.0; 4]));
     inc_pool
-        .promote(
-            &gpu,
-            &scene,
-            &shadow,
-            &pipelines,
-            &mut foliage_arena,
-            &wind_layout,
-            &[0],
-            inc_lookup,
-        )
+        .ensure_heroes(&mut with, &[0], inc_lookup)
         .expect("promote 0");
     let single_slot_bytes = inc_pool.last_upload_bytes();
     inc_pool
-        .promote(
-            &gpu,
-            &scene,
-            &shadow,
-            &pipelines,
-            &mut foliage_arena,
-            &wind_layout,
-            &[0, 1, 2, 3],
-            inc_lookup,
-        )
+        .ensure_heroes(&mut with, &[0, 1, 2, 3], inc_lookup)
         .expect("promote 1..3");
     assert_eq!(
         inc_pool.last_upload_bytes(),
@@ -115,33 +115,15 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
 
     // Frame 2: touch slot 0 so slot 1 becomes the LRU victim.
     let n = pool
-        .promote(
-            &gpu,
-            &scene,
-            &shadow,
-            &pipelines,
-            &mut foliage_arena,
-            &wind_layout,
-            &[0],
-            lookup,
-        )
+        .ensure_heroes(&mut with, &[0], lookup)
         .expect("touch 0");
-    assert_eq!(n, 0);
+    assert_eq!(n.len(), 0);
 
     // Frame 3: promote 2 (Recipe) while wanting [0, 2]; slot 1 must be evicted, 0 retained.
     let n = pool
-        .promote(
-            &gpu,
-            &scene,
-            &shadow,
-            &pipelines,
-            &mut foliage_arena,
-            &wind_layout,
-            &[0, 2],
-            lookup,
-        )
+        .ensure_heroes(&mut with, &[0, 2], lookup)
         .expect("promote 2");
-    assert_eq!(n, 1);
+    assert_eq!(n.len(), 1);
     assert_eq!(pool.len(), 2);
     assert!(pool.get(0).is_some(), "wanted slot 0 must stay resident");
     assert!(pool.get(2).is_some(), "recipe slot 2 must be promoted");
@@ -152,62 +134,50 @@ fn hero_pool_promotes_mesh_and_recipe_and_evicts_lru_non_wanted() {
 
     // Frame 4: requesting more wanted slots than capacity never evicts another wanted slot.
     let n = pool
-        .promote(
-            &gpu,
-            &scene,
-            &shadow,
-            &pipelines,
-            &mut foliage_arena,
-            &wind_layout,
-            &[0, 2, 1],
-            lookup,
-        )
+        .ensure_heroes(&mut with, &[0, 2, 1], lookup)
         .expect("over-capacity wanted");
-    assert_eq!(n, 0);
+    assert_eq!(n.len(), 0);
     assert_eq!(pool.len(), 2);
 
-    // A streamed tree is promoted only from a mesh handed to `promote_mesh`;
-    // looked up as a source it refuses rather than generating anything.
+    // A streamed tree is never made ready from its source: looked up as one
+    // it refuses rather than generating anything.
     let streaming = HeroSource::Streaming { full_wood: false };
     assert!(streaming.resolve().is_err());
-    let full = pool.get(0).is_some() && pool.get(2).is_some();
-    assert!(full);
-    let refused = pool
-        .promote_mesh(
-            &gpu,
-            &scene,
-            &shadow,
-            &pipelines,
-            &mut foliage_arena,
-            &wind_layout,
-            (
-                7,
-                &Arc::new(mesh::drawn(&f1).expect("tree 7")).into(),
-                [0.0; 4],
-            ),
-            &[0, 2],
-            |_| true,
-        )
-        .expect("protected pool");
-    assert!(!refused, "a full pool of protected slots evicts nothing");
-    let placed = pool
-        .promote_mesh(
-            &gpu,
-            &scene,
-            &shadow,
-            &pipelines,
-            &mut foliage_arena,
-            &wind_layout,
-            (
-                7,
-                &Arc::new(mesh::drawn(&f1).expect("tree 7")).into(),
-                [0.0; 4],
-            ),
-            &[0],
-            |_| true,
-        )
-        .expect("evict 2 for 7");
-    assert!(placed && pool.get(7).is_some() && pool.get(2).is_none());
+    // A full pool of protected slots evicts nothing for a submitted detail.
+    assert_eq!(pool.slot_for(7, &[0, 2], |_| true), None);
+    let index = pool.slot_for(7, &[0], |_| true).expect("2 goes for 7");
+    let seven = Arc::new(mesh::drawn(&f1).expect("tree 7"));
+    let bytes = encode_detail(&seven.into()).expect("packed");
+    let detail = DetailPacket::read(PacketBytes::Here(bytes.into())).expect("whole");
+    let size = detail.size();
+    let item = NearDetail::new(7, detail, false, 0);
+    pool.stage(item);
+
+    // Written a share at a time, it is in no slot until all of it is there.
+    let share = 64 * 1024;
+    let mut pictures = 1;
+    while !pool.send_staged(&gpu, with.pipelines, &mut share.clone()) {
+        assert!(pool.get(7).is_none() && pool.get(2).is_some());
+        pictures += 1;
+    }
+    assert_eq!(pictures, size.div_ceil(share), "{size} bytes");
+    let item = pool.staged.take().expect("staged");
+    pool.place(&mut with, item, [0.0; 4], index)
+        .expect("placed");
+    assert!(pool.get(7).is_some() && pool.get(2).is_none());
+
+    // Flowers on their way count beside the pages, and go with a restart.
+    let mut cherry = Preset::YoshinoCherry.parameters();
+    cherry.age = 9.0;
+    cherry.bloom.old_wood_flowering = 1.0;
+    let mesh = Arc::new(mesh::drawn(&cherry).expect("in flower"));
+    pool.stage(NearDetail::of(8, &mesh.into()).expect("packed"));
+    pool.send_staged(&gpu, with.pipelines, &mut share.clone());
+    let with_organ = pool.spare_bytes();
+    let mut item = pool.staged.take().expect("staged");
+    assert!(item.organ.is_some() && pool.spare_bytes() < with_organ);
+    item.restart();
+    assert!(item.organ.is_none());
 
     pool.clear();
     assert!(pool.is_empty());

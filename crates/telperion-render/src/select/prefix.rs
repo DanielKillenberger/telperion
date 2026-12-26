@@ -1,9 +1,9 @@
 //! Leaf prefix state and resolution (fn-389): slices the crown's
 //! golden-ratio-ordered placements to a whole-crown prefix while preserving
 //! projected area.
-use telperion_core::{foliage::Instances, math::Vec3};
+use telperion_core::math::Vec3;
 
-use super::frame;
+use super::{frame, CrownHead};
 use crate::Camera;
 
 /// Minimum realized prefix share, matching the `1e-4` floor in `select.wgsl`,
@@ -56,15 +56,11 @@ impl Prefix {
     }
 
     /// Updates crown bounds and peak leaf scale from a newly submitted crown.
-    pub(crate) fn submit(&mut self, instances: &Instances) {
-        self.developing = !instances.development.is_empty();
-        self.overlap = instances.overlap;
-        let reference = instances.reference;
-        self.max_leaf_scale = instances
-            .leaves
-            .iter()
-            .fold(0.0_f64, |hi, &leaf| hi.max(reference.scale(leaf)))
-            as f32;
+    pub(crate) fn submit(&mut self, crown: &CrownHead) {
+        self.developing = crown.developing;
+        self.overlap = crown.overlap;
+        self.max_leaf_scale = crown.max_leaf_scale;
+        let reference = crown.reference;
         let centre = (reference.min + reference.max()) * 0.5;
         let radius = 0.5 * reference.extent.length();
         self.crown_sphere = frame::point(centre, radius);

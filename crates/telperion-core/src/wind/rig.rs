@@ -276,7 +276,6 @@ impl WindSolver {
                     let parent = self.limbs[i].parent as usize;
                     self.poses[i] = self.poses[parent];
                     self.poses[i].bend[3] = (0.65 * pts[0].centre.y) as f32;
-                    self.twig_poses[i] = self.twig_poses[parent];
                 }
                 continue;
             }
@@ -320,6 +319,13 @@ impl WindSolver {
                         });
                     }
                 }
+            }
+        }
+        // An aerial root takes its bearer's twigs once their runs are all in.
+        for (ri, run) in curve.runs.iter().enumerate() {
+            if run.aerial && run.count > 0 && chosen[all.of_run[ri] as usize] {
+                let i = self.run_to_limb[ri] as usize;
+                self.twig_poses[i] = self.twig_poses[self.limbs[i].parent as usize];
             }
         }
         // A quarter again for the leaves past the last wood.

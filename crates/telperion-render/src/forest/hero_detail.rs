@@ -1,0 +1,81 @@
+//! A near tree's full detail as the card reads it, made ready without a card:
+//! its wood packed per run, its crown leaf by leaf, and the solver its sway
+//! comes from. It travels as a packet (`wire::detail`); nothing here needs a
+//! device, so any thread can do it.
+use std::sync::Arc;
+
+use telperion_core::{mesh, surface::POINT_WORDS, wind::WindSolver};
+
+use crate::{
+    device::Result,
+    forest::{
+        arena::{Groups, PackedFoliage},
+        curve_arena::{pack_detail_tree_curve, CurveSegmentGpu},
+        hero_pool::{far_wood, HeroMesh},
+    },
+    select::{states, CrownHead},
+};
+
+/// Wood and leaves are empty where the tree has none.
+pub(super) struct HeroDetail {
+    pub points: Vec<[u32; POINT_WORDS]>,
+    pub segments: Vec<CurveSegmentGpu>,
+    pub crown: Arc<PackedFoliage>,
+    pub wind: WindSolver,
+    pub organ: Option<OrganDetail>,
+}
+
+/// The flowers or fruit of the mesh, beside their placements.
+pub(super) struct OrganDetail {
+    pub head: CrownHead,
+    pub states: Vec<u8>,
+    /// The limb each rides, where any moves.
+    pub limbs: Vec<u32>,
+    pub masses: Vec<f32>,
+}
+
+impl OrganDetail {
+    fn of(foliage: &mesh::Foliage, limbs: Option<Vec<u32>>) -> Self {
+        Self {
+            head: CrownHead::of(&foliage.instances),
+            states: states(&foliage.instances),
+            limbs: limbs.unwrap_or_default(),
+            masses: crate::mass::grid(&foliage.instances, crate::submit::crown_of(foliage)),
+        }
+    }
+}
+
+impl HeroDetail {
+    pub fn of(hero: &HeroMesh) -> Result<Self> {
+        let mesh = &hero.mesh;
+        let mut wind = WindSolver::default();
+        wind.set_tree(
+            &mesh.curve,
+            mesh.motion,
+            mesh.bounds,
+            hero.crown.is_none().then_some(&mesh.foliage.instances),
+            mesh.organ.as_ref().map(|o| &o.instances),
+        );
+        let (limbs, organ_limbs) = wind.take_lazy_maps();
+        let crown = match &hero.crown {
+            Some(crown) => Arc::clone(crown),
+            None => {
+                let groups = Groups::of(&mesh.foliage, far_wood(&mesh.curve, false), false)?;
+                let limbs = limbs.unwrap_or_default();
+                Arc::new(PackedFoliage::of(&mesh.foliage, &groups, true, &limbs))
+            }
+        };
+        let (mut points, mut segments) = pack_detail_tree_curve(&mesh.curve, wind.run_to_limb());
+        if points.is_empty() || segments.is_empty() {
+            (points, segments) = Default::default();
+        }
+        let bearing = mesh.organ.as_ref().filter(|o| !o.instances.is_empty());
+        Ok(Self {
+            points,
+            segments,
+            crown,
+            organ: bearing.map(|organ| OrganDetail::of(organ, organ_limbs)),
+            wind,
+        })
+    }
+}
