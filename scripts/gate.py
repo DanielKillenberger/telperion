@@ -646,6 +646,7 @@ def main() -> int:
         return 1
     if args.device:
         stand_aside()
+        os.environ.setdefault("TELPERION_HEAVY_SINCE", str(time.time()))
     found = dirty()
     if found:
         print("gate: the keys read the commit; commit or remove first:\n  " + "\n  ".join(found), file=sys.stderr)

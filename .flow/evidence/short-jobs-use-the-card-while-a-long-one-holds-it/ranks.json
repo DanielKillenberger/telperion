@@ -1,0 +1,20 @@
+[
+  {
+    "worktree": "/home/daniel/.mergefoundry/delegation/worktrees/668678d4-066f-4d7a-852f-e9359dcf7975",
+    "rank": "first",
+    "start": "2026-12-26T13:43:00",
+    "end": "2026-12-26T17:43:00"
+  },
+  {
+    "worktree": "/home/daniel/.mergefoundry/delegation/worktrees/af6bae05-0935-4bfa-a4bb-81ad02f92a44",
+    "rank": "first",
+    "start": "2026-12-26T17:54:00",
+    "end": "2026-12-26T18:04:00"
+  },
+  {
+    "worktree": "/home/daniel/.mergefoundry/delegation/worktrees/033c7d79-39f1-4112-9b61-88262a6ae2d5",
+    "rank": "first",
+    "start": "2026-12-26T18:04:00",
+    "end": null
+  }
+]
