@@ -51,7 +51,7 @@ A part of a shoot is settled by a keyed draw, as the bearer sink does today. A l
 
 | Probe | Beech worst, seeds 42 / 8 / 15 | Triples over 2 % |
 |---|---|---|
-| base | 41.99 / 30.96 / 25.26 % | 68 of 123 |
+| base | 41.99 / 30.96 / 25.26 % | 73 of 123 |
 | renewal by degree only | 38.15 / 26.63 / 23.97 % | 59 |
 | opening by degree only | 6.49 / 2.62 / 5.62 % | 23 |
 | **both** | **0.54 / 0.51 / 1.59 %** | **0** |
