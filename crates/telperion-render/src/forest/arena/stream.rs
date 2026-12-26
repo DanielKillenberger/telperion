@@ -1,29 +1,33 @@
-//! One array of an arena page, with the holes replaced trees left in it and
-//! the ranges the GPU has not seen yet (fast-live-forest-growth).
+//! One array of an arena page: which of its items are taken, and the buffer
+//! that holds them.
+//!
+//! The items live on the card alone. A tree's are written there when it is
+//! placed and never read back, so an array that outgrows its buffer has the
+//! card copy what it holds into a larger one, and a tree costs the page its
+//! own bytes however large the forest is.
 //!
 //! A growing forest replaces a tree every few milliseconds. Appending each
 //! new state and repacking the whole arena once half of it was dead copied
 //! every live tree dozens of times over a valley's growth. Here a replaced
 //! tree's range becomes a hole, neighbouring holes merge, a hole at the end
-//! shortens the array, and the next tree that fits takes the tightest hole.
-//! Only the ranges written since the last sync are uploaded.
-use std::ops::Range;
+//! shortens the array, and the next tree that fits takes the tightest hole
+//! (fast-live-forest-growth).
+use std::{marker::PhantomData, ops::Range};
 
 use bytemuck::Pod;
 
-use super::{reserve, sync_slice};
+use super::{clamped_alloc_size, enlarged, reserve};
 use crate::{buffer::Owned, device::Gpu};
 
-/// Past this many separate dirty ranges one upload of their hull is cheaper
-/// than the bookkeeping.
-const DIRTY_RANGES: usize = 64;
-
 pub(crate) struct Stream<T> {
-    pub(crate) cpu: Vec<T>,
+    label: &'static str,
+    usage: wgpu::BufferUsages,
+    /// Items up to the end of the last one taken.
+    len: u32,
     /// Free ranges in ascending order; none touch each other or the end.
     holes: Vec<Range<u32>>,
-    dirty: Vec<Range<u32>>,
     gpu: Option<Owned>,
+    items: PhantomData<T>,
 }
 
 /// Where a run of items goes in one stream: a hole, or its end.
@@ -34,13 +38,22 @@ pub(crate) enum Slot {
 }
 
 impl<T: Pod> Stream<T> {
-    pub(crate) fn new() -> Self {
+    const WIDTH: u64 = size_of::<T>() as u64;
+
+    pub(crate) fn new(label: &'static str, usage: wgpu::BufferUsages) -> Self {
         Self {
-            cpu: Vec::new(),
+            label,
+            // Copied out of when a larger one takes its place.
+            usage: usage | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC,
+            len: 0,
             holes: Vec::new(),
-            dirty: Vec::new(),
             gpu: None,
+            items: PhantomData,
         }
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.len == 0
     }
 
     /// The tightest hole holding `count` items, else the end while the array
@@ -60,34 +73,90 @@ impl<T: Pod> Stream<T> {
                 index,
                 spare: (hole.len() - count) as u32,
             });
-        let fits_end = self.cpu.is_empty() || (self.cpu.len() + count) as u64 <= cap;
+        let fits_end = self.is_empty() || u64::from(self.len) + count as u64 <= cap;
         tightest.or(fits_end.then_some(Slot::End))
     }
 
-    /// Writes `items` into `slot` and returns where they start.
-    pub(crate) fn place(&mut self, slot: Slot, items: &[T]) -> u32 {
-        let start = match slot {
+    /// Takes `slot` for `count` items and returns where they start.
+    pub(crate) fn seat(&mut self, slot: Slot, count: usize) -> u32 {
+        let count = count as u32;
+        match slot {
             Slot::End => {
-                #[cfg(test)]
-                if self.cpu.len() + items.len() > self.cpu.capacity() {
-                    crate::trace::moved(size_of_val(&self.cpu[..]));
-                }
-                self.cpu.extend_from_slice(items);
-                self.cpu.len() - items.len()
+                self.len += count;
+                self.len - count
             }
             Slot::Hole { index, .. } => {
                 let hole = &mut self.holes[index];
-                let start = hole.start as usize;
-                hole.start += items.len() as u32;
+                let start = hole.start;
+                hole.start += count;
                 if hole.start == hole.end {
                     self.holes.remove(index);
                 }
-                self.cpu[start..start + items.len()].copy_from_slice(items);
                 start
             }
+        }
+    }
+
+    /// Takes `slot` for `items` and hands them to the card: where they start,
+    /// and whether the buffer is new. Without a card only the place is taken,
+    /// as tests of the places have it.
+    pub(crate) fn place(
+        &mut self,
+        gpu: Option<&Gpu>,
+        hard_limit: u64,
+        slot: Slot,
+        items: &[T],
+    ) -> (u32, bool) {
+        let before = self.len;
+        let start = self.seat(slot, items.len());
+        let Some(gpu) = gpu.filter(|_| !items.is_empty()) else {
+            return (start, false);
         };
-        self.mark(start as u32..(start + items.len()) as u32);
-        start as u32
+        let fresh = self.hold(gpu, before, hard_limit);
+        if let Some(buffer) = &self.gpu {
+            #[cfg(test)]
+            crate::trace::moved(size_of_val(items));
+            let at = u64::from(start) * Self::WIDTH;
+            gpu.queue
+                .write_buffer(buffer, at, bytemuck::cast_slice(items));
+        }
+        (start, fresh)
+    }
+
+    /// Makes room for the whole array, of which the first `kept` items are in
+    /// the buffer it has. Returns whether the buffer is new.
+    fn hold(&mut self, gpu: &Gpu, kept: u32, hard_limit: u64) -> bool {
+        let needed = u64::from(self.len) * Self::WIDTH;
+        let (label, usage) = (self.label, self.usage);
+        match &self.gpu {
+            Some(old) if needed > old.size() => {
+                let size = clamped_alloc_size(needed, hard_limit, true);
+                let kept = u64::from(kept) * Self::WIDTH;
+                self.gpu = Some(enlarged(gpu, old, label, usage, size, kept));
+                true
+            }
+            _ => reserve(gpu, &mut self.gpu, label, usage, needed, hard_limit),
+        }
+    }
+
+    /// Has the card copy `count` items from `from` of `other` to `to` here,
+    /// where their place is already taken. Returns whether the buffer is new.
+    pub(crate) fn copy(
+        &mut self,
+        (gpu, encoder): (&Gpu, &mut wgpu::CommandEncoder),
+        hard_limit: u64,
+        other: &Self,
+        (from, to, count): (u32, u32, u32),
+    ) -> bool {
+        if count == 0 {
+            return false;
+        }
+        let fresh = self.hold(gpu, 0, hard_limit);
+        if let (Some(old), Some(new)) = (&other.gpu, &self.gpu) {
+            let [from, to, bytes] = [from, to, count].map(|n| u64::from(n) * Self::WIDTH);
+            encoder.copy_buffer_to_buffer(old, from, new, to, bytes);
+        }
+        fresh
     }
 
     /// Gives `range` back. A hole reaching the end shortens the array.
@@ -108,12 +177,8 @@ impl<T: Pod> Stream<T> {
         {
             merged.end = self.holes.remove(at).end;
         }
-        if merged.end as usize == self.cpu.len() {
-            self.cpu.truncate(merged.start as usize);
-            self.dirty.retain_mut(|range| {
-                range.end = range.end.min(merged.start);
-                range.start < range.end
-            });
+        if merged.end == self.len {
+            self.len = merged.start;
         } else {
             self.holes.insert(at, merged);
         }
@@ -124,67 +189,10 @@ impl<T: Pod> Stream<T> {
         self.holes.iter().map(|hole| hole.len() as u64).sum()
     }
 
-    fn mark(&mut self, range: Range<u32>) {
-        if range.is_empty() {
-            return;
-        }
-        if let Some(last) = self.dirty.last_mut() {
-            if last.end == range.start {
-                last.end = range.end;
-                return;
-            }
-        }
-        self.dirty.push(range);
-        if self.dirty.len() > DIRTY_RANGES {
-            let start = self.dirty.iter().map(|r| r.start).min().unwrap_or(0);
-            let end = self.dirty.iter().map(|r| r.end).max().unwrap_or(0);
-            self.dirty.clear();
-            self.dirty.push(start..end);
-        }
-    }
-
-    /// Uploads what changed. Returns whether the buffer itself is new, which
-    /// happens when the array outgrew it.
-    pub(crate) fn sync(
-        &mut self,
-        gpu: &Gpu,
-        label: &'static str,
-        usage: wgpu::BufferUsages,
-        hard_limit: u64,
-    ) -> bool {
-        if self.dirty.is_empty() {
-            return false;
-        }
-        let bytes: &[u8] = bytemuck::cast_slice(&self.cpu);
-        let needed = (bytes.len() as u64).max(4);
-        let width = size_of::<T>();
-        if let Some(buffer) = self.gpu.as_ref().filter(|b| needed <= b.size()) {
-            for range in self.dirty.drain(..) {
-                let (start, end) = (range.start as usize * width, range.end as usize * width);
-                #[cfg(test)]
-                crate::trace::moved(end - start);
-                gpu.queue
-                    .write_buffer(buffer, start as u64, &bytes[start..end]);
-            }
-            return false;
-        }
-        let usage = usage | wgpu::BufferUsages::COPY_DST;
-        self.dirty.clear();
-        #[cfg(test)]
-        crate::trace::moved(bytes.len());
-        sync_slice(gpu, &mut self.gpu, label, usage, bytes, 0, hard_limit)
-    }
-
     /// Makes room for `needed` bytes the caller writes itself. Returns whether
     /// the buffer is new.
-    pub(crate) fn reserve(
-        &mut self,
-        gpu: &Gpu,
-        label: &'static str,
-        needed: u64,
-        hard_limit: u64,
-    ) -> bool {
-        let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
+    pub(crate) fn reserve(&mut self, gpu: &Gpu, needed: u64, hard_limit: u64) -> bool {
+        let (label, usage) = (self.label, self.usage);
         reserve(gpu, &mut self.gpu, label, usage, needed, hard_limit)
     }
 
@@ -194,6 +202,49 @@ impl<T: Pod> Stream<T> {
 
     pub(crate) fn bytes(&self) -> u64 {
         self.gpu.as_ref().map_or(0, |buffer| buffer.size())
+    }
+
+    /// What the card holds of the array.
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(crate) fn read(&self, gpu: &Gpu) -> Vec<T> {
+        let Some(buffer) = self.buffer().filter(|_| !self.is_empty()) else {
+            return Vec::new();
+        };
+        let bytes =
+            crate::buffer::read_first(gpu, buffer, u64::from(self.len) * Self::WIDTH).unwrap();
+        bytemuck::pod_collect_to_vec(&bytes)
+    }
+}
+
+/// Has the card copy every span of the pages `old` to where `moves` says it
+/// went, first where it was and then where it is. An old page is let go once
+/// its last span has left it, so that little is held twice.
+pub(in crate::forest) fn settle<P, S>(
+    gpu: &Gpu,
+    old: Vec<P>,
+    moves: &[(S, S)],
+    page: impl Fn(&S) -> u32,
+    mut copy: impl FnMut(&mut wgpu::CommandEncoder, &P, &S, &S),
+) {
+    let page = |span: &S| page(span) as usize;
+    let mut left = vec![0; old.len()];
+    for (from, _) in moves {
+        left[page(from)] += 1;
+    }
+    let held = |(page, &left): (P, &usize)| (left > 0).then_some(page);
+    let mut old: Vec<Option<P>> = old.into_iter().zip(&left).map(held).collect();
+    let mut encoder = gpu.encoder(&Default::default());
+    for (from, to) in moves {
+        let at = page(from);
+        if let Some(page) = &old[at] {
+            copy(&mut encoder, page, from, to);
+        }
+        left[at] -= 1;
+        if left[at] == 0 {
+            let done = std::mem::replace(&mut encoder, gpu.encoder(&Default::default()));
+            gpu.submit([done.finish()]);
+            old[at] = None;
+        }
     }
 }
 
@@ -214,7 +265,7 @@ pub(crate) fn fit<'p, A: Pod, B: Pod>(
         .filter_map(|(page, (a, b))| {
             // An empty page takes a whole span whatever its size; a used one
             // only what both of its arrays still have room for.
-            let empty = a.cpu.is_empty() && b.cpu.is_empty();
+            let empty = a.is_empty() && b.is_empty();
             let (cap_a, cap_b) = if empty { (u64::MAX, u64::MAX) } else { cap };
             Some((page, a.slot(need.0, cap_a)?, b.slot(need.1, cap_b)?))
         })
@@ -228,13 +279,16 @@ pub(crate) fn fit<'p, A: Pod, B: Pod>(
 mod tests {
     use super::*;
 
+    fn empty() -> Stream<u32> {
+        Stream::new("test items", wgpu::BufferUsages::STORAGE)
+    }
+
     fn filled(spans: &[u32]) -> (Stream<u32>, Vec<Range<u32>>) {
-        let mut stream = Stream::new();
+        let mut stream = empty();
         let ranges = spans
             .iter()
-            .enumerate()
-            .map(|(id, &len)| {
-                let start = stream.place(Slot::End, &vec![id as u32; len as usize]);
+            .map(|&len| {
+                let start = stream.seat(Slot::End, len as usize);
                 start..start + len
             })
             .collect();
@@ -258,21 +312,45 @@ mod tests {
         );
         // Freeing the last span reaches back through that hole to span 0.
         stream.release(spans[4].clone());
-        assert_eq!((stream.cpu.len(), stream.spare()), (4, 0));
-        assert_eq!(stream.cpu, [0; 4]);
+        assert_eq!((stream.len, stream.spare()), (4, 0));
         assert_eq!(stream.slot(7, 10), None);
         assert_eq!(stream.slot(6, 10), Some(Slot::End));
     }
 
     #[test]
-    fn a_hole_is_rewritten_in_place_and_keeps_its_remainder() {
+    fn a_hole_is_refilled_in_place_and_keeps_its_remainder() {
         let (mut stream, spans) = filled(&[3, 5, 3]);
         stream.release(spans[1].clone());
         let slot = stream.slot(2, 100).unwrap();
-        assert_eq!(stream.place(slot, &[9, 9]), 3);
-        assert_eq!(stream.cpu, [0, 0, 0, 9, 9, 1, 1, 1, 2, 2, 2]);
+        assert_eq!((stream.seat(slot, 2), stream.len), (3, 11));
         assert_eq!(stream.spare(), 3);
         assert_eq!(stream.slot(3, 100), Some(Slot::Hole { index: 0, spare: 0 }));
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn an_array_keeps_its_items_through_larger_buffers_and_a_move() {
+        let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+            return;
+        };
+        let (card, limit) = (Some(&gpu), 1 << 20);
+        let mut stream = empty();
+        let runs = [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+        let fresh = runs.map(|run| stream.place(card, limit, Slot::End, &run).1);
+        assert_eq!(fresh, [true, true, true]);
+        assert_eq!(stream.read(&gpu), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        stream.release(3..6);
+        let slot = stream.slot(2, 100).unwrap();
+        assert_eq!(stream.place(card, limit, slot, &[10, 11]), (3, false));
+        assert_eq!(stream.read(&gpu), [1, 2, 3, 10, 11, 6, 7, 8, 9]);
+
+        let mut moved = empty();
+        moved.seat(Slot::End, 5);
+        let mut encoder = gpu.encoder(&Default::default());
+        assert!(moved.copy((&gpu, &mut encoder), limit, &stream, (6, 0, 3)));
+        assert!(!moved.copy((&gpu, &mut encoder), limit, &stream, (3, 3, 2)));
+        gpu.submit([encoder.finish()]);
+        assert_eq!(moved.read(&gpu), [7, 8, 9, 10, 11]);
     }
 
     #[test]
@@ -280,8 +358,8 @@ mod tests {
         let (mut a, spans_a) = filled(&[4, 4, 4]);
         let (b, _) = filled(&[2, 2, 2]);
         a.release(spans_a[1].clone());
-        let empty_a = Stream::<u32>::new();
-        let empty_b = Stream::<u32>::new();
+        let empty_a = empty();
+        let empty_b = empty();
         // Page 0 has a hole for the first array and room at the end for the
         // second; it beats the empty page, which would grow both.
         let pages = || [(&a, &b), (&empty_a, &empty_b)].into_iter();

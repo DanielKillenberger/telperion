@@ -78,7 +78,8 @@ pub(crate) struct ClusterNodeGpu {
     pub words: Leaf,
     /// As a `CrownLeaf`'s.
     pub shape: u32,
-    /// Low 31 bits: its parent in this page, or `NO_PARENT_CLUSTER`; bit 31
+    /// Low 31 bits: its parent, counted from the tree's first group, or
+    /// `NO_PARENT_CLUSTER`; bit 31
     /// `CLUSTER_ANCHOR_BIT`.
     pub parent_anchor: u32,
     /// Bits 0..9 its `light`, bits 9..11 its level, for the diagnostic draw,

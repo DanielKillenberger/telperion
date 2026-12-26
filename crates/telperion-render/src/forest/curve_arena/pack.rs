@@ -43,12 +43,34 @@ pub(crate) struct CurveSpan {
     pub page: u32,
     pub first_segment: u32,
     pub segment_count: u32,
+    /// Its points, trunk collars first and shoot directory last. The segments
+    /// count from the first of them, wherever the page has it.
+    pub first_point: u32,
+    pub point_count: u32,
+}
+
+impl CurveSpan {
+    pub(crate) fn packed_bytes(self) -> u64 {
+        u64::from(self.point_count) * POINT_BYTES + u64::from(self.segment_count) * SEGMENT_BYTES
+    }
+
+    /// The tessellation of it, its output from `out_offset`.
+    pub(super) fn job(self, out_offset: u32) -> CurveJobGpu {
+        CurveJobGpu {
+            first_seg: self.first_segment,
+            seg_count: self.segment_count,
+            out_offset,
+            tree_id: self.tree_id,
+            first_point: self.first_point,
+        }
+    }
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Pod, Zeroable)]
 pub(crate) struct CurveSegmentGpu {
-    /// Both packers append contiguous runs, so the end is always p0 + 1.
+    /// Counted from its tree's first point. Both packers append contiguous
+    /// runs, so the end is always p0 + 1.
     pub p0: u32,
     pub flags: u32,
 }
@@ -60,6 +82,7 @@ pub(crate) struct CurveJobGpu {
     pub seg_count: u32,
     pub out_offset: u32,
     pub tree_id: u32,
+    pub first_point: u32,
 }
 
 /// One packed curve point as the GPU reads it.
@@ -76,8 +99,8 @@ pub(crate) struct CurvePage {
 impl CurvePage {
     pub(crate) fn new() -> Self {
         Self {
-            points: Stream::new(),
-            segments: Stream::new(),
+            points: Stream::new("forest curve points", wgpu::BufferUsages::STORAGE),
+            segments: Stream::new("forest curve segments", wgpu::BufferUsages::STORAGE),
             points_gen: 0,
             segments_gen: 0,
         }
@@ -89,42 +112,54 @@ impl CurvePage {
         if points == 0 || segments == 0 {
             return;
         }
-        let (label, bytes) = ("forest detail curve points", points * POINT_BYTES);
-        if self.points.reserve(gpu, label, bytes, limit) {
+        let fresh = self.points.reserve(gpu, points * POINT_BYTES, limit);
+        self.renew(fresh, false);
+        let fresh = self.segments.reserve(gpu, segments * SEGMENT_BYTES, limit);
+        self.renew(false, fresh);
+    }
+
+    /// Names the buffers that are new, for what is bound to them.
+    fn renew(&mut self, points: bool, segments: bool) {
+        if points {
             self.points_gen = next_curve_page_gen();
         }
-        let (label, bytes) = ("forest detail curve segments", segments * SEGMENT_BYTES);
-        if self.segments.reserve(gpu, label, bytes, limit) {
+        if segments {
             self.segments_gen = next_curve_page_gen();
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn push_packed(
-        &mut self,
-        pts: &[CurvePointGpu],
-        segs: &[CurveSegmentGpu],
-    ) -> (u32, u32) {
-        self.place(Slot::End, Slot::End, pts, segs, 0)
-    }
-
-    /// Writes a run of points and the segments over it. The segments index
-    /// points from `from`; here they are moved onto where the points went.
+    /// Writes a tree's points and the segments over them into their slots and
+    /// returns where the points and the segments start.
     pub(super) fn place(
         &mut self,
-        points: Slot,
-        segments: Slot,
+        gpu: Option<&Gpu>,
+        limit: u64,
+        (points, segments): (Slot, Slot),
         pts: &[CurvePointGpu],
         segs: &[CurveSegmentGpu],
-        from: u32,
     ) -> (u32, u32) {
-        let pt_base = self.points.place(points, pts);
-        let first = self.segments.place(segments, segs);
-        let placed = first as usize..first as usize + segs.len();
-        for seg in &mut self.segments.cpu[placed] {
-            seg.p0 = seg.p0 - from + pt_base;
-        }
-        (first, segs.len() as u32)
+        let (first_point, new_points) = self.points.place(gpu, limit, points, pts);
+        let (first_segment, new_segments) = self.segments.place(gpu, limit, segments, segs);
+        self.renew(new_points, new_segments);
+        (first_point, first_segment)
+    }
+
+    /// Has the card copy a tree `from` the page `old` to where it is `now`.
+    pub(super) fn copy(
+        &mut self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        limit: u64,
+        old: &Self,
+        (from, now): (&CurveSpan, &CurveSpan),
+    ) {
+        let run = (from.first_point, now.first_point, now.point_count);
+        let points = self.points.copy((gpu, encoder), limit, &old.points, run);
+        let run = (from.first_segment, now.first_segment, now.segment_count);
+        let segments = self
+            .segments
+            .copy((gpu, encoder), limit, &old.segments, run);
+        self.renew(points, segments);
     }
 
     pub(crate) fn points_buffer(&self) -> Option<&wgpu::Buffer> {
@@ -137,17 +172,6 @@ impl CurvePage {
 
     pub(crate) fn resident_bytes(&self) -> u64 {
         self.points.bytes() + self.segments.bytes()
-    }
-
-    pub(super) fn sync(&mut self, gpu: &Gpu, limit: u64) {
-        let usage = wgpu::BufferUsages::STORAGE;
-        if self.points.sync(gpu, "forest curve points", usage, limit) {
-            self.points_gen = next_curve_page_gen();
-        }
-        let label = "forest curve segments";
-        if self.segments.sync(gpu, label, usage, limit) {
-            self.segments_gen = next_curve_page_gen();
-        }
     }
 }
 

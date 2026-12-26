@@ -57,6 +57,18 @@ fn synthetic_curve(run_points: usize, radius: f64, trunk: bool) -> Curve {
     }
 }
 
+/// A page of one tree as the card has it, and where the tree lies in it.
+fn paged(
+    gpu: &Gpu,
+    tree_id: u32,
+    pts: &[CurvePointGpu],
+    segs: &[CurveSegmentGpu],
+) -> (CurvePage, CurveSpan) {
+    let mut arena = ForestCurveArena::with_limits(&gpu.device.limits());
+    let span = arena.push_packed(Some(gpu), tree_id, pts, segs);
+    (arena.pages.remove(0), span.unwrap().unwrap())
+}
+
 fn push_dummy_tree_row(table: &mut ForestGpuTable, tree_id: u32, bounds: Bounds) {
     let row = dummy_tree_row(table, bounds);
     let pushed = table.push_tree(row).expect("tree row pushed");
@@ -94,26 +106,26 @@ fn empty_and_sapling_curves_pack_and_refuse_oversize_cleanly() {
     };
     let mut arena = ForestCurveArena::with_limits(&limits);
     assert!(arena
-        .push_curve(0, &Curve::default(), false)
+        .push_curve(None, 0, &Curve::default(), false)
         .unwrap()
         .is_none());
 
     // Straight/gently curved 16-point trunk within page limit (64 pt max = 2 KB, 63 segs = 1 KB).
     let small = synthetic_curve(16, 0.08, true);
-    let s0 = arena.push_curve(0, &small, false).unwrap().unwrap();
+    let s0 = arena.push_curve(None, 0, &small, false).unwrap().unwrap();
     assert_eq!(s0.page, 0);
     assert!(s0.segment_count >= 1);
 
     // Sub-threshold sapling falls back to keeping all runs so saplings never vanish.
     let sapling = synthetic_curve(10, 0.006, true);
-    let s1 = arena.push_curve(1, &sapling, false).unwrap().unwrap();
+    let s1 = arena.push_curve(None, 1, &sapling, false).unwrap().unwrap();
     assert_eq!(s1.page, 0);
 
     // Repeated large trees spill onto page 1 rather than exceeding `page_cap`.
     let curved = synthetic_curve(80, 0.12, true);
     let mut spilled = false;
     for id in 2..20u32 {
-        let span = arena.push_curve(id, &curved, false).unwrap().unwrap();
+        let span = arena.push_curve(None, id, &curved, false).unwrap().unwrap();
         if span.page > 0 {
             spilled = true;
             break;
@@ -134,7 +146,7 @@ fn empty_and_sapling_curves_pack_and_refuse_oversize_cleanly() {
     };
     let mut tiny = ForestCurveArena::with_limits(&tiny_limits);
     let err = tiny
-        .push_curve(0, &huge, false)
+        .push_curve(None, 0, &huge, false)
         .expect_err("single oversize curve must fail");
     assert!(matches!(
         err,
@@ -165,7 +177,7 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
     let mut table = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(&mut table, 0, built.bounds);
     let span = arena
-        .push_curve(0, &built.curve, false)
+        .push_curve(Some(&gpu), 0, &built.curve, false)
         .expect("pushed")
         .expect("non-empty span");
 
@@ -191,7 +203,6 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
     assert_eq!(arena.draw_targets(false).count(), 0);
 
     table.sync(&gpu);
-    arena.sync(&gpu);
     assert!(arena.resident_bytes() > 0);
 
     let mid_y = 0.5 * (built.bounds.min.y + built.bounds.max.y);
@@ -322,10 +333,9 @@ fn demanded_output_exceeding_storage_limit_refuses_by_name() {
 
     let dense = synthetic_curve(200, 0.25, true);
     let span = arena
-        .push_curve(0, &dense, false)
+        .push_curve(Some(&gpu), 0, &dense, false)
         .expect("input curve fits 8 KiB limit")
         .expect("non-empty span");
-    arena.sync(&gpu);
 
     let cam = Camera {
         position: Vec3::new(0.0, 2.5, 4.0),
@@ -447,7 +457,6 @@ fn single_render_call_refuses_demanded_oversize_and_retries_grown_capacity() {
         forced: Some(ForestTier::Mid),
         ..TierPolicy::default()
     });
-    grown.curve_arena.sync(&grown.gpu);
     grown
         .curve_arena
         .set_speculative_vert_cap_for_test(Some(64));
@@ -511,7 +520,6 @@ fn render_freezes_fade_transition_during_capacity_retry() {
         ..TierPolicy::default()
     });
     grown.trees[0].spawn_blend = 0.90;
-    grown.curve_arena.sync(&grown.gpu);
     grown
         .curve_arena
         .set_speculative_vert_cap_for_test(Some(64));
@@ -639,7 +647,6 @@ fn render_freezes_automatic_tier_promotion_during_capacity_retry() {
         .add_tree(&built, &oak, TreePlacement::default())
         .expect("oak added");
     grown.trees[0].spawn_blend = 0.96;
-    grown.curve_arena.sync(&grown.gpu);
     grown
         .curve_arena
         .set_speculative_vert_cap_for_test(Some(64));
@@ -766,21 +773,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
     assert_eq!(pts[segs[1].p0 as usize + 1], curve.points[3].pack());
     assert_eq!(segs[1].flags >> 8, 3, "fine twig must carry local_limb=3");
 
-    let mut page = CurvePage::new();
-    let (first_segment, segment_count) = page.push_packed(&pts, &segs);
-    let hard_limit = gpu
-        .device
-        .limits()
-        .max_buffer_size
-        .min(gpu.device.limits().max_storage_buffer_binding_size)
-        & !3;
-    page.sync(&gpu, hard_limit);
-    let span = CurveSpan {
-        tree_id: 0,
-        page: 0,
-        first_segment,
-        segment_count,
-    };
+    let (page, span) = paged(&gpu, 0, &pts, &segs);
 
     let mut table = ForestGpuTable::new(&gpu.device.limits());
     let mat_id = table
@@ -939,15 +932,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
     // on a non-trunk segment (so taper applies).
     curve.runs[0].trunk = false;
     let (r_pts, r_segs) = pack_detail_tree_curve(&curve, &[0, 3]);
-    let mut r_page = CurvePage::new();
-    let (rf, rc) = r_page.push_packed(&r_pts, &r_segs);
-    r_page.sync(&gpu, hard_limit);
-    let r_span = CurveSpan {
-        tree_id: 0,
-        page: 0,
-        first_segment: rf,
-        segment_count: rc,
-    };
+    let (r_page, r_span) = paged(&gpu, 0, &r_pts, &r_segs);
     let ribbon_radius_at_z = |z: f64, hash: u64| -> f32 {
         let cam = Camera {
             position: Vec3::new(0.0, 1.0, z),
@@ -1003,26 +988,12 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         return;
     };
-    let hard_limit = gpu
-        .device
-        .limits()
-        .max_buffer_size
-        .min(gpu.device.limits().max_storage_buffer_binding_size)
-        & !3;
 
     // 1. Base page + detail page must emit into ONE shared vertex/index buffer pair.
     let base_curve = synthetic_curve(8, 0.25, true);
     let detail_curve = synthetic_curve(8, 0.25, true);
     let (d_pts, d_segs) = pack_detail_tree_curve(&detail_curve, &[0]);
-    let mut d_page = CurvePage::new();
-    let (df, dc) = d_page.push_packed(&d_pts, &d_segs);
-    d_page.sync(&gpu, hard_limit);
-    let d_span = CurveSpan {
-        tree_id: 1,
-        page: 0,
-        first_segment: df,
-        segment_count: dc,
-    };
+    let (d_page, d_span) = paged(&gpu, 1, &d_pts, &d_segs);
 
     let mut table = ForestGpuTable::new(&gpu.device.limits());
     let bounds = Bounds {
@@ -1037,7 +1008,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
 
     let mut arena = ForestCurveArena::new(&gpu);
     let b_span = arena
-        .push_curve(0, &base_curve, false)
+        .push_curve(Some(&gpu), 0, &base_curve, false)
         .expect("base pushed")
         .expect("non-empty base");
     let cam = Camera {
@@ -1126,7 +1097,10 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
     };
     let measure_half_width = |z: f64| -> (u32, f32, f32) {
         let mut a = ForestCurveArena::new(&gpu);
-        let sp = a.push_curve(0, &branch_45, false).unwrap().unwrap();
+        let sp = a
+            .push_curve(Some(&gpu), 0, &branch_45, false)
+            .unwrap()
+            .unwrap();
         let mut t = ForestGpuTable::new(&gpu.device.limits());
         push_dummy_tree_row(&mut t, 0, bounds);
         t.sync(&gpu);
@@ -1184,11 +1158,11 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
 
     // 3. Adjoining fluted trunk segments with different endpoint radii (10 px -> 6 px)
     // must emit identical ring vertices at the shared middle point (zero seam).
-    check_shared_ring(&gpu, hard_limit, bounds, ppm, true);
-    check_shared_ring(&gpu, hard_limit, bounds, ppm, false);
+    check_shared_ring(&gpu, bounds, ppm, true);
+    check_shared_ring(&gpu, bounds, ppm, false);
 }
 
-fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk: bool) {
+fn check_shared_ring(gpu: &Gpu, bounds: Bounds, ppm: f64, trunk: bool) {
     // Mature scaffold limb (`r_mid ~ 0.25 m`) sits above the cambial thickening
     // threshold (`CAMBIAL_R_HI = 0.24 m`) while keeping the same 6 px screen radius.
     let z_trunk = if trunk { 10.0 } else { 55.0 };
@@ -1258,15 +1232,7 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
     }
     let (f_pts, f_segs) = pack_detail_tree_curve(&fluted_two_seg, &[0]);
     assert_eq!(f_segs.len(), 2, "two segments");
-    let mut f_page = CurvePage::new();
-    let (ff, fc) = f_page.push_packed(&f_pts, &f_segs);
-    f_page.sync(gpu, hard_limit);
-    let f_span = CurveSpan {
-        tree_id: 0,
-        page: 0,
-        first_segment: ff,
-        segment_count: fc,
-    };
+    let (f_page, f_span) = paged(gpu, 0, &f_pts, &f_segs);
     let mut ft = ForestGpuTable::new(&gpu.device.limits());
     push_dummy_tree_row(&mut ft, 0, bounds);
     ft.trees_mut()[0].curve_shape = [0.85, 0.4, 0.0, 0.25];
@@ -1551,23 +1517,8 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
         }],
         ..Curve::default()
     };
-    let hard_limit = rt
-        .gpu
-        .device
-        .limits()
-        .max_buffer_size
-        .min(rt.gpu.device.limits().max_storage_buffer_binding_size)
-        & !3;
     let (b_pts, b_segs) = pack_detail_tree_curve(&off_cam_branch, &[0]);
-    let mut b_page = CurvePage::new();
-    let (bf, bc) = b_page.push_packed(&b_pts, &b_segs);
-    b_page.sync(&rt.gpu, hard_limit);
-    let b_span = CurveSpan {
-        tree_id: 0,
-        page: 0,
-        first_segment: bf,
-        segment_count: bc,
-    };
+    let (b_page, b_span) = paged(&rt.gpu, 0, &b_pts, &b_segs);
     let mut bt = ForestGpuTable::new(&rt.gpu.device.limits());
     push_dummy_tree_row(
         &mut bt,
@@ -1643,9 +1594,11 @@ fn a_dense_segment_is_emitted_whole() {
     let mut row = dummy_tree_row(&mut table, built.bounds);
     row.set_bark_relief(&oak.material);
     table.push_tree(row).unwrap();
-    let span = arena.push_curve(0, &built.curve, false).unwrap().unwrap();
+    let span = arena
+        .push_curve(Some(&gpu), 0, &built.curve, false)
+        .unwrap()
+        .unwrap();
     table.sync(&gpu);
-    arena.sync(&gpu);
     let camera = Camera {
         position: Vec3::new(0.0, 1.4, 1.2),
         target: Vec3::new(0.0, 1.4, 0.0),
@@ -1779,7 +1732,7 @@ fn forest_pack_encodes_trunk_collars_and_is_dormant_without_roots() {
 
 #[test]
 fn forest_arena_compaction_preserves_trunk_collars_and_packed_bytes() {
-    use telperion_core::{pipeline, presets::Preset, surface::POINT_WORDS};
+    use telperion_core::{pipeline, presets::Preset};
 
     let build_curve = |preset: Preset| {
         let mut fam = preset.parameters();
@@ -1796,38 +1749,42 @@ fn forest_arena_compaction_preserves_trunk_collars_and_packed_bytes() {
     let beech = build_curve(Preset::EuropeanBeech);
     assert!(!oak.collars.is_empty() && !beech.collars.is_empty());
 
+    let gpu = pollster::block_on(Gpu::request(None)).ok();
+    let card = gpu.as_ref();
     let mut arena = ForestCurveArena::with_limits(&wgpu::Limits::default());
-    let mut s_oak = arena.push_curve(0, &oak, false).unwrap().unwrap();
-    let _s_dropped = arena.push_curve(1, &palm, false).unwrap().unwrap();
-    let mut s_beech = arena.push_curve(2, &beech, false).unwrap().unwrap();
+    let mut s_oak = arena.push_curve(card, 0, &oak, false).unwrap().unwrap();
+    let _s_dropped = arena.push_curve(card, 1, &palm, false).unwrap().unwrap();
+    let mut s_beech = arena.push_curve(card, 2, &beech, false).unwrap().unwrap();
 
-    // Snapshot collar prefixes, segment point words, and packed_bytes before compaction.
+    // Snapshot points, collar prefix and all, segments and packed_bytes.
     let snapshot = |arena: &ForestCurveArena, span: CurveSpan| {
-        let page = &arena.pages[span.page as usize];
-        let segs = &page.segments.cpu
-            [span.first_segment as usize..(span.first_segment + span.segment_count) as usize];
-        let p0 = segs[0].p0 as usize;
-        let hdr = page.points.cpu[p0 - 1];
-        let count = hdr[0] as usize;
-        let collars = page.points.cpu[p0 - 1 - count..p0 - 1].to_vec();
-        let seg_points: Vec<[u32; POINT_WORDS]> = segs
-            .iter()
-            .map(|s| page.points.cpu[s.p0 as usize])
-            .collect();
-        (hdr, collars, seg_points, arena.packed_bytes(span))
+        let held = card.map(|gpu| {
+            let page = &arena.pages[span.page as usize];
+            let first = span.first_segment as usize;
+            let segs = page.segments.read(gpu)[first..][..span.segment_count as usize].to_vec();
+            let first = span.first_point as usize;
+            let points = page.points.read(gpu)[first..][..span.point_count as usize].to_vec();
+            (points, segs)
+        });
+        (held, span.packed_bytes())
     };
 
     let oak_before = snapshot(&arena, s_oak);
     let beech_before = snapshot(&arena, s_beech);
     // Packed bytes must include the N + 1 collar prefix slots.
     let (oak_pts, oak_segs) = pack_tree_curve(&oak, false, &[]);
+    assert!(oak_segs[0].p0 > 1, "the collars come first");
     assert_eq!(
-        oak_before.3,
+        oak_before.1,
         (oak_pts.len() as u64) * POINT_BYTES + (oak_segs.len() as u64) * SEGMENT_BYTES
     );
 
     // Compact keeping oak and beech (dropping the intervening palm so beech shifts).
-    arena.compact([&mut s_oak, &mut s_beech].into_iter());
+    arena.compact(card, [&mut s_oak, &mut s_beech].into_iter());
+
+    if let Some((points, segs)) = &oak_before.0 {
+        assert_eq!((points, segs), (&oak_pts, &oak_segs));
+    }
 
     let oak_after = snapshot(&arena, s_oak);
     let beech_after = snapshot(&arena, s_beech);

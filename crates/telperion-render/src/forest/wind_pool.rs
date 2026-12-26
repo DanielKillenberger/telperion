@@ -5,11 +5,15 @@
 use crate::{
     buffer::{self, Held, Owned, Region},
     device::{Gpu, RenderError, Result},
-    forest::gpu_table::ForestGpuTable,
+    forest::{arena::enlarged, gpu_table::ForestGpuTable},
     wind::{grid::Grid, Limb, LimbPose, TwigPose},
 };
 
 pub(super) const LIMB_BYTES: u64 = size_of::<Limb>() as u64;
+/// Copied out of when a larger one takes its place.
+const LIMBS_USAGE: wgpu::BufferUsages = wgpu::BufferUsages::STORAGE
+    .union(wgpu::BufferUsages::COPY_DST)
+    .union(wgpu::BufferUsages::COPY_SRC);
 
 use crate::wind::WindSolver;
 use telperion_core::motion::MotionLimb;
@@ -83,7 +87,8 @@ pub(super) struct HeroWind<'a> {
 /// poses (appended dynamic tail). Keeping static Mid joints resident avoids
 /// rebuilding and uploading tens of megabytes of unchanging joints every frame.
 pub(crate) struct ForestWindPool {
-    static_limbs: Vec<Limb>,
+    /// Static Mid joints on the card, which the page keeps no copy of.
+    static_len: usize,
     mid_slots: Vec<Option<(u32, u32)>>,
     dynamic_limbs: Vec<Limb>,
     uploaded_dynamic: Vec<u8>,
@@ -125,7 +130,7 @@ impl ForestWindPool {
                 cache: None,
             });
         Self {
-            static_limbs: Vec::new(),
+            static_len: 0,
             mid_slots: Vec::new(),
             dynamic_limbs: Vec::new(),
             uploaded_dynamic: Vec::new(),
@@ -146,7 +151,7 @@ impl ForestWindPool {
 
     /// Drops cached static Mid joints after an existing tree's skeleton changes.
     pub(crate) fn invalidate_mid(&mut self) {
-        self.static_limbs.clear();
+        self.static_len = 0;
         self.mid_slots.clear();
         self.uploaded_dynamic.clear();
         self.uploaded_dynamic_offset = u64::MAX;
@@ -166,7 +171,7 @@ impl ForestWindPool {
         let mut ranges = Vec::with_capacity(entries.len());
         let mid_items: Vec<(usize, f32, &'a [telperion_core::motion::MotionLimb])> = mid.collect();
         let active_static: usize = mid_items.iter().map(|(_, _, j)| j.len()).sum();
-        let mut prev_static_len = self.static_limbs.len();
+        let mut prev_static_len = self.static_len;
         let mut new_mid: Vec<(usize, f32, &'a [telperion_core::motion::MotionLimb])> = Vec::new();
         let mut added_static: usize = 0;
 
@@ -205,7 +210,7 @@ impl ForestWindPool {
         if prospective_bytes > self.limbs.size()
             && active_static < prev_static_len.saturating_add(added_static)
         {
-            self.static_limbs.clear();
+            self.static_len = 0;
             self.mid_slots.clear();
             ranges.clear();
             self.mid_jobs.truncate(1);
@@ -227,15 +232,11 @@ impl ForestWindPool {
             });
         }
 
-        #[cfg(test)]
-        if next_static_len > self.static_limbs.capacity() {
-            crate::trace::moved(size_of_val(&self.static_limbs[..]));
-        }
+        let mut added: Vec<Limb> = Vec::with_capacity(added_static);
         for (id, weight, joints) in new_mid {
-            let base = self.static_limbs.len() as u32;
+            let base = (prev_static_len + added.len()) as u32;
             let count = joints.len() as u32;
-            self.static_limbs
-                .extend(joints.iter().map(|j| Limb::joint(j, joints.len())));
+            added.extend(joints.iter().map(|j| Limb::joint(j, joints.len())));
             if self.mid_slots.len() <= id {
                 self.mid_slots.resize(id + 1, None);
             }
@@ -246,6 +247,8 @@ impl ForestWindPool {
                     .push([base, count, id as u32, weight.to_bits()]);
             }
         }
+
+        self.static_len = next_static_len;
 
         self.dynamic_limbs.clear();
         self.dynamic_limbs.reserve(dynamic_count);
@@ -301,52 +304,28 @@ impl ForestWindPool {
         }
 
         let needed = total_bytes.max(LIMB_BYTES).div_ceil(4) * 4;
-        let mut reallocated = false;
-        let limbs_usage = if cfg!(test) {
-            wgpu::BufferUsages::STORAGE
-                | wgpu::BufferUsages::COPY_DST
-                | wgpu::BufferUsages::COPY_SRC
-        } else {
-            wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST
-        };
-        if needed > self.limbs.size() {
+        let reallocated = needed > self.limbs.size();
+        if reallocated {
             let alloc = Region::capacity_for(needed)
                 .min(self.hard_limit)
                 .max(needed);
-            self.limbs = Owned::create(
-                gpu,
-                &wgpu::BufferDescriptor {
-                    label: Some("forest wind limbs"),
-                    size: alloc,
-                    usage: limbs_usage,
-                    mapped_at_creation: false,
-                },
-            );
+            let kept = prev_static_len as u64 * LIMB_BYTES;
+            let label = "forest wind limbs";
+            self.limbs = enlarged(gpu, &self.limbs, label, LIMBS_USAGE, alloc, kept);
             self.organ_group = organ_group(gpu, &self.limbs, &self.rides);
             self.generation = self.generation.wrapping_add(1);
-            reallocated = true;
         }
 
-        let static_wrote = reallocated || self.static_limbs.len() > prev_static_len;
-        if reallocated {
-            if !self.static_limbs.is_empty() {
-                #[cfg(test)]
-                crate::trace::moved(size_of_val(&self.static_limbs[..]));
-                gpu.queue
-                    .write_buffer(&self.limbs, 0, bytemuck::cast_slice(&self.static_limbs));
-            }
-        } else if self.static_limbs.len() > prev_static_len {
-            let offset = prev_static_len as u64 * LIMB_BYTES;
+        let static_wrote = reallocated || !added.is_empty();
+        if !added.is_empty() {
             #[cfg(test)]
-            crate::trace::moved(size_of_val(&self.static_limbs[prev_static_len..]));
-            gpu.queue.write_buffer(
-                &self.limbs,
-                offset,
-                bytemuck::cast_slice(&self.static_limbs[prev_static_len..]),
-            );
+            crate::trace::moved(size_of_val(&added[..]));
+            let offset = prev_static_len as u64 * LIMB_BYTES;
+            gpu.queue
+                .write_buffer(&self.limbs, offset, bytemuck::cast_slice(&added));
         }
 
-        let dyn_offset = self.static_limbs.len() as u64 * LIMB_BYTES;
+        let dyn_offset = next_static_len as u64 * LIMB_BYTES;
         let dyn_bytes: &[u8] = bytemuck::cast_slice(&self.dynamic_limbs);
         // Any static write or empty dynamic frame invalidates the cached dynamic
         // tail so a later compaction restoring the same offset cannot skip uploading.
@@ -498,17 +477,12 @@ fn create_rides_buffer(gpu: &Gpu) -> Owned {
 fn create_limbs_buffer(gpu: &Gpu, initial: &[Limb]) -> Owned {
     let bytes: &[u8] = bytemuck::cast_slice(initial);
     let size = (bytes.len() as u64).max(LIMB_BYTES).div_ceil(4) * 4;
-    let usage = if cfg!(test) {
-        wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::COPY_SRC
-    } else {
-        wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST
-    };
     let buf = Owned::create(
         gpu,
         &wgpu::BufferDescriptor {
             label: Some("forest wind limbs"),
             size,
-            usage,
+            usage: LIMBS_USAGE,
             mapped_at_creation: false,
         },
     );

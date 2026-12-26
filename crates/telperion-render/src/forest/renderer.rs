@@ -43,6 +43,7 @@ use crate::{Frame, FrameStats, Still};
 macro_rules! arenas {
     ($forest:expr) => {
         crate::forest::tree::Arenas {
+            gpu: Some(&$forest.gpu),
             curve: &mut $forest.curve_arena,
             wood: &mut $forest.wood_arena,
             foliage: &mut $forest.foliage_arena,

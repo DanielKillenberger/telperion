@@ -32,9 +32,7 @@ const PREWARM_LEAD: usize = 2;
 impl ForestRenderer {
     pub(super) fn packed_bytes(&self, tree: &ForestTree) -> u64 {
         tree.wood_far.map_or(0, |s| s.packed_bytes())
-            + tree
-                .curve_span
-                .map_or(0, |s| self.curve_arena.packed_bytes(s))
+            + tree.curve_span.map_or(0, |s| s.packed_bytes())
             + tree.crowns().map(|s| s.packed_bytes()).sum::<u64>()
     }
 

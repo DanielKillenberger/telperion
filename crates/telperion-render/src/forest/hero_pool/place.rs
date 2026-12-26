@@ -168,6 +168,8 @@ impl HeroPool {
             page,
             first_segment: 0,
             segment_count: detail.segment_count(),
+            first_point: 0,
+            point_count: detail.counts()[0] as u32,
         });
         let crown = &detail.crown;
         let span = FoliageSpan {
