@@ -76,7 +76,7 @@ export const SUITES = {
       'functions', 'library', 'migrations', 'workers', 'scripts', 'scripts/tree-check/rubric.md',
       // sight.test.ts runs the documents' example, dossiers.test.mjs reads the dossiers,
       // release-page.test.mjs the changelog, report.test.ts an issue form.
-      'README.md', 'docs/sight.md', 'docs/demo/rehearsal-dossiers', 'CHANGELOG.md', '.github',
+      'README.md', 'docs/sight.md', 'docs/demo/rehearsal-dossiers', 'CHANGELOG.md', '.github/workflows', '.github/ISSUE_TEMPLATE',
       // ci-key.test.mjs reads every crate's manifest.
       `${FFI}/Cargo.toml`, 'crates/telperion-tune/Cargo.toml',
       'package.json', 'package-lock.json',
