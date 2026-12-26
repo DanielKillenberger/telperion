@@ -532,10 +532,12 @@ def processor_seconds(path: str = TIMES) -> float:
     return sum(int(m) * 60 + float(s) for m, s in found)
 
 
-def _stop_active(active: dict[str, tuple[subprocess.Popen, list[str], str | None]]) -> None:
-    """Terminate all active child process groups and wait for them to exit."""
-    for proc, _, _ in active.values():
+def _stop_active(active: dict[str, tuple[subprocess.Popen, list[str], str | None]]) -> set[str]:
+    """Terminate running child process groups, wait for all, and return which were signalled."""
+    signalled: set[str] = set()
+    for part, (proc, _, _) in active.items():
         if proc.poll() is None:
+            signalled.add(part)
             with contextlib.suppress(ProcessLookupError, OSError):
                 os.killpg(proc.pid, signal.SIGTERM)
     deadline = time.monotonic() + 5.0
@@ -548,6 +550,7 @@ def _stop_active(active: dict[str, tuple[subprocess.Popen, list[str], str | None
                 os.killpg(proc.pid, signal.SIGKILL)
             with contextlib.suppress(OSError):
                 proc.wait()
+    return signalled
 
 
 def _cleanup_paths(paths: list[str]) -> None:
@@ -631,6 +634,28 @@ def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]
     def on_signal(signum, _frame):
         interrupted[0] = signum
 
+    def finish(part: str, rc: int, temps: list[str], out_path: str | None, junit_file: str, times_file: str) -> bool:
+        try:
+            _flush_output(out_path)
+            if rc == CARD_GONE:
+                return True
+            if rc:
+                failed.add(part)
+                return False
+            try:
+                clock = float(ET.parse(junit_file).getroot().get("time", "0"))
+                work = processor_seconds(times_file)
+            except (OSError, ET.ParseError, ValueError) as e:
+                print(f"gate: {part}: {e}", file=sys.stderr)
+                failed.add(part)
+                return False
+            kept[part] = write_receipt(part, keys[part], clock, work)
+            if kept[part]:
+                print(f"gate: {part} passed and kept, {clock:.0f} s, {work:.0f} processor seconds")
+            return False
+        finally:
+            _cleanup_paths(temps)
+
     for sig in (signal.SIGTERM, signal.SIGINT):
         prev_handlers[sig] = signal.signal(sig, on_signal)
     try:
@@ -647,32 +672,17 @@ def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]
                     for part, rc in done:
                         _, temps, out_path = active.pop(part)
                         junit_file, times_file = meta.pop(part)
-                        try:
-                            _flush_output(out_path)
-                            if rc == CARD_GONE:
-                                card_gone = True
-                                continue
-                            if rc:
-                                failed.add(part)
-                                continue
-                            try:
-                                clock = float(ET.parse(junit_file).getroot().get("time", "0"))
-                                work = processor_seconds(times_file)
-                            except (OSError, ET.ParseError, ValueError) as e:
-                                print(f"gate: {part}: {e}", file=sys.stderr)
-                                failed.add(part)
-                                continue
-                            kept[part] = write_receipt(part, keys[part], clock, work)
-                            if kept[part]:
-                                print(f"gate: {part} passed and kept, {clock:.0f} s, {work:.0f} processor seconds")
-                        finally:
-                            _cleanup_paths(temps)
+                        if finish(part, rc, temps, out_path, junit_file, times_file):
+                            card_gone = True
                     if card_gone:
-                        _stop_active(active)
-                        for _, temps, _ in active.values():
-                            _cleanup_paths(temps)
-                        active.clear()
-                        meta.clear()
+                        signalled = _stop_active(active)
+                        for part in [p for p in batch if p in active]:
+                            proc, temps, out_path = active.pop(part)
+                            junit_file, times_file = meta.pop(part)
+                            if part not in signalled or proc.returncode == 0:
+                                finish(part, proc.returncode, temps, out_path, junit_file, times_file)
+                            else:
+                                _cleanup_paths(temps)
                         return [p for p in parts if p in failed] + ["the graphics card, which stopped answering"]
                     continue
                 if pending and len(active) < DEVICE_JOBS:
