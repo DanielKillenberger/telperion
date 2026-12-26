@@ -227,6 +227,8 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
             field,
             structure: wants("structure"),
             curve: moves,
+            // The module hands out no curve, so nothing is drawn from one.
+            curve_tables: false,
             motion: moves,
             steps,
             clock,

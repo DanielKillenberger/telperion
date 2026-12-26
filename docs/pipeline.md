@@ -134,7 +134,7 @@ The wood is handed over as curves, not triangles (`telperion_core::surface::Curv
 |---|---|---|
 | `points` | ring the sweep stands | centre, radius (girth with the run's easing and the flare, a shaped run's extent, or a root run's vertical half-height `b`), distance along the wood from the root, and the parallel-transported frame (`normal × binormal` is the tangent) |
 | `runs` | run of the sweep, widest first (stem/branch runs, then surface root runs) | first point, count, whether it stands on the root (`trunk`), whether it is a root (`root`) and has an elevated origin (`aerial`), parent run index, the cell a shaped run is drawn as (an index into `sections`), its largest radius |
-| `clusters` | up to `CLUSTER` (32) points of one run, neighbours sharing an end | a sphere round every ring (lobes included), largest and smallest radius, and for each of `LEVELS` ring levels (level `k` keeps every `2^k`-th point) the most a left-out ring stands off its kept neighbours, monotone |
+| `clusters` | up to `CLUSTER` (32) points of one run, neighbours sharing an end | a sphere round every ring (lobes included), largest and smallest radius, and for each of `LEVELS` ring levels (level `k` keeps every `2^k`-th point) the most a left-out ring stands off its kept neighbours, monotone; none, and no fillets, where `Request::curve_tables` is off, as in the npm package, which draws nothing from the curve |
 | `sections` | shaped run | the cell (`tree::Section`), as the tree keeps it: the palm's leaf bases |
 | `collars` | primary surface root (`0..=16`) | `TrunkCollar` (`dir_x, dir_z, sharpness, amplitude, rise`) sculpting the lower trunk into root-aligned buttress ribs; empty when `plate == 0` |
 
