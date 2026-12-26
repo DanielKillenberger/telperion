@@ -5,10 +5,14 @@ use super::pass2::SummerAssimilate;
 use super::traits::Traits;
 
 /// Which segments, each taken with all it carries, did not pay their way this
-/// year. The account is the break-even's, in whole sums: what the leaves
-/// earned, less those leaves' own cost and that of the sapwood that is there.
+/// year: what the leaves earned, less the upkeep of those leaves and the cost
+/// of the sapwood that is there. What a leaf cost to build is not charged:
+/// whether it is worth building is judged once, when it is renewed, so an
+/// evergreen's shaded shoot may live out the leaves it has.
+///
 /// The break-even of one square metre spreads the wood over the most leaf the
 /// limb ever bore, so by it alone a long limb down to one tuft looks cheap.
+/// Here the limb owes for all of its wood.
 ///
 /// A part that does not pay is left out of its bearer's sum, because it goes
 /// by itself: a sound limb is not lost with a poor one it carries. A limb
@@ -21,7 +25,7 @@ pub(super) fn in_debt(
     n_sap: f64,
     traits: &Traits,
 ) -> Vec<bool> {
-    let leaf_cost = traits.break_even_c(0.0, r_ls, n_sap);
+    let leaf_cost = traits.leaf_upkeep_c(r_ls);
     let wood_cost = traits.path_unit_cost(n_sap);
     let mut surplus = vec![0.0f64; arena.segs.len()];
     let mut live_tip = vec![false; arena.segs.len()];

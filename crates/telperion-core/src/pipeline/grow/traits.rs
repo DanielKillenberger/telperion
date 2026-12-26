@@ -404,9 +404,15 @@ impl Traits {
         let leaf_plus_fine = (self.c_leaf() * (1.0 + self.fine_root_ratio)
             + v_over_a * self.c_wood_cr())
             / self.leaf_years
-            + self.leaf_maint_m2()
-            + v_over_a * self.rho_c() * self.sapwood_resp;
+            + self.leaf_upkeep_c(r_ls);
         leaf_plus_fine + path_sap * self.path_unit_cost(n_sap)
+    }
+    /// What a square metre of leaves already grown costs to hold for a year,
+    /// with the fine shoots it stands on.
+    #[inline]
+    pub fn leaf_upkeep_c(&self, r_ls: f64) -> f64 {
+        let v_over_a = self.fine_shoot_len_m / (r_ls * 1e4);
+        self.leaf_maint_m2() + v_over_a * self.rho_c() * self.sapwood_resp
     }
     /// The share of its shed leaves a bearer renews, from what a square metre
     /// of them `earned` in the year and its break-even `cost`. The cost is

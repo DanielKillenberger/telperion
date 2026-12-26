@@ -147,3 +147,27 @@ fn a_leafless_shoot_is_kept_by_its_live_tip() {
     t.arena.segs[end].flags &= !FLAG_TERMINAL_ALIVE;
     assert!(t.in_debt()[end]);
 }
+
+/// Leaves that would not be worth building are held while they pay their
+/// upkeep and the wood below them; under that, the limb is in debt.
+#[test]
+fn a_limb_holds_leaves_it_would_not_build_again() {
+    let mut t = Beech::grown();
+    let base = t.best_limb();
+    let build = t.traits.break_even_c(0., t.r_ls, t.n_sap);
+    let hold = t.traits.leaf_upkeep_c(t.r_ls);
+    let limb = t.limb(base);
+    let leaf: f64 = limb.iter().map(|&i| t.arena.seg_leaf_area(i)).sum();
+    let wood: f64 = limb
+        .iter()
+        .map(|&i| t.arena.segs[i].sapwood * t.arena.segs[i].length)
+        .sum();
+    let wood = wood * t.traits.path_unit_cost(t.n_sap) / leaf;
+    let mut earning = |each: f64| {
+        limb.iter().for_each(|&i| t.summer.p_mid[i] = each);
+        !t.in_debt()[base]
+    };
+    assert!(hold + 1.01 * wood < build);
+    assert!(earning(hold + 1.01 * wood));
+    assert!(!earning(hold));
+}
