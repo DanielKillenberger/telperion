@@ -361,11 +361,11 @@ def rank_of(job, ranks):
 
 def turn_of(job, files=None, now=None):
     """When this job's wait counts from: its parent queued job's turn, else its own arrival,
-    counting out any seconds spent paused."""
+    counting out any seconds spent paused while waiting."""
     origin = job.get("origin")
     base = (origin if isinstance(origin, (int, float)) and math.isfinite(origin) and 0 < origin <= job["since"]
             else job["since"])
-    return base + job_paused(job, files, now)
+    return base + wait_paused(job, files, now)
 
 
 def inherited_since(now, env=os.environ):
@@ -473,13 +473,15 @@ def serve_order(jobs, ranks, held=None, now=None, *, free=None, card=None, files
     current desk yet #395 holds it back behind earlier jobs, that prefix keeps
     #395's serving order so old and new queue processes never deadlock.
     """
+    # Mixed #399/#401 safety: #399 tickets have need_ran but not pause_budget and do not shift turn_of.
+    wait_files = None if any("pause_budget" not in j and "pid" in j for j in jobs) else files
     if free is not None and now is not None and any("need_ran" not in j and "pid" in j for j in jobs):
         old_line = _batch_free_card(in_order(jobs, ranks, use_origin=False), ranks, held, now, use_origin=False)
         cut = _legacy_cut(old_line, free, card, held, now)
         if cut >= 0:
             head, tail = old_line[:cut + 1], old_line[cut + 1:]
-            return head + (serve_order(tail, ranks, held, now, files=files) if tail else [])
-    line = in_order(jobs, ranks, files=files, now=now)
+            return head + (serve_order(tail, ranks, held, now, files=wait_files) if tail else [])
+    line = in_order(jobs, ranks, files=wait_files, now=now)
     if now is not None:
         for idx_s in range(len(line) - 1, -1, -1):
             sharing = line[idx_s]
@@ -491,14 +493,14 @@ def serve_order(jobs, ranks, held=None, now=None, *, free=None, card=None, files
                 alone_job = line[idx_a]
                 if (alone_job.get("ranked") and alone_job["card"] and not alone_job.get("share")
                         and "need_ran" in alone_job
-                        and now - turn_of(alone_job, files, now) >= RANK_PATIENCE * MINUTE):
+                        and now - turn_of(alone_job, wait_files, now) >= RANK_PATIENCE * MINUTE):
                     a_rank = RANKS.index(rank_of(alone_job, ranks))
                     if s_rank < a_rank or sharing["since"] > alone_job["since"]:
                         last_a = idx_a
             if last_a is not None and (
                     free is not None or all("need_ran" in one for one in line[idx_s:last_a + 1])):
                 line.insert(last_a, line.pop(idx_s))
-    return _batch_free_card(line, ranks, held, now, files=files)
+    return _batch_free_card(line, ranks, held, now, files=wait_files)
 
 
 def direct_locks(files):
@@ -643,7 +645,7 @@ def drain_end(history, running_card, now, files=None):
         dur = ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2
         if job.get("minutes"):
             dur = min(dur, job["minutes"] * MINUTE)
-        end_at = job["started"] + dur + job_paused(job, files, now)
+        end_at = job["started"] + dur + own_paused(job, files, now)
         if job.get("unit") in paused_units and q_deadline is not None:
             end_at = max(end_at, q_deadline)
         ends.append(end_at)
@@ -679,7 +681,7 @@ def room(desk, scopes, running=(), now=None, files=None):
     """GB free for new jobs: running jobs may still grow into what they are counted for."""
     by_unit = {job["unit"]: job for job in running if "unit" in job}
     promised = sum(max(0.0, counted_mem(by_unit.get(unit), scope, now,
-                                        job_paused(by_unit[unit], files, now) if unit in by_unit else 0.0) * GB
+                                        own_paused(by_unit[unit], files, now) if unit in by_unit else 0.0) * GB
                        - scope["now"])
                    for unit, scope in scopes.items())
     return (desk.memory()[1] - promised) / GB - RESERVE
@@ -703,7 +705,7 @@ def unclaimed(card, running, now=None, files=None):
     if not card:
         return card
     promised = sum(max(0.0, counted_vram(job, card["scopes"].get(job["unit"], 0), now,
-                                         job_paused(job, files, now)) * 1024
+                                         own_paused(job, files, now)) * 1024
                        - card["scopes"].get(job["unit"], 0))
                    for job in running if job.get("share"))
     return {**card, "free": card["free"] - promised}
@@ -785,10 +787,11 @@ def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=(), fi
     real_held = held
     mem_behind = card_behind = drain_limit = drain_behind = card_for_mem = None
     drain_seen = False
+    wait_files = None if any("pause_budget" not in j and "pid" in j for j in waiting) else files
     legacy_cut = _legacy_cut(waiting, free, card, held, now)
     capped_alone = [j for i, j in enumerate(waiting)
                     if i > legacy_cut and "need_ran" in j and j["card"] and not j.get("share")
-                    and now - turn_of(j, files, now) >= RANK_PATIENCE * MINUTE] if held == SHARED else []
+                    and now - turn_of(j, wait_files, now) >= RANK_PATIENCE * MINUTE] if held == SHARED else []
     for place, job in enumerate(waiting):
         compat = place > legacy_cut and "need_ran" in job
         mem, vram = need_mem(job), need_vram(job)
@@ -816,9 +819,9 @@ def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=(), fi
                 c_why = card_refusal(job, card, held, holders, card_behind, real_held)
             if c_why:
                 why.append(c_why)
-        elif compat and not short and now - turn_of(job, files, now) < PATIENCE * MINUTE:
+        elif compat and not short and now - turn_of(job, wait_files, now) < PATIENCE * MINUTE:
             keeper_card = card_waiting_for_mem(
-                waiting, place, free, mem, card, held, now, drain_at, drain_limit, card_for_mem, files=files)
+                waiting, place, free, mem, card, held, now, drain_at, drain_limit, card_for_mem, files=wait_files)
             if keeper_card is not None:
                 why.append(
                     f"memory: kept for card {job_label(keeper_card)} "
@@ -827,10 +830,10 @@ def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=(), fi
             return ", ".join(why) or None
         if job["card"] and short and not c_why and card_for_mem is None:
             card_for_mem = job
-        since = turn_of(job, files, now) if place > legacy_cut else job["since"]
+        since = turn_of(job, wait_files, now) if place > legacy_cut else job["since"]
         overdue = place == 0 and now - since >= PATIENCE * MINUTE
         draining = (compat and job["card"] and not job.get("share") and held != ALONE
-                    and now - turn_of(job, files, now) >= RANK_PATIENCE * MINUTE)
+                    and now - turn_of(job, wait_files, now) >= RANK_PATIENCE * MINUTE)
         if why and not overdue and not draining:
             continue
         if not why or (overdue and short):
@@ -978,8 +981,10 @@ class Run:
             outer = next((j for j in tickets(files, desk.scopes() or {}) if j["unit"] == outer_unit), None)
             if outer and "pid" in outer and "born" in outer:
                 pkey = job_key(outer)
+                already = paused_seconds(files, pkey, self.job["since"])
                 self.job["parent_key"] = pkey
-                self.job["parent_paused"] = 0.0 if origin is not None else paused_seconds(files, pkey, self.job["since"])
+                self.job["parent_paused"] = 0.0 if origin is not None else already
+                self.job["wait_parent_paused"] = already
 
     def refresh_history(self):
         lines, self.log_pos = log_lines(self.files, self.log_pos)
@@ -1439,7 +1444,12 @@ def status(desk, files):
     held = None if not holders else (SHARED if shared else ALONE)
     card_left = unclaimed(card, holders, now, files=files)
     running_units = {job["unit"] for job in running if "unit" in job}
-    quiet_note = f" (quiet for {quiet_by})" if quiet_by and (paused_units & running_units or owner_unit in running_units) else ""
+    q_pid = q_state.get("pid") if q_state else None
+    q_live = bool(q_state and isinstance(q_pid, int) and born(q_pid) == q_state.get("born")
+                  and now < q_state.get("deadline", 0))
+    quiet_note = (f" (quiet for {quiet_by})"
+                  if quiet_by and (paused_units & running_units or (q_live and owner_unit in running_units))
+                  else "")
     card_who = f"shared by {len(holders)}" if shared else "held" if holders else "free"
     print(f"Card: {card_who}{quiet_note}, {use}")
     for state, title in (("running", "Running"), ("waiting", "Waiting")):
@@ -1455,7 +1465,7 @@ def status(desk, files):
             if job.get("share"):
                 wants += f" shared, {job['vram']} GB of it"
             if "started" in job:
-                took = minutes(max(0.0, now - job["started"] - job_paused(job, files, now)))
+                took = minutes(max(0.0, now - job["started"] - own_paused(job, files, now)))
                 if job.get("minutes"):
                     took += f" of {job['minutes']}"
             else:
@@ -1583,7 +1593,7 @@ class Watch:
     def step(self, jobs, card, now):
         for job in jobs:
             name = (job["unit"], job["state"])
-            waited = now - job["since"] - job_paused(job, self.files, now)
+            waited = now - job["since"] - since_paused(job, self.files, now)
             if job["state"] == "waiting":
                 if waited > PATIENCE * MINUTE and name not in self.told:
                     self.told.add(name)
@@ -1638,14 +1648,33 @@ def paused_seconds(files, key, now):
     return total
 
 
-def job_paused(job, files, now):
-    """Seconds `job` (or its enclosing scope, when waiting/inheriting inside one) spent paused."""
+def own_paused(job, files, now):
+    """Seconds `job` itself spent paused (for running time, drain, settlement and status)."""
+    if files is None or now is None or "pid" not in job or "born" not in job:
+        return 0.0
+    return paused_seconds(files, job_key(job), now)
+
+
+def wait_paused(job, files, now):
+    """Paused seconds excluded from `turn_of` (waiting patience, including inherited parent pauses)."""
     if files is None or now is None:
         return 0.0
-    total = paused_seconds(files, job_key(job), now) if "pid" in job and "born" in job else 0.0
+    total = own_paused(job, files, now)
     pkey = job.get("parent_key")
     if pkey:
         total += max(0.0, paused_seconds(files, pkey, now) - float(job.get("parent_paused", 0.0)))
+    return total
+
+
+def since_paused(job, files, now):
+    """Paused seconds since `job` itself arrived (for reporting its own wait in Watch)."""
+    if files is None or now is None:
+        return 0.0
+    total = own_paused(job, files, now)
+    pkey = job.get("parent_key")
+    if pkey:
+        base = float(job.get("wait_parent_paused", job.get("parent_paused", 0.0)))
+        total += max(0.0, paused_seconds(files, pkey, now) - base)
     return total
 
 
@@ -1827,7 +1856,7 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
             signal.signal(each, stop)
 
     q_lock = queue_lock = guard = None
-    units, token, active_keys = [], None, None
+    units, token, active_keys, state_written = [], None, None, False
     thaw_failed = False
     try:
         while True:
@@ -1893,13 +1922,15 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
             deadline = now + seconds
             token = f"{os.getpid()}-{time.time_ns()}"
             my_born = born(os.getpid()) or 0.0
+            state = {"token": token, "pid": os.getpid(), "born": my_born, "owner": owner,
+                     "units": units, "keys": keys_map, "since": now, "deadline": deadline, "guard": None}
+            save_as(files.quiet_state, json.dumps(state))
+            state_written = True
             if units:
-                state = {"token": token, "pid": os.getpid(), "born": my_born, "owner": owner,
-                         "units": units, "keys": keys_map, "since": now, "deadline": deadline, "guard": None}
-                save_as(files.quiet_state, json.dumps(state))
                 guard = desk.start_guard(files, os.getpid(), my_born, token, deadline)
                 if not guard:
                     files.quiet_state.unlink(missing_ok=True)
+                    state_written = False
                     units = []
                     say("error: could not start thaw guard")
                     return 1
@@ -1917,13 +1948,16 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
                             save_as(files.quiet_state, json.dumps(state))
                         else:
                             files.quiet_state.unlink(missing_ok=True)
+                            state_written = False
                             desk.stop_guard(guard)
                             guard = None
                         units = frozen
                         say(f"quiet window aborted: could not freeze {u}")
                         return 1
             if units and not frozen:
-                files.quiet_state.unlink(missing_ok=True)
+                state["units"] = []
+                state["guard"] = None
+                save_as(files.quiet_state, json.dumps(state))
                 desk.stop_guard(guard)
                 guard = None
             elif len(frozen) != len(units):
@@ -1966,10 +2000,11 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
                     if why:
                         say(f"quiet window disturbed: {why}")
                         return DISTURBED_EXIT
-            if units:
+            if state_written:
                 if finish_quiet(desk, files, token, active_keys):
                     desk.stop_guard(guard)
                     units = []
+                    state_written = False
                 else:
                     thaw_failed = True
                     say("error: could not thaw all paused scopes; recovery guard kept active")
@@ -1979,7 +2014,7 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
         return 128 + stopped.args[0]
     finally:
         ignore_signals()
-        if units and not thaw_failed:
+        if state_written and not thaw_failed:
             if finish_quiet(desk, files, token, active_keys):
                 desk.stop_guard(guard)
             else:

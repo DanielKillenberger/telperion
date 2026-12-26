@@ -2233,12 +2233,12 @@ class QuietAndDrainIntegration(OwnState):
         heavy.save_as(self.files.pauses, json.dumps({parent_key: {"total": 120.0, "token": "p1", "at": 1500.0}}))
         alone = {
             **job(10, 1000.0, 4, card=True), "born": 2.0, "ranked": True, "worktree": "/w/a",
-            "need_mem": 4.0, "need_vram": 0.0, "need_ran": None,
+            "pause_budget": 0, "need_mem": 4.0, "need_vram": 0.0, "need_ran": None,
             "parent_key": parent_key, "parent_paused": 0.0,
         }
         first_share = {
             **job(11, 1010.0, 2, share=True, vram=2), "born": 3.0, "ranked": True, "worktree": "/w/b",
-            "need_mem": 2.0, "need_vram": 2.0, "need_ran": 60.0,
+            "pause_budget": 300, "need_mem": 2.0, "need_vram": 2.0, "need_ran": 60.0,
         }
         ranks = {"/w/b": ("first", 9999.0)}
         # At now=1650: wall wait is 650 s, unpaused wait is 530 s -> first-ranked share still stays ahead.
@@ -2304,6 +2304,106 @@ class QuietAndDrainIntegration(OwnState):
         ]
         under50, unknown = heavy.under50_card_wait(rows)
         self.assertEqual((under50, unknown), (140.0, 0.0))
+
+    def test_mixed_399_and_401_waiting_tickets_agree_on_order_and_never_deadlock(self):
+        # S11: #399 ticket (has need_ran, lacks pause_budget) vs #401 ticket with parent pause.
+        parent_key = "50 1.0"
+        heavy.save_as(self.files.pauses, json.dumps({parent_key: {"total": 20.0, "token": "p1", "at": 1020.0}}))
+        j399 = {
+            **job(10, 1010.0, 4), "born": 2.0, "ranked": True, "worktree": "/w/a",
+            "need_mem": 4.0, "need_vram": 0.0, "need_ran": None,
+        }
+        j401 = {
+            **job(11, 1020.0, 4), "born": 3.0, "origin": 1000.0, "ranked": True, "worktree": "/w/b",
+            "need_mem": 4.0, "need_vram": 0.0, "need_ran": None, "pause_budget": 300,
+            "parent_key": parent_key, "parent_paused": 0.0, "wait_parent_paused": 20.0,
+        }
+        # #399 sees origin 1000 < 1010 -> [11, 10]. #401 must agree so neither refuses itself behind the other!
+        order_401 = heavy.serve_order([j399, j401], {}, None, 1030.0, free=4.0, files=self.files)
+        order_399 = heavy.serve_order([j399, j401], {}, None, 1030.0, free=4.0, files=None)
+        self.assertEqual([j["pid"] for j in order_401], [j["pid"] for j in order_399])
+        self.assertIsNone(heavy.refusal(order_401, 11, 4.0, None, None, 1030.0, files=self.files))
+        self.assertIsNotNone(heavy.refusal(order_399, 10, 4.0, None, None, 1030.0, files=None))
+
+    def test_running_child_ignores_parent_pauses_and_watch_ignores_prior_parent_pauses(self):
+        # S12: running child with parent_key must use ONLY its own pauses for drain_end, room and status.
+        parent_key = "50 1.0"
+        heavy.save_as(self.files.pauses, json.dumps({parent_key: {"total": 20.0, "token": "p1", "at": 1020.0}}))
+        history = {}
+        heavy.add_history(history, [
+            {"command": "child_share", "worktree": "/w/a", "ran": 100, "exit": 0, "limit": False},
+        ])
+        running = {
+            **job(11, 1020.0, 4, share=True, vram=2), "born": 3.0, "started": 1050.0, "minutes": 10,
+            "unit": "telperion-heavy-11.scope", "command": "child_share", "worktree": "/w/a",
+            "parent_key": parent_key, "parent_paused": 0.0, "wait_parent_paused": 20.0,
+        }
+        # Expected end is 1050 + 100 = 1150 (NOT 1170 from parent's prior 20 s pause).
+        self.assertEqual(heavy.drain_end(history, [running], 1140.0, self.files), 1150.0)
+        # S13: Watch.step() subtracts only pauses since child arrived (not prior 20 s parent pause).
+        watch = heavy.Watch(self.files)
+        waiting = {
+            **job(12, 1020.0, 4), "born": 4.0, "state": "waiting", "worktree": "/w/a", "command": "x",
+            "why": "memory", "parent_key": parent_key, "parent_paused": 0.0, "wait_parent_paused": 20.0,
+        }
+        said = list(watch.step([waiting], QUIET, 1630.0))  # 610 s since arrival > 600 s
+        self.assertEqual(len(said), 1, "prior parent pause must not hide 610 s actual wait")
+
+    def test_zero_sibling_quiet_window_publishes_status_and_clears_on_release(self):
+        # S14: quiet with 0 frozen siblings still writes quiet_state so status shows `(quiet for job X)`.
+        desk = QuietDesk()
+        p = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(lambda: (p.kill(), p.wait()))
+        unit = f"telperion-heavy-{p.pid}.scope"
+        owner = {
+            **job(p.pid, desk.clock - 10, 4, share=True, vram=2),
+            "born": heavy.born(p.pid), "state": "running", "started": desk.clock - 5,
+            "unit": unit, "worktree": "/w/a", "command": "frames", "minutes": 10,
+            "ranked": True, "pause_budget": 300, "need_mem": 4.0, "need_vram": 2.0, "need_ran": 60.0,
+        }
+        heavy.save(self.files, owner)
+        desk.running[unit] = {"max": 4 * GB, "now": 1 * GB, "peak": 1 * GB}
+        import threading
+        r_fd, w_fd = os.pipe()
+        out = io.StringIO()
+        status_during = []
+        ready_ev, stop_ev = threading.Event(), threading.Event()
+        orig_write = out.write
+        def hooked(s):
+            res = orig_write(s)
+            if "quiet\n" in s:
+                ready_ev.set()
+            return res
+        out.write = hooked
+        def driver():
+            try:
+                while not ready_ev.wait(0.05):
+                    if stop_ev.is_set():
+                        return
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    heavy.main(["status"], desk, self.files)
+                status_during.append(buf.getvalue())
+            finally:
+                with contextlib.suppress(OSError):
+                    os.close(w_fd)
+        t = threading.Thread(target=driver, daemon=True)
+        t.start()
+        try:
+            with mock.patch.object(heavy, "own_scope", return_value=unit), \
+                    mock.patch.object(heavy, "ancestor_scopes", return_value={unit}), \
+                    mock.patch.object(heavy, "QUIET_DRAIN", 0.0), \
+                    mock.patch.object(heavy, "QUIET_POLL", 0.05):
+                code = heavy.quiet(desk, self.files, 5, stdin_fd=r_fd, out=out)
+        finally:
+            stop_ev.set()
+            t.join(timeout=2.0)
+            with contextlib.suppress(OSError):
+                os.close(r_fd)
+        self.assertEqual((code, out.getvalue()), (0, "quiet\n"))
+        self.assertEqual(len(status_during), 1)
+        self.assertIn(f"Card: shared by 1 (quiet for job {p.pid})", status_during[0])
+        self.assertFalse(self.files.quiet_state.exists(), "cleared on release")
 
 
 class ShortJobsAndDrain(OwnState):
