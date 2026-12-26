@@ -28,7 +28,7 @@ The cause: "read these parameters" and "open this old tree" were one call, but a
 
 ## Boundaries
 
-- npm trees from 0.5.0 and earlier are refused by name. They carry trunk lobes, which were replaced by something else, and lack 13 to 36 more rows. `docs/migration-0.6.0.md` converts a 0.5.0 family by hand.
+- npm trees from 0.5.0 and earlier are refused, with the version range and the migration guide in the message (host, 27 Dec 2026). They carry trunk lobes, which were replaced by something else, and lack 13 to 36 more rows. `docs/migration-0.6.0.md` converts a 0.5.0 family by hand.
 - C and Unreal keep their reader. It now shares the core's list of what may stand beside a family, and answers as before.
 - `schema_revision` stays 1. It goes to 2 with 1.0.
 - Links and trees kept in the browser are a species and what differs from it, not saved trees.
@@ -36,8 +36,9 @@ The cause: "read these parameters" and "open this old tree" were one call, but a
 ## Decision Context
 
 - 27 Dec 2026, owner: saved trees keep opening through 1.x.
-- **The server function can load the core.** A local Pages build with `wrangler` bundled `telperion.wasm` as a module and opened the stored cherry. So no second copy of the rules stays for the gifts.
+- 27 Dec 2026, host: the conversion is a table of steps, each with the newest `schema_revision` that needs it, because parameters will be renamed or removed once more before 1.0. Such a change adds a step.
+- **The server function can load the core.** A local Pages build with `wrangler` bundled `telperion.wasm` as a module (0.8 MB zipped) and opened an old gift draft. So no second copy of the rules stays for the gifts.
 - **The pages open through the renderer's module**, which they load anyway, so nobody downloads the core twice.
-- **Cost.** `telperion.wasm` grows from 1,716,335 to 1,756,730 bytes (2.4 %), the renderer's module from 4,869,376 to 4,911,515 (0.9 %). Opening one tree takes about 3 ms in Node and 4 ms by the renderer's module.
+- **Cost.** `telperion.wasm` grows from 1,716,335 to 1,756,741 bytes (2.4 %), the renderer's module from 4,869,376 to 4,911,640 (0.9 %). Opening one tree takes about 3 ms in Node and 4 ms by the renderer's module.
 - **A request may hold 1 MiB**, where it held 64 KiB, because a saved document brings its sources along.
 - **R3 was run over 405 trees:** the four fixtures, two local sets of candidates and the 11 trees of the live Library. All 405 were equal row by row and none was refused. The comparison needed the old file, so it is not kept as a test.

@@ -16,6 +16,15 @@ use serde_json::{json, Map, Value};
 /// from before the numbering.
 pub const REVISION: u64 = 1;
 
+/// What brings a saved tree up to date, in order, each with the newest
+/// `schema_revision` that still needs it. A later form of the parameters adds
+/// its steps at the end.
+const STEPS: &[(u64, fn(&mut Value))] = &[(1, drop_retired), (1, answer_younger)];
+
+/// Every parameter gone so far that shaped its tree went before 0.6.0.
+const OLDER: &str = "Trees saved with 0.6.0 or later open; for one from 0.5.0 or earlier see \
+    https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md";
+
 /// Where a saved document keeps its family: `family` in a Studio, `tune` or
 /// MCP export and a Library submission, `family_json` in a Library entry.
 const FAMILY_FIELDS: [&str; 2] = ["family", "family_json"];
@@ -98,15 +107,16 @@ pub fn unknown_path(rows: &Value) -> Option<String> {
 /// family's rows, or an export or Library entry that carries them. It comes
 /// back whole and judged, or the refusal says what could not be opened.
 pub fn open(document: &Value) -> Result<Family, String> {
-    if let Some(revision) = document.get("schema_revision") {
-        let n = revision
+    let revision = match document.get("schema_revision") {
+        Some(stated) => stated
             .as_u64()
-            .ok_or_else(|| format!("schema_revision = {revision}"))?;
-        if n > REVISION {
-            return Err(format!(
-                "saved by a newer Telperion: its schema_revision is {n}, and this one reads up to {REVISION}"
-            ));
-        }
+            .ok_or_else(|| format!("schema_revision = {stated}"))?,
+        None => 0,
+    };
+    if revision > REVISION {
+        return Err(format!(
+            "saved by a newer Telperion: its schema_revision is {revision}, and this one reads up to {REVISION}"
+        ));
     }
     let (stated, field) = rows(document);
     let mut tree = stated.clone();
@@ -119,11 +129,16 @@ pub fn open(document: &Value) -> Result<Family, String> {
             family.remove(name);
         }
     }
-    drop_retired(&mut tree);
-    answer_younger(&mut tree);
+    for (newest, step) in STEPS {
+        if revision <= *newest {
+            step(&mut tree);
+        }
+    }
     if let Some(path) = unknown_path(&tree) {
-        return Err(catalogue::retired(&path)
-            .map_or_else(|| format!("unknown parameter {path}"), str::to_owned));
+        return Err(match catalogue::retired(&path) {
+            Some(why) => format!("{why}. {OLDER}"),
+            None => format!("unknown parameter {path}"),
+        });
     }
     let ordinary = Family::default();
     let missing = catalogue::entries().find(|e| {

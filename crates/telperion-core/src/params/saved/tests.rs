@@ -167,6 +167,10 @@ fn what_cannot_be_opened_is_refused_by_name() {
             "/surface/cambialFluting",
         ),
         (
+            put(today(), "/surface/lobes", json!(7)),
+            "migration-0.6.0.md",
+        ),
+        (
             put(today(), "/surface/twistRate", json!(0.2)),
             "/surface/spiralGrain",
         ),
