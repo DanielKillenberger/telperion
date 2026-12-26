@@ -34,13 +34,21 @@ fn a_far_yoshino_cherry_in_blossom_is_as_full_as_the_tree_it_is() {
 /// drawn without, nor did its few leaves. Their stalks are drawn near by only.
 #[test]
 fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
-    let stages = [
+    a_far_cherry_bears_as_the_tree_it_is(&[
         ("in blossom", 0.275, Part::Petals),
         ("in bud", 0.24, Part::Petals),
         ("dropping petals", 0.305, Part::Petals),
         ("with its last petals", 0.315, Part::Petals),
-        ("in fruit", 0.7, Part::Fruit),
-    ];
+    ]);
+}
+
+#[test]
+fn a_far_cherry_in_fruit_is_the_tree_it_is() {
+    a_far_cherry_bears_as_the_tree_it_is(&[("in fruit", 0.7, Part::Fruit)]);
+}
+
+/// Each stage by its name, its phase and what the tree bears then.
+fn a_far_cherry_bears_as_the_tree_it_is(stages: &[(&str, f64, Part)]) {
     // The mean of three trees, the page's own seed first. The last petals are
     // few: alone, 7 of 25 trees missed their colour at 100 m and 4 did before
     // leaves were renewed by share, with the same mean, 0.98, on both. So the
@@ -49,7 +57,7 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
     let mut trees = Vec::new();
     for seed in [sargent().skeleton.seed, 1, 2] {
         let mut most = [0.0; 2];
-        for (stage, phase, part) in stages {
+        for &(stage, phase, part) in stages {
             let Some(seen) = in_season(seed, phase, part, &mut most) else {
                 return;
             };
@@ -57,7 +65,7 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
         }
     }
     let mut wrong = Vec::new();
-    for (stage, _, part) in stages {
+    for &(stage, _, part) in stages {
         let same: Vec<_> = trees.iter().filter(|tree| tree.0 == stage).collect();
         for (
             i,
@@ -75,8 +83,12 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
                 "{stage} {distance} m x{coarser}: {share:.3} of all, \
                  cover {cover:.3}, colour {hue:.2?}"
             );
+            // A colour that is no number, of petals that are gone, is off too.
             let off = |of: &dyn Fn(&InSeason) -> f64| -> bool {
-                mean(of) > 1.0 || same.iter().any(|tree| of(&tree.1[i]) > 2.0)
+                !(0.0..=1.0).contains(&mean(of))
+                    || !same
+                        .iter()
+                        .all(|tree| (0.0..=2.0).contains(&of(&tree.1[i])))
             };
             let hues = (0..3).any(|c| off(&|one| one.discoloured(part)[c]));
             if hues || off(&|one| ((one.cover - 1.0) * one.share).abs() / 0.07) {
