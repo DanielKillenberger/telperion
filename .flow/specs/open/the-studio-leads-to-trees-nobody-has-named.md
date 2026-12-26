@@ -6,46 +6,52 @@ after: [the-studio-blends-trees-by-the-core-s-rule]
 
 ## Goal
 
-A visitor of the Studio reaches trees that are not in any list, sees many of them at once, follows the ones they like and keeps one with its recipe.
+The Studio opens on trees nobody has named. A visitor sees many at once, goes on from one they like in any direction, as far as they want, and keeps, names or publishes what they find.
 
-Owner, 26 Dec 2026: "what i value most is that we have the continuous tree space to be explored", "we have a couple trees we tested but really we have so much more in that tree space waiting to be discovered", and "we should invite people to add their own findings and species".
+Owner, 26 Dec 2026: "what i value most is that we have the continuous tree space to be explored", "we should invite people to add their own findings and species", "really cool suggestions", and "yes i do want to make it clear that you can explore anywhere". On odd trees: having ugly trees in there is totally fine. On 27 Dec 2026 the owner accepted the screens of the mockup.
 
-What was measured on 26 Dec 2026 (core at 986d916be, points drawn by rules written down first, judged by one pair of eyes):
+What was measured on 26 Dec 2026 (points drawn by rules written down first, judged by one pair of eyes):
 
 - Blends of whole species mostly look like their neighbours. New kinds appear when shape, leaves, bark, roots and flowers each come from different species, and more of them when a part is pushed beyond its species.
-- Mixed parts inside the known trees, no palm: of 60 points 51 good, 9 with one fault, 0 bad. Pushed beyond: 20, 17 and 23. At half the push 22 of 30 bad points stand, at a quarter 28.
+- Mixed parts inside the known trees, no palm: of 60 points 51 good, 9 with one fault, 0 broken. Pushed beyond: 20, 17 and 23. At half the push 22 of 30 broken points stand, at a quarter 28.
 - Rows drawn one by one give no believable tree. Rows of one part must move together.
-- Any palm in the shape breaks the tree: 14 of the 21 bad points of the first 80.
-- The map today reaches 30 of the 220 sets of three species, never beyond a species, and never leaves from one and shape from another.
+- A palm mixed into another tree's shape breaks it: 14 of the 21 broken points of the first 80.
+- Sheets chosen for looks: 34 of 72 trees striking, against 35 of 120 without choosing. The rule's own test gave 15 of 36 against 14 of 36: it removes dull trees more than it finds striking ones.
+- Twelve trees ready in 18 s, each 4 to 7 s of work, with 8 workers.
 
 ## Acceptance Criteria
 
-- **R1** "Somewhere new" shows a sheet of about a dozen small grown trees, each with its parts from its own pair of species. The palm gives no shape. Every one is grown, not drawn from a store of pictures. The first tree of the sheet shows within 2 s on a desktop, the rest follow one by one.
-- **R2** Opening one makes it the Studio's tree: close up, by age, by seed, exported and published like any other. Back returns to the same place on the same sheet. On a desktop one can step to the next tree without going back.
-- **R3** "More like this" gives a sheet of small steps around the open tree. A part can be held (keep this crown) while the others change. A held part also stays put in "Further out".
-- **R4** "Further out" is one control for how far the parts are pushed beyond their species. When a tree fails the check, the Studio walks back towards the known trees until it passes, says so in plain words, and offers to show the failed tree anyway. Bark and leaf colour have their own limit.
-- **R5** The check reads the grown tree and its recipe, no picture: refused or under 2 m; over 90 times as tall as thick, or a crown narrower than 22 % of its height; under 900 leaves; palm in the shape; bark or leaves of a colour no bark or leaf has. It lives in one place, shared with the checks an AI client gets, warns and never forbids a visitor's own tree. It is run on 60 new points judged by eye beforehand; at least 54 agree.
-- **R6** The open tree says which known species its shape is nearest to, and where its leaves come from. The sheet carries no such labels: a white blossoming tree labelled "near Norway spruce" reads as a mistake. "Not in our library" is said only after comparing with the library. The number of kinds is not advertised as endless.
-- **R7** Three seeds of the open tree can be seen side by side.
-- **R8** A visitor on a phone (390 x 844) can do all of it with a thumb. Pictures of both sizes are looked at, and the owner sees the screens before the build and the result before the merge.
-- **R9** The same steps are open to an AI client through the Studio's tools: a new point, more like this, further out.
-- **R10** A find can be kept on the device without being published, and opened again later.
+- **R1** The Studio opens on the sheet (layout A: the sheet fills the screen, then the open tree does). A switch "Explore | Known trees" is always visible and keeps its place. A link to a named tree still opens that tree.
+- **R2** The first sheet is there at once: 24 hand-picked finds, as pictures of the version that ships, made again by a command whenever the generator changes, with a test that they are current. While they are looked at, the next sheet is grown on the visitor's machine. "Twelve others" never runs out and never repeats a tree within a visit. How long a grown sheet takes is measured on a desktop and on a phone, and trees appear one by one.
+- **R3** Four moods narrow the sheet: In blossom, Umbrellas, Red and gold, Small trees. A mood is a rule over rows and the grown tree, in a table.
+- **R4** Opening a tree makes it the Studio's tree: close up, by age, by seed, exported and published like any other. Back returns to the same place on the same sheet. On a desktop one can step to the next tree without going back.
+- **R5** "More like this" gives a sheet of small steps around the open tree. Crown, leaves, bark and flowers can each be kept while the rest changes. What is kept also stays in "Further out".
+- **R6** "Further out" goes on from the open tree in a direction, again and again, beyond the known species. It ends only where nothing can be grown, or where what grows is no tree. A step that ends there is walked back to the last one that stands, says so in plain words, and another direction is offered. Odd and ugly trees are kept and never warned about.
+- **R7** One place decides "cannot be grown, or is no tree", from the grown tree and its recipe, no picture: refused, a number that breaks, a bare pole or stub. Its bounds are set on points judged by eye beforehand and tested on 60 new ones; at least 54 agree, and every disagreement on a tree that stands is named. Being odd, thin, sparse or strangely coloured is never a reason. A second rule, separate from it, chooses which trees a sheet leads with, by looks and difference from each other. It chooses, it never forbids. Both are shared with the AI client's tools.
+- **R8** The open tree says which known species its shape is nearest to and where its leaves come from. The sheet carries no such labels. "Not in our library" is said only after comparing with the library. No count of kinds is shown.
+- **R9** Several ages and several siblings of the open tree can be seen side by side, for any tree.
+- **R10** A find can be named, kept on the device without being published, opened again later, and published to a shelf of finds of its own beside the species. Its recipe grows the same tree again.
+- **R11** A visitor on a phone (390 x 844 and 375 x 812) can do all of it with a thumb. Pictures of both sizes and of 1280 x 900 are looked at, and the owner sees the result before the merge.
+- **R12** The same steps are open to an AI client through the Studio's tools: a new point, more like this, further out, keep a part.
+- **R13** Growing never blocks the page. A sheet that is left stops its growing, and memory after 20 sheets is no higher than after 3, within the measured noise.
 
 ## Boundaries
 
 - Nothing enters the library by itself; publishing stays the visitor's act, and a find is published as what it is, not as a species.
-- No learned model and no scoring of beauty.
+- No learned model.
 - No species branch in the generator or the renderer. Which rows form a part is a table.
-- A real passage from palm to branching tree is not part of this.
+- No generator parameter is narrowed to avoid odd trees (owner, 26 Dec 2026).
+- A real passage from palm to branching tree is not part of this. Until it exists, a palm goes on only among palms.
+- The words never say "first", nor how many kinds there are.
 
 ## Decision Context
 
-- A mockup with two layouts was made on 26 Dec 2026 for the owner: (A) the sheet fills the screen, then the open tree does; (B) one tree is always open with the sheet beside it. The maker and the host recommend A. The owner's choice is written here before the build starts.
-- Two pull requests: R1, R2, R6, R7 and R10 first, then the rest.
+- 26 Dec 2026, owner: layout A, the sheet, then the tree.
+- 27 Dec 2026, owner: build the explorer as shown in the mockup.
+- 26 Dec 2026, replaced: an earlier version of this spec failed trees for being thin, narrow, sparse or oddly coloured. The owner found that harsh; only a broken tree counts as one.
+- Two pull requests: R1, R2, R4, R7, R8, R10 without publishing to a shelf, R11 and R13 first; then the rest. The first shows only controls that work.
 - `anyone-can-say-which-tree-cannot-be-grown-yet` takes the visitor whose tree is not in the space at all.
 
 ## Open Questions
 
-- Layout A or B: with the owner.
-- Whether published finds stand among the species of the library or on a shelf of their own: with the owner; recommended is a shelf of their own.
-- How long a sheet of twelve takes on a phone is unknown. Measured first; it decides whether a phone sheet starts with fewer.
+- How long a grown sheet takes on a phone is unknown. Measured first; it decides whether a phone starts with fewer.
