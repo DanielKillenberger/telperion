@@ -338,6 +338,8 @@ impl ForestTree {
         );
         gpu_row.wind_sway = far_wind.wind_sway();
         gpu_row.set_bark_relief(&material);
+        let [turn, rise] = telperion_materials::inputs::bark_place(bark_seed);
+        gpu_row.bark_place = [turn, rise, 0.0, 0.0];
         let bloom = || mat_gpu.blossom(&material);
         let blossoms = ForestBlossom::place_all(tree_id, &packed.blossoms, bloom, &mut arenas);
         let placed = blossoms.and_then(|blossoms| {

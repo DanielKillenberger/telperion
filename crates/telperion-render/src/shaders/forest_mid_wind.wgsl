@@ -21,6 +21,7 @@ struct ForestTreeGpu {
     base_ext_scale: vec4<f32>,
     bark_relief_a: vec4<f32>,
     bark_relief_b: vec4<f32>,
+    bark_place: vec4<f32>,
 };
 
 struct MidWindJob {

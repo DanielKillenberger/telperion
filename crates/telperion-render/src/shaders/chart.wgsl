@@ -32,6 +32,13 @@ fn bark_charts(coord: vec2f, word: f32) -> BarkCharts {
     );
 }
 
+// A tree's own place on its species' bark (`inputs::bark_place`): the turn
+// round the wood and the metres along it that its seed adds.
+fn bark_placed(charts: BarkCharts, place: vec2f) -> BarkCharts {
+    let own = vec3f(place.y, 6.28318530718 * place.x, 0.0);
+    return BarkCharts(charts.child + own, charts.parent + own, charts.share);
+}
+
 // The share a normal's component carries (`pack_low`).
 fn unpack_low(word: f32) -> f32 {
     return f32(bitcast<u32>(word) & 127u) * (1.0 / 127.0);

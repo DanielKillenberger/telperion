@@ -11,6 +11,13 @@ The npm package.
 - **The same seed grows a slightly different tree, in every species but the date palm.** Mean leaf counts of the shipped species stay within 9 %, but for the Scots pine, which shows 19 % more needles. Heights and widths stay within about 5 %. No setting brings the old tree back.
 - **Saved families stay valid.** No parameter is new, changed or gone.
 
+### Every trunk carries its own marks
+
+You change no code and no saved family, and this grows no tree differently.
+
+- **Trees of one species no longer repeat each other's bark.** Every willow carried the same cracks at the same height, and so did every other species, because its trees share one bark map. The seed now decides where on that map a tree's bark starts, round the trunk and along it. The same seed still gives the same trunk, and a species still has one map.
+- **`aBark` starts elsewhere for each tree.** Its metres no longer begin at 0 at the foot. `diagnostics.barkPlace` says where they begin, for a material of your own that reads them. In Unreal the same goes for the wood's `UV0`.
+
 ### A tree far away costs a few hundred triangles
 
 You change no code and no saved family, and this grows no tree differently.

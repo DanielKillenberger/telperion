@@ -21,7 +21,7 @@ use crate::{
     scene::BandShares,
 };
 
-/// Per-tree descriptor read by batched forest shaders (`208` bytes, 16-byte aligned).
+/// Per-tree descriptor read by batched forest shaders (`256` bytes, 16-byte aligned).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestTreeGpu {
@@ -58,6 +58,8 @@ pub(crate) struct ForestTreeGpu {
     pub bark_relief_a: [f32; 4],
     /// Local bark-relief gating: `(upper_bark_height, upper_bark_span, papery_gate, ridge_scale)`.
     pub bark_relief_b: [f32; 4],
+    /// Where the tree's bark starts on its species' map: `(turn, rise, 0, 0)`.
+    pub bark_place: [f32; 4],
 }
 
 impl ForestTreeGpu {
@@ -131,6 +133,7 @@ impl ForestTreeGpu {
             ],
             bark_relief_a: [0.0; 4],
             bark_relief_b: [0.0, 0.0, 1.0, 0.0],
+            bark_place: [0.0; 4],
         }
     }
 
@@ -721,7 +724,7 @@ mod tests {
     fn gpu_table_structs_are_16_byte_aligned_and_deduplicate_materials() {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
-        assert_eq!(size_of::<ForestTreeGpu>(), 240);
+        assert_eq!(size_of::<ForestTreeGpu>(), 256);
         assert_eq!(size_of::<ForestMaterialGpu>(), 464);
 
         let limits = wgpu::Limits::default();

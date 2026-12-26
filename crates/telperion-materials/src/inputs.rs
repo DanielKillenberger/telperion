@@ -228,6 +228,18 @@ pub fn vary_ch_u32(id: u32, ch: u32) -> [f32; 2] {
     vary_u32(id ^ ch.wrapping_mul(0x9e37_79b9))
 }
 
+/// Where a tree's bark starts on its species' map: the share of a turn round
+/// the wood and the metres along it that its seed adds to every place on it.
+#[inline]
+pub fn bark_place(seed: u32) -> [f32; 2] {
+    let [turn, rise] = vary_ch_u32(seed, 11);
+    [turn, BARK_RISE_M * rise]
+}
+
+/// The most metres `bark_place` moves a tree's bark along its wood: many
+/// times the height of a species' map.
+pub const BARK_RISE_M: f32 = 8.0;
+
 /// Canonical 50/50 spray chirality flip bit matching `leaf_chirality(vary_ch(id, 5).x, _) < 0`.
 #[inline]
 pub fn leaf_chirality_flip(seed_id: u32) -> bool {

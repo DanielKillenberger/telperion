@@ -159,6 +159,26 @@ it("numbers the blades of a placement by the vertices they share", () => {
   expect(Array.from({ length: 7 }, (_, v) => along[3 * v + 2])).toEqual([0, 0, 0, 0, 1, 1, 1]);
 });
 
+it("starts each tree's bark where its seed puts it", () => {
+  const willow = PRESETS.find(p => p.id === "weeping-willow")!;
+  const starts = [1, 2, 1].map(seed => {
+    const { surface, diagnostics } = engine.build({ ...willow, skeleton: { ...willow.skeleton, seed }, age: 12 }, { surface: true });
+    engine.release();
+    const { surfaceAlong, barkPlace: [turn, rise] } = diagnostics;
+    let foot = Infinity, tip = 0;
+    for (const { barkChart: c } of surface!.chunks) for (let i = 0; i < c.length; i += 4) {
+      const along = c[i] / 65535 * c[i + 3] / 65535 * 1024;
+      foot = Math.min(foot, along);
+      tip = Math.max(tip, along);
+    }
+    expect(foot).toBeCloseTo(rise, 2);
+    expect(tip).toBeCloseTo(rise + surfaceAlong, 2);
+    return [turn, rise];
+  });
+  expect(starts[2]).toEqual(starts[0]);
+  expect(starts[1]).not.toEqual(starts[0]);
+});
+
 describe("buildThreeTree refuses what it cannot draw", () => {
   const family = PRESETS[0] as Family;
   const chunk = () => ({
