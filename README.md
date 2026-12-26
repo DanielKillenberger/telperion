@@ -119,9 +119,9 @@ The page stands still for a few seconds while the models grow. A game grows them
 - What a tree hides from a player: [line of sight](#line-of-sight).
 - Only the meshes, without three.js: [below](#the-generator-on-its-own).
 
-## Add a tree, or tell us what is missing
+## Add yours, explore with me
 
-The species we know are only landmarks in one continuous space of trees. Did you find a tree between them, or make a species of your own? [Open Tree Studio](https://telperion.killenberger.com) and choose **Add to library**.
+The species we know are only landmarks in one continuous space of trees, and most of it nobody has looked at yet. Everyone is invited. [Open Tree Studio](https://telperion.killenberger.com), explore it with me, with your own AI if you like, and choose **Add to library** for a tree you found or a species you made.
 
 Some trees cannot be grown yet. If yours is one of them, choose **Can’t get the tree you want? Tell us** in Tree Studio, or [write a report](https://github.com/DanielKillenberger/telperion/issues/new/choose). We try to grow it ourselves and answer you there. What is really missing goes on our list of things to build. A report may wait, and we promise no date. [More about it](https://github.com/DanielKillenberger/telperion/blob/master/CONTRIBUTING.md).
 

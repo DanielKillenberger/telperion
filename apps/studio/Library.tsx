@@ -168,8 +168,8 @@ function Browser({ select, mine, make, report }: {
         <span>{c.tier === "official" ? "Official" : c.author}</span>
       </button>)}
         {(!fetching || !!cards.length) && !more && <div className="next">
-          <strong>Yours is next</strong>
-          <p>The species we know are only landmarks. Add a tree you found between them, or a species you made.</p>
+          <strong>Add yours, explore with me</strong>
+          <p>The species we know are only landmarks, and most of the space between them nobody has looked at yet. Explore it, with your own AI if you like, and add the tree you found or the species you made.</p>
           <p>Some trees cannot be grown yet. Tell us which one you miss. We try to grow it, and what is really missing goes on our list. It may wait there for a while.</p>
           <div className="line"><button className="accent" onClick={make}><Icon name="grow"/>Make a tree</button>
             <button onClick={report}>Tell us what is missing</button></div>
