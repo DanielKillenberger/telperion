@@ -357,9 +357,9 @@ describe('the gate reruns only what a change can affect', () => {
     const queue = lines.filter(l => l.startsWith('queued'));
     // The build and listing, whether a card answers, then 12 render parts, the timed one (shared via quiet) and the pictures.
     expect(queue).toEqual(['queued 6 --threads 4', 'queued 2 --share --gpu 1 --threads 4',
-      ...Array(12).fill('queued 4 --share --gpu 3 --threads 4'),
+      ...Array(12).fill('queued 4 --share --gpu 3 --threads 2'),
       'queued 4 --share --gpu 3 --threads 4 quiet=1',
-      'queued 4 --share --gpu 3 --threads 4']);
+      'queued 4 --share --gpu 3 --threads 2']);
     expect(lines.filter(l => l.includes('package(telperion-render) & (binary(timing) | test(/^forest::cost_tests::/))'))).toHaveLength(1);
     expect(lines.filter(l => l.includes('package(telperion-render) & not (binary(timing) | test(/^forest::cost_tests::/)) --partition'))).toHaveLength(12);
     // Each part asks the card again inside its own turn.
@@ -371,8 +371,8 @@ describe('the gate reruns only what a change can affect', () => {
     const lines = half({ NO_QUIET: '1' }, '--device').log.trim().split('\n');
     const queue = lines.filter(l => l.startsWith('queued'));
     expect(queue).toEqual(['queued 6 --threads 4', 'queued 2 --share --gpu 1 --threads 4',
-      ...Array(12).fill('queued 4 --share --gpu 3 --threads 4'), 'queued 4 --card --threads 4',
-      'queued 4 --share --gpu 3 --threads 4']);
+      ...Array(12).fill('queued 4 --share --gpu 3 --threads 2'), 'queued 4 --card --threads 4',
+      'queued 4 --share --gpu 3 --threads 2']);
   });
 
   it('is not green on one half, names what did not run, and is green once both passed', () => {

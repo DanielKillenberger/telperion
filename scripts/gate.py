@@ -496,9 +496,9 @@ def run_rust(suites: list[str], budgets: str, expected: dict[str, set[str]]) -> 
     return (green_suites(suites, expected) if code in (0, TESTS_FAILED) else []), clock, work
 
 
-def queued(argv: list[str], *asks: str) -> list[str]:
+def queued(argv: list[str], *asks: str, threads: int = 4) -> list[str]:
     """`argv` as a job of the desk's queue."""
-    return [QUEUE, *asks, "--threads", "4", "--", *argv]
+    return [QUEUE, *asks, "--threads", str(threads), "--", *argv]
 
 
 # A part's exit code when the card no longer answered after it, passed or not.
@@ -511,10 +511,11 @@ CARD_GONE = 75
 PART_ASKS = ("4", "--share", "--gpu", "3")
 TIMED_ASKS = ("4", "--card")
 TIMES = os.path.join(ROOT, "target", "gate", "times")
-# Shared parts queued at once: enough for the queue to fill the card while
-# keeping the detached gate's 1 GB scope small (~37 MB per waiting wrapper)
-# and stopping further parts promptly if the card stops answering.
-DEVICE_JOBS = 6
+# Shared parts queued at once and per-part Rayon threads: 4 parts × 2 threads
+# fills the card while keeping simultaneous thread count (8 vs 24 at 6 × 4) and
+# SMT/driver contention inside the 1,020 processor-second device budget.
+DEVICE_JOBS = 4
+PART_THREADS = 2
 
 
 @cache
@@ -614,13 +615,14 @@ def _start_part(part: str, ask: list[str], listed: dict[str, dict], *, capture: 
                 f'{shlex.join(ask)} || exit {CARD_GONE}; exit $code')
         temps = [budgets_file, junit_file, times_file]
     out_path = os.path.join(os.path.dirname(TIMES), f"out.{part}") if capture else None
+    part_threads = 4 if part == TIMED else PART_THREADS
     if out_path:
         temps.append(out_path)
         with open(out_path, "wb") as out_fh:
-            proc = subprocess.Popen(queued(["sh", "-c", both], *asks), cwd=ROOT, env=env,
+            proc = subprocess.Popen(queued(["sh", "-c", both], *asks, threads=part_threads), cwd=ROOT, env=env,
                                     stdout=out_fh, stderr=subprocess.STDOUT, start_new_session=True)
     else:
-        proc = subprocess.Popen(queued(["sh", "-c", both], *asks), cwd=ROOT, env=env,
+        proc = subprocess.Popen(queued(["sh", "-c", both], *asks, threads=part_threads), cwd=ROOT, env=env,
                                 start_new_session=True)
     return proc, temps, out_path, junit_file, times_file
 

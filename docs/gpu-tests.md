@@ -124,8 +124,9 @@ GPU process can take WebGPU away until a reboot (fn-235).
   you name, and this checkout. It gives the card's time for colour and shadow
   apart, the triangles, the memory and a picture a view, says when a build
   differs from itself by more than 5 %, and gives no time where the card has
-  no timer: `npm run build`, then `telperion-heavy 6 --card -- npm run
-  bench:game`. `-- --counts` leaves the times out, and `--share` will do.
+  no timer: `npm run build`, then `telperion-heavy 6 --share --gpu 3 -- npm run
+  bench:game` (use `telperion-heavy quiet --seconds N` around timed frames when
+  isolation is needed; `-- --counts` leaves the times out).
 - **It runs on two versions of three.** The installed three is the lowest the
   peer range allows. `npm run test:three -- --newest`, CI's `three-newest`
   job, fetches the one npm's `latest` tag names at that moment, runs the same
