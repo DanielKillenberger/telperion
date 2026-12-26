@@ -4,9 +4,11 @@
 use super::arena::{mark_main_stem, Arena, Cohort, FlatCohorts, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
 use super::light::LightField;
 use super::mechanics::AnnualSnapshot;
-use super::rng::V3;
-use super::traits::{round_half_up_u32, ModelConstants, Traits};
+use super::rng::{key_mix, unit_f64, V3};
+use super::traits::{round_half_up_u32, whole_shoots, ModelConstants, Traits};
 use crate::math::Transcendental;
+
+const TAG_RENEW_DRAW: u64 = 0x5245_4E45;
 
 /// Pass 1 light deposit collection (carried cauline midpoints + continuous apical rosette ring).
 pub fn collect_light_deposits(
@@ -728,8 +730,22 @@ pub fn run_pass2b_turnover(
         surv_leaf[i] = sl;
         surv_fvol[i] = sfv;
         let room_p2 = n_cap_by_seg[i].saturating_sub(n_surv);
-        let want = if summer.p_mid[i] > summer.c_be_mid[i] && shed_area_by_seg[i] > 0.0 {
-            round_half_up_u32(shed_area_by_seg[i] / a_f).min(room_p2)
+        let want = if shed_area_by_seg[i] > 0.0 {
+            let share = traits.renewed_share(
+                summer.p_mid[i],
+                summer.c_be_mid[i],
+                summer.path_sap_mid[i],
+                r_ls,
+                n_sap,
+            );
+            let shed = f64::from(round_half_up_u32(shed_area_by_seg[i] / a_f));
+            let draw = unit_f64(key_mix(
+                arena.segs[i].key,
+                u64::from(year),
+                TAG_RENEW_DRAW,
+                0,
+            ));
+            whole_shoots(share * shed, draw).min(room_p2)
         } else {
             0
         };

@@ -3157,6 +3157,24 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The share of its shed leaves a bearer renews runs from none to all. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "A bearer under break-even opens no share of its empty room. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
+    "site": "if earned > = 2 . 0 * cost {",
+    "classification": "algorithm",
+    "reason": "A bearer that earns twice its cost may fill all of its own empty room. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
     "reason": "Ground clearance scales with hydraulic height below 2 m and stays at tree scale above it. No growth or population is capped."
