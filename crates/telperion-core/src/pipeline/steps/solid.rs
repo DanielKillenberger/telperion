@@ -7,14 +7,15 @@ use crate::math::Vec3;
 /// The most triangles a branch holds without parting them.
 const FEW: usize = 4;
 
-/// A box, and what it holds: a run of triangles, or two branches, the first
-/// next to it.
+/// A box, and what it holds: a run of triangles, or the branches next to it, up
+/// to `past`.
 struct Branch {
     middle: Vec3,
     half: Vec3,
     first: u32,
-    /// The triangles from `first`; none where `first` is the second branch.
+    /// The triangles from `first`; none where it holds branches.
     count: u32,
+    past: u32,
 }
 
 /// Triangles in boxes within boxes.
@@ -43,6 +44,7 @@ impl Solid {
             half: (high - low) * 0.5,
             first: first as u32,
             count: count as u32,
+            past: at as u32 + 1,
         });
         if count <= FEW {
             return;
@@ -53,31 +55,29 @@ impl Solid {
             return;
         }
         self.part(first, half);
-        self.branches[at].count = 0;
-        self.branches[at].first = self.branches.len() as u32;
         self.part(first + half, count - half);
+        self.branches[at].count = 0;
+        self.branches[at].past = self.branches.len() as u32;
     }
 
     /// Whether the line through `from` along `to` meets a triangle more than
     /// `past` times `to` along it.
     pub(super) fn meets(&self, from: Vec3, to: Vec3, past: f64) -> bool {
-        self.within(0, from, to, past)
-    }
-
-    fn within(&self, at: usize, from: Vec3, to: Vec3, past: f64) -> bool {
-        let b = &self.branches[at];
-        if !crosses(b, from, to) {
-            return false;
+        let across = Vec3::new(to.x.abs(), to.y.abs(), to.z.abs());
+        let mut at = 0;
+        while let Some(b) = self.branches.get(at) {
+            if !crosses(b, from, [to, across]) {
+                at = b.past as usize;
+                continue;
+            }
+            let held = b.first as usize..(b.first + b.count) as usize;
+            let met = |t| pierces(t, from, to).is_some_and(|at| at > past);
+            if self.triangles[held].iter().any(met) {
+                return true;
+            }
+            at += 1;
         }
-        if b.count == 0 && !self.triangles.is_empty() {
-            return self.within(at + 1, from, to, past)
-                || self.within(b.first as usize, from, to, past);
-        }
-        let held = b.first as usize..(b.first + b.count) as usize;
-        self.triangles[held].iter().any(|t| {
-            let met = pierces(t, from, to);
-            met.is_some_and(|at| at > past)
-        })
+        false
     }
 }
 
@@ -86,10 +86,10 @@ fn middle(t: &[Vec3; 3]) -> Vec3 {
 }
 
 /// Whether the line passes through the branch's box: no direction square to
-/// it and to a side of the box parts the two.
-fn crosses(b: &Branch, from: Vec3, to: Vec3) -> bool {
+/// it and to a side of the box parts the two. `a` is how far it runs along each
+/// side.
+fn crosses(b: &Branch, from: Vec3, [to, a]: [Vec3; 2]) -> bool {
     let (d, h) = (from - b.middle, b.half);
-    let a = Vec3::new(to.x.abs(), to.y.abs(), to.z.abs());
     (d.y * to.z - d.z * to.y).abs() <= h.y * a.z + h.z * a.y
         && (d.z * to.x - d.x * to.z).abs() <= h.z * a.x + h.x * a.z
         && (d.x * to.y - d.y * to.x).abs() <= h.x * a.y + h.y * a.x
