@@ -37,7 +37,8 @@ pub(crate) struct ForestTreeGpu {
     pub crown_min_valid: [f32; 4],
     /// Tree-local crown AABB max and deterministic phase: `(max.x, max.y, max.z, phase)`.
     pub crown_max_phase: [f32; 4],
-    /// 1-cantilever local trunk sway state: `(bend_x, bend_z, gust, inv_height)`.
+    /// 1-cantilever local trunk sway state: `(bend_x, bend_z, bark, inv_height)`,
+    /// `bark` where the tree's bark starts on its species' map (`chart.wgsl`, `bark_place`).
     pub wind_sway: [f32; 4],
     /// Cambial fluting cross-section shape: `(cambial_fluting, spiral_grain, furrow_depth, inv_curve_height)`.
     pub curve_shape: [f32; 4],
@@ -58,8 +59,6 @@ pub(crate) struct ForestTreeGpu {
     pub bark_relief_a: [f32; 4],
     /// Local bark-relief gating: `(upper_bark_height, upper_bark_span, papery_gate, ridge_scale)`.
     pub bark_relief_b: [f32; 4],
-    /// Where the tree's bark starts on its species' map: `(turn, rise, 0, 0)`.
-    pub bark_place: [f32; 4],
 }
 
 impl ForestTreeGpu {
@@ -133,7 +132,6 @@ impl ForestTreeGpu {
             ],
             bark_relief_a: [0.0; 4],
             bark_relief_b: [0.0, 0.0, 1.0, 0.0],
-            bark_place: [0.0; 4],
         }
     }
 
@@ -724,7 +722,7 @@ mod tests {
     fn gpu_table_structs_are_16_byte_aligned_and_deduplicate_materials() {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
-        assert_eq!(size_of::<ForestTreeGpu>(), 256);
+        assert_eq!(size_of::<ForestTreeGpu>(), 240);
         assert_eq!(size_of::<ForestMaterialGpu>(), 464);
 
         let limits = wgpu::Limits::default();

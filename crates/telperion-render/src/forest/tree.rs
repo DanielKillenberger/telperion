@@ -333,7 +333,7 @@ impl ForestTree {
             (count as f32 / s.total_count.max(1) as f32).clamp(1e-4, 1.0)
         });
         let phase = (tree_id as f32 * 0.618_034).fract();
-        let far_wind = FarWindState::new(placement, packed.motion, local_bounds);
+        let far_wind = FarWindState::new(placement, packed.motion, local_bounds, bark_seed);
         let mut gpu_row = ForestTreeGpu::new(
             placement,
             material_id,
@@ -347,8 +347,6 @@ impl ForestTree {
         );
         gpu_row.wind_sway = far_wind.wind_sway();
         gpu_row.set_bark_relief(&material);
-        let [turn, rise] = telperion_materials::inputs::bark_place(bark_seed);
-        gpu_row.bark_place = [turn, rise, 0.0, 0.0];
         let bloom = || mat_gpu.blossom(&material);
         let blossoms = ForestBlossom::place_all(tree_id, &packed.blossoms, bloom, &mut arenas);
         let placed = blossoms.and_then(|blossoms| {

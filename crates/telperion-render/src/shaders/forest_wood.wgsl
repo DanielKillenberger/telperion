@@ -19,7 +19,6 @@ struct ForestTreeGpu {
     base_ext_scale: vec4f,
     bark_relief_a: vec4<f32>,
     bark_relief_b: vec4<f32>,
-    bark_place: vec4<f32>,
 };
 
 struct ForestMaterialGpu {
@@ -136,7 +135,7 @@ fn vertex(
 ) -> Varying {
     let tree_id = limb;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
-    let charts = bark_placed(bark_charts(raw_coord, raw_radius), tree.bark_place.xy);
+    let charts = bark_placed(bark_charts(raw_coord, raw_radius), bark_place(tree.wind_sway.z));
     let coord = charts.child.xy;
     let radius = charts.child.z;
     var local_pos = position;
@@ -211,7 +210,7 @@ fn depth_vertex(
 ) -> DepthVarying {
     let tree_id = limb;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
-    let charts = bark_placed(bark_charts(raw_coord, raw_radius), tree.bark_place.xy);
+    let charts = bark_placed(bark_charts(raw_coord, raw_radius), bark_place(tree.wind_sway.z));
     let radius = charts.child.z;
     var local_pos = position;
     var local_nrm = normal;

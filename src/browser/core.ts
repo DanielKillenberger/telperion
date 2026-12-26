@@ -1,3 +1,4 @@
+import { barkChart } from "./chart";
 import type { LeafReference } from "./leaf";
 import type { BakedMaps } from "./maps";
 import { TreeMotion, type MotionCore } from "./motion";
@@ -359,28 +360,17 @@ export class TreeEngine {
   }
   /** Each wood chunk copied out of the core, chunk by chunk, with the limb
    * of each vertex where the tree was built with motion. */
-  private chunks({ surfaceChunks, surfaceAlong, barkPlace: [turn, rise] }: Diagnostics, motion?: boolean): SurfaceChunk[] {
-    const e = this.e, range = Math.ceil((surfaceAlong + rise) / 1024 * 65535), metres = range / 65535 * 1024;
-    const start = Math.round(turn * 65535), thick = Math.sqrt(surfaceAlong / metres);
+  private chunks({ surfaceChunks, surfaceAlong, barkPlace }: Diagnostics, motion?: boolean): SurfaceChunk[] {
+    const e = this.e;
     const view = <T>(type: new (b: ArrayBuffer, at: number, n: number) => T, chunk: number, field: number) =>
       new type(e.memory.buffer, e.chunk_ptr(chunk, field) >>> 0, e.chunk_len(chunk, field));
-    const chart = (coords: Uint16Array, girths: Uint16Array) => {
-      const out = new Uint16Array(4 * girths.length);
-      girths.forEach((girth, i) => {
-        out[4 * i] = Math.round((coords[2 * i] * surfaceAlong + 65535 * rise) / metres);
-        out[4 * i + 1] = (coords[2 * i + 1] + start) % 65535;
-        out[4 * i + 2] = Math.round(girth * thick);
-        out[4 * i + 3] = range;
-      });
-      return out;
-    };
     return Array.from({ length: surfaceChunks }, (_, k) => ({
       positions: view(Float32Array, k, 0).slice(),
       normals: view(Int16Array, k, 1).slice(),
       indices: view(Uint16Array, k, 2).slice(),
       skyVisibility: view(Uint8Array, k, 4).slice(),
       barkAges: view(Uint8Array, k, 5).slice(),
-      barkChart: chart(view(Uint16Array, k, 6), view(Uint16Array, k, 7)),
+      barkChart: barkChart(view(Uint16Array, k, 6), view(Uint16Array, k, 7), surfaceAlong, barkPlace),
       ...(motion ? { limbIds: view(Uint32Array, k, 3).slice() } : {}),
     }));
   }
