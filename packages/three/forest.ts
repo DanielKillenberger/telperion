@@ -44,7 +44,8 @@ export interface ForestOptions extends Pick<ThreeTreeOptions, "tsl" | "crownLigh
   /** A layer of the scene the forest may use for its shadows. It then draws
    * them from meshes in groups four times as wide, once the light's shadow camera sees
    * that layer: `sun.shadow.camera.layers.enable(layer)`. Without it every
-   * tree casts the shadow of the mesh it is drawn with. */
+   * tree casts the shadow of the mesh it is drawn with, a tree far away that of
+   * a very coarse one. */
   shadowLayer?: number;
   /** How far outside the view, in metres, a tree still casts its shadow; 15
    * unless said. */

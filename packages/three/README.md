@@ -115,7 +115,7 @@ A quality is two limits in pixels, in the middle of the picture: `group`, the mo
 
 ### Building the models, shadows and memory
 
-- **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. A tree up to `shadowReach` metres (15) outside the view still casts one.
+- **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. For a tree far away that is a very coarse one, and its shadow's area is within 5 % of what it was in 0.6.1. A tree up to `shadowReach` metres (15) outside the view still casts one.
 - **The edge of the shadow map.** Trees beyond the light's shadow map have no shadow in their crowns and look paler, so from a high camera the edge shows as a line across the forest. Where that matters, let the shadow camera hold what is in view, each frame before `update`:
 
   ```ts
@@ -212,7 +212,7 @@ The steps reach far enough for a map seen whole. The coarsest is for a tree some
 | Oregon white oak, 40 years | 3.2 m | 142 + 30 |
 | Scots pine, 40 years | 3.2 m | 62 + 18 |
 
-A Japanese maple of 40 years ends at 216 triangles, a weeping willow at 268, and a bare tree at up to 300. 3,788 spruces of six models, all in one picture of 1920×1080 from 1,070 m, are 0.7 million triangles and take an RTX 3080 0.6 ms; in 0.6.1 they were 8.4 million and took 3.2 ms.
+A Japanese maple of 40 years ends at 216 triangles, a weeping willow at 268, and a bare tree at up to 300. 3,788 spruces of six models, all in one picture of 1920×1080 from 1,070 m, are 0.7 million triangles and take an RTX 3080 0.55 ms; in 0.6.0 they were 8.3 million and took 3.1 ms.
 
 At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3.5 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
 
@@ -264,7 +264,7 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
 - The steps wider than an eighth of the tree, for a tree under some 45 pixels tall, stray further. They are the ones added after 0.6.1:
   - Against the sun spruces are 6 to 25 % darker and pines 12 to 19 %. From above a spruce is up to 13 % darker, one of 9 years up to 18 %.
   - With the sun behind you a spruce of 30 years is up to 16 % brighter and one of 60 years up to 23 %, and a pine up to 13 %.
-  - A birch is 12 to 17 % brighter from above in its two coarsest steps, and up to 16 % against the sun. A cherry is up to 22 % brighter from above.
+  - A birch is 12 to 17 % brighter from above in its two coarsest steps, and up to 16 % against the sun. Its trunk is a thicker stick there, with the dark bark of the twigs. A cherry is up to 22 % brighter from above.
   - From above, the coarsest steps of a spruce of 60 years cover 85 and 94 % of the tree, that of a spruce of 12 years 94 %, and those of an oak up to 106 %. From the worst of eight sides a birch covers 87 % and a pine 87 %. The coarsest step of a birch of 8 years, 56 triangles, covers 69 % of it from above.
   - A weeping willow is up to 32 % brighter against the sun, 20 % with it and 27 % from above.
   - A Japanese maple's steps cover 86 to 91 % of the tree from the side and 78 to 82 % from above, and are up to 28 % darker against the sun. Its leaves have deep lobes, and a step's few large leaves lose more to them. Its finer steps cover 91 to 95 %.

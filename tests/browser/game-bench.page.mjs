@@ -37,7 +37,7 @@ function pack(value) {
 
 function unpack(buffer) {
   const length = new Uint32Array(buffer, 0, 1)[0], start = 8 + Math.ceil(length / 8) * 8;
-  return JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, length)), (_, v) => v?.array ? new globalThis[v.array](buffer, start + v.at, v.length) : v);
+  return JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, length)), (_, v) => v?.array ? new globalThis[v.array](buffer, start + v.at, v.length).slice() : v);
 }
 
 /** The steps of each model, from the disk or grown and put there. */
@@ -160,7 +160,8 @@ export async function look(away) {
   return { triangles, picture: btoa(text) };
 }
 
-/** The card's milliseconds for each pass of `FRAMES` pictures of one view. */
+/** The card's milliseconds for each pass of `FRAMES` pictures of one view, or
+ * null where it told too few. */
 export async function time(away) {
   place(away);
   const out = { colour: [], shadow: [] }, open = [], map = renderer.shadowMap, own = map.render;
@@ -187,6 +188,5 @@ export async function time(away) {
   map.render = own;
   for (const { query } of open) gl.deleteQuery(query);
   for (const pass of Object.keys(out)) out[pass] = out[pass].slice(WARM);
-  if (out.colour.length < FRAMES / 2) throw Error(`the card told the time of ${out.colour.length} pictures only`);
-  return out;
+  return out.colour.length < FRAMES / 2 ? null : out;
 }

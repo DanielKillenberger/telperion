@@ -8,11 +8,11 @@ The npm package.
 
 You change no code and no saved family, and every tree is the one it was.
 
-- **Whole maps at once.** The steps of `buildThreeSteps` go on until a tree some 15 to 20 pixels tall is 80 to 300 triangles, still made from its own shoots. 3,788 spruces seen from 1,070 m fell from 8.4 to 0.7 million triangles, and from 3.2 to 0.6 ms at 1080p on an RTX 3080. The finer steps are the same to the byte.
+- **Whole maps at once.** The steps of `buildThreeSteps` go on until a tree some 15 to 20 pixels tall is 80 to 300 triangles, still made from its own shoots. 3,788 spruces seen from 1,070 m fell from 8.3 to 0.7 million triangles, and from 3.1 to 0.55 ms at 1080p on an RTX 3080, against 0.6.0. The finer steps are the same to the byte.
 - **A game that instances trees itself gets more meshes.** `buildThreeSteps(...).steps` has 3 or 4 entries more at its coarse end. The loop in the [README](packages/three/README.md#your-own-instancing) picks them by `error` as before. A loop that takes `steps[0]` for all far trees now takes the very coarsest.
-- **`ThreeForest` draws far trees with them too.** A view across the example forest takes 10 % less time, and no measured view more. Its shadows are unchanged.
+- **`ThreeForest` draws far trees with them too.** A view across the example forest takes 10 % less time, and no measured view more. With `shadowLayer` its shadows are unchanged. Without it a tree still casts the mesh it is drawn with, so a far tree's shadow is coarser too; its area stays within 5 %.
 - **The far steps stray further in brightness.** The README [says how far](packages/three/README.md#limits-of-distant-trees), tree by tree.
-- **`TreeStep.far`** says whether a step is one of these. A game needs it for nothing.
+- **`TreeStep.far`** says whether a step is one of these. A game needs it for nothing, and steps you saved without it still work.
 
 ### Line of sight
 

@@ -111,10 +111,10 @@ export interface SurfaceChunk {
  * the pixels a metre spans there is under the size a group may have. */
 export interface TreeStep {
   error: number;
-  /** Whether its groups are wider than an eighth of the tree. Such a step is
-   * for a tree a few pixels tall, some 80 to 300 triangles where it is 15 to
-   * 20. A game chooses by `error` alone and needs this for nothing. */
-  far: boolean;
+  /** Whether it is one of the coarsest, for a tree a few pixels tall: some 80
+   * to 300 triangles where it is 15 to 20. A game chooses by `error` alone and
+   * needs this for nothing. */
+  far?: boolean;
   /** The leaves, then from vertex `flowers` on the flowers. `placements`
    * holds the leaf or flower each vertex stands for, which its colour varies
    * by, and `coords` its place on that leaf, as `TreeOutput`'s own do.

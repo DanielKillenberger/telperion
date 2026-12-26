@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +19,7 @@ import { chromium } from 'playwright';
  * a view beside it. The trees of a build are grown once and kept there. Times
  * compare builds on one machine in one run, never two machines. */
 const root = fileURLToPath(new URL('../', import.meta.url)), OUT = join(root, '.flow/tmp/bench-game');
-const SETTLED = 0.05, ROUNDS = 2;
+const SETTLED = 0.05, ROUNDS = 2, SHORT = 'the card changed its clock too often to tell';
 const counts = process.argv.includes('--counts'), named = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const builds = [named[0] ?? '0.6.0', named[1] ?? root].map(build);
 mkdirSync(OUT, { recursive: true });
@@ -32,10 +32,12 @@ function build(name) {
     folder = join(held, 'node_modules/telperion');
     if (!existsSync(folder)) execFileSync('npm', ['install', '--prefix', held, '--no-save', '--ignore-scripts', '--legacy-peer-deps', '--no-audit', '--no-fund', `telperion@${name}`], { stdio: 'inherit', timeout: 120_000 });
   }
-  const wasm = join(folder, 'dist/telperion.wasm');
-  if (!existsSync(wasm)) throw Error(`${folder} is not built: run npm run build there`);
+  const dist = join(folder, 'dist'), hash = createHash('sha256');
+  if (!existsSync(join(dist, 'telperion.wasm'))) throw Error(`${folder} is not built: run npm run build there`);
   const { version } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
-  return { folder, name: /^\d/.test(name) ? name : `${version} in ${folder}`, trees: createHash('sha256').update(readFileSync(wasm)).digest('hex').slice(0, 12) };
+  // The presets and the reading of the core's arrays are JavaScript.
+  for (const file of readdirSync(dist).filter(f => /\.(js|wasm)$/.test(f)).sort()) hash.update(file).update(readFileSync(join(dist, file)));
+  return { folder, name: /^\d/.test(name) ? name : `${version} in ${folder}`, trees: hash.digest('hex').slice(0, 12) };
 }
 
 /** `/0/` and `/1/` are the builds, `/three/` the installed three.js, and
@@ -110,6 +112,7 @@ function report(VIEWS) {
     for (const away of VIEWS) {
       const { triangles, rounds } = b.views[away], view = views[away] = { triangles };
       if (why) continue;
+      if (rounds.includes(null)) { view.times = SHORT; continue; }
       for (const pass of ['colour', 'shadow']) {
         const all = rounds.flatMap(r => r[pass]), halves = rounds.map(r => middle(r[pass]));
         // A card whose clock moved, or that others used, gives no figure to trust.
@@ -120,11 +123,12 @@ function report(VIEWS) {
   }
   for (const away of VIEWS) for (const pass of ['colour', 'shadow']) {
     const cells = result.builds.map(({ views: { [away]: v } }) => [
-      `${(v.triangles[pass] / 1e6).toFixed(3)} M`, why ? '-' : `${v[pass].median} (${v[pass].p95})${v[pass].settled ? '' : ' not settled'}`]);
+      `${(v.triangles[pass] / 1e6).toFixed(3)} M`, why || v.times ? '-' : `${v[pass].median} (${v[pass].p95})${v[pass].settled ? '' : ' not settled'}`]);
     lines.push(`| ${away} m | ${pass} | ${cells.map(c => c.join(' | ')).join(' | ')} |`);
   }
   console.log(`On ${result.card}. Before: ${builds[0].name}. After: ${builds[1].name}.`);
   console.log(why ? `No times: ${why}.` : 'Times are milliseconds of the card, the median and in brackets the 95th percentile.');
+  for (const away of VIEWS) if (result.builds.some(b => b.views[away].times)) console.log(`No times from ${away} m: ${SHORT}.`);
   console.log(['| Seen from | Pass | Before, triangles | ms | After, triangles | ms |', '|---|---|---|---|---|---|', ...lines].join('\n'));
   for (const [k, b] of result.builds.entries()) console.log(`${k ? 'After' : 'Before'}: meshes ${b.meshesMB} MB, page ${b.pageMB} MB`);
   writeFileSync(join(OUT, 'result.json'), `${JSON.stringify(result, null, 2)}\n`);

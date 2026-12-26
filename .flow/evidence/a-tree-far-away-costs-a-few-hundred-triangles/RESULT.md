@@ -96,20 +96,22 @@ Tried and dropped:
 
 ## Cost (R4, R5, R7)
 
-`npm run bench:game`, 3,788 spruces of six models, 1920x1080. Triangles on the final build. Times, median ms, on a build a few steps earlier with 0.760 M in the far view; not repeated, because the card was handed on.
+`npm run bench:game` alone on the card, 3,788 spruces of six models, 1920x1080, npm's 0.6.0 against the build of the first review round's fixes. Median and 95th percentile, ms:
 
-| From | Pass | Before | ms | After | ms |
+| From | Pass | 0.6.0 | ms | After | ms |
 |---|---|---|---|---|---|
-| 60 m | colour | 1.071 M | 0.52 | 1.069 M | 0.51 |
-| 60 m | shadow | 5.496 M | 0.97 | 5.461 M | 0.96 |
-| 150 m | colour | 1.529 M | 0.90 | 1.428 M | 0.85 |
-| 150 m | shadow | 7.058 M | 1.08 | 5.791 M | 0.95 |
-| 1,070 m | colour | 8.385 M | 3.19 | 0.729 M | 0.55 |
-| 1,070 m | shadow | 8.385 M | 1.00 | 0.729 M | 0.18 |
+| 60 m | colour | 1.070 M | 0.519 (0.733), not settled | 1.069 M | 0.514 (0.528) |
+| 60 m | shadow | 5.508 M | 0.958 (1.070), not settled | 5.461 M | 0.963 (0.966) |
+| 150 m | colour | 1.539 M | 0.897 (1.139) | 1.428 M | 0.858 (0.947) |
+| 150 m | shadow | 7.073 M | 1.066 (1.068) | 5.791 M | 0.948 (1.061) |
+| 1,070 m | colour | 8.298 M | 3.115 (3.367) | 0.729 M | 0.549 (0.565) |
+| 1,070 m | shadow | 8.298 M | 0.992 (1.015) | 0.729 M | 0.177 (0.178) |
 
-Meshes 43.7 to 44.3 MB. The 60 m colour of "before" was reported as not settled.
+Meshes 43.5 to 44.3 MB, page 52.2 to 56.5 MB. Against master `f20519a17`, whose spruces are 0.6.1's, an earlier run gave 8.385 M and 3.19 ms before in the far view.
 
-`ThreeForest`, the example forest at 2560x1440 and `"high"`, 12 alternating rounds (`forest-times.mjs`), after against before: looking down 98.6 % ± 2.0, across 90.5 % ± 1.2, from the ground 101.1 % ± 3.1, walking 100.2 % ± 2.3. The two above 100 % are inside their own scatter. Shadows draw the same steps as before.
+`ThreeForest`, the example forest at 2560x1440 and `"high"`, 12 alternating rounds (`forest-times.mjs`), after against before: looking down 98.6 % ± 2.0, across 90.5 % ± 1.2, from the ground 101.1 % ± 3.1, walking 100.2 % ± 2.3. The two above 100 % are inside their own scatter. With `shadowLayer` shadows draw the same steps as before.
+
+Without `shadowLayer` a tree casts the mesh it is drawn with. Its shadow just past the change to the first far step, the sun 15 degrees high, area against that of today's coarsest step (`low-sun.mjs`): spruce 12 95.1 %, 30 99.2 %, 60 104.2 %, birch 98.2 %, oak 101.2 %, pine 96.1 %.
 
 Building a tree with steps in WebAssembly, medians of 11 alternating: spruce 12 +1.3 %, 30 -0.1 %, 60 -6.3 %, birch -17.3 %, oak +2.5 %, pine +0.2 %. This is the whole build: part of the gain is in the steps that were there before.
 

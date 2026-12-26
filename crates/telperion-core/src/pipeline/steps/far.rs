@@ -37,7 +37,10 @@ impl Tree<'_> {
         let mut steps = Vec::new();
         while size(rung + 1) <= self.across * COARSEST {
             rung += 1;
-            steps.push(self.plainest(size(rung), &mut widths));
+            steps.push(Step {
+                far: true,
+                ..self.plainest(size(rung), &mut widths)
+            });
         }
         steps.reverse();
         steps

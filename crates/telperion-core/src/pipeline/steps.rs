@@ -53,7 +53,7 @@ pub struct Step {
     /// The size of its groups in metres: nothing it draws lies farther than
     /// this from where the tree has it.
     pub error: f64,
-    /// Whether its groups are wider than an eighth of the tree.
+    /// Whether it is one of those `Tree::far` adds past an eighth of the tree.
     pub far: bool,
     pub foliage: StepFoliage,
     pub wood: StepWood,
@@ -168,6 +168,7 @@ pub(super) fn build(
         rung -= 1;
     }
     let mut all = tree.far(coarsest, first.unwrap_or(widths));
+    all.retain(|step| step.error >= request.finest);
     all.extend(steps);
     Ok(all)
 }
@@ -316,7 +317,7 @@ impl<'a> Tree<'a> {
         }
         Step {
             error: size,
-            far: size > self.across * COARSEST,
+            far: false,
             foliage,
             wood: groups.wood.mesh(twigs, self.ages, f64::INFINITY),
         }

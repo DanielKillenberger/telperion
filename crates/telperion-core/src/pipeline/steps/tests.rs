@@ -455,6 +455,26 @@ fn a_finer_step_only_adds_to_the_coarser_ones() {
     assert!(asked(f64::NAN).is_err() && asked(-1.0).is_err());
 }
 
+/// The steps for a tree a few pixels tall come on top of those it had, and are
+/// no finer than asked either.
+#[test]
+fn a_far_step_is_none_of_the_others() {
+    let steps = |age, finest| {
+        let request = Request {
+            steps: Some(StepsRequest { finest }),
+            ..Request::default()
+        };
+        let family = aged(Preset::NorwaySpruce, Some(age), 0);
+        pipeline::build(&family, request).unwrap().outputs.steps
+    };
+    let sapling = steps(1.0, 0.2);
+    assert!(sapling[0].far && !sapling.last().unwrap().far);
+    let few = steps(12.0, 0.8);
+    let (last, far) = few.split_last().unwrap();
+    assert!(!last.far && !far.is_empty());
+    assert!(far.iter().all(|s| s.far && s.error >= 0.8));
+}
+
 /// What the steps past an eighth of the tree are for: a map seen whole. The
 /// two trees `far` was not fitted on keep their shape as well as the others,
 /// but not the two hundred triangles: 268 and 216 (26 Dec 2026). A leaf counts
