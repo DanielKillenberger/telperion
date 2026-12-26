@@ -13,3 +13,5 @@ Each timed run grows its 1,024 trees again (5 to 6 minutes) and then waits up to
 `bark_marks` took 439 s on a desk with a load of about 20. It draws 40 stills and builds a new renderer for each. The gate cuts a test off at 120 s. What would remove it: one renderer per place for all its stills, or one test per species. Done on 27 Dec 2026: one renderer per place, two tests, 42 s together, every seed and species still drawn.
 
 - **27 Dec 2026.** After fixing a review finding in one TypeScript file, four vitest files took 6 min 20 s: 1 min 38 s built a release binary the four do not read (`tests/release-binaries.setup.ts` runs for every file), and 288 s built each shipped tree once for `three.test.ts`. What would have removed it: the release build started only by the tests that read it.
+
+- **27 Dec 2026.** `npm run test:landscape` failed on pace on a desk with a load of 56, after a 2 min 19 s renderer build and a 2 min run. Its picture and error checks passed, but one exit code covers both. What would have removed it: a flag that reports pace without failing on it when the card is shared.
