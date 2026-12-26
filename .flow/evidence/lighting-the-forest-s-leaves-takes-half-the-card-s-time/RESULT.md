@@ -129,3 +129,23 @@ Neither is worth another try as long as a leaf is tested by a bound around it. W
 | A + B + C against today | 5,408 (0.15 %) | 12 (A + B, ground) |
 
 With wind, two small forests in step at 640x480: C against A + B 0 pixels, A + B against A at most 1.
+
+# The heaviest shapes in one round
+
+A second run on the same day, the card quiet for each timed stretch, each variant twice:
+
+| ms on the card | above | ground |
+|---|---|---|
+| A + B | 15.5 | 28.3 |
+| and shapes from 500 triangles on placed and shaded at once | 15.6 | **26.0** |
+| the same from 140 on | 15.6 | 26.0 |
+| the same from 60 on | 15.6 | 28.0 |
+| A + B with the finer conifer step (G) | 15.5 | 28.5 |
+
+Built, with the limit at 300: this wood has no shape between 144 and 552 triangles. With the limit at 500 the picture is the same as A + B's to the pixel in 20 of 21 pictures; in the other, A + B differs from itself by as much, because a tree was still arriving. G gains nothing on the ground either and is dropped.
+
+**Before and after, whole picture:** from above 19.4 to 15.5 ms, the bar of 16.7 is met. On the ground 35.0 to 26.0 ms, the bar is not met.
+
+**What holds the ground at 26.0:** the lit pass takes 20.1 ms, the shadow 2.3, the ground's surface and wood 2.0, choosing and recording leaves 1.5. In the lit pass it is the leaf geometry first. The spruce shoots of 552 triangles are 18.0 of the 37.6 million leaf triangles, and shapes of 64 and 70 triangles another 11.6 million. The 16 near trees carried 8.9 of the 11.9 ms of leaf geometry before this work.
+
+**What to measure next for the ground.** First, how large the triangles of the 552-triangle shoots are on the screen, by distance: if most cover less than a pixel, a coarser shape nearer to the eye looks the same, and that is a question of the detail factor's rule for shoots, not of the renderer. Second, the lit pass with those shoots at 144 triangles, as an upper bound, since they are half of all leaf triangles. Third, how much of the 20.1 ms is still shading hidden parts of near shoots, now that they are shaded at once: the same picture with one flat colour for them says it. If the bound of the second is under 5 ms, no change of shape alone reaches 16.7, and the other passes (5.9 ms) have to give as well.

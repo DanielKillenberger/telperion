@@ -43,7 +43,8 @@ Not known: the same split at today's detail; how often a pixel is shaded by a le
 
 - 26 Dec 2026, host, after R1: build A (a leaf's pose and looks worked out once a picture), B (depth first, then shade what is seen) and C (leave hidden leaves out of the second round). E, F and G change the picture and are not built.
 - 26 Dec 2026, host, after measuring: C is left out and D is not built. C's test keeps 95 % of the leaf triangles on the ground and 99 % from above, because a leaf is hidden by many others together and a bound around it shows through the gaps (`RESULT.md`, "What A, B and C brought").
-- Outcome of R2: from above the bar is met, 15.9 ms. On the ground it is not: 28.8 ms, from 35.0. What holds it is leaf geometry, first that of the 16 near trees.
+- 26 Dec 2026, host: shapes with very many triangles are placed and shaded at once if that saves 1.5 ms or more on the ground with the same picture. It saved 2.3 ms and is built.
+- Outcome of R2: from above the bar is met, 15.5 ms. On the ground it is not: 26.0 ms, from 35.0. What holds it is leaf geometry, first that of the 16 near trees; what to measure next is at the end of `RESULT.md`.
 
 ## Open Questions
 
