@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use telperion_core::{
     blend,
     catalogue::{self, Kind},
-    params,
+    params::{self, saved},
     presets::{by_identity, CATALOGUE},
     Family,
 };
@@ -99,57 +99,8 @@ pub(crate) fn family_from_params(params: &[f32]) -> FfiResult<Family> {
     Ok(family)
 }
 
-/// Where an exported document keeps its family: `family` in a Studio, `tune` or
-/// MCP export and a Library submission, `family_json` in a Library entry.
-const FAMILY_FIELDS: [&str; 2] = ["family", "family_json"];
-
-/// What those documents state beside the family, apart from the `seed` and `age`
-/// that repeat its own: `Payload` in `apps/studio/fit/tools.ts`, `submission` in
-/// `library/schema.ts` and the `trees` row in `migrations/0001_init.sql`.
-const DESCRIPTIVE_FIELDS: [&str; 23] = [
-    "author",
-    "common_name",
-    "core_version",
-    "created_at",
-    "id",
-    "licence",
-    "metrics",
-    "metrics_json",
-    "ok",
-    "params_revision",
-    "provenance",
-    "provenance_json",
-    "schema_revision",
-    "scientific_name",
-    "slug",
-    "status",
-    "summary",
-    "tags",
-    "tags_json",
-    "thumb_bytes",
-    "thumb_key",
-    "tier",
-    "updated_at",
-];
-
 fn refused<T>(why: String) -> FfiResult<T> {
     Err((TelperionStatus::ErrInvalidArg, why))
-}
-
-/// The first path `rows` states that the catalogue does not hold: core refuses
-/// an unknown parameter without saying which one it was.
-fn unknown_path(rows: &Value, at: &str) -> Option<String> {
-    rows.as_object()?.iter().find_map(|(key, value)| {
-        let path = format!("{at}/{key}");
-        if catalogue::entries().any(|e| e.path() == path) {
-            return None;
-        }
-        let group = format!("{path}/");
-        if catalogue::entries().any(|e| e.path().starts_with(&group)) {
-            return unknown_path(value, &path);
-        }
-        Some(path)
-    })
 }
 
 /// Whether `rows` states any value, however deep in its groups.
@@ -158,23 +109,20 @@ fn states_parameter(rows: &Value) -> bool {
         .map_or(true, |rows| rows.values().any(states_parameter))
 }
 
-/// The family a JSON document states, bare or in one of the envelopes above.
+/// The family a JSON document states, bare or in one of our envelopes.
 fn family_from_json(text: &str) -> FfiResult<Family> {
     let document: Value = match serde_json::from_str(text) {
         Ok(document) => document,
         Err(err) => return refused(format!("malformed family JSON: {err}")),
     };
-    let field = FAMILY_FIELDS
-        .into_iter()
-        .find(|field| document.get(field).is_some());
-    let rows = field.map_or(&document, |field| &document[field]);
+    let (rows, field) = saved::rows(&document);
     // Core reads the retired engine species' rows and drops them.
     if rows.get("space").is_some() {
         return refused("unknown family parameter (/space)".into());
     }
     let family = params::parse(rows).map_err(|err| {
         let (status, why) = map_core_error(err);
-        match unknown_path(rows, "") {
+        match saved::unknown_path(rows) {
             Some(path) => (status, format!("{why} ({path})")),
             None => (status, why),
         }
@@ -182,21 +130,8 @@ fn family_from_json(text: &str) -> FfiResult<Family> {
     if !states_parameter(rows) {
         return refused("family JSON states no parameters".into());
     }
-    let Some(field) = field else {
-        return Ok(family);
-    };
-    for (key, stated) in document.as_object().into_iter().flatten() {
-        let own = match key.as_str() {
-            "seed" => f64::from(family.skeleton.seed),
-            "age" => family.age,
-            key if key == field || DESCRIPTIVE_FIELDS.contains(&key) => continue,
-            _ => return refused(format!("unknown field \"{key}\" beside \"{field}\"")),
-        };
-        if stated.as_f64() != Some(own) {
-            return refused(format!(
-                "\"{key}\" is {stated} beside a \"{field}\" that states {own}"
-            ));
-        }
+    if let Some(field) = field {
+        saved::beside(&document, field, &family).or_else(refused)?;
     }
     Ok(family)
 }

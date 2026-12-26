@@ -56,13 +56,19 @@ fn status(e: &mut Engine, result: Result<Value>) -> u32 {
                 Error::ResourceLimit(m) => (2, m.to_string()),
                 e @ Error::Memory { .. } => (2, e.to_string()),
             };
-            e.metadata = json!({"error": message, "code": code})
-                .to_string()
-                .into_bytes();
-            code
+            refuse(e, code, &message)
         }
     }
 }
+fn refuse(e: &mut Engine, code: u32, message: &str) -> u32 {
+    e.metadata = json!({"error": message, "code": code})
+        .to_string()
+        .into_bytes();
+    code
+}
+/// The most bytes a request holds. A tree's parameters are 8 kB; a saved
+/// document brings its sources and notes along.
+const REQUEST: u32 = 1 << 20;
 fn reserve<T: Default + Clone>(v: &mut Vec<T>, len: usize) -> Result<()> {
     v.clear();
     v.try_reserve(len)
@@ -75,8 +81,8 @@ pub extern "C" fn request_alloc(len: u32) -> u32 {
     ENGINE.with(|e| {
         let mut e = e.borrow_mut();
         e.input.clear();
-        let result = if len > 65536 {
-            Err(Error::InvalidInput("request exceeds 64 KiB"))
+        let result = if len > REQUEST {
+            Err(Error::InvalidInput("request exceeds 1 MiB"))
         } else {
             reserve(&mut e.input, len as usize)
         };
@@ -100,6 +106,20 @@ pub extern "C" fn preset(id: u32) -> u32 {
     ENGINE.with(|e| {
         let mut e = e.borrow_mut();
         status(&mut e, params::preset(id).map(|f| params::metadata(&f)))
+    })
+}
+/// The saved tree in the request buffer as today's parameters, whole.
+#[no_mangle]
+pub extern "C" fn open_saved() -> u32 {
+    ENGINE.with(|e| {
+        let mut e = e.borrow_mut();
+        let opened = serde_json::from_slice(&e.input)
+            .map_err(|error| format!("a saved tree is JSON: {error}"))
+            .and_then(|document| params::saved::open(&document));
+        match opened {
+            Ok(family) => status(&mut e, Ok(params::saved::stated(&family))),
+            Err(why) => refuse(&mut e, 1, &why),
+        }
     })
 }
 /// Generated catalogue carries explicit identities and stable numeric ABI IDs.

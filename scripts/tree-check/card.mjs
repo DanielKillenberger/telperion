@@ -15,7 +15,7 @@ registerHooks({
   },
 });
 const { painter } = await import('../mcp-seed-library.mjs');
-const { hydrate } = await import('../../library/hydrate.ts');
+const { treeCore } = await import('../../dist/telperion.js');
 
 const run = process.argv[2];
 const paint = await painter();
@@ -25,7 +25,7 @@ for (const tree of JSON.parse(readFileSync(`${run}/trees.json`, 'utf8'))) {
   try {
     const family = structuredClone(tree.families[0]);
     family.skeleton.seed = tree.seeds[0];
-    writeFileSync(`${card}.webp`, (await paint.draw(hydrate(family))).image);
+    writeFileSync(`${card}.webp`, (await paint.draw(treeCore().open(family))).image);
     execFileSync('magick', [`${card}.webp`, '-quality', '88', `${card}.jpg`]);
     unlinkSync(`${card}.webp`);
     console.log(tree.item, 'card');

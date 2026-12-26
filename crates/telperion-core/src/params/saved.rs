@@ -1,0 +1,234 @@
+//! Opening a saved tree. `parse` reads the parameters somebody states, and a
+//! row left out is Ordinary's. A saved tree is read otherwise: it was whole
+//! when it was saved, so a row it lacks is younger than it and takes the value
+//! that draws the tree as it was, a row that is gone and drew nothing is
+//! dropped, and what is left unanswered is refused by name.
+mod older;
+use super::{metadata, parse};
+use crate::{
+    catalogue::{self, Kind},
+    presets::Family,
+};
+use older::{DROPPED, DROPPED_GROUPS, YOUNGER};
+use serde_json::{json, Map, Value};
+
+/// The newest `schema_revision` this build reads. A document without one is
+/// from before the numbering.
+pub const REVISION: u64 = 1;
+
+/// Where a saved document keeps its family: `family` in a Studio, `tune` or
+/// MCP export and a Library submission, `family_json` in a Library entry.
+const FAMILY_FIELDS: [&str; 2] = ["family", "family_json"];
+
+/// What those documents state beside the family, apart from the `seed` and `age`
+/// that repeat its own: `Payload` in `apps/studio/fit/tools.ts`, `submission` in
+/// `library/schema.ts` and the `trees` row in `migrations/0001_init.sql`.
+const DESCRIPTIVE_FIELDS: [&str; 23] = [
+    "author",
+    "common_name",
+    "core_version",
+    "created_at",
+    "id",
+    "licence",
+    "metrics",
+    "metrics_json",
+    "ok",
+    "params_revision",
+    "provenance",
+    "provenance_json",
+    "schema_revision",
+    "scientific_name",
+    "slug",
+    "status",
+    "summary",
+    "tags",
+    "tags_json",
+    "thumb_bytes",
+    "thumb_key",
+    "tier",
+    "updated_at",
+];
+
+/// The rows a document states, and the field they stand in where they do not
+/// stand bare.
+pub fn rows(document: &Value) -> (&Value, Option<&'static str>) {
+    let field = FAMILY_FIELDS
+        .into_iter()
+        .find(|field| document.get(field).is_some());
+    (field.map_or(document, |field| &document[field]), field)
+}
+
+/// Judges what `document` states beside the family in its `field`: a seed or
+/// an age is the family's own, and anything else is one of the descriptions
+/// our documents carry.
+pub fn beside(document: &Value, field: &str, family: &Family) -> Result<(), String> {
+    for (key, stated) in document.as_object().into_iter().flatten() {
+        let own = match key.as_str() {
+            "seed" => f64::from(family.skeleton.seed),
+            "age" => family.age,
+            key if key == field || DESCRIPTIVE_FIELDS.contains(&key) => continue,
+            _ => return Err(format!("unknown field \"{key}\" beside \"{field}\"")),
+        };
+        if stated.as_f64() != Some(own) {
+            return Err(format!(
+                "\"{key}\" is {stated} beside a \"{field}\" that states {own}"
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The first path `rows` states that the catalogue does not hold: `parse`
+/// refuses an unknown parameter without saying which one it was.
+pub fn unknown_path(rows: &Value) -> Option<String> {
+    fn unknown(rows: &Value, known: &Value, at: &str) -> Option<String> {
+        let known = known.as_object()?;
+        rows.as_object()?.iter().find_map(|(key, value)| {
+            let path = format!("{at}/{key}");
+            match known.get(key) {
+                Some(group) => unknown(value, group, &path),
+                None => Some(path),
+            }
+        })
+    }
+    unknown(rows, &metadata(&Family::default()), "")
+}
+
+/// The tree a saved document holds, as today's parameters: `document` is a
+/// family's rows, or an export or Library entry that carries them. It comes
+/// back whole and judged, or the refusal says what could not be opened.
+pub fn open(document: &Value) -> Result<Family, String> {
+    if let Some(revision) = document.get("schema_revision") {
+        let n = revision
+            .as_u64()
+            .ok_or_else(|| format!("schema_revision = {revision}"))?;
+        if n > REVISION {
+            return Err(format!(
+                "saved by a newer Telperion: its schema_revision is {n}, and this one reads up to {REVISION}"
+            ));
+        }
+    }
+    let (stated, field) = rows(document);
+    let mut tree = stated.clone();
+    let family = tree
+        .as_object_mut()
+        .ok_or("a saved tree is an object of its parameters")?;
+    // A preset kept as JSON brings its names along (`TreePreset`).
+    for name in ["id", "name", "note"] {
+        if family.get(name).is_some_and(Value::is_string) {
+            family.remove(name);
+        }
+    }
+    drop_retired(&mut tree);
+    answer_younger(&mut tree);
+    if let Some(path) = unknown_path(&tree) {
+        return Err(catalogue::retired(&path)
+            .map_or_else(|| format!("unknown parameter {path}"), str::to_owned));
+    }
+    let ordinary = Family::default();
+    let missing = catalogue::entries().find(|e| {
+        let kind = e.get(&ordinary).kind();
+        !matches!(kind, Kind::OptionalReal | Kind::OptionalSize) && tree.pointer(e.path()).is_none()
+    });
+    if let Some(row) = missing {
+        return Err(format!("the saved tree states no {}", row.path()));
+    }
+    let family = parse(&tree).map_err(|e| e.to_string())?;
+    family.validate().map_err(|e| e.to_string())?;
+    if let Some(field) = field {
+        beside(document, field, &family)?;
+    }
+    Ok(family)
+}
+
+/// `metadata` without the optional rows the family leaves out, as a browser's
+/// `Family` is written.
+pub fn stated(family: &Family) -> Value {
+    fn bare(v: &mut Value) {
+        if let Some(map) = v.as_object_mut() {
+            map.retain(|_, value| !value.is_null());
+            map.values_mut().for_each(bare);
+        }
+    }
+    let mut rows = metadata(family);
+    bare(&mut rows);
+    rows
+}
+
+fn group<'a>(tree: &'a mut Value, path: &str) -> Option<&'a mut Map<String, Value>> {
+    tree.pointer_mut(path)?.as_object_mut()
+}
+
+fn drop_retired(tree: &mut Value) {
+    for (at, keys) in DROPPED {
+        if let Some(group) = group(tree, at) {
+            for key in *keys {
+                group.remove(*key);
+            }
+        }
+    }
+    if let Some(skeleton) = group(tree, "/skeleton") {
+        for name in DROPPED_GROUPS {
+            if skeleton.get(name) == Some(&json!({})) {
+                skeleton.remove(name);
+            }
+        }
+    }
+}
+
+fn answer_younger(tree: &mut Value) {
+    if tree.pointer("/bloom/pedicelWidth").is_none() {
+        // A stalk was as thick as the stamens drawn before it had a width.
+        let glows = tree.pointer("/supernatural/enabled") == Some(&json!(true));
+        let width = glows
+            .then(|| number(tree, "/supernatural/bloom/stamenWidth"))
+            .flatten()
+            .or_else(|| number(tree, "/bloom/stamenWidth"))
+            .unwrap_or(0.0004);
+        answer(tree, "/bloom/pedicelWidth", width);
+    }
+    if tree.pointer("/bloom/displayPhase").is_none() {
+        rest_in_summer(tree);
+    }
+    for &(path, value) in YOUNGER {
+        if tree.pointer(path).is_none() {
+            answer(tree, path, value);
+        }
+    }
+}
+
+/// Before a tree had a display phase it stood in full summer leaf with its
+/// flowers `seasonAdvance` past mid-bloom, whatever date they opened. Leaf and
+/// flower now share one calendar, so the flowers open on the date that puts
+/// them at that same point when the leaves are full.
+fn rest_in_summer(tree: &mut Value) {
+    let Some(lasts) = number(tree, "/bloom/lasts") else {
+        return;
+    };
+    let advance = number(tree, "/bloom/seasonAdvance").unwrap_or(0.0);
+    let opening = |shown: f64| (((0.5 - 0.5 * shown - advance) % 1.0) + 1.0) % 1.0;
+    let glow = number(tree, "/supernatural/bloom/lasts");
+    if glow.is_some() || number(tree, "/supernatural/bloom/opens").is_some() {
+        let opens = opening(glow.unwrap_or(lasts));
+        answer(tree, "/supernatural/bloom/opens", opens);
+    }
+    answer(tree, "/bloom/displayPhase", 0.5);
+    answer(tree, "/bloom/seasonAdvance", 0.0);
+    answer(tree, "/bloom/opens", opening(lasts));
+}
+
+fn number(tree: &Value, path: &str) -> Option<f64> {
+    tree.pointer(path)?.as_f64()
+}
+
+/// Writes a row into the group that holds it. A document without the group
+/// is not a whole tree, and the rows it lacks are refused by name.
+fn answer(tree: &mut Value, path: &str, value: f64) {
+    let (at, key) = path.rsplit_once('/').expect("a catalogue path");
+    if let Some(group) = group(tree, at) {
+        group.insert(key.into(), json!(value));
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### A saved tree opens as it was
+
+- **`engine.open(saved)`** takes a tree you kept as JSON, a Studio download or a library entry, and returns its family in today's parameters. Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character; single twigs may differ.
+- **Use it before `build` for any tree you kept.** `build` gives a missing parameter the default tree's value, so an old cherry could stand without its flowers, and it refuses a parameter that is gone. `open` handles both, and refuses by name what it cannot open. `build` itself is unchanged.
+
 ## 0.6.2
 
 26 Dec 2026 · Against 0.6.1. The npm package.
