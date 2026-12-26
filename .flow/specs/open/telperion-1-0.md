@@ -8,9 +8,11 @@ after: [a-three-js-forest-of-whole-trees-runs-at-game-speed, three-js-trees-look
 
 ## Goal
 
-1.0, for npm and the Linux Unreal plugin, is stunning: a developer who tries it in three.js or Unreal gets a beautiful tree within minutes and a fast forest after that, and finds 200 audited species in the library.
+1.0, for npm and the Linux Unreal plugin, is stunning: a developer who tries it in three.js or Unreal gets a beautiful tree within minutes and a fast forest after that, finds 200 audited species in the library, and can wander from them into the tree space and bring back a tree nobody has named.
 
 Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunning 1.0 release", and "1.0 should ship with 200 species after being audited with the QA flow". On 25 Dec 2026 the owner put a 0.6.0 for npm before it, with the tree fixes and line of sight (`release-0-6-0-with-the-tree-fixes-and-line-of-sight`), and asked for unique trees drawn by our own renderer inside three.js. 0.6.0 was published on 25 Dec 2026.
+
+Owner, 26 Dec 2026, on what matters most: "what i value most is that we have the continuous tree space to be explored [...] we have a couple trees we tested but really we have so much more in that tree space waiting to be discovered", and "let's make sure that we're the first to make a continuous tree space and really build on this".
 
 ## Acceptance Criteria
 
@@ -23,6 +25,7 @@ Owner, 23 Dec 2026: "let's just make that version 1.0 and make sure it's stunnin
 - **R7 Publishing.** Merging the version change publishes to npm by itself and cannot be cleanly undone. It happens only on the owner's word for that pull request. Afterwards npm shows 1.0.0 as latest, the tag names the merged commit, and the GitHub release carries the notes, the zip and its checksum, downloaded again and compared.
 - **R8** Docs, README and the site describe 1.0 and claim nothing that was not measured.
 - **R9 Two hundred audited species.** The live library shows at least 200 species, built-in ones included, and every one went through `qa-brings-a-species-as-close-as-its-parameters-reach` on the code that ships: it is "at reach", with no severe fault open, and what the engine cannot reach yet is filed as a gap. A gap does not hold a species back by itself. One that reads as another plant is shown to the owner, or replaced by another species. The owner sees the pictures before anything goes live; publishing needs the owner's word.
+- **R10 The tree space can be explored.** Somebody in the Studio, and a game through the package, can move from the known species into the country between and around them, get a grown tree at each place, keep one they like and grow it again exactly from its recipe. How often such a tree is a believable one is measured on points drawn at random and said in the docs. What the page and README claim about the space rests on that measurement. The exact scope is set from the survey named in the goal log.
 
 ## Boundaries
 
@@ -49,18 +52,20 @@ Finished:
 - `the-library-s-official-trees-are-the-ones-we-ship` (#385)
 - `a-distant-spruce-in-the-forest-is-as-full-as-the-tree-it-is` (#384)
 - `a-leaf-corner-is-cheap-to-draw-and-the-forest-s-cost-is` (#383)
+- `near-trees-are-made-ready-off-the-page-s-thread` (#386), leaf detail (#391), the beech (#392), `the-forest-does-no-work-twice-while-nothing-changed` (#394) and growth tests over many trees (#396)
 
 Open:
 
-1. Our renderer's speed: `near-trees-are-made-ready-off-the-page-s-thread` (#386), `the-forest-does-no-work-twice-while-nothing-changed` and `leaf-detail-in-the-forest-goes-only-as-fine-as-the-eye-sees`; then `a-growing-forest-never-copies-itself-whole`.
-2. Our renderer's looks: `a-tree-in-blossom-blossoms-at-every-distance-in-our-forest` after #386, and `a-distant-tree-in-the-forest-has-the-light-of-the-tree` after the leaf detail.
-3. `our-renderer-draws-unique-trees-inside-a-three-js-game`. After 1, once its start condition is measured.
-4. Unreal's conifer steps (#372), to be judged again because the leaf stack left out steps it adds, then `the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p`.
-5. `the-library-opens-with-over-two-hundred-species`. The leaf stack it waited for is in.
-6. `the-size-row-acts-on-every-grown-tree-or-goes-away`, before the public surface of R4 is written down.
-7. The release itself: R1, R2, R4, R5, R6 and R8 on one release candidate, with the texts of #365, then R7. It gets its own spec when 1 to 6 have landed.
+1. Our renderer's speed: `lighting-the-forest-s-leaves-takes-half-the-card-s-time` and `a-growing-forest-never-copies-itself-whole` (#397), then what the ground view still lacks.
+2. Our renderer's looks: `a-distant-tree-in-the-forest-has-the-light-of-the-tree`, `bark-looks-its-age-and-no-two-trunks-carry-the-same-marks`, then `a-tree-s-own-shed-leaves-lie-on-the-ground-beneath-it`.
+3. The tree space (R10): its specs are written from the survey.
+4. `our-renderer-draws-unique-trees-inside-a-three-js-game`. After 1, once its start condition is measured.
+5. Unreal's conifer steps (#372), to be judged again because the leaf stack left out steps it adds, then `the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p`.
+6. `the-library-opens-with-over-two-hundred-species`. The leaf stack it waited for is in.
+7. `the-size-row-acts-on-every-grown-tree-or-goes-away`, before the public surface of R4 is written down.
+8. The release itself: R1, R2, R4, R5, R6 and R8 on one release candidate, with the texts of #365, then R7. It gets its own spec when 1 to 7 have landed.
 
-Not part of 1.0 unless a game shows the need: `a-three-js-forest-is-fast-from-the-ground-and-as-bright-as` and `every-step-of-a-tree-is-as-bright-as-the-tree`. If 3 lands, the three.js forest is the way for WebGL only.
+Not part of 1.0 unless a game shows the need: `a-three-js-forest-is-fast-from-the-ground-and-as-bright-as` and `every-step-of-a-tree-is-as-bright-as-the-tree`. If 4 lands, the three.js forest is the way for WebGL only.
 
 ## Decision Context
 
@@ -71,6 +76,7 @@ Not part of 1.0 unless a game shows the need: `a-three-js-forest-is-fast-from-th
 - 24 Dec 2026, R9: the owner set what QA is for: "makes sure that within the tree space that we currently expose with our parameters we're as close as we can get. And then it lists the gaps that the generator cannot bridge." This replaces the pass or refuse bar, and in `the-library-opens-with-over-two-hundred-species` the sentence of R3 that leaves out whatever cannot be made good.
 - 25 Dec 2026, going on: the owner said "yes and just go right into developing fully fledged 1.0 once prototypes confirms feasibility". The host works through the open children without asking again. Still the owner's: looks, publishing 1.0 to npm ("i'll review that before publishing"), and anything going live in the library.
 - 25 Dec 2026: the library's eleven official trees always show the versions we ship (owner: "Yes, always show the current versions").
+- 26 Dec 2026, R10: added by the host from the owner's words above. Tested species are landmarks in the space, not the size of the product. Research has blended finished tree shapes between species before (Wang et al. 2016, Wang et al. 2018), so our words are that every point is grown, and never that nobody has done it.
 
 ## Open Questions
 
@@ -88,3 +94,5 @@ For the owner, asked on 25 Dec 2026:
 - 25 Dec 2026: prototype done. Our renderer and three.js draw one picture on one device, but 1,000 trees take 66 ms at 1440p, because our forest became 3.4 times slower since 11 Dec. Four speed specs come before the three.js entry; criteria and boundaries unchanged.
 - 25 Dec 2026: 0.6.0 published to npm and tried from the registry in an empty project: first tree, small forest and line of sight work.
 - 25 Dec 2026: #385, #384 and #383 merged. The 1,024-tree flight at 1080p went from 35.8 to 27.3 ms with #383. Found on the way: flowers are drawn only on near trees, so a distant cherry in blossom is bare; it has its own spec under 2.
+- 26 Dec 2026: #386, #391, #392, #394 and #396 merged. 1,000 trees at 1440p take 20.6 ms from above and 35.3 ms from the ground; the bar is 16.7.
+- 26 Dec 2026: R10 added. A survey started: 40 points between known species and 40 away from any, grown and judged one by one, with walks that look for jumps. Its result sets R10's scope and specs.
