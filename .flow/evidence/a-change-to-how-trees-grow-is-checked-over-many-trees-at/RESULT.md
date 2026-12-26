@@ -37,4 +37,4 @@ Its test run, back to back on one desk, master and this branch in turn (`scripts
 | Processor seconds | 863, 868 | 925, 900 |
 | Clock | 197, 198 s | 208, 202 s |
 
-About 47 processor seconds more, under the budget of 1,140. Beside other work the same runs read up to 25 % higher.
+About 47 processor seconds more, under the budget of 1,140. Beside other work the same runs read up to 30 % higher.
