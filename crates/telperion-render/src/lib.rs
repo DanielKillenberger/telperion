@@ -40,6 +40,8 @@ mod material_atlas;
 mod pair;
 mod pass;
 mod programs;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod quiet;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod redraw;
 mod scene;

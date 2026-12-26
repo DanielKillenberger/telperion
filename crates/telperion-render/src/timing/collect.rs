@@ -33,6 +33,18 @@ pub(super) fn collect(
     // The wood the sun was given is surfaced by a frame, so it is counted
     // after one.
     let triangles = renderer.caster_triangles();
+    let _ = renderer
+        .gpu()
+        .device
+        .poll(wgpu::PollType::wait_indefinitely());
+    let quiet = match crate::quiet::Quiet::acquire(crate::quiet::MAX_SECONDS) {
+        Ok(quiet) => quiet,
+        Err(why) => {
+            return Ok(Report::contended(hardware, why.to_string())
+                .with_multisample(samples)
+                .with_casters(triangles, instances));
+        }
+    };
     for _ in 0..WARMUP {
         session.sample(renderer, &start, viewport, target)?;
     }
@@ -71,6 +83,12 @@ pub(super) fn collect(
         read(renderer.curve_report()),
         read(renderer.curve_sun_report()),
     );
+    if let Err(why) = quiet.release() {
+        return Ok(Report::contended(hardware, why.to_string())
+            .with_wood(wood.0, wood.1)
+            .with_multisample(samples)
+            .with_casters(triangles, instances));
+    }
     let report = Report::measured(hardware, &vegetation)
         .with_wood(wood.0, wood.1)
         .with_multisample(samples)

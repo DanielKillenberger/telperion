@@ -14,7 +14,11 @@ use super::{
     tally::{Drawn, Tally},
     ForestRenderer, TierPolicy, TreePlacement,
 };
-use crate::{whole_tree::whole_tree, Camera, Gpu, SceneRow, Session, STILL_FORMAT};
+use crate::{
+    quiet::{Quiet, QuietError, MAX_SECONDS},
+    whole_tree::whole_tree,
+    Camera, Gpu, SceneRow, Session, STILL_FORMAT,
+};
 
 /// What a leaf's corner may hand over, in values and in the numbers they hold.
 const HANDED_OVER: (usize, u32) = (5, 13);
@@ -100,9 +104,19 @@ fn small_wood() -> Option<ForestRenderer> {
 }
 
 /// Milliseconds of the card's time for one frame, the middle of `TIMED`.
-fn card_ms(forest: &mut ForestRenderer, camera: &Camera) -> Option<f64> {
-    let session = Session::new(forest.gpu()).ok()?;
+fn card_ms(
+    forest: &mut ForestRenderer,
+    camera: &Camera,
+) -> std::result::Result<Option<f64>, QuietError> {
+    let Ok(session) = Session::new(forest.gpu()) else {
+        return Ok(None);
+    };
     let frame = forest.frame("cost", SIZE);
+    let _ = forest
+        .gpu()
+        .device
+        .poll(wgpu::PollType::wait_indefinitely());
+    let quiet = Quiet::acquire(MAX_SECONDS)?;
     let mut took: Vec<f64> = (0..TIMED)
         .map(|_| {
             // The same work as is counted: shadows and selection too.
@@ -113,8 +127,9 @@ fn card_ms(forest: &mut ForestRenderer, camera: &Camera) -> Option<f64> {
             parts.iter().sum()
         })
         .collect();
+    quiet.release()?;
     took.sort_by(f64::total_cmp);
-    Some(took[TIMED / 2])
+    Ok(Some(took[TIMED / 2]))
 }
 
 #[test]
@@ -181,8 +196,9 @@ fn a_small_wood_has_the_card_draw_no_more_than_its_ceilings() {
         }
         let tally = forest.tally.take();
         match card_ms(&mut forest, &camera) {
-            Some(ms) => println!("{} x{coarser}: {ms:.2} ms of the card's time", pose.name),
-            None => println!("{}: this card gives no times", pose.name),
+            Ok(Some(ms)) => println!("{} x{coarser}: {ms:.2} ms of the card's time", pose.name),
+            Ok(None) => println!("{}: this card gives no times", pose.name),
+            Err(why) => println!("{} x{coarser}: skipped card time ({why})", pose.name),
         }
         forest.tally = tally;
     }

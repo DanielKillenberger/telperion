@@ -104,6 +104,15 @@ impl Report {
         }
     }
 
+    /// The report of a session whose quiet window did not hold (cut short or
+    /// disturbed by outside GPU work): carries no percentiles and says why.
+    pub fn contended(hardware: Hardware, reason: impl Into<String>) -> Self {
+        Self {
+            verdict: Verdict::Contended(reason.into()),
+            ..Self::blank(hardware)
+        }
+    }
+
     /// States how many samples a pixel the frames were drawn at. Not a
     /// measurement and so not judged: it is what the measurement was taken
     /// under, and an unavailable session states it too.

@@ -90,6 +90,8 @@ fn a_valid_record_carries_its_numbers_and_an_invalid_one_carries_none() {
     for invalid in [
         Report::unavailable(hardware(), "the adapter does not offer timestamp queries")
             .with_multisample(MULTISAMPLE),
+        Report::contended(hardware(), "quiet window disturbed: outside GPU pid 99")
+            .with_multisample(MULTISAMPLE),
         Report::measured(hardware(), &wild).with_multisample(MULTISAMPLE),
         Report::measured(hardware(), &[]).with_multisample(MULTISAMPLE),
     ] {
