@@ -59,6 +59,7 @@ const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 const [api, ...only] = (process.env.STEPS_TREES ?? '').split(' '), grown = ['webgl', 'webgpu'].includes(api);
 const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-pine', 40, 480], ['oregon-white-oak', 40, 240], ['silver-birch', 40, 480], ['yoshino-cherry', 40, 480]]
   .filter(([presetId]) => !only.length || only.includes(presetId)).map(([presetId, age, dense]) => ({ presetId, age, dense, api, finest: 0.07 }));
+for (const name of only) if (!GROWN.some(tree => tree.presetId === name)) throw Error(`${name} is none of the grown trees`);
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
 const trees = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
   { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480 },
@@ -76,9 +77,10 @@ const mean = values => values.reduce((sum, v) => sum + v, 0) / values.length;
 /** Some hundred triangles show one tree more and its neighbour less, by
  * chance: a far step is held to its bar by the mean of a few trees of fixed
  * seeds, none of them off by more than three times as much. Ten on the card,
- * for every step down to 0.4 m; three in software, where each takes a minute. */
+ * for every step down to 0.4 m; three in software, where each takes a minute.
+ * A far step that fewer than half of them have has no mean to speak of. */
 const SEEDS = grown ? 10 : 3;
-const held = (shares, bar) => within(mean(shares), bar) && shares.every(share => within(share, bar.map(v => 3 * v - 2)));
+const held = (shares, bar, few) => (few || within(mean(shares), bar)) && shares.every(share => within(share, bar.map(v => 3 * v - 2)));
 const percent = share => `${(100 * share).toFixed(1)} %`;
 
 /** What a step misses the bar by, in words. A bare tree is held to its shape
@@ -86,14 +88,15 @@ const percent = share => `${(100 * share).toFixed(1)} %`;
 function faults(tree, bare, s) {
   const step = `${tree}, groups of ${s.error.toFixed(2)} m`, names = [tree, ...s.far ? [`${tree.replace(', webgpu', '')}, far`] : [], step];
   const bar = names.reduce((held, name) => ({ ...held, ...PAST[name] }), BAR);
-  const all = read => s.trees.map(read), said = read => all(read).map(percent).join(', ');
+  const all = read => s.trees.map(read), few = s.far && s.trees.length < SEEDS / 2, said = read => all(read).map(percent).join(', ');
   const checks = [
+    // Both of the first tree alone; the others' were not measured, and are 0.
     [s.top <= Math.max(bar.top, 0.015 * s.height), `its top is ${s.top} of ${s.height} pixels off`],
     [s.outline <= Math.max(2, 0.025 * s.height), `its outline is ${s.outline.toFixed(1)} of ${s.height} pixels off`],
-    [held(all(t => t.cover), bar.cover), `it covers ${said(t => t.cover)} of what the tree does`],
-    [held(all(t => t.least), [bar.least, 9]), `from one side it covers ${said(t => t.least)}`],
-    [!s.far || held(all(t => t.above), bar.above), `from above it covers ${said(t => t.above)}`],
-    ...(bare ? [] : s.light).map((_, k) => [held(all(t => t.light[k]), bar[LIGHT[k][0]]), `${LIGHT[k][1]} it is ${said(t => t.light[k])} as bright`]),
+    [held(all(t => t.cover), bar.cover, few), `it covers ${said(t => t.cover)} of what the tree does`],
+    [held(all(t => t.least), [bar.least, 9], few), `from one side it covers ${said(t => t.least)}`],
+    [!s.far || held(all(t => t.above), bar.above, few), `from above it covers ${said(t => t.above)}`],
+    ...(bare ? [] : s.light).map((_, k) => [held(all(t => t.light[k]), bar[LIGHT[k][0]], few), `${LIGHT[k][1]} it is ${said(t => t.light[k])} as bright`]),
   ];
   return checks.filter(([ok]) => !ok).map(([, why]) => `${step}: ${why}`);
 }
@@ -106,24 +109,24 @@ try {
   page.on('pageerror', error => said.push(String(error)));
   await page.route(url + '/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body></body></html>' }));
   await page.goto(url + '/');
-  let others = [];
+  const measured = {};
   for (const tree of trees) {
     const start = performance.now();
     const measure = more => page.evaluate(async t => (await import('/tests/browser/three-steps.page.mjs')).measure(t), { ...tree, ...more });
-    const r = await measure();
-    // The nodes draw the tree before them once more: its other trees stand.
-    if (tree.api !== 'nodes') {
-      others = [];
-      const chance = grown ? 0.4 : Math.min(...r.report.filter(s => s.far).map(s => s.error));
-      for (let k = 1; k < SEEDS; k++) others.push(await measure({ seed: (tree.seed ?? 0) + k, chance }));
-    }
-    for (const s of r.report) s.trees = [s, ...others.flatMap(o => o.report.filter(t => t.error === s.error && t.far === s.far))];
+    const r = await measure(), reports = [r.report];
+    // The nodes draw a tree that was drawn before: its other seeds stand.
+    const others = measured[[r.presetId, r.age, tree.seed, r.bare]] ??= [];
+    for (let k = others.length + 1; k < SEEDS; k++) others.push((await measure({ seed: (tree.seed ?? 0) + k, chance: grown ? 0.4 : Infinity })).report);
+    reports.push(...others);
     const name = `${r.presetId} at ${r.age}${r.bare ? ', bare' : ''}${tree.api === 'webgpu' ? ', webgpu' : ''}`;
     console.log(`${name}, on ${r.adapter}, ${((performance.now() - start) / 1000).toFixed(0)} s`);
     if (!r.report.length) said.push(`${name} has no step`);
-    for (const s of r.report) {
-      console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.far ? `, above ${percent(s.above)}` : ''}, top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px, light ${s.light.map(percent).join(' and ')}${s.far ? '' : ` (the tree in the same pixels ${s.full.map(percent).join(' and ')})`}`);
-      for (const t of s.trees.slice(1)) console.log(`    another: cover ${percent(t.cover)}, least ${percent(t.least)}${t.far ? `, above ${percent(t.above)}` : ''}, light ${t.light.map(percent).join(' and ')}`);
+    // Every step that any of the trees has, each with all that have it.
+    const steps = Object.groupBy(reports.flat(), s => `${s.error} ${s.far}`);
+    for (const [s, ...more] of Object.values(steps)) {
+      s.trees = [s, ...more];
+      console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.far ? `, above ${percent(s.above)}` : ''}, ${r.report.includes(s) ? `top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px` : 'not in the first tree'}, light ${s.light.map(percent).join(' and ')}${s.full.length ? ` (the tree in the same pixels ${s.full.map(percent).join(' and ')})` : ''}`);
+      for (const t of more) console.log(`    another: cover ${percent(t.cover)}, least ${percent(t.least)}${t.far ? `, above ${percent(t.above)}` : ''}, light ${t.light.map(percent).join(' and ')}`);
       said.push(...faults(name, r.bare, s));
     }
   }

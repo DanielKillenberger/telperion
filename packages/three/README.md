@@ -115,7 +115,7 @@ A quality is two limits in pixels, in the middle of the picture: `group`, the mo
 
 ### Building the models, shadows and memory
 
-- **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. For a tree far away that is a very coarse one, and the area of its shadow was within 6 % of 0.6.1's on six trees just past the change to it, the sun 15° high. A tree up to `shadowReach` metres (15) outside the view still casts one.
+- **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. For a tree far away that is a very coarse one, and the area of its shadow was within 6 % of what the next finer steps, 0.6.1's coarsest, cast on six trees just past the change to it, the sun 15° high. A tree up to `shadowReach` metres (15) outside the view still casts one.
 - **The edge of the shadow map.** Trees beyond the light's shadow map have no shadow in their crowns and look paler, so from a high camera the edge shows as a line across the forest. Where that matters, let the shadow camera hold what is in view, each frame before `update`:
 
   ```ts
@@ -278,7 +278,7 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
   | Birch, 40, bare | – | – | – | 71 to 86 % (62 to 98) | 91 to 94 % (86 to 100) |
   | Oak, 40, bare | – | – | – | 80 to 92 % (67 to 97) | 91 to 96 % (88 to 99) |
 
-  - **A map seen from above.** The shipped spruce of 60 years, seed 0, is 20 % darker than the tree from above in its coarsest step, more than its mean.
+  - **A map seen from above.** The spruce of 60 years with the preset's own seed is 20 % darker than the tree from above in its coarsest step, more than its mean.
   - A birch's trunk is a thicker stick there, with the dark bark of the twigs.
   - A Japanese maple's steps also cover 10 to 14 % less than the tree from the side on average. Its leaves have deep lobes, and a step's few large leaves lose more to them. Its finer steps cover 91 to 95 %.
   - The coarsest step of a birch of 8 years, some 56 triangles, covers 87 % of it from above, a single tree 67 %.

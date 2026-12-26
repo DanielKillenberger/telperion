@@ -158,15 +158,15 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
  * camera and before it; a bare tree's is not. A step whose groups are wider
  * than an eighth of the tree is looked at from overhead too. The tree's own
  * light, and its cover from the sides, are read once for all of those: they
- * are as sharp for each. With `chance` only the steps down to that many metres
- * are read, and of them what a few triangles leave to chance: how much they
+ * are as sharp for each. With `chance` only the far steps and the others down
+ * to that many metres are read, and of them what a few triangles leave to chance: how much they
  * cover and how bright they are. */
 export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, largest = TILE, chance = 0, ...tree }) {
   const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [], own = {};
   for (const { error, far, parts } of steps) {
     // An area needs a less sharp picture than the light.
     const metre = pixels / error, fine = Math.max(1, Math.round(dense / metre)), half = Math.max(1, Math.round(120 / metre)), size = look(0, sides, 1, metre);
-    if (size > largest || error < chance) break;
+    if (size > largest || !far && error < chance) break;
     const [crown, wood] = parts.map(p => p.geometry.index.count / 3);
     const row = { error, far, away: 1500 / metre, crown, wood, cover: 0, least: 9, height: 0, top: 0, outline: 0, light: [], full: [] };
     // The same share of the picture in every step, whose edges are as far from

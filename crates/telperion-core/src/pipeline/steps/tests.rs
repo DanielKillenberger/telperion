@@ -497,20 +497,25 @@ fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
     ] {
         let name = format!("{preset:?} {age}");
         // What the few triangles of one tree show the sky is chance: the bar is
-        // for the mean of a fixed set, and none is off by twice as much.
+        // for the mean of a fixed set, and none is off by twice as much. A step
+        // that one tree of the four alone has is held by the second.
         let trees = [0, 1, 2, 3].map(|seed| {
             let mut g = grown(&aged(preset, Some(age), seed));
             g.steps.retain(|s| s.far);
             g
         });
-        let above = trees.each_ref().map(from_above);
-        for k in 0..above.iter().map(Vec::len).min().unwrap() {
-            let shares = above.each_ref().map(|a| a[k]);
-            let mean = shares.iter().sum::<f64>() / shares.len() as f64;
-            println!("  step {k} from above {shares:.3?}, mean {mean:.3}");
-            assert!((mean - 1.0).abs() < 0.12, "{name}: {mean} from above");
-            let one = shares.iter().all(|s| (s - 1.0).abs() < 0.24);
-            assert!(one, "{name}: {shares:?} from above");
+        let mut above = trees
+            .iter()
+            .flat_map(|g| g.steps.iter().map(|s| s.error).zip(from_above(g)))
+            .collect::<Vec<_>>();
+        above.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for step in above.chunk_by(|a, b| a.0 == b.0) {
+            let mean = step.iter().map(|s| s.1).sum::<f64>() / step.len() as f64;
+            println!("  from above {step:.3?}, mean {mean:.3}");
+            let held = step.len() == 1 || (mean - 1.0).abs() < 0.12;
+            assert!(held, "{name}: {mean} from above");
+            let one = step.iter().all(|s| (s.1 - 1.0).abs() < 0.24);
+            assert!(one, "{name}: {step:?} from above");
         }
         let [g, ..] = trees;
         holds(&name, &g);
