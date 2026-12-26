@@ -165,7 +165,7 @@ python3 -m venv --system-site-packages /tmp/species-audit-venv
 /tmp/species-audit-venv/bin/python scripts/analyze-species-occupancy.py /tmp/species-occupancy
 ```
 
-These geometric diagnostics do not replace intact rendered views or establish a botanical acceptance threshold. Earlier iterative reports and captures are archived intact in [experiments/fn9-iterations](../../experiments/fn9-iterations/README.md); [the current report](../../.flow/evidence/fn9/REPORT.md) records the latest implementation and verdict.
+These geometric diagnostics do not replace intact rendered views or establish a botanical acceptance threshold. Earlier iterative reports and captures are in the Git history (`git show 83a02dea8:experiments/fn9-iterations/README.md`); [the current report](../../.flow/evidence/fn9/REPORT.md) records the latest implementation and verdict.
 
 ## Comparative botanical benchmark (fn19)
 
