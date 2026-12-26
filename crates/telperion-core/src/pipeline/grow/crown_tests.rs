@@ -152,13 +152,13 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
 // Structural pins since leaves are renewed by share and a limb in debt is shed.
 // The palm renews all it loses, so its own is older.
 const PINS: [(Preset, u32, u64); 7] = [
-    (Preset::Ordinary, 80, 0x895a_1084_2640_145b),
+    (Preset::Ordinary, 80, 0xf387_dd00_9fb8_f091),
     (Preset::NorwaySpruce, 80, 0x3ea1_8c0d_c569_127d),
-    (Preset::EuropeanBeech, 60, 0x1daa_6a98_fc61_3c97),
+    (Preset::EuropeanBeech, 60, 0xb6b1_b148_515b_9906),
     (Preset::SilverBirch, 40, 0x1883_7340_3732_87e5),
     (Preset::DatePalm, 80, 0x7d1c_ed9d_21fb_a88b),
-    (Preset::Telperion, 80, 0x1894_dc3f_d1ff_a81e),
-    (Preset::Laurelin, 80, 0x0647_e0d7_e645_bf38),
+    (Preset::Telperion, 80, 0x7db0_f488_4f83_9a7b),
+    (Preset::Laurelin, 80, 0xa134_22ba_de92_a41c),
 ];
 
 /// The upper third of a mature crown widens against its height with every
@@ -311,8 +311,8 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
 
 // Structural pins since leaves are renewed by share and a limb in debt is shed.
 const NEWER_PINS: [(Preset, u32, u64); 4] = [
-    (Preset::ScotsPine, 60, 0xac3a_8be0_9cbd_8ab0),
-    (Preset::JapaneseMaple, 40, 0x79ff_e7ba_a71b_adec),
+    (Preset::ScotsPine, 60, 0xb2e2_9b05_4358_228f),
+    (Preset::JapaneseMaple, 40, 0x520a_fd8f_f6f3_357c),
     (Preset::WeepingWillow, 40, 0xee46_5c94_9a51_4bc2),
     (Preset::YoshinoCherry, 40, 0x5949_bf50_86e5_e574),
 ];

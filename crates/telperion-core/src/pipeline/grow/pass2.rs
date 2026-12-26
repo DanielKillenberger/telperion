@@ -5,10 +5,11 @@ use super::arena::{mark_main_stem, Arena, Cohort, FlatCohorts, FLAG_ALIVE, FLAG_
 use super::light::LightField;
 use super::mechanics::AnnualSnapshot;
 use super::rng::{key_mix, unit_f64, V3};
-use super::traits::{round_half_up_u32, whole_shoots, ModelConstants, Traits};
+use super::traits::{whole_shoots, ModelConstants, Traits};
 use crate::math::Transcendental;
 
 const TAG_RENEW_DRAW: u64 = 0x5245_4E45;
+const TAG_KEEP_DRAW: u64 = 0x4B45_4550;
 
 /// Pass 1 light deposit collection (carried cauline midpoints + continuous apical rosette ring).
 pub fn collect_light_deposits(
@@ -541,6 +542,18 @@ pub struct Pass2bState {
     pub live_count: usize,
 }
 
+/// The main stem of what a lean year leaves.
+fn main_stem_left(arena: &Arena, shed: &[bool]) -> Vec<bool> {
+    let mut left = arena.segs.clone();
+    for i in 0..left.len() {
+        let p = left[i].parent;
+        if shed[i] || (p != u32::MAX && !left[p as usize].alive()) {
+            left[i].flags &= !FLAG_ALIVE;
+        }
+    }
+    mark_main_stem(&left)
+}
+
 /// Pass 2b/2c: freeze snapshot, decay buds, retire shaded/aged apexes, age cohorts,
 /// shed the side limbs that no longer pay their way, and compute baseline replacement demand.
 #[allow(clippy::too_many_arguments)]
@@ -566,7 +579,7 @@ pub fn run_pass2b_turnover(
         items: Vec::with_capacity(arena.cohorts.len()),
         ranges: vec![(0u32, 0u16); n],
     };
-    let mut shed_area_by_seg = vec![0.0f64; n];
+    let mut lost_shoots = vec![0u32; n];
     let mut l_litter = 0.0f64;
 
     for i in 0..n {
@@ -618,30 +631,34 @@ pub fn run_pass2b_turnover(
         }
 
         let start = cohorts.items.len() as u32;
-        let mut shed_a = 0.0f64;
         for &c in arena.seg_cohorts(i) {
             let age_c = f64::from(year.saturating_sub(u32::from(c.birth_year)));
             let old_surv = (c.leaf_area / c.orig_leaf_area.max(1e-12)).clamp(0.0, 1.0);
             let surv = (traits.leaf_years - age_c).clamp(0.0, 1.0);
             let new_a = c.orig_leaf_area * surv;
             let da = (c.leaf_area - new_a).max(0.0);
-            let new_wv = if surv <= 0.0 || old_surv <= 0.0 {
+            let kept = if surv <= 0.0 || old_surv <= 0.0 {
                 0.0
             } else if (surv - old_surv).abs() <= 1e-12 {
-                c.wood_vol
+                1.0
             } else {
-                c.wood_vol * (surv / old_surv)
+                surv / old_surv
             };
+            let new_wv = c.wood_vol * kept;
             let dwv = (c.wood_vol - new_wv).max(0.0);
-            shed_a += da;
             l_litter += da * traits.lma_c * (1.0 + traits.fine_root_ratio)
                 + dwv * rho_c * (1.0 + traits.coarse_root_ratio);
+            // Part of a shoot stays or falls whole, and what falls is what may
+            // be renewed: a bearer that pays keeps its number of shoots.
+            let draw = key_mix(
+                arena.segs[i].key,
+                u64::from(year),
+                TAG_KEEP_DRAW,
+                u64::from(c.birth_year),
+            );
+            let eff_shoots = whole_shoots(kept * f64::from(c.shoot_count), unit_f64(draw));
+            lost_shoots[i] += c.shoot_count - eff_shoots;
             if surv > 0.0 {
-                let eff_shoots = if (surv - 1.0).abs() <= 1e-12 {
-                    c.shoot_count
-                } else {
-                    round_half_up_u32(new_a / a_f)
-                };
                 cohorts.items.push(Cohort {
                     shoot_count: eff_shoots,
                     leaf_area: new_a,
@@ -651,11 +668,17 @@ pub fn run_pass2b_turnover(
             }
         }
         cohorts.ranges[i] = (start, (cohorts.items.len() as u32 - start) as u16);
-        shed_area_by_seg[i] = shed_a;
     }
 
-    let is_main = &summer.is_main;
-    let in_debt = super::limb_account::in_debt(arena, summer, r_ls, n_sap, traits);
+    // A lean year may have taken the main stem: the tallest left is spared.
+    let left;
+    let is_main = if summer.lean_shed.is_empty() {
+        &summer.is_main
+    } else {
+        left = main_stem_left(arena, &summer.lean_shed);
+        &left
+    };
+    let in_debt = super::limb_account::in_debt(arena, summer, n_sap, traits);
     let mut detached_count = 0usize;
     let mut live_count = 0usize;
     for i in 0..n {
@@ -718,7 +741,7 @@ pub fn run_pass2b_turnover(
         surv_leaf[i] = sl;
         surv_fvol[i] = sfv;
         let room_p2 = n_cap_by_seg[i].saturating_sub(n_surv);
-        let want = if shed_area_by_seg[i] > 0.0 {
+        let want = if lost_shoots[i] > 0 {
             let share = traits.renewed_share(
                 summer.p_mid[i],
                 summer.c_be_mid[i],
@@ -726,15 +749,13 @@ pub fn run_pass2b_turnover(
                 r_ls,
                 n_sap,
             );
-            // Not rounded first: half a shoot would turn on the last digit.
-            let shed = shed_area_by_seg[i] / a_f;
             let draw = unit_f64(key_mix(
                 arena.segs[i].key,
                 u64::from(year),
                 TAG_RENEW_DRAW,
                 0,
             ));
-            whole_shoots(share * shed, draw).min(room_p2)
+            whole_shoots(share * f64::from(lost_shoots[i]), draw).min(room_p2)
         } else {
             0
         };

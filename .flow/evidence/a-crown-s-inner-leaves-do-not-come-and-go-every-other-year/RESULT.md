@@ -77,6 +77,8 @@ Three ways to charge for the leaves were measured. Limbs on the stem with under 
 
 A clears most, but bares the lower half of an evergreen shrub ([rosemary](rosemary-rules.jpg)), so the host chose B (26 Dec 2026). With B the other shipped species go: Japanese maple 1.79 to 1.03, telperion 3.44 to 2.47, weeping willow 0.94 to 0.58, Yoshino cherry 1.52 to 1.02, silver birch 0.65 to 0.53, oak 0.20 to 0.15, ordinary 0.21 to 0.47.
 
+A part that does not pay is left out of its bearer's sum, because it goes by itself. A limb whose parts lose in turn could then stay although the whole loses. Counted on eleven shipped species, two seeds each, from the first year to 61: of about 42,000 limb-years with leaf, 110 were such a first year, 14 a second, 3 a third and none longer. So no limb is held that way, and a sound one is not lost with a poor one.
+
 A first form (`e7e7f8846`) also shed shoots that had no leaf yet. It cost Chamaerops 93 % and Yucca brevifolia 88 % of their leaves, was caught by the library run, and lasted one commit.
 
 ## R2: the beech, and the other shipped species
@@ -141,9 +143,9 @@ The four over 5 % are faster; limbs in debt are shed, so fewer pieces are carrie
 
 ## A leaf life of part of a year
 
-A leaf life such as 1.5 years drops half a shoot of leaf at a time. The old rule rounded that to whole shoots before renewing it, so two spruces a billionth of a year apart in leaf life lost 2 shoots or 1, and drifted apart: the drawn crown jumped by up to 5.1 % of its evergreen leaf (median of 25 seeds). With renewal by share and the rounding kept, that grew to 7.9 %. The lost leaf now goes to the keyed draw unrounded, and the jump is 0 on all 25 seeds.
+A leaf life such as 1.5 years drops half a shoot of leaf at a time. The old rule rounded that to whole shoots before renewing it, so two spruces a billionth of a year apart in leaf life lost 2 shoots or 1, and drifted apart: the drawn crown jumped by up to 5.1 % of its evergreen leaf (median of 25 seeds). With renewal by share and the rounding kept, that grew to 7.9 %. A keyed draw now settles whether that part of a shoot stays or falls, and what falls is renewed whole, so a piece of branch that pays keeps its number of shoots. The jump is 0 on all 25 seeds.
 
-Every shipped species keeps its leaves for whole years, so this line moves none of them. Six library species do not: cork oak loses 0.4 % more leaf and bramble 0.5 %, the other four under 0.1 %. The library table was taken before the line; the cork oak's row is corrected.
+Every shipped species keeps its leaves for whole years, so this moves none of them.
 
 ## R7, R8: what the owner looks at
 
@@ -171,7 +173,7 @@ The live site publishes only the shipped presets. The wider set is the 190 speci
 | Species | Before | After |
 |---|---|---|
 | Bismarckia nobilis | 32.3 % | 32.3 % |
-| Pandanus tectorius | 15.6 % | **32.0 %** |
+| Pandanus tectorius | 15.6 % | **32.1 %** |
 | Syagrus romanzoffiana | 26.8 % | 26.8 % |
 | Roystonea regia | 26.5 % | 26.5 % |
 | Cocos nucifera | 25.7 % | 25.7 % |
@@ -192,13 +194,13 @@ The live site publishes only the shipped presets. The wider set is the 190 speci
 - **Pandanus** carries a few dozen heads at most, each of 1.15 m². Its heads were followed from year 33 to 41: each stays about three years, falls and does not come back, in all of the 89 read. One head more or less fills or empties a cell.
 - **The others'** cause is not known.
 
-Leaves, height or width moved by more than 10 % in 25 species, one seed each, so part of this is one specimen's chance. The median change is 0, and 130 of 190 stay within 5 % on all three.
+Leaves, height or width moved by more than 10 % in 25 species, one seed each, so part of this is one specimen's chance. The median change is 0, and 129 of 190 stay within 5 % on all three.
 
 | Species | Leaves | Height | Width |
 |---|---|---|---|
 | Quercus ilex | -29.9 % | +4.2 % | -0.4 % |
 | Pandanus | -29.4 % | +0.3 % | -4.6 % |
-| Quercus suber | -22.8 % | -0.8 % | +0.2 % |
+| Quercus suber | -22.5 % | -0.8 % | +0.2 % |
 | Crataegus monogyna (owner-accepted pilot) | -22.0 % | 0 | +0.6 % |
 | Ceratonia | -21.0 % | -0.1 % | -2.4 % |
 | Philadelphus | -16.1 % | 0 | +0.5 % |

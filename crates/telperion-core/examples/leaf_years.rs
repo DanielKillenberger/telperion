@@ -27,16 +27,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     over_years(family, from.parse()?, to.parse()?, |age, mesh| {
         years.push(crown(mesh));
         let share = match &years[..] {
-            [.., a, b, c] => format!("{:.4}", flipping_share([a, b, c])),
-            _ => "null".into(),
+            [.., a, b, c] => Some(flipping_share([a, b, c])),
+            _ => None,
         };
         let (low, high) = (mesh.bounds.min, mesh.bounds.max);
-        println!(
-            "{{\"species\":\"{species}\",\"seed\":{seed},\"age\":{age},\"leaves\":{},\"height\":{:.3},\"width\":{:.3},\"flipping\":{share}}}",
-            mesh.foliage_instances(),
-            high.y,
-            (high.x - low.x).max(high.z - low.z),
-        );
+        let row = serde_json::json!({
+            "species": species, "seed": seed, "age": age,
+            "leaves": mesh.foliage_instances(),
+            "height": high.y, "width": (high.x - low.x).max(high.z - low.z),
+            "flipping": share,
+        });
+        println!("{row}");
     });
     Ok(())
 }

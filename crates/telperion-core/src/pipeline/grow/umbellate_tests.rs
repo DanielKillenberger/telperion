@@ -17,18 +17,18 @@ use std::f64::consts::PI;
 const ALL_PRESETS: [(Preset, u64); 12] = [
     // Exact FNV-1a digests measured at seed=7, age=15, since leaves are
     // renewed by share and a limb in debt is shed.
-    (Preset::Ordinary, 4_475_649_236_268_805_640),
+    (Preset::Ordinary, 15_170_261_419_992_021_111),
     (Preset::OregonWhiteOak, 8_800_938_842_445_788_743),
     (Preset::NorwaySpruce, 16_517_836_796_701_979_102),
-    (Preset::ScotsPine, 8_461_680_715_552_507_359),
+    (Preset::ScotsPine, 8_587_531_673_662_587_850),
     (Preset::JapaneseMaple, 10_981_071_089_052_160_283),
-    (Preset::EuropeanBeech, 15_265_291_983_108_020_228),
+    (Preset::EuropeanBeech, 4_103_622_469_385_750_848),
     (Preset::SilverBirch, 2_570_362_751_888_642_242),
     (Preset::WeepingWillow, 10_563_194_260_005_737_141),
     (Preset::DatePalm, 10_665_278_715_633_444_620),
     (Preset::YoshinoCherry, 7_263_165_997_941_713_126),
     (Preset::Telperion, 9_390_097_648_141_594_187),
-    (Preset::Laurelin, 15_798_574_926_781_197_859),
+    (Preset::Laurelin, 14_178_443_717_441_978_347),
 ];
 
 pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {

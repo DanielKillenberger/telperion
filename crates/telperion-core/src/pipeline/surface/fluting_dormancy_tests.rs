@@ -95,16 +95,16 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     // All ten moved when a shoot came to follow the exact course of its pull,
     // and all but the palm when leaves came to be renewed by share.
     let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0xdd5ca8191d87dbc5),
-        (Preset::OregonWhiteOak, 0x079ec46194a1c6b3),
+        (Preset::Ordinary, 0x2fb1a45143e7a10e),
+        (Preset::OregonWhiteOak, 0x645b9adb80feb2b2),
         // The mesh digest includes the fitted shootlet seats.
         (Preset::NorwaySpruce, 0xba00e292d9b373f8),
         // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
         // Its shoots hold a needle more or less since the needle stays open at two columns,
         // and each needle draws its place whatever the length of its shoot.
-        (Preset::ScotsPine, 0xa43070399b38c653),
-        (Preset::JapaneseMaple, 0xa08669551684a73b),
-        (Preset::EuropeanBeech, 0xfbefe960d9a3daad),
+        (Preset::ScotsPine, 0x8cbac027260374f2),
+        (Preset::JapaneseMaple, 0xb867c4712ebe7448),
+        (Preset::EuropeanBeech, 0x34281477becd1700),
         (Preset::SilverBirch, 0x8969333dfcf07e17),
         (Preset::WeepingWillow, 0xb48bac98d7071b7c),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
