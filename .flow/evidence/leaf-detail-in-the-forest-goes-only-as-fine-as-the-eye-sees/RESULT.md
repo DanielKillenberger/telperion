@@ -77,4 +77,5 @@ setting moves neither the distance nor the step.
 ## A slow walk
 
 200 to 15 m in steps of 0.1 m, the largest change between two pictures against its neighbours, factor 1 / 2: spruce 1.18 /
-1.22, Sargent cherry 1.14 / 1.14. Before the merge: birch 1.20 / 1.30, oak 1.26 / 1.37, pine 1.26 / 1.27.
+1.22, Sargent cherry 1.14 / 1.14, oak 1.31 / 1.37 (as it becomes near, at 64.7 m). Before the merge: birch 1.20 / 1.30,
+pine 1.26 / 1.27.
