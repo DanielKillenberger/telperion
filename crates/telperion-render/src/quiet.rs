@@ -5,20 +5,16 @@
 //! paused sibling scopes thaw immediately.
 //!
 //! Activation modes:
-//! - `TELPERION_QUIET=0`: explicitly disabled (e.g. a caller already holding
-//!   the queue lock, like `scripts/gpu-row.mjs`).
-//! - `TELPERION_QUIET=1`: required (set by `scripts/gate.py` when it queues the
-//!   timing part with `--share`); never degrades to a no-op, so a failed helper
-//!   or missing capability invalidates the timing under R5.
-//! - unset: activates automatically only inside a running `telperion-heavy`
-//!   `--share` ticket when the installed script advertises `quiet --seconds`;
-//!   exclusive `--card` tickets, older scripts, and outside-queue runs get a
-//!   no-op guard.
+//! - `TELPERION_QUIET=0`: explicitly disabled.
+//! - `TELPERION_QUIET=1`: required (set by `scripts/gate.py` and
+//!   `scripts/gpu-row.mjs`); never degrades to a no-op, so a failed helper
+//!   invalidates the timing under R5.
+//! - unset: activates automatically inside a running `telperion-heavy` card
+//!   scope; outside-queue runs get a no-op guard.
 use std::fmt;
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
 use std::process::{Child, ChildStderr, ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, JoinHandle};
 
 /// Longest single quiet window `telperion-heavy quiet` accepts (R1 probe limit).
@@ -82,7 +78,7 @@ impl Quiet {
             Mode::Off => Ok(Self { inner: None }),
             Mode::Required => Self::acquire_with(QUEUE_PROGRAM, seconds),
             Mode::Auto => {
-                if !in_shared_queue_scope() || !queue_supports_quiet(QUEUE_PROGRAM) {
+                if !in_shared_queue_scope() {
                     return Ok(Self { inner: None });
                 }
                 Self::acquire_with(QUEUE_PROGRAM, seconds)
@@ -259,6 +255,11 @@ fn ticket_is_running_shared(text: &str) -> bool {
         && val.get("share").and_then(|v| v.as_bool()) == Some(true)
 }
 
+/// Whether this process runs inside a running `telperion-heavy` card scope.
+pub fn in_shared_scope() -> bool {
+    in_shared_queue_scope()
+}
+
 fn in_shared_queue_scope() -> bool {
     if !cfg!(target_os = "linux") || std::env::var_os("TELPERION_CARD").is_none() {
         return false;
@@ -273,26 +274,6 @@ fn in_shared_queue_scope() -> bool {
         return false;
     };
     ticket_is_running_shared(&ticket)
-}
-
-fn help_supports_quiet(text: &str) -> bool {
-    text.contains("quiet --seconds")
-}
-
-fn queue_supports_quiet(program: &str) -> bool {
-    static SUPPORTED: AtomicBool = AtomicBool::new(false);
-    if program == QUEUE_PROGRAM && SUPPORTED.load(Ordering::Relaxed) {
-        return true;
-    }
-    let Ok(out) = Command::new(program).arg("--help").output() else {
-        return false;
-    };
-    let ok = help_supports_quiet(&String::from_utf8_lossy(&out.stdout))
-        || help_supports_quiet(&String::from_utf8_lossy(&out.stderr));
-    if ok && program == QUEUE_PROGRAM {
-        SUPPORTED.store(true, Ordering::Relaxed);
-    }
-    ok
 }
 
 #[cfg(test)]
@@ -423,7 +404,7 @@ mod tests {
     }
 
     #[test]
-    fn parses_mode_ticket_cgroup_help_and_bounds() {
+    fn parses_mode_ticket_cgroup_and_bounds() {
         assert_eq!(parse_mode(Some("0")), Mode::Off);
         assert_eq!(parse_mode(Some("1")), Mode::Required);
         assert_eq!(parse_mode(None), Mode::Auto);
@@ -465,10 +446,6 @@ mod tests {
         ));
         assert!(!ticket_is_running_shared(
             r#"{"state":"waiting","card":true,"share":true}"#
-        ));
-        assert!(help_supports_quiet("  telperion-heavy quiet --seconds N\n"));
-        assert!(!help_supports_quiet(
-            "  telperion-heavy <GB> [--card [--share]] -- <command>\n"
         ));
     }
 }

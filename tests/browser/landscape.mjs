@@ -1,6 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
+import { QuietError, withQuiet } from '../../scripts/quiet.mjs';
 
 const BASE_URL = process.env.BROWSER_URL;
 if (!BASE_URL) {
@@ -130,26 +131,59 @@ try {
   console.log('live growth', JSON.stringify(growth));
 
   // Phase 1: Moving tour (5.5 s) — verify active streaming in motion & smooth rAF pacing.
-  // Maturity time varies across machines. Begin at the same foreground
-  // chapter every time, and count only new uploads in this window.
+  // Maturity time varies across machines. Begin at the same foreground chapter
+  // inside the quiet window, and measure only frames and uploads inside it.
   const creek = page.getByRole('button', { name: /Creekside/ });
-  await creek.click();
-  await creek.blur();
-  const movingSamples = [];
-  for (let i = 0; i < 11; i++) {
-    await page.waitForTimeout(500);
-    const m = await page.evaluate(() => window.__landscapeMetrics);
-    movingSamples.push(m);
-    if (i === 5 && STILLS_DIR) {
-      await page.screenshot({ path: join(STILLS_DIR, 'landscape-motion.png') });
+  let movingSamples, startUploads, moveRafs;
+  try {
+    ({ movingSamples, startUploads, moveRafs } = await withQuiet(15, async () => {
+      await creek.click();
+      await creek.blur();
+      const base = await page.evaluate(() => {
+        const m = window.__landscapeMetrics;
+        const cap = window.__moveRafCap = { stop: false, rafs: [], last: m?.totalFrames ?? -1 };
+        const step = () => {
+          if (cap.stop) return;
+          const cur = window.__landscapeMetrics;
+          if (cur && cur.totalFrames !== cap.last && !cur.stats?.skipped && cur.recentRafMs?.length) {
+            cap.rafs.push(cur.recentRafMs.at(-1));
+            cap.last = cur.totalFrames;
+          }
+          requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+        return m?.heroUploads ?? 0;
+      });
+      const samples = [];
+      for (let i = 0; i < 11; i++) {
+        await page.waitForTimeout(500);
+        const m = await page.evaluate(() => window.__landscapeMetrics);
+        samples.push(m);
+        if (i === 5 && STILLS_DIR) {
+          await page.screenshot({ path: join(STILLS_DIR, 'landscape-motion.png') });
+        }
+      }
+      const rafs = await page.evaluate(() => {
+        if (window.__moveRafCap) window.__moveRafCap.stop = true;
+        return window.__moveRafCap?.rafs ?? [];
+      });
+      return { movingSamples: samples, startUploads: base, moveRafs: rafs };
+    }));
+  } catch (err) {
+    if (err instanceof QuietError) {
+      console.error(`FAIL: moving tour timing invalidated (${err.message})`);
+      process.exitCode = 1;
+      await browser.close();
+      process.exit(1);
     }
+    throw err;
   }
   const endMove = movingSamples[movingSamples.length - 1];
   const maxHeroesInMotion = Math.max(...movingSamples.map((s) => s.stats?.hero ?? 0));
-  const movingRafP50 = percentile(endMove.recentRafMs ?? [], 0.5);
-  const movingRafP95 = percentile(endMove.recentRafMs ?? [], 0.95);
-  const movingRafMax = Math.max(0, ...(endMove.recentRafMs ?? [0]));
-  const moveUploads = endMove.heroUploads - init.metrics.heroUploads;
+  const movingRafP50 = percentile(moveRafs, 0.5);
+  const movingRafP95 = percentile(moveRafs, 0.95);
+  const movingRafMax = Math.max(0, ...(moveRafs.length ? moveRafs : [0]));
+  const moveUploads = endMove.heroUploads - startUploads;
 
   // Phase 2: Stop camera (`Space`) and observe 1.5 s post-stop behavior.
   await page.keyboard.press('Space');
@@ -203,8 +237,8 @@ try {
   if (maxHeroesInMotion < 1 || moveUploads < 1) {
     failures.push(`no streaming hero promotions during motion (maxHeroes=${maxHeroesInMotion}, uploads=${moveUploads})`);
   }
-  if (movingRafP95 > 55) {
-    failures.push(`main-thread rAF p95 stalled at ${movingRafP95.toFixed(1)} ms (> 55 ms)`);
+  if (!moveRafs.length || movingRafP95 > 55) {
+    failures.push(!moveRafs.length ? 'no frames recorded during moving tour' : `main-thread rAF p95 stalled at ${movingRafP95.toFixed(1)} ms (> 55 ms)`);
   }
   if (stopEnd.tourPlaying) {
     failures.push('Space did not pause tour camera for post-stop check');

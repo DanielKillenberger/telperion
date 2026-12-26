@@ -5,15 +5,16 @@ import { createServer } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { MAX_QUIET_SECONDS, QuietError, withQuiet } from './quiet.mjs';
 
 /* A game's map of whole trees, drawn with two builds of the package: 3,788
  * spruces of six models at fixed places, instanced as the package's README
  * shows, seen from 60, 150 and 1,070 m at 1920x1080 by WebGLRenderer.
  *
- *   npm run build                                   # the build under test, in dist/
- *   telperion-heavy 6 --card -- npm run bench:game  # against the 0.6.0 npm hands out
- *   ... npm run bench:game -- <before> <after>      # two built checkouts, or versions
- *   ... npm run bench:game -- --counts              # triangles and pictures alone: --share will do
+ *   npm run build                                    # the build under test, in dist/
+ *   telperion-heavy 6 --share -- npm run bench:game  # against the 0.6.0 npm hands out
+ *   ... npm run bench:game -- <before> <after>       # two built checkouts, or versions
+ *   ... npm run bench:game -- --counts               # triangles and pictures alone
  *
  * It prints a table and writes .flow/tmp/bench-game/result.json with a picture
  * a view beside it. The trees of a build are grown once and kept there. Times
@@ -94,8 +95,18 @@ try {
   // minute meets both. The first round only warms the card up.
   if (!counts && builds.every(b => b.timed)) {
     for (let i = 0; i <= ROUNDS; i++) for (const away of VIEWS) for (const k of i % 2 ? [0, 1] : [1, 0]) {
-      const times = await pages[k].evaluate(a => window.game.time(a), away);
-      if (i) builds[k].views[away].rounds.push(times);
+      if (i === 0) {
+        await pages[k].evaluate(a => window.game.time(a), away);
+        continue;
+      }
+      let times = null;
+      try {
+        times = await withQuiet(MAX_QUIET_SECONDS, () => pages[k].evaluate(a => window.game.time(a), away));
+      } catch (err) {
+        if (!(err instanceof QuietError)) throw err;
+        builds[k].views[away].quietError ??= err.message;
+      }
+      builds[k].views[away].rounds.push(times);
     }
   }
   report(VIEWS);
@@ -110,8 +121,9 @@ function report(VIEWS) {
   for (const b of builds) {
     const views = {};
     for (const away of VIEWS) {
-      const { triangles, rounds } = b.views[away], view = views[away] = { triangles };
+      const { triangles, rounds, quietError } = b.views[away], view = views[away] = { triangles };
       if (why) continue;
+      if (quietError) { view.times = quietError; continue; }
       if (rounds.includes(null)) { view.times = SHORT; continue; }
       for (const pass of ['colour', 'shadow']) {
         const all = rounds.flatMap(r => r[pass]), halves = rounds.map(r => middle(r[pass]));
@@ -128,7 +140,10 @@ function report(VIEWS) {
   }
   console.log(`On ${result.card}. Before: ${builds[0].name}. After: ${builds[1].name}.`);
   console.log(why ? `No times: ${why}.` : 'Times are milliseconds of the card, the median and in brackets the 95th percentile.');
-  for (const away of VIEWS) if (result.builds.some(b => b.views[away].times)) console.log(`No times from ${away} m: ${SHORT}.`);
+  for (const away of VIEWS) {
+    const reasons = [...new Set(result.builds.map(b => b.views[away].times).filter(Boolean))];
+    for (const reason of reasons) console.log(`No times from ${away} m: ${reason}.`);
+  }
   console.log(['| Seen from | Pass | Before, triangles | ms | After, triangles | ms |', '|---|---|---|---|---|---|', ...lines].join('\n'));
   for (const [k, b] of result.builds.entries()) console.log(`${k ? 'After' : 'Before'}: meshes ${b.meshesMB} MB, page ${b.pageMB} MB`);
   writeFileSync(join(OUT, 'result.json'), `${JSON.stringify(result, null, 2)}\n`);

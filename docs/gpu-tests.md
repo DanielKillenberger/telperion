@@ -69,19 +69,13 @@ GPU process can take WebGPU away until a reboot (fn-235).
   once and draws four hero frames for rows that only need memory; its
   timing keys are null.
 - **A scorecard row runs under `node scripts/gpu-row.mjs <rows.jsonl> --
-  <probe command...>`**, inside `telperion-heavy` (fn-259 R4). It holds
-  `${XDG_RUNTIME_DIR}/telperion-heavy.lock` for the whole row, so no heavy
-  job is admitted meanwhile, and lets it go while it waits. It starts only
-  when no other `telperion-heavy-*` unit runs and no process naming
-  telperion is on the card. It samples `nvidia-smi --query-compute-apps`
-  every 250 ms and appends the probe's JSON with the card's state at the
-  start and the end. A process that appears during the row and is not the
-  probe's makes the row `valid: false`, as a non-zero exit or no JSON
-  does. The processes on the card at the start, the desktop's clients
-  among them, are written into the row and do not invalidate it, so a
-  compute job outside Telperion already running at the start is recorded,
-  not caught (host, 2026-10-19). A GPU user that lives under 250 ms is not
-  caught either.
+  <probe command...>`**, inside `telperion-heavy --share` (fn-259 R4). It sets
+  `TELPERION_QUIET=1` so `frames` pauses sibling scopes via `telperion-heavy
+  quiet` only around its timed views while leaving the card shared during tree
+  growth and builds. It appends the probe's JSON with the card's state at the
+  start and the end; any probe error, missing `quiet: true` confirmation on a
+  timed view, or cut-short/disturbed/contended view marks the row `valid:
+  false` (memory-only `ONE_BUILD=1` rows need no quiet window).
 - **Two stills are compared by `node scripts/pixel-diff.mjs <a.png>
   <b.png>`**, which counts the pixels where any channel differs and where
   any differs by more than 8/255, over the whole frame. ImageMagick 7's
@@ -124,8 +118,9 @@ GPU process can take WebGPU away until a reboot (fn-235).
   you name, and this checkout. It gives the card's time for colour and shadow
   apart, the triangles, the memory and a picture a view, says when a build
   differs from itself by more than 5 %, and gives no time where the card has
-  no timer: `npm run build`, then `telperion-heavy 6 --card -- npm run
-  bench:game`. `-- --counts` leaves the times out, and `--share` will do.
+  no timer: `npm run build`, then `telperion-heavy 6 --share -- npm run
+  bench:game` (it takes `quiet` windows only around the timed rounds).
+  `-- --counts` leaves the times out.
 - **It runs on two versions of three.** The installed three is the lowest the
   peer range allows. `npm run test:three -- --newest`, CI's `three-newest`
   job, fetches the one npm's `latest` tag names at that moment, runs the same
@@ -173,7 +168,7 @@ before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
     a visible desktop window) at default density `256` (small-before-large; no
     1,024-tree capture burn). It needs more than 6 GB of memory (killed silently
     under a 6 GB cap on 25 Dec 2026); give `telperion-heavy` 10 GB
-    (e.g. `telperion-heavy 10 --card --threads 2 -- npm run test:landscape`). It verifies zero page/console errors, non-blank
+    (e.g. `telperion-heavy 10 --share --gpu 3 --threads 2 -- npm run test:landscape`). It verifies zero page/console errors, non-blank
     WebGPU output, active streaming Hero promotions *during* camera motion,
     bounded main-thread `rAF` frame pacing (catching multi-hundred-MB GPU
     upload stalls), and calm post-stop pixel deltas (catching delayed pop-in

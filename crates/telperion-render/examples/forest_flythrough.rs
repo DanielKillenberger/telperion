@@ -20,6 +20,7 @@ use telperion_render::{
         landscape_camera_at, landscape_scene_row, landscape_specs, landscape_terrain,
         landscape_undergrowth, LandscapeTree, Stand, FLIGHT_SECONDS,
     },
+    quiet::{Quiet, MAX_SECONDS},
     write_png, Camera, ForestRenderer, ForestStats, Gpu, Session, TierPolicy, TreePlacement,
     STILL_FORMAT,
 };
@@ -359,6 +360,12 @@ fn keyframes(forest: &mut ForestRenderer, refiner: &mut Refiner, dir: &Path) -> 
         // The keyframes jump along the flight, so each waits for its own
         // Heroes and lets them settle before it is timed and written.
         settle(forest, refiner, &[camera], &frame, (w, h))?;
+        let _ = forest
+            .gpu()
+            .device
+            .poll(wgpu::PollType::wait_indefinitely());
+        let quiet =
+            Quiet::acquire(MAX_SECONDS).map_err(|e| format!("keyframe {i} ({t:.1}s): {e}"))?;
         let mut stats = ForestStats::default();
         let mut parts = [0.0f64; 4];
         for _ in 0..3 {
@@ -366,6 +373,9 @@ fn keyframes(forest: &mut ForestRenderer, refiner: &mut Refiner, dir: &Path) -> 
             session.resolve(forest.gpu());
             parts = session.read_ms(forest.gpu()).map_err(|e| e.to_string())?;
         }
+        quiet
+            .release()
+            .map_err(|e| format!("keyframe {i} ({t:.1}s): {e}"))?;
         let ms: f64 = parts.iter().sum();
         let still = forest.render(&camera, w, h).map_err(|e| e.to_string())?;
         peak_bytes = peak_bytes.max(forest.gpu_bytes().total);
@@ -559,6 +569,7 @@ fn video(
     settle(forest, refiner, &opening, &frame, (w, h))?;
     let mut handed = 0usize;
     let started = Instant::now();
+    let shared_card = telperion_render::quiet::in_shared_scope();
     for index in 0..count {
         let t = index as f64 / f64::from(args.fps);
         forest.set_wind_time(t as f32);
@@ -619,11 +630,15 @@ fn video(
             return Err(error);
         }
         if index % args.fps as usize == 0 {
-            println!(
-                "frame {index}/{count} at {t:.1} s: {total_ms:.2} ms GPU \
-                 (veg {:.2} sel {:.2} shd {:.2} srf {:.2}), {handed} Hero meshes streamed",
-                pass_ms[0], pass_ms[1], pass_ms[2], pass_ms[3],
-            );
+            if shared_card {
+                println!("frame {index}/{count} at {t:.1} s: {handed} Hero meshes streamed");
+            } else {
+                println!(
+                    "frame {index}/{count} at {t:.1} s: {total_ms:.2} ms GPU \
+                     (veg {:.2} sel {:.2} shd {:.2} srf {:.2}), {handed} Hero meshes streamed",
+                    pass_ms[0], pass_ms[1], pass_ms[2], pass_ms[3],
+                );
+            }
         }
     }
     drop(sink);
@@ -632,20 +647,29 @@ fn video(
         return Err(format!("ffmpeg ended with {status}"));
     }
     let wall = started.elapsed().as_secs_f64();
-    let mut sorted = gpu_ms.clone();
-    sorted.sort_by(f64::total_cmp);
-    let mean = sorted.iter().sum::<f64>() / sorted.len().max(1) as f64;
-    println!(
-        "video: {count} frames {w}x{h}@{} -> {} | GPU p50 {:.2} ms, p95 {:.2} ms, max {:.2} ms, \
-         mean {:.2} ms ({:.0} FPS) | capture wall {wall:.1} s",
-        args.fps,
-        args.out.display(),
-        percentile(&sorted, 0.5),
-        percentile(&sorted, 0.95),
-        sorted.last().copied().unwrap_or(0.0),
-        mean,
-        1000.0 / mean.max(1e-6),
-    );
+    if shared_card {
+        println!(
+            "video: {count} frames {w}x{h}@{} -> {} | GPU timing suppressed on shared card \
+             (>20 s capture; use --keyframes for quiet-window timings) | capture wall {wall:.1} s",
+            args.fps,
+            args.out.display(),
+        );
+    } else {
+        let mut sorted = gpu_ms.clone();
+        sorted.sort_by(f64::total_cmp);
+        let mean = sorted.iter().sum::<f64>() / sorted.len().max(1) as f64;
+        println!(
+            "video: {count} frames {w}x{h}@{} -> {} | GPU p50 {:.2} ms, p95 {:.2} ms, max {:.2} ms, \
+             mean {:.2} ms ({:.0} FPS) | capture wall {wall:.1} s",
+            args.fps,
+            args.out.display(),
+            percentile(&sorted, 0.5),
+            percentile(&sorted, 0.95),
+            sorted.last().copied().unwrap_or(0.0),
+            mean,
+            1000.0 / mean.max(1e-6),
+        );
+    }
     Ok(())
 }
 

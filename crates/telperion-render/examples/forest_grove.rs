@@ -5,6 +5,7 @@ use std::path::Path;
 use std::time::Instant;
 use telperion_core::{math::Vec3, mesh, presets::Preset};
 use telperion_render::{
+    quiet::{Quiet, MAX_SECONDS},
     write_png, Camera, ForestRenderer, ForestStats, ForestTier, Gpu, SceneRow, Session, TierPolicy,
     TreePlacement, FIELD_OF_VIEW, STILL_FORMAT,
 };
@@ -124,6 +125,11 @@ fn measure_mode(
     let mut tot = Vec::with_capacity(n);
     let mut last_stats = ForestStats::default();
 
+    let _ = forest
+        .gpu()
+        .device
+        .poll(wgpu::PollType::wait_indefinitely());
+    let quiet = Quiet::acquire(MAX_SECONDS).map_err(|e| format!("{label}: {e}"))?;
     for _ in 0..n {
         if wind_strength > 0.0 {
             wind_t += 1.0 / 60.0;
@@ -138,6 +144,7 @@ fn measure_mode(
         srf.push(sf);
         tot.push(v + s + sh + sf);
     }
+    quiet.release().map_err(|e| format!("{label}: {e}"))?;
     for arr in [&mut veg, &mut sel, &mut shd, &mut srf, &mut tot] {
         arr.sort_by(f64::total_cmp);
     }

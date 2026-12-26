@@ -27,7 +27,9 @@
 use std::time::Instant;
 use telperion_core::{mesh, presets::Preset};
 use telperion_render::{
-    hero_pose, measure, Camera, Frame, Gpu, Renderer, View, GROUND_REACH, STILL_FORMAT,
+    hero_pose, measure,
+    quiet::{Quiet, MAX_SECONDS},
+    Camera, Frame, Gpu, Renderer, View, GROUND_REACH, STILL_FORMAT,
 };
 
 const SIZE: (u32, u32) = (1920, 1080);
@@ -143,18 +145,35 @@ fn views(
             renderer.draw(&camera, SIZE, frame.target());
         }
         wait(renderer);
-        let started = Instant::now();
-        for _ in 0..PIPELINED {
-            renderer.draw(&camera, SIZE, frame.target());
-        }
-        wait(renderer);
-        let frame_ms = ms(started) / f64::from(PIPELINED);
+        let pipelined = match Quiet::acquire(MAX_SECONDS) {
+            Ok(quiet) => {
+                let quiet_active = quiet.is_active();
+                let started = Instant::now();
+                for _ in 0..PIPELINED {
+                    renderer.draw(&camera, SIZE, frame.target());
+                }
+                wait(renderer);
+                let frame_ms = ms(started) / f64::from(PIPELINED);
+                quiet.release().map(|()| (frame_ms, quiet_active))
+            }
+            Err(why) => Err(why),
+        };
         let timing = measure(renderer, &camera, SIZE, frame.target())?.to_json();
-        views.push(format!(
-            "{{\"view\":\"{name}\",\"frame_ms\":{frame_ms:.3},\"fps\":{:.1},\"timing\":{}}}",
-            1e3 / frame_ms,
-            timing.replace('\n', "")
-        ));
+        let entry = match pipelined {
+            Ok((frame_ms, quiet_active)) => format!(
+                "{{\"view\":\"{name}\",\"quiet\":{quiet_active},\"frame_ms\":{frame_ms:.3},\"fps\":{:.1},\"timing\":{}}}",
+                1e3 / frame_ms,
+                timing.replace('\n', "")
+            ),
+            Err(why) => {
+                let reason = serde_json::to_string(&why.to_string())?;
+                format!(
+                    "{{\"view\":\"{name}\",\"quiet\":false,\"frame_ms\":null,\"fps\":null,\"quiet_error\":{reason},\"timing\":{}}}",
+                    timing.replace('\n', "")
+                )
+            }
+        };
+        views.push(entry);
     }
     Ok(views.join(","))
 }

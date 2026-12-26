@@ -71,6 +71,7 @@ export const SUITES = {
       'scripts/check-pins.mjs', 'scripts/check-pins.test.mjs',
       'scripts/ci-key.test.mjs', 'scripts/wgpu-family.test.mjs',
       'scripts/gate.py', 'scripts/gate.test.mjs', 'scripts/place.mjs', 'scripts/place.test.mjs',
+      'scripts/quiet.mjs', 'scripts/quiet.test.mjs', 'scripts/gpu-row.mjs',
       'scripts/studio-bridge.mjs', 'scripts/studio-bridge.d.mts', 'scripts/studio-bridge.test.mjs',
       'package.json', 'package-lock.json',
       'tsconfig.json', 'tsconfig.build.json', 'tsconfig.three.json', 'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'vitest.config.ts',

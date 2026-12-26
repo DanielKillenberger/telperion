@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { MAX_QUIET_SECONDS, QuietError, withQuiet } from '../../scripts/quiet.mjs';
 
 /* ------------------------------------------------------------------ *
  * THE PAGE, ON A REAL GPU
@@ -172,26 +173,52 @@ async function session(browser, preset, flags, turning = false) {
   /* The animation clock the orbit is measured on is the clock of a page
      somebody is looking at, so this one is in front. */
   await page.bringToFront();
-  const measured = await page.evaluate(async ({ id, seed, turning }) => {
-    const { presetById } = await import('/src/browser/core.ts');
-    const { presetToParams, toFamily } = await import('/packages/render/family.ts');
-    const { createRenderer } = await import('/packages/render/render.ts');
-    const canvas = document.querySelector('canvas');
-    /* Who the browser says is drawing. The Rust report cannot name the
-       adapter in a browser - WebGPU tells the module nothing about the
-       hardware - so the page's own view of it is recorded beside it. */
-    const { vendor, architecture, device, description } = (await navigator.gpu.requestAdapter()).info;
-    const renderer = await createRenderer(canvas);
-    try {
+  let measured;
+  try {
+    const meta = await page.evaluate(async ({ id, seed }) => {
+      const { presetById } = await import('/src/browser/core.ts');
+      const { presetToParams, toFamily } = await import('/packages/render/family.ts');
+      const { createRenderer } = await import('/packages/render/render.ts');
+      const canvas = document.querySelector('canvas');
+      /* Who the browser says is drawing. The Rust report cannot name the
+         adapter in a browser - WebGPU tells the module nothing about the
+         hardware - so the page's own view of it is recorded beside it. */
+      const { vendor, architecture, device, description } = (await navigator.gpu.requestAdapter()).info;
+      const renderer = await createRenderer(canvas);
       const submitted = renderer.setTree(toFamily({ ...presetToParams(presetById(id)), seed }));
       renderer.setCamera(renderer.hero());
       renderer.frame();
-      return { submitted, report: turning ? await renderer.orbit() : await renderer.timing(),
+      while (renderer.preparing()) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        renderer.frame();
+      }
+      window.__timingRenderer = renderer;
+      return {
+        submitted,
         userAgent: navigator.userAgent,
         webgpu: { vendor, architecture, device, description },
-        canvas: { width: canvas.width, height: canvas.height } };
-    } finally { renderer.dispose(); }
-  }, { id: preset.id, seed: SEED, turning });
+        canvas: { width: canvas.width, height: canvas.height },
+      };
+    }, { id: preset.id, seed: SEED });
+    let report;
+    try {
+      report = await withQuiet(MAX_QUIET_SECONDS, () =>
+        page.evaluate(async (isTurning) => {
+          const renderer = window.__timingRenderer;
+          return isTurning ? await renderer.orbit() : await renderer.timing();
+        }, turning),
+      );
+    } catch (err) {
+      if (!(err instanceof QuietError)) throw err;
+      report = { verdict: 'contended', reason: err.message };
+    }
+    measured = { ...meta, report };
+  } finally {
+    await page.evaluate(() => {
+      window.__timingRenderer?.dispose();
+      delete window.__timingRenderer;
+    }).catch(() => {});
+  }
   check(await page.evaluate(() => window.telperionLiveDevices) === 0, 'timing page left a device behind');
   await page.close();
   const record = { species: preset.name, preset: preset.id, seed: SEED, view: 'whole',
