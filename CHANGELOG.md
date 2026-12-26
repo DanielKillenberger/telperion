@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Not in the npm package
+
+Tree Studio.
+
+- **A walk between two species changes the tree from the first step by degree.** In the Blend tab a birch moved a hair towards an oak fell from 15 to 8 m. Studio had a blending rule of its own; it now uses the core's, on the map, the triangle and the slider. A species on its own dot and every saved tree are unchanged. A `/blend` link still opens at its species and weights, but the tree in between is a different one: oak and spruce half and half now stand 11.9 m tall, not 8.5.
+
 ## 0.6.2
 
 26 Dec 2026 · Against 0.6.1. The npm package.
