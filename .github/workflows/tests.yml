@@ -73,7 +73,6 @@ jobs:
       rust-tune: ${{ steps.rust-tune.outputs.cache-hit == 'true' }}
       node: ${{ steps.node.outputs.cache-hit == 'true' }}
       bindings: ${{ steps.bindings.outputs.cache-hit == 'true' }}
-      three-newest: ${{ steps.three-newest.outputs.cache-hit == 'true' }}
       rust-all: ${{ steps.rust-core.outputs.cache-hit == 'true' && steps.rust-render.outputs.cache-hit == 'true' && steps.rust-wasm.outputs.cache-hit == 'true' && steps.rust-tune.outputs.cache-hit == 'true' }}
       rust-core-key: ${{ steps.keys.outputs.rust-core }}
       rust-render-key: ${{ steps.keys.outputs.rust-render }}
@@ -81,8 +80,6 @@ jobs:
       rust-tune-key: ${{ steps.keys.outputs.rust-tune }}
       node-key: ${{ steps.keys.outputs.node }}
       bindings-key: ${{ steps.keys.outputs.bindings }}
-      three-newest-key: ${{ steps.keys.outputs.three-newest }}
-      three: ${{ steps.keys.outputs.three }}
     steps:
       - uses: actions/checkout@v7
 
@@ -92,10 +89,6 @@ jobs:
           for suite in rust-core rust-render rust-wasm rust-tune node bindings; do
             echo "$suite=$(node scripts/ci-key.mjs "$suite")" >> "$GITHUB_OUTPUT"
           done
-          # The newest three.js is an input that no commit holds.
-          three=$(npm view three dist-tags.latest)
-          key=$(node scripts/ci-key.mjs three-newest "$three")
-          printf '%s\n' "three=$three" "three-newest=$key" >> "$GITHUB_OUTPUT"
 
       - id: rust-core
         uses: actions/cache/restore@v6
@@ -133,12 +126,6 @@ jobs:
           path: ${{ runner.temp }}/receipts/bindings
           key: ${{ steps.keys.outputs.bindings }}
           lookup-only: true
-      - id: three-newest
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ runner.temp }}/receipts/three-newest
-          key: ${{ steps.keys.outputs.three-newest }}
-          lookup-only: true
 
       - name: Report the receipts
         env:
@@ -149,7 +136,6 @@ jobs:
             rust-tune ${{ steps.keys.outputs.rust-tune }} ${{ steps.rust-tune.outputs.cache-hit == 'true' }}
             node ${{ steps.keys.outputs.node }} ${{ steps.node.outputs.cache-hit == 'true' }}
             bindings ${{ steps.keys.outputs.bindings }} ${{ steps.bindings.outputs.cache-hit == 'true' }}
-            three-newest ${{ steps.keys.outputs.three-newest }} ${{ steps.three-newest.outputs.cache-hit == 'true' }}
         run: |
           while read -r suite key hit; do
             case $hit in
@@ -340,30 +326,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install
-
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/browser
         with:
-          cache-on-failure: true
-
-      - uses: ./.github/actions/wasm-bindgen
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: package.json
-          cache: npm
-
-      - run: npm ci
-
-      - run: npx playwright install --with-deps chromium
-
-      # The job keeps the paths its key covers, so a test that reads any other
-      # file fails here rather than slip past the key. Every crate stays, since
-      # Cargo wants each member of a workspace to have its source.
-      - name: Keep only what the key covers
-        run: |
-          { node scripts/ci-key.mjs --paths bindings; echo crates; } | sed 's|^|/|' | git sparse-checkout set --no-cone --stdin
+          suite: bindings
 
       - uses: ./.github/actions/suite
         with:
@@ -376,49 +341,60 @@ jobs:
             npm run site:build
             npm run studio:export:verify
 
-  # The same tree on the newest three: npm's `latest` tag as the receipts job
-  # read it, which is part of the key. A job of its own, so that a new release
+  # The newest three.js, npm's `latest` tag at the moment of the run, is an
+  # input of three-newest that no commit holds. It is read in a job of its own,
+  # so that npm out of reach stops that suite and no other.
+  three-receipt:
+    runs-on: ubuntu-latest
+    outputs:
+      hit: ${{ steps.receipt.outputs.cache-hit == 'true' }}
+      key: ${{ steps.key.outputs.key }}
+      three: ${{ steps.key.outputs.three }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: key
+        name: Compute the receipt key with npm's newest three
+        run: |
+          three=$(npm view three dist-tags.latest)
+          key=$(node scripts/ci-key.mjs three-newest "$three")
+          printf '%s\n' "three=$three" "key=$key" >> "$GITHUB_OUTPUT"
+
+      - id: receipt
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/receipts/three-newest
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+
+      - name: Report the receipt
+        env:
+          SAID: >-
+            - three-newest on three ${{ steps.key.outputs.three }}: receipt ${{ steps.key.outputs.key }}
+            ${{ steps.receipt.outputs.cache-hit == 'true' && 'found, the suite is skipped.' || 'missing, the suite runs.' }}
+        run: echo "$SAID" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The same tree on the newest three. A job of its own, so that a new release
   # of three.js shows as red here and nowhere else, and its message says that
   # the change is not at fault. three's install scripts do not run, and the
   # job holds no secret.
   three-newest:
-    needs: receipts
-    if: needs.receipts.outputs.three-newest != 'true'
+    needs: three-receipt
+    if: needs.three-receipt.outputs.hit != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install
-
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/browser
         with:
-          cache-on-failure: true
-
-      - uses: ./.github/actions/wasm-bindgen
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: package.json
-          cache: npm
-
-      - run: npm ci
-
-      - run: npx playwright install --with-deps chromium
-
-      # The job keeps the paths its key covers, so a test that reads any other
-      # file fails here rather than slip past the key. Every crate stays, since
-      # Cargo wants each member of a workspace to have its source.
-      - name: Keep only what the key covers
-        run: |
-          { node scripts/ci-key.mjs --paths three-newest; echo crates; } | sed 's|^|/|' | git sparse-checkout set --no-cone --stdin
+          suite: three-newest
 
       - uses: ./.github/actions/suite
         with:
           suite: three-newest
-          key: ${{ needs.receipts.outputs.three-newest-key }}
-          hit: ${{ needs.receipts.outputs.three-newest }}
-          run: npm run test:three -- --newest=${{ needs.receipts.outputs.three }}
+          key: ${{ needs.three-receipt.outputs.key }}
+          hit: ${{ needs.three-receipt.outputs.hit }}
+          run: npm run test:three -- --newest=${{ needs.three-receipt.outputs.three }}
 
   # The package, built once per commit. Its tarball is what the tests below
   # load and what release.yml publishes: test:dist runs on the dist unpacked

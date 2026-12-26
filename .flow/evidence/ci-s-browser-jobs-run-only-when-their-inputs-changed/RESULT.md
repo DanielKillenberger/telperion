@@ -9,7 +9,7 @@ Every file the commands of both jobs open was traced on a GitHub runner on 26 De
 | `test:bindings` | 276 | `crates/telperion-ffi/Cargo.toml`, `crates/telperion-tune/Cargo.toml` |
 | `site:build`, `studio:export:verify` | 672 | the same two |
 
-Cargo reads the manifest of every crate of the workspace, so the key has all of them now. Following the imports had found one input that no name suggests: the Studio imports `workers/mcp/src`.
+Cargo reads the manifest of every crate of the workspace, and `npm ci`, which ran before the trace, that of every app, so the keys have all of them now. Following the imports had found one input that no name suggests: the Studio imports `workers/mcp/src`.
 
 Vite goes on without `vite.config.ts` when that file is missing. That is the one kind of read that taking the other files away cannot catch, and the trace shows it.
 

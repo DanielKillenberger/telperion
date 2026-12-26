@@ -93,6 +93,8 @@ describe.each(['bindings', 'three-newest'])('the key of the browser job %s', sui
    * An `import type` is gone before anything runs. */
   function reached() {
     const job = read('.github/workflows/tests.yml').split(new RegExp(`^  ${suite}:$`, 'm'))[1].split(/^  [\w-]+:$/m)[0];
+    // A path put together at run time is not among them: for that the job itself takes every other file away.
+    expect(job).toMatch(new RegExp(`uses: \\./\\.github/actions/browser\\n +with:\\n +suite: ${suite}\\n`));
     const found = new Map(), open = [];
     const meet = (words, from) => {
       for (const path of words.map(word => named(word, from))) if (path && !found.has(path)) { found.set(path, from); open.push(path); }
@@ -120,8 +122,8 @@ describe.each(['bindings', 'three-newest'])('the key of the browser job %s', sui
   it.each([
     'crates/telperion-core/src/lib.rs', 'crates/telperion-core/presets/silver-birch.values', 'crates/telperion-materials/src/lib.rs',
     'crates/telperion-wasm/src/lib.rs', 'src/browser/core.ts', 'packages/three/three.ts', 'tests/browser/three-steps.mjs', 'tests/browser/three-steps.page.mjs',
-    'package.json', 'package-lock.json', 'Cargo.lock', 'rust-toolchain.toml', 'crates/telperion-tune/Cargo.toml', 'scripts/build-wasm.mjs', 'scripts/artifact-budgets.json',
-    '.github/workflows/tests.yml', '.github/actions/wasm-bindgen/action.yml',
+    'package.json', 'package-lock.json', 'Cargo.lock', 'rust-toolchain.toml', 'crates/telperion-tune/Cargo.toml', 'apps/gift/package.json', 'scripts/build-wasm.mjs', 'scripts/artifact-budgets.json',
+    '.github/workflows/tests.yml', '.github/actions/wasm-bindgen/action.yml', '.github/actions/browser/action.yml',
     ...suite === 'bindings' ? ['crates/telperion-render/src/lib.rs', 'crates/telperion-studio-export/src/lib.rs', 'apps/studio/main.tsx', 'library/schema.ts', 'tests/browser/bindings.mjs', 'vite.site.config.ts'] : [],
   ])('moves with %s', path => {
     expect(files).toContain(path);

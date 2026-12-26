@@ -50,10 +50,11 @@ const SCENES = 'apps/studio/scenarios.json';
 // `npm run test:three`: the core's binding built and held to its ceiling, and
 // the trees drawn from the source.
 const DRAWN = [
-  CORE, MATERIALS, WASM, 'src', 'packages', 'package.json', 'package-lock.json', 'tsconfig.json',
+  CORE, MATERIALS, WASM, 'src', 'packages', 'package.json', 'package-lock.json', 'tsconfig.json', '.github/actions/browser/action.yml',
   'scripts/test-three.mjs', 'scripts/build-wasm.mjs', 'scripts/place.mjs', 'scripts/artifact-budgets.json',
-  // Cargo reads the manifest of every crate of the workspace.
+  // Cargo and npm read the manifest of every member of their workspaces.
   ...[RENDER, EXPORT, STUDIO_EXPORT, FFI, 'crates/telperion-tune'].map(crate => `${crate}/Cargo.toml`),
+  ...['field-probe', 'gift', 'grove', 'landscape', 'studio'].map(app => `apps/${app}/package.json`),
   ...['motion', 'light', 'versions', 'steps'].flatMap(name => [`tests/browser/three-${name}.mjs`, `tests/browser/three-${name}.page.mjs`]),
 ];
 
@@ -75,7 +76,7 @@ export const SUITES = {
       'functions', 'library', 'migrations', 'workers', 'scripts/library-check.mjs', 'scripts/library-seed.mjs',
       'scripts/tree-check/cases.json', 'scripts/tree-check/rubric.md',
       'scripts/build-wasm.mjs', 'scripts/build-declarations.mjs', 'scripts/build-render.mjs', 'scripts/build-studio-export.mjs',
-      'scripts/test-studio-export.mjs', 'scripts/test-bindings.mjs', 'scripts/test-three.mjs',
+      'scripts/test-studio-export.mjs',
       'scripts/gift-agent.test.mjs', 'scripts/gift-turn-handler.mjs', 'scripts/gift-platform-setup.mjs',
       'scripts/gift-card.mjs', 'scripts/gift-mint.mjs', 'scripts/test-gift-card.mjs',
       'scripts/artifact-budgets.mjs', 'scripts/artifact-budgets.json', 'scripts/artifact-budgets.test.mjs',
@@ -88,7 +89,7 @@ export const SUITES = {
     ],
   },
   // CI's browser jobs, which keep only these paths of the checkout, so a file
-  // missing here fails the job that reads it (.github/workflows/tests.yml).
+  // missing here fails the job that reads it (.github/actions/browser).
   bindings: {
     profile: 'release',
     inputs: [
