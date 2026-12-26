@@ -51,6 +51,8 @@ The first form read the ellipse as a circle of the same area. The second, which 
 | Oak, 0.5, 0.6 m | 84.0 % / 0.109 | 87.2 % / 0.102 | 88.0 % / 0.093 |
 | Birch, 0.5, 0.6 m | 0.116 | 0.115 | 0.113 |
 
+A known graze: a stretched ball wholly past a limb's tip, and beside it, can still be counted as touched. The most it takes is 0.010, at twice the height with a 1 m ball, 0.00005 on average over the places where it could; up to 1.4 times the height it takes nothing. Round balls do not have it. A third width per limb would remove it and is not worth its cost against a mean error of about 0.04.
+
 ## Open fault: a low crown is answered badly, at any scale
 
 Lines at eye height through a low crown are the grid's weak spot. It is not the uneven scale's: a tree halved evenly shows it as well. 600 lines, 96 rays, agreement / mean error:
@@ -70,13 +72,13 @@ On the birch the answers are too low (bias -0.05 to -0.06): the crown lets more 
 
 ## Cost (R4)
 
-Against master's build, lines of up to 100 m, two runs, load 7 to 9:
+Against master's build, lines of up to 100 m, two runs at load 7 to 9 and one at 4 to 5:
 
 | | One tree, even | One tree, uneven | Among 3,788, even | Among 3,788, uneven |
 |---|---|---|---|---|
-| Silver birch | +0.9, +0.8 % | +8, +8 % | +3.3, +9.9 % | +8, +4 % |
-| Norway spruce | 0.0, +1.0 % | +16, +16 % | +2.1, +2.7 % | +6, +6 % |
-| Oregon white oak | -0.4, -0.8 % | +10, +12 % | +0.4, +2.2 % | +4, +4 % |
+| Silver birch | +0.9, +0.8, +0.3 % | +8, +8, +9 % | +3.3, +9.9, +3.2 % | +8, +4, +9 % |
+| Norway spruce | 0.0, +1.0, -0.3 % | +16, +16, +15 % | +2.1, +2.7, +2.7 % | +6, +6, +4 % |
+| Oregon white oak | -0.4, -0.8, +0.9 % | +10, +12, +13 % | +0.4, +2.2, +1.9 % | +4, +4, +6 % |
 
 The forest figures carry noise: three copies of master's own build differ by up to 6 % on the birch there, and by 1.4 % on one tree. The +9.9 % is over the bar of 5 %; I read it as noise, since uneven scale took +4 % in the same run and a third comparison gave +3.8 %. `bench:sight` against the same build (load 6), 0 and 0.6 m: among 3,788 spruces 1.13 and 1.38 us, 1.11 and 1.38 before; one tree 0.22 and 0.28 us, 0.21 and 0.27 before; uneven 1.16 and 1.63 us, and 0.22 and 0.31 us.
 
