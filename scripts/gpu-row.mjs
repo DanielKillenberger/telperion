@@ -143,7 +143,12 @@ async function quietLock(/** @type {string | undefined} */ own) {
  * card's state at the end.
  */
 async function probe(/** @type {string[]} */ command, /** @type {Set<number>} */ present) {
-  const child = spawn(command[0], command.slice(1), { stdio: ['ignore', 'pipe', 'inherit'] });
+  // gpu-row already holds telperion-heavy.lock for the whole probe; disable
+  // nested `telperion-heavy quiet` in child probes so they do not deadlock on it.
+  const child = spawn(command[0], command.slice(1), {
+    stdio: ['ignore', 'pipe', 'inherit'],
+    env: { ...process.env, TELPERION_QUIET: '0' },
+  });
   let out = '';
   child.stdout.on('data', d => (out += d));
   /** @type {Map<number, App>} */

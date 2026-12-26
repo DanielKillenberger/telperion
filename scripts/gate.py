@@ -501,10 +501,22 @@ def queued(argv: list[str], *asks: str) -> list[str]:
 CARD_GONE = 75
 # What a part asks the queue for: 4 GB of memory, over a highest peak of 3.1
 # in over 200 runs, and 3 GB of the card, over a highest peak of 2.4. The part
-# that times frames has the card alone, or a neighbour could void its times.
+# that times frames shares the card while growing and settling and takes quiet
+# windows only around its timed frames when `telperion-heavy` supports `quiet`;
+# older scripts keep `--card` alone.
 PART_ASKS = ("4", "--share", "--gpu", "3")
 TIMED_ASKS = ("4", "--card")
 TIMES = os.path.join(ROOT, "target", "gate", "times")
+
+
+@cache
+def queue_supports_quiet() -> bool:
+    """Whether the installed `telperion-heavy` supports `quiet --seconds N`."""
+    try:
+        out = subprocess.run([QUEUE, "--help"], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "quiet --seconds" in (out.stdout + out.stderr)
 
 
 def processor_seconds() -> float:
@@ -528,11 +540,15 @@ def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]
             os.remove(JUNIT)
         run = nextest("run", *DEVICE[part][1], "--no-fail-fast", "--user-config-file", USER_CONFIG,
                       "--tool-config-file", f"gate:{budgets}")
-        asks = TIMED_ASKS if part == TIMED else PART_ASKS
+        use_quiet = part == TIMED and queue_supports_quiet()
+        asks = PART_ASKS if part != TIMED or use_quiet else TIMED_ASKS
+        env = recorded_env()
+        if use_quiet:
+            env["TELPERION_QUIET"] = "1"
         # One job, so the question does not wait in the queue again.
         both = (f"{shlex.join(run)}; code=$?; LC_ALL=C; times > {shlex.quote(TIMES)}; "
                 f"{shlex.join(ask)} || exit {CARD_GONE}; exit $code")
-        code = subprocess.run(queued(["sh", "-c", both], *asks), cwd=ROOT, env=recorded_env()).returncode
+        code = subprocess.run(queued(["sh", "-c", both], *asks), cwd=ROOT, env=env).returncode
         if code == CARD_GONE:
             return failed + ["the graphics card, which stopped answering"]
         if code:

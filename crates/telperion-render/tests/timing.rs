@@ -90,6 +90,10 @@ fn a_valid_record_carries_its_numbers_and_an_invalid_one_carries_none() {
     for invalid in [
         Report::unavailable(hardware(), "the adapter does not offer timestamp queries")
             .with_multisample(MULTISAMPLE),
+        Report::contended(hardware(), "quiet window disturbed: outside GPU pid 99")
+            .with_wood(Some((1.25, 0)), Some((2.0, 3)))
+            .with_casters(123, 456)
+            .with_multisample(MULTISAMPLE),
         Report::measured(hardware(), &wild).with_multisample(MULTISAMPLE),
         Report::measured(hardware(), &[]).with_multisample(MULTISAMPLE),
     ] {
@@ -97,7 +101,7 @@ fn a_valid_record_carries_its_numbers_and_an_invalid_one_carries_none() {
         assert_eq!(invalid.p95_ms(), None, "{:?}", invalid.verdict());
         let json = invalid.to_json();
         assert!(
-            !json.contains("p50_ms") && !json.contains("p95_ms"),
+            !json.contains("p50_ms") && !json.contains("p95_ms") && !json.contains("wall_"),
             "a {} record still reads as a number:\n{json}",
             invalid.verdict().name()
         );
@@ -114,6 +118,21 @@ fn a_valid_record_carries_its_numbers_and_an_invalid_one_carries_none() {
             "a {} record does not say what it was drawn at:\n{json}",
             invalid.verdict().name()
         );
+        if matches!(invalid.verdict(), Verdict::Contended(_)) {
+            for field in [
+                "\"caster_triangles\": 123",
+                "\"caster_instances\": 456",
+                "\"wood_scale\": 1.25",
+                "\"wood_overrun\": 0",
+                "\"sun_wood_scale\": 2",
+                "\"sun_wood_overrun\": 3",
+            ] {
+                assert!(
+                    json.contains(field),
+                    "a contended record lost {field}:\n{json}"
+                );
+            }
+        }
     }
 }
 
