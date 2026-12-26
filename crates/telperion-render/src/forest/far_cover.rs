@@ -393,9 +393,7 @@ fn glides_in_as_full(preset: Preset, age: f64, more: &[u32], full: RangeInclusiv
     for (i, &(distance, coarser, blend, _)) in covers[0].iter().enumerate() {
         let cover = covers.iter().map(|one| one[i].3).sum::<f64>() / covers.len() as f64;
         println!("{preset:?} {distance} m x{coarser}, {blend} in: cover {cover:.3}");
-        // Coarser, the older birch comes to 1.056.
-        let most = full.end() + if coarser > 1.0 { 0.01 } else { 0.0 };
-        if !(*full.start()..=most).contains(&cover) {
+        if !full.contains(&cover) {
             wrong.push((preset, distance, coarser, blend, cover));
         }
     }
