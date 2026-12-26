@@ -61,7 +61,7 @@ The parts overlap, so they do not add up to the last line.
 | D. As C, and the first round starts from the leaves seen in the last picture | not worked out | about 18 | computed | expected the same only if newly seen leaves are drawn in the same picture |
 | E. Wind fades out beyond 25 m | 19.29 | 32.19 | measured, alone | changes: far leaves stop moving |
 | F. As E, and leaf pose too | 18.77 | 30.64 | measured, alone | changes |
-| G. Finer conifer step | no change (measured) | not measured yet, run queued | open | changes |
+| G. Finer conifer step | no change (measured) | not measured yet | open | changes |
 | H. Drawing near leaves first | worse | not alone; with A 27.67 | measured | same |
 
 C rests on a count in one picture: on the ground 27 % of the leaf triangles belong to a leaf that is seen at all, above 57 %. For the spruce shoots of 552 triangles on the ground it is 15 % (5,091 of 34,654 shoots), and they alone cost 6.1 ms.
@@ -70,7 +70,10 @@ Declined: a picture of leaf numbers that is shaded afterwards. WebGPU cannot mul
 
 ## Still open
 
-Two runs wait for the card: G on the ground, and a pixel comparison of B against today with today drawn twice as the noise floor. Neither decides the recommendation: G changes the picture, and a B that failed the comparison would have to be fixed before review anyway (R3).
+- **B against today, pixel by pixel,** with today drawn twice as the noise floor: queued, sharing the card.
+- **G on the ground:** not measured. It joins the first long timed run after the choice, because alone it would hold the card longer for growing than for timing.
+
+Neither decides the recommendation: G changes the picture, and a B that failed the comparison would have to be fixed before review anyway (R3).
 
 ## Recommendation
 
@@ -83,3 +86,7 @@ Build A + B, then C.
 - **Risk to memory:** a record of 64 bytes for the 0.98 M leaves drawn is about 63 MB, inside R4. That holds only if the buffer follows the number drawn; sized for the worst case, as today's list is, it could pass 0.1 GB.
 - **D** is the next step if 23.5 is not enough. It is more machinery, so it is a decision of its own.
 - **E, F and G** change the picture and are not needed for the bar above.
+
+## What the timed runs cost the card
+
+From the queue's log: eight runs held the card alone for 32.6 minutes. Growing the 1,000 trees and settling the first picture took about 1.6 minutes of each run above and 1.2 on the ground, worked out from runs with 1, 2, 11 and 40 variants, since the program does not time it. That is about 12 minutes, 36 %. A variant takes about 8 s above and 14 s on the ground, so growing was 12 to 24 % of the runs with 40 variants, a third to a half of those with 7 to 11, and over 80 % of those with one or two. The runs asked for 12 GB and used 3.3 at most.
