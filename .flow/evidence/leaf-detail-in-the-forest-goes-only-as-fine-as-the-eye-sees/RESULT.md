@@ -40,12 +40,17 @@ What else would lower it: a coarser tree in the shadow maps (`a-tree-s-shadow-is
 pass, and a step between a conifer shoot's 64 and 480 triangles, so that near conifers need not take the 480.
 
 `cost_tests.rs`, lit pass at factor 2: high 73,477 to 42,617 triangles, ground 4,876,937 to 1,267,847; the ceilings follow.
-At factor 1 every pass draws master's exact vertices and triangles.
+At factor 1 every pass draws master's exact vertices and triangles, and the 224 pictures of the `far_cover` tests (all trees,
+25 to 800 m, near, far and gliding) are master's to the bit. `the_detail_factor_spares_crowns_of_few_leaves_and_near_trees`
+holds it: at 1 the factor changes no number that reaches the card.
 
 ## Species, factor 2 against 1 (R1, R2)
 
-17 kinds at 10, 25, 50, 100 and 200 m, sun behind and ahead, as one of the near trees and as one among many. All others stay
-within R2's 3 % of cover and 5 % of light. These do not (light is against the full tree, before to now):
+The pictures the default was judged by: [today and factor 2](today-and-factor-2.jpg).
+
+17 kinds at 10, 25, 50, 100 and 200 m, sun behind and ahead, as one of the near trees and as one among many. None
+other loses more than R2's 3 % of cover or moves its light by more than 5 %; some gain up to 3.8 % of cover (oak at 25 m, rubber
+at 100 m). These do (light is against the full tree, before to now):
 
 | Tree | Where | Light | Cover |
 |---|---|--:|--:|
@@ -56,6 +61,7 @@ within R2's 3 % of cover and 5 % of light. These do not (light is against the fu
 | Pine | 25 m, ahead | +12 % (1.17 to 1.30) | +3.4 % |
 | Acacia | 50 m, ahead | +12 % (1.13 to 1.27) | -1.0 % |
 | Oak | 100 m, ahead | -6.4 % (1.04 to 0.97) | -3.7 % |
+| Oak | 100 m, behind | -3.5 % (1.01 to 0.97) | -3.7 % |
 | Oak | 50 m, behind | -5.3 % (1.03 to 0.98) | +3.9 % |
 | Beech, near | 25 m, ahead | -5.6 % (1.00 to 0.95) | +1.0 % |
 | Ghost gum, far | 25 m, behind | -5.6 % (1.06 to 1.00) | +5.1 % |
@@ -68,6 +74,49 @@ At 5 and 10 m near trees do not change: spruce, birch, oak, cherry, lime, palm a
 for one rounding; the witch hazel, not yet large there, changes a little. The windmill palm is the same at every distance.
 Seen in the pictures: at 25 m the shoots at the spruce's tips are plain strokes; at 50 m the leaves of oak and witch hazel are
 visibly larger when enlarged.
+
+## Card time of a single tree (R1)
+
+ms at 1440p for the lit pass and the choice of leaves, the card alone, median of 25 frames, mean of both suns (they differ by
+0.5 at the most): every leaf drawn whole / factor 1 / factor 2, as one among many. None takes less than 1.0.
+
+| Tree | 10 m | 25 m | 50 m | 100 m | 200 m |
+|---|--:|--:|--:|--:|--:|
+| Acacia | 280.4 / 21.41 / 14.35 | 264.1 / 10.88 / 4.63 | 258.5 / 3.42 / 1.56 | 254.4 / 1.24 / 1.10 | 249.4 / 1.08 / 1.06 |
+| Beech | 16.3 / 7.40 / 7.23 | 10.4 / 3.92 / 3.22 | 7.3 / 2.28 / 1.51 | 4.9 / 1.30 / 1.14 | 3.8 / 1.07 / 1.06 |
+| Birch | 9.6 / 3.51 / 2.98 | 5.4 / 1.93 / 1.66 | 4.2 / 1.34 / 1.20 | 3.7 / 1.10 / 1.06 | 3.6 / 1.06 / 1.04 |
+| Frangipani | 4.2 / 1.77 / 1.72 | 3.5 / 1.31 / 1.29 | 3.3 / 1.19 / 1.18 | 3.2 / 1.14 / 1.14 | 3.2 / 1.14 / 1.14 |
+| Ghost gum | 16.7 / 4.54 / 3.84 | 15.0 / 2.97 / 1.94 | 11.9 / 1.66 / 1.27 | 9.7 / 1.14 / 1.12 | 9.0 / 1.17 / 1.16 |
+| Hawthorn | 97.2 / 4.85 / 3.01 | 75.2 / 1.86 / 1.44 | 74.0 / 1.27 / 1.22 | 93.3 / 1.19 / 1.17 | 93.1 / 1.18 / 1.17 |
+| Lime | 153.0 / 21.28 / 21.60 | 132.5 / 20.17 / 9.26 | 87.9 / 6.71 / 2.66 | 74.0 / 1.79 / 1.45 | 68.6 / 1.27 / 1.26 |
+| Myrtle | 28.5 / 5.64 / 3.65 | 19.7 / 2.29 / 1.68 | 17.4 / 1.41 / 1.17 | 16.2 / 1.12 / 1.10 | 15.1 / 1.09 / 1.08 |
+| Oak | 3.9 / 2.10 / 2.13 | 2.5 / 1.49 / 1.37 | 1.9 / 1.22 / 1.12 | 1.5 / 1.07 / 1.05 | 1.4 / 1.05 / 1.04 |
+| Pine | 14.2 / 3.24 / 3.60 | 9.1 / 1.96 / 1.69 | 7.6 / 1.63 / 1.37 | 7.0 / 1.12 / 1.04 | 6.5 / 1.05 / 1.03 |
+| Rubber | 9.3 / 4.25 / 4.67 | 6.0 / 3.14 / 2.77 | 4.0 / 1.79 / 1.71 | 2.8 / 1.36 / 1.20 | 2.3 / 1.14 / 1.07 |
+| Sargent cherry | 19.4 / 2.24 / 1.77 | 15.0 / 1.40 / 1.39 | 14.4 / 1.33 / 1.20 | 14.1 / 1.19 / 1.24 | 14.1 / 1.14 / 1.06 |
+| Spruce | 37.6 / 8.64 / 7.14 | 32.4 / 6.43 / 2.81 | 22.0 / 1.82 / 1.33 | 18.0 / 1.16 / 1.09 | 17.4 / 1.06 / 1.04 |
+| Teak | 10.9 / 4.16 / 4.06 | 7.9 / 2.16 / 2.24 | 5.1 / 1.73 / 1.64 | 3.6 / 1.29 / 1.25 | 3.1 / 1.13 / 1.08 |
+| Windmill palm | 1.6 / 1.44 / 1.43 | 1.4 / 1.21 / 1.18 | 1.4 / 1.12 / 1.24 | 1.3 / 1.29 / 1.27 | 1.3 / 1.28 / 1.27 |
+| Witch hazel | 4.3 / 1.91 / 1.89 | 2.8 / 1.37 / 1.32 | 2.6 / 1.19 / 1.15 | 2.6 / 1.10 / 1.06 | 2.5 / 1.09 / 1.06 |
+| Yoshino cherry | 36.2 / 3.05 / 2.30 | 27.8 / 1.70 / 1.58 | 26.7 / 1.42 / 1.41 | 26.4 / 1.17 / 1.09 | 26.4 / 1.09 / 1.07 |
+
+All 17 together, by factor:
+
+| Factor | 10 m | 25 m | 50 m | 100 m | 200 m |
+|---|--:|--:|--:|--:|--:|
+| Every leaf | 743 | 631 | 550 | 537 | 521 |
+| 1 | 101 | 66 | 33 | 21 | 19 |
+| 1.5 | 92 | 48 | 26 | 20 | 19 |
+| 2 | 87 | 41 | 24 | 20 | 19 |
+| 3 | 72 | 32 | 22 | 19 | 19 |
+| 4 | 62 | 30 | 21 | 19 | 19 |
+| 1, near | 225 | 111 | 34 | 20 | 19 |
+| 1.5, near | 223 | 99 | 26 | 19 | 18 |
+| 2, near | 221 | 92 | 24 | 19 | 18 |
+| 3, near | 218 | 83 | 22 | 19 | 18 |
+| 4, near | 215 | 80 | 22 | 19 | 18 |
+
+From 100 m on a tree alone costs much the same at any factor: what a forest gains there it gains by its number of trees. At 10 m some far trees take up to 0.4 ms longer at 2 than at 1 (pine, rubber); a tree that close is near.
 
 ## A cherry in blossom that becomes near
 
