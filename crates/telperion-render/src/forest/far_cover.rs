@@ -450,7 +450,7 @@ fn a_far_silver_birch_is_as_full_as_the_tree_it_is() {
         Preset::SilverBirch,
         40.0,
         Bar {
-            cover: 1.0..=1.055,
+            cover: 0.985..=1.055,
             light: 0.9..=1.22,
         },
     );

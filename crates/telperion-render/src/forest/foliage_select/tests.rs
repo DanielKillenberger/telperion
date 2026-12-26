@@ -2006,7 +2006,9 @@ fn the_detail_factor_spares_crowns_of_few_leaves_and_near_trees() {
     };
     let policy = TierPolicy::default();
     let tree = &mut forest.trees[0];
-    for prefix in [0.05, 0.15, RESIDENT_SHARE] {
+    // The most its far page holds.
+    let most = tree.active_foliage_count(1.0).1;
+    for prefix in [0.05, 0.15, most] {
         tree.active_prefix = prefix;
         let thinned = (prefix / RESIDENT_SHARE).powf(THINNED_TO_WIDTH);
         assert_eq!(seen(tree, 900_000, (&policy, 1.0)), [thinned, 1.0]);

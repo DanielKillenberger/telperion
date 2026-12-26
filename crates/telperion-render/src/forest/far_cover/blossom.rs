@@ -1,7 +1,7 @@
 //! A cherry in blossom is as full, and of the same colour, far away as it is
 //! with every petal drawn: through its season, and on the way to it.
 use super::{a_far_tree_is_as_full, colour, drawn, gliding, hidden, hides, under, Subject};
-use super::{Bar, TierPolicy, DISTANCES, SUNS};
+use super::{Bar, TierPolicy, COARSER, DISTANCES, SUNS};
 use crate::forest::{
     tree::{blossoms, Part},
     ForestRenderer, ForestTier, TreePlacement,
@@ -68,22 +68,33 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
         without_stalks(&mut subject.tree);
         for (at, distance) in [50.0, 100.0].into_iter().enumerate() {
             let [bare, whole] = subject.bounds(scene, distance);
-            let seen = drawn(&mut forest, subject.tall(), distance);
-            let [cover, _] = hidden(&bare, &whole, &seen);
             let full = hides(&bare, &whole);
             most[at] = full.max(most[at]);
-            let (share, hue) = (full / most[at], colour(&bare, &whole, &seen));
-            println!("{stage} {distance} m: {share:.3} of all, cover {cover:.3}, colour {hue:.2?}");
-            // Too few to see have no colour to speak of.
-            let off = match part {
-                _ if share < 0.01 => false,
-                Part::Petals => hue.into_iter().any(|c| !(0.9..=1.1).contains(&c)),
-                // Fruit near by darken as their mesh coarsens, and no haze
-                // lies before them: hardly any blue is left to compare.
-                Part::Fruit => hue[..2].iter().any(|c| !(0.9..=1.3).contains(c)),
-            };
-            if off || ((cover - 1.0) * share).abs() > 0.07 {
-                wrong.push((stage, distance, share, cover, hue));
+            let share = full / most[at];
+            for coarser in [1.0, COARSER] {
+                forest.coarser = coarser;
+                let seen = drawn(&mut forest, subject.tall(), distance);
+                let [cover, _] = hidden(&bare, &whole, &seen);
+                let hue = colour(&bare, &whole, &seen);
+                println!(
+                    "{stage} {distance} m x{coarser}: {share:.3} of all, \
+                     cover {cover:.3}, colour {hue:.2?}"
+                );
+                // The last petals, a fourteenth of all, are fewer still by
+                // coarser groups, and those left are darker.
+                let few = coarser > 1.0 && share < 0.1;
+                let least = if few { 0.8 } else { 0.9 };
+                // Too few to see have no colour to speak of.
+                let off = match part {
+                    _ if share < 0.01 => false,
+                    Part::Petals => hue.into_iter().any(|c| !(least..=1.1).contains(&c)),
+                    // Fruit near by darken as their mesh coarsens, and no haze
+                    // lies before them: hardly any blue is left to compare.
+                    Part::Fruit => hue[..2].iter().any(|c| !(0.9..=1.3).contains(c)),
+                };
+                if off || ((cover - 1.0) * share).abs() > 0.07 {
+                    wrong.push((stage, distance, coarser, cover, hue));
+                }
             }
         }
     }
