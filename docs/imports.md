@@ -1,6 +1,6 @@
 # One whole example for each import
 
-The [table in the README](../README.md#where-to-import-from) says what to import for what. Here is one complete program for each npm row, except line of sight, which has [its own page](sight.md). They are TypeScript; without the few types they are JavaScript. CI compiles every one of them against the package npm gets (`scripts/test-tarball.mjs`).
+The [table in the README](../README.md#where-to-import-from) says what to import for what. Here is one complete program for each npm row, except line of sight, which has [its own page](sight.md). They are TypeScript; without the few types they are JavaScript. CI compiles every one of them, that of the sight page too, against the package npm gets (`scripts/test-tarball.mjs`).
 
 The examples that draw are the main script of an empty page, set up as in [Your first tree](../README.md#your-first-tree). TypeScript needs `@types/three` beside `three`.
 
@@ -168,7 +168,7 @@ const tree = await growField(presetById("silver-birch"), 36); // 36 cells a side
 const wood = tree.answer.flags.filter(flags => flags & 1).length, leaf = tree.answer.flags.filter(flags => flags & 2).length;
 console.log(`cells of ${tree.cell.toFixed(2)} m: ${wood} hold wood, ${leaf} hold leaves`);
 
-// The same grid as cubes to draw: wood from 2 cm of radius, and three tenths of the leaves.
+// The same grid as cubes to draw: wood from 2 cm of radius, and three tenths of the cells with leaves.
 const cubes = voxelize(tree, { woodCutoff: 0.02, thin: { rule: "gap", keep: 0.3 } });
 for (const i of cubes.wood) console.log("a wood cube at", centre(tree, i));
 ```

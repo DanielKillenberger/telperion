@@ -8,9 +8,9 @@ import { fileURLToPath } from 'node:url';
  * the built dist, unpacked beside the repository's own three.js and its types.
  * A small TypeScript consumer of every entry compiles as `module: nodenext`
  * and as `moduleResolution: bundler`, the declarations checked with it, and
- * with it the example of every npm row of the README's import table. No link
- * of the README npm shows is dead there, and the Unreal plugin carries the
- * package's version. */
+ * with it the example of every npm row of the README's import table, which
+ * the site's /use page repeats. No link of the README npm shows is dead
+ * there, and the Unreal plugin carries the package's version. */
 const root = fileURLToPath(new URL('../', import.meta.url)), at = path => join(root, path);
 const failures = [];
 
@@ -30,13 +30,14 @@ try {
   if (!peers['@types/three'] || peers['@types/three'] !== peers.three || !meta['@types/three']?.optional)
     failures.push(`@types/three must be an optional peer with three's own range, ${peers.three}; it is ${peers['@types/three'] ?? 'not named'}`);
   links(readme, own);
+  table(readme);
   const { version } = JSON.parse(readFileSync(at('package.json'), 'utf8')), { VersionName } = JSON.parse(readFileSync(at('plugins/unreal/Telperion/Telperion.uplugin'), 'utf8'));
   if (VersionName !== version) failures.push(`plugins/unreal/Telperion/Telperion.uplugin says ${VersionName}, package.json says ${version}: they carry one version`);
 } finally {
   rmSync(project, { recursive: true });
 }
 if (failures.length) throw Error(failures.join('\n'));
-console.log("The tarball: a TypeScript consumer of every entry and the example of every npm row of the README's table compile as nodenext and as bundler, the README's links hold, and the Unreal plugin carries the package's version.");
+console.log("The tarball: a TypeScript consumer of every entry and the example of every npm row of the README's table compile as nodenext and as bundler, the README's links hold, the site repeats the table, and the Unreal plugin carries the package's version.");
 
 /** The example each npm row of the README's import table links to, as files to
  * compile: the first TypeScript block under the heading the link names, or of
@@ -55,6 +56,18 @@ function examples(readme) {
     writeFileSync(join(project, file), `${code}\nexport {};\n`);
     return file;
   });
+}
+
+/** The site's /use page carries the README's import table, row for row. */
+function table(readme) {
+  const plain = text => text.replace(/<[^>]+>|`/g, '').trim();
+  const rows = readme.split('\n## Where to import from\n')[1].split('\n## ')[0].split('\n').filter(line => line.startsWith('| ')).slice(1).map(line => {
+    const [task, from, example] = line.slice(1, -1).split('|'), [, text, link] = example.match(/\[([^\]]+)\]\(([^)]+)\)/) ?? [];
+    return [plain(task), plain(from), text, link].join(' | ');
+  });
+  const page = [...readFileSync(at('apps/use/use.html'), 'utf8').matchAll(/<th scope="row">(.*?)<\/th><td>(.*?)<\/td><td><a href="([^"]+)">(.*?)<\/a><\/td>/g)]
+    .map(([, task, from, link, text]) => [plain(task), plain(from), text, link].join(' | '));
+  if (page.join('\n') !== rows.join('\n')) failures.push(`apps/use/use.html does not carry the README's import table row for row; they differ in:\n${[...rows.filter(row => !page.includes(row)), ...page.filter(row => !rows.includes(row))].join('\n') || 'the order'}`);
 }
 
 /** The anchor GitHub gives a heading. */

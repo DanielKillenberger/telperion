@@ -50,9 +50,9 @@ int main(void) {
 cc tree.c -Icrates/telperion-ffi/include -Ltarget/release -ltelperion_ffi -Wl,-rpath,"$PWD/target/release" -o tree && ./tree
 ```
 
-- Metres, Y up, right-handed.
+- Metres, Y up, right-handed. One exception: the centre from `telperion_session_crown_summary` is Z up. Its `(x, y, z)` is `(x, z, -y)` everywhere else.
 - Every call that can fail returns a status, and `telperion_last_error()` says in a sentence what was wrong.
-- A view, such as `TelperionWoodView`, points into its mesh and lives as long as the mesh. What a `_create` or a `build` hands out is freed with the matching `_free`.
+- A view points into the thing you asked for it and lives as long as that thing: a `TelperionWoodView` as long as its mesh, a `TelperionBakedMapsView` as long as its maps, whether the mesh still lives or not. What a `_create` or a `build` hands out is freed with the matching `_free`.
 - `telperion_params_from_json` reads a family from JSON, such as the Studio's download.
 
 **This interface will change before 1.0.** Today a family is an array of floats in the library's own order, and that order changes when a parameter comes or goes. Do not store such an array: keep the JSON. The array goes away and parameters are passed by name ([the plan](../.flow/specs/open/the-structure-of-1-0.md)).
@@ -65,7 +65,7 @@ The crate `telperion-core`. It is not on crates.io, and its names carry no promi
 - `geometry` (default): the wood, the leaves and the field. Without it the crate returns the grown tree and its structure, for an engine that draws its own geometry.
 
 1. **The family.** `Preset::SilverBirch.parameters()`, or `params::parse(&serde_json::Value)`. A preset's id in place of the parameters is refused by name. Set `family.skeleton.seed` and `family.age`, in whole years.
-2. **Build once.** `mesh::build(&family)` returns a `TreeMesh`: the wood as indexed meshes (`SurfaceMesh`) and as curves, the leaves and flowers as an element with its instances, and the bounds of all of it. `mesh::drawn` leaves out the indexed wood, for a renderer that surfaces the curves itself. `pipeline::build(&family, Request)` returns only what the request names, the structure and the occupancy grid too.
+2. **Build once.** `mesh::build(&family)` returns a `TreeMesh`: the wood as indexed meshes (`SurfaceMesh`) and as curves, the leaves and flowers as an element with its instances, and the bounds of all of it. `mesh::drawn` leaves out the indexed wood, for a renderer that surfaces the curves itself. `pipeline::build(&family, Request)` returns the grown skeleton and, beside it, only what the request names, the structure and the occupancy grid among them.
 3. **Or grow year by year.** `mesh::GrowthSession::begin(family)` holds the tree between years; `family.age` is the greatest age it can reach. `grow_to(age)` grows it, `drawn(at)` returns it at any `at` within the last year grown, and `cut`, `set_occluders` and `set_external_canopies` change what grows next.
 
 `colliders::fit(&curve, Fit)` fits capsules to the trunk and the main limbs, `mesh::rigged(&family)` returns the mesh with its `MotionHierarchy`, and `crates/telperion-export` writes a tree as a glTF 2.0 file.
