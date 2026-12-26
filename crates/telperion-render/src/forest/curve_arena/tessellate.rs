@@ -64,7 +64,7 @@ pub(super) struct SlotCacheKey {
 }
 
 /// Single shared transient vertex/index output pair + atomic write cursor for
-/// all `ForestCurveArena` base and detail curve pages.
+/// the base and detail curve pages of one `WoodOutput`.
 pub(super) struct SharedCurveOutput {
     cursor: Owned,
     out_vertices: Option<Held>,

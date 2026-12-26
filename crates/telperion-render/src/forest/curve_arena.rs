@@ -55,8 +55,8 @@ pub(crate) const PAGE_SEGMENT_CEILING: u64 = (u32::MAX as u64) / BASE_INDICES_PE
 pub(crate) struct ForestCurveArena {
     pub(super) bands: [[f32; 4]; crate::carving::MAX_CARVINGS],
     pages: Vec<CurvePage>,
-    /// The trees within reach, those fading in and every tree of a small
-    /// forest, tessellated for every picture.
+    /// The trees within reach, those carved or fading in and every tree of a
+    /// small forest, tessellated for every picture.
     near: Option<WoodOutput>,
     standing: Standing,
     pipelines: Option<CurvePipelines>,
@@ -291,6 +291,7 @@ impl ForestCurveArena {
                 Some(span)
                     if !is_fading
                         && may_stand
+                        && !self.carved(span)
                         && standing::apart(tree.world_bounds, camera) >= standing::NEAR_M =>
                 {
                     standing.push((span, tree.world_bounds));
@@ -406,6 +407,13 @@ impl ForestCurveArena {
                 carved_near,
             },
         )
+    }
+
+    /// Whether the span's tree carries a carving, whose trunk takes the room
+    /// only the near output has (`CARVED_ROOM`).
+    fn carved(&self, span: CurveSpan) -> bool {
+        let mut bands = self.bands.iter().filter(|band| band[3] > 0.0);
+        bands.any(|band| band[0] as u32 == span.tree_id)
     }
 
     fn outputs(&self) -> impl Iterator<Item = &WoodOutput> {
