@@ -37,10 +37,15 @@ pub(super) fn collect(
         .gpu()
         .device
         .poll(wgpu::PollType::wait_indefinitely());
+    let read = |r: Option<crate::CurveReport>| r.map(|r| (r.scale, r.overrun));
     let quiet = match crate::quiet::Quiet::acquire(crate::quiet::MAX_SECONDS) {
         Ok(quiet) => quiet,
         Err(why) => {
             return Ok(Report::contended(hardware, why.to_string())
+                .with_wood(
+                    read(renderer.curve_report()),
+                    read(renderer.curve_sun_report()),
+                )
                 .with_multisample(samples)
                 .with_casters(triangles, instances));
         }
@@ -78,7 +83,6 @@ pub(super) fn collect(
         }
     }
 
-    let read = |r: Option<crate::CurveReport>| r.map(|r| (r.scale, r.overrun));
     let wood = (
         read(renderer.curve_report()),
         read(renderer.curve_sun_report()),

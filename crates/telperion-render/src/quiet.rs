@@ -2,13 +2,24 @@
 //!
 //! Spawns `telperion-heavy quiet --seconds N` with a piped stdin, waits for the
 //! single `quiet` readiness line, and closes stdin on `release` (or `Drop`) so
-//! paused sibling scopes thaw immediately. Outside a queued card scope, or when
-//! an older `telperion-heavy` without `quiet` is installed, `acquire` returns a
-//! no-op guard so callers keep working as before.
+//! paused sibling scopes thaw immediately.
+//!
+//! Activation modes:
+//! - `TELPERION_QUIET=0`: explicitly disabled (e.g. a caller already holding
+//!   the queue lock, like `scripts/gpu-row.mjs`).
+//! - `TELPERION_QUIET=1`: required (set by `scripts/gate.py` when it queues the
+//!   timing part with `--share`); never degrades to a no-op, so a failed helper
+//!   or missing capability invalidates the timing under R5.
+//! - unset: activates automatically only inside a running `telperion-heavy`
+//!   `--share` ticket when the installed script advertises `quiet --seconds`;
+//!   exclusive `--card` tickets, older scripts, and outside-queue runs get a
+//!   no-op guard.
 use std::fmt;
 use std::io::{BufRead, BufReader, Read};
-use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::OnceLock;
+use std::path::PathBuf;
+use std::process::{Child, ChildStderr, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread::{self, JoinHandle};
 
 /// Longest single quiet window `telperion-heavy quiet` accepts (R1 probe limit).
 pub const MAX_SECONDS: u32 = 20;
@@ -43,29 +54,40 @@ impl fmt::Display for QuietError {
 
 impl std::error::Error for QuietError {}
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Off,
+    Required,
+    Auto,
+}
+
 struct Active {
     child: Child,
     stdin: Option<ChildStdin>,
-    _stdout: Option<BufReader<ChildStdout>>,
-    stderr: Option<ChildStderr>,
+    stderr_thread: Option<JoinHandle<String>>,
 }
 
 /// Guard for one quiet window. Call `release` after the timed frames finish so
 /// cut-short (`124`) or disturbed (`75`) windows are surfaced; dropping the guard
-/// still closes stdin and reaps the helper so siblings never stay paused.
+/// still closes stdin, drains diagnostics, and reaps the helper cleanly.
 pub struct Quiet {
     inner: Option<Active>,
 }
 
 impl Quiet {
-    /// Acquires a quiet window of at most `seconds` (1..=20) when running inside
-    /// a `telperion-heavy` card scope with a `quiet`-capable script installed.
-    /// Otherwise returns a no-op guard.
+    /// Acquires a quiet window of at most `seconds` (1..=20) according to
+    /// `TELPERION_QUIET` and the current `telperion-heavy` scope.
     pub fn acquire(seconds: u32) -> std::result::Result<Self, QuietError> {
-        if !in_queue_card_scope() || !queue_supports_quiet() {
-            return Ok(Self { inner: None });
+        match mode_from_env() {
+            Mode::Off => Ok(Self { inner: None }),
+            Mode::Required => Self::acquire_with(QUEUE_PROGRAM, seconds),
+            Mode::Auto => {
+                if !in_shared_queue_scope() || !queue_supports_quiet(QUEUE_PROGRAM) {
+                    return Ok(Self { inner: None });
+                }
+                Self::acquire_with(QUEUE_PROGRAM, seconds)
+            }
         }
-        Self::acquire_with(QUEUE_PROGRAM, seconds)
     }
 
     /// Whether this guard actually holds a `telperion-heavy quiet` window.
@@ -80,11 +102,11 @@ impl Quiet {
             return Ok(());
         };
         drop(active.stdin.take());
-        let detail = read_stderr(active.stderr.take());
         let status = active.child.wait().map_err(|error| QuietError::Failed {
             code: None,
             detail: error.to_string(),
         })?;
+        let detail = join_stderr(active.stderr_thread.take());
         classify_exit(status.code(), detail)
     }
 
@@ -107,27 +129,33 @@ impl Quiet {
             })?;
         let stdin = child.stdin.take();
         let stderr = child.stderr.take();
-        let stdout = child.stdout.take().ok_or_else(|| QuietError::Failed {
-            code: None,
-            detail: "missing stdout pipe".into(),
-        })?;
-        let mut reader = BufReader::new(stdout);
+        let stderr_thread = thread::spawn(move || read_stderr(stderr));
+        let stdout = match child.stdout.take() {
+            Some(stdout) => stdout,
+            None => {
+                drop(stdin);
+                let _ = child.wait();
+                let _ = stderr_thread.join();
+                return Err(QuietError::Failed {
+                    code: None,
+                    detail: "missing stdout pipe".into(),
+                });
+            }
+        };
         let mut line = String::new();
-        let read = reader.read_line(&mut line);
+        let read = BufReader::new(stdout).read_line(&mut line);
         if read.is_ok() && line.trim() == "quiet" {
             return Ok(Self {
                 inner: Some(Active {
                     child,
                     stdin,
-                    _stdout: Some(reader),
-                    stderr,
+                    stderr_thread: Some(stderr_thread),
                 }),
             });
         }
-        drop(reader);
         drop(stdin);
-        let detail = read_stderr(stderr);
         let code = child.wait().ok().and_then(|s| s.code());
+        let detail = join_stderr(Some(stderr_thread));
         let fallback = match read {
             Err(error) => format!("failed reading readiness: {error}"),
             Ok(_) if line.trim().is_empty() => "exited before printing quiet".into(),
@@ -146,6 +174,7 @@ impl Drop for Quiet {
         if let Some(mut active) = self.inner.take() {
             drop(active.stdin.take());
             let _ = active.child.wait();
+            let _ = join_stderr(active.stderr_thread.take());
         }
     }
 }
@@ -156,6 +185,10 @@ fn read_stderr(stderr: Option<ChildStderr>) -> String {
         let _ = pipe.read_to_string(&mut text);
     }
     text.trim().to_owned()
+}
+
+fn join_stderr(handle: Option<JoinHandle<String>>) -> String {
+    handle.and_then(|h| h.join().ok()).unwrap_or_default()
 }
 
 fn classify_exit(code: Option<i32>, detail: String) -> std::result::Result<(), QuietError> {
@@ -177,37 +210,83 @@ fn classify_exit(code: Option<i32>, detail: String) -> std::result::Result<(), Q
     }
 }
 
-fn cgroup_in_heavy_scope(cgroup: &str) -> bool {
-    cgroup.lines().any(|line| {
-        line.rsplit('/')
-            .next()
-            .is_some_and(|unit| unit.starts_with("telperion-heavy-") && unit.ends_with(".scope"))
+fn parse_mode(value: Option<&str>) -> Mode {
+    match value {
+        Some("0") => Mode::Off,
+        Some("1") => Mode::Required,
+        _ => Mode::Auto,
+    }
+}
+
+fn mode_from_env() -> Mode {
+    let value = std::env::var("TELPERION_QUIET").ok();
+    parse_mode(value.as_deref())
+}
+
+fn heavy_scope_pid(cgroup: &str) -> Option<&str> {
+    cgroup.lines().find_map(|line| {
+        let unit = line.rsplit('/').next()?;
+        let pid = unit
+            .strip_prefix("telperion-heavy-")?
+            .strip_suffix(".scope")?;
+        (!pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit())).then_some(pid)
     })
 }
 
-fn in_queue_card_scope() -> bool {
+fn ticket_dir() -> PathBuf {
+    if let Some(state) = std::env::var_os("TELPERION_HEAVY_STATE").filter(|v| !v.is_empty()) {
+        return PathBuf::from(state);
+    }
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/tmp"));
+    runtime.join("telperion-heavy")
+}
+
+fn ticket_is_running_shared(text: &str) -> bool {
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(text) else {
+        return false;
+    };
+    val.get("state").and_then(|v| v.as_str()) == Some("running")
+        && val.get("card").and_then(|v| v.as_bool()) == Some(true)
+        && val.get("share").and_then(|v| v.as_bool()) == Some(true)
+}
+
+fn in_shared_queue_scope() -> bool {
     if !cfg!(target_os = "linux") || std::env::var_os("TELPERION_CARD").is_none() {
         return false;
     }
-    std::fs::read_to_string("/proc/self/cgroup")
-        .map(|text| cgroup_in_heavy_scope(&text))
-        .unwrap_or(false)
+    let Ok(cgroup) = std::fs::read_to_string("/proc/self/cgroup") else {
+        return false;
+    };
+    let Some(pid) = heavy_scope_pid(&cgroup) else {
+        return false;
+    };
+    let Ok(ticket) = std::fs::read_to_string(ticket_dir().join(format!("{pid}.json"))) else {
+        return false;
+    };
+    ticket_is_running_shared(&ticket)
 }
 
 fn help_supports_quiet(text: &str) -> bool {
     text.contains("quiet --seconds")
 }
 
-fn queue_supports_quiet() -> bool {
-    static SUPPORTED: OnceLock<bool> = OnceLock::new();
-    *SUPPORTED.get_or_init(|| {
-        let Ok(out) = Command::new(QUEUE_PROGRAM).arg("--help").output() else {
-            return false;
-        };
-        let stdout = String::from_utf8_lossy(&out.stdout);
-        let stderr = String::from_utf8_lossy(&out.stderr);
-        help_supports_quiet(&stdout) || help_supports_quiet(&stderr)
-    })
+fn queue_supports_quiet(program: &str) -> bool {
+    static SUPPORTED: AtomicBool = AtomicBool::new(false);
+    if program == QUEUE_PROGRAM && SUPPORTED.load(Ordering::Relaxed) {
+        return true;
+    }
+    let Ok(out) = Command::new(program).arg("--help").output() else {
+        return false;
+    };
+    let ok = help_supports_quiet(&String::from_utf8_lossy(&out.stdout))
+        || help_supports_quiet(&String::from_utf8_lossy(&out.stderr));
+    if ok && program == QUEUE_PROGRAM {
+        SUPPORTED.store(true, Ordering::Relaxed);
+    }
+    ok
 }
 
 #[cfg(test)]
@@ -219,7 +298,6 @@ mod tests {
         use super::*;
         use std::fs;
         use std::os::unix::fs::PermissionsExt;
-        use std::path::PathBuf;
         use std::sync::atomic::{AtomicU64, Ordering};
 
         struct TempScript {
@@ -312,10 +390,37 @@ mod tests {
             assert!(marker.exists(), "Drop must close stdin and wait for thaw");
             let _ = fs::remove_file(&marker);
         }
+
+        #[test]
+        fn large_stderr_before_ready_and_on_cleanup_never_deadlocks() {
+            // Exceeds Linux's 64 KiB pipe buffer both before readiness and on exit.
+            let noisy = TempScript::new(
+                "#!/bin/sh\n\
+                 python3 -c 'import sys; sys.stderr.write(\"a\" * 150000); sys.stderr.flush()'\n\
+                 echo quiet\n\
+                 cat >/dev/null\n\
+                 python3 -c 'import sys; sys.stderr.write(\"b\" * 150000); sys.stderr.flush()'\n\
+                 exit 0\n",
+            );
+            let q = Quiet::acquire_with(noisy.path.to_str().unwrap(), 5).expect("ready");
+            q.release().expect("release ok");
+            {
+                let _q = Quiet::acquire_with(noisy.path.to_str().unwrap(), 5).expect("ready drop");
+            }
+        }
+
+        #[test]
+        fn required_mode_fails_instead_of_silently_becoming_noop() {
+            let err = Quiet::acquire_with("/nonexistent/telperion-heavy-missing", 5).err();
+            assert!(matches!(err, Some(QuietError::Failed { code: None, .. })));
+        }
     }
 
     #[test]
-    fn rejects_out_of_range_seconds_and_parses_cgroup_and_help() {
+    fn parses_mode_ticket_cgroup_help_and_bounds() {
+        assert_eq!(parse_mode(Some("0")), Mode::Off);
+        assert_eq!(parse_mode(Some("1")), Mode::Required);
+        assert_eq!(parse_mode(None), Mode::Auto);
         assert!(matches!(
             Quiet::acquire_with("/nonexistent", 0),
             Err(QuietError::Failed { code: None, .. })
@@ -324,11 +429,24 @@ mod tests {
             Quiet::acquire_with("/nonexistent", MAX_SECONDS + 1),
             Err(QuietError::Failed { code: None, .. })
         ));
-        assert!(cgroup_in_heavy_scope(
-            "0::/user.slice/user-1000.slice/user@1000.service/app.slice/telperion-heavy-42.scope\n"
+        assert_eq!(
+            heavy_scope_pid(
+                "0::/user.slice/user-1000.slice/user@1000.service/app.slice/telperion-heavy-42.scope\n"
+            ),
+            Some("42")
+        );
+        assert_eq!(
+            heavy_scope_pid("0::/user.slice/user-1000.slice/session-2.scope\n"),
+            None
+        );
+        assert!(ticket_is_running_shared(
+            r#"{"state":"running","card":true,"share":true}"#
         ));
-        assert!(!cgroup_in_heavy_scope(
-            "0::/user.slice/user-1000.slice/session-2.scope\n"
+        assert!(!ticket_is_running_shared(
+            r#"{"state":"running","card":true,"share":false}"#
+        ));
+        assert!(!ticket_is_running_shared(
+            r#"{"state":"waiting","card":true,"share":true}"#
         ));
         assert!(help_supports_quiet("  telperion-heavy quiet --seconds N\n"));
         assert!(!help_supports_quiet(

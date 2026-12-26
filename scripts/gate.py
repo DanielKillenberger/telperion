@@ -540,11 +540,15 @@ def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]
             os.remove(JUNIT)
         run = nextest("run", *DEVICE[part][1], "--no-fail-fast", "--user-config-file", USER_CONFIG,
                       "--tool-config-file", f"gate:{budgets}")
-        asks = PART_ASKS if part != TIMED or queue_supports_quiet() else TIMED_ASKS
+        use_quiet = part == TIMED and queue_supports_quiet()
+        asks = PART_ASKS if part != TIMED or use_quiet else TIMED_ASKS
+        env = recorded_env()
+        if use_quiet:
+            env["TELPERION_QUIET"] = "1"
         # One job, so the question does not wait in the queue again.
         both = (f"{shlex.join(run)}; code=$?; LC_ALL=C; times > {shlex.quote(TIMES)}; "
                 f"{shlex.join(ask)} || exit {CARD_GONE}; exit $code")
-        code = subprocess.run(queued(["sh", "-c", both], *asks), cwd=ROOT, env=recorded_env()).returncode
+        code = subprocess.run(queued(["sh", "-c", both], *asks), cwd=ROOT, env=env).returncode
         if code == CARD_GONE:
             return failed + ["the graphics card, which stopped answering"]
         if code:

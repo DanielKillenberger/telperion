@@ -85,7 +85,9 @@ fi
 asked=''
 while [ "$1" != -- ]; do asked="$asked $1"; shift; done
 shift
-echo "queued$asked" >> "$(git rev-parse --show-toplevel)/calls.log"
+quiet_tag=''
+[ -n "$TELPERION_QUIET" ] && quiet_tag=" quiet=$TELPERION_QUIET"
+echo "queued$asked$quiet_tag" >> "$(git rev-parse --show-toplevel)/calls.log"
 [ -n "$WORK_EACH" ] || exec "$@"
 "$@"; code=$?
 echo "0m\${WORK_EACH}s 0m0.0s 0m0.0s 0m0.0s" > target/gate/times
@@ -123,6 +125,7 @@ function half(env = {}, ...args) {
       CANCEL_IN: '',
       LOSE_CARD: '',
       NO_QUIET: '',
+      TELPERION_QUIET: '',
       SECONDS_EACH: '1',
       ...env,
     },
@@ -329,7 +332,9 @@ describe('the gate reruns only what a change can affect', () => {
     const queue = lines.filter(l => l.startsWith('queued'));
     // The build and listing, whether a card answers, then 12 render parts, the timed one (shared via quiet) and the pictures.
     expect(queue).toEqual(['queued 6 --threads 4', 'queued 2 --share --gpu 1 --threads 4',
-      ...Array(14).fill('queued 4 --share --gpu 3 --threads 4')]);
+      ...Array(12).fill('queued 4 --share --gpu 3 --threads 4'),
+      'queued 4 --share --gpu 3 --threads 4 quiet=1',
+      'queued 4 --share --gpu 3 --threads 4']);
     expect(lines.filter(l => l.includes('package(telperion-render) & (binary(timing) | test(/^forest::cost_tests::/))'))).toHaveLength(1);
     expect(lines.filter(l => l.includes('package(telperion-render) & not (binary(timing) | test(/^forest::cost_tests::/)) --partition'))).toHaveLength(12);
     // Each part asks the card again inside its own turn.
