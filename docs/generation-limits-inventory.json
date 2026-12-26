@@ -3156,6 +3156,12 @@
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/limb_account.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "A part that does not pay its way adds nothing to its bearer's account. No length or population is capped."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",

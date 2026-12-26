@@ -282,7 +282,7 @@ impl GrowthSession {
                 cohort_start: 0,
                 cohort_len: init_list.len() as u16,
                 birth_year: 0,
-                bare_years: 0,
+                debt_years: 0,
                 order: 0,
                 flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
                 wound: 0,

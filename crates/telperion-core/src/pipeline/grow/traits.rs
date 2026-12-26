@@ -162,7 +162,8 @@ pub struct ModelConstants {
     pub eps_div: f64,
     pub solver_max_probes: usize,
     pub solver_bracket_grow: f64,
-    pub bare_shed_years: u8,
+    /// Years on end a side limb may fail to pay its way before it is shed.
+    pub debt_shed_years: u8,
     pub seed_init_shoots: u32,
     pub seed_init_nsc: f64,
     pub fine_slot_salt: u64,
@@ -203,7 +204,7 @@ impl Default for ModelConstants {
             eps_div: 1e-9,
             solver_max_probes: 8,
             solver_bracket_grow: 2.0,
-            bare_shed_years: 2,
+            debt_shed_years: 2,
             seed_init_shoots: 3,
             seed_init_nsc: 0.05,
             fine_slot_salt: 0,

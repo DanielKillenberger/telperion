@@ -397,7 +397,7 @@ pub fn apply_commit(
             cohort_start: 0,
             cohort_len: 0,
             birth_year: year,
-            bare_years: 0,
+            debt_years: 0,
             order: m.order,
             flags: m.flags,
             wound: 0,

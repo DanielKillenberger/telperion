@@ -1,5 +1,5 @@
 //! Pass 1 light deposit collection and Pass 2a/2b summer assimilation, turnover,
-//! bud decay, apex retirement, cohort aging, and bare-limb shedding.
+//! bud decay, apex retirement, cohort aging, and shedding of limbs in debt.
 
 use super::arena::{mark_main_stem, Arena, Cohort, FlatCohorts, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
 use super::light::LightField;
@@ -542,7 +542,7 @@ pub struct Pass2bState {
 }
 
 /// Pass 2b/2c: freeze snapshot, decay buds, retire shaded/aged apexes, age cohorts,
-/// shed bare non-main-stem subtrees, and compute baseline replacement demand.
+/// shed the side limbs that no longer pay their way, and compute baseline replacement demand.
 #[allow(clippy::too_many_arguments)]
 pub fn run_pass2b_turnover(
     arena: &mut Arena,
@@ -655,19 +655,7 @@ pub fn run_pass2b_turnover(
     }
 
     let is_main = &summer.is_main;
-    let mut has_live_apex = vec![false; n];
-    for i in (0..n).rev() {
-        if !arena.segs[i].alive() {
-            continue;
-        }
-        if arena.segs[i].terminal_alive() {
-            has_live_apex[i] = true;
-        }
-        let p = arena.segs[i].parent;
-        if p != u32::MAX && has_live_apex[i] {
-            has_live_apex[p as usize] = true;
-        }
-    }
+    let in_debt = super::limb_account::in_debt(arena, summer, r_ls, n_sap, traits);
     let mut detached_count = 0usize;
     let mut live_count = 0usize;
     for i in 0..n {
@@ -684,16 +672,16 @@ pub fn run_pass2b_turnover(
                 super::storage::shed(arena, i, year);
             }
             arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
-        } else if !is_main[i] && summer.a_above_summer[i] <= 0.0 && !has_live_apex[i] {
-            arena.segs[i].bare_years = arena.segs[i].bare_years.saturating_add(1);
-            if arena.segs[i].bare_years >= mc.bare_shed_years {
+        } else if !is_main[i] && in_debt[i] {
+            arena.segs[i].debt_years = arena.segs[i].debt_years.saturating_add(1);
+            if arena.segs[i].debt_years >= mc.debt_shed_years {
                 if traits.storage_parenchyma > 0.0 {
                     super::storage::shed(arena, i, year);
                 }
                 arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
             }
         } else {
-            arena.segs[i].bare_years = 0;
+            arena.segs[i].debt_years = 0;
         }
         if !arena.segs[i].alive() {
             detached_count += 1;

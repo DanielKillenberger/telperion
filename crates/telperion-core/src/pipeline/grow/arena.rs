@@ -53,7 +53,8 @@ pub struct Segment {
     pub cohort_start: u32,
     pub cohort_len: u16,
     pub birth_year: u16,
-    pub bare_years: u8,
+    /// Years on end the limb from here out has not paid its way.
+    pub debt_years: u8,
     pub order: u8,
     pub flags: u8,
     /// Release of dormant buds near a cut: 255 at the cut, halved each year,
