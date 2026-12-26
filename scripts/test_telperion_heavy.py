@@ -838,7 +838,7 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
         share = bool(row["share"]) if "share" in row else (card and agpu > 0)
         items.append({
             "pid": idx + 1, "born": 1, "since": arr, "ran": ran, "mem": row["asked_gb"],
-            "peak_real": row["asked_gb"] if row.get("peak_gb") is None else min(row["asked_gb"], row["peak_gb"]),
+            "peak_real": row["asked_gb"] if row.get("peak_gb") is None else row["peak_gb"],
             "card": card, "share": share, "vram": agpu if card else 0,
             "gpu_peak_real": (agpu if card else 0) if row.get("peak_gpu_gb") is None else row["peak_gpu_gb"],
             "unit": f"u{idx + 1}", "command": row["command"], "worktree": row["worktree"],
@@ -893,8 +893,8 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
                 desk.scope_vram[rj["unit"]] = cvram * 1024
         if has_smart:
             for job_w in waiting:
-                mem, vram, dur = module.estimate(history, job_w)
-                job_w.update(need_mem=mem, need_vram=vram, est_dur=dur)
+                mem, vram = module.estimate(history, job_w)
+                job_w.update(need_mem=mem, need_vram=vram)
             free = module.room(desk, scopes, run_all, now)
             card = module.unclaimed(desk.card(), run_card, now)
             held = None if not run_card else (module.SHARED if all(j.get("share") for j in run_card) else module.ALONE)
@@ -913,8 +913,7 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
             changed = False
             scopes, run_all, free, card, held, ordered = build_state(now)
             for job_w in ordered:
-                why = (module.refusal(ordered, job_w["pid"], free, card, held, now, run_all, scopes)
-                       if has_smart else module.refusal(ordered, job_w["pid"], free, card, held, now))
+                why = module.refusal(ordered, job_w["pid"], free, card, held, now)
                 if why is None:
                     waiting.remove(job_w)
                     w = now - job_w["since"]
@@ -958,14 +957,13 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
                     if t < wake < end:
                         cands.append(wake)
         if not cands:
-            break
+            raise ValueError(f"replay could not admit {len(waiting)} job(s)")
         nt = min(cands)
         dt = nt - t
         if dt > 0 and waiting:
             scopes, run_all, free, card, held, ordered = build_state(t)
             for job_w in ordered:
-                why = (module.refusal(ordered, job_w["pid"], free, card, held, t, run_all, scopes)
-                       if has_smart else module.refusal(ordered, job_w["pid"], free, card, held, t))
+                why = module.refusal(ordered, job_w["pid"], free, card, held, t)
                 if why is not None:
                     solo = module.refusal([job_w], job_w["pid"], free, card, held, t)
                     if solo is None:
@@ -1024,8 +1022,17 @@ class Counting(unittest.TestCase):
             heavy.work_key("cargo test -p telperion-render --lib -- compile_size"),
             heavy.work_key("cargo test -p telperion-render --lib -- cost_tests"),
         )
+        # Absolute interpreter paths keep distinct script identities and match bare interpreter calls.
+        self.assertNotEqual(
+            heavy.work_key("/usr/bin/python3 /w/scripts/light.py /tmp/out.json"),
+            heavy.work_key("/usr/bin/python3 /w/scripts/heavy.py /tmp/in.json"),
+        )
+        self.assertEqual(
+            heavy.work_key("/usr/bin/python3 scripts/light.py /tmp/a.json"),
+            heavy.work_key("python3 scripts/light.py /tmp/b.json"),
+        )
 
-    def test_estimate_learns_ram_vram_and_duration_and_ignores_short_failures(self):
+    def test_estimate_learns_ram_vram_and_ignores_short_failures(self):
         history = {}
         heavy.add_history(history, [
             {"command": "bash /w/one/draw.sh a.json", "worktree": "/w/one", "peak_gb": 0.05, "peak_gpu_gb": 0.0, "ran": 2, "exit": 1},
@@ -1034,13 +1041,13 @@ class Counting(unittest.TestCase):
         ])
         asks = {**job(1, 0, 8, share=True, vram=4), "command": "bash /w/three/draw.sh d.json", "worktree": "/w/three"}
         # Short failure (2s, exit 1) is ignored; long failure (95s >= 30s) counts.
-        self.assertEqual(heavy.estimate(history, asks), (3.0, 1.5, 95))
+        self.assertEqual(heavy.estimate(history, asks), (3.0, 1.5))
         # Unknown work counts in full.
         unknown = {**asks, "command": "brand-new"}
-        self.assertEqual(heavy.estimate(history, unknown), (8.0, 4.0, None))
+        self.assertEqual(heavy.estimate(history, unknown), (8.0, 4.0))
         # Estimate never exceeds the asked cap.
         small_ask = {**asks, "mem": 2, "vram": 1}
-        self.assertEqual(heavy.estimate(history, small_ask), (2.0, 1.0, 95))
+        self.assertEqual(heavy.estimate(history, small_ask), (2.0, 1.0))
 
     def test_running_job_lowers_count_only_after_settle_and_steady_and_snaps_back_on_growth(self):
         desk = FakeDesk(free=12)
@@ -1082,11 +1089,16 @@ class Counting(unittest.TestCase):
                                9000 - 3072, places=0)
 
     def test_exclusive_card_jobs_run_one_after_another_when_card_is_free(self):
-        s1 = {**job(1, 0, 2, share=True, vram=2), "ranked": True, "worktree": "/w/a", "born": 1}
-        a1 = {**job(2, 10, 2, card=True), "ranked": True, "worktree": "/w/b", "born": 1}
-        a2 = {**job(3, 20, 2, card=True), "ranked": True, "worktree": "/w/c", "born": 1}
+        s1 = {**job(1, 0, 2, share=True, vram=2), "ranked": True, "worktree": "/w/a", "born": 1, "need_mem": 2.0}
+        a1 = {**job(2, 10, 2, card=True), "ranked": True, "worktree": "/w/b", "born": 1, "need_mem": 2.0}
+        a2 = {**job(3, 20, 2, card=True), "ranked": True, "worktree": "/w/c", "born": 1, "need_mem": 2.0}
+        cpu = {**job(4, 5, 8), "ranked": True, "worktree": "/w/d", "born": 1, "need_mem": 8.0}
         # Card free, head not overdue -> exclusive card jobs go ahead of sharing jobs in same rank.
         self.assertEqual([j["pid"] for j in heavy.serve_order([s1, a1, a2], {}, None, 100)], [2, 3, 1])
+        # Relative order before the first sharing job is preserved (CPU does not jump ahead of earlier exclusive).
+        a0 = {**job(5, 0, 2, card=True), "ranked": True, "worktree": "/w/e", "born": 1, "need_mem": 2.0}
+        s2 = {**job(6, 15, 2, share=True, vram=2), "ranked": True, "worktree": "/w/f", "born": 1, "need_mem": 2.0}
+        self.assertEqual([j["pid"] for j in heavy.serve_order([a0, cpu, s2], {}, None, 100)], [5, 4, 6])
         # Card held SHARED -> order unchanged.
         self.assertEqual([j["pid"] for j in heavy.serve_order([s1, a1], {}, heavy.SHARED, 100)], [1, 2])
         # Head overdue (>= 10 min) -> sharing job is not starved by exclusive jobs.
@@ -1094,38 +1106,53 @@ class Counting(unittest.TestCase):
         # Ranks still win: a `first` sharing job stays ahead of a `normal` exclusive job.
         ranks = {"/w/a": ("first", 9999)}
         self.assertEqual([j["pid"] for j in heavy.serve_order([s1, a1], ranks, None, 100)], [1, 2])
+        # Mixed-version compatibility: an old-script card ticket (no `need_mem`, ranked=True) keeps common in_order.
+        old_a = {**job(7, 10, 2, card=True), "ranked": True, "worktree": "/w/g", "born": 1}
+        mixed = [s1, old_a]
+        new_order = heavy.serve_order(mixed, {}, None, 100)
+        old_order = heavy.in_order(mixed, {})
+        self.assertEqual([j["pid"] for j in new_order], [j["pid"] for j in old_order])
+        self.assertIsNone(heavy.refusal(new_order, s1["pid"], 10, QUIET, None, 100))
+        self.assertIn("card", heavy.refusal(old_order, old_a["pid"], 10, QUIET, None, 100))
 
-    def test_short_shared_job_passes_overdue_alone_job_while_long_shared_runs(self):
+    def test_overdue_head_keeps_ten_minute_patience_rule(self):
         alone = {**job(1, 0, 2, card=True), "need_mem": 2.0, "need_vram": 0.0}
-        long_s = {**job(2, 10, 2, share=True, vram=2), "est_dur": 300}
-        short_s = {**job(3, 20, 2, share=True, vram=2), "est_dur": 40}
-        unknown_s = {**job(4, 30, 2, share=True, vram=2)}
-        running = [{**job(9, 0, 2, share=True, vram=2), "started": 500, "est_dur": 400}]  # 300s left at t=600
-        waiting = [alone, long_s, short_s, unknown_s]
-        # At t=600, alone is overdue; short_s (40*1.25=50s < 300s) passes even behind long_s.
-        self.assertIn("card", heavy.refusal(waiting, 2, 10, QUIET, heavy.SHARED, 600, running))
-        self.assertIsNone(heavy.refusal(waiting, 3, 10, QUIET, heavy.SHARED, 600, running))
-        self.assertIn("card", heavy.refusal(waiting, 4, 10, QUIET, heavy.SHARED, 600, running))
-        # Once the running shared job has <= 50s left (t=860, 40s left), short_s no longer passes.
-        self.assertIn("card", heavy.refusal(waiting, 3, 10, QUIET, heavy.SHARED, 860, running))
-
-    def test_short_job_passes_overdue_large_memory_job_when_blocker_outlasts_it(self):
-        big = {**job(1, 0, 12), "need_mem": 12.0}
-        short = {**job(2, 10, 4), "need_mem": 4.0, "est_dur": 40}
-        long_j = {**job(3, 20, 4), "need_mem": 4.0, "est_dur": 400}
-        running = [{**job(9, 0, 10), "started": 500, "need_mem": 10.0, "est_dur": 600}]  # 500s left at t=600
-        # 6 GB free; big needs 12 GB and running 10 GB job has 500s left -> short (50s) passes, long_j does not.
-        self.assertIsNone(heavy.refusal([big, short, long_j], 2, 6, None, None, 600, running))
-        self.assertIn("memory", heavy.refusal([big, short, long_j], 3, 6, None, None, 600, running))
-        # If running job has unknown duration, nothing passes.
-        unknown_run = [{**job(9, 0, 10), "started": 500, "need_mem": 10.0}]
-        self.assertIn("memory", heavy.refusal([big, short], 2, 6, None, None, 600, unknown_run))
+        short_s = {**job(2, 20, 2, share=True, vram=2), "need_mem": 2.0, "need_vram": 1.0}
+        self.assertIsNone(heavy.refusal([alone, short_s], 2, 10, QUIET, heavy.SHARED, 599))
+        self.assertIn("card", heavy.refusal([alone, short_s], 2, 10, QUIET, heavy.SHARED, 600))
 
 
 class WaitAccountingAndReplay(OwnState):
+    def test_gradual_continuous_growth_never_qualifies_as_steady(self):
+        desk = FakeDesk(free=12)
+        _, opts, cmd = heavy.parse(["8", "--share", "--gpu", "4", "--", "echo", "hi"], self.files)
+        run = heavy.Run(desk, self.files, opts, cmd)
+        run.job.update(state="running", started=desk.clock, need_mem=8.0, need_vram=4.0)
+        group = self.at / "cgroup"
+        group.mkdir()
+        run.scope = {"group": group, "max": 8 * GB, "now": 0}
+        start = desk.clock
+        ram_bytes, gpu_mib = 100 * (1 << 20), 100
+        # Grow continuously at 512 KiB per 0.25 s RAM and 12 MiB per 2 s VRAM for 65 seconds.
+        for step in range(260):
+            desk.clock = start + step * 0.25
+            ram_bytes += 512 * 1024
+            (group / "memory.peak").write_text(str(ram_bytes))
+            run.read_peak()
+            if step % 8 == 0:
+                gpu_mib += 12
+                desk.card_now = {**QUIET, "scopes": {run.job["unit"]: gpu_mib}}
+                run.sample_peaks()
+        scope = {"max": 8 * GB, "now": ram_bytes, "peak": ram_bytes}
+        self.assertAlmostEqual(heavy.counted_mem(run.job, scope, desk.clock), 8.0, places=2)
+        self.assertAlmostEqual(heavy.counted_vram(run.job, gpu_mib, desk.clock), 4.0, places=2)
+        # Once growth stops for STEADY seconds, both lower cleanly.
+        desk.clock += heavy.STEADY + 1
+        self.assertLess(heavy.counted_mem(run.job, scope, desk.clock), 1.0)
+        self.assertLess(heavy.counted_vram(run.job, gpu_mib, desk.clock), 1.0)
+
     def test_log_records_share_and_wait_split_and_today_prints_them(self):
         desk = FakeDesk(free=4)
-        # Write today entries with explicit wait split and verify `status --today`.
         entries = [
             {"ended": desk.clock, "worktree": "/w/one", "command": "a", "waited": 180,
              "wait_mem": 120, "wait_card": 60, "wait_order": 0, "ran": 60, "share": True, "limit": False},
@@ -1139,25 +1166,78 @@ class WaitAccountingAndReplay(OwnState):
         text = out.getvalue()
         self.assertIn("Total waited: 7 min (memory 2 min, card 4 min, order 1 min)", text)
         self.assertIn("waited 4 min, ran 0 min, 1 jobs  /w/two", text)
+        # Mixed legacy (without wait_mem) and new entries show legacy waiting explicitly.
+        legacy = {"ended": desk.clock, "worktree": "/w/old", "command": "c", "waited": 600, "ran": 30, "limit": False}
+        with open(self.files.log, "a") as log:
+            log.write(json.dumps(legacy) + "\n")
+        out2 = io.StringIO()
+        with contextlib.redirect_stdout(out2):
+            heavy.main(["status", "--today"], desk, self.files)
+        self.assertIn("Total waited: 17 min (memory 2 min, card 4 min, order 1 min, older 10 min)", out2.getvalue())
 
-    def test_run_records_share_and_wait_split_across_refusal_kinds(self):
+    def test_status_displays_waiting_jobs_in_serve_order(self):
+        desk = FakeDesk()
+        s_proc = subprocess.Popen(["sleep", "60"])
+        a_proc = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(lambda: [(p.kill(), p.wait()) for p in (s_proc, a_proc)])
+        heavy.save(self.files, {**job(s_proc.pid, desk.clock, 2, share=True, vram=2), "born": heavy.born(s_proc.pid),
+                                "state": "waiting", "worktree": "/w/a", "command": "share", "minutes": 10,
+                                "ranked": True, "need_mem": 2.0})
+        heavy.save(self.files, {**job(a_proc.pid, desk.clock + 10, 2, card=True), "born": heavy.born(a_proc.pid),
+                                "state": "waiting", "worktree": "/w/b", "command": "alone", "minutes": 10,
+                                "ranked": True, "need_mem": 2.0})
+        desk.clock += 20
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            heavy.main(["status"], desk, self.files)
+        waiting_section = out.getvalue().split("Waiting:")[1].split("Ranks:")[0]
+        self.assertLess(waiting_section.index(f"{a_proc.pid}:"), waiting_section.index(f"{s_proc.pid}:"))
+
+    def test_run_records_share_and_initial_lock_wait_and_reconciles_rounding(self):
         for each in heavy.SIGNALS:
             self.addCleanup(signal.signal, each, signal.getsignal(each))
-        desk = FakeDesk(free=4)
+        desk = FakeDesk(free=20)
         _, opts, cmd = heavy.parse(["8", "--share", "--gpu", "3", "--", "echo", "hi"], self.files)
         run = heavy.Run(desk, self.files, opts, cmd)
-        run.record_wait("mem", 10)
-        run.record_wait("card", 20)
-        run.record_wait("both", 10)
-        run.record_wait("order", 15)
-        self.assertEqual((run.wait_mem, run.wait_card, run.wait_order), (15.0, 25.0, 15.0))
+        # Simulate 0.9 s initial queue-lock wait before immediate admission.
+        def slow_look():
+            desk.clock += 0.9
+            return None, None
+        run.look = slow_look
+        run.start = lambda: run.job.update(state="running", started=desk.clock)
+        run.wait_turn()
         run.child = object()
-        run.job["started"] = run.job["since"] + 55
-        desk.clock = run.job["started"] + 5
+        desk.clock += 5
         run.close(0)
         logged = heavy.log_lines(self.files)[0][-1]
         self.assertTrue(logged["share"])
-        self.assertEqual((logged["wait_mem"], logged["wait_card"], logged["wait_order"]), (15, 25, 15))
+        self.assertEqual((logged["waited"], logged["wait_mem"], logged["wait_card"], logged["wait_order"]),
+                         (1, 0, 0, 1))
+        # Rounding reconciliation keeps splits summing to waited.
+        run2 = heavy.Run(desk, self.files, opts, cmd)
+        run2.record_wait("mem", 0.4)
+        run2.record_wait("card", 0.4)
+        run2.record_wait("order", 0.4)
+        run2.child = object()
+        run2.job["started"] = run2.job["since"] + 1.2
+        desk.clock = run2.job["started"] + 5
+        run2.close(0)
+        logged2 = heavy.log_lines(self.files)[0][-1]
+        self.assertEqual(logged2["waited"], logged2["wait_mem"] + logged2["wait_card"] + logged2["wait_order"])
+
+    def test_replay_rejects_unadmitted_jobs_and_does_not_clip_peaks(self):
+        impossible = [{"ended": 1000, "worktree": "/w/a", "command": "big", "waited": 0, "ran": 60,
+                       "asked_gb": 25, "peak_gb": 10.0, "card": False, "asked_gpu_gb": 0,
+                       "peak_gpu_gb": None, "exit": 0, "limit": False}]
+        with self.assertRaises(ValueError):
+            replay(impossible, module=heavy, avail_gb=26.0)
+        # Three concurrent jobs whose recorded peaks exceed their caps (8.01 GB each) trip R4 on 24 GB.
+        over = [{"ended": 1060, "worktree": "/w/a", "command": f"j{i}", "waited": 0, "ran": 60,
+                 "asked_gb": 7, "peak_gb": 8.01, "card": False, "asked_gpu_gb": 0,
+                 "peak_gpu_gb": None, "exit": 0, "limit": False} for i in range(3)]
+        res = replay(over, module=heavy, avail_gb=26.0)
+        self.assertGreater(res["ram_overshoots"], 0)
+        self.assertAlmostEqual(res["max_peak_ram_gb"], 24.03, places=2)
 
     def test_replay_reduces_waiting_and_never_exceeds_safe_memory(self):
         # Synthetic burst: repeated 6 GB / 3 GB-VRAM jobs that peak at 1.5 GB / 0.8 GB,

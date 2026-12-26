@@ -18,6 +18,7 @@ Assumptions where `~/.local/state/telperion-heavy/log.jsonl` (pre-R7) lacks fiel
 - **Window:** 24 hours ending 2026-12-26 10:25 CET (`1798190700..1798277100`, 1,411 jobs, real logged wait 43.84 h: 37.75 h card, 6.09 h non-card). Preceding log rows seed history. A wider 43.2 h window covering all 2,529 post-`--share` jobs (real logged wait 56.13 h) was also replayed.
 - **Arrival time:** `ended - ran - waited` (open-loop fixed arrivals).
 - **`share` flag:** `card and (asked_gpu_gb or 0) > 0` (the script defaults `--share` to 2 GB VRAM while `--card` without `--gpu` logs `asked_gpu_gb = 0`; in the real 24 h window, 0 jobs with `asked_gpu_gb == 0` strictly overlapped another card job).
+- **Missing peaks:** In the 24 h window, 4 rows have `peak_gb: null` and 28 card rows have `peak_gpu_gb: null` (short runs that finished before the first sample). Replay substitutes `asked_gb` for missing `peak_gb` and `asked_gpu_gb` for missing `peak_gpu_gb` (which is `0` for exclusive `--card` jobs without `--gpu`), and uses recorded peaks unclipped for R4 safety checks. If any job cannot be admitted on the simulated desk, `replay()` raises `ValueError`.
 - **Desk capacity:** 26 GB available RAM before the 2 GB `RESERVE` (= 24 GB for jobs, matching the log's p99 concurrent `asked_gb = 24` and calibrating the baseline replay to 44.40 h vs real 43.84 h); 10,240 MiB GPU VRAM with 1,800 MiB foreign desktop use (per `docs/heavy-queue.md`, leaving 8.24 GB free before the 1 GB margin). No active ranks, no external `queue.lock` holds, no foreign VRAM > 50 %.
 - **Usage profiles tested (R4 safety):**
   - `const`: each running job sits at its recorded `peak_gb` and `peak_gpu_gb` for its entire run (strictest concurrent-peak test).
@@ -44,7 +45,7 @@ Wait split on `const` (24 h):
 | Baseline (today's rules) | 44.40 h | — | 15.92 GB / 7.95 GB | 0, 0 |
 | + History estimate (`work_key`, 10 runs, 1.25x margin, ignore `<30 s` failures) | 27.72 h | -37.6 % | 16.7 GB / 7.3 GB | 0, 0 |
 | + Steady-peak lowering (60 s settle, 30 s steady, 1.35x margin; GPU only when `>0`) | 16.58 h | -62.7 % | 17.2 GB / 7.4 GB | 0, 0 |
-| + Exclusive card batching (`serve_order`) + short-job backfilling (`can_backfill`) | 16.59 h | -62.6 % | 17.25 GB / 7.39 GB | 0, 0 |
+| + Exclusive card batching (`serve_order`, same rank when card is free and head not overdue) | 16.59 h | -62.6 % | 17.25 GB / 7.39 GB | 0, 0 |
 
 ## Sensitivity across desk capacities and full 43.2 h log (`const`)
 
