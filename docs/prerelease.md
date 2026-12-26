@@ -6,7 +6,8 @@ release. It is published only when the owner asks, by dispatching
 `.github/workflows/release.yml`, which then runs only its `prerelease`
 job; nothing publishes one on a push or on a schedule. The released
 package is unchanged: `release.yml` still publishes it from a green master
-Tests run, under `latest`.
+Tests run, under `latest`, and then makes the version's GitHub release
+page ("A release's page" below). A prerelease gets no page.
 
 ## Publishing one
 
@@ -64,6 +65,26 @@ npm install telperion@0.1.4    # or an exact one
 
 `npm dist-tag rm telperion next` takes the `next` tag off npm; it is
 optional, since nothing installs `next` unless it asks for it.
+
+## A release's page
+
+After a release is on npm, `release.yml` makes its GitHub release page.
+The text comes from `CHANGELOG.md` by itself: the opening of the version's
+section, which is what stands between its date and its first `###` heading,
+or the whole section when it has none. Before it goes the install line, with
+the three.js version the README names, and after it a link to all changes.
+Write the opening for somebody who decides whether to update.
+
+`node scripts/release-page.mjs` prints the page for the version in
+`package.json`. The `package` job of the Tests run does the same and shows
+the page in the run's summary; it is red when the version has no section or
+an empty opening, so the pull request that raises the version is refused
+rather than the release.
+
+When the publish went through and the page did not, run the failed Release
+run again: it finds the version on npm and its tag on the tested commit, and
+makes the page alone. It never changes a page that is there, so a correction
+made by hand on GitHub stays.
 
 ## Authentication
 

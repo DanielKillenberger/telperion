@@ -28,6 +28,11 @@ Owner, 26 Dec 2026: "we should have as little waiting as possible".
 - Checked on 26 Dec 2026 at 371b7b033: `tests.yml` computes keys for `rust-core`, `rust-render`, `rust-wasm`, `rust-tune` and `node` only. Pull requests #401, #403 and #406, which change only Python scripts and docs, each waited for both browser jobs.
 - Runs of one branch cancel each other, so a push during the wait starts the whole time again.
 
+## Friction
+
+- Each proof of a change to the browser jobs waited for the jobs themselves, 53 minutes in one run: fixed by #411, which runs them in parts.
+- A file trace of `test:three` ran over an hour on a runner and showed nothing until its end: a one-off, no action.
+
 ## Open Questions
 
 None.
