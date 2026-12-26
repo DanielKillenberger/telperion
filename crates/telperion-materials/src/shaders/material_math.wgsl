@@ -16,12 +16,19 @@ fn bark_hash(p: vec2f) -> f32 {
     return fract((q.x + q.y) * q.z);
 }
 
+// The cell `step` away, reached in whole numbers. A compiler may work out
+// `(cell + 1.0) * k` as `cell * k + k`, whose last bit differs: the hash then
+// reads one corner two ways from its two sides, and the noise steps there.
+fn bark_beside(cell: vec2f, step: vec2i) -> vec2f {
+    return vec2f(vec2i(cell) + step);
+}
+
 fn bark_noise(t: f32) -> f32 {
-    let cell = floor(t);
+    let cell = vec2f(floor(t), 7.0);
     let f = fract(t);
     return mix(
-        bark_hash(vec2f(cell, 7.0)),
-        bark_hash(vec2f(cell + 1.0, 7.0)),
+        bark_hash(bark_beside(cell, vec2i(0, 0))),
+        bark_hash(bark_beside(cell, vec2i(1, 0))),
         f * f * (3.0 - 2.0 * f),
     );
 }
@@ -31,8 +38,8 @@ fn bark_noise2(p: vec2f) -> f32 {
     let f = fract(p);
     let w = f * f * (3.0 - 2.0 * f);
     return mix(
-        mix(bark_hash(c), bark_hash(c + vec2f(1.0, 0.0)), w.x),
-        mix(bark_hash(c + vec2f(0.0, 1.0)), bark_hash(c + vec2f(1.0, 1.0)), w.x),
+        mix(bark_hash(bark_beside(c, vec2i(0, 0))), bark_hash(bark_beside(c, vec2i(1, 0))), w.x),
+        mix(bark_hash(bark_beside(c, vec2i(0, 1))), bark_hash(bark_beside(c, vec2i(1, 1))), w.x),
         w.y,
     );
 }
@@ -199,10 +206,10 @@ fn bark_ibl_ggx_weights(nv: f32, rough: f32, f0: f32) -> vec2f {
 fn cork_filtered(p: vec2f, width: vec2f) -> vec3f {
     let c = floor(p);
     let f = fract(p);
-    let a = bark_hash(c);
-    let b = bark_hash(c + vec2f(1.0, 0.0));
-    let d = bark_hash(c + vec2f(0.0, 1.0));
-    let e = bark_hash(c + vec2f(1.0, 1.0));
+    let a = bark_hash(bark_beside(c, vec2i(0, 0)));
+    let b = bark_hash(bark_beside(c, vec2i(1, 0)));
+    let d = bark_hash(bark_beside(c, vec2i(0, 1)));
+    let e = bark_hash(bark_beside(c, vec2i(1, 1)));
     let w = f * f * (3.0 - 2.0 * f);
     let slope = 6.0 * f * (1.0 - f);
     let rows = mix(vec2f(a, d), vec2f(b, e), w.x);

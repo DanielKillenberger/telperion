@@ -314,6 +314,39 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     assert!(rows.iter().any(|v| v[2] > 0.7));
 }
 
+/// Value noise reads each lattice corner from the cells on both sides of it. A
+/// device's compiler may round the neighbour's place otherwise than the cell's
+/// own, and the hash turns the last bit into another value: a level line across
+/// the bark. Both sides of 8,192 cell edges, up to 300 cells along.
+#[test]
+fn bark_noise_does_not_step_from_one_cell_to_the_next() {
+    let gpu = match pollster::block_on(crate::Gpu::request(None)) {
+        Ok(gpu) => gpu,
+        Err(error) => return println!("skipped: {error}"),
+    };
+    let probe = r#"
+        @group(0) @binding(0) var<storage, read_write> out: array<vec4f>;
+        @compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) id: vec3u) {
+            let x = f32(id.x % 28u) - 13.5;
+            let edge = f32(1u + id.x / 28u);
+            let below = vec2f(x, edge - 0.00005);
+            let above = vec2f(x, edge + 0.00005);
+            out[id.x] = vec4f(
+                abs(bark_noise2(below) - bark_noise2(above)),
+                abs(bark_noise(below.y) - bark_noise(above.y)),
+                abs(cork_filtered(below, vec2f(0.0)).x - cork_filtered(above, vec2f(0.0)).x),
+                bark_noise2(below));
+        }
+    "#;
+    let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
+    let raw = compute_probe(&gpu, source, 128, 8192);
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    let worst = |i: usize| rows.iter().map(|r| r[i]).fold(0.0, f32::max);
+    assert!(rows.iter().any(|r| r[3] > 0.7), "the noise was not drawn");
+    let steps = [worst(0), worst(1), worst(2)];
+    assert!(steps.iter().all(|&s| s < 1e-3), "steps of {steps:?}");
+}
+
 fn compute_probe(gpu: &crate::Gpu, source: String, groups: u32, rows: u64) -> Vec<u8> {
     use crate::{buffer, shaders};
     let shader = shaders::module(gpu, "probe", source);
