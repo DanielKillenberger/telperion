@@ -94,6 +94,21 @@ fn a_second_cut_on_a_cut_limb_lands_where_it_is_picked() {
 }
 
 #[test]
+fn bending_the_drawn_tree_moves_no_joint_along_its_segment() {
+    let shares = |amplitude: f64| {
+        let tree = grown(|family| {
+            family.skeleton.bias.supernatural.enabled = true;
+            family.skeleton.bias.supernatural.writhe_amplitude = amplitude;
+        });
+        let pieces = super::Wood::of(&tree).unwrap().pieces;
+        pieces.iter().map(|p| (p.from, p.to)).collect::<Vec<_>>()
+    };
+    let straight = shares(0.0);
+    assert!(straight.iter().any(|&(from, _)| from > 0.0));
+    assert_eq!(straight, shares(0.165));
+}
+
+#[test]
 fn a_ray_beside_the_tree_meets_nothing_and_a_wide_one_reaches_it() {
     let mut tree = grown(|_| {});
     let aim = 0.2 * top(&tree);
