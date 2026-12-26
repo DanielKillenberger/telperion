@@ -72,19 +72,21 @@ jobs:
       rust-wasm: ${{ steps.rust-wasm.outputs.cache-hit == 'true' }}
       rust-tune: ${{ steps.rust-tune.outputs.cache-hit == 'true' }}
       node: ${{ steps.node.outputs.cache-hit == 'true' }}
+      bindings: ${{ steps.bindings.outputs.cache-hit == 'true' }}
       rust-all: ${{ steps.rust-core.outputs.cache-hit == 'true' && steps.rust-render.outputs.cache-hit == 'true' && steps.rust-wasm.outputs.cache-hit == 'true' && steps.rust-tune.outputs.cache-hit == 'true' }}
       rust-core-key: ${{ steps.keys.outputs.rust-core }}
       rust-render-key: ${{ steps.keys.outputs.rust-render }}
       rust-wasm-key: ${{ steps.keys.outputs.rust-wasm }}
       rust-tune-key: ${{ steps.keys.outputs.rust-tune }}
       node-key: ${{ steps.keys.outputs.node }}
+      bindings-key: ${{ steps.keys.outputs.bindings }}
     steps:
       - uses: actions/checkout@v7
 
       - id: keys
         name: Compute the receipt keys
         run: |
-          for suite in rust-core rust-render rust-wasm rust-tune node; do
+          for suite in rust-core rust-render rust-wasm rust-tune node bindings; do
             echo "$suite=$(node scripts/ci-key.mjs "$suite")" >> "$GITHUB_OUTPUT"
           done
 
@@ -118,6 +120,12 @@ jobs:
           path: ${{ runner.temp }}/receipts/node
           key: ${{ steps.keys.outputs.node }}
           lookup-only: true
+      - id: bindings
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/receipts/bindings
+          key: ${{ steps.keys.outputs.bindings }}
+          lookup-only: true
 
       - name: Report the receipts
         env:
@@ -127,13 +135,14 @@ jobs:
             rust-wasm ${{ steps.keys.outputs.rust-wasm }} ${{ steps.rust-wasm.outputs.cache-hit == 'true' }}
             rust-tune ${{ steps.keys.outputs.rust-tune }} ${{ steps.rust-tune.outputs.cache-hit == 'true' }}
             node ${{ steps.keys.outputs.node }} ${{ steps.node.outputs.cache-hit == 'true' }}
+            bindings ${{ steps.keys.outputs.bindings }} ${{ steps.bindings.outputs.cache-hit == 'true' }}
         run: |
           while read -r suite key hit; do
             case $hit in
-              true) echo "$suite: receipt $key found, the suite is skipped." ;;
-              *) echo "$suite: receipt $key missing, the suite runs." ;;
+              true) echo "- $suite: receipt $key found, the suite is skipped." ;;
+              *) echo "- $suite: receipt $key missing, the suite runs." ;;
             esac
-          done <<< "$RECEIPTS"
+          done <<< "$RECEIPTS" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Each Rust crate without a receipt runs under cargo-nextest on standard
   # runners (.github/actions/nextest): the core crate as four count partitions
@@ -305,75 +314,113 @@ jobs:
             npm test
             npm run typecheck
 
-  # The binding in a headless Chromium with no WebGPU, on every run: the node
-  # receipt certifies npm test, not this suite, so no receipt skips it.
+  # The binding in a headless Chromium with no WebGPU, and the Three.js tree
+  # there with WebGL 2 on its software renderer. The installed three is the
+  # lowest the package's peer range allows. The site is built for the last
+  # command, which checks the Studio's GLB export and colliders on it.
   # tests/browser/field.mjs needs WebGPU and runs in no job (docs/gpu-tests.md).
+  # The trees that take long are drawn one to a part (scripts/test-three.mjs),
+  # and the first part does all the rest.
   bindings:
+    name: bindings ${{ matrix.part }}/4
+    needs: receipts
+    if: needs.receipts.outputs.bindings != 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install
-
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/browser
         with:
-          cache-on-failure: true
+          suite: bindings
 
-      - uses: ./.github/actions/wasm-bindgen
+      - run: npm run test:three -- --part=${{ matrix.part }}/${{ strategy.job-total }}
 
-      - uses: actions/setup-node@v7
+      - if: matrix.part == 1
+        run: |
+          npm run test:bindings
+          npm run site:build
+          npm run studio:export:verify
+
+  # The newest three.js, npm's `latest` tag at the moment of the run, is an
+  # input of three-newest that no commit holds. It is read in a job of its own,
+  # so that npm out of reach stops that suite and no other.
+  three-receipt:
+    runs-on: ubuntu-latest
+    outputs:
+      hit: ${{ steps.receipt.outputs.cache-hit == 'true' }}
+      key: ${{ steps.key.outputs.key }}
+      three: ${{ steps.key.outputs.three }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: key
+        name: Compute the receipt key with npm's newest three
+        run: |
+          three=$(npm view three dist-tags.latest)
+          key=$(node scripts/ci-key.mjs three-newest "$three")
+          printf '%s\n' "three=$three" "key=$key" >> "$GITHUB_OUTPUT"
+
+      - id: receipt
+        uses: actions/cache/restore@v6
         with:
-          node-version-file: package.json
-          cache: npm
+          path: ${{ runner.temp }}/receipts/three-newest
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
 
-      - run: npm ci
+      - name: Report the receipt
+        env:
+          SAID: >-
+            - three-newest on three ${{ steps.key.outputs.three }}: receipt ${{ steps.key.outputs.key }}
+            ${{ steps.receipt.outputs.cache-hit == 'true' && 'found, the suite is skipped.' || 'missing, the suite runs.' }}
+        run: echo "$SAID" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - run: npx playwright install --with-deps chromium
-
-      - name: The binding suite
-        run: npm run test:bindings
-
-      # WebGL 2 on Chromium's software renderer: no adapter, no WebGPU. The
-      # installed three is the lowest the package's peer range allows.
-      - name: The Three.js tree on the lowest three
-        run: npm run test:three
-
-      - name: Build site assets for Studio export verification
-        run: npm run site:build
-
-      - name: Studio GLB export and collider browser verification
-        run: npm run studio:export:verify
-
-  # The same tree on the newest three: npm's `latest` tag at the moment of the
-  # run. A job of its own, so that a new release of three.js shows as red
-  # here and nowhere else, and its message says that the change is not at
-  # fault. three's install scripts do not run, and the job holds no secret.
+  # The same tree on the newest three. A job of its own, so that a new release
+  # of three.js shows as red here and nowhere else, and its message says that
+  # the change is not at fault. three's install scripts do not run, and the
+  # job holds no secret.
   three-newest:
+    name: three-newest ${{ matrix.part }}/4
+    needs: three-receipt
+    if: needs.three-receipt.outputs.hit != 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install
-
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/browser
         with:
-          cache-on-failure: true
+          suite: three-newest
 
-      - uses: ./.github/actions/wasm-bindgen
+      - run: npm run test:three -- --newest=${{ needs.three-receipt.outputs.three }} --part=${{ matrix.part }}/${{ strategy.job-total }}
 
-      - uses: actions/setup-node@v7
+  # A browser suite's receipt is written once all of its parts are green.
+  browser-receipts:
+    needs: [receipts, three-receipt, bindings, three-newest]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - if: needs.bindings.result == 'success'
+        uses: ./.github/actions/suite
         with:
-          node-version-file: package.json
-          cache: npm
-
-      - run: npm ci
-
-      - run: npx playwright install --with-deps chromium
-
-      - name: The Three.js tree on the newest three
-        run: npm run test:three -- --newest
+          suite: bindings
+          key: ${{ needs.receipts.outputs.bindings-key }}
+          hit: ${{ needs.receipts.outputs.bindings }}
+          run: echo "bindings is green in all of its parts."
+      - if: needs.three-newest.result == 'success'
+        uses: ./.github/actions/suite
+        with:
+          suite: three-newest
+          key: ${{ needs.three-receipt.outputs.key }}
+          hit: ${{ needs.three-receipt.outputs.hit }}
+          run: echo "three-newest is green in all of its parts."
 
   # The package, built once per commit. Its tarball is what the tests below
   # load and what release.yml publishes: test:dist runs on the dist unpacked
