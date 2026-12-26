@@ -1,7 +1,8 @@
 //! What a cut leaves of the fine twigs, on the tree as it is drawn.
 use super::Solid;
 use crate::mesh::{Foliage, GrowthSession, TreeMesh};
-use crate::over_seeds::over_seeds;
+use crate::over_seeds::{over_seeds, worst_of};
+use crate::pipeline::surface::{Curve, CurvePoint, CurveRun};
 use crate::presets::{Family, Preset};
 
 /// A species, its age and its seed.
@@ -90,8 +91,25 @@ fn overshoot(tree: &TreeMesh, region: &Solid, stalk: f64) -> (f64, f64) {
     (wood.fold(f64::MIN, f64::max), foot)
 }
 
-/// The deepest anything drawn lies inside any of the six cuts of `tree`.
-fn deepest(tree: Specimen) -> f64 {
+fn points<'a>(curve: &'a Curve, run: &CurveRun) -> &'a [CurvePoint] {
+    &curve.points[run.first as usize..][..run.count as usize]
+}
+
+/// The limbs and twigs that end in a cut face, each with the wood on it.
+fn faced(curve: &Curve) -> impl Iterator<Item = (&CurveRun, Vec<&[CurvePoint]>)> {
+    let mut borne = vec![Vec::new(); curve.runs.len()];
+    for run in &curve.runs {
+        if let Some(on) = borne.get_mut(run.parent as usize) {
+            on.push(points(curve, run));
+        }
+    }
+    let runs = curve.runs.iter().zip(borne);
+    runs.filter(|(run, _)| run.cut)
+}
+
+/// The deepest anything drawn lies inside any of the six cuts of `tree`, and
+/// the deepest wood on a limb with a cut face does.
+fn deepest(tree: Specimen) -> (f64, f64) {
     let bloom = tree.0.parameters().bloom;
     let stalk = bloom.rachis + bloom.pedicel;
     let whole = grown(tree, 0.).drawn_growth(tree.1).unwrap();
@@ -100,24 +118,76 @@ fn deepest(tree: Specimen) -> f64 {
         session.cut(&region).unwrap();
         let left = session.drawn_growth(tree.1).unwrap();
         let (wood, foot) = overshoot(&left, &region, stalk);
-        println!("{tree:?} {name}: wood {wood:.4} m, feet {foot:.4} m");
-        wood.max(foot)
+        let on = faced(&left.curve).flat_map(|(_, on)| on).flatten();
+        let side = worst_of(on.map(|p| depth(&region, p.centre) - p.radius));
+        println!("{tree:?} {name}: wood {wood:.4} m, feet {foot:.4} m, at a face {side:.4} m");
+        (wood.max(foot), side)
     });
-    deep.fold(f64::MIN, f64::max)
+    deep.fold((f64::MIN, f64::MIN), |a, b| (a.0.max(b.0), a.1.max(b.1)))
 }
+
+/// A leaf's place is stored to a step of the crown's box.
+const STEP: f64 = 1e-3;
 
 #[test]
 fn a_cut_leaves_nothing_drawn_inside_it() {
-    // A leaf's place is stored to a step of the crown's box.
-    const STEP: f64 = 1e-3;
     for tree in &TREES[..2] {
-        assert!(deepest(*tree) <= STEP);
+        assert!(deepest(*tree).0 <= STEP);
     }
-    // In about one cut of ten a side twig stands at the very end of a spruce's
-    // limb, footed half the limb's radius out along itself, up to a centimetre
-    // past the face: 15 of 24 spruces are clean of it.
-    let spruce = |seed| deepest((Preset::NorwaySpruce, 30., seed));
-    over_seeds("a cut spruce", 8, STEP, spruce).holds(2, 0.02);
+    let mut side = Vec::new();
+    // On an uncut limb that all but touches the cut, a side twig may be footed
+    // past it, hidden in that limb's own wood: 1 of 144 cuts, by 7 mm.
+    let spruce = |seed| {
+        let (all, at_face) = deepest((Preset::NorwaySpruce, 30., seed));
+        side.push(at_face);
+        all
+    };
+    over_seeds("a cut spruce", 16, STEP, spruce).holds(13, 0.015);
+    assert!(
+        worst_of(side) <= STEP,
+        "a side twig is footed past the face"
+    );
+}
+
+/// The share of a cut tree's faces with wood of a side twig or limb more than
+/// half the face's radius in front of them, within their outline.
+fn grown_over(tree: Specimen) -> f64 {
+    let whole = grown(tree, 0.).drawn_growth(tree.1).unwrap();
+    let (mut faces, mut over) = (0, 0);
+    for (_, region) in regions(&whole) {
+        let mut session = grown(tree, 0.);
+        session.cut(&region).unwrap();
+        let curve = session.drawn_growth(tree.1).unwrap().curve;
+        for (run, on) in faced(&curve) {
+            let [.., below, end] = points(&curve, run) else {
+                unreachable!("a run has two points")
+            };
+            let out = (end.centre - below.centre).normalized();
+            // The wood between two rings, to its side nearest the way out.
+            let crosses = |w: &[CurvePoint]| {
+                let along = (w[1].centre - w[0].centre).normalized().dot(out);
+                let side = w[0].radius.min(w[1].radius) * (1. - along * along).max(0.).sqrt();
+                (0..=20).any(|k| {
+                    let p = w[0].centre.lerp(w[1].centre, f64::from(k) / 20.) - end.centre;
+                    let ahead = p.dot(out);
+                    let aside = (p - out * ahead).length();
+                    aside < end.radius && ahead + side > 0.5 * end.radius
+                })
+            };
+            faces += 1;
+            over += usize::from(on.iter().any(|on| on.windows(2).any(crosses)));
+        }
+    }
+    println!("{tree:?}: {over} of {faces} faces grown over");
+    over as f64 / faces as f64
+}
+
+#[test]
+fn no_twig_stands_on_a_cut_face() {
+    // What is left are side limbs of the tree's own that leave just below the
+    // cut, and forks a millimetre or two below the end of a cut twig.
+    let oak = |seed| grown_over((Preset::OregonWhiteOak, 40., seed));
+    over_seeds("an oak's cut faces", 8, 0.02, oak).holds(8, 0.02);
 }
 
 #[test]
