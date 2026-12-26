@@ -162,6 +162,15 @@ The review found that equal depth does not say whose a sample is: where two leav
 
 The fix costs 0.2 ms above and 0.2 to 0.3 on the ground. Every pass of this run, the shadow and the choosing of leaves too, was slower than in the run before (shadow 1.9 against 1.7 ms), so its figures compare with each other, not with the tables above.
 
+**Today and as built in one job** (today, built, today; other jobs paused for each timed stretch but still holding card memory, and the desktop drawing meanwhile; four of today's stretches, which the queue called disturbed, are left out):
+
+| ms on the card | above | ground |
+|---|---|---|
+| today (base `2b87f7229`) | 19.6 | 35.5 to 36.3 |
+| **as built** | **16.6 to 16.7** | **28.1 to 28.7** |
+
+So the picture from above is under 16.7 ms by 1 ms on a calm card and only just on a busy one; 95 of 100 pictures took at most 16.8 ms calm and 17.7 busy. The saving is 3 to 4 ms above and 7 to 9 on the ground, whichever run one takes.
+
 **The picture:** wind still, the same 21 pictures at 2560x1440. As built, two rounds equal one round to the pixel in all of them, where up to 314 pixels differed before; the beech's first picture differs from itself by 27, because a tree was still arriving, and by the same 27 here. Against today at most 5,131 of 3.7 million pixels (0.14 %) differ by more than 8 of 255.
 
 **Memory:** the records take 70.6 MB in this wood, at 68 bytes a leaf. They are kept to 95 MB, some 1.4 million leaves; leaves past that are worked out where they are drawn, as all were before.
