@@ -477,7 +477,7 @@ fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
         holds(&name, &g);
         for (step, above) in g.steps.iter().zip(from_above(&g)) {
             println!("  {:.2} m from above {above:.3}", step.error);
-            assert!((0.85..1.15).contains(&above), "{name}: {above} from above");
+            assert!((0.88..1.12).contains(&above), "{name}: {above} from above");
         }
         let tall = 6.0 * highest(&g.curve) / g.steps[0].error;
         let triangles = g.steps[0].foliage.indices.len() / 3 + g.steps[0].wood.indices.len() / 3;

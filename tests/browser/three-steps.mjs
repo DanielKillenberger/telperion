@@ -11,7 +11,8 @@ import { pathToFileURL } from 'node:url';
  * `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env STEPS_TREES=grown npm run test:three -- three-steps`. */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 /* What a step may miss of the tree: pixels at its top, and a share of its light. */
-const BAR = { top: 2, with: [0.9, 1.1], against: [0.9, 1.1] };
+const BAR = { top: 2, cover: [0.95, 1.05], least: 0.9, above: [0.95, 1.05], with: [0.9, 1.1], against: [0.9, 1.1], overhead: [0.9, 1.1] };
+const LIGHT = [['with', 'with the sun'], ['against', 'against the sun'], ['overhead', 'from above']];
 /* The steps that may miss it, by name, and how far each (host, 25 Dec 2026).
  * A top of one shoot moves by a pixel more in so small a crown. */
 const YOUNG = { top: 3 };
@@ -51,6 +52,7 @@ const trees = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringi
   { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, api: 'nodes' },
 ]));
 const args = (process.env.STEPS_ARGS ?? (grown ? ON_CARD : undefined))?.split(' ') ?? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+const within = (share, [low, high]) => share >= low && share <= high;
 const percent = share => `${(100 * share).toFixed(1)} %`;
 
 /** What a step misses the bar by, in words. A bare tree is held to its shape
@@ -61,9 +63,10 @@ function faults(tree, bare, s) {
   const held = [
     [s.top <= Math.max(bar.top, 0.015 * s.height), `its top is ${s.top} of ${s.height} pixels off`],
     [s.outline <= Math.max(2, 0.025 * s.height), `its outline is ${s.outline.toFixed(1)} of ${s.height} pixels off`],
-    [s.cover >= 0.95 && s.cover <= 1.05, `it covers ${percent(s.cover)} of what the tree does`],
-    [s.least >= 0.9, `from one side it covers ${percent(s.least)}`],
-    ...(bare ? [] : s.light).map((l, k) => [l >= bar[k ? 'against' : 'with'][0] && l <= bar[k ? 'against' : 'with'][1], `${k ? 'against' : 'with'} the sun it is ${percent(l)} as bright`]),
+    [within(s.cover, bar.cover), `it covers ${percent(s.cover)} of what the tree does`],
+    [s.least >= bar.least, `from one side it covers ${percent(s.least)}`],
+    [!s.far || within(s.above, bar.above), `from above it covers ${percent(s.above)}`],
+    ...(bare ? [] : s.light).map((l, k) => [within(l, bar[LIGHT[k][0]]), `${LIGHT[k][1]} it is ${percent(l)} as bright`]),
   ];
   return held.filter(([ok]) => !ok).map(([, why]) => `${step}: ${why}`);
 }
@@ -83,7 +86,7 @@ try {
     console.log(`${name}, on ${r.adapter}, ${((performance.now() - start) / 1000).toFixed(0)} s`);
     if (!r.report.length) said.push(`${name} has no step`);
     for (const s of r.report) {
-      console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}, top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px, light ${s.light.map(percent).join(' and ')} (the tree in the same pixels ${s.full.map(percent).join(' and ')})`);
+      console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.far ? `, above ${percent(s.above)}` : ''}, top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px, light ${s.light.map(percent).join(' and ')} (the tree in the same pixels ${s.full.map(percent).join(' and ')})`);
       said.push(...faults(name, r.bare, s));
     }
   }
