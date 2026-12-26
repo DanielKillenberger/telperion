@@ -30,7 +30,7 @@ Minutes of each part in two full runs on 26 Dec 2026, the two attempts of [run 5
 
 A third full run, the push of bcf53685a ([run 52018576824](https://github.com/DanielKillenberger/telperion/actions/runs/52018576824)), had its slowest part at 23.3 minutes.
 
-In one piece, `bindings` took 58.2 minutes and `three-newest` 37.1 in the last run before ([run 52010165465](https://github.com/DanielKillenberger/telperion/actions/runs/52010165465/attempts/1)). The bar of 25 minutes holds, with 1.5 to spare on the slowest runner seen: the same part took from 10.8 to 23.5 minutes. Drawing several trees at once on one runner gained nothing, since the software renderer already uses every core.
+In one piece, `bindings` took 58.2 minutes and `three-newest` 37.1 in the last run before ([run 52010165465](https://github.com/DanielKillenberger/telperion/actions/runs/52010165465/attempts/1)). The bar of 25 minutes holds, with 1.5 to spare on the slowest runner seen: the same part took from 10.8 to 23.5 minutes. Drawing several trees at once on one runner gained nothing, since the software renderer already uses every core. Leaving the shadows out of pictures that are read for their shape alone saved about 3 %, so they stay in.
 
 ## Minutes from push to green (R6)
 

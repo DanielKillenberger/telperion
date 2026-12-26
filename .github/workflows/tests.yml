@@ -435,6 +435,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # A version with nothing to say in CHANGELOG.md is refused here, before
+      # release.yml has it on npm. The page is in the run's summary.
+      - name: The version's GitHub release page has its text
+        run: node scripts/release-page.mjs >> "$GITHUB_STEP_SUMMARY"
+
       # The build, from the toolchain to the size check; its env reaches the
       # size check, which reads the base artifact and the PR's Decisions.
       - uses: ./.github/actions/package

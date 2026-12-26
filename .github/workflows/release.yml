@@ -10,6 +10,11 @@ name: Release
 # written. The tag is pushed before the publish, so a rerun after a failed
 # publish finds its own tag and converges.
 #
+# After the publish the version gets its GitHub release page, written from its
+# section in CHANGELOG.md (scripts/release-page.mjs). A run that finds the
+# version on npm, its tag on the tested commit and no page makes the page
+# alone. A page that is there is never changed.
+#
 # The publish authenticates by npm trusted publishing: the job's OIDC token
 # (id-token: write, npm 11.5.1 or later, Node 22.14 or later) under the
 # trusted publisher configured on npmjs.com for this repository and this
@@ -76,12 +81,17 @@ jobs:
           tagged=$(git ls-remote --tags origin | awk -v t="refs/tags/$tag" '$2 == t "^{}" { p = $1 } $2 == t { l = $1 } END { print p ? p : l }')
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          newest=$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -n1)
+          echo "latest=$([ "$newest" = "$version" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          case "$version" in *-*) page=false ;; *) page=true ;; esac
           if [ "$on_npm" = true ]; then
             echo "$version is already on npm; nothing is published."
             echo "publish=false" >> "$GITHUB_OUTPUT"
+            if [ "$tagged" != "$HEAD_SHA" ]; then page=false; fi
+            echo "page=$page" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "$(printf '%s\n%s\n' "$latest" "$version" | sort -V | tail -n1)" != "$version" ]; then
+          if [ "$newest" != "$version" ]; then
             echo "::error::$version is lower than npm's latest $latest; nothing is published"
             exit 1
           fi
@@ -91,6 +101,7 @@ jobs:
           fi
           echo "$version is new (npm's latest is $latest); $HEAD_SHA publishes it."
           echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "page=$page" >> "$GITHUB_OUTPUT"
           echo "tagged=${tagged:+true}" >> "$GITHUB_OUTPUT"
 
       # A suite is green for the commit when its jobs in the Tests run
@@ -183,6 +194,21 @@ jobs:
         env:
           TARBALL: telperion-${{ steps.version.outputs.version }}.tgz
         run: npm publish --provenance --access public "./$TARBALL"
+
+      # Last, so that a page never stands for a version npm does not have.
+      - if: steps.version.outputs.page == 'true'
+        name: Create the version's GitHub release page
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          LATEST: ${{ steps.version.outputs.latest }}
+        run: |
+          pages=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if grep -qxF "$TAG" <<< "$pages"; then
+            echo "$TAG has its page, which stays as it is."
+            exit 0
+          fi
+          node scripts/release-page.mjs > "$RUNNER_TEMP/page.md"
+          gh release create "$TAG" --verify-tag --title "${TAG#v}" --latest="$LATEST" --notes-file "$RUNNER_TEMP/page.md"
 
   # The prerelease: the dispatched commit, built as the Tests package job
   # builds it, published under next. A version without -next., a tag other
