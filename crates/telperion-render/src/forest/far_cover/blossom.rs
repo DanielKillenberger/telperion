@@ -1,7 +1,7 @@
 //! A cherry in blossom is as full, and of the same colour, far away as it is
 //! with every petal drawn: through its season, and on the way to it.
 use super::{a_far_tree_is_as_full, colour, drawn, gliding, hidden, hides, under, Subject};
-use super::{Bar, TierPolicy, COARSER, DISTANCES, SUNS};
+use super::{TierPolicy, COARSER, DISTANCES, SUNS};
 use crate::forest::{
     tree::{blossoms, Part},
     ForestRenderer, ForestTier, TreePlacement,
@@ -18,20 +18,14 @@ fn sargent() -> Family {
 
 #[test]
 fn a_far_sargent_cherry_in_blossom_is_as_full_as_the_tree_it_is() {
-    let begun = Bar {
-        cover: 0.95..=1.08,
-        light: 0.8..=1.2,
-    };
+    let begun = [0.95..=1.08, 0.8..=1.2];
     a_far_tree_is_as_full("Sargent cherry", Subject::of(sargent()), &DISTANCES, begun);
 }
 
 #[test]
 fn a_far_yoshino_cherry_in_blossom_is_as_full_as_the_tree_it_is() {
     let family = Preset::YoshinoCherry.parameters();
-    let begun = Bar {
-        cover: 0.95..=1.08,
-        light: 0.8..=1.2,
-    };
+    let begun = [0.95..=1.08, 0.8..=1.2];
     a_far_tree_is_as_full("Yoshino cherry", Subject::of(family), &DISTANCES, begun);
 }
 
@@ -80,8 +74,10 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
                     "{stage} {distance} m x{coarser}: {share:.3} of all, \
                      cover {cover:.3}, colour {hue:.2?}"
                 );
-                // The last petals, a fourteenth of all, are fewer still by
-                // coarser groups, and those left are darker.
+                // The last petals cover a fourteenth of what all do. At 100 m
+                // coarser groups show 0.24 of them where the finest show 0.37,
+                // and those left have 0.84 of their green: too few pixels to
+                // see it by, so 0.8 is enough for this stage.
                 let few = coarser > 1.0 && share < 0.1;
                 let least = if few { 0.8 } else { 0.9 };
                 // Too few to see have no colour to speak of.

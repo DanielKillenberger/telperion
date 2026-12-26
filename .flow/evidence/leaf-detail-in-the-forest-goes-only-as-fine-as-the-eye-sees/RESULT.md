@@ -61,6 +61,9 @@ within R2's 3 % of cover and 5 % of light. These do not (light is against the fu
 | Ghost gum, far | 25 m, behind | -5.6 % (1.06 to 1.00) | +5.1 % |
 | Myrtle | 25 and 50 m, behind | -5.3 % (1.12 to 1.06, 0.96 to 0.91) | +1.8 % |
 
+A cherry with its last petals, which cover 7 % of what full blossom does, shows 0.24 of them at 100 m where it showed 0.37, and
+their green falls to 0.84 of the full tree's. The test holds this stage at factor 2 to 0.8 in colour, the others to 0.9.
+
 At 5 and 10 m near trees do not change: spruce, birch, oak, cherry, lime, palm and frangipani are the same to the pixel, but
 for one rounding; the witch hazel, not yet large there, changes a little. The windmill palm is the same at every distance.
 Seen in the pictures: at 25 m the shoots at the spruce's tips are plain strokes; at 50 m the leaves of oak and witch hazel are

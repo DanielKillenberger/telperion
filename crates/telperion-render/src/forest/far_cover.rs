@@ -220,10 +220,7 @@ fn under((_, sun_azimuth, sun_elevation): (&str, f64, f64)) -> SceneRow {
 }
 
 /// How full a tree may be drawn for the tree it is, and how bright beyond 25 m.
-struct Bar {
-    cover: RangeInclusive<f64>,
-    light: RangeInclusive<f64>,
-}
+type Bar = [RangeInclusive<f64>; 2];
 
 fn a_far_preset_is_as_full(preset: Preset, age: f64, begun: Bar) {
     a_far_tree_is_as_full(
@@ -251,10 +248,8 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
     // A full tree too stops drawing its twigs once they are thin, which the
     // groups go on standing for: they cover up to 7 % more of a tree in blossom
     // than it does. It is less than of the tree on a picture four times larger.
-    let finest = Bar {
-        cover: if blossoms { 0.95..=1.08 } else { 0.95..=1.05 },
-        light: 0.8..=1.2,
-    };
+    let most = if blossoms { 1.08 } else { 1.05 };
+    let finest = [0.95..=most, 0.8..=1.2];
     let truth = blossoms.then(|| subject.truth(under(SUNS[0])));
     for sun in SUNS {
         let scene = under(sun);
@@ -263,14 +258,14 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
         for &distance in distances {
             let [bare, whole] = subject.bounds(scene, distance);
             for (way, forest) in &mut ways {
-                for (coarser, bar) in [(1.0, &finest), (COARSER, &begun)] {
+                for (coarser, [full, bright]) in [(1.0, &finest), (COARSER, &begun)] {
                     forest.coarser = coarser;
                     let seen = drawn(forest, subject.tall(), distance);
                     let [cover, light] = hidden(&bare, &whole, &seen);
                     let at = format!("{name} {distance} m {} {way} x{coarser}", sun.0);
                     let hue = colour(&bare, &whole, &seen);
                     println!("{at}: cover {cover:.3}, light {light:.2}, colour {hue:.2?}");
-                    if !bar.cover.contains(&cover) {
+                    if !full.contains(&cover) {
                         wrong.push((at.clone(), cover));
                     }
                     // At 25 m the full tree itself covers 1.08 to 1.15 of that one:
@@ -283,7 +278,7 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
                         }
                     }
                     // Closer, a full tree's twigs darken it, which its groups do not.
-                    if distance > 25.0 && !bar.light.contains(&light) {
+                    if distance > 25.0 && !bright.contains(&light) {
                         wrong.push((at.clone(), light));
                     }
                     // At 50 m they still darken it by a tenth; and past 60 m the
@@ -422,60 +417,25 @@ fn a_tree_whose_detail_glides_in_stays_as_full() {
 
 #[test]
 fn a_far_norway_spruce_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(
-        Preset::NorwaySpruce,
-        30.0,
-        Bar {
-            cover: 0.965..=1.03,
-            light: 0.8..=1.1,
-        },
-    );
+    a_far_preset_is_as_full(Preset::NorwaySpruce, 30.0, [0.965..=1.03, 0.8..=1.1]);
 }
 
 #[test]
 fn a_far_scots_pine_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(
-        Preset::ScotsPine,
-        40.0,
-        Bar {
-            cover: 0.99..=1.035,
-            light: 0.9..=1.1,
-        },
-    );
+    a_far_preset_is_as_full(Preset::ScotsPine, 40.0, [0.99..=1.035, 0.9..=1.1]);
 }
 
 #[test]
 fn a_far_silver_birch_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(
-        Preset::SilverBirch,
-        40.0,
-        Bar {
-            cover: 0.985..=1.055,
-            light: 0.9..=1.22,
-        },
-    );
+    a_far_preset_is_as_full(Preset::SilverBirch, 40.0, [0.985..=1.055, 0.9..=1.22]);
 }
 
 #[test]
 fn a_far_european_beech_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(
-        Preset::EuropeanBeech,
-        40.0,
-        Bar {
-            cover: 0.99..=1.04,
-            light: 0.9..=1.1,
-        },
-    );
+    a_far_preset_is_as_full(Preset::EuropeanBeech, 40.0, [0.99..=1.04, 0.9..=1.1]);
 }
 
 #[test]
 fn a_far_oregon_white_oak_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(
-        Preset::OregonWhiteOak,
-        40.0,
-        Bar {
-            cover: 0.955..=1.065,
-            light: 0.95..=1.15,
-        },
-    );
+    a_far_preset_is_as_full(Preset::OregonWhiteOak, 40.0, [0.955..=1.065, 0.95..=1.15]);
 }
