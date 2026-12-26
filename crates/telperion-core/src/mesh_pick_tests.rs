@@ -105,6 +105,7 @@ fn bending_the_drawn_tree_moves_no_joint_along_its_segment() {
     };
     let straight = shares(0.0);
     assert!(straight.iter().any(|&(from, _)| from > 0.0));
+    assert!(straight.iter().all(|&(from, to)| from < to && to <= 1.0));
     assert_eq!(straight, shares(0.165));
 }
 

@@ -417,8 +417,9 @@ pub(super) struct LimbWood {
 }
 
 /// Lays the limbs of `arena` where `pose` holds them. `owners` takes the arena
-/// segment each node was emitted for (`u32::MAX` for the root), where a caller
-/// maps drawn wood back to the wood the grower holds.
+/// segment each node was emitted for (`u32::MAX` for the root) and how far along
+/// that segment's span it stands, where a caller maps drawn wood back to the
+/// wood the grower holds.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn limb_wood(
     arena: &Arena,
@@ -429,7 +430,7 @@ pub(super) fn limb_wood(
     has_rosette_or_bases: bool,
     scale: f64,
     season: SeasonPose,
-    mut owners: Option<&mut Vec<u32>>,
+    mut owners: Option<&mut Vec<(u32, f64)>>,
 ) -> Result<LimbWood> {
     let segs = &arena.segs;
     let n = segs.len();
@@ -579,7 +580,7 @@ pub(super) fn limb_wood(
     root.stem = false;
     nodes.push(root);
     if let Some(owners) = owners.as_deref_mut() {
-        owners.push(u32::MAX);
+        owners.push((u32::MAX, 1.0));
     }
     frames.push([0.0, 1.0, 0.0, 1.0, 0.0, 0.0]);
     keys.push(
@@ -1027,7 +1028,7 @@ pub(super) fn limb_wood(
             }
             nodes.push(node);
             if let Some(owners) = owners.as_deref_mut() {
-                owners.push(i as u32);
+                owners.push((i as u32, f / end_share));
             }
             frames.push([
                 h_y.x as f32,
@@ -1159,7 +1160,7 @@ fn convert_parts(
     min_wood_radius: f64,
     buds: super::Buds,
     ground: Option<&(dyn Fn(f64, f64) -> f64 + Sync)>,
-    owners: Option<&mut Vec<u32>>,
+    owners: Option<&mut Vec<(u32, f64)>>,
     sky_env: Option<(&[ExternalCanopy], &Arc<[Occluder]>)>,
 ) -> Result<(Tree, Vec<Option<SegSpan>>)> {
     let segs = &arena.segs;
@@ -1433,7 +1434,7 @@ pub(crate) fn tree_from_parts_with_env(
     season: SeasonPose,
     external: &[ExternalCanopy],
     occluders: &Arc<[Occluder]>,
-    owners: Option<&mut Vec<u32>>,
+    owners: Option<&mut Vec<(u32, f64)>>,
 ) -> Result<Tree> {
     let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
         || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
@@ -1462,8 +1463,8 @@ pub(crate) fn tree_from_parts_with_env(
 }
 
 /// The summer tree `tree_from_parts` converts, with the arena segment each
-/// of its wood nodes was emitted for and where each segment was drawn before
-/// the tree's scale and bias: the frame a cut acts in (`limb_wood`).
+/// of its wood nodes was emitted for and its share of the way along it, and
+/// where each segment was drawn before the tree's scale and bias: the frame a cut acts in (`limb_wood`).
 pub(crate) fn tree_with_owners(
     arena: &Arena,
     light: &LightField,
@@ -1471,7 +1472,7 @@ pub(crate) fn tree_with_owners(
     age: u32,
     traits: &Traits,
     input: &GrowInput<'_>,
-) -> Result<(Tree, Vec<u32>, Vec<Option<SegSpan>>)> {
+) -> Result<(Tree, Vec<(u32, f64)>, Vec<Option<SegSpan>>)> {
     let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
         || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
     let mut owners = Vec::new();
