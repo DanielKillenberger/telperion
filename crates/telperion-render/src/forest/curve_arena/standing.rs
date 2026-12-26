@@ -45,6 +45,13 @@ pub(super) struct Standing {
     groups: Vec<Group>,
 }
 
+/// The group a tree stands in, mixed so that no order of planting puts one
+/// side of the forest in one group: each keeps room for the most it ever
+/// showed, and those add up.
+fn group_of(tree: u32) -> usize {
+    (tree.wrapping_mul(0x9e37_79b1) >> 16) as usize % GROUPS
+}
+
 /// How much of its slack a group made for `held` has used once the eye is at
 /// `now`; its nearest wood stands `nearest` metres from the held eye.
 fn used(held: &Camera, now: &Camera, nearest: f64) -> f64 {
@@ -94,7 +101,7 @@ impl Standing {
         });
         let mut members: [Vec<(CurveSpan, Bounds)>; GROUPS] = Default::default();
         for &(span, bounds) in trees {
-            members[span.tree_id as usize % GROUPS].push((span, bounds));
+            members[group_of(span.tree_id)].push((span, bounds));
         }
         let standing: Vec<_> = (self.groups.iter().zip(&members))
             .map(|(group, trees)| {
@@ -226,6 +233,19 @@ mod tests {
         // A walk of 1.5 m a second needs no more than the one group.
         let walk = made_walking();
         assert!(walk[2 * GROUPS..].iter().all(|&n| n == 1), "{walk:?}");
+    }
+
+    #[test]
+    fn a_forest_planted_side_by_side_in_turn_gives_every_group_a_share_of_each_side() {
+        const SHARE: usize = 16;
+        for side in 0..GROUPS {
+            let mut stands = [0; GROUPS];
+            for ring in 0..SHARE * GROUPS {
+                stands[group_of((ring * GROUPS + side) as u32)] += 1;
+            }
+            let most = stands.into_iter().max();
+            assert!(most <= Some(SHARE * 3 / 2), "side {side}: {stands:?}");
+        }
     }
 
     fn made_walking() -> Vec<usize> {
