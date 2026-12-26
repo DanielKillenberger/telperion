@@ -94,6 +94,7 @@ impl ForestFoliageSelector {
         camera: &Camera,
         viewport: (u32, u32),
         policy: TierPolicy,
+        coarser: f32,
         culling: bool,
     ) -> Result<()> {
         let mut steady_vis: Vec<(usize, f64)> = Vec::new();
@@ -129,6 +130,7 @@ impl ForestFoliageSelector {
             camera,
             viewport,
             policy,
+            coarser,
             culling,
             false,
             self.storage_hard_limit,
@@ -148,6 +150,7 @@ impl ForestFoliageSelector {
             camera,
             viewport,
             policy,
+            coarser,
             culling,
             false,
             self.storage_hard_limit,

@@ -80,6 +80,9 @@ pub struct ForestMemory {
     pub total: u64,
 }
 
+/// The detail factor a forest begins with.
+pub(super) const COARSER: f32 = 2.0;
+
 /// Renders a grove or full forest of unique placed trees in one shared depth
 /// buffer and one shared world shadow map, sharing all shaders, pipelines, and
 /// paged GPU arenas across every tree.
@@ -112,6 +115,10 @@ pub struct ForestRenderer {
     pub(super) trees: Vec<ForestTree>,
     pub(super) bounds: Option<Bounds>,
     pub(super) policy: TierPolicy,
+    /// The detail factor: how many times as wide on screen a group of leaves
+    /// grows before it splits, and how many times as far a leaf's shape may
+    /// be off, as at the finest, 1. It may change between any two frames.
+    pub(super) coarser: f32,
     pub(super) wind_time: f32,
     pub(super) wind_revision: u64,
     wind_active: bool,
@@ -254,6 +261,7 @@ impl ForestRenderer {
             trees: Vec::new(),
             bounds: None,
             policy,
+            coarser: COARSER,
             wind_time: 0.0,
             wind_revision: 0,
             wind_active: false,

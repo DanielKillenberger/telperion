@@ -1753,6 +1753,7 @@ fn reflected_hero_preserves_per_limb_wind_ids() {
             &cam,
             (320, 180),
             forest.policy,
+            forest.coarser,
             true,
             true,
             hard_limit,
@@ -1991,4 +1992,36 @@ fn a_conifer_shoot_keeps_its_cover_at_every_step_and_between_them() {
             "Forest NorwaySpruce at {depth} m (L{bucket_lvl} morph={morph:.2}): {cover:.3} of the full shoot's green"
         );
     }
+}
+
+/// At a detail factor of 1 a far tree is drawn by its own size and nothing
+/// else; at 2 half as finely, unless its crown has few leaves or it is a near
+/// tree grown large.
+#[test]
+fn the_detail_factor_spares_crowns_of_few_leaves_and_near_trees() {
+    use super::pass::{seen, THINNED_TO_WIDTH};
+    use crate::forest::arena::RESIDENT_SHARE;
+    let Some(mut forest) = single_oak_forest() else {
+        return;
+    };
+    let policy = TierPolicy::default();
+    let tree = &mut forest.trees[0];
+    for prefix in [0.05, 0.15, RESIDENT_SHARE] {
+        tree.active_prefix = prefix;
+        let thinned = (prefix / RESIDENT_SHARE).powf(THINNED_TO_WIDTH);
+        assert_eq!(seen(tree, &policy, 1.0), [thinned, 1.0]);
+    }
+    let mut share = |leaves: u32, blend: f32, height: f64| {
+        tree.foliage.as_mut().unwrap().total_count = leaves;
+        tree.detail_blend = blend;
+        tree.norm_px = height * policy.hero_px;
+        seen(tree, &policy, 2.0)[1]
+    };
+    assert_eq!([500, 2_000].map(|n| share(n, 0.0, 1.0)), [1.0; 2]);
+    assert_eq!([20_000, 900_000].map(|n| share(n, 0.0, 1.0)), [0.5; 2]);
+    let between = [3_000, 6_000, 12_000].map(|n| share(n, 0.0, 1.0));
+    assert!(between.is_sorted_by(|a, b| a > b), "{between:?}");
+    let nearer = [1.0, 1.5, 2.0].map(|height| share(900_000, 1.0, height));
+    assert_eq!(nearer, [0.5, 1.0 / 1.5, 1.0]);
+    assert_eq!(share(900_000, 0.0, 3.0), 0.5, "it is not near");
 }

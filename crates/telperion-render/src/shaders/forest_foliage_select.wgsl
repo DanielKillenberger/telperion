@@ -2,7 +2,7 @@
 // goes from a crown's widest groups to those in them, down to its leaves,
 // by how wide a group is on screen, culls off-screen and zero-scale nodes
 // before rasterization, selects each surviving node's `ElementBucket` level with
-// continuous vertex geomorph factor `lod_morph` over `[0.35 px, 0.70 px]`,
+// continuous vertex geomorph factor `lod_morph` over `[0.35 px, 0.70 px]` at the finest,
 // and compacts `PackedLeaf` records into one shared output buffer with
 // per-level indirect draw arguments and `atomicMin` clamping.
 
@@ -44,8 +44,8 @@ struct FoliageSelectJob {
     count: u32,
     tree_id: u32,
     parent_base: u32,       // the first group of level 1, or NO_PARENT
-    size: f32,              // how wide the level's groups are, in metres
-    level_flags: u32,       // bits 0..1: node_level (0..3), bit 3: finest, bits 4..15: how far leaves leave their groups, bits 16..31: prefix_mod
+    size: f32,              // how wide the level's groups count for being split, in metres
+    level_flags: u32,       // bits 0..1: node_level (0..3), bit 3: finest, bits 4..15: how far leaves leave their groups, bits 16..31: the share of its size a leaf's shape is chosen for
     comp_scale_bits: u32,   // bitcast<f32> = area compensation scale
 };
 
@@ -141,10 +141,10 @@ fn forest_world_seat(local_p: vec3<f32>, tree: ForestTreeGpu) -> vec3<f32> {
 }
 
 /// How wide on screen a group of `size` metres is, in pixels.
-fn cluster_screen_err(c: ClusterNodeGpu, size: f32, tree: ForestTreeGpu, prefix_mod: f32) -> f32 {
+fn cluster_screen_err(c: ClusterNodeGpu, size: f32, tree: ForestTreeGpu) -> f32 {
     let world_p = forest_world_seat(cluster_pos(c, tree), tree);
     let d = max(dot(world_p - cfg.eye.xyz, cfg.forward.xyz), cfg.eye.w);
-    return size * (cfg.forward.w / d) * prefix_mod;
+    return size * (cfg.forward.w / d);
 }
 
 /// Effective width on screen of cluster `node_idx`, clamped below each
@@ -156,9 +156,9 @@ fn cluster_screen_err(c: ClusterNodeGpu, size: f32, tree: ForestTreeGpu, prefix_
 /// so no descendant can split while any ancestor is still morphing, AND every
 /// level handoff starts continuously at `split_t = 0.0` with zero jump even
 /// when a child lies closer to the camera than its parent.
-fn cluster_eff_err(node_idx: u32, size: f32, tree: ForestTreeGpu, prefix_mod: f32, band_w: f32) -> f32 {
+fn cluster_eff_err(node_idx: u32, size: f32, tree: ForestTreeGpu, band_w: f32) -> f32 {
     let n0 = clusters[node_idx];
-    var err = cluster_screen_err(n0, size, tree, prefix_mod);
+    var err = cluster_screen_err(n0, size, tree);
     var p = n0.parent_anchor & NO_PARENT;
     var shift = band_w;
     var wide = 2.0 * size;
@@ -167,7 +167,7 @@ fn cluster_eff_err(node_idx: u32, size: f32, tree: ForestTreeGpu, prefix_mod: f3
             break;
         }
         let anc = clusters[p];
-        err = min(err, cluster_screen_err(anc, wide, tree, prefix_mod) - shift);
+        err = min(err, cluster_screen_err(anc, wide, tree) - shift);
         p = anc.parent_anchor & NO_PARENT;
         shift = shift + band_w;
         wide = 2.0 * wide;
@@ -208,7 +208,7 @@ fn classify(
         }
         let node_level = job.level_flags & 3u;
         let comp_scale = bitcast<f32>(job.comp_scale_bits);
-        let prefix_mod = f32((job.level_flags >> 16u) & 0xFFFFu) * (1.0 / 65535.0);
+        let shape_share = f32((job.level_flags >> 16u) & 0xFFFFu) * (1.0 / 65535.0);
 
         let morph_lo = cfg.morph_split.x;
         let morph_hi = cfg.morph_split.y;
@@ -245,14 +245,14 @@ fn classify(
         // level is drawn, and two while one turns into the next.
         var own_err = 0.0;
         if (node_level > 0u && (job.level_flags & JOB_FINEST) == 0u) {
-            own_err = cluster_screen_err(clusters[id], job.size, tree, prefix_mod);
+            own_err = cluster_screen_err(clusters[id], job.size, tree);
             if (node_level == 1u) {
                 own_err = min(own_err, opens);
             }
         }
         var emit_node = own_err <= split_lo;
         if (p_idx != NO_PARENT) {
-            var eff_p = cluster_eff_err(p_idx, 2.0 * job.size, tree, prefix_mod, band_w);
+            var eff_p = cluster_eff_err(p_idx, 2.0 * job.size, tree, band_w);
             if (node_level == 0u) {
                 eff_p = min(eff_p, opens);
             }
@@ -303,7 +303,7 @@ fn classify(
                 } else {
                     let depth = max(dot(world_seat_rest - cfg.eye.xyz, cfg.forward.xyz), cfg.eye.w);
                     let pixels = cfg.forward.w / depth;
-                    let scale_px = geom_scale * pixels;
+                    let scale_px = geom_scale * pixels * shape_share;
                     chosen = n_levels - 1u;
                     for (var l = 0u; l < n_levels; l = l + 1u) {
                         if (level_deviation(l) * scale_px < morph_lo) {

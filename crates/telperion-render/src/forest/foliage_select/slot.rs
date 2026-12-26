@@ -38,6 +38,10 @@ pub(super) const JOB_FLAG_FINEST: u32 = 8;
 /// groups may split into their leaves.
 pub(super) const JOB_LEAVES_SHIFT: u32 = 4;
 pub(super) const JOB_LEAVES_STEPS: f32 = 4095.0;
+/// Where in `level_flags`, and in how many steps, lies the share of its size
+/// on screen that a leaf's shape is chosen for.
+pub(super) const JOB_SHAPE_SHIFT: u32 = 16;
+pub(super) const JOB_SHAPE_STEPS: f32 = 65535.0;
 
 /// One tree hierarchy level's candidate range inside a `(bucket, page)` slot (`32` bytes).
 #[repr(C)]
@@ -48,7 +52,7 @@ pub(super) struct FoliageSelectJob {
     pub count: u32,
     pub tree_id: u32,
     pub parent_base: u32,
-    /// How wide the level's groups are, in metres.
+    /// How wide the level's groups count for being split, in metres.
     pub size: f32,
     pub level_flags: u32,
     pub comp_scale_bits: u32,

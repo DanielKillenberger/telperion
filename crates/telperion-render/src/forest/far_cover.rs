@@ -2,8 +2,11 @@
 //! as the forest draws it, then with every leaf by itself in its finest mesh
 //! and every twig, from the same place at the same size. It is about as
 //! bright too.
+use std::ops::RangeInclusive;
+
 use super::{
     foliage_select::{coarsest, drawn_pages, NEARER},
+    renderer::COARSER,
     ForestRenderer, TierPolicy, TreePlacement,
 };
 use crate::{Camera, DiagnosticMode, Gpu, SceneRow, Still, FIELD_OF_VIEW, STILL_FORMAT};
@@ -132,7 +135,21 @@ fn under((_, sun_azimuth, sun_elevation): (&str, f64, f64)) -> SceneRow {
     }
 }
 
-fn a_far_tree_is_as_full(preset: Preset, age: f64) {
+/// How full a tree may be drawn for the tree it is, and how bright beyond 25 m.
+struct Bar {
+    cover: RangeInclusive<f64>,
+    light: RangeInclusive<f64>,
+}
+
+/// One for every species, at the finest detail factor.
+const FINEST: Bar = Bar {
+    cover: 0.95..=1.05,
+    light: 0.8..=1.2,
+};
+
+/// `begun` is the bar at the detail factor a forest begins with: what was
+/// measured of the species, and a little more.
+fn a_far_tree_is_as_full(preset: Preset, age: f64, begun: Bar) {
     let Some(subject) = Subject::grown(preset, age) else {
         return;
     };
@@ -150,21 +167,40 @@ fn a_far_tree_is_as_full(preset: Preset, age: f64) {
         for distance in DISTANCES {
             let [bare, whole] = subject.bounds(scene, distance);
             for (way, forest) in &mut ways {
-                let seen = drawn(forest, subject.tall(), distance);
-                let [cover, light] = hidden(&bare, &whole, &seen);
-                let at = format!("{preset:?} {distance} m {} {way}", sun.0);
-                println!("{at}: cover {cover:.3}, light {light:.2}");
-                if !(0.95..=1.05).contains(&cover) {
-                    wrong.push((at.clone(), cover));
-                }
-                // Closer, a full tree's twigs darken it, which its groups do not.
-                if distance > 25.0 && !(0.8..=1.2).contains(&light) {
-                    wrong.push((at, light));
+                for (coarser, bar) in [(1.0, &FINEST), (COARSER, &begun)] {
+                    forest.coarser = coarser;
+                    let seen = drawn(forest, subject.tall(), distance);
+                    let [cover, light] = hidden(&bare, &whole, &seen);
+                    let at = format!("{preset:?} {distance} m {} {way} x{coarser}", sun.0);
+                    println!("{at}: cover {cover:.3}, light {light:.2}");
+                    if !bar.cover.contains(&cover) {
+                        wrong.push((at.clone(), cover));
+                    }
+                    // Closer, a full tree's twigs darken it, which its groups do not.
+                    if distance > 25.0 && !bar.light.contains(&light) {
+                        wrong.push((at, light));
+                    }
                 }
             }
         }
     }
     assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// A crown of few leaves has none to spare: each is seen by itself.
+#[test]
+fn a_far_tree_of_few_leaves_is_drawn_as_finely_as_ever() {
+    let Some(subject) = Subject::grown(Preset::SilverBirch, 5.0) else {
+        return;
+    };
+    let mut forest = subject.stood(0.0, TierPolicy::default(), under(SUNS[0]));
+    let leaves = forest.trees[0].foliage.unwrap().total_count;
+    assert!(leaves <= 2_000, "{leaves} leaves are not few");
+    let [finest, begun] = [1.0, COARSER].map(|coarser| {
+        forest.coarser = coarser;
+        drawn(&mut forest, subject.tall(), 50.0)
+    });
+    assert!(finest.lit == begun.lit, "it is drawn otherwise");
 }
 
 /// Every tree near, its detail wherever a test puts it.
@@ -229,7 +265,9 @@ fn a_tree_whose_detail_glides_in_stays_as_full() {
         };
         let scene = under(SUNS[0]);
         let mut forest = subject.stood(0.0, policy, scene);
-        for distance in [30.0, 60.0] {
+        let ways = [30.0, 60.0].map(|d| [1.0, COARSER].map(|c| (d, c)));
+        for (distance, coarser) in ways.into_iter().flatten() {
+            forest.coarser = coarser;
             let [bare, whole] = subject.bounds(scene, distance);
             for blend in [0.0, 0.25, 0.5, 0.75, 1.0] {
                 drawn(&mut forest, subject.tall(), distance);
@@ -238,7 +276,14 @@ fn a_tree_whose_detail_glides_in_stays_as_full() {
                 assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
                 // The near page's leaves know which twigs they move with.
                 let (tree, row) = (&forest.trees[0], &forest.gpu_table.trees()[0]);
-                let pages = drawn_pages(0, tree, &forest.hero_pool, row, 50.0);
+                let pages = drawn_pages(
+                    0,
+                    tree,
+                    &forest.hero_pool,
+                    row,
+                    50.0,
+                    (&forest.policy, forest.coarser),
+                );
                 assert_eq!(pages.map(|page| page.3), [0.0, 1.0]);
                 // In water it stays as coarse as the far page was.
                 let [far, near] = [tree.foliage, pages[1].1.map(|(span, _)| span)];
@@ -247,8 +292,10 @@ fn a_tree_whose_detail_glides_in_stays_as_full() {
                 assert_eq!([&far, &near].map(|page| coarsest(tree, page)), [0, more]);
                 assert_eq!(more == 0, age < 10.0);
                 let [cover, _] = hidden(&bare, &whole, &seen);
-                println!("{preset:?} {distance} m, {blend} in: cover {cover:.3}");
-                if !full.contains(&cover) {
+                println!("{preset:?} {distance} m x{coarser}, {blend} in: cover {cover:.3}");
+                // Coarser, the older birch comes to 1.056.
+                let most = full.end() + if coarser > 1.0 { 0.01 } else { 0.0 };
+                if !(*full.start()..=most).contains(&cover) {
                     wrong.push((preset, distance, blend, cover));
                 }
             }
@@ -259,25 +306,60 @@ fn a_tree_whose_detail_glides_in_stays_as_full() {
 
 #[test]
 fn a_far_norway_spruce_is_as_full_as_the_tree_it_is() {
-    a_far_tree_is_as_full(Preset::NorwaySpruce, 30.0);
+    a_far_tree_is_as_full(
+        Preset::NorwaySpruce,
+        30.0,
+        Bar {
+            cover: 0.965..=1.03,
+            light: 0.8..=1.1,
+        },
+    );
 }
 
 #[test]
 fn a_far_scots_pine_is_as_full_as_the_tree_it_is() {
-    a_far_tree_is_as_full(Preset::ScotsPine, 40.0);
+    a_far_tree_is_as_full(
+        Preset::ScotsPine,
+        40.0,
+        Bar {
+            cover: 0.99..=1.035,
+            light: 0.9..=1.1,
+        },
+    );
 }
 
 #[test]
 fn a_far_silver_birch_is_as_full_as_the_tree_it_is() {
-    a_far_tree_is_as_full(Preset::SilverBirch, 40.0);
+    a_far_tree_is_as_full(
+        Preset::SilverBirch,
+        40.0,
+        Bar {
+            cover: 1.0..=1.055,
+            light: 0.9..=1.22,
+        },
+    );
 }
 
 #[test]
 fn a_far_european_beech_is_as_full_as_the_tree_it_is() {
-    a_far_tree_is_as_full(Preset::EuropeanBeech, 40.0);
+    a_far_tree_is_as_full(
+        Preset::EuropeanBeech,
+        40.0,
+        Bar {
+            cover: 0.99..=1.04,
+            light: 0.9..=1.1,
+        },
+    );
 }
 
 #[test]
 fn a_far_oregon_white_oak_is_as_full_as_the_tree_it_is() {
-    a_far_tree_is_as_full(Preset::OregonWhiteOak, 40.0);
+    a_far_tree_is_as_full(
+        Preset::OregonWhiteOak,
+        40.0,
+        Bar {
+            cover: 0.955..=1.065,
+            light: 0.95..=1.15,
+        },
+    );
 }
