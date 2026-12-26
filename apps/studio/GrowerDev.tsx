@@ -1131,6 +1131,7 @@ export function GrowerDev() {
     <button className="accent add-open" disabled={two.asked !== null} onClick={() => { phone.open(null); setLibrary("add"); }}>Add to library</button>
     <a href="/grove">Grove</a>
     <a href="/landscape" aria-label="Valley Landscape">Landscape</a>
+    <a href="/use" title="Use the trees in your own project">Use it</a>
     <ShareButton onBeforeCopy={flushShareUrl} />
     <button className="pair-open" title="Telperion and Laurelin together, their light cycle playing"
       disabled={!ready || two.asked !== null || measuring || refused} onClick={() => { phone.open(null); enterTwoTrees(); }}>

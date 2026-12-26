@@ -2,6 +2,24 @@
 
 A procedural tree generator with seeded specimens and named species presets. One Rust core grows every tree botanically, year by year, on the CPU; consumers choose surface meshes, instanced foliage, structural data or spatial fields. See the [changelog](https://github.com/DanielKillenberger/telperion/blob/master/CHANGELOG.md) for release notes.
 
+## Where to import from
+
+A tree is a family, a seed and an age. The family is a set of named numbers that describes a kind of tree, the seed picks one individual of it, and the age is in whole years. One core grows the tree; everything below asks that core.
+
+| I want to | Import | Example |
+|---|---|---|
+| grow a tree, pick a species, move a tree in the wind | `telperion` | [grow a tree](https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#grow-a-tree) |
+| list the species without loading the engine | `telperion/presets` | [list the species](https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#list-the-species) |
+| draw one tree in three.js | `telperion/three` | [one tree](https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#one-tree-in-threejs) |
+| draw many trees in three.js | `telperion/forest` | [many trees](https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#many-trees-in-threejs) |
+| instance the trees myself in three.js | `telperion` with `steps`, then `buildThreeSteps` from `telperion/three` | [own instancing](https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#instance-the-trees-yourself) |
+| ask how much of a target the trees hide | `telperion/sight` | [line of sight](https://github.com/DanielKillenberger/telperion/blob/master/docs/sight.md) |
+| ask what is wood, leaf or air in a place | `telperion/field`, and `telperion/field/voxelize` for cubes | [wood, leaf or air](https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#wood-leaf-or-air) |
+| use Unreal Engine 5.9 on Linux (beta) | the plugin's `TelperionTreeActor`, built from this repository | [Unreal plugin](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md) |
+| use another engine, from C | `telperion.h`, built from this repository | [C and Rust](https://github.com/DanielKillenberger/telperion/blob/master/docs/native-entry.md) |
+
+In what a build returns, `surface` is the wood and `organ` the flowers and fruit. Everything else in this repository may change on any day: the Rust crates, the WebGPU renderer in `packages/render` and the site.
+
 ## Get it
 
 | | Install | What it draws |
@@ -303,7 +321,7 @@ preset node buffers byte for byte across native and wasm targets. An earlier,
 separate growth path was removed on 2026-10-02 (fn-181); [docs/growth-path.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/growth-path.md)
 keeps its design and why it did not hold.
 
-The native entry is `mesh::{build, drawn, GrowthSession}` and `pipeline::build` in `telperion-core` ([docs/native-entry.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/native-entry.md)); the pipeline's stages are private to it, so no stage is called on its own. The Wasm binding builds through the same pipeline; `src/browser` loads it and copies output arrays, the wood chunk by chunk. There is no TypeScript generator and no TypeScript renderer.
+Rust can call `mesh::{build, drawn, GrowthSession}` and `pipeline::build` in `telperion-core`, without a promise that they stay as they are ([docs/native-entry.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/native-entry.md)); the pipeline's stages are private to it, so no stage is called on its own. The Wasm binding builds through the same pipeline; `src/browser` loads it and copies output arrays, the wood chunk by chunk. There is no TypeScript generator and no TypeScript renderer.
 
 | Owner | Responsibility |
 |---|---|
