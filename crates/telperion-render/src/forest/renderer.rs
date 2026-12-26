@@ -221,7 +221,6 @@ impl ForestRenderer {
         let wood_arena = WoodArena::new(&limits);
         let curve_arena = ForestCurveArena::new(&gpu);
         let foliage_arena = FoliageArena::new(&limits);
-        let foliage_selector = ForestFoliageSelector::new(&gpu);
         let gpu_table = ForestGpuTable::new(&limits);
         let batch = ForestBatch::new(
             &gpu,
@@ -230,6 +229,8 @@ impl ForestRenderer {
             csm.layout(),
             surface,
         );
+        let foliage_selector =
+            ForestFoliageSelector::new(&gpu, scene.layout(), batch.table_layout());
         let (batch_light_uniform, batch_light_group) =
             batch.create_shadow_light_buffer(&gpu, "forest batch wood shadow light");
         let near_shadow_state = NearShadowState::new(&gpu, &batch);

@@ -367,6 +367,45 @@ fn foliage_selector_clamps_overflow_and_retries_cleanly() {
     );
 }
 
+/// How many pixels are more than eight steps of 255 apart.
+fn apart(a: &[u8], b: &[u8]) -> usize {
+    let pixels = a.chunks(4).zip(b.chunks(4));
+    let differ = |(a, b): &(&[u8], &[u8])| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 8);
+    pixels.filter(differ).count()
+}
+
+/// The same but for the last bit: the two are worked out in different stages.
+#[test]
+fn a_leaf_without_a_record_is_drawn_as_one_with() {
+    let cam = Camera {
+        position: Vec3::new(0.0, 4.0, 9.0),
+        target: Vec3::new(0.0, 4.5, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+    let picture = |records: Option<u64>| {
+        let mut forest = single_oak_forest()?;
+        forest.foliage_selector.steady.test_records = records;
+        let still = forest.render(&cam, 640, 480).expect("render");
+        let room = forest.foliage_selector.steady.record_room();
+        Some((still.rgba, room, still.stats.instances))
+    };
+    let Some((all, room, drawn)) = picture(None) else {
+        return;
+    };
+    assert!(
+        drawn > 1000 && room >= drawn,
+        "{drawn} leaves, {room} records"
+    );
+    for few in [1, 777] {
+        let (some, room, _) = picture(Some(few)).unwrap();
+        assert_eq!(u64::from(room), few);
+        let apart = apart(&all, &some);
+        assert!(apart < 30, "{few} records of {drawn} change {apart} pixels");
+    }
+}
+
 #[test]
 fn foliage_selector_refuses_demand_beyond_device_storage_limit_with_oversize() {
     let Some(mut forest) = single_oak_forest() else {

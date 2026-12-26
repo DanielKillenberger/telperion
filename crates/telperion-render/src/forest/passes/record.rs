@@ -60,6 +60,7 @@ impl ForestRenderer {
             .as_ref()
             .is_some_and(|m| m.active() && m.foliage.dirty());
         let has_packs = self.foliage_selector.dirty()
+            || self.foliage_selector.records()
             || (map && self.shadow_state.dirty)
             || (near_map && self.near_shadow_state.dirty)
             || has_mirror;
@@ -78,6 +79,10 @@ impl ForestRenderer {
                 }
             }
             self.foliage_selector.dispatch(&mut pass);
+            if let Some(tables) = self.batch_state.table_group() {
+                self.foliage_selector
+                    .record(&mut pass, self.scene.bind_group(), tables);
+            }
             if map {
                 self.shadow_state
                     .dispatch_packs(&self.gpu, &mut pass, &self.batch);

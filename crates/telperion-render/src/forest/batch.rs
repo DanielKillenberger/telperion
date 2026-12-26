@@ -13,7 +13,10 @@ use pack::{storage_entry, uniform_entry};
 use crate::{
     buffer::Owned,
     device::Gpu,
-    forest::arena::{ElementBucket, FOREST_WOOD_VERTEX_FLOATS},
+    forest::{
+        arena::{ElementBucket, FOREST_WOOD_VERTEX_FLOATS},
+        foliage_select::DRAW_SLOT_BYTES,
+    },
     pass::{depth_only_prepass_pipeline, depth_pipeline, lit_pipeline, Depth, Stage, Surface},
     shaders,
 };
@@ -131,12 +134,18 @@ impl ForestBatch {
         };
         let pack_foliage = compute("forest pack foliage", &pack_foliage_layout, "pack_foliage");
 
+        // The leaves' records are worked out of them too.
+        let every_stage = wgpu::ShaderStages::VERTEX_FRAGMENT | wgpu::ShaderStages::COMPUTE;
         let table_layout = layout(
             "forest tables",
             &[
-                storage_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
-                storage_entry(1, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
-                storage_entry(2, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(0, every_stage, true),
+                storage_entry(1, every_stage, true),
+                storage_entry(
+                    2,
+                    wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::COMPUTE,
+                    true,
+                ),
             ],
         );
         let foliage_draw_layout = layout(
@@ -157,6 +166,7 @@ impl ForestBatch {
                 storage_entry(3, wgpu::ShaderStages::VERTEX, true),
                 storage_entry(4, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
                 storage_entry(5, wgpu::ShaderStages::FRAGMENT, true),
+                storage_entry(6, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
             ],
         );
         let shadow_foliage_batch_layout = layout(
@@ -286,6 +296,10 @@ impl ForestBatch {
         }
     }
 
+    pub(super) fn table_layout(&self) -> &wgpu::BindGroupLayout {
+        &self.table_layout
+    }
+
     /// The layout of the forest's shadow light, which the ground's caster
     /// is drawn under too.
     pub(super) fn shadow_light_layout(&self) -> &wgpu::BindGroupLayout {
@@ -351,6 +365,7 @@ impl ForestBatch {
         morph_targets: &wgpu::Buffer,
         clusters: &wgpu::Buffer,
         sheets: &wgpu::Buffer,
+        records: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forest foliage draw"),
@@ -369,7 +384,7 @@ impl ForestBatch {
                     resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                         buffer: starts,
                         offset: 0,
-                        size: wgpu::BufferSize::new(size_of::<[u32; 4]>() as u64),
+                        size: wgpu::BufferSize::new(DRAW_SLOT_BYTES),
                     }),
                 },
                 wgpu::BindGroupEntry {
@@ -383,6 +398,10 @@ impl ForestBatch {
                 wgpu::BindGroupEntry {
                     binding: 5,
                     resource: sheets.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: records.as_entire_binding(),
                 },
             ],
         })

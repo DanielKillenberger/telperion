@@ -17,7 +17,7 @@ struct FoliageSelectConfig {
     counts_a: vec4<u32>,    // x = candidate_count, y = job_count, z = levels, w = row_groups
     counts_b: vec4<u32>,    // x = max_output, y = max_trees, z = slot_words, w = flags
     morph_split: vec4<f32>, // x = geomorph_lo, y = geomorph_hi, z = split_lo, w = split_hi
-    counts_c: vec4<u32>,    // x = vertex_count, y = disjoint_mask, z = total_levels
+    counts_c: vec4<u32>,    // x = vertex_count, y = disjoint_mask, z = total_levels, w = how many leaves can have a record
 };
 
 struct ForestTreeGpu {
@@ -74,6 +74,8 @@ struct PackedLeaf {
 
 const WORKGROUP: u32 = 256u;
 const MAX_LEVELS: u32 = 16u;
+/// Where in `draw_args` its records' dispatch lies.
+const RECORD_ARGS: u32 = MAX_LEVELS * 5u;
 const WORDS: u32 = WORKGROUP / 32u;
 const FLAG_CULLING: u32 = 1u;
 const FLAG_FORCE_COARSEST: u32 = 2u;
@@ -426,6 +428,7 @@ fn finalize() {
         starts[s_base + 1u] = l;
         starts[s_base + 2u] = v_count;
         starts[s_base + 3u] = (cfg.counts_c.y >> l) & 1u;
+        starts[s_base + 4u] = min(max_out, cfg.counts_c.w);
         let idx_count = level_index_count(l);
         let arg_base = l * 5u;
         atomicStore(&draw_args[arg_base + 0u], idx_count);
@@ -436,6 +439,15 @@ fn finalize() {
         slot_tris += drawn * (idx_count / 3u);
         cursor += count;
     }
+    // Its records' dispatch (`forest_leaf_record.wgsl`), behind the draws.
+    let recorded = min(max_out, cfg.counts_c.w);
+    let count = min(slot_total, recorded - min(base, recorded));
+    let rows = (count + 64u * RECORD_ROW - 1u) / (64u * RECORD_ROW);
+    starts[5] = base;
+    starts[6] = count;
+    atomicStore(&draw_args[RECORD_ARGS], select(RECORD_ROW, (count + 63u) / 64u, rows <= 1u));
+    atomicStore(&draw_args[RECORD_ARGS + 1u], rows);
+    atomicStore(&draw_args[RECORD_ARGS + 2u], 1u);
     if (slot_tris > 0u) {
         atomicAdd(&global_cursor[1], slot_tris);
     }

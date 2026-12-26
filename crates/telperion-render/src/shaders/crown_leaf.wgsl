@@ -7,6 +7,10 @@ const CROWN_WORDS: u32 = 5u;
 const NO_PARENT: u32 = 0x7FFFFFFFu;
 const ANCHOR_BIT: u32 = 0x80000000u;
 
+/// The most workgroups in a row of the dispatch that makes the drawn leaves'
+/// records, WebGPU's least limit for one.
+const RECORD_ROW: u32 = 65535u;
+
 struct ClusterNodeGpu {
     w0: u32,
     w1: u32,
@@ -35,9 +39,13 @@ fn crown_stretch(shape: u32) -> vec3f {
 /// half way from long to wide would else be both and larger than either, and
 /// by the square, as the area its scale gives it goes.
 fn crown_stretch_between(p: u32, q: u32, t: f32) -> vec3f {
-    let x = mix(crown_code(p, 10u), crown_code(q, 10u), t * t);
-    let z = mix(crown_code(p, 4u), crown_code(q, 4u), t * t);
-    return exp2(vec3f(x, 0.0, z) / 8.0);
+    let reach = crown_reach(p, q, t);
+    return exp2(vec3f(reach.x, 0.0, reach.y) / 8.0);
+}
+
+/// Eight times the exponents of its x and z, from -32 to 31.
+fn crown_reach(p: u32, q: u32, t: f32) -> vec2f {
+    return mix(vec2f(crown_code(p, 10u), crown_code(p, 4u)), vec2f(crown_code(q, 10u), crown_code(q, 4u)), t * t);
 }
 
 fn crown_code(shape: u32, up: u32) -> f32 {
