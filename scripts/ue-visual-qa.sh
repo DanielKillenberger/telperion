@@ -9,8 +9,8 @@
 #
 # GPU & Desktop Safety:
 #   - NEVER opens a visible desktop window (-AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound).
-#   - Run it as `telperion-heavy 8 --card -- scripts/ue-visual-qa.sh ...` (docs/heavy-queue.md); alone it takes
-#     /tmp/telperion-gpu.lock itself. Both run with VK_LOADER_LAYERS_DISABLE=~implicit~.
+#   - Run it with nothing else on the card: it measures frame times. The editor runs with
+#     VK_LOADER_LAYERS_DISABLE=~implicit~ and is ended after ten minutes.
 #   - Operates strictly inside ephemeral /var/tmp/telperion-ue-qa-project/ (never touches user sandbox projects).
 
 set -euo pipefail
@@ -18,11 +18,10 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 UE_ROOT="${UE_ROOT:-/home/daniel/UnrealEngine/UE_5.9}"
-# Fixed ephemeral staging path and mandatory GPU lock (never overridable so user projects
-# like ~/Projects/TelperionUE5Demo can never be touched and GPU locking can never be bypassed).
+# Fixed ephemeral staging path (never overridable so user projects like
+# ~/Projects/TelperionUE5Demo can never be touched).
 readonly QA_PROJECT_DIR="/var/tmp/telperion-ue-qa-project"
 readonly QA_STAGE_LOCK="/var/tmp/telperion-ue-qa-stage.lock"
-readonly GPU_LOCK="/tmp/telperion-gpu.lock"
 OUT_DIR="${OUT_DIR:-/tmp/telperion-gallery/ue-visual-qa}"
 PRESET_ID="${PRESET_ID:-oregon-white-oak}"
 AGE_YEARS="${AGE_YEARS:-40}"
@@ -65,9 +64,13 @@ if [[ ! -x "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" ]]; then
   exit 1
 fi
 
+# One run at a time: a second would overwrite /var/tmp/telperion-ue-qa-project under the first.
+exec 9>"$QA_STAGE_LOCK"
+flock -n 9 || { echo "ERROR: another visual QA run uses $QA_PROJECT_DIR" >&2; exit 1; }
+
 if [[ "$SKIP_CARGO" -eq 0 ]]; then
   echo "[1/4] Building release libtelperion_ffi.so..."
-  (cd "$REPO_ROOT" && cargo build --release -p telperion-ffi)
+  (cd "$REPO_ROOT" && cargo build --release -p telperion-ffi) 9>&-
 fi
 
 if [[ ! -f "$REPO_ROOT/target/release/libtelperion_ffi.so" ]]; then
@@ -75,28 +78,12 @@ if [[ ! -f "$REPO_ROOT/target/release/libtelperion_ffi.so" ]]; then
   exit 1
 fi
 
-# Serialize concurrent Visual QA invocations across staging, compilation, and capture so
-# parallel runs never clobber /var/tmp/telperion-ue-qa-project while keeping /tmp/telperion-gpu.lock
-# scoped tightly around Vulkan execution.
-exec 9>"$QA_STAGE_LOCK"
-if [[ -n "${TELPERION_CARD:-}" ]]; then
-  # A run without the queue may hold the stage while it waits for the card this job has.
-  flock -n 9 || { echo "ERROR: another visual QA run is staging; not waiting with the card held" >&2; exit 1; }
-else
-  flock 9
-fi
-
-# Runs with the card: `telperion-heavy --card` holds it already, else its lock is taken here, for at most
-# ten minutes. Neither lock reaches the helpers Unreal leaves behind (zenserver, UnrealTraceServer).
-on_card() {
-  if [[ -n "${TELPERION_CARD:-}" ]]; then "$@" 9>&-; else flock -o "$GPU_LOCK" timeout -k 10 590 "$@" 9>&-; fi
-}
-
-# The editor with the QA project, offscreen.
+# The editor with the QA project, offscreen, for at most ten minutes. The stage's lock does not
+# reach the helpers Unreal leaves behind (zenserver, UnrealTraceServer).
 editor() {
-  on_card env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
+  timeout -k 10 590 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
     "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" "$QA_PROJECT_DIR/TelperionVisualQA.uproject" "$@" \
-    -AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound -NoShaderDistrib
+    -AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound -NoShaderDistrib 9>&-
 }
 
 echo "[2/4] Staging ephemeral UE 5.9 QA project in $QA_PROJECT_DIR..."
@@ -233,7 +220,7 @@ if (( ${#TREE_CHECKS[@]} )); then
   # Ray tracing on, so the crown's shadow pieces are built and counted too.
   echo "[4/4] Counting what the plugin draws..."
   FAILED=()
-  for name in "${ONLY[@]}"; do  # each has its own turn on the card
+  for name in "${ONLY[@]}"; do  # each has its own ten minutes
     editor -run=TelperionTreeChecks "${TREE_CHECKS[@]}" "-Only=$name" \
       -ini:Engine:[/Script/Engine.RendererSettings]:r.RayTracing=1,[/Script/Engine.RendererSettings]:r.SkinCache.CompileShaders=True \
       || FAILED+=("$name")
