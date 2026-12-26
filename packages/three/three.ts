@@ -186,7 +186,9 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     return made;
   };
   const skinned = output.surface && surface(output.maps.bark, true), veins = output.foliage && surface(output.maps.leaf, false);
-  const bark: Bark | undefined = skinned && { ...skinned, place: new Vector2(...output.diagnostics.barkPlace) };
+  // A stored output of 0.6.2 names no place: its bark starts where it did.
+  const { barkPlace = [0, 0] } = output.diagnostics as Partial<TreeOutput["diagnostics"]>;
+  const bark: Bark | undefined = skinned && { ...skinned, place: new Vector2(...barkPlace) };
   if (bark && output.maps.marks) bark.marks = { rows: new Matrix4().fromArray(output.maps.marks) };
   const blade = veins && { ...veins, margin: output.maps.margin };
   const material = (parameters: MeshStandardMaterialParameters, maps: Parameters<typeof lightTree>[3]) => {
