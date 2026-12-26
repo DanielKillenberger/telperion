@@ -16,13 +16,14 @@ use crate::{
         curve_arena::ForestCurveArena,
         foliage_select::ForestFoliageSelector,
         gpu_table::{step_far_wind, ForestGpuTable},
-        hero_pool::{HeroMesh, HeroPool, HeroSource},
+        hero_pool::{HeroPool, HeroSource, NearDetail},
         near_pack::NearShadowState,
+        near_wind::NearWind,
         pack_cache::BatchState,
         reflection::PlanarReflection,
         shadow_pack::ShadowState,
         terrain::{TerrainGpu, TerrainPipelines},
-        tree::{reset_hero_wind, ForestTree},
+        tree::ForestTree,
         undergrowth::{UndergrowthGpu, UndergrowthPipelines},
         wind_pool::ForestWindPool,
         TierPolicy, TreePlacement,
@@ -93,7 +94,6 @@ pub struct ForestRenderer {
     pub(super) atlas: crate::material_atlas::MaterialAtlas,
     pub(super) csm: ForestShadow,
     pub(super) foliage_pipelines: FoliagePipelines,
-    pub(super) wind_layout: wgpu::BindGroupLayout,
     pub(super) wood_arena: WoodArena,
     pub(super) curve_arena: ForestCurveArena,
     pub(super) foliage_arena: FoliageArena,
@@ -148,10 +148,15 @@ pub struct ForestRenderer {
     pub(super) cinema_grade: bool,
     pub(super) live_bytes: u64,
     pub(super) compactions: u32,
-    /// Full Hero meshes refined off the render thread for streamed trees,
-    /// waiting for their budgeted upload (R3).
+    /// Whether a growth update already put a detail in a slot this frame.
     pub(super) replaced_hero: bool,
-    pub(super) pending_heroes: Vec<(usize, HeroMesh, u64)>,
+    /// Details made ready off the render thread for streamed trees, waiting
+    /// for their turn in the spare pages (R3).
+    pub(super) pending_heroes: Vec<NearDetail>,
+    /// Bytes of them a frame may write; `None` writes each whole at once.
+    pub(super) upload_budget: Option<usize>,
+    /// The near trees' sway, once it is stepped elsewhere.
+    pub(super) near_wind: Option<NearWind>,
     #[cfg(test)]
     pub(super) tally: Option<super::tally::Tally>,
     /// Declared last, as in `Renderer`: what is above holds the device too
@@ -239,7 +244,6 @@ impl ForestRenderer {
             csm,
             atlas,
             foliage_pipelines,
-            wind_layout,
             wood_arena,
             curve_arena,
             foliage_arena,
@@ -284,6 +288,8 @@ impl ForestRenderer {
             compactions: 0,
             replaced_hero: false,
             pending_heroes: Vec::new(),
+            upload_budget: None,
+            near_wind: None,
             #[cfg(test)]
             tally: None,
         }
@@ -579,7 +585,7 @@ impl ForestRenderer {
                 self.wind_active = false;
             }
             for slot in self.hero_pool.slots_mut() {
-                if reset_hero_wind(slot, &self.gpu) {
+                if slot.wind.calm() {
                     reset = true;
                 }
             }
@@ -653,7 +659,7 @@ impl ForestRenderer {
         for slot in self.hero_pool.slots_mut() {
             if let Some(tree) = self.trees.get(slot.tree_id) {
                 let contacts = self.felling.pressing(slot.tree_id, &self.contacts);
-                if tree.update_hero_wind(slot, &self.gpu, &world_row, seconds, next_rev, contacts) {
+                if tree.update_hero_wind(slot, &world_row, seconds, next_rev, contacts) {
                     hero_updated = true;
                 }
             }

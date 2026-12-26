@@ -16,7 +16,10 @@ pub(crate) mod prefix;
 
 use std::ops::Range;
 
-use telperion_core::mesh;
+use telperion_core::{
+    foliage::{Instances, Reference},
+    mesh,
+};
 
 use crate::{
     buffer::{self, Held, Region},
@@ -24,6 +27,13 @@ use crate::{
     later::Later,
     Camera,
 };
+
+#[cfg(test)]
+thread_local! {
+    /// How many times nearer than they are flowers are chosen for, for a test
+    /// that asks for every petal of them in a diagnostic view.
+    pub(crate) static NEARER: std::cell::Cell<f64> = const { std::cell::Cell::new(1.0) };
+}
 
 /// Threads per workgroup, matching `select.wgsl`'s membership bitset.
 const WORKGROUP: u32 = 256;
@@ -47,6 +57,52 @@ pub enum Level {
     #[default]
     Chosen,
     Forced(u32),
+}
+
+/// What a crown is besides its arrays.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct CrownHead {
+    pub reference: Reference,
+    pub count: u32,
+    pub overlap: f32,
+    pub max_leaf_scale: f32,
+    /// Its placements carry a stage of their own; some of them as fruit.
+    pub developing: bool,
+    pub fruiting: bool,
+}
+
+impl CrownHead {
+    pub fn of(instances: &Instances) -> Self {
+        let reference = instances.reference;
+        let scales = instances.leaves.iter().map(|&leaf| reference.scale(leaf));
+        Self {
+            reference,
+            count: instances.len() as u32,
+            overlap: instances.overlap,
+            max_leaf_scale: scales.fold(0.0_f64, f64::max) as f32,
+            developing: !instances.development.is_empty(),
+            fruiting: instances.development.iter().any(|state| state[1] != 0),
+        }
+    }
+}
+
+/// The sky each placement sees and its stage, as the shaders read them, in
+/// whole words; empty where a crown has neither.
+pub(crate) fn states(instances: &Instances) -> Vec<u8> {
+    let (raw, development) = (&instances.sky_visibility, &instances.development);
+    if development.is_empty() {
+        let mut padded = raw.clone();
+        padded.resize(raw.len().div_ceil(4) * 4, 255);
+        return padded;
+    }
+    // The backing GPU buffers can retain capacity after a smaller submit.
+    // Interleave active words so no offset relies on allocation size.
+    let mut padded = Vec::with_capacity(development.len() * 8);
+    for (i, state) in development.iter().enumerate() {
+        padded.extend_from_slice(state);
+        padded.extend_from_slice(&[raw.get(i).copied().unwrap_or(255), 0, 0, 0]);
+    }
+    padded
 }
 
 /// What the selection buffers cost for a crown of this shape. Shared with the
@@ -333,7 +389,7 @@ impl Select {
         let crown = crate::submit::crown_of(foliage);
         self.has_limbs = false;
         self.has_sky_vis = false;
-        self.prefix.submit(&foliage.instances);
+        self.prefix.submit(&CrownHead::of(&foliage.instances));
         if !foliage.instances.is_empty() && !element.levels.is_empty() {
             buffer::write(
                 gpu,
@@ -342,28 +398,14 @@ impl Select {
                 wgpu::BufferUsages::STORAGE,
                 bytemuck::cast_slice(&foliage.instances.leaves),
             );
-            let development = &foliage.instances.development;
-            if !foliage.instances.sky_visibility.is_empty() || !development.is_empty() {
-                let raw = &foliage.instances.sky_visibility;
-                // The backing GPU buffers can retain capacity after a smaller
-                // submit. Interleave active words so no offset relies on allocation size.
-                let mut padded = Vec::new();
-                if development.is_empty() {
-                    padded.extend_from_slice(raw);
-                    padded.resize(raw.len().div_ceil(4) * 4, 255);
-                } else {
-                    padded.reserve(development.len() * 8);
-                    for (i, state) in development.iter().enumerate() {
-                        padded.extend_from_slice(state);
-                        padded.extend_from_slice(&[raw.get(i).copied().unwrap_or(255), 0, 0, 0]);
-                    }
-                }
+            let states = states(&foliage.instances);
+            if !states.is_empty() {
                 buffer::write(
                     gpu,
                     &mut self.sky_vis,
                     "foliage sky visibility",
                     wgpu::BufferUsages::STORAGE,
-                    &padded,
+                    &states,
                 );
                 self.has_sky_vis = true;
             }
@@ -401,6 +443,37 @@ impl Select {
             level,
         );
         crown
+    }
+
+    /// `submit` for a crown whose arrays follow piece by piece into
+    /// `crown_buffers`: `sizes` says how many bytes each takes.
+    pub(crate) fn reserve_crown(
+        &mut self,
+        gpu: &Gpu,
+        element: &telperion_core::foliage::Element,
+        crown: &CrownHead,
+        sizes: [u64; 4],
+        level: Level,
+    ) {
+        self.prefix.submit(crown);
+        let slots = [
+            (&mut self.placements, "foliage placements"),
+            (&mut self.sky_vis, "foliage sky visibility"),
+            (&mut self.limbs, "foliage limbs"),
+            (&mut self.masses, "foliage masses"),
+        ];
+        for ((slot, label), bytes) in slots.into_iter().zip(sizes) {
+            buffer::reserve(gpu, slot, label, wgpu::BufferUsages::STORAGE, bytes);
+        }
+        self.has_sky_vis = sizes[1] > 0;
+        self.has_limbs = sizes[2] > 0;
+        self.setup(gpu, element, crown.reference, crown.count, level);
+    }
+
+    /// Where a crown's placements, states, limbs and masses go.
+    pub(crate) fn crown_buffers(&self) -> [Option<&wgpu::Buffer>; 4] {
+        [&self.placements, &self.sky_vis, &self.limbs, &self.masses]
+            .map(|slot| slot.as_ref().map(Held::buffer))
     }
 
     fn setup(
@@ -701,12 +774,12 @@ impl Select {
     ) -> frame::Uniforms {
         let (width, height) = (f64::from(viewport.0.max(1)), f64::from(viewport.1.max(1)));
         let forward = (camera.target - camera.position).normalized();
+        let metre = frame::pixels_per_metre(height, camera.field_of_view);
+        #[cfg(test)]
+        let metre = metre * NEARER.get();
         frame::Uniforms {
             planes: frame::planes(&camera.view_projection(width / height)),
-            eye: frame::point(
-                camera.position,
-                frame::pixels_per_metre(height, camera.field_of_view),
-            ),
+            eye: frame::point(camera.position, metre),
             forward: frame::point(forward, camera.near),
             sphere: self.sphere,
             box_min: frame::point(self.reference.min, f64::from(self.emerge_coeff)),

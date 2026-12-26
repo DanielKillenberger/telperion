@@ -2009,13 +2009,12 @@ fn the_detail_factor_spares_crowns_of_few_leaves_and_near_trees() {
     for prefix in [0.05, 0.15, RESIDENT_SHARE] {
         tree.active_prefix = prefix;
         let thinned = (prefix / RESIDENT_SHARE).powf(THINNED_TO_WIDTH);
-        assert_eq!(seen(tree, &policy, 1.0), [thinned, 1.0]);
+        assert_eq!(seen(tree, 900_000, (&policy, 1.0)), [thinned, 1.0]);
     }
     let mut share = |leaves: u32, blend: f32, height: f64| {
-        tree.foliage.as_mut().unwrap().total_count = leaves;
         tree.detail_blend = blend;
         tree.norm_px = height * policy.hero_px;
-        seen(tree, &policy, 2.0)[1]
+        seen(tree, leaves, (&policy, 2.0))[1]
     };
     assert_eq!([500, 2_000].map(|n| share(n, 0.0, 1.0)), [1.0; 2]);
     assert_eq!([20_000, 900_000].map(|n| share(n, 0.0, 1.0)), [0.5; 2]);

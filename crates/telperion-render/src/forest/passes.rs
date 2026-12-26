@@ -10,9 +10,10 @@ use crate::device::{RenderError, Result};
 use crate::{
     forest::{
         csm::{bounds_overlap, fit_near_light, intersects_near_frustum, NEAR_HALF_EXTENT_M},
+        hero_pool::Placing,
         renderer::{union_bounds, ForestRenderer, ForestStats},
         shadow_pack::ShadowFootprint,
-        tree::{active_foliage_count_for, reset_hero_wind, WIDE_SHADOW_TEXEL_M},
+        tree::{active_foliage_count_for, WIDE_SHADOW_TEXEL_M},
         ForestTier,
     },
     pass::Target,
@@ -347,7 +348,7 @@ impl ForestRenderer {
             casters.push(terrain.caster_bounds());
         }
 
-        // 2. Upload streamed Hero meshes within the frame's budget (drawing the
+        // 2. Write streamed Hero details within the frame's budget (drawing the
         // rest as Mid), promote active Hero trees into the LRU HeroPool, and
         // sync Hero wind state.
         self.stage_streaming_heroes(&mut tiers, &mut prefixes, &mut heroes, &mut stats);
@@ -424,7 +425,7 @@ impl ForestRenderer {
             let wide = wide_shadow && !is_near;
             let map = state.plan(
                 &self.trees,
-                self.gpu_table.trees(),
+                &self.gpu_table,
                 &fruit,
                 self.revision,
                 self.wind_revision,
@@ -639,8 +640,7 @@ impl ForestRenderer {
                 && self.policy.forced.is_none()
                 && tree.spawn_blend >= 0.999
                 && tree.hero_source.is_streaming()
-                && (self.hero_pool.get(i).is_some()
-                    || self.pending_heroes.iter().any(|(p, _, _)| *p == i))
+                && (self.hero_pool.get(i).is_some() || self.awaits_detail(i))
             {
                 let prewarm_enter = self.policy.hero_px * super::streaming::PREWARM_UPLOAD;
                 let threshold = if tree.last_tier == ForestTier::Hero {
@@ -784,16 +784,17 @@ impl ForestRenderer {
     ) {
         if !heroes.is_empty() {
             let trees = &self.trees;
+            let mut with = Placing {
+                gpu: &self.gpu,
+                scene: &self.scene,
+                pipelines: &self.foliage_pipelines,
+                arena: &mut self.foliage_arena,
+            };
             let promoted = self.hero_pool.ensure_heroes(
-                &self.gpu,
-                &self.scene,
-                &self.shadow,
-                &self.foliage_pipelines,
-                &mut self.foliage_arena,
-                &self.wind_layout,
+                &mut with,
                 heroes,
                 // A streamed tree is never resolved here: its slot was
-                // built from a submitted mesh in `stage_streaming_heroes`.
+                // placed from a submitted detail in `stage_streaming_heroes`.
                 |id| {
                     trees
                         .get(id)
@@ -802,9 +803,7 @@ impl ForestRenderer {
                 },
             );
             if let Err(err) = promoted {
-                *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some(err.to_string());
-                self.last_detail_error = Some(err);
+                self.refuse_detail(err);
                 for &id in heroes.iter() {
                     if self.hero_pool.get(id).is_none() {
                         tiers[id] = ForestTier::Mid;
@@ -822,11 +821,10 @@ impl ForestRenderer {
             if let Some(slot) = self.hero_pool.get_mut(id) {
                 if windy || slot.wind.touched() || !self.contacts.is_empty() {
                     if slot.wind_revision != self.wind_revision
-                        || (slot.wind_time == 0.0 && self.wind_time != 0.0)
+                        || (slot.wind.time == 0.0 && self.wind_time != 0.0)
                     {
                         self.trees[id].update_hero_wind(
                             slot,
-                            &self.gpu,
                             world_row,
                             self.wind_time,
                             self.wind_revision,
@@ -834,7 +832,7 @@ impl ForestRenderer {
                         );
                     }
                 } else {
-                    reset_hero_wind(slot, &self.gpu);
+                    slot.wind.calm();
                 }
             }
         }
@@ -878,9 +876,9 @@ impl ForestRenderer {
                     poses: slot.wind.poses(),
                     twigs: slot.wind.twigs(),
                     compact,
-                    map: tree
-                        .joint_map
-                        .get_or_init(|| super::wind_pool::JointMap::new(compact, &slot.wind)),
+                    map: tree.joint_map.get_or_init(|| {
+                        super::wind_pool::JointMap::new(compact, slot.wind.limbs())
+                    }),
                     weight,
                     base_curve: tree.spawn_blend + 0.08 < 0.999
                         || (tree.hero_source.is_streaming()
@@ -922,17 +920,14 @@ impl ForestRenderer {
                     }
                 }
             }
-            Err(err) => {
-                *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some(err.to_string());
-                self.last_detail_error = Some(err);
-            }
+            Err(err) => self.refuse_detail(err),
         }
 
         let mut any_row_changed = false;
         let mut any_prefix_changed = false;
         let mut fading = Vec::new();
         let mut next_rows = Vec::with_capacity(self.trees.len());
+        let mut blossom_casters = Vec::new();
         let gpu_trees = self.gpu_table.trees();
         for (i, (tree, &tier)) in self.trees.iter_mut().zip(tiers).enumerate() {
             if tree.spawn_blend < 1.0 {
@@ -998,6 +993,10 @@ impl ForestRenderer {
                     active_count(target)
                 }
             };
+            for blossom in &tree.blossoms {
+                let casters = footprint.casters(tree, &blossom.span);
+                blossom_casters.push((blossom.row, casters));
+            }
             let prefix_changed = (tree.active_prefix - next_prefix).abs() > 1e-6;
             tree.active_prefix = next_prefix;
             let fade = if tier != ForestTier::Culled && tree.spawn_blend < 0.999 {
@@ -1085,6 +1084,9 @@ impl ForestRenderer {
                 row.base_min_scale[3] = scales[0];
                 row.base_ext_scale[3] = scales[1];
             }
+        }
+        for (row, casters) in blossom_casters {
+            self.gpu_table.set_blossom_casters(row, casters);
         }
         if any_prefix_changed {
             if let Some(mirror) = self.reflection.as_mut() {

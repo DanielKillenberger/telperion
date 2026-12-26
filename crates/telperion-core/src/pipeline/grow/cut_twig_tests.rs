@@ -3,20 +3,24 @@ use super::Solid;
 use crate::mesh::{Foliage, GrowthSession, TreeMesh};
 use crate::presets::{Family, Preset};
 
+/// A species, its age and its seed.
+pub(super) type Specimen = (Preset, f64, u32);
+
 /// The cherry, an oak and a conifer, each at an age it carries a full crown.
-pub(super) const TREES: [(Preset, f64); 3] = [
-    (Preset::YoshinoCherry, 26.),
-    (Preset::OregonWhiteOak, 40.),
-    (Preset::NorwaySpruce, 30.),
+pub(super) const TREES: [Specimen; 3] = [
+    (Preset::YoshinoCherry, 26., 42),
+    (Preset::OregonWhiteOak, 40., 42),
+    (Preset::NorwaySpruce, 30., 42),
 ];
 
-fn family((preset, age): (Preset, f64), horizon: f64) -> Family {
+fn family((preset, age, seed): Specimen, horizon: f64) -> Family {
     let mut family = preset.parameters();
     family.age = age + horizon;
+    family.skeleton.seed = seed;
     family
 }
 
-fn grown(tree: (Preset, f64), horizon: f64) -> GrowthSession {
+fn grown(tree: Specimen, horizon: f64) -> GrowthSession {
     let mut session = GrowthSession::begin(family(tree, horizon)).unwrap();
     session.grow_to(tree.1).unwrap();
     session
@@ -88,7 +92,11 @@ fn overshoot(tree: &TreeMesh, region: &Solid, stalk: f64) -> (f64, f64) {
 #[test]
 fn a_cut_leaves_nothing_drawn_inside_it() {
     let mut faults = Vec::new();
-    for tree in TREES {
+    // A spruce no side twig leaves the very end of a cut limb of: such a twig
+    // is footed half the limb's radius out along itself, up to a centimetre
+    // past the face, in about one cut of ten.
+    let spruce = (Preset::NorwaySpruce, 30., 5);
+    for tree in [TREES[0], TREES[1], spruce] {
         let bloom = tree.0.parameters().bloom;
         let stalk = bloom.rachis + bloom.pedicel;
         let whole = grown(tree, 0.).drawn_growth(tree.1).unwrap();

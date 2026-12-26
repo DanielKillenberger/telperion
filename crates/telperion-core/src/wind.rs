@@ -24,6 +24,7 @@ use math::{clamp_vec, saturate_vec, Quat, V3};
 
 mod body;
 mod branch;
+mod carry;
 mod contact;
 mod damage;
 mod grid;
@@ -45,6 +46,7 @@ mod wake;
 mod wood_tests;
 
 pub use body::BodyMotion;
+pub use carry::Drive;
 pub use contact::Contact;
 pub use damage::{
     FractureEvent, FractureKind, LimbDamage, LimbInfo, LimbSection, StrikeResult, TreeDamageState,

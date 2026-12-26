@@ -24,7 +24,7 @@ use crate::{
         batch::ForestBatch,
         gpu_table::{ForestGpuTable, ForestTreeGpu},
         hero_pool::HeroPool,
-        tree::ForestTree,
+        tree::{blossom_scales, ForestTree},
         TierPolicy,
     },
     select::{slot_alignment, MAX_LEVELS},
@@ -37,7 +37,7 @@ use telperion_core::foliage::Reference;
 /// would ask for the root; a crown is deep, and hides most of its own.
 pub(super) const THINNED_TO_WIDTH: f32 = 0.25;
 
-/// The leaves of a crown up to which it is drawn as finely as at a detail
+/// The leaves, or flowers, of a crown up to which it is drawn as finely as at a detail
 /// factor of 1, and from which it is drawn as coarsely as the factor says.
 const FEW_LEAVES: [f32; 2] = [2_000.0, 20_000.0];
 
@@ -184,7 +184,7 @@ pub(crate) fn drawn_pages(
     hero_pool: &HeroPool,
     row: &ForestTreeGpu,
     metre: f32,
-    (policy, coarser): (&TierPolicy, f32),
+    factor: (&TierPolicy, f32),
 ) -> [(usize, Option<(FoliageSpan, Reference)>, f32, f32); 2] {
     let near = hero_pool.detail_foliage_span(i);
     let far_alone = [(i, None, 1.0, 1.0), (i, near, 1.0, 0.0)];
@@ -203,8 +203,8 @@ pub(crate) fn drawn_pages(
     // Only the far page holds the widest groups. It draws until they have long
     // split, which is long before the first leaf comes out of its group.
     let widest = coarse.size * (1 << (CLUSTER_LEVELS - 1)) as f32;
-    let split =
-        twins || widest * metre * seen(tree, policy, coarser)[0] > 2.0 * CLUSTER_SPLIT_HI_PX;
+    let split = twins
+        || widest * metre * seen(tree, leaves_of(tree), factor)[0] > 2.0 * CLUSTER_SPLIT_HI_PX;
     let leaves = if twins { 1.0 } else { tree.detail_blend };
     match split && tree.detail_blend > 0.0 {
         true => [(i, None, 1.0, 0.0), (i, near, leaves, 1.0)],
@@ -219,20 +219,54 @@ pub(crate) fn coarsest(tree: &ForestTree, page: &FoliageSpan) -> usize {
     usize::from(tree.foliage.is_none_or(more))
 }
 
-/// For what share of their size on screen a tree's groups, and the shapes of
-/// its leaves, are chosen: `coarser` times as coarse as at 1, but less so the
-/// fewer leaves its crown has, and the less the larger a near tree has grown
-/// on screen, from the least height it is near at to twice that. A crown
-/// thinned for its distance is thinned by wider groups.
-pub(super) fn seen(tree: &ForestTree, policy: &TierPolicy, coarser: f32) -> [f32; 2] {
+/// The leaves of a tree's whole crown.
+fn leaves_of(tree: &ForestTree) -> u32 {
+    tree.foliage.map_or(0, |far| far.total_count)
+}
+
+/// How large a tree's flowers and fruit are drawn by their groups. As its
+/// detail glides in, those near by grow in their place, where they are drawn:
+/// a tree that is none of the near ones yet may hold a place among them.
+fn blossom_scale(tree: &ForestTree, near: bool) -> f32 {
+    match near {
+        true => blossom_scales(tree.detail_blend)[0],
+        false => 1.0,
+    }
+}
+
+/// One crown of a tree on a page of its own.
+struct Page {
+    tree: usize,
+    /// The row it is drawn by.
+    row: u32,
+    span: FoliageSpan,
+    reference: Reference,
+    key: u32,
+    leaves: f32,
+    scale: f32,
+    /// `seen` of it.
+    seen: [f32; 2],
+    /// The finest level drawn where the coarsest is asked for.
+    coarsest: usize,
+}
+
+/// For what share of their size on screen the groups of a crown, and the
+/// shapes of its leaves or flowers, are chosen: `coarser` times as coarse as at
+/// 1, but less so the fewer the crown `holds`, and the less the larger a near
+/// tree has grown on screen, from the least height it is near at to twice that.
+/// A crown thinned for its distance is thinned by wider groups.
+pub(super) fn seen(
+    tree: &ForestTree,
+    holds: u32,
+    (policy, coarser): (&TierPolicy, f32),
+) -> [f32; 2] {
     let grown = match policy.forced {
         Some(_) => 1.0,
         None => (tree.norm_px / policy.hero_px.max(1.0) - 1.0).clamp(0.0, 1.0) as f32,
     };
     let near = tree.detail_blend * grown;
-    let leaves = tree.foliage.map_or(0, |far| far.total_count) as f32;
     let [few, many] = FEW_LEAVES;
-    let full = ((leaves / few).ln() / (many / few).ln()).clamp(0.0, 1.0);
+    let full = ((holds as f32 / few).ln() / (many / few).ln()).clamp(0.0, 1.0);
     let share = 1.0 / (1.0 + (coarser - 1.0) * full * (1.0 - near));
 
     // The far page may hold fewer than `RESIDENT_SHARE`. What the near page
@@ -540,7 +574,7 @@ impl FoliagePassState {
             return Ok(());
         };
         let trees_gen = gpu_table.generations().0;
-        let max_trees = (gpu_table.trees().len() as u32).max(1);
+        let max_trees = (gpu_table.rows() as u32).max(1);
         let mut prefix_hash = 0u64;
         for &(i, _) in visible {
             let bits = trees[i].active_prefix.to_bits() as u64;
@@ -582,25 +616,63 @@ impl FoliagePassState {
             let depth = (0..3).map(|k| (at[k] - eye[k]) * forward[k]).sum::<f32>();
             forward[3] / depth.max(eye[3])
         };
-        let pages = visible.iter().flat_map(|&(i, _)| {
+        let factor = (&policy, coarser);
+        let crowns = visible.iter().flat_map(|&(i, _)| {
             let (tree, row) = (&trees[i], &gpu_table.trees()[i]);
-            drawn_pages(i, tree, hero_pool, row, metre(tree), (&policy, coarser))
+            let pages = drawn_pages(i, tree, hero_pool, row, metre(tree), factor);
+            pages.into_iter().filter_map(|(i, detail, leaves, scale)| {
+                let tree = &trees[i];
+                let (span, reference, key) = match detail {
+                    Some((span, reference)) => (span, reference, span.page | DETAIL_PAGE_FLAG),
+                    None => tree.foliage.map(|s| (s, tree.leaf_reference, s.page))?,
+                };
+                Some(Page {
+                    tree: i,
+                    row: i as u32,
+                    span,
+                    reference,
+                    key,
+                    leaves,
+                    scale,
+                    seen: seen(tree, leaves_of(tree), factor),
+                    coarsest: coarsest(tree, &span),
+                })
+            })
         });
-        for (i, detail, leaves, scale) in pages {
-            if scale <= 0. {
-                continue;
-            }
-            let tree = &trees[i];
-            let (span, leaf_ref, page_key) = if let Some((span, reference)) = detail {
-                (span, reference, span.page | DETAIL_PAGE_FLAG)
-            } else if let Some(span) = tree.foliage {
-                (span, tree.leaf_reference, span.page)
-            } else {
-                continue;
-            };
-            if span.resident_count == 0 {
-                continue;
-            }
+        let blossoms = visible.iter().flat_map(|&(i, _)| {
+            let (tree, row) = (&trees[i], &gpu_table.trees()[i]);
+            // As `record_colour` draws them: a cut tree's never.
+            let near = heroes.contains(&i)
+                && row.fell[3] == 0.0
+                && hero_pool.get(i).is_some_and(|slot| slot.organ.is_some());
+            tree.blossoms.iter().map(move |blossom| Page {
+                tree: i,
+                row: gpu_table.blossom_id(blossom.row),
+                span: blossom.span,
+                reference: blossom.reference,
+                key: blossom.span.page,
+                leaves: 1.0,
+                // The mirror draws none of those near by.
+                scale: match force_coarsest {
+                    true => 1.0,
+                    false => blossom_scale(tree, near),
+                },
+                seen: seen(tree, blossom.span.total_count, factor),
+                coarsest: 0,
+            })
+        });
+        let drawn = |page: &Page| page.scale > 0. && page.span.resident_count > 0;
+        for page in crowns.chain(blossoms).filter(drawn) {
+            let Page {
+                span,
+                reference: leaf_ref,
+                key: page_key,
+                leaves,
+                scale,
+                seen,
+                ..
+            } = page;
+            let tree = &trees[page.tree];
             let Some(bucket) = foliage_arena.bucket(span.bucket) else {
                 continue;
             };
@@ -710,7 +782,6 @@ impl FoliagePassState {
                 + (rcen[2] - eye_f32[2]) * fwd_f32[2];
             let min_depth = (cen_depth - depth_extent - ulp_pad).max(base_cfg.eye[3]);
             let max_pixels = base_cfg.forward[3] / min_depth;
-            let seen = seen(tree, &policy, coarser);
             let level = max_reachable_level(
                 bucket,
                 span.max_leaf_scale,
@@ -735,8 +806,8 @@ impl FoliagePassState {
 
             // A storage buffer cannot hold 2^31 tree rows. Carry the page
             // bit through the job into the packed leaf for vertex decoding.
-            let tree_id = i as u32 | (page_key & DETAIL_PAGE_FLAG);
-            let floor = usize::from(force_coarsest) * coarsest(tree, &span);
+            let tree_id = page.row | (page_key & DETAIL_PAGE_FLAG);
+            let floor = usize::from(force_coarsest) * page.coarsest;
             let drawn = push_levels(
                 entry, tree_id, &span, floor, leaves, scale, seen, max_pixels,
             );

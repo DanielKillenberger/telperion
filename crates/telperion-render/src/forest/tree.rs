@@ -1,9 +1,13 @@
 //! Compact per-tree forest record referencing shared `WoodArena`, `FoliageArena`,
 //! `ForestGpuTable`, and lazy `HeroSource` recipes, plus Hero-slot uniform and
 //! hierarchical wind helpers.
+mod blossom;
+#[cfg(test)]
+pub(crate) use blossom::blossoms;
 mod mid;
 mod packed;
-pub(crate) use packed::{Dressing, PackedTree};
+pub(crate) use blossom::{PackedBlossom, Part, MOST_BLOSSOMS};
+pub(crate) use packed::{Crowns, Dressing, PackedTree};
 
 use telperion_core::{
     material::MaterialParams, mesh::TreeMesh, supernatural::Reflection, surface::Bounds, Family,
@@ -15,7 +19,7 @@ use crate::{
         arena::{FoliageArena, FoliageSpan, WoodArena, WoodSpan},
         contact::local_contacts,
         curve_arena::{trunk_line, trunk_top, CurveSpan, ForestCurveArena},
-        gpu_table::{FarWindState, ForestGpuTable, ForestMaterialGpu, ForestTreeGpu},
+        gpu_table::{BlossomRow, FarWindState, ForestGpuTable, ForestMaterialGpu, ForestTreeGpu},
         hero_pool::{HeroSlot, HeroSource},
         ForestTier, TreePlacement,
     },
@@ -23,7 +27,7 @@ use crate::{
     scene::{BandShares, FrameInput, SceneRow},
     shadow::Light,
     view::View,
-    wind::Contact,
+    wind::{Contact, Drive},
     Camera,
 };
 
@@ -56,6 +60,74 @@ pub(crate) fn active_foliage_count_for(span: FoliageSpan, target_prefix: f32) ->
     (count, share)
 }
 
+/// The petals or the fruit of a tree in the shared stores.
+#[derive(Clone, Copy)]
+pub(crate) struct ForestBlossom {
+    pub(crate) part: Part,
+    pub(crate) span: FoliageSpan,
+    pub(crate) reference: telperion_core::foliage::Reference,
+    /// Its row's place among the blossoms' (`ForestGpuTable::blossom_id`).
+    pub(crate) row: u32,
+}
+
+impl ForestBlossom {
+    /// Places what tree `tree_id` bears. A refusal leaves nothing behind.
+    fn place_all(
+        tree_id: u32,
+        packed: &[PackedBlossom],
+        material: impl Fn() -> ForestMaterialGpu,
+        arenas: &mut Arenas<'_>,
+    ) -> Result<Vec<Self>> {
+        let mut placed = Vec::with_capacity(packed.len());
+        for blossom in packed {
+            match Self::place(tree_id, blossom, material(), arenas) {
+                Ok(blossom) => placed.push(blossom),
+                Err(err) => {
+                    placed.iter().for_each(|b| b.release(arenas));
+                    return Err(err);
+                }
+            }
+        }
+        Ok(placed)
+    }
+
+    fn place(
+        tree_id: u32,
+        packed: &PackedBlossom,
+        material: ForestMaterialGpu,
+        arenas: &mut Arenas<'_>,
+    ) -> Result<Self> {
+        let bucket = arenas.foliage.intern_blossom(&packed.element)?;
+        let material = arenas.table.intern_material(material)?;
+        let foliage = &packed.foliage;
+        let span = arenas.foliage.push_packed(bucket, foliage)?;
+        let row = arenas.table.hold_blossom(BlossomRow {
+            tree: tree_id,
+            material,
+            reference: foliage.reference,
+            overlap: foliage.overlap,
+            resident: span.resident_count,
+            ripe: match packed.part {
+                Part::Petals => -1.0,
+                Part::Fruit => packed.ripe,
+            },
+            casters: [0.0; 2],
+        });
+        let row = row.inspect_err(|_| arenas.foliage.release(span))?;
+        Ok(Self {
+            part: packed.part,
+            span,
+            reference: foliage.reference,
+            row,
+        })
+    }
+
+    fn release(&self, arenas: &mut Arenas<'_>) {
+        arenas.foliage.release(self.span);
+        arenas.table.free_blossom(self.row);
+    }
+}
+
 /// Lightweight per-tree metadata and arena spans (~1 KB CPU, zero per-tree GPU allocations).
 pub(crate) struct ForestTree {
     pub(crate) placement: TreePlacement,
@@ -85,6 +157,7 @@ pub(crate) struct ForestTree {
     pub(crate) curve_span: Option<CurveSpan>,
     pub(crate) wood_far: Option<WoodSpan>,
     pub(crate) foliage: Option<FoliageSpan>,
+    pub(crate) blossoms: Vec<ForestBlossom>,
     pub(crate) far_wind: FarWindState,
     pub(crate) hero_source: HeroSource,
     pub(crate) last_tier: ForestTier,
@@ -134,6 +207,13 @@ pub(super) fn crown_scales(t: f32) -> [f32; 2] {
     [a / norm, b / norm]
 }
 
+/// How large the flowers' groups and the flowers near by are drawn, `t` of the
+/// way in. They stand in the same place and hide each other, as the leaves do
+/// that `handed_over` was made for.
+pub(super) fn blossom_scales(t: f32) -> [f32; 2] {
+    crate::forest::arena::handed_over(t * t * (3. - 2. * t))
+}
+
 impl ForestTree {
     /// Packs `mesh` into the shared arenas and GPU table and returns a compact record.
     #[allow(clippy::too_many_arguments)]
@@ -177,7 +257,7 @@ impl ForestTree {
         placement: TreePlacement,
         initial_prefix: f32,
         hero_source: HeroSource,
-        arenas: Arenas<'_>,
+        mut arenas: Arenas<'_>,
         atlas_layers: crate::material_atlas::Layers,
     ) -> Result<Self> {
         if !placement.is_finite() {
@@ -258,12 +338,24 @@ impl ForestTree {
         );
         gpu_row.wind_sway = far_wind.wind_sway();
         gpu_row.set_bark_relief(&material);
-        if let Err(err) = arenas.table.set_tree(tree_id, gpu_row) {
-            curve_span.map(|span| arenas.curve.release(span));
-            wood_far.map(|span| arenas.wood.release(span));
-            arenas.foliage.release(foliage_span);
-            return Err(err);
-        }
+        let bloom = || mat_gpu.blossom(&material);
+        let blossoms = ForestBlossom::place_all(tree_id, &packed.blossoms, bloom, &mut arenas);
+        let placed = blossoms.and_then(|blossoms| {
+            let set = arenas.table.set_tree(tree_id, gpu_row);
+            if set.is_err() {
+                blossoms.iter().for_each(|b| b.release(&mut arenas));
+            }
+            set.map(|()| blossoms)
+        });
+        let blossoms = match placed {
+            Ok(blossoms) => blossoms,
+            Err(err) => {
+                curve_span.map(|span| arenas.curve.release(span));
+                wood_far.map(|span| arenas.wood.release(span));
+                arenas.foliage.release(foliage_span);
+                return Err(err);
+            }
+        };
 
         Ok(Self {
             placement,
@@ -290,6 +382,7 @@ impl ForestTree {
             curve_span,
             wood_far,
             foliage,
+            blossoms,
             far_wind,
             hero_source,
             last_tier: ForestTier::Culled,
@@ -316,8 +409,21 @@ impl ForestTree {
         }
     }
 
+    /// Every crown's place in the arena: that of its leaves and its blossoms'.
+    pub(crate) fn crowns(&self) -> impl Iterator<Item = &FoliageSpan> {
+        self.foliage
+            .iter()
+            .chain(self.blossoms.iter().map(|b| &b.span))
+    }
+
+    pub(crate) fn crowns_mut(&mut self) -> impl Iterator<Item = &mut FoliageSpan> {
+        let blossoms = self.blossoms.iter_mut().map(|b| &mut b.span);
+        self.foliage.iter_mut().chain(blossoms)
+    }
+
     /// Returns this tree's spans to the arenas for the next tree to reuse.
-    pub(crate) fn release(&self, arenas: Arenas<'_>) {
+    pub(crate) fn release(&self, mut arenas: Arenas<'_>) {
+        self.blossoms.iter().for_each(|b| b.release(&mut arenas));
         if let Some(span) = self.curve_span {
             arenas.curve.release(span);
         }
@@ -333,7 +439,9 @@ impl ForestTree {
     /// `target_prefix` (`0` when no foliage), keeping a floor of at least
     /// `resident_count.min(24)` so distant trees never vanish.
     pub(crate) fn active_foliage_count(&self, target_prefix: f32) -> (u32, f32) {
-        let Some(span) = self.foliage else {
+        // A tree that flowers before its leaves is thinned as its flowers are.
+        let bare = || self.blossoms.first().map(|b| b.span);
+        let Some(span) = self.foliage.or_else(bare) else {
             return (0, 1.0);
         };
         active_foliage_count_for(span, target_prefix)
@@ -345,47 +453,37 @@ impl ForestTree {
         self.hero_wind_blend.clamp(0.0, 1.0)
     }
 
+    /// The ambient wind on this tree at `seconds`, in its own frame.
+    pub(crate) fn hero_drive(&self, world_row: &SceneRow, seconds: f32) -> Drive<'static> {
+        let world_rad = world_row.wind_direction.to_radians();
+        let at = self.placement.position;
+        let lag = (at.x * world_rad.cos() + at.z * world_rad.sin()) / GUST_WAVE_SPEED;
+        let local_row = self.placement.local_scene_row(world_row);
+        Drive {
+            seconds,
+            lag: lag as f32,
+            strength: world_row.wind_strength as f32,
+            direction_rad: local_row.wind_direction.to_radians() as f32,
+            gust: world_row.wind_gust as f32,
+            contacts: &[],
+        }
+    }
+
+    /// Steps `slot`'s solver to `seconds`, where it steps here; whether its
+    /// poses may have changed.
     pub(crate) fn update_hero_wind(
         &self,
         slot: &mut HeroSlot,
-        gpu: &Gpu,
         world_row: &SceneRow,
         seconds: f32,
         wind_revision: u64,
         contacts: &[Contact],
     ) -> bool {
-        slot.wind
-            .set_contacts(&local_contacts(&self.placement, contacts));
-        let strength = world_row.wind_strength as f32;
-        if strength > 0.0 {
-            let world_rad = world_row.wind_direction.to_radians();
-            let lag = ((self.placement.position.x * world_rad.cos()
-                + self.placement.position.z * world_rad.sin())
-                / GUST_WAVE_SPEED) as f32;
-            let local_row = self.placement.local_scene_row(world_row);
-            let local_dir_rad = local_row.wind_direction.to_radians() as f32;
-            slot.wind_time = seconds - lag;
-            slot.wind.advance_lagged(
-                seconds,
-                lag,
-                strength,
-                local_dir_rad,
-                world_row.wind_gust as f32,
-            );
-            slot.wind_gpu.upload(gpu, &mut slot.wind);
-            slot.wind_revision = wind_revision;
-            true
-        } else if slot.wind.touched() {
-            slot.wind_time = seconds;
-            slot.wind.advance_lagged(seconds, 0.0, 0.0, 0.0, 0.0);
-            slot.wind_gpu.upload(gpu, &mut slot.wind);
-            slot.wind_revision = wind_revision;
-            true
-        } else {
-            slot.wind_time = seconds;
-            slot.wind_revision = wind_revision;
-            reset_hero_wind(slot, gpu)
-        }
+        slot.wind_revision = wind_revision;
+        slot.wind.drive(Drive {
+            contacts: &local_contacts(&self.placement, contacts),
+            ..self.hero_drive(world_row, seconds)
+        })
     }
 
     /// Writes uniforms for optional flowering `organ` geometry on a detail slot.
@@ -432,7 +530,7 @@ impl ForestTree {
             crown: self.crown,
             leaf_reference: reference,
             motion: self.motion,
-            wind_time: slot.wind_time,
+            wind_time: slot.wind.time,
             contact_posed: slot.wind.contact_moved(),
             forest_range: [desc.wind_meta[0], desc.wind_meta[1]],
             wind_frame: [
@@ -446,6 +544,7 @@ impl ForestTree {
             scatter: 0.0,
             diagnostic,
             hero_fade: 0.0,
+            organ_hidden: 1.0 - blossom_scales(self.detail_blend)[1],
             far_wind_sway,
             wind_blend,
             emerge_coeff: HERO_EMERGE_BAND_COEFF,
@@ -468,15 +567,6 @@ impl ForestTree {
             &local_light,
             View::Whole,
         );
-    }
-}
-
-pub(crate) fn reset_hero_wind(slot: &mut HeroSlot, gpu: &Gpu) -> bool {
-    if slot.wind.calm() {
-        slot.wind_gpu.upload(gpu, &mut slot.wind);
-        true
-    } else {
-        false
     }
 }
 

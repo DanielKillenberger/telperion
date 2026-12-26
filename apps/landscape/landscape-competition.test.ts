@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 
 import { loadModule } from "@telperion/render/module";
 import { presetById } from "telperion/presets";
-import { WebForestRenderer, WebTreeWorker } from "@telperion/render/bindings";
+import init, { WebForestRenderer, WebTreeWorker } from "@telperion/render/bindings";
 import { wire } from "telperion/internal/wire";
 import type { CrownSummary, PackRequest } from "./landscape-worker";
 import {
@@ -115,11 +115,12 @@ function fakePool(frames = 0, gate: (age: number) => unknown = () => {}) {
 /** A forest that shows whatever it is given and names a tree by where it
  * stands; `scales` is its view of the trees in the order they sprouted. */
 function fakeForest(scales: number[]) {
-  const shown: { id: number; age: number; hero?: Uint8Array | null }[] = [];
+  const shown: { id: number; age: number }[] = [];
   const stands: number[] = [];
   const renderer: GrowthRenderer = {
     addPackedTree: (packed, _family, x) => (shown.push({ id: x, age: packed[0] }), stands.push(x) - 1),
-    updatePackedTree: (id, packed, hero) => void shown.push({ id: stands[id], age: packed[0], hero }),
+    updatePackedTree: (id, packed) => void shown.push({ id: stands[id], age: packed[0] }),
+    stageHero: () => true,
     needsHeroRefresh: () => false,
     viewScales: () => Float32Array.from(scales),
   };
@@ -403,18 +404,21 @@ test("the retained worker refines the current year, including before maturity", 
   const worker = new WebTreeWorker();
   try {
     const horizon = wire({ ...family, age: 60 });
+    let before = new Uint8Array();
     for (const age of [1, 8, 13, 60]) {
-      const expected = worker.advanceTreeCoarse(0, horizon, age, 1, 0);
-      // The mesh, after its length; the packed crown follows it.
-      expect(Buffer.from(worker.refineHero(0)).subarray(4, 4 + expected.length).equals(expected)).toBe(true);
+      worker.stepTreeYear(0, horizon, age);
+      const refined = worker.refineHero(0);
+      expect(Buffer.from(refined).equals(before)).toBe(false);
+      expect(Buffer.from(refined).equals(worker.refineHero(0))).toBe(true);
       expect(worker.currentAge(0)).toBe(age);
+      before = refined;
     }
   } finally {
     worker.free();
   }
 });
 
-test("resident updates share the upload clock, carry their year's Hero and retire sapling packing at maturity", async () => {
+test("resident updates wait for their year's Hero to be on the card, and retire sapling packing at maturity", async () => {
   const specs = [12, 13].map((age, seed) => ({ stand: "glade", age, seed, x: seed, y: 0, z: 0, yaw: 0 }));
   vi.spyOn(WebForestRenderer, "landscapeSpecsJson").mockReturnValue(JSON.stringify(specs));
   vi.spyOn(WebForestRenderer, "landscapeNeighborsJson").mockReturnValue("[[],[]]");
@@ -424,18 +428,27 @@ test("resident updates share the upload clock, carry their year's Hero and retir
   vi.stubGlobal("requestAnimationFrame", (run: FrameRequestCallback) => setImmediate(() => {
     time += 16;
     metrics.growthStepsPresented = metrics.growthStepsApplied;
-    if (time === 132) metrics.lastHeroMs = time; // an ordinary promotion
     run(time);
   }));
   const fake = fakePool(2);
   const pool = fake as unknown as LandscapeWorkerPool;
-  const updates: { id: number; age: number; hero?: Uint8Array; time: number }[] = [];
+  const updates: { id: number; age: number }[] = [];
+  const asked = new Map<Uint8Array, number>();
+  let staged: Uint8Array | undefined;
   const renderer = {
     loadLandscapeTerrain() {}, clearUndergrowth() {}, setCinemaGrade() {}, setLandscapeFloorBytes() {},
     needsHeroRefresh: () => true, viewScales: () => Float32Array.of(20, 20),
     addPackedTree: (_bytes: Uint8Array, _family: string, index: number) => index,
-    updatePackedTree(id: number, bytes: Uint8Array, hero?: Uint8Array) {
-      updates.push({ id, age: bytes[0], hero, time });
+    // A detail takes three frames to be written.
+    stageHero(_id: number, hero: Uint8Array) {
+      asked.set(hero, (asked.get(hero) ?? 0) + 1);
+      staged = asked.get(hero)! >= 3 ? hero : undefined;
+      return staged !== undefined;
+    },
+    updatePackedTree(id: number, bytes: Uint8Array) {
+      expect(staged).toEqual(Uint8Array.of(bytes[0], 1));
+      staged = undefined;
+      updates.push({ id, age: bytes[0] });
     },
     growthCompactions: () => 1, compactGrowthArenas() {},
   } as unknown as WebForestRenderer;
@@ -445,10 +458,7 @@ test("resident updates share the upload clock, carry their year's Hero and retir
     expect(done).toBe(true);
     expect(updates.length).toBeGreaterThan(4);
     expect(metrics.heroRefreshes).toBe(updates.length);
-    for (const [i, step] of updates.entries()) {
-      expect(step.time - (updates[i - 1]?.time ?? 132)).toBeGreaterThanOrEqual(45);
-      expect(step.hero).toEqual(Uint8Array.of(step.age, 1));
-    }
+    expect([...asked.values()].every(times => times === 3)).toBe(true);
     for (const id of [0, 1]) {
       const years = updates.filter(u => u.id === id).map(u => u.age);
       expect(years).toEqual([...years].sort((a, b) => a - b));
@@ -465,3 +475,31 @@ test("resident updates share the upload clock, carry their year's Hero and retir
     vi.restoreAllMocks();
   }
 });
+
+/** Plants and releases `count` trees in one worker, all in memory of the
+ * size the first few took; `RELEASED_TREES=500` is the measured run. */
+test("a released tree gives its worker's memory back", async () => {
+  await loadModule();
+  const { memory } = await init();
+  const count = Number(process.env.RELEASED_TREES ?? 24);
+  const planted = ["silver-birch", "norway-spruce"].map(id => wire({ ...presetById(id), age: 30 }));
+  const worker = new WebTreeWorker();
+  const held: number[] = [];
+  try {
+    for (let id = 0; id < count; id++) {
+      const years = count > 24 ? 30 : 12;
+      worker.stepTreeYear(id, planted[id % 2], years);
+      worker.packTree(id, false, false, false);
+      worker.refineHero(id);
+      expect(worker.currentAge(id)).toBe(years);
+      worker.release(id);
+      expect(worker.currentAge(id)).toBeUndefined();
+      held.push(memory.buffer.byteLength / 2 ** 20);
+    }
+    if (process.env.RELEASED_TREES) console.log(`MiB after tree 1, 8, half and ${count}:`,
+      held[0], held[7], held[count >> 1], held[count - 1]);
+    expect(held[count - 1]).toBe(held[count >> 1]);
+  } finally {
+    worker.free();
+  }
+}, 600_000);

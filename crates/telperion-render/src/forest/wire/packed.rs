@@ -4,7 +4,7 @@
 //! A short little-endian header carries the tree's measures and its leaf
 //! element; the arrays the arenas store follow as the bytes the GPU reads,
 //! so placing the tree is a copy. The element travels with every tree and
-//! is decoded only by a forest that has not met it (`PackedWire::element`).
+//! is decoded only by a forest that has not met it (`WireElement`).
 use bytemuck::Pod;
 use telperion_core::{
     foliage::{Element, Reference},
@@ -17,62 +17,116 @@ use crate::{
     device::{RenderError, Result},
     forest::{
         arena::{
-            element_hash, ClusterNodeGpu, ClusterSpan, CrownLeaf, PackedFoliage, NO_PARENT_CLUSTER,
+            element_hash, ClusterNodeGpu, ClusterSpan, CrownLeaf, FoliageArena, PackedFoliage,
+            NO_PARENT_CLUSTER,
         },
         curve_arena::{CurvePointGpu, CurveSegmentGpu, FLAG_TRUNK_COLLARS},
-        tree::PackedTree,
+        tree::{PackedBlossom, PackedTree, Part, MOST_BLOSSOMS},
     },
     material_atlas::Anatomy,
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 11;
+const VERSION: u32 = 12;
 const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
 const HAS_VOLUMETRIC_SKY: u8 = 4;
+const HAS_BLOSSOMS: u8 = 8;
 
 /// A decoded packed tree, its element still in wire form.
 pub(crate) struct PackedWire<'a> {
     pub(crate) tree: PackedTree,
-    /// `element_hash` of the element as `element` decodes it.
-    pub(crate) element_key: (u64, u64),
-    element: &'a [u8],
+    pub(crate) element: WireElement<&'a [u8]>,
 }
 
-impl PackedWire<'_> {
+/// A leaf element still in wire form, decoded only by a forest that has not
+/// met it.
+pub(crate) struct WireElement<B> {
+    /// `element_hash` of the element as `decode` reads it.
+    pub(crate) key: (u64, u64),
+    bytes: B,
+}
+
+impl<'a> WireElement<&'a [u8]> {
+    pub(super) fn read(r: &mut Reader<'a>) -> Result<Self> {
+        let key = (r.u64()?, r.u64()?);
+        let count = r.count(1)?;
+        Ok(Self {
+            key,
+            bytes: r.take(count)?,
+        })
+    }
+
+    pub(super) fn owned(self) -> WireElement<Vec<u8>> {
+        WireElement {
+            key: self.key,
+            bytes: self.bytes.to_vec(),
+        }
+    }
+}
+
+impl WireElement<()> {
+    /// The receiving forest interns the element as it decodes it, so the
+    /// key is that of the element without its section metadata.
+    pub(super) fn write(w: &mut Writer, element: &Element) -> Result<()> {
+        let bare = Element {
+            anatomy: None,
+            ..element.clone()
+        };
+        let (h1, h2) = element_hash(&bare);
+        w.out.extend_from_slice(&h1.to_le_bytes());
+        w.out.extend_from_slice(&h2.to_le_bytes());
+        let mut e = Writer::new(256 + 24 * bare.positions.len() + 8 * bare.indices.len());
+        write_element(&mut e, &bare)?;
+        write_array(w, &e.out)
+    }
+}
+
+impl<B: AsRef<[u8]>> WireElement<B> {
     /// Deterministic 128-bit hash of the raw wire element slice, computed on
     /// the receiver so cached lookups never trust an unverified header hash.
-    pub(crate) fn element_wire_hash(&self) -> (u64, u64) {
+    fn wire_hash(&self) -> (u64, u64) {
+        let bytes = self.bytes.as_ref();
         let mut h1: u64 = 0xcbf2_9ce4_8422_2325;
         let mut h2: u64 = 0x8422_2325_cbf2_9ce4;
-        for chunk in self.element.chunks(8) {
+        for chunk in bytes.chunks(8) {
             let mut buf = [0u8; 8];
             buf[..chunk.len()].copy_from_slice(chunk);
             let word = u64::from_le_bytes(buf);
             h1 = (h1 ^ word).wrapping_mul(0x0100_0000_01b3);
             h2 = (h2 ^ word.rotate_left(23)).wrapping_mul(0x9e37_79b9_7f4a_7c15);
         }
-        (h1 ^ (self.element.len() as u64), h2)
+        (h1 ^ (bytes.len() as u64), h2)
     }
 
-    /// The tree's leaf element, without the section metadata a worker's
-    /// mesh never carried. Verifies that the decoded element matches the
-    /// header's `element_key`.
-    pub(crate) fn element(&self) -> Result<Element> {
-        let mut r = Reader::new(self.element);
+    /// The element, without the section metadata a worker's mesh never
+    /// carried. Verifies that it is the one its key names.
+    pub(crate) fn decode(&self) -> Result<Element> {
+        let mut r = Reader::new(self.bytes.as_ref());
         let element = read_element(&mut r)?;
         if r.remaining() != 0 {
             return Err(invalid("trailing bytes in packed tree element"));
         }
-        if element_hash(&element) != self.element_key {
+        if element_hash(&element) != self.key {
             return Err(invalid("packed tree element hash mismatch"));
         }
         Ok(element)
     }
+
+    /// The element's bucket in `arena`, verified and interned on first sight.
+    pub(crate) fn bucket(&self, arena: &mut FoliageArena) -> Result<u32> {
+        let hash = self.wire_hash();
+        if let Some(bucket) = arena.bucket_of_wire(hash, self.key) {
+            return Ok(bucket);
+        }
+        let bucket = arena.intern_element(&self.decode()?)?;
+        arena.cache_wire_bucket(hash, self.key, bucket);
+        Ok(bucket)
+    }
 }
 
-fn invalid(what: &str) -> RenderError {
+pub(super) fn invalid(what: &str) -> RenderError {
     RenderError::InvalidInput(what.into())
 }
 
@@ -85,13 +139,13 @@ fn spanned(b: Bounds) -> Result<Bounds> {
         .ok_or_else(|| invalid("packed tree bounds are not a finite box"))
 }
 
-fn write_array<T: Pod>(w: &mut Writer, items: &[T]) -> Result<()> {
+pub(in crate::forest) fn write_array<T: Pod>(w: &mut Writer, items: &[T]) -> Result<()> {
     w.len(items.len())?;
     w.out.extend_from_slice(bytemuck::cast_slice(items));
     Ok(())
 }
 
-fn read_array<T: Pod>(r: &mut Reader<'_>) -> Result<Vec<T>> {
+pub(in crate::forest) fn read_array<T: Pod>(r: &mut Reader<'_>) -> Result<Vec<T>> {
     let count = r.count(size_of::<T>())?;
     let mut items = vec![T::zeroed(); count];
     bytemuck::cast_slice_mut::<T, u8>(&mut items).copy_from_slice(r.take(count * size_of::<T>())?);
@@ -114,7 +168,8 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     w.u32(VERSION);
     w.u8(u8::from(tree.full_wood) * FULL_WOOD
         | u8::from(tree.crown.is_some()) * HAS_CROWN
-        | u8::from(tree.volumetric_sky) * HAS_VOLUMETRIC_SKY);
+        | u8::from(tree.volumetric_sky) * HAS_VOLUMETRIC_SKY
+        | u8::from(!tree.blossoms.is_empty()) * HAS_BLOSSOMS);
     for value in tree.blade.span.into_iter().chain(tree.blade.outline) {
         w.f32(value);
     }
@@ -140,20 +195,7 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     if let Some(crown) = tree.crown {
         w.bounds(crown);
     }
-
-    // The receiving forest interns the element as it decodes it, so the
-    // key is that of the element without its section metadata.
-    let bare = Element {
-        anatomy: None,
-        ..element.clone()
-    };
-    let (h1, h2) = element_hash(&bare);
-    w.out.extend_from_slice(&h1.to_le_bytes());
-    w.out.extend_from_slice(&h2.to_le_bytes());
-    let mut e = Writer::new(256 + 24 * bare.positions.len() + 8 * bare.indices.len());
-    write_element(&mut e, &bare)?;
-    w.len(e.out.len())?;
-    w.out.extend_from_slice(&e.out);
+    WireElement::write(&mut w, element)?;
 
     w.len(tree.mid_limbs.len())?;
     for limb in &tree.mid_limbs {
@@ -172,11 +214,63 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     write_array(&mut w, &tree.segments)?;
     write_array(&mut w, &tree.wood_vertices)?;
     write_array(&mut w, &tree.wood_indices)?;
+    if !tree.blossoms.is_empty() {
+        write_blossoms(&mut w, &tree.blossoms)?;
+    }
     write_crown(&mut w, foliage)?;
     Ok(w.out)
 }
 
-pub(super) fn write_crown(w: &mut Writer, foliage: &PackedFoliage) -> Result<()> {
+fn write_blossoms(w: &mut Writer, blossoms: &[PackedBlossom]) -> Result<()> {
+    w.len(blossoms.len())?;
+    for blossom in blossoms {
+        w.u8(blossom.part as u8);
+        w.f32(blossom.ripe);
+        WireElement::write(w, &blossom.element)?;
+        write_crown(w, &blossom.foliage)?;
+    }
+    Ok(())
+}
+
+/// Reads and checks what `write_blossoms` wrote.
+fn read_blossoms(r: &mut Reader<'_>) -> Result<Vec<PackedBlossom>> {
+    let count = r.count(1)?;
+    if !(1..=MOST_BLOSSOMS).contains(&count) {
+        return Err(invalid("a packed tree bears no blossoms or too many"));
+    }
+    let one = |_| {
+        let part = match r.u8()? {
+            0 => Part::Petals,
+            1 => Part::Fruit,
+            _ => return Err(invalid("a packed blossom is neither petals nor fruit")),
+        };
+        let ripe = r.f32()?;
+        if !(0.0..=1.0).contains(&ripe) {
+            return Err(invalid("packed fruit ripeness outside 0 to 1"));
+        }
+        let element = WireElement::read(r)?.decode()?;
+        let foliage = read_crown(r)?;
+        if foliage.leaves.is_empty() {
+            return Err(invalid("a packed blossom has no place it is borne at"));
+        }
+        Ok(PackedBlossom {
+            part,
+            ripe,
+            element,
+            foliage,
+        })
+    };
+    (0..count).map(one).collect()
+}
+
+fn write_crown(w: &mut Writer, foliage: &PackedFoliage) -> Result<()> {
+    write_crown_head(w, foliage);
+    write_array(w, &foliage.leaves)?;
+    write_array(w, &foliage.nodes)
+}
+
+/// What a crown is besides its leaves and groups.
+pub(super) fn write_crown_head(w: &mut Writer, foliage: &PackedFoliage) {
     w.vec3(foliage.reference.min);
     w.vec3(foliage.reference.extent);
     w.u32(foliage.total_count);
@@ -188,12 +282,25 @@ pub(super) fn write_crown(w: &mut Writer, foliage: &PackedFoliage) -> Result<()>
     w.f32(foliage.clusters.size);
     w.f32(foliage.clusters.reach);
     w.f32(foliage.clusters.twigs);
-    write_array(w, &foliage.leaves)?;
-    write_array(w, &foliage.nodes)
 }
 
 /// Reads and checks what `write_crown` wrote.
-pub(super) fn read_crown(r: &mut Reader<'_>) -> Result<PackedFoliage> {
+fn read_crown(r: &mut Reader<'_>) -> Result<PackedFoliage> {
+    let mut crown = read_crown_head(r)?;
+    crown.leaves = read_array(r)?;
+    crown.nodes = read_array(r)?;
+    validate_foliage(
+        &crown.clusters,
+        &crown.leaves,
+        &crown.nodes,
+        crown.total_count,
+        crown.max_leaf_scale,
+    )?;
+    Ok(crown)
+}
+
+/// Reads what `write_crown_head` wrote: a crown still without its arrays.
+pub(super) fn read_crown_head(r: &mut Reader<'_>) -> Result<PackedFoliage> {
     let crown = PackedFoliage {
         reference: Reference {
             min: r.vec3()?,
@@ -209,19 +316,11 @@ pub(super) fn read_crown(r: &mut Reader<'_>) -> Result<PackedFoliage> {
             reach: r.f32()?,
             twigs: r.f32()?,
         },
-        leaves: read_array(r)?,
-        nodes: read_array(r)?,
+        ..PackedFoliage::default()
     };
     if !(0.0..=1.0).contains(&crown.overlap) {
         return Err(invalid("packed tree leaf overlap outside 0 to 1"));
     }
-    validate_foliage(
-        &crown.clusters,
-        &crown.leaves,
-        &crown.nodes,
-        crown.total_count,
-        crown.max_leaf_scale,
-    )?;
     Ok(crown)
 }
 
@@ -239,7 +338,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
         )));
     }
     let flags = r.u8()?;
-    if flags & !(FULL_WOOD | HAS_CROWN | HAS_VOLUMETRIC_SKY) != 0 {
+    if flags & !(FULL_WOOD | HAS_CROWN | HAS_VOLUMETRIC_SKY | HAS_BLOSSOMS) != 0 {
         return Err(invalid("invalid packed tree flags"));
     }
     let blade = Anatomy {
@@ -272,9 +371,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     let crown: Option<Bounds> = (flags & HAS_CROWN != 0)
         .then(|| r.bounds().and_then(spanned))
         .transpose()?;
-    let element_key = (r.u64()?, r.u64()?);
-    let element_bytes = r.count(1)?;
-    let element = r.take(element_bytes)?;
+    let element = WireElement::read(&mut r)?;
 
     let count = r.count(LIMB_BYTES)?;
     if count > u16::MAX as usize + 1 {
@@ -308,16 +405,22 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     let segments: Vec<CurveSegmentGpu> = read_array(&mut r)?;
     let wood_vertices: Vec<crate::forest::arena::WoodVertex> = read_array(&mut r)?;
     let wood_indices: Vec<u32> = read_array(&mut r)?;
+    let blossoms = match flags & HAS_BLOSSOMS != 0 {
+        true => read_blossoms(&mut r)?,
+        false => Vec::new(),
+    };
     let foliage = read_crown(&mut r)?;
     if r.remaining() != 0 {
         return Err(invalid("trailing bytes in packed tree wire payload"));
     }
     // Trees without any runs use identity (ID 0) for leaf placements.
-    let leaves = foliage.leaves.iter().map(|l| l.shape);
-    let shapes = leaves.chain(foliage.nodes.iter().map(|n| n.shape));
-    if shapes
-        .into_iter()
-        .any(|s| (s & 0xffff) as usize >= count.max(1))
+    let owned = |crown: &PackedFoliage| {
+        let leaves = crown.leaves.iter().map(|l| l.shape);
+        let mut shapes = leaves.chain(crown.nodes.iter().map(|n| n.shape));
+        shapes.all(|s| ((s & 0xffff) as usize) < count.max(1))
+    };
+    if !owned(&foliage)
+        || !blossoms.iter().all(|b| owned(&b.foliage))
         || segments
             .iter()
             .any(|s| ((s.flags >> 8) & 0xffff) as usize >= count || (s.flags & 0x7f00_0000) != 0)
@@ -345,8 +448,8 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
             wood_vertices,
             wood_indices,
             foliage,
+            blossoms,
         },
-        element_key,
         element,
     })
 }
@@ -565,11 +668,33 @@ mod tests {
                 anatomy: None,
                 ..element
             };
-            assert_eq!(wire.element().unwrap(), bare);
-            assert_eq!(wire.element_key, element_hash(&bare));
+            assert_eq!(wire.element.decode().unwrap(), bare);
+            assert_eq!(wire.element.key, element_hash(&bare));
             // The same tree encodes to the same bytes, whoever packs it.
             let again = encode_packed_tree(&wire.tree, &bare).expect("encode");
             assert_eq!(again, bytes);
+        }
+    }
+
+    #[test]
+    fn packed_blossoms_round_trip_and_odd_ones_are_refused() {
+        let mut family = telperion_core::presets::Preset::YoshinoCherry.parameters();
+        family.age = 12.;
+        family.bloom.fruit_set = 1.;
+        let built = mesh::drawn(&family).unwrap();
+        let blade = anatomy(&built.foliage.element).unwrap();
+        let tree = PackedTree::of(&built, blade, true).unwrap();
+        assert!(!tree.blossoms.is_empty());
+        let encode = |tree: &PackedTree| encode_packed_tree(tree, &built.foliage.element).unwrap();
+        assert_eq!(decode_packed_tree(&encode(&tree)).unwrap().tree, tree);
+
+        let mut odd = [0; 4].map(|_| tree.clone());
+        odd[0].blossoms[0].ripe = f32::NAN;
+        odd[1].blossoms[0].foliage.leaves[0].shape = tree.mid_limbs.len() as u32;
+        odd[2].blossoms = vec![tree.blossoms[0].clone(); MOST_BLOSSOMS + 1];
+        odd[3].blossoms[0].foliage = PackedFoliage::default();
+        for odd in odd {
+            assert!(decode_packed_tree(&encode(&odd)).is_err());
         }
     }
 
@@ -665,7 +790,7 @@ mod tests {
         }];
         let bad_elem_bytes = encode_packed_tree(&tree, &bad_elem).unwrap();
         let bad_wire = decode_packed_tree(&bad_elem_bytes).unwrap();
-        assert!(bad_wire.element().is_err());
+        assert!(bad_wire.element.decode().is_err());
 
         // Forged element_key mismatching the supplied element bytes is refused.
         let mut forged = bytes.clone();
@@ -681,7 +806,7 @@ mod tests {
             .expect("element hash in wire");
         forged[pos] ^= 0xff;
         let forged_wire = decode_packed_tree(&forged).unwrap();
-        assert!(forged_wire.element().is_err());
+        assert!(forged_wire.element.decode().is_err());
         // Previous packed version (v3, retired lobe layout) is rejected by name.
         let mut v3 = bytes.clone();
         v3[4..8].copy_from_slice(&3u32.to_le_bytes());

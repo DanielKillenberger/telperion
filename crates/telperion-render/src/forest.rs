@@ -12,9 +12,11 @@ mod far_cover;
 mod felling;
 mod foliage_select;
 mod gpu_table;
+mod hero_detail;
 mod hero_pool;
 pub mod landscape;
 mod near_pack;
+mod near_wind;
 mod pack_cache;
 mod passes;
 mod placement;
@@ -39,6 +41,7 @@ pub use felling::{
     DEFAULT_CUT_HEIGHT_M,
 };
 pub use hero_pool::HeroMesh;
+pub use near_wind::NearWindSolvers;
 pub use placement::TreePlacement;
 pub use renderer::{ForestMemory, ForestRenderer, ForestStats};
 pub use terrain::TerrainMesh;

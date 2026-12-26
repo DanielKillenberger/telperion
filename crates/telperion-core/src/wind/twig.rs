@@ -256,8 +256,17 @@ impl Twig {
     /// `stiffness_scale`: above their limb's frequency, within a twig's own.
     pub(super) fn new(limb_omega: f32, stiffness_scale: f32) -> Self {
         let own = OMEGA * stiffness_scale;
+        Self::at((ABOVE_LIMB * limb_omega).clamp(SLOWEST * own, own))
+    }
+
+    pub(super) fn omega(&self) -> f32 {
+        self.omega
+    }
+
+    /// Twigs of natural frequency `omega`, at rest.
+    pub(super) fn at(omega: f32) -> Self {
         Self {
-            omega: (ABOVE_LIMB * limb_omega).clamp(SLOWEST * own, own),
+            omega,
             whip: V3::ZERO,
             rate: V3::ZERO,
             spin: V3::ZERO,
@@ -291,9 +300,6 @@ impl Twig {
     }
 
     pub(super) fn rest(&mut self) {
-        *self = Self {
-            omega: self.omega,
-            ..Self::new(0.0, 0.0)
-        };
+        *self = Self::at(self.omega);
     }
 }

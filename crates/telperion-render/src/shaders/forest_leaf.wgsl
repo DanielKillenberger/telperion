@@ -142,7 +142,8 @@ fn forest_leaf(item: PackedLeaf, tree: ForestTreeGpu, tree_id: u32) -> ForestLea
     let quat = leaf_quat(words.x);
     let scale = leaf_scale(words) * item.comp_scale;
     let withered = select(0.0, 1.0, leaf_withered(words));
-    let seed = forest_leaf_seed(words, tree_id);
+    let bearer = leaf_bearer(tree_id, tree.crown_min_valid.w, tree.curve_shape.x);
+    let seed = forest_leaf_seed(words, bearer);
     let split = clamp(item.split_t, 0.0, 1.0);
     let parent_id = item.parent_id & 0x7FFFFFFFu;
     if (parent_id == 0x7FFFFFFFu || split >= 1.0) {
@@ -166,7 +167,7 @@ fn forest_leaf(item: PackedLeaf, tree: ForestTreeGpu, tree_id: u32) -> ForestLea
         mix(crown_sky(parent.sky_vis), sky, split),
         mix(crown_lit(parent.sky_vis), lit, split),
         mix(select(0.0, 1.0, leaf_withered(p_words)), withered, split),
-        seed, forest_leaf_seed(p_words, tree_id), split, true, mirrored);
+        seed, forest_leaf_seed(p_words, bearer), split, true, mirrored);
 }
 
 /// Channel `ch` of the seed of the blade that `sheet` and `pivot` describe.

@@ -1,10 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
-Not in the npm package: the Unreal plugin, which you build from this repository, and Tree Studio, which runs at [telperion.killenberger.com](https://telperion.killenberger.com).
+26 Dec 2026 · Against 0.6.0. The npm package.
 
-### Unreal Engine 5.9 plugin (beta, Linux)
+**Spruce trunks no longer zigzag.** You change no code and no saved family. The same seed grows a slightly different tree.
+
+- **A spruce has one straight trunk.** Vigorous Norway spruces grew a zigzag: each year's shoot righted itself past the vertical and the next one swung back, by up to 62° between two pieces of trunk. A shoot now rights itself all along its length and never passes the vertical. Of 1,033 spruces measured in four valleys, none turns or leans more than about 8°.
+- **The same seed grows a slightly different tree, in every species.** Trees you placed by seed stand where they stood, but their limbs fall a little differently. The mean height, width and leaf count of each shipped species stay within about 2 %. No setting brings the old tree back.
+- **Saved families stay valid.** No parameter is new, changed or gone, and the arrays you get are laid out as before.
+- **Some trees between a palm and a broadleaf no longer end in an error.** A trunk with packed leaf bases that went on only into a fork could stop the build with "index out of bounds".
+
+### Not in the npm package
+
+The Unreal plugin, which you build from this repository, and Tree Studio, which runs at [telperion.killenberger.com](https://telperion.killenberger.com).
+
+#### Unreal Engine 5.9 plugin (beta, Linux)
 
 You build it from this repository. The plugin is off by default: switch it on under **Edit > Plugins**. A project that already used the plugin from this repository must do so once too. See [docs/unreal-plugin.md](docs/unreal-plugin.md).
 
@@ -21,7 +32,7 @@ You build it from this repository. The plugin is off by default: switch it on un
 - **`FoliageLodPixelError` is about broad leaves only**, and the same picture now needs a number a third higher: the default went from 4.8 to 6.4. If you set your own value, about 4/3 of it looks the same. The number is now in real pixels. Needles, scales and flowers keep to a pixel or two of their own.
 - **`bark_moss_strength` has a new meaning.** In `TelperionProceduralPbrInfo` it was the larger of `/material/orientationStrength` and `/material/lichenStrength`. It is now `/material/barkMoss`: 0 is no moss, 0.5 a light green foot and the default, 1 a thick cover. A host that draws moss from it shows some on trees that had 0 before. Read the other two strengths from `telperion_mesh_material_params_v2`.
 
-### Studio and Forest materials and light
+#### Studio and Forest materials and light
 
 - **Bark (#230, #233, #242, #282, #311, #323).** Furrows, plates, fibres and torn edges come from a stress model of the bark. One relief shapes the trunk's outline and its shading, and it lasts until the picture no longer resolves it. The Oregon white oak's furrows are 53 mm deep on a mature trunk, at every distance. Moss, runoff and soil splash follow the tree's shape.
 - **Peeling bark (#280, #282).** `/material/exfoliation` and six colour parameters show several ages of peeling bark and narrow the sheets on smaller branches.
@@ -32,7 +43,7 @@ You build it from this repository. The plugin is off by default: switch it on un
 - **Shade inside the crown (#235).** Each leaf's light comes from the real leaves around it. Studio has Daylight, Overcast, Backlight and Low sun.
 - **Sky, sunbeams and bloom (#234, #286, #290).** Neutral daylight colour, soft contact shadows, sun shafts through the crown and a four-level glow.
 
-### Studio and Forest speed and motion
+#### Studio and Forest speed and motion
 
 - **Smooth growth (#256).** Studio grows the tree in a Web Worker. Growing the 80-year Oregon white oak went from 33.3 to 57.2 FPS on an RTX 3080. Frames over 50 ms fell from 242 to 21 across seven measured scenes.
 - **Landscape (#285, #306).** The valley with 1,024 trees went from 22.6 to 44.0 FPS in the browser and uses about 100 MiB less graphics memory. A gust travels across trees, shadows and water.
@@ -43,7 +54,7 @@ You build it from this repository. The plugin is off by default: switch it on un
 - **Felling (#227).** A tree in Landscape can be cut and falls onto the slope against its neighbours.
 - **LOD inspection (#287).** Press **L** to hold the detail levels while the camera moves on, and colour them by level or wind.
 
-### Studio, library and gift apps
+#### Studio, library and gift apps
 
 - **The library's official trees are the current ones (#385).** They were copies made once and kept old values: the Yoshino cherry had 1.5 cm leaves that were yellow by midsummer. An official tree now always opens as the preset Studio ships. Trees people published stay as they were made.
 - **Every library tree opens and turns in the browser.** A shoot of thousands of needles had nothing to draw between its finest mesh and a card, so four species took the graphics processor away and about thirty turned at a few frames a second. Shoots, compound leaves and flowers now have steps in between, each hiding as much sky as the finest and wearing its colour. A crown is drawn as before at rest and turns in the Studio at rates listed in the pull request. When a machine still cannot draw a tree, the page says so in plain words, and **Retry build** or another tree starts afresh.
