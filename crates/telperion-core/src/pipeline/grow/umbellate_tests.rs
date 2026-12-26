@@ -19,7 +19,7 @@ const ALL_PRESETS: [(Preset, u64); 12] = [
     // renewed by share and a limb in debt is shed.
     (Preset::Ordinary, 15_170_261_419_992_021_111),
     (Preset::OregonWhiteOak, 8_800_938_842_445_788_743),
-    (Preset::NorwaySpruce, 16_517_836_796_701_979_102),
+    (Preset::NorwaySpruce, 16_358_519_737_183_809_282),
     (Preset::ScotsPine, 8_587_531_673_662_587_850),
     (Preset::JapaneseMaple, 10_981_071_089_052_160_283),
     (Preset::EuropeanBeech, 4_103_622_469_385_750_848),

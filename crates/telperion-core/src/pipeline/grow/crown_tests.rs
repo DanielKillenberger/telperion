@@ -154,7 +154,7 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
 // The palm renews all it loses, so its own is older.
 const PINS: [(Preset, u32, u64); 7] = [
     (Preset::Ordinary, 80, 0xf387_dd00_9fb8_f091),
-    (Preset::NorwaySpruce, 80, 0x3ea1_8c0d_c569_127d),
+    (Preset::NorwaySpruce, 80, 0xe5b3_fb99_76ea_550a),
     (Preset::EuropeanBeech, 60, 0xb6b1_b148_515b_9906),
     (Preset::SilverBirch, 40, 0x1883_7340_3732_87e5),
     (Preset::DatePalm, 80, 0x7d1c_ed9d_21fb_a88b),

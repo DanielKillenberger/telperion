@@ -98,7 +98,7 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         (Preset::Ordinary, 0x2fb1a45143e7a10e),
         (Preset::OregonWhiteOak, 0x645b9adb80feb2b2),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0xba00e292d9b373f8),
+        (Preset::NorwaySpruce, 0xa89f61c828dd0030),
         // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
         // Its shoots hold a needle more or less since the needle stays open at two columns,
         // and each needle draws its place whatever the length of its shoot.
