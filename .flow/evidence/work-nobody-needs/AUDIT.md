@@ -34,24 +34,24 @@ At 80 years, for spruce, oak and beech, the annual growth step takes 61, 34 and 
 
 **The package.** `telperion.wasm` is 1,718,072 bytes, 535,911 with brotli: 35 % more than the 1,273,894 recorded on 23 Dec. The four shader scripts for three.js are 185 KB together, 50 KB with brotli. The tarball is 919,583 bytes. The module compiles in 7.4 ms in Node and an engine is ready in 8.1, so the download is the start, not the compiling.
 
-**The forest of 1,000 trees**, RTX 3080, 2560x1440, turning, from that branch's `RESULT.md`; not measured again here. The whole picture is 15.5 to 16.7 ms from above and 26.0 to 28.7 on the ground. On the ground in ms: lit pass 20.1, shadow 2.3, ground and wood 2.0, choosing and recording leaves 1.5. Card memory is about 2.1 GB (`the-forest-does-no-work-twice-while-nothing-changed`). The browser held 6,349 MiB, of which 3,327 are the workers' growth sessions; `a-tree-that-stands-costs-its-worker-no-growth-memory` owns that.
+**The forest of 1,000 trees**, RTX 3080, 2560x1440, turning, from that branch's `RESULT.md`; not measured again here. The whole picture as built takes 16.3 ms from above and 27.0 on the ground with the card quiet, 16.7 and 28.1 to 28.7 with the desktop drawing beside it. A quiet run just before its last fix (15.5 and 26.0) is the only one split by pass. On the ground, in ms: lit pass 20.1, shadow 2.3, ground and wood 2.0, choosing and recording leaves 1.5. Card memory is about 2.1 GB (`the-forest-does-no-work-twice-while-nothing-changed`). The landscape page with 1,024 trees held 6,349 MiB, of which 3,327 are the workers' growth sessions; `a-tree-that-stands-costs-its-worker-no-growth-memory` owns that.
 
 ## The ten best
 
 | | what goes | gain, measured | changes the picture or the tree | risk | effort |
 |---|---|---|---|---|---|
-| 1 | Thin wood built for the three.js forest, which drops it | build −7 to −10 % instructions; peak of the native spruce build 162 to 81 MB; arrays handed to the page 61 to 32, 21 to 14 and 92 to 61 MiB; copying out 60 to 21 ms | no | low | small |
-| 2 | Clusters and fillets for builds nobody draws from the curve | −7 to −12 % of a 30-year wood mesh build, −6 to −7 % at 80; −3 to −6 % of a forest model; peak −4 to −33 MB at 80 | wood mesh same; steps move unless the wood's box is worked out alike | medium: see 3 | small |
-| 3 | The processor's wood mesh in tests and tools that only draw | −33 to −46 % of the build's instructions, peak a third (oak 33 to 12 MB, spruce 110 to 39) | box differs by about 0.00002 m | low | small |
-| 4 | Some 30 copies of the standard sort in the module | module −147,025 bytes (−8.6 %), −32,171 with brotli (−6.0 %) | same | low; +0.6 to +2.3 % instructions if the hot sorts change too | medium |
-| 5 | Shader text no pipeline uses, and its comments | making the forest page's shader modules in Chromium 1.3 to 0.55 s; comments alone −270,697 bytes of the renderer's module, −60,675 with brotli (−5.2 %) | no | low | medium |
+| 1 | Thin wood built for the three.js forest, which drops it | build −7 to −10 % instructions; peak of the native spruce build 162 to 81 MB; arrays handed to the page 61 to 32, 21 to 14 and 92 to 61 MiB; copying out 60 to 21 ms | no, if cut after leaves are seated and wood is shaded | medium | small |
+| 2 | Some 30 copies of the standard sort in the module | module −147,025 bytes (−8.6 %), −32,171 with brotli (−6.0 %) | same in the trees compared; equal keys need care | low; +0.6 to +2.3 % instructions if the hot sorts change too | medium |
+| 3 | Shader text no pipeline uses, and its comments | making the forest page's shader modules in Chromium 1.3 to 0.55 s; comments alone −270,697 bytes of the renderer's module, −60,675 with brotli (−5.2 %) | no | low | medium |
+| 4 | Clusters and fillets in the package's builds, where nothing draws from the curve | up to −3 to −6 % of a forest model, −8.6 % of a moving spruce of 30 | no, if the wood's box is worked out alike | medium | small |
+| 5 | The processor's wood mesh in tests and tools that only draw | −33 to −46 % of the build's instructions, peak a third (oak 33 to 12 MB, spruce 110 to 39). The gate and films, not the product | box differs by about 0.00002 m | low | small |
 | 6 | WGSL sent to WebGL pages | up to −75 KB, −11.8 KB with brotli | no | medium: touches a public call | medium |
 | 7 | Shader text repeated in the type declarations | tarball −47,429 bytes (−5.2 %), unpacked −128 KB | no | none found | tiny |
 | 8 | Yearly sums that only tests read | −0.4 to −0.7 % of a tree of 80 drawn, −1.6 % with its wood mesh; −2.3 % of a spruce of 30 | same | low | tiny |
 | 9 | Two wastes in the steps: an unread cover, and walking runs known to be thin | −0.6 to −1.1 % of a forest model | same | low | tiny |
-| 10 | Exports nobody calls | renderer −39,867 bytes (−9,259 brotli) and −10 KB of glue; package module −5,854 bytes (−2,055 brotli) | no | needs a word, see below | small |
+| 10 | Exports nobody calls | renderer −39,867 bytes (−9,259 brotli) and −10 KB of glue; package module −5,854 bytes (−2,055 brotli) | no | an upper bound; needs a word, see below | small |
 
-Taken together in one forest model, 1, 2, 9 and the double sampling below save 17.0, 14.1 and 10.7 % of the instructions and 12, 22 and 13 % of the cycles, for spruce, oak and beech. In Wasm, build and forest together went from 4,397 to 3,092 ms, 941 to 838 and 6,280 to 5,040. Those are medians of five on a busy desk.
+Taken together in one forest model, 1, 4, 9 and the double sampling (listed below, not proposed; about 0.5 % of it) save 17.0, 14.1 and 10.7 % of the instructions and 12, 22 and 13 % of the cycles, for spruce, oak and beech. In Wasm, build and forest together went from 4,397 to 3,092 ms, 941 to 838 and 6,280 to 5,040. Those are medians of five on a busy desk.
 
 ## The proofs
 
@@ -60,39 +60,42 @@ Taken together in one forest model, 1, 2, 9 and the double sampling below save 1
 `ThreeForest` keeps, through `limbsOf`, the triangles at least `twigs.under` in radius (10 mm at `finest` 0.07) and nothing else of the surface (`packages/three/forest.ts:168`, `limbs.ts:18`). The rest was meshed, given light, bark ages and charts, and copied to the page first. Triangles: spruce 1,563,126 to 201,536, oak 484,008 to 69,318, beech 1,704,394 to 87,126. The page keeps the arrays as long as it keeps `output`.
 
 - `telperion/sight` reads `structure`, not `surface`. `buildThreeTree` on its own needs the whole surface and keeps it. The forest's own test reads `surface.bounds`, which must stay the whole tree's.
-- The throwaway left out whole runs by their widest ring, so it also left out thin roots that `limbsOf` would keep in part. The gain is slightly overstated.
+- The cut must come late. Leaves and rosette fronds may be seated on the wood's rings (`pipeline/drawn.rs:41`, `:468`), and a triangle that is dropped still bends the light of a corner that stays (`surface/build.rs:332`). `limbsOf` compares rounded girths corner by corner, so a cut by a run's radius does not give the same triangles.
+- The throwaway left out whole runs by their widest ring, before both, and also dropped thin roots that `limbsOf` keeps in part. So its gain is an upper bound.
+- `surface` with `steps` is also the README's call for a game that instances the steps itself and draws `buildThreeTree` near by (`packages/three/README.md:180`). That needs every twig, so the cut must be asked for.
 - Names: one new value a caller may ask for. `limbsOf` can go once no forest is given a whole surface.
+- **Owner's scope.** `our-renderer-draws-unique-trees-inside-a-three-js-game.md:47` records the owner's word that speed work goes there and not into `telperion/forest`. This is a deletion and small, but the owner should say so.
 
-### 2. Clusters and fillets
+### 2. One sort
 
-Every traced curve gets a box and an index per stretch (`surface/curve.rs:344`) and contact tables where wood meets wood (`curve.rs:358`).
+The module holds 192,666 bytes of code for the standard library's sorts, a copy for each type sorted. `math.rs:115` already states the rule ("each kind of sort is six kilobytes more in the browser's module") and `ranked` follows it; some 30 calls in 24 other files do not. The throwaway sent them all to one merge over numbered places. The trees compared, an oak of 80 and a spruce of 30, stayed the same. Some of the sorts leave the order of equal keys open, such as wounds by node (`grow/storage.rs`) and burls by run (`surface/shoulders.rs`), and that order reaches sums, so another tree may change by rounding until those keys are made complete. Keeping the standard sort where lists are long and hot (`foliage/prefix.rs:130`, `ranked`) should give the lost speed back for part of the bytes; that mix was not measured.
 
-- Read by: Studio (`render/src/curve.rs:82`, `:178`, `:226`; `curve/static_wood.rs:178`), the forest (`forest/wire.rs:394`, `:503`; `forest/arena.rs:101`; `curve_arena/pack.rs:350`, `:456`), and `Curve::bounds`.
-- Not read by: the wood mesh, the steps, the motion rig, glTF export, the C interface and Unreal (no use of a curve in `telperion-ffi`, `telperion-export` or `telperion-wasm`), or the Studio export.
-- `Curve::bounds` is read by `steps.rs:214` and `mesh.rs:517`, so the box needs another source. The throwaway took it from ring centres and radii; the steps' hash changed for that reason, the wood mesh's did not.
-- Instructions: forest model spruce −5.6, oak −4.1, beech −2.7 %. Wood mesh at 30 years −9.1, −12.0 and −6.8 %; at 80 spruce −5.6 and oak −7.3 %.
-- A tree drawn from its curve needs them. There the two cost 13 to 22 % of the build at 30 years and 8 to 12 % at 80. The forest's far wood reads only runs of at least 14 and 85 mm, so part of that is waste too; how much was not measured.
-
-### 3. A wood mesh for tests and tools that draw
-
-The renderer draws from the curve and never reads `TreeMesh.wood`; `mesh::drawn` exists for that (fn-351). 51 files of the renderer still call `mesh::build`, and 48 of them never read `wood`. Two calls are in the headless program's film path (`examples/headless.rs:190`, `:235`), whose still path was already moved. Everything else is tests and examples, so this speeds the gate and films, not the product. The gate itself was not timed. It must come before 2, or those files draw a tree without clusters.
-
-### 4. One sort
-
-The module holds 192,666 bytes of code for the standard library's sorts, a copy for each type sorted. `math.rs:115` already states the rule ("each kind of sort is six kilobytes more in the browser's module") and `ranked` follows it; some 30 other calls in 23 files do not. The throwaway sent them all to one merge over numbered places, and every tree and mesh that was hashed stayed the same. Keeping the standard sort where lists are long and hot (`foliage/prefix.rs:130`, `ranked`) should give the lost speed back for part of the bytes; that mix was not measured.
-
-### 5. Shader text
+### 3. Shader text
 
 Each lit module is the same front part plus its own stages (`shaders.rs:49`, `lit`). A check of every module by naga: 7.1 MB of text in 49 modules, of which 2.1 MB are functions no entry point reaches. The module that marches sunlight carries 140 such functions, the sky 179, the leaf record 186. The npm package's shaders are already cut to what is used and shortened (`telperion-materials/src/three.rs`); the renderer's are not.
 
 - With dead functions and comments out, every module still compiled in Chromium. All 38 ordinary modules: 2.4 to 4.2 s before, 1.4 to 2.4 after. Those the forest page may use: 1.13 to 1.57 s before, 0.48 to 0.77 after, six rounds each in turn.
 - That browser had a software adapter. Reading a module is processor work, so the saving should carry over, but neither a pipeline's own compile nor the page's first picture was measured.
 - The size figure is for comments and indentation only. Cutting unused functions saves little of the module's size, since the front part is stored once.
-- No picture can change: what is cut never runs. Markers that end a line (`// PEEL`, `// FRUIT`, `// BURL`, `// INSPECT`) must stay until they were read.
+- No picture can change: what is cut never runs. But code reads some comments: the line markers (`// PEEL`, `// FRUIT`, `// BURL`, `// INSPECT`) and `// End bark sample`, by which `material_atlas/bark.rs:287` splits a text. The size build dropped that last one; it was built, not run. Entry points are chosen by name from Rust, so those names stay.
+
+### 4. Clusters and fillets
+
+Every traced curve gets a box and an index per stretch (`surface/curve.rs:344`) and contact tables where wood meets wood (`curve.rs:358`).
+
+- **Read by:** Studio (`render/src/curve.rs:82`, `:178`, `:226`; `curve/static_wood.rs:178`); the forest (`forest/wire.rs:394`, `:503`; `forest/arena.rs:101`; `curve_arena/pack.rs:350`, `:456`); **the C interface and through it Unreal**, whose coarser wood is cut from the clusters (`ffi/src/wood_levels.rs:40`, `surface/curve/tessellate.rs:238`) and whose bark blends at a joint by the fillets (`ffi/src/relief.rs:245`); and `Curve::bounds`.
+- **Not read by:** the package's module. It traces a curve for the steps and for motion (`pipeline.rs:401`, `wasm/src/generate.rs:229`), and both read runs and points alone. The wood mesh itself reads neither table; its hash stayed the same for a moving spruce of 30 and an oak of 80.
+- My first draft said Unreal read neither. That was wrong: the search had been cut short before the C interface. The second reading found it.
+- `Curve::bounds` is read by `steps.rs:214`, `mesh.rs:517` and the module's wind (`wasm/src/motion.rs:49`), and it covers lobes and buttresses. The throwaway used ring centres and radii, a simpler box, so the steps moved a little and the gain is an upper bound.
+- Instructions: forest model spruce −5.6, oak −4.1, beech −2.7 %; moving spruce of 30 −8.6 %.
+
+### 5. A wood mesh for tests and tools that draw
+
+The renderer draws from the curve and never reads `TreeMesh.wood`; `mesh::drawn` exists for that (fn-351). 51 test and example files of the renderer still call `mesh::build`. At least nine need the wood, some through the shared `surface` helper (`render/tests/common/mod.rs:95`) or by a digest of the whole mesh, so at most 42 can change, and each needs a look at whether it leans on the box. Two calls are in the headless program's film path (`examples/headless.rs:190`, `:235`), whose still path was already moved. This speeds the gate and films, not the product. The gate itself was not timed.
 
 ### 6. WGSL on WebGL pages
 
-`three-bark.js`, `three-light.js`, `three-marks.js` and `three-stalk.js` hold each shader twice, in GLSL and in WGSL. Only `WebGPURenderer` reads WGSL (`surface.webgpu.ts:31`, `light.webgpu.ts:27`, `stalk.ts:65`), and only a caller that passes `tsl` reaches it. Without WGSL the four are 109,534 bytes instead of 184,815, and 38,088 instead of 49,860 with brotli. The marks and stalks load only for trees that have them, so a plain tree saves 9.4 KB with brotli. `buildThreeTree` is synchronous, so the WGSL half cannot simply load later: the page would import it beside `three/tsl`.
+`three-bark.js`, `three-light.js`, `three-marks.js` and `three-stalk.js` hold each shader twice, in GLSL and in WGSL. Only `WebGPURenderer` reads WGSL (`surface.webgpu.ts:31`, `light.webgpu.ts:27`, `stalk.ts:65`), and only a caller that passes `tsl` reaches it. Without WGSL the four are 109,534 bytes instead of 184,815, and 38,088 instead of 49,860 with brotli. The marks and stalks load only for trees that have them, so a plain tree saves 9.4 KB with brotli. `marks.ts:14` puts both languages together even without `tsl`. `buildThreeTree` is synchronous, so the WGSL half cannot simply load later: the page would import it beside `three/tsl`.
 
 ### 7. Type declarations
 
@@ -109,9 +112,9 @@ Each lit module is the same front part plus its own stages (`shaders.rs:49`, `li
 
 ### 10. Exports nobody calls
 
-- **Renderer module:** `addTreeStreaming`, `updateTreeMeshBytes`, `clearTerrain`, `clearTreeTrunkCarving`, `compactIfFragmented`, `memoryJson`, `setMaxHeroes`; for felling `pickTree`, `terrainHeightAt`, `stepFelling`, `clearFallenLogs`, `setTreeStumpOnly`, `fellingContactsJson`, `fellingStatesJson`; and `advanceTreeCoarse`, `takeCrownJson`, which one unit test names. No app, package or script calls them; some old evidence scripts do.
+- **Renderer module:** `addTreeStreaming`, `updateTreeMeshBytes`, `clearTerrain`, `clearTreeTrunkCarving`, `compactIfFragmented`, `memoryJson`, `setMaxHeroes`; for felling `pickTree`, `terrainHeightAt`, `stepFelling`, `clearFallenLogs`, `setTreeStumpOnly`, `fellingContactsJson`, `fellingStatesJson`; and `advanceTreeCoarse`, `takeCrownJson`, which one unit test names. No app, package or script calls them. Two kept evidence scripts call `setMaxHeroes`, so it should stay.
 - The repository's rule names `add_tree_streaming` as the path to test, and felling was finished on purpose with "No page calls the API yet". `our-renderer-draws-unique-trees-inside-a-three-js-game` asks for felling. So those should stay, and the figure is an upper bound.
-- **Package module:** `catalogue` is called by `scripts/build-wasm.mjs:21` and `tests/browser/bindings.mjs:232`, `preset` by that test alone. The TypeScript entry uses neither.
+- **Package module:** `catalogue` is called by `scripts/build-wasm.mjs:21` and `tests/browser/bindings.mjs:232`, `preset` by that test alone. The TypeScript entry uses neither. The test also guards that an unknown number is refused and that numbers stay stable, which must move elsewhere.
 
 ## Not in the ten
 
@@ -133,7 +136,7 @@ Each lit module is the same front part plus its own stages (`shaders.rs:49`, `li
 
 ## Tidying, without a measured gain
 
-- Some twenty shader functions no renderer module reaches at all, such as `bark_noise`, `bark_frame`, `leaf_environment` and `occluded_ambient`. Check the Unreal export of the shared material maths first.
+- Some twenty shader functions no renderer module reaches at all, such as `bark_noise`, `bark_frame`, `leaf_environment` and `occluded_ambient`. The shared material maths is also written out for Unreal, which keeps `bark_noise`, so they cannot simply be deleted there.
 - The fourth value of `barkChart` is the same for every vertex: 2 bytes each. It is public.
 - `committed_external` is cloned twice a year in `grow/engine.rs`.
 - The twigs rebuild the tree summary the steps had just built (about 2 % of a forest model by the profile, not proven by a deletion).
@@ -148,4 +151,4 @@ Each lit module is the same front part plus its own stages (`shaders.rs:49`, `li
 
 ## Second reading
 
-Pending.
+27 Dec 2026, Main Codex, gpt-6.3-astra at high, one round, read only, asked to find a reader this audit missed. It found two: Unreal's coarse wood and joints (4), and nine render test files that do read the wood mesh (5). Both deletions were narrowed and the ten put in a new order. It corrected 1, 2, 3, 6 and 10 in how the cut must be made, and 7, 8 and 9 held. Its findings on the first readers were checked against the code. It ran nothing, so the figures rest on this audit alone.
