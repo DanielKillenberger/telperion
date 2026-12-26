@@ -70,19 +70,45 @@ impl ForestBatch {
         }
     }
 
-    /// Draws one view-evaluated foliage `(bucket, page)` slot across its
-    /// reachable `ElementBucket` levels via indirect draw arguments.
-    #[allow(clippy::too_many_arguments)]
+    /// Draws one view-evaluated foliage `(bucket, page)` slot; `groups` are the
+    /// scene, the tables and the shadow maps.
     pub(crate) fn draw_foliage_indirect(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
-        scene_group: &wgpu::BindGroup,
-        table_group: &wgpu::BindGroup,
-        shadow_group: &wgpu::BindGroup,
+        groups: [&wgpu::BindGroup; 3],
         bucket: &ElementBucket,
         slot: &FoliageSelectSlot,
         felt: bool,
         crossfade: bool,
+    ) -> FrameStats {
+        let blades = self.plain.blades.select(bucket, felt);
+        self.draw_levels(pass, &blades[crossfade as usize], groups, bucket, slot)
+    }
+
+    /// Writes where the leaves of one slot are, which the lit round then
+    /// shades. A flower or a fruit has no round before that.
+    pub(crate) fn draw_foliage_depth(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        groups: [&wgpu::BindGroup; 3],
+        bucket: &ElementBucket,
+        slot: &FoliageSelectSlot,
+    ) -> FrameStats {
+        if bucket.blossom {
+            return FrameStats::default();
+        }
+        self.draw_levels(pass, &self.plain.leaf_depth, groups, bucket, slot)
+    }
+
+    /// Draws one slot across its reachable `ElementBucket` levels via indirect
+    /// draw arguments.
+    fn draw_levels(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipeline: &wgpu::RenderPipeline,
+        groups: [&wgpu::BindGroup; 3],
+        bucket: &ElementBucket,
+        slot: &FoliageSelectSlot,
     ) -> FrameStats {
         if !slot.active() || bucket.levels.is_empty() {
             return FrameStats::default();
@@ -91,14 +117,14 @@ impl ForestBatch {
         else {
             return FrameStats::default();
         };
-        pass.set_bind_group(0, scene_group, &[]);
-        pass.set_bind_group(1, table_group, &[]);
-        pass.set_bind_group(2, shadow_group, &[]);
+        for (index, group) in (0u32..).zip(groups) {
+            pass.set_bind_group(index, group, &[]);
+        }
         pass.set_vertex_buffer(0, pos.slice(..));
         pass.set_vertex_buffer(1, nrm.slice(..));
         pass.set_vertex_buffer(2, uv.slice(..));
         pass.set_index_buffer(idx.slice(..), wgpu::IndexFormat::Uint32);
-        pass.set_pipeline(&self.plain.blades.select(bucket, felt)[crossfade as usize]);
+        pass.set_pipeline(pipeline);
         let levels = (slot.max_draw_level() as usize + 1).min(bucket.levels.len());
         let align = slot.slot_align();
         let args = slot.draw_args();

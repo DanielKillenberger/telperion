@@ -451,13 +451,15 @@ struct Blades<const N: usize> {
     flower: crate::later::OnDemand<[crate::later::Later<wgpu::RenderPipeline>; N]>,
 }
 
-/// The stage that shades a flower where `leaves` shades a leaf.
-fn flowers(leaves: Stage) -> Stage {
-    let fragment = match leaves.fragment {
-        "fragment_fade" => "flower_fade",
-        _ => "flower",
+/// The stage that shades a flower where `leaves` shades a leaf. A flower is
+/// drawn in one round: few are, and most of what is drawn of one is seen.
+fn flowers((leaves, depth): (Stage, Depth)) -> (Stage, Depth) {
+    let (fragment, depth) = match (leaves.fragment, depth) {
+        ("fragment_fade", _) => ("flower_fade", depth),
+        (_, Depth::Seen) => ("flower", Depth::SurfaceLe),
+        _ => ("flower", depth),
     };
-    Stage { fragment, ..leaves }
+    (Stage { fragment, ..leaves }, depth)
 }
 
 impl<const N: usize> Blades<N> {
@@ -489,7 +491,7 @@ impl<const N: usize> Blades<N> {
         let plain = build(module, stages);
         let flower = {
             let (build, module) = (build.clone(), flower.clone());
-            let own = stages.map(|(stage, depth)| (flowers(stage), depth));
+            let own = stages.map(flowers);
             crate::later::OnDemand::new(Box::new(move || build(&module, own)))
         };
         let felt: crate::later::OnDemand<_> = if let Some(module) = felt {
@@ -522,6 +524,8 @@ impl<const N: usize> Blades<N> {
 }
 
 struct Plain {
+    /// Where the leaves are, before any of them is shaded.
+    leaf_depth: crate::later::Later<wgpu::RenderPipeline>,
     wood_plain: [crate::later::Later<wgpu::RenderPipeline>; 2],
     wood_peeling: crate::later::OnDemand<[crate::later::Later<wgpu::RenderPipeline>; 2]>,
     blades: Blades<2>,
@@ -593,25 +597,43 @@ impl Plain {
             crate::later::OnDemand::new(Box::new(move || diagnostic))
         };
 
+        let leaf_groups = [
+            scene_layout,
+            table_layout,
+            shadow_layout,
+            foliage_draw_layout,
+        ];
+        let leaf_depth = depth_only_prepass_pipeline(
+            gpu,
+            &leaf_groups.map(Some),
+            foliage_mod,
+            surface.samples,
+            &crate::foliage::vertex_layout(),
+            Stage {
+                vertex: "vertex",
+                fragment: "fragment_depth",
+            },
+            "forest foliage depth",
+        );
+        let lit_seen_stage = Stage {
+            vertex: "vertex",
+            fragment: "fragment_seen",
+        };
         let blades = Blades::new(
             gpu,
-            [
-                scene_layout,
-                table_layout,
-                shadow_layout,
-                foliage_draw_layout,
-            ],
+            leaf_groups,
             surface,
             foliage_mod,
             flower_mod,
             felt_module,
             // Of two leaves equally near, the later one is seen.
             [
-                (Stage::LIT, Depth::SurfaceLe),
+                (lit_seen_stage, Depth::Seen),
                 (lit_fade_stage, Depth::Surface),
             ],
         );
         Self {
+            leaf_depth,
             wood_plain,
             wood_peeling,
             blades,
