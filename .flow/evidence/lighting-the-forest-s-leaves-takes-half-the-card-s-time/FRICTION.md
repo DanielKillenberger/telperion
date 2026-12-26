@@ -15,3 +15,11 @@ Of 32.6 minutes with the card alone, about 12 went to growing the wood, over 80 
 ## 2026-12-26: queued runs ended with my turn
 
 Two runs that had waited over an hour were started from the shell and were gone when my turn ended. What would have removed it: `--detach`, which the queue's guide names for this.
+
+## 2026-12-26: the timed run waited 77 minutes for a 7 minute run
+
+It was ranked last for a time, then stood behind a 30 minute shared job. Two specs on master now name this. Built meanwhile: the comparison in step and the count.
+
+## 2026-12-26: pictures in wind cannot be compared in one forest
+
+Every picture moves the sway on, so a variant differs from itself as much as from another. One set of 147 pictures was useless. What would have removed it: a note in `docs/gpu-tests.md` that a comparison needs still air or two forests in step.
