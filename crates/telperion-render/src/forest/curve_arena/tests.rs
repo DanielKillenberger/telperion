@@ -774,7 +774,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         .max_buffer_size
         .min(gpu.device.limits().max_storage_buffer_binding_size)
         & !3;
-    page.upload_full(&gpu, hard_limit);
+    page.sync(&gpu, hard_limit);
     let span = CurveSpan {
         tree_id: 0,
         page: 0,
@@ -941,7 +941,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
     let (r_pts, r_segs) = pack_detail_tree_curve(&curve, &[0, 3]);
     let mut r_page = CurvePage::new();
     let (rf, rc) = r_page.push_packed(&r_pts, &r_segs);
-    r_page.upload_full(&gpu, hard_limit);
+    r_page.sync(&gpu, hard_limit);
     let r_span = CurveSpan {
         tree_id: 0,
         page: 0,
@@ -1016,7 +1016,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
     let (d_pts, d_segs) = pack_detail_tree_curve(&detail_curve, &[0]);
     let mut d_page = CurvePage::new();
     let (df, dc) = d_page.push_packed(&d_pts, &d_segs);
-    d_page.upload_full(&gpu, hard_limit);
+    d_page.sync(&gpu, hard_limit);
     let d_span = CurveSpan {
         tree_id: 1,
         page: 0,
@@ -1260,7 +1260,7 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
     assert_eq!(f_segs.len(), 2, "two segments");
     let mut f_page = CurvePage::new();
     let (ff, fc) = f_page.push_packed(&f_pts, &f_segs);
-    f_page.upload_full(gpu, hard_limit);
+    f_page.sync(gpu, hard_limit);
     let f_span = CurveSpan {
         tree_id: 0,
         page: 0,
@@ -1561,7 +1561,7 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
     let (b_pts, b_segs) = pack_detail_tree_curve(&off_cam_branch, &[0]);
     let mut b_page = CurvePage::new();
     let (bf, bc) = b_page.push_packed(&b_pts, &b_segs);
-    b_page.upload_full(&rt.gpu, hard_limit);
+    b_page.sync(&rt.gpu, hard_limit);
     let b_span = CurveSpan {
         tree_id: 0,
         page: 0,

@@ -211,6 +211,13 @@ fn forest_leaf_seed(w: vec3<u32>, tree_id: u32) -> u32 {
     return w.x ^ (w.y * 1664525u) ^ (w.z * 1013904223u) ^ (tree_id * 2654435761u);
 }
 
+/// Which tree the crown of row `row` is seeded as: its own, or the one that
+/// bears it, whose number and mark `BlossomRow::over` puts in these lanes.
+fn leaf_bearer(row: u32, crown_flags: f32, tree: f32) -> u32 {
+    if (crown_flags >= 16.0) { return u32(tree + 0.5); }
+    return row;
+}
+
 // A shoot sheath has an axial UV but no transverse surface. Keep it
 // rigid with its attached scales. Dormant draws retain the original UV.
 fn sheet_coord(uv: vec2f, sheet: vec4f, amount: f32) -> vec2f {

@@ -90,7 +90,7 @@ fn felled(gpu: &Gpu, trunk: &Curve, cut: f32) -> Vec<f32> {
     let (points, segments) = pack_detail_tree_curve(trunk, &[0]);
     let mut page = CurvePage::new();
     let (first_segment, segment_count) = page.push_packed(&points, &segments);
-    page.upload_full(gpu, hard_limit);
+    page.sync(gpu, hard_limit);
     let span = CurveSpan {
         tree_id: 0,
         page: 0,

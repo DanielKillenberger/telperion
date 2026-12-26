@@ -1,6 +1,6 @@
 {
   "name": "telperion",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "A procedural tree generator with seeded specimens and named species presets: one Rust core grows every tree botanically through one cycle, on the CPU, and serves surface meshes, instanced foliage, structural data and a spatial field; the device draws the tree.",
   "keywords": [
     "procedural",
@@ -100,6 +100,7 @@
     "test:render": "node scripts/test-render.mjs",
     "test:landscape": "node scripts/test-landscape.mjs",
     "test:gift": "node tests/browser/gift.mjs",
+    "bench:sight": "node scripts/sight-truth.mjs --bench",
     "bench:landscape": "node scripts/bench-landscape.mjs"
   },
   "devDependencies": {

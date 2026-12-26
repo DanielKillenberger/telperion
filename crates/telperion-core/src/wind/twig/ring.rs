@@ -172,6 +172,15 @@ impl TwigContactRing {
         };
     }
 
+    /// How fast its twigs ring, in rad/s.
+    pub(in crate::wind) fn omega(&self) -> f32 {
+        self.omega
+    }
+
+    pub(in crate::wind) fn set_omega(&mut self, omega: f32) {
+        self.omega = omega;
+    }
+
     /// A new tree's ring, at the frequency its wood's stiffness gives a twig.
     pub(in crate::wind) fn retune(&mut self, stiffness_scale: f32) {
         self.omega = OMEGA * stiffness_scale;

@@ -60,7 +60,8 @@ impl WebTreeWorker {
     }
 
     /// Grows `spec_id` to `target_age` under its neighbours' crowns. The
-    /// session begins lazily: a spec id owns one family until `clear`.
+    /// session begins lazily: a spec id owns one family until `release` or
+    /// `clear`.
     fn grown(
         &mut self,
         spec_id: u32,
@@ -182,8 +183,9 @@ impl WebTreeWorker {
         self.crown.take()
     }
 
-    /// Refines tree `spec_id` to full Hero detail directly from its retained
-    /// `GrowthSession` without re-running `grow_to(age)`.
+    /// The full detail of the year tree `spec_id` stands at, from its
+    /// retained `GrowthSession` without re-running `grow_to(age)`, made ready
+    /// for the card (`submitHeroMeshBytes`, `stageHero`).
     #[wasm_bindgen(js_name = refineHero)]
     pub fn refine_hero(&mut self, spec_id: u32) -> Result<Box<[u8]>, JsValue> {
         refine_hero(self.session(spec_id)?)
@@ -195,6 +197,12 @@ impl WebTreeWorker {
     #[wasm_bindgen(js_name = currentAge)]
     pub fn current_age(&self, spec_id: u32) -> Option<u32> {
         self.sessions.get(&spec_id).map(GrowthSession::committed)
+    }
+
+    /// Drops all this worker holds of tree `spec_id`, once it left the
+    /// forest. A later step of that id begins a new tree.
+    pub fn release(&mut self, spec_id: u32) {
+        self.sessions.remove(&spec_id);
     }
 
     /// Drops all retained `GrowthSession`s (for instance on valley reset).

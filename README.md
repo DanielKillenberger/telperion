@@ -9,7 +9,7 @@ A procedural tree generator with seeded specimens and named species presets. One
 | **JavaScript** | `npm install telperion` | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or 0.188) with the bark relief, leaf veins and crown light of Tree Studio. It draws peeling bark, the pores of smooth bark and flower stalks too. `telperion/forest` draws thousands of trees, and `telperion/sight` tells a game what they hide. |
 | **Unreal Engine 5.9**, beta, Linux only | Not on npm. [Build it from this repository](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md). | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
 
-Coming from 0.5.0? The same seed grows a different tree, and saved families need a small change: [move to 0.6.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md).
+Coming from 0.5.0? The same seed grows a different tree, and saved families need a small change: [move to 0.6.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md). Coming from 0.6.0? Nothing in your code or families changes; each seed grows a slightly different tree.
 
 ## Your first tree
 
@@ -292,7 +292,7 @@ const guard = new Vector3(-15, 6, 0), player = new Vector3(15, 1.2, 1);
 const seen = stand.visible(guard, player, 0.4); // 0 to 1, for a ball of 0.4 m
 ```
 
-A `SightForest` asks only the trees the line meets. Wind is not included, and a tree that is cut or built again needs a new sight object. [docs/sight.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/sight.md) has the calls, the accuracy and the costs.
+A `SightForest` asks only the trees the line meets, and takes rocks and walls of your own as well. A tree may have a height and a width scaled apart. Wind is not included, and a tree that is cut or built again needs a new sight object. [docs/sight.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/sight.md) has the calls, the accuracy and the costs.
 
 ## Architecture
 

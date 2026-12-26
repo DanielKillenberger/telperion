@@ -374,8 +374,7 @@ pub(super) fn steer_step(
     let pitch = traits.bough_pitch_at(pa, motion.length * step_frac) * (1. - motion.planarity);
     let (rise, run) = pitch.sin_cos_fixed();
     let target = add(scale(horiz, run), [0., 0., rise]);
-    let turn = super::shoot::steer(
-        spine,
+    let pull = super::shoot::pull(
         target,
         traits.tropism_at(pa),
         traits.shoot_orthotropy,
@@ -431,8 +430,7 @@ pub(super) fn steer_step(
         * (1.0 - 0.75 * motion.evergreen);
     let recoil_vec = scale(side, fork_recoil_sgn * recoil_amp);
 
-    let hook = sub(motion.hook, scale(spine, dot(motion.hook, spine)));
-    let phys = scale(add(turn, hook), ds);
+    let righted = super::shoot::course(spine, add(pull, motion.hook), ds);
     // Arch, wander and recoil together saturate smoothly at half a radian,
     // so draws that happen to agree cannot fold the shoot. Light and droop
     // are not held back here.
@@ -445,7 +443,7 @@ pub(super) fn steer_step(
     } else {
         [0.0; 3]
     };
-    let next_spine = unit_or(add(spine, add(phys, org_sat)), spine);
+    let next_spine = unit_or(add(righted, org_sat), righted);
 
     // The node's offset: a spiral by the phyllotaxis, flattened to an
     // alternation as the spray is planar, and a turn of the node's own
