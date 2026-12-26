@@ -30,6 +30,7 @@ A pull request no longer waits for about 12 minutes of tests on the desk that Gi
 - **What only the desk did.**
   - The 120 s and 4 GiB of a test and the processor seconds of the run: measured before a release, not on GitHub.
   - The budget list that only shrinks, the refusal of doc-tests and of a crate in no suite: `--device` keeps all three. A release compares with the last release's tag, since `master` holds the growth by then.
+  - A budget entry whose test is gone: `--device` names it when a card part runs, else the release run does. Until then it loosens nothing, and naming it on every pull request would build the whole workspace each time (review S1, declined).
   - The rerun of failed tests first has no counterpart on GitHub.
 - **Exit code 2 is gone.** It said "nothing failed, but the other half is missing". A suite left without a receipt now ends with 1.
 - **The list of CI jobs the gate does not run is gone**, since GitHub's run is itself required.
