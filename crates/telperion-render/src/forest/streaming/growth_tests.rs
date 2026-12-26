@@ -163,7 +163,7 @@ fn a_refused_packed_update_leaves_the_tree_and_the_arenas_as_they_were() {
     // Malformed curve collar prefix, reversed element LOD range, and forged
     // element_key against an already-interned bucket are all refused cleanly.
     let decoded = crate::forest::wire::decode_packed_tree(&bytes).unwrap();
-    let elem = decoded.element().unwrap();
+    let elem = decoded.element.decode().unwrap();
     let mut bad_curve = decoded.tree.clone();
     bad_curve.segments[0].flags |= crate::forest::curve_arena::FLAG_TRUNK_COLLARS;
     bad_curve.segments[0].p0 = (bad_curve.points.len() + 3) as u32;
@@ -181,7 +181,7 @@ fn a_refused_packed_update_leaves_the_tree_and_the_arenas_as_they_were() {
     assert!(forest.update_packed_tree(0, &bad_elem_bytes, None).is_err());
 
     let mut forged_key = bytes.clone();
-    let needle = decoded.element_key.0.to_le_bytes();
+    let needle = decoded.element.key.0.to_le_bytes();
     let pos = forged_key
         .windows(8)
         .position(|w| w == needle)

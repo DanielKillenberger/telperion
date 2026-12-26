@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { discardMismatchedHeroes, LandscapeWorkerPool, nextHeroIndex } from "./landscape-pool";
+import { discardMismatchedHeroes, LandscapeWorkerPool } from "./landscape-pool";
 import type { WorkerRequest, WorkerResponse } from "./landscape-worker";
 
 const crown = { center: [0, 1, 0], radius: 1, half_height: 1, leaf_area: 2, extinction_k: 0.5 } as const;
@@ -17,6 +17,7 @@ class TestWorker {
       data: job.type === "step"
         ? { type: "grown", jobId, crown, age: job.targetAge }
         : job.type === "pack" ? { type: "packed", jobId, age: 1, packed: new ArrayBuffer(2) }
+        : job.type === "release" ? { type: "released", jobId }
         : { type: "mesh", jobId, buffer: new ArrayBuffer(1), age: 8 },
     });
   }
@@ -123,24 +124,21 @@ it("discards queued work at reset and ignores the old in-flight result", async (
   await fresh;
 });
 
-it("keeps a stranded prewarm from blocking nearer ready trees", () => {
-  const ready = [{ treeId: 4 }, { treeId: 7 }, { treeId: 3 }];
-  const view = { hasPendingHeroes: () => true, wantedHeroes: () => Uint32Array.of(3, 7) };
-  expect(nextHeroIndex(ready, view, 44)).toBe(-1);
-  expect(nextHeroIndex(ready, view, 45)).toBe(-1);
-  expect(nextHeroIndex(ready, { ...view, wantedHeroes: () => new Uint32Array() }, 800)).toBe(0);
-  expect(nextHeroIndex(ready, view, 800)).toBe(2);
-  expect(nextHeroIndex(ready, { ...view, hasPendingHeroes: () => false }, 45)).toBe(2);
-});
-
-it("paces expensive uploads during motion without delaying cheap or stationary ones", () => {
-  const view = { hasPendingHeroes: () => false, wantedHeroes: () => Uint32Array.of(7) };
-  const ready = [{ treeId: 7 }];
-  expect(nextHeroIndex(ready, view, 45, 4)).toBe(0);
-  expect(nextHeroIndex(ready, view, 45, 30)).toBe(-1);
-  expect(nextHeroIndex(ready, view, 300, 30)).toBe(0);
-  expect(nextHeroIndex(ready, view, 800, 150)).toBe(0);
-  expect(nextHeroIndex(ready, view, 45)).toBe(0);
+it("releases a tree after the work queued for it, and begins its id anew", async () => {
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(1);
+  const last = pool.stepTree(3, "{birch}", 1);
+  const gone = pool.release(3);
+  const [worker] = workers;
+  expect(worker.messages.map(m => m.type)).toEqual(["step"]);
+  worker.finish(0);
+  await last;
+  worker.finish(1);
+  await gone;
+  void pool.stepTree(3, "{oak}", 1);
+  expect(worker.messages.slice(1)).toMatchObject([
+    { type: "release", specId: 3 }, { type: "step", specId: 3, familyJson: "{oak}" },
+  ]);
 });
 
 it("drops late and ahead-of-display Hero results before upload", () => {

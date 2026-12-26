@@ -5,7 +5,7 @@
 //! stand the rides of `limbs.wgsl`, which limb draws each branch.
 
 use telperion_core::wind::TWIG_SLOTS;
-pub use telperion_core::wind::{Contact, LimbPose, TwigImpulseSlot, TwigPose, WindSolver};
+pub use telperion_core::wind::{Contact, Drive, LimbPose, TwigImpulseSlot, TwigPose, WindSolver};
 
 use crate::{
     buffer::{self, Held},
@@ -161,14 +161,6 @@ impl WindGpu {
 
     pub fn group(&self) -> &wgpu::BindGroup {
         &self.group
-    }
-
-    pub(crate) fn bytes(&self) -> u64 {
-        [&self.limbs, &self.rides]
-            .into_iter()
-            .flatten()
-            .map(|h| h.buffer().size())
-            .sum()
     }
 
     /// Writes the solver's limbs, each pose beside its twigs, and the rides
