@@ -1602,14 +1602,31 @@ class QuietUnits(OwnState):
         self.assertEqual((code, out), (heavy.DISTURBED_EXIT, "quiet\n"))
         self.assertIn("started on the card", err)
 
-        # 7. Paused sibling resumes early mid-window (e.g. cancelled) -> exits 75.
+        # 7. Paused sibling resumes early, disappears, or scope lookup fails -> exits 75.
         self.desk.apps = {"total": 10240, "foreign": 500, "pids": {}}
         self.desk.busy = {}
         code, out, err = self.run_quiet(
             owner["unit"], 5, close_after=0.3,
             on_ready=lambda: self.desk.frozen.discard(peer["unit"]))
         self.assertEqual((code, out), (heavy.DISTURBED_EXIT, "quiet\n"))
-        self.assertIn("resumed early", err)
+        self.assertIn("did not stay frozen", err)
+
+        # Disappeared frozen sibling mid-window (e.g. cancelled and exited between polls) -> exits 75.
+        code, out, err = self.run_quiet(
+            owner["unit"], 5, close_after=0.3,
+            on_ready=lambda: self.desk.running.pop(peer["unit"], None))
+        self.assertEqual((code, out), (heavy.DISTURBED_EXIT, "quiet\n"))
+        self.assertIn("did not stay frozen", err)
+        self.desk.running[peer["unit"]] = {"max": 4 * GB, "now": 1 * GB, "peak": 1 * GB}
+
+        # Failed scope lookup mid-window -> exits 75.
+        orig_scopes = self.desk.scopes
+        code, out, err = self.run_quiet(
+            owner["unit"], 5, close_after=0.3,
+            on_ready=lambda: setattr(self.desk, "scopes", lambda: None))
+        self.desk.scopes = orig_scopes
+        self.assertEqual((code, out), (heavy.DISTURBED_EXIT, "quiet\n"))
+        self.assertIn("did not report paused scopes", err)
 
     def test_failed_freeze_aborts_and_thaws_already_frozen_and_failed_thaw_keeps_guard(self):
         owner = self.running_ticket(card=True, share=True)
@@ -1624,10 +1641,36 @@ class QuietUnits(OwnState):
         self.assertFalse(self.files.quiet_state.exists())
         self.assertEqual(len(self.desk.guards_stopped), len(self.desk.guards_started))
 
-        # Failed thaw on peer1 must retain quiet_state and NOT stop the guard until retry succeeds.
+        # Failed freeze + failed scopes() lookup must still abort (never assume sibling exited).
+        orig_scopes = self.desk.scopes
+        orig_freeze = self.desk.freeze
+        def freeze_then_drop_scopes(u):
+            ok = orig_freeze(u)
+            if not ok:
+                self.desk.scopes = lambda: None
+            return ok
+        self.desk.freeze = freeze_then_drop_scopes
+        code, out, err = self.run_quiet(owner["unit"], 5, close_after=0.05)
+        self.desk.freeze = orig_freeze
+        self.desk.scopes = orig_scopes
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("could not freeze", err)
+        self.assertEqual(self.desk.frozen, set())
+
+        # Failed thaw + unavailable freezer_state() must retain quiet_state and guard.
         self.desk.fail_freeze.clear()
         self.desk.fail_thaw.add(peer1["unit"])
+        orig_fs = self.desk.freezer_state
+        orig_thaw = self.desk.thaw
+        def thaw_then_drop_fs(u):
+            ok = orig_thaw(u)
+            if not ok:
+                self.desk.freezer_state = lambda x: None if x == u else orig_fs(x)
+            return ok
+        self.desk.thaw = thaw_then_drop_fs
         code, out, err = self.run_quiet(owner["unit"], 5, close_after=0.05)
+        self.desk.thaw = orig_thaw
+        self.desk.freezer_state = orig_fs
         self.assertEqual((code, out), (1, "quiet\n"))
         self.assertIn("could not thaw", err)
         self.assertIn(peer1["unit"], self.desk.frozen)
@@ -1644,16 +1687,16 @@ class QuietUnits(OwnState):
     def test_deadline_checked_before_readiness_and_before_accepting_eof(self):
         owner = self.running_ticket(card=True, share=True)
         self.running_ticket(card=True, share=True)
-        # Case 1: clock already past deadline before readiness (e.g. slow drain).
-        orig_freeze = self.desk.freeze
-        def slow_freeze(u):
+        # Case 1: clock already past deadline after baseline disturbance probe before readiness.
+        orig_apps = self.desk.card_apps
+        def slow_apps():
             self.desk.clock += 5.0
-            return orig_freeze(u)
-        self.desk.freeze = slow_freeze
+            return orig_apps()
+        self.desk.card_apps = slow_apps
         code, out, err = self.run_quiet(owner["unit"], 2, close_after=0.05)
+        self.desk.card_apps = orig_apps
         self.assertEqual((code, out), (heavy.LIMIT_EXIT, ""))
         self.assertIn("before readiness", err)
-        self.desk.freeze = orig_freeze
 
         # Case 2: EOF pending, but clock moved past deadline while select was descheduled.
         def expire_then_eof():
@@ -1923,8 +1966,8 @@ class QuietRealScope(OwnState):
         self.assertEqual(rc, 0)
         self.assertEqual(sib.wait(10), 128 + signal.SIGTERM)
         go6.touch()
-        # Cancelling a frozen sibling thaws it briefly during stop; quiet exits 0 or 75 if observed.
-        self.assertIn(p6.wait(10), (0, heavy.DISTURBED_EXIT))
+        # Cancelling a frozen sibling thaws/removes it mid-window, invalidating the quiet window.
+        self.assertEqual(p6.wait(10), heavy.DISTURBED_EXIT)
 
     def test_real_scope_paused_time_excluded_from_limit_and_log(self):
         """A 4 s active-limit job paused for 3 s survives past 4 s wall, ends at ~7 s wall,

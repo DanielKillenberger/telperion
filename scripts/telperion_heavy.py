@@ -1324,7 +1324,7 @@ def finish_quiet(desk, files, token, active_keys=None):
             done.append(unit)
         else:
             scopes = desk.scopes()
-            if scopes is not None and (unit not in scopes or desk.freezer_state(unit) != "frozen"):
+            if scopes is not None and (unit not in scopes or desk.freezer_state(unit) == "running"):
                 done.append(unit)
             else:
                 still_frozen.append(unit)
@@ -1389,10 +1389,12 @@ def pause_budget_of(job):
 def check_disturbance(desk, allowed_scopes, baseline_pids, frozen_units=()):
     """Returns (reason, outside_pids) if an outside GPU job or an early-resumed sibling disturbs quiet."""
     if frozen_units:
-        scopes = desk.scopes() or {}
+        scopes = desk.scopes()
+        if scopes is None:
+            return "systemd did not report paused scopes", set()
         for unit in frozen_units:
-            if unit in scopes and desk.freezer_state(unit) != "frozen":
-                return f"paused scope {unit} resumed early", set()
+            if unit not in scopes or desk.freezer_state(unit) != "frozen":
+                return f"paused scope {unit} did not stay frozen", set()
     apps = desk.card_apps()
     if apps is None:
         return None, set()
@@ -1541,17 +1543,19 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
             for u in units:
                 if desk.freeze(u):
                     frozen.append(u)
-                elif u in (desk.scopes() or {}):
-                    if frozen:
-                        state["units"] = frozen
-                        save_as(files.quiet_state, json.dumps(state))
-                    else:
-                        files.quiet_state.unlink(missing_ok=True)
-                        desk.stop_guard(guard)
-                        guard = None
-                    units = frozen
-                    say(f"quiet window aborted: could not freeze {u}")
-                    return 1
+                else:
+                    cur = desk.scopes()
+                    if cur is None or u in cur:
+                        if frozen:
+                            state["units"] = frozen
+                            save_as(files.quiet_state, json.dumps(state))
+                        else:
+                            files.quiet_state.unlink(missing_ok=True)
+                            desk.stop_guard(guard)
+                            guard = None
+                        units = frozen
+                        say(f"quiet window aborted: could not freeze {u}")
+                        return 1
             if units and not frozen:
                 files.quiet_state.unlink(missing_ok=True)
                 desk.stop_guard(guard)
@@ -1570,6 +1574,9 @@ def quiet(desk, files, seconds, stdin_fd=None, out=None):
             if why:
                 say(f"quiet window disturbed: {why}")
                 return DISTURBED_EXIT
+            if desk.now() >= deadline:
+                say(f"quiet window ended at its {seconds} s limit before readiness")
+                return LIMIT_EXIT
             out.write("quiet\n")
             out.flush()
             while True:
@@ -1659,8 +1666,8 @@ def _thaw(desk, files, pid, expected_born, token, deadline):
                 still = False
                 for unit in state.get("units", ()):
                     if not desk.thaw(unit):
-                        scopes = desk.scopes() or {}
-                        if unit in scopes and desk.freezer_state(unit) == "frozen":
+                        scopes = desk.scopes()
+                        if scopes is None or (unit in scopes and desk.freezer_state(unit) != "running"):
                             still = True
                 if not still:
                     return 0
