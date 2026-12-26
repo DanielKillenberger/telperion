@@ -65,7 +65,7 @@ A command whose last five runs of the same work used under half of the memory or
 
 `status` names who holds the card and behind which waiting job each waiting job stands (for example, `the card to drain (shared by job …)` or `the card behind alone job …`).
 
-Tickets live in `$XDG_RUNTIME_DIR/telperion-heavy/`, and ranks beside that folder in `telperion-heavy.ranks.json`; a missing or damaged one means no ranks. Each finished job adds a line to `~/.local/state/telperion-heavy/log.jsonl`: worktree, command, seconds waited (total and split into `wait_mem`, `wait_card` and `wait_order`), seconds run, memory asked and peak, whether the card was used and shared (`card`, `share`), video memory asked and peak, mean card use, exit code. `status --today` prints the day's total waiting split by memory, card and order, the minutes in which a job waited for the card while running card holders together used under 50 % of it (counting holders with no recorded use as unknown), and each worktree's line. The peak is read four times a second, so a rise in a job's last quarter second is missed; video memory is read every 2 seconds, so a short peak can be missed. A detached job's output and exit code are in `detached/` beside the log.
+Tickets live in `$XDG_RUNTIME_DIR/telperion-heavy/`, and ranks beside that folder in `telperion-heavy.ranks.json`; a missing or damaged one means no ranks. Each finished job adds a line to `~/.local/state/telperion-heavy/log.jsonl`: worktree, command, seconds waited (total and split into `wait_mem`, `wait_card` and `wait_order`), seconds run, memory asked and peak, whether the card was used and shared (`card`, `share`), video memory asked and peak, mean card use, exit code. `status --today` prints the day's total waiting split by memory, card and order, the minutes in which a job waited for the card while running card holders used under 50 % of it (counting missing, conflicting, or ambiguous wait causes as unknown), and each worktree's line. The peak is read four times a second, so a rise in a job's last quarter second is missed; video memory is read every 2 seconds, so a short peak can be missed. A detached job's output and exit code are in `detached/` beside the log.
 
 ## The drawing half, detached
 
@@ -91,7 +91,7 @@ From a checkout of `master`:
 install -m 755 scripts/telperion_heavy.py ~/.local/bin/.telperion-heavy.new && mv -f ~/.local/bin/.telperion-heavy.new ~/.local/bin/telperion-heavy
 ```
 
-The rename leaves running jobs on the file they started with. Jobs of the previous script read the same tickets, share the card where they asked for `--share`, and never deadlock with new jobs: spans containing an older card or CPU ticket keep a common serving order and skip R2/R8 lookahead across it.
+The rename leaves running jobs on the file they started with. Jobs of the previous script read the same tickets, share the card where they asked for `--share`, and never deadlock with new jobs: tickets at or ahead of an older ticket keep the previous script's serving order and skip R2/R8 deferral so old and new queue processes agree on who starts next.
 
 ## Tests
 

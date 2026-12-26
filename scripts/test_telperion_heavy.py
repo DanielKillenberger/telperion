@@ -136,7 +136,9 @@ class Turns(unittest.TestCase):
         self.assertIn("memory", heavy.refusal(waiting, 2, 10, None, None, 5))
 
     def test_what_the_oldest_needs_is_kept_for_it_after_ten_minutes(self):
-        waiting = [job(1, 0, 8, card=True), job(2, 1, 4), job(3, 2, 1, card=True)]
+        waiting = [{**job(1, 0, 8, card=True), "need_ran": None},
+                   {**job(2, 1, 4), "need_ran": None},
+                   {**job(3, 2, 1, card=True), "need_ran": None}]
         # The card is free and only memory is short: R8 keeps memory from a younger CPU job,
         # while a smaller card job still passes until minute 10.
         self.assertIn("kept for card job 1", heavy.refusal(waiting, 2, 5, QUIET, None, 599))
@@ -340,8 +342,8 @@ class Ranks(OwnState):
 
     def test_a_first_job_that_arrives_late_gets_the_kept_room(self):
         """5 GB free: neither 8 GB job fits, and a 4 GB one does."""
-        old, late = self.ticket("/w/aa", 0), self.ticket("/w/bb", 1200, card=True)
-        small = self.ticket("/w/cc", 1300, mem=4)
+        old, late = self.ticket("/w/aa", 0, need_ran=None), self.ticket("/w/bb", 1200, card=True, need_ran=None)
+        small = self.ticket("/w/cc", 1300, mem=4, need_ran=None)
         self.call("first", "bb")
         jobs = heavy.in_order(heavy.tickets(self.files, {}),
                               heavy.ranks_in_force(self.files, self.desk.clock))
@@ -864,8 +866,13 @@ def _resolve_ranks(ranks, worktrees):
     return resolved
 
 
-def _is_gate_part(command):
-    return "cargo-nextest nextest " in command
+def _is_gate_part(item):
+    cmd = item["command"]
+    return (item["card"]
+            and "nextest run" in cmd
+            and any(tag in cmd for tag in (
+                "a_graphics_card_answers", "package(telperion-render)", "package(telperion-tune)",
+                "-p telperion-render", "-p telperion-tune")))
 
 
 def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
@@ -912,7 +919,7 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
             "unit": f"u{idx + 1}", "command": row["command"], "worktree": row["worktree"],
             "ranked": True, "minutes": mins, "raw": row,
         }
-        if parent_gates and _is_gate_part(row["command"]):
+        if parent_gates and _is_gate_part(item):
             for parr, pst, pend, pwt in parent_gates:
                 if row["worktree"] == pwt and pst <= arr <= pend and end <= pend + 2:
                     item["origin"] = parr
@@ -1610,7 +1617,8 @@ class ShortJobsAndDrain(OwnState):
             {"ended": t0 - 2000, "worktree": "/w/r", "command": "env STEPS_TREES=grown npm run test:three",
              "waited": 0, "ran": 1400, "asked_gb": 8, "peak_gb": 2.0, "card": True, "share": True,
              "asked_gpu_gb": 3, "peak_gpu_gb": 0.6, "exit": 0, "limit": False},
-            {"ended": t0 - 100, "worktree": "/w/g", "command": "sh -c cargo-nextest nextest run --partition slice:1/12",
+            {"ended": t0 - 100, "worktree": "/w/g",
+             "command": "sh -c cargo-nextest nextest run -E 'package(telperion-render)' --partition slice:1/12",
              "waited": 0, "ran": 90, "asked_gb": 4, "peak_gb": 1.2, "card": True, "share": True,
              "asked_gpu_gb": 3, "peak_gpu_gb": 1.1, "exit": 0, "limit": False},
         ]
@@ -1634,11 +1642,13 @@ class ShortJobsAndDrain(OwnState):
              "waited": 4140, "ran": 400, "asked_gb": 8, "peak_gb": 3.0, "card": True, "share": False,
              "asked_gpu_gb": 0, "peak_gpu_gb": 3.0, "exit": 0, "limit": False},
             # Gate part arrives at t0 + 700 (after alone is overdue)
-            {"ended": t0 + 4100, "worktree": "/w/g", "command": "sh -c cargo-nextest nextest run --partition slice:2/12",
+            {"ended": t0 + 4100, "worktree": "/w/g",
+             "command": "sh -c cargo-nextest nextest run -E 'package(telperion-render)' --partition slice:2/12",
              "waited": 3310, "ran": 90, "asked_gb": 4, "peak_gb": 1.2, "card": True, "share": True,
              "asked_gpu_gb": 3, "peak_gpu_gb": 1.1, "exit": 0, "limit": False},
             # Unrelated short sharing job arrives at t0 + 720 (tests R1 passing behind overdue alone!)
-            {"ended": t0 + 4100, "worktree": "/w/other", "command": "sh -c cargo-nextest nextest run --partition slice:3/12",
+            {"ended": t0 + 4100, "worktree": "/w/other",
+             "command": "sh -c cargo-nextest nextest run -E 'package(telperion-render)' --partition slice:3/12",
              "waited": 3290, "ran": 90, "asked_gb": 4, "peak_gb": 1.2, "card": True, "share": True,
              "asked_gpu_gb": 3, "peak_gpu_gb": 1.1, "exit": 0, "limit": False},
         ]
@@ -1769,6 +1779,186 @@ class ShortJobsAndDrain(OwnState):
         with contextlib.redirect_stdout(out):
             heavy.main(["status", "--today"], desk, self.files)
         self.assertIn("Card waited under 50 % use: 3 min (unknown 3 min)", out.getvalue())
+
+    def test_under50_order_only_wait_counts_as_unknown(self):
+        # Order-only waits (wait_card=0, wait_order>0) can be memory reservations behind an
+        # overdue CPU job, so status --today classifies them as unknown rather than definite low-use card wait.
+        lines = [
+            {"ended": 300, "ran": 200, "waited": 0, "card": True, "card_use": 20, "worktree": "/w/h", "command": "h"},
+            {"ended": 250, "ran": 50, "waited": 100, "wait_mem": 0, "wait_card": 0, "wait_order": 100,
+             "card": True, "card_use": 80, "worktree": "/w/s", "command": "s"},
+        ]
+        self.assertEqual(heavy.under50_card_wait(lines), (0.0, 100.0))
+
+    def test_mixed_version_old_cpu_job_does_not_stall_with_deferred_sharing_or_r8(self):
+        # S1 repro: 6 GB free, older installed-version CPU job (no need_ran), overdue new alone job,
+        # and new first-ranked sharing job each needing 6 GB. Each process runs its own version's admission.
+        old_cpu = {**job(1, 0, 6), "ranked": True, "born": 1, "worktree": "/w/a", "need_mem": 6.0}  # #395 ticket: no need_ran
+        overdue_alone = {**job(2, 10, 6, card=True), "ranked": True, "born": 1, "worktree": "/w/b", "need_mem": 6.0, "need_ran": None}
+        first_share = {**job(3, 20, 6, share=True, vram=2), "ranked": True, "born": 1, "worktree": "/w/f", "need_mem": 6.0, "need_ran": None}
+        ranks = {"/w/f": ("first", 2000)}
+        now = 700
+
+        def old_395_refusal(line_old, me, free, card, held):
+            for place, j in enumerate(line_old):
+                mem = heavy.need_mem(j)
+                short = free < mem
+                why = []
+                if short:
+                    why.append("memory")
+                if j["card"] and (held == heavy.ALONE or (held and not j.get("share"))):
+                    why.append("card")
+                if j["pid"] == me:
+                    return ", ".join(why) or None
+                overdue = place == 0 and now - j["since"] >= heavy.PATIENCE * heavy.MINUTE
+                if why and not overdue:
+                    continue
+                if not why or (overdue and short):
+                    free -= mem
+                if j["card"]:
+                    held = heavy.SHARED if j.get("share") and held != heavy.ALONE else heavy.ALONE
+            return "missing"
+
+        waiting = [old_cpu, overdue_alone, first_share]
+        for held in (None, heavy.SHARED):
+            new_order = heavy.serve_order(waiting, ranks, held, now)
+            old_order = heavy.in_order(waiting, ranks)
+            # Both versions agree first_share stays ahead of old_cpu -> first_share starts (no deadlock).
+            self.assertEqual([j["pid"] for j in new_order], [3, 1, 2])
+            self.assertEqual([j["pid"] for j in old_order], [3, 1, 2])
+            self.assertIsNone(heavy.refusal(new_order, 3, 6, QUIET, held, now))
+            self.assertIsNotNone(old_395_refusal(old_order, 1, 6, QUIET, held))
+
+        # R8 mixed-version 3-job case: [new_cpu 4GB, new_card 8GB, old_cpu 4GB] with 6 GB free.
+        # new_cpu must not refuse itself while old_cpu sits behind it (old_cpu would assume new_cpu runs).
+        new_cpu = {**job(10, 100, 4), "need_mem": 4.0, "need_ran": None}
+        new_card = {**job(11, 110, 8, share=True, vram=2), "need_mem": 8.0, "need_ran": None}
+        old_tail = {**job(12, 120, 4), "need_mem": 4.0}
+        self.assertIsNone(heavy.refusal([new_cpu, new_card, old_tail], 10, 6, QUIET, None, 200))
+
+    def test_overdue_alone_behind_blocked_cpu_keeps_card_when_free(self):
+        # S9 repro: 6 GB free, card just became free; first 2 GB share (no history), first 10 GB CPU,
+        # and overdue normal 8 GB alone. Deferring share puts alone behind blocked CPU, yet alone
+        # must still keep the free card so share does not grab it before memory frees up 5 s later.
+        first_share = {**job(1, 640, 2, share=True, vram=2), "ranked": True, "born": 1, "worktree": "/w/f", "need_mem": 2.0, "need_ran": None}
+        first_cpu = {**job(2, 650, 10), "ranked": True, "born": 1, "worktree": "/w/f", "need_mem": 10.0, "need_ran": None}
+        overdue_alone = {**job(3, 0, 8, card=True), "ranked": True, "born": 1, "worktree": "/w/a", "need_mem": 8.0, "need_ran": None}
+        ranks = {"/w/f": ("first", 2000)}
+        now = 700
+        order = heavy.serve_order([first_share, first_cpu, overdue_alone], ranks, None, now)
+        self.assertEqual([j["pid"] for j in order], [2, 3, 1])
+        # At 6 GB free, first_cpu waits for memory, overdue_alone waits for memory, and first_share
+        # is refused behind overdue_alone instead of taking the newly free card.
+        self.assertIn("memory", heavy.refusal(order, 2, 6, QUIET, None, now))
+        self.assertIn("memory", heavy.refusal(order, 3, 6, QUIET, None, now))
+        why_share = heavy.refusal(order, 1, 6, QUIET, None, now)
+        self.assertIsNotNone(why_share)
+        self.assertIn("the card behind job 3", why_share)
+        # 5 seconds later, 2 GB frees up (8 GB free): overdue_alone starts immediately!
+        self.assertIsNone(heavy.refusal(order, 3, 8, QUIET, None, now + 5))
+
+    def test_replay_does_not_inherit_gate_origin_for_cpu_nextest(self):
+        # Contracts S7: a CPU-only nextest run in the same worktree during gate.py --device
+        # is not a device gate part and must not inherit the gate's origin.
+        t0 = 1_000_000
+        rows = [
+            {"ended": t0 + 1000, "worktree": "/w/g", "command": "python3 scripts/gate.py --device",
+             "waited": 0, "ran": 1000, "asked_gb": 1, "peak_gb": 0.1, "card": False, "share": False,
+             "asked_gpu_gb": 0, "peak_gpu_gb": None, "exit": 0, "limit": False},
+            # Blocker occupying 22 GB RAM for 600s from t0+100
+            {"ended": t0 + 700, "worktree": "/w/b", "command": "big_cpu",
+             "waited": 0, "ran": 600, "asked_gb": 22, "peak_gb": 22.0, "card": False, "share": False,
+             "asked_gpu_gb": 0, "peak_gpu_gb": None, "exit": 0, "limit": False},
+            # Earlier normal CPU job arriving at t0+200 (needs 12 GB, waits for big_cpu)
+            {"ended": t0 + 900, "worktree": "/w/o", "command": "other_cpu",
+             "waited": 500, "ran": 200, "asked_gb": 12, "peak_gb": 12.0, "card": False, "share": False,
+             "asked_gpu_gb": 0, "peak_gpu_gb": None, "exit": 0, "limit": False},
+            # Unrelated CPU-only cargo-nextest in /w/g arriving LATER at t0+300 (needs 12 GB)
+            {"ended": t0 + 950, "worktree": "/w/g", "command": "cargo-nextest nextest run -p telperion-core",
+             "waited": 500, "ran": 150, "asked_gb": 12, "peak_gb": 12.0, "card": False, "share": False,
+             "asked_gpu_gb": 0, "peak_gpu_gb": None, "exit": 0, "limit": False},
+        ]
+        # With 24 GB usable (avail=26 - RESERVE=2), big_cpu (22 GB) runs t0+100..t0+700.
+        # At t0+700, other_cpu (arr t0+200) must go BEFORE telperion-core (arr t0+300):
+        # other_cpu waits 500s (t0+200..t0+700), telperion-core waits 600s (t0+300..t0+900) -> total 1100s.
+        # (If telperion-core wrongly inherited origin=t0, it would jump ahead of other_cpu -> 1050s.)
+        res = replay(rows, module=heavy, avail_gb=26.0)
+        self.assertEqual(res["total_wait_s"], 1100.0)
+
+    def test_live_sampler_1826_episode_drains_and_fills_card(self):
+        # Live sampler case (2026-12-26 18:26:40-18:33, /tmp/chat/q/idle.jsonl):
+        # Overdue alone job 19922 (arrived 18:11:44) stood in front while first-ranked 033c7d79
+        # gate parts kept taking the shared card one by one (~9% busy) and 8 sharing jobs waited
+        # behind 19922. Both halves must be gone: short sharing jobs fill the card before drain,
+        # and once 19922 is overdue nothing new starts ahead of it whatever its rank.
+        t0 = 1_000_000  # corresponds to 18:11:44
+        # History for the long shared holder (360s) and two short sharing jobs (60s)
+        pre = [
+            {"ended": t0 - 1000, "worktree": "/w/long", "command": "long_share",
+             "waited": 0, "ran": 360, "asked_gb": 6, "peak_gb": 3.0, "card": True, "share": True,
+             "asked_gpu_gb": 3, "peak_gpu_gb": 1.0, "card_use": 20, "exit": 0, "limit": False},
+            {"ended": t0 - 500, "worktree": "/w/s1", "command": "short_share_hist",
+             "waited": 0, "ran": 60, "asked_gb": 4, "peak_gb": 1.5, "card": True, "share": True,
+             "asked_gpu_gb": 2, "peak_gpu_gb": 1.0, "card_use": 15, "exit": 0, "limit": False},
+        ]
+        # Card held alone until t0 + 540 (18:20:44), while long_share arrived at t0-100 and 19922 arrived at t0.
+        holds = [(t0 - 200, t0 + 540)]
+        rows = [
+            # Long shared holder arrived BEFORE 19922 (like 17:45:24 < 18:11:44), runs t0+540..t0+900
+            {"ended": t0 + 900, "worktree": "/w/long", "command": "long_share",
+             "waited": 640, "ran": 360, "asked_gb": 6, "peak_gb": 3.0, "card": True, "share": True,
+             "asked_gpu_gb": 3, "peak_gpu_gb": 1.0, "card_use": 20, "exit": 0, "limit": False},
+            # Overdue alone job 19922 arrives at t0 (overdue at t0+600)
+            {"ended": t0 + 1800, "worktree": "/w/ee1b225d", "command": "/tmp/lit-split/part-alone",
+             "waited": 1650, "ran": 150, "asked_gb": 7, "peak_gb": 4.0, "card": True, "share": False,
+             "asked_gpu_gb": 0, "peak_gpu_gb": 3.0, "card_use": 40, "exit": 0, "limit": False},
+            # First-ranked 033c7d79 gate parts arriving overlapping back-to-back from t0+545..t0+1250
+            *[
+                {"ended": t0 + 545 + i * 70 + 80, "worktree": "/w/033c7d79",
+                 "command": f"sh -c cargo-nextest nextest run -E 'package(telperion-render)' --partition slice:{i+1}/12",
+                 "waited": 0, "ran": 80, "asked_gb": 4, "peak_gb": 1.5, "card": True, "share": True,
+                 "asked_gpu_gb": 3, "peak_gpu_gb": 1.0, "card_use": 9, "exit": 0, "limit": False}
+                for i in range(8)
+            ],
+            # 2 short sharing jobs WITH history arriving at t0+620 (while long_share runs to t0+900 -> Half 1!)
+            *[
+                {"ended": t0 + 1700, "worktree": "/w/s1", "command": "short_share_hist",
+                 "waited": 1020, "ran": 60, "asked_gb": 4, "peak_gb": 1.5, "card": True, "share": True,
+                 "asked_gpu_gb": 2, "peak_gpu_gb": 1.0, "card_use": 15, "exit": 0, "limit": False}
+                for _ in range(2)
+            ],
+            # 6 sharing jobs without history arriving at t0+650..t0+900 (blocked behind 19922 under #395!)
+            *[
+                {"ended": t0 + 1800, "worktree": f"/w/sh{i}", "command": f"share_job_{i}",
+                 "waited": 1050 - i * 40, "ran": 60, "asked_gb": 4, "peak_gb": 1.5, "card": True, "share": True,
+                 "asked_gpu_gb": 2, "peak_gpu_gb": 0.5, "card_use": 10, "exit": 0, "limit": False}
+                for i in range(6)
+            ],
+        ]
+        ranks = [(t0 - 200, t0 + 3000, "/w/033c7d79", "first")]
+
+        class Prev395:
+            GB, MINUTE, PATIENCE, RESERVE = heavy.GB, heavy.MINUTE, heavy.PATIENCE, heavy.RESERVE
+            SHARED, ALONE, SETTLE, STEADY = heavy.SHARED, heavy.ALONE, heavy.SETTLE, heavy.STEADY
+            CARD_MINUTES, MOST_MINUTES = heavy.CARD_MINUTES, heavy.MOST_MINUTES
+            add_history = staticmethod(heavy.add_history)
+            estimate = staticmethod(heavy.estimate)
+            room = staticmethod(heavy.room)
+            unclaimed = staticmethod(heavy.unclaimed)
+            serve_order = staticmethod(lambda w, r, h, now: heavy.in_order(w, r))
+            refusal = staticmethod(lambda w, me, f, c, h, now: heavy.refusal(w, me, f, c, h, now, drain_at=None))
+
+        before = replay(rows, module=Prev395, pre_rows=pre, ranks=ranks, holds=holds)
+        after = replay(rows, module=heavy, pre_rows=pre, ranks=ranks, holds=holds)
+        # Under #395, 19922 waits past the whole first-ranked chain (> 1100s) and blocks the 8 sharing jobs.
+        self.assertGreater(before["max_alone_wait_s"], 1100, before)
+        # Under the new rules: short sharing jobs fill the card before drain (r1_passes >= 2),
+        # 19922 starts right when long_share ends (~900s wait), and card wait + under-50% wait drop sharply.
+        self.assertGreaterEqual(after["r1_passes"], 2, after)
+        self.assertLessEqual(after["max_alone_wait_s"], 910, after)
+        self.assertLess(after["card_wait_s"], before["card_wait_s"] * 0.70, (before, after))
+        self.assertLessEqual(after["card_under50_s"], before["card_under50_s"] - 180, (before, after))
+        self.assertEqual((after["ram_overshoots"], after["vram_overshoots"], after["alone_overlaps"]), (0, 0, 0))
 
 
 def _replay_cli(argv):

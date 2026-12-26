@@ -306,7 +306,7 @@ def serve_order(jobs, ranks, held=None, now=None):
     only sit ahead of it by higher rank or inherited origin defer behind it
     without changing the relative order of exclusive or CPU jobs. When the card
     is free and the head is not overdue, exclusive card jobs go ahead of sharing
-    jobs of the same rank. Spans containing an old-script card ticket keep a
+    jobs of the same rank. Spans at or ahead of an old-script ticket keep a
     common order so old and new queue processes never deadlock.
     """
     line = in_order(jobs, ranks)
@@ -325,7 +325,7 @@ def serve_order(jobs, ranks, held=None, now=None):
                     a_rank = RANKS.index(rank_of(alone_job, ranks))
                     if s_rank < a_rank or sharing["since"] > alone_job["since"]:
                         last_a = idx_a
-            if last_a is not None and all("need_ran" in one for one in line[idx_s:last_a + 1] if one["card"]):
+            if last_a is not None and all("need_ran" in one for one in line[idx_s:]):
                 line.insert(last_a, line.pop(idx_s))
     if held is not None or not line or now is None or now - turn_of(line[0]) >= PATIENCE * MINUTE:
         return line
@@ -632,10 +632,12 @@ def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=()):
     real_held = held
     mem_behind = card_behind = drain_limit = drain_behind = card_for_mem = None
     drain_seen = False
-    capped_alone = [j for j in waiting
-                    if j["card"] and not j.get("share")
+    last_old = max((i for i, j in enumerate(waiting) if "need_ran" not in j), default=-1)
+    capped_alone = [j for i, j in enumerate(waiting)
+                    if i > last_old and j["card"] and not j.get("share")
                     and now - turn_of(j) >= RANK_PATIENCE * MINUTE] if held == SHARED else []
     for place, job in enumerate(waiting):
+        compat = place > last_old
         mem, vram = need_mem(job), need_vram(job)
         short = free < mem
         why = []
@@ -645,7 +647,7 @@ def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=()):
         c_why = None
         if job["card"]:
             blocker = drain_behind
-            if blocker is None and job.get("share") and capped_alone:
+            if blocker is None and compat and job.get("share") and capped_alone:
                 blocker = next((a for a in capped_alone if job["since"] > a["since"]), None)
             if blocker is not None and job.get("share") and held == SHARED:
                 lim = drain_limit if drain_limit is not None else (
@@ -661,7 +663,7 @@ def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=()):
                 c_why = card_refusal(job, card, held, holders, card_behind, real_held)
             if c_why:
                 why.append(c_why)
-        elif not short and now - turn_of(job) < PATIENCE * MINUTE:
+        elif compat and not short and now - turn_of(job) < PATIENCE * MINUTE:
             keeper_card = card_waiting_for_mem(
                 waiting, place, free, mem, card, held, now, drain_at, drain_limit, card_for_mem)
             if keeper_card is not None:
@@ -673,7 +675,7 @@ def refusal(waiting, me, free, card, held, now, *, drain_at=None, holders=()):
         if job["card"] and short and not c_why and card_for_mem is None:
             card_for_mem = job
         overdue = place == 0 and now - turn_of(job) >= PATIENCE * MINUTE
-        draining = (job["card"] and not job.get("share") and held == SHARED
+        draining = (compat and job["card"] and not job.get("share") and held != ALONE
                     and now - turn_of(job) >= RANK_PATIENCE * MINUTE)
         if why and not overdue and not draining:
             continue
@@ -1277,9 +1279,11 @@ def under50_card_wait(lines, start_at=None):
     Each logged row records device-wide `gpu_util` as `card_use`, so overlapping
     holders are compared as device-wide readings rather than summed: all < 50 is
     under 50 %, all >= 50 is at or above 50 %, and missing or conflicting readings
-    are unknown. Waiters whose split shows only memory wait (`wait_card == 0` and
-    `wait_order == 0`) are excluded; mixed or unsplit waits count as unknown when
-    no definite card waiter overlaps.
+    are unknown. Only pure card waits (`wait_card > 0` with `wait_mem == 0` and
+    `wait_order == 0`) count as definite card waiting; memory-only waits
+    (`wait_card == 0` and `wait_order == 0`) are excluded; mixed, order-only
+    (which can reflect a memory reservation), or unsplit waits count as unknown
+    when no definite card waiter overlaps.
     """
     card_rows = []
     points = set()
@@ -1299,9 +1303,13 @@ def under50_card_wait(lines, start_at=None):
         wait_kind = None
         if arr < start:
             if "wait_mem" in line:
-                card_part = (line.get("wait_card") or 0) + (line.get("wait_order") or 0)
-                if card_part > 0:
-                    wait_kind = "definite" if (line.get("wait_mem") or 0) == 0 else "ambiguous"
+                w_card = line.get("wait_card") or 0
+                w_order = line.get("wait_order") or 0
+                w_mem = line.get("wait_mem") or 0
+                if w_card > 0 and w_mem == 0 and w_order == 0:
+                    wait_kind = "definite"
+                elif w_card > 0 or w_order > 0:
+                    wait_kind = "ambiguous"
             else:
                 wait_kind = "ambiguous"
         card_rows.append((arr, start, end, line.get("card_use"), wait_kind))
