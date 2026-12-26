@@ -1,0 +1,3 @@
+# Friction
+
+- **2026-12-26:** Running `scripts/gate.test.mjs` with the queue removed ended the owner's whole desktop session, twice. The test's stand-in for nextest sent SIGTERM to a computed grandparent. A stand-in for the queue used to sit between, so that was the gate; without it, it was the test runner, and after the runner died, `systemd --user`. Cost: two desktop sessions with everything running in them, and one interrupted build session. Removed by: the stand-in walks up its ancestors and signals only one that runs `scripts/gate.py` in the test's own repository, else it exits 97 and signals nothing. A test that signals a process checks who it is first, and is first run in a pid namespace of its own (`unshare --user --map-root-user --pid --fork --mount-proc`).

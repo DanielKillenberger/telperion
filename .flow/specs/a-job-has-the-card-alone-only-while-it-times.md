@@ -5,6 +5,8 @@ title: A job has the card alone only while it times
 
 # A job has the card alone only while it times
 
+> **Withdrawn by the owner, 26 Dec 2026:** "just delete every part of this dreaded queue". The job queue is gone (`the-job-queue-is-deleted`), and the quiet windows built for R1 to R5, R7 and R8 went with it; R6 and R9 were never built.
+
 ## Goal
 
 The graphics card is never idle while a job waits for it only because another job reserved it and is busy with something else.

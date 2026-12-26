@@ -2,7 +2,7 @@
 """The local gate (fn-304): the workspace's tests under nextest's `gate`
 profile, inside its budgets, running only what a change can affect (fn-322).
 
-  telperion-heavy 8 --threads 4 -- python3 scripts/gate.py [--base <ref>] [--full]
+  python3 scripts/gate.py [--base <ref>] [--full]
   python3 scripts/gate.py --device [--base <ref>] [--full]
 
 Each of `scripts/ci-key.mjs`'s suites keeps a receipt under its key, written
@@ -19,16 +19,15 @@ recording (`.config/nextest-user.toml`), and the suites only if those pass.
 
 The tests that open a graphics device run apart from the rest, in parts of a
 few minutes, each with a receipt of its own. `--device` runs them, and only
-them, and queues each part for memory and the card itself: it is started
-outside the queue, and other jobs get the card between two parts. The gate is
-green only when every suite and every part has its receipt: whatever has none
-is named, and the exit code is then 2 when nothing failed. A device test skips
-where no card answers, and passes: so the card is asked before the parts and,
-in the same turn of the queue, after each one. A part's receipt is written as
-soon as it passed and the card still answers, with the seconds it took, so a
-stopped run goes on where it stopped (without `--full`, which starts over).
-Where the card stops answering, the gate fails and runs no further part. The
-last line of every run is `gate: exit N`, so a log says how a detached run ended.
+them, two parts side by side and then, alone, the part that times frames. The
+gate is green only when every suite and every part has its receipt: whatever has
+none is named, and the exit code is then 2 when nothing failed. A device test
+skips where no card answers, and passes: so the card is asked before the parts
+and after each one. A part's receipt is written as soon as it passed and the card
+still answers, with the seconds it took, so a stopped run goes on where it stopped
+(without `--full`, which starts over). Where the card stops answering, the gate
+fails and starts no further part. The last line of every run is `gate: exit N`,
+so a log says how a detached run ended.
 
 Budgets (host, fn-304 R4, ruled 2026-10-22): a test's own wall time is cut
 off at 120 s (the profile's slow-timeout) and its peak memory at 4 GiB
@@ -66,11 +65,11 @@ import platform
 import re
 import resource
 import shlex
-import shutil
 import subprocess
 import sys
 import time
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -162,12 +161,11 @@ def listed_targets(listing: dict) -> list[str]:
     return [host] if host else []
 
 
-def stale(listed: dict[str, dict], alone: bool) -> tuple[list[str], dict[str, set[str]], list[str]]:
+def stale(listed: dict[str, dict]) -> tuple[list[str], dict[str, set[str]], list[str]]:
     """Allowlisted tests the gate no longer runs and any workspace package no
     suite would run, with each package's tests as its JUnit report names them
     and the target triples resolved by nextest/Cargo."""
-    build = nextest("list", "--message-format", "json")
-    out = subprocess.run(queued(build, "6") if alone else build, cwd=ROOT,
+    out = subprocess.run(nextest("list", "--message-format", "json"), cwd=ROOT,
                          capture_output=True, text=True, check=True).stdout
     listing = json.loads(out)
     runs = set()
@@ -253,14 +251,12 @@ DEVICE = {
     TIMED: ("rust-render", ["-E", f"package(telperion-render) & ({TIMES_FRAMES})"]),
     "rust-tune-pictures": ("rust-tune", ["-E", PICTURES]),
 }
-# The desk's queue (docs/heavy-queue.md). A device part waits in it for memory
-# and the card together, and holds both only while it runs.
-QUEUE = "telperion-heavy"
 OWN_RECEIPTS = os.path.join(ROOT, "target", "gate", "receipts")
 RECEIPTS = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
                         "telperion-gate", "receipts")
 FAILED_RUN = os.path.join(ROOT, "target", "gate", "failed-run")
-JUNIT = os.path.join(ROOT, "target", "nextest", "gate", "junit.xml")
+REPORTS = os.path.join(ROOT, "target", "nextest", "gate")
+JUNIT = os.path.join(REPORTS, "junit.xml")
 USER_CONFIG = os.path.join(ROOT, ".config", "nextest-user.toml")
 LOCAL_INPUTS = (BUDGETS, "scripts/gate_test.py", "scripts/gate.py")
 # nextest's exit code for a run with failing tests. Any other code from a rerun
@@ -321,12 +317,12 @@ def ci_check(name: str, commands: list[list[str]]) -> list[str]:
     return [error] if error else []
 
 
-def timeouts(listed: dict[str, dict]) -> str:
-    """The allowlisted tests' own slow-timeouts, as a nextest tool config."""
-    path = os.path.join(ROOT, "target", "gate", "budgets.toml")
+def timeouts(listed: dict[str, dict], report: str = "junit") -> str:
+    """The allowlisted tests' own slow-timeouts and the report's name, as a nextest tool config."""
+    path = os.path.join(ROOT, "target", "gate", f"budgets.{report}.toml")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
-        f.write('[profile.gate.junit]\npath = "junit.xml"\n\n')
+        f.write(f'[profile.gate.junit]\npath = "{report}.xml"\n\n')
         for name, t in listed.items():
             binary, test = name.split(" ", 1)
             f.write("[[profile.gate.overrides]]\n")
@@ -492,65 +488,66 @@ def run_rust(suites: list[str], budgets: str, expected: dict[str, set[str]]) -> 
     return (green_suites(suites, expected) if code in (0, TESTS_FAILED) else []), clock, work
 
 
-def queued(argv: list[str], *asks: str) -> list[str]:
-    """`argv` as a job of the desk's queue."""
-    return [QUEUE, *asks, "--threads", "4", "--", *argv]
-
-
 # A part's exit code when the card no longer answered after it, passed or not.
 CARD_GONE = 75
-# What a part asks the queue for: 4 GB of memory, over a highest peak of 3.1
-# in over 200 runs, and 3 GB of the card, over a highest peak of 2.4. The part
-# that times frames has the card alone, or a neighbour could void its times.
-PART_ASKS = ("4", "--share", "--gpu", "3")
-TIMED_ASKS = ("4", "--card")
-TIMES = os.path.join(ROOT, "target", "gate", "times")
+# The parts drawn side by side, at four threads each.
+SIDE_BY_SIDE = 2
 
 
-def processor_seconds() -> float:
+def processor_seconds(path: str) -> float:
     """What the commands of a part's shell used, from its `times`: user and system."""
-    with open(TIMES) as f:
+    with open(path) as f:
         found = re.findall(r"(\d+)m([\d.]+)s", f.read())
     if len(found) != 4:
-        sys.exit(f"gate: {TIMES} does not hold the four times of the part's shell")
+        sys.exit(f"gate: {path} does not hold the four times of the part's shell")
     return sum(int(m) * 60 + float(s) for m, s in found)
 
 
-def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]], budgets: str) -> list[str]:
-    """Runs each part as a card job of its own, with its receipt in `kept`; what failed. All name the whole
-    workspace, as the listing did, so none builds while it holds the card."""
+def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]], listed: dict[str, dict]) -> list[str]:
+    """Runs the parts, with their receipts in `kept`; what failed. All name the whole
+    workspace, as the listing did, so none builds."""
+    env = recorded_env()
     ask = nextest("run", "--run-ignored", "only", "-E", "test(=a_graphics_card_answers)")
-    if subprocess.run(queued(ask, "2", "--share", "--gpu", "1"), cwd=ROOT, env=recorded_env()).returncode:
+    if subprocess.run(ask, cwd=ROOT, env=env).returncode:
         return ["the graphics card, which did not answer"]
-    failed = []
-    for part in parts:
-        if os.path.exists(JUNIT):
-            os.remove(JUNIT)
+    failed, gone = [], []
+
+    def run_part(part: str) -> None:
+        if gone:
+            return
+        report, times = os.path.join(REPORTS, f"{part}.xml"), os.path.join(ROOT, "target", "gate", f"times.{part}")
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(report)
         run = nextest("run", *DEVICE[part][1], "--no-fail-fast", "--user-config-file", USER_CONFIG,
-                      "--tool-config-file", f"gate:{budgets}")
-        asks = TIMED_ASKS if part == TIMED else PART_ASKS
-        # One job, so the question does not wait in the queue again.
-        both = (f"{shlex.join(run)}; code=$?; LC_ALL=C; times > {shlex.quote(TIMES)}; "
+                      "--tool-config-file", f"gate:{timeouts(listed, part)}")
+        both = (f"{shlex.join(run)}; code=$?; LC_ALL=C; times > {shlex.quote(times)}; "
                 f"{shlex.join(ask)} || exit {CARD_GONE}; exit $code")
-        code = subprocess.run(queued(["sh", "-c", both], *asks), cwd=ROOT, env=recorded_env()).returncode
-        if code == CARD_GONE:
-            return failed + ["the graphics card, which stopped answering"]
-        if code:
+        ended = subprocess.run(["sh", "-c", both], cwd=ROOT, env=env, text=True, errors="replace",
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        sys.stdout.write(ended.stdout)
+        if ended.returncode == CARD_GONE:
+            gone.append("the graphics card, which stopped answering")
+        elif ended.returncode:
             failed.append(part)
-            continue
-        clock, work = float(ET.parse(JUNIT).getroot().get("time", "0")), processor_seconds()
-        kept[part] = write_receipt(part, keys[part], clock, work)
-        if kept[part]:
-            print(f"gate: {part} passed and kept, {clock:.0f} s, {work:.0f} processor seconds")
-    return failed
+        else:
+            clock, work = float(ET.parse(report).getroot().get("time", "0")), processor_seconds(times)
+            kept[part] = write_receipt(part, keys[part], clock, work)
+            if kept[part]:
+                sys.stdout.write(f"gate: {part} passed and kept, {clock:.0f} s, {work:.0f} processor seconds\n")
+
+    with ThreadPoolExecutor(SIDE_BY_SIDE) as pool:
+        list(pool.map(run_part, [part for part in parts if part != TIMED]))
+    if TIMED in parts:
+        run_part(TIMED)
+    return [part for part in parts if part in failed] + gone[:1]
 
 
 # The settings that change what cargo builds or how a test runs and draws, beside
-# those the crates read by name. Not a cache's place, nor the thread counts, which
-# the queue sets for one half and not for the other: they change its speed.
+# those the crates read by name. Not a cache's place, nor the thread counts: they
+# change its speed.
 SETTINGS = re.compile(r"RUSTC|RUSTFLAGS|RUSTUP_TOOLCHAIN|CARGO_(BUILD_(?!JOBS)|ENCODED|PROFILE|TARGET|UNSTABLE)"
                       r"|CC$|CFLAGS|CXXFLAGS|WGPU_|VK_|GLIBC_TUNABLES|MALLOC_")
-THREADS = {"RAYON_NUM_THREADS", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS"}
+THREADS = {"RAYON_NUM_THREADS", "CARGO_BUILD_JOBS", "RUST_TEST_THREADS"}  # four each, unless the caller says
 
 
 @cache
@@ -586,25 +583,6 @@ def local_key(key: str, card: str = "") -> str:
     return f"{key}-{hashlib.sha256(repr((objects, surroundings(), card)).encode()).hexdigest()[:12]}"
 
 
-def own_unit() -> str:
-    try:
-        with open("/proc/self/cgroup") as f:
-            return os.path.basename(f.read().strip())
-    except OSError:  # a Mac has no units
-        return "none"
-
-
-def stand_aside() -> None:
-    """As a job of the queue the device half only waits for its parts, jobs of
-    their own. scripts/gpu-row.mjs, which times frames once no other job runs,
-    knows by this mark not to wait for it."""
-    unit = own_unit()
-    if unit.startswith("telperion-heavy-"):
-        mark = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"), f"{unit}.row-waiting")
-        mark.touch()
-        atexit.register(mark.unlink, missing_ok=True)
-
-
 def only_run(half: str):
     """This checkout's lock on `half`, held until the process ends; without it,
     another run's name. Two would write the same report and receipts."""
@@ -617,7 +595,7 @@ def only_run(half: str):
         held.seek(0)
         return None, held.read().strip()
     held.truncate(0)
-    print(f"pid {os.getpid()}, unit {own_unit()}, started {time.strftime('%F %T')}", file=held, flush=True)
+    print(f"pid {os.getpid()}, started {time.strftime('%F %T')}", file=held, flush=True)
     return held, ""
 
 
@@ -636,17 +614,13 @@ def main() -> int:
     parser.add_argument("--device", action="store_true", help="run the device parts, and only them")
     args = parser.parse_args()
     atexit.register(lambda: print(f"gate: exit {OUTCOME['code']}"))
-    if args.device and not shutil.which(QUEUE):
-        print(f"gate: no {QUEUE} to queue the device parts with; docs/heavy-queue.md installs it", file=sys.stderr)
-        return 1
     half = "device" if args.device else "rest"
     held, other = only_run(half)
     if not held:
         print(f"gate: this checkout's {half} half already runs: {other}", file=sys.stderr)
         return 1
-    if args.device:
-        stand_aside()
-        os.environ.setdefault("TELPERION_HEAVY_SINCE", str(time.time()))
+    for name in THREADS:
+        os.environ.setdefault(name, "4")
     found = dirty()
     if found:
         print("gate: the keys read the commit; commit or remove first:\n  " + "\n  ".join(found), file=sys.stderr)
@@ -682,7 +656,7 @@ def main() -> int:
             print(missing, file=sys.stderr)
             return 1
         before = time.monotonic()
-        problems, expected, targets = stale(listed, args.device)
+        problems, expected, targets = stale(listed)
         errors += problems
         print(f"gate: build and listing {time.monotonic() - before:.0f} s")
         unenforced = [t for t in targets if t != ENFORCED_TARGET]
@@ -721,7 +695,7 @@ def main() -> int:
         else:
             write_receipt("node", keys["node"])
     if parts:
-        failed = run_device(parts, keys, kept, timeouts(listed))
+        failed = run_device(parts, keys, kept, listed)
     # What has none yet may have one now, from the other half or another checkout.
     kept = {suite: kept[suite] or receipt(suite, key) for suite, key in keys.items()}
     drawn_for = device_seconds(kept, 2)

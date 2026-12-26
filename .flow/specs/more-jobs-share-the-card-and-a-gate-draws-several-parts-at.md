@@ -5,6 +5,8 @@ title: More jobs share the card, and a gate draws several parts at once
 
 # More jobs share the card, and a gate draws several parts at once
 
+> **Withdrawn by the owner, 26 Dec 2026:** "just delete every part of this dreaded queue". The job queue is gone (`the-job-queue-is-deleted`), and what R1 and R2 built went with it. Of R3 only the gate drawing two parts side by side remains, without a queue; the rest is dropped.
+
 ## Goal
 
 While jobs that share the graphics card wait, the card is filled with as many as it can really carry, instead of two to four that leave it mostly idle.
