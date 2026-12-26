@@ -11,7 +11,8 @@ import { createServer } from 'vite';
  *
  * It runs on the installed three, the lowest the peer range allows. With
  * --newest it runs on the newest one published, npm's `latest` tag at that
- * moment, and holds its pictures against the lowest one's. */
+ * moment, or on the one named, as in --newest=0.188.1, and holds its pictures
+ * against the lowest one's. */
 const root = new URL('../', import.meta.url), at = path => fileURLToPath(new URL(path, root));
 const read = path => JSON.parse(readFileSync(at(path), 'utf8'));
 const { paths } = read('tsconfig.json').compilerOptions;
@@ -32,12 +33,12 @@ async function serve(folder) {
   return `http://127.0.0.1:${server.httpServer.address().port}`;
 }
 
-/** The three that npm's `latest` tag names now, unpacked, its scripts not run. */
-function fetchNewest() {
-  let version, published;
+/** The three named, or the one npm's `latest` tag names now, unpacked, its scripts not run. */
+function fetchNewest(version) {
+  let published;
   try {
     const said = JSON.parse(execFileSync('npm', ['view', 'three', 'dist-tags.latest', 'time', '--json'], { encoding: 'utf8', timeout: 60_000 }));
-    version = said['dist-tags.latest'];
+    version ??= said['dist-tags.latest'];
     published = said.time[version];
     const folder = `.flow/tmp/three-${version}`;
     if (!existsSync(at(`${folder}/node_modules/three/build/three.tsl.js`)))
@@ -56,8 +57,8 @@ async function draw() {
 }
 
 /** Draws with the newest three, and says whose fault a red run is. */
-async function drawNewest() {
-  const { version, published, folder } = fetchNewest();
+async function drawNewest(named) {
+  const { version, published, folder } = fetchNewest(named);
   const name = `three ${version}, published ${published},`;
   console.log(`${name} is npm's latest; the peer range is ${range}`);
   process.env.BROWSER_LOWEST = await serve('node_modules/three');
@@ -76,7 +77,8 @@ try {
   if (range !== read('packages/three/package.json').peerDependencies.three || installed !== lowest)
     throw Error(`the peer range ${range} must be the same in package.json and packages/three/package.json, and the installed three ${installed} its lowest`);
   if (!process.env.BROWSER_URL) execFileSync(process.execPath, ['scripts/build-wasm.mjs'], { stdio: 'inherit', timeout: 600_000 });
-  if (process.argv.includes('--newest')) await drawNewest();
+  const newest = process.argv.find(arg => /^--newest(=|$)/.test(arg));
+  if (newest) await drawNewest(newest.split('=')[1]);
   else {
     process.env.BROWSER_URL ??= await serve('node_modules/three');
     await draw();
