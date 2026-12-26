@@ -19,7 +19,7 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   // Its topmost twigs are thinner than a pixel, and master is as far off (25 Dec 2026).
   'oregon-white-oak at 12, bare, groups of 0.57 m': { top: 4 },
   // Known limits, each with what it was measured at for 0.6.1 (26 Dec 2026).
-  'norway-spruce at 9, groups of 0.28 m': { ...YOUNG, against: [0.865, 1.1] },
+  'norway-spruce at 9, groups of 0.28 m': { ...YOUNG, against: [0.89, 1.1] },
   'scots-pine at 40, groups of 0.28 m': { with: [0.86, 1.1] },
   'scots-pine at 40, webgpu, groups of 0.28 m': { with: [0.89, 1.1] },
   'scots-pine at 40, groups of 0.20 m': { with: [0.89, 1.1] },
