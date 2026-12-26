@@ -17,7 +17,8 @@ import type { TreeOutput } from "../browser/core";
 import { crown, dim, type Crown } from "./crown";
 import { drawnPieces } from "./drawn";
 import { HIDDEN } from "./forest";
-import { AXES, LIGHT, limbs, NUMBERS, shade, type Limbs, type Line } from "./limbs";
+import { AXES, LIGHT, limbs, shade, type Limbs, type Line } from "./limbs";
+import { shadeStretched } from "./stretched";
 
 export { SightForest } from "./forest";
 
@@ -45,7 +46,7 @@ export interface SightBlocker extends Seen {
 }
 
 /** The line a query is about, in the tree's own space. */
-const line: Line = new Float64Array(NUMBERS);
+const line: Line = new Float64Array(AXES + 3);
 
 /** One built tree's answers, in its own space. Every instance of the same
  * model shares it. */
@@ -61,19 +62,20 @@ export class Sight implements Seen {
     const x = eye.x, y = eye.y, z = eye.z;
     line[0] = x; line[1] = y; line[2] = z;
     line[3] = target.x - x; line[4] = target.y - y; line[5] = target.z - z;
-    line[6] = radius; line[AXES] = 0;
-    return this.through();
+    line[6] = radius;
+    return this.through(false);
   }
 
-  /** The answer for `line`. */
-  through(): number {
+  /** The answer for `line`, whose ball is round or stretched. */
+  through(stretched: boolean): number {
     // Zero along an axis would divide by zero; this far off is no distance.
     for (let a = 3; a < 6; a++) if (line[a] === 0) line[a] = 1e-12;
     if (!Number.isFinite(line[0] + line[1] + line[2] + line[3] * line[3] + line[4] * line[4] + line[5] * line[5])) throw RangeError("sight: eye and target are finite points");
     if (!(line[6] >= 0 && line[6] < Infinity)) throw RangeError("sight: radius is a length in metres");
     line[LIGHT] = 1;
     dim(this.crown, line);
-    shade(this.limbs, line);
+    if (stretched) shadeStretched(this.limbs, line);
+    else shade(this.limbs, line);
     return line[LIGHT];
   }
 }
@@ -149,10 +151,10 @@ export class PlacedSight implements SightBlocker {
     line[0] = m[0] * x + m[1] * y + m[2] * z; line[1] = m[3] * x + m[4] * y + m[5] * z; line[2] = m[6] * x + m[7] * y + m[8] * z;
     line[3] = m[0] * dx + m[1] * dy + m[2] * dz; line[4] = m[3] * dx + m[4] * dy + m[5] * dz; line[5] = m[6] * dx + m[7] * dy + m[8] * dz;
     line[6] = radius / m[12];
-    // Scaled unevenly, the ball is an ellipsoid here (./limbs).
-    if (m[14] !== m[13] || m[15] !== m[13]) for (let a = 0; a < 3; a++) line[AXES + a] = (radius / m[13 + a]) ** 2;
-    else line[AXES] = 0;
-    return this.sight.through();
+    if (m[13] === m[14] && m[13] === m[15]) return this.sight.through(false);
+    const a = radius / m[13], b = radius / m[14], c = radius / m[15];
+    line[AXES] = a * a; line[AXES + 1] = b * b; line[AXES + 2] = c * c;
+    return this.sight.through(true);
   }
 
   /** An upright cylinder in the world about the placed tree, as
