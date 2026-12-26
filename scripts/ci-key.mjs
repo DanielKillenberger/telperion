@@ -84,6 +84,7 @@ export const SUITES = {
       'scripts/artifact-budgets.mjs', 'scripts/artifact-budgets.json', 'scripts/artifact-budgets.test.mjs',
       'scripts/check-pins.mjs', 'scripts/check-pins.test.mjs',
       'scripts/ci-key.test.mjs', 'scripts/wgpu-family.test.mjs',
+      '.github/workflows/release.yml', 'scripts/release-page.mjs', 'scripts/release-page.test.mjs', 'scripts/release-workflow.test.mjs',
       'scripts/gate.py', 'scripts/gate.test.mjs', 'scripts/place.mjs', 'scripts/place.test.mjs',
       'scripts/studio-bridge.mjs', 'scripts/studio-bridge.d.mts', 'scripts/studio-bridge.test.mjs',
       'package.json', 'package-lock.json',
