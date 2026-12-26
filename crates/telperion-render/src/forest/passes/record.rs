@@ -254,7 +254,8 @@ impl ForestRenderer {
         // Optional flowering organs on promoted detail trees (wood and leaves
         // draw through the unified ForestCurveArena + ForestFoliageSelector passes).
         for (&i, &use_near) in ctx.heroes.iter().zip(&hero_use_near) {
-            let Some(slot) = self.hero_pool.get(i).filter(|_| !self.felling.cut(i)) else {
+            let grown = self.trees[i].detail_blend > 0.0 && !self.felling.cut(i);
+            let Some(slot) = self.hero_pool.get(i).filter(|_| grown) else {
                 continue;
             };
             if let (Some(organ), Some(group)) = (slot.organ.as_ref(), slot.organ_group.as_ref()) {

@@ -17,9 +17,9 @@ pub(crate) use foliage::{
     element_hash, f16_abs, BucketLevel, DetailFoliagePage, ElementBucket, FoliageArena,
     FoliageSpan, Groups, PackedFoliage, DETAIL_PAGE_FLAG, RESIDENT_SHARE,
 };
-#[cfg(test)]
-pub(crate) use morph::handed_over;
-pub(crate) use morph::{build_morph_bundle, MorphTarget, GEOMORPH_HI_PX, GEOMORPH_LO_PX};
+pub(crate) use morph::{
+    build_morph_bundle, handed_over, MorphTarget, GEOMORPH_HI_PX, GEOMORPH_LO_PX,
+};
 pub(crate) use stream::{fit, Slot, Stream};
 
 use telperion_core::surface::{CoarseWood, Curve};
