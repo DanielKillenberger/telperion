@@ -88,8 +88,8 @@ fn a_dark_cane_goes_whole_and_the_last_that_earns_stays() {
         .filter(|&&i| i != main)
         .max_by(|&&a, &&b| open.a_above_summer[a].total_cmp(&open.a_above_summer[b]))
         .unwrap();
-    // And once it earns all its keep, once only its upkeep, for the second
-    // year on end: no debt takes the last stem.
+    // And once that one is in debt for the second year on end: no debt takes
+    // the last stem.
     for (lit, poor) in [(main, false), (lesser, false), (lesser, true)] {
         let mut summer = stool().1;
         if poor {
@@ -98,7 +98,7 @@ fn a_dark_cane_goes_whole_and_the_last_that_earns_stays() {
             let due = |&i: &usize| upkeep(&arena, i, &traits).iter().sum::<f64>();
             let due: f64 = limb.iter().map(due).sum();
             let earned = |&i: &usize| arena.seg_leaf_area(i) * summer.p_mid[i];
-            let part = 1.0001 * due / limb.iter().map(earned).sum::<f64>();
+            let part = 0.5 * due / limb.iter().map(earned).sum::<f64>();
             limb.iter().for_each(|&i| summer.p_mid[i] *= part);
         }
         // What the lit cane and the collar cost and earn, to the last leaf.
