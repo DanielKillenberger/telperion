@@ -11,6 +11,9 @@ use std::f64::consts::{FRAC_PI_4, PI};
 /// Level sides, sides looked down on from some 39 degrees, and straight above.
 const SIDES: usize = 9;
 const ABOVE: usize = SIDES - 1;
+/// How many leaves of a group are asked, evenly spread over it: they say what
+/// thousands do.
+const ASKED: usize = 64;
 
 fn sides() -> [Vec3; SIDES] {
     std::array::from_fn(|k| {
@@ -38,46 +41,42 @@ impl Crown<'_> {
         }
     }
 
-    /// Chooses the face of each of `pieces`, which are to show `up` times what
-    /// their leaves do to the sky. How wide the pieces are drawn changes none.
-    pub(in super::super) fn balance(&self, pieces: &mut Pieces, up: f64) {
+    /// What `balance` chooses from, once for a step: how wide the pieces are
+    /// drawn changes none of it.
+    pub(in super::super) fn choices(&self, pieces: &Pieces) -> Vec<Choice> {
         let sides = sides();
-        let (mut owed, mut faces) = ([0.0; SIDES], Vec::with_capacity(pieces.len()));
-        self.each(pieces, |group, _, _, own| {
-            let sum = self.sum(group, own.axes[0]);
-            let fit = self.fit(group, &sum, own, 1.0, 1.0);
-            let mut shown = self.shown(group, &sides);
-            shown[ABOVE] *= up;
-            let area = fit.by[0] * fit.by[1];
-            let mut best = (f64::MAX, sum.largest, owed);
-            for &i in group {
+        let mut choices = Vec::with_capacity(pieces.len());
+        let largest = pieces.lies.iter().map(|l| l.sum.largest);
+        self.each(pieces, largest, |k, group, _, _, own| {
+            let lie = &pieces.lies[k];
+            let fit = self.fit(lie, own, 1.0, 1.0);
+            let some = group.iter().step_by(group.len().div_ceil(ASKED));
+            let face = |&i: &u32| {
                 let face = self.turned(i, own.axes[2]);
                 let across = face - fit.to[0] * face.dot(fit.to[0]);
                 // A leaf that looks along the piece has no face to lend it.
-                if across.length() < 0.1 * face.length() {
-                    continue;
-                }
+                let lends = across.length() >= 0.1 * face.length();
                 let n = across.normalized();
-                let left: [f64; SIDES] =
-                    std::array::from_fn(|k| owed[k] + area * (shown[k] - n.dot(sides[k]).abs()));
-                let off = left.iter().map(|v| v * v).sum::<f64>();
-                if off < best.0 {
-                    best = (off, i, left);
-                }
-            }
-            owed = best.2;
-            faces.push(best.1);
+                lends.then(|| (i, sides.map(|side| n.dot(side).abs())))
+            };
+            choices.push(Choice {
+                area: fit.by[0] * fit.by[1],
+                shown: self.shown(some.clone(), &sides),
+                faces: some.filter_map(face).collect(),
+            });
         });
-        pieces.faces = faces;
+        choices
     }
 
-    /// What the leaves of a group show to each of `sides`, as a share of what
-    /// they would if all faced it.
-    fn shown(&self, group: &[u32], sides: &[Vec3; SIDES]) -> [f64; SIDES] {
+    /// The leaves of a group `some` show this to each of `sides`, as a share
+    /// of what they would if all faced it.
+    fn shown<'b>(
+        &self,
+        some: impl Iterator<Item = &'b u32>,
+        sides: &[Vec3; SIDES],
+    ) -> [f64; SIDES] {
         let (mut shown, mut all) = ([0.0; SIDES], 1e-30);
-        let leaves = group
-            .iter()
-            .flat_map(|&i| self.looks.iter().map(move |l| (i, *l)));
+        let leaves = some.flat_map(|&i| self.looks.iter().map(move |l| (i, *l)));
         for (face, area) in
             leaves.map(|(i, look)| (self.turned(i, look.normalized()), look.length()))
         {
@@ -90,9 +89,32 @@ impl Crown<'_> {
         }
         shown.map(|s| s / all)
     }
+}
 
-    fn turned(&self, leaf: u32, v: Vec3) -> Vec3 {
-        let m = &self.matrices[leaf as usize];
-        transform_point(m, v) - transform_point(m, Vec3::ZERO)
+/// A piece, and the faces it may take.
+pub(in super::super) struct Choice {
+    area: f64,
+    /// What its leaves show to each side.
+    shown: [f64; SIDES],
+    /// Leaves of it, and what the piece with the face of each shows.
+    faces: Vec<(u32, [f64; SIDES])>,
+}
+
+/// Gives each of `pieces` the face, of its `choices`, with which all together
+/// show `up` times what their leaves do to the sky, and as much to the sides.
+pub(in super::super) fn balance(pieces: &mut Pieces, choices: &[Choice], up: f64) {
+    let mut owed = [0.0; SIDES];
+    for (lie, choice) in pieces.lies.iter_mut().zip(choices) {
+        let mut shown = choice.shown;
+        shown[ABOVE] *= up;
+        let mut best = (f64::MAX, lie.sum.largest, owed);
+        for (i, face) in &choice.faces {
+            let left = std::array::from_fn(|k| owed[k] + choice.area * (shown[k] - face[k]));
+            let off = left.iter().map(|v| v * v).sum::<f64>();
+            if off < best.0 {
+                best = (off, *i, left);
+            }
+        }
+        (_, lie.face, owed) = best;
     }
 }

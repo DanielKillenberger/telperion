@@ -55,7 +55,7 @@ struct View {
     rows: Vec<[u64; WORDS]>,
     /// Those of the rows asked at which wood is seen, no leaf before it.
     bare: Vec<[u64; WORDS]>,
-    /// How near the wood of each sample is.
+    /// How near the wood of each sample of those rows is.
     near: Vec<f32>,
 }
 
@@ -83,7 +83,7 @@ impl Cover {
                     up: Vec3::Y,
                     rows: vec![[0; WORDS]; look.side],
                     bare: vec![[0; WORDS]; asked],
-                    near: vec![f32::MIN; asked * look.side],
+                    near: vec![f32::MIN; asked.div_ceil(ASKED) * look.side],
                 }
             })
             .collect();
@@ -102,10 +102,23 @@ impl Cover {
         Self::new(self.centre, reach, turn, self.look)
     }
 
+    /// The same views, empty, with half as many samples a side.
+    pub(super) fn halved(&self) -> Self {
+        let reach = self.look.side as f64 / (2.0 * self.scale);
+        let look = Look {
+            side: self.look.side / 2,
+            ..self.look
+        };
+        Self::new(self.centre, reach, 0.25, look)
+    }
+
     /// One empty view that holds as much from straight above.
     pub(super) fn above(&self) -> Self {
         let reach = self.look.side as f64 / (2.0 * self.scale);
-        let look = Look { views: 1, ..QUICK };
+        let look = Look {
+            views: 1,
+            ..PASSING
+        };
         let mut out = Self::new(self.centre, reach, 0.25, look);
         for v in &mut out.views {
             v.up = v.across.cross(Vec3::Y);
@@ -225,7 +238,7 @@ impl Cover {
                     let (v, bit) = (&mut self.views[view], 1 << (x % 64));
                     // How near the wood is, where it is seen and a leaf may hide it.
                     let bare = v.bare.get(y).is_some_and(|row| row[x / 64] & bit != 0);
-                    let wood = bare.then(|| f64::from(v.near[y * side + x]));
+                    let wood = bare.then(|| f64::from(v.near[y / ASKED * side + x]));
                     let wood = wood.filter(|&wood| nearest > wood);
                     if v.rows[y][x / 64] & bit != 0 && wood.is_none() {
                         continue;
@@ -255,7 +268,7 @@ impl View {
             }
             self.bare[y][w] |= bits;
             for x in each(w, bits) {
-                let held = &mut self.near[y * side + x];
+                let held = &mut self.near[y / ASKED * side + x];
                 *held = held.max(near(x, y));
             }
         });
@@ -267,7 +280,7 @@ impl View {
             self.rows[y][w] |= bits;
             let bare = self.bare.get(y).map_or(0, |row| row[w]);
             for x in each(w, bits & bare) {
-                if near(x, y) > self.near[y * side + x] {
+                if near(x, y) > self.near[y / ASKED * side + x] {
                     self.bare[y][w] &= !(1 << (x % 64));
                 }
             }

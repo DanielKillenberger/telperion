@@ -1,7 +1,7 @@
 //! The steps of a tree a few pixels tall, past those `build` makes: a hundred
 //! or two triangles each, still one leaf and one twig a group of this tree's
 //! own. So few are drawn plainer and chosen with more care than a finer step's.
-use super::*;
+use super::{crown::balance, *};
 
 /// The coarsest group is at most this share of the tree across, which is then
 /// some 15 pixels tall and more, and still has a shape.
@@ -24,6 +24,9 @@ impl Tree<'_> {
     /// that one's.
     pub(super) fn far(mut self, mut rung: i32, mut widths: [f64; 2]) -> Vec<Step> {
         self.crowns.iter_mut().flatten().for_each(Crown::plain);
+        // A quarter of the samples are enough for a tree so small.
+        self.empty = self.empty.halved();
+        [self.bare, self.whole, self.seen] = [self.bare, self.whole, self.seen].map(|v| v / 4.0);
         let mut above = self.empty.above();
         wood::cover_whole(self.curve, &mut above);
         for crown in self.crowns.iter().flatten() {
@@ -51,20 +54,30 @@ impl Tree<'_> {
             });
             return self.drawn(size, &groups, *widths);
         }
-        let (mut up, mut from_above) = (1.0f64, self.empty.above());
+        let mut from_above = self.empty.above();
         groups.wood.cover_tubes(&mut from_above);
-        for tried in 0..=TRIES {
-            for (crown, pieces) in groups.crowns.iter_mut().flatten() {
-                crown.balance(pieces, up);
+        let choices = groups.leafy().map(|(crown, pieces)| crown.choices(pieces));
+        let choices: Vec<_> = choices.collect();
+        // The first tries at the widths also mend what they show the sky.
+        let (mut up, mut tried, crowns) = (1.0f64, 0, &mut groups.crowns);
+        let (wood, tubes) = (&groups.wood, &groups.tubes);
+        *widths = both([self.whole, self.seen], *widths, &mut |widths| {
+            if tried <= TRIES {
+                for ((_, pieces), choices) in crowns.iter_mut().flatten().zip(&choices) {
+                    balance(pieces, choices, up);
+                }
             }
-            *widths = self.widths(&groups, *widths);
             if tried < TRIES {
-                let mut cover = from_above.clone();
-                groups.cover(*widths, &mut cover);
-                let short = (above.max(1.0) / cover.area().max(1.0)).ln_fixed();
+                let mut top = from_above.clone();
+                covered(wood, crowns, widths, &mut top);
+                let short = (above.max(1.0) / top.area().max(1.0)).ln_fixed();
                 up = (up * (EAGER * short).exp_fixed()).clamp(0.2, 5.0);
             }
-        }
+            tried += 1;
+            let mut sides = tubes.clone();
+            covered(wood, crowns, widths, &mut sides);
+            [sides.area(), sides.bare()]
+        });
         self.drawn(size, &groups, *widths)
     }
 }

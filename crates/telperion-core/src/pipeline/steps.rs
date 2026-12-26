@@ -289,9 +289,9 @@ impl<'a> Tree<'a> {
         if groups.leafy().next().is_none() {
             return [self.twigs(&groups.wood, &groups.tubes), 1.0];
         }
-        both([self.whole, self.seen], from, &|widths| {
+        both([self.whole, self.seen], from, &mut |widths| {
             let mut cover = groups.tubes.clone();
-            groups.cover(widths, &mut cover);
+            covered(&groups.wood, &groups.crowns, widths, &mut cover);
             [cover.area(), cover.bare()]
         })
     }
@@ -318,20 +318,22 @@ struct Groups<'a> {
     wood: Wood<'a>,
     /// What that thicker wood covers.
     tubes: Cover,
-    crowns: [Option<(&'a Crown<'a>, Pieces)>; 2],
+    crowns: Crowns<'a>,
 }
+
+type Crowns<'a> = [Option<(&'a Crown<'a>, Pieces)>; 2];
 
 impl<'a> Groups<'a> {
     fn leafy(&self) -> impl Iterator<Item = &(&'a Crown<'a>, Pieces)> {
         self.crowns.iter().flatten()
     }
+}
 
-    /// Covers all but the thicker wood, its twigs and its leaves this wide.
-    fn cover(&self, [twigs, wide]: [f64; 2], cover: &mut Cover) {
-        self.wood.cover_sticks(twigs, cover);
-        for (crown, pieces) in self.leafy() {
-            crown.cover_pieces(pieces, wide, cover);
-        }
+/// Covers the twigs of `wood` and the leaves of `crowns`, this wide.
+fn covered(wood: &Wood, crowns: &Crowns, [twigs, wide]: [f64; 2], cover: &mut Cover) {
+    wood.cover_sticks(twigs, cover);
+    for (crown, pieces) in crowns.iter().flatten() {
+        crown.cover_pieces(pieces, wide, cover);
     }
 }
 
@@ -362,7 +364,11 @@ fn solved(area: f64, under: &Cover, from: f64, draw: &dyn Fn(f64, &mut Cover)) -
 
 /// The widths of the twigs and of the leaves, tried first at `widths`, at which
 /// `shown` is `wanted`: the area covered, and the wood seen in it.
-fn both(wanted: [f64; 2], widths: [f64; 2], shown: &dyn Fn([f64; 2]) -> [f64; 2]) -> [f64; 2] {
+fn both(
+    wanted: [f64; 2],
+    widths: [f64; 2],
+    shown: &mut dyn FnMut([f64; 2]) -> [f64; 2],
+) -> [f64; 2] {
     let mut at = widths.map(f64::ln_fixed);
     // How each width answers what is short of each, first as most trees do.
     let mut by = [[1.0, 1.4], [2.3, 0.0]];
