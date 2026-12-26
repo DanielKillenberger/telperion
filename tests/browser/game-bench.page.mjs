@@ -85,7 +85,7 @@ export async function open(build) {
   let bytes = 0;
   models = out.map(({ family, output }, m) => {
     const { steps, foliage, wood } = buildThreeSteps(output, family), most = MODELS[m][2];
-    for (const g of steps.flatMap(s => [s.foliage, s.wood])) for (const a of [...Object.values(g.attributes), g.index]) bytes += a.array.byteLength;
+    for (const g of steps.flatMap(s => [s.foliage, s.wood])) for (const a of new Set([...Object.values(g.attributes), g.index])) bytes += a.array.byteLength;
     // Two meshes a step for the eye, and two for the sun.
     const meshes = layer => steps.map(step => [[step.foliage, foliage], [step.wood, wood]].map(([geometry, material]) => {
       const mesh = new InstancedMesh(geometry, material, most);

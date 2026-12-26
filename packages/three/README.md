@@ -115,7 +115,7 @@ A quality is two limits in pixels, in the middle of the picture: `group`, the mo
 
 ### Building the models, shadows and memory
 
-- **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. For a tree far away that is a very coarse one, and its shadow's area is within 5 % of what it was in 0.6.1. A tree up to `shadowReach` metres (15) outside the view still casts one.
+- **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. For a tree far away that is a very coarse one, and the area of its shadow was within 5 % of 0.6.1's on six trees just past the change to it, the sun 15° high. A tree up to `shadowReach` metres (15) outside the view still casts one.
 - **The edge of the shadow map.** Trees beyond the light's shadow map have no shadow in their crowns and look paler, so from a high camera the edge shows as a line across the forest. Where that matters, let the shadow camera hold what is in view, each frame before `update`:
 
   ```ts

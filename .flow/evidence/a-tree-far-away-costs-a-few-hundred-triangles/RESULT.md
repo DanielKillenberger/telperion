@@ -107,7 +107,7 @@ Tried and dropped:
 | 1,070 m | colour | 8.298 M | 3.115 (3.367) | 0.729 M | 0.549 (0.565) |
 | 1,070 m | shadow | 8.298 M | 0.992 (1.015) | 0.729 M | 0.177 (0.178) |
 
-Meshes 43.5 to 44.3 MB, page 52.2 to 56.5 MB. Against master `f20519a17`, whose spruces are 0.6.1's, an earlier run gave 8.385 M and 3.19 ms before in the far view.
+Meshes 40.3 to 41.0 MB, page 52.1 to 56.5 MB. Against master `f20519a17`, whose spruces are 0.6.1's, an earlier run gave 8.385 M and 3.19 ms before in the far view.
 
 `ThreeForest`, the example forest at 2560x1440 and `"high"`, 12 alternating rounds (`forest-times.mjs`), after against before: looking down 98.6 % ± 2.0, across 90.5 % ± 1.2, from the ground 101.1 % ± 3.1, walking 100.2 % ± 2.3. The two above 100 % are inside their own scatter. With `shadowLayer` shadows draw the same steps as before.
 
