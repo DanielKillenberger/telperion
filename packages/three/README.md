@@ -70,7 +70,7 @@ You can also give any mesh a material of your own. A tree looks a little greyer 
 
 ## Many trees
 
-`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 187 million triangles. A game with many trees draws the far ones coarser. `telperion/forest` does that for you. It is made for a camera above the trees; between the trunks a frame takes about two and a half times as long ([the times](#quality)):
+`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 190 million triangles. A game with many trees draws the far ones coarser. `telperion/forest` does that for you. It is made for a camera above the trees; between the trunks a frame takes about two and a half times as long ([the times](#quality)):
 
 ```ts
 import { ThreeForest } from "telperion/forest";
@@ -247,7 +247,7 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
-- A step is within 10 % of the brightness of the tree it stands for, with these exceptions. A pine of 40 years is 11 to 13 % darker with the sun behind you, seen from 50 to 100 m. A spruce of 9 years is up to 13 % darker against the sun from about 70 m. An oak of 40 years is 11 % brighter from 280 m on. A spruce's finest steps, of 0.1 m and less, are 10 to 13 % brighter with the sun, seen from 25 m and nearer. Under `WebGPURenderer` a spruce of 25 years is 10 to 12 % darker against the sun, seen from 140 to 200 m.
+- A step is within 10 % of the brightness of the tree it stands for, with these exceptions. A pine of 40 years is 10 to 14 % darker with the sun behind you, seen from 50 to 70 m. A spruce of 9 years is 10 % darker against the sun from about 70 m. An oak of 40 years is 12 % brighter from 280 m on. A spruce's finest steps, of 0.1 m and less, are 10 to 13 % brighter with the sun, seen from 25 m and nearer. Under `WebGPURenderer` a spruce of 25 years is 10 to 12 % darker against the sun, seen from 100 to 280 m.
 - For a leafless tree, build the family in winter (`family.bloom.displayPhase = 0`). If you hide the leaves of a summer step instead, its bare wood covers up to 15 % less than the tree's.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.
