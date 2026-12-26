@@ -400,7 +400,7 @@ fn grounded_collar_geometry_has_no_floating_stems_or_downward_kinks() {
                     && node.radius.is_finite(),
                 "{label} node {idx} must be finite with positive radius"
             );
-            let seg_idx = owners.get(idx).copied().unwrap_or(u32::MAX);
+            let seg_idx = owners.get(idx).map_or(u32::MAX, |o| o.0);
             if seg_idx != u32::MAX && node.shoot.bud_fate == crate::tree::BudFate::Lateral {
                 let si = seg_idx as usize;
                 let s = &arena.segs[si];
@@ -729,7 +729,7 @@ fn short_collar_sprout_and_leaning_parent_attach_at_exact_station() {
         tree_with_owners(&arena, &light, &pose, 5, &traits, &input).expect("convert vertical");
     let sprout_idx = owners
         .iter()
-        .position(|&o| o == 1)
+        .position(|&(o, _)| o == 1)
         .expect("sprout node emitted");
     let sprout_node = &tree.nodes[sprout_idx];
     let anchor = &tree.nodes[sprout_node.parent.unwrap() as usize];
@@ -781,7 +781,7 @@ fn short_collar_sprout_and_leaning_parent_attach_at_exact_station() {
         tree_with_owners(&arena_b, &light, &pose_b, 5, &traits, &input).expect("convert leaning");
     let b_idx = owners_b
         .iter()
-        .position(|&o| o == 1)
+        .position(|&(o, _)| o == 1)
         .expect("leaning sprout node emitted");
     let b_anchor = &tree_b.nodes[tree_b.nodes[b_idx].parent.unwrap() as usize];
     // to_yup([0.35, 0.0, -0.105]) = (0.35, -0.105, 0.0)
@@ -873,7 +873,7 @@ fn short_collar_sprout_and_leaning_parent_attach_at_exact_station() {
     let seg0_nodes: Vec<usize> = palm_owners
         .iter()
         .enumerate()
-        .filter_map(|(idx, &o)| (o == 0).then_some(idx))
+        .filter_map(|(idx, &(o, _))| (o == 0).then_some(idx))
         .collect();
     assert!(
         seg0_nodes.len() >= 2,
@@ -1150,7 +1150,7 @@ fn original_trunk_remains_in_stem_apices_when_basal_sister_overtakes() {
         apices.len()
     );
     let has_order0_apex = apices.iter().any(|&node_idx| {
-        let seg_idx = owners[node_idx] as usize;
+        let seg_idx = owners[node_idx].0 as usize;
         g.arena.segs[seg_idx].order == 0 && tree.nodes[node_idx].position.y >= 10.0
     });
     assert!(

@@ -84,7 +84,7 @@ fn untrimmed(before: &Arena, after: &Arena) -> Arena {
         let mut all = after.seg_cohorts(i).to_vec();
         if share < 1. && s.length == before.segs[was].length {
             all = before.seg_cohorts(was).to_vec();
-        } else if share > 0. && share < 1. {
+        } else if share > 0. && share < 1. && !all.is_empty() {
             let shoots = f64::from(after.seg_shoots(i));
             all[0].shoot_count += ((shoots / share).round() - shoots) as u32;
             all[0].leaf_area += after.seg_leaf_area(i) * (1. / share - 1.);
@@ -98,9 +98,43 @@ fn untrimmed(before: &Arena, after: &Arena) -> Arena {
     whole
 }
 
+/// A limb a cut left without a leaf draws no twig, and a twig it left without
+/// one ends inside the wood of its limb.
+fn assert_no_bare_stub(arena: &Arena, tree: &Tree) {
+    let drawn = twigs(tree);
+    let stripped = arena.trims.iter().filter(|t| t.share <= 0.);
+    for limb in stripped.map(|t| &arena.segs[t.seg as usize]) {
+        let first = |tw| key_mix(key_mix(limb.key, TWIG, tw, 0), 1, 0x7477, 0);
+        let bears = (0..64).any(|tw| drawn.contains_key(&NodeIdentity::lineage(first(tw))));
+        assert!(!bears, "a limb without a leaf bears a twig");
+    }
+    let bearers = tree.carried.iter().flat_map(|c| &c.bearers);
+    let leafy: HashSet<u32> = bearers.flat_map(|b| &b.spans).map(|s| s.node).collect();
+    // By its first node, each twig with all that stands on it: the way its
+    // farthest node lies from its foot, and whether it bears a leaf.
+    let mut whole: HashMap<u32, (f64, bool)> = HashMap::new();
+    let mut first = vec![0; tree.nodes.len()];
+    for (i, n) in tree.nodes.iter().enumerate() {
+        if n.kind != NodeKind::Twig {
+            continue;
+        }
+        let on = n.parent.unwrap() as usize;
+        let fork = tree.nodes[on].kind == NodeKind::Twig;
+        first[i] = if fork { first[on] } else { i as u32 };
+        let foot = tree.nodes[first[i] as usize].parent.unwrap() as usize;
+        let foot = &tree.nodes[foot];
+        let twig = whole.entry(first[i]).or_insert((0., false));
+        twig.0 = twig.0.max(n.position.distance(foot.position) / foot.radius);
+        twig.1 |= leafy.contains(&(i as u32));
+    }
+    let bare = whole.values().filter(|t| !t.1).map(|t| t.0);
+    let reach = worst_of(bare);
+    println!("a bare twig reaches {reach:.2} radii of its limb");
+    assert!(reach < 2.9, "a bare stub stands {reach} radii out");
+}
+
 /// How far the worst twig outside a cut of `tree` stands from where its limb
-/// would put it whole, over the bar: a micrometre, and for the stub on a limb
-/// that lost all its leaf the length that hides in the limb's own wood.
+/// would put it whole, over the bar of a micrometre.
 fn misplaced(tree: Specimen) -> f64 {
     let mut cut = grown(tree);
     let before = cut.session.arena().clone();
@@ -108,14 +142,8 @@ fn misplaced(tree: Specimen) -> f64 {
     let after = cut.session.arena();
     let ends = after.twig_ends.iter().filter(|e| e.length > 0.);
     let mut worst = 0f64;
-    for e in ends.clone() {
-        let limb = &after.segs[e.seg as usize];
-        let radius = (limb.section / std::f64::consts::PI).sqrt();
-        if after.trim_share(e.seg as usize) <= 0. {
-            worst = worst_of([worst, f64::from(e.length) / (2.1 * radius)]);
-        }
-    }
     let (left, whole) = (cut.drawn(after), cut.drawn(&untrimmed(&before, after)));
+    assert_no_bare_stub(after, &left);
     let stood = twigs(&whole);
     let bearing: HashSet<u32> = left.nodes.iter().filter_map(|n| n.parent).collect();
     let (mut same, mut faces, mut wider) = (0, 0, 0f64);
@@ -148,13 +176,12 @@ fn misplaced(tree: Specimen) -> f64 {
 #[test]
 fn a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole() {
     assert!(misplaced(TREES[2]) < 1.);
-    // Two known faults: one in ten limbs a cut left without a leaf keeps a bare
-    // stub, and on some trees a twig is placed a few micrometres off. 17 of 24
-    // cherries and 6 of 24 oaks show neither.
+    // On some trees a twig is placed a few micrometres off: 21 of 24 cherries
+    // and 20 of 24 oaks have none.
     let cherry = |seed| misplaced((Preset::YoshinoCherry, 26., seed));
-    over_seeds("a cut cherry's twigs", 24, UNDER_ONE, cherry).holds(12, 65.);
+    over_seeds("a cut cherry's twigs", 24, UNDER_ONE, cherry).holds(17, 23.);
     let oak = |seed| misplaced((Preset::OregonWhiteOak, 40., seed));
-    over_seeds("a cut oak's twigs", 24, UNDER_ONE, oak).holds(2, 21.);
+    over_seeds("a cut oak's twigs", 24, UNDER_ONE, oak).holds(15, 5.5);
 }
 
 /// Every primary twig drawn, by its limb's key and its number: the share of
@@ -279,9 +306,9 @@ fn cover(tree: Specimen, region: Option<&Solid>) -> [f64; 2] {
 
 /// The leaf drawn grows with the shoots kept. A shoot is not divided, so a
 /// limb left one short leafy stub keeps a shoot whose leaves do not all fit
-/// it: 6% of the leaf at most here, and none that shows ten years on. Kept
-/// needles are not drawn by their area, cut or whole, so no spruce stands here.
-/// All of 24 oaks keep the bar, and 22 of 24 cherries.
+/// it: up to 18% of the leaf left in the year of the cut, and none that shows
+/// ten years on. Kept needles are not drawn by their area, cut or whole, so no
+/// spruce stands here. 14 of 24 cherries keep the bar.
 #[test]
 fn a_cut_tree_is_drawn_with_the_leaf_it_grew() {
     assert!(lost_leaf(TREES[1]) <= 1.);
