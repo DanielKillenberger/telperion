@@ -7,19 +7,23 @@ import { blend, space } from "./tree-space";
 /* The first step out of a species is a small one: a millionth of the way to
  * any other leaves its height and its leaf count within 1 %. The ends below
  * are the core's own steps, measured on 26 Dec 2026, where its blend moves a
- * whole number or wakes a dormant row at once; each is held to what it
- * measured, rounded up. */
+ * whole number or wakes a dormant row at once; each holds the one measure
+ * that moved to what it measured, rounded up, and the other to 1 %. */
 const CLOSE = .01;
-const STEPS: Record<string, [share: number, towards: string[]][]> = {
+type Step = { towards: string[]; height?: number; leaves?: number };
+const STEPS: Record<string, Step[]> = {
   // A needle tree's count becomes a palm's from the first step.
-  "norway-spruce": [[5.9, ["date-palm"]]],
-  "scots-pine": [[1.7, ["date-palm"]], [.02, ["oregon-white-oak", "japanese-maple", "european-beech", "yoshino-cherry"]]],
-  "silver-birch": [[.06, ["date-palm"]], [.016, ["oregon-white-oak", "japanese-maple", "european-beech", "yoshino-cherry"]]],
-  "weeping-willow": [[.065, ["date-palm"]]],
-  "european-beech": [[.017, ["oregon-white-oak", "japanese-maple", "silver-birch", "weeping-willow", "date-palm", "yoshino-cherry", "telperion"]]],
-  "yoshino-cherry": [[.027, ["date-palm"]], [.017, ["oregon-white-oak", "japanese-maple", "silver-birch", "weeping-willow", "telperion"]]],
-  "date-palm": [[.011, PRESETS.map(tree => tree.id)]],
-  laurelin: [[.013, ["japanese-maple", "date-palm", "telperion"]]],
+  "norway-spruce": [{ leaves: 5.9, towards: ["date-palm"] }],
+  "scots-pine": [{ leaves: 1.7, towards: ["date-palm"] },
+    { height: .014, leaves: .02, towards: ["oregon-white-oak", "japanese-maple", "european-beech", "yoshino-cherry"] }],
+  "silver-birch": [{ leaves: .06, towards: ["date-palm"] },
+    { height: .016, towards: ["oregon-white-oak", "japanese-maple", "european-beech", "yoshino-cherry"] }],
+  "weeping-willow": [{ leaves: .065, towards: ["date-palm"] }],
+  "european-beech": [{ leaves: .017, towards: ["oregon-white-oak", "japanese-maple", "silver-birch", "weeping-willow", "date-palm", "yoshino-cherry", "telperion"] }],
+  "yoshino-cherry": [{ leaves: .027, towards: ["date-palm"] },
+    { leaves: .017, towards: ["oregon-white-oak", "japanese-maple", "silver-birch", "weeping-willow", "telperion"] }],
+  "date-palm": [{ leaves: .011, towards: PRESETS.map(tree => tree.id) }],
+  laurelin: [{ leaves: .013, towards: ["japanese-maple", "date-palm", "telperion"] }],
 };
 
 let engine: TreeEngine;
@@ -40,9 +44,9 @@ it.each(PRESETS)("$name stays itself a millionth of the way towards every other 
   for (const { id } of PRESETS) {
     if (id === tree.id) continue;
     const near = measured(toFamily(blend(space([tree.id, id]), [1 - step, step], tree.skeleton.seed)));
-    const moved = Math.max(Math.abs(near.height / self.height - 1), Math.abs(near.leaves / self.leaves - 1));
-    const held = STEPS[tree.id]?.find(([, towards]) => towards.includes(id))?.[0] ?? CLOSE;
-    expect.soft(moved, `${tree.id} towards ${id}: ${self.height.toFixed(1)} m and ${self.leaves} leaves become ${near.height.toFixed(1)} m and ${near.leaves}`)
-      .toBeLessThanOrEqual(held);
+    const held = STEPS[tree.id]?.find(({ towards }) => towards.includes(id));
+    for (const measure of ["height", "leaves"] as const)
+      expect.soft(Math.abs(near[measure] / self[measure] - 1), `${tree.id} towards ${id}: ${measure} ${self[measure]} becomes ${near[measure]}`)
+        .toBeLessThanOrEqual(held?.[measure] ?? CLOSE);
   }
 });

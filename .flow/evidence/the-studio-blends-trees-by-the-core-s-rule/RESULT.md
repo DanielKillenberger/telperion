@@ -27,21 +27,21 @@ The npm package's `telperion.wasm` exports nothing new.
 - **On the old rule it is red at 25 ends**: the 18 the spec names (spruce 3, pine 4, birch 4, willow 4, palm 3) and 7 more at Telperion and Laurelin.
 - **On the core's rule it is green.** Birch towards oak: the old rule fell from 15.2 to 8.0 m, the core's stands at 14.9 m.
 
-At 38 ends the core's own blend moves more than 1 % at the first step. The test holds each to what was measured, rounded up:
+At 38 ends the core's own blend moves more than 1 % at the first step. The test holds height and leaf count each on its own: the one that moved to what was measured, rounded up, the other to 1 %.
 
-| Species | Towards | Moves by |
-|---|---|---|
-| Norway spruce | date palm | 5.85 times its leaf count |
-| Scots pine | date palm | 1.65 times |
-| | oak, maple, beech, cherry | 1.8 to 1.9 % |
-| Silver birch | date palm | 5.7 % |
-| | oak, maple, beech, cherry | 1.5 to 1.6 % |
-| Weeping willow | date palm | 6.1 % |
-| European beech | oak, maple, birch, willow, palm, cherry, Telperion | 1.1 to 1.6 % |
-| Yoshino cherry | date palm | 2.6 % |
-| | oak, maple, birch, willow, Telperion | 1.5 to 1.6 % |
-| Date palm | all ten | 1.07 % |
-| Laurelin | maple, palm, Telperion | 1.1 to 1.2 % |
+| Species | Towards | Height | Leaf count |
+|---|---|---|---|
+| Norway spruce | date palm | | 5.85 times more |
+| Scots pine | date palm | | 1.65 times more |
+| | oak, maple, beech, cherry | 1.4 % | 1.8 to 1.9 % |
+| Silver birch | date palm | | 5.7 % |
+| | oak, maple, beech, cherry | 1.5 to 1.6 % | |
+| Weeping willow | date palm | | 6.1 % |
+| European beech | oak, maple, birch, willow, palm, cherry, Telperion | | 1.1 to 1.6 % |
+| Yoshino cherry | date palm | | 2.6 % |
+| | oak, maple, birch, willow, Telperion | | 1.5 to 1.6 % |
+| Date palm | all ten | | 1.07 % |
+| Laurelin | maple, palm, Telperion | | 1.1 to 1.2 % |
 
 Three rows were seen to move at once there: `/element/axialSegments` rounds up by one, `/traits/form/apicalRelaxHeightM` leaves 0, and the palm's supernatural switch comes on. Which row causes which end was not separated. The core's rule was out of bounds here, so these stay.
 
