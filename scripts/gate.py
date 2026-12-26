@@ -526,12 +526,12 @@ def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if ended.returncode == CARD_GONE:
             gone.append("the graphics card, which stopped answering")
-        sys.stdout.write(ended.stdout)
-        if gone:  # also when it answered this part again: its tests may have skipped meanwhile
-            return
-        if ended.returncode:
+        elif ended.returncode:
             failed.append(part)
-        else:
+        sys.stdout.write(ended.stdout)
+        # A pass counts for nothing once the card went, though it answered this part
+        # again: its tests may have skipped meanwhile.
+        if not ended.returncode and not gone:
             clock, work = float(ET.parse(report).getroot().get("time", "0")), processor_seconds(times)
             kept[part] = write_receipt(part, keys[part], clock, work)
             if kept[part]:

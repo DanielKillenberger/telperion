@@ -22,8 +22,8 @@ stop_gate() {
   pid="$PPID"
   while [ "\${pid:-0}" -gt 1 ]; do
     args="$(ps -o args= -p "$pid")" program="\${args%% *}"
-    case "\${program##*/} \${args#* } " in
-      [Pp]ython*" scripts/gate.py "*)
+    case "\${program##*/}:\${args#* } " in
+      [Pp]ython:"scripts/gate.py "*|[Pp]ython[0-9]*:"scripts/gate.py "*)
         # A Mac has no /proc.
         cwd="$(readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p')"
         [ "$cwd" = "$own" ] && { kill -TERM "$pid"; sleep 5; exit 1; } ;;
@@ -470,6 +470,9 @@ $&`);
     const lost = half({}, '--device');
     expect(lost.stderr).toMatch(/failed: the graphics card, which stopped answering/);
     expect(parts(lost)).toEqual([1, 2]);
+    // A part that failed meanwhile is still named.
+    rmSync(join(repo, 'target', 'lost'));
+    expect(half({ FAIL_ON: 'slice:2/' }, '--device').stderr).toMatch(/failed: rust-render-2-of-12, the graphics card, which/);
     writeFileSync(join(repo, 'fake', 'cargo-nextest'), FAKE);
     expect(parts(half({}, '--device'))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   });
@@ -484,10 +487,12 @@ $&`);
 
   it('has a fake that signals nothing when no gate of its repository is above it', () => {
     // Two shells stand above the fake, so even an unchecked grandparent is one of
-    // them; the outer one names the gate's script without being the gate.
+    // them; the outer one names the gate's script without being the gate, and so
+    // does the Python above it.
+    write('target/other.py', 'import subprocess, sys\nsys.exit(subprocess.run(sys.argv[2:]).returncode)\n');
     for (const env of [{ KILL_ON: 'slice:3/', LOSE_CARD: '' }, { KILL_ON: '', LOSE_CARD: 'kill' }]) {
       write('calls.log', '--partition slice:1/\n');
-      const run = spawnSync('sh', ['-c', `sh -c '"$0" "$@"; echo "fake $?"' "$@"; echo "shell $?"`, 'scripts/gate.py',
+      const run = spawnSync('python3', ['target/other.py', 'scripts/gate.py', 'sh', '-c', `sh -c '"$0" "$@"; echo "fake $?"' "$@"; echo "shell $?"`, 'scripts/gate.py',
         join(repo, 'fake', 'cargo-nextest'), 'nextest', 'slice:3/', 'a_graphics_card_answers'],
       { cwd: repo, encoding: 'utf8', env: { ...process.env, STOP_ON: '', FAIL_ON: '', ...env } });
       expect(run.stdout).toBe('fake 97\nshell 0\n');
