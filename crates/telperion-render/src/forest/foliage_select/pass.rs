@@ -212,12 +212,11 @@ pub(crate) fn coarsest(tree: &ForestTree, page: &FoliageSpan) -> usize {
     usize::from(tree.foliage.is_none_or(more))
 }
 
-/// How large tree `i`'s flowers and fruit are drawn by their groups. As its
-/// detail glides in, those near by grow in their place, where it has any.
-fn blossom_scale(i: usize, tree: &ForestTree, hero_pool: &HeroPool, row: &ForestTreeGpu) -> f32 {
-    let near = hero_pool.get(i).is_some_and(|slot| slot.organ.is_some());
-    // A cut tree's are not drawn near by.
-    match near && row.fell[3] == 0.0 {
+/// How large a tree's flowers and fruit are drawn by their groups. As its
+/// detail glides in, those near by grow in their place, where they are drawn:
+/// a tree that is none of the near ones yet may hold a place among them.
+fn blossom_scale(tree: &ForestTree, near: bool) -> f32 {
+    match near {
         true => blossom_scales(tree.detail_blend)[0],
         false => 1.0,
     }
@@ -604,6 +603,10 @@ impl FoliagePassState {
         });
         let blossoms = visible.iter().flat_map(|&(i, _)| {
             let (tree, row) = (&trees[i], &gpu_table.trees()[i]);
+            // As `record_colour` draws them: a cut tree's never.
+            let near = heroes.contains(&i)
+                && row.fell[3] == 0.0
+                && hero_pool.get(i).is_some_and(|slot| slot.organ.is_some());
             tree.blossoms.iter().map(move |blossom| Page {
                 tree: i,
                 row: gpu_table.blossom_id(blossom.row),
@@ -614,7 +617,7 @@ impl FoliagePassState {
                 // The mirror draws none of those near by.
                 scale: match force_coarsest {
                     true => 1.0,
-                    false => blossom_scale(i, tree, hero_pool, row),
+                    false => blossom_scale(tree, near),
                 },
                 coarsest: 0,
             })

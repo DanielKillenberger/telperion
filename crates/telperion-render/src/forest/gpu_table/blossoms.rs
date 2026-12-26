@@ -26,6 +26,9 @@ pub(crate) struct BlossomRow {
 impl BlossomRow {
     fn over(&self, tree: &ForestTreeGpu) -> ForestTreeGpu {
         let mut row = *tree;
+        // In the lanes of the bark it has none of (`leaf_bearer` in leaf.wgsl).
+        row.crown_min_valid[3] += BORNE;
+        row.curve_shape[0] = self.tree as f32;
         let Reference { min, extent } = self.reference;
         let lanes = |v: telperion_core::math::Vec3, w| [v.x as f32, v.y as f32, v.z as f32, w];
         let resident = self.resident as f32;
@@ -41,6 +44,9 @@ impl BlossomRow {
     }
 }
 
+/// Added to a tree's `crown_min_valid.w`: this row is of what it bears.
+const BORNE: f32 = 16.0;
+
 /// The rows held, and the places free between them.
 #[derive(Default)]
 pub(super) struct Blossoms {
@@ -50,11 +56,25 @@ pub(super) struct Blossoms {
 impl Blossoms {
     /// Puts `row` in the first free place and returns it.
     pub(super) fn hold(&mut self, row: BlossomRow) -> u32 {
-        let free = self.rows.iter().position(Option::is_none);
-        let place = free.unwrap_or(self.rows.len());
+        let place = self.next();
         self.rows.resize(self.rows.len().max(place + 1), None);
         self.rows[place] = Some(row);
         place as u32
+    }
+
+    fn next(&self) -> usize {
+        let free = self.rows.iter().position(Option::is_none);
+        free.unwrap_or(self.rows.len())
+    }
+
+    /// How many rows these take.
+    pub(super) fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// And how many with one more.
+    pub(super) fn with_one_more(&self) -> usize {
+        self.rows.len().max(self.next() + 1)
     }
 
     pub(super) fn free(&mut self, place: u32) {
@@ -75,24 +95,9 @@ impl Blossoms {
         self.rows.clear();
     }
 
-    /// Where the first stands behind `trees` rows: at a power of two, for a
-    /// flower's flutter hangs on its row and is not to change with every tree.
-    pub(super) fn first(trees: usize) -> usize {
-        trees.next_power_of_two()
-    }
-
-    /// How many rows `trees` trees and these take.
-    pub(super) fn all(&self, trees: usize) -> usize {
-        match self.rows.len() {
-            0 => trees,
-            held => Self::first(trees) + held,
-        }
-    }
-
     /// Every row, the trees' first.
     pub(super) fn behind(&self, trees: &[ForestTreeGpu]) -> Vec<ForestTreeGpu> {
         let mut rows = trees.to_vec();
-        rows.resize(Self::first(trees.len()), bytemuck::Zeroable::zeroed());
         let own = |row: &Option<BlossomRow>| match row {
             Some(row) => row.over(&trees[row.tree as usize]),
             None => bytemuck::Zeroable::zeroed(),
@@ -187,25 +192,29 @@ mod tests {
         let trees = trees(5);
         let mut held = Blossoms::default();
         // A forest without flowers holds its trees' rows alone.
-        assert_eq!(held.all(5), 5);
+        assert_eq!((held.len(), held.with_one_more()), (0, 1));
         let places = [3, 1, 4].map(|tree| held.hold(row(tree)));
         assert_eq!(places, [0, 1, 2]);
         let before = held.behind(&trees);
-        assert_eq!(before.len(), held.all(5));
+        assert_eq!(before.len(), 5 + held.len());
         assert_eq!(before[..5], trees);
-        assert_eq!(before[8].pos_yaw[0], 3.0);
-        assert_eq!(before[9].shadow_meta, [0.0, 90.0, 30.0, 60.0]);
+        assert_eq!(before[5].pos_yaw[0], 3.0);
+        // What it looks like hangs on its tree, wherever its row is.
+        assert_eq!([before[5], before[6]].map(|r| r.curve_shape[0]), [3.0, 1.0]);
+        assert_eq!(before[6].shadow_meta, [0.0, 90.0, 30.0, 60.0]);
         // One drops its petals, and another comes into flower in its place.
         held.free(places[1]);
         let bare = held.behind(&trees);
-        assert_eq!([bare[8], bare[10]], [before[8], before[10]]);
+        assert_eq!([bare[5], bare[7]], [before[5], before[7]]);
+        assert_eq!((held.len(), held.with_one_more()), (3, 3));
         assert_eq!(held.hold(row(0)), places[1]);
         let after = held.behind(&trees);
-        assert_eq!(after[..9], before[..9]);
-        assert_eq!((after[9].pos_yaw[0], after[10]), (0.0, before[10]));
+        assert_eq!(after[..6], before[..6]);
+        assert_eq!((after[6].pos_yaw[0], after[7]), (0.0, before[7]));
+        assert_eq!(held.with_one_more(), 4);
         for place in places {
             held.free(place);
         }
-        assert_eq!(held.all(5), 5);
+        assert_eq!(held.len(), 0);
     }
 }

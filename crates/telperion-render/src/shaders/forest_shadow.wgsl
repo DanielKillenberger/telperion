@@ -164,7 +164,8 @@ fn foliage(
     let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
     let m = caster_materials[u32(tree.sin_cos_mat_h.z + 0.5)];
     let form_var = m.rows[21].z;
-    let seed_id = forest_leaf_seed(words, tree_id);
+    let seed_id = forest_leaf_seed(words,
+        leaf_bearer(tree_id, tree.crown_min_valid.w, tree.curve_shape.x));
     let sky = crown_sky(placements[base + 4u]);
     let tint = leaf_tint(m.rows[22], sky, frame[0].x) * select(1.0, 0.0, leaf_withered(words));
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);

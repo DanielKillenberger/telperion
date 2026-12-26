@@ -42,7 +42,7 @@ pub(crate) struct PackedBlossom {
     pub(crate) foliage: PackedFoliage,
 }
 
-/// The petals or the fruit of a tree.
+/// The petals of a tree, or those of its fruit that are about as ripe.
 pub(crate) struct Blossom {
     pub(crate) part: Part,
     /// How ripe the fruit is in the mean, `0` to `1`.
@@ -50,13 +50,37 @@ pub(crate) struct Blossom {
     pub(crate) foliage: Foliage,
 }
 
+/// How far apart in ripeness fruit may be and still share a crown.
+const ALIKE: f64 = 0.25;
+/// The most crowns that makes of a tree's petals and fruit.
+pub(crate) const MOST_BLOSSOMS: usize = 5;
+
+/// How large the `part` borne at `i` has grown and how ripe it is.
+fn stage(organ: &Foliage, part: Part, i: usize) -> [f64; 2] {
+    let stage = organ.instances.development.get(i);
+    let stage = stage.map_or([255; 2], |s| [s[part as usize], s[2]]);
+    stage.map(|byte| f64::from(byte) / 255.0)
+}
+
+/// The least and the greatest ripeness of each crown the fruit of `organ` is
+/// parted into. Fruit that set together ripen as one and make one crown.
+fn ripenesses(organ: &Foliage) -> Vec<[f64; 2]> {
+    let fruit = (0..organ.instances.len()).map(|i| stage(organ, Part::Fruit, i));
+    let ripe = fruit.filter(|&[size, _]| size > 0.0).map(|[_, ripe]| ripe);
+    let [low, high] = ripe.fold([1.0_f64, 0.0], |[l, h], r| [l.min(r), h.max(r)]);
+    let count = ((high - low) / ALIKE).ceil().max(1.0);
+    let bound = |k: f64| low + (high - low) * k / count;
+    let own = |k| match k + 1 < count as usize {
+        true => [bound(k as f64), bound(k as f64 + 1.0).next_down()],
+        false => [bound(k as f64), 1.0],
+    };
+    (0..count as usize).map(own).collect()
+}
+
 impl Blossom {
-    fn of(organ: &Foliage, part: Part) -> Option<Self> {
+    /// Those of `part` from `least` to `most` ripe.
+    fn of(organ: &Foliage, part: Part, [least, most]: [f64; 2]) -> Option<Self> {
         let element = element_of(&organ.element, part)?;
-        let grown = |i: usize| {
-            let stage = organ.instances.development.get(i);
-            stage.map_or([255; 2], |s| [s[part as usize], s[2]])
-        };
         let all = &organ.instances;
         let mut instances = Instances {
             source_prefix: all.source_prefix,
@@ -65,9 +89,9 @@ impl Blossom {
         };
         let mut ripe = 0.0;
         for (i, &leaf) in all.leaves.iter().enumerate() {
-            let [size, ripeness] = grown(i).map(|byte| f64::from(byte) / 255.0);
+            let [size, ripeness] = stage(organ, part, i);
             // A rachis carries the flowers and is none.
-            if size == 0.0 || withered(leaf) {
+            if size == 0.0 || withered(leaf) || !(least..=most).contains(&ripeness) {
                 continue;
             }
             let at = &all.reference;
@@ -105,8 +129,10 @@ impl Blossom {
 /// The petals and the fruit `mesh` bears, those there are.
 pub(crate) fn blossoms(mesh: &TreeMesh) -> Vec<Blossom> {
     let parts = mesh.organ.iter().flat_map(|organ| {
-        let part = |part| Blossom::of(organ, part);
-        [Part::Petals, Part::Fruit].map(part)
+        let petals = Blossom::of(organ, Part::Petals, [0.0, 1.0]);
+        let ripe = ripenesses(organ).into_iter();
+        let fruit = ripe.map(|ripe| Blossom::of(organ, Part::Fruit, ripe));
+        std::iter::once(petals).chain(fruit)
     });
     parts.flatten().collect()
 }
@@ -114,9 +140,10 @@ pub(crate) fn blossoms(mesh: &TreeMesh) -> Vec<Blossom> {
 /// The triangles of `whole` that `part` is made of, at every level that has
 /// any, on vertices of their own.
 fn element_of(whole: &Element, part: Part) -> Option<Element> {
+    let coords = whole.coords.as_chunks::<2>().0;
     let holds = |v: u32| {
-        let along = whole.coords.get(2 * v as usize);
-        along.is_some_and(|&along| part.holds(along))
+        let coord = coords.get(v as usize);
+        coord.is_some_and(|&[along, _]| part.holds(along))
     };
     let mut place = vec![u32::MAX; whole.positions.len()];
     let mut element = Element {
@@ -137,17 +164,22 @@ fn element_of(whole: &Element, part: Part) -> Option<Element> {
             if *place == u32::MAX {
                 *place = element.positions.len() as u32;
                 element.positions.push(whole.positions[v]);
-                element.coords.extend(&whole.coords[2 * v..2 * v + 2]);
+                element.coords.extend(coords[v]);
             }
             *place
         })
         .collect()
     };
     let indices = kept(&whole.indices);
+    // A level of an element without a list of its own is of its triangles.
+    let of_levels = match whole.level_indices.is_empty() {
+        true => &whole.indices,
+        false => &whole.level_indices,
+    };
     let (mut level_indices, mut levels) = (Vec::new(), Vec::new());
     for level in &whole.levels {
         let (from, to) = (level.indices.start as usize, level.indices.end as usize);
-        let own = kept(&whole.level_indices[from..to]);
+        let own = kept(&of_levels[from..to]);
         if own.is_empty() {
             continue;
         }
@@ -221,4 +253,32 @@ fn twigs(curve: &Curve, thin: f64) -> f64 {
         side.sum::<f64>()
     };
     curve.runs.iter().map(run).sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As a page may send it: a vertex short of half its coordinate, and a
+    /// level that has no list of its own.
+    #[test]
+    fn an_element_with_gaps_is_parted_all_the_same() {
+        let whole = Element {
+            section_roundness: 0.0,
+            positions: vec![Vec3::ZERO; 5],
+            indices: vec![0, 1, 2, 2, 3, 4],
+            coords: vec![0.1, 0.0, 0.2, 0.0, 0.3, 0.0, 0.4, 0.0, 0.5],
+            anatomy: None,
+            level_indices: Vec::new(),
+            levels: vec![Level {
+                indices: 0..6,
+                deviation: 0.0,
+            }],
+            stalk: 0.0,
+        };
+        let petals = element_of(&whole, Part::Petals).unwrap();
+        assert_eq!((petals.positions.len(), petals.coords.len()), (3, 6));
+        assert_eq!(petals.level_indices, petals.indices);
+        assert!(element_of(&whole, Part::Fruit).is_none());
+    }
 }

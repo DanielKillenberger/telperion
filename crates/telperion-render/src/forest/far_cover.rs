@@ -256,7 +256,8 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
                 if !full.contains(&cover) {
                     wrong.push((at.clone(), cover));
                 }
-                // Nearer, a twig thinner than a pixel is drawn as wide as one.
+                // At 25 m the full tree itself covers 1.08 to 1.15 of that one:
+                // its twigs are drawn a pixel wide, and wider than they are.
                 if let Some(truth) = truth.filter(|_| distance > 25.0) {
                     let cover = spread(&bare, &seen, distance) / truth;
                     println!("{at}: {cover:.3} of the larger picture");

@@ -21,7 +21,7 @@ use crate::{
             NO_PARENT_CLUSTER,
         },
         curve_arena::{CurvePointGpu, CurveSegmentGpu, FLAG_TRUNK_COLLARS},
-        tree::{PackedBlossom, PackedTree, Part},
+        tree::{PackedBlossom, PackedTree, Part, MOST_BLOSSOMS},
     },
     material_atlas::Anatomy,
 };
@@ -235,8 +235,8 @@ fn write_blossoms(w: &mut Writer, blossoms: &[PackedBlossom]) -> Result<()> {
 /// Reads and checks what `write_blossoms` wrote.
 fn read_blossoms(r: &mut Reader<'_>) -> Result<Vec<PackedBlossom>> {
     let count = r.count(1)?;
-    if !(1..=2).contains(&count) {
-        return Err(invalid("a packed tree bears petals, fruit or both"));
+    if !(1..=MOST_BLOSSOMS).contains(&count) {
+        return Err(invalid("a packed tree bears no blossoms or too many"));
     }
     let one = |_| {
         let part = match r.u8()? {
@@ -248,11 +248,16 @@ fn read_blossoms(r: &mut Reader<'_>) -> Result<Vec<PackedBlossom>> {
         if !(0.0..=1.0).contains(&ripe) {
             return Err(invalid("packed fruit ripeness outside 0 to 1"));
         }
+        let element = WireElement::read(r)?.decode()?;
+        let foliage = read_crown(r)?;
+        if foliage.leaves.is_empty() {
+            return Err(invalid("a packed blossom has no place it is borne at"));
+        }
         Ok(PackedBlossom {
             part,
             ripe,
-            element: WireElement::read(r)?.decode()?,
-            foliage: read_crown(r)?,
+            element,
+            foliage,
         })
     };
     (0..count).map(one).collect()
@@ -683,10 +688,11 @@ mod tests {
         let encode = |tree: &PackedTree| encode_packed_tree(tree, &built.foliage.element).unwrap();
         assert_eq!(decode_packed_tree(&encode(&tree)).unwrap().tree, tree);
 
-        let mut odd = [0; 3].map(|_| tree.clone());
+        let mut odd = [0; 4].map(|_| tree.clone());
         odd[0].blossoms[0].ripe = f32::NAN;
         odd[1].blossoms[0].foliage.leaves[0].shape = tree.mid_limbs.len() as u32;
-        odd[2].blossoms = vec![tree.blossoms[0].clone(); 3];
+        odd[2].blossoms = vec![tree.blossoms[0].clone(); MOST_BLOSSOMS + 1];
+        odd[3].blossoms[0].foliage = PackedFoliage::default();
         for odd in odd {
             assert!(decode_packed_tree(&encode(&odd)).is_err());
         }

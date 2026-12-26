@@ -447,7 +447,9 @@ impl ForestGpuTable {
     /// Holds a row for a blossom of tree `row.tree` and returns its place
     /// among them (`blossom_id`).
     pub(crate) fn hold_blossom(&mut self, row: BlossomRow) -> Result<u32> {
-        self.room_for(self.blossoms.all(self.trees.len() + 1) + 1)?;
+        // Its tree may be the next to come.
+        let trees = self.trees.len().max(row.tree as usize + 1);
+        self.room_for(trees + self.blossoms.with_one_more())?;
         self.trees_dirty = true;
         Ok(self.blossoms.hold(row))
     }
@@ -472,16 +474,16 @@ impl ForestGpuTable {
 
     /// The row the shaders read the blossom at `place` by.
     pub(crate) fn blossom_id(&self, place: u32) -> u32 {
-        blossoms::Blossoms::first(self.trees.len()) as u32 + place
+        self.trees.len() as u32 + place
     }
 
     /// How many rows the shaders can read.
     pub(crate) fn rows(&self) -> usize {
-        self.blossoms.all(self.trees.len())
+        self.trees.len() + self.blossoms.len()
     }
 
     pub(crate) fn push_tree(&mut self, tree: ForestTreeGpu) -> Result<u32> {
-        self.room_for(self.blossoms.all(self.trees.len() + 1))?;
+        self.room_for(self.trees.len() + 1 + self.blossoms.len())?;
         let id = self.trees.len() as u32;
         self.pubescent += self.felt(&tree);
         self.exfoliating += self.peeling(&tree);

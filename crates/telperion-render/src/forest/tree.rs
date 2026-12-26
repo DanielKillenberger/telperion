@@ -6,7 +6,7 @@ mod blossom;
 pub(crate) use blossom::blossoms;
 mod mid;
 mod packed;
-pub(crate) use blossom::{PackedBlossom, Part};
+pub(crate) use blossom::{PackedBlossom, Part, MOST_BLOSSOMS};
 pub(crate) use packed::{Crowns, Dressing, PackedTree};
 
 use telperion_core::{

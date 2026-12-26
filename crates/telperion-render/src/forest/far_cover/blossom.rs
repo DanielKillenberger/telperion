@@ -2,8 +2,13 @@
 //! with every petal drawn: through its season, and on the way to it.
 use super::{a_far_tree_is_as_full, colour, drawn, gliding, hidden, hides, under, Subject};
 use super::{TierPolicy, DISTANCES, SUNS};
-use crate::forest::tree::{blossoms, Part};
-use telperion_core::{mesh::TreeMesh, params, presets::Preset, Family};
+use crate::forest::{
+    tree::{blossoms, Part},
+    ForestRenderer, ForestTier, TreePlacement,
+};
+use crate::STILL_FORMAT;
+use std::sync::Arc;
+use telperion_core::{math::Vec3, mesh::TreeMesh, params, presets::Preset, Family};
 
 /// The Sargent cherry of Studio, as its page saves it.
 fn sargent() -> Family {
@@ -135,4 +140,61 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
         before = Some(hue);
     }
     assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// A streamed tree may hold a place among the near ones before it is one, or
+/// after: its flowers are not drawn there yet, so its groups stay whole.
+#[test]
+fn a_cherry_that_waits_for_its_near_place_keeps_its_flowers() {
+    let mut family = sargent();
+    family.age = 12.0;
+    let Some(subject) = Subject::of(family) else {
+        return;
+    };
+    let scene = under(SUNS[0]);
+    let mut forest = ForestRenderer::new(subject.gpu.clone(), STILL_FORMAT);
+    let at = TreePlacement::new(Vec3::ZERO, 0.4);
+    let (tree, family) = (&subject.tree, &subject.family);
+    let id = forest.add_tree_streaming(tree, family, at).unwrap();
+    forest.submit_hero_mesh(id, Arc::new(tree.clone())).unwrap();
+    forest.set_tier_policy(gliding());
+    forest.set_scene(scene);
+    drawn(&mut forest, subject.tall(), 30.0);
+    assert_eq!(forest.trees[id].last_tier, ForestTier::Hero);
+    forest.policy.max_heroes = 0;
+    forest.trees[id].detail_blend = 0.94;
+    let seen = drawn(&mut forest, subject.tall(), 30.0);
+    assert_ne!(forest.trees[id].last_tier, ForestTier::Hero);
+    assert!(forest.hero_pool.get(id).is_some() && forest.trees[id].detail_blend > 0.9);
+    let [bare, whole] = subject.bounds(scene, 30.0);
+    let [cover, _] = hidden(&bare, &whole, &seen);
+    println!("waiting at 30 m: cover {cover:.3}");
+    // Its twigs are in already, and its groups stand for them still.
+    assert!((0.95..=1.08).contains(&cover), "{cover}");
+}
+
+/// Fruit of one ripeness make one crown; the green and the red of a tree that
+/// flowers for half a year keep their own.
+#[test]
+fn fruit_that_ripen_apart_keep_their_own_colour() {
+    let ripe = |lasts: f64, stagger: f64| -> Vec<f32> {
+        let mut family = sargent();
+        family.age = 12.0;
+        family.bloom.fruit_set = 1.0;
+        (family.bloom.lasts, family.bloom.stagger) = (lasts, stagger);
+        family.bloom.display_phase = family.bloom.opens + 0.55;
+        let tree = telperion_core::mesh::drawn(&family).unwrap();
+        let organ = &tree.organ.as_ref().unwrap().instances;
+        let borne = blossoms(&tree);
+        let fruit: Vec<_> = borne.iter().filter(|b| b.part == Part::Fruit).collect();
+        let kept: usize = fruit.iter().map(|b| b.foliage.instances.len()).sum();
+        let all = organ.development.iter().filter(|stage| stage[1] > 0);
+        assert_eq!(kept, all.count());
+        fruit.iter().map(|b| b.ripe).collect()
+    };
+    assert_eq!(ripe(0.05, 0.3).len(), 1);
+    let apart = ripe(0.6, 1.0);
+    println!("{apart:.2?}");
+    assert!((2..=4).contains(&apart.len()));
+    assert!(apart.windows(2).all(|w| w[1] > w[0]) && apart[apart.len() - 1] - apart[0] > 0.5);
 }
