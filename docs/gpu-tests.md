@@ -101,12 +101,22 @@ GPU process can take WebGPU away until a reboot (fn-235).
 - **A tree's steps of detail need the same.**
   `tests/browser/three-steps.mjs`, run by the same command, draws young trees
   leaf by leaf and at each step of `buildThreeSteps`, and holds the pictures'
-  height, outline, cover and brightness together. The light is held to the
+  height, outline, cover and brightness together, the steps for a tree a few
+  pixels tall from overhead too. The light is held to the
   tree drawn many times as sharp: a needle narrower than a pixel is lit
   wrongly by any card. The steps that may miss a bar are listed there by name,
   each with its own bound. Grown trees need a graphics card, and are held with
   both renderers: `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env
   STEPS_TREES=grown npm run test:three -- three-steps`.
+- **What a game's map costs is measured by one command, and gates nothing.**
+  `npm run bench:game` (`scripts/bench-game.mjs`) draws 3,788 spruces of six
+  models as the README of `telperion/three` instances them, at 1920×1080, from
+  60, 150 and 1,070 m, with two builds of the package: npm's 0.6.0, or a build
+  you name, and this checkout. It gives the card's time for colour and shadow
+  apart, the triangles, the memory and a picture a view, says when a build
+  differs from itself by more than 5 %, and gives no time where the card has
+  no timer: `npm run build`, then `telperion-heavy 6 --card -- npm run
+  bench:game`. `-- --counts` leaves the times out, and `--share` will do.
 - **It runs on two versions of three.** The installed three is the lowest the
   peer range allows. `npm run test:three -- --newest`, CI's `three-newest`
   job, fetches the one npm's `latest` tag names at that moment, runs the same

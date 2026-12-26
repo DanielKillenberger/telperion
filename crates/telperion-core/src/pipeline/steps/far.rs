@@ -6,14 +6,15 @@ use super::{crown::balance, *};
 /// The coarsest group is at most this share of the tree across, which is then
 /// some 15 pixels tall and more, and still has a shape.
 const COARSEST: f64 = 0.4;
-/// How wide the boxes of leaves and of twigs are, as shares of a finer step's.
+/// How wide the boxes of leaves are, as a share of a finer step's, and how much
+/// wider leaves make those of the twigs they hide, against once in a finer step.
 /// Each species needs its own triangles: with smaller boxes of leaves a spruce
 /// keeps its outline, with larger ones of twigs the birch and the oak have
 /// triangles left for leaves. Fitted on spruces of 12, 30 and 60 years and a
 /// birch, an oak and a pine of 40, for at most 200 triangles at 15 to 20 pixels.
 /// Two trees they were not fitted on, a Japanese maple and a weeping willow of
-/// 40, keep their shape with them but take 222 and 268.
-const BOXES: [f64; 2] = [0.84, 1.5];
+/// 40, keep their shape with them but take 216 and 268.
+const BOXES: [f64; 2] = [0.84, 2.7];
 /// How often the faces and then the widths are found, how often the faces are
 /// chosen anew each time for what the step shows the sky, and how much more is
 /// asked of them than what was short.

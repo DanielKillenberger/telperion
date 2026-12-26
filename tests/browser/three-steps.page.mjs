@@ -156,9 +156,10 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
 /** How far each step strays from the whole tree when a group is `pixels`
  * wide. Its light is read from `lit` of the `sides`, with the sun behind the
  * camera and before it; a bare tree's is not. A step whose groups are wider
- * than an eighth of the tree is looked at from overhead too. */
+ * than an eighth of the tree is looked at from overhead too. The tree's own
+ * light is read once for all of those: it is as sharp for each. */
 export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, largest = TILE, ...tree }) {
-  const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [];
+  const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [], own = {};
   for (const { error, far, parts } of steps) {
     // An area needs a less sharp picture than the light.
     const metre = pixels / error, fine = Math.max(1, Math.round(dense / metre)), half = Math.max(1, Math.round(120 / metre)), size = look(0, sides, 1, metre);
@@ -190,9 +191,10 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
         }
         return sum;
       };
-      const own = await light(whole, fine);
-      row.light.push(await light(parts) / own);
-      row.full.push(await light(whole) / own);
+      const of = far ? `${side} ${above}` : `${error} ${side}`;
+      own[of] ??= await light(whole, fine);
+      row.light.push(await light(parts) / own[of]);
+      row.full.push(await light(whole) / own[of]);
     }
     report.push(row);
   }

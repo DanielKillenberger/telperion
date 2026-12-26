@@ -23,7 +23,7 @@ try {
     await page.route(`${url}/`, r => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }));
     await page.goto(`${url}/`);
     const start = performance.now();
-    const { report, sheet } = await page.evaluate(async ([path, t]) => (await import(path)).far(t), [`/${fileURLToPath(new URL('far-sheet.page.mjs', here)).slice(root.length)}`, { presetId, age, share: Number(process.env.SHARE ?? 1 / 8) }]);
+    const { report, sheet } = await page.evaluate(async ([path, t]) => (await import(path)).far(t), [`/${fileURLToPath(new URL('far-sheet.page.mjs', here)).slice(root.length)}`, { presetId, age, share: Number(process.env.SHARE ?? 1 / 8), bare: !!process.env.BARE }]);
     writeFileSync(`${out}${presetId}-${age}.png`, Buffer.from(sheet, 'base64'));
     console.log(`${presetId} ${age}, ${((performance.now() - start) / 1000).toFixed(0)} s`);
     for (const r of report) console.log(`  ${r.error.toFixed(2)} m, ${r.tall.toFixed(0)} px, ${r.crown} + ${r.wood}: cover ${p(r.cover.reduce((a, b) => a + b) / r.cover.length)} least ${p(Math.min(...r.cover))}, above ${r.above.map(p).join('/')}, top ${r.top}, outline ${r.outline.toFixed(2)}, above ${r.outlineAbove.toFixed(2)} px, light with ${p(r.light[0])} against ${p(r.light[1])} above ${p(r.light[2])}/${p(r.light[3])} (tree in same pixels ${r.full.map(p).join(' ')})`);

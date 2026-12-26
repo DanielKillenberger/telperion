@@ -212,7 +212,7 @@ fn gathered(
 ) {
     let size = gather.size;
     let wide = deep(group.iter().map(|&i| all[i as usize].sky));
-    let one = stick(all, group, top, size * wide, gather.tips);
+    let one = stick(all, group, top, size * wide, gather);
     if !gather.parted || one.half <= thin * wide || group.len() == 1 {
         return out.push(one);
     }
@@ -233,21 +233,28 @@ fn gathered(
     }
 }
 
-/// The longest run in the box, from where it comes in, with `tips` to as far
-/// out as any;
-/// in the box of the tree's highest twig, `top`, the run that ends there, or
-/// a longer side twig would take the leader's place and lower the tree.
-fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64, tips: bool) -> Stick {
+/// The run a stick stands for, from where it comes into the box, `size` across,
+/// to where it ends or, with `tips`, as far out as any there: the longest, or
+/// in a box that is not parted the one with the most wood, since that may be the
+/// trunk. In the box of the tree's highest twig, `top`, it is the run that ends
+/// there, or a longer side twig would take the leader's place and lower the tree.
+fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64, gather: Gather) -> Stick {
     let at = |i: u32| &all[i as usize];
-    let mut ends = [at(group[0]).ends[0]; 2];
+    let wood = |s: &Stretch| s.length() * (s.radii[0] + s.radii[1]) / 2.0;
+    let (mut ends, mut most) = ([at(group[0]).ends[0]; 2], 0.0);
     for run in group.chunk_by(|&a, &b| at(a).run == at(b).run) {
         if run.contains(&top) {
             ends = [at(run[0]).ends[0], at(top).ends[1]];
             break;
         }
         let chord = [at(run[0]).ends[0], at(run[run.len() - 1]).ends[1]];
-        if chord[0].distance_squared(chord[1]) > ends[0].distance_squared(ends[1]) {
-            ends = chord;
+        let much = if gather.parted {
+            chord[0].distance_squared(chord[1])
+        } else {
+            run.iter().map(|&i| wood(at(i))).sum()
+        };
+        if much > most {
+            (ends, most) = (chord, much);
         }
     }
     // It reaches as far out as any twig there, so no box loses its tips.
@@ -257,10 +264,10 @@ fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64, tips: bool) -> Sti
         let s = at(i);
         past = past.max((s.ends[1] - ends[1]).dot(out));
         length += s.length();
-        area += s.length() * (s.radii[0] + s.radii[1]) / 2.0;
+        area += wood(s);
         sky += s.length() * s.sky;
     }
-    if tips && !group.contains(&top) {
+    if gather.tips && !group.contains(&top) {
         ends[1] += out * past;
     }
     Stick {

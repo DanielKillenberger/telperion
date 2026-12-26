@@ -112,7 +112,7 @@ export interface SurfaceChunk {
 export interface TreeStep {
   error: number;
   /** Whether its groups are wider than an eighth of the tree. Such a step is
-   * for a tree a few pixels tall, some 100 to 270 triangles where it is 15 to
+   * for a tree a few pixels tall, some 80 to 270 triangles where it is 15 to
    * 20. A game chooses by `error` alone and needs this for nothing. */
   far: boolean;
   /** The leaves, then from vertex `flowers` on the flowers. `placements`

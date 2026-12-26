@@ -201,6 +201,19 @@ function update(trees: { matrix: Matrix4; distance: number }[], camera: Perspect
 
 A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Deep in the crown, where the leaves around it hide it, a group may be up to twice as wide; on a bare tree none is. Draw a step where `error` spans at most 6 pixels, as above; multiply `error` by the tree's scale if you scale it. A smaller number looks finer and costs more. A tree too close even for the finest step, from about 30 pixels a metre on, is drawn as `buildThreeTree`'s group. `buildThreeTree(output, family, { error: 0.02 })` draws each leaf, shoot and flower at the coarsest of its own levels that strays at most 0.02 m from the finest, so a spruce's shoot is 6 triangles there and not 2,336. `output.foliage.levels` holds those levels.
 
+The steps reach far enough for a map seen whole. The coarsest is for a tree some 15 to 20 pixels tall and is still made from the tree's own shoots:
+
+| Tree | Coarsest step, `error` | Triangles, leaves + wood |
+| --- | --- | --- |
+| Norway spruce, 12 years | 1.6 m | 78 + 18 |
+| Norway spruce, 30 years | 4.5 m | 120 + 36 |
+| Norway spruce, 60 years | 9.1 m | 62 + 18 |
+| Silver birch, 40 years | 4.5 m | 142 + 42 |
+| Oregon white oak, 40 years | 3.2 m | 142 + 30 |
+| Scots pine, 40 years | 3.2 m | 62 + 18 |
+
+A Japanese maple of 40 years ends at 222 triangles and a weeping willow at 268. 3,788 spruces of six models, all in one picture of 1920×1080 from 1,070 m, are 0.7 million triangles and take an RTX 3080 0.6 ms; in 0.6.1 they were 8.4 million and took 3.2 ms.
+
 At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3.5 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
 
 `steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. A crown with flowers also has `aAlong`, one number a vertex: how far along the petal it stands, 0 on leaves. A lobed or toothed leaf has a `uv` for its outline. There is no `aBark`. The fourth number of `normal`, also there as `aWithin`, is the share of the sun that comes through the group a leaf stands for; the material darkens the leaf by it as you look toward the sun. `output.steps` holds the plain arrays. `dispose()` frees them all.
@@ -247,7 +260,15 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
-- A step is within 10 % of the brightness of the tree it stands for, with these exceptions. A pine of 40 years is 10 to 14 % darker with the sun behind you, seen from 50 to 70 m. A spruce of 9 years is 10 % darker against the sun from about 70 m. An oak of 40 years is 12 % brighter from 280 m on. A spruce's finest steps, of 0.1 m and less, are 10 to 13 % brighter with the sun, seen from 25 m and nearer. Under `WebGPURenderer` a spruce of 25 years is 10 to 12 % darker against the sun, seen from 100 to 280 m.
+- A step is within 10 % of the brightness of the tree it stands for, with these exceptions. A pine of 40 years is 10 to 14 % darker with the sun behind you, seen from 50 to 70 m. A spruce of 9 years is 10 % darker against the sun from about 70 m. An oak of 40 years is 12 % brighter from 280 to 400 m. A spruce's finest steps, of 0.1 m and less, are 10 to 13 % brighter with the sun, seen from 25 m and nearer. Under `WebGPURenderer` a spruce of 25 years is 10 to 12 % darker against the sun, seen from 100 to 280 m.
+- The steps wider than an eighth of the tree, for a tree under some 45 pixels tall, stray further. They are the ones added after 0.6.1:
+  - Spruces and pines are 7 to 21 % darker against the sun, and up to 16 % darker from above.
+  - With the sun behind you a spruce of 30 years is up to 21 % brighter, one of 60 years up to 19 % and a pine 11 %.
+  - A birch is 17 % brighter from above in its coarsest step.
+  - From above, the coarsest steps of a spruce of 60 years cover 87 and 93 % of the tree, those of a spruce of 12 years 94 %, and those of an oak up to 108 %. From its worst side a pine's cover 88 %.
+  - A weeping willow is up to 29 % brighter against the sun, 18 % with it and 23 % from above.
+  - A Japanese maple's steps cover 88 to 91 % of the tree from the side and 77 to 84 % from above, and are up to 27 % darker against the sun. Its leaves have deep lobes, and a step's few large leaves lose more to them. Its finer steps cover 91 to 95 %.
+- As a tree comes closer, one change of step shows more than the others in figures: from the last of those steps to the next finer one a spruce gets 4 to 16 % brighter with the sun behind you and 7 to 26 % against it, most at 12 years, some 120 m away.
 - For a leafless tree, build the family in winter (`family.bloom.displayPhase = 0`). If you hide the leaves of a summer step instead, its bare wood covers up to 15 % less than the tree's.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.

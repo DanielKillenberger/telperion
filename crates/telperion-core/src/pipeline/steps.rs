@@ -273,18 +273,17 @@ impl<'a> Tree<'a> {
         (self.drawn(size, &groups, *widths), fine)
     }
 
-    /// The tree in groups of `size`, its leaves and its twigs `by` as wide.
+    /// The tree in groups of `size`, its leaves `by` as wide.
     fn groups(&self, size: f64, by: [f64; 2], parted: bool) -> Groups<'_> {
         // Twigs are gathered wider the more of the tree its leaves make up,
-        // which hide them: up to twice as wide, and no wider on a bare one.
+        // which hide them: `by` as much wider, and no wider on a bare one.
         let leafy = 1.0 - self.bare / self.whole.max(self.bare).max(1.0);
-        let twigs = size * (1.0 + leafy);
         let gather = Gather {
-            size: twigs * by[1],
+            size: size * (1.0 + leafy * by[1]),
             parted,
             tips: parted || self.crowns.iter().all(Option::is_none),
         };
-        let (wood, tubes) = self.wood(twigs, gather);
+        let (wood, tubes) = self.wood(size * (1.0 + leafy), gather);
         let crowns = self.crowns.each_ref();
         Groups {
             wood,

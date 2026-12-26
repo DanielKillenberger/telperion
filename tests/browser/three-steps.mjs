@@ -58,8 +58,8 @@ const percent = share => `${(100 * share).toFixed(1)} %`;
 /** What a step misses the bar by, in words. A bare tree is held to its shape
  * alone: its twigs are a fraction of a pixel wide in every step. */
 function faults(tree, bare, s) {
-  const step = `${tree}, groups of ${s.error.toFixed(2)} m`;
-  const bar = [tree, step].reduce((held, name) => ({ ...held, ...PAST[name] }), BAR);
+  const step = `${tree}, groups of ${s.error.toFixed(2)} m`, names = [tree, ...s.far ? [`${tree}, far`] : [], step];
+  const bar = names.reduce((held, name) => ({ ...held, ...PAST[name] }), BAR);
   const held = [
     [s.top <= Math.max(bar.top, 0.015 * s.height), `its top is ${s.top} of ${s.height} pixels off`],
     [s.outline <= Math.max(2, 0.025 * s.height), `its outline is ${s.outline.toFixed(1)} of ${s.height} pixels off`],

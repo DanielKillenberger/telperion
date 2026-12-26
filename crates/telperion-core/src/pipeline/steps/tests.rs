@@ -167,11 +167,13 @@ fn holds(name: &str, g: &Grown) {
             bare || t.outline <= (2.0 * pixel).max(0.025 * t.height),
             "{name}: {t:?}"
         );
-        assert!((0.95..=1.05).contains(&t.mean), "{name}: {t:?}");
         // Of a tree 15 pixels tall some eighty triangles are not as even: a
-        // spruce of 9 years covers 0.86 of itself from its worst side, and a
-        // pine of 40 shows 1.11 of its wood.
+        // spruce of 9 years covers 0.86 of itself from its worst side, a pine
+        // of 40 shows 1.12 of its wood, and the 90 triangles of a bare birch of
+        // 8 cover 1.06 of it.
         let (least, wood) = if s.far { (0.85, 0.15) } else { (0.9, 0.1) };
+        let mean = if s.far && bare { 0.07 } else { 0.05 };
+        assert!((t.mean - 1.0).abs() <= mean, "{name}: {t:?}");
         assert!(t.least >= least, "{name}: {t:?}");
         // Bark is far darker than needles: more of it darkens the whole crown.
         assert!((t.wood - 1.0).abs() <= wood, "{name}: {t:?}");
@@ -455,7 +457,7 @@ fn a_finer_step_only_adds_to_the_coarser_ones() {
 
 /// What the steps past an eighth of the tree are for: a map seen whole. The
 /// two trees `far` was not fitted on keep their shape as well as the others,
-/// but not the two hundred triangles: 268 and 222 (26 Dec 2026). A leaf counts
+/// but not the two hundred triangles: 268 and 216 (26 Dec 2026). A leaf counts
 /// here as its plain mesh: drawn with its outline cut out, the maple's steps
 /// cover 79 to 91 % of the tree.
 #[test]
