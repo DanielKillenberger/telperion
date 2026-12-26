@@ -19,7 +19,7 @@ struct CurveFrameConfig {
 };
 
 struct CurveSegment {
-    p0: u32,
+    p0: u32, // from the tree's first point; job_segment has it in the page
     flags: u32,
 };
 
@@ -28,6 +28,7 @@ struct CurveJob {
     seg_count: u32,
     out_offset: u32,
     tree_id: u32,
+    first_point: u32,
 };
 
 struct ForestTreeGpu {
@@ -339,6 +340,13 @@ fn find_job(tid: u32) -> u32 {
     return lo;
 }
 
+// Segment `i` of the job's tree, its point found in the page.
+fn job_segment(job: CurveJob, i: u32) -> CurveSegment {
+    var seg = segments[job.first_seg + i];
+    seg.p0 += job.first_point;
+    return seg;
+}
+
 // How a felled tree's cut meets one segment (`forest-physical-felling`).
 const FELL_STUMP: u32 = 1u;  // rooted wood below the cut
 const FELL_UPPER: u32 = 2u;  // turns with the fallen tree
@@ -462,7 +470,7 @@ fn count_segments(
     }
     let job_id = find_job(tid);
     let job = jobs[job_id];
-    let seg = segments[job.first_seg + (tid - job.out_offset)];
+    let seg = job_segment(job, tid - job.out_offset);
     let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
     let fs = fell_segment(seg, tree.fell);
     let p0 = fs.p0;
@@ -488,7 +496,7 @@ fn count_segments(
     var br0 = 0.0;
     var br1 = 0.0;
     if ((seg.flags & FLAG_TRUNK_COLLARS) != 0u) {
-        let first_p0 = segments[job.first_seg].p0;
+        let first_p0 = job_segment(job, 0u).p0;
         if (first_p0 > 0u) {
             let hdr = (first_p0 - 1u) * POINT_WORDS;
             let max_rise = bitcast<f32>(points[hdr + 1u]);
@@ -1082,7 +1090,7 @@ fn emit_segment(tid: u32) {
     let i_dst = i_base + i_off;
 
     let job = jobs[count_rec.y & 0x003FFFFFu];
-    let seg = segments[job.first_seg + (tid - job.out_offset)];
+    let seg = job_segment(job, tid - job.out_offset);
     let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
     let fs = fell_segment(seg, tree.fell);
     let p0 = fs.p0;
@@ -1159,7 +1167,7 @@ fn emit_segment(tid: u32) {
     var sites = vec2(0u);
     var fillet = 0u;
     if ((seg.flags & 32u) != 0u) {
-        let tail = segments[job.first_seg + job.seg_count - 1u].p0 + 2u;
+        let tail = job_segment(job, job.seg_count - 1u).p0 + 2u;
         let key = tid - job.out_offset;
         var lo = 0u;
         var hi = points[tail*POINT_WORDS + 1u];
@@ -1182,7 +1190,7 @@ fn emit_segment(tid: u32) {
     var br0 = 0.0;
     var br1 = 0.0;
     if ((seg.flags & FLAG_TRUNK_COLLARS) != 0u) {
-        let first_p0 = segments[job.first_seg].p0;
+        let first_p0 = job_segment(job, 0u).p0;
         if (first_p0 > 0u) {
             let hdr = (first_p0 - 1u) * POINT_WORDS;
             let cnt = min(points[hdr], 16u);
@@ -1222,11 +1230,10 @@ fn emit_segment(tid: u32) {
     var slope0 = slope;
     var slope1 = slope;
     let local_seg = tid - job.out_offset;
-    let seg_idx = job.first_seg + local_seg;
     let cap_p0 = faced && face_p0;
     let cap_p1 = faced && !face_p0;
     if (!cap_p0 && local_seg > 0u) {
-        let prev_seg = segments[seg_idx - 1u];
+        let prev_seg = job_segment(job, local_seg - 1u);
         if (prev_seg.p0 + 1u == seg.p0 && (prev_seg.flags & 0x3Fu) == (seg.flags & 0x3Fu)) {
             let prev_fs = fell_segment(prev_seg, tree.fell);
             if ((prev_fs.kind & FELL_CAP_P1) == 0u && (prev_fs.kind & FELL_UPPER) == (fs.kind & FELL_UPPER)) {
@@ -1239,7 +1246,7 @@ fn emit_segment(tid: u32) {
         }
     }
     if (!cap_p1 && local_seg + 1u < job.seg_count) {
-        let next_seg = segments[seg_idx + 1u];
+        let next_seg = job_segment(job, local_seg + 1u);
         if (next_seg.p0 == seg.p0 + 1u && (next_seg.flags & 0x3Fu) == (seg.flags & 0x3Fu)) {
             let next_fs = fell_segment(next_seg, tree.fell);
             if ((next_fs.kind & FELL_CAP_P0) == 0u && (next_fs.kind & FELL_UPPER) == (fs.kind & FELL_UPPER)) {

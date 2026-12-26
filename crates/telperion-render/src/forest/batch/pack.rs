@@ -343,7 +343,7 @@ mod limit_tests {
         assert_eq!(region.capacity(), hard);
         assert_eq!(region.used(), 120 * MIB);
 
-        // Arena sync_slice sizing also clamps growth headroom strictly to hard_limit.
+        // Arena buffer sizing also clamps growth headroom strictly to hard_limit.
         assert_eq!(clamped_alloc_size(120 * MIB, hard, true), hard);
         assert_eq!(clamped_alloc_size(120 * MIB, hard, false), 120 * MIB);
 

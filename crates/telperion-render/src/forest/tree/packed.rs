@@ -180,6 +180,7 @@ impl Dressing {
 mod tests {
     use super::*;
     use crate::{
+        device::Gpu,
         forest::{
             arena::{FoliageArena, WoodArena},
             curve_arena::ForestCurveArena,
@@ -192,8 +193,9 @@ mod tests {
     };
     use telperion_core::{mesh::GrowthSession, Detail};
 
-    /// A forest's stores without its GPU: placing a packed tree needs none.
+    /// A forest's stores, whose places need no card but whose contents do.
     struct Stores {
+        gpu: Option<Gpu>,
         curve: ForestCurveArena,
         wood: WoodArena,
         foliage: FoliageArena,
@@ -202,9 +204,10 @@ mod tests {
     }
 
     impl Stores {
-        fn new() -> Self {
+        fn new(gpu: Option<Gpu>) -> Self {
             let limits = wgpu::Limits::default();
             Self {
+                gpu,
                 curve: ForestCurveArena::with_limits(&limits),
                 wood: WoodArena::new(&limits),
                 foliage: FoliageArena::new(&limits),
@@ -215,6 +218,7 @@ mod tests {
 
         fn arenas(&mut self) -> Arenas<'_> {
             Arenas {
+                gpu: self.gpu.as_ref(),
                 curve: &mut self.curve,
                 wood: &mut self.wood,
                 foliage: &mut self.foliage,
@@ -227,10 +231,10 @@ mod tests {
         fn put(&mut self, id: usize, mesh: &TreeMesh, family: &Family, full_wood: bool) {
             let blade = anatomy(&mesh.foliage.element).unwrap();
             let bucket = self.foliage.intern_element(&mesh.foliage.element).unwrap();
-            let packed = PackedTree::of(mesh, blade, full_wood).unwrap();
+            let mut packed = PackedTree::of(mesh, blade, full_wood).unwrap();
             let tree = ForestTree::place(
                 id as u32,
-                &packed,
+                &mut packed,
                 bucket,
                 Dressing::of(family),
                 TreePlacement::default(),
@@ -257,38 +261,39 @@ mod tests {
                 .iter()
                 .map(|tree| {
                     tree.wood_far.map_or(0, |s| s.packed_bytes())
-                        + tree.curve_span.map_or(0, |s| self.curve.packed_bytes(s))
+                        + tree.curve_span.map_or(0, |s| s.packed_bytes())
                         + tree.crowns().map(|s| s.packed_bytes()).sum::<u64>()
                 })
                 .sum()
         }
 
         fn compact(&mut self) {
-            let trees = &mut self.trees;
+            let (trees, gpu) = (&mut self.trees, self.gpu.as_ref());
             self.wood
-                .compact(trees.iter_mut().filter_map(|t| t.wood_far.as_mut()));
+                .compact(gpu, trees.iter_mut().filter_map(|t| t.wood_far.as_mut()));
             self.curve
-                .compact(trees.iter_mut().filter_map(|t| t.curve_span.as_mut()));
+                .compact(gpu, trees.iter_mut().filter_map(|t| t.curve_span.as_mut()));
             self.foliage
-                .compact(trees.iter_mut().flat_map(ForestTree::crowns_mut));
+                .compact(gpu, trees.iter_mut().flat_map(ForestTree::crowns_mut));
         }
 
-        /// Every array the GPU would read, page by page.
-        fn contents(&self) -> Vec<Vec<u32>> {
+        /// Every array as the card holds it, page by page.
+        fn contents(&self) -> Option<Vec<Vec<u32>>> {
+            let gpu = self.gpu.as_ref()?;
             let mut out = Vec::new();
             for page in self.wood.pages() {
-                out.push(words(bytemuck::cast_slice(&page.vertices.cpu)));
-                out.push(page.indices.cpu.clone());
+                out.push(words(bytemuck::cast_slice(&page.vertices.read(gpu))));
+                out.push(page.indices.read(gpu));
             }
             for page in self.curve.pages() {
-                out.push(words(bytemuck::cast_slice(&page.points.cpu)));
-                out.push(words(bytemuck::cast_slice(&page.segments.cpu)));
+                out.push(words(bytemuck::cast_slice(&page.points.read(gpu))));
+                out.push(words(bytemuck::cast_slice(&page.segments.read(gpu))));
             }
             for page in self.foliage.pages() {
-                out.push(words(bytemuck::cast_slice(&page.placements.cpu)));
-                out.push(words(bytemuck::cast_slice(&page.clusters.cpu)));
+                out.push(words(bytemuck::cast_slice(&page.placements.read(gpu))));
+                out.push(words(bytemuck::cast_slice(&page.clusters.read(gpu))));
             }
-            out
+            Some(out)
         }
     }
 
@@ -328,7 +333,8 @@ mod tests {
             .iter()
             .map(|family| GrowthSession::begin(family.clone()).unwrap())
             .collect();
-        let mut grown = Stores::new();
+        let gpu = pollster::block_on(Gpu::request(None)).ok();
+        let mut grown = Stores::new(gpu.clone());
         let mut finals = Vec::new();
         let (mut reused, mut peak, mut largest) = (0, 0, 0);
         for age in 1..=13 {
@@ -358,16 +364,16 @@ mod tests {
         );
 
         finals.sort_by_key(|(i, _, _)| *i);
-        let mut fresh = Stores::new();
+        let mut fresh = Stores::new(gpu);
         for (i, mesh, young) in &finals {
             fresh.put(*i, mesh, &families[*i], *young);
         }
         assert_eq!(fresh.live(), grown.live());
         assert_eq!(fresh.spare(), 0);
-        assert_ne!(fresh.contents(), grown.contents());
+        assert!(fresh.contents().is_none() || fresh.contents() != grown.contents());
         // Settling moves every live span, from wherever growth left it, to
         // where a fresh forest packs it: the same words in the same places,
-        // tree ids, point bases and cluster parents included.
+        // tree ids included.
         grown.compact();
         assert_eq!(grown.spare(), 0);
         assert_eq!(fresh.contents(), grown.contents());

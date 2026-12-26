@@ -94,8 +94,10 @@ GPU process can take WebGPU away until a reboot (fn-235).
   the Wasm core to its contract in a plain headless Chromium with no
   WebGPU flag: `npm run test:bindings` (`scripts/test-bindings.mjs`)
   builds the core, serves the source on a free port and runs it alone.
-  CI's `bindings` job runs it on every run, with no receipt skip. A check
-  that needs an adapter does not belong in it.
+  CI's `bindings` job runs it unless `scripts/ci-key.mjs` finds its inputs
+  proven by a green run. That job and `three-newest` keep only the paths their
+  key covers, with an empty crate for each one they do not build, so a test
+  that reads a new file fails there until the file is listed. A check that needs an adapter does not belong in it.
 - **The moving Three.js tree needs WebGL 2 and no adapter.**
   `tests/browser/three-motion.mjs` draws a moving oak with `WebGLRenderer`
   and runs the bend's GLSL through transform feedback against `deformPoint`:

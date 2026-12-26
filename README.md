@@ -9,7 +9,7 @@ A procedural tree generator with seeded specimens and named species presets. One
 | **JavaScript** | `npm install telperion` | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or 0.188) with the bark relief, leaf veins and crown light of Tree Studio. It draws peeling bark, the pores of smooth bark and flower stalks too. `telperion/forest` draws thousands of trees, and `telperion/sight` tells a game what they hide. |
 | **Unreal Engine 5.9**, beta, Linux only | Not on npm. [Build it from this repository](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md). | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
 
-Coming from 0.5.0? The same seed grows a different tree, and saved families need a small change: [move to 0.6.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md). Coming from 0.6.0? Nothing in your code or families changes; each seed grows a slightly different tree.
+Coming from 0.5.0? The same seed grows a different tree, and saved families need a small change: [move to 0.6.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md). Coming from 0.6.0 or 0.6.1? Saved families stay as they are, and so does your code, unless it picks a step of a tree [by its place in the list](https://github.com/DanielKillenberger/telperion/blob/master/CHANGELOG.md#if-you-instance-the-trees-yourself). Each seed grows a slightly different tree.
 
 ## Your first tree
 
@@ -109,7 +109,7 @@ and this line before `renderer.render(scene, camera);`:
   forest.update(camera, renderer.domElement.height);
 ```
 
-Raise the camera with `camera.position.set(0, 30, 35)` to look down on the trees.
+To look down on the trees, raise the camera with `camera.position.set(0, 30, 35)` and aim it with `controls.target.set(0, 0, -20)`.
 
 The page stands still for a few seconds while the models grow. A game grows them in a worker, or before it starts. A faster picture at four levels of quality, and models that take less memory: [packages/three](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#many-trees).
 
@@ -292,7 +292,7 @@ const guard = new Vector3(-15, 6, 0), player = new Vector3(15, 1.2, 1);
 const seen = stand.visible(guard, player, 0.4); // 0 to 1, for a ball of 0.4 m
 ```
 
-A `SightForest` asks only the trees the line meets, and takes rocks and walls of your own as well. A tree may have a height and a width scaled apart. Wind is not included, and a tree that is cut or built again needs a new sight object. [docs/sight.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/sight.md) has the calls, the accuracy and the costs.
+A `SightForest` asks only the trees the line meets, and takes rocks and walls of your own as well. A tree may have a height and a width scaled apart; draw such trees with [your own instancing](https://github.com/DanielKillenberger/telperion/blob/master/packages/three/README.md#your-own-instancing), because `ThreeForest` is made for even scales. Wind is not included, and a tree that is cut or built again needs a new sight object. [docs/sight.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/sight.md) has the calls, the accuracy and the costs.
 
 ## Architecture
 
@@ -578,7 +578,7 @@ node scripts/scenic-cut.mjs --out .flow/evidence/fn25/scenic.mp4
 
 `scripts/scenic-cut.mjs` cuts a whole-tree sequence and a leaf sequence, both already on disk, into the one clip: a half-second crossfade from the first into the second, a light grade of contrast, warmth and a soft vignette, and one ffmpeg encode to 1920 by 1080 H.264 at 24 frames a second. It writes `scenic.json` beside the clip naming every input, the grade and the exact invocation, and it re-reads the finished file rather than assuming it. It renders nothing itself, refuses a sequence it cannot find by naming the path, and on a machine with no `ffmpeg` says so in one line and leaves the sequences standing.
 
-`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it on every run. `npm run test:three` draws a moving tree through `@telperion/three` in the same Chromium, on its software WebGL 2, and holds the GPU's bend to `deformPoint` (`tests/browser/three-motion.mjs`), then checks that a tree merged into one mesh is lit like the tree it came from (`tests/browser/three-light.mjs`), and that each step of detail looks like the tree it stands for (`tests/browser/three-steps.mjs`); the same job runs it. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter.
+`npm run test:bindings` holds the Wasm binding to its contract (`tests/browser/bindings.mjs`) in a plain headless Chromium, which needs no adapter at all; CI's `bindings` job runs it when one of its inputs changed. `npm run test:three` draws a moving tree through `@telperion/three` in the same Chromium, on its software WebGL 2, and holds the GPU's bend to `deformPoint` (`tests/browser/three-motion.mjs`), then checks that a tree merged into one mesh is lit like the tree it came from (`tests/browser/three-light.mjs`), and that each step of detail looks like the tree it stands for (`tests/browser/three-steps.mjs`); the same job runs it. `npm run rust:test:wasm` runs the field package's browser suite (`tests/browser/field.mjs`), which grows its trees on the CPU in a browser worker: it needs Chromium and Playwright, and no CI job runs it. `npm run test:render` drives the page on hardware WebGPU: it needs a display, and skips with the renderer's own words when the machine offers no hardware adapter.
 
 ## Measurements and limits
 
