@@ -38,26 +38,34 @@ fn seeded(species: Preset, seed: u32) -> Family {
     family
 }
 
-fn studio(gpu: &Gpu, family: &Family) -> Still {
+/// Draws each of `families` on one bole, all with one renderer.
+fn studio(gpu: &Gpu, families: &[Family]) -> Vec<Still> {
     let mut renderer = Renderer::new(gpu.clone(), STILL_FORMAT);
     renderer.submit(&vertical_trunk(0.2)).unwrap();
-    renderer.set_family(family);
     renderer.set_view(View::Bare);
     renderer.set_figure(false);
-    render(&mut renderer, &camera(), SIZE.0, SIZE.1).unwrap()
+    let draw = |family| {
+        renderer.set_family(family);
+        render(&mut renderer, &camera(), SIZE.0, SIZE.1).unwrap()
+    };
+    families.iter().map(draw).collect()
 }
 
-fn forest(gpu: &Gpu, family: &Family) -> Still {
+fn forest(gpu: &Gpu, families: &[Family]) -> Vec<Still> {
     let mut forest = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
     forest.set_tier_policy(TierPolicy {
         forced: Some(ForestTier::Mid),
         ..Default::default()
     });
     let place = TreePlacement::new(Vec3::new(0.0, 0.0, 0.0), 0.0);
-    forest
-        .add_tree_with_recipe(&vertical_trunk(0.2), family.clone(), place)
-        .unwrap();
-    forest.render(&camera(), SIZE.0, SIZE.1).unwrap()
+    let draw = |family: &Family| {
+        forest.clear();
+        forest
+            .add_tree_with_recipe(&vertical_trunk(0.2), family.clone(), place)
+            .unwrap();
+        forest.render(&camera(), SIZE.0, SIZE.1).unwrap()
+    };
+    families.iter().map(draw).collect()
 }
 
 /// How alike two pictures' light and dark are, pixel by pixel: 1 for the same
@@ -81,28 +89,36 @@ fn alike(a: &Still, b: &Still) -> f64 {
     both / (aa * bb).sqrt()
 }
 
-#[test]
-fn another_seed_carries_other_marks_and_the_same_seed_the_same() {
+/// Seed 1 is drawn first, and again once the others were drawn between.
+const SEEDS: [u32; 5] = [1, 2, 3, 4, 1];
+
+fn seeds_carry_their_own_marks(draw: fn(&Gpu, &[Family]) -> Vec<Still>) {
     let Some(gpu) = common::gpu() else { return };
-    for (place, draw) in [
-        ("Studio", studio as fn(&Gpu, &Family) -> Still),
-        ("forest", forest),
-    ] {
-        for species in SPECIES {
-            let id = format!("{species:?}");
-            let first = draw(&gpu, &seeded(species, 1));
-            let again = draw(&gpu, &seeded(species, 1));
+    let families: Vec<Family> = (SPECIES.iter())
+        .flat_map(|&species| SEEDS.map(|seed| seeded(species, seed)))
+        .collect();
+    let drawn = draw(&gpu, &families);
+    for (species, stills) in SPECIES.iter().zip(drawn.chunks_exact(SEEDS.len())) {
+        let [first, others @ .., again] = stills else {
+            unreachable!()
+        };
+        assert!(first.rgba == again.rgba, "{species:?}: one seed, two barks");
+        for (other, seed) in others.iter().zip(&SEEDS[1..]) {
+            let same = alike(first, other);
             assert!(
-                first.rgba == again.rgba,
-                "{place} {id}: one seed, two barks"
+                same < 0.5,
+                "{species:?}: seeds 1 and {seed} carry the same marks ({same:.2})"
             );
-            for seed in 2..=4 {
-                let same = alike(&first, &draw(&gpu, &seeded(species, seed)));
-                assert!(
-                    same < 0.5,
-                    "{place} {id}: seeds 1 and {seed} carry the same marks ({same:.2})"
-                );
-            }
         }
     }
+}
+
+#[test]
+fn another_seed_carries_other_marks_in_the_studio() {
+    seeds_carry_their_own_marks(studio);
+}
+
+#[test]
+fn another_seed_carries_other_marks_in_the_forest() {
+    seeds_carry_their_own_marks(forest);
 }

@@ -10,4 +10,4 @@ Each timed run grows its 1,024 trees again (5 to 6 minutes) and then waits up to
 
 ## 26 Dec 2026, `bark_marks` takes minutes
 
-`bark_marks` took 439 s on a desk with a load of about 20. It draws 40 stills and builds a new renderer for each. The gate cuts a test off at 120 s. What would remove it: one renderer per place for all its stills, or one test per species. To be done before the F1 pull request.
+`bark_marks` took 439 s on a desk with a load of about 20. It draws 40 stills and builds a new renderer for each. The gate cuts a test off at 120 s. What would remove it: one renderer per place for all its stills, or one test per species. Done on 27 Dec 2026: one renderer per place, two tests, 42 s together, every seed and species still drawn.
