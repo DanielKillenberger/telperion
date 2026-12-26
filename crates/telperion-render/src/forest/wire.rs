@@ -18,9 +18,8 @@ use telperion_core::{
 use crate::{
     device::{RenderError, Result},
     forest::{
-        arena::Groups,
-        hero_pool::{far_wood, HeroMesh},
-        tree::PackedTree,
+        hero_pool::HeroMesh,
+        tree::{Crowns, PackedTree},
     },
     material_atlas::{anatomy, Anatomy},
 };
@@ -62,16 +61,12 @@ pub(crate) fn pack_session(
     };
     let mesh = Arc::new(session.drawn_with_detail(age, detail)?);
     let blade = anatomy(&mesh.foliage.element)?;
-    let groups = Groups::of(
-        &mesh.foliage,
-        far_wood(&mesh.curve, how.full_wood),
-        how.passing,
-    )?;
-    let packed = PackedTree::grouped(&mesh, blade, how.full_wood, &groups)?;
+    let crowns = Crowns::of(&mesh, how.full_wood, how.passing)?;
+    let packed = PackedTree::grouped(&mesh, blade, how.full_wood, &crowns)?;
     let packed = encode_packed_tree(&packed, &mesh.foliage.element)?;
     let hero = match (how.hero, how.full_wood) {
         (false, _) => None,
-        (true, false) => Some(HeroMesh::grouped(mesh, &groups)),
+        (true, false) => Some(HeroMesh::grouped(mesh, &crowns.leaves)),
         // A near tree fades its twigs in, however young it is.
         (true, true) => Some(HeroMesh::packed(mesh)?),
     };
@@ -321,6 +316,11 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
     let mut coords = Vec::with_capacity(n_coords);
     for _ in 0..n_coords {
         coords.push(r.f32()?);
+    }
+    if n_coords != 0 && n_coords != 2 * n_pos {
+        return Err(RenderError::InvalidInput(
+            "element coordinates out of step with its vertices".into(),
+        ));
     }
     let n_lidx = r.count(4)?;
     let mut level_indices = Vec::with_capacity(n_lidx);
@@ -913,6 +913,9 @@ mod tests {
         let mut extra = bytes.clone();
         extra.push(0);
         assert!(decode_tree_mesh(&extra).is_err());
+        let mut short = built.clone();
+        short.foliage.element.coords.pop();
+        assert!(decode_tree_mesh(&encode_tree_mesh(&short).unwrap()).is_err());
     }
 
     #[test]

@@ -424,7 +424,7 @@ impl ForestRenderer {
             let wide = wide_shadow && !is_near;
             let map = state.plan(
                 &self.trees,
-                self.gpu_table.trees(),
+                &self.gpu_table,
                 &fruit,
                 self.revision,
                 self.wind_revision,
@@ -925,6 +925,7 @@ impl ForestRenderer {
         let mut any_prefix_changed = false;
         let mut fading = Vec::new();
         let mut next_rows = Vec::with_capacity(self.trees.len());
+        let mut blossom_casters = Vec::new();
         let gpu_trees = self.gpu_table.trees();
         for (i, (tree, &tier)) in self.trees.iter_mut().zip(tiers).enumerate() {
             if tree.spawn_blend < 1.0 {
@@ -990,6 +991,10 @@ impl ForestRenderer {
                     active_count(target)
                 }
             };
+            for blossom in &tree.blossoms {
+                let casters = footprint.casters(tree, &blossom.span);
+                blossom_casters.push((blossom.row, casters));
+            }
             let prefix_changed = (tree.active_prefix - next_prefix).abs() > 1e-6;
             tree.active_prefix = next_prefix;
             let fade = if tier != ForestTier::Culled && tree.spawn_blend < 0.999 {
@@ -1077,6 +1082,9 @@ impl ForestRenderer {
                 row.base_min_scale[3] = scales[0];
                 row.base_ext_scale[3] = scales[1];
             }
+        }
+        for (row, casters) in blossom_casters {
+            self.gpu_table.set_blossom_casters(row, casters);
         }
         if any_prefix_changed {
             if let Some(mirror) = self.reflection.as_mut() {

@@ -2,13 +2,22 @@
 
 ## Unreleased
 
-**A tree far away costs a few hundred triangles.** You change no code and no saved family, and every tree is the one it was.
+The npm package.
+
+### A tree far away costs a few hundred triangles
+
+You change no code and no saved family, and every tree is the one it was.
 
 - **Whole maps at once.** The steps of `buildThreeSteps` go on until a tree some 15 to 20 pixels tall is 80 to 300 triangles, still made from its own shoots. 3,788 spruces seen from 1,070 m fell from 8.4 to 0.7 million triangles, and from 3.2 to 0.6 ms at 1080p on an RTX 3080. The finer steps are the same to the byte.
-- **A game that instances trees itself gets more meshes.** `buildThreeSteps(...).steps` has 3 to 5 entries more at its coarse end. The loop in the [README](packages/three/README.md#your-own-instancing) picks them by `error` as before. A loop that takes `steps[0]` for all far trees now takes the very coarsest.
+- **A game that instances trees itself gets more meshes.** `buildThreeSteps(...).steps` has 3 or 4 entries more at its coarse end. The loop in the [README](packages/three/README.md#your-own-instancing) picks them by `error` as before. A loop that takes `steps[0]` for all far trees now takes the very coarsest.
 - **`ThreeForest` draws far trees with them too.** A view across the example forest takes 10 % less time, and no measured view more. Its shadows are unchanged.
 - **The far steps stray further in brightness.** The README [says how far](packages/three/README.md#limits-of-distant-trees), tree by tree.
 - **`TreeStep.far`** says whether a step is one of these. A game needs it for nothing.
+
+### Line of sight
+
+- **Height and width may be scaled apart.** `PlacedSight` takes a scale with three different parts, which it refused before. [How right that is](docs/sight.md#trees-scaled-unevenly) depends on the stretch: from 0.8 to 1.25 about as right as before, at half height clearly less for broad crowns. With an even scale every answer is the same to the last bit.
+- **Rocks and walls of your own.** `SightForest` takes anything with `visible` and `bounds()`, the new type `SightBlocker`, and `each` hands it back with its own type. Bounds that are not finite are refused by name.
 
 ## 0.6.1
 

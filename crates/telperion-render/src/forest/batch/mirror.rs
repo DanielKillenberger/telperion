@@ -74,6 +74,7 @@ impl ForestBatch {
             ],
             surface,
             &self.foliage_module,
+            &self.flower_module,
             Some(self.felt_module.clone()),
             [(Stage::LIT, Depth::Surface)],
         );
@@ -134,7 +135,7 @@ impl MirrorPipelines {
         for (slot_idx, group) in (0u32..).zip(groups) {
             pass.set_bind_group(slot_idx, group, &[]);
         }
-        pass.set_pipeline(&self.foliage.select(felt)[0]);
+        pass.set_pipeline(&self.foliage.select(bucket, felt)[0]);
         pass.set_vertex_buffer(0, pos.slice(..));
         pass.set_vertex_buffer(1, nrm.slice(..));
         pass.set_vertex_buffer(2, uv.slice(..));

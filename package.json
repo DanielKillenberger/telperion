@@ -100,6 +100,7 @@
     "test:render": "node scripts/test-render.mjs",
     "test:landscape": "node scripts/test-landscape.mjs",
     "test:gift": "node tests/browser/gift.mjs",
+    "bench:sight": "node scripts/sight-truth.mjs --bench",
     "bench:landscape": "node scripts/bench-landscape.mjs",
     "bench:game": "node scripts/bench-game.mjs"
   },
