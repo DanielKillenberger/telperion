@@ -12,7 +12,11 @@ import { createServer } from 'vite';
  * It runs on the installed three, the lowest the peer range allows. With
  * --newest it runs on the newest one published, npm's `latest` tag at that
  * moment, or on the one named, as in --newest=0.188.1, and holds its pictures
- * against the lowest one's. */
+ * against the lowest one's.
+ *
+ * With --part=1/4 it runs one of the four parts CI splits it into: the first
+ * is everything but the trees that three-steps.mjs calls alone, each other
+ * part one of those. */
 const root = new URL('../', import.meta.url), at = path => fileURLToPath(new URL(path, root));
 const read = path => JSON.parse(readFileSync(at(path), 'utf8'));
 const { paths } = read('tsconfig.json').compilerOptions;
@@ -52,7 +56,9 @@ function fetchNewest(version) {
 const past = (a, b) => a.split('.').map(Number).reduce((order, n, i) => order || n - b.split('.').map(Number)[i], 0) >= 0;
 
 async function draw() {
-  const named = process.argv.slice(2).filter(arg => !arg.startsWith('--'));
+  const named = process.argv.slice(2).filter(arg => !arg.startsWith('--')), part = process.argv.find(arg => arg.startsWith('--part='))?.slice(7);
+  if (part) process.env.STEPS_PART = part;
+  if (part && !part.startsWith('1/')) named.push('three-steps');
   for (const name of named.length ? named : ['three-motion', 'three-light', 'three-versions', 'three-steps']) await import(`../tests/browser/${name}.mjs`);
 }
 
@@ -60,7 +66,7 @@ async function draw() {
 async function drawNewest(named) {
   const { version, published, folder } = fetchNewest(named);
   const name = `three ${version}, published ${published},`;
-  console.log(`${name} is npm's latest; the peer range is ${range}`);
+  console.log(`drawn with three ${version}, published ${published}; the peer range is ${range}`);
   process.env.BROWSER_LOWEST = await serve('node_modules/three');
   process.env.BROWSER_URL = await serve(folder);
   try {

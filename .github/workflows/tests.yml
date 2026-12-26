@@ -319,10 +319,17 @@ jobs:
   # lowest the package's peer range allows. The site is built for the last
   # command, which checks the Studio's GLB export and colliders on it.
   # tests/browser/field.mjs needs WebGPU and runs in no job (docs/gpu-tests.md).
+  # The trees that take long are drawn one to a part (scripts/test-three.mjs),
+  # and the first part does all the rest.
   bindings:
+    name: bindings ${{ matrix.part }}/4
     needs: receipts
     if: needs.receipts.outputs.bindings != 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
 
@@ -330,16 +337,13 @@ jobs:
         with:
           suite: bindings
 
-      - uses: ./.github/actions/suite
-        with:
-          suite: bindings
-          key: ${{ needs.receipts.outputs.bindings-key }}
-          hit: ${{ needs.receipts.outputs.bindings }}
-          run: |
-            npm run test:bindings
-            npm run test:three
-            npm run site:build
-            npm run studio:export:verify
+      - run: npm run test:three -- --part=${{ matrix.part }}/${{ strategy.job-total }}
+
+      - if: matrix.part == 1
+        run: |
+          npm run test:bindings
+          npm run site:build
+          npm run studio:export:verify
 
   # The newest three.js, npm's `latest` tag at the moment of the run, is an
   # input of three-newest that no commit holds. It is read in a job of its own,
@@ -379,9 +383,14 @@ jobs:
   # the change is not at fault. three's install scripts do not run, and the
   # job holds no secret.
   three-newest:
+    name: three-newest ${{ matrix.part }}/4
     needs: three-receipt
     if: needs.three-receipt.outputs.hit != 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
 
@@ -389,12 +398,29 @@ jobs:
         with:
           suite: three-newest
 
-      - uses: ./.github/actions/suite
+      - run: npm run test:three -- --newest=${{ needs.three-receipt.outputs.three }} --part=${{ matrix.part }}/${{ strategy.job-total }}
+
+  # A browser suite's receipt is written once all of its parts are green.
+  browser-receipts:
+    needs: [receipts, three-receipt, bindings, three-newest]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - if: needs.bindings.result == 'success'
+        uses: ./.github/actions/suite
+        with:
+          suite: bindings
+          key: ${{ needs.receipts.outputs.bindings-key }}
+          hit: ${{ needs.receipts.outputs.bindings }}
+          run: echo "bindings is green in all of its parts."
+      - if: needs.three-newest.result == 'success'
+        uses: ./.github/actions/suite
         with:
           suite: three-newest
           key: ${{ needs.three-receipt.outputs.key }}
           hit: ${{ needs.three-receipt.outputs.hit }}
-          run: npm run test:three -- --newest=${{ needs.three-receipt.outputs.three }}
+          run: echo "three-newest is green in all of its parts."
 
   # The package, built once per commit. Its tarball is what the tests below
   # load and what release.yml publishes: test:dist runs on the dist unpacked

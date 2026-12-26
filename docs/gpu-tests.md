@@ -103,8 +103,10 @@ GPU process can take WebGPU away until a reboot (fn-235).
   and runs the bend's GLSL through transform feedback against `deformPoint`:
   `npm run test:three` (`scripts/test-three.mjs`), in a headless Chromium on
   its software renderer (SwiftShader), beside the binding suite in CI's
-  `bindings` job. With no WebGL 2 context the run is `inconclusive` and
-  fails. `three-light.mjs` measures the light in the crown, and
+  `bindings` job. CI splits the command into four parts that run side by side
+  (`--part=1/4`): each of the three trees that take long, and all the rest.
+  With no WebGL 2 context the run is `inconclusive` and fails.
+  `three-light.mjs` measures the light in the crown, and
   `three-versions.mjs` draws an oak and a cherry with both renderers.
 - **A tree's steps of detail need the same.**
   `tests/browser/three-steps.mjs`, run by the same command, draws young trees
