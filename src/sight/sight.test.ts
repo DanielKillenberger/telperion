@@ -190,19 +190,18 @@ describe("placed trees", () => {
       for (const other of seen) expect(other).toBeCloseTo(seen[0], 4);
     });
   });
-  // The bars were measured on 26 Dec 2026 on the preset's birch, and rounded
-  // up: 0.117 at half the height, where the unscaled tree missed the same lines
-  // by 0.111 (docs/sight.md says why), and 0.042 at twice, where it missed by
-  // 0.042 too. Other rays alone move the difference by 0.002. Those bars fit
-  // one tree: of 25 birches (the preset's seed and 1 to 24), 8 kept all four
-  // before leaves were renewed by share and 10 after, with the mean error 0.104
-  // then 0.102 at half and 0.043 then 0.042 at twice. The preset's own birch
-  // now misses one of them (0.0038 worse at twice, for 0.003), so this asks
-  // birch 14, which kept them on both: 0.080 and 0.034.
-  it.each([[0.5, 0.12, 0.007], [2, 0.045, 0.003]])("hide a ball as true rays say at %s times the height", (y, error, worse) => {
-    const { scaled, unscaled } = stretched(entry, grow("silver-birch", undefined, 14), leaf, y, 0.6, { lines: 150, rays: 192 });
-    expect(scaled.error).toBeLessThanOrEqual(error);
-    expect(scaled.error - unscaled.error).toBeLessThanOrEqual(worse);
+  // The mean of five birches, the preset's own seed first: one tree on a few
+  // lines misses these bars by chance (of 25, 15 did). Measured on 26 Dec 2026:
+  // 0.113 at half the height, where the unscaled trees miss the same lines by
+  // 0.110 (docs/sight.md says why), and 0.043 at twice, where they miss by
+  // 0.041. A stretched ball taken for a round one misses by 0.126 at half, and
+  // no worse at twice: there the test beside one limb tells them apart.
+  it.each([[0.5, 40, 0.12, 0.007], [2, 100, 0.045, 0.003]])("hide a ball as true rays say at %s times the height", (y, lines, error, worse) => {
+    const birches = [birch, ...[1, 2, 3, 4].map(seed => grow("silver-birch", undefined, seed))];
+    const got = birches.map(tree => stretched(entry, tree, leaf, y, 0.6, { lines, rays: 192 }));
+    const mean = (of: "scaled" | "unscaled") => got.reduce((sum, one) => sum + one[of].error, 0) / got.length;
+    expect(mean("scaled")).toBeLessThanOrEqual(error);
+    expect(mean("scaled") - mean("unscaled")).toBeLessThanOrEqual(worse);
   }, 180_000);
   it("lie within their bounds, uneven and leaning too", () => {
     const own = [...drawnPieces(birch)].flatMap(({ positions: P, areas }) => Array.from(areas, (_, i) => at(P[3 * i], P[3 * i + 1], P[3 * i + 2])));

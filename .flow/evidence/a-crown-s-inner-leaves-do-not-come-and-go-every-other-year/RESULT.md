@@ -147,6 +147,21 @@ A leaf life such as 1.5 years drops half a shoot of leaf at a time. The old rule
 
 Every shipped species keeps its leaves for whole years, so this moves none of them.
 
+## Four tests outside the core that judged one tree
+
+The full gate failed four of them. Each was run on 25 seeds, on master and on this branch. The two laws give the same means, so each failure was the chance of one tree. No bar moved; each test now takes a mean over a fixed set that starts with the tree it had.
+
+| Test, bar | Seeds that pass alone, master / here | Mean, master / here | Now |
+|---|---|---|---|
+| Sight, birch at half and twice the height: error 0.12 and 0.045, worse than unscaled by 0.007 and 0.003 | 8 / 10 | error at twice 0.043 / 0.042 | five birches |
+| Bark, a pine's furrows keep half their depth to 5 m | 14 / 14 | | four sides of the trunk: 21 / 22 pass |
+| A birch of 40 years from 60 m, cover 0.95 to 1.05 | 22 / 21 | 1.037 / 1.038 | three birches |
+| A cherry through its season, petals' colour 0.9 to 1.1, cover within 0.07 | 16 / 10 | last petals' green 0.982 / 0.977 | three cherries |
+
+Five birches on 600 lines at twice the height miss the truth by 0.043 on master and 0.042 here, and are worse than the unscaled ones by 0.0010 and 0.0008: sight is no less exact on the new trees.
+
+Each new form was run once on a planted fault. Red: sight at half the height with the stretched ball taken for a round one (0.126); the birch drawn by both its crowns at once (0.80); petals a fifth darker (0.87). Sight at twice the height does not notice the round ball (0.043 both ways), and did not before; the test beside one limb does. The bark test had no planted fault: furrows that end at a distance leave a depth of nought there.
+
 ## R7, R8: what the owner looks at
 
 - "Grow from here" on the built page, default settings, which is seed 1: [years 41 to 44](owner/beech-grow-from-here-41-to-44.jpg). Before, the trunk shows through in 41 and 43 and is covered in 42 and 44; after, the crown stays filled. On that seed 21 to 33 % of the leaves flipped before and at most 0.8 % do after. The film of 40 to 48 is in the ignored `raw/`. Recorded headless, because MergeFoundry's browser has no WebGPU adapter.
