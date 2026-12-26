@@ -158,13 +158,15 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
  * camera and before it; a bare tree's is not. A step whose groups are wider
  * than an eighth of the tree is looked at from overhead too. The tree's own
  * light, and its cover from the sides, are read once for all of those: they
- * are as sharp for each. */
-export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, largest = TILE, ...tree }) {
+ * are as sharp for each. With `chance` only the steps down to that many metres
+ * are read, and of them what a few triangles leave to chance: how much they
+ * cover and how bright they are. */
+export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, largest = TILE, chance = 0, ...tree }) {
   const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [], own = {};
   for (const { error, far, parts } of steps) {
     // An area needs a less sharp picture than the light.
     const metre = pixels / error, fine = Math.max(1, Math.round(dense / metre)), half = Math.max(1, Math.round(120 / metre)), size = look(0, sides, 1, metre);
-    if (size > largest) break;
+    if (size > largest || error < chance) break;
     const [crown, wood] = parts.map(p => p.geometry.index.count / 3);
     const row = { error, far, away: 1500 / metre, crown, wood, cover: 0, least: 9, height: 0, top: 0, outline: 0, light: [], full: [] };
     // The same share of the picture in every step, whose edges are as far from
@@ -172,10 +174,12 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
     const covered = async () => read(await draw(whole, size, half), size).area / size ** 2, seen = k => far ? `side ${k}` : `${error} side ${k}`;
     for (let k = 0; k < sides; k++) {
       look(k, sides, 1, metre);
-      const [a, b] = [read(await draw(whole, size), size), read(await draw(parts, size), size)];
+      const b = read(await draw(parts, size), size);
       const share = b.area / size ** 2 / (own[seen(k)] ??= await covered());
       row.cover += share / sides;
       row.least = Math.min(row.least, share);
+      if (chance) continue;
+      const a = read(await draw(whole, size), size);
       row.height = Math.max(row.height, a.height);
       row.top = Math.max(row.top, Math.abs(a.top - b.top));
       const ends = a.rows.flatMap((r, y) => r && b.rows[y] ? r.map((x, i) => Math.abs(x - b.rows[y][i])) : []);
@@ -198,7 +202,7 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
       own[of] ??= await light(whole, fine);
       row.light.push(await light(parts) / own[of]);
       // Said beside the figures alone, and each picture of a whole tree is seconds in software.
-      if (!far) row.full.push(await light(whole) / own[of]);
+      if (!far && !chance) row.full.push(await light(whole) / own[of]);
     }
     report.push(row);
   }

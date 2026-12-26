@@ -479,7 +479,7 @@ fn a_far_step_is_none_of_the_others() {
 
 /// What the steps past an eighth of the tree are for: a map seen whole. The
 /// two trees `far` was not fitted on keep their shape as well as the others,
-/// but not the two hundred triangles: 268 and 216 (26 Dec 2026). A leaf counts
+/// but not the two hundred triangles: 260 and 190 (26 Dec 2026). A leaf counts
 /// here as its plain mesh: drawn with its outline cut out, the maple's steps
 /// cover 79 to 91 % of the tree.
 #[test]

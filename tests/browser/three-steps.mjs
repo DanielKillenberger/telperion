@@ -7,8 +7,9 @@ import { pathToFileURL } from 'node:url';
  * stands for, seen from as near as a game draws it, a group six pixels
  * wide. The bar is the host's of 23 Dec 2026. Young trees, so a software
  * renderer draws them needle by needle in a minute; the grown ones are
- * measured on a graphics card, with both renderers, by the same page:
- * `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env STEPS_TREES=grown npm run test:three -- three-steps`. */
+ * measured on a graphics card, by the same page, once with each renderer,
+ * `webgl` and `webgpu`:
+ * `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env STEPS_TREES=webgl npm run test:three -- three-steps`. */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 /* What a step may miss of the tree: pixels at its top, and a share of its light. */
 const BAR = { top: 2, cover: [0.95, 1.05], least: 0.9, above: [0.95, 1.05], with: [0.9, 1.1], against: [0.9, 1.1], overhead: [0.9, 1.1] };
@@ -34,25 +35,31 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   'norway-spruce at 40, groups of 0.07 m': { with: [0.9, 1.13] },
   'norway-spruce at 40, webgpu, groups of 0.07 m': { with: [0.9, 1.12] },
   // The steps wider than an eighth of the tree, with either renderer: a hundred
-  // triangles or a few hundred, as measured on 26 Dec 2026.
-  'norway-spruce at 9, far': { above: [0.92, 1.05], against: [0.74, 1.1], overhead: [0.81, 1.1] },
-  'yoshino-cherry at 8, far': { overhead: [0.9, 1.11] },
+  // triangles or a few hundred, as measured on 26 Dec 2026. Beside a bound that
+  // ten trees set: the mean of the ten in the step furthest off, and the worst
+  // mean of any three of them where the bound leaves room for it.
+  // Against the sun 0.89, any three 0.83.
+  'norway-spruce at 9, far': { above: [0.92, 1.05], against: [0.82, 1.1], overhead: [0.81, 1.1] },
+  // From above it covers 0.97, any three 0.92, and is 1.14 as bright, any three 1.20.
+  'yoshino-cherry at 8, far': { above: [0.91, 1.05], overhead: [0.9, 1.21] },
   'silver-birch at 8, far': { cover: [0.95, 1.07], least: 0.86, above: [0.68, 1.05], against: [0.86, 1.1] },
-  'oregon-white-oak at 12, bare, far': { above: [0.55, 1.05] },
-  'norway-spruce at 25, far': { against: [0.83, 1.1], overhead: [0.87, 1.1] },
-  'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.16], against: [0.85, 1.1], overhead: [0.86, 1.1] },
+  'oregon-white-oak at 12, bare, far': { least: 0.79, above: [0.55, 1.05] }, // From one side 0.85, any three 0.80.
+  'norway-spruce at 25, far': { with: [0.9, 1.12], against: [0.83, 1.1], overhead: [0.87, 1.1] }, // With the sun 1.11.
+  'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.18], against: [0.85, 1.1], overhead: [0.86, 1.1] }, // With the sun 1.17.
   'scots-pine at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.14], against: [0.83, 1.1] },
-  'oregon-white-oak at 40, far': { above: [0.95, 1.07], with: [0.9, 1.12] },
-  'silver-birch at 40, far': { least: 0.86, with: [0.9, 1.12], against: [0.9, 1.16], overhead: [0.9, 1.17] },
-  'yoshino-cherry at 40, far': { overhead: [0.9, 1.23] },
+  'oregon-white-oak at 40, far': { above: [0.95, 1.07], with: [0.9, 1.13] }, // With the sun 1.12.
+  // From above it covers 0.94, and is 1.05 as bright, any three 1.10.
+  'silver-birch at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.12], against: [0.9, 1.16], overhead: [0.9, 1.11] },
+  'yoshino-cherry at 40, far': { overhead: [0.9, 1.21] }, // 1.14, any three 1.20.
 };
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 /** A needle is a few millimetres wide: only a sharper picture reads its light right. */
-/* In every step a forest asks for, down to groups of 7 cm. */
+/* In every step a forest asks for, down to groups of 7 cm. `STEPS_TREES` names
+ * the renderer, and after it the trees where they are not all six. */
+const [api, ...only] = (process.env.STEPS_TREES ?? '').split(' '), grown = ['webgl', 'webgpu'].includes(api);
 const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-pine', 40, 480], ['oregon-white-oak', 40, 240], ['silver-birch', 40, 480], ['yoshino-cherry', 40, 480]]
-  .flatMap(([presetId, age, dense]) => ['webgl', 'webgpu'].map(api => ({ presetId, age, dense, api, finest: 0.07 })));
+  .filter(([presetId]) => !only.length || only.includes(presetId)).map(([presetId, age, dense]) => ({ presetId, age, dense, api, finest: 0.07 }));
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
-const grown = process.env.STEPS_TREES === 'grown';
 const trees = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
   { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480 },
   // Not the shipped seed: one cherry in ten and two bare oaks in ten have a
@@ -65,6 +72,13 @@ const trees = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringi
 ]));
 const args = (process.env.STEPS_ARGS ?? (grown ? ON_CARD : undefined))?.split(' ') ?? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const within = (share, [low, high]) => share >= low && share <= high;
+const mean = values => values.reduce((sum, v) => sum + v, 0) / values.length;
+/** Some hundred triangles show one tree more and its neighbour less, by
+ * chance: a far step is held to its bar by the mean of a few trees of fixed
+ * seeds, none of them off by more than three times as much. Ten on the card,
+ * for every step down to 0.4 m; three in software, where each takes a minute. */
+const SEEDS = grown ? 10 : 3;
+const held = (shares, bar) => within(mean(shares), bar) && shares.every(share => within(share, bar.map(v => 3 * v - 2)));
 const percent = share => `${(100 * share).toFixed(1)} %`;
 
 /** What a step misses the bar by, in words. A bare tree is held to its shape
@@ -72,15 +86,16 @@ const percent = share => `${(100 * share).toFixed(1)} %`;
 function faults(tree, bare, s) {
   const step = `${tree}, groups of ${s.error.toFixed(2)} m`, names = [tree, ...s.far ? [`${tree.replace(', webgpu', '')}, far`] : [], step];
   const bar = names.reduce((held, name) => ({ ...held, ...PAST[name] }), BAR);
-  const held = [
+  const all = read => s.trees.map(read), said = read => all(read).map(percent).join(', ');
+  const checks = [
     [s.top <= Math.max(bar.top, 0.015 * s.height), `its top is ${s.top} of ${s.height} pixels off`],
     [s.outline <= Math.max(2, 0.025 * s.height), `its outline is ${s.outline.toFixed(1)} of ${s.height} pixels off`],
-    [within(s.cover, bar.cover), `it covers ${percent(s.cover)} of what the tree does`],
-    [s.least >= bar.least, `from one side it covers ${percent(s.least)}`],
-    [!s.far || within(s.above, bar.above), `from above it covers ${percent(s.above)}`],
-    ...(bare ? [] : s.light).map((l, k) => [within(l, bar[LIGHT[k][0]]), `${LIGHT[k][1]} it is ${percent(l)} as bright`]),
+    [held(all(t => t.cover), bar.cover), `it covers ${said(t => t.cover)} of what the tree does`],
+    [held(all(t => t.least), [bar.least, 9]), `from one side it covers ${said(t => t.least)}`],
+    [!s.far || held(all(t => t.above), bar.above), `from above it covers ${said(t => t.above)}`],
+    ...(bare ? [] : s.light).map((_, k) => [held(all(t => t.light[k]), bar[LIGHT[k][0]]), `${LIGHT[k][1]} it is ${said(t => t.light[k])} as bright`]),
   ];
-  return held.filter(([ok]) => !ok).map(([, why]) => `${step}: ${why}`);
+  return checks.filter(([ok]) => !ok).map(([, why]) => `${step}: ${why}`);
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE, headless: true, args: ['--no-sandbox', ...args] });
@@ -91,14 +106,24 @@ try {
   page.on('pageerror', error => said.push(String(error)));
   await page.route(url + '/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body></body></html>' }));
   await page.goto(url + '/');
+  let others = [];
   for (const tree of trees) {
     const start = performance.now();
-    const r = await page.evaluate(async t => (await import('/tests/browser/three-steps.page.mjs')).measure(t), tree);
+    const measure = more => page.evaluate(async t => (await import('/tests/browser/three-steps.page.mjs')).measure(t), { ...tree, ...more });
+    const r = await measure();
+    // The nodes draw the tree before them once more: its other trees stand.
+    if (tree.api !== 'nodes') {
+      others = [];
+      const chance = grown ? 0.4 : Math.min(...r.report.filter(s => s.far).map(s => s.error));
+      for (let k = 1; k < SEEDS; k++) others.push(await measure({ seed: (tree.seed ?? 0) + k, chance }));
+    }
+    for (const s of r.report) s.trees = [s, ...others.flatMap(o => o.report.filter(t => t.error === s.error && t.far === s.far))];
     const name = `${r.presetId} at ${r.age}${r.bare ? ', bare' : ''}${tree.api === 'webgpu' ? ', webgpu' : ''}`;
     console.log(`${name}, on ${r.adapter}, ${((performance.now() - start) / 1000).toFixed(0)} s`);
     if (!r.report.length) said.push(`${name} has no step`);
     for (const s of r.report) {
       console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.far ? `, above ${percent(s.above)}` : ''}, top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px, light ${s.light.map(percent).join(' and ')}${s.far ? '' : ` (the tree in the same pixels ${s.full.map(percent).join(' and ')})`}`);
+      for (const t of s.trees.slice(1)) console.log(`    another: cover ${percent(t.cover)}, least ${percent(t.least)}${t.far ? `, above ${percent(t.above)}` : ''}, light ${t.light.map(percent).join(' and ')}`);
       said.push(...faults(name, r.bare, s));
     }
   }

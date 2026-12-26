@@ -105,9 +105,11 @@ GPU process can take WebGPU away until a reboot (fn-235).
   pixels tall from overhead too. The light is held to the
   tree drawn many times as sharp: a needle narrower than a pixel is lit
   wrongly by any card. The steps that may miss a bar are listed there by name,
-  each with its own bound. Grown trees need a graphics card, and are held with
-  both renderers: `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env
-  STEPS_TREES=grown npm run test:three -- three-steps`.
+  each with its own bound. The steps of a hundred triangles or a few are held
+  by the mean of three trees of fixed seeds, of ten on a graphics card. Grown
+  trees need that card, and are held with each renderer, `webgl` and `webgpu`:
+  `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env STEPS_TREES=webgl
+  npm run test:three -- three-steps`.
 - **What a game's map costs is measured by one command, and gates nothing.**
   `npm run bench:game` (`scripts/bench-game.mjs`) draws 3,788 spruces of six
   models as the README of `telperion/three` instances them, at 1920×1080, from

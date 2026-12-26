@@ -1,6 +1,6 @@
 # A tree far away costs a few hundred triangles: result
 
-26 Dec 2026, RTX 3080, on the trees of 0.6.1 (master f20519a17).
+26 Dec 2026, RTX 3080, on the trees of master 71bc095c3 (#392), which grows every species but the date palm a little differently. What was measured on 0.6.1's trees (f20519a17) says so.
 
 ## What was built
 
@@ -10,13 +10,13 @@ The ladder of steps goes on from an eighth of the tree to four tenths. The added
 
 | Tree | Groups | Triangles, leaves + wood | Pixels tall |
 |---|---|---|---|
-| Spruce 12 / 30 / 60 | 1.60 / 4.53 / 9.05 m | 78+12 / 120+18 / 62+18 | 16 / 19 / 21 |
-| Birch 40 | 4.53 m | 142+42 | 20 |
-| Oak 40 | 3.20 m | 142+30 | 17 |
-| Pine 40 | 3.20 m | 62+18 | 16 |
-| Maple 40, not fitted on | 1.60 m | 156+60 | 19 |
-| Willow 40, not fitted on | 3.20 m | 202+66 | 16 |
-| Bare birch / bare oak 40 | 4.53 / 3.20 m | 264 / 252 | 19 / 16 |
+| Spruce 12 / 30 / 60 | 1.60 / 4.53 / 9.05 m | 78+12 / 118+18 / 64+18 | 16 / 19 / 21 |
+| Birch 40 | 4.53 m | 136+42 | 20 |
+| Oak 40 | 3.20 m | 130+30 | 17 |
+| Pine 40 | 3.20 m | 68+18 | 16 |
+| Maple 40, not fitted on | 1.60 m | 130+60 | 19 |
+| Willow 40, not fitted on | 3.20 m | 194+66 | 16 |
+| Bare birch / bare oak 40 | 4.53 / 3.20 m | 264 / 234 | 19 / 16 |
 
 ## Pictures (R2)
 
@@ -24,43 +24,66 @@ The ladder of steps goes on from an eighth of the tree to four tenths. The added
 
 | Tree, step | Cover | Least side | Above | Light with sun | Against | From above |
 |---|---|---|---|---|---|---|
-| spruce 12, 1.60 m | 100 | 93 | 94 | 103 | 78 | 90 |
-| 1.13 | 99 | 98 | 97 | 101 | 82 | 87 |
-| 0.80 | 99 | 95 | 101 | 106 | 84 | 91 |
-| 0.57 | 99 | 95 | 100 | 99 | 85 | 88 |
-| spruce 30, 4.53 | 99 | 95 | 98 | 110 | 88 | 91 |
-| 3.20 | 100 | 96 | 100 | 115 | 85 | 90 |
-| 2.26 | 100 | 97 | 99 | 106 | 84 | 88 |
-| spruce 60, 9.05 | 101 | 95 | 85 | 122 | 86 | 95 |
-| 6.40 | 99 | 93 | 94 | 107 | 93 | 94 |
-| 4.53 | 99 | 96 | 97 | 115 | 93 | 87 |
-| birch 40, 4.53 | 99 | 87 | 96 | 104 | 108 | 117 |
-| 3.20 | 101 | 91 | 98 | 105 | 107 | 112 |
-| 2.26 | 100 | 92 | 101 | 101 | 108 | 107 |
-| oak 40, 3.20 | 103 | 97 | 102 | 109 | 99 | 103 |
-| 2.26 | 104 | 102 | 106 | 109 | 106 | 105 |
-| 1.60 | 103 | 102 | 104 | 110 | 104 | 105 |
-| pine 40, 3.20 | 100 | 98 | 96 | 110 | 82 | 93 |
-| 2.26 | 100 | 87 | 97 | 104 | 82 | 90 |
-| 1.60 | 99 | 96 | 102 | 101 | 84 | 92 |
-| 1.13 | 99 | 97 | 95 | 98 | 85 | 88 |
-| maple 40, 1.60 | 86 | 82 | 78 | 92 | 72 | 87 |
-| 1.13 | 90 | 84 | 82 | 100 | 86 | 89 |
-| 0.80 | 91 | 88 | 82 | 98 | 89 | 89 |
-| willow 40, 3.20 | 100 | 98 | 99 | 120 | 132 | 127 |
-| 2.26 | 99 | 97 | 99 | 110 | 121 | 115 |
-| 1.60 | 100 | 97 | 99 | 107 | 122 | 110 |
-| 1.13 | 100 | 98 | 98 | 105 | 112 | 101 |
-| bare birch, 4.53 | 102 | 92 | 67 | 73 | 70 | 92 |
-| 3.20 | 100 | 95 | 77 | 80 | 72 | 104 |
-| 2.26 | 98 | 93 | 90 | 77 | 75 | 102 |
-| bare oak, 3.20 | 102 | 92 | 81 | 123 | 85 | 104 |
-| 2.26 | 99 | 96 | 85 | 120 | 86 | 105 |
-| 1.60 | 99 | 96 | 91 | 116 | 97 | 111 |
+| spruce 12, 1.60 m | 99 | 92 | 92 | 109 | 81 | 89 |
+| 1.13 | 99 | 94 | 97 | 106 | 86 | 88 |
+| 0.80 | 100 | 98 | 100 | 104 | 86 | 93 |
+| 0.57 | 98 | 93 | 101 | 98 | 85 | 89 |
+| spruce 30, 4.53 m | 100 | 94 | 97 | 114 | 91 | 98 |
+| 3.20 | 101 | 98 | 99 | 114 | 83 | 89 |
+| 2.26 | 100 | 97 | 101 | 107 | 87 | 91 |
+| spruce 60, 9.05 m | 99 | 93 | 84 | 118 | 82 | 80 |
+| 6.40 | 100 | 95 | 93 | 111 | 92 | 89 |
+| 4.53 | 101 | 97 | 100 | 114 | 91 | 87 |
+| birch 40, 4.53 m | 98 | 90 | 95 | 102 | 109 | 99 |
+| 3.20 | 101 | 93 | 97 | 101 | 102 | 112 |
+| 2.26 | 100 | 97 | 102 | 100 | 107 | 108 |
+| oak 40, 3.20 m | 103 | 98 | 108 | 106 | 104 | 100 |
+| 2.26 | 104 | 102 | 105 | 109 | 104 | 101 |
+| 1.60 | 104 | 102 | 106 | 110 | 102 | 103 |
+| 1.13 | 104 | 103 | 105 | 109 | 105 | 104 |
+| pine 40, 3.20 m | 102 | 99 | 102 | 109 | 86 | 90 |
+| 2.26 | 101 | 96 | 96 | 98 | 83 | 85 |
+| 1.60 | 99 | 91 | 99 | 97 | 83 | 89 |
+| 1.13 | 100 | 95 | 100 | 94 | 83 | 88 |
+| maple 40, 1.60 m | 83 | 80 | 73 | 99 | 72 | 84 |
+| 1.13 | 89 | 86 | 78 | 101 | 89 | 88 |
+| 0.80 | 89 | 85 | 84 | 100 | 92 | 92 |
+| willow 40, 3.20 m | 100 | 97 | 97 | 116 | 123 | 117 |
+| 2.26 | 101 | 97 | 96 | 108 | 121 | 109 |
+| 1.60 | 99 | 94 | 96 | 108 | 121 | 108 |
+| 1.13 | 99 | 98 | 99 | 101 | 112 | 102 |
+| bare birch 40, 4.53 m | 104 | 98 | 70 | 72 | 66 | 94 |
+| 3.20 | 100 | 94 | 73 | 81 | 72 | 102 |
+| 2.26 | 99 | 94 | 89 | 78 | 79 | 99 |
+| bare oak 40, 3.20 m | 102 | 91 | 82 | 126 | 88 | 107 |
+| 2.26 | 102 | 95 | 86 | 124 | 84 | 110 |
+| 1.60 | 100 | 97 | 91 | 118 | 92 | 110 |
+| 1.13 | 100 | 96 | 98 | 120 | 101 | 113 |
 
-`three-steps` holds the same from other angles, on young trees in software and on grown ones with both renderers; the bounds it names tree by tree are the README's. A Yoshino cherry of 40 years is 6 to 22 % brighter from above, a spruce of 9 years up to 25 % darker against the sun, and a birch of 8 years covers 69 % from above in its coarsest step of 56 triangles.
+Every tree above is the shipped seed's. A hundred triangles are right on average and not for each tree, so `three-steps` was read over ten seeds as well: the mean of the ten, lowest to highest over the added steps, and the single trees in brackets.
 
-Coarsest step of before, for comparison (with / against / above, then cover from above): spruce 12 102/90/97, 107; spruce 30 105/90/96, 111; spruce 60 114/92/92, 108; birch 102/105/102, 98; oak 111/100/96, 94; pine 94/87/91, 109.
+| Tree | Cover | Least side | Above | Light with sun | Against | From above |
+|---|---|---|---|---|---|---|
+| norway-spruce at 9 | 99-100 (98-101) | 94-97 (90-98) | 97-99 (91-107) | 100-103 (97-112) | 89-91 (76-97) | 89-93 (84-97) |
+| yoshino-cherry at 8 | 98-99 (97-101) | 91-96 (80-98) | 97-100 (88-104) | 96-99 (91-106) | 98-100 (92-105) | 101-114 (93-123) |
+| silver-birch at 8 | 102-103 (98-107) | 88-97 (82-103) | 87-103 (67-109) | 103-106 (96-110) | 97-107 (88-112) | 101-105 (94-113) |
+| oregon-white-oak at 12, bare | 96-98 (93-101) | 85-90 (76-94) | 68-85 (52-91) | - | - | - |
+| norway-spruce at 25 | 99-100 (98-101) | 94-97 (89-98) | 99-100 (96-103) | 108-111 (102-119) | 88-90 (84-96) | 88-90 (83-99) |
+| scots-pine at 40 | 99-100 (98-102) | 93-97 (89-99) | 99-101 (92-109) | 98-111 (94-123) | 88-89 (84-93) | 91-94 (84-102) |
+| oregon-white-oak at 40 | 104-104 (103-106) | 99-101 (95-102) | 106-107 (102-111) | 108-112 (98-119) | 101-105 (88-126) | 104-106 (94-113) |
+| silver-birch at 40 | 100-100 (97-103) | 92-94 (86-97) | 94-99 (80-108) | 101-106 (94-119) | 101-108 (96-124) | 103-105 (93-117) |
+| yoshino-cherry at 40 | 99-100 (98-101) | 95-97 (91-99) | 100-101 (97-105) | 99-101 (92-110) | 98-99 (94-105) | 105-114 (98-122) |
+| norway-spruce at 12 | 99-100 (97-101) | 94-96 (88-99) | 97-100 (92-103) | 101-109 (96-115) | 81-85 (78-90) | 88-90 (82-94) |
+| norway-spruce at 30 | 100-100 (98-101) | 91-97 (88-99) | 99-100 (97-103) | 112-112 (103-125) | 88-89 (82-96) | 91-97 (87-108) |
+| japanese-maple at 40 | 86-90 (83-92) | 82-88 (79-90) | 76-84 (70-85) | 99-99 (91-112) | 79-90 (68-95) | 87-90 (83-95) |
+| weeping-willow at 40 | 100-100 (99-102) | 96-99 (94-100) | 97-100 (88-103) | 102-109 (98-117) | 112-117 (104-130) | 100-109 (91-119) |
+| silver-birch at 40, bare | 100-101 (97-104) | 91-94 (86-100) | 71-86 (62-98) | - | - | - |
+| oregon-white-oak at 40, bare | 98-99 (96-102) | 91-96 (88-99) | 80-92 (67-97) | - | - | - |
+| norway-spruce at 60 | 100-100 (98-101) | 91-97 (87-99) | 95-99 (84-101) | 116-119 (110-126) | 84-90 (79-98) | 88-91 (80-96) |
+
+The test holds a far step to the mean of three fixed seeds in software and of ten on the card, with no single tree off by more than twice the bar. Four bounds had been set from one tree each and are now the ten's (host, 26 Dec 2026): spruce 25 with the sun 1.10 to 1.12, oak 40 with the sun 1.12 to 1.13, cherry 8 from above 1.11 to 1.15, bare oak 12 from the worst side 0.90 to 0.85. Three were wider than the ten need and are tighter: spruce 9 against the sun 0.74 to 0.82, birch 40 from above 1.17 to 1.11, cherry 40 from above 1.23 to 1.21.
+
+Coarsest step of before, on 0.6.1's trees, for comparison (with / against / above, then cover from above): spruce 12 102/90/97, 107; spruce 30 105/90/96, 111; spruce 60 114/92/92, 108; birch 102/105/102, 98; oak 111/100/96, 94; pine 94/87/91, 109.
 
 **A correction.** The builder first told the host that the Japanese maple keeps its cover, on the core's own figures. The core counts a leaf as its plain mesh. Drawn with its outline cut out, the maple covers less in every step, today's too: 91 to 95 % at 0.57 to 0.28 m. It has its own spec, `a-lobed-leaf-s-steps-cover-what-the-tree-covers`.
 
@@ -96,26 +119,26 @@ Tried and dropped:
 
 ## Cost (R4, R5, R7)
 
-`npm run bench:game` alone on the card, 3,788 spruces of six models, 1920x1080, npm's 0.6.0 against the build of the first review round's fixes. Median and 95th percentile, ms:
+`npm run bench:game` alone on the card, 3,788 spruces of six models, 1920x1080, npm's 0.6.0 against this build with #392's trees. Median and 95th percentile, ms:
 
 | From | Pass | 0.6.0 | ms | After | ms |
 |---|---|---|---|---|---|
-| 60 m | colour | 1.070 M | 0.519 (0.733), not settled | 1.069 M | 0.514 (0.528) |
-| 60 m | shadow | 5.508 M | 0.958 (1.070), not settled | 5.461 M | 0.963 (0.966) |
-| 150 m | colour | 1.539 M | 0.897 (1.139) | 1.428 M | 0.858 (0.947) |
-| 150 m | shadow | 7.073 M | 1.066 (1.068) | 5.791 M | 0.948 (1.061) |
-| 1,070 m | colour | 8.298 M | 3.115 (3.367) | 0.729 M | 0.549 (0.565) |
-| 1,070 m | shadow | 8.298 M | 0.992 (1.015) | 0.729 M | 0.177 (0.178) |
+| 60 m | colour | 1.070 M | 0.514 (0.574), not settled | 1.048 M | 0.513 (0.517) |
+| 60 m | shadow | 5.508 M | 0.965 (1.100), not settled | 5.330 M | 0.947 (0.949) |
+| 150 m | colour | 1.539 M | 0.900 (0.915) | 1.388 M | 0.852 (0.878) |
+| 150 m | shadow | 7.073 M | 1.073 (1.074) | 5.657 M | 0.931 (0.968) |
+| 1,070 m | colour | 8.298 M | 3.120 (3.165) | 0.656 M | 0.509 (0.524) |
+| 1,070 m | shadow | 8.298 M | 0.997 (0.998) | 0.656 M | 0.162 (0.163) |
 
-Meshes 40.3 to 41.0 MB, page 52.1 to 56.5 MB. Against master `f20519a17`, whose spruces are 0.6.1's, an earlier run gave 8.385 M and 3.19 ms before in the far view.
+Meshes 40.3 to 40.0 MB, page 52.1 to 55.5 MB. Against master `f20519a17`, whose spruces are 0.6.1's, an earlier run gave 8.385 M and 3.19 ms before in the far view.
 
-`ThreeForest`, the example forest at 2560x1440 and `"high"`, 12 alternating rounds (`forest-times.mjs`), after against before: looking down 98.6 % ± 2.0, across 90.5 % ± 1.2, from the ground 101.1 % ± 3.1, walking 100.2 % ± 2.3. The two above 100 % are inside their own scatter. With `shadowLayer` shadows draw the same steps as before.
+`ThreeForest`, on 0.6.1's trees, the example forest at 2560x1440 and `"high"`, 12 alternating rounds (`forest-times.mjs`), after against before: looking down 98.6 % ± 2.0, across 90.5 % ± 1.2, from the ground 101.1 % ± 3.1, walking 100.2 % ± 2.3. The two above 100 % are inside their own scatter. With `shadowLayer` shadows draw the same steps as before.
 
-Without `shadowLayer` a tree casts the mesh it is drawn with. Its shadow just past the change to the first far step, the sun 15 degrees high, area against that of today's coarsest step (`low-sun.mjs`): spruce 12 95.1 %, 30 99.2 %, 60 104.2 %, birch 98.2 %, oak 101.2 %, pine 96.1 %.
+Without `shadowLayer` a tree casts the mesh it is drawn with. Its shadow just past the change to the first far step, the sun 15 degrees high, area against that of today's coarsest step (`low-sun.mjs`): spruce 12 94.6 %, 30 98.9 %, 60 101.3 %, birch 101.3 %, oak 104.9 %, pine 96.0 %.
 
-Building a tree with steps in WebAssembly, medians of 11 alternating: spruce 12 +1.3 %, 30 -0.1 %, 60 -6.3 %, birch -17.3 %, oak +2.5 %, pine +0.2 %. This is the whole build: part of the gain is in the steps that were there before.
+Building a tree with steps in WebAssembly, on 0.6.1's trees, medians of 11 alternating: spruce 12 +1.3 %, 30 -0.1 %, 60 -6.3 %, birch -17.3 %, oak +2.5 %, pine +0.2 %. This is the whole build: part of the gain is in the steps that were there before.
 
-Today's steps are byte-identical: all 142 hashes of ten trees, with and without leaves, are among the new 208.
+Today's steps are byte-identical, on 0.6.1's trees before #392: all 142 hashes of ten trees, with and without leaves, are among the new 208.
 
 ## Not measured
 
