@@ -72,7 +72,7 @@ From a checkout of `master`:
 install -m 755 scripts/telperion_heavy.py ~/.local/bin/.telperion-heavy.new && mv -f ~/.local/bin/.telperion-heavy.new ~/.local/bin/telperion-heavy
 ```
 
-The rename leaves running jobs on the file they started with. Wait until no legacy alone `--card` job (whose older ticket has `vram=0`) is running before installing (`telperion-heavy status`), so new shared jobs do not undercount its video memory while it warms up.
+The rename leaves running jobs on the file they started with. Wait until no legacy alone `--card` job (whose older ticket has `vram=0`) is waiting or running before installing (`telperion-heavy status`), so new shared jobs do not undercount its video memory while it starts or warms up.
 
 ## Tests
 
