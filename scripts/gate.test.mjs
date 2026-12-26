@@ -412,7 +412,7 @@ describe('the gate reruns only what a change can affect', () => {
       'case "$*" in\n  *"$KILL_ON"*)',
       `case "$*" in
   *slice:3/*) while [ "$(ls "${receipts}"/rust-render-[12]-of-12.* 2>/dev/null | wc -l)" -lt 2 ]; do sleep 0.02; done ;;
-  *slice:[456]/*) sleep 5 ;;
+  *slice:[4-9]/*|*slice:1[0-2]/*) sleep 5 ;;
 esac
 case "$*" in
   *"$KILL_ON"*)`,
@@ -533,6 +533,61 @@ exec "$@"
       .map(line => line.replace(/slice:\d+\/12/g, 'slice:*/12'));
     expect(normalized).toHaveLength(12);
     expect(new Set(normalized).size).toBe(1);
+  });
+
+  it('keeps completed sibling receipts and failures when another part loses the card or drops its report', () => {
+    half();
+    // Part 1 passes, part 2 fails tests, part 3 loses the card, parts 4..12 stay busy until cancelled.
+    write('fake/telperion-heavy', `#!/bin/sh
+asked=''
+while [ "$1" != -- ]; do asked="$asked $1"; shift; done
+shift
+root="$(git rev-parse --show-toplevel)"
+echo "queued$asked" >> "$root/calls.log"
+case "$*" in
+  *slice:1/*) "$@"; code=$?; touch "$root/target/s1.done"; exit $code ;;
+  *slice:2/*) echo "SLICE2_FAIL"; "$@" >/dev/null 2>&1; touch "$root/target/s2.done"; exit 100 ;;
+  *slice:3/*) while [ ! -f "$root/target/s1.done" ] || [ ! -f "$root/target/s2.done" ]; do sleep 0.02; done; exit 75 ;;
+  *slice:[4-9]/*|*slice:1[0-2]/*) exec sleep 5 ;;
+esac
+exec "$@"
+`);
+    chmodSync(join(repo, 'fake', 'telperion-heavy'), 0o755);
+    const lost = half({}, '--device');
+    expect(lost.status).toBe(1);
+    expect(lost.stderr).toMatch(/failed: rust-render-2-of-12, the graphics card, which stopped answering/);
+    expect(lost.stdout).toContain('SLICE2_FAIL');
+    expect(lost.stdout).toContain('rust-render-1-of-12 passed and kept');
+    // Missing JUnit on slice 2 fails only slice 2 and still keeps the other passing parts.
+    write('fake/telperion-heavy', QUEUE);
+    chmodSync(join(repo, 'fake', 'telperion-heavy'), 0o755);
+    const fake = join(repo, 'fake', 'cargo-nextest');
+    const original = readFileSync(fake, 'utf8');
+    writeFileSync(fake, original.replace(
+      '} > "$root/target/nextest/gate/$junit"',
+      '} > "$root/target/nextest/gate/$junit"\n  case "$*" in *slice:2/*) rm -f "$root/target/nextest/gate/$junit" ;; esac',
+    ));
+    const broken = half({}, '--device', '--full');
+    writeFileSync(fake, original);
+    expect(broken.status).toBe(1);
+    expect(broken.stderr).toMatch(/failed: rust-render-2-of-12\n/);
+    const rerun = half({}, '--device');
+    expect(rerun.status, rerun.stderr).toBe(0);
+    expect(parts(rerun)).toEqual([2]);
+  });
+
+  it('prints gate: exit 1 when interrupted with SIGINT during device parts', () => {
+    half();
+    const fake = join(repo, 'fake', 'cargo-nextest');
+    const original = readFileSync(fake, 'utf8');
+    writeFileSync(fake, original.replace(
+      'kill -TERM $gate',
+      'kill -INT $gate',
+    ));
+    const run = half({ KILL_ON: 'slice:3/' }, '--device');
+    writeFileSync(fake, original);
+    expect(run.status).not.toBe(0);
+    expect(run.stdout).toMatch(/gate: exit 1\n$/);
   });
 
   it('is not green when the parts together did too much work, over however many runs', () => {

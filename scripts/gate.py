@@ -528,7 +528,7 @@ def processor_seconds(path: str = TIMES) -> float:
     with open(path) as f:
         found = re.findall(r"(\d+)m([\d.]+)s", f.read())
     if len(found) != 4:
-        sys.exit(f"gate: {path} does not hold the four times of the part's shell")
+        raise ValueError(f"{path} does not hold the four times of the part's shell")
     return sum(int(m) * 60 + float(s) for m, s in found)
 
 
@@ -640,41 +640,49 @@ def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]
             capture = len(batch) > 1
             pending = list(batch)
             while (pending or active) and not interrupted[0]:
-                while pending and len(active) < DEVICE_JOBS and not interrupted[0]:
+                done = [(part, rc) for part in batch
+                        if part in active and (rc := active[part][0].poll()) is not None]
+                if done:
+                    card_gone = False
+                    for part, rc in done:
+                        _, temps, out_path = active.pop(part)
+                        junit_file, times_file = meta.pop(part)
+                        try:
+                            _flush_output(out_path)
+                            if rc == CARD_GONE:
+                                card_gone = True
+                                continue
+                            if rc:
+                                failed.add(part)
+                                continue
+                            try:
+                                clock = float(ET.parse(junit_file).getroot().get("time", "0"))
+                                work = processor_seconds(times_file)
+                            except (OSError, ET.ParseError, ValueError) as e:
+                                print(f"gate: {part}: {e}", file=sys.stderr)
+                                failed.add(part)
+                                continue
+                            kept[part] = write_receipt(part, keys[part], clock, work)
+                            if kept[part]:
+                                print(f"gate: {part} passed and kept, {clock:.0f} s, {work:.0f} processor seconds")
+                        finally:
+                            _cleanup_paths(temps)
+                    if card_gone:
+                        _stop_active(active)
+                        for _, temps, _ in active.values():
+                            _cleanup_paths(temps)
+                        active.clear()
+                        meta.clear()
+                        return [p for p in parts if p in failed] + ["the graphics card, which stopped answering"]
+                    continue
+                if pending and len(active) < DEVICE_JOBS:
                     part = pending.pop(0)
                     proc, temps, out_path, junit_file, times_file = _start_part(
                         part, ask, listed, capture=capture)
                     active[part] = (proc, temps, out_path)
                     meta[part] = (junit_file, times_file)
-                done = [(part, rc) for part in batch
-                        if part in active and (rc := active[part][0].poll()) is not None]
-                if not done:
-                    time.sleep(0.02)
                     continue
-                if any(rc == CARD_GONE for _, rc in done):
-                    for part, rc in done:
-                        if rc == CARD_GONE:
-                            _flush_output(active[part][2])
-                    _stop_active(active)
-                    for _, temps, _ in active.values():
-                        _cleanup_paths(temps)
-                    active.clear()
-                    meta.clear()
-                    return [p for p in parts if p in failed] + ["the graphics card, which stopped answering"]
-                for part, rc in done:
-                    _, temps, out_path = active.pop(part)
-                    junit_file, times_file = meta.pop(part)
-                    try:
-                        _flush_output(out_path)
-                        if rc:
-                            failed.add(part)
-                            continue
-                        clock, work = float(ET.parse(junit_file).getroot().get("time", "0")), processor_seconds(times_file)
-                        kept[part] = write_receipt(part, keys[part], clock, work)
-                        if kept[part]:
-                            print(f"gate: {part} passed and kept, {clock:.0f} s, {work:.0f} processor seconds")
-                    finally:
-                        _cleanup_paths(temps)
+                time.sleep(0.02)
     finally:
         if active:
             _stop_active(active)
@@ -683,6 +691,8 @@ def run_device(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]
             active.clear()
         for sig, handler in prev_handlers.items():
             signal.signal(sig, handler)
+    if interrupted[0] == signal.SIGINT:
+        raise KeyboardInterrupt
     if interrupted[0]:
         signal.signal(interrupted[0], signal.SIG_DFL)
         os.kill(os.getpid(), interrupted[0])
