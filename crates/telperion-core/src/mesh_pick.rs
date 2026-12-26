@@ -168,19 +168,32 @@ impl Wood {
         while k < owners.len() {
             let segment = owners[k];
             let steps = owners[k..].iter().take_while(|&&o| o == segment).count();
-            for step in 0..steps {
-                let node = &tree.nodes[k + step];
-                let Some(parent) = node.parent else { continue };
+            // The joints stand unevenly, so each piece spans its share of the length.
+            let first = pieces.len();
+            let mut run = 0.0;
+            for node in k..k + steps {
+                let Some(parent) = tree.nodes[node].parent else {
+                    continue;
+                };
+                let a = tree
+                    .cane_foot(node)
+                    .unwrap_or(tree.nodes[parent as usize].position);
+                let b = tree.nodes[node].position;
+                let from = run;
+                run += a.distance(b);
                 pieces.push(Piece {
-                    a: tree
-                        .cane_foot(k + step)
-                        .unwrap_or(tree.nodes[parent as usize].position),
-                    b: node.position,
-                    radius: node.radius,
+                    a,
+                    b,
+                    radius: tree.nodes[node].radius,
                     segment,
-                    from: step as f64 / steps as f64,
-                    to: (step + 1) as f64 / steps as f64,
+                    from,
+                    to: run,
                 });
+            }
+            if run > 0.0 {
+                for piece in &mut pieces[first..] {
+                    (piece.from, piece.to) = (piece.from / run, piece.to / run);
+                }
             }
             k += steps;
         }

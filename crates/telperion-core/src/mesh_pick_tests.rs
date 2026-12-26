@@ -69,6 +69,31 @@ fn a_ray_at_the_trunk_meets_it_where_a_cut_there_severs_it() {
 }
 
 #[test]
+fn a_second_cut_on_a_cut_limb_lands_where_it_is_picked() {
+    let mut tree = grown(|_| {});
+    let mut aim = 0.28 * top(&tree);
+    let mut hit = None;
+    for _ in 0..2 {
+        // Down from the aim until a level ray meets the trunk.
+        let trunk = (0..40).find_map(|step| {
+            let z = f64::from(step - 20) * 0.01;
+            let hit = tree.pick_wood([6.0, aim, z], [-1.0, 0.0, 0.0], 0.0);
+            hit.unwrap().filter(|h| h.radius > 0.01 && h.axis[1] > 0.7)
+        });
+        let trunk = trunk.expect("the trunk stands on a ray");
+        let saw = cube(trunk.structural, trunk.radius.max(0.02));
+        assert!(tree.cut(&saw).unwrap().severed >= 1);
+        aim -= 3.0 * trunk.radius;
+        hit = Some(trunk);
+    }
+    // An unscaled, unbent tree is held where it is drawn.
+    let hit = hit.unwrap();
+    for k in 0..3 {
+        assert!((hit.drawn[k] - hit.structural[k]).abs() < 1e-6, "{hit:?}");
+    }
+}
+
+#[test]
 fn a_ray_beside_the_tree_meets_nothing_and_a_wide_one_reaches_it() {
     let mut tree = grown(|_| {});
     let aim = 0.2 * top(&tree);

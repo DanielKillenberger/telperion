@@ -1075,7 +1075,8 @@ fn behind_face(tree: &Tree, faces: &[u32], mut joint: u32) -> u32 {
         return joint;
     };
     let face = &tree.nodes[faces[at] as usize];
-    let clear = BEHIND_FACE * face.radius;
+    // The joint laid at that distance is clear, whichever way it rounds.
+    let clear = BEHIND_FACE * face.radius * (1.0 - 1e-9);
     while run(joint) == face.branch {
         let node = &tree.nodes[joint as usize];
         match node.parent {

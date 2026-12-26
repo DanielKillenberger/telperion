@@ -21,6 +21,7 @@ The npm package.
 Pruning in Tree Studio, the Unreal plugin and the C interface.
 
 - **A cut limb ends clean.** Twigs near the end of a cut limb grew out of the middle of the sawn face, or poked through it from behind. They now leave the limb from its bark, a little below the cut. A tree you never cut is the same to the last byte. A cut tree keeps its shape and leaves a few more of its twigs standing.
+- **A click on a limb cuts there.** A limb with a side bud or a cut end took the cut some way along from the click, 12 mm in one test. It now lands on the click.
 
 ## 0.6.1
 
