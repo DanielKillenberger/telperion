@@ -100,7 +100,8 @@
     "test:render": "node scripts/test-render.mjs",
     "test:landscape": "node scripts/test-landscape.mjs",
     "test:gift": "node tests/browser/gift.mjs",
-    "bench:landscape": "node scripts/bench-landscape.mjs"
+    "bench:landscape": "node scripts/bench-landscape.mjs",
+    "bench:game": "node scripts/bench-game.mjs"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",

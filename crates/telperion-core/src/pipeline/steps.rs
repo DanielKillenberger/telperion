@@ -19,6 +19,7 @@ mod boxes;
 mod cover;
 mod crown;
 mod facing;
+mod far;
 mod fit;
 mod levels;
 mod parts;
@@ -29,7 +30,7 @@ mod wood;
 use cover::Cover;
 use crown::{Crown, Pieces};
 pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest};
-use wood::Wood;
+use wood::{Gather, Wood};
 
 /// The finest groups wanted, in metres; zero for all the steps there are.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -50,6 +51,8 @@ pub struct Step {
     /// The size of its groups in metres: nothing it draws lies farther than
     /// this from where the tree has it.
     pub error: f64,
+    /// Whether its groups are wider than an eighth of the tree.
+    pub far: bool,
     pub foliage: StepFoliage,
     pub wood: StepWood,
 }
@@ -111,8 +114,8 @@ fn size(rung: i32) -> f64 {
     let odd = [1.0, SQRT_2][rung.rem_euclid(2) as usize];
     0.1 * odd * 2.0f64.powi(rung.div_euclid(2))
 }
-/// The coarsest group is at most this share of the tree across, so the
-/// smallest tree in view still has a shape.
+/// Up to this share of the tree across thousands of groups draw it, each with
+/// the face of its largest leaf; the steps past it are `Tree::far`'s.
 const COARSEST: f64 = 1.0 / 8.0;
 /// Wood joins the groups where it is thinner than this share of a group in
 /// radius: one pixel across where a group is six.
@@ -151,22 +154,33 @@ pub(super) fn build(
     while size(rung + 1) <= tree.across * COARSEST {
         rung += 1;
     }
+    let coarsest = rung;
     let mut steps = Vec::new();
     let mut fine = false;
-    let mut widths = [1.0; 2];
+    let (mut widths, mut first) = ([1.0; 2], None);
     while !fine && (steps.is_empty() || size(rung) >= request.finest) {
         let step;
         (step, fine) = tree.step(size(rung), &mut widths);
+        first.get_or_insert(widths);
         steps.push(step);
         rung -= 1;
     }
-    Ok(steps)
+    let mut all = tree.far(coarsest, first.unwrap_or(widths));
+    all.extend(steps);
+    Ok(all)
 }
 
 /// The twigs of a grown tree for a view from close by.
 pub(super) fn twigs(curve: &Curve, ages: BarkAges) -> Result<Twigs> {
     let tree = Tree::new(curve, [None, None], ages)?;
-    let (wood, tubes) = tree.wood(NEAR);
+    let (wood, tubes) = tree.wood(
+        NEAR,
+        Gather {
+            size: NEAR,
+            parted: true,
+            tips: true,
+        },
+    );
     let wide = tree.twigs(&wood, &tubes);
     Ok(Twigs {
         error: NEAR,
@@ -219,9 +233,10 @@ impl<'a> Tree<'a> {
         })
     }
 
-    /// Its wood in groups of `size`, and what the tubes of it cover.
-    fn wood(&self, size: f64) -> (Wood<'_>, Cover) {
-        let wood = Wood::new(self.curve, size * THIN, size * STRAY, size);
+    /// Its wood for groups of `size`, its twigs gathered as `gather` says, and
+    /// what the tubes of it cover.
+    fn wood(&self, size: f64, gather: Gather) -> (Wood<'_>, Cover) {
+        let wood = Wood::new(self.curve, size * THIN, size * STRAY, gather);
         let mut cover = self.empty.clone();
         wood.cover_tubes(&mut cover);
         (wood, cover)
@@ -239,43 +254,84 @@ impl<'a> Tree<'a> {
     /// it one by one. `widths` are those of the twigs and the leaves of the
     /// step before, and become its own.
     fn step(&self, size: f64, widths: &mut [f64; 2]) -> (Step, bool) {
+        let groups = self.groups(size, [1.0; 2], true);
+        *widths = self.widths(&groups, *widths);
+        let fine = match groups.leafy().next() {
+            None => groups.wood.kept() * 2 >= self.curve.runs.len(),
+            Some(_) => groups.leafy().all(|(c, p)| p.len() * 2 >= c.len()),
+        };
+        (self.drawn(size, &groups, *widths), fine)
+    }
+
+    /// The tree in groups of `size`, its leaves and its twigs `by` as wide.
+    fn groups(&self, size: f64, by: [f64; 2], parted: bool) -> Groups<'_> {
         // Twigs are gathered wider the more of the tree its leaves make up,
         // which hide them: up to twice as wide, and no wider on a bare one.
         let leafy = 1.0 - self.bare / self.whole.max(self.bare).max(1.0);
-        let (wood, tubes) = self.wood(size * (1.0 + leafy));
-        let crowns: [Option<(&Crown, Pieces)>; 2] = self
-            .crowns
-            .each_ref()
-            .map(|c| c.as_ref().map(|c| (c, c.pieces(size))));
-        let held = || crowns.iter().flatten();
-        let shown = |[twigs, wide]: [f64; 2]| {
-            let mut cover = tubes.clone();
-            wood.cover_sticks(twigs, &mut cover);
-            held().for_each(|(c, p)| c.cover_pieces(p, wide, &mut cover));
+        let twigs = size * (1.0 + leafy);
+        let gather = Gather {
+            size: twigs * by[1],
+            parted,
+            tips: parted || self.crowns.iter().all(Option::is_none),
+        };
+        let (wood, tubes) = self.wood(twigs, gather);
+        let crowns = self.crowns.each_ref();
+        Groups {
+            wood,
+            tubes,
+            crowns: crowns.map(|c| c.as_ref().map(|c| (c, c.pieces(size * by[0])))),
+        }
+    }
+
+    /// The widths of its twigs and its leaves, tried first at `from`, at which
+    /// `groups` show what the tree does.
+    fn widths(&self, groups: &Groups, from: [f64; 2]) -> [f64; 2] {
+        if groups.leafy().next().is_none() {
+            return [self.twigs(&groups.wood, &groups.tubes), 1.0];
+        }
+        both([self.whole, self.seen], from, &|widths| {
+            let mut cover = groups.tubes.clone();
+            groups.cover(widths, &mut cover);
             [cover.area(), cover.bare()]
-        };
-        *widths = match held().next() {
-            None => [self.twigs(&wood, &tubes), 1.0],
-            Some(_) => both([self.whole, self.seen], *widths, &shown),
-        };
-        let [twigs, wide] = *widths;
+        })
+    }
+
+    fn drawn(&self, size: f64, groups: &Groups, [twigs, wide]: [f64; 2]) -> Step {
         let mut foliage = StepFoliage::default();
-        for crown in &crowns {
+        for crown in &groups.crowns {
             foliage.flowers = foliage.placements.len();
             if let Some((c, pieces)) = crown {
                 c.write(pieces, wide, &mut foliage);
             }
         }
-        let fine = match held().next() {
-            None => wood.kept() * 2 >= self.curve.runs.len(),
-            Some(_) => held().all(|(c, p)| p.len() * 2 >= c.len()),
-        };
-        let step = Step {
+        Step {
             error: size,
+            far: size > self.across * COARSEST,
             foliage,
-            wood: wood.mesh(twigs, self.ages, f64::INFINITY),
-        };
-        (step, fine)
+            wood: groups.wood.mesh(twigs, self.ages, f64::INFINITY),
+        }
+    }
+}
+
+/// A tree parted into the groups of one step, its thicker wood apart.
+struct Groups<'a> {
+    wood: Wood<'a>,
+    /// What that thicker wood covers.
+    tubes: Cover,
+    crowns: [Option<(&'a Crown<'a>, Pieces)>; 2],
+}
+
+impl<'a> Groups<'a> {
+    fn leafy(&self) -> impl Iterator<Item = &(&'a Crown<'a>, Pieces)> {
+        self.crowns.iter().flatten()
+    }
+
+    /// Covers all but the thicker wood, its twigs and its leaves this wide.
+    fn cover(&self, [twigs, wide]: [f64; 2], cover: &mut Cover) {
+        self.wood.cover_sticks(twigs, cover);
+        for (crown, pieces) in self.leafy() {
+            crown.cover_pieces(pieces, wide, cover);
+        }
     }
 }
 

@@ -19,6 +19,19 @@ const FEW: usize = 512;
 /// The angle in radians whose multiples lie evenly round a circle.
 const GOLDEN: f64 = 2.399963;
 
+/// How the thin twigs are gathered.
+#[derive(Clone, Copy)]
+pub(super) struct Gather {
+    /// The side of the boxes, one stick each.
+    pub(super) size: f64,
+    /// Whether a box whose stick would be thicker than wood drawn as it is
+    /// gives way to smaller ones.
+    pub(super) parted: bool,
+    /// Whether a stick reaches as far out as any twig of its box, for a crown
+    /// with no leaves there to show its tips.
+    pub(super) tips: bool,
+}
+
 /// The stretch of a run between two of its points.
 struct Stretch {
     ends: [Vec3; 2],
@@ -63,8 +76,8 @@ fn thick(curve: &Curve, run: usize, thin: f64) -> usize {
 
 impl<'a> Wood<'a> {
     /// Tubes down to `thin` in radius that stray at most `stray`, and one
-    /// stick for the twigs of each box `size` across.
-    pub(super) fn new(curve: &'a Curve, thin: f64, stray: f64, size: f64) -> Self {
+    /// stick for the twigs of each box of `gather`.
+    pub(super) fn new(curve: &'a Curve, thin: f64, stray: f64, gather: Gather) -> Self {
         let mut twigs = Vec::new();
         for (run, r) in curve.runs.iter().enumerate() {
             let from = thick(curve, run, thin).max(1) - 1;
@@ -85,10 +98,10 @@ impl<'a> Wood<'a> {
         let top = top.map_or(0, |i| i as u32);
         let middle = |s: &Stretch| s.ends[0].lerp(s.ends[1], 0.5);
         let middles: Vec<Vec3> = twigs.iter().map(middle).collect();
-        let (order, groups) = boxes(&middles, |i| twigs[i as usize].sky, size);
+        let (order, groups) = boxes(&middles, |i| twigs[i as usize].sky, gather.size);
         let mut sticks = Vec::with_capacity(groups.len());
         for g in groups {
-            gathered(&twigs, &order[g], top, size, thin, &mut sticks);
+            gathered(&twigs, &order[g], top, gather, thin, &mut sticks);
         }
         Self {
             sticks,
@@ -189,10 +202,18 @@ fn strokes(points: &[CurvePoint], least: f64, cover: &mut Cover) {
 
 /// The sticks for one box: one, or where that would be thicker than wood this
 /// step draws as it is, those of the smaller boxes in it.
-fn gathered(all: &[Stretch], group: &[u32], top: u32, size: f64, thin: f64, out: &mut Vec<Stick>) {
+fn gathered(
+    all: &[Stretch],
+    group: &[u32],
+    top: u32,
+    gather: Gather,
+    thin: f64,
+    out: &mut Vec<Stick>,
+) {
+    let size = gather.size;
     let wide = deep(group.iter().map(|&i| all[i as usize].sky));
-    let one = stick(all, group, top, size * wide);
-    if one.half <= thin * wide || group.len() == 1 {
+    let one = stick(all, group, top, size * wide, gather.tips);
+    if !gather.parted || one.half <= thin * wide || group.len() == 1 {
         return out.push(one);
     }
     let middle = |&i: &u32| all[i as usize].ends[0].lerp(all[i as usize].ends[1], 0.5);
@@ -204,14 +225,19 @@ fn gathered(all: &[Stretch], group: &[u32], top: u32, size: f64, thin: f64, out:
     );
     for part in parts {
         let part: Vec<u32> = order[part].iter().map(|&i| group[i as usize]).collect();
-        gathered(all, &part, top, size / 2.0, thin, out);
+        let gather = Gather {
+            size: size / 2.0,
+            ..gather
+        };
+        gathered(all, &part, top, gather, thin, out);
     }
 }
 
-/// The longest run in the box, from where it comes in to as far out as any;
+/// The longest run in the box, from where it comes in, with `tips` to as far
+/// out as any;
 /// in the box of the tree's highest twig, `top`, the run that ends there, or
 /// a longer side twig would take the leader's place and lower the tree.
-fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64) -> Stick {
+fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64, tips: bool) -> Stick {
     let at = |i: u32| &all[i as usize];
     let mut ends = [at(group[0]).ends[0]; 2];
     for run in group.chunk_by(|&a, &b| at(a).run == at(b).run) {
@@ -234,7 +260,7 @@ fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64) -> Stick {
         area += s.length() * (s.radii[0] + s.radii[1]) / 2.0;
         sky += s.length() * s.sky;
     }
-    if !group.contains(&top) {
+    if tips && !group.contains(&top) {
         ends[1] += out * past;
     }
     Stick {

@@ -121,12 +121,14 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
   for (const part of [whole, ...steps.flatMap(s => s.parts)]) part.traverse(o => { o.castShadow = o.receiveShadow = true; });
   /** Looks from turn `k` of `sides`, the sun behind the camera or, at -1,
    * before it, `metre` pixels a metre, from as far as a usual game camera sees
-   * that many. Returns the picture's side in pixels. A picture of a part of
-   * the tree is `half` metres to its edge. */
-  const look = (k, sides, side, metre, half = extent) => {
+   * that many, or `above` it from straight overhead. Returns the picture's side
+   * in pixels. A picture of a part of the tree is `half` metres to its edge. */
+  const look = (k, sides, side, metre, half = extent, above = false) => {
     const turn = (k + 0.3) / sides * 2 * Math.PI, toward = new Vector3(Math.cos(turn), 0, Math.sin(turn)), away = 1500 / metre;
     Object.assign(camera, { fov: 2 * Math.atan(half / away) * 180 / Math.PI, near: Math.max(away - 3 * extent, away / 20), far: away + 3 * extent }).updateProjectionMatrix();
-    camera.position.copy(middle).addScaledVector(toward, away);
+    camera.up.set(0, 1, 0);
+    if (above) camera.up.copy(toward).negate();
+    camera.position.copy(middle).addScaledVector(above ? new Vector3(0, 1, 0) : toward, away);
     camera.lookAt(middle);
     sun.position.copy(middle).addScaledVector(toward, side * 3 * extent).add(new Vector3(0, 2.4 * extent, 0));
     return Math.ceil(2 * half * metre);

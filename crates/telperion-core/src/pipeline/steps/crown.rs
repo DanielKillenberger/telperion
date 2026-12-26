@@ -19,6 +19,8 @@ use crate::{
 };
 use std::ops::Range;
 
+mod balance;
+
 /// The share whose multiples lie evenly between nought and one.
 const GOLDEN: f64 = 0.618_033_988_749_894_9;
 
@@ -38,6 +40,8 @@ pub(super) struct Crown<'a> {
     held: (Vec3, Vec3),
     /// Where each one's coarsest mesh lies, weighted by its area.
     spreads: Vec<Spread>,
+    /// What the faces of its leaf look at, for `balance`.
+    looks: Vec<Vec3>,
 }
 
 /// The leaves of a group together.
@@ -53,6 +57,8 @@ pub(super) struct Sum {
 pub(super) struct Pieces {
     pub(super) order: Vec<u32>,
     pub(super) groups: Vec<Range<usize>>,
+    /// The leaf whose face each takes, where that is not its largest.
+    faces: Vec<u32>,
 }
 
 impl Pieces {
@@ -94,14 +100,12 @@ impl<'a> Crown<'a> {
             facing: None,
             held: (low.lerp(high, 0.5), (high - low) * 0.5),
             spreads: Vec::new(),
+            looks: Vec::new(),
         };
         let all = crown.meshes[0].len();
-        let whole = crown.piece([255, 255], all);
-        let open = Spread::of(&whole);
+        let open = Spread::of(&crown.piece([255, 255], all));
         if bare == 0 {
-            let along = open.axes(Vec3::Y, Vec3::Z).0[0];
-            let looks = crown.meshes[0].looks(&whole);
-            crown.facing = Facing::of(element, along, looks);
+            crown.facing = crown.faced();
         }
         crown.spreads = (0..crown.matrices.len())
             .map(|i| {
@@ -117,6 +121,13 @@ impl<'a> Crown<'a> {
             })
             .collect();
         Some(crown)
+    }
+
+    /// How the blades of its coarsest mesh lean.
+    fn faced(&self) -> Option<Facing> {
+        let whole = self.piece([255, 255], self.meshes[0].len());
+        let along = Spread::of(&whole).axes(Vec3::Y, Vec3::Z).0[0];
+        Facing::of(self.element, along, self.meshes[0].looks(&whole))
     }
 
     pub(super) fn len(&self) -> usize {
@@ -207,6 +218,7 @@ impl<'a> Crown<'a> {
         Pieces {
             groups: boxes.groups(size),
             order: boxes.order,
+            faces: Vec::new(),
         }
     }
 
@@ -291,13 +303,9 @@ impl<'a> Crown<'a> {
         }
     }
 
-    /// Calls `each` with every piece's group, its mesh, its points and its fit.
-    fn fitted(
-        &self,
-        pieces: &Pieces,
-        wide: f64,
-        mut each: impl FnMut(&[u32], (&[u32], &[u32]), &[Vec3], &Fit),
-    ) {
+    /// Calls `each` with every piece's group, its mesh, how many parts of that
+    /// it has and what share they are, and its own shape.
+    fn each(&self, pieces: &Pieces, mut each: impl FnMut(&[u32], (&Mesh, usize), f64, &Own)) {
         let whole = |parts| Own::of(self.piece([255, 255], parts));
         let grown: Vec<Own> = (1..=self.meshes[0].len()).map(whole).collect();
         for group in &pieces.groups {
@@ -312,10 +320,24 @@ impl<'a> Crown<'a> {
                 developed = Own::of(self.piece(stage, parts));
                 &developed
             };
-            let sum = self.sum(group, own.axes[0]);
-            let fit = self.fit(group, &sum, own, mesh.share(stage, parts), wide);
-            each(group, mesh.first(parts), &own.points, &fit);
+            each(group, (mesh, parts), mesh.share(stage, parts), own);
         }
+    }
+
+    /// Calls `each` with every piece's group, its mesh, its points and its fit.
+    fn fitted(
+        &self,
+        pieces: &Pieces,
+        wide: f64,
+        mut each: impl FnMut(&[u32], (&[u32], &[u32]), &[Vec3], &Fit),
+    ) {
+        let mut faces = pieces.faces.iter();
+        self.each(pieces, |group, (mesh, parts), share, own| {
+            let mut sum = self.sum(group, own.axes[0]);
+            sum.largest = faces.next().copied().unwrap_or(sum.largest);
+            let fit = self.fit(group, &sum, own, share, wide);
+            each(group, mesh.first(parts), &own.points, &fit);
+        });
     }
 
     /// How far the largest element reaches from its middle.

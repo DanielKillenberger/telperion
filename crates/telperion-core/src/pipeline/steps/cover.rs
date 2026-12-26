@@ -49,7 +49,9 @@ type Point = [f64; 3];
 /// One view's samples, a row of bits after another.
 #[derive(Clone)]
 struct View {
+    /// The way its samples and its rows run.
     across: Vec3,
+    up: Vec3,
     rows: Vec<[u64; WORDS]>,
     /// Those of the rows asked at which wood is seen, no leaf before it.
     bare: Vec<[u64; WORDS]>,
@@ -78,6 +80,7 @@ impl Cover {
                 let turn = std::f64::consts::PI * (k as f64 + turn) / look.views as f64;
                 View {
                     across: Vec3::new(turn.cos_fixed(), 0.0, turn.sin_fixed()),
+                    up: Vec3::Y,
                     rows: vec![[0; WORDS]; look.side],
                     bare: vec![[0; WORDS]; asked],
                     near: vec![f32::MIN; asked * look.side],
@@ -97,6 +100,17 @@ impl Cover {
     pub(super) fn turned(&self, turn: f64) -> Self {
         let reach = self.look.side as f64 / (2.0 * self.scale);
         Self::new(self.centre, reach, turn, self.look)
+    }
+
+    /// One empty view that holds as much from straight above.
+    pub(super) fn above(&self) -> Self {
+        let reach = self.look.side as f64 / (2.0 * self.scale);
+        let look = Look { views: 1, ..QUICK };
+        let mut out = Self::new(self.centre, reach, 0.25, look);
+        for v in &mut out.views {
+            v.up = v.across.cross(Vec3::Y);
+        }
+        out
     }
 
     /// Metres between two samples.
@@ -128,11 +142,11 @@ impl Cover {
 
     fn seen(&self, view: usize, p: Vec3) -> Point {
         let (p, half) = ((p - self.centre) * self.scale, self.look.side as f64 / 2.0);
-        let across = self.views[view].across;
+        let View { across, up, .. } = self.views[view];
         [
             p.dot(across) + half,
-            p.y + half,
-            p.dot(across.cross(Vec3::Y)),
+            p.dot(up) + half,
+            p.dot(across.cross(up)),
         ]
     }
 
@@ -195,14 +209,13 @@ impl Cover {
         let side = self.look.side;
         let half = side as f64 / 2.0;
         for view in 0..self.views.len() {
-            let across = self.views[view].across;
-            let eye = across.cross(Vec3::Y);
+            let View { across, up, .. } = self.views[view];
+            let eye = across.cross(up);
             let reach =
                 |along: Vec3| sides.map(|s| s.dot(along).abs()).iter().sum::<f64>() * self.scale;
             let ends = |at: f64, r: f64| span(at - r, at + r, side);
             let [x, y, near] = self.seen(view, centre);
-            let (Some((x0, x1)), Some((y0, y1))) =
-                (ends(x, reach(across)), ends(y, reach(Vec3::Y)))
+            let (Some((x0, x1)), Some((y0, y1))) = (ends(x, reach(across)), ends(y, reach(up)))
             else {
                 continue;
             };
@@ -218,7 +231,7 @@ impl Cover {
                         continue;
                     }
                     let metres = |v: usize| (v as f64 + 0.5 - half) / self.scale;
-                    let at = self.centre + across * metres(x) + Vec3::Y * metres(y);
+                    let at = self.centre + across * metres(x) + up * metres(y);
                     let past = wood.map_or(f64::NEG_INFINITY, |wood| wood / self.scale);
                     if meets(at, eye, past) {
                         v.rows[y][x / 64] |= bit;

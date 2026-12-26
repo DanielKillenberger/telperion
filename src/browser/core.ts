@@ -111,6 +111,10 @@ export interface SurfaceChunk {
  * the pixels a metre spans there is under the size a group may have. */
 export interface TreeStep {
   error: number;
+  /** Whether its groups are wider than an eighth of the tree. Such a step is
+   * for a tree a few pixels tall, some 100 to 270 triangles where it is 15 to
+   * 20. A game chooses by `error` alone and needs this for nothing. */
+  far: boolean;
   /** The leaves, then from vertex `flowers` on the flowers. `placements`
    * holds the leaf or flower each vertex stands for, which its colour varies
    * by, and `coords` its place on that leaf, as `TreeOutput`'s own do.
@@ -295,7 +299,7 @@ export class TreeEngine {
     this.check(e.build());
     const transfer = performance.now();
     type Range = [first: number, end: number, error: number];
-    const { steps, twigs, foliageLevels, organLevels, ...rest } = this.metadata() as Diagnostics & { steps: { error: number; flowers: number }[]; twigs: { error: number; under: number } | null; foliageLevels: Range[]; organLevels: Range[] };
+    const { steps, twigs, foliageLevels, organLevels, ...rest } = this.metadata() as Diagnostics & { steps: { error: number; far: boolean; flowers: number }[]; twigs: { error: number; under: number } | null; foliageLevels: Range[]; organLevels: Range[] };
     const diagnostics: Diagnostics = rest;
     const f32 = (slot: number) => new Float32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const u8 = (slot: number) => new Uint8Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
@@ -316,7 +320,7 @@ export class TreeEngine {
       if (result.organ) result.organ.limbIds = u32(32);
       result.motion = new TreeMotion(this.moving(diagnostics.revision), f32(33), u32(34));
     }
-    if (outputs.steps) result.steps = { levels: steps.map((s, k) => this.step(k, s.error, s.flowers)), mask: this.mask(), ...(twigs && { twigs: { ...this.step(steps.length, twigs.error, 0), under: twigs.under } }) };
+    if (outputs.steps) result.steps = { levels: steps.map((s, k) => this.step(k, s)), mask: this.mask(), ...(twigs && { twigs: { ...this.step(steps.length, twigs), under: twigs.under } }) };
     if (outputs.structure) result.structure = { values: f64(6), topology: u32(7), roots: { stations: f64(38), ends: u32(39) } };
     if (diagnostics.field) result.field = {
       ...structuredClone(diagnostics.field),
@@ -336,13 +340,14 @@ export class TreeEngine {
     return { edge: Math.sqrt(alpha.length), texels, uv: coords.map((c, i) => i % 2 ? 0.5 + 0.5 * c : c) };
   }
   /** Step `k` copied out of the core. */
-  private step(k: number, error: number, flowers: number): TreeStep {
+  private step(k: number, { error, far = false, flowers = 0 }: { error: number; far?: boolean; flowers?: number }): TreeStep {
     const e = this.e;
     const own = <T extends { slice(): T }>(type: new (b: ArrayBuffer, at: number, n: number) => T, field: number) =>
       new type(e.memory.buffer, e.step_ptr(k, field) >>> 0, e.step_len(k, field)).slice();
     const mesh = (at: number) => ({ positions: own(Float32Array, at), normals: own(Int8Array, at + 1), indices: own(Uint32Array, at + 2) });
     return {
       error,
+      far,
       foliage: { ...mesh(0), coords: own(Float32Array, 3), placements: own(Uint32Array, 4), skyVisibility: own(Uint8Array, 5), flowers },
       wood: { ...mesh(6), barkAges: own(Uint8Array, 9), skyVisibility: own(Uint8Array, 10) },
     };
