@@ -37,36 +37,36 @@ The order follows two questions: how much does the item falsify "every tree is g
 | Year switches on trunk branches | `propose.rs:886` | Not tested alone |
 | Leader hesitation above 2.8 m | `sinks.rs:196` | Birch and oak about 0.2 m taller |
 | Reach wall of conifers | `pass2.rs:257` | Spruce 9.7 to 12.8 m wide, still a cone |
-| Second and third count of the brighter side | `sinks.rs:177`, `pass2.rs:156` | Little |
+| Second and third count of the brighter side | `sinks.rs:177`, `pass2.rs:156` | Not tested alone; with the first count off as well, little |
 | Sine waves in drawn twigs | `twig_steer.rs:396` | Nothing visible |
 
-All in `crates/telperion-core/src/pipeline/grow/`. Real causes that stay: `wanderRadPerM` for crooked stems, the light field for the brighter side, the yearly climate draw for good and bad years, `apicalControl` for the cone. Rare forks come back with a cause in "missing causes" 4.
+All in `crates/telperion-core/src/pipeline/grow/`. Real causes that stay: `wanderRadPerM` for crooked stems, the light field for the brighter side, the yearly climate draw for good and bad years, `apicalControl` for the cone. The leader hesitation is the one device here with a real event behind it, a lost top bud. Its gates go now, or it waits until that event has a cause ("missing causes" 4).
 
 **Cost.** Mostly deletion. No public name changes, but every seeded tree does. The spruce needs its width refitted, best together with item 5. **This is the cheapest gain in the list.**
 
 ## 3. A tip gives up by vigour
 
-**Now.** `sympodialOrderDecay` cuts the chance that a tip dies by its branch order squared. Order is a label a tree does not know. It still carries the oak: without it, 10.4 m become a 6.3 m mop, because the same abortion rate hits every fine twig. `crownArrest` lowers a drawn ceiling at a height in metres and does the reverse of its name on birch and oak. `apicalRelaxHeightM` is a third line in metres.
+**Now.** `sympodialOrderDecay` cuts the chance that a tip dies by its branch order squared. Order is a label a tree does not know. It still carries the oak: without it, 10.4 m become a 6.3 m mop, because nothing then holds back abortion on the side branches; age and height still act. `crownArrest` lowers a drawn ceiling at a height in metres and does the reverse of its name on birch and oak. `apicalRelaxHeightM` is a third line in metres.
 
 **Cause.** A weak, shaded or short shoot loses its tip more or less often than a strong one; the grower knows each shoot's vigour. The top flattens when height slows water, which `heightScale` already does.
 
-**Draft.** Make abortion depend on the shoot's own vigour and remove `sympodialOrderDecay`. Remove `crownArrest`: 0.1 m or less on maple, beech and cherry; the palmlike and swollen presets were not measured alone. Replace `apicalRelaxHeightM` with a share of `heightScale`, or with age.
+**Draft.** Make abortion depend on the shoot's own vigour and remove `sympodialOrderDecay`. Remove `crownArrest`: 0.1 m or less on maple, beech and cherry; the palmlike and swollen presets were not measured alone. Remove `apicalRelaxHeightM` too: at zero the code already uses `heightScale` in its place.
 
 **Unknown.** The direction and strength of the link to vigour has no source yet. It needs one before the spec is ready.
 
 ## 4. The tree one sees is the tree that grew
 
-**Now.** Twigs, sprays and leaves are laid on the grown wood at draw time and give no shade, weight or cost back. So rows acting there change the picture and not the tree: `basalShedding` takes 77 % of a birch's leaves and its trunk stays as thick; `twigReachM` makes six times the twigs on the same trunk.
+**Now.** The grower counts leaf area and fine wood in bulk, with their shade, weight and cost. The twigs and leaves one sees are laid on at draw time, and what drawing adds or takes away is not reported back. So rows acting there change the picture and not the tree: `basalShedding` takes 77 % of a birch's leaves and its trunk stays as thick; `twigReachM` makes six times the twigs on the same trunk.
 
 **Draft, in two steps.**
 1. Delete what hides or invents: `basalShedding` (height above ground), `apicalTuft`, `axillaryFlush` (three hand-placed blades in each axil, uncounted leaf area), `twigRadialScale`, `twigPlagiotropy`, `twigLightSeek`, `limbClumping` with `clumpSystemOrder` and `clumpNeighbours`, `leafSplay`, the overlap discount (`foliage_pack.rs:528`, up to about 3.4 times the shoots).
-2. Take twig length, forking and leaf spacing from causes the grower has: yearly shoot length, bud readiness, `internodeLength` (a row today that grown trees never read). Then `twigReachM` and `twigForkProb` go too.
+2. Fix the multipliers `twigReachM` and `twigForkProb` at neutral and drop the rows. The formulas under them already use shoot length, buds, vigour and light, and stay. The same holds for `twigPlagiotropy` and `twigLightSeek` in step 1. Take leaf spacing from `internodeLength`, a row grown trees never read today.
 
 **Shipped species.** Presets that lean on these look thinner or fuller. The open spec `every-leaf-a-conifer-grows-is-drawn` covers part of this for conifers and should come first.
 
 ## 5. Boughs rise by set-point and weight
 
-**Now.** `boughUpturn` bends a branch up by its distance from the trunk axis, with a half-way point in metres.
+**Now.** `boughUpturn` bends a branch up by its distance from the trunk axis, with a half-way point in metres. On drawn twigs the same row works along the twig's own length, so removing it also changes how twigs curve; that needs a look of its own.
 
 **Cause.** A branch has a set-point angle, sags under its weight, and rights itself with reaction wood. All three exist: `lateralAngleTarget`, sag with `moeGpa` and `rhoGreen`, `limbLift`.
 
@@ -76,8 +76,8 @@ All in `crates/telperion-core/src/pipeline/grow/`. Real causes that stay: `wande
 
 - **29 dead supernatural rows:** `primary/age0` to `age14`, and every `internode` age but 2, have no reader. `internode/age2` scales the whole tree and stops at 4 times. `flowering/age0` to `age14` collapse to their largest. Keep one scale and one flowering row. The parked spec `continuous-botanical-flowering-and-legacy-canopy-cleanup` already plans part.
 - **3 deprecated rows** (`canopy/spacing`, `clump`, `clumpSpan`): delete.
-- **`canopy/size`** does nothing on grown leaves; the open spec `the-size-row-acts-on-every-grown-tree-or-goes-away` owns it.
-- **23 rows are the engine's** (mesh sides, instance limits, light model, date shown, seed). Move them to a drawing section, out of the tree's properties. `radii/trunkRadius` and `twig/diameter` promise wood and only size a box.
+- **`canopy/size`** does not size grown leaves, it only hides them at zero; the open spec `the-size-row-acts-on-every-grown-tree-or-goes-away` owns it.
+- **26 rows are the engine's** (mesh sides, instance limits, light model with `interiorDarkening`, `canopyNormal` and `lightWrap`, date shown, seed). Move them to a drawing section, out of the tree's properties. `radii/trunkRadius` and `twig/diameter` promise wood and only size a box.
 - **Names:** `plateScale` and `lichenScale` say metres and are blend weights; `outward` means one thing on leaves and another on needles.
 
 ## 7. One template for all
@@ -88,13 +88,13 @@ A palmate leaf always has the same seven rays (`leaf_bake.wgsl:35`), whatever `l
 
 These may be summaries. They still fail where a term follows something no tree knows:
 
-- **The lamp as north:** stains, bleaching, moss and fruit blush follow the sun of the moment (`skin.wgsl:238`, `bark.wgsl:310`). Use a fixed north.
+- **The lamp as north:** stains, bleaching, moss and fruit blush follow the sun of the moment (`skin.wgsl:238`, `bark.wgsl:310`). Use a side of the site that stays put. Moss wants damp and shade, bleaching and blush want sun, so one compass direction does not serve all.
 - **The list as a cause:** a forest tree's colour comes from its index (`forest_leaf.wgsl:304`); leaf bronze and colour patches come from world position (`foliage.wgsl:552`).
 - **Five even flutes** on every furrowed trunk (`fluting.rs:342`): delete; real flutes run under limbs, and `cambialFluting` has them.
 - **Lichen when `lichenStrength` is 0** (`bark.wgsl:496`): delete.
 - **Roots as sines** of fixed wavelength (`roots.rs:242`), and a foot flare set by hand. The strain at the collar could drive both flare and `roots/plate`.
 - **Bark age from girth and metres:** use the years the wood has. The open spec `bark-looks-its-age-and-no-two-trunks-carry-the-same-marks` owns this.
-- **Noise and painter's rows** (mottles, grain strengths, plate tints, `hueRange`, `canopyNormal`, `lightWrap`, `interiorDarkening`): delete or move to drawing. The Forest ignores several of them already, so the Studio and the Forest disagree.
+- **Noise and painter's rows** (mottles, grain strengths, plate tints, `hueRange`): name what each stands for, and delete those with no answer. The reviewer reads the mottles as fair summaries of uneven surfaces. The Forest ignores several of them already, so the Studio and the Forest disagree.
 
 ## 9. Wind from the wood
 
@@ -115,7 +115,7 @@ Gusts are sums of fixed sines. Sway uses made-up exponents and tight limits, so 
 
 ## The supernatural field
 
-It stays, and it is well apart. Its 103 rows sit under one group with one switch. Every reader goes through `applied()`, `scale()` or `reflection()` in `supernatural.rs`, or tests the switch, and no leak into a natural tree was found. Two small faults: its values are still range-checked while it is off, and the note on `maxWritheMagnitude` does not match the code. The 256-base limit on palm stems (`leaf_bases.rs:38`) is another matter: the date palm already sits on it, against the rule of no artificial limits.
+It stays, and it is well apart. Its 103 rows sit in two groups, each with its own switch: 98 under `/supernatural` and 5 under `/skeleton/bias/supernatural`. Turning one off does not turn off the other. Every reader goes through `applied()`, `scale()` or `reflection()` in `supernatural.rs`, or tests its switch, and no leak into a natural tree was found. Two small faults: its values are still range-checked while it is off, and the note on `maxWritheMagnitude` does not match the code. The 256-base limit on palm stems (`leaf_bases.rs:38`) is another matter: the date palm already sits on it, against the rule of no artificial limits.
 
 ## Decisions for the owner
 
@@ -123,4 +123,4 @@ It stays, and it is well apart. Its 103 rows sit under one group with one switch
 2. **Delete the hidden devices of item 2 now, before any row changes?** Recommended: yes. Every seed changes, no name does.
 3. **Remove or rename public rows once, together, before 1.0?** Recommended: yes, in one change with one migration note, after items 1 and 3 to 5 have settled which rows go.
 4. **Should drawn twigs and leaves come only from what grew?** Recommended: yes for step 1 of item 4; decide step 2 after its cost is measured.
-5. **Move the engine's 23 rows out of the tree's properties?** Recommended: yes.
+5. **Move the engine's 26 rows out of the tree's properties?** Recommended: yes.
