@@ -28,17 +28,17 @@ Minutes of each part in two full runs on 26 Dec 2026, the two attempts of [run 5
 | 3, Yoshino cherry | 17.8 | 11.7 | 11.0 | 18.5 |
 | 4, Norway spruce by the nodes | 22.8 | 17.8 | 10.8 | 23.5 |
 
-In one piece, `bindings` took 58.2 minutes and `three-newest` 37.1 in the last run before ([run 52010165465](https://github.com/DanielKillenberger/telperion/actions/runs/52010165465/attempts/1)). The bar of 25 minutes holds, with 1.5 to spare on the slowest runner seen: the same part took from 10.8 to 23.5 minutes, because GitHub's runners differ by up to two times. Drawing several trees at once on one runner gained nothing, since the software renderer already uses every core.
+In one piece, `bindings` took 58.2 minutes and `three-newest` 37.1 in the last run before ([run 52010165465](https://github.com/DanielKillenberger/telperion/actions/runs/52010165465/attempts/1)). The bar of 25 minutes holds, with 1.5 to spare on the slowest runner seen: the same part took from 10.8 to 23.5 minutes. Drawing several trees at once on one runner gained nothing, since the software renderer already uses every core.
 
 ## Minutes from push to green (R6)
 
-A run's own time, from its start to its last job, on 26 Dec 2026.
+A run's own time, from its start to its last job, on 26 Dec 2026. The runs before are pushes of such a change. Those after stand for one, as the notes below say. The time of a push that starts every suite is in pull request #411.
 
 | Change | Before | After |
 |---|---|---|
 | Scripts and docs only | 32.5, 32.7, 31.9, 25.3 (#399, #401 twice, #403) | 4.0 |
 | `packages/three`, with three seeds for each young tree | 65.3, 59.6 (#393 twice) | 23.9, 24.4 |
 
-- The 4.0 is the second attempt of run 52010165465: the same inputs again, so every suite with a receipt was skipped, as for a change that touches none of them. What is left is the package and the native harness.
-- The 23.9 and 24.4 are the two runs of R4. Both browser jobs ran in full, and the node suite, about 10 minutes beside them, was skipped by its receipt.
+- The 4.0 is the second attempt of run 52010165465: no push, but the same inputs again, so that every suite with a receipt was skipped, as for a change that touches none of them. What was left is the package and the native harness.
+- The 23.9 and 24.4 are the two runs of R4, a push and its rerun. Both browser jobs ran in full. The node suite was skipped by its receipt, which a change to `packages/three` would not allow; it runs beside them and took 9.9 minutes in run 52010165465.
 - A pull request reads its own receipts and master's. After a merge that changes the inputs, others run both jobs until master's own run is green.

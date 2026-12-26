@@ -64,7 +64,7 @@ const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan 
 /* A tree that takes a runner a quarter of an hour is `alone`: CI draws each of
  * those in a job of its own and all others in the first, and STEPS_PART names
  * the job, as in 2/4. */
-const young = JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
+const all = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
   { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, alone: true },
   // Not the shipped seed: one cherry in ten and two bare oaks in ten have a
   // topmost twig that a step draws four pixels off (26 Dec 2026).
@@ -74,9 +74,10 @@ const young = JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
   // The shader language of WebGPURenderer, drawn on its WebGL backend.
   { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, api: 'nodes', alone: true },
 ]));
-const [part, parts] = (process.env.STEPS_PART ?? '').split('/').map(Number), alone = young.filter(tree => tree.alone);
-if (parts && !(parts === alone.length + 1 && part >= 1 && part <= parts)) throw Error(`part ${part}/${parts} is none of the ${alone.length + 1} parts`);
-const trees = grown ? GROWN : !parts ? young : part === 1 ? young.filter(tree => !tree.alone) : [alone[part - 2]];
+const alone = all.filter(tree => tree.alone), named = process.env.STEPS_PART;
+const parts = [all.filter(tree => !tree.alone), ...alone.map(tree => [tree])], part = parts.findIndex((_, i) => named === `${i + 1}/${parts.length}`);
+if (named && part < 0) throw Error(`${named} is none of the ${parts.length} parts`);
+const trees = named ? parts[part] : all;
 const args = (process.env.STEPS_ARGS ?? (grown ? ON_CARD : undefined))?.split(' ') ?? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const within = (share, [low, high]) => share >= low && share <= high;
 const mean = values => values.reduce((sum, v) => sum + v, 0) / values.length;
