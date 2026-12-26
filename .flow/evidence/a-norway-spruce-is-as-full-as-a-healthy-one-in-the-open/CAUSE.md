@@ -96,6 +96,19 @@ Light is inside the test's bar everywhere, at its edge (.80) at 12 years from 50
 
 The first lies in the exception `packages/three/README.md` names for a spruce's finest steps (10 to 13 %). The second is new. The shipped spruce passes the bar once as well: 111.0 % at 30 years in groups of 10 cm, where the proposed one reads 109.4 %.
 
+On WebGPU, the same ages: cover 98.9 to 100.2 %, from one side never under 96.7 %. The step at 60 years reads 108.3 % there and passes. Two are just past the bar: 110.1 % with the sun at 30 years in groups of 7 cm, and 89.6 % against the sun (90 % allowed) at 12 years in groups of 40 cm, from 100 m.
+
+At 25 and 40 years down to 7 cm, both renderers: cover 99.0 to 100.3 %, outline within two pixels. Past the bar with the sun: groups of 7 cm (110.6 to 112.8 %), and at 40 years groups of 1.60 m from 400 m, 113.4 % on WebGL and 111.1 % on WebGPU. The steps of 25 years that were too dark against the sun on WebGPU (87 to 89 % allowed until now) read 93.6 to 96.9 % and need no exception.
+
+**The bright far steps are not one tree's.** With the sun, WebGL, four seeds (the preset's own, 1, 2, 3), both sets of rows on the final law:
+
+| Step | Shipped | Proposed |
+| --- | --- | --- |
+| 40 years, 1.60 m, from 400 m | 105.3, 106.2, 102.6, 108.8 (mean 105.7) | 113.4, 109.2, 109.7, 111.0 (mean 110.8) |
+| 60 years, 2.26 m, from 566 m | 105.6, 113.7, 105.4, 108.7 (mean 108.4) | 111.3, 110.7, 112.8, 106.5 (mean 110.3) |
+
+So the shipped spruce passes the bar there too, on another seed. The fuller one is 2 to 5 points brighter. Both steps are named in the README and the step test, and are measured again once the coarser steps for games have merged.
+
 **Triangles of the preset's own seed**, all steps together. It costs more than the mean of the ten above:
 
 | Age | Finest step | Shipped | Proposed | More |
@@ -106,6 +119,28 @@ The first lies in the exception `packages/three/README.md` names for a spruce's 
 | 60 | 20 cm | 415k | 441k | 6 % |
 
 Asked for 7 cm at 30 years, the shipped tree stops at 10 cm; the proposed one makes the 7 cm step, 315k triangles more.
+
+The 36 % at 30 years is accepted (host, 26 Dec): the shipped tree is cheaper because a quarter of its leaf is not drawn, and the 7 cm step is built only when asked for.
+
+**Between those ages it costs more than a quarter too.** All steps to 20 cm, ten seeds:
+
+| Age | Leaf not drawn, shipped / proposed | Triangles, shipped | Proposed | More | Preset's own seed |
+| --- | --- | --- | --- | --- | --- |
+| 20 | 23 / 4 % | 38k | 51k | 34 % | 42k to 64k, 52 % |
+| 25 | 29 / 4 % | 63k | 80k | 27 % | 70k to 98k, 40 % |
+| 40 | 18 / 0 % | 180k | 192k | 7 % | 206k to 229k, 11 % |
+
+**On a web page**, one tree's `ThreeForest` with its outputs let go, the preset's own seed, headless Chromium after a collection. The reading lies 7 to 10 MB above the README's for the shipped rows (30, 100 and 200 where it says 23, 93 and 190), so 7 is taken off:
+
+| | 25 y | 40 y | 60 y |
+| --- | --- | --- | --- |
+| `finest` 0.07, shipped, as the README had it | 23 MB | 93 MB | 190 MB |
+| `finest` 0.07, proposed | 51 | 123 | 232 |
+| `finest` 0.2, shipped, as the README had it | 15 | 45 | 93 |
+| `finest` 0.2, proposed | 24 | 59 | 111 |
+| every needle drawn, million triangles, shipped / proposed | 54 / 108 | 190 / 257 | 384 / 447 |
+
+At 25 years it doubles: the new tree also makes the 7 cm step, 222k triangles, which the shipped one does not reach. The README recommends `finest: 0.07`. A shoot at its finest is 1,600 triangles, before 2,336. The README's forest of 11 models (549 MB, and its times) has not been measured again; it needs the card alone and waits for the far steps.
 
 ## The causes
 

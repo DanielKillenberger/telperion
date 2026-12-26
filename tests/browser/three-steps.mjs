@@ -26,18 +26,23 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   'oregon-white-oak at 40, groups of 1.13 m': { with: [0.9, 1.12] },
   'oregon-white-oak at 40, webgpu, groups of 1.13 m': { with: [0.9, 1.13] },
   'norway-spruce at 25, groups of 0.10 m': { with: [0.9, 1.11] },
-  'norway-spruce at 25, webgpu, groups of 1.13 m': { against: [0.87, 1.1] },
-  'norway-spruce at 25, webgpu, groups of 0.80 m': { against: [0.89, 1.1] },
-  'norway-spruce at 25, webgpu, groups of 0.40 m': { against: [0.88, 1.1] },
-  'norway-spruce at 40, groups of 0.10 m': { with: [0.9, 1.11] },
+  'norway-spruce at 25, groups of 0.07 m': { with: [0.9, 1.13] },
+  'norway-spruce at 25, webgpu, groups of 0.07 m': { with: [0.9, 1.11] },
   'norway-spruce at 40, groups of 0.07 m': { with: [0.9, 1.13] },
-  'norway-spruce at 40, webgpu, groups of 0.07 m': { with: [0.9, 1.12] },
+  'norway-spruce at 40, webgpu, groups of 0.07 m': { with: [0.9, 1.11] },
+  // The fuller spruce, 113.4, 111.1 and 111.3 %. The one before read 105.3 % at
+  // 40 years and 104.8 % at 60, and 113.7 % at 60 on another seed.
+  'norway-spruce at 40, groups of 1.60 m': { with: [0.9, 1.14] },
+  'norway-spruce at 40, webgpu, groups of 1.60 m': { with: [0.9, 1.12] },
+  'norway-spruce at 60, groups of 2.26 m': { with: [0.9, 1.12] },
 };
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 /** A needle is a few millimetres wide: only a sharper picture reads its light right. */
 /* In every step a forest asks for, down to groups of 7 cm. */
 const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-pine', 40, 480], ['oregon-white-oak', 40, 240], ['silver-birch', 40, 480], ['yoshino-cherry', 40, 480]]
-  .flatMap(([presetId, age, dense]) => ['webgl', 'webgpu'].map(api => ({ presetId, age, dense, api, finest: 0.07 })));
+  .flatMap(([presetId, age, dense]) => ['webgl', 'webgpu'].map(api => ({ presetId, age, dense, api, finest: 0.07 })))
+  // Its far steps alone: the near ones take minutes.
+  .concat({ presetId: 'norway-spruce', age: 60, dense: 480, api: 'webgl', finest: 1.5 });
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
 const grown = process.env.STEPS_TREES === 'grown';
 const trees = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
