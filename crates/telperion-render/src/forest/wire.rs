@@ -317,6 +317,11 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
     for _ in 0..n_coords {
         coords.push(r.f32()?);
     }
+    if n_coords != 0 && n_coords != 2 * n_pos {
+        return Err(RenderError::InvalidInput(
+            "element coordinates out of step with its vertices".into(),
+        ));
+    }
     let n_lidx = r.count(4)?;
     let mut level_indices = Vec::with_capacity(n_lidx);
     for _ in 0..n_lidx {
@@ -908,6 +913,9 @@ mod tests {
         let mut extra = bytes.clone();
         extra.push(0);
         assert!(decode_tree_mesh(&extra).is_err());
+        let mut short = built.clone();
+        short.foliage.element.coords.pop();
+        assert!(decode_tree_mesh(&encode_tree_mesh(&short).unwrap()).is_err());
     }
 
     #[test]

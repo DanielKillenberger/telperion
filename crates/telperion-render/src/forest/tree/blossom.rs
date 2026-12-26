@@ -259,15 +259,13 @@ fn twigs(curve: &Curve, thin: f64) -> f64 {
 mod tests {
     use super::*;
 
-    /// As a page may send it: a vertex short of half its coordinate, and a
-    /// level that has no list of its own.
     #[test]
-    fn an_element_with_gaps_is_parted_all_the_same() {
+    fn a_level_without_a_list_of_its_own_is_parted_too() {
         let whole = Element {
             section_roundness: 0.0,
             positions: vec![Vec3::ZERO; 5],
             indices: vec![0, 1, 2, 2, 3, 4],
-            coords: vec![0.1, 0.0, 0.2, 0.0, 0.3, 0.0, 0.4, 0.0, 0.5],
+            coords: vec![0.1, 0.0, 0.2, 0.0, 0.3, 0.0, -0.4, 0.0, -0.5, 0.0],
             anatomy: None,
             level_indices: Vec::new(),
             levels: vec![Level {
