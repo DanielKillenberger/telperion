@@ -7,6 +7,7 @@ test.each([
   ["studio/index", "/", "og-telperion.jpg"],
   ["landscape/landscape", "/landscape", "og-landscape.jpg"],
   ["grove/grove", "/grove", "og-telperion.jpg"],
+  ["use/use", "/use", "og-telperion.jpg"],
 ])("%s exposes a static social preview", (page, route, card) => {
   const head = readFileSync(`apps/${page}.html`, "utf8").split("</head>")[0];
   const meta = Object.fromEntries(

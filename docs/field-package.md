@@ -105,7 +105,7 @@ its flowers where its foliage survives the thinning, and a cell with flowers
 alone, which no limb owns, always keeps them. The wood alone (`thin` left
 out) draws no flowers.
 
-Its dials are the ones `experiments/voxel-field` settled under fn-100:
+Its dials are the ones settled under fn-100:
 
 - `woodCutoff`, in metres of radius: wood draws where the cell's thickest
   wood is at least this, through any foliage. About 2 cm for a broadleaf

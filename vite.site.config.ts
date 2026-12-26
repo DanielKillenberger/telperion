@@ -8,7 +8,7 @@ import { defineConfig, type Plugin } from "vite";
 import { presetById } from "./src/browser/presets";
 import { alias } from "./vite.workspace";
 
-const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/grove/grove.html", "apps/gift/gift.html"];
+const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/grove/grove.html", "apps/gift/gift.html", "apps/use/use.html"];
 const probe = "apps/field-probe/field-probe.html", threeForest = "apps/three-forest/three-forest.html";
 
 /** The release and the commit of this build, for a report of a tree. */
@@ -31,6 +31,9 @@ function rewriteSitePath(pathname: string, probeOnly: boolean, built: boolean): 
   }
   if (clean === "/landscape" || clean === "/landscape.html") {
     return built ? "/landscape.html" : "/apps/landscape/landscape.html";
+  }
+  if (clean === "/use" || clean === "/use.html") {
+    return built ? "/use.html" : "/apps/use/use.html";
   }
   if (!probeOnly && GIFT_ROUTE.test(clean)) {
     return built ? "/gift.html" : "/apps/gift/gift.html";
