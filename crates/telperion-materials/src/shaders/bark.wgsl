@@ -162,7 +162,10 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     let axis = cross(n, t);
     let up = axis * sign(dot(axis, along));
     let z = sqrt(max(0.02, 1.0 - dot(xy, xy)));
-    let shallow = kept * skin * (0.32 + 0.24 * smoothstep(0.01, 0.05, radius));
+    // Wood thinner than one ridge has not split yet: only its skin shows, and
+    // the furrows open by degree over the thickness that opens their relief.
+    let split = mix(0.15, 1.0, smoothstep(1.0, 2.5, radius / max(ridge, 0.0001)));
+    let shallow = kept * skin * split * (0.32 + 0.24 * smoothstep(0.01, 0.05, radius));
     let ridged = smoothstep(0.0, 0.002, ridge);
     let view_facing = abs(dot(n, normalize(u.eye.xyz - world)));
     // Relax steep micro-normal tilt and fissure floor visibility near extreme grazing
