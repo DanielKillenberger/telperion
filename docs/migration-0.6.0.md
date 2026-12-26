@@ -17,6 +17,8 @@ For code that uses the `telperion` npm package. The two versions were run side b
 
 The growth laws changed, and most presets with them. The same preset, seed and age give another tree, also from a converted family. Nothing brings the old tree back. Look at each tree you placed by seed and choose again where needed. If one particular tree must stay, stay on 0.5.0. Within 0.6.0 the same family and seed give the same tree.
 
+**From 0.6.0 to 0.6.1** you change nothing: saved families and code stay valid. The same seed grows a slightly different tree once more, because spruce trunks no longer zigzag.
+
 Sizes moved too. At the preset's own age and seed, in metres of height: Oregon white oak 10.3 to 9.0, Norway spruce 12.5 to 19.2, Laurelin 22.8 to 29.7. Trees also have more wood triangles and take longer to grow; the [changelog](../CHANGELOG.md) has the numbers.
 
 ## Saved families

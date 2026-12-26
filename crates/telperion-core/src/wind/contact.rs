@@ -59,6 +59,29 @@ impl Contact {
         }
     }
 
+    /// Centre, radius and push, for a solver on another thread: `from_parts`
+    /// reads back this very contact.
+    pub fn parts(&self) -> [f64; PACKED] {
+        let ([x, y, z], [px, py, pz]) = (self.centre, self.push);
+        [x, y, z, f64::from(self.radius), px, py, pz]
+    }
+
+    /// The contact `parts` names, refused as `new` refuses one.
+    pub fn from_parts(parts: [f64; PACKED]) -> Result<Self> {
+        let [x, y, z, radius, px, py, pz] = parts;
+        let whole = parts.iter().all(|v| v.is_finite()) && radius as f32 > 0.0;
+        whole
+            .then_some(Self {
+                centre: [x, y, z],
+                radius: radius as f32,
+                push: [px, py, pz],
+            })
+            .ok_or_else(|| Error::InvalidValue {
+                field: "contact.parts",
+                value: format!("{parts:?}"),
+            })
+    }
+
     /// Reads contacts packed as `PACKED` floats each, refusing the whole
     /// array when its length is not a multiple of `PACKED` or any contact
     /// is invalid.

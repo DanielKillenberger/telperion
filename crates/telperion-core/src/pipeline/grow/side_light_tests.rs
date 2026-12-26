@@ -124,7 +124,7 @@ fn side_lit_saplings_lean_to_the_open_side_from_the_first_years() {
 #[test]
 fn a_stem_that_does_not_seek_light_ignores_its_side() {
     let mc = ModelConstants::default();
-    let steer = |phototropism: f64, grad_light: V3| {
+    let pull = |phototropism: f64, grad_light: V3| {
         let tree = sapling(Preset::EuropeanBeech, Some(phototropism));
         let cand = SinkCandidate {
             kind: SinkKind::Apex,
@@ -152,13 +152,13 @@ fn a_stem_that_does_not_seek_light_ignores_its_side() {
             &mc,
         );
         match plan[0] {
-            CandPlan::Apex { steer, .. } => steer,
+            CandPlan::Apex { pull, .. } => pull,
             _ => unreachable!(),
         }
     };
     let side = [1. / (2. * CELL), 0., 0.];
-    assert_eq!(steer(0., side), steer(0., [0.; 3]));
-    assert!(steer(0.3, side)[0] > steer(0.3, [0.; 3])[0] + 0.2);
+    assert_eq!(pull(0., side), pull(0., [0.; 3]));
+    assert!(pull(0.3, side)[0] > pull(0.3, [0.; 3])[0] + 0.2);
 }
 
 #[test]

@@ -90,7 +90,13 @@ The field reads the drawn tree (`pipeline/field.rs`): each solved node's tapered
 During annual growth, the carbon solver prices extensions and stores the
 fine shoots as counts. `grow/shoot.rs` supplies extension, expected lateral
 buds, the launch frame and steering to both the structural proposal and the
-final realization. The gravity response falls to half at 40% of the primary diameter
+final realization. Righting, light, the shoot's own weight and its wander add
+up to one steady pull, per metre of new wood. The heading follows the exact
+course of a shoot under that pull all along its length (`shoot::course`): it
+nears the pull's direction and never swings past it, however long the year's
+shoot, and a short or weakly pulled shoot turns by pull times length. A
+terminal bud that hesitates sets out aside, and its shoot rights itself from
+there. The gravity response falls to half at 40% of the primary diameter
 and approaches zero on thick wood. Positive values bend a shoot down.
 
 Conversion inserts a parent station at the bud, independent of the launch
@@ -120,7 +126,7 @@ The flowers are a second foliage (`Outputs::organ`, `TreeMesh::organ`), none whe
 
 - It hides the same sky, seen from six sides. The width is fitted until it does.
 - Its `deviation` is how far a part's outline leaves its own, or the width it gained on either side if that is more, counted double on a long needle. `select.wgsl` draws the coarsest level that stays under half a pixel.
-- It keeps the finest level's mean colour. Each blade faces as its part does, its edges turned out as far as that plant's own needles, scales or leaflets are round (`turns` in `crates/telperion-materials/src/frame.rs`), and as many show their upper side alone, or their underside alone, as the finest parts do (`leaf_front`). `crates/telperion-render/tests/element_steps.rs` measures the plant alone, before black ground: within 6 % over three suns, and within 8 % under each.
+- It keeps the finest level's mean colour. Each blade faces as its part does, its edges turned out as far as that plant's own needles, scales or leaflets are round (`turns` in `crates/telperion-materials/src/frame.rs`), and as many show their upper side alone, or their underside alone, as the finest parts do (`leaf_front`). `crates/telperion-render/tests/element_steps.rs` measures the plant alone, before black ground: within 6 % over three suns, and within 8 % under each. The coarsest step of a leaf of 24 leaflets is further off, 7.5 % and 9 %.
 
 The coarser levels of a flower follow the same rule (`bloom/cover.rs`): its petals are sized to hide the finest petals' sky, and its stamens are fewer and wider, never left out. The finest level and the far card stay as grown. No species, parameter or tree size is named anywhere in it.
 
@@ -217,6 +223,14 @@ The CPU mesh is written in chunks of at most 65,536 vertices (`SurfaceChunk`, fn
 Furrowed bark has one relief (`bark-relief-that-is-clean-close-and-lasts-with-distance`). A point of the bark stands `bark_relief_metres * height` off the smooth wood along its normal, `height` read from the bark atlas. `bark_mesh_share` says how much of that the mesh carries: all of it on furrowed wood too stout to bear leaves, none on twigs, papery bark and ridges under 5 mm, which keep the traced ray. The ray cuts only what the mesh leaves, so no furrow is cut twice. Vertices stand four pixels apart and never closer than 5 mm (`bark_mesh_spacing`); the height is read at the atlas level as wide as that spacing, and past half a ridge the mesh hands the relief to the shaded normal by degree. No distance in metres takes part. The sides and pieces double as the eye nears, so vertices nest. Rings and stretches of a cluster that stand outside the view are cut eight times coarser. A view past its budget keeps the relief at scale 2, spaces it twice as wide at 4 and leaves it to the ray at 8. In the forest a segment of 512 vertices or more is emitted in slices of four rings by a second indirect dispatch, because one workgroup walking a whole trunk segment held the frame at 1 m. The shaded normal is the smooth wood's plus the atlas's slope. The sun's map holds the smooth wood, and the bark shades itself by its march towards the sun. A curve whose bark carries relief (`Curve::sine_furrow`) drops the coarse mesh's sine lobes, in the drawn mesh and in the fillets cut against it, since a skirt fitted to lobes nobody draws stands proud of the trunk. A skirt reads its bearer's bark through `Curve::bark_chart`, where the bearer draws it, the flare's fan towards its roots included, and stands no lower than the bearer until it has left it (`bark_skirt_lift`). The screen's occlusion and the bark's own see the same furrow, so the deeper holds, not their product (`bark_probe`); a furrow's shaded wall takes light from the sunlit wall across it (`bark_bounce`).
 
 A view's budget is its pixels times a bound a pixel on rings, vertices, tube indices and ribbon indices (host decision 19, `curve/target.rs`). A view past its budget is drawn at a coarser scale and reports it. Points, records, vertices and indices are each bound in two slices of at most WebGPU's default 128 MB, so the same passes bind in a browser (host decision 21).
+
+### Near trees off the page's thread
+
+A browser forest draws each near tree in full detail in one of 16 slots, and two things about them are worked out in workers so that the page's thread only hands bytes over.
+
+Their detail: `WebTreeWorker.refineHero` answers with a packet (`forest/wire/detail.rs`) whose arrays are already the card's bytes: the wood, the crown leaf by leaf and its groups. A tree packed with its detail (`packTree`, `takeHero`) is drawn once for both. The page passes it to `submitHeroMeshBytes`, or to `stageHero` for the next year of a tree that grows, and each picture writes at most an upload budget of it (`set_upload_budget`; the browser's is 2 MB) into a spare slot. The tree keeps its coarser state until the detail is whole and posed, then changes in one picture (`forest/streaming/staging.rs`). The 17th slot's memory is the price.
+
+Their sway: `NearWind` (`packages/render/near-wind.ts`) carries one request at a time to a worker that steps every near tree's limbs, and the answer is drawn from the next picture on (`forest/near_wind.rs`). The picture, its shadows and contacts read that one pose. A late answer covers all the time since the last, so the sway never runs slow, and a tree's generation keeps an answer from another tree that took its slot. `NearWind.settle()` waits for the pose of the exact clock, for a still that repeats. A renderer nobody sends away, the native one among them, steps the sway itself as before.
 
 ## Steps
 

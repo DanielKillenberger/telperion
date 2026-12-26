@@ -21,7 +21,7 @@ use telperion_core::{
 };
 
 use super::{
-    build_morph_bundle, cluster, fit, sync_slice, ClusterNodeGpu, ClusterSpan, CrownLeaf,
+    build_morph_bundle, cluster, fit, reserve, sync_slice, ClusterNodeGpu, ClusterSpan, CrownLeaf,
     MorphTarget, Slot, Stream, CLUSTER_LEVELS, CLUSTER_NODE_BYTES, CROWN_LEAF_BYTES,
     DEFAULT_PAGE_BYTES,
 };
@@ -309,11 +309,6 @@ fn joined(curve: &Curve) -> Result<()> {
 }
 
 impl PackedFoliage {
-    /// What its leaves and groups take in memory.
-    pub(crate) fn packed_bytes(&self) -> usize {
-        self.leaves.len() * size_of::<CrownLeaf>() + self.nodes.len() * size_of::<ClusterNodeGpu>()
-    }
-
     /// The crown of `foliage` in its `groups`, or leaf by leaf below them if
     /// `whole` or so small that groups would save little. `owners` holds the
     /// limb of each leaf.
@@ -447,6 +442,7 @@ impl FoliagePage {
 pub(crate) const DETAIL_PAGE_FLAG: u32 = 0x8000_0000;
 
 /// One Hero's crown, leaf by leaf, on the GPU.
+#[derive(Default)]
 pub(crate) struct DetailFoliagePage {
     placements: Option<Owned>,
     clusters: Option<Owned>,
@@ -454,45 +450,23 @@ pub(crate) struct DetailFoliagePage {
 }
 
 impl DetailFoliagePage {
-    pub(crate) fn new() -> Self {
-        Self {
-            placements: None,
-            clusters: None,
-            generation: 0,
-        }
-    }
-
-    pub(crate) fn upload(&mut self, gpu: &Gpu, crown: &PackedFoliage, max_bytes: u64) {
-        if crown.leaves.is_empty() {
+    /// Makes room for `leaves` leaves under `nodes` groups, whose bytes the
+    /// caller writes into the buffers after.
+    pub(crate) fn reserve(&mut self, gpu: &Gpu, leaves: u64, nodes: u64, limit: u64) {
+        if leaves == 0 {
             return;
         }
         let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST;
-        let none = [ClusterNodeGpu::default()];
-        let nodes = match crown.nodes.is_empty() {
-            true => &none[..],
-            false => &crown.nodes[..],
+        let mut hold = |slot: &mut Option<Owned>, label, bytes| {
+            if reserve(gpu, slot, label, usage, bytes, limit) {
+                self.generation = next_foliage_page_gen();
+            }
         };
-        let mut changed = sync_slice(
-            gpu,
-            &mut self.placements,
-            "detail foliage placements",
-            usage,
-            bytemuck::cast_slice(&crown.leaves),
-            0,
-            max_bytes,
-        );
-        changed |= sync_slice(
-            gpu,
-            &mut self.clusters,
-            "detail foliage clusters",
-            usage,
-            bytemuck::cast_slice(nodes),
-            0,
-            max_bytes,
-        );
-        if changed {
-            self.generation = next_foliage_page_gen();
-        }
+        let bytes = leaves * CROWN_LEAF_BYTES;
+        hold(&mut self.placements, "detail foliage placements", bytes);
+        // A small crown has no groups, and its binding still one node.
+        let bytes = nodes.max(1) * CLUSTER_NODE_BYTES;
+        hold(&mut self.clusters, "detail foliage clusters", bytes);
     }
 
     pub(crate) fn placements_buffer(&self) -> Option<&wgpu::Buffer> {

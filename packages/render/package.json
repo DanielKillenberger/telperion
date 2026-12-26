@@ -17,6 +17,7 @@
     "./rust-stage": "./rust-stage.ts",
     "./latest-build": "./latest-build.ts",
     "./module": "./module.ts",
+    "./near-wind": "./near-wind.ts",
     "./camera": "./camera.ts",
     "./contact": "./contact.ts",
     "./environment": "./environment.ts",
