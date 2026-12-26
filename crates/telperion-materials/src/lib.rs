@@ -49,7 +49,10 @@ pub mod wgsl {
 
     /// Composed WGSL module for the 4-pass fracture bark compute bake.
     pub fn bark_bake_module() -> String {
-        format!("{MATERIAL_BAKE}\n{BARK_BAKE}")
+        format!(
+            "{}\n{BARK_BAKE}",
+            MATERIAL_BAKE.replace("z: vec4f }", "z: vec4f, w: vec4f }")
+        )
     }
 
     /// Composed WGSL module for the 1024² SDF leaf compute bake.
@@ -186,7 +189,9 @@ mod tests {
                     ..m
                 },
             ] {
-                assert_eq!(inputs::peel_inputs(&dormant, 7), [[0.0; 4]; 4]);
+                let mut asleep = [[0.0; 4]; 4];
+                asleep[3][1] = m.plate_elongation as f32;
+                assert_eq!(inputs::peel_inputs(&dormant, 7), asleep);
             }
         }
     }
@@ -352,13 +357,13 @@ mod tests {
     fn anastomosing_ridge_field_is_periodic_continuous_and_scale_aware() {
         // Verify scale-aware tile physical dimensions: anchored at 0.36 x 0.48 m for
         // ridgeScale <= 0.03 m, scaling linearly up to 1.44 x 1.92 m for ridgeScale = 0.12 m.
-        let lo0 = cpu::bark::bark_tile_size(0.0);
+        let lo0 = cpu::bark::bark_tile_size(0.0, 3.44);
         assert!((lo0[0] - 0.36).abs() < 1e-5 && (lo0[1] - 0.48).abs() < 1e-5);
-        let lo = cpu::bark::bark_tile_size(0.03);
+        let lo = cpu::bark::bark_tile_size(0.03, 3.44);
         assert!((lo[0] - 0.36).abs() < 1e-5 && (lo[1] - 0.48).abs() < 1e-5);
-        let mid = cpu::bark::bark_tile_size(0.06);
+        let mid = cpu::bark::bark_tile_size(0.06, 3.44);
         assert!((mid[0] - 0.72).abs() < 1e-5 && (mid[1] - 0.96).abs() < 1e-5);
-        let coarse = cpu::bark::bark_tile_size(0.12);
+        let coarse = cpu::bark::bark_tile_size(0.12, 3.44);
         assert!((coarse[0] - 1.44).abs() < 1e-5 && (coarse[1] - 1.92).abs() < 1e-5);
 
         // Sweeping finely across q.x and q.y must keep edge_dist strictly C0-continuous

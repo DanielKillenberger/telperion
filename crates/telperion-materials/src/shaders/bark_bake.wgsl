@@ -87,9 +87,9 @@ fn stress_knot_warp(uv: vec2f) -> vec3f {
 }
 
 // Physical bark atlas tile dimensions (metres), matching `material_math.wgsl::bark_tile_size`.
-fn bake_tile_size(ridge: f32) -> vec2f {
+fn bake_tile_size(ridge: f32, stretch: f32) -> vec2f {
     let tile_x = clamp(ridge * 12.0, 0.36, 1.44);
-    return vec2f(tile_x, tile_x * (4.0 / 3.0));
+    return vec2f(tile_x, tile_x * (4.0 / 3.0) * stretch);
 }
 
 // 2D-periodic anisotropic Voronoi ridge-skeleton network on [0, 1)^2.
@@ -307,8 +307,11 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
 
     // Periodic helical tension weave + angular meso fracture jitter + branch-knot deflection.
     let helix = 0.026 * sin(TAU * uv.y + 1.15 * coarse) + 0.012 * cos(2.0 * TAU * uv.y - 0.85 * oblique);
-    let drift_x = helix * (1.0 - 0.65 * loose) + 0.022 * coarse + 0.013 * med + 0.009 * oblique
-        + knot.x * (1.0 - 0.65 * loose);
+    // A map drawn shorter on the wood leans its furrows further over, so their
+    // sway shrinks with it and they keep the slant they have at full height.
+    let sway = min(p.w.x, 1.0);
+    let drift_x = sway * (helix * (1.0 - 0.65 * loose) + 0.022 * coarse + 0.013 * med + 0.009 * oblique
+        + knot.x * (1.0 - 0.65 * loose));
     let drift_y = 0.026 * band(uv, vec2f(6.0, 4.0), pixel)
         + 0.007 * med + knot.y * (1.0 - 0.65 * loose);
     let q = uv + vec2f(drift_x, drift_y);
@@ -640,7 +643,7 @@ fn bake_surface(@builtin(global_invocation_id) id: vec3u) {
     let fb = load_wrap(height_in, p + vec2i( 0,  1), extent).y;
     let fg = 0.070 * vec2f(fr - fl, fb - ft);
 
-    let tile = bake_tile_size(params.x.x);
+    let tile = bake_tile_size(params.x.x, params.w.x);
     let relief_depth = max(0.0066, 0.45 * params.x.x);
     let normal = normalize(vec3f(-relief_depth * (vec2f(gx, gy) + fg) / (footprint * tile), 1.0));
 

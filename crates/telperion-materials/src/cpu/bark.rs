@@ -106,9 +106,16 @@ fn stress_knot_warp(ux: f32, uy: f32) -> [f32; 3] {
 
 /// Physical bark atlas tile dimensions (metres), matching `material_math.wgsl::bark_tile_size`.
 #[inline]
-pub fn bark_tile_size(ridge: f32) -> [f32; 2] {
+pub fn bark_tile_size(ridge: f32, elongation: f32) -> [f32; 2] {
+    bake_tile_size(ridge, (1.0 + elongation) / 4.44)
+}
+
+/// `bark_bake.wgsl::bake_tile_size`: `stretch` is the map's height on the wood
+/// over the 4:3 it is baked for.
+#[inline]
+fn bake_tile_size(ridge: f32, stretch: f32) -> [f32; 2] {
     let tile_x = (ridge * 12.0).clamp(0.36, 1.44);
-    [tile_x, tile_x * (4.0 / 3.0)]
+    [tile_x, tile_x * (4.0 / 3.0) * stretch]
 }
 
 #[inline]
@@ -358,7 +365,7 @@ fn colony(field: f32, coverage: f32, keep: f32) -> f32 {
 }
 
 #[inline]
-fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32; 4] {
+fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32; 4] {
     let px_x = v[0];
     let px_y = v[1];
     let px_z = v[2];
@@ -386,11 +393,13 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32;
 
     let helix =
         0.026 * (TAU * uy + 1.15 * coarse).sin() + 0.012 * (2.0 * TAU * uy - 0.85 * oblique).cos();
-    let drift_x = helix * (1.0 - 0.65 * loose)
-        + 0.022 * coarse
-        + 0.013 * med
-        + 0.009 * oblique
-        + knot[0] * (1.0 - 0.65 * loose);
+    let sway = v[12].min(1.0);
+    let drift_x = sway
+        * (helix * (1.0 - 0.65 * loose)
+            + 0.022 * coarse
+            + 0.013 * med
+            + 0.009 * oblique
+            + knot[0] * (1.0 - 0.65 * loose));
     let drift_y =
         0.026 * band(ux, uy, 6.0, 4.0, px, py) + 0.007 * med + knot[1] * (1.0 - 0.65 * loose);
     let qx = ux + drift_x;
@@ -788,7 +797,7 @@ pub fn bake_bark_maps(inputs: &BarkBakeInputs, edge: u32, include_mips: bool) ->
                 let fgx = 0.070 * (fr - fl);
                 let fgy = 0.070 * (fb - ft);
 
-                let tile = bark_tile_size(v[0]);
+                let tile = bake_tile_size(v[0], v[12]);
                 let relief_depth = 0.0066f32.max(0.45 * v[0]);
                 let nx_raw = -relief_depth * (gx + fgx) / (footprint * tile[0]);
                 let ny_raw = -relief_depth * (gy + fgy) / (footprint * tile[1]);
@@ -1000,10 +1009,9 @@ pub fn bark_coords_collar_cpu(
     circle: [f32; 2],
     along: f32,
     radius: f32,
-    ridge: f32,
+    tile: [f32; 2],
     flow: f32,
 ) -> [f32; 4] {
-    let tile = bark_tile_size(ridge);
     let arc_x = circle[0] * radius;
     let arc_y = circle[1] * radius;
     let macro_gate = smoothstep(0.08, 0.28, radius);
@@ -1081,8 +1089,8 @@ pub fn bark_skirt_lift_cpu(own: f32, bearer: f32, share: f32) -> f32 {
 
 /// CPU mirror of `material_math.wgsl::bark_mesh_lod`.
 #[inline]
-pub fn bark_mesh_lod_cpu(spacing: f32, ridge: f32, edge: u32) -> f32 {
-    (0.75 * spacing * edge as f32 / bark_tile_size(ridge)[0])
+pub fn bark_mesh_lod_cpu(spacing: f32, tile: [f32; 2], edge: u32) -> f32 {
+    (0.75 * spacing * edge as f32 / tile[0].min(tile[1]))
         .max(1.0)
         .log2()
 }

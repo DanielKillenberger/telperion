@@ -48,7 +48,8 @@ fn tree_bark(place: vec3f, chart: vec4f, normal: vec3f, eye: vec3f, sun: vec3f,
     let in = Varying(normal, place, vec3f(chart.x, circle), vec4f(radius, place.y, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
     let footprint = vec2f(length(dpdx(arc)) + length(dpdy(arc)), fwidth(chart.x));
     let flow = bark_flow(u.bark_detail.x) * papery_gate();
-    let frame = bark_frame_collar(place, in.surface, radius, u.bark_detail.x, bark_relief(radius, u.bark_detail.x) * flow);
+    let frame = bark_frame_collar(place, in.surface, radius, u.bark_detail.x, u.plate.y,
+        bark_relief(radius, u.bark_detail.x) * flow);
     let skin = hero_skin(in, frame, footprint, 0.0);
     let slope = bark_groove_slope(skin.groove, dpdx(place), dpdy(place));
     var bent = skin.sample.normal;
@@ -56,7 +57,8 @@ fn tree_bark(place: vec3f, chart: vec4f, normal: vec3f, eye: vec3f, sun: vec3f,
         bent = relief_normal(bent, place, dpdx(place), dpdy(place), slope.x, slope.y);
     }
     let finish = bark_light(bent, place, skin.colour, skin.sample, skin.rough, u.reflectance.x, 0.0, skin.cover,
-        skin.ridge, skin.uv, skin.blend, skin.footprint, u.inner_bark, u.weathering.w, skin.moss, u.bark_detail.x, arc, chart.x);
+        skin.ridge, skin.uv, skin.blend, skin.footprint, u.inner_bark, u.weathering.w, skin.moss,
+        bark_tile_size(u.bark_detail.x, u.plate.y), arc, chart.x);
     let recess = max(-skin.sample.height, 0.0);
     let cosine = max(dot(finish.normal, sun), 0.0);
     let floor_shade = 1.0 - u.bark_structure.y * bark_recess_loss(recess, cosine);

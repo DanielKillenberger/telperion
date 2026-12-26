@@ -183,8 +183,9 @@ pub extern "C" fn build() -> u32 {
     })
 }
 /// Bakes the two maps of a bark or a leaf `edge` texels a side, from the f32
-/// inputs in the request buffer: twelve are a bark's, twenty a leaf's (the
-/// build metadata's `maps`). Each map is RGBA8 and holds its mips one after
+/// inputs in the request buffer: sixteen are a bark's, twenty a leaf's (the
+/// build metadata's `maps`); twelve are a bark's stored by 0.6.2, whose
+/// plates had one shape. Each map is RGBA8 and holds its mips one after
 /// the other, down to one texel. The last tree built stays as it is.
 #[no_mangle]
 pub extern "C" fn bake(edge: u32) -> u32 {
@@ -202,7 +203,7 @@ fn maps(input: &[u8], edge: u32) -> Result<[Vec<u8>; 2]> {
     if !edge.is_power_of_two() || edge < 4 {
         return Err(Error::InvalidInput("a map's edge is a power of two from 4"));
     }
-    let values: Vec<f32> = input
+    let mut values: Vec<f32> = input
         .as_chunks()
         .0
         .iter()
@@ -211,6 +212,9 @@ fn maps(input: &[u8], edge: u32) -> Result<[Vec<u8>; 2]> {
     if values.iter().any(|v| !v.is_finite()) {
         return Err(Error::InvalidInput("a map's inputs are finite"));
     }
+    if values.len() == 12 {
+        values.extend([1.0, 0.0, 0.0, 0.0]);
+    }
     let baked = if let Ok(values) = values[..].try_into() {
         cpu::bake_bark_maps(&BarkBakeInputs { values }, edge, true)
     } else if let Ok(values) = values[..].try_into() {
@@ -218,7 +222,7 @@ fn maps(input: &[u8], edge: u32) -> Result<[Vec<u8>; 2]> {
         cpu::bake_leaf_maps(&LeafBakeInputs { values, geometry }, edge, true)
     } else {
         return Err(Error::InvalidInput(
-            "a bark's maps take twelve inputs and a leaf's twenty",
+            "a bark's maps take sixteen inputs and a leaf's twenty",
         ));
     };
     Ok([baked.atlas_a, baked.atlas_b])

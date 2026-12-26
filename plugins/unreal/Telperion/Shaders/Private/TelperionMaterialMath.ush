@@ -164,10 +164,10 @@ float bark_macro_slope_strength(float ridge_2, float furrow_1)
     return (desired / baked);
 }
 
-float2 bark_tile_size(float ridge_3)
+float2 bark_tile_size(float ridge_3, float elongation)
 {
     float tile_x = clamp((ridge_3 * 12.0), 0.36, 1.44);
-    return float2(tile_x, (tile_x * 1.3333334));
+    return float2(tile_x, ((tile_x * 1.3333334) * ((1.0 + elongation) / 4.44)));
 }
 
 float4 bark_bend(float4 uv)
@@ -180,30 +180,29 @@ float4 bark_bend(float4 uv)
     return (uv + float4(du.x, dv.x, du.y, dv.y));
 }
 
-float4 bark_coords(float2 circle_1, float along, float radius_4, float ridge_4)
+float4 bark_coords(float2 circle_1, float along, float radius_4, float2 tile)
 {
-    const float2 _e4 = bark_tile_size(ridge_4);
     float2 arc_3 = (circle_1 * radius_4);
     float macro_gate = smoothstep(0.08, 0.28, radius_4);
-    const float _e18 = bark_noise2_(float2(dot(arc_3, float2(0.62, -0.48)), ((along * 0.58) + 11.3)));
-    float macro_u = (_e18 - 0.5);
-    const float _e30 = bark_noise2_(float2((dot(arc_3, float2(-0.44, 0.66)) + 7.1), (along * 0.52)));
-    float macro_v = (_e30 - 0.5);
+    const float _e17 = bark_noise2_(float2(dot(arc_3, float2(0.62, -0.48)), ((along * 0.58) + 11.3)));
+    float macro_u = (_e17 - 0.5);
+    const float _e29 = bark_noise2_(float2((dot(arc_3, float2(-0.44, 0.66)) + 7.1), (along * 0.52)));
+    float macro_v = (_e29 - 0.5);
     float2 macro_warp = (float2((0.24 * macro_u), (0.22 * macro_v)) * macro_gate);
-    const float _e46 = bark_noise2_(float2(dot(arc_3, float2(5.1, 3.7)), (along * 2.3)));
-    float drift = (_e46 - 0.5);
-    float2 around = (((arc_3 / (_e4.x).xx) + ((0.114 * drift)).xx) + (macro_warp.x).xx);
-    float run = (((along / _e4.y) + (0.19 * drift)) + macro_warp.y);
-    float skew = (0.32 * (0.36 / _e4.x));
-    const float4 _e84 = bark_bend(float4(around.x, (run + (skew * arc_3.y)), (around.y + 0.37), ((run - (skew * arc_3.x)) + 0.57)));
-    return _e84;
+    const float _e45 = bark_noise2_(float2(dot(arc_3, float2(5.1, 3.7)), (along * 2.3)));
+    float drift = (_e45 - 0.5);
+    float2 around = (((arc_3 / (tile.x).xx) + ((0.114 * drift)).xx) + (macro_warp.x).xx);
+    float run = (((along / tile.y) + (0.19 * drift)) + macro_warp.y);
+    float skew = (0.32 * (0.36 / tile.x));
+    const float4 _e83 = bark_bend(float4(around.x, (run + (skew * arc_3.y)), (around.y + 0.37), ((run - (skew * arc_3.x)) + 0.57)));
+    return _e83;
 }
 
-float4 bark_coords_collar(float2 circle_2, float along_1, float radius_5, float ridge_5, float flow)
+float4 bark_coords_collar(float2 circle_2, float along_1, float radius_5, float2 tile_1, float flow)
 {
     float4 uv_1 = (float4)0;
 
-    const float4 _e5 = bark_coords(circle_2, along_1, radius_5, ridge_5);
+    const float4 _e5 = bark_coords(circle_2, along_1, radius_5, tile_1);
     uv_1 = _e5;
     float warp = (clamp(flow, 0.0, 1.0) * smoothstep(0.035, 0.12, radius_5));
     if ((warp > 0.001)) {
@@ -270,11 +269,11 @@ float3 cork_filtered(float2 p_3, float2 width)
     return float3((0.5 + (((value - 0.5) * mean.x) * mean.y)), ((grad * derivative) * mean.yx));
 }
 
-float3 cork(float2 uv_2, float cell_1, float2 width_1, float2 tile)
+float3 cork(float2 uv_2, float cell_1, float2 width_1, float2 tile_2)
 {
     float3 detail = (float3)0;
 
-    float2 scale_1 = (tile / (cell_1).xx);
+    float2 scale_1 = (tile_2 / (cell_1).xx);
     float2 pitch = (scale_1 * float2(1.65, 0.23));
     float2 bx = (width_1 * pitch);
     const float _e16 = bark_pass((0.5 * max(bx.x, bx.y)));
@@ -303,12 +302,12 @@ float3 cork(float2 uv_2, float cell_1, float2 width_1, float2 tile)
     return _e93;
 }
 
-float3 bark_micro_fibre(float2 uv_3, float2 width_2, float pixel, float ridged, float papery, float2 tile_1)
+float3 bark_micro_fibre(float2 uv_3, float2 width_2, float pixel, float ridged, float papery, float2 tile_3)
 {
     float3 out_v = (0.0).xxx;
 
     float orient = (ridged * (1.0 - (0.92 * papery)));
-    float2 t_scale = (tile_1 / float2(0.36, 0.48));
+    float2 t_scale = (tile_3 / float2(0.36, 0.48));
     float2 pitch_a = (lerp(float2(42.0, 290.0), float2(225.0, 38.0), orient) * t_scale);
     float2 box_a = (width_2 * pitch_a);
     const float _e29 = bark_pass((0.85 * max(box_a.x, box_a.y)));
@@ -361,9 +360,9 @@ float charlie_sheen_ndf(float rough_2, float nh)
     return (((2.0 + inv_r) * pow(sin2h, (0.5 * inv_r))) / 6.2831855);
 }
 
-float3 bark_rosette_chart(float2 p_uv, float2 w_uv, float fleck, float2 tile_2)
+float3 bark_rosette_chart(float2 p_uv, float2 w_uv, float fleck, float2 tile_4)
 {
-    float2 cells = (float2(11.0, 14.0) * (tile_2 / float2(0.36, 0.48)));
+    float2 cells = (float2(11.0, 14.0) * (tile_4 / float2(0.36, 0.48)));
     float foot_1 = max((w_uv.x * cells.x), (w_uv.y * cells.y));
     const float _e21 = bark_pass((foot_1 * 1.15));
     if ((_e21 <= 0.0)) {
@@ -397,7 +396,7 @@ float3 bark_rosette_chart(float2 p_uv, float2 w_uv, float fleck, float2 tile_2)
     return float3(lerp(0.038, (saturate(crust) * present), _e21), (dir.x * rim_slope), (dir.y * rim_slope));
 }
 
-float3 bark_rosette_patina(float4 uv_4, float blend, float4 width_3, float fleck_1, float2 tile_3, float2 arc, float along_2)
+float3 bark_rosette_patina(float4 uv_4, float blend, float4 width_3, float fleck_1, float2 tile_5, float2 arc, float along_2)
 {
     float3 r = (0.0).xxx;
 
@@ -408,12 +407,12 @@ float3 bark_rosette_patina(float4 uv_4, float blend, float4 width_3, float fleck
         return (0.0).xxx;
     }
     if ((blend < 1.0)) {
-        const float3 _e46 = bark_rosette_chart(uv_4.xy, width_3.xy, fleck_1, tile_3);
+        const float3 _e46 = bark_rosette_chart(uv_4.xy, width_3.xy, fleck_1, tile_5);
         r = _e46;
     }
     if ((blend > 0.0)) {
         float3 _e49 = r;
-        const float3 _e52 = bark_rosette_chart(uv_4.zw, width_3.zw, fleck_1, tile_3);
+        const float3 _e52 = bark_rosette_chart(uv_4.zw, width_3.zw, fleck_1, tile_5);
         r = lerp(_e49, _e52, blend);
     }
     float3 _e54 = r;
@@ -538,9 +537,9 @@ float bark_roughness_eval(float height_1, float detail_x, float detail_z, float 
     return saturate(((lerp(young_1, detail_x, age) + ((0.55 * variation) * cover_1)) - (0.28 * damp)));
 }
 
-float bark_relief_metres(float radius_7, float ridge_6, float furrow_3, float strength)
+float bark_relief_metres(float radius_7, float ridge_4, float furrow_3, float strength)
 {
-    const float _e6 = bark_depth(radius_7, ridge_6, furrow_3);
+    const float _e6 = bark_depth(radius_7, ridge_4, furrow_3);
     return ((1.8 * strength) * _e6);
 }
 
@@ -549,10 +548,10 @@ float bark_furrowed(float furrow_4)
     return smoothstep(0.14, 0.24, furrow_4);
 }
 
-float bark_mesh_share(float radius_8, float ridge_7, float furrow_5)
+float bark_mesh_share(float radius_8, float ridge_5, float furrow_5)
 {
     const float _e3 = bark_furrowed(furrow_5);
-    return ((_e3 * smoothstep(0.025, 0.065, radius_8)) * smoothstep(0.005, 0.01, ridge_7));
+    return ((_e3 * smoothstep(0.025, 0.065, radius_8)) * smoothstep(0.005, 0.01, ridge_5));
 }
 
 float bark_mesh_spacing(float pixel_1)
@@ -571,25 +570,24 @@ float bark_skirt_lift(float own, float bearer, float share_1)
     return lerp(level, max(level, bearer), smoothstep(0.0, 0.5, share_1));
 }
 
-float bark_mesh_follow(float spacing, float ridge_8)
+float bark_mesh_follow(float spacing, float ridge_6)
 {
-    return (1.0 - smoothstep(0.5, 1.0, (spacing / max(ridge_8, 0.0001))));
+    return (1.0 - smoothstep(0.5, 1.0, (spacing / max(ridge_6, 0.0001))));
 }
 
-float bark_mesh_lod(float spacing_1, float ridge_9, float edge)
+float bark_mesh_lod(float spacing_1, float2 tile_6, float edge)
 {
-    const float2 _e6 = bark_tile_size(ridge_9);
-    return log2(max((((0.75 * spacing_1) * edge) / _e6.x), 1.0));
+    return log2(max((((0.75 * spacing_1) * edge) / min(tile_6.x, tile_6.y)), 1.0));
 }
 
-float bark_relief_tilt(float metres, float ridge_10)
+float bark_relief_tilt(float metres, float ridge_7)
 {
-    return (metres / max(0.0066, (0.45 * ridge_10)));
+    return (metres / max(0.0066, (0.45 * ridge_7)));
 }
 
-float bark_pom_fade(float dist, float depth_m, float pixel_2, float radius_9, float ridge_11, float facing, float furrowed)
+float bark_pom_fade(float dist, float depth_m, float pixel_2, float radius_9, float ridge_8, float facing, float furrowed)
 {
-    float extent = (min(ridge_11, 0.085) * smoothstep(0.015, 0.11, radius_9));
+    float extent = (min(ridge_8, 0.085) * smoothstep(0.015, 0.11, radius_9));
     float resolved = smoothstep(0.6, 2.0, (depth_m / max(pixel_2, 1e-6)));
     float reach_1 = lerp((1.0 - smoothstep(3.5, 8.0, dist)), resolved, furrowed);
     const float _e30 = bark_pass((pixel_2 / max(0.0001, (0.84 * extent))));

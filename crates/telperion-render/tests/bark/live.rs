@@ -457,10 +457,10 @@ fn the_mesh_carries_furrows_both_ways_and_none_on_twigs_or_between_far_vertices(
     // The mesh's share of the depth the ray is given.
     let share = mesh_share(0.28, furrow);
     let taken = share * relief_metres(0.28, furrow, share)
-        * bark_ray_height(bark_coords_collar(circle, 1.0, 0.28, ridge,
+        * bark_ray_height(bark_coords_collar(circle, 1.0, 0.28, bark_tile_size(ridge, u.plate.y),
             bark_relief(0.28, ridge) * smoothstep(0.012, 0.032, ridge) * papery_gate()),
             bark_blend(circle), 0,
-            bark_mesh_lod(0.004, ridge, f32(textureDimensions(bark_atlas_a, 0).x)));
+            bark_mesh_lod(0.004, bark_tile_size(ridge, u.plate.y), f32(textureDimensions(bark_atlas_a, 0).x)));
     // A 10 mm ridge is finer than these twigs, so girth alone holds them still.
     u.bark_detail.x = 0.01;
     u.bark_detail.w = 1.0;
@@ -508,7 +508,7 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
     let low = mesh_lift(vec3f(1.5, angle, 0.22), 1.5, 0.004, 0.0);
     u.bark_detail.w = 0.90;
     let high = mesh_lift(vec3f(1.5, angle, 0.22), 1.5, 0.004, 0.0);
-    let h = abs(bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, u.bark_detail.x), 0.5, 0, 0.0));
+    let h = abs(bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, bark_tile_size(u.bark_detail.x, u.plate.y)), 0.5, 0, 0.0));
     result[id.x] = vec4f(low, high, h, 0.0);
 "#,
                 m.lenticel_density, m.lenticel_length, m.lenticel_strength, m.peel_curl
@@ -535,7 +535,7 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         512,
         r#"
     let angle = f32(id.x) * 6.2831853 / 512.0;
-    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, u.bark_detail.x), 0.5, 0, 0.0);
+    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, bark_tile_size(u.bark_detail.x, u.plate.y)), 0.5, 0, 0.0);
     result[id.x] = vec4f(h, 0.0, 0.0, 0.0);
 "#,
     );
@@ -544,12 +544,12 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         512,
         r#"
     let angle = f32(id.x) * 6.2831853 / 512.0;
-    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, u.bark_detail.x), 0.5, 0, 0.0);
+    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, bark_tile_size(u.bark_detail.x, u.plate.y)), 0.5, 0, 0.0);
     let ridge = u.bark_detail.x;
     let upper = bark_mesh_share(0.22, ridge, 0.16) * bark_relief_metres(0.22, ridge, 0.16, 1.0);
     let butt = bark_mesh_share(0.22, ridge, 1.0) * bark_relief_metres(0.22, ridge, 1.0, 1.0);
-    let d_upper = abs(bark_mesh_lift(vec3f(1.5, angle, 0.22), ridge, upper, 0.0, 0, 0.004, 0.0));
-    let d_butt = abs(bark_mesh_lift(vec3f(1.5, angle, 0.22), ridge, butt, 0.0, 0, 0.004, 0.0));
+    let d_upper = abs(bark_mesh_lift(vec3f(1.5, angle, 0.22), ridge, u.plate.y, upper, 0.0, 0, 0.004, 0.0));
+    let d_butt = abs(bark_mesh_lift(vec3f(1.5, angle, 0.22), ridge, u.plate.y, butt, 0.0, 0, 0.004, 0.0));
     result[id.x] = vec4f(h, d_upper, d_butt, 0.0);
 "#,
     );
@@ -594,10 +594,10 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
     let world = vec3f(0.18 * circle.x, 1.2, 0.18 * circle.y);
     let dx = vec3f(-circle.y, 0.0, circle.x) * 0.0003;
     let dy = vec3f(0.0, 0.0003, 0.0);
-    let uv = bark_coords(circle, 1.2, 0.18, u.bark_detail.x);
+    let uv = bark_coords(circle, 1.2, 0.18, bark_tile_size(u.bark_detail.x, u.plate.y));
     let ux = vec4f(0.0003 / 0.36, 0.0, 0.0003 / 0.36, 0.0);
     let uy = vec4f(0.0, 0.0003 / 0.48, 0.0, 0.0003 / 0.48);
-    let frame = BarkFrame(dx, dy, vec3f(0.0, 0.0, 0.0), vec3f(0.0003, 0.0, 0.0), vec2f(-circle.y, circle.x) * 0.0016, vec2f(0.0), uv, ux, uy);
+    let frame = BarkFrame(dx, dy, vec3f(0.0, 0.0, 0.0), vec3f(0.0003, 0.0, 0.0), vec2f(-circle.y, circle.x) * 0.0016, vec2f(0.0), uv, ux, uy, u.plate.y);
     let hit = BarkHit(surface, uv, 1.0);
     u.eye = vec4f(world.x, world.y, world.z - 0.45, 0.0);
     let near_s = bark_surface(surface, hit, 0.18, frame, n, u.bark_detail.x, 0.32, 0, vec2f(0.0), world, 0.0, 0.0, 0.0);

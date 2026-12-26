@@ -7,11 +7,11 @@ use telperion_core::{foliage::Element, material::MaterialParams};
 /// Default canonical resolution (1024×1024) matching WebGPU `material_atlas`.
 pub const CANONICAL_EDGE: u32 = 1024;
 
-/// 12 continuous `f32` inputs driving the 4-pass fracture bark synthesizer
+/// 13 continuous `f32` inputs, padded to whole vectors, driving the 4-pass fracture bark synthesizer
 /// (`bark_bake.wgsl` and `cpu::bake_bark_maps`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarkBakeInputs {
-    pub values: [f32; 12],
+    pub values: [f32; 16],
 }
 
 impl BarkBakeInputs {
@@ -32,6 +32,10 @@ impl BarkBakeInputs {
                 m.lichen_scale,
                 m.lichen_coverage,
                 peel,
+                (1.0 + m.plate_elongation) / 4.44,
+                0.0,
+                0.0,
+                0.0,
             ]
             .map(|x| x as f32),
         }
@@ -185,7 +189,13 @@ pub fn peel_inputs(m: &MaterialParams, seed: u32) -> [[f32; 4]; 4] {
     .into_iter()
     .any(|v| (v as f32) < f32::MIN_POSITIVE)
     {
-        return [[0.0; 4]; 4];
+        // Only the plates' own length is read on bark that sheds nothing.
+        return [
+            [0.0; 4],
+            [0.0; 4],
+            [0.0; 4],
+            [0.0, m.plate_elongation as f32, 0.0, 0.0],
+        ];
     }
     // Centre each specimen in a different part of the rest-space field. Use
     // 24 bits so the phase survives f32 transport through Unreal and WebGPU.

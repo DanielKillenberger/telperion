@@ -35,8 +35,8 @@ fn bark_groove(circle: vec2f, along: f32, radius: f32, footprint: vec2f) -> f32 
 
 fn bark_height(circle: vec2f, along: f32, radius: f32, furrow: f32, footprint: vec2f,
     groove: f32) -> f32 {
-    let tile = bark_tile_size(u.bark_detail.x);
-    let uv = bark_coords(circle, along, radius, u.bark_detail.x);
+    let tile = bark_tile_size(u.bark_detail.x, u.plate.y);
+    let uv = bark_coords(circle, along, radius, tile);
     let depth = parallax_scale(radius, furrow);
     let width = max(footprint.x / tile.x, footprint.y / tile.y) * f32(textureDimensions(bark_atlas_a, 0).x);
     let lod = log2(max(max(1.0, depth / 0.006), width));

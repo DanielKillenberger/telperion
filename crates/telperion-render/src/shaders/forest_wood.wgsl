@@ -120,7 +120,7 @@ fn chart_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32, mat: ForestMa
     let taken = bark_mesh_share(chart.z, ridge, furrow * tree.bark_relief_b.z)
         * bark_relief_metres(chart.z, ridge, furrow, mat.bark_extra.w);
     let flow = bark_relief(chart.z, ridge) * bark_flow(ridge);
-    return bark_mesh_lift(chart, ridge, taken, flow, i32(mat.atlas_layers.x), spacing, skirt);
+    return bark_mesh_lift(chart, ridge, mat.shedding[3].y, taken, flow, i32(mat.atlas_layers.x), spacing, skirt);
 }
 
 @vertex
@@ -437,7 +437,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let ridge_flow = bark_relief(radius, mat.bark_profile.x)
         * bark_flow(mat.bark_profile.x)
         * smoothstep(0.02, 0.14, furrow);
-    let frame = bark_frame_collar(in.world, in.surface, radius, mat.bark_profile.x, ridge_flow);
+    let frame = bark_frame_collar(in.world, in.surface, radius, mat.bark_profile.x, mat.shedding[3].y, ridge_flow);
     let w = in.radius_depth_height.w;
     let pr = in.parent.w/max(w, 0.001);
     var flow = 0.0;
@@ -446,7 +446,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
         flow = bark_relief(pr, mat.bark_profile.x)*bark_flow(mat.bark_profile.x)
             * smoothstep(0.02, 0.14, mix(mat.bark_detail.w, mat.bark_profile.z, pa));
     }
-    let parent = parent_frame(in.world, in.parent, w, mat.bark_profile.x, flow);
+    let parent = parent_frame(in.world, in.parent, w, mat.bark_profile.x, mat.shedding[3].y, flow);
     let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, mat.bark_profile.x, n, in.world, max(length(nx),length(ny)), frame);
     let ss = screen_occlusion(in.clip.xy, in.world);
     // The sun's map holds the smooth wood; the bark shades itself.
@@ -491,7 +491,8 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let finish = bark_light(sample.normal, in.world, bark.colour, sample,
         bark.rough, mat.bark_extra.x, sun_seen, bark.cover,
         bark.ridge, bark.uv, bark.blend, bark.footprint,
-        mat.inner_bark, mat.crown_shade.w, bark.moss, mat.bark_profile.x, arc, in.surface.x);
+        mat.inner_bark, mat.crown_shade.w, bark.moss,
+        bark_tile_size(mat.bark_profile.x, mat.shedding[3].y), arc, in.surface.x);
     let n_lit = finish.normal;
     let cosine = max(dot(n_lit, u.sun_direction.xyz), 0.0);
     let lit = max(dot(n, u.sun_direction.xyz), 0.0) * map_shadow;

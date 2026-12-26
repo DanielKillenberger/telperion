@@ -70,6 +70,7 @@ fn wood_ambient_ibl(n: vec3f, occlusion: f32, leaf: vec3f, direct: f32, ibl: vec
 struct BarkFrame {
     dx: vec3f, dy: vec3f, sx: vec3f, sy: vec3f,
     cx: vec2f, cy: vec2f, uv: vec4f, ux: vec4f, uy: vec4f,
+    elongation: f32,
 }
 
 // Convert circumferential and axial slopes to the screen basis already evaluated
@@ -81,23 +82,20 @@ fn peel_normal(frame: BarkFrame, arc: vec2f, world: vec3f, normal: vec3f, slope:
     return relief_normal(normal, world, frame.dx, frame.dy, dot(slope, sx), dot(slope, sy));
 }
 
-fn bark_frame_collar(world: vec3f, surface: vec3f, radius: f32, ridge: f32, flow: f32) -> BarkFrame {
+fn bark_frame_collar(world: vec3f, surface: vec3f, radius: f32, ridge: f32, elongation: f32,
+    flow: f32) -> BarkFrame {
     let circle = normalize(surface.yz);
-    let uv = bark_coords_collar(circle, surface.x, radius, ridge, flow);
+    let uv = bark_coords_collar(circle, surface.x, radius, bark_tile_size(ridge, elongation), flow);
     return BarkFrame(dpdx(world), dpdy(world), dpdx(surface), dpdy(surface),
-        dpdx(circle), dpdy(circle), uv, dpdx(uv), dpdy(uv));
-}
-
-fn bark_frame(world: vec3f, surface: vec3f, radius: f32, ridge: f32) -> BarkFrame {
-    return bark_frame_collar(world, surface, radius, ridge, 0.0);
+        dpdx(circle), dpdy(circle), uv, dpdx(uv), dpdy(uv), elongation);
 }
 
 // The atlas's slopes at the scale the mesh stands at, or the pixel's where
 // that is wider.
-fn bark_broad(uv: vec2f, x: vec2f, y: vec2f, layer: i32, ridge: f32) -> vec2f {
+fn bark_broad(uv: vec2f, x: vec2f, y: vec2f, layer: i32, tile: vec2f) -> vec2f {
     let edge = f32(textureDimensions(bark_atlas_a, 0).x);
     let pixel = log2(edge) + 0.25 * log2(max(dot(x, x) * dot(y, y), 1e-24));
-    let lod = max(bark_mesh_lod(bark_mesh_spacing(0.0), ridge, edge), pixel);
+    let lod = max(bark_mesh_lod(bark_mesh_spacing(0.0), tile, edge), pixel);
     return (textureSampleLevel(bark_atlas_a, bark_repeat, uv, layer, lod).xy - 128.0 / 255.0) * (255.0 / 127.0);
 }
 
@@ -167,6 +165,7 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     let split = mix(0.15, 1.0, smoothstep(1.0, 2.5, radius / max(ridge, 0.0001)));
     let shallow = kept * skin * split * (0.32 + 0.24 * smoothstep(0.01, 0.05, radius));
     let ridged = smoothstep(0.0, 0.002, ridge);
+    let tile = bark_tile_size(ridge, frame.elongation);
     let view_facing = abs(dot(n, normalize(u.eye.xyz - world)));
     // Relax steep micro-normal tilt and fissure floor visibility near extreme grazing
     // silhouettes (matching common.wgsl::relief_normal): at low incidence the nearer
@@ -180,14 +179,13 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
         // the grain finer than that keeps its own.
         let steeper = furrowed * kept * max(bark_relief_tilt(metres, ridge) - slope, 0.0);
         var broad = vec2f(0.0);
-        if (w < 1.0) { broad = bark_broad(uv.xy, x.xy, y.xy, layer, ridge) * vec2f(-circle.y, 1.0); }
+        if (w < 1.0) { broad = bark_broad(uv.xy, x.xy, y.xy, layer, tile) * vec2f(-circle.y, 1.0); }
         if (w > 0.0) {
-            broad = mix(broad, bark_broad(uv.zw, x.zw, y.zw, layer, ridge) * vec2f(circle.x, 1.0), w);
+            broad = mix(broad, bark_broad(uv.zw, x.zw, y.zw, layer, tile) * vec2f(circle.x, 1.0), w);
         }
         lean += broad * steeper;
     }
     var normal = normalize(n * z + t * lean.x + up * lean.y);
-    let tile = bark_tile_size(ridge);
     let width = abs(x) + abs(y);
     let cell = max(1.15 * grain.x, 1e-5);
     let micro = grain.y * kept * skin * smoothstep(0.0, 0.001, grain.x)
@@ -252,14 +250,15 @@ fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
 // height, before `spacing` costs it any. `skirt` is the bearer's share where wood
 // lying on its bearer reads the bearer's bark. It crosses those furrows at a
 // slant, its vertices drawn apart along the bearer, so it reads them coarser.
-fn bark_mesh_lift(chart: vec3f, ridge: f32, taken: f32, flow: f32,
+fn bark_mesh_lift(chart: vec3f, ridge: f32, elongation: f32, taken: f32, flow: f32,
     layer: i32, spacing: f32, skirt: f32) -> f32 {
     let metres = taken * bark_mesh_follow(spacing, ridge);
     if (metres <= 0.0) { return 0.0; }
     let circle = vec2f(cos(chart.y), sin(chart.y));
-    let uv = bark_coords_collar(circle, chart.x, chart.z, ridge, flow);
+    let tile = bark_tile_size(ridge, elongation);
+    let uv = bark_coords_collar(circle, chart.x, chart.z, tile, flow);
     let edge = f32(textureDimensions(bark_atlas_a, 0).x);
-    let lod = bark_mesh_lod(spacing * select(1.0, 2.5, skirt > 0.0), ridge, edge);
+    let lod = bark_mesh_lod(spacing * select(1.0, 2.5, skirt > 0.0), tile, edge);
     return metres * (bark_ray_height(uv, bark_blend(circle), layer, lod) + bark_skirt_proud(skirt));
 }
 
@@ -411,7 +410,7 @@ fn bark_trace(surface: vec3f, radius: f32, world: vec3f, n: vec3f, footprint: ve
     // Resolve a physical profile along the ray: 8 to 12 steps at a sharper
     // level near the eye, 4 further out, and none where `fade` has ended it.
     let close_pom = 1.0 - smoothstep(2.8, 4.5, distance_to_eye);
-    let tile = bark_tile_size(ridge);
+    let tile = bark_tile_size(ridge, frame.elongation);
     let width_px = max(footprint.x / tile.x, footprint.y / tile.y)
         * f32(textureDimensions(bark_atlas_a, 0).x);
     let far_lod = log2(max(max(1.0, depth / 0.006), 4.0 * distance_to_eye));
@@ -449,7 +448,7 @@ fn bark_light(n_in: vec3f, world: vec3f, colour: vec3f, sample: BarkSample,
     roughness: f32, f0: f32, shadow: f32, cover: f32,
     ridge_mature: f32, uv: vec4f, blend: f32, uv_width: vec4f,
     inner_bark: vec4f, weathering_strength: f32, moss_mask: f32,
-    ridge_scale: f32, arc: vec2f, along: f32) -> BarkLight {
+    tile: vec2f, arc: vec2f, along: f32) -> BarkLight {
     let light = u.sun_direction.xyz;
     let eye = u.eye.xyz - world;
     let dist_eye = length(eye);
@@ -492,7 +491,6 @@ fn bark_light(n_in: vec3f, world: vec3f, colour: vec3f, sample: BarkSample,
             * (1.0 - 0.85 * moss_mask)
             * close;
         if (crest_gate > 0.005) {
-            let tile = bark_tile_size(ridge_scale);
             let ros = bark_rosette_patina(uv, blend, uv_width, sample.detail.w, tile, arc, along);
             let rosette = ros.x * crest_gate;
             if (rosette > 0.001) {
@@ -566,19 +564,20 @@ struct ParentFrame { surface: vec3f, radius: f32, footprint: vec2f, frame: BarkF
 
 // Mask costly chart generation, then take derivatives in uniform control
 // flow. The second ray march and atlas reads run only on welded fragments.
-fn parent_frame(world: vec3f, weighted: vec4f, share: f32, ridge: f32, flow: f32) -> ParentFrame {
+fn parent_frame(world: vec3f, weighted: vec4f, share: f32, ridge: f32, elongation: f32,
+    flow: f32) -> ParentFrame {
     var p = vec4f(0.0);
     var circle = vec2f(0.0);
     var uv = vec4f(0.0);
     if (share > 0.001) {
         p = weighted/share;
         circle = normalize(p.yz);
-        uv = bark_coords_collar(circle, p.x, p.w, ridge, flow);
+        uv = bark_coords_collar(circle, p.x, p.w, bark_tile_size(ridge, elongation), flow);
     }
     let arc = circle*p.w;
     let footprint = vec2f(length(dpdx(arc))+length(dpdy(arc)), fwidth(p.x));
     let frame = BarkFrame(dpdx(world), dpdy(world), dpdx(p.xyz), dpdy(p.xyz),
-        dpdx(circle), dpdy(circle), uv, dpdx(uv), dpdy(uv));
+        dpdx(circle), dpdy(circle), uv, dpdx(uv), dpdy(uv), elongation);
     return ParentFrame(p.xyz, p.w, footprint, frame);
 }
 
