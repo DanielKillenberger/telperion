@@ -36,6 +36,17 @@ impl Camera {
             &look_at(self.position, self.target),
         )
     }
+
+    /// The furthest any direction has turned in view from `other` to here: a
+    /// point `r` away seems to have moved by `r` times this.
+    pub(crate) fn turned_from(&self, other: &Camera) -> f64 {
+        let (a, b) = (
+            look_at(self.position, self.target),
+            look_at(other.position, other.target),
+        );
+        let moved = (0..12).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>();
+        (0.5 * moved).sqrt()
+    }
 }
 
 /// How far the crown reaches in a direction. A tree fills its bounds the way a

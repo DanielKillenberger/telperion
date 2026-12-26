@@ -151,10 +151,70 @@ fn frustum_and_containment_helpers_distinguish_interior_edge_and_far_trees() {
 }
 
 #[test]
-fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
-    let Ok(gpu) = pollster::block_on(crate::device::Gpu::request(None)) else {
-        return;
+fn a_tree_behind_the_eye_casts_only_while_its_shadow_falls_in_view() {
+    let camera = cam(Vec3::new(0.0, 1.7, 0.0), Vec3::new(0.0, 1.7, -10.0));
+    let views = NearViews {
+        planes: vec![crate::select::frame::planes(&camera.view_projection(1.6))],
+        low: 0.0,
     };
+    let casts = |z: f64, azimuth: f64| {
+        let row = SceneRow {
+            sun_azimuth: azimuth,
+            sun_elevation: 45.0,
+            ..Default::default()
+        };
+        let (light, _) = fit_near_light(&row, &camera, forest_box(), NEAR_HALF_EXTENT_M);
+        let tree = Bounds {
+            min: Vec3::new(-3.0, 0.0, z - 3.0),
+            max: Vec3::new(3.0, 15.0, z + 3.0),
+        };
+        assert!(intersects_near_frustum(tree, &light));
+        views.meets_shadow(tree, &light)
+    };
+    let (sun_behind, sun_ahead) = (0.0, 180.0);
+    assert!(casts(-20.0, sun_behind) && casts(-20.0, sun_ahead));
+    assert!(casts(10.0, sun_behind), "its shadow falls past the eye");
+    assert!(!casts(10.0, sun_ahead), "its shadow falls away behind");
+    assert!(!casts(25.0, sun_behind), "its shadow ends behind the eye");
+}
+
+#[test]
+fn a_ridge_trees_shadow_is_followed_down_to_the_valley_it_falls_in() {
+    // A 350 m valley under a sun of 45 degrees: the shadow falls 490 m.
+    let valley = Bounds {
+        min: Vec3::new(-600.0, 0.0, -600.0),
+        max: Vec3::new(600.0, 350.0, 600.0),
+    };
+    let camera = Camera {
+        position: Vec3::new(0.0, 2.0, 0.0),
+        target: Vec3::new(0.0, 2.0, -40.0),
+        field_of_view: 50.0,
+        near: 0.1,
+        far: 500.0,
+    };
+    let row = SceneRow {
+        sun_azimuth: 0.0,
+        sun_elevation: 45.0,
+        ..Default::default()
+    };
+    let (light, _) = fit_near_light(&row, &camera, valley, NEAR_HALF_EXTENT_M);
+    let [x, y, z, _] = light.direction.map(f64::from);
+    let top = Vec3::new(0.0, 0.0, -20.0) + Vec3::new(x, y, z) * (335.0 / y);
+    let tree = Bounds {
+        min: top - Vec3::new(3.0, 15.0, 3.0),
+        max: top + Vec3::new(3.0, 0.0, 3.0),
+    };
+    let views = NearViews {
+        planes: vec![crate::select::frame::planes(&camera.view_projection(1.6))],
+        low: valley.min.y,
+    };
+    assert!(intersects_near_frustum(tree, &light));
+    assert!(views.meets_shadow(tree, &light));
+}
+
+/// A windy valley of four oaks, wide enough (400 m) for both cascades.
+fn valley() -> Option<crate::ForestRenderer> {
+    let gpu = pollster::block_on(crate::device::Gpu::request(None)).ok()?;
     let mut family = telperion_core::presets::Preset::OregonWhiteOak.parameters();
     family.skeleton.seed = 42;
     family.age = 14.0;
@@ -167,7 +227,6 @@ fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
         wind_gust: 0.35,
         ..Default::default()
     });
-    // Wide valley spread (>= 400 m) guarantees wide_shadow == true (CSM active).
     for (x, z) in [(-200.0, -200.0), (200.0, 200.0), (0.0, 0.0), (14.0, -12.0)] {
         forest
             .add_tree_with_recipe(
@@ -177,6 +236,40 @@ fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
             )
             .expect("add valley tree");
     }
+    Some(forest)
+}
+
+#[test]
+fn the_far_map_stands_while_a_near_tree_trades_its_crown() {
+    let Some(mut forest) = valley() else {
+        return;
+    };
+    let viewport = (640, 360);
+    let frame = forest.frame("far map at rest", viewport);
+    let mut trading = 0;
+    let mut detail = 0.0;
+    for step in 0..60 {
+        let z = 60.0 - f64::from(step) * 0.8;
+        let camera = cam(Vec3::new(0.0, 6.0, z), Vec3::new(0.0, 5.0, 0.0));
+        let _ = forest.draw(&camera, viewport, frame.target());
+        let now = forest.trees[2].detail_blend;
+        if step > 0 && now != detail {
+            trading += 1;
+            assert!(
+                forest.shadow_state.cached(),
+                "the far map was drawn again at step {step}, detail {now}"
+            );
+        }
+        detail = now;
+    }
+    assert!(trading > 0, "the walk never reaches the trade");
+}
+
+#[test]
+fn wide_valley_shadows_stay_camera_and_frustum_invariant() {
+    let Some(mut forest) = valley() else {
+        return;
+    };
     let viewport = (640, 360);
     let frame = forest.frame("wide shadow invariance", viewport);
     let poses = [

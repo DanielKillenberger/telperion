@@ -9,7 +9,7 @@ use crate::{
     forest::{
         arena::{FoliageArena, FoliageSpan, WoodArena, DETAIL_PAGE_FLAG},
         batch::{coprime_golden_step, ForestBatch, ForestLightUniform, PackFoliageJob, WoodDraws},
-        csm::intersects_near_frustum,
+        csm::{intersects_near_frustum, NearViews},
         gpu_table::ForestGpuTable,
         hero_pool::HeroPool,
         pack_cache::FoliageBatchSlot,
@@ -220,7 +220,7 @@ impl ShadowState {
         grid_pulsing: bool,
         light: Light,
         wide: bool,
-        near: bool,
+        near: Option<&NearViews>,
     ) -> bool {
         // The wide cascade stays still and cached under steady ambient wind
         // (its ~20 cm texels hide gentle sway while near cascade animates
@@ -234,10 +234,14 @@ impl ShadowState {
                 row.wind_strength,
                 row.wind_gust,
             ));
-        let reached =
-            |tree: &ForestTree| !near || intersects_near_frustum(tree.world_bounds, &light);
+        let reached = |tree: &ForestTree| {
+            near.is_none_or(|views| {
+                intersects_near_frustum(tree.world_bounds, &light)
+                    && views.meets_shadow(tree.world_bounds, &light)
+            })
+        };
         let blossoms = trees.iter().enumerate().filter(|(_, tree)| reached(tree));
-        let blossoms = blossoms.flat_map(|of| BlossomCaster::all(of, table, fruit, near));
+        let blossoms = blossoms.flat_map(|of| BlossomCaster::all(of, table, fruit, near.is_some()));
         let blossoms = blossoms.collect();
         let casters = trees
             .iter()
@@ -247,7 +251,7 @@ impl ShadowState {
             .map(|(i, (tree, r))| {
                 (
                     i,
-                    r.shadow_meta[if near { 3 } else { 2 }],
+                    r.shadow_meta[if near.is_some() { 3 } else { 2 }],
                     if wide {
                         0.0
                     } else {
@@ -260,7 +264,13 @@ impl ShadowState {
                     } else {
                         r.wind_meta[2]
                     },
-                    [r.base_min_scale[3], r.base_ext_scale[3]],
+                    // The wide map holds every tree's base crown, whole: a near
+                    // tree trading it for its detail page changes nothing here.
+                    if wide {
+                        [1.0, 0.0]
+                    } else {
+                        [r.base_min_scale[3], r.base_ext_scale[3]]
+                    },
                 )
             })
             .collect();
@@ -310,6 +320,7 @@ impl ShadowState {
     ) -> Result<()> {
         let plan = self.key.as_ref().expect("shadow plan before packs");
         let motion = caster_motion(plan.wind);
+        let map = f32::from(near) - f32::from(wide);
         let uniform = ForestLightUniform {
             matrix: plan.light.view_projection,
             caster: [0.0, motion, 0.0, 0.0],
@@ -351,7 +362,7 @@ impl ShadowState {
                     &lights[b].0,
                     &ForestLightUniform {
                         matrix: plan.light.view_projection,
-                        caster: [near as u8 as f32, motion, 16.0, detail as u8 as f32],
+                        caster: [map, motion, 16.0, detail as u8 as f32],
                         centre: bucket.caster_shape,
                     },
                 );
@@ -362,7 +373,7 @@ impl ShadowState {
 
         let key = PackKey {
             revision: plan.revision,
-            detail_revision: hero_pool.detail_revision(),
+            detail_revision: if wide { 0 } else { hero_pool.detail_revision() },
             counts: plan
                 .casters
                 .iter()
@@ -504,6 +515,10 @@ mod tests {
             ..Default::default()
         };
         let light = crate::shadow::light(&windy, &[]);
+        let views = NearViews {
+            planes: Vec::new(),
+            low: 0.0,
+        };
         // First draw builds both cascades.
         assert!(wide.plan(
             &[],
@@ -517,7 +532,7 @@ mod tests {
             false,
             light,
             true,
-            false
+            None
         ));
         assert!(near.plan(
             &[],
@@ -531,7 +546,7 @@ mod tests {
             false,
             light,
             false,
-            true
+            Some(&views)
         ));
         // Advancing steady ambient wind keeps wide cached and redraws near.
         assert!(!wide.plan(
@@ -546,7 +561,7 @@ mod tests {
             false,
             light,
             true,
-            false
+            None
         ));
         assert!(wide.cached());
         assert!(near.plan(
@@ -561,7 +576,7 @@ mod tests {
             false,
             light,
             false,
-            true
+            Some(&views)
         ));
         // An active emitter pulse invalidates the wide cascade, then re-caches once expired.
         assert!(wide.plan(
@@ -576,7 +591,7 @@ mod tests {
             true,
             light,
             true,
-            false
+            None
         ));
         assert!(!wide.cached());
         assert!(wide.plan(
@@ -591,7 +606,7 @@ mod tests {
             false,
             light,
             true,
-            false
+            None
         ));
         assert!(!wide.plan(
             &[],
@@ -605,7 +620,7 @@ mod tests {
             false,
             light,
             true,
-            false
+            None
         ));
         assert!(wide.cached());
     }

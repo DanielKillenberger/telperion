@@ -9,7 +9,9 @@ use telperion_core::surface::Bounds;
 use crate::device::{RenderError, Result};
 use crate::{
     forest::{
-        csm::{bounds_overlap, fit_near_light, intersects_near_frustum, NEAR_HALF_EXTENT_M},
+        csm::{
+            bounds_overlap, fit_near_light, intersects_near_frustum, NearViews, NEAR_HALF_EXTENT_M,
+        },
         hero_pool::Placing,
         renderer::{union_bounds, ForestRenderer, ForestStats},
         shadow_pack::ShadowFootprint,
@@ -51,7 +53,7 @@ impl ForestRenderer {
         target: Target<'_>,
         timed: Option<Timed<'_>>,
     ) -> ForestStats {
-        self.draw_core(camera, viewport, target, timed).0
+        self.draw_core(camera, viewport, target, timed, false).0
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -61,7 +63,7 @@ impl ForestRenderer {
         viewport: (u32, u32),
         target: Target<'_>,
     ) -> Result<(ForestStats, u32)> {
-        let (mut stats, snap) = self.draw_core(camera, viewport, target, None);
+        let (mut stats, snap) = self.draw_core(camera, viewport, target, None, true);
         self.check_draw_errors()?;
         let (curve_tris, curve_redraw) =
             self.curve_arena.read_drawn_triangles_blocking(&self.gpu)?;
@@ -161,7 +163,7 @@ impl ForestRenderer {
             self.revision,
             &lod,
             size,
-            true,
+            false,
             snap.wide_shadow,
         ) {
             self.gpu.watch(scopes, self.frame_failed.clone());
@@ -317,6 +319,7 @@ impl ForestRenderer {
         viewport: (u32, u32),
         target: Target<'_>,
         timed: Option<Timed<'_>>,
+        still: bool,
     ) -> (ForestStats, RetrySnapshot) {
         self.recover_from_error();
         self.last_curve_error = None;
@@ -383,6 +386,16 @@ impl ForestRenderer {
             None
         };
         let mirror_plan = self.classify_mirror(camera, viewport);
+        let view = |camera: &Camera, size| {
+            crate::select::frame::planes(&camera.view_projection(crate::pass::aspect_of(size)))
+        };
+        let seen = view(camera, viewport);
+        let near_views = NearViews {
+            planes: std::iter::once(seen)
+                .chain(mirror_plan.as_ref().map(|m| view(&m.camera, m.size)))
+                .collect(),
+            low: forest_bounds.min.y,
+        };
         let fading = self.sync_prefixes_and_gpu(
             &tiers,
             &prefixes,
@@ -393,9 +406,7 @@ impl ForestRenderer {
             near,
             ShadowFootprint {
                 camera,
-                planes: crate::select::frame::planes(
-                    &camera.view_projection(crate::pass::aspect_of(viewport)),
-                ),
+                planes: seen,
                 ppm: crate::select::frame::pixels_per_metre(1080.0, camera.field_of_view),
                 world_texel: light.texel_size,
                 near_texel: near.map(|(nl, _)| nl.texel_size),
@@ -435,7 +446,7 @@ impl ForestRenderer {
                 grid_pulsing,
                 light,
                 wide,
-                is_near,
+                is_near.then_some(&near_views),
             );
             if map {
                 if let Err(err) = state.prepare_packs(
@@ -494,6 +505,8 @@ impl ForestRenderer {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
             self.last_foliage_error = Some(err);
         }
+        // A still, a forced tier and a frozen eye show just what they name.
+        let may_stand = !still && !self.lod.frozen && self.policy.forced.is_none();
         if let Err(err) = self.curve_arena.prepare(
             &self.gpu,
             &self.gpu_table,
@@ -504,7 +517,7 @@ impl ForestRenderer {
             self.revision,
             &lod,
             size,
-            true,
+            may_stand,
             wide_shadow,
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
