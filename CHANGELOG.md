@@ -4,12 +4,12 @@
 
 26 Dec 2026 · Against 0.6.1. The npm package.
 
-**A tree far away costs a few hundred triangles, and line of sight takes trees scaled apart in height and width.** You change no code and no saved family, unless your code picks a step of `buildThreeSteps` by its place in the list. The same seed grows a slightly different tree.
+**A tree far away costs a few hundred triangles, and line of sight takes trees scaled apart in height and width.** You change no code and no saved family, unless your code picks a step of a tree by its place in the list (`buildThreeSteps(...).steps` or `output.steps.levels`). The same seed grows a slightly different tree.
 
 ### If you instance the trees yourself
 
 - **A map seen whole costs far less.** The steps of `buildThreeSteps` now go on until a tree some 15 to 20 pixels tall is 80 to 300 triangles, still made from its own shoots. A Norway spruce of 30 years ends at 136 triangles, where it ended at 1,764. 3,788 spruces seen from 1,070 m fell from 8.3 to 0.7 million triangles, and from 3.1 to 0.51 ms at 1080p on an RTX 3080 (measured against 0.6.0, whose steps end where 0.6.1's do).
-- **The list of steps is longer.** `buildThreeSteps(...).steps` has 3 or 4 entries more, at its coarse end, so every step you had stands 3 or 4 places later. The loop in the [README](packages/three/README.md#your-own-instancing) picks them by `error` and needs no change. If you take `steps[0]` for all far trees, or keep a step's number, choose by `error` instead: `steps[0]` is now for trees 15 to 20 pixels tall.
+- **The list of steps is longer.** `buildThreeSteps(...).steps` and the plain arrays in `output.steps.levels` have new entries at their coarse end: 3 or 4 with the usual `finest`, fewer if you ask for a `finest` of a metre or so. Every step you had stands that many places later. The loop in the [README](packages/three/README.md#your-own-instancing) picks them by `error` and needs no change. If you take the first step for all far trees, or keep a step's number, choose by `error` instead: the first step is now for trees 15 to 20 pixels tall.
 - **The far steps stray further in brightness** than the finer ones. The README [says how far](packages/three/README.md#limits-of-distant-trees), tree by tree. The finer steps are made as before.
 - **`TreeStep.far`**, on the plain arrays in `output.steps.levels`, says whether a step is one of the new ones. A game needs it for nothing, and steps you saved without it still work.
 
@@ -23,6 +23,7 @@ Trees you placed by seed stand where they stood. No setting brings the old tree 
 
 - **A crown's inner leaves no longer come and go every other year.** From about age 20 a growing beech's shaded branches stood bare one year and full the next, up to 42 % of its leaves. Now at most 2 % come and go in any three years. In every species, leaves in poor light are renewed by the share of their cost they earn.
 - **A limb that no longer pays for its wood is shed**, even with a tuft of leaves left on it.
+- **A leaf life of part of a year no longer makes the crown jump.** With `/traits/wood/leafYears` at 1.5, say, a change too small to matter could move a spruce's needle cover by some 5 %. Now it moves nothing. The shipped species all keep their leaves for whole years.
 - **How different.** Every species changes but the date palm. Mean leaf counts of the shipped species stay within 9 %, but for the Scots pine, which shows 19 % more needles. Heights and widths stay within about 5 %.
 
 ### Line of sight
@@ -36,9 +37,8 @@ Tree Studio and Landscape, which run at [telperion.killenberger.com](https://tel
 
 - **A cut limb ends clean.** Twigs near the end of a cut limb grew out of the middle of the sawn face, or poked through it from behind. They now leave the limb from its bark, a little below the cut. This changes nothing on a tree you never cut. A cut tree keeps its shape and leaves a few more of its twigs standing.
 - **A click on a limb cuts there.** In Studio a limb with a side bud or a cut end took the cut some way along from the click, 12 mm in one test. It now lands on the click.
-- **Near trees no longer stop the page (#386).** In Landscape a worker makes the detail of near trees ready and moves them in the wind. With 1,024 trees and the camera turning high above them, the page's own work fell from 115–156 to 6–7 ms in the slowest hundredth of pictures.
 - **A forest costs the card less (#391, #394).** In Landscape, trees that are not close draw their leaves half as finely. A wood of 1,000 trees went from 36 to 29 ms of card time from above and from 71 to 46 ms from the ground, at 1440p on an RTX 3080 with the camera turning. Shadows and wood that stay the same are then no longer made again every picture, which takes another 8 to 9 ms off a turning view. Trees close by and crowns of few leaves keep their detail. The five species measured at 25 to 200 m now stay within 7 % of the cover of full detail, where it was 5 %.
-- **A cherry in blossom blossoms at every distance (#389).** In Landscape a Sargent cherry 25 to 200 m away showed 7 to 16 % of its flowers. Flowers and fruit now cover as much there as in full detail, to within 7 %, and cast shadows. A wood full of cherries costs the card more than before.
+- **A cherry in blossom blossoms at every distance (#389).** In Landscape a Sargent cherry 25 to 200 m away in full blossom showed 7 to 16 % of its flowers. It now covers as much there as in full detail, to within 7 %, and its flowers and fruit cast shadows. The last petals of the season still thin out with distance. A wood full of cherries costs the card more than before.
 
 ## 0.6.1
 
