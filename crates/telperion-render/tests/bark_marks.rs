@@ -92,7 +92,10 @@ fn another_seed_carries_other_marks_and_the_same_seed_the_same() {
             let id = format!("{species:?}");
             let first = draw(&gpu, &seeded(species, 1));
             let again = draw(&gpu, &seeded(species, 1));
-            assert!(first.rgba == again.rgba, "{place} {id}: one seed, two barks");
+            assert!(
+                first.rgba == again.rgba,
+                "{place} {id}: one seed, two barks"
+            );
             for seed in 2..=4 {
                 let same = alike(&first, &draw(&gpu, &seeded(species, seed)));
                 assert!(

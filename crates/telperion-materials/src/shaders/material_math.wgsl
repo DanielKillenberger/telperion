@@ -128,6 +128,20 @@ fn bark_tile_size(ridge: f32) -> vec2f {
     return vec2f(tile_x, tile_x * (4.0 / 3.0));
 }
 
+// A slow bend of the whole chart, three quarters of a tile long. The map comes
+// round every tile and the bend does not, so where a tree's seed starts it
+// (`inputs::bark_place`) also shapes its marks. It reads the chart alone: a mark
+// stays where it is on the wood as the trunk thickens.
+fn bark_bend(uv: vec4f) -> vec4f {
+    let k = 8.37758040957;
+    let s = uv.xz;
+    let z = uv.yw;
+    let o = vec2f(0.3, 2.1);
+    let du = 0.02 * sin(k * (z + 0.31 * s) + o);
+    let dv = -0.015 * sin(k * (s - 0.41 * z) + o);
+    return uv + vec4f(du.x, dv.x, du.y, dv.y);
+}
+
 fn bark_coords(circle: vec2f, along: f32, radius: f32, ridge: f32) -> vec4f {
     let tile = bark_tile_size(ridge);
     let arc = circle * radius;
@@ -142,12 +156,12 @@ fn bark_coords(circle: vec2f, along: f32, radius: f32, ridge: f32) -> vec4f {
     let around = arc / tile.x + 0.114 * drift + macro_warp.x;
     let run = along / tile.y + 0.19 * drift + macro_warp.y;
     let skew = 0.32 * (0.36 / tile.x);
-    return vec4f(
+    return bark_bend(vec4f(
         around.x,
         run + skew * arc.y,
         around.y + 0.37,
         run - skew * arc.x + 0.57,
-    );
+    ));
 }
 
 // Smooth C-infinity anatomical bark-flow swirl around healed knots & branch-collar
