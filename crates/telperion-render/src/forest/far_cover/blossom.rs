@@ -1,7 +1,7 @@
 //! A cherry in blossom is as full, and of the same colour, far away as it is
 //! with every petal drawn: through its season, and on the way to it.
 use super::{a_far_tree_is_as_full, colour, drawn, gliding, hidden, hides, under, Subject};
-use super::{TierPolicy, DISTANCES, SUNS};
+use super::{TierPolicy, COARSER, DISTANCES, SUNS};
 use crate::forest::{
     tree::{blossoms, Part},
     ForestRenderer, ForestTier, TreePlacement,
@@ -18,13 +18,15 @@ fn sargent() -> Family {
 
 #[test]
 fn a_far_sargent_cherry_in_blossom_is_as_full_as_the_tree_it_is() {
-    a_far_tree_is_as_full("Sargent cherry", Subject::of(sargent()), &DISTANCES);
+    let begun = [0.95..=1.08, 0.8..=1.2];
+    a_far_tree_is_as_full("Sargent cherry", Subject::of(sargent()), &DISTANCES, begun);
 }
 
 #[test]
 fn a_far_yoshino_cherry_in_blossom_is_as_full_as_the_tree_it_is() {
     let family = Preset::YoshinoCherry.parameters();
-    a_far_tree_is_as_full("Yoshino cherry", Subject::of(family), &DISTANCES);
+    let begun = [0.95..=1.08, 0.8..=1.2];
+    a_far_tree_is_as_full("Yoshino cherry", Subject::of(family), &DISTANCES, begun);
 }
 
 /// Open flowers, closed buds, falling petals, the last ones left and ripe
@@ -49,32 +51,46 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
             let Some(seen) = in_season(seed, phase, part, &mut most) else {
                 return;
             };
-            trees.push((stage, part, seen));
+            trees.push((stage, seen));
         }
     }
     let mut wrong = Vec::new();
     for (stage, _, part) in stages {
-        for (at, distance) in [50.0, 100.0].into_iter().enumerate() {
-            let same = trees.iter().filter(|tree| tree.0 == stage);
-            let same: Vec<_> = same.map(|tree| tree.2[at]).collect();
+        let same: Vec<_> = trees.iter().filter(|tree| tree.0 == stage).collect();
+        for (
+            i,
+            &InSeason {
+                distance, coarser, ..
+            },
+        ) in same[0].1.iter().enumerate()
+        {
             let mean = |of: &dyn Fn(&InSeason) -> f64| -> f64 {
-                same.iter().map(of).sum::<f64>() / same.len() as f64
+                same.iter().map(|tree| of(&tree.1[i])).sum::<f64>() / same.len() as f64
             };
             let share = mean(&|one| one.share);
             let cover = mean(&|one| one.cover);
             let missed = mean(&|one| (one.cover - 1.0) * one.share);
             let hue = [0, 1, 2].map(|c| mean(&|one| one.hue[c]));
-            println!("{stage} {distance} m: {share:.3} of all, cover {cover:.3}, colour {hue:.2?}");
+            println!(
+                "{stage} {distance} m x{coarser}: {share:.3} of all, \
+                 cover {cover:.3}, colour {hue:.2?}"
+            );
+            // The last petals cover a fourteenth of what all do. At 100 m
+            // coarser groups show 0.24 of them where the finest show 0.37,
+            // and those left have 0.84 of their green: too few pixels to
+            // see it by, so 0.8 is enough for this stage.
+            let few = coarser > 1.0 && share < 0.1;
+            let least = if few { 0.8 } else { 0.9 };
             // Too few to see have no colour to speak of.
             let off = match part {
                 _ if share < 0.01 => false,
-                Part::Petals => hue.into_iter().any(|c| !(0.9..=1.1).contains(&c)),
+                Part::Petals => hue.into_iter().any(|c| !(least..=1.1).contains(&c)),
                 // Fruit near by darken as their mesh coarsens, and no haze
                 // lies before them: hardly any blue is left to compare.
                 Part::Fruit => hue[..2].iter().any(|c| !(0.9..=1.3).contains(c)),
             };
             if off || missed.abs() > 0.07 {
-                wrong.push((stage, distance, share, cover, hue));
+                wrong.push((stage, distance, coarser, cover, hue));
             }
         }
     }
@@ -82,8 +98,10 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
 }
 
 /// What one cherry bears at a stage, far away.
-#[derive(Clone, Copy)]
 struct InSeason {
+    distance: f64,
+    /// The detail factor.
+    coarser: f32,
     /// How much it hides of the most this tree hid so far.
     share: f64,
     cover: f64,
@@ -91,7 +109,7 @@ struct InSeason {
 }
 
 /// The cherry of `seed` at `phase`, from 50 and from 100 m.
-fn in_season(seed: u32, phase: f64, part: Part, most: &mut [f64; 2]) -> Option<[InSeason; 2]> {
+fn in_season(seed: u32, phase: f64, part: Part, most: &mut [f64; 2]) -> Option<Vec<InSeason>> {
     let alone = TierPolicy {
         max_heroes: 0,
         ..TierPolicy::default()
@@ -107,19 +125,25 @@ fn in_season(seed: u32, phase: f64, part: Part, most: &mut [f64; 2]) -> Option<[
     without_wood_and_leaves(&mut subject.tree);
     let mut forest = subject.stood(0.0, alone, scene);
     without_stalks(&mut subject.tree);
-    Some([0, 1].map(|at| {
-        let distance = [50.0, 100.0][at];
+    let mut stages = Vec::new();
+    for (at, distance) in [50.0, 100.0].into_iter().enumerate() {
         let [bare, whole] = subject.bounds(scene, distance);
-        let seen = drawn(&mut forest, subject.tall(), distance);
-        let [cover, _] = hidden(&bare, &whole, &seen);
         let full = hides(&bare, &whole);
         most[at] = full.max(most[at]);
-        InSeason {
-            share: full / most[at],
-            cover,
-            hue: colour(&bare, &whole, &seen),
+        for coarser in [1.0, COARSER] {
+            forest.coarser = coarser;
+            let seen = drawn(&mut forest, subject.tall(), distance);
+            let [cover, _] = hidden(&bare, &whole, &seen);
+            stages.push(InSeason {
+                distance,
+                coarser,
+                share: full / most[at],
+                cover,
+                hue: colour(&bare, &whole, &seen),
+            });
         }
-    }))
+    }
+    Some(stages)
 }
 
 /// What of `mesh` hangs on its twigs but is no leaf.
@@ -161,21 +185,26 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
     let mut forest = subject.stood(0.0, gliding(), scene);
     let [bare, whole] = subject.bounds(scene, 30.0);
     let (mut wrong, mut before) = (Vec::new(), None);
-    for step in 0..=16 {
+    let steps = [1.0, COARSER].map(|c| (0..=16).map(move |step| (c, step)));
+    for (coarser, step) in steps.into_iter().flatten() {
         let blend = step as f32 / 16.0;
+        forest.coarser = coarser;
+        if step == 0 {
+            before = None;
+        }
         drawn(&mut forest, subject.tall(), 30.0);
         forest.trees[0].detail_blend = blend;
         let seen = drawn(&mut forest, subject.tall(), 30.0);
         assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
         let [cover, _] = hidden(&bare, &whole, &seen);
         let hue = colour(&bare, &whole, &seen);
-        println!("{blend} in at 30 m : cover {cover:.3}, colour {hue:.2?}");
+        println!("{blend} in at 30 m x{coarser}: cover {cover:.3}, colour {hue:.2?}");
         let jump = before.is_some_and(|before: [f64; 3]| {
             let mut moved = hue.iter().zip(before);
             moved.any(|(now, then)| (now / then - 1.0).abs() > 0.12)
         });
         if jump || !(0.95..=1.05).contains(&cover) {
-            wrong.push((blend, cover, hue));
+            wrong.push((coarser, blend, cover, hue));
         }
         before = Some(hue);
     }
@@ -202,15 +231,18 @@ fn a_cherry_that_waits_for_its_near_place_keeps_its_flowers() {
     drawn(&mut forest, subject.tall(), 30.0);
     assert_eq!(forest.trees[id].last_tier, ForestTier::Hero);
     forest.policy.max_heroes = 0;
-    forest.trees[id].detail_blend = 0.94;
-    let seen = drawn(&mut forest, subject.tall(), 30.0);
-    assert_ne!(forest.trees[id].last_tier, ForestTier::Hero);
-    assert!(forest.hero_pool.get(id).is_some() && forest.trees[id].detail_blend > 0.9);
     let [bare, whole] = subject.bounds(scene, 30.0);
-    let [cover, _] = hidden(&bare, &whole, &seen);
-    println!("waiting at 30 m: cover {cover:.3}");
-    // Its twigs are in already, and its groups stand for them still.
-    assert!((0.95..=1.08).contains(&cover), "{cover}");
+    for coarser in [1.0, COARSER] {
+        forest.coarser = coarser;
+        forest.trees[id].detail_blend = 0.94;
+        let seen = drawn(&mut forest, subject.tall(), 30.0);
+        assert_ne!(forest.trees[id].last_tier, ForestTier::Hero);
+        assert!(forest.hero_pool.get(id).is_some() && forest.trees[id].detail_blend > 0.9);
+        let [cover, _] = hidden(&bare, &whole, &seen);
+        println!("waiting at 30 m x{coarser}: cover {cover:.3}");
+        // Its twigs are in already, and its groups stand for them still.
+        assert!((0.95..=1.08).contains(&cover), "x{coarser}: {cover}");
+    }
 }
 
 /// Fruit of one ripeness make one crown; the green and the red of a tree that

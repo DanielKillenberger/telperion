@@ -144,6 +144,7 @@ impl ForestRenderer {
             &lod,
             size,
             self.policy,
+            self.coarser,
             true,
         ) {
             self.gpu.watch(scopes, self.frame_failed.clone());
@@ -487,6 +488,7 @@ impl ForestRenderer {
             &lod,
             size,
             self.policy,
+            self.coarser,
             true,
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
