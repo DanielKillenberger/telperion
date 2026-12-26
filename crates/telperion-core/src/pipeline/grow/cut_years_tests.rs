@@ -8,6 +8,7 @@ use super::rng::key_mix;
 use super::trim::Trim;
 use super::{GrowthSession, ModelConstants, Solid};
 use crate::math::Vec3;
+use crate::over_seeds::{over_seeds, worst_of, UNDER_ONE};
 use crate::pipeline::GrowInput;
 use crate::presets::{Family, Preset};
 use crate::tree::{NodeIdentity, NodeKind, Tree};
@@ -97,58 +98,63 @@ fn untrimmed(before: &Arena, after: &Arena) -> Arena {
     whole
 }
 
+/// How far the worst twig outside a cut of `tree` stands from where its limb
+/// would put it whole, over the bar: a micrometre, and for the stub on a limb
+/// that lost all its leaf the length that hides in the limb's own wood.
+fn misplaced(tree: Specimen) -> f64 {
+    let mut cut = grown(tree);
+    let before = cut.session.arena().clone();
+    cut.cut(&above(0.6 * height(&cut.session)));
+    let after = cut.session.arena();
+    let ends = after.twig_ends.iter().filter(|e| e.length > 0.);
+    let mut worst = 0f64;
+    for e in ends.clone() {
+        let limb = &after.segs[e.seg as usize];
+        let radius = (limb.section / std::f64::consts::PI).sqrt();
+        if after.trim_share(e.seg as usize) <= 0. {
+            worst = worst_of([worst, f64::from(e.length) / (2.1 * radius)]);
+        }
+    }
+    let (left, whole) = (cut.drawn(after), cut.drawn(&untrimmed(&before, after)));
+    let stood = twigs(&whole);
+    let bearing: HashSet<u32> = left.nodes.iter().filter_map(|n| n.parent).collect();
+    let (mut same, mut faces, mut wider) = (0, 0, 0f64);
+    for (i, n) in left.nodes.iter().enumerate() {
+        if n.kind != NodeKind::Twig {
+            continue;
+        }
+        let was = &whole.nodes[stood[&n.identity]];
+        let off = (n.position - was.position).length();
+        if off < 1e-6 {
+            same += usize::from(off == 0.);
+            wider = worst_of([wider, (n.radius - was.radius).abs() / was.radius]);
+            continue;
+        }
+        // Only a cut face stands elsewhere: part-way to where the node was.
+        let from = whole.nodes[was.parent.unwrap() as usize].position;
+        let way = was.position - from;
+        let on = n.position - from;
+        let aside = (on - way * (on.dot(way) / way.dot(way))).length();
+        let face = n.cut && !bearing.contains(&(i as u32));
+        worst = worst_of([worst, if face { aside } else { off } / 1e-6]);
+        faces += usize::from(face);
+    }
+    let (count, all) = (ends.count(), stood.len());
+    println!("{tree:?}: {all} nodes whole, {same} to the byte, {faces} faces of {count}, radius {wider:.1e}");
+    assert!(faces > 0 && faces <= count);
+    worst.max(wider / 1e-5)
+}
+
 #[test]
 fn a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole() {
-    // Specimens that show neither of two known faults: one in ten limbs a cut
-    // left without a leaf keeps a bare stub, and on 4 of 24 cherries and 10 of
-    // 24 oaks a twig is placed a few micrometres off, 0.13 mm at most. Of seeds
-    // 1 to 24, 18 cherries and 10 oaks showed neither before a limb's keep was
-    // judged whole, and 17 and 6 since; oak 5 did not and does.
-    let cherry = (Preset::YoshinoCherry, 26., 1);
-    let oak = (Preset::OregonWhiteOak, 40., 6);
-    for tree in [cherry, oak, TREES[2]] {
-        let mut cut = grown(tree);
-        let before = cut.session.arena().clone();
-        cut.cut(&above(0.6 * height(&cut.session)));
-        let after = cut.session.arena();
-        let ends = after.twig_ends.iter().filter(|e| e.length > 0.);
-        // A limb that lost all its leaf keeps no stub that shows: the cut met
-        // its twigs inside its own wood.
-        for e in ends.clone() {
-            let limb = &after.segs[e.seg as usize];
-            let radius = (limb.section / std::f64::consts::PI).sqrt();
-            assert!(after.trim_share(e.seg as usize) > 0. || f64::from(e.length) < 2.1 * radius);
-        }
-        let (left, whole) = (cut.drawn(after), cut.drawn(&untrimmed(&before, after)));
-        let stood = twigs(&whole);
-        let bearing: HashSet<u32> = left.nodes.iter().filter_map(|n| n.parent).collect();
-        let (mut same, mut faces, mut wider) = (0, 0, 0f64);
-        for (i, n) in left.nodes.iter().enumerate() {
-            if n.kind != NodeKind::Twig {
-                continue;
-            }
-            let was = &whole.nodes[stood[&n.identity]];
-            let off = (n.position - was.position).length();
-            if off < 1e-6 {
-                same += usize::from(off == 0.);
-                wider = wider.max((n.radius - was.radius).abs() / was.radius);
-                continue;
-            }
-            // Only a cut face stands elsewhere: part-way to where the node was.
-            let from = whole.nodes[was.parent.unwrap() as usize].position;
-            let way = was.position - from;
-            let on = n.position - from;
-            let aside = (on - way * (on.dot(way) / way.dot(way))).length();
-            assert!(
-                n.cut && !bearing.contains(&(i as u32)) && aside < 1e-6,
-                "{off} {aside}"
-            );
-            faces += 1;
-        }
-        let (count, all) = (ends.count(), stood.len());
-        println!("{:?}: {all} nodes whole, {same} to the byte, {faces} faces of {count}, radius {wider:.1e}", tree.0);
-        assert!(faces > 0 && faces <= count && wider < 1e-5);
-    }
+    assert!(misplaced(TREES[2]) < 1.);
+    // Two known faults: one in ten limbs a cut left without a leaf keeps a bare
+    // stub, and on some trees a twig is placed a few micrometres off. 17 of 24
+    // cherries and 6 of 24 oaks show neither.
+    let cherry = |seed| misplaced((Preset::YoshinoCherry, 26., seed));
+    over_seeds("a cut cherry's twigs", 24, UNDER_ONE, cherry).holds(12, 65.);
+    let oak = |seed| misplaced((Preset::OregonWhiteOak, 40., seed));
+    over_seeds("a cut oak's twigs", 24, UNDER_ONE, oak).holds(2, 21.);
 }
 
 /// Every primary twig drawn, by its limb's key and its number: the share of
@@ -248,10 +254,11 @@ fn a_cut_twig_stays_the_same_stub_for_ten_years() {
     }
 }
 
-/// Leaf drawn, in squared scales of one leaf, to a square metre of leaf grown.
-fn cover(tree: Specimen, at: f64, region: Option<&Solid>) -> (f64, f64) {
+/// Leaf drawn, in squared scales of one leaf, to a square metre of leaf grown,
+/// on `tree` in the year `region` is cut from it and ten years on.
+fn cover(tree: Specimen, region: Option<&Solid>) -> [f64; 2] {
     let mut family = tree.0.parameters();
-    family.age = at;
+    family.age = tree.1 + 10.;
     family.skeleton.seed = tree.2;
     let mut drawn = crate::mesh::GrowthSession::begin(family).unwrap();
     let mut inner = grown(tree);
@@ -259,44 +266,43 @@ fn cover(tree: Specimen, at: f64, region: Option<&Solid>) -> (f64, f64) {
     if let Some(region) = region {
         assert_eq!(drawn.cut(region), Ok(inner.cut(region)));
     }
-    drawn.grow_to(at).unwrap();
-    inner.session.grow_to(at as u32);
-    let leaves = drawn.drawn_growth(at).unwrap().foliage.instances;
-    let scales = leaves
-        .leaves
-        .iter()
-        .map(|&l| leaves.reference.scale(l).powi(2));
-    let grown: f64 = inner
-        .session
-        .arena()
-        .cohorts
-        .iter()
-        .map(|c| c.leaf_area)
-        .sum();
-    (scales.sum::<f64>() / grown, grown)
+    [0., 10.].map(|years| {
+        let at = tree.1 + years;
+        drawn.grow_to(at).unwrap();
+        inner.session.grow_to(at as u32);
+        let leaves = drawn.drawn_growth(at).unwrap().foliage.instances;
+        let scale = |&l| leaves.reference.scale(l).powi(2);
+        let cohorts = inner.session.arena().cohorts.iter();
+        leaves.leaves.iter().map(scale).sum::<f64>() / cohorts.map(|c| c.leaf_area).sum::<f64>()
+    })
 }
 
 /// The leaf drawn grows with the shoots kept. A shoot is not divided, so a
 /// limb left one short leafy stub keeps a shoot whose leaves do not all fit
 /// it: 6% of the leaf at most here, and none that shows ten years on. Kept
 /// needles are not drawn by their area, cut or whole, so no spruce stands here.
-/// All of 24 oaks keep the bar, before a limb's keep was judged whole and since;
-/// of the cherries 15 did and 20 do, and 42 is one that no longer does.
+/// All of 24 oaks keep the bar, and 22 of 24 cherries.
 #[test]
 fn a_cut_tree_is_drawn_with_the_leaf_it_grew() {
-    let cherry = (Preset::YoshinoCherry, 26., 1);
-    for tree in &[cherry, TREES[1]] {
-        for (years, least) in [(0., 0.93), (10., 0.99)] {
-            let (whole, _) = cover(*tree, tree.1 + years, None);
-            for share in [0.6, 0.8] {
-                let region = above(share * height(&grown(*tree).session));
-                let (cut, leaf) = cover(*tree, tree.1 + years, Some(&region));
-                let part = cut / whole;
-                println!("{:?} {share} +{years}: {part:.3} of {leaf:.1} m2", tree.0);
-                assert!((least..1.01).contains(&part));
-            }
+    assert!(lost_leaf(TREES[1]) <= 1.);
+    let cherry = |seed| lost_leaf((Preset::YoshinoCherry, 26., seed));
+    over_seeds("a cut cherry's leaf", 8, 1., cherry).holds(5, 3.2);
+}
+
+/// How far the leaf drawn on `tree`, cut, is off the leaf it grew, over the bar.
+fn lost_leaf(tree: Specimen) -> f64 {
+    let whole = cover(tree, None);
+    let high = height(&grown(tree).session);
+    let mut worst = 0f64;
+    for share in [0.6, 0.8] {
+        let cut = cover(tree, Some(&above(share * high)));
+        for (year, least) in [0.93, 0.99].into_iter().enumerate() {
+            let part = cut[year] / whole[year];
+            println!("{tree:?} {share} +{}: {part:.3}", 10 * year);
+            worst = worst_of([worst, (1. - part) / (1. - least), (part - 1.) / 0.01]);
         }
     }
+    worst
 }
 
 /// A limb is wounded by the share of its foliage a cut took. One that lost it

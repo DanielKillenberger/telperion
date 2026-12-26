@@ -1,6 +1,7 @@
 //! What a cut leaves of the fine twigs, on the tree as it is drawn.
 use super::Solid;
 use crate::mesh::{Foliage, GrowthSession, TreeMesh};
+use crate::over_seeds::over_seeds;
 use crate::presets::{Family, Preset};
 
 /// A species, its age and its seed.
@@ -89,33 +90,34 @@ fn overshoot(tree: &TreeMesh, region: &Solid, stalk: f64) -> (f64, f64) {
     (wood.fold(f64::MIN, f64::max), foot)
 }
 
+/// The deepest anything drawn lies inside any of the six cuts of `tree`.
+fn deepest(tree: Specimen) -> f64 {
+    let bloom = tree.0.parameters().bloom;
+    let stalk = bloom.rachis + bloom.pedicel;
+    let whole = grown(tree, 0.).drawn_growth(tree.1).unwrap();
+    let deep = regions(&whole).into_iter().map(|(name, region)| {
+        let mut session = grown(tree, 0.);
+        session.cut(&region).unwrap();
+        let left = session.drawn_growth(tree.1).unwrap();
+        let (wood, foot) = overshoot(&left, &region, stalk);
+        println!("{tree:?} {name}: wood {wood:.4} m, feet {foot:.4} m");
+        wood.max(foot)
+    });
+    deep.fold(f64::MIN, f64::max)
+}
+
 #[test]
 fn a_cut_leaves_nothing_drawn_inside_it() {
-    let mut faults = Vec::new();
-    // A spruce no side twig leaves the very end of a cut limb of: such a twig
-    // is footed half the limb's radius out along itself, up to a centimetre
-    // past the face, in about one cut of ten. Of
-    // seeds 1 to 24, 14 were clean of it before a limb's keep was judged
-    // whole, and 15 since; 5 was and is not.
-    let spruce = (Preset::NorwaySpruce, 30., 2);
-    for tree in [TREES[0], TREES[1], spruce] {
-        let bloom = tree.0.parameters().bloom;
-        let stalk = bloom.rachis + bloom.pedicel;
-        let whole = grown(tree, 0.).drawn_growth(tree.1).unwrap();
-        for (name, region) in regions(&whole) {
-            let mut session = grown(tree, 0.);
-            session.cut(&region).unwrap();
-            let left = session.drawn_growth(tree.1).unwrap();
-            let (wood, foot) = overshoot(&left, &region, stalk);
-            let line = format!("{:?} {name}: wood {wood:.4} m, feet {foot:.4} m", tree.0);
-            println!("{line}");
-            // A leaf's place is stored to a step of the crown's box.
-            if wood > 1e-3 || foot > 1e-3 {
-                faults.push(line);
-            }
-        }
+    // A leaf's place is stored to a step of the crown's box.
+    const STEP: f64 = 1e-3;
+    for tree in &TREES[..2] {
+        assert!(deepest(*tree) <= STEP);
     }
-    assert!(faults.is_empty(), "inside the cut:\n{}", faults.join("\n"));
+    // In about one cut of ten a side twig stands at the very end of a spruce's
+    // limb, footed half the limb's radius out along itself, up to a centimetre
+    // past the face: 15 of 24 spruces are clean of it.
+    let spruce = |seed| deepest((Preset::NorwaySpruce, 30., seed));
+    over_seeds("a cut spruce", 8, STEP, spruce).holds(2, 0.02);
 }
 
 #[test]

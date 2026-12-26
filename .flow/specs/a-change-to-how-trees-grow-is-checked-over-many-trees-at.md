@@ -37,6 +37,9 @@ Three specs in open/ change the grown trees next, so the cost comes again.
 ## Decision Context
 
 - 26 Dec 2026, host: from the friction report; each remedy is named there. The library reader is left out until a second case needs it.
+- **What a survey is held to (build, 26 Dec 2026):** the bar of one tree stays; the seeds picked for passing are gone, and the list is always seed 1 up. Few of these checks hold on every tree, so a test asks how many keep the bar: no fewer than chance leaves one time in a hundred at the rate measured over 24 seeds, and none off by more than about twice the worst of those. The figures stand in `.flow/evidence/a-change-to-how-trees-grow-is-checked-over-many-trees-at/RESULT.md`.
+- **Which tests (build, 26 Dec 2026):** eight of the core's. The far birch, the far cherry, the pine's furrows and the sight test already judge a mean over a fixed set since #392, with bars on both sides of it; they stay. The footprint's caps are ceilings on one named tree. The steps' cherry (`pipeline/steps/tests.rs`) shares its bars with the far steps of draft #393, which rewrites them, so it is asked over many trees once that has landed.
+- **What `--write` leaves (build, 26 Dec 2026):** a new limit's class and reason and the catalogue's counts are a person's to judge, so they stay named as stale.
 
 ## Open Questions
 

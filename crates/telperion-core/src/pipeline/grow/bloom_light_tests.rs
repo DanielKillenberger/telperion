@@ -3,24 +3,30 @@ use super::convert::tree_with_owners;
 use super::engine::GrowthSession;
 use super::traits::ModelConstants;
 use super::Buds;
+use crate::over_seeds::over_seeds;
 use crate::pipeline::input::GrowInput;
 use crate::presets::Preset;
 
 /// A dense rosemary that flowers at its tips and from the side buds of its shoots.
 #[test]
 fn a_shoot_in_deep_shade_does_not_flower_and_one_in_the_sun_flowers_as_before() {
+    // Ten years: a limb that does not pay is shed, so at eight hardly a dark end is
+    // left to judge.
+    let short = |seed| 21. / dark_ends(seed);
+    over_seeds("a rosemary's 21 dark ends", 24, 1., short).holds(17, 4.2);
+}
+
+/// The ends in deep shade of a rosemary none of whose flowers is on one.
+fn dark_ends(seed: u32) -> f64 {
     let mut f = crate::params::overlay(
         &Preset::OregonWhiteOak.parameters(),
         &serde_json::from_str(include_str!("../../../tests/rosemary.json")).unwrap(),
     )
     .unwrap();
-    // Ten years: a limb that does not pay is shed, so at eight hardly a dark end is
-    // left to judge. Bushes of 24 with more than 20 of them, before that rule and
-    // since: 24 and 0 at eight years, 22 and 21 at ten, 24 and 20 at twelve.
     f.age = 10.;
     f.bloom.flowering = 0.6;
     f.bloom.lateral_flowering = 0.4;
-    let mut s = GrowthSession::begin(f.traits.to_traits(), ModelConstants::default(), 1);
+    let mut s = GrowthSession::begin(f.traits.to_traits(), ModelConstants::default(), seed.into());
     s.grow_to(10);
     let g = s.snapshot();
     let input = GrowInput::of(&f).unwrap();
@@ -52,7 +58,6 @@ fn a_shoot_in_deep_shade_does_not_flower_and_one_in_the_sun_flowers_as_before() 
     let dark = (0..g.arena.segs.len())
         .filter(|&i| g.arena.segs[i].alive() && bearing[i] && light(i) < NONE * mark)
         .count();
-    assert!(dark > 20, "the crown has {dark} ends in deep shade");
 
     let sunny = tree.blooms.iter().filter(|b| of(b.node) >= FULL);
     assert!(sunny.clone().count() > 100);
@@ -62,6 +67,7 @@ fn a_shoot_in_deep_shade_does_not_flower_and_one_in_the_sun_flowers_as_before() 
     for b in tree.blooms.iter().copied().chain(buds) {
         assert!(of(b.node) > NONE, "a flower at {} of the light", of(b.node));
     }
+    dark as f64
 }
 
 #[test]
