@@ -43,7 +43,7 @@ Every agent on a build reports friction as it happens, in `.flow/evidence/<spec>
 
 While working, run the named narrow test only. A pull request is verified once, when the work closes, by two things on its exact head (owner, 27 Dec 2026: "Yes, GitHub's result counts"):
 
-- **GitHub's Tests run is green.** It runs everything but the tests that draw; a suite it skips by receipt counts as green, a run on an older head does not. Only a pull request of documents and `.flow/` records that starts no run needs none; any other without a run is not verified.
+- **GitHub's Tests run is green.** It runs everything but the tests that draw; a suite it skips by receipt counts as green, a run on an older head does not. Only a pull request that changes no test input needs no run (`tests.yml` names the inputs among the documents and `.flow/` records); any other without one is not verified.
 - **`python3 scripts/gate.py --device` is green here.** It runs the tests that draw, which GitHub skips for want of a card.
 
 Before a release both commands run once in full, `python3 scripts/gate.py --full --base v<last release>` and then the same with `--device`, to catch tests that slowly grew in time or memory: GitHub holds no such budget, and against `master` the growth is already merged.
