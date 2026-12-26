@@ -61,16 +61,22 @@ const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-p
   .filter(([presetId]) => !only.length || only.includes(presetId)).map(([presetId, age, dense]) => ({ presetId, age, dense, api, finest: 0.07 }));
 for (const name of grown ? only : []) if (!GROWN.some(tree => tree.presetId === name)) throw Error(`${name} is none of the grown trees`);
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
-const trees = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
-  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480 },
+/* A tree that takes a runner a quarter of an hour is `alone`: CI draws each of
+ * those in a job of its own and all others in the first, and STEPS_PART names
+ * the job, as in 2/4. */
+const young = JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
+  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, alone: true },
   // Not the shipped seed: one cherry in ten and two bare oaks in ten have a
   // topmost twig that a step draws four pixels off (26 Dec 2026).
-  { presetId: 'yoshino-cherry', age: 8, seed: 1 },
+  { presetId: 'yoshino-cherry', age: 8, seed: 1, alone: true },
   { presetId: 'silver-birch', age: 8 },
   { presetId: 'oregon-white-oak', age: 12, bare: true, seed: 1 },
   // The shader language of WebGPURenderer, drawn on its WebGL backend.
-  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, api: 'nodes' },
+  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, api: 'nodes', alone: true },
 ]));
+const [part, parts] = (process.env.STEPS_PART ?? '').split('/').map(Number), alone = young.filter(tree => tree.alone);
+if (parts && !(parts === alone.length + 1 && part >= 1 && part <= parts)) throw Error(`part ${part}/${parts} is none of the ${alone.length + 1} parts`);
+const trees = grown ? GROWN : !parts ? young : part === 1 ? young.filter(tree => !tree.alone) : [alone[part - 2]];
 const args = (process.env.STEPS_ARGS ?? (grown ? ON_CARD : undefined))?.split(' ') ?? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const within = (share, [low, high]) => share >= low && share <= high;
 const mean = values => values.reduce((sum, v) => sum + v, 0) / values.length;
@@ -114,7 +120,8 @@ try {
     const start = performance.now();
     const measure = more => page.evaluate(async t => (await import('/tests/browser/three-steps.page.mjs')).measure(t), { ...tree, ...more });
     const r = await measure(), reports = [r.report];
-    // The nodes draw a tree that was drawn before: its other seeds stand.
+    // The nodes draw a tree that was drawn before: its other seeds stand. In a
+    // part of their own they draw those too.
     const others = measured[[r.presetId, r.age, tree.seed, r.bare]] ??= [];
     for (let k = others.length + 1; k < SEEDS; k++) others.push((await measure({ seed: (tree.seed ?? 0) + k, chance: grown ? 0.4 : Infinity })).report);
     reports.push(...others);
