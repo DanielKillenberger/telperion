@@ -109,6 +109,33 @@ stand.each(guard, player, 0.4, tree => {
 
 ## How right it is
 
-For a 0.4 m target the answer and the truth agree on "at least half in view" for 93 to 99 % of lines, and the share in view is off by 0.01 to 0.08 on average; Norway spruce is the hardest. A crown is counted as if its leaves were spread evenly within a cell of the grid, so a single narrow gap can be missed or invented.
+For a 0.4 m target the answer and the truth agree on "at least half in view" for 93 to 99 % of lines, and the share in view is off by 0.01 to 0.08 on average; Norway spruce is the hardest. That holds for grown trees at their own size; [small ones with a low crown](#trees-scaled-unevenly) are harder. A crown is counted as if its leaves were spread evenly within a cell of the grid, so a single narrow gap can be missed or invented.
 
-`scripts/sight-truth.mjs` compares the answers with true rays through every drawn wood triangle and the outline of every drawn leaf, flower and fruit. Run it after `npm run build`; `--stand` measures overlapping trees and whole forests, `--load` a strategy game's questions among 4,000 trees, `--phase` another season. A smaller run is in the ordinary tests (`src/sight/sight.test.ts`).
+### Trees scaled unevenly
+
+A tree stretched to 0.8 to 1.25 times its height is answered about as well as an even one. **A birch or an oak squashed to half its height is not: with a target ball of 0.6 to 1 m, about one line in seven is answered wrongly.** A spruce keeps its 98 to 99 % there.
+
+The figures are how often answer and truth agree on "at least half in view", and the mean error of the share in view, by the height a tree of width 1 is given. Bold is worse than the range above, under 93 % or over 0.08. In brackets stands the same tree unscaled, asked along the same lines through it for a round ball: what it misses too is not the scale's doing.
+
+| Tree | Target | Height 0.8 | 1.25 | 1 | 0.7 | 0.5 | 1.4 | 2 |
+|---|---|---|---|---|---|---|---|---|
+| Silver birch | 0 m | **91.3 % / 0.112** | **93.2 % / 0.094** | **90.2 % / 0.116** | **90.8 % / 0.124** | **84.7 % / 0.196** | **93.3 % / 0.095** | **92.8 % / 0.094** |
+| Silver birch | 0.3 m | 96.8 % / 0.043 | 97 % / 0.035 | 96.5 % / 0.041 | 96.8 % / 0.050 | **92 % / 0.087** (90.8 % / 0.092) | 97.7 % / 0.037 | 97.2 % / 0.034 |
+| Silver birch | 0.6 m | 94.5 % / 0.057 | 96.2 % / 0.043 | 95 % / 0.049 | 93.7 % / 0.066 | **88.7 % / 0.115** (87.2 % / 0.113) | 97 % / 0.045 | 97.2 % / 0.041 |
+| Silver birch | 1 m | **92.7 % / 0.073** (93.3 % / 0.075) | 95.2 % / 0.053 | 93.5 % / 0.060 | **91.8 % / 0.086** (91.2 % / 0.086) | **82.5 % / 0.145** (83 % / 0.141) | 95.5 % / 0.056 | 95.7 % / 0.056 |
+| Oregon white oak | 0 m | 94.8 % / 0.065 | 97.7 % / 0.046 | 94.5 % / 0.069 | **93 % / 0.081** | **93 % / 0.096** | 95.5 % / 0.061 | 93.8 % / 0.068 |
+| Oregon white oak | 0.3 m | 95.7 % / 0.045 | 97 % / 0.035 | 96.8 % / 0.034 | 97.2 % / 0.042 | **92.2 % / 0.069** (92.8 % / 0.068) | 97.3 % / 0.031 | 96.8 % / 0.030 |
+| Oregon white oak | 0.6 m | 93.5 % / 0.063 | 95.8 % / 0.050 | 94 % / 0.048 | 93.7 % / 0.061 | **87.2 % / 0.102** (88 % / 0.093) | 95 % / 0.045 | 96.3 % / 0.042 |
+| Oregon white oak | 1 m | **92.7 % / 0.080** (92.3 % / 0.080) | 95.5 % / 0.066 | 95.3 % / 0.060 | 93.5 % / 0.080 | **86.3 % / 0.132** (90.7 % / 0.123) | 96.7 % / 0.059 | 95.7 % / 0.055 |
+| Norway spruce | 0 m | 95.7 % / 0.070 | 94.2 % / 0.076 | 95.2 % / 0.068 | 93.5 % / 0.080 | **94 % / 0.087** | **94.3 % / 0.087** | **88.5 % / 0.150** |
+| Norway spruce | 0.3 m | 99 % / 0.028 | 99.3 % / 0.030 | 99.3 % / 0.027 | 98.8 % / 0.032 | 99 % / 0.038 | 98.7 % / 0.034 | 96.5 % / 0.046 |
+| Norway spruce | 0.6 m | 99.2 % / 0.037 | 98.5 % / 0.041 | 99.3 % / 0.033 | 98.8 % / 0.043 | 98.8 % / 0.053 | 98.3 % / 0.046 | 96 % / 0.058 |
+| Norway spruce | 1 m | 99.2 % / 0.050 | 98.8 % / 0.057 | 99 % / 0.049 | 98.7 % / 0.054 | 98.3 % / 0.069 | 98.5 % / 0.067 | 94.3 % / 0.076 |
+
+(600 lines a figure, 192 true rays a line, 26 Dec 2026. The rays are drawn anew for the brackets, so differences of a point or 0.005 say nothing.)
+
+- **What the scale adds** is small: at most 0.01 of error, and 4 points of agreement for a ball of 1 m and an oak of half height. The ball is compared with each limb by its true width across that limb.
+- **What is left** is the low crown's doing, at any scale. A birch made half as large evenly is answered no better: 82 % / 0.134 for a ball of 0.6 m, against 95 % / 0.053 at full size. The eye then looks through the crown and not under it, and the grid is weakest there. Expect the same of a small birch or oak in a game.
+- **A target of 0 m** gets the same answer as on the unscaled tree, right or wrong, so it has no brackets. One line is either open or not, so an honest "half" is always 0.5 off: read the agreement there, not the error.
+
+`scripts/sight-truth.mjs` compares the answers with true rays through every drawn wood triangle and the outline of every drawn leaf, flower and fruit. Run it after `npm run build`; `--stand` measures overlapping trees and whole forests, `--load` a strategy game's questions among 4,000 trees, `--phase` another season, `--uneven` the table above. `npm run bench:sight` prints one short table to compare two builds with: the time of a query among 3,788 spruces, and the error, for even and uneven scale. Name the other build's `dist` folder as in `npm run bench:sight -- ../other/dist`. A smaller run is in the ordinary tests (`src/sight/sight.test.ts`).

@@ -8,9 +8,11 @@ type Structure = NonNullable<TreeOutput["structure"]>;
 export const LIMB = 0.05;
 /** A query in one buffer, so that no number passed between functions is boxed:
  * the eye, the way from it to the target, the target's radius, and at
- * `LIGHT` the share of the target left in view so far. */
+ * `LIGHT` the share of the target left in view so far. A ball that an uneven
+ * scale stretches has at `AXES` its three half axes squared, and its longest
+ * as the radius; a round one has 0 there. */
 export type Line = Float64Array;
-export const LIGHT = 7;
+export const LIGHT = 7, AXES = 8;
 const ROOT = 0xffffffff;
 
 /** Calls `each` with every wood segment: its two nodes and its radii there. */
@@ -65,6 +67,7 @@ const below = (x: number): number => x <= -1 ? 0 : x >= 1 ? 1 : (2 + x * (3 - x 
  * limb covers. */
 export function shade({ nodes: N, next }: Limbs, line: Line): void {
   const ox = line[0], oy = line[1], oz = line[2], dx = line[3], dy = line[4], dz = line[5], radius = line[6];
+  const ax = line[AXES], ay = line[AXES + 1], az = line[AXES + 2];
   const square = dx * dx + dy * dy + dz * dz, inverse = 1 / square, end = next.length;
   // A ball misses the cone where its way off the line, foreshortened by the
   // cone's slope, is more than its radius and the cone's own beside it. A
@@ -87,7 +90,15 @@ export function shade({ nodes: N, next }: Limbs, line: Line): void {
     if (t < 0) { t = 0; s = -c * inverse; } else if (t > 1) { t = 1; s = (b - c) * inverse; }
     s = s < 0 ? 0 : s > 1 ? 1 : s;
     const wx = rx + dx * s - ex * t, wy = ry + dy * s - ey * t, wz = rz + dz * s - ez * t;
-    const away = Math.sqrt(wx * wx + wy * wy + wz * wz), thick = N[k + 11] + N[k + 12] * t, wide = 1 / (radius * s + 1e-9);
+    const away = Math.sqrt(wx * wx + wy * wy + wz * wz), thick = N[k + 11] + N[k + 12] * t;
+    let across = radius;
+    if (ax > 0) {
+      // Half a stretched ball's width square to both the line and the limb;
+      // a limb along the line itself has no such side.
+      const cx = dy * ez - dz * ey, cy = dz * ex - dx * ez, cz = dx * ey - dy * ex, side = cx * cx + cy * cy + cz * cz;
+      if (side > 0) across = Math.sqrt((cx * cx * ax + cy * cy * ay + cz * cz * az) / side);
+    }
+    const wide = 1 / (across * s + 1e-9);
     const cover = below((away + thick) * wide) - below((away - thick) * wide);
     if (cover > worst) worst = cover;
     if (worst > 0.999) break;

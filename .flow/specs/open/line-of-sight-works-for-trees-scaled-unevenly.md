@@ -21,6 +21,7 @@ A game that scales a tree's height and width apart gets right answers from `telp
 - **R4** With an even scale every answer is bit-identical to 0.6.0. A query costs at most 5 % more than today with an even scale and at most 25 % more with an uneven one, measured on one tree and in a forest of 3,788. Neither allocates.
 - **R5** `SightForest` takes anything that has `visible` and `bounds()`, by a named public type, and `each` hands back what was put in, with its own type. A game can so add a rock or a wall of its own. A bound that is not finite is refused by name when the forest is made.
 - **R6** README and `docs/sight.md` say all this. The size ceiling of `dist/sight.js` holds.
+- **R7** What measures R2 and R4 stays in the repository and runs again with one command, `npm run bench:sight`: 3,788 spruces of six models, lines of 48 m at a height of 1.8 m, balls of 0 and 0.6 m, even and uneven scale; the time of a query, and the error against the drawn tree. It takes a second build to compare with. It extends `scripts/sight-truth.mjs`; no CI gate on times. (Owner, 26 Dec 2026: "ideally we'd build benchmarks around stuff and test it".)
 
 ## Boundaries
 
@@ -31,6 +32,10 @@ A game that scales a tree's height and width apart gets right answers from `telp
 
 - Owner, 26 Dec 2026: before the other 1.0 work.
 - Merging follows the owner's standing consent of 23 Dec 2026. Publishing needs the owner's word.
+
+- The ball's form (parent chat, 26 Dec 2026): the second. The first, a circle of the ellipse's area, was measured and misses the bar at half height; most of the miss is there on the unscaled tree along the same lines too. The second compares each limb with the ellipse's width across that limb. It brings the error at twice the height to that of the unscaled tree and costs about as much. Figures: `.flow/evidence/line-of-sight-works-for-trees-scaled-unevenly/RESULT.md`.
+- A ball as an ellipse and the grid's reading of leaves are the two doubts named above. The grid needs no change for an uneven scale: a line meets the same leaves in the tree's own space, and a target of 0 m gets the same answer, right or wrong, there.
+- `docs/sight.md` lists 0.8 and 1.25 times the height first (parent chat, 26 Dec 2026): that is what a game stretches a tree by.
 
 ## Open Questions
 

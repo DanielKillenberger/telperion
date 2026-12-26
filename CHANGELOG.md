@@ -4,6 +4,11 @@
 
 Not in the npm package: the Unreal plugin, which you build from this repository, and Tree Studio, which runs at [telperion.killenberger.com](https://telperion.killenberger.com).
 
+### Line of sight (npm package, after 0.6.0)
+
+- **Height and width may be scaled apart.** `PlacedSight` takes a scale with three different parts, which it refused before. [How right that is](docs/sight.md#trees-scaled-unevenly) depends on the stretch: from 0.8 to 1.25 about as right as before, at half height clearly less for broad crowns. With an even scale every answer is the same to the last bit.
+- **Rocks and walls of your own.** `SightForest` takes anything with `visible` and `bounds()`, the new type `SightBlocker`, and `each` hands it back with its own type. Bounds that are not finite are refused by name.
+
 ### Unreal Engine 5.9 plugin (beta, Linux)
 
 You build it from this repository. The plugin is off by default: switch it on under **Edit > Plugins**. A project that already used the plugin from this repository must do so once too. See [docs/unreal-plugin.md](docs/unreal-plugin.md).

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import * as leaf from "../browser/leaf";
 import { TreeEngine, type TreeOutput } from "../browser/core";
 import { presetById } from "../browser/presets";
-import { score, stand, truth } from "../../scripts/sight-truth.mjs";
+import { score, stand, stretched, truth } from "../../scripts/sight-truth.mjs";
 import { createSight, PlacedSight, SightForest, visibleThrough, type Point, type Seen, type Sight, type SightBlocker } from "./index";
 import * as entry from "./index";
 import { drawnPieces } from "./drawn";
@@ -154,12 +154,31 @@ describe("placed trees", () => {
     const here = world(at(1, 6, 1), lean, scale, to);
     for (const radius of [0, 0.4]) expect(placed.visible(here, here, radius)).toBeGreaterThanOrEqual(0);
   });
-  it.each([0.5, 2])("hide a ball as true rays say at %s times the height", y => {
-    const scale = at(1, y, 1), placed = new PlacedSight(sight, undefined, undefined, scale);
-    const got = score(truth(birch, leaf, { lines: 150, rays: 48, radius: 0.6, scale }), (eye, target, radius) => placed.visible(eye, target, radius), 0.6);
-    expect(got.agree).toBeGreaterThanOrEqual(0.93);
-    expect(got.error).toBeLessThanOrEqual(0.06);
+  it("see a ball as wide across a limb as it is there", () => {
+    // One limb of 0.3 m radius, upright and then level, and no leaf.
+    const limb = (x: number, y: number): Sight => createSight({
+      foliage: { ...birch.foliage!, leaves: new Uint32Array(0) },
+      structure: { ...birch.structure!, values: Float64Array.of(0, 5, 0, 0.3, 0.3, 0, x, 5 + y, 0, 0.3, 0.3, 0), topology: Uint32Array.of(0xffffffff, 0, 0, 0, 0, 0) },
+    });
+    for (const [upright, own, across] of [[true, limb(0, 5), 0.8], [false, limb(5, 0), 2]] as const) {
+      const placed = new PlacedSight(own, undefined, undefined, at(0.8, 2, 0.8)), eye = upright ? at(0.2, 14, -9) : at(2, 10.5, -9), target = upright ? at(0.2, 14, 6) : at(2, 10.5, 6);
+      const there = own.visible(at(eye.x / 0.8, eye.y / 2, eye.z / 0.8), at(target.x / 0.8, target.y / 2, target.z / 0.8), 0.6 / across);
+      expect(there).toBeGreaterThan(0.1);
+      expect(there).toBeLessThan(0.9);
+      expect(placed.visible(eye, target, 0.6)).toBeCloseTo(there, 6);
+    }
+    // Along the limb itself, and off every axis.
+    const slant = new PlacedSight(limb(3, 4), undefined, undefined, at(0.8, 2, 0.8)), end = at(300 * 0.8, 405 * 2, 0);
+    expect(slant.visible(at(-300 * 0.8, -395 * 2, 0), end, 0.6)).toBeLessThan(0.9);
   });
+  // Measured on 26 Dec 2026, and rounded up: 0.116 at half the height, where
+  // the unscaled tree misses the same lines by 0.112 (docs/sight.md says why),
+  // and 0.045 at twice, where it misses by 0.043.
+  it.each([[0.5, 0.12, 0.005], [2, 0.05, 0.003]])("hide a ball as true rays say at %s times the height", (y, error, worse) => {
+    const { scaled, unscaled } = stretched(entry, birch, leaf, y, 0.6, { lines: 150, rays: 192 });
+    expect(scaled.error).toBeLessThanOrEqual(error);
+    expect(scaled.error - unscaled.error).toBeLessThanOrEqual(worse);
+  }, 180_000);
   it("lie within their bounds, uneven and leaning too", () => {
     const own = [...drawnPieces(birch)].flatMap(({ positions: P, areas }) => Array.from(areas, (_, i) => at(P[3 * i], P[3 * i + 1], P[3 * i + 2])));
     const V = birch.structure!.values;
