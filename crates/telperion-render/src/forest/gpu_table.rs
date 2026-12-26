@@ -2,7 +2,9 @@
 //! and growing storage buffers (`ForestGpuTable`), paired with lightweight
 //! 1-cantilever per-tree far wind (`FarWindState`).
 
+mod blossoms;
 mod wind;
+pub(crate) use blossoms::BlossomRow;
 pub(crate) use wind::{step_far_wind, FarWindState};
 
 use std::collections::HashMap;
@@ -333,6 +335,7 @@ impl ForestMaterialGpu {
 /// Manages growing GPU storage buffers for `ForestTreeGpu` and `ForestMaterialGpu`.
 pub(crate) struct ForestGpuTable {
     trees: Vec<ForestTreeGpu>,
+    blossoms: blossoms::Blossoms,
     materials: Vec<ForestMaterialGpu>,
     material_map: HashMap<[u8; size_of::<ForestMaterialGpu>()], u32>,
     trees_buf: Option<Owned>,
@@ -354,6 +357,7 @@ impl ForestGpuTable {
             & !3;
         Self {
             trees: Vec::new(),
+            blossoms: Default::default(),
             materials: Vec::new(),
             material_map: HashMap::new(),
             trees_buf: None,
@@ -425,19 +429,59 @@ impl ForestGpuTable {
         Ok(())
     }
 
-    pub(crate) fn push_tree(&mut self, tree: ForestTreeGpu) -> Result<u32> {
-        let next_bytes =
-            ((self.trees.len() + 1) as u64).saturating_mul(size_of::<ForestTreeGpu>() as u64);
+    fn room_for(&self, rows: usize) -> Result<()> {
+        let bytes = (rows as u64).saturating_mul(size_of::<ForestTreeGpu>() as u64);
         let limit = self
             .max_storage_bytes
             .min(u64::from(u32::MAX).saturating_mul(size_of::<ForestTreeGpu>() as u64));
-        if self.trees.len() >= u32::MAX as usize || next_bytes > self.max_storage_bytes {
+        if rows > u32::MAX as usize || bytes > self.max_storage_bytes {
             return Err(RenderError::Oversize {
                 buffer: "forest trees",
-                bytes: next_bytes,
+                bytes,
                 limit,
             });
         }
+        Ok(())
+    }
+
+    /// Holds a row for a blossom of tree `row.tree` and returns its place
+    /// among them (`blossom_id`).
+    pub(crate) fn hold_blossom(&mut self, row: BlossomRow) -> Result<u32> {
+        self.room_for(self.blossoms.all(self.trees.len() + 1) + 1)?;
+        self.trees_dirty = true;
+        Ok(self.blossoms.hold(row))
+    }
+
+    pub(crate) fn free_blossom(&mut self, place: u32) {
+        self.trees_dirty = true;
+        self.blossoms.free(place);
+    }
+
+    /// How many of it the wide and the near shadow map draw.
+    pub(crate) fn set_blossom_casters(&mut self, place: u32, casters: [f32; 2]) {
+        let Some(row) = self.blossoms.get_mut(place) else {
+            return;
+        };
+        self.trees_dirty |= row.casters != casters;
+        row.casters = casters;
+    }
+
+    pub(crate) fn blossom_casters(&self, place: u32) -> [f32; 2] {
+        self.blossoms.get(place).map_or([0.0; 2], |row| row.casters)
+    }
+
+    /// The row the shaders read the blossom at `place` by.
+    pub(crate) fn blossom_id(&self, place: u32) -> u32 {
+        blossoms::Blossoms::first(self.trees.len()) as u32 + place
+    }
+
+    /// How many rows the shaders can read.
+    pub(crate) fn rows(&self) -> usize {
+        self.blossoms.all(self.trees.len())
+    }
+
+    pub(crate) fn push_tree(&mut self, tree: ForestTreeGpu) -> Result<u32> {
+        self.room_for(self.blossoms.all(self.trees.len() + 1))?;
         let id = self.trees.len() as u32;
         self.pubescent += self.felt(&tree);
         self.exfoliating += self.peeling(&tree);
@@ -463,10 +507,14 @@ impl ForestGpuTable {
     pub(crate) fn sync(&mut self, gpu: &Gpu) {
         if self.trees_dirty || self.trees_buf.is_none() {
             let dummy = [ForestTreeGpu::zeroed()];
+            let borne;
             let slice = if self.trees.is_empty() {
                 &dummy[..]
-            } else {
+            } else if self.rows() == self.trees.len() {
                 &self.trees[..]
+            } else {
+                borne = self.blossoms.behind(&self.trees);
+                &borne[..]
             };
             if upload_table(
                 gpu,
@@ -520,6 +568,7 @@ impl ForestGpuTable {
         self.exfoliating = 0;
         self.pubescent = 0;
         self.trees.clear();
+        self.blossoms.clear();
         self.materials.clear();
         self.material_map.clear();
         self.trees_dirty = true;

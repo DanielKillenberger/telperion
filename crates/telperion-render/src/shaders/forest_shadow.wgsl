@@ -202,13 +202,15 @@ fn foliage(
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;
-    let uv = vec2f(coord.x, 0.5 + 0.5 * coord.y);
+    // A petal and a fruit are cut by no leaf's outline.
+    let uncut = (m.layers.y >> 31u) != 0u;
+    let uv = vec2f(select(coord.x, 0.0, uncut), 0.5 + 0.5 * coord.y);
     let seed_edge = blade_seed(sheet, pivot, vary_ch(seed_id, 4u), 4u);
     let edge_active = select(0.0, form_var, sheet.w < 1024.0);
     return Caster(
         light.matrix * vec4<f32>(world_pos, 1.0),
         uv,
-        m.layers.y,
+        m.layers.y & 0x7fffffffu,
         vec4f(seed_edge, edge_active, m.rows[22].x),
     );
 }

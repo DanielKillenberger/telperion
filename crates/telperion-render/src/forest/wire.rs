@@ -18,9 +18,8 @@ use telperion_core::{
 use crate::{
     device::{RenderError, Result},
     forest::{
-        arena::Groups,
-        hero_pool::{far_wood, HeroMesh},
-        tree::PackedTree,
+        hero_pool::HeroMesh,
+        tree::{Crowns, PackedTree},
     },
     material_atlas::{anatomy, Anatomy},
 };
@@ -62,16 +61,12 @@ pub(crate) fn pack_session(
     };
     let mesh = Arc::new(session.drawn_with_detail(age, detail)?);
     let blade = anatomy(&mesh.foliage.element)?;
-    let groups = Groups::of(
-        &mesh.foliage,
-        far_wood(&mesh.curve, how.full_wood),
-        how.passing,
-    )?;
-    let packed = PackedTree::grouped(&mesh, blade, how.full_wood, &groups)?;
+    let crowns = Crowns::of(&mesh, how.full_wood, how.passing)?;
+    let packed = PackedTree::grouped(&mesh, blade, how.full_wood, &crowns)?;
     let packed = encode_packed_tree(&packed, &mesh.foliage.element)?;
     let hero = match (how.hero, how.full_wood) {
         (false, _) => None,
-        (true, false) => Some(HeroMesh::grouped(mesh, &groups)),
+        (true, false) => Some(HeroMesh::grouped(mesh, &crowns.leaves)),
         // A near tree fades its twigs in, however young it is.
         (true, true) => Some(HeroMesh::packed(mesh)?),
     };

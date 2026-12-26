@@ -279,6 +279,12 @@ pub(crate) fn forest_blades(felt: bool) -> String {
     ))
 }
 
+/// The far petals and fruit, placed by the leaves' own stage.
+pub(crate) fn forest_flower() -> String {
+    let leaves = forest_blades(false);
+    format!("{leaves}\n{}", include_str!("shaders/forest_flower.wgsl"))
+}
+
 /// The sculpted ground under a forest, lit like the trees standing on it,
 /// with the creek's water in front of it.
 pub(crate) fn forest_terrain() -> String {
@@ -376,6 +382,7 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("inspect foliage", inspection(foliage(), true)),
         ("inspect fruit", inspection(foliage_variant(true), true)),
         ("inspect forest foliage", inspection(forest_foliage(), true)),
+        ("inspect forest flower", inspection(forest_flower(), true)),
         ("inspect forest wood", inspection(forest_wood(), true)),
         ("scene", scene()),
         ("sky", sky()),
@@ -400,6 +407,7 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest wood", forest_wood()),
         ("forest foliage", forest_foliage()),
         ("forest foliage with felt", forest_blades(true)),
+        ("forest flower", forest_flower()),
         ("forest shadow", forest_shadow()),
         (
             "wind grid",
