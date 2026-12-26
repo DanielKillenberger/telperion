@@ -199,7 +199,6 @@ fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
         let share = 1.0 / f64::from(c.shoot_count);
         arena.cohorts[arena.segs[i].cohort_start as usize] = Cohort {
             shoot_count: 1,
-            orig_leaf_area: c.orig_leaf_area * share,
             leaf_area: c.leaf_area * share,
             wood_vol: c.wood_vol * share,
             ..c
@@ -223,7 +222,6 @@ fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
     let from = s.cohort_start as usize;
     for c in &mut arena.cohorts[from..from + usize::from(s.cohort_len)] {
         c.leaf_area *= even;
-        c.orig_leaf_area *= even;
         c.wood_vol *= wood;
     }
     kept

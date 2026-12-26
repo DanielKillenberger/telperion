@@ -681,7 +681,7 @@ fn short_collar_sprout_and_leaning_parent_attach_at_exact_station() {
             cohort_start: 0,
             cohort_len: 0,
             birth_year,
-            bare_years: 0,
+            debt_years: 0,
             order,
             flags: FLAG_ALIVE,
             wound: 0,

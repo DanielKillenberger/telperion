@@ -4,7 +4,7 @@
 
 struct ForestLight {
     matrix: mat4x4<f32>,
-    caster: vec4<f32>, // x = near flag (foliage) or detail texel width (wood), y = wind strength, or < 0 in a calm pass following a contact's push, z = max_scale, w = is_detail (> 0.5)
+    caster: vec4<f32>, // x = the map (foliage: 1 near, 0 the only one, -1 wide) or detail texel width (wood), y = wind strength, or < 0 in a calm pass following a contact's push, z = max_scale, w = is_detail (> 0.5)
     centre: vec4<f32>, // xyz = surface centre, w = first connector vertex
 };
 
@@ -158,7 +158,8 @@ fn foliage(
     let shape = placements[base + 3u];
     let box_min = select(tree.base_min_scale.xyz, tree.box_min_overlap.xyz, detail);
     let box_ext = select(tree.base_ext_scale.xyz, tree.box_ext_prefix.xyz, detail);
-    let scale = select(tree.base_min_scale.w, tree.base_ext_scale.w, detail);
+    let shown = select(tree.base_min_scale.w, tree.base_ext_scale.w, detail);
+    let scale = select(shown, 1.0, light.caster.x < 0.0);
     let placement = leaf_transform(words, box_min, box_ext);
     let frame = leaf_rotation(words.x);
     let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);

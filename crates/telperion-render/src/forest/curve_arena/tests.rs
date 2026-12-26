@@ -23,6 +23,7 @@ use crate::{
 
 mod cut;
 mod relief;
+mod standing;
 
 fn synthetic_curve(run_points: usize, radius: f64, trunk: bool) -> Curve {
     let mut points = Vec::with_capacity(run_points);
@@ -240,7 +241,7 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
     );
     let (cap_v, cap_i) = arena.shared_caps();
     assert!(cap_v > 0 && cap_i >= u64::from(close_tris) * 3);
-    assert!(arena.slots()[0].0.active_segments() > 0);
+    assert!(arena.active_segments().0 > 0);
 
     // Repeating exact same pose uses cache cleanly (zero compute dispatch).
     arena
@@ -295,7 +296,7 @@ fn real_oak_gpu_tessellation_scales_continuously_with_distance_and_culls_behind(
     assert!(arena.transient_bytes() > 0);
 
     arena.clear();
-    assert!(arena.resident_bytes() == 0 && arena.slots().is_empty());
+    assert!(arena.resident_bytes() == 0 && arena.active_segments() == (0, 0));
     let _ = Held::buffer;
 }
 
@@ -529,7 +530,7 @@ fn render_freezes_fade_transition_during_capacity_retry() {
         "fade slot feedback capacity must have grown above initial 64 vertices"
     );
     assert_eq!(
-        grown.curve_arena.slots()[0].0.active_segments(),
+        grown.curve_arena.active_segments().0,
         0,
         "steady slot must remain idle while spawn_blend is frozen at 0.98"
     );
@@ -660,8 +661,8 @@ fn render_freezes_automatic_tier_promotion_during_capacity_retry() {
         grown.curve_arena.shared_caps().0 > 64,
         "steady slot feedback capacity must grow above initial 64 vertices"
     );
-    assert!(grown.curve_arena.slots()[0].0.active_segments() > 0);
-    assert_eq!(grown.curve_arena.slots()[0].1.active_segments(), 0);
+    assert!(grown.curve_arena.active_segments().0 > 0);
+    assert_eq!(grown.curve_arena.active_segments().1, 0);
     assert_eq!(
         still.stats.triangles, expected.stats.triangles,
         "retried render() must match unconstrained reference triangle count"
@@ -837,6 +838,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 (1920, 1080),
                 true,
                 true,
+                false,
             )
             .expect("prepare detail");
         let mut enc = gpu.encoder(&Default::default());
@@ -967,6 +969,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
             (1920, 1080),
             true,
             true,
+            false,
         )
         .expect("ribbon prepare");
         let mut enc = gpu.encoder(&Default::default());
@@ -1057,6 +1060,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
             (1920, 1080),
             true,
             true,
+            false,
         )
         .expect("prepare shared");
     let mut enc = gpu.encoder(&Default::default());
@@ -1287,6 +1291,7 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
         (1920, 1080),
         true,
         true,
+        false,
     )
     .unwrap();
     let mut fe = gpu.encoder(&Default::default());
@@ -1594,6 +1599,7 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
             (1280, 720),
             true,
             detail_culling,
+            false,
         )
         .unwrap();
         let mut e = rt.gpu.encoder(&Default::default());

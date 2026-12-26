@@ -14,15 +14,18 @@ fn a_shoot_in_deep_shade_does_not_flower_and_one_in_the_sun_flowers_as_before() 
         &serde_json::from_str(include_str!("../../../tests/rosemary.json")).unwrap(),
     )
     .unwrap();
-    f.age = 8.;
+    // Ten years: a limb that does not pay is shed, so at eight hardly a dark end is
+    // left to judge. Bushes of 24 with more than 20 of them, before that rule and
+    // since: 24 and 0 at eight years, 22 and 21 at ten, 24 and 20 at twelve.
+    f.age = 10.;
     f.bloom.flowering = 0.6;
     f.bloom.lateral_flowering = 0.4;
     let mut s = GrowthSession::begin(f.traits.to_traits(), ModelConstants::default(), 1);
-    s.grow_to(8);
+    s.grow_to(10);
     let g = s.snapshot();
     let input = GrowInput::of(&f).unwrap();
     let (tree, owners, _) =
-        tree_with_owners(&g.arena, &g.light, &g.sagged, 8, s.traits(), &input).unwrap();
+        tree_with_owners(&g.arena, &g.light, &g.sagged, 10, s.traits(), &input).unwrap();
 
     let light = |i: usize| g.light.sample(g.arena.segs[i].midpoint_v3());
     let mut leaves: Vec<_> = (0..g.arena.segs.len())

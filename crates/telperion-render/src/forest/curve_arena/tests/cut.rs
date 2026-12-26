@@ -126,6 +126,7 @@ fn felled(gpu: &Gpu, trunk: &Curve, cut: f32) -> Vec<f32> {
             (1920, 1080),
             true,
             true,
+            false,
         )
         .expect("prepared");
     let mut encoder = gpu.encoder(&Default::default());

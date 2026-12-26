@@ -4,11 +4,12 @@
 use super::arena::{Arena, Segment, FLAG_SEVERED};
 use super::light::{LightField, CELL};
 use super::rng::{key_mix, unit_f64, V3};
-use super::traits::{ModelConstants, Traits};
+use super::traits::{whole_shoots, ModelConstants, Traits};
 use crate::math::Transcendental;
 
 const TAG_LAT_DRAW: u64 = 0x4C41_5444;
 const TAG_BEARER_DRAW: u64 = 0x4245_4152;
+const TAG_OPEN_DRAW: u64 = 0x4F50_454E;
 const TAG_WAKE_DRAW: u64 = 0x5741_4B45;
 const TAG_ABORT_DRAW: u64 = 0x4142_4F52;
 const TAG_TERM_CHECK: u64 = 0x5445_524D;
@@ -314,7 +315,11 @@ pub fn build_sink_candidates(
 
         // 2. Bearer fine-foliage expansion sink (no apical-dominance inhibition).
         if p_mid > c_be_mid {
-            let room = n_cap_by_seg[i].saturating_sub(shoots_after_p2[i]);
+            let empty = n_cap_by_seg[i].saturating_sub(shoots_after_p2[i]);
+            let room = whole_shoots(
+                f64::from(empty) * traits.opened_share(p_mid, c_be_mid),
+                unit_f64(key_mix(s.key, u64::from(year), TAG_OPEN_DRAW, 0)),
+            );
             if room > 0 {
                 let e_k = ((p_mid - c_be_mid) / traits.p_max).clamp(0.0, 1.0);
                 let c_est =

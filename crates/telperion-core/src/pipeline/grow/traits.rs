@@ -121,6 +121,13 @@ pub fn round_half_up_u32(x: f64) -> u32 {
     }
 }
 
+/// A share of whole shoots: the part of one is settled by the keyed `draw`.
+#[inline]
+pub fn whole_shoots(x: f64, draw: f64) -> u32 {
+    let whole = x.floor();
+    whole as u32 + u32::from(draw < x - whole)
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct ModelConstants {
     pub alpha_p: f64,
@@ -155,7 +162,8 @@ pub struct ModelConstants {
     pub eps_div: f64,
     pub solver_max_probes: usize,
     pub solver_bracket_grow: f64,
-    pub bare_shed_years: u8,
+    /// Years on end a side limb may fail to pay its way before it is shed.
+    pub debt_shed_years: u8,
     pub seed_init_shoots: u32,
     pub seed_init_nsc: f64,
     pub fine_slot_salt: u64,
@@ -196,7 +204,7 @@ impl Default for ModelConstants {
             eps_div: 1e-9,
             solver_max_probes: 8,
             solver_bracket_grow: 2.0,
-            bare_shed_years: 2,
+            debt_shed_years: 2,
             seed_init_shoots: 3,
             seed_init_nsc: 0.05,
             fine_slot_salt: 0,
@@ -399,6 +407,40 @@ impl Traits {
             + self.leaf_maint_m2()
             + v_over_a * self.rho_c() * self.sapwood_resp;
         leaf_plus_fine + path_sap * self.path_unit_cost(n_sap)
+    }
+    /// The share of its shed leaves a bearer renews, from what a square metre
+    /// of them `earned` in the year and its break-even `cost`. The cost is
+    /// the leaves' own and that of the wood that carries them, `path_sap`
+    /// deep. A bearer that earns both renews all, one that does not earn its
+    /// leaves' own part renews none, and between the two it renews the share
+    /// of the wood's part it pays.
+    pub fn renewed_share(
+        &self,
+        earned: f64,
+        cost: f64,
+        path_sap: f64,
+        r_ls: f64,
+        n_sap: f64,
+    ) -> f64 {
+        if earned >= cost {
+            return 1.0;
+        }
+        let leaves = self.break_even_c(0.0, r_ls, n_sap);
+        let wood = path_sap * self.path_unit_cost(n_sap);
+        // `cost` may be raised by crown clearing or lowered by a credit;
+        // either falls on both parts alike.
+        let own = cost * leaves / (leaves + wood);
+        ((earned - own) / (cost - own)).clamp(0.0, 1.0)
+    }
+    /// The share of its empty room a bearer opens new shoots in: none at
+    /// break-even, where it renews all, and all from twice the cost up. A
+    /// square metre of leaves costs `cost` to grow and keep for a year, so
+    /// from there each one's surplus pays for a whole new one beside it.
+    pub fn opened_share(&self, earned: f64, cost: f64) -> f64 {
+        if earned >= 2.0 * cost {
+            return 1.0;
+        }
+        (earned / cost - 1.0).max(0.0)
     }
     #[inline]
     pub fn primary_section_floor(&self) -> f64 {

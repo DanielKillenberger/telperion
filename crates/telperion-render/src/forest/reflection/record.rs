@@ -127,6 +127,7 @@ impl ForestRenderer {
             &plan.camera,
             plan.size,
             self.policy,
+            self.coarser,
             true,
             true,
             hard_limit,

@@ -2383,12 +2383,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
     "site": ". clamp ( 0 . 0 , traits . rosette_leaf_cap )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -2401,9 +2395,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
-    "site": ". max ( 0 . 0 )",
+    "site": ". max ( 1 )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "Positive denominator for the share of an empty cohort that stays. No length or population is capped."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
@@ -2420,18 +2414,6 @@
   {
     "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
     "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/pass2.rs",
-    "site": ". max ( 1e - 12 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
@@ -3154,6 +3136,30 @@
     "site": "if z_clear < = 0 . 25 | | z > = z_clear {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/limb_account.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "A part that does not pay its way adds nothing to its bearer's account. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The share of its shed leaves a bearer renews runs from none to all. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "A bearer under break-even opens no share of its empty room. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
+    "site": "if earned > = 2 . 0 * cost {",
+    "classification": "algorithm",
+    "reason": "A bearer that earns twice its cost may fill all of its own empty room. No length or population is capped."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/traits.rs",

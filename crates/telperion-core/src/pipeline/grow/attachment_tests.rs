@@ -782,7 +782,7 @@ fn close_buds_on_a_bent_shoot_keep_their_own_joints() {
                 cohort_start: 0,
                 cohort_len: 0,
                 birth_year: if i == 0 { 0 } else { birth },
-                bare_years: 0,
+                debt_years: 0,
                 order: u8::from(i > 1),
                 flags: FLAG_ALIVE,
                 wound: 0,
