@@ -66,7 +66,7 @@ async function draw() {
 async function drawNewest(named) {
   const { version, published, folder } = fetchNewest(named);
   const name = `three ${version}, published ${published},`;
-  console.log(`${name} is npm's latest; the peer range is ${range}`);
+  console.log(`drawn with three ${version}, published ${published}; the peer range is ${range}`);
   process.env.BROWSER_LOWEST = await serve('node_modules/three');
   process.env.BROWSER_URL = await serve(folder);
   try {
