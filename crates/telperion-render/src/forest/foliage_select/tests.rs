@@ -406,6 +406,35 @@ fn a_leaf_without_a_record_is_drawn_as_one_with() {
     }
 }
 
+/// A picture drawn again only for its records asks for no more leaves than
+/// before: a forest that stands would otherwise keep a quarter more.
+#[test]
+fn room_for_the_records_leaves_the_drawn_leaves_theirs() {
+    let Some(mut forest) = single_oak_forest() else {
+        return;
+    };
+    let cam = Camera {
+        position: Vec3::new(0.0, 4.0, 9.0),
+        target: Vec3::new(0.0, 4.5, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+    let mut sizes = |records: Option<u64>| {
+        forest.foliage_selector.steady.test_records = records;
+        forest.render(&cam, 640, 480).expect("render");
+        let steady = &forest.foliage_selector.steady;
+        let drawn = u64::from(steady.read_unclamped_demand(forest.gpu()));
+        (steady.out_packed_capacity(), steady.record_room(), drawn)
+    };
+    let (leaves, records, drawn) = sizes(Some(1));
+    assert_eq!(records, 1);
+    assert!(drawn * 5 / 4 > leaves, "{drawn} drawn of {leaves}");
+    let (after, records, _) = sizes(None);
+    assert!(u64::from(records) >= drawn, "{records} records of {drawn}");
+    assert_eq!(after, leaves, "room for leaves, after and before");
+}
+
 /// Two crowns in one place: every leaf has another exactly as near, with
 /// its own samples cut out.
 #[test]

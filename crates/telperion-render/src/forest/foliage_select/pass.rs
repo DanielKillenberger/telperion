@@ -578,13 +578,13 @@ impl FoliagePassState {
         }
     }
 
-    /// Makes room for the records of all the leaves last drawn, and some more.
-    /// Until it is there, and where the device has none, the rest is drawn
-    /// without them.
-    fn make_room(&mut self, gpu: &Gpu, hard_limit: u64) {
+    /// Makes room for the records of all the leaves last drawn, and some more,
+    /// and says whether it had to. Until it is there, and where the device has
+    /// none, the rest is drawn without them.
+    fn make_room(&mut self, gpu: &Gpu, hard_limit: u64) -> bool {
         let drawn = self.feedback.demand_instances();
         if self.records.is_some() && (!self.recorded || drawn <= u64::from(self.record_room())) {
-            return;
+            return false;
         }
         let most = hard_limit.min(RECORDS_TOTAL) / RECORD_BYTES;
         #[cfg(test)]
@@ -594,7 +594,8 @@ impl FoliagePassState {
             // A binding holds one at least.
             false => 1,
         };
-        if self.records.is_none() || wanted > u64::from(self.record_room()) {
+        let short = self.records.is_none() || wanted > u64::from(self.record_room());
+        if short {
             self.records = Some(Owned::create(
                 gpu,
                 &wgpu::BufferDescriptor {
@@ -605,8 +606,8 @@ impl FoliagePassState {
                 },
             ));
             self.out_gen = self.out_gen.wrapping_add(1);
-            self.cache_key = None;
         }
+        short
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -639,7 +640,7 @@ impl FoliagePassState {
             self.mark_idle();
             return Err(err);
         }
-        self.make_room(gpu, hard_limit);
+        let more_records = self.make_room(gpu, hard_limit);
         let Some(trees_buf) = gpu_table.trees_buffer() else {
             self.mark_idle();
             return Ok(());
@@ -668,10 +669,12 @@ impl FoliagePassState {
             force_coarsest,
             culling,
         };
-        if self.cache_key.as_ref() == Some(&key) {
+        let same = self.cache_key.as_ref() == Some(&key);
+        if same && !more_records {
             self.dirty = false;
             return Ok(());
         }
+        self.cache_key = None;
 
         let base_cfg = frame_config(camera, viewport, culling, force_coarsest);
         let mut jobs_map: BTreeMap<(u32, u32), SlotJobs> = BTreeMap::new();
@@ -908,9 +911,15 @@ impl FoliagePassState {
         let est_out = max_surviving_out.max(1);
         #[cfg(test)]
         let est_out = self.test_speculative_cap.take().unwrap_or(est_out);
+        // The same picture again, for its records, fits where it is.
+        let measured = if same {
+            0
+        } else {
+            self.feedback.cap_instances()
+        };
         let target_out = est_out
             .min(max_out_limit)
-            .max(self.feedback.cap_instances().min(max_out_limit))
+            .max(measured.min(max_out_limit))
             .max(1);
 
         let needed_bytes = target_out.saturating_mul(PACKED_LEAF_BYTES).div_ceil(256) * 256;
