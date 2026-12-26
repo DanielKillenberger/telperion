@@ -92,3 +92,12 @@ drawing half of the gate.
 `npm run test:landscape`: pass. 256 trees grown to full age in 10,120 steps,
 one settle, no error. It ran in its own browser because MergeFoundry's gives
 no WebGPU adapter.
+
+## Gate
+
+Both halves are green at the reviewed code. First half: 1,124 tests, 844 of
+1,140 processor seconds on the rerun. Drawing half, whole, golden pictures
+included: 1,020 of 1,020, at the very edge, with several other jobs on the
+machine; an earlier run at a load of 14 to 18 took 1,167 and had two tests
+refused memory on the shared card, which passed here. Whole runs of other
+branches took 658 to 1,010 the same day.
