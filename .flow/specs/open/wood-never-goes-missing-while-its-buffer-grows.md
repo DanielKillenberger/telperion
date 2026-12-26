@@ -1,6 +1,7 @@
 ---
 id: wood-never-goes-missing-while-its-buffer-grows
 title: Wood never goes missing while its buffer grows
+after: [lighting-the-forest-s-leaves-takes-half-the-card-s-time]
 ---
 
 # Wood never goes missing while its buffer grows
