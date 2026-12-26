@@ -1,0 +1,92 @@
+/* Where the browser's memory goes on the landscape page once its trees stand:
+ * by process, by Wasm module and in the page's own JavaScript heap. A
+ * measurement, run by hand: 1,024 trees take 14 GB.
+ * `BROWSER_URL=<npm run dev> node tests/browser/landscape-memory.mjs`. */
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const { BROWSER_URL, OUT, DENSITY = '1024', SIZE = '1920x1080' } = process.env;
+const [width, height] = SIZE.split('x').map(Number);
+const MIB = 1024 * 1024, mib = bytes => Math.round(bytes / MIB);
+const server = await chromium.launchServer({ headless: true, args: [
+  '--headless=new', '--no-sandbox', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan',
+  '--disable-vulkan-surface', '--ignore-gpu-blocklist', '--disable-background-timer-throttling',
+  '--disable-renderer-backgrounding',
+] });
+const root = server.process().pid;
+
+/** What each of the browser's processes holds, shared pages by share, in MiB. */
+async function processes() {
+  const parent = new Map();
+  for (const pid of (await readdir('/proc')).filter(name => /^\d+$/.test(name))) {
+    const stat = await readFile(`/proc/${pid}/stat`, 'utf8').catch(() => '');
+    if (stat) parent.set(+pid, +stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]);
+  }
+  const ours = pid => pid === root || (parent.has(pid) && ours(parent.get(pid)));
+  const held = {};
+  for (const pid of [...parent.keys()].filter(ours)) {
+    const command = await readFile(`/proc/${pid}/cmdline`, 'utf8').catch(() => '');
+    const rollup = await readFile(`/proc/${pid}/smaps_rollup`, 'utf8').catch(() => '');
+    const kind = /--type=([\w-]+)/.exec(command)?.[1] ?? 'browser';
+    held[kind] = (held[kind] ?? 0) + (+/^Pss:\s+(\d+)/m.exec(rollup)?.[1] || 0) / 1024;
+  }
+  return Object.fromEntries(Object.entries(held).map(([kind, size]) => [kind, Math.round(size)]));
+}
+const sum = held => Object.values(held).reduce((a, b) => a + b, 0);
+
+/** In a page or a worker: how large its renderer module's memory is. */
+const wasm = async () => {
+  const module = await import('/packages/render/render/telperion_render.js');
+  const { memory } = await module.default();
+  return { bytes: memory.buffer.byteLength, probe: module.heapProbe ? [...module.heapProbe()] : undefined };
+};
+
+const errors = [], out = { density: +DENSITY, size: SIZE };
+const browser = await chromium.connect(server.wsEndpoint());
+try {
+  const page = await browser.newPage({ viewport: { width, height } });
+  page.on('pageerror', e => errors.push(`page: ${e.message}`));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 500)); });
+  let peak = { total: 0 }, watching = true;
+  const watched = (async () => {
+    while (watching) {
+      const held = await processes(), total = sum(held);
+      if (total > peak.total) peak = { total, ...held };
+      await new Promise(done => setTimeout(done, 1000));
+    }
+  })();
+  await page.goto(`${BROWSER_URL}/landscape.html?density=${DENSITY}&bench=1`);
+  if (!await page.evaluate(async () => !!await navigator.gpu?.requestAdapter())) throw Error('INCONCLUSIVE: no WebGPU adapter');
+  await page.waitForFunction(() => document.querySelector('.ls-error') || window.__landscapeBench?.frames.length > 10, null, { timeout: 240_000 });
+  const stopped = await page.locator('.ls-error').textContent({ timeout: 100 }).catch(() => null);
+  if (stopped) throw Error(`the page stopped: ${stopped}`);
+  watching = false;
+  await watched;
+  out.peakWhileGrowing = peak;
+  await page.keyboard.press('Space'); // the tour stops
+  await page.waitForTimeout(10_000);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('HeapProfiler.collectGarbage');
+  await page.waitForTimeout(5000);
+  const held = await processes();
+  out.standing = { total: sum(held), ...held };
+  const heap = await cdp.send('Runtime.getHeapUsage');
+  out.javascript = { objects: mib(heap.usedSize), arrayBuffers: mib(heap.backingStorageSize ?? 0) };
+  const of = ({ bytes, probe }) => probe ? [mib(bytes), ...probe.map(mib)] : mib(bytes);
+  out.pageWasm = of(await page.evaluate(`(${wasm})()`));
+  out.workerWasm = [];
+  for (const worker of page.workers()) {
+    if (!/landscape-worker/.test(worker.url())) continue;
+    out.workerWasm.push(of(await worker.evaluate(`(${wasm})()`)));
+  }
+  out.card = await page.evaluate(() => Math.round(window.__landscapeBench.renderer.gpuBytes() / 1024 / 1024));
+  const probe = await page.evaluate(() => window.__landscapeBench.renderer.arenaProbe?.());
+  if (probe) out.arrays = JSON.parse(probe).map(([name, ...sizes]) => `${name}: ${sizes.map(n => (n / 1024 / 1024).toFixed(1)).join(' / ')}`);
+} finally {
+  await browser.close();
+  await server.close();
+}
+out.errors = errors;
+console.log(JSON.stringify(out, null, 1));
+if (OUT) await writeFile(OUT, JSON.stringify(out, null, 1));
+if (errors.length) process.exitCode = 1;
