@@ -179,8 +179,10 @@ export async function time(away) {
   for (let i = 0; i < 4 * FRAMES && out.colour.length < FRAMES + WARM; i++) {
     draw();
     gl.endQuery(clock.TIME_ELAPSED_EXT);
-    await new Promise(requestAnimationFrame);
-    read();
+    gl.flush();
+    // Two more pictures always wait their turn: a card that idles within one
+    // counts that as its time.
+    do { await new Promise(done => setTimeout(done)); read(); } while (open.length > 4);
   }
   map.render = own;
   for (const { query } of open) gl.deleteQuery(query);

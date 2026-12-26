@@ -24,12 +24,14 @@ mod fit;
 mod levels;
 mod parts;
 mod solid;
+mod solve;
 mod spread;
 mod wood;
 
 use cover::Cover;
 use crown::{Crown, Pieces};
 pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest};
+use solve::{solved, Widths};
 use wood::{Gather, Wood};
 
 /// The finest groups wanted, in metres; zero for all the steps there are.
@@ -202,6 +204,8 @@ struct Tree<'a> {
     bare: f64,
     whole: f64,
     seen: f64,
+    /// The samples all of it covers from overhead, of `Cover::above`.
+    above: f64,
 }
 
 impl<'a> Tree<'a> {
@@ -217,10 +221,13 @@ impl<'a> Tree<'a> {
         let round = (sides.x * sides.x + sides.z * sides.z).sqrt();
         // Off the axes, in case the tree stands in rows along them.
         let empty = Cover::new(middle, 0.55 * round.max(sides.y), 0.25, cover::CLOSE);
-        let mut cover = empty.clone();
-        wood::cover_whole(curve, &mut cover);
-        let bare = cover.area();
-        crowns.iter().flatten().for_each(|c| c.cover(&mut cover));
+        let mut covers = [empty.clone(), empty.above(cover::QUICK)];
+        for cover in &mut covers {
+            wood::cover_whole(curve, cover);
+        }
+        let bare = covers[0].area();
+        crowns.iter().flatten().for_each(|c| c.cover(&mut covers));
+        let [cover, above] = covers;
         Ok(Self {
             curve,
             crowns,
@@ -230,6 +237,7 @@ impl<'a> Tree<'a> {
             bare,
             whole: cover.area(),
             seen: cover.bare(),
+            above: above.area(),
         })
     }
 
@@ -255,7 +263,9 @@ impl<'a> Tree<'a> {
     /// step before, and become its own.
     fn step(&self, size: f64, widths: &mut [f64; 2]) -> (Step, bool) {
         let groups = self.groups(size, [1.0; 2], true);
-        *widths = self.widths(&groups, *widths);
+        let mut tried = Widths::new(*widths, [4e-3, 2e-2]);
+        self.solve(&groups, &mut tried);
+        *widths = tried.at;
         let fine = match groups.leafy().next() {
             None => groups.wood.kept() * 2 >= self.curve.runs.len(),
             Some(_) => groups.leafy().all(|(c, p)| p.len() * 2 >= c.len()),
@@ -283,17 +293,18 @@ impl<'a> Tree<'a> {
         }
     }
 
-    /// The widths of its twigs and its leaves, tried first at `from`, at which
-    /// `groups` show what the tree does.
-    fn widths(&self, groups: &Groups, from: [f64; 2]) -> [f64; 2] {
+    /// Solves the `widths` of its twigs and its leaves, at which `groups` show
+    /// what the tree does.
+    fn solve(&self, groups: &Groups, widths: &mut Widths) {
         if groups.leafy().next().is_none() {
-            return [self.twigs(&groups.wood, &groups.tubes), 1.0];
+            widths.at = [self.twigs(&groups.wood, &groups.tubes), 1.0];
+            return;
         }
-        both([self.whole, self.seen], from, &mut |widths| {
+        widths.solve([self.whole, self.seen], &|widths| {
             let mut cover = groups.tubes.clone();
-            covered(&groups.wood, &groups.crowns, widths, &mut cover);
+            groups.cover(widths, &mut cover);
             [cover.area(), cover.bare()]
-        })
+        });
     }
 
     fn drawn(&self, size: f64, groups: &Groups, [twigs, wide]: [f64; 2]) -> Step {
@@ -318,89 +329,21 @@ struct Groups<'a> {
     wood: Wood<'a>,
     /// What that thicker wood covers.
     tubes: Cover,
-    crowns: Crowns<'a>,
+    crowns: [Option<(&'a Crown<'a>, Pieces)>; 2],
 }
-
-type Crowns<'a> = [Option<(&'a Crown<'a>, Pieces)>; 2];
 
 impl<'a> Groups<'a> {
     fn leafy(&self) -> impl Iterator<Item = &(&'a Crown<'a>, Pieces)> {
         self.crowns.iter().flatten()
     }
-}
 
-/// Covers the twigs of `wood` and the leaves of `crowns`, this wide.
-fn covered(wood: &Wood, crowns: &Crowns, [twigs, wide]: [f64; 2], cover: &mut Cover) {
-    wood.cover_sticks(twigs, cover);
-    for (crown, pieces) in crowns.iter().flatten() {
-        crown.cover_pieces(pieces, wide, cover);
+    /// Covers all but the thicker wood, its twigs and its leaves this wide.
+    fn cover(&self, [twigs, wide]: [f64; 2], cover: &mut Cover) {
+        self.wood.cover_sticks(twigs, cover);
+        for (crown, pieces) in self.leafy() {
+            crown.cover_pieces(pieces, wide, cover);
+        }
     }
-}
-
-/// The width at which `draw` over `under` covers `area` samples. Wider pieces
-/// cover more, though ever less than in step, so each try leads to the next,
-/// the first of them at `from`.
-fn solved(area: f64, under: &Cover, from: f64, draw: &dyn Fn(f64, &mut Cover)) -> f64 {
-    let held = under.area();
-    let wanted = (area - held).max(1.0).ln_fixed();
-    let (mut wide, mut gain) = (from.ln_fixed(), 0.7);
-    let mut last: Option<(f64, f64)> = None;
-    for _ in 0..8 {
-        let mut cover = under.clone();
-        draw(wide.exp_fixed(), &mut cover);
-        let added = (cover.area() - held).max(1.0).ln_fixed();
-        if let Some((w, a)) = last.filter(|(w, _)| (wide - w).abs() > 1e-6) {
-            gain = ((added - a) / (wide - w)).clamp(0.3, 1.5);
-        }
-        last = Some((wide, added));
-        if (wanted - added).abs() < 2e-3 {
-            break;
-        }
-        // Where nothing is missing the pieces shrink, but never to nothing.
-        wide = (wide + (wanted - added) / gain).clamp(-3.0, 3.0);
-    }
-    wide.exp_fixed()
-}
-
-/// The widths of the twigs and of the leaves, tried first at `widths`, at which
-/// `shown` is `wanted`: the area covered, and the wood seen in it.
-fn both(
-    wanted: [f64; 2],
-    widths: [f64; 2],
-    shown: &mut dyn FnMut([f64; 2]) -> [f64; 2],
-) -> [f64; 2] {
-    let mut at = widths.map(f64::ln_fixed);
-    // How each width answers what is short of each, first as most trees do.
-    let mut by = [[1.0, 1.4], [2.3, 0.0]];
-    let mut last: Option<[[f64; 2]; 2]> = None;
-    for _ in 0..8 {
-        let got = shown(at.map(f64::exp_fixed));
-        let short = [0, 1].map(|k| (wanted[k].max(1.0) / got[k].max(1.0)).ln_fixed());
-        if short[0].abs() < 4e-3 && short[1].abs() < 2e-2 {
-            break;
-        }
-        if let Some([moved, before]) = last {
-            // Broyden's step: the least change of `by` that fits the last try.
-            let gone = [before[0] - short[0], before[1] - short[1]];
-            let said = by.map(|b| b[0] * gone[0] + b[1] * gone[1]);
-            let back = [0, 1].map(|k| moved[0] * by[0][k] + moved[1] * by[1][k]);
-            let scale = moved[0] * said[0] + moved[1] * said[1];
-            if scale.abs() > 1e-9 {
-                for i in 0..2 {
-                    for k in 0..2 {
-                        by[i][k] += (moved[i] - said[i]) * back[k] / scale;
-                    }
-                }
-            }
-        }
-        let to = [0, 1].map(|i| {
-            let step: f64 = by[i][0] * short[0] + by[i][1] * short[1];
-            (at[i] + step.clamp(-1.0, 1.0)).clamp(-3.0, 3.0)
-        });
-        last = Some([[to[0] - at[0], to[1] - at[1]], short]);
-        at = to;
-    }
-    at.map(f64::exp_fixed)
 }
 
 #[cfg(test)]

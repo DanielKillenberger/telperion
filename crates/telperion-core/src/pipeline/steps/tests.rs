@@ -63,7 +63,7 @@ fn strays(g: &Grown) -> Vec<Strays> {
         tree.crowns
             .iter()
             .flatten()
-            .for_each(|c| c.cover(&mut full));
+            .for_each(|c| c.cover(std::slice::from_mut(&mut full)));
         (empty, full.outlines(), full.bare() / full.area())
     });
     let spacing = tree.empty.spacing();
@@ -104,10 +104,11 @@ fn from_above(g: &Grown) -> Vec<f64> {
         g.organ.as_ref().map(|o| (&o.element, &o.instances)),
     );
     let tree = Tree::new(&g.curve, crowns, BarkAges::default()).unwrap();
-    let empty = tree.empty.above();
+    let empty = tree.empty.above(cover::CLOSE);
     let mut own = empty.clone();
     wood::cover_whole(&g.curve, &mut own);
-    tree.crowns.iter().flatten().for_each(|c| c.cover(&mut own));
+    let crowns = tree.crowns.iter().flatten();
+    crowns.for_each(|c| c.cover(std::slice::from_mut(&mut own)));
     let share = |step: &Step| {
         let mut cover = empty.clone();
         cover.triangles(&points(&step.wood.positions), &step.wood.indices);
@@ -454,7 +455,7 @@ fn a_finer_step_only_adds_to_the_coarser_ones() {
 
 /// What the steps past an eighth of the tree are for: a map seen whole. The
 /// two trees `far` was not fitted on keep their shape as well as the others,
-/// but not the two hundred triangles: 266 and 244 (26 Dec 2026). A leaf counts
+/// but not the two hundred triangles: 268 and 222 (26 Dec 2026). A leaf counts
 /// here as its plain mesh: drawn with its outline cut out, the maple's steps
 /// cover 79 to 91 % of the tree.
 #[test]

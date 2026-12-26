@@ -88,10 +88,13 @@ try {
     writeFileSync(join(OUT, `${k ? 'after' : 'before'}-${away}.png`), Buffer.from(picture, 'base64'));
     builds[k].views[away] = { ...seen, rounds: [] };
   }
-  // One build after the other and again, so that a slower minute meets both.
+  // One build after the other and then the other way round, so that a slower
+  // minute meets both. The first round only warms the card up.
   if (!counts && builds.every(b => b.timed)) {
-    for (let i = 0; i < ROUNDS; i++) for (const away of VIEWS) for (const [k, page] of pages.entries())
-      builds[k].views[away].rounds.push(await page.evaluate(a => window.game.time(a), away));
+    for (let i = 0; i <= ROUNDS; i++) for (const away of VIEWS) for (const k of i % 2 ? [0, 1] : [1, 0]) {
+      const times = await pages[k].evaluate(a => window.game.time(a), away);
+      if (i) builds[k].views[away].rounds.push(times);
+    }
   }
   report(VIEWS);
 } finally {

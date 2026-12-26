@@ -13,7 +13,7 @@ const SIDES: usize = 9;
 const ABOVE: usize = SIDES - 1;
 /// How many leaves of a group are asked, evenly spread over it: they say what
 /// thousands do.
-const ASKED: usize = 64;
+const ASKED: usize = 32;
 
 fn sides() -> [Vec3; SIDES] {
     std::array::from_fn(|k| {
