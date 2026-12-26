@@ -6,7 +6,7 @@
 telperion-heavy 8 --threads 4 -- python3 scripts/gate.py       # memory only
 python3 scripts/gate.py --device  # not inside the queue: it queues each part that draws itself
 telperion-heavy 3 --share -- python3 draw-a-still.py           # memory and the card (2 GB video memory default)
-telperion-heavy 8 --share --gpu 8 --minutes 25 -- scripts/ue-visual-qa.sh --skip-cargo
+telperion-heavy 8 --share --gpu 7 --minutes 25 -- scripts/ue-visual-qa.sh --skip-cargo
 telperion-heavy 8 --detach -- cargo test -p telperion-core     # goes on when the shell or the session ends; prints its unit
 telperion-heavy wait <unit>       # waits for it and gives its exit code
 telperion-heavy cancel <number>   # ends that one job, waiting or running; `status` shows the number
@@ -24,7 +24,7 @@ telperion-heavy watch             # a line only when something needs a person
 | Compiles or tests, and draws nothing | `telperion-heavy <GB> --` |
 | Draws or tests on the card: stills, card tests, a page looked at once | `--share`, with `--gpu <GB>` when it needs more than 2 GB of video memory |
 | Measures time or frame pace | `--share` while growing/building, then `telperion-heavy quiet --seconds N` around the timed loop |
-| Unreal visual QA (needs most of the card for minutes) | `--share --gpu 8` (serialised by video memory) |
+| Unreal visual QA (needs most of the card for minutes) | `--share --gpu 7` (asks for 7 GB video memory, 8 GB with headroom, which fits on a 10 GB card alongside the desktop; once history records lower peaks, counted video memory adjusts to measured usage) |
 
 Add `--detach` to a job that must outlive the session that starts it: MergeFoundry restarts, and an agent's background commands end after a while.
 
@@ -72,8 +72,8 @@ From a checkout of `master`:
 install -m 755 scripts/telperion_heavy.py ~/.local/bin/.telperion-heavy.new && mv -f ~/.local/bin/.telperion-heavy.new ~/.local/bin/telperion-heavy
 ```
 
-The rename leaves running jobs on the file they started with.
+The rename leaves running jobs on the file they started with. Wait until no legacy alone `--card` job (whose older ticket has `vram=0`) is running before installing (`telperion-heavy status`), so new shared jobs do not undercount its video memory while it warms up.
 
 ## Tests
 
-`python3 -m unittest scripts/test_telperion_heavy.py` takes about 35 seconds and needs no card. The local gate does not run it; the Queue workflow does, for a change to these files. `python3 scripts/test_telperion_heavy.py --replay ~/.local/state/telperion-heavy/log.jsonl` replays a log through the script's own admission code (`--before <old-script>` compares against an older revision, and `--start`/`--until` bound the window). To try a change beside the live queue, set `TELPERION_HEAVY_STATE` to an empty folder: tickets, `next`, the locks and the log then live there.
+`python3 -m unittest scripts/test_telperion_heavy.py` takes about 35 seconds and needs no card. The local gate does not run it; the Queue workflow does, for a change to these files. `python3 scripts/test_telperion_heavy.py --replay ~/.local/state/telperion-heavy/log.jsonl` replays a log through the script's own admission code (`--before <old-script>` compares against an older revision, `--all-share` converts legacy exclusive rows to shared for `--before` as well, and `--start`/`--until` bound the window). To try a change beside the live queue, set `TELPERION_HEAVY_STATE` to an empty folder: tickets, `next`, the locks and the log then live there.

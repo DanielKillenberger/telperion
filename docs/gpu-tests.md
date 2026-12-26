@@ -7,8 +7,8 @@ building, run under `--share` and spawn `telperion-heavy quiet --seconds N`
 (1 to 20 s) with an open stdin pipe around the timed loop: wait for its `quiet`
 line, measure, close stdin, and discard the result unless it exits `0` (`124`
 means the limit cut it short; `75` means the window was disturbed or
-unverifiable). `--card` alone still works for Unreal and callers not yet
-changed.
+unverifiable). Callers that still pass `--card` run as shared with a notice
+naming `quiet`; Unreal asks for `--share --gpu 7`.
 
 The render crate's GPU tests share the card with whatever else is open on
 it, the harness included. A test run that takes the driver's address

@@ -543,16 +543,13 @@ def refusal(waiting, me, free, card, now=None, *, next_key=None):
         pinned = next_key is not None and "born" in job and job_key(job) == next_key
         if why and not pinned:
             continue
-        if not why or (pinned and short):
-            free -= mem
-            if mem_behind is None:
-                mem_behind = job
+        free -= mem
+        if mem_behind is None:
+            mem_behind = job
         if job["card"] and card:
-            vram_short = c_why is not None and card["free"] < (vram + 1) * 1024
-            if not why or (pinned and vram_short):
-                card = {**card, "free": card["free"] - vram * 1024}
-                if card_behind is None:
-                    card_behind = job
+            card = {**card, "free": card["free"] - vram * 1024}
+            if card_behind is None:
+                card_behind = job
     raise LookupError(f"job {me} has no ticket")
 
 
@@ -724,10 +721,10 @@ class Run:
         while True:
             # Held only while looking and starting, so no job waits behind another's wait.
             queue = lock(self.files.queue, tries=20)
-            why, kind = "the queue: held by a measurement or a starting job", "order"
+            why, kind, save_why = "the queue: held by a measurement or a starting job", "order", False
             if queue:
                 try:
-                    why, kind = self.look()
+                    why, kind, save_why = self.look()
                     now = self.desk.now()
                     self.record_wait(last_kind, now - last)
                     last = now
@@ -744,7 +741,7 @@ class Run:
             if told is None or now - told >= 30:
                 told = now
                 say(f"waiting for {why} {time.strftime('%T')}")
-            if why != self.job.get("why"):
+            if save_why and why != self.job.get("why"):
                 self.job["why"] = why
                 save(self.files, self.job)
             time.sleep(POLL)
@@ -753,7 +750,7 @@ class Run:
         self.refresh_history()
         scopes = self.desk.scopes()
         if scopes is None:
-            return "systemd: it does not say what is running", "order"
+            return "systemd: it does not say what is running", "order", False
         now = self.desk.now()
         jobs = tickets(self.files, scopes)
         waiting_raw = [job for job in jobs if job["state"] == "waiting"]
@@ -779,7 +776,7 @@ class Run:
                 has_mem = solo.startswith("memory:")
                 has_card = "card memory:" in solo
                 kind = "both" if has_mem and has_card else "mem" if has_mem else "card"
-        return why, kind
+        return why, kind, True
 
     def start(self):
         job = self.job
@@ -992,22 +989,30 @@ def cancel(desk, files, number):
 
 def set_next(desk, files, args):
     """Pins one waiting job to go next, or clears the pin."""
-    if args == ["clear"]:
-        files.next.unlink(missing_ok=True)
-        print("next cleared")
-        return 0
-    if len(args) != 1 or not args[0].isdigit():
+    if args != ["clear"] and (len(args) != 1 or not args[0].isdigit()):
         say("usage: telperion-heavy next <number|clear>")
         return 2
-    number = int(args[0])
-    jobs = tickets(files, desk.scopes() or {})
-    job = next((job for job in jobs if job["pid"] == number and job["state"] == "waiting"), None)
-    if not job:
-        say(f"no waiting job {number}; `telperion-heavy status` lists them")
+    held = lock(files.queue, tries=20)
+    if not held:
+        say("queue busy; try again")
         return 1
-    save_as(files.next, json.dumps({"key": job_key(job)}))
-    print(f"next  {number}: {short(job)}")
-    return 0
+    try:
+        if args == ["clear"]:
+            files.next.unlink(missing_ok=True)
+            print("next cleared")
+            return 0
+        number = int(args[0])
+        jobs = tickets(files, desk.scopes() or {})
+        job = next((job for job in jobs if job["pid"] == number and job["state"] == "waiting"), None)
+        if not job:
+            say(f"no waiting job {number}; `telperion-heavy status` lists them")
+            return 1
+        save_as(files.next, json.dumps({"key": job_key(job)}))
+        print(f"next  {number}: {short(job)}")
+        return 0
+    finally:
+        fcntl.flock(held, fcntl.LOCK_UN)
+        held.close()
 
 
 # Reports
@@ -1093,9 +1098,8 @@ def status(desk, files):
             paused_note = ""
             if state == "running" and job.get("unit") in paused_units:
                 paused_note = f", paused by {quiet_by}" if quiet_by else ", paused"
-            reason = job.get("why")
-            if state == "waiting" and reason is None:
-                reason = refusal(ordered_wait, job["pid"], free, card_left, now, next_key=next_key)
+            reason = (refusal(ordered_wait, job["pid"], free, card_left, now, next_key=next_key)
+                      if state == "waiting" else None)
             why = f", for {reason}" if reason else ""
             unit = f" [{job['detached']}]" if job.get("detached") else ""
             print(f"  {job['pid']}: {wants}, {took}{paused_note}{why}  {short(job)}{unit}")

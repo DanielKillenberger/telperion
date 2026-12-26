@@ -127,15 +127,18 @@ class Turns(unittest.TestCase):
         # With `next` pinning big, small waits behind job 1 so big gets its memory.
         key = heavy.job_key(big)
         self.assertEqual(heavy.refusal(waiting, 2, 5, None, 10, next_key=key), "behind job 1")
-        # A pinned job that lacks only card memory still lends free RAM to a non-card job.
-        card_big = job(3, 0, 4, share=True, vram=6)
-        cpu = job(4, 1, 4)
-        card_small = job(5, 2, 2, share=True, vram=2)
-        tight_card = {**QUIET, "free": 5120}  # 5 GB free: card_big needs 7, card_small needs 3
+        # A pinned job reserves BOTH its RAM and its card memory, letting later jobs use only the surplus.
+        card_big = job(3, 0, 8, share=True, vram=6)
+        cpu_fit = job(4, 1, 2)
+        cpu_steal = job(5, 2, 6)
+        card_small = job(6, 3, 2, share=True, vram=2)
+        tight_card = {**QUIET, "free": 5120}  # 10 GB RAM, 5 GB VRAM free: card_big needs 8 RAM + 7 VRAM
         ckey = heavy.job_key(card_big)
-        self.assertIn("card memory:", heavy.refusal([card_big, cpu, card_small], 3, 10, tight_card, 10, next_key=ckey))
-        self.assertIsNone(heavy.refusal([card_big, cpu, card_small], 4, 10, tight_card, 10, next_key=ckey))
-        self.assertEqual(heavy.refusal([card_big, cpu, card_small], 5, 10, tight_card, 10, next_key=ckey), "behind job 3")
+        line = [card_big, cpu_fit, cpu_steal, card_small]
+        self.assertIn("card memory:", heavy.refusal(line, 3, 10, tight_card, 10, next_key=ckey))
+        self.assertIsNone(heavy.refusal(line, 4, 10, tight_card, 10, next_key=ckey), "surplus 2 GB RAM allowed")
+        self.assertEqual(heavy.refusal(line, 5, 10, tight_card, 10, next_key=ckey), "behind job 3")
+        self.assertEqual(heavy.refusal(line, 6, 10, tight_card, 10, next_key=ckey), "behind job 3")
 
     def test_shared_jobs_hold_the_card_together_while_their_video_memory_fits(self):
         one, two = job(1, 0, 1, share=True, vram=3), job(2, 1, 1, share=True, vram=3)
@@ -221,6 +224,46 @@ class Next(OwnState):
                 code, _ = self.call("next", *bad)
                 self.assertEqual(code, expected_code)
         self.assertFalse(self.files.next.exists())
+
+    def test_next_serializes_with_queue_lock_and_status_recomputes_fresh_reasons(self):
+        self.desk.free = 10  # 8 GB free after 2 GB reserve
+        a = self.ticket("/w/aa", -2, mem=6, why="the queue: held by a measurement or a starting job")
+        b = self.ticket("/w/bb", -1, mem=6, why=f"behind job {a}")
+        # Status recomputes live admission reasons and never leaks stale lock/systemd reasons.
+        before = self.call("status")[1]
+        self.assertNotIn("the queue:", before)
+        self.assertIn(f"{b}: 6 GB, 0 min, for behind job {a}", before)
+        # Immediately after `next b`, status shows b first (no stale `behind job a`) and a behind b.
+        self.assertEqual(self.call("next", b)[0], 0)
+        after = self.call("status")[1]
+        self.assertNotIn(f"{b}: next, 6 GB, 0 min, for behind job {a}", after)
+        self.assertIn(f"{a}: 6 GB, 0 min, for behind job {b}", after)
+        # While queue lock is held (e.g. Run.start consuming next.json), set_next waits and fails cleanly if busy.
+        held = heavy.lock(self.files.queue)
+        self.assertIsNotNone(held)
+        try:
+            with mock.patch.object(heavy, "lock", return_value=None):
+                code, told = self.call("next", a)
+            self.assertEqual(code, 1)
+            self.assertIn("queue busy", told)
+        finally:
+            fcntl.flock(held, fcntl.LOCK_UN)
+            held.close()
+        # Run.wait_turn does not save transient lock/systemd operational messages into ticket["why"].
+        _, opts, cmd = heavy.parse(["6", "--", "echo", "hi"], self.files)
+        run = heavy.Run(self.desk, self.files, opts, cmd)
+        calls = {"n": 0}
+        def look_then_go():
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return "systemd: it does not say what is running", "order", False
+            return None, None, True
+        run.look = look_then_go
+        run.start = lambda: None
+        with mock.patch.object(heavy.time, "sleep", lambda _: None), \
+                contextlib.redirect_stderr(io.StringIO()):
+            run.wait_turn()
+        self.assertNotIn("why", run.job)
 
     def test_a_missing_or_damaged_next_file_pins_nothing(self):
         a, b = self.ticket("/w/aa", 0), self.ticket("/w/bb", 1)
@@ -581,11 +624,13 @@ class Reports(OwnState):
         desk = FakeDesk()
         self.ticket("running", desk.clock - 900, started=desk.clock - 240, vram=3)
         self.ticket("waiting", desk.clock - 720, pid=os.getppid(), worktree="/w/two", vram=6,
-                    why="card memory: 5.0 GB free of 7")
+                    why="the queue: stale operational text")
         text = self.printed("status", desk=desk)
         self.assertIn("Card: shared by 1, 50 % in use", text)
         self.assertIn("8 GB + card, 3 GB of it, 4 min of 10  /w/one: cargo test", text)
-        self.assertIn("8 GB + card, 6 GB of it, 12 min, for card memory: 5.0 GB free of 7  /w/two: cargo test", text)
+        # 9000 MiB free - 3072 MiB unclaimed by running job = 5928 MiB (~5.8 GB) free of 7 needed.
+        self.assertIn("8 GB + card, 6 GB of it, 12 min, for card memory: 5.8 GB free of 7  /w/two: cargo test", text)
+        self.assertNotIn("stale operational text", text)
         self.assertIn("Next: none", text)
 
     def test_a_command_that_asks_for_over_twice_its_peak_is_told_what_to_ask_for(self):
@@ -1129,7 +1174,7 @@ class WaitAccountingAndReplay(OwnState):
         run = heavy.Run(desk, self.files, opts, cmd)
         def slow_look():
             desk.clock += 0.9
-            return None, None
+            return None, None, True
         run.look = slow_look
         run.start = lambda: run.job.update(state="running", started=desk.clock)
         run.wait_turn()
@@ -1983,6 +2028,8 @@ def _replay_cli(argv):
     parser.add_argument("--ranks", help="JSON file of timed ranks [{worktree, rank, start, end}] (for --before)")
     parser.add_argument("--holds", help="JSON file of external card holds [{start, end}] (for --before)")
     parser.add_argument("--before", help="path to older telperion_heavy.py for before comparison")
+    parser.add_argument("--all-share", action="store_true",
+                        help="convert legacy exclusive card rows to shared (with CARD_GPU default) for --before too")
     parser.add_argument("--profile", choices=("const", "ramp", "late60"), default="const")
     args = parser.parse_args(argv)
     rows = [json.loads(line) for line in Path(args.replay).read_text().splitlines() if line.strip()]
@@ -2020,7 +2067,13 @@ def _replay_cli(argv):
         old_spec = importlib.util.spec_from_file_location("telperion_heavy_old", args.before)
         old_mod = importlib.util.module_from_spec(old_spec)
         old_spec.loader.exec_module(old_mod)
-        before = replay(window, module=old_mod, pre_rows=pre, avail_gb=args.avail, foreign_mib=args.foreign,
+        b_win, b_pre = window, pre
+        if args.all_share:
+            def to_share(rs):
+                return [{**r, "share": True, "asked_gpu_gb": (r.get("asked_gpu_gb") or heavy.CARD_GPU)}
+                        if r.get("card") and not r.get("share") else r for r in rs]
+            b_win, b_pre = to_share(window), to_share(pre)
+        before = replay(b_win, module=old_mod, pre_rows=b_pre, avail_gb=args.avail, foreign_mib=args.foreign,
                         profile=args.profile, ranks=ranks, holds=holds)
         fmt("Before:", before)
     after = replay(window, module=heavy, pre_rows=pre, avail_gb=args.avail, foreign_mib=args.foreign,
