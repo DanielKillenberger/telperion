@@ -23,3 +23,7 @@ It was ranked last for a time, then stood behind a 30 minute shared job. Two spe
 ## 2026-12-26: pictures in wind cannot be compared in one forest
 
 Every picture moves the sway on, so a variant differs from itself as much as from another. One set of 147 pictures was useless. What would have removed it: a note in `docs/gpu-tests.md` that a comparison needs still air or two forests in step.
+
+## 2026-12-26: the live check failed on its first tree under load
+
+The landscape check wants the first tree within 5 s and got it after 12.8 s with the machine at load 13. Whether the change or the neighbours did it needs the base beside it, and that pair waited over an hour for the card alone and was then ended. What would have removed it: a start time that the check judges against the machine's load, or in a quiet window.

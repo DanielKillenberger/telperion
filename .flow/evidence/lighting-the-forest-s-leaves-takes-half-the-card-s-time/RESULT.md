@@ -144,8 +144,24 @@ A second run on the same day, the card quiet for each timed stretch, each varian
 
 Built, with the limit at 300: this wood has no shape between 144 and 552 triangles. With the limit at 500 the picture is the same as A + B's to the pixel in 20 of 21 pictures; in the other, A + B differs from itself by as much, because a tree was still arriving. G gains nothing on the ground either and is dropped.
 
-**Before and after, whole picture:** from above 19.4 to 15.5 ms, the bar of 16.7 is met. On the ground 35.0 to 26.0 ms, the bar is not met.
+**Before and after, whole picture:** from above 19.4 to 15.5 ms, the bar of 16.7 is met. On the ground 35.0 to 26.0 ms, the bar is not met. (The review then cost 0.2 to 0.3 ms: "As built, after review".)
 
 **What holds the ground at 26.0:** the lit pass takes 20.1 ms, the shadow 2.3, the ground's surface and wood 2.0, choosing and recording leaves 1.5. In the lit pass it is the leaf geometry first. The spruce shoots of 552 triangles are 18.0 of the 37.6 million leaf triangles, and shapes of 64 and 70 triangles another 11.6 million. The 16 near trees carried 8.9 of the 11.9 ms of leaf geometry before this work.
 
 **What to measure next for the ground.** First, how large the triangles of the 552-triangle shoots are on the screen, by distance: if most cover less than a pixel, a coarser shape nearer to the eye looks the same, and that is a question of the detail factor's rule for shoots, not of the renderer. Second, the lit pass with those shoots at 144 triangles, as an upper bound, since they are half of all leaf triangles. Third, how much of the 20.1 ms is still shading hidden parts of near shoots, now that they are shaded at once: the same picture with one flat colour for them says it. If the bound of the second is under 5 ms, no change of shape alone reaches 16.7, and the other passes (5.9 ms) have to give as well.
+
+# As built, after review
+
+The review found that equal depth does not say whose a sample is: where two leaves are equally near, the shading round coloured samples that a leaf's own cutout had given up. The round now keeps the cutout, and every level is drawn in its old order. A third run, the card quiet for each timed stretch, each variant twice, the second time in brackets:
+
+| ms on the card | above | ground |
+|---|---|---|
+| before the review | 16.1 (16.3) | 26.7 (26.9) |
+| with each leaf's own cutout | 16.3 (16.5) | 26.8 (27.0) |
+| **and in the old order, as built** | **16.3 (16.5)** | **27.0 (27.1)** |
+
+The fix costs 0.2 ms above and 0.2 to 0.3 on the ground. Every pass of this run, the shadow and the choosing of leaves too, was slower than in the run before (shadow 1.9 against 1.7 ms), so its figures compare with each other, not with the tables above.
+
+**The picture:** wind still, the same 21 pictures at 2560x1440. As built, two rounds equal one round to the pixel in all of them, where up to 314 pixels differed before; the beech's first picture differs from itself by 27, because a tree was still arriving, and by the same 27 here. Against today at most 5,131 of 3.7 million pixels (0.14 %) differ by more than 8 of 255.
+
+**Memory:** the records take 70.6 MB in this wood, at 68 bytes a leaf. They are kept to 95 MB, some 1.4 million leaves; leaves past that are worked out where they are drawn, as all were before.
