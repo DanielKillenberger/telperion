@@ -21,7 +21,7 @@ use crate::{
     scene::BandShares,
 };
 
-/// Per-tree descriptor read by batched forest shaders (`256` bytes, 16-byte aligned).
+/// Per-tree descriptor read by batched forest shaders (`240` bytes, 16-byte aligned).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestTreeGpu {
