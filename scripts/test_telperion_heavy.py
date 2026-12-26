@@ -1124,32 +1124,33 @@ class Counting(unittest.TestCase):
 
 class WaitAccountingAndReplay(OwnState):
     def test_gradual_continuous_growth_never_qualifies_as_steady(self):
-        desk = FakeDesk(free=12)
-        _, opts, cmd = heavy.parse(["8", "--share", "--gpu", "4", "--", "echo", "hi"], self.files)
-        run = heavy.Run(desk, self.files, opts, cmd)
-        run.job.update(state="running", started=desk.clock, need_mem=8.0, need_vram=4.0)
-        group = self.at / "cgroup"
-        group.mkdir()
-        run.scope = {"group": group, "max": 8 * GB, "now": 0}
-        start = desk.clock
-        ram_bytes, gpu_mib = 100 * (1 << 20), 100
-        # Grow continuously at 512 KiB per 0.25 s RAM and 12 MiB per 2 s VRAM for 65 seconds.
-        for step in range(260):
-            desk.clock = start + step * 0.25
-            ram_bytes += 512 * 1024
-            (group / "memory.peak").write_text(str(ram_bytes))
-            run.read_peak()
-            if step % 8 == 0:
-                gpu_mib += 12
-                desk.card_now = {**QUIET, "scopes": {run.job["unit"]: gpu_mib}}
-                run.sample_peaks()
-        scope = {"max": 8 * GB, "now": ram_bytes, "peak": ram_bytes}
-        self.assertAlmostEqual(heavy.counted_mem(run.job, scope, desk.clock), 8.0, places=2)
-        self.assertAlmostEqual(heavy.counted_vram(run.job, gpu_mib, desk.clock), 4.0, places=2)
-        # Once growth stops for STEADY seconds, both lower cleanly.
-        desk.clock += heavy.STEADY + 1
-        self.assertLess(heavy.counted_mem(run.job, scope, desk.clock), 1.0)
-        self.assertLess(heavy.counted_vram(run.job, gpu_mib, desk.clock), 1.0)
+        for ram_step, gpu_step in ((512 * 1024, 12), (4 * 1024, 1)):
+            with self.subTest(ram_step=ram_step, gpu_step=gpu_step):
+                desk = FakeDesk(free=12)
+                _, opts, cmd = heavy.parse(["8", "--share", "--gpu", "4", "--", "echo", "hi"], self.files)
+                run = heavy.Run(desk, self.files, opts, cmd)
+                run.job.update(state="running", started=desk.clock, need_mem=8.0, need_vram=4.0)
+                group = self.at / f"cgroup_{ram_step}"
+                group.mkdir()
+                run.scope = {"group": group, "max": 8 * GB, "now": 0}
+                start = desk.clock
+                ram_bytes, gpu_mib = 100 * (1 << 20), 100
+                for step in range(260):
+                    desk.clock = start + step * 0.25
+                    ram_bytes += ram_step
+                    (group / "memory.peak").write_text(str(ram_bytes))
+                    run.read_peak()
+                    if step % 8 == 0:
+                        gpu_mib += gpu_step
+                        desk.card_now = {**QUIET, "scopes": {run.job["unit"]: gpu_mib}}
+                        run.sample_peaks()
+                scope = {"max": 8 * GB, "now": ram_bytes, "peak": ram_bytes}
+                self.assertAlmostEqual(heavy.counted_mem(run.job, scope, desk.clock), 8.0, places=2)
+                self.assertAlmostEqual(heavy.counted_vram(run.job, gpu_mib, desk.clock), 4.0, places=2)
+                # Once growth stops for STEADY seconds, both lower cleanly.
+                desk.clock += heavy.STEADY + 1
+                self.assertLess(heavy.counted_mem(run.job, scope, desk.clock), 1.0)
+                self.assertLess(heavy.counted_vram(run.job, gpu_mib, desk.clock), 1.0)
 
     def test_log_records_share_and_wait_split_and_today_prints_them(self):
         desk = FakeDesk(free=4)

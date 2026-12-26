@@ -605,7 +605,6 @@ class Run:
         self.threads = options.threads
         self.held = self.keeper = self.child = self.scope = self.peak = self.gpu_peak = None
         self.peak_at = self.gpu_peak_at = None
-        self.peak_base = self.gpu_peak_base = 0
         self.saved_peak = self.saved_gpu_peak = 0.0
         self.history, self.log_pos = {}, 0
         self.wait_mem = self.wait_card = self.wait_order = 0.0
@@ -813,8 +812,7 @@ class Run:
                 taken = card["scopes"].get(self.job["unit"], 0)
                 if self.gpu_peak is None or taken > self.gpu_peak:
                     self.gpu_peak = taken
-                    if taken > 0 and (self.gpu_peak_at is None or taken - self.gpu_peak_base >= 16):
-                        self.gpu_peak_base = taken
+                    if taken > 0:
                         self.gpu_peak_at = self.desk.now()
                 if self.gpu_peak and (
                         self.job.get("gpu_peak_at") != self.gpu_peak_at
@@ -861,9 +859,7 @@ class Run:
             return
         if self.peak is None or peak > self.peak:
             self.peak = peak
-            if self.peak_at is None or peak - self.peak_base >= 1 << 20:
-                self.peak_base = peak
-                self.peak_at = self.desk.now()
+            self.peak_at = self.desk.now()
 
     def close(self, code):
         ignore_signals()
