@@ -281,7 +281,7 @@ fn structs_unchanged_and_shipped_crown_arrest_pinned() {
         assert_eq!(std::mem::size_of::<CommittedNewSeg>(), 152);
     }
     let mc = ModelConstants::default();
-    for (preset, base_digest) in ALL_PRESETS {
+    crate::pins::hold(ALL_PRESETS.map(|(preset, was)| {
         let fam = preset.parameters();
         let expected = match preset {
             Preset::JapaneseMaple => 0.32,
@@ -292,13 +292,9 @@ fn structs_unchanged_and_shipped_crown_arrest_pinned() {
         assert_eq!(fam.traits.form.crown_arrest, expected, "{preset:?}");
         fam.validate().expect("preset validates");
         let g1 = grow_closed_loop(&fam.traits.to_traits(), &mc, 7, 15);
-        assert_eq!(
-            digest(&g1.arena),
-            base_digest,
-            "{preset:?} diverged from the unified shoot law"
-        );
         assert!(g1.max_eps_flow < 1e-9 && g1.max_eps_stock < 1e-9);
-    }
+        (format!("{preset:?}"), was, digest(&g1.arena))
+    }));
 }
 
 #[test]
