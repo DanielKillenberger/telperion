@@ -1,8 +1,8 @@
 //! Transient GPU tessellation buffers and dispatch helpers for `ForestCurveArena`.
 //!
-//! All base and detail `TessellateSlot`s share ONE `SharedCurveOutput`
-//! (`out_vertices`, `out_indices`, and atomic `cursor`) so the entire forest
-//! emits wood geometry into a single transient vertex/index buffer pair.
+//! The base and detail `TessellateSlot`s of one `WoodOutput` share ONE
+//! `SharedCurveOutput` (`out_vertices`, `out_indices`, and atomic `cursor`), so
+//! its trees' wood goes into a single transient vertex/index buffer pair.
 
 use bytemuck::{Pod, Zeroable};
 
@@ -28,6 +28,9 @@ const DENSE_SLICES: u64 = 4096;
 const DENSE_ARGS: [u32; 3] = [0, 1, 1];
 const CURSOR_BYTES: u64 = 8;
 const SMALL_ACTIVE_SEGS: u64 = 25_000;
+/// The vertices and indices of trunks carved by the eye, which take a thousand
+/// times a twig's: an old oak's at arm's length are 0.4 and 1.8 million.
+const CARVED_ROOM: (u64, u64) = (500_000, 3_000_000);
 
 /// Uniform parameters read by `forest_curve.wgsl` (`160` bytes, 16-byte aligned).
 #[repr(C)]
@@ -173,6 +176,7 @@ impl SharedCurveOutput {
         &mut self,
         gpu: &Gpu,
         total_active_segments: u64,
+        carved_near: bool,
         storage_hard_limit: u64,
     ) -> Result<bool> {
         let (est_verts, est_indices) = if total_active_segments <= 4_096 {
@@ -186,6 +190,8 @@ impl SharedCurveOutput {
                 (total_active_segments.saturating_add(900_000)).min(total_active_segments * 72),
             )
         };
+        let least = if carved_near { CARVED_ROOM } else { (0, 0) };
+        let (est_verts, est_indices) = (est_verts.max(least.0), est_indices.max(least.1));
         let max_v_limit = (storage_hard_limit / VERTEX_BYTES).min(u64::from(u32::MAX));
         let max_i_limit = (storage_hard_limit / INDEX_BYTES).min(u64::from(u32::MAX));
         #[cfg(test)]

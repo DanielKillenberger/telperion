@@ -4,7 +4,8 @@
 //! Stores simplified `CurvePoint` runs and `CurveSegmentGpu` records once per
 //! unique placed tree, then dynamically tessellates all active base and detail
 //! segments on the GPU based on camera frustum and projected pixel radius into
-//! ONE shared transient vertex/index buffer pair.
+//! transient vertex/index buffer pairs: one for the near trees, made for every
+//! picture, and one for each group of standing trees (`standing.rs`).
 
 mod feedback;
 mod output;
@@ -54,7 +55,8 @@ pub(crate) const PAGE_SEGMENT_CEILING: u64 = (u32::MAX as u64) / BASE_INDICES_PE
 pub(crate) struct ForestCurveArena {
     pub(super) bands: [[f32; 4]; crate::carving::MAX_CARVINGS],
     pages: Vec<CurvePage>,
-    /// The near trees and those fading in, tessellated for every picture.
+    /// The trees within reach, those fading in and every tree of a small
+    /// forest, tessellated for every picture.
     near: Option<WoodOutput>,
     standing: Standing,
     pipelines: Option<CurvePipelines>,
@@ -241,8 +243,7 @@ impl ForestCurveArena {
     }
 
     /// The frame's wood: near trees and those fading in as the eye sees them
-    /// now, the standing ones as their group last saw them. A `still` shows
-    /// every group as the eye sees it now.
+    /// now, the others as their group last saw them where they `may_stand`.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn prepare(
         &mut self,
@@ -255,10 +256,11 @@ impl ForestCurveArena {
         revision: u64,
         camera: &Camera,
         viewport: (u32, u32),
-        still: bool,
+        may_stand: bool,
         detail_culling: bool,
     ) -> Result<()> {
-        let mut fading_in: Vec<(CurveSpan, bool, f64)> = Vec::new();
+        let may_stand = may_stand && trees.len() >= standing::LEAST_TREES;
+        let mut every_picture: Vec<(CurveSpan, bool, f64)> = Vec::new();
         let mut detail_visible: Vec<(CurveSpan, f64)> = Vec::new();
         let mut standing: Vec<(CurveSpan, Bounds)> = Vec::new();
         let mut detail_hash: u64 = hero_pool.detail_revision();
@@ -286,17 +288,23 @@ impl ForestCurveArena {
                 }
             }
             match tree.curve_span {
-                Some(span) if is_fading => fading_in.push((span, true, dist_sq)),
-                Some(span) => standing.push((span, tree.world_bounds)),
-                None => {}
+                Some(span)
+                    if !is_fading
+                        && may_stand
+                        && standing::apart(tree.world_bounds, camera) >= standing::NEAR_M =>
+                {
+                    standing.push((span, tree.world_bounds));
+                }
+                Some(span) if seen => every_picture.push((span, is_fading, dist_sq)),
+                _ => {}
             }
         }
-        fading_in.sort_by(|a, b| a.2.total_cmp(&b.2));
+        every_picture.sort_by(|a, b| a.2.total_cmp(&b.2));
         detail_visible.sort_by(|a, b| a.1.total_cmp(&b.1));
         self.prepare_selected_with_detail(
             gpu,
             gpu_table,
-            &fading_in,
+            &every_picture,
             &detail_visible,
             hero_pool.detail_curve_pages(),
             detail_hash,
@@ -305,6 +313,7 @@ impl ForestCurveArena {
             viewport,
             true,
             detail_culling,
+            may_stand,
         )?;
         let Some(pipelines) = self.pipelines.as_ref() else {
             return Ok(());
@@ -316,7 +325,6 @@ impl ForestCurveArena {
             &self.pages,
             gpu_table,
             &standing,
-            still,
             &WoodView {
                 camera,
                 viewport,
@@ -324,6 +332,7 @@ impl ForestCurveArena {
                 detail_slack: 0.0,
                 revision,
                 bands: self.bands,
+                carved_near: false,
             },
         )
     }
@@ -352,6 +361,7 @@ impl ForestCurveArena {
             viewport,
             culling,
             culling,
+            false,
         )
     }
 
@@ -369,6 +379,7 @@ impl ForestCurveArena {
         viewport: (u32, u32),
         culling: bool,
         detail_culling: bool,
+        carved_near: bool,
     ) -> Result<()> {
         self.sync(gpu);
         let (Some(pipelines), Some(near)) = (self.pipelines.as_ref(), self.near.as_mut()) else {
@@ -392,6 +403,7 @@ impl ForestCurveArena {
                 detail_slack: slack(detail_culling),
                 revision,
                 bands: self.bands,
+                carved_near,
             },
         )
     }

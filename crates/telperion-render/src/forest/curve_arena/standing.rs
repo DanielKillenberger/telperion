@@ -9,7 +9,7 @@
 //! picture is made again before it must, the one furthest behind, which
 //! spreads the work of a turning eye and brings every group up to date a few
 //! pictures after it stops.
-use telperion_core::surface::Bounds;
+use telperion_core::{math::Vec3, surface::Bounds};
 
 use super::{
     output::{WoodOutput, WoodView},
@@ -25,12 +25,14 @@ use crate::{
 };
 
 const GROUPS: usize = 8;
+/// A smaller forest's wood is made for every picture, in one draw a page.
+pub(super) const LEAST_TREES: usize = 128;
 /// How far past the view a group's wood is kept, a share of its distance: a
 /// turn of seven degrees.
 const SLACK: f64 = 0.12;
-/// Wood nearer than this is kept past the view as if it stood here
-/// (`view_slack` in `forest_curve.wgsl`), so a step does not use up the slack.
-const NEAR_M: f64 = 8.0;
+/// A tree nearer than this does not stand: a step shows in its wood. The
+/// slack is kept as if from here (`view_slack` in `forest_curve.wgsl`).
+pub(super) const NEAR_M: f64 = 8.0;
 
 struct Group {
     out: WoodOutput,
@@ -84,7 +86,6 @@ impl Standing {
         pages: &[CurvePage],
         gpu_table: &ForestGpuTable,
         trees: &[(CurveSpan, Bounds)],
-        still: bool,
         view: &WoodView<'_>,
     ) -> Result<()> {
         self.groups.resize_with(GROUPS, || Group {
@@ -100,8 +101,8 @@ impl Standing {
                 let Some((held, slack)) = &group.held else {
                     return (f64::INFINITY, 0.0);
                 };
-                let apart = |&(_, b): &(CurveSpan, Bounds)| reach(b, held).0 - reach(b, held).1;
-                let nearest = trees.iter().map(apart).fold(f64::INFINITY, f64::min);
+                let apart = trees.iter().map(|&(_, bounds)| apart(bounds, held));
+                let nearest = apart.fold(f64::INFINITY, f64::min);
                 (used(held, view.camera, nearest), *slack)
             })
             .collect();
@@ -109,9 +110,7 @@ impl Standing {
             .zip(&members)
             .zip(renewals(&standing))
         {
-            if still {
-                group.held = Some((*view.camera, 0.0));
-            } else if let Some(slack) = renewed {
+            if let Some(slack) = renewed {
                 group.held = Some((*view.camera, slack));
             }
             let (camera, slack) = group.held.as_ref().expect("a group not made is renewed");
@@ -144,6 +143,17 @@ impl Standing {
     }
 }
 
+/// How far the eye is from a tree's nearest wood, at the least.
+pub(super) fn apart(bounds: Bounds, camera: &Camera) -> f64 {
+    let (eye, Bounds { min, max }) = (camera.position, bounds);
+    let nearest = Vec3::new(
+        eye.x.clamp(min.x, max.x),
+        eye.y.clamp(min.y, max.y),
+        eye.z.clamp(min.z, max.z),
+    );
+    (nearest - eye).length()
+}
+
 /// A tree's distance from the eye, and its radius.
 fn reach(bounds: Bounds, camera: &Camera) -> (f64, f64) {
     let centre = (bounds.min + bounds.max) * 0.5;
@@ -165,7 +175,6 @@ fn in_view(bounds: Bounds, camera: &Camera, sides: &[[f32; 4]; 6], slack: f64) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use telperion_core::math::Vec3;
 
     fn eye(yaw_degrees: f64, z: f64) -> Camera {
         let (sin, cos) = yaw_degrees.to_radians().sin_cos();

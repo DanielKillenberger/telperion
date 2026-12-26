@@ -178,6 +178,40 @@ fn a_tree_behind_the_eye_casts_only_while_its_shadow_falls_in_view() {
     assert!(!casts(25.0, sun_behind), "its shadow ends behind the eye");
 }
 
+#[test]
+fn a_ridge_trees_shadow_is_followed_down_to_the_valley_it_falls_in() {
+    // A 350 m valley under a sun of 45 degrees: the shadow falls 490 m.
+    let valley = Bounds {
+        min: Vec3::new(-600.0, 0.0, -600.0),
+        max: Vec3::new(600.0, 350.0, 600.0),
+    };
+    let camera = Camera {
+        position: Vec3::new(0.0, 2.0, 0.0),
+        target: Vec3::new(0.0, 2.0, -40.0),
+        field_of_view: 50.0,
+        near: 0.1,
+        far: 500.0,
+    };
+    let row = SceneRow {
+        sun_azimuth: 0.0,
+        sun_elevation: 45.0,
+        ..Default::default()
+    };
+    let (light, _) = fit_near_light(&row, &camera, valley, NEAR_HALF_EXTENT_M);
+    let [x, y, z, _] = light.direction.map(f64::from);
+    let top = Vec3::new(0.0, 0.0, -20.0) + Vec3::new(x, y, z) * (335.0 / y);
+    let tree = Bounds {
+        min: top - Vec3::new(3.0, 15.0, 3.0),
+        max: top + Vec3::new(3.0, 0.0, 3.0),
+    };
+    let views = NearViews {
+        planes: vec![crate::select::frame::planes(&camera.view_projection(1.6))],
+        low: valley.min.y,
+    };
+    assert!(intersects_near_frustum(tree, &light));
+    assert!(views.meets_shadow(tree, &light));
+}
+
 /// A windy valley of four oaks, wide enough (400 m) for both cascades.
 fn valley() -> Option<crate::ForestRenderer> {
     let gpu = pollster::block_on(crate::device::Gpu::request(None)).ok()?;

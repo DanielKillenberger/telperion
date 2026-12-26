@@ -24,6 +24,9 @@ pub(super) struct WoodView<'a> {
     pub detail_slack: f32,
     pub revision: u64,
     pub bands: [[f32; 4]; crate::carving::MAX_CARVINGS],
+    /// Whether these are a forest's nearest trees alone, too few for their
+    /// number to make room for a carved trunk.
+    pub carved_near: bool,
 }
 
 pub(super) struct WoodOutput {
@@ -196,7 +199,7 @@ impl WoodOutput {
             return Ok(());
         }
 
-        let _ = shared.reserve(gpu, total_active_segments, limit)?;
+        let _ = shared.reserve(gpu, total_active_segments, view.carved_near, limit)?;
 
         // Any dirty frame re-packs all active slots from shared cursor = [0, 0]
         // into the single shared vertex/index buffer pair.

@@ -23,6 +23,7 @@ use crate::{
 
 mod cut;
 mod relief;
+mod standing;
 
 fn synthetic_curve(run_points: usize, radius: f64, trunk: bool) -> Curve {
     let mut points = Vec::with_capacity(run_points);
@@ -837,6 +838,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 (1920, 1080),
                 true,
                 true,
+                false,
             )
             .expect("prepare detail");
         let mut enc = gpu.encoder(&Default::default());
@@ -967,6 +969,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
             (1920, 1080),
             true,
             true,
+            false,
         )
         .expect("ribbon prepare");
         let mut enc = gpu.encoder(&Default::default());
@@ -1057,6 +1060,7 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
             (1920, 1080),
             true,
             true,
+            false,
         )
         .expect("prepare shared");
     let mut enc = gpu.encoder(&Default::default());
@@ -1287,6 +1291,7 @@ fn check_shared_ring(gpu: &Gpu, hard_limit: u64, bounds: Bounds, ppm: f64, trunk
         (1920, 1080),
         true,
         true,
+        false,
     )
     .unwrap();
     let mut fe = gpu.encoder(&Default::default());
@@ -1594,6 +1599,7 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
             (1280, 720),
             true,
             detail_culling,
+            false,
         )
         .unwrap();
         let mut e = rt.gpu.encoder(&Default::default());

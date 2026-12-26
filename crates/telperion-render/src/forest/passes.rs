@@ -161,7 +161,7 @@ impl ForestRenderer {
             self.revision,
             &lod,
             size,
-            true,
+            false,
             snap.wide_shadow,
         ) {
             self.gpu.watch(scopes, self.frame_failed.clone());
@@ -502,6 +502,8 @@ impl ForestRenderer {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());
             self.last_foliage_error = Some(err);
         }
+        // A still, a forced tier and a frozen eye show just what they name.
+        let may_stand = !still && !self.lod.frozen && self.policy.forced.is_none();
         if let Err(err) = self.curve_arena.prepare(
             &self.gpu,
             &self.gpu_table,
@@ -512,7 +514,7 @@ impl ForestRenderer {
             self.revision,
             &lod,
             size,
-            still,
+            may_stand,
             wide_shadow,
         ) {
             *self.frame_failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(err.to_string());

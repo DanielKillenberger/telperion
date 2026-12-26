@@ -321,8 +321,7 @@ impl NearViews {
             f64::from(light.direction[1]),
             f64::from(light.direction[2]),
         );
-        // A low sun's shadows end where the map's own depth does.
-        let length = ((max.y - self.low) / sun.y.max(1e-6)).clamp(0.0, 2.0 * NEAR_DEPTH_REACH_M);
+        let length = ((max.y - self.low) / sun.y.max(1e-6)).max(0.0);
         let fall = sun * -length;
         self.planes.iter().any(|view| {
             view.iter().all(|&plane| {
