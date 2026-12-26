@@ -215,10 +215,10 @@ export function time(lines, visible, rounds = 41, radius = RADIUS) {
  * @param {typeof import('../src/sight/index')} entry
  * @param {import('../src/sight/index').Sight[]} models */
 export function stand({ PlacedSight, SightForest }, models, count, seed = 7, ground = 64, uneven = false) {
-  const rnd = random(seed), side = Math.sqrt(count * ground), trees = [];
+  const rnd = random(seed), tall = random(seed + 1), side = Math.sqrt(count * ground), trees = [];
   for (let i = 0; i < count; i++) {
     const turn = rnd() * Math.PI, at = { x: rnd() * side, y: 0, z: rnd() * side }, size = 0.6 + 0.8 * rnd();
-    trees.push(new PlacedSight(models[i % models.length], at, { x: 0, y: Math.sin(turn), z: 0, w: Math.cos(turn) }, uneven ? { x: size, y: size * (0.8 + 0.45 * rnd()), z: size } : size));
+    trees.push(new PlacedSight(models[i % models.length], at, { x: 0, y: Math.sin(turn), z: 0, w: Math.cos(turn) }, uneven ? { x: size, y: size * (0.8 + 0.45 * tall()), z: size } : size));
   }
   const lines = (long, many = 500, from = 1.7, to = 1.2) => Array.from({ length: many }, () => {
     const a = rnd() * 2 * Math.PI, x = rnd() * side, z = rnd() * side;
@@ -353,24 +353,35 @@ async function uneven(entry, leaf, grow, ids, asked) {
   }
 }
 
-/** One question among 3,788 spruces of six models, along 48 m at a height of
- * 1.8 m, and how right one of the spruces is: for this build and, where a
- * folder is named, for a second one beside it, each asked in turn.
+/** One question along 48 m at a height of 1.8 m, among 3,788 spruces of six
+ * models and of one spruce alone, and how right that one is on its lines: for
+ * this build and, where a folder is named, for a second one beside it, each
+ * asked in turn. The trees and the lines are the same at both scales.
  * @param {(typeof import('../src/sight/index'))[]} builds */
-async function bench(builds, leaf, grow, asked) {
-  const trees = [];
+async function bench(builds, leaf, grow, { lines: many = 600, rays = 192 }) {
+  const trees = [], rnd = random(11), at = { x: 0, y: 0, z: 0 };
   for (const age of [40, 32, 25, 16, 9, 4]) trees.push(await grow('norway-spruce', age));
-  const middle = all => all.sort((a, b) => a - b)[all.length >> 1];
+  const middle = all => all.sort((a, b) => a - b)[all.length >> 1], T = drawn([{ tree: trees[2] }], leaf), wide = trees[2].foliage.bounds.max[0];
+  // Each passes the one tree within its crown's reach, somewhere on its way.
+  const past = Array.from({ length: many }, () => {
+    const a = rnd() * 2 * Math.PI, off = (2 * rnd() - 1) * wide, from = 4 + 40 * rnd(), end = s => ({ x: off * Math.sin(a) + s * Math.cos(a), y: 1.8, z: s * Math.sin(a) - off * Math.cos(a) });
+    return { eye: end(-from), target: end(48 - from) };
+  });
   // A build that has no uneven scale refuses it: its cells stay empty.
   const or = (made, none) => { try { return made(); } catch (e) { if (/scale/.test(e.message)) return none; throw e; } };
-  console.log(`| Scale | Target |${builds.map((_, i) => ` ${i ? 'Second build' : 'This build'}: a query | agrees / error |`).join('')} Load |\n|---|---|${builds.map(() => '---|---|').join('')}---|`);
+  console.log(`| Scale | Target |${builds.map((_, i) => ` ${i ? 'Second build' : 'This build'}: in the forest | one tree | agrees / error, one tree |`).join('')} Load |\n|---|---|${builds.map(() => '---|---|---|').join('')}---|`);
+  const models = builds.map(entry => trees.map(tree => entry.createSight(tree)));
   for (const y of [1, 1.25]) for (const radius of [0, 0.6]) {
-    const stands = builds.map(entry => or(() => stand(entry, trees.map(tree => entry.createSight(tree)), 3788, 7, 64, y !== 1))), took = builds.map(() => []);
-    const lines = stands[0].lines(48, 2000, 1.8, 1.8);
-    for (let r = 0; r < 9; r++) stands.forEach((s, i) => { if (s) took[i].push(time(lines, (eye, target, wide) => s.forest.visible(eye, target, wide), 5, radius).median); });
-    const all = truth(trees[2], leaf, { ...asked, rays: radius ? asked.rays : 1, radius, scale: { x: 1, y, z: 1 } });
-    const right = builds.map(entry => or(() => { const placed = new entry.PlacedSight(entry.createSight(trees[2]), undefined, undefined, { x: 1, y, z: 1 }); return score(all, (eye, target, wide) => placed.visible(eye, target, wide), radius); }));
-    console.log(`| ${y === 1 ? 'even' : 'uneven'} | ${radius} m |${builds.map((_, i) => stands[i] ? ` ${middle(took[i]).toFixed(2)} us | ${share(right[i].agree)} / ${right[i].error.toFixed(3)} |` : ' refused | |').join('')} ${loadavg()[0].toFixed(0)} |`);
+    const scale = { x: 1, y, z: 1 }, all = past.map(line => ({ ...line, seen: seen(T, line.eye, line.target, radius, scale, radius ? rays : 1, rnd) }));
+    const asked = builds.map((entry, i) => or(() => ({ forest: stand(entry, models[i], 3788, 7, 64, y !== 1), one: new entry.PlacedSight(models[i][2], at, undefined, scale), took: [[], []] })));
+    const across = asked[0].forest.lines(48, 2000, 1.8, 1.8);
+    for (let r = 0; r < 9; r++) for (const a of asked) if (a) [[a.forest.forest, across, 5], [a.one, past, 15]].forEach(([thing, lines, rounds], k) => a.took[k].push(time(lines, (eye, target, r) => thing.visible(eye, target, r), rounds, radius).median));
+    const cells = asked.map(a => {
+      if (!a) return ' refused | | |';
+      const s = score(all, (eye, target, r) => a.one.visible(eye, target, r), radius);
+      return ` ${a.took.map(t => `${middle(t).toFixed(3)} us`).join(' | ')} | ${share(s.agree)} / ${s.error.toFixed(3)} |`;
+    });
+    console.log(`| ${y === 1 ? 'even' : 'uneven'} | ${radius} m |${cells.join('')} ${loadavg()[0].toFixed(0)} |`);
   }
 }
 

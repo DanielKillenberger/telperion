@@ -154,22 +154,40 @@ describe("placed trees", () => {
     const here = world(at(1, 6, 1), lean, scale, to);
     for (const radius of [0, 0.4]) expect(placed.visible(here, here, radius)).toBeGreaterThanOrEqual(0);
   });
-  it("see a ball as wide across a limb as it is there", () => {
-    // One limb of 0.3 m radius, upright and then level, and no leaf.
-    const limb = (x: number, y: number): Sight => createSight({
+  describe("see a stretched ball beside one limb and no leaf", () => {
+    /** A limb between two points of the tree's own space. */
+    const limb = (radius: number, [ax, ay, az]: number[], [bx, by, bz]: number[]): Sight => createSight({
       foliage: { ...birch.foliage!, leaves: new Uint32Array(0) },
-      structure: { ...birch.structure!, values: Float64Array.of(0, 5, 0, 0.3, 0.3, 0, x, 5 + y, 0, 0.3, 0.3, 0), topology: Uint32Array.of(0xffffffff, 0, 0, 0, 0, 0) },
+      structure: { ...birch.structure!, values: Float64Array.of(ax, ay, az, radius, radius, 0, bx, by, bz, radius, radius, 0), topology: Uint32Array.of(0xffffffff, 0, 0, 0, 0, 0) },
     });
-    for (const [upright, own, across] of [[true, limb(0, 5), 0.8], [false, limb(5, 0), 2]] as const) {
-      const placed = new PlacedSight(own, undefined, undefined, at(0.8, 2, 0.8)), eye = upright ? at(0.2, 14, -9) : at(2, 10.5, -9), target = upright ? at(0.2, 14, 6) : at(2, 10.5, 6);
-      const there = own.visible(at(eye.x / 0.8, eye.y / 2, eye.z / 0.8), at(target.x / 0.8, target.y / 2, target.z / 0.8), 0.6 / across);
-      expect(there).toBeGreaterThan(0.1);
-      expect(there).toBeLessThan(0.9);
-      expect(placed.visible(eye, target, 0.6)).toBeCloseTo(there, 6);
-    }
-    // Along the limb itself, and off every axis.
-    const slant = new PlacedSight(limb(3, 4), undefined, undefined, at(0.8, 2, 0.8)), end = at(300 * 0.8, 405 * 2, 0);
-    expect(slant.visible(at(-300 * 0.8, -395 * 2, 0), end, 0.6)).toBeLessThan(0.9);
+    const upright = { x: 0, y: 0, z: 0, w: 1 }, none = at(0, 0, 0);
+    it("as wide across the limb as it is there", () => {
+      for (const [stands, own, across] of [[true, limb(0.3, [0, 5, 0], [0, 10, 0]), 0.8], [false, limb(0.3, [0, 5, 0], [5, 5, 0]), 2]] as const) {
+        const scale = at(0.8, 2, 0.8), eye = stands ? at(0.25, 7, -11.25) : at(2.5, 5.25, -11.25), target = stands ? at(0.25, 7, 7.5) : at(2.5, 5.25, 7.5), there = own.visible(eye, target, 0.6 / across);
+        expect(there).toBeGreaterThan(0.1);
+        expect(there).toBeLessThan(0.9);
+        expect(new PlacedSight(own, undefined, undefined, scale).visible(world(eye, upright, scale, none), world(target, upright, scale, none), 0.6)).toBeCloseTo(there, 6);
+      }
+    });
+    it("not at all past the limb's end, in a forest or out of it", () => {
+      for (const [own, scale, eye, target] of [
+        [limb(0.3, [0, 0, 0], [0, 5, 0]), at(1, 2, 1), at(0, 11.3, -9), at(0, 11.3, 1)],
+        [limb(0.1, [-0.1, 5, 0], [0.1, 5, 0]), at(1, 0.5, 1), at(0.85, 2.5, -9), at(0.85, 2.5, 1)],
+      ] as const) {
+        const placed = new PlacedSight(own, undefined, undefined, scale);
+        expect(placed.visible(eye, target, 0.6)).toBe(1);
+        expect(new SightForest([placed]).visible(eye, target, 0.6)).toBe(1);
+      }
+    });
+    it("the same along the limb itself, however the scene is turned", () => {
+      const own = limb(0.09, [0, 5, -1], [0, 5, 1]), scale = at(1, 2, 1), eye = at(0, 5, -10), target = at(0, 5, 10);
+      const seen = [0, 0.1, 0.7, 2].map(a => {
+        const turn = { x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) };
+        return new PlacedSight(own, none, turn, scale).visible(world(eye, turn, scale, none), world(target, turn, scale, none), 0.6);
+      });
+      expect(seen[0]).toBeLessThan(1);
+      for (const other of seen) expect(other).toBeCloseTo(seen[0], 4);
+    });
   });
   // Measured on 26 Dec 2026, and rounded up: 0.116 at half the height, where
   // the unscaled tree misses the same lines by 0.112 (docs/sight.md says why),
@@ -268,6 +286,11 @@ describe("a forest", () => {
     const names: string[] = [];
     new SightForest([rock]).each(eye, target, 0.4, thing => { names.push(thing.name); });
     expect(names).toEqual(["rock"]);
+  });
+  it("reads the bounds of things that share one buffer", () => {
+    const buffer = new Float64Array(5), rocks = [0, 20].map(x => ({ visible: () => 0, bounds: () => { buffer.set([x, 0, 0, 2, 1.5]); return buffer; } }));
+    const stand = new SightForest(rocks);
+    for (const x of [0, 20]) expect(stand.visible(at(x, 1, -9), at(x, 1, 9), 0.4)).toBe(0);
   });
   it("refuses bounds that are not five finite numbers", () => {
     for (const bounds of [[0, 0, 0, Infinity, 1], [Number.NaN, 0, 0, 1, 1], [0, 0, 0, 1]]) {

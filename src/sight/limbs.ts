@@ -63,6 +63,12 @@ function around(held: number[][]): { sphere: number[]; axis: number } {
 /** The share of a uniform ball below `x`, in radii from its centre. */
 const below = (x: number): number => x <= -1 ? 0 : x >= 1 ? 1 : (2 + x * (3 - x * x)) / 4;
 
+/** The share of a ball `reach` wide that a limb `thick` wide covers from `away`. */
+const share = (away: number, thick: number, reach: number): number => {
+  const wide = 1 / (reach + 1e-9);
+  return below((away + thick) * wide) - below((away - thick) * wide);
+};
+
 /** Takes from the light left on `line` the share of the target that the worst
  * limb covers. */
 export function shade({ nodes: N, next }: Limbs, line: Line): void {
@@ -91,15 +97,16 @@ export function shade({ nodes: N, next }: Limbs, line: Line): void {
     s = s < 0 ? 0 : s > 1 ? 1 : s;
     const wx = rx + dx * s - ex * t, wy = ry + dy * s - ey * t, wz = rz + dz * s - ez * t;
     const away = Math.sqrt(wx * wx + wy * wy + wz * wz), thick = N[k + 11] + N[k + 12] * t;
-    let across = radius;
+    let cover: number;
     if (ax > 0) {
-      // Half a stretched ball's width square to both the line and the limb;
-      // a limb along the line itself has no such side.
-      const cx = dy * ez - dz * ey, cy = dz * ex - dx * ez, cz = dx * ey - dy * ex, side = cx * cx + cy * cy + cz * cz;
-      if (side > 0) across = Math.sqrt((cx * cx * ax + cy * cy * ay + cz * cz * az) / side);
-    }
-    const wide = 1 / (across * s + 1e-9);
-    const cover = below((away + thick) * wide) - below((away - thick) * wide);
+      // A stretched ball is as wide as it is square to both the line and the
+      // limb. Past a limb's end the way to that end counts as well, and the
+      // less covered of the two. A limb that lies in the line has no side.
+      const cx = dy * ez - dz * ey, cy = dz * ex - dx * ez, cz = dx * ey - dy * ex, side = cx * cx + cy * cy + cz * cz, gap = away * away;
+      const to = away > 1e-6 ? Math.sqrt((wx * wx * ax + wy * wy * ay + wz * wz * az) / gap) : 0;
+      const across = side > 1e-12 * square * long ? Math.sqrt((cx * cx * ax + cy * cy * ay + cz * cz * az) / side) : to || radius;
+      cover = Math.min(share(away, thick, across * s), share(away, thick, (to || across) * s));
+    } else cover = share(away, thick, radius * s);
     if (cover > worst) worst = cover;
     if (worst > 0.999) break;
   }

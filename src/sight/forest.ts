@@ -26,9 +26,16 @@ export class SightForest<Tree extends SightBlocker = PlacedSight> implements See
   /** The widest tree's radius: how far from a line a tree's axis may stand. */
   private readonly reach: number;
 
+  /** An empty one takes placed trees, as a variable to fill later expects. */
+  constructor(none: readonly []);
+  constructor(trees: readonly Tree[]);
   constructor(trees: readonly Tree[]) {
-    const all = trees.map(tree => tree.bounds()), of = (a: number) => all.map(b => b[a]);
-    for (const b of all) for (let a = 0; a < TREE; a++) if (!Number.isFinite(b[a])) throw RangeError("sight: the bounds of what a forest holds are five finite numbers");
+    const all = trees.map(tree => {
+      // Copied at once: a game may hand out one buffer again and again.
+      const b = tree.bounds(), own = [b[0], b[1], b[2], b[3], b[4]];
+      if (!own.every(Number.isFinite)) throw RangeError("sight: the bounds of what a forest holds are five finite numbers");
+      return own;
+    }), of = (a: number) => all.map(b => b[a]);
     const least = (v: number[]) => v.reduce((a, b) => Math.min(a, b), Infinity), most = (v: number[]) => v.reduce((a, b) => Math.max(a, b), 0);
     this.x = least(of(0)); this.z = least(of(1)); this.reach = most(of(4));
     const x = most(all.map(b => b[0] - this.x)), z = most(all.map(b => b[1] - this.z)), mean = of(4).reduce((a, b) => a + b, 0) / all.length;
