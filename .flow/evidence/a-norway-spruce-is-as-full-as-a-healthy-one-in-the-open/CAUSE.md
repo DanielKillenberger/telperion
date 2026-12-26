@@ -42,40 +42,52 @@ Not found: shoots a year between whorls, and a dated height curve for open trees
 
 ## Ours, ten seeds, two views (R2)
 
-Mean, and the range of the seeds. **Proposed**: `apicalControl` .75 to .66, `whorlStrength` .5 to .8, `twigReachM` .62 to .42, `twigRadialScale` .87 to .6.
+Mean, and the range of the seeds. **Proposed** (second proposal, after the host's answer of 26 Dec): `apicalControl` .75 to .70, `shootMaxM` 1.02 to 1.3, `basalBudRelease` 0 to .8, `whorlStrength` .5 to .8, `twigReachM` .62 to .42, `twigRadialScale` .87 to .6, `branchReadiness` 10.5 to 13.
 
 | Age | | Sky | Hidden | Width | Height m | Shoots | Full-tree triangles |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 12 | photographs | .31 | .92-1.00 | .55-.88 | | | |
 | | shipped | .34 (.30-.39) | .75 (.63-.87) | .58 (.46-.76) | 4.3 | 2,404 | 5.7 M |
-| | proposed | .25 (.21-.29) | .73 (.65-.89) | .61 (.53-.69) | 3.5 | 4,072 | 6.6 M |
+| | proposed | .24 (.21-.28) | .86 (.71-.97) | .81 (.63-.97) | 4.6 | 9,956 | 16.0 M |
 | 30 | photographs | .12-.18 | .57-.99 | .57-.85 | | | |
 | | shipped | .29 (.24-.36) | .64 (.43-.86) | .58 (.47-.74) | 13.9 | 30,464 | 71.5 M |
-| | proposed | .21 (.19-.22) | .80 (.73-.87) | .66 (.58-.76) | 9.6 | 44,575 | 71.6 M |
+| | proposed | .21 (.18-.24) | .85 (.76-.93) | .68 (.56-.85) | 12.6 | 77,596 | 124.6 M |
 | 60 | photographs | .09-.24 | .49-.93 | .55-.74 | | | |
 | | shipped | .24 (.20-.30) | .67 (.58-.77) | .35 (.26-.48) | 30.4 | 139,428 | 326.8 M |
-| | proposed | .18 (.16-.20) | .76 (.66-.85) | .57 (.35-.93) | 19.8 | 185,811 | 298.3 M |
+| | proposed | .20 (.18-.21) | .84 (.77-.93) | .50 (.37-.78) | 24.5 | 243,573 | 391.0 M |
 
-The triangles are the finest tree's. The steps, memory and build time are not measured yet (R5).
+The trunk is .80 m thick at 60 years (shipped .75).
 
-**The proposed tree is shorter**: 31 % at 30 years, 35 % at 60. The shipped 30 m at 60 years lies above the 23 m in 50 years published for good ground; about 20 m lies inside it. Part of the gain in fullness is this smaller tree.
+## Cost of the proposed tree
+
+Seeds 1 and 5, single runs beside other work. The full-tree triangles above are the finest tree's; what a page draws are the steps.
+
+| Age | All steps, triangles | Bytes MB | Peak memory MB | Build s |
+| --- | --- | --- | --- | --- |
+| 12 | 10k, 10k to 15k, 18k | .4, .4 to .7, .8 | 15, 16 to 20, 19 | .2 to .2 |
+| 30 | 94k, 86k to 109k, 101k | 4.0, 3.7 to 4.6, 4.3 | 56, 49 to 85, 73 | .6, .5 to 1.0, .8 |
+| 60 | 369k, 335k to 355k, 351k | 15.5, 14.2 to 14.7, 14.7 | 233, 196 to 274, 235 | 3.1, 2.6 to 4.0, 3.6 |
+
+At 12 years the steps carry half to four fifths more, above the spec's quarter: the choice is the host's.
 
 ## The causes
 
-**1. Leaf the tree grew is never drawn.** The grower gives a 30-year spruce 250 to 290 m² of leaf and shades the crown with all of it. The packer then seats that leaf as needle shoots 16 cm long, and a shoot goes only where a twig is long enough (`allocate_conifer_spans`). What finds no twig is dropped and nothing says so. Seeds 1, 2, 5 and 9, on `885b5089d`:
+**1. Leaf the tree grew is never drawn.** The grower gives a 30-year spruce 250 to 290 m² of leaf and shades the crown with all of it. The packer then seats that leaf as needle shoots of one length, and a shoot goes only where a twig is long enough (`allocate_conifer_spans`). What finds no twig is dropped and nothing says so. Ten seeds, `e7e7f8846`:
 
-| Leaf not drawn | 12 y | 30 y | 60 y |
-| --- | --- | --- | --- |
-| shipped | 0 to 12 % | 11 to 39 % | 0 to 14 % |
-| `twigReachM` .45 with stronger side growth | 0 | 0 to 1 % | 0 |
+| | Shoot length | 12 y | 30 y | 60 y |
+| --- | --- | --- | --- | --- |
+| Leaf not drawn, shipped | 15.8 cm | 5.1 % (0-15.6) | 26.9 % (11.2-38.9) | 4.7 % (0-15.7) |
+| Leaf not drawn, proposed | 10.8 cm | 1.3 % (0-6.1) | 2.9 % (0-10.0) | 0 % |
+| Leaf grown, shipped, m² | | 16 | 265 | 936 |
+| Leaf grown, proposed, m² | | 43 | 342 | 1,043 |
 
-`twigReachM` sets the shoot's length: .62 draws 16 cm, .45 draws 12 cm, and the leaf fits. It moves no height.
+`twigReachM` alone sets the shoot's length; `shootMaxM` does not enter. It has a best value, not a direction. With the other proposed rows, seeds 1, 2, 5 and 9 leave undrawn at 12 / 30 / 60 years: reach .25, 50 / 50 / 39 %; .42, 2 / 5 / 0 %; .52 and .62, nothing. At .33 (ten seeds) it is 24 / 25 / 7 %. Shorter shoots need more length of twig than the tree has; longer ones are fewer and leave more sky (.52: .28/.24/.23 against .25/.21/.20). It moves no height.
 
 **2. Side limbs are held back too hard.** `apicalControl` .75 keeps limbs short against the leader. At 60 years the tree is a column .35 as wide as tall; the photographs are .55 to .74.
 
 **3. Limbs are gathered too loosely in whorls** (`whorlStrength`), and **twigs near the trunk are kept too short** (`twigRadialScale`): sky between the tiers, and the trunk in view.
 
-Needle years, shade death, crown clearing and droop are not the cause. More side shoots a year (`branchReadiness`) fills the crown but costs a fifth of the height, and is not needed.
+Needle years, shade death, crown clearing and droop are not the cause. More side shoots a year (`branchReadiness`) fills the crown and costs height.
 
 ## One change at a time
 
@@ -116,11 +128,11 @@ Combinations, on `e7e7f8846` except the first, with the mean height of ten seeds
 | Combination | 12 y | 30 y | 60 y | Height |
 | --- | --- | --- | --- | --- |
 | `apicalControl` .65, `branchReadiness` 18, `whorlStrength` .8, `twigReachM` .45 | .22/.79/.58 | .20/.82/.70 | .18/.72/.62 | 16.4 m |
-| **proposed** | .26/.76/.59 | .21/.82/.68 | .19/.79/.64 | 19.8 m |
-| proposed, `twigForkProb` 1, `budStockPerM` 120 | .24/.78/.59 | .20/.88/.68 | .18/.81/.64 | 19.8 m |
+| first proposal | .26/.76/.59 | .21/.82/.68 | .19/.79/.64 | 19.8 m |
+| first proposal, `twigForkProb` 1, `budStockPerM` 120 | .24/.78/.59 | .20/.88/.68 | .18/.81/.64 | 19.8 m |
 | that, with `apicalControl` .69 | .25/.75/.56 | .20/.90/.63 | .19/.82/.50 | 22.0 m |
 
-The third and fourth draw about a fifth more shoots at 30 years than the proposed tree.
+The third and fourth draw about a fifth more shoots at 30 years than the first proposal. The first proposal was `apicalControl` .66, `whorlStrength` .8, `twigReachM` .42, `twigRadialScale` .6; the host turned it down as too short.
 
 ## Pictures
 
@@ -130,12 +142,50 @@ Every tree at one height: photograph, then shipped and proposed for seeds 1 and 
 ![30 years](side-30.jpg)
 ![60 years](side-60.jpg)
 
+## Height against width at 60 years
+
+Ten seeds. Width by the harness's crown width over height, which reads about .01 wider than the pictures.
+
+| Rows | Height 30 y | Height 60 y | Width 60 y | Seeds |
+| --- | --- | --- | --- | --- |
+| shipped | 13.9 | 30.4 | .36 | .27-.50 |
+| first proposal, `apicalControl` .66 | 9.6 | 19.8 | about .58 | .37-.98 |
+| .68, shoot 1.25, release .5 | 11.2 | 22.1 | not averaged | .40-.93 |
+| .69, shoot 1.2, release .8 | 11.9 | 23.2 | not averaged | .37-.84 |
+| **proposed**, .70, shoot 1.3, release .8 | 12.6 | 24.5 | .51 | .38-.79 |
+| .70, shoot 1.4, release .8 | 12.8 | 25.0 | not averaged | .40-.81 |
+
+The two do not exclude each other: longer shoots (`shootMaxM`) give the length back to leader and limbs together, and the crown keeps its proportions. `apicalRelax` does not: .3 made the 60-year tree 10 m tall and 17 m wide. `heightScale` and `paAgingRate` move nothing.
+
+## The foot at 12 years
+
+**Cause: the first metre of trunk is one shoot, and it bears no limb.** The seedling's first year is a full `shootMaxM`, about 1 m. A whorl attaches at the shoot's upper end, so the first limb stands at 1.04 to 1.10 m and none is ever set lower. It is neither buds that die nor limbs that are shed: nothing in that metre was ever set, shed or dropped, and `crownClearFrac` 0 draws the identical tree. The trunk then grows only 5 to 20 cm a year through years 2 to 6, so the bare metre is still a quarter of the height at 12.
+
+`basalBudRelease`, dormant in this preset, shortens the first shoot by up to 80 % and sets early buds. The first limb falls to about .93 m at .5, .53 to .62 m at .8 and .38 m at 1. That needs no grower change. With all the proposed rows the trunk hidden rises from .75 to .86.
+
+What stays wrong is seen below (top shipped, middle release .5, bottom proposed). While the leader nearly stands still in years 2 to 6, the first limbs run on. They bend to the ground and lie there as a flat mat, a hand above the grass, with a short stump under it. Seeds 1, 3, 9 and 10 are then as wide as they are tall. A spruce of that age is a cone to the grass. Aiming the limbs higher (`lateralAngleTarget` -.35 and 0) or drooping them less does not cure it, and widens the 30-year crown to 1.1. The mat is gone at 60 years and mostly gone at 30. Its cause is in the grower: the leader's slow second to sixth year. Reported, not changed.
+
+![Foot at 12 years](foot-12.jpg)
+
+## Why the width spreads at 60 years
+
+A seed moves its own `apicalControl` by a random step (log-odds, .24 a standard deviation, `engine.rs`). Two rules turn over steeply just there: the leader's share between .51 and .71 (`sinks.rs`) and its dominance between .55 and .72 (`pass2.rs`). A seed that lands low on them lets its limbs run. The shipped .75 sits above both.
+
+| Rows | Narrowest to widest seed | Ratio |
+| --- | --- | --- |
+| shipped, .75 | .27-.50 | 1.85 |
+| first proposal, .66 | .37-.98 | 2.6 |
+| first proposal at .72 | .29-.55 | 1.9 |
+| **proposed**, .70 | .38-.79 | 2.1 |
+
+So yes, the first proposal made it worse, by moving into the ramps; .70 is close to shipped in proportion. Seed 1's two long skirts are gone.
+
 ## What the proposal does not reach
 
-- **The foot at 12 years.** The photographed young trees are clothed to the ground; ours show the lowest tenth or more of a stout trunk, and hide .73 of it where the photographs hide .92 and more. No row tried moves it, `crownClearStrength` at 0 included. The cause is not found.
+- **The mat at 12 years**, above. Sky .24 lies under the one photograph's .31, and that photograph may be overstated.
 - **30 years stays a little open**: .21 against .12 to .18.
-- **Width at 60 years spreads too far**: the seeds run .35 to .93, the photographs .55 to .74.
-- Bare inner limbs still show beside the trunk. A limb thicker than 3.6 cm in radius bears no side shoots (`twigs.rs`, `r_frac`).
+- **Width at 60 years**: the mean .50 lies under the photographs' .55 to .74, and five of ten seeds stay near .40.
+- Bare inner limbs still show beside the trunk in seed 1. A limb thicker than 3.6 cm in radius bears no side shoots (`twigs.rs`, `r_frac`).
 
 ## Another conifer
 
