@@ -43,6 +43,9 @@ const FEW_LEAVES: [f32; 2] = [2_000.0, 20_000.0];
 
 /// The leaves a pass can hold records of before it knows how many it draws.
 const FIRST_RECORDS: u64 = 1 << 16;
+/// What the records may take of the card, some 1.4 million leaves: the leaves
+/// past it are worked out where they are drawn.
+const RECORDS_TOTAL: u64 = 95_000_000;
 
 /// Compute scratch buffers owned by a pass state (`leaf_meta` and per-group
 /// level counts) so concurrent passes never destroy each other's bound scratch.
@@ -583,7 +586,7 @@ impl FoliagePassState {
         if self.records.is_some() && (!self.recorded || drawn <= u64::from(self.record_room())) {
             return;
         }
-        let most = (hard_limit / RECORD_BYTES).min(u64::from(u32::MAX));
+        let most = hard_limit.min(RECORDS_TOTAL) / RECORD_BYTES;
         #[cfg(test)]
         let most = self.test_records.unwrap_or(most);
         let wanted = match self.recorded {

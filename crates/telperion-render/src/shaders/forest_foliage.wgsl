@@ -178,9 +178,7 @@ fn outline(in: Varying, blade: Blade, mat: ForestMaterialGpu) -> Outline {
     return Outline(coord, surface, field, leaf_alpha(field, coord, false));
 }
 
-/// `seen` says that the depth already names this leaf at the samples it is
-/// shaded for: none of them may be given up.
-fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool, seen: bool) -> vec4<f32> {
+fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32> {
     let world = seen_at(in.clip);
     let pixel = fwidth(in.coord);
     let eye = normalize(u.eye.xyz - world);
@@ -199,11 +197,11 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool, seen: bool) 
     let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, i32(mat.atlas_layers.y));
     let width = max(pixel.x, pixel.y);
     let margin = leaf_margin_seen(leaf_margin(edge.field, mat.margin.w), mat.leaf_colour_detail.y, width);
-    if (!seen && single_sample && !leaf_takes(alpha, blade.key)) { discard; }
+    if (single_sample && !leaf_takes(alpha, blade.key)) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     // Under 4x MSAA, a leaf that takes none of the pixel's samples: skip
     // screen-space occlusion, 14-tap PCSS shadows, IBL, and PBR shading.
-    if (!seen && !single_sample && leaf_samples(alpha, blade.key) == 0u) { return vec4<f32>(0.0); }
+    if (!single_sample && leaf_samples(alpha, blade.key) == 0u) { return vec4<f32>(0.0); }
     let unit = unit_of(in.unit);
     let toward = front_raw != (unit.chirality < 0.0);
     let geometric = normalize(select(-in.normal, in.normal, toward));
@@ -350,22 +348,16 @@ fn fragment_depth(in: Varying) -> @builtin(sample_mask) u32 {
     return select(leaf_samples(alpha, blade.key), 1u, single_sample);
 }
 
-/// A leaf at the samples whose depth is its own, which are those it took.
-@fragment
-fn fragment_seen(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
-    return shade_forest_foliage(in, blade_of(in.unit), front, true);
-}
-
 @fragment
 fn fragment(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
     let blade = blade_of(in.unit);
-    return leaf_pixel(blade, shade_forest_foliage(in, blade, front, false));
+    return leaf_pixel(blade, shade_forest_foliage(in, blade, front));
 }
 
 @fragment
 fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
     let blade = blade_of(in.unit);
-    let out = leaf_pixel(blade, shade_forest_foliage(in, blade, front, false));
+    let out = leaf_pixel(blade, shade_forest_foliage(in, blade, front));
     let tree = trees[min(packed[in.unit.x].tree_id & 0x7fffffffu, arrayLength(&trees) - 1u)];
     if (mid_fade_discard(in.clip, tree.pos_yaw.w)) {
         discard;

@@ -4,7 +4,6 @@
 mod draw;
 mod mirror;
 mod pack;
-pub(crate) use draw::Round;
 pub(crate) use mirror::MirrorPipelines;
 pub(crate) use pack::{
     coprime_golden_step, FoliagePackBuffer, ForestLightUniform, PackFoliageJob, WoodDraws,
@@ -27,6 +26,9 @@ const WOOD_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
 ];
 /// Shared batched compute, vegetation, and shadow pipelines compiled once per `ForestRenderer`.
 pub(crate) struct ForestBatch {
+    /// Every leaf placed and shaded at once.
+    #[cfg(test)]
+    pub(crate) test_one_round: bool,
     grid: crate::wind::grid::Bindings,
     pub(super) pack_foliage: wgpu::ComputePipeline,
     pub(super) pack_foliage_layout: wgpu::BindGroupLayout,
@@ -275,6 +277,8 @@ impl ForestBatch {
         );
 
         Self {
+            #[cfg(test)]
+            test_one_round: false,
             grid,
             pack_foliage,
             pack_foliage_layout,
@@ -527,7 +531,7 @@ struct Plain {
     leaf_depth: crate::later::Later<wgpu::RenderPipeline>,
     wood_plain: [crate::later::Later<wgpu::RenderPipeline>; 2],
     wood_peeling: crate::later::OnDemand<[crate::later::Later<wgpu::RenderPipeline>; 2]>,
-    /// By `Round`.
+    /// Shaded at once, where the depth is already theirs, and in a fade.
     blades: Blades<3>,
 }
 
@@ -615,10 +619,6 @@ impl Plain {
             },
             "forest foliage depth",
         );
-        let lit_seen_stage = Stage {
-            vertex: "vertex",
-            fragment: "fragment_seen",
-        };
         let blades = Blades::new(
             gpu,
             leaf_groups,
@@ -629,7 +629,7 @@ impl Plain {
             // Of two leaves equally near, the later one is seen.
             [
                 (Stage::LIT, Depth::SurfaceLe),
-                (lit_seen_stage, Depth::Seen),
+                (Stage::LIT, Depth::Seen),
                 (lit_fade_stage, Depth::Surface),
             ],
         );

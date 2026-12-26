@@ -3,7 +3,6 @@
 //! and ONE multisampled vegetation pass.
 use crate::{
     forest::{
-        batch::Round,
         csm::{contained_in_near_cascade, NearCascadeUniform},
         passes::FrameContext,
         renderer::{ForestRenderer, ForestStats},
@@ -289,30 +288,26 @@ impl ForestRenderer {
         if let Some(table_group) = self.batch_state.table_group() {
             let scene_group = self.scene.bind_group();
             let shadow_group = self.csm.group();
-            for (fol_pass, rounds) in [
-                (
-                    &self.foliage_selector.steady,
-                    &[Round::Whole, Round::Seen][..],
-                ),
-                (&self.foliage_selector.fade, &[Round::Fade]),
+            for (fol_pass, crossfade) in [
+                (&self.foliage_selector.steady, false),
+                (&self.foliage_selector.fade, true),
             ] {
-                let crossfade = rounds == [Round::Fade];
                 // Wood has already written its exact depth. Let the fading
                 // leaves fill nearer samples before spending bark lighting on
                 // the remaining visible wood.
                 let mut fallback_tris = 0u32;
-                for &round in rounds {
-                    for (&(bucket_id, _), slot) in &fol_pass.slots {
-                        let Some(bucket) = self.foliage_arena.bucket(bucket_id) else {
-                            continue;
-                        };
+                for (&(bucket_id, _), slot) in &fol_pass.slots {
+                    if !slot.active() {
+                        continue;
+                    }
+                    if let Some(bucket) = self.foliage_arena.bucket(bucket_id) {
                         let drawn = self.batch.draw_foliage_indirect(
                             &mut pass,
                             [scene_group, table_group, shadow_group],
                             bucket,
                             slot,
                             self.gpu_table.pubescent(),
-                            round,
+                            crossfade,
                         );
                         stats.draw_calls += drawn.draw_calls;
                         fallback_tris = fallback_tris.saturating_add(drawn.triangles);
@@ -371,8 +366,8 @@ impl ForestRenderer {
     }
 
     /// Writes which samples the leaves cover before any of them is shaded, so
-    /// that each is shaded once however many leaves lie behind it. The leaves
-    /// of `Round::Whole` are not among them. This comes after the occlusion,
+    /// that each is shaded once however many leaves lie behind it. Those drawn
+    /// in one round are not among them. This comes after the occlusion,
     /// which is the ground's and the wood's.
     fn record_leaf_depth(
         &self,

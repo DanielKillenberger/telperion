@@ -9,29 +9,22 @@ use crate::{
     FrameStats,
 };
 
-/// The rounds that shade leaves, in the order they are drawn.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Round {
-    /// Placed and shaded at once.
-    Whole,
-    /// Shaded where the depth, written before, is their own.
-    Seen,
-    /// Of a tree on its way in or out.
-    Fade,
-}
-
 /// From this many triangles on, placing a shape a second time costs the card
 /// more than shading what others hide of it: 28.3 against 26.0 ms for a wood
 /// seen from its ground. At 140 and 500 it cost the same, at 60 it was 28.0.
 const HEAVY: usize = 300;
 
-/// Whether a level's leaves are placed and shaded at once. So are flowers: few
-/// are drawn, and most of what is drawn of one is seen.
-fn in_one_round(bucket: &ElementBucket, level: usize) -> bool {
-    bucket.blossom || bucket.levels[level].indices.len() / 3 >= HEAVY
-}
-
 impl ForestBatch {
+    /// Whether a level's leaves are placed and shaded at once. So are flowers:
+    /// few are drawn, and most of what is drawn of one is seen.
+    fn in_one_round(&self, bucket: &ElementBucket, level: usize) -> bool {
+        #[cfg(test)]
+        if self.test_one_round {
+            return true;
+        }
+        bucket.blossom || bucket.levels[level].indices.len() / 3 >= HEAVY
+    }
+
     /// Draws one GPU-tessellated wood page depth-only for the SSAO prepass.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_wood_depth_indirect(
@@ -101,17 +94,19 @@ impl ForestBatch {
         bucket: &ElementBucket,
         slot: &FoliageSelectSlot,
         felt: bool,
-        round: Round,
+        crossfade: bool,
     ) -> FrameStats {
-        let pipeline = &self.plain.blades.select(bucket, felt)[round as usize];
-        self.draw_levels(pass, pipeline, groups, bucket, slot, |level| match round {
-            Round::Whole => in_one_round(bucket, level),
-            Round::Seen => !in_one_round(bucket, level),
-            Round::Fade => true,
+        let [whole, seen, fade] = self.plain.blades.select(bucket, felt);
+        self.draw_levels(pass, groups, bucket, slot, |level| {
+            Some(match crossfade {
+                true => fade,
+                false if self.in_one_round(bucket, level) => whole,
+                false => seen,
+            })
         })
     }
 
-    /// Writes where the leaves of one slot are that `Round::Seen` then shades.
+    /// Writes where the leaves of one slot are that are shaded afterwards.
     pub(crate) fn draw_foliage_depth(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
@@ -119,26 +114,20 @@ impl ForestBatch {
         bucket: &ElementBucket,
         slot: &FoliageSelectSlot,
     ) -> FrameStats {
-        self.draw_levels(
-            pass,
-            &self.plain.leaf_depth,
-            groups,
-            bucket,
-            slot,
-            |level| !in_one_round(bucket, level),
-        )
+        self.draw_levels(pass, groups, bucket, slot, |level| {
+            (!self.in_one_round(bucket, level)).then_some(&self.plain.leaf_depth)
+        })
     }
 
-    /// Draws one slot across those of its reachable `ElementBucket` levels that
-    /// `takes` names, via indirect draw arguments.
-    fn draw_levels(
+    /// Draws one slot across its reachable `ElementBucket` levels via indirect
+    /// draw arguments, each through what `program` names for it, if anything.
+    fn draw_levels<'a>(
         &self,
         pass: &mut wgpu::RenderPass<'_>,
-        pipeline: &wgpu::RenderPipeline,
         groups: [&wgpu::BindGroup; 3],
         bucket: &ElementBucket,
         slot: &FoliageSelectSlot,
-        takes: impl Fn(usize) -> bool,
+        program: impl Fn(usize) -> Option<&'a crate::later::Later<wgpu::RenderPipeline>>,
     ) -> FrameStats {
         if !slot.active() || bucket.levels.is_empty() {
             return FrameStats::default();
@@ -154,20 +143,22 @@ impl ForestBatch {
         pass.set_vertex_buffer(1, nrm.slice(..));
         pass.set_vertex_buffer(2, uv.slice(..));
         pass.set_index_buffer(idx.slice(..), wgpu::IndexFormat::Uint32);
-        pass.set_pipeline(pipeline);
         let levels = (slot.max_draw_level() as usize + 1).min(bucket.levels.len());
         let align = slot.slot_align();
         let args = slot.draw_args();
         // Draw finest (nearest) LOD levels first so foreground crowns populate
         // the depth buffer for Early-Z rejection of farther foliage behind them.
         let mut draw_calls = 0;
-        for level in (0..levels).rev().filter(|&level| takes(level)) {
+        for level in (0..levels).rev() {
+            let Some(pipeline) = program(level) else {
+                continue;
+            };
+            pass.set_pipeline(pipeline);
             pass.set_bind_group(3, draw_group, &[level as u32 * align]);
             pass.draw_indexed_indirect(args, level as u64 * DRAW_ARG_STRIDE);
             draw_calls += 1;
         }
-        // Counted once, by the round that draws the coarsest level.
-        let instances = if takes(0) { slot.candidate_count() } else { 0 };
+        let instances = slot.candidate_count();
         FrameStats {
             draw_calls,
             triangles: bucket.coarsest_tris.saturating_mul(instances),
