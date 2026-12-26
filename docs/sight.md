@@ -32,7 +32,7 @@ const seen = stand.visible(guard, player, 0.4); // 0 to 1, for a ball of 0.4 m
 
 Build the tree with `structure` and `foliage`; the `surface` and the `steps` are only for drawing. A point is anything with `x`, `y` and `z`, a rotation anything with `w` too, so Three.js vectors and quaternions go in as they are. Without `ThreeForest`, give `PlacedSight` the position, the rotation and the scale of your own object.
 
-The scale is a number, or a vector when a tree's height and width are scaled apart. It is read as `Object3D` reads it: the tree is scaled along its own axes first, then turned.
+The scale is a number, or a vector when a tree's height and width are scaled apart. It is read as `Object3D` reads it: the tree is scaled along its own axes first, then turned. `ThreeForest` is made for even scales, so draw trees scaled apart with [your own instancing](../packages/three/README.md#your-own-instancing).
 
 | Call | What it answers |
 |---|---|
