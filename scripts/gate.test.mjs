@@ -344,17 +344,18 @@ describe('the gate reruns only what a change can affect', () => {
 
   it('runs the device tests in parts, two side by side and the timed one alone', () => {
     // A slice waits until two run at once; every part says how many run beside it.
+    // In a replacement `$$$$` writes `$$`, the shell's own number.
     const folder = join(repo, 'target', 'beside');
     fakeNextest('echo "$(basename "$0") $*" >> "$root/calls.log"', `$&
 part='' ; case "$*" in *slice:*) part=slice ;; *"-E package(telperion-render) & (binary(timing)"*) part=timed ;; *pictures*) part=pictures ;; esac
 if [ -n "$part" ]; then
-  mkdir -p "${folder}"; touch "${folder}/run.$$" "${folder}/seen.$$"
+  mkdir -p "${folder}"; touch "${folder}/run.$$$$" "${folder}/seen.$$$$"
   if [ $part = slice ]; then
     for i in 1 2 3 4 5 6 7 8 9 10; do [ "$(ls "${folder}"/seen.* | wc -l)" -ge 2 ] || sleep 0.5; done
   fi
   sleep 0.1
   echo "$part $(ls "${folder}"/run.* | wc -l)" >> "${folder}/counts"
-  rm "${folder}/run.$$"
+  rm "${folder}/run.$$$$"
 fi`);
     const lines = half({}, '--device').log.trim().split('\n');
     expect(lines.filter(l => l.includes('package(telperion-render) & (binary(timing) | test(/^forest::cost_tests::/))'))).toHaveLength(1);
