@@ -73,7 +73,7 @@ export function viewsValid(/** @type {any} */ measured) {
   if (measured.one_build === true && measured.views === null) return true;
   if (!Array.isArray(measured.views) || measured.views.length === 0) return false;
   return measured.views.every(
-    v => v?.quiet === true && !v?.quiet_error && (!v?.timing || v.timing.verdict === 'valid'),
+    v => v?.quiet === true && !v?.quiet_error && v?.timing?.verdict === 'valid',
   );
 }
 

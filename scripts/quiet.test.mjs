@@ -107,6 +107,8 @@ exit 0
     expect(viewsValid({ views: [{ view: 'whole', frame_ms: 2.5, timing: { verdict: 'valid' } }] })).toBe(false);
     expect(viewsValid({ views: [] })).toBe(false);
     expect(viewsValid({ custom: 123 })).toBe(false);
+    expect(viewsValid({ views: [{ view: 'whole', quiet: true, frame_ms: 2.5, timing: null }] })).toBe(false);
+    expect(viewsValid({ views: [{ view: 'whole', quiet: true, frame_ms: 2.5 }] })).toBe(false);
     expect(viewsValid({ views: [{ view: 'whole', quiet: false, frame_ms: null, quiet_error: 'disturbed', timing: { verdict: 'valid' } }] })).toBe(false);
     expect(viewsValid({ views: [{ view: 'whole', quiet: true, frame_ms: 2.5, timing: { verdict: 'contended' } }] })).toBe(false);
   });
