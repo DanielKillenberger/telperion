@@ -37,6 +37,9 @@ pub(crate) struct FrameInput<'a> {
     pub diagnostic: crate::DiagnosticMode,
     /// Hero Bayer 4x4 screen-door crossfade threshold in (0, 1); 0 when dormant.
     pub hero_fade: f32,
+    /// How much of a forest tree's flowers their groups far off still stand
+    /// for; 0 draws them whole.
+    pub organ_hidden: f32,
     /// Far-wind 1-cantilever pose `[bend_x, bend_z, inv_height]` used during
     /// Mid <-> Hero wind alignment (`[0; 3]` when dormant).
     pub far_wind_sway: [f32; 3],
@@ -156,6 +159,7 @@ impl Scene {
             scatter: self.scatter,
             diagnostic: self.diagnostic,
             hero_fade: 0.0,
+            organ_hidden: 0.0,
             far_wind_sway: [0.0; 3],
             wind_blend: 1.0,
             emerge_coeff: 0.0,
@@ -213,6 +217,7 @@ pub(crate) fn write_tree_uniforms(
     }
     if let Some((organ_buf, reference, radius, prefix, skin)) = organ_target {
         let mut organ = organ(uniforms, input.material, reference, radius, prefix);
+        organ.phenology[3] = input.organ_hidden;
         // Developing organs reuse the dead-leaf slot. Keep the ordinary
         // flower block byte-identical when no skin is drawn.
         if skin {
@@ -795,6 +800,7 @@ mod tests {
                 scatter: 0.0,
                 diagnostic: Default::default(),
                 hero_fade: 0.0,
+                organ_hidden: 0.0,
                 far_wind_sway: [0.0; 3],
                 wind_blend: 1.0,
                 emerge_coeff: 0.0,

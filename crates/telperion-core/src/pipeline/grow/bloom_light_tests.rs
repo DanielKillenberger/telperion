@@ -3,26 +3,35 @@ use super::convert::tree_with_owners;
 use super::engine::GrowthSession;
 use super::traits::ModelConstants;
 use super::Buds;
+use crate::over_seeds::over_seeds;
 use crate::pipeline::input::GrowInput;
 use crate::presets::Preset;
 
 /// A dense rosemary that flowers at its tips and from the side buds of its shoots.
 #[test]
 fn a_shoot_in_deep_shade_does_not_flower_and_one_in_the_sun_flowers_as_before() {
+    // Ten years: a limb that does not pay is shed, so at eight hardly a dark end is
+    // left to judge.
+    let short = |seed| 21. / dark_ends(seed);
+    over_seeds("a rosemary's 21 dark ends", 24, 1., short).holds(17, 4.2);
+}
+
+/// The ends in deep shade of a rosemary none of whose flowers is on one.
+fn dark_ends(seed: u32) -> f64 {
     let mut f = crate::params::overlay(
         &Preset::OregonWhiteOak.parameters(),
         &serde_json::from_str(include_str!("../../../tests/rosemary.json")).unwrap(),
     )
     .unwrap();
-    f.age = 8.;
+    f.age = 10.;
     f.bloom.flowering = 0.6;
     f.bloom.lateral_flowering = 0.4;
-    let mut s = GrowthSession::begin(f.traits.to_traits(), ModelConstants::default(), 1);
-    s.grow_to(8);
+    let mut s = GrowthSession::begin(f.traits.to_traits(), ModelConstants::default(), seed.into());
+    s.grow_to(10);
     let g = s.snapshot();
     let input = GrowInput::of(&f).unwrap();
     let (tree, owners, _) =
-        tree_with_owners(&g.arena, &g.light, &g.sagged, 8, s.traits(), &input).unwrap();
+        tree_with_owners(&g.arena, &g.light, &g.sagged, 10, s.traits(), &input).unwrap();
 
     let light = |i: usize| g.light.sample(g.arena.segs[i].midpoint_v3());
     let mut leaves: Vec<_> = (0..g.arena.segs.len())
@@ -35,7 +44,7 @@ fn a_shoot_in_deep_shade_does_not_flower_and_one_in_the_sun_flowers_as_before() 
         while n >= tree.crossover {
             n = tree.nodes[n].parent.unwrap() as usize;
         }
-        light(owners[n] as usize) / mark
+        light(owners[n].0 as usize) / mark
     };
     let mut bearing = vec![true; g.arena.segs.len()];
     for s in g
@@ -49,7 +58,6 @@ fn a_shoot_in_deep_shade_does_not_flower_and_one_in_the_sun_flowers_as_before() 
     let dark = (0..g.arena.segs.len())
         .filter(|&i| g.arena.segs[i].alive() && bearing[i] && light(i) < NONE * mark)
         .count();
-    assert!(dark > 20, "the crown has {dark} ends in deep shade");
 
     let sunny = tree.blooms.iter().filter(|b| of(b.node) >= FULL);
     assert!(sunny.clone().count() > 100);
@@ -59,6 +67,7 @@ fn a_shoot_in_deep_shade_does_not_flower_and_one_in_the_sun_flowers_as_before() 
     for b in tree.blooms.iter().copied().chain(buds) {
         assert!(of(b.node) > NONE, "a flower at {} of the light", of(b.node));
     }
+    dark as f64
 }
 
 #[test]

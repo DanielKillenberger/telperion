@@ -257,21 +257,23 @@ fn vertex(
     let organ = u.stalk.x > 0.0;
     var centre = at;
     var kept = 1.0;
+    let flower = u.crown_shade.z > 0.0;
+    // Flowers of a forest tree grow in as the groups far off shrink away.
+    let grown = select(1.0, 1.0 - u.phenology.w, flower);
     if (organ) {
         // The seat is a walk along the run to its rachis, for every corner
         // of every floret, and nothing asks for it while the whole
         // inflorescence is drawn at rest: it stands no farther than this.
         let reach = u.stalk.x + u.stalk.w + u.leaf_box_min.w;
         kept = placement_kept(at + lod_forward() * (u.stalk.x + u.stalk.w), reach);
-        if (kept < 1.0 || foliage_moving()) {
+        if (kept < 1.0 || grown < 1.0 || foliage_moving()) {
             centre = unit_seat(unit_rachis(id), u.leaf_box_min.xyz, u.leaf_box_extent.xyz);
             kept = placement_kept(centre, reach);
         }
         kept = sqrt(max(kept, 1e-4));
     }
-    let leaf_draw_scale = placement_scale(words, at);
+    let leaf_draw_scale = placement_scale(words, at) * select(grown, 1.0, organ);
     let offsets = vary(id);
-    let flower = u.crown_shade.z > 0.0;
     let tint = placement_tint(id, words);
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
     let coord = sheet_coord(template_uv, sheet, select(u.lichen_detail.z, 0.0, organ || flower));
@@ -336,13 +338,13 @@ fn vertex(
         expanded = world.xyz - placement[3].xyz; // FRUIT
         world.y = max(world.y, 0.0); // FRUIT
     } // FRUIT
-    if (organ) {
-        world = vec4<f32>(centre + (world.xyz - centre) / kept, 1.0);
+    if (organ || (stalk && grown < 1.0)) {
+        world = vec4<f32>(centre + (world.xyz - centre) * (grown / kept), 1.0);
     }
     if (stalk && kind > -1.5) {
         let thick = pedicel_radius(share) / select(1.0, kept, organ);
         let stroke = stalk_stroke(world.xyz, frame[1], thick, lod_eye(), lod_forward());
-        world += vec4f(facing * (stroke - thick), 0.0);
+        world += vec4f(facing * ((stroke - thick) * grown), 0.0);
     }
     // INSPECT let rest = world.xyz;
     if (foliage_moving()) {

@@ -2,7 +2,7 @@
 // goes from a crown's widest groups to those in them, down to its leaves,
 // by how wide a group is on screen, culls off-screen and zero-scale nodes
 // before rasterization, selects each surviving node's `ElementBucket` level with
-// continuous vertex geomorph factor `lod_morph` over `[0.35 px, 0.70 px]`,
+// continuous vertex geomorph factor `lod_morph` over `[0.35 px, 0.70 px]` at the finest,
 // and compacts `PackedLeaf` records into one shared output buffer with
 // per-level indirect draw arguments and `atomicMin` clamping.
 
@@ -44,9 +44,10 @@ struct FoliageSelectJob {
     count: u32,
     tree_id: u32,
     parent_base: u32,       // the first group of level 1, or NO_PARENT
-    size: f32,              // how wide the level's groups are, in metres
+    size: f32,              // how wide the level's groups count for being split, in metres
     level_flags: u32,       // bits 0..1: node_level (0..3), bit 3: finest, bits 4..15: how far leaves leave their groups, bits 16..31: prefix_mod
     comp_scale_bits: u32,   // bitcast<f32> = area compensation scale
+    share: f32,             // the share of its size a leaf's shape is chosen for
 };
 
 struct PackedLeaf {
@@ -303,7 +304,7 @@ fn classify(
                 } else {
                     let depth = max(dot(world_seat_rest - cfg.eye.xyz, cfg.forward.xyz), cfg.eye.w);
                     let pixels = cfg.forward.w / depth;
-                    let scale_px = geom_scale * pixels;
+                    let scale_px = geom_scale * pixels * job.share;
                     chosen = n_levels - 1u;
                     for (var l = 0u; l < n_levels; l = l + 1u) {
                         if (level_deviation(l) * scale_px < morph_lo) {

@@ -9,9 +9,10 @@ use telperion_core::{mesh, surface::POINT_WORDS, wind::WindSolver};
 use crate::{
     device::Result,
     forest::{
-        arena::{Groups, PackedFoliage},
+        arena::PackedFoliage,
         curve_arena::{pack_detail_tree_curve, CurveSegmentGpu},
-        hero_pool::{far_wood, HeroMesh},
+        hero_pool::HeroMesh,
+        tree::Crowns,
     },
     select::{states, CrownHead},
 };
@@ -60,7 +61,7 @@ impl HeroDetail {
         let crown = match &hero.crown {
             Some(crown) => Arc::clone(crown),
             None => {
-                let groups = Groups::of(&mesh.foliage, far_wood(&mesh.curve, false), false)?;
+                let groups = Crowns::of(mesh, false, false)?.leaves;
                 let limbs = limbs.unwrap_or_default();
                 Arc::new(PackedFoliage::of(&mesh.foliage, &groups, true, &limbs))
             }

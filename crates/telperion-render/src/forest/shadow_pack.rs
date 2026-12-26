@@ -7,13 +7,13 @@ use crate::{
     buffer::Owned,
     device::{Gpu, Result},
     forest::{
-        arena::{FoliageArena, WoodArena, DETAIL_PAGE_FLAG},
+        arena::{FoliageArena, FoliageSpan, WoodArena, DETAIL_PAGE_FLAG},
         batch::{coprime_golden_step, ForestBatch, ForestLightUniform, PackFoliageJob, WoodDraws},
-        csm::intersects_near_frustum,
-        gpu_table::ForestTreeGpu,
+        csm::{intersects_near_frustum, NearViews},
+        gpu_table::ForestGpuTable,
         hero_pool::HeroPool,
         pack_cache::FoliageBatchSlot,
-        tree::ForestTree,
+        tree::{ForestBlossom, ForestTree, Part},
     },
     scene::SceneRow,
     shadow::Light,
@@ -65,9 +65,17 @@ impl ShadowFootprint<'_> {
         } else {
             0.0
         };
-        let Some(span) = tree.foliage else {
+        let Some(span) = &tree.foliage else {
             return [edge, 0.0, 0.0, 0.0];
         };
+        let [wide, near] = self.casters(tree, span);
+        [edge, span.resident_count as f32, wide, near]
+    }
+
+    /// How many of the leaves or groups in `span`, a crown of `tree`, the wide
+    /// and the near map draw.
+    pub(super) fn casters(&self, tree: &ForestTree, span: &FoliageSpan) -> [f32; 2] {
+        let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
         let crown = tree.crown.unwrap_or(tree.local_bounds);
         // Euclidean distance stays continuous on a pan, including behind the eye.
         let pixel = (centre - self.camera.position).length() / self.ppm;
@@ -86,8 +94,6 @@ impl ShadowFootprint<'_> {
             self.world_texel.max(pixel)
         };
         [
-            edge,
-            span.resident_count as f32,
             count(world),
             self.near_texel.map_or(0.0, |texel| count(texel.max(pixel))),
         ]
@@ -114,6 +120,33 @@ struct ShadowKey {
     wind: Option<(u64, f32, f64, f64, f64)>,
     // Full fractional count and independent curve/wind glides affect depth.
     casters: Vec<(usize, f32, f32, f32, [f32; 2])>,
+    blossoms: Vec<BlossomCaster>,
+}
+
+/// The petals or the fruit of a tree, and how many of them a map draws.
+#[derive(Clone, Copy, PartialEq)]
+struct BlossomCaster {
+    row: u32,
+    span: FoliageSpan,
+    count: f32,
+}
+
+impl BlossomCaster {
+    /// The fruit of a near tree casts its own shadow (`fruit`).
+    fn all<'a>(
+        (i, tree): (usize, &'a ForestTree),
+        table: &'a ForestGpuTable,
+        fruit: &[usize],
+        near: bool,
+    ) -> impl Iterator<Item = Self> + 'a {
+        let own = fruit.contains(&i);
+        let casts = move |b: &&ForestBlossom| b.part == Part::Petals || !own;
+        tree.blossoms.iter().filter(casts).map(move |b| Self {
+            row: table.blossom_id(b.row),
+            span: b.span,
+            count: table.blossom_casters(b.row)[usize::from(near)],
+        })
+    }
 }
 
 #[derive(PartialEq)]
@@ -122,6 +155,7 @@ struct PackKey {
     detail_revision: u64,
     // Repack only when the sample count or participating pages change.
     counts: Vec<(usize, u32, [bool; 2])>,
+    blossoms: Vec<(u32, u32)>,
 }
 
 #[derive(Default)]
@@ -176,7 +210,7 @@ impl ShadowState {
     pub(super) fn plan(
         &mut self,
         trees: &[ForestTree],
-        rows: &[ForestTreeGpu],
+        table: &ForestGpuTable,
         fruit: &[usize],
         revision: u64,
         wind_revision: u64,
@@ -186,7 +220,7 @@ impl ShadowState {
         grid_pulsing: bool,
         light: Light,
         wide: bool,
-        near: bool,
+        near: Option<&NearViews>,
     ) -> bool {
         // The wide cascade stays still and cached under steady ambient wind
         // (its ~20 cm texels hide gentle sway while near cascade animates
@@ -200,15 +234,24 @@ impl ShadowState {
                 row.wind_strength,
                 row.wind_gust,
             ));
+        let reached = |tree: &ForestTree| {
+            near.is_none_or(|views| {
+                intersects_near_frustum(tree.world_bounds, &light)
+                    && views.meets_shadow(tree.world_bounds, &light)
+            })
+        };
+        let blossoms = trees.iter().enumerate().filter(|(_, tree)| reached(tree));
+        let blossoms = blossoms.flat_map(|of| BlossomCaster::all(of, table, fruit, near.is_some()));
+        let blossoms = blossoms.collect();
         let casters = trees
             .iter()
-            .zip(rows)
+            .zip(table.trees())
             .enumerate()
-            .filter(|(_, (tree, _))| !near || intersects_near_frustum(tree.world_bounds, &light))
+            .filter(|(_, (tree, _))| reached(tree))
             .map(|(i, (tree, r))| {
                 (
                     i,
-                    r.shadow_meta[if near { 3 } else { 2 }],
+                    r.shadow_meta[if near.is_some() { 3 } else { 2 }],
                     if wide {
                         0.0
                     } else {
@@ -221,7 +264,13 @@ impl ShadowState {
                     } else {
                         r.wind_meta[2]
                     },
-                    [r.base_min_scale[3], r.base_ext_scale[3]],
+                    // The wide map holds every tree's base crown, whole: a near
+                    // tree trading it for its detail page changes nothing here.
+                    if wide {
+                        [1.0, 0.0]
+                    } else {
+                        [r.base_min_scale[3], r.base_ext_scale[3]]
+                    },
                 )
             })
             .collect();
@@ -231,6 +280,7 @@ impl ShadowState {
             light,
             wind,
             casters,
+            blossoms,
         };
         // A lateral pan can change projected area by a fraction of a
         // single leaf. Compare against the last rendered map (never the
@@ -241,6 +291,10 @@ impl ShadowState {
                 && old.light == key.light
                 && old.wind == key.wind
                 && old.casters.len() == key.casters.len()
+                && old.blossoms.len() == key.blossoms.len()
+                && old.blossoms.iter().zip(&key.blossoms).all(|(a, b)| {
+                    a.row == b.row && a.span == b.span && (a.count - b.count).abs() < 0.25
+                })
                 && old.casters.iter().zip(&key.casters).all(|(a, b)| {
                     a.0 == b.0 && (a.1 - b.1).abs() < 0.25 && a.2 == b.2 && a.3 == b.3 && a.4 == b.4
                 })
@@ -266,6 +320,7 @@ impl ShadowState {
     ) -> Result<()> {
         let plan = self.key.as_ref().expect("shadow plan before packs");
         let motion = caster_motion(plan.wind);
+        let map = f32::from(near) - f32::from(wide);
         let uniform = ForestLightUniform {
             matrix: plan.light.view_projection,
             caster: [0.0, motion, 0.0, 0.0],
@@ -307,7 +362,7 @@ impl ShadowState {
                     &lights[b].0,
                     &ForestLightUniform {
                         matrix: plan.light.view_projection,
-                        caster: [near as u8 as f32, motion, 16.0, detail as u8 as f32],
+                        caster: [map, motion, 16.0, detail as u8 as f32],
                         centre: bucket.caster_shape,
                     },
                 );
@@ -318,11 +373,16 @@ impl ShadowState {
 
         let key = PackKey {
             revision: plan.revision,
-            detail_revision: hero_pool.detail_revision(),
+            detail_revision: if wide { 0 } else { hero_pool.detail_revision() },
             counts: plan
                 .casters
                 .iter()
                 .map(|&(i, count, _, _, scales)| (i, count.ceil() as u32, scales.map(|s| s > 0.)))
+                .collect(),
+            blossoms: plan
+                .blossoms
+                .iter()
+                .map(|b| (b.row, b.count.ceil() as u32))
                 .collect(),
         };
         if self.pack_key.as_ref() == Some(&key) {
@@ -338,31 +398,36 @@ impl ShadowState {
         )?;
         let mut fol_jobs: BTreeMap<(u32, u32), (Vec<PackFoliageJob>, u32)> = BTreeMap::new();
 
+        let mut add = |span: &FoliageSpan, page, tree_id, count| {
+            let (jobs, offset) = fol_jobs.entry((span.bucket, page)).or_default();
+            jobs.push(PackFoliageJob {
+                placement_base: span.first_placement,
+                out_offset: *offset,
+                count,
+                tree_id,
+                stride: 1,
+                resident_count: span.resident_count,
+                perm_step: coprime_golden_step(span.resident_count),
+                _pad2: 0,
+            });
+            *offset += count;
+        };
         for &(i, count, [draw_base, draw_detail]) in &key.counts {
             let Some(base) = trees[i].foliage else {
                 continue;
             };
             let detail = hero_pool.detail_foliage_span(i);
-            let mut add = |span: super::arena::FoliageSpan, page, seats| {
-                let (jobs, offset) = fol_jobs.entry((span.bucket, page)).or_default();
-                jobs.push(PackFoliageJob {
-                    placement_base: span.first_placement,
-                    out_offset: *offset,
-                    count,
-                    tree_id: i as u32,
-                    stride: 1,
-                    resident_count: seats,
-                    perm_step: coprime_golden_step(seats),
-                    _pad2: 0,
-                });
-                *offset += count;
-            };
             if draw_base {
-                add(base, base.page, base.resident_count);
+                add(&base, base.page, i as u32, count);
             }
             if let Some((span, _)) = detail.filter(|_| draw_detail) {
-                add(span, span.page | DETAIL_PAGE_FLAG, span.resident_count);
+                add(&span, span.page | DETAIL_PAGE_FLAG, i as u32, count);
             }
+        }
+        for (BlossomCaster { row, span, .. }, &(_, count)) in
+            plan.blossoms.iter().zip(&key.blossoms)
+        {
+            add(span, span.page, *row, count);
         }
         for (&bp, slot) in &mut self.foliage_packs {
             if !fol_jobs.contains_key(&bp) {
@@ -442,6 +507,7 @@ mod tests {
     fn wide_cascade_stays_cached_under_steady_wind_but_redraws_on_pulse() {
         let mut wide = ShadowState::new();
         let mut near = ShadowState::new();
+        let table = ForestGpuTable::new(&wgpu::Limits::default());
         let windy = SceneRow {
             wind_strength: 0.4,
             wind_direction: 30.0,
@@ -449,10 +515,14 @@ mod tests {
             ..Default::default()
         };
         let light = crate::shadow::light(&windy, &[]);
+        let views = NearViews {
+            planes: Vec::new(),
+            low: 0.0,
+        };
         // First draw builds both cascades.
         assert!(wide.plan(
             &[],
-            &[],
+            &table,
             &[],
             1,
             1,
@@ -462,11 +532,11 @@ mod tests {
             false,
             light,
             true,
-            false
+            None
         ));
         assert!(near.plan(
             &[],
-            &[],
+            &table,
             &[],
             1,
             1,
@@ -476,12 +546,12 @@ mod tests {
             false,
             light,
             false,
-            true
+            Some(&views)
         ));
         // Advancing steady ambient wind keeps wide cached and redraws near.
         assert!(!wide.plan(
             &[],
-            &[],
+            &table,
             &[],
             1,
             2,
@@ -491,12 +561,12 @@ mod tests {
             false,
             light,
             true,
-            false
+            None
         ));
         assert!(wide.cached());
         assert!(near.plan(
             &[],
-            &[],
+            &table,
             &[],
             1,
             2,
@@ -506,12 +576,12 @@ mod tests {
             false,
             light,
             false,
-            true
+            Some(&views)
         ));
         // An active emitter pulse invalidates the wide cascade, then re-caches once expired.
         assert!(wide.plan(
             &[],
-            &[],
+            &table,
             &[],
             1,
             3,
@@ -521,12 +591,12 @@ mod tests {
             true,
             light,
             true,
-            false
+            None
         ));
         assert!(!wide.cached());
         assert!(wide.plan(
             &[],
-            &[],
+            &table,
             &[],
             1,
             4,
@@ -536,11 +606,11 @@ mod tests {
             false,
             light,
             true,
-            false
+            None
         ));
         assert!(!wide.plan(
             &[],
-            &[],
+            &table,
             &[],
             1,
             5,
@@ -550,7 +620,7 @@ mod tests {
             false,
             light,
             true,
-            false
+            None
         ));
         assert!(wide.cached());
     }

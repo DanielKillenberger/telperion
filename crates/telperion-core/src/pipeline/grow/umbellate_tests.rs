@@ -15,20 +15,20 @@ use crate::presets::{Family, Preset};
 use std::f64::consts::PI;
 
 const ALL_PRESETS: [(Preset, u64); 12] = [
-    // Exact FNV-1a digests measured at seed=7, age=15, since a shoot
-    // follows the exact course of its pull.
-    (Preset::Ordinary, 5_752_442_629_842_933_657),
-    (Preset::OregonWhiteOak, 16_541_654_516_591_524_419),
-    (Preset::NorwaySpruce, 2_279_979_878_969_496_657),
-    (Preset::ScotsPine, 11_507_538_318_418_457_507),
-    (Preset::JapaneseMaple, 11_732_678_644_383_550_144),
-    (Preset::EuropeanBeech, 9_839_315_742_988_974_669),
-    (Preset::SilverBirch, 4_623_929_373_301_250_011),
-    (Preset::WeepingWillow, 4_582_967_888_349_011_384),
+    // Exact FNV-1a digests measured at seed=7, age=15, since leaves are
+    // renewed by share and a limb in debt is shed.
+    (Preset::Ordinary, 15_170_261_419_992_021_111),
+    (Preset::OregonWhiteOak, 8_800_938_842_445_788_743),
+    (Preset::NorwaySpruce, 16_517_836_796_701_979_102),
+    (Preset::ScotsPine, 8_587_531_673_662_587_850),
+    (Preset::JapaneseMaple, 10_981_071_089_052_160_283),
+    (Preset::EuropeanBeech, 4_103_622_469_385_750_848),
+    (Preset::SilverBirch, 2_570_362_751_888_642_242),
+    (Preset::WeepingWillow, 10_563_194_260_005_737_141),
     (Preset::DatePalm, 10_665_278_715_633_444_620),
-    (Preset::YoshinoCherry, 17_101_688_493_779_247_234),
-    (Preset::Telperion, 3_187_694_235_517_697_564),
-    (Preset::Laurelin, 16_987_642_942_479_322_748),
+    (Preset::YoshinoCherry, 7_263_165_997_941_713_126),
+    (Preset::Telperion, 9_390_097_648_141_594_187),
+    (Preset::Laurelin, 14_178_443_717_441_978_347),
 ];
 
 pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
@@ -281,7 +281,7 @@ fn structs_unchanged_and_shipped_crown_arrest_pinned() {
         assert_eq!(std::mem::size_of::<CommittedNewSeg>(), 152);
     }
     let mc = ModelConstants::default();
-    for (preset, base_digest) in ALL_PRESETS {
+    crate::pins::hold(ALL_PRESETS.map(|(preset, was)| {
         let fam = preset.parameters();
         let expected = match preset {
             Preset::JapaneseMaple => 0.32,
@@ -292,13 +292,9 @@ fn structs_unchanged_and_shipped_crown_arrest_pinned() {
         assert_eq!(fam.traits.form.crown_arrest, expected, "{preset:?}");
         fam.validate().expect("preset validates");
         let g1 = grow_closed_loop(&fam.traits.to_traits(), &mc, 7, 15);
-        assert_eq!(
-            digest(&g1.arena),
-            base_digest,
-            "{preset:?} diverged from the unified shoot law"
-        );
         assert!(g1.max_eps_flow < 1e-9 && g1.max_eps_stock < 1e-9);
-    }
+        (format!("{preset:?}"), was, digest(&g1.arena))
+    }));
 }
 
 #[test]

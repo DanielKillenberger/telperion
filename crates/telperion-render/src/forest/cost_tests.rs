@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use telperion_core::{math::Vec3, mesh, presets::Preset};
 
 use super::{
+    renderer::COARSER,
     tally::{Drawn, Tally},
     ForestRenderer, TierPolicy, TreePlacement,
 };
@@ -20,13 +21,18 @@ const HANDED_OVER: (usize, u32) = (5, 13);
 
 const SIZE: (u32, u32) = (1280, 720);
 
-/// A pose over the wood, and the most each pass of its frame may have the card
-/// draw, in thousands of vertices and of triangles.
+/// A pass, and what it has the card draw in thousands of vertices and of
+/// triangles.
+type Cost = (&'static str, u64, u64);
+
+/// A pose over the wood, and the most each pass of its frame may cost.
 struct Pose {
     name: &'static str,
     eye: [f64; 3],
     target: [f64; 3],
-    ceilings: &'static [(&'static str, u64, u64)],
+    ceilings: &'static [Cost],
+    /// The same at the finest detail factor, where nothing may be coarser.
+    finest: &'static [Cost],
 }
 
 const POSES: [Pose; 2] = [
@@ -34,7 +40,8 @@ const POSES: [Pose; 2] = [
         name: "high",
         eye: [0.0, 30.0, 45.0],
         target: [0.0, 3.0, 0.0],
-        ceilings: &[
+        ceilings: &[("wide shadow", 155, 87), ("depth", 33, 22), ("lit", 77, 45)],
+        finest: &[
             ("wide shadow", 155, 87),
             ("depth", 33, 22),
             ("lit", 138, 77),
@@ -45,6 +52,11 @@ const POSES: [Pose; 2] = [
         eye: [1.0, 1.7, 13.0],
         target: [-1.0, 4.0, -10.0],
         ceilings: &[
+            ("wide shadow", 585, 340),
+            ("depth", 267, 185),
+            ("lit", 1_665, 1_310),
+        ],
+        finest: &[
             ("wide shadow", 585, 340),
             ("depth", 267, 185),
             ("lit", 6_800, 5_080),
@@ -117,7 +129,13 @@ fn a_small_wood_has_the_card_draw_no_more_than_its_ceilings() {
     forest.tally = Some(tally);
     println!("on {}", forest.gpu().adapter.name);
     let mut over = Vec::new();
-    for pose in &POSES {
+    let detail = [1.0, COARSER];
+    for (pose, coarser) in POSES.iter().flat_map(|p| detail.map(|c| (p, c))) {
+        forest.coarser = coarser;
+        let costs = match coarser {
+            1.0 => pose.finest,
+            _ => pose.ceilings,
+        };
         let point = |[x, y, z]: [f64; 3]| Vec3::new(x, y, z);
         let camera = Camera {
             position: point(pose.eye),
@@ -150,20 +168,20 @@ fn a_small_wood_has_the_card_draw_no_more_than_its_ceilings() {
             triangles,
         } in &drawn
         {
-            let ceiling = pose.ceilings.iter().find(|c| c.0 == pass);
-            let &(_, v, t) = ceiling.unwrap_or(&(pass, 0, 0));
+            let cost = costs.iter().find(|c| c.0 == pass);
+            let &(_, v, t) = cost.unwrap_or(&(pass, 0, 0));
             println!(
-                "{}, {pass}: {vertices} vertices of {v} thousand, \
+                "{} x{coarser}, {pass}: {vertices} vertices of {v} thousand, \
                  {triangles} triangles of {t} thousand",
                 pose.name
             );
             if vertices > v * 1000 || triangles > t * 1000 {
-                over.push((pose.name, pass));
+                over.push((pose.name, coarser, pass));
             }
         }
         let tally = forest.tally.take();
         match card_ms(&mut forest, &camera) {
-            Some(ms) => println!("{}: {ms:.2} ms of the card's time", pose.name),
+            Some(ms) => println!("{} x{coarser}: {ms:.2} ms of the card's time", pose.name),
             None => println!("{}: this card gives no times", pose.name),
         }
         forest.tally = tally;

@@ -40,12 +40,17 @@ function compile(entries) {
 import * as tsl from "three/tsl";
 import { presetById, TreeEngine, type Family, type TreeOutput } from "telperion";
 import { buildThreeTree } from "telperion/three";
+import { SightForest, type PlacedSight, type SightBlocker } from "telperion/sight";
 export const all = [${entries.map((_, k) => `entry${k}`)}];
 const family: Family = presetById("yoshino-cherry");
 const output: TreeOutput = (await TreeEngine.create()).build(family, { surface: true, foliage: true });
 export const height: number = buildThreeTree(output, family, { tsl }).position.y;
 // @ts-expect-error: the names are typed, not \`any\`
 export const wrong: string = family.age;
+// An empty stand is one of placed trees, to be filled later; a mixed one hands back what it took.
+let stand = new SightForest([]);
+export const fill = (trees: PlacedSight[]) => { stand = new SightForest(trees); };
+export const names = (rocks: (SightBlocker & { name: string })[], at: { x: number; y: number; z: number }) => new SightForest(rocks).each(at, at, 0, rock => { rock.name; });
 `);
   for (const [name, how] of [['module: nodenext', ['nodenext', 'nodenext']], ['moduleResolution: bundler', ['esnext', 'bundler']]]) {
     try {

@@ -4,7 +4,7 @@
 
 struct ForestLight {
     matrix: mat4x4<f32>,
-    caster: vec4<f32>, // x = near flag (foliage) or detail texel width (wood), y = wind strength, or < 0 in a calm pass following a contact's push, z = max_scale, w = is_detail (> 0.5)
+    caster: vec4<f32>, // x = the map (foliage: 1 near, 0 the only one, -1 wide) or detail texel width (wood), y = wind strength, or < 0 in a calm pass following a contact's push, z = max_scale, w = is_detail (> 0.5)
     centre: vec4<f32>, // xyz = surface centre, w = first connector vertex
 };
 
@@ -158,13 +158,15 @@ fn foliage(
     let shape = placements[base + 3u];
     let box_min = select(tree.base_min_scale.xyz, tree.box_min_overlap.xyz, detail);
     let box_ext = select(tree.base_ext_scale.xyz, tree.box_ext_prefix.xyz, detail);
-    let scale = select(tree.base_min_scale.w, tree.base_ext_scale.w, detail);
+    let shown = select(tree.base_min_scale.w, tree.base_ext_scale.w, detail);
+    let scale = select(shown, 1.0, light.caster.x < 0.0);
     let placement = leaf_transform(words, box_min, box_ext);
     let frame = leaf_rotation(words.x);
     let spray_up = vec3f(frame[0].y, frame[1].y, frame[2].y);
     let m = caster_materials[u32(tree.sin_cos_mat_h.z + 0.5)];
     let form_var = m.rows[21].z;
-    let seed_id = forest_leaf_seed(words, tree_id);
+    let seed_id = forest_leaf_seed(words,
+        leaf_bearer(tree_id, tree.crown_min_valid.w, tree.curve_shape.x));
     let sky = crown_sky(placements[base + 4u]);
     let tint = leaf_tint(m.rows[22], sky, frame[0].x) * select(1.0, 0.0, leaf_withered(words));
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
@@ -202,13 +204,15 @@ fn foliage(
     }
     let world_pos = shadow_rotate_y(local_pos, tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y)
         + tree.pos_yaw.xyz;
-    let uv = vec2f(coord.x, 0.5 + 0.5 * coord.y);
+    // A petal and a fruit are cut by no leaf's outline.
+    let uncut = (m.layers.y >> 31u) != 0u;
+    let uv = vec2f(select(coord.x, 0.0, uncut), 0.5 + 0.5 * coord.y);
     let seed_edge = blade_seed(sheet, pivot, vary_ch(seed_id, 4u), 4u);
     let edge_active = select(0.0, form_var, sheet.w < 1024.0);
     return Caster(
         light.matrix * vec4<f32>(world_pos, 1.0),
         uv,
-        m.layers.y,
+        m.layers.y & 0x7fffffffu,
         vec4f(seed_edge, edge_active, m.rows[22].x),
     );
 }

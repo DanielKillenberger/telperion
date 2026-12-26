@@ -35,7 +35,7 @@ impl ForestRenderer {
             + tree
                 .curve_span
                 .map_or(0, |s| self.curve_arena.packed_bytes(s))
-            + tree.foliage.as_ref().map_or(0, |s| s.packed_bytes())
+            + tree.crowns().map(|s| s.packed_bytes()).sum::<u64>()
     }
 
     pub(crate) fn needs_hero_refresh(&self, id: usize) -> bool {
@@ -279,6 +279,49 @@ mod tests {
                 .unwrap();
         }
         assert_ne!(before, image(&mut forest));
+    }
+
+    #[test]
+    fn a_tree_that_blossoms_and_sheds_leaves_the_others_where_they_are() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = telperion_core::presets::Preset::YoshinoCherry.parameters();
+        family.age = 12.;
+        let season = |phase| {
+            let mut family = family.clone();
+            family.bloom.display_phase = phase;
+            mesh::drawn(&family).unwrap()
+        };
+        let (bare, open) = (season(0.6), season(0.275));
+        let borne = |mesh| crate::forest::tree::blossoms(mesh).len();
+        assert_eq!([&bare, &open].map(borne), [0, 1]);
+        for (i, tree) in [&open, &bare, &open].into_iter().enumerate() {
+            let at = place(i + 2);
+            forest.add_tree_streaming(tree, &family, at).unwrap();
+        }
+        let before = image(&mut forest);
+        let rows = |forest: &ForestRenderer| {
+            let table = &forest.gpu_table;
+            let held = |i: usize| -> Vec<_> {
+                let own = forest.trees[i].blossoms.iter();
+                own.map(|b| table.blossom_id(b.row)).collect()
+            };
+            (table.trees().len(), table.rows(), [0, 1, 2].map(held))
+        };
+        let (trees, first, ids) = rows(&forest);
+        assert_eq!((trees, ids[1].len()), (3, 0));
+        assert!(ids[0][0] as usize >= trees && ids[2][0] != ids[0][0]);
+        let year = |forest: &mut ForestRenderer, tree| {
+            forest
+                .update_tree_streaming(1, tree, &family, place(3))
+                .unwrap();
+            image(forest)
+        };
+        assert_ne!(year(&mut forest, &open), before);
+        let (_, more, blossomed) = rows(&forest);
+        assert!(more > first && blossomed[1].len() == 1);
+        assert_eq!([&blossomed[0], &blossomed[2]], [&ids[0], &ids[2]]);
+        assert_eq!(year(&mut forest, &bare), before);
+        assert_eq!(rows(&forest), (trees, first, ids));
     }
 
     #[test]

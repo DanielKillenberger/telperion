@@ -64,6 +64,18 @@ describe("a forest", () => {
     forest.dispose();
   });
 
+  it("draws a tree a few pixels tall with a step that casts no shadow", () => {
+    const forest = made({ shadowLayer: 3 }), { levels } = models[0].output.steps!, first = levels.findIndex(level => !level.far);
+    expect(first).toBeGreaterThan(0);
+    forest.plant(0, at(0, -4000));
+    forest.update(camera, HEIGHT);
+    const corners = (layer: number) => shown(forest, layer).map(m => m.geometry.index!.count).sort();
+    const own = (k: number) => [levels[k].foliage, levels[k].wood].map(part => part.indices.length).sort();
+    expect(corners(0)).toEqual(own(0));
+    expect(corners(3)).toEqual(own(first));
+    forest.dispose();
+  });
+
   it("lets its copy of a mesh go once the card has it", () => {
     const forest = made({ shadowLayer: 3 });
     forest.plant(0, at(0, -300));

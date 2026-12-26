@@ -302,6 +302,40 @@ pub(crate) fn intersects_near_frustum(bounds: Bounds, light: &Light) -> bool {
     hi[0] >= -1.0 && lo[0] <= 1.0 && hi[1] >= -1.0 && lo[1] <= 1.0 && hi[2] >= 0.0 && lo[2] <= 1.0
 }
 
+/// The views whose light the near map gives, and the lowest height a shadow
+/// falls to there.
+pub(crate) struct NearViews {
+    pub(crate) planes: Vec<[[f32; 4]; 6]>,
+    pub(crate) low: f64,
+}
+
+impl NearViews {
+    /// Whether the shadow `bounds` throws, from its top down to the lowest
+    /// ground, meets a view: a tree behind the eye still darkens what is in
+    /// front of it, and one whose shadow falls behind too casts for nobody.
+    pub(crate) fn meets_shadow(&self, bounds: Bounds, light: &Light) -> bool {
+        let pad = Vec3::new(CASTER_SWAY_PAD_M, CASTER_SWAY_PAD_M, CASTER_SWAY_PAD_M);
+        let (min, max) = (bounds.min - pad, bounds.max + pad);
+        let sun = Vec3::new(
+            f64::from(light.direction[0]),
+            f64::from(light.direction[1]),
+            f64::from(light.direction[2]),
+        );
+        let length = ((max.y - self.low) / sun.y.max(1e-6)).max(0.0);
+        let fall = sun * -length;
+        self.planes.iter().any(|view| {
+            view.iter().all(|&plane| {
+                let [x, y, z, d] = plane.map(f64::from);
+                let furthest = |n: f64, lo: f64, hi: f64| (n * lo).max(n * hi);
+                let caster = furthest(x, min.x, max.x)
+                    + furthest(y, min.y, max.y)
+                    + furthest(z, min.z, max.z);
+                caster + Vec3::new(x, y, z).dot(fall).max(0.0) + d >= 0.0
+            })
+        })
+    }
+}
+
 /// True when all 8 corners of `bounds` sit safely inside Cascade 0's interior (`[0.02, 0.98]` UV).
 pub(crate) fn contained_in_near_cascade(bounds: Bounds, light: &Light) -> bool {
     let (lo, hi) = project_bounds_extents(bounds, light, 0.0);

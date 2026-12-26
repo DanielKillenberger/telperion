@@ -7,6 +7,7 @@
 //! so a worker that grew the tree packs it too and sends this instead of the
 //! mesh; the render thread only copies it into its arenas (`ForestTree::place`).
 use telperion_core::{
+    foliage::Instances,
     material::MaterialParams,
     mesh::TreeMesh,
     motion::{MotionLimb, MotionRig},
@@ -15,6 +16,7 @@ use telperion_core::{
     Family,
 };
 
+use super::blossom::{blossoms, Bearer, Blossom, PackedBlossom};
 use crate::{
     device::Result,
     forest::{
@@ -46,39 +48,60 @@ pub(crate) struct PackedTree {
     pub(crate) wood_vertices: Vec<WoodVertex>,
     pub(crate) wood_indices: Vec<u32>,
     pub(crate) foliage: PackedFoliage,
+    /// Its petals and its fruit, those it bears.
+    pub(crate) blossoms: Vec<PackedBlossom>,
+}
+
+/// A tree's leaves in groups, and the crowns beside them.
+pub(crate) struct Crowns {
+    pub(crate) leaves: Groups,
+    blossoms: Vec<Blossom>,
+    bearer: Bearer,
+    passing: bool,
+}
+
+impl Crowns {
+    pub(crate) fn of(mesh: &TreeMesh, full_wood: bool, passing: bool) -> Result<Self> {
+        let wood = far_wood(&mesh.curve, full_wood);
+        let blossoms = blossoms(mesh);
+        let bearer = Bearer::of(&mesh.foliage, &blossoms, wood);
+        let thin = bearer.thin(Bearer::Leaves, wood.1);
+        Ok(Self {
+            leaves: Groups::of(&mesh.foliage, (wood.0, thin), passing)?,
+            blossoms,
+            bearer,
+            passing,
+        })
+    }
 }
 
 impl PackedTree {
     pub(crate) fn of(mesh: &TreeMesh, blade: Anatomy, full_wood: bool) -> Result<Self> {
-        let wood = far_wood(&mesh.curve, full_wood);
-        Self::grouped(
-            mesh,
-            blade,
-            full_wood,
-            &Groups::of(&mesh.foliage, wood, false)?,
-        )
+        Self::grouped(mesh, blade, full_wood, &Crowns::of(mesh, full_wood, false)?)
     }
 
-    /// The same, where the crown's `groups` are known.
+    /// The same, where the groups of its `crowns` are known.
     pub(crate) fn grouped(
         mesh: &TreeMesh,
         blade: Anatomy,
         full_wood: bool,
-        groups: &Groups,
+        crowns: &Crowns,
     ) -> Result<Self> {
         let (curve, thin) = far_wood(&mesh.curve, full_wood);
         let element = &mesh.foliage.element;
         let (mid_limbs, owners) = super::mid::mid_ownership(curve, mesh.motion, thin)?;
         let (points, segments) = pack_tree_curve(curve, full_wood, &owners);
         let (wood_vertices, wood_indices) = pack_far_wood(curve, thin, &owners)?;
-        let limbs = crate::wind::WindSolver::leaf_limb_map(
-            curve,
-            mesh.bounds,
-            &mesh.foliage.instances,
-            mesh.foliage.instances.len(),
-            &owners,
-        );
-        let foliage = PackedFoliage::of(&mesh.foliage, groups, false, &limbs);
+        let limbs = |of: &Instances| {
+            crate::wind::WindSolver::leaf_limb_map(curve, mesh.bounds, of, of.len(), &owners)
+        };
+        let own = limbs(&mesh.foliage.instances);
+        let foliage = PackedFoliage::of(&mesh.foliage, &crowns.leaves, false, &own);
+        let blossoms = crowns.blossoms.iter().enumerate().map(|(i, blossom)| {
+            let thin = crowns.bearer.thin(Bearer::Blossom(i), thin);
+            blossom.packed(curve, thin, crowns.passing, limbs)
+        });
+        let blossoms = blossoms.collect::<Result<_>>()?;
         let inverse_height = if curve.height > 1e-4 {
             1.0 / curve.height
         } else {
@@ -114,6 +137,7 @@ impl PackedTree {
             wood_vertices,
             wood_indices,
             foliage,
+            blossoms,
         })
     }
 }
@@ -234,7 +258,7 @@ mod tests {
                 .map(|tree| {
                     tree.wood_far.map_or(0, |s| s.packed_bytes())
                         + tree.curve_span.map_or(0, |s| self.curve.packed_bytes(s))
-                        + tree.foliage.map_or(0, |s| s.packed_bytes())
+                        + tree.crowns().map(|s| s.packed_bytes()).sum::<u64>()
                 })
                 .sum()
         }
@@ -246,7 +270,7 @@ mod tests {
             self.curve
                 .compact(trees.iter_mut().filter_map(|t| t.curve_span.as_mut()));
             self.foliage
-                .compact(trees.iter_mut().filter_map(|t| t.foliage.as_mut()));
+                .compact(trees.iter_mut().flat_map(ForestTree::crowns_mut));
         }
 
         /// Every array the GPU would read, page by page.

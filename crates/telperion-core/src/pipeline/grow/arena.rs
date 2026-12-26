@@ -25,7 +25,6 @@ pub const fn decussate_flags(phase: u8) -> u8 {
 pub struct Cohort {
     pub birth_year: u16,
     pub shoot_count: u32,
-    pub orig_leaf_area: f64,
     pub leaf_area: f64,
     pub wood_vol: f64,
 }
@@ -328,14 +327,12 @@ impl Arena {
                 let add_v = f64::from(add) * v_f;
                 if let Some(c) = out[start..].iter_mut().find(|c| c.birth_year == birth_year) {
                     c.shoot_count += add;
-                    c.orig_leaf_area += add_a;
                     c.leaf_area += add_a;
                     c.wood_vol += add_v;
                 } else {
                     out.push(Cohort {
                         birth_year,
                         shoot_count: add,
-                        orig_leaf_area: add_a,
                         leaf_area: add_a,
                         wood_vol: add_v,
                     });
@@ -411,14 +408,12 @@ pub fn merge_year_cohort(
     let add_v = f64::from(add_shoots) * v_f;
     if let Some(c) = list.iter_mut().find(|c| c.birth_year == birth_year) {
         c.shoot_count += add_shoots;
-        c.orig_leaf_area += add_a;
         c.leaf_area += add_a;
         c.wood_vol += add_v;
     } else {
         list.push(Cohort {
             birth_year,
             shoot_count: add_shoots,
-            orig_leaf_area: add_a,
             leaf_area: add_a,
             wood_vol: add_v,
         });

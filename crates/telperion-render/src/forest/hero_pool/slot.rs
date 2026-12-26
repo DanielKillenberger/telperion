@@ -18,6 +18,7 @@ use crate::{
         arena::{FoliageSpan, Groups, PackedFoliage},
         curve_arena::{thinnest_far, CurveSpan},
         near_wind::SlotWind,
+        tree::Crowns,
         wire::{encode_detail, DetailOrgan, DetailPacket, PacketBytes},
     },
     scene::Scene,
@@ -73,7 +74,7 @@ pub struct HeroMesh {
 
 impl HeroMesh {
     pub fn packed(mesh: Arc<TreeMesh>) -> Result<Self> {
-        let groups = Groups::of(&mesh.foliage, far_wood(&mesh.curve, false), false)?;
+        let groups = Crowns::of(&mesh, false, false)?.leaves;
         Ok(Self::grouped(mesh, &groups))
     }
 

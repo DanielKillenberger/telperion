@@ -292,7 +292,7 @@ const guard = new Vector3(-15, 6, 0), player = new Vector3(15, 1.2, 1);
 const seen = stand.visible(guard, player, 0.4); // 0 to 1, for a ball of 0.4 m
 ```
 
-A `SightForest` asks only the trees the line meets. Wind is not included, and a tree that is cut or built again needs a new sight object. [docs/sight.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/sight.md) has the calls, the accuracy and the costs.
+A `SightForest` asks only the trees the line meets, and takes rocks and walls of your own as well. A tree may have a height and a width scaled apart. Wind is not included, and a tree that is cut or built again needs a new sight object. [docs/sight.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/sight.md) has the calls, the accuracy and the costs.
 
 ## Architecture
 

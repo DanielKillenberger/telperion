@@ -115,7 +115,7 @@ A quality is two limits in pixels, in the middle of the picture: `group`, the mo
 
 ### Building the models, shadows and memory
 
-- **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. A tree up to `shadowReach` metres (15) outside the view still casts one.
+- **Shadows.** With `shadowLayer`, a layer your scene does not use, the shadows are drawn from groups four times as wide, which costs far less. The light's shadow camera has to see that layer, as above; without the `enable` line the trees cast no shadow. Pass the light to `update`, and trees its shadow map cannot hold are left out. Without `shadowLayer` every tree casts the shadow of the mesh it is drawn with. For a tree far away that is a very coarse one, and the area of its shadow was within 6 % of what the next finer steps, 0.6.1's coarsest, cast on six trees just past the change to it, the sun 15° high. A tree up to `shadowReach` metres (15) outside the view still casts one.
 - **The edge of the shadow map.** Trees beyond the light's shadow map have no shadow in their crowns and look paler, so from a high camera the edge shows as a line across the forest. Where that matters, let the shadow camera hold what is in view, each frame before `update`:
 
   ```ts
@@ -201,6 +201,19 @@ function update(trees: { matrix: Matrix4; distance: number }[], camera: Perspect
 
 A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Deep in the crown, where the leaves around it hide it, a group may be up to twice as wide; on a bare tree none is. Draw a step where `error` spans at most 6 pixels, as above; multiply `error` by the tree's scale if you scale it. A smaller number looks finer and costs more. A tree too close even for the finest step, from about 30 pixels a metre on, is drawn as `buildThreeTree`'s group. `buildThreeTree(output, family, { error: 0.02 })` draws each leaf, shoot and flower at the coarsest of its own levels that strays at most 0.02 m from the finest, so a spruce's shoot is 6 triangles there and not 1,600. `output.foliage.levels` holds those levels.
 
+The steps reach far enough for a map seen whole. The coarsest is for a tree some 15 to 20 pixels tall and is still made from the tree's own shoots:
+
+| Tree | Coarsest step, `error` | Triangles, leaves + wood |
+| --- | --- | --- |
+| Norway spruce, 12 years | 1.6 m | 78 + 12 |
+| Norway spruce, 30 years | 4.5 m | 118 + 18 |
+| Norway spruce, 60 years | 9.1 m | 64 + 18 |
+| Silver birch, 40 years | 4.5 m | 136 + 42 |
+| Oregon white oak, 40 years | 3.2 m | 130 + 30 |
+| Scots pine, 40 years | 3.2 m | 68 + 18 |
+
+A Japanese maple of 40 years ends at 190 triangles, a weeping willow at 260, and a bare tree at up to 300. 3,788 spruces of six models, all in one picture of 1920×1080 from 1,070 m, are 0.7 million triangles and take an RTX 3080 0.51 ms; in 0.6.0 they were 8.3 million and took 3.1 ms.
+
 At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3.5 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
 
 `steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. A crown with flowers also has `aAlong`, one number a vertex: how far along the petal it stands, 0 on leaves. A lobed or toothed leaf has a `uv` for its outline. There is no `aBark`. The fourth number of `normal`, also there as `aWithin`, is the share of the sun that comes through the group a leaf stands for; the material darkens the leaf by it as you look toward the sun. `output.steps` holds the plain arrays. `dispose()` frees them all.
@@ -247,7 +260,30 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
-- A step is within 10 % of the brightness of the tree it stands for, with these exceptions. A pine of 40 years is 10 to 14 % darker with the sun behind you, seen from 50 to 70 m. A spruce of 9 years is 10 % darker against the sun from about 70 m. An oak of 40 years is 12 % brighter from 280 m on. A spruce's finest steps, of 0.1 m and less, are 10 to 13 % brighter with the sun, seen from 25 m and nearer. An old spruce's coarsest steps are up to 14 % brighter with the sun: of 40 years from about 400 m, of 60 years from about 570 m.
+- A step is within 10 % of the brightness of the tree it stands for, with these exceptions. A pine of 40 years is 10 to 14 % darker with the sun behind you, seen from 50 to 70 m. A spruce of 9 years is 10 % darker against the sun from about 70 m. An oak of 40 years is 8 to 11 % brighter with the sun behind you from 140 to 200 m. A spruce's finest steps, of 0.1 m and less, are 10 to 13 % brighter with the sun, seen from 25 m and nearer. Under `WebGPURenderer` a spruce of 25 years is 10 to 12 % darker against the sun, seen from 100 to 280 m.
+- The steps wider than an eighth of the tree, for a tree under some 45 pixels tall, stray further. They are the ones added after 0.6.1. A hundred triangles show one tree brighter and its neighbour darker, so each figure is the mean of up to ten trees of different seeds, over those steps from its lowest to its highest, with the single trees in brackets. All are a share of what the tree itself shows; "from the side" is the worst of eight sides:
+
+  | Tree | Brightness, sun behind you | Against the sun | From above | Covers from above | From the side |
+  | --- | --- | --- | --- | --- | --- |
+  | Spruce, 9 years | 100 to 103 % (97 to 112) | 89 to 91 % (76 to 97) | 89 to 93 % (84 to 97) | 97 to 99 % (91 to 107) | 94 to 97 % (90 to 98) |
+  | Spruce, 12 | 101 to 109 % (96 to 115) | 81 to 85 % (78 to 90) | 88 to 90 % (82 to 94) | 97 to 100 % (92 to 103) | 94 to 96 % (88 to 99) |
+  | Spruce, 30 | 112 % (103 to 125) | 88 to 89 % (82 to 96) | 91 to 97 % (87 to 108) | 99 to 100 % (97 to 103) | 91 to 97 % (88 to 99) |
+  | Spruce, 60 | 116 to 119 % (110 to 126) | 84 to 90 % (79 to 98) | 88 to 91 % (80 to 96) | 95 to 99 % (84 to 101) | 91 to 97 % (87 to 99) |
+  | Pine, 40 | 98 to 111 % (94 to 123) | 88 to 89 % (84 to 93) | 91 to 94 % (84 to 102) | 99 to 101 % (92 to 109) | 93 to 97 % (89 to 99) |
+  | Birch, 40 | 101 to 106 % (94 to 119) | 101 to 108 % (96 to 124) | 103 to 105 % (93 to 117) | 94 to 99 % (80 to 108) | 92 to 94 % (86 to 97) |
+  | Oak, 40 | 108 to 112 % (98 to 119) | 101 to 105 % (88 to 126) | 104 to 106 % (94 to 113) | 106 to 107 % (102 to 111) | 99 to 101 % (95 to 102) |
+  | Cherry, 40 | 99 to 101 % (92 to 110) | 98 to 99 % (94 to 105) | 105 to 114 % (98 to 122) | 100 to 101 % (97 to 105) | 95 to 97 % (91 to 99) |
+  | Willow, 40 | 102 to 109 % (98 to 117) | 112 to 117 % (104 to 130) | 100 to 109 % (91 to 119) | 97 to 100 % (88 to 103) | 96 to 99 % (94 to 100) |
+  | Japanese maple, 40 | 99 % (91 to 112) | 79 to 90 % (68 to 95) | 87 to 90 % (83 to 95) | 76 to 84 % (70 to 85) | 82 to 88 % (79 to 90) |
+  | Birch, 40, bare | – | – | – | 71 to 86 % (62 to 98) | 91 to 94 % (86 to 100) |
+  | Oak, 40, bare | – | – | – | 80 to 92 % (67 to 97) | 91 to 96 % (88 to 99) |
+
+  - **A map seen from above.** The spruce of 60 years with the preset's own seed is 20 % darker than the tree from above in its coarsest step, more than its mean.
+  - A birch's trunk is a thicker stick there, with the dark bark of the twigs.
+  - A Japanese maple's steps also cover 10 to 14 % less than the tree from the side on average. Its leaves have deep lobes, and a step's few large leaves lose more to them. Its finer steps cover 91 to 95 %.
+  - The coarsest step of a birch of 8 years, some 56 triangles, covers 87 % of it from above, a single tree 67 %.
+  - Without leaves a birch is 19 to 34 % darker, because the few sticks left have the bark of its twigs and not its white trunk's. A bare oak is up to 26 % brighter with the sun and 16 % darker against it. These are of one tree each.
+- As a tree comes closer, one change of step shows more than the others in figures: from the last of those steps to the next finer one a spruce gets 2 to 13 % brighter with the sun behind you and 5 to 24 % against it, most at 12 years, some 120 m away.
 - For a leafless tree, build the family in winter (`family.bloom.displayPhase = 0`). If you hide the leaves of a summer step instead, its bare wood covers up to 15 % less than the tree's.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.
@@ -313,7 +349,7 @@ const placed = new PlacedSight(sight, tree.position, tree.quaternion, tree.scale
 const seen = placed.visible(guard.position, player.position, 0.4); // 0 hidden, 1 in the open
 ```
 
-It answers for the tree at rest: wind is not included, and a tree that is cut or built again needs a new sight object. For the trees of a `ThreeForest`, and any other stand, [docs/sight.md](../../docs/sight.md) shows how to ask them all at once with `SightForest`.
+`tree.scale` may differ along its axes. It answers for the tree at rest: wind is not included, and a tree that is cut or built again needs a new sight object. For the trees of a `ThreeForest`, and any other stand, [docs/sight.md](../../docs/sight.md) shows how to ask them all at once with `SightForest`.
 
 ## Versions of Three.js
 

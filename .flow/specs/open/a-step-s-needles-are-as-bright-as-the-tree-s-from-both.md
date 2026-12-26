@@ -6,7 +6,7 @@ after: [a-tree-far-away-costs-a-few-hundred-triangles]
 
 ## Goal
 
-A conifer's step is as bright as the tree it stands for, with the sun behind the viewer and with the sun ahead. Today two errors partly hide each other: needle blades of a step catch too much light from the front, and too little sun comes through a group.
+A conifer's step is as bright as the tree it stands for, with the sun behind the viewer, with the sun ahead and seen from above. Today two errors partly hide each other: needle blades of a step catch too much light from the front, and too little sun comes through a group.
 
 ## What is known
 
@@ -16,15 +16,16 @@ Measured by the builder of `a-tree-far-away-costs-a-few-hundred-triangles` on 26
 - The share of sun coming through a group (`lit`) is worked out as if its leaves were strewn evenly. On the coarsest added step the leaves of a spruce of 12 years are 0.0168 bright against the tree's 0.0208, sun ahead.
 - Solving `lit` from the tree brings light against the sun from 81 to 98 % on spruce 12 and from 85 to 96 % on spruce 30, but puts the view with the sun behind from 104 to 116 % and from 106 to 116 %.
 - The material uses all of `lit` against the sun and a third of it with the sun behind, so one number cannot repair both.
+- On the trees of #392 the preset spruce of 60 years is 20 % too dark from above in its coarsest step (13 % before). A map seen from above is the first use of these steps, so this view comes first.
 - Unknown: why the blades are too bright from the front. Not measured.
 
 ## Acceptance Criteria
 
 - **R1:** The cause of the front light is named from a run that shows it, on a spruce and a pine, before anything is changed.
-- **R2:** Every step of spruce 12, 30 and 60, pine 40, birch 40 and oak 40 is within 10 % of the tree's brightness with the sun behind, ahead and seen from above, on both three.js renderers. What stays outside is named with its cause, and the README's list of exceptions gets shorter, not longer.
+- **R2:** Every step of spruce 12, 30 and 60, pine 40, birch 40 and oak 40 is within 10 % of the tree's brightness with the sun behind, ahead and seen from above, on both three.js renderers, as the mean of a few fixed seeds. What stays outside is named with its cause, and the README's list of exceptions gets shorter, not longer.
 - **R3:** No step changes brightness against its neighbour by more than today, in any of the three views.
 - **R4:** Cover, outline, triangles and frame time stay as they are.
-- **R5:** The host looks at before and after pictures of a spruce stand at 25, 100, 300 and 1,000 m, sun behind and ahead.
+- **R5:** The host looks at before and after pictures of a spruce stand at 25, 100, 300 and 1,000 m, sun behind and ahead, and from above.
 
 ## Boundaries
 
@@ -34,6 +35,7 @@ Measured by the builder of `a-tree-far-away-costs-a-few-hundred-triangles` on 26
 ## Decision Context
 
 - 26 Dec 2026, host: the added far steps keep the old formula and name their misses, because repairing one side alone makes the other worse. This spec repairs both together, for all steps.
+- 26 Dec 2026, host: brightness is judged over several seeds, because one tree misled the bounds of #393.
 
 ## Open Questions
 

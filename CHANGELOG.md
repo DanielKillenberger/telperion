@@ -2,12 +2,45 @@
 
 ## Unreleased
 
-**The Norway spruce is as full as a healthy one in the open.** You change no code and no saved family. A tree from `presetById("norway-spruce")` looks different; a family you saved keeps its own values.
+The npm package.
+
+**A crown's inner leaves no longer come and go every other year.** You change no code and no saved family. The same seed grows a slightly different tree.
+
+- **A growing beech keeps its inner crown.** From about age 20 its shaded branches stood bare one year and full the next, up to 42 % of its leaves. Now at most 2 % come and go in any three years. Leaves in poor light are renewed by the share of their cost they earn, in every species.
+- **A limb that no longer pays for its wood is shed**, even with a tuft of leaves left on it.
+- **The same seed grows a slightly different tree, in every species but the date palm.** Mean leaf counts of the shipped species stay within 9 %, but for the Scots pine, which shows 19 % more needles. Heights and widths stay within about 5 %. No setting brings the old tree back.
+- **Saved families stay valid.** No parameter is new, changed or gone.
+
+### The Norway spruce is as full as a healthy one in the open
+
+You change no code and no saved family. A tree from `presetById("norway-spruce")` looks different; a family you saved keeps its own values.
 
 - **Fuller, wider and lower.** At 30 years 21 % of the crown lets the sky through where it was 29 %, and the limbs hide 87 % of the trunk where it was 64 %. Mean of ten seeds: 12.5 m high at 30 years (was 13.9), 24.4 m at 60 (was 30.3), and at 60 years half as wide as high (was a third). The preset's own tree of 40 years is 17.3 m high and 10.4 m wide, before 19.7 and 9.3 m.
 - **Leaf that grew is now drawn.** The preset before left out about a quarter of a 25- or 30-year-old spruce's leaf, because its needle shoots were too long for its twigs.
 - **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. The preset's own seed takes 51, 123 and 232 MB of a page's memory at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 93 and 190 MB.
 - **Known: a mat at the foot of some young trees.** At about 12 years the lowest limbs of some seeds lie flat on the ground.
+
+### A tree far away costs a few hundred triangles
+
+You change no code and no saved family, and this grows no tree differently.
+
+- **Whole maps at once.** The steps of `buildThreeSteps` go on until a tree some 15 to 20 pixels tall is 80 to 300 triangles, still made from its own shoots. 3,788 spruces seen from 1,070 m fell from 8.3 to 0.7 million triangles, and from 3.1 to 0.51 ms at 1080p on an RTX 3080, against 0.6.0. The finer steps are the same to the byte.
+- **A game that instances trees itself gets more meshes.** `buildThreeSteps(...).steps` has 3 or 4 entries more at its coarse end. The loop in the [README](packages/three/README.md#your-own-instancing) picks them by `error` as before. A loop that takes `steps[0]` for all far trees now takes the very coarsest.
+- **`ThreeForest` draws far trees with them too.** A view across the example forest takes 10 % less time, and no measured view more. With `shadowLayer` its shadows are unchanged. Without it a tree still casts the mesh it is drawn with, so a far tree's shadow is coarser too; on six trees its area changed by at most 6 %.
+- **The far steps stray further in brightness.** The README [says how far](packages/three/README.md#limits-of-distant-trees), tree by tree.
+- **`TreeStep.far`** says whether a step is one of these. A game needs it for nothing, and steps you saved without it still work.
+
+### Line of sight
+
+- **Height and width may be scaled apart.** `PlacedSight` takes a scale with three different parts, which it refused before. [How right that is](docs/sight.md#trees-scaled-unevenly) depends on the stretch: from 0.8 to 1.25 about as right as before, at half height clearly less for broad crowns. With an even scale every answer is the same to the last bit.
+- **Rocks and walls of your own.** `SightForest` takes anything with `visible` and `bounds()`, the new type `SightBlocker`, and `each` hands it back with its own type. Bounds that are not finite are refused by name.
+
+### Not in the npm package
+
+Pruning in Tree Studio, the Unreal plugin and the C interface.
+
+- **A cut limb ends clean.** Twigs near the end of a cut limb grew out of the middle of the sawn face, or poked through it from behind. They now leave the limb from its bark, a little below the cut. A tree you never cut is the same to the last byte. A cut tree keeps its shape and leaves a few more of its twigs standing.
+- **A click on a limb cuts there.** A limb with a side bud or a cut end took the cut some way along from the click, 12 mm in one test. It now lands on the click.
 
 ## 0.6.1
 
@@ -58,7 +91,8 @@ You build it from this repository. The plugin is off by default: switch it on un
 - **Landscape (#285, #306).** The valley with 1,024 trees went from 22.6 to 44.0 FPS in the browser and uses about 100 MiB less graphics memory. A gust travels across trees, shadows and water.
 - **Distant conifers (#224, #314).** Norway spruce and Scots pine keep their needles' area with distance and have a new middle level of detail. A view of eight conifers went from 12.4 to 6.85 ms. Their shoots no longer thin out where one shape fades to the next.
 - **Distant crowns keep their cover.** A tree seen from afar hides as much sky as it does close up. At 80 to 320 px the Oregon white oak used to lose 15 to 22% of its cover and the Norway spruce gained 11 to 45%. Simpler leaves are now as large as the leaf they stand for, also in the npm package, exports and the Unreal plugin. Far leaves in Studio and Landscape are also no longer darker than near ones.
-- **Distant forest trees are as full as near ones.** In Landscape a tree 25 to 200 m away draws groups of leaves as wide as what they stand for. At 200 m the Norway spruce, the European beech, the Oregon white oak and the silver birch used to lose 40 to 50 % of their cover, with sky and bare tips in the crown; five species now stay within 5 % of full detail.
+- **Distant forest trees are as full as near ones.** In Landscape a tree 25 to 200 m away draws groups of leaves as wide as what they stand for. At 200 m the Norway spruce, the European beech, the Oregon white oak and the silver birch used to lose 40 to 50 % of their cover, with sky and bare tips in the crown; five species now stay within 7 % of full detail.
+- **A forest costs the card less.** In Landscape, trees that are not close draw their leaves half as finely. A wood of 1,000 trees went from 36 to 29 ms of card time from above and from 71 to 46 ms from the ground, at 1440p on an RTX 3080 with the camera turning. Trees close by and crowns of few leaves keep their detail.
 - **Push a branch (#243, #321).** In Studio, a branch follows the hand at once with its shoots and leaves, bends by its length, thickness and wood, and springs back. Fine twigs bend from their base.
 - **Felling (#227).** A tree in Landscape can be cut and falls onto the slope against its neighbours.
 - **LOD inspection (#287).** Press **L** to hold the detail levels while the camera moves on, and colour them by level or wind.

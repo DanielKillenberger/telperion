@@ -12,6 +12,7 @@
 //! A digest that moves means a change moved a value, a walk, an override or a
 //! refusal. A re-pin names its spec and what moved in its commit; the history
 //! is `git log -- crates/telperion-core/tests/catalogue_identity.rs`.
+mod pins;
 use telperion_core::{blend, params, presets::Preset, Family};
 
 const PRESETS: [Preset; 12] = [
@@ -49,8 +50,8 @@ fn every_preset_is_the_family_it_was() {
     for (_, id, _, _) in params::CATALOGUE.iter().chain(params::IN_WORK) {
         text.push_str(&format!("{id}: {:?}\n", params::by_identity(id)));
     }
-    assert_eq!(
-        digest(&text),
+    pins::hold([(
+        "the family".to_owned(),
         // fn-328 moved the oak's and spruce's coarse rows; fn-349 replaced
         // the upkeep row with the inverse height; fn-354 gave the Two Trees
         // the beech's, renamed the pipe the primary radius, added the
@@ -115,9 +116,8 @@ fn every_preset_is_the_family_it_was() {
         // the spruce's lean.
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
         12_728_839_051_332_481_233,
-        "{}",
-        digest(&text)
-    );
+        digest(&text),
+    )]);
 }
 
 /// Families with optional supernatural overrides stated on neither side, one or both.
@@ -163,8 +163,8 @@ fn every_walk_is_the_walk_it_was() {
     // by those rows and their refusals, measured 12_053_129_307_611_014_394.
     // fn-328 moved the oak's and spruce's coarse rows, measured
     // 3_687_963_222_161_500_942.
-    assert_eq!(
-        digest(&text),
+    pins::hold([(
+        "the walks".to_owned(),
         // fn-349 replaced the upkeep row with the inverse height; fn-354
         // gave the Two Trees the beech's, then renamed the pipe the primary
         // radius, added the sapwood rows and deleted the pipe model's, and
@@ -224,9 +224,8 @@ fn every_walk_is_the_walk_it_was() {
         // the spruce's lean.
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
         11_959_938_378_787_297_288,
-        "{}",
-        digest(&text)
-    );
+        digest(&text),
+    )]);
 }
 
 #[test]
@@ -240,8 +239,8 @@ fn every_override_reads_and_writes_as_it_did() {
     none["supernatural"]["canopy"]["size"] = serde_json::Value::Null;
     none["supernatural"]["bloom"]["florets"] = serde_json::Value::Null;
     text.push_str(&format!("{none}\n{:?}\n", params::parse(&none)));
-    assert_eq!(
-        digest(&text),
+    pins::hold([(
+        "the overrides".to_owned(),
         // fn-328 moved the oak's and spruce's coarse rows; fn-349 replaced
         // the upkeep row with the inverse height; fn-354 renamed the
         // supernatural pipe the primary radius and deleted the coarse pipe,
@@ -297,9 +296,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // the spruce's lean.
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
         3_029_105_847_856_247_739,
-        "{}",
-        digest(&text)
-    );
+        digest(&text),
+    )]);
 }
 
 /// Every numeric leaf of the wire, as a JSON pointer.
@@ -357,8 +355,8 @@ fn every_refusal_is_the_refusal_it_was() {
         ];
         text.push_str(&format!("{row}+{other}: {}\n", answer(&base, &pair)));
     }
-    assert_eq!(
-        digest(&text),
+    pins::hold([(
+        "the refusals".to_owned(),
         // fn-354 renamed the pipe the primary radius, added the sapwood
         // rows' refusals and deleted the pipe model's. fn-367 deleted
         // `/fidelity` and its refusal. fn-384 added the 64 `/traits/*` rows
@@ -402,9 +400,8 @@ fn every_refusal_is_the_refusal_it_was() {
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
         11_375_999_044_080_767_258,
-        "{}",
-        digest(&text)
-    );
+        digest(&text),
+    )]);
 }
 
 /// fn-297 R6: a rosette's divergence is one turn either way. -360 and 360

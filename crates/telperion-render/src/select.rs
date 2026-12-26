@@ -28,6 +28,13 @@ use crate::{
     Camera,
 };
 
+#[cfg(test)]
+thread_local! {
+    /// How many times nearer than they are flowers are chosen for, for a test
+    /// that asks for every petal of them in a diagnostic view.
+    pub(crate) static NEARER: std::cell::Cell<f64> = const { std::cell::Cell::new(1.0) };
+}
+
 /// Threads per workgroup, matching `select.wgsl`'s membership bitset.
 const WORKGROUP: u32 = 256;
 
@@ -767,12 +774,12 @@ impl Select {
     ) -> frame::Uniforms {
         let (width, height) = (f64::from(viewport.0.max(1)), f64::from(viewport.1.max(1)));
         let forward = (camera.target - camera.position).normalized();
+        let metre = frame::pixels_per_metre(height, camera.field_of_view);
+        #[cfg(test)]
+        let metre = metre * NEARER.get();
         frame::Uniforms {
             planes: frame::planes(&camera.view_projection(width / height)),
-            eye: frame::point(
-                camera.position,
-                frame::pixels_per_metre(height, camera.field_of_view),
-            ),
+            eye: frame::point(camera.position, metre),
             forward: frame::point(forward, camera.near),
             sphere: self.sphere,
             box_min: frame::point(self.reference.min, f64::from(self.emerge_coeff)),

@@ -21,17 +21,18 @@ use crate::{
             NO_PARENT_CLUSTER,
         },
         curve_arena::{CurvePointGpu, CurveSegmentGpu, FLAG_TRUNK_COLLARS},
-        tree::PackedTree,
+        tree::{PackedBlossom, PackedTree, Part, MOST_BLOSSOMS},
     },
     material_atlas::Anatomy,
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 11;
+const VERSION: u32 = 12;
 const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
 const HAS_VOLUMETRIC_SKY: u8 = 4;
+const HAS_BLOSSOMS: u8 = 8;
 
 /// A decoded packed tree, its element still in wire form.
 pub(crate) struct PackedWire<'a> {
@@ -167,7 +168,8 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     w.u32(VERSION);
     w.u8(u8::from(tree.full_wood) * FULL_WOOD
         | u8::from(tree.crown.is_some()) * HAS_CROWN
-        | u8::from(tree.volumetric_sky) * HAS_VOLUMETRIC_SKY);
+        | u8::from(tree.volumetric_sky) * HAS_VOLUMETRIC_SKY
+        | u8::from(!tree.blossoms.is_empty()) * HAS_BLOSSOMS);
     for value in tree.blade.span.into_iter().chain(tree.blade.outline) {
         w.f32(value);
     }
@@ -212,8 +214,53 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     write_array(&mut w, &tree.segments)?;
     write_array(&mut w, &tree.wood_vertices)?;
     write_array(&mut w, &tree.wood_indices)?;
+    if !tree.blossoms.is_empty() {
+        write_blossoms(&mut w, &tree.blossoms)?;
+    }
     write_crown(&mut w, foliage)?;
     Ok(w.out)
+}
+
+fn write_blossoms(w: &mut Writer, blossoms: &[PackedBlossom]) -> Result<()> {
+    w.len(blossoms.len())?;
+    for blossom in blossoms {
+        w.u8(blossom.part as u8);
+        w.f32(blossom.ripe);
+        WireElement::write(w, &blossom.element)?;
+        write_crown(w, &blossom.foliage)?;
+    }
+    Ok(())
+}
+
+/// Reads and checks what `write_blossoms` wrote.
+fn read_blossoms(r: &mut Reader<'_>) -> Result<Vec<PackedBlossom>> {
+    let count = r.count(1)?;
+    if !(1..=MOST_BLOSSOMS).contains(&count) {
+        return Err(invalid("a packed tree bears no blossoms or too many"));
+    }
+    let one = |_| {
+        let part = match r.u8()? {
+            0 => Part::Petals,
+            1 => Part::Fruit,
+            _ => return Err(invalid("a packed blossom is neither petals nor fruit")),
+        };
+        let ripe = r.f32()?;
+        if !(0.0..=1.0).contains(&ripe) {
+            return Err(invalid("packed fruit ripeness outside 0 to 1"));
+        }
+        let element = WireElement::read(r)?.decode()?;
+        let foliage = read_crown(r)?;
+        if foliage.leaves.is_empty() {
+            return Err(invalid("a packed blossom has no place it is borne at"));
+        }
+        Ok(PackedBlossom {
+            part,
+            ripe,
+            element,
+            foliage,
+        })
+    };
+    (0..count).map(one).collect()
 }
 
 fn write_crown(w: &mut Writer, foliage: &PackedFoliage) -> Result<()> {
@@ -291,7 +338,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
         )));
     }
     let flags = r.u8()?;
-    if flags & !(FULL_WOOD | HAS_CROWN | HAS_VOLUMETRIC_SKY) != 0 {
+    if flags & !(FULL_WOOD | HAS_CROWN | HAS_VOLUMETRIC_SKY | HAS_BLOSSOMS) != 0 {
         return Err(invalid("invalid packed tree flags"));
     }
     let blade = Anatomy {
@@ -358,16 +405,22 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     let segments: Vec<CurveSegmentGpu> = read_array(&mut r)?;
     let wood_vertices: Vec<crate::forest::arena::WoodVertex> = read_array(&mut r)?;
     let wood_indices: Vec<u32> = read_array(&mut r)?;
+    let blossoms = match flags & HAS_BLOSSOMS != 0 {
+        true => read_blossoms(&mut r)?,
+        false => Vec::new(),
+    };
     let foliage = read_crown(&mut r)?;
     if r.remaining() != 0 {
         return Err(invalid("trailing bytes in packed tree wire payload"));
     }
     // Trees without any runs use identity (ID 0) for leaf placements.
-    let leaves = foliage.leaves.iter().map(|l| l.shape);
-    let shapes = leaves.chain(foliage.nodes.iter().map(|n| n.shape));
-    if shapes
-        .into_iter()
-        .any(|s| (s & 0xffff) as usize >= count.max(1))
+    let owned = |crown: &PackedFoliage| {
+        let leaves = crown.leaves.iter().map(|l| l.shape);
+        let mut shapes = leaves.chain(crown.nodes.iter().map(|n| n.shape));
+        shapes.all(|s| ((s & 0xffff) as usize) < count.max(1))
+    };
+    if !owned(&foliage)
+        || !blossoms.iter().all(|b| owned(&b.foliage))
         || segments
             .iter()
             .any(|s| ((s.flags >> 8) & 0xffff) as usize >= count || (s.flags & 0x7f00_0000) != 0)
@@ -395,6 +448,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
             wood_vertices,
             wood_indices,
             foliage,
+            blossoms,
         },
         element,
     })
@@ -619,6 +673,28 @@ mod tests {
             // The same tree encodes to the same bytes, whoever packs it.
             let again = encode_packed_tree(&wire.tree, &bare).expect("encode");
             assert_eq!(again, bytes);
+        }
+    }
+
+    #[test]
+    fn packed_blossoms_round_trip_and_odd_ones_are_refused() {
+        let mut family = telperion_core::presets::Preset::YoshinoCherry.parameters();
+        family.age = 12.;
+        family.bloom.fruit_set = 1.;
+        let built = mesh::drawn(&family).unwrap();
+        let blade = anatomy(&built.foliage.element).unwrap();
+        let tree = PackedTree::of(&built, blade, true).unwrap();
+        assert!(!tree.blossoms.is_empty());
+        let encode = |tree: &PackedTree| encode_packed_tree(tree, &built.foliage.element).unwrap();
+        assert_eq!(decode_packed_tree(&encode(&tree)).unwrap().tree, tree);
+
+        let mut odd = [0; 4].map(|_| tree.clone());
+        odd[0].blossoms[0].ripe = f32::NAN;
+        odd[1].blossoms[0].foliage.leaves[0].shape = tree.mid_limbs.len() as u32;
+        odd[2].blossoms = vec![tree.blossoms[0].clone(); MOST_BLOSSOMS + 1];
+        odd[3].blossoms[0].foliage = PackedFoliage::default();
+        for odd in odd {
+            assert!(decode_packed_tree(&encode(&odd)).is_err());
         }
     }
 

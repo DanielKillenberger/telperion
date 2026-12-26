@@ -3,7 +3,7 @@
 //! light-guided meso-twigs + `CarriedCrown`, and applies `/supernatural` scale, flowering,
 //! and `/skeleton/bias/supernatural` writhe/spiral displacement. Zero species branches.
 
-use super::arena::{try_mark_main_stem, Arena, FLAG_SEVERED, FLAG_STOOL};
+use super::arena::{try_mark_main_stem, Arena, Segment, FLAG_SEVERED, FLAG_STOOL};
 use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 pub(crate) use super::propose::continuation_key;
@@ -316,6 +316,31 @@ fn side_seat(pose: &SaggedPose, bud: usize, shoot: usize) -> Option<f64> {
     (length - seat > JOINT_M).then(|| (seat / length).max(0.01))
 }
 
+/// How far behind a cut face the last twig of a limb stands, in the limb's
+/// radii there: one that leaves at 27° to the limb or more comes out of the
+/// bark, not out of the face.
+pub(super) const BEHIND_FACE: f64 = 2.0;
+
+/// The limbs a cut ended that nothing carries on from the end, by segment;
+/// empty on a tree never cut.
+fn cut_faces(arena: &Arena, pose: &SaggedPose) -> Result<Vec<bool>> {
+    let segs = &arena.segs;
+    let ended = |s: &Segment| s.alive() && s.flags & FLAG_SEVERED != 0 && !s.terminal_alive();
+    if !segs.iter().any(ended) {
+        return Ok(Vec::new());
+    }
+    let mut faces = try_vec(segs.len(), false, "skeleton")?;
+    for (i, s) in segs.iter().enumerate() {
+        faces[i] = ended(s);
+        // The arena holds a shoot before what it bears.
+        let p = s.parent as usize;
+        if s.alive() && s.parent != u32::MAX && faces[p] && side_seat(pose, i, p).is_none() {
+            faces[p] = false;
+        }
+    }
+    Ok(faces)
+}
+
 /// The share of its shoot's drawn chord nearest to where `bud` stands.
 fn chord_share(pose: &SaggedPose, bud: usize, shoot: usize) -> f64 {
     let foot = to_yup(pose.bases[shoot]);
@@ -386,12 +411,15 @@ pub(super) struct LimbWood {
     pub spans: Vec<Option<SegSpan>>,
     pub first: Vec<u32>,
     pub tip: Vec<u32>,
+    /// The nodes that are a cut face, by the run they end.
+    pub faces: Vec<u32>,
     basal_radius: f64,
 }
 
 /// Lays the limbs of `arena` where `pose` holds them. `owners` takes the arena
-/// segment each node was emitted for (`u32::MAX` for the root), where a caller
-/// maps drawn wood back to the wood the grower holds.
+/// segment each node was emitted for (`u32::MAX` for the root) and how far along
+/// that segment's span it stands, where a caller maps drawn wood back to the
+/// wood the grower holds.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn limb_wood(
     arena: &Arena,
@@ -402,7 +430,7 @@ pub(super) fn limb_wood(
     has_rosette_or_bases: bool,
     scale: f64,
     season: SeasonPose,
-    mut owners: Option<&mut Vec<u32>>,
+    mut owners: Option<&mut Vec<(u32, f64)>>,
 ) -> Result<LimbWood> {
     let segs = &arena.segs;
     let n = segs.len();
@@ -486,6 +514,12 @@ pub(super) fn limb_wood(
         }
     }
 
+    let faced = cut_faces(arena, pose)?;
+    let mut faces = Vec::new();
+    for (count, &face) in station_count.iter_mut().zip(&faced) {
+        *count += usize::from(face);
+    }
+
     let mut cap = 1usize;
     let mut max_stations = 0usize;
     for (i, s) in segs.iter().enumerate() {
@@ -546,7 +580,7 @@ pub(super) fn limb_wood(
     root.stem = false;
     nodes.push(root);
     if let Some(owners) = owners.as_deref_mut() {
-        owners.push(u32::MAX);
+        owners.push((u32::MAX, 1.0));
     }
     frames.push([0.0, 1.0, 0.0, 1.0, 0.0, 0.0]);
     keys.push(
@@ -819,6 +853,10 @@ pub(super) fn limb_wood(
                     stations.push(st as f64 / steps as f64);
                 }
             }
+            if faced.get(i) == Some(&true) {
+                let behind = 1.0 - BEHIND_FACE * r / p1.distance(p0);
+                stations.extend((behind > 0.0).then_some(behind));
+            }
             stations.sort_by(f64::total_cmp);
             // A tip that died in an earlier year is shed down to the last
             // living bud, which carries the limb on. A cut keeps its stub.
@@ -990,7 +1028,7 @@ pub(super) fn limb_wood(
             }
             nodes.push(node);
             if let Some(owners) = owners.as_deref_mut() {
-                owners.push(i as u32);
+                owners.push((i as u32, f / end_share));
             }
             frames.push([
                 h_y.x as f32,
@@ -1012,6 +1050,9 @@ pub(super) fn limb_wood(
         }
         seg_first_node[i] = first_emitted;
         seg_tip_node[i] = par_node;
+        if faced.get(i) == Some(&true) {
+            faces.push(par_node);
+        }
         // An end bears a crown only while it grows, a stem's as a branch's.
         let grows = (s.terminal_alive() || pending(i)) && s.flags & FLAG_SEVERED == 0;
         let stem = nodes[par_node as usize].stem;
@@ -1069,6 +1110,7 @@ pub(super) fn limb_wood(
         });
     }
 
+    faces.sort_unstable_by_key(|&face| nodes[face as usize].branch);
     let crossover = nodes.len();
     let tree = Tree {
         nodes,
@@ -1094,6 +1136,7 @@ pub(super) fn limb_wood(
         spans: seg_spans,
         first: seg_first_node,
         tip: seg_tip_node,
+        faces,
         basal_radius: max_basal_eff_r,
     })
 }
@@ -1117,7 +1160,7 @@ fn convert_parts(
     min_wood_radius: f64,
     buds: super::Buds,
     ground: Option<&(dyn Fn(f64, f64) -> f64 + Sync)>,
-    owners: Option<&mut Vec<u32>>,
+    owners: Option<&mut Vec<(u32, f64)>>,
     sky_env: Option<(&[ExternalCanopy], &Arc<[Occluder]>)>,
 ) -> Result<(Tree, Vec<Option<SegSpan>>)> {
     let segs = &arena.segs;
@@ -1127,6 +1170,7 @@ fn convert_parts(
         spans: seg_spans,
         first: seg_first_node,
         tip: seg_tip_node,
+        faces,
         basal_radius: max_basal_eff_r,
     } = limb_wood(
         arena,
@@ -1147,6 +1191,7 @@ fn convert_parts(
             &seg_tip_node,
             light,
             &seg_first_node,
+            &faces,
             age,
             canopy.cauline_stem_share,
             traits,
@@ -1389,7 +1434,7 @@ pub(crate) fn tree_from_parts_with_env(
     season: SeasonPose,
     external: &[ExternalCanopy],
     occluders: &Arc<[Occluder]>,
-    owners: Option<&mut Vec<u32>>,
+    owners: Option<&mut Vec<(u32, f64)>>,
 ) -> Result<Tree> {
     let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
         || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
@@ -1418,8 +1463,8 @@ pub(crate) fn tree_from_parts_with_env(
 }
 
 /// The summer tree `tree_from_parts` converts, with the arena segment each
-/// of its wood nodes was emitted for and where each segment was drawn before
-/// the tree's scale and bias: the frame a cut acts in (`limb_wood`).
+/// of its wood nodes was emitted for and its share of the way along it, and
+/// where each segment was drawn before the tree's scale and bias: the frame a cut acts in (`limb_wood`).
 pub(crate) fn tree_with_owners(
     arena: &Arena,
     light: &LightField,
@@ -1427,7 +1472,7 @@ pub(crate) fn tree_with_owners(
     age: u32,
     traits: &Traits,
     input: &GrowInput<'_>,
-) -> Result<(Tree, Vec<u32>, Vec<Option<SegSpan>>)> {
+) -> Result<(Tree, Vec<(u32, f64)>, Vec<Option<SegSpan>>)> {
     let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
         || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
     let mut owners = Vec::new();

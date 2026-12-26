@@ -27,7 +27,7 @@ fn begin(f: &Family, seed: u64) -> GrowthSession {
 }
 
 /// The summer tree and the arena segment each of its nodes stands for.
-fn summer(g: &GrownTree, f: &Family) -> (Tree, Vec<u32>) {
+fn summer(g: &GrownTree, f: &Family) -> (Tree, Vec<(u32, f64)>) {
     let input = GrowInput::of(f).unwrap();
     let traits = f.traits.to_traits();
     let (tree, owners, _) =
@@ -55,7 +55,7 @@ fn bare_ends(g: &GrownTree, f: &Family) -> Vec<f64> {
     let mut bare = Vec::new();
     for end in tree.stem_apices() {
         let height = tree.nodes[end].position.y;
-        let grows = grows(&g.arena, owners[end]);
+        let grows = grows(&g.arena, owners[end].0);
         assert_eq!(bearing.contains(&end), grows, "stem end at {height:.2} m");
         if !grows {
             bare.push(height);

@@ -1,12 +1,12 @@
 //! What a limb earns against what it costs, which decides whether it is kept.
 
 use super::arena::Arena;
-use super::pass2::SummerAssimilate;
+use super::pass2::{upkeep, SummerAssimilate};
 use super::traits::Traits;
 
 /// Which segments, each taken with all it carries, did not pay their way this
-/// year: what the leaves earned, less the upkeep of those leaves and the cost
-/// of the sapwood that is there. What a leaf cost to build is not charged:
+/// year: what the leaves earned, less the upkeep of all that lives and the
+/// sapwood laid down to replace its oldest ring. What a leaf cost to build is not charged:
 /// whether it is worth building is judged once, when it is renewed, so an
 /// evergreen's shaded shoot may live out the leaves it has.
 ///
@@ -21,20 +21,19 @@ use super::traits::Traits;
 pub(super) fn in_debt(
     arena: &Arena,
     summer: &SummerAssimilate,
-    r_ls: f64,
     n_sap: f64,
     traits: &Traits,
 ) -> Vec<bool> {
-    let leaf_cost = traits.leaf_upkeep_c(r_ls);
-    let wood_cost = traits.path_unit_cost(n_sap);
+    let ring_cost = traits.c_wood_cr() / n_sap;
     let mut surplus = vec![0.0f64; arena.segs.len()];
     let mut live_tip = vec![false; arena.segs.len()];
     for (i, s) in arena.segs.iter().enumerate().rev() {
         if !s.alive() {
             continue;
         }
-        surplus[i] += arena.seg_leaf_area(i) * (summer.p_mid[i] - leaf_cost)
-            - s.sapwood * s.length * wood_cost;
+        surplus[i] += arena.seg_leaf_area(i) * summer.p_mid[i]
+            - upkeep(arena, i, traits).iter().sum::<f64>()
+            - s.sapwood * s.length * ring_cost;
         live_tip[i] |= s.terminal_alive();
         if s.parent != u32::MAX {
             surplus[s.parent as usize] += surplus[i].max(0.0);

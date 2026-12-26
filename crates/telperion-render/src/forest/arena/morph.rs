@@ -46,7 +46,6 @@ pub(crate) const GEOMORPH_HI_PX: f32 = 0.70;
 
 /// How large the finer shape and the coarser one that takes its place are
 /// drawn, `t` of the way over: `handed_over` in `forest_foliage.wgsl`.
-#[cfg(test)]
 pub(crate) fn handed_over(t: f32) -> [f32; 2] {
     if t >= 1.0 - 1e-6 {
         return [0.0, 1.0];

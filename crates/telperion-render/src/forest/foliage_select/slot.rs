@@ -39,7 +39,7 @@ pub(super) const JOB_FLAG_FINEST: u32 = 8;
 pub(super) const JOB_LEAVES_SHIFT: u32 = 4;
 pub(super) const JOB_LEAVES_STEPS: f32 = 4095.0;
 
-/// One tree hierarchy level's candidate range inside a `(bucket, page)` slot (`32` bytes).
+/// One tree hierarchy level's candidate range inside a `(bucket, page)` slot (`36` bytes).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(super) struct FoliageSelectJob {
@@ -48,10 +48,12 @@ pub(super) struct FoliageSelectJob {
     pub count: u32,
     pub tree_id: u32,
     pub parent_base: u32,
-    /// How wide the level's groups are, in metres.
+    /// How wide the level's groups count for being split, in metres.
     pub size: f32,
     pub level_flags: u32,
     pub comp_scale_bits: u32,
+    /// The share of its size on screen that a leaf's shape is chosen for.
+    pub share: f32,
 }
 
 /// GPU buffers and cached bind groups for one `(bucket, page)` foliage slot.

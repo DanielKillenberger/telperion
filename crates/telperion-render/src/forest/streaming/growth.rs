@@ -289,7 +289,7 @@ impl ForestRenderer {
         self.curve_arena
             .compact(self.trees.iter_mut().filter_map(|t| t.curve_span.as_mut()));
         self.foliage_arena
-            .compact(self.trees.iter_mut().filter_map(|t| t.foliage.as_mut()));
+            .compact(self.trees.iter_mut().flat_map(ForestTree::crowns_mut));
         self.bounds = self
             .trees
             .iter()
