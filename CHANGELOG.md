@@ -11,10 +11,27 @@ The npm package.
 - **The same seed grows a slightly different tree, in every species but the date palm.** Mean leaf counts of the shipped species stay within 9 %, but for the Scots pine, which shows 19 % more needles. Heights and widths stay within about 5 %. No setting brings the old tree back.
 - **Saved families stay valid.** No parameter is new, changed or gone.
 
+### A tree far away costs a few hundred triangles
+
+You change no code and no saved family, and this grows no tree differently.
+
+- **Whole maps at once.** The steps of `buildThreeSteps` go on until a tree some 15 to 20 pixels tall is 80 to 300 triangles, still made from its own shoots. 3,788 spruces seen from 1,070 m fell from 8.3 to 0.7 million triangles, and from 3.1 to 0.51 ms at 1080p on an RTX 3080, against 0.6.0. The finer steps are the same to the byte.
+- **A game that instances trees itself gets more meshes.** `buildThreeSteps(...).steps` has 3 or 4 entries more at its coarse end. The loop in the [README](packages/three/README.md#your-own-instancing) picks them by `error` as before. A loop that takes `steps[0]` for all far trees now takes the very coarsest.
+- **`ThreeForest` draws far trees with them too.** A view across the example forest takes 10 % less time, and no measured view more. With `shadowLayer` its shadows are unchanged. Without it a tree still casts the mesh it is drawn with, so a far tree's shadow is coarser too; on six trees its area changed by at most 6 %.
+- **The far steps stray further in brightness.** The README [says how far](packages/three/README.md#limits-of-distant-trees), tree by tree.
+- **`TreeStep.far`** says whether a step is one of these. A game needs it for nothing, and steps you saved without it still work.
+
 ### Line of sight
 
 - **Height and width may be scaled apart.** `PlacedSight` takes a scale with three different parts, which it refused before. [How right that is](docs/sight.md#trees-scaled-unevenly) depends on the stretch: from 0.8 to 1.25 about as right as before, at half height clearly less for broad crowns. With an even scale every answer is the same to the last bit.
 - **Rocks and walls of your own.** `SightForest` takes anything with `visible` and `bounds()`, the new type `SightBlocker`, and `each` hands it back with its own type. Bounds that are not finite are refused by name.
+
+### Not in the npm package
+
+Pruning in Tree Studio, the Unreal plugin and the C interface.
+
+- **A cut limb ends clean.** Twigs near the end of a cut limb grew out of the middle of the sawn face, or poked through it from behind. They now leave the limb from its bark, a little below the cut. A tree you never cut is the same to the last byte. A cut tree keeps its shape and leaves a few more of its twigs standing.
+- **A click on a limb cuts there.** A limb with a side bud or a cut end took the cut some way along from the click, 12 mm in one test. It now lands on the click.
 
 ## 0.6.1
 

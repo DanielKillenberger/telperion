@@ -44,7 +44,7 @@ fn dark_ends(seed: u32) -> f64 {
         while n >= tree.crossover {
             n = tree.nodes[n].parent.unwrap() as usize;
         }
-        light(owners[n] as usize) / mark
+        light(owners[n].0 as usize) / mark
     };
     let mut bearing = vec![true; g.arena.segs.len()];
     for s in g
