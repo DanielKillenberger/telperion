@@ -83,20 +83,8 @@ fn a_leaning_trunks_axis_is_read_from_its_packed_curve() {
 /// hundredth of a radian into its fall toward +x.
 fn felled(gpu: &Gpu, trunk: &Curve, cut: f32) -> Vec<f32> {
     let limits = gpu.device.limits();
-    let hard_limit = limits
-        .max_buffer_size
-        .min(limits.max_storage_buffer_binding_size)
-        & !3;
     let (points, segments) = pack_detail_tree_curve(trunk, &[0]);
-    let mut page = CurvePage::new();
-    let (first_segment, segment_count) = page.push_packed(&points, &segments);
-    page.sync(gpu, hard_limit);
-    let span = CurveSpan {
-        tree_id: 0,
-        page: 0,
-        first_segment,
-        segment_count,
-    };
+    let (page, span) = paged(gpu, 0, &points, &segments);
     let bounds = Bounds {
         min: Vec3::new(-1.0, 0.0, -1.0),
         max: Vec3::new(2.5, 3.0, 1.0),

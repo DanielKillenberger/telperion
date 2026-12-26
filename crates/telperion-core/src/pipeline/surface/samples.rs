@@ -314,7 +314,22 @@ fn branch_run(
             (p_sink, r_sink)
         }
     } else {
-        let sink = (params.fork_socket * pr).min(params.socket_containment * inscribed);
+        let mut sink = (params.fork_socket * pr).min(params.socket_containment * inscribed);
+        let [.., below, end] = *parent_nodes else {
+            unreachable!("a run has two nodes")
+        };
+        if nodes[end].cut {
+            // The bearer's wood stops at its cut face, and the foot with it.
+            let end = nodes[end].position;
+            let out = (end - nodes[below].position).normalized();
+            let back = -away.dot(out);
+            // From the foot at the joint to the face, less the foot's rim.
+            let room =
+                (end - attach_pos).dot(out) - nodes[first].start_radius * away.cross(out).length();
+            if back > 0.0 && sink * back > room {
+                sink = if room > 0.0 { room / back } else { 0.0 };
+            }
+        }
         let contained = (inscribed * inscribed - sink * sink).max(0.0).sqrt() / (1.0 + depth);
         let p_ord = attach_pos + away * (-sink);
         let swell_eff = if pw > 0.0 { swell + 0.16 * pw } else { swell };

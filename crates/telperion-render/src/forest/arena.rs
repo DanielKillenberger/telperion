@@ -20,6 +20,7 @@ pub(crate) use foliage::{
 pub(crate) use morph::{
     build_morph_bundle, handed_over, MorphTarget, GEOMORPH_HI_PX, GEOMORPH_LO_PX,
 };
+pub(in crate::forest) use stream::settle;
 pub(crate) use stream::{fit, Slot, Stream};
 
 use telperion_core::surface::{CoarseWood, Curve};
@@ -71,8 +72,8 @@ pub(crate) struct WoodPage {
 impl WoodPage {
     fn new() -> Self {
         Self {
-            vertices: Stream::new(),
-            indices: Stream::new(),
+            vertices: Stream::new("wood arena vertices", wgpu::BufferUsages::VERTEX),
+            indices: Stream::new("wood arena indices", wgpu::BufferUsages::INDEX),
         }
     }
 
@@ -173,18 +174,22 @@ impl WoodArena {
     #[cfg(test)]
     pub(crate) fn push_coarse(
         &mut self,
+        gpu: Option<&Gpu>,
         tree_id: u32,
         coarse: &CoarseWood,
     ) -> Result<Option<WoodSpan>> {
-        self.push_packed(tree_id, &wood_vertices(coarse, &[]), &coarse.mesh.indices)
+        let mut vertices = wood_vertices(coarse, &[]);
+        self.push_packed(gpu, tree_id, &mut vertices, &coarse.mesh.indices)
     }
 
     /// Places packed wood for `tree_id` in the tightest hole a replaced tree
-    /// left, else at the end of a page with room, else on a new page.
+    /// left, else at the end of a page with room, else on a new page. The tree
+    /// is named in each of its vertices.
     pub(crate) fn push_packed(
         &mut self,
+        gpu: Option<&Gpu>,
         tree_id: u32,
-        vertices: &[WoodVertex],
+        vertices: &mut [WoodVertex],
         indices: &[u32],
     ) -> Result<Option<WoodSpan>> {
         let v_count = vertices.len();
@@ -212,36 +217,31 @@ impl WoodArena {
                 limit: self.index_hard_limit,
             });
         }
-        let mut span = self.place(vertices, indices);
-        let page = &mut self.pages[span.page as usize];
-        let first = span.base_vertex as usize;
-        for vertex in &mut page.vertices.cpu[first..first + v_count] {
-            vertex[9] = tree_id;
-        }
-        span.vertex_count = v_count as u32;
-        span.index_count = i_count as u32;
-        Ok(Some(span))
+        vertices.iter_mut().for_each(|vertex| vertex[9] = tree_id);
+        let (page, v, i) = self.room(v_count, i_count);
+        let (max_v, max_i) = (self.vertex_hard_limit, self.index_hard_limit);
+        let target = &mut self.pages[page];
+        // Indices are relative to base_vertex, so they move unchanged.
+        Ok(Some(WoodSpan {
+            page: page as u32,
+            base_vertex: target.vertices.place(gpu, max_v, v, vertices).0,
+            vertex_count: v_count as u32,
+            first_index: target.indices.place(gpu, max_i, i, indices).0,
+            index_count: i_count as u32,
+        }))
     }
 
-    fn place(&mut self, vertices: &[WoodVertex], indices: &[u32]) -> WoodSpan {
+    /// The page and slots a tree's vertices and indices go to.
+    fn room(&mut self, vertices: usize, indices: usize) -> (usize, Slot, Slot) {
         let cap = (
             (self.vertex_page_cap / VERTEX_BYTES).min(u64::from(u32::MAX)),
             (self.index_page_cap / INDEX_BYTES).min(u64::from(u32::MAX)),
         );
         let pages = self.pages.iter().map(|p| (&p.vertices, &p.indices));
-        let (page, v, i) = fit(pages, (vertices.len(), indices.len()), cap).unwrap_or_else(|| {
+        fit(pages, (vertices, indices), cap).unwrap_or_else(|| {
             self.pages.push(WoodPage::new());
             (self.pages.len() - 1, Slot::End, Slot::End)
-        });
-        let target = &mut self.pages[page];
-        // Indices are relative to base_vertex, so they move unchanged.
-        WoodSpan {
-            page: page as u32,
-            base_vertex: target.vertices.place(v, vertices),
-            vertex_count: vertices.len() as u32,
-            first_index: target.indices.place(i, indices),
-            index_count: indices.len() as u32,
-        }
+        })
     }
 
     /// Returns a replaced tree's wood to its page for the next tree to reuse.
@@ -261,34 +261,46 @@ impl WoodArena {
             .sum()
     }
 
-    pub(crate) fn compact<'a>(&mut self, spans: impl Iterator<Item = &'a mut WoodSpan>) {
+    /// Moves `spans` to where a fresh forest would place them, one after the
+    /// other, and lets the rest go.
+    pub(crate) fn compact<'a>(
+        &mut self,
+        gpu: Option<&Gpu>,
+        spans: impl Iterator<Item = &'a mut WoodSpan>,
+    ) {
         let old = std::mem::take(&mut self.pages);
+        let mut moves = Vec::new();
         for span in spans {
-            let src = &old[span.page as usize];
-            let v = span.base_vertex as usize;
-            let i = span.first_index as usize;
-            *span = self.place(
-                &src.vertices.cpu[v..v + span.vertex_count as usize],
-                &src.indices.cpu[i..i + span.index_count as usize],
-            );
+            let from = *span;
+            let (page, v, i) = self.room(from.vertex_count as usize, from.index_count as usize);
+            let target = &mut self.pages[page];
+            span.page = page as u32;
+            span.base_vertex = target.vertices.seat(v, from.vertex_count as usize);
+            span.first_index = target.indices.seat(i, from.index_count as usize);
+            moves.push((from, *span));
         }
+        let Some(gpu) = gpu else { return };
+        let (max_v, max_i) = (self.vertex_hard_limit, self.index_hard_limit);
+        let page = |span: &WoodSpan| span.page;
+        settle(gpu, old, &moves, page, |encoder, old, from, to| {
+            let new = &mut self.pages[to.page as usize];
+            let run = (from.base_vertex, to.base_vertex, to.vertex_count);
+            new.vertices.copy((gpu, encoder), max_v, &old.vertices, run);
+            let run = (from.first_index, to.first_index, to.index_count);
+            new.indices.copy((gpu, encoder), max_i, &old.indices, run);
+        });
     }
 
     /// Generates and packs compact static Far wood spans for `tree_id`.
     #[cfg(test)]
-    pub(crate) fn push_tree(&mut self, tree_id: u32, curve: &Curve) -> Result<Option<WoodSpan>> {
-        let (vertices, indices) = pack_far_wood(curve, 0.0, &[])?;
-        self.push_packed(tree_id, &vertices, &indices)
-    }
-
-    pub(crate) fn sync(&mut self, gpu: &Gpu) {
-        let (max_v, max_i) = (self.vertex_hard_limit, self.index_hard_limit);
-        for page in &mut self.pages {
-            let usage = wgpu::BufferUsages::VERTEX;
-            page.vertices.sync(gpu, "wood arena vertices", usage, max_v);
-            let usage = wgpu::BufferUsages::INDEX;
-            page.indices.sync(gpu, "wood arena indices", usage, max_i);
-        }
+    pub(crate) fn push_tree(
+        &mut self,
+        gpu: Option<&Gpu>,
+        tree_id: u32,
+        curve: &Curve,
+    ) -> Result<Option<WoodSpan>> {
+        let (mut vertices, indices) = pack_far_wood(curve, 0.0, &[])?;
+        self.push_packed(gpu, tree_id, &mut vertices, &indices)
     }
 
     pub(crate) fn pages(&self) -> &[WoodPage] {
@@ -345,25 +357,31 @@ pub(in crate::forest) fn reserve(
     true
 }
 
-/// Uploads `all_bytes` into `slot`: those past `uploaded_bytes` where its buffer
-/// has room (`reserve`), the whole of them into a new one otherwise. Returns `true` when the underlying `wgpu::Buffer` was newly allocated.
-pub(in crate::forest) fn sync_slice(
+/// A buffer of `size` bytes into which the card copies `runs` of `old`, each
+/// `(from, to, bytes)`. `old` may be let go at once.
+pub(in crate::forest) fn enlarged(
     gpu: &Gpu,
-    slot: &mut Option<Owned>,
+    old: &wgpu::Buffer,
     label: &'static str,
     usage: wgpu::BufferUsages,
-    all_bytes: &[u8],
-    uploaded_bytes: u64,
-    hard_limit: u64,
-) -> bool {
-    let needed = all_bytes.len() as u64;
-    let fresh = reserve(gpu, slot, label, usage, needed, hard_limit);
-    let start = if fresh { 0 } else { uploaded_bytes };
-    let rest = all_bytes.get(start as usize..).unwrap_or_default();
-    if let Some(buffer) = slot.as_ref().filter(|_| !rest.is_empty()) {
-        gpu.queue.write_buffer(buffer, start, rest);
+    size: u64,
+    runs: &[(u64, u64, u64)],
+) -> Owned {
+    let new = Owned::create(
+        gpu,
+        &wgpu::BufferDescriptor {
+            label: Some(label),
+            size,
+            usage,
+            mapped_at_creation: false,
+        },
+    );
+    let mut encoder = gpu.encoder(&Default::default());
+    for &(from, to, bytes) in runs.iter().filter(|run| run.2 > 0) {
+        encoder.copy_buffer_to_buffer(old, from, &new, to, bytes);
     }
-    fresh
+    gpu.submit([encoder.finish()]);
+    new
 }
 
 #[cfg(test)]
@@ -395,6 +413,8 @@ mod tests {
             max_storage_buffer_binding_size: 8_000,
             ..wgpu::Limits::default()
         };
+        let gpu = pollster::block_on(Gpu::request(None)).ok();
+        let card = gpu.as_ref();
         let mut arena = WoodArena::new(&limits);
         let coarse = synthetic_coarse(120, 40);
         let owners = [0, 2, 1, 2];
@@ -402,18 +422,20 @@ mod tests {
         for (v, run) in vertices.iter().zip(&coarse.vertex_runs) {
             assert_eq!(v[10], (255 << 16) | owners[*run as usize]);
         }
-        let s0 = arena.push_coarse(5, &coarse).unwrap().unwrap();
+        let s0 = arena.push_coarse(card, 5, &coarse).unwrap().unwrap();
         let high_id = (1u32 << 20) + 42;
-        let s1 = arena.push_coarse(high_id, &coarse).unwrap().unwrap();
+        let s1 = arena.push_coarse(card, high_id, &coarse).unwrap().unwrap();
         assert_eq!((s0.page, s0.base_vertex, s0.first_index), (0, 0, 0));
         assert_eq!((s1.page, s1.base_vertex, s1.first_index), (1, 0, 0));
         assert_eq!(arena.pages().len(), 2);
-        assert_eq!(arena.page(0).unwrap().vertices.cpu[0][9], 5);
-        assert_eq!(arena.page(1).unwrap().vertices.cpu[3][9], high_id);
+        if let Some(gpu) = card {
+            let owner = |page: u32, v: usize| arena.page(page).unwrap().vertices.read(gpu)[v][9];
+            assert_eq!((owner(0, 0), owner(1, 3)), (5, high_id));
+        }
 
         let huge = synthetic_coarse(250, 10);
         let err = arena
-            .push_coarse(1, &huge)
+            .push_coarse(card, 1, &huge)
             .expect_err("oversize single tree must fail");
         assert!(matches!(
             err,
@@ -425,7 +447,7 @@ mod tests {
     }
 
     #[test]
-    fn arenas_sync_real_oak_to_gpu_and_report_bytes() {
+    fn arenas_hand_a_real_oak_to_the_card_and_report_bytes() {
         let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
             return;
         };
@@ -435,19 +457,17 @@ mod tests {
         let limits = gpu.device.limits();
 
         let mut wood = WoodArena::new(&limits);
-        let far = wood.push_tree(0, &built.curve).expect("wood pushed");
-        assert!(far.is_some());
         assert_eq!(wood.bytes(), 0);
-        wood.sync(&gpu);
+        let far = wood.push_tree(Some(&gpu), 0, &built.curve);
+        assert!(far.expect("wood pushed").is_some());
         assert!(wood.bytes() > 0);
 
         let mut foliage = FoliageArena::new(&limits);
+        assert_eq!(foliage.bytes(), 0);
         let span = foliage
-            .push_foliage(&built.foliage)
+            .push_foliage(Some(&gpu), &built.foliage)
             .expect("foliage pushed");
         assert!(span.resident_count > 0);
-        assert_eq!(foliage.bytes(), 0);
-        foliage.sync(&gpu);
         assert!(foliage.bytes() > 0);
     }
 }

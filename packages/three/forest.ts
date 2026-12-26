@@ -44,7 +44,8 @@ export interface ForestOptions extends Pick<ThreeTreeOptions, "tsl" | "crownLigh
   /** A layer of the scene the forest may use for its shadows. It then draws
    * them from meshes in groups four times as wide, once the light's shadow camera sees
    * that layer: `sun.shadow.camera.layers.enable(layer)`. Without it every
-   * tree casts the shadow of the mesh it is drawn with. */
+   * tree casts the shadow of the mesh it is drawn with, a tree far away that of
+   * a very coarse one. */
   shadowLayer?: number;
   /** How far outside the view, in metres, a tree still casts its shadow; 15
    * unless said. */
@@ -120,6 +121,9 @@ class List {
 interface Shared {
   tree: TelperionThreeTree;
   steps: ThreeTreeSteps;
+  /** The coarsest step that casts a shadow: one made for a tree a few pixels
+   * tall is too rough for the ground beside it. */
+  shade: number;
   /** The tree's own limbs, all its thinner wood, and its leaves and its
    * flowers in cells. */
   limbs: Mesh[];
@@ -168,7 +172,7 @@ export class ThreeForest extends Group {
       const box = new Box3().setFromObject(tree).union(twigs.boundingBox!);
       const cells = parts.filter(part => part instanceof InstancedMesh).flatMap(part => cellsOf(part, part.name === "foliage" ? output.foliage! : output.organ!));
       for (const geometry of [...limbs.map(l => l.geometry), twigs, ...steps.steps.flatMap(s => [s.foliage, s.wood])]) handOver(geometry);
-      return { tree, steps, limbs, twigs, cells, box, lists: new Map(), trees: 0 };
+      return { tree, steps, shade: levels.filter(level => level.far).length, limbs, twigs, cells, box, lists: new Map(), trees: 0 };
     });
     this.ready = Promise.all(this.models.map(m => m.tree.ready)).then(() => {});
   }
@@ -293,7 +297,7 @@ export class ThreeForest extends Group {
   /** In groups four times as wide as the tree is drawn in, for the sun alone. */
   private shade(tree: Placed, metre: number, layer: number): void {
     const model = this.models[tree.model], { steps, foliage, wood } = model.steps, k = this.step(model, metre, 4 * this.limits.group);
-    const s = k < 0 ? steps.length - 1 : k;
+    const s = k < 0 ? steps.length - 1 : Math.max(k, model.shade);
     this.list(model, `shade of leaves ${s}`, 0, steps[s].foliage, foliage, layer).add(tree.matrix, model.trees);
     this.list(model, `shade of wood ${s}`, 0, steps[s].wood, wood, layer).add(tree.matrix, model.trees);
   }

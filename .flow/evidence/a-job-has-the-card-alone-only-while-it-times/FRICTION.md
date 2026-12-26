@@ -1,0 +1,3 @@
+# Friction
+
+- **2026-12-26 18:26 CET:** Waiting in the live `telperion-heavy` queue to run the R1 probe (`59065` timing probe `--card`, `145927` pause probe `--share`). An overdue `--card` job (`19922`, waiting 14+ min) sits at the head of Waiting behind a 30-min shared job (`4071584`, `three-steps`) while a `first`-ranked checkout (`033c7d79`) runs shared gate parts back to back (`Card: shared by 2, 4% in use`), holding back all 6 later card jobs. Cost so far: ~7 min wall wait. Remedy: `short-jobs-use-the-card-while-a-long-one-holds-it` (unblocks short shared jobs behind a long one) plus this spec (`a-job-has-the-card-alone-only-while-it-times`, removes `--card` draining).

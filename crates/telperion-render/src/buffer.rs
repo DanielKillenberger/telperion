@@ -462,7 +462,12 @@ pub fn reserve_clamped(
 /// them. The buffer must have been taken with `COPY_SRC`.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn read(gpu: &Gpu, held: &Held) -> Option<Vec<u8>> {
-    let size = held.region().used();
+    read_first(gpu, held.buffer(), held.region().used())
+}
+
+/// The first `size` bytes of `buffer`, the same way.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn read_first(gpu: &Gpu, buffer: &wgpu::Buffer, size: u64) -> Option<Vec<u8>> {
     let readback = Owned::create(
         gpu,
         &wgpu::BufferDescriptor {
@@ -475,7 +480,7 @@ pub fn read(gpu: &Gpu, held: &Held) -> Option<Vec<u8>> {
     let mut encoder = gpu.encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("readback"),
     });
-    encoder.copy_buffer_to_buffer(held.buffer(), 0, &readback, 0, size);
+    encoder.copy_buffer_to_buffer(buffer, 0, &readback, 0, size);
     gpu.submit([encoder.finish()]);
 
     let (sender, receiver) = std::sync::mpsc::channel();
