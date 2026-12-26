@@ -76,7 +76,8 @@ export interface Diagnostics {
   /** The longest way along the wood from its foot, in metres. */
   surfaceAlong: number;
   /** Where the tree's bark starts on its species' map, by its seed: a share of
-   * a turn round the wood and metres along it. */
+   * a turn round the wood and metres along it, to be added to what `barkChart`
+   * says, so that the trees of a species carry their marks apart. */
   barkPlace: [turn: number, rise: number];
   /** What the bark's and the leaf's maps are baked from (`TreeOutput.maps`). */
   maps: MapInputs;
@@ -107,9 +108,7 @@ export interface SurfaceChunk {
   barkAges: Uint8Array;
   /** Where each vertex stands on the bark, four unorm16: the metres along the
    * wood from its foot over `range`, the turn round the limb, the square root
-   * of the limb's radius over `range`, and `range` itself over 1024 m. The
-   * metres and the turn start where the tree's seed puts them, so that
-   * the trees of a species, which share one map, carry their marks apart. */
+   * of the limb's radius over `range`, and `range` itself over 1024 m. */
   barkChart: Uint16Array;
 }
 /** One whole tree in groups of `error` metres. Draw it where `error` times
@@ -359,17 +358,16 @@ export class TreeEngine {
   }
   /** Each wood chunk copied out of the core, chunk by chunk, with the limb
    * of each vertex where the tree was built with motion. */
-  private chunks({ surfaceChunks, surfaceAlong, barkPlace: [turn, rise] }: Diagnostics, motion?: boolean): SurfaceChunk[] {
-    const e = this.e, range = Math.ceil((surfaceAlong + rise) / 1024 * 65535), metres = range / 65535 * 1024;
-    const start = Math.round(turn * 65535), thick = Math.sqrt(surfaceAlong / metres);
+  private chunks({ surfaceChunks, surfaceAlong }: Diagnostics, motion?: boolean): SurfaceChunk[] {
+    const e = this.e, range = Math.round(surfaceAlong / 1024 * 65535);
     const view = <T>(type: new (b: ArrayBuffer, at: number, n: number) => T, chunk: number, field: number) =>
       new type(e.memory.buffer, e.chunk_ptr(chunk, field) >>> 0, e.chunk_len(chunk, field));
     const chart = (coords: Uint16Array, girths: Uint16Array) => {
       const out = new Uint16Array(4 * girths.length);
       girths.forEach((girth, i) => {
-        out[4 * i] = Math.round((coords[2 * i] * surfaceAlong + 65535 * rise) / metres);
-        out[4 * i + 1] = (coords[2 * i + 1] + start) % 65535;
-        out[4 * i + 2] = Math.round(girth * thick);
+        out[4 * i] = coords[2 * i];
+        out[4 * i + 1] = coords[2 * i + 1];
+        out[4 * i + 2] = girth;
         out[4 * i + 3] = range;
       });
       return out;

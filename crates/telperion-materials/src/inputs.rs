@@ -229,11 +229,13 @@ pub fn vary_ch_u32(id: u32, ch: u32) -> [f32; 2] {
 }
 
 /// Where a tree's bark starts on its species' map: the share of a turn round
-/// the wood and the metres along it that its seed adds to every place on it.
+/// the wood and the metres along it that its seed adds to every place on it,
+/// each one of 4,096 steps, so that a forest's row carries both in one lane.
 #[inline]
 pub fn bark_place(seed: u32) -> [f32; 2] {
     let [turn, rise] = vary_ch_u32(seed, 11);
-    [turn, BARK_RISE_M * rise]
+    let step = |x: f32| (x * 4096.0).floor() / 4096.0;
+    [step(turn), BARK_RISE_M * step(rise)]
 }
 
 /// The most metres `bark_place` moves a tree's bark along its wood: many
