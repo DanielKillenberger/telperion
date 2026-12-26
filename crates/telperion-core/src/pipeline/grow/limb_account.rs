@@ -11,7 +11,9 @@ use super::traits::Traits;
 /// limb ever bore, so by it alone a long limb down to one tuft looks cheap.
 ///
 /// A part that does not pay is left out of its bearer's sum, because it goes
-/// by itself: a sound limb is not lost with a poor one it carries.
+/// by itself: a sound limb is not lost with a poor one it carries. A limb
+/// without a leaf has had nothing to earn with, so while it has a live tip,
+/// which stays alive only in light that would pay for leaves, it is not in debt.
 pub(super) fn in_debt(
     arena: &Arena,
     summer: &SummerAssimilate,
@@ -22,15 +24,20 @@ pub(super) fn in_debt(
     let leaf_cost = traits.break_even_c(0.0, r_ls, n_sap);
     let wood_cost = traits.path_unit_cost(n_sap);
     let mut surplus = vec![0.0f64; arena.segs.len()];
+    let mut live_tip = vec![false; arena.segs.len()];
     for (i, s) in arena.segs.iter().enumerate().rev() {
         if !s.alive() {
             continue;
         }
         surplus[i] += arena.seg_leaf_area(i) * (summer.p_mid[i] - leaf_cost)
             - s.sapwood * s.length * wood_cost;
+        live_tip[i] |= s.terminal_alive();
         if s.parent != u32::MAX {
             surplus[s.parent as usize] += surplus[i].max(0.0);
+            live_tip[s.parent as usize] |= live_tip[i];
         }
     }
-    surplus.iter().map(|&s| s <= 0.0).collect()
+    (0..surplus.len())
+        .map(|i| surplus[i] <= 0.0 && !(live_tip[i] && summer.a_above_summer[i] <= 0.0))
+        .collect()
 }

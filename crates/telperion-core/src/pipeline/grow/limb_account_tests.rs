@@ -1,4 +1,4 @@
-use super::arena::Arena;
+use super::arena::{Arena, FLAG_TERMINAL_ALIVE};
 use super::engine::GrowthSession;
 use super::limb_account::in_debt;
 use super::pass2::{run_pass2a_summer, SummerAssimilate};
@@ -119,4 +119,31 @@ fn a_sound_limb_is_not_lost_with_a_poor_one_it_carries() {
     }
     let debt = t.in_debt();
     assert!(debt[poor] && !debt[base]);
+}
+
+/// A side shoot yet to bear its first leaf has earned nothing, and stays
+/// while its tip lives.
+#[test]
+fn a_leafless_shoot_is_kept_by_its_live_tip() {
+    let mut t = Beech::grown();
+    let borne: Vec<bool> = {
+        let mut b = vec![false; t.arena.segs.len()];
+        for s in t.arena.segs.iter().filter(|s| s.alive()) {
+            if s.parent != u32::MAX {
+                b[s.parent as usize] = true;
+            }
+        }
+        b
+    };
+    let end = (1..borne.len())
+        .find(|&i| {
+            let s = &t.arena.segs[i];
+            s.alive() && s.terminal_alive() && !borne[i] && !t.summer.is_main[i]
+        })
+        .unwrap();
+    t.strip(end);
+    t.summer.a_above_summer[end] = 0.;
+    assert!(!t.in_debt()[end]);
+    t.arena.segs[end].flags &= !FLAG_TERMINAL_ALIVE;
+    assert!(t.in_debt()[end]);
 }
