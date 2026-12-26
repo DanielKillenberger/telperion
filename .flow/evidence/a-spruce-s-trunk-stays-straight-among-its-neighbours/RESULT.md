@@ -72,14 +72,54 @@ These tests check a property on chosen trees, and the chosen tree changed. The p
 | `a_cut_leaves_nothing_drawn_inside_it` | a cut spruce has no wood past the cut | 42 | 5 | 87 of 96 cuts | 83 of 96 |
 | `a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole` | a limb without leaves keeps no bare stub | cherry 42, oak 42 | cherry 1, oak 5 | 109 of 142 limbs | 128 of 141 |
 | the same test | a twig outside the cut does not move | the same | the same | cherry 20 and oak 14 of 24 seeds | cherry 20 and oak 14 of 24 |
-| `a_tree_whose_detail_glides_in_stays_as_full` | a 5-year birch keeps 85 % of its cover while its detail glides in | 42 | 44 | 3 of 20 seeds | 3 of 20 |
 | `the_device_draws_a_brushed_twig_where_the_solver_puts_it` | the brush at the outermost twig moves more than 20 points | 42 | 43 | 16 of 20 seeds | 15 of 20 |
 
-One number was lowered, with the host's word (26 Dec 2026): the median bow of the control birch's twigs in `organic_twig_curvature_and_smoothness_across_species`, from 0.100 to 0.090. On master 15 of seeds 35 to 50 already missed 0.100, with a mean of 0.0964; on the branch all 16 do, with a mean of 0.0962 and a least of 0.0931. A rod's is 0.02. The shipped birch stays at 0.100.
+Four bars were lowered, with the host's word (26 Dec 2026), because one tree alone had met them or a measured limit moved. The first three were counted on both sides.
 
-### Two older faults, for a later spec
+| Bar | Old | New | Trees that met the old one on master | Range on master | Range on the branch |
+|---|---|---|---|---|---|
+| Control birch, median bow of its twigs (`organic_twigs`) | 0.100 | 0.090 | 1 of 16 | mean 0.0964 | mean 0.0962, least 0.0931 |
+| Birch of 5 years, share of its cover while its detail glides in (`far_cover`) | 0.85 to 1.10 | 0.63 to 1.31 | 3 of 20 | 0.631 to 1.307 | 0.640 to 1.232 |
+| Made-up compound leaf, colour of its coarsest step (`element_steps`) | 0.06, and 0.08 under one sun | 0.075 and 0.09 | 1 of 20 | up to 0.073 and 0.086 | up to 0.073 and 0.086 |
+| Known brightness limits of single steps on grown trees (`three-steps.mjs`, run by hand) | five entries | 1 to 3 points wider | not counted, one tree each | see its diff | see below |
 
-Both are on master too.
+The shipped birch's bow stays at 0.100. A straight rod's is 0.02.
 
+### Three older faults, for a later spec
+
+All are on master too.
+
+- **A young birch fades and swells while its detail comes in.** At 5 years, in the forest renderer at 30 m, the tree covers down to 63 % of what it covers in full when a quarter of the near detail is in (seed 45: 0.631 on master, 0.640 here). At 60 m it covers up to 31 % too much at every blend (seed 53: 1.307 on master, 1.232 here). 17 of 20 seeds miss 85 to 110 % on both sides. Birches of 40 years and spruces keep within 5 %.
 - **A twig's foot past the cut face.** A side twig at the very end of a cut limb is footed half the limb's radius out along itself, up to 1 cm past the face (`surface/samples.rs`). To see it: spruce at 30 years, seed 7 cut at 0.3 of its height (9.5 mm), seed 9 at 0.6 (6.4 mm), seed 42 with the test's box (1.3 mm); oak at 40 years, seed 2 at 0.6 (5.0 mm).
 - **A bare stub after a cut.** A limb that lost every leaf to a cut can keep a bare twig. To see it, cut at 0.6 of the height: cherry at 26 years, seed 23 (0.18 m) and seed 42 (0.04 m); oak at 40 years, seed 4 (0.44 m) and seed 3 (0.24 m). On master, spruce at 30 years, seed 5 (0.53 m), with the older rising spruce of the tests.
+
+## The release's figures (R6)
+
+The published 0.6.0 against the packed 0.6.1, spruce seed 42, in Node:
+
+| Age | Height m | Triangles, M | Growth ms | Step arrays MB |
+|---|---|---|---|---|
+| 25 | 10.92 → 11.12 | 52.5 → 54.0 | 204 → 211 | 17.3 → 17.8 |
+| 40 | 19.18 → 19.86 | 186.5 → 189.9 | 683 → 692 | 76.3 → 77.4 |
+| 60 | 30.46 → 31.67 | 379.3 → 384.9 | 1,831 → 1,904 | 154.7 → 158.3 |
+
+The README's forest (4,450 spruces of 11 models, 2560x1440, RTX 3080, the card alone, two rounds by turns): each version's frame times lie inside the other's spread, for example from the ground at high quality 32.7 and 36.9 ms before, 36.4 and 34.0 ms after. Triangles are within 2.3 %. So no speed or memory figure in the README changed.
+
+Brightness of the steps against the tree, from `STEPS_TREES=grown npm run test:three -- three-steps`, everything outside 90 to 110 %:
+
+| Tree | Step, distance | With the sun | Against the sun |
+|---|---|---|---|
+| Spruce 25 | 0.10 m, 25 m | 111.0 % | |
+| Spruce 25, WebGPU | 1.13 m, 283 m | | 87.6 % |
+| Spruce 25, WebGPU | 0.80 m, 200 m | | 89.4 % |
+| Spruce 25, WebGPU | 0.40 m, 100 m | | 88.9 % |
+| Spruce 40 | 0.10 m, 25 m | 110.3 % | |
+| Spruce 40 | 0.07 m, 18 m | 112.7 % | |
+| Spruce 40, WebGPU | 0.07 m, 18 m | 111.0 % | |
+| Pine 40 | 0.28 m, 71 m | 86.2 % | |
+| Pine 40 | 0.20 m, 50 m | 89.6 % | |
+| Pine 40, WebGPU | 0.28 m, 71 m | 89.5 % | |
+| Oak 40 | 1.13 m, 283 m | 112.0 % | |
+| Oak 40, WebGPU | 1.13 m, 283 m | 112.4 % | |
+
+The first tree, the small forest and the line of sight of the README ran word for word from the pack with three@0.188 in an empty folder: both pictures are right, no page error, and the line of sight gives 0.527. All 11 families saved by 0.6.0 build in 0.6.1 and equal its presets.
