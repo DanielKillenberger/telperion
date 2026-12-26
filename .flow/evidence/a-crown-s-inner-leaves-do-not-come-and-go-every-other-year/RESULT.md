@@ -118,9 +118,26 @@ Over 5 %, and why:
 
 The host saw these four on three seeds and moved no form row (26 Dec 2026): [beech](european-beech-before-after.jpg), [pine](scots-pine-before-after.jpg), [cherry](yoshino-cherry-before-after.jpg), [laurelin](laurelin-before-after.jpg). Some [thin limbs](thin-limbs-before-after.jpg) are still there: pine 15 has one low limb with a tuft that it did not have before.
 
-**Wood to draw.** The weeping willow's crown keeps more shaded shoots, so its wood curve has 7.4 % more points at age 40 (45,430 to 48,791, mean of 25 seeds). Its cap in `tests/organic_twigs.rs` went from 46,000 to 49,400. No other cap moved.
+**Wood to draw.** The weeping willow's crown keeps more shaded shoots, so its wood curve has 7.4 % more points at age 40 (45,430 to 48,791, mean of 25 seeds). Five other caps in `tests/organic_twigs.rs` were over by less than 5 %: three on the test's own willow, the willow's wood vertices (154,882 to 164,050) and the spruce's curve points (218,442 to 221,214). All six are now 3.2 % over the new figure; the other 42 hold.
 
-BUILD_TIMES
+**Build time.** Whole build with leaves at the preset age, on the CPU, ms. Median of 18 builds before and 18 after, taken in turns beside other light work on the desk:
+
+| Species | Before | After | |
+|---|---|---|---|
+| ordinary | 59 | 60 | +1.4 % |
+| Oregon white oak | 65 | 66 | +0.5 % |
+| Norway spruce | 413 | 429 | +3.8 % |
+| Scots pine | 484 | 496 | +2.6 % |
+| Japanese maple | 208 | 195 | **-6.1 %** |
+| European beech | 185 | 183 | -0.9 % |
+| silver birch | 123 | 124 | +1.3 % |
+| Weeping willow | 179 | 169 | **-5.4 %** |
+| date palm | 56 | 56 | +0.9 % |
+| Yoshino cherry | 258 | 262 | +1.8 % |
+| Telperion | 962 | 889 | **-7.6 %** |
+| Laurelin | 802 | 745 | **-7.0 %** |
+
+The four over 5 % are faster; limbs in debt are shed, so fewer pieces are carried from year to year. That reason is read from the rule, not measured. No species is slower by more than 3.8 %.
 
 ## A leaf life of part of a year
 
