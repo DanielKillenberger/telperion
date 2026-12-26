@@ -43,7 +43,9 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
     ];
     // The mean of three trees, the page's own seed first. The last petals are
     // few: alone, 7 of 25 trees missed their colour at 100 m and 4 did before
-    // leaves were renewed by share, with the same mean, 0.98, on both.
+    // leaves were renewed by share, with the same mean, 0.98, on both. So the
+    // trees may stray as far as the bar on average, up or down, and none alone
+    // more than twice as far.
     let mut trees = Vec::new();
     for seed in [sargent().skeleton.seed, 1, 2] {
         let mut most = [0.0; 2];
@@ -67,29 +69,17 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
             let mean = |of: &dyn Fn(&InSeason) -> f64| -> f64 {
                 same.iter().map(|tree| of(&tree.1[i])).sum::<f64>() / same.len() as f64
             };
-            let share = mean(&|one| one.share);
-            let cover = mean(&|one| one.cover);
-            let missed = mean(&|one| (one.cover - 1.0) * one.share);
+            let (share, cover) = (mean(&|one| one.share), mean(&|one| one.cover));
             let hue = [0, 1, 2].map(|c| mean(&|one| one.hue[c]));
             println!(
                 "{stage} {distance} m x{coarser}: {share:.3} of all, \
                  cover {cover:.3}, colour {hue:.2?}"
             );
-            // The last petals cover a fourteenth of what all do. At 100 m
-            // coarser groups show 0.24 of them where the finest show 0.37,
-            // and those left have 0.84 of their green: too few pixels to
-            // see it by, so 0.8 is enough for this stage.
-            let few = coarser > 1.0 && share < 0.1;
-            let least = if few { 0.8 } else { 0.9 };
-            // Too few to see have no colour to speak of.
-            let off = match part {
-                _ if share < 0.01 => false,
-                Part::Petals => hue.into_iter().any(|c| !(least..=1.1).contains(&c)),
-                // Fruit near by darken as their mesh coarsens, and no haze
-                // lies before them: hardly any blue is left to compare.
-                Part::Fruit => hue[..2].iter().any(|c| !(0.9..=1.3).contains(c)),
+            let off = |of: &dyn Fn(&InSeason) -> f64| -> bool {
+                mean(of) > 1.0 || same.iter().any(|tree| of(&tree.1[i]) > 2.0)
             };
-            if off || missed.abs() > 0.07 {
+            let hues = (0..3).any(|c| off(&|one| one.discoloured(part)[c]));
+            if hues || off(&|one| ((one.cover - 1.0) * one.share).abs() / 0.07) {
                 wrong.push((stage, distance, coarser, cover, hue));
             }
         }
@@ -106,6 +96,31 @@ struct InSeason {
     share: f64,
     cover: f64,
     hue: [f64; 3],
+}
+
+impl InSeason {
+    /// How far each colour is off, 1 at the bar.
+    fn discoloured(&self, part: Part) -> [f64; 3] {
+        // The last petals cover a fourteenth of what all do. At 100 m coarser
+        // groups show 0.24 of them where the finest show 0.37, and those left
+        // have 0.84 of their green: too few pixels to see it by, so 0.8 is
+        // enough for this stage.
+        let few = self.coarser > 1.0 && self.share < 0.1;
+        let (least, most) = match part {
+            Part::Petals if few => (0.8, 1.1),
+            Part::Petals => (0.9, 1.1),
+            // Fruit near by darken as their mesh coarsens, and no haze lies
+            // before them: hardly any blue is left to compare.
+            Part::Fruit => (0.9, 1.3),
+        };
+        [0, 1, 2].map(|c| match self.hue[c] {
+            // Too few to see have no colour to speak of.
+            _ if self.share < 0.01 => 0.0,
+            _ if part == Part::Fruit && c == 2 => 0.0,
+            hue if hue < 1.0 => (1.0 - hue) / (1.0 - least),
+            hue => (hue - 1.0) / (most - 1.0),
+        })
+    }
 }
 
 /// The cherry of `seed` at `phase`, from 50 and from 100 m.

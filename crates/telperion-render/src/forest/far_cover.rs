@@ -371,13 +371,14 @@ fn a_tree_whose_detail_glides_in_stays_as_full() {
 
 /// The mean of three, the preset's own seed first: at 60 m birches cover 1.00
 /// to 1.06 one by one, 1.04 on average, so 3 or 4 of 25 miss the bar by
-/// themselves, before leaves were renewed by share and after.
+/// themselves, before leaves were renewed by share and after. None is off by
+/// more than twice the bar.
 #[test]
 fn a_birch_whose_detail_glides_in_stays_as_full() {
     glides_in_as_full(Preset::SilverBirch, 40.0, &[1, 2], 0.95..=1.05);
 }
 
-/// The mean over the preset's own seed and `more`.
+/// The mean over the preset's own seed and `more`, and each by itself.
 fn glides_in_as_full(preset: Preset, age: f64, more: &[u32], full: RangeInclusive<f64>) {
     let own = preset.parameters().skeleton.seed;
     let mut wrong = Vec::new();
@@ -393,16 +394,19 @@ fn glides_in_as_full(preset: Preset, age: f64, more: &[u32], full: RangeInclusiv
     for (i, &(distance, coarser, blend, _)) in covers[0].iter().enumerate() {
         let cover = covers.iter().map(|one| one[i].3).sum::<f64>() / covers.len() as f64;
         println!("{preset:?} {distance} m x{coarser}, {blend} in: cover {cover:.3}");
-        if !full.contains(&cover) {
+        let twice = 2.0 * full.start() - 1.0..=2.0 * full.end() - 1.0;
+        let astray = |one: &Vec<Step>| -> bool { !twice.contains(&one[i].3) };
+        if !full.contains(&cover) || covers.iter().any(astray) {
             wrong.push((preset, distance, coarser, blend, cover));
         }
     }
     assert!(wrong.is_empty(), "{wrong:?}");
 }
 
-/// The distance, the detail factor, how far its detail is in and its cover, at
-/// each step.
-fn glides(subject: &Subject) -> Vec<(f64, f32, f32, f64)> {
+/// The distance, the detail factor, how far its detail is in and its cover.
+type Step = (f64, f32, f32, f64);
+
+fn glides(subject: &Subject) -> Vec<Step> {
     let scene = under(SUNS[0]);
     let mut forest = subject.stood(0.0, gliding(), scene);
     let mut covers = Vec::new();

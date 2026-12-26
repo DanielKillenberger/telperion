@@ -201,7 +201,7 @@ fn a_furrow_keeps_its_depth_as_the_eye_steps_back() {
         // How far the furrows move the trunk's outline, in metres. A pine's
         // move it by less than a pixel, so one side is chance: with 35 degrees
         // alone 14 of 25 seeds passed, both before leaves were renewed by share
-        // and after, and with the mean of four sides 21 and 22.
+        // and after, and with the mean of four sides 21 and 22. None is smooth.
         let mut from = |azimuth: f64, distance: f64| {
             let camera = tree.look(1.4, azimuth, 0.0, distance);
             let pixel = SPAN * distance / f64::from(SIZE);
@@ -219,7 +219,14 @@ fn a_furrow_keeps_its_depth_as_the_eye_steps_back() {
             moved as f64 / (2 * rows) as f64 * pixel
         };
         let sides = [35.0, 80.0, 125.0, 170.0];
-        let mut depth = |distance| sides.map(|side| from(side, distance)).iter().sum::<f64>() / 4.0;
+        let mut depth = |distance| {
+            let each = sides.map(|side| from(side, distance));
+            assert!(
+                each.iter().all(|&side| side > 0.0),
+                "{preset:?} at {distance} m: a side is smooth, {each:?}"
+            );
+            each.iter().sum::<f64>() / 4.0
+        };
         // By eight metres the furrows move the outline by less than half
         // a pixel, and only the light still shows them.
         let near = depth(1.0);

@@ -149,7 +149,7 @@ Every shipped species keeps its leaves for whole years, so this moves none of th
 
 ## Four tests outside the core that judged one tree
 
-The full gate failed four of them. Each was run on 25 seeds, on master and on this branch. The two laws give the same means, so each failure was the chance of one tree. No bar moved; each test now takes a mean over a fixed set that starts with the tree it had.
+The full gate failed four of them. Each was run on 25 seeds, on master and on this branch. The two laws give the same means, so each failure was the chance of one tree. No bar moved; each test now takes a mean over a fixed set that starts with the tree it had. So that a mean hides no fault of one tree, no birch or cherry may be off by more than twice the bar by itself, a cherry counts its errors up and down alike, and no side of the trunk may be smooth.
 
 | Test, bar | Seeds that pass alone, master / here | Mean, master / here | Now |
 |---|---|---|---|
