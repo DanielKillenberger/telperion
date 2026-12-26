@@ -42,7 +42,8 @@ describe('the text of a release page', () => {
 
   it('is refused for a link it cannot make absolute', () => {
     expect(() => of('[a](<docs/sight.md>)\n')).toThrow('another form');
-    expect(() => of('[a][b]\n\n[b]: docs/sight.md\n')).toThrow('another form');
+    for (const link of ['[a][b]', '[b][]', '[b]']) expect(() => of(`${link}\n\n### Fixed\n\n[b]: docs/sight.md\n`), link).toThrow('another form');
+    expect(of('`steps[0]`\n')).toContain('`steps[0]`');
   });
 
   it('is refused for a version with no section or an empty opening', () => {
