@@ -10,9 +10,10 @@ export const LIMB = 0.05;
  * the eye, the way from it to the target, the target's radius, and at
  * `LIGHT` the share of the target left in view so far. A ball that an uneven
  * scale stretches has at `AXES` its three half axes squared, and its longest
- * as the radius; a round one has 0 there. */
+ * as the radius; a round one has 0 there. The last two are `stretch`'s. */
 export type Line = Float64Array;
-export const LIGHT = 7, AXES = 8;
+export const LIGHT = 7, AXES = 8, NUMBERS = 13;
+const ALONG = 11;
 const ROOT = 0xffffffff;
 
 /** Calls `each` with every wood segment: its two nodes and its radii there. */
@@ -63,17 +64,31 @@ function around(held: number[][]): { sphere: number[]; axis: number } {
 /** The share of a uniform ball below `x`, in radii from its centre. */
 const below = (x: number): number => x <= -1 ? 0 : x >= 1 ? 1 : (2 + x * (3 - x * x)) / 4;
 
-/** The share of a ball `reach` wide that a limb `thick` wide covers from `away`. */
-const share = (away: number, thick: number, reach: number): number => {
-  const wide = 1 / (reach + 1e-9);
-  return below((away + thick) * wide) - below((away - thick) * wide);
-};
+/** The share of a stretched ball that the limb at `k` covers, left at `ALONG`
+ * of `line`, where `shade` put how far along the line and along the limb the
+ * two are closest. It stands apart so that `shade` stays small and fast. */
+function stretch(N: Float64Array, k: number, line: Line): void {
+  const dx = line[3], dy = line[4], dz = line[5], ax = line[AXES], ay = line[AXES + 1], az = line[AXES + 2], s = line[ALONG], t = line[ALONG + 1];
+  const ex = N[k + 7], ey = N[k + 8], ez = N[k + 9], wx = line[0] - N[k + 4] + dx * s - ex * t, wy = line[1] - N[k + 5] + dy * s - ey * t, wz = line[2] - N[k + 6] + dz * s - ez * t;
+  const gap = wx * wx + wy * wy + wz * wz, away = Math.sqrt(gap), thick = N[k + 11] + N[k + 12] * t;
+  // As wide as it is on the way to the limb. Where the two touch, or past the
+  // limb's end, its width square to both the line and the limb counts, past
+  // the end the less covered of the two. A limb in the line has no such side.
+  let to = gap > 1e-12 ? Math.sqrt((wx * wx * ax + wy * wy * ay + wz * wz * az) / gap) : 0, across = to;
+  if (to === 0 || t === 0 || t === 1) {
+    const cx = dy * ez - dz * ey, cy = dz * ex - dx * ez, cz = dx * ey - dy * ex, side = cx * cx + cy * cy + cz * cz;
+    across = side > 1e-12 * (dx * dx + dy * dy + dz * dz) * N[k + 10] ? Math.sqrt((cx * cx * ax + cy * cy * ay + cz * cz * az) / side) : to || line[6];
+    to = to || across;
+  }
+  const one = 1 / (across * s + 1e-9), two = 1 / (to * s + 1e-9);
+  line[ALONG] = Math.min(below((away + thick) * one) - below((away - thick) * one), below((away + thick) * two) - below((away - thick) * two));
+}
 
 /** Takes from the light left on `line` the share of the target that the worst
  * limb covers. */
 export function shade({ nodes: N, next }: Limbs, line: Line): void {
   const ox = line[0], oy = line[1], oz = line[2], dx = line[3], dy = line[4], dz = line[5], radius = line[6];
-  const ax = line[AXES], ay = line[AXES + 1], az = line[AXES + 2];
+  const stretched = line[AXES] > 0;
   const square = dx * dx + dy * dy + dz * dz, inverse = 1 / square, end = next.length;
   // A ball misses the cone where its way off the line, foreshortened by the
   // cone's slope, is more than its radius and the cone's own beside it. A
@@ -96,17 +111,13 @@ export function shade({ nodes: N, next }: Limbs, line: Line): void {
     if (t < 0) { t = 0; s = -c * inverse; } else if (t > 1) { t = 1; s = (b - c) * inverse; }
     s = s < 0 ? 0 : s > 1 ? 1 : s;
     const wx = rx + dx * s - ex * t, wy = ry + dy * s - ey * t, wz = rz + dz * s - ez * t;
-    const away = Math.sqrt(wx * wx + wy * wy + wz * wz), thick = N[k + 11] + N[k + 12] * t;
-    let cover: number;
-    if (ax > 0) {
-      // A stretched ball is as wide as it is square to both the line and the
-      // limb. Past a limb's end the way to that end counts as well, and the
-      // less covered of the two. A limb that lies in the line has no side.
-      const cx = dy * ez - dz * ey, cy = dz * ex - dx * ez, cz = dx * ey - dy * ex, side = cx * cx + cy * cy + cz * cz, gap = away * away;
-      const to = away > 1e-6 ? Math.sqrt((wx * wx * ax + wy * wy * ay + wz * wz * az) / gap) : 0;
-      const across = side > 1e-12 * square * long ? Math.sqrt((cx * cx * ax + cy * cy * ay + cz * cz * az) / side) : to || radius;
-      cover = Math.min(share(away, thick, across * s), share(away, thick, (to || across) * s));
-    } else cover = share(away, thick, radius * s);
+    const away = Math.sqrt(wx * wx + wy * wy + wz * wz), thick = N[k + 11] + N[k + 12] * t, wide = 1 / (radius * s + 1e-9);
+    let cover = below((away + thick) * wide) - below((away - thick) * wide);
+    if (stretched && cover > 0) {
+      line[ALONG] = s; line[ALONG + 1] = t;
+      stretch(N, k, line);
+      cover = line[ALONG];
+    }
     if (cover > worst) worst = cover;
     if (worst > 0.999) break;
   }

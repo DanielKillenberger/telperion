@@ -17,7 +17,7 @@ import type { TreeOutput } from "../browser/core";
 import { crown, dim, type Crown } from "./crown";
 import { drawnPieces } from "./drawn";
 import { HIDDEN } from "./forest";
-import { AXES, LIGHT, limbs, shade, type Limbs, type Line } from "./limbs";
+import { AXES, LIGHT, limbs, NUMBERS, shade, type Limbs, type Line } from "./limbs";
 
 export { SightForest } from "./forest";
 
@@ -45,7 +45,7 @@ export interface SightBlocker extends Seen {
 }
 
 /** The line a query is about, in the tree's own space. */
-const line: Line = new Float64Array(AXES + 3);
+const line: Line = new Float64Array(NUMBERS);
 
 /** One built tree's answers, in its own space. Every instance of the same
  * model shares it. */
