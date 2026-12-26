@@ -274,6 +274,7 @@ pub(super) fn trim(
             &limbs.tip,
             light,
             &limbs.first,
+            &limbs.faces,
             age,
             stem_share,
             traits,

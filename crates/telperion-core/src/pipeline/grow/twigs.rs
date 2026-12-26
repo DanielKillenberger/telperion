@@ -5,6 +5,7 @@
 //! optical-area foliage packing. Zero species branches.
 
 use super::arena::{try_mark_main_stem, Arena};
+use super::convert::BEHIND_FACE;
 use super::damage::SLIVER_M;
 use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan};
 use super::light::LightField;
@@ -1066,6 +1067,25 @@ fn grow_shoot(
     Ok(())
 }
 
+/// The joint a twig nearest to `joint` stands on: that one, or where a cut face
+/// ends the run within `BEHIND_FACE` of it, the first one down that is clear.
+fn behind_face(tree: &Tree, faces: &[u32], mut joint: u32) -> u32 {
+    let run = |n: u32| tree.nodes[n as usize].branch;
+    let Ok(at) = faces.binary_search_by_key(&run(joint), |&face| run(face)) else {
+        return joint;
+    };
+    let face = &tree.nodes[faces[at] as usize];
+    let clear = BEHIND_FACE * face.radius;
+    while run(joint) == face.branch {
+        let node = &tree.nodes[joint as usize];
+        match node.parent {
+            Some(down) if node.position.distance(face.position) < clear => joint = down,
+            _ => break,
+        }
+    }
+    joint
+}
+
 fn bloom_tip(tree: &mut Tree, node: u32, share: f64) -> Result<()> {
     tree.blooms.try_reserve(1).map_err(|_| Error::Memory {
         store: "twig layer",
@@ -1078,6 +1098,7 @@ fn bloom_tip(tree: &mut Tree, node: u32, share: f64) -> Result<()> {
 /// Append carried light-guided meso-twigs to `tree` and return the `CarriedCrown` for Stage 4.
 /// Below the detail floor a primary has one straight bearing edge.
 /// Dropping whole shoots would thin the crown before prefix selection.
+/// `faces` holds the cut faces of the limbs, by run (`LimbWood`).
 /// `shears` holds the cut in progress, where one is.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn append_carried_twigs(
@@ -1087,6 +1108,7 @@ pub(super) fn append_carried_twigs(
     seg_nodes: &[u32],
     light: &LightField,
     first_nodes: &[u32],
+    faces: &[u32],
     age: u32,
     stem_share: f64,
     traits: &Traits,
@@ -1296,6 +1318,7 @@ pub(super) fn append_carried_twigs(
                     distance(a).total_cmp(&distance(b))
                 })
                 .unwrap();
+            let par_node = behind_face(tree, faces, par_node);
             let pos = tree.nodes[par_node as usize].position;
             let p = [pos.x, -pos.z, pos.y];
             let bn = unit_or(cross(h, sd), any_perp(h));
