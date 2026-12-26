@@ -224,7 +224,7 @@ async function walk(kind) {
   assert.match(await last.textContent(), /^Yours is next/);
   assert(await dialog.getByRole("button", { name: "Close", exact: true }).isVisible());
   await shot("yours-is-next");
-  await last.click();
+  await last.getByRole("button", { name: "Make a tree", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   assert.equal(await page.locator(".tabs").getByRole("button", { name: "Sculpt" }).getAttribute("aria-pressed"), "true");
   await stands(page);

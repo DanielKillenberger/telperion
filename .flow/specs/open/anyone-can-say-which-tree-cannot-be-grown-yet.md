@@ -33,6 +33,12 @@ Part of `telperion-1-0`.
 - Checked on 26 Dec 2026 at master: publishing a tree works for anybody (`apps/studio/AddTree.tsx`, `anyone-can-add-their-own-tree-to-the-library`), and an AI client can prove a gap and file or hand over the issue (`workers/mcp/src/gap.ts`). There is no `CONTRIBUTING.md`, no issue form, no label for gaps, and the Studio has no link to report anything. So a person without an AI client has no way to say what is missing.
 - A link to a filled-in issue rather than sending it for the person: it needs no credential of ours, and people see what becomes public under their name (host).
 - "Any tree imaginable" is the direction, not a claim. STRATEGY.md already names every species, real and legendary, as the long goal, and says that every gap found names the next generator spec.
+- The link opens GitHub's own form for such a tree with its boxes filled in, so the label comes from the form and needs no right of the person (builder, 26 Dec 2026).
+- GitHub's sign-in page carries the link percent-encoded once more. Measured on 26 Dec 2026 with made-up text: 6,802 characters in that form came through, 7,002 failed, and at 8,102 the words were lost without a message. The Studio stays under 6,000. Past that it first leaves the list of changed parameters to the address, then has the person copy the rest before GitHub opens (builder, 26 Dec 2026).
+- The address of a planted gift, and a look kept on one computer, never enter a report: the tree is written out in full instead. Obstacles and cuts are named, since no address holds them (builder, 26 Dec 2026).
+- The version is the release and the commit of the page, because two builds of one release can grow different trees (builder, 26 Dec 2026).
+- Only one label is new, `cannot be grown yet`. The other two forms use `bug` and `enhancement`, which exist (builder, 26 Dec 2026).
+- GitHub reads issue forms from the default branch only. Until the merge the filled-in form is shown by a stand-in made from the same file and the real link (builder, 26 Dec 2026).
 
 ## Open Questions
 

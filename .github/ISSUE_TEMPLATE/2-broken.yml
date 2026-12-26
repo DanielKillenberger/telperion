@@ -1,0 +1,31 @@
+name: Something is broken
+description: It stopped, looks wrong, or does not do what it says.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      description: What did you do, and what did you see? If there was a message, copy it here.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+  - type: input
+    id: address
+    attributes:
+      label: Where did it happen?
+      description: If it was on our website, copy the address from the top of your browser.
+  - type: input
+    id: device
+    attributes:
+      label: What do you use?
+      description: Your computer or phone, and your browser. If you use Telperion in your own project, its version.
+      placeholder: Windows laptop, Chrome
+  - type: textarea
+    id: picture
+    attributes:
+      label: A picture of it
+      description: If it can be seen, drag a screenshot into this box.

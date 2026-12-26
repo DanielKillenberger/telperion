@@ -34,11 +34,12 @@ function Added({ url }: { url: string }) {
   </div>;
 }
 
-function Browser({ select, mine, make }: {
+function Browser({ select, mine, make, report }: {
   select(params: GrowerParams): void;
   /** The tree this visit added, marked as new. */
   mine?: string;
   make(): void;
+  report(): void;
 }) {
   const [q, search] = useState("");
   const [tier, filter] = useState("");
@@ -166,8 +167,13 @@ function Browser({ select, mine, make }: {
         {c.scientific_name && <span>{c.scientific_name}</span>}
         <span>{c.tier === "official" ? "Official" : c.author}</span>
       </button>)}
-        {(!fetching || !!cards.length) && !more && <button className="next" onClick={make}>
-          <Icon name="grow"/><strong>Yours is next</strong><span>Make a tree of your own</span></button>}
+        {(!fetching || !!cards.length) && !more && <div className="next">
+          <strong>Yours is next</strong>
+          <p>The species we know are only landmarks. Add a tree you found between them, or a species you made.</p>
+          <p>Some trees cannot be grown yet. Tell us which one you miss. We try to grow it, and what is really missing goes on our list. It may wait there for a while.</p>
+          <div className="line"><button className="accent" onClick={make}><Icon name="grow"/>Make a tree</button>
+            <button onClick={report}>Tell us what is missing</button></div>
+        </div>}
       </div>
       {fetching && !cards.length && <p>Searching…</p>}
       {more && <button ref={end} disabled={fetching} onClick={() => next(more)}>Load more</button>}
@@ -206,7 +212,7 @@ export interface Hold { say: string; act?: string; run?(): void }
     it. `citations` are the sources the Fit timeline holds for the rows its
     current step moved, published with the tree as its row citations. `ask`
     counts an AI client's requests for the form, which starts it afresh. */
-export function LibraryDialog({ mode, open, close, params, citations, draft, ask, blend, hold, session, make, select, keep }: {
+export function LibraryDialog({ mode, open, close, params, citations, draft, ask, blend, hold, session, make, report, select, keep }: {
   mode: LibraryMode | null;
   open(mode: LibraryMode): void;
   close(): void;
@@ -219,8 +225,9 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
   hold: Hold | null;
   /** Whether an AI client or a fit still works on the draft's tree. */
   session: boolean;
-  /** Where the last tile leads. */
+  /** Where the last tile leads: to making a tree, or to saying which one cannot be made. */
   make(): void;
+  report(): void;
   select(params: GrowerParams): void;
   /** The tree on the canvas is the library's now, under this name. */
   keep(params: GrowerParams): void;
@@ -263,7 +270,7 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
     {mode === "browse" && <>
       {added && <Added url={added}/>}
       <Browser mine={mine} select={next => { close(); select(next); }}
-        make={make}/>
+        make={make} report={report}/>
     </>}
     {mode === "add" && hold && <>
       <p className="plain" role="status">{hold.say}</p>

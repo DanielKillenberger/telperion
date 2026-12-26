@@ -119,6 +119,12 @@ The page stands still for a few seconds while the models grow. A game grows them
 - What a tree hides from a player: [line of sight](#line-of-sight).
 - Only the meshes, without three.js: [below](#the-generator-on-its-own).
 
+## Add a tree, or tell us what is missing
+
+The species we know are only landmarks in one continuous space of trees. Did you find a tree between them, or make a species of your own? [Open Tree Studio](https://telperion.killenberger.com) and choose **Add to library**.
+
+Some trees cannot be grown yet. If yours is one of them, choose **Can’t get the tree you want? Tell us** in Tree Studio, or [write a report](https://github.com/DanielKillenberger/telperion/issues/new/choose). We try to grow it ourselves and answer you there. What is really missing goes on our list of things to build. A report may wait, and we promise no date. [More about it](https://github.com/DanielKillenberger/telperion/blob/master/CONTRIBUTING.md).
+
 ## What the trees can do
 
 In Tree Studio, choose **Backlight** or **Low sun** and look toward the sun through the crown. Under **Scene → Volumetric sunlight**, adjust fog density, height and forward scattering. Daylight and Overcast skip the volume pass. In Landscape, compare Golden Hour and Morning Mist with Clear Noon. Both views spread bright highlights through four levels of bloom before tone mapping.
