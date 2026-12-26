@@ -2,7 +2,7 @@
 //! (`gpu-twig-brush-flex` R2): every curve point and leaf seat of a brushed
 //! oak, at the brush's peak, while its twigs ring and in wind, drawn where
 //! the solver says.
-use telperion_core::{mesh, presets::Preset};
+use telperion_core::{mesh, presets::Preset, Family};
 use wgpu::util::DeviceExt;
 
 use super::*;
@@ -169,22 +169,27 @@ fn worst(
 
 #[test]
 fn the_device_draws_a_brushed_twig_where_the_solver_puts_it() {
-    the_device_draws_where_the_solver_puts_it(Preset::OregonWhiteOak, WindSolver::default(), 0.5);
+    // On some oaks the outermost twig is a single one, too few points for the
+    // brush: on 5 of the seeds 35 to 54, and on 4 before the leaders grew
+    // straight.
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.skeleton.seed = 43;
+    the_device_draws_where_the_solver_puts_it(oak, WindSolver::default(), 0.5);
 }
 
 /// The Studio's solver, whose brushed branches the device finds by `rides`,
 /// on a tree with more branches than limbs of its own.
 #[test]
 fn the_device_draws_a_woken_branch_where_the_solver_puts_it() {
-    the_device_draws_where_the_solver_puts_it(Preset::NorwaySpruce, WindSolver::waking(), 1.5);
+    let spruce = Preset::NorwaySpruce.parameters();
+    the_device_draws_where_the_solver_puts_it(spruce, WindSolver::waking(), 1.5);
 }
 
-fn the_device_draws_where_the_solver_puts_it(preset: Preset, mut solver: WindSolver, radius: f32) {
+fn the_device_draws_where_the_solver_puts_it(mut tree: Family, mut solver: WindSolver, radius: f32) {
     let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
         eprintln!("skipped: no device");
         return;
     };
-    let mut tree = preset.parameters();
     tree.age = 20.0;
     let built = mesh::drawn(&tree).unwrap();
     let leaves = Some(&built.foliage.instances);

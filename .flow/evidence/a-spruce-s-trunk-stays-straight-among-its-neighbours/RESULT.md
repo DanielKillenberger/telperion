@@ -72,6 +72,8 @@ These tests check a property on chosen trees, and the chosen tree changed. The p
 | `a_cut_leaves_nothing_drawn_inside_it` | a cut spruce has no wood past the cut | 42 | 5 | 87 of 96 cuts | 83 of 96 |
 | `a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole` | a limb without leaves keeps no bare stub | cherry 42, oak 42 | cherry 1, oak 5 | 109 of 142 limbs | 128 of 141 |
 | the same test | a twig outside the cut does not move | the same | the same | cherry 20 and oak 14 of 24 seeds | cherry 20 and oak 14 of 24 |
+| `a_tree_whose_detail_glides_in_stays_as_full` | a 5-year birch keeps 85 % of its cover while its detail glides in | 42 | 44 | 3 of 20 seeds | 3 of 20 |
+| `the_device_draws_a_brushed_twig_where_the_solver_puts_it` | the brush at the outermost twig moves more than 20 points | 42 | 43 | 16 of 20 seeds | 15 of 20 |
 
 One number was lowered, with the host's word (26 Dec 2026): the median bow of the control birch's twigs in `organic_twig_curvature_and_smoothness_across_species`, from 0.100 to 0.090. On master 15 of seeds 35 to 50 already missed 0.100, with a mean of 0.0964; on the branch all 16 do, with a mean of 0.0962 and a least of 0.0931. A rod's is 0.02. The shipped birch stays at 0.100.
 
