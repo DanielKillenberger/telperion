@@ -64,6 +64,7 @@ The beech's total moves too: 90,602, 90,658, 96,896, 97,592, 90,740, 103,580, 84
 - **No form row moved (parent chat, 26 Dec 2026):** beech, pine, cherry and laurelin change by more than 5 % in leaves; each has its reason in the result.
 - **Tests that judge one tree (parent chat, 26 Dec 2026):** a seed may change when the share of 24 or 25 seeds that pass is measured on both laws and written in the test; what the test promises may not. Six wood caps rose to 3.2 % over the new figure.
 - **Library species over 2 %** get no further law work here (parent chat, 26 Dec 2026).
+- **R8 (owner, 26 Dec 2026):** saw the film and every picture, hawthorn and pine included: "Yes, take it".
 - Result and figures: `.flow/evidence/a-crown-s-inner-leaves-do-not-come-and-go-every-other-year/RESULT.md`.
 - Repeating the measure: `build` the preset at ages a to a+n with foliage, decode the leaf positions, count per 0.5 m cell.
 
