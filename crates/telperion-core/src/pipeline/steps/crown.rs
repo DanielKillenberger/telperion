@@ -19,6 +19,13 @@ use crate::{
 };
 use std::ops::Range;
 
+mod balance;
+mod lie;
+
+pub(super) use balance::balance;
+use lie::Lie;
+pub(super) use lie::Sum;
+
 /// The share whose multiples lie evenly between nought and one.
 const GOLDEN: f64 = 0.618_033_988_749_894_9;
 
@@ -38,21 +45,15 @@ pub(super) struct Crown<'a> {
     held: (Vec3, Vec3),
     /// Where each one's coarsest mesh lies, weighted by its area.
     spreads: Vec<Spread>,
-}
-
-/// The leaves of a group together.
-#[derive(Clone, Copy)]
-pub(super) struct Sum {
-    whole: Spread,
-    /// Where their own long axes point, added up.
-    along: Vec3,
-    largest: u32,
+    /// What the faces of its leaf look at, for `balance`.
+    looks: Vec<Vec3>,
 }
 
 /// The pieces of one step: the placements each stands for.
 pub(super) struct Pieces {
     pub(super) order: Vec<u32>,
     pub(super) groups: Vec<Range<usize>>,
+    lies: Vec<Lie>,
 }
 
 impl Pieces {
@@ -94,14 +95,12 @@ impl<'a> Crown<'a> {
             facing: None,
             held: (low.lerp(high, 0.5), (high - low) * 0.5),
             spreads: Vec::new(),
+            looks: Vec::new(),
         };
         let all = crown.meshes[0].len();
-        let whole = crown.piece([255, 255], all);
-        let open = Spread::of(&whole);
+        let open = Spread::of(&crown.piece([255, 255], all));
         if bare == 0 {
-            let along = open.axes(Vec3::Y, Vec3::Z).0[0];
-            let looks = crown.meshes[0].looks(&whole);
-            crown.facing = Facing::of(element, along, looks);
+            crown.facing = crown.faced();
         }
         crown.spreads = (0..crown.matrices.len())
             .map(|i| {
@@ -117,6 +116,13 @@ impl<'a> Crown<'a> {
             })
             .collect();
         Some(crown)
+    }
+
+    /// How the blades of its coarsest mesh lean.
+    fn faced(&self) -> Option<Facing> {
+        let whole = self.piece([255, 255], self.meshes[0].len());
+        let along = Spread::of(&whole).axes(Vec3::Y, Vec3::Z).0[0];
+        Facing::of(self.element, along, self.meshes[0].looks(&whole))
     }
 
     pub(super) fn len(&self) -> usize {
@@ -153,8 +159,8 @@ impl<'a> Crown<'a> {
         self.mesh(stage).first(parts).0.iter().map(of).collect()
     }
 
-    /// Covers what all of them cover, each drawn in full.
-    pub(super) fn cover(&self, cover: &mut Cover) {
+    /// Covers in each of `covers` what all of them cover, each drawn in full.
+    pub(super) fn cover(&self, covers: &mut [Cover]) {
         let mut solids: Vec<([u8; 2], Solid)> = Vec::new();
         for &i in &self.drawn {
             let i = i as usize;
@@ -179,9 +185,12 @@ impl<'a> Crown<'a> {
             };
             let (middle, half) = self.held;
             let half = [sides[0] * half.x, sides[1] * half.y, sides[2] * half.z];
-            cover.sights(transform_point(m, middle), half, |from, to, past| {
-                solid.meets(own(from - at), own(to), past)
-            });
+            for cover in &mut *covers {
+                cover.sights(transform_point(m, middle), half, |to| {
+                    let (to, own) = (own(to), &own);
+                    move |from, past| solid.meets(own(from - at), to, past)
+                });
+            }
         }
     }
 
@@ -204,37 +213,20 @@ impl<'a> Crown<'a> {
     /// Its groups at most `size` metres across.
     pub(super) fn pieces(&self, size: f64) -> Pieces {
         let boxes = self.boxes(size);
-        Pieces {
+        let mut pieces = Pieces {
             groups: boxes.groups(size),
             order: boxes.order,
-        }
-    }
-
-    /// All of a group's leaves together, whose own first axis is `long`.
-    fn sum(&self, group: &[u32], long: Vec3) -> Sum {
-        let one = |&i: &u32| {
-            let m = &self.matrices[i as usize];
-            Sum {
-                whole: self.spreads[i as usize],
-                along: transform_point(m, long) - transform_point(m, Vec3::ZERO),
-                largest: i,
-            }
+            lies: Vec::new(),
         };
-        let all = group.iter().map(one).reduce(|a, b| self.both(a, b));
-        all.expect("a group holds a leaf")
-    }
-
-    fn both(&self, a: Sum, b: Sum) -> Sum {
-        let amount = |s: &Sum| self.spreads[s.largest as usize].amount;
-        Sum {
-            whole: a.whole.with(&b.whole),
-            along: a.along + b.along,
-            largest: if amount(&b) > amount(&a) {
-                b.largest
-            } else {
-                a.largest
-            },
-        }
+        let mut lies = Vec::with_capacity(pieces.len());
+        let largest = pieces.groups.iter();
+        let largest = largest.map(|g| self.largest(&pieces.order[g.clone()]));
+        self.each(&pieces, largest, |_, group, _, _, own| {
+            let sum = self.sum(group, own.axes[0]);
+            lies.push(self.lie(group, sum, own));
+        });
+        pieces.lies = lies;
+        pieces
     }
 
     /// The largest of a group, which the piece takes its colour from.
@@ -248,46 +240,30 @@ impl<'a> Crown<'a> {
             .unwrap_or(0)
     }
 
-    /// The piece that stands for `group`: as long as the group from end to
-    /// end, so a tip keeps its height, and `wide` times as wide as the leaves
-    /// of it cover, at most as the group is. It has `share` of a leaf's area.
-    fn fit(&self, group: &[u32], sum: &Sum, own: &Own, share: f64, wide: f64) -> Fit {
-        let (axes, reach) = (own.axes, own.reach);
-        let Sum { whole, along, .. } = *sum;
-        let m = &self.matrices[sum.largest as usize];
-        let facing = transform_point(m, axes[2]) - transform_point(m, Vec3::ZERO);
-        let (mut to, mut spread) = whole.axes(along, facing);
-        // It lies as its leaves lie: the light falls on it as it does on them.
-        let across = facing - to[0] * facing.dot(to[0]);
-        if across.length() > 1e-3 * facing.length() {
-            to[2] = across.normalized();
-        }
-        to[1] = to[2].cross(to[0]);
-        (spread[1], spread[2]) = (whole.along(to[1]), whole.along(to[2]));
-        let (mut low, mut high) = (f64::MAX, f64::MIN);
-        for &i in group {
-            let one = &self.spreads[i as usize];
-            let at = (one.middle - whole.middle).dot(to[0]);
-            let size = one.along(to[0]) / reach[0];
-            low = low.min(at + own.ends[0] * size);
-            high = high.max(at + own.ends[1] * size);
-        }
-        let long = (high - low) / (own.ends[1] - own.ends[0]);
-        // A flat leaf has no depth to stretch: it keeps its length's measure.
-        let by = |k: usize| match reach[k] > 0.02 * reach[0] {
-            true => spread[k] / reach[k],
-            false => spread[0] / reach[0],
-        };
-        // A few leaves far apart cover little of the group they span, and the
-        // piece no more: it is as wide as their area makes it.
-        let wide = wide * (whole.amount / (long * by(1)).max(1e-12)).min(1.0);
-        Fit {
-            from: own.spread.middle,
-            middle: whole.middle + to[0] * (low - own.ends[0] * long),
-            own: axes,
-            to,
-            by: [long, wide * by(1), wide * by(2).min(by(1))],
-            layers: whole.amount / (share * long * wide * by(1)).max(1e-12),
+    /// Calls `each` with every piece's number, its group, whose `largest` is
+    /// given, its mesh, how many parts of that it has and what share they are,
+    /// and its own shape.
+    fn each(
+        &self,
+        pieces: &Pieces,
+        largest: impl Iterator<Item = u32>,
+        mut each: impl FnMut(usize, &[u32], (&Mesh, usize), f64, &Own),
+    ) {
+        let whole = |parts| Own::of(self.piece([255, 255], parts));
+        let grown: Vec<Own> = (1..=self.meshes[0].len()).map(whole).collect();
+        for (k, (group, largest)) in pieces.groups.iter().zip(largest).enumerate() {
+            let group = &pieces.order[group.clone()];
+            let stage = self.stage(largest as usize);
+            let mesh = self.mesh(stage);
+            let parts = mesh.parts(group.len()).max(1);
+            let developed;
+            let own = if self.instances.development.is_empty() {
+                &grown[parts - 1]
+            } else {
+                developed = Own::of(self.piece(stage, parts));
+                &developed
+            };
+            each(k, group, (mesh, parts), mesh.share(stage, parts), own);
         }
     }
 
@@ -298,24 +274,11 @@ impl<'a> Crown<'a> {
         wide: f64,
         mut each: impl FnMut(&[u32], (&[u32], &[u32]), &[Vec3], &Fit),
     ) {
-        let whole = |parts| Own::of(self.piece([255, 255], parts));
-        let grown: Vec<Own> = (1..=self.meshes[0].len()).map(whole).collect();
-        for group in &pieces.groups {
-            let group = &pieces.order[group.clone()];
-            let stage = self.stage(self.largest(group) as usize);
-            let mesh = self.mesh(stage);
-            let parts = mesh.parts(group.len()).max(1);
-            let developed;
-            let own = if self.instances.development.is_empty() {
-                &grown[parts - 1]
-            } else {
-                developed = Own::of(self.piece(stage, parts));
-                &developed
-            };
-            let sum = self.sum(group, own.axes[0]);
-            let fit = self.fit(group, &sum, own, mesh.share(stage, parts), wide);
+        let largest = pieces.lies.iter().map(|l| l.sum.largest);
+        self.each(pieces, largest, |k, group, (mesh, parts), share, own| {
+            let fit = self.fit(&pieces.lies[k], own, share, wide);
             each(group, mesh.first(parts), &own.points, &fit);
-        }
+        });
     }
 
     /// How far the largest element reaches from its middle.
@@ -343,7 +306,7 @@ impl<'a> Crown<'a> {
 
     /// Where a piece drawn with `stamp` stands for the `group` of that `sum`.
     pub(super) fn stood(&self, group: &[u32], sum: &Sum, stamp: &Stamp) -> Fit {
-        self.fit(group, sum, &stamp.own, 1.0, 1.0)
+        self.fit(&self.lie(group, *sum, &stamp.own), &stamp.own, 1.0, 1.0)
     }
 
     /// The piece for `group`, which lies at `leaves` in the crown's order.

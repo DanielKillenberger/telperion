@@ -378,10 +378,11 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         // The wood's chunks, each read field by field through `chunk_ptr`.
         "surfaceAlong":out.surface.as_ref().map_or(0.,|s|s.along),
         "surfaceChunks":out.surface.as_ref().map_or(0,|s|s.chunks.len()),
-        // Each step's size and the first of its vertices that is a flower's;
+        // Each step's size, whether it is for a tree a few pixels tall, and
+        // the first of its vertices that is a flower's;
         // its buffers are read field by field through `step_ptr`.
         "twigs":out.twigs.as_ref().map(|t| json!({"error":t.error,"under":t.under})),
-        "steps":out.steps.iter().map(|s| json!({"error":s.error,"flowers":s.foliage.flowers})).collect::<Vec<_>>(),
+        "steps":out.steps.iter().map(|s| json!({"error":s.error,"far":s.far,"flowers":s.foliage.flowers})).collect::<Vec<_>>(),
         // What `bake` draws the bark's and the leaf's maps from.
         "maps":{"bark":BarkBakeInputs::from_material(&material).values,"leaf":leaf_maps.map(|m|m.values),"margin":margin,"marks":marks},
         "foliageBounds":leaf_bounds,

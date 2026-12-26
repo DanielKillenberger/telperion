@@ -45,6 +45,11 @@ struct Strays {
     wood: f64,
 }
 
+fn points(p: &[f32]) -> Vec<Vec3> {
+    let point = |p: &[f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
+    p.as_chunks::<3>().0.iter().map(point).collect()
+}
+
 /// Seen from eight sides, each off the ones the steps are solved on.
 fn strays(g: &Grown) -> Vec<Strays> {
     let flowers = g.organ.as_ref().map(|o| (&o.element, &o.instances));
@@ -58,13 +63,9 @@ fn strays(g: &Grown) -> Vec<Strays> {
         tree.crowns
             .iter()
             .flatten()
-            .for_each(|c| c.cover(&mut full));
+            .for_each(|c| c.cover(std::slice::from_mut(&mut full)));
         (empty, full.outlines(), full.bare() / full.area())
     });
-    let points = |p: &[f32]| -> Vec<Vec3> {
-        let point = |p: &[f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
-        p.as_chunks::<3>().0.iter().map(point).collect()
-    };
     let spacing = tree.empty.spacing();
     let stray = |step: &Step| {
         let mut out = Strays {
@@ -94,6 +95,27 @@ fn strays(g: &Grown) -> Vec<Strays> {
         out
     };
     g.steps.iter().map(stray).collect()
+}
+
+/// The share of what the tree covers from straight above that each step does.
+fn from_above(g: &Grown) -> Vec<f64> {
+    let crowns = crowns(
+        g.leaves.as_ref().map(|(e, i)| (e, i)),
+        g.organ.as_ref().map(|o| (&o.element, &o.instances)),
+    );
+    let tree = Tree::new(&g.curve, crowns, BarkAges::default()).unwrap();
+    let empty = tree.empty.above(cover::CLOSE);
+    let mut own = empty.clone();
+    wood::cover_whole(&g.curve, &mut own);
+    let crowns = tree.crowns.iter().flatten();
+    crowns.for_each(|c| c.cover(std::slice::from_mut(&mut own)));
+    let share = |step: &Step| {
+        let mut cover = empty.clone();
+        cover.triangles(&points(&step.wood.positions), &step.wood.indices);
+        cover.triangles(&points(&step.foliage.positions), &step.foliage.indices);
+        cover.area() / own.area()
+    };
+    g.steps.iter().map(share).collect()
 }
 
 fn highest(c: &Curve) -> f64 {
@@ -145,10 +167,16 @@ fn holds(name: &str, g: &Grown) {
             bare || t.outline <= (2.0 * pixel).max(0.025 * t.height),
             "{name}: {t:?}"
         );
-        assert!((0.95..=1.05).contains(&t.mean), "{name}: {t:?}");
-        assert!(t.least >= 0.9, "{name}: {t:?}");
+        // Of a tree 15 pixels tall some eighty triangles are not as even: a
+        // spruce of 9 years covers 0.86 of itself from its worst side, a pine
+        // of 40 shows 1.12 of its wood, and the 90 triangles of a bare birch of
+        // 8 cover 1.06 of it.
+        let (least, wood) = if s.far { (0.85, 0.15) } else { (0.9, 0.1) };
+        let mean = if s.far && bare { 0.07 } else { 0.05 };
+        assert!((t.mean - 1.0).abs() <= mean, "{name}: {t:?}");
+        assert!(t.least >= least, "{name}: {t:?}");
         // Bark is far darker than needles: more of it darkens the whole crown.
-        assert!((0.9..=1.1).contains(&t.wood), "{name}: {t:?}");
+        assert!((t.wood - 1.0).abs() <= wood, "{name}: {t:?}");
     }
 }
 
@@ -425,4 +453,57 @@ fn a_finer_step_only_adds_to_the_coarser_ones() {
     let (few, more) = (asked(0.4).unwrap(), asked(0.2).unwrap());
     assert!(few.len() < more.len() && more[..few.len()] == few[..]);
     assert!(asked(f64::NAN).is_err() && asked(-1.0).is_err());
+}
+
+/// The steps for a tree a few pixels tall come on top of those it had, and are
+/// no finer than asked either.
+#[test]
+fn a_far_step_is_none_of_the_others() {
+    let steps = |age, finest| {
+        let request = Request {
+            steps: Some(StepsRequest { finest }),
+            ..Request::default()
+        };
+        let family = aged(Preset::NorwaySpruce, Some(age), 0);
+        pipeline::build(&family, request).unwrap().outputs.steps
+    };
+    let sapling = steps(1.0, 0.2);
+    assert!(sapling[0].far && !sapling.last().unwrap().far);
+    let few = steps(12.0, 0.8);
+    let (last, far) = few.split_last().unwrap();
+    assert!(!last.far && !far.is_empty());
+    assert!(far.iter().all(|s| s.far && s.error >= 0.8));
+}
+
+/// What the steps past an eighth of the tree are for: a map seen whole. The
+/// two trees `far` was not fitted on keep their shape as well as the others,
+/// but not the two hundred triangles: 268 and 216 (26 Dec 2026). A leaf counts
+/// here as its plain mesh: drawn with its outline cut out, the maple's steps
+/// cover 79 to 91 % of the tree.
+#[test]
+fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
+    use Preset::*;
+    for (preset, age, most) in [
+        (NorwaySpruce, 12.0, 200),
+        (NorwaySpruce, 30.0, 200),
+        (NorwaySpruce, 60.0, 200),
+        (SilverBirch, 40.0, 200),
+        (OregonWhiteOak, 40.0, 200),
+        (ScotsPine, 40.0, 200),
+        (WeepingWillow, 40.0, 270),
+        (JapaneseMaple, 40.0, 250),
+    ] {
+        let name = format!("{preset:?} {age}");
+        let mut g = grown(&aged(preset, Some(age), 0));
+        g.steps.retain(|s| s.far);
+        holds(&name, &g);
+        for (step, above) in g.steps.iter().zip(from_above(&g)) {
+            println!("  {:.2} m from above {above:.3}", step.error);
+            assert!((0.88..1.12).contains(&above), "{name}: {above} from above");
+        }
+        let tall = 6.0 * highest(&g.curve) / g.steps[0].error;
+        let triangles = g.steps[0].foliage.indices.len() / 3 + g.steps[0].wood.indices.len() / 3;
+        assert!((14.0..24.0).contains(&tall), "{name}: {tall} pixels");
+        assert!(triangles <= most, "{name}: {triangles} triangles");
+    }
 }

@@ -117,16 +117,18 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
   sun.shadow.normalBias = 0.05;
   sun.target.position.copy(middle);
   scene.add(sun, sun.target, new HemisphereLight(0xbfd4ff, 0x55503a, 1));
-  const steps = made.steps.map(({ error, foliage, wood }) => ({ error, parts: [new Mesh(foliage, made.foliage), new Mesh(wood, made.wood)] }));
+  const steps = made.steps.map(({ error, foliage, wood }, i) => ({ error, far: output.steps.levels[i].far, parts: [new Mesh(foliage, made.foliage), new Mesh(wood, made.wood)] }));
   for (const part of [whole, ...steps.flatMap(s => s.parts)]) part.traverse(o => { o.castShadow = o.receiveShadow = true; });
   /** Looks from turn `k` of `sides`, the sun behind the camera or, at -1,
    * before it, `metre` pixels a metre, from as far as a usual game camera sees
-   * that many. Returns the picture's side in pixels. A picture of a part of
-   * the tree is `half` metres to its edge. */
-  const look = (k, sides, side, metre, half = extent) => {
+   * that many, or `above` it from straight overhead. Returns the picture's side
+   * in pixels. A picture of a part of the tree is `half` metres to its edge. */
+  const look = (k, sides, side, metre, half = extent, above = false) => {
     const turn = (k + 0.3) / sides * 2 * Math.PI, toward = new Vector3(Math.cos(turn), 0, Math.sin(turn)), away = 1500 / metre;
     Object.assign(camera, { fov: 2 * Math.atan(half / away) * 180 / Math.PI, near: Math.max(away - 3 * extent, away / 20), far: away + 3 * extent }).updateProjectionMatrix();
-    camera.position.copy(middle).addScaledVector(toward, away);
+    camera.up.set(0, 1, 0);
+    if (above) camera.up.copy(toward).negate();
+    camera.position.copy(middle).addScaledVector(above ? new Vector3(0, 1, 0) : toward, away);
     camera.lookAt(middle);
     sun.position.copy(middle).addScaledVector(toward, side * 3 * extent).add(new Vector3(0, 2.4 * extent, 0));
     return Math.ceil(2 * half * metre);
@@ -153,19 +155,25 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
 
 /** How far each step strays from the whole tree when a group is `pixels`
  * wide. Its light is read from `lit` of the `sides`, with the sun behind the
- * camera and before it; a bare tree's is not. */
+ * camera and before it; a bare tree's is not. A step whose groups are wider
+ * than an eighth of the tree is looked at from overhead too. The tree's own
+ * light, and its cover from the sides, are read once for all of those: they
+ * are as sharp for each. */
 export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, largest = TILE, ...tree }) {
-  const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [];
-  for (const { error, parts } of steps) {
+  const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [], own = {};
+  for (const { error, far, parts } of steps) {
     // An area needs a less sharp picture than the light.
     const metre = pixels / error, fine = Math.max(1, Math.round(dense / metre)), half = Math.max(1, Math.round(120 / metre)), size = look(0, sides, 1, metre);
     if (size > largest) break;
     const [crown, wood] = parts.map(p => p.geometry.index.count / 3);
-    const row = { error, away: 1500 / metre, crown, wood, cover: 0, least: 9, height: 0, top: 0, outline: 0, light: [], full: [] };
+    const row = { error, far, away: 1500 / metre, crown, wood, cover: 0, least: 9, height: 0, top: 0, outline: 0, light: [], full: [] };
+    // The same share of the picture in every step, whose edges are as far from
+    // the tree. Not so from above, where the nearer camera sees the top larger.
+    const covered = async () => read(await draw(whole, size, half), size).area / size ** 2, seen = k => far ? `side ${k}` : `${error} side ${k}`;
     for (let k = 0; k < sides; k++) {
       look(k, sides, 1, metre);
       const [a, b] = [read(await draw(whole, size), size), read(await draw(parts, size), size)];
-      const share = b.area / read(await draw(whole, size, half), size).area;
+      const share = b.area / size ** 2 / (own[seen(k)] ??= await covered());
       row.cover += share / sides;
       row.least = Math.min(row.least, share);
       row.height = Math.max(row.height, a.height);
@@ -173,18 +181,24 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
       const ends = a.rows.flatMap((r, y) => r && b.rows[y] ? r.map((x, i) => Math.abs(x - b.rows[y][i])) : []);
       row.outline = Math.max(row.outline, ends.reduce((sum, off) => sum + off, 0) / ends.length);
     }
-    for (const side of tree.bare ? [] : [1, -1]) {
+    if (far) {
+      look(0, sides, 1, metre, undefined, true);
+      row.above = read(await draw(parts, size), size).area / size ** 2 / await covered();
+    }
+    for (const [side, above] of tree.bare ? [] : [[1], [-1], ...far ? [[1, true]] : []]) {
       const light = async (drawn, sharper) => {
         let sum = 0;
         for (let k = 0; k < sides; k += sides / lit) {
-          look(k, sides, side, metre);
+          look(k, sides, side, metre, undefined, above);
           sum += read(await draw(drawn, size, sharper), size).light;
         }
         return sum;
       };
-      const own = await light(whole, fine);
-      row.light.push(await light(parts) / own);
-      row.full.push(await light(whole) / own);
+      const of = far ? `${side} ${above}` : `${error} ${side}`;
+      own[of] ??= await light(whole, fine);
+      row.light.push(await light(parts) / own[of]);
+      // Said beside the figures alone, and each picture of a whole tree is seconds in software.
+      if (!far) row.full.push(await light(whole) / own[of]);
     }
     report.push(row);
   }

@@ -25,7 +25,18 @@ pub(super) fn skin(element: &Element, vertex: u32) -> bool {
 impl Mesh {
     pub(super) fn of(element: &Element, level: &Level, ripe: bool) -> Self {
         let drawn = level.indices.start as usize..level.indices.end as usize;
-        let mut drawn = parts(&element.positions, &element.level_indices[drawn]);
+        Self::drawn(element, &element.level_indices[drawn], ripe)
+    }
+
+    /// The same mesh with no vertex but its outline's.
+    pub(super) fn plain(&self, element: &Element, ripe: bool) -> Self {
+        let whole = self.indices.iter().map(|&i| self.sources[i as usize]);
+        let outer = outer(&element.positions, &whole.collect::<Vec<_>>());
+        Self::drawn(element, &outer, ripe)
+    }
+
+    fn drawn(element: &Element, indices: &[u32], ripe: bool) -> Self {
+        let mut drawn = parts(&element.positions, indices);
         drawn.sort_by_key(|(_, part)| skin(element, part[0]) != ripe);
         let mut own = vec![u32::MAX; element.positions.len()];
         let mut sources = Vec::new();
@@ -59,14 +70,17 @@ impl Mesh {
     pub(super) fn looks<'a>(&'a self, points: &'a [Vec3]) -> impl Iterator<Item = Vec3> + 'a {
         let from = std::iter::once(0).chain(self.ends.iter().map(|e| e[1]));
         from.zip(&self.ends).map(|(from, &[_, to])| {
-            let faces = self.indices[from..to].as_chunks::<3>().0.iter();
-            let (look, all) = faces.fold((Vec3::ZERO, 0.0), |(look, all), t| {
-                let [a, b, c] = t.map(|i| points[i as usize]);
-                let face = (b - a).cross(c - a);
+            let faces = faces(&self.indices[from..to], points);
+            let (look, all) = faces.fold((Vec3::ZERO, 0.0), |(look, all), face| {
                 (look + face, all + face.length())
             });
             look * (1.0 / all.max(1e-30))
         })
+    }
+
+    /// What each of its triangles faces, as long as twice its area.
+    pub(super) fn faces<'a>(&'a self, points: &'a [Vec3]) -> impl Iterator<Item = Vec3> + 'a {
+        faces(&self.indices, points)
     }
 
     /// The part a vertex is of.
@@ -100,6 +114,54 @@ impl Mesh {
         let [vertices, indices] = self.ends[parts.max(1) - 1];
         (&self.sources[..vertices], &self.indices[..indices])
     }
+}
+
+fn faces<'a>(indices: &'a [u32], points: &'a [Vec3]) -> impl Iterator<Item = Vec3> + 'a {
+    indices.as_chunks::<3>().0.iter().map(|t| {
+        let [a, b, c] = t.map(|i| points[i as usize]);
+        (b - a).cross(c - a)
+    })
+}
+
+/// `indices` without the vertices inside the outline. Each goes to the first
+/// neighbour on it that turns no triangle over, and what lies between is gone:
+/// a leaf's midrib becomes one fold from its foot to its tip. A fruit's skin is
+/// closed, so it has no outline and stays as it is.
+fn outer(positions: &[Vec3], indices: &[u32]) -> Vec<u32> {
+    let face = |t: [u32; 3]| {
+        let [a, b, c] = t.map(|v| positions[v as usize]);
+        (b - a).cross(c - a)
+    };
+    let mut held = indices.as_chunks::<3>().0.to_vec();
+    let mut edges: Vec<_> = held
+        .iter()
+        .flat_map(|&[a, b, c]| [[a, b], [b, c], [c, a]])
+        .map(|[a, b]| [a.min(b), a.max(b)])
+        .collect();
+    edges.sort_unstable();
+    let single = edges.chunk_by(|a, b| a == b).filter(|same| same.len() == 1);
+    let outline: Vec<u32> = single.flat_map(|edge| edge[0]).collect();
+    let mut inside: Vec<u32> = indices.to_vec();
+    inside.sort_unstable();
+    inside.dedup();
+    inside.retain(|v| !outline.contains(v));
+    for v in inside {
+        let (round, rest): (Vec<[u32; 3]>, Vec<_>) = held.iter().partition(|t| t.contains(&v));
+        let moved = |to: u32| -> Option<Vec<[u32; 3]>> {
+            let kept = round.iter().filter(|t| !t.contains(&to));
+            let turned = |t: &[u32; 3]| {
+                let new = t.map(|u| if u == v { to } else { u });
+                (face(*t).dot(face(new)) > 0.0).then_some(new)
+            };
+            kept.map(turned).collect()
+        };
+        let mut near = round.iter().flatten().filter(|u| outline.contains(u));
+        if let Some(new) = near.find_map(|&to| moved(to)) {
+            held = rest;
+            held.extend(new);
+        }
+    }
+    held.into_flattened()
 }
 
 /// The triangles of a mesh by the parts that share no vertex, each with its

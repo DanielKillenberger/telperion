@@ -148,7 +148,7 @@ pub fn crown_levels(
     cover_runs(curve, |r| r >= request.thin, 0.0, &mut under);
     let mut cover = under.clone();
     cover_runs(curve, |r| r < request.thin, 0.0, &mut cover);
-    crown.cover(&mut cover);
+    crown.cover(std::slice::from_mut(&mut cover));
     let whole = cover.area();
     cover_runs(curve, |r| r < request.thin, request.stroke, &mut cover);
     let bold = cover.area();
