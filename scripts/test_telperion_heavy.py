@@ -137,11 +137,16 @@ class Turns(unittest.TestCase):
 
     def test_what_the_oldest_needs_is_kept_for_it_after_ten_minutes(self):
         waiting = [job(1, 0, 8, card=True), job(2, 1, 4), job(3, 2, 1, card=True)]
-        # The card is free and only memory is short: nobody else gets either.
-        self.assertIsNone(heavy.refusal(waiting, 2, 5, QUIET, None, 599))
+        # The card is free and only memory is short: R8 keeps memory from a younger CPU job,
+        # while a smaller card job still passes until minute 10.
+        self.assertIn("kept for card job 1", heavy.refusal(waiting, 2, 5, QUIET, None, 599))
         self.assertIn("memory", heavy.refusal(waiting, 2, 5, QUIET, None, 600))
         self.assertIsNone(heavy.refusal(waiting, 3, 5, QUIET, None, 599))
         self.assertIn("card", heavy.refusal(waiting, 3, 5, QUIET, None, 600))
+        # When the head is a CPU job (or the card is held alone), a smaller CPU job passes until minute 10.
+        cpu_head = [job(1, 0, 8), job(2, 1, 4)]
+        self.assertIsNone(heavy.refusal(cpu_head, 2, 5, None, None, 599))
+        self.assertIn("memory", heavy.refusal(cpu_head, 2, 5, None, None, 600))
 
     def test_an_overdue_job_lends_its_memory_while_the_card_is_all_it_lacks(self):
         """10 GB free; the oldest wants 8 and the card, which is held to minute 30, and
@@ -344,8 +349,10 @@ class Ranks(OwnState):
 
         def why(pid, free, minute, held=None):
             return heavy.refusal(jobs, pid, free, QUIET, held, self.desk.clock + minute * 60)
-        self.assertIsNone(why(small, 5, 29), "the oldest is overdue, but it is not the head")
-        self.assertIn("memory", why(small, 5, 30), "now the head is")
+        self.assertIsNone(why(small, 5, 29, heavy.ALONE), "the oldest is overdue, but it is not the head")
+        self.assertIn("kept for card", why(small, 5, 29, None), "when the card is free, R8 keeps memory for late")
+        self.assertIn("memory", why(small, 5, 30, heavy.ALONE), "now the head is")
+        self.assertIn("memory", why(small, 5, 30, None))
         self.assertIsNone(why(old, 9, 30, heavy.ALONE), "the head lacks only the card, which this one does not take")
         self.assertIsNone(why(late, 8, 22))
         self.assertIn("memory", why(old, 8, 22), "what the head can start with is left to it")
@@ -557,6 +564,29 @@ class Whole(OwnState):
             self.assertIn("wait_order", line)
             self.assertIs(line["share"], False)
 
+    def test_child_started_inside_queued_job_inherits_parent_turn(self):
+        """An outer queued job begins first; a middle job waits on the card; a child
+        started inside the outer job counts its turn from the outer job and goes first."""
+        holder = self.heavy("1", "--card", *self.running("holder"))
+        self.assertTrue(self.ran("holder"))
+        outer = self.heavy("1", "--", "bash", "-c",
+                           f"touch {self.at}/outer_up; "
+                           f"while [ ! -e {self.at}/launch_child ]; do sleep 0.1; done; "
+                           f"{SCRIPT} 1 --card -- bash -c 'touch {self.at}/child_ran; "
+                           f"while [ ! -e {self.at}/child_done ]; do sleep 0.1; done'")
+        self.assertTrue(self.ran("outer_up"))
+        time.sleep(0.2)
+        middle = self.heavy("1", "--card", "--", *self.marks("middle_ran", "sleep 60"))
+        self.assertTrue(eventually((self.files.jobs / f"{middle.pid}.json").exists))
+        (self.at / "launch_child").touch()
+        self.assertTrue(eventually(lambda: len(list(self.files.jobs.glob("*.json"))) >= 4))
+        (self.at / "done").touch()
+        self.assertTrue(self.ran("child_ran"), "child inherited outer turn ahead of middle")
+        self.assertFalse((self.at / "middle_ran").exists())
+        (self.at / "child_done").touch()
+        self.assertEqual(outer.wait(10), 0)
+        self.assertTrue(self.ran("middle_ran"))
+
 
 class RealScope(OwnState):
     def setUp(self):
@@ -709,7 +739,8 @@ class Reports(OwnState):
         text = self.printed("status", desk=desk)
         self.assertIn("Card: held, 50 % in use", text)
         self.assertIn("8 GB + card, 4 min of 10  /w/one: cargo test", text)
-        self.assertIn("8 GB + card, 12 min, for the card: in use  /w/two: cargo test", text)
+        self.assertIn(f"8 GB + card, 12 min, for the card, held alone by job {os.getpid()}  /w/two: cargo test", text)
+        self.assertNotIn("the card: in use", text)
 
     def test_status_says_when_the_card_is_shared(self):
         desk = FakeDesk()
@@ -810,23 +841,55 @@ class SimDesk:
                 "use": 50, "scopes": dict(self.scope_vram)}
 
 
+def _parse_time(value):
+    if isinstance(value, (int, float)):
+        return float(value)
+    import datetime
+    return datetime.datetime.fromisoformat(value).timestamp()
+
+
+def _resolve_ranks(ranks, worktrees):
+    """Expand rank entries `(start, end, worktree_or_substr, rank)` to full worktree paths."""
+    resolved = []
+    for entry in ranks:
+        if isinstance(entry, dict):
+            start, end, target, rank = entry["start"], entry["end"], entry["worktree"], entry["rank"]
+        else:
+            start, end, target, rank = entry
+        start_ts = _parse_time(start)
+        end_ts = float("inf") if end is None else _parse_time(end)
+        matches = [wt for wt in worktrees if target == wt or target in wt] or [target]
+        for wt in matches:
+            resolved.append((start_ts, end_ts, wt, rank))
+    return resolved
+
+
 def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
-           vram_total_mib=10240, profile="const"):
+           vram_total_mib=10240, profile="const", ranks=(), holds=(), inherit_parents=True):
     """Replay log rows through `module`'s own admission code (no copy of the rules).
 
     Assumptions where log.jsonl lacks fields (pre-R7 logs):
     - Arrival time is `ended - ran - waited` (open-loop; fixed arrivals).
     - `share` is `row["share"]` if present, else `card and (asked_gpu_gb or 0) > 0`.
     - Desk available RAM before RESERVE is `avail_gb`, card VRAM is `vram_total_mib` MiB
-      with `foreign_mib` MiB held by the desktop, no ranks and no external queue lock.
+      with `foreign_mib` MiB held by the desktop, optional timed `ranks` and external card `holds`.
     - Usage `profile`: "const" (job sits at its recorded peak for the whole run),
       "ramp" (linear 20%..100% over the first half, steady after), or "late60"
       (20% RAM and 0 VRAM for min(60s, half duration), then peak).
     """
     has_smart = hasattr(module, "add_history")
+    has_r1 = hasattr(module, "drain_end")
+    has_r3 = hasattr(module, "turn_of")
     history = {}
     if has_smart:
         module.add_history(history, pre_rows)
+
+    parent_gates = []
+    if inherit_parents and has_r3:
+        for row in rows:
+            if "gate.py --device" in row.get("command", ""):
+                st = row["ended"] - max(0, row["ran"])
+                parent_gates.append((st - row["waited"], st, row["ended"], row["worktree"]))
 
     items = []
     for idx, row in enumerate(rows):
@@ -836,22 +899,48 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
         agpu = row.get("asked_gpu_gb") or 0
         card = bool(row.get("card"))
         share = bool(row["share"]) if "share" in row else (card and agpu > 0)
-        items.append({
+        card_mins = getattr(module, "CARD_MINUTES", 10)
+        most_mins = getattr(module, "MOST_MINUTES", 30)
+        mins = (most_mins if ran > card_mins * module.MINUTE else card_mins) if card else None
+        item = {
             "pid": idx + 1, "born": 1, "since": arr, "ran": ran, "mem": row["asked_gb"],
             "peak_real": row["asked_gb"] if row.get("peak_gb") is None else row["peak_gb"],
             "card": card, "share": share, "vram": agpu if card else 0,
             "gpu_peak_real": (agpu if card else 0) if row.get("peak_gpu_gb") is None else row["peak_gpu_gb"],
             "unit": f"u{idx + 1}", "command": row["command"], "worktree": row["worktree"],
-            "ranked": True, "raw": row,
-        })
+            "ranked": True, "minutes": mins, "raw": row,
+        }
+        if parent_gates and "gate.py" not in row["command"]:
+            for parr, pst, pend, pwt in parent_gates:
+                if row["worktree"] == pwt and pst <= arr <= pend and end <= pend + 2:
+                    item["origin"] = parr
+                    break
+        items.append(item)
     items.sort(key=lambda item: (item["since"], item["pid"]))
+
+    worktrees = sorted({item["worktree"] for item in items})
+    rank_sched = _resolve_ranks(ranks, worktrees)
+    hold_sched = [(_parse_time(h["start"]), _parse_time(h["end"])) if isinstance(h, dict)
+                  else (_parse_time(h[0]), _parse_time(h[1])) for h in holds]
+    event_times = sorted({ts for s, e, _, _ in rank_sched for ts in (s, e) if ts != float("inf")}
+                         | {ts for s, e in hold_sched for ts in (s, e)})
+
+    def ranks_at(now):
+        return {wt: (rank, e) for s, e, wt, rank in rank_sched if s <= now < e}
+
+    def turn(job_w):
+        return module.turn_of(job_w) if has_r3 else job_w["since"]
 
     desk = SimDesk(avail_gb=avail_gb, vram_total_mib=vram_total_mib, foreign_mib=foreign_mib)
     waiting, running = [], {}
     next_i, n = 0, len(items)
     total_wait = card_wait = noncard_wait = wait_mem = wait_card = wait_order = 0.0
+    card_under50_s = card_under50_unknown_s = 0.0
+    max_short_wait = max_short_share_wait = max_alone_wait = 0.0
     max_peak_ram = max_peak_vram = 0.0
-    ram_overshoots = vram_overshoots = 0
+    ram_overshoots = vram_overshoots = alone_overlaps = 0
+    r1_passes = 0
+    r1_delays = []
     ram_limit = avail_gb - module.RESERVE
     vram_free = (vram_total_mib - foreign_mib) / 1024
     t = items[0]["since"] if items else 0
@@ -891,39 +980,69 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
                 run_card.append(rj)
                 desk.used_vram_mib += cvram * 1024
                 desk.scope_vram[rj["unit"]] = cvram * 1024
+        active_ranks = ranks_at(now)
+        held = None if not run_card else (module.SHARED if all(j.get("share") for j in run_card) else module.ALONE)
+        if held is None and any(s <= now < e for s, e in hold_sched):
+            held = module.ALONE
+        drain_at = None
         if has_smart:
             for job_w in waiting:
                 mem, vram = module.estimate(history, job_w)
                 job_w.update(need_mem=mem, need_vram=vram)
+                if has_r1:
+                    job_w["need_ran"] = module.estimate_ran(history, job_w) if job_w.get("share") else None
             free = module.room(desk, scopes, run_all, now)
             card = module.unclaimed(desk.card(), run_card, now)
-            held = None if not run_card else (module.SHARED if all(j.get("share") for j in run_card) else module.ALONE)
-            ordered = module.serve_order(waiting, {}, held, now)
+            if has_r1 and held == module.SHARED:
+                drain_at = module.drain_end(history, run_card, now)
+            ordered = module.serve_order(waiting, active_ranks, held, now)
         else:
             free = module.room(desk, scopes)
             card = module.unclaimed(desk.card(), run_card)
-            held = None if not run_card else (module.SHARED if all(j.get("share") for j in run_card) else module.ALONE)
-            ordered = module.in_order(waiting, {})
-        return scopes, run_all, free, card, held, ordered
+            ordered = module.in_order(waiting, active_ranks)
+        return scopes, run_all, run_card, free, card, held, ordered, drain_at
+
+    def ask_refusal(ordered, pid, free, card, held, now, drain_at, run_card):
+        if has_r1:
+            return module.refusal(ordered, pid, free, card, held, now, drain_at=drain_at, holders=run_card)
+        return module.refusal(ordered, pid, free, card, held, now)
 
     def admit(now):
-        nonlocal total_wait, card_wait, noncard_wait, max_peak_ram, max_peak_vram, ram_overshoots, vram_overshoots
+        nonlocal total_wait, card_wait, noncard_wait, max_short_wait, max_short_share_wait, max_alone_wait
+        nonlocal max_peak_ram, max_peak_vram, ram_overshoots, vram_overshoots, alone_overlaps, r1_passes
         changed = True
         while changed and waiting:
             changed = False
-            scopes, run_all, free, card, held, ordered = build_state(now)
+            scopes, run_all, run_card, free, card, held, ordered, drain_at = build_state(now)
             for job_w in ordered:
-                why = module.refusal(ordered, job_w["pid"], free, card, held, now)
+                why = ask_refusal(ordered, job_w["pid"], free, card, held, now, drain_at, run_card)
                 if why is None:
+                    if (has_r1 and job_w.get("share") and held == module.SHARED and run_card
+                            and any(not j.get("share") and j["card"] and (
+                                (idx == 0 and now - turn(j) >= module.PATIENCE * module.MINUTE)
+                                or now - turn(j) >= module.RANK_PATIENCE * module.MINUTE)
+                                for idx, j in enumerate(ordered[:ordered.index(job_w)]))):
+                        r1_passes += 1
+                        actual_drain = max(end for _, end, rj in running.values() if rj["card"])
+                        r1_delays.append(max(0.0, (now + job_w["ran"]) - actual_drain))
                     waiting.remove(job_w)
                     w = now - job_w["since"]
                     total_wait += w
                     if job_w["card"]:
                         card_wait += w
+                        if not job_w["share"]:
+                            max_alone_wait = max(max_alone_wait, w)
+                        elif job_w["ran"] < 180:
+                            max_short_share_wait = max(max_short_share_wait, w)
                     else:
                         noncard_wait += w
+                    if job_w["ran"] < 180:
+                        max_short_wait = max(max_short_wait, w)
                     job_w["started"] = now
                     running[job_w["pid"]] = (now, now + job_w["ran"], job_w)
+                    cur_card = [rj for _, _, rj in running.values() if rj["card"]]
+                    if len(cur_card) > 1 and any(not rj.get("share") for rj in cur_card):
+                        alone_overlaps += 1
                     sum_ram = sum(rj["peak_real"] for _, _, rj in running.values())
                     sum_vram = sum(rj["gpu_peak_real"] for _, _, rj in running.values() if rj["card"])
                     max_peak_ram = max(max_peak_ram, sum_ram)
@@ -941,10 +1060,20 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
             cands.append(items[next_i]["since"])
         if running:
             cands.append(min(end for _, end, _ in running.values()))
+        for ts in event_times:
+            if ts > t:
+                cands.append(ts)
+                break
         if waiting:
-            pat_due = waiting[0]["since"] + module.PATIENCE * module.MINUTE
-            if pat_due > t:
-                cands.append(pat_due)
+            thresholds = [module.PATIENCE]
+            if hasattr(module, "RANK_PATIENCE") and module.RANK_PATIENCE != module.PATIENCE:
+                thresholds.append(module.RANK_PATIENCE)
+            for job_w in waiting:
+                base = turn(job_w)
+                for mins in thresholds:
+                    due = base + mins * module.MINUTE
+                    if due > t:
+                        cands.append(due)
             if has_smart:
                 for start, end, _ in running.values():
                     dur = max(1, end - start)
@@ -961,11 +1090,19 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
         nt = min(cands)
         dt = nt - t
         if dt > 0 and waiting:
-            scopes, run_all, free, card, held, ordered = build_state(t)
+            scopes, run_all, run_card, free, card, held, ordered, drain_at = build_state(t)
+            if any(job_w["card"] for job_w in waiting) and run_card:
+                uses = [rj["raw"].get("card_use") for rj in run_card]
+                known = sum(u for u in uses if u is not None)
+                if known < 50:
+                    if any(u is None for u in uses):
+                        card_under50_unknown_s += dt
+                    else:
+                        card_under50_s += dt
             for job_w in ordered:
-                why = module.refusal(ordered, job_w["pid"], free, card, held, t)
+                why = ask_refusal(ordered, job_w["pid"], free, card, held, t, drain_at, run_card)
                 if why is not None:
-                    solo = module.refusal([job_w], job_w["pid"], free, card, held, t)
+                    solo = ask_refusal([job_w], job_w["pid"], free, card, held, t, None, run_card)
                     if solo is None:
                         wait_order += dt
                     elif "memory" in solo and "card" in solo:
@@ -989,6 +1126,11 @@ def replay(rows, *, module=heavy, pre_rows=(), avail_gb=26.0, foreign_mib=1800,
         "jobs": n, "total_wait_s": total_wait, "card_wait_s": card_wait,
         "noncard_wait_s": noncard_wait, "wait_mem_s": wait_mem,
         "wait_card_s": wait_card, "wait_order_s": wait_order,
+        "max_short_wait_s": max_short_wait, "max_short_share_wait_s": max_short_share_wait,
+        "max_alone_wait_s": max_alone_wait, "alone_overlaps": alone_overlaps,
+        "card_under50_s": card_under50_s, "card_under50_unknown_s": card_under50_unknown_s,
+        "r1_passes": r1_passes, "r1_max_delay_s": max(r1_delays, default=0.0),
+        "r1_sum_delay_s": sum(r1_delays),
         "max_peak_ram_gb": round(max_peak_ram, 2), "ram_limit_gb": round(ram_limit, 2),
         "max_peak_vram_gb": round(max_peak_vram, 2), "vram_free_gb": round(vram_free, 2),
         "ram_overshoots": ram_overshoots, "vram_overshoots": vram_overshoots,
@@ -1288,49 +1430,331 @@ class WaitAccountingAndReplay(OwnState):
             self.assertEqual(after["vram_overshoots"], 0, (prof, after))
 
 
+class ShortJobsAndDrain(OwnState):
+    def test_short_sharing_job_with_history_passes_overdue_alone_job_before_drain(self):
+        history = {}
+        heavy.add_history(history, [
+            {"command": "long_share", "worktree": "/w/a", "ran": 1200, "exit": 0, "limit": False},
+            {"command": "long_share", "worktree": "/w/a", "ran": 1500, "exit": 0, "limit": False},
+            {"command": "long_share", "worktree": "/w/a", "ran": 45, "exit": 143, "limit": False},  # signal kill ignored
+            {"command": "long_share", "worktree": "/w/a", "ran": 1800, "exit": 124, "limit": True},  # time limit kept
+            {"command": "short_share", "worktree": "/w/b", "ran": 80, "exit": 0, "limit": False},
+            {"command": "short_share", "worktree": "/w/b", "ran": 100, "exit": 0, "limit": False},
+            {"command": "too_long_share", "worktree": "/w/c", "ran": 1400, "exit": 0, "limit": False},
+        ])
+        running = {**job(90, 0, 4, share=True, vram=2), "started": 100, "minutes": 30,
+                   "command": "long_share", "worktree": "/w/a"}
+        # Median of [1200, 1500, 1800] = 1500 -> expected end = 1600.
+        self.assertEqual(heavy.drain_end(history, [running], 700), 1600)
+        # Running job with no history -> drain_end is None.
+        no_hist_run = {**running, "command": "brand_new"}
+        self.assertIsNone(heavy.drain_end(history, [no_hist_run], 700))
+
+        alone = {**job(1, 0, 4, card=True), "command": "alone", "worktree": "/w/x", "need_ran": None}
+        short_s = {**job(2, 50, 2, share=True, vram=2), "command": "short_share", "worktree": "/w/b",
+                   "need_ran": heavy.estimate_ran(history, {"command": "short_share", "worktree": "/w/b"})}
+        no_hist_s = {**job(3, 60, 2, share=True, vram=2), "command": "unknown_share", "worktree": "/w/b", "need_ran": None}
+        long_s = {**job(4, 70, 2, share=True, vram=2), "command": "too_long_share", "worktree": "/w/c",
+                  "need_ran": heavy.estimate_ran(history, {"command": "too_long_share", "worktree": "/w/c"})}
+        waiting = [alone, short_s, no_hist_s, long_s]
+        now = 700  # alone has waited 700s >= 600s; running finishes at 1600 (900s left).
+        drain = heavy.drain_end(history, [running], now)
+        # short_s (need_ran = 125s <= 900s) passes!
+        self.assertIsNone(heavy.refusal(waiting, 2, 16, QUIET, heavy.SHARED, now, drain_at=drain, holders=[running]))
+        # no_hist_s (without history) and long_s (1750s > 900s) stay blocked behind alone job 1!
+        why_no_hist = heavy.refusal(waiting, 3, 16, QUIET, heavy.SHARED, now, drain_at=drain, holders=[running])
+        why_long = heavy.refusal(waiting, 4, 16, QUIET, heavy.SHARED, now, drain_at=drain, holders=[running])
+        self.assertIn("behind alone job 1", why_no_hist)
+        self.assertIn("draining job 90", why_no_hist)
+        self.assertIn("behind alone job 1", why_long)
+        # Without drain_at (running job has no history), short_s does NOT pass either.
+        self.assertIsNotNone(heavy.refusal(waiting, 2, 16, QUIET, heavy.SHARED, now, drain_at=None, holders=[running]))
+        # A second short sharing job still respects remaining VRAM after the first passing one claims its VRAM.
+        short_s2 = {**short_s, "pid": 5, "vram": 4}
+        tight_card = {**QUIET, "free": 6144}  # 6 GB free: short_s takes 2, leaving 4 < 4+1 for short_s2
+        self.assertIsNone(heavy.refusal([alone, short_s, short_s2], 2, 16, tight_card, heavy.SHARED, now,
+                                        drain_at=drain, holders=[running]))
+        why_s2 = heavy.refusal([alone, short_s, short_s2], 5, 16, tight_card, heavy.SHARED, now,
+                               drain_at=drain, holders=[running])
+        self.assertIn("4.0 GB free of the 5", why_s2)
+        self.assertIn("behind job 2", why_s2)
+
+    def test_ranked_sharing_jobs_cannot_keep_alone_job_out_forever_and_respect_old_scripts(self):
+        ranks = {"/w/first": ("first", 99999)}
+        first_s = {**job(1, 500, 2, share=True, vram=2), "ranked": True, "worktree": "/w/first", "born": 1,
+                   "need_mem": 2.0, "need_ran": None}
+        first_short = {**job(2, 510, 2, share=True, vram=2), "ranked": True, "worktree": "/w/first", "born": 1,
+                       "need_mem": 2.0, "need_ran": 100.0}
+        alone = {**job(3, 0, 2, card=True), "ranked": True, "worktree": "/w/norm", "born": 1,
+                 "need_mem": 2.0, "need_ran": None}
+        # Before RANK_PATIENCE (599s): first sharing jobs stay ahead of normal alone job.
+        self.assertEqual([j["pid"] for j in heavy.serve_order([first_s, alone], ranks, heavy.SHARED, 599)], [1, 3])
+        # At RANK_PATIENCE (600s): alone job moves ahead of higher-rank sharing jobs.
+        ordered = heavy.serve_order([first_s, first_short, alone], ranks, heavy.SHARED, 600)
+        self.assertEqual([j["pid"] for j in ordered], [3, 1, 2])
+        # While shared with drain_at=1200: first_s (no history) is blocked, first_short (100s <= 600s) still runs!
+        self.assertIsNotNone(heavy.refusal(ordered, 1, 16, QUIET, heavy.SHARED, 600, drain_at=1200))
+        self.assertIsNone(heavy.refusal(ordered, 2, 16, QUIET, heavy.SHARED, 600, drain_at=1200))
+        # When card drains (held=None): alone job starts immediately ahead of first_s!
+        ordered_free = heavy.serve_order([first_s, alone], ranks, None, 600)
+        self.assertEqual([j["pid"] for j in ordered_free], [3, 1])
+        self.assertIsNone(heavy.refusal(ordered_free, 3, 16, QUIET, None, 600))
+        self.assertIn("behind job 3", heavy.refusal(ordered_free, 1, 16, QUIET, None, 600))
+        # Higher-rank alone job keeps precedence over normal capped alone job, yet normal capped alone still blocks first_s!
+        first_alone = {**job(4, 490, 2, card=True), "ranked": True, "worktree": "/w/first", "born": 1,
+                       "need_mem": 2.0, "need_ran": None}
+        ordered_two_alone = heavy.serve_order([first_alone, first_s, alone], ranks, heavy.SHARED, 600)
+        self.assertEqual([j["pid"] for j in ordered_two_alone], [4, 3, 1])
+        self.assertIn("behind alone job 3", heavy.refusal(ordered_two_alone, 1, 16, QUIET, heavy.SHARED, 600))
+        # Mixed-version safety: old-script alone ticket (no `need_ran`) is not promoted ahead of new first_s.
+        old_alone = {**job(5, 0, 2, card=True), "ranked": True, "worktree": "/w/norm", "born": 1, "need_mem": 2.0}
+        self.assertEqual([j["pid"] for j in heavy.serve_order([first_s, old_alone], ranks, None, 600)], [1, 5])
+
+    def test_nested_job_inherits_parent_turn_without_skewing_logged_wait(self):
+        # Unit check on inherited_since and turn_of
+        self.assertEqual(heavy.inherited_since(1000, {"TELPERION_HEAVY_SINCE": "500"}), 500.0)
+        self.assertIsNone(heavy.inherited_since(1000, {"TELPERION_HEAVY_SINCE": "1500"}))  # future ignored
+        self.assertIsNone(heavy.inherited_since(1000, {"TELPERION_HEAVY_SINCE": "bogus"}))
+        self.assertIsNone(heavy.inherited_since(1000, {"TELPERION_HEAVY_SINCE": "nan"}))
+        alone = {**job(1, 200, 2, card=True), "ranked": True, "worktree": "/w/a", "born": 1, "need_ran": None}
+        gate_part = {**job(2, 500, 2, share=True, vram=2), "ranked": True, "worktree": "/w/b", "born": 1,
+                     "origin": 100, "need_ran": 60.0}
+        # Gate part arrived at 500, after alone (200), but its gate began at 100 -> goes ahead of alone!
+        self.assertEqual([j["pid"] for j in heavy.in_order([alone, gate_part], {})], [2, 1])
+        # Logged wait in Run.close still uses own `since`, not `origin`.
+        for each in heavy.SIGNALS:
+            self.addCleanup(signal.signal, each, signal.getsignal(each))
+        desk = FakeDesk(free=20)
+        desk.clock = 500
+        _, opts, cmd = heavy.parse(["2", "--", "echo", "hi"], self.files)
+        with mock.patch.dict(os.environ, {"TELPERION_HEAVY_SINCE": "100"}):
+            run = heavy.Run(desk, self.files, opts, cmd)
+        self.assertEqual(run.job["origin"], 100.0)
+        self.assertEqual(run.job["since"], 500)
+        run.job["started"] = 505
+        run.record_wait("order", 5)
+        run.child = object()
+        desk.clock = 520
+        run.close(0)
+        logged = heavy.log_lines(self.files)[0][-1]
+        self.assertEqual(logged["waited"], 5)
+
+    def test_status_explains_who_holds_and_behind_whom_each_job_waits(self):
+        desk = FakeDesk(free=10)
+        procs = [subprocess.Popen(["sleep", "60"]) for _ in range(4)]
+        self.addCleanup(lambda: [(p.kill(), p.wait()) for p in procs])
+        r_pid, a_pid, s_pid, m_pid = [p.pid for p in procs]
+        # r_pid shares the card, a_pid (overdue alone) waits for it to drain, s_pid waits behind a_pid,
+        # m_pid waits on memory behind overdue a_pid? Give desk tight memory only when a_pid lacks mem.
+        heavy.save(self.files, {**job(r_pid, desk.clock - 1000, 2, share=True, vram=2), "born": heavy.born(r_pid),
+                                "state": "running", "started": desk.clock - 800, "worktree": "/w/r",
+                                "command": "long_share", "minutes": 30, "ranked": True})
+        heavy.save(self.files, {**job(a_pid, desk.clock - 700, 4, card=True), "born": heavy.born(a_pid),
+                                "state": "waiting", "worktree": "/w/a", "command": "alone", "minutes": 10,
+                                "ranked": True, "need_mem": 4.0, "need_ran": None})
+        heavy.save(self.files, {**job(s_pid, desk.clock - 60, 2, share=True, vram=2), "born": heavy.born(s_pid),
+                                "state": "waiting", "worktree": "/w/s", "command": "share", "minutes": 10,
+                                "ranked": True, "need_mem": 2.0, "need_ran": None})
+        heavy.save(self.files, {**job(m_pid, desk.clock - 30, 12), "born": heavy.born(m_pid),
+                                "state": "waiting", "worktree": "/w/m", "command": "cpu", "minutes": None,
+                                "ranked": True, "need_mem": 12.0, "need_ran": None})
+        desk.running = {f"u{r_pid}": {"max": 2 * GB, "now": 2 * GB, "peak": 2 * GB}}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            heavy.main(["status"], desk, self.files)
+        text = out.getvalue()
+        self.assertIn(f"the card to drain (shared by job {r_pid})", text)
+        self.assertIn(f"the card behind alone job {a_pid} (draining job {r_pid})", text)
+        self.assertIn("memory: 8 GB free of 12", text)
+        self.assertNotIn("the card: in use", text)
+
+    def test_replay_with_ranks_cuts_afternoon_pileup_with_zero_overshoots(self):
+        # Synthetic afternoon pile-up: ranked-first long sharing jobs back-to-back, a waiting alone job,
+        # short sharing jobs with history, and a multi-part gate.
+        t0 = 1_000_000
+        pre = [
+            {"ended": t0 - 2000, "worktree": "/w/r", "command": "env STEPS_TREES=grown npm run test:three",
+             "waited": 0, "ran": 1400, "asked_gb": 8, "peak_gb": 2.0, "card": True, "share": True,
+             "asked_gpu_gb": 3, "peak_gpu_gb": 0.6, "exit": 0, "limit": False},
+            {"ended": t0 - 100, "worktree": "/w/g", "command": "sh -c cargo-nextest nextest run --partition slice:1/12",
+             "waited": 0, "ran": 90, "asked_gb": 4, "peak_gb": 1.2, "card": True, "share": True,
+             "asked_gpu_gb": 3, "peak_gpu_gb": 1.1, "exit": 0, "limit": False},
+        ]
+        rows = [
+            # Outer gate job starting at t0 + 10
+            {"ended": t0 + 4200, "worktree": "/w/g", "command": "python3 scripts/gate.py --device",
+             "waited": 0, "ran": 4190, "asked_gb": 1, "peak_gb": 0.1, "card": False, "share": False,
+             "asked_gpu_gb": 0, "peak_gpu_gb": None, "exit": 0, "limit": False},
+            # Ranked-first long sharing jobs back-to-back
+            {"ended": t0 + 1400, "worktree": "/w/r", "command": "env STEPS_TREES=grown npm run test:three",
+             "waited": 0, "ran": 1400, "asked_gb": 8, "peak_gb": 2.0, "card": True, "share": True,
+             "asked_gpu_gb": 3, "peak_gpu_gb": 0.6, "exit": 0, "limit": False},
+            {"ended": t0 + 2800, "worktree": "/w/r", "command": "env STEPS_TREES=grown npm run test:three",
+             "waited": 0, "ran": 1400, "asked_gb": 8, "peak_gb": 2.0, "card": True, "share": True,
+             "asked_gpu_gb": 3, "peak_gpu_gb": 0.6, "exit": 0, "limit": False},
+            {"ended": t0 + 4200, "worktree": "/w/r", "command": "env STEPS_TREES=grown npm run test:three",
+             "waited": 0, "ran": 1400, "asked_gb": 8, "peak_gb": 2.0, "card": True, "share": True,
+             "asked_gpu_gb": 3, "peak_gpu_gb": 0.6, "exit": 0, "limit": False},
+            # Normal alone job arrives at t0 + 60
+            {"ended": t0 + 4600, "worktree": "/w/a", "command": "bench_alone",
+             "waited": 4140, "ran": 400, "asked_gb": 8, "peak_gb": 3.0, "card": True, "share": False,
+             "asked_gpu_gb": 0, "peak_gpu_gb": 3.0, "exit": 0, "limit": False},
+            # Gate part arrives at t0 + 700 (after alone is overdue)
+            {"ended": t0 + 4100, "worktree": "/w/g", "command": "sh -c cargo-nextest nextest run --partition slice:2/12",
+             "waited": 3310, "ran": 90, "asked_gb": 4, "peak_gb": 1.2, "card": True, "share": True,
+             "asked_gpu_gb": 3, "peak_gpu_gb": 1.1, "exit": 0, "limit": False},
+            # Unrelated short sharing job arrives at t0 + 720 (tests R1 passing behind overdue alone!)
+            {"ended": t0 + 4100, "worktree": "/w/other", "command": "sh -c cargo-nextest nextest run --partition slice:3/12",
+             "waited": 3290, "ran": 90, "asked_gb": 4, "peak_gb": 1.2, "card": True, "share": True,
+             "asked_gpu_gb": 3, "peak_gpu_gb": 1.1, "exit": 0, "limit": False},
+        ]
+        ranks = [(t0, t0 + 5000, "/w/r", "first")]
+        # Compare against #395 rules (no R1/R2/R3):
+        class Prev395:
+            GB = heavy.GB
+            MINUTE = heavy.MINUTE
+            PATIENCE = heavy.PATIENCE
+            RESERVE = heavy.RESERVE
+            SHARED = heavy.SHARED
+            ALONE = heavy.ALONE
+            SETTLE = heavy.SETTLE
+            STEADY = heavy.STEADY
+            CARD_MINUTES = heavy.CARD_MINUTES
+            MOST_MINUTES = heavy.MOST_MINUTES
+            add_history = staticmethod(heavy.add_history)
+            estimate = staticmethod(heavy.estimate)
+            room = staticmethod(heavy.room)
+            unclaimed = staticmethod(heavy.unclaimed)
+            serve_order = staticmethod(lambda w, r, h, now: heavy.in_order(w, r))
+            refusal = staticmethod(lambda w, me, f, c, h, now: heavy.refusal(w, me, f, c, h, now, drain_at=None))
+
+        before = replay(rows, module=Prev395, pre_rows=pre, ranks=ranks, inherit_parents=False)
+        after = replay(rows, module=heavy, pre_rows=pre, ranks=ranks)
+        self.assertLess(after["card_wait_s"], before["card_wait_s"] * 0.5, (before, after))
+        self.assertLess(after["max_short_wait_s"], 60, after)
+        self.assertEqual(after["r1_passes"], 1, after)
+        self.assertEqual(after["r1_max_delay_s"], 0.0, after)
+        self.assertEqual((after["ram_overshoots"], after["vram_overshoots"], after["alone_overlaps"]), (0, 0, 0))
+
+    def test_cpu_jobs_do_not_take_memory_from_card_ready_jobs_until_cpu_patience(self):
+        # Card is free (or shared with room left) and card job lacks only memory -> CPU job waits.
+        card_j = {**job(1, 100, 8, share=True, vram=2), "need_mem": 8.0, "need_ran": None}
+        cpu_after = {**job(2, 110, 6), "need_mem": 6.0, "need_ran": None}
+        cpu_before = {**job(3, 90, 6), "need_mem": 6.0, "need_ran": None}
+        # CPU behind card_j when free=6 (<8) and card is free or shared with room: blocked until CPU patience!
+        for held in (None, heavy.SHARED):
+            why = heavy.refusal([card_j, cpu_after], 2, 6, QUIET, held, 200)
+            self.assertIn("kept for card job 1", why)
+            # Once CPU has waited PATIENCE (110 + 600 = 710) and card_j is NOT overdue? (card_j arrived 100 -> overdue at 700!)
+            # Test CPU ahead of card_j when CPU reaches patience at 90 + 600 = 690: CPU cannot starve!
+            self.assertIn("kept for card job 1", heavy.refusal([cpu_before, card_j], 3, 6, QUIET, held, 689))
+            self.assertIsNone(heavy.refusal([cpu_before, card_j], 3, 6, QUIET, held, 690))
+            # Even when free=10 (enough for card_j alone, not both 6+8=14), CPU ahead of card_j steps aside
+            # so card_j starts immediately!
+            self.assertIn("kept for card job 1", heavy.refusal([cpu_before, card_j], 3, 10, QUIET, held, 200))
+            self.assertIsNone(heavy.refusal([cpu_before, card_j], 1, 10, QUIET, held, 200))
+            # When free=14 (enough for BOTH 6+8=14), CPU starts immediately too!
+            self.assertIsNone(heavy.refusal([cpu_before, card_j], 3, 14, QUIET, held, 200))
+        # When card is held ALONE (not ready for card_j), CPU job starts freely on that memory.
+        self.assertIsNone(heavy.refusal([card_j, cpu_after], 2, 6, QUIET, heavy.ALONE, 200))
+        self.assertIsNone(heavy.refusal([cpu_before, card_j], 3, 6, QUIET, heavy.ALONE, 200))
+        # Mixed-version safety: CPU job does not defer to an old-script card job behind it (no `need_ran`).
+        old_card = {**job(4, 100, 8, share=True, vram=2), "need_mem": 8.0}
+        self.assertIsNone(heavy.refusal([cpu_before, old_card], 3, 10, QUIET, None, 200))
+
+    def test_under50_card_wait_counts_low_use_and_unknown_without_guessing(self):
+        # Running job 1: [100, 400) at 20% use; Running job 2: [200, 300) at 40% use -> together 60% in [200, 300).
+        # Running job 3: [300, 400) with card_use=None -> together 20% + None = unknown in [300, 400).
+        # Waiting card job 4 waits [100, 400):
+        #   [100, 200): 20% < 50% -> 100s under50
+        #   [200, 300): 20+40=60% >= 50% -> 0s
+        #   [300, 400): 20+None -> 100s unknown
+        lines = [
+            {"ended": 400, "ran": 300, "waited": 0, "card": True, "card_use": 20, "worktree": "/w/a", "command": "a"},
+            {"ended": 300, "ran": 100, "waited": 0, "card": True, "card_use": 40, "worktree": "/w/b", "command": "b"},
+            {"ended": 400, "ran": 100, "waited": 0, "card": True, "card_use": None, "worktree": "/w/c", "command": "c"},
+            {"ended": 460, "ran": 60, "waited": 300, "card": True, "card_use": 80, "worktree": "/w/d", "command": "d"},
+        ]
+        self.assertEqual(heavy.under50_card_wait(lines), (100.0, 100.0))
+        # If one holder already uses >= 50%, another holder with None does NOT make it unknown.
+        high_and_none = [
+            {"ended": 200, "ran": 100, "waited": 0, "card": True, "card_use": 55, "worktree": "/w/a", "command": "a"},
+            {"ended": 200, "ran": 100, "waited": 0, "card": True, "card_use": None, "worktree": "/w/b", "command": "b"},
+            {"ended": 250, "ran": 50, "waited": 100, "card": True, "card_use": 50, "worktree": "/w/c", "command": "c"},
+        ]
+        self.assertEqual(heavy.under50_card_wait(high_and_none), (0.0, 0.0))
+        # Verify `status --today` prints the metric line!
+        desk = FakeDesk()
+        base = desk.clock - 1000
+        today_lines = [
+            {**row, "ended": base + row["ended"]} for row in lines
+        ]
+        self.files.log.write_text("\n".join(json.dumps(e) for e in today_lines) + "\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            heavy.main(["status", "--today"], desk, self.files)
+        self.assertIn("Card waited under 50 % use: 2 min (unknown 2 min)", out.getvalue())
+
+
 def _replay_cli(argv):
     import argparse
     parser = argparse.ArgumentParser(description="Replay a telperion-heavy log.jsonl before and after.")
     parser.add_argument("--replay", required=True, help="path to log.jsonl")
     parser.add_argument("--hours", type=float, default=24.0, help="trailing hours to replay (0 = all)")
-    parser.add_argument("--until", type=int, help="end unix timestamp (default: last row)")
+    parser.add_argument("--start", help="start unix timestamp or ISO local time (overrides --hours)")
+    parser.add_argument("--until", help="end unix timestamp or ISO local time (default: last row)")
     parser.add_argument("--avail", type=float, default=26.0, help="desk available RAM GB before reserve")
     parser.add_argument("--foreign", type=int, default=1800, help="desktop VRAM MiB")
+    parser.add_argument("--ranks", help="JSON file of timed ranks [{worktree, rank, start, end}]")
+    parser.add_argument("--holds", help="JSON file of external card holds [{start, end}]")
     parser.add_argument("--before", help="path to older telperion_heavy.py for before comparison")
     parser.add_argument("--profile", choices=("const", "ramp", "late60"), default="const")
     args = parser.parse_args(argv)
     rows = [json.loads(line) for line in Path(args.replay).read_text().splitlines() if line.strip()]
-    until = args.until or rows[-1]["ended"]
-    if args.hours > 0:
+    until = _parse_time(int(args.until) if args.until and args.until.isdigit() else args.until) if args.until else rows[-1]["ended"]
+    if args.start:
+        start = _parse_time(int(args.start) if args.start.isdigit() else args.start)
+        pre = [row for row in rows if row["ended"] < start]
+        window = [row for row in rows if start <= row["ended"] <= until]
+    elif args.hours > 0:
         start = until - args.hours * 3600
         pre = [row for row in rows if row["ended"] < start]
         window = [row for row in rows if start <= row["ended"] <= until]
     else:
         pre, window = [], [row for row in rows if row["ended"] <= until]
-    real_wait = sum(row["waited"] for row in window) / 3600
-    print(f"Window: {len(window)} jobs (real logged wait: {real_wait:.2f} h)")
+    ranks = json.loads(Path(args.ranks).read_text()) if args.ranks else ()
+    holds = json.loads(Path(args.holds).read_text()) if args.holds else ()
+    real_wait = sum(row["waited"] for row in window) / 60
+    real_card = sum(row["waited"] for row in window if row.get("card")) / 60
+    real_short = max((row["waited"] for row in window if row["ran"] < 180), default=0) / 60
+    real_u50, real_unk = heavy.under50_card_wait(window)
+    print(f"Window: {len(window)} jobs (real logged wait: {real_wait:.1f} min, "
+          f"card {real_card:.1f} min, max <3m {real_short:.1f} min, "
+          f"under50 {real_u50/60:.1f}m [unk {real_unk/60:.1f}m])")
+
+    def fmt(label, res):
+        print(f"{label:7} total={res['total_wait_s']/60:.1f} min ({res['total_wait_s']/3600:.2f} h) "
+              f"[card={res['card_wait_s']/60:.1f} min, noncard={res['noncard_wait_s']/60:.1f} min | "
+              f"mem={res['wait_mem_s']/60:.1f}m, card={res['wait_card_s']/60:.1f}m, "
+              f"order={res['wait_order_s']/60:.1f}m] "
+              f"under50={res['card_under50_s']/60:.1f}m (unk={res['card_under50_unknown_s']/60:.1f}m) "
+              f"max<3m={res['max_short_wait_s']/60:.1f}m (share={res['max_short_share_wait_s']/60:.1f}m) "
+              f"maxAlone={res['max_alone_wait_s']/60:.1f}m "
+              f"r1=({res['r1_passes']} passes, max_delay={res['r1_max_delay_s']:.0f}s) "
+              f"peaks=({res['max_peak_ram_gb']}/{res['ram_limit_gb']} GB, "
+              f"{res['max_peak_vram_gb']}/{res['vram_free_gb']} GB) "
+              f"over=({res['ram_overshoots']},{res['vram_overshoots']},{res['alone_overlaps']})")
+
     if args.before:
         old_spec = importlib.util.spec_from_file_location("telperion_heavy_old", args.before)
         old_mod = importlib.util.module_from_spec(old_spec)
         old_spec.loader.exec_module(old_mod)
-        before = replay(window, module=old_mod, avail_gb=args.avail, foreign_mib=args.foreign,
-                        profile=args.profile)
-        print(f"Before: total={before['total_wait_s']/3600:.2f} h "
-              f"(card={before['card_wait_s']/3600:.2f} h, noncard={before['noncard_wait_s']/3600:.2f} h | "
-              f"mem={before['wait_mem_s']/3600:.2f} h, card={before['wait_card_s']/3600:.2f} h, "
-              f"order={before['wait_order_s']/3600:.2f} h) "
-              f"peaks=({before['max_peak_ram_gb']}/{before['ram_limit_gb']} GB, "
-              f"{before['max_peak_vram_gb']}/{before['vram_free_gb']} GB) "
-              f"over=({before['ram_overshoots']},{before['vram_overshoots']})")
+        before = replay(window, module=old_mod, pre_rows=pre, avail_gb=args.avail, foreign_mib=args.foreign,
+                        profile=args.profile, ranks=ranks, holds=holds)
+        fmt("Before:", before)
     after = replay(window, module=heavy, pre_rows=pre, avail_gb=args.avail, foreign_mib=args.foreign,
-                   profile=args.profile)
-    print(f"After:  total={after['total_wait_s']/3600:.2f} h "
-          f"(card={after['card_wait_s']/3600:.2f} h, noncard={after['noncard_wait_s']/3600:.2f} h | "
-          f"mem={after['wait_mem_s']/3600:.2f} h, card={after['wait_card_s']/3600:.2f} h, "
-          f"order={after['wait_order_s']/3600:.2f} h) "
-          f"peaks=({after['max_peak_ram_gb']}/{after['ram_limit_gb']} GB, "
-          f"{after['max_peak_vram_gb']}/{after['vram_free_gb']} GB) "
-          f"over=({after['ram_overshoots']},{after['vram_overshoots']})")
+                   profile=args.profile, ranks=ranks, holds=holds)
+    fmt("After:", after)
     return 0
 
 
