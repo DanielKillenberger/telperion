@@ -15,8 +15,9 @@ export function page(version, changelog, readme) {
   if (!three) throw Error('README.md names no version of three.js in a line "npm install telperion three@<version>"');
   const [, section] = `\n${changelog}`.split(`\n## ${version}\n`);
   if (section === undefined) throw Error(`CHANGELOG.md has no section "## ${version}"`);
-  const opening = section.split(/^##+ /m)[0].trim().replace(/^\d{1,2} \w+ \d{4}\b.*/, '').trim();
+  const opening = section.split(/^##+\s/m)[0].trim().replace(/^\d{1,2} \w+ \d{4}\b.*/, '').trim();
   if (!opening) throw Error(`the section "## ${version}" of CHANGELOG.md says nothing between its date and its first heading`);
+  if (/\]\(\s*<|^\s*\[[^\]]+\]:/m.test(opening)) throw Error(`the opening of "## ${version}" in CHANGELOG.md has a link in another form than [text](target)`);
   const all = `https://github.com/DanielKillenberger/telperion/blob/v${version}/CHANGELOG.md`;
   // The changelog's own links start from its folder, a release page's do not.
   const linked = opening.replace(/\]\(([^)\s]+)/g, (_, target) => `](${/^\w+:/.test(target) ? target : new URL(target, all).href}`);

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { page } from './release-page.mjs';
@@ -40,11 +40,16 @@ describe('the text of a release page', () => {
     expect(text).toContain(`[a](${blob}/v1.2.3/docs/sight.md#trees) [b](${blob}/v1.2.3/CHANGELOG.md#old) [c](https://example.com/x)`);
   });
 
+  it('is refused for a link it cannot make absolute', () => {
+    expect(() => of('[a](<docs/sight.md>)\n')).toThrow('another form');
+    expect(() => of('[a][b]\n\n[b]: docs/sight.md\n')).toThrow('another form');
+  });
+
   it('is refused for a version with no section or an empty opening', () => {
     expect(() => of('One.\n', '1.2.4')).toThrow('has no section "## 1.2.4"');
     expect(() => of('One.\n', '1.2')).toThrow('has no section "## 1.2"');
     expect(() => of('')).toThrow('says nothing');
-    expect(() => of('1 Jan 2027 · Against 1.2.2.\n\n### Fixed\n\n- One.\n')).toThrow('says nothing');
+    for (const gap of [' ', '\t']) expect(() => of(`1 Jan 2027 · Against 1.2.2.\n\n###${gap}Fixed\n\n- One.\n`)).toThrow('says nothing');
   });
 
   it('is asked for in the package check, before anything is built', () => {
@@ -71,7 +76,7 @@ describe('the publish job', () => {
 
   /** Runs the job on commit `abc`, and gives what npm and gh were told to write. */
   function release({ onNpm, tagged = '', pages = [], at = version, latest = '0.0.1' }) {
-    const folder = mkdtempSync(join(tmpdir(), 'release-page-'));
+    const folder = mkdtempSync(join(resolve(tmpdir()), 'release-page-'));
     folders.push(folder);
     const log = join(folder, 'log'), output = join(folder, 'output');
     writeFileSync(output, '');
@@ -96,7 +101,9 @@ describe('the publish job', () => {
       const { when, run: script } = step(name);
       const asked = when && /^steps\.version\.outputs\.(\w+) == 'true'$/.exec(when)[1];
       if (asked && said[asked] !== 'true') return;
-      execFileSync('bash', ['-e', '-c', script], {
+      // The three are the test's own, or nothing runs.
+      const own = `for tool in npm gh git; do [ "$(command -v $tool)" = "$RUNNER_TEMP/$tool" ] || exit 99; done\n`;
+      execFileSync('bash', ['-e', '-c', own + script], {
         cwd, stdio: 'pipe',
         env: { PATH: folder + delimiter + process.env.PATH, HEAD_SHA: 'abc', RUNNER_TEMP: folder, GITHUB_OUTPUT: output, ...env },
       });
