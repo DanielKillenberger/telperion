@@ -33,6 +33,18 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   'norway-spruce at 40, groups of 0.10 m': { with: [0.9, 1.11] },
   'norway-spruce at 40, groups of 0.07 m': { with: [0.9, 1.13] },
   'norway-spruce at 40, webgpu, groups of 0.07 m': { with: [0.9, 1.12] },
+  // The steps wider than an eighth of the tree, with either renderer: a hundred
+  // triangles or a few hundred, as measured on 26 Dec 2026.
+  'norway-spruce at 9, far': { above: [0.92, 1.05], against: [0.74, 1.1], overhead: [0.81, 1.1] },
+  'yoshino-cherry at 8, far': { overhead: [0.9, 1.11] },
+  'silver-birch at 8, far': { cover: [0.95, 1.07], least: 0.86, above: [0.68, 1.05], against: [0.86, 1.1] },
+  'oregon-white-oak at 12, bare, far': { above: [0.55, 1.05] },
+  'norway-spruce at 25, far': { against: [0.83, 1.1], overhead: [0.87, 1.1] },
+  'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.16], against: [0.85, 1.1], overhead: [0.86, 1.1] },
+  'scots-pine at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.14], against: [0.83, 1.1] },
+  'oregon-white-oak at 40, far': { above: [0.95, 1.07], with: [0.9, 1.12] },
+  'silver-birch at 40, far': { least: 0.86, with: [0.9, 1.12], against: [0.9, 1.16], overhead: [0.9, 1.17] },
+  'yoshino-cherry at 40, far': { overhead: [0.9, 1.23] },
 };
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 /** A needle is a few millimetres wide: only a sharper picture reads its light right. */
@@ -58,7 +70,7 @@ const percent = share => `${(100 * share).toFixed(1)} %`;
 /** What a step misses the bar by, in words. A bare tree is held to its shape
  * alone: its twigs are a fraction of a pixel wide in every step. */
 function faults(tree, bare, s) {
-  const step = `${tree}, groups of ${s.error.toFixed(2)} m`, names = [tree, ...s.far ? [`${tree}, far`] : [], step];
+  const step = `${tree}, groups of ${s.error.toFixed(2)} m`, names = [tree, ...s.far ? [`${tree.replace(', webgpu', '')}, far`] : [], step];
   const bar = names.reduce((held, name) => ({ ...held, ...PAST[name] }), BAR);
   const held = [
     [s.top <= Math.max(bar.top, 0.015 * s.height), `its top is ${s.top} of ${s.height} pixels off`],

@@ -58,6 +58,8 @@ The ladder of steps goes on from an eighth of the tree to four tenths. The added
 | 2.26 | 99 | 96 | 85 | 120 | 86 | 105 |
 | 1.60 | 99 | 96 | 91 | 116 | 97 | 111 |
 
+`three-steps` holds the same from other angles, on young trees in software and on grown ones with both renderers; the bounds it names tree by tree are the README's. A Yoshino cherry of 40 years is 6 to 22 % brighter from above, a spruce of 9 years up to 25 % darker against the sun, and a birch of 8 years covers 69 % from above in its coarsest step of 56 triangles.
+
 Coarsest step of before, for comparison (with / against / above, then cover from above): spruce 12 102/90/97, 107; spruce 30 105/90/96, 111; spruce 60 114/92/92, 108; birch 102/105/102, 98; oak 111/100/96, 94; pine 94/87/91, 109.
 
 **A correction.** The builder first told the host that the Japanese maple keeps its cover, on the core's own figures. The core counts a leaf as its plain mesh. Drawn with its outline cut out, the maple covers less in every step, today's too: 91 to 95 % at 0.57 to 0.28 m. It has its own spec, `a-lobed-leaf-s-steps-cover-what-the-tree-covers`.

@@ -262,13 +262,13 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
 - A step is within 10 % of the brightness of the tree it stands for, with these exceptions. A pine of 40 years is 10 to 14 % darker with the sun behind you, seen from 50 to 70 m. A spruce of 9 years is 10 % darker against the sun from about 70 m. An oak of 40 years is 12 % brighter from 280 to 400 m. A spruce's finest steps, of 0.1 m and less, are 10 to 13 % brighter with the sun, seen from 25 m and nearer. Under `WebGPURenderer` a spruce of 25 years is 10 to 12 % darker against the sun, seen from 100 to 280 m.
 - The steps wider than an eighth of the tree, for a tree under some 45 pixels tall, stray further. They are the ones added after 0.6.1:
-  - Against the sun spruces are 7 to 22 % darker and pines 15 to 19 %. From above both are up to 13 % darker.
-  - With the sun behind you a spruce of 30 years is up to 16 % brighter and one of 60 years up to 23 %.
-  - A birch is 12 to 17 % brighter from above in its two coarsest steps.
-  - From above, the coarsest steps of a spruce of 60 years cover 85 and 94 % of the tree, that of a spruce of 12 years 94 %, and those of an oak up to 106 %. From the worst of eight sides a birch covers 87 % and a pine 88 %.
+  - Against the sun spruces are 6 to 25 % darker and pines 12 to 19 %. From above a spruce is up to 13 % darker, one of 9 years up to 18 %.
+  - With the sun behind you a spruce of 30 years is up to 16 % brighter and one of 60 years up to 23 %, and a pine up to 13 %.
+  - A birch is 12 to 17 % brighter from above in its two coarsest steps, and up to 16 % against the sun. A cherry is up to 22 % brighter from above.
+  - From above, the coarsest steps of a spruce of 60 years cover 85 and 94 % of the tree, that of a spruce of 12 years 94 %, and those of an oak up to 106 %. From the worst of eight sides a birch covers 87 % and a pine 87 %. The coarsest step of a birch of 8 years, 56 triangles, covers 69 % of it from above.
   - A weeping willow is up to 32 % brighter against the sun, 20 % with it and 27 % from above.
   - A Japanese maple's steps cover 86 to 91 % of the tree from the side and 78 to 82 % from above, and are up to 28 % darker against the sun. Its leaves have deep lobes, and a step's few large leaves lose more to them. Its finer steps cover 91 to 95 %.
-  - Without leaves a birch is 20 to 30 % darker, because the few sticks left have the bark of its twigs and not its white trunk's. From above a bare birch covers 67 to 90 % of the tree and a bare oak 81 to 91 %. A bare oak is up to 23 % brighter with the sun and 15 % darker against it.
+  - Without leaves a birch is 20 to 30 % darker, because the few sticks left have the bark of its twigs and not its white trunk's. From above a bare birch covers 67 to 90 % of the tree and a bare oak 56 to 91 %. A bare oak is up to 23 % brighter with the sun and 15 % darker against it.
 - As a tree comes closer, one change of step shows more than the others in figures: from the last of those steps to the next finer one a spruce gets 2 to 13 % brighter with the sun behind you and 5 to 24 % against it, most at 12 years, some 120 m away.
 - For a leafless tree, build the family in winter (`family.bloom.displayPhase = 0`). If you hide the leaves of a summer step instead, its bare wood covers up to 15 % less than the tree's.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
