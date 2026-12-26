@@ -44,6 +44,7 @@ Somebody who plants our Norway spruce sees a dense, healthy tree: tiers of folia
 - **26 Dec 2026, the host, cost at 20 to 25 years (R5).** All steps to 20 cm take 34 % more triangles at 20 years and 27 % more at 25, mean of ten seeds. Accepted for the same reason as at 30: the shipped tree leaves 23 to 29 % of its leaf undrawn there. The README names the 51 MB a 25-year spruce takes at `finest: 0.07`.
 - **26 Dec 2026, the host, a second bright step, at 40 years (R4).** Groups of 1.60 m, drawn from 400 m, are 113.4 % as bright on WebGL and 111.1 % on WebGPU. Named beside the one at 60 years. The 104.8 % above is one seed: over four seeds the shipped spruce reads 108.4 % at 60 years, up to 113.7 %, and the fuller one 110.3 %.
 - **26 Dec 2026, the host.** The README's table for the forest of 11 models is measured once, after the far steps have merged, with both steps above.
+- **26 Dec 2026, the owner, the look (R6).** Having seen the page of pictures: "Yes, take it, fix the 12-year trees after". The mat at 12 years is the spec named above and does not hold this one up.
 
 ## Open Questions
 
