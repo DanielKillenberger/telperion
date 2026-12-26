@@ -8,9 +8,10 @@ import * as entry from "./index";
 import { drawnPieces } from "./drawn";
 import { measureLeaf } from "./silhouette";
 
-const grow = (id: string, phase?: number): TreeOutput => {
+const grow = (id: string, phase?: number, seed?: number): TreeOutput => {
   const family = structuredClone(presetById(id));
   if (phase !== undefined) family.bloom.displayPhase = phase;
+  if (seed !== undefined) family.skeleton.seed = seed;
   return engine.build(family, { surface: true, foliage: true, structure: true });
 };
 const at = (x: number, y: number, z: number): Point => ({ x, y, z });
@@ -189,14 +190,18 @@ describe("placed trees", () => {
       for (const other of seen) expect(other).toBeCloseTo(seen[0], 4);
     });
   });
-  // Measured on 26 Dec 2026, and rounded up: 0.117 at half the height, where
-  // the unscaled tree misses the same lines by 0.111 (docs/sight.md says why),
-  // and 0.042 at twice, where it misses by 0.042 too. Other rays alone move
-  // the difference by 0.002.
-  it.each([[0.5, 0.12, 0.007], [2, 0.045, 0.003]])("hide a ball as true rays say at %s times the height", (y, error, worse) => {
-    const { scaled, unscaled } = stretched(entry, birch, leaf, y, 0.6, { lines: 150, rays: 192 });
-    expect(scaled.error).toBeLessThanOrEqual(error);
-    expect(scaled.error - unscaled.error).toBeLessThanOrEqual(worse);
+  // The mean of five birches, the preset's own seed first: one tree on a few
+  // lines misses these bars by chance (of 25, 15 did). Measured on 26 Dec 2026:
+  // 0.113 at half the height, where the unscaled trees miss the same lines by
+  // 0.110 (docs/sight.md says why), and 0.043 at twice, where they miss by
+  // 0.041. A stretched ball taken for a round one misses by 0.126 at half, and
+  // no worse at twice: there the test beside one limb tells them apart.
+  it.each([[0.5, 40, 0.12, 0.007], [2, 100, 0.045, 0.003]])("hide a ball as true rays say at %s times the height", (y, lines, error, worse) => {
+    const birches = [birch, ...[1, 2, 3, 4].map(seed => grow("silver-birch", undefined, seed))];
+    const got = birches.map(tree => stretched(entry, tree, leaf, y, 0.6, { lines, rays: 192 }));
+    const mean = (of: "scaled" | "unscaled") => got.reduce((sum, one) => sum + one[of].error, 0) / got.length;
+    expect(mean("scaled")).toBeLessThanOrEqual(error);
+    expect(mean("scaled") - mean("unscaled")).toBeLessThanOrEqual(worse);
   }, 180_000);
   it("lie within their bounds, uneven and leaning too", () => {
     const own = [...drawnPieces(birch)].flatMap(({ positions: P, areas }) => Array.from(areas, (_, i) => at(P[3 * i], P[3 * i + 1], P[3 * i + 2])));

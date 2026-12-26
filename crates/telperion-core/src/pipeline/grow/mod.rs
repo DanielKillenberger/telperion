@@ -14,6 +14,7 @@ pub(crate) mod engine;
 pub(crate) mod foliage_pack;
 mod lean_year;
 pub(crate) mod light;
+mod limb_account;
 mod mechanics;
 mod pass2;
 mod propose;
@@ -88,7 +89,11 @@ mod bloom_light_tests;
 #[cfg(test)]
 mod crown_tests;
 #[cfg(test)]
+mod leaf_shares_tests;
+#[cfg(test)]
 mod lean_year_tests;
+#[cfg(test)]
+mod limb_account_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod opposite_attachment_tests;
 #[cfg(test)]

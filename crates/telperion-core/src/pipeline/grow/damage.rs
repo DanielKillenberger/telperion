@@ -131,7 +131,6 @@ pub(super) fn thin(arena: &mut Arena, i: usize, t: f64) {
             share
         };
         if share > 0.0 {
-            c.orig_leaf_area *= share;
             c.leaf_area *= share;
             c.wood_vol *= share;
             arena.cohorts[start + len] = c;

@@ -361,27 +361,59 @@ fn a_tree_whose_detail_begins_far_away_stays_as_it_is() {
 /// may two crowns stand in the same place, or neither whole.
 #[test]
 fn a_tree_whose_detail_glides_in_stays_as_full() {
-    let policy = gliding();
-    let mut wrong = Vec::new();
-    // The last holds every leaf on both its pages, and few of them. Its bar is
+    glides_in_as_full(Preset::NorwaySpruce, 30.0, &[], 0.95..=1.05);
+    // This one holds every leaf on both its pages, and few of them. Its bar is
     // the range of the seeds 35 to 54 before the leaders grew straight, 0.631
     // to 1.307; with them straight it is 0.640 to 1.232. Three of those trees
     // keep within 0.85 to 1.1, before and after: an open fault.
-    let trees = [
-        (Preset::NorwaySpruce, 30.0, 0.95..=1.05),
-        (Preset::SilverBirch, 40.0, 0.95..=1.05),
-        (Preset::SilverBirch, 5.0, 0.63..=1.31),
-    ];
-    for (preset, age, full) in trees {
-        let Some(subject) = Subject::grown(preset, age) else {
+    glides_in_as_full(Preset::SilverBirch, 5.0, &[], 0.63..=1.31);
+}
+
+/// The mean of three, the preset's own seed first: at 60 m birches cover 1.00
+/// to 1.06 one by one, 1.04 on average, so 3 or 4 of 25 miss the bar by
+/// themselves, before leaves were renewed by share and after. None is off by
+/// more than twice the bar.
+#[test]
+fn a_birch_whose_detail_glides_in_stays_as_full() {
+    glides_in_as_full(Preset::SilverBirch, 40.0, &[1, 2], 0.95..=1.05);
+}
+
+/// The mean over the preset's own seed and `more`, and each by itself.
+fn glides_in_as_full(preset: Preset, age: f64, more: &[u32], full: RangeInclusive<f64>) {
+    let own = preset.parameters().skeleton.seed;
+    let mut wrong = Vec::new();
+    let mut covers = Vec::new();
+    for seed in [own].into_iter().chain(more.iter().copied()) {
+        let mut family = preset.parameters();
+        (family.age, family.skeleton.seed) = (age, seed);
+        let Some(subject) = Subject::of(family) else {
             return;
         };
-        let scene = under(SUNS[0]);
-        let mut forest = subject.stood(0.0, policy, scene);
-        let ways = [30.0, 60.0].map(|d| [1.0, COARSER].map(|c| (d, c)));
-        for (distance, coarser) in ways.into_iter().flatten() {
+        covers.push(glides(&subject));
+    }
+    for (i, &(distance, coarser, blend, _)) in covers[0].iter().enumerate() {
+        let cover = covers.iter().map(|one| one[i].3).sum::<f64>() / covers.len() as f64;
+        println!("{preset:?} {distance} m x{coarser}, {blend} in: cover {cover:.3}");
+        let twice = 2.0 * full.start() - 1.0..=2.0 * full.end() - 1.0;
+        let astray = |one: &Vec<Step>| -> bool { !twice.contains(&one[i].3) };
+        if !full.contains(&cover) || covers.iter().any(astray) {
+            wrong.push((preset, distance, coarser, blend, cover));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// The distance, the detail factor, how far its detail is in and its cover.
+type Step = (f64, f32, f32, f64);
+
+fn glides(subject: &Subject) -> Vec<Step> {
+    let scene = under(SUNS[0]);
+    let mut forest = subject.stood(0.0, gliding(), scene);
+    let mut covers = Vec::new();
+    for distance in [30.0, 60.0] {
+        let [bare, whole] = subject.bounds(scene, distance);
+        for coarser in [1.0, COARSER] {
             forest.coarser = coarser;
-            let [bare, whole] = subject.bounds(scene, distance);
             for blend in [0.0, 0.25, 0.5, 0.75, 1.0] {
                 drawn(&mut forest, subject.tall(), distance);
                 forest.trees[0].detail_blend = blend;
@@ -389,32 +421,21 @@ fn a_tree_whose_detail_glides_in_stays_as_full() {
                 assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
                 // The near page's leaves know which twigs they move with.
                 let (tree, row) = (&forest.trees[0], &forest.gpu_table.trees()[0]);
-                let pages = drawn_pages(
-                    0,
-                    tree,
-                    &forest.hero_pool,
-                    row,
-                    50.0,
-                    (&forest.policy, forest.coarser),
-                );
+                let drawing = (&forest.policy, forest.coarser);
+                let pages = drawn_pages(0, tree, &forest.hero_pool, row, 50.0, drawing);
                 assert_eq!(pages.map(|page| page.3), [0.0, 1.0]);
                 // In water it stays as coarse as the far page was.
                 let [far, near] = [tree.foliage, pages[1].1.map(|(span, _)| span)];
                 let [far, near] = [far, near].map(Option::unwrap);
                 let more = usize::from(near.resident_count > far.resident_count);
                 assert_eq!([&far, &near].map(|page| coarsest(tree, page)), [0, more]);
-                assert_eq!(more == 0, age < 10.0);
+                assert_eq!(more == 0, subject.family.age < 10.0);
                 let [cover, _] = hidden(&bare, &whole, &seen);
-                println!("{preset:?} {distance} m x{coarser}, {blend} in: cover {cover:.3}");
-                // Coarser, the older birch comes to 1.056.
-                let most = full.end() + if coarser > 1.0 { 0.01 } else { 0.0 };
-                if !(*full.start()..=most).contains(&cover) {
-                    wrong.push((preset, distance, blend, cover));
-                }
+                covers.push((distance, coarser, blend, cover));
             }
         }
     }
-    assert!(wrong.is_empty(), "{wrong:?}");
+    covers
 }
 
 #[test]

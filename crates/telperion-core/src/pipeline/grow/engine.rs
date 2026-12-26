@@ -282,7 +282,7 @@ impl GrowthSession {
                 cohort_start: 0,
                 cohort_len: init_list.len() as u16,
                 birth_year: 0,
-                bare_years: 0,
+                debt_years: 0,
                 order: 0,
                 flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
                 wound: 0,
@@ -586,7 +586,6 @@ impl GrowthSession {
                     empty_cohorts[i].push(Cohort {
                         birth_year: year_u16,
                         shoot_count: 0,
-                        orig_leaf_area: 0.0,
                         leaf_area: 0.0,
                         wood_vol: fv,
                     });

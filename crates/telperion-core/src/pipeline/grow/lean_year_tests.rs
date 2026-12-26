@@ -88,8 +88,19 @@ fn a_dark_cane_goes_whole_and_the_last_that_earns_stays() {
         .filter(|&&i| i != main)
         .max_by(|&&a, &&b| open.a_above_summer[a].total_cmp(&open.a_above_summer[b]))
         .unwrap();
-    for lit in [main, lesser] {
+    // And once that one is in debt for the second year on end: no debt takes
+    // the last stem.
+    for (lit, poor) in [(main, false), (lesser, false), (lesser, true)] {
         let mut summer = stool().1;
+        if poor {
+            let on = |&i: &usize| arena.segs[i].alive() && stem_of(&arena, i) == lit;
+            let limb: Vec<_> = (1..arena.segs.len()).filter(on).collect();
+            let due = |&i: &usize| upkeep(&arena, i, &traits).iter().sum::<f64>();
+            let due: f64 = limb.iter().map(due).sum();
+            let earned = |&i: &usize| arena.seg_leaf_area(i) * summer.p_mid[i];
+            let part = 0.5 * due / limb.iter().map(earned).sum::<f64>();
+            limb.iter().for_each(|&i| summer.p_mid[i] *= part);
+        }
         // What the lit cane and the collar cost and earn, to the last leaf.
         let (mut due, mut earned) = (1e-9, 0.);
         for i in (0..arena.segs.len()).filter(|&i| arena.segs[i].alive()) {
@@ -103,6 +114,7 @@ fn a_dark_cane_goes_whole_and_the_last_that_earns_stays() {
         let reserve = due - earned;
         assert!(shed_costliest(&arena, &mut summer, reserve, &traits));
         let mut grown = arena.clone();
+        grown.segs[lit].debt_years = u8::from(poor);
         let mc = ModelConstants::default();
         let h = grown.segs.iter().map(|s| s.tip_v3()[2]).fold(0., f64::max);
         let (r, n) = (traits.r_ls(h, &mc), traits.n_sap(6, &mc));

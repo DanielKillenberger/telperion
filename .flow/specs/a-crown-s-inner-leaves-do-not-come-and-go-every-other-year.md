@@ -59,6 +59,13 @@ The beech's total moves too: 90,602, 90,658, 96,896, 97,592, 90,740, 103,580, 84
 
 - **Host, 26 Dec 2026:** built after the straight-spruce change is merged, because that change alters every specimen and the measurement has to stand on it. If the base already passes R2 then, say so with the numbers and keep only R4, R5 and R7.
 - **Host, 26 Dec 2026:** a design choice about the growth law goes to the host with the evidence from R1 before it is built.
+- **The law (parent chat, 26 Dec 2026, from R1's evidence):** the two yes-or-no answers, renew and refill, become shares of what a piece earns. No new parameter. Rejected: renewing in plain proportion to earnings over cost, which cost the Japanese maple 40 % of its leaves.
+- **A limb in debt is shed (parent chat, 26 Dec 2026):** leaves that thin by degree left long limbs hanging on with one tuft. A side limb with all it carries now goes after two years in which its leaves earned less than their upkeep and its wood. Charging the leaves' full cost clears more such limbs but bares the lower half of an evergreen shrub.
+- **No form row moved (parent chat, 26 Dec 2026):** beech, pine, cherry and laurelin change by more than 5 % in leaves; each has its reason in the result.
+- **Tests that judge one tree (parent chat, 26 Dec 2026):** a seed may change when the share of 24 or 25 seeds that pass is measured on both laws and written in the test; what the test promises may not. Six wood caps rose to 3.2 % over the new figure.
+- **Library species over 2 %** get no further law work here (parent chat, 26 Dec 2026).
+- **R8 (owner, 26 Dec 2026):** saw the film and every picture, hawthorn and pine included: "Yes, take it".
+- Result and figures: `.flow/evidence/a-crown-s-inner-leaves-do-not-come-and-go-every-other-year/RESULT.md`.
 - Repeating the measure: `build` the preset at ages a to a+n with foliage, decode the leaf positions, count per 0.5 m cell.
 
 ## Open Questions
