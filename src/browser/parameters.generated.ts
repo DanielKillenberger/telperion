@@ -1511,5 +1511,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "4ac8cb8044a80a23";
+export const PARAMETERS_REVISION = "28bf148fb0da6527";
 export const CORE_VERSION = "0.1.0";
