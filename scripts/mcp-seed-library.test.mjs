@@ -39,12 +39,12 @@ it("reads a preset's value file, a bare family, a submission and a Library row a
   expect(() => parseValues("# fine\n/age = old", family)).toThrow("line 2");
 
   const bare = entry("runs/weeping_ash-7.json", JSON.stringify(birch.family), options, open);
-  expect(bare).toMatchObject({ common_name: "Weeping ash 7", author: "Telperion", licence: "CC0", family: birch.family,
+  expect(bare).toMatchObject({ common_name: "Weeping ash 7", author: "Telperion", licence: undefined, family: birch.family,
     seed: birch.family.skeleton.seed, age: birch.family.age });
   expect(entry("x.json", JSON.stringify(data), options, open)).toMatchObject({ common_name: "Copper oak", author: "@alba", provenance: data.provenance });
   const row = { common_name: "Row oak", scientific_name: "Quercus", author: "@row", licence: "CC BY 4.0", summary: "s",
     tags_json: '["oak"]', family_json: family, provenance_json: data.provenance, params_revision: "retired" };
-  expect(entry("x.json", JSON.stringify(row), options, open)).toMatchObject({ common_name: "Row oak", tags: ["oak"], family,
+  expect(entry("x.json", JSON.stringify(row), options, open)).toMatchObject({ common_name: "Row oak", licence: "CC BY 4.0", tags: ["oak"], family,
     params_revision: data.params_revision, provenance: data.provenance });
   expect(entry("birch.values", text, { ...options, author: "ada" }, open)).toMatchObject({ common_name: "Birch", author: "ada" });
 });

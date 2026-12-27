@@ -11,7 +11,6 @@ export interface Fields {
   scientific_name: string;
   tags: string[];
   author: string;
-  licence: string;
   summary: string;
   notes: string;
   sources: string[];

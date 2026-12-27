@@ -4,7 +4,7 @@ import { presetById } from "telperion";
 import { presetToParams } from "@telperion/render/family";
 import { provenance, submission } from "../../library/schema";
 import { data } from "../../tests/fixtures/library-env";
-import { LICENCE, LICENCES, maker, origin, remember, trouble, unchanged } from "./add-tree";
+import { claim, maker, origin, remember, trouble, unchanged } from "./add-tree";
 import { transfer } from "./Explorer";
 import { publish, Refused } from "./publish";
 import { entryOf } from "./trees";
@@ -27,7 +27,7 @@ function said(change: object) {
 describe("adding a tree", () => {
   it("puts each of the library's refusals beside its field, with what to do next", () => {
     for (const [change, at] of [
-      [{ common_name: "" }, "name"], [{ author: "" }, "author"], [{ licence: "" }, "licence"],
+      [{ common_name: "" }, "name"], [{ author: "" }, "author"],
       [{ scientific_name: "x".repeat(200) }, "species"], [{ tags: Array(13).fill("a") }, "tags"],
       [{ provenance: { ...data.provenance, notes: "x".repeat(5000) } }, "notes"],
       [{ provenance: { ...data.provenance, sources: ["my garden"] } }, "sources"],
@@ -48,16 +48,17 @@ describe("adding a tree", () => {
     expect(trouble(Error("Something new"), true).say).toContain("Something new");
   });
 
-  it("remembers the maker and the licence on this device, or asks again", () => {
+  it("remembers the maker on this device, or asks again, and never an old choice of licence", () => {
     const kept = new Map<string, string>();
     const store = () => ({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }) as unknown as Storage;
-    expect(maker(store)).toEqual({ author: "", licence: LICENCE });
-    remember({ author: "Mira", licence: "CC0 1.0" }, store);
-    expect(maker(store)).toEqual({ author: "Mira", licence: "CC0 1.0" });
+    expect(maker(store)).toEqual({ author: "" });
+    kept.set("telperion.maker.v1", JSON.stringify({ author: "Mira", licence: "CC BY 4.0" }));
+    expect(maker(store)).toEqual({ author: "Mira" });
+    remember({ author: "Alba" }, store);
+    expect([...kept.values()]).toEqual(['{"author":"Alba"}']);
     const closed = () => { throw Error("No storage"); };
-    remember({ author: "Mira", licence: "CC0 1.0" }, closed);
-    expect(maker(closed)).toEqual({ author: "", licence: LICENCE });
-    expect(LICENCES[LICENCE]).toBeTruthy();
+    remember({ author: "Mira" }, closed);
+    expect(maker(closed)).toEqual({ author: "" });
   });
 
   it("fills in where the tree came from, in words the library takes", () => {
@@ -72,6 +73,11 @@ describe("adding a tree", () => {
       const edited = { ...taken, family: { ...taken.family, age: 60 } };
       expect(origin(edited, null)).toEqual({ scientific_name: "", tags: ["blend"], notes: "Blended from European beech 50% & Telperion 50%.", sources: [] });
     });
+    // One whose maker asked to be named goes on naming them and their licence.
+    expect(origin({ ...beech, library: { ...library, licence: "CC BY 4.0" } }, null).notes).toBe("Started from Copper oak by Alba (CC BY 4.0).");
+    expect(claim({ ...beech, seed: 9, library: { ...library, licence: "CC BY 4.0" } }, "Lantern", "Mira"))
+      .toMatchObject({ common_name: "Lantern", author: "Mira", notes: "Started from Copper oak by Alba (CC BY 4.0).", sources: ["https://telperion.test/?tree=1"] });
+    expect(claim(beech, "Lantern", "Mira")).toMatchObject({ notes: "Found in the explorer.", sources: [] });
     const { notes, sources } = origin({ ...beech, library }, null);
     expect(provenance({ notes, sources, citations: {} })).toMatchObject({ notes: "Started from Copper oak by Alba (CC0 1.0).", sources: ["https://telperion.test/?tree=1"] });
   });
@@ -92,7 +98,7 @@ describe("adding a tree", () => {
   it("carries the library's status and wait out of a refused post", async () => {
     const send = vi.fn().mockResolvedValue(Response.json({ error: "Too many" }, { status: 429, headers: { "Retry-After": "120" } }));
     const job = vi.fn().mockResolvedValue({ blob: new Blob(["x"], { type: "image/webp" }), buildMs: 1 });
-    const fields = { common_name: "a", scientific_name: "", tags: [], author: "b", licence: "c", summary: "", notes: "", sources: [], citations: {} };
+    const fields = { common_name: "a", scientific_name: "", tags: [], author: "b", summary: "", notes: "", sources: [], citations: {} };
     const add = () => publish(beech, fields, "token", new AbortController().signal, { send, job });
     await expect(add()).rejects.toMatchObject({ status: 429, retry: 120 });
     send.mockRejectedValue(TypeError("fetch failed"));

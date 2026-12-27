@@ -1,33 +1,27 @@
 import { PRESETS } from "telperion";
 import { changed, controls } from "@telperion/render/panel";
 import type { GrowerParams } from "@telperion/render/params";
+import { FIND } from "../../library/claim";
 import type { Draft } from "./fit/draft";
-import { Refused } from "./publish";
+import { Refused, type Fields } from "./publish";
 import { entryUrl, sourceTree } from "./trees";
 
 /* What the Add to library form knows before anybody types, and what each
    refusal asks the person to do next. */
 
-export const LICENCES: Record<string, string> = {
-  "CC BY 4.0": "Anyone may use your tree, even in things they sell, as long as they name you.",
-  "CC BY-SA 4.0": "Anyone may use your tree if they name you and share what they make from it the same way.",
-  "CC0 1.0": "Anyone may use your tree for anything, without naming you.",
-};
-export const LICENCE = "CC BY 4.0";
-
-/** Who published last on this device, and under which licence. */
-export type Maker = Pick<Draft, "author" | "licence">;
+/** Who published last on this device. */
+export type Maker = Pick<Draft, "author">;
 const key = "telperion.maker.v1";
 
 export function maker(store: () => Storage = () => localStorage): Maker {
   try {
-    const { author, licence } = JSON.parse(store().getItem(key) ?? "{}");
-    return { author: typeof author === "string" ? author : "", licence: typeof licence === "string" && licence || LICENCE };
-  } catch { return { author: "", licence: LICENCE }; }
+    const { author } = JSON.parse(store().getItem(key) ?? "{}");
+    return { author: typeof author === "string" ? author : "" };
+  } catch { return { author: "" }; }
 }
 
-export function remember({ author, licence }: Maker, store: () => Storage = () => localStorage) {
-  try { store().setItem(key, JSON.stringify({ author, licence })); } catch { /* A browser that keeps nothing asks again. */ }
+export function remember({ author }: Maker, store: () => Storage = () => localStorage) {
+  try { store().setItem(key, JSON.stringify({ author })); } catch { /* A browser that keeps nothing asks again. */ }
 }
 
 /** What the tree on the canvas was made from, as the form's folded part starts with it.
@@ -43,6 +37,12 @@ export function origin(params: GrowerParams, blend: string[] | null): Pick<Draft
   return { scientific_name: /^[A-Z][a-z]+ (× )?[a-z]+$/.test(base.note) ? base.note : "", tags: [base.id], notes: `Started from ${base.name}.`, sources: [] };
 }
 
+/** What claiming a find says of it. One grown on from a library tree names that tree and its licence. */
+export function claim(params: GrowerParams, common_name: string, author: string): Fields {
+  const { notes, sources } = params.library ? origin(params, null) : { notes: "Found in the explorer.", sources: [] };
+  return { common_name, author, tags: [FIND], scientific_name: "", summary: "", notes, sources, citations: {} };
+}
+
 /** What to say of a built-in or library tree nobody has changed yet: it is not offered again. */
 export function unchanged(params: GrowerParams) {
   if (controls(params.preset).some(group => group.controls.some(c => changed(c, params.family, params.preset)))) return null;
@@ -52,7 +52,7 @@ export function unchanged(params: GrowerParams) {
   return name ? `This is our ${name} as it comes. Change its shape and it becomes yours.` : null;
 }
 
-export type Place = "name" | "author" | "licence" | "species" | "tags" | "notes" | "sources" | "human" | "send";
+export type Place = "name" | "author" | "species" | "tags" | "notes" | "sources" | "human" | "send";
 export interface Trouble { at: Place; say: string }
 
 const PLACES: [RegExp, Place, string][] = [
@@ -64,7 +64,6 @@ const PLACES: [RegExp, Place, string][] = [
   [/^The scientific name holds a hidden/, "species", "The scientific name holds a character nobody can see. Clear it and type it again."],
   [/^Invalid common name/, "name", "Give your tree a name, up to 80 characters."],
   [/^Invalid author/, "author", "Write the name to show under your tree, up to 64 characters."],
-  [/^Invalid licence/, "licence", "Choose a licence."],
   [/^Invalid scientific name/, "species", "Keep the scientific name under 120 characters."],
   [/^Invalid tags/, "tags", "Use up to 12 tags of up to 32 characters, with commas between them."],
   [/^Invalid notes/, "notes", "Keep the notes under 4,096 characters."],

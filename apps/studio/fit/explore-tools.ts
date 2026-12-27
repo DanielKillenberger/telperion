@@ -16,7 +16,6 @@ import { toFamily } from "@telperion/render/family";
 import { randomSeed, SEED_MAX, type GrowerParams } from "@telperion/render/params";
 import type { LiveTool } from "../../../workers/mcp/src/protocol";
 import { FIND } from "../../../library/claim";
-import { LICENCE } from "../add-tree";
 import { setMetadata, type Draft } from "./draft";
 
 /** The tools that put another tree on the canvas, each as a step of the timeline. */
@@ -109,6 +108,6 @@ export function claiming(draft: Draft, params: GrowerParams, { name, finder }: R
   if (!isUnnamed(params))
     throw Error("not-a-find · Only a tree as it was found can be claimed: start with find_new_tree or take a step from this one. A tree shaped by hand is published with publish_to_library");
   const { published: _, ...rest } = draft;
-  return setMetadata({ ...rest, scientific_name: "", summary: "", notes: "Found in the explorer.", sources: [], citations: {}, licence: LICENCE },
+  return setMetadata({ ...rest, scientific_name: "", summary: "", notes: "Found in the explorer.", sources: [], citations: {} },
     { common_name: name ?? "", author: finder ?? draft.author, tags: [FIND] });
 }

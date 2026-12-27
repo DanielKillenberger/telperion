@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
+import { LICENCE } from "../../../library/schema";
 import { ClaimDialog, KeptDialog } from "./Claim";
 import { knownTree, sameKind, standing, type Find } from "./finds";
 import { FindView, type Named } from "./FindView";
@@ -125,8 +126,8 @@ export function Screens(p: ScreensProps) {
       trail={further.trail && (size => <TrailBar further={further} keep={keep} change={explore.setKeep} size={size} standing={p.standing}/>)}
       keep={() => void keepTree()} claim={() => claim(params)} shape={p.shape}/>}
     {open && claiming && <ClaimDialog params={claiming} buildMs={p.buildMs} close={() => claim(null)} taken={again} browse={p.browse}
-      picture={picture} claimed={({ id, name, author, at }, { licence, notes, sources, citations }) => live.current === claiming && p.adopt({
-        ...params, preset: toFamily(params), library: { id, name, author, licence, provenance: { notes, sources, citations }, found: at },
+      picture={picture} claimed={({ id, name, author, at }, { notes, sources, citations }) => live.current === claiming && p.adopt({
+        ...params, preset: toFamily(params), library: { id, name, author, licence: LICENCE, provenance: { notes, sources, citations }, found: at },
       })}/>}
     {explore.keptOpen && <KeptDialog kept={explore.kept} close={() => explore.showKept(false)} open={one => p.show(fromKept(one), false, one)}
       drop={one => { const find = fromKept(one); explore.keepIt(find, { ...find.params, seed: one.seed }, null); }}/>}
