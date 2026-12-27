@@ -24,8 +24,8 @@ Would have removed it: a small command in the repository that counts a build's i
 
 Doing: the drawing tests before the merge.
 
-Hindered by: `examples/occupancy_audit.rs` takes in `surface/paths.rs` by path, so a new `crate::math` there does not compile. Neither the narrow tests nor the two guards build it; the gate did, after eight minutes of building the workspace, and said "the graphics card, which did not answer".
+Hindered by: `examples/occupancy_audit.rs` takes in `surface/paths.rs` by path, so a new `crate::math` there does not compile. Neither the narrow tests nor the two guards build it; the gate did, and said "the graphics card, which did not answer".
 
-Cost: about 10 minutes and one gate run.
+Cost: one gate run and two more builds of the workspace.
 
 Would have removed it: the gate telling a failed build from a card that is silent.

@@ -4,9 +4,9 @@
 
 | Criterion | Result |
 |---|---|
-| R1 | Met. On a tree of 40 runs, 13 of which bear others, placing and sampling every run took 142 samplings; it takes 53 now, one a run and one more a bearer. `fork_tests/feet.rs`, seen red before the change. |
+| R1 | Met. On a tree of 40 runs, 13 of which bear others, placing and sampling every run took 142 samplings; it takes 53 now, one a run and one more a bearer. The test has since gained a boot at a run's end, which asks for no second sample: 41 runs, 54 samplings. `fork_tests/feet.rs`, seen red before the change. |
 | R2 | Met. 12 known trees and 26 that store water, the slow one among them, are the same to the byte. |
-| R3 | Met. The slow tree's curves take 0.26 s, its growing 1.2 s. No other tree got slower; memory is level. |
+| R3 | Met. The slow tree's curves take 0.26 s, its growing 1.2 s. No other tree runs more instructions, the host's measure for it; memory is level. No time was taken on a quiet machine. |
 | R4 | Met. `Stages::curve_ms`, and `curveMs` in the package's `diagnostics.timings`. |
 
 ## The slow tree
@@ -27,7 +27,24 @@ Each tree was built four ways: curves with leaves and structure; wood with leave
 
 ## No other tree slower
 
-Clock times could not tell: the spread was wider than the difference. A first comparison put the spruce about 8 % slower, a later one level. So the instructions of a whole build were counted, which repeat to 0.01 %. The first version ran 0.2 % more on the spruce because one function was no longer inlined; with that restored, all 12 known trees run 0.01 % to 0.40 % fewer than before.
+The instructions of a whole build were counted; they repeat to 0.01 % under any load. The first version ran 0.2 % more on the spruce because one function was no longer inlined. With that restored, none of the 12 known trees runs more than before. As support, the least processor time of nine builds each, before and after in turn on one core, at load 6 to 10:
+
+| Tree | Instructions | Processor time |
+|---|---|---|
+| ordinary | -0.24 % | 55 to 51 ms |
+| oregon-white-oak | -0.34 % | 53 to 52 ms |
+| norway-spruce | -0.03 % | 556 to 556 ms |
+| scots-pine | -0.01 % | 431 to 427 ms |
+| japanese-maple | -0.14 % | 178 to 174 ms |
+| european-beech | -0.40 % | 163 to 163 ms |
+| silver-birch | -0.24 % | 112 to 110 ms |
+| weeping-willow | -0.24 % | 175 to 176 ms |
+| date-palm | -0.24 % | 50 to 50 ms |
+| yoshino-cherry | -0.29 % | 96 to 97 ms |
+| telperion | -0.06 % | 734 to 740 ms |
+| laurelin | -0.10 % | 609 to 610 ms |
+
+The largest rise is 1.2 %, under the 5 % the host set as worth looking into.
 
 Peak memory of the largest known tree, the Norway spruce at 185,986 nodes, was 92 to 93 MB before and after, five runs each. A tree that stores water keeps 24 bytes a run more.
 
