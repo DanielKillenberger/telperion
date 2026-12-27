@@ -159,7 +159,6 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/traits/form/apicalRelax", 0.0),
     ("/traits/form/apicalRelaxHeightM", 0.0),
     ("/traits/form/sympodialOrderDecay", 0.0),
-    ("/traits/form/crownClearStrength", 0.0),
     ("/traits/form/oppositeBranching", 0.0),
     ("/traits/form/basitony", 0.0),
     ("/traits/form/basalStoolSpread", 0.0),
@@ -191,3 +190,11 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/element/marginRoll", 0.0),
     ("/element/scaleAppress", 0.0),
 ];
+
+/// The closeness that draws a tree most like the one that was held bare up to
+/// the share `bare` of its height by `strength`. Fitted over our species to
+/// the bare trunk, the crown's width and the trunk's thickness alike: the
+/// bare trunk alone asks for a wood so close that the crown loses a third.
+pub(super) fn closeness(bare: f64, strength: f64) -> f64 {
+    bare * bare * (0.6 + 0.07 * strength)
+}

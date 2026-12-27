@@ -37,8 +37,7 @@ fn synthetic_ash_olive(seed: u32, age: f64, opposite: f64) -> Family {
     f.traits.form.wander_rad_per_m = 0.28;
     f.traits.form.twig_reach_m = 0.72;
     f.traits.form.twig_fork_prob = 0.85;
-    f.traits.form.crown_clear_frac = 0.26;
-    f.traits.form.crown_clear_strength = 4.0;
+    f.traits.form.neighbour_closeness = 0.06;
     f.traits.form.opposite_branching = opposite;
     f.element.length = 0.095;
     f.element.width = 0.045;
@@ -89,8 +88,7 @@ fn isolated_woody_decussate_shoot(seed: u32, opposite: f64) -> Family {
     f.traits.form.wander_rad_per_m = 0.06;
     f.traits.form.twig_reach_m = 0.14;
     f.traits.form.twig_fork_prob = 0.35;
-    f.traits.form.crown_clear_frac = 0.0;
-    f.traits.form.crown_clear_strength = 0.0;
+    f.traits.form.neighbour_closeness = 0.0;
     f.traits.form.opposite_branching = opposite;
     f.canopy.opposite_leaves = opposite;
     f
@@ -117,8 +115,7 @@ fn isolated_leafy_decussate_shoot(seed: u32, opposite: f64) -> Family {
     f.traits.form.wander_rad_per_m = 0.02;
     f.traits.form.twig_reach_m = 0.92;
     f.traits.form.twig_fork_prob = 0.0;
-    f.traits.form.crown_clear_frac = 0.0;
-    f.traits.form.crown_clear_strength = 0.0;
+    f.traits.form.neighbour_closeness = 0.0;
     f.traits.form.opposite_branching = 0.0;
     f.element.length = 0.115;
     f.element.width = 0.095;

@@ -151,7 +151,7 @@
 /traits/form/branchReadiness = 13.0
 /traits/form/paStepBranch = 0.135
 /traits/form/paAgingRate = 0.003
-/traits/form/insertionRad = 0.74
+/traits/form/insertionRad = 1.1
 /traits/form/insertionPaSlope = 1.1
 /traits/form/lateralAngleTarget = 0.1
 /traits/form/lateralPitchHi = 0.1
@@ -165,12 +165,9 @@
 /traits/form/acrotonyStart = 0.66
 /traits/form/whorlStrength = 0.8
 /traits/form/lateralPlanarity = 0.6
-/traits/form/shootOrthotropy = 0.2
 /traits/form/upturnHalfM = 2.0
 /traits/form/twigRadialScale = 0.6
 /traits/form/twigReachM = 0.42
-/traits/form/crownClearFrac = 0.08
-/traits/form/crownClearStrength = 6.0
 /traits/form/primaryRadiusM = 0.009
 /traits/form/budStockPerM = 45.0
 /traits/form/budDecayRate = 0.08
@@ -178,6 +175,7 @@
 /traits/form/fineShootLeafM2 = 0.0095
 /traits/form/twigDroopLo = 5.0
 /traits/form/twigDroopHi = 5.0
+/traits/form/neighbourCloseness = 0.25
 /surface/flareRadius = 1.72
 /traits/roots/plate = 0.76
 /traits/roots/count = 7.5

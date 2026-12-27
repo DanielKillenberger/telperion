@@ -11,7 +11,7 @@ use super::lean_year::{drop_darkest, shed_costliest, Lit, Turn};
 use super::light::{sky_directions_tilted, LightField, LightScratch};
 use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapshot};
 use super::pass2::{
-    collect_light_deposits, run_pass2a_summer_clearing, run_pass2b_turnover, SummerAssimilate,
+    collect_light_deposits, run_pass2a_summer_walled, run_pass2b_turnover, SummerAssimilate,
 };
 use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
@@ -23,6 +23,7 @@ use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
 use super::trait_curves::smoothstep;
 use super::traits::{ModelConstants, Traits};
 use super::trim::trim;
+use super::wood::Wood;
 use super::{CrownSummary, ExternalCanopy, Occluder, Solid};
 use crate::math::Transcendental;
 use crate::pipeline::foliage::CanopyParams;
@@ -126,9 +127,6 @@ pub struct GrowthSession {
     site_sky: [(V3, f64); 9],
     /// How near this seed's wall stands (`pass2::Wall`), apart from its height.
     wall_nearness: f64,
-    /// Seeded lower-bole shade self-pruning extra gain derived from `z_clear`,
-    /// strictly dormant whenever `crown_clear_frac == 0.0`.
-    clear_extra: f64,
     /// AR(1) inter-annual growing-season climate state (survives pause/resume).
     climate_z: f64,
 }
@@ -143,7 +141,7 @@ impl GrowthSession {
         let z_vigor = genotype_draw(seed, 0);
         let z_apical = genotype_draw(seed, 1);
         let z_habit = genotype_draw(seed, 2);
-        let z_clear = genotype_draw(seed, 3);
+        let z_stand = genotype_draw(seed, 3);
 
         let activity = traits.branch_activity();
         // Axis 0 — Vigor / site fertility (`shoot_max_m`, `height_scale`, weak `p_max`).
@@ -214,13 +212,13 @@ impl GrowthSession {
         let wall_nearness =
             ((0.28 - 0.16 * traits.whorl_strength) * activity * z_habit).exp_fixed();
 
-        // Axis 3 — Crown-base & lower-bole self-pruning plasticity (dormant at `0.0` and `0.8`).
-        // Open-grown phenotypes (`z_clear < 0`) lower clear-bole fraction to keep sweeping
-        // low limbs; woodland phenotypes (`z_clear > 0`) raise clear-bole height and strengthen
-        // lower-stem shade self-pruning without weakening base clearing on negative draws.
-        traits.crown_clear_frac =
-            perturb_mul_bounded(traits.crown_clear_frac, 0.0, 0.8, 0.40 * activity * z_clear);
-        let clear_extra = 6.5 * activity * smoothstep(0.12, 0.85, z_clear);
+        // Axis 3: how closely this seed's neighbours stood (dormant at `0.0` and `1.0`).
+        traits.neighbour_closeness = perturb_mul_bounded(
+            traits.neighbour_closeness,
+            0.0,
+            1.0,
+            0.40 * activity * z_stand,
+        );
 
         // Lever 2a: Zero-sum microsite directional sky bias (sum == 1.0).
         // Spans balanced open-site crowns (~0.06) to forest-edge asymmetric crowns (~0.185).
@@ -336,7 +334,6 @@ impl GrowthSession {
             borne: Vec::new(),
             site_sky,
             wall_nearness,
-            clear_extra,
             climate_z: 0.0,
         }
     }
@@ -581,8 +578,16 @@ impl GrowthSession {
             &mut self.light_scratch,
             &self.external,
             &self.occluders,
+            Wood::around(h_tree, traits.neighbour_closeness, traits.extinction_k),
             &self.site_sky,
         )?;
+        // Shade from the side strengthens the leader, and what stands there
+        // keeps the wind off as well.
+        let taken = light.taken_from_stem(h_tree);
+        let apical_control = traits.apical_control;
+        let (lit_by, lit_in) = (traits, mc);
+        let traits = &traits.shaded(taken, mc);
+        let mc = &mc.sheltered(taken);
 
         let r_ls = traits.r_ls(h_tree, mc);
         let n_sap = traits.n_sap(y, mc);
@@ -590,14 +595,13 @@ impl GrowthSession {
         let c_shoot = traits.fine_shoot_build_cost(r_ls);
 
         let summed = |arena: &mut Arena, light: &LightField| {
-            run_pass2a_summer_clearing(
+            run_pass2a_summer_walled(
                 arena,
                 light,
-                h_tree,
                 r_ls,
                 n_sap,
                 self.wall_nearness,
-                self.clear_extra,
+                apical_control,
                 traits,
                 mc,
             )
@@ -612,7 +616,6 @@ impl GrowthSession {
         };
         let turn = Turn {
             year: y,
-            h_tree,
             r_ls,
             n_sap,
             traits,
@@ -624,13 +627,14 @@ impl GrowthSession {
         if !alive || !turn.leaves_a_leaf(&self.arena, &light, &summer) {
             // All of its leaves would go at once, judged in each other's shade.
             let mut relit = |mut arena: Arena| {
-                collect_light_deposits(&arena, traits, mc, &mut self.deposits);
+                collect_light_deposits(&arena, lit_by, lit_in, &mut self.deposits);
                 let light = LightField::try_build_with_neighbors_and_sky(
                     &self.deposits,
                     traits.extinction_k,
                     &mut self.light_scratch,
                     &self.external,
                     &self.occluders,
+                    Wood::around(h_tree, traits.neighbour_closeness, traits.extinction_k),
                     &self.site_sky,
                 )?;
                 let summer = summed(&mut arena, &light);
@@ -701,17 +705,7 @@ impl GrowthSession {
         let c_in = summer.c_gross + self.c_res;
         let r_maint_paid = summer.r_maint_due;
         let c_pool = c_in - r_maint_paid;
-        let p2b = run_pass2b_turnover(
-            &mut self.arena,
-            &summer,
-            &light,
-            h_tree,
-            r_ls,
-            n_sap,
-            y,
-            traits,
-            mc,
-        );
+        let p2b = run_pass2b_turnover(&mut self.arena, &summer, &light, r_ls, n_sap, y, traits, mc);
         let n = self.arena.segs.len();
 
         let base_full = solve_sections_with_scratch(
@@ -763,7 +757,6 @@ impl GrowthSession {
                     &p2b.n_cap_by_seg,
                     &shoots_after_p2,
                     &light,
-                    h_tree,
                     r_ls,
                     n_sap,
                     y,

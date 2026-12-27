@@ -371,6 +371,7 @@ fn stiffest_stub(preset: Preset, seed: u32) -> f64 {
     );
     // The median turn, for boughs and for twigs, was measured at 5 to 11
     // degrees.
+    let mut judged = 0;
     let stiff = [(5.0, 120.0), (0.0, 5.0)].map(|(low, high)| {
         let stubs = spread(tree.stubs(low, high));
         let hinged = |s: &WindSolver, b: &Branch| s.limb_of(b.last) != s.limb_of(b.bearer);
@@ -386,8 +387,12 @@ fn stiffest_stub(preset: Preset, seed: u32) -> f64 {
         );
         let own = turns.iter().zip(&rides).filter(|(_, &rides)| !rides);
         let each = own.map(|(t, _)| 0.05 / t);
-        worst_of(each.chain([3.0 / median(turns.clone())]))
+        judged += turns.len();
+        // A cut may leave no stub of one of the two girths.
+        let middle = (!turns.is_empty()).then(|| 3.0 / median(turns.clone()));
+        worst_of(each.chain(middle))
     });
+    assert!(judged > 0, "{preset:?} {seed}: the cut left no stub");
     let mut s = tree.solver();
     (1..=180).for_each(|k| s.advance(k as f32 / 60.0, 0.8, 0.6, 0.6));
     let (open, shared) = joints(&tree, &s);

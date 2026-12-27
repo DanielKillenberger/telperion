@@ -338,15 +338,14 @@
 # kept the first limbs off the ground. Begun small, a sapling at 0.64 grew one
 # into a second stem; a leader that holds it back is set by eye.
 /traits/form/apicalControl = 0.68
-/traits/form/apicalRelax = 0.69
-/traits/form/shootOrthotropy = 0.06
+/traits/form/apicalRelax = 0.4
 /traits/form/twigRadialScale = 0.2
 /traits/form/branchReadiness = 6.8
 /traits/form/paStepBranch = 0.15
-/traits/form/paAgingRate = 0.0145
+/traits/form/paAgingRate = 0.012
 /traits/form/insertionRad = 0.53
 /traits/form/insertionPaSlope = 0.28
-/traits/form/lateralAngleTarget = 1.18
+/traits/form/lateralAngleTarget = 0.2
 /traits/form/lateralPitchHi = -0.06
 /traits/form/tropism = 0.7
 /traits/form/tropismHi = 0.22
@@ -356,7 +355,7 @@
 /traits/form/phyllotaxisRad = 2.51
 /traits/form/acrotonyStart = 0.42
 /traits/form/lateralPlanarity = 0.0
-/traits/form/crownClearFrac = 0.55
+/traits/form/neighbourCloseness = 0.5
 /traits/form/primaryRadiusM = 0.0056
 /traits/form/budStockPerM = 10
 /traits/form/budDecayRate = 0.04
@@ -365,6 +364,7 @@
 /traits/form/twigDroopLo = 3.65
 /traits/form/twigDroopHi = 4.95
 /traits/form/twigReachM = 0.93
+/traits/form/apicalRelaxHeightM = 18.0
 /surface/flareRadius = 1.72
 /traits/roots/plate = 0.5
 /traits/roots/count = 5.5

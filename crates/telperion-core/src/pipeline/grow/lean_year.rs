@@ -181,7 +181,6 @@ pub(super) fn drop_darkest(
 #[derive(Clone, Copy)]
 pub(super) struct Turn<'a> {
     pub year: u32,
-    pub h_tree: f64,
     pub r_ls: f64,
     pub n_sap: f64,
     pub traits: &'a Traits,
@@ -204,7 +203,6 @@ impl Turn<'_> {
             &mut arena.clone(),
             summer,
             light,
-            self.h_tree,
             self.r_ls,
             self.n_sap,
             self.year,

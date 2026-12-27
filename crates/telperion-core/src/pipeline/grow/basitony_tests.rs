@@ -33,6 +33,8 @@ fn river_birch_family(seed: u32, basitony: f64) -> Family {
     f.traits.form.pa_aging_rate = 0.006;
     f.traits.form.apical_control = 0.69;
     f.traits.form.branch_readiness = 4.8;
+    // Light reaches the foot of a clump that stands in the open.
+    f.traits.form.neighbour_closeness = 0.0;
     f.traits.form.basitony = basitony;
     f
 }
@@ -46,7 +48,7 @@ fn common_hazel_family(seed: u32, basitony: f64) -> Family {
     f.traits.form.apical_control = 0.34;
     f.traits.form.branch_readiness = 3.2;
     f.traits.form.sympodial_abort = 0.25;
-    f.traits.form.crown_clear_frac = 0.0;
+    f.traits.form.neighbour_closeness = 0.0;
     f.traits.form.lateral_planarity = 0.15;
     f.traits.form.basitony = basitony;
     f
@@ -61,8 +63,7 @@ fn mediterranean_olive_family(seed: u32, basitony: f64) -> Family {
     f.traits.form.apical_control = 0.32;
     f.traits.form.sympodial_abort = 0.42;
     f.traits.form.sympodial_order_decay = 0.45;
-    f.traits.form.crown_clear_frac = 0.05;
-    f.traits.form.crown_clear_strength = 0.0;
+    f.traits.form.neighbour_closeness = 0.0;
     f.traits.form.wander_rad_per_m = 0.42;
     f.traits.form.wander_hi = 1.05;
     f.traits.wood.storage_parenchyma = 1.2;
@@ -257,7 +258,7 @@ fn basitony_walk_on_river_birch_is_continuous_and_tall() {
 #[test]
 fn across_seed_diversity_for_birch_hazel_and_olive() {
     let mc = ModelConstants::default();
-    let seeds = [1u32, 7, 13, 42];
+    let seeds: Vec<u32> = (1..=16).collect();
 
     for (label, builder) in [
         (
@@ -308,7 +309,7 @@ fn across_seed_diversity_for_birch_hazel_and_olive() {
             all_heights.extend_from_slice(&m.basal_heights);
             first_az.push(m.basal_azimuths[0]);
         }
-        // Across 4 seeds, emergence heights and azimuths must diverge organically (never clones).
+        // Across the seeds, emergence heights and azimuths must diverge organically (never clones).
         let h_span = mean_heights
             .iter()
             .copied()
@@ -464,7 +465,7 @@ fn sympodial_floor_relaxes_continuously_with_basitony() {
     use super::sinks::{build_sink_candidates, SinkKind};
     let mc = ModelConstants::default();
     let mut base = Preset::JapaneseMaple.parameters().traits.to_traits();
-    base.crown_clear_frac = 0.20;
+    base.neighbour_closeness = 0.02;
     base.sympodial_abort = 0.85;
     base.shoot_max_m = 0.40;
 
@@ -479,13 +480,13 @@ fn sympodial_floor_relaxes_continuously_with_basitony() {
         let light = session.last_light();
         let tip_z = arena.segs[0].tip_v3()[2];
         let r_ls = t.r_ls(tip_z, &mc);
-        let summer = super::pass2::run_pass2a_summer(&mut arena, light, tip_z, r_ls, 1.0, &t, &mc);
+        let summer = super::pass2::run_pass2a_summer(&mut arena, light, r_ls, 1.0, &t, &mc);
         let n_cap = vec![100u32; arena.segs.len()];
         let shoots = (0..arena.segs.len())
             .map(|i| arena.seg_shoots(i))
             .collect::<Vec<_>>();
         let cands = build_sink_candidates(
-            &arena, &summer, &n_cap, &shoots, light, tip_z, r_ls, 1.0, 1, 1.0, 1.0, &t, &mc,
+            &arena, &summer, &n_cap, &shoots, light, r_ls, 1.0, 1, 1.0, 1.0, &t, &mc,
         );
         let relay = cands
             .iter()

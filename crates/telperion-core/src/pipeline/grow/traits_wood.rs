@@ -156,19 +156,19 @@ crate::catalogue::rows! {
         /// Stiffness of a limb's green wood along the grain, as a share of its stem's (`moeGpa`): compression wood and young rings make a conifer's limbs a third as stiff.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_limb_moe_share"))]
         pub limb_moe_share: f64 = "limbMoeShare" "share" Bounds::closed(0.05, 1.5) => [Grow] {
-            wire: 467, check: value(Site::Traits, 28, "limbMoeShare"), growth: Growth::Same,
+            wire: 468, check: value(Site::Traits, 28, "limbMoeShare"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// How much further green wood gives over the years under a load than it does at once: 1 doubles the bend.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_creep_ratio"))]
         pub creep_ratio: f64 = "creepRatio" "-" Bounds::closed(0.0, 10.0) => [Grow] {
-            wire: 468, check: value(Site::Traits, 29, "creepRatio"), growth: Growth::Same,
+            wire: 469, check: value(Site::Traits, 29, "creepRatio"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Difference in strain between the two sides of a new ring as its reaction wood matures, which turns wood that still widens back to the pitch it was laid at, and a stem upright; dormant at zero.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_reaction_strain"))]
         pub reaction_strain: f64 = "reactionStrain" "microstrain" Bounds::closed(0.0, 5000.0) => [Grow] {
-            wire: 469, check: value(Site::Traits, 30, "reactionStrain"), growth: Growth::Same,
+            wire: 470, check: value(Site::Traits, 30, "reactionStrain"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
     }

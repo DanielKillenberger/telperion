@@ -71,7 +71,7 @@ fn sample_unshaped(
             && socket_k + 1 < bearer.len()
             && (!tree.basal_reiters.is_empty()
                 || bearer.iter().any(|&n| {
-                    tree.nodes[n].radius * flare(tree.nodes[n].position.y) * r_bound_scale > 0.035
+                    tree.nodes[n].radius * flare(tree.nodes[n].position.y) * r_bound_scale > 0.02
                 }));
         let offset = if parent_smoothed {
             let mut parent_samples = Vec::new();

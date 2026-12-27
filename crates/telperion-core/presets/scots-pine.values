@@ -29,9 +29,9 @@
 /canopy/leafSplay = 0.88
 
 # Strong juvenile leader, loosening whorls and rising branch ends.
-/traits/form/heightScale = 43.0
+/traits/form/heightScale = 60.0
 /traits/form/apicalControl = 0.48
-/traits/form/apicalRelax = 1.0
+/traits/form/apicalRelax = 0.8
 /traits/form/branchReadiness = 5.35
 /traits/form/paStepBranch = 0.238
 /traits/form/paAgingRate = 0.0082
@@ -51,7 +51,7 @@
 /traits/form/boughUpturn = 0.72
 /traits/form/upturnHalfM = 1.5
 /traits/form/twigRadialScale = 0.78
-/traits/form/crownClearFrac = 0.688
+/traits/form/neighbourCloseness = 0.8
 /traits/form/primaryRadiusM = 0.007
 /traits/form/budStockPerM = 5.0
 /traits/form/budDecayRate = 0.035
@@ -64,9 +64,9 @@
 /traits/form/twigLightSeek = 0.6
 /traits/form/twigForkProb = 0.91
 /traits/form/sympodialOrderDecay = 0.36
-/traits/form/crownClearStrength = 12.0
 /traits/form/insertionPaSlope = 0.36
-/traits/form/shootOrthotropy = 0.17
+/traits/form/shootOrthotropy = 0.08
+/traits/form/apicalRelaxHeightM = 14.0
 /surface/flareRadius = 1.65
 /traits/roots/exposure = 0.18
 /traits/roots/plate = 0.79

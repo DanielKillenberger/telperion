@@ -19,7 +19,7 @@ fn shrub(spread: f64) -> Family {
     form.apical_control = 0.34;
     form.branch_readiness = 3.2;
     form.sympodial_abort = 0.25;
-    form.crown_clear_frac = 0.;
+    form.neighbour_closeness = 0.0;
     form.lateral_planarity = 0.15;
     form.basitony = 1.;
     form.basal_stool_spread = spread;

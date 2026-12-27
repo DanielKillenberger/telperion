@@ -31,10 +31,11 @@ export function NumberBox({ value, change, ...props }: {
     }} />;
 }
 
-function Dial({ c, params, setParams, label = c.row.label, window }: Editor & {
+function Dial({ c, params, setParams, label = c.row.label, window, ends }: Editor & {
   c: Control;
   label?: string;
   window?: [number, number];
+  ends?: [low: string, high: string];
 }) {
   const p = c.row;
   const id = "gd-" + p.path;
@@ -63,6 +64,7 @@ function Dial({ c, params, setParams, label = c.row.label, window }: Editor & {
     {range && <input type="range" aria-label={label + " slider"}
       min={range.ends[0]} max={range.ends[1]} step={range.notch} value={numeric}
       onChange={event => update(event.target.value)} />}
+    {range && ends && <div className="line ends"><span>{ends[0]}</span><span>{ends[1]}</span></div>}
     <details className="help">
       <summary>{p.unit === "-" || p.unit === "switch" ? "About this trait" : p.unit}</summary>
       {p.meaning}
@@ -106,7 +108,7 @@ export function Dials(editor: Editor) {
 }
 
 type SculptRow =
-  | [label: string, path: string, window?: [number, number]]
+  | [label: string, path: string, window?: [number, number], ends?: [low: string, high: string]]
   | { kind: "color"; label: string; prefix: string };
 const sculpt: Record<string, SculptRow[]> = {
   Crown: [
@@ -114,6 +116,7 @@ const sculpt: Record<string, SculptRow[]> = {
     ["Spread", "/traits/form/insertionRad", [0.1, 1.6]],
   ],
   Trunk: [
+    ["Grown among neighbours", "/traits/form/neighbourCloseness", undefined, ["in the open", "in a dense wood"]],
     ["Stem thickness", "/traits/form/primaryRadiusM", [0.001, 0.03]],
     ["Gnarl", "/traits/form/wanderRadPerM", [0, 1]],
     ["Root flare", "/surface/flareRadius"],
@@ -180,11 +183,11 @@ export function Studio(editor: Editor) {
             const triple = useOverride ? override : triples.find(t => t.id === entry.prefix)!;
             return <TraitColorPicker key={triple.id} {...editor} triple={triple} label={entry.label} />;
           }
-          const [label, path, window] = entry;
+          const [label, path, window, ends] = entry;
           const override = "/supernatural" + path;
           const active = family.supernatural.enabled && readRow(family, override) !== undefined ? override : path;
           const c = rows.find(row => row.id === active)!;
-          return <Dial key={active} {...editor} c={c} label={label} window={window} />;
+          return <Dial key={active} {...editor} c={c} label={label} window={window} ends={ends} />;
         })}
       </details>)}
   </>;

@@ -300,19 +300,6 @@ impl Traits {
         }
     }
 
-    /// Smooth post-establishment lower-bole clearing sharpening factor in `[0, 1]`.
-    /// Activates only once the summit umbrella crown has established (`0.92..1.12 H_r`),
-    /// preserving juvenile photosynthetic foliage while climbing and then cleanly shedding
-    /// sub-crown bole branches below `crown_clear_frac * h_tree`. Dormant at `0.0`.
-    #[inline]
-    pub fn crown_clear_sharp_at(&self, h_tree: f64) -> f64 {
-        if self.crown_arrest <= 0.0 {
-            return 0.0;
-        }
-        let h = self.release_height_m();
-        self.crown_arrest_eff() * smoothstep(0.92 * h, 1.12 * h, h_tree)
-    }
-
     /// Fraction of lateral buds retained alongside a sympodial relay `share`:
     /// normally `1 - share`; inside a crown-arrested summit release zone, keeps
     /// a balanced share of acrotonic buds so the summit radiates 360 degrees into
@@ -385,6 +372,17 @@ impl Traits {
         }
     }
 
+    /// The traits in a year in which what stands around took the share `taken`
+    /// of the sky from the stem: `apical_control` rises that far towards the
+    /// most a leader can hold back its side limbs. The same traits in the open.
+    pub(super) fn shaded(&self, taken: f64, mc: &ModelConstants) -> Self {
+        let own = self.apical_control;
+        Self {
+            apical_control: own + taken * (mc.lam_clamp_hi - own).max(0.0),
+            ..*self
+        }
+    }
+
     /// Sympodial relay splitting probability for a tip of branch `order` and
     /// physiological age `pa`. Leaves the trunk (`order == 0`) untouched by
     /// `sympodial_order_decay` and attenuates higher orders by
@@ -432,32 +430,6 @@ impl Traits {
             }
         } else {
             0.0
-        }
-    }
-
-    /// Continuous lower-bole self-pruning multiplier on break-even cost for non-main-stem
-    /// branches below `crown_clear_frac * h_tree`. Dormant (`1.0`) when `crown_clear_frac <= 0`.
-    /// When `crown_arrest > 0` and the summit crown has released, sharpens the clearing
-    /// transition below `z_clear` so open-grown clear trunks shed lower twigs cleanly while
-    /// preserving lower tiers whenever `crown_clear_frac` is small (e.g. Cedar of Lebanon).
-    #[inline]
-    pub fn clear_be_mult(&self, z: f64, h_tree: f64, is_main: bool, drive: f32) -> f64 {
-        if is_main || self.crown_clear_frac <= 0.0 {
-            return 1.0;
-        }
-        let z_clear = self.crown_clear_frac * h_tree;
-        if z_clear <= 0.25 || z >= z_clear {
-            return 1.0;
-        }
-        let u = (1.0 - (z.max(0.0) / z_clear)).clamp(0.0, 1.0);
-        let gain = 3.0 + self.crown_clear_strength;
-        if self.crown_arrest > 0.0 {
-            let sharp = self.crown_clear_sharp_at(h_tree);
-            let u2 = u * u;
-            let shape = u2 + sharp * (u.sqrt() - u2);
-            1.0 + (gain - 1.2 * f64::from(drive) * self.branch_activity()) * shape
-        } else {
-            1.0 + (gain - 1.2 * f64::from(drive) * self.branch_activity()) * u * u
         }
     }
 }

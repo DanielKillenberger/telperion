@@ -136,10 +136,14 @@ fn most_shifted(seed: u32) -> f64 {
         let p = &mut f.canopy;
         (p.upward, p.outward) = (upward, outward);
         (p.forward_lean, p.lean_rise) = (forward_lean, lean_rise);
-        let mut session = crate::mesh::GrowthSession::begin(f).unwrap();
-        session.grow_to(12.).unwrap();
-        let count = |at| session.drawn(at).unwrap().foliage.instances.len() as f64;
-        count(11.5) / count(12.)
+        let share = |seed| {
+            f.skeleton.seed = seed;
+            let mut session = crate::mesh::GrowthSession::begin(f.clone()).unwrap();
+            session.grow_to(12.).unwrap();
+            let count = |at| session.drawn(at).unwrap().foliage.instances.len() as f64;
+            count(11.5) / count(12.)
+        };
+        (1..=4).map(share).sum::<f64>() / 4.
     };
     let plain = winter([0.; 4]);
     assert!(plain > 0.15, "{plain:.3} of the leaves stay");

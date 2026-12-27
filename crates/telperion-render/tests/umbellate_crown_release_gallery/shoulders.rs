@@ -8,7 +8,7 @@ pub(super) fn baobab(seed: u32, african: bool) -> Family {
         f.traits.form.height_scale = 18.0;
         f.traits.form.basitony = 0.65;
         f.traits.form.apical_relax_height_m = 4.5;
-        f.traits.form.crown_clear_frac = 0.30;
+        f.traits.form.neighbour_closeness = 0.05;
         f.traits.form.lateral_angle_target = 0.85;
         f.traits.form.apical_control = 0.49;
         f.traits.form.shoot_max_m = 0.85;

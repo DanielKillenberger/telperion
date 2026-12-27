@@ -7,7 +7,7 @@
       "apicalControl": 0.4,
       "branchReadiness": 3.6,
       "sympodialAbort": 0.075,
-      "crownClearFrac": 0,
+      "neighbourCloseness": 0.0,
       "lateralPlanarity": 0.1,
       "fineShootLenM": 0.072,
       "fineShootLeafM2": 0.0065,

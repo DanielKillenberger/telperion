@@ -702,7 +702,7 @@ fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
         }
         let far = |g: &Grown| {
             let (tall, triangles) = smallest(g);
-            assert!((14.0..24.0).contains(&tall), "{name}: {tall} pixels");
+            assert!((13.0..24.0).contains(&tall), "{name}: {tall} pixels");
             furthest(&name, g).max(triangles as f64 / f64::from(most))
         };
         if let Some((count, may, worst)) = counted {

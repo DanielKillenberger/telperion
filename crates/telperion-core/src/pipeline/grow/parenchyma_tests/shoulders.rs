@@ -29,7 +29,7 @@ fn furthest_fold(seed: u32, strength: f64, focus: f64, basitony: f64) -> f64 {
     form.height_scale = 18.;
     form.basitony = basitony;
     form.apical_relax_height_m = 4.5;
-    form.crown_clear_frac = 0.30;
+    form.neighbour_closeness = 0.05;
     form.lateral_angle_target = 0.85;
     form.apical_control = 0.49;
     form.shoot_max_m = 0.85;
@@ -54,7 +54,9 @@ fn furthest_fold(seed: u32, strength: f64, focus: f64, basitony: f64) -> f64 {
             bough_lobes += clustered;
         }
         if !run.trunk && pts[1].radius > 0.08 {
-            assert!(pts[0].radius > pts[1].radius && pts[1].radius >= pts[2].radius);
+            // A shoulder narrows from its foot on; as wide again is no lip.
+            let [foot, neck, next] = [0, 1, 2].map(|i| pts[i].radius);
+            fold = fold.max(neck / foot).max(next / neck - 1e-9);
             shoulders += 1;
         }
         for pair in pts.windows(2) {

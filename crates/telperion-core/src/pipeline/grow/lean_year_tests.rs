@@ -24,7 +24,7 @@ fn stool() -> (Arena, SummerAssimilate, LightField, Traits) {
     let light = s.snapshot().light;
     let h = arena.segs.iter().map(|s| s.tip_v3()[2]).fold(0., f64::max);
     let (r, n) = (traits.r_ls(h, &mc), traits.n_sap(7, &mc));
-    let summer = run_pass2a_summer(&mut arena, &light, h, r, n, &traits, &mc);
+    let summer = run_pass2a_summer(&mut arena, &light, r, n, &traits, &mc);
     (arena, summer, light, traits)
 }
 
@@ -118,7 +118,7 @@ fn a_dark_cane_goes_whole_and_the_last_that_earns_stays() {
         let mc = ModelConstants::default();
         let h = grown.segs.iter().map(|s| s.tip_v3()[2]).fold(0., f64::max);
         let (r, n) = (traits.r_ls(h, &mc), traits.n_sap(7, &mc));
-        run_pass2b_turnover(&mut grown, &summer, &light, h, r, n, 7, &traits, &mc);
+        run_pass2b_turnover(&mut grown, &summer, &light, r, n, 7, &traits, &mc);
         assert_eq!(stems(&grown), [lit]);
     }
 }
@@ -245,7 +245,6 @@ fn a_bare_turn_is_foreseen_exactly() {
         }
         let turn = Turn {
             year: 6 + case % 3,
-            h_tree,
             r_ls,
             n_sap,
             traits: &traits,
@@ -257,7 +256,6 @@ fn a_bare_turn_is_foreseen_exactly() {
             &mut turned,
             &summer,
             &light,
-            h_tree,
             r_ls,
             n_sap,
             turn.year,
@@ -297,12 +295,11 @@ fn a_rosette_on_a_drooping_stem_keeps_its_leaves() {
     let h_tree = upright.segs[last].tip_v3()[2];
     let (r_ls, n_sap) = (traits.r_ls(h_tree, &mc), traits.n_sap(13, &mc));
     let left = |mut arena: Arena| {
-        let summer = run_pass2a_summer(&mut arena, &light, h_tree, r_ls, n_sap, &traits, &mc);
+        let summer = run_pass2a_summer(&mut arena, &light, r_ls, n_sap, &traits, &mc);
         assert!(summer.is_main[last], "the tip is the main stem's");
         let room = shoot_room(&arena, last, &summer, &traits, &mc);
-        let turned = run_pass2b_turnover(
-            &mut arena, &summer, &light, h_tree, r_ls, n_sap, 13, &traits, &mc,
-        );
+        let turned =
+            run_pass2b_turnover(&mut arena, &summer, &light, r_ls, n_sap, 13, &traits, &mc);
         (room, turned.surv_shoots[last] + turned.n_rep[last])
     };
     let (stood, hung) = (left(upright), left(drooping));

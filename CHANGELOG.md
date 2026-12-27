@@ -29,7 +29,20 @@ You change no code and no saved family. The same seed grows a slightly different
 - **The bright side counts once.** Every tree stands with one side a little brighter, and its branches grow longer there because their leaves earn more. A second rule stretched the same branches again; it is gone. A spruce's crown, which leaned 5 % of its width to that side, now leans about 1 %, to any side.
 - **One hidden rule stays for now, and is named.** Where `apicalControl` is over 0.55, side branches stop at a set distance from the trunk. The Norway spruce needs it: without it an old one is some 45 m wide. [The pipeline page](docs/pipeline.md#stage-2-the-closed-loop-grower-fn-384) says which trees feel it.
 - **A limb is drawn in one piece past a dead tip.** Where a limb's own tip had died and lost its leaves, and a side shoot carried it on, some trees drew a cap and a new joint in the middle of the limb. The bark now runs through.
-- **No parameter came, went or moved.** Every shipped tree keeps its values.
+- **No parameter came, went or moved** by this.
+
+### Neighbours clear a trunk, not a height
+
+A trunk is bare where neighbours once took the light from the side and its low limbs died. Until now a rule made every limb below a set height die sooner.
+
+**Do you set `crownClearFrac` or `crownClearStrength` yourself?** Both are gone, and stating one is refused by name. Set `/traits/form/neighbourCloseness` instead: 0 is a tree grown in the open, 1 one from a dense wood.
+
+- **Saved trees open.** A saved tree's two old values become the wood that draws it most alike in trunk and crown. Its trunk is usually less bare than before.
+- **More than the trunk follows.** Among neighbours a crown is narrower and the trunk thinner, as in a real wood, because one cause now drives all three.
+- **In Studio** the slider is called *Grown among neighbours* and runs from *in the open* to *in a dense wood*.
+- **In a planted forest the shade counts once.** Where real neighbours stand, each direction of the sky is darkened by them or by the parameter, whichever is darker. Before, the height rule came on top.
+- **Every tree with limbs grows differently from the same seed.** The date palm stays as it was.
+- **Eleven shipped species were set anew by their photographs.** The beech is rounder and wider, old spruces hang their limbs, an old pine has a broad domed crown. Bare trunks are shorter than before. All moved rows are in `/traits/form`; start from a preset again to get them, a saved family keeps its own.
 
 ### Bark can tear into strips
 

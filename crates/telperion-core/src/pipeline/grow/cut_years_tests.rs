@@ -176,16 +176,17 @@ fn misplaced(tree: Specimen) -> f64 {
 #[test]
 fn a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole() {
     assert!(misplaced(TREES[2]) < 1.);
-    // On some trees a twig is placed a few micrometres off: 21 of 24 cherries
-    // and 20 of 24 oaks have none.
+    // On some trees a twig is placed a few micrometres off: 61 of 96 cherries
+    // and 20 of 24 oaks have none. It was 78 cherries while a rule kept their
+    // trunks bare: with more than twice the twigs below the cut, more trees
+    // have one.
     let cherry = |seed| misplaced((Preset::YoshinoCherry, 26., seed));
     let cherries: Vec<f64> = (1..=96).map(cherry).collect();
     let cherry = |seed: u32| cherries[seed as usize - 1];
-    // One of 96 cherries has a twig over 23 micrometres off: 23.3 off, and 23.7
-    // before trees lost their hidden rules. Three may, a false red in 55, and
-    // none further than that.
-    over_seeds("a cut cherry's twigs", 24, UNDER_ONE, cherry).holds(17, 23.7);
-    over_seeds("a cut cherry's worst twigs", 96, 23., cherry).holds(93, 23.7);
+    // Three of 96 cherries have a twig over 23 micrometres off, the worst 57.
+    // Six may, a false red in 32, and none more than twice as far.
+    over_seeds("a cut cherry's twigs", 24, UNDER_ONE, cherry).holds(11, 115.);
+    over_seeds("a cut cherry's worst twigs", 96, 23., cherry).holds(90, 115.);
     let oak = |seed| misplaced((Preset::OregonWhiteOak, 40., seed));
     over_seeds("a cut oak's twigs", 24, UNDER_ONE, oak).holds(15, 5.5);
 }

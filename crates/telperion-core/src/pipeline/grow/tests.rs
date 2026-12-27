@@ -1036,7 +1036,7 @@ fn competition_all_nine_sky_rays_reach_beyond_the_sapling_grid() {
             )
             .unwrap();
             let expected = 1. - share * (1. - (-(count as f64)).exp());
-            assert_eq!(field.node_count, 8);
+            assert_eq!(field.node_count, 2 * 2 * 4); // two cells down to the ground
             assert!((field.sample(p) - expected).abs() < 1e-6, "{ray:?}");
             let beyond = std::array::from_fn(|a| p[a] + 2. * ray[a]);
             assert!((field.sample(beyond) - expected).abs() < 1e-6);
