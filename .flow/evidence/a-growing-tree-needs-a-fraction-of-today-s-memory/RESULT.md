@@ -1,6 +1,6 @@
 # A growing tree needs a fraction of today's memory: result so far
 
-27 Dec 2026, a MacBook three other workers shared (load 15 to 27). Base ec36a29a8. The highest moment while planting 1,024 trees falls from 7.8 to 3.8 GB. The 1.5 GB bar is not reached.
+27 Dec 2026, a MacBook three other workers shared (load 15 to 27). Base ec36a29a8. The highest moment while planting 1,024 trees falls from 7.8 to about 3.3 GB. The base was read once a second, the new build every 300 ms, so the gain is if anything larger. The 1.5 GB bar is not reached, and 2 s after the last tree it is met only by luck (R5).
 
 ## R1: what the growing valley holds
 
@@ -41,13 +41,20 @@ Wider than needed: a segment is 136 bytes, seven of its fields 64-bit. Narrowing
 4. A pack counts its curve's points and clusters before it takes room for them: 220 to 169 MB for an old spruce, 196 to 178 for an old birch.
 
 - One hash over the living state of all 1,024 trees at their last year, 4f9b4dc690827514 before and after 1 to 3. It covers every field, cohort and strain, and each year feeds the neighbours' next.
-- `generation_digest` for all 12 shipped species, two seeds each: every line equal, after 4 as well.
+- `generation_digest` for all 12 shipped species, two seeds each: every line equal, after 4 and after 6 as well (for 6 the base was given the new, empty field, since the digest reads field names).
+- The packed bytes, which that digest does not cover: passing, last and with the near mesh, 12 species, two seeds, 28 cases, all equal across 5 and 6.
+5. A far crown is grouped without a matrix and a spread kept for every leaf; all level sizes are laid in one pass over the leaves.
+6. A tree drawn only to be packed gets clusters for the wood the far tree is drawn with (14 mm and up) and one box round the rest.
+
+5 and 6 bring the most a last pack has alive from 178 to 114 MB for a birch of 68 years, and from 167 to 141 for a spruce.
+
 - Three tests' digests read the raw list, shed rows included, and were taken anew. One rosemary test looked for laterals that had since been shed; it now looks in the year they grow.
 - `a_session_between_years_holds_only_its_living_tree` holds it.
+- `a_year_whose_creep_ran_out_of_memory_ends_as_any_other` holds the retry after memory ran out: the creep is made up with the traits of its own year. It fails when the creep is lost or gets the session's traits. The two differ only in a trait creep never reads, so no tree was ever drawn wrong by the old way.
 
 ## R4: speed
 
-The valley, natively, on 4 threads: 152.4 s of processor time before, 149.5 after 1 to 3. One run each. The page's time to the last tree is in the next table.
+The valley, natively, on 4 threads: 152.4 s of processor time before, 149.5 after 1 to 3. One run each. A pack takes as long after 5 and 6 as before, within about 2 % (birch 629 to 618 ms, spruce 659 to 652, best of five). The page's time to the last tree is in the next table.
 
 ## R5: the page
 
@@ -64,7 +71,16 @@ The valley, natively, on 4 threads: 152.4 s of processor time before, 149.5 afte
 
 - The last three ran in turn: 171 s stands between the base's 168 and 178. The first three ran earlier and slower, with no base beside them.
 - Cut 4 shows no gain in the page: its runs lie on both sides of the run without it.
-- **The reading 2 s after the last tree is not steady.** Two of four runs were over 1.5 GB; five base runs (two here, three for the spec before) read 0.8 to 1.4. The cause was not found. Near trees grown again in several workers at that moment would explain it, but that was not measured. Ten seconds and more later all are at 370 to 502.
+- The next table reads every 300 ms instead of every second, so its peaks lie higher and are compared only with each other. Same page, MiB:
+
+| run | highest while planting | 2 s after | highest later | last tree, s | at rest |
+|---|---|---|---|---|---|
+| cuts 1 to 4 | 4,746 | 868 | 1,022 | 245 | 407 |
+| cuts 1 to 4 | 4,621 | 906 | 1,178 | 216 | 412 |
+| cuts 1 to 6 | 3,312 | 982 | 1,433 | 208 | 453 |
+| cuts 1 to 6 | 3,355 | 856 | 2,226 | 209 | 508 |
+
+**Why the reading 2 s after the last tree is unsteady.** The camera keeps flying. Each near tree it comes to is grown again from its first year, in a worker of its own, up to twelve at once. Caught twice: 2,144 MiB at 6.3 s with twelve workers of 48 to 175 MiB, and 2,136 at 2 s with eleven or twelve of 85 to 192 (that run had the third cut in, see below). Another 200 to 500 MiB are buffers in the page's JavaScript. So the reading depends on what the camera meets in that moment. The browser is back at 407 to 508 once it rests. Cuts 5 and 6 make each such worker smaller; they do not cure this.
 
 ## R6: ordering the large trees
 
@@ -72,16 +88,17 @@ The valley, natively, on 4 threads: 152.4 s of processor time before, 149.5 afte
 
 ## What is left
 
-Twelve workers hold about 90 MiB of growing trees each. The rest is the last pack of each tree: an old spruce grows in 43 MiB of Wasm and climbs to 205 to pack 3.4 MB; a birch goes from 11 to 213. Wasm keeps its highest mark, and every worker packs such trees. 1.5 GB leaves a worker about 100 MiB in all. Estimates for the last pack, from what is alive at its highest moment:
+Twelve workers hold about 90 MiB of growing trees each. On top comes the last pack of each tree, and Wasm keeps its highest mark. In a worker of its own, a spruce of 68 years goes from 43 MiB to 160 for its last pack (205 before 5 and 6) and to 188 for its near mesh (265 before); a birch goes from 11 to 137.
 
-| next cut | saves in a worker | what it takes |
-|---|---|---|
-| group a crown without a matrix and a spread kept for every leaf, and one level at a time | 60 to 100 MB, broadleaves | rework of `steps/crown.rs`; same bytes possible, time unknown |
-| trace the curve in the card's own 32 bytes a point, not 96, a stretch at a time | 50 to 70 MB, spruce | the crown's cover reads the curve too; same bytes to be shown |
-| place the leaves, let the tree go, then trace | 30 to 40 MB, spruce | the trace reads the tree, so it needs a slimmer copy |
-| replace a worker after its largest pack, its trees carried over | the high mark itself, all species | a session that can be written out and read back; its time is unknown |
-
-The first two together would bring a worker to 110 to 150 MiB and the browser to about 1.6 to 2.1 GB. The fourth on top is what could reach 1.5.
+- **The curve in the card's form: not built as proposed.** The far crown's cover, its limb map and the simplification read the curve in full precision, so the card's 32 bytes a point would change trees. Only the frames of thin runs could go without loss: about 24 MB for the spruce, through a public type used in about 50 files. Cut 6 is what came of it instead.
+- **Letting the tree go before tracing: not built.** The trace reads the tree. The small form, letting the growing session go before its last drawing, was built, measured and dropped: 160 MiB with and without it, and a pack with its near mesh rose from 192 to 220. The freed room lies between things that live on.
+- **Handing emptied buffers back at once in the page: built, measured, dropped.** JavaScript held 290 to 420 MiB with it (one run), 157 to 512 without (two).
+- **Fewer near trees grown again at once: a question for the host.** It is the direct cure for the unsteady reading: half as many at once should about halve the burst (estimated). A near mesh would wait longer when many are asked for together; how long was not measured. "No fewer workers as the cure" is this spec's boundary.
+- **Replacing a worker after its largest pack: not built. It would need**
+  - a session that can be written out and read back exactly: segments, cohorts, strain, light, random state, and the traits of a creep that is still owed;
+  - a test that a tree carried over grows on byte for byte;
+  - its size and time measured: a worker holds about 90 MiB of trees, once in the old worker, once in the new and once on the way;
+  - an order in the pool: jobs queued for a tree wait until the new worker has it, and a worker that fails on the way loses no tree.
 
 ## R7: the live check, open
 

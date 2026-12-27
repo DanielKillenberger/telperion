@@ -29,9 +29,12 @@ A player's browser survives planting 1,024 unique trees. Once they stand it hold
 - A session's work buffers are let go at the end of each growth call, not shared between sessions: a call that grows many years still reuses them, and nothing outside the session has to know of them.
 - Shed wood now leaves the stored list in the year it falls. It was kept until a quarter of the tree fell in one year, which hardly ever happens. Everything that draws already skipped it, so no drawn tree changes; three digests that read the raw list were taken anew.
 - Ordering the large trees is not worth building: every tree needs its neighbours' crowns of the year before, so the forest grows in step. A wave across the valley, one year a neighbour, would save 5 % at best and end later.
+- A pack holds clusters only for the wood its reader draws, and the crown no record for each leaf. The curve stays in full precision while it is traced, because the far crown reads it; the card's own form would change trees.
+- Letting the session go before the last drawing, and handing emptied buffers back in the page, were built, measured without a gain and dropped.
 
 Result so far: `.flow/evidence/a-growing-tree-needs-a-fraction-of-today-s-memory/RESULT.md`
 
 ## Open Questions
 
-- **How the last pack of a tree gets small** *(owner: host)*: it is now the highest moment, and each way to cut it further is a larger change (RESULT.md, "What is left").
+- **How many near trees may be grown again at once** *(owner: host)*: up to twelve, each in its own worker, when the camera comes to them; that burst is what lifts the browser over 2 GB after the last tree. Fewer at once would cure it, against this spec's "no fewer workers" and with a longer wait for a near mesh.
+- **Whether a worker is replaced after its largest pack** *(owner: host)*: what is left of the highest moment is mostly workers' high marks (RESULT.md, "What is left").
