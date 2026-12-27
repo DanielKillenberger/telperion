@@ -95,7 +95,8 @@ minutes after its last agent.
   `TREE_MAKER_THREADS` (8). Agents that grow at the same moment share threads
   and memory evenly, so a shrub does not wait for a forest tree.
 - **The graphics card** is opened to draw and given back after 20 idle seconds,
-  and one host holds it at a time. To keep every host off it for a while:
+  or after a minute of drawing where others wait, and one host holds it at a time.
+  `TREE_MAKER_CARD_LOCK` names the lock file where other programs share one. To keep every host off it for a while:
   `flock $XDG_RUNTIME_DIR/telperion-tree-maker.card COMMAND`.
 
 ## When the engine changes
