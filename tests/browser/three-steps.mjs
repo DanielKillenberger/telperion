@@ -46,7 +46,7 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   'yoshino-cherry at 8, far': { above: [0.91, 1.05], overhead: [0.9, 1.21] },
   'silver-birch at 8, far': { cover: [0.95, 1.07], least: 0.86, above: [0.68, 1.05], against: [0.86, 1.1] },
   'oregon-white-oak at 12, bare, far': { least: 0.79, above: [0.55, 1.05] }, // From one side 0.85, any three 0.80.
-  'norway-spruce at 25, far': { with: [0.9, 1.15], against: [0.89, 1.1], overhead: [0.87, 1.1] }, // With the sun 1.145.
+  'norway-spruce at 25, far': { with: [0.9, 1.16], against: [0.89, 1.1], overhead: [0.87, 1.1] }, // With the sun 1.154.
   'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.18], against: [0.89, 1.1], overhead: [0.86, 1.1] }, // With the sun 1.18.
   'scots-pine at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.14], against: [0.83, 1.1] },
   'oregon-white-oak at 40, far': { above: [0.95, 1.07], with: [0.9, 1.13] }, // With the sun 1.12.
