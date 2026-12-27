@@ -1,6 +1,6 @@
 # A tree that stands costs its worker no growth memory: result
 
-Measured 27 Dec 2026 on a MacBook that three other workers shared (load 15 to 27), headless Chromium on Metal, 1920x1080, base 087aa58b9. R1 to R6 hold here. **R7 is open:** the live check fails on this Mac, on master as well.
+Measured 27 Dec 2026 on a MacBook that three other workers shared (load 15 to 27), headless Chromium on Metal, 1920x1080, base 087aa58b9. R1, R2, R5 and R6 hold. **Open, all for the owner's desk and its graphics card:** R3 (the 12 planting runs again, with workers' starts and ends timed), R4 (the memory by the desk's own definition) and R7 (the live check, which fails on this Mac, on master as well).
 
 ## R1: what a kept session is made of
 
@@ -49,11 +49,11 @@ A tree is grown again each time its full mesh is asked for, and it is asked for 
 
 No repair was built. Keeping the last few sessions in each worker was simulated: 2 to 8 a worker save a sixth to a quarter of the added work on the tour, and only 16 a worker save most of it (19 s left of 67). That holds all 147 trees, about 270 MiB by R1's sizes. Keeping their full meshes takes 1.3 GB. This is a simulation: the page's frames and memory are not in it, and the live check is still owed (R7).
 
-## R3: workers end
+## R3: workers end, open
 
 A worker that held growing trees ends with the last of them, and one starts when work comes. 12 planting runs at 1,024 trees, 20 trees each: the longest script of any picture was 9.6 ms, none over 33 (master, three runs: 7.7). Of the 16 near trees wanted after a jump of the camera, 4 to 14 had come within 12 s (mean 8.6), on master 6 to 14 (mean 8.7): this Mac is too uneven to show a small difference. `tests/browser/landscape-near.mjs`.
 
-Those runs timed the page's tick and the placing of a tree, not the starting and ending of workers, which happens on the same thread between ticks. Measured apart on the owner's desk, in a page without the forest: 24 workers that had grown trees of 40 years each took at most 0.2 ms to start and 0.1 ms to end, and the thread was never held longer than 12 ms. `landscape-near.mjs` now reports both while planting; that run, with the forest, is owed with R7.
+Those runs timed the page's tick and the placing of a tree, not the starting and ending of workers, which happens on the same thread between ticks. Measured apart on the owner's desk, in a page without the forest: 24 workers that had grown trees of 40 years each took at most 0.2 ms to start and 0.1 ms to end, and the thread was never held longer than 12 ms. `landscape-near.mjs` now reports both while planting; the 12 runs with the forest are owed.
 
 ## R4 and R5: memory and time
 
@@ -70,7 +70,7 @@ The graphics process is left out because a Mac's card has no memory of its own: 
 
 ## R6: the same trees
 
-No Rust changed; the core's digest checks (`npm run check:pins`) pass on this branch. Against master's own pool and worker script: every 26th tree of the valley (40, at its own seed and age, under one made-up neighbour) at its age and ten years on, by SHA-256 of the packed tree, its near mesh and its refined mesh. All 40 are equal, though here each was let go and grown again (27 Dec 2026, a script not kept). `apps/landscape/landscape-rest.test.ts` runs the page's own worker script on four species at 18 years and ten years on, under a neighbour that grows: packed tree, near mesh and refined mesh are equal byte for byte whether the session was kept or let go.
+No Rust changed; the core's digest checks (`npm run check:pins`) pass on this branch. Compared with master's own pool and worker script, all 1,024 trees of the valley, each at its own seed and age and ten years on, under one made-up neighbour, let go and grown again here and kept there: the packed tree (SHA-256), its age and its crown are equal for every one. For every 26th tree (40) the near and the refined full mesh are equal too (27 Dec 2026, a script not kept). `apps/landscape/landscape-rest.test.ts` runs the page's own worker script on four species at 18 years and ten years on, under a neighbour that grows: packed tree, near mesh and refined mesh are equal byte for byte whether the session was kept or let go.
 
 ## R7: the live check, open
 

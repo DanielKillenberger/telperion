@@ -34,6 +34,6 @@ Measured by `a-growing-forest-never-copies-itself-whole` (#397, 26 Dec 2026, lan
 - `our-renderer-draws-unique-trees-inside-a-three-js-game` R7 asks for the same 1.5 GB and builds on this.
 - A tree is grown again from its seed, not from a small kept state (builder, 27 Dec 2026): 73 ms at the median and 0.8 s at most, against a second form of the tree to keep right. Only its family and each year's neighbour crowns are kept.
 - On a Mac memory is the sum of `footprint` over the browser's processes without the graphics process, which also holds the card's memory there.
-- Still open: R7. The live check fails its two frame-time limits on the MacBook, on master as well; it must pass on the owner's desk before this closes.
+- Still open, all on the owner's desk before this closes: R3's 12 planting runs with workers' starts and ends timed, R4's memory at 1,024 trees, and R7, whose live check fails its two frame-time limits on the MacBook, on master as well.
 
 Result: `.flow/evidence/a-tree-that-stands-costs-its-worker-no-growth-memory/RESULT.md`

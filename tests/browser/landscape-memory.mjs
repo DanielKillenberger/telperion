@@ -83,18 +83,18 @@ try {
   if (!await page.evaluate(async () => !!await navigator.gpu?.requestAdapter())) throw Error('INCONCLUSIVE: no WebGPU adapter');
   await page.waitForFunction(() => document.querySelector('.ls-error-body') || window.__landscapeBench?.frames.length > 10
     || performance.getEntriesByName('valley-mature').length, null, { timeout: 600_000 });
+  watching = false; // what follows is not growth
   const stopped = await page.locator('.ls-error-body').textContent({ timeout: 100 }).catch(() => null);
   if (stopped) throw Error(`the page stopped: ${stopped}`);
   if (GROW) out.lastTreeMs = await page.evaluate(() => Math.round(performance.getEntriesByName('valley-mature')[0].startTime));
   const drawn = await page.evaluate(() => window.__landscapeBench?.density ?? window.__landscapeMetrics.treesMature);
   if (drawn !== +DENSITY) throw Error(`the page has no density ${DENSITY}; it drew ${drawn}`);
   if (GROW) {
-    await page.waitForTimeout(2000);
+    await page.evaluate(() => new Promise(done => setTimeout(done, performance.getEntriesByName('valley-mature')[0].startTime + 2000 - performance.now())));
     out.weighedMsAfterLastTree = await page.evaluate(() => Math.round(performance.now() - performance.getEntriesByName('valley-mature')[0].startTime));
     const held = await processes();
     out.twoSecondsAfter = { total: sum(held), ...held };
   }
-  watching = false;
   await watched;
   out.peakWhileGrowing = peak;
   await page.keyboard.press('Space'); // the tour stops
