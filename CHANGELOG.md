@@ -15,7 +15,7 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 
 ### Fixed
 
-- **No twig leaps round its limb as a tree grows.** On trees with flat sprays (spruce, beech, Japanese maple, pine), a twig could jump to another side of its limb from one year to the next: some 36 twigs of a 30-year-old spruce each year. Now each keeps its side. The whole tree looks the same; single twigs stand elsewhere than in 0.6.2.
+- **No twig leaps round its limb as a tree grows.** On trees whose sprays lie more or less flat (spruce, Japanese maple, beech, willow, pine, Telperion, Laurelin and the ordinary tree), a twig could jump to another side of its limb from one year to the next: some 36 twigs of a 30-year-old spruce each year. Now each keeps its side. The whole tree looks the same; single twigs stand elsewhere than in 0.6.2.
 
 ### Not in the npm package
 
