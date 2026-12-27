@@ -141,6 +141,7 @@ The renderer draws from the curve and never reads `TreeMesh.wood`; `mesh::drawn`
 - `committed_external` is cloned twice a year in `grow/engine.rs`.
 - The twigs rebuild the tree summary the steps had just built (about 2 % of a forest model by the profile, not proven by a deletion).
 - Formatting numbers for refusal messages is part of 42 KB in the module; taking it out would make the messages worse.
+- **Not work, a fault found while deleting 1:** the bark's range crosses to the page in sixteen bits over 1,024 m (`src/browser/core.ts`, `chunks`) and starts over past that, so wood with a longer path gets a wrong bark scale and loses limbs in a three.js forest. No shipped tree comes near it.
 
 ## What was not done
 
