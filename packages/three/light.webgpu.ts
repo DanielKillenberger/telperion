@@ -25,7 +25,7 @@ interface LightingModel { start(b: Builder): void; direct(input: Record<string, 
 /** The generated functions as callable nodes, the shared ones included. */
 function functions(tsl: Tsl, wgpu: boolean): Record<string, Node> {
   const parts = wgpu ? LIGHT_WGSL.split(/^(?=fn )/m) : readable(LIGHT_GLSL).split(/^(?=(?!return)\w+ \w+\()/m);
-  const asked = /^(?:fn|\w+) (tree_(?:pigment|leaf|round|tissue|through|within|ambient|reflected))\(/;
+  const asked = /^(?:fn|\w+) (tree_(?:pigment|leaf|round|shoot|facing|tissue|through|within|ambient|reflected))\(/;
   const shared = parts.filter(part => !asked.test(part)).join("");
   const include = [(wgpu ? tsl.wgsl : tsl.glsl)(shared)];
   return Object.fromEntries(parts.flatMap(part => {
@@ -90,9 +90,18 @@ export function lightNodes(
     return own;
   };
   // Read inside the triangle, as `inside` of `./light` says.
-  const inside = t.varying(t.transformNormalToView(t.normalLocal)).setInterpolation("perspective", "centroid").normalize();
-  const seen: Node = t.Fn(({ material: { flatShading } }: Builder) => flatShading ? t.normalViewGeometry : inside)().mul(t.faceDirection);
-  const normal = (wgpu: boolean) => t.select(flat.greaterThan(0), asked(wgpu).tree_round(seen, t.positionView, t.positionViewDirection, place.xy), seen);
+  const inside = t.varying(t.transformNormalToView(t.normalLocal)).setInterpolation("perspective", "centroid");
+  const given = (of: Node): Node => t.Fn(({ material: { flatShading } }: Builder) => flatShading ? t.normalViewGeometry : of)().mul(t.faceDirection);
+  // `given(inside)` keeps its length: how fast it turns tells a shoot's width.
+  const seen = given(inside.normalize());
+  const shoots = new Map<boolean, Node>();
+  const shoot = (wgpu: boolean): Node => {
+    const own = shoots.get(wgpu) ?? asked(wgpu).tree_shoot(kind, given(inside), t.positionViewDirection);
+    shoots.set(wgpu, own);
+    return own;
+  };
+  const normal = (wgpu: boolean) => t.select(flat.greaterThan(0), asked(wgpu).tree_round(seen, t.positionView, t.positionViewDirection, place.xy),
+    asked(wgpu).tree_facing(seen, t.positionViewDirection, shoot(wgpu)));
   const { normalNode, close } = maps.bark || maps.leaf ? closeNodes(tsl, maps, row, kind, draws, hidden, asked, front, normal)
     : { normalNode: t.Fn((b: Builder) => normal(b.renderer.backend.isWebGPUBackend === true))(), close: undefined };
   Object.assign(material, {
@@ -139,7 +148,7 @@ export function lightNodes(
         const inside = ask.tree_within(within, eye, lightDirection);
         const lightColor = input.lightColor.mul(share ? share.mul(inside) : inside).toVar();
         direct.call(model, { ...input, lightColor }, b);
-        const through = ask.tree_through(kind, colour, passed, normalView, eye, lightDirection, row.treeRows.w, row.treeTissue.y);
+        const through = ask.tree_through(kind, colour, passed, normalView, eye, lightDirection, row.treeRows.w, row.treeTissue.y, shoot(builder.renderer.backend.isWebGPUBackend === true));
         reflectedLight.directDiffuse.addAssign(through.mul(lightColor).mul(1 / Math.PI));
         sunlit.addAssign(normalView.dot(lightDirection).clamp().mul(lightColor));
       };

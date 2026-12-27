@@ -164,6 +164,25 @@ pub fn compute(gpu: &Gpu, source: &str, inputs: &[[f32; 4]]) -> Vec<[f32; 4]> {
     bytemuck::cast_slice(&mapped).to_vec()
 }
 
+/// A scene of nothing but its sun: no sky, no ground, no haze.
+#[allow(dead_code)]
+pub fn unlit() -> telperion_render::SceneRow {
+    telperion_render::SceneRow {
+        sky_zenith_red: 0.0,
+        sky_zenith_green: 0.0,
+        sky_zenith_blue: 0.0,
+        sky_horizon_red: 0.0,
+        sky_horizon_green: 0.0,
+        sky_horizon_blue: 0.0,
+        ground_red: 0.0,
+        ground_green: 0.0,
+        ground_blue: 0.0,
+        ground_variation: 0.0,
+        haze_distance: 0.0,
+        ..Default::default()
+    }
+}
+
 /// Leaves `renderer` with the crown of `tree` alone, each leaf flat grey and
 /// all else black, so a frame shows what the leaves cover and not their light.
 #[allow(dead_code)]
@@ -180,18 +199,7 @@ pub fn mask_leaves(
         sun_red: 0.0,
         sun_green: 0.0,
         sun_blue: 0.0,
-        sky_zenith_red: 0.0,
-        sky_zenith_green: 0.0,
-        sky_zenith_blue: 0.0,
-        sky_horizon_red: 0.0,
-        sky_horizon_green: 0.0,
-        sky_horizon_blue: 0.0,
-        ground_red: 0.0,
-        ground_green: 0.0,
-        ground_blue: 0.0,
-        ground_variation: 0.0,
-        haze_distance: 0.0,
-        ..Default::default()
+        ..unlit()
     });
     renderer.submit(&crown).expect("the crown fits the device");
     renderer.set_family(family);

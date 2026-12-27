@@ -434,6 +434,10 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     // shoot pigment under the same crown light and shadow as the limb.
     let nx = dpdx(n);
     let ny = dpdy(n);
+    let to_eye = normalize(u.eye.xyz - in.world);
+    let course = round_course(dpdx(in.world), dpdy(in.world), in.surface.yz, dpdx(in.surface.yz), dpdy(in.surface.yz));
+    let whole = round_mean(course, to_eye, u.sun_direction.xyz);
+    let resolved = round_resolved(radius * in.clip.w * u.eye.w);
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     let ridge_flow = bark_relief(radius, mat.bark_profile.x)
         * bark_flow(mat.bark_profile.x, mat.bark_tissue.x)
@@ -451,21 +455,18 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, mat.bark_profile.x, n, in.world, max(length(nx),length(ny)), frame);
     let ss = screen_occlusion(in.clip.xy, in.world);
     // The sun's map holds the smooth wood; the bark shades itself.
-    let map_shadow = forest_sunlight(in.world - n * in.relief.y, n, in.clip.xy);
+    let map_shadow = forest_sunlight(in.world - n * in.relief.y, mix(whole.xyz, n, resolved), in.clip.xy);
     let shadow = min(map_shadow, ss.y);
     // A cut face leaves here, after every screen derivative above is taken:
     // none may follow a branch that differs between neighbouring pixels.
     if (in.radius_depth_height.x < 0.0) {
         return shade_cut_face(in, n, radius, ring, map_shadow, shadow, ss.x);
     }
-    let resolved = smoothstep(0.55, 1.5, radius * in.clip.w * u.eye.w);
     let crown_occ = clamp(mat.bark_extra.y * depth, 0.0, 0.88);
     var mean = vec3f(0.0);
     if (resolved < 1.0) {
-        let sun_cos = max(0.0, dot(n, u.sun_direction.xyz));
-        let direct = sun_cos * shadow;
-        let ambient = wood_ambient_ibl(n, crown_occ, mat.leaf_front.rgb, sun_cos * map_shadow, ibl_diffuse(n)) * ss.x;
-        mean = mix(pigment.base, carved_colour(pigment.base, carve), carve.amount) * pigment.mottle * (ambient + u.sun.rgb * direct);
+        let skin = mix(pigment.base, carved_colour(pigment.base, carve), carve.amount) * pigment.mottle;
+        mean = wood_thin(whole, skin, crown_occ, mat.leaf_front.rgb, shadow, ss.x, ibl_diffuse(whole.xyz));
         if (resolved <= 0.0) {
             return vec4f(tone(forest_haze(in.world, mean)), 1.0);
         }
@@ -485,7 +486,6 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let sample = bark.sample;
     let recess = max(-sample.height, 0.0);
     let cavity = sample.cavity;
-    let to_eye = normalize(u.eye.xyz - in.world);
     let carried = bark_mesh_share(radius, mat.bark_profile.x, furrow * in.relief.w) * (1.0 - in.relief.z);
     let ambient_seen = bark_probe(ss.x, bark.visibility, carried);
     let sun_seen = min(map_shadow, bark_probe(ss.y, bark.shade, carried));

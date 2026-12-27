@@ -470,3 +470,32 @@ fn organic_per_blade_pose_warp_and_edge_cut_match_contracts_on_gpu() {
         );
     }
 }
+
+/// What a shoot under a pixel is lit by is the mean over the breadth the eye
+/// sees of it, taken here one narrow strip at a time.
+#[test]
+fn a_thin_shoot_is_lit_as_the_mean_of_its_round() {
+    let Some(gpu) = common::gpu() else { return };
+    let rows = evaluate(
+        &gpu,
+        16,
+        "for (var i = 0u; i < 16u; i++) {
+            let turn = f32(i) * 0.41;
+            let axis = normalize(vec3f(0.3, 1.0, 0.2));
+            let eye = normalize(vec3f(1.0, 0.4, 0.3));
+            let sun = normalize(vec3f(cos(turn), 0.5, sin(turn)));
+            let mean = round_mean(0.003 * axis, eye, sun);
+            let side = cross(axis, mean.xyz);
+            var sum = 0.0;
+            for (var k = 0u; k < 2000u; k++) {
+                let u = (f32(k) + 0.5) / 1000.0 - 1.0;
+                sum += max(dot(mean.xyz * sqrt(1.0 - u * u) + side * u, sun), 0.0);
+            }
+            result[i] = vec4f(mean.w, sum / 2000.0, dot(mean.xyz, axis), dot(mean.xyz, eye));
+        }",
+    );
+    for (i, [mean, strips, along, toward]) in rows.into_iter().enumerate() {
+        assert!((mean - strips).abs() < 2e-3, "{i}: {mean} for {strips}");
+        assert!(along.abs() < 1e-5 && toward > 0.0, "{i}: {along}, {toward}");
+    }
+}
