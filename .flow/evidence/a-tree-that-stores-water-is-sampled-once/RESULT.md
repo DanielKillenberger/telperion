@@ -46,6 +46,8 @@ The instructions of a whole build were counted; they repeat to 0.01 % under any 
 
 The largest rise is 1.2 %, under the 5 % the host set as worth looking into.
 
+These builds were asked for their curves alone, linked as a release. Counted later on 27 Dec 2026, a build asked for the mesh and its leaves runs less too: Norway spruce -0.01 %, silver birch -0.11 %, date palm -0.13 %, European beech -0.18 %. In the `ci` profile, which ships nowhere, the same four run 0.7 to 0.9 % more.
+
 Peak memory of the largest known tree, the Norway spruce at 185,986 nodes, was 92 to 93 MB before and after, five runs each. A tree that stores water keeps 24 bytes a run more.
 
 ## The slow fillets, looked at but not touched

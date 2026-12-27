@@ -26,3 +26,11 @@ Two hindrances met while building `a-tree-that-stores-water-is-sampled-once` (it
 ## Open Questions
 
 None.
+
+## Outcome
+
+27 Dec 2026: all three criteria are met, shown in `.flow/evidence/the-gate-names-a-failed-build-and-a-build-s-cost-can-be/RESULT.md`.
+
+## Friction
+
+- The `ci` build of the example that first served the count said the last change made ordinary trees 1.3 % slower. A third to a half of that was the example's own hashing, the rest the way `ci` cuts the code; the release build runs less than before. It cost six builds. Settled here: the command counts the release build of an example that hashes nothing, and says why.

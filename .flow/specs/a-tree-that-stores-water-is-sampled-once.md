@@ -42,3 +42,11 @@ None.
 ## Outcome
 
 27 Dec 2026: all four criteria are met, measured in `.flow/evidence/a-tree-that-stores-water-is-sampled-once/RESULT.md`. The slow tree's curves take 0.26 s after 1.2 s of growing; they took 14 s.
+
+## Friction
+
+What the builder reported, and what became of each.
+
+- The slow tree was named by its node count and its rows were not kept, so it was rebuilt from a log. No code: the rows are in `slow-tree.json` now.
+- Clock times on a shared machine could not show that no tree got slower. Built in `the-gate-names-a-failed-build-and-a-build-s-cost-can-be`: `scripts/count_instructions.py`.
+- An example that did not compile was reported as "the graphics card, which did not answer". Built in the same spec: the gate names the failed build and shows its first error.
