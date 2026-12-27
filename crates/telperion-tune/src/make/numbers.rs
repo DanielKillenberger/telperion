@@ -2,6 +2,8 @@
 //! a tree that stands alone at the age asked.
 use serde_json::Value;
 
+use telperion_core::Family;
+
 use super::aims::Aim;
 
 /// The aim a number of a target sheet makes, the first of each aim counting.
@@ -86,6 +88,24 @@ pub fn breadth(sheet: &Value) -> Option<f64> {
     };
     Some(middle("leaf_width_m")? / middle("leaf_length_m")?)
 }
+
+/// `family` with blades `breadth` times as broad as long. A needle made
+/// slimmer stands closer to the next, so the shoot is clothed as before.
+pub fn broad(family: &mut Family, breadth: f64) {
+    let blade = &mut family.element;
+    let to = breadth.clamp(NARROW, WIDE) * blade.length;
+    if blade.section_roundness >= NEEDLE {
+        let apart = &mut family.skeleton.twigs.twig.internode_length;
+        *apart *= (to / blade.width).clamp(NARROW, 1.0);
+    }
+    blade.width = to;
+}
+
+/// The breadths a blade is drawn with, as shares of its length, and the
+/// roundness of section from which one is a needle.
+const NARROW: f64 = 0.01;
+const WIDE: f64 = 3.0;
+const NEEDLE: f64 = 0.5;
 
 /// The aims a target sheet's `numbers` support.
 pub fn of_sheet(sheet: &Value) -> Vec<Aim> {
@@ -178,6 +198,21 @@ mod tests {
         assert!((breadth(&sheet("one blade")).unwrap() - 0.075 / 0.11).abs() < 1e-9);
         assert_eq!(breadth(&sheet("fan blade")), None);
         assert_eq!(breadth(&json!({"numbers": {"leaf_width_m": null}})), None);
+    }
+
+    #[test]
+    fn a_slimmer_needle_stands_closer_and_a_slimmer_leaf_does_not() {
+        let slimmed = |id: &str| {
+            let was = telperion_core::params::by_identity(id).unwrap();
+            let mut is = was.clone();
+            let breadth = was.element.width / was.element.length;
+            broad(&mut is, 0.5 * breadth);
+            let apart = |f: &Family| f.skeleton.twigs.twig.internode_length;
+            assert!((is.element.width / was.element.width - 0.5).abs() < 1e-9);
+            apart(&is) / apart(&was)
+        };
+        assert!((slimmed("norway-spruce") - 0.5).abs() < 1e-9);
+        assert_eq!(slimmed("european-beech"), 1.0);
     }
 
     #[test]

@@ -13,7 +13,7 @@ use super::parts::{self, Part};
 use super::starts::{self, Start};
 use super::sweep::{self, Sweep};
 use super::tint::Wanted;
-use super::{causes, numbers, record, solve, tint, views};
+use super::{alike, causes, numbers, record, solve, tint, views};
 use super::{Maker, Making, Step, AGAIN, FIRST, LOOKS, SEEDS, STEPS};
 use crate::pictures::seeded;
 use crate::reply::{refuse, Stop};
@@ -179,9 +179,9 @@ impl Maker<'_> {
         ] {
             family = parts::taken(&family, &part(name)?.family, of)?;
         }
-        if let Some(breadth) = numbers::breadth(&making.target) {
-            let element = &mut family.element;
-            element.width = breadth * element.length;
+        let seen = args["leaf_breadth"].as_f64().filter(|b| *b > 0.0);
+        if let Some(breadth) = numbers::breadth(&making.target).or(seen) {
+            numbers::broad(&mut family, breadth);
         }
         let girth = part("bark")?.trunk();
         let mut flowers = args["flowers"].as_f64();
@@ -240,14 +240,21 @@ impl Maker<'_> {
         let room = &self.shop.room;
         let time = if kept.is_none() { FIRST } else { AGAIN };
         let known = known(&self.shop.starts, &making.from);
+        let (fresh, fronds) = (kept.is_none(), family.canopy.rosette_fronds > 0.0);
         let mut aims = making.aims.clone();
         let kept = kept.unwrap_or_else(|| {
             let heavy = known.iter().any(|(_, s)| s.heavy);
             let (family, grown, heavy) = sweep::leafy(family.clone(), heavy);
             (making.heavy, making.age) = (heavy, family.age);
-            aims::kept(&grown, &aims)
+            let mut kept = aims::kept(&grown, &aims);
+            kept.push(alike::aim());
+            kept
         });
         family.age = making.age;
+        // Where nothing was moved by hand yet, the other starts tell of builds too.
+        let others: Vec<&Family> = (self.shop.starts.iter().map(|s| &s.family))
+            .filter(|f| fresh && (f.canopy.rosette_fronds > 0.0) == fronds)
+            .collect();
         let untold = |k: &&Aim| !making.aims.iter().any(|a| a.name == k.name);
         aims.extend(kept.iter().filter(untold).cloned());
         let (rows, heavy) = (&self.shop.rows, making.heavy);
@@ -255,7 +262,9 @@ impl Maker<'_> {
         let time = time * if heavy { 2 } else { 1 };
         let solved = making.timed("solve", |_| {
             let seeds = &SEEDS[..2];
-            solve::solve(&family, &aims, rows, &known, held, seeds, heavy, room, time)
+            solve::solve(
+                &family, &aims, rows, &known, &others, held, seeds, heavy, room, time,
+            )
         });
         let solved = solved.map_err(|why| refuse("build-refused", why))?;
         Ok((solved, kept))

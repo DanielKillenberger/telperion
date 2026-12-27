@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use telperion_core::Family;
 
 use super::aims::{read, Aim};
+use super::alike::{likest, APART};
 use super::free::{absent, measured, whole_blades};
 use super::room::Room;
 use super::sweep::{grown, mean, nodes, shapes, Known, Row};
@@ -56,6 +57,10 @@ const ROUNDS: f64 = 6.0;
 const LEASH: f64 = 0.3;
 /// The rounds a tree gets before its time counts strictly.
 const FEWEST: usize = 3;
+/// How far towards each other known tree the first round looks.
+const TOWARDS: f64 = 0.4;
+/// How many of those are grown at every seed.
+const BETTER: usize = 3;
 /// The rounds without gain after which more time would find none.
 const IDLE: usize = 24;
 /// What moving away from the start costs, a row's whole range squared.
@@ -92,6 +97,7 @@ pub fn solve(
     aims: &[Aim],
     rows: &[Row],
     known: &Known,
+    others: &[&Family],
     held: &BTreeSet<String>,
     seeds: &[u32],
     heavy: bool,
@@ -123,7 +129,8 @@ pub fn solve(
         .collect();
     let home: Vec<f64> = moving.iter().map(|r| r.place(family)).collect();
     let judged = |family: Family, places: Vec<f64>, trees: &[Flat]| -> Point {
-        let metrics = mean(trees);
+        let mut metrics = mean(trees);
+        metrics.insert(APART.into(), likest(trees));
         let stands: Vec<_> = (aims.iter())
             .map(|a| read(&metrics, &a.name).map(|v| a.stand(v)))
             .collect();
@@ -156,6 +163,46 @@ pub fn solve(
     let mut best = judged(family.clone(), home.clone(), &first);
     let mut draw = Draw(1);
     let (mut count, mut rounds, mut idle, mut leash) = (seeds.len(), 0, 0, LEASH);
+    // A build no small step leads to may lie towards another known tree.
+    let towards: Vec<(Family, Vec<f64>)> = (others.iter())
+        .filter_map(|other| {
+            let places: Vec<f64> = (moving.iter().zip(&home).zip(&ease))
+                .map(|((row, home), ease)| home + TOWARDS * ease * (row.place(other) - home))
+                .collect();
+            let changes = moving.iter().zip(&places).map(|(row, to)| row.change(*to));
+            let point = rows::lay(family, &whole_blades(changes.collect(), family)).ok()?;
+            Some((point, places))
+        })
+        .collect();
+    let early: Vec<Option<Flat>> = room.each(size, &towards, |(point, _)| {
+        let late = begun.elapsed() > time / 2;
+        (!late)
+            .then(|| grown(&seeded(point, seeds[0]), heavy))
+            .flatten()
+    });
+    count += towards.len();
+    let mut early: Vec<_> = (towards.into_iter().zip(early))
+        .filter_map(|((point, places), tree)| {
+            let tree = tree?;
+            Some((judged(point, places, std::slice::from_ref(&tree)), tree))
+        })
+        .collect();
+    early.sort_by(|a, b| a.0.cost.total_cmp(&b.0.cost));
+    early.truncate(BETTER);
+    for (point, tree) in early {
+        let rest = room.each(size, &seeds[1..], |s| {
+            grown(&seeded(&point.family, *s), heavy)
+        });
+        count += rest.len();
+        let Some(rest) = rest.into_iter().collect::<Option<Vec<_>>>() else {
+            continue;
+        };
+        let trees: Vec<Flat> = std::iter::once(tree).chain(rest).collect();
+        let point = judged(point.family, point.places, &trees);
+        if point.cost < best.cost {
+            best = point;
+        }
+    }
     // On a busy computer the first rounds may take twice the time.
     let over = |rounds: usize| begun.elapsed() > time * if rounds <= FEWEST { 2 } else { 1 };
     while !over(rounds + 1) && idle < IDLE && missed(aims, &best.stands) > 0.02 {
@@ -316,6 +363,7 @@ mod tests {
             &aims,
             &rows,
             &known,
+            &[],
             &held,
             &[1, 2],
             false,

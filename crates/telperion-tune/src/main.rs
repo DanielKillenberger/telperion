@@ -10,6 +10,7 @@ mod explore;
 mod fit;
 mod history;
 mod iterate;
+mod layers;
 mod look;
 mod make;
 mod measure;

@@ -7,7 +7,17 @@ const EMPTY: &str =
     tree trees row value";
 /// General words of a plant's form that mean one thing to a maker, not names
 /// of rows.
-pub const SAME: [&[&str]; 16] = [
+pub const SAME: [&[&str]; 17] = [
+    &[
+        "splay",
+        "radiate",
+        "radial",
+        "comb",
+        "feather",
+        "bristle",
+        "bottlebrush",
+        "spray",
+    ],
     &[
         "panicle",
         "raceme",
@@ -33,8 +43,26 @@ pub const SAME: [&[&str]; 16] = [
     &[
         "crooked", "wander", "winding", "straight", "wriggle", "bend",
     ],
-    &["even", "regular", "uniform", "variation", "irregular"],
-    &["dense", "density", "sparse", "thin", "full", "open"],
+    &[
+        "even",
+        "regular",
+        "uniform",
+        "variation",
+        "irregular",
+        "alike",
+        "wander",
+        "copy",
+    ],
+    &[
+        "dense",
+        "density",
+        "sparse",
+        "thin",
+        "full",
+        "open",
+        "internode",
+        "station",
+    ],
     &[
         "bark", "furrow", "ridge", "plate", "fissure", "strip", "crack", "groove", "relief",
         "rough", "smooth",

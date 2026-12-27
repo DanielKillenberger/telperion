@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use telperion_core::params;
 
 use super::aims::{self, read, round, Aim};
+use super::alike::{self, apart, ALIKE};
 use super::refit;
 use super::room::Room;
 use super::starts::{shown, Start};
@@ -105,21 +106,6 @@ pub fn opening(target: &Value, aims: &[Aim], photographs: &[Tile], starts: &[Sta
     )
 }
 
-/// The least two seeds of one species differ by, as the mean difference of
-/// their outlines and proportions.
-const ALIKE: f64 = 0.03;
-
-/// How differently two trees are built: the mean difference of their crown's
-/// width in five heights and of their height, as shares.
-fn apart(a: &Flat, b: &Flat) -> f64 {
-    let both = |name: &str| read(a, name).zip(read(b, name));
-    let mut off: Vec<f64> = (aims::OUTLINE.iter())
-        .filter_map(|o| both(o).map(|(x, y)| (x - y).abs()))
-        .collect();
-    off.extend(both("height_m").map(|(x, y)| (x / y.max(1e-6)).ln().abs()));
-    off.iter().sum::<f64>() / off.len().max(1) as f64
-}
-
 /// Severe faults a number sees, in words.
 fn severe(trees: &BTreeMap<u32, Option<Flat>>, aims: &[Aim]) -> Vec<String> {
     let mut out = Vec::new();
@@ -172,7 +158,8 @@ pub(super) fn finish(m: &mut Making, args: &Value, room: &Room) -> Result<String
     });
     let trees: BTreeMap<u32, Option<Flat>> = SEEDS.into_iter().zip(trees).collect();
     let grew: Vec<Flat> = trees.values().flatten().cloned().collect();
-    let mean = super::sweep::mean(&grew);
+    let mut mean = super::sweep::mean(&grew);
+    mean.insert(alike::APART.into(), alike::likest(&grew));
     let severe = severe(&trees, &m.aims);
     let recipe = m.made.join("family.json");
     write_json(

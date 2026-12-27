@@ -3,6 +3,7 @@
 //! draws; the agent reads photographs, names causes and says which rows to
 //! move by degree. `docs/tree-maker.md` is how it works.
 mod aims;
+mod alike;
 mod card;
 mod causes;
 mod free;

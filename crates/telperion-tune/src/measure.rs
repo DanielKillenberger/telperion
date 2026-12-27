@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use telperion_core::pipeline::Detail;
 use telperion_core::{foliage::Instances, Family};
 
-use crate::sky;
+use crate::{layers, sky};
 
 // The metrics are the core example's module, read where it lives.
 #[allow(dead_code)]
@@ -89,10 +89,12 @@ pub fn outline(family: &Family, detail: Detail) -> Result<Flat, String> {
     };
     let (leaf, area) = (whole("leaf_area_m2"), whole("foliage_area_m2"));
     let sky = area.and_then(|area| sky::share(&built.leaves, area));
+    let layers = layers::share(&built.leaves);
     let mut read = flat(&profiled(built));
     read.insert("leaf_area_m2".into(), leaf);
     read.insert("foliage_area_m2".into(), area);
     read.insert("crown_sky_share".into(), sky);
+    read.insert("crown_layers".into(), layers);
     Ok(read)
 }
 

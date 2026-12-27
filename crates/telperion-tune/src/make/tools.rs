@@ -43,6 +43,7 @@ impl Tools for Maker<'_> {
                         "description": "Only for fruit that marks the plant from afar. The second tree is shown with it, or in flower where both are given"},
                     "flowers_like": {"type": "string", "description": "The start whose flower cluster is nearest; with flowers"},
                     "bark": {"type": "string", "description": "The start whose bark is nearest"},
+                    "leaf_breadth": number("Width of one blade, leaflet or needle as a share of its length, off the leaf photograph: a needle 0.05, a willow's 0.12, a lime's 0.9"),
                     "leaves": {"type": "string", "description": "The start whose leaves are nearest in shape"},
                     "from": {"type": "object",
                     "additionalProperties": {"type": "number"},

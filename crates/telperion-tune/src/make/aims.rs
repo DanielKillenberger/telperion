@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 
+use super::alike::APART;
 use crate::measure::Flat;
 use crate::reply::{refuse, Stop};
 
@@ -34,7 +35,7 @@ impl Aim {
     /// Whether the measure is a size, compared by ratio, rather than an angle
     /// or a share.
     fn sized(&self) -> bool {
-        self.low > 0.0 && (self.name.ends_with("_m") || self.name == "stems")
+        self.low > 0.0 && (self.name.ends_with("_m") || ["stems", APART].contains(&&*self.name))
     }
 
     /// `value` in half widths from the middle of the range.
@@ -90,6 +91,7 @@ pub fn read(metrics: &Flat, name: &str) -> Option<f64> {
         "limb_high_deg" => at("limb_angle_deg.high"),
         "leaf_cover" => Some(at("foliage_area_m2")? / at("crown_width_m")?.powi(2).max(1e-6)),
         "sky" => at("crown_sky_share"),
+        "layers" => at("crown_layers"),
         "branches" => at("branch_count").map(|n| n.max(1.0).ln()),
         "clear_share" => Some(at("clear_trunk_m")? / at("height_m")?),
         other => at(other),
@@ -101,7 +103,8 @@ pub fn read(metrics: &Flat, name: &str) -> Option<f64> {
 /// counts. A crown thinned to reach a size is no crown of its kind, and a trunk
 /// no measure holds is made as thick as serves the others.
 const START: &str = "the start";
-const KEPT: [(&str, f64, f64, f64); 7] = [
+const KEPT: [(&str, f64, f64, f64); 8] = [
+    ("layers", 0.05, 0.0, 0.5),
     ("sky", 0.06, 0.0, 1.0),
     ("trunk_share", 0.0, 0.25, 0.5),
     ("leaf_cover", 0.0, 0.5, 0.3),
@@ -138,7 +141,7 @@ pub fn kept(metrics: &Flat, aims: &[Aim]) -> Vec<Aim> {
 
 /// What the maker reads off a photograph: the name it is told by, the aim,
 /// how far one reading may be off, and what it means.
-pub const SEEN: [(&str, f64, &str); 13] = [
+pub const SEEN: [(&str, f64, &str); 14] = [
     ("width_at_10", 0.08, "crown width at a tenth of the height, as a share of the tree's height"),
     ("width_at_30", 0.08, "the same at three tenths"),
     ("width_at_50", 0.08, "the same at half the height"),
@@ -149,6 +152,7 @@ pub const SEEN: [(&str, f64, &str); 13] = [
     ("limb_middle_deg", 12.0, "the same for limbs at mid crown"),
     ("limb_high_deg", 12.0, "the same for limbs near the top"),
     ("sky", 0.06, "share of the leafy crown's outline where sky or background shows through: 0.05 a solid crown, 0.2 airy, 0.4 thin"),
+    ("layers", 0.05, "how the leafy masses lie: 0 in rounded masses, 0.1 in flat layers with gaps between, 0.2 in level shelves as an old cedar's, -0.1 in upright plumes"),
     ("stems", 0.6, "stems from the ground, thin canes counted"),
     ("fork_at", 0.12, "height the trunk divides into equal stems at, as a share of the height; 1 where one leader runs to the top"),
     ("leaf_hang_deg", 15.0, "how far leaves point below level; negative where they stand up"),

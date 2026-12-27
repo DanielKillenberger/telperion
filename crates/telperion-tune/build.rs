@@ -6,13 +6,15 @@
 use std::path::{Path, PathBuf};
 
 /// What a measurement reads, under `crates/telperion-core`.
-const READ: [&str; 6] = [
+const READ: [&str; 8] = [
     "src",
     "presets",
     "examples/species_metrics",
     "build.rs",
     "Cargo.toml",
     "../telperion-tune/src/measure.rs",
+    "../telperion-tune/src/sky.rs",
+    "../telperion-tune/src/layers.rs",
 ];
 
 fn main() {
