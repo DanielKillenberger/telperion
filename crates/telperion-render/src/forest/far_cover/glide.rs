@@ -29,19 +29,20 @@ fn a_tree_whose_detail_begins_far_away_stays_as_it_is() {
         pairs.map(|(a, b)| (a[1] - b[1]).abs()).sum()
     };
     let mut wrong = Vec::new();
-    let ways = [600.0, 800.0].map(|d| [1.0, COARSER].map(|c| (d, c)));
-    for (distance, coarser) in ways.into_iter().flatten() {
-        (forest.coarser, far.coarser) = (coarser, coarser);
-        let [bare, _] = subject.bounds(scene, distance);
-        let before = drawn(&mut far, subject.tall(), distance);
-        drawn(&mut forest, subject.tall(), distance);
-        forest.trees[0].detail_blend = 0.01;
-        let after = drawn(&mut forest, subject.tall(), distance);
-        assert!((forest.trees[0].detail_blend - 0.01).abs() < 1e-6);
-        let step = apart(&before, &after) / apart(&before, &bare);
-        println!("{distance} m x{coarser}: a step of {step:.4} of the cover");
-        if step > 0.01 {
-            wrong.push((distance, coarser, step));
+    for distance in [600.0, 800.0] {
+        let bare = subject.bare(scene, distance);
+        for coarser in [1.0, COARSER] {
+            (forest.coarser, far.coarser) = (coarser, coarser);
+            let before = drawn(&mut far, subject.tall(), distance);
+            settle(&mut forest, subject.tall(), distance);
+            forest.trees[0].detail_blend = 0.01;
+            let after = drawn(&mut forest, subject.tall(), distance);
+            assert!((forest.trees[0].detail_blend - 0.01).abs() < 1e-6);
+            let step = apart(&before, &after) / apart(&before, &bare);
+            println!("{distance} m x{coarser}: a step of {step:.4} of the cover");
+            if step > 0.01 {
+                wrong.push((distance, coarser, step));
+            }
         }
     }
     assert!(wrong.is_empty(), "{wrong:?}");
@@ -103,14 +104,13 @@ fn glides(subject: &Subject) -> Vec<Step> {
     let mut forest = subject.stood(0.0, gliding(), scene);
     let mut covers = Vec::new();
     for distance in [30.0, 60.0] {
-        let [bare, whole] = subject.bounds(scene, distance);
+        let (bare, whole) = subject.bounds(scene, distance);
         let close = subject.close_up(scene, distance);
-        let [empty, _] = subject.bounds_on(scene, distance, close.window);
-        let (truth, _) = close.look();
+        let empty = subject.near(900.0, scene, distance, close.window);
         for coarser in [1.0, COARSER] {
             forest.coarser = coarser;
             for blend in [0.0, 0.25, 0.5, 0.75, 1.0] {
-                drawn(&mut forest, subject.tall(), distance);
+                settle(&mut forest, subject.tall(), distance);
                 forest.trees[0].detail_blend = blend;
                 let seen = drawn(&mut forest, subject.tall(), distance);
                 assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
@@ -125,9 +125,9 @@ fn glides(subject: &Subject) -> Vec<Step> {
                 let more = usize::from(near.resident_count > far.resident_count);
                 assert_eq!([&far, &near].map(|page| coarsest(tree, page)), [0, more]);
                 assert_eq!(more == 0, subject.family.age < 10.0);
-                let [cover, _] = hidden(&bare, &whole, &seen);
+                let cover = Shown::of(&bare, &seen).beside(&whole).hides;
                 let seen = drawn_on(&mut forest, subject.tall(), distance, close.window);
-                let truly = hides(&empty, &seen) / truth;
+                let truly = Shown::of(&empty, &seen).beside(&close.shown).hides;
                 covers.push((distance, coarser, blend, [cover, truly]));
             }
         }

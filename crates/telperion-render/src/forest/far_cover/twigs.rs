@@ -30,20 +30,19 @@ fn is_the_tree(name: &str, family: Family, sun: (&str, f64, f64)) {
     for heights in HEIGHTS {
         let distance = heights * subject.tall();
         let close = subject.close_up(scene, distance);
-        let [empty, full] = subject.bounds_on(scene, distance, close.window);
+        let (empty, full) = subject.bounds_on(scene, distance, close.window);
         // The cover and the colour, over the truth's cover and brightest colour.
-        let (cover, colour) = close.look();
-        let brightest = most_of(colour);
-        let over = |cover_seen: f64, colour: [f64; 3]| {
-            let [r, g, b] = colour.map(|c| c / brightest);
-            [cover_seen / cover, r, g, b]
+        let truth = close.shown;
+        let brightest = most_of(truth.colour);
+        let look = |shown: &Shown| {
+            let [r, g, b] = shown.colour.map(|c| c / brightest);
+            [shown.hides / truth.hides, r, g, b]
         };
-        let look = |seen: &Seen| over(hides(&empty, seen), mean(&empty, seen));
-        let [meant, near] = [over(cover, colour), look(&full)];
+        let [meant, near] = [&truth, &full].map(look);
         for coarser in [1.0, COARSER] {
             forest.coarser = coarser;
             let seen = drawn_on(&mut forest, subject.tall(), distance, close.window);
-            let seen = look(&seen);
+            let seen = look(&Shown::of(&empty, &seen));
             let off = [0, 1, 2, 3].map(|i| {
                 let most = meant[i].max(near[i]);
                 (seen[i] - most).max(0.0) + (seen[i] - meant[i].min(near[i])).min(0.0)
@@ -170,11 +169,8 @@ fn walk_away(subject: &Subject, without: Option<&Subject>, from: f64, steps: i32
         let distance = from * 1.04_f64.powi(step);
         let [empty, seen] = [&mut empty, &mut seen]
             .map(|forest| drawn_on(forest, subject.tall(), distance, screen));
-        [
-            distance,
-            spread(&empty, &seen, distance),
-            mean(&empty, &seen)[1],
-        ]
+        let shown = Shown::of(&empty, &seen);
+        [distance, shown.spread(distance), shown.colour[1]]
     };
     (0..=steps).map(step).collect()
 }
