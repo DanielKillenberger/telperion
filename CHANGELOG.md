@@ -4,6 +4,12 @@
 
 The npm package.
 
+### Thin shoots no longer stand as dark dots
+
+You change no code, and no tree grows differently.
+
+- **A shoot thinner than a pixel is lit as a whole.** It took the light of its sunny or its shaded side by chance, which strewed dark dots over a crown seen from afar. It now takes the mean of both, under `WebGLRenderer` and `WebGPURenderer`. In Three.js the change is small.
+
 ### Trees grow by fewer hidden rules
 
 You change no code and no saved family. The same seed grows a slightly different tree, except the date palm, which stays as it was.
