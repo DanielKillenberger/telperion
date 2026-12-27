@@ -49,6 +49,10 @@ interface Pending {
   reject: (error: Error) => void;
 }
 
+export function phonePreviewWorker(): WorkerLike {
+  return new Worker(new URL("./growth-worker.ts", import.meta.url), { type: "module", name: "phone-preview" });
+}
+
 function defaultWorkerFactory(): WorkerLike {
   return new Worker(new URL("./growth-worker.ts", import.meta.url), { type: "module" });
 }
@@ -249,8 +253,14 @@ export class GrowthWorkerClient implements GrowthClient {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.stop();
+  }
+
+  /** Interrupt a synchronous build. A later request starts a fresh worker. */
+  stop(): void {
     this.failAll(new Error("Studio growth worker disposed."));
     if (this.worker !== null) {
+      this.worker.onerror = this.worker.onmessage = null;
       this.worker.terminate();
       this.worker = null;
     }

@@ -4,7 +4,7 @@ import { toFamily } from "@telperion/render/family";
 import { loadModule } from "@telperion/render/module";
 import { wire } from "telperion/internal/wire";
 import { GrowthRefused } from "../growth-client";
-import { OPENING_KEYS } from "./address";
+import { DRAWN_KEYS, OPENING_KEYS } from "./address";
 import { createSheets, hands } from "./sheet";
 import { anywhere, SHEET, type Source } from "./sources";
 
@@ -21,10 +21,10 @@ const metrics = () => {
   const height = 4 + (size++ * 7) % 30, width = height * (0.3 + (size * 5 % 11) / 6);
   return { height_m: { value: height }, crown_width_m: { value: width }, crown_base_m: { value: height / 5 }, leaf_area_m2: { value: width * width } };
 };
-function setup(answer: (text: string) => Promise<Record<string, unknown>> = async () => metrics(), source: Source = anywhere(5), count = 2) {
+function setup(answer: (text: string) => Promise<Record<string, unknown>> = async () => metrics(), source: Source = anywhere(5), count = 2, prefetch = true) {
   const made = { workers: 0, ended: 0, asked: 0 };
   const sheets = createSheets(source, {
-    stage: () => stage, canvas: () => ({}) as HTMLCanvasElement, hands: count,
+    stage: () => stage, canvas: () => ({}) as HTMLCanvasElement, hands: count, prefetch,
     worker: () => {
       made.workers++;
       let over = false, end!: (error: Error) => void;
@@ -54,6 +54,59 @@ describe("the sheet that never runs out", () => {
     expect(sheets.state().tiles).toHaveLength(SHEET);
     sheets.dispose();
   }, 30_000);
+
+  it("grows only the requested phone sheet and releases the last worker", async () => {
+    const { sheets, made } = setup(undefined, anywhere(5, true), 1, false);
+    sheets.resume();
+    await Promise.resolve();
+    const seen = [...OPENING_KEYS];
+    for (let i = 0; i < 2; i++) {
+      sheets.turn();
+      expect(sheets.state().tiles).toHaveLength(SHEET);
+      seen.push(...sheets.state().tiles.map(tile => tile.key));
+    }
+    expect(seen.sort()).toEqual([...DRAWN_KEYS].sort());
+    expect(made.workers).toBe(0);
+    sheets.turn();
+    await full(sheets);
+    const requests = made.asked;
+    expect(made.ended).toBe(made.workers);
+    sheets.resume();
+    await Promise.resolve();
+    expect(made.asked).toBe(requests);
+    sheets.turn();
+    expect(sheets.state().tiles).toHaveLength(0);
+    sheets.dispose();
+  });
+
+  it("ends a refused phone worker and takes the next candidate without retrying", async () => {
+    const tried: string[] = [];
+    let disposed = 0;
+    const { sheets, made } = setup(async text => {
+      tried.push(text);
+      if (tried.length === 1) throw new GrowthRefused("the machine did not give the requested bytes");
+      if (tried.length === 2) disposed = made.ended;
+      return metrics();
+    }, anywhere(1707934002), 1, false);
+    sheets.turn();
+    await full(sheets);
+    expect(disposed).toBe(1);
+    expect(new Set(tried).size).toBe(tried.length);
+    expect(sheets.state().tiles.every(tile => !tile.note && tile.key !== "c_s8uyb6-c7ph")).toBe(true);
+    sheets.dispose();
+  });
+
+  it("also replaces the worker when a successful glimpse fails selection", async () => {
+    let seen = 0, ended = 0;
+    const { sheets, made } = setup(async () => {
+      if (++seen === 2) ended = made.ended;
+      return metrics();
+    }, { ...anywhere(5), fits: () => seen > 1 }, 1, false);
+    sheets.turn();
+    await full(sheets);
+    expect(ended).toBe(1);
+    sheets.dispose();
+  });
 
   it("shows no tree twice in a visit, and gives back the pictures it leaves", async () => {
     const gone = vi.spyOn(URL, "revokeObjectURL");

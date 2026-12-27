@@ -40,7 +40,7 @@ export function createViews(tools: Tools) {
   }
   function all(mood: Mood | null): View {
     const id = mood?.id ?? "all";
-    return remember(id, () => ({ id, kind: "all", mood, sheets: createSheets(mood ? ofMood(mood, randomSeed()) : anywhere(randomSeed()), tools) }));
+    return remember(id, () => ({ id, kind: "all", mood, sheets: createSheets(mood ? ofMood(mood, randomSeed()) : anywhere(randomSeed(), tools.prefetch === false), tools) }));
   }
   return {
     all,

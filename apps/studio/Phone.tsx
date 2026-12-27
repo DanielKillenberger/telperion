@@ -103,7 +103,7 @@ export function usePhone(stage: RefObject<Stage | null>, { on, covers = false, r
     if (!on && !covers) { live.setFree(null); return; }
     const glide = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const say = () => {
-      if (typing.current) return;
+      if (typing.current || stage.current !== live) return;
       const free = covered(main);
       const find = main.classList.contains("finding");
       live.setFree(hidden ? null : margin(frame(main, free), main.clientWidth), glide && !find);
