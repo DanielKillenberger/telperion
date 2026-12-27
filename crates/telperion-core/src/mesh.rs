@@ -1,8 +1,6 @@
 //! One engine-neutral mesh per parameter family. Renderers consume this and nothing else.
 use crate::{
-    foliage,
-    math::Vec3,
-    pipeline,
+    foliage, pipeline,
     presets::Family,
     surface::{Bounds, SurfaceMesh},
     Error, Result,
@@ -68,21 +66,7 @@ impl From<foliage::Bounds> for Bounds {
     }
 }
 pub(crate) fn union(a: Option<Bounds>, b: Option<Bounds>) -> Option<Bounds> {
-    match (a, b) {
-        (Some(a), Some(b)) => Some(Bounds {
-            min: Vec3::new(
-                a.min.x.min(b.min.x),
-                a.min.y.min(b.min.y),
-                a.min.z.min(b.min.z),
-            ),
-            max: Vec3::new(
-                a.max.x.max(b.max.x),
-                a.max.y.max(b.max.y),
-                a.max.z.max(b.max.z),
-            ),
-        }),
-        (a, b) => a.or(b),
-    }
+    a.into_iter().chain(b).reduce(Bounds::with)
 }
 
 /// Grows the skeleton, plaits the wood surface and places the culled foliage.
@@ -336,11 +320,13 @@ impl GrowthSession {
         at: f64,
         season: pipeline::grow::SeasonPose,
         detail: pipeline::Detail,
+        clustered: f64,
     ) -> Result<TreeMesh> {
         let (family_at, mut tree) = self.tree_at_season(season, detail, None)?;
         let request = pipeline::Request {
             season: Some(family_at.bloom.phase(at)),
             detail,
+            clustered,
             ..pipeline::Request::drawn()
         };
         assembled(pipeline::from_tree(&family_at, &mut tree, request, 0.0)?)
@@ -464,9 +450,20 @@ impl GrowthSession {
     /// skeleton this session holds: refining a coarse tree to full detail
     /// grows nothing again (R2), and the trunk and limbs are the same wood.
     pub fn drawn_with_detail(&self, at: f64, detail: pipeline::Detail) -> Result<TreeMesh> {
+        self.drawn_to_pack(at, detail, 0.0)
+    }
+
+    /// The same for a reader of the clusters of no run under `clustered`
+    /// metres (`pipeline::Request::clustered`).
+    pub fn drawn_to_pack(
+        &self,
+        at: f64,
+        detail: pipeline::Detail,
+        clustered: f64,
+    ) -> Result<TreeMesh> {
         detail.validate()?;
         let season = self.season_at(at)?;
-        self.drawn_with_season(at, season, detail)
+        self.drawn_with_season(at, season, detail, clustered)
     }
 
     /// Build the renderer's `TreeMesh` at continuous age `at` for smooth multi-year
@@ -474,7 +471,7 @@ impl GrowthSession {
     pub fn drawn_growth(&self, at: f64) -> Result<TreeMesh> {
         let committed = self.validate_at(at)?;
         let season = pipeline::grow::SeasonPose::growth_unfold(at, committed);
-        self.drawn_with_season(f64::from(committed), season, pipeline::Detail::FULL)
+        self.drawn_with_season(f64::from(committed), season, pipeline::Detail::FULL, 0.0)
     }
 }
 

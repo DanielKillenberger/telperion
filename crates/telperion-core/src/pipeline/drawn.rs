@@ -54,14 +54,14 @@ pub(super) fn outputs(
             let wood = request.wood.then(|| shared().and_then(wood)).transpose()?;
             let curve = alone.then(|| {
                 tag::at(tag::CURVE);
-                let min_radius = request.detail.min_wood_radius;
+                let floors = [request.detail.min_wood_radius, request.clustered];
                 surface::traced_with_extra(
                     tree,
                     surface.height,
                     &surface.params,
                     surface.extra,
                     request.motion,
-                    min_radius,
+                    floors,
                     request.curve_tables,
                 )
                 .map(|t| (t.curve, t.node_to_run))
@@ -331,7 +331,9 @@ pub(super) fn rings(
         // The CPU surface is drawn from every run, so a curve shared with it
         // is traced in full at authored params whatever the wood tessellation cap.
         let (motion, tables) = (request.motion, request.curve_tables);
-        let traced = surface::traced_with_extra(tree, height, params, extra, motion, 0.0, tables)?;
+        let floors = [0.0; 2];
+        let traced =
+            surface::traced_with_extra(tree, height, params, extra, motion, floors, tables)?;
         let rings =
             surface::drawn_from_with_extra(&traced, tree, height, &wood_params, wood_extra, seats)?;
         (rings, Some((traced.curve, traced.node_to_run)))

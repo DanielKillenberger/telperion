@@ -296,6 +296,24 @@ pub struct Bounds {
     pub min: Vec3,
     pub max: Vec3,
 }
+impl Bounds {
+    /// The box round this one and `other`.
+    pub(crate) fn with(self, other: Self) -> Self {
+        let (a, b) = (self, other);
+        Self {
+            min: Vec3::new(
+                a.min.x.min(b.min.x),
+                a.min.y.min(b.min.y),
+                a.min.z.min(b.min.z),
+            ),
+            max: Vec3::new(
+                a.max.x.max(b.max.x),
+                a.max.y.max(b.max.y),
+                a.max.z.max(b.max.z),
+            ),
+        }
+    }
+}
 /// One chunk of the wood: at most `CHUNK_VERTICES` vertices, each buffer
 /// reserved on its own at its exact size, and indices local to the chunk.
 #[derive(Debug, Default, Clone, PartialEq)]

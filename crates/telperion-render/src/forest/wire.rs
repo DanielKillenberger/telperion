@@ -18,6 +18,7 @@ use telperion_core::{
 use crate::{
     device::{RenderError, Result},
     forest::{
+        curve_arena::WOOD_CURVE_MIN_RADIUS,
         hero_pool::HeroMesh,
         tree::{Crowns, PackedTree},
     },
@@ -28,7 +29,7 @@ use crate::{
 /// still growing.
 pub(crate) fn refine_hero(session: &GrowthSession) -> Result<Vec<u8>> {
     let age = session.committed().clamp(1, session.horizon());
-    let full = session.drawn_with_detail(f64::from(age), Detail::FULL)?;
+    let full = session.drawn_to_pack(f64::from(age), Detail::FULL, WOOD_CURVE_MIN_RADIUS)?;
     encode_detail(&HeroMesh::packed(Arc::new(full))?)
 }
 
@@ -59,7 +60,12 @@ pub(crate) fn pack_session(
         true => PASSING,
         false => Detail::FULL,
     };
-    let mesh = Arc::new(session.drawn_with_detail(age, detail)?);
+    // Only the wood a far tree is drawn with is read in clusters.
+    let clustered = match how.full_wood {
+        true => 0.0,
+        false => WOOD_CURVE_MIN_RADIUS,
+    };
+    let mesh = Arc::new(session.drawn_to_pack(age, detail, clustered)?);
     let blade = anatomy(&mesh.foliage.element)?;
     let crowns = Crowns::of(&mesh, how.full_wood, how.passing)?;
     let packed = PackedTree::grouped(&mesh, blade, how.full_wood, &crowns)?;
@@ -848,6 +854,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         points,
         runs,
         clusters,
+        unclustered: None,
         sections,
         collars,
         cambial_fluting,

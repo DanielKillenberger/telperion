@@ -108,6 +108,9 @@ pub struct Curve {
     /// Empty where the request did without the curve's tables
     /// (`Request::curve_tables`), as `fillets` then is.
     pub clusters: Vec<CurveCluster>,
+    /// The box round the runs too thin to be asked in clusters
+    /// (`Request::clustered`).
+    pub unclustered: Option<Bounds>,
     pub sections: Vec<Section>,
     /// Primary root buttress rib descriptors applied to lower trunk rings.
     /// Empty when the tree has no primary surface roots (`plate == 0`).
@@ -140,7 +143,7 @@ pub(crate) fn curve_with_extra(
     params: &SurfaceParams,
     extra: SurfaceExtra,
 ) -> Result<Curve> {
-    traced_with_extra(tree, height, params, extra, false, 0.0, true).map(|t| t.curve)
+    traced_with_extra(tree, height, params, extra, false, [0.0; 2], true).map(|t| t.curve)
 }
 
 /// The curve with the sweep's paths and the path each of its runs follows,
@@ -187,20 +190,21 @@ pub(crate) fn traced_with(
         params,
         SurfaceExtra::default(),
         track_nodes,
-        min_radius,
+        [min_radius, 0.0],
         true,
     )
 }
 
-/// As `traced_with`, with the curve's clusters and fillets only where
-/// `tables` asks for them.
+/// The same, with clusters only for the runs whose widest ring reaches
+/// `clustered` metres, or for all where none does, and with no clusters and
+/// no fillets at all unless `tables` asks for them.
 pub(crate) fn traced_with_extra(
     tree: &Tree,
     height: f64,
     params: &SurfaceParams,
     extra: SurfaceExtra,
     track_nodes: bool,
-    min_radius: f64,
+    [min_radius, clustered]: [f64; 2],
     tables: bool,
 ) -> Result<Traced> {
     tree.validate()?;
@@ -270,11 +274,14 @@ pub(crate) fn traced_with_extra(
             rank == 1 || largest >= min_radius || pinned
         });
     }
-    let rings = || ordered.iter().map(|&(id, _)| at.rings(id));
-    out.points = reserved(rings().sum())?;
+    let widest = ordered.iter().map(|o| o.1).fold(0.0, f64::max);
+    let clusters_of = |largest: f64| largest >= clustered.min(widest);
+    out.points = reserved(ordered.iter().map(|o| at.rings(o.0)).sum())?;
     // Each cluster starts on the ring the last one ended on.
     let spans = |rings: usize| rings.saturating_sub(2) / (CLUSTER - 1) + 1;
-    out.clusters = reserved(rings().map(spans).sum())?;
+    let kept = ordered.iter().filter(|o| tables && clusters_of(o.1));
+    out.clusters = reserved(kept.map(|o| spans(at.rings(o.0))).sum())?;
+    let mut thin = Vec::new();
     out.runs = reserved(ordered.len())?;
     let mut order = reserved(ordered.len())?;
     let mut path_to_run = filled(at.run_count(), u32::MAX)?;
@@ -349,10 +356,15 @@ pub(crate) fn traced_with_extra(
             section,
             largest_radius,
         };
-        if tables {
+        let index = out.runs.len() as u32;
+        if tables && clusters_of(largest_radius) {
             let mut made = std::mem::take(&mut out.clusters);
-            clusters(&out, out.runs.len() as u32, &run, &mut made);
+            clusters(&out, index, &run, &mut made);
             out.clusters = made;
+        } else if tables {
+            clusters(&out, index, &run, &mut thin);
+            let boxes = thin.drain(..).map(|c| c.bounds);
+            out.unclustered = boxes.chain(out.unclustered).reduce(Bounds::with);
         }
         out.runs.push(run);
     }
@@ -449,7 +461,7 @@ fn clusters(curve: &Curve, index: u32, run: &CurveRun, out: &mut Vec<CurveCluste
                 hi.y.max(p.centre.y),
                 hi.z.max(p.centre.z),
             );
-            bounds = joined(bounds, curve.ring_box(run, sites, p));
+            bounds = bounds.with(curve.ring_box(run, sites, p));
         }
         let centre = (lo + hi) * 0.5;
         let largest = span.iter().map(|p| p.radius).fold(0.0, f64::max);
@@ -495,15 +507,6 @@ fn ring_extent(p: &CurvePoint) -> Vec3 {
     let (n, b) = (p.normal, p.binormal);
     let e = |n: f64, b: f64| (n * n + b * b).sqrt();
     Vec3::new(e(n.x, b.x), e(n.y, b.y), e(n.z, b.z))
-}
-
-/// The box round both.
-fn joined(a: Bounds, b: Bounds) -> Bounds {
-    let (min, max) = (a.min, a.max);
-    Bounds {
-        min: Vec3::new(min.x.min(b.min.x), min.y.min(b.min.y), min.z.min(b.min.z)),
-        max: Vec3::new(max.x.max(b.max.x), max.y.max(b.max.y), max.z.max(b.max.z)),
-    }
 }
 
 impl Curve {
@@ -653,15 +656,16 @@ impl Curve {
     /// The box round every ring, lobes included: that of its clusters, or
     /// where it has none the same box from its rings.
     pub fn bounds(&self) -> Option<Bounds> {
-        if !self.clusters.is_empty() {
-            return self.clusters.iter().map(|c| c.bounds).reduce(joined);
+        let clusters = self.clusters.iter().map(|c| c.bounds);
+        if let Some(all) = clusters.chain(self.unclustered).reduce(Bounds::with) {
+            return Some(all);
         }
         let boxes = self.runs.iter().flat_map(|run| {
             let sites = CambialSite::on(&self.sites, run.first);
             let points = self.run_points(run).iter();
             points.map(move |p| self.ring_box(run, sites, p))
         });
-        boxes.reduce(joined)
+        boxes.reduce(Bounds::with)
     }
 
     /// The section's rows a ring reads, with every other row at its default.

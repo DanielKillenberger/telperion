@@ -20,7 +20,7 @@ mod tests;
 pub(in crate::forest) use pack::FLAG_TRUNK_COLLARS;
 pub(crate) use pack::{
     pack_detail_tree_curve, pack_tree_curve, thinnest_far, trunk_line, trunk_top, CurvePage,
-    CurvePointGpu, CurveSegmentGpu, CurveSpan, POINT_BYTES, SEGMENT_BYTES,
+    CurvePointGpu, CurveSegmentGpu, CurveSpan, POINT_BYTES, SEGMENT_BYTES, WOOD_CURVE_MIN_RADIUS,
 };
 
 use telperion_core::surface::Bounds;
