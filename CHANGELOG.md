@@ -15,6 +15,11 @@ The npm package.
 
 - **No more `surface triangles collapsed in float32` there.** A Scots pine with `/traits/wood/leafYears` at 2.9999999, or a spruce on its way to a broadleaf, could fail with it when its wood was built as a mesh or exported. Studio's own picture was never affected. A Japanese maple's wood moves by up to 0.014 mm; every other shipped tree is the same.
 
+**A shrub with opposite shoots now builds with its `steps`.** You change no code.
+
+- **No more `Maximum call stack size exceeded` there.** A tree could fail with it when you asked for `surface` and `steps` together and two shoots left their joint along the same line, as a rosemary's do. The trees compared that already built keep the same steps.
+- **`createSight` takes a tree with any number of limbs.** Past about 120,000 of them it failed with the same message.
+
 **Line of sight is right through small trees and shrubs too.** You change no code.
 
 - **A ball seen through a low crown is judged over its whole width.** `telperion/sight` looked along one line through the leaves, however wide the target. For a birch at half size and a ball of 1 m it was wrong on one line in five; now on one in thirteen. Tall trees get closer to the truth as well. [The figures by tree](docs/sight.md#small-trees-and-shrubs) are in the guide.
