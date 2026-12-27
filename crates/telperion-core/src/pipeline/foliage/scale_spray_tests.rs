@@ -345,7 +345,7 @@ fn spray_flatten_collapses_station_axes_into_lateral_shoot_plane_and_conserves_a
 
 #[test]
 fn conifer_shootlet_flattens_into_planar_imbricate_spray_with_valid_lods() {
-    let mut base_f = Preset::NorwaySpruce.parameters();
+    let mut base_f = crate::controls::family(Preset::NorwaySpruce);
     base_f.age = 15.0;
     base_f.skeleton.seed = 42;
     let built0 = pipeline::build(&base_f, Request::drawn()).unwrap();
@@ -649,7 +649,7 @@ fn pinna_partition_roots_every_pinna_at_rachis_with_scale_relative_overlap() {
     //    preceding scale along the frond, and crown density never drops below
     //    the 0.0 baseline.
     for (len, width, conn) in [(0.015, 0.0018, 0.001), (0.001, 0.0005, 0.0001)] {
-        let mut f0 = Preset::NorwaySpruce.parameters();
+        let mut f0 = crate::controls::family(Preset::NorwaySpruce);
         f0.age = 10.0;
         f0.skeleton.seed = 1;
         f0.element.length = len;
@@ -866,7 +866,7 @@ fn card_and_rosette_dormancy_hold_through_full_pipeline() {
 fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
     // S6: Slot ordering must remain invariant across `scale_appress = 0.815 -> 0.816`
     // at `spray_flatten = 1.0` on NorwaySpruce (zero cross-fan index swaps).
-    let mut sp = Preset::NorwaySpruce.parameters();
+    let mut sp = crate::controls::family(Preset::NorwaySpruce);
     sp.age = 12.0;
     sp.skeleton.seed = 42;
     sp.canopy.spray_flatten = 1.0;
@@ -885,11 +885,14 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
         .outputs
         .element
         .unwrap();
-    let base_zero = pipeline::build(&Preset::NorwaySpruce.parameters(), Request::drawn())
-        .unwrap()
-        .outputs
-        .element
-        .unwrap();
+    let base_zero = pipeline::build(
+        &crate::controls::family(Preset::NorwaySpruce),
+        Request::drawn(),
+    )
+    .unwrap()
+    .outputs
+    .element
+    .unwrap();
     let n_scales = 1 + (*base_zero.indices.iter().max().unwrap() as usize) / raw_stride;
     for i in 0..n_scales {
         let ra = ea.positions[i * raw_stride];
@@ -904,7 +907,7 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
     // S7: Short 1 mm element at intermediate flattening (`scaleAppress = 1, sprayFlatten = 0.5`)
     // must keep consecutive scales overlapping (>= 50%) and seated directly on the sheath
     // right through the terminal scale (no detached distal scale).
-    let mut short_f = Preset::NorwaySpruce.parameters();
+    let mut short_f = crate::controls::family(Preset::NorwaySpruce);
     short_f.age = 10.0;
     short_f.skeleton.seed = 1;
     short_f.element.length = 0.001;
@@ -962,7 +965,7 @@ fn round4_continuity_slot_order_sheath_contact_and_activation_boundaries() {
     );
 
     // S8: Zero-endpoint directional convergence (`scaleAppress = 0.0` vs `1e-9`, `sprayFlatten = 0.0`).
-    let mut z0 = Preset::NorwaySpruce.parameters();
+    let mut z0 = crate::controls::family(Preset::NorwaySpruce);
     z0.age = 10.0;
     z0.skeleton.seed = 42;
     let mut z_eps = z0.clone();
