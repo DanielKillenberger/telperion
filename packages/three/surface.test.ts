@@ -36,7 +36,7 @@ it("bakes a species' bark and leaf whole, down to one texel, and refuses what it
   expect(() => engine.bake(maps.bark, 100)).toThrow("power of two");
   expect(() => engine.bake(maps.bark, 512.5)).toThrow("not 512.5");
   expect(() => engine.bake(maps.bark, 2 ** 32 + 512)).toThrow("not 4294967808");
-  expect(() => engine.bake([1, 2, 3], 16)).toThrow("twelve inputs");
+  expect(() => engine.bake([1, 2, 3], 16)).toThrow("sixteen inputs");
   engine.dispose();
 });
 
@@ -83,4 +83,22 @@ it("starts the bark of a tree at its own place, and of one stored without a plac
   };
   expect(start(output.diagnostics)).toEqual(barkPlace);
   expect(start(stored as Diagnostics)).toEqual([0, 0]);
+});
+
+it("draws the bark of an output stored with one plate shape as it was drawn", async () => {
+  const engine = await TreeEngine.create(), oak = { ...PRESETS.find(p => p.id === "oregon-white-oak")!, age: 3 };
+  oak.material = { ...oak.material, plateStretch: 1 };
+  const output = engine.build(oak, { surface: true });
+  const elongation = (bark: number[]) => {
+    const tree = buildThreeTree({ ...output, maps: { ...output.maps, bark } }, oak), { vertexShader, fragmentShader } = ShaderLib.physical;
+    const shader = { vertexShader, fragmentShader, uniforms: {} as Record<string, { value: { elements: number[] }[] }> };
+    ((tree.children[0] as Mesh).material as Material).onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, {} as WebGLRenderer);
+    tree.dispose();
+    return shader.uniforms.barkRows.value.flatMap(m => m.elements)[65];
+  };
+  expect(elongation(output.maps.bark)).toBe(1);
+  expect(elongation(output.maps.bark.slice(0, 12))).toBe(3.44);
+  const old = output.maps.bark.slice(0, 12), today = [...old, 1, 0, 0, 0];
+  expect(engine.bake(old, 64)).toEqual(engine.bake(today, 64));
+  engine.dispose();
 });

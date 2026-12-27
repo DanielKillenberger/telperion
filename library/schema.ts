@@ -21,7 +21,13 @@ const RETIRED_MESSAGES = new Map<string, string>([
   ["/surface/lobes", "/surface/lobes is retired: rigid periodic trunk lobes were replaced by continuous organic /surface/cambialFluting (0..=1)"],
   ["/surface/lobeDepth", "/surface/lobeDepth is retired: periodic trunk lobe depth was replaced by continuous organic /surface/cambialFluting (0..=1)"],
   ["/surface/twistRate", "/surface/twistRate is retired: use continuous helical /surface/spiralGrain (-1..=1)"],
+  ["/material/plateElongation", "/material/plateElongation is now /material/plateStretch, which shapes every bark: keep its value where /material/exfoliation is above 0, and state 3.44 where it is 0"],
 ]);
+
+/** What to state instead of a row the catalogue no longer has. */
+export function retiredRow(path: string): string | undefined {
+  return RETIRED_MESSAGES.get(path);
+}
 
 export function validateFamily(input: unknown): asserts input is Family {
   const seen = new Set<string>();
@@ -69,7 +75,7 @@ export function provenance(input: unknown) {
   for (const url of sources) if (!URL.canParse(url) || !/^https?:\/\//i.test(url)) throw new Refusal("Invalid reference URL");
   const citations = Object.entries(record(p.citations, "citations"));
   for (const [path, citation] of citations) {
-    if (!rows.has(path)) throw new Refusal("Unknown citation row " + path);
+    if (!rows.has(path)) throw new Refusal(retiredRow(path) ?? "Unknown citation row " + path);
     text(citation, "citation", 512, true);
   }
   return { sources, notes: text(p.notes, "notes", 4096), citations: Object.fromEntries(citations) as Record<string, string> };

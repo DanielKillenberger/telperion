@@ -15,6 +15,12 @@ You change no code and no saved family. The same seed grows a slightly different
 - **A limb is drawn in one piece past a dead tip.** Where a limb's own tip had died and lost its leaves, and a side shoot carried it on, some trees drew a cap and a new joint in the middle of the limb. The bark now runs through.
 - **No parameter came, went or moved.** Every shipped tree keeps its values.
 
+### Bark can tear into strips
+
+You change no code, and every bark looks as before until you set the new parameter.
+
+- **`barkFibre` (0-1) is the share of long fibres in the outer bark.** Redwoods, cypresses and junipers have it. Their bark comes off in long flat strips instead of breaking into plates.
+
 ### No two trunks carry the same bark marks
 
 Trees of one species no longer carry the same bark marks. You change no code and no saved family, and no tree grows differently.
@@ -48,6 +54,13 @@ Trees of one species no longer carry the same bark marks. You change no code and
 
 - **`engine.open(saved)`** takes a tree you kept as JSON, a Studio download or a library entry, and returns its family in today's parameters. Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character; single twigs may differ.
 - **Use it before `build` for any tree you kept.** `build` gives a missing parameter the default tree's value, so an old cherry could stand without its flowers, and it refuses a parameter that is gone. `open` handles both, and refuses by name what it cannot open. `build` itself is unchanged.
+
+### Willow and pine bark look like the real thing, and young stems are smooth
+
+- **A young stem has not split yet.** Furrows open as the wood grows thicker than one of its ridges, on every species. Before, a finger-thick willow wore the bark of an old one.
+- **Weeping willow.** Its cracks were painted black and read as stripes from 10 m. They are now dark because the ridges shade them, and the bark is grey-brown.
+- **Scots pine.** The low trunk has thick plates with dark cracks. Higher up it is orange, as before.
+- **`plateElongation` is now `plateStretch`, and shapes every bark.** It says how much longer a plate is than wide. The furrows listened to the old one only where bark peels; all other bark drew them 4.44 times as long as wide whatever it said. 3.44 draws that, and is the new default. In Studio and three.js the patches of tone on a bark that does not peel now get as long as its plates. `engine.open` reads a tree with the old name; `build` refuses it and says what to state instead. An opened tree keeps its plates, except where its bark peels: a saved dawn redwood or larch gets longer, straighter ridges.
 
 ### The Norway spruce is as full as a healthy one in the open
 

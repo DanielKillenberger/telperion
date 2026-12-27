@@ -472,7 +472,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         };
         assert!(normals(&a[..8192]) > 1024 * 10);
         assert_eq!(normals(&a[8192 * 9..]), 0);
-        for i in 0..values.len() {
+        // The last three only fill the vector.
+        for i in 0..13 {
             let mut next = values;
             next[i] += 0.01;
             let b = bake(next);
@@ -648,12 +649,23 @@ fn seam_direct(@builtin(global_invocation_id) id: vec3u) {
             .unwrap()
             .parameters()
             .material;
-        let mut atlas = MaterialAtlas::new(&gpu);
-        atlas.hero(&gpu, &oak, Anatomy::default());
-        atlas.bake(&gpu);
-        let gpu_bytes = texels(&gpu, &atlas.bark.pair, 0);
+        let mut torn = oak;
+        torn.bark_fibre = 1.0;
+        torn.ridge_scale = 0.06;
+        let mut half_papery = torn;
+        half_papery.peel_curl = 0.04;
+        for material in [oak, torn, half_papery] {
+            cpu_matches_gpu(&gpu, &material);
+        }
+    }
 
-        let inputs = telperion_materials::BarkBakeInputs::from_material(&oak);
+    fn cpu_matches_gpu(gpu: &Gpu, material: &MaterialParams) {
+        let mut atlas = MaterialAtlas::new(gpu);
+        atlas.hero(gpu, material, Anatomy::default());
+        atlas.bake(gpu);
+        let gpu_bytes = texels(gpu, &atlas.bark.pair, 0);
+
+        let inputs = telperion_materials::BarkBakeInputs::from_material(material);
         let cpu = telperion_materials::cpu::bake_bark_maps(&inputs, 1024, true);
 
         let mut max_mip_mad = 0.0f32;

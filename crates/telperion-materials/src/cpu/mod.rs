@@ -3,6 +3,7 @@
 
 pub mod bark;
 pub mod leaf;
+mod strips;
 
 pub use bark::bake_bark_maps;
 pub use leaf::bake_leaf_maps;

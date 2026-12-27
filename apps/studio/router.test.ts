@@ -22,6 +22,7 @@ import {
   diffTraitOverrides,
   documentTitleForRoute,
   encodeRoute,
+  paramsFromTreeRoute,
   routeFromStudioState,
   shortSpeciesName,
   type BlendRoute,
@@ -29,6 +30,7 @@ import {
   type TreeRoute,
   type TwoTreesRoute,
 } from "./router";
+import { fromRecipe } from "./trees";
 
 // The core blends, in the renderer's module.
 beforeAll(loadModule);
@@ -495,6 +497,26 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     });
     // Two finite weights whose sum is not finite divide to nothing at all.
     expect(decodeRoute("/blend", "?w=1e308,1e308").route).toMatchObject({ mode: "blend", weights: [0.5, 0.5] });
+  });
+
+  it("opens a link from before the plates' row had its new name", () => {
+    const stretch = (rows: string) => {
+      const { route, warning } = decodeRoute("/tree/scots-pine", "?/material/plateElongation=6" + rows);
+      expect(warning).toBeNull();
+      return route.mode === "tree" && paramsFromTreeRoute(route).family.material.plateStretch;
+    };
+    expect(stretch("&/material/exfoliation=0.5")).toBe(6);
+    expect(stretch("")).toBe(presetById("scots-pine").material.plateStretch);
+    for (const rows of ["=17", "=2&/material/plateStretch=2"])
+      expect(decodeRoute("/tree/scots-pine", "?/material/plateElongation" + rows).warning).not.toBeNull();
+  });
+
+  it("opens a Saved Look from before the plates' row had its new name", () => {
+    const look = (rows: string) => fromRecipe("?species=scots-pine" + rows).family.material.plateStretch;
+    expect(look("&/material/plateElongation=6&/material/exfoliation=0.5")).toBe(6);
+    expect(look("&/material/plateElongation=6")).toBe(presetById("scots-pine").material.plateStretch);
+    for (const wrong of ["17", "long", ""]) expect(() => look("&/material/plateElongation=" + wrong)).toThrow("Invalid value");
+    expect(() => look("&/material/plateElongation=17&/material/plateStretch=2")).toThrow("is now /material/plateStretch");
   });
 
   it("extracts trait overrides from live edited Studio state", () => {

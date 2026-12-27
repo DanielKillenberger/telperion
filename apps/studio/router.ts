@@ -8,7 +8,7 @@ import { isFindKey } from "./explore/address";
 import { moodOf } from "./explore/moods";
 import { canStep, KEEPS, type Keep } from "./explore/steps";
 import { FEATURED } from "./two-trees";
-import { sourceTree } from "./trees";
+import { currentNames, sourceTree } from "./trees";
 
 export const STUDIO_TABS = ["Trees", "Blend", "Sculpt", "All Traits", "AI Fit", "Scene"] as const;
 export type StudioTab = (typeof STUDIO_TABS)[number];
@@ -220,7 +220,7 @@ function extractOverrides(query: URLSearchParams): Record<string, string> {
 
 export function applyTraitOverrides(base: GrowerParams, overrides: Record<string, string>): GrowerParams {
   let family = base.family;
-  for (const [path, raw] of Object.entries(overrides)) {
+  for (const [path, raw] of Object.entries(currentNames(overrides, base.family))) {
     const p = PARAMETERS.find((row) => row.path === path);
     if (!p || path === "/age" || path === "/skeleton/seed") throw Error("Unknown trait " + path);
     if (raw === "" && p.optional) {

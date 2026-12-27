@@ -22,7 +22,7 @@ fn mesh_share(radius: f32, furrow: f32) -> f32 {
 
 // Metres of relief for one unit of height, the same for the mesh and the ray.
 fn relief_metres(radius: f32, furrow: f32, share: f32) -> f32 {
-    return bark_relief_metres(radius, u.bark_detail.x, furrow,
+    return bark_relief_metres(bark_tearing(radius, u.moss.w), u.bark_detail.x, furrow,
         u.bark_structure.z * (1.0 + plate_proud() * (1.0 - share)));
 }
 
@@ -35,8 +35,8 @@ fn bark_groove(circle: vec2f, along: f32, radius: f32, footprint: vec2f) -> f32 
 
 fn bark_height(circle: vec2f, along: f32, radius: f32, furrow: f32, footprint: vec2f,
     groove: f32) -> f32 {
-    let tile = bark_tile_size(u.bark_detail.x);
-    let uv = bark_coords(circle, along, radius, u.bark_detail.x);
+    let tile = bark_tile_size(u.bark_detail.x, u.plate.y);
+    let uv = bark_coords(circle, along, radius, tile);
     let depth = parallax_scale(radius, furrow);
     let width = max(footprint.x / tile.x, footprint.y / tile.y) * f32(textureDimensions(bark_atlas_a, 0).x);
     let lod = log2(max(max(1.0, depth / 0.006), width));
@@ -46,7 +46,7 @@ fn bark_height(circle: vec2f, along: f32, radius: f32, furrow: f32, footprint: v
 }
 
 fn parallax_scale(radius: f32, furrow: f32) -> f32 {
-    return bark_depth(radius, u.bark_detail.x, furrow) * (1.0 + plate_proud());
+    return bark_depth(bark_tearing(radius, u.moss.w), u.bark_detail.x, furrow) * (1.0 + plate_proud());
 }
 
 // How old the bark is at a radius and height above the tree's foot:
@@ -139,7 +139,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         ;
 
     let strength = bark_macro_slope_strength(u.bark_detail.x, furrow);
-    let scale = smoothstep(1.0, 2.5, radius / max(u.bark_detail.x, 0.0001));
+    let scale = smoothstep(1.0, 2.5, bark_tearing(radius, u.moss.w) / max(u.bark_detail.x, 0.0001));
     let furrowed = mesh_share(radius, furrow);
     let metres = grown * relief_metres(radius, furrow, furrowed);
     let above = max(in.world.y, 0.0);
@@ -180,7 +180,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     }
     var sample = bark_surface(in.surface, hit, radius, frame, base_normal,
         grown*u.bark_detail.x, mix(0.32,strength,grown), i32(u.atlas_layers.x), u.grain.xy, in.world, mix(1.0,skin,grown),
-        furrowed, metres);
+        furrowed, metres, u.bark_detail.x, u.moss.w);
     var shoot:WoodSkin;
     if (grown<1.0) {
         shoot=shoot_skin(in.surface,radius,sample,frame,footprint,
@@ -198,11 +198,14 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         peel = peel_response(arc, in.surface.x, radius, u.mature_radius.x, footprint, // PEEL
             base, rows[0], rows[1], rows[2], rows[3]); // PEEL
     } // PEEL
+    var sheds = 0.0;
+    sheds = u.shedding[1].w; // PEEL
+    let patches = vec4f(u.plate.x, bark_patch_stretch(u.plate.y, u.peel.w, sheds), u.plate.zw);
     // A fully replaced plate contributes only its optional identity tint. // PEEL
     var legacy = vec3f(0.5, 0.0, 0.0); // PEEL
     if (peel.amount < 1.0 || u.bark_structure.x != 0.0) { // PEEL
     let identity = bark_plate_identity(seen, surface.x, radius, u.bark_detail.x,
-        plate_foot, u.plate, vec3(u.bark_structure.xw, u.peel.w));
+        plate_foot, patches, vec3(u.bark_structure.xw, u.peel.w));
         legacy = identity; // PEEL
     } // PEEL
     let identity = legacy; // PEEL
@@ -279,7 +282,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         rough = saturate(rough - 0.19 * peel.fresh); // PEEL
         visibility *= 1.0 - peel.shadow; // PEEL
     } // PEEL
-    let ridge_mature = bark_relief(radius, u.bark_detail.x)
+    let ridge_mature = bark_relief(bark_tearing(radius, u.moss.w), u.bark_detail.x)
         * smoothstep(0.015, 0.032, u.bark_detail.x)
         * (1.0 - smoothstep(0.08, 0.35, skin));
     let old_skin=WoodSkin(sample, colour, rough, cover, visibility, groove, hit.shade,

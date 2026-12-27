@@ -155,7 +155,9 @@ fn dormant_wood_omits_exfoliation_access_and_evaluation() {
     ] {
         assert!(!source.contains("peel = peel_response("));
         assert!(!source.contains("peel_maturity(radius,"));
-        assert!(!source.contains(".shedding"));
+        // The plates' length spaces every bark's furrows; no other part of the
+        // shed rows is read.
+        assert!(!source.replace(".shedding[3].y", "").contains(".shedding"));
     }
     assert!(!shaders::forest_wood().contains("fn bark_network("));
     for source in [shaders::peeling_wood(true), shaders::forest_finish(true)] {

@@ -25,9 +25,15 @@ export function keptFinds(store: Storage | null): Kept[] {
   } catch { return []; }
 }
 
+/** A kept recipe as it is written today: one from before a row was renamed says the same tree.
+ *  One that no longer opens stays as it is. */
+const today = (text: string) => {
+  try { return recipe(fromRecipe(text)); } catch { return text; }
+};
+
 /** The recipe of the tree at this seed, without its age: a tree is the same tree when it is older. */
 const self = (text: string, seed: number) => {
-  const query = new URLSearchParams(text);
+  const query = new URLSearchParams(today(text));
   query.delete("age");
   query.set("seed", String(seed));
   return String(query);

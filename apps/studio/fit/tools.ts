@@ -2,6 +2,7 @@ import type { GrowerParams } from "@telperion/render/params";
 import { toFamily } from "@telperion/render/family";
 import { admit, readRow, shownRows, writeRow } from "@telperion/render/rows";
 import type { Family } from "telperion";
+import { retiredRow } from "../../../library/schema";
 
 export type Patch = Record<string, number | boolean | null>;
 export type Citations = Record<string,string>;
@@ -78,7 +79,10 @@ export function applyPatch(base: GrowerParams, patch: Patch, source?: string | C
   const rows: Citations = {};
   for (const [path,value] of Object.entries(patch)) {
     const row = catalogue.find(p => p.path === path);
-    if (!row) throw Error("unknown-row · " + path);
+    if (!row) {
+      const why = retiredRow(path);
+      throw Error(why ? "retired-row · " + why : "unknown-row · " + path);
+    }
     if (path === "/age" || path === "/skeleton/seed") throw Error("brief-row · " + path);
     if (value === null && row.optional) {
       // Optional rows use absence on the wire.
