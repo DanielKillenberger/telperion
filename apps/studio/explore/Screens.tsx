@@ -57,7 +57,9 @@ export function Screens(p: ScreensProps) {
   const open = place === "find" && find !== null;
   // The tree its dialog was opened for, whatever the canvas shows since.
   const [claiming, claim] = useState<GrowerParams | null>(null);
-  useEffect(() => { if (!open) claim(null); }, [open]);
+  /** Counts the times a tree was left, for what still waits for a picture of it. */
+  const visit = useRef(0);
+  useEffect(() => { if (!open) { claim(null); visit.current++; } }, [open]);
   const live = useRef(params);
   live.current = params;
   const named = useMemo(() => open ? nameOf(params) : null, [open, params.family, params.library]);
@@ -95,9 +97,9 @@ export function Screens(p: ScreensProps) {
   /** Opens a sheet around the open tree, whose picture stands in its first place. A
    *  sheet takes its own pictures with it when it goes, so this one is a copy. */
   const around = async (go: (of: Find) => void) => {
-    const now = standing(find, params);
+    const now = standing(find, params), own = visit.current;
     const of = now.picture && !now.picture.startsWith("blob:") ? now : { ...now, picture: await picture().then(dataUrl).catch(() => undefined) };
-    if (live.current !== params) return;
+    if (live.current !== params || visit.current !== own) return;
     p.going();
     go(of);
   };

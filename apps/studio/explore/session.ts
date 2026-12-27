@@ -57,8 +57,8 @@ export function useExplore({ route, stage, canvas, ready, small }: {
   const look = useCallback((next: View) => { setTrouble(""); ask(null); setView(next); setPlace("sheet"); }, []);
   /** What a sheet keeps is what its trees are gone on from with. */
   const holds = (next: View) => { if (next.kind !== "beside") setKeep(next.kind === "like" ? next.keep : []); };
-  /** The sheet the open tree leads back to. */
-  const behind = useCallback((next: View) => { holds(next); setView(next); }, []);
+  /** The sheet the open tree leads back to; what is kept of the tree stays kept. */
+  const behind = setView;
   const open = useCallback((next: Find) => { setTrouble(""); ask(null); setFind(next); setPlace("find"); }, []);
   /** Back to the sheet the open tree came from. */
   const toSheet = useCallback(() => { setTrouble(""); ask(null); holds(view); setPlace("sheet"); }, [view]);

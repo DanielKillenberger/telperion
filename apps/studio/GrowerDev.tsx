@@ -53,7 +53,7 @@ import { LightCycle, PairBar, PairTop, useTwoTrees } from "./TwoTrees";
 import { cycleOf, presetOf } from "./two-trees";
 import { Explorer, mixture, transfer, useExplorer, Weights } from "./Explorer";
 import { Screens } from "./explore/Screens";
-import { findOf, sameKind, standing, type Find } from "./explore/finds";
+import { findOf, isUnnamed, sameKind, standing, type Find } from "./explore/finds";
 import { routeOf, useExplore } from "./explore/session";
 import { Bar } from "./explore/Sheet";
 import { Dock, Icon, type StageControls } from "./Dock";
@@ -1191,7 +1191,8 @@ export function GrowerDev() {
      sky, so any other tree on the canvas is not offered as if it were that one. */
   const plain = exploring ? null : unchanged(params);
   // A find gone on from by hand, and still as it was found: claiming is the way to name it.
-  const bare = studio && !exploring && find !== null && !params.library && sameKind(params, find.params) && !draft.draft.tags.includes(FIND);
+  const bare = studio && !exploring && find !== null && isUnnamed(params) && sameKind(params, find.params)
+    && !draft.draft.tags.includes(FIND);
   const hold: Hold | null = bare ? { say: "This tree is as you found it. Claim it, and it stands in the library as a find. Change it, and you can add it as a tree you made.",
     act: "Go and claim it", run: () => { setLibrary(null); showFind(find, { seed: params.seed, age: params.family.age }); } }
     : exploring && !explorer.params ? { say: "Your blend is not ready yet. Close this, wait until it stands, then add it." }

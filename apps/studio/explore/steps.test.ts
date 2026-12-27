@@ -8,7 +8,8 @@ import { loadModule } from "@telperion/render/module";
 import type { GrowerParams } from "@telperion/render/params";
 import { readRow } from "@telperion/render/rows";
 import { farStep, fromEntry, fromHand, isFindKey, kept, keyNow, keyOf, mask, nearStep, on, walkOf } from "./address";
-import { findOf, sameKind, standing, type Find, type Opening } from "./finds";
+import { tagsFor } from "../fit/draft";
+import { asFound, findOf, sameKind, standing, type Find, type Opening } from "./finds";
 import { outward, type Grow } from "./further";
 import { MOODS, moodOf } from "./moods";
 import { agesAround, inOrder, ofMood, sideBySide } from "./sources";
@@ -107,6 +108,17 @@ describe("a walk's address", () => {
     const beech = presetToParams(PRESETS.find(tree => tree.id === "european-beech")!);
     expect(standing(null, { ...beech, seed: beech.seed + 1 }).key).toMatch(/^t_european-beech~\w{4}~s/);
     expect(standing(null, near(beech, [], 2)).key).toMatch(/^r_/);
+  });
+
+  it("lets the card of a library tree go once somebody shaped it", () => {
+    const mine = { ...asFound(from), library: { id: "0123456789", name: "Lantern", author: "Mira", licence: "CC0-1.0", found: 1 } } as GrowerParams;
+    expect(standing(null, mine)).toMatchObject({ key: "t_0123456789", params: { library: { author: "Mira" } } });
+    const shaped = { ...mine, family: near(mine, [], 2).family }, on = standing(null, shaped);
+    expect(on.key).toMatch(/^r_/);
+    expect(on.params.library).toBeUndefined();
+    expect(text(on.params)).toBe(text(shaped));
+    expect(tagsFor(["found-in-explorer", "crooked"], shaped)).toEqual(["crooked"]);
+    expect(tagsFor(["found-in-explorer", "crooked"], from)).toEqual(["found-in-explorer", "crooked"]);
   });
 });
 

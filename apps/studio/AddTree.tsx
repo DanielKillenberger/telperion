@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import { LICENCES, remember, trouble, type Place, type Trouble } from "./add-tree";
+import { tagsFor } from "./fit/draft";
 import { HumanCheck, humanCheck } from "./HumanCheck";
 import { asStored, publish, Refused, type Fields, type Picture } from "./publish";
 import { libraryJob } from "./trees";
@@ -104,7 +105,7 @@ export function AddTree({ params, known, typed, type, lock, added }: {
     const fields: Fields = {
       ...known, common_name: now.name, author: now.author, licence: now.licence.trim(),
       scientific_name: now.species, notes: now.notes.trim(),
-      tags: now.tags.split(",").map(tag => tag.trim()).filter(Boolean), sources: now.sources.split(/\s+/).filter(Boolean),
+      tags: tagsFor(now.tags.split(",").map(tag => tag.trim()).filter(Boolean), params), sources: now.sources.split(/\s+/).filter(Boolean),
     };
     setWrong(null);
     tell("Adding your tree…");

@@ -44,6 +44,11 @@ async function open(kind) {
   const tiles = page.locator(".finds [data-find]");
   return {
     context, page, button, tiles,
+    /** Waits for an address, which follows a click a moment later. */
+    at: (want, what) => page.waitForFunction(([want, plain]) => {
+      const now = decodeURIComponent(location.pathname + location.search);
+      return plain ? now === want : new RegExp(want).test(now);
+    }, [want.source ?? want, typeof want === "string"], { timeout: 15_000 }).catch(() => { throw Error(what ?? `never at ${want}`); }),
     path: () => page.evaluate(() => decodeURIComponent(location.pathname + location.search)),
     async shot(name) {
       await page.waitForTimeout(400);
@@ -60,7 +65,7 @@ async function open(kind) {
 }
 
 async function walk(kind) {
-  const { context, page, button, tiles, path, shot, grown, stands } = await open(kind);
+  const { context, page, button, tiles, path, at, shot, grown, stands } = await open(kind);
   // How long the page stood still at most, while trees grow behind it.
   await page.addInitScript(() => {
     let last = performance.now();
@@ -72,11 +77,11 @@ async function walk(kind) {
   // A mood narrows the sheet and has an address.
   await page.goto(url.href);
   await button("Umbrellas").click();
-  assert.equal(await path(), "/?mood=umbrellas");
+  await at("/?mood=umbrellas");
   await grown(4);
   await shot("umbrellas");
   await button("Anywhere").click();
-  assert.equal(await path(), "/");
+  await at("/");
   assert.equal(await tiles.first().getAttribute("data-find"), "o01");
 
   // Small steps, the bark kept; the tree itself stands first among them.
@@ -86,15 +91,23 @@ async function walk(kind) {
   await button("More like this").click();
   await button("You are here").waitFor();
   await button("Keep the bark").click();
-  assert.equal(await path(), "/find/o07/like?keep=bark");
+  await at("/find/o07/like?keep=bark");
   await page.evaluate(() => { window.stillest = 0; });
   await grown(kind === "computer" ? 12 : 6);
   console.log(`${kind}: the page stood still for ${Math.round(await page.evaluate(() => window.stillest))} ms at most while the sheet grew`);
   await shot("like");
+  await button("You are here").click();
+  await at("/find/o07");
+  await stands();
+  await button("Further out").click();
+  assert.equal(await button("Keep the bark").getAttribute("aria-pressed"), "true", "what was kept stays kept at the tree itself");
+  await button("Done").click();
+  await button("More like this").click();
+  await at("/find/o07/like?keep=bark");
   await tiles.nth(1).click();
+  await at(/^\/find\/o07~\w{4}~n4/);
   await stands();
   const near = await path();
-  assert.match(near, /^\/find\/o07~\w{4}~n4/);
   await shot("near");
 
   // Further out, on, and off in another direction; the way leads back too.
@@ -106,13 +119,13 @@ async function walk(kind) {
     await page.waitForFunction(() => /^Growing/.test(document.querySelector(".trail > p")?.textContent ?? "") === false, null, { timeout: 60_000 });
     await stands();
   }
+  await at(/^\/find\/o07~\w{4}~n4\w+~f4/);
   await page.waitForTimeout(900);
-  assert.match(await path(), /^\/find\/o07~\w{4}~n4\w+~f4/);
   await shot("further");
   const out = await path(), height = await page.locator(".trail-head span").textContent();
   await page.getByRole("slider", { name: "How far from the tree you left" }).press("Home");
+  await at(near);
   await stands();
-  assert.equal(await path(), near);
   await shot("trail-start");
   await button("Done").click();
 
