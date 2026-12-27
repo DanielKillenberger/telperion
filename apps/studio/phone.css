@@ -244,9 +244,9 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 
 /* Hidden: the tree, and one button. */
 .phone :is(.phone-top > *,.phone-foot,aside) { transition:opacity .2s,visibility .2s,translate .16s }
-.phone.clear :is(.phone-top > :not(.phone-hide),.phone-foot,aside,.poke-hint,.errors) { opacity:0;visibility:hidden }
+.phone.clear :is(.explore-here,.phone-top > :not(.phone-hide),.phone-foot,aside,.poke-hint,.errors) { opacity:0;visibility:hidden }
 /* A finger is on the tree: the controls stand back until it lifts. */
-.phone[data-moving]:not(.clear) :is(.phone-top > *,.phone-foot,aside) { opacity:.18 }
+.phone[data-moving]:not(.clear) :is(.explore-here,.phone-top > *,.phone-foot,aside) { opacity:.18 }
 .phone[data-moving].clear .phone-hide { opacity:.3 }
 /* The keyboard is up: what is typed into stands on it, and nothing else. */
 .phone[data-typing] .phone-foot:has(.sheet input:focus) .phone-bar { display:none }

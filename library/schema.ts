@@ -1,4 +1,5 @@
 import { PARAMETERS, PARAMETERS_REVISION, CORE_VERSION, type Family } from "../src/browser/parameters.generated";
+import { unfit } from "./names";
 
 export class Refusal extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
@@ -49,6 +50,13 @@ function text(value: unknown, field: string, max = 100, required = false) {
   return value.trim();
 }
 
+/** A name everybody reads: plain words, no link and nothing hidden, at its ends either. */
+function name(value: unknown, field: string, max: number, required: boolean) {
+  const wrong = typeof value === "string" && unfit(value);
+  if (wrong) throw new Refusal(`The ${field} holds ${wrong}`);
+  return text(value, field, max, required);
+}
+
 function list(value: unknown, field: string, max: number) {
   if (!Array.isArray(value) || value.length > 12) throw new Refusal("Invalid " + field);
   return value.map(item => text(item, field, max, true));
@@ -71,10 +79,10 @@ export function provenance(input: unknown) {
  *  author and licence; a draft leaves them empty until it is published. */
 export function details(data: Record<string, unknown>, strict = true) {
   return {
-    common_name: text(data.common_name, "common name", 80, strict),
-    scientific_name: text(data.scientific_name, "scientific name", 120),
+    common_name: name(data.common_name, "common name", 80, strict),
+    scientific_name: name(data.scientific_name, "scientific name", 120, false),
     tags: [...new Set(list(data.tags, "tags", 32).map(t => t.toLowerCase()))],
-    author: text(data.author, "author", 64, strict), licence: text(data.licence, "licence", 80, strict),
+    author: name(data.author, "author", 64, strict), licence: text(data.licence, "licence", 80, strict),
     summary: text(data.summary, "summary", 512),
   };
 }

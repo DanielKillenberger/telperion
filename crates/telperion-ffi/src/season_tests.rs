@@ -2,31 +2,20 @@
 //! flowers' stalks stand on the wood, when each leaf falls, and that a season
 //! is a function of the parameters alone.
 use super::*;
-use std::{ffi::CString, ptr};
+use std::ptr;
 
 /// A session grown to `age`, freed with it.
 pub(crate) struct Grown(*mut TelperionSession, u32);
 
 impl Grown {
-    pub(crate) fn new(species: &str, changes: &[(&str, f32)], age: u32) -> Self {
+    pub(crate) fn new(species: &str, changes: &[(&str, f64)], age: u32) -> Self {
         Self::seeded(species, changes, age, 7)
     }
 
-    pub(crate) fn seeded(species: &str, changes: &[(&str, f32)], age: u32, seed: u32) -> Self {
-        let mut row = vec![0.0; telperion_param_count() as usize];
-        let id = CString::new(species).unwrap();
-        let mut session = ptr::null_mut();
+    pub(crate) fn seeded(species: &str, changes: &[(&str, f64)], age: u32, seed: u32) -> Self {
+        let session = test_support::session(species, changes, seed, age);
         let mut grown = 0;
         unsafe {
-            let n = row.len() as u32;
-            let read = telperion_preset_params_by_id(id.as_ptr(), row.as_mut_ptr(), n);
-            assert_eq!(read, TelperionStatus::Ok);
-            for (path, value) in changes {
-                let at = telperion_core::catalogue::entries().position(|e| e.path() == *path);
-                row[at.expect(path)] = *value;
-            }
-            let made = telperion_session_create(row.as_ptr(), n, seed, age, &mut session);
-            assert_eq!(made, TelperionStatus::Ok);
             let stepped = telperion_session_step_year(session, age, &mut grown);
             assert_eq!(stepped, TelperionStatus::Ok);
         }
@@ -123,7 +112,7 @@ fn every_flowers_stalks_reach_the_wood_its_petals_do_not() {
             assert_eq!(read, TelperionStatus::Ok);
             view.assume_init()
         };
-        assert_eq!(params.rachis_m, rachis);
+        assert_eq!(params.rachis_m, rachis as f32);
         assert_eq!(params.forked, if forks > 0. { 1. } else { 0. });
         assert!(params.pedicel_m > 0. && params.radius_m > 0. && params.stalk_rgb[0] > 0.);
         let count = view.organ_count as usize;

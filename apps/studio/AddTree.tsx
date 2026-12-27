@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import { LICENCES, remember, trouble, type Place, type Trouble } from "./add-tree";
+import { tagsFor } from "./fit/draft";
 import { HumanCheck, humanCheck } from "./HumanCheck";
-import { publish, Refused, type Fields, type Picture } from "./publish";
+import { asStored, publish, Refused, type Fields, type Picture } from "./publish";
 import { libraryJob } from "./trees";
 
 /** What the form's fields read, each as the person sees it. */
@@ -102,17 +103,17 @@ export function AddTree({ params, known, typed, type, lock, added }: {
     if (humanCheck && !token) return refuse({ at: "human", say: "Finish the human check first, then add the tree." });
     const task = job.current = new AbortController();
     const fields: Fields = {
-      ...known, common_name: now.name.trim(), author: now.author.trim(), licence: now.licence.trim(),
-      scientific_name: now.species.trim(), notes: now.notes.trim(),
-      tags: now.tags.split(",").map(tag => tag.trim()).filter(Boolean), sources: now.sources.split(/\s+/).filter(Boolean),
+      ...known, common_name: now.name, author: now.author, licence: now.licence.trim(),
+      scientific_name: now.species, notes: now.notes.trim(),
+      tags: tagsFor(now.tags.split(",").map(tag => tag.trim()).filter(Boolean), params), sources: now.sources.split(/\s+/).filter(Boolean),
     };
     setWrong(null);
     tell("Adding your tree…");
     lock(true);
     try {
       const published = await publish(params, fields, token, task.signal, { picture: await picture.ready.current });
-      remember(fields);
-      added(published, fields);
+      remember(asStored(fields));
+      added(published, asStored(fields));
     } catch (error) {
       if (task.signal.aborted) return;
       // Only an answered or lost post spends the check; anything earlier keeps it.

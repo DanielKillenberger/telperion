@@ -2,6 +2,7 @@
  * library's card: the renderer's own frame, so a tree opened looks as it did. */
 
 import type { Stage } from "@telperion/render/rust-stage";
+import { smallPicture } from "../small-picture";
 
 /** Under what the library takes, in bytes and in pixels (`library/upload.ts`). */
 const CARD_BYTES = 60_000, CARD_PX = 480;
@@ -13,12 +14,17 @@ export function square(stage: Stage, canvas: HTMLCanvasElement) {
   return stage.setFree({ left: x, right: x, top: y, bottom: y }, false);
 }
 
+const blobOf = (from: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) =>
+  from.toBlob(blob => blob ? resolve(blob) : reject(Error("The picture could not be made."))));
+
+/** The address of a picture of the canvas as it is, for the next tree to fade in under. */
+export const whole = async (stage: Stage) => URL.createObjectURL(await stage.capture(blobOf));
+
 /** The next frame's middle square, at most `size` pixels wide. The frame is
  *  read as a file: a browser without a screen hands a WebGPU canvas to
  *  `drawImage` empty. */
 export async function shoot(stage: Stage, size: number): Promise<HTMLCanvasElement> {
-  const whole = await createImageBitmap(await stage.capture(from => new Promise<Blob>((resolve, reject) =>
-    from.toBlob(blob => blob ? resolve(blob) : reject(Error("The picture could not be made."))))));
+  const whole = await createImageBitmap(await stage.capture(blobOf));
   const side = Math.min(whole.width, whole.height), picture = document.createElement("canvas");
   picture.width = picture.height = Math.min(size, side);
   const ctx = picture.getContext("2d")!;
@@ -40,8 +46,8 @@ function blank(canvas: HTMLCanvasElement): boolean {
   return !data.some((v, i) => i % 4 < 3 && i % 96 >= 4 && Math.abs(v - data[i - 4]) > 12);
 }
 
-export const encoded = (canvas: HTMLCanvasElement, quality: number) => new Promise<Blob>((resolve, reject) =>
-  canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("The picture could not be made.")), "image/webp", quality));
+export const encoded = (canvas: HTMLCanvasElement, quality: number, type = "image/webp") => new Promise<Blob>((resolve, reject) =>
+  canvas.toBlob(blob => blob ? resolve(blob) : reject(Error("The picture could not be made.")), type, quality));
 
 export const dataUrl = (blob: Blob) => new Promise<string>((resolve, reject) => {
   const reader = new FileReader();
@@ -57,12 +63,7 @@ export async function card(stage: Stage, canvas: HTMLCanvasElement): Promise<Blo
   stage.frame();
   try {
     const picture = await shoot(stage, CARD_PX);
-    for (const quality of [0.85, 0.7, 0.55, 0.4]) {
-      const blob = await encoded(picture, quality);
-      if (blob.type !== "image/webp") throw Error("This browser cannot write the picture a claim needs. Try another one.");
-      if (blob.size <= CARD_BYTES) return blob;
-    }
-    return await encoded(picture, 0.2);
+    return await smallPicture((type, quality) => encoded(picture, quality, type), CARD_BYTES, [0.85, 0.7, 0.55, 0.4, 0.2]);
   } finally {
     stage.setFree(free, false);
     if (was) stage.look(was);

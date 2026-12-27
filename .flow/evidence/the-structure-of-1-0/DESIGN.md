@@ -94,7 +94,7 @@ C already turns JSON into a family, flattens it to an array, and builds the fami
 - `initializeTreeCore` is marked as not for use. It stays until a 2.0.
 
 **C4. One wind for a whole scene.** *Small. A fault.*
-The plugin turns the world's wind into each tree's frame, and so does the three.js tree. First a test with two trees turned apart *and* a known compass direction: two trees can agree and both be a quarter turn wrong. If the test is green on today's code, this item goes.
+The plugin turns the world's wind into each tree's frame, and so does the three.js tree. First a test with two trees turned apart *and* a known compass direction: two trees can agree and both be a quarter turn wrong. If the test is green on today's code, this item goes. *For Unreal it was green on 27 Dec 2026, so nothing changes there; three.js is still to be tested.*
 
 **C5. The map.** *Medium. Breaks nothing.*
 The table of Part A opens the README. Each npm row has one whole example. The check that already compiles a small program against the packed package compiles these examples instead. Units and layouts of every output get one page. The three.js guide moves from `packages/three/README.md` to `docs/`, with a pointer left behind, because published pages link there. `docs/native-entry.md` becomes the page for C, `docs/pipeline.md` is corrected. For Unreal the proof is an empty project, as `telperion-1-0` R1 asks.

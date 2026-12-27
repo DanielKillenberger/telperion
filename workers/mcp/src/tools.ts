@@ -18,7 +18,9 @@ Once the user asks to fit or inspect a tree:
 5. Raise /bloom/flowering to flower naturally and /bloom/axillaryShare to develop clusters in distal leaf axils. When /supernatural/enabled is true, explicit /supernatural/flowering/age0..age14 overrides take precedence even at zero. /bloom/lateralFlowering flowers the side buds along young shoots (cherries), and /bloom/oldWoodFlowering recruits older buds; both act independently of the tips. Check metrics.floret_instances and metrics.flowering, and inspect blossoms with capture_view({ camera: "closeup_crown" }).
 6. set_tree_metadata sets the specimen's Public Library draft metadata (it does not create an official built-in preset); name the specimen as soon as its species is known (step 2). When the user wants to publish, look at get_studio_state's metadata: author and licence are already there when the user has published from this browser before, and the licence is CC BY 4.0 (anyone may use the tree if they name its maker) unless they choose another. A preset or library tree whose shape nobody changed is refused; change it first. Ask only for what publish.missing_fields names, then call publish_to_library. Where Studio has a human check, the tree is NOT published by that call: tell the user to go to the Studio tab in their browser, do the human check in the open form and press Add to library.
 7. When a tree seems finished, and before publishing, offer check_tree: a judge that has not seen this conversation looks at three specimens and lists where they differ. For a real species pass photographs and published sizes with their source; for an imaginary tree pass the user's description. For each severe fault the reply names parameter moves worth trying, or a gap in the engine. Tell the user the faults as they are, try the moves, keep one only when capture_view shows the tree closer to the photograph or the description, and check again. It says nothing on whether the tree is good enough: the user decides that, and whether to publish.
-8. If parameters cannot reach what is asked, or check_tree suspects a gap, do not settle for a poor likeness and do not claim a gap without proof. Pick the parameters that could plausibly do it, grow them with try_parameters, and look at both ends of the nearest with draw. Then call file_engine_gap: it says whether the engine must change, a parameter is broken, or proof is missing. A report names one reason: no setting for it (propose a new row), a setting stops too early (propose that same row with the range it needs), or a setting does the wrong thing (a defect, which the user reports with the link in the reply). It shows the text first; the user must agree before you call it with the code that came with it, because the issue is public.`;
+8. If parameters cannot reach what is asked, or check_tree suspects a gap, do not settle for a poor likeness and do not claim a gap without proof. Pick the parameters that could plausibly do it, grow them with try_parameters, and look at both ends of the nearest with draw. Then call file_engine_gap: it says whether the engine must change, a parameter is broken, or proof is missing. A report names one reason: no setting for it (propose a new row), a setting stops too early (propose that same row with the range it needs), or a setting does the wrong thing (a defect, which the user reports with the link in the reply). It shows the text first; the user must agree before you call it with the code that came with it, because the issue is public.
+
+When the user wants to explore instead of fitting a species: find_new_tree puts a tree nobody has drawn before on the canvas, more_like_this takes a small step from it, and go_further_out goes on in one direction for as long as what grows is a tree. Pass keep to hold the crown, leaves, bark or flowers while the rest changes, and pass it again for as long as they should stay. set_tree_basics shows the same tree at another age or from another seed. Odd and ugly trees belong here: describe them, never apologise for them. Do not call a tree the first of its kind and do not say how many there are. When the user likes one, ask what to name it and which name to show as its finder, then call claim_tree. Never claim a tree on your own.`;
 
 const code = { type: "string", description: "The live session code shown in Studio's AI Fit tab, e.g. K7M4-Q2P9." };
 const citations = { type: "object", additionalProperties: { type: "string" },
@@ -35,6 +37,8 @@ const camera = { anyOf: [
 ] };
 const rgb = (what: string) => ({ type: "array", items: { type: "number", minimum: 0 }, minItems: 3, maxItems: 3,
   description: `${what} as linear [red, green, blue]; see get_studio_state's scene for current values.` });
+const keep = { type: "array", items: { type: "string", enum: ["crown", "leaves", "bark", "flowers"] }, uniqueItems: true, maxItems: 3,
+  description: "The parts that stay as they are while the rest changes." };
 const text = (description: string) => ({ type: "string", description });
 
 const read = { readOnlyHint: true, openWorldHint: false };
@@ -83,6 +87,20 @@ export const TOOLS = [
   tool("revert_to_step", "Go back to a step",
     "Return the live tree to an earlier timeline step; later steps stay in the timeline.",
     { step: { type: "integer", minimum: 0, description: "Timeline step number." } }, ["step"]),
+  tool("find_new_tree", "Find a tree nobody has named",
+    "Grow a tree from its own point in the space of trees, as the Explore page does, and make it the live tree as a new timeline step. Another tree at every call. A mood narrows what comes. May answer running: call it again with the same input.",
+    { mood: { type: "string", enum: ["blossom", "umbrellas", "red-and-gold", "small"], description: "Trees in blossom, wide flat crowns, red and gold leaves, or trees under 8 m." } }),
+  tool("more_like_this", "Take a small step",
+    "Change the live tree a little, another way at every call, as a new timeline step; revert_to_step goes back. May answer running: call it again with the same input.",
+    { keep }),
+  tool("go_further_out", "Go further out",
+    "Go one step on from the live tree in a direction, past the known species, as a new timeline step. The reply gives the direction: pass it again, with the same keep, to go on the same way. Where the next step would be no tree or cannot be grown, it is walked back to the last one that stands and ended says why; leave direction out to go on another way. May answer running: call it again with the direction it gives.",
+    { direction: { type: "integer", minimum: 0, maximum: 4294967295, description: "The direction an earlier step gave. Without it a new one is chosen." }, keep }),
+  tool("claim_tree", "Claim the tree for the user",
+    "Name the live tree and stand it in the public library on the shelf of trees people found. Only for a tree as it was found, and only when the user asked for it and gave the name. Claiming is the user's own act: where Studio has a human check nothing is claimed until they do it in the Studio tab and press Add to library; elsewhere the filled form opens first and confirm: true claims it. It cannot be taken back.",
+    { name: text("What the user calls the tree, up to 80 characters."), finder: text("The name to show as its finder, up to 64. A nickname is fine; ask the user."),
+      confirm: { type: "boolean", description: "Claim it now, once the user has seen the form." } },
+    ["name", "finder"], { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }),
   tool("add_research", "Attach research",
     "Append research notes, http(s) reference URLs and per-row citations to the specimen (or replace them all with replace). Shown in Studio and published with the tree.",
     { notes: text("Notes and attribution, up to 4096 characters in all."),

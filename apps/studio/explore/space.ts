@@ -33,7 +33,7 @@ const ROWS: readonly [RegExp, Part][] = [
   [/^\/material\/|\/(cambialFluting|spiralGrain)$/, "bark"],
 ];
 export const partOf = (path: string): Part => ROWS.find(([test]) => test.test(path))?.[1] ?? "habit";
-const PART_OF = PARAMETERS.map(row => partOf(row.path));
+export const PART_OF = PARAMETERS.map(row => partOf(row.path));
 
 export interface Known { id: string; name: string; family: Family; rows: Float64Array }
 export const rowsOf = (family: Family) => Float64Array.from(PARAMETERS, row => Number(readRow(family, row.path) ?? NaN));

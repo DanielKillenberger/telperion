@@ -86,21 +86,6 @@ namespace
     }
 }
 
-TArray<float> TelperionParamsWith(TArray<float> Params, const char* Group, const char* Name, float Value)
-{
-    TArray<float> Was = Params, Now = Params;
-    auto Read = [&](TArray<float>& Out, float At)
-    {
-        const FString Json = FString::Printf(TEXT("{\"%hs\":{\"%hs\":%g}}"), Group, Name, At);
-        return telperion_params_from_json(TCHAR_TO_UTF8(*Json), Out.GetData(), Out.Num(), nullptr, nullptr) == TELPERION_OK;
-    };
-    for (int32 i = 0; Read(Was, 0.5f * Value) && Read(Now, Value) && i < Params.Num(); ++i)
-    {
-        Params[i] = Was[i] != Now[i] && !FMath::IsNaN(Now[i]) ? Now[i] : Params[i];
-    }
-    return Params;
-}
-
 void CheckFlowerBounds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Cherry)
 {
     // The two trees of light hang small buds on full stalks; a cherry's bud is as small as its stalk.
@@ -116,7 +101,7 @@ void CheckFlowerBounds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Ch
     // A hundredth of a floret more on each cluster is a tiny flower on a full stalk.
     UTelperionTreeComponent* Tree = Stage.Plant(Cherry);
     const FFlowerBox Before = ReadFlowerBox(*Tree);
-    Tree->SetParameters(TelperionParamsWith(Tree->GetCurrentParameters(), "bloom", "florets", 2.01f));
+    Tree->ChangeParameters({ { TEXT("/bloom/florets"), 2.01 } });
     const FFlowerBox Tiny = ReadFlowerBox(*Tree);
     Stage.Check(Before.bRead && Tiny.bRead && Tiny.PadCm > 2.0 * Before.PadCm && Tiny.StalkOutsideCm < 0.01 &&
             FMath::IsNearlyEqual(Tiny.CoarsestFromCm, Before.CoarsestFromCm, 0.001 * Before.CoarsestFromCm),

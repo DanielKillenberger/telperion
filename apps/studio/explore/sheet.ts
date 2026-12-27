@@ -13,18 +13,14 @@ import { toFamily } from "@telperion/render/family";
 import { loadModule } from "@telperion/render/module";
 import type { Stage } from "@telperion/render/rust-stage";
 import { GrowthRefused, GrowthWorkerClient } from "../growth-client";
-import { keyOf, OPENING_KEYS, openingPicture, type Find } from "./finds";
+import type { Find } from "./finds";
 import { glance, lead, worth, type Glance } from "./looks";
 import { encoded, shoot, square } from "./picture";
-import { candidate } from "./space";
+import { SHEET, type Source, type Tile, type Wanted } from "./sources";
 import { stands } from "./stands";
 
-export const SHEET = 12;
 /** Which of a sheet's twelve places are the large ones. */
 export const LARGE: readonly number[] = [0, 7];
-/** What a tree must be worth to a sheet, and how far that falls with each one
- *  passed over since the last was taken: a sheet always fills. */
-const BAR = 0.75, YIELD = 0.12;
 /** A tree this slow, in milliseconds, is let go and the next one tried. */
 const PATIENCE = 25_000;
 /** So many failures in a row, and the sheet stops asking. */
@@ -33,7 +29,6 @@ const GIVE_UP = 8;
 const REFUSALS = 60;
 const TILE_PX = 560;
 
-export interface Tile { key: string; picture: string; find?: Find }
 /** One sheet: what stands on it, and what each tree taken for it looks like,
  *  one still being built included. */
 interface Leaf { tiles: Tile[]; taken: Glance[]; size: number }
@@ -48,18 +43,18 @@ export interface Tools {
   stage(): Stage | null;
   canvas(): HTMLCanvasElement | null;
   hands: number;
-  /** Where this visit's numbers begin. */
-  from: number;
   worker?(): Pick<GrowthWorkerClient, "measure" | "build" | "dispose">;
 }
 
-const blank = (): Leaf => ({ tiles: [], taken: [], size: SHEET });
+const blank = (size: number): Leaf => ({ tiles: [], taken: [], size });
 const forget = (tile: Tile) => { if (tile.picture.startsWith("blob:")) URL.revokeObjectURL(tile.picture); };
 
-export function createSheets({ stage, canvas, hands, from, worker = () => new GrowthWorkerClient() }: Tools) {
-  let shown: Leaf = { tiles: OPENING_KEYS.map(key => ({ key, picture: openingPicture(key) })), taken: [], size: OPENING_KEYS.length };
-  let coming = blank();
-  let number = 0, next = from >>> 0, passed = 0, failed = 0, refused = 0;
+export function createSheets(source: Source, { stage, canvas, hands, worker = () => new GrowthWorkerClient() }: Tools) {
+  let shown: Leaf = { tiles: source.first, taken: source.first.flatMap(tile => tile.glance ?? []), size: source.size };
+  let coming = blank(source.goesOn ? SHEET : 0);
+  let number = 0, passed = 0, failed = 0, refused = 0;
+  /** Trees with a place of their own that were let go before they stood in it. */
+  const owed: Wanted[] = [];
   let job: AbortController | null = null;
   let drawing: Promise<unknown> = Promise.resolve();
   let state: SheetState;
@@ -91,10 +86,19 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
     return work;
   }
 
-  /** The next number, taken for a sheet where it stands and is worth a place. Says whether it was built. */
-  async function round(hand: ReturnType<typeof worker>, signal: AbortSignal): Promise<boolean> {
-    const find: Find = { key: keyOf(next), params: candidate(next) };
-    next = next + 1 >>> 0;
+  /** The next tree, or nothing where the source has no more. */
+  const take = (): Wanted | undefined => owed.shift() ?? source.trees.next().value ?? undefined;
+  /** A tree wanted in its own place that cannot stand there leaves word of it. */
+  function missing({ key, place, label }: Wanted, note: string) {
+    if (place === undefined) return false;
+    shown.tiles.push({ key, picture: "", place, label, note });
+    tell();
+    return true;
+  }
+
+  /** One tree, taken for a sheet where it stands and is worth a place. Says whether it was built. */
+  async function round(wanted: Wanted, hand: ReturnType<typeof worker>, signal: AbortSignal): Promise<boolean> {
+    const { place, label } = wanted, find: Find = { key: wanted.key, params: wanted.params };
     const family = toFamily(find.params), text = wire(family);
     // A point the generator refuses is passed by without a word: some refusals are only for now.
     const grown = await hand.measure(text).catch((error: Error) => {
@@ -102,17 +106,18 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
       throw error;
     });
     signal.throwIfAborted();
-    if (typeof grown === "string") return false;
+    if (typeof grown === "string") return missing(wanted, "It cannot be grown like this."), false;
     refused = 0;
-    if (!stands(grown).stands) return false;
+    if (!stands(grown).stands) return missing(wanted, "What grows here is no tree yet."), false;
     const leaf = wanting(), at = glance(family, grown);
-    if (!leaf || worth(at, leaf.taken) < BAR - YIELD * passed++) return false;
-    passed = 0;
+    if (!leaf) return false;
+    if (place === undefined && (!source.fits(at) || worth(at, leaf.taken) < source.bar - source.yields * passed++)) return false;
+    if (place === undefined) passed = 0;
     find.glance = at;
     leaf.taken.push(at);
     try {
       const picture = await draw(find, await hand.build(text, false), signal);
-      const tile = { key: find.key, picture, find: { ...find, picture } };
+      const tile: Tile = { key: find.key, picture, find: { ...find, picture }, glance: at, place, label };
       // Its sheet may have been turned away meanwhile.
       if (leaf !== shown && leaf !== coming) { forget(tile); return true; }
       leaf.tiles.push(tile);
@@ -128,10 +133,12 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
     let hand = worker();
     signal.addEventListener("abort", () => hand.dispose());
     while (!signal.aborted && failed < GIVE_UP && wanting()) {
+      const wanted = take();
+      if (!wanted) break;
       let bell: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<never>((_, reject) => { bell = setTimeout(() => reject(Error("late")), PATIENCE); });
       try {
-        const built = await Promise.race([round(hand, signal), late]);
+        const built = await Promise.race([round(wanted, hand, signal), late]);
         failed = 0;
         // A module keeps the memory of the largest tree it ever built, so each builds one.
         if (built) { hand.dispose(); hand = worker(); }
@@ -139,9 +146,12 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
       catch {
         // A worker that failed or takes too long is not asked again.
         hand.dispose();
-        if (!stage()) break;
-        if (signal.aborted) break;
+        if (signal.aborted || !stage()) {
+          if (wanted.place !== undefined) owed.push(wanted);
+          break;
+        }
         hand = worker();
+        if (missing(wanted, "It takes too long to grow here.")) continue;
         if (++failed === GIVE_UP) tell();
       } finally { clearTimeout(bell); }
     }
@@ -160,8 +170,17 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
   function pause() {
     job?.abort();
     job = null;
-    for (const leaf of [shown, coming]) leaf.taken = leaf.tiles.flatMap(tile => tile.find?.glance ?? []);
+    for (const leaf of [shown, coming]) leaf.taken = leaf.tiles.flatMap(tile => tile.glance ?? []);
   }
+
+  const opened = shown;
+  void source.soon?.().then(tiles => {
+    if (shown !== opened) return;
+    const early = tiles.slice(0, shown.size - Math.max(shown.tiles.length, shown.taken.length));
+    shown.tiles.push(...early);
+    shown.taken.push(...early.flatMap(tile => tile.glance ?? []));
+    tell();
+  }).catch(() => {});
 
   return {
     state: () => state,
@@ -183,18 +202,24 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
       if (shown.tiles.length < shown.size) pause();
       shown.tiles.forEach(forget);
       shown = coming;
-      coming = blank();
+      coming = blank(SHEET);
       number++;
       passed = 0;
       // A sheet that was grown out of sight can still choose what it leads with.
       if (shown.tiles.length === SHEET) LARGE.forEach((place, i) => {
-        const best = lead(shown.tiles.map(tile => tile.find!.glance!), LARGE.slice(0, i));
+        const best = lead(shown.tiles.map(tile => tile.glance!), LARGE.slice(0, i));
         [shown.tiles[place], shown.tiles[best]] = [shown.tiles[best], shown.tiles[place]];
       });
       tell();
       resume();
     },
-    dispose: pause,
+    /** Whether "Twelve others" leads anywhere. */
+    goesOn: source.goesOn,
+    /** Ends it for good, its pictures too. */
+    dispose() {
+      pause();
+      for (const leaf of [shown, coming]) leaf.tiles.forEach(forget);
+    },
   };
 }
 export type Sheets = ReturnType<typeof createSheets>;

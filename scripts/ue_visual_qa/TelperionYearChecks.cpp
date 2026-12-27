@@ -375,10 +375,11 @@ namespace
         void Retune() const
         {
             UTelperionTreeComponent& Tree = Building(TEXT("the petals are cupped"));
-            const TArray<float> Cupped = TelperionParamsWith(Tree.GetCurrentParameters(), "bloom", "petalCup", 0.3f);
-            Stage.Check(Cupped != Tree.GetCurrentParameters() && Tree.SetParameters(Cupped), TEXT("  the tree is replaced"));
+            const FString Before = Tree.GetFamilyJson();
+            const TMap<FString, double> Cupped = { { TEXT("/bloom/petalCup"), 0.3 } };
+            Stage.Check(Tree.ChangeParameters(Cupped) && Tree.GetFamilyJson() != Before, TEXT("  the tree is replaced"));
             UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, [](UTelperionTreeComponent& Fresh) { Fresh.bAutoGenerateOnBeginPlay = false; });
-            Twin.SetParameters(Cupped);
+            Twin.LoadFamilyJson(Tree.GetFamilyJson());
             Same(Tree, Twin, TEXT("  and wears its own flowers"));
             Stage.Clear();
         }

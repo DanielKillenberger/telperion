@@ -60,10 +60,12 @@ counted apart:
 | `Autumn` | Does the shedding rule, run on the GPU with what the component gave the material, leave as many leaves standing at each autumn phase as the core counts, and does the crown's ray-traced shadow follow? The rule runs in a compute shader of its own (`TelperionShedTest.usf`), not in the material. |
 | `Picture` | Does the default foliage material itself draw that? Every leaf of the tree is laid in a cell of its own on a sheet and photographed at each autumn phase: a leaf must be seen until its clock and never after. |
 | `Levels` | Does the leaf mesh carry every level the core gives it, does an old tree keep one level of its wood for ray tracing, and do the flowers' bounds hold every stalk without the smallest bud changing the detail of the others? |
+| `Families` | Does a parameter changed by its path rebuild the tree once, and does the family a tree hands out grow the same tree again? A wrong name must leave the tree as it is. |
+| `Wind` | Do trees turned apart bend to the same side of the world, 0 degrees toward -Y and 90 toward +X, also after the actor they hang on is turned? |
 | `Pose` | Does a motion vector start at last frame's pose, also over a still frame, two uploads in one frame, a crowd of colliders that widens the textures, and a year swap? |
 | `Years` | Is a year built on a worker the same tree as one built at once, whatever happens to the component meanwhile? |
 
-Run all six after a change to the plugin's meshes, poses, growth or foliage material.
+Run all eight after a change to the plugin's meshes, poses, growth or foliage material.
 
 ### Re-run Pixel Verifier Standalone
 
