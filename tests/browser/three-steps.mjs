@@ -27,11 +27,13 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   'scots-pine at 40, groups of 0.20 m': { with: [0.89, 1.1] },
   'oregon-white-oak at 40, groups of 1.13 m': { with: [0.9, 1.12] },
   'oregon-white-oak at 40, webgpu, groups of 1.13 m': { with: [0.9, 1.13] },
+  // The spruce's on the fuller one of 27 Dec 2026: with the sun behind the
+  // camera a step's needles are too bright, which the spec
+  // a-step-s-needles-are-as-bright-as-the-tree-s-from-both takes away again.
   'norway-spruce at 25, groups of 0.10 m': { with: [0.9, 1.11] },
-  'norway-spruce at 25, webgpu, groups of 1.13 m': { against: [0.87, 1.1] },
-  'norway-spruce at 25, webgpu, groups of 0.80 m': { against: [0.89, 1.1] },
-  'norway-spruce at 25, webgpu, groups of 0.40 m': { against: [0.88, 1.1] },
-  'norway-spruce at 40, groups of 0.10 m': { with: [0.9, 1.11] },
+  'norway-spruce at 25, groups of 0.07 m': { with: [0.9, 1.13] },
+  'norway-spruce at 25, webgpu, groups of 0.07 m': { with: [0.9, 1.11] },
+  'norway-spruce at 40, groups of 1.60 m': { with: [0.9, 1.11] },
   'norway-spruce at 40, groups of 0.07 m': { with: [0.9, 1.13] },
   'norway-spruce at 40, webgpu, groups of 0.07 m': { with: [0.9, 1.12] },
   // The steps wider than an eighth of the tree, with either renderer: a hundred
@@ -44,8 +46,8 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   'yoshino-cherry at 8, far': { above: [0.91, 1.05], overhead: [0.9, 1.21] },
   'silver-birch at 8, far': { cover: [0.95, 1.07], least: 0.86, above: [0.68, 1.05], against: [0.86, 1.1] },
   'oregon-white-oak at 12, bare, far': { least: 0.79, above: [0.55, 1.05] }, // From one side 0.85, any three 0.80.
-  'norway-spruce at 25, far': { with: [0.9, 1.12], against: [0.83, 1.1], overhead: [0.87, 1.1] }, // With the sun 1.11.
-  'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.18], against: [0.84, 1.1], overhead: [0.86, 1.1] }, // With the sun 1.17, against it 0.85 with WebGPU.
+  'norway-spruce at 25, far': { with: [0.9, 1.15], against: [0.89, 1.1], overhead: [0.87, 1.1] }, // With the sun 1.145.
+  'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.18], against: [0.89, 1.1], overhead: [0.86, 1.1] }, // With the sun 1.18.
   'scots-pine at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.14], against: [0.83, 1.1] },
   'oregon-white-oak at 40, far': { above: [0.95, 1.07], with: [0.9, 1.13] }, // With the sun 1.12.
   // From above it covers 0.94, and is 1.05 as bright, any three 1.10.

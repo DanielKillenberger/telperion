@@ -19,7 +19,11 @@ fn specimen(
     years: Option<f64>,
     sun: bool,
 ) -> (Vec<u32>, Instances) {
-    let mut traits = Preset::NorwaySpruce.parameters().traits.to_traits();
+    let mut family = Preset::NorwaySpruce.parameters();
+    // A shoot of 15 cm, whatever the shipped spruce's: long enough that its
+    // seat moves by more than 10 cm over four years of needles.
+    family.traits.form.twig_reach_m = 0.62;
+    let mut traits = family.traits.to_traits();
     let axis = if let Some(years) = years {
         traits.leaf_years = years;
         super::super::spray::shootlet_spacing(&traits)

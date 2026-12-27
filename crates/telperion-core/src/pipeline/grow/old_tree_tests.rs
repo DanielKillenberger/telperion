@@ -76,9 +76,9 @@ fn spruce(seed: u64) {
         let (h, crown, pitch, steep, count, pooled, low) = measure(&g);
         eprintln!("spruce {seed}@{y} H {h:.3} crown {crown:.3} pitch {pitch:.2} steep {steep}/{count} pooled {pooled} min {low:.4}");
         if y == 80 {
-            // Measured on the rows the owner accepted on 25 Dec 2026; the
-            // preset before them stood 28.5 and 31.9 m tall.
-            let reference = if seed == 1 { 35.082 } else { 40.913 };
+            // Measured on the fuller spruce the owner accepted on 26 Dec 2026;
+            // the rows before it stood 35.1 and 40.9 m tall.
+            let reference = if seed == 1 { 27.312 } else { 33.566 };
             assert!((h / reference - 1.).abs() < 0.1);
         } else {
             let pose = g.try_sag().unwrap();
@@ -93,7 +93,9 @@ fn spruce(seed: u64) {
             let radius = radius_above(0.);
             let upper = radius_above(0.8 * h);
             eprintln!("spruce {seed}@{y} radius {radius:.3} upper {upper:.3}");
-            assert!((4.0..=8.0).contains(&radius) && upper < radius);
+            // Seeds 1 to 8 reach 10.0, 8.2, 9.1, 7.2, 7.3, 8.9, 8.2 and 7.4 m
+            // out, some 48 m tall: a slender cone still.
+            assert!((4.0..=10.5).contains(&radius) && upper < radius);
         }
         assert!(crown >= 0.85 * h && pitch > -45. && steep * 2 < count && pooled == 0);
     }
