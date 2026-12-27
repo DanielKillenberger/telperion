@@ -261,24 +261,49 @@ fn bent(across: V3, lever: V3, bend: f64, creep: f64) -> V3 {
     let (arm, down) = (flat(lever), flat([0.0, 0.0, -1.0]));
     // The way round to the plumb line, below zero where the moment lifts.
     let fall = dot(cross(arm, down), axis).atan2_fixed(dot(arm, down));
-    let slow = if fall > 0.0 { 1.0 + creep } else { 1.0 };
-    // What the load would turn it by if its arm stood level: never more than
-    // all it carries would, unless it lifts more than is left.
-    let (turn, all) = (size * bend * slow, GRAVITY * norm(arm) * bend * slow);
-    let level = fall.abs().sin_cos_fixed().0;
-    let turn = if turn >= all {
+    let turned = if fall > 0.0 {
+        fallen(
+            fall,
+            size * bend * (1.0 + creep),
+            norm(arm) * bend * (1.0 + creep),
+        )
+    } else {
+        lifted(-fall, size * bend, norm(arm) * bend)
+    };
+    scale(axis, turned)
+}
+
+/// What a moment that would turn an arm by `turn` were it stiff swings one
+/// that stands `from` off the plumb line towards it. `mass` is what the arm
+/// carries, in the same measure: never more than all of it would, unless the
+/// moment is more than that.
+fn fallen(from: f64, turn: f64, mass: f64) -> f64 {
+    swing(from, levelled(from, turn, mass))
+}
+
+/// The same for a load that goes, away from the plumb line. What went may
+/// have weighed far more than the `mass` that is left, so a hanging arm rises
+/// at least as far as a level one would.
+fn lifted(from: f64, turn: f64, mass: f64) -> f64 {
+    if from < std::f64::consts::FRAC_PI_2 {
+        let least = -swing(std::f64::consts::FRAC_PI_2, -turn);
+        least.max(-swing(from, -levelled(from, turn, mass)))
+    } else {
+        // It never passes upright, so what is left sets no bound.
+        -swing(from, -turn / from.sin_cos_fixed().0.max(1e-9))
+    }
+}
+
+/// What `turn` would be if the arm stood level.
+fn levelled(from: f64, turn: f64, mass: f64) -> f64 {
+    let (all, level) = (GRAVITY * mass, from.sin_cos_fixed().0);
+    if turn >= all {
         turn
     } else if turn < all * level {
         turn / level
     } else {
         all
-    };
-    let turned = if fall > 0.0 {
-        swing(fall, turn)
-    } else {
-        -swing(-fall, -turn)
-    };
-    scale(axis, turned)
+    }
 }
 
 /// How far a new ring that pulls with `lift` turns wood that stands `off` its
@@ -423,9 +448,11 @@ fn sag_into(
             q_tip_turned,
             scale(d_turned, 0.5 * w_dist[i] + w_local[i] / 6.0),
         );
+        // The wood lies round the shoot's own first body and bends with it.
         // Storage parenchyma bears nothing, yet the fibres run all through it:
         // they bear as thinned wood of the whole width does.
-        let radius_now = (s.section.max(0.0) / std::f64::consts::PI).sqrt();
+        let wood = s.section.max(0.0) / std::f64::consts::PI;
+        let radius_now = (wood + traits.first_body_m2()).sqrt();
         let fibre = 1.0 - arena.seg_storage(i) / s.section.max(1e-18);
         // The way the segment's far end points.
         let grown = mat_vec(&r_parent, h_v);

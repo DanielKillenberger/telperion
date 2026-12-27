@@ -6,7 +6,7 @@ One law (`bend_year`, `grow/sag.rs`): what a year adds to a limb's load bends th
 
 ## Measured, 27 Dec 2026
 
-The tables were measured before the review's fixes to the law (a ring never overshoots, a crown to one side bends an upright stem, a cut springs back). Those moved the mean heights at 40 years by 1 % at most, and beech and birch at 80 years keep their widths within 0.1 m.
+The tables were measured before the review's fixes to the law (a ring never overshoots, a crown to one side bends an upright stem, a cut springs back). Those moved the mean heights at 40 years by 1 % at most, and beech and birch at 80 years keep their widths within 0.1 m. The shoot's own body came after that and moved the heights at 40 years by up to 2 % (spruce), the widths by up to 4 %, the pine's by 10 % (5.0 to 4.5 m; 9.4 to 8.4 m at 80).
 
 Height / width in m at 80 years, mean of 16 seeds, common landing `c8cefa956` to this branch:
 
@@ -47,17 +47,34 @@ The birch is narrow for the same reason (`shootOrthotropy` 0.06). It was 16.8 m 
 
 None of these is shipped; they were measured, not looked at. Spruce (0.2) and pine (0.17) carry the same row and kept their width.
 
+## Trees the law keeps small
+
+A shoot now bends with the body it was born with, not with its first sliver of wood alone: a radius of 0.4 of `primaryRadiusM`, the reference radius the shoots' droop already used, added to the wood's section. Its stiffness is taken as the wood's; no source was found for that. With it the white oak that bears 100 leaf clusters on every tip stands again (it had stayed at 1.5 m at 19 years, from 7.9). The full `primaryRadiusM` was tried and not taken: 6 mm is far too thick for a spruce's shoot, thin shoots stopped sinking and the pine came out a fifth narrower at 40 years.
+
+Counted on random points of the space, each a blend of three presets, then with some `/traits/form` rows drawn anywhere in their bounds. Trees with leaves before, at 40 years, below 0.75 of the height they had under the old creep, with the same seedling. Found with 4 seeds a point, confirmed with 12:
+
+| Points | Below 0.75 | Of |
+|---|---|---|
+| Blends of presets | 1 | 200 |
+| and 3 random rows | 5 | 195 |
+| and 10 random rows | 13 | 180 |
+
+- Most are trees that cannot carry themselves; with weightless wood they come to three quarters of the old height or more. Either their stem hardly thickens (`secondaryGrowth` of 0.11 or less), or 400 leaf clusters and more sit on every tip of a shoot some 6 mm thick.
+- The rest are as low with weightless wood. Most of these have a crooked axis (`wanderRadPerM` above 2) and the old creep pulled any stem upright for nothing; now only a new ring does.
+
+The seedling keeps more trees small than the law does, under the old creep as under this law. It starts with nothing in reserve and as long as its first leaves dress. At 19 years, below 0.75 of the height a half-metre start gave: 2 of 200, 12 of 195, 30 of 180. No blend is without leaves, but 2 of 195 and 8 of 180 are. It hits points whose one shoot bears 3 m2 of leaf or more (14 of 21; the shipped presets end at 2.81): the seedling opens three such shoots at once and cannot pay for them. Not changed here.
+
 ## Known limits
 
 - On a tree whose top was cut, the limbs below swing up and their twigs turn with them, by up to 90 degrees over ten years (the test's bar).
 - A twig on a shoot within a few degrees of plumb may turn by up to about 120 degrees round it in one year.
-- A crown of leaves on a thin young stem bends it to the ground: an oak grower with 20 leaf clusters or more on every shoot tip (`rosetteLeafCap`) loses its standing leader on 4 of 60 trees, and with 100 on 28. The law takes a shoot to be as thick as its wood, not as `primaryRadiusM` says. With that radius in the bending the tree with 100 stands (8.6 m at 19 years, from 1.5), and the shipped species come out up to 5 % lower at 40 years. No shipped species needs it; the date palm stands as before.
-- On swollen, strongly focused trunks a ring folds past its neighbour on 23 of 60 trees, from 12, mostly by a millimetre or two; on amphora trunks on none, from 3.
+- On swollen, strongly focused trunks a ring folds past its neighbour on 23 of 60 trees, from 12, mostly by a millimetre or two; on amphora trunks on none, from 3. A swollen baobab's trunk folds past the test's bar on 6 of 48, from 2, the furthest to 0.96, from 1.76.
 - A far spruce of 30 years takes a third more triangles (247 from 186 at the mean of 12) for a fifth more leaf area.
 
 ## Waiting for the fitted rows
 
-- `every_step_of_a_young_birch_keeps_its_shape`: 22 of 48 past a bar, 12 before.
-- `wood_geometry_footprint_stays_bounded_across_all_six_species`: its caps are sizes of one tree a species. The shipped maple is up to 9 % over, the spruce up to 6 %, the control willow and spruce up to 5 %.
+- `every_step_of_a_young_birch_keeps_its_shape`: 26 of 48 past a bar, up to 2.9 of it; 12 before, up to 1.54.
+- `every_step_keeps_the_height_the_outline_and_the_cover`: its young cherry, 13 of 48 past a bar, up to 3.79 of it; 5 before, up to 2.00.
+- `wood_geometry_footprint_stays_bounded_across_all_six_species`: its caps are sizes of one tree a species. The shipped maple is up to 13 % over, the control willow up to 4 %, the shipped and the control spruce up to 1 %.
 - The digests of grown trees and the generated parameter docs.
 - Growing time: a birch of 40 years read 45 ms, from 30, on a busy machine. Not repeated on a quiet one.

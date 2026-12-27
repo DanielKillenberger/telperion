@@ -2683,6 +2683,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "The sine of an arm's lean kept above zero before it divides; it caps nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
     "site": ". max ( 1e - 18 )",
     "classification": "numeric",
     "reason": "A segment's own length squared kept above zero before it divides; it caps nothing."

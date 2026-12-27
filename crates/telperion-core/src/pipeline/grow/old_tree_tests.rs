@@ -302,7 +302,7 @@ fn pitch_after(tr: &super::super::traits::Traits, radii: &[f64]) -> f64 {
 #[test]
 fn a_limb_keeps_the_bend_its_thinner_wood_took() {
     let mut tr = *session(Preset::NorwaySpruce, 42).traits();
-    tr.reaction_strain = 0.;
+    (tr.reaction_strain, tr.primary_radius_m) = (0., 0.001);
     let young = pitch_after(&tr, &[0.003]);
     assert!(young < -0.1, "a thin shoot sinks: {young}");
     // The same shoot, five times as stiff once it is half as thick again,

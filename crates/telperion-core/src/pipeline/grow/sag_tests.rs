@@ -1,5 +1,6 @@
 //! The parts of the load law on their own: what a moment, a ring and a cut do.
 use super::*;
+#[cfg(feature = "geometry")]
 use crate::pipeline::grow::environment_tests::{above, height};
 use crate::pipeline::grow::{GrowthSession, ModelConstants};
 use crate::presets::Preset;
@@ -31,6 +32,19 @@ fn a_load_that_comes_and_goes_leaves_only_the_creep() {
 }
 
 #[test]
+fn a_big_cut_lets_a_limb_spring_by_all_it_took_off() {
+    for off in [0.2_f64, 0.8, 1.5, 1.6, 2.6179938779914944, 3.0] {
+        let arm = [off.sin(), 0.0, -off.cos()];
+        let moment = [0.0, -2.0 * GRAVITY, 0.0];
+        for left in [1e-3, 0.1, 1.0, 10.0] {
+            let turn = yielded(moment, arm, scale(arm, left), 1e-4, 0.0)[1];
+            let small = -2.0 * GRAVITY * 1e-4;
+            assert!((turn / small - 1.0).abs() < 0.02, "{off} {left}: {turn}");
+        }
+    }
+}
+
+#[test]
 fn a_ring_turns_wood_to_its_pitch_and_never_past_it() {
     for off in [-2.0, -0.6, -0.1, 0.0, 0.01, 0.5236, 1.5] {
         let mut last = 0.0;
@@ -46,6 +60,7 @@ fn a_ring_turns_wood_to_its_pitch_and_never_past_it() {
     assert!((small - 1e-4 * 0.1 / FULL_LEAN).abs() < 1e-8);
 }
 
+#[cfg(feature = "geometry")]
 #[test]
 fn wood_springs_back_at_once_from_a_cut() {
     let traits = Preset::SilverBirch.parameters().traits.to_traits();

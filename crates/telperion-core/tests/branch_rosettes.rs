@@ -29,9 +29,7 @@ fn branching_of(seed: u32, share: Option<f64>) -> Family {
     let mut f = params::by_identity("oregon-white-oak").unwrap();
     f.age = 19.;
     f.skeleton.seed = seed;
-    // Its shoots bear a small crown: one of 20 leaf clusters or more bends the
-    // young stem of some trees to the ground, and none stands on it then.
-    f.traits.form.rosette_leaf_cap = 5.;
+    f.traits.form.rosette_leaf_cap = 100.;
     f.traits.form.cauline_frac = 0.13;
     f.traits.form.opposite_branching = 0.85;
     f.traits.form.sympodial_abort = 0.65;

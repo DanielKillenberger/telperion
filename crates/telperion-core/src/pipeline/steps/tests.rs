@@ -240,8 +240,8 @@ fn each_seed(
 }
 
 /// 12 of 48 young birches went past a bar before trees bent by their load, the
-/// furthest to 1.54 of it; 18 may, a false red in 50. Since then 22 do, up to
-/// 1.96, and this stays red until their groups keep the shape again.
+/// furthest to 1.54 of it; 18 may, a false red in 50. Since then 26 do, up to
+/// 2.9, and this stays red until their groups keep the shape again.
 #[test]
 fn every_step_of_a_young_birch_keeps_its_shape() {
     let birch = |f| furthest_bare_too("young birch", &f);
@@ -255,6 +255,8 @@ fn every_step_keeps_the_height_the_outline_and_the_cover() {
     // 12 of the 84 trees go past a bar, by up to 1.79 of it, and 14 did before
     // trees bent by their load, by up to 2.14. Of twelve of a kind five may: a
     // false red in 18 for the seven.
+    // The young cherry is red for the birch's reason: 13 of 48 go past a bar
+    // since then, up to 3.79, where 5 did, and 6 of these twelve.
     for (name, preset, age) in [
         ("sapling", NorwaySpruce, Some(9.0)),
         ("young cherry", YoshinoCherry, Some(8.0)),
