@@ -73,8 +73,7 @@ fn zz_same_bits() {
         Still { width: SCREEN[0], height: SCREEN[1], rgba, stats: Default::default() }
     };
     let same = |a: &[f64], b: &[f64]| {
-        // Neither is a number where nothing is hidden.
-        let bits = |v: &f64| if v.is_nan() { 0 } else { v.to_bits() };
+        let bits = |v: &f64| v.to_bits();
         assert_eq!(a.iter().map(bits).collect::<Vec<_>>(), b.iter().map(bits).collect::<Vec<_>>(), "{a:?} {b:?}");
     };
     let mut all = Still { width: 64, height: 1, rgba: (0..=255).collect(), stats: Default::default() };
@@ -108,11 +107,11 @@ fn zz_same_bits() {
         println!("{name}: {:.3} s", from.elapsed().as_secs_f64() / 10.0);
     };
     let still = picture(0.8, false);
-    let hold = std::hint::black_box::<f64>;
-    took("linear before", &mut || { hold(before::linear(&still)[9][1]); });
-    took("linear now", &mut || { hold(linear(&still)[9][1]); });
+    use std::hint::black_box;
+    took("linear before", &mut || drop(black_box(before::linear(&still))));
+    took("linear now", &mut || drop(black_box(linear(&still))));
     took("hidden and colour before", &mut || {
-        hold(before::hidden(&empty, &full, &full)[0] + before::colour(&empty, &full, &full)[0]);
+        black_box((before::hidden(&empty, &full, &full), before::colour(&empty, &full, &full)));
     });
-    took("Shown::of", &mut || { hold(Shown::of(&empty, &full).hides); });
+    took("Shown::of", &mut || drop(black_box(Shown::of(&empty, &full))));
 }

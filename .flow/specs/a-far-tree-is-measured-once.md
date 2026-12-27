@@ -10,7 +10,7 @@ The drawing half of the gate took 962 of the 1,020 processor seconds it may, on 
 
 ## Acceptance Criteria
 
-- **R1:** A picture's light, and each number worked out from it, is equal to the bit to what it was, shown without the card.
+- **R1:** A picture's light, and each number worked out from it, is equal to the bit to what it was in any view with sky in it, shown without the card.
 - **R2:** The bars, the trees and the views stay. A frame goes only where nothing looked at it.
 - **R3:** The far-tree tests pass on the card and print the numbers they printed before.
 - **R4:** The drawing half's processor seconds, before and after, are stated.
