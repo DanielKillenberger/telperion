@@ -30,10 +30,20 @@ A tree's shape comes from its parameters, its light and its wood. The grower als
 - The wall is named and described in `docs/pipeline.md`, "The wall", with the forest inventory figure whoever refits the spruce should start from.
 - Every tree but the date palm changes, so the digests in `retire_bit_identity.rs` were taken anew.
 - **Bars that moved,** each measured on both growers:
-  - A cut cherry's twigs may stand up to 23.7 µm off their limb, 23 before: over 96 seeds the old grower had one at 23.7 (`cut_years_tests.rs`).
+  - A cut cherry's twigs may stand up to 23.7 µm off their limb, 23 before (`cut_years_tests.rs`). Over seeds 1 to 96 the worst is 23.3 µm, 23.7 before, and the next 21.3, 14.9 before. One tree is over 23 on either grower; 18 are over 1 µm, 11 before.
   - The crown figures of Telperion and Laurelin on seed 42 were measured anew. The highest first-order limb of seeds 1 to 24 stands at 8.56 and 8.70 m on average, 7.63 and 8.67 before (`old_tree_tests.rs`).
   - The steps the Studio's species walk allows on seed 42 were measured anew, five wider and the rest the same or narrower (`tree-space-walk.test.ts`). Over 1,200 walks of seeds 1 to 12, 34 % step over 1 % in leaves, 33 % before; the mean step is 0.0089, 0.0090 before.
-  - A stroke must turn most of the chains of short pieces by half a degree, not each of four named trees' (`chain_tests.rs`). Each chain still turns as it does in one run, to a hundredth.
+    Telperion's height had no bound of its own, only the 1 % every species keeps, and now has two. It is 32.657 m, 32.354 before; a millionth of the way to another species it becomes:
+
+    | Towards | Now | Before | Bound |
+    |---|---|---|---|
+    | oak | 32.168 m (-1.50 %) | 32.337 m (-0.05 %) | 1 → 1.5 % |
+    | Japanese maple | 32.201 m (-1.40 %) | 32.331 m (-0.07 %) | 1 → 1.5 % |
+    | cherry | 32.176 m (-1.47 %) | 32.318 m (-0.11 %) | 1 → 1.5 % |
+    | beech | 32.291 m (-1.12 %) | 32.281 m (-0.23 %) | 1 → 1.2 % |
+
+    That is chance of the seed. Towards oak, beech and cherry on seeds 1 to 12 its height steps 0.41 % on average, 0.48 before, and over 1 % in 3 walks of 36 on either grower. Its leaves, 112,545 now and 113,563 before, may step 2 % towards oak, maple and cherry: 1.65, 1.91 and 1.45 % now, 0.49, 0.44 and 0.13 before.
+  - A stroke must turn seven in ten of the chains of short pieces by half a degree, not each of four named trees' (`chain_tests.rs`). Of 48 cut spruces' chains 113 of 131 turn that far (86 %), 111 of 127 before (87 %); of 96 cut cherries' all 37, 36 of 38 before. The stiffest turns 0.06 degrees, 0.06 before. The test asks eight spruces and a cherry, whose own are 19 of 24. Each chain still turns as it does in one run, to a hundredth.
   - What a young tree's steps of detail may miss of the tree (`three-steps.mjs`), by its rule of ten trees, drawn with both growers; of the cherries only five or six:
 
     | Step | Read | Before | Now | Bound |

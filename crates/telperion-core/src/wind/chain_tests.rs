@@ -90,7 +90,7 @@ fn with_chains(preset: Preset, count: usize) -> Vec<(Tree, Vec<Branch>)> {
 #[test]
 fn a_chain_of_short_pieces_bends_as_one_run_does() {
     let mut turns = Vec::new();
-    let mut trees = with_chains(Preset::NorwaySpruce, 4);
+    let mut trees = with_chains(Preset::NorwaySpruce, 8);
     trees.extend(with_chains(Preset::YoshinoCherry, 1));
     for (tree, chains) in trees {
         for chain in &chains {
@@ -101,9 +101,11 @@ fn a_chain_of_short_pieces_bends_as_one_run_does() {
     println!("degrees, in pieces and in one run: {turns:.4?}");
     // The stroke must move the wood, or the two would agree at rest: half a
     // degree is four times the 0.124 that a chain without a beam turned. Some
-    // stubs are stiff even in one run (0.15 at the least of 57), so most must.
+    // stubs are stiff even in one run: of those of 48 spruces 113 of 131 turn
+    // that far, 111 of 127 before trees lost their hidden rules, and of these
+    // trees' own 19 of 24. Seven in ten must.
     let moved = turns.iter().filter(|[_, one]| *one > 0.5).count();
-    assert!(2 * moved > turns.len(), "one run turns {turns:.3?}");
+    assert!(10 * moved >= 7 * turns.len(), "one run turns {turns:.3?}");
     for [pieces, one] in &turns {
         assert!((pieces - one).abs() < 0.01 * one, "{turns:.3?}");
     }
