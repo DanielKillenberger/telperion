@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href="https://telperion.killenberger.com/about" />
+    <meta name="theme-color" content="#121c19" />
+    <meta name="description" content="Explore an endless space of trees in your browser. Find one nobody has named, claim it, give it a name and put it into the public library." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Telperion" />
+    <meta property="og:title" content="Telperion · Find a tree nobody has named" />
+    <meta property="og:description" content="Explore an endless space of trees in your browser. Find one nobody has named, claim it, give it a name and put it into the public library." />
+    <meta property="og:url" content="https://telperion.killenberger.com/about" />
+    <meta property="og:image" content="https://telperion.killenberger.com/og-telperion.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Telperion — an oak bough frames a sunlit creek lined with birches." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Telperion · Find a tree nobody has named" />
+    <meta name="twitter:description" content="Explore an endless space of trees in your browser. Find one nobody has named, claim it, give it a name and put it into the public library." />
+    <meta name="twitter:image" content="https://telperion.killenberger.com/og-telperion.jpg" />
+    <meta name="twitter:image:alt" content="Telperion — an oak bough frames a sunlit creek lined with birches." />
+    <title>Telperion · Find a tree nobody has named</title>
+    <style>
+      :root { color-scheme:dark; --accent:#d2f29a; --muted:#cfdad4 }
+      * { box-sizing:border-box }
+      body { margin:0; background:#121c19; color:#f6faf6; font:18px/1.55 system-ui,sans-serif }
+      main { max-width:1180px; margin:0 auto; padding:8px 24px 80px }
+      nav { display:flex; flex-wrap:wrap; gap:4px 22px; font-size:16px }
+      nav a { padding:12px 0; color:inherit; text-decoration:none }
+      nav a:hover { color:var(--accent) }
+      nav .name { margin-right:auto; font:bold 22px Georgia,serif; padding-block:8px }
+      h1,h2,h3 { font-family:Georgia,serif; font-weight:400 }
+      h1 { font-size:clamp(36px,5.4vw,60px); line-height:1.08; letter-spacing:-.015em; margin:0 0 20px }
+      h2 { font-size:clamp(27px,3.2vw,36px); line-height:1.15; margin:72px 0 22px }
+      h3 { font-size:23px; margin:16px 0 4px }
+      p { max-width:62ch; margin:0 0 18px }
+      a { color:var(--accent); text-underline-offset:3px }
+      :focus-visible { outline:2px solid #dffd9b; outline-offset:3px }
+      img { display:block; width:100%; aspect-ratio:1; object-fit:cover; border-radius:14px; background:#1a2622 }
+      .first { display:grid; grid-template-columns:1fr 1.1fr; gap:48px; align-items:center; margin-top:36px }
+      .first p { font-size:20px; color:#e6eee9 }
+      .go { display:inline-flex; align-items:center; min-height:56px; padding:0 30px; margin-top:8px; border-radius:28px; background:var(--accent); color:#172710; font-weight:700; font-size:19px; text-decoration:none }
+      .go:hover { background:#e3ffb4 }
+      .wall { display:grid; grid-template-columns:repeat(3,1fr); gap:8px }
+      .wall > :first-child { grid-column:span 2; grid-row:span 2 }
+      .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; list-style:none; margin:0; padding:0 }
+      .steps p { color:var(--muted); margin:0 }
+      .finds { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:20px }
+      .finds a { color:inherit; text-decoration:none }
+      .finds p { margin:0; font-size:16px; color:var(--muted) }
+      @media (max-width:760px) {
+        main { padding:4px 18px 56px }
+        nav { gap:0 18px }
+        nav .name { flex-basis:100% }
+        nav .code { display:none }
+        .first { grid-template-columns:1fr; gap:28px; margin-top:16px }
+        .first p { font-size:18px }
+        .go { width:100%; justify-content:center }
+        .steps { grid-template-columns:1fr; gap:32px }
+        h2 { margin-top:52px }
+        .finds { grid-template-columns:1fr 1fr; gap:14px }
+        .finds h3 { font-size:19px }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Telperion"><a class="name" href="/about">Telperion</a><a href="/">Explore</a><a href="/tree/european-beech">Known trees</a><a href="/landscape">Landscape</a><a href="/use">Use it</a><a class="code" href="https://github.com/DanielKillenberger/telperion">GitHub</a></nav>
+      <section class="first">
+        <div>
+          <h1>Find a tree nobody has named</h1>
+          <p>Telperion grows trees in your browser, year by year, from a seed. The species we know are only landmarks. Between them lies an endless space of trees, and most of it nobody has looked at.</p>
+          <p>Walk in anywhere. When you find a tree you like, claim it, give it a name and put it into the library, with your name beside it.</p>
+          <a class="go" href="/">Start exploring</a>
+        </div>
+        <div class="wall" aria-hidden="true">
+          <img src="/finds/o01.webp" alt="" /><img src="/finds/o04.webp" alt="" /><img src="/finds/o08.webp" alt="" />
+          <img src="/finds/o02.webp" alt="" /><img src="/finds/o06.webp" alt="" /><img src="/finds/o10.webp" alt="" />
+        </div>
+      </section>
+      <h2>How it goes</h2>
+      <ol class="steps">
+        <li><img src="/finds/o03.webp" alt="" loading="lazy" /><h3>Explore</h3><p>A sheet of trees waits for you. Ask for twelve others as often as you like: they grow on your own computer or phone, and no visit shows the same tree twice.</p></li>
+        <li><img src="/finds/o05.webp" alt="" loading="lazy" /><h3>Open one</h3><p>Walk round it, make it younger or older, grow it again from another seed. Some are odd and some are ugly. They are trees all the same.</p></li>
+        <li><img src="/finds/o12.webp" alt="" loading="lazy" /><h3>Claim it and name it</h3><p>It stands in the public library under the name you gave it, as a find and not a species. You get a link that opens this very tree, for you and your friends.</p></li>
+      </ol>
+      <section id="found" hidden>
+        <h2>Trees people found</h2>
+        <div class="finds"></div>
+      </section>
+      <h2>Take the trees with you</h2>
+      <p>Every tree can be downloaded as a model. Building a game or a page yourself? <a href="/use">Use the trees in your project</a>: the generator is free, <a href="https://github.com/DanielKillenberger/telperion">open source</a> and runs in the browser.</p>
+    </main>
+    <script type="module" src="./about.ts"></script>
+  </body>
+</html>

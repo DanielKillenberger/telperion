@@ -55,14 +55,19 @@ export function proven(name: string, row: Row, said: Said, start: string, tried:
 
 export interface Proposal { row: string; meaning: string; unit: string; low: number; high: number }
 
-/** What a proposed parameter lacks. */
-export function proposal(next: Partial<Proposal>, tree: string, rows: readonly string[]): string[] {
+/** What a proposed parameter lacks. One of `rows`, each with its bounds, may be asked to reach further. */
+export function proposal(next: Partial<Proposal>, tree: string, rows: Readonly<Record<string, readonly [number, number | null]>>): string[] {
   const absent = (["row", "meaning", "unit"] as const).filter(k => typeof next[k] !== "string" || !next[k]);
   if (absent.length) return absent.map(k => `proposal: ${k} is missing`);
   const lacks: string[] = [];
-  if (!/^\/[a-z]\w*(\/\w+)+$/.test(next.row!) || rows.includes(next.row!)) lacks.push(`proposal: ${next.row} is not a new row`);
-  const { low, high } = next;
-  if (!(typeof low === "number" && typeof high === "number" && low <= 0 && 0 < high)) {
+  const { low, high } = next, today = Object.hasOwn(rows, next.row!) ? rows[next.row!] : null;
+  if (today) {
+    const [least, most] = [today[0], today[1] ?? Infinity];
+    if (!(typeof low === "number" && typeof high === "number" && low <= least && most <= high && (low < least || most < high))) {
+      lacks.push(`proposal: ${next.row} exists; give a range that holds its own and reaches further, or a new row`);
+    }
+  } else if (!/^\/[a-z]\w*(\/\w+)+$/.test(next.row!)) lacks.push(`proposal: ${next.row} is not a new row`);
+  if (!today && !(typeof low === "number" && typeof high === "number" && low <= 0 && 0 < high)) {
     lacks.push("proposal: a continuous range from `low` to `high` that holds 0, where the tree is as today");
   }
   const species = tree.split("(")[0].trim().toLowerCase();

@@ -53,6 +53,9 @@ function defaultWorkerFactory(): WorkerLike {
   return new Worker(new URL("./growth-worker.ts", import.meta.url), { type: "module" });
 }
 
+/** The generator answered, and will not grow this tree. Any other error is the worker's own. */
+export class GrowthRefused extends Error {}
+
 export class GrowthWorkerClient implements GrowthClient {
   private worker: WorkerLike | null = null;
   private disposed = false;
@@ -92,7 +95,7 @@ export class GrowthWorkerClient implements GrowthClient {
       if (!entry) return;
       this.pending.delete(response.requestId);
       if (response.type === "error") {
-        entry.reject(new Error(response.message));
+        entry.reject(response.fault ? new Error(response.message) : new GrowthRefused(response.message));
       } else {
         entry.resolve(response);
       }
