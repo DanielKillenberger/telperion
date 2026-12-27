@@ -67,7 +67,16 @@ fn widest(bands: &[f64]) -> Value {
 /// One specimen of `family` built through the pipeline and measured, with
 /// its crown's profile and the time it took.
 pub fn specimen(family: &Family) -> Result<Value, String> {
-    let built = species_metrics::specimen(family)?;
+    species_metrics::specimen(family).map(profiled)
+}
+
+/// The same read off the grown tree without its mesh, for a search.
+pub fn outline(family: &Family) -> Result<Flat, String> {
+    let built = species_metrics::outline(family)?;
+    Ok(flat(&profiled(built)))
+}
+
+fn profiled(built: species_metrics::Specimen) -> Value {
     let mut m = built.metrics;
     if let Some(height) = m["height_m"]["value"].as_f64().filter(|h| *h > 0.0) {
         let bands = profile(&built.leaves, built.ground, height);
@@ -75,7 +84,7 @@ pub fn specimen(family: &Family) -> Result<Value, String> {
         m["crown_profile"] = json!(bands);
     }
     m["build_ms"] = json!(built.build_ms);
-    Ok(m)
+    m
 }
 
 /// A specimen's metrics by name: a stated number under its key, a
@@ -101,7 +110,8 @@ pub fn flat(metrics: &Value) -> Flat {
             out.insert(key.clone(), Some(value));
         }
         for part in [
-            "min", "median", "max", "stems", "foot", "from", "lean_deg", "short_by",
+            "min", "median", "max", "stems", "foot", "from", "lean_deg", "short_by", "low",
+            "middle", "high",
         ] {
             if let Some(value) = entry[part].as_f64() {
                 out.insert(format!("{key}.{part}"), Some(value));

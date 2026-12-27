@@ -11,6 +11,7 @@ mod fit;
 mod history;
 mod iterate;
 mod look;
+mod make;
 mod measure;
 mod pick;
 mod pictures;
@@ -50,7 +51,8 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   search <session> --row PATH[=LOW:HIGH]... [--fault T] [--view V] [--shot JSON] [--photo PNG] [--aim] [--gap] [--tries N] [--show K | --offer N,N...] [--seed N] [--metrics-only]
   pick <session> CANDIDATE [--search K] [--note T] [--metrics-only]
   look <session>
-  promote <session> [--dry-run]";
+  promote <session> [--dry-run]
+  serve --species DIR [--threads N] [--learn]";
 
 /// The point a command reads rows at: a session's HEAD, or the baseline
 /// preset where it names no session.
@@ -136,6 +138,7 @@ fn run(words: impl Iterator<Item = String>) -> Done {
         "pick" => pick::pick(&root, &args),
         "look" => look::look(&root, &args),
         "promote" => promote::promote(&root, &args),
+        "serve" => make::serve(&args),
         unknown => Err(Stop::Usage(format!("there is no command {unknown}"))),
     }
 }
@@ -145,6 +148,10 @@ fn main() {
         let why = "tune stopped on a fault of its own; stderr carries it";
         Err(reply::refuse("internal", why))
     });
+    // A server has spoken its own protocol, and its client is gone.
+    if matches!(done, Ok(Value::Null)) {
+        return;
+    }
     let (reply, code) = reply::answer(done);
     println!("{reply}");
     std::process::exit(code);

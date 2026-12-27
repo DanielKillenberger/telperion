@@ -125,3 +125,79 @@ pub fn equal_stems(tree: &Tree, axis: &[usize], ground: f64, height: f64) -> Val
     v["from"] = json!(share((1..LEVELS).find(parted).unwrap_or(LEVELS)));
     v
 }
+
+/// The parts of the crown a limb's angle is read in, from its foot up.
+const THIRDS: [&str; 3] = ["low", "middle", "high"];
+/// An axis is a limb from this share of the tree's height in length.
+const LIMB: f64 = 0.08;
+/// A limb's angle is read from its foot to this share of its length, so a tip
+/// that hangs or turns up does not decide it.
+const READ: f64 = 0.6;
+
+/// How far the limbs stand from upright, in degrees, in the lower, middle and
+/// upper third of the heights they leave the stem at: 0 is upright, 90 level,
+/// more hangs. Longer limbs weigh more. An axis is a limb when it leaves the
+/// trunk, or is an equal stem of a fork.
+pub fn limb_angle(tree: &Tree, axis: &[usize], order: &[usize], height: f64) -> Value {
+    let mut limbs = BTreeMap::<usize, Vec<usize>>::new();
+    for i in 1..tree.nodes.len() {
+        if axis[i] != 0 && order[i] <= 1 {
+            limbs.entry(axis[i]).or_default().push(i);
+        }
+    }
+    let mut read = Vec::new();
+    for nodes in limbs.values() {
+        let foot = tree.nodes[tree.nodes[nodes[0]].parent.unwrap() as usize].position;
+        let mut along = vec![0.];
+        for &i in nodes {
+            let from = tree.nodes[tree.nodes[i].parent.unwrap() as usize].position;
+            along.push(along[along.len() - 1] + (tree.nodes[i].position - from).length());
+        }
+        let length = along[along.len() - 1];
+        if length < LIMB * height {
+            continue;
+        }
+        let end = (along.iter().skip(1).position(|l| *l >= READ * length)).unwrap_or(0);
+        let run = tree.nodes[nodes[end]].position - foot;
+        let angle = run.x.hypot(run.z).atan2(run.y).to_degrees();
+        read.push((foot.y, angle, length));
+    }
+    let foot = read.iter().map(|l| l.0).fold(f64::INFINITY, f64::min);
+    let top = read.iter().map(|l| l.0).fold(f64::NEG_INFINITY, f64::max);
+    if read.is_empty() {
+        return missing("no limb leaves the trunk");
+    }
+    let mut out = json!({"status": "measured_proxy", "limbs": read.len()});
+    for (third, name) in THIRDS.iter().enumerate() {
+        let within = |l: &&(f64, f64, f64)| {
+            let share = if top > foot {
+                (l.0 - foot) / (top - foot)
+            } else {
+                0.
+            };
+            ((share * 3.) as usize).min(2) == third
+        };
+        let held: Vec<_> = read.iter().filter(within).collect();
+        let weight: f64 = held.iter().map(|l| l.2).sum();
+        if weight > 0. {
+            let sum: f64 = held.iter().map(|l| l.1 * l.2).sum();
+            out[*name] = json!(sum / weight);
+        }
+    }
+    out
+}
+
+/// The share of the leaves that may stand below the crown's foot.
+const STRAY: f64 = 0.02;
+
+/// The height above `ground` the crown begins at: all but a fiftieth of the
+/// leaves stand above it, so one shoot at the trunk's foot is no crown.
+pub fn clear_trunk(leaves: &Instances, ground: f64) -> Value {
+    let mut at: Vec<f64> = (0..leaves.len()).map(|i| leaves.position(i).y).collect();
+    if at.is_empty() {
+        return missing("no retained foliage");
+    }
+    let nth = (at.len() as f64 * STRAY) as usize;
+    let (_, y, _) = at.select_nth_unstable_by(nth, f64::total_cmp);
+    scalar((*y - ground).max(0.), "measured")
+}

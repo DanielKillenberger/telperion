@@ -33,6 +33,18 @@ pub fn measure(
     pre_cull: usize,
     kept: &Instances,
 ) -> Result<Value, String> {
+    measure_leaves(tree, wood, element, pre_cull, kept, 1)
+}
+/// `measure` with every `stride`th leaf measured for its own size, hang and
+/// area; where the crown stands is read off every leaf all the same.
+fn measure_leaves(
+    tree: &Tree,
+    wood: &[f32],
+    element: &Element,
+    pre_cull: usize,
+    kept: &Instances,
+    stride: usize,
+) -> Result<Value, String> {
     if tree.nodes.iter().any(|n| {
         !n.position.is_finite()
             || ![n.radius, n.start_radius, n.base_radius]
@@ -222,6 +234,11 @@ pub fn measure(
         Some(height) => form::equal_stems(tree, &axis, ground, height),
         None => missing("no height"),
     };
+    m["limb_angle_deg"] = match m["height_m"]["value"].as_f64().filter(|h| *h > 0.) {
+        Some(height) => form::limb_angle(tree, &axis, &order, height),
+        None => missing("no height"),
+    };
+    m["clear_trunk_m"] = form::clear_trunk(kept, ground);
     m["branch_count"] = scalar(lengths.len().saturating_sub(1), "estimated");
     m["branch_order"] = scalar(json!(histogram), "estimated");
     m["branch_lengths_m"] = scalar(json!(&lengths[1..]), "estimated");
@@ -275,7 +292,7 @@ pub fn measure(
             .unwrap_or(0.);
         hi - lo
     };
-    for (mat, &leaf) in kept.matrices().zip(&kept.leaves) {
+    for (mat, &leaf) in kept.matrices().zip(&kept.leaves).step_by(stride) {
         // A leaf shrunk to nothing draws nothing, so it has no size to measure.
         if kept.reference.scale(leaf) == 0. {
             continue;
@@ -361,6 +378,8 @@ pub fn measure(
             area += triangle;
         }
     }
+    area *= stride as f64;
+    projected *= stride as f64;
     if !area.is_finite() {
         return Err("non_finite: total area".into());
     }
@@ -514,6 +533,35 @@ pub fn specimen(family: &Family) -> Result<Specimen, String> {
     if roots.plate > 0. && roots.count > 0. && roots.reach > 0. {
         metrics["root_plate"] = root_plate(&tree, roots.plate * roots.count.min(1.).powi(3));
     }
+    Ok(Specimen {
+        metrics,
+        ground: tree.nodes.first().map_or(0.0, |n| n.position.y),
+        leaves: leaves.instances,
+        build_ms: o.stages.total_ms,
+    })
+}
+
+/// The leaves whose own size is measured where a thousand trees are compared.
+const SAMPLE: usize = 1500;
+
+/// `specimen` for a search, which grows a tree to read a dozen numbers: the
+/// wood is not meshed, so its height is its nodes', and a sample of the leaves
+/// stands for all of them in size, hang and area.
+pub fn outline(family: &Family) -> Result<Specimen, String> {
+    let request = Request {
+        leaves: true,
+        ..Request::default()
+    };
+    let built = pipeline::build(family, request).map_err(|e| e.to_string())?;
+    let (tree, o) = (built.skeleton.tree, built.outputs);
+    let (Some(leaves), Some(element)) = (o.leaves, o.element) else {
+        return Err("the request left an output out".into());
+    };
+    let node = |n: &telperion_core::tree::Node| [n.position.x, n.position.y, n.position.z];
+    let nodes: Vec<f32> = tree.nodes.iter().flat_map(node).map(|v| v as f32).collect();
+    let stride = leaves.instances.len().div_ceil(SAMPLE).max(1);
+    let kept = &leaves.instances;
+    let metrics = measure_leaves(&tree, &nodes, &element, leaves.placed, kept, stride)?;
     Ok(Specimen {
         metrics,
         ground: tree.nodes.first().map_or(0.0, |n| n.position.y),

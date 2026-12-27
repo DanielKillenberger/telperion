@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# The tree-maker server (docs/tree-maker.md) for one agent, held to a memory
+# limit so a heavy species can stop itself and never the computer.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+species=${TELPERION_SPECIES:-$HOME/.cache/telperion-species}
+tune=${TELPERION_TUNE:-target/ci/tune}
+[ -x "$tune" ] || cargo build --quiet --profile ci -p telperion-tune >&2
+limit=()
+if command -v systemd-run >/dev/null; then
+  limit=(systemd-run --user --scope --quiet -p "MemoryMax=${TREE_MAKER_MEMORY:-6G}" -p MemorySwapMax=0 --)
+fi
+exec "${limit[@]}" nice -n 10 "$tune" serve --species "$species" --threads "${TREE_MAKER_THREADS:-4}"
