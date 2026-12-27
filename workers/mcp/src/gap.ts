@@ -4,6 +4,7 @@
 
 import { PARAMETERS } from "../../../src/browser/parameters.generated";
 import { row } from "./catalogue";
+import { BOX, fits, formLink, NO_SETTING, TOO_EARLY, WRONG, type Reason } from "./form";
 import { github, repository, type Issue } from "./github";
 import { address, plain, title } from "./plain";
 import { alone, spend } from "./quota";
@@ -46,6 +47,9 @@ const WORDS = ["title", "fault", "missing", "cause", "organ", "seeds", "acceptan
 export const ROWS_MAX = 12;
 const SITE = "https://telperion.killenberger.com";
 
+/** Every parameter that exists, with its bounds. */
+const TODAY: Record<string, [number, number | null]> = Object.fromEntries(PARAMETERS.map(p => [p.path, [p.low, Number.isFinite(p.high) ? p.high : null]]));
+
 const words = (v: unknown): v is string => typeof v === "string" && !!v.trim();
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
@@ -71,7 +75,9 @@ export function answer(gap: Partial<Gap>, { subject, tries, judged }: Proof): { 
   }
   if (defects.length) return { status: "defect", notes: [...defects, ...missing] };
   if (!rows.some(({ path }) => tries[path as string]?.drawn)) missing.push("no row was drawn at its ends; call try_parameters with draw, for the row that comes nearest");
-  missing.push(...proposal(record(gap.proposal) ? gap.proposal : {}, subject.name, PARAMETERS.map(p => p.path)));
+  const proposed: Partial<Proposal> = record(gap.proposal) ? gap.proposal : {};
+  missing.push(...proposal(proposed, subject.name, TODAY));
+  if (words(proposed.row) && Object.hasOwn(TODAY, proposed.row) && !rows.some(({ path }) => path === proposed.row)) missing.push(`rows: ${proposed.row} is to reach further, so it has to be tried too`);
   return missing.length ? { status: "not_known", notes: missing } : { status: "engine_change", notes: [] };
 }
 
@@ -87,9 +93,11 @@ export const openGaps = async (env: Env): Promise<OpenGap[]> => (await github(en
   return parameter ? [{ number: i.number, title: i.title, parameter, url: i.html_url }] : [];
 });
 
+/** The address that opens the tree the gap was found on, or nothing. */
+const opened = ({ page }: Subject) => page && /^\/[\w\-./?=&%+~:,]*$/.test(page) ? SITE + page : "";
+
 /** The tree and its tries, which a new issue and a comment both hold. */
 function evidence(gap: Gap, { subject, tries, judged }: Proof): string {
-  const { page } = subject;
   const values = gap.values !== false;
   const named = `${plain(subject.name)}${subject.scientific ? ` (${plain(subject.scientific)})` : ""}`;
   const lines = [
@@ -99,7 +107,8 @@ function evidence(gap: Gap, { subject, tries, judged }: Proof): string {
     `- **Fault (${gap.severity}):** ${plain(gap.fault)}`,
     `- **Judge:** ${judged ? judged.map(plain).join("; ") : "not asked about this tree; the fault is named by the maker's AI client"}`,
   ];
-  if (values && page && /^\/[\w\-./?=&%+~:,]*$/.test(page)) lines.push(`- **Open it:** ${SITE}${page}`);
+  const opens = values && opened(subject);
+  if (opens) lines.push(`- **Open it:** ${opens}`);
   if (values) {
     const changed = Object.entries(subject.changed).slice(0, 60).map(([path, v]) => `\`${path.replace(/[^\w/]/g, "")}\` ${plain(String(v))}`);
     lines.push(`- **Values:** from ${plain(subject.base ?? "a tree of its own")}${changed.length ? ": " + changed.join(", ") : ", unchanged"}`);
@@ -113,12 +122,23 @@ function evidence(gap: Gap, { subject, tries, judged }: Proof): string {
   return [...lines, "", "| Parameter | Tried | Moved | Why it does not reach the tree |", "|---|---|---|---|", ...table].join("\n");
 }
 
+/** Why the parameters do not reach the tree, in the form's words. */
+const reasonOf = (gap: Gap): Reason => Object.hasOwn(TODAY, gap.proposal.row) ? TOO_EARLY : NO_SETTING;
+
+/** What is missing, and for a setting that stops too early how far it has to reach. */
+function exactly({ missing, proposal: { row: path, unit, low, high } }: Gap): string {
+  const today = TODAY[path];
+  return plain(missing) + (today ? ` \`${path}\` goes from ${today[0]} to ${today[1]} (${plain(unit)}). The tree needs ${low} to ${high}.` : "");
+}
+
+/** The body has the headings a report sent through the form has. */
 export function issue(gap: Gap, proof: Proof) {
-  const { row: path, meaning, unit, low, high } = gap.proposal;
+  const { row: path, meaning, unit, low, high } = gap.proposal, reason = reasonOf(gap);
   return { title: title("Engine gap: " + gap.title, 120), body: [
     gapMark(path), treeMark(proof.subject), "",
-    plain(gap.missing), "", evidence(gap, proof), "",
-    `**Proposed parameter:** \`${path}\` (${plain(unit)}, ${low} to ${high}; at 0 every tree is as today). ${plain(meaning)}`, "",
+    `### ${BOX.reason}`, "", reason, "", `### ${BOX.wrong}`, "", exactly(gap), "", `### ${BOX.address}`, "", evidence(gap, proof), "",
+    reason === TOO_EARLY ? `**Parameter to widen:** \`${path}\`. ${plain(meaning)}`
+      : `**Proposed parameter:** \`${path}\` (${plain(unit)}, ${low} to ${high}; at 0 every tree is as today). ${plain(meaning)}`, "",
     `- **Cause, not shape:** ${plain(gap.cause)}`,
     `- **An organ that exists:** ${plain(gap.organ)}`,
     `- **Different seeds:** ${plain(gap.seeds)}`,
@@ -154,17 +174,35 @@ async function place(env: Env, gap: Gap, proof: Proof, draft: ReturnType<typeof 
   return { status: "filed", filed: true, url: html_url };
 }
 
+/** The form with what is known filled in; a box that would make the link too long stays empty. */
+function form(env: Env, subject: Subject, values: boolean, wrong: string): string {
+  const at = values ? opened(subject) : "", tree = title(subject.name, 100);
+  const boxes = { title: `Cannot be grown yet: ${tree}`, tree, ...(at && { address: at }), wrong };
+  let url = formLink(repository(env), "1-tree", {}), filled = {};
+  for (const [box, text] of Object.entries(boxes)) {
+    const next = { ...filled, [box]: text }, link = formLink(repository(env), "1-tree", next);
+    if (fits(link)) [url, filled] = [link, next];
+  }
+  return url;
+}
+const BY_HAND = "Give the user the link in `form`. It opens our form on GitHub, filled in as far as a link can.";
+const choose = (reason: Reason) => `There they choose "${reason}" under "${BOX.reason}", because GitHub fills no choice from a link`;
+
 /** Checks the proof, shows the text, and files it once confirmed: a new issue, or a comment on the one that has the gap. */
 export async function fileGap(env: Env, gap: Gap, proof: Proof, who: string): Promise<object> {
   const said = answer(gap, proof);
-  if (said.status !== "engine_change") {
-    return { status: said.status, filed: false, notes: said.notes, next: said.status === "defect"
-      ? "A parameter that should act does nothing. That is a defect, not a gap: tell the user, who can report it as an ordinary bug."
-      : "Supply what is missing, growing and drawing the tries with try_parameters on the tree as it is now, and call again." };
+  if (said.status === "defect") {
+    return { status: "defect", filed: false, notes: said.notes, reason: WRONG, form: form(env, proof.subject, gap.values !== false, plain(said.notes[0])),
+      next: `A parameter that should act does nothing. That is a defect, not a gap: tell the user, who can report it. ${BY_HAND} ${choose(WRONG)}.` };
   }
-  const draft = issue(gap, proof);
-  const byHand = (why: string) => ({ status: "engine_change", filed: false, why, ...draft,
-    next: `Give the user this text; they can file it at https://github.com/${repository(env)}/issues/new` });
+  if (said.status !== "engine_change") {
+    return { status: said.status, filed: false, notes: said.notes,
+      next: "Supply what is missing, growing and drawing the tries with try_parameters on the tree as it is now, and call again." };
+  }
+  const draft = issue(gap, proof), reason = reasonOf(gap);
+  const byHand = (why: string) => ({ status: "engine_change", filed: false, why, reason, ...draft,
+    form: form(env, proof.subject, gap.values !== false, exactly(gap)),
+    next: `${BY_HAND} ${choose(reason)}, and paste \`body\` into the box "${BOX.details}".` });
   if (!env.GITHUB_TOKEN) return byHand("This server has no GitHub credential.");
   const work = async () => await place(env, gap, proof, draft, who) ?? byHand("Today's number of issues is used up.");
   try {

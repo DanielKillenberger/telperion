@@ -9,7 +9,8 @@ const PAGE = 100;
  *  GitHub leaves it off where the credential may not set labels. */
 export const LABEL = "cannot be grown yet";
 
-export const repository = (env: Env) => env.GITHUB_REPO ?? "DanielKillenberger/telperion";
+export const REPOSITORY = "DanielKillenberger/telperion";
+export const repository = (env: Env) => env.GITHUB_REPO ?? REPOSITORY;
 
 export function github(env: Env) {
   const base = `${env.GITHUB_API ?? "https://api.github.com"}/repos/${repository(env)}`;

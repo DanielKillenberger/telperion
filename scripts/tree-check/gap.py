@@ -23,22 +23,28 @@ from tries import REPO, catalogue, grow, iteration, load, session, tried, view
 SPECS = ".flow/specs"
 WRITTEN = ("title", "tree", "fault", "missing", "cause", "organ", "seeds", "acceptance")
 FAULT = re.compile(r"[A-Z]:(fatal|major):\S")
+# As the form on GitHub names them (.github/ISSUE_TEMPLATE/1-tree.yml).
+NO_SETTING, TOO_EARLY = "No setting for it", "A setting stops too early"
 NEAREST = 5  # specs that have to be answered by name before a new one is written
 
 
 def proposal(gap, rows):
-    """What the proposed parameter lacks."""
+    """What the proposed parameter lacks. One that exists may be asked to reach further."""
     new = gap.get("proposal") or {}
     lacks = [f"proposal: {k} is missing" for k in ("row", "meaning", "unit") if not new.get(k)]
     if lacks:
         return lacks
-    if not re.fullmatch(r"/[a-z]\w*(/\w+)+", new["row"]) or new["row"] in rows:
+    low, high = new.get("low"), new.get("high")
+    ranged = isinstance(low, (int, float)) and isinstance(high, (int, float))
+    if new["row"] in rows:
+        least, most = (rows[new["row"]] or {}).get("bounds", (-math.inf, math.inf))
+        if not (ranged and low <= least and most <= high and (low < least or most < high)):
+            lacks.append(
+                f"proposal: {new['row']} exists; give a range that holds its own and reaches further, or a new row"
+            )
+    elif not re.fullmatch(r"/[a-z]\w*(/\w+)+", new["row"]):
         lacks.append(f"proposal: {new['row']} is not a new row")
-    if not (
-        isinstance(new.get("low"), (int, float))
-        and isinstance(new.get("high"), (int, float))
-        and new["low"] <= 0 < new["high"]
-    ):
+    if new["row"] not in rows and not (ranged and low <= 0 < high):
         lacks.append(
             "proposal: a continuous range from `low` to `high` that holds 0, where the tree is as today"
         )
@@ -110,9 +116,12 @@ def answer(gap, root=REPO):
         lacks.append(f"picture: the iteration that comes nearest, with its {view(gap)}")
     lacks += pull(gap, root)
     lacks += proposal(gap, rows)
+    proposed = (gap.get("proposal") or {}).get("row")
+    if proposed in rows and proposed not in [entry["row"] for entry in gap["rows"]]:
+        lacks.append(f"rows: {proposed} is to reach further, so it has to be tried too")
     if lacks:
         return "not known", lacks, None
-    return destination(gap, specs(root))
+    return destination(gap, specs(root), proposed in rows)
 
 
 def pictured(gap, root, n):
@@ -132,12 +141,17 @@ def pull(gap, root):
     return out
 
 
-def destination(gap, held):
+def destination(gap, held, exists):
     """The answer once the proof is whole: the spec that has the gap, a new one, or
-    the specs that still have to be answered by name."""
+    the specs that still have to be answered by name. A finished spec that names a row
+    which `exists` built it, and says nothing on how far it should reach."""
     known, row = gap.get("known", {}), gap["proposal"]["row"]
     lacks = [f"known: there is no spec {slug}" for slug in known if slug not in held]
-    has_row = [s for s, (_, text) in held.items() if re.search(re.escape(row) + r"(?![\w/])", text)]
+    has_row = [
+        s
+        for s, (path, text) in held.items()
+        if re.search(re.escape(row) + r"(?![\w/])", text) and (unbuilt(path) or not exists)
+    ]
     asked = dict.fromkeys(has_row + nearest(gap, held))
     lacks += [f"known: is it {held[s][0]}? Answer `same`, or why not" for s in asked if not known.get(s)]
     same = [slug for slug, said in known.items() if said == "same"]
@@ -206,6 +220,9 @@ def line(gap, slug, today):
 
 def spec(gap, slug, root, today):
     new = gap["proposal"]
+    exists = new["row"] in catalogue(root)
+    acts = "reaches this far, by degree," if exists else "acts by degree"
+    today_as_before = "Every" if exists else "At 0 every"
     return f"""---
 id: {slug}
 title: {json.dumps(gap["title"])}
@@ -215,12 +232,14 @@ title: {json.dumps(gap["title"])}
 
 {gap["missing"]}
 
+**What stops it?** {TOO_EARLY if exists else NO_SETTING}.
+
 Found by the tree check on {today}. Parameters cannot reach it; the tries are below.
 
 ## Acceptance Criteria
 
 - **R1:** {gap["acceptance"]}
-- **R2:** `{new["row"]}` ({new["unit"]}, {new["low"]:g} to {new["high"]:g}) acts by degree on every tree. {new["meaning"]} At 0 every shipped preset's tree is as before.
+- **R2:** `{new["row"]}` ({new["unit"]}, {new["low"]:g} to {new["high"]:g}) {acts} on every tree. {new["meaning"]} {today_as_before} shipped preset's tree is as before.
 - **R3:** The tree of the evidence is drawn again beside a photograph, and the fault is gone.
 
 ## Boundaries

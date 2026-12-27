@@ -163,9 +163,32 @@ class Gap(unittest.TestCase):
         without(lambda g: g.update(picture=9), "picture")
         without(lambda g: g.update(fault="L:minor:a bit stiff"), "only a fatal or major")
         without(lambda g: g["proposal"].update(low=1), "holds 0")
-        without(lambda g: g["proposal"].update(row="/canopy/lift"), "not a new row")
+        without(lambda g: g["proposal"].update(row="/canopy/lift"), "exists; give a range")
         without(lambda g: g["proposal"].update(meaning="As the test tree does."), "names the species")
         without(lambda g: g.update(known={}), "wind-bends-twigs")
+
+    def test_a_row_that_stops_too_early_is_asked_to_reach_further(self):
+        self.gap["proposal"] |= {"row": "/canopy/lift", "low": -1, "high": 2}
+        # The finished spec that built the row says nothing on how far it should reach.
+        write(self.root + "/.flow/specs/zebra.md", "# Zebra\n\n## Acceptance\n\n`/canopy/lift` acts.\n")
+        self.assertEqual(self.said(), ("engine change", [], None))
+        sp.run(["git", "init", "-q", "-b", "work", self.root], check=True)
+        with unittest.mock.patch.object(gap, "picture", lambda source, target: write(target, "")):
+            path = gap.file(self.gap, self.root)
+        with open(f"{self.root}/{path}") as f:
+            text = f.read()
+        self.assertIn("**What stops it?** A setting stops too early.", text)
+        self.assertIn("`/canopy/lift` (rad, -1 to 2) reaches this far", text)
+        for n, (value, shape) in enumerate(((1, "a"), (2, "b"), (3, "c")), 1):
+            self.iteration(n, value, shape, "/canopy/whorl")
+        self.gap["rows"][0] |= {"row": "/canopy/whorl", "tries": [1, 2, 3]}
+        self.assertIn("has to be tried too", self.said()[1][0])
+
+    def test_the_reasons_are_those_of_the_form(self):
+        with open(f"{tries.REPO}/.github/ISSUE_TEMPLATE/1-tree.yml") as f:
+            form = f.read()
+        for reason in (gap.NO_SETTING, gap.TOO_EARLY):
+            self.assertIn(f"        - {reason}\n", form)
 
     def test_two_needs_that_pull_against_each_other_are_one_gap(self):
         for same in (1, "1"):
@@ -202,6 +225,7 @@ class Gap(unittest.TestCase):
         sp.run(["git", "-C", self.root, "symbolic-ref", "HEAD", "refs/heads/work"], check=True)
         path = gap.file(self.gap, self.root)
         self.assertEqual(path, ".flow/specs/open/a-leaf-turns-over-in-the-wind.md")
+        self.assertIn("**What stops it?** No setting for it.", spec_text(path))
         self.assertIn("| `/canopy/lift` | -1, -0.5, 0.5, 1 | the shape, no metric |", spec_text(path))
         # A second gap under the same title never writes over the first.
         first = spec_text(path)
