@@ -41,7 +41,8 @@ class Cases(unittest.TestCase):
 
     def test_proposal(self):
         for case in self.each("proposal"):
-            self.assertEqual(gap.proposal(case, dict.fromkeys(case["rows"])), case["missing"])
+            rows = {name: {"bounds": bounds} for name, bounds in case["rows"].items()}
+            self.assertEqual(gap.proposal(case, rows), case["missing"])
 
     def test_numbers(self):
         for case in self.each("beyond"):

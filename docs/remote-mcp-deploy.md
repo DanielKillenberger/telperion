@@ -64,8 +64,12 @@ session, row table and library validation as the page's own controls.
   `not_judged` with the reason. It knows the gaps filed as issues, not the
   specs in the repository.
 - `file_engine_gap` files only with tries the tab itself grew on the tree as it
-  stands, the nearest of them drawn at both ends. A parameter that should act and changes nothing is answered as a
-  `defect`. One proposed parameter is one issue; another tree with the gap is
+  stands, the nearest of them drawn at both ends. Its text names one reason, in the words and under the
+  headings of `.github/ISSUE_TEMPLATE/1-tree.yml` (`workers/mcp/src/form.ts`): `No setting for it` where a new
+  parameter is proposed, `A setting stops too early` where one that exists is to reach further. A parameter
+  that should act and changes nothing is answered as a `defect`, with the reason `A setting does the wrong
+  thing` and a link to the form, filled in, which the person sends. The same link comes with the text where the
+  server cannot file. What the link cannot hold is named, and copied from the text, or from `paste` for a defect. GitHub fills no choice from a link, so the reply says which reason to choose. One proposed parameter is one issue; another tree with the gap is
   a comment on it. The issue is public: the tool returns its text first and
   files it when called again with the code that came with the text. A new issue asks for the label
   `cannot be grown yet`, as people's own reports have it; GitHub leaves it off where the
