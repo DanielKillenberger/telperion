@@ -163,7 +163,7 @@ fn a_turned_crown_keeps_nothing_of_its_summer_transmission() {
     let Some(gpu) = common::gpu() else { return };
     let mut family = common::ordinary();
     family.age = 12.0;
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let family = at_season(family, 0.95, 1.0);
     let (min, max) = (tree.bounds.min, tree.bounds.max);
     let target = (min + max) * 0.5;

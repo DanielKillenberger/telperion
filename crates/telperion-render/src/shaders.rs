@@ -279,6 +279,18 @@ pub(crate) fn forest_blades(felt: bool) -> String {
     ))
 }
 
+/// What is the same all over each drawn leaf, worked out once a picture.
+pub(crate) fn forest_leaf_record() -> String {
+    lit(&format!(
+        "{LEAF}\n{CROWN_LEAF}\n{FELL}\n{}",
+        wgsl!(
+            "shaders/forest_wind.wgsl",
+            "shaders/forest_leaf.wgsl",
+            "shaders/forest_leaf_record.wgsl"
+        )
+    ))
+}
+
 /// The far petals and fruit, placed by the leaves' own stage.
 pub(crate) fn forest_flower() -> String {
     let leaves = forest_blades(false);
@@ -401,6 +413,7 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest wood", forest_wood()),
         ("forest foliage", forest_foliage()),
         ("forest foliage with felt", forest_blades(true)),
+        ("forest leaf record", forest_leaf_record()),
         ("forest flower", forest_flower()),
         ("forest shadow", forest_shadow()),
         ("wind grid", wgsl!("shaders/wind_grid.wgsl").to_owned()),

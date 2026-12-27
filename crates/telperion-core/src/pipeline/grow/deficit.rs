@@ -4,6 +4,7 @@
 use super::arena::{Arena, FlatCohorts};
 use super::mechanics::{solve_sections, AnnualSnapshot, SectionSolve};
 use super::traits::{ModelConstants, Traits};
+use crate::math::sort_by;
 
 pub fn finalize_reserve_and_exude(c_left: f64, arena: &Arena, traits: &Traits) -> (f64, f64) {
     let rho_c = traits.rho_c();
@@ -114,7 +115,7 @@ pub fn run_deficit_branch(
     let mut order_b: Vec<usize> = (0..n)
         .filter(|&i| arena.segs[i].alive() && n_rep[i] > 0)
         .collect();
-    order_b.sort_by(|&a, &b| {
+    sort_by(&mut order_b, |&a, &b| {
         let ma = p_mid[a] - c_be_mid[a];
         let mb = p_mid[b] - c_be_mid[b];
         mb.total_cmp(&ma)

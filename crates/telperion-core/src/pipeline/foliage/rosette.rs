@@ -46,7 +46,7 @@ use crate::rng::Rng;
 #[cfg(feature = "geometry")]
 use crate::Error;
 use crate::{
-    math::{Transcendental, Vec3},
+    math::{sort_by, Transcendental, Vec3},
     tree::Tree,
     Result,
 };
@@ -140,7 +140,8 @@ pub fn rosettes(tree: &Tree) -> Vec<Rosette> {
     let mut tips = tree.stem_apices();
     if !tree.branch_crowns.is_empty() {
         tips.extend(tree.branch_crowns.iter().map(|c| c.0 as usize));
-        tips.sort_unstable_by_key(|&i| tree.nodes[i].identity);
+        let identity = |i: usize| &tree.nodes[i].identity;
+        sort_by(&mut tips, |a, b| identity(*a).cmp(identity(*b)));
     }
     tips.into_iter()
         .map(|i| {

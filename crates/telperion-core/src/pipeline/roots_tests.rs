@@ -267,23 +267,19 @@ fn biomass_stays_within_coarse_root_ratio_even_at_extremes() {
         "coarseRootRatio=0.12: emitted collar modulus rel err {rel:.3e} >= 1e-9"
     );
 
-    // Physically overconstrained budget (`coarseRootRatio = 0.002` with `plate = 1.0, buttress = 30.0`,
-    // where even the minimal collar cone exceeds `0.002 * V_shoot`): must refuse explicitly rather
-    // than silently mutating `plate` or dropping roots.
-    let mut impossible = stress.clone();
-    impossible.traits.wood.coarse_root_ratio = 0.002;
-    let err = match pipeline::build(&impossible, Request::drawn()) {
-        Err(e) => e,
-        Ok(_) => panic!("physically overconstrained root plate vs coarseRootRatio must refuse"),
-    };
-    assert!(
-        matches!(err, Error::InvalidInput(_)),
-        "physically overconstrained root plate vs coarseRootRatio must refuse with InvalidInput, got {err:?}"
-    );
+    // Less wood than the smallest collar takes (`coarseRootRatio = 0.002`): all 16 roots
+    // stay, and the plate is what the wood affords.
+    let mut short = stress.clone();
+    short.traits.wood.coarse_root_ratio = 0.002;
+    let built = pipeline::build(&short, Request::drawn()).unwrap();
+    let poor = &built.skeleton.tree;
+    assert_eq!(poor.roots.iter().filter(|r| r.parent.is_none()).count(), 16);
+    assert!(roots_volume(&poor.roots, &flat_ground) <= 0.002 * shoot_volume(poor));
+    assert!(poor.root_plate() > 0.0 && poor.root_plate() < 1.0);
 
     // Explicit short-reach S2 check (`seed = 1, r0 = 0.2, count = 1, reach = 0.01`):
-    // minimum-scale bisection must never silently drop the primary to return an empty layout;
-    // when budget is below minimal collar volume it must refuse with InvalidInput.
+    // minimum-scale bisection must never silently drop the primary to return an empty layout,
+    // also where the budget is below the smallest collar's volume.
     let mut t_short = tree.clone();
     t_short.nodes[0].radius = 0.20;
     t_short.nodes[0].start_radius = 0.20;
@@ -297,9 +293,9 @@ fn biomass_stays_within_coarse_root_ratio_even_at_extremes() {
         forking: 0.0,
         ..RootTraits::default()
     };
-    let short_err = layout_roots(&t_short, &rt_short, 1e-5, &Collar::WOOD, 1)
-        .expect_err("short-reach overconstrained budget must refuse instead of returning empty");
-    assert!(matches!(short_err, Error::InvalidInput(_)));
+    let short_thin = layout_roots(&t_short, &rt_short, 1e-5, &Collar::WOOD, 1).unwrap();
+    assert_eq!(short_thin.len(), 1);
+    assert!(roots_volume(&short_thin, &flat_ground) <= 1e-5 * shoot_volume(&t_short));
     let short_ok = layout_roots(&t_short, &rt_short, 0.50, &Collar::WOOD, 1).unwrap();
     assert_eq!(
         short_ok.len(),

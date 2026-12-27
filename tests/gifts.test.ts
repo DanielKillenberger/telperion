@@ -10,6 +10,7 @@ import { designFromWords } from "../library/gift-words";
 import { CATALOGUE } from "../src/browser/presets.generated";
 import { webpSize } from "../library/gift-webp";
 import { local } from "./fixtures/library-env";
+import saved from "./fixtures/library-50684d316464c391.json";
 
 const fixture = (name: string) => new Uint8Array(readFileSync("tests/fixtures/gift/" + name));
 const face = fixture("face-512.webp");
@@ -115,6 +116,36 @@ describe("designing in words", () => {
     const oak = { family: CATALOGUE.find(e => e.id === "oregon-white-oak")!.family, species: "oregon-white-oak" };
     expect(designFromWords("give it golden leaves", oak).species).toBe("oregon-white-oak");
     expect(designFromWords("a golden tree", fresh).species).toBe("laurelin");
+  });
+
+  it("opens a draft an earlier release saved, then changes and plants it", async () => {
+    const lib = local();
+    const { token } = await minted(lib);
+    await designs(lib, token, "a cherry");
+    const older = saved["yoshino-cherry"];
+    lib.sql.prepare("UPDATE gifts SET family_json=?,seed=?,age=?").run(JSON.stringify(older), older.skeleton.seed, older.age);
+    const opened = await (await lib.call("gifts/" + token)).json();
+    expect(opened.family.bloom).toMatchObject({ displayPhase: 0.5, opens: 0.47 });
+    expect(opened.family.canopy).not.toHaveProperty("divergence");
+    expect((await designs(lib, token, "older")).status).toBe(200);
+    const changed = await (await lib.call("gifts/" + token)).json();
+    expect(changed.family.bloom).toEqual(opened.family.bloom);
+    expect((await plants(lib, token, { ...details, revision: changed.revision })).status).toBe(201);
+  });
+
+  it("refuses a design the core cannot open before it is saved, and a stored gift by its reason", async () => {
+    const lib = local(), { token } = await minted(lib);
+    await designs(lib, token, "a cherry");
+    const before = await (await lib.call("gifts/" + token)).json();
+    const rows = [["Low", 0.4], ["High", 0]].map(([end, value]) => ({ path: "/material/hueRange" + end, value }));
+    const refused = await draft(lib, token, { design: { rows }, revision: before.revision });
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toContain("leaf hue range");
+    expect(await (await lib.call("gifts/" + token)).json()).toEqual(before);
+    lib.sql.prepare("UPDATE gifts SET age=age+1").run();
+    const stored = await lib.call("gifts/" + token);
+    expect(stored.status).toBe(500);
+    expect((await stored.json()).error).toContain('"age" is');
   });
 
   it("holds the turn cap atomically and refuses with 429 after the last turn", async () => {

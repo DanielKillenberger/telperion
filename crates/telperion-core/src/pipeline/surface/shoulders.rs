@@ -5,7 +5,7 @@ use super::{
     Sample,
 };
 use crate::{
-    math::{smoothstep, Transcendental, Vec3},
+    math::{smoothstep, sort_by, Transcendental, Vec3},
     tree::Tree,
 };
 
@@ -219,7 +219,7 @@ fn prepare(tree: &Tree, paths: &Paths) -> crate::Result<Vec<CambialSite>> {
             }
         }
     }
-    out.sort_unstable_by_key(|s| s.first);
+    sort_by(&mut out, |a, b| a.first.cmp(&b.first));
     Ok(out)
 }
 pub(super) fn shape(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample]) {

@@ -42,6 +42,15 @@ fn every_shader_parses_and_validates() {
     assert!(failed.is_empty(), "{}", failed.join("\n\n"));
 }
 
+/// The program holds no shader's comments: every file comes in by `wgsl!`.
+#[test]
+fn no_shader_ships_its_comments() {
+    for (name, source) in crate::shaders::all() {
+        let told = source.lines().find(|l| remark(l.as_bytes()));
+        assert_eq!(told, None, "{name} is read by `include_str!`");
+    }
+}
+
 /// No WGSL file under `src` escapes the check: each is part of a source
 /// it validates.
 #[test]

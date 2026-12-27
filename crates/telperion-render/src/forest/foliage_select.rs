@@ -14,7 +14,7 @@ pub(crate) use pass::FoliagePassState;
 pub(super) use pass::{coarsest, drawn_pages};
 pub(crate) use pipeline::FoliageSelectPipelines;
 use slot::{FoliageSelectConfig, PACKED_LEAF_BYTES};
-pub(crate) use slot::{FoliageSelectSlot, DRAW_ARG_STRIDE};
+pub(crate) use slot::{FoliageSelectSlot, DRAW_ARG_STRIDE, DRAW_SLOT_BYTES};
 
 use crate::{
     device::{Gpu, RenderError, Result},
@@ -53,15 +53,19 @@ pub(crate) struct ForestFoliageSelector {
 }
 
 impl ForestFoliageSelector {
-    pub(crate) fn new(gpu: &Gpu) -> Self {
+    pub(crate) fn new(
+        gpu: &Gpu,
+        scene: &wgpu::BindGroupLayout,
+        tables: &wgpu::BindGroupLayout,
+    ) -> Self {
         let limits = gpu.device.limits();
         let storage_hard_limit = limits
             .max_buffer_size
             .min(limits.max_storage_buffer_binding_size)
             & !3;
         Self {
-            pipelines: FoliageSelectPipelines::new(gpu),
-            steady: FoliagePassState::new(gpu),
+            pipelines: FoliageSelectPipelines::new(gpu, scene, tables),
+            steady: FoliagePassState::recorded(gpu),
             fade: FoliagePassState::new(gpu),
             storage_hard_limit,
         }
@@ -170,6 +174,27 @@ impl ForestFoliageSelector {
     pub(crate) fn dispatch(&self, pass: &mut wgpu::ComputePass<'_>) {
         self.steady.dispatch(&self.pipelines, pass);
         self.fade.dispatch(&self.pipelines, pass);
+    }
+
+    /// Whether it draws leaves that have records, which the wind changes from
+    /// picture to picture though the same leaves are drawn.
+    pub(crate) fn records(&self) -> bool {
+        self.steady.records()
+    }
+
+    /// Works those records out; `scene` and `tables` are the frame's groups.
+    pub(crate) fn record(
+        &self,
+        pass: &mut wgpu::ComputePass<'_>,
+        scene: &wgpu::BindGroup,
+        tables: &wgpu::BindGroup,
+    ) {
+        if self.records() {
+            pass.set_pipeline(&self.pipelines.record);
+            pass.set_bind_group(0, scene, &[]);
+            pass.set_bind_group(1, tables, &[]);
+            self.steady.record(pass);
+        }
     }
 
     pub(crate) fn finish(&mut self, encoder: &mut wgpu::CommandEncoder) {
