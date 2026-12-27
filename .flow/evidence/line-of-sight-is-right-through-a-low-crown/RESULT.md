@@ -78,7 +78,7 @@ Each build alone in a process of its own, 13 processes a build in turn, after th
 | Spruce × 0.5 | −12 % | −40 % | −67 % |
 
 - 3,788 trees: spruces −7 % at 0 m and −4 % at 0.6 m, birches +5 % and +4 %.
-- `npm run bench:sight` three times: in the forest −4 to +4 % at 0 m and −4 to +8 % at 0.6 m, on one tree −13 to 0 %.
+- `npm run bench:sight` three times: in the forest −4 to +5 % at 0 m and −4 to +8 % at 0.6 m, on one tree −13 to 0 %.
 - Memory of a model: 0 % (spruce) to +13 % (rosemary), at most 33 KB; the date palm falls from 1,651 to 542 KB. The coarser grid is an eighth of the cells and has no table of its own, so a very small crown grows no more than that: 260 bytes on 3,245 for a pole of 3 × 129 × 3 cells.
 - `dist/sight.js`: 23,877 bytes, 13 % over master's 21,108.
 
@@ -86,7 +86,7 @@ One query with a 0.4 m ball, median, and what a model holds:
 
 | Birch | Oak | Spruce | Scots pine | Cherry | Beech | Willow | Date palm |
 |---|---|---|---|---|---|---|---|
-| 0.23 us | 0.24 us | 0.25 us | 0.30 us | 0.26 us | 0.25 us | 0.25 us | 0.57 us |
+| 0.20 us | 0.25 us | 0.25 us | 0.30 us | 0.31 us | 0.25 us | 0.25 us | 0.57 us |
 | 302 KB | 303 KB | 301 KB | 315 KB | 304 KB | 307 KB | 305 KB | 542 KB |
 
 Agreement and error of those eight: 96.7 % / 0.043, 95.7 / 0.036, 99.5 / 0.027, 96.2 / 0.041, 95.3 / 0.031, 98.2 / 0.029, 98.3 / 0.026, 98.2 / 0.013.
