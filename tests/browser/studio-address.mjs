@@ -109,9 +109,15 @@ const cases = {
     await page.evaluate(() => { window.__cachedOrbit = { yaw: 1, elevation: 0.6, distance: 4, target: [0, 2, 0] }; });
     const transition = type => page.evaluate(type =>
       dispatchEvent(new PageTransitionEvent(type, { persisted: true })), type);
+    await page.evaluate(() => {
+      window.__held = true;
+      document.querySelector('#gd-age').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    assert.equal(await page.locator('#gd-age').getAttribute('aria-valuetext'), '6 years');
     await transition('pagehide');
     assert.equal(await page.locator('.gd-canvas[data-built=true]').count(), 0);
     await transition('pageshow');
+    await page.evaluate(() => window.__release());
     await stands('Alder of ada');
     await page.waitForFunction(() => window.__restoredOrbit?.distance === 4);
     await close();

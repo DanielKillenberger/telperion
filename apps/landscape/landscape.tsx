@@ -340,6 +340,7 @@ function LandscapeViewer() {
         created.enableSmoothTransitions();
         if (Object.keys(sceneRowRef.current).length) {
           created.setScene(JSON.stringify(sceneRowRef.current));
+          created.setWindField(windField);
           syncCamera(cameraRef.current);
         } else {
           applyMood(DEFAULT_MOOD);

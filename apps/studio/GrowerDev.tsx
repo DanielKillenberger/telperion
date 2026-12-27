@@ -522,8 +522,8 @@ export function GrowerDev() {
   const cachedOrbit = useRef<{ subject: string; orbit: ReturnType<Stage["orbit"]> } | null>(null);
   useLayoutEffect(() => {
     if (!pageActive) {
-      if (place !== "sheet" && !two.holding && drawn === params) {
-        cachedOrbit.current = { subject: framedSubject.current ?? "", orbit: stageRef.current?.orbit() ?? null };
+      if (place !== "sheet" && !two.holding && framedSubject.current === metaRef.current.subject) {
+        cachedOrbit.current = { subject: framedSubject.current, orbit: stageRef.current?.orbit() ?? null };
       }
       pendingLight.current ??= scene ?? undefined;
       advanced.current = null;
