@@ -109,7 +109,7 @@ export function worth(at: Glance, taken: readonly Glance[]): number {
   const near = Math.min(1.5, ...taken.map(other => apart(at, other)));
   // A crown with next to nothing on it is a tree, seldom taken and hardly ever as the first.
   return near * full(at) + (looksOf(at).some(look => !had.has(look)) ? 0.4 : 0)
-    - Math.max(0, STRANGE - (at.strange ?? STRANGE)) - (taken.length ? 0 : 2 * (1 - full(at)));
+    - Math.max(0, STRANGE - (at.strange ?? STRANGE)) - (taken.length ? 0 : 1 - full(at));
 }
 
 /** Which of a sheet's trees to show large, but for the places already given: a

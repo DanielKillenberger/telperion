@@ -29,3 +29,15 @@ Hindered by: the command guard refuses any `>` whose target it takes for a home 
 Cost: three refused commands, about 3 minutes.
 
 Would have removed it: nothing in the repository; a local setup matter. Files are written with the editor's own tool instead.
+
+## 27 Dec 2026, about 14:00: times taken beside other people's work
+
+Measuring how soon twelve trees stand, with the machine at a load of 20 to 35 and the card shared. The same build gave 2.9 to 15 s a sheet, and the first draw's programs took 0.6 s once and 7 to 13 s another time. Cost: three repeated runs, about 12 minutes, and the 4 s of R4 could not be judged. What would remove it: a few quiet minutes named ahead for the one run that decides.
+
+## 27 Dec 2026, about 14:10: a colour that moved every leaf
+
+Bark colours and leaf shapes were drawn from one sequence of numbers, so a new bark colour gave every tree other leaves, and pictures already judged no longer matched their numbers. Cost: 10 minutes and two runs of 120 trees. Removed: colours have a sequence of their own.
+
+## 27 Dec 2026, through the day: three shells of a scratch page
+
+A scratch page outside the repository needs the workspace's aliases by hand (`@telperion/render/*`, its bindings, the Studio's folders), found one failed run at a time. Cost: about 15 minutes. What would remove it: one exported alias list that `vite.workspace.ts` and scratch servers both read whole. And cargo's lock on the build directory made a vitest run wait until it timed out once: two minutes.
