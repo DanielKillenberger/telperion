@@ -22,9 +22,10 @@ const SHEET: [(&str, &str); 11] = [
 ];
 /// Words of a context that say a leaf's length is not one blade's.
 const NO_BLADE: [&str; 4] = ["whole", "frond", "bipinnate", "rachis"];
-/// Words that say an angle is a frond's or a leaf stalk's, which no measure
-/// reads: it is judged by eye.
-const NO_LIMB: &str = "not limbs";
+/// Words that say an angle is a frond's, a leaf stalk's or an inner cane's,
+/// which no measure reads: it is judged by eye. Limbs are told apart by the
+/// height they leave the trunk at, and canes all leave the ground.
+const NO_LIMB: [&str; 3] = ["not limbs", "middle canes", "inner upright canes"];
 /// The narrowest range, as a share of its middle: one plant beside another.
 const NARROWEST: f64 = 0.15;
 /// The same of a count, which one of two seeds may miss by one.
@@ -80,7 +81,7 @@ pub fn of_sheet(sheet: &Value) -> Vec<Aim> {
         let field = &numbers[number];
         let context = field["context"].as_str().unwrap_or_default();
         let blade = name != "leaf_length_m" || !NO_BLADE.iter().any(|w| context.contains(w));
-        let limb = !context.contains(NO_LIMB);
+        let limb = !NO_LIMB.iter().any(|w| context.contains(w));
         let clear = name == "clear_trunk_m" && aims.iter().any(|a| a.name == "clear_share");
         let other = field["at_age"] == false && field["unit"] == "m";
         let crowded = field["grown"] == "forest" && ALONE.contains(&name);
@@ -148,6 +149,7 @@ mod tests {
             "clear_trunk_open_m": {"low": 1., "high": 20., "aim": 4., "unit": "m"},
             "clear_trunk_open_share": {"low": 0.05, "high": 0.2, "unit": "share"},
             "limb_angle_low_deg": {"low": 90, "high": 125, "context": "fronds, not limbs"},
+            "limb_angle_high_deg": {"low": 0, "high": 25, "context": "inner upright canes"},
             "leaf_length_m": {"low": 0.3, "high": 0.6, "unit": "m", "context": "whole leaf"}}));
         assert_eq!(held.keys().collect::<Vec<_>>(), ["clear_share"]);
     }
