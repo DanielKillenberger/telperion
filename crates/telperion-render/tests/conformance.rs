@@ -5,10 +5,16 @@
 use std::path::Path;
 
 use serde_json::{json, Value};
-use telperion_core::{mesh, params, rng::Rng};
+use telperion_core::{
+    math::Vec3,
+    mesh::{self, TreeMesh},
+    params,
+    rng::Rng,
+    Family,
+};
 use telperion_render::{
-    hero_pose, render, FrameStats, RenderError, Renderer, Submitted, DEPTH_FORMAT, GROUND_REACH,
-    MULTISAMPLE, STILL_FORMAT,
+    hero_pose, render, ForestRenderer, FrameStats, RenderError, Renderer, Submitted, TreePlacement,
+    DEPTH_FORMAT, GROUND_REACH, MULTISAMPLE, STILL_FORMAT,
 };
 
 mod common;
@@ -158,12 +164,20 @@ fn drew_the_tree(
     );
 }
 
+/// Old enough that every family flowers that will, young enough to stay small.
+const AGE: f64 = 16.0;
+
+/// Through the one-tree renderer and through the forest's, each family grown
+/// once: a species added to the catalogue is proven to draw in both with no
+/// code naming it.
 #[test]
 fn every_shipped_family_renders_through_the_one_path() {
     let Some(gpu) = gpu() else { return };
-    let mut renderer = Renderer::new(gpu, STILL_FORMAT);
+    let mut renderer = Renderer::new(gpu.clone(), STILL_FORMAT);
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
     for &(_, id, _, _) in params::CATALOGUE {
-        let family = params::by_identity(id).expect("the catalogue names a family it has");
+        let mut family = params::by_identity(id).expect("the catalogue names a family it has");
+        family.age = AGE;
         let tree = mesh::drawn(&family).expect("the core built the tree");
         let submitted = renderer.submit(&tree).expect("the tree fits the device");
         let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
@@ -174,7 +188,30 @@ fn every_shipped_family_renders_through_the_one_path() {
         );
         let curve = renderer.curve_bytes();
         drew_the_tree(id, &submitted, curve, florets(&tree), &still.stats);
+        stands_in_a_forest(&mut forest, id, &family, &tree);
     }
+}
+
+fn stands_in_a_forest(forest: &mut ForestRenderer, id: &str, family: &Family, tree: &TreeMesh) {
+    forest.clear();
+    let place = TreePlacement::new(Vec3::new(3.0, 0.0, -2.0), 0.7);
+    forest
+        .add_tree(tree, family, place)
+        .unwrap_or_else(|err| panic!("{id} was refused by the forest: {err:?}"));
+    let camera = hero_pose(place.world_bounds(tree.bounds), 1.0, GROUND_REACH);
+    let still = forest
+        .render(&camera, 128, 128)
+        .unwrap_or_else(|err| panic!("{id} did not render in the forest: {err:?}"));
+    let error = forest.frame_error();
+    assert!(error.is_none(), "{id} raised a GPU error: {error:?}");
+    assert!(
+        still.has_subject(),
+        "{id} came out as flat background: nothing of it was drawn"
+    );
+    assert!(
+        still.stats.instances > 0,
+        "{id} drew its wood and none of its crown"
+    );
 }
 
 #[ignore = "fn-198: the jitter is tuned to the scaffold presets' rows; only the engine presets build now, most of their jitters sit off a rail, and one run takes four minutes"]

@@ -52,8 +52,12 @@ INSTALL = f"cargo install cargo-nextest --version {NEXTEST} --locked"
 PARTS = 12
 TIMED = "rust-render-timing"
 TIMES_FRAMES = "binary(timing) | test(/^forest::cost_tests::/)"
+# The slowest of the render crate's tests that ask no card. GitHub runs them.
+UNDRAWN = " | ".join(("test(=forest::curve_arena::tests::cut::no_cut_crosses_a_grown_trunks_last_span)",
+                      "test(=forest::foliage_select::tests::a_conifer_shoot_keeps_its_cover_at_every_step_and_between_them)",
+                      "test(=forest::landscape::stand::tests::slope_root_retraction_keeps_every_root_within_3cm_of_valley_terrain)"))
 DRAWN = {
-    **{f"rust-render-{n}-of-{PARTS}": ("rust-render", ["-E", f"package(telperion-render) & not ({TIMES_FRAMES})", "--partition", f"slice:{n}/{PARTS}"])
+    **{f"rust-render-{n}-of-{PARTS}": ("rust-render", ["-E", f"package(telperion-render) & not ({TIMES_FRAMES} | {UNDRAWN})", "--partition", f"slice:{n}/{PARTS}"])
        for n in range(1, PARTS + 1)},
     TIMED: ("rust-render", ["-E", f"package(telperion-render) & ({TIMES_FRAMES})"]),
     "rust-tune-pictures": ("rust-tune", ["-E", "package(telperion-tune) & binary(pictures)"]),

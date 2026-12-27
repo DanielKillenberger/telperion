@@ -149,8 +149,9 @@ fn the_studio_and_the_forest_draw_more_moss_as_the_value_rises() {
         studio.set_family(&seeded(seed, v));
         render(&mut studio, &foot(), SIZE.0, SIZE.1).unwrap()
     });
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
     let forest = over_trees(|seed, v| {
-        let mut forest = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+        forest.clear();
         let stand = TreePlacement::new(Vec3::new(0.0, 0.0, 0.0), 0.0);
         forest.add_tree(&bole, &seeded(seed, v), stand).unwrap();
         forest.render(&foot(), SIZE.0, SIZE.1).unwrap()

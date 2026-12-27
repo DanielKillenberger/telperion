@@ -83,7 +83,23 @@ fn drawn_on(
 fn settle(forest: &mut ForestRenderer, subject: &Subject, distance: f64) {
     let window = subject.window(distance);
     let camera = eye(subject.tall(), distance, (window, 1.0));
+    let policy = judged_on(forest, (window, 1.0));
     settled(forest, &camera, window);
+    forest.policy = policy;
+}
+
+/// Judges trees by their share of the whole screen on a part of it, so many
+/// times as large. Returns the policy to put back.
+fn judged_on(forest: &mut ForestRenderer, (screen, larger): ([u32; 2], f64)) -> TierPolicy {
+    let own = forest.policy;
+    let share = larger * f64::from(SCREEN[1]) / f64::from(screen[1]);
+    forest.policy = TierPolicy {
+        hero_px: own.hero_px * share,
+        mid_px: own.mid_px * share,
+        horizon_px: own.horizon_px * share,
+        ..own
+    };
+    own
 }
 
 /// What a tree is drawn with follows the view within six frames.
@@ -120,6 +136,7 @@ fn lit_by(
     scenes: &[SceneRow],
 ) -> Vec<Seen> {
     let camera = eye(tall, distance, (screen, larger));
+    let policy = judged_on(forest, (screen, larger));
     let mut before = None;
     let mut picture = |scene, mode, nearer| {
         forest.set_scene(scene);
@@ -142,6 +159,7 @@ fn lit_by(
     let petals = (finest > 1.0).then(|| Rc::new(picture(scenes[0], black, 1.0)));
     let black = Rc::new(picture(scenes[0], black, finest));
     PETALS_NEARER.set(1.0);
+    forest.policy = policy;
     let seen = |lit| Seen {
         size: screen,
         lit,
@@ -405,7 +423,9 @@ fn past_its_bar(
         // than it truly is. So a tree unlike it may be like its close-up, or
         // lie between the two.
         let close = scenes.map(|scene| LazyCell::new(move || subject.close_up(scene, distance)));
-        for (way, forest) in &mut ways {
+        // Smaller on screen it is no near one: both ways draw the same.
+        let near = subject.tall() * metre(distance) > 0.9 * policy.hero_px;
+        for (way, forest) in ways.iter_mut().skip(usize::from(!near)) {
             let factors = [(1.0, &finest), (COARSER, &begun)];
             for (c, (coarser, [filled, bright])) in factors.into_iter().enumerate() {
                 forest.coarser = coarser;

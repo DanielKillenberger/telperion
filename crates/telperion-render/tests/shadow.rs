@@ -60,7 +60,9 @@ fn every_preset_has_default_casters_fixed_under_orbit_and_row_changes() {
         Preset::EuropeanBeech,
         Preset::DatePalm,
     ] {
-        let tree = mesh::drawn(&preset.parameters()).unwrap();
+        let mut family = preset.parameters();
+        family.age = 16.0;
+        let tree = mesh::drawn(&family).unwrap();
         renderer.set_scene(SceneRow::default());
         renderer.submit(&tree).unwrap();
         let camera = hero_pose(renderer.bounds().unwrap(), 1.0, GROUND_REACH);
