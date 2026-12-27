@@ -6,3 +6,8 @@
 /two-trees/* /index.html 200
 # Pages redirects an .html rewrite to its short URL, losing the gift token.
 /gift/* /gift 200
+
+/grove /landscape 301
+/grove/ /landscape 301
+/grove.html /landscape 301
+/studio /index.html 200

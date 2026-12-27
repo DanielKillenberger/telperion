@@ -19,9 +19,9 @@ async function walk(kind) {
   const page = await context.newPage(), errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const button = name => page.getByRole("button", { name, exact: true });
-  const main = page.locator(".find-acts .claim");
+  const main = page.locator("[popovertarget=walk-options]");
   const stands = async says => {
-    await page.waitForFunction(() => document.querySelector(".find-still") || document.querySelector(".find-acts .claim:enabled"), null, { timeout: 90_000 });
+    await page.waitForFunction(() => document.querySelector(".find-still") || document.querySelector(".walk > button:first-child:enabled"), null, { timeout: 90_000 });
     if (await page.locator(".find-still").count()) throw Error("INCONCLUSIVE: no WebGPU adapter");
     await main.filter({ hasText: says }).waitFor();
   };
@@ -29,38 +29,40 @@ async function walk(kind) {
 
   // The way back keeps the sheet's place.
   await page.goto(url.href);
-  await page.locator("[data-find=o44]").scrollIntoViewIfNeeded();
+  await page.locator("[data-find=o48]").scrollIntoViewIfNeeded();
   const scrolled = () => page.locator(".finds").evaluate(sheet => Math.round(sheet.scrollTop));
   const before = await scrolled();
-  await page.locator("[data-find=o44]").click();
-  await stands("Claim this tree");
-  assert.match(await path(), /^\/find\/o44/);
+  await page.locator("[data-find=o48]").click();
+  await stands("Keep or claim");
+  assert.match(await path(), /^\/find\/o48/);
   await button("All trees").click();
   assert.equal(await scrolled(), before);
   assert.equal(await path(), "/");
 
   // A find taken into the Studio, left for another and come back to is still a find there.
   await page.locator("[data-find=o25]").click();
-  await stands("Claim this tree");
-  await button("Shape it").click();
-  await page.locator(kind === "phone" ? ".phone-name" : ".summary").first().waitFor();
-  await button("Explore").click();
+  await stands("Keep or claim");
+  await button("Shape").click();
+  await page.locator("#drawer").waitFor();
+  await button("Back to trees").click();
   await page.locator("[data-find=o26]").click();
-  await stands("Claim this tree");
-  await button("Known trees").click();
-  await page.waitForTimeout(1500);
-  if (kind === "phone") await page.locator('.phone-menu').click();
+  await stands("Keep or claim");
+  await page.goBack();
+  await page.goBack();
+  await page.locator("#drawer").waitFor();
+  await button("Tree actions").click();
   await page.getByRole("button", { name: "Add to library" }).first().click();
   await page.getByText("This tree is as you found it.").waitFor();
   await button("Go and claim it").click();
-  await stands("Claim this tree");
+  await stands("Keep or claim");
   assert.match(await path(), /^\/find\/o25/);
 
   // Named and claimed; its link opens the same tree for everybody.
   const seed = Date.now() % 2 ** 31, name = `Lantern ${seed}`;
   await page.goto(`${url.href}find/o07?seed=${seed}`);
-  await stands("Claim this tree");
+  await stands("Keep or claim");
   await main.click();
+  await button("Claim this tree").click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Its name").fill(name);
   await dialog.getByLabel("Found by").fill("Mira");
@@ -72,12 +74,12 @@ async function walk(kind) {
   await page.locator(".find-name h2").filter({ hasText: name }).waitFor();
   const link = url.origin + await path();
   await page.goto(link);
-  await stands("Shape it further");
+  await stands("Options");
   assert.equal(await page.locator(".find-name h2").textContent(), name);
 
   // Somebody else who finds it reads whose it is.
   await page.goto(`${url.href}find/o07?seed=${seed}`);
-  await stands("Shape it further");
+  await stands("Options");
   assert.match(await page.locator(".find-name").textContent(), new RegExp(`${name}.*Found by Mira`));
 
   // It stands on the shelf of finds and on no other.

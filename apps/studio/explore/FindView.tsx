@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AgeNumber, AgeSlider, Icon } from "../Dock";
+import { createPortal } from "react-dom";
+import { Opening } from "./Opening";
+import { Icon } from "../Dock";
 import { day, type Claimed, type Kin } from "./session";
 import { years } from "./sources";
 
@@ -9,6 +11,7 @@ export interface Named { name: string; by?: string }
 export interface FindViewProps {
   phone: boolean;
   /** The picture it was opened by, shown until the tree itself stands. */
+  window?: HTMLElement | null;
   picture?: string;
   /** What stood here before it, which fades into this tree once it stands. */
   veil?: string;
@@ -43,10 +46,10 @@ export interface FindViewProps {
 /** A find where the browser can grow none: its picture, and why it is only that. */
 export function StillFind({ picture, back }: { picture?: string; back(): void }) {
   return <>
-    {picture && <img className="find-picture still" src={picture} alt=""/>}
+    {picture ? <img className="find-picture still" src={picture} alt="Tree preview"/> : <div className="starting">No preview is available for this tree.</div>}
     <div className="find-top find-still">
       <button className="glass round-end" aria-label="All trees" onClick={back}><Icon name="back"/><span>All trees</span></button>
-      <div className="find-name"><p role="status">This browser cannot grow this tree: that needs WebGPU, which a current Chrome, Edge or Safari has.</p></div>
+      <div className="find-name"><p role="status">This is a still picture. Growing and editing need a browser with WebGPU.</p></div>
     </div>
   </>;
 }
@@ -60,24 +63,22 @@ export function FindView(p: FindViewProps) {
   const claim = typeof p.claimed === "object" ? p.claimed : null;
   const free = !p.named && p.claimed === "nobody";
   const size = p.doing ?? `${years(p.age)} old${p.height ? `, ${p.height < 10 ? p.height.toFixed(1) : Math.round(p.height)} m tall` : ""}`;
-  const name = claim?.name ?? p.named?.name ?? (free ? "No name yet" : "A tree on its own");
+  const name = claim?.name ?? p.named?.name ?? "Unnamed tree";
   const by = claim && `Found by ${claim.author}, ${day(claim.at)}`;
   const kin = !p.named && p.kin && `Nearest known tree by shape: ${p.kin.shape}. By leaf: ${p.kin.leaf}.`;
   const close = () => { p.closer(!near); setNear(!near); };
-  const main = claim || p.named ? <button className="accent claim" onClick={p.shape}><Icon name="grow"/>Shape it further</button>
-    : <button className="accent claim" disabled={!p.standing || p.claimed === null} onClick={p.claim}><Icon name="flag"/>Claim this tree</button>;
   return <>
-    {!stood && p.picture && <img className="find-picture" src={p.picture} alt=""/>}
+    {p.picture && p.window && createPortal(<Opening gone={stood} src={p.picture}/>, p.window)}
     {p.veil && <img className="find-picture veil" data-gone={stood || undefined} src={p.veil} alt=""/>}
     <div className="find-top" data-covers>
       <button className="glass round-end" aria-label={p.from} onClick={p.back}><Icon name="back"/><span>{p.from}</span></button>
       <div className="find-name">
         <h2>{name}</h2>
+        {!p.named && !claim && <p className="kin">{kin ? "Closest shape · " + p.kin?.shape : " "}</p>}
         {by && <p className="by"><span>{by}.</span> <span>A find, not a species.</span></p>}
         {p.named?.by && <p>By {p.named.by}.</p>}
-        <p role="status">{size}{free && !p.phone && !p.doing && ". Nobody has claimed it yet."}</p>
-        {!p.phone && kin && <p>{kin}</p>}
-        {!p.named && p.claimed === "unknown" && <p>The library does not answer, so its name, if it has one, is not known.</p>}
+        <p role="status">{size}</p>
+
         {p.trouble && <p className="moved" role="alert">{p.trouble}</p>}
         {p.moved && <p className="moved">The known trees have changed since this link was made, so this may be another tree.</p>}
       </div>
@@ -88,20 +89,16 @@ export function FindView(p: FindViewProps) {
       {p.step.before && <button className="glass step before" aria-label="The tree before" onClick={p.step.before}><Icon name="before"/></button>}
       {p.step.after && <button className="glass step after" aria-label="The next tree" onClick={p.step.after}><Icon name="after"/></button>}
     </>}
-    {p.trail ? p.trail(size) : <section className="glass find-bar" aria-label="This tree" data-covers>
-      {p.phone && kin && <p className="find-kin">{kin}</p>}
-      <div className="find-on">
-        <button disabled={!p.standing} title="Small steps away from it, in many directions" onClick={p.like}><Icon name="like"/>More like this</button>
-        <button disabled={!p.standing} title="On and on in one direction" onClick={p.further}><Icon name="far"/>Further out</button>
-        <button disabled={!p.standing} title="The same tree at other ages and from other seeds" aria-label="Ages and siblings"
-          onClick={p.beside}><Icon name="sides"/>{p.phone ? "Siblings" : "Ages and siblings"}</button>
-      </div>
-      <div className="find-age"><div className="line"><AgeNumber age={p.age} onChange={p.setAge}/></div><AgeSlider age={p.age} onChange={p.setAge}/></div>
-      <div className="find-acts">
-        <button aria-pressed={p.kept} disabled={!p.standing} title={p.kept ? "Kept on this device. Press to let it go." : "Keep it on this device, without publishing it"}
-          onClick={p.keep}><Icon name="keep"/>{p.kept ? "Kept" : "Keep it"}</button>
-        {!claim && !p.named && <button title="Change it by hand with the Studio's tools" onClick={p.shape}><Icon name="grow"/>Shape it</button>}
-        {main}
+    {p.trail ? p.trail(size) : <section data-covers className="walk" aria-label="This tree">
+      <button className="glass" disabled={!p.standing} onClick={p.like}><Icon name="like"/>More like this</button>
+      <button className="glass" popoverTarget="walk-options" aria-label={free ? "Keep or claim" : "Options"}>{free ? "Keep or claim" : "Options"}</button>
+      <div id="walk-options" popover="auto" onClick={e => { if ((e.target as Element).closest("button")) e.currentTarget.hidePopover(); }}>
+        {kin && <p>{kin}</p>}
+        {!p.named && p.claimed === "unknown" && <p>Library unavailable</p>}
+        <button disabled={!p.standing} onClick={p.further}><Icon name="far"/>Further out</button>
+        <button disabled={!p.standing} onClick={p.beside}><Icon name="sides"/>Ages and siblings</button>
+        <button aria-pressed={p.kept} disabled={!p.standing} onClick={p.keep}><Icon name="keep"/>{p.kept ? "Kept" : "Keep it"}</button>
+        {!claim && !p.named && <button disabled={!p.standing || p.claimed === null} onClick={p.claim}><Icon name="flag"/>Claim this tree</button>}
       </div>
     </section>}
   </>;

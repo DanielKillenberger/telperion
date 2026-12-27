@@ -17,7 +17,7 @@ import { near, type Keep } from "./steps";
 export const SHEET = 12;
 
 /** A tree on a sheet. One without a picture says in `note` why it has none. */
-export interface Tile { key: string; picture: string; find?: Find; glance?: Glance; place?: number; label?: string; note?: string }
+export interface Tile { relative?: string; undo?(): void; species?: { name: string; note: string }; key: string; picture: string; find?: Find; glance?: Glance; place?: number; label?: string; note?: string }
 /** A tree still to be grown. One with a `place` is wanted there and nowhere else. */
 export interface Wanted { key: string; params: GrowerParams; place?: number; label?: string }
 

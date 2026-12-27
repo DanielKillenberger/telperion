@@ -1,3 +1,5 @@
+import { placeVisitor, type Visitor } from "./visitor";
+import type { CameraPose } from "@telperion/render/camera";
 import { presetById } from "telperion/presets";
 import { wire } from "telperion/internal/wire";
 import { WebForestRenderer } from "@telperion/render/bindings";
@@ -446,6 +448,7 @@ export async function growValley(
   metrics: GrowthMetrics,
   initialLoad: boolean,
   gifts: Promise<readonly ValleyGift[]> = Promise.resolve([]),
+  visit?: { tree: Visitor; look(pose: CameraPose): void },
 ): Promise<boolean> {
   const started = performance.now();
   for (const mark of performance.getEntriesByType("mark")) {
@@ -469,6 +472,7 @@ export async function growValley(
   if (!isCurrent()) return false;
   trees.push(...planted.map(({ family, placement, gift }) => ({ family, placement, horizon: gift.age })));
   neighbors.push(...giftNeighbors(planted, specs));
+  const pose = visit && placeVisitor(trees, specs, visit.tree, innerWidth / innerHeight);
   const lastYear = Math.max(...trees.map((tree) => tree.horizon));
   const total = trees.reduce((sum, tree) => sum + tree.horizon, 0);
   const growth = new ForestGrowth(pool, trees, neighbors, metrics, specIds);
@@ -486,6 +490,7 @@ export async function growValley(
   if (!isCurrent()) return abandoned();
   if (!initialLoad) renderer.clear();
   renderer.loadLandscapeTerrain(count);
+  if (pose) visit?.look(pose);
   renderer.clearUndergrowth();
   renderer.setCinemaGrade(true);
   growth.sprouted = (id, treeId) => {
@@ -504,7 +509,7 @@ export async function growValley(
       lastHud = now;
       onProgress({
         current: metrics.growthStepsApplied, total, annual: true,
-        label: `Growing competing forest · Year ${metrics.maxTreeAge} / ${lastYear}`,
+        label: `Growing the forest · Year ${metrics.maxTreeAge} / ${lastYear}`,
       });
     }
   }

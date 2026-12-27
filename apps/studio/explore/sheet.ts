@@ -90,6 +90,7 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
       const at = stage(), on = canvas();
       signal.throwIfAborted();
       if (!at || !on) throw Error("The stage is gone");
+      at.setFigure(false);
       square(at, on);
       at.submitStudio(toFamily(find.params), new Uint8Array(packet));
       at.frame();

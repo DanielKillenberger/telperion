@@ -6,7 +6,7 @@ import { WebStudioWorker } from "@telperion/render/bindings";
 import { loadModule } from "@telperion/render/module";
 import { toFamily } from "@telperion/render/family";
 import { fromRecipe } from "../trees";
-import { DRAWN_KEYS } from "./address";
+import { DRAWN_KEYS, OPENING_KEYS } from "./address";
 import { asFound, type Opening } from "./finds";
 import { stands } from "./stands";
 
@@ -20,6 +20,11 @@ beforeAll(loadModule);
 describe("the opening sheet's pictures", () => {
   it("are all there, beside every known tree's shape", () => {
     expect(opening.finds.map(find => find.key)).toEqual(DRAWN_KEYS);
+    expect(existsSync(at(OPENING_KEYS[0] + ".webm"))).toBe(true);
+    for (const tree of opening.known) {
+      expect(existsSync(at("t_" + tree.id + ".webp"))).toBe(true);
+      expect(tree.moods).toBeDefined();
+    }
     expect(opening.known.map(tree => tree.id)).toEqual(PRESETS.map(tree => tree.id));
   });
 

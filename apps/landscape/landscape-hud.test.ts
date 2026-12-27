@@ -7,7 +7,7 @@ import { LandscapeHud } from "./landscape-hud";
 it.each([true, false])("keeps gusts available in calm with wind field %s", windField => {
   const noop = () => {};
   const html = renderToStaticMarkup(createElement(LandscapeHud, {
-    hud: { fps: 0, frameMs: 0, gpuMb: 0, stats: EMPTY_STATS },
+    debug: true, hud: { fps: 0, frameMs: 0, gpuMb: 0, stats: EMPTY_STATS },
     progress: null, density: 64, mood: "golden", windStrength: 0, windField,
     tourPlaying: false, tourTime: 0, duration: 30, hudHidden: false,
     onToggleTour: noop, onSeekTour: noop, onSelectDensity: noop, onSelectMood: noop,

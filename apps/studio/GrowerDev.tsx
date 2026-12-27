@@ -38,7 +38,7 @@ import {
   randomSeed,
 } from "@telperion/render/params";
 import { LimbPoke, PokeModes, pushState, useLimbPoke } from "./LimbPoke";
-import { PhoneTop, SheetHead, usePhone } from "./Phone";
+import { SheetHead, usePhone } from "./Phone";
 import { PhoneStudio } from "./PhoneStudio";
 import { CollidersControl, useColliders } from "./CollidersControl";
 import { ExportDialog } from "./ExportDialog";
@@ -52,11 +52,13 @@ import { Lighting, LightingRigSwitcher, Telemetry } from "./Lighting";
 import { LightCycle, PairBar, PairTop, useTwoTrees } from "./TwoTrees";
 import { cycleOf, presetOf } from "./two-trees";
 import { Explorer, mixture, transfer, useExplorer, Weights } from "./Explorer";
+import { photograph } from "./explore/edits";
 import { Screens } from "./explore/Screens";
 import { findOf, isUnnamed, sameKind, standing, type Find } from "./explore/finds";
 import { routeOf, useExplore } from "./explore/session";
-import { Bar } from "./explore/Sheet";
-import { Dock, Icon, type StageControls } from "./Dock";
+import { clearing } from "./explore/picture";
+import { Header } from "../site/Header";
+import { Icon, type StageControls } from "./Dock";
 import { Environment, EnvironmentBar, SceneSwitch } from "./EnvironmentPanel";
 import { summary } from "./environment";
 import { isOpen, OPEN_SKY } from "@telperion/render/environment";
@@ -64,9 +66,9 @@ import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck } from "./HumanCheck";
 import { unchanged } from "./add-tree";
-import { ReportDialog } from "./Report";
+import { ReportDialog } from "./ReportDialog";
 import { LibraryCard, LibraryDialog, type Hold, type LibraryMode } from "./Library";
-import { entryOf, libraryTree, sourceTree } from "./trees";
+import { entryOf, libraryTree, recipe, sourceTree } from "./trees";
 import { focusCarving, plantedTree, portraitFor, remoteKey, showCarving, type RemoteTree } from "./planted-tree";
 import { Breadcrumbs, ShareButton } from "./Breadcrumbs";
 import {
@@ -89,6 +91,7 @@ import "./grower-dev.css";
 import "./export.css";
 import "./phone.css";
 import "./explore/explore.css";
+import "./workspace.css";
 
 /** A build this cheap, in milliseconds, runs on every notch of a dial;
  *  a dearer one waits `BUILD_SETTLE_MS` after the last notch. About
@@ -129,13 +132,14 @@ export function GrowerDev() {
   const [growable, setGrowable] = useState(false);
   const [buildError, setBuildError] = useState<string | null>(null);
   // Restore the entire last successful request after a refusal.
+  const [drawn, setDrawn] = useState<GrowerParams | null>(null);
   const [working, setWorking] = useState<GrowerParams | null>(null);
   const [tab, setTab] = useState<StudioTab>(() =>
     initialLink.route.mode === "blend" ? "Blend" : initialLink.route.mode === "tree" ? initialLink.route.tab : "Trees",
   );
   const [mobile, setMobile] = useState(() => matchMedia("(max-width: 960px)").matches);
   const [open, setOpen] = useState(() =>
-    first?.panelHidden ? false : !mobile,
+    !first?.panelHidden && tab !== "Trees",
   );
   const initialRemote = remoteKey(initialLink.route);
   /* A library tree a link asks for, until it stands and its address is its own; or a gift. */
@@ -335,10 +339,6 @@ export function GrowerDev() {
     loadAttempt,
   );
   const exploring = studio && tab === "Blend";
-  /* The Studio's tree, and the find it is, as last seen there: put back on the
-     way to it where another find has taken its place. */
-  const known = useRef({ params: edited, find, gone: false });
-  if (studio) known.current = { params: edited, find, gone: false };
   // A blend with an unresolved corner is no tree: the one last open stays on stage.
   const params = exploring && explorer.params || edited;
   // A blend whose species are here waits for the core alone: the tree last
@@ -534,6 +534,8 @@ export function GrowerDev() {
       // A playback from a year under the open sky ends on the tree alone.
       setShaped(grown !== undefined && (!isOpen(grown.environment) || grown.seek !== undefined));
       const rev = ++revisionRef.current;
+      const current = () => revisionRef.current === rev;
+      stageRef.current?.shown(current).then(() => { if (current()) setDrawn(next); }, () => {});
       const meta = metaRef.current;
       const baseName = meta.exploring
         ? "Tree-Space Blend"
@@ -663,12 +665,22 @@ export function GrowerDev() {
       morphRef.current?.cancel();
       return;
     }
-    stageRef.current?.setView(exploring || !studio ? "whole" : view);
-  }, [view, ready, exploring, studio]);
+    stageRef.current?.setView(exploring || place === "sheet" ? "whole" : view);
+  }, [view, ready, exploring, place]);
+
+  useLayoutEffect(() => {
+    if (ready && place !== "sheet") stageRef.current?.setFigure(true);
+  }, [ready, place]);
 
   /* The sheet has the canvas: the tree that stood there is gone from it. */
   useEffect(() => {
     if (place !== "sheet") return;
+    const live = stageRef.current;
+    if (live) {
+      const dusk = { ...live.scene(), ...clearing };
+      live.setScene(dusk);
+      setScene(dusk);
+    }
     if (heldRef.current !== null) release(heldRef.current);
     framedSubject.current = "";
     setWorking(null);
@@ -685,6 +697,7 @@ export function GrowerDev() {
     }
     const stage = stageRef.current;
     if (!stage) return;
+    if (place !== "known") stage.setScene({ ...stage.scene(), ...clearing });
     const base = stage.scene();
     if (pendingWindRef.current > 0 && Math.abs((base.windStrength ?? 0) - pendingWindRef.current) > 1e-4) {
       const next = { ...base, windStrength: pendingWindRef.current };
@@ -814,15 +827,15 @@ export function GrowerDev() {
 
   const count = useMemo(() => exploring ? 0 : controls(params.preset).flatMap(g => g.controls)
     .filter(c => changed(c, params.family, params.preset)).length, [params, exploring]);
-  const tree = useMemo(() => exploring ? "Tree-Space Blend" : place === "find" && !params.library ? "Unnamed tree" : giftId ? gift?.name ?? "Gift tree"
-    : params.library?.name ?? sourceTree(params)?.name, [params, exploring, giftId, gift, place]) ?? look.opened?.name ?? "Custom tree";
+  const tree = useMemo(() => exploring ? "Tree-Space Blend" : find && !params.library && !count && isUnnamed(params) ? "Unnamed tree" : giftId ? gift?.name ?? "Gift tree"
+    : params.library?.name ?? sourceTree(params)?.name, [params, exploring, giftId, gift, find, count]) ?? look.opened?.name ?? "Custom tree";
   // A tree whose shape was changed is the person's own, and so is a blend of more than one.
   const mixed = exploring ? new Set(explorer.ids.filter((_, i) => explorer.weights[i] > 0)) : null;
   const own = mixed ? !!explorer.params && mixed.size > 1 : count > 0;
   const cycle = useMemo(() => two.shown && cycleOf(presetOf(two.shown[0]), presetOf(two.shown[1])), [two.shown]);
   const draftName = exploring || giftId || !studio ? "" : draft.draft.common_name.trim();
   const subject = exploring ? JSON.stringify(explorer.ids)
-    : JSON.stringify(place === "find" ? [find?.key] : [tree, params.library?.id ?? giftId, lookBaselineRef.current?.name]);
+    : JSON.stringify(find && !params.library && !giftId ? [find.key] : [tree, params.library?.id ?? giftId, lookBaselineRef.current?.name]);
   metaRef.current = { subject, exploring, draftName, lookName: look.opened?.name ?? "", custom: count > 0 };
   const pending = (params !== working && !refused) || two.status !== null || (env.pending && !isolated && !refused);
   const sceneChip = summary(env.environment);
@@ -894,7 +907,7 @@ export function GrowerDev() {
     view,
     wind: routeWind,
     colliders: colliders.enabled,
-    panelHidden: !mobile && !open,
+    panelHidden: !open && tab !== "Trees",
     communityId: placed.library?.id ?? (gift || placedGift ? null : remoteId),
     giftId: placedGift,
     look: lookName,
@@ -907,7 +920,7 @@ export function GrowerDev() {
 
   // A find has its own address, until it is claimed and has the library's.
   const route = useMemo((): StudioRoute => studio || place === "find" && find && params.library ? ownRoute
-    : routeOf({ place, view: sheetView, find, asked }, params), [studio, place, sheetView, find, asked, ownRoute, params]);
+    : routeOf({ catalogue: explore.catalogue, place, view: sheetView, find, asked }, params), [explore.catalogue, studio, place, sheetView, find, asked, ownRoute, params]);
 
   // A renderer keeps its carving across growth frames. Bind it only to
   // the submitted gift and release it before the next subject can draw.
@@ -983,6 +996,7 @@ export function GrowerDev() {
       if (two.asked !== null) two.leave();
 
       if (decoded.route.mode === "explore") {
+        setOpen(false);
         const { key, seed, age } = decoded.route;
         if (find && key === find.key && !decoded.route.view && !params.library) showFind(find, { seed, age });
         else explore.request(decoded.route);
@@ -1001,7 +1015,7 @@ export function GrowerDev() {
         }
       }
 
-      if (!mobile) setOpen(!decoded.route.panelHidden);
+      setOpen(!decoded.route.panelHidden && (decoded.route.mode === "blend" || decoded.route.tab !== "Trees"));
 
       if (decoded.route.mode === "blend") {
         const blendSeed = decoded.route.seed;
@@ -1108,13 +1122,13 @@ export function GrowerDev() {
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
     built: ready && !refused && !!stats });
   const poke = useLimbPoke(stageRef, pushing.unavailable, mobile && open, pushing.resting);
-  const phone = usePhone(stageRef, { on: mobile, covers: place === "find", ready: ready && place !== "sheet", panel: open && studio && two.shown === null, setPanel: setOpen,
+  const phone = usePhone(stageRef, { on: mobile, covers: two.shown === null, ready: ready && place !== "sheet", panel: open && studio && two.shown === null, setPanel: setOpen,
     subject: two.shown ? "pair" : exploring ? "blend" : "tree", layout: `${two.shown} ${exploring} ${loadAttempt} ${place} ${find?.key}` });
   const keys = useRef(phone);
   keys.current = phone;
   useEffect(() => {
     const media = matchMedia("(max-width: 960px)");
-    const resize = () => { setMobile(media.matches); setOpen(!media.matches || !!document.querySelector("dialog[open]")); };
+    const resize = () => { setMobile(media.matches); if (media.matches) setOpen(false); };
     const toggle = (event: KeyboardEvent) => {
       if (document.querySelector("dialog[open],.gd.pair,.gd.finding")) return;
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
@@ -1122,7 +1136,7 @@ export function GrowerDev() {
       if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
       const { on, hidden, sheet, setHidden, close } = keys.current;
       if (event.key.toLowerCase() === "h") on ? setHidden(!hidden) : setOpen(value => !value);
-      if (event.key === "Escape" && !envRef.current?.escape() && !poke.escape()) on && sheet ? close() : setOpen(false);
+      if (event.key === "Escape" && !envRef.current?.escape() && !poke.escape()) sheet ? close() : setOpen(false);
     };
     media.addEventListener("change", resize);
     window.addEventListener("keydown", toggle);
@@ -1147,7 +1161,7 @@ export function GrowerDev() {
     const seed = at?.seed ?? next.params.seed, age = at?.age ?? next.params.family.age;
     if (!showLibraryTree({ ...next.params, seed, family: { ...next.params.family, age } }))
       return explore.setTrouble("Disconnect AI Fit to open this tree.");
-    known.current.gone = true;
+    setOpen(false);
     if (two.asked !== null) two.leave();
     if (replace) navIntentRef.current = "replace";
     setTab("Trees");
@@ -1155,23 +1169,12 @@ export function GrowerDev() {
     setSeedText(String(seed));
     explore.open(next);
   };
-  const toKnown = () => {
-    if (studio) return;
-    const back = known.current;
-    // It was here already, so nothing is asked of it again.
-    if (back.gone && !showLibraryTree(back.params, restoreLook)) return explore.setTrouble("Disconnect AI Fit to go back to the tree you had.");
-    markNav("push");
-    setSeedText(String((back.gone ? back.params : edited).seed));
-    explore.leave(back.find);
-  };
   /** To a sheet of the explorer: a step the browser's Back undoes. */
   const going = () => { markNav("push"); if (two.asked !== null) two.leave(); };
   const toSheet = () => { going(); explore.toSheet(); };
-  const toAll = () => { if (place !== "sheet" || sheetView.kind !== "all") { going(); explore.toAll(sheetView.kind === "all" ? sheetView.mood : null); } };
+  const toAll = () => { if (explore.catalogue || place !== "sheet" || sheetView.kind !== "all") { going(); explore.setCatalogue(undefined); explore.toAll(null); } };
   const showEntry = (next: GrowerParams) => {
-    if (next.library?.found) return showFind({ key: next.library.id, params: next });
-    explore.leave();
-    showLibraryTree(next);
+    showFind(standing(null, next));
   };
   // The sheet draws on the pair's stage: its scene is put back before the next tree.
   const leavingPair = two.shown !== null && !two.holding;
@@ -1207,20 +1210,21 @@ export function GrowerDev() {
     {look.error && <div role="alert" className="glass">{look.error}
       <button onClick={look.dismiss}>Dismiss</button>
     </div>}
-    {linkError && <div role="alert" className="glass">{linkError}{!issue && ". Showing the default tree."}
+    {linkError && <div role="alert" className="glass">This link could not open as saved{!issue && ". Showing the default tree."}
       <button onClick={() => setLinkError(null)}>Dismiss</button>
     </div>}
   </>;
-  const bar = <Bar place={place} explore={toAll} known={toKnown}>
-    {place === "find" && !mobile && !issue && <>
+  const landscape = place === "sheet" || two.asked || waitingForBaseline ? undefined
+    : giftId ? "/landscape?gift=" + encodeURIComponent(giftId)
+    : "/landscape?density=64#" + new URLSearchParams({ grow: recipe(params), from: currentRouteUrl, height: String(stats?.bounds.max[1] ?? "") });
+  const bar = <Header landscape={landscape} current="Explore" explore={toAll}>
+    {(!mobile || place === "sheet") && explore.kept.length > 0 && <button onClick={() => explore.showKept(true)}>Kept {explore.kept.length}</button>}
+    {place !== "sheet" && !issue && !asked && !phone.hidden && <>
+      {!mobile && !two.shown && <button className="export-open" disabled={!!exportBusyReason} onClick={() => setExportOpen(true)}>Export</button>}
       <ShareButton onBeforeCopy={flushShareUrl}/>
-      <button className="export-open" title="Export this tree as a glTF 2.0 binary (.glb)" disabled={!!exportBusyReason}
-        onClick={() => setExportOpen(true)}>Export .glb</button>
+      {!two.shown && <button aria-label="Tree actions" title="Export, library and more" data-opens="menu" onClick={() => phone.sheet === "menu" ? phone.close() : phone.open("menu")}>•••</button>}
     </>}
-    {!studio && explore.kept.length > 0 && <button onClick={() => explore.showKept(true)}>Kept {explore.kept.length}</button>}
-    {studio && !mobile && <><a href="/grove">Grove</a><a href="/landscape" aria-label="Valley Landscape">Landscape</a>
-      <a href="/use" title="Use the trees in your own project">Use it</a></>}
-  </Bar>;
+  </Header>;
   if (issue && place === "known") return <div className="over-bar">{bar}<WebGpuCard issue={issue}>{linkAlerts}</WebGpuCard></div>;
 
   const stage = stageRef.current;
@@ -1244,13 +1248,12 @@ export function GrowerDev() {
   const chip = sceneChip && <button className="env-chip" title="Open the scene's obstacles and pruning" onClick={openScene}>{sceneChip}</button>;
   const doing = refused ? "Build refused" : !ready ? "Starting renderer…" :
     two.status ?? (pending || !stats ? "Growing…" : preparing ? "Preparing the picture…" : inspection.frozen ? mobile ? "LOD frozen" : "LOD frozen · L to resume" : null);
-  const cost = stats && <>{stats.foliageInstances.toLocaleString()} foliage<span className="extra"> instances</span> · {stats.buildMs.toFixed(0)} ms</>;
   const links = <>
+    {mobile && <button onClick={() => { phone.close(); phone.setHidden(true); }}>Hide controls</button>}
+    {mobile && explore.kept.length > 0 && <button onClick={() => explore.showKept(true)}>Kept {explore.kept.length}</button>}
+    {landscape && <a className="plant" href={landscape}>Plant this tree in the valley</a>}
+    <button onClick={() => { phone.open(null); setLibrary("browse"); }}>Browse Library</button>
     <button className="accent add-open" disabled={two.asked !== null} onClick={() => { phone.open(null); setLibrary("add"); }}>Add to library</button>
-    {mobile && <><a href="/grove">Grove</a>
-      <a href="/landscape" aria-label="Valley Landscape">Landscape</a>
-      <a href="/use" title="Use the trees in your own project">Use it</a></>}
-    <ShareButton onBeforeCopy={flushShareUrl} />
     <button className="pair-open" title="Telperion and Laurelin together, their light cycle playing"
       disabled={!ready || two.asked !== null || measuring || refused} onClick={() => { phone.open(null); enterTwoTrees(); }}>
       {two.status ? <>Growing<span className="extra"> the Two Trees</span>…</> : "Two Trees"}</button>
@@ -1288,57 +1291,50 @@ export function GrowerDev() {
     progress: growing ?? (view === "leaf" && !stats?.foliageInstances ? "No foliage at this age" : null),
   };
   const onCanvas = exploring ? breadcrumbs[breadcrumbs.length - 1].label : displayTreeName;
-  const top = !mobile || !studio ? null : paired
-    ? <PairTop phone={phone} two={two} frozen={inspection.frozen} onLeave={() => { phone.open(null); leaveTwoTrees(); }}/>
-    : <PhoneTop phone={phone} below={<>
-      {(carvingChip || chip || own) && <div className="line phone-chips">
-        {own && !open && <button className="accent add-pill" onClick={() => setLibrary("add")}><Icon name="grow"/>Add to library</button>}
-        {carvingChip}{chip}</div>}
-      {environmentBar}
-    </>}>
-      <button className="glass phone-name" title="Choose a tree" onClick={() => { if (!exploring) selectTab("Trees"); setOpen(true); }}>
-        <strong>{draftName || exploring || giftId ? onCanvas : tree}</strong>
-        <span>{doing ?? `${count && !giftId ? "changed · " : ""}${displayedAge} ${displayedAge === 1 ? "year" : "years"}`}</span>
-      </button>
-      <button className="glass phone-menu" data-opens="menu" aria-label="Menu" aria-expanded={phone.sheet === "menu"}
-        onClick={() => phone.sheet === "menu" ? phone.close() : phone.open("menu")}><Icon name="menu"/></button>
-    </PhoneTop>;
+  const shape = () => {
+    if (studio && open) { phone.open(null); setOpen(false); return; }
+    phone.open(null);
+    if (!studio) explore.leave();
+    if (tab === "Trees") setTab("Sculpt");
+    setOpen(true);
+  };
+  const neighbours = async () => {
+    const of = standing(null, params);
+    if (stage && phone.root.current) of.picture = await photograph(stage, phone.root.current).catch(() => undefined);
+    if (currentRouteUrlRef.current !== currentRouteUrl) return;
+    going();
+    explore.like(of, [], sheetView);
+  };
   const classes = ["gd", mobile && "phone", mobile && phone.hidden && "clear", paired && "pair", !studio && "finding",
     !paired && studio && open && "open", !paired && exploring && "exploring"].filter(Boolean).join(" ");
   return <div className="over-bar">{bar}<main ref={phone.root} onPointerDownCapture={e => pauseOnEdit(e.target)} onFocusCapture={e => pauseOnEdit(e.target)}
     onChangeCapture={e => pauseOnEdit(e.target)} className={classes}>
-    <canvas className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
-      aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/>
-    <Screens explore={explore} phone={mobile} params={params} standing={!!stats && params === working && !refused} doing={doing}
+    {mobile && phone.hidden && <button className="glass restore" onClick={() => phone.setHidden(false)}>Show controls</button>}
+    <div className="stage-window"><canvas data-built={params === working && !!stats && !refused} className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
+      aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/></div>
+    <Screens panel={open} failed={!!buildError || refused} explore={explore} phone={mobile} params={params} standing={!!stats && params === drawn && !refused} doing={doing}
       height={stats?.bounds.max[1] ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
       setAge={setAge} show={(next, beside, at) => showFind(next, at, beside)} toSheet={toSheet} going={going}
-      adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("found")}
-      shape={() => { markNav("push"); setTab("Sculpt"); setOpen(true); explore.leave(); }}
+      adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("browse")}
+      shape={shape}
       still={!!issue}/>
-    {studio && !paired && !exploring && !giftId && !(mobile && (phone.sheet || open)) && <button className="accent explore-here" disabled={!stats || refused}
-      onClick={() => showFind(standing(null, params))}><Icon name="like"/>Explore from here</button>}
-    {studio && !paired && <LimbPoke tool={poke} apart={mobile} extra={!mobile && <CollidersControl tool={colliders} />}/>}
-    {!mobile && studio && !paired && (environmentBar || rigs)}
-    {top ?? (paired ? <PairBar two={two} frozen={inspection.frozen} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/> : studio && <header className="glass">
-      <div className="summary line">
-        <div className="summary-top">
-          <Breadcrumbs items={breadcrumbs} onAction={handleBreadcrumb} />
-          <span className="summary-age">{displayedAge}y</span>
-          {carvingChip}
-          {chip}
-        </div>
-        <div className="summary-meta">
-          <span className="gd-note">{doing ?? cost}</span>
-        </div>
+    {place !== "sheet" && !paired && <LimbPoke tool={poke} apart/>}
+    {studio && !paired && <>
+      {!drawn && !buildError && <div className="starting" role="status">
+        {find?.picture ? <img src={find.picture} alt=""/> : <><Icon name="grow"/>Growing your tree…</>}
+      </div>}
+
+      <div className="workspace-title" data-covers>
+        <button className="glass" aria-label="Back to trees" onClick={toSheet}><Icon name="back"/>{!mobile && "All trees"}</button>
+        <div><h2>{draftName || exploring || giftId ? onCanvas : tree}</h2>
+          <span role="status">{doing ?? displayedAge + " years"}</span></div>
+        {carvingChip}{chip}
+        {!exploring && !giftId && <button className="glass more-like" disabled={params !== drawn || refused} onClick={() => void neighbours()}><Icon name="like"/>More like this</button>}
       </div>
-      <nav className="line">
-        {links}
-        <button aria-label={open ? "Hide panel" : "Show panel"} title="Toggle panel (H)" aria-expanded={open} aria-controls="drawer" onClick={() => setOpen(!open)}>
-          <Icon name="panel"/>{open ? "Hide" : "Show"}<span> panel</span>
-        </button>
-      </nav>
-      {credit}
-    </header>)}
+      {environmentBar}
+    </>}
+    {paired && (mobile ? <PairTop phone={phone} two={two} frozen={inspection.frozen} onLeave={() => { phone.open(null); leaveTwoTrees(); }}/>
+      : <PairBar two={two} frozen={inspection.frozen} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/>)}
     <ExportDialog
       open={exportOpen && !paired}
       onClose={() => setExportOpen(false)}
@@ -1365,13 +1361,22 @@ export function GrowerDev() {
       blend: exploring && explorer.params ? { ids: explorer.ids, weights: explorer.weights, says: mixture(explorer) } : null,
       scene: isolated ? null : sceneChip, version: __TELPERION_BUILD__,
     }}/>
-    <aside className="glass" id="drawer" hidden={!open || paired || !studio} aria-label="Tree tools" tabIndex={mobile ? -1 : undefined}
+    <aside className="glass" id="drawer" hidden={!open || paired || !studio} aria-label="Tree tools" tabIndex={-1}
       data-covers data-pulls>
-      {mobile && <SheetHead title="Edit" onClose={phone.close}/>}
-      <div className="tabs" role="group" aria-label="Studio sections">
-        {tabs.map(name => <button key={name} title={tabCues[name]} aria-pressed={tab === name} onClick={() => selectTab(name)}>{name}</button>)}
-      </div>
-      <p className="tab-cue">{tabCues[tab]}</p>
+      <SheetHead title="Shape" onClose={() => setOpen(false)}/>
+      <select className="task" aria-label="What to edit" value={tab} title={tabCues[tab]}
+        onChange={e => selectTab(e.target.value as StudioTab)}>
+        <optgroup label="Shape this tree">
+          <option value="Sculpt">Crown, trunk and leaves</option>
+          <option value="All Traits">All parameters</option>
+          <option value="Scene">Light and surroundings</option>
+        </optgroup>
+        <optgroup label="Start a variation">
+          <option value="Trees">Choose a tree</option>
+          <option value="Blend">Blend trees</option>
+          <option value="AI Fit">AI Fit</option>
+        </optgroup>
+      </select>
       <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit} studio={{
         view, setView, stage: () => stageRef.current, scene: () => stageRef.current?.scene() ?? null, setScene: applyScene,
         draft, human: humanCheck, occupied: two.asked !== null || !studio,
@@ -1441,19 +1446,18 @@ export function GrowerDev() {
       </div>
       {stuck}
     </aside>
-    {!studio ? null : paired ? <LightCycle stage={stage} listen={timeRef} cycle={cycle} phone={mobile
+    {place === "sheet" || issue || asked ? null : paired ? <LightCycle stage={stage} listen={timeRef} cycle={cycle} phone={mobile
       ? { at: phone, two, onChoose: chooseTwoTrees, onStudio: returnToStudioFromPair, onBeforeCopy: flushShareUrl } : undefined}/>
-      : mobile ? !open && <PhoneStudio phone={phone} stage={stageControls}
+      : !(mobile && open && studio) && <PhoneStudio editing={studio && open} phone={phone} stage={stageControls}
         blend={exploring ? explorer.params ? <Weights weights={explorer.weights}/> : <></> : null}
         light={rigs} push={<PokeModes tool={poke}/>} pushing={poke.enabled}
-        colliders={<CollidersControl tool={colliders}/>} inspecting={colliders.enabled} edit={() => setOpen(true)}
+        colliders={<CollidersControl tool={colliders}/>} inspecting={colliders.enabled} edit={shape}
         menu={<>
           {exploring && <Breadcrumbs items={breadcrumbs} onAction={action => { phone.open(null); handleBreadcrumb(action); }}/>}
           <nav aria-label="More of Telperion">{links}</nav>
           {stuck}
           {credit}
-        </>}/>
-      : exploring ? explorer.params && <Weights weights={explorer.weights}/> : <Dock key={loadAttempt} {...stageControls}/>}
+        </>}/>}
     <div className="errors">
       {linkAlerts}
       {fit.error && tab !== "AI Fit" && <div role="alert" className="glass">{fit.error}
@@ -1461,7 +1465,7 @@ export function GrowerDev() {
       {sceneError && <div role="alert" className="glass">{sceneError}
         <button onClick={() => setSceneError(null)}>Dismiss</button>
       </div>}
-      {buildError && !issue && <div role="alert" className="glass">{plainError(buildError)}
+      {buildError && !issue && <div role="alert" className="glass">{deviceLost(buildError) ? plainError(buildError) : "This tree could not grow. Try another age or restore the previous tree."}
         {refused && <button className="accent" onClick={() => {
           if (exploring) setTab("Sculpt");
           applyLook({ ...restore });

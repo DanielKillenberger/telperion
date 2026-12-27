@@ -14,7 +14,7 @@ vi.mock("./picture", () => ({
 let encoding: Promise<void> | null = null;
 beforeAll(loadModule);
 
-const stage = { submitStudio() {}, frame() {}, shown: async () => {} } as unknown as Stage;
+const stage = { setFigure() {}, submitStudio() {}, frame() {}, shown: async () => {} } as unknown as Stage;
 let size = 0;
 /** Every tree differs from the last, so the sheet takes what stands. */
 const metrics = () => {

@@ -3,7 +3,7 @@ import {
   cameraFromPose, dollyWheel, eyeOfCamera, flyStep, lookDrag, orbitDrag, panDrag, zoomWheel,
   type GroveCamera, type Vec3,
 } from "@telperion/render/camera";
-import { CAMERA_PRESETS } from "./grove-camera";
+
 
 const pose = { position: [12, 20, 30], target: [12, 20, -70] } as const;
 const start = cameraFromPose(pose);
@@ -60,7 +60,7 @@ describe("landscape free-look", () => {
     close(ray(fly("KeyQ")), ray(cam));
   });
 
-  it("keeps Grove orbit and zoom anchored on the original target", () => {
+  it("keeps orbit and zoom anchored on the original target", () => {
     const orbit = orbitDrag(start, 90, -38);
     expect(orbit.target).toEqual(start.target);
     expect(eyeOfCamera(orbit)).not.toEqual(pose.position);
@@ -70,8 +70,8 @@ describe("landscape free-look", () => {
   });
 });
 
-it("keeps Grove flight on the visible ray after panning to the eye floor", () => {
-  const cam = panDrag(cameraFromPose(CAMERA_PRESETS.establishing.pose), 0, -100);
+it("keeps flight on the visible ray after panning to the eye floor", () => {
+  const cam = panDrag(cameraFromPose({ position: [3, 5.5, 42], target: [-2, 9, -35] }), 0, -100);
   expect(cam.target[1]).toBe(0.2);
   expect(eyeOfCamera(cam)[1]).toBe(0.45);
   const moved = flyStep(cam, new Set(["KeyW"]), 0.1);

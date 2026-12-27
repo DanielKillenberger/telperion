@@ -66,8 +66,8 @@ async function studio(path) {
   });
   await page.goto(site + path);
   // Polled by the clock, since a held page gives no frames.
-  const stands = name => page.waitForFunction(name => document.querySelector('.summary strong')?.textContent.startsWith(name)
-    && / ms$/.test(document.querySelector('.summary .gd-note')?.textContent ?? ''), name, { polling: 50 });
+  const stands = name => page.waitForFunction(name => document.querySelector('.workspace-title h2, .find-name h2')?.textContent.startsWith(name)
+    && document.querySelector('.gd-canvas')?.dataset.built === 'true', name, { polling: 50 });
   let calls = 0;
   return {
     page, stands,
@@ -76,7 +76,8 @@ async function studio(path) {
     async rests() { await page.waitForTimeout(400); return page.evaluate(() => location.pathname + location.search); },
     async close() { assert.deepEqual(errors, []); await page.close(); },
     async pair() {
-      await page.getByRole('button', { name: 'AI Fit', exact: true }).click();
+      if (!await page.locator('#drawer').isVisible()) await page.locator('[data-opens=edit]').click();
+      await page.locator('.task').selectOption('AI Fit');
       await page.getByRole('button', { name: 'Start live session' }).click();
       await page.getByText('Session code').waitFor();
     },
@@ -102,6 +103,38 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'R12 opening Shape, reopening a hand edit and undoing keep the same sheet'() {
+    const at = await studio('/?known');
+    const { page } = at;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const search = page.getByLabel('Search species');
+    await search.fill('Fagus');
+    const beech = page.locator('button.tile').first();
+    await beech.filter({ hasText: 'European beech' }).waitFor();
+    const canvas = await page.locator('.gd-canvas').elementHandle();
+    let last;
+    for (const visit of [1, 2]) {
+      await beech.click();
+      await page.waitForSelector('.walk > button:first-child:enabled');
+      await page.locator('[data-opens=edit]').click();
+      const angle = page.getByLabel('Branch angle slider');
+      if (visit === 2) assert.equal(await angle.inputValue(), last);
+      const before = await angle.inputValue();
+      await angle.press('ArrowLeft');
+      last = await angle.inputValue();
+      assert.notEqual(last, before);
+      await page.waitForSelector('.gd-canvas[data-built=true]');
+      await page.getByRole('button', { name: 'Close Shape' }).click();
+      await page.getByRole('button', { name: 'Back to trees' }).click();
+      await page.getByRole('button', { name: 'Your tree' }).waitFor();
+      assert.equal(await search.inputValue(), 'Fagus');
+      assert.equal(await canvas.evaluate(node => node === document.querySelector('.gd-canvas')), true);
+    }
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.match(await beech.innerText(), /European beech/);
+    assert.equal(await at.rests(), '/?known');
+    await at.close();
+  },
   async 'R1 the address names the chosen tree, and reloading shows it'() {
     for (const opened of ['/?tree=alder', '/tree/european-beech']) {
       const at = await studio(opened);
@@ -182,6 +215,7 @@ const cases = {
   },
   async 'R1, R3 the address follows an agent while a typed seed still has the focus'() {
     const at = await onAlder();
+    await at.page.locator('[data-opens=grow]').click();
     const seed = at.page.getByRole('textbox', { name: 'Seed', exact: true });
     const { step } = await did(at.call('get_studio_state', {}));
     await seed.fill('4711');
@@ -214,6 +248,7 @@ const cases = {
     const at = await studio('/tree/european-beech');
     await at.stands('European beech');
     const entries = await at.entries();
+    await at.page.locator('[data-opens=menu]').click();
     await at.page.getByRole('button', { name: 'Browse Library' }).click();
     await at.page.getByRole('dialog').getByRole('button', { name: /Birch of ada/ }).click();
     await at.stands('Birch of ada');

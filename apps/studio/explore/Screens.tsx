@@ -2,10 +2,12 @@
  * and the dialogs for claiming a tree and for the ones kept on this device. */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
 import { LICENCE } from "../../../library/schema";
+import { DRAWN_KEYS } from "./address";
 import { ClaimDialog, KeptDialog } from "./Claim";
 import { knownTree, sameKind, standing, type Find } from "./finds";
 import { FindView, StillFind, type Named } from "./FindView";
@@ -13,7 +15,11 @@ import { useFurther } from "./further";
 import { fromKept, isKept } from "./kept";
 import { card, dataUrl, whole } from "./picture";
 import { useClaimed, useKin, type Explore } from "./session";
-import { Sheet } from "./Sheet";
+import { photograph, useEdits } from "./edits";
+import { useFlight } from "./flight";
+import { Opening } from "./Opening";
+import { useGallery } from "./gallery";
+import { Sheet } from "./TreeSheet";
 import { inOrder, type Tile } from "./sources";
 import { TrailBar } from "./Trail";
 import type { Around } from "./views";
@@ -21,9 +27,11 @@ import type { Around } from "./views";
 export interface ScreensProps {
   explore: Explore;
   phone: boolean;
+  panel: boolean;
   params: GrowerParams;
   /** The tree on the canvas is the one asked for. */
   standing: boolean;
+  failed: boolean;
   doing: string | null;
   height: number | null;
   buildMs: number;
@@ -54,8 +62,28 @@ function nameOf(params: GrowerParams): Named | null {
 
 export function Screens(p: ScreensProps) {
   const { explore, params } = p;
-  const { place, view, find, sheet, keep } = explore;
+  const { place, view, find, keep } = explore;
+  const gallery = useGallery(explore);
+  const sheet = useEdits(p, gallery.cards);
   const open = place === "find" && find !== null;
+  // A cold click can beat both the recipe file and the engine. Start from
+  // the photograph then, too, and let Back cancel that particular request.
+  const [waiting, wait] = useState<Tile | null>(null);
+  const request = useRef(0);
+  const cancel = () => { request.current++; wait(null); };
+  useEffect(cancel, [place, view, explore.catalogue]);
+  const choose = async (tile: Tile) => {
+    if (view.kind === "like" && tile.place === 0) return back();
+    const id = ++request.current;
+    const frame = requestAnimationFrame(() => { if (id === request.current) wait(tile); });
+    const next = await explore.load(tile);
+    cancelAnimationFrame(frame);
+    if (id !== request.current) return;
+    wait(null);
+    if (next) p.show(next);
+  };
+  const start = useFlight(waiting ? "find" : place, waiting?.key ?? find?.key, p.failed || p.still);
+  const stageWindow = p.canvas()?.parentElement;
   // The tree its dialog was opened for, whatever the canvas shows since.
   const [claiming, claim] = useState<GrowerParams | null>(null);
   /** Counts the times a tree was left, for what still waits for a picture of it. */
@@ -66,7 +94,7 @@ export function Screens(p: ScreensProps) {
   const named = useMemo(() => open ? nameOf(params) : null, [open, params.family, params.library]);
   const [claimed, again] = useClaimed(params, open && !named);
   const kin = useKin(find, params, open && p.standing);
-  const row = inOrder(sheet.tiles).filter(tile => !tile.note), at = row.findIndex(tile => tile.key === find?.key);
+  const row = inOrder(sheet.tiles.filter(Boolean)).filter(tile => !tile.note), at = row.findIndex(tile => (tile.find?.key ?? tile.key) === find?.key);
   const beside = (tile?: Tile) => at < 0 || !tile ? undefined
     : () => { void explore.load(tile).then(next => next && p.show(next, true)); };
   const kept = open && isKept(explore.kept, params);
@@ -99,7 +127,9 @@ export function Screens(p: ScreensProps) {
    *  sheet takes its own pictures with it when it goes, so this one is a copy. */
   const around = async (go: (of: Find) => void) => {
     const now = standing(find, params), own = visit.current;
-    const of = now.picture && !now.picture.startsWith("blob:") ? now : { ...now, picture: await picture().then(dataUrl).catch(() => undefined) };
+    const stage = p.stage(), root = p.canvas()?.closest("main");
+    const of = stage && root && (!now.picture || now.picture.startsWith("blob:"))
+      ? { ...now, picture: await photograph(stage, root).catch(() => undefined) } : now;
     if (live.current !== params || visit.current !== own) return;
     p.going();
     go(of);
@@ -110,7 +140,7 @@ export function Screens(p: ScreensProps) {
     explore.behind(back);
     p.show(of);
   };
-  const from = view.kind === "like" ? "More like this" : view.kind === "beside" ? "Side by side" : view.mood?.name ?? "All trees";
+  const from = gallery.people ? "Claimed trees" : gallery.only ? "Known species" : view.kind === "like" ? "More like this" : view.kind === "beside" ? "Side by side" : view.mood?.name ?? "All trees";
 
   /** The picture there is of this very tree, kept or of the opening sheet: a link may ask for another seed or age. */
   const pictured = () => {
@@ -120,14 +150,30 @@ export function Screens(p: ScreensProps) {
   };
 
   return <>
-    {!explore.asked && <Sheet view={view} sheet={sheet} hidden={place !== "sheet"} turn={explore.turn}
-      still={p.still && "This browser cannot grow new trees: that needs WebGPU. These are pictures of trees grown before."} trouble={place === "sheet" ? explore.trouble : ""}
-      open={tile => { if (view.kind === "like" && tile.place === 0) back(); else void explore.load(tile).then(next => next && p.show(next)); }}
+    <div style={{ display: "contents" }} onClickCapture={e => {
+      const card = (e.target as Element).closest<HTMLButtonElement>("button.tile");
+      if (card) start(card);
+    }}>
+    {!explore.asked && <Sheet view={view} sheet={sheet} hidden={place !== "sheet" || !!waiting} turn={explore.turn}
+      gallery={gallery} filter={explore.catalogue}
+      filterBy={value => { p.going(); gallery.setSearch(""); if (value === "claimed") explore.toAll(null); explore.setCatalogue(value); }}
+      still={p.still && "Open a picture or browse known trees. Growing and editing need a browser with WebGPU."} trouble={place === "sheet" ? explore.trouble : ""}
+      open={choose}
       back={back} choose={mood => { p.going(); explore.toAll(mood); }}
       keep={next => explore.like((view as Around).of, next, (view as Around).back)}/>}
+    </div>
+    {waiting && <>
+      {stageWindow && waiting.picture && createPortal(<Opening src={waiting.picture}/>, stageWindow)}
+      <div className="find-top" data-covers>
+        <button className="glass" onClick={cancel}>Back</button>
+        <div className="find-name"><p role="status">Opening this tree…</p></div>
+      </div>
+    </>}
     {p.still && !explore.asked && place === "find" && <StillFind picture={pictured()} back={p.toSheet}/>}
+    {explore.asked?.key && DRAWN_KEYS.includes(explore.asked.key) && explore.asked.age === null && explore.asked.seed === null &&
+      <Opening src={"/finds/" + explore.asked.key + ".webp"}/>}
     {(explore.asked || !p.still && place === "find" && !find) && <p className="find-wait" role="status">Looking for that tree…</p>}
-    {open && !p.still && <FindView key={find.key} phone={p.phone} picture={veil ? undefined : find.picture} veil={veil} standing={p.standing} doing={p.doing} height={p.height}
+    {open && !p.still && <FindView window={stageWindow} key={find.key} phone={p.phone} picture={veil ? undefined : pictured()} veil={veil} standing={p.standing} doing={p.doing} height={p.height}
       age={params.family.age} setAge={p.setAge} claimed={claimed} named={named} kin={kin} moved={!!find.moved} kept={kept} trouble={explore.trouble}
       from={from} back={p.toSheet} step={{ before: beside(row[at - 1]), after: beside(row[at + 1]) }}
       closer={near => { const stage = p.stage(); if (near) stage?.zoom(-6); else stage?.frame(); }}

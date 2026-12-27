@@ -11,7 +11,7 @@ import { BarButtons, PhoneFoot, Sheet, type BarButton, type Phone } from "./Phon
 
 const titles = { grow: "Grow", light: "Light", motion: "Wind and push", view: "View", menu: "Menu", trees: "Trees" } as const;
 
-export function PhoneStudio({ phone, stage, blend, light, push, pushing, colliders, inspecting, menu, edit }: {
+export function PhoneStudio({ editing, phone, stage, blend, light, push, pushing, colliders, inspecting, menu, edit }: {
   phone: Phone;
   stage: StageControls;
   /** The blend's weights while one is on the canvas. */
@@ -22,11 +22,12 @@ export function PhoneStudio({ phone, stage, blend, light, push, pushing, collide
   colliders: ReactNode;
   inspecting: boolean;
   menu: ReactNode;
+  editing: boolean;
   edit(): void;
 }) {
   const buttons: BarButton[] = [
     { opens: "light", label: "Light", icon: "sun" },
-    { opens: "motion", label: "Motion", icon: "wind", active: pushing ? "push branches on" : undefined },
+    { opens: "motion", label: "Wind", icon: "wind", active: pushing ? "push branches on" : undefined },
     { opens: "view", label: "View", icon: "frame", active: inspecting ? "colliders on" : undefined },
   ];
   if (!blend) buttons.unshift({ opens: "grow", label: "Grow", icon: "grow", active: stage.continuing ? "growing on" : undefined });
@@ -54,8 +55,8 @@ export function PhoneStudio({ phone, stage, blend, light, push, pushing, collide
     {blend ?? <div className="phone-age"><AgeNumber age={stage.age} onChange={stage.setAge}/>
       <AgeSlider age={stage.age} onChange={stage.setAge} marks={stage.marks}/></div>}
     <BarButtons phone={phone} buttons={buttons}>
-      <button data-opens="edit" aria-expanded={false} aria-controls="drawer" onClick={edit}>
-        <span className="phone-icon"><Icon name="edit"/></span>Edit
+      <button data-opens="edit" aria-expanded={editing} aria-controls="drawer" onClick={edit}>
+        <span className="phone-icon"><Icon name="edit"/></span>Shape
       </button>
     </BarButtons>
   </PhoneFoot>;

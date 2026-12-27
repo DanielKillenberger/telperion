@@ -18,8 +18,11 @@ import { far, KEEPS, near, type Keep } from "./steps";
 
 /** The trees drawn ahead (`npm run finds:build`). */
 export const DRAWN_KEYS = Array.from({ length: 48 }, (_, i) => "o" + String(i + 1).padStart(2, "0"));
-/** The ones a visit opens on. The 24 before them did so once, and their addresses still lead to them. */
-export const OPENING_KEYS = DRAWN_KEYS.slice(24);
+/** The prepared gallery. Every other address still opens its original tree. */
+export const OPENING_KEYS = [
+  "o01", "o26", "o19", "o25", "o32", "o17", "o38", "o06", "o28", "o13", "o46", "o23",
+  "o09", "o07", "o39", "o03", "o20", "o37", "o43", "o18", "o24", "o42", "o08", "o48",
+];
 export const keyOf = (n: number) => "c_" + n.toString(36) + "-" + ERA;
 
 /** The number in an endless sheet's key, the era it was made in, and whether it

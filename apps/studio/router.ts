@@ -98,6 +98,7 @@ export interface TwoTreesRoute {
  *  age or seed where the address says so, or a sheet around that find. */
 export interface ExploreRoute {
   mode: "explore";
+  catalogue?: "known" | "new" | "claimed";
   key: string | null;
   seed: number | null;
   age: number | null;
@@ -347,9 +348,10 @@ function decodeExplore(segments: string[], query: URLSearchParams): DecodedRoute
   const view = (["like", "beside"] as const).find(name => AROUND[name] === around) ?? null;
   const known = head === "find" && rest.length === 0 && (view || !around) && isFindKey(key ?? "") ? key : null;
   const keep = KEEPS.filter(name => view === "like" && query.get("keep")?.split(",").includes(name));
+  const catalogue = sheet && (["known", "claimed", "new"] as const).find(key => query.has(key));
   const seed = known && normalizeSeed(query.get("seed") ?? ""), age = known && normalizeAge(query.get("age") ?? "");
   return {
-    route: { mode: "explore", key: known, seed: seed || seed === 0 ? seed : null, age: age || null,
+    route: { mode: "explore", ...(catalogue && { catalogue }), key: known, seed: seed || seed === 0 ? seed : null, age: age || null,
       view: known ? view : null, keep: canStep(keep) ? keep : [], mood: sheet ? moodOf(query.get("mood"))?.id ?? null : null },
     params: OPENING_PARAMS,
     warning: sheet || known ? null : "There is no tree at this address",
@@ -539,6 +541,7 @@ export function encodeRoute(route: StudioRoute, baseline?: TreeBaseline): string
   const query = new URLSearchParams();
 
   if (route.mode === "explore") {
+    if (route.catalogue) return "/?" + route.catalogue + (route.mood ? "&mood=" + route.mood : "");
     if (route.key === null) return route.mood ? "/?mood=" + route.mood : "/";
     if (route.view) return `/find/${route.key}/${AROUND[route.view]}${route.keep.length ? "?keep=" + route.keep.join() : ""}`;
     if (route.seed !== null) query.set("seed", String(route.seed));

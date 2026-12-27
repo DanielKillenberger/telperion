@@ -32,6 +32,7 @@ export async function createStage(canvas, options) {
     setTree: show,
     expect() {},
     submitStudio: show,
+    setFigure() {},
     shown() { return Promise.resolve(); },
     setPair() {
       const s = { foliageInstances: 28400, floretInstances: 0, bounds: { min: [-3, 0, -3], max: [3, 12, 3] } };

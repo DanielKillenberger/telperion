@@ -47,16 +47,16 @@ try {
     try {
       const { page, errors } = await visit(size, NO_STAGE);
       await page.goto(site);
-      await page.getByText('This browser cannot grow new trees').waitFor();
+      await page.getByText('Open a picture or browse known trees').waitFor();
       await look(page, 'sheet');
       await quiet(page);
 
       // A tree is its picture and one sentence, and the way back keeps the sheet's place.
-      await page.locator('[data-find=o44]').scrollIntoViewIfNeeded();
+      await page.locator('[data-find=o48]').scrollIntoViewIfNeeded();
       const scrolled = () => page.locator('.finds').evaluate(sheet => Math.round(sheet.scrollTop));
       const before = await scrolled();
-      await page.locator('[data-find=o44]').click();
-      await page.getByText('This browser cannot grow this tree').waitFor();
+      await page.locator('[data-find=o48]').click();
+      await page.getByText('This is a still picture').waitFor();
       await page.locator('.find-picture').evaluate(picture => picture.decode());
       await look(page, 'tree');
       await quiet(page);
@@ -65,13 +65,13 @@ try {
 
       // So is a tree opened by its link.
       await page.goto(site + '/find/o07');
-      await page.getByText('This browser cannot grow this tree').waitFor();
+      await page.getByText('This is a still picture').waitFor();
       await page.locator('.find-picture').waitFor();
       await quiet(page);
 
       // At another seed and age the picture would be of another tree.
       await page.goto(site + '/find/o07?seed=7&age=12');
-      await page.getByText('This browser cannot grow this tree').waitFor();
+      await page.getByText('This is a still picture').waitFor();
       await page.waitForTimeout(500);
       assert.equal(await page.locator('.find-picture').count(), 0);
 
@@ -90,10 +90,10 @@ try {
 
       const studio = await visit(size, MOCK_STAGE_ESM);
       await studio.page.goto(site + '/studio/');
-      await studio.page.locator('.phone-name, .summary').first().waitFor();
+      await studio.page.locator('.workspace-title').first().waitFor();
       await look(studio.page, 'studio');
       assert.equal(await studio.page.getByText('Unknown route').count(), 0);
-      assert.equal(await studio.page.getByRole('button', { name: 'Known trees' }).getAttribute('aria-pressed'), 'true');
+      assert.equal(await studio.page.locator('#destinations a[aria-current=page]').textContent(), 'Explore');
       assert.deepEqual(studio.errors, []);
       await studio.page.close();
       console.log('ok   ' + at);

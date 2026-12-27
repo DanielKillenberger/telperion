@@ -24,13 +24,11 @@
     <meta name="twitter:image:alt" content="Telperion — an oak bough frames a sunlit creek lined with birches." />
     <title>Telperion · Use the trees in your project</title>
     <style>
-      :root { color-scheme:dark; --accent:#d2f29a; --muted:#bfcbc5; --rim:1px solid #e8fff021 }
+      :root { color-scheme:dark; --accent:var(--bud); --muted:#bfcbc5; --rim:1px solid #e8fff021 }
       * { box-sizing:border-box }
-      body { margin:0; background:#10241e; color:#f6faf6; font:17px/1.55 system-ui,sans-serif }
+      body { margin:0; background:var(--ink); color:var(--text); font:17px/1.55 system-ui,sans-serif }
       main { max-width:1080px; margin:0 auto; padding:28px 24px 72px }
-      nav { display:flex; gap:20px; font-size:16px }
-      nav a { padding:10px 0 }
-      h1 { font-size:clamp(30px,5vw,44px); line-height:1.12; margin:36px 0 14px; letter-spacing:-.01em }
+      h1 { font:clamp(38px,4.5vw,68px) var(--display); line-height:1.12; margin:36px 0 14px; letter-spacing:-.01em }
       p { max-width:68ch; margin:0 0 18px }
       a { color:var(--accent); text-underline-offset:3px }
       :focus-visible { outline:2px solid #dffd9b; outline-offset:2px }
@@ -53,11 +51,15 @@
     </style>
   </head>
   <body>
+    <div id="mast"></div>
+    <script type="module" src="/apps/site/article.tsx"></script>
     <main>
-      <nav aria-label="Telperion"><a href="/">Tree Studio</a><a href="https://github.com/DanielKillenberger/telperion">GitHub</a><a href="https://www.npmjs.com/package/telperion">npm</a></nav>
       <h1>Use the trees in your project</h1>
-      <p>A tree is a family, a seed and an age. The family is a set of named numbers that describes a kind of tree, the seed picks one individual of it, and the age is in whole years. One core grows the tree; everything below asks that core.</p>
-      <pre><code>npm install telperion</code></pre>
+      <p>A tree is a family, a seed and an age. The family is a set of named numbers that describes a kind of tree, the seed picks one individual of it, and the age is in whole years. The same generator grows every tree.</p>
+      <div class="install"><pre><code>npm install telperion</code></pre>
+        <a href="https://www.npmjs.com/package/telperion">npm ↗</a>
+        <a href="https://github.com/DanielKillenberger/telperion">GitHub ↗</a>
+      </div>
       <!-- The README's table, row for row: scripts/test-tarball.mjs. -->
       <table>
         <thead><tr><th scope="col">I want to</th><th scope="col">Import</th><th scope="col">Example</th></tr></thead>
@@ -75,6 +77,7 @@
       </table>
       <p>In what a build returns, <code>surface</code> is the wood and <code>organ</code> the flowers and fruit. Everything else in this repository may change on any day: the Rust crates, the WebGPU renderer in <code>packages/render</code> and the site.</p>
       <p>New here? <a href="https://github.com/DanielKillenberger/telperion/blob/master/README.md#your-first-tree">Your first tree</a> takes you from an empty folder to an oak you can walk round.</p>
+      <footer><a href="https://killenberger.com">Built by Daniel Killenberger ↗</a></footer>
     </main>
   </body>
 </html>

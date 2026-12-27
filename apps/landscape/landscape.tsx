@@ -1,5 +1,7 @@
+import { visitor } from "./visitor";
+import { Header } from "../site/Header";
 import { useInspection } from "@telperion/render/inspect";
-import { plainError, WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
+import { webGpuIssue } from "@telperion/render/webgpu";
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -94,7 +96,7 @@ function LandscapeViewer() {
   const rendererRef = useRef<WebForestRenderer | null>(null);
   const readyRef = useRef<boolean>(false);
   const [rendererReady, setRendererReady] = useState(false);
-  const inspection = useInspection(rendererRef, rendererReady);
+
   const rafIdRef = useRef<number>(0);
   const observerRef = useRef<ResizeObserver | null>(null);
   const cameraRef = useRef<GroveCamera>(
@@ -108,7 +110,10 @@ function LandscapeViewer() {
   const buildTokenRef = useRef<number>(0);
   const growthRef = useRef(growthMetrics());
   const loadingRef = useRef<boolean>(true);
-  const tourPlayingRef = useRef<boolean>(true);
+  const [tree] = useState(() => {
+    try { return visitor(location.hash); } catch { return false as const; }
+  });
+  const tourPlayingRef = useRef(!tree && !matchMedia("(prefers-reduced-motion: reduce)").matches);
   const tourTimeRef = useRef<number>(0);
   const durationRef = useRef<number>(DEFAULT_DURATION_S);
   const resumeBlendRef = useRef<ResumeBlend | null>(null);
@@ -135,14 +140,16 @@ function LandscapeViewer() {
   const [mood, setMood] = useState<LandscapeMood>(DEFAULT_MOOD);
   const [windField, setWindField] = useState(true);
   const [windStrength, setWindStrength] = useState<number>(0.44);
-  const [tourPlaying, setTourPlaying] = useState<boolean>(true);
+  const [tourPlaying, setTourPlaying] = useState(tourPlayingRef.current);
+  const [debug, setDebug] = useState(new URLSearchParams(location.search).get("debug") === "1");
+  const inspection = useInspection(rendererRef, rendererReady && debug);
   const [tourTime, setTourTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(DEFAULT_DURATION_S);
   const [hudHidden, setHudHidden] = useState<boolean>(false);
   const [progress, setProgress] = useState<LandscapeProgress | null>({
     current: 0,
     total: initialDensity,
-    label: "Initializing WebGPU valley…",
+    label: "Preparing the valley…",
   });
   const [hud, setHud] = useState<HudMetrics>({
     fps: 0,
@@ -238,7 +245,12 @@ function LandscapeViewer() {
         const gifts = giftsRef.current!;
         const done = benchEnabled
           ? await loadValleyForest(await renderer, ...args, gifts)
-          : await growValley(Promise.resolve(renderer), ...args, growthRef.current, creating !== undefined, gifts);
+          : await growValley(Promise.resolve(renderer), ...args, growthRef.current, creating !== undefined, gifts,
+            tree ? { tree, look: pose => {
+              tourPlayingRef.current = false;
+              setTourPlaying(false);
+              syncCamera(cameraFromPose(pose));
+            } } : undefined);
         if (done && isCurrent()) loadingRef.current = false;
       } catch (e) {
         if (isCurrent()) {
@@ -246,7 +258,7 @@ function LandscapeViewer() {
         }
       }
     },
-    [benchEnabled, failFatal],
+    [benchEnabled, failFatal, tree, syncCamera],
   );
 
   const pauseForFreeFly = useCallback(() => {
@@ -656,6 +668,13 @@ function LandscapeViewer() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
+      if (e.code === "Backquote" && !e.repeat) {
+        inspection.setFrozen(false);
+        inspection.setMode("off");
+        rendererRef.current?.setLodFrozen(false);
+        rendererRef.current?.setDiagnosticMode("off");
+        setDebug(on => !on);
+      }
       if (e.code === "KeyH" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
         e.preventDefault();
         setHudHidden((prev) => !prev);
@@ -674,7 +693,7 @@ function LandscapeViewer() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [toggleTour]);
+  }, [toggleTour, inspection.setFrozen, inspection.setMode]);
 
   const selectDensity = (next: LandscapeDensity) => {
     if (!readyRef.current || !rendererRef.current) return;
@@ -695,15 +714,21 @@ function LandscapeViewer() {
 
   const eyeNow = useCallback(() => eyeOfCamera(cameraRef.current), []);
   const issue = webGpuIssue(error);
-  if (issue) return <WebGpuCard issue={issue} diagnosticClassName="landscape-error"/>;
+  if (issue) return <><Header current="Landscape">{tree && <a href={tree.back}>Back to tree</a>}</Header>
+    <main className="ls-root"><div className="valley-wait" role="status">
+      <div><h1>Telperion Valley</h1><p>This is a still view. Walking through the valley needs WebGPU.</p></div>
+    </div></main></>;
 
   return (
-    <div className="ls-root">
+    <><Header current="Landscape">
+      {tree ? <a href={tree.back}>Back to tree</a> : finderGift && <a href={"/tree/gift/" + encodeURIComponent(finderGift)}>Gift tree</a>}
+    </Header><div className="ls-root">
+      {tree === false && <p role="alert" className="ls-glass ls-finder">This tree link is incomplete. Showing the valley.</p>}
       <canvas ref={canvasRef} className="ls-canvas" />
 
       {!error && (
         <LandscapeHud
-          inspection={inspection}
+          debug={debug} inspection={inspection}
           hud={hud}
           progress={progress}
           density={density}
@@ -752,12 +777,12 @@ function LandscapeViewer() {
       {error && (
         <div className="ls-error-backdrop" role="alert">
           <div className="ls-glass ls-error-card">
-            <h1 className="ls-error-title">Unable to start WebGPU Valley Landscape</h1>
-            <p className="ls-error-body">{plainError(error)}</p>
+            <h1 className="ls-error-title">The valley could not open</h1>
+            <p className="ls-error-body">Try a smaller forest or reload the page.</p><a href="/landscape?density=64">Grow 64 trees</a>
           </div>
         </div>
       )}
-    </div>
+    </div></>
   );
 }
 

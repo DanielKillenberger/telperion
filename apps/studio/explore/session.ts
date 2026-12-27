@@ -28,6 +28,7 @@ export function useExplore({ route, stage, canvas, ready, small }: {
   route: StudioRoute; stage: RefObject<Stage | null>; canvas: RefObject<HTMLCanvasElement | null>; ready: boolean; small: boolean;
 }) {
   const start = route.mode === "explore" ? route : null;
+  const [catalogue, setCatalogue] = useState(start?.catalogue);
   const [place, setPlace] = useState<Place>(!start ? "known" : start.key && !start.view ? "find" : "sheet");
   const [find, setFind] = useState<Find | null>(null);
   /** A find an address asks for, until its recipe is here. */
@@ -47,12 +48,18 @@ export function useExplore({ route, stage, canvas, ready, small }: {
 
   // The sheet grows only while somebody looks at it.
   useEffect(() => {
-    if (place !== "sheet" || !ready || asked) return;
-    const pace = () => document.hidden ? sheets.pause() : sheets.resume();
+    if ((catalogue === "known" || catalogue === "claimed") && view.kind === "all" || place !== "sheet" || !ready || asked) return;
+    let live = true;
+    const pace = () => {
+      if (document.hidden) return sheets.pause();
+      const motion = canvas.current?.parentElement?.getAnimations()[0];
+      if (motion) void motion.finished.then(() => { if (live && !document.hidden) sheets.resume(); }, () => {});
+      else sheets.resume();
+    };
     pace();
     document.addEventListener("visibilitychange", pace);
-    return () => { document.removeEventListener("visibilitychange", pace); sheets.pause(); };
-  }, [place, ready, sheets, asked]);
+    return () => { live = false; document.removeEventListener("visibilitychange", pace); sheets.pause(); };
+  }, [catalogue, place, ready, sheets, asked]);
 
   const look = useCallback((next: View) => { setTrouble(""); ask(null); setView(next); setPlace("sheet"); }, []);
   /** What a sheet keeps is what its trees are gone on from with. */
@@ -69,7 +76,7 @@ export function useExplore({ route, stage, canvas, ready, small }: {
 
   /** What an address asks for: at once where it is at hand, else as soon as its tree is read. */
   const request = useCallback((next: ExploreRoute) => {
-    if (next.key === null) return toAll(moodOf(next.mood));
+    if (next.key === null) { toAll(moodOf(next.mood)); setCatalogue(next.catalogue); return; }
     const at = next.view && views.known(next.view, next.key, next.keep);
     if (at) { holds(at); return look(at); }
     setTrouble("");
@@ -100,18 +107,18 @@ export function useExplore({ route, stage, canvas, ready, small }: {
     catch (error) { setTrouble((error as Error).message); return false; }
   }, []);
 
-  return { place, view, find, asked, sheet, turn: sheets.turn, keep, setKeep, kept, keepIt, keptOpen, showKept, trouble, setTrouble,
+  return { catalogue, setCatalogue, place, view, find, asked, sheet, turn: sheets.turn, keep, setKeep, kept, keepIt, keptOpen, showKept, trouble, setTrouble,
     open, request, toSheet, toAll, like, beside, behind, leave, load };
 }
 export type Explore = ReturnType<typeof useExplore>;
 
 /** The address of what the explorer shows. */
-export function routeOf({ place, view, find, asked }: Pick<Explore, "place" | "view" | "find" | "asked">, params: GrowerParams): ExploreRoute {
+export function routeOf({ catalogue, place, view, find, asked }: Pick<Explore, "catalogue" | "place" | "view" | "find" | "asked">, params: GrowerParams): ExploreRoute {
   if (asked) return asked;
   if (place === "find") return { ...SHEET_ROUTE, key: find?.key ?? null,
     seed: find && params.seed !== find.params.seed ? params.seed : null,
     age: find && params.family.age !== find.params.family.age ? params.family.age : null };
-  if (view.kind === "all") return { ...SHEET_ROUTE, mood: view.mood?.id ?? null };
+  if (view.kind === "all") return { ...SHEET_ROUTE, catalogue, mood: view.mood?.id ?? null };
   return { ...SHEET_ROUTE, key: view.of.key, view: view.kind, keep: view.kind === "like" ? view.keep : [] };
 }
 
