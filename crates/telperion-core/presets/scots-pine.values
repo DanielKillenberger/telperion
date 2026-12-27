@@ -141,3 +141,6 @@
 
 /material/leafFormVariation = 0.61
 /material/leafChromaVariation = 0.48
+/traits/wood/limbMoeShare = 0.28
+/traits/wood/creepRatio = 0.7
+/traits/wood/reactionStrain = 400.0

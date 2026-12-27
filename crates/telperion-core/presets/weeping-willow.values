@@ -8,7 +8,10 @@
 # Spreading scaffold, distal axes curving down into pendulous shoots.
 /traits/form/heightScale = 29.0
 /traits/form/shootMaxM = 1.25
-/traits/form/apicalControl = 0.47
+# 0.47 was fitted on seedlings that began as a bare half-metre stem, which
+# kept the first limbs off the ground. Begun small, a sapling at 0.47 grew one
+# into a second stem; a leader that holds it back is set by eye.
+/traits/form/apicalControl = 0.57
 /traits/form/apicalRelax = 0.85
 /traits/form/branchReadiness = 4.65
 /traits/form/paStepBranch = 0.17
