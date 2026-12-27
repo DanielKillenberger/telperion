@@ -18,9 +18,9 @@ Height / width in m at 80 years, mean of 16 seeds, common landing `c8cefa956` to
 
 Trunks leaning past their limit, of 64 seeds, and the worst in % of the height: maple 4 (19.7) to 2 (19.6), oak 1 (22.4) to 0 (14.7), beech 0 (10.1) to 0 (4.9). The trunk is the first axis while it is half as thick as at its foot. The maple's thin top arches further than it did: 12.4 % at the mean over the whole first axis, from 7.5.
 
-## The beech's width
+## The width of beech and birch
 
-Its limbs are as long as before (6.3 m along the ten longest, from 6.1) and leave the trunk at the same pitch (48 degrees, from 44), but their outer halves stand at 58 degrees, from 5. `shootOrthotropy` (0.04) turns every new shoot towards the sky, and the old yearly creep pulled the limb down again whatever it carried; its light limbs now stay where they grew. Mean of 12 seeds at 80 years:
+The beech's limbs are as long as before (6.3 m along the ten longest, from 6.1) and leave the trunk at the same pitch (48 degrees, from 44), but their outer halves stand at 58 degrees, from 5. `shootOrthotropy` (0.04) turns every new shoot towards the sky, and the old yearly creep pulled the limb down again whatever it carried; its light limbs now stay where they grew. Mean of 12 seeds at 80 years:
 
 | Trial | Height | Width | Outer half |
 |---|---|---|---|
@@ -31,7 +31,19 @@ Its limbs are as long as before (6.3 m along the ten longest, from 6.1) and leav
 | `shootOrthotropy` 0, `lateralAngleTarget` 0.4 | 15.8 | 11.0 | 30 |
 | `limbMoeShare` 0.28, no source for it | 15.0 | 10.1 | 37 |
 
-No light, tropism, creep or strain row does as much. None of these is shipped; they were measured, not looked at.
+No light, tropism, creep or strain row does as much.
+
+The birch is narrow for the same reason (`shootOrthotropy` 0.06). It was 16.8 m wide before the law, at the mean of 16 seeds; of 12 seeds at 80 years:
+
+| Trial | Height | Width | Outer half |
+|---|---|---|---|
+| As is | 29.1 | 10.3 | 62 degrees |
+| `lateralAngleTarget` 0.4 | 29.4 | 12.7 | 59 |
+| `shootOrthotropy` 0 | 29.3 | 16.0 | 37 |
+| `shootOrthotropy` 0.03, `lateralAngleTarget` 0.4 | 29.4 | 15.9 | 42 |
+| both 0 and 0.4 | 29.4 | 18.5 | 9 |
+
+None of these is shipped; they were measured, not looked at. Spruce (0.2) and pine (0.17) carry the same row and kept their width.
 
 ## Known limits
 
