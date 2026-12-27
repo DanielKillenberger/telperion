@@ -99,7 +99,7 @@ fn foot() -> Camera {
 
 /// The trees a value is read over. Moss grows in patches and each tree's seed
 /// puts them elsewhere, so one bole's middle can be bare at every value.
-const TREES: u32 = 8;
+const TREES: usize = 8;
 
 fn seeded(seed: u32, bark_moss: f64) -> Family {
     let mut family = Family {
@@ -113,16 +113,9 @@ fn seeded(seed: u32, bark_moss: f64) -> Family {
     family
 }
 
-/// `green` at each value, the mean of the trees.
-fn over_trees(mut draw: impl FnMut(u32, f64) -> Still) -> [[f64; 2]; 5] {
-    VALUES.map(|v| {
-        let mut sum = [0.0; 2];
-        for seed in 0..TREES {
-            let read = green(&draw(seed, v));
-            sum = [sum[0] + read[0], sum[1] + read[1]];
-        }
-        sum.map(|s| s / f64::from(TREES))
-    })
+/// `green` of each tree at each value.
+fn over_trees(mut draw: impl FnMut(u32, f64) -> Still) -> [[[f64; 2]; TREES]; 5] {
+    VALUES.map(|v| std::array::from_fn(|seed| green(&draw(seed as u32, v))))
 }
 
 /// The greenest that three rows of the bole's middle columns are on average,
@@ -163,15 +156,17 @@ fn the_studio_and_the_forest_draw_more_moss_as_the_value_rises() {
         forest.render(&foot(), SIZE.0, SIZE.1).unwrap()
     });
     for (name, drawn) in [("studio", hero), ("forest", forest)] {
-        eprintln!("{name}: green over red at the foot and above {drawn:?}");
-        let bare = drawn[0];
-        assert!(bare[0] < 0.0, "{name}: bark without moss is green");
-        for pair in drawn.windows(2) {
-            assert!(pair[1][0] > pair[0][0] + 0.2, "{name}: {drawn:?}");
+        let foot = drawn.map(|trees| trees.iter().map(|t| t[0]).sum::<f64>() / TREES as f64);
+        eprintln!("{name}: green over red at the foot {foot:?}");
+        for pair in foot.windows(2) {
+            assert!(pair[1] > pair[0] + 0.2, "{name}: {foot:?}");
         }
-        assert!(
-            drawn.iter().all(|d| (d[1] - bare[1]).abs() < 0.5),
-            "{name}: {drawn:?}"
-        );
+        // No single tree is green without moss, or turns green above it.
+        for trees in &drawn {
+            for (tree, bare) in trees.iter().zip(&drawn[0]) {
+                assert!(bare[0] < 0.0, "{name}: bark without moss is green");
+                assert!((tree[1] - bare[1]).abs() < 0.5, "{name}: {drawn:?}");
+            }
+        }
     }
 }
