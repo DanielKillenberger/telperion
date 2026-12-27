@@ -5,7 +5,7 @@
 //!    zero-ridge materials experience exact `0.0000 mm` displacement.
 mod common;
 use telperion_core::{material::MaterialParams, math::Vec3, mesh, presets::Preset};
-use telperion_render::{render, Camera, Renderer, View, STILL_FORMAT};
+use telperion_render::{render, Camera, DiagnosticMode, Renderer, View, STILL_FORMAT};
 
 #[test]
 fn close_silhouette_displaces_mature_trunk_and_leaves_clay_and_twigs_untouched() {
@@ -104,6 +104,9 @@ fn close_silhouette_displaces_mature_trunk_and_leaves_clay_and_twigs_untouched()
 
     // At far whole-tree distance (> 10 m), silhouette displacement fades cleanly to 0.
     // Render a warmup frame first so the wood curve budget settles for the wider view.
+    // Drawn black where nothing sways, as `far_cover` reads cover: a pixel then
+    // says how much of it is wood and nothing of the bark's own shade.
+    renderer.set_diagnostic_mode(DiagnosticMode::WindActivity);
     let far_cam = Camera {
         position: Vec3::new(9.0, 2.0, -9.0),
         target: Vec3::new(0.0, 2.0, 0.0),
@@ -111,22 +114,22 @@ fn close_silhouette_displaces_mature_trunk_and_leaves_clay_and_twigs_untouched()
         near: 0.05,
         far: 200.0,
     };
-    renderer.set_material(flat_mat);
-    let _ = render(&mut renderer, &far_cam, 320, 240).unwrap();
-    let far_flat = render(&mut renderer, &far_cam, 320, 240).unwrap();
-    renderer.set_material(family.material);
-    let _ = render(&mut renderer, &far_cam, 320, 240).unwrap();
-    let far_ridged = render(&mut renderer, &far_cam, 320, 240).unwrap();
-    let far_flat_sky = sky_mask(&far_flat);
-    let far_ridged_sky = sky_mask(&far_ridged);
-    let far_diff = far_flat_sky
-        .iter()
-        .zip(&far_ridged_sky)
-        .filter(|(a, b)| a != b)
-        .count();
-    eprintln!("far silhouette pixel diff: {far_diff}");
-    assert_eq!(
-        far_diff, 0,
-        "silhouette displacement must vanish cleanly at distance: {far_diff} px moved"
-    );
+    for seed in [4, 7] {
+        family.skeleton.seed = seed;
+        renderer.submit(&mesh::drawn(&family).unwrap()).unwrap();
+        let [flat, ridged] = [flat_mat, family.material].map(|material| {
+            renderer.set_material(material);
+            let _ = render(&mut renderer, &far_cam, 320, 240).unwrap();
+            render(&mut renderer, &far_cam, 320, 240).unwrap().rgba
+        });
+        let pixels = || flat.chunks_exact(4).zip(ridged.chunks_exact(4));
+        let wood = pixels().filter(|(a, _)| a[1] < 40).count();
+        let moved = pixels().filter(|(a, b)| a != b).count();
+        eprintln!("oak {seed}: {moved} of {wood} black pixels moved far away");
+        assert!(wood > 100, "oak {seed}: too little wood in black: {wood}");
+        assert_eq!(
+            moved, 0,
+            "oak {seed}: silhouette displacement must vanish cleanly at distance"
+        );
+    }
 }
