@@ -65,7 +65,9 @@ fn a_spruce_walks_past_three_years_to_a_broadleaf() {
 /// left of a length on its way to nothing: those under a fiftieth of a
 /// millimetre long, and the triangles that span no area. A refused tree is as
 /// bad as can be. Where a run starts beside its bearer's own node is left out:
-/// that piece lies in the bearer's wood.
+/// that piece lies in the bearer's wood. So are the triangles of a tree over
+/// 512 m, where the mesh's 32-bit places stand 0.06 mm apart and the finest
+/// of any wood falls between them.
 fn slivers(family: &Family) -> (f64, f64) {
     let wood = Request {
         wood: true,
@@ -87,7 +89,9 @@ fn slivers(family: &Family) -> (f64, f64) {
     });
     let wood = built.outputs.wood.expect("wood was asked for");
     let at = nodes.iter().map(|n| n.position.length() + n.radius);
-    (at.sum(), (short.count() + wood.dropped) as f64)
+    let told_apart = nodes.iter().all(|n| n.position.length() < 512.0);
+    let flat = if told_apart { wood.dropped } else { 0 };
+    (at.sum(), (short.count() + flat) as f64)
 }
 
 /// `id` grows whole with `row` at each of `values`, whatever its seed.

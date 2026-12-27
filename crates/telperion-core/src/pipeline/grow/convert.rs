@@ -146,17 +146,26 @@ fn apply_rosette_establishment(
     let widen = |r: f64| (r * girth).max(r.min(2e-4));
     let foot = tree.nodes[0].position;
     let mut offsets = try_vec(tree.nodes.len(), Vec3::ZERO, "skeleton")?;
-    for (i, node) in tree.nodes.iter_mut().enumerate().skip(1) {
+    for i in 1..tree.nodes.len() {
+        let mut node = tree.nodes[i].clone();
+        let below = node.parent.map_or(0, |p| p as usize);
         if node.stem {
             node.radius = widen(node.radius);
             node.start_radius = widen(node.start_radius);
-            let p = established_position(node.position, foot, rise, years);
+            let mut p = established_position(node.position, foot, rise, years);
+            // The soil presses a year's wood to a sliver, never to nothing.
+            let bearer = tree.nodes[below].position;
+            let grown = node.position.distance(bearer - offsets[below]);
+            if p.distance(bearer) < SLIVER_M && grown >= SLIVER_M {
+                p.y = bearer.y + SLIVER_M;
+            }
             offsets[i] = p - node.position;
             node.position = p;
         } else {
-            offsets[i] = node.parent.map_or(Vec3::ZERO, |p| offsets[p as usize]);
+            offsets[i] = offsets[below];
             node.position += offsets[i];
         }
+        tree.nodes[i] = node;
     }
     if tree.nodes[1].stem {
         let g0 = widen(tree.nodes[0].radius);
