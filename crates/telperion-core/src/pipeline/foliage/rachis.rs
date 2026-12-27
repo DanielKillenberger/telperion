@@ -4,7 +4,7 @@
 //!
 //! The axis reads the fronds the leaflets are placed from
 //! (`rosette::placed`) and the stations they stand at (`leaflet::shares`,
-//! `leaflet::rachis`), so every leaflet and spine base is a node of it and a
+//! `leaflet::rachis`), so every leaflet and spine base is a node of it, or within a sliver of one, and a
 //! young frond's axis ends at its last segment's base, as a fan's ends at
 //! its hastula, where its leaflets are gathered. It is hung beside the
 //! retained leaf bases, after the radius solve, so it never thickens the
@@ -16,7 +16,7 @@ use super::{
 };
 use crate::{
     math::Vec3,
-    pipeline::branching,
+    pipeline::{branching, SLIVER_M},
     tree::{Node, NodeKind, Tree},
 };
 
@@ -48,8 +48,10 @@ pub(super) fn girth(c: &CanopyParams, apex: &CanopyParams) -> f64 {
 /// Every frond's axis on this tree, in the order the leaflets are placed,
 /// `blade` the leaf element's length a young frond's stations read. None
 /// for a frond of one leaflet (its blade stands on the stem) or of no
-/// rachis length (its leaflets all stand where it leaves the stem). A
-/// frond resting on the ground rests its axis with it (`rachis`).
+/// rachis length (its leaflets all stand where it leaves the stem).
+/// Stations gathered into one, or strung along a frond as good as gone, are
+/// one point of the axis: it runs on only where there is wood to draw
+/// (`SLIVER_M`), so a leaflet's base may lie that far past it. A frond resting on the ground rests its axis with it (`rachis`).
 pub(crate) fn rachises(tree: &Tree, p: &CanopyParams, blade: f64) -> Vec<Rachis> {
     if !draws(p) {
         return Vec::new();
@@ -77,12 +79,29 @@ pub(crate) fn rachises(tree: &Tree, p: &CanopyParams, blade: f64) -> Vec<Rachis>
         // Tapering by its station alone.
         let r0 = girth(&c, &placed.apex);
         let (lift, _) = frame(frond.heading);
-        let (mut points, mut radii) = (Vec::new(), Vec::new());
+        let (mut points, mut radii) = (Vec::<Vec3>::new(), Vec::new());
+        let mut past = None;
         for t in shares(count, &c, frond.split) {
-            points.push(rachis(frond.at, frond.heading, lift, &c, r0, t).0);
-            radii.push(radius(r0, t));
+            let point = rachis(frond.at, frond.heading, lift, &c, r0, t).0;
+            let next = (point, radius(r0, t));
+            past = points
+                .last()
+                .is_some_and(|p| point.distance(*p) < SLIVER_M)
+                .then_some(next);
+            if past.is_none() {
+                points.push(next.0);
+                radii.push(next.1);
+            }
         }
-        out.push(Rachis { at, points, radii });
+        // It ends where its last leaflet stands.
+        if let (Some(end), true) = (past, points.len() > 1) {
+            (points.pop(), radii.pop());
+            points.push(end.0);
+            radii.push(end.1);
+        }
+        if points.len() > 1 {
+            out.push(Rachis { at, points, radii });
+        }
     }
     out
 }

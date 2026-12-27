@@ -172,10 +172,9 @@ fn weathering_wears_the_lowest_bases_back() {
     assert_eq!(table.len(), bases.len());
     let reach = |k: usize| {
         let (attach, tip) = bases[k];
-        tree.nodes[tip]
-            .position
-            .distance(tree.nodes[attach].position)
-            - table[k].girth
+        // Out of the bark along its heading, which leaves the stem at a slant.
+        let out = tree.nodes[tip].position - tree.nodes[attach].position;
+        (out.dot(table[k].radial) - table[k].girth) / table[k].heading.dot(table[k].radial)
     };
     let wear = |k: usize| tree.nodes[bases[k].1].radius / tree.nodes[bases[k].1].start_radius;
     for k in 1..table.len() {

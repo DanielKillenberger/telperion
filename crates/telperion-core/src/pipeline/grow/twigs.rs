@@ -6,7 +6,6 @@
 
 use super::arena::{try_mark_main_stem, Arena};
 use super::convert::BEHIND_FACE;
-use super::damage::SLIVER_M;
 use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan};
 use super::light::LightField;
 use super::rng::{add, any_perp, cross, dot, key_mix, norm, scale, sub, unit_f64, unit_or, V3};
@@ -19,6 +18,7 @@ use super::twig_steer::{
     node_spacing, spray_internode, steer_step, turn_between, whips, ShootMotion,
 };
 use crate::math::{Transcendental, Vec3};
+use crate::pipeline::SLIVER_M;
 use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree};
 use crate::{Error, Result};
 
@@ -782,7 +782,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
     // three tenths as much of the length it has left.
     let ends = traits.sympodial_abort * b.leafy;
     let mut len = sh.len;
-    while len - along > 1e-9 {
+    while len - along >= SLIVER_M {
         st += 1;
         let ds = {
             // A whip asks where its spine goes over the next spacing.
@@ -856,7 +856,7 @@ fn lay_shoot(b: &Bearing, sh: &Shoot, chain: &mut Vec<Joint>) {
         // A fork takes wood with it, and one that leaves on one side
         // leans the leader the other way.
         let key = key_mix(sh.key, TAG_SUB, st as u64, 0);
-        let tip = len - along <= 1e-9;
+        let tip = len - along < SLIVER_M;
         let (mut forks, mut pair_amp, mut out) = (0u8, 1.0_f64, [0.0; 3]);
         recoil = 0.0;
         if !tip && unit_f64(key) < fork_chance(b, sh, ds, sf) {
@@ -1060,7 +1060,7 @@ fn grow_shoot(
                     1
                 };
             }
-            if b.floor > fork.radius {
+            if b.floor > fork.radius || fork.len < SLIVER_M {
                 continue;
             }
             grow_shoot(b, &fork, seat.node, tree, spans, rest, stops)?;
@@ -1314,7 +1314,8 @@ pub(super) fn append_carried_twigs(
             };
             let (at, h) = span.sample(frac, h_base);
             let target = to_yup(at);
-            let par_node = (first_nodes[i]..=par_node)
+            // A shoot too short to draw has no node of its own, only a tip.
+            let par_node = (first_nodes[i].min(par_node)..=par_node)
                 .min_by(|&a, &b| {
                     let distance =
                         |n: u32| (tree.nodes[n as usize].position - target).length_squared();
@@ -1449,7 +1450,9 @@ pub(super) fn append_carried_twigs(
                     len,
                     radius,
                     bearer_radius: b_info.r_par,
-                    collar: collar * fade,
+                    collar: Some(collar * fade)
+                        .filter(|c| *c >= SLIVER_M)
+                        .unwrap_or(0.0),
                     pa: s.pa,
                     motion: ShootMotion {
                         phi0: unit_f64(key_mix(shoot_key, 29, 31, 37)) * std::f64::consts::TAU,
@@ -1481,7 +1484,7 @@ pub(super) fn append_carried_twigs(
                     &bearing, &shoot, par_node, tree, spans, &mut laid, &mut stops,
                 )
             };
-            if direct == 0. || len * fade > 1e-4 {
+            if direct == 0. || len * fade > SLIVER_M {
                 primary(k, d, len * fade, fade)?;
             }
 
@@ -1509,7 +1512,7 @@ pub(super) fn append_carried_twigs(
                         * (0.55 + 0.45 * wood_factor)
                         * twin_amp
                         * fade;
-                    if len_t > 1e-4 {
+                    if len_t > SLIVER_M {
                         primary(k_twin, d_t, len_t, twin_amp * fade)?;
                     }
                 }

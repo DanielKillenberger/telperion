@@ -4,7 +4,7 @@
 //! is not kept, since the limbs move with the seasons and with growth.
 use super::arena::{mark_main_stem, Arena, Cohort, Segment};
 use super::convert::LimbWood;
-use super::damage::{carbon, drain, sapwood, thin, wound, CutOutcome, SLIVER_M};
+use super::damage::{carbon, drain, sapwood, thin, wound, CutOutcome};
 use super::foliage_pack::CarriedBearer;
 use super::light::LightField;
 use super::rng::{key_mix, norm, sub, V3};
@@ -14,6 +14,7 @@ use super::traits::{round_half_up_u32, ModelConstants, Traits};
 use super::twig_steer::{leaf_persistence, node_spacing};
 use super::twigs::{append_carried_twigs, bears_by};
 use crate::math::sort_by;
+use crate::pipeline::SLIVER_M;
 use crate::tree::Tree;
 use crate::Result;
 

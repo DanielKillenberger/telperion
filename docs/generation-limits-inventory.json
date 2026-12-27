@@ -231,7 +231,7 @@
     "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
     "site": ". clamp ( UPRIGHT , 180 . - UPRIGHT )",
     "classification": "numeric",
-    "reason": "A packed base leans at least 15 degrees off its stem axis so its wedge leaves the bark at its cell; it bounds an angle, not a generated population."
+    "reason": "A base leans at least 15 degrees off its stem axis so its wedge leaves the bark at its cell; it bounds an angle, not a generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
@@ -268,6 +268,12 @@
     "site": "for k in 0 . . SAMPLES {",
     "classification": "algorithm",
     "reason": "The centreline average over SAMPLES points; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( b [ 0 ] . hypot_fixed ( b [ 1 ] ) )",
+    "classification": "numeric",
+    "reason": "The longer of a base's two half-diagonals, which its area is divided by for its breadth; it does not limit generated populations."
   },
   {
     "path": "crates/telperion-core/src/pipeline/drawn.rs",
@@ -1585,7 +1591,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": "if canopy . branch_rosette > 0 . & & has_rosette_or_bases & & ! stem & & grows & & traits . shoot_max_m > 0 . {",
+    "site": "if canopy . branch_rosette > 0 . & & has_rosette_or_bases & & n_emit > 0 & & ! stem & & grows & & traits . shoot_max_m > 0 . {",
     "classification": "algorithm",
     "reason": "A living non-stem bud can recruit a rosette only with positive extension potential and drawable organs."
   },
@@ -3568,12 +3574,6 @@
     "site": "if traits . cauline_frac < = 0 . 0 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": "while len - along > 1e - 9 {",
-    "classification": "numeric",
-    "reason": "A shoot is laid until its length is, to a nanometre of rounding; every internode has positive length, so the loop ends, and it sets no cap on a shoot's internodes (organic-sympodial-twigs)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",

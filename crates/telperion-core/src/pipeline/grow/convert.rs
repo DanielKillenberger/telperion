@@ -15,7 +15,7 @@ use super::{ExternalCanopy, Occluder};
 use crate::math::{smoothstep, sort_by, Transcendental, Vec3};
 use crate::pipeline::bias::SupernaturalParams;
 use crate::pipeline::foliage::{establishment, waited, CanopyParams};
-use crate::pipeline::GrowInput;
+use crate::pipeline::{GrowInput, SLIVER_M};
 use crate::tree::{BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree, Year};
 use crate::{Error, Result};
 use std::sync::Arc;
@@ -891,7 +891,13 @@ pub(super) fn limb_wood(
             }
             stations.truncate(w);
         }
-        let n_emit = if has_extra_stations {
+        // A shoot born a hair long adds no piece to the run it leads on: what
+        // it bears stands at that run's end until there is wood to draw. One
+        // that starts a run of its own does so inside its bearer's wood.
+        let leads_on = !is_lateral && par_node != 0;
+        let n_emit = if leads_on && p1.distance(p0) < SLIVER_M {
+            0
+        } else if has_extra_stations {
             stations.len()
         } else {
             steps
@@ -1050,9 +1056,11 @@ pub(super) fn limb_wood(
             prev_f = f;
             par_node = idx;
         }
-        seg_first_node[i] = first_emitted;
+        if n_emit > 0 {
+            seg_first_node[i] = first_emitted;
+        }
         seg_tip_node[i] = par_node;
-        if faced.get(i) == Some(&true) {
+        if n_emit > 0 && faced.get(i) == Some(&true) {
             faces.push(par_node);
         }
         // An end bears a crown only while it grows, a stem's as a branch's.
@@ -1063,6 +1071,7 @@ pub(super) fn limb_wood(
         }
         if canopy.branch_rosette > 0.
             && has_rosette_or_bases
+            && n_emit > 0
             && !stem
             && grows
             && traits.shoot_max_m > 0.
@@ -1075,6 +1084,7 @@ pub(super) fn limb_wood(
                 if segs[first].key != continuation_key(segs[parent].key, segs[first].birth_year)
                     || segs[parent].terminal_alive()
                     || next_sibling[first_child[parent] as usize] != u32::MAX
+                    || seg_first_node[parent] == u32::MAX
                     || nodes[seg_tip_node[parent] as usize].stem
                 {
                     break;

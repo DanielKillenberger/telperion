@@ -1,10 +1,11 @@
 //! A point of the tree space a hair from another grows as that one does: no
 //! row on its way to nothing leaves a piece of wood too short for the mesh.
+mod limits;
 mod over_seeds;
 use over_seeds::over_seeds;
 use telperion_core::{
     blend::families,
-    catalogue::entry,
+    catalogue::{entries, entry, Entry, Kind, Stage},
     pipeline::{self, Request},
     presets::{by_identity, Family},
 };
@@ -60,16 +61,21 @@ fn a_spruce_walks_past_three_years_to_a_broadleaf() {
     .holds(12, 0.0);
 }
 
-/// The pieces of wood of one run under a fiftieth of a millimetre long: what
-/// is left of a length on its way to nothing. A refused tree is as bad as can
-/// be. Where a run starts beside its bearer's own node is left out: that
-/// piece lies in the bearer's wood.
-fn slivers(family: &Family) -> f64 {
-    let built = match pipeline::build(family, Request::mesh()) {
+/// Where the tree's nodes stand, and the pieces of its wood that are what is
+/// left of a length on its way to nothing: those under a fiftieth of a
+/// millimetre long, and the triangles that span no area. A refused tree is as
+/// bad as can be. Where a run starts beside its bearer's own node is left out:
+/// that piece lies in the bearer's wood.
+fn slivers(family: &Family) -> (f64, f64) {
+    let wood = Request {
+        wood: true,
+        ..Request::default()
+    };
+    let built = match pipeline::build(family, wood) {
         Ok(built) => built,
         Err(refused) => {
             println!("seed {}: {refused}", family.skeleton.seed);
-            return f64::INFINITY;
+            return (0.0, f64::INFINITY);
         }
     };
     let nodes = &built.skeleton.tree.nodes;
@@ -80,7 +86,8 @@ fn slivers(family: &Family) -> f64 {
         from.branch == node.branch && node.position.distance(from.position) < 2e-5
     });
     let wood = built.outputs.wood.expect("wood was asked for");
-    (short.count() + wood.dropped) as f64
+    let at = nodes.iter().map(|n| n.position.length() + n.radius);
+    (at.sum(), (short.count() + wood.dropped) as f64)
 }
 
 /// `id` grows whole with `row` at each of `values`, whatever its seed.
@@ -89,7 +96,7 @@ fn grows_with(id: &str, row: &str, values: &[f64]) {
         let mut family = at(id, seed);
         let value = values[seed as usize % values.len()];
         entry(row).expect("a row").set(&mut family).put(value);
-        slivers(&family)
+        slivers(&family).1
     })
     .holds(12, 0.0);
 }
@@ -133,4 +140,98 @@ fn a_palm_whose_boots_are_a_hair_long_grows() {
 fn a_beech_a_hair_from_forking_in_pairs_grows() {
     let paired = [0.9999, 0.99999, 0.999999, 0.9999999];
     grows_with("european-beech", "/traits/form/oppositeBranching", &paired);
+}
+
+/// Every row but the materials', the leaf blade's and the field's own ages, a
+/// hair either side of every value a rule may change at (`limits`): the tree
+/// is as whole there as at the value itself. A row whose ends and middle all
+/// leave the host as it is sleeps there and is let be.
+fn a_hair_off_every_limit(mut host: Family) -> Vec<String> {
+    let beside = limits::beside_fields();
+    let (own, whole) = slivers(&host);
+    assert_eq!(whole, 0.0, "the host itself is whole");
+    let mut torn = Vec::new();
+    let rows: Vec<_> = entries().filter(|e| shapes_wood(e, &host)).collect();
+    for row in rows {
+        let bounds = row.info().bounds;
+        let before = row.get(&host).number().unwrap();
+        let mut with = |value: f64| {
+            row.set(&mut host).put(value);
+            slivers(&host)
+        };
+        let ends = [bounds.low, bounds.high].map(|v| v.clamp(-1e3, 1e3));
+        let spread = [ends[0], 0.5 * (ends[0] + ends[1]), ends[1]];
+        if spread.iter().any(|v| with(*v).0 != own) {
+            let field = snake(row.path().rsplit('/').next().unwrap());
+            let stated = beside.get(&field).map_or(&[][..], Vec::as_slice);
+            for limit in limits::limits(stated, [bounds.low, bounds.high]) {
+                for hair in [-1e-6, 1e-6] {
+                    let near = limit + hair * limit.abs().max(1.0);
+                    let within = (bounds.low..=bounds.high).contains(&near);
+                    let left = if within { with(near).1 } else { 0.0 };
+                    if left > 0.0 && left > with(limit).1 {
+                        torn.push(format!("{} at {near}: {left}", row.path()));
+                    }
+                }
+            }
+        }
+        row.set(&mut host).put(before);
+    }
+    torn
+}
+
+fn shapes_wood(row: &Entry, host: &Family) -> bool {
+    let (path, info) = (row.path(), row.info());
+    let elsewhere = ["/element", "/material", "/supernatural", "/age"];
+    row.get(host).kind() == Kind::Real
+        && info.reads.iter().any(|s| *s != Stage::Draw)
+        && !elsewhere.iter().any(|group| path.starts_with(group))
+}
+
+/// A row's field, as the rules name it.
+fn snake(key: &str) -> String {
+    let word = |c: char| match c.is_ascii_uppercase() {
+        true => format!("_{}", c.to_ascii_lowercase()),
+        false => c.into(),
+    };
+    key.chars().map(word).collect()
+}
+
+fn young(id: &str, age: f64) -> Family {
+    Family { age, ..at(id, 1) }
+}
+
+#[test]
+fn a_broadleaf_is_whole_a_hair_off_every_limit() {
+    let torn = a_hair_off_every_limit(young("japanese-maple", 7.0));
+    assert!(torn.is_empty(), "{torn:#?}");
+}
+
+#[test]
+fn a_conifer_is_whole_a_hair_off_every_limit() {
+    let torn = a_hair_off_every_limit(young("scots-pine", 8.0));
+    assert!(torn.is_empty(), "{torn:#?}");
+}
+
+#[test]
+fn a_palm_is_whole_a_hair_off_every_limit() {
+    let torn = a_hair_off_every_limit(young("date-palm", 8.0));
+    assert!(torn.is_empty(), "{torn:#?}");
+}
+
+#[test]
+fn a_flowering_tree_is_whole_a_hair_off_every_limit() {
+    let torn = a_hair_off_every_limit(young("yoshino-cherry", 7.0));
+    assert!(torn.is_empty(), "{torn:#?}");
+}
+
+/// Half a palm and half a maple bears a crown of fronds, boots and a skirt on
+/// a tree that branches, so the rows of both are awake at once.
+#[test]
+fn a_tree_between_palm_and_maple_is_whole_a_hair_off_every_limit() {
+    let (palm, maple) = (young("date-palm", 8.0), young("japanese-maple", 8.0));
+    let mut between = families(&palm, &maple, 0.5).unwrap();
+    between.canopy.branch_rosette = 0.5;
+    let torn = a_hair_off_every_limit(between);
+    assert!(torn.is_empty(), "{torn:#?}");
 }
