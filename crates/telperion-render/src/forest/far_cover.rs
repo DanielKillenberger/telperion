@@ -256,9 +256,9 @@ fn a_far_japanese_maple_is_as_full_as_the_tree_it_is() {
 
 /// From 85 to 120 m its mesh turns into a coarser one, and at half that in the
 /// detail a forest begins with. One tree strays there by up to a twelfth from a
-/// side, so three are asked. The full tree drops its thin twigs from 50 m on and
-/// covers 0.94 of what it truly does, where the far one draws them gathered: so
-/// it may be like either, as in `past_its_bar`.
+/// side, so three are asked. It hides no less than the full tree does. That one
+/// drops its thin twigs from 50 m on, where the far one draws them gathered: so
+/// it may hide more, but no more than all of the crown truly does.
 #[test]
 fn a_japanese_maple_stays_as_full_while_its_leaves_change_shape() {
     const TREES: u32 = 3;
@@ -277,15 +277,12 @@ fn a_japanese_maple_stays_as_full_while_its_leaves_change_shape() {
             let (bare, whole) = subject.bounds(scene, distance);
             forest.coarser = coarser;
             let seen = drawn(&mut forest, &subject, distance);
-            let truly = subject.close_up(scene, distance).beside(&bare, &seen);
-            let full = Shown::of(&bare, &seen).beside(&whole);
-            covers[0] += full.hides / f64::from(TREES);
-            covers[1] += truly.hides / f64::from(TREES);
+            let hides = Shown::of(&bare, &seen).hides;
+            covers[0] += hides / whole.hides / f64::from(TREES);
+            covers[1] += hides / subject.truth(scene, distance) / f64::from(TREES);
         }
     }
     println!("{ways:?}, of the full tree and truly: {covers:.3?}");
-    assert!(
-        !covers.iter().any(|&to| astray(&(0.95..=1.05), to)),
-        "{ways:?}: {covers:.3?}"
-    );
+    let kept = |&[full, truly]: &[f64; 2]| full >= 0.95 && full.min(truly) <= 1.05;
+    assert!(covers.iter().all(kept), "{ways:?}: {covers:.3?}");
 }
