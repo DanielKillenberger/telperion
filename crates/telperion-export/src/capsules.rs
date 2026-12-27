@@ -60,10 +60,16 @@ pub(crate) fn up_to(axis: Vec3) -> [f32; 4] {
         return [0.0, 0.0, 0.0, 1.0];
     }
     let d = axis / length;
-    let w = 1.0 + d.y;
-    if w < 1e-9 {
+    let aside = d.x * d.x + d.z * d.z;
+    if d.y < 0.0 && aside == 0.0 {
         return [1.0, 0.0, 0.0, 0.0];
     }
+    // `1 + y`, which near straight down leaves no digit of the lean.
+    let w = if d.y < 0.0 {
+        aside / (1.0 - d.y)
+    } else {
+        1.0 + d.y
+    };
     let q = [d.z, 0.0, -d.x, w];
     let n = q.iter().map(|v| v * v).sum::<f64>().sqrt();
     q.map(|v| (v / n) as f32)
