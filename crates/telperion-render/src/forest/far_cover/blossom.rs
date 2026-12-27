@@ -208,7 +208,7 @@ fn in_season(seed: u32, phase: f64, part: Part, most: &mut [f64; 2]) -> Option<V
         most[at] = whole.hides.max(most[at]);
         for coarser in [1.0, COARSER] {
             forest.coarser = coarser;
-            let seen = drawn(&mut forest, subject.tall(), distance);
+            let seen = drawn(&mut forest, &subject, distance);
             let seen = Shown::of(&bare, &seen);
             let shown = seen.beside(&whole);
             stages.push(InSeason {
@@ -270,9 +270,9 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
         if step == 0 {
             before = None;
         }
-        settle(&mut forest, subject.tall(), 30.0);
+        settle(&mut forest, &subject, 30.0);
         forest.trees[0].detail_blend = blend;
-        let seen = drawn(&mut forest, subject.tall(), 30.0);
+        let seen = drawn(&mut forest, &subject, 30.0);
         assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
         let shown = Shown::of(&bare, &seen).beside(&whole);
         let (cover, hue) = (shown.hides, shown.colour);
@@ -324,14 +324,14 @@ fn waiting(subject: &Subject) -> [f64; 2] {
     forest.submit_hero_mesh(id, Arc::new(tree.clone())).unwrap();
     forest.set_tier_policy(gliding());
     forest.set_scene(scene);
-    settle(&mut forest, subject.tall(), 30.0);
+    settle(&mut forest, subject, 30.0);
     assert_eq!(forest.trees[id].last_tier, ForestTier::Hero);
     forest.policy.max_heroes = 0;
     let (bare, whole) = subject.bounds(scene, 30.0);
     [1.0, COARSER].map(|coarser| {
         forest.coarser = coarser;
         forest.trees[id].detail_blend = 0.94;
-        let seen = drawn(&mut forest, subject.tall(), 30.0);
+        let seen = drawn(&mut forest, subject, 30.0);
         assert_ne!(forest.trees[id].last_tier, ForestTier::Hero);
         assert!(forest.hero_pool.get(id).is_some() && forest.trees[id].detail_blend > 0.9);
         let cover = Shown::of(&bare, &seen).beside(&whole).hides;

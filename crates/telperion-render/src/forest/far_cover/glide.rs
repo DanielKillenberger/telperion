@@ -33,10 +33,10 @@ fn a_tree_whose_detail_begins_far_away_stays_as_it_is() {
         let bare = subject.bare(scene, distance);
         for coarser in [1.0, COARSER] {
             (forest.coarser, far.coarser) = (coarser, coarser);
-            let before = drawn(&mut far, subject.tall(), distance);
-            settle(&mut forest, subject.tall(), distance);
+            let before = drawn(&mut far, &subject, distance);
+            settle(&mut forest, &subject, distance);
             forest.trees[0].detail_blend = 0.01;
-            let after = drawn(&mut forest, subject.tall(), distance);
+            let after = drawn(&mut forest, &subject, distance);
             assert!((forest.trees[0].detail_blend - 0.01).abs() < 1e-6);
             let step = apart(&before, &after) / apart(&before, &bare);
             println!("{distance} m x{coarser}: a step of {step:.4} of the cover");
@@ -106,13 +106,13 @@ fn glides(subject: &Subject) -> Vec<Step> {
     for distance in [30.0, 60.0] {
         let (bare, whole) = subject.bounds(scene, distance);
         let close = subject.close_up(scene, distance);
-        let empty = bare.middle(SCREEN, close.side);
+        let empty = bare.middle(close.side);
         for coarser in [1.0, COARSER] {
             forest.coarser = coarser;
             for blend in [0.0, 0.25, 0.5, 0.75, 1.0] {
-                settle(&mut forest, subject.tall(), distance);
+                settle(&mut forest, subject, distance);
                 forest.trees[0].detail_blend = blend;
-                let seen = drawn(&mut forest, subject.tall(), distance);
+                let seen = drawn(&mut forest, subject, distance);
                 assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
                 // The near page's leaves know which twigs they move with.
                 let (tree, row) = (&forest.trees[0], &forest.gpu_table.trees()[0]);
@@ -126,7 +126,7 @@ fn glides(subject: &Subject) -> Vec<Step> {
                 assert_eq!([&far, &near].map(|page| coarsest(tree, page)), [0, more]);
                 assert_eq!(more == 0, subject.family.age < 10.0);
                 let cover = Shown::of(&bare, &seen).beside(&whole).hides;
-                let seen = seen.middle(SCREEN, close.side);
+                let seen = seen.middle(close.side);
                 let truly = Shown::of(&empty, &seen).beside(&close.shown).hides;
                 covers.push((distance, coarser, blend, [cover, truly]));
             }

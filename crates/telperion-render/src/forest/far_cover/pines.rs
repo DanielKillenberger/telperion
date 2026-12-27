@@ -11,7 +11,7 @@ fn covers(subject: &Subject) -> Covers {
         let (bare, whole) = subject.bounds(scene, distance);
         [1.0, COARSER].map(|coarser| {
             forest.coarser = coarser;
-            let seen = drawn(&mut forest, subject.tall(), distance);
+            let seen = drawn(&mut forest, subject, distance);
             let cover = Shown::of(&bare, &seen).beside(&whole).hides;
             if !ONE.contains(&cover) {
                 let close = subject.close_up(scene, distance);
