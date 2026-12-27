@@ -19,6 +19,12 @@ pub const REVISION: u64 = 1;
 /// What brings a saved tree up to date, in order, each with the newest
 /// `schema_revision` that still needs it. A later form of the parameters adds
 /// its steps at the end.
+///
+/// A row whose meaning widens gets a new name, and its step acts where the old
+/// name stands, whatever the revision: it reads that value as it was meant then
+/// and writes the new row. So `/material/plateElongation` will carry over where
+/// the stated bark peels and become 3.44 where it does not, and a tree that
+/// states the new name is taken as written.
 const STEPS: &[(u64, fn(&mut Value))] = &[(1, drop_retired), (1, answer_younger)];
 
 /// Every parameter gone so far that shaped its tree went before 0.6.0.
