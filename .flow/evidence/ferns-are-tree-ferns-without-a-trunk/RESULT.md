@@ -35,7 +35,7 @@ The scan holds no tree fern, so the [tree fern](tree-fern-before-after.jpg) was 
 | Living fronds | 12 to 25 | 60 | 26 |
 | Trunk | an even column with old stalks | a cone | an even column with stubs |
 
-**The tree fern is not finished.** Close by, its fronds are a fern's. As a whole plant it is much nearer than round 7's date palm and still carries a hint of one: its trunk is smooth where a real one is shaggy with root fibres and loose dead stalks, and nothing in the engine makes either. The host allowed three rounds on it; they are used.
+**The tree fern is not finished.** Close by, its fronds are a fern's. As a whole plant it is much nearer than round 7's date palm and still carries a hint of one: its trunk is smooth where a real one is shaggy with root fibres and loose dead stalks, and nothing in the engine makes either. The host allowed three rounds on it; they are used. It is not one of the species, and neither the website nor the film shows it until its trunk is right: `a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare` is the parked spec for that.
 
 Every family file is read over the date palm: `headless --preset date-palm --family <file>`.
 
