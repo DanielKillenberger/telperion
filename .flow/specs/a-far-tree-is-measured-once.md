@@ -1,7 +1,7 @@
 ---
 id: a-far-tree-is-measured-once
 title: The far-tree tests measure each picture once
-after: telperion-stops-doing-work-nobody-needs
+after: a-forest-gets-only-the-wood-it-draws
 ---
 
 ## Goal
